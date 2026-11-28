@@ -82,6 +82,8 @@ The Original Loader must be at `iso/SCUS_974.72` (copied from the owner's own di
    - `python tools/permute.py setup <file.c> <function>`
    - `python tools/permute.py run build/permuter/<function> -j5 --best-only --stop-on-zero`
    - Improvements land in `build/permuter/<function>/output-<score>-*/`. A score of 0 is a match.
+   - Only the target function is scored (objdump `--disassemble=<function>`), and `setup` turns off the passes that change meaning (`SEMANTIC_PASSES` in `tools/permute.py`, written to `settings.toml` as `weight_overrides`). Rerun `setup` for directories made before this, whose scores counted every function in the file.
+   - `PERM_GENERAL`/`PERM_ONCE` can wrap register pins and barrier `asm`, for example `PERM_GENERAL(register int x asm("$16") = a;, int x = a;)`.
    - Copy the useful change back by hand, then check with try_compilers.
 
 How it builds:

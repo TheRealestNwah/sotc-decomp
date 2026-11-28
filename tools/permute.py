@@ -153,6 +153,32 @@ def target_asm(name: str, words: list[int], relocs: dict[int, int]) -> str:
     return "\n".join(lines)
 
 
+# Randomization passes that change what the function does rather than how it
+# is written. Their "improvements" have to be thrown away by hand (a made-up
+# prototype, a variable replaced by an unrelated one, a deleted statement), so
+# they only waste candidates. A directory can re-enable one in its own
+# settings.toml.
+SEMANTIC_PASSES = (
+    "perm_remove_var",  # replaces a variable with another of similar type
+    "perm_randomize_function_type",  # changes parameter and return types
+    "perm_randomize_external_type",  # changes the types of globals
+    "perm_remove_ast",  # deletes statements and casts
+)
+
+
+def settings_toml(name: str, python: str) -> str:
+    lines = [
+        f'func_name = "{name}"',
+        'compiler_type = "gcc"',
+        f'objdump_command = "{python} {bash_path(Path(__file__))} objdump --function {name}"',
+        "",
+        "[weight_overrides]",
+        *(f"{p} = 0" for p in SEMANTIC_PASSES),
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def bash_path(path: Path) -> str:
     return path.resolve().as_posix()
 
@@ -192,11 +218,7 @@ def setup(c_file: Path, name: str, module: str, out: Path) -> None:
         encoding="utf-8",
         newline="\n",
     )
-    (out / "settings.toml").write_text(
-        f'func_name = "{name}"\ncompiler_type = "gcc"\n'
-        f'objdump_command = "{python} {bash_path(Path(__file__))} objdump"\n',
-        encoding="utf-8",
-    )
+    (out / "settings.toml").write_text(settings_toml(name, python), encoding="utf-8")
     print(f"{out}: {len(words)} words, {len(relocs)} relocations")
 
 
@@ -273,6 +295,37 @@ def _toplevel_start(source: str, pos: int) -> int:
     return boundary
 
 
+PERM_TOKEN_RE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\bPERM_\w+\s*\(|[(),]',
+    re.S,
+)
+
+
+def _perm_argument_start(source: str, pos: int) -> int:
+    """Where the PERM_ macro argument enclosing `pos` begins, or -1 outside one.
+
+    A register declaration inside `PERM_GENERAL(register int x asm("$16");, ...)`
+    starts after the macro's `(` or the argument's `,`, not at the previous `;`.
+    """
+    stack: list[tuple[bool, int]] = []  # (is a PERM_ macro, argument start)
+    for match in PERM_TOKEN_RE.finditer(source, 0, pos):
+        text = match.group()
+        if text.startswith(("//", "/*", '"', "'")):
+            continue
+        if text.startswith("PERM_"):
+            stack.append((True, match.end()))
+        elif text == "(":
+            stack.append((False, match.end()))
+        elif text == ")":
+            if stack:
+                stack.pop()
+        elif stack and stack[-1][0]:  # a comma between PERM_ arguments
+            stack[-1] = (True, match.end())
+    if stack and stack[-1][0]:
+        return stack[-1][1]
+    return -1
+
+
 def _type_declaration(declarator: str) -> str | None:
     """`extern T x;` for `register T x`, so the permuter's type map knows x."""
     text = re.sub(r"\bregister\b", "", declarator).strip()
@@ -308,7 +361,10 @@ def protect_inline_asm(source: str) -> str:
             if depth == 0 and _is_register_declarator(source, start):
                 # `register int x __asm__("$2") = init;`: keep the whole
                 # declaration verbatim, since the parser has no asm labels.
-                decl_start = max(source.rfind(c, 0, start) for c in ";{}") + 1
+                decl_start = max(
+                    max(source.rfind(c, 0, start) for c in ";{}") + 1,
+                    _perm_argument_start(source, start),
+                )
                 end = _declaration_end(source, token.end())
                 encoded = b64encode(source[decl_start:end].encode("utf-8")).decode("ascii")
                 literal = f"\n#pragma _permuter b64literal {encoded}\n"
@@ -339,9 +395,13 @@ def protect_inline_asm(source: str) -> str:
     return source
 
 
-def objdump(obj: str) -> int:
+def objdump(obj: str, function: str | None = None) -> int:
+    # Only the target function: the permuter scores everything objdump prints,
+    # and the other functions of a multi-function C file would each count as
+    # inserted instructions (100 points apiece in its scorer).
+    only = [f"--disassemble={function}"] if function else ["-d"]
     out = subprocess.run(
-        [f"{CROSS}objdump", "-drz", "-m", "mips:5900", obj],
+        [f"{CROSS}objdump", *only, "-rz", "-m", "mips:5900", obj],
         check=True, capture_output=True, text=True,
     ).stdout  # fmt: skip
     sys.stdout.write(normalize_objdump(out))
@@ -450,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("directory", type=Path)
     p.add_argument("permuter_args", nargs=argparse.REMAINDER)
     p = sub.add_parser("objdump")
+    p.add_argument("--function")
     p.add_argument("args", nargs="+")
     args = parser.parse_args(argv)
     if args.command == "setup":
@@ -457,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
               args.out or ROOT / "build/permuter" / args.function)  # fmt: skip
         return 0
     if args.command == "objdump":
-        return objdump(args.args[-1])
+        return objdump(args.args[-1], args.function)
     return run(args.directory, args.permuter_args)
 
 
