@@ -1,8 +1,9 @@
-/* ~122 diffs, same length (187 words). Fallen-leaf / particle draw submit: counts the live entries (stride 0x40, flag at +0x20, ref at +0x34 with float >= 0 at ref+0x10), fetches a ptcl display list for them, resolves the layout object and its texture via two dld handles, builds a unit matrix rotated by pi/2 around X, packs each live entry into 0x30 bytes (quad copies, +0xC/+0x24/+0x28 floats), then submits layer 0xB (or 0x12 + modelResetSurface when under water) with the ptclman Mat/Env/Vtx packets. Only the saved-register assignment differs: the original uses s1 = count, s2 = live count, a0 = entry pointer, a1 = remaining counter; ours swaps the counters and uses v1 for the pointer. */
+/* Parked: 2 diffs, same length (187 words). Fallen-leaf / particle draw submit: counts the live entries (stride 0x40, flag at +0x20, ref at +0x34 with float >= 0 at ref+0x10), fetches a ptcl display list for them, resolves the layout object and its texture via two dld handles, builds a unit matrix rotated by pi/2 around X (1.5707963f truncates to 0x3FC90FDA), packs each live entry into 0x30 bytes, then submits layer 0xB (or 0x12 + modelResetSurface when under water) with the ptclman Mat/Env/Vtx packets. Keys: count-up loops without an if (cnt > 0) guard, the 16-byte env as a struct copy of RO_0017D3E0 placed in one stack struct with All1Vector and the matrix, the second loop's stores in a do-while(0), and the +0x20 quad copy through a union's s128 member. Remaining: the env copy stores env[1] (sd a2,0x18(sp)) before env[0] (sd v0,0x10(sp)); the Original stores env[0] first. Element-wise copies, other placements and other 16-byte types did not fix it. */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern s128 All1Vector;
-extern long RO_0017D3E0[2];
+typedef struct { long a[2]; } L2;
+extern L2 RO_0017D3E0;
 extern int ptclDisplayListGet(int);
 extern int *getFogUnderWater(void);
 extern void iosUnitMatrix(void *);
@@ -15,7 +16,7 @@ extern void texTransRequest(int, int, int);
 extern void transMicroCode(int);
 extern void ptclmanBegin(void);
 extern void ptclmanBuildMatPacket(int, float, float);
-extern void ptclmanBuildEnvPacket(void *, int, void *, int, int, float);
+extern void ptclmanBuildEnvPacket(void *, float, int, void *, int, int);
 extern void ptclmanBuildVtxPacket(int, int);
 extern void ptclmanEnd(void);
 
@@ -27,6 +28,7 @@ static inline char *dldRes(unsigned int *h)
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
+typedef union { s128 q; float f[4]; } QF;
 #ifdef NONMATCHING
 void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
 {
@@ -41,10 +43,10 @@ void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
     unsigned int v2;
     char *t;
     char *tex;
-    struct { s128 one; long env[2]; float m[16]; } L;
+    struct { s128 one; L2 env; float m[16]; } L;
 
-    if (cnt > 0) {
-        for (i = cnt, e = tbl; i != 0; i--, e += 0x40) {
+    {
+        for (i = 0, e = tbl; i < cnt; i++, e += 0x40) {
             if (*(int *)(e + 0x20) != 0 && *(int *)(e + 0x34) != 0 &&
                 0.0f <= *(float *)(*(char **)(e + 0x34) + 0x10))
                 n++;
@@ -63,21 +65,22 @@ void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
         int off = v2 & 0x3FFFF;
         t = off != 0 ? *(char **)((char *)h2 - off) : 0;
     }
-    tex = (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
-    tex = *(char **)(tex + 0xC);
+    t = (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
+    tex = *(char **)(t + 0xC);
+    L.env = RO_0017D3E0;
     L.one = All1Vector;
-    L.env[0] = RO_0017D3E0[0];
-    L.env[1] = RO_0017D3E0[1];
     iosUnitMatrix(L.m);
-    iosRotMatrixX(L.m, 1.5707964f);
-    if (cnt > 0) {
-        for (i = cnt, e = tbl; i != 0; i--, e += 0x40) {
+    iosRotMatrixX(L.m, 1.5707963f);
+    {
+        for (i = 0, e = tbl; i < cnt; i++, e += 0x40) {
             if (*(int *)(e + 0x20) != 0 && *(int *)(e + 0x34) != 0 &&
                 0.0f <= *(float *)(*(char **)(e + 0x34) + 0x10)) {
                 *(s128 *)out = *(s128 *)e;
-                *(s128 *)(out + 0x20) = *(s128 *)(e + 0x10);
-                *(float *)(out + 0xC) = *(float *)(e + 0x28);
-                ((float *)&L.one)[3] = *(float *)(e + 0x24);
+                do {
+                    ((QF *)(out + 0x20))->q = ((QF *)(e + 0x10))->q;
+                    *(float *)(out + 0xC) = *(float *)(e + 0x28);
+                    ((float *)&L.one)[3] = *(float *)(e + 0x24);
+                } while (0);
                 *(s128 *)(out + 0x10) = L.one;
                 out += 0x30;
             }
@@ -94,7 +97,7 @@ void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
     transMicroCode(7);
     ptclmanBegin();
     ptclmanBuildMatPacket(0, 1.0f, 1.0f);
-    ptclmanBuildEnvPacket(L.env, 2, L.m, 0, 0, 1.0f);
+    ptclmanBuildEnvPacket(&L.env, 1.0f, 2, L.m, 0, 0);
     ptclmanBuildVtxPacket(dl, n);
     ptclmanEnd();
     iosDlPopLayer();
