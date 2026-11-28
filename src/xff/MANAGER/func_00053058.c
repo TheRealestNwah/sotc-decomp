@@ -1,5 +1,4 @@
-/* Parked: 8 diffs. Motion-shift step for one entry of the character class motion table: resolves the info relocatable ref to the current motion resource, decides from info->xC whether the shift fires, then either leaves the old motion (callbacks, two CallMotShiftCallBackElemLeaveFunc calls, ReleaseCharacterClassAddMotSyncAnim, func_00051A60) or restarts it (func_00051958), runs info->fn and sets the blend frames. One pointer `p` walks the two leave callbacks at mot+0xA8 and is then reused for class+0x2C8, which puts that in $s0 like the Original. The empty asm after the prologue loads schedules the vidx/vcls spills like the Original, and a block-local float for the blend frames gives the Original's float registers (22 before). Remaining: tab, ref and the i*0x80 offset take $t1/$a2/$t0 where the Original uses $t0/$a3/$a2. The `long` return type came from a permuter run (16 diffs with `int` here); the Original most likely returns int. */
-#ifdef NONMATCHING
+/* Motion-shift step for one entry of the character class motion table: resolves the info relocatable ref to the current motion resource, decides from info->xC whether the shift fires, then either leaves the old motion (callbacks, two CallMotShiftCallBackElemLeaveFunc calls, ReleaseCharacterClassAddMotSyncAnim, func_00051A60) or restarts it (func_00051958), runs info->fn and sets the blend frames. One pointer `p` walks the two leave callbacks at mot+0xA8 and is then reused for class+0x2C8, which puts that in $s0 like the Original. The empty asm after the prologue loads schedules the vidx/vcls spills like the Original, and a block-local float for the blend frames gives the Original's float registers (22 before). An empty asm after the motion ref lookup closes the last diffs. */
 typedef struct {
     char pad0[4];
     char *mot;
@@ -31,7 +30,7 @@ extern float GetMotionResourceOriginalFrames(int);
 extern void func_00051958(MotEntry *, char *);
 extern void func_00051A60(int, char *, int, int, float);
 
-long func_00053058(int obj, int idx, MotInfo *info_, int res, float f)
+static long func_00053058(int obj, int idx, MotInfo *info_, int res, float f)
 {
     register MotInfo *info __asm__("$23") = info_;
     volatile int vidx;
@@ -70,6 +69,7 @@ long func_00053058(int obj, int idx, MotInfo *info_, int res, float f)
         r = *(char **)((char *)rp - off);
     else
         r = 0;
+    __asm__ volatile("");
     cur = 0;
     if (r != 0 && (int)r != DldSysUndefSymbol)
         cur = *(int *)(r + 0x10) + ((ref >> 18) & 0xFFF) * *(int *)(*(char **)(r + 8) + 0xC);
@@ -121,4 +121,3 @@ long func_00053058(int obj, int idx, MotInfo *info_, int res, float f)
     }
     return ret;
 }
-#endif
