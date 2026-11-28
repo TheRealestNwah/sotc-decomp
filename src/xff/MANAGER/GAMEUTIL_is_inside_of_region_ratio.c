@@ -1,5 +1,4 @@
-/* Parked: 4 diffs, same size. Type 0 returns 1 - GAMEUTIL_get_dist_ratio(VU0 distance), types 1 and 3 build a matrix from quat+center and call GetRateInOutEllipticalSphereVolume / GetRateInOutCubeVolume with (x,y,z,1) inner/outer vectors, other types hit break 0. Block-local aggregate initializers for the inner/outer vectors put the type 3 path in the Original's order. Remaining: in the type 1 path the Original schedules the type compare constant and the pos copy before lui 1.0; eout-first, a shared 1.0 local and a pos copy local leave that at 4 or worse. */
-#ifdef NONMATCHING
+/* Type 0 returns 1 - GAMEUTIL_get_dist_ratio(VU0 distance), types 1 and 3 build a matrix from quat+center and call GetRateInOutEllipticalSphereVolume / GetRateInOutCubeVolume with (x,y,z,1) inner/outer vectors, other types hit break 0. Block-local aggregate initializers for the inner/outer vectors put the type 3 path in the Original's order. An empty asm after the $v0 matrix pin in the type 1 path closes the last diffs. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -70,6 +69,7 @@ float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4
         r = 1.0f - GAMEUTIL_get_dist_ratio(distance(pos, center), x0, x1);
     } else {
         register Vec4 *mp __asm__("$2") = m;
+        __asm__ volatile("");
         __asm__("" : "+r"(mp));
         quatPosToMatrix(mp, quat, center);
         if (type == 1) {
@@ -88,4 +88,3 @@ float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4
     }
     return r;
 }
-#endif
