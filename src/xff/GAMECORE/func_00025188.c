@@ -1,26 +1,37 @@
 extern void gsReg(long, long);
 extern int D_0017A82C, D_0017A830, D_0017A420[];
 
-#ifdef NONMATCHING /* 109 diffs, same word count: GS register packing, temporaries hoisted differently */
-static void func_00025188(int base, int dst, unsigned int id0)
+#ifdef NONMATCHING /* 17 diffs, same word count: register numbering only. The Original keeps x*w in $a3 and D_0017A82C in $t2 (ours swap them), and puts (yh<<4)+8 in $s1 and (xw<<4)+8 in $s3 (ours swap them). */
+static int func_00025188(int base, int dst, unsigned int id)
 {
-    unsigned int id = id0 & 0xFF;
-    int x = id & 0xF;
-    int y = id >> 4;
-    int w = D_0017A82C;
-    int h = D_0017A830;
-    int xw = x * w;
-    int yh = y * h;
-    int s4 = D_0017A420[id];
-    int ya = yh + h;
-    int t = base + ((s4 + 0x800) << 4);
+    int x, y, w, h, xw, yh, s4, ya, xs, b1, d1, v0, b0, u0, d0, u1, v1;
+
+    id &= 0xFF;
+    x = id & 0xF;
+    y = id >> 4;
+    w = D_0017A82C;
+    h = D_0017A830;
+    xw = x * w;
+    yh = y * h;
+    s4 = D_0017A420[id];
+    ya = yh + h;
+    xs = xw + s4;
+    v0 = (yh << 4) + 8;
+    b0 = base + 0x8000;
+    b1 = base + ((s4 + 0x800) << 4);
+    u1 = (xs << 4) + 8;
+    d0 = dst + 0x8000;
+    d1 = dst + ((h + 0x800) << 4);
+    u0 = (xw << 4) + 8;
+    v1 = (ya << 4) + 8;
 
     if (((id + 0xDF) & 0xFF) < 0x5A) {
-        gsReg(8, ((long)(xw + s4) << 14) | 0xA | ((long)xw << 4) | ((long)ya << 34) | ((long)yh << 24));
-        gsReg(3, (long)((xw << 4) + 8) | ((long)((yh << 4) + 8) << 16));
-        gsReg(4, (long)(base + 0x8000) | ((long)(dst + 0x8000) << 16) | 0xFFFE524F00000000L);
-        gsReg(3, (long)((ya << 4) + 8) << 16 | (long)(((xw + s4) << 4) + 8));
-        gsReg(4, (long)(unsigned int)t | ((long)(dst + ((h + 0x800) << 4)) << 16) | 0xFFFE524F00000000L);
+        gsReg(8, ((long)xw << 4) | ((long)xs << 14) | ((long)yh << 24) | 0xA | ((long)ya << 34));
+        gsReg(3, (long)u0 | ((long)v0 << 16));
+        gsReg(4, (long)b0 | ((long)d0 << 16) | 0xFFFE524F00000000L);
+        gsReg(3, (long)u1 | ((long)v1 << 16));
+        gsReg(4, (long)b1 | ((long)d1 << 16) | 0xFFFE524F00000000L);
     }
+    return base + (s4 << 4);
 }
 #endif
