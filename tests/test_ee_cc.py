@@ -57,3 +57,27 @@ def test_assembler_option_comes_from_the_same_config(tmp_path):
         "-G0",
         "--asm-fill-delay-slots",
     ]
+
+
+def test_compile_goes_through_the_wsl_runner_when_set(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(ee_cc, "find_cc1", lambda _: tmp_path / "cc1")
+    monkeypatch.setattr(ee_cc, "include_dir_for", lambda _: None)
+    calls = []
+
+    def runner(argv):
+        calls.append(argv)
+        output.write_bytes(b"\x7fELF")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    output = tmp_path / "out.o"
+    monkeypatch.setattr(ee_cc, "wsl_runner", runner)
+    monkeypatch.setattr(ee_cc, "run_wsl", lambda argv: pytest.fail("started wsl.exe"))
+    assert (
+        ee_cc.compile_and_assemble(
+            tmp_path, tmp_path / "a.c", ["-O2", "-G0"], output, tmp_path / "ee-as"
+        )
+        is None
+    )
+    assert calls[0][:2] == ["bash", "-c"] and calls[0][-2:] == ["-O2", "-G0"]

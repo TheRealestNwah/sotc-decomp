@@ -83,6 +83,7 @@ The Original Loader must be at `iso/SCUS_974.72` (copied from the owner's own di
    - `python tools/permute.py run build/permuter/<function> -j5 --best-only --stop-on-zero`
    - Improvements land in `build/permuter/<function>/output-<score>-*/`. A score of 0 is a match.
    - Only the target function is scored (objdump `--disassemble=<function>`), and `setup` turns off the passes that change meaning (`SEMANTIC_PASSES` in `tools/permute.py`, written to `settings.toml` as `weight_overrides`). Rerun `setup` for directories made before this, whose scores counted every function in the file.
+   - Each worker compiles and disassembles candidates in-process (no Git bash or second Python per candidate) and sends its compiles to one long-lived `tools/wsl_exec_server.py` instead of starting `wsl.exe` each time, about 4x the candidates per second. `SOTC_PERMUTER_WSL_SERVER=0` turns the server off; a `compile.sh` that `setup` didn't write takes the upstream path.
    - `PERM_GENERAL`/`PERM_ONCE` can wrap register pins and barrier `asm`, for example `PERM_GENERAL(register int x asm("$16") = a;, int x = a;)`.
    - Copy the useful change back by hand, then check with try_compilers.
 
@@ -152,6 +153,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `sdk_routines.py`: checks `config/sdk_routines.txt`, the SDK routines identified in the Game modules by signature, and prints entries for new ones
   - `handwritten_asm.py`: the same for `config/handwritten_asm.txt`, the Handwritten asm in the Loader and the Game modules (ADR 0017)
   - `m2c.py`, `permute.py`: run m2c and decomp-permuter on an XFF function
+  - `wsl_exec_server.py`: runs commands sent as JSON lines inside one WSL process (the permuter's compile server)
   - `refrun.py`: records and diffs Reference runs from PCSX2 (`docs/reference-runs.md`), with `pine.py` (PCSX2 PINE client), `p2m2.py` (Input Recording files) and `disc.py` (reads files from a Disc image)
 - `asm/xff/<MODULE>/`: generated Game module assembly (gitignored like all asm)
 - `include/xff_macro.inc`: label macros for Game module asm. Labels are local by default; `.globl` comes from the original symbol table.
