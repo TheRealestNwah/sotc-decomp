@@ -1,4 +1,4 @@
-/* Parked: 5 diffs. The dead-zone zero is pinned to $f1 and the result to
+/* Parked: 3 diffs. An empty asm after the 0x18 store saves two. The dead-zone zero is pinned to $f1 and the result to
  * $f21, and GAMEUTIL_get_increase_value is declared (float, float, int) so
  * the tail call sets $a0 last, as in GAMEUTIL_get_spring_interpolate_value_extend.
  * Remaining: the Original sets $f12 (cur) before the speed-limit branches and
@@ -124,6 +124,7 @@ float doit_double_spring_interp_cntrl(char *p, int reset, float target, float dt
     }
     v = value_extend(*(float *)(p + 0x0), *(float *)(p + 0x4), *(float *)(p + 0x18), *(int *)(p + 0x14), target, *(float *)(p + 0x10), dt);
     *(float *)(p + 0x18) = v;
+    __asm__ volatile("");
     v = value_extend(*(float *)(p + 0x8), *(float *)(p + 0xC), *(float *)(p + 0x1C), *(int *)(p + 0x14), v, *(float *)(p + 0x10), dt);
     *(float *)(p + 0x1C) = v;
     return v;
