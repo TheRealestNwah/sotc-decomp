@@ -1,10 +1,10 @@
 extern void gsReg(long, long);
 extern int D_0017A82C, D_0017A830, D_0017A420[];
 
-#ifdef NONMATCHING /* 17 diffs, same word count: register numbering only. The Original keeps x*w in $a3 and D_0017A82C in $t2 (ours swap them), and puts (yh<<4)+8 in $s1 and (xw<<4)+8 in $s3 (ours swap them). */
+#ifdef NONMATCHING /* 15 diffs, same word count: register numbering only. The Original keeps x and x*w in $a3 and D_0017A82C in $t2 (ours swap them), and puts (yh<<4)+8 in $s1 and (xw<<4)+8 in $s3 (ours swap them). */
 static int func_00025188(int base, int dst, unsigned int id)
 {
-    int x, y, w, h, xw, yh, s4, ya, xs, b1, d1, v0, b0, u0, d0, u1, v1;
+    int x, y, w, h, xw, yh, s4, ya, xs, b1, d1, v0, b0, u0, xw16, d0, u1, v1;
 
     id &= 0xFF;
     x = id & 0xF;
@@ -12,6 +12,7 @@ static int func_00025188(int base, int dst, unsigned int id)
     w = D_0017A82C;
     h = D_0017A830;
     xw = x * w;
+    xw16 = xw << 4;
     yh = y * h;
     s4 = D_0017A420[id];
     ya = yh + h;
@@ -22,7 +23,7 @@ static int func_00025188(int base, int dst, unsigned int id)
     u1 = (xs << 4) + 8;
     d0 = dst + 0x8000;
     d1 = dst + ((h + 0x800) << 4);
-    u0 = (xw << 4) + 8;
+    u0 = xw16 + 8;
     v1 = (ya << 4) + 8;
 
     if (((id + 0xDF) & 0xFF) < 0x5A) {
