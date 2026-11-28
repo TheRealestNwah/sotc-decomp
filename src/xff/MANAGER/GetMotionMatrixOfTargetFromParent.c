@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 7 diffs, same size (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c).
+/* Parked: 3 diffs (empty asm after quatPosScaleMatrix), same size (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c).
  * Pinning g to $a0 and writing the parent matrix as p * 64 + mtx give the
  * Original's registers. Remaining: scheduling only. The Original computes
  * &rot[idx] before &nodes[idx].pos and &mtx[idx], and loads node->parent
@@ -182,6 +182,7 @@ void GetMotionMatrixOfTargetFromParent(Mtx *mtx, Vec *qout, Motion *mot, Vec *ro
         return;
     }
     quatPosScaleMatrix(&m, q, &node->pos, scale);
+    __asm__ volatile("");
     p = node->parent;
     g = &D_001365B0;
     gm = (Mtx *)(g - 3);
