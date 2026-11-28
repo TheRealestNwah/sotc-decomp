@@ -96,6 +96,16 @@ cp "$work/out.o" "$output"
 LINUX_PIPELINE = LINUX_PIPELINE_TEMPLATE.replace("@STAGE_INCLUDE@", STAGE_INCLUDE)
 
 
+def run_wsl(argv: list[str]) -> subprocess.CompletedProcess:
+    """Run a Linux command with a fresh `wsl -e`."""
+    return subprocess.run(["wsl", "-e", *argv], capture_output=True, text=True, errors="replace")
+
+
+# Replaces run_wsl when set, e.g. by tools/permute.py with a long-lived
+# tools/wsl_exec_server.py, so each compile skips starting wsl.exe.
+wsl_runner = None
+
+
 def compile_and_assemble(
     compiler_dir: Path, source: Path, flags: list[str], output: Path, package_as: Path
 ) -> str | None:
@@ -111,16 +121,15 @@ def compile_and_assemble(
                 asm, output, package_as, small_data_limit(flags), fill_delay_slots=fill_delay_slots
             )
     include = include_dir_for(source)
-    result = subprocess.run(
+    result = (wsl_runner or run_wsl)(
         [
-            "wsl", "-e", *(["env", f"inc={wsl_path(include)}"] if include else []),
+            *(["env", f"inc={wsl_path(include)}"] if include else []),
             "bash", "-c", LINUX_PIPELINE, "ee-cc",
             wsl_path(cc1), wsl_path(package_as), wsl_path(source), wsl_path(output),
             wsl_path(ROOT / "tools/ee_asm.py"), I386_LIBS,
             FILL_DELAY_SLOTS if fill_delay_slots else "", str(small_data_limit(flags)),
             *flags,
-        ],
-        capture_output=True, text=True, errors="replace",
+        ]
     )  # fmt: skip
     if result.returncode != 0 or not output.exists() or output.stat().st_size == 0:
         output.unlink(missing_ok=True)

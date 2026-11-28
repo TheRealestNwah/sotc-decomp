@@ -148,8 +148,9 @@ def test_permuter_workers_install_typedef_printer(monkeypatch, inherited):
     monkeypatch.setitem(sys.modules, "src.main", module)
     monkeypatch.setattr(permute, "_original_permuter_worker", original if inherited else None)
     monkeypatch.setattr(permute, "install_typedef_printer", lambda: events.append("install"))
+    monkeypatch.setattr(permute, "install_fast_paths", lambda: events.append("fast"))
     permute.permuter_worker("context", "tasks", "results")
-    assert events == ["install", ("context", "tasks", "results")]
+    assert events == ["install", "fast", ("context", "tasks", "results")]
 
 
 @pytest.mark.parametrize(
@@ -352,3 +353,98 @@ def test_objdump_disassembles_only_the_target(monkeypatch, capsys, function, exp
     assert permute.main(["objdump", *(["--function", function] if function else []), "a.o"]) == 0
     assert expected in calls[0]
     assert calls[0][-1] == "a.o"
+
+
+def test_compile_sh_arguments_reads_setup_scripts_only():
+    ours = '#!/bin/bash\nexec "/c/py.exe" "/d/r/tools/ee_cc.py" "$1" "$3" --loader --flag=-x\n'
+    assert permute.compile_sh_arguments(ours) == ["--loader", "--flag=-x"]
+    assert permute.compile_sh_arguments(ours.replace(" --loader --flag=-x", "")) == []
+    assert permute.compile_sh_arguments('#!/bin/bash\nexec gcc "$1" -o "$3"\n') is None
+    assert permute.compile_sh_arguments("#!/bin/bash\necho hi\n") is None
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        (["py", "/r/tools/permute.py", "objdump", "--function", "f"], (True, "f")),
+        (["py", "/r/tools/permute.py", "objdump"], (True, None)),
+        (["mips-linux-gnu-objdump", "-drz"], (False, None)),
+        (["py", "/r/other.py", "objdump", "--function", "f"], (False, None)),
+        (None, (False, None)),
+    ],
+)
+def test_objdump_function_recognizes_this_scripts_objdump(command, expected):
+    assert permute.objdump_function(command) == expected
+
+
+def test_wsl_exec_server_answers_one_json_line_per_request():
+    from tools import wsl_exec_server
+
+    requests = [
+        ["python", "-c", "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"],
+        "not a list",
+        [],
+    ]
+    requests[0][0] = sys.executable
+    text = "\n".join(__import__("json").dumps(r) for r in requests) + "\n\n"
+    result = subprocess.run(
+        [sys.executable, wsl_exec_server.__file__],
+        input=text, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    answers = [__import__("json").loads(line) for line in result.stdout.splitlines()]
+    assert answers[0] == {"returncode": 3, "stdout": "out\n", "stderr": "err\n"}
+    assert [a["returncode"] for a in answers[1:]] == [-1, -1]
+
+
+def test_wsl_exec_server_reports_missing_programs():
+    from tools import wsl_exec_server
+
+    answer = wsl_exec_server.handle('["/no/such/program"]')
+    assert answer["returncode"] == -1 and answer["stderr"]
+
+
+def test_wsl_server_falls_back_to_fresh_wsl_when_the_server_dies(monkeypatch):
+    from tools import ee_cc
+
+    class Dead:
+        def __init__(self, *args, **kwargs):
+            self.stdin = SimpleNamespace(write=self._fail, flush=lambda: None, close=lambda: None)
+            self.stdout = None
+
+        def _fail(self, text):
+            raise BrokenPipeError
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            return 0
+
+    started = []
+    monkeypatch.setattr(permute.subprocess, "Popen", lambda *a, **k: started.append(a) or Dead())
+    fresh = []
+    monkeypatch.setattr(
+        ee_cc, "run_wsl", lambda argv: fresh.append(argv) or subprocess.CompletedProcess(argv, 0)
+    )
+    server = permute.WslServer()
+    assert server(["true"]).returncode == 0
+    assert server(["true"]).returncode == 0
+    assert len(started) == 1 and fresh == [["true"], ["true"]]
+
+
+def test_wsl_server_relays_answers(monkeypatch):
+    import io as _io
+
+    class Live:
+        def __init__(self, *args, **kwargs):
+            self.stdin = _io.StringIO()
+            self.stdout = _io.StringIO('{"returncode": 1, "stdout": "o", "stderr": "e"}\n')
+
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(permute.subprocess, "Popen", lambda *a, **k: Live())
+    result = permute.WslServer()(["cc1", "x.c"])
+    assert (result.args, result.returncode, result.stdout, result.stderr) == (
+        ["cc1", "x.c"], 1, "o", "e",
+    )  # fmt: skip

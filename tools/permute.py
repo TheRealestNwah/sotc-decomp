@@ -395,16 +395,23 @@ def protect_inline_asm(source: str) -> str:
     return source
 
 
-def objdump(obj: str, function: str | None = None) -> int:
-    # Only the target function: the permuter scores everything objdump prints,
-    # and the other functions of a multi-function C file would each count as
-    # inserted instructions (100 points apiece in its scorer).
+def dump(obj: str, function: str | None = None) -> str:
+    """The normalized disassembly of `function` (the whole object if None).
+
+    Only the target function: the permuter scores everything objdump prints,
+    and the other functions of a multi-function C file would each count as
+    inserted instructions (100 points apiece in its scorer).
+    """
     only = [f"--disassemble={function}"] if function else ["-d"]
     out = subprocess.run(
         [f"{CROSS}objdump", *only, "-rz", "-m", "mips:5900", obj],
         check=True, capture_output=True, text=True,
     ).stdout  # fmt: skip
-    sys.stdout.write(normalize_objdump(out))
+    return normalize_objdump(out)
+
+
+def objdump(obj: str, function: str | None = None) -> int:
+    sys.stdout.write(dump(obj, function))
     return 0
 
 
@@ -424,6 +431,153 @@ def install_typedef_printer() -> None:
     CGenerator.visit_Typedef = attributed_typedef
 
 
+def compile_sh_arguments(text: str) -> list[str] | None:
+    """The tools/ee_cc.py arguments after source and output in a compile.sh
+    written by `setup`, or None for any other script."""
+    import shlex
+
+    for line in text.splitlines():
+        if line.startswith("exec "):
+            words = shlex.split(line[len("exec ") :])
+            if len(words) >= 4 and Path(words[1]).name == "ee_cc.py" and words[2:4] == ["$1", "$3"]:
+                return words[4:]
+    return None
+
+
+def in_process_compile(self, source: str, *, show_errors: bool = False) -> str | None:
+    """Compiler.compile without Git bash and a second Python per candidate.
+
+    Runs tools/ee_cc.py's main in this worker, with the arguments of the
+    directory's compile.sh. Other compile scripts take the upstream path.
+    """
+    import tempfile
+    from contextlib import redirect_stderr
+
+    from tools import ee_cc
+
+    try:
+        extra = compile_sh_arguments(Path(self.compile_cmd).read_text(encoding="utf-8"))
+    except OSError:
+        extra = None
+    if extra is None or self.debug_mode:
+        return _original_compile(self, source, show_errors=show_errors)
+    show_errors = show_errors or self.show_errors
+    with tempfile.NamedTemporaryFile(
+        prefix="permuter", suffix=".c", mode="w", delete=False, encoding="utf-8"
+    ) as f:
+        c_name = f.name
+        f.write(source)
+    with tempfile.NamedTemporaryFile(prefix="permuter", suffix=".o", delete=False) as f2:
+        o_name = f2.name
+    try:
+        if show_errors:
+            status = ee_cc.main([c_name, o_name, *extra])
+        else:
+            with redirect_stderr(io.StringIO()):
+                status = ee_cc.main([c_name, o_name, *extra])
+    finally:
+        Path(c_name).unlink(missing_ok=True)
+    if status != 0:
+        Path(o_name).unlink(missing_ok=True)
+        return None
+    return o_name
+
+
+def objdump_function(command: list[str] | None) -> tuple[bool, str | None]:
+    """Whether an objdump_command is this script's `objdump`, and its --function."""
+    if not command or "objdump" not in command:
+        return False, None
+    i = command.index("objdump")
+    if i == 0 or Path(command[i - 1]).name != Path(__file__).name:
+        return False, None
+    rest = command[i + 1 :]
+    if "--function" in rest and rest.index("--function") + 1 < len(rest):
+        return True, rest[rest.index("--function") + 1]
+    return True, None
+
+
+def in_process_objdump(o_filename, arch, *, objdump_command=None, **kwargs):
+    """src.objdump.objdump with this script's normalization done in-process,
+    saving one Python start per candidate."""
+    import src.objdump as permuter_objdump
+
+    ours, function = objdump_function(objdump_command)
+    if not ours:
+        return permuter_objdump.objdump(o_filename, arch, objdump_command=objdump_command, **kwargs)
+    lines = dump(o_filename, function).splitlines()
+    return permuter_objdump.simplify_objdump(lines, arch, **kwargs)
+
+
+class WslServer:
+    """One long-lived tools/wsl_exec_server.py, so a compile doesn't start wsl.exe.
+
+    Falls back to a fresh `wsl -e` (and stays there) if the server dies.
+    """
+
+    def __init__(self) -> None:
+        self._process: subprocess.Popen | None = None
+        self._broken = False
+
+    def _start(self) -> subprocess.Popen:
+        if self._process is None or self._process.poll() is not None:
+            self._process = subprocess.Popen(
+                ["wsl", "-e", "python3", wsl_path(ROOT / "tools/wsl_exec_server.py")],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+            )  # fmt: skip
+        return self._process
+
+    def __call__(self, argv: list[str]) -> subprocess.CompletedProcess:
+        import json
+
+        from tools import ee_cc
+
+        if not self._broken:
+            try:
+                process = self._start()
+                process.stdin.write(json.dumps(argv) + "\n")
+                process.stdin.flush()
+                answer = json.loads(process.stdout.readline())
+                return subprocess.CompletedProcess(
+                    argv, answer["returncode"], answer["stdout"], answer["stderr"]
+                )
+            except (OSError, ValueError, KeyError):
+                self._broken = True
+                self.close()
+        return ee_cc.run_wsl(argv)
+
+    def close(self) -> None:
+        if self._process is not None:
+            try:
+                self._process.stdin.close()
+                self._process.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                self._process.kill()
+            self._process = None
+
+
+_original_compile = None
+
+
+def install_fast_paths() -> None:
+    """Replace the per-candidate shell-outs with in-process calls."""
+    global _original_compile
+    import atexit
+
+    import src.compiler as permuter_compiler
+    import src.scorer as permuter_scorer
+
+    from tools import ee_cc
+
+    if permuter_compiler.Compiler.compile is not in_process_compile:
+        _original_compile = permuter_compiler.Compiler.compile
+        permuter_compiler.Compiler.compile = in_process_compile
+    permuter_scorer.objdump = in_process_objdump
+    if ee_cc.wsl_runner is None and os.environ.get("SOTC_PERMUTER_WSL_SERVER", "1") != "0":
+        server = WslServer()
+        ee_cc.wsl_runner = server
+        atexit.register(server.close)
+
+
 _original_permuter_worker = None
 
 
@@ -433,6 +587,7 @@ def permuter_worker(*args) -> None:
     import src.main as permuter_main
 
     install_typedef_printer()
+    install_fast_paths()
     worker = _original_permuter_worker or permuter_main.multiprocess_worker
     worker(*args)
 
@@ -466,6 +621,7 @@ def run(directory: Path, extra: list[str]) -> int:
     import src.main as permuter_main  # type: ignore[import-not-found]
 
     install_typedef_printer()
+    install_fast_paths()
     _original_permuter_worker = permuter_main.multiprocess_worker
     permuter_main.multiprocess_worker = permuter_worker
 
