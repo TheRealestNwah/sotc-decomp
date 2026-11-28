@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* parked draft: 5 diffs (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c). Pinning scale to $s1 and idx to $s2 gives the Original's saved-register order (&q in $s0); empty asm barriers after iosCopyMatrix and the qout store keep ix live so qout[ix] uses a temporary. Left: the idx & 0x10000 test lands in $v1, and the loop copies c = ix before loading mot->nodes and tests c instead of ix */
+#ifdef NONMATCHING /* parked draft: 4 diffs (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c). Pinning scale to $s1 and idx to $s2 gives the Original's saved-register order (&q in $s0); empty asm barriers after iosCopyMatrix and the qout store keep ix live so qout[ix] uses a temporary. Another after the nodes load in the loop saves one diff. Left: the idx & 0x10000 test lands in $v1, and the loop copies c = ix before loading mot->nodes and tests c instead of ix */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -185,6 +185,7 @@ void GetMotionMatrixOfTargetFromRoot(Mtx *mtx, Vec *qout, Motion *mot, Vec *rot,
     unitQuat(&q);
     iosUnitMatrix(&acc);
     nodes = mot->nodes;
+    __asm__ volatile("");
     c = ix;
     while (c != -1) {
         Vec *r = &rot[c];
