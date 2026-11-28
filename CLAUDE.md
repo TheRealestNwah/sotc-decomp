@@ -73,12 +73,14 @@ The Original Loader must be at `iso/SCUS_974.72` (copied from the owner's own di
 
 1. Find the function in `asm/xff/<MODULE>/text.s` (`glabel <name>`). Small functions, and functions in a Source group with known ones from `tools/xff_tus.py`, are good starting points.
 2. Write it in `src/xff/<MODULE>/<name>.c`. When `tools/xff_tus.py` has identified the Original source file, use one C file for it (e.g. `src/xff/GAMECORE/sword.c`), with its statics in the original order and functions in original order; otherwise one file per function. Use struct layouts with explicit padding until real headers exist.
+   `python tools/similar.py <function> --module <MODULE> --show 1` lists the Matched functions whose instructions look most like it (all three modules) and prints the closest one's C, often a better start than a fresh draft.
    `python tools/m2c.py <function>` prints a first draft from m2c. Add `--through func_XXXXXXXX` when spimdisasm split the function at a tail call. Expect to fix types and structure by hand.
    For native EE type declarations, use `--ee-context types.c` (repeatable, self-contained declarations without preprocessor directives). Native `long` is 8 bytes; m2c's ordinary `--context` interprets it as 4. The wrapper adapts integer `long` to `long long` in temporary context files. Existing `--context` remains unchanged for declarations already written for m2c. Plain contexts are loaded before adapted contexts. Review the resulting draft's calls, pointer offsets and buffers; context conversion does not prove a match.
 3. Iterate with `python tools/try_compilers.py src/xff/<MODULE>/<name>.c --module <MODULE> --only ee-gcc2.96 --flags "-O2 -G0"` until it says MATCH. `MATCH?` means every word matches but a same-file (section-relative) target wasn't checked, because that needs the splice step's placement; `ninja check` confirms it. `--diff` prints a side-by-side listing of each mismatch (`*` differs, `?` unchecked).
 4. Run `python configure.py` (picks up new C files), then `ninja check`.
    Don't run `tools/progress.py` or touch the README progress table in a matching PR: every PR would edit the same lines and conflict with the others. The table is refreshed on main periodically, in its own PR.
 5. If it's close but stuck on register allocation or instruction order, keep it as a Parked attempt in `#ifdef NONMATCHING` (with an `#else` declaring it extern if other C calls it). Then let the permuter search:
+   - Before the permuter, `python tools/sweep.py <file.c> <function> --module <MODULE>` tries the usual hand edits in every combination and ranks them by differing words: `--pin VAR` (register pins), `--barriers` (an empty `asm` after each statement), `--decl-order`, and choice markers in the C (`/*@{*/ a /*@| b @}*/`) for statement order, union stores or casts. The best variant goes to `build/sweep/<function>/best.c`.
    - `python tools/permute.py setup <file.c> <function>`
    - `python tools/permute.py run build/permuter/<function> -j5 --best-only --stop-on-zero`
    - Improvements land in `build/permuter/<function>/output-<score>-*/`. A score of 0 is a match.
@@ -154,6 +156,8 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `handwritten_asm.py`: the same for `config/handwritten_asm.txt`, the Handwritten asm in the Loader and the Game modules (ADR 0017)
   - `m2c.py`, `permute.py`: run m2c and decomp-permuter on an XFF function
   - `wsl_exec_server.py`: runs commands sent as JSON lines inside one WSL process (the permuter's compile server)
+  - `sweep.py`: compiles every combination of hand-tuning edits to one function and ranks them
+  - `similar.py`: finds the Matched functions most like a given one and prints their C
   - `refrun.py`: records and diffs Reference runs from PCSX2 (`docs/reference-runs.md`), with `pine.py` (PCSX2 PINE client), `p2m2.py` (Input Recording files) and `disc.py` (reads files from a Disc image)
 - `asm/xff/<MODULE>/`: generated Game module assembly (gitignored like all asm)
 - `include/xff_macro.inc`: label macros for Game module asm. Labels are local by default; `.globl` comes from the original symbol table.
