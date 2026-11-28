@@ -253,6 +253,8 @@ There are three ways to automate them.
 
 ## Ranked recommendations
 
+Status (2026-11-28): 1 and 2 landed in #4339, 3 in #4340 (in-process compile and objdump plus a persistent WSL server, about 3.9x the candidates per second on `AddSortObj`), 4 as `tools/sweep.py` and 6 as `tools/similar.py` (mnemonic similarity through difflib rather than n-grams plus Levenshtein). 5 found and fixed one bug: a register pin inside a `PERM_` macro was encoded together with the macro name (#4339).
+
 | Rank | Recommendation | Effort | Expected gain | Tools touched |
 |---|---|---|---|---|
 | 1 | Filter the permuter's objdump to the target symbol (`--disassemble=<func_name>` read from `settings.toml`); verify on one multi-function park with `--debug`. | S | Scores that track real diffs on about half the parks; the permuter becomes usable where its baseline was "broken" | `tools/permute.py` (`objdump`) |
