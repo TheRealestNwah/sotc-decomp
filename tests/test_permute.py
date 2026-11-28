@@ -313,3 +313,42 @@ def test_compiled_size_passes_flags_to_ee_cc(monkeypatch, tmp_path):
         permute.compiled_size(tmp_path / "base.c", "f", ["--flag=--asm-fill-delay-slots"])
     assert calls[0][-1] == "--flag=--asm-fill-delay-slots"
     assert calls[0][-2] == str(tmp_path / "base.o")
+
+
+def test_protect_inline_asm_keeps_register_variables_inside_perm_macros():
+    src = (
+        'int f(int a) {\n    PERM_GENERAL(register int x asm("$16") = a;, int x = a;)\n'
+        '    PERM_GENERAL(asm("");, (void)0;)\n    return x;\n}\n'
+    )
+    out = protect_inline_asm(src)
+    encoded = [line.split()[-1] for line in out.splitlines() if "b64literal" in line]
+    assert [b64decode(e).decode("utf-8") for e in encoded] == [
+        'register int x asm("$16") = a;',
+        'asm("");',
+    ]
+    assert "PERM_GENERAL(\n#pragma" in out
+    assert ", int x = a;)" in out
+    assert out.startswith("\nextern int x;\n")
+
+
+def test_settings_scores_only_the_target_and_drops_semantic_passes():
+    import tomllib
+
+    settings = tomllib.loads(permute.settings_toml("func_00012340", "python"))
+    assert settings["func_name"] == "func_00012340"
+    assert settings["objdump_command"].endswith(" objdump --function func_00012340")
+    assert settings["weight_overrides"] == {p: 0 for p in permute.SEMANTIC_PASSES}
+
+
+@pytest.mark.parametrize(("function", "expected"), [("f", "--disassemble=f"), (None, "-d")])
+def test_objdump_disassembles_only_the_target(monkeypatch, capsys, function, expected):
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        return SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(permute.subprocess, "run", run)
+    assert permute.main(["objdump", *(["--function", function] if function else []), "a.o"]) == 0
+    assert expected in calls[0]
+    assert calls[0][-1] == "a.o"
