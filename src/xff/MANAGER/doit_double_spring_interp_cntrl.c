@@ -1,9 +1,8 @@
-/* Parked: 3 diffs. An empty asm after the 0x18 store saves two. The dead-zone zero is pinned to $f1 and the result to
+/* The dead-zone zero is pinned to $f1 and the result to
  * $f21, and GAMEUTIL_get_increase_value is declared (float, float, int) so
  * the tail call sets $a0 last, as in GAMEUTIL_get_spring_interpolate_value_extend.
- * Remaining: the Original sets $f12 (cur) before the speed-limit branches and
- * duplicates the $f13 move into each path; gcc hoists $f13 instead. */
-#ifdef NONMATCHING
+ * Loading the second spring's k from 0x8 before an empty asm and the 0x18
+ * store gives the Original's order. */
 extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 extern float GAMEUTIL_get_difference_value(int, float, float);
 extern float GAMEUTIL_get_increase_value(float, float, int);
@@ -117,16 +116,17 @@ static inline float reset_double_spring_interp_cntrl(char *p, float v)
 
 float doit_double_spring_interp_cntrl(char *p, int reset, float target, float dt)
 {
+    float k2;
     float v;
 
     if (reset == 1) {
         return reset_double_spring_interp_cntrl(p, target);
     }
     v = value_extend(*(float *)(p + 0x0), *(float *)(p + 0x4), *(float *)(p + 0x18), *(int *)(p + 0x14), target, *(float *)(p + 0x10), dt);
-    *(float *)(p + 0x18) = v;
+    k2 = *(float *)(p + 0x8);
     __asm__ volatile("");
-    v = value_extend(*(float *)(p + 0x8), *(float *)(p + 0xC), *(float *)(p + 0x1C), *(int *)(p + 0x14), v, *(float *)(p + 0x10), dt);
+    *(float *)(p + 0x18) = v;
+    v = value_extend(k2, *(float *)(p + 0xC), *(float *)(p + 0x1C), *(int *)(p + 0x14), v, *(float *)(p + 0x10), dt);
     *(float *)(p + 0x1C) = v;
     return v;
 }
-#endif
