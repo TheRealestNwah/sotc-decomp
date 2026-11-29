@@ -37,7 +37,7 @@ static inline void normalize4(void *v)
                          : : "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 14 diffs: $a0/$a1/$v1 choice for the node-pointer loads */
+#ifdef NONMATCHING /* 10 diffs: the [64]-array index form fixes the first node load; remaining are the $a0/$v1 choice for the s1<<4 / s1<<6 sums in the last block (the Original adds shift + pointer with the shift in $v1/$a1) */
 int func_00125C38(float *out, float *out2, int id, char *w)
 {
     float tmp[4] __attribute__((aligned(16)));
@@ -54,7 +54,7 @@ int func_00125C38(float *out, float *out2, int id, char *w)
         return 1;
     }
     if (*(int *)(GetCharacterClass(chr) + 0x378) == s1) {
-        quatMul(o, GetCharacterClass(chr) + 0x480, (s1 << 6) + *(char **)(*(char **)(w + 0x10) + 8) + 0x20);
+        quatMul(o, GetCharacterClass(chr) + 0x480, (char *)&((char (*)[64])*(char **)(*(char **)(w + 0x10) + 8))[s1][0x20]);
         normalize4(o);
         func_00127AC8(out2, *(void **)(GetLayoutClass(chr) + 0x134), out, s1, w);
         return 1;
