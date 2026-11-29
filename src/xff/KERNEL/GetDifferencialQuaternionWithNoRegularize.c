@@ -7,13 +7,39 @@ static inline float sqrtf(float x)
     return r;
 }
 
-/* Parked: ~80 words off. Structure and VU blocks follow the asm; sqrt.s is an inline asm because sqrtf() adds the errno call. The original keeps d in $f1 and 1.0f in $f3 (ours: $f2) and reloads 1.0f for 1+d. */
+static inline void scaleQ(float *o, float *v, float k)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)
+"
+                         "qmtc2.ni %2, vf6
+"
+                         "vmulx.xyzw vf5, vf5, vf6x
+"
+                         "sqc2 vf5, 0x0(%1)
+"
+                         : "+r"(v) : "r"(o), "r"(k) : "memory");
+}
+
+static inline void scaleQ3(float *o, float *v, float k)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)
+"
+                         "qmtc2.ni %2, vf6
+"
+                         "vmulx.xyz vf5, vf5, vf6x
+"
+                         "sqc2 vf5, 0x0(%1)
+"
+                         : "+r"(v) : "r"(o), "r"(k) : "memory");
+}
+
+/* Parked: 7 words off. The helpers' "+r" pointer operands give the Original's pointer copies (daddu); the Original schedules those copies before the two sqrt.s, ours after them, and the final scale takes its factor in $v0 (ours: $v1). */
 #ifdef NONMATCHING
 void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, float *up)
 {
     struct { Vec4 t0; Vec4 t1; } L;
     float d;
-    float *p0, *p1;
+    float *t1, *p0, *p1;
 
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
@@ -39,6 +65,7 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
 " : : "r"(out) : "memory");
         return;
     }
+    t1 = L.t1;
     if (d <= -1.0f) {
         float w, s;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
@@ -60,17 +87,10 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
                          "sqc2 vf5, 0x0(%0)
 "
                          : : "r"(L.t0), "r"(up) : "memory");
-        w = sqrtf(0.0f);
+w = sqrtf(0.0f);
         s = sqrtf(1.0f);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "qmtc2.ni %2, vf6
-"
-                         "vmulx.xyzw vf5, vf5, vf6x
-"
-                         "sqc2 vf5, 0x0(%0)
-"
-                         : : "r"(out), "r"(L.t0), "r"(s) : "memory");
+        scaleQ(out, L.t0, s);
+
         out[3] = w;
         return;
     }
@@ -87,8 +107,9 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
                          "sqc2 vf7, 0x0(%0)
 "
                          : : "r"(L.t0), "r"(a), "r"(b) : "memory");
+    p1 = t1;
     p0 = L.t0;
-    p1 = L.t1;
+
     if (d < 0.0f) {
         float m;
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)
@@ -125,18 +146,11 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
                          "sqc2 vf5, 0x0(%0)
 "
                          : : "r"(p1), "r"(up) : "memory");
+s = sqrtf(1.0f);
             w = sqrtf(0.0f);
-            s = sqrtf(1.0f);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "qmtc2.ni %2, vf6
-"
-                         "vmulx.xyzw vf5, vf5, vf6x
-"
-                         "sqc2 vf5, 0x0(%0)
-"
-                         : : "r"(out), "r"(L.t1), "r"(s) : "memory");
-            out[3] = d;
+
+scaleQ(out, p1, s);
+            out[3] = w;
             return;
         }
     }
@@ -146,15 +160,8 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
         p = sqrtf(p);
         h = 0.70710677f;
         r = h / p;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "qmtc2.ni %2, vf6
-"
-                         "vmulx.xyzw vf5, vf5, vf6x
-"
-                         "sqc2 vf5, 0x0(%0)
-"
-                         : : "r"(out), "r"(L.t0), "r"(r) : "memory");
+        p1 = p0;
+        scaleQ3(out, p1, r);
         out[3] = p * h;
     }
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)
