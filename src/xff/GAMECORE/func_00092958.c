@@ -1,5 +1,4 @@
-/* Parked: 4 diffs, same size. Shoulder collision probe: transforms the motion node tool position, B_0018B7B0 and the class origin into object space, casts a cyclic Z/Y one-way collision probe along the class quaternion turned by -0x8000 about Z and -0x2000 about X, and on a hit writes either the hit position or a point rotated by the arcsine of the target direction. Called as T_00092958 from nico_player_colfit_Shoulder.c. The SetQuaternionByAxisRotateVWithNoRegularize destinations pass through an opaque asm so gcc recomputes them, while &qD0 and &q120 are held in pointer variables (s0) like the Original. The probe's float argument is declared before the filter callback (EABI passes it in $f12 either way) so its mov.s is scheduled before the callback's addiu. Remaining: the XUnitVector address is set up after the mul.s and &q130 before it, the reverse of the Original. */
-#ifdef NONMATCHING
+/* Shoulder collision probe: transforms the motion node tool position, B_0018B7B0 and the class origin into object space, casts a cyclic Z/Y one-way collision probe along the class quaternion turned by -0x8000 about Z and -0x2000 about X, and on a hit writes either the hit position or a point rotated by the arcsine of the target direction. Called as T_00092958 from nico_player_colfit_Shoulder.c. The SetQuaternionByAxisRotateVWithNoRegularize destinations pass through an opaque asm so gcc recomputes them, while &qD0 and &q120 are held in pointer variables (s0) like the Original. The probe's float argument is declared before the filter callback (EABI passes it in $f12 either way) so its mov.s is scheduled before the callback's addiu. The &q130 asm comes after its call, which puts the XUnitVector address before the mul.s as in the Original. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -204,7 +203,7 @@ static int func_00092958(s128 *out, int *obj0)
         short ang = (short)(int)(iosGetASinfExact(v110.y) * 32768.0f / 3.1415926f);
         void *p120 = &q120;
         rq = *(void **)(cc + 0x13C);
-        { void *pc = &q130; __asm__("" : "+r"(pc)); SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); }
+        { void *pc = &q130; SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); __asm__("" : "+r"(pc)); }
         quatMul(p120, rq, &q130);
         v100.w = 1.0f;
         quatPosTransform(out, &v100, &v60, p120);
@@ -213,4 +212,3 @@ static int func_00092958(s128 *out, int *obj0)
     }
     return 0;
 }
-#endif
