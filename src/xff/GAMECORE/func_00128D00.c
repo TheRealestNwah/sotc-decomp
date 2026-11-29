@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 4 words: the order of the a1/a3 argument moves at 0x294 and the sll/lq order of the else-branch quat store */
+#ifdef NONMATCHING /* 2 words: the a1/a3 argument moves at 0x294 (the Original sets a3 first and puts the a1 move in the jal delay slot). The do-while around the else-branch quat store fixes its sll/lq order (from the permuter). Laundering, pinning or casting the call's arguments did not help. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int s128 __attribute__((mode(TI)));
 
@@ -242,8 +242,10 @@ void func_00128D00(float *out, WormNode *n, float *a, float *b, float *q, float 
         quatMul((float *)(char *)&((s128 *)n->quats)[n->idx], dq, lq);
     } else {
         GetLimitationQuaternion(dq, dq, 2.0f * (deg * 0.0174532924f));
-        *(s128 *)(char *)&((s128 *)n->quats)[n->idx] = *(s128 *)dq;
-        __asm__ __volatile__("" : : : "memory");
+        do {
+            *(s128 *)(char *)&((s128 *)n->quats)[n->idx] = *(s128 *)dq;
+            __asm__ __volatile__("" : : : "memory");
+        } while (0);
     }
     GetMotionMatrixOfTargetFromParent(n->p8, n->pC, n->p10, n->quats, n->pB4, n->pB8, n->idx);
 }
