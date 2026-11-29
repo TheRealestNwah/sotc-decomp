@@ -1,11 +1,11 @@
-/* Parked: 11 diffs, same size. Probes a fan of eight directions (angles from RO_001813C8 in degrees,
+/* Parked: 7 diffs, same size. Probes a fan of eight directions (angles from RO_001813C8 in degrees,
    rotated about Y from ZDirVector) of length radius around center against the path collision,
    keeps the hit nearest center (true distance via vsqrt) and stores it pulled back by 0.1 along
-   the probe; returns whether any hit was found. Shape, frame and arguments match; assigning best
-   after the out copy keeps the RO_001813EC lui in $a2 like the Original. Remaining: the Original
-   loads best right after the prologue, before the out copy and the two float constants; here it
-   is scheduled after them. Assigning it before the copy (with or without barriers) rehoists the
-   lui, and pinning the 0.1 scale to $a2 loses the $f21 constant. */
+   the probe; returns whether any hit was found. Shape, frame and arguments match; the no-op
+   path++/path-- (from the permuter) moves the $a0 spill and the fmove of radius like the
+   Original. Remaining: the Original loads best (lwc1 $f20 from RO_001813EC) right after the
+   prologue, before the out copy and the 0.1 constant; here it is scheduled after them, and
+   assigning it before the copy rehoists the lui (20 diffs). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -80,6 +80,8 @@ int getHitPosWayCollision(int path, Vec4 *out, Vec4 *center, float radius)
 
     out->q = center->q;
     best = RO_001813EC;
+    path++;
+    path--;
     for (i = 0; i < 8; i++) {
         float d;
 
