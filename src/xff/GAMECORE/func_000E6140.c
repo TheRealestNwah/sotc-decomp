@@ -24,7 +24,7 @@ extern void constructor_camera_collision_data(void *);
 extern void func_000ECB78(void *, void *);
 extern void func_000ECBA0(void *);
 
-#ifdef NONMATCHING /* 10 diffs: only the order of the three swc1 stores and the sq of +0x20 in the 0x60, 0x120 and 0x160 init blocks differs. The Original schedules each copy differently, so each block spells out its own store order (13 diffs with one shared inline); calls, offsets and constants match */
+#ifdef NONMATCHING /* 8 diffs: only the order of the three swc1 stores and the sq of +0x20 in the 0x60 and 0x120 init blocks differs, plus the 0x160 block storing its +0x34 float through $s0 instead of the block pointer. Each block spells out its own store order (the w temp in the 0x160 block fixes that block's order); calls, offsets and constants match */
 #define PT(v, o) Vec4 *v = (Vec4 *)(p + (o))
 #define W(v, k) (((float *)&v[3])[k])
 
@@ -78,10 +78,12 @@ void func_000E6140(char *p, void *a1)
     }
     {
         PT(v, 0x160);
+        float *w;
         v[0] = ZeroPoint;
+        w = (float *)&v[3];
         v[1] = ZeroPoint;
         v[2] = ZUnitVector;
-        W(v, 0) = W(v, 1) = zero;
+        W(v, 0) = w[1] = zero;
         W(v, 2) = 4.5f;
     }
     F(0x1A0) = one;
