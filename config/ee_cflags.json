@@ -68,6 +68,9 @@
   "src/xff/MANAGER/InitLwsDemoOrientManagerObj.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/func_00053AE0.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/ResetCharacterObjGeoDynamics.c": [
     "-fno-strict-aliasing"
   ],
