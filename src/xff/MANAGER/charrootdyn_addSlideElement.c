@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 56 diffs: word count matches (129); the ZeroVector hi/lo pair is hoisted above the 0x124 load (target keeps it after the branch); explicit %hi/%lo asm did not help */
+#ifdef NONMATCHING /* 6 diffs: the ZeroVector lui/addiu pair is still scheduled above the 0x124 load and branch (target keeps it in the taken block, with daddu a0 in the delay slot) */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -50,7 +50,6 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     Vec4 buf[4];
     float slope = 0.0f;
     float f1;
-    float lim;
     float t;
     float len2;
     float *plane;
@@ -62,6 +61,7 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     __asm__ __volatile__("" ::: "memory");
     if (*(int *)(obj + 0x124) != 0) {
         zv = ZeroVector;
+        __asm__ __volatile__("" ::: "memory");
         slope = GetGeometryPointerSurfaceSlopeDegree(g, zv);
         plane = GetGeometryPointerSurfacePlane(g);
         zero(&buf[2].q);
@@ -80,10 +80,7 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
         addXYZ(out, pos, buf[3].f);
         addXYZ(vel, vel, buf[0].f);
     }
-    lim = 90.0f;
-    f1 = lim;
-    if (!(lim < slope))
-        f1 = slope;
+    f1 = slope > 90.0f ? 90.0f : slope;
     t = f1 * 0.011111111f;
     t = t * t;
     scaleXYZ(vel, iosFastPowf((b - a) * t + a, dt * 30.0f));
@@ -94,7 +91,7 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(len2) : "r"(vel) : "$2", "memory");
-    if (len2 > 0.0001f)
+    if (len2 > 9.9999995e-05f)
         return 1;
     *(s128 *)vel = *(s128 *)ZeroVector;
     return 0;
