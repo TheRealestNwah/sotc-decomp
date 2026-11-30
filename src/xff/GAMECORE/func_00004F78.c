@@ -17,6 +17,35 @@ extern const char RO_0017C638[];
 extern const char RO_0017C648[];
 
 #ifdef NONMATCHING
+/* Parked: 43 words differ (register allocation of the loop pointers and the color constants; the three display branches are shared through an inline helper) */
+static inline void disp3(char *ctx, int i, int sel, LayoutClass *cls)
+{
+    if (i == sel) {
+        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+        kprintfContext(ctx, RO_0017C638, cls->name);
+    }
+}
+static inline void disp4(char *ctx, LayoutClass *cls, int hit)
+{
+    if (hit) {
+        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+        kprintfContext(ctx, RO_0017C638, cls->name);
+    }
+}
+static inline void disp(char *ctx, int hit, LayoutClass *cls)
+{
+    if (hit) {
+        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+        kprintfContext(ctx, RO_0017C638, cls->name);
+    }
+}
+static inline void disp2(char *ctx, LayoutClass *cls, int hit)
+{
+    if (hit) {
+        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+        kprintfContext(ctx, RO_0017C638, cls->name);
+    }
+}
 /* Parked: 91 words differ (gcc hoists the 1.0f color constants into $f20; original keeps &D_00179A54 and the format string in s5/s7) */
 static void *func_00004F78(void)
 {
@@ -26,6 +55,8 @@ static void *func_00004F78(void)
     void **link;
     void *obj;
     LayoutClass *cls;
+    void *ob2;
+    void **lk2;
 
     if (*GetGlDebugSw() != 0) {
         iosInitKPrintfContext(ctx, 0, 0, 100.0f, -120.0f, 1.0f, 0.5f, 0.0f, 1.0f);
@@ -43,21 +74,17 @@ static void *func_00004F78(void)
         D_00179A54 = 0;
     }
     count = 0;
-    obj = 0;
-    for (link = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); link != 0; link = isysGroupForNext(link, 0)) {
-        obj = *link;
-        cls = GetLayoutClass(obj);
+    ob2 = 0;
+    for (lk2 = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
+        ob2 = *lk2;
+        { int d = D_00179A54; cls = GetLayoutClass(ob2); disp(ctx, count == d, cls); }
         if (count == D_00179A54) {
-            iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
-            kprintfContext(ctx, RO_0017C638, cls->name);
-        }
-        if (count == D_00179A54) {
-            sel = obj;
+            sel = ob2;
         }
         count++;
     }
-    if (obj != 0) {
-        isysGroupForExit(obj, 0);
+    if (ob2 != 0) {
+        isysGroupForExit(ob2, 0);
     }
     return sel;
 }
