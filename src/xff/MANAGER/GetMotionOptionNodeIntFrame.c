@@ -1,8 +1,6 @@
-#ifdef NONMATCHING
-/* ~77 diffs, 10 words longer (161 vs 151). Sibling of GetMotionIntFrame / GetMotionOptionNodeFloatFrame: decodes the dld ref, checks _AnimObjDef, gets the animation resource (RO_001183D0 recover string when missing), indexes the option-node table at +0x1C by node (stride 16), fills the 3-float vector (flag 0: raw floats, 2: s16 compressed with scale p[1,3,5] * 2^-15 + base p[0,2,4], else frame-indexed floats; w = 1.0f), then runs func_00031438 / func_00032B78 on the two optional tracks. The Original loads each s16 right before its multiply (lh/cvt/mul/mul/add per component) and keeps the table entry in $s0 with the vector pointer in $s1; ours hoists the three lh loads and uses lb for the flag where the original uses lbu. */
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
-extern unsigned char RO_001183D0[];
+extern unsigned char RO_0013E670[];
 extern void iosJumpRecoverPoint(void *, ...);
 
 typedef struct {
@@ -40,7 +38,7 @@ static inline AnimationDefinition *resourceData(unsigned int *reference)
 static inline char *animationData(AnimationDefinition *definition)
 {
     if (definition->animation == 0)
-        iosJumpRecoverPoint(RO_001183D0, definition->name);
+        iosJumpRecoverPoint(RO_0013E670, definition->name);
     return definition->animation;
 }
 
@@ -53,30 +51,35 @@ static inline void *getAnimObjResource(unsigned int *reference)
 extern void func_00031438(void *, int, void *, int);
 extern void func_00032B78(void *, int, void *, int);
 
-void GetMotionOptionNodeIntFrame(void *a0, float *out, void *a2, unsigned int *ref, int node, int frame)
+int GetMotionOptionNodeIntFrame(void *a0, float *out, void *a2, unsigned int *ref, int node, int frame)
 {
     if ((int *)dldObj(ref)[2] == &_AnimObjDef) {
-        unsigned char *e = *(unsigned char **)((char *)getAnimObjResource(ref) + 0x1C) + node * 16;
+        unsigned char *e = (unsigned char *)(node * 16 + *(int *)((char *)getAnimObjResource(ref) + 0x1C));
         float *p = *(float **)(e + 4);
 
         if (p != 0) {
+            unsigned char t = e[2];
             out[3] = 1.0f;
-            if (e[2] == 0) {
-                out[0] = p[0];
-                out[1] = p[1];
-                out[2] = p[2];
-            } else if (e[2] == 2) {
-                short *h = *(short **)((char *)p + 0x18) + frame * 3;
-
-                out[0] = (float)h[0] * p[1] * 3.0517880e-05f + p[0];
-                out[1] = (float)h[1] * p[3] * 3.0517880e-05f + p[2];
-                out[2] = (float)h[2] * p[5] * 3.0517880e-05f + p[4];
-            } else {
+            if (t != 0) {
+                if (t != 2) {
                 float *q = p + frame * 3;
 
                 out[0] = q[0];
                 out[1] = q[1];
                 out[2] = q[2];
+                } else {
+                short *h = *(short **)((char *)p + 0x18) + frame * 3;
+
+                out[0] = (float)h[0] * p[1] * (1.0f / 32767.0f) + p[0];
+                __asm__ __volatile__("" ::: "memory");
+                out[1] = (float)h[1] * p[3] * (1.0f / 32767.0f) + p[2];
+                __asm__ __volatile__("" ::: "memory");
+                out[2] = (float)h[2] * p[5] * (1.0f / 32767.0f) + p[4];
+                }
+            } else {
+                out[0] = p[0];
+                out[1] = p[1];
+                out[2] = p[2];
             }
         }
         if (*(void **)(e + 8) != 0)
@@ -85,4 +88,3 @@ void GetMotionOptionNodeIntFrame(void *a0, float *out, void *a2, unsigned int *r
             func_00032B78(a2, *(unsigned char *)(e + 0), *(void **)(e + 0xC), frame);
     }
 }
-#endif
