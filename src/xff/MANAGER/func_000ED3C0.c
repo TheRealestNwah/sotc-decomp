@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 146 diffs, same length (152 words). Draft from the asm (MANAGER): weighted random pick from a dld ref array of {ref, weight} 8-byte entries ending at a null ref. Non-negative weights are subtracted from 100.0, negative ones share the remainder equally; a 16-bit rand scaled by 1/65536 is compared against the cumulative weight * 0.01 and the matching entry is returned (an assert string, euc-jp, fires if the entry resolves to the array itself). Same dld helpers as func_000AE758. Differences: the Original keeps only three callee-saved registers (neg count, entry count and the array in $s0-$s2, with the second-loop entry pointer reusing the neg register) and no extra float saves; ours needs a fourth ($s3) for the entry pointer. Candidates: reuse the neg variable as the pointer, or merge n/i. Not yet permuted. */
+/* 2 diffs, same length (152 words). Weighted random pick from a dld ref array of {ref, weight} 8-byte entries ending at a null ref. Non-negative weights are subtracted from 100.0, negative ones share the remainder equally; a 16-bit rand scaled by 1/65536 is compared against the cumulative weight * 0.01 and the matching entry is returned (an assert string, euc-jp, fires if the entry resolves to the array itself). The counting loop uses its own pointer, the second loop indexes arr + i * 2 and the weight goes through a temp defaulting to the share. Left: the loop-invariant lui of the assert string is hoisted before the entry pointer init (p = arr) instead of after it. Permuter (30 min) found nothing better. */
 extern int *DldSysUndefSymbol;
 
 static inline char *dldBase(unsigned int *h)
@@ -27,13 +27,17 @@ char *func_000ED3C0(unsigned int *ref)
 {
     char *arr = dldResolve(ref);
     unsigned int *p;
+    unsigned int *q;
     float rest = 100.0f;
-    int n = 0;
-    int neg = 0;
+    int n;
+    int neg;
     int i;
 
-    for (p = (unsigned int *)arr; dldResolve(p) != 0; p += 2, n++) {
-        float w = *(float *)(p + 1);
+    q = (unsigned int *)arr;
+    n = 0;
+    neg = 0;
+    for (; dldResolve(q) != 0; q += 2, n++) {
+        float w = *(float *)(q + 1);
 
         if (w < 0.0f)
             neg++;
@@ -47,11 +51,16 @@ char *func_000ED3C0(unsigned int *ref)
 
         if (0.0f <= rest && neg != 0 && !(rest < 0.0f))
             share = rest / (float)neg;
-        p = (unsigned int *)arr;
-        for (i = 0; i < n; i++, p += 2) {
-            float w = *(float *)(p + 1);
+        for (i = 0; i < n; i++) {
+            float w;
+            float x;
 
-            acc += (w < 0.0f ? share : w) * 0.01f;
+            p = (unsigned int *)arr + i * 2;
+            w = *(float *)(p + 1);
+            x = share;
+            if (!(w < 0.0f))
+                x = w;
+            acc += x * 0.01f;
             if (r < acc) {
                 if (dldResolve(p) == arr)
                     iosJumpRecoverPoint("\274\253\270\312\273\262\276\310\244\362\244\267\244\306\244\353\n");
