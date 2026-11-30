@@ -34,7 +34,7 @@ extern void sheetFsSectorAlignSkip(void *);
 extern char *sheetMgrSheetHeaderSearchSheetDataObj(void *, int);
 
 #ifdef NONMATCHING
-/* 85 diffs: VLA stack pointer copied into a saved register in the target */
+/* 52 diffs, one word longer. The Original copies the VLA pointer into $s0; an empty asm on a char * copy of the VLA reproduces that copy. Remaining: $s6/$s7 swapped between i and the %hi(B_00151824) base, fn/data/hdr in different saved registers, and the leftover-skip loop subtracts the chunk after the read instead of before it. */
 static void T_000E1870(void *fs)
 {
     Ctx ctx;
@@ -80,7 +80,10 @@ static void T_000E1870(void *fs)
             sheetFsDataRead(fs, &len, 4);
             fn = _StageSegDef.fns[1];
             {
-                char data[len];
+                char vla[len];
+                char *data = vla;
+
+                __asm__("" : "+r"(data));
                 obj = sheetMgrSheetHeaderSearchSheetDataObj(_TexSegDef.header, hash);
                 if (obj != 0)
                     hdr = *(void **)(obj + 0x38);
