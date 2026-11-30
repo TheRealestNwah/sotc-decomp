@@ -1,4 +1,4 @@
-/* Parked: 21 diffs, same size. BGM play-slot allocator: returns 0 while D_0017A930 is set, the entry's busy slot if it has one, else claims the first free slot of B_001887D0[3] (or, with none free, inlines bgmMinPriorityForceClose: fades out a state-6 slot or force-closes the lowest-priority one), standby-loads the BGM through bgmStandbyWithPri, fills the slot and refreshes the D_0017A938 minimum priority. Remaining: the found block's stores are scheduled differently and the Original materialises %hi(B_001887D0) before %hi(D_0017A938) in the final loop. */
+/* Parked: 20 diffs, same size. BGM play-slot allocator: returns 0 while D_0017A930 is set, the entry's busy slot if it has one, else claims the first free slot of B_001887D0[3] (or, with none free, inlines bgmMinPriorityForceClose: fades out a state-6 slot or force-closes the lowest-priority one), standby-loads the BGM through bgmStandbyWithPri, fills the slot and refreshes the D_0017A938 minimum priority. Storing f2C through a float pointer keeps the e->fade lwc1 below the int stores (21 -> 20). Remaining: the found block's stores are scheduled differently and the Original materialises %hi(B_001887D0) before %hi(D_0017A938) in the final loop. */
 #ifdef NONMATCHING
 typedef struct Entry {
     unsigned int bgm;
@@ -125,9 +125,8 @@ found:
     p->prio = prio;
     p->owner = (int)e;
     p->f28 = 0;
-    p->f2C = 0;
+    *(float *)&p->f2C = 0;
     p->cb = cb;
-    e->busy = (int)p;
     p->f24 = e->fade;
     p->state = 1;
     p->arg = arg;
@@ -135,6 +134,7 @@ found:
     p->f14 = 0;
     p->mode = D_0017A940[(e->flags >> 4) & 7];
     p->vol = vol;
+    e->busy = (int)p;
     updateMax();
     return p;
 }
