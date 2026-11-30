@@ -240,6 +240,9 @@
   "src/xff/GAMECORE/func_00052EA8.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/func_0005BB30.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/func_00095458.c": [
     "-fno-strict-aliasing"
   ],
