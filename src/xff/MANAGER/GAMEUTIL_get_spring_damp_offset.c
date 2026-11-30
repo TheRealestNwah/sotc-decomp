@@ -1,67 +1,59 @@
-#ifdef NONMATCHING /* 43 diffs: f1/f2/f12 register assignment of the step and zero constant in the spring clamp */
-extern int GAMEUTIL_is_nearly_equal_zero(float value, float tolerance);
+/* Spring step and speed limit as in GAMEUTIL_get_spring_interpolate_offset,
+ * with the accumulator pinned to $f21 and a dead zone of +-half the width. */
+extern int GAMEUTIL_is_nearly_equal_zero(float, float);
+
+static inline float spring_step(float e, float k, float dt)
+{
+    register float step __asm__("$f12") = -e;
+    register float ne __asm__("$f2") = step;
+    float as;
+
+    if (0.0f <= k) {
+        step = step * (k * dt);
+    }
+    as = step;
+    if (step < 0.0f) as = -step;
+    if (e < 0.0f ? ne < as : e < as) {
+        if (step != 0.0f) {
+            float r = e / step;
+            float t = step * (r < 0.0f ? -r : r);
+            __asm__("" : "+f"(t));
+            step = t;
+        }
+    }
+    return step;
+}
+
+static inline float limit_speed(float v, float max, float dt)
+{
+    if (0.0f < max) {
+        float lim = max * dt;
+        if (0.0f <= v) {
+            if (lim < v) {
+                v = lim;
+            }
+        } else if (lim < -v) {
+            v = -lim;
+        }
+    }
+    return v;
+}
 
 float GAMEUTIL_get_spring_damp_offset(float a0, float a1, float a2, float a3, float a4, float a5, float a6, float a7, float dt)
 {
     float d = a3 - a1;
     float half = a2 * 0.5f;
+    register float res __asm__("$f21") = 0.0f;
     float low = -half;
-    float result = 0.0f;
-    float x;
-    float step;
-    float t;
-    float ab;
-    float r;
-    float lim;
+    float e;
 
-    if (half < d) {
-        x = d - half;
-    } else {
-        x = 0.0f;
-        if (d < low) {
-            x = d - low;
-        }
-    }
-    if (!GAMEUTIL_is_nearly_equal_zero(x, a7)) {
-        step = -x;
-        t = step;
-        if (a0 >= 0.0f) {
-            step = step * (a0 * dt);
-        }
-        ab = step;
-        if (step < 0.0f) {
-            ab = -step;
-        }
-        if (x < 0.0f) {
-            if (t < ab) goto clampcase;
-            goto plain;
-        }
-        if (x < ab) {
-clampcase:
-            if (step == 0.0f) {
-                result += step;
-            } else {
-                r = x / step;
-                if (r < 0.0f) r = -r;
-                step = step * r;
-                result += step;
-            }
-        } else {
-plain:
-            result += step;
-        }
+    if (half < d) e = d - half; else if (d < low) e = d - low; else e = 0.0f;
+
+    if (!GAMEUTIL_is_nearly_equal_zero(e, a7)) {
+        res += spring_step(e, a0, dt);
     }
     if (a4 != 0.0f) {
-        result += a4 * a5 * dt;
+        res += a4 * a5 * dt;
     }
-    if (a6 > 0.0f) {
-        lim = a6 * dt;
-        if (result >= 0.0f) {
-            if (lim < result) result = lim;
-        } else {
-            if (lim < -result) result = -lim;
-        }
-    }
-    return result;
+    return limit_speed(res, a6, dt);
 }
-#endif
