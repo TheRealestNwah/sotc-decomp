@@ -1,10 +1,8 @@
-/* Parked: 28 words off. Collects every path point of the active area (B_001A57E8 table) within
+/* Collects every path point of the active area (B_001A57E8 table) within
    the squared radius at +0x3B8 of the given object, as 8-byte {index, area, squared distance}
    entries after the count in out[0], then selection-sorts them by distance. The VU distance
    temp and the swap temp share sp+0 in the original (a union here), and the point loop and the
-   sort share one counter. Remaining: the out[0] = 0 store is scheduled before the radius load,
-   $a0/$v1 swapped in the sort's address math, and out[0]++ is loaded before the swap. */
-#ifdef NONMATCHING
+   sort share one counter. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 #include "vu0.h"
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -78,4 +76,3 @@ void execPointListSort(char *obj, int *out, Vec4 *pos)
         out[0]++;
     }
 }
-#endif
