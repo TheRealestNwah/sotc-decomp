@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 37 diffs: callee-saved registers for flag/vec/pos come out in a different order (permuter best 180); VU0 text matches */
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern char *GetCharacterClass(int);
@@ -19,6 +18,7 @@ void charrootdyn_restoreposition(float *out, int id, float *quat, float *pos, fl
         UnlinkSecureParentInfo(cc + 0x1020);
     }
     if (*(int *)(cc + 0x106C) != 0 && (((*pp)[0x68 / 4] >> 25) & 1) && flag != 0) {
+        float *r = rot;
         float negOne = -1.0f;
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
@@ -57,8 +57,7 @@ void charrootdyn_restoreposition(float *out, int id, float *quat, float *pos, fl
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%5)\n"
                      : 
-                     : "r"(vec), "r"(negOne), "r"(neg), "r"(pos), "r"(quat), "r"(rot)
-                     : "memory");
+                     : "r"(vec), "r"(negOne), "r"(neg), "r"(pos), "r"(quat), "r"(r));
         GetGeometryPointerPosition(cur, cc + 0x1020);
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
@@ -73,4 +72,3 @@ void charrootdyn_restoreposition(float *out, int id, float *quat, float *pos, fl
                      : "memory");
     }
 }
-#endif
