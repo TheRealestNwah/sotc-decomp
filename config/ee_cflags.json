@@ -327,5 +327,8 @@
   ],
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeDownHead.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": [
+    "-fno-strict-aliasing"
   ]
 }
