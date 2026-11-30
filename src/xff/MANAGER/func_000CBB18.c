@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 60 diffs: out is copied to a3 instead of a3 holding the constant 1 for the type test */
+#ifdef NONMATCHING /* 48 diffs: out is copied to a3 instead of a3 holding the constant 1 for the type test; the length helper adds a second stack copy and the type 1 path shares the scale tail */
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
 typedef int s128 __attribute__((mode(TI)));
 
@@ -38,8 +38,14 @@ static inline void scaleXYZ(void *out, const void *src, float s)
         : : "r"(out), "r"(src), "r"(s) : "memory");
 }
 
-static void func_000CBB18(s128 *out, char *obj, float *v, float a, float b)
+static inline float lenV(F4 c)
 {
+    return vectorLength(&c);
+}
+
+static void func_000CBB18(s128 *out_, char *obj, float *v, float a, float b)
+{
+    register s128 *out asm("$4") = out_;
     int type = *(int *)(*(char **)(obj + 4) + 4);
 
     if (type == 0) {
@@ -55,7 +61,8 @@ static void func_000CBB18(s128 *out, char *obj, float *v, float a, float b)
         } else {
             F4 t = { v[0], 0.0f, v[2], 0.0f };
             F4 c = t;
-            scaleXYZ(out, &c, a / vectorLength(&c));
+            float l = lenV(c);
+            scaleXYZ(out, &c, a / l);
         }
     }
 }
