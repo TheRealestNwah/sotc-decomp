@@ -49,7 +49,12 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 }
 
 #ifdef NONMATCHING
-/* 58 diffs: the light field stores are scheduled out of source order and the -1.0f and 0.0f constants swap f2/f3 */
+/* 27 diffs, same length (107 words). The color word goes through a local
+ * shared by savedColor and the brightness call, and empty asm barriers after
+ * the position store and after unk48 bring the field stores close to the
+ * Original's order. Remaining: the IdentityQuaternion load and the position,
+ * rotation and intensity stores are scheduled differently, result's
+ * li 1 lands late, and the a1/a2 setups before isysAddGroupWithLinkParam swap. */
 int NewCreateGameLightClass(int flags, int arg1)
 {
     GameLight *light = 0;
@@ -71,17 +76,20 @@ int NewCreateGameLightClass(int flags, int arg1)
     if (light != 0) {
         s128 pos;
         float f;
+        int c;
         light->flags = flags | 0x90101;
         gluGetLookAtPosition(&pos, 8.0f);
         light->position = pos;
+        __asm__ __volatile__("");
         light->rotation = IdentityQuaternion;
         light->color.rgba[3] = 0xFF;
         light->color.rgba[0] = 0xFF;
         light->color.rgba[1] = 0xFF;
         light->color.rgba[2] = 0xFF;
         light->intensity = 1.0f;
-        light->savedColor = light->color.word;
-        light->brightness = iosCalcIcolorToBrightness(light->color.word);
+        c = light->color.word;
+        light->savedColor = c;
+        light->brightness = iosCalcIcolorToBrightness(c);
         f = light->brightness * light->intensity;
         if (f < 0.0f)
             f = -f;
@@ -91,6 +99,7 @@ int NewCreateGameLightClass(int flags, int arg1)
         light->unk34 = 100.0f;
         light->unk30 = arg1;
         light->unk48 = -1.0f;
+        __asm__ __volatile__("");
         light->unk4C = 0.0f;
         light->unk44 = -1.0f;
         light->unk50 = 0;
