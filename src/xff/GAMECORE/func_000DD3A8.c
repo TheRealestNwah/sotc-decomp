@@ -7,35 +7,29 @@ extern void update_by_cam_and_look_at_posi_mode_common_camera_data(void *);
 extern void update_by_yaw_pitch_mode_common_camera_data(void *);
 extern void GAMEUTIL_reset_interp_ratio_cntrl(void *);
 extern float GAMEUTIL_doit_interp_ratio_cntrl(void *, float);
-extern void GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(void *, float);
+extern void GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(float, void *);
 extern int is_acting_rewind_camera_dist_to_look_at(void *);
 extern float GAMEUTIL_get_interp_yaw(float, float, float);
 extern float GAMEUTIL_get_interp_pitch(float, float, float);
 
-#ifdef NONMATCHING /* 109 diffs: frame layout (res 0x30, tmp 0x50), calls and branch structure match; argument registers pinned $s0..$s6 but the constant-1 register reuse ($s3), the prev pointer, and branch-likely delay-slot fills differ */
-static inline float distSq(char *a, char *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
+#ifdef NONMATCHING /* 32 diffs: frame, calls and branch structure match. Remaining: $s1/$s2 hold out and co the other way round (pinning them makes it worse), two arguments are set up in a different order before the first collision call, a bnel/bnez on the collision result, and a mov.s where the Original leaves a nop. */
+#define DIST_SQ(d, a, b)     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
+"                          "lqc2 vf6, 0x0(%2)
+"                          "vsub.xyzw vf7, vf5, vf6
+"                          "vmul.xyz vf7, vf7, vf7
+"                          "vaddy.x vf7, vf7, vf7y
+"                          "vaddz.x vf7, vf7, vf7z
+"                          "qmfc2.ni $2, vf7
+"                          "mtc1 $2, %0
+"                          : "=f"(d) : "r"(a), "r"(b) : "$2")
 
-void func_000DD3A8(s128 *out0, char *st0, char *co0, int a30, float dt, int move, char *pos0, char *cam0)
+static inline int chk(void *a, void *b, void *c, void *d, int e, void *f) { return camera_collision_check_direct(a, b, c, d, e, 0, f, 1); }
+static inline void conv(void *a, void *b) { ConvertFromCollisionPointToDynamics(a, b); }
+
+void func_000DD3A8(s128 *out, char *st0, char *co, int a3, float dt, int move, char *pos0, char *cam)
 {
-    register s128 *out __asm__("$17") = out0;
     register char *st __asm__("$16") = st0;
-    register char *co __asm__("$18") = co0;
-    register int a3 __asm__("$22") = a30;
     register char *pos __asm__("$20") = pos0;
-    register char *cam __asm__("$21") = cam0;
     char res[0x30] __attribute__((aligned(16)));
     char tmp[0x50] __attribute__((aligned(16)));
     char *prev;
@@ -44,20 +38,19 @@ void func_000DD3A8(s128 *out0, char *st0, char *co0, int a30, float dt, int move
     int ok;
     register s128 v __asm__("$2");
 
-    __asm__("" : "+r"(out), "+r"(st), "+r"(co));
-    __asm__("" : "+r"(a3), "+r"(pos), "+r"(cam));
     if (move == 1) {
         if (*(int *)(st + 0x44) == 0) {
             prev = co + 0x60;
-            dpos = distSq(st, pos);
-            dprev = distSq(st, prev);
+            DIST_SQ(dpos, st, pos);
+            DIST_SQ(dprev, st, prev);
             if (dprev < dpos) {
-                ok = camera_collision_check_direct(tmp, st, pos, cam, move, 0, *(void **)(co + 0x504), 1) == 0;
-                if (ok != 0) {
+                ok = chk(tmp, st, pos, cam, move, *(void **)(co + 0x504)) == 0;
+                if (ok) {
                     v = *(s128 *)pos;
                 } else {
-                    ConvertFromCollisionPointToDynamics(res, tmp);
-                    if (ok != 0)
+                    conv(res, tmp);
+                    __asm__("" : "+r"(ok));
+                    if (ok)
                         v = *(s128 *)pos;
                     else
                         v = *(s128 *)prev;
@@ -66,10 +59,10 @@ void func_000DD3A8(s128 *out0, char *st0, char *co0, int a30, float dt, int move
                 v = *(s128 *)pos;
             }
         } else {
-            if (camera_collision_check_with_keep(res, co, out, pos, cam, 0) != 1)
-                v = *(s128 *)pos;
-            else
+            if (camera_collision_check_with_keep(res, co, out, pos, cam, 0) == 1)
                 v = *(s128 *)res;
+            else
+                v = *(s128 *)pos;
         }
         *out = v;
         update_by_cam_and_look_at_posi_mode_common_camera_data(out);
@@ -88,7 +81,7 @@ void func_000DD3A8(s128 *out0, char *st0, char *co0, int a30, float dt, int move
             }
         }
     } else {
-        GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(st + 0x110, dt);
+        GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(dt, st + 0x110);
     }
 }
 #endif
