@@ -12,7 +12,7 @@ Parked attempts (marked *parked*) come first, then fresh functions,
 smallest first. A group is named after its Original source file when a
 string gives one, otherwise after its first and last functions.
 
-## KERNEL (66)
+## KERNEL (65)
 
 31 Source groups to go, 307 fully matched.
 
@@ -50,15 +50,15 @@ string gives one, otherwise after its first and last functions.
 
 ### Sg2SlotFreeSearch: 1 of 1 unmatched
 
-- `Sg2SlotFreeSearch` 1028
+- `Sg2SlotFreeSearch` 1028 *parked*
 
 ### Sg2SlotFreeSearchTerm: 1 of 1 unmatched
 
-- `Sg2SlotFreeSearchTerm` 956
+- `Sg2SlotFreeSearchTerm` 956 *parked*
 
 ### Sg2SlotSearchPriority: 1 of 1 unmatched
 
-- `Sg2SlotSearchPriority` 1012
+- `Sg2SlotSearchPriority` 1012 *parked*
 
 ### Sg2SlotSearchPriorityOlder: 1 of 1 unmatched
 
@@ -136,6 +136,14 @@ string gives one, otherwise after its first and last functions.
 - `iosDlChainHeadCurrent` 200 *parked*
 - `func_00012C30` 812 *parked*
 
+### endSCEDemo .. loadtest: 5 of 67 unmatched
+
+- `readEModule` 200 *parked*
+- `func_00007B78` 592 *parked*
+- `func_00006B98` 600
+- `func_00006E28` 656
+- `IosCdvdManagerSimulation` 716
+
 ### get_vabid .. IirParam: 5 of 73 unmatched
 
 - `func_0002E068` 176 *parked*
@@ -143,15 +151,6 @@ string gives one, otherwise after its first and last functions.
 - `Sg2ExPcmOutputSetAutoFilterDirect` 200 *parked*
 - `func_0002E1B0` 208 *parked*
 - `Sg2ExPcmInputSetAutoFilterDirect` 240 *parked*
-
-### endSCEDemo .. loadtest: 6 of 67 unmatched
-
-- `readEModule` 200 *parked*
-- `func_000070F0` 452 *parked*
-- `func_00007B78` 592 *parked*
-- `func_00006B98` 600
-- `func_00006E28` 656
-- `IosCdvdManagerSimulation` 716
 
 ### iosCreateIopMgr .. getMemorySafetyLockFlag: 7 of 34 unmatched
 
@@ -175,9 +174,9 @@ string gives one, otherwise after its first and last functions.
 - `Sg2ModSetParam` 2632
 - `T_00023200` 3024
 
-## MANAGER (431)
+## MANAGER (407)
 
-78 Source groups to go, 512 fully matched.
+76 Source groups to go, 514 fully matched.
 
 ### bgEnd: 1 of 1 unmatched
 
@@ -219,10 +218,6 @@ string gives one, otherwise after its first and last functions.
 
 - `waterRefractionBegin` 1188
 
-### shadowReset: 1 of 1 unmatched
-
-- `shadowReset` 456 *parked*
-
 ### shadowDraw: 1 of 1 unmatched
 
 - `shadowDraw` 2904
@@ -230,6 +225,10 @@ string gives one, otherwise after its first and last functions.
 ### texTransResolve .. texScaleClutByName: 1 of 27 unmatched
 
 - `texTransResolve` 14664
+
+### texSetModelName .. vramAllocByTBPSize: 1 of 13 unmatched
+
+- `func_000309B8` 240 *parked*
 
 ### get_temp_parameter_motion_ik_base: 1 of 1 unmatched
 
@@ -291,13 +290,13 @@ string gives one, otherwise after its first and last functions.
 
 - `set_npe_file_data_to_particle_effect_lod` 10072
 
-### mouseDrawCursor .. mouseInit: 1 of 7 unmatched
-
-- `mouseDrawCursor` 436 *parked*
-
 ### FlushPadHistory: 1 of 1 unmatched
 
 - `FlushPadHistory` 804
+
+### sound3DCalc .. seUnloadBDFile: 1 of 24 unmatched
+
+- `sePlay3D` 472 *parked*
 
 ### get_apply_camera_region .. get_col_attr_cam_region_select_index: 1 of 8 unmatched
 
@@ -318,11 +317,6 @@ string gives one, otherwise after its first and last functions.
 - `func_00014CD0` 528 *parked*
 - `func_00014F18` 960 *parked*
 
-### texSetModelName .. vramAllocByTBPSize: 2 of 13 unmatched
-
-- `vramFree` 64 *parked*
-- `func_000309B8` 240 *parked*
-
 ### SetDemoMotionOrientInfo .. ExecFogColMan: 2 of 3 unmatched
 
 - `ExecFogColMan` 1240
@@ -338,15 +332,21 @@ string gives one, otherwise after its first and last functions.
 - `ExecLwsDemoOrientManagerObj` 420 *parked*
 - `func_0007E2D0` 748
 
-### sound3DCalc .. seUnloadBDFile: 2 of 24 unmatched
-
-- `sePlay3D` 472 *parked*
-- `sound3DCalc` 488 *parked*
-
 ### CreateEndAutoModFile .. sheetFsInit: 2 of 23 unmatched
 
 - `func_000DEE30` 464 *parked*
 - `func_000DFEB0` 2100
+
+### get_cur_camera_context .. free_camera_lws_animation_segment: 2 of 44 unmatched
+
+- `get_camera_lws_animation_data` 380 *parked*
+- `get_blend_sub_camera_lws_animation` 768
+
+### GAMEUTIL_get_spring_interpolate_value3D_extend .. set_interp_param_aim_angle_interp_cntrl: 3 of 44 unmatched
+
+- `func_000097E0` 392 *parked*
+- `GAMEUTIL_get_spring_damp_offset` 412 *parked*
+- `func_000099A0` 440 *parked*
 
 ### getShadowDispFlag .. solarFlare: 3 of 5 unmatched
 
@@ -372,6 +372,12 @@ string gives one, otherwise after its first and last functions.
 - `func_00072B58` 832 *parked*
 - `CheckPositionInsideOfJudgeVolumeInfo` 820
 
+### GetColLightDebugSts .. AddGaLightMan: 3 of 11 unmatched
+
+- `AddGaLightMan` 324 *parked*
+- `NewCreateGameLightClass` 428 *parked*
+- `ExecGameLight` 1512
+
 ### DeleteGlobalLight .. UpdateGlobalLightDistant: 3 of 17 unmatched
 
 - `UpdateGlobalLightDistant` 232 *parked*
@@ -389,12 +395,6 @@ string gives one, otherwise after its first and last functions.
 - `sheetFileUnloadCallBack` 308 *parked*
 - `T_000E1870` 608 *parked*
 - `func_000E1270` 2592
-
-### get_cur_camera_context .. free_camera_lws_animation_segment: 3 of 44 unmatched
-
-- `get_camera_lws_animation_data` 380 *parked*
-- `func_000E5EA0` 552 *parked*
-- `get_blend_sub_camera_lws_animation` 768
 
 ### SetCharacterObjForceNoExpressionInterp .. edgexz: 4 of 10 unmatched
 
@@ -417,13 +417,6 @@ string gives one, otherwise after its first and last functions.
 - `func_00071AF0` 608 *parked*
 - `func_00071738` 896
 
-### GetColLightDebugSts .. AddGaLightMan: 4 of 11 unmatched
-
-- `AddGaLightMan` 324 *parked*
-- `NewCreateGameLightClass` 428 *parked*
-- `func_0007B8D0` 488 *parked*
-- `ExecGameLight` 1512
-
 ### get_particle_parameter_blend_doit .. free_wind_segment: 4 of 38 unmatched
 
 - `func_000CBDE0` 168 *parked*
@@ -445,14 +438,6 @@ string gives one, otherwise after its first and last functions.
 - `sheetMgrResolve` 748 *parked*
 - `T_000E3230` 1640
 
-### GAMEUTIL_get_spring_interpolate_value3D_extend .. set_interp_param_aim_angle_interp_cntrl: 5 of 44 unmatched
-
-- `func_000097E0` 392 *parked*
-- `GAMEUTIL_get_spring_damp_offset` 412 *parked*
-- `func_000099A0` 440 *parked*
-- `GAMEUTIL_get_spring_interpolate_value3D_extend` 696 *parked*
-- `doit_double_spring_interp_cntrl` 796 *parked*
-
 ### kbGetStatus .. initMcManager: 5 of 33 unmatched
 
 - `func_000CDAA8` 344 *parked*
@@ -460,6 +445,15 @@ string gives one, otherwise after its first and last functions.
 - `mcManager` 600 *parked*
 - `func_000CCCF0` 1424
 - `func_000CD2B8` 1976
+
+### GAMEUTIL_increase_yaw_limit_extend .. GAMEUTIL_is_inside: 6 of 112 unmatched
+
+- `GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor` 236 *parked*
+- `GAMEUTIL_near_to_aim_yaw_dir` 260 *parked*
+- `GAMEUTIL_is_pitch_dir_sandwich` 280 *parked*
+- `GAMEUTIL_get_direction_by_yaw_pitch` 316 *parked*
+- `GAMEUTIL_is_reach_aim_pitch_dir` 348 *parked*
+- `GAMEUTIL_near_to_aim_pitch_dir` 636 *parked*
 
 ### spriteInitObject .. spriteCreateObject: 6 of 13 unmatched
 
@@ -506,17 +500,6 @@ string gives one, otherwise after its first and last functions.
 - `func_00049C60` 2400
 - `func_0004A5F8` 2424
 - `func_00048F90` 2692
-
-### GAMEUTIL_increase_yaw_limit_extend .. GAMEUTIL_is_inside: 8 of 112 unmatched
-
-- `GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor` 236 *parked*
-- `GAMEUTIL_near_to_aim_yaw_dir` 260 *parked*
-- `GAMEUTIL_is_pitch_dir_sandwich` 280 *parked*
-- `GAMEUTIL_get_rot_dir_for_near_to_aim_pitch_dir` 308 *parked*
-- `GAMEUTIL_get_direction_by_yaw_pitch` 316 *parked*
-- `GAMEUTIL_is_reach_aim_pitch_dir` 348 *parked*
-- `GAMEUTIL_is_inside_of_region_ratio` 424 *parked*
-- `GAMEUTIL_near_to_aim_pitch_dir` 636
 
 ### GetRateInOutCubeVolume .. getClothDynamics: 8 of 28 unmatched
 
@@ -568,6 +551,20 @@ string gives one, otherwise after its first and last functions.
 - `T_000D9560` 3200
 - `func_000D5F00` 5304
 
+### UpdateLayoutClassSimpleGeometry .. GetAmbientBrightnessOfLayoutObject: 11 of 83 unmatched
+
+- `func_00074270` 296 *parked*
+- `func_000748C0` 384 *parked*
+- `UpdateLayoutClassParentSimpleGeometry` 412 *parked*
+- `UnparentLayoutObj` 524 *parked*
+- `func_000746A0` 540 *parked*
+- `CalcLightLayoutObj` 624 *parked*
+- `func_000743D0` 664 *parked*
+- `InitAliasLayoutObj` 732 *parked*
+- `func_000755D0` 656
+- `func_00078C28` 2520
+- `func_00074A78` 2848
+
 ### DebugTestWideAreaSearch .. ClipCollisionDirectExceptObj: 11 of 19 unmatched
 
 - `CheckCollisionInsideOfSurfaceXZ` 684 *parked*
@@ -581,21 +578,6 @@ string gives one, otherwise after its first and last functions.
 - `ClipCollisionDirectCallBack` 3056
 - `ClipCollisionDirectCallBackObjAryDoubleSide` 3136
 - `ClipCollisionDirectCallBackDoubleSide` 3168
-
-### UpdateLayoutClassSimpleGeometry .. GetAmbientBrightnessOfLayoutObject: 12 of 83 unmatched
-
-- `func_00074270` 296 *parked*
-- `func_000748C0` 384 *parked*
-- `UpdateLayoutClassParentSimpleGeometry` 412 *parked*
-- `UnparentLayoutObj` 524 *parked*
-- `func_000746A0` 540 *parked*
-- `CalcLightLayoutObj` 624 *parked*
-- `func_000743D0` 664 *parked*
-- `InitAliasLayoutObj` 732 *parked*
-- `func_00079788` 816 *parked*
-- `func_000755D0` 656
-- `func_00078C28` 2520
-- `func_00074A78` 2848
 
 ### usbdevInit .. createStringInputDialog: 12 of 37 unmatched
 
@@ -612,13 +594,12 @@ string gives one, otherwise after its first and last functions.
 - `createMenu` 1356
 - `func_000D2368` 1404
 
-### DeleteSortList .. ExecScriptSpriteObj: 14 of 94 unmatched
+### DeleteSortList .. ExecScriptSpriteObj: 13 of 94 unmatched
 
 - `SpriteMenuGetLayerNoByHash` 124 *parked*
 - `SpriteMenuSetCheckBoxByHash` 240 *parked*
 - `SpriteMenuSetDispFlagByHash` 248 *parked*
 - `func_00093CD0` 312 *parked*
-- `InitSpriteObj` 344 *parked*
 - `func_000936A8` 416 *parked*
 - `func_00096530` 468 *parked*
 - `func_00095218` 520 *parked*
@@ -628,6 +609,23 @@ string gives one, otherwise after its first and last functions.
 - `func_00092CE8` 1048
 - `func_000957B0` 1056
 - `func_00096070` 1160
+
+### create_particle_texture_and_get_id .. ClipCollisionDirectForParticle: 14 of 128 unmatched
+
+- `func_000C1638` 344 *parked*
+- `init_particle_manager` 344 *parked*
+- `func_000C5718` 400 *parked*
+- `func_000C5FA0` 408 *parked*
+- `func_000BF318` 472 *parked*
+- `func_000BFF48` 504 *parked*
+- `func_000C3438` 576 *parked*
+- `doit_particle_manager` 612 *parked*
+- `func_000C2968` 624 *parked*
+- `func_000C39B0` 1504 *parked*
+- `func_000BEC80` 728
+- `func_000C2F88` 1144
+- `func_000C17C8` 2032
+- `func_000C0698` 2120
 
 ### GetLwsDemoOrientManagerObjWorkSize .. initLwsOriDefSeg: 15 of 87 unmatched
 
@@ -647,26 +645,7 @@ string gives one, otherwise after its first and last functions.
 - `func_0007FD80` 2488
 - `initScriptCharObj` 3400
 
-### create_particle_texture_and_get_id .. ClipCollisionDirectForParticle: 16 of 128 unmatched
-
-- `func_000C1638` 344 *parked*
-- `init_particle_manager` 344 *parked*
-- `func_000C5718` 400 *parked*
-- `func_000C5FA0` 408 *parked*
-- `func_000C0178` 464 *parked*
-- `func_000BF318` 472 *parked*
-- `func_000BFF48` 504 *parked*
-- `func_000C3438` 576 *parked*
-- `doit_particle_manager` 612 *parked*
-- `func_000C2968` 624 *parked*
-- `func_000C39B0` 1504 *parked*
-- `disp_particle_emitter` 620
-- `func_000BEC80` 728
-- `func_000C2F88` 1144
-- `func_000C17C8` 2032
-- `func_000C0698` 2120
-
-### lineObjectCreatef .. ModelDispGetWorkSize: 19 of 58 unmatched
+### lineObjectCreatef .. ModelDispGetWorkSize: 18 of 58 unmatched
 
 - `modelSetMatrixTransTag` 296 *parked*
 - `func_000185B8` 448 *parked*
@@ -678,7 +657,6 @@ string gives one, otherwise after its first and last functions.
 - `func_000189B0` 524 *parked*
 - `func_00018778` 564 *parked*
 - `func_00019B78` 616 *parked*
-- `modelClipSkin` 1008 *parked*
 - `lineObjectDispImmediate` 1380 *parked*
 - `func_00019900` 632
 - `modelInitDispModelClass` 984
@@ -711,7 +689,7 @@ string gives one, otherwise after its first and last functions.
 - `func_0008A6A8` 3720
 - `func_0008D6D0` 6096
 
-### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 33 of 120 unmatched
+### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 26 of 120 unmatched
 
 - `GetMotionNS_RootShiftInfo` 304 *parked*
 - `GetMotionFloatFrameWithLimitCaribration` 348 *parked*
@@ -719,12 +697,9 @@ string gives one, otherwise after its first and last functions.
 - `GetMotionColSphereInfoIntFrame` 356 *parked*
 - `func_0003D508` 392 *parked*
 - `func_0003D300` 464 *parked*
-- `func_00033DE0` 504 *parked*
 - `GetMotionIntFrame` 508 *parked*
-- `func_00034010` 512 *parked*
 - `func_0003D828` 536 *parked*
 - `func_00033B88` 544 *parked*
-- `func_00035C78` 552 *parked*
 - `GetInitialInverseMatrix` 560 *parked*
 - `resourceRot` 584 *parked*
 - `GetMotionMatrixOfTargetFromParent` 592 *parked*
@@ -735,19 +710,15 @@ string gives one, otherwise after its first and last functions.
 - `InterPOrObjectAnimation` 672 *parked*
 - `func_00032188` 696 *parked*
 - `func_00035ED8` 696 *parked*
-- `func_00035120` 704 *parked*
-- `func_00034E18` 720 *parked*
-- `func_00035710` 728 *parked*
 - `GetMotionMatrixOfTargetFromRoot` 748 *parked*
 - `GetMotionMatrix` 900 *parked*
-- `GetMotionFloatFrameNoCaribration` 612
 - `GetMotionRootShiftInfo` 712
 - `GetMotionDirectResourceNodeQuaternionPosFloatFrame` 968
 - `func_00032478` 1168
 - `func_00039858` 1260
 - `GetObjectAnimationFloatFrame` 2308
 
-### SendCharaNodeParentSetMsg .. directplay: 39 of 184 unmatched
+### SendCharaNodeParentSetMsg .. directplay: 38 of 184 unmatched
 
 - `charrootdyn_slideExceptionJudgeCB` 144 *parked*
 - `PredictMotionChangeState` 284 *parked*
@@ -761,7 +732,6 @@ string gives one, otherwise after its first and last functions.
 - `func_00052C88` 488 *parked*
 - `OptimizeMotionOrient` 496 *parked*
 - `charrootdyn_addSlideElement` 516 *parked*
-- `func_00053058` 568 *parked*
 - `charrootdyn_setkeepcolhitstatus` 596 *parked*
 - `func_00056C50` 724 *parked*
 - `func_0005BF30` 776 *parked*
@@ -789,7 +759,7 @@ string gives one, otherwise after its first and last functions.
 - `GetCharaRootDynamics` 3696
 - `func_00053F80` 3936
 
-### resetMicroCodeManager .. objfilter: 51 of 174 unmatched
+### resetMicroCodeManager .. objfilter: 50 of 174 unmatched
 
 - `ConstructorCollisionDynamics` 112 *parked*
 - `NippingCheckCollisionFindetWithKeep4D` 316 *parked*
@@ -802,7 +772,6 @@ string gives one, otherwise after its first and last functions.
 - `GetCollisionCameraAttributeShareArray` 584 *parked*
 - `GetCollisionDBNext3` 592 *parked*
 - `SlideCollisionFinder4DCB` 600 *parked*
-- `GetSTPositionOfCollisionDB` 612 *parked*
 - `GetCollisionDBPlane` 616 *parked*
 - `func_000A3F00` 616 *parked*
 - `AddCollisionDBCallBack` 620 *parked*
@@ -843,9 +812,9 @@ string gives one, otherwise after its first and last functions.
 - `func_000A2B30` 3832
 - `func_000A1580` 5496
 
-## GAMECORE (358)
+## GAMECORE (314)
 
-84 Source groups to go, 689 fully matched.
+80 Source groups to go, 693 fully matched.
 
 ### GAMEUTIL_get_boss_interest_position .. getFreeModeRevAngleVelRatio: 1 of 104 unmatched
 
@@ -883,10 +852,6 @@ string gives one, otherwise after its first and last functions.
 
 - `st_opflow` 3452
 
-### nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData: 1 of 3 unmatched
-
-- `SCRFuncBirdSetAttainPosForPathData` 512 *parked*
-
 ### SCRBirdStartBreath .. st_mcBootChk: 1 of 12 unmatched
 
 - `st_mcBootChk` 992
@@ -913,7 +878,7 @@ string gives one, otherwise after its first and last functions.
 
 ### nico_sheathScript: 1 of 1 unmatched
 
-- `nico_sheathScript` 4016
+- `nico_sheathScript` 4016 *parked*
 
 ### timeAttackTimeScriptEnd .. title_options: 1 of 61 unmatched
 
@@ -954,6 +919,10 @@ string gives one, otherwise after its first and last functions.
 ### createSlowLegCtrlWork .. deleteSlowLegCtrlWork: 1 of 19 unmatched
 
 - `func_0010E5A8` 2864
+
+### createWormCtrlWork .. getBuryingWormCtrlWork: 1 of 31 unmatched
+
+- `func_00111218` 6328
 
 ### initScriptDataSystem .. finishLoadMotList: 1 of 12 unmatched
 
@@ -1004,20 +973,20 @@ string gives one, otherwise after its first and last functions.
 - `func_0004D8B0` 812
 - `func_0004C940` 1008
 
+### SCRHorseUnLoad .. nico_initHorseBriddle: 2 of 25 unmatched
+
+- `nico_resetHorseBridleTerminalParentPoint` 396 *parked*
+- `func_0005E108` 432 *parked*
+
 ### nico_kirinBossStart .. SCRFuncKirinSlopeFallRockLWSLoad: 2 of 7 unmatched
 
+- `SCRFuncKirinSlopeFallRockLWSLoad` 1928 *parked*
 - `SCRFuncKirinCaveFallRockLWSLoad` 1680
-- `SCRFuncKirinSlopeFallRockLWSLoad` 1928
 
 ### constructor_nico_sight_on .. nico_setOmakeItemFlag: 2 of 35 unmatched
 
 - `func_0006EF28` 720 *parked*
 - `func_0006F230` 784 *parked*
-
-### optionMenuParamSetLoadData .. optionMenuScript: 2 of 32 unmatched
-
-- `func_00073F70` 1040
-- `func_00072758` 5576
 
 ### st_boss_dead .. nico_shamanStart: 2 of 11 unmatched
 
@@ -1029,25 +998,35 @@ string gives one, otherwise after its first and last functions.
 - `AI_CheckSightOn` 608 *parked*
 - `AI_GetQuaternionNodeDirTarget` 1368
 
+### AI_GetYRotQuaternionFromVector .. nico_SmallBatStart: 2 of 23 unmatched
+
+- `func_0009DB78` 1252
+- `func_0009E060` 1576
+
 ### lizard_berry .. nico_SmallLizardTailStart: 2 of 5 unmatched
 
 - `func_000B4690` 480 *parked*
 - `func_000B4A80` 688 *parked*
 
+### nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine: 2 of 58 unmatched
+
+- `nico_unagiBossStart` 1088 *parked*
+- `SCRFuncKameRockLWSLoad` 1472 *parked*
+
 ### createHorseCtrlWork .. setFreezeHorseCtrlWork: 2 of 20 unmatched
 
+- `updateHorseCtrlWork` 3332 *parked*
 - `func_00109420` 3048
-- `updateHorseCtrlWork` 3332
-
-### createWormCtrlWork .. getBuryingWormCtrlWork: 2 of 31 unmatched
-
-- `updateWormCtrlWork` 2016 *parked*
-- `func_00111218` 6328
 
 ### updateAttackWork .. setAttackHeadDataFormNowMode: 2 of 14 unmatched
 
 - `updateAttackWork2` 604 *parked*
 - `updateAttackWork` 2448
+
+### SCRFuncAttackCancelForTwoBoneRay .. SCRFuncSetCreateTempAttain: 2 of 68 unmatched
+
+- `SCRFuncStartEventDemoGameModeCheck` 468 *parked*
+- `SCRFuncAttackCancelForOneBoneRay` 632 *parked*
 
 ### initBuriesIKWork .. updateGazeIKWork: 2 of 14 unmatched
 
@@ -1059,17 +1038,17 @@ string gives one, otherwise after its first and last functions.
 - `nico_calcTailGenealogicalNodeTail` 324 *parked*
 - `nico_calcTailGenealogicalNodeNext` 1520
 
-### AI_GetYRotQuaternionFromVector .. nico_SmallBatStart: 3 of 23 unmatched
+### getSkeletonGlobalGeo .. GetBossPartsDamagePerParts: 3 of 40 unmatched
 
-- `func_0009C820` 1012 *parked*
-- `func_0009DB78` 1252
-- `func_0009E060` 1576
+- `func_0003D0D8` 888
+- `SCRCharaInitBossWork` 1380
+- `SCRExecBossPreProcess` 2532
 
-### nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine: 3 of 58 unmatched
+### tryToCheckCollision6Dir .. attrStatusUpdate: 3 of 12 unmatched
 
-- `SCRFuncKameSetTemporaryTarget` 584 *parked*
-- `nico_unagiBossStart` 1088 *parked*
-- `SCRFuncKameRockLWSLoad` 1472 *parked*
+- `func_00090560` 320 *parked*
+- `func_000910B0` 760 *parked*
+- `func_000906D8` 2072
 
 ### constructor_camera_default_angle .. is_leave_camera_dist_to_look_at: 3 of 30 unmatched
 
@@ -1077,11 +1056,24 @@ string gives one, otherwise after its first and last functions.
 - `func_000D7138` 240 *parked*
 - `get_base_default_direction` 1124
 
-### SCRFuncAttackCancelForTwoBoneRay .. SCRFuncSetCreateTempAttain: 3 of 68 unmatched
+### doit_camera_pause_rise .. CAM_get_interp_slope_pitch_ofst: 3 of 43 unmatched
 
-- `SCRFuncStartEventDemoGameModeCheck` 468 *parked*
-- `SCRFuncStartEventDemo` 492 *parked*
-- `SCRFuncAttackCancelForOneBoneRay` 632 *parked*
+- `func_000D9028` 324 *parked*
+- `get_manage_obj_status_camera_place_status` 652 *parked*
+- `doit_camera_pause_rise` 732
+
+### createFastLegCtrlWork .. setRunStopTurnAngleFastLegCtrlWork: 3 of 26 unmatched
+
+- `func_001065D0` 1376
+- `updateFastLegCtrlWork` 3032
+- `func_00105498` 4352
+
+### st_activedemo .. getArrowObjParent: 4 of 31 unmatched
+
+- `arrowManagerInit` 580 *parked*
+- `func_00033C48` 1380
+- `st_activedemo` 1696
+- `func_000318E0` 5252
 
 ### nico_cerberusRStart .. SCRFuncCerberusSetPlayerParentObj: 4 of 14 unmatched
 
@@ -1090,12 +1082,12 @@ string gives one, otherwise after its first and last functions.
 - `SCRConditionSendDamageToCollisionObject3` 1224
 - `SCRConditionSendDamageToCollisionObject2` 2072
 
-### SCRHorseUnLoad .. nico_initHorseBriddle: 4 of 25 unmatched
+### _SCRGetCollisionTwoBoneRay .. nico_parentSync: 4 of 78 unmatched
 
-- `nico_resetHorseBridleTerminalParentPoint` 396 *parked*
-- `func_0005E108` 432 *parked*
-- `nico_execHorseBriddle` 476 *parked*
-- `func_0005D2C8` 1072
+- `_SCRGetCollisionTwoBoneRay3D` 384 *parked*
+- `_setNodeHPB` 412 *parked*
+- `_setNodeHPBIllegal` 600 *parked*
+- `_setRootXYZHPB` 880
 
 ### mc_save_scr_begin .. memoryCardLoadScript: 4 of 15 unmatched
 
@@ -1104,56 +1096,12 @@ string gives one, otherwise after its first and last functions.
 - `func_000685E0` 6432
 - `func_000661D0` 6832
 
-### SCRFuncMinoCSetTemporaryTarget .. nico_missile1start: 4 of 32 unmatched
+### createBirdCtrlWork .. setHoverAttackBirdCtrlWork: 4 of 24 unmatched
 
-- `SCRConditionMinoCBridgeRayChack` 724 *parked*
-- `SCRConditionMinoCBridgeRayChack2` 732 *parked*
-- `SCRFuncMinoCSetTemporaryTarget` 772 *parked*
-- `func_0006C328` 3520 *parked*
-
-### tryToCheckCollision6Dir .. attrStatusUpdate: 4 of 12 unmatched
-
-- `func_00090560` 320 *parked*
-- `func_000910B0` 760 *parked*
-- `player_updateAttrStatusAndFindHangPosWithFallDown` 1148 *parked*
-- `func_000906D8` 2072
-
-### player_setGripHangPointGeometry .. nico_player_pendulum_Leg: 4 of 14 unmatched
-
-- `nico_player_colfit_SetLower` 596 *parked*
-- `func_00091CE0` 652 *parked*
-- `func_00092958` 1192 *parked*
-- `nico_player_edgecolfit_Shoulder` 1936 *parked*
-
-### doit_camera_pause_rise .. CAM_get_interp_slope_pitch_ofst: 4 of 43 unmatched
-
-- `func_000D9028` 324 *parked*
-- `get_manage_obj_status_camera_place_status` 652 *parked*
-- `func_000D9B30` 1824 *parked*
-- `doit_camera_pause_rise` 732
-
-### createFastLegCtrlWork .. setRunStopTurnAngleFastLegCtrlWork: 4 of 26 unmatched
-
-- `sendStopKeyFastLegCtrlWork` 648 *parked*
-- `func_001065D0` 1376
-- `updateFastLegCtrlWork` 3032
-- `func_00105498` 4352
-
-### st_activedemo .. getArrowObjParent: 5 of 31 unmatched
-
-- `arrowManagerInit` 580 *parked*
-- `SCRSetupArrow1ByPlayer2` 1744 *parked*
-- `func_00033C48` 1380
-- `st_activedemo` 1696
-- `func_000318E0` 5252
-
-### getSkeletonGlobalGeo .. GetBossPartsDamagePerParts: 5 of 40 unmatched
-
-- `SCRJumpNearestDeadGeometry` 484 *parked*
-- `SCRJumpNearestPointUsingDeadGeometry` 484 *parked*
-- `func_0003D0D8` 888
-- `SCRCharaInitBossWork` 1380
-- `SCRExecBossPreProcess` 2532
+- `updateBirdCtrlWork` 3376 *parked*
+- `func_00101B58` 5280 *parked*
+- `getCalcAttackPassagePoint2` 1080
+- `func_00103030` 1772
 
 ### sword.c: 5 of 56 unmatched
 
@@ -1190,25 +1138,6 @@ string gives one, otherwise after its first and last functions.
 - `chkEstimatCollisionCore` 1324
 - `calcAttainPosForAttainRange` 1628
 
-### createBirdCtrlWork .. setHoverAttackBirdCtrlWork: 6 of 24 unmatched
-
-- `func_00100198` 1088 *parked*
-- `func_001010F8` 2600 *parked*
-- `getCalcAttackPassagePoint2` 1080
-- `func_00103030` 1772
-- `updateBirdCtrlWork` 3376
-- `func_00101B58` 5280
-
-### _SCRGetCollisionTwoBoneRay .. nico_parentSync: 7 of 78 unmatched
-
-- `func_000420B8` 264 *parked*
-- `_SCRGetCollisionTwoBoneRay3D` 384 *parked*
-- `_setNodeHPB` 412 *parked*
-- `SCRGetTargetPosXZDirOnMyCtrlGeo` 440 *parked*
-- `_setNodeHPBIllegal` 600 *parked*
-- `_SCRGetCollisionTwoBoneRay` 996 *parked*
-- `_setRootXYZHPB` 880
-
 ### getStageChipID .. deleteStageAlignParam: 8 of 74 unmatched
 
 - `getStageAreaIndexByPos` 268 *parked*
@@ -1219,6 +1148,28 @@ string gives one, otherwise after its first and last functions.
 - `func_000218E0` 1704
 - `func_000220C0` 1744
 - `func_0001FF70` 2216
+
+### spritemenudisplaytriggerpad_group .. bosslifebar_sethp: 8 of 32 unmatched
+
+- `func_000BF880` 552 *parked*
+- `func_000BFAE0` 608 *parked*
+- `func_000BD7A0` 672 *parked*
+- `func_000BD348` 1056 *parked*
+- `func_000BE108` 1040
+- `func_000BCCF0` 1568
+- `func_000BFD78` 1992
+- `func_000BED28` 2176
+
+### GetWeaponRange .. demo_common: 8 of 94 unmatched
+
+- `func_000CE428` 448 *parked*
+- `func_000CEAE0` 512 *parked*
+- `func_000CED18` 688 *parked*
+- `func_000D0CC0` 808 *parked*
+- `func_000CF140` 904 *parked*
+- `demo_common` 1088 *parked*
+- `func_000CFFA0` 1208
+- `func_000D1A80` 1668
 
 ### ResetCharacterObj .. DebugGetCameraWithPursue2: 9 of 63 unmatched
 
@@ -1256,17 +1207,31 @@ string gives one, otherwise after its first and last functions.
 - `func_000AEAD0` 4576
 - `func_000B2FC0` 5752
 
-### spritemenudisplaytriggerpad_group .. bosslifebar_sethp: 9 of 32 unmatched
+### CAM_get_base_space_posi_and_axisXYZ .. CAM_doit_follow_rot: 10 of 127 unmatched
 
-- `func_000BCA80` 424 *parked*
-- `func_000BF880` 552 *parked*
-- `func_000BFAE0` 608 *parked*
-- `func_000BD7A0` 672 *parked*
-- `func_000BD348` 1056 *parked*
-- `func_000BE108` 1040
-- `func_000BCCF0` 1568
-- `func_000BFD78` 1992
-- `func_000BED28` 2176
+- `func_000E1AD0` 64 *parked*
+- `func_000DD1C8` 424 *parked*
+- `func_000DD3A8` 480 *parked*
+- `CAM_doit_target_offset` 520 *parked*
+- `CAM_doit_view_cut_avoid_cntrl` 528 *parked*
+- `CAM_doit_subjective_target_visibility_and_update_cam_data` 564 *parked*
+- `CAM_get_warp_position` 580 *parked*
+- `func_000DDAC0` 584 *parked*
+- `CAM_doit_obstacle_avoid_cntrl` 608 *parked*
+- `func_000DE0A8` 1144
+
+### check_and_boot_boss_subjective_camera_lws_animation .. get_mode_common_data_filter_base_dist_to_look_at: 10 of 171 unmatched
+
+- `is_base_default_dir_attr_change_game_camera_param_manager` 168 *parked*
+- `func_000F27A0` 408 *parked*
+- `doit_game_camera_param_manager` 432 *parked*
+- `func_000E6140` 656 *parked*
+- `func_000EEA28` 672
+- `func_000EAAC0` 760
+- `func_000E4EC0` 880
+- `func_000E9CC8` 1368
+- `func_000E7C38` 2824
+- `func_000E8778` 4080
 
 ### ReflectIK_initWormDynamics .. nico_calcWormGenealogicalNodeDownNextLast: 10 of 25 unmatched
 
@@ -1280,6 +1245,20 @@ string gives one, otherwise after its first and last functions.
 - `nico_calcWormGenealogicalNodeTailBase` 660
 - `nico_calcWormGenealogicalNodeHeadBase` 1336
 - `func_00129E10` 1956
+
+### getstagenumber .. deleteGameObject: 11 of 79 unmatched
+
+- `func_00027EB8` 360 *parked*
+- `func_000281F0` 432 *parked*
+- `func_00026AB8` 492 *parked*
+- `func_00027070` 512 *parked*
+- `GetStageContext` 544 *parked*
+- `initlayout` 988 *parked*
+- `func_00026238` 1180 *parked*
+- `func_0002B838` 584
+- `func_0002ABB0` 704
+- `func_0002AEA8` 1032
+- `func_000283D8` 10144
 
 ### SCRRockFall .. arrowWaterMain: 11 of 20 unmatched
 
@@ -1295,67 +1274,7 @@ string gives one, otherwise after its first and last functions.
 - `fallenLeafInit` 852
 - `func_00053650` 1112
 
-### GetWeaponRange .. demo_common: 11 of 94 unmatched
-
-- `func_000CDEB0` 368 *parked*
-- `func_000CE428` 448 *parked*
-- `func_000CEAE0` 512 *parked*
-- `func_000D05F8` 584 *parked*
-- `func_000CED18` 688 *parked*
-- `func_000CF140` 904 *parked*
-- `demo_common` 1088 *parked*
-- `func_000CD810` 1640 *parked*
-- `func_000D0CC0` 808
-- `func_000CFFA0` 1208
-- `func_000D1A80` 1668
-
-### check_and_boot_boss_subjective_camera_lws_animation .. get_mode_common_data_filter_base_dist_to_look_at: 11 of 171 unmatched
-
-- `is_base_default_dir_attr_change_game_camera_param_manager` 168 *parked*
-- `func_000F27A0` 408 *parked*
-- `doit_game_camera_param_manager` 432 *parked*
-- `func_000EA258` 632 *parked*
-- `func_000E6140` 656 *parked*
-- `func_000EEA28` 672
-- `func_000EAAC0` 760
-- `func_000E4EC0` 880
-- `func_000E9CC8` 1368
-- `func_000E7C38` 2824
-- `func_000E8778` 4080
-
-### getstagenumber .. deleteGameObject: 12 of 79 unmatched
-
-- `func_00027EB8` 360 *parked*
-- `func_000281F0` 432 *parked*
-- `func_00026AB8` 492 *parked*
-- `func_00026E38` 512 *parked*
-- `func_00027070` 512 *parked*
-- `GetStageContext` 544 *parked*
-- `initlayout` 988 *parked*
-- `func_00026238` 1180 *parked*
-- `func_0002B838` 584
-- `func_0002ABB0` 704
-- `func_0002AEA8` 1032
-- `func_000283D8` 10144
-
-### CAM_get_base_space_posi_and_axisXYZ .. CAM_doit_follow_rot: 14 of 127 unmatched
-
-- `func_000E1AD0` 64 *parked*
-- `func_000DCE28` 360 *parked*
-- `func_000DD1C8` 424 *parked*
-- `func_000DD3A8` 480 *parked*
-- `CAM_doit_target_offset` 520 *parked*
-- `CAM_doit_view_cut_avoid_cntrl` 528 *parked*
-- `CAM_doit_subjective_target_visibility_and_update_cam_data` 564 *parked*
-- `CAM_get_warp_position` 580 *parked*
-- `CAM_doit_obstacle_avoid_cntrl` 608 *parked*
-- `CAM_doit_aim_angle_rot` 756 *parked*
-- `CAM_get_safety_cam_and_look_at_posi` 888 *parked*
-- `CAM_doit_post_update_new_camera_data_target_offset` 996 *parked*
-- `func_000DDAC0` 584
-- `func_000DE0A8` 1144
-
-### createUserPathWork .. getColiGroupByUserPathWork: 18 of 133 unmatched
+### createUserPathWork .. getColiGroupByUserPathWork: 17 of 133 unmatched
 
 - `func_000F6418` 352 *parked*
 - `updatePathInfo` 376 *parked*
@@ -1365,7 +1284,6 @@ string gives one, otherwise after its first and last functions.
 - `func_000F7630` 672 *parked*
 - `func_000F4F18` 736 *parked*
 - `widePathCollisionDirect` 972 *parked*
-- `func_000F7908` 1272 *parked*
 - `updateUserPathWork` 2068 *parked*
 - `getNearPoint` 728
 - `func_000FA870` 872
@@ -1376,35 +1294,32 @@ string gives one, otherwise after its first and last functions.
 - `func_000F4148` 1336
 - `func_000F69B8` 2240
 
-### is_LwsOrientObj .. AI_GetBaseWorkSize: 22 of 39 unmatched
+### is_LwsOrientObj .. AI_GetBaseWorkSize: 20 of 39 unmatched
 
-- `func_00049FF8` 288 *parked*
 - `func_00049DA0` 544 *parked*
 - `func_00045458` 584 *parked*
 - `func_00047D88` 584 *parked*
 - `func_0004A150` 584 *parked*
-- `func_000479F0` 592 *parked*
 - `func_00048558` 592 *parked*
 - `func_000487E0` 608 *parked*
 - `func_00045F40` 624 *parked*
 - `func_00047278` 704 *parked*
+- `func_0004A760` 820 *parked*
 - `func_0004A3D0` 856 *parked*
 - `func_000461E8` 864 *parked*
 - `func_00046AD0` 1088 *parked*
 - `func_00045A20` 1256 *parked*
 - `func_00048008` 1304 *parked*
 - `func_00046F48` 760
-- `func_0004A760` 820
 - `func_000450B8` 872
 - `func_00047570` 1096
 - `func_00046580` 1304
 - `func_00048A78` 1768
 - `func_00049350` 2584
 
-### BatInitFunc .. nico_SmallKiteMinoStart: 23 of 71 unmatched
+### BatInitFunc .. nico_SmallKiteMinoStart: 21 of 71 unmatched
 
 - `func_000A0058` 320 *parked*
-- `nico_SmallKiteSpecialStart` 348 *parked*
 - `func_0009F170` 352 *parked*
 - `func_0009EF98` 416 *parked*
 - `func_000ABA50` 440 *parked*
@@ -1415,7 +1330,6 @@ string gives one, otherwise after its first and last functions.
 - `func_000AAF70` 632 *parked*
 - `func_000AB478` 792 *parked*
 - `func_000A7908` 848 *parked*
-- `func_000A8C48` 1568 *parked*
 - `func_000A0B40` 1288
 - `func_000A27C8` 1360
 - `func_000A6450` 1504
@@ -1427,7 +1341,7 @@ string gives one, otherwise after its first and last functions.
 - `func_000A1080` 2200
 - `func_000A8018` 3064
 
-### physicalOp .. get_sight_on_cntrl_param_player_expression: 27 of 245 unmatched
+### physicalOp .. get_sight_on_cntrl_param_player_expression: 26 of 245 unmatched
 
 - `func_0007C828` 348 *parked*
 - `func_0008F378` 432 *parked*
@@ -1443,7 +1357,6 @@ string gives one, otherwise after its first and last functions.
 - `player_HellDangerDetect` 1340 *parked*
 - `func_00081FF0` 736
 - `func_00079220` 1096
-- `func_0007A670` 1272
 - `physicalOp` 1328
 - `func_0007E608` 1504
 - `nico_player1` 1720
