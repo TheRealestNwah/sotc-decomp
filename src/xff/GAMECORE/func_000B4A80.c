@@ -4,8 +4,9 @@
    func_000B4690 reports done, then 3), runs func_000B48A8, and by state keeps the tail points
    (+0x50/+0x60/+0x70) in sync with the layout (state 1 also forwards bow/sound-bow damage to the
    owner). When the layout falls below y = -1000 it disables layout access and idles forever.
-   32 diffs left: the armed check computes sltu where the Original branches, layout/owner sit in
-   swapped s-registers, and gcc reuses the +0x13C pointer load the Original reloads after the store. */
+   2 diffs left: the Original copies +0x28 to +0x24 through $v1 where gcc picks $v0 (pinning $v1 fixes
+   it but swaps the float registers of the y check). The barrier between the two +0x13C copies forces
+   the Original's reload, and the asm in isArmed keeps its branch-shaped 1/0 result. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -24,19 +25,23 @@ extern void func_000B48A8(char *);
 extern int isysGetThisSubThread(void);
 extern void scrRunM(int);
 
-static inline char isArmed(int owner)
+static inline int isArmed(int owner)
 {
     char *cc = *(char **)(GetScriptCharacterClass(owner) + 0x1200);
     int *sub;
+    int r = 0;
 
-    if (cc == 0)
-        return 0;
-    sub = *(int **)(cc + 0x10);
-    if (sub == 0)
-        return 0;
-    if (*sub != 0)
-        return 1;
-    return 0;
+    if (cc != 0) {
+        sub = *(int **)(cc + 0x10);
+        if (sub != 0) {
+            r = 1;
+            if (*sub == 0) {
+                r = 0;
+                __asm__("");
+            }
+        }
+    }
+    return r;
 }
 
 static inline int isDone(char *p, char *pos, char *aux)
@@ -66,7 +71,7 @@ static void func_000B4A80(char *p)
             int ok = 1;
 
             if (owner != 0)
-                ok = isArmed(owner);
+                ok = isArmed(owner) != 0;
             if (ok != 0)
                 *(int *)(p + 0x28) = 2;
             break;
@@ -94,9 +99,12 @@ static void func_000B4A80(char *p)
                         sub[1] = next;
                 }
             }
+            {
+            int o2 = *(int *)(p + 0x20);
             *(s128 *)(p + 0x60) = **(s128 **)(layout + 0x13C);
+            __asm__ volatile("" ::: "memory");
             *(s128 *)(p + 0x70) = **(s128 **)(layout + 0x13C);
-            *(s128 *)(p + 0x50) = **(s128 **)(GetLayoutClass(*(int *)(p + 0x20)) + 0x134);
+            *(s128 *)(p + 0x50) = **(s128 **)(GetLayoutClass(o2) + 0x134);}
             break;
         }
         case 2:
