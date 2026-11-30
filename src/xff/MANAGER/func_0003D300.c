@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 65 diffs: register numbering (idx s2/node s1 in target), zero-store pointer reg; sibling of func_0003D508 */
+#ifdef NONMATCHING /* 62 diffs: register numbering (idx s2/node s1/p s3 in target; p shares node's register here); sibling of func_0003D508 */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -84,9 +84,8 @@ void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec4 *quats, Vec4
         "sqc2 vf15, 0x10(%1)\n"
         "sqc2 vf16, 0x20(%1)\n"
         : : "r"(q), "r"(matrix) : "memory");
-    m = matrix[3].f;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(m) : "memory");
+    { register float *z asm("$2") = matrix[3].f; __asm__ __volatile__("sqc2 vf0, 0x0(%0)
+" : : "r"(z) : "memory"); }
     m = matrix[4].f;
     __asm__ __volatile__(
         "lqc2 vf5, 0x0(%0)\n"
@@ -97,9 +96,9 @@ void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec4 *quats, Vec4
     m[3] = 1.0f;
     iosTransCurrentMatrix(m);
     iosMulCurrentMatrixR(matrix[0].f);
-    __asm__("" : "+r"(idx2));
-    iosGetCurrentMatrix((float *)((char *)out + idx2 * 64));
+    iosGetCurrentMatrix(out[idx * 4].f);
     cq = GetCurrentQuaternion();
+    __asm__("" : "+r"(idx));
     oq = (float *)((idx << 4) + (int)qout);
     __asm__ __volatile__(
         "lqc2 vf14, 0x0(%0)
