@@ -1,8 +1,7 @@
-/* Parked: 2 diffs (scheduling). Storing out[] through a float/int union keeps the flag loads
-   after each store as in the Original. The mtc1 of the vector length sits inside the vlen3 asm,
-   so the f12/f13 argument moves for GAMEUTIL_is_nearly_equal_zero(len, eps) keep source order.
-   Remaining: the diff address (v1) and vel address (s3) setup before vsub3 are swapped. */
-#ifdef NONMATCHING
+/* Storing out[] through a float/int union keeps the flag loads after each store as in the
+   Original. The mtc1 of the vector length sits inside the vlen3 asm, so the f12/f13 argument
+   moves for GAMEUTIL_is_nearly_equal_zero(len, eps) keep source order. Passing d to vsub3
+   through a pointer temporary gives the Original's diff/vel address setup order. */
 extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 extern float GAMEUTIL_get_difference_value(float, float, int);
 extern float GAMEUTIL_get_increase_value(float, float, int);
@@ -110,13 +109,15 @@ void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, floa
     float diff[4] __attribute__((aligned(16)));
     float len;
     float *pv;
+    float *pd;
 
     d[0] = GAMEUTIL_get_difference_value(cur[0], target[0], flag[0]);
     d[1] = GAMEUTIL_get_difference_value(cur[1], target[1], flag[1]);
     d[2] = GAMEUTIL_get_difference_value(cur[2], target[2], flag[2]);
     d[3] = 0.0f;
     pv = vel;
-    vsub3(diff, d, (float *)&ZeroVector);
+    pd = d;
+    vsub3(diff, pd, (float *)&ZeroVector);
     len = vlen3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
         register float w __asm__("$f0") = 0.0f;
@@ -148,4 +149,3 @@ void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, floa
     ((FU *)out)->f[2] = GAMEUTIL_get_increase_value(cur[2], vel[2], flag[2]);
     ((FU *)out)->f[3] = cur[3];
 }
-#endif
