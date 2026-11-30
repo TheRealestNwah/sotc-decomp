@@ -366,5 +366,8 @@
   ],
   "src/xff/KERNEL/func_000024E0.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000586C0.c": [
+    "-fno-strict-aliasing"
   ]
 }
