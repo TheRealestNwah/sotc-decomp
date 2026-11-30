@@ -1,7 +1,3 @@
-/* NONMATCHING: 2 diffs. In the no-parent branch, pinning the first chr->pos copy
- * to $v0 gives the Original's registers; what remains is the second copy, where
- * the Original reloads chr->dyn before chr->pos and ours loads chr->pos first. */
-#ifdef NONMATCHING
 typedef unsigned int s128 __attribute__((mode(TI)));
 typedef union {
     float f[4];
@@ -149,7 +145,7 @@ typedef struct {
     float moved;       /* 0xA20 */
 } Chr;
 
-void func_000586C0(Chr *chr, float dt, float invdt)
+static void func_000586C0(Chr *chr, float dt, float invdt)
 {
     Vec4 q;
     Vec4 tmp;
@@ -236,4 +232,3 @@ void func_000586C0(Chr *chr, float dt, float invdt)
         chr->moved = length3(&chr->pos);
     }
 }
-#endif
