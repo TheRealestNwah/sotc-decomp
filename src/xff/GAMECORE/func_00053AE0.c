@@ -1,4 +1,4 @@
-/* Parked: 2 diffs, same length (187 words). Fallen-leaf / particle draw submit: counts the live entries (stride 0x40, flag at +0x20, ref at +0x34 with float >= 0 at ref+0x10), fetches a ptcl display list for them, resolves the layout object and its texture via two dld handles, builds a unit matrix rotated by pi/2 around X (1.5707963f truncates to 0x3FC90FDA), packs each live entry into 0x30 bytes, then submits layer 0xB (or 0x12 + modelResetSurface when under water) with the ptclman Mat/Env/Vtx packets. Keys: count-up loops without an if (cnt > 0) guard, the 16-byte env as a struct copy of RO_0017D3E0 placed in one stack struct with All1Vector and the matrix, the second loop's stores in a do-while(0), and the +0x20 quad copy through a union's s128 member. Remaining: the env copy stores env[1] (sd a2,0x18(sp)) before env[0] (sd v0,0x10(sp)); the Original stores env[0] first. Element-wise copies, other placements and other 16-byte types did not fix it. */
+/* Fallen-leaf / particle draw submit: counts the live entries (stride 0x40, flag at +0x20, ref at +0x34 with float >= 0 at ref+0x10), fetches a ptcl display list for them, resolves the layout object and its texture via two dld handles, builds a unit matrix rotated by pi/2 around X (1.5707963f truncates to 0x3FC90FDA), packs each live entry into 0x30 bytes, then submits layer 0xB (or 0x12 + modelResetSurface when under water) with the ptclman Mat/Env/Vtx packets. Keys: count-up loops without an if (cnt > 0) guard, the 16-byte env as a struct copy of RO_0017D3E0 placed in one stack struct with All1Vector and the matrix, the second loop's stores in a do-while(0), and the +0x20 quad copy through a union's s128 member. Needs -fno-strict-aliasing (config/ee_cflags.json), which puts the env copy stores in the Original order. */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern s128 All1Vector;
@@ -29,8 +29,7 @@ static inline char *dldRes(unsigned int *h)
 }
 
 typedef union { s128 q; float f[4]; } QF;
-#ifdef NONMATCHING
-void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
+static void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
 {
     int cnt = *(int *)(w + 0x120);
     int n = 0;
@@ -103,4 +102,3 @@ void func_00053AE0(char *obj, char *w, char *a2, char *a3, char *tbl)
     iosDlPopLayer();
     *(int *)(w + 0x11C) = n;
 }
-#endif
