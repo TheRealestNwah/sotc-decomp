@@ -1,70 +1,49 @@
-typedef struct {
-    char pad0[4];
-    int (*check)(char *);
-} TargetFuncs;
-
-typedef struct {
-    char *owner;
-    char pad4[0x10];
-    TargetFuncs *funcs;
-} TargetWork;
-
+typedef struct Hooks { int pad0; int (*check)(void *); } Hooks;
+typedef struct Target { void *self; char pad4[0x10]; Hooks *hooks; } Target;
 extern char *GetCharacterClass(char *);
 extern char *GetScriptLayoutClass(char *);
 extern char *GetScriptAnimationClass(char *);
-extern int func_000E9E50(TargetWork *, char *, char *, char *);
+extern int func_000E9E50(Target *, void *, void *, void *);
 
-#ifdef NONMATCHING
-/* 39 diffs: check result and target pick use branches/registers the original lays out differently */
-static int func_000EA0B8(char *obj, TargetWork *w)
+static inline int hookok(Target *t, void *obj) { if (t->hooks->check != 0) { if (t->hooks->check(obj) == 0) return 0; } return 1; }
+static int func_000EA0B8(unsigned char *obj, Target *t)
 {
-    char *damage;
-    char *target;
-    char *p;
-    char *l;
-    int ok;
+    char *s0;
+    char *s2;
+    signed char *p;
+    char *q;
 
-    switch (*(unsigned char *)(obj + 8)) {
+    switch (obj[8]) {
     case 9:
-        damage = GetCharacterClass(obj) + 0x200;
+        s0 = GetCharacterClass((char *)obj) + 0x200;
         break;
     case 0xB:
-        damage = GetScriptLayoutClass(obj) + 0x230;
+        s0 = GetScriptLayoutClass((char *)obj) + 0x230;
         break;
     case 0xD:
-        damage = GetScriptAnimationClass(obj) + 0x230;
+        s0 = GetScriptAnimationClass((char *)obj) + 0x230;
         break;
     case 0x16:
-        damage = obj + 0x290;
+        s0 = (char *)obj + 0x290;
         break;
     default:
-        damage = 0;
+        s0 = 0;
         break;
     }
-    if (obj != w->owner && damage != 0) {
-        target = 0;
-        p = GetCharacterClass(obj);
-        if (p != 0) {
-            target = p;
-            if (*(signed char *)(p + 0x532) == 0)
-                target = 0;
+    if (obj != t->self && s0 != 0) {
+        p = (signed char *)GetCharacterClass((char *)obj);
+        s2 = 0;
+        if (p != 0 && p[0x532] != 0)
+            s2 = (char *)p;
+        if (s2 == 0) {
+            q = GetScriptLayoutClass((char *)obj);
+            if (q != 0)
+                s2 = *(int *)(q + 0x2D0) ? q + 0x70 : s2;
         }
-        if (target == 0) {
-            l = GetScriptLayoutClass(obj);
-            if (l != 0 && *(int *)(l + 0x2D0) != 0)
-                target = l + 0x70;
-        }
-        if (target != 0 && func_000E9E50(w, damage, target, obj) != 0) {
-            ok = 1;
-            if (w->funcs->check != 0) {
-                ok = 0;
-                if (w->funcs->check(obj) != 0)
-                    ok = 1;
-            }
-            if (ok)
+        if (s2 != 0 && func_000E9E50(t, s0, s2, obj) != 0) {
+            if (hookok(t, obj))
                 return 1;
         }
     }
     return 0;
 }
-#endif
