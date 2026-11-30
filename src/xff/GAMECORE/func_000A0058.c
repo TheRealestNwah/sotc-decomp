@@ -1,10 +1,9 @@
 #ifdef NONMATCHING
-/* 92 diffs, same length (97 words). Semantics recovered (func_000A0058 + func_000A0198 tail): a ground-probe ray that updates w+0x7A0 and returns whether the actor is above ground. Remaining: gcc caches the L.result address in a saved register ($s2) and keeps both layout pointers in saved registers, so the frame is 0xD0 instead of 0xC0; empty-asm +r tricks on the result pointer did not remove it. Original recomputes sp+0x50 each use. */
+/* 18 diffs, same length (97 words). Ground-probe ray (func_000A0058 + func_000A0198 tail): updates w+0x7A0 and returns whether the actor is above ground. The ray result must be its own local after L, and the ClipCollisionDirectCallBack/plane check must go through an inline helper, or gcc caches the sp+0x50 address in a saved register (0xD0 frame). Remaining: gcc moves the to.y load above the from/to quadword stores (float vs TImode aliasing) and loads w->0x20 earlier, and tests the plane with bc1f instead of bc1fl. */
 typedef int s128 __attribute__((mode(TI)));
 
-typedef struct {
-    s128 q;
-} Vec4q;
+typedef struct { char pad[0x40]; s128 pos; } Geo;
+typedef struct { float x, y, z, w; } __attribute__((aligned(8))) V8;
 
 extern void *isysGetThisSubThread(void);
 extern char *GetLayoutClass(void *);
@@ -16,6 +15,20 @@ extern int AI_JudgeNotCharaObjFunc();
 extern int AI_JudgeColAttrFunc();
 extern char gcGlobalVar[];
 
+static inline int probe(Geo *g, void *from, void *to, s128 *res)
+{
+    int hit;
+    if (ClipCollisionDirectCallBack(g, from, to, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)) {
+        if (0.70710665f < GetCollisionDBPlane(GetGeometryPointerCollisionDB(g))[1]) {
+            hit = 1;
+            *res = g->pos;
+        } else
+            hit = 0;
+    } else
+        hit = 0;
+    return hit;
+}
+
 static int func_000A0058(char *w)
 {
     char *l0;
@@ -24,12 +37,10 @@ static int func_000A0058(char *w)
     struct {
         s128 from;
         s128 to;
-        s128 res30;
-        long long a;
-        long long b;
-        char result[0x40];
-        s128 resPlane;
+        V8 res30;
+        V8 a;
     } L;
+    Geo g;
     int state = *(int *)(w + 0x274);
 
     if (state == 0xD)
@@ -41,29 +52,17 @@ static int func_000A0058(char *w)
     l0 = GetLayoutClass(isysGetThisSubThread());
     l1 = GetLayoutClass(isysGetThisSubThread());
     memset(&L.a, 0, 0x10);
-    ((float *)&L.a)[1] = *(float *)(w + 0x7A0);
-    ((long long *)&L.res30)[1] = L.b;
-    ((long long *)&L.res30)[0] = L.a;
+    L.a.y = *(float *)(w + 0x7A0);
+    L.res30 = L.a;
     L.from = L.to = **(s128 **)(l1 + 0x134);
     ((float *)&L.to)[1] -= *(float *)(*(char **)(w + 0x20) + 0xF8);
-    if (ClipCollisionDirectCallBack((char *)L.result, &L.from, &L.to, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)) {
-        float *plane = GetCollisionDBPlane(GetGeometryPointerCollisionDB((char *)&L.result[0]));
-
-        if (0.70710677f < plane[1]) {
-            hit = 1;
-            L.res30 = L.resPlane;
-        } else {
-            hit = 0;
-        }
-    } else {
-        hit = 0;
-    }
+    hit = probe(&g, &L.from, &L.to, (s128 *)&L.res30);
     if (hit)
-        *(float *)(w + 0x7A0) = ((float *)&L.res30)[1];
+        *(float *)(w + 0x7A0) = L.res30.y;
     {
         char *a = *(char **)(w + 0x20);
 
-        if (*(float *)(a + 0xF4) < *(float *)(*(char **)(l0 + 0x134) + 4) - ((float *)&L.res30)[1] && *(int *)(a + 0x108) != 0)
+        if (*(float *)(a + 0xF4) < *(float *)(*(char **)(l0 + 0x134) + 4) - L.res30.y && *(int *)(a + 0x108) != 0)
             return 0;
         return 1;
     }
