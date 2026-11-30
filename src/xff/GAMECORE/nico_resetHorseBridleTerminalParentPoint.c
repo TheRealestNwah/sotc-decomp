@@ -1,63 +1,57 @@
-/* nico_resetHorseBridleTerminalParentPoint: 36 diffs. Register pins (obj $21, cloth $18, w $17, tbl $20, n $19, i $16; second loop p $20, q $18 set after the work pointer, n2 $17, w2 $16, g $19; geo $18) and the inverted select give most of the Original allocation. Remaining: the Original schedules the tbl lui/addiu after the first 0x178 load, rematerialises &vec (sp+0x80) at each call where ours keeps it in $s4, and loads 0.0f into $f20 after the first loop instead of at entry. */
+/* The tail is an inlined copy of nico_setHorseBridleTerminalParentPoint (src/xff/GAMECORE/nico_setHorseBridleTerminalParentPoint.c). */
+typedef struct { char data[0x40]; } GeometryPointer;
+typedef struct { char data[0x90]; } ClothChain;
+typedef struct { ClothChain *chains; short count; } ClothChainList;
 typedef int s128 __attribute__((mode(TI)));
+typedef union { s128 q; struct { float x, y, z, w; } v; } Vec4;
+
 extern unsigned char RO_0017D4F0[];
 extern char RO_0017D500[];
-extern float RO_0017D510[];
-extern char IdentityQuaternion[];
-extern char *GetLayoutClass(int);
-extern void SetClothSingleFixedChainLeafFixNodeOffset(int, int);
+extern Vec4 RO_0017D510;
+extern float IdentityQuaternion[4];
+extern void SetGeometryPointerNodePosState(GeometryPointer *, void *, int, float *, void *);
+extern char *GetLayoutClass(void *);
+extern void SetClothSingleFixedChainLeafFixGeometryPointer(ClothChain *, GeometryPointer *);
+extern void ParentLayoutObj(void *, GeometryPointer *);
+extern void SetClothSingleFixedChainLeafFixNodeOffset(ClothChain *, int);
 extern void SetClothWorkDispFlag(void *, int, int);
-extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
-extern void SetClothSingleFixedChainLeafFixGeometryPointer(int, void *);
-extern void ParentLayoutObj(int, void *);
 
-#ifdef NONMATCHING
-void nico_resetHorseBridleTerminalParentPoint(int obj0)
+static inline void inl_setHorseBridleTerminalParentPoint(void *obj, void *target, int node, Vec4 *pos, float ofs)
 {
-    char buf0[0x40];
-    char buf1[0x40];
-    float vec[4] __attribute__((aligned(16)));
-    register int obj __asm__("$21") = obj0;
-    register char *cloth __asm__("$18");
-    register char *w __asm__("$17");
-    register unsigned char *tbl __asm__("$20");
-    register int n __asm__("$19");
-    register int i __asm__("$16");
-    register char *geo __asm__("$18");
-    float zero = 0.0f;
+    GeometryPointer pointer[2];
+    Vec4 p;
+    GeometryPointer *first, *second;
+    ClothChainList *list;
+    ClothChain *chain;
+    int i, count;
 
-    cloth = *(char **)(GetLayoutClass(obj) + 0x178);
-    n = *(short *)(cloth + 4);
-    tbl = RO_0017D4F0 + 0xC;
-    w = *(char **)cloth;
-    for (i = 0; i < n; i++) {
-        SetClothSingleFixedChainLeafFixNodeOffset((int)w, *tbl++);
-        w += 0x90;
-        SetClothWorkDispFlag(cloth, i, RO_0017D500[i]);
-    }
-    
-    geo = *(char **)(GetLayoutClass(obj) + 0x194);
-    *(s128 *)vec = *(s128 *)RO_0017D510;
-    vec[0] = RO_0017D510[0] - zero;
-    SetGeometryPointerNodePosState(buf0, geo, 0, IdentityQuaternion, vec);
-    vec[0] = RO_0017D510[0] + zero;
-    SetGeometryPointerNodePosState(buf1, geo, 0, IdentityQuaternion, vec);
-    {
-    register char *p __asm__("$20") = buf0;
-    register char *q __asm__("$18");
-    register char *c2;
-    register int n2 __asm__("$17");
-    register char *w2 __asm__("$16");
-    register int g __asm__("$19");
-    c2 = *(char **)(GetLayoutClass(obj) + 0x178);
-    n2 = *(short *)(c2 + 4);
-    w2 = *(char **)c2;
-    q = buf1;
-    for (g = 0; g < n2; g++) {
-        SetClothSingleFixedChainLeafFixGeometryPointer((int)w2, !(g & 1) ? q : p);
-        w2 += 0x90;
-    }
-    }
-    ParentLayoutObj(obj, buf0);
+    p.q = pos->q;
+    p.v.x = pos->v.x - ofs;
+    SetGeometryPointerNodePosState(&pointer[0], target, node, IdentityQuaternion, &p);
+    p.v.x = pos->v.x + ofs;
+    SetGeometryPointerNodePosState(&pointer[1], target, node, IdentityQuaternion, &p);
+    first = &pointer[0];
+    list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    count = list->count;
+    chain = list->chains;
+    for (i = 0; i < count; i++, chain++)
+        SetClothSingleFixedChainLeafFixGeometryPointer(chain, (i & 1) ? first : &pointer[1]);
+    ParentLayoutObj(obj, &pointer[0]);
 }
-#endif
+
+void nico_resetHorseBridleTerminalParentPoint(void *obj)
+{
+    ClothChainList *list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    int count = list->count;
+    unsigned char *base = RO_0017D4F0;
+    unsigned char *tbl;
+    ClothChain *chain = list->chains;
+    int i;
+
+    tbl = base + 0xC;
+    for (i = 0; i < count; i++, chain++) {
+        SetClothSingleFixedChainLeafFixNodeOffset(chain, *tbl++);
+        SetClothWorkDispFlag(list, i, RO_0017D500[i]);
+    }
+    inl_setHorseBridleTerminalParentPoint(obj, *(void **)(GetLayoutClass(obj) + 0x194), 0, &RO_0017D510, 0.0f);
+}
