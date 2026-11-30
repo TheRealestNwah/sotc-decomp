@@ -23,37 +23,43 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 97 words differ (callee-saved register assignment of out/reference). */
-int GetCollisionDBNext3(CollisionNext *out, CollisionReference *reference)
+/* Parked: 69 words differ. GetCollisionDBEdgeInfo's $5 pin on the collision file and a $18 pin on reference shape the head; both loops' temporaries still get different registers, and the second loop doesn't hoist reference->object/out like the Original. */
+int GetCollisionDBNext3(CollisionNext *out, CollisionReference *ref0)
 {
+    register CollisionReference *reference __asm__("$18") = ref0;
     unsigned char hi = ((unsigned char *)reference)[7];
     int nodeIndex;
-    CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
+    register CollisionFile *cf __asm__("$5") = GetLayoutClass(reference->object)->collision;
+    CollisionResource *resource = cf->resource;
     int shapeIndex;
     unsigned int packed;
     int i;
     int n;
     int ok;
+    CollisionNext *dst;
+    void *obj;
     nodeIndex = hi & 0x7F;
     if (resource->nodes[nodeIndex].packed != 0) {
         unsigned short *p;
         packed = reference->packed;
         nodeIndex = packed >> 24;
+        packed &= 0xFFFFFF;
         resource = GetLayoutClass(reference->object)->collision->resource;
-        shapeIndex = packed & 0xFFFFFF;
         nodeIndex &= 0x7F;
-        p = (unsigned short *)((char *)resource->nodes[nodeIndex].shapes + shapeIndex * 0x14 + 8);
+        p = (unsigned short *)((char *)resource->nodes[nodeIndex].shapes + packed * 0x14 + 8);
         n = 0;
+        dst = out;
+        obj = reference->object;
         for (i = 2; i != -1; i--) {
             if ((p[0] & 0x7FFF) == 0) {
                 ok = 0;
                 if (!(p[0] & 0x8000)) {
-                    out->object = reference->object;
+                    dst->object = obj;
                     ok = 1;
-                    out->packed = p[1] | 0x80000000;
+                    dst->packed = p[1] | 0x80000000;
                 }
                 if (ok) {
-                    out++;
+                    dst++;
                     n++;
                 }
             }
@@ -63,10 +69,9 @@ int GetCollisionDBNext3(CollisionNext *out, CollisionReference *reference)
     } else {
         int *p;
         packed = reference->packed;
-        nodeIndex = packed >> 24;
-        resource = GetLayoutClass(reference->object)->collision->resource;
+        nodeIndex = (packed >> 24) & 0x7F;
         shapeIndex = packed & 0xFFFFFF;
-        nodeIndex &= 0x7F;
+        resource = GetLayoutClass(reference->object)->collision->resource;
         if ((int)reference->packed < 0) {
             p = (int *)((char *)resource->nodes[nodeIndex].shapes + shapeIndex * 0x34 + 0xC);
         } else {
