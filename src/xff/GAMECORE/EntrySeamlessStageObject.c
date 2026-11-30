@@ -1,5 +1,6 @@
-/* Parked: 11 differing words (register allocation in the second chip lookup). */
+/* Parked: 4 differing words (11 before; register choice in the second chip lookup's address add). */
 #ifdef NONMATCHING
+
 typedef struct { unsigned int lo : 4; unsigned int hi : 28; } ChipFlags;
 typedef struct { int data[2]; ChipFlags flags[2]; char pad10[8]; } ChipRow;
 typedef struct { char pad0[8]; int chips; char padC[0x3C]; int width; int height; } MapSize;
@@ -34,10 +35,16 @@ static inline int get_chip_no(int x, int y)
 
 static inline int get_chip_no_alt(int x, int y)
 {
-    int c = -1;
-    if (x >= 0 && x < D_0017A340.width && y >= 0 && y < D_0017A340.height)
-        c = y * D_0017A340.width + x;
-    return c;
+    if (x < 0 || x >= D_0017A340.width)
+        return -1;
+    if (y < 0 || y >= D_0017A340.height)
+        return -1;
+    return y * D_0017A340.width + x;
+}
+
+static inline int *chip_data(int x, int y)
+{
+    return ROW(get_chip_no_alt(x, y)).data;
 }
 
 static inline int get_chip_state(int layer, int group)
@@ -78,7 +85,7 @@ void EntrySeamlessStageObject(int id, int arg, int x, int y, int layer, int hi)
     else
         pid = 0;
     if (get_chip_state(other, chip) == 3) {
-        func_0001EC38((void *)ROW(get_chip_no_alt(x, y)).data[other]);
+        func_0001EC38((void *)chip_data(x, y)[other]);
         func_0001FA68(other, x, y);
         if (pid != 0)
             GetLayoutClass(pid)->work->flags |= 0x10;
@@ -91,4 +98,5 @@ void EntrySeamlessStageObject(int id, int arg, int x, int y, int layer, int hi)
     }
     }
 }
+
 #endif
