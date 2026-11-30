@@ -1,84 +1,84 @@
-/* ~136 diffs, same length (184 words). Applies a character-class "additional motion" table: chara+0x750 points at a dld list (count at the base +0xC, 16-byte entries); each entry resolves a run of 0x30-byte condition records (func_0004C898 must accept every record up to the one whose first word is 1), optionally gated by a bit of cls2+0x1C0|0x1C8 chosen by the entry at e+4 (kind 1 forces true, kind 2 forces false), and when the result is positive requests RequestCharacterClassAdditionMotionChange(chara, resolved e+8). The Original materialises the count in $a2 first (the undef-symbol test is a branch-likely) and copies it to $s4 afterwards, and keeps the e+4 handle in $a1; ours loads the module base into $a1 and the count straight into $s4 (a returning dldCount helper made it worse: 164). */
+/* 28 diffs, same length (184 words). Applies a character-class "additional motion" table: chara+0x750 points at a dld list (16-byte entries); each entry resolves a run of 0x30-byte condition records (func_0004C898 must accept every record up to the one whose first word is 1), optionally gated by a bit of cls2+0x1C0|0x1C8 chosen by the entry at e+4 (kind 2 forces false, kind 1 and any other kind force true), and when the result is positive requests RequestCharacterClassAdditionMotionChange(chara, resolved e+8). The dld decode uses func_00081D08's DldTable helpers. Left: the loop count and the 0x3FFFF mask swap $s3/$s4, the first record test is beq instead of beql, and the kind-1 case sets ok with bnel instead of movn from a register holding 1. */
 extern int DldSysUndefSymbol;
-extern int func_0004C898(void *, void *, void *, void *);
-extern void RequestCharacterClassAdditionMotionChange(void *, void *);
 
-static inline char *dldBase(unsigned int *h)
+typedef struct DldType {
+    char pad[0xC];
+    int size;
+} DldType;
+
+typedef struct DldTable {
+    char pad[8];
+    DldType *type;
+    int count;
+    char *data;
+} DldTable;
+
+static inline int dldCount(unsigned int *h)
 {
     unsigned int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? t : 0;
+    DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->count : 0;
 }
 
-static inline char *dldResolve(unsigned int *h)
+static inline char *dldElement(unsigned int *h)
 {
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
+    unsigned int off = *h & 0x3FFFF;
+    DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + ((*h >> 18) & 0xFFF) * t->type->size : 0;
 }
+
+extern int func_0004C898(void *, void *, void *, void *);
+extern void RequestCharacterClassAdditionMotionChange(void *, void *);
 
 #ifdef NONMATCHING
 static void func_0004E880(void *a0, char *chara, char *cls2, int flag)
 {
     char *tbl = *(char **)(chara + 0x750);
-    unsigned int *h;
-    char *base;
-    int cnt;
     int n;
     char *e;
     unsigned long mask;
-    int ok;
+    int i;
 
     if (tbl == 0)
         return;
-    h = (unsigned int *)(tbl + 4);
-    base = dldBase(h);
-    cnt = base != 0 ? *(int *)(base + 0xC) : 0;
-    n = cnt;
-    e = dldResolve(h);
+    n = dldCount((unsigned int *)(tbl + 4));
+    e = dldElement((unsigned int *)(tbl + 4));
     mask = *(unsigned long *)(cls2 + 0x1C0) | *(unsigned long *)(cls2 + 0x1C8);
-    if (n <= 0)
-        return;
-    do {
-        char *sub = dldResolve((unsigned int *)e);
+    for (i = 0; i < n; i++, e += 0x10) {
+        char *sub = dldElement((unsigned int *)e);
+        int ok;
 
-        if (*(int *)sub == 1) {
-            ok = 1;
-        } else {
+        while (*(int *)sub != 1) {
             char *a3 = sub;
-
-            do {
-                sub += 0x30;
-                if (func_0004C898(a0, chara, cls2, a3) == 0) {
-                    ok = 0;
-                    goto next;
-                }
-                a3 = sub;
-            } while (*(int *)sub != 1);
-            ok = 1;
+            sub += 0x30;
+            if (func_0004C898(a0, chara, cls2, a3) == 0) {
+                ok = 0;
+                goto next;
+            }
         }
+        ok = 1;
     next:
         if (flag != 0) {
-            char *p = dldResolve((unsigned int *)(e + 4));
+            char *p = dldElement((unsigned int *)(e + 4));
 
             if (p != 0) {
                 unsigned long m = mask & (1UL << *(int *)(p + 4));
-                int k = *(int *)(p + 8);
 
-                if (k == 1) {
+                switch (*(int *)(p + 8)) {
+                case 1:
+                default:
                     if (m != 0)
                         ok = 1;
-                } else if (k == 2) {
+                    break;
+                case 2:
                     if (m != 0)
                         ok = 0;
+                    break;
                 }
             }
         }
         if (ok > 0)
-            RequestCharacterClassAdditionMotionChange(chara, dldResolve((unsigned int *)(e + 8)));
-        n--;
-        e += 0x10;
-    } while (n != 0);
+            RequestCharacterClassAdditionMotionChange(chara, dldElement((unsigned int *)(e + 8)));
+    }
 }
 #endif
