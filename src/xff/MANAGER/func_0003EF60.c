@@ -24,7 +24,7 @@ extern void *memset(void *, int, unsigned int);
 extern float func_0003F3F8(NeckLimit *l, float x, float y, float z);
 
 #ifdef NONMATCHING
-/* 40 diffs: register allocation in the diff loop and branch layout of the done test */
+/* 11 diffs, same length (216 words): register allocation in the diff loop (a2/a1 vs a1/a0) and the s5/s1 increment order at the loop end. The done test is an absolute-difference compare, and the step test is written goal > cur. */
 static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, float dt)
 {
     float goal[4];
@@ -75,7 +75,7 @@ static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, f
         done = 1;
         for (i = 0; i < 3; i++) {
             st->speed[i] = func_0003F3F8(&lim[i], st->speed[i], diff[i], dt);
-            if (st->cur.f[i] < goal[i]) {
+            if (goal[i] > st->cur.f[i]) {
                 o[i] += st->speed[i] * dt;
                 if (goal[i] < o[i])
                     o[i] = goal[i];
@@ -86,8 +86,11 @@ static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, f
             } else {
                 o[i] = goal[i];
             }
-            if (o[i] != goal[i])
-                done = 0;
+            {
+                float d = o[i] - goal[i];
+                if ((d < 0.0f ? -d : d) > 0.0f)
+                    done = 0;
+            }
         }
         if (done)
             st->moving = 0;
