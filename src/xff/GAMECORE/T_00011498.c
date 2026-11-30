@@ -1,15 +1,13 @@
-/* Parked: 2 diffs, 268 words (same length). Caption job script (started by func_000118C8):
+/* 268 words. Caption job script (started by func_000118C8):
  * copies its 0x34-byte job, then while captions are enabled (D_00179FE8) fades alpha out when
  * *hidden is set, otherwise runs the fade-in / hold / fade-out / done states on its clock
  * and draws the caption strip (texture tex, row style, height pos) as a GS sprite on its layer.
  * The second gsReg(4) 0x8000 add is SImode and must not be CSEd with the first one, so gcc
  * folds it into an `la` (ori at / addu); the first gsReg(4) takes its 0x8000 through k,
  * laundered by an empty asm after the call (before the call it also moved addiu a0,4).
- * Remaining: the r = v copy stores its two halves in the opposite order (0x40/0x48);
- * explicit half copies in either order make it worse. */
-#ifdef NONMATCHING
+ * The rect copy goes through two long long halves, high half first, to store 0x48 before 0x40. */
 typedef struct { int tex; int *hidden; int state; int style; int pos; int layer; float len; float fadeIn; float fadeOut; float alpha; float time; int unk2C; int *count; } CaptionJob;
-typedef union { struct { int x, y, w, h; }; float f[4]; } __attribute__((aligned(8))) Rect;
+typedef union { struct { int x, y, w, h; }; float f[4]; long long d[2]; } Rect;
 typedef struct { char pad[0x180]; float dt; } GcGlobal;
 extern int D_00179FE8; extern int D_00179FF0; extern GcGlobal gcGlobalVar;
 extern void iosDlPushLayer(int); extern void iosDlPopLayer(void);
@@ -69,7 +67,7 @@ static void T_00011498(CaptionJob *arg)
             h = getDrawScreenHeight();
             v.x = 0; v.y = j->style << 10; v.w = 0x2000; v.h = 0x400;
             t.x = 0x80; t.y = 0x80; t.w = 0x80;
-            r = v;
+            r.d[1] = v.d[1]; r.d[0] = v.d[0];
             t.h = (int)(j->alpha * 128.0f);
             v = t;
             iosSetRootDC();
@@ -94,4 +92,3 @@ static void T_00011498(CaptionJob *arg)
         scrRun();
     }
 }
-#endif
