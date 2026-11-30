@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 80 diffs: loop-invariant constants/pointers (s4/s5) and t1/a3/f0 register choices */
+#ifdef NONMATCHING /* 77 diffs: original copies the buf[3] pointer into t1 and re-runs mfc1 for each blend input; a3/a2/a0 register choices follow */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -36,8 +36,6 @@ void func_00041068(Cls *c)
         Vec4 *a0;
         float t;
         float dot;
-        s4 = buf[2].f;
-
         if (GetMotionOptionNodeParentId(opt, i) >= 0)
             continue;
         GetCharacterClassOptionNodeLocalQuaternionPos(&buf[0], &buf[1], c, i, 1);
@@ -105,6 +103,7 @@ void func_00041068(Cls *c)
 "
                                      : : "r"(a3), "r"(0xBF800000) : "memory");
             ti.f = t;
+            s4 = buf[2].f;
             __asm__ __volatile__("qmtc2.ni %0, vf7
 "
                                  "lqc2 vf5, 0x0(%1)
