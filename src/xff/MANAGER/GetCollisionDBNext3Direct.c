@@ -23,12 +23,13 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 61 words differ (callee-saved register assignment of out/reference). */
+/* Parked: 60 words differ. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head; the loop's dst/any/i registers still differ. */
 int GetCollisionDBNext3Direct(CollisionNext *out0, CollisionReference *reference)
 {
     unsigned char hi = ((unsigned char *)reference)[7];
     int nodeIndex;
-    CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
+    register CollisionFile *cf __asm__("$5") = GetLayoutClass(reference->object)->collision;
+    CollisionResource *resource = cf->resource;
     int shapeIndex;
     unsigned int packed;
     int i;
@@ -100,6 +101,7 @@ int GetCollisionDBNext3Direct(CollisionNext *out0, CollisionReference *reference
         return any;
     }
 }
+
 #else
 int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference);
 #endif
