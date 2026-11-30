@@ -16,6 +16,7 @@ from tools.progress import (
     render_sdk,
     render_table,
     render_unmatched,
+    resolve_placeholder_aliases,
     strip_nonmatching,
     text_base,
     unmatched_functions,
@@ -353,3 +354,16 @@ def test_render_sdk_adds_handwritten_asm_when_listed():
     assert render_sdk(plain, Progress(0, 3, 0)).endswith("A 0, B 2.")
     line = render_sdk(progress, Progress(0, 3, 0, handwritten=1))
     assert line.endswith("Handwritten asm, classified and left out too: Loader 1, B 1.")
+
+
+def test_resolve_placeholder_aliases_matches_t_and_func_names_by_address():
+    functions = {"named", "func_000C2620", "T_000C1D80", "func_00001000"}
+    defined = {"named"}
+    statics = {"T_000C2620", "func_000C1D80", "T_00005000"}
+    defined, statics = resolve_placeholder_aliases(functions, defined, statics)
+    assert defined == {"named", "func_000C2620", "T_000C1D80"}
+    # An unrelated static stays a static (counted as an extra function).
+    assert statics == {"T_00005000"}
+    assert count(functions, defined, statics, set()) == Progress(
+        matched=4, total=5, sdk=0, handwritten=0
+    )

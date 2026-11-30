@@ -159,6 +159,32 @@ def module_functions(named: dict[str, int], labels: dict[str, int], targets: set
     return functions
 
 
+def resolve_placeholder_aliases(
+    functions: set[str], defined: set[str], statics: set[str]
+) -> tuple[set[str], set[str]]:
+    """Match C Placeholder names to module functions at the same address.
+
+    A static can be named `T_XXXXXXXX` while the asm labels the same address
+    `func_XXXXXXXX` (or the reverse). Without this, the function would count
+    once as unmatched under its asm name and once more as a matched static.
+    Returns `defined` with each such module function added, and `statics`
+    without the C name that stood for it."""
+    by_address = {}
+    for name in functions:
+        if m := PLACEHOLDER_RE.fullmatch(name):
+            by_address.setdefault(m.group(1), set()).add(name)
+    defined = set(defined)
+    statics = set(statics)
+    for name in list(defined | statics):
+        if name in functions or not (m := PLACEHOLDER_RE.fullmatch(name)):
+            continue
+        aliases = by_address.get(m.group(1))
+        if aliases:
+            defined |= aliases
+            statics.discard(name)
+    return defined, statics
+
+
 def count(
     functions: set[str],
     defined: set[str],
@@ -519,8 +545,9 @@ def main(argv: list[str] | None = None) -> int:
         named, targets = read_module(xff_path)
         labels = label_addresses(asm_path.read_text(encoding="latin-1"))
         defined, statics = c_functions(REPO / "src" / "xff" / module)
+        functions = module_functions(named, labels, targets)
+        defined, statics = resolve_placeholder_aliases(functions, defined, statics)
         if args.unmatched:
-            functions = module_functions(named, labels, targets)
             module_sdk = sdk.get(module, set()) | handwritten.get(module, set())
             unmatched[module] = unmatched_functions(
                 asm_path.read_text(encoding="latin-1"),
@@ -541,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             continue
         progress[module] = count(
-            module_functions(named, labels, targets),
+            functions,
             defined,
             statics,
             sdk.get(module, set()),
