@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 31 words differ (the Original keeps the result in $v0 and the match flag in $v1; gcc chooses $a3/$t0 and folds p+0x10 != 0). */
+/* Parked: 24 words differ. The empty asm on same stops gcc threading the constant into each branch; the switch scores better than the if chain (31) but compiles to range tests where the Original compares 0, 4, 5 and 6 one at a time. Remaining: the Original keeps the result in $v0 and same in $v1, loads the kinds in the other order, and tests same with a branch instead of sltiu. */
 int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
 {
     int ret = 0;
@@ -23,8 +23,10 @@ int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
                         int v = *(int *)(a0 + 0x90);
 
                         if (v == *(int *)(a2 + 0x90) && (unsigned int)(v - 0x64) < 3) {
-                            if (kind != 0 && kind != 4 && kind != 5 && kind != 6)
-                                same = 0;
+                            switch (kind) {
+                            case 0: case 4: case 5: case 6: break;
+                            default: same = 0;
+                            }
                         } else
                             same = 0;
                     }
@@ -32,6 +34,7 @@ int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
             }
         } else
             same = 0;
+        __asm__("" : "+r"(same));
         ret = 1;
         if (same != 0)
             ret = 0;
