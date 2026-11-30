@@ -42,8 +42,10 @@ static inline int dldsym(char *h)
     return res;
 }
 
-/* Parked: 32 words differ. The original keeps the descriptor stores in source
- * order with each layout load right before its store; ours hoists the loads. */
+/* Parked: 28 words differ. The original keeps the descriptor stores in source
+ * order with each layout load right before its store; ours hoists the loads.
+ * The two empty asm statements keep the pointer stores ahead of the rest
+ * (32 without them). Also left: $f1 for the 0x30 load where we use $f0. */
 #ifdef NONMATCHING
 void nico_createPlayerParachute(int chara)
 {
@@ -77,9 +79,11 @@ void nico_createPlayerParachute(int chara)
     GetQuaternionByDegEulerYXZ(L.q90, *(float *)(lay + 0x24), -*(float *)(lay + 0x28), *(float *)(lay + 0x2C));
     h = lay + 4;
     L.d.pC = &L.a0;
+    __asm__("");
     L.d.p4 = L.v80;
     L.d.p8 = L.q90;
     L.d.p20 = L.geo;
+    __asm__("");
     L.d.w0 = 0;
     L.d.w10 = *(int *)(lay + 8);
     L.d.w14 = 0;
