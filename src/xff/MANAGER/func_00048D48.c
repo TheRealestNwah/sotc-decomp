@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 95 diffs: word count matches (144); saved-register numbering of the four args differs (declaration-order permutations of arg copies did nothing) */
+#ifdef NONMATCHING /* 67 diffs: rot is sign-extended on its own before the negate (target folds sll/negu/sra), the quatMul pointers stay in s1/s0 with buf[1] rematerialized, and beql on the !s0 exit */
 extern int DldSysUndefSymbol;
 extern int _BlendMotionDef;
 
@@ -46,7 +46,7 @@ void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char 
 {
     Vec4 buf[2];
     char *s0;
-    int rot;
+    short rot;
     unsigned int *h;
 
     if (h1) {
@@ -58,9 +58,10 @@ void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char 
         s0 = *(char **)(c1 + 0x34);
         rot = GetMotionResourceRotAngle((int)s0);
         if (s0) {
+            float *q = buf[0].f;
             zero(&buf[0].q);
-            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -(short)rot, XUnitVector);
-            quatMul(buf[0].f, buf[0].f, buf[1].f);
+            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -rot, XUnitVector);
+            quatMul(q, q, buf[1].f);
             MultiGlobalQuaternionToRootSkeleton(a0, buf, sel);
         }
     } else {
@@ -72,9 +73,10 @@ void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char 
         s0 = *(char **)(c2 + 0x34);
         rot = GetMotionResourceRotAngle((int)s0);
         if (s0) {
+            float *q = buf[0].f;
             zero(&buf[0].q);
-            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -(short)rot, XUnitVector);
-            quatMul(buf[0].f, buf[0].f, buf[1].f);
+            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -rot, XUnitVector);
+            quatMul(q, q, buf[1].f);
             MultiGlobalQuaternionToRootSkeleton(a0, buf, sel);
         }
     }
