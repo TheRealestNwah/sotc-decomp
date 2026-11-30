@@ -20,7 +20,7 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-/* Parked: 19 words differ (was 59). Splitting each scale+add into vu0_scale3 and vu0_add3, and laundering the v80 address for the first add, matches the Original, which rematerializes the address between the two. Remaining: the stack-arg load of key is scheduled late in the prologue, the v80 address sits in a0 instead of v0 in the matrix block, and the neg.s/lui 1.0f order before the second scale. */
+/* Parked: 12 words differ with -fno-strict-aliasing (config/ee_cflags.json; 19 without) (was 59). Splitting each scale+add into vu0_scale3 and vu0_add3, and laundering the v80 address for the first add, matches the Original, which rematerializes the address between the two. Remaining: the stack-arg load of key is scheduled late in the prologue, the v80 address sits in a0 instead of v0 in the matrix block, and the neg.s/lui 1.0f order before the second scale. */
 #ifdef NONMATCHING
 void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask, long long ex, int u3, unsigned int *bone, int u4, unsigned int *key, float limit, float x, float y, float z)
 {
