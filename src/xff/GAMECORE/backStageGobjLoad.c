@@ -1,4 +1,4 @@
-/* ~102 diffs, 5 words short (175 vs 180). Mirror of backStageGobjSave (see that park): resolves the stage object type the same way (dld ref at o+0x10, 0x303 only when the boss test passes), copies the 0x48-byte stage record src into dst (struct copy of unknown alignment: the Original does a runtime 8-byte alignment check and has aligned ld/sd and unaligned ldl/ldr loops), then picks the checkpoint record by type (0x103 -> B_00183B58 when its id != -1, 0x203 -> B_00183B7C likewise, 0x303 -> the boss record B_00183BA0 when its id equals the object id at o+0xE) and, if one is found, copies its 6 floats (position -x,y,-z then euler) into dst+0x18..0x2C and returns 1. The same record layout explains backStageGobjCheckEntry. Remaining diffs: saved-register numbering ($s0/$s1/$s2 are in a different order in the Original) and the struct-copy loop shape. */
+/* ~23 diffs, same length as the Original. Mirror of backStageGobjSave (see that park): resolves the stage object type the same way (dld ref at o+0x10, 0x303 only when the boss test passes), copies the 0x48-byte stage record src into dst (int[0x13] struct copy: gives the Original's runtime 8-byte alignment check with aligned ld/sd and unaligned ldl/ldr loops plus the lw tail), then picks the checkpoint record by type (0x103 -> B_00183B58 when its id != -1, 0x203 -> B_00183B7C likewise, 0x303 -> the boss record B_00183BA0 when its id equals the object id at o+0xE) and, if one is found, copies its 6 floats into dst+0x18..0x2C and returns 1. default first in the switch places the fallthrough; the boss result pinned to $17 fixes the saved-register order; the empty asm in case 0x203 stops gcc merging identical case tails. Remaining diffs: the Original computes the dst|src alignment test before copying dst into v1 (v1 copy sits in the beqz delay slot), and the 0x203 asm blocks one delay-slot fill. */
 extern int *DldSysUndefSymbol;
 static inline char *dldResolve(unsigned int *h)
 {
@@ -23,7 +23,7 @@ extern void GetEulerYXZFromQuaternion(float *, void *);
 
 
 #ifdef NONMATCHING
-typedef struct { char b[0x48]; } StageCopy;
+typedef struct { int v[0x13]; } StageCopy;
 
 int backStageGobjLoad(StageCopy *dst, unsigned char *o, StageCopy *src)
 {
@@ -31,30 +31,40 @@ int backStageGobjLoad(StageCopy *dst, unsigned char *o, StageCopy *src)
     int t;
     int *rec;
     float *f;
+    int r;
 
     s1 = dldResolve((unsigned int *)(o + 0x10));
     t = 0;
     if (s1 != 0) {
-        t = *(int *)(s1 + 4);
-        if (t == 0x303) {
-            t = dldResolve((unsigned int *)s1) == bossStatGetActiveBoss() ? *(int *)(s1 + 4) : 0;
+        int k = *(int *)(s1 + 4);
+        if (k == 0x303) {
+            register char *b __asm__("$17") = dldResolve((unsigned int *)s1);
+            if (b != bossStatGetActiveBoss()) {
+                t = 0;
+                goto sw;
+            }
+            k = *(int *)(s1 + 4);
         }
+        t = k;
     }
+sw:
     *dst = *src;
     switch (t) {
+    default:
+        return 0;
     case 0x103:
         rec = B_00183B58.v[0] != -1 ? B_00183B58.v : 0;
         break;
     case 0x203:
         rec = B_00183B7C.v[0] != -1 ? B_00183B7C.v : 0;
+        __asm__("" : "+r"(rec));
         break;
     case 0x303:
         rec = *(int *)B_00183BA0 == *(unsigned short *)(o + 0xE) ? (int *)B_00183BA0 : 0;
         break;
-    default:
-        return 0;
     }
     if (rec != 0) {
+        r = 1;
         f = (float *)(rec + 1);
         ((float *)dst)[6] = f[0];
         ((float *)dst)[7] = f[1];
@@ -62,8 +72,8 @@ int backStageGobjLoad(StageCopy *dst, unsigned char *o, StageCopy *src)
         ((float *)dst)[9] = f[3];
         ((float *)dst)[10] = f[4];
         ((float *)dst)[11] = f[5];
-        return 1;
-    }
-    return 0;
+    } else
+        r = 0;
+    return r;
 }
 #endif
