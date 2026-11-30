@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 71 diffs: callee-saved register order differs, and the tail is split off as func_000CDC00 */
+#ifdef NONMATCHING /* 59 diffs: w pinned to s3 and size/0x5400 computed before strcpy like the original; the step loop still lacks the original's separate D_00137708 pointer copy and fn register, so later callee-saved registers differ */
 typedef struct McStep {
     int arg;
     int (*fn)(void *);
@@ -32,8 +32,9 @@ typedef struct McWork {
     int result;
 } McWork;
 
-static void func_000CDAA8(McWork *w)
+static void func_000CDAA8(McWork *w_)
 {
+    register McWork *w asm("$19") = w_;
     McStep *s = B_0014DB3C;
     int port = w->port;
     int slot = w->slot;
@@ -51,14 +52,21 @@ static void func_000CDAA8(McWork *w)
     D_00137708 = 0.1f;
     B_0014CAD0.port = port;
     B_0014CAD0.slot = slot;
-    strcpy(B_0014CAD0.name, RO_0011AAB8);
-    B_0014CAD0.unk28 = 0x5400;
-    B_0014CAD0.unk30 = 0;
-    B_0014CAD0.size = w->count * 0x5800 + 0xC00;
-    for (s = B_0014DB3C; (fn = s->fn) != 0; s++) {
-        if ((w->result = fn(&B_0014CAD0)) != 0)
-            return;
-        D_00137708 += step;
+    {
+        int sz = w->count * 0x5800 + 0xC00;
+        int k = 0x5400;
+        strcpy(B_0014CAD0.name, RO_0011AAB8);
+        B_0014CAD0.unk28 = k;
+        B_0014CAD0.unk30 = 0;
+        B_0014CAD0.size = sz;
+    }
+    {
+        float *pp = &D_00137708;
+        for (s = B_0014DB3C; (fn = s->fn) != 0; s++) {
+            if ((w->result = fn(&B_0014CAD0)) != 0)
+                return;
+            *pp += step;
+        }
     }
     w->result = 0;
     D_00137708 = 1.0f;
