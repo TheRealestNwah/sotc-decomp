@@ -1,5 +1,6 @@
-/* Parked: 23 diffs, same size (156 words) (152 before). Plane and state share one local struct {plane, state} so the plane sits at sp+0x10 and the state at sp+0x20; the state is passed as &L.st (no pointer local, which had taken s7) and hasA == 1 is computed before the Get call. Remaining: float parameter registers rotate (original maps f12..f16 to f21..f25 in order, ours f14,f15,f16,f12,f13), prologue load order, and one annulled branch at 0x13C. */
+/* Parked: 6 diffs, same size (153 words) (34 before), needs -fno-strict-aliasing. Plane and state share one local struct {plane, state} at sp+0x10/sp+0x20. Float params f2..f4 come after the stack ints in the signature (same registers, different pseudo order) and an empty do-while after the savedF load puts f12..f16 in f21..f25 in order. Remaining: the prologue schedules the stack-arg loads (fp, s7) before the ctx/zero stores into the state, where the Original stores first. */
 #ifdef NONMATCHING
+
 typedef long long s64;
 typedef struct State State;
 extern char *GetGeometryPointerSurfacePlane(void *);
@@ -30,8 +31,7 @@ typedef struct {
     Quad q;
 } Geo;
 
-int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0,
-                  float f1, float f2, float f3, float f4, Owner *owner, int s7, int fp)
+int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0, float f1, Owner *owner, int s7, int fp, float f2, float f3, float f4)
 {
     int found = 0;
     struct { Quad plane; State st; } L;
@@ -40,6 +40,8 @@ int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, i
     L.st.ctx = ctx;
     L.st.zero = 0;
     savedF = slot->f8;
+    do {
+    } while (0);
     L.st.saved = owner->d1C0;
     if (hasB != 0) {
         L.plane = *quad;
@@ -53,9 +55,7 @@ int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, i
     }
     if (L.st.zero != 0)
         return 1;
-    if (hasC == 0)
-        return found != 0;
-    {
+    if (hasC != 0) {
         s64 mask = (s64)0xF800 << 20;
         s64 c1 = (s64)0xC000 << 18;
         if ((nico_GetGeometryPointerAttr(g3) & mask) == c1 ||
@@ -75,4 +75,5 @@ int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, i
     }
     return found != 0;
 }
+
 #endif
