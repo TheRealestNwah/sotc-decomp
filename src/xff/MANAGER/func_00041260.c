@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 112 diffs: word count matches (136); stack slot order (buf 0, count 0x10, v90 0x14) and saved-register numbering differ */
+#ifdef NONMATCHING /* 47 diffs: frame and loop match; s2/s3 swapped, count loads land in v0 not v1, and a nop at the loop top is missing */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -12,13 +12,13 @@ extern void GetMotionOptionNodeBooleanInfoFloatFrame(void *, void *, int, float,
 
 void func_00041260(char *c)
 {
-    volatile char *v90;
+    s128 buf[1];
     volatile int count = 0;
-    s128 buf;
+    volatile char *v90;
     char *bp;
     int a1;
     char *opt = *(char **)(c + 0x358);
-    int i = 0;
+    int i;
     char *s2;
     char *s5;
     char *s4;
@@ -30,6 +30,7 @@ void func_00041260(char *c)
 
     if (opt)
         count = *(int *)(opt + 0x20);
+    i = 0;
     s2 = *(char **)(c + 0x2F0);
     s5 = *(char **)(c + 0x2EC);
     s4 = *(char **)(c + 0x2FC);
@@ -40,7 +41,7 @@ void func_00041260(char *c)
         for (;;) {
             opt = *(char **)(c + 0x358);
 first:
-            bp = (char *)&buf;
+            bp = (char *)buf;
             s3 = *(char **)(opt + 0x24) + i * 64;
             s0 = *(char **)s6;
             id = -1;
@@ -73,6 +74,7 @@ first:
             s0 = 0;
             if (*(int *)s6)
                 s0 = *(char **)s6 + 0x50;
+            opt = *(char **)(c + 0x358);
             s4[2] = 0;
             s4[1] = 0;
             s4[0] = 0;
