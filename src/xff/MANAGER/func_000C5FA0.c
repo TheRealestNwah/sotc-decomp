@@ -1,5 +1,3 @@
-#ifdef NONMATCHING
-/* 110 diffs: the vector math is scheduled differently and the stack layout differs */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { float f[4]; } __attribute__((aligned(8))) F4;
@@ -107,13 +105,13 @@ static inline void crossXYZ(void *out, void *a, void *b)
 
 static void func_000C5FA0(char *e, void *a1, char *p)
 {
+    F4 ref;
     Vec4 dir;
     Vec4 cross;
     Vec4 m[4];
 
     if (*(int *)(p + 0x164) == 2) {
-        F4 ref = { { -0.707106948f, 0.707106948f, 0.0f, 0.0f } };
-
+        ref = (F4){ { -0.707106948f, 0.707106948f, 0.0f, 0.0f } };
         get_world_matrixSR(m, e + 0x30, a1, 1);
         VU_INVERSE_MATRIX(m, m);
         applyMatrix(&dir, m, e + 0x90);
@@ -126,4 +124,3 @@ static void func_000C5FA0(char *e, void *a1, char *p)
             *(float *)(e + 0x194) = 6.28318548f - *(float *)(e + 0x194);
     }
 }
-#endif
