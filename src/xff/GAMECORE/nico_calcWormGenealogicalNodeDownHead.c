@@ -9,7 +9,7 @@ extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void GetMotionMatrix(int, int, int, int, int, int);
 extern void nico_calcWormGenealogicalNodeHeadBase(void *);
 
-#ifdef NONMATCHING /* 40 diffs: structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: gcc hoists the second copy's m+0x14/m+8 loads above the first sq (barriers do not help), and v0/v1/a0 choices in the stride-0x50/0x10 address adds */
+#ifdef NONMATCHING /* 24 diffs with -fno-strict-aliasing (config/ee_cflags.json; 40 without, since gcc then hoists the second copy's m+0x14/m+8 int loads above the first quad sq). Structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: v0/v1/a0/t3 choices and addu operand order in the stride-0x50/0x10 address adds */
 void nico_calcWormGenealogicalNodeDownHead(char *m)
 {
     char sp[0x20] __attribute__((aligned(16)));
