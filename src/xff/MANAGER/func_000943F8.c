@@ -49,21 +49,24 @@ typedef struct {
 extern MenuList *func_00093E40(MenuEntry *e);
 
 #ifdef NONMATCHING
-/* 151 diffs: branch layout of the cursor-step paths and register allocation */
+/* 2 diffs: c->entries is loaded into $s3 (e's register) instead of $v1 */
 static void func_000943F8(char *o)
 {
     MenuCtx *c = *(unsigned char *)(o + 8) == 0x21 ? (MenuCtx *)(o + 0x90) : 0;
-    MenuEntry *e;
-    MenuSub *sub;
-    MenuList *l;
-    MenuInfo *info;
+    register MenuEntry *e asm("$19");
+    register MenuSub *sub asm("$16");
+    register MenuList *l asm("$17");
+    register MenuInfo *info asm("$20");
     int flags;
     int old;
     int n;
 
-    if (c->idx == -1)
-        return;
-    e = &c->entries[c->idx];
+    {
+        register int i asm("$5") = c->idx;
+        if (i == -1)
+            return;
+        e = &c->entries[i];
+    }
     sub = &e->sub;
     l = func_00093E40(e);
     if (l == 0)
@@ -95,26 +98,25 @@ static void func_000943F8(char *o)
     } else if (flags & 0x30) {
         if (info->flags & 0x100) {
             if (flags & 0x10) {
-                old = l->cur;
-                n = old - 1;
+                n = l->cur - 1;
                 if (n < 0)
                     n = 0;
-                l->cur = n;
-                if (old == n)
-                    return;
-            } else if (flags & 0x20) {
                 old = l->cur;
-                l->cur = old + 1;
+                l->cur = n;
+                if (old != n)
+                    goto play;
+            } else if (flags & 0x20) {
+                int o2 = l->cur;
+                l->cur = o2 + 1;
                 if (l->cur > 0x10)
                     l->cur = 0x10;
-                if (old == l->cur)
-                    return;
-            } else {
-                return;
-            }
+                if (o2 != l->cur) {
+                play:
             sePlaySystemSound(SeList_cursor);
             if (e->cb)
                 e->cb(o, c->arg, c->flags, sub->x, l->cur);
+                }
+            }
         } else {
             if (flags & 0x10) {
                 old = sub->y;
