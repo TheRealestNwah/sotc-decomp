@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 18 diffs, same length (97 words). Ground-probe ray (func_000A0058 + func_000A0198 tail): updates w+0x7A0 and returns whether the actor is above ground. The ray result must be its own local after L, and the ClipCollisionDirectCallBack/plane check must go through an inline helper, or gcc caches the sp+0x50 address in a saved register (0xD0 frame). Remaining: gcc moves the to.y load above the from/to quadword stores (float vs TImode aliasing) and loads w->0x20 earlier, and tests the plane with bc1f instead of bc1fl. */
+/* 4 diffs with -fno-strict-aliasing (config/ee_cflags.json; 18 without), same length (97 words). Ground-probe ray (func_000A0058 + func_000A0198 tail): updates w+0x7A0 and returns whether the actor is above ground. The ray result must be its own local after L, and the ClipCollisionDirectCallBack/plane check must go through an inline helper, or gcc caches the sp+0x50 address in a saved register (0xD0 frame). Remaining: gcc moves the to.y load above the from/to quadword stores (float vs TImode aliasing) and loads w->0x20 earlier, and tests the plane with bc1f instead of bc1fl. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct { char pad[0x40]; s128 pos; } Geo;
