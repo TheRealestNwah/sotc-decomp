@@ -1,6 +1,6 @@
-#ifdef NONMATCHING /* 48 diffs: s4/s5 (result vs pos) swapped, buffer pointer regs v0/v1, early r copy; proto is (float t, int unused, q, pos, v) */
+#ifdef NONMATCHING /* 42 diffs, same length (117 words): ported charrootdyn_restoreposition's form (float[4] Vec4, separate res/neg buffers, -1.0f passed as a float local, no memory clobber) and pinned r to $20 like the Original's s4. Remaining: pos lands in s5 too late, the else-path return and the Link branch keep c+0x1020 in s0 before the call; proto is (float t, int unused, q, pos, v) */
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
+typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern void *GetCharacterClass(void);
 extern void charrootdyn_getInterpPoint(float *, s128 *, float *, float);
@@ -10,19 +10,19 @@ extern void SetGeometryPointerGlobalState(void *, void *, void *);
 
 int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float *v)
 {
-    Vec4 buf[2];
-    int r = 0;
+    Vec4 res;
+    Vec4 neg;
+    register int r asm("$20") = 0;
     char *c = (char *)GetCharacterClass();
     char *a1020;
     char **pm = (char **)(c + 0x1C0);
-    int m1;
 
     charrootdyn_getInterpPoint((float *)(c + 0x700), (s128 *)v, (float *)(c + 0x700), t);
     if ((*(unsigned int *)(*pm + 0x68) >> 25) & 1) {
         if (*(int *)(c + 0x106C) != 0)
             return r;
         if (t >= 1.0f) {
-            __asm__("mfc1 %0, %1" : "=r"(m1) : "f"(-1.0f));
+            float negOne = -1.0f;
             __asm__ __volatile__(
                 "lqc2 vf5, 0x0(%0)
 "
@@ -96,15 +96,15 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
 "
                              "sqc2 vf10, 0x0(%5)
 "
-                : : "r"(v), "r"(m1), "r"(&buf[1]), "r"(pos), "r"(q), "r"(buf) : "memory");
+                : : "r"(v), "r"(negOne), "r"(neg), "r"(pos), "r"(q), "r"(res));
             r = 1;
             a1020 = c + 0x1020;
             if (*(int *)(c + 0x124) != 0 && (unsigned int)(*(int *)(c + 0xF0) - 2) < 2u) {
                 UnlinkSecureParentInfo(a1020);
-                LinkSecureParentInfoByDBPos(a1020, c + 0xC0, buf);
+                LinkSecureParentInfoByDBPos(a1020, c + 0xC0, res);
                 return r;
             }
-            SetGeometryPointerGlobalState(a1020, q, buf);
+            SetGeometryPointerGlobalState(a1020, q, res);
             *(int *)(c + 0x106C) = 1;
         }
         return r;
