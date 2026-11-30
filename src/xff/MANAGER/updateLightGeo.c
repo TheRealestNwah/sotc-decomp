@@ -1,105 +1,124 @@
-#ifdef NONMATCHING /* 110 diffs: frame/word count match (118); saved-register numbering of id/light pointers/out pointers differs. Explicit addiu-from-sp asm for 0x50/sp pointers keeps s7 out */
+#ifdef NONMATCHING /* 50 diffs (119 words vs 118). Uses update_camera_region_geometry's VU helpers. gcc keeps &p (sp+0x50) in an extra saved register (s7, 0xB0 frame), which shifts the id/light/out register numbering; the Original recomputes it after the call. A 30-min permuter run found nothing better. */
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+typedef union { float f[4]; s128 q; } Vec4;
 
-extern char *GetLayoutClass(int);
-extern void GetMotionNodeQuaternionPosToolCoord(Vec4 *, Vec4 *, int, int, int, char *);
+extern char *GetLayoutClass(void *);
+extern void GetMotionNodeQuaternionPosToolCoord(Vec4 *, Vec4 *, void *, int, int, char *);
 
-void updateLightGeo(int obj0, int obj1, int id, char *light)
+static inline void quatMatrix(void *dst0, void *q, void *t)
 {
-    Vec4 buf[6];
-    float *p10 = (float *)(light + 0x10);
-    float *p20 = (float *)(light + 0x20);
-    char *c0;
-    char *c1;
-    float *out134;
-    float *out13c;
-    float *quat;
-    float *matrix;
-    register float *pp __asm__("$2");
-    register float *vp __asm__("$3");
+    register void *dst __asm__("$3") = dst0;
+    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "sqc2 vf14, 0x0(%0)\n"
+                         "sqc2 vf15, 0x10(%0)\n"
+                         "sqc2 vf16, 0x20(%0)\n"
+                         : : "r"(dst0), "r"(q) : "memory");
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmove.w vf4, vf0\n"
+                         "sqc2 vf4, 0x30(%0)\n"
+                         : : "r"(dst), "r"(t) : "memory");
+}
 
-    c0 = GetLayoutClass(obj0);
-    out134 = *(float **)(c0 + 0x134);
-    out13c = *(float **)(c0 + 0x13C);
-    c1 = GetLayoutClass(obj1);
-    quat = buf[4].f;
-    matrix = buf[0].f;
-    if (id < 0 || (id > 0 && (id & 0x10000))) {
-        GetMotionNodeQuaternionPosToolCoord(&buf[4], &buf[5], obj1, id, 1, c1);
-        __asm__ __volatile__("daddu %0, $29, $0" : "=r"(vp));
-        __asm__ __volatile__("addiu %0, $29, 0x50" : "=r"(pp));
-        __asm__ __volatile__(
-            "vaddw.xyz vf12, vf0, vf0w\n"
-            "lqc2 vf11, 0x0(%0)\n"
-            "vmr32.w vf14, vf0\n"
-            "vmr32.w vf15, vf0\n"
-            "vmr32.w vf16, vf0\n"
-            "vopmula.xyz ACC, vf11, vf12\n"
-            "vmadd.xyz vf11, vf0, vf0\n"
-            "vmadd.xyz vf10, vf11, vf12\n"
-            "vmul.xyz vf13, vf11, vf10\n"
-            "vopmula.xyz ACC, vf11, vf10\n"
-            "vmaddw.xyz vf15, vf10, vf11w\n"
-            "vmsubw.xyz vf16, vf10, vf11w\n"
-            "vopmula.xyz ACC, vf13, vf12\n"
-            "vmadd.xyz vf17, vf13, vf12\n"
-            "vopmula.xyz ACC, vf15, vf12\n"
-            "vmadd.xyz vf15, vf0, vf0\n"
-            "vsub.xyz vf14, vf12, vf17\n"
-            "vmove.yz vf17, vf14\n"
-            "vmove.y vf14, vf16\n"
-            "vmove.y vf16, vf15\n"
-            "vmove.y vf15, vf17\n"
-            "vmove.z vf14, vf15\n"
-            "vmove.z vf15, vf16\n"
-            "vmove.z vf16, vf17\n"
-            "sqc2 vf14, 0x0(%1)\n"
-            "sqc2 vf15, 0x10(%1)\n"
-            "sqc2 vf16, 0x20(%1)\n"
-            "lqc2 vf4, 0x0(%2)\n"
-            "vmove.w vf4, vf0\n"
-            "sqc2 vf4, 0x30(%1)\n"
-            : : "r"(quat), "r"(matrix), "r"(pp), "r"(vp) : "memory");
+static inline void quatMul(void *dst, void *a, void *b)
+{
+    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
+                         "lqc2 vf12, 0x0(%2)\n"
+                         "vmul.xyzw vf13, vf11, vf12\n"
+                         "vaddy.x vf13, vf13, vf13y\n"
+                         "vaddz.x vf13, vf13, vf13z\n"
+                         "vsubx.w vf13, vf13, vf13x\n"
+                         "vmulw.xyz vf14, vf12, vf11w\n"
+                         "vmulw.xyz vf15, vf11, vf12w\n"
+                         "vopmula.xyz ACC, vf12, vf11\n"
+                         "vopmsub.xyz vf16, vf11, vf12\n"
+                         "vadd.xyz vf13, vf14, vf15\n"
+                         "vadd.xyz vf13, vf13, vf16\n"
+                         "sqc2 vf13, 0x0(%0)\n"
+                         : : "r"(dst), "r"(a), "r"(b) : "memory");
+}
+
+static inline void quatNormalize(void *dst, void *a)
+{
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+                         "vmul.xyzw vf15, vf14, vf14\n"
+                         "vaddy.x vf15, vf15, vf15y\n"
+                         "vaddz.x vf15, vf15, vf15z\n"
+                         "vaddw.x vf15, vf15, vf15w\n"
+                         "vrsqrt Q, vf0w, vf15x\n"
+                         "vwaitq\n"
+                         "vmulq.xyzw vf15, vf14, Q\n"
+                         "sqc2 vf15, 0x0(%0)\n"
+                         : : "r"(dst), "r"(a) : "memory");
+}
+
+static inline void applyMatrix(void *dst, void *m, void *v)
+{
+    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
+                         "lqc2 vf14, 0x0(%1)\n"
+                         "lqc2 vf15, 0x10(%1)\n"
+                         "lqc2 vf16, 0x20(%1)\n"
+                         "lqc2 vf17, 0x30(%1)\n"
+                         "vmulax.xyzw ACC, vf14, vf8x\n"
+                         "vmadday.xyzw ACC, vf15, vf8y\n"
+                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
+                         "vmaddw.xyzw vf10, vf17, vf8w\n"
+                         "sqc2 vf10, 0x0(%0)\n"
+                         : : "r"(dst), "r"(m), "r"(v) : "memory");
+}
+
+
+void updateLightGeo(void *obj0, void *obj1, int id, char *light)
+{
+    Vec4 m[4];
+    Vec4 q;
+    Vec4 p;
+    Vec4 *mtx;
+    Vec4 *quat;
+    char *p10, *p20;
+    char *lc, *l;
+    Vec4 *pos, *rot;
+
+    p10 = light + 0x10;
+    p20 = light + 0x20;
+    lc = GetLayoutClass(obj0);
+    pos = *(Vec4 **)(lc + 0x134);
+    rot = *(Vec4 **)(lc + 0x13C);
+    l = GetLayoutClass(obj1);
+
+    mtx = m;
+    quat = &q;
+    if (id >= 0 && (id <= 0 || !(id & 0x10000))) {
+        quat = *(Vec4 **)(l + 0x154) + id;
+        mtx = *(Vec4 **)(l + 0x15C) + id * 4;
     } else {
-        matrix = (float *)(*(int *)(c1 + 0x15C) + id * 64);
-        quat = (float *)(*(int *)(c1 + 0x154) + id * 16);
+        GetMotionNodeQuaternionPosToolCoord(&q, &p, obj1, id, 1, l);
+        { Vec4 *pp = &p; __asm__("" : "+r"(pp)); quatMatrix(m, &q, pp); }
     }
-    __asm__ __volatile__(
-        "lqc2 vf11, 0x0(%0)\n"
-        "lqc2 vf12, 0x0(%1)\n"
-        "vmul.xyzw vf13, vf11, vf12\n"
-        "vaddy.x vf13, vf13, vf13y\n"
-        "vaddz.x vf13, vf13, vf13z\n"
-        "vsubx.w vf13, vf13, vf13x\n"
-        "vmulw.xyz vf14, vf12, vf11w\n"
-        "vmulw.xyz vf15, vf11, vf12w\n"
-        "vopmula.xyz ACC, vf12, vf11\n"
-        "vopmsub.xyz vf16, vf11, vf12\n"
-        "vadd.xyz vf13, vf14, vf15\n"
-        "vadd.xyz vf13, vf13, vf16\n"
-        "sqc2 vf13, 0x0(%2)\n"
-        "lqc2 vf14, 0x0(%2)\n"
-        "vmul.xyzw vf15, vf14, vf14\n"
-        "vaddy.x vf15, vf15, vf15y\n"
-        "vaddz.x vf15, vf15, vf15z\n"
-        "vaddw.x vf15, vf15, vf15w\n"
-        "vrsqrt Q, vf0w, vf15x\n"
-        "vwaitq\n"
-        "vmulq.xyzw vf15, vf14, Q\n"
-        "sqc2 vf15, 0x0(%2)\n"
-        : : "r"(quat), "r"(p20), "r"(out13c) : "memory");
-    __asm__ __volatile__(
-        "lqc2 vf8, 0x0(%1)\n"
-        "lqc2 vf14, 0x0(%0)\n"
-        "lqc2 vf15, 0x10(%0)\n"
-        "lqc2 vf16, 0x20(%0)\n"
-        "lqc2 vf17, 0x30(%0)\n"
-        "vmulax.xyzw ACC, vf14, vf8x\n"
-        "vmadday.xyzw ACC, vf15, vf8y\n"
-        "vmaddaz.xyzw ACC, vf16, vf8z\n"
-        "vmaddw.xyzw vf10, vf17, vf8w\n"
-        "sqc2 vf10, 0x0(%2)\n"
-        : : "r"(matrix), "r"(p10), "r"(out134) : "memory");
+    quatMul(rot, quat, p20);
+    quatNormalize(rot, rot);
+    applyMatrix(pos, mtx, p10);
 }
 #endif
