@@ -1,10 +1,11 @@
-/* Parked: 58 words off. Camera rewind step: while the distance-to-look-at rewind is active and the
-   target direction (t0 - a3) normalises to less than the rewind distance, the probe position is
-   pulled to from + dir * limit (scale then add, through a temporary), else it is the target. Then
-   collision-checks it, converts the hit to dynamics and either copies it back or ends the rewind.
-   Returns whether it is still rewinding. Continues in func_000DD370 (epilogue). Left: the Original
-   holds `still` in $s5 and camera+0x23C in $s7 (ours swaps them), rematerialises the hit buffer
-   address instead of keeping it in $s2, and has one more word (a nop before the copy block). */
+/* Parked: 41 words off, same size (58 before). Camera rewind step: while the distance-to-look-at rewind
+   is active and the target direction (t0 - a3) normalises to less than the rewind distance, the probe
+   position is pulled to from + dir * limit (scale then add, through a temporary), else it is the target.
+   Then collision-checks it, converts the hit to dynamics and either copies it back or ends the rewind.
+   Returns whether it is still rewinding. Continues in func_000DD370 (epilogue). The barrier before the
+   convert lets gcc thread the miss straight to the epilogue like the Original. Left: the Original holds
+   `still` in $s5 and camera+0x23C in $s7 (ours swaps them), rematerialises the hit/dyn buffer addresses
+   instead of keeping them in $s2/$s0, and tests `none` (kept in $s0) a second time after the convert. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -96,9 +97,9 @@ static int func_000DD1C8(int owner, int a1, char *camera, Vec4 *from, Vec4 *targ
     if (moved == 0)
         pos.q = target->q;
     none = camera_collision_check_direct(hit, from, &pos, t1, 0, 0, *(int *)(sub + 0x2C8), 1) == 0;
+    __asm__("" : "+r"(none));
     if (!none)
         ConvertFromCollisionPointToDynamics(dyn, hit);
-    __asm__("" : "+r"(none));
     if (!none) {
         if (is_acting_rewind_camera_dist_to_look_at((int)rew) == 1 && !(distSq(from, dyn) < ctl.dist * ctl.dist)) {
             end_rewind_camera_dist_to_look_at((int)rew, dyn);
