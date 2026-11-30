@@ -194,6 +194,9 @@
   "src/xff/MANAGER/func_000C2520.c": [
     "-fno-gcse"
   ],
+  "src/xff/GAMECORE/func_0006F230.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": [
     "-fno-rerun-loop-opt"
   ],
@@ -243,6 +246,9 @@
   "src/xff/MANAGER/func_000E4A90.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/func_0002E220.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/getFallenLeafSize.c": [
     "-fno-strict-aliasing"
   ],
@@ -281,6 +287,9 @@
   ],
   "src/xff/KERNEL/Sg2SmfpSetParam.c": [
     "--asm-fill-delay-slots"
+  ],
+  "src/xff/GAMECORE/func_000A0058.c": [
+    "-fno-strict-aliasing"
   ],
   "src/xff/KERNEL/sg2smfp_tick.c": [
     "--asm-fill-delay-slots"
