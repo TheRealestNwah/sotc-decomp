@@ -280,7 +280,24 @@ from the Game code totals. This establishes the implementation family; the exact
 Sony library patch release remains unproven. Their existing Matched C stays in
 the rebuild, as with KERNEL's identified library code; progress excludes both
 routines from the completed and total Game code
-counts. MANAGER's remaining routines and GAMECORE still need SDK sorting.
+counts.
+
+## Library tails of MANAGER and GAMECORE
+
+As in KERNEL, the libraries were linked after the game's own objects, so each
+module's `.text` ends with its library code. MANAGER's ends with `qsort` (the
+4.4BSD sort newlib ships as `stdlib/qsort.c`), `srand`, `rand` and `rintf`
+(fdlibm's float `s_rintf.c`), right after the Game code function
+`clipVectorPlaneVolume` and its VU0 tail `func_000EF048`. GAMECORE's ends with
+`difftime`, right after `updateSScriptSystem`. Each has its Original name and
+matches as C written from the published source; they're listed in
+`config/sdk_routines.txt` and left out of the Game code totals.
+
+A scan of every remaining unmatched function for library names and for code
+gcc 2.96 couldn't shape (coprocessor 0 moves, `di`/`ei`, `syscall`, `$k0`/`$k1`,
+calls without a stack frame) found no further SDK routines or Handwritten asm:
+the only hit, MANAGER `modelDisp`, has a gcc prologue and 79 calls around one
+`di` and two `ei`, which reads as inline asm in C rather than Handwritten asm.
 
 ## Original sequence-stop interrupt state (#708)
 
