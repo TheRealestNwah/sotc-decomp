@@ -1,9 +1,9 @@
 #ifdef NONMATCHING
-/* 118 diffs, 9 words longer (136 vs 127). Draft from the matched siblings GetMotionColSphereInfo (dld decode, RO string) and func_0003CF68 (the body, inlined here). The Original keeps only s0-s4 across the loops; ours also saves s5-s7. Permuter (12 workers, 28 min) 2060 -> 1405 only. Not tried: separate out-pointer for the second loop only. */
+/* 3 diffs, same length. The second loop is a static inline helper (its stack addresses are rebuilt each iteration like the Original), src is pinned to $s3, and the float frame is converted after the count test. Left: the Original sets i = 0 in the blez delay slot (ours blezl reloads $s0 there and sets i after mtc1/cvt), and has a nop where ours has that daddu. Moving i = 0 before the test reshuffles every s-register (31 diffs), and pinning i to $16 gives 38-41. The recover string is RO_0013E670 (.rodata+0x3480). */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
-extern unsigned char RO_001183D0[];
+extern unsigned char RO_0013E670[];
 extern void iosJumpRecoverPoint(void *, ...);
 
 typedef struct {
@@ -41,7 +41,7 @@ static inline AnimationDefinition *resourceData(unsigned int *reference)
 static inline char *animationData(AnimationDefinition *definition)
 {
     if (definition->animation == 0)
-        iosJumpRecoverPoint(RO_001183D0, definition->name);
+        iosJumpRecoverPoint(RO_0013E670, definition->name);
     return definition->animation;
 }
 
@@ -63,10 +63,28 @@ extern int func_00031438(s128 *out, int a, int b, int frame);
 extern int GetObjectAnimationFloatFrame(void *out, void *motion, int index, float frame, float previousFrame);
 extern void GetTRS_Onake_From_ObjectAnimation(void *anim, void *s, void *t, void *r, void *q);
 
+static inline void trsLoop(s128 *out, AnimSrc *src, int frame, int count)
+{
+    struct { s128 s, t, r, q; } trs;
+    char anim[0x60];
+    int i;
+
+    if (count > 0) {
+        float ff = (float)frame;
+
+        i = 0;
+        do {
+            GetObjectAnimationFloatFrame(anim, src, i, ff, ff);
+            GetTRS_Onake_From_ObjectAnimation(anim, &trs.s, &trs.t, &trs.r, &trs.q);
+            out[i] = trs.t;
+        } while (++i < count);
+    }
+}
+
 void GetMotionIntFrame(s128 *out, unsigned int *ref, int frame, int count)
 {
     if ((int *)dldObj(ref)[2] == &_AnimObjDef) {
-        AnimSrc *src = (AnimSrc *)getAnimObjResource(ref);
+        register AnimSrc *src __asm__("$19") = (AnimSrc *)getAnimObjResource(ref);
         int i;
 
         if (src->unk8 != 0) {
@@ -77,16 +95,7 @@ void GetMotionIntFrame(s128 *out, unsigned int *ref, int frame, int count)
                 func_00031438(out + i, src->unk8[i], src->unk10[i], frame);
             }
         } else {
-            struct { s128 s, t, r, q; } trs;
-            char anim[0x60];
-
-            float ff = (float)frame;
-
-            for (i = 0; i < count; i++) {
-                GetObjectAnimationFloatFrame(anim, src, i, ff, ff);
-                GetTRS_Onake_From_ObjectAnimation(anim, &trs.s, &trs.t, &trs.r, &trs.q);
-                out[i] = trs.t;
-            }
+            trsLoop(out, src, frame, count);
         }
     }
 }
