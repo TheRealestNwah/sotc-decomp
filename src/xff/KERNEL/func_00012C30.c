@@ -29,11 +29,7 @@ extern volatile Fin fin;
 #define LT ((Layer *)(dl->adrs[dl->cur] + dl->max * 0x30))
 #define LAYER(o) ((Layer *)((o) + dl->adrs[dl->cur]))
 
-/* Parked: display-list layer reset, 7 words differ. gcc schedules the GIF tag
-   clear (por/sq) before the last layer's wC/w1C stores; the Original stores
-   them first. */
-#ifdef NONMATCHING
-void func_00012C30(void)
+static void func_00012C30(void)
 {
     int i;
     int off;
@@ -58,4 +54,3 @@ void func_00012C30(void)
     fin.addr = 0x61;
     LT->head = LT->tail = dl->adrs[dl->cur] + dl->max * 0x30;
 }
-#endif

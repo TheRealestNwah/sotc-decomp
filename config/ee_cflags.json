@@ -363,5 +363,8 @@
   ],
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/KERNEL/func_00012C30.c": [
+    "-fno-strict-aliasing"
   ]
 }
