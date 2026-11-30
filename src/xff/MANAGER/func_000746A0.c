@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 73 diffs, same length (127 words). Draft from the asm (MANAGER); the layoutClass switch is copied from CallLayoutObjDebugResetFunc (the jump table is the same RO table). Allocates a 0x290 block into lc+0x144 and a double-buffered model matrix area (2 x size, size = ((n << 2) + (n >> 6)) * 16 + 0x20), links the two 0x110-byte entries, calls modelSetMatrixTransTag for each, then modelInitDispModelClass and wires the shadow (p[4]) or clears it. Differences: the Original sets the loop counter ($s2 = 1) in the delay slot of the first iosMallocAlign and runs both loops with separate offset accumulators ($a3 / $s1) and bgez counters; ours is scheduled around different temps from the for loops. A do/while rewrite with explicit offsets made it worse (104). */
+/* 7 diffs, same length (127 words). Allocates a 0x290 block into lc+0x144 and a double-buffered model matrix area (2 x size, size = ((n << 2) + (n >> 6)) * 16 + 0x20), links the two 0x110-byte entries, calls modelSetMatrixTransTag for each, then modelInitDispModelClass and wires the shadow (p[4]) or clears it. The entry and shadow stores are char * so they alias the lc+0x144 reloads like the Original's, and both loops share one counter. Remaining: the Original bumps D_00136BE0 before loading lc+0x144 for the 0x262 store, and its if-branch reloads lc+0x144 at the join (b +5 vs our +6). */
 extern char *GetScriptLayoutClass(void *);
 extern void *dynamic_cast_to_camera_obj(void *);
 extern char *get_camera_obj_layout_class(void *);
@@ -42,7 +42,6 @@ void func_000746A0(unsigned char *o, int *p)
     int size;
     int has;
     int i;
-    int k;
     int *sh;
 
     if (p[2] == 0) {
@@ -60,20 +59,20 @@ void func_000746A0(unsigned char *o, int *p)
         *(char **)(*(char **)(lc + 0x144) + i * 0x110 + 0x110) = m;
         m += size;
     }
-    for (k = 0; k <= 1; k++) {
-        char *e = *(char **)(lc + 0x144) + k * 0x110 + 0x110;
+    for (i = 0; i <= 1; i++) {
+        char *e = (char *)(i * 0x110 + (int)*(char **)(lc + 0x144)) + 0x110;
 
-        *(int *)(e + 4) = *(int *)e + 0x10;
-        modelSetMatrixTransTag(*(unsigned short *)(*(char **)(lc + 0x144) + 0x262), *(char **)(*(char **)(lc + 0x144) + k * 0x110 + 0x110), s3, has);
+        *(char **)(e + 4) = *(char **)e + 0x10;
+        modelSetMatrixTransTag(*(unsigned short *)(*(char **)(lc + 0x144) + 0x262), *(char **)(*(char **)(lc + 0x144) + i * 0x110 + 0x110), s3, has);
     }
     modelInitDispModelClass(mem, *(char **)(lc + 0x144), (int *)p[2], *(int *)(p[2] + 0x20), p[1]);
     sh = (int *)p[4];
     if (sh != 0) {
-        *(int **)(*(char **)(lc + 0x144) + 0x280) = sh;
+        *(char **)(*(char **)(lc + 0x144) + 0x280) = (char *)sh;
         *(float *)(*(char **)(lc + 0x144) + 0x288) = GetShadowLength(*(int *)(*(char **)(*(char **)(lc + 0x144) + 0x280) + 0x20));
     } else {
-        *(int *)(*(char **)(lc + 0x144) + 0x280) = 0;
-        *(int *)(*(char **)(lc + 0x144) + 0x288) = 0;
+        *(char **)(*(char **)(lc + 0x144) + 0x280) = 0;
+        *(char **)(*(char **)(lc + 0x144) + 0x288) = 0;
     }
     *(float *)(*(char **)(lc + 0x144) + 0x28C) = 1.0f;
 }
