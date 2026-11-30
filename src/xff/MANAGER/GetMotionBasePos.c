@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 84 diffs: target keeps the inlined root index 0 in s1 and a second copy of pos */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -62,21 +61,23 @@ extern void func_0003D6C8(int idx, Vec4 *pos, Tree *tree, Vec4 *quats);
 static inline void nodeStep(int idx, Vec4 *pos, Tree *tree, Vec4 *quats)
 {
     Vec4 matrix[4];
+    register int ix asm("$17") = idx;
+    Vec4 *dst = pos;
     TreeNode *node = &tree->nodes[idx];
     int left = node->left;
     int right;
     float *out;
 
+    __asm__("" : "+r"(ix));
     iosPushCurrentMatrix();
     right = node->right;
     iosTransCurrentMatrix(node->pos);
-    out = matrix[0].f;
-    QuatToMatrix(out, quats[idx].f);
-    out += 12;
+    QuatToMatrix(matrix[0].f, quats[idx].f);
+    out = matrix[3].f;
     __asm__ __volatile__("sqc2 vf0, 0(%0)\n" : : "r"(out) : "memory");
     iosMulCurrentMatrixR(matrix[0].f);
     iosGetCurrentMatrix(matrix[0].f);
-    pos[idx].q = matrix[3].q;
+    dst[ix].q = matrix[3].q;
     if (right != -1)
         func_0003D6C8(right, pos, tree, quats);
     iosPopCurrentMatrix();
@@ -90,4 +91,3 @@ void GetMotionBasePos(Vec4 *pos, float *base, Tree *tree, Vec4 *quats)
     iosTransCurrentMatrix(base);
     nodeStep(0, pos, tree, quats);
 }
-#endif
