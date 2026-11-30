@@ -57,7 +57,9 @@ static inline void deleteNonISys(Obj *o)
     int i;
 
     for (i = 0; i < w->def->count; i++, s++, m++) {
-        if (IsNonISysObjTypeRes((r++)->type)) {
+        int t = r->type;
+        r++;
+        if (IsNonISysObjTypeRes(t)) {
             if (s->res != 0)
                 SubCallDeleteFuncNonISysObjTypeRes(s->res, m->mot);
         }
@@ -65,10 +67,14 @@ static inline void deleteNonISys(Obj *o)
 }
 
 #ifdef NONMATCHING
-/* 88 diffs: &o->work kept in a saved register across both loops */
+/* 16 diffs: o and i swap s4/s5 in the first loop, the second loop's o->type
+   load isn't hoisted into the blezl delay slot, and s->res loads straight into
+   a0 instead of v0 then a0. The empty asm on o keeps gcc from holding o + 0x20
+   in a saved register across both loops, which the Original doesn't do. */
 static void func_000920F0(Obj *o)
 {
     deleteNonISys(o);
+    __asm__("" : "+r"(o));
     deleteSubObjects(o);
     flushScriptObjImmediate(o);
     FlushLayoutObjImmediate(o);
