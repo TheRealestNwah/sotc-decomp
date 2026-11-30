@@ -1,6 +1,5 @@
-/* Parked: 2 diffs (was 5), same size (252 words). Remaining: the copy of vis->unk8 in the beqz delay
- * slot goes to $v0 instead of $a1, so the later info->unk30 read uses $a0 rather than $a1. */
-#ifdef NONMATCHING
+/* Copying vis->unk8 through a second local before the info store and the test puts the
+ * delay-slot copy in the Original's register. */
 typedef int u_long128 __attribute__((mode(TI)));
 
 typedef struct SkinInfo {
@@ -104,10 +103,11 @@ float modelClipSkin(ClipObj *obj, char *arg1) {
     /* Keeps the loaded pointer live past the test, so info is a separate copy. */
     {
         SkinInfo *ii = vis->unk8;
-        info = ii;
+        SkinInfo *ic = ii;
+        info = ic;
         scale = 1.2f;
-        if (ii != 0) {
-            scale = ii->unk34;
+        if (ic != 0) {
+            scale = ic->unk34;
         }
         __asm__ __volatile__("" : : "r"(ii));
     }
@@ -198,7 +198,3 @@ float modelClipSkin(ClipObj *obj, char *arg1) {
     }
     return lod;
 }
-#else
-typedef struct ClipObj ClipObj;
-extern float modelClipSkin(ClipObj *obj, char *arg1);
-#endif
