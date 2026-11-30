@@ -315,5 +315,8 @@
   ],
   "src/xff/KERNEL/isys_object.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_000DDAC0.c": [
+    "-fno-strict-aliasing"
   ]
 }
