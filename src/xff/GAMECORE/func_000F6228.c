@@ -1,57 +1,54 @@
 extern char B_001A57E8[];
 
-#ifdef NONMATCHING /* 114 diffs: three table lookups (stride 0x24 items, count at +0x90 of a 0x98-byte entry); loop shapes and shared-return layout differ, the first loop has no precheck in the original */
-static inline char *findSlot(char *tab, int key)
+typedef struct { char *obj; char pad[0x20]; } Item;
+static inline Item *findSlot(char *tab, int key)
 {
-    char *e = tab;
-    char *p = tab;
-    int n = *(int *)(tab + 0x90);
+    Item *it = (Item *)tab;
     int i;
 
-    for (i = 0; i < n; i++) {
-        if (key == *(int *)(*(char **)p + 0x1C))
-            return e;
-        p += 0x24;
-        e += 0x24;
+    for (i = 0; i < *(int *)(tab + 0x90); i++) {
+        if (key == *(int *)(it[i].obj + 0x1C))
+            return &it[i];
     }
     return 0;
 }
 
-int func_000F6228(char *a)
+static inline char *getSlot(char *a, int i, unsigned n)
+{
+    if (i < 0x14 && (unsigned)i < n)
+        return a + 0x100 + i * 0x20;
+    return 0;
+}
+
+static int func_000F6228(char *a)
 {
     unsigned n = *(unsigned *)(a + 0x380);
-    int i;
-    char *s = a;
+    int i = 0;
     int key;
-    char *slot;
 
     if (n != 0) {
-        for (i = 0; (unsigned)i < n; i++, s += 0x20) {
-            slot = 0;
-            if (i < 0x14) {
-                slot = 0;
-                if ((unsigned)i < n)
-                    slot = s + 0x100;
-            }
-            key = *(int *)(slot + 0x1C);
+        do {
+            key = *(int *)(getSlot(a, i, n) + 0x1C);
             if (key >= 0) {
                 if (findSlot(B_001A57E8 + *(int *)(a + 0x3C50) * 0x98, key) == 0)
                     return 0;
             }
+            i++;
+        } while ((unsigned)i < (n = *(unsigned *)(a + 0x380)));
+    }
+    {
+        int k = *(int *)(a + 0x420);
+        if (k >= 0) {
+            if (findSlot(B_001A57E8 + *(int *)(a + 0x3C50) * 0x98, k) == 0)
+                return 0;
         }
     }
-    key = *(int *)(a + 0x420);
-    if (key >= 0) {
-        if (findSlot(B_001A57E8 + *(int *)(a + 0x3C50) * 0x98, key) == 0)
-            return 0;
-    }
-    key = *(int *)(a + 0x84);
-    if (key >= 0) {
-        if (findSlot(B_001A57E8 + *(int *)(a + 0x3C50) * 0x98, key) == 0)
-            return 0;
+    {
+        int k = *(int *)(a + 0x84);
+        if (k >= 0) {
+            if (findSlot(B_001A57E8 + *(int *)(a + 0x3C50) * 0x98, k) == 0)
+                return 0;
+        }
     }
     return 1;
 }
-#else
-extern int func_000F6228(char *);
-#endif
