@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 119 diffs: arg register numbering (target/pos/out saved order) after inlining GetArbitraryDirectionMatrix */
+#ifdef NONMATCHING /* 12 diffs: only matrix and pos swap saved registers (Original s1 = matrix, s2 = pos). The inlined GetArbitraryDirectionMatrix keeps &dir in a local pointer, and matrix goes through a local copy. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 extern void iosGetArbitraryUpVectorElement(float *, float *);
@@ -9,11 +9,12 @@ static inline int adm(float *out, float *pos, float *target)
     Vec4 dir;
     Vec4 up;
     Vec4 rotation;
+    float *d = dir.f;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dir.f), "r"(target), "r"(pos) : "memory");
+                         : : "r"(d), "r"(target), "r"(pos) : "memory");
     if (dir.f[0] == 0.0f && dir.f[0] == dir.f[1] && dir.f[1] == dir.f[2]) {
         return 0;
     }
@@ -26,9 +27,9 @@ static inline int adm(float *out, float *pos, float *target)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir.f), "r"(dir.f) : "memory");
-    iosGetArbitraryUpVectorElement(up.f, dir.f);
-    GetQuaternionByAxisDirZYExact(rotation.f, dir.f, up.f);
+                         : : "r"(d), "r"(d) : "memory");
+    iosGetArbitraryUpVectorElement(up.f, d);
+    GetQuaternionByAxisDirZYExact(rotation.f, d, up.f);
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -116,12 +117,12 @@ static inline void matApply(float *out, float *m, float *v)
 
 float GetArbitraryDirectionInverseMatrix(float *out, float *matrix, float *pos, float *target)
 {
+    float *vm = matrix;
     Vec4 result;
-    if (adm(matrix, pos, target)) {
-        matInverse(out, matrix);
-        matApply(result.f, out, target);
-        return result.f[2];
-    }
-    return -1.0f;
+    if (!adm(vm, pos, target))
+        return -1.0f;
+    matInverse(out, vm);
+    matApply(result.f, out, target);
+    return result.f[2];
 }
 #endif
