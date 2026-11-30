@@ -42,7 +42,7 @@ static inline int dldsym(char *h)
     return res;
 }
 
-/* Parked: 28 words differ. The original keeps the descriptor stores in source
+/* Parked: 23 words differ with -fno-strict-aliasing (config/ee_cflags.json; 28 without). The original keeps the descriptor stores in source
  * order with each layout load right before its store; ours hoists the loads.
  * The two empty asm statements keep the pointer stores ahead of the rest
  * (32 without them). Also left: $f1 for the 0x30 load where we use $f0. */
