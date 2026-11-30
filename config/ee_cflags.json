@@ -59,6 +59,9 @@
   "src/xff/MANAGER/InitClothWork.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/SCRFuncKirinSlopeFallRockLWSLoad.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/DebugGetParentCharColAttr.c": [
     "-fno-strict-aliasing"
   ],
@@ -81,6 +84,9 @@
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/initMcManager.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_000A5900.c": [
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/get_interest_type_camera_lws_animation_data.c": [
