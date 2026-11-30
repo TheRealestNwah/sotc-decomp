@@ -55,7 +55,7 @@ static inline float distXZ(const float *a, const float *b)
     return d;
 }
 
-#ifdef NONMATCHING /* 12 diffs with -fno-strict-aliasing (config/ee_cflags.json; 16 without): scheduling of the req[] stores before the loop (reordering the C stores, pairwise or at random, only makes it worse). Holding req[11]'s 1 in a local set at entry saves one; the Original still loads 1.0f for p[3] before the req[6] float, which a 1.0f local or moving the p[3] store doesn't reproduce. The stage-center adds read p[k] into a local after c[k], which gives the Original's load order around the k != 1 branch. */
+/* Needs -fno-strict-aliasing (config/ee_cflags.json). The req[12] load comes before the req[0] = ZeroPoint store, as in the Original's store schedule. The non-round position literals carry extra digits because ee-gcc 2.96 converts the shortest decimal for these floats one ulp low. */
 /* Drops up to six falling rocks on the Kirin slope: ranks the five high spawn points by XZ distance from the layout
    position (relative to the stage center), then spawns the three nearest high points and their two low points each. */
 void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
@@ -69,7 +69,6 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
     char *s1 = resourceData(ref);
     char *d;
     int i, k, r, o;
-    int one = 1;
 
     if (*(int *)(fp + 0x41BC) == 0)
         return;
@@ -81,17 +80,17 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
         d = resourceData((unsigned int *)(s1 + 4));
         if (d) {
             float lowPos[11][3] = {{76.0f, 61.0f, 278.0f},      {67.0f, 60.5f, 283.5f},
-                                   {57.0f, 60.199997f, 285.8f}, {45.0f, 60.0f, 284.5f},
-                                   {36.399998f, 60.5f, 279.69998f}, {27.0f, 60.0f, 275.0f},
-                                   {22.5f, 60.5f, 265.0f},      {14.799999f, 60.3f, 258.5f},
+                                   {57.0f, 60.19999809f, 285.8f}, {45.0f, 60.0f, 284.5f},
+                                   {36.39999886f, 60.5f, 279.6999908f}, {27.0f, 60.0f, 275.0f},
+                                   {22.5f, 60.5f, 265.0f},      {14.79999952f, 60.3f, 258.5f},
                                    {5.0f, 60.0f, 253.0f},       {3.0f, 58.0f, 241.5f},
                                    {2.3f, 56.0f, 231.0f}};
             float lowRot[11] = {-160.0f, -163.0f, -174.0f, 140.0f, 160.0f, 135.0f,
                                 95.0f,   160.0f,  130.0f,  85.5f,  105.0f};
             float highPos[5][3] = {{75.0f, 51.0f, 261.0f},
                                    {64.0f, 49.5f, 266.0f},
-                                   {48.699997f, 50.0f, 266.8f},
-                                   {33.199997f, 50.0f, 263.5f},
+                                   {48.69999809f, 50.0f, 266.8f},
+                                   {33.19999809f, 50.0f, 263.5f},
                                    {26.0f, 50.0f, 251.0f}};
             float highRot[5] = {23.0f, 31.5f, 0.0f, -60.0f, -37.0f};
             int req[16];
@@ -138,11 +137,11 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
             req[5] = (int)resourceData((unsigned int *)(s1 + 0x3C));
             *(float *)&req[6] = *(float *)(s1 + 0x40);
             req[7] = *(int *)(s1 + 0x44);
-            req[11] = one;
+            req[11] = 1;
             req[9] = 0;
             req[10] = 0;
-            req[0] = (int)ZeroPoint;
             req[12] = *(int *)(s1 + 0x14);
+            req[0] = (int)ZeroPoint;
             p[3] = 1.0f;
             req[13] = 0;
             req[14] = 0;
@@ -202,4 +201,3 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
         }
     }
 }
-#endif
