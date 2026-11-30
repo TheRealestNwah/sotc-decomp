@@ -39,7 +39,7 @@ static inline void normalize3to(float *dst, float *v)
                          : : "r"(dst), "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 21 diffs, same word count. The empty volatile asm before AI_GetPosition3XYZ moves the 1.0f load into that call's argument setup (two words earlier than the Original). Remaining: the prologue float-save order, the a0 move in GetLayoutClass's delay slot instead of the 0x290 load, and the dir pointer and pos[3] store set up after the 0x134 copy. */
+#ifdef NONMATCHING /* 20 diffs with -fno-strict-aliasing (config/ee_cflags.json; 21 without), same word count. The empty volatile asm before AI_GetPosition3XYZ moves the 1.0f load into that call's argument setup (two words earlier than the Original). Remaining: the prologue float-save order, the a0 move in GetLayoutClass's delay slot instead of the 0x290 load, and the dir pointer and pos[3] store set up after the 0x134 copy. */
 static void func_000A5900(char *p_)
 {
     register char *p __asm__("$18") = p_;
