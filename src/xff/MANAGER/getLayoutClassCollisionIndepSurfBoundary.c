@@ -1,4 +1,4 @@
-/* 4 diffs. Returns the cached independent surface boundary of collision node `node`, entry `idx`, computing it on a miss: unpacks 4 shorts (vitof15, then scale and offset by the node's dequant record) or takes the float vector, transforms it by the layout's node matrix with w = 1, stores w * layout scale in .w and registers the entry with EntryModifiedManager. The unpacked shorts go through a function-level Vec4 temporary, which keeps the Original's store/copy order. Remaining: the shape index ($v0 vs $v1) and the node matrix base and index ($a0/$v0) swap registers. */
+/* 2 diffs. Returns the cached independent surface boundary of collision node `node`, entry `idx`, computing it on a miss: unpacks 4 shorts (vitof15, then scale and offset by the node's dequant record) or takes the float vector, transforms it by the layout's node matrix with w = 1, stores w * layout scale in .w and registers the entry with EntryModifiedManager. The unpacked shorts go through a function-level Vec4 temporary, which keeps the Original's store/copy order. An empty asm on idx after the short pointer is formed fixes the shape index register. Remaining: the node matrix base and index ($a0/$v0) swap registers (no form of the matrices[node] address changes it). */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -109,6 +109,7 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
         cn = &layout->collision->resource->nodes[node];
         if (cn->packed) {
             short *sh = (short *)cn->shapes + idx * 4;
+            __asm__("" : "+r"(idx));
 
             dv.i.x = sh[0];
             dv.i.y = sh[1];
