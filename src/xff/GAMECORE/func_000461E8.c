@@ -1,4 +1,4 @@
-/* func_000461E8: Parked attempt, 9 diffs, same size.
+/* func_000461E8: Parked attempt, 7 diffs with -fno-strict-aliasing (config/ee_cflags.json; 9 without), same size.
  * The Original loads o->0x358 into $f20 before the first GetLayoutClass call;
  * ours schedules it into the call's delay slot.
  * AI_GetAccelC3XYZ's 6th argument ($t1) is set first in the Original, and the
