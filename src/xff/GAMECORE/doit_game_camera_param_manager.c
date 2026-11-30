@@ -1,6 +1,7 @@
 extern void func_000ED678(int *, int *);
 extern void func_000EEA28(int *, int, int, int);
-extern void func_000EED00(int *, int *, int *, int, float, float);
+/* Defined as (char *, char *, char *, int, int, float, float); the floats travel in $f12/$f13 either way, and this order matches the Original's argument setup. */
+extern void func_000EED00(int *, float, int *, float, int *, int, int);
 extern int func_000F2700(int *, int *);
 #ifdef NONMATCHING
 static void func_000F27A0(char *, char *, char *, char *, int, float);
@@ -14,40 +15,30 @@ extern float get_interp_ratio_game_camera_param_manager(void *);
 extern float get_interp_time_game_camera_param_manager(void *);
 extern int is_reset_or_lws_movie_or_cutout_game_camera(int);
 
-#ifdef NONMATCHING /* 63 diffs: call sequence, pointer pins ($s0 cp, $s2 cur, $s3 sel, $s4 prev, $s5/$s6 args) and control flow right; the else branch recomputes cur/prev through empty asm (the Original re-materializes both addresses there), and the timer update tests *m == 1 first. Remaining: the Original computes cur/prev at the top and m+0x664 after the second call, ours hoists m+0x664 to the top and loads *cp through it */
-void doit_game_camera_param_manager(char *m, int a10, int a2, int a30, float dt)
+#ifdef NONMATCHING /* 17 diffs, same size: written without register pins, so gcc's PRE re-materializes m+0x10 and m+0xCB8 in the else branch like the Original; func_000EED00 is declared with its float arguments interleaved (inv after the first pointer, r after sel), which reproduces the Original's argument setup order. Remaining: the hoisted m+0x10/m+0xCB8 land in $s4/$s3 instead of $s2/$s4 (sel in $s2 instead of $s3), cp is computed before the sp0 reload instead of after it, and the sp0 compare/store and the *(m+0x10) test go through cp and m instead of m+0x664 and the hoisted m+0x10 */
+void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
 {
-    register int a1 __asm__("$22") = a10;
-    register int a3 __asm__("$21") = a30;
     int sp0;
     float r;
     float inv;
-    register int *cur __asm__("$18");
-    register int *prev __asm__("$20");
-    register int *sel __asm__("$19");
-    register int *cp __asm__("$16");
-    float t;
+    int *sel;
+    int *cp;
 
-    cur = (int *)(m + 0x10);
-    prev = (int *)(m + 0xCB8);
     sp0 = 0;
     func_000F2970(m + 0x130C, &sp0, a1);
     func_000F27A0(m, *(char **)(m + 0x664), (char *)sp0, (char *)a2, a3, dt);
-    __asm__("" : "=r"(cp) : "0"(m + 0x664));
+    cp = (int *)(m + 0x664);
     sel = cp;
     if (sp0 != *(int *)(m + 0x664)) {
-        func_000ED678(cur, prev);
+        func_000ED678((int *)(m + 0x10), (int *)(m + 0xCB8));
         *(int *)m = 1;
         *(int *)(m + 0x664) = sp0;
     } else {
         *(int *)m = 0;
-        __asm__("" : "=r"(cur) : "0"(m + 0x10));
-        __asm__("" : "=r"(prev) : "0"(m + 0xCB8));
     }
     func_000EEA28(cp, sp0, a1, a3);
     if (is_reset_or_lws_movie_or_cutout_game_camera(a3) == 1) {
-        t = get_interp_time_game_camera_param_manager(m);
-        *(float *)(m + 4) = t;
+        *(float *)(m + 4) = get_interp_time_game_camera_param_manager(m);
     } else if (*(int *)m == 1) {
         *(float *)(m + 4) = 0.0f;
     } else {
@@ -55,10 +46,9 @@ void doit_game_camera_param_manager(char *m, int a10, int a2, int a30, float dt)
     }
     r = get_interp_ratio_game_camera_param_manager(m);
     inv = 1.0f - r;
-    sel = cp;
-    if (*cur != 0) sel = cur;
-    func_000ED678(prev, cp);
-    func_000EED00(prev, sel, cp, func_000F2700(cp, sel), inv, r);
+    if (*(int *)(m + 0x10) != 0) sel = (int *)(m + 0x10);
+    func_000ED678((int *)(m + 0xCB8), cp);
+    func_000EED00((int *)(m + 0xCB8), inv, sel, r, cp, func_000F2700(cp, sel), a3);
     func_000F29C0(m);
     func_000F2A40(a1);
 }
