@@ -17,9 +17,6 @@
   "src/xff/KERNEL/isysDisposeModuleObjRelocationElement.c": [
     "-fno-strict-aliasing"
   ],
-  "src/xff/GAMECORE/func_00053AE0.c": [
-    "-fno-strict-aliasing"
-  ],
   "src/xff/GAMECORE/nico_createPlayerParachute.c": [
     "-fno-strict-aliasing"
   ],
@@ -66,6 +63,9 @@
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/InitLwsDemoOrientManagerObj.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_00053AE0.c": [
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/ResetCharacterObjGeoDynamics.c": [
