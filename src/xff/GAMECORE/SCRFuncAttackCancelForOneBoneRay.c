@@ -20,8 +20,7 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-/* Parked: 12 words differ with -fno-strict-aliasing (config/ee_cflags.json; 19 without) (was 59). Splitting each scale+add into vu0_scale3 and vu0_add3, and laundering the v80 address for the first add, matches the Original, which rematerializes the address between the two. Remaining: the stack-arg load of key is scheduled late in the prologue, the v80 address sits in a0 instead of v0 in the matrix block, and the neg.s/lui 1.0f order before the second scale. */
-#ifdef NONMATCHING
+/* Needs -fno-strict-aliasing (config/ee_cflags.json). Splitting each scale+add into vu0_scale3 and vu0_add3 matches the Original, which rematerializes the v80 address between the two; the matrix block asm has no memory clobber, and the barrier on pq after assigning it before pp gives the Original prologue order. */
 void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask, long long ex, int u3, unsigned int *bone, int u4, unsigned int *key, float limit, float x, float y, float z)
 {
     struct { char buf[0x50]; Pair held; Vec4 p70; Vec4 v80; Vec4 q90; Vec4 a0; Vec4 b0; } L;
@@ -38,8 +37,9 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
     L.v80[2] = z;
     L.v80[3] = 1.0f;
     node = dldResolve(bone);
-    pp = L.p70;
     pq = L.q90;
+    pp = L.p70;
+    __asm__("" : "+r"(pq));
     GetMotionNodeQuaternionPos(pq, pp, obj, *(int *)(node + 8), 1);
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf18, 0x0(%0)\n"
@@ -73,9 +73,9 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%1)\n"
-                         : : "r"(pp), "r"(L.v80), "r"(pq) : "memory");
+                         : : "r"(pp), "r"(L.v80), "r"(pq));
     vu0_scale3(L.a0, YUnitVector, limit);
-    { float *pv = L.v80; __asm__("" : "+r"(pv)); vu0_add3(L.a0, L.a0, pv); }
+    vu0_add3(L.a0, L.a0, L.v80);
     L.a0[3] = 1.0f;
     vu0_scale3(L.b0, YUnitVector, -limit);
     vu0_add3(L.b0, L.b0, L.v80);
@@ -86,6 +86,3 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
             CharaCtrlSetScriptCtrlStatus(obj, *(int *)(res + 4));
     }
 }
-#else
-extern void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask, long long ex, int u3, unsigned int *bone, int u4, unsigned int *key, float limit, float x, float y, float z);
-#endif
