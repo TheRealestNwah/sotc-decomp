@@ -10,57 +10,49 @@ typedef struct {
     char pad22[0x12];
 } Entry;
 
-static inline char *refModule(unsigned int *reference)
+typedef struct DldType {
+    char pad[0xC];
+    int size;
+} DldType;
+typedef struct DldTable {
+    char pad[8];
+    DldType *type;
+    int count;
+    char *data;
+} DldTable;
+static inline int dldCount(unsigned int *h)
 {
-    unsigned int offset = *reference & 0x3FFFF;
-
-    if (offset)
-        return *(char **)((char *)reference - offset);
-    return 0;
+    unsigned int off = *h & 0x3FFFF;
+    DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->count : 0;
+}
+static inline char *dldElement(unsigned int *h)
+{
+    unsigned int off = *h & 0x3FFFF;
+    DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + ((*h >> 18) & 0xFFF) * t->type->size : 0;
 }
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    char *module = refModule(reference);
-
-    if (module && module != DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        char *definition = *(char **)(module + 8);
-        char *data = *(char **)(module + 0x10);
-        return data + index * *(int *)(definition + 0xC);
-    }
-    return 0;
-}
-
-static inline int resourceCount(unsigned int *reference)
-{
-    char *module = refModule(reference);
-
-    if (module && module != DldSysUndefSymbol)
-        return *(int *)(module + 0xC);
-    return 0;
-}
-
-#ifdef NONMATCHING
-/* 26 diffs: the loop counter is kept as count-1 against -1 instead of a second count check, and the id20 store branches the other way */
 static void func_00081388(unsigned int *reference)
 {
-    int count = resourceCount(reference);
+    int count = dldCount(reference);
     Entry *e;
     char *r;
+    unsigned int *p;
 
     if (count == 0)
         return;
-    e = (Entry *)resourceData(reference);
+    e = (Entry *)dldElement(reference);
     while (count--) {
-        e->id8 = *(unsigned short *)(resourceData(&e->ref4) + 8);
-        r = resourceData(&e->ref1C);
-        if (r == 0)
-            e->id20 = -1;
-        else
+        r = dldElement(&e->ref4);
+        p = &e->ref1C;
+        e->id8 = *(unsigned short *)(r + 8);
+        asm("");
+        r = dldElement(p);
+        if (r != 0)
             e->id20 = *(unsigned short *)(r + 8);
+        else
+            e->id20 = -1;
         e++;
     }
 }
-#endif
