@@ -1,5 +1,3 @@
-/* Parked: 79 diffs, same size (167 words). Ribbon strip draw: camera-inverse matrix (VU0 transpose block) loaded with glLoadMatrixf, additive-blend setup, then a triangle strip over points start..count with per-point alpha, two vertices and tex coords each (0x30 per point). Remaining: the Original keeps v + i*0x30 recomputed per iteration (no hoisted induction register), ours strength-reduces it, which shifts the saved registers and the tail. */
-#ifdef NONMATCHING
 extern char *iosgluGetCameraContext(void);
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
@@ -63,15 +61,19 @@ static void func_000487E0(char *o, char *v)
     int i;
     int k;
     float *al;
+    float *ap;
+    register float one __asm__("$f20");
     char *p;
     float *t;
+    char *q;
 
-    s = 0;
     n = *(int *)(o + 0x340);
+    al = *(float **)(*(char **)(o + 4) + 0x44);
     if (n > 0)
         s = n - 1;
+    else
+        s = 0;
     if (n < *(int *)(o + 0x98)) {
-        al = *(float **)(*(char **)(o + 4) + 0x44);
         matInverse(m, (float *)(iosgluGetCameraContext() + 0x1A0));
         iosDlPushLayer(0x17);
         i = s;
@@ -82,30 +84,30 @@ static void func_000487E0(char *o, char *v)
         glBlendFunc(5, 6);
         glDisable(4);
         glEnd();
-        glZOffset(1.0f);
+        one = 1.0f;
+        glZOffset(one);
         glDisable(8);
         glEnable(7);
         glEnable(0);
         glLoadMatrixf(m);
         glBegin(5);
-        glNormal3f(0.0f, 0.0f, 1.0f);
+        glNormal3f(0.0f, 0.0f, one);
         if (!(*(int *)(o + 0x98) < i)) {
-            al += i;
-            do {
-                glColor4f(1.0f, 1.0f, 1.0f, *al);
-                p = (char *)((float *)v + i * 12);
+            ap = (float *)(i * 4 + (int)al);
+loop:
+                glColor4f(one, one, one, *ap);
+                p = (char *)(i * 0x30 + (int)v);
                 t = (float *)(p + 0x24);
-                k = 1;
-                do {
-                    k--;
+                for (k = 0; k < 2; k++) {
                     glTexCoord2f(t[-1], t[0]);
                     t += 2;
-                    glVertex4fv(p);
+                    q = p;
                     p += 0x10;
-                } while (k >= 0);
+                    glVertex4fv(q);
+                }
                 i++;
-                al++;
-            } while (!(*(int *)(o + 0x98) < i));
+                ap++;
+            if (!(*(int *)(o + 0x98) < i)) goto loop;
         }
         glEnd();
         glDisable(0);
@@ -116,4 +118,3 @@ static void func_000487E0(char *o, char *v)
         iosDlPopLayer();
     }
 }
-#endif
