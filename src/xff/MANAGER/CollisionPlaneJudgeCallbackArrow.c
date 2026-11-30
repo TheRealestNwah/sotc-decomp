@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 41 diffs: target keeps the result in v1 and copies to v0 at the end; reference stays in s0 */
+/* Judges whether a collision plane stops an arrow, from its attribute bits. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -43,17 +43,12 @@ int CollisionPlaneJudgeCallbackArrow(CollisionReference *reference)
 {
     unsigned long attr = *(unsigned long *)attributeAddress(reference);
     unsigned long kind = attr & 0xF80000000ULL;
-    unsigned long camera = attr & 0x3C0000000000ULL;
     unsigned long sound = attr & 0x7C000000;
+    unsigned long camera = attr & 0x3C0000000000ULL;
+    int ret;
 
-    if (kind == 0x380000000ULL)
-        return 0;
-    if (sound == 0x30000000 || sound == 0x34000000 || sound == 0x64000000 || sound == 0x68000000
-        || sound == 0x6C000000 || sound == 0x24000000)
-        return 0;
-    if (kind == 0x300000000ULL || kind == 0x500000000ULL || kind == 0x200000000ULL || kind == 0xB80000000ULL
-        || kind == 0x80000000ULL || kind == 0x280000000ULL)
-        return 0;
-    return camera != 0x80000000000ULL;
+    if (kind == 0x380000000ULL) return 0;
+    if (!(sound == 0x30000000 || sound == 0x34000000 || sound == 0x64000000 || sound == 0x68000000 || sound == 0x6C000000 || sound == 0x24000000) && !(kind == 0x300000000ULL || kind == 0x500000000ULL || kind == 0x200000000ULL || kind == 0xB80000000ULL || kind == 0x80000000ULL || kind == 0x280000000ULL) && camera != 0x80000000000ULL) ret = 1;
+    else ret = 0;
+    return ret;
 }
-#endif
