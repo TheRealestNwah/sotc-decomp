@@ -1,55 +1,105 @@
-#ifdef NONMATCHING
-/* 67 diffs, same length (121 words); permuter best 715 (from 835) after 20 min with 10 workers. Draft from the asm: initialises the AI velocity channels of an AI work block w (offsets 0x2C4/0x2CC/0x2D0/0x2E0/0x2F4/0x2F8/0x2DC/0x318 via AI_UpdateVelocity), seeds the base velocity from the character class motion data, and derives a signed 0.8 factor from the pad block p (p+0x50, p+0x10). Differences: the Original reloads w+0x2D0 after the 128-bit store to w+0x330 and shares the config pointer in $v1 across both branches, and schedules the three zero stores after the 0x330 copy; ours keeps the value in a register and orders the stores differently. */
+/* Same body as func_000ABC40 with the other turn parameters. The roll field is cleared as an int (sw $zero) and reread as a float into $f1, which is then copied to the call argument. */
 typedef int s128 __attribute__((mode(TI)));
-typedef float Vec4[4] __attribute__((aligned(16)));
+typedef union { s128 q; float f[4]; } Vec4;
+
+typedef struct {
+    char pad0[0xC];
+    float speedScale;
+    char pad10[0x1C - 0x10];
+    float x;
+    float x0;
+    float x1;
+    float y0;
+    float y1;
+    float yFixed;
+    float yFixed2;
+    char pad38[0x4C - 0x38];
+    float accel;
+    char pad50[0x58 - 0x50];
+    float turnMax;
+    float turnAccel;
+    float turnMax2;
+    float turnAccel2;
+} RunParam;
+
+typedef struct {
+    char pad0[0x2C];
+    int interp;
+    char pad30[0x34 - 0x30];
+    RunParam *param;
+    char pad38[0x274 - 0x38];
+    float flag274;
+    char pad278[0x27C - 0x278];
+    float flag27C;
+    char pad280[0x28C - 0x280];
+    float flag28C;
+    char pad290[0x2C4 - 0x290];
+    float blend;
+    float blendTarget;
+    float ratio;
+    float yScale;
+    char pad2D4[0x2DC - 0x2D4];
+    float lean;
+    float turn;
+    char pad2E4[0x2F0 - 0x2E4];
+    union { float f; int i; } roll;
+    float leanVel;
+    float speed;
+    char pad2FC[0x314 - 0x2FC];
+    float side;
+    float sideVel;
+    float flag31C;
+    char pad320[0x330 - 0x320];
+    Vec4 vel;
+    float maxSpeed;
+} Runner;
+
+typedef struct {
+    char pad0[0x10];
+    float dir;
+    char pad14[0x50 - 0x14];
+    float dot;
+} RunInput;
+
 extern void *isysGetThisSubThread(void);
 extern char *GetCharacterClass(void *);
-extern void AI_UpdateVelocity(float *, float, float);
+extern int AI_UpdateVelocity(float *, float, float);
 extern void AI_GetMotionBasicVelocity(Vec4 *, void *, float);
-void func_000ABA50(char *w, char *p)
+
+static void func_000ABA50(Runner *r, RunInput *in)
 {
-  Vec4 vel;
-  char *cc = GetCharacterClass(isysGetThisSubThread());
-  char *cfg;
-  float v;
-  float new_var;
-  float f;
-  *((float *) (w + 0x2C8)) = 1.0f;
-  AI_UpdateVelocity((float *) (w + 0x2C4), 1.0f, *((float *) ((*((char **) (w + 0x34))) + 0x4C)));
-  AI_GetMotionBasicVelocity(&vel, cc + 0x9E0, *((float *) (w + 0x2C4)));
-  if ((*((int *) (w + 0x2C))) != 0)
-  {
-    cfg = *((char **) (w + 0x34));
-    v = ((((*((float *) (cfg + 0x1C))) - (*((float *) (cfg + 0x20)))) * ((*((float *) (cfg + 0x2C))) - (*((float *) (cfg + 0x28))))) / ((*((float *) (cfg + 0x24))) - (*((float *) (cfg + 0x20))))) + (*((float *) (cfg + 0x28)));
-  }
-  else
-  {
-    cfg = *((char **) (w + 0x34));
-    v = *((float *) (cfg + 0x30));
-  }
-  *((float *) (w + 0x2D0)) = v;
-  *((s128 *) (w + 0x330)) = *((s128 *) (&vel));
-  new_var = 0.8f;
-  *((int *) (w + 0x27C)) = 0;
-  *((int *) (w + 0x28C)) = 0;
-  *((float *) (w + 0x340)) = (*((float *) (cfg + 0xC))) * (*((float *) (w + 0x2D0)));
-  AI_UpdateVelocity((float *) (w + 0x2E0), *((float *) (cfg + 0x5C)), *((float *) (cfg + 0x58)));
-  AI_UpdateVelocity((float *) (w + 0x2F8), *((float *) (w + 0x340)), *((float *) (w + 0x2E0)));
-  cfg = *((char **) (w + 0x34));
-  *((int *) (w + 0x31C)) = 0;
-  *((float *) (w + 0x2CC)) = (*((float *) (w + 0x2F8))) / (*((float *) (cfg + 0xC)));
-  *((int *) (w + 0x274)) = 0;
-  AI_UpdateVelocity((float *) (w + 0x2DC), 0.5f, 0.5f);
-  AI_UpdateVelocity((float *) (w + 0x2F4), -0.1f, *((float *) (w + 0x2DC)));
-  *((int *) (w + 0x2F0)) = 0;
-  f = ((*((float *) (p + 0x50))) + 1.0f) * 0.5f;
-  f = 1.0f - f;
-  if ((*((float *) (w + 0x2F0))) < (*((float *) (p + 0x10))))
-  {
-    f = -f;
-  }
-  f = f * new_var;
-  *((float *) (w + 0x314)) = f;
-  AI_UpdateVelocity((float *) (w + 0x318), *((float *) (w + 0x2F0)), 0.1f);
+    char *ch = GetCharacterClass(isysGetThisSubThread());
+    Vec4 vel;
+    RunParam *p;
+    float s;
+
+    r->blendTarget = 1.0f;
+    AI_UpdateVelocity(&r->blend, 1.0f, r->param->accel);
+    AI_GetMotionBasicVelocity(&vel, ch + 0x9E0, r->blend);
+    if (r->interp != 0) {
+        p = r->param;
+        r->yScale = (p->x - p->x0) * (p->y1 - p->y0) / (p->x1 - p->x0) + p->y0;
+    } else {
+        p = r->param;
+        r->yScale = p->yFixed;
+    }
+    r->flag27C = 0.0f;
+    r->flag28C = 0.0f;
+    r->vel.q = vel.q;
+    r->maxSpeed = p->speedScale * r->yScale;
+    AI_UpdateVelocity(&r->turn, p->turnAccel, p->turnMax);
+    AI_UpdateVelocity(&r->speed, r->maxSpeed, r->turn);
+    p = r->param;
+    r->ratio = r->speed / p->speedScale;
+    r->flag31C = 0.0f;
+    r->flag274 = 0.0f;
+    AI_UpdateVelocity(&r->lean, 0.5f, 0.5f);
+    AI_UpdateVelocity(&r->leanVel, -0.1f, r->lean);
+    r->roll.i = 0;
+    {
+        register float t __asm__("$f1") = r->roll.f;
+        s = 1.0f - (in->dot + 1.0f) * 0.5f;
+        r->side = (t < in->dir ? -s : s) * 0.8f;
+        AI_UpdateVelocity(&r->sideVel, t, 0.1f);
+    }
 }
-#endif
