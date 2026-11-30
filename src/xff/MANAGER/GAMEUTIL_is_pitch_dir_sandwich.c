@@ -1,4 +1,5 @@
-#ifdef NONMATCHING /* 6 diffs: GAMEUTIL_is_pitch_dir_inside_of_region's compound-literal V4s give the temporary-and-copy layout; only the v0/v1 choice in the struct copies differs */
+/* GAMEUTIL_is_pitch_dir_inside_of_region's compound-literal V4s give the temporary-and-copy layout;
+ * the empty asm on qa and the qc2 copy before the third outer() fix the v0/v1 choice in the struct copies. */
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) V4;
 static inline void outer(V4 *dst, V4 *a, V4 *b)
 {
@@ -23,9 +24,11 @@ int GAMEUTIL_is_pitch_dir_sandwich(float *pa, float *pb, float *pc)
     outer(&t[0], &b, qa);
     outer(&t[1], &b, qc);
     if (t[0].y * t[1].y > 0.0f) {
-        outer(&t[2], qa, qc);
+        V4 *qc2;
+        __asm__("" : "+r"(qa));
+        qc2 = qc;
+        outer(&t[2], qa, qc2);
         if (t[1].y * t[2].y > 0.0f) return 1;
     }
     return 0;
 }
-#endif

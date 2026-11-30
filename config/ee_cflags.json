@@ -322,7 +322,11 @@
   "src/xff/GAMECORE/func_000DDAC0.c": [
     "-fno-strict-aliasing"
   ],
+<<<<<<< HEAD
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": [
+=======
+  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeDownHead.c": [
+>>>>>>> origin/main
     "-fno-strict-aliasing"
   ]
 }
