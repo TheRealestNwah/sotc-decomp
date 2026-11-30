@@ -1,5 +1,4 @@
-/* Parked: 2 diffs with -fno-strict-aliasing (config/ee_cflags.json; 4 without), same size (213 words incl. the split tail func_0006F540). Sight-on camera yaw update: takes the actor's local Z direction (yaw/pitch at sp+0x20/0x24), aims from the target layout position (+0x29C height offset, VU0 vsub.xyz into +0x1F0) to get yaw/pitch at +0x200/+0x204, adds func_0006F578's offset into +0x208 and clamps it against +0x2C4..+0x2CC when +0x2BC or +0x2C0 is set. Mode 1 resets the two spring interpolators (+0x22C, +0x250); otherwise they are driven by gcGlobalVar.dt with the dead zone +0x2B0/+0x2B4, then +0x280 is clamped when +0x2B8 is set. Remaining: the yaw/pitch zero stores around the I(4) load (Original: lw first, then the 0x24 store and the a1 move, with the 0x20 store in the jal delay slot; ours fills the slot with the a1 move). Declaration order, store order, comma expressions, barriers and a $f0 pin don't move it. The $f1 pin on the +0x208 load in the dead-zone-free path is needed. */
-#ifdef NONMATCHING
+/* 213 words incl. the split tail func_0006F540; needs -fno-strict-aliasing (config/ee_cflags.json). Sight-on camera yaw update: takes the actor's local Z direction (yaw/pitch at sp+0x20/0x24), aims from the target layout position (+0x29C height offset, VU0 vsub.xyz into +0x1F0) to get yaw/pitch at +0x200/+0x204, adds func_0006F578's offset into +0x208 and clamps it against +0x2C4..+0x2CC when +0x2BC or +0x2C0 is set. Mode 1 resets the two spring interpolators (+0x22C, +0x250); otherwise they are driven by gcGlobalVar.dt with the dead zone +0x2B0/+0x2B4, then +0x280 is clamped when +0x2B8 is set. The yaw zero store comes before the pitch one. The $f1 pin on the +0x208 load in the dead-zone-free path is needed. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     struct {
@@ -40,8 +39,8 @@ static void func_0006F230(char *o_, float a, float b, int mode)
     char *n = o_ + 0x1F0;
 
     { int o4 = I(4);
-    pitch = 0.0f;
     yaw = 0.0f;
+    pitch = 0.0f;
     GAMEUTIL_get_local_directionZ(&dir, o4); }
     GAMEUTIL_get_yaw_pitch_by_direction(&yaw, &pitch, &dir);
     y = yaw;
@@ -96,4 +95,3 @@ static void func_0006F230(char *o_, float a, float b, int mode)
         F(0x280) = GAMEUTIL_get_limit_clip_yaw_abs(0, F(0x280), lo, hi, GAMEUTIL_increase_yaw(0, y, F(0x2D4)));
     }
 }
-#endif
