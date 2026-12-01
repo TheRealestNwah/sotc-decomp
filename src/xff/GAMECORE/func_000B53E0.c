@@ -20,7 +20,7 @@ typedef struct {
 
 extern float RO_001800A0;
 
-#ifdef NONMATCHING /* 45 diffs with -fno-strict-aliasing (52 without, 75 before that), same size: Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: register numbering (the Original has c in t2 and list in t1, and the loop temporaries in the reverse order); declaration order does not move it. */
+#ifdef NONMATCHING /* 31 diffs with -fno-strict-aliasing (45 before; 52 without the flag, 75 before that), same size. The list head is cleared and incremented through list, not c + 0x244, and b[0] is cleared first: Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: scheduling of the header stores and loop setup, and the first loop's slot pointer and counter swap registers ($v1/$a1 in the Original, $a0/$v1 here); declaration order does not move it. */
 static void func_000B53E0(char *c, int a1, int a2)
 {
     List *list = (List *)(c + 0x244);
@@ -34,11 +34,11 @@ static void func_000B53E0(char *c, int a1, int a2)
     float f;
     char *b4 = c + 4, *b8 = c + 8, *bC = c + 0xC, *b10 = c + 0x10;
 
-    *(int *)(c + 0x244) = 0;
+    *(int *)list = 0;
     list->last = 0;
     list->count = 0;
-    b[2] = 0;
     *(int *)(c + 0x238) = 0;
+    b[2] = 0;
     b[1] = 0;
     *(int *)c = 0;
     p = (int *)(c + 0x14);
@@ -72,7 +72,7 @@ static void func_000B53E0(char *c, int a1, int a2)
                     list->last = s;
                 s->next = 0;
                 list->count = (int)s;
-                *(int *)(c + 0x244) = *(int *)(c + 0x244) + 1;
+                *(int *)list = *(int *)list + 1;
             }
             k--;
             s->i0 = 0;
