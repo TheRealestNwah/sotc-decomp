@@ -109,6 +109,26 @@ def test_splice_refuses_mismatches(changes, message):
         run(store(**changes))
 
 
+def literal_lui_asm(word: int) -> str:
+    """ASM with Store's first lui as the literal splat sometimes leaves."""
+    lines = [line(*o) for o in ORIGINAL]
+    lines[0] = line(0x101A30, word, f"lui        $v0, ({word & 0xFFFF:#x} >> 0)")
+    return "glabel Store\n" + "\n".join(lines) + "\n"
+
+
+def test_c_hi16_matches_original_literal_lui():
+    obj = CompiledObject("store", [store(), helper()], [])
+    out = splice(literal_lui_asm(0x3C020014), [obj], Names.load(CSV), original_sizes(CSV))
+    assert out.splitlines()[1].endswith(".word 0x3C020014")
+
+
+@pytest.mark.parametrize("word", [0x3C020015, 0x3C030014])
+def test_c_hi16_refuses_a_different_literal_lui(word):
+    obj = CompiledObject("store", [store(), helper()], [])
+    with pytest.raises(SpliceError, match="the original nothing"):
+        splice(literal_lui_asm(word), [obj], Names.load(CSV), original_sizes(CSV))
+
+
 def test_hi16_addend_includes_paired_lo16():
     # The LO16's addend (-0x7E00) moves the target to another %hi.
     fn = store(words={0: 0x3C020000, 1: 0x8C428200})
