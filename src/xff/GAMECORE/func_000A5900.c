@@ -39,7 +39,7 @@ static inline void normalize3to(float *dst, float *v)
                          : : "r"(dst), "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 7 diffs with -fno-strict-aliasing (config/ee_cflags.json), same word count. As in func_000A5660, the thread lookup comes first and the 0x290 load sits between it and GetLayoutClass, which fixes the prologue float-save order and the delay slot; no barrier before AI_GetPosition3XYZ. Remaining: the dir pointer (s0 = sp+0x20) is set up after the 0x134 copy and the pos/vel lq/sq instead of right after AI_GetPosition3XYZ (a pd local, pinned or laundered, is worse). */
+#ifdef NONMATCHING /* 4 diffs with -fno-strict-aliasing (config/ee_cflags.json), same word count. As in func_000A5660, the thread lookup comes first and the 0x290 load sits between it and GetLayoutClass, which fixes the prologue float-save order and the delay slot; no barrier before AI_GetPosition3XYZ. The 0x134 destination is loaded and vel read into a local before the pos copy, which puts the copies in the Original's order. Remaining: the dir pointer (s0 = sp+0x20) is still set up after the copies instead of right after AI_GetPosition3XYZ, and vel's lq follows the pos copy (an early pd local is worse). */
 static void func_000A5900(char *p_)
 {
     register char *p __asm__("$18") = p_;
@@ -60,8 +60,12 @@ static void func_000A5900(char *p_)
     AI_GetVelocity3XYZ(vel, (float *)(p + 0x6B0), (float *)(p + 0x6C0), (float *)(p + 0x6D0), (float *)(p + 0x6E0), t);
     AI_GetPosition3XYZ(pos, (float *)(p + 0x6B0), (float *)(p + 0x6C0), (float *)(p + 0x6D0), (float *)(p + 0x700), (float *)(p + 0x6E0), t);
     pos[3] = 1.0f;
-    **(s128 **)(obj + 0x134) = *(s128 *)pos;
-    *(s128 *)dir = *(s128 *)vel;
+    {
+    s128 *dst = *(s128 **)(obj + 0x134);
+    s128 vv = *(s128 *)vel;
+    *dst = *(s128 *)pos;
+    *(s128 *)dir = vv;
+    }
     do {
         dir[1] = 0.0f;
         normalize3(dir);
