@@ -96,7 +96,6 @@ static void func_000D0A78(int arg0, void *arg1, Obj2 *arg2, int *state)
     }
 }
 
-#ifdef NONMATCHING /* 3 diffs, same word count. The Original builds the constant 1 for ctx.unk0/unk10 in $v1 (ours $v0) and stores unk10 before unk0. */
 typedef struct {
     int unk0;
     int unk4;
@@ -159,16 +158,20 @@ static inline void setFlags(int *menu)
     }
 }
 
-void func_000D0CC0(int *menu, PauseParam *prm)
+static void func_000D0CC0(int *menu, PauseParam *prm)
 {
     SpriteMenuClass *cls;
     PauseCtx ctx;
 
     cls = GetSpriteMenuClass();
     fsEffectCreateSetScript(*menu, menu, FsEffect_PAUSE_BLUR);
-    ctx.unk10 = 1;
-    ctx.unk18 = 2.25f;
-    ctx.unk0 = 1;
+    {
+        register int one asm("$3") = 1;
+
+        ctx.unk0 = one;
+        ctx.unk18 = 2.25f;
+        ctx.unk10 = one;
+    }
     ctx.unk4 = 0;
     ctx.unkC = 0;
     ctx.unk1C = 0;
@@ -206,4 +209,3 @@ void func_000D0CC0(int *menu, PauseParam *prm)
         func_000D0A78((int)menu, cls, (Obj2 *)&ctx, prm->mode);
     }
 }
-#endif
