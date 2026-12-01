@@ -10,12 +10,13 @@ extern int AI_JudgeNotCharaObjFunc();
 extern int AI_JudgeColAttrFunc();
 typedef int s128 __attribute__((mode(TI)));
 
-/* Parked: 11 diffs (same size, 133 words). Pinning cc to $s4 fixes the
+/* Parked: 7 diffs (same size, 133 words). Pinning cc to $s4 fixes the
  * callee-saved rotation; pinning the clip helper's result to $a1 puts it
- * where the Original keeps it. Remaining: the ClipCollisionDirectCallBack
- * a0 = sp+0x40 setup comes last instead of right after a1, the post-call
- * a0 = sp+0x40 lands in the jal delay slot instead of before the beqz, and
- * the 0.5f constant is loaded after the plane lq/sq instead of before. */
+ * where the Original keeps it. In the fallback, 0.5f is loaded after the
+ * plane lookup returns, held in $f1 behind an empty asm, with a memory
+ * barrier after the plane copy. Remaining: the ClipCollisionDirectCallBack
+ * a0 = sp+0x40 setup comes last instead of right after a1, and the post-call
+ * a0 = sp+0x40 lands in the jal delay slot instead of before the beqz. */
 #ifdef NONMATCHING
 static inline int clipTarget(void *p, void *tgt, s128 *out, s128 *plane)
 {
@@ -96,13 +97,16 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
     }
     if (*(int *)(cc + 0xFF0) != 0 && *(float *)(cc + 0x1004) < *(float *)(*(char **)(lc + 0x134) + 4)) {
         do {
+            s128 *pl;
+            register float h __asm__("$f1");
             *out = *(s128 *)(cc + 0x1000);
-            *plane = *(s128 *)GetCollisionDBPlane(cc + 0xFF8);
-        } while (0);
-        {
-            float h = 0.5f;
+            pl = (s128 *)GetCollisionDBPlane(cc + 0xFF8);
+            h = 0.5f;
+            __asm__("" : "+f"(h));
+            *plane = *pl;
+            __asm__ __volatile__("" ::: "memory");
             return h < *(float *)((char *)plane + 4);
-        }
+        } while (0);
     }
     return 0;
 }
