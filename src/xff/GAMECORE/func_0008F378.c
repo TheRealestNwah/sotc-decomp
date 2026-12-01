@@ -1,4 +1,4 @@
-/* Parked: 31 differing words, same size (was 105). Stick-input shaping step, the same body as func_0008F748 with other constants (+-1 / +-0.9 clamps, dead zone = arg * 2.5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
+/* Parked: 30 differing words, same size (was 105). Stick-input shaping step, the same body as func_0008F748 with other constants (+-1 / +-0.9 clamps, dead zone = arg * 2.5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
 #ifdef NONMATCHING
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern float GAMEUTIL_get_interp_value(float, float, float);
@@ -42,6 +42,6 @@ void func_0008F378(int arg0, float a, float b, float c, float d)
     } else
         *p = a;
     v[1] = b;
-    func_0008E918(ar, v[0], v[1], cc, dd);
+    { float *nv2 = &v[1]; func_0008E918(ar, v[0], *nv2, cc, dd); }
 }
 #endif
