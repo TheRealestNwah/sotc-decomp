@@ -1,9 +1,3 @@
-/* Parked: 2 diffs, same size. Remaining: gcc schedules the mov.s $f22,$f21
- * (dL = dR = 0.0) before the grp spill store sw $v0,0xC8($sp); the Original
- * stores grp first. */
-
-#ifdef NONMATCHING
-
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 
@@ -104,7 +98,7 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
     int hitR;
     int hitL;
     float dR;
-    register float dL __asm__("$f22");
+    float dL;
     int i;
     int r;
 
@@ -119,7 +113,7 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
         grp = getPathColiGroupByType(*(int *)(work + 0x3C50));
         dR = 0.0f;
         judge = pathJudgeFunc;
-        __asm__("" : "=f"(dL) : "0"(dR));
+        dL = dR;
         hitR = 0;
         hitL = 0;
         vecSub(side, end, start);
@@ -129,6 +123,7 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
         vecNormalize(side);
         side[3] = dR;
         vecScale(off, side, -width);
+        hitL = 0;
         vecAddXYZ(s0, start, off);
         vecAddXYZ(e0, end, off);
         vecScale(side, side, width / (float)n);
@@ -136,7 +131,7 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
             grp = getColiGroupByUserPathWork(work);
             judge = *(int (**)())(work + 0x3C54);
         }
-        for (i = 0; i < cnt; i++) {
+        for (i = hitL; i < cnt; i++) {
             if (i == n)
                 continue;
             vecScale(off, side, (float)i);
@@ -170,5 +165,3 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
     }
     return r;
 }
-
-#endif
