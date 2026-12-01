@@ -44,7 +44,7 @@ static inline void mulCurrentMatrix(Matrix *src)
 }
 
 #ifdef NONMATCHING
-/* 36 diffs: original reloads sc[0] and stores rows 0-1 in another order */
+/* 19 diffs: original reloads sc[0] and stores rows 0-1 in another order */
 void glRotatez(float angle)
 {
     float sc[4];
@@ -52,19 +52,21 @@ void glRotatez(float angle)
     Matrix rot;
 
     iosGetSinCosf(sc, angle);
-    rot.m[0] = sc[0];
-    rot.m[1] = sc[1];
     rot.m[2] = 0.0f;
-    rot.m[3] = 0.0f;
-    memset(&rot.m[8], 0, 0x10);
-    rot.m[4] = -sc[1];
-    rot.m[5] = sc[0];
+    rot.m[1] = sc[1];
     rot.m[6] = 0.0f;
-    rot.m[7] = 0.0f;
+    rot.m[5] = sc[0];
+    memset(&rot.m[8], 0, 0x10);
+    rot.m[3] = 0.0f;
+    rot.m[0] = sc[0];
     rot.m[10] = 1.0f;
-    memset(&rot.m[12], 0, 0x10);
-    rot.m[15] = 1.0f;
-    tmp = rot;
-    mulCurrentMatrix(&tmp);
+    rot.m[7] = 0.0f;
+    rot.m[4] = -sc[1];
+    do {
+        memset(&rot.m[12], 0, 0x10);
+        rot.m[15] = 1.0f;
+        tmp = rot;
+        mulCurrentMatrix(&tmp);
+    } while (0);
 }
 #endif
