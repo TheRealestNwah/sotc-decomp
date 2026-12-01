@@ -17,20 +17,21 @@ extern int Sg2ModCheckSndOn(int);
 extern void Sg2ModMidiout(int, int, unsigned char *);
 
 #ifdef NONMATCHING
-/* Parked: 14 words differ (tested with --asm-fill-delay-slots, which this Sg2 file
+/* Parked: 7 words differ (tested with --asm-fill-delay-slots, which this Sg2 file
    will need once matched). The DFmode count store stays out of the floatdidf branch's
-   delay slot like the Original. Left: lui/addiu order before the second loop, the
-   &sep->ptr base computed before the dpadd arguments, and the skip test's branch
-   shape (the Original takes it with bnel and sb in the likely slot). */
+   delay slot like the Original; the skip test as an if/else with the reset in the else
+   arm gives the Original's bnel shape, and an empty asm after B_000DE210 = 0 keeps the
+   loop setup order. Left: scheduling only (lui fp/s7 before the loop counter, the
+   &sep->ptr base before the dpadd arguments, and one sd against the D_00041430 base). */
 void Sg2SepTickProc(void)
 {
-    int enabled;
-    Sep *sep;
+    long t;
     int *mod;
     int i;
-    int j;
     unsigned long v;
-    long t;
+    int enabled;
+    int j;
+    Sep *sep;
 
     enabled = DIntr();
     sep = B_000DD700;
@@ -48,6 +49,7 @@ void Sg2SepTickProc(void)
             continue;
         B_000DE214 = 0;
         B_000DE210 = 0;
+        __asm__ volatile("");
         sep->time.l = dpadd(sep->time.l, sep->tick.l);
         while (dpcmp(sep->time.l, sep->count.l) >= 0) {
             if ((signed char)*sep->ptr < 0)
@@ -55,21 +57,22 @@ void Sg2SepTickProc(void)
             D_00041430[sep->cmd >> 4](sep);
             if (sep->status == 2)
                 break;
-            if (sep->skip) {
+            if (!sep->skip) {
+                v = 0;
+                do {
+                    v = (v << 7) + (*sep->ptr & 0x7F);
+                } while (*sep->ptr++ & 0x80);
+                if ((long)v >= 0) {
+                    t = __floatdidf(v);
+                } else {
+                    t = __floatdidf((v & 1) | (v >> 1));
+                    t = dpadd(t, t);
+                }
+                { SepTime u; u.l = t; sep->count.d = u.d; }
+            } else {
                 sep->skip = 0;
                 continue;
             }
-            v = 0;
-            do {
-                v = (v << 7) + (*sep->ptr & 0x7F);
-            } while (*sep->ptr++ & 0x80);
-            if ((long)v >= 0) {
-                t = __floatdidf(v);
-            } else {
-                t = __floatdidf((v & 1) | (v >> 1));
-                t = dpadd(t, t);
-            }
-            { SepTime u; u.l = t; sep->count.d = u.d; }
             sep->time.d = 0;
         }
         if (B_000DE210 != 0)
