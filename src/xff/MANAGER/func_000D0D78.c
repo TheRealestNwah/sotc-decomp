@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 15 words differ (the owner pointer lands at sp+0x20 and pos at sp+0; the Original has them the other way round, plus scheduling) */
+/* Parked: 11 words differ with -fno-strict-aliasing (15 without) (the owner pointer lands at sp+0x20 and pos at sp+0; the Original has them the other way round, plus scheduling) */
 typedef struct { long a; long b; } R16;
 typedef struct Node {
     void **win;
