@@ -43,12 +43,6 @@ static inline SheetEvent *getEv(void *sheet, int i, int off, int arg)
 }
 extern void iosJumpRecoverPoint(const char *, int);
 
-#ifdef NONMATCHING
-/* 2 diffs, same length (77 words). An inline helper fills the shared event
- * and returns it, so gcc keeps the "file not open" null check and rebuilds
- * the event address per call like the Original. Remaining: the sheet and
- * index stores swap (the Original puts index in the bnez delay slot); every
- * order of the helper's five stores stays at 2. */
 void sheetFileUnloadCallBack(char *obj)
 {
     Sheet *sheet = *(Sheet **)(obj + 0x38);
@@ -79,4 +73,3 @@ void sheetFileUnloadCallBack(char *obj)
         }
     }
 }
-#endif
