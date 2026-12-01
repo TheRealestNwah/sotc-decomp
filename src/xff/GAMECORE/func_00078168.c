@@ -1,4 +1,4 @@
-/* 9 diffs, same length (152 words). Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). Remaining real diffs: store scheduling of the three small int/byte blocks (w+0x84 / w+0x30 clears, w+0x4B0 vs the quad copies) and f13/f14 load order for set_param_double_spring_interp_common. */
+/* 8 diffs, same length (152 words). Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). Remaining real diffs: store scheduling of the three small int/byte blocks (w+0x84 / w+0x30 clears, w+0x4B0 store placed after the first constructor_motion_ik_interest call) and f13/f14 load order for set_param_double_spring_interp_common. */
 typedef int Vec4 __attribute__((mode(TI)));
 extern int dispCompleteAlertHard;
 extern int dispCompleteAlertNormal;
@@ -90,9 +90,9 @@ void func_00078168(char *w)
   set_param_double_spring_interp_common(w + 0x470, 4.0f, -1.0f, 2.0f, -1.0f);
   reset_double_spring_interp_cntrl(w + 0x470, 1.0f);
   *((Vec4 *) (w + 0x490)) = *((Vec4 *) IdentityQuaternion);
-  *((int *) (w + 0x4B0)) = 0;
   *((Vec4 *) (w + 0x4A0)) = *((Vec4 *) ZeroPoint);
   constructor_motion_ik_interest(w + 0x4C0);
+  *((int *) (w + 0x4B0)) = 0;
   constructor_motion_ik_interest(w + 0x550);
   init_player_expression(th);
   *((int *) (w + 0xD8C)) = 0;
