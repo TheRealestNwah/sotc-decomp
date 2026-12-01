@@ -19,7 +19,7 @@ The aim is C source that compiles back to a byte-identical copy of the Original 
 | Stage | Done | Total | Progress |
 | --- | ---: | ---: | ---: |
 | Rebuild byte-for-byte from assembly | 4 | 4 files | 100% |
-| Loader `SCUS_974.72` Game code as matching C | 113 | 123 functions | 92% |
+| Loader `SCUS_974.72` Game code as matching C | 113 | 122 functions | 93% |
 | `KERNEL.XFF` Game code as matching C | 1,008 | 1,070 functions | 94% |
 | `MANAGER.XFF` Game code as matching C | 2,479 | 2,865 functions | 87% |
 | `GAMECORE.XFF` Game code as matching C | 3,651 | 3,938 functions | 93% |
@@ -42,7 +42,7 @@ Overall, a playable build needs all three bars full.
 
 ```
 Matching decompilation  [██████████████████░░] 91%   (Game modules)
-Loader as matching C    [██████████████████░░] 92%
+Loader as matching C    [███████████████████░] 93%
 Native PC port          [░░░░░░░░░░░░░░░░░░░░]  0%
 ```
 <!-- progress:end -->

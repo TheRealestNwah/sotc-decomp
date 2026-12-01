@@ -1,4 +1,4 @@
-from tools.loader_funcs import GAME, SDK, build, classify, splat_functions, to_csv
+from tools.loader_funcs import DATA, GAME, SDK, build, classify, splat_functions, to_csv
 
 ASM = """\
 nonmatching func_001000D0, 0x10
@@ -31,6 +31,7 @@ def test_splat_functions():
 
 
 def test_classify_blocks():
+    assert classify(0x100000) == (DATA, "loader")
     assert classify(0x100010) == (SDK, "crt0")
     assert classify(0x1000D0) == (GAME, "loader")
     assert classify(0x106BB8) == (GAME, "loader")

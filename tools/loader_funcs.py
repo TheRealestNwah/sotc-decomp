@@ -1,4 +1,4 @@
-"""Sort the Loader's functions into Game code and SDK routines (ADR 0004).
+"""Sort the Loader's functions into Game code, SDK routines and data (ADR 0004).
 
     python tools/loader_funcs.py            # summary
     python tools/loader_funcs.py --write    # rewrite config/loader_functions.csv
@@ -16,8 +16,10 @@ font and display), then the SDK libraries the Loader links: libkernl syscall
 stubs from RFU000_FullReset on, then sif/fileio/tty, libpkt, libgraph, libdma,
 libpad2, libvib, libdbc, libcdvd, libinet/libnet, libmrpc, libmc2, netcnfif,
 libgcc and newlib, and the handwritten cache routines. crt0 sits at the very
-start. Each library is a contiguous block, so a function with no Original
-name takes the library of the named block it sits in.
+start, after a two-word pointer table that splat labels as a function; it is
+classed as data, so it is not counted as Game code. Each library is a
+contiguous block, so a function with no Original name takes the library of
+the named block it sits in.
 """
 
 from __future__ import annotations
@@ -44,11 +46,12 @@ STT_FUNC = 2
 
 GAME = "game"
 SDK = "sdk"
+DATA = "data"
 
 # (first address, class, library). Each block runs to the next one's start.
 # The addresses are the first named function of each block.
 BLOCKS = [
-    (0x100000, GAME, "loader"),  # two-word pointer table before crt0
+    (0x100000, DATA, "loader"),  # two-word pointer table before crt0, not code
     (0x100010, SDK, "crt0"),  # _start and its exit stubs
     (0x1000D0, GAME, "loader"),  # ResolveRelocation .. PutChar
     (0x106BC0, SDK, "libkernl"),  # RFU000_FullReset: syscall stubs, sif, fileio, tty
@@ -187,7 +190,7 @@ def main() -> int:
             return 1
 
     named = sum(r.note.startswith("Original") for r in rows)
-    for cls in (GAME, SDK):
+    for cls in (GAME, SDK, DATA):
         part = [r for r in rows if r.cls == cls]
         print(f"{cls:5} {len(part):5} functions  0x{sum(r.size for r in part):06X} bytes")
     print(f"total {len(rows):5} functions, {named} with Original names, {len(splat)} from splat")
