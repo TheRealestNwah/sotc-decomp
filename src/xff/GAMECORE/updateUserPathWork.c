@@ -1,10 +1,7 @@
-/* Parked: 2 diffs, same size. Remaining: the prologue stores the sq to 0x10
- * before the 0x418 store, where the Original stores 0x418 first (no statement
- * order or store type changes it). Pinning lst (w+0x2038) to s4 and oa/ob to
- * s3/s2 fixes the retry loop's s4/s5 swap. Setting tries before the
- * execPointListSort call fixes that call's delay slot. */
-
-#ifdef NONMATCHING
+/* Compiled with -fno-strict-aliasing, which lets the 0x10 quad store follow
+ * the 0x400 and 0x418 stores as in the Original. Pinning lst (w+0x2038) to s4
+ * and oa/ob to s3/s2 fixes the retry loop's s4/s5 swap. Setting tries before
+ * the execPointListSort call fixes that call's delay slot. */
 
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef unsigned int u128 __attribute__((mode(TI)));
@@ -89,9 +86,9 @@ void updateUserPathWork(int owner, char *w)
     char *cls = GetCharacterClass(owner);
     int pa, pb;
 
-    W(QI, 0x10).q = W(u128, 0x0);
     W(int, 0x400) = 0;
     W(int, 0x418) = 0;
+    W(QI, 0x10).q = W(u128, 0x0);
     W(int, 0x42C) = -1;
     W(int, 0x430) = -1;
     W(QI, 0x0).q = *(u128 *)*(int *)(cls + 0x134);
@@ -291,4 +288,3 @@ void updateUserPathWork(int owner, char *w)
     W(u128, 0xC0) = W(u128, 0xB0);
 }
 
-#endif
