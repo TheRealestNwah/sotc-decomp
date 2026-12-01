@@ -176,6 +176,15 @@
   "src/xff/GAMECORE/EndMessageScript.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/func_00045458.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/arrowWaterMain.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/PlayDemoCameraOrient.c": [
     "-fno-strict-aliasing"
   ],
