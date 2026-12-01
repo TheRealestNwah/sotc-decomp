@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 34 diffs: the header constants are materialised in a different order (and so in different registers); the tail stores and fog/type stores already line up. Permuter (30 min) found nothing better. */
+/* 32 diffs with -fno-strict-aliasing (34 without): the header constants are materialised in a different order (and so in different registers); the tail stores and fog/type stores already line up. Permuter (30 min) found nothing better. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {

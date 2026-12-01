@@ -41,7 +41,7 @@ static inline int *dldObj(int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (int *)t[3] : 0;
 }
 
-#ifdef NONMATCHING /* a0/a1 swap in the DldSys resolver; permuter found nothing */
+#ifdef NONMATCHING /* 9 diffs with -fno-strict-aliasing (23 without); a0/a1 swap in the DldSys resolver; permuter found nothing */
 void *initScriptSpriteObj(void *parent, ScriptSpriteDesc *desc, int a2, int a3, int t0, int t1)
 {
     ScriptSpriteParam param;

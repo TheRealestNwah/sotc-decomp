@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 25 diffs: word count matches (141); idx/idx*64 temps land in a2/a1 instead of a1/a2, else-branch v1 load order; explicit lw asm adds a nop (worse) */
+#ifdef NONMATCHING /* 18 diffs with -fno-strict-aliasing (25 without): word count matches (141); idx/idx*64 temps land in a2/a1 instead of a1/a2, else-branch v1 load order; explicit lw asm adds a nop (worse) */
 typedef int s128 __attribute__((mode(TI)));
 
 extern int DldSysUndefSymbol;
