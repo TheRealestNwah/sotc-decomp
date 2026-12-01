@@ -1,8 +1,9 @@
 /* Parked draft: debug overlay for collision edges. Each entry is {object, packed reference,
    edge index, pad}; the first loop draws each object's collision, the second draws every edge
    as a line between two corner points of the referenced collision shape (same body as
-   DebugDispCollisionDBEdge). 12 diffs: in the first loop's func_000A6240 call the Original
-   copies e into $a0 before loading 1.0f, and closes the loop with bnez instead of bnel. */
+   DebugDispCollisionDBEdge). 11 diffs: in the first loop's func_000A6240 call the Original
+   copies e into $a0 before loading 1.0f. The empty asm after the first loop gives its bnez
+   (12 -> 11). */
 #ifdef NONMATCHING
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
@@ -86,6 +87,7 @@ void DebugDispCollisionEdge(CollisionReference *entries, int count)
                 func_000A6240(e, 0, -1, 0.6f, 0.8f, 1.0f, 1.0f, 0.7f, 0.5f, 0.2f);
             }
         } while (n != 0);
+        __asm__ volatile("");
     }
     glLoadMatrixf(UnitMatrix);
     glEnable(3);
