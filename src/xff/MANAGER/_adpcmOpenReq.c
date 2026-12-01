@@ -1,4 +1,4 @@
-/* Parked: 5 diffs, same size. Remaining: the scheduler orders the six stores
+/* Parked: 4 diffs with -fno-strict-aliasing (5 without), same size. Remaining: the scheduler orders the six stores
  * after Sg2ExStAdpcmOpen's argument setup (0x288-0x2A0) as cb/user/f40/file/
  * f278/f27C in the Original, but user/f27C/f278/cb/file here; source order of
  * those statements has no effect. */
