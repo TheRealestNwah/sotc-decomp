@@ -9,7 +9,7 @@ extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void GetMotionMatrix(int, int, int, int, int, int);
 extern void nico_calcWormGenealogicalNodeHeadBase(void *);
 
-#ifdef NONMATCHING /* 24 diffs with -fno-strict-aliasing (config/ee_cflags.json; 40 without, since gcc then hoists the second copy's m+0x14/m+8 int loads above the first quad sq). Structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: v0/v1/a0/t3 choices and addu operand order in the stride-0x50/0x10 address adds */
+#ifdef NONMATCHING /* 23 diffs with -fno-strict-aliasing (config/ee_cflags.json; 40 without, since gcc then hoists the second copy's m+0x14/m+8 int loads above the first quad sq). Structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: v0/v1/a0/t3 choices and addu operand order in the stride-0x50/0x10 address adds. Reading D_0017B8C8 into idx before the 0xA20 address (permuter) saves one */
 void nico_calcWormGenealogicalNodeDownHead(char *m)
 {
     char sp[0x20] __attribute__((aligned(16)));
@@ -63,7 +63,8 @@ void nico_calcWormGenealogicalNodeDownHead(char *m)
         GetQuaternionByAxisDirZY((char *)*(int *)(m + 4) + *(int *)(m + 0x14) * 0x10, sp + 0x10, sp);
         GetMotionMatrix(*(int *)(m + 8), *(int *)(m + 0xC), *(int *)(m + 0x10), *(int *)(m + 4), *(int *)(m + 0xB4), *(int *)(m + 0xB8));
         *(s128 *)(wk + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)((char *)*(int *)(m + 4) + *(int *)(m + 0x14) * 0x10);
-        e = wk + D_0017B8C8 * 0x10 + 0xA20;
+        idx = D_0017B8C8;
+        e = wk + idx * 0x10 + 0xA20;
         __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
                              "vmul.xyzw vf15, vf14, vf14\n"
                              "vaddy.x vf15, vf15, vf15y\n"
