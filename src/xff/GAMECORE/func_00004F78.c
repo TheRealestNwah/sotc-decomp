@@ -17,7 +17,10 @@ extern const char RO_0017C638[];
 extern const char RO_0017C648[];
 
 #ifdef NONMATCHING
-/* Parked: 43 words differ (register allocation of the loop pointers and the color constants; the three display branches are shared through an inline helper) */
+/* Parked: 10 words differ, all scheduling: the Original moves the 1.0f copy and a2 = 0 in the first
+   iosInitKPrintfContext setup in the other order, and orders the color constant, the hit test and the
+   kprintfContext arguments a little differently in the selected-entry display. The hit flag goes through an
+   empty asm so gcc materialises it with xor/sltiu before the branch, like the Original (43 words without it). */
 static inline void disp3(char *ctx, int i, int sel, LayoutClass *cls)
 {
     if (i == sel) {
@@ -46,7 +49,6 @@ static inline void disp2(char *ctx, LayoutClass *cls, int hit)
         kprintfContext(ctx, RO_0017C638, cls->name);
     }
 }
-/* Parked: 91 words differ (gcc hoists the 1.0f color constants into $f20; original keeps &D_00179A54 and the format string in s5/s7) */
 static void *func_00004F78(void)
 {
     char ctx[0x40];
@@ -77,7 +79,7 @@ static void *func_00004F78(void)
     ob2 = 0;
     for (lk2 = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
         ob2 = *lk2;
-        { int d = D_00179A54; cls = GetLayoutClass(ob2); disp(ctx, count == d, cls); }
+        { int d = D_00179A54; int h; cls = GetLayoutClass(ob2); h = count == d; __asm__("" : "+r"(h)); disp(ctx, h, cls); }
         if (count == D_00179A54) {
             sel = ob2;
         }
