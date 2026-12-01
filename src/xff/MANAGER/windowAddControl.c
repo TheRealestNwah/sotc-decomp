@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* loads get scheduled above the stores into the new control (63 diffs; 55 with -fno-strict-aliasing) */
+#ifdef NONMATCHING /* loads get scheduled above the stores into the new control (55 diffs with -fno-strict-aliasing; 63 without) */
 typedef struct { long long lo, hi; } Q;
 
 typedef struct {

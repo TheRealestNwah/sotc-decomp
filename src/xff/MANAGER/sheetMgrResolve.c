@@ -1,4 +1,4 @@
-/* Parked: 79 diffs, same size (187 words) (159 before). isysSearchSymbol takes two arguments (the original leaves a2 as the lui left it), and the list unlinks test `head != node` first (the equal case is the branch target). Remaining: original keeps the entry table base in s0 with the walk pointer copied to s2 (ours uses s2 directly, nop in the blez slot), and the unlink store order / delay-slot filling. */
+/* Parked: 79 diffs with -fno-strict-aliasing, same size (187 words) (159 before). isysSearchSymbol takes two arguments (the original leaves a2 as the lui left it), and the list unlinks test `head != node` first (the equal case is the branch target). Remaining: original keeps the entry table base in s0 with the walk pointer copied to s2 (ours uses s2 directly, nop in the blez slot), and the unlink store order / delay-slot filling. */
 #ifdef NONMATCHING
 extern void *DldSysUndefSymbol;
 extern int sheetFsLanguageCode;
