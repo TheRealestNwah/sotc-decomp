@@ -77,6 +77,15 @@
   "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/func_0004A150.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/fallenLeafMain.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_00053058.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/SCRFuncKirinSlopeFallRockLWSLoad.c": [
     "-fno-strict-aliasing"
   ],
