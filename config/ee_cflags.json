@@ -522,5 +522,8 @@
   ],
   "src/xff/GAMECORE/func_000AB478.c": [
     "-fno-gcse"
+  ],
+  "src/xff/GAMECORE/func_000F6418.c": [
+    "-fno-strict-aliasing"
   ]
 }
