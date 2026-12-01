@@ -24,7 +24,7 @@ static inline void quatMul(void *dst, void *a, void *b)
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 16 diffs, same size: the sqrt operand pins m+0x10 to $2, the index to $3 and the address to $3, which matches the first asm argument setup; the element addresses are written as array indexing (shift first in the addu, like the Original), the wk + D_0017B8C8 * 0x50 call arguments are written out inline (a shared local moved the base to another register), and a memory barrier between the two else-branch copies keeps the second copy's loads after the first store. Remaining: in the else-branch func_00128D00 call the Original builds the base in $9 and adds 0x60 in the delay slot (ours uses $6 and orders the argument setup differently), and in the tail else copy $2/$3 are swapped between the index and D_0017B8C8 loads */
+/* The sqrt operand pins m+0x10 to $2 and the index and address to $3, matching the first asm argument setup. The element addresses are written as array indexing (shift first in the addu, like the Original), and the wk + D_0017B8C8 * 0x50 arguments of the first call are written out inline. The else-branch call builds its base in $9 and adds 0x60 for the last argument; the tail copy pins its source address to $3. A memory barrier between the two else-branch copies keeps the second copy's loads after the first store. */
 void nico_calcWormGenealogicalNodeNextBase(char *m)
 {
     char sp[0x20] __attribute__((aligned(16)));
@@ -54,9 +54,10 @@ void nico_calcWormGenealogicalNodeNextBase(char *m)
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, sp, sp + 0x10);
         } else {
-            func_00128D00( *(float *)(wk + D_0017B8C8 * 0x50 + 0x40) , (wk + D_0017B8C8 * 0x50) + 0x10, m, (wk + D_0017B8C8 * 0x50) - 0x40,
+            { register char *e __asm__("$9") = wk + D_0017B8C8 * 0x50;
+            func_00128D00(*(float *)(e + 0x40), e + 0x10, m, e - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
-                          wk + D_0017B8C8 * 0x10 + 0xA10,  (wk + D_0017B8C8 * 0x50) + 0x60 , 0);
+                          wk + D_0017B8C8 * 0x10 + 0xA10, e + 0x60, 0); }
         }
         quatMul(wk + D_0017B8C8 * 0x10 + 0xA20, wk + D_0017B8C8 * 0x10 + 0xA10, (char *)&((s128 *)*(char **)(m + 4))[*(int *)(m + 0x14)]);
         __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
@@ -72,7 +73,7 @@ void nico_calcWormGenealogicalNodeNextBase(char *m)
     } else {
         *(s128 *)(wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)((char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30);
         __asm__ __volatile__("" ::: "memory");
-         *(s128 *)(wk + D_0017B8C8 * 0x10 + 0xA20)  =  *(s128 *)((char *)&((s128 *)*(char **)(m + 0xC))[*(int *)(m + 0x14)]) ;
+        { register char *sp2 __asm__("$3") = (char *)((*(int *)(m + 0x14) << 4) + (int)*(char **)(m + 0xC));
+          *(s128 *)(wk + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)sp2; }
     }
 }
-#endif
