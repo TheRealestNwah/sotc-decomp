@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* parked draft: 47 diffs; FABS macro form fits, prologue order (lq before addiu sp, mov.s f2) and one extra addiu differ */
+#ifdef NONMATCHING /* parked draft: 35 diffs with -fno-strict-aliasing (47 without); FABS macro form fits, prologue order (lq before addiu sp, mov.s f2) and one extra addiu differ */
 typedef int s128 __attribute__((mode(TI)));
 
 extern float iosGetATan2fExact(float, float);
