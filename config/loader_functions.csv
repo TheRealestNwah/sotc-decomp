@@ -1,5 +1,5 @@
 address,size,name,class,library,evidence
-0x00100000,0x10,func_00100000,game,loader,no Original name; class from its block
+0x00100000,0x10,func_00100000,data,loader,no Original name; class from its block
 0x00100010,0xB0,_start,sdk,crt0,named in symbol_addrs.txt; class from its block
 0x001000C0,0x8,func_001000C0,sdk,crt0,no Original name; class from its block
 0x001000C8,0x8,func_001000C8,sdk,crt0,no Original name; class from its block
