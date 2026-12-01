@@ -1,4 +1,4 @@
-/* Parked: 100 diffs, same size. Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0. VU0 runs match word for word. Remaining: register numbering (the Original keeps the start and end arrays in s6/s5 and the object in s4; ours puts them in different saved registers) and the order of the first address setups. Introducing pointer locals for the array bases made it worse (168). */
+/* Parked: 35 diffs, same size. Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0. VU0 runs match word for word. Remaining: register numbering (the Original keeps the start and end arrays in s6/s5 and the object in s4; ours puts them in different saved registers) and the order of the first address setups. Computing the end point's w address into a local (p4) before i++ fixes most of the loop's register choice (100 -> 35); pointer locals for the array bases made it worse (168). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -30,6 +30,7 @@ int chkCurveCollision(char *o, float f12)
     int g;
     float k;
     char *pos;
+    char *p4;
 
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
@@ -99,10 +100,10 @@ int chkCurveCollision(char *o, float f12)
     i = 0;
     do {
         int off = i * 16;
-
+        p4 = (char *)&L.p[4] + off + 0xC;
         i++;
         *(float *)((char *)&L.p[0] + off + 0xC) = 1.0f;
-        *(float *)((char *)&L.p[4] + off + 0xC) = 1.0f;
+        *(float *)p4 = 1.0f;
         g = getColiGroupByUserPathWork(*(int *)(o + 4));
         if (ClipCollisionDirectCallBack(L.hit, (char *)&L.p[0] + off, (char *)&L.p[4] + off, g, 0, 0, 0, getRealColJudgeFunc(*(int *)(o + 4)), 0) != 0)
             *s2 = 1;
