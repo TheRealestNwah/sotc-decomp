@@ -1,4 +1,6 @@
-#ifdef NONMATCHING /* 12 diffs: only matrix and pos swap saved registers (Original s1 = matrix, s2 = pos). The inlined GetArbitraryDirectionMatrix keeps &dir in a local pointer, and matrix goes through a local copy. */
+/* The inlined GetArbitraryDirectionMatrix keeps &dir in a local pointer, and matrix goes through
+   a local copy. The unused out operand on the first asm keeps out live from there, which gives
+   the Original's saved registers (s1 = matrix, s2 = pos). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 extern void iosGetArbitraryUpVectorElement(float *, float *);
@@ -14,7 +16,7 @@ static inline int adm(float *out, float *pos, float *target)
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(target), "r"(pos) : "memory");
+                         : : "r"(d), "r"(target), "r"(pos), "r"(out) : "memory");
     if (dir.f[0] == 0.0f && dir.f[0] == dir.f[1] && dir.f[1] == dir.f[2]) {
         return 0;
     }
@@ -125,4 +127,3 @@ float GetArbitraryDirectionInverseMatrix(float *out, float *matrix, float *pos, 
     matApply(result.f, out, target);
     return result.f[2];
 }
-#endif
