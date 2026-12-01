@@ -6,7 +6,7 @@ extern void GetEulerYXZFromQuaternion(float *, float *, float *, float *);
 extern void GetEulerYXZFromQuaternionZHalfPI(float *, float *, float *, float *);
 extern void GetQuaternionByEulerYXZ(float *, float, float, float);
 
-/* Parked: 33 words off; structure and both VU blocks follow the asm. Left: the Original holds the result buffer pointer in $t1 and keeps q in $a3 and cur in $a2 until after the first VU block (ours copies q to $t1 and cur to $s0 early), plus the load order of the Euler angles. */
+/* Parked: 32 words off (e[2] updated first and the constant leading the -p product: 33 -> 32); structure and both VU blocks follow the asm. Left: the Original holds the result buffer pointer in $t1 and keeps q in $a3 and cur in $a2 until after the first VU block (ours copies q to $t1 and cur to $s0 early), plus the load order of the Euler angles. */
 #ifdef NONMATCHING
 void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, float p, float b)
 {
@@ -39,9 +39,9 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, 
         GetEulerYXZFromQuaternionZHalfPI(L.e, L.r, cur, q);
     else
         GetEulerYXZFromQuaternion(L.e, L.r, cur, q);
-    L.e[0] += -p * 0.017453292519943295f;
-    L.e[1] += h * 0.017453292519943295f;
     L.e[2] += b * 0.017453292519943295f;
+    L.e[0] += 0.017453292519943295f * -p;
+    L.e[1] += h * 0.017453292519943295f;
     GetQuaternionByEulerYXZ(L.r, L.e[0], L.e[1], L.e[2]);
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
