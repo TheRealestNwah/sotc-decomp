@@ -19,15 +19,17 @@ extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
 #ifdef NONMATCHING
-/* Parked: 43 words differ. Control flow and frame match. A separate return
+/* Parked: 23 words differ. Control flow and frame match. A separate return
  * variable keeps the section counter a biv, and the type checks go through a
- * stepping pointer. The original reduces &info->sects[r] to a byte-offset giv
- * plus a base copy (all ten t-regs busy, constants 4/9 in s3/s2, the module
- * pointer in s4); this draft makes a second pointer biv instead. Permuter
- * stalled. */
+ * stepping pointer. mod is pinned to $20 (the Original's s4) with a barrier
+ * after the info load; the section loop rereads mod->info, and the reloc count
+ * is copied before the inner loop (permuter). The Original still reduces
+ * &info->sects[r] to a byte-offset giv plus a base copy (constants 4/9 in
+ * s3/s2); this draft makes a second pointer biv instead. */
 static int func_0000AF78(int addr)
 {
-    Module *mod = 0;
+    unsigned int count;
+    register Module *mod asm("$20") = 0;
     int ret = 0;
     void **link;
 
@@ -37,13 +39,15 @@ static int func_0000AF78(int addr)
         RelSect *p;
         mod = *link;
         info = mod->info;
+        __asm__ volatile("");
         p = info->sects;
-        for (r = 0; r < info->nsects; r++, p++) {
+        for (r = 0; r < mod->info->nsects; r++, p++) {
             if (p->type == 4 || p->type == 9) {
-                RelSect *s = &info->sects[r];
+                RelSect *s = &mod->info->sects[r];
                 unsigned int j;
                 Rel *rl = s->rels;
-                for (j = 0; j < p->count; j++, rl++) {
+                count = p->count;
+                for (j = 0; j < count; j++, rl++) {
                     Sym *sym = &info->syms[rl->info >> 8];
                     if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
                         ret = (int)(info->strtab + sym->name);
