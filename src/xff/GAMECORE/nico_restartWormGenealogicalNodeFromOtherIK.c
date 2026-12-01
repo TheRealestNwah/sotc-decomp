@@ -9,7 +9,7 @@ typedef struct Node {
 
 extern int GetSCRCharaAIWorkPtr(int);
 
-/* Parked: 62 words off. Structure and VU blocks follow the asm; tmp is re-laundered every iteration and the node index is reread after a memory barrier, as the Original reloads it. Left: register naming (original keeps a 0x20 constant in $t8 and the node-flag base in $t3) and loop-counter scheduling. */
+/* Parked: 39 words off. Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
 #ifdef NONMATCHING
 void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
 {
@@ -23,7 +23,6 @@ void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
 
     for (n = 31; n >= 0; n--) {
         tmp = tmpbuf;
-        __asm__("" : "+r"(tmp));
         __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
                              "vmul.xyzw vf5, vf4, vf4\n"
                              "vmr32.xyzw vf6, vf4\n"
@@ -69,12 +68,11 @@ void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
             if (idx == 0x20)
                 idx = 0;
             *(int *)(w + 0x604) = idx;
-            *(signed char *)(w + 0xD + idx + 0x600) = 0;
+            { char *fl = w + 0xD; fl[idx + 0x600] = 0; }
         }
-        *(s128 *)(w + *(int *)(w + 0x604) * 0x30) = *src;
-        __asm__("" ::: "memory");
+        *(volatile s128 *)(w + *(volatile int *)(w + 0x604) * 0x30) = *src;
         src -= 5;
-        *(s128 *)(w + *(int *)(w + 0x604) * 0x30 + 0x10) = *(s128 *)tmp;
+        *(s128 *)(w + *(volatile int *)(w + 0x604) * 0x30 + 0x10) = *(s128 *)tmp;
         nrm -= 0x10;
     }
     *(signed char *)(base + 0x1298) = 1;
