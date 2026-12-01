@@ -59,6 +59,15 @@
   "src/xff/MANAGER/InitClothWork.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/KERNEL/iosDumpVIF1Status.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/CreateCsvModChkTempFileIppatu.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/SCRFuncKirinSlopeFallRockLWSLoad.c": [
     "-fno-strict-aliasing"
   ],

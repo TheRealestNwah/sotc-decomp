@@ -13,7 +13,7 @@ extern char RO_000432B0[], RO_000433C8[], RO_000433E0[], RO_000433F8[], RO_00043
 #define R(a) (*(volatile u32 *)(a))
 
 #ifdef NONMATCHING
-/* Parked: copy order of the local string tables and register choice differ. */
+/* Parked: 116 words differ with -fno-strict-aliasing (133 without). Copy order of the local string tables and register choice differ. */
 void iosDumpVIF1Status(void)
 {
     Str2 yn;

@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* stack layout differs: 0xC0 frame vs target 0x70 temp-then-copy */
+#ifdef NONMATCHING /* 86 diffs with -fno-strict-aliasing (88 without); stack layout differs: 0xC0 frame vs target 0x70 temp-then-copy */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 #define VU_OUTER_PRODUCT(dst, a, b) \
