@@ -1,4 +1,4 @@
-/* Parked: 8 words differ. Logic matches; the Original copies p0/p1 to v1/a2 ahead of the stack adjust and keeps p1 in a2 (ours: p0 stays in a2, p1 goes to t2). */
+/* Parked: 7 words differ. Logic matches; the Original copies p0/p1 to v1/a2 ahead of the stack adjust and keeps p1 in a2 (ours: p0 stays in a2, p1 goes to t2). */
 #ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -78,7 +78,7 @@ int GetPlaneCrossPos(float *out_, float *plane, float *p0_, float *p1_)
     float d1 = planeDist(plane, p1);
 
     if (d0 * d1 < 0.0f && d1 - d0 != 0.0f) {
-        vecLerp(out, p0, p1, d1 / (d1 - d0));
+        vecLerp(out, p0_, p1, d1 / (d1 - d0));
         return 1;
     }
     p = p0;
