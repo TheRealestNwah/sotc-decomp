@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 13 diffs: the slope tail shares the return-1 value with the bc1f delay slot instead of a separate block at the end; everything before 0x100 matches */
+#ifdef NONMATCHING /* 1 diff: the type == 1 distance test is bc1f where the Original has a branch-likely bc1fl with the return-1 value in its slot; everything else matches */
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern void *GetGeometryPointerSurfacePlane(void *);
@@ -89,23 +89,21 @@ int charrootdyn_checkSlopeLimit(void *chr, float *vec, void *pos, int *cb)
     plane = GetGeometryPointerSurfacePlane(chr);
     matApply(res, m[0], (float *)plane);
     if (res[1] < iosGetTableCos(0x2AAA)) {
-        if (type == 2) {
+        if (type == 2)
             goto ret0;
-        }
         fn = (int (*)(void *))cb[2];
-        if (fn != 0 && fn(chr) == 0) {
+        if (fn != 0 && fn(chr) == 0)
             goto ret0;
-        }
         if (type == 1) {
-            int r = 1;
-            if (GetPointDistanceFromPlane(plane, pos) > 0.0f) {
-                r = 0;
-            }
-            return r;
+            if (GetPointDistanceFromPlane(plane, pos) > 0.0f)
+                return 0;
+            return 1;
         }
     }
-    return 1;
+    goto ret1;
 ret0:
     return 0;
+ret1:
+    return 1;
 }
 #endif
