@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 47 diffs: frame and loop match; s2/s3 swapped, count loads land in v0 not v1, and a nop at the loop top is missing */
+#ifdef NONMATCHING /* 22 diffs: frame and loop match. s3 pinned to $19 with a barrier before its load, count no longer volatile (sweep + permuter). Left: register allocation and scheduling differences in the loop */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -13,7 +13,7 @@ extern void GetMotionOptionNodeBooleanInfoFloatFrame(void *, void *, int, float,
 void func_00041260(char *c)
 {
     s128 buf[1];
-    volatile int count = 0;
+    int count = 0;
     volatile char *v90;
     char *bp;
     int a1;
@@ -24,7 +24,7 @@ void func_00041260(char *c)
     char *s4;
     char *s6;
     char *s0;
-    char *s3;
+    register char * s3 asm("$19");
     int id;
     int flag;
 
@@ -42,6 +42,7 @@ void func_00041260(char *c)
             opt = *(char **)(c + 0x358);
 first:
             bp = (char *)buf;
+            __asm__ volatile("");
             s3 = *(char **)(opt + 0x24) + i * 64;
             s0 = *(char **)s6;
             id = -1;
