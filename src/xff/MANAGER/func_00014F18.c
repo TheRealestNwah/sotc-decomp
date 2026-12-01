@@ -1,9 +1,10 @@
 #ifdef NONMATCHING
-/* Parked: 9 diffs, same size. Pinning c and the low nibble to $a0 gives the
- * Original's registers around the /7 division. Remaining: the unsigned
- * float conversion of t & 0xF shifts in place (bltzl, srl $a0) where the
- * Original shifts into $v1 (bltz), and the last statement loads r[15]
- * before info.w and info.adv instead of after the subtraction's operands. */
+/* Parked: 3 diffs, same size. Pinning c and the low nibble to $a0 gives the
+ * Original's registers around the /7 division, and computing the last
+ * statement's advance through an inline helper taking the font fields by
+ * value orders its loads like the Original. Remaining: the unsigned float
+ * conversion of t & 0xF shifts in place (bltzl, srl $a0) where the
+ * Original shifts into $v1 (bltz). */
 typedef unsigned long u64 __attribute__((mode(DI)));
 extern int D_001359F4;
 extern int getDispBufferAddressTBP(void);
@@ -12,6 +13,7 @@ extern void iosFTOI4Vector(int *, float *);
 
 typedef union { int i; float f; } IF;
 typedef struct { IF unk0[4]; IF w; IF h; IF adv; IF f1C; } FontInfo;
+static inline float advance(IF w, int m, IF adv, int shift, float *r) { return (float)((w.i * m - adv.i) >> shift) * r[15]; }
 typedef union { u64 d; float f[2]; int i[2]; void *p[2]; } PKT;
 
 static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, int shift) {
@@ -61,7 +63,7 @@ static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, 
     (*pkt)++->d = (u64)(ixy[0] + 0x8000) | ((u64)(ixy[1] + 0x8000) << 16) | ((u64)-1 << 32);
     (*pkt)++->d = (u64)*(unsigned int *)&u1 | ((u64)*(unsigned int *)&v1 << 32);
     (*pkt)++->d = (u64)(ixy[2] + 0x8000) | ((u64)(ixy[3] + 0x8000) << 16) | ((u64)-1 << 32);
-    r[0] += (float)((fi->w.i * 2 - fi->adv.i) >> shift) * r[15];
+    r[0] += advance(fi->w, 2, fi->adv, shift, r);
     return 1;
 }
 #endif
