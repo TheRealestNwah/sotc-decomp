@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* parked draft: 80 diffs; 0 spill-slot order f8/f20 swapped, f1 ternary lacks xori, sp-relative matrix store ok */
+#ifdef NONMATCHING /* parked draft: 72 diffs with -fno-strict-aliasing (80 without); 0 spill-slot order f8/f20 swapped, f1 ternary lacks xori, sp-relative matrix store ok */
 typedef int s128 __attribute__((mode(TI)));
 
 extern float IdentityQuaternion[4];
