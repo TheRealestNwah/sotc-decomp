@@ -178,3 +178,49 @@ def test_other_length_differences_are_a_mismatch():
 def test_a_relocated_zero_word_is_not_padding():
     target = Function([1, 0], {1: by_name("table", rtype=2)})
     assert kinds(compare(target, Function([1], {}))) == [(1, "length")]
+
+
+class OverlapStream:
+    """Wraps an ELF's stream and records reads that overlap in time."""
+
+    def __init__(self, stream):
+        import threading
+        import time
+
+        self._stream, self._sleep = stream, time.sleep
+        self._busy, self._guard, self.overlaps = 0, threading.Lock(), 0
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+    def read(self, *args):
+        with self._guard:
+            self._busy += 1
+            self.overlaps += self._busy > 1
+        try:
+            self._sleep(0.0005)
+            return self._stream.read(*args)
+        finally:
+            with self._guard:
+                self._busy -= 1
+
+
+def test_threads_never_read_one_elf_at_once():
+    # sweep.py -j2 scores candidates in threads against one shared Original;
+    # interleaved first reads gave ELFParseError (issue #4344).
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    expected = functions(build())
+    elf = build()
+    elf.stream = OverlapStream(elf.stream)
+    barrier = Barrier(4)
+
+    def read(name):
+        barrier.wait()
+        return function(elf, name)
+
+    with ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(read, ["f0", "f1", "f2", "f3"]))
+    assert got == [expected[name] for name in ["f0", "f1", "f2", "f3"]]
+    assert elf.stream.overlaps == 0
