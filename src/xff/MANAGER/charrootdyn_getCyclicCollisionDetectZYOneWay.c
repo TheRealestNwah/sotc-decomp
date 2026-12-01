@@ -1,11 +1,11 @@
 /* Steps a point around a half circle of radius r in the YZ plane and runs the
  * collision finder on each segment; returns 1 on the first hit. */
-/* Parked: 10 diffs. n is pinned to s4 as in the Original, and (float)n is
+/* Parked: 5 diffs. n is pinned to s4 as in the Original, and (float)n is
  * converted before 1.0f is loaded, both laundered, which puts them in f1/f2.
- * Remaining: &cur and &w swap s5/s6 (the Original rematerialises sp+0x20
- * for the call), and gcc hoists the callback address (lui) above the argument moves instead of
- * materialising it in $t0 right before the call. The constants are laundered
- * so cse2 doesn't share the outer pi/32768 with the loop.
+ * Holding the callback in a local set after the step setup materialises its
+ * address right before the call like the Original. Remaining: &cur and &w
+ * swap s5/s6 (the Original rematerialises sp+0x20 for the call). The
+ * constants are laundered so cse2 doesn't share the outer pi/32768 with the loop.
  */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -75,6 +75,7 @@ static inline void makePoint0(Vec4 *out, float r, float a, float one)
 
 int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *quat, int n_, void *db, float r)
 {
+    int (*cb)();
     register int n __asm__("$20") = n_;
     Vec4 prev;
     Vec4 v;
@@ -92,6 +93,7 @@ int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *qua
         step = one / fn;
         makePoint0(&v, r, start, one);
     }
+    cb = func_00064660;
     transformPoint(&prev, &v, quat, pos);
     for (i = 0; i < n; i++) {
         float t = (float)(i + 1) * 3.1415927f * step - 0.78539813f;
@@ -99,7 +101,7 @@ int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *qua
             t = -t;
         makePoint(&w, r, t);
         transformPoint(&cur, &w, quat, pos);
-        if (ClipCollisionFinderCallBack(ctx, &cur, &prev, db, func_00064660, 0))
+        if (ClipCollisionFinderCallBack(ctx, &cur, &prev, db, cb, 0))
             return 1;
         prev.q = cur.q;
     }
