@@ -13,11 +13,12 @@ extern int B_000C28FC;
 extern int B_000C2900;
 extern int B_000C2908;
 
-/* Parked: 14 words off. The context switch (register save/restore, isysSleepSubThread,
+/* Parked: 12 words off. The context switch (register save/restore, isysSleepSubThread,
  * SubThreadTerminateRestorePoint) is one inline asm block; old ee-as rejects ABI register
  * names on some EE instructions, so registers are numeric and mthi1/mtlo1 are .word.
  * Remaining diffs: the original schedules the five stores before the asm with &B_000C2900
- * in $a2 and &B_000C28FC in $a1, and loads B_000C28FC into $v0 after it (ours: $a0/$a1). */
+ * in $a2 and &B_000C28FC in $a1, and loads B_000C28FC into $v0 after it (ours: $a0/$a1).
+ * The empty asm after the ra store keeps the B_000C28FC reload after it, as in the Original. */
 #ifdef NONMATCHING
 int isysWakeupSubThread(unsigned char *o)
 {
@@ -488,6 +489,7 @@ int isysWakeupSubThread(unsigned char *o)
         "addiu $29, $29, 0x2C0\n"
         ".set reorder\n" : : : "$2", "$3", "memory");
     w->d4 = ra;
+    __asm__ volatile("");
     w->d10 = B_000C28FC;
     *(int *)(B_000C28FC + 0x270) = ra;
     w->d1C = B_000C2900;
