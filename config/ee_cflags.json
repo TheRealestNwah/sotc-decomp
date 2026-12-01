@@ -339,6 +339,15 @@
   "src/xff/MANAGER/func_00095458.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/func_000CACE8.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000CDAA8.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000D0D78.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/func_000E2CC8.c": [
     "-fno-strict-aliasing"
   ],

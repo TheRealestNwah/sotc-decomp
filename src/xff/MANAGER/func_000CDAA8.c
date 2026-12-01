@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 59 diffs: w pinned to s3 and size/0x5400 computed before strcpy like the original; the step loop still lacks the original's separate D_00137708 pointer copy and fn register, so later callee-saved registers differ */
+#ifdef NONMATCHING /* 25 diffs with -fno-strict-aliasing (59 without): w pinned to s3 and size/0x5400 computed before strcpy like the original; the step loop still lacks the original's separate D_00137708 pointer copy and fn register, so later callee-saved registers differ */
 typedef struct McStep {
     int arg;
     int (*fn)(void *);
