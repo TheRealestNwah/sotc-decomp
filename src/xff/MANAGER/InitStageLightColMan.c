@@ -9,7 +9,7 @@ extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void ExchangeLWQuaternion(void *, void *);
 extern void *memset(void *, int, unsigned int);
 
-/* Parked: ~76 words differ (switch/branch layout and the order of the s128 copy against the float swap). */
+/* Parked: 63 words differ with -fno-strict-aliasing (75 without) (switch/branch layout and the order of the s128 copy against the float swap). */
 #ifdef NONMATCHING
 void InitStageLightColMan(s128 *q, float *col, int type)
 {

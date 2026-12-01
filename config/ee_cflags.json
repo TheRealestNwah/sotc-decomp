@@ -131,6 +131,15 @@
   "src/xff/GAMECORE/st_controltarget.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/InitStageLightColMan.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/SlideCollisionFinder4D.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/_adpcmOpenReq.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/func_001289B8.c": [
     "-fno-strict-aliasing"
   ],
