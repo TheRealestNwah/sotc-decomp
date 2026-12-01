@@ -516,5 +516,8 @@
   ],
   "src/xff/MANAGER/sheetFileUnloadCallBack.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/updateUserPathWork.c": [
+    "-fno-strict-aliasing"
   ]
 }
