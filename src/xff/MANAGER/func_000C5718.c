@@ -19,7 +19,7 @@ static inline float distSq(void *a, void *b)
 }
 
 #ifdef NONMATCHING
-/* 77 diffs: register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
+/* 73 diffs with -fno-strict-aliasing (77 without): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
 static char *func_000C5718(char **head, void *pos, char *def, int a3, int t0, int t1, int t2)
 {
     char *ret;

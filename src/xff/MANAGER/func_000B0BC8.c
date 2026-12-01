@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 24 diffs, same size. Remaining: each of the three loop guards is blez where the Original has beqz (unsigned or for-loop forms either get folded into the earlier zero check or lose the down-counting loop), and the key build loads the index and ORs before storing c->id, where the Original stores key.a first and loads filter2 into $a2. */
+/* Parked: 15 diffs with -fno-strict-aliasing (24 without), same size. Remaining: each of the three loop guards is blez where the Original has beqz (unsigned or for-loop forms either get folded into the earlier zero check or lose the down-counting loop), and the key build loads the index and ORs before storing c->id, where the Original stores key.a first and loads filter2 into $a2. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int a; int b; } Key;
