@@ -39,7 +39,7 @@ static inline void normalize3to(float *dst, float *v)
                          : : "r"(dst), "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 20 diffs with -fno-strict-aliasing (config/ee_cflags.json; 21 without), same word count. The empty volatile asm before AI_GetPosition3XYZ moves the 1.0f load into that call's argument setup (two words earlier than the Original). Remaining: the prologue float-save order, the a0 move in GetLayoutClass's delay slot instead of the 0x290 load, and the dir pointer and pos[3] store set up after the 0x134 copy. */
+#ifdef NONMATCHING /* 7 diffs with -fno-strict-aliasing (config/ee_cflags.json), same word count. As in func_000A5660, the thread lookup comes first and the 0x290 load sits between it and GetLayoutClass, which fixes the prologue float-save order and the delay slot; no barrier before AI_GetPosition3XYZ. Remaining: the dir pointer (s0 = sp+0x20) is set up after the 0x134 copy and the pos/vel lq/sq instead of right after AI_GetPosition3XYZ (a pd local, pinned or laundered, is worse). */
 static void func_000A5900(char *p_)
 {
     register char *p __asm__("$18") = p_;
@@ -52,10 +52,12 @@ static void func_000A5900(char *p_)
     char *obj;
     char *q;
 
-    obj = GetLayoutClass((int)isysGetThisSubThread());
+    {
+    void *th = isysGetThisSubThread();
     t = *(float *)(p + 0x290);
+    obj = GetLayoutClass((int)th);
+    }
     AI_GetVelocity3XYZ(vel, (float *)(p + 0x6B0), (float *)(p + 0x6C0), (float *)(p + 0x6D0), (float *)(p + 0x6E0), t);
-    __asm__ __volatile__("");
     AI_GetPosition3XYZ(pos, (float *)(p + 0x6B0), (float *)(p + 0x6C0), (float *)(p + 0x6D0), (float *)(p + 0x700), (float *)(p + 0x6E0), t);
     pos[3] = 1.0f;
     **(s128 **)(obj + 0x134) = *(s128 *)pos;
