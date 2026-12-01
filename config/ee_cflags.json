@@ -284,6 +284,15 @@
   "src/xff/KERNEL/isysJumpSubThread.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/func_000B0BC8.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000C1638.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000C5718.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/func_000FA168.c": [
     "-fno-strict-aliasing"
   ],
