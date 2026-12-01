@@ -1,4 +1,4 @@
-/* Parked: 49 words differ. Logic matches; the Original copies p0/p1/out to v1/a2/t1 before the first planeDist and keeps the projection temp pointer in a0, one word earlier than ours. */
+/* Parked: 7 words differ. Logic matches; the Original copies p0/p1 to v1/a2 ahead of the stack adjust and keeps p1 in a2 (ours: p0 stays in a2, p1 goes to t2). */
 #ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -68,16 +68,17 @@ static inline void project(float *out, float *plane, float *p)
     vecAdd(out, p, tmp);
 }
 
-static inline int planeCross(float *out, float *plane, float *p0_, float *p1_)
+int GetPlaneCrossPos(float *out_, float *plane, float *p0_, float *p1_)
 {
     float *p0 = p0_;
-    float *p1 = p1_;
+    register float *p1 asm("$7") = p1_;
+    register float *out asm("$9") = out_;
+    register float *p asm("$3");
     float d0 = planeDist(plane, p0);
     float d1 = planeDist(plane, p1);
-    float *p;
 
     if (d0 * d1 < 0.0f && d1 - d0 != 0.0f) {
-        vecLerp(out, p0, p1, d1 / (d1 - d0));
+        vecLerp(out, p0_, p1, d1 / (d1 - d0));
         return 1;
     }
     p = p0;
@@ -86,10 +87,5 @@ static inline int planeCross(float *out, float *plane, float *p0_, float *p1_)
     }
     project(out, plane, p);
     return 0;
-}
-
-int GetPlaneCrossPos(float *out, float *plane, float *p0, float *p1)
-{
-    return planeCross(out, plane, p0, p1);
 }
 #endif
