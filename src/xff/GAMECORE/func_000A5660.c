@@ -51,20 +51,21 @@ static inline void normalize3to(float *o, float *v)
                          : : "r"(o), "r"(v) : "$2", "memory");
 }
 
-#ifdef NONMATCHING /* 8 diffs: the 0.0 mtc1 into f21 is scheduled before the GetLayoutClass call instead of after the 0x290/0x740 loads; reading t/lim into locals behind an empty asm and making the zero asm take obj fixes the c.le.s/lui order (reorders, volatile/memory barriers and a 20 min permuter run did not move it). The $2 clobber on normalize3to puts the nv pointer in v1. */
+/* The thread lookup comes first, then t is read before GetLayoutClass and lim after it, as in the Original. Reading t/lim behind an empty asm and making the zero asm take obj fix the c.le.s/lui order; the $2 clobber on normalize3to puts the nv pointer in v1. */
 static void func_000A5660(char *p)
 {
     Vec4 vel, pos, dir, nv;
     float d, ang, side_f;
     float t, one, z2;
     register float zero __asm__("$f21");
-    char *obj = GetLayoutClass((int)isysGetThisSubThread());
+    char *obj;
 
     {
     float lim;
+    void *th = isysGetThisSubThread();
     t = *(float *)(p + 0x290);
+    obj = GetLayoutClass((int)th);
     lim = *(float *)(p + 0x740);
-    __asm__("" : "+f"(t), "+f"(lim));
     zero = 0.0f;
     z2 = zero;
     __asm__("" : "+f"(zero) : "r"(obj));
@@ -116,4 +117,3 @@ static void func_000A5660(char *p)
     }
     *(s128 *)(p + 0x2E0) = ZeroVector;
 }
-#endif
