@@ -4,7 +4,7 @@ extern char *GetCharacterClass(int);
 extern void *memset(void *, int, unsigned int);
 extern void ReflectIK_initWormDynamics(char *, void *, void *, void *, float);
 
-#ifdef NONMATCHING /* 63 diffs, 124 vs 127 words: n is not copied into a second register on both paths of the n<=0 branch, so the post-loop constant and div.s schedule differs */
+#ifdef NONMATCHING /* 61 diffs with -fno-strict-aliasing (63 without), 124 vs 127 words: n is not copied into a second register on both paths of the n<=0 branch, so the post-loop constant and div.s schedule differs */
 void initWormIKWork(int obj, float k)
 {
     char *w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
