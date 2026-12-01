@@ -96,7 +96,7 @@ static void func_0005D2C8(void)
     gStatUnloadHorseChara();
 }
 
-#ifdef NONMATCHING /* 6 diffs: prologue computes bp->inv from $s4 instead of the incoming $a2, and reloads cloth into $v0 instead of $v1 */
+#ifdef NONMATCHING /* 5 diffs: prologue computes bp->inv from $s4 instead of the incoming $a2, and reloads cloth into $v0 instead of $v1 */
 /* Cloth callback for the horse bridle strips: keeps each point beside the bridle frame (x limited by side, then a
    0.38-radius cylinder around the offset y/z and the xy plane), relaxes the strip toward the two geometry anchor
    points with clothmath_doubleTensionMove, and holds the last segment's length. */
@@ -105,9 +105,11 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
     float tmp[4] __attribute__((aligned(16)));
     float delta[4] __attribute__((aligned(16)));
     int i;
+    float *tbuf;
     float *inv = bp->inv;
     float *tp;
 
+    tbuf = tmp; /* taking tmp's address before the loop (permuter find) */
     for (i = 0; i < 1; i++) {
         ClothDesc *desc = cloth->desc;
         char *row = cloth->rowTab;
@@ -131,7 +133,7 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
         int isign = bp->sign;
 
         if (j != -1) {
-            tp = tmp;
+            tp = tbuf;
 
             do {
                 float off;
