@@ -23,7 +23,7 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 69 words differ. GetCollisionDBEdgeInfo's $5 pin on the collision file and a $18 pin on reference shape the head; both loops' temporaries still get different registers, and the second loop doesn't hoist reference->object/out like the Original. */
+/* Parked: 64 words differ with -fno-strict-aliasing (69 without). GetCollisionDBEdgeInfo's $5 pin on the collision file and a $18 pin on reference shape the head; both loops' temporaries still get different registers, and the second loop doesn't hoist reference->object/out like the Original. */
 int GetCollisionDBNext3(CollisionNext *out, CollisionReference *ref0)
 {
     register CollisionReference *reference __asm__("$18") = ref0;

@@ -113,6 +113,15 @@
   "src/xff/MANAGER/motrootdyn_startxzfit_common.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/GetCollisionDBNext3.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/GetGeometryPointerWithCollisionDBDataGlobalPoint.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/GetGeometryPointerWithCollisionEdgeGlobalPoint.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/initmanagerPartitionConf.c": [
     "-fno-strict-aliasing"
   ],

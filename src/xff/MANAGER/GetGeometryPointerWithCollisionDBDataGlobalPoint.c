@@ -1,4 +1,4 @@
-/* Parked: 15 diffs. Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers. The Original keeps point in $s4, e2 in $s5 (still swapped here), the vertex
+/* Parked: 13 diffs with -fno-strict-aliasing (15 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers. The Original keeps point in $s4, e2 in $s5 (still swapped here), the vertex
  * array in $s6 and e1 in $s7 (gcc 2.96 rotates them), loads the -2e-5
  * constant before storing s and t, and loads the matrix row index before
  * the matrix base. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
