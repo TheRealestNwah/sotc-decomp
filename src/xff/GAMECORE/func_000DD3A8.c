@@ -12,7 +12,7 @@ extern int is_acting_rewind_camera_dist_to_look_at(void *);
 extern float GAMEUTIL_get_interp_yaw(float, float, float);
 extern float GAMEUTIL_get_interp_pitch(float, float, float);
 
-#ifdef NONMATCHING /* 32 diffs: frame, calls and branch structure match. Remaining: $s1/$s2 hold out and co the other way round (pinning them makes it worse), two arguments are set up in a different order before the first collision call, a bnel/bnez on the collision result, and a mov.s where the Original leaves a nop. */
+#ifdef NONMATCHING /* 27 diffs: frame, calls and branch structure match. The constant 1 compared against move, a3 and the keep-check result lives in one local, and an empty do-while after the prev load shapes the schedule (permuter; 32 -> 27; neither alone helps). Remaining: $s1/$s2 hold out and co the other way round (pinning them makes it worse), two arguments are set up in a different order before the first collision call, a bnel/bnez on the collision result, and a mov.s where the Original leaves a nop. */
 #define DIST_SQ(d, a, b)     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "                          "lqc2 vf6, 0x0(%2)
 "                          "vsub.xyzw vf7, vf5, vf6
@@ -36,9 +36,11 @@ void func_000DD3A8(s128 *out, char *st0, char *co, int a3, float dt, int move, c
     float dpos;
     float dprev;
     int ok;
+    int one;
     register s128 v __asm__("$2");
 
-    if (move == 1) {
+    one = 1;
+    if (move == one) {
         if (*(int *)(st + 0x44) == 0) {
             prev = co + 0x60;
             DIST_SQ(dpos, st, pos);
@@ -54,12 +56,13 @@ void func_000DD3A8(s128 *out, char *st0, char *co, int a3, float dt, int move, c
                         v = *(s128 *)pos;
                     else
                         v = *(s128 *)prev;
+                        do { } while (0);
                 }
             } else {
                 v = *(s128 *)pos;
             }
         } else {
-            if (camera_collision_check_with_keep(res, co, out, pos, cam, 0) == 1)
+            if (camera_collision_check_with_keep(res, co, out, pos, cam, 0) == one)
                 v = *(s128 *)res;
             else
                 v = *(s128 *)pos;
@@ -67,7 +70,7 @@ void func_000DD3A8(s128 *out, char *st0, char *co, int a3, float dt, int move, c
         *out = v;
         update_by_cam_and_look_at_posi_mode_common_camera_data(out);
         GAMEUTIL_reset_interp_ratio_cntrl(st + 0x110);
-    } else if (a3 == 1 && is_acting_rewind_camera_dist_to_look_at(co + 0x11F0) == 0) {
+    } else if (a3 == one && is_acting_rewind_camera_dist_to_look_at(co + 0x11F0) == 0) {
         float r = GAMEUTIL_doit_interp_ratio_cntrl(st + 0x110, dt);
         if (r < 1.0f) {
             char *p = co + 0x60;
