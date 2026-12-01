@@ -1,7 +1,7 @@
 extern char *GetCharacterClass(int);
 extern void func_00081FF0(int *, int);
 
-#ifdef NONMATCHING /* 196 diffs, 196 vs 202 words: stack-arg store order and switch/branch layout (jump table RO_0017F5B0: cases 13 and 24 skip the body) */
+#ifdef NONMATCHING /* 184 diffs with -fno-strict-aliasing (196 without), 196 vs 202 words: stack-arg store order and switch/branch layout (jump table RO_0017F5B0: cases 13 and 24 skip the body) */
 void get_sight_on_cntrl_param_player_expression(int *p0, int *p1, int *p2, float *f3, float *f4, float *f5, float *f6,
                                                 float *f7, float *p8, float *p9, int *p10, int *p11, int *p12,
                                                 float *p13, float *p14, float *p15, float *p16, float *p17,

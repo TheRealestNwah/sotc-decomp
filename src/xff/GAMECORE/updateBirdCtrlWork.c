@@ -1,4 +1,4 @@
-/* Parked: 517 differing words, 831 of 844 words. Bird path following:
+/* Parked: 516 differing words with -fno-strict-aliasing (517 without), 831 of 844 words. Bird path following:
  * orientation from Euler angles, passage targets, line-distance steering
  * toward the next passage point with func_001010F8, the FlapWing script and
  * layout attainment. Branch layout follows the Original's: the x40 test,

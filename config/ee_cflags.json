@@ -185,6 +185,15 @@
   "src/xff/GAMECORE/playerlifebar_script.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/get_sight_on_cntrl_param_player_expression.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_00101B58.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/updateBirdCtrlWork.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/GAMECORE/nico_SmallKiteAdvertiseStart.c": [
     "-fno-strict-aliasing"
   ],
