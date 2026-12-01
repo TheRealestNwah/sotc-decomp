@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* 4 diffs with -fno-strict-aliasing (config/ee_cflags.json; 18 without), same length (97 words). Ground-probe ray (func_000A0058 + func_000A0198 tail): updates w+0x7A0 and returns whether the actor is above ground. The ray result must be its own local after L, and the ClipCollisionDirectCallBack/plane check must go through an inline helper, or gcc caches the sp+0x50 address in a saved register (0xD0 frame). Remaining: gcc moves the to.y load above the from/to quadword stores (float vs TImode aliasing) and loads w->0x20 earlier, and tests the plane with bc1f instead of bc1fl. */
+/* Ground-probe ray (func_000A0058 + func_000A0198 tail): updates w+0x7A0 and returns whether the actor is above ground. The ray result must be its own local after L, and the ClipCollisionDirectCallBack/plane check must go through an inline helper, or gcc caches the sp+0x50 address in a saved register (0xD0 frame). The plane y is pinned to $f1 so the 0.7071 constant takes $f0, and the helper returns early so the plane test is bc1fl. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct { char pad[0x40]; s128 pos; } Geo;
@@ -17,16 +16,15 @@ extern char gcGlobalVar[];
 
 static inline int probe(Geo *g, void *from, void *to, s128 *res)
 {
-    int hit;
     if (ClipCollisionDirectCallBack(g, from, to, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)) {
-        if (0.70710665f < GetCollisionDBPlane(GetGeometryPointerCollisionDB(g))[1]) {
-            hit = 1;
+        float *pl = GetCollisionDBPlane(GetGeometryPointerCollisionDB(g));
+        register float y __asm__("$f1") = pl[1];
+        if (0.70710665f < y) {
             *res = g->pos;
-        } else
-            hit = 0;
-    } else
-        hit = 0;
-    return hit;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int func_000A0058(char *w)
@@ -67,4 +65,3 @@ static int func_000A0058(char *w)
         return 1;
     }
 }
-#endif
