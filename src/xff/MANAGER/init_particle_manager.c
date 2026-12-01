@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 6 diffs: pinning the pool pointer to $s0 gives the Original's malloc-call setup and append loop. Left: the scheduler interleaves the three timer resets differently (other store orders score 9 or more). */
 typedef union GWork {
     struct {
         char pad0[0xA8];
@@ -96,4 +95,3 @@ void init_particle_manager(void)
     resetTimer(&B_001499E8);
     func_000C5608();
 }
-#endif
