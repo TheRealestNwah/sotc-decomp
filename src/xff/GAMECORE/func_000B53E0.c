@@ -20,7 +20,7 @@ typedef struct {
 
 extern float RO_001800A0;
 
-#ifdef NONMATCHING /* 52 diffs, same size (was 75): Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: register numbering (the Original has c in t2 and list in t1, and the loop temporaries in the reverse order); declaration order does not move it. */
+#ifdef NONMATCHING /* 45 diffs with -fno-strict-aliasing (52 without, 75 before that), same size: Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: register numbering (the Original has c in t2 and list in t1, and the loop temporaries in the reverse order); declaration order does not move it. */
 static void func_000B53E0(char *c, int a1, int a2)
 {
     List *list = (List *)(c + 0x244);

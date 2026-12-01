@@ -24,7 +24,7 @@ extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int);
 extern char *GetCharacterClass(int);
 extern void func_00038238(void *, int, void *, void *, void *, int);
 
-#ifdef NONMATCHING /* 16 diffs, same size. func_00038238 takes a sixth argument (as in the
+#ifdef NONMATCHING /* 11 diffs with -fno-strict-aliasing (16 without), same size. func_00038238 takes a sixth argument (as in the
  * AimPositionXZ variants): the Original's andi t1, t1, 1 is that argument, noHit & 1, computed
  * before the dld lookup with noHit pinned to $t1 so combine keeps the mask. The entry t0 = 1 is
  * kept by an empty volatile asm reading the pinned si. An empty asm using s after noHit = 0 keeps

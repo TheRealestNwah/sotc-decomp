@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 48 diffs, 2 words short (130 vs 132). Draft from the asm; callee prototypes are guesses. State machine on w[0] (0 idle, 1 active, 2 releasing) with timers w[1], w[2]; when ctx+0x1838 == 1 it instead initialises two interp-ratio sub-objects (w+3 and w+0x14: zeros, -1.0f, 1.4835299f, -1.4835299f, flags 1) and calls func_000E1620 on each. The empty asm at the end of the init branch keeps its epilogue shared, as in the Original; the chained wf[1] = (wf[2] = 0.0f) came from the permuter. Remaining: register allocation and block order in the state code. */
+/* 46 diffs with -fno-strict-aliasing (48 without), 2 words short (130 vs 132). Draft from the asm; callee prototypes are guesses. State machine on w[0] (0 idle, 1 active, 2 releasing) with timers w[1], w[2]; when ctx+0x1838 == 1 it instead initialises two interp-ratio sub-objects (w+3 and w+0x14: zeros, -1.0f, 1.4835299f, -1.4835299f, flags 1) and calls func_000E1620 on each. The empty asm at the end of the init branch keeps its epilogue shared, as in the Original; the chained wf[1] = (wf[2] = 0.0f) came from the permuter. Remaining: register allocation and block order in the state code. */
 extern void GAMEUTIL_constructor_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(void *, int);
 extern void func_000E1620(void *);

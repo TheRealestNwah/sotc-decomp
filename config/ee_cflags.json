@@ -41,6 +41,15 @@
   "src/xff/GAMECORE/func_000D0878.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/GAMECORE/nico_IK_footPosCalc.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_000B53E0.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/CAM_doit_view_cut_avoid_cntrl.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/SetDemoMotionOrientInfo.c": [
     "-fno-strict-aliasing"
   ],
