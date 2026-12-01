@@ -45,6 +45,7 @@ int GetStageContext(StageContext *);
 
 
 /* These alias and volatile views are matching aids; types remain provisional. */
+/* 22 diffs: the integer grid width pinned to $4 (sweep) and the 2-byte name half loaded before its third byte (permuter). Remaining: register numbering in the width/depth divides and the part-flag branch shape. */
 #ifdef NONMATCHING
 int GetStageContext(StageContext *arg0)
 {
@@ -62,15 +63,15 @@ int GetStageContext(StageContext *arg0)
     int temp_a3_2;
     int temp_f0;
     int temp_f1;
-    int temp_f1_2;
+    register int temp_f1_2 asm("$4");
     int temp_f1_3;
     int temp_lo;
     int temp_lo_2;
     int var_t3;
     int var_v0;
 
-    name2 = RO_0017CE20[2];
     name0 = *(unsigned short *)RO_0017CE20;
+    name2 = RO_0017CE20[2];
     arg0->name[2] = name2;
     *(unsigned short *)arg0 = name0;
     arg0->center.packed = ZeroPoint.packed;
