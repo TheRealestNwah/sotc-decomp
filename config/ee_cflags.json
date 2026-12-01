@@ -312,6 +312,15 @@
   "src/xff/KERNEL/func_00016380.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/get_temp_parameter_motion_ik_base.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/initScriptSpriteObj.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/ptclmanBuildEnvPacket.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/KERNEL/func_00023DD0.c": [
     "--asm-fill-delay-slots"
   ],
