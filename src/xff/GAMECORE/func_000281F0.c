@@ -33,7 +33,9 @@ static inline int dldField(unsigned int *reference, int off)
     return 0;
 }
 
-#ifdef NONMATCHING /* 25 diffs, same word count: register numbering only. The Original keeps the record iterator in $t0 and the D_0017A874 column load in $a1, where ours uses $a3 and $a0. */
+#ifdef NONMATCHING /* 3 diffs, same word count: the copies of key, 0xC and D_0017A874 and the skipHeader helper give the Original's registers. Remaining: the final return 0 sits in the jr delay slot where the Original puts it before jr, which also moves the it == 0 branch target by one word */
+static inline char *skipHeader(char *p) { return p + 8; }
+
 static int func_000281F0(int key, unsigned int *ref)
 {
     unsigned int *it;
@@ -42,14 +44,19 @@ static int func_000281F0(int key, unsigned int *ref)
     char *want;
     unsigned int *entry;
     int idx;
+    int off;
+    int col;
 
     { register unsigned int *r __asm__("$2") = (unsigned int *)dldField(ref, 0x10); it = r; }
     if (it == 0)
         return 0;
-    n = dldField(ref, 0xC);
-    { char *row = (char *)D_0017A86C + ((key >> 5) & 0x3FF) * 0x9C; entry = (unsigned int *)(D_0017A874 * 4 + row + 8); }
+    off = 0xC;
+    n = dldField(ref, off);
+    idx = key;
+    col = D_0017A874;
+    { char *row = (char *)D_0017A86C + ((idx >> 5) & 0x3FF) * 0x9C; entry = (unsigned int *)skipHeader(col * 4 + row); }
     base = resourceData(entry);
-    idx = (key << 27) >> 27;
+    idx = (idx << 27) >> 27;
     want = base + idx * 0x3C;
     i = n - 1;
     if (n != 0) {
