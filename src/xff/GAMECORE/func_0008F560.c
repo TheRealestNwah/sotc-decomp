@@ -1,4 +1,4 @@
-/* Parked: 30 differing words, same size (was 59). c/d/p/arg0 are pinned to $f28/$f27/$s0/$s1 for the callee-saved assignment.
+/* Parked: 29 differing words, same size (was 59; reading v[1] through a pointer for the last call saves one). c/d/p/arg0 are pinned to $f28/$f27/$s0/$s1 for the callee-saved assignment.
    The pre-pow ratio is its own local (r0), and the interp call is split into two calls per sign of a (the Original sets $f12 in each branch).
    Remaining: the prologue schedule (the v[1]/v[0] stores from $f13/$f12, the hoisted 0.0f into $f1, f1/f2 numbering of rd/nd)
    and the final call's $f13 move, which comes after $f14/$f15 in the Original.
@@ -47,6 +47,6 @@ void func_0008F560(int arg0, float a, float b, float c, float d)
     } else
         *p = a;
     v[1] = b;
-    func_0008E918(ar, v[0], v[1], cc, dd);
+    { float *nv2 = &v[1]; func_0008E918(ar, v[0], *nv2, cc, dd); }
 }
 #endif
