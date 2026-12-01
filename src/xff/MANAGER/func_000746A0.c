@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* 6 diffs with -fno-strict-aliasing (7 without), same length (127 words). Allocates a 0x290 block into lc+0x144 and a double-buffered model matrix area (2 x size, size = ((n << 2) + (n >> 6)) * 16 + 0x20), links the two 0x110-byte entries, calls modelSetMatrixTransTag for each, then modelInitDispModelClass and wires the shadow (p[4]) or clears it. The entry and shadow stores are char * so they alias the lc+0x144 reloads like the Original's, and both loops share one counter. Remaining: the Original bumps D_00136BE0 before loading lc+0x144 for the 0x262 store, and its if-branch reloads lc+0x144 at the join (b +5 vs our +6). */
+/* Allocates a 0x290 block into lc+0x144 and a double-buffered model matrix area (2 x size, size = ((n << 2) + (n >> 6)) * 16 + 0x20), links the two 0x110-byte entries, calls modelSetMatrixTransTag for each, then modelInitDispModelClass and wires the shadow (p[4]) or clears it. The entry and shadow stores are char * so they alias the lc+0x144 reloads like the Original's, and both loops share one counter, which also takes the D_00136BE0 post-increment before the 0x262 store. */
 extern char *GetScriptLayoutClass(void *);
 extern void *dynamic_cast_to_camera_obj(void *);
 extern char *get_camera_obj_layout_class(void *);
@@ -32,7 +31,7 @@ extern void modelInitDispModelClass(void *, char *, int *, int, int);
 extern float GetShadowLength(int);
 extern unsigned short D_00136BE0;
 
-void func_000746A0(unsigned char *o, int *p)
+static void func_000746A0(unsigned char *o, int *p)
 {
     char *lc = layoutClass(o);
     void *mem = *(void **)o;
@@ -54,7 +53,8 @@ void func_000746A0(unsigned char *o, int *p)
     s3 = p[1];
     size = ((s3 << 2) + (s3 >> 6)) * 16 + 0x20;
     m = iosMallocAlign(mem, size * 2, 0x10);
-    *(unsigned short *)(*(char **)(lc + 0x144) + 0x262) = D_00136BE0++;
+    i = D_00136BE0++;
+    *(unsigned short *)(*(char **)(lc + 0x144) + 0x262) = i;
     for (i = 0; i <= 1; i++) {
         *(char **)(*(char **)(lc + 0x144) + i * 0x110 + 0x110) = m;
         m += size;
@@ -76,4 +76,3 @@ void func_000746A0(unsigned char *o, int *p)
     }
     *(float *)(*(char **)(lc + 0x144) + 0x28C) = 1.0f;
 }
-#endif
