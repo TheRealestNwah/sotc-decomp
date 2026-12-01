@@ -25,6 +25,7 @@ import bisect
 import io
 import re
 import sys
+import threading
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -148,9 +149,20 @@ def open_module(module: str, iso_dir: Path = ROOT / "iso") -> ELFFile:
     return ELFFile(io.BytesIO(to_elf(parse(xff.read_bytes()))))
 
 
+# An ELFFile reads from one shared stream, so threads that score candidates
+# against the same Original (sweep.py -j2 and up) must not read it at once
+# (issue #4344).
+_ELF_LOCK = threading.RLock()
+
+
 def _text_functions(elf: ELFFile) -> list[tuple[int, int, str]]:
     """(start, size, name) of each named function in .text, in address order.
     A symbol without a size runs up to the next one (or the section end)."""
+    with _ELF_LOCK:
+        return _read_text_functions(elf)
+
+
+def _read_text_functions(elf: ELFFile) -> list[tuple[int, int, str]]:
     text_index = elf.get_section_index(".text")
     size_of_text = elf.get_section_by_name(".text")["sh_size"]
     symbols = sorted(
@@ -172,10 +184,11 @@ _TEXT: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 def _text(elf: ELFFile) -> tuple[bytes, list[tuple[int, Reloc]]]:
     """The object's .text bytes and relocations sorted by offset, read once
     per object (a Game module has tens of thousands of relocations)."""
-    if elf not in _TEXT:
-        data = elf.get_section_by_name(".text").data()
-        _TEXT[elf] = (data, sorted(read_relocs(elf, ".text").items()))
-    return _TEXT[elf]
+    with _ELF_LOCK:
+        if elf not in _TEXT:
+            data = elf.get_section_by_name(".text").data()
+            _TEXT[elf] = (data, sorted(read_relocs(elf, ".text").items()))
+        return _TEXT[elf]
 
 
 def _cut(elf: ELFFile, start: int, size: int) -> Function:
