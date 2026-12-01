@@ -96,12 +96,12 @@ static inline SegDef *getSym(int *p)
     return s;
 }
 
-/* 7 diffs: table pointer copy is scheduled after the skip test instead of before it */
-#ifdef NONMATCHING
+/* The table pointer copy (tbl) taken after the skip test gets the Original's scheduling. */
 static void func_000E2CC8(Mod *mod, int idx)
 {
     Sheet *table[0x400];
     Sheet *first;
+    Sheet **tbl;
     ModInfo *info = mod->info;
     char *base = mod->base + info->stride * idx;
     int res[info->count];
@@ -123,10 +123,11 @@ static void func_000E2CC8(Mod *mod, int idx)
 
             if (((e->flags >> 10) & 1) || (((e->flags >> 11) & 0xF) != 0 && ((e->flags >> 11) & 0xF) != sheetFsLanguageCode))
                 skip = 1;
+            tbl = table;
             if (skip)
                 r = -3;
             else
-                r = addSeg(s, table, &first);
+                r = addSeg(s, tbl, &first);
             if (r == 1)
                 addInit(first);
             res[i] = r;
@@ -141,4 +142,3 @@ static void func_000E2CC8(Mod *mod, int idx)
             func_000E2A40(s, 0, table);
     }
 }
-#endif
