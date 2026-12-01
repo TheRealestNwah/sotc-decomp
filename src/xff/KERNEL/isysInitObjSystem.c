@@ -1,7 +1,7 @@
 #ifdef NONMATCHING
-/* Parked: 7 words differ (instruction scheduling only: the memset size
+/* Parked: 6 words differ (instruction scheduling only: the memset size
  * and the loop-invariant 0xAAAB constant are loaded later than in the
- * Original) */
+ * Original; a count-down loop gives 7) */
 typedef struct {
     char pad0[0xE];
     short next;
@@ -35,7 +35,7 @@ void isysInitObjSystem(void)
     off = 0;
     nb = first + sizeof(ObjSlot);
     d = nb - base;
-    for (n = 0x36AE; n >= 0; n--) {
+    for (n = 0; n < 0x36AF; n++) {
         ObjSlot *nx = (ObjSlot *)(off + (int)nb);
         ObjSlot *p = (ObjSlot *)(off + (int)base);
         if (nx)
