@@ -1,11 +1,10 @@
-/* func_000461E8: Parked attempt, 7 diffs with -fno-strict-aliasing (config/ee_cflags.json; 9 without), same size.
- * The Original loads o->0x358 into $f20 before the first GetLayoutClass call;
- * ours schedules it into the call's delay slot.
- * AI_GetAccelC3XYZ's 6th argument ($t1) is set first in the Original, and the
- * B3 call reuses $s2 for w+0x40 where ours recomputes it.
+/* func_000461E8: Parked attempt, 6 diffs with -fno-strict-aliasing (config/ee_cflags.json), same size.
+ * AI_GetAccelC3XYZ's 6th argument ($t1) is set first in the Original; ours
+ * sets it last, as w+0x40+0x30 from $s2 instead of copying $s6.
  * new_var (from the permuter) breaks the w+0x40 CSE so $s2/$s3 match;
- * new_var2 and the do/while (0) block (also from the permuter) fix the
- * o+0xD0 and 0xA0 store order and the B3 call's $t1.
+ * passing w + new_var to the B3 call too makes it reuse $s2 like the
+ * Original. The do/while (0) block (also from the permuter) fixes the
+ * o+0xD0 and 0xA0 store order.
  * The (Vec4 *)->q store lets it alias the float loads that follow.
  */
 #ifdef NONMATCHING
@@ -124,7 +123,6 @@ static void func_000461E8(char *o, char *w)
 {
     Vec4 dir;
     int new_var;
-    int new_var2;
     Vec4 t;
     Vec4 a;
     Vec4 b;
@@ -171,10 +169,9 @@ static void func_000461E8(char *o, char *w)
         F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
         if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
             F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
-        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + 0x70, F(w, 0xA0));
-        new_var2 = 0x20;
+        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + new_var + 0x30, F(w, 0xA0));
         AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-        AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + new_var2, F(w, 0xA0));
+        AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
     } while (0);
 }
 #endif
