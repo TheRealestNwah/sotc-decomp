@@ -1,13 +1,12 @@
-/* Parked draft: main script loop of the tail of a boss (gextail). Per frame: finds the geometry
+/* Main script loop of the tail of a boss (gextail). Per frame: finds the geometry
    under the layout, resets the script control and advances a small state machine at +0x24/+0x28
    (1: wait for the owner's sub-object to be armed, then 2; 2: until the tail-death control mode or
    func_000B4690 reports done, then 3), runs func_000B48A8, and by state keeps the tail points
    (+0x50/+0x60/+0x70) in sync with the layout (state 1 also forwards bow/sound-bow damage to the
    owner). When the layout falls below y = -1000 it disables layout access and idles forever.
-   2 diffs left: the Original copies +0x28 to +0x24 through $v1 where gcc picks $v0 (pinning $v1 fixes
-   it but swaps the float registers of the y check). The barrier between the two +0x13C copies forces
-   the Original's reload, and the asm in isArmed keeps its branch-shaped 1/0 result. */
-#ifdef NONMATCHING
+   The +0x28 to +0x24 copy is pinned to $v1 and the y check's operands to $f0/$f1 as in the
+   Original. The barrier between the two +0x13C copies forces the Original's reload, and the asm
+   in isArmed keeps its branch-shaped 1/0 result. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern int ControlMode_GEX_TAIL_DEATH;
@@ -117,15 +116,18 @@ static void func_000B4A80(char *p)
             break;
         }
         AI_OptFloatFrameSample(self, frame);
-        *(int *)(p + 0x24) = *(int *)(p + 0x28);
+        { register int c __asm__("$3") = *(int *)(p + 0x28); *(int *)(p + 0x24) = c; }
         t = isysGetThisSubThread();
-        if (!(*(float *)(*(char **)(GetLayoutClass(t) + 0x134) + 4) < -1000.0f)) {
+        {
+        register float y __asm__("$f0") = *(float *)(*(char **)(GetLayoutClass(t) + 0x134) + 4);
+        register float k __asm__("$f1") = -1000.0f;
+        if (!(y < k)) {
             scrRunM(1);
             continue;
+        }
         }
         SetLayoutObjAccessSwitch(t, 0);
         for (;;)
             scrRunM(1);
     }
 }
-#endif
