@@ -123,7 +123,8 @@ static inline void basePos(Vec4 *out, void *motion, Vec4 *pos, Vec4 *quat, char 
     applyPoint(out);
 }
 
-/* 15 differing words: out and the hoisted scale pointer swap s2 and s3 (and the loop tail order follows). */
+/* 12 differing words: out and the hoisted scale pointer swap s2 and s3. The empty asm after
+ * the call keeps the loop tail order of the Original. */
 static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
 {
     void *motion = *(void **)(cls + 0x2E8);
@@ -131,6 +132,7 @@ static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
     while (count--) {
         basePos(out, motion, (Vec4 *)(cls + 0x40), (Vec4 *)IdentityQuaternion, cls,
                 GetSkeletonFocusNode((char *)resourceData(&list->ref) + 4) & 0xFFFEFFFF);
+        __asm__ volatile("");
         out++;
         list++;
     }
