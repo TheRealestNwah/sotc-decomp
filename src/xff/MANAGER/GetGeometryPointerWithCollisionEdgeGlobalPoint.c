@@ -1,4 +1,4 @@
-/* Parked: 164 diffs. Word count close (194 vs 197); original keeps &pts in s3, &ends in s7 and arg in fp (register rotation). */
+/* Parked: 161 diffs with -fno-strict-aliasing (164 without). Word count close (194 vs 197); original keeps &pts in s3, &ends in s7 and arg in fp (register rotation). */
 #ifdef NONMATCHING
 extern char *GetLayoutClass();
 extern void func_000999E0(float **, int, char *, int, int);
