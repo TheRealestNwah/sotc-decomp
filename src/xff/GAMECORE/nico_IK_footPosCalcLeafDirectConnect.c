@@ -24,7 +24,7 @@ extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int);
 extern char *GetCharacterClass(int);
 extern void func_00038238(void *, int, void *, void *, void *, int);
 
-#ifdef NONMATCHING /* 11 diffs with -fno-strict-aliasing (config/ee_cflags.json; 16 without), same size and same fixes as nico_IK_footPosCalc (tail call passes 1, empty asm using s after noHit = 0 so 1.0f lands in $f1); the remaining differences are the same scheduling ones. */
+#ifdef NONMATCHING /* 10 diffs with -fno-strict-aliasing (config/ee_cflags.json; 15 without), same size and same fixes as nico_IK_footPosCalc (tail call passes 1, empty asm using s after noHit = 0 so 1.0f lands in $f1). From a 30 min permuter run: do { } while (0) around the PinAttackIK lookup, the tmp copy before that empty asm, and fl = 1; fl = noHit & fl. The remaining differences are scheduling. */
 void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
 {
     float qv[4] __attribute__((aligned(16)));
@@ -51,9 +51,11 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
     tp = tmp;
     chr = GetCharacterClass(obj);
     ik = (PinAttackIK *)z;
-    if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
-        *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
-        ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
+    do {
+        if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
+            *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
+            ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
+    } while (0);
     noHit = 1;
     if (ik != (PinAttackIK *)z) {
         float *pt = &ik->time;
@@ -75,8 +77,8 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
                                      : : "r"(&ik->pos), "r"(tp), "r"(si) : "memory");
                 ik->pos.f[3] = 1.0f;
                 noHit = 0;
-                __asm__("" : : "f"(s));
                 *(s128 *)tmp = ik->pos.q;
+                __asm__("" : : "f"(s));
             }
         }
         if (noHit) {
@@ -86,7 +88,8 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
             ik->weight = -1.0f;
         }
     }
-    fl = noHit & 1;
+    fl = 1;
+    fl = noHit & fl;
     ref = f->ref;
     enc = *ref;
     off = enc & 0x3FFFF;
