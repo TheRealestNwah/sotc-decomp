@@ -15,11 +15,12 @@ extern float get_interp_ratio_game_camera_param_manager(void *);
 extern float get_interp_time_game_camera_param_manager(void *);
 extern int is_reset_or_lws_movie_or_cutout_game_camera(int);
 
-#ifdef NONMATCHING /* 17 diffs, same size: written without register pins, so gcc's PRE re-materializes m+0x10 and m+0xCB8 in the else branch like the Original; func_000EED00 is declared with its float arguments interleaved (inv after the first pointer, r after sel), which reproduces the Original's argument setup order. Remaining: the hoisted m+0x10/m+0xCB8 land in $s4/$s3 instead of $s2/$s4 (sel in $s2 instead of $s3), cp is computed before the sp0 reload instead of after it, and the sp0 compare/store and the *(m+0x10) test go through cp and m instead of m+0x664 and the hoisted m+0x10 */
+#ifdef NONMATCHING /* 1 diff, same size: no register pins, so gcc's PRE re-materializes m+0x10 and m+0xCB8 in the else branch like the Original; func_000EED00 is declared with its float arguments interleaved (inv after the first pointer, r after sel) to get the Original's argument setup order. The `off` copy of 0x664 in the sp0 compare and the `m - -0x10` spelling of the test fix the saved-register assignment. Remaining: the sp0 store goes through m+0x664 instead of cp ($s0) */
 void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
 {
     int sp0;
     float r;
+    int off;
     float inv;
     int *sel;
     int *cp;
@@ -28,8 +29,9 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     func_000F2970(m + 0x130C, &sp0, a1);
     func_000F27A0(m, *(char **)(m + 0x664), (char *)sp0, (char *)a2, a3, dt);
     cp = (int *)(m + 0x664);
+    off = 0x664;
     sel = cp;
-    if (sp0 != *(int *)(m + 0x664)) {
+    if (sp0 != *(int *)(m + off)) {
         func_000ED678((int *)(m + 0x10), (int *)(m + 0xCB8));
         *(int *)m = 1;
         *(int *)(m + 0x664) = sp0;
@@ -46,7 +48,7 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     }
     r = get_interp_ratio_game_camera_param_manager(m);
     inv = 1.0f - r;
-    if (*(int *)(m + 0x10) != 0) sel = (int *)(m + 0x10);
+    if (*(int *)(m - -0x10) != 0) sel = (int *)(m + 0x10);
     func_000ED678((int *)(m + 0xCB8), cp);
     func_000EED00((int *)(m + 0xCB8), inv, sel, r, cp, func_000F2700(cp, sel), a3);
     func_000F29C0(m);
