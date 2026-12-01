@@ -381,5 +381,8 @@
   ],
   "src/xff/MANAGER/init_particle_manager.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/sheetFileUnloadCallBack.c": [
+    "-fno-strict-aliasing"
   ]
 }
