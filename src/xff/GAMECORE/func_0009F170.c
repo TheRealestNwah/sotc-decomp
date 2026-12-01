@@ -1,7 +1,10 @@
 /* Decides whether a creature is out of reach, by its state, height and distance thresholds. */
 #ifdef NONMATCHING
-/* Parked attempt: 4 differing words (bne/bnel at 0xC, $f2/$f0 for scale588,
- * bc1fl/bc1f at 0x58). Permuter 25 min found nothing better. */
+/* Parked attempt: 2 differing words (bne/bnel at 0xC, bc1fl/bc1f at 0x58).
+ * Pinning range218 to $f1 and scale588 to $f2 fixes the multiply's registers.
+ * Restructuring the type 8/6 paths (else-if, switch, shared default tail) is
+ * far worse. The permuter (30 min) found `q = p; return q[1] < limit;` for the
+ * tail, which fixes the bne but moves q to $v1 (4 diffs). */
 static inline float distXYZ(const float *a, const float *b)
 {
     float d;
@@ -63,7 +66,9 @@ static int func_0009F170(Creature *c)
         goto compare;
     }
     if (c->type == 6) {
-        limit = c->range218 * c->scale588;
+        register float r __asm__("$f1") = c->range218;
+        register float s __asm__("$f2") = c->scale588;
+        limit = r * s;
         q = c->param;
     compare:
         if (q[1] < limit) return 1;
