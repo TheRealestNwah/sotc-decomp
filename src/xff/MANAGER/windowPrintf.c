@@ -1,7 +1,8 @@
-/* Parked: 10 diffs (permuter found no improvement after 30 min).
- * Remaining: x and y are held in swapped callee-saved FP registers
- * ($f21/$f22), and the two va_list spills (sd $t0/$t1) are scheduled
- * after the 0x1B8 bit test instead of between its shifts.
+/* Parked: 7 diffs. Masking the 0x1B8 word to 32 bits before the bit
+ * test schedules the two va_list spills (sd $t0/$t1) like the Original,
+ * but loads the word with lwu where the Original uses ld.
+ * Remaining: that lwu, and x and y are held in swapped callee-saved FP
+ * registers ($f21/$f22).
  */
 #ifdef NONMATCHING
 typedef char *va_list;
@@ -26,7 +27,7 @@ void windowPrintf(char *w, const char *fmt, float x, float y, ...)
     int saved;
     unsigned int *col;
 
-    if (((int)((*(long *)(w + 0x1B8) << 30) >> 32) & 1) == 0)
+    if (((int)(((*(long *)(w + 0x1B8) & 0xFFFFFFFFu) << 30) >> 32) & 1) == 0)
         fade = D_00139B68[D_00139BC0];
     else
         fade = 1.0f;
