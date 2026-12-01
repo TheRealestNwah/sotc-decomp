@@ -17,10 +17,10 @@ extern const char RO_0017C638[];
 extern const char RO_0017C648[];
 
 #ifdef NONMATCHING
-/* Parked: 10 words differ, all scheduling: the Original moves the 1.0f copy and a2 = 0 in the first
-   iosInitKPrintfContext setup in the other order, and orders the color constant, the hit test and the
-   kprintfContext arguments a little differently in the selected-entry display. The hit flag goes through an
-   empty asm so gcc materialises it with xor/sltiu before the branch, like the Original (43 words without it). */
+/* Parked: 4 words differ, all scheduling: the Original moves the 1.0f copy and a2 = 0 in the first
+   iosInitKPrintfContext setup in the other order, and sets a1 = 0 before a0 = ctx for the selected-entry
+   iosSetKPrintfColorContext. The hit flag is computed before GetLayoutClass and goes through an empty asm,
+   so gcc materialises it with xor/sltiu before the branch like the Original (43 words without it). */
 static inline void disp3(char *ctx, int i, int sel, LayoutClass *cls)
 {
     if (i == sel) {
@@ -79,7 +79,7 @@ static void *func_00004F78(void)
     ob2 = 0;
     for (lk2 = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
         ob2 = *lk2;
-        { int d = D_00179A54; int h; cls = GetLayoutClass(ob2); h = count == d; __asm__("" : "+r"(h)); disp(ctx, h, cls); }
+        { int d = D_00179A54; int h; h = count == d; cls = GetLayoutClass(ob2); __asm__("" : "+r"(h)); disp(ctx, h, cls); }
         if (count == D_00179A54) {
             sel = ob2;
         }
