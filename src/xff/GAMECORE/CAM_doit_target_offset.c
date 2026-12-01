@@ -1,10 +1,12 @@
-/* Parked: 87 words off. Updates the camera target offset. Resets it when the camera is in reset/
+/* Parked: 58 words off. Updates the camera target offset. Resets it when the camera is in reset/
    movie/cutout, builds the camera rotation about cam+0xC0 by the roll at +0x1C0, derives a forward
    vector (YUnitVector x up, normalised) and a side vector (up x forward), rotates both, then eases
-   the offset at ctl+0x80 with func_000DDAC0/DDD40/E19E0 using a distance ratio. Arguments, frame
-   and code shape match the Original; the remaining diffs are callee-saved register numbering
-   (Original: s2 cam, s3 ctl, s4 up, s5 a2, s6 forced, s7 cam+0xA0) and the matrix address, which
-   the Original rematerializes while keeping &outA in s1. */
+   the offset at ctl+0x80 with func_000DDAC0/DDD40/E19E0 using a distance ratio. Only `up` goes
+   through the asm barrier; with `sub` in it too (87 diffs) the registers shift by one. Without it,
+   gcc folds sub + 0x20 into up, so the Original's separate s7 = cam+0xA0 (and t4 = s7+0x20) is
+   missing. Remaining: callee-saved numbering (Original: s2 cam, s3 ctl, s4 up, s5 a2, s6 forced,
+   s7 cam+0xA0), and the matrix address, which the Original rematerializes while keeping &outA in
+   s1. Pins on the parameters spill (130); permuter (-j2, 30 min) best rescored 81. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -60,7 +62,7 @@ void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
     Vec4 *up = (Vec4 *)(cam + 0xC0);
     int forced = 0;
     int r;
-    __asm__("" : "+r"(sub), "+r"(up));
+    __asm__("" : "+r"(up));
     r = is_reset_or_lws_movie_or_cutout_game_camera(a2);
 
     if (r == 1) {
