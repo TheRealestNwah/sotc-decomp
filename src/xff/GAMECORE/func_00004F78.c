@@ -17,9 +17,9 @@ extern const char RO_0017C638[];
 extern const char RO_0017C648[];
 
 #ifdef NONMATCHING
-/* Parked: 4 words differ, all scheduling: the Original moves the 1.0f copy and a2 = 0 in the first
-   iosInitKPrintfContext setup in the other order, and sets a1 = 0 before a0 = ctx for the selected-entry
-   iosSetKPrintfColorContext. The hit flag is computed before GetLayoutClass and goes through an empty asm,
+/* Parked: 2 words differ, scheduling only: the Original sets a1 = 0 before a0 = ctx for the selected-entry
+   iosSetKPrintfColorContext. The first iosInitKPrintfContext goes through a cast prototype with the second int
+   last (EABI assigns int and float registers separately) so a2 = 0 is set before the 1.0f copy, as in the Original. The hit flag is computed before GetLayoutClass and goes through an empty asm,
    so gcc materialises it with xor/sltiu before the branch like the Original (43 words without it). */
 static inline void disp3(char *ctx, int i, int sel, LayoutClass *cls)
 {
@@ -61,7 +61,7 @@ static void *func_00004F78(void)
     void **lk2;
 
     if (*GetGlDebugSw() != 0) {
-        iosInitKPrintfContext(ctx, 0, 0, 100.0f, -120.0f, 1.0f, 0.5f, 0.0f, 1.0f);
+        ((void(*)(void *, int, float, float, float, float, float, float, int))iosInitKPrintfContext)(ctx, 0, 100.0f, -120.0f, 1.0f, 0.5f, 0.0f, 1.0f, 0);
         kprintfContext(ctx, RO_0017C648);
     }
     obj = 0;
