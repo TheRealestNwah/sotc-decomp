@@ -1,5 +1,3 @@
-#ifdef NONMATCHING
-/* Parked attempt: 17 diffs (h 0xC word register a1 vs a2, q/r copy store order). */
 typedef struct Hdr {
     unsigned int size : 24;
     unsigned int p0 : 8;
@@ -26,7 +24,7 @@ extern unsigned char rootPtn[];
 extern int D_00040640[];
 extern void func_00002050(void *);
 
-void *func_000024E0(char *ptr, char *p, int n)
+static void *func_000024E0(char *ptr, char *p, int n)
 {
     Hdr *h = ((Hdr **)ptr)[-1];
     int keep;
@@ -106,4 +104,3 @@ void *func_000024E0(char *ptr, char *p, int n)
     }
     return ret;
 }
-#endif
