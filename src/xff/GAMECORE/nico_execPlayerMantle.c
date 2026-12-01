@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 9 diffs, same length (125 words); several of the 9 are only relocation addends. Sibling of nico_execPlayerFringe (same getClothDynamics call shape, but with a per-index cloth parameter block built on the stack: index 0 -> {-0.03, -0.05, -0.08, -0.1, shorts -1, 0, -0x1000}, index 1 -> {0, -0.05, 0.14, 0.12, shorts 1, -0x800, 0xC00}). GetCharacterClass takes lay[0x194], not obj. The float constants are pinned to the Original's registers ahead of the loop, which gives both their hoist order (-0.08, -0.1, -0.03, -0.05) and the first block's store order. Remaining: the Original hoists the integer constants as -0x800, 0xC00, 1 (ours: 1, 0xC00, -0x800; storing s14 before s12 keeps 0xC00 in $s7 like the Original), and the second block stores f0 before s10. Pinning the integers or setting them in locals before the loop also hoists -1 / -0x1000 (44 to 76 diffs); a switch changes the branch layout. A permuter run (2 workers, 25 min) only improved by storing 0 instead of i into s10. */
+/* 7 diffs, same length (125 words); several of the 7 are only relocation addends. Sibling of nico_execPlayerFringe (same getClothDynamics call shape, but with a per-index cloth parameter block built on the stack: index 0 -> {-0.03, -0.05, -0.08, -0.1, shorts -1, 0, -0x1000}, index 1 -> {0, -0.05, 0.14, 0.12, shorts 1, -0x800, 0xC00}). GetCharacterClass takes lay[0x194], not obj. The float constants are pinned to the Original's registers ahead of the loop, which gives both their hoist order (-0.08, -0.1, -0.03, -0.05) and the first block's store order. Remaining: the Original hoists the integer constants as -0x800, 0xC00, 1 (ours: 1, 0xC00, -0x800; storing s14 before s12 keeps 0xC00 in $s7 like the Original), and the second block stores f0 before s10. Pinning the integers or setting them in locals before the loop also hoists -1 / -0x1000 (44 to 76 diffs); a switch changes the branch layout. Writing the two global clears as one chained assignment (D_0017AEA8 = D_0017AEA0 = 0) took it from 9 to 7; a second permuter run found nothing else. */
 typedef struct {
     float f0;
     float f4;
@@ -29,8 +29,7 @@ void nico_execPlayerMantle(void *obj, int arg, float x, float y)
     ClothParam b;
 
     if (*(void **)(lay + 0x194) != 0 && (cc = GetCharacterClass(*(void **)(lay + 0x194))) != 0 && *(int *)(cc + 0x1070) != 1) {
-        D_0017AEA8 = 0;
-        D_0017AEA0 = 0;
+        D_0017AEA8 = D_0017AEA0 = 0;
     }
     i = 0;
     if (n > 0) {
