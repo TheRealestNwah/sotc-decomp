@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 12 diffs: only the return-1 branches differ (target uses bc1tl on the first early return and bc1f + b on the last test) */
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 
@@ -35,18 +34,18 @@ int setVertexPos(float *v, unsigned char *s, int mode, float sx, float sy)
     w = getDrawScreenWidth() >> 1;
     h = getDrawScreenHeight() >> 1;
     lw = (float)-w;
-    if (v[0] < lw && v[2] < lw) {
-        return 1;
-    }
+    if (v[0] < lw && v[2] < lw)
+        goto ret1;
     rw = (float)w;
-    if (rw < v[0] && rw < v[2]) {
-        return 1;
-    }
+    if (rw < v[0] && rw < v[2])
+        goto ret1;
     th = (float)-h;
-    if (v[1] < th && v[3] < th) {
+    if (v[1] < th && v[3] < th)
+        goto ret1;
+    bh = (float)h;
+    if (bh < v[1] && bh < v[3]) {
+ret1:
         return 1;
     }
-    bh = (float)h;
-    return bh < v[1] && bh < v[3];
+    return 0;
 }
-#endif
