@@ -203,6 +203,15 @@
   "src/xff/MANAGER/entrySyncAnim.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/func_000743D0.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000746A0.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_000AFFC0.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/func_000C2520.c": [
     "-fno-gcse"
   ],
