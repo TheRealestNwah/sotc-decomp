@@ -519,5 +519,8 @@
   ],
   "src/xff/GAMECORE/updateUserPathWork.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_000AB478.c": [
+    "-fno-gcse"
   ]
 }
