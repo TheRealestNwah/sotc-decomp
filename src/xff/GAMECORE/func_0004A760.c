@@ -95,7 +95,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                            : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 25 diffs, same word count. The Original stores o->f4 before loading d->f10, swaps $s3/$s4 in the mesh loop (k in $s4, o+0x14 in $s3), stores f350 before the step sq, and recomputes src-1 at the top of the final loop (src $v1, dst $a0, i $a1). */
+#ifdef NONMATCHING /* 22 diffs, same word count. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. Left: the mesh-loop preheader schedule (rootPtn lui and the f10 store before j = 0) and the final loop, where gcc strength-reduces A - 1 into $a0 instead of recomputing it at the top (src $v1, dst $a0, i $a1). */
 static void func_0004A760(Obj *o, int heap, Def *d, int lev)
 {
     Vec4 step;
@@ -156,7 +156,7 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
                 if (m) {
                     func_0004A3D0(o, m, k);
                 }
-                *(p++) = m;
+                o->f14[j] = m;
                 k += 29;
             }
             o->f34 = 0;
@@ -171,11 +171,11 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
         r = 2.0f * iosGetRandom();
         o->f38 = 1;
         o->f44 = 10.0f;
-        o->f350 = 1.0f;
         o->f3C = 0;
         o->fF0.f[3] = r - 1.0f;
         o->f40 = 0;
         o->f48 = 0;
+        o->f350 = 1.0f;
         step.q = o->fC0.q;
         {
             Vec4 *A = (Vec4 *)o->f70;
