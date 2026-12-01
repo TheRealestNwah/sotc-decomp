@@ -1,8 +1,11 @@
 /* Kicks the sound, LWS animation, shock or particle that a kick definition targets, if its condition (underwater check) passes. */
 #ifdef NONMATCHING
-/* Parked: 9 diffs, same size (282 words). ok is pinned to v1, and an empty asm in the
-   else branch keeps the bnez/li 1/li 0 form instead of sltu. Remaining: the beqz on ok fills its delay slot
-   with the next lui instead of the return-0 daddu v0, and the following resolve() branch layout differs. */
+/* Parked: 1 diff, same size (282 words). ok is pinned to v1, and an empty asm in the
+   else branch keeps the bnez/li 1/li 0 form instead of sltu. Returning a zero local
+   (set just before the ok test) instead of literal 0 fixes the beqz delay slot and the
+   resolve() branch layout. Remaining: the final return reads zero uninitialized, so it
+   compiles to move v0,a3 where the Original has move v0,zero; returning a literal 0 there
+   brings back the 9-diff layout. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec;
@@ -62,6 +65,7 @@ int func_000ECCF8(KickDef *def)
     char geo[0x40];
     char *cond;
     register unsigned long ok asm("$3");
+    int zero;
 
     if (resolve(&def->target) != 0) {
         func_000EC988(geo, def);
@@ -79,25 +83,26 @@ int func_000ECCF8(KickDef *def)
                 ok = 0;
             }
         }
+        zero = 0;
         if (ok) {
             if (resolveSym(&def->target)[2] == (int)_SeList) {
                 return SequenceKickSE(resolve(&def->target), geo);
             }
             if (resolveSym(&def->target)[2] == (int)_ScriptAnimationObjDef) {
-                return kickLWS(resolve(&def->target), D_00139F78, D_00139F84, 0, D_00139F88, geo);
+                return kickLWS(resolve(&def->target), D_00139F78, D_00139F84, zero, D_00139F88, geo);
             }
             if (resolveSym(&def->target)[2] == (int)_ShockList) {
                 Vec pos2;
 
                 GetGeometryPointerPosition(&pos2, geo);
                 shockRequestCalcVol(resolve(&def->target), &pos2);
-                return 0;
+                return zero;
             }
             return SequenceKickParticle(resolve(&def->target), geo);
         }
-        return 0;
+        return zero;
     }
-    return 0;
+    return zero;
 }
 #else
 extern int func_000ECCF8(void *def);
