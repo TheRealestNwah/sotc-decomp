@@ -251,6 +251,24 @@ def same_target(rtype: int, mine: int, theirs: int) -> bool:
     return (mine - theirs) & 0xFFFF == 0
 
 
+def literal_hi(
+    fn: CompiledFunction,
+    index: int,
+    reloc: Reloc,
+    orig: int,
+    names: Names,
+    placement: Placement,
+) -> bool:
+    """Whether a C HI16 matches an original literal `lui` word exactly: same
+    instruction bits and an immediate equal to the high half of the C target.
+    The Loader is a flattened image with no relocations, so the words are all
+    that has to agree."""
+    if reloc.type != R_MIPS_HI16 or (fn.words[index] ^ orig) & 0xFFFF0000:
+        return False
+    _, base, addend = c_target(fn, index, reloc, names, placement)
+    return base is not None and hi_part(base + addend) == orig & 0xFFFF
+
+
 def generate(
     fn: CompiledFunction,
     address: int,
@@ -277,6 +295,11 @@ def generate(
             if word != orig:
                 raise mismatch(i, f"instruction (C {word:08X}, original {orig:08X})")
             out[at] = f".word 0x{word:08X}"
+            continue
+        if theirs is None and literal_hi(fn, i, mine, orig, names, placement):
+            # splat left this lui as a literal (an unpaired %hi in a delay
+            # slot); the C's %hi gives the same word, so keep the literal.
+            out[at] = f".word 0x{orig:08X}"
             continue
         if theirs is None:
             raise mismatch(
