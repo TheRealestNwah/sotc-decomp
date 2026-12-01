@@ -1,5 +1,4 @@
-/* Parked: 7 diffs. Steps three frame timers (an inline helper per timer), calls func_000BF318, runs doit_particle_geodisp and the auto-free check over the particle group, then for passes 4..0 updates every emitter whose definition pass matches through func_000C5650. Remaining: the store of the third timer's dt (swc1 $f13) is scheduled earlier than in the Original. Reordering stores, calls and the global writes did not help, and a 25-minute permuter run found nothing better. */
-#ifdef NONMATCHING
+/* Steps three frame timers (an inline helper per timer), calls func_000BF318, runs doit_particle_geodisp and the auto-free check over the particle group, then for passes 4..0 updates every emitter whose definition pass matches through func_000C5650. */
 typedef struct {
     float dt;
     float half;
@@ -86,4 +85,3 @@ void doit_particle_manager(int a0, int a1, int a2, int a3, float dt0, float dt1)
             isysGroupForExit(m2, 0);
     }
 }
-#endif

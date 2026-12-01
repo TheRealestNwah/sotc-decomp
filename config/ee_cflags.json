@@ -372,5 +372,8 @@
   ],
   "src/xff/KERNEL/func_00012C30.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/doit_particle_manager.c": [
+    "-fno-strict-aliasing"
   ]
 }
