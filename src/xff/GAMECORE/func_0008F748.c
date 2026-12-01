@@ -1,4 +1,4 @@
-/* Parked: 30 differing words, same size (was 88). Stick-input dead-zone/shaping step, the same body as func_0008F560:
+/* Parked: 29 differing words, same size (was 88). Stick-input dead-zone/shaping step, the same body as func_0008F560:
    clamps the two axes to the extended range (+-1.2 on x, +-1 on y), normalises each against the dead zone
    (axis * 5 degrees in radians), raises the y ratio to 1.5, and when the x ratio is below it interpolates x
    toward the dead-zone edge, then hands the pair to func_0008E918.
@@ -46,6 +46,6 @@ static void func_0008F748(int arg0, float a, float b, float c, float d)
     } else
         *p = a;
     v[1] = b;
-    func_0008E918(ar, v[0], v[1], cc, dd);
+    { float *nv2 = &v[1]; func_0008E918(ar, v[0], *nv2, cc, dd); }
 }
 #endif
