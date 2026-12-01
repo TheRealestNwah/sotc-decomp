@@ -1,4 +1,4 @@
-/* ~23 diffs, same length as the Original. Mirror of backStageGobjSave (see that park): resolves the stage object type the same way (dld ref at o+0x10, 0x303 only when the boss test passes), copies the 0x48-byte stage record src into dst (int[0x13] struct copy: gives the Original's runtime 8-byte alignment check with aligned ld/sd and unaligned ldl/ldr loops plus the lw tail), then picks the checkpoint record by type (0x103 -> B_00183B58 when its id != -1, 0x203 -> B_00183B7C likewise, 0x303 -> the boss record B_00183BA0 when its id equals the object id at o+0xE) and, if one is found, copies its 6 floats into dst+0x18..0x2C and returns 1. default first in the switch places the fallthrough; the boss result pinned to $17 fixes the saved-register order; the empty asm in case 0x203 stops gcc merging identical case tails. Remaining diffs: the Original computes the dst|src alignment test before copying dst into v1 (v1 copy sits in the beqz delay slot), and the 0x203 asm blocks one delay-slot fill. */
+/* ~21 diffs, same length as the Original. Mirror of backStageGobjSave (see that park): resolves the stage object type the same way (dld ref at o+0x10, 0x303 only when the boss test passes), copies the 0x48-byte stage record src into dst (int[0x13] struct copy: gives the Original's runtime 8-byte alignment check with aligned ld/sd and unaligned ldl/ldr loops plus the lw tail), then picks the checkpoint record by type (0x103 -> B_00183B58 when its id != -1, 0x203 -> B_00183B7C likewise, 0x303 -> the boss record B_00183BA0 when its id equals the object id at o+0xE) and, if one is found, copies its 6 floats into dst+0x18..0x2C and returns 1. default first in the switch places the fallthrough; the boss result pinned to $17 fixes the saved-register order; the empty asm in case 0x203 stops gcc merging identical case tails; the do/while around the first float copy (permuter) moves its schedule closer. Remaining diffs: the Original computes the dst|src alignment test before copying dst into v1 (v1 copy sits in the beqz delay slot), and the 0x203 asm blocks one delay-slot fill. */
 extern int *DldSysUndefSymbol;
 static inline char *dldResolve(unsigned int *h)
 {
@@ -65,8 +65,7 @@ sw:
     }
     if (rec != 0) {
         r = 1;
-        f = (float *)(rec + 1);
-        ((float *)dst)[6] = f[0];
+        do { f = (float *)(rec + 1); ((float *)dst)[6] = f[0]; } while (0);
         ((float *)dst)[7] = f[1];
         ((float *)dst)[8] = f[2];
         ((float *)dst)[9] = f[3];
