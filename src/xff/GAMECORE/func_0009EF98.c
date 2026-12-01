@@ -1,6 +1,6 @@
 typedef struct { char pad[8]; float v8; } Lim;
 
-#ifdef NONMATCHING /* 10 diffs (the 0x2F0 < 0.5f test goes through an inline helper): logic matches; the Original cross-jumps the mode 8 tail and the 0x580 == 0 tail into the shared `jr ra` (v0 = 1 in delay slots, bc1fl v0 = 0), where ours materializes the compare in v1. The 0.5f threshold is a local so it is loaded before the 0x5B4/0x594 loads like the Original */
+#ifdef NONMATCHING /* 8 diffs (the 0x2F0 < 0.5f test goes through an inline helper): logic matches; the Original cross-jumps the mode 8 tail and the 0x580 == 0 tail into the shared `jr ra` (v0 = 1 in delay slots, bc1fl v0 = 0), where ours materializes the compare in v1. Writing the mode 8 tail as if/return 1/return 0 (instead of returning the compare) gives the Original's bc1f/v0 = 0 shape there; ours still uses bc1f instead of bc1fl and loads the 0x20 pointer into v1. The 0.5f threshold is a local so it is loaded before the 0x5B4/0x594 loads like the Original */
 static inline float distXYZ(char *a, char *b)
 {
     float d;
@@ -37,7 +37,9 @@ static int func_0009EF98(char *c)
             return 1;
         if (*(float *)(c + 0x150) < 15.0f)
             return 1;
-        return *(float *)(c + 0x158) < (*(Lim **)(c + 0x20))->v8;
+        if (*(float *)(c + 0x158) < (*(Lim **)(c + 0x20))->v8)
+            return 1;
+        return 0;
     }
     if (mode == 6) {
         f0 = *(float *)(c + 0x58C);
