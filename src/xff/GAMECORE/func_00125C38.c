@@ -37,7 +37,7 @@ static inline void normalize4(void *v)
                          : : "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 10 diffs: the [64]-array index form fixes the first node load; remaining are the $a0/$v1 choice for the s1<<4 / s1<<6 sums in the last block (the Original adds shift + pointer with the shift in $v1/$a1) */
+#ifdef NONMATCHING /* 4 diffs: the [64]-array index form fixes the first node load; the s1<<4 and s1<<6 offsets pinned to $v1/$a1 (o6 scoped to the last block, o6 += b for the out2 load, b reused for the node table from the permuter) like the Original; remaining is the operand order of the two addu that add an offset to a pointer and the $a0/$v1 choice for the node table load */
 int func_00125C38(float *out, float *out2, int id, char *w)
 {
     float tmp[4] __attribute__((aligned(16)));
@@ -62,19 +62,23 @@ int func_00125C38(float *out, float *out2, int id, char *w)
     if (s1 < 0 || (s1 > 0 && (s1 & 0x10000)))
         return 0;
     {
-        char *a = *(char **)(w + 4) + (s1 << 4);
+        register int o4 __asm__("$3") = s1 << 4;
+        char *a = *(char **)(w + 4) + o4;
         char *b;
         __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                              "vsubw.x vf5, vf0, vf0w\n"
                              "vmulx.xyz vf11, vf11, vf5x\n"
                              "sqc2 vf11, 0x0(%0)\n"
                              : : "r"(tmp), "r"(a) : "memory");
-        b = *(char **)(w + 0xC) + (s1 << 4);
+        b = *(char **)(w + 0xC) + o4;
         quatMul(o, b, tmp);
-        quatMul(o, o, (s1 << 6) + *(char **)(*(char **)(w + 0x10) + 8) + 0x20);
+        {
+            register int o6 __asm__("$5") = s1 << 6;
+            b = *(char **)(w + 0x10);
+            quatMul(o, o, o6 + *(char **)(b + 8) + 0x20);
         normalize4(o);
         b = *(char **)(w + 8);
-        *(s128 *)out2 = *(s128 *)((s1 << 6) + b + 0x30);
+        *(s128 *)out2 = *(s128 *)((o6 += (int)b) + 0x30); }
     }
     return 1;
 }
