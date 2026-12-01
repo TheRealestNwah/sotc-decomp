@@ -42,7 +42,7 @@ static inline int getClass(int sz)
     }
 }
 
-/* Parked: allocator free-list insert, control flow right but ~130 words differ
+/* Parked: allocator free-list insert, control flow right but ~126 words differ with -fno-strict-aliasing
    (register allocation and block order of the size-class computation). */
 #ifdef NONMATCHING
 void func_00001260(Blk *b, Bucket *tbl, unsigned int n, void *ptn)

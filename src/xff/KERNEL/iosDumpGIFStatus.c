@@ -12,7 +12,7 @@ extern char RO_00043818[], RO_00043850[], RO_00043868[], RO_00043880[], RO_00043
 #define R(a) (*(volatile u32 *)(a))
 
 #ifdef NONMATCHING
-/* Parked: 149 words differ. Register allocation and frame match; gcc hoists the
+/* Parked: 141 words differ with -fno-strict-aliasing (149 without). Register allocation and frame match; gcc hoists the
    GIF_STAT load and field shifts into the table copies, which the Original keeps in order. */
 void iosDumpGIFStatus(void)
 {

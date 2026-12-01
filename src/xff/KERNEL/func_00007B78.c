@@ -1,4 +1,4 @@
-/* Parked: 3 words differ. Register pins on len ($s5), res ($s4) and a5 ($s7)
+/* Parked: 1 word differs with -fno-strict-aliasing (3 without). Register pins on len ($s5), res ($s4) and a5 ($s7)
  * give the Original's callee-saved assignment, but the first use of a5
  * still reads $t1 instead of the pinned copy, and the obj->info store is
  * scheduled after the mask's ori. The 3 nops in the last loop come from
