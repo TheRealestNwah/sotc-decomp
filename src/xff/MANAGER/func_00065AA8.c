@@ -1,4 +1,3 @@
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -46,7 +45,7 @@ static inline void applyPoint(void *out)
                          "vmaddaz.xyzw ACC, vf16, vf08z\n"
                          "vmaddw.xyzw vf10, vf18, vf08w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out));
+                         : : "r"(out), "r"(out));
 }
 
 static inline void mulXYZ(void *v, void *s)
@@ -123,7 +122,8 @@ static inline void basePos(Vec4 *out, void *motion, Vec4 *pos, Vec4 *quat, char 
     applyPoint(out);
 }
 
-/* 12 differing words: out and the hoisted scale pointer swap s2 and s3. The empty asm after
+/* applyPoint's asm lists out twice, which keeps out and the hoisted scale pointer in the
+ * Original's s2/s3. The empty asm after
  * the call keeps the loop tail order of the Original. */
 static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
 {
@@ -137,4 +137,3 @@ static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
         list++;
     }
 }
-#endif
