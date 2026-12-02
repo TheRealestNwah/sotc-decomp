@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 6 diffs (func_0003D828: 17): GetInitialInverseMatrix is func_0003D828 inlined with idx 0 (Original source keeps both in one file; the out-of-line copy is emitted later). Clobber-free asm flushes CSE so idx*64 is recomputed. Listing q twice in an asm fixes node/q (s1/s0). Remaining: &tmp/&tmp.r[3] (v1/v0) and, in func_0003D828, idx/All1Vector (s3/s2) swap registers. */
+#ifdef NONMATCHING /* 0 diffs (func_0003D828: 11, which blocks the splice since this file emits it): GetInitialInverseMatrix is func_0003D828 inlined with idx 0 (Original source keeps both in one file; the out-of-line copy is emitted later). Clobber-free asm flushes CSE so idx*64 is recomputed. Listing q twice in an asm fixes node/q (s1/s0) and listing &tmp.r[3] twice fixes &tmp/&tmp.r[3] (v1/v0). Remaining, in func_0003D828 only: idx/All1Vector (s3/s2) swap registers. */
 static inline void matInverse(float *dst, float *src)
 {
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
@@ -116,7 +116,7 @@ static inline void func_0003D828(int idx, Matrix *out, Tree *tree)
                          "sqc2 vf15, 0x10(%1)\n"
                          "sqc2 vf16, 0x20(%1)\n"
                          : : "r"(q), "r"(&tmp));
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&tmp.r[3]));
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&tmp.r[3]), "r"(&tmp.r[3]));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
