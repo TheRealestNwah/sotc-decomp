@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 17 diffs: register numbering only (idx/All1Vector s3/s2, v0/v1); listing q twice in an asm fixes node/q. Same source as GetInitialInverseMatrix.c, which inlines this with idx 0. */
+#ifdef NONMATCHING /* 11 diffs: register numbering only (idx/All1Vector s3/s2); listing q twice in an asm fixes node/q and listing &tmp.r[3] twice fixes v0/v1. Same source as GetInitialInverseMatrix.c, which inlines this with idx 0. */
 static inline void matInverse(float *dst, float *src)
 {
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
@@ -116,7 +116,7 @@ static inline void func_0003D828(int idx, Matrix *out, Tree *tree)
                          "sqc2 vf15, 0x10(%1)\n"
                          "sqc2 vf16, 0x20(%1)\n"
                          : : "r"(q), "r"(&tmp));
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&tmp.r[3]));
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&tmp.r[3]), "r"(&tmp.r[3]));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
