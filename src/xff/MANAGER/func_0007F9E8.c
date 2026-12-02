@@ -1,9 +1,9 @@
 /* Blends a quaternion at offset 0x20 toward IdentityQuaternion by t and
  * renormalises it; which blends run depends on the type at offset 0. */
-/* Parked: 22 diffs.
+/* Parked: 15 diffs. Listing out twice in the blend asm fixes the registers.
  * Remaining: in the cases that keep the temporary quaternion off $sp, the
  * temporary's address (addiu aN, $sp, X) and the copy of the source pointer
- * (daddu aN, $a0) come out in swapped order and registers.
+ * (daddu aN, $a0) come out in swapped order.
  */
 #ifdef NONMATCHING
 typedef unsigned int qword __attribute__((mode(TI)));
@@ -47,7 +47,7 @@ static inline void lerp4(Quat *out, Quat *a, Quat *b, float t)
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+                         : : "r"(out), "r"(a), "r"(b), "f"(t), "r"(out) : "$8", "memory");
 }
 
 static inline void normalize4(Quat *out, Quat *in)
