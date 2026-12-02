@@ -32,7 +32,7 @@ static inline void scaleAdd(Vec4 *out, Vec4 *base, Vec4 *dir, float k)
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "vadd.xyz vf7, vf7, vf5\n"
                          "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(base), "r"(dir), "f"(k) : "$8", "memory");
+                         : : "r"(out), "r"(base), "r"(dir), "f"(k), "r"(out) : "$8", "memory");
 }
 
 static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
@@ -91,8 +91,9 @@ static inline void limitLen(Vec4 *out, Vec4 *base, float len, float lim)
     }
 }
 
-/* Parked at 8 diffs: the Original passes &tmp in a3 and &d in t1 to the
- * subRsqrt/scaleAdd pair; gcc swaps the two registers. */
+/* Parked at 2 diffs: listing out twice in scaleAdd's asm puts &tmp in a3 and &d in t1
+ * like the Original (8 before); only the order of their two setup moves before the loop
+ * differs. Other duplicate operands give 8-27, sweep 2. */
 #ifdef NONMATCHING
 static void func_000BC1B8(Cloth *cloth, void *work)
 {
