@@ -1,4 +1,4 @@
-/* Parked: 7 words differ. Logic matches; the Original copies p0/p1 to v1/a2 ahead of the stack adjust and keeps p1 in a2 (ours: p0 stays in a2, p1 goes to t2). */
+/* Parked: 2 words differ. Logic matches; listing p twice in the dot asm puts p0/p1 in the Original's registers. Remaining: one sqc2 stores through t1 where the Original uses a0, and one bc1fl delay-slot copy reads a2 instead of a3. */
 #ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -15,7 +15,7 @@ static inline float planeDist(float *plane, float *p)
                          "vaddw.x vf6, vf6, vf5w\n"
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(plane), "r"(p) : "$2");
+                         : "=f"(d) : "r"(plane), "r"(p), "r"(p) : "$2");
     return d;
 }
 
