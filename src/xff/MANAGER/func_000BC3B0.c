@@ -1,7 +1,5 @@
-/* Parked at 7 diffs: the Original keeps &d (sp+0x10) in s4 and a copy in s5,
- * using s5 for subXYZ/length and s4 for normalize/GetQuaternionByAxisDirZY;
- * gcc 2.96 swaps them. A 25-minute permuter run found nothing. */
-#ifdef NONMATCHING
+/* The normalize asm lists its pointer twice: the extra operand makes gcc keep &d in s4
+ * and its copy in s5 like the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { char pad0[4]; float len; } ClothParam;
@@ -62,7 +60,7 @@ static inline void normalize(Vec4 *a)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(a) : "memory");
+                         : : "r"(a), "r"(a) : "memory");
 }
 
 static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
@@ -120,4 +118,3 @@ static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
     }
     }
 }
-#endif
