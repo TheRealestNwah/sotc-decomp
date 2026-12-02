@@ -1,4 +1,4 @@
-/* Parked: 23 diffs, same length. Remaining: register assignment for id, id >> 5, the sub-index copy and area (the Original keeps id in $a2 and copies sub from $v1 to $s4), and the rootPtn address, which the Original loads in a beqz delay slot. The shift = 5 local and hi = id << 27 come from a permuter run. */
+/* Parked: 21 diffs, same length (was 23; the sub index goes to initstage as (id << 27) >> 27 directly). Remaining: register assignment for id, id >> 5, the sub-index copy and area (the Original keeps id in $a2 and copies sub from $v1 to $s4), and the rootPtn address, which the Original loads in a beqz delay slot. The shift = 5 local comes from a permuter run. */
 #ifdef NONMATCHING
 typedef struct
 {
@@ -28,17 +28,13 @@ static void func_00026AB8(int id)
   int shift;
   int idx;
   int area;
-  int sub;
   char *t;
   char *e;
-  int hi;
   int status;
   char *root;
   shift = 5;
   idx = (id >> 15) & 0x3FFF;
   area = (id >> shift) & 0x3FF;
-  hi = id << 27;
-  sub = hi >> 27;
   root = rootPtn;
   *((int *) (part + 4)) &= ~1;
   t = (SH_StageDataDEFAULT != ((char *) DldSysUndefSymbol)) ? (SH_StageDataDEFAULT) : (0);
@@ -54,7 +50,7 @@ static void func_00026AB8(int id)
 
     if (status != 0xDEB0)
     {
-      initstage(root, idx, area, hi >> 27, 1, 0);
+      initstage(root, idx, area, (id << 27) >> 27, 1, 0);
     }
   }
   *((int *) (part + 4)) = ((*((int *) (part + 4))) & (~3)) | 5;
