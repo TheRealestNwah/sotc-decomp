@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* 2 diffs, same length (152 words). Weighted random pick from a dld ref array of {ref, weight} 8-byte entries ending at a null ref. Non-negative weights are subtracted from 100.0, negative ones share the remainder equally; a 16-bit rand scaled by 1/65536 is compared against the cumulative weight * 0.01 and the matching entry is returned (an assert string, euc-jp, fires if the entry resolves to the array itself). The counting loop uses its own pointer, the second loop indexes arr + i * 2 and the weight goes through a temp defaulting to the share. Left: the loop-invariant lui of the assert string is hoisted before the entry pointer init (p = arr) instead of after it. Permuter (30 min) found nothing better. */
+/* Weighted random pick from a dld ref array of {ref, weight} 8-byte entries ending at a null ref. Non-negative weights are subtracted from 100.0, negative ones share the remainder equally; a 16-bit rand scaled by 1/65536 is compared against the cumulative weight * 0.01 and the matching entry is returned (an assert string, euc-jp, fires if the entry resolves to the array itself). The assert test goes through an unsigned short temp and the return recomputes arr + i * 2 (permuter finds); together they place the assert string's lui after p = arr as in the Original. */
 extern int *DldSysUndefSymbol;
 
 static inline char *dldBase(unsigned int *h)
@@ -23,7 +22,7 @@ static inline char *dldResolve(unsigned int *h)
 extern int rand(void);
 extern void iosJumpRecoverPoint(char *);
 
-char *func_000ED3C0(unsigned int *ref)
+static char *func_000ED3C0(unsigned int *ref)
 {
     char *arr = dldResolve(ref);
     unsigned int *p;
@@ -32,6 +31,7 @@ char *func_000ED3C0(unsigned int *ref)
     int n;
     int neg;
     int i;
+    unsigned short hit;
 
     q = (unsigned int *)arr;
     n = 0;
@@ -62,12 +62,11 @@ char *func_000ED3C0(unsigned int *ref)
                 x = w;
             acc += x * 0.01f;
             if (r < acc) {
-                if (dldResolve(p) == arr)
+                if (hit = dldResolve(p) == arr)
                     iosJumpRecoverPoint("\274\253\270\312\273\262\276\310\244\362\244\267\244\306\244\353\n");
-                return (char *)p;
+                return (char *)((unsigned int *)arr + i * 2);
             }
         }
     }
     return arr;
 }
-#endif
