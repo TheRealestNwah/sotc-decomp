@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 24 diffs: s0/s1 swapped between v1 and &bb (bb gets sp+0 instead of sp+0x10); declaring bb first fixes the rest of the saved-reg numbering. Each VU0 run moves t with its own mfc1, switch cases store the second field last, case 2 sits before case 1 */
+#ifdef NONMATCHING /* 19 diffs: listing v1 twice in the first blend asm fixes v1's register; ba and bb still swap stack slots (bb gets sp+0 instead of sp+0x10) and which address lives in s1; declaring bb first fixes the rest of the saved-reg numbering. Each VU0 run moves t with its own mfc1, switch cases store the second field last, case 2 sits before case 1 */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -17,7 +17,7 @@ void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, f
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%3)\n"
-                         : : "f"(t), "r"(v1), "r"(&ba), "r"(&ba) : "$8", "memory");
+                         : : "f"(t), "r"(v1), "r"(&ba), "r"(&ba), "r"(v1) : "$8", "memory");
     be.q = bb.q;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
