@@ -1,4 +1,4 @@
-/* Parked: 21 diffs. The quaternion temporaries and the position pointer land in swapped callee-saved registers ($fp/$s7), and the matrix stores use $sp instead of a copied base register. */
+/* Parked: 18 diffs (listing tt twice in an asm helps). The quaternion temporaries and the position pointer land in swapped callee-saved registers ($fp/$s7), and the matrix stores use $sp instead of a copied base register. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
@@ -45,7 +45,7 @@ static inline void quatMatrix(void *dst0, void *q, void *t)
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(dst), "r"(tt) : "memory");
+                         : : "r"(dst), "r"(tt), "r"(tt) : "memory");
 }
 static inline void quatMul(void *dst, void *a, void *b)
 {
