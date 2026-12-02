@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 0 diffs (func_0003D828: 11, which blocks the splice since this file emits it): GetInitialInverseMatrix is func_0003D828 inlined with idx 0 (Original source keeps both in one file; the out-of-line copy is emitted later). Clobber-free asm flushes CSE so idx*64 is recomputed. Listing q twice in an asm fixes node/q (s1/s0) and listing &tmp.r[3] twice fixes &tmp/&tmp.r[3] (v1/v0). Remaining, in func_0003D828 only: idx/All1Vector (s3/s2) swap registers. */
+/* GetInitialInverseMatrix is func_0003D828 inlined with idx 0 (Original source keeps both in one file; the out-of-line copy is emitted later). Clobber-free asm flushes CSE so idx*64 is recomputed. Listing q, &tmp.r[3] and ones a second time in their asms gives gcc 2.96 the Original's register allocation (node/q, &tmp/&tmp.r[3], idx/All1Vector). */
 static inline void matInverse(float *dst, float *src)
 {
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
@@ -121,7 +121,7 @@ static inline void func_0003D828(int idx, Matrix *out, Tree *tree)
                          "lqc2 vf6, 0x0(%1)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(p), "r"(ones), "r"(&trans) : "memory");
+                         : : "r"(p), "r"(ones), "r"(&trans), "r"(ones) : "memory");
     trans.f[3] = 1.0f;
     iosTransCurrentMatrix(trans.f);
     iosMulCurrentMatrixR(tmp.r[0].f);
@@ -140,4 +140,3 @@ void GetInitialInverseMatrix(Matrix *out, Tree *tree)
     iosUnitCurrentMatrix();
     func_0003D828(0, out, tree);
 }
-#endif
