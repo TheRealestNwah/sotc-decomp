@@ -69,7 +69,7 @@ static inline void normalize(void *v)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
+                         : : "r"(v), "r"(v) : "memory");
 }
 
 static inline void outerXYZ(void *out, void *a, void *b)
@@ -121,10 +121,10 @@ static inline void quatRotateVector(Vec4 *out0, void *quat0, void *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-/* Parked: 7 diffs.
- * Remaining: the scheduling of the inverse scale vector's `w = 0` store (6 words,
- * the Original issues it after the first div.s, this C before the loads), and the
- * copy of n into t storing through the pointer register instead of 0x50($sp).
+/* Parked: 6 diffs.
+ * Remaining: the scheduling of the inverse scale vector's `w = 0` store (the Original
+ * issues it after the first div.s, this C before the loads; moving n.w gives the same).
+ * Copying n into t directly and listing normalize's pointer twice fixed the t copy.
  */
 #ifdef NONMATCHING
 static float D_00136BD0[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
@@ -173,11 +173,10 @@ static void func_00072B58(Vec4 *out, char *a1, Vec4 *in)
             qp = &q;
             SetQuaternionByAxisRotateV(qp, ang, YUnitVector);
         } else {
-            Vec4 *tp = &t;
-            tp->q = *(s128 *)&n;
-            tp->f[2] = 0.0f;
-            normalize(tp);
-            outerXYZ(&axis, ZUnitVector, tp);
+            t.q = *(s128 *)&n;
+            t.f[2] = 0.0f;
+            normalize(&t);
+            outerXYZ(&axis, ZUnitVector, &t);
             qp = &q;
             SetQuaternionByAxisRotateV(qp, -ang, &axis);
         }
