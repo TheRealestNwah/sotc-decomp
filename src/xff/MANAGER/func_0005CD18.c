@@ -1,4 +1,4 @@
-/* Parked: 23 diffs (an asm lists q twice). charrootdyn_slidecollision is inlined; empty asm barriers keep &rel and &fl out of CSE so the frame and length match.
+/* Parked: 19 diffs (an asm lists q twice and v twice). charrootdyn_slidecollision is inlined; empty asm barriers keep &rel and &fl out of CSE so the frame and length match.
    Remaining: register numbering only (rotate operands a0/v1/v0, p0/p1/fl addresses t6/t5/t7, o in v1, fl.b stored at 0xC4(sp)). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -41,7 +41,7 @@ static inline void rotate(void *out, void *v, void *q)
                          "vmaddaz.xyzw ACC, vf16, vf08z\n"
                          "vmaddw.xyzw vf10, vf00, vf08w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(q), "r"(q) : "memory");
+                         : : "r"(out), "r"(v), "r"(q), "r"(q), "r"(v) : "memory");
 }
 
 static inline void add(void *out, void *a, void *b)
