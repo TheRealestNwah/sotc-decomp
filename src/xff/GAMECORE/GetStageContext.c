@@ -45,7 +45,7 @@ int GetStageContext(StageContext *);
 
 
 /* These alias and volatile views are matching aids; types remain provisional. */
-/* 22 diffs: the integer grid width pinned to $4 (sweep) and the 2-byte name half loaded before its third byte (permuter). Remaining: register numbering in the width/depth divides and the part-flag branch shape. */
+/* 18 diffs: the integer grid width pinned to $4 (sweep), the 2-byte name half loaded before its third byte (permuter), and both divides after the width/depth stores. Remaining: register numbering ($v0/$v1) around the grid loads and the depth divide, the part-flag branch shape (bc1t with li 1 in its delay slot) and the iosSPrintf argument order. */
 #ifdef NONMATCHING
 int GetStageContext(StageContext *arg0)
 {
@@ -84,10 +84,10 @@ int GetStageContext(StageContext *arg0)
             temp_f0 = (int) (temp_t2->components[2] + (D_0017A868.grid->depth * (float) D_0017A868.grid->rows * 0.5f));
             arg0->offsetZ = temp_f0;
             temp_f1_2 = (int) D_0017A868.grid->width;
-            temp_lo = temp_f1 / temp_f1_2;
             arg0->width = temp_f1_2;
             temp_f1_3 = (int) D_0017A868.grid->depth;
             arg0->depth = temp_f1_3;
+            temp_lo = temp_f1 / temp_f1_2;
             temp_lo_2 = temp_f0 / temp_f1_3;
             arg0->x = temp_lo;
             temp_a1 = (temp_lo < 0) ? 0 : temp_lo;
