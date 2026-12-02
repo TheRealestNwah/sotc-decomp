@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 8 diffs (load the group with the call's result first, then an empty volatile asm before last = 0). Remaining: the two group-address lui/addiu pairs use a0/v0 in the opposite order, and gcc schedules a1 = 0 before the movn and swaps the s0/s1 setup after the call. Tried: inverted ternary, an if-assigned temp, +r on node. */
+#ifdef NONMATCHING /* Parked: 4 diffs. The group is picked into a temp with an empty volatile asm before the isysGroupForFirst call, which fixes the a1 = 0 delay slot and the s0/s1 setup. Remaining: the two group-address lui/addiu pairs go through v1 instead of loading a0/v0 directly. Tried: inverted ternary, if/else temps, int-typed groups (4-5), sweep 4. */
 typedef struct FogColMan {
     char pad0[0x90];
     int flags;
@@ -39,8 +39,11 @@ unsigned char *AddCollMan(void *a, void *b, void *c)
         if (found) {
             continue;
         }
-        node = isysGroupForFirst(pass != 0 ? B_00148AD8 : B_00148ADC, 0);
-        __asm__ volatile("");
+        {
+            void *g = pass != 0 ? B_00148AD8 : B_00148ADC;
+            __asm__ volatile("");
+            node = isysGroupForFirst(g, 0);
+        }
         last = 0;
         for (; node != 0; node = isysGroupForNext(node, 0)) {
             last = *node;
