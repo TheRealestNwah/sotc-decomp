@@ -4,8 +4,9 @@
  * function's because getClothDynamics.c already exists and Windows file
  * names are case-insensitive.
  *
- * Parked: 14 diffs (ee-gcc 2.96 -O2 -G0).
- * Remaining: the 0x180 test loads into $v1 instead of $v0, and the four
+ * Parked: 12 diffs (ee-gcc 2.96 -O2 -G0). Wrapping the 0x180 test and the 0x178 load in
+ * do { } while (0) (from the permuter) fixed the 0x180 test register (14 before).
+ * Remaining: the four
  * vertex copy loops fill their entry beq delay slots the other way round
  * (the mode == 2 loops take mov.s $f12 where the original takes the -1
  * constant, the other loops the reverse).
@@ -55,9 +56,11 @@ int GetClothDynamics(void *obj, float t0, float t1, int mode, void *arg)
     Cloth *c;
     int n;
 
-    if (*(int *)(lc + 0x180) == 0)
-        return 0;
-    r = *(ClothRes **)(lc + 0x178);
+    do {
+        if (*(int *)(lc + 0x180) == 0)
+            return 0;
+        r = *(ClothRes **)(lc + 0x178);
+    } while (0);
     if (r->override != 0) {
         r->override(obj, t0, t1, mode, arg);
         return 1;
