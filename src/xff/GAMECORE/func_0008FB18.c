@@ -1,4 +1,4 @@
-/* Parked: 29 differing words, same size (was 107). Stick-input shaping step, the same body as func_0008F748 (+-1.2 / +-1 clamps, dead zone = arg * 5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
+/* Parked: 27 differing words, same size (initialising v as { a, b } at its declaration saves two; was 107). Stick-input shaping step, the same body as func_0008F748 (+-1.2 / +-1 clamps, dead zone = arg * 5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
 #ifdef NONMATCHING
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern float GAMEUTIL_get_interp_value(float, float, float);
@@ -7,7 +7,7 @@ extern float powf(float, float);
 
 static void func_0008FB18(int arg0, float a, float b, float c, float d)
 {
-    float v[2];
+    float v[2] = { a, b };
     register float *p __asm__("$16") = v;
     register float cc __asm__("$f28") = c;
     register float dd __asm__("$f27") = d;
@@ -19,8 +19,6 @@ static void func_0008FB18(int arg0, float a, float b, float c, float d)
     float r0;
     float nc = -rc, nd = -rd;
 
-    v[1] = b;
-    v[0] = a;
     if (maxA < a) maxA = a;
     if (a < minA) minA = a;
     if (maxB < b) maxB = b;
