@@ -1,7 +1,6 @@
-/* Parked: 13 diffs with -fno-strict-aliasing (15 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers. The Original keeps point in $s4, e2 in $s5 (still swapped here), the vertex
- * array in $s6 and e1 in $s7 (gcc 2.96 rotates them), loads the -2e-5
- * constant before storing s and t, and loads the matrix row index before
- * the matrix base. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
+/* Parked: 7 diffs with -fno-strict-aliasing (9 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers, and listing v twice in the matrix asm puts point, e2, the vertex array and e1 in the Original's $s4-$s7. Remaining: one reloaded
+ * stack pointer goes to $a0 where the Original uses $v0, and the Original loads the -2e-5
+ * constant before storing s and t. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
  * whose result is unused, which leaves the Original's dead c.lt.s. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -138,7 +137,7 @@ static inline void applyMatrix(Vec4 *o, Vec4 *m, Vec4 *v)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(o), "r"(m), "r"(v) : "memory");
+                         : : "r"(o), "r"(m), "r"(v), "r"(v) : "memory");
 }
 
 static inline void scaleMul(Vec4 *o, Vec4 *a, Vec4 *b)
