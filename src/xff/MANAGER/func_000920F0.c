@@ -60,17 +60,14 @@ static inline void deleteNonISys(Obj *o)
         int t = r->type;
         r++;
         if (IsNonISysObjTypeRes(t)) {
-            if (s->res != 0)
-                SubCallDeleteFuncNonISysObjTypeRes(s->res, m->mot);
+            void *res = s->res;
+            __asm__("" : "+r"(res));
+            if (res != 0)
+                SubCallDeleteFuncNonISysObjTypeRes(res, m->mot);
         }
     }
 }
 
-#ifdef NONMATCHING
-/* 3 diffs (was 16): in the deleteNonISys loop the Original loads s->res into v0,
-   tests it with beqz and copies it to a0 in the delay slot; ours loads it
-   straight into a0 and uses beql. The copy q for the last call (permuter
-   find) keeps o in the registers the Original uses through both loops. */
 static void func_000920F0(Obj *o)
 {
     Obj *q;
@@ -80,4 +77,3 @@ static void func_000920F0(Obj *o)
     flushScriptObjImmediate(o);
     FlushLayoutObjImmediate(q);
 }
-#endif
