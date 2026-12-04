@@ -414,10 +414,7 @@
   "src/xff/KERNEL/sg2smfp_open.c": [
     "--asm-fill-delay-slots"
   ],
-  "src/xff/KERNEL/Sg2SmfpPlay.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/Sg2SmfpSetParam.c": [
+  "src/xff/KERNEL/sg2smfp_play.c": [
     "--asm-fill-delay-slots"
   ],
   "src/xff/GAMECORE/func_000A0058.c": [
