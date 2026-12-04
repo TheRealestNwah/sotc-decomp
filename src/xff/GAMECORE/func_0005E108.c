@@ -13,22 +13,24 @@ typedef struct {
     char *rowTab;
 } ClothObj;
 
-static inline void mulMat4(float *dst, float *vec, char *mat)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(dst), "r"(vec), "r"(mat) : "memory");
-}
+#define mulMat4(dst, vec, mat)                                             __asm__ __volatile__("lqc2 vf8, 0x0(%1)
+"                                                  "lqc2 vf14, 0x0(%2)
+"                                                 "lqc2 vf15, 0x10(%2)
+"                                                "lqc2 vf16, 0x20(%2)
+"                                                "lqc2 vf17, 0x30(%2)
+"                                                "vmulax.xyzw ACC, vf14, vf8x
+"                                        "vmadday.xyzw ACC, vf15, vf8y
+"                                       "vmaddaz.xyzw ACC, vf16, vf8z
+"                                       "vmaddw.xyzw vf10, vf17, vf8w
+"                                       "sqc2 vf10, 0x0(%0)
+"                                                 : : "r"(dst), "r"(vec), "r"(mat) : "memory")
 
-#ifdef NONMATCHING /* 24 diffs, same word count. The per-row solveRow helper taking delta as a parameter gives the Original's hoisted sp+0x10 with a per-row copy. Remaining: tmp also goes through a parameter, so it is copied into $t1 instead of being addressed as $sp; with tmp local to collide, the slots swap (delta at sp+0). Register numbers follow from that. while (x-- != 0) loops give the Original addiu/beq -1 shape; $8 and $2 are pinned in the asm like the Original. */
+#ifdef NONMATCHING /* 3 diffs, same word count. tmp is reached through macros (COLLIDE, mulMat4)
+   so it is addressed as $sp like the Original; an inline parameter copied it into $t1. The delta
+   pointer is copied once per row, inside the column guard, through an empty asm. Remaining: the
+   Original computes sp+0x10 once before the row loop ($t9) and copies it ($t1) per row; ours
+   computes it directly into $t1. while (x-- != 0) loops give the Original addiu/beq -1 shape;
+   $8 and $2 are pinned in the asm like the Original. */
 static inline void constrain(float *p, float *prev, float f3, float f4, float *delta)
 {
     float q;
@@ -59,52 +61,17 @@ static inline void constrain(float *p, float *prev, float f3, float f4, float *d
     }
 }
 
-static inline void collide(float *p, char *col, float *tmp)
-{
-
-    mulMat4(tmp, p, col + 0x40);
-    if (*(float *)(col + 0x84) < tmp[2] && tmp[2] < 0.0f) {
-        float d;
-
-        __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                             "vmul.xy vf7, vf7, vf7\n"
-                             "vaddy.x vf7, vf7, vf7y\n"
-                             "qmfc2.ni $2, vf7\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(d) : "r"(tmp) : "$2");
-        if (d < *(float *)(col + 0x80)) {
-            float s = *(float *)(col + 0x80) / d;
-
-            __asm__("sqrt.s %0, %1" : "=f"(s) : "f"(s));
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "mfc1 $8, %1\n"
-                                 "qmtc2.ni $8, vf6\n"
-                                 "vmulx.xy vf5, vf5, vf6x\n"
-                                 "sqc2 vf5, 0x0(%0)\n"
-                                 : : "r"(tmp), "f"(s) : "$8", "memory");
-            mulMat4(p, tmp, col);
-        }
-    }
-}
-
-static inline void solveRow(float *prev, int cols, char *world, float f3, float f4, float *tmp, float *delta)
-{
-    int c = cols - 1;
-
-    while (c-- != 0) {
-        float *p = prev + 4;
-        char *col;
-        int k = *(int *)(world + 0x120);
-
-        col = world;
-        while (k-- != 0) {
-            collide(p, col, tmp);
-            col += 0x90;
-        }
-        constrain(p, prev, f3, f4, delta);
-        prev = p;
-    }
-}
+#define COLLIDE(p, col)                                                                              do {                                                                                                 mulMat4(tmp, p, (col) + 0x40);                                                                   if (*(float *)((col) + 0x84) < tmp[2] && tmp[2] < 0.0f) {                                            float d;                                                                                         __asm__ __volatile__("lqc2 vf7, 0x0(%1)
+"                                                                           "vmul.xy vf7, vf7, vf7
+"                                                                       "vaddy.x vf7, vf7, vf7y
+"                                                                      "qmfc2.ni $2, vf7
+"                                                                            "mtc1 $2, %0
+"                                                                                 : "=f"(d) : "r"(tmp) : "$2");                                               if (d < *(float *)((col) + 0x80)) {                                                                  float s = *(float *)((col) + 0x80) / d;                                                          __asm__("sqrt.s %0, %1" : "=f"(s) : "f"(s));                                                     __asm__ __volatile__("lqc2 vf5, 0x0(%0)
+"                                                                           "mfc1 $8, %1
+"                                                                                 "qmtc2.ni $8, vf6
+"                                                                            "vmulx.xy vf5, vf5, vf6x
+"                                                                     "sqc2 vf5, 0x0(%0)
+"                                                                           : : "r"(tmp), "f"(s) : "$8", "memory");                                     mulMat4(p, tmp, col);                                                                        }                                                                                            }                                                                                            } while (0)
 
 static void func_0005E108(ClothObj *cloth, int unused, char *world)
 {
@@ -120,8 +87,26 @@ static void func_0005E108(ClothObj *cloth, int unused, char *world)
 
     while (r-- != 0) {
         float *prev = *(float **)(row + 0x10);
+        int c = cols - 1;
 
-        solveRow(prev, cols, world, f3, f4, tmp, delta);
+        if (c-- != 0) {
+            float *dp = delta;
+
+            __asm__("" : "+r"(dp));
+            do {
+                float *p = prev + 4;
+                char *col;
+                int k = *(int *)(world + 0x120);
+
+                col = world;
+                while (k-- != 0) {
+                    COLLIDE(p, col);
+                    col += 0x90;
+                }
+                constrain(p, prev, f3, f4, dp);
+                prev = p;
+            } while (c-- != 0);
+        }
         row += 0x18;
     }
 }
