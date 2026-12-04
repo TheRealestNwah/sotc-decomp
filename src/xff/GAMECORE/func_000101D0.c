@@ -66,9 +66,6 @@ static void func_000101D0(void)
     bossStatSetActiveBoss(base);
 }
 
-/* Matches, but spimdisasm merged it into func_000101D0's asm with no label at
- * 0x103A8, so the splice step can't place it yet. */
-#ifdef NONMATCHING
 static void func_000103A8(void)
 {
     int *sh = DldSysUndefSymbol == SH_BossStatusDEFAULT ? 0 : SH_BossStatusDEFAULT;
@@ -89,4 +86,3 @@ static void func_000103A8(void)
         addPlayerMaxGrip(base[i].grip);
     }
 }
-#endif
