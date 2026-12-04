@@ -32,7 +32,6 @@ extern s128 ZeroVector;
 extern float GAMEUTIL_get_difference_value(int, float, float);
 extern float powf(float, float);
 extern float GAMEUTIL_get_increase_value(int, float, float);
-extern void func_00009730(void *, int);
 extern float GAMEUTIL_get_move_radi_from_yaw1_to_yaw2_extend(int, int, float, float);
 extern float GAMEUTIL_increase_yaw(int, float, float);
 extern int GAMEUTIL_is_reach_aim_yaw_angle(float *out, float a, float b, float aim);
@@ -669,6 +668,7 @@ void GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(void *arg0, int arg1
 }
 
 static int func_000096E8(RatioControl *, float, float);
+static void func_00009730(RatioControl *, int);
 void GAMEUTIL_set_param_interp_ratio_cntrl(char *input, float start, float duration)
 {
     RatioControl *control = (void *)input;
@@ -702,6 +702,20 @@ static int func_000096E8(RatioControl *control, float start, float duration)
         (control->start != start || control->duration != duration))
         return 1;
     return 0;
+}
+
+/* After the range changed, moves time to the same ratio of the new range. */
+static void func_00009730(RatioControl *control, int changed)
+{
+    if (changed != 1)
+        return;
+    if (control->ratio <= 0.0f) {
+        if (control->time > control->start)
+            control->time = control->start;
+    } else if (control->ratio >= 1.0f)
+        control->time = control->start + control->duration;
+    else
+        control->time = interpolate(control->start + control->duration, control->start, control->ratio);
 }
 
 float GAMEUTIL_reset_interp_value_cntrl(InterpValueCntrl *cntrl, float value)
