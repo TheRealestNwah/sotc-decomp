@@ -34,3 +34,15 @@ static void func_0000BA70(void)
     }
     setRatio(cur);
 }
+
+#ifdef NONMATCHING /* 5 diffs: FP register allocation in the setRatio inline */
+static void func_0000BB50(void)
+{
+    char *g = gcGlobalVar;
+
+    *(unsigned long *)(g + 0x140) = *(unsigned long *)(g + 0x128) + *(unsigned long *)(g + 0x140);
+    *(unsigned long *)(g + 0x138) = *(unsigned long *)g << 8 >> 8;
+    *(unsigned long *)(g + 0x128) = 0;
+    setRatio(*(float *)(g + 0x1A0));
+}
+#endif
