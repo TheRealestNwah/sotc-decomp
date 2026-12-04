@@ -1,6 +1,6 @@
-/* Parked: 7 diffs with -fno-strict-aliasing (9 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers, and listing v twice in the matrix asm puts point, e2, the vertex array and e1 in the Original's $s4-$s7. Remaining: one reloaded
- * stack pointer goes to $a0 where the Original uses $v0, and the Original loads the -2e-5
- * constant before storing s and t. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
+/* Parked: 5 diffs with -fno-strict-aliasing (7 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers, and listing v twice in the matrix asm puts point, e2, the vertex array and e1 in the Original's $s4-$s7. An unused "r"(&d) on the pe2 subtract asm makes gcc load the -2e-5 constant before storing s and t, like the Original.
+ * Remaining: &d (addiu $v1, $sp, 0x20) is set up before that asm instead of after it, and one reloaded
+ * stack pointer goes to $a0 where the Original uses $v0. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
  * whose result is unused, which leaves the Original's dead c.lt.s. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -184,7 +184,7 @@ static inline int getSTDB(float *s, float *t, EdgeRef *edge, Vec4 *point)
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30
 "
                          "sqc2 vf31, 0x0(%0)
-" : : "r"(pe2) : "memory");
+" : : "r"(pe2), "r"(&d) : "memory");
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)
 "
                          "lqc2 vf6, 0x0(%1)
