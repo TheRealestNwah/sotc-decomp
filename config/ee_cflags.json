@@ -432,6 +432,9 @@
   "src/xff/MANAGER/initScriptSpriteObj.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/func_000E2568.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/ptclman.c": [
     "-fno-strict-aliasing"
   ],
