@@ -432,7 +432,7 @@
   "src/xff/MANAGER/initScriptSpriteObj.c": [
     "-fno-strict-aliasing"
   ],
-  "src/xff/MANAGER/ptclmanBuildEnvPacket.c": [
+  "src/xff/MANAGER/ptclman.c": [
     "-fno-strict-aliasing"
   ],
   "src/xff/KERNEL/func_00023DD0.c": [

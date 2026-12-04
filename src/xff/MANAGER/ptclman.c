@@ -1,21 +1,30 @@
-/* The header words are stored in offset order, with D_001360E4 read inline
-   (-fno-strict-aliasing, config/ee_cflags.json). */
-typedef int s128 __attribute__((mode(TI)));
+/* MANAGER particle packet buffer: ptclmanEnd .. ptclmanPut, in Original
+ * address order. */
+#include "manager/ptclman.h"
 
-typedef struct {
-    char *base;
-    int count;
-    int type;
-} PacketBuf;
-
-extern PacketBuf B_001487A8;
 extern s128 D_001360D0;
 extern int D_001360E4;
 
+extern void iosSetPacketPtrPath1(int *);
+extern void iosDlChainTailCurrent(char *);
 extern void iosCopyMatrix(void *, int);
 extern float getFogFactor0(void);
 extern float getFogFactor1(void);
 
+void ptclmanEnd(void)
+{
+    int *p = ptclmanGet();
+    p[0] = 0x60000000;
+    p[1] = 0;
+    p[2] = 0;
+    p[3] = 0x13000000;
+    ptclmanPut(1);
+    iosSetPacketPtrPath1(ptclmanGet());
+    iosDlChainTailCurrent(B_001487A8.base);
+}
+
+/* The header words are stored in offset order, with D_001360E4 read inline
+   (-fno-strict-aliasing, config/ee_cflags.json). */
 void ptclmanBuildEnvPacket(s128 *a, int type, int matrix, s128 *b, s128 *c)
 {
     char *head = B_001487A8.base + B_001487A8.count * 16;
@@ -45,4 +54,14 @@ void ptclmanBuildEnvPacket(s128 *a, int type, int matrix, s128 *b, s128 *c)
     *(int *)(p + 0xA8) = 0x0200018C;
     *(int *)(p + 0xAC) = 0x01000101;
     B_001487A8.count = B_001487A8.count + 0xD;
+}
+
+int *ptclmanGet(void)
+{
+    return (int *)(B_001487A8.base + B_001487A8.count * 0x10);
+}
+
+void ptclmanPut(int n)
+{
+    B_001487A8.count += n;
 }
