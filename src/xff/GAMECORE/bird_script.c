@@ -1,3 +1,48 @@
+extern char rootPtn[];
+extern void *isysGetThisSubThread(void);
+extern int iosCreatePartition(void *, int);
+extern char *GetScriptCharacterClass(void *);
+extern void CharaCtrlResetCtrlStatus(void *);
+extern void CharaCtrlResetAllScriptCtrlStatus(void *);
+extern char *_SCRMallocAlign(int, int, int);
+extern void isysJumpSubThread(void (*)(void), void *);
+extern int SCRGetSizeOfBossWork(void *);
+extern int SCRCharaInitBossWork(int, void *);
+extern void SCRReleaseBossWork(void);
+extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
+extern char *GetScriptClass(void *);
+extern void initScriptDataSystem(void *, int);
+extern void setReductionCosUserPathWork(void *, float);
+extern void func_00034C98(void);
+
+void nico_birdBossStart(void)
+{
+    void *th = isysGetThisSubThread();
+    int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4213);
+    char *c;
+    int *w;
+    int r;
+
+    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    CharaCtrlResetCtrlStatus(th);
+    CharaCtrlResetAllScriptCtrlStatus(th);
+    c = GetScriptCharacterClass(th);
+    w = (int *)_SCRMallocAlign(part, 0x41E0, 0x10);
+    *(int **)(c + 0x1200) = w;
+    r = SCRCharaInitBossWork(part, th);
+    *w = r;
+    SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
+    CharaCtrlResetCtrlStatus(th);
+    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    setReductionCosUserPathWork(w + 4, 2.09439504f);
+    w[0x41B4 / 4] = 0;
+    w[0x41B8 / 4] = 0;
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"((char *)w + 0x41C0) : "memory");
+    w[0x41D4 / 4] = 0;
+    w[0x41D8 / 4] = 0;
+    isysJumpSubThread(func_00034C98, w);
+}
+
 /* Bird path attain: looks up the two event points, follows each one's connecting line to its neighbour, takes the dot of the normalized directions (layout->point, point->neighbour) and sets the attainment position to the point with the larger dot. The loop walks pts/dot through a pointer pinned to s4 with the counter pinned to s5 (an int counter otherwise loses the strength-reduced pointer; char adds a sign extension), and the first VU subtraction pins its operands. The counter and the d0/d1 addresses (held in q0/q1) are set before the loop's pp init, so s4 is set after them as in the Original. An empty asm after the getPointData call keeps the p move into a1 ahead of the pts load, as in the Original. */
 
 typedef struct 
