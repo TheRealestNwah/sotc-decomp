@@ -141,3 +141,74 @@ static void func_00072928(int menu, int *work, unsigned int flags, unsigned int 
         }
     }
 }
+
+extern OptionBlock *PlayerControlButtonContext_control_default;
+extern char RO_0017E148[];
+extern int SpriteMenuGetPartsDefValueByHashStr(int, char *, char *);
+extern void SpriteMenuSetSelectMenuId(int, int);
+
+#ifdef NONMATCHING /* 18 diffs: s0/s1 and s3/s4 register swaps in the case 10 and case 11 loops */
+static inline int *keyOf(int i)
+{
+    Keys k = RO_0017E070;
+
+    return k.p[i];
+}
+
+/* Button-config page callback: confirms a row, restores the defaults or applies the edited keys. */
+static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
+{
+    unsigned int i, j;
+
+    if (flags & 1) {
+        switch (sel) {
+        case 10: {
+            char *bc = "BUTTON_CONFIG";
+            B_0018B6A8.block = *PlayerControlButtonContext_control_default;
+            for (i = 0; i < 16; i++) {
+                for (j = 0; j < 16; j++) {
+                    if (D_0017AE18[j] == i) {
+                        B_0018B700[i] = j;
+                        break;
+                    }
+                }
+            }
+            for (i = 0; i < 10; i++) {
+                Keys k0 = RO_0017E070;
+                SpriteMenuSetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i], D_0017AE18[*k0.p[i]]);
+            }
+        }
+            break;
+        case 11: {
+            char *bc = "BUTTON_CONFIG";
+            for (i = 0; i < 10; i++) {
+                int v = SpriteMenuGetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i]);
+                *keyOf(i) = B_0018B700[v];
+            }
+            SpriteMenuSetDispFlag(menu, LAYER(menu, "BUTTON_CONFIG"), 0);
+            SpriteMenuSetDispFlag(menu, LAYER(menu, "OPTION_TOP"), 1);
+            SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
+        }
+            break;
+        default:
+            SpriteMenuSetDispFlag(menu, LAYER(menu, RO_0017E148), 1);
+            SpriteMenuSetLayer(menu, LAYER(menu, RO_0017E148));
+            {
+                int *p = keyOf(sel);
+                SpriteMenuSetSelectMenuId(menu, D_0017AE18[*p]);
+            }
+            break;
+        }
+    } else if (flags & 2) {
+        char *bc = "BUTTON_CONFIG";
+        for (i = 0; i < 10; i++) {
+            int v = SpriteMenuGetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i]);
+            Keys k0 = RO_0017E070;
+            *k0.p[i] = B_0018B700[v];
+        }
+        SpriteMenuSetDispFlag(menu, LAYER(menu, "BUTTON_CONFIG"), 0);
+        SpriteMenuSetDispFlag(menu, LAYER(menu, "OPTION_TOP"), 1);
+        SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
+    }
+}
+#endif
