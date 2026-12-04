@@ -17,6 +17,8 @@ Steps:
      original relocation implies. Where spimdisasm got it wrong, the line keeps
      its original bytes and gets an explicit `.reloc`;
    - branches to addresses spimdisasm referenced without a label get one;
+   - functions spimdisasm ran on into from the one before (unreferenced
+     statics) get an `alabel` (label_inner_functions has the evidence rules);
    - an unaligned tail at the end of a section is emitted as .byte.
 4. Write asm/xff/<MODULE>/<MODULE>.s, which includes the section files and
    marks the original global symbols .globl.
@@ -41,6 +43,7 @@ from elftools.elf.elffile import ELFFile
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tools.functions import (  # noqa: E402
     ADDRESS_NAME_RE,
+    R_MIPS_26,
     R_MIPS_32,
     R_MIPS_HI16,
     R_MIPS_LO16,
@@ -120,6 +123,97 @@ def label_addresses(sections: list[SectionAsm]) -> dict[str, tuple[str, int]]:
         for name in pending:
             labels[name] = (sec.name, sec.base + sec.size)
     return labels
+
+
+BRANCH_TARGET_RE = re.compile(r"(?:\.L|[A-Za-z]+_)([0-9A-F]{8})\s*$")
+BRANCH_LABEL_LINE_RE = re.compile(r"^\s*\.L[0-9A-F]{8}:\s*$")
+STACK_FRAME_RE = re.compile(r"^addiu\s+\$sp,\s*\$sp,\s*-")
+
+
+def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
+    """Add an `alabel func_XXXXXXXX` where a function starts inside one that
+    spimdisasm ran on into it (an unreferenced static has no symbol, so the
+    disassembly continues the previous function through it).
+
+    An address starts a function when all of these hold:
+    - the code before it can't fall through: a `jr $ra` or `j` and its delay
+      slot, then only nops (alignment);
+    - no branch in the enclosing function crosses it, and the code before it
+      has no jump-table `jr`, which could reach anything after it;
+    - something says it's an entry: a `j`/`jal` relocation targets it, or a
+      stack frame is set up (`addiu $sp, $sp, -N`) before its first branch.
+    Returns the new lines and the names added."""
+    entries = {
+        sec.base + r.addend
+        for r in sec.relocs.values()
+        if r.type == R_MIPS_26 and r.section_relative and r.target == sec.name and r.addend
+    }
+    # (line index, address, mnemonic, operands) per instruction; function starts.
+    insns: list[tuple[int, int, str, str]] = []
+    starts: set[int] = set()  # indexes into insns where spimdisasm starts a function
+    labelled: set[int] = set()  # addresses with a symbol label
+    pending = False
+    for i, text in enumerate(sec.lines):
+        if re.match(r"\s*(?:glabel|alabel|jlabel|ehlabel|dlabel)\s", text):
+            pending = True
+            continue
+        if m := LINE_RE.match(text):
+            address = int(m.group(2), 16)
+            if pending:
+                starts.add(len(insns))
+                labelled.add(address)
+                pending = False
+            insns.append((i, address, m.group(5), m.group(6).strip()))
+
+    bounds = sorted(starts | {0, len(insns)})
+    found: dict[int, str] = {}  # line index -> name
+    for lo, hi in zip(bounds, bounds[1:], strict=False):
+        body = insns[lo:hi]
+        branches = []
+        for _, address, mnemonic, operands in body:
+            if mnemonic.startswith("b") or mnemonic == "j":
+                if m := BRANCH_TARGET_RE.search(operands):
+                    branches.append((address, int(m.group(1), 16)))
+        for k in range(2, len(body)):
+            _, address, mnemonic, operands = body[k]
+            if mnemonic == "nop":
+                continue
+            j = k - 1
+            while j >= 2 and body[j][2] == "nop":
+                j -= 1
+            stop_mnemonic, stop_operands = body[j - 1][2], body[j - 1][3]
+            if not (stop_mnemonic == "j" or (stop_mnemonic == "jr" and stop_operands == "$ra")):
+                continue
+            if address in labelled:
+                continue
+            if any(m == "jr" and o != "$ra" for _, _, m, o in body[:k]):
+                continue
+            if any((s < address) != (t < address) for s, t in branches):
+                continue
+            entry = address in entries
+            if not entry:
+                for _, _, m, o in body[k:]:
+                    if m.startswith("b") or m.startswith("j"):
+                        break
+                    if STACK_FRAME_RE.match(f"{m} {o}"):
+                        entry = True
+                        break
+            if entry:
+                found[body[k][0]] = f"func_{address:08X}"
+                labelled.add(address)
+
+    if not found:
+        return sec.lines, []
+    out = []
+    for i, text in enumerate(sec.lines):
+        if i in found:
+            # Before any branch label spimdisasm put at the same address.
+            at = len(out)
+            while at and BRANCH_LABEL_LINE_RE.match(out[at - 1]):
+                at -= 1
+            out.insert(at, f"alabel {found[i]}")
+        out.append(text)
+    return out, list(found.values())
 
 
 def referenced_address(name: str, operands: str, labels: dict[str, tuple[str, int]]) -> int | None:
@@ -314,6 +408,10 @@ def split(xff: Path, out_dir: Path, obj_dir: Path) -> tuple[Path, Fixups, list[s
                 lambda s: s["st_info"]["bind"] == "STB_GLOBAL" and isinstance(s["st_shndx"], int),
             )
         ]
+
+    for sec in sections:
+        if sec.name == ".text":
+            sec.lines, _ = label_inner_functions(sec)
 
     order = {".text": 0, ".vutext": 1, ".data": 2, ".vudata": 3, ".rodata": 4, ".bss": 5}
     sections.sort(key=lambda s: order.get(s.name, 9))

@@ -10,6 +10,7 @@ from tools.xff_split import (
     add_twins,
     global_aliases,
     label_addresses,
+    label_inner_functions,
     postprocess,
     referenced_address,
     split,
@@ -186,3 +187,65 @@ def test_referenced_address_includes_offsets():
     assert referenced_address("sym", "%lo(sym - 0x4)($v0)", labels) == 0x1FC
     assert referenced_address("RO_00000300", "%hi(RO_00000300)", labels) == 0x300
     assert referenced_address("unknown", "unknown", labels) is None
+
+
+def text_section(rows, relocs=None):
+    """rows: an instruction (mnemonic and operands) or a label line per row."""
+    lines, offset = [], 0
+    for row in rows:
+        if row.startswith("glabel") or row.endswith(":"):
+            lines.append(row)
+            continue
+        lines.append(line(offset, "00000000", row))
+        offset += 4
+    return SectionAsm(".text", lines, BASE, offset, bytes(offset), relocs or {})
+
+
+EPILOGUE = ["glabel func_00000100", "jr $ra", " addiu $sp, $sp, 0x10", "nop"]
+
+
+def test_unreferenced_static_after_return_gets_a_label():
+    sec = text_section(EPILOGUE + ["addiu $sp, $sp, -0x20", "jr $ra", " nop"])
+    lines, names = label_inner_functions(sec)
+    assert names == ["func_0000010C"]
+    assert lines[lines.index("alabel func_0000010C") + 1].endswith("addiu $sp, $sp, -0x20")
+
+
+def test_label_goes_before_a_branch_label_at_the_same_address():
+    sec = text_section(
+        ["glabel func_00000100", "j bar", " nop", "  .L00000108:", "addiu $sp, $sp, -0x20"]
+    )
+    lines, names = label_inner_functions(sec)
+    assert names == ["func_00000108"]
+    assert lines[3:5] == ["alabel func_00000108", "  .L00000108:"]
+
+
+def test_jump_target_without_stack_frame_gets_a_label():
+    relocs = {0x40: Reloc(4, ".text", True, 0xC)}  # a j/jal elsewhere targets .text+0xC
+    sec = text_section(EPILOGUE + ["addiu $v0, $zero, 0x1", "jr $ra", " nop"], relocs)
+    assert label_inner_functions(sec)[1] == ["func_0000010C"]
+
+
+def test_leaf_code_without_evidence_gets_no_label():
+    sec = text_section(EPILOGUE + ["addiu $v0, $zero, 0x1", "jr $ra", " nop"])
+    assert label_inner_functions(sec) == (sec.lines, [])
+
+
+def test_code_a_branch_crosses_into_is_not_a_function():
+    sec = text_section(
+        ["glabel func_00000100", "beqz $a0, .L00000114", " nop", "jr $ra", " nop"]
+        + ["addiu $sp, $sp, -0x20", "  .L00000114:", "jr $ra", " nop"]
+    )
+    assert label_inner_functions(sec)[1] == []
+
+
+def test_code_after_a_jump_table_is_not_a_function():
+    sec = text_section(
+        ["glabel func_00000100", "jr $v0", " nop", "jr $ra", " nop", "addiu $sp, $sp, -0x20"]
+    )
+    assert label_inner_functions(sec)[1] == []
+
+
+def test_existing_function_label_is_kept():
+    sec = text_section(EPILOGUE + ["glabel func_0000010C", "addiu $sp, $sp, -0x20"])
+    assert label_inner_functions(sec)[1] == []
