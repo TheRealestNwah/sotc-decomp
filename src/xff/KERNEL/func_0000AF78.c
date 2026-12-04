@@ -19,11 +19,11 @@ extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
 #ifdef NONMATCHING
-/* Parked: 23 words differ. Control flow and frame match. A separate return
+/* Parked: 20 words differ. Control flow and frame match. A separate return
  * variable keeps the section counter a biv, and the type checks go through a
  * stepping pointer. mod is pinned to $20 (the Original's s4) with a barrier
  * after the info load; the section loop rereads mod->info, and the reloc count
- * is copied before the inner loop (permuter). The Original still reduces
+ * is copied from &sects[r] before the inner loop (permuter). The Original still reduces
  * &info->sects[r] to a byte-offset giv plus a base copy (constants 4/9 in
  * s3/s2); this draft makes a second pointer biv instead. */
 static int func_0000AF78(int addr)
@@ -46,7 +46,7 @@ static int func_0000AF78(int addr)
                 RelSect *s = &mod->info->sects[r];
                 unsigned int j;
                 Rel *rl = s->rels;
-                count = p->count;
+                count = s->count;
                 for (j = 0; j < count; j++, rl++) {
                     Sym *sym = &info->syms[rl->info >> 8];
                     if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
