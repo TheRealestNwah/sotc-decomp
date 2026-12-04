@@ -33,7 +33,10 @@ typedef struct {
 
 extern void *malloc_from_root_partition(int, const char *);
 extern void isysInitGroup(void *);
-extern void func_000C5608(void);
+extern void iosUnitMatrix(void *);
+extern char B_00149A00[];
+
+static void func_000C5608(void);
 
 extern char *D_001370CC;
 extern GWorkList B_001499B0;
@@ -94,4 +97,18 @@ void init_particle_manager(void)
     resetTimer(&B_001499D8);
     resetTimer(&B_001499E8);
     func_000C5608();
+}
+
+/* Resets the particle manager's two matrices and its counters. */
+static void func_000C5608(void)
+{
+    char *m = B_00149A00;
+
+    iosUnitMatrix(m);
+    iosUnitMatrix(m + 0x40);
+    *(int *)(m + 0x80) = 0;
+    *(int *)(m + 0x84) = 0;
+    *(int *)(m + 0x88) = 0;
+    *(int *)(m + 0x8C) = 0;
+    *(int *)(m + 0x90) = 0;
 }
