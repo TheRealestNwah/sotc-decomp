@@ -67,16 +67,17 @@ static inline void deleteNonISys(Obj *o)
 }
 
 #ifdef NONMATCHING
-/* 16 diffs: o and i swap s4/s5 in the first loop, the second loop's o->type
-   load isn't hoisted into the blezl delay slot, and s->res loads straight into
-   a0 instead of v0 then a0. The empty asm on o keeps gcc from holding o + 0x20
-   in a saved register across both loops, which the Original doesn't do. */
+/* 3 diffs (was 16): in the deleteNonISys loop the Original loads s->res into v0,
+   tests it with beqz and copies it to a0 in the delay slot; ours loads it
+   straight into a0 and uses beql. The copy q for the last call (permuter
+   find) keeps o in the registers the Original uses through both loops. */
 static void func_000920F0(Obj *o)
 {
+    Obj *q;
     deleteNonISys(o);
-    __asm__("" : "+r"(o));
+    q = o;
     deleteSubObjects(o);
     flushScriptObjImmediate(o);
-    FlushLayoutObjImmediate(o);
+    FlushLayoutObjImmediate(q);
 }
 #endif
