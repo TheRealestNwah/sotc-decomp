@@ -5,9 +5,10 @@
  * to the next orient, flags the group's characters (9) and orient managers (29) as cut
  * finished and starts the next animation. When the orients run out it ends the animation
  * and keeps feeding the effect manager forever.
- * Parked at 7 diffs: the cut argument's lwc1 is scheduled one slot early, and the two
- * spill slots for &obj->anim (0x34, 0x38) are swapped between the animation-end and the
- * next-cut uses. */
+ * Parked at 4 diffs: the cut argument's lwc1 is scheduled before the first range test
+ * instead of in its bc1t delay slot (the Original loads it after the compare, on both
+ * paths). The &obj->anim spill slots match once the animation end goes through its own
+ * pointer and the next cut passes animp. */
 #ifdef NONMATCHING
 extern int *DldSysUndefSymbol;
 extern struct { char pad[0x1AC]; int demoSync; } gcGlobalVar;
@@ -147,8 +148,11 @@ void func_00010CB0(DemoCamObj *self)
             fireCut(cb, cb->arg, 1);
             h = GetDemoOrientNext(&info);
             if (h == 0) {
-                end_camera_lws_animation(*animp);
-                *animp = -1;
+                {
+                    int *ap = &obj->anim;
+                    end_camera_lws_animation(*ap);
+                    *ap = -1;
+                }
                 obj->finished = 1;
                 for (;;) {
                     fsEffectManagerSetDemoParam(dldResolve(&r->effect));
@@ -176,7 +180,7 @@ void func_00010CB0(DemoCamObj *self)
             }
             res = (DemoRes *)dldResolve(h);
             res->cut.done = 0;
-            frames = func_00010A88(&obj->anim, res, (char *)obj, thread);
+            frames = func_00010A88(animp, res, (char *)obj, thread);
             obj->cut++;
             end += frames;
         }
