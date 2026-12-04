@@ -1,7 +1,8 @@
-/* Parked attempt: about 16 instructions differ. Pinning info, print and names
-   to the Original's callee-saved registers fixes the allocation; what is left
-   is scheduling: the sections load before the base = 0 store, the format
-   pointer lui in the print block, and the operand order of the final sum. */
+/* Parked attempt: about 14 instructions differ. Pinning info, print and names
+   to the Original's callee-saved registers fixes the allocation, and the
+   do/while (0) around the two field loads moves them past the base = 0 store
+   as in the Original. What is left is scheduling: the format pointer lui in
+   the print block and the order of the final sum's loads. */
 #ifdef NONMATCHING
 struct Section {
     int addr;
@@ -33,12 +34,13 @@ extern char D_00136230[];
 extern char D_00136258[];
 extern char D_00136288[];
 extern char *D_00131CC0[];
+typedef int (*PrintFn)(const char *, ...);
 
 void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
                    int (*allocHigh)(int size), int (*print_)(const char *format, ...))
 {
-    register struct ElfInfo *info asm("$18") = info_;
-    register int (*print)(const char *, ...) asm("$17") = print_;
+    register struct ElfInfo *info asm("$18");
+    register PrintFn print asm("$17");
     struct Section *sec;
     register int *names asm("$19");
     int high;
@@ -47,11 +49,15 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
     char *fmt;
     int p;
 
+    info = info_;
+    print = print_;
     high = 2;
     sec = info->sections + 1;
     base = 0;
-    i = info->numSections;
-    names = info->names;
+    do {
+        i = info->numSections;
+        names = info->names;
+    } while (0);
     if (print) {
         print(D_00136218);
     }
@@ -107,6 +113,7 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
         }
     }
 
-    info->entry = info->entryOffset + base;
+    info->entry = info->entryOffset;
+    info->entry += base;
 }
 #endif
