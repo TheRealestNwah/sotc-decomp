@@ -209,6 +209,18 @@ def test_unreferenced_static_after_return_gets_a_label():
     lines, names = label_inner_functions(sec)
     assert names == ["func_0000010C"]
     assert lines[lines.index("alabel func_0000010C") + 1].endswith("addiu $sp, $sp, -0x20")
+    assert lines[-1] == "endlabel func_0000010C"
+
+
+def test_added_function_ends_before_the_next_function_label():
+    sec = text_section(
+        EPILOGUE
+        + ["addiu $sp, $sp, -0x20", "jr $ra", " nop", "  .L00000118:"]
+        + ["glabel func_0000011C", "jr $ra", " nop"]
+    )
+    lines, _ = label_inner_functions(sec)
+    end = lines.index("endlabel func_0000010C")
+    assert lines[end - 1].endswith(" nop") and lines[end + 1] == "  .L00000118:"
 
 
 def test_label_goes_before_a_branch_label_at_the_same_address():

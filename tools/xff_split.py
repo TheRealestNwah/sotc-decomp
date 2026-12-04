@@ -126,6 +126,7 @@ def label_addresses(sections: list[SectionAsm]) -> dict[str, tuple[str, int]]:
 
 
 BRANCH_TARGET_RE = re.compile(r"(?:\.L|[A-Za-z]+_)([0-9A-F]{8})\s*$")
+FUNCTION_BOUNDARY_RE = re.compile(r"^\s*(?:glabel|alabel|endlabel|nonmatching)\s")
 BRANCH_LABEL_LINE_RE = re.compile(r"^\s*\.L[0-9A-F]{8}:\s*$")
 STACK_FRAME_RE = re.compile(r"^addiu\s+\$sp,\s*\$sp,\s*-")
 
@@ -204,15 +205,32 @@ def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
 
     if not found:
         return sec.lines, []
-    out = []
+    # Each added function also gets an endlabel after its last instruction (before
+    # the next function label), so tools that read a function up to its
+    # endlabel (m2c.py) can take it on its own.
+    out: list[str] = []
+    current = None  # the added function being emitted
+    last_insn = 0  # index in out after its last instruction
+
+    def close() -> None:
+        if current is not None:
+            out.insert(last_insn, f"endlabel {current}")
+
     for i, text in enumerate(sec.lines):
+        if i in found or FUNCTION_BOUNDARY_RE.match(text):
+            close()
+            current = None
         if i in found:
             # Before any branch label spimdisasm put at the same address.
             at = len(out)
             while at and BRANCH_LABEL_LINE_RE.match(out[at - 1]):
                 at -= 1
             out.insert(at, f"alabel {found[i]}")
+            current = found[i]
         out.append(text)
+        if LINE_RE.match(text):
+            last_insn = len(out)
+    close()
     return out, list(found.values())
 
 
