@@ -24,12 +24,14 @@ extern long dpmul(long, long);
 extern long dpadd(long, long);
 typedef union { double d; long l; } DL;
 
-#ifdef NONMATCHING /* 15 diffs */
+/* Case 0x10: y lives in $s0 and its quotient comes back through $v0 (the pinned temporary and
+   empty asm keep gcc from dividing straight into $s0); x is divided in place. */
 int Sg2SmfpSetParam(int id, int param, int value, int arg)
 {
     Smfp *s;
     int a, b;
-    int x, y;
+    int x;
+    register int y asm("$16");
     DL t, d, r, m;
     int tick;
 
@@ -61,10 +63,13 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
         a = B_000E0DC0[id].x14;
         x = value;
         y = value;
-        if (a < b)
-            y = value * a / b;
-        else if (b < a)
-            x = value * b / a;
+        if (a < b) {
+            y = value * a;
+            { register int t asm("$2") = y / b; __asm__("" : "+r"(t)); y = t; }
+        } else if (b < a) {
+            x = value * b;
+            x = x / a;
+        }
         B_000E0DC0[id].x10 = x;
         B_000E0DC0[id].x14 = y;
         Sg2ModSetParam(B_000E0DC0[id].mod, 0x100, value, arg);
@@ -113,6 +118,3 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
     }
     return 0;
 }
-#else
-extern int Sg2SmfpSetParam(int id, int param, int value, int arg);
-#endif
