@@ -43,20 +43,18 @@ extern u64 *iosGetPacketPtrPath1(void);
 extern void iosSetPacketPtrPath1(u64 *);
 extern void iosDlChainTailCurrent(void *);
 
-#ifdef NONMATCHING
-/* Parked: same packet, but the original keeps the packet pointer in two
-   registers (t1 and s0), which shifts the register allocation. */
 void iosTransTex(void *src, int dbp, int w, int h, int psm)
 {
     u64 *p;
     char *q;
     int qwc;
+    u64 n;
 
     q = (char *)iosGetPacketPtrPath1();
-    p = (u64 *)q;
     if (q == 0) {
         return;
     }
+    p = (u64 *)q;
     ((GifTag *)&p[2])->q = 0;
     ((GifTag *)&p[2])->b.EOP = 1;
     ((GifTag *)&p[2])->b.NREG = 1;
@@ -70,9 +68,10 @@ void iosTransTex(void *src, int dbp, int w, int h, int psm)
     p[9] = 0x52;
     p[10] = 0;
     p[11] = 0x53;
-    p[0] = (((GifTag *)&p[2])->b.NLOOP + 1) | 0x10000000;
+    n = ((GifTag *)&p[2])->b.NLOOP;
+    p[0] = (n + 1) | 0x10000000;
     ((int *)p)[2] = 0;
-    ((int *)p)[3] = ((int)((GifTag *)&p[2])->b.NLOOP + 1) | 0x50000000;
+    ((int *)p)[3] = ((int)n + 1) | 0x50000000;
     q += 0x60;
 
     switch (psm) {
@@ -121,4 +120,3 @@ void iosTransTex(void *src, int dbp, int w, int h, int psm)
     iosSetPacketPtrPath1((u64 *)(q + 0x30));
     iosDlChainTailCurrent(p);
 }
-#endif
