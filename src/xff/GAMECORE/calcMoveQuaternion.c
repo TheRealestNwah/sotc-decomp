@@ -68,27 +68,31 @@ static inline void quatMul(Vec4 *out, Vec4 *b)
                          : : "r"(out), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 77 diffs: address-register CSE of the sp+0x20/0x30 slots and Identity pointer ($t1-$t5 in the original) */
+#ifdef NONMATCHING /* 38 diffs, same size. Both halves of the loop are one inlined slerp step (copy the target, dot, negate if negative, lerpNorm). Remaining: the Original hoists sp+0x30 into $t4 with a $t1 copy and uses $f21/$f0 directly in lerpNorm, where ours copies the float argument ($f13/$f2) and allocates the address registers differently. A macro form scores 95. */
+static inline void slerp(Vec4 *out, Vec4 *from, Vec4 *to, float t)
+{
+    Vec4 tmp;
+    float s;
+    tmp.q = to->q;
+    *(volatile float *)&s = dot4(from, &tmp);
+    if (*(volatile int *)&s < 0) negate4(&tmp);
+    lerpNorm(out, from, &tmp, t);
+}
+
 void calcMoveQuaternion(Vec4 *out, Vec4 *cur, Vec4 *tgt, float rate)
 {
-    Vec4 a, b, c, d;
+    Vec4 a, b;
     register float ratio __asm__("$f0");
-    float s40, s44;
 
     ratio = getRatioFromInterp(rate, 0.06666667f);
     a.q = tgt->q;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out) : "memory");
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)
+" : : "r"(out) : "memory");
     if (rate >= 0.06666667f && dot4(cur, &a) < 0.9993908f) {
         do {
-            c.q = *(s128 *)IdentityQuaternion;
-            *(volatile float *)&s40 = dot4(&a, &c);
-            if (*(volatile int *)&s40 < 0) negate4(&c);
-            lerpNorm(&b, &a, &c, 0.06666667f);
+            slerp(&b, &a, (Vec4 *)IdentityQuaternion, 0.06666667f);
             quatMul(out, &b);
-            d.q = a.q;
-            *(volatile float *)&s44 = dot4(cur, &d);
-            if (*(volatile int *)&s44 < 0) negate4(&d);
-            lerpNorm(&a, cur, &d, ratio);
+            slerp(&a, cur, &a, ratio);
         } while (dot4(cur, &a) < 0.9993908f);
     }
 }
