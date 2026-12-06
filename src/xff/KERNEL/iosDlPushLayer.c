@@ -12,24 +12,25 @@ extern char RO_00042FB8[];
 extern char RO_00042FA0[];
 extern void LoaderSysPrintf(const char *, ...);
 
-/* Parked: 1 word differs. The original passes layer to the printf from $a0 rather than its $s0 copy. A 25-minute permuter run found nothing better. */
-#ifdef NONMATCHING
 void iosDlPushLayer(int layer)
 {
-    int i = D_00040B00;
-    register int n __asm__("$5") = i + 1;
-    __asm__("" : "+r"(n));
+    int l;
+    int i;
+    int n;
+    int v;
 
-    B_00065048[i] = B_00065018.layer;
+    /* Separate copy: the printf below takes layer from $a0, the rest uses $s0. */
+    __asm__("" : "=r"(l) : "0"(layer));
+    i = D_00040B00;
+    v = B_00065018.layer;
+    B_00065048[i] = v;
+    n = i + 1;
     D_00040B00 = n;
     if (n >= 0x100)
         LoaderSysPrintf(RO_00042FB8, ((volatile PathState *)&B_00065018)->layer, layer);
-    if (layer < 0)
+    if (l < 0)
         LoaderSysPrintf(RO_00042FA0);
-    else if (layer >= B_00065018.max)
-        layer = B_00065018.max - 1;
-    B_00065018.layer = layer;
+    else if (l >= B_00065018.max)
+        l = B_00065018.max - 1;
+    B_00065018.layer = l;
 }
-#else
-extern void iosDlPushLayer(int layer);
-#endif
