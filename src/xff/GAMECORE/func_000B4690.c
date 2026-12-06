@@ -10,20 +10,22 @@ extern int AI_JudgeNotCharaObjFunc();
 extern int AI_JudgeColAttrFunc();
 typedef int s128 __attribute__((mode(TI)));
 
-/* Parked: 7 diffs (same size, 133 words). Pinning cc to $s4 fixes the
- * callee-saved rotation; pinning the clip helper's result to $a1 puts it
- * where the Original keeps it. In the fallback, 0.5f is loaded after the
- * plane lookup returns, held in $f1 behind an empty asm, with a memory
- * barrier after the plane copy. Remaining: the ClipCollisionDirectCallBack
- * a0 = sp+0x40 setup comes last instead of right after a1, and the post-call
- * a0 = sp+0x40 lands in the jal delay slot instead of before the beqz. */
-#ifdef NONMATCHING
+/* cc is pinned to $s4 and the clip helper's result to $a1, where the Original
+ * keeps them. The geom pointer is reloaded into a $a0 pin behind an empty asm
+ * right after the clip call, and the result is cleared after it, so both land
+ * before the beqz as in the Original. In the fallback, 0.5f is loaded after the
+ * plane lookup returns, held in $f1 behind an empty asm, with a memory barrier
+ * after the plane copy. */
 static inline int clipTarget(void *p, void *tgt, s128 *out, s128 *plane)
 {
     char geom[0x50] __attribute__((aligned(16)));
-    register int r __asm__("$5") = 0;
-    if (ClipCollisionDirectCallBack(geom, p, tgt, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0) {
-        *plane = *(s128 *)GetCollisionDBPlane(GetGeometryPointerCollisionDB(geom, 0));
+    register int r __asm__("$5");
+    int c = ClipCollisionDirectCallBack(geom, p, tgt, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0);
+    register char *g __asm__("$4") = geom;
+    __asm__("" : "+r"(g));
+    r = 0;
+    if (c != 0) {
+        *plane = *(s128 *)GetCollisionDBPlane(GetGeometryPointerCollisionDB(g, 0));
         *out = *(s128 *)(geom + 0x40);
         r = 1;
     }
@@ -110,4 +112,3 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
     }
     return 0;
 }
-#endif
