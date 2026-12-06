@@ -158,9 +158,6 @@
   "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": [
     "-fno-strict-aliasing"
   ],
-  "src/xff/GAMECORE/GAMEUTIL_set_col_plane_info.c": [
-    "-fno-strict-aliasing"
-  ],
   "src/xff/GAMECORE/begin_nico_sight_on.c": [
     "-fno-strict-aliasing"
   ],
@@ -312,9 +309,6 @@
     "-fno-rerun-loop-opt"
   ],
   "src/xff/GAMECORE/func_000ECED0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/GAMEUTIL_doit_col_plane_info_filter.c": [
     "-fno-strict-aliasing"
   ],
   "src/xff/KERNEL/Sg2SlotSetLfoVolSpeed.c": [
@@ -527,6 +521,9 @@
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/func_000124A0.c": [
+    "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/gameutil.c": [
     "-fno-strict-aliasing"
   ]
 }
