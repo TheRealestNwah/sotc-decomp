@@ -1,7 +1,3 @@
-/* Parked: 2 words off; "last = 0" is scheduled before the argument setup instead of into the delay
-   slot of the isysGroupForFirst call. "changed = 1" after the advance call keeps it in $v1, and an
-   empty asm barrier keeps "last = 0" before the call. */
-#ifdef NONMATCHING
 typedef struct Orient {
     char pad0[4];
     float f4;
@@ -53,10 +49,11 @@ advance:
     {
         char *sub = g + 0x98;
         if (changed != 0) {
-            int last = 0;
+            int last;
             int *e;
             __asm__ __volatile__("");
             e = isysGroupForFirst(sub, 0);
+            last = 0;
             if (e != 0) {
                 do {
                     last = *e;
@@ -74,6 +71,3 @@ advance:
         }
     }
 }
-#else
-extern void ExecLwsDemoOrientManagerObj(char *, float, float);
-#endif
