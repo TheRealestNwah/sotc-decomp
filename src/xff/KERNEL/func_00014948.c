@@ -34,7 +34,7 @@ extern int D_00040B9C;
     ((u_long64)(dx) | ((u_long64)(dy) << 12) | ((u_long64)(magh) << 23) | ((u_long64)(magv) << 27) | \
      ((u_long64)(dw) << 32) | ((u_long64)(dh) << 44))
 
-#ifdef NONMATCHING /* 24 diffs: dh/dw register allocation (a3/t0) and branch-1 scheduling */
+#ifdef NONMATCHING /* 2 diffs: branch 1 stores smode2 before pmode (the Original stores pmode first) */
 void func_00014948(void)
 {
     DispWork *d = &B_00065550;
@@ -44,7 +44,7 @@ void func_00014948(void)
     u_long64 dx, dy;
     s_long64 magh;
     s_long64 dw;
-    int dh;
+    u_long64 dh;
     u_long64 fb;
     u_long64 base;
     u_long64 b2;
