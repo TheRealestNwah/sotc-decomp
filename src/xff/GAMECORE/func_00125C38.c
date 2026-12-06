@@ -37,8 +37,7 @@ static inline void normalize4(void *v)
                          : : "r"(v) : "memory");
 }
 
-#ifdef NONMATCHING /* 4 diffs: the [64]-array index form fixes the first node load; the s1<<4 and s1<<6 offsets pinned to $v1/$a1 (o6 scoped to the last block, o6 += b for the out2 load, b reused for the node table from the permuter) like the Original; remaining is the operand order of the two addu that add an offset to a pointer and the $a0/$v1 choice for the node table load */
-int func_00125C38(float *out, float *out2, int id, char *w)
+static int func_00125C38(float *out, float *out2, int id, char *w)
 {
     float tmp[4] __attribute__((aligned(16)));
     int chr = *(int *)w;
@@ -63,23 +62,30 @@ int func_00125C38(float *out, float *out2, int id, char *w)
         return 0;
     {
         register int o4 __asm__("$3") = s1 << 4;
-        char *a = *(char **)(w + 4) + o4;
-        char *b;
+        register char *a __asm__("$2") = (char *)(o4 + *(int *)(w + 4));
+        register char *b __asm__("$4");
         __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                              "vsubw.x vf5, vf0, vf0w\n"
                              "vmulx.xyz vf11, vf11, vf5x\n"
                              "sqc2 vf11, 0x0(%0)\n"
                              : : "r"(tmp), "r"(a) : "memory");
-        b = *(char **)(w + 0xC) + o4;
+        b = *(char **)(w + 0xC);
+        {
+            register char *bb __asm__("$3") = (char *)(o4 + (int)b);
+            b = bb;
+        }
         quatMul(o, b, tmp);
         {
             register int o6 __asm__("$5") = s1 << 6;
             b = *(char **)(w + 0x10);
-            quatMul(o, o, o6 + *(char **)(b + 8) + 0x20);
-        normalize4(o);
-        b = *(char **)(w + 8);
-        *(s128 *)out2 = *(s128 *)((o6 += (int)b) + 0x30); }
+            {
+                register char *cc __asm__("$2") = (char *)(o6 + *(int *)(b + 8));
+                quatMul(o, o, cc + 0x20);
+            }
+            normalize4(o);
+            b = *(char **)(w + 8);
+            *(s128 *)out2 = *(s128 *)((o6 += (int)b) + 0x30);
+        }
     }
     return 1;
 }
-#endif
