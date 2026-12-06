@@ -17,8 +17,6 @@ extern int SignalSema(int);
 extern int sceSifCallRpc(void *, int, int, void *, int, void *, int, void *, void *);
 extern void *memcpy(void *, const void *, int);
 
-/* Parked: 5 words differ (the RPC client address addiu is scheduled first instead of right before the call) */
-#ifdef NONMATCHING
 int iosNetRecvMsgWithStateCallback(int sock, char *buf, int len, int timeout, void *ctx, void (*cb)(void *, int, int))
 {
     int remain = len;
@@ -47,7 +45,9 @@ int iosNetRecvMsgWithStateCallback(int sock, char *buf, int len, int timeout, vo
             WaitSema(B_000508A8);
             sceSifCallRpc(B_00050880, 2, 0, &B_0004F880, 8, &B_0004F880, rs, 0, 0);
             SignalSema(B_000508A8);
+            __asm__ volatile("");
             n = B_0004F880;
+            __asm__ volatile("");
             memcpy(buf, &B_0004F880 + 1, size);
         }
         if (n < 0) {
@@ -64,6 +64,3 @@ int iosNetRecvMsgWithStateCallback(int sock, char *buf, int len, int timeout, vo
     }
     return len - remain;
 }
-#else
-extern int iosNetRecvMsgWithStateCallback(int sock, char *buf, int len, int timeout, void *ctx, void (*cb)(void *, int, int));
-#endif
