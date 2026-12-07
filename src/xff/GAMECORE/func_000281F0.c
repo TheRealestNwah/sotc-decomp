@@ -33,7 +33,7 @@ static inline int dldField(unsigned int *reference, int off)
     return 0;
 }
 
-#ifdef NONMATCHING /* 3 diffs, same word count: the copies of key, 0xC and D_0017A874 and the skipHeader helper give the Original's registers. Remaining: the final return 0 sits in the jr delay slot where the Original puts it before jr, which also moves the it == 0 branch target by one word */
+/* Copies of key, 0xC and D_0017A874 and the skipHeader helper give the Original's registers. The lookup is nested under it != 0 so the null case shares the final return 0, which the Original keeps in the jr delay slot. */
 static inline char *skipHeader(char *p) { return p + 8; }
 
 static int func_000281F0(int key, unsigned int *ref)
@@ -48,24 +48,23 @@ static int func_000281F0(int key, unsigned int *ref)
     int col;
 
     { register unsigned int *r __asm__("$2") = (unsigned int *)dldField(ref, 0x10); it = r; }
-    if (it == 0)
-        return 0;
-    off = 0xC;
-    n = dldField(ref, off);
-    idx = key;
-    col = D_0017A874;
-    { char *row = (char *)D_0017A86C + ((idx >> 5) & 0x3FF) * 0x9C; entry = (unsigned int *)skipHeader(col * 4 + row); }
-    base = resourceData(entry);
-    idx = (idx << 27) >> 27;
-    want = base + idx * 0x3C;
-    i = n - 1;
-    if (n != 0) {
-        do {
-            if (resourceData(it) == want)
-                return 1;
-            it++;
-        } while (--i != -1);
+    if (it != 0) {
+        off = 0xC;
+        n = dldField(ref, off);
+        idx = key;
+        col = D_0017A874;
+        { char *row = (char *)D_0017A86C + ((idx >> 5) & 0x3FF) * 0x9C; entry = (unsigned int *)skipHeader(col * 4 + row); }
+        base = resourceData(entry);
+        idx = (idx << 27) >> 27;
+        want = base + idx * 0x3C;
+        i = n - 1;
+        if (n != 0) {
+            do {
+                if (resourceData(it) == want)
+                    return 1;
+                it++;
+            } while (--i != -1);
+        }
     }
     return 0;
 }
-#endif
