@@ -42,10 +42,11 @@ static inline int dldsym(char *h)
     return res;
 }
 
-/* Parked: 23 words differ with -fno-strict-aliasing (config/ee_cflags.json; 28 without). The original keeps the descriptor stores in source
- * order with each layout load right before its store; ours hoists the loads.
- * The two empty asm statements keep the pointer stores ahead of the rest
- * (32 without them). Also left: $f1 for the 0x30 load where we use $f0. */
+/* Parked: 4 words differ with -fno-strict-aliasing (config/ee_cflags.json). Without the
+ * two empty asm statements of the earlier draft, and with the descriptor's v80 pointer
+ * stored before &a0, the descriptor block schedules like the Original (23 -> 4).
+ * Left: $f1 for the 0x30 load where we use $f0, and the inlined dldsym's two zero
+ * locals land in $t4/$t3 instead of $t3/$t4. */
 #ifdef NONMATCHING
 void nico_createPlayerParachute(int chara)
 {
@@ -78,12 +79,10 @@ void nico_createPlayerParachute(int chara)
     L.v80[3] = 1.0f;
     GetQuaternionByDegEulerYXZ(L.q90, *(float *)(lay + 0x24), -*(float *)(lay + 0x28), *(float *)(lay + 0x2C));
     h = lay + 4;
-    L.d.pC = &L.a0;
-    __asm__("");
     L.d.p4 = L.v80;
+    L.d.pC = &L.a0;
     L.d.p8 = L.q90;
     L.d.p20 = L.geo;
-    __asm__("");
     L.d.w0 = 0;
     L.d.w10 = *(int *)(lay + 8);
     L.d.w14 = 0;
