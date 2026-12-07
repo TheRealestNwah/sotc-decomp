@@ -25,22 +25,19 @@ static inline void qmul(float *dst, float *a, float *b)
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-/* Parked: 9 words off (was ~150). Laundering cur and the node array base, and laundering p1 after each SetQuaternionByAxisRotateVWithNoRegularize call instead of before, fixed the prologue order and the axis argument setup. Remaining: v0/v1 swapped for the node address (with the bltz delay-slot fill that follows), and in the 2nd/3rd rotation the Original schedules the angle's neg.s/mul.s before the axis lui. */
-#ifdef NONMATCHING
+/* Rotates node idx's current quaternion by heading, pitch and bank about the Y, X and Z unit axes, relative to the node's rest orientation (node + 0x20). Laundering cur, the node array base and each rotation buffer after SetQuaternionByAxisRotateVWithNoRegularize keeps the Original's argument setup. */
 void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float p, float b)
 {
     struct { Vec4 a; Vec4 neg; Vec4 c; Vec4 r1; Vec4 r2; Vec4 r3; } L;
     float *cur = (float *)(base + idx * 16);
-    float *x = (float *)obj;
     char *node;
     __asm__("" : "+r"(cur));
     { char *nb = *(char **)(obj + 8); __asm__("" : "+r"(nb)); node = nb + idx * 64; }
 
     if (*(int *)(node + 0x38) >= 0) {
-        x = (float *)(node + 0x20);
         q = IdentityQuaternion;
     }
-    qmul(L.a, q, x);
+    qmul(L.a, q, (float *)(node + 0x20));
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
@@ -50,36 +47,27 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
     *(s128 *)cur = *(s128 *)L.a;
     {
         short a1 = (short)(h * 182.04444f);
-        float *p1, *p2;
+        float *p1;
         p1 = L.r1;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a1, YUnitVector);
         __asm__("" : "+r"(p1));
-        p2 = L.r1;
-        __asm__("" : "+r"(p2));
-        qmul(cur, cur, p2);
+        qmul(cur, cur, L.r1);
     }
     {
         short a2 = (short)(-p * 182.04444f);
-        float *p1, *p2;
+        float *p1;
         p1 = L.r2;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a2, XUnitVector);
         __asm__("" : "+r"(p1));
-        p2 = L.r2;
-        __asm__("" : "+r"(p2));
-        qmul(cur, cur, p2);
+        qmul(cur, cur, L.r2);
     }
     {
         short a3 = (short)(b * 182.04444f);
-        float *p1, *p2;
+        float *p1;
         p1 = L.r3;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a3, ZUnitVector);
         __asm__("" : "+r"(p1));
-        p2 = L.r3;
-        __asm__("" : "+r"(p2));
-        qmul(cur, cur, p2);
+        qmul(cur, cur, L.r3);
     }
     qmul(cur, cur, L.c);
 }
-#else
-extern void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float p, float b);
-#endif
