@@ -15,7 +15,7 @@ extern float get_interp_ratio_game_camera_param_manager(void *);
 extern float get_interp_time_game_camera_param_manager(void *);
 extern int is_reset_or_lws_movie_or_cutout_game_camera(int);
 
-#ifdef NONMATCHING /* 1 diff, same size: no register pins, so gcc's PRE re-materializes m+0x10 and m+0xCB8 in the else branch like the Original; func_000EED00 is declared with its float arguments interleaved (inv after the first pointer, r after sel) to get the Original's argument setup order. The `off` copy of 0x664 in the sp0 compare and the `m - -0x10` spelling of the test fix the saved-register assignment. Remaining: the sp0 store goes through m+0x664 instead of cp ($s0) */
+/* No register pins, so gcc's PRE re-materializes m+0x10 and m+0xCB8 in the else branch like the Original. func_000EED00 is declared with its float arguments interleaved (inv after the first pointer, r after sel) to get the Original's argument setup order. The `off` copy of 0x664 in the sp0 compare and the `m - -0x10` spelling of the test fix the saved-register assignment, and taking cp after the sp0 compare keeps the sp0 store on m+0x664. */
 void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
 {
     int sp0;
@@ -28,9 +28,7 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     sp0 = 0;
     func_000F2970(m + 0x130C, &sp0, a1);
     func_000F27A0(m, *(char **)(m + 0x664), (char *)sp0, (char *)a2, a3, dt);
-    cp = (int *)(m + 0x664);
     off = 0x664;
-    sel = cp;
     if (sp0 != *(int *)(m + off)) {
         func_000ED678((int *)(m + 0x10), (int *)(m + 0xCB8));
         *(int *)m = 1;
@@ -38,6 +36,8 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     } else {
         *(int *)m = 0;
     }
+    cp = (int *)(m + 0x664);
+    sel = cp;
     func_000EEA28(cp, sp0, a1, a3);
     if (is_reset_or_lws_movie_or_cutout_game_camera(a3) == 1) {
         *(float *)(m + 4) = get_interp_time_game_camera_param_manager(m);
@@ -54,7 +54,6 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     func_000F29C0(m);
     func_000F2A40(a1);
 }
-#endif
 
 #ifdef NONMATCHING /* 2 diffs: only the order of the two moves that copy the last two arguments into $t7/$t2 differs; a 400-iteration permuter run found nothing better */
 extern int *DldSysUndefSymbol;
