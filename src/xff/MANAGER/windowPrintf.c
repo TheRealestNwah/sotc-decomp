@@ -1,8 +1,8 @@
-/* Parked: 7 diffs. Masking the 0x1B8 word to 32 bits before the bit
- * test schedules the two va_list spills (sd $t0/$t1) like the Original,
- * but loads the word with lwu where the Original uses ld.
- * Remaining: that lwu, and x and y are held in swapped callee-saved FP
- * registers ($f21/$f22).
+/* Parked: 4 diffs. An empty asm copy of y (y_ -> y) puts x and y in the
+ * Original's callee-saved FP registers (x in $f21, y in $f22), and the plain
+ * 64-bit bit test on the 0x1B8 word loads it with ld like the Original.
+ * Remaining: the ld/dsll of that word are scheduled before the a2/a3
+ * va_list spills instead of between them.
  */
 #ifdef NONMATCHING
 typedef char *va_list;
@@ -17,7 +17,7 @@ extern void iosDlPopLayer(void);
 extern int kColor(int, float, float, float, float);
 extern void kPrintf(int, int, const char *, ...);
 
-void windowPrintf(char *w, const char *fmt, float x, float y, ...)
+void windowPrintf(char *w, const char *fmt, float x_, float y_, ...)
 {
     char buf[0x100];
     va_list ap;
@@ -26,8 +26,12 @@ void windowPrintf(char *w, const char *fmt, float x, float y, ...)
     int *board;
     int saved;
     unsigned int *col;
+    float x, y;
 
-    if (((int)(((*(long *)(w + 0x1B8) & 0xFFFFFFFFu) << 30) >> 32) & 1) == 0)
+    x = x_;
+    __asm__("" : "=f"(y) : "0"(y_));
+
+    if (((int)((*(long *)(w + 0x1B8) << 30) >> 32) & 1) == 0)
         fade = D_00139B68[D_00139BC0];
     else
         fade = 1.0f;
@@ -36,7 +40,7 @@ void windowPrintf(char *w, const char *fmt, float x, float y, ...)
     if (px > -16.0f && py > -16.0f && px < *(float *)(w + 0x26C) && py < *(float *)(w + 0x270)) {
         board = getFontBoard();
         saved = *board;
-        va_start(ap, y);
+        va_start(ap, y_);
         vsprintf(buf, fmt, ap);
         *board = 0;
         col = (unsigned int *)(w + 0x1F0);
