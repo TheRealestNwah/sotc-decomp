@@ -147,12 +147,18 @@ extern char RO_0017E148[];
 extern int SpriteMenuGetPartsDefValueByHashStr(int, char *, char *);
 extern void SpriteMenuSetSelectMenuId(int, int);
 
-#ifdef NONMATCHING /* 18 diffs: s0/s1 and s3/s4 register swaps in the case 10 and case 11 loops */
+#ifdef NONMATCHING /* 17 diffs: s0/s1 and s3/s4 register swaps in the case 10 and case 11 loops */
 static inline int *keyOf(int i)
 {
     Keys k = RO_0017E070;
 
     return k.p[i];
+}
+
+/* Reading the default key through an inline call moves the case 10 loop's load like the Original (18 -> 17). */
+static inline int keyValue(int *p)
+{
+    return *p;
 }
 
 /* Button-config page callback: confirms a row, restores the defaults or applies the edited keys. */
@@ -175,7 +181,7 @@ static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
             }
             for (i = 0; i < 10; i++) {
                 Keys k0 = RO_0017E070;
-                SpriteMenuSetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i], D_0017AE18[*k0.p[i]]);
+                SpriteMenuSetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i], D_0017AE18[keyValue(k0.p[i])]);
             }
         }
             break;
