@@ -61,7 +61,7 @@ typedef struct {
 
 extern SqPlayer B_000C5C18[];
 
-/* Parked: 8 diffs: 0x34/0x38 header store order and loop counter vs constant 1 register swap */
+/* Parked: 6 diffs: loop counter vs constant 1 register swap ($v1/$a1); pins, sweep and a 30-minute permuter run found nothing better */
 #ifdef NONMATCHING
 static void func_000215D8(int n)
 {
@@ -70,7 +70,7 @@ static void func_000215D8(int n)
     int i;
 
     p->unk30 = 0;
-    p->unk38 = 0x7F;
+    p->unk34 = 0x7F;
     p->unk2C = 0;
     p->unk24 = 0;
     p->unk28 = 0;
@@ -81,7 +81,7 @@ static void func_000215D8(int n)
     p->unk10 = 0;
     p->unk2AC = 1;
     p->unk64 = -0x80;
-    p->unk34 = 0x7F;
+    p->unk38 = 0x7F;
     p->unk14 = 2;
     p->unk3C = 0x40;
     p->unk0 = -1;
