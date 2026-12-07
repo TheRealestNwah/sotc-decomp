@@ -1,5 +1,5 @@
 typedef int s128 __attribute__((mode(TI)));
-/* ~140 diffs (file total with the 10-diff helper below: 148 with -fno-strict-aliasing, 150 without), 168 vs 170 words. Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. Original builds the spawn predicate with two branches (v1 = 0 / 1 in delay slots) and keeps the table pointer in s0 with the work pointer in s1; ours uses sltiu and the opposite saved registers. */
+/* ~140 diffs (with -fno-strict-aliasing), 168 vs 170 words. Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. Original builds the spawn predicate with two branches (v1 = 0 / 1 in delay slots) and keeps the table pointer in s0 with the work pointer in s1; ours uses sltiu and the opposite saved registers. */
 typedef struct {
     int on;
     int prev;
@@ -85,22 +85,62 @@ static inline void setUnit(void *p)
 " : : "r"(p) : "memory");
 }
 
-/* 10 diffs. Places a new ripple: unit vectors at +0x50/+0x60, flags reset, offset (layout 0x70/0x74 of the owner's +0x114 data) rotated by the layout quaternion and added to its position, facing from ZUnitVector, angle via iosGetATan2fExact, then func_00052558. Loading the layout quaternion pointer through q before the first quatRotateVector gets the right temps there. Remaining diffs: the Original schedules the Ofs zero stores (t.y/t.w) after the lwc1/ld copy and uses a1 for the copy temp, and computes dir and ZUnitVector before the second quaternion load and sq. */
-#ifdef NONMATCHING
+/* Places a new ripple: unit vectors at +0x50/+0x60, flags reset, offset (layout 0x70/0x74 of the owner's +0x114 data) rotated by the layout quaternion and added to its position, facing from ZUnitVector, angle via iosGetATan2fExact, then func_00052558. Loading the layout quaternion pointer through q before the first quatRotateVector gets the right temps there. The facing rotation uses a copy of the helper with vec/quat pinned to $3/$4, and the copies pq/pp of p, taken before the q+0x18 store, give the Original's scheduling of the 0x20 copy and the 0x1C store. */
+static inline void quatRotateVectorP(float *out, float *quat0, float *vec0)
+{
+    register float *vec __asm__("$3") = vec0;
+    register float *quat __asm__("$4") = quat0;
+
+    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
+                         "vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "vmulax.xyzw ACC, vf14, vf8x\n"
+                         "vmadday.xyzw ACC, vf15, vf8y\n"
+                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
+                         "vmaddw.xyzw vf10, vf0, vf8w\n"
+                         : : "r"(vec), "r"(quat));
+    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
+}
+
 static void func_00054388(char *p, int i)
 {
     float dir[4] __attribute__((aligned(16)));
     Ofs ofs __attribute__((aligned(16)));
+    char *pq;
     char *lay = GetLayoutClass(B_0018AD78[i * 5]);
     char *q;
     char *w;
     Ofs t;
+    char *pp;
 
     setUnit(p + 0x50);
     q = p + 0x60;
     setUnit(q);
     *(int *)(q + 0x10) = 0;
     *(int *)(q + 0x14) = 0;
+    pq = pp = p;
     *(int *)(q + 0x18) = 1;
     *(int *)(p + 0x8) = 0;
     *(float *)(p + 0x10) = 1.0f;
@@ -115,17 +155,16 @@ static void func_00054388(char *p, int i)
     ofs = t;
     q = (char *)*(int *)(lay + 0x13C); quatRotateVector((float *)&ofs, (float *)q, (float *)&ofs);
     addXYZ((float *)(p + 0x40), *(float **)(lay + 0x134), (float *)&ofs);
-    *(s128 *)(p + 0x20) = *(s128 *)(p + 0x40);
-    quatRotateVector(dir, (float *)*(int *)(lay + 0x13C), ZUnitVector);
+    *(s128 *)(pq + 0x20) = *(s128 *)(p + 0x40);
+    quatRotateVectorP(dir, (float *)*(int *)(lay + 0x13C), ZUnitVector);
     *(float *)(p + 0x34) = -dir[0];
     *(int *)(p + 0x38) = 0;
     *(float *)(p + 0x30) = dir[2];
     *(int *)(p + 0x3C) = 0;
     *(int *)(p + 0x18) = 0;
-    *(float *)(p + 0x1C) = iosGetATan2fExact(-dir[0], dir[2]);
+    *(float *)(pp + 0x1C) = iosGetATan2fExact(-dir[0], dir[2]);
     func_00052558(p);
 }
-#endif
 
 static int func_00054598(char *p, int i)
 {
