@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 18 diffs with -fno-strict-aliasing (25 without): word count matches (141); idx/idx*64 temps land in a2/a1 instead of a1/a2, else-branch v1 load order; explicit lw asm adds a nop (worse) */
+#ifdef NONMATCHING /* 15 diffs with -fno-strict-aliasing (an empty asm after the else-branch out copy saves 3; sweep): word count matches (141); idx/idx*64 temps land in a2/a1 instead of a1/a2, else-branch v1 load order; explicit lw asm adds a nop (worse) */
 typedef int s128 __attribute__((mode(TI)));
 
 extern int DldSysUndefSymbol;
@@ -64,6 +64,7 @@ void get_temp_parameter_motion_ik_base(float *out, int **ctx)
     } else {
         idx = *(int *)((char *)a3 + 0x14);
         *(s128 *)out = *(s128 *)(idx * 16 + *(int *)((char *)a3 + 0xC));
+        __asm__ volatile("");
         a2 = idx * 64;
         v1 = *(char **)((char *)a3 + 8);
     }
