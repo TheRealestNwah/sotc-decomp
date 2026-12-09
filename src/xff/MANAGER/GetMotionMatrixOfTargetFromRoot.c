@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* parked draft: 4 diffs (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c). Pinning scale to $s1 and idx to $s2 gives the Original's saved-register order (&q in $s0); empty asm barriers after iosCopyMatrix and the qout store keep ix live so qout[ix] uses a temporary. Another after the nodes load in the loop saves one diff. Left: the idx & 0x10000 test lands in $v1, and the loop copies c = ix before loading mot->nodes and tests c instead of ix */
+/* VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c. Pinning scale to $s1 and idx to $s2 gives the Original's saved-register order (&q in $s0); empty asm barriers after iosCopyMatrix and the qout store keep ix live so qout[ix] uses a temporary, and one after the nodes load sets the loop's schedule. The idx & 0x10000 test goes through a temporary pinned to $v0, and the parent walk is c = ix, then a do/while guarded by ix != -1. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -178,8 +178,10 @@ void GetMotionMatrixOfTargetFromRoot(Mtx *mtx, Vec *qout, Motion *mot, Vec *rot,
     register int ix __asm__("$18") = idx;
     register Vec *sc __asm__("$17") = scale;
 
-    if (ix > 0 && (ix & 0x10000)) {
-        return;
+    if (ix > 0) {
+        register int t asm("$2") = ix & 0x10000;
+        if (t != 0)
+            return;
     }
     unitQuat(&v);
     unitQuat(&q);
@@ -187,13 +189,15 @@ void GetMotionMatrixOfTargetFromRoot(Mtx *mtx, Vec *qout, Motion *mot, Vec *rot,
     nodes = mot->nodes;
     __asm__ volatile("");
     c = ix;
-    while (c != -1) {
-        Vec *r = &rot[c];
-        node = &nodes[c];
-        quatPosScaleMatrix(&m, r, &node->pos, sc);
-        mtxMul(&acc, &m, &acc);
-        quatMul(&q, r, &q);
-        c = node->parent;
+    if (ix != -1) {
+        do {
+            Vec *r = &rot[c];
+            node = &nodes[c];
+            quatPosScaleMatrix(&m, r, &node->pos, sc);
+            mtxMul(&acc, &m, &acc);
+            quatMul(&q, r, &q);
+            c = node->parent;
+        } while (c != -1);
     }
     g = &D_001365B0;
     *(s128 *)g = *(s128 *)root;
@@ -204,4 +208,3 @@ void GetMotionMatrixOfTargetFromRoot(Mtx *mtx, Vec *qout, Motion *mot, Vec *rot,
     *(s128 *)&qout[ix] = *(s128 *)&q;
     __asm__ __volatile__("" : : "r"(ix));
 }
-#endif
