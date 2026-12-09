@@ -84,6 +84,7 @@ The Original Loader must be at `iso/SCUS_974.72` (copied from the owner's own di
    - `python tools/permute.py setup <file.c> <function>`
    - `python tools/permute.py run build/permuter/<function> -j5 --best-only --stop-on-zero`
    - Improvements land in `build/permuter/<function>/output-<score>-*/`. A score of 0 is a match.
+   - Branch targets count in the score, as offsets from the function start, so a wrong target is a difference and 0 means the same as try_compilers' MATCH (#4677). Scores from runs before this can be 1 lower per wrong target.
    - Only the target function is scored (objdump `--disassemble=<function>`), and `setup` turns off the passes that change meaning (`SEMANTIC_PASSES` in `tools/permute.py`, written to `settings.toml` as `weight_overrides`). Rerun `setup` for directories made before this, whose scores counted every function in the file.
    - Each worker compiles and disassembles candidates in-process (no Git bash or second Python per candidate) and sends its compiles to one long-lived `tools/wsl_exec_server.py` instead of starting `wsl.exe` each time, about 4x the candidates per second. `SOTC_PERMUTER_WSL_SERVER=0` turns the server off; a `compile.sh` that `setup` didn't write takes the upstream path.
    - `PERM_GENERAL`/`PERM_ONCE` can wrap register pins and barrier `asm`, for example `PERM_GENERAL(register int x asm("$16") = a;, int x = a;)`.

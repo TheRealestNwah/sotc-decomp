@@ -79,7 +79,76 @@ def test_normalize_objdump_hides_symbol_names_and_addends():
     out = normalize_objdump(text).splitlines()
     assert out[1].endswith(PLACEHOLDER) and out[3].endswith(PLACEHOLDER)
     assert out[2].endswith("addiu\ta0,s1,0")
-    assert out[4] == " 794:\t10400025 \tbeqz\tv0,82c <f+0xb4>"
+    assert out[4] == " 794:\t10400025 \tbeqz\tv0,82c"
+
+
+def dump_text(start: int, target: int) -> str:
+    """A synthetic objdump of f at `start`, with one branch to `target` (relative)."""
+    return (
+        f"{start:08x} <f>:\n"
+        f" {start:x}:\t10400003 \tbeqz\tv0,{start + target:x} <f+0x{target:x}>\n"
+        f" {start + 4:x}:\t00000000 \tnop\n"
+        f" {start + 8:x}:\t03e00008 \tjr\tra\n"
+        f" {start + 12:x}:\t24020001 \tli\tv0,1\n"
+    )
+
+
+def test_normalize_objdump_writes_branch_targets_relative_to_the_function():
+    def branch(start: int, target: int) -> str:
+        return normalize_objdump(dump_text(start, target)).splitlines()[1].split("\t", 1)[1]
+
+    assert branch(0x40, 0xC) == branch(0, 0xC) == "10400003 \tbeqz\tv0,c"
+    assert branch(0, 0x8) != branch(0, 0xC)
+
+
+def upstream_score(target: str, candidate: str) -> int:
+    """The upstream permuter's score for two objdump texts, as `run` sets it up."""
+    if not (permute.PERMUTER / "src" / "scorer.py").exists():
+        pytest.skip("decomp-permuter not installed")
+    sys.path.insert(0, str(permute.PERMUTER))
+    import src.objdump as permuter_objdump  # type: ignore[import-not-found]
+    import src.scorer as permuter_scorer  # type: ignore[import-not-found]
+
+    def fake_objdump(o_file, arch, *, objdump_command=None, **kwargs):
+        text = target if o_file == "target.o" else candidate
+        lines = normalize_objdump(text).splitlines()
+        return permuter_objdump.simplify_objdump(lines, arch, **kwargs)
+
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(permuter_scorer, "objdump", fake_objdump)
+    monkey.setattr(permuter_scorer, "get_arch", lambda o: permuter_objdump.MIPS_SETTINGS)
+    try:
+        scorer = permuter_scorer.Scorer(
+            "target.o",
+            stack_differences=False,
+            algorithm="levenshtein",
+            debug_mode=False,
+            ign_branch_targets=False,
+            objdump_command=None,
+        )
+        return scorer.score("cand.o")[0]
+    finally:
+        monkey.undo()
+
+
+def test_permuter_score_counts_a_wrong_branch_target():
+    assert upstream_score(dump_text(0, 0xC), dump_text(0, 0xC)) == 0
+    assert upstream_score(dump_text(0, 0xC), dump_text(0x40, 0xC)) == 0
+    assert upstream_score(dump_text(0, 0xC), dump_text(0, 0x8)) > 0
+
+
+def test_run_scores_branch_targets(monkeypatch):
+    seen = {}
+    fake_main = SimpleNamespace(
+        multiprocess_worker=None, main=lambda: seen.setdefault("argv", list(sys.argv))
+    )
+    monkeypatch.setitem(sys.modules, "src.main", fake_main)
+    monkeypatch.setattr(permute, "install_typedef_printer", lambda: None)
+    monkeypatch.setattr(permute, "install_fast_paths", lambda: None)
+    monkeypatch.setattr(permute.shutil, "which", lambda *a, **k: str(permute.GIT_BASH))
+    monkeypatch.setattr(sys, "argv", sys.argv)
+    permute.run(Path("dir"), ["-j4"])
+    assert seen["argv"][1:] == ["dir", "--no-ignore-branch-targets", "-j4"]
 
 
 def test_protect_inline_asm_preserves_multiline_strings_and_constraints():
