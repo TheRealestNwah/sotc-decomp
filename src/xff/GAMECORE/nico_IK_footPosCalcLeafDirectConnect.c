@@ -24,7 +24,10 @@ extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int);
 extern char *GetCharacterClass(int);
 extern void func_00038238(void *, int, void *, void *, void *, int);
 
-#ifdef NONMATCHING /* 10 diffs with -fno-strict-aliasing (config/ee_cflags.json; 15 without), same size and same fixes as nico_IK_footPosCalc (tail call passes 1, empty asm using s after noHit = 0 so 1.0f lands in $f1). From a 30 min permuter run: do { } while (0) around the PinAttackIK lookup, the tmp copy before that empty asm, and fl = 1; fl = noHit & fl. The remaining differences are scheduling. */
+#ifdef NONMATCHING
+/* 8 diffs with -fno-strict-aliasing (config/ee_cflags.json; 15 without), same size and same fixes as nico_IK_footPosCalc (tail call passes 1, empty asm using s after noHit = 0 so 1.0f lands in $f1). From a 30 min permuter run: do { } while (0) around the PinAttackIK lookup, the tmp copy before that empty asm, and fl = 1; fl = noHit & fl. A second run (10 to 8): ik = z before
+ * the GetCharacterClass call and the do loop ending on a zero variable rather than 0. The remaining
+ * differences are scheduling. */
 void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
 {
     float qv[4] __attribute__((aligned(16)));
@@ -33,6 +36,7 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
     int node;
     char *chr;
     PinAttackIK *ik;
+    int once;
     unsigned int *ref;
     unsigned int enc;
     int off;
@@ -49,13 +53,14 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
     node = f->node;
     z = 0;
     tp = tmp;
-    chr = GetCharacterClass(obj);
     ik = (PinAttackIK *)z;
+    chr = GetCharacterClass(obj);
+    once = 0;
     do {
         if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
             *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
             ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
-    } while (0);
+    } while (once);
     noHit = 1;
     if (ik != (PinAttackIK *)z) {
         float *pt = &ik->time;
