@@ -24,13 +24,15 @@ extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int);
 extern char *GetCharacterClass(int);
 extern void func_00038238(void *, int, void *, void *, void *, int);
 
-#ifdef NONMATCHING /* 11 diffs with -fno-strict-aliasing (16 without), same size. func_00038238 takes a sixth argument (as in the
+#ifdef NONMATCHING
+/* 10 diffs with -fno-strict-aliasing (16 without), same size. func_00038238 takes a sixth argument (as in the
  * AimPositionXZ variants): the Original's andi t1, t1, 1 is that argument, noHit & 1, computed
  * before the dld lookup with noHit pinned to $t1 so combine keeps the mask. The entry t0 = 1 is
  * kept by an empty volatile asm reading the pinned si. An empty asm using s after noHit = 0 keeps
  * $f0 live so 1.0f goes to $f1. Remaining: the prologue sd interleave (the
  * barrier holds it back), the lui order before the DldSysUndefSymbol load, and the
- * noHit block's lq/sq order. An earlier permuter run (17 from 18) only wrapped the first calls in do/while (0). */
+ * noHit block's lq/sq order. An earlier permuter run (17 from 18) only wrapped the first calls in do/while (0); a later one (11 to 10) wrapped the
+ * PINATTACKIK lookup through the data computation in do/while (0). */
 void nico_IK_footPosCalc(FootIK *f)
 {
     float qv[4] __attribute__((aligned(16)));
@@ -57,6 +59,7 @@ void nico_IK_footPosCalc(FootIK *f)
     tp = tmp;
     chr = GetCharacterClass(obj);
     ik = (PinAttackIK *)z;
+    do {
     if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
         *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
         ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
@@ -101,6 +104,7 @@ void nico_IK_footPosCalc(FootIK *f)
         data = *(char **)(mod + 0x10) + ((enc >> 18) & 0xFFF) * *(int *)(*(char **)(mod + 8) + 0xC);
     else
         data = (char *)z;
+    } while (0);
     func_00038238(f, z, data, qv, tmp, fl);
 }
 #endif
