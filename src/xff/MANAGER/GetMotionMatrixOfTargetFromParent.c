@@ -1,9 +1,8 @@
-#ifdef NONMATCHING
-/* Parked: 2 diffs (was 3; empty asm after quatPosScaleMatrix, no-op pq++/pq-- before it), same size (VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c).
- * Pinning g to $a0 and writing the parent matrix as p * 64 + mtx give the
- * Original's registers. Remaining: one swap. The Original computes &rot[idx]
- * ($a3) before &qout[idx] ($a2); ours computes &qout[idx] first and &rot[idx]
- * in the blez delay slot. */
+/* VU0 helpers as in GetMotionMatrixOfChildsFromTarget.c. Pinning g to $a0 and
+ * writing the parent matrix as p * 64 + mtx give the Original's registers.
+ * &qout[idx] is computed first, then the no-op pq++/pq-- pair and the empty
+ * asm after quatPosScaleMatrix keep the address computations in the
+ * Original's order (permuter). */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -175,9 +174,9 @@ void GetMotionMatrixOfTargetFromParent(Mtx *mtx, Vec *qout, Motion *mot, Vec *ro
     Mtx *pp;
 
     node = &mot->nodes[idx];
+    pq = &qout[idx];
     pm = &mtx[idx];
     q = &rot[idx];
-    pq = &qout[idx];
     if (idx > 0 && (idx & 0x10000)) {
         return;
     }
@@ -199,4 +198,3 @@ void GetMotionMatrixOfTargetFromParent(Mtx *mtx, Vec *qout, Motion *mot, Vec *ro
     }
     quatNormalize(pq);
 }
-#endif
