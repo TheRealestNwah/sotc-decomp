@@ -45,7 +45,7 @@ int GetStageContext(StageContext *);
 
 
 /* These alias and volatile views are matching aids; types remain provisional. */
-/* 16 diffs: the integer grid width pinned to $4 (sweep), the 2-byte name half loaded before its third byte (permuter), and both divides after the width/depth stores, and the context pointer pinned to $4 for the iosSPrintf call (takes 18 to 16). Remaining: register numbering ($v0/$v1) around the grid loads and the depth divide, the part-flag branch shape (bc1t with li 1 in its delay slot) and the iosSPrintf x load (through $a0 here, $t0 in the Original) scheduled after the format address. */
+/* 8 diffs: the integer grid width pinned to $4 (sweep), the 2-byte name half loaded before its third byte (permuter), and both divides after the width/depth stores, and the context pointer pinned to $4 for the iosSPrintf call (takes 18 to 16), then (permuter) the x store chained onto the first divide and an empty do {} while (0) before the iosSPrintf call (16 to 8). Remaining: register numbering ($v0/$v1) around the D_0017A86C load, the part-flag branch shape (bc1t with li 1 in its delay slot) and the iosSPrintf x load (through $a0 here, $t0 in the Original). */
 #ifdef NONMATCHING
 int GetStageContext(StageContext *arg0)
 {
@@ -87,9 +87,8 @@ int GetStageContext(StageContext *arg0)
             arg0->width = temp_f1_2;
             temp_f1_3 = (int) D_0017A868.grid->depth;
             arg0->depth = temp_f1_3;
-            temp_lo = temp_f1 / temp_f1_2;
+            arg0->x = (temp_lo = temp_f1 / temp_f1_2);
             temp_lo_2 = temp_f0 / temp_f1_3;
-            arg0->x = temp_lo;
             temp_a1 = (temp_lo < 0) ? 0 : temp_lo;
             arg0->x = temp_a1;
             temp_a2 = (temp_lo_2 < 0) ? 0 : temp_lo_2;
@@ -114,7 +113,11 @@ int GetStageContext(StageContext *arg0)
                 var_v0 = 0;
             }
             arg0->part = var_v0 + var_t3;
-            { register StageContext *c asm("$4") = arg0; iosSPrintf(c->name, RO_0017CE28, arg0->x + 0x41, c->z); }
+            {
+                register StageContext *c asm("$4") = arg0;
+                do { } while (0);
+                iosSPrintf(c->name, RO_0017CE28, arg0->x + 0x41, c->z);
+            }
             return 1;
         }
     }
