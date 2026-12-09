@@ -224,16 +224,44 @@ def setup(c_file: Path, name: str, module: str, out: Path) -> None:
 
 RELOC_LINE_RE = re.compile(r"^(\s+[0-9a-f]+: R_MIPS_\w+\s+)(\S+)")
 INSN_LINE_RE = re.compile(r"^\s+[0-9a-f]+:\t[0-9a-f]{8} \t")
+FUNCTION_LINE_RE = re.compile(r"^([0-9a-f]+) <[^>]+>:$")
+# PC-relative branches whose last operand objdump prints as an address.
+BRANCH_MNEMONICS = frozenset(
+    "b bal beq bne beqz bnez bgez bgtz blez bltz bgezal bltzal bc1t bc1f "
+    "beql bnel beqzl bnezl bgezl bgtzl blezl bltzl bgezall bltzall bc1tl bc1fl".split()
+)
+
+
+def _relative_branch(line: str, start: int) -> str:
+    """A branch line with its target written as an offset from the function
+    start, so the target counts in the score wherever the function sits."""
+    parts = line.split("\t")
+    if len(parts) < 4 or parts[2] not in BRANCH_MNEMONICS:
+        return line
+    args = re.sub(r"\s*<.*?>", "", parts[3]).split(",")
+    try:
+        args[-1] = f"{int(args[-1], 16) - start:x}"
+    except ValueError:
+        return line
+    parts[3] = ",".join(args)
+    return "\t".join(parts)
 
 
 def normalize_objdump(text: str) -> str:
     """Points every relocation at the placeholder and zeroes the relocated
-    instruction's immediates, so only the code itself is compared."""
+    instruction's immediates, so only the code itself is compared. Branch
+    targets become offsets from the function start (#4677)."""
     lines = text.splitlines()
     insn = None  # index of the last instruction line
+    start = 0  # address of the current function
     for i, line in enumerate(lines):
+        m = FUNCTION_LINE_RE.match(line)
+        if m:
+            start = int(m.group(1), 16)
+            continue
         if INSN_LINE_RE.match(line):
             insn = i
+            lines[i] = _relative_branch(line, start)
             continue
         m = RELOC_LINE_RE.match(line)
         if not m:
@@ -646,7 +674,8 @@ def run(directory: Path, extra: list[str]) -> int:
         return protect_inline_asm(source)
 
     permuter_main.preprocess = preprocess
-    sys.argv = ["permuter.py", str(directory), *extra]
+    # Score branch targets too, so 0 means what try_compilers' MATCH means (#4677).
+    sys.argv = ["permuter.py", str(directory), "--no-ignore-branch-targets", *extra]
     with search_workers():
         permuter_main.main()
     return 0
