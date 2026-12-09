@@ -1,4 +1,4 @@
-/* Parked: 15 diffs, same size (131 words). Arrow water spawn init: builds the effect work (func_00052EA8 edit-work init), 25 particles each placed by AI_GetRandomCircleOfsXZ plus the object's position (VU0 vadd.xyz), random sin/cos and sqc2 vf0 quad clears, then the free-list of 0x40-byte entries and the B_0018AD70 slot table. Float constant 2*pi is 6.2831854f (0x40C90FDA). The position and the 0x1C pointer are read from obj (the Original keeps obj in $s0); loading the position through a union with pointer members keeps it after the w+8 pointer store (type-based aliasing), and the empty asm on obj after it puts the 0x1C load after the lq. The free-list next pointer is stored as int so the count is re-read after it. The do/while around the first loop stores (found by the permuter) gives the Original's store order for them. Remaining: the 1.0f store and the w header load in the particle loop, and register roles in the free-list loop ($a1 for the next pointer, header store through $a0). */
+/* Parked: 8 diffs, same size (131 words). Arrow water spawn init: builds the effect work (func_00052EA8 edit-work init), 25 particles each placed by AI_GetRandomCircleOfsXZ plus the object's position (VU0 vadd.xyz), random sin/cos and sqc2 vf0 quad clears, then the free-list of 0x40-byte entries and the B_0018AD70 slot table. Float constant 2*pi is 6.2831854f (0x40C90FDA). The position and the 0x1C pointer are read from obj (the Original keeps obj in $s0); loading the position through a union with pointer members keeps it after the w+8 pointer store (type-based aliasing), and the empty asm on obj after it puts the 0x1C load after the lq. The free-list next pointer is stored as int so the count is re-read after it. The do/while around the first loop stores (found by the permuter) gives the Original's store order for them. Dropping the four register pins took it from 15 to 8. Remaining: the two zero stores at 0x10/0x14 swapped, the lq/sq of the position scheduled after the 0x4 store and header load instead of before, and the order of the 1 and 0x18 constants before the slot loop. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -18,13 +18,13 @@ void arrowWaterInit(char *obj)
     char *arr;
     char *end;
     char *q;
-    register char *ent __asm__("$3");
+    char *ent;
     float f20;
     float f21;
     int n;
-    register int i __asm__("$6");
+    int i;
     int k;
-    register char *e __asm__("$4");
+    char *e;
 
     n = 0x18;
     w = getSpecialEffectObjWork();
@@ -85,7 +85,7 @@ void arrowWaterInit(char *obj)
             *(int *)(ent + 0x30) = 0;
             *(int *)(ent + 0x2C) = 0;
             {
-                register int c __asm__("$2") = i < *(int *)e - 1;
+                int c = i < *(int *)e - 1;
                 i++;
                 if (c)
                     *(int *)(ent + 0x38) = (int)(ent + 0x40);
