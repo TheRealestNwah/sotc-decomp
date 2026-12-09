@@ -45,7 +45,7 @@ int GetStageContext(StageContext *);
 
 
 /* These alias and volatile views are matching aids; types remain provisional. */
-/* 18 diffs: the integer grid width pinned to $4 (sweep), the 2-byte name half loaded before its third byte (permuter), and both divides after the width/depth stores. Remaining: register numbering ($v0/$v1) around the grid loads and the depth divide, the part-flag branch shape (bc1t with li 1 in its delay slot) and the iosSPrintf argument order. */
+/* 16 diffs: the integer grid width pinned to $4 (sweep), the 2-byte name half loaded before its third byte (permuter), and both divides after the width/depth stores, and the context pointer pinned to $4 for the iosSPrintf call (takes 18 to 16). Remaining: register numbering ($v0/$v1) around the grid loads and the depth divide, the part-flag branch shape (bc1t with li 1 in its delay slot) and the iosSPrintf x load (through $a0 here, $t0 in the Original) scheduled after the format address. */
 #ifdef NONMATCHING
 int GetStageContext(StageContext *arg0)
 {
@@ -114,7 +114,7 @@ int GetStageContext(StageContext *arg0)
                 var_v0 = 0;
             }
             arg0->part = var_v0 + var_t3;
-            iosSPrintf(arg0->name, RO_0017CE28, arg0->x + 0x41, arg0->z);
+            { register StageContext *c asm("$4") = arg0; iosSPrintf(c->name, RO_0017CE28, arg0->x + 0x41, c->z); }
             return 1;
         }
     }
