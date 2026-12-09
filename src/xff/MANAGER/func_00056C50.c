@@ -1,12 +1,10 @@
 /*
- * Parked: 4 diffs. Static, called from GetMainAnimation (same Original
- * source file, declared static in GetMainAnimation.c). A copy loop that
- * increments i before its byte-offset loads, with the pointers declared
- * da, sa, db, sb, gives the Original's base registers.
- * Remaining: the 0x724 load is scheduled after the 0x43C store and the
- * i = 0 move (and lands in $f1).
+ * Static, called from GetMainAnimation (same Original source file, declared
+ * static in GetMainAnimation.c). A copy loop that increments i before its
+ * byte-offset loads, with the pointers declared da, sa, db, sb, gives the
+ * Original's base registers. The 0x43C clear is a float store and i = 0
+ * follows it, so the 0x724 load stays after both as in the Original.
  */
-#ifdef NONMATCHING
 extern int DldSysUndefSymbol;
 extern char *GetCharacterClass(int);
 extern unsigned char *func_00052C88(void *, char *, float);
@@ -42,7 +40,8 @@ static int func_00056C50(int id, float dt)
         r = func_00052C88(c + 0x1C0, c, dt) != 0;
         src = GetCharacterClass(I(c, 0xD00));
         I(c, 0x728) = 0;
-        I(c, 0x43C) = 0;
+        F(c, 0x43C) = 0.0f;
+        i = 0;
         F(c, 0x724) = F(src, 0x724);
         F(c, 0x720) = F(src, 0x720);
         U8(c, 0x360) = U8(src, 0x360);
@@ -54,7 +53,6 @@ static int func_00056C50(int id, float dt)
             int *sa = (int *)(src + 0xC44);
             int *db = (int *)(c + 0xC48);
             int *sb = (int *)(src + 0xC48);
-            i = 0;
             do {
                 int o = i * 8;
                 i++;
@@ -111,4 +109,3 @@ static int func_00056C50(int id, float dt)
     }
     return r;
 }
-#endif
