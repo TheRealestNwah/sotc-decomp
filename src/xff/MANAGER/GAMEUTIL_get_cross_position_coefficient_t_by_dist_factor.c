@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 2 diffs: the two mov.s zero-inits of b and c come out swapped. Tried every zero-init and declaration order; permuter (5 workers, 25 min): no improvement. */
+#ifdef NONMATCHING /* 1 diff: the second zero-init copies $f5 where the Original copies $f6. Zeroing through the int i (i = a = 0.0f; b = c = i) and dividing by c = a instead of a give the rest (permuter, 4 workers). */
 int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *t0, float *t1, float *p, float *q, float *r)
 {
     float a, b, c;
@@ -8,7 +8,8 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
     int i;
     int ok;
 
-    b = c = a = 0.0f;
+    i = a = 0.0f;
+    b = c = i;
     for (i = 0; i < 3; i++) {
         float u = r[i] - q[i];
         float v = q[i] - p[i];
@@ -23,8 +24,9 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
         ok = 0;
     }
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(d) : "f"(d)); s = d;
-    *t0 = (s - b) / (a + a);
-    *t1 = (-b - s) / (a + a);
+    c = a;
+    *t0 = (s - b) / (c + c);
+    *t1 = (-b - s) / (c + c);
     e = *t0;
     if (e < *t1) {
         *t0 = *t1;
