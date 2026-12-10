@@ -38,6 +38,11 @@ extern void func_0007BFD8(void);
 extern void T_00077088(void);
 
 #ifdef NONMATCHING
+/* Parked: 5 diffs, same size. The 0x4B0 clear goes through a Vec4/int union so it stays after the
+   ZeroPoint copy, before the 0x4C0 call, like the Original (as a plain int store it moves above
+   the Vec4 loads). Remaining: playerEnableDeath = 1 is stored last of the three globals instead of
+   second (any source or extern order), and the 0x95 byte clear goes through $s0 instead of v. */
+typedef union { Vec4 q; int i[4]; } QI;
 void func_00078168(char *w)
 {
   int new_var;
@@ -91,8 +96,8 @@ void func_00078168(char *w)
   reset_double_spring_interp_cntrl(w + 0x470, 1.0f);
   *((Vec4 *) (w + 0x490)) = *((Vec4 *) IdentityQuaternion);
   *((Vec4 *) (w + 0x4A0)) = *((Vec4 *) ZeroPoint);
+  ((QI *) (w + 0x4B0))->i[0] = 0;
   constructor_motion_ik_interest(w + 0x4C0);
-  *((int *) (w + 0x4B0)) = 0;
   constructor_motion_ik_interest(w + 0x550);
   init_player_expression(th);
   *((int *) (w + 0xD8C)) = 0;
