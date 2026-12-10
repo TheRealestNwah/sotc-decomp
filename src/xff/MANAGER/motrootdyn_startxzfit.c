@@ -1,5 +1,4 @@
-/* Parked: 2 diffs. Empty asms that read m at the end and p after ParentLayoutObj keep m in $s6 and cls+0xE20 in $s5 as in the Original. Remaining: the t0/mov.s argument order of the getCompleteFittingPlaneFromStabGPWithSlopeLimit call. */
-#ifdef NONMATCHING
+/* Empty asms that read m at the end and p after ParentLayoutObj keep m in $s6 and cls+0xE20 in $s5 as in the Original. getCompleteFittingPlaneFromStabGPWithSlopeLimit is declared with its two floats before the last two pointers (the same registers under EABI), which gives the Original's argument setup order. */
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
 typedef union { s128 q; F4 f; } Vec4;
@@ -52,7 +51,7 @@ static inline void zeroVector(void *v)
 }
 
 extern void charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
-extern int charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(void *, void *, void *, void *, void *, void *, float, float);
+extern int charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(void *, void *, void *, void *, float, float, void *, void *);
 extern void SetCharacterClassRootQuaternion(void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern float GetPointDistanceFromPlane(void *, void *);
@@ -195,7 +194,7 @@ void motrootdyn_startxzfit(void *m, char *cls)
         charrootdyn_getCompleteFittingYQFromYDir(q, GetGeometryPointerSurfacePlane(gp), q);
         lim = *(float *)(cls + 0x40C);
         charrootdyn_getNoLimitMode(mode, cls);
-        charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(&plane, &pd, gp, db, q, mode, lim, lim);
+        charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(&plane, &pd, gp, db, lim, lim, q, mode);
         charrootdyn_getCompleteFittingYQFromYDir(q, &plane, q);
         SetCharacterClassRootQuaternion(cls, q);
         charrootdyn_getLocalOffsetFromParentGP(cls + 0x6D0, q, *(void **)(cls + 0x134), gp);
@@ -229,4 +228,3 @@ void motrootdyn_startxzfit(void *m, char *cls)
     startxzfit_common(cls, &u);
     __asm__("" : : "r"(m));
 }
-#endif
