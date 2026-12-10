@@ -1,5 +1,4 @@
-/* Parked attempt, 1 diff, same size. Builds a camera frame from the direction to the target, finds where the circle of radius r around the start is tangent to the target, and fills the A3/B3/C3 acceleration work area at w. The two addresses are pinned to $s1/$s0 with an empty asm between them so w+0x20 is computed first, as in the Original. Remaining: the A3 call's last argument (w+n, kept for the argument order) is recomputed with addiu instead of reusing $s1. */
-#ifdef NONMATCHING
+/* Builds a camera frame from the direction to the target, finds where the circle of radius r around the start is tangent to the target, and fills the A3/B3/C3 acceleration work area at w. The two addresses are pinned to $s1/$s0 with an empty asm between them so w+0x20 is computed first, as in the Original. The C3 call's sixth argument is pinned to $t1 so it is set up first, which lets the A3 call reuse $s1 for w+0x20. Static like the Original (func_00048008 calls it section-relative). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { char pad[0x190]; float dt; } GcGlobal;
@@ -159,7 +158,7 @@ static inline float fsqrt(float x)
     return r;
 }
 
-float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
+static float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
 {
     Vec4 dn;
     Vec4 z;
@@ -177,7 +176,6 @@ float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
     float len;
     float a;
     float t;
-    int n;
 
     memset(&pos, 0, 16);
     pos.f[3] = 1.0f;
@@ -226,11 +224,12 @@ float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
     register char *p50 __asm__("$16");
     __asm__ __volatile__("" : : "r"(p20));
     p50 = w + 0x50;
-    n = 0x20;
-    AI_GetAccelC3XYZ(p20, w + 0x30, w + 0x40, p50, w + 0x60, w + 0x70, F(w, 0xA0));
-    AI_GetAccelA3XYZ(w, w + 0x30, p50, w + 0x60, w + 0x70, w + n, F(w, 0xA0));
+    {
+    register char *a5 __asm__("$9") = w + 0x70;
+    AI_GetAccelC3XYZ(p20, w + 0x30, w + 0x40, p50, w + 0x60, a5, F(w, 0xA0));
+    }
+    AI_GetAccelA3XYZ(w, w + 0x30, p50, w + 0x60, w + 0x70, p20, F(w, 0xA0));
     AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, p50, w + 0x60, p20, F(w, 0xA0));
     }
     return F(w, 0xA0);
 }
-#endif
