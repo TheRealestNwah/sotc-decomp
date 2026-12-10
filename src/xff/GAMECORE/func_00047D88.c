@@ -1,4 +1,4 @@
-/* Parked: 104 diffs with -fno-strict-aliasing (105 without), same size (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. Remaining: float register order of the two Q results (Original f3/f2, ours f1/f3), a1 vs a0 for the cursor, and delay-slot choices in the early returns. */
+/* Parked: 23 diffs with -fno-strict-aliasing (104 before), same size (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. The changed-cursor block comes first (cur != old), w+0x50 and the gcGlobalVar address are hoisted into locals before the scan loop, the cursor is re-read after the increment and pinned to a1, and 20.0f is one local shared by the divide and the last argument. Remaining: float register order of the two Q results (Original f2/f3 swapped against ours) and the copy of w+0x50 going to a3 instead of w+0x60's to t0. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -14,7 +14,7 @@ void func_00047D88(char *o)
 {
     char *w;
     int old;
-    int cur;
+    register int cur __asm__("$5");
     int hit;
     float qa;
     float qb;
@@ -25,6 +25,8 @@ void func_00047D88(char *o)
     char *p180;
     char *p190;
     char *p160;
+    char *q50;
+    char *gv;
 
     w = o + 0x100;
     old = *(int *)(o + 0x340);
@@ -69,12 +71,12 @@ void func_00047D88(char *o)
     cur = *(int *)(o + 0x340);
     if (!(cur < *(int *)(o + 0x84)))
         return;
-    if (cur == old) {
-        func_00046F48(o, w);
-    } else {
+    if (cur != old) {
         *(s128 *)(w + 0x30) = *(s128 *)(w + 0x90);
         if (!(*(int *)(o + 0x340) < *(int *)(o + 0x84)))
             return;
+        q50 = w + 0x50;
+        gv = gcGlobalVar;
         do {
             *(s128 *)(w + 0x50) = *(s128 *)(*(char **)(o + 0x70) + (cur << 4));
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -89,25 +91,30 @@ void func_00047D88(char *o)
                                  "cfc2.ni $2, $vi22\n"
                                  "mtc1 $2, %0\n"
                                  : "=f"(qa)
-                                 : "r"(w + 0x50), "r"(w + 0x60)
+                                 : "r"(q50), "r"(w + 0x60)
                                  : "$2", "memory");
             qa = qa / *(float *)(o + 0x358);
             *(float *)(w + 0xA0) = qa;
-            lim = *(float *)(gcGlobalVar + 0x190) * *(float *)(o + 0x350);
+            lim = *(float *)(gv + 0x190) * *(float *)(o + 0x350);
             *(float *)(w + 0xA4) = lim;
             if (lim <= qa)
                 goto found;
-            cur = *(int *)(o + 0x340) + 1;
-            *(int *)(o + 0x340) = cur;
+            *(int *)(o + 0x340) = *(int *)(o + 0x340) + 1;
+            cur = *(int *)(o + 0x340);
         } while (cur < *(int *)(o + 0x84));
     found:
         if (!(*(int *)(o + 0x340) < *(int *)(o + 0x84)))
             return;
-        *(s128 *)(o + 0x310) = *(s128 *)(w + 0x50);
-        func_00047278(o, w, w + 0x60, w + 0x50);
+        *(s128 *)(o + 0x310) = *(s128 *)q50;
+        func_00047278(o, w, w + 0x60, q50);
+    } else {
+        func_00046F48(o, w);
     }
     func_00047C78(o);
     r = AI_GetRandomRange(0.3f, 0.6f);
-    func_000479F0(o, o + 0x260, r, r * 3.1415925f / 20.0f, 20.0f);
+    {
+        float k = 20.0f;
+        func_000479F0(o, o + 0x260, r, r * 3.1415927f / k, k);
+    }
 }
 #endif
