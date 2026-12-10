@@ -1,11 +1,11 @@
-/* Parked: 19 diffs (an asm lists q twice and v twice). charrootdyn_slidecollision is inlined; empty asm barriers keep &rel and &fl out of CSE so the frame and length match.
+/* Parked: 13 diffs (was 19; charrootdyn_slidecollisionCB is declared with its two floats first, the same registers under EABI, which fixes the argument setup order). An asm lists q twice and v twice. charrootdyn_slidecollision is inlined; empty asm barriers keep &rel and &fl out of CSE so the frame and length match.
    Remaining: register numbering only (rotate operands a0/v1/v0, p0/p1/fl addresses t6/t5/t7, o in v1, fl.b stored at 0xC4(sp)). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { int a, b; } Flags;
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) V4;
 extern s128 ZeroVector;
-extern int charrootdyn_slidecollisionCB(void *, void *, void *, void *, void *, void *, void *, Flags *, float, float);
+extern int charrootdyn_slidecollisionCB(float, float, void *, void *, void *, void *, void *, void *, void *, Flags *);
 extern int charrootdyn_slideExceptionJudgeCB();
 extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
 
@@ -68,9 +68,9 @@ static inline int slidecollision(void *a, void *b, void *c, void *d, void *e, vo
     if (o != 0) {
         fp->a = (*(unsigned int *)(o + 0x68) >> 11) & 1;
         fp->b = (*(unsigned int *)(o + 0x68) >> 15) & 1;
-        return charrootdyn_slidecollisionCB(a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB, fp, g, h);
+        return charrootdyn_slidecollisionCB(g, h, a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB, fp);
     }
-    return charrootdyn_slidecollisionCB(a, b, c, d, e, f, o, 0, g, h);
+    return charrootdyn_slidecollisionCB(g, h, a, b, c, d, e, f, o, 0);
 }
 
 void func_0005CD18(void *motion, char *c)
