@@ -1,4 +1,4 @@
-/* Parked: 10 diffs. is_sandwich's address registers (t1 before xa) and the result register (a0 vs v1) differ, so the final compare and return-1 reuse don't line up. */
+/* Parked: 7 diffs (was 10). Pinning is_sandwich's r to $v1 fixes the result register. Remaining: the is_sandwich address setup order (a3/a0/a1 for t1, xa, xc) and the tail, where the Original keeps the compare constant 1 in v0 for the return (bnel, then beqz out with the epilogue ld in the delay slot). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct 
@@ -39,7 +39,7 @@ inline static int is_sandwich(Vec4s *xa, Vec4s *xc, Vec4s *xb)
   Vec4 t1;
   Vec4 t2;
   Vec4 t3;
-  int r;
+  register int r __asm__("$3");
 __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" "lqc2 vf06, 0x0(%2)\n" "vopmula.xyz ACC, vf05, vf06\n" "vopmsub.xyz vf07, vf06, vf05\n" "vsub.w vf07, vf07, vf07\n" "sqc2 vf07, 0x0(%0)\n" : : "r"(&t1), "r"(xb), "r"(xa) : "memory");
 __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" "lqc2 vf06, 0x0(%2)\n" "vopmula.xyz ACC, vf05, vf06\n" "vopmsub.xyz vf07, vf06, vf05\n" "vsub.w vf07, vf07, vf07\n" "sqc2 vf07, 0x0(%0)\n" : : "r"(&t2), "r"(xb), "r"(xc) : "memory");
   r = 0;
