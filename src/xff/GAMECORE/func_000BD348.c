@@ -1,5 +1,4 @@
-/* Parked at 18 diffs: draws a 44-segment ring (makeRing, also used by func_000BE108) as GS line strips twice: once with a blended color lerped by 1 - D_0017B008.f8, then with blend mode 0x4A/0xA (|0x80 when the fade factor is 1). The B_0019CCD0.f4 and D_0017B000 loads for the alpha term are pinned to $f7/$f8 as in the Original. Remaining diffs are FPU register allocation in the color block (0x248-0x2BC): the Original gives the 38/42 constants f5/f6, computes the 46 term before B*D and converts every channel through f0. Pinning the constants or the sums makes it worse; holding 42.0f in a local set at entry (from a permuter run) saves one. */
-#ifdef NONMATCHING
+/* Draws a 44-segment ring (makeRing, also used by func_000BE108) as GS line strips twice: once with a blended color lerped by 1 - D_0017B008.f8, then with blend mode 0x4A/0xA (|0x80 when the fade factor is 1). The B_0019CCD0.f4 and D_0017B000 loads for the alpha term are pinned to $f7/$f8 as in the Original, 42.0f is held in a local set at entry, and the color block pins the g/b products to $f5/$f6 and the r/g/b sums to $f3/$f4/$f2, so every channel converts through $f0 like the Original. */
 extern float D_0017AFF0;
 extern float D_0017B000;
 extern struct { float f0; float f4; float f8; } D_0017B008;
@@ -51,8 +50,11 @@ static void func_000BD348(int *buf)
     gsReg(4, ((long)((0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) * 0x10) << 0x10) | ((long)0xFFFE524F << 0x20) | 0x8A00);
     t = 1.0f - D_0017B008.f8;
     { register float bv asm("$f7") = B_0019CCD0.f4; register float dv asm("$f8") = D_0017B000;
-    r = t * 46.0f + 139.0f;
-    g = t * 38.0f + 109.0f; bb = t * new_var + 121.0f;
+    { register float gm asm("$f5") = t * 38.0f; register float bm asm("$f6") = t * new_var;
+    register float gf asm("$f4"); register float bf asm("$f2"); register float rf asm("$f3");
+    rf = t * 46.0f + 139.0f;
+    gf = gm + 109.0f; bf = bm + 121.0f;
+    r = rf; g = gf; bb = bf; }
     gsReg(1, (long)r | ((long)g << 8) | ((long)bb << 0x10) |
              ((long)(int)((t * 0.0f + 128.0f - 0.0f) * (bv * dv)) << 0x18) | ((long)0xFE00 << 0x2E)); }
     z = (long)0xFFFE524F << 0x20;
@@ -74,4 +76,3 @@ static void func_000BD348(int *buf)
     }
     gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
 }
-#endif
