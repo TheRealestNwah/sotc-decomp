@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 10 diffs: d1, n0 and n1 get $s4, $s5 and $s3 where the Original has $s3, $s4 and $s5, and the a3/f13 argument moves are scheduled in the other order */
+#ifdef NONMATCHING /* 4 diffs (was 10). func_0003A4A8 is declared with its two floats before the int (the same registers under EABI), which gives the Original's f13-before-a3 setup and the d1 register. Remaining: n0 and n1 get $s5/$s4 where the Original has $s4/$s5 (pins, decl order and per-call pinned inlines have no effect). */
 typedef struct {
     float v[4];
 } Vec4 __attribute__((aligned(16)));
@@ -16,7 +16,7 @@ typedef struct {
 } Motion;
 
 extern void func_0003A168(void *, void *, float);
-extern void func_0003A4A8(Vec4 *, void *, void *, int, float, float);
+extern void func_0003A4A8(Vec4 *, void *, void *, float, float, int);
 
 static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
 {
@@ -39,7 +39,7 @@ static inline void scaleXYZ(Vec4 *out, Vec4 *in, float s)
 static inline void rootShift(Vec4 *dst, void *w, void *d, int n, float t, float r)
 {
     func_0003A168(w, d, t);
-    func_0003A4A8(dst, w, d, n, t, r);
+    func_0003A4A8(dst, w, d, t, r, n);
 }
 
 void GetMotionNS_RootShiftInfo(void *work, Vec4 *out0, Motion *m0, Motion *m1, int node,
