@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* ~113 diffs, same length (157 words). Draft from the asm: wander controller for a creature actor: sets o[0x1A0] = 0x29; when the target is outside the (F4<30, |F8|<34) window and FC < 0 it draws two randoms and picks a turn state (6/7 via the thread-held actor's radius at +8 and 2x radius, else 5) into o+0x19C and, for states 6/7, tail-calls func_000B0160(o, o+0xD0, 12, 0.25f); otherwise it picks with fixed 0.2/0.4 thresholds and sets o[0x204] = +-0.25 * o[0x1A4] (state 5 zeroes it), then CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGoL/R[1]) and SCRCharaTurnDirectInput(th, o[0x204]). Remaining difference: the Original keeps o in s1 and th in s0 (ours swaps them) and builds the first condition with v0 in the branch delay slots instead of a flag; permuter (6 workers, 10 min) only reached 3710. */
+/* ~96 diffs (was 113), same length (157 words). Draft from the asm: wander controller for a creature actor: sets o[0x1A0] = 0x29; when the target is outside the (F4<30, |F8|<34) window and FC < 0 it draws two randoms and picks a turn state (6/7 via the thread-held actor's radius at +8 and 2x radius, else 5) into o+0x19C and, for states 6/7, tail-calls func_000B0160(o, o+0xD0, 12, 0.25f); otherwise it picks with fixed 0.2/0.4 thresholds and sets o[0x204] = +-0.25 * o[0x1A4] (state 5 zeroes it), then CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGoL/R[1]) and SCRCharaTurnDirectInput(th, o[0x204]). The first condition is an if/else that sets the flag (the Original branches to a shared hit = 0), and th is reloaded from o+0x40 before the first random call (into that call's delay slot). Remaining: the Original keeps o in s1 and th in s0 (ours swaps them; pinning both fixes every register but costs 119 because the turn-state ladder then lands one word off: the Original falls through to v = 6 and branches likely to the h + h test, while every if/else, ternary or goto form gives a non-likely bc1t with v = 6 in the delay slot), and the last state test is a switch in the Original (a switch form scores 101-103 unpinned). */
 extern void *isysGetThisSubThread(void);
 extern float iosGetRandom(void);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
@@ -16,11 +16,14 @@ static void func_000B0A90(char *o)
     int v;
 
     *(int *)(o + 0x1A0) = 0x29;
-    hit = *(float *)(o + 0xF4) < *(float *)(o + 0x30) && *(float *)(o + 0xF8) < *(float *)(o + 0x34) && -*(float *)(o + 0x34) < *(float *)(o + 0xF8);
+    if (*(float *)(o + 0xF4) < *(float *)(o + 0x30) && *(float *)(o + 0xF8) < *(float *)(o + 0x34) && -*(float *)(o + 0x34) < *(float *)(o + 0xF8))
+        hit = 1;
+    else
+        hit = 0;
     if (!hit && *(float *)(o + 0xFC) < 0.0f) {
         float h;
-        r1 = iosGetRandom();
         th = *(void **)(o + 0x40);
+        r1 = iosGetRandom();
         h = *(float *)((char *)th + 8);
         r2 = iosGetRandom();
         if (*(float *)(o + 0x12C) < *(float *)(o + 0x130)) {
