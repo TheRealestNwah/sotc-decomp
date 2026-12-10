@@ -275,6 +275,9 @@
   "src/xff/MANAGER/GetMotionColSphereInfo.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/GetMotionColSphereInfoIntFrame.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/func_000E21D0.c": [
     "-fno-strict-aliasing"
   ],
