@@ -20,7 +20,7 @@ typedef struct {
 
 extern float RO_001800A0;
 
-#ifdef NONMATCHING /* 31 diffs with -fno-strict-aliasing (45 before; 52 without the flag, 75 before that), same size. The list head is cleared and incremented through list, not c + 0x244, and b[0] is cleared first: Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: scheduling of the header stores and loop setup, and the first loop's slot pointer and counter swap registers ($v1/$a1 in the Original, $a0/$v1 here); declaration order does not move it. */
+#ifdef NONMATCHING /* 20 diffs with -fno-strict-aliasing (31 before this: the first fill loop uses a -1 pinned to $a0, the second walks a slot pointer pinned to $a0 from an offset-first i * 0x60 + c; earlier 45; 52 without the flag, 75 before that), same size. The list head is cleared and incremented through list, not c + 0x244, and b[0] is cleared first: Slot is 0x60 bytes (pad after next), the RO_001800A0 load is hoisted into a local, and the first loop counts down a separate counter so a1 stays live in t5 like the Original. Left: scheduling of the header stores and loop setup, and the first loop's slot pointer and counter swap registers ($v1/$a1 in the Original, $a0/$v1 here); declaration order does not move it. */
 static void func_000B53E0(char *c, int a1, int a2)
 {
     List *list = (List *)(c + 0x244);
@@ -62,6 +62,7 @@ static void func_000B53E0(char *c, int a1, int a2)
     if (a1 > 0) {
         s = (Slot *)(c + 0x250);
         k = a1;
+        {register int m1 __asm__("$4") = -1;
         do {
             if (s != 0) {
                 Slot *t = (Slot *)list->count;
@@ -78,28 +79,28 @@ static void func_000B53E0(char *c, int a1, int a2)
             s->i0 = 0;
             s->i4 = 0;
             s->i8 = 0;
-            s->iC = -1;
+            s->iC = m1;
             s->i10 = 0;
             s->i54 = 0;
-            s->s50 = -1;
-            s->s52 = -1;
+            s->s50 = m1;
+            s->s52 = m1;
             s++;
-        } while (k != 0);
+        } while (k != 0);}
     }
     i = a1;
     if (i < 0x14) {
-        s = (Slot *)(c + 0x250) + i;
+        register Slot *s2 __asm__("$4") = (Slot *)((char *)(i * 0x60 + (int)c) + 0x250);
         do {
             i++;
-            s->i0 = 0;
-            s->i4 = 0;
-            s->i8 = 0;
-            s->iC = -1;
-            s->i10 = 0;
-            s->i54 = 0;
-            s->s50 = -1;
-            s->s52 = -1;
-            s++;
+            s2->i0 = 0;
+            s2->i4 = 0;
+            s2->i8 = 0;
+            s2->iC = -1;
+            s2->i10 = 0;
+            s2->i54 = 0;
+            s2->s50 = -1;
+            s2->s52 = -1;
+            s2++;
         } while (i < 0x14);
     }
 }
