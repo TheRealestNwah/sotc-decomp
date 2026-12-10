@@ -1,5 +1,3 @@
-/* Parked attempt: 2 words differ (order of the two argument moves before a call). */
-#ifdef NONMATCHING
 typedef struct Block {
     int x0;
     int x4;
@@ -23,8 +21,9 @@ static void func_00003330(Block *head, Block *parent, int *count)
     start = p;
     while (p != 0) {
         if (p < start || (Block *)0x2000000 < p) {
+            register int z __asm__("$5") = 0;
             if (parent != 0) {
-                func_00003028(parent, 0, 0, -1);
+                func_00003028(parent, z, 0, -1);
                 LoaderSysPrintf("\033[34m\242\254\244\263\244\263\244\336\244\307\245\341\245\342\245\352\245\352\245\363\245\257\245\250\245\351\241\274\310\257\300\270\245\321\241\274\245\306\245\243\245\267\245\347\245\363\244\316\277\306\245\321\241\274\245\306\245\243\245\267\245\347\245\363\033[0m\n");
             }
             func_00003028(head, 0, 1, -1);
@@ -51,4 +50,3 @@ static void func_00003330(Block *head, Block *parent, int *count)
         p = next;
     }
 }
-#endif
