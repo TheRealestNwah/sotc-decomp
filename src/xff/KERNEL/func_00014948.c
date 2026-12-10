@@ -34,8 +34,7 @@ extern int D_00040B9C;
     ((u_long64)(dx) | ((u_long64)(dy) << 12) | ((u_long64)(magh) << 23) | ((u_long64)(magv) << 27) | \
      ((u_long64)(dw) << 32) | ((u_long64)(dh) << 44))
 
-#ifdef NONMATCHING /* 2 diffs: branch 1 stores smode2 before pmode (the Original stores pmode first) */
-void func_00014948(void)
+static void func_00014948(void)
 {
     DispWork *d = &B_00065550;
     DispEnv *e = &d->env[0];
@@ -49,14 +48,16 @@ void func_00014948(void)
     u_long64 base;
     u_long64 b2;
     u_long64 b1;
+    u_long64 sm;
 
     if (d->A4) {
+        sm = 2;
         dx = (D_00040B98 - w + d->AC + 0x3B4) & 0xFFF;
         dy = (D_00040B9C + d->B0 + 0x34) & 0x7FF;
         dw = (s_long64)w * 2 - 1;
         dh = h - 1;
-        *(u_long64 *)&e->smode2 = 2;
         *(u_long64 *)&e->pmode = 0xFF22;
+        *(u_long64 *)&e->smode2 = sm;
         b1 = dx | ((u_long64)dh << 44) | 0x800000;
         *(u_long64 *)&e->display1 = *(u_long64 *)&e->display2 = b1 | ((dy << 12) | ((u_long64)dw << 32));
     } else {
@@ -87,6 +88,3 @@ void func_00014948(void)
     *(u_long64 *)&e->dispfb2 = fb;
     *(u_long64 *)&e->dispfb1 = fb;
 }
-#else
-extern void func_00014948(void);
-#endif
