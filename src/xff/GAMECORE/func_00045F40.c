@@ -1,4 +1,4 @@
-/* Parked: 103 diffs, same size (170 words). Path-follow state init (sibling of func_000479F0): scales the heading by the speed ratio, draws two random unit vectors (a with y cleared, b scaled by 0.2), derives the follow vector from o+0xE0 + b - o+0xB0, blends it 0.8/0.2 with a, rescales by 2/|v|, then refreshes A0/A4 and calls AI_GetAccelC/A/B3XYZ. All VU0 runs are inline asm that matches word for word. Remaining: register numbering only (the Original puts o/p in s1/s2 and the random-vector pointer in s0, ours allocates o/p to s0/s1; pins on the parameter copies add a $fp move). */
+/* Parked: 71 diffs (was 103), same size (170 words). Path-follow state init (sibling of func_000479F0): scales the heading by the speed ratio, draws two random unit vectors (a with y cleared, b scaled by 0.2), derives the follow vector from o+0xE0 + b - o+0xB0, blends it 0.8/0.2 with a, rescales by 2/|v|, then refreshes A0/A4 and calls AI_GetAccelC/A/B3XYZ. All VU0 runs are inline asm that matches word for word. Remaining: register numbering only (the Original puts o/p in s1/s2 and the random-vector pointer in s0, ours allocates o/p to s0/s1; pins on the parameter copies add a $fp move). Setting s0 = &b just before the 0.2 scale (permuter, 30 min) brings the numbering closer. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -66,12 +66,12 @@ void func_00045F40(char *o, char *p)
     SCALE(p + 0x90, s7, f);
     *(s128 *)(p + 0x50) = *(s128 *)(p + 0x80);
     iosGetDRandomVector(&a);
-    s0 = (char *)&b;
     iosGetDRandomVector(&b);
     a.y = 0.0f;
     NORM(&a);
     NORM(&b);
     f = 0.19999999f;
+    s0 = (char *)&b;
     SCALE(&b, &b, f);
     s3 = p + 0x60;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
