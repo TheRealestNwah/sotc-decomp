@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 36 diffs: header matches (stores in tag/stcycl/unpack order let the branches cross-jump); the loop keeps the usetops test as a movz/early branch instead of the original if/else stores after the next-pointer math */
+#ifdef NONMATCHING /* 38 diffs: header matches (stores in tag/stcycl/unpack order let the branches cross-jump). The loop stores unpack through if/else (39 -> 38); the Original computes both values and the next pointer before branching, then picks the store, while ours branches first. Precomputing both values (43) and count-down loops (41-44) are worse. */
 typedef struct {
     unsigned long tag;
     unsigned int stcycl;
@@ -27,11 +27,10 @@ void modelSetMatrixTransTag(void *unused, DmaTag *p, int count, int usetops)
     addr = 0xFC;
     for (i = 1; i < blocks; i++) {
         n = rest >= 0x40 ? 0x3F : rest;
-        {
-            unsigned int a = addr | (n << 18) | 0x6C000000;
-            unsigned int b = (n << 18) | 0x6C008000;
-            q->unpack = usetops ? a : b;
-        }
+        if (usetops)
+            q->unpack = addr | (n << 18) | 0x6C000000;
+        else
+            q->unpack = (n << 18) | 0x6C008000;
         addr += 0xFC;
         rest -= n;
         ((unsigned int *)q)[2] = 0;
