@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* stack layout matches; gcc keeps the matrix/quat address in s0 instead of rot (33 diffs) */
+#ifdef NONMATCHING /* 24 diffs (was 33): the matrix and quat addresses go through empty asm copies so gcc recomputes sp+0x40/sp+0x90 like the Original instead of holding m in s0. Left: the Original holds rot (sp) in s0 for the quat-to-matrix stores; ours still keeps the quat address there. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 extern void iosRotMatrixY(void *, float);
@@ -58,11 +58,11 @@ void GAMEUTIL_get_direction_by_yaw_pitch(Vec4 *out, float yaw, float pitch)
     Vec4 axis;
     Vec4 quat;
 
-    iosRotMatrixY(m, yaw);
-    iosApplyRotMatrix(out, m, ZUnitVector);
+    { float *mp = m; __asm__("" : "+r"(mp)); iosRotMatrixY(mp, yaw); }
+    { float *mp = m; __asm__("" : "+r"(mp)); iosApplyRotMatrix(out, mp, ZUnitVector); }
     crossXYZ(axis.f, YUnitVector, out);
     SetQuaternionByAxisRotateVWithNoRegularize(quat.f, (int)(pitch * 32768.0f / 3.14159262f), axis.f);
-    quatToMatrix(rot, quat.f);
+    { float *qp = quat.f; __asm__("" : "+r"(qp)); quatToMatrix(rot, qp); }
     iosApplyRotMatrix(out, rot, out);
 }
 #endif
