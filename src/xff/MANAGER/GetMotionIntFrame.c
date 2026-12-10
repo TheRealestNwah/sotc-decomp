@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* 3 diffs, same length. The second loop is a static inline helper (its stack addresses are rebuilt each iteration like the Original), src is pinned to $s3, and the float frame is converted after the count test. Left: the Original sets i = 0 in the blez delay slot (ours blezl reloads $s0 there and sets i after mtc1/cvt), and has a nop where ours has that daddu. Moving i = 0 before the test reshuffles every s-register (31 diffs), and pinning i to $16 gives 38-41. The recover string is RO_0013E670 (.rodata+0x3480). */
+/* The second loop is a static inline helper (its stack addresses are rebuilt each iteration like the Original) and src is pinned to $s3. The empty asm after the helper call keeps i = 0 in the blez delay slot as in the Original (sweep). The recover string is RO_0013E670 (.rodata+0x3480). */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
@@ -96,7 +95,7 @@ void GetMotionIntFrame(s128 *out, unsigned int *ref, int frame, int count)
             }
         } else {
             trsLoop(out, src, frame, count);
+            __asm__ volatile("");
         }
     }
 }
-#endif
