@@ -1,6 +1,8 @@
-/* func_000461E8: Parked attempt, 6 diffs with -fno-strict-aliasing (config/ee_cflags.json), same size.
- * AI_GetAccelC3XYZ's 6th argument ($t1) is set first in the Original; ours
- * sets it last, as w+0x40+0x30 from $s2 instead of copying $s6.
+/* func_000461E8: Parked attempt, 1 diff with -fno-strict-aliasing (config/ee_cflags.json), same size.
+ * AI_GetAccelC3XYZ's 6th argument is pinned to $t1 so it is set up first, as
+ * in the Original. Remaining: it is computed as w+0x40+0x30 from $s2 instead
+ * of copying $s6 (w+0x70); sharing w+0x70 with the earlier sqc2 and the A3
+ * call fixes that word but swaps $s2/$s3 everywhere (21).
  * new_var (from the permuter) breaks the w+0x40 CSE so $s2/$s3 match;
  * passing w + new_var to the B3 call too makes it reuse $s2 like the
  * Original. The do/while (0) block (also from the permuter) fixes the
@@ -169,7 +171,10 @@ static void func_000461E8(char *o, char *w)
         F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
         if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
             F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
-        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + new_var + 0x30, F(w, 0xA0));
+        {
+        register char *a5 __asm__("$9") = w + new_var + 0x30;
+        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+        }
         AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
         AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
     } while (0);
