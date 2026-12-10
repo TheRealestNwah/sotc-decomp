@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 6 diffs: the ZeroVector lui/addiu pair is still scheduled above the 0x124 load and branch (target keeps it in the taken block, with daddu a0 in the delay slot) */
+#ifdef NONMATCHING /* 5 diffs (was 6). g is pinned to $a0 for the slope call, which puts daddu a0 in the 0x124 branch delay slot as in the Original. Remaining: the ZeroVector lui/addiu pair is scheduled above the 0x124 load and branch instead of in the taken block. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -60,9 +60,10 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     obj[0x10A1] = 0;
     __asm__ __volatile__("" ::: "memory");
     if (*(int *)(obj + 0x124) != 0) {
+        { register char *ga __asm__("$4") = g;
         zv = ZeroVector;
         __asm__ __volatile__("" ::: "memory");
-        slope = GetGeometryPointerSurfaceSlopeDegree(g, zv);
+        slope = GetGeometryPointerSurfaceSlopeDegree(ga, zv); }
         plane = GetGeometryPointerSurfacePlane(g);
         zero(&buf[2].q);
         zero(&buf[1].q);
