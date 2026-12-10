@@ -68,7 +68,7 @@ static inline void quatMul(Vec4 *out, Vec4 *b)
                          : : "r"(out), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 38 diffs, same size. Both halves of the loop are one inlined slerp step (copy the target, dot, negate if negative, lerpNorm). Remaining: the Original hoists sp+0x30 into $t4 with a $t1 copy and uses $f21/$f0 directly in lerpNorm, where ours copies the float argument ($f13/$f2) and allocates the address registers differently. A macro form scores 95. */
+#ifdef NONMATCHING /* 36 diffs, same size (was 38: the two quaternion temporaries are one Vec4[2] array and the 1/15 step constant is read through a float local, from a permuter run). Both halves of the loop are one inlined slerp step (copy the target, dot, negate if negative, lerpNorm). Remaining: the Original hoists sp+0x30 into $t4 with a $t1 copy and uses $f21/$f0 directly in lerpNorm, where ours copies the float argument ($f13/$f2) and allocates the address registers differently. A macro form scores 95. */
 static inline void slerp(Vec4 *out, Vec4 *from, Vec4 *to, float t)
 {
     Vec4 tmp;
@@ -81,19 +81,20 @@ static inline void slerp(Vec4 *out, Vec4 *from, Vec4 *to, float t)
 
 void calcMoveQuaternion(Vec4 *out, Vec4 *cur, Vec4 *tgt, float rate)
 {
-    Vec4 a, b;
+    Vec4 v[2];
+    float c;
     register float ratio __asm__("$f0");
 
     ratio = getRatioFromInterp(rate, 0.06666667f);
-    a.q = tgt->q;
+    v[0].q = tgt->q;
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)
 " : : "r"(out) : "memory");
-    if (rate >= 0.06666667f && dot4(cur, &a) < 0.9993908f) {
+    if (rate >= (c = 0.06666667f) && dot4(cur, &v[0]) < 0.9993908f) {
         do {
-            slerp(&b, &a, (Vec4 *)IdentityQuaternion, 0.06666667f);
-            quatMul(out, &b);
-            slerp(&a, cur, &a, ratio);
-        } while (dot4(cur, &a) < 0.9993908f);
+            slerp(&v[1], &v[0], (Vec4 *)IdentityQuaternion, c);
+            quatMul(out, &v[1]);
+            slerp(&v[0], cur, &v[0], ratio);
+        } while (dot4(cur, &v[0]) < 0.9993908f);
     }
 }
 #endif
