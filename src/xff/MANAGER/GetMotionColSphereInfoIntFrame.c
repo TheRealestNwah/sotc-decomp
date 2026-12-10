@@ -1,9 +1,9 @@
-#ifdef NONMATCHING /* 77 diffs: branch layout and short loads hoisted above the stores */
+#ifdef NONMATCHING /* 47 diffs (with -fno-strict-aliasing): every instruction matches but shifted by one word from the case 2 branch. The Original fills that beq delay slot with case 2's first sll (frame * 2) and leaves a nop after the default case's b; gcc 2.96 fills it from the fall-through here. The id word is loaded whole and narrowed by the callee's unsigned char parameter; the default case copies through its own pointer so it is not cross-jumped with case 0. */
 typedef struct {
-    unsigned char id;
-    unsigned char pad1;
-    unsigned char type;
-    unsigned char pad3;
+    union {
+        unsigned int id;
+        unsigned char b[4];
+    } h;
     float *data;
     void *extra;
 } Track;
@@ -12,41 +12,43 @@ typedef struct {
     unsigned char pad2[0x2A];
     Track track;
 } Motion;
-extern void func_00032B78(float *, int, void *, int);
-
-static inline void trackSphere(float *out, Track *t, int frame)
-{
-    float *d;
-    float tmp[4];
-    out[3] = 1.0f;
-    {
-        unsigned char type = t->type;
-        d = t->data;
-        if (type == 0) {
-            out[0] = d[0];
-            out[1] = d[1];
-            out[2] = d[2];
-        } else if (type != 2) {
-            d += frame * 3;
-            out[0] = d[0];
-            out[1] = d[1];
-            out[2] = d[2];
-        } else {
-            short *s = (short *)((int *)d)[6] + frame * 3;
-            int i;
-            for (i = 0; i < 3; i++)
-                out[i] = s[i] * d[i * 2 + 1] * (1.0f / 32767.0f) + d[i * 2];
-        }
-    }
-    func_00032B78(tmp, t->id, t->extra, frame);
-    out[3] = tmp[1] * 0.5f;
-}
+extern void func_00032B40(float *, unsigned char, void *, int);
 
 int GetMotionColSphereInfoIntFrame(float *out, Motion *m, int frame)
 {
+    float *d;
+    float tmp[4];
+    Track *t;
+
     if (m->count >= 4 && m->track.data != 0) {
-        trackSphere(out, &m->track, frame);
-        return 1;
+    t = &m->track;
+    {
+        unsigned char type = t->h.b[2];
+        unsigned int id;
+        d = t->data;
+        id = t->h.id;
+        out[3] = 1.0f;
+        if (type != 0) {
+            if (type != 2) {
+            float *e = d + frame * 3;
+            out[0] = e[0];
+            out[1] = e[1];
+            out[2] = e[2];
+            } else {
+            short *s = (short *)((int *)d)[6] + frame * 3;
+            out[0] = s[0] * d[1] * (1.0f / 32767.0f) + d[0];
+            out[1] = s[1] * d[3] * (1.0f / 32767.0f) + d[2];
+            out[2] = s[2] * d[5] * (1.0f / 32767.0f) + d[4];
+            }
+        } else {
+            out[0] = d[0];
+            out[1] = d[1];
+            out[2] = d[2];
+        }
+    func_00032B40(tmp, id, t->extra, frame);
+    }
+    out[3] = tmp[1] * 0.5f;
+    return 1;
     }
     return 0;
 }
