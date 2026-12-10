@@ -9,7 +9,7 @@ extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void GetMotionMatrix(int, int, int, int, int, int);
 extern void nico_calcWormGenealogicalNodeHeadBase(void *);
 
-#ifdef NONMATCHING /* 23 diffs with -fno-strict-aliasing (config/ee_cflags.json; 40 without, since gcc then hoists the second copy's m+0x14/m+8 int loads above the first quad sq). Structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: v0/v1/a0/t3 choices and addu operand order in the stride-0x50/0x10 address adds. Reading D_0017B8C8 into idx before the 0xA20 address (permuter) saves one */
+#ifdef NONMATCHING /* 10 diffs with -fno-strict-aliasing (config/ee_cflags.json; 40 without, since gcc then hoists the second copy's m+0x14/m+8 int loads above the first quad sq). Structure, VU blocks and call arguments match. Pinning the tail counter to $3 stops gcc cross-jumping the two D_0017B8C8 += 1 tails. Left: v0/v1/a0/t3 choices and addu operand order in the stride-0x50/0x10 address adds. Reading D_0017B8C8 into idx before the 0xA20 address (permuter) saves one. 23 to 10: func_00129E10's m/s2/wk/wk arguments go through register pins set before the two quad copies (the Original sets them up there), the first idx and e are pinned to $v0/$a0, and the second e and the 0xA20 address are written offset first ((char *)(idx * 0x50 + (int)wk)) for the Original's addu operand order. Left: v0/v1 and t3/v1 choices in the second quad copy and the 0xA20 copy. */
 void nico_calcWormGenealogicalNodeDownHead(char *m)
 {
     char sp[0x20] __attribute__((aligned(16)));
@@ -37,14 +37,26 @@ void nico_calcWormGenealogicalNodeDownHead(char *m)
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(sp), "r"(wk + 0xA20) : "memory");
     if (*(signed char *)(wk + 0x129A) == 0) {
+        {
+        register char * pa1 __asm__("$5");
+        register int pa2 __asm__("$6");
+        register char * pa3 __asm__("$7");
+        register char * pt0 __asm__("$8");
         cc = GetCharacterClass(s2);
-        idx = D_0017B8C8;
-        e = wk + idx * 0x50;
-        *(s128 *)(wk + idx * 0x10 + 0xC20) = *(s128 *)(e + 0x10);
+        {
+        register int i0 __asm__("$2") = D_0017B8C8;
+        register char *e0 __asm__("$4");
+        pa1 = m; pa2 = s2;
+        e0 = wk + i0 * 0x50;
+        *(s128 *)(wk + i0 * 0x10 + 0xC20) = *(s128 *)(e0 + 0x10);
+        e = e0;
+        }
+        pa3 = wk; pt0 = wk;
         *(s128 *)(wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)(*(char **)(m + 8) + (*(int *)(m + 0x14) << 6) + 0x30);
-        func_00129E10(e + 0x70, m, s2, wk, wk, cc, 1);
+        func_00129E10(e + 0x70, pa1, pa2, pa3, pt0, cc, 1);
+        }
         idx = D_0017B8C8;
-        e = wk + idx * 0x50;
+        e = (char *)(idx * 0x50 + (int)wk);
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
@@ -64,7 +76,7 @@ void nico_calcWormGenealogicalNodeDownHead(char *m)
         GetMotionMatrix(*(int *)(m + 8), *(int *)(m + 0xC), *(int *)(m + 0x10), *(int *)(m + 4), *(int *)(m + 0xB4), *(int *)(m + 0xB8));
         *(s128 *)(wk + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)((char *)*(int *)(m + 4) + *(int *)(m + 0x14) * 0x10);
         idx = D_0017B8C8;
-        e = wk + idx * 0x10 + 0xA20;
+        e = (char *)(idx * 0x10 + (int)wk) + 0xA20;
         __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
                              "vmul.xyzw vf15, vf14, vf14\n"
                              "vaddy.x vf15, vf15, vf15y\n"
