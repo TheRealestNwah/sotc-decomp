@@ -1,9 +1,9 @@
-/* NONMATCHING: 16 diffs. Storing f2C, f28, f24 in that order gives the
+/* NONMATCHING: 2 diffs (was 16). The first left-child test is written as
+ * if (left < 0) callback; else recurse, with an empty asm before the
+ * recursive call so the two index shifts aren't merged into the branch's
+ * delay slot. Remaining: storing f2C, f28, f24 in that order gives the
  * Original's registers for the incoming stack arguments ($v1/$a1), but
- * the f24 store is then scheduled after f2C instead of first. The first
- * left-child test in the kd-tree search is laid out with the recursive
- * call as the fallthrough; the Original falls through to the leaf
- * callback with the index shift after the $a0 move. */
+ * the f24 store is then scheduled after f2C instead of first. */
 #ifdef NONMATCHING
 typedef unsigned int s128 __attribute__((mode(TI)));
 typedef union {
@@ -73,10 +73,12 @@ static inline void searchA(float *bounds, Tree *tree, int index, TreeCB callback
     float extent = bounds[3];
     float value = bounds[node->axis];
     if (value <= node->split * query->scale + extent) {
-        if (node->left >= 0)
-            func_000ADA50(bounds, tree, (node->left << 1) >> 1, callback, query);
-        else
+        if (node->left < 0)
             callback(query, tree, (node->left << 1) >> 1);
+        else {
+            __asm__("");
+            func_000ADA50(bounds, tree, (node->left << 1) >> 1, callback, query);
+        }
     }
     if (!(node->split * query->scale - extent <= value))
         return;
