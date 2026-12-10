@@ -95,7 +95,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                            : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 22 diffs, same word count. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. Left: the mesh-loop preheader schedule (rootPtn lui and the f10 store before j = 0) and the final loop, where gcc strength-reduces A - 1 into $a0 instead of recomputing it at the top (src $v1, dst $a0, i $a1). */
+#ifdef NONMATCHING /* 7 diffs, same word count. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. An empty volatile asm at the top of the final loop stops gcc strength-reducing A - 1 into its own register, so it is recomputed at the top like the Original (22 to 7). Left: the mesh-loop preheader schedule (rootPtn lui and the f10 store before j = 0). */
 static void func_0004A760(Obj *o, int heap, Def *d, int lev)
 {
     Vec4 step;
@@ -188,6 +188,7 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
             i = 1;
             goto check;
             loop:
+            __asm__ __volatile__("");
             P = A - 1;
             vadd4(A, P, &step);
             A->f[3] = h;
