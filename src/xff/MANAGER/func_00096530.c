@@ -1,5 +1,6 @@
 /* parked: func_00096530 53 diffs, entrySyncAnim 12 (reg alloc), sheetMgrNopSegmentIndex 37 (lui hoist) */
 #ifdef NONMATCHING
+/* Parked: 31 diffs. Sums the sizes of the dld table: 0x77 per outer entry, 0x4F per inner entry, 0x4B per inner entry with a non-negative +0x14 field, plus 0x40. The inner loop resolves both +0x68/+0x6C references and discards the results; each result pinned to $v1 and fed to an empty asm reproduces those loads (53 -> 31). Remaining: the outer pointer in t0 instead of a3, beq+nop instead of beql on the DldSysUndefSymbol test, and the second reference computing its address into v1 and loading into a1 instead of v0/v1. if/else touch helpers are worse (49-54). */
 extern void *DldSysUndefSymbol;
 
 static inline char *refModule(unsigned int *reference)
@@ -58,8 +59,8 @@ static int func_00096530(char *self)
                 do {
                     *(int *)(e + 0xC) = 0;
                     if (*(int *)(e + 0x14) >= 0) {
-                        refModuleV((unsigned int *)(e + 0x68));
-                        refModuleV((unsigned int *)(e + 0x6C));
+                        { register char *m1 __asm__("$3") = refModuleV((unsigned int *)(e + 0x68)); __asm__ __volatile__("" :: "r"(m1)); }
+                        { register char *m2 __asm__("$3") = refModuleV((unsigned int *)(e + 0x6C)); __asm__ __volatile__("" :: "r"(m2)); }
                         valid++;
                     }
                     e += 0x80;
