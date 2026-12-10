@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 6 diffs (found/aux s2-s3 swap; the Original passes &auxiliary to func_000AE618 as a fresh sp+0x20, not the hoisted aux register). */
+#ifdef NONMATCHING /* Parked: 1 diff (was 6). found is pinned to $s2, which fixes the found/aux s2-s3 swap. Remaining: the Original passes &auxiliary to func_000AE618 as a fresh addiu sp+0x20, not the hoisted aux register (other address spellings and launders: 1 or worse). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
@@ -32,7 +32,7 @@ int NippingCheckCollisionFindetWithKeep4D(float *start, Vec4 *finish, int *finde
         Vec4 auxiliary;
         CollisionPoint point;
         FinderEntry *entry = (FinderEntry *)finder[3];
-        int found = 0;
+        register int found __asm__("$18") = 0;
         end.q = finish->q;
         while (--count != -1) {
             Vec4 *aux = &auxiliary;
