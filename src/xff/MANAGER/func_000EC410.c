@@ -1,12 +1,11 @@
-/* Parked: 3 diffs, same size (161 words) (was 9). p, count and unset are
+/* Parked: 2 diffs, same size (161 words) (was 9). p, count and unset are
  * initialised as statements before the first walk and the walk advances p
  * before count, which fixes the init move order. rand() is evaluated before
  * acc/share are initialised and the first walk uses its own pointer `p`.
  * Indexing the second walk as &first[i] makes e a strength-reduced giv, so
- * i = 0 fills the blez delay slot like the Original.
- * Remaining: the giv init `e = first` lands after the two hoisted lui
- * (dldEntry's symbols) instead of before them; first + i, char-offset,
- * late-assign and reversed-compare spellings stayed at 3. */
+ * i = 0 fills the blez delay slot like the Original. The no-op w++/w-- pair
+ * (permuter) moves the giv init `e = first` ahead of one of the two hoisted
+ * lui (dldEntry's symbols); it still lands after the other one. */
 #ifdef NONMATCHING
 extern int DldSysUndefSymbol;
 extern unsigned char RO_00141E70[];
@@ -74,6 +73,8 @@ static void func_000EC410(unsigned int *list, void *ctx)
             w = e->weight;
         acc += w * 0.01f;
         if (r < acc) {
+            w++;
+            w--;
             if (dldEntry(&e->ref) == (char *)first)
                 iosJumpRecoverPoint(RO_00141E70);
             func_000ED618(e, ctx);
