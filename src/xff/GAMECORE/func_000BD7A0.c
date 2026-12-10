@@ -1,4 +1,4 @@
-/* Parked: 102 diffs (137 before). The empty-asm launder on the 0x8000 constant stops it being hoisted into a register (original adds it inline via $at). Remaining: v[2]/v[3] stores scheduled after FTOI4 setup in the original, hi parts of B_0019CCD0/D_0017AFFC kept in s0/s1 with reloads, and callee-saved register numbering. */
+/* Parked: 49 diffs (102 before). v[2] is stored right after the sin call and v[3] before the screen-height adjust, as the Original schedules them; mode is an if/else on != 1.0, and the 0x80 flag goes through an empty asm so it's or'd from a register. The empty-asm launder on the 0x8000 constant stops it being hoisted (the Original adds it via $at). Remaining: the Original keeps only the hi parts of B_0019CCD0/D_0017AFFC in s0/s1 and recomputes the addresses at each of the three uses (volatile declarations make it worse, 97); the 0x8000 adds are scheduled around slti differently. */
 #ifdef NONMATCHING
 extern float D_0017AFF0;
 extern float D_0017AFFC;
@@ -27,18 +27,21 @@ void func_000BD7A0(int *buf)
         float a = 2.0f * (float)i * 3.1415927f * 0.022727272f + phase;
         float c = iosGetCosf(a);
         float s = iosGetSinf(a);
+        v[2] = 0;
         v[0] = radius * c + 160.0f;
         v[1] = radius * 1.166667f * s + 160.0f;
-        v[1] -= (float)((0x1C0 - getDrawScreenHeight()) >> 1);
-        v[2] = 0;
         v[3] = 1.0f;
+        v[1] -= (float)((0x1C0 - getDrawScreenHeight()) >> 1);
         iosFTOI4Vector(p, v);
         { int k = 0x8000; __asm__("" : "+r"(k)); p[0] = k + p[0]; k = 0x8000; __asm__("" : "+r"(k)); p[1] = k + p[1]; }
         p += 4;
     }
-    mode = B_0019CCD0.f4 * D_0017AFFC == 1.0f ? 2 : 0x42;
+    if (B_0019CCD0.f4 * D_0017AFFC != 1.0f)
+        mode = 0x42;
+    else
+        mode = 2;
     if (B_0019CCD0.f4 * D_0017AFFC == 1.0f)
-        mode |= 0x80;
+        { int f = 0x80; __asm__("" : "+r"(f)); mode |= f; }
     gsReg(0, mode);
     gsReg(1, ((long)(int)(B_0019CCD0.f4 * D_0017AFFC * 128.0f) << 0x18) | (((long)0x3F800000 << 0x10 | 0xFF) << 0x10 | 0xFFFF));
     q = buf;
