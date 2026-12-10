@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 27 diffs with -fno-strict-aliasing, 2 words short (130 vs 132). Draft from the asm; callee prototypes are guesses. State machine on w[0] (0 idle, 1 active, 2 releasing) with timers w[1], w[2]; when ctx+0x1838 == 1 it instead initialises two interp-ratio sub-objects (w+3 and w+0x14: zeros, -1.0f, 1.4835299f, -1.4835299f, flags 1) and calls func_000E1620 on each. The empty asm at the end of the init branch keeps its epilogue shared, as in the Original; the chained wf[1] = (wf[2] = 0.0f) stores and the p78 local came from the permuter, st pinned to $4 with a barrier before the st == 2 check from the sweep. Remaining: the w[0] = 1 branch should share the reset block's float-zero tail (mtc1 then b), and the Original keeps a copy of st in $t0. */
+/* 3 diffs with -fno-strict-aliasing (was 27). The active-state branch is written with a goto so the not-0x65 path and the timed path share the st = 2 store, like the Original. Remaining: the Original keeps a copy of st in $t0 (in the beq delay slot) where ours has p + 0x78; dropping p78 loses the layout. Draft from the asm; callee prototypes are guesses. State machine on w[0] (0 idle, 1 active, 2 releasing) with timers w[1], w[2]; when ctx+0x1838 == 1 it instead initialises two interp-ratio sub-objects (w+3 and w+0x14: zeros, -1.0f, 1.4835299f, -1.4835299f, flags 1) and calls func_000E1620 on each. The empty asm at the end of the init branch keeps its epilogue shared, as in the Original; the chained wf[1] = (wf[2] = 0.0f) stores and the p78 local came from the permuter, st pinned to $4 with a barrier before the st == 2 check from the sweep. Remaining: the w[0] = 1 branch should share the reset block's float-zero tail (mtc1 then b), and the Original keeps a copy of st in $t0. */
 extern void GAMEUTIL_constructor_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(void *, int);
 extern void func_000E1620(void *);
@@ -67,15 +67,12 @@ void CAM_doit_view_cut_avoid_cntrl(int *w, char *ctx, char **pp, float dt)
                 float t = wf[1] + dt;
 
                 wf[1] = t;
-                if ((*(int *)(c + 0x44) == 0) == st && 0.25f <= t) {
-                    st = 2;
-                    w[0] = 2;
-                }
-            } else {
-                st = 2;
-                __asm__ volatile("");
-                w[0] = 2;
+                if (!((*(int *)(c + 0x44) == 0) == st && 0.25f <= t))
+                    goto done;
             }
+            st = 2;
+            w[0] = 2;
+        done:
             if (st == 2)
                 w[2] = 0;
         }
