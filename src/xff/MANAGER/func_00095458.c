@@ -1,9 +1,8 @@
-/* Parked: 2 diffs, same size (214 words) (5 before; flag -fno-strict-aliasing). spriteDrawSprite takes its six floats before the two ints (pri, then the text's 0x70 field), like func_00095218 and func_00099118. Fixes: a real float `y` (zero, copied from x) for the `+ 0.0f` y offset (original keeps it in f23), alpha as the last float argument in a conditional (`cond ? alpha * 0.6f : alpha`), `fdy` converted before the layout loads, 0.6f, the missing-glyph branch as `if (i > 0) x += w; else x += w * 0.5f`, layout+0x1C read into a local before the flags (fixes its order against pri), and iosSPrintf declared void (fixes the format lui order). Remaining: the Original finishes the format address (addiu a1) before the table copy and puts `a0 = buf` in the first iosSPrintf's delay slot. */
-#ifdef NONMATCHING
+/* Needs -fno-strict-aliasing. spriteDrawSprite takes its six floats before the two ints (pri, then the text's 0x70 field), like func_00095218 and func_00099118. Fixes: a real float `y` (zero, copied from x) for the `+ 0.0f` y offset (original keeps it in f23), alpha as the last float argument in a conditional (`cond ? alpha * 0.6f : alpha`), `fdy` converted before the layout loads, 0.6f, the missing-glyph branch as `if (i > 0) x += w; else x += w * 0.5f`, layout+0x1C read into a local before the flags (fixes its order against pri), and iosSPrintf declared void (fixes the format lui order). The Original finishes the format address (addiu a1) before the table copy and puts `a0 = buf` in the first iosSPrintf's delay slot, which an empty asm after the iosSPrintf call reproduces; the digit table and the "%d" format are RO_00140660 and RO_00140670. */
 extern int DldSysUndefSymbol;
-extern char RO_00140670[];
+extern char RO_00140660[];
 extern char RO_00140678[];
-extern char RO_00140680[];
+extern char RO_00140670[];
 extern int getDrawScreenHeight(void);
 extern void iosSPrintf(char *, const char *, ...);
 extern unsigned int strlen(const char *);
@@ -25,7 +24,7 @@ static inline char *dldData(unsigned int *h)
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
 }
 
-void func_00095458(int *spr, char *layout, char *text, int width, float alpha)
+static void func_00095458(int *spr, char *layout, char *text, int width, float alpha)
 {
     char *glyphs;
     char *g0;
@@ -40,8 +39,9 @@ void func_00095458(int *spr, char *layout, char *text, int width, float alpha)
     g0 = dldData((unsigned int *)(text + 0x60));
     glyphs = g0;
     if (width > 0 && glyphs != 0) {
-        table = *(Table11 *)RO_00140670;
-        iosSPrintf(buf, RO_00140680, *(int *)(text + 0xC));
+        table = *(Table11 *)RO_00140660;
+        iosSPrintf(buf, RO_00140670, *(int *)(text + 0xC));
+        __asm__ volatile("");
         x = 0.0f;
         y = x;
         if (strlen(buf) < (unsigned int)width) {
@@ -90,4 +90,3 @@ void func_00095458(int *spr, char *layout, char *text, int width, float alpha)
         }
     }
 }
-#endif
