@@ -30,16 +30,17 @@ extern void GetGeometryPointerQuatPos(QuatPos *, void *);
 extern void func_000ED618(int, int);
 
 #ifdef NONMATCHING
-/* 40 diffs. The three quad globals are declared as a union with an int
- * array, so their stores alias the int loads of l->pos/l->rot and the
- * then-branch matches. Remaining: the else-branch reloads a1 = geom before
- * GetGeometryPointerQuatPos, where the Original reuses the a1 set before the
- * branch; that one extra word shifts the rest. Declaring the call with one
- * argument (not its real signature) gives 12, register allocation only. */
+/* 15 diffs (was 40). The three quad globals are declared as a union with an int
+ * array, so their stores alias the int loads of l->pos/l->rot. geom is copied
+ * into a $a1-pinned local before the branch, so both calls reuse the a1 set
+ * there like the Original. Remaining: the else-branch a0 = sp goes in the beqz
+ * delay slot instead of the jal's, and the quad loads use $t1/$t2 instead of
+ * $a2/$a3. */
 void ExecEff(int a0, void *obj, int a2, int a3, void *geom)
 {
+    register void *g __asm__("$5") = geom;
     if (obj != 0) {
-        LayoutClass *l = GetLayoutClass(obj, geom);
+        LayoutClass *l = GetLayoutClass(obj, g);
 
         D_00139F78 = (int)obj;
         D_00139F7C = GetCharacterClass(obj);
@@ -52,7 +53,7 @@ void ExecEff(int a0, void *obj, int a2, int a3, void *geom)
     } else {
         QuatPos qp;
 
-        GetGeometryPointerQuatPos(&qp, geom);
+        GetGeometryPointerQuatPos(&qp, g);
         B_0015E430.q = qp.pos;
         B_0015E440.q = qp.rot;
         B_0015E420.q = All1Vector;
