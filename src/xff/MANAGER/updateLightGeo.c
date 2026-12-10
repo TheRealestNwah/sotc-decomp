@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 50 diffs (119 words vs 118). Uses update_camera_region_geometry's VU helpers. gcc keeps &p (sp+0x50) in an extra saved register (s7, 0xB0 frame), which shifts the id/light/out register numbering; the Original recomputes it after the call. A 30-min permuter run found nothing better. */
+#ifdef NONMATCHING /* 25 diffs, same length (was 50). Uses update_camera_region_geometry's VU helpers. &p goes through a stack-address asm (addiu sp+0x50) so it isn't held in a saved register, the frame is 0xA0 like the Original, light+0x20 is formed before the first call and light+0x10 after it, and rot is loaded before pos. Left: the obj1 layout class is copied twice (t2, t1) where the Original copies it once, so the id-test block is scheduled a word apart. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
@@ -101,11 +101,11 @@ void updateLightGeo(void *obj0, void *obj1, int id, char *light)
     char *lc, *l;
     Vec4 *pos, *rot;
 
-    p10 = light + 0x10;
     p20 = light + 0x20;
     lc = GetLayoutClass(obj0);
-    pos = *(Vec4 **)(lc + 0x134);
+    p10 = light + 0x10;
     rot = *(Vec4 **)(lc + 0x13C);
+    pos = *(Vec4 **)(lc + 0x134);
     l = GetLayoutClass(obj1);
 
     mtx = m;
@@ -115,7 +115,7 @@ void updateLightGeo(void *obj0, void *obj1, int id, char *light)
         mtx = *(Vec4 **)(l + 0x15C) + id * 4;
     } else {
         GetMotionNodeQuaternionPosToolCoord(&q, &p, obj1, id, 1, l);
-        { Vec4 *pp = &p; __asm__("" : "+r"(pp)); quatMatrix(m, &q, pp); }
+        { Vec4 *pp; __asm__("addiu %0, $29, 0x50" : "=r"(pp)); quatMatrix(m, &q, pp); }
     }
     quatMul(rot, quat, p20);
     quatNormalize(rot, rot);
