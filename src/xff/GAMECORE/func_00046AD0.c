@@ -1,4 +1,4 @@
-/* Parked attempt, 11 diffs, same size (281 words incl. the split tail func_00046F10). Path-follow init (sibling of func_00046F48 / func_00047278): rotates RO_0017D1A0 (-0.02, 0.1, 0, 0) and ZUnitVectorInv by the layout's quaternion, adds the offset to the layout position, forces the direction's y to 1.0 and normalises it, scales w+0x90 and the direction into w+0x30 / w+0x40, gets the travel time from AI_GetTimeFromAccelC3 (projected speeds along the normalised chord), clamps it to 2pi / o+0x358 and dt * o+0x350, and calls AI_GetAccelC/A/B3XYZ. The inline getTime helper reproduces the early arg-register copies; rotate without the memory clobber rematerialises &off; a bare asm barrier before the lc+0x134 load puts the RO_0017D1A0 frame copy (ld 8 before ld 0) first. Taking &off into a local before the barrier and passing it to rotate_nm puts sp+0x20 before that copy as in the Original. A call-site VADD3 macro with &off pinned to $4 gives the Original's a0; pinning the w+0x60 copy to $2 and laundering the ZeroVector copy after w40 fix most of the store order. Remaining: the Original loads pos for the w+0x60 copy from sp rather than through s1, the ZeroVector store sits after the getTime argument copies, and the first AI call sets t1 first. */
+/* Parked attempt, 6 diffs, same size (281 words incl. the split tail func_00046F10). Path-follow init (sibling of func_00046F48 / func_00047278): rotates RO_0017D1A0 (-0.02, 0.1, 0, 0) and ZUnitVectorInv by the layout's quaternion, adds the offset to the layout position, forces the direction's y to 1.0 and normalises it, scales w+0x90 and the direction into w+0x30 / w+0x40, gets the travel time from AI_GetTimeFromAccelC3 (projected speeds along the normalised chord), clamps it to 2pi / o+0x358 and dt * o+0x350, and calls AI_GetAccelC/A/B3XYZ. The inline getTime helper reproduces the early arg-register copies; rotate without the memory clobber rematerialises &off; a bare asm barrier before the lc+0x134 load puts the RO_0017D1A0 frame copy (ld 8 before ld 0) first. Taking &off into a local before the barrier and passing it to rotate_nm puts sp+0x20 before that copy as in the Original. A call-site VADD3 macro with &off pinned to $4 gives the Original's a0; pinning the w+0x60 copy to $2 and laundering the ZeroVector copy after w40 fix most of the store order. The first AI call's sixth argument is pinned to $t1 so it is set up first, like the Original. Remaining: the Original loads pos for the w+0x60 copy from sp rather than through s1, and the ZeroVector store and the getTime argument copies are ordered differently (pinning those arguments does not move them). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -242,7 +242,10 @@ static void func_00046AD0(char *o, char *w)
         F(w, 0xA0) = lim;
     if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
         F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
-    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w40, w + 0x50, w + 0x60, w + 0x70, F(w, 0xA0));
+    {
+    register char *a5 __asm__("$9") = w + 0x70;
+    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+    }
     AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
     AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
 }
