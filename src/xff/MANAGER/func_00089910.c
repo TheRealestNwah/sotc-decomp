@@ -111,13 +111,12 @@ static inline void localDirX(void *out, void *quaternion)
         : : "r"(out), "r"(quaternion) : "memory");
 }
 
-/* Parked: 3 diffs, same size. Empty asms order the call setup: XUnitVector
- * and 0x4000 first, then IdentityQuaternion (tied to n so it isn't loaded
- * earlier), then &tq. The rotation pointer is read before
- * SetQuaternionByAxisRotateVWithNoRegularize so it lives in s1, as the Original does.
- * Remaining: the Original's lui of IdentityQuaternion comes after the
- * geo store's sq; ours is hoisted above addiu a2 / a1 = 0x4000. */
-#ifdef NONMATCHING
+/* Empty asms order the call setup: XUnitVector and 0x4000 first, then
+ * IdentityQuaternion (tied to n so it isn't loaded earlier), then &tq. The
+ * rotation pointer is read before SetQuaternionByAxisRotateVWithNoRegularize
+ * so it lives in s1, as the Original does. geo[4] is read into a temporary
+ * first (the lq lands in the branch delay slot) and stored after the first
+ * asm, behind a memory barrier, so the IdentityQuaternion lui follows the sq. */
 static int func_00089910(int e0, int e1, int chr, int layout, int e2, int flag, void *coll, Vec4 *quat, void *gp, float r)
 {
     Vec4 geo[5];
@@ -139,13 +138,15 @@ static int func_00089910(int e0, int e1, int chr, int layout, int e2, int flag, 
         if (r > 9.99999902e-05f) {
             surf = *(char **)(cc + 0xE38) + *(short *)(cc + 0x372) * 4;
             if (ClipCollisionVariableXZSurface(geo, coll, gp, surf)) {
-                (*(Vec4 **)(lc + 0x134))->q = geo[4].q;
                 {
                     float *iq;
+                    s128 g4 = geo[4].q;
                     Vec4 *t = &tq;
                     void *xa = XUnitVector;
                     int n = 0x4000;
                     __asm__ ("" : "+r"(xa), "+r"(n));
+                    (*(Vec4 **)(lc + 0x134))->q = g4;
+                    __asm__ ("" ::: "memory");
                     iq = IdentityQuaternion;
                     __asm__ ("" : "+r"(iq) : "r"(n));
                     __asm__ ("" : "+r"(t) : "r"(iq));
@@ -180,4 +181,3 @@ static int func_00089910(int e0, int e1, int chr, int layout, int e2, int flag, 
     }
     return 0;
 }
-#endif
