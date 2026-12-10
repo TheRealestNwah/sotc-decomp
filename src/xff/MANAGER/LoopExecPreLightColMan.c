@@ -1,7 +1,6 @@
-/* Parked draft: per-frame light list refresh on the scratchpad (0x70000000): copies the light
+/* Per-frame light list refresh on the scratchpad (0x70000000): copies the light
    manager state in, deletes lights flagged for removal, then rebuilds the global and game light
-   pointer lists. Written from the m2c draft; not yet compared closely. */
-#ifdef NONMATCHING
+   pointer lists. */
 extern char B_00148CF0[];
 extern int D_00136C00;
 extern void ForceDelGameLighObj(int);
@@ -19,26 +18,26 @@ extern int *isysGroupForNext(int *, int);
 void LoopExecPreLightColMan(void)
 {
     int n = 0;
+    char *spr;
+
     iosMemToSprDmaAdrCopy(B_00148CF0, 0xBD, 0x70000000);
-    D_00136C00 = 0x70000000;
+    spr = (char *)0x70000000;
+    D_00136C00 = (int)spr;
     iosSrpWaitDMA();
     {
-        unsigned int flags = SPR_FLAGS;
+        unsigned int flags = *(unsigned int *)(spr + 0x52C);
         if (flags & 0xF) {
             if (flags & 0xA) {
                 if (flags & 2) {
                     int m = 0;
                     int *it = isysGroupForFirst(0x7000051C, 0);
                     if (it != 0) {
-                        m = *it;
-                        for (;;) {
+                        do {
+                            m = *it;
                             if (*(unsigned int *)(GetGlobalLightClass(m) + 0x110) & 0x80000)
                                 ForceDelGlobalLighObj(m);
                             it = isysGroupForNext(it, 0);
-                            if (it == 0)
-                                break;
-                            m = *it;
-                        }
+                        } while (it != 0);
                     }
                     if (m != 0)
                         isysGroupForExit(m, 0);
@@ -65,9 +64,7 @@ void LoopExecPreLightColMan(void)
                 if (it != 0) {
                     do {
                         m = *it;
-                        n++;
-                        *dst = GetGlobalLightClass(m);
-                        dst++;
+                        dst[n++] = GetGlobalLightClass(m);
                         it = isysGroupForNext(it, 0);
                     } while (it != 0);
                 }
@@ -83,9 +80,7 @@ void LoopExecPreLightColMan(void)
                 if (it != 0) {
                     do {
                         m = *it;
-                        k++;
-                        *dst = GetGameLightClass(m);
-                        dst++;
+                        dst[k++] = GetGameLightClass(m);
                         it = isysGroupForNext(it, 0);
                     } while (it != 0);
                 }
@@ -95,6 +90,5 @@ void LoopExecPreLightColMan(void)
             }
         }
     }
-    SPR_FLAGS = SPR_FLAGS & ~0xFU;
+    SPR_FLAGS = *(unsigned int *)(spr + 0x52C) & ~0xFU;
 }
-#endif
