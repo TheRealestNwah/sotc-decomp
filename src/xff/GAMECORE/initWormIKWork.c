@@ -4,14 +4,15 @@ extern char *GetCharacterClass(int);
 extern void *memset(void *, int, unsigned int);
 extern void ReflectIK_initWormDynamics(char *, void *, void *, void *, float);
 
-#ifdef NONMATCHING /* 61 diffs with -fno-strict-aliasing (63 without), 124 vs 127 words: n is not copied into a second register on both paths of the n<=0 branch, so the post-loop constant and div.s schedule differs */
 void initWormIKWork(int obj, float k)
 {
     char *w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
     char *chr = GetCharacterClass(obj);
-    char *s5 = *(char **)(chr + 0x358);
-    float sum = 0.0f, avg;
-    int i = 0x1F, n, cnt;
+    register char *s5 __asm__("$21") = *(char **)(chr + 0x358);
+    float sum = 0.0f;
+    int i = 0x1F, cnt;
+    register int n __asm__("$3");
+    register int m __asm__("$5");
     char *q, *z;
     char *p;
 
@@ -26,8 +27,11 @@ void initWormIKWork(int obj, float k)
     } while (--i >= 0);
     n = *(int *)(s5 + 4);
     *(int *)(w + 0x1294) = n;
+    if (n > 0) {
     p = *(char **)(s5 + 8) + 0x10;
-    for (cnt = 0; cnt < n; cnt++) {
+    m = n;
+    cnt = m;
+    do {
             float len;
             __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                                  "vmul.xyz vf7, vf7, vf7\n"
@@ -41,16 +45,20 @@ void initWormIKWork(int obj, float k)
                                  : "=f"(len) : "r"(p) : "$2");
             sum += len;
             p += 0x40;
+    } while (--cnt != 0);
+    } else {
+        m = n;
+        __asm__("");
     }
-    avg = sum / (float)(n - 1);
+    { register int d __asm__("$2") = m - 1; sum = sum / (float)d; }
+    w[0x129B] = 1;
     *(float *)(w + 0x1280) = 10.0f;
     *(float *)(w + 0x1284) = -7.3499999f;
     *(float *)(w + 0x1288) = 0.5f;
-    w[0x129B] = 1;
-    *(float *)(w + 0x1290) = avg * 6.0f;
+    *(float *)(w + 0x1290) = sum * 6.0f;
     {
-        int j = 0x1F;
         char *y = w + 0xF00;
+        int j = 0x1F;
         do {
             *(int *)(y + 8) = 0;
             *(int *)(y + 0xC) = 0;
@@ -62,11 +70,10 @@ void initWormIKWork(int obj, float k)
     *(float *)(w + 0x128C) = 2.0f;
     {
         char *t = w + 0x12A0;
-        float v = avg * *(float *)(chr + 0x90);
+        float v = sum * *(float *)(chr + 0x90);
         t[0x60C] = 1;
         *(int *)(t + 0x604) = 0;
         *(int *)(t + 0x608) = 0;
         *(float *)(t + 0x600) = v;
     }
 }
-#endif
