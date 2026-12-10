@@ -1,4 +1,4 @@
-/* Draft: the switch matches; the class lookups and the final result use other registers and branches. */
+/* Parked: 27 diffs. The switch matches. Reading the layout class flag word at +0x2D0 before adding 0x70 matches the second lookup (40 -> 27). Remaining: the Original copies the character class into s2 and clears it with movz on a zero signed byte at +0x532 (ours: movn into the zeroed s2, lbu), and builds the check result with a branch pair instead of sltu. Explicit if/else and signed-char forms stay at 27-28. */
 #ifdef NONMATCHING
 typedef struct Obj {
     char pad0[8];
@@ -54,7 +54,10 @@ static int func_000EA590(Obj *obj, Ctx *ctx)
         if (cls == 0) {
             c = GetScriptLayoutClass(obj);
             if (c != 0) {
-                cls = *(int *)(c + 0x2D0) ? c + 0x70 : cls;
+                int f = *(int *)(c + 0x2D0);
+                c += 0x70;
+                if (f)
+                    cls = c;
             }
         }
         if (cls != 0 && func_000EA218(ctx, res, cls, obj) != 0) {
