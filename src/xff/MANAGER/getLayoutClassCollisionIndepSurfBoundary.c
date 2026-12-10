@@ -1,4 +1,4 @@
-/* 2 diffs. Returns the cached independent surface boundary of collision node `node`, entry `idx`, computing it on a miss: unpacks 4 shorts (vitof15, then scale and offset by the node's dequant record) or takes the float vector, transforms it by the layout's node matrix with w = 1, stores w * layout scale in .w and registers the entry with EntryModifiedManager. The unpacked shorts go through a function-level Vec4 temporary, which keeps the Original's store/copy order. An empty asm on idx after the short pointer is formed fixes the shape index register. Remaining: the node matrix base and index ($a0/$v0) swap registers (no form of the matrices[node] address changes it). */
+/* Returns the cached independent surface boundary of collision node `node`, entry `idx`, computing it on a miss: unpacks 4 shorts (vitof15, then scale and offset by the node's dequant record) or takes the float vector, transforms it by the layout's node matrix with w = 1, stores w * layout scale in .w and registers the entry with EntryModifiedManager. The unpacked shorts go through a function-level Vec4 temporary, which keeps the Original's store/copy order. An empty asm on idx after the short pointer is formed fixes the shape index register. The node matrix address is offset-first, from a $a0-pinned base and a $v0-pinned offset, with src pinned to $a3; the shapes pointer goes through a $v0-pinned temporary. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -87,13 +87,12 @@ static inline void dequant(Vec4 *dst, Dequant *dq)
                          : "memory");
 }
 
-#ifdef NONMATCHING
 Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, int idx)
 {
     SurfCache *cache;
     Vec4 *out;
     CollisionNode *cn;
-    Vec4 *src;
+    register Vec4 *src __asm__("$7");
     Vec4 dec;
     Vec4 tmp;
     float w;
@@ -122,9 +121,10 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
             dequant(&dec, dq);
             src = &dec;
         } else {
-            src = (Vec4 *)cn->shapes + idx;
+            { register Vec4 *sh __asm__("$2") = (Vec4 *)cn->shapes; src = sh + idx; }
         }
         w = src->f[3] * layout->scale;
+        { register Vec4 (*mb)[4] __asm__("$4") = layout->matrices; register int mo __asm__("$2") = node << 6;
         tmp.q = src->q;
         tmp.f[3] = 1.0f;
         __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
@@ -137,10 +137,10 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
                              "vmaddaz.xyzw ACC, vf16, vf8z\n"
                              "vmaddw.xyzw vf10, vf17, vf8w\n"
                              "sqc2 vf10, 0x0(%0)\n"
-                             : : "r"(out), "r"(layout->matrices[node]), "r"(&tmp) : "memory");
+                             : : "r"(out), "r"((char *)(mo + (int)mb)), "r"(&tmp) : "memory");
+        }
         out->f[3] = w;
         EntryModifiedManager(cache, idx);
     }
     return out;
 }
-#endif
