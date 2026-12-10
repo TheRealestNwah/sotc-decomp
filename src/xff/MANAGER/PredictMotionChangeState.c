@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 44 instruction diffs: the original stores state into the struct after the 64-byte block copy and then reloads it; gcc keeps the store ahead of the copy here */
+#ifdef NONMATCHING /* 41 diffs (was 44): state is stored after the 64-byte block copy and read back through a volatile, like the Original. Left: the copy uses v1/a0-a2 where ours uses v0/v1/a0/a1, because the Original holds the constant 1 in v0 from before the copy. */
 typedef struct {
     int v[16];
 } MotBlk;
@@ -27,12 +27,12 @@ void PredictMotionChangeState(MotResult *res, int chr, int state)
     int key;
 
     cls = GetCharacterClass(chr);
-    pr.state = state;
     pr.blk = cls->blk;
+    pr.state = state;
     pr.blk.v[8] = 1;
     key = pr.blk.v[0];
     res->b = 0;
-    res->state = pr.state;
+    res->state = *(volatile int *)&pr.state;
     res->a = 0;
     pr.flag = 0;
     r = func_00053F80(res, cls, &pr, key);
