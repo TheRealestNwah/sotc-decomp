@@ -1,5 +1,3 @@
-#ifdef NONMATCHING
-/* Parked: 2 words differ (the load of L.m goes to $a1 instead of $a2 before the shift). */
 typedef struct Iir Iir;
 extern void IirFilter(Iir *f, int n, float *buf);
 
@@ -32,7 +30,7 @@ static void func_0002E1B0(Dsp *s, int n)
             Iir *l, *r;
             if (!(i ^ 1))
                 t = 0;
-            k = L.m >> 9;
+            { register int mm __asm__("$6") = L.m; register int kk __asm__("$5") = mm >> 9; __asm__("" : "+r"(kk) : "r"(t)); k = kk; }
             L.x = t;
             l = (Iir *)s->ch[i].l;
             r = (Iir *)s->ch[i].r;
@@ -46,4 +44,3 @@ static void func_0002E1B0(Dsp *s, int n)
         }
     }
 }
-#endif
