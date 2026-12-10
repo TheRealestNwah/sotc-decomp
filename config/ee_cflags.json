@@ -525,5 +525,8 @@
   ],
   "src/xff/GAMECORE/gameutil.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_000A7630.c": [
+    "-fno-strict-aliasing"
   ]
 }
