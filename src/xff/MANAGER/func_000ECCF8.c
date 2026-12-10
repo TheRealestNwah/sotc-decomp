@@ -1,11 +1,9 @@
 /* Kicks the sound, LWS animation, shock or particle that a kick definition targets, if its condition (underwater check) passes. */
-#ifdef NONMATCHING
-/* Parked: 1 diff, same size (282 words). ok is pinned to v1, and an empty asm in the
-   else branch keeps the bnez/li 1/li 0 form instead of sltu. Returning a zero local
-   (set just before the ok test) instead of literal 0 fixes the beqz delay slot and the
-   resolve() branch layout. Remaining: the final return reads zero uninitialized, so it
-   compiles to move v0,a3 where the Original has move v0,zero; returning a literal 0 there
-   brings back the 9-diff layout. */
+/* ok is pinned to v1, and an empty asm in the else branch keeps the bnez/li 1/li 0 form
+   instead of sltu. Returning a zero local (set just before the ok test) instead of literal 0
+   fixes the beqz delay slot and the resolve() branch layout. The outer return sets zero to 0
+   and passes it to an empty asm, so it compiles to move v0,zero instead of reading the
+   uninitialized local. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec;
@@ -60,7 +58,7 @@ static inline int underWater(char *geo)
     return charrootdyn_checkUnderWater(&out, &pos, p, GetCharacterClass(D_00139F78) + 0xE20, 0.0f);
 }
 
-int func_000ECCF8(KickDef *def)
+static int func_000ECCF8(KickDef *def)
 {
     char geo[0x40];
     char *cond;
@@ -102,8 +100,7 @@ int func_000ECCF8(KickDef *def)
         }
         return zero;
     }
+    zero = 0;
+    __asm__("" :: "r"(zero));
     return zero;
 }
-#else
-extern int func_000ECCF8(void *def);
-#endif
