@@ -41,12 +41,13 @@ static inline int *dldObj(int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (int *)t[3] : 0;
 }
 
-#ifdef NONMATCHING /* 4 diffs with -fno-strict-aliasing: t6/t7 swap between the a2 copy and the sp+0xC0 end pointer */
+/* Needs -fno-strict-aliasing. a2 is pinned to $t6 so the copy-loop end pointer gets $t7, as in the Original. */
 void *initScriptSpriteObj(void *parent, ScriptSpriteDesc *desc, int a2, int a3, int t0, int t1)
 {
     ScriptSpriteParam param;
     ScriptSpriteParam tmp;
 
+    register int aa __asm__("$14") = a2;
     tmp.unk0 = desc->unk0;
     desc->unk0++; /* no-op pair: forces desc reloads, fixes most of the a0/a1 swap */
     desc->unk0--;
@@ -65,7 +66,7 @@ void *initScriptSpriteObj(void *parent, ScriptSpriteDesc *desc, int a2, int a3, 
     tmp.i1 = desc->i1;
     tmp.unk38 = desc->unk14;
     tmp.unk3C = desc->unk8;
-    tmp.a2 = a2;
+    tmp.a2 = aa;
     tmp.unk44 = desc->unkC;
     tmp.t0 = t0;
     tmp.a3 = a3;
@@ -76,4 +77,3 @@ void *initScriptSpriteObj(void *parent, ScriptSpriteDesc *desc, int a2, int a3, 
     param = tmp;
     return CreateScriptSpriteObj(parent, desc->unk10, param);
 }
-#endif
