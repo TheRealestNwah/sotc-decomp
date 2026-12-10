@@ -34,13 +34,14 @@ extern int func_000E7C38(char *, char *, CamModeParam *, void *);
 #define F(b, o) (*(float *)((char *)(b) + (o)))
 #define I(b, o) (*(int *)((char *)(b) + (o)))
 
-/* Parked attempt, 10 diffs. Camera mode tick: steps the requested yaw/pitch by the mode speeds,
+/* Parked attempt, 9 diffs. Camera mode tick: steps the requested yaw/pitch by the mode speeds,
    starts the mode with a parameter block (flags from the 0x98 axis mode), keeps its result
    pair at 0xF38, and in state 2 ends the mode once the target is lost or the camera has
    reached the requested yaw/pitch. Left: the Original loads the direction (lq) before the
    yaw/pitch fields and keeps the 0x1C flag in $s5 (the same variable as the done flag), and
    reads the result pair in the other order. A -j4 permuter run of 30 minutes found nothing
-   cleaner. */
+   cleaner; a second run found loading the pitch (0xB4) before the yaw (0xB0) into the
+   parameter block (10 to 9). */
 static void func_000E82A8(char *cam, char *g, void *arg)
 {
     CamModeParam p;
@@ -50,6 +51,7 @@ static void func_000E82A8(char *cam, char *g, void *arg)
     float yawSpd;
     float pmin;
     float pmax;
+    float pf;
     float pitchSpd;
     int mode;
     int done;
@@ -78,8 +80,9 @@ static void func_000E82A8(char *cam, char *g, void *arg)
     }
     mode = I(g, 0x98);
     p.dir.q = *(s128 *)(g + 0xA0);
+    pf = F(g, 0xB4);
     p.yaw.f = F(g, 0xB0);
-    p.pitch.f = F(g, 0xB4);
+    p.pitch.f = pf;
     one2 = 1;
     two = 2;
     one = mode != one2;
