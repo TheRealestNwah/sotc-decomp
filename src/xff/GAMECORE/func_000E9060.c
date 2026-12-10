@@ -1,7 +1,3 @@
-#ifdef NONMATCHING
-/* Parked at 2 differing words: in the second view-cut call the Original sets $f12 (pitch)
-   before the $f14 load and $a2 after it; ours sets $a2 first. Permuter can't parse the
-   register pins; a barrier sweep found nothing. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern float D_0017B720;
@@ -25,7 +21,7 @@ extern void CAM_reset_view_cut_avoid_cntrl(void *, int);
 extern int is_safety_camera_default_angle(void *);
 extern char *get_game_camera(void *);
 extern float CAM_get_update_yaw_by_view_cut_avoid_cntrl(void *, void *, void *, float, float, float);
-extern float CAM_get_update_pitch_by_view_cut_avoid_cntrl(void *, void *, void *, float, float, float);
+extern float CAM_get_update_pitch_by_view_cut_avoid_cntrl(void *, float, float, float, void *, void *);
 extern float GAMEUTIL_get_difference_yaw_and_yaw(float, float);
 extern float GAMEUTIL_get_difference_pitch_and_pitch(float, float);
 extern int GAMEUTIL_is_nearly_equal_zero(float, float);
@@ -149,7 +145,7 @@ static void func_000E9060(char *s, char *g, void *arg)
                 yaw = CAM_get_update_yaw_by_view_cut_avoid_cntrl(vc, ss, gc, y, F(0xF30), *dp);
             }
         }
-        pitch = CAM_get_update_pitch_by_view_cut_avoid_cntrl(vc, s, gc, pitch, F(0xF34), *dp);
+        pitch = CAM_get_update_pitch_by_view_cut_avoid_cntrl(vc, pitch, F(0xF34), *dp, s, gc);
         ok = 1;
     } else {
         CAM_reset_view_cut_avoid_cntrl(s + 0x16B0, 0);
@@ -226,4 +222,3 @@ static void func_000E9060(char *s, char *g, void *arg)
     I(0x1838) = I(0x17BC);
     CAM_doit_camera_warp_cntrl(warp, s, -1.0f, -1.0f, -1.0f, D_0017B720);
 }
-#endif
