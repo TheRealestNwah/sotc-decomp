@@ -1,5 +1,6 @@
-/* Parked: 3 diffs. The ZeroVector address register (v1 vs v0) and the
- * operand order of one addu in the size-axis loop differ. */
+/* Parked: 2 diffs (was 3). Writing sp[i] as (int)sp + (i << 2) gives the
+ * size-axis loop's base-first addu. Remaining: the hoisted ZeroVector address
+ * is built through $v1 in the Original, $v0 here (pins on the hoisted copy: 4). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -154,7 +155,7 @@ float ClipJudgeVolumeInfo(s128 *out, char *info, s128 *pos)
             iosAbsVector(sp, info + 0x40);
             for (i = 0; i < 3; i++) {
                 float v = lp[i];
-                float s = sp[i];
+                float s = *(float *)((int)sp + (i << 2));
                 if (v < 0.0f)
                     v = -v;
                 if (v > 0.001f) {
