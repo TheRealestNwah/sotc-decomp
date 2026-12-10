@@ -1,4 +1,4 @@
-/* Parked: 79 diffs with -fno-strict-aliasing, same size (187 words) (159 before). isysSearchSymbol takes two arguments (the original leaves a2 as the lui left it), and the list unlinks test `head != node` first (the equal case is the branch target). Remaining: original keeps the entry table base in s0 with the walk pointer copied to s2 (ours uses s2 directly, nop in the blez slot), and the unlink store order / delay-slot filling. */
+/* Parked: 2 diffs (with -fno-strict-aliasing). The unlink tests a local copy of next (then reloads s->next for the store; the head case writes through the local), and clears next before prev; that brings it from 82 to 2. Remaining: the Original loads t->entries into s0 in the iosGetTCount delay slot and copies it to s2 after the blez, with the fp = start copy in the blez delay slot; gcc schedules the fp copy before the blez. */
 #ifdef NONMATCHING
 extern void *DldSysUndefSymbol;
 extern int sheetFsLanguageCode;
@@ -95,16 +95,18 @@ void sheetMgrResolve(int all)
             }
             if (unresolved == 0 && s->prev != 0) {
                 if (D_00139F18 != s) {
-                    s->prev->next = s->next;
-                    if (s->next != 0)
+                    Sheet *nx = s->next;
+                    s->prev->next = nx;
+                    if (nx != 0)
                         s->next->prev = s->prev;
                 } else {
-                    D_00139F18 = s->next;
-                    if (s->next != 0)
-                        s->next->prev = (Sheet *)-1;
+                    Sheet *nx = s->next;
+                    D_00139F18 = nx;
+                    if (nx != 0)
+                        nx->prev = (Sheet *)-1;
                 }
-                s->prev = 0;
                 s->next = 0;
+                s->prev = 0;
             }
             s = next;
             iosGetSecondFromTCount(iosGetTCount() - start);
@@ -115,16 +117,18 @@ void sheetMgrResolve(int all)
         Module *nm = m->next;
         if (isysResolveOneModuleObj(m) == 0 && m->prev != 0) {
             if (D_00139F14 != m) {
-                m->prev->next = m->next;
-                if (m->next != 0)
+                Module *nx = m->next;
+                m->prev->next = nx;
+                if (nx != 0)
                     m->next->prev = m->prev;
             } else {
-                D_00139F14 = m->next;
-                if (m->next != 0)
-                    m->next->prev = (Module *)-1;
+                Module *nx = m->next;
+                D_00139F14 = nx;
+                if (nx != 0)
+                    nx->prev = (Module *)-1;
             }
-            m->prev = 0;
             m->next = 0;
+            m->prev = 0;
         }
         m = nm;
     }
