@@ -1,10 +1,8 @@
 /*
- * charrootdyn_parentpointxzfitstab: Parked attempt, 5 differing words of 347.
- * Remaining differences:
- * - Both slope-limit fitting calls: the Original sets $f13 (mov.s from $f12)
- *   before $a3 ($a3 fills the delay slot); this C sets $f13 last.
+ * charrootdyn_parentpointxzfitstab: the slope-limit fitting call is declared
+ * with its two floats before the last two pointers (the same registers under
+ * EABI), which gives the Original's argument setup order ($f13 before $a3).
  */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { char data[0x50]; } GeometryPointer;
@@ -15,7 +13,7 @@ extern int DldSysUndefSymbol;
 
 extern void charrootdyn_getForceNoLimitMode(void *, void *);
 extern void charrootdyn_getLimitMode(void *, void *);
-extern int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(void *, void *, void *, void *, void *, float, float);
+extern int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(void *, void *, void *, float, float, void *, void *);
 extern void charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
 extern void *GetGeometryPointerSurfacePlane(void *);
 extern void SetLayoutClassRootQuaternion(void *, void *);
@@ -207,7 +205,7 @@ static void charrootdyn_parentpointxzfitstab(char *cls, char *node, Vec4 *keep)
     q.q = (*(Vec4 **)(cls + 0x13C))->q;
     if (attr != 0) {
         if (*attr & 1) {
-            charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(&q, gp, cls + 0xE20, &q, lim, slope, slope);
+            charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(&q, gp, cls + 0xE20, slope, slope, &q, lim);
             goto normalize;
         }
         if ((*attr >> 1) & 1) {
@@ -242,7 +240,7 @@ static void charrootdyn_parentpointxzfitstab(char *cls, char *node, Vec4 *keep)
         }
     }
     charrootdyn_getCompleteFittingYQFromYDir(&q, GetGeometryPointerSurfacePlane(&g), &q);
-    charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(&q, &g, cls + 0xE20, &q, lim, slope, slope);
+    charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(&q, &g, cls + 0xE20, slope, slope, &q, lim);
     quatNormalize(&q);
     SetLayoutClassRootQuaternion(cls, &q);
     {
@@ -266,4 +264,3 @@ static void charrootdyn_parentpointxzfitstab(char *cls, char *node, Vec4 *keep)
     }
 }
 
-#endif
