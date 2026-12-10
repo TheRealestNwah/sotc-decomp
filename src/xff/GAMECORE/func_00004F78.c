@@ -16,36 +16,18 @@ extern int D_00179A54;
 extern const char RO_0017C638[];
 extern const char RO_0017C648[];
 
-#ifdef NONMATCHING
-/* Parked: 2 words differ, scheduling only: the Original sets a1 = 0 before a0 = ctx for the selected-entry
-   iosSetKPrintfColorContext. The first iosInitKPrintfContext goes through a cast prototype with the second int
-   last (EABI assigns int and float registers separately) so a2 = 0 is set before the 1.0f copy, as in the Original. The hit flag is computed before GetLayoutClass and goes through an empty asm,
-   so gcc materialises it with xor/sltiu before the branch like the Original (43 words without it). */
-static inline void disp3(char *ctx, int i, int sel, LayoutClass *cls)
-{
-    if (i == sel) {
-        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
-        kprintfContext(ctx, RO_0017C638, cls->name);
-    }
-}
-static inline void disp4(char *ctx, LayoutClass *cls, int hit)
-{
-    if (hit) {
-        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
-        kprintfContext(ctx, RO_0017C638, cls->name);
-    }
-}
+/* Lists every layout object with kprintf and returns the one at the selected index D_00179A54 (reset to 0 when
+   past the end). The first iosInitKPrintfContext goes through a cast prototype with the second int last (EABI
+   assigns int and float registers separately) so a2 = 0 is set before the 1.0f copy, as in the Original. The hit
+   flag is computed before GetLayoutClass and goes through an empty asm, so gcc materialises it with xor/sltiu
+   before the branch like the Original. The colour call's first two arguments are pinned to $a1/$a0 ahead of the
+   branch, so a1 = 0 is set before a0 = ctx. */
 static inline void disp(char *ctx, int hit, LayoutClass *cls)
 {
+    register int z __asm__("$5") = 0;
+    register char *c __asm__("$4") = ctx;
     if (hit) {
-        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
-        kprintfContext(ctx, RO_0017C638, cls->name);
-    }
-}
-static inline void disp2(char *ctx, LayoutClass *cls, int hit)
-{
-    if (hit) {
-        iosSetKPrintfColorContext(ctx, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+        iosSetKPrintfColorContext(c, z, 1.0f, 1.0f, 1.0f, 1.0f);
         kprintfContext(ctx, RO_0017C638, cls->name);
     }
 }
@@ -90,4 +72,3 @@ static void *func_00004F78(void)
     }
     return sel;
 }
-#endif
