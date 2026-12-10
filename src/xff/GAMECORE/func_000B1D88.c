@@ -4,12 +4,14 @@
    re-parents to the hit or starts SCRFall; while the global time scale is positive it runs the
    per-frame helpers (func_000B1128, 000AEAD0, 000AFCE8, 000B1378, 000B1BC8) and sets the
    character's float-frame flag. Never returns (loops on scrRunM). Continues in func_000B1FA8.
-   Parked: 105 diffs (same size, 143 words). The 52C flag stores are byte stores, and the
+   Parked: 75 diffs (was 105; same size, 143 words). The 52C flag stores are byte stores, and the
    re-enter block is an inline helper taking the hit/offset/end/from buffers, which moves frameArg
-   to sp+0x94 like the Original. Remaining: inArea lands in $s6 instead of $s3, the hit address is
-   hoisted into $s7 where the Original addresses sp+0x10 directly, the Original keeps a copy of the
-   offset address (s4 = s7) around the rotate, bnel instead of bnez on inArea, and the gcGlobalVar
-   address taken via addiu before the 0x190 float load. */
+   to sp+0x94 like the Original. inArea = 1 follows the time-scale block (the Original's
+   delay-slot copy of it), so the 52C store builds its own 1; the 0x190 load goes through
+   fieldAt so gcGlobalVar is addressed with addiu first. Remaining: the hit address is still hoisted
+   (into $fp; the Original rebuilds sp+0x10 at both uses), which shifts the other saved registers;
+   the Original keeps two copies of the offset address ($s7, $s4) around the rotate; bnel instead
+   of bnez on inArea. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -36,6 +38,11 @@ extern void func_000B1378(int);
 extern void func_000B1BC8(int);
 extern int isysGetThisSubThread(void);
 extern void scrRunM(int);
+
+static inline char *fieldAt(char *b, int off)
+{
+    return b + off;
+}
 
 static inline void rotateByQuat(Vec4 *out, Vec4 *q, Vec4 *v)
 {
@@ -83,14 +90,21 @@ static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
 
 static inline void reenter(Vec4 *hit, Vec4 *offset, Vec4 *end, Vec4 *from)
 {
+    Vec4 *h1;
+    Vec4 *h2;
     int t2 = isysGetThisSubThread();
     char *l2 = GetLayoutClass(t2);
 
     rotateByQuat(offset, *(Vec4 **)(l2 + 0x13C), &YUnitVectorInv);
     from->q = **(s128 **)(l2 + 0x134);
     addXYZ(end, from, offset);
-    if (ClipCollisionDirectCallBack(hit, from, end, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0)
-        ParentLayoutObj(t2, hit);
+    h1 = hit;
+    __asm__ __volatile__("" : "+r"(h1));
+    if (ClipCollisionDirectCallBack(h1, from, end, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0) {
+        h2 = hit;
+        __asm__ __volatile__("" : "+r"(h2));
+        ParentLayoutObj(t2, h2);
+    }
     else
         CharaCtrlSetScriptCtrlStatus(t2, ScriptCtrlDef_SCRFall->ctrl);
 }
@@ -116,8 +130,7 @@ static void func_000B1D88(int self)
             if (inArea == 0) {
                 reenter(hit, &offset, &end, &from);
             }
-            inArea = 1;
-            if (*(float *)(gcGlobalVar + 0x190) > 0.0f) {
+            if (0.0f < *(float *)fieldAt(gcGlobalVar, 0x190)) {
                 int t3;
                 char *cc;
 
@@ -132,8 +145,8 @@ static void func_000B1D88(int self)
                 else
                     *(char *)(cc + 0x52C) = 0;
                 func_000B1BC8(self);
-                inArea = 1;
             }
+            inArea = 1;
         } else {
             inArea = 0;
         }
