@@ -1,4 +1,7 @@
-#ifdef NONMATCHING /* Parked: 1 diff (was 3; zero-store pointer pinned to v0). Remaining: the permuter shape reads an uninitialized sib (sp+0x54) where the Original reloads the spilled sibling (sp+0x50); reading sibling directly hoists the sibling call args above the beq (21 diffs). */
+/* The sibling is read back from its volatile stack slot after the pop and tested, then
+   passed through a copy pinned to $a0 and an empty asm input, so the beq keeps the
+   Original's v0 test with the move to a0 in its delay slot. The zero-store pointer is
+   pinned to v0. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -22,9 +25,8 @@ extern void iosTransCurrentMatrix(float *);
 extern void iosMulCurrentMatrixR(float *);
 extern void iosGetCurrentMatrix(float *);
 extern void MultiCurrentQuaternion(float *);
-extern void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Vec4 *scale);
 
-void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Vec4 *scale)
+static void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Vec4 *scale)
 {
     Vec4 matrix[5];
     TreeNode *node = (TreeNode *)((char *)tree->nodes + idx * 64);
@@ -94,10 +96,8 @@ void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Vec4 *scale)
     if (child != -1)
         func_0003D508(child, out, tree, quats, scale);
     iosPopCurrentMatrix();
-    if (sib == -1) {
+    sib = sibling;
+    if (sib == -1)
         return;
-        sib = sibling;
-    }
-    func_0003D508(sib, out, tree, quats, scale);
+    { register int s __asm__("$4") = sib; __asm__("" :: "r"(s)); func_0003D508(s, out, tree, quats, scale); }
 }
-#endif
