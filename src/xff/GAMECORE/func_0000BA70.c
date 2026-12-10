@@ -35,7 +35,22 @@ static void func_0000BA70(void)
     setRatio(cur);
 }
 
-#ifdef NONMATCHING /* 5 diffs: FP register allocation in the setRatio inline */
+/* Same update as setRatio, without storing the ratio back (it was just read from there). The 256.0f
+   constant and the product are pinned to $f1/$f0 so the multiply and the conversion use the
+   Original's FP registers. */
+static inline void advanceRatio(float ratio)
+{
+    char *g = gcGlobalVar;
+    register float k __asm__("$f1") = 256.0f;
+
+    *(unsigned long *)(g + 0x160) = *(unsigned long *)(g + 0x148) + *(unsigned long *)(g + 0x160);
+    {
+        register float pr __asm__("$f0") = ratio * k;
+        *(unsigned long *)(g + 0x158) = ((*(unsigned long *)g << 8 >> 8) * (int)pr) >> 8;
+    }
+    *(unsigned long *)(g + 0x148) = 0;
+}
+
 static void func_0000BB50(void)
 {
     char *g = gcGlobalVar;
@@ -43,6 +58,5 @@ static void func_0000BB50(void)
     *(unsigned long *)(g + 0x140) = *(unsigned long *)(g + 0x128) + *(unsigned long *)(g + 0x140);
     *(unsigned long *)(g + 0x138) = *(unsigned long *)g << 8 >> 8;
     *(unsigned long *)(g + 0x128) = 0;
-    setRatio(*(float *)(g + 0x1A0));
+    advanceRatio(*(float *)(g + 0x1A0));
 }
-#endif
