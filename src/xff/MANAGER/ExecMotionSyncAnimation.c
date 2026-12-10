@@ -1,4 +1,4 @@
-/* Parked: 21 diffs. Synchronised motion: resets the damage class, and if the layout has a sync
+/* Parked: 13 diffs (was 21; cnt pinned to $s0). The remaining diffs are node and the kinds offset swapping $fp/$s7, plus the scheduling of the loop setup. Synchronised motion: resets the damage class, and if the layout has a sync
    list, takes the parent node's quaternion matrix and runs func_0008D6D0 for each active entry
    at the current float frame. The node++/node-- pair (from the permuter) gets the Original's
    register split for node and parent; an empty asm after the fr[2] store keeps it ahead of the
@@ -83,7 +83,7 @@ int ExecMotionSyncAnimation(char *obj, int arg1, float t, float dt)
         char *ac;
         void *parent;
         int node;
-        int cnt;
+        register int cnt __asm__("$16");
         int i;
         AnimEnt *e;
 
