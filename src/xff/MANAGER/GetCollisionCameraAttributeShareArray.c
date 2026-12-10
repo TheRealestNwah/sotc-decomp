@@ -1,4 +1,4 @@
-/* NONMATCHING: 5 diffs, same length. Fetches the collision GP db entry, and when the collision resource version is >= 5 with a camera attribute table (res+0x44) decodes the camera-attribute short index of the hit shape (packed node/shape reference, either from the node shape array at node+0x34 or via the plane index table at res+0x54) and writes (index << 15) plus 1.0f as the share record, returning 1; otherwise falls back to the generic attribute word masked with 0x1F8000. The camera path is an int-returning inline (getCameraAttribute) whose result goes into a long r, which gives the Original's 32-bit sll, the shared v0 result and the beql on out == 0; a node pointer local fixes the packed-shape registers. Remaining: the fallback tail computes index * 16 and the mask constant in v0/a0 instead of a0/a1. */
+/* Fetches the collision GP db entry, and when the collision resource version is >= 5 with a camera attribute table (res+0x44) decodes the camera-attribute short index of the hit shape (packed node/shape reference, either from the node shape array at node+0x34 or via the plane index table at res+0x54) and writes (index << 15) plus 1.0f as the share record, returning 1; otherwise falls back to the generic attribute word masked with 0x1F8000. The camera path is an int-returning inline (getCameraAttribute) whose result goes into a long r, which gives the Original's 32-bit sll, the shared v0 result and the beql on out == 0; a node pointer local fixes the packed-shape registers. The fallback tail pins the index * 16 attribute offset to $a0, which leaves the mask in $a1 as in the Original. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -37,12 +37,11 @@ static inline void *attributeAddress(CollisionReference *reference)
 {
     CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
     int index = collisionAttributeIndex(reference);
-    return resource->attributes + index * 16;
+    { register int off __asm__("$4") = index * 16; return resource->attributes + off; }
 }
 typedef struct { void *object; unsigned int packed; } GP;
 extern GP *GetGeometryPointerCollisionDB(char *);
 
-#ifdef NONMATCHING
 static inline int getCameraAttribute(long *out, GP *db)
 {
     CollisionResource *res = GetLayoutClass(db->object)->collision->resource;
@@ -89,4 +88,3 @@ long GetCollisionCameraAttributeShareArray(long *out, char *gp)
     }
     return r;
 }
-#endif
