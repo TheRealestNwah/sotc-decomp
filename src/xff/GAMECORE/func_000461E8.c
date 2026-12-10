@@ -1,15 +1,12 @@
-/* func_000461E8: Parked attempt, 1 diff with -fno-strict-aliasing (config/ee_cflags.json), same size.
- * AI_GetAccelC3XYZ's 6th argument is pinned to $t1 so it is set up first, as
- * in the Original. Remaining: it is computed as w+0x40+0x30 from $s2 instead
- * of copying $s6 (w+0x70); sharing w+0x70 with the earlier sqc2 and the A3
- * call fixes that word but swaps $s2/$s3 everywhere (21).
- * new_var (from the permuter) breaks the w+0x40 CSE so $s2/$s3 match;
- * passing w + new_var to the B3 call too makes it reuse $s2 like the
- * Original. The do/while (0) block (also from the permuter) fixes the
- * o+0xD0 and 0xA0 store order.
+/* func_000461E8 (needs -fno-strict-aliasing, config/ee_cflags.json).
+ * AI_GetAccelC3XYZ's 6th argument is pinned to $t1 so it is set up first,
+ * as in the Original, and copies w+0x70 from $s6 (p70, shared with the sqc2
+ * and the A3 call); o is pinned to $s3. new_var breaks the w+0x40 CSE, and
+ * the do/while (0) block fixes the o+0xD0 and 0xA0 store order. Reading the
+ * first layout position through an inline helper and a.f[1] through a
+ * pointer (permuter) give the Original's a/b copy order.
  * The (Vec4 *)->q store lets it alias the float loads that follow.
  */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -121,8 +118,14 @@ static inline float vdist(void *a, void *b)
     return d;
 }
 
-static void func_000461E8(char *o, char *w)
+static inline s128 *layoutPos(char *obj)
 {
+    return *(s128 **)(GetLayoutClass(*(int *)(obj + 8)) + 0x134);
+}
+
+static void func_000461E8(char *o_in, char *w)
+{
+    register char *o __asm__("$19") = o_in;
     Vec4 dir;
     int new_var;
     Vec4 t;
@@ -134,9 +137,10 @@ static void func_000461E8(char *o, char *w)
     float f;
     float lo;
     s128 *pd;
+    register char *p70 __asm__("$22");
 
     *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
-    ((Vec4 *)(w + 0x60))->q = **(s128 **)(GetLayoutClass(*(int *)(o + 8)) + 0x134);
+    ((Vec4 *)(w + 0x60))->q = *layoutPos(o);
     vscale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
     vsub4(&dir, w + 0x60, w + 0x50);
     normalize(&dir);
@@ -149,7 +153,8 @@ static void func_000461E8(char *o, char *w)
     d = vdot(&t, &dir);
     if (d > 0.0f)
         sp += len * d;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(w + 0x70) : "memory");
+    p70 = w + 0x70;
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(p70) : "memory");
     d = vdist(w + 0x50, w + 0x60);
     lo = 150.0f;
     pd = (s128 *)(o + 0xD0);
@@ -163,8 +168,10 @@ static void func_000461E8(char *o, char *w)
         d = vdist(&a, &b);
         if (d <= lo)
             f = 1.0f;
-        else if (d >= 200.0f)
-            f = a.f[1];
+        else if (d >= 200.0f) {
+            float *af = a.f;
+            f = af[1];
+        }
         else
             f = 1.0f - (d - lo) / 50.0f;
         F(w, 0xA0) *= f;
@@ -172,11 +179,10 @@ static void func_000461E8(char *o, char *w)
         if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
             F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
         {
-        register char *a5 __asm__("$9") = w + new_var + 0x30;
+        register char *a5 __asm__("$9") = p70;
         AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, a5, F(w, 0xA0));
         }
-        AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
+        AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, p70, w + 0x20, F(w, 0xA0));
         AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
     } while (0);
 }
-#endif
