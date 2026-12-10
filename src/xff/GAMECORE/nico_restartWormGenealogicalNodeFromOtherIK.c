@@ -9,7 +9,7 @@ typedef struct Node {
 
 extern int GetSCRCharaAIWorkPtr(int);
 
-/* Parked: 39 words off. Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
+/* Parked: 29 words off (was 39; the cur/prev node pointers are offset-first idx * 0x30 + w adds, with the wrapped previous index in its own local). Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
 #ifdef NONMATCHING
 void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
 {
@@ -52,8 +52,9 @@ void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
         } }
         {
             int idx = *(int *)(w + 0x604);
-            Node *cur = (Node *)(w + idx * 0x30);
-            Node *prev = (Node *)(w + ((idx + 31) % 32) * 0x30);
+            int pi = (idx + 31) % 32;
+            Node *cur = (Node *)(idx * 0x30 + (int)w);
+            Node *prev = (Node *)(pi * 0x30 + (int)w);
             float d;
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "lqc2 vf6, 0x0(%2)\n"
