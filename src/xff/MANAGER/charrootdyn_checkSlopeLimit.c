@@ -1,4 +1,5 @@
-#ifdef NONMATCHING /* 1 diff: the type == 1 distance test is bc1f where the Original has a branch-likely bc1fl with the return-1 value in its slot; everything else matches */
+/* The type == 1 distance test jumps to the shared ret0 label and otherwise falls through to
+   ret1, which gives the Original's bc1fl with the return-1 value in its slot. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern void *GetGeometryPointerSurfacePlane(void *);
@@ -96,8 +97,7 @@ int charrootdyn_checkSlopeLimit(void *chr, float *vec, void *pos, int *cb)
             goto ret0;
         if (type == 1) {
             if (GetPointDistanceFromPlane(plane, pos) > 0.0f)
-                return 0;
-            return 1;
+                goto ret0;
         }
     }
     goto ret1;
@@ -106,4 +106,3 @@ ret0:
 ret1:
     return 1;
 }
-#endif
