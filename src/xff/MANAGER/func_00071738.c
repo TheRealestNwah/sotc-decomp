@@ -1,9 +1,10 @@
-/* Parked: 9 diffs, same size (237 words, includes the func_00071AB8 tail). Fills a fog
+/* Parked: 6 diffs, same size (237 words, includes the func_00071AB8 tail). Fills a fog
    collision work from a definition by kind: kinds 15-16 and 18-21 set the color flags and
    copy the color bytes (float to unsigned byte) and two float triples, 17 copies two quads
    and a half-scaled vector, 32 a half-scaled vector; all then set flag 0x800 unless the
-   format is full-fix. Remaining: register choice and order of the case-17 quad copies and
-   VU scale setup. func_00071AF0 (its caller, 1 diff) matches once this function has a body
+   format is full-fix. Case 17 copies each quad through a temp pinned to $2 or $3, as the
+   Original does. Remaining: the scheduling of the case-17 w+0x20 address and b+0x30 step
+   around the flag store and the VU scale setup. func_00071AF0 (its caller, 1 diff) matches once this function has a body
    in the same file, so both can land together when this one matches. */
 #ifdef NONMATCHING
 extern int IsFullFixFormat(int);
@@ -116,8 +117,10 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
         {
             register s128 *q __asm__("$5") = (s128 *)(b + 0x10);
             __asm__("" : "+r"(q));
-            *(s128 *)w = q[0];
-            *(s128 *)(w + 0x10) = q[1];
+            { register s128 x __asm__("$2") = q[0];
+            *(s128 *)w = x; }
+            { register s128 y __asm__("$3") = q[1];
+            *(s128 *)(w + 0x10) = y; }
         }
         scale4(w + 0x20, b + 0x30, 0.5f);
         break;
