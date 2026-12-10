@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* s0/s1 swapped and the matrix pointer is not copied into $v0 before the quat-to-matrix asm */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 /* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
@@ -37,8 +36,10 @@ typedef union { s128 q; float f[4]; } Vec4;
 
 extern void GetGeometryPointerQuatPos(Vec4 *, void *);
 
-static inline void quatPosToMatrix(Vec4 *m, Vec4 *qp)
+static inline void quatPosToMatrix(Vec4 *m_, Vec4 *qp)
 {
+    register Vec4 *m __asm__("$2") = m_;
+    register Vec4 *q1 __asm__("$3") = qp + 1;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -69,11 +70,12 @@ static inline void quatPosToMatrix(Vec4 *m, Vec4 *qp)
                          "lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(qp + 1), "r"(qp) : "memory");
+                         : : "r"(m), "r"(q1), "r"(qp) : "memory");
 }
 
-void motrootdyn_startcharnodeparent(void *unused, char *obj)
+void motrootdyn_startcharnodeparent(void *unused, char *obj_)
 {
+    register char *obj __asm__("$16") = obj_;
     Vec4 matrix[4];
     Vec4 quatPos[2];
 
@@ -92,4 +94,3 @@ void motrootdyn_startcharnodeparent(void *unused, char *obj)
                          "sqc2 vf10, 0(%0)\n"
                          : : "r"(obj + 0x6D0), "r"(matrix), "r"(*(Vec4 **)(obj + 0x134)) : "memory");
 }
-#endif
