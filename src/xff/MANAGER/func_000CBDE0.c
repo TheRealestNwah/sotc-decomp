@@ -1,21 +1,22 @@
-#ifdef NONMATCHING /* 44 diffs: the original keeps the constant 1 in s3 across the call; here it is rematerialized */
+#ifdef NONMATCHING /* 20 diffs (was 44): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
 extern int ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(void *, void *, void *);
 
 static float func_000CBDE0(float *lenSq, void *diff, void *pos, char *obj)
 {
     int type;
-    int r;
+    int one;
+    float d;
 
     if (*(void **)(obj + 0x100) == 0)
-        return 0.0f;
+        goto zero;
     if (*(int *)(*(char **)(obj + 4) + 4) == 0)
         return 1.0f;
-    r = ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(0, *(void **)(obj + 0x100), pos);
-    if (r != 1)
-        return 0.0f;
+    one = 1;
+    __asm__ __volatile__("" : "+r"(one));
+    if (ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(0, *(void **)(obj + 0x100), pos) != one)
+        goto zero;
     type = *(int *)(*(char **)(obj + 4) + 4);
-    if (type != 4 && type != 1) {
-        float d;
+    if (type != 4 && type != one) {
         __asm__ __volatile__(
             "lqc2 vf5, 0x0(%1)\n"
             "lqc2 vf6, 0x0(%2)\n"
@@ -33,5 +34,7 @@ static float func_000CBDE0(float *lenSq, void *diff, void *pos, char *obj)
         *lenSq = d;
     }
     return 1.0f;
+zero:
+    return 0.0f;
 }
 #endif
