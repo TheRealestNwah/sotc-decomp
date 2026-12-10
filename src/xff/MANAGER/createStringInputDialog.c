@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 54 words differ (register allocation and scheduling) */
+/* Parked: 45 words differ. Storing id and name after the other fields and the alpha 0x80 last gets the Original store schedule closer (54 -> 45). Remaining: the Original loads d->id first and stores id and name before the floats, and the struct copy uses t1/t2 swapped. A struct initializer is much worse (115). */
 typedef struct {
     void *name;
     int id;
@@ -49,8 +49,8 @@ void createStringInputDialog(Dlg *d, int parent)
     WinDesc tmp;
     WinDesc desc;
 
-    desc.name = RO_0011B0F0;
     desc.id = d->id;
+    desc.name = RO_0011B0F0;
     desc.x = d->x;
     desc.y = d->y;
     desc.w = 214.0f;
@@ -58,7 +58,6 @@ void createStringInputDialog(Dlg *d, int parent)
     desc.r = 0xC0;
     desc.g = 0xC0;
     desc.b = 0xC0;
-    desc.a = 0x80;
     desc.i30 = 1;
     desc.i34 = 0;
     desc.i38 = 0;
@@ -75,6 +74,7 @@ void createStringInputDialog(Dlg *d, int parent)
     desc.fn64 = func_000D3890;
     desc.fn68 = func_000D3B80;
     desc.fn6C = func_000D4A38;
+    desc.a = 0x80;
     tmp = desc;
     d->buf = iosMallocAlign(rootPtn, 0x21, 0x10);
     d->i18 = 0;
