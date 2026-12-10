@@ -1,5 +1,4 @@
-/* Parked: 13 diffs, 101 words. Horse reposition debug: VU0 vadd.xyz of the root position and the target offset (one asm run), then per group object reset + position copy + geometry update. Tricks: a real do-while loop (its loop note gives the Original's alignment nop before the loop head, and the else label then lands 8-aligned without padding), +0x40 copied from the just-stored root position so the pos reload matches, IdentityQuaternion/ZeroVector addresses hoisted into locals like the Original's s5/s4. Remaining: the 0x134 pointer loaded into v1 and copied to a1 (the Original loads it straight into a1), and argument setup order for charrootdyn_getRegularColFinderPosition and GetClothDynamics (the Original sets them up last argument first). */
-#ifdef NONMATCHING
+/* Horse reposition debug: VU0 vadd.xyz of the root position and the target offset (one asm run), then per group object reset + position copy + geometry update. Tricks: a real do-while loop (its loop note gives the Original's alignment nop before the loop head), pos stored to both the root and +0x40 with the root pointer pinned to $a1 (it is GetCharacterClass's second argument) and the first pos copy pinned to $v1, and the charrootdyn/GetClothDynamics arguments set up through register pins (the Original sets them up last argument first). */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char gcGlobalVar[];
@@ -53,19 +52,35 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
             ResetCharacterObj(cur);
             lay = GetLayoutClass(cur);
             if (lay != 0) {
-                **(s128 **)(lay + 0x134) = pos;
-                *(s128 *)(lay + 0x40) = **(s128 **)(lay + 0x134);
-                *(s128 *)(lay + 0x30) = *zv;
-                chr = GetCharacterClass(cur, *(void **)(lay + 0x134));
+                {
+                    register s128 *rp __asm__("$5") = *(s128 **)(lay + 0x134);
+                    {
+                        register s128 x __asm__("$3") = pos;
+                        *rp = x;
+                    }
+                    *(s128 *)(lay + 0x40) = pos;
+                    *(s128 *)(lay + 0x30) = *zv;
+                    chr = GetCharacterClass(cur, rp);
+                }
                 k = 100.0f;
                 if (chr != 0) {
+                    register int r2 __asm__("$6");
+                    register int r3 __asm__("$7");
+
                     UpdateCharacterClassGeometry(chr, k);
-                    charrootdyn_getRegularColFinderPosition(chr + 0x4C0, chr, *(int *)(lay + 0x13C), *(int *)(lay + 0x134));
+                    r2 = *(int *)(lay + 0x13C);
+                    r3 = *(int *)(lay + 0x134);
+                    charrootdyn_getRegularColFinderPosition(chr + 0x4C0, chr, r2, r3);
                     UpdateCharacterClassPastGeometry(chr);
                     SetCharacterObjDemoCutFinishFlag(cur, 1);
                 } else {
+                    register int c1 __asm__("$4");
+                    register float c5 __asm__("$f13");
+
                     UpdateLayoutClassSimpleGeometry(lay, k);
-                    GetClothDynamics(cur, 0.01f, 1, 0, 100.0f);
+                    c1 = cur;
+                    c5 = 100.0f;
+                    GetClothDynamics(c1, 0.01f, 1, 0, c5);
                     UpdateLayoutClassPastSimpleGeometry(lay);
                 }
                 SetLayoutClassRootQuaternion(lay, iq);
@@ -76,4 +91,3 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
     if (cur != 0)
         isysGroupForExit(cur, 0);
 }
-#endif
