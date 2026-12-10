@@ -25,12 +25,12 @@ typedef struct {
 "                                       "sqc2 vf10, 0x0(%0)
 "                                                 : : "r"(dst), "r"(vec), "r"(mat) : "memory")
 
-#ifdef NONMATCHING /* 3 diffs, same word count. tmp is reached through macros (COLLIDE, mulMat4)
+#ifdef NONMATCHING /* 2 diffs, same word count. tmp is reached through macros (COLLIDE, mulMat4)
    so it is addressed as $sp like the Original; an inline parameter copied it into $t1. The delta
-   pointer is copied once per row, inside the column guard, through an empty asm. Remaining: the
-   Original computes sp+0x10 once before the row loop ($t9) and copies it ($t1) per row; ours
-   computes it directly into $t1. while (x-- != 0) loops give the Original addiu/beq -1 shape;
-   $8 and $2 are pinned in the asm like the Original. */
+   pointer comes out of an empty asm whose output is tied to delta, once per row inside the column
+   guard: gcc hoists sp+0x10 out of the row loop ($t9) and copies it per row ($t1) like the Original.
+   Remaining: the hoisted -1 for the inner loop ($t5) is set after that copy instead of before it.
+   while (x-- != 0) loops give the Original addiu/beq -1 shape; $8 and $2 are pinned in the asm like the Original. */
 static inline void constrain(float *p, float *prev, float f3, float f4, float *delta)
 {
     float q;
@@ -90,9 +90,9 @@ static void func_0005E108(ClothObj *cloth, int unused, char *world)
         int c = cols - 1;
 
         if (c-- != 0) {
-            float *dp = delta;
+            float *dp;
 
-            __asm__("" : "+r"(dp));
+            __asm__("" : "=r"(dp) : "0"(delta));
             do {
                 float *p = prev + 4;
                 char *col;
