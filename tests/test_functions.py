@@ -49,6 +49,16 @@ def test_function_by_placeholder_name_needs_a_size():
         function(elf, name)
 
 
+def test_nested_function_suffix_is_dropped():
+    # gcc 2.96 emits a nested function as <name>.<N>.
+    elf = build()
+    assert function(elf, "f2.0") == function(elf, "f2")
+    address = elf.get_section_by_name(".text")["sh_offset"] + 0x18
+    assert function(elf, f"func_{address:08X}.1", 8) == function(elf, "f3")
+    with pytest.raises(KeyError, match="no such function"):
+        function(elf, "missing.0")
+
+
 def test_unknown_function_is_a_key_error():
     with pytest.raises(KeyError, match="no such function"):
         function(build(), "missing")
