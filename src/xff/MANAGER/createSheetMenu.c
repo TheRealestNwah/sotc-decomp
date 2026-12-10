@@ -51,7 +51,7 @@ extern void func_000D4540(void);
 extern void createMenu(Menu *, int);
 
 #ifdef NONMATCHING
-/* 33 diffs: s0/s1 and s3/s4 swapped and menu field stores scheduled differently */
+/* 31 diffs: the value address as data + stride * i + offset loads the fields in the Original order (33 -> 31). Remaining: the Original copies items into s0 right after the allocation and keeps the count in a3; the menu field stores are scheduled differently. Store order and pointer temps do not change it. */
 void createSheetMenu(SheetMenu *s, int arg)
 {
     int i = 0;
@@ -72,7 +72,7 @@ void createSheetMenu(SheetMenu *s, int arg)
         iosSPrintf(items[i].name, "sheet_%02d", i);
         items[i].id20 = i;
         items[i].id24 = i;
-        items[i].value = *(int *)(s->data + (s->offset + s->stride * i));
+        items[i].value = *(int *)(s->data + s->stride * i + s->offset);
         items[i].w2C = 0;
         items[i].w30 = 0;
         items[i].w34 = 0;
