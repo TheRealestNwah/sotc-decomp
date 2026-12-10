@@ -1,4 +1,4 @@
-/* Parked: 106 diffs, same size (150 words; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f4/f1/f2), loop head layout, and a few delay-slot choices. */
+/* Parked: 90 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -24,6 +24,7 @@ int func_00049DA0(char *o, float *p, int n)
     float step;
     float f;
     float lim;
+    char *b0;
 
     pts = *(char **)(o + 0x70);
     GetDifferencialQuaternionWithNoRegularize(qp, YUnitVector, o + 0xC0, XUnitVector);
@@ -48,13 +49,15 @@ int func_00049DA0(char *o, float *p, int n)
         return n;
     } else {
         *(int *)p = 0;
-        while (n < *(int *)(o + 0x84)) {
+        b0 = o + 0xB0;
+        goto test;
+        do {
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "lqc2 vf6, 0x0(%1)\n"
                                  "vsub.xyz vf5, vf5, vf6\n"
                                  "sqc2 vf5, 0x0(%2)\n"
                                  :
-                                 : "r"(pts + (n << 4)), "r"(o + 0xB0), "r"(&L.v)
+                                 : "r"(pts + (n << 4)), "r"(b0), "r"(&L.v)
                                  : "memory");
             L.v.w = 1.0f;
             __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
@@ -95,15 +98,17 @@ int func_00049DA0(char *o, float *p, int n)
             *(float *)(o + 0x9C) = (float)n + step;
             if (L.v.y < 0.0f) {
                 *p = -L.v.y;
-                return n;
+                goto out;
             }
             if (*(int *)(o + 0x88) != 0)
                 *(int *)(o + 0x90) = *(int *)(o + 0x90) + 1;
             if (*(int *)(o + 0x90) == *(int *)(o + 0x84))
                 *(int *)(o + 0x90) = *(int *)(o + 0x84) - 1;
             n++;
-        }
+        test:;
+        } while (n < *(int *)(o + 0x84));
         *(int *)(o + 0x8C) = 0;
+    out:
         return n;
     }
 }
