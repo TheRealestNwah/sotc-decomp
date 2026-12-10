@@ -3,7 +3,7 @@ typedef int s128 __attribute__((mode(TI)));
 extern char *getPointDataByAreaIdx();
 extern float RO_001812F0;
 
-#ifdef NONMATCHING /* 115 diffs: 12-argument candidate scorer; prologue and pinned $s0..$fp match, but ours spills only t2 to 0x20 where the original spills a3 to 0x20 and t2 to 0x24 (and reloads them), shifting every later offset */
+#ifdef NONMATCHING /* 40 diffs (was 115): 12-argument candidate scorer; prologue and pinned $s0..$fp match. a3 and t2 (the cntB value and the third counter array) live in volatile stack locals at sp+0x20/0x24, stored in the prologue and reloaded at each use as in the Original. Before, gcc gave the plain local for a3 the register of the pinned a2 ($fp), so the old draft stored a2 into both arrays. Remaining: the stack-argument loads in the prologue are ordered differently, the volatile reload of sp+0x24 is hoisted above the cntA store, and v0/v1 temp numbering. */
 static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va, float *best0)
 {
     register char *cam __asm__("$18") = cam0;
@@ -19,8 +19,8 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
     float e[4] __attribute__((aligned(16)));
     float dot;
     char *pd;
-    int sp20 = a3;
-    int *sp24 = cntC;
+    volatile int sp20 = a3;
+    int *volatile sp24 = cntC;
 
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
