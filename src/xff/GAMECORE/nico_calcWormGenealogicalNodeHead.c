@@ -17,8 +17,8 @@ extern void nico_calcWormGenealogicalNodeHeadBase(void *);
 extern void func_001289B8(void *, void *, void *);
 
 #ifdef NONMATCHING
-/* Flag note: 29 diffs with per-file -fno-strict-aliasing (48 without); permuter with the flag reached only 1070. */
-/* Parked: 29 words differ with -fno-strict-aliasing (config/ee_cflags.json; 48 without, since gcc then moves int loads past the quad copies). Left: scheduling of the geometry/position copies around the D_0017B8C8 reloads. */
+/* Flag note: needs per-file -fno-strict-aliasing (48 diffs without at the old 29-diff state). */
+/* Parked: 11 words differ (was 29). D_0017B8C8 read once into d, offset-first adds for the d and d*0x50 pointers, and the three flag stores go through copies of t0 kept apart by empty asm (the Original addresses them through three registers). Left: the ZeroVector lq and d*16 scheduling/registers, and beqz vs beql on the first test. */
 void nico_calcWormGenealogicalNodeHead(HeadCtrl *ctrl)
 {
     char *w = (char *)(((int)GetSCRCharaAIWorkPtr(ctrl->chara) + 0x41B3) & ~0xF);
@@ -32,16 +32,21 @@ void nico_calcWormGenealogicalNodeHead(HeadCtrl *ctrl)
         *(s128 *)(w + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)(ctrl->pos + ctrl->index * 0x10);
     }
     if (*(char *)(w + 0x129B) != 0) {
+        int d = D_0017B8C8;
         char *p = w + 0xF00;
-        char *t0 = w + D_0017B8C8;
-        char *rec = w + D_0017B8C8 * 0x50;
+        char *t0 = (char *)(d + (int)w);
+        char *rec = (char *)(d * 0x50 + (int)w);
         int n = 0x1F;
 
         *(s128 *)(rec + 0x20) = ZeroVector;
-        *(s128 *)(w + D_0017B8C8 * 0x10 + 0xC20) = *(s128 *)(rec + 0x10);
-        *(char *)(t0 + 0xEA0) = 0;
-        *(char *)(t0 + 0xEC0) = 0;
-        *(char *)(t0 + 0xEE0) = 0;
+        *(s128 *)(w + d * 0x10 + 0xC20) = *(s128 *)(rec + 0x10);
+        { char *ta = t0; char *tb;
+        __asm__("" : "+r"(ta));
+        tb = ta;
+        __asm__("" : "+r"(tb));
+        *(char *)(ta + 0xEA0) = 0;
+        *(char *)(tb + 0xEC0) = 0;
+        *(char *)(t0 + 0xEE0) = 0; }
         do {
             n--;
             *(int *)(p + 8) = 0;
