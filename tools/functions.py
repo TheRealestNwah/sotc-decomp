@@ -57,6 +57,9 @@ FIELD_MASKS = {
 }
 # A Placeholder name: an asm label named after its address (func_000C5468).
 ADDRESS_NAME_RE = re.compile(r"[A-Za-z]+_([0-9A-F]{8})")
+# gcc 2.96 names a GNU C nested function (and other local symbols) <name>.<N>
+# in the object: func_000BF880.0 for a func_000BF880 nested in its caller.
+NESTED_SUFFIX_RE = re.compile(r"\.[0-9]+$")
 
 
 @dataclass(frozen=True)
@@ -212,10 +215,15 @@ def function(elf: ELFFile, name: str, size: int | None = None) -> Function:
     """One function, by symbol name or by Placeholder name. A Placeholder-named
     static has no symbol: it starts at its asm label's address (a file offset)
     and is `size` bytes long, which the caller takes from the C it compiled.
-    Raises KeyError when there's no such function."""
+    A gcc nested function's name (func_000BF880.0) is looked up without its
+    .N suffix. Raises KeyError when there's no such function."""
     for start, sym_size, sym_name in _text_functions(elf):
         if sym_name == name:
             return _cut(elf, start, sym_size)
+    if NESTED_SUFFIX_RE.search(name):
+        # A nested function compiled from C: compare it with the Original
+        # function of the same name.
+        return function(elf, NESTED_SUFFIX_RE.sub("", name), size)
     m = ADDRESS_NAME_RE.fullmatch(name)
     if not m:
         raise KeyError(f"{name}: no such function, and not named after an address")
