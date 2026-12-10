@@ -49,7 +49,7 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 }
 
 #ifdef NONMATCHING
-/* 27 diffs, same length (107 words). The color word goes through a local
+/* 25 diffs, same length (107 words). unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
  * shared by savedColor and the brightness call, and empty asm barriers after
  * the position store and after unk48 bring the field stores close to the
  * Original's order. Remaining: the IdentityQuaternion load and the position,
@@ -102,8 +102,8 @@ int NewCreateGameLightClass(int flags, int arg1)
         __asm__ __volatile__("");
         light->unk4C = 0.0f;
         light->unk44 = -1.0f;
-        light->unk50 = 0;
         light->unk54 = 0;
+        light->unk50 = 0;
         result = 1;
     }
     return result;
