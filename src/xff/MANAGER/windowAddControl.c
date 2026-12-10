@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* loads get scheduled above the stores into the new control (55 diffs with -fno-strict-aliasing; 63 without) */
 typedef struct { long long lo, hi; } Q;
 
 typedef struct {
@@ -58,7 +57,11 @@ Control *windowAddControl(Window *win, ControlDesc *desc)
     if (ctl != 0) {
         ctl->owner = (int)win->body;
         iosSPrintf(ctl->name, "%s", desc->name);
-        ctl->a = desc->a;
+        {
+        register Control *r __asm__("$2");
+        { register int t __asm__("$4") = desc->a; ctl->a = t; }
+        r = ctl;
+        __asm__("" : "+r"(r));
         ctl->b = desc->b;
         *(Rect16 *)ctl->rect = *(Rect16 *)desc->rect;
         ctl->col[0] = desc->col0;
@@ -67,8 +70,8 @@ Control *windowAddControl(Window *win, ControlDesc *desc)
         ctl->col[3] = desc->col1;
         ctl->col[4] = desc->col1;
         ctl->col[5] = desc->col1;
-        ctl->state1 = 1;
         ctl->state0 = 1;
+        ctl->state1 = 1;
         ctl->stateA8 = 0;
         ctl->c = desc->c;
         ctl->d = desc->d;
@@ -76,7 +79,8 @@ Control *windowAddControl(Window *win, ControlDesc *desc)
         ctl->f = desc->f;
         ctl->next = win->body->controls;
         win->body->controls = ctl;
+        return r;
+        }
     }
     return ctl;
 }
-#endif
