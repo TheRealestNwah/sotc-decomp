@@ -1,37 +1,43 @@
-#ifdef NONMATCHING /* parked draft: 138 diffs, mirrors func_0009A7C0 with int lists */
+/* Parked: 59 diffs. Same shape as func_0009A508, with int surface lists and a count-1 loop: cb1 takes the surface pointer, the VU0 loads read p1[] through separate asm inputs, the plane test is split by sign, and the cb2 arguments are stored only when cb2 is set. Remaining: one extra saved register (key/dst are copied, frame 0x80 against 0x70) and the loop count is tested before its decrement. */
+#ifdef NONMATCHING
 extern void *getLayoutClassCollisionIndepSurfBoundary(int, int, int);
 extern void func_000999E0(int *, int *, int, int, int);
 extern void EntryModifiedManager(void *, int);
 extern int CheckCollisionFinderExistData(int, int, int);
 extern void EntryCollisionFinder(int, int, int);
 
-void func_0009A258(int *ctx, int *list, int idx)
+void func_0009A258(int *ctx_, int *list, int idx)
 {
+    register int *ctx __asm__("$17") = ctx_;
     int n;
     int *p;
-    int layout, key;
+    int layout;
+    int key;
     int *pos;
     float rad;
     char *cls;
-    char *ent;
+    register char *ent __asm__("$19");
     char *rec;
-    float *dst;
+    register float *dst __asm__("$16");
     float f1, f0;
     int p1[4];
     int p2[4];
     int *v0p, *v1p, *v2p;
     char *s;
     int packed;
-    int (*cb1)(int, int);
+    int (*cb1)(char *, int, int);
     int (*cb2)(int *, int);
 
     layout = ctx[2];
     pos = (int *)ctx[8];
     rad = *(float *)((char *)ctx + 0x18);
-    n = *(int *)(list[1] + idx * 8) - 1;
-    p = (int *)(list[0] + *(int *)(list[1] + idx * 8 + 4) * 4);
-    if (n != -1) {
-        do {
+    {
+        int *cnt = (int *)(list[1] + idx * 8);
+        n = cnt[0] - 1;
+        p = (int *)(list[0] + cnt[1] * 4);
+    }
+    if (n != -1) do {
+        {
             key = *p;
             s = (char *)getLayoutClassCollisionIndepSurfBoundary(layout, 0, key);
             f0 = *(float *)(s + 0xC) + rad;
@@ -46,22 +52,20 @@ void func_0009A258(int *ctx, int *list, int idx)
                          "mtc1 $2, %0\n"
                              : "=f"(f1) : "r"(s), "r"(pos) : "$2", "memory");
             if (f1 < f0) {
-                cb1 = (int (*)(int, int))ctx[10];
-                if (cb1 == 0 || cb1(ctx[3], ctx[12]) != 0) {
+                cb1 = (int (*)(char *, int, int))ctx[10];
+                if (cb1 == 0 || cb1(s, ctx[3], ctx[12]) != 0) {
                     cls = (char *)layout;
                     ent = (char *)*(int *)(*(int *)(cls + 0x174) + 0x24) + 0x30;
                     rec = (char *)*(int *)(ent + 0x14);
                     dst = (float *)(rec + key * 16);
                     if (*(unsigned char *)(*(int *)(ent + 8) + key) == 0) {
                         func_000999E0(p1, p2, layout, 0, key);
-                        v0p = (int *)p1[0];
-                        v1p = (int *)p1[1];
-                        v2p = (int *)p2[0];
+                        __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(p1[0]) : "memory");
                         __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
                          "vsub.xyzw vf31, vf29, vf30\n"
                          "vmove.xyzw vf18, vf31\n"
                          "vmove.xyzw vf29, vf30\n"
-                             :  : "r"(v1p) : "memory");
+                             :  : "r"(p1[1]) : "memory");
                         __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
                          "vsub.xyzw vf31, vf29, vf30\n"
                          "vmove.xyzw vf29, vf18\n"
@@ -79,7 +83,7 @@ void func_0009A258(int *ctx, int *list, int idx)
                          "vmulq.xyz vf29, vf29, Q\n"
                          "vmove.xyzw vf31, vf29\n"
                          "sqc2 vf31, 0x0(%1)\n"
-                             :  : "r"(v2p), "r"(dst) : "memory");
+                             :  : "r"(p1[2]), "r"(dst) : "memory");
                         __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "vmul.xyz vf5, vf4, vf5\n"
@@ -88,9 +92,10 @@ void func_0009A258(int *ctx, int *list, int idx)
                          "vsubw.xyzw vf6, vf0, vf0w\n"
                          "vsubx.w vf4, vf6, vf5x\n"
                          "sqc2 vf4, 0x0(%0)\n"
-                             :  : "r"(dst), "r"(v0p) : "memory");
+                             :  : "r"(dst), "r"(p1[0]) : "memory");
                                                 EntryModifiedManager(ent, key);
                     }
+                    {register float *q __asm__("$2") = dst;
                     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -101,27 +106,25 @@ void func_0009A258(int *ctx, int *list, int idx)
                          "vaddw.x vf6, vf6, vf5w\n"
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
-                             : "=f"(f1) : "r"(dst), "r"(pos) : "$2", "memory");
+                             : "=f"(f1) : "r"(q), "r"(pos) : "memory");}
                     f0 = 0.0f;
-                    if (f1 < 0.0f)
-                        f0 = -f1;
-                    else
-                        f0 = f1;
-                    if (f0 < rad) {
+                    if (f1 < f0 ? -f1 < rad : f1 < rad) {
                         cb2 = (int (*)(int *, int))ctx[11];
                         packed = key | 0x80000000;
-                        p1[0] = ctx[1];
-                        p1[1] = packed;
-                        if (cb2 == 0 || cb2(p1, ctx[12]) != 0) {
-                            if (CheckCollisionFinderExistData(ctx[0], ctx[13], key) == 0)
-                                EntryCollisionFinder(ctx[0], ctx[1], packed);
+                        if (cb2 != 0) {
+                            p1[0] = ctx[1];
+                            p1[1] = packed;
+                            if (cb2(p1, ctx[12]) == 0)
+                                goto next;
                         }
+                        if (CheckCollisionFinderExistData(ctx[0], ctx[13], key) == 0)
+                            EntryCollisionFinder(ctx[0], ctx[1], packed);
                     }
                 }
             }
+        next:
             p++;
-            n--;
-        } while (n != -1);
-    }
+        }
+        } while (--n != -1);
 }
 #endif
