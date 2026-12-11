@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 179 diffs. GetMotionMatrix is the static helpers func_0003D300 (qout != 0) and func_0003D508 inlined with index 0: two copies of their bodies, each with its own matrix[5] (sp+0 and sp+0x50). The helpers here are copies of those files without their register pins, declared static inline. Remaining: frame and saved-register layout of the inlined copies. */
+#ifdef NONMATCHING /* Parked: GetMotionMatrix and the standalone func_0003D508 both match; the standalone func_0003D300 is 22 diffs off (idx/node and out/qout swap saved registers, and the child load and the MultiCurrentQuaternion argument move swap places), and the splice would refuse it. GetMotionMatrix is the recursive static inline helpers func_0003D300 (qout != 0) and func_0003D508 inlined with index 0, and gcc emits their standalone copies, as in DebugDispMotion. Forms that match: no register pins, sibling and quats spill on their own; p = node->pos read after child; the quaternion math and the matrix stores are separate asm statements; and the first asm of each helper has no "memory" clobber, so CSE is flushed and idx<<4 and idx<<6 are recomputed late as in the Original. Once func_0003D300 matches, this file replaces func_0003D300.c and func_0003D508.c. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -27,16 +27,15 @@ static inline void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Ve
 {
     Vec4 matrix[5];
     TreeNode *node = (TreeNode *)((char *)tree->nodes + idx * 64);
-    volatile int sibling = node->sibling;
+    int sibling = node->sibling;
     int child;
     float *q = (float *)((idx << 4) + (int)quats);
-    float *p = node->pos;
+    float *p;
     float *m;
-    int sib;
-    int idx2 = idx;
 
     iosPushCurrentMatrix();
     child = node->child;
+    p = node->pos;
     MultiCurrentQuaternion(q);
     __asm__ __volatile__(
         "lqc2 vf14, 0x0(%0)\n"
@@ -72,10 +71,12 @@ static inline void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Ve
         "vmove.z vf14, vf15\n"
         "vmove.z vf15, vf16\n"
         "vmove.z vf16, vf17\n"
-        "sqc2 vf14, 0x0(%1)\n"
-        "sqc2 vf15, 0x10(%1)\n"
-        "sqc2 vf16, 0x20(%1)\n"
-        : : "r"(q), "r"(matrix) : "memory");
+        : : "r"(q));
+    __asm__ __volatile__(
+        "sqc2 vf14, 0x0(%0)\n"
+        "sqc2 vf15, 0x10(%0)\n"
+        "sqc2 vf16, 0x20(%0)\n"
+        : : "r"(matrix) : "memory");
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(matrix[3].f) : "memory");
     m = matrix[4].f;
     __asm__ __volatile__(
@@ -87,14 +88,12 @@ static inline void func_0003D508(int idx, Vec4 *out, Tree *tree, Vec4 *quats, Ve
     m[3] = 1.0f;
     iosTransCurrentMatrix(m);
     iosMulCurrentMatrixR(matrix[0].f);
-    iosGetCurrentMatrix((float *)((char *)out + idx2 * 64));
+    iosGetCurrentMatrix((float *)((char *)out + idx * 64));
     if (child != -1)
         func_0003D508(child, out, tree, quats, scale);
     iosPopCurrentMatrix();
-    sib = sibling;
-    if (sib == -1)
-        return;
-    func_0003D508(sib, out, tree, quats, scale);
+    if (sibling != -1)
+        func_0003D508(sibling, out, tree, quats, scale);
 }
 
 extern void PushQuaternion(void);
@@ -108,19 +107,18 @@ static inline void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec
 {
     Vec4 matrix[5];
     TreeNode *node = (TreeNode *)((char *)tree->nodes + idx * 64);
-    volatile int sibling = node->sibling;
+    int sibling = node->sibling;
     int child;
     float *q = (float *)((idx << 4) + (int)quats);
-    float *p = node->pos;
+    float *p;
     float *cq;
     float *oq;
     float *m;
-    int idx2 = idx;
-    int sib;
 
     PushQuaternion();
     iosPushCurrentMatrix();
     child = node->child;
+    p = node->pos;
     MultiCurrentQuaternion(q);
     __asm__ __volatile__(
         "lqc2 vf14, 0x0(%0)\n"
@@ -156,10 +154,12 @@ static inline void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec
         "vmove.z vf14, vf15\n"
         "vmove.z vf15, vf16\n"
         "vmove.z vf16, vf17\n"
-        "sqc2 vf14, 0x0(%1)\n"
-        "sqc2 vf15, 0x10(%1)\n"
-        "sqc2 vf16, 0x20(%1)\n"
-        : : "r"(q), "r"(matrix) : "memory");
+        : : "r"(q));
+    __asm__ __volatile__(
+        "sqc2 vf14, 0x0(%0)\n"
+        "sqc2 vf15, 0x10(%0)\n"
+        "sqc2 vf16, 0x20(%0)\n"
+        : : "r"(matrix));
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(matrix[3].f) : "memory");
     m = matrix[4].f;
     __asm__ __volatile__(
@@ -198,10 +198,8 @@ static inline void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec
         func_0003D300(child, out, qout, tree, quats, scale);
     iosPopCurrentMatrix();
     PopQuaternion();
-    sib = sibling;
-    if (sib == -1)
-        return;
-    func_0003D300(sib, out, qout, tree, quats, scale);
+    if (sibling != -1)
+        func_0003D300(sibling, out, qout, tree, quats, scale);
 }
 
 void GetMotionMatrix(Vec4 *out, Vec4 *qout, Tree *tree, Vec4 *quats, float *trans, Vec4 *scale)
