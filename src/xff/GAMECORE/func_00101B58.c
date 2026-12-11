@@ -1,4 +1,4 @@
-/* Parked: 383 diffs with -fno-strict-aliasing (1000 without), same size (1332 words). Bird root-dynamics update: hovering approach (xC0/xD0 motions), dive arc (x154 == 3), hover (x3C == 2), landing turn (x200 motion) and free flight with yaw limits, then the XZ-stabilised and default root cases. Structure and every call match; the score is positional, from small scheduling and register-choice drift (block A tail loads p->obj before its branch to the end, and the first vector temporaries take a0/v0 where the Original uses v0/v1). The sp+0 matrix pointer is copied into a register through an empty asm, as the Original does. */
+/* Parked: 204 diffs with -fno-strict-aliasing (was 383; 1000 without), same size (1332 words). Bird root-dynamics update: hovering approach (xC0/xD0 motions), dive arc (x154 == 3), hover (x3C == 2), landing turn (x200 motion) and free flight with yaw limits, then the XZ-stabilised and default root cases. Structure and every call match; the score is positional, from small scheduling and register-choice drift (block A tail loads p->obj before its branch to the end, and the first vector temporaries take a0/v0 where the Original uses v0/v1). The sp+0 matrix pointer is copied into a register through an empty asm, as the Original does, and the limited yaw is stored through a chained assignment (c->x234 = a = ...). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union
@@ -710,8 +710,7 @@ static void func_00101B58(Tmp *p)
         ang = adjustAngleForLimit(ang, __builtin_fabsf(s));
       }
       zero = 0;
-      a = adjustAngleForLimit(ang - c->x230, lim);
-      c->x234 = a;
+      c->x234 = a = adjustAngleForLimit(ang - c->x230, lim);
       a = adjustAngleForLimit(a, lim);
       c->x234 = a;
       c->x230 += a * gcGlobalVar.x190;
