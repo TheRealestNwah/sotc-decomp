@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* 132 diffs, 4 words short (147 vs 151). Draft from the asm; dld helper from func_000AE758. Counts the attack-work timer down by the frame time (clamped at 0), bails unless the work block has a ref at +0x409C that resolves, an active attack list and no invisibility cloak, then registers a motion-shift callback entry (func_00114A48) for every 0x54-byte list entry whose ref at +0x24 resolves, and tail-calls func_00114170 once the timer is up. The Original computes the clamp through one zero register (mov.s $f1, $f0 after a swc1) and loads w[0x409C] into $a0 before the ref decode; ours reloads and splits the null test differently, so the whole function shifts by four words. */
+/* Counts the attack-work timer down by the frame time (clamped at 0), bails unless the work block has a ref at +0x409C that resolves, an active attack list and no invisibility cloak, then registers a motion-shift callback entry (func_00114A48) for every 0x54-byte list entry whose ref at +0x24 resolves, and tail-calls func_00114170 once the timer is up. The clamp works on a copy of the zero, and the first ref check reads the handle word again when it decodes the index (dldResolveR), like the Original. */
 extern int *DldSysUndefSymbol;
 
 
@@ -10,6 +9,15 @@ static inline char *dldResolve(unsigned int *h)
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
     if (t != 0 && t != DldSysUndefSymbol)
         return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
+    return 0;
+}
+
+static inline char *dldResolveR(unsigned int *h)
+{
+    int off = *h & 0x3FFFF;
+    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
+    if (t != 0 && t != DldSysUndefSymbol)
+        return (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3];
     return 0;
 }
 
@@ -30,16 +38,17 @@ void updateAttackWork2(void *obj, void *arg)
     int i;
 
     if (z < t) {
+        float r = z;
         float d = t - *(float *)(gcGlobalVar + 0x190);
 
         *(float *)(aw + 0x14) = d;
-        if (!(d <= z))
-            z = d;
-        *(float *)(aw + 0x14) = z;
+        if (!(d <= r))
+            r = d;
+        *(float *)(aw + 0x14) = r;
     }
     if (*(unsigned int **)(w + 0x409C) == 0)
         return;
-    if (dldResolve(*(unsigned int **)(w + 0x409C)) == 0)
+    if (dldResolveR(*(unsigned int **)(w + 0x409C)) == 0)
         return;
     if (*(int *)aw == 0)
         return;
@@ -56,4 +65,3 @@ void updateAttackWork2(void *obj, void *arg)
         return;
     func_00114170(obj, arg);
 }
-#endif
