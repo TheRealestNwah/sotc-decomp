@@ -35,24 +35,22 @@ extern void func_000CC7F8(void);
 extern void func_000CC4C0(int);
 extern void func_000CB658(void);
 
-#ifdef NONMATCHING /* 244 diffs, 256 vs 272 words: store order of the loadObj request and boss-part flag branches differ */
+#ifdef NONMATCHING /* 9 diffs (was 244), same size (272 words). The partition from iosCreatePartition is the allocation source, the work pointer goes to a second GetScriptCharacterClass result, and each _SCRStartLWS is an if/else call. Remaining: the GameObject_EEL_DISCHARGE and gcGlobalVar %hi loads are scheduled earlier in the Original, and the loop constants use $s7/$fp instead of $fp/$s7. */
 void nico_unagiBossStart(void)
 {
-    int req[16] __attribute__((aligned(16)));
-    int thr = isysGetThisSubThread();
-    char *s0, *s3, *w;
-    int s2, i, l, a;
-    float zero = 0.0f;
+    int req[16];
+    int s2 = isysGetThisSubThread();
+    char *s0, *s1, *s3, *w;
+    int i, a;
     int *objs;
 
-    s2 = thr;
-    iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(s2) + 0x5B73);
-    s0 = GetScriptCharacterClass(s2);
+    s0 = (char *)iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(s2) + 0x5B73);
     *(char **)(GetScriptCharacterClass(s2) + 0x11FC) = s0;
     CharaCtrlResetCtrlStatus(s2);
     CharaCtrlResetAllScriptCtrlStatus(s2);
+    s1 = GetScriptCharacterClass(s2);
     s3 = _SCRMallocAlign(s0, 0x5B40, 0x10);
-    *(char **)(GetScriptCharacterClass(s2) + 0x1200) = s3;
+    *(char **)(s1 + 0x1200) = s3;
     w = s3 + 0x3D20;
     *(int *)s3 = SCRCharaInitBossWork(s0, s2);
     SetScriptCharacterObjReleaseCallBackFunc(s2, (void *)SCRReleaseBossWork, *(int *)s3);
@@ -67,21 +65,30 @@ void nico_unagiBossStart(void)
     *(int *)(s3 + 0x5A8C) = 0;
     *(int *)(s3 + 0x5A90) = 0;
     *(int *)(s3 + 0x5A94) = 0;
-    if (getBossPartsLifeRatio(s2, 0x10) == zero)
+    if (getBossPartsLifeRatio(s2, 0x10) == 0.0f)
         *(int *)(s3 + 0x5A8C) = 1;
-    if (getBossPartsLifeRatio(s2, 0x30) == zero)
+    if (getBossPartsLifeRatio(s2, 0x30) == 0.0f)
         *(int *)(s3 + 0x5A90) = 1;
-    if (getBossPartsLifeRatio(s2, 0x40) == zero)
+    if (getBossPartsLifeRatio(s2, 0x40) == 0.0f)
         *(int *)(s3 + 0x5A94) = 1;
     a = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_EEL_THUNDER_A, s2, SkelFocusDef_WORM_HEAD2);
     *(int *)(s3 + 0x5A80) = a;
-    _SCRStartLWS(a, -1, *(int *)(s3 + 0x5A8C) ? 1 : 5, 0);
+    if (*(int *)(s3 + 0x5A8C))
+        _SCRStartLWS(a, -1, 1, 0);
+    else
+        _SCRStartLWS(a, -1, 5, 0);
     a = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_EEL_THUNDER_B, s2, SkelFocusDef_WORM_KUBI4);
     *(int *)(s3 + 0x5A84) = a;
-    _SCRStartLWS(a, -1, *(int *)(s3 + 0x5A90) ? 1 : 5, 0);
+    if (*(int *)(s3 + 0x5A90))
+        _SCRStartLWS(a, -1, 1, 0);
+    else
+        _SCRStartLWS(a, -1, 5, 0);
     a = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_EEL_THUNDER_C, s2, SkelFocusDef_WORM_MUNE4);
     *(int *)(s3 + 0x5A88) = a;
-    _SCRStartLWS(a, -1, *(int *)(s3 + 0x5A94) ? 1 : 5, 0);
+    if (*(int *)(s3 + 0x5A94))
+        _SCRStartLWS(a, -1, 1, 0);
+    else
+        _SCRStartLWS(a, -1, 5, 0);
     *(int *)(s3 + 0x5A98) = 0;
     *(int *)(s3 + 0x5A9C) = 0;
     *(int *)(s3 + 0x5AA0) = 0;
@@ -99,11 +106,11 @@ void nico_unagiBossStart(void)
         req[1] = (int)ZeroPoint;
         req[2] = (int)IdentityQuaternion;
         req[3] = 0;
+        req[8] = 0;
         req[4] = 0;
         req[5] = 0;
         req[6] = 0;
         req[7] = 1;
-        req[8] = 0;
         req[9] = 0;
         req[10] = 0;
         req[11] = 1;
@@ -111,8 +118,7 @@ void nico_unagiBossStart(void)
         req[13] = 0;
         req[14] = 0;
         *objs = loadObj(GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
-        setDischargeParam(*objs, *(void **)(GetLayoutClass(s2) + 0x134), 0.0f, 0.0f);
-        objs++;
+        setDischargeParam(*objs++, *(void **)(GetLayoutClass(s2) + 0x134), 0.0f, 0.0f);
     }
     SetScriptObjDeleteCallBackFunc(s2, (void *)func_000CC7F8, 0);
     isysJumpSubThread(func_000CB658, s3);
