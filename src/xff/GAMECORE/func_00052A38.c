@@ -1,4 +1,4 @@
-/* Parked: 185 diffs, same size (166 words incl. the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. Remaining: the compiler hoists the zero/one constants and the loop-invariant pointers (a+0x20, &t1) into extra saved registers, which the Original does not. */
+/* Parked: 79 diffs, same size (166 words incl. the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. The owner pointer *(char **)a is reread at every use (no local), the loop runs on a count copy, the y zero is an int store, both zero arguments come from one volatile-asm zero, &L.t1 goes through one pointer, and the post-loop length is its own variable (so the limit stays in $f20). Remaining: the count, a+0x20 and &L.t1 rotate through $s2-$s4, the first AI_GetInterRatioOutCut arguments are set up in another order, and the final && branches plain where the Original's first test is a likely branch. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -111,21 +111,23 @@ static void func_00052A38(char *a)
     char *p;
     int n;
     float len;
+    float len2;
     float ratio;
     float k;
     float lim;
     float rnd;
     char *s2;
     char *s0;
+    Vec *t1;
 
-    o = *(char **)a;
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(o + 0x140) : "memory");
+" : : "r"(*(char **)a + 0x140) : "memory");
     func_000523E8(a);
     o = *(char **)a;
     n = *(int *)o;
     p = o + 0x10;
     if (n > 0) {
+        int cnt = n;
         do {
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)
 "
@@ -139,22 +141,25 @@ static void func_00052A38(char *a)
                                  : "r"(a + 0x20), "r"(p), "r"(&L.t0)
                                  : "memory");
             len = vlen(&L.t0);
-            ratio = AI_GetInterRatioOutCut(len, 0.0f, *(float *)(p + 0x14), 1.0f, 0.0f);
+            {
+                float z = 0.0f;
+                __asm__ __volatile__("" : "+f"(z));
+                ratio = AI_GetInterRatioOutCut(len, z, *(float *)(p + 0x14), 1.0f, z);
+            }
             k = *(float *)(p + 0x10) * ratio / len;
-            SCALE(&L.t0, &L.t1, k);
-            L.t1.y = 0.0f;
-            ADD3(*(char **)a + 0x140, &L.t1, *(char **)a + 0x140);
+            t1 = &L.t1;
+            SCALE(&L.t0, t1, k);
+            *(int *)&L.t1.y = 0;
+            ADD3(*(char **)a + 0x140, t1, *(char **)a + 0x140);
             p += 0x20;
-            n--;
-        } while (n != 0);
-        o = *(char **)a;
+            cnt--;
+        } while (cnt != 0);
     }
     s2 = a + 0x20;
-    k = -*(float *)(o + 0x108);
+    k = -*(float *)(*(char **)a + 0x108);
     SCALE(a + 0x50, &L.t2, k);
     ADD3(*(char **)a + 0x140, &L.t2, *(char **)a + 0x140);
-    o = *(char **)a;
-    lim = *(float *)(o + 0x110) * 0.1f;
+    lim = *(float *)(*(char **)a + 0x110) * 0.1f;
     vdist(a + 0x40, s2);
     s0 = (char *)&L.t3;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)
@@ -168,23 +173,21 @@ static void func_00052A38(char *a)
                          :
                          : "r"(a + 0x40), "r"(s2), "r"(s0)
                          : "memory");
-    len = vlen(s0);
-    if (0.0f < len) {
-        k = 1.0f / len;
+    len2 = vlen(s0);
+    if (0.0f < len2) {
+        k = 1.0f / len2;
         SCALE(s0, s0, k);
-        o = *(char **)a;
     }
-    ratio = AI_GetInterRatioOutCut4(len, 0.0f, *(float *)(o + 0xF0), 0.0f);
+    ratio = AI_GetInterRatioOutCut4(len2, 0.0f, *(float *)(*(char **)a + 0xF0), 0.0f);
     ratio = ratio * ratio;
     SCALE(s0, &L.t4, ratio);
     rnd = iosGetRandom();
     if (rnd < lim)
         ADD3(*(char **)a + 0x140, &L.t4, *(char **)a + 0x140);
     func_00052790(a);
-    o = *(char **)a;
     {
+        char *q = *(char **)(*(char **)a + 0x114);
         float f4 = *(float *)(a + 0xC);
-        char *q = *(char **)(o + 0x114);
 
         if (*(float *)(q + 0x38) < *(float *)(a + 8) * (f4 * *(float *)(q + 0x3C) + 1.0f) && *(float *)((char *)&gcGlobalVar + 0x68) < f4)
             func_00052558(a);
