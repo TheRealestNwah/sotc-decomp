@@ -1532,10 +1532,14 @@ static void func_000C3CF8(void)
 
 #ifdef NONMATCHING
 /* Parked: DispWithSwordBlur and DispWithTorchBlur (identical but for the blade
-   tip offset) compile to 616 of the original 629 words. The structure matches;
-   loop-invariant hoisting and constant sharing differ (the original keeps 1.0f
-   shared between quat[3] and the alpha clamps, and doesn't hoist the 0.5f
-   colour or the stack addresses used before the loop). See issue #55. */
+   tip offset) compile to 616 of the original 629 words. The structure matches.
+   The 1.0f of quat[3] is shared with the alpha clamp compares (one), the 0.1f
+   of the angle with the loop's alpha ramp (k01), and the 0.5f grey goes
+   through a volatile asm so it is reloaded for every glColor4f like the
+   Original. Remaining: the Original keeps 0.1f, 1.0f and 0.8f in f27/f26/f22
+   copies (eight saved float registers, ours seven), copies the center and
+   quaternion pointers inside the loop, and rematerializes the plane/mid1
+   addresses after the d range test. See issue #55. */
 typedef sceVu0FVECTOR sceVu0FMATRIX[4];
 
 /* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
@@ -1722,6 +1726,14 @@ extern void glVertex3fv(float *v);
 
 /* Draws the blur trail of a weapon swing: a fan of quads swept from the
    blade's previous to its current position, textured with the frame buffer. */
+/* The Original reloads the 0.5f grey for every glColor4f. */
+#define BLUR_GREY4(alpha)                                                                 \
+    {                                                                                     \
+        float h_ = 0.5f;                                                                  \
+        __asm__ __volatile__("" : "+f"(h_));                                              \
+        glColor4f(h_, h_, h_, alpha);                                                     \
+    }
+
 #define DISP_WEAPON_BLUR(holder, weapon, tipOffset)                                         \
     {                                                                                     \
         sceVu0FMATRIX m;                                                                  \
@@ -1753,6 +1765,8 @@ extern void glVertex3fv(float *v);
         WeaponLayout *w;                                                                  \
         float angle;                                                                      \
         float d;                                                                          \
+        float k01;                                                                        \
+        float one;                                                                        \
         int i;                                                                            \
                                                                                           \
         DispLayoutObjModel();                                                             \
@@ -1806,8 +1820,10 @@ extern void glVertex3fv(float *v);
                 VU_SCALE_XYZW(tmp, tmp, -GetPointDistanceFromPlane(plane, mid1) / d);     \
                 VU_ADD_XYZ(center, mid1, tmp);                                            \
                 memset(quat, 0, sizeof(quat));                                            \
-                quat[3] = 1.0f;                                                           \
-                SetQuaternionByAxisRotateV(rot, -(int)(angle * 0.1f * 32768.0f / 3.1415926f), \
+                one = 1.0f;                                                               \
+                quat[3] = one;                                                            \
+                k01 = 0.1f;                                                               \
+                SetQuaternionByAxisRotateV(rot, -(int)(angle * k01 * 32768.0f / 3.1415926f), \
                                            axis);                                         \
                 VU_SUB_XYZ(rel0, p2, center);                                             \
                 VU_SUB_XYZ(rel1, p3, center);                                             \
@@ -1822,28 +1838,28 @@ extern void glVertex3fv(float *v);
                     VU_QUAT_ROT_TRANS(cur1, quat, rel1, center);                          \
                     VU_QUAT_MUL(quat, rot, quat);                                         \
                     if (i > 0) {                                                          \
-                        float a0 = (9 - i) * 0.1f * 1.6f;                                 \
-                        float a1 = (10 - i) * 0.1f * 1.6f;                                \
+                        float a0 = (9 - i) * k01 * 1.6f;                                  \
+                        float a1 = (10 - i) * k01 * 1.6f;                                 \
                                                                                           \
-                        if (!(a0 <= 1.0f)) {                                              \
+                        if (!(a0 <= one)) {                                               \
                             a0 = 1.0f;                                                    \
                         }                                                                 \
                         a0 *= 0.8f;                                                       \
-                        if (!(a1 <= 1.0f)) {                                              \
+                        if (!(a1 <= one)) {                                               \
                             a1 = 1.0f;                                                    \
                         }                                                                 \
                         a1 *= 0.8f;                                                       \
                         glBegin(5);                                                       \
-                        glColor4f(0.5f, 0.5f, 0.5f, a0 * 0.3f);                           \
+                        BLUR_GREY4(a0 * 0.3f);                                            \
                         glTexCoord2f(uv1[0], uv1[1]);                                     \
                         glVertex3fv(cur1);                                                \
-                        glColor4f(0.5f, 0.5f, 0.5f, a0);                                  \
+                        BLUR_GREY4(a0);                                                   \
                         glTexCoord2f(uv0[0], uv0[1]);                                     \
                         glVertex3fv(cur0);                                                \
-                        glColor4f(0.5f, 0.5f, 0.5f, a1 * 0.3f);                           \
+                        BLUR_GREY4(a1 * 0.3f);                                            \
                         glTexCoord2f(uv1[0], uv1[1]);                                     \
                         glVertex3fv(prev1);                                               \
-                        glColor4f(0.5f, 0.5f, 0.5f, a1);                                  \
+                        BLUR_GREY4(a1);                                                   \
                         glTexCoord2f(uv0[0], uv0[1]);                                     \
                         glVertex3fv(prev0);                                               \
                         glEnd();                                                          \
