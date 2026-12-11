@@ -1,4 +1,5 @@
-#ifdef NONMATCHING /* parked draft: 128 diffs, VU0 runs in place */
+/* Parked: 123 diffs, same length (146 words). The quaternion multiply is an inline that makes the axis rotation itself, so both q pointers are copied into $s0/$s1 before the call, as in the Original. The switch keeps a case 0 inside the mode != 0 guard, which gives the Original's compare order (== 1, < 2, == 2, == 3). What is left: the rotation quaternion's stack address (sp+0x50/0x60) is kept in a saved register instead of being recomputed after the call, which adds $s7, makes the frame 0xC0 and shifts every saved register by one. Laundering it with an empty asm or passing it in from the caller did not help. */
+#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
 extern float XUnitVector[4];
@@ -6,12 +7,30 @@ extern float YUnitVector[4];
 extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, float *);
 extern void MultiGlobalQuaternionToRootSkeleton(int, float *, int);
 
+static inline void qrot(float *d, float *a, short ang, float *axis)
+{
+    float b[4];
+    SetQuaternionByAxisRotateVWithNoRegularize(b, ang, axis);
+        __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
+                         "lqc2 vf12, 0x0(%1)\n"
+                         "vmul.xyzw vf13, vf11, vf12\n"
+                         "vaddy.x vf13, vf13, vf13y\n"
+                         "vaddz.x vf13, vf13, vf13z\n"
+                         "vsubx.w vf13, vf13, vf13x\n"
+                         "vmulw.xyz vf14, vf12, vf11w\n"
+                         "vmulw.xyz vf15, vf11, vf12w\n"
+                         "vopmula.xyz ACC, vf12, vf11\n"
+                         "vopmsub.xyz vf16, vf11, vf12\n"
+                         "vadd.xyz vf13, vf14, vf15\n"
+                         "vadd.xyz vf13, vf13, vf16\n"
+                         "sqc2 vf13, 0x0(%2)\n"
+                             : : "r"(a), "r"(b), "r"(d) : "memory");
+}
+
 void resourceRot(int root, float *v1, float *v2, int mode, int extra)
 {
     float q[4];
     float m[16];
-    float r1[4];
-    float r2[4];
     float *pq;
     float *pq2;
     float *pm;
@@ -21,6 +40,8 @@ void resourceRot(int root, float *v1, float *v2, int mode, int extra)
     ang = 0;
     if (mode != 0) {
         switch (mode) {
+        case 0:
+            break;
         case 1:
         case 3:
             ang = 0x4000;
@@ -31,41 +52,9 @@ void resourceRot(int root, float *v1, float *v2, int mode, int extra)
         }
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n"
                              : : "r"(q) : "memory");
-        SetQuaternionByAxisRotateVWithNoRegularize(r1, (short)-ang, XUnitVector);
-        pq = q;
-        pq2 = q;
-        __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                         "lqc2 vf12, 0x0(%1)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                             : : "r"(pq), "r"(r1), "r"(pq2) : "memory");
+        qrot(q, q, (short)-ang, XUnitVector);
         if (mode == 3) {
-            SetQuaternionByAxisRotateVWithNoRegularize(r2, -0x8000, YUnitVector);
-            pq = q;
-            pq2 = q;
-        __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                         "lqc2 vf12, 0x0(%1)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                             : : "r"(pq), "r"(r2), "r"(pq2) : "memory");
+            qrot(q, q, -0x8000, YUnitVector);
         }
         __asm__ __volatile__("addiu %0, $29, 0x10" : "=r"(pm));
         __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
