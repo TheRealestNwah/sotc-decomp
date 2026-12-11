@@ -27,22 +27,29 @@ extern void *DldSysUndefSymbol;
 static inline char *dldData(unsigned int *reference)
 {
     unsigned int offset = *reference & 0x3FFFF;
-    char *module = offset ? *(char **)((char *)reference - offset) : 0;
-    if (module == 0 || module == DldSysUndefSymbol)
-        return 0;
-    return *(char **)(module + 0x10);
+    char *module;
+    if (offset)
+        module = *(char **)((char *)reference - offset);
+    else
+        module = 0;
+    if (module != 0 && module != DldSysUndefSymbol)
+        return *(char **)(module + 0x10);
+    return 0;
 }
 
-#ifdef NONMATCHING /* 228 diffs, 241 vs 246 words: field-init store order and dld-resolve branch forms; some sequences (0x178 selection, control-mode movn) differ */
+#ifdef NONMATCHING /* 34 diffs with per-file -fno-strict-aliasing (was 228), same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. Remaining: the constant stores in the 0x15C..0x178 init block and the float field stores are scheduled in a different order. */
 void nico_SmallNamazuStart(void)
 {
-    int thr = isysGetThisSubThread();
-    char *s2, *s1, *o, *lay, *node, *tbl, *v;
+    register int thr asm("$16") = isysGetThisSubThread();
+    register char *s2 asm("$18");
+    register char *s1 asm("$17");
+    register char *o asm("$18");
+    char *lay, *node, *tbl, *v;
+    register int thr2 asm("$17");
     int mode, c, st;
     float sc;
 
-    iosCreatePartition(rootPtn, 0x343);
-    s2 = GetScriptCharacterClass(thr);
+    s2 = (char *)iosCreatePartition(rootPtn, 0x343);
     *(char **)(GetScriptCharacterClass(thr) + 0x11FC) = s2;
     CharaCtrlResetCtrlStatus(thr);
     CharaCtrlResetAllScriptCtrlStatus(thr);
@@ -90,7 +97,7 @@ void nico_SmallNamazuStart(void)
     *(s128 *)(o + 0x280) = *(s128 *)IdentityQuaternion;
     *(int *)(o + 0x26C) = 0;
     *(s128 *)(o + 0x270) = *(s128 *)XUnitVector;
-    thr = isysGetThisSubThread();
+    thr2 = isysGetThisSubThread();
     mode = *(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750);
     if (mode == ControlMode_NAMAZU_DEFAULT)
         c = 0x21;
@@ -99,14 +106,24 @@ void nico_SmallNamazuStart(void)
     else if (mode == ControlMode_NAMAZU_TURN)
         c = 0x23;
     else
-        c = (mode == ControlMode_NAMAZU_DEATH) ? 0x21 : 0x25;
+        c = (mode == ControlMode_NAMAZU_DEATH) ? 0x25 : 0x21;
     *(int *)(o + 0x150) = c;
-    *(int *)(o + 0x178) = (c == 0x22) ? 0x1A : 0x1B;
+    switch (c) {
+    case 0x21:
+        *(int *)(o + 0x178) = 0x1B;
+        break;
+    case 0x22:
+        *(int *)(o + 0x178) = 0x1A;
+        break;
+    default:
+        *(int *)(o + 0x178) = 0x1B;
+        break;
+    }
     *(int *)(o + 0x17C) = 0x19;
-    GAMEUTIL_get_object_scale(o + 0x50, thr);
+    GAMEUTIL_get_object_scale(o + 0x50, thr2);
     sc = (*(float *)(o + 0x50) + *(float *)(o + 0x54) + *(float *)(o + 0x58)) / 3.0f;
     *(float *)(o + 0x60) = sc;
-    *(char *)(GetCharacterClass(thr) + 0xA25) = 1;
+    *(char *)(GetCharacterClass(thr2) + 0xA25) = 1;
     thr = isysGetThisSubThread();
     node = getSObjNode(thr);
     lay = GetLayoutClass(thr);
@@ -129,6 +146,6 @@ void nico_SmallNamazuStart(void)
     v = dldData(*(unsigned int **)(GetScriptClass(isysGetThisSubThread()) + 0x48));
     if (v)
         *(float *)(o + 0x18) = *(float *)(v + 4);
-    isysJumpSubThread(func_000BB520, 0);
+    isysJumpSubThread(func_000BB520, (int)o);
 }
 #endif
