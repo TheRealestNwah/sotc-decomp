@@ -1,14 +1,14 @@
-/* Parked: 516 differing words with -fno-strict-aliasing (517 without), 831 of 844 words. Bird path following:
+/* Parked: 443 differing words with -fno-strict-aliasing (was 516), 842 of 844 words. Bird path following:
  * orientation from Euler angles, passage targets, line-distance steering
  * toward the next passage point with func_001010F8, the FlapWing script and
  * layout attainment. Branch layout follows the Original's: the x40 test,
  * both func_001038C8 tests and the x44 == 0.0f test are written with the
  * fall-through case first, and the two FlapWing calls share one block
  * (goto flap). The p->x1A0 zero goes through a float local, so it stays in
- * f0 for the following x74 compare. Remaining: the Original keeps four
- * separate func_001010F8 calls, each ending in a jump that reloads
- * ctrl->x64. gcc here cross-jumps them into one call (13 missing words).
- * There are also register differences (p in s5 in the Original). */
+ * f0 for the following x74 compare. Each func_001010F8 call is followed by
+ * its own empty asm, so gcc keeps the four calls apart like the Original
+ * instead of cross-jumping them. Remaining: register assignment (p in s5,
+ * a in s4, p->xD0 in s2 and b in fp in the Original), and 2 words. */
 #ifdef NONMATCHING
 
 typedef int s128 __attribute__((mode(TI)));
@@ -656,11 +656,11 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           ctrl->x40 = 1;
           if (p->xC8 == 0)
           {
-            func_001010F8(&p->x110, &p->xF0, flag, 1, 0, p);
+            func_001010F8(&p->x110, &p->xF0, flag, 1, 0, p); __asm__("#2");
           }
           else
           {
-            func_001010F8(&p->x110, &p->x100, flag, 1, 0, p);
+            func_001010F8(&p->x110, &p->x100, flag, 1, 0, p); __asm__("#3");
           }
         }
         else
@@ -677,7 +677,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           {
             d.q = p->xE0.q;
           }
-          func_001010F8(&a, &d, flag, 0, 0, p);
+          func_001010F8(&a, &d, flag, 0, 0, p); __asm__("#4");
         }
       }
     }
@@ -720,7 +720,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
         }
         a.v.y = 0.0f;
         normalize3(&a);
-        func_001010F8(&p->x110, &a, 0, 0, 1, p);
+        func_001010F8(&p->x110, &a, 0, 0, 1, p); __asm__("#5");
       }
     }
   }
