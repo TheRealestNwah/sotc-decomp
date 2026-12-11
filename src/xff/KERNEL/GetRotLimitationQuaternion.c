@@ -24,59 +24,40 @@ static inline void quatMul(float *q, float *r)
                          : : "r"(q), "r"(r) : "memory");
 }
 
-/* Parked: ~195 words off (size 208 vs 220). Structure follows the asm (YXZ euler, clamp each axis, rebuild via Y/X/Z rotations); the original keeps extra float copies of the tested angle and different saved registers for out/lim. */
+/* Parked: 26 diffs, same size (220 words). YXZ euler, clamp each axis, rebuild via Y/X/Z rotations. The clamps test and write the euler values in memory (L.e[k]) and the angles are reloaded after all three; the first rotation buffer is held in a pointer set after the clamps, and out is pinned to $16. Remaining: the Original recomputes the t1/t2 buffer addresses (sp+0x20/0x30) after each SetQuaternionByAxisRotateVWithNoRegularize call, while ours keeps them in $s1 across the call. */
 #ifdef NONMATCHING
-int GetRotLimitationQuaternion(float *out, float *q, float *lim)
+int GetRotLimitationQuaternion(float *out_, float *q, float *lim)
 {
+    register float *out asm("$16") = out_;
     struct { Vec4 e; Vec4 t0; Vec4 t1; Vec4 t2; } L;
     int changed = 0;
     int used;
+    float *p0;
     float x, y, z, tx, ty, tz;
 
     GetEulerYXZFromQuaternion(L.e, q);
+#define CLAMP(k) \
+    if (L.e[k] < 0.0f ? lim[k] < -L.e[k] : lim[k] < L.e[k]) { \
+        if (0.0f < L.e[k]) \
+            L.e[k] = lim[k]; \
+        else \
+            L.e[k] = -lim[k]; \
+        changed = 1; \
+    }
+    CLAMP(0)
+    CLAMP(1)
+    CLAMP(2)
     x = L.e[0];
-    tx = x;
-    if (x < 0.0f ? lim[0] < -x : lim[0] < x) {
-        if (0.0f < tx)
-            L.e[0] = lim[0];
-        else {
-            x = -lim[0];
-            L.e[0] = x;
-        }
-        x = L.e[0];
-        changed = 1;
-    }
     y = L.e[1];
-    ty = y;
-    if (y < 0.0f ? lim[1] < -y : lim[1] < y) {
-        if (0.0f < ty)
-            L.e[1] = lim[1];
-        else {
-            y = -lim[1];
-            L.e[1] = y;
-        }
-        y = L.e[1];
-        changed = 1;
-    }
     z = L.e[2];
-    tz = z;
-    if (z < 0.0f ? lim[2] < -z : lim[2] < z) {
-        if (0.0f < tz)
-            L.e[2] = lim[2];
-        else {
-            z = -lim[2];
-            L.e[2] = z;
-        }
-        z = L.e[2];
-        changed = 1;
-    }
+    p0 = L.t0;
     used = 0;
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)
 " : : "r"(out) : "memory");
     if (y != 0.0f) {
         short a = (short)(y * 32768.0f / 3.14159274f);
-        SetQuaternionByAxisRotateVWithNoRegularize(L.t0, -a, YUnitVector);
-        quatMul(out, L.t0);
+        SetQuaternionByAxisRotateVWithNoRegularize(p0, -a, YUnitVector);
+        quatMul(out, p0);
         used = 1;
     }
     if (x != 0.0f) {
