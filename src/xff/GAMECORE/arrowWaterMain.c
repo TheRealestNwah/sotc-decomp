@@ -1,5 +1,5 @@
 typedef int s128 __attribute__((mode(TI)));
-/* ~140 diffs (with -fno-strict-aliasing), 168 vs 170 words. Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. Original builds the spawn predicate with two branches (v1 = 0 / 1 in delay slots) and keeps the table pointer in s0 with the work pointer in s1; ours uses sltiu and the opposite saved registers. */
+/* 84 diffs (was ~140, with -fno-strict-aliasing), same size (170 words). Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. The spawn predicate sets r = 1 behind an empty asm, which keeps it out of a store-flag (sltiu). Remaining: the Original branches on prev (we get movn), the table and work pointers sit in swapped saved registers, and the round-robin loop keeps extra copies of the count. */
 typedef struct {
     int on;
     int prev;
@@ -191,11 +191,17 @@ static int func_00054598(char *p, int i)
 
 static inline int pending(ArrowWater *e)
 {
-    if (e->on == 0)
-        return 0;
-    if (e->prev == 0)
-        return 1;
-    return 0;
+    int r = 0;
+    int p;
+
+    if (e->on != 0) {
+        p = e->prev;
+        r = 1;
+        __asm__("" : "+r"(r));
+        if (p != 0)
+            r = 0;
+    }
+    return r;
 }
 
 #ifdef NONMATCHING
