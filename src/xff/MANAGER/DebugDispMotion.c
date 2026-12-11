@@ -1,28 +1,59 @@
-/* ~130 diffs, 2 words short (161 vs 163). Debug motion overlay: sets up GL state (enable 3/7/8, GL_LINES, blend 5/6), then draws the motion tree in two passes using callbacks func_0003DA98 and (when the drawn count differs from o[4]) func_0003DB20: each pass pushes the matrix, calls the callback on the root node (node+0x38 != -1), sets the matrix, recurses with func_0003DB80 on child +0x30 (or calls the callback in leaf mode) and sibling +0x34, and counts successes in a stack counter. Original keeps scale in $f20 and the node scale in $f21, p2 in $s1, o in $s2, mat in $s4, callback in $s5 (copy in $s7 / $fp); ours swaps the two floats and the saved-register order (declaration order, register pins and float pins all tried: best 123 with int pins, 134 with float pins). */
-typedef int (*MotionCb)(void *, int, float, float);
+/* Parked: DebugDispMotion itself compiles to a MATCH (try_compilers MATCH?), but the file cannot be spliced yet. DebugDispMotion is the recursive static helper func_0003DB80 inlined twice with node index 0 (the Original source file ends with the standalone copies of its static inline helpers func_0003DA98, func_0003DB20 and func_0003DB80). The helper here is the plain recursive form, declared static inline. Because it is recursive, gcc also emits it standalone, and that copy is 13 diffs from the Original func_0003DB80 (matched separately in func_0003DB80.c as a do-while loop with register pins; adding those pins here breaks the inlined copies). Two other details are needed for the match: the matrix calls are declared void, and each pass takes cb and f[2] into locals before the inlined call. Unparking needs one C file for this source group, or a recursive form whose standalone copy also matches. */
+#ifdef NONMATCHING
+typedef struct {
+    char pad0[0x18];
+    float scale;
+    char pad1C[0x14];
+    int child;
+    int sibling;
+    int mesh;
+    char pad3C[4];
+} Node;
 
-extern int func_0003DA98(void *, int, float, float);
-extern int func_0003DB20(void *, int, float, float);
-extern void func_0003DB80(int, void *, void *, MotionCb, void *, int *, float, float);
-extern void iosUnitCurrentMatrix(void);
+typedef struct {
+    char pad0[8];
+    Node *nodes;
+} Model;
+
+typedef int (*NodeCallback)(void *, float, int, float);
+
 extern void iosPushCurrentMatrix(void);
 extern void iosSetCurrentMatrix(void *);
 extern void iosPopCurrentMatrix(void);
+
+extern int func_0003DA98(void *, float, int, float);
+extern int func_0003DB20(void *, float, int, float);
+extern void iosUnitCurrentMatrix(void);
 extern void glEnable(int);
 extern void glDisable(int);
 extern void glBegin(int);
 extern void glEnd(void);
 extern void glBlendFunc(int, int);
 
-#ifdef NONMATCHING
-void DebugDispMotion(char *o, void *mat, void *p2, float *f, float scale)
+static inline void func_0003DB80(int idx, Model *model, char *mats, NodeCallback cb, float a, void *ctx, int *count, float b)
+{
+    int off = idx * 0x40;
+    Node *node = (Node *)((char *)model->nodes + off);
+    int sibling = node->sibling;
+    int child;
+
+    iosPushCurrentMatrix();
+    child = node->child;
+    if (node->mesh == -1 || cb(ctx, a, 0, node->scale * b) != 0)
+        (*count)++;
+    iosSetCurrentMatrix(mats + off);
+    if (child != -1)
+        func_0003DB80(child, model, mats, cb, a, ctx, count, b);
+    else
+        cb(ctx, a, 1, node->scale * b);
+    iosPopCurrentMatrix();
+    if (sibling != -1)
+        func_0003DB80(sibling, model, mats, cb, a, ctx, count, b);
+}
+
+void DebugDispMotion(Model *o, char *mat, void *p2, float *f, float scale)
 {
     int count = 0;
-    char *node;
-    MotionCb cb;
-    int a;
-    int b;
-    float fs;
 
     iosUnitCurrentMatrix();
     glEnable(3);
@@ -30,40 +61,15 @@ void DebugDispMotion(char *o, void *mat, void *p2, float *f, float scale)
     glEnable(8);
     glBegin(1);
     glBlendFunc(5, 6);
-    cb = func_0003DA98;
-    node = *(char **)(o + 8);
-    fs = f[2];
-    iosPushCurrentMatrix();
-    b = *(int *)(node + 0x34);
-    a = *(int *)(node + 0x30);
-    if (*(int *)(node + 0x38) == -1 || cb(p2, 0, scale, *(float *)(node + 0x18) * fs) != 0)
-        count++;
-    iosSetCurrentMatrix(mat);
-    if (a != -1)
-        func_0003DB80(a, o, mat, cb, p2, &count, scale, fs);
-    else
-        cb(p2, 1, scale, *(float *)(node + 0x18) * fs);
-    iosPopCurrentMatrix();
-    if (b != -1)
-        func_0003DB80(b, o, mat, cb, p2, &count, scale, fs);
+    {
+        NodeCallback cb = func_0003DA98;
+        float fs = f[2];
+        func_0003DB80(0, o, mat, cb, scale, p2, &count, fs);
+    }
     glEnd();
-    if (count != *(int *)(o + 4)) {
-        cb = func_0003DB20;
-        node = *(char **)(o + 8);
-        fs = f[2];
-        iosPushCurrentMatrix();
-        b = *(int *)(node + 0x34);
-        a = *(int *)(node + 0x30);
-        if (*(int *)(node + 0x38) == -1 || cb(p2, 0, scale, *(float *)(node + 0x18) * fs) != 0)
-            count++;
-        iosSetCurrentMatrix(mat);
-        if (a != -1)
-            func_0003DB80(a, o, mat, cb, p2, &count, scale, fs);
-        else
-            cb(p2, 1, scale, *(float *)(node + 0x18) * fs);
-        iosPopCurrentMatrix();
-        if (b != -1)
-            func_0003DB80(b, o, mat, cb, p2, &count, scale, fs);
+    if (count != ((int *)o)[1]) {
+        float fs = f[2];
+        func_0003DB80(0, o, mat, func_0003DB20, scale, p2, &count, fs);
     }
     glDisable(8);
 }
