@@ -1,4 +1,4 @@
-/* Parked: 59 diffs. Same shape as func_0009A508, with int surface lists and a count-1 loop: cb1 takes the surface pointer, the VU0 loads read p1[] through separate asm inputs, the plane test is split by sign, and the cb2 arguments are stored only when cb2 is set. Remaining: one extra saved register (key/dst are copied, frame 0x80 against 0x70) and the loop count is tested before its decrement. */
+/* Parked: 46 diffs. Same shape as func_0009A508, with int surface lists and a count-1 loop: cb1 takes the surface pointer, the VU0 loads read p1[] through separate asm inputs, the plane test is split by sign, and the cb2 arguments are stored only when cb2 is set. The entry pointer is read through a copy (e2) and the "not yet built" test goes through a flag, as the permuter found. Remaining: one extra saved register (frame 0x80 against 0x70) and the loop count is tested before its decrement. */
 #ifdef NONMATCHING
 extern void *getLayoutClassCollisionIndepSurfBoundary(int, int, int);
 extern void func_000999E0(int *, int *, int, int, int);
@@ -19,6 +19,8 @@ void func_0009A258(int *ctx_, int *list, int idx)
     register char *ent __asm__("$19");
     char *rec;
     register float *dst __asm__("$16");
+    int fresh;
+    char *e2;
     float f1, f0;
     int p1[4];
     int p2[4];
@@ -56,9 +58,11 @@ void func_0009A258(int *ctx_, int *list, int idx)
                 if (cb1 == 0 || cb1(s, ctx[3], ctx[12]) != 0) {
                     cls = (char *)layout;
                     ent = (char *)*(int *)(*(int *)(cls + 0x174) + 0x24) + 0x30;
-                    rec = (char *)*(int *)(ent + 0x14);
+                    e2 = ent;
+                    rec = (char *)*(int *)(e2 + 0x14);
                     dst = (float *)(rec + key * 16);
-                    if (*(unsigned char *)(*(int *)(ent + 8) + key) == 0) {
+                    fresh = *(unsigned char *)(*(int *)(e2 + 8) + key) == 0;
+                    if (fresh) {
                         func_000999E0(p1, p2, layout, 0, key);
                         __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(p1[0]) : "memory");
                         __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
@@ -93,7 +97,7 @@ void func_0009A258(int *ctx_, int *list, int idx)
                          "vsubx.w vf4, vf6, vf5x\n"
                          "sqc2 vf4, 0x0(%0)\n"
                              :  : "r"(dst), "r"(p1[0]) : "memory");
-                                                EntryModifiedManager(ent, key);
+                                                EntryModifiedManager(e2, key);
                     }
                     {register float *q __asm__("$2") = dst;
                     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
