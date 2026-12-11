@@ -1,6 +1,9 @@
-/* Parked: 158 diffs, same size (incl. the split tail func_00054350). Per-slot layout sync for a 25-entry table (B_0018AD70, 0x14 bytes each, object id at +8, active flag at +0x10): if the object's layout class exists and the slot is active, builds a yaw quaternion from o+0x30/o+0x34 (sign-flipped for negative o+0x34), stores it in the layout, rotates the owner-derived offset vector by it (VU0 quaternion-to-matrix block applied straight from registers), writes layout position = o+0x20 - rotated offset, regenerates the layout matrix at +0x158 and calls UpdateLayoutClassGeometry; if the layout is gone, clears and re-arms the slot found by id. Remaining: not diffed in detail yet. */
+/* Parked: 109 diffs (was 158), same size (incl. the split tail func_00054350). Per-slot layout sync for a 25-entry table (B_0018AD70, 0x14 bytes each, object id at +8, active flag at +0x10): if the object's layout class exists and the slot is active, builds a yaw quaternion from o+0x30/o+0x34 (sign-flipped for negative o+0x34), stores it in the layout, rotates the owner-derived offset vector by it (VU0 quaternion-to-matrix block applied straight from registers), writes layout position = o+0x20 - rotated offset, regenerates the layout matrix at +0x158 and calls UpdateLayoutClassGeometry; if the layout is gone, clears and re-arms the slot found by id. Remaining: not diffed in detail yet. The entry id is read through a kept pointer (&table[idx].id), which the fail loop rereads, and the transform input is copied as a 4-float struct. Remaining: the Original keeps the table base and base+8 apart in $s3/$s5, and copies the vector with ld/sd pairs (8-aligned) where ours uses ldl/ldr. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
+typedef struct {
+    float x, y, z, w;
+} V4;
 
 extern char B_0018AD70[];
 extern char *GetLayoutClass(int);
@@ -40,20 +43,19 @@ static void func_000540D0(char *o, int idx)
     struct {
         float axis[4];
         s128 q;
-        s128 v;
-        float t[4];
+        V4 v;
+        V4 t;
     } L __attribute__((aligned(16)));
     char *ent;
     char *lay;
     char *e;
     int i;
-    int id;
+    int *pid;
     float zero;
     float y;
 
-    ent = B_0018AD70 + idx * 0x14;
-    id = *(int *)(ent + 8);
-    lay = GetLayoutClass(id);
+    pid = (int *)(B_0018AD70 + 8 + idx * 0x14);
+    lay = GetLayoutClass(*pid);
     if (lay != 0) {
         char *c = B_0018AD70 + idx * 0x14;
 
@@ -69,15 +71,11 @@ static void func_000540D0(char *o, int idx)
         L.axis[1] = y;
         SetQuaternionByCosineAxisRotateVWithNoRegularize(&L.q, L.axis, *(float *)(o + 0x30));
         **(s128 **)(lay + 0x13C) = L.q;
-        {
-            char *o114 = *(char **)(*(char **)o + 0x114);
-
-            L.t[0] = *(float *)(o114 + 0x70);
-            L.t[1] = zero;
-            L.t[2] = *(float *)(o114 + 0x74);
-            L.t[3] = zero;
-            L.v = *(s128 *)L.t;
-        }
+        L.t.x = *(float *)(*(char **)(*(char **)o + 0x114) + 0x70);
+        L.t.y = zero;
+        L.t.z = *(float *)(*(char **)(*(char **)o + 0x114) + 0x74);
+        L.t.w = zero;
+        L.v = L.t;
         __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n" QUAT_MATRIX
                              "vmulax.xyzw ACC, vf14, vf8x\n"
                              "vmadday.xyzw ACC, vf15, vf8y\n"
@@ -109,7 +107,7 @@ static void func_000540D0(char *o, int idx)
     }
     e = B_0018AD70 + 8;
     for (i = 0; i < 0x19; i++) {
-        if (*(int *)(e + i * 0x14) == id) {
+        if (*(int *)(e + i * 0x14) == *pid) {
             *(int *)(B_0018AD70 + i * 0x14) = 0;
             *(int *)(e + i * 0x14) = 0;
             *(int *)(B_0018AD70 + i * 0x14 + 0xC) = 0;
