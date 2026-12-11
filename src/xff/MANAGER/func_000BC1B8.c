@@ -139,6 +139,10 @@ static void func_000BC1B8(Cloth *cloth, void *work)
 }
 #endif
 
+/* Parked at 10 diffs: in case 1, one q variable serves as the loops' first
+ * argument and as the s->pts reload, which keeps those loads in $a0 like the
+ * Original. Left: case 0 rotates the param pointer, m and the next-point
+ * pointer through $v1/$a0 the other way round. */
 #ifdef NONMATCHING
 extern void GetGeometryPointerPosition(Vec4 *, ClothGeo *);
 extern void clothmath_doubleTensionMove(Vec4 *p, Vec4 *q, Vec4 *anchor, float maxSq, float k, float lim);
@@ -151,11 +155,10 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
     case 0:
     default: {
         int n = h->count;
-        ClothStrand *s = cloth->strands;
         float len = h->param[1];
         float lim = h->param[2];
-
         int m = h->n - 1;
+        ClothStrand *s = cloth->strands;
 
         while (n--) {
             Vec4 *p = s->pts;
@@ -179,24 +182,27 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
             Vec4 *p;
             int j;
             int m;
+            Vec4 *q;
 
             {
                 int k = n - 1;
                 GetGeometryPointerPosition(&s->pts[k], geo);
             }
             len2 = len * len;
-            p = s->pts + 1;
+            q = s->pts;
+            p = q + 1;
             m = n - 2;
             j = m;
             while (j--) {
-                Vec4 *q = p;
+                q = p;
                 p++;
                 clothmath_doubleTensionMove(q, p, q - 1, len2, len, lim);
             }
-            p = s->pts + m;
+            q = s->pts;
+            p = q + m;
             j = m;
             while (j--) {
-                Vec4 *q = p;
+                q = p;
                 p--;
                 clothmath_doubleTensionMove(q, p, q + 1, len2, len, lim);
             }
