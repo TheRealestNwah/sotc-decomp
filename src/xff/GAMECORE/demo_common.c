@@ -34,7 +34,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 254 diffs, 274 vs 272 words: jump-table switch layout and loop-carried float/pointer registers; transitions reconstructed from the jump table (cases 0-5, default = no-op) */
+#ifdef NONMATCHING /* 25 diffs (was 254), same size (272 words). The partition from iosCreatePartition is stored at layout +0x2D4 and used for the allocation, the new +0x3C value is stored before the step is computed, and gcGlobalVar goes through a block-local pointer so only its %hi is hoisted. Remaining: the loop-head loads use other temporaries and the +0x3C store is scheduled later, and the case 1 counter and accumulator stores are in a different order. */
 void demo_common(void)
 {
     int sp[2];
@@ -44,8 +44,7 @@ void demo_common(void)
     int k;
     float step;
 
-    iosCreatePartition(rootPtn, 0x87);
-    s0 = GetScriptLayoutClass(s2);
+    s0 = (char *)iosCreatePartition(rootPtn, 0x87);
     *(char **)(GetScriptLayoutClass(s2) + 0x2D4) = s0;
     SetScriptLayoutObjLetterProcMode(s2, 1);
     s1 = GetScriptLayoutClass(s2);
@@ -61,11 +60,11 @@ void demo_common(void)
     k = 0;
     w[0] = 0;
     while (w[4] == 0) {
-        float cur = *(float *)((char *)w + 0x3C);
         char *src = (char *)w[0x48 / 4];
         float prev = *(float *)((char *)w + 0x3C);
-        *(float *)((char *)w + 0x3C) = *(float *)(src + 0x3C);
-        step = (*(float *)(src + 0x3C) - prev) / 30.0f;
+        step = *(float *)(src + 0x3C);
+        *(float *)((char *)w + 0x3C) = step;
+        step = (step - prev) / 30.0f;
         w[0x4C / 4] = *(int *)(src + 0x40);
         switch (w[0]) {
         case 0:
@@ -117,7 +116,7 @@ void demo_common(void)
         }
         *(float *)((char *)w + 0x24) += step;
         *(float *)((char *)w + 0x34) += step;
-        *(float *)((char *)w + 0x38) += *(float *)(gcGlobalVar + 0x180);
+        { char *gc = gcGlobalVar; *(float *)((char *)w + 0x38) += *(float *)(gc + 0x180); }
         if (*(float *)((char *)w + 0x28) <= *(float *)((char *)w + 0x24)) {
             if (w[0] == 2 || w[0] == 6) {
                 if (w[0] == 2) {
