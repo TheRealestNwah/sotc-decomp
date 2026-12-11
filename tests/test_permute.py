@@ -58,6 +58,22 @@ def test_only_target_accepts_comments_on_directive_lines():
     assert out == "int h(void) { return 2; }\n"
 
 
+def test_only_target_drops_a_directive_comment_spanning_lines():
+    # #4823: the comment's later lines must not be left behind as code.
+    source = (
+        "#ifdef NONMATCHING /* 2 diffs, same word count.\n"
+        "   so it is addressed as $sp like the Original */\n"
+        "int h(void) { return 2; }\n"
+        "#else /* parked,\n"
+        "   see above */\n"
+        "extern int h(void);\n"
+        "#endif\n"
+        "int k(void) { return 3; }\n"
+    )
+    assert only_target(source, "h") == "int h(void) { return 2; }\nint k(void) { return 3; }\n"
+    assert only_target(source, "k") == "extern int h(void);\nint k(void) { return 3; }\n"
+
+
 def test_only_target_keeps_other_code():
     assert only_target(SOURCE, "g").startswith("int a(void) { return 1; }")
 
