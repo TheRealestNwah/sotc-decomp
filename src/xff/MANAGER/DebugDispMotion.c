@@ -1,5 +1,3 @@
-/* Parked: DebugDispMotion itself compiles to a MATCH (try_compilers MATCH?), but the file cannot be spliced yet. DebugDispMotion is the recursive static helper func_0003DB80 inlined twice with node index 0 (the Original source file ends with the standalone copies of its static inline helpers func_0003DA98, func_0003DB20 and func_0003DB80). The helper here is the plain recursive form, declared static inline. Because it is recursive, gcc also emits it standalone, and that copy is 13 diffs from the Original func_0003DB80 (matched separately in func_0003DB80.c as a do-while loop with register pins; adding those pins here breaks the inlined copies). Two other details are needed for the match: the matrix calls are declared void, and each pass takes cb and f[2] into locals before the inlined call. Unparking needs one C file for this source group, or a recursive form whose standalone copy also matches. */
-#ifdef NONMATCHING
 typedef struct {
     char pad0[0x18];
     float scale;
@@ -30,6 +28,7 @@ extern void glBegin(int);
 extern void glEnd(void);
 extern void glBlendFunc(int, int);
 
+/* Recursive motion-tree walk: per node, push the matrix, count the node (meshless, or the callback accepted it), set the node matrix, recurse into the child or call the callback in leaf mode, pop, then recurse into the sibling. It is static inline: DebugDispMotion inlines it twice with node index 0, and gcc emits the standalone copy (its tail call on the sibling turned into a loop) at the end of the Original source file, where the Original has func_0003DB80. Counting the meshless and the callback case in separate ifs gives the standalone copy the Original register order. */
 static inline void func_0003DB80(int idx, Model *model, char *mats, NodeCallback cb, float a, void *ctx, int *count, float b)
 {
     int off = idx * 0x40;
@@ -39,7 +38,9 @@ static inline void func_0003DB80(int idx, Model *model, char *mats, NodeCallback
 
     iosPushCurrentMatrix();
     child = node->child;
-    if (node->mesh == -1 || cb(ctx, a, 0, node->scale * b) != 0)
+    if (node->mesh == -1)
+        (*count)++;
+    else if (cb(ctx, a, 0, node->scale * b) != 0)
         (*count)++;
     iosSetCurrentMatrix(mats + off);
     if (child != -1)
@@ -51,6 +52,7 @@ static inline void func_0003DB80(int idx, Model *model, char *mats, NodeCallback
         func_0003DB80(sibling, model, mats, cb, a, ctx, count, b);
 }
 
+/* Debug motion overlay: sets up GL state, then walks the motion tree with func_0003DA98 and, when the drawn count differs from o[4], again with func_0003DB20. The matrix calls are declared void, and each pass takes the callback and f[2] into locals before the inlined walk. */
 void DebugDispMotion(Model *o, char *mat, void *p2, float *f, float scale)
 {
     int count = 0;
@@ -73,4 +75,3 @@ void DebugDispMotion(Model *o, char *mat, void *p2, float *f, float scale)
     }
     glDisable(8);
 }
-#endif
