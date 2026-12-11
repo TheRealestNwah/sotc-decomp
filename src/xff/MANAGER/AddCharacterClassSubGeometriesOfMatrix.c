@@ -1,4 +1,4 @@
-/* ~120 diffs, 5 words short (120 vs 125). Matrix variant of AddCharacterClassSubGeometries: same node count / weight loop (do-while with movn in the Original), then func_0004A5F8(a0, a1, fp, cls+0x90, t0, t1, node+4, node+0x60, weight, node+0x54, scale, stack: node+0x70, cls+0x304[i], target+0xC & 1) for each live node whose dld resource equals target. The Original keeps cls in $s1 / node array in $s0 and builds the stack words after the dld test; ours reorders those loads and the counting loop. */
+/* Matrix variant of AddCharacterClassSubGeometries. Counts the non -2 nodes with a down-counter over a pointer loaded straight from cls+0x30C (the array base is kept as a copy), then calls func_0004A5F8 for each live node whose dld resource equals target, with the per-node arguments read back through cls->nodes[i]. */
 extern int DldSysUndefSymbol;
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
@@ -10,25 +10,32 @@ static inline void *dldElement(int *h)
 }
 extern int func_0004A5F8(void *, void *, void *, void *, void *, void *, void *, void *, float, float, float, void *, void *, int);
 
-#ifdef NONMATCHING
 void AddCharacterClassSubGeometriesOfMatrix(void *a0, void *a1, char *cls, void *fp, void *t0, void *t1, char *target, float scale)
 {
     int n = *(int *)(cls + 0x3FC);
-    char *arr = *(char **)(cls + 0x30C);
+    char *arr;
     int count = 0;
     int i;
+    int k;
     char *e;
+    char *node;
     float inv;
 
-    for (i = 0, e = arr; i < n; i++, e += 0x80)
+    e = *(char **)(cls + 0x30C);
+    arr = e;
+    k = n;
+    while (k-- != 0) {
         if (*(int *)(e + 0x44) != -2)
             count++;
+        e += 0x80;
+    }
     if (count == 0)
         return;
     inv = 1.0f;
+    e = arr;
     if (*(int *)(cls + 0x418) != 0)
         inv = 1.0f / (float)count;
-    for (i = 0, e = arr; i < n; i++, e += 0x80) {
+    for (i = 0; i < n; i++, e += 0x80) {
         char *geom;
         int *ref;
 
@@ -38,10 +45,10 @@ void AddCharacterClassSubGeometriesOfMatrix(void *a0, void *a1, char *cls, void 
         geom = *(char **)ref;
         if (dldElement((int *)(geom + 8)) != target)
             continue;
-        func_0004A5F8(a0, a1, fp, cls + 0x90, t0, t1, ref, e + 0x60,
-                      inv, *(float *)(e + 0x54), scale,
-                      e + 0x70, (void *)(*(int **)(cls + 0x304))[i],
+        node = *(char **)(cls + 0x30C) + i * 0x80;
+        func_0004A5F8(a0, a1, fp, cls + 0x90, t0, t1, ref, node + 0x60,
+                      inv, *(float *)(node + 0x54), scale,
+                      node + 0x70, (void *)(*(int **)(cls + 0x304))[i],
                       *(int *)(target + 0xC) & 1);
     }
 }
-#endif
