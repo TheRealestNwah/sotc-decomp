@@ -1,4 +1,4 @@
-/* Parked draft (~170 diffs; word count 194 vs 195, frame 0x150 vs 0xA0). Switch on type-2 (0..46): 2 func_00090D28, 4 wind, 7 camera vibration, 12 SE, 39-42 camera region, 45 func_00090DC0, 47 volume shape, 48 wind box; callee argument lists are guesses from the asm. */
+/* Parked: 14 diffs. Switch on type (2..48): 2 func_00090D28, 4 wind, 7 camera vibration, 12 SE, 39-42 camera region, 45 func_00090DC0, 47 volume shape, 48 wind box. The case bodies are in the Original order (4, 48, 47, 2, 45, 7, 12, 39-42). The wind cases share the function-level wp/tmp, hold &wp in a pointer set before GetLayoutClass, and keep layout block-local. Remaining: the 0x48/0x40 field addresses are scheduled in a different order in the three wind cases, and case 47 sets its two constant arguments in the other order. */
 #ifdef NONMATCHING
 extern char *GetLayoutClass();
 extern void SetGeometryPointerNodePosState();
@@ -28,17 +28,16 @@ typedef struct {
 
 #define WIND_CASE(update_args, kick)                                                       \
     {                                                                                      \
-        WindParam wp;                                                                      \
-        char tmp[0x30];                                                                    \
         char *layout;                                                                      \
         update_args;                                                                       \
+        p = &wp;                                                                           \
         layout = GetLayoutClass(obj);                                                      \
-        wp.a = layout + 0x1B8;                                                             \
+        p->a = layout + 0x1B8;                                                             \
         wp.b = layout + 0x48;                                                              \
-        wp.c = layout + 0x40;                                                              \
         wp.d = layout + 0x44;                                                              \
+        wp.c = layout + 0x40;                                                              \
         SetGeometryPointerNodePosState(tmp, obj, 0, IdentityQuaternion, ZeroPoint);        \
-        result = kick(handle, &wp);                                                        \
+        result = kick(handle, p);                                                        \
     }
 
 int StartAnimationSubObjInfinitePart(int a0, int obj, int a2, char *a3, int a4, int type, char *a6,
@@ -46,13 +45,11 @@ int StartAnimationSubObjInfinitePart(int a0, int obj, int a2, char *a3, int a4, 
 {
     int result = 0;
     WindParam wp;
-    char tmp[0x30];
+    WindParam *p;
+    char tmp[0x40];
     char *layout;
 
     switch (type) {
-    case 2:
-        result = func_00090D28(obj, a3, a3, a6 + 0x10, handle, a2);
-        break;
     case 4:
         WIND_CASE(updateWindGeo(obj, a3, 0, a6, handle, 1), SequenceKickWind)
         break;
@@ -61,6 +58,9 @@ int StartAnimationSubObjInfinitePart(int a0, int obj, int a2, char *a3, int a4, 
         break;
     case 47:
         WIND_CASE(updateVolumeShapePQSGeo(obj, a3, 0, a6, handle, 1, 0), SequenceKickWindVolumeShape)
+        break;
+    case 2:
+        result = func_00090D28(obj, a3, a3, a6 + 0x10, handle, a2);
         break;
     case 45:
         result = func_00090DC0(obj, a3, a3, a6 + 0x10, handle, a2);
@@ -77,7 +77,7 @@ int StartAnimationSubObjInfinitePart(int a0, int obj, int a2, char *a3, int a4, 
     case 40:
     case 41:
     case 42:
-        update_camera_region_geometry(obj, a3, 0, 0, type);
+        update_camera_region_geometry(obj, a3, 0, a6, type);
         add_object_animation_camera_region(obj, handle, type);
         break;
     }
