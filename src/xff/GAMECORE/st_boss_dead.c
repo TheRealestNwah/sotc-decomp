@@ -20,12 +20,12 @@ extern void YattsukeSetPlayerR1ON(int);
 extern void stagemanager_loadstagecore(void *, int, int, int);
 extern void effect_death(int, char *);
 extern int get_main_cameraman(void);
-extern void set_post_boss_dead_playable_flag_camera_etc_control(int, int);
+extern void set_post_boss_dead_playable_flag_camera_etc_condition(int, int);
 extern int bgmStandby(int, int, int, int);
 extern int CheckDeathTentacle(void);
 extern int bgmChkStandbyComplete(int);
 extern void bgmPlay(int, float);
-extern void bgmStop(int, float);
+extern void bgmStop(int, int, float);
 extern void SetPlayerStatusDispSw(int);
 extern void addPlayerMaxHp(float);
 extern void addPlayerMaxGrip(float);
@@ -59,14 +59,14 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 279 diffs, 348 vs 344 words: dld-resolve branch forms, wait-loop layout and saved-register assignment */
 void st_boss_dead(int arg)
 {
-    char *boss = (char *)bossStatGetActiveBoss();
+    register char *boss asm("$18") = (char *)bossStatGetActiveBoss();
     int thr = isysGetThisSubThread();
     char *obj, *s3p, *p;
     int *anim;
-    int bgm, cam, next;
+    int bgm, cam;
+    register int next asm("$18");
 
     scrInit(thr);
     scriptIntrAllDeleteJump(thr);
@@ -80,8 +80,12 @@ void st_boss_dead(int arg)
             gStatStopTimeAttack();
         anim = GetAnimationClass(obj);
         p = resourceData((unsigned int *)(boss + 0x30));
-        while (*anim != (int)p)
-            scrRun();
+        goto t1;
+    l1:
+        scrRun();
+    t1:
+        if (*anim != (int)p)
+            goto l1;
         scrRun();
         if ((*(unsigned *)(boss + 0x50) >> 1) & 1)
             YattsukeSetPlayerR1ON(1);
@@ -90,23 +94,22 @@ void st_boss_dead(int arg)
             s3p = SCRGetFirstObj(gcGlobalVar + 0x2B8);
             anim = GetAnimationClass(s3p);
             p = resourceData((unsigned int *)(boss + 0x34));
-            while (*anim != (int)p)
-                scrRun();
-            p = resourceData((unsigned int *)(boss + 0x3C));
-            effect_death(*(int *)(p + 8), s3p);
+            goto t2;
+        l2:
+            scrRun();
+        t2:
+            if (*anim != (int)p)
+                goto l2;
+            effect_death(*(int *)(resourceData((unsigned int *)(boss + 0x3C)) + 8), s3p);
         }
         D_0017AF74 = 4;
         cam = get_main_cameraman();
-        set_post_boss_dead_playable_flag_camera_etc_control(cam, 1);
+        set_post_boss_dead_playable_flag_camera_etc_condition(cam, 1);
         while (__gameMode & 1)
             scrRun();
         YattsukeSetPlayerR1ON(0);
-        do {
-            bgm = bgmStandby(AdpcmSeq_P_DOWN, 0, 0, 0);
-            if (bgm)
-                break;
+        while (!(bgm = bgmStandby(AdpcmSeq_P_DOWN, 0, 0, 0)))
             scrRun();
-        } while (1);
         while (CheckDeathTentacle())
             scrRun();
         if (bgmChkStandbyComplete(bgm))
@@ -120,8 +123,12 @@ void st_boss_dead(int arg)
         if (resourceData((unsigned int *)(*(char **)(getSCRDataCtrlWork(obj) + 0x417C)))) {
             if (!stagemanager_checkstageAlreadyLoadedByStageData(StageData_PLAYER_BATTLE_END_MOT)) {
                 PauseGame(1);
-                while (!stagemanager_checkstageAlreadyLoadedByStageData(StageData_PLAYER_BATTLE_END_MOT))
-                    scrRun();
+                goto t5;
+            l5:
+                scrRun();
+            t5:
+                if (!stagemanager_checkstageAlreadyLoadedByStageData(StageData_PLAYER_BATTLE_END_MOT))
+                    goto l5;
                 ReleaseGame(1);
             }
         }
@@ -131,13 +138,13 @@ void st_boss_dead(int arg)
                 scrRun();
             } while (D_0017AF7C == 0);
         }
-        set_post_boss_dead_playable_flag_camera_etc_control(cam, 0);
+        set_post_boss_dead_playable_flag_camera_etc_condition(cam, 0);
         if (D_0017AF7C != 2) {
             do {
                 scrRun();
             } while (D_0017AF7C != 2);
         }
-        bgmStop(bgm, 2.0f);
+        bgmStop(bgm, 0, 2.0f);
         if (*(int *)(boss + 0x38)) {
             stagemanager_unloadstagecore(*(int *)(boss + 0x38));
             endBossDeathEffect();
@@ -152,10 +159,9 @@ void st_boss_dead(int arg)
             scriptIntrSignal(ScrIntrDef_JUMP_HOKORA);
             bossStatSetActiveBoss(next);
         }
+        gameflowSetPauseEnable(1);
     }
-    gameflowSetPauseEnable(1);
     gameflowAlertDisable = 0;
     gameflowBossEyeCameraDisable(0);
     isysJumpSubThread(st_boss_status, arg);
 }
-#endif
