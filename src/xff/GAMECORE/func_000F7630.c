@@ -1,4 +1,4 @@
-/* Parked: 168 diffs, same size (174 words incl. the split tail at func_000F78D0). Three-point sweep test on an object with up to three anchor points (count at +0x380, points at +0x100 / +0x120 / +0x140 and a fallback at +0xA8/+0xB0, owner at +0x3C4, threshold at +0x3C8 with -1.0 meaning off): two ClipCollisionDirectCallBackOneObj probes (to the first/second point and between them) must miss, then three unit direction vectors from the object are compared by VU0 dot products (dot3 block with an early-clobber output) against the +0x20 heading and the threshold, returning 1 when the sweep is accepted. Remaining: the Original merges the two movn point selections differently (s1/s2 roles and the pre-load order of the count and anchor addresses), which shifts the whole body; not diffed past the prologue. */
+/* Parked: 138 diffs (was 168), same size (174 words incl. the split tail at func_000F78D0). Three-point sweep test on an object with up to three anchor points (count at +0x380, points at +0x100 / +0x120 / +0x140 and a fallback at +0xA8/+0xB0, owner at +0x3C4, threshold at +0x3C8 with -1.0 meaning off): two ClipCollisionDirectCallBackOneObj probes (to the first/second point and between them) must miss, then three unit direction vectors from the object are compared by VU0 dot products (dot3 block with an early-clobber output) against the +0x20 heading and the threshold, returning 1 when the sweep is accepted. The anchor pointers are declared second-first so the first sits in $s2, the 1 < n test compares against a 1 held in a register (sltu), the probe result is pinned to $v0, and the -1.0 early-out returns a preset r. Remaining: the second probe merge is jump-threaded into a single bnez (the Original keeps b / v0 = 0 / bnez), which shifts the rest. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -64,10 +64,10 @@ static int func_000F7630(char *o)
         Vec d3;
         Vec d4;
     } L __attribute__((aligned(16)));
-    char *s1 = 0;
     char *s2 = 0;
+    char *s1 = 0;
     unsigned int n;
-    int r;
+    register int r asm("$2");
     float a;
     float b;
     char *src;
@@ -77,8 +77,12 @@ static int func_000F7630(char *o)
     n = *(unsigned int *)(o + 0x380);
     if (n != 0)
         s2 = o + 0x100;
-    if (1 < n)
-        s1 = o + 0x120;
+    {
+        unsigned int one = 1;
+        __asm__("" : "+r"(one));
+        if (one < n)
+            s1 = o + 0x120;
+    }
     if (*(int *)(o + 0x3C4) != 0)
         r = ClipCollisionDirectCallBackOneObj(L.hit1, o, s1, *(int *)(o + 0x3C4), 0, 0, 0, 0);
     else
@@ -91,8 +95,9 @@ static int func_000F7630(char *o)
         r = 0;
     if (r != 0)
         return 0;
+    r = 1;
     if (*(float *)(o + 0x3C8) == -1.0f)
-        return 1;
+        return r;
     VSUB(s2, o, &L.d1);
     VSUB(s1, o, &L.d2);
     NORM(&L.d1);
