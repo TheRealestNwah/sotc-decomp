@@ -1,4 +1,4 @@
-/* ~71 diffs with -fno-strict-aliasing (~78 without), 6 words longer (141 vs 135), frame 0xC0 vs 0xD0. Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet (finder+0x60 == 0), reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if its bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8(finder, hit, qcopy, a3, t0, f12, f13, 0, 0). The Original keeps the hit pointer in $s3 and the attribute table in $s4 (an extra 0x10 bytes of locals, probably the CollisionReference pointer taken by the inline helper); ours folds that away. */
+/* 69 diffs with -fno-strict-aliasing, same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Laundering the hit pointer through an empty asm makes the 0x30-byte copy interleave its loads and stores like the Original (73 -> 69). Remaining: f12/f13 homes are swapped (f20/f21), the keep->have = 0 store belongs in the Clip call delay slot, the return-0 path sets v0 explicitly and branches to a second epilogue, the first GetLayoutClass argument is read as 0x20(sp), and the block copy pairs words 8/0 rather than 0/8. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -54,18 +54,23 @@ int SlideCollisionFinder4D(char *finder, s128 *p, s128 *q, int a3, int t0, float
     s128 pc = *p;
     s128 qc = *q;
     HitCopy *keep = (HitCopy *)(finder + 0x30);
+    int r;
 
     keep->have = 0;
-    if (ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &pc, &qc, a3, t0, f12, f13) == 0)
-        return 0;
-    if (keep->have == 0) {
-        CollisionHit *h = &hit;
-        CollisionReference *ref = &h->ref;
-        if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
-            *(Blk30 *)keep = *(Blk30 *)h;
-            keep->have = 1;
+    if (ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &pc, &qc, a3, t0, f12, f13) != 0) {
+        if (keep->have == 0) {
+            CollisionHit *h = &hit;
+            CollisionReference *ref = &h->ref;
+            if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
+                __asm__("" : "+r"(h));
+                *(Blk30 *)keep = *(Blk30 *)h;
+                keep->have = 1;
+            }
         }
+        r = func_000A43F8(finder, &hit, &qc, a3, t0, f12, f13, 0, 0);
+    } else {
+        r = 0;
     }
-    return func_000A43F8(finder, &hit, &qc, a3, t0, f12, f13, 0, 0);
+    return r;
 }
 #endif
