@@ -1,4 +1,4 @@
-/* ~107 diffs, 1 word longer (146 vs 145). Adds every live sub-geometry (node+0x44 >= 0) of a character class whose dld resource matches target. First counts the non -2 nodes (do-while with a down counter and movn in the Original) and uses 1/count as the weight when cls+0x418 is set, then calls func_00048F90 with 13 pointer args plus (scale, weight, node+0x54) floats and stack words (resolved +0x28 element, node+0x60, node+0x70, cls+0x304[i], target+0xC & 1). The Original keeps cls in $s1 and the node array in $s0, and loads the stack words (t7, t6, f14, t0, t1, t4, t5) before resolving the +0x28 handle; ours resolves it first and keeps cls in $s2. */
+/* ~64 diffs. Adds every live sub-geometry (node+0x44 >= 0) of a character class whose dld resource matches target. The count loop is the same as in the matched AddCharacterClassSubGeometriesOfMatrix (a down-counter over a pointer loaded straight from cls+0x30C, with the base kept as a copy), and the per-node call arguments are read back through cls->nodes[i]; that part now matches. Remaining: the Original computes the other call arguments (cls+0x304[i], target+0xC & 1, node+0x54/0x60/0x70) before the second dld lookup on geom+0x28; ours still computes that lookup in between. */
 extern int DldSysUndefSymbol;
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
@@ -14,21 +14,29 @@ extern int func_00048F90(void *, void *, void *, void *, void *, void *, void *,
 void AddCharacterClassSubGeometries(void *a0, void *a1, void *a2, char *cls, void *t0, char *target, float scale)
 {
     int n = *(int *)(cls + 0x3FC);
-    char *arr = *(char **)(cls + 0x30C);
+    char *arr;
     int count = 0;
     int i;
+    int k;
     char *e;
+    char *node;
     float inv;
 
-    for (i = 0, e = arr; i < n; i++, e += 0x80)
+    e = *(char **)(cls + 0x30C);
+    arr = e;
+    k = n;
+    while (k-- != 0) {
         if (*(int *)(e + 0x44) != -2)
             count++;
+        e += 0x80;
+    }
     if (count == 0)
         return;
     inv = 1.0f;
+    e = arr;
     if (*(int *)(cls + 0x418) != 0)
         inv = 1.0f / (float)count;
-    for (i = 0, e = arr; i < n; i++, e += 0x80) {
+    for (i = 0; i < n; i++, e += 0x80) {
         char *geom;
         int *ref;
 
@@ -38,11 +46,19 @@ void AddCharacterClassSubGeometries(void *a0, void *a1, void *a2, char *cls, voi
         geom = *(char **)ref;
         if (dldElement((int *)(geom + 8)) != target)
             continue;
-        func_00048F90(a0, a1, a2, ref, *(void **)(cls + 0x358), cls + 0x90, t0, geom,
-                      scale, inv, *(float *)(e + 0x54),
-                      geom != 0 ? dldElement((int *)(geom + 0x28)) : 0,
-                      e + 0x60, e + 0x70, (void *)(*(int **)(cls + 0x304))[i],
-                      (void *)(*(int *)(target + 0xC) & 1));
+        {
+            void *p304 = (void *)(*(int **)(cls + 0x304))[i];
+            void *flag;
+            float f54;
+            void *d;
+
+            node = *(char **)(cls + 0x30C) + i * 0x80;
+            flag = (void *)(*(int *)(target + 0xC) & 1);
+            f54 = *(float *)(node + 0x54);
+            d = geom != 0 ? dldElement((int *)(geom + 0x28)) : 0;
+            func_00048F90(a0, a1, a2, ref, *(void **)(cls + 0x358), cls + 0x90, t0, geom,
+                          scale, inv, f54, d, node + 0x60, node + 0x70, p304, flag);
+        }
     }
 }
 #endif
