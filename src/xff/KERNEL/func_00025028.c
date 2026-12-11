@@ -15,8 +15,8 @@ extern void Sg2SlotSetTimePitchParam(int slot, float time, float target);
 extern void Sg2SlotSetLfoPitchDepth(int slot, int value);
 extern void Sg2SlotSetLfoPitchSpeed(int slot, int value);
 
-#ifdef NONMATCHING
-/* 2 words differ: th * 4 is computed into a0 instead of s2 */
+/* The type variable is reused for th * 4 once the switch has read it, which
+   keeps the divisor in $s2 in all three cases like the Original. */
 static void func_00025028(void)
 {
     int buf[48];
@@ -56,7 +56,7 @@ static void func_00025028(void)
             break;
         case 0x7E: {
             unsigned char *ev = B_000C5C0C;
-            unsigned char type = ev[3];
+            int type = ev[3];
             unsigned char th = ev[4];
             unsigned char tl = ev[5];
             unsigned char vh = ev[6];
@@ -73,12 +73,12 @@ static void func_00025028(void)
             case 0:
                 i = Sg2SlotFindVabChNote(buf, B_000C5C10[0], ch, note) - 1;
                 for (; i >= 0; i--)
-                    Sg2SlotSetTimePanParam(buf[i], (vh - Sg2SlotGetPan(buf[i])) * t / (th * 4), vh);
+                    Sg2SlotSetTimePanParam(buf[i], (vh - Sg2SlotGetPan(buf[i])) * t / (type = th * 4), vh);
                 break;
             case 1:
                 i = Sg2SlotFindVabChNote(buf, B_000C5C10[0], ch, note) - 1;
                 for (; i >= 0; i--)
-                    Sg2SlotSetTimeVolParam(buf[i], (vh - Sg2SlotGetVol(buf[i])) * t / (th * 4), vh);
+                    Sg2SlotSetTimeVolParam(buf[i], (vh - Sg2SlotGetVol(buf[i])) * t / (type = th * 4), vh);
                 break;
             case 2: {
                 float p, d;
@@ -86,7 +86,8 @@ static void func_00025028(void)
                 if (i >= 0) {
                     p = (signed char)vh;
                     p *= 1.19999993f;
-                    d = p / (th * 4);
+                    type = th * 4;
+                    d = p / type;
                     for (; i >= 0; i--)
                         Sg2SlotSetTimePitchParam(buf[i], d, p);
                 }
@@ -135,4 +136,3 @@ static void func_00025028(void)
     }
     }
 }
-#endif
