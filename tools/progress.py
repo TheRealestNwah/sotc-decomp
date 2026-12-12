@@ -2,8 +2,8 @@
 
 Counts each Game module's functions and the Matched functions among them, then
 rewrites the block between the progress markers in README.md. Needs the
-generated asm/ (run configure.py first) and the Original Game modules in iso/,
-whose symbol tables and relocations define what a function is:
+generated asm/, the current spliced assembly (run ninja check), and the Original
+Game modules in iso/, whose symbol tables and relocations define what a function is:
 
 - every function in the module's symbol table (`STT_FUNC` in .text; KERNEL's
   absolute `STT_FUNC` symbols are Loader functions it imports, not its own);
@@ -11,10 +11,10 @@ whose symbol tables and relocations define what a function is:
   the Original references through a relocation (a call, a function pointer or an
   address load). Labels spimdisasm made where it split a function at a tail
   call aren't referenced, so they don't count;
-- any other static the matching C defines, such as a renamed static or one at an
-  address spimdisasm left without a function label. The C proves it's a function.
+- other function entries placed by the splicer, including starts spimdisasm
+  labeled as local branches.
 
-A Matched function is one of those defined in C outside NONMATCHING blocks. SDK
+A Matched Game module function starts at an address the splicer replaced. SDK
 routines listed in config/sdk_routines.txt are identified by signature rather
 than decompiled, so they're reported on their own and left out of the Game code
 totals, and so is Handwritten asm listed in config/handwritten_asm.txt.
@@ -42,6 +42,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
+
+from tools.xff_splice import C_DATA_ADDRESS_RE, function_names, start_label  # noqa: E402
 
 README = REPO / "README.md"
 SDK_ROUTINES = REPO / "config" / "sdk_routines.txt"
@@ -159,30 +161,23 @@ def module_functions(named: dict[str, int], labels: dict[str, int], targets: set
     return functions
 
 
-def resolve_placeholder_aliases(
-    functions: set[str], defined: set[str], statics: set[str]
-) -> tuple[set[str], set[str]]:
-    """Match C Placeholder names to module functions at the same address.
-
-    A static can be named `T_XXXXXXXX` while the asm labels the same address
-    `func_XXXXXXXX` (or the reverse). Without this, the function would count
-    once as unmatched under its asm name and once more as a matched static.
-    Returns `defined` with each such module function added, and `statics`
-    without the C name that stood for it."""
-    by_address = {}
-    for name in functions:
-        if m := PLACEHOLDER_RE.fullmatch(name):
-            by_address.setdefault(m.group(1), set()).add(name)
-    defined = set(defined)
-    statics = set(statics)
-    for name in list(defined | statics):
-        if name in functions or not (m := PLACEHOLDER_RE.fullmatch(name)):
-            continue
-        aliases = by_address.get(m.group(1))
-        if aliases:
-            defined |= aliases
-            statics.discard(name)
-    return defined, statics
+def placed_function_offsets(spliced_asm: str, label_offsets: dict[str, int]) -> set[int]:
+    """Read function starts recorded by xff_splice in its generated text.s."""
+    placed: set[int] = set()
+    offset = None
+    for line in spliced_asm.splitlines():
+        if (name := start_label(line)) in label_offsets:
+            offset = label_offsets[name]
+        elif word := C_DATA_ADDRESS_RE.match(line):
+            # Nonzero word offsets can follow labels inside an already placed function.
+            if int(word.group(1), 16) == 0:
+                if offset is None:
+                    raise ValueError(f"no original label for spliced function at {line.strip()}")
+                placed.add(offset)
+            offset = None
+        elif ADDRESS_RE.match(line):
+            offset = None
+    return placed
 
 
 def count(
@@ -524,6 +519,12 @@ def main(argv: list[str] | None = None) -> int:
         help="the Original Game modules (default: iso in this checkout)",
     )
     parser.add_argument(
+        "--spliced-dir",
+        type=Path,
+        default=REPO / "build" / "xff",
+        help="current xff_splice output (default: build/xff in this checkout)",
+    )
+    parser.add_argument(
         "--unmatched",
         type=Path,
         metavar="FILE",
@@ -542,29 +543,47 @@ def main(argv: list[str] | None = None) -> int:
             if not path.exists():
                 print(f"missing {path}; run `python configure.py` first", file=sys.stderr)
                 return 1
+        spliced_path = args.spliced_dir / module / "spliced" / "text.s"
+        if not spliced_path.exists():
+            print(f"missing {spliced_path}; run ninja check first", file=sys.stderr)
+            return 1
+        src_dir = REPO / "src" / "xff" / module
+        splice_time = spliced_path.stat().st_mtime_ns
+        if any(
+            path.stat().st_mtime_ns > splice_time
+            for path in (asm_path, xff_path, *src_dir.glob("*.c"))
+        ):
+            print(f"stale {spliced_path}; run ninja check first", file=sys.stderr)
+            return 1
         named, targets = read_module(xff_path)
-        labels = label_addresses(asm_path.read_text(encoding="latin-1"))
-        defined, statics = c_functions(REPO / "src" / "xff" / module)
+        original_asm = asm_path.read_text(encoding="latin-1")
+        labels = label_addresses(original_asm)
         functions = module_functions(named, labels, targets)
-        defined, statics = resolve_placeholder_aliases(functions, defined, statics)
+        base = text_base(named, labels)
+        names_by_offset = function_names(original_asm.splitlines(), base)
+        placed = placed_function_offsets(
+            spliced_path.read_text(encoding="latin-1"),
+            {label: offset for offset, label in names_by_offset.items()},
+        )
+        offsets = {label: labels[label] - base for label in functions if label in labels} | named
+        defined = {label for label, offset in offsets.items() if offset in placed}
+        statics = {names_by_offset[offset] for offset in placed.difference(offsets.values())}
         if args.unmatched:
             module_sdk = sdk.get(module, set()) | handwritten.get(module, set())
             unmatched[module] = unmatched_functions(
-                asm_path.read_text(encoding="latin-1"),
+                original_asm,
                 labels,
                 functions,
                 defined,
                 statics,
                 module_sdk,
             )
-            base = text_base(named, labels)
-            offsets = {name: labels[name] - base for name in functions if name in labels}
             groups[module] = group_rows(
                 source_groups(xff_path),
                 offsets,
                 functions - module_sdk,
                 unmatched[module],
-                parked_functions(REPO / "src" / "xff" / module),
+                parked_functions(src_dir),
             )
             continue
         progress[module] = count(

@@ -151,7 +151,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `xff_splice.py`: splices compiled C functions into a Game module's asm, verifying they match
   - `loader_splice.py`: the same for the Loader's asm (`src/loader/`)
   - `try_compilers.py`: compiles C with candidate compilers/flags and diffs against the original functions
-  - `progress.py`: refreshes the README progress table from each Game module's symbol table, relocations and the matching C (needs `iso/` and `asm/`)
+  - `progress.py`: refreshes the README progress table from each Game module's symbol table, relocations and the current spliced assembly (run `ninja check` first)
     `--unmatched docs/unmatched.md` lists the real unmatched functions per module (tails split off by spimdisasm excluded)
   - `sdk_routines.py`: checks `config/sdk_routines.txt`, the SDK routines identified in the Game modules by signature, and prints entries for new ones
   - `handwritten_asm.py`: the same for `config/handwritten_asm.txt`, the Handwritten asm in the Loader and the Game modules (ADR 0017)

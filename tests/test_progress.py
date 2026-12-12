@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from tools.progress import (
@@ -16,7 +18,6 @@ from tools.progress import (
     render_sdk,
     render_table,
     render_unmatched,
-    resolve_placeholder_aliases,
     strip_nonmatching,
     text_base,
     unmatched_functions,
@@ -234,9 +235,17 @@ def test_main_keeps_table_and_bars_in_sync_as_matching_source_changes(tmp_path, 
         "glabel sdkRoutine\n    /* 000040 00000040 00000000 */  nop\n",
         encoding="utf-8",
     )
+    spliced_dir = tmp_path / "build" / "xff" / "TEST" / "spliced"
+    spliced_dir.mkdir(parents=True)
+    spliced = spliced_dir / "text.s"
+    initial_asm = (asm_dir / "text.s").read_text(encoding="utf-8")
+    matched_first = initial_asm.replace(
+        "/* 000038 00000038 00000000 */  nop", "/* 0000 from C (functions.c) */\n    .word 0"
+    )
     iso_dir = tmp_path / "iso"
     iso_dir.mkdir()
     (iso_dir / "TEST.XFF").write_bytes(b"")
+    spliced.write_text(matched_first, encoding="utf-8")
     sdk = tmp_path / "sdk.txt"
     sdk.write_text("TEST sdkRoutine libc 0x4 0123456789abcdef\n", encoding="utf-8")
     readme = tmp_path / "README.md"
@@ -254,7 +263,11 @@ def test_main_keeps_table_and_bars_in_sync_as_matching_source_changes(tmp_path, 
     monkeypatch.setattr(
         progress, "read_module", lambda _: ({"first": 0x0, "sdkRoutine": 0x8}, {0x4})
     )
+    monkeypatch.setattr(progress, "source_groups", lambda _: [(0, "functions.c")])
     args = ["--asm-dir", str(asm_dir.parent), "--iso-dir", str(iso_dir)]
+    report = tmp_path / "unmatched.md"
+    assert progress.main([*args, "--unmatched", str(report)]) == 0
+    assert "func_0000003C" in report.read_text(encoding="utf-8")
 
     assert progress.main(args) == 0
     half = readme.read_text(encoding="utf-8")
@@ -265,7 +278,13 @@ def test_main_keeps_table_and_bars_in_sync_as_matching_source_changes(tmp_path, 
     assert half.startswith("before\n") and half.endswith("after\n")
 
     source.write_text(
-        "int first(void) { return 0; }\nstatic int func_0000003C(void) { return 1; }\n",
+        "int first(void) { return 0; }\nstatic int recoveredLoop(void) { return 1; }\n",
+        encoding="utf-8",
+    )
+    spliced.write_text(
+        matched_first.replace(
+            "/* 00003C 0000003C 00000000 */  nop", "/* 0000 from C (functions.c) */\n    .word 1"
+        ),
         encoding="utf-8",
     )
     assert progress.main(args) == 0
@@ -276,6 +295,14 @@ def test_main_keeps_table_and_bars_in_sync_as_matching_source_changes(tmp_path, 
     assert "[████████████████████] 100%" in complete
     assert "[██████████░░░░░░░░░░] 50%" not in complete
     assert progress.main(args) == 0
+    assert readme.read_text(encoding="utf-8") == complete
+    assert progress.main([*args, "--unmatched", str(report)]) == 0
+    assert "func_0000003C" not in report.read_text(encoding="utf-8")
+
+    # An older splice can incorrectly report changed sources as matched.
+    future = spliced.stat().st_mtime_ns + 1_000_000_000
+    os.utime(source, ns=(future, future))
+    assert progress.main(args) == 1
     assert readme.read_text(encoding="utf-8") == complete
 
 
@@ -354,16 +381,3 @@ def test_render_sdk_adds_handwritten_asm_when_listed():
     assert render_sdk(plain, Progress(0, 3, 0)).endswith("A 0, B 2.")
     line = render_sdk(progress, Progress(0, 3, 0, handwritten=1))
     assert line.endswith("Handwritten asm, classified and left out too: Loader 1, B 1.")
-
-
-def test_resolve_placeholder_aliases_matches_t_and_func_names_by_address():
-    functions = {"named", "func_000C2620", "T_000C1D80", "func_00001000"}
-    defined = {"named"}
-    statics = {"T_000C2620", "func_000C1D80", "T_00005000"}
-    defined, statics = resolve_placeholder_aliases(functions, defined, statics)
-    assert defined == {"named", "func_000C2620", "T_000C1D80"}
-    # An unrelated static stays a static (counted as an extra function).
-    assert statics == {"T_00005000"}
-    assert count(functions, defined, statics, set()) == Progress(
-        matched=4, total=5, sdk=0, handwritten=0
-    )
