@@ -1,54 +1,61 @@
 extern char gcGlobalVar[];
 extern void *isysGetThisSubThread(void);
-extern int AI_CheckDamage_Impact(int, void *);
-extern int AI_CheckNearArrow(void *, void *, void *);
+extern int AI_CheckDamage_Impact(void *, void *);
+extern int AI_CheckNearArrow(int, int, float *);
 extern int getSelectWeapon(void);
-extern int *isysGroupForFirst(void *, int);
-extern int *isysGroupForNext(int *, int);
-extern void isysGroupForExit(int *, int);
-extern char *GetScriptCharacterClass(int);
+typedef struct {
+    unsigned char *obj;
+} SysGroup;
+
+extern SysGroup *isysGroupForFirst(void *, int);
+extern SysGroup *isysGroupForNext(SysGroup *, int);
+extern void isysGroupForExit(void *, int);
+extern char *GetScriptCharacterClass(unsigned char *);
 extern int AI_CheckSightOn(int, float);
 
-#ifdef NONMATCHING /* 23 diffs: only the exits differ. The Original materializes the sight-check result and the final +0x288 test with branches (bnez; li 1; li 0) and tests the sight result again, where gcc emits sltu; the branch offsets before them follow from the length. */
+
 static inline int sightCheck(char *o)
 {
-    int w, found, ent;
-    int *e;
+    int w, found;
+    unsigned char *ent;
+    SysGroup *e;
 
     w = getSelectWeapon();
     if (w < 8)
-    if (w >= 4) {
-        found = 0;
-        ent = 0;
-        e = isysGroupForFirst(gcGlobalVar + 0x2BC, 0);
-        while (e) {
-            char *c, *t;
-            ent = *e;
-            c = GetScriptCharacterClass(ent);
-            t = *(char **)(c + 0x1200);
-            if (t != 0 && *(int *)t == 1 && *(int *)(t + 8) == *(int *)(o + 8) && *(int *)(t + 4) == *(int *)(o + 4)
-                && *(int *)(t + 0x26C) != 0x12 && *(int *)(t + 0x260) == 0x1C
-                && AI_CheckSightOn(ent, *(float *)(o + 0x7C0)) != 0) {
-                found = 1;
-                break;
+        if (w >= 4) {
+            found = 0;
+            ent = 0;
+            e = isysGroupForFirst(gcGlobalVar + 0x2BC, 0);
+            while (e) {
+                char *c, *t;
+                ent = e->obj;
+                c = GetScriptCharacterClass(ent);
+                t = *(char **)(c + 0x1200);
+                if (t != 0 && *(int *)t == 1 && *(int *)(t + 8) == *(int *)(o + 8) && *(int *)(t + 4) == *(int *)(o + 4)
+                    && *(int *)(t + 0x26C) != 0x12 && *(int *)(t + 0x260) == 0x1C
+                    && AI_CheckSightOn((int)ent, *(float *)(o + 0x7C0)) != 0) {
+                    found = 1;
+                    break;
+                }
+                e = isysGroupForNext(e, 0);
             }
-            e = isysGroupForNext(e, 0);
+            if (ent != 0)
+                isysGroupForExit(ent, 0);
+            if (found)
+                return 1;
+            __asm__ volatile("");
+            return 0;
         }
-        if (ent != 0)
-            isysGroupForExit((int *)ent, 0);
-        return found != 0;
-    }
     return 0;
 }
 
-int func_0009F470(char *o)
+/* Includes the epilogue split out at func_0009F6B0. */
+static int func_0009F470(char *o)
 {
     char buf[16] __attribute__((aligned(16)));
     char *pos;
     float f1, dist;
-    int w, found, ent, res;
-    int *e;
-    int v1;
+    register int sight_result asm("$2");
 
     if (*(int *)(o + 0x288) != 0)
         return 1;
@@ -87,16 +94,20 @@ int func_0009F470(char *o)
         if (*(int *)(o + 0x7C4) == 0 && AI_CheckDamage_Impact(0, thr) != 0)
             hit = 1;
         else
-            hit = AI_CheckNearArrow(buf, a1, o + 0x7C8);
+            hit = AI_CheckNearArrow((int)buf, (int)a1, (float *)(o + 0x7C8));
         if (hit)
             return 1;
     }
-    if (sightCheck(o))
-        return 1;
-    return 0;
+    /* Keep the inlined 0/1 result materialized for the second test. */
+    sight_result = sightCheck(o);
+    __asm__("" : "+r"(sight_result));
+    if (sight_result == 0)
+        goto zero;
+    return 1;
 tail:
     if (*(int *)(*(char **)(o + 0x2C) + 0x288))
         return 1;
+zero:
+    __asm__ volatile("");
     return 0;
 }
-#endif
