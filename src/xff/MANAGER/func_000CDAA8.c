@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 15 diffs with -fno-strict-aliasing (59 without): w pinned to s3 and size/0x5400 computed before strcpy like the original; count*0x5800 right after the 0.1f store and the request through a local (permuter); the step loop still lacks the original's separate D_00137708 pointer copy and fn register, so later callee-saved registers differ */
+#ifdef NONMATCHING /* 4 diffs with -fno-strict-aliasing: the callback loop uses v0 for the initial load, null check and call, and lacks the v0-to-v1 copy in the back-edge delay slot. */
 typedef struct McStep {
     int arg;
     int (*fn)(void *);
@@ -64,13 +64,10 @@ static void func_000CDAA8(McWork *w_)
         B_0014CAD0.size = sz;
     }
     req = &B_0014CAD0;
-    {
-        float *pp = &D_00137708;
-        for (s = B_0014DB3C; (fn = s->fn) != 0; s++) {
-            if ((w->result = fn(req)) != 0)
-                return;
-            *pp += step;
-        }
+    for (s = B_0014DB3C; (fn = s->fn) != 0; s++) {
+        if ((w->result = fn(req)) != 0)
+            return;
+        D_00137708 += step;
     }
     w->result = 0;
     D_00137708 = 1.0f;
