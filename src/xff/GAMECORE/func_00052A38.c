@@ -1,4 +1,4 @@
-/* Parked: 79 diffs, same size (166 words incl. the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. The owner pointer *(char **)a is reread at every use (no local), the loop runs on a count copy, the y zero is an int store, both zero arguments come from one volatile-asm zero, &L.t1 goes through one pointer, and the post-loop length is its own variable (so the limit stays in $f20). Remaining: the count, a+0x20 and &L.t1 rotate through $s2-$s4, the first AI_GetInterRatioOutCut arguments are set up in another order, and the final && branches plain where the Original's first test is a likely branch. */
+/* Parked: 64 diffs (185 compiled words versus 184 in the Original, including the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. The owner pointer *(char **)a is reread at every use (no local), the loop runs on a count copy, the y zero is an int store, both zero arguments come from one volatile-asm zero, &L.t1 goes through one pointer, and the post-loop length is its own variable (so the limit stays in $f20). An explicit single-iteration block around each waypoint contribution and forming the post-loop a+0x20 pointer after the jitter limit improve ee-gcc scheduling. Remaining: the count, a+0x20 and &L.t1 rotate through $s2-$s4, the first AI_GetInterRatioOutCut arguments are set up in another order, and the final && branches plain where the Original's first test is a likely branch. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -141,25 +141,27 @@ static void func_00052A38(char *a)
                                  : "r"(a + 0x20), "r"(p), "r"(&L.t0)
                                  : "memory");
             len = vlen(&L.t0);
-            {
-                float z = 0.0f;
-                __asm__ __volatile__("" : "+f"(z));
-                ratio = AI_GetInterRatioOutCut(len, z, *(float *)(p + 0x14), 1.0f, z);
-            }
-            k = *(float *)(p + 0x10) * ratio / len;
-            t1 = &L.t1;
-            SCALE(&L.t0, t1, k);
-            *(int *)&L.t1.y = 0;
-            ADD3(*(char **)a + 0x140, t1, *(char **)a + 0x140);
+            do {
+                {
+                    float z = 0.0f;
+                    __asm__ __volatile__("" : "+f"(z));
+                    ratio = AI_GetInterRatioOutCut(len, z, *(float *)(p + 0x14), 1.0f, z);
+                }
+                k = *(float *)(p + 0x10) * ratio / len;
+                t1 = &L.t1;
+                SCALE(&L.t0, t1, k);
+                *(int *)&L.t1.y = 0;
+                ADD3(*(char **)a + 0x140, t1, *(char **)a + 0x140);
+            } while (0);
             p += 0x20;
             cnt--;
         } while (cnt != 0);
     }
-    s2 = a + 0x20;
     k = -*(float *)(*(char **)a + 0x108);
     SCALE(a + 0x50, &L.t2, k);
     ADD3(*(char **)a + 0x140, &L.t2, *(char **)a + 0x140);
     lim = *(float *)(*(char **)a + 0x110) * 0.1f;
+    s2 = a + 0x20;
     vdist(a + 0x40, s2);
     s0 = (char *)&L.t3;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)
