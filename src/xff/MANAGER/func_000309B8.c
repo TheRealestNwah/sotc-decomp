@@ -1,4 +1,6 @@
-/* 6 diffs with -fno-strict-aliasing (7 without). Takes a free block from D_00136548's free list, pushes it on pool's 0x54 list and fills its info: state 1, attr flag 0, base (pool+0x44) in bits 16-30, size (pool+0x48) in bits 1-15, owner pool, then pool->last = block. The attr word is cleared and filled as flag bitfield / masked word / size bitfield, which gives the Original's -2, 0x8000FFFF, 0xFFFF0001 sequence. The state local (set before the push, found by a 25-minute permuter run) fixes the register allocation. Left: the Original loads pool->size before computing &pool->list (we hoist the addiu to the top) and stores state before block. */
+/* Parked at two differing words with -fno-strict-aliasing. The Original loads
+   pool->size at +0x1C and computes &pool->used_list at +0x30. GCC schedules
+   these in the opposite order. */
 #ifdef NONMATCHING
 typedef struct VramInfo {
     int state;
@@ -82,6 +84,8 @@ static void func_000309B8(VramPool *pool)
     int size = pool->size;
     int state;
 
+    /* Keep the info address available before removing the free block. */
+    __asm__("" : "+r"(b) : "r"(d));
     vramListRemove(&D_00136548.free, b);
     state = 1;
     vramListPush(&pool->used_list, b);
@@ -89,8 +93,8 @@ static void func_000309B8(VramPool *pool)
     d->attr.b.flag = 0;
     d->attr.w = (d->attr.w & 0x8000FFFF) | base;
     d->attr.b.size = size;
-    d->pool = pool;
     d->block = b;
+    d->pool = pool;
     d->f10 = 0;
     d->f14 = 0;
     pool->last = b;
