@@ -7,11 +7,6 @@ extern void get_snipe_position_nico_sight_on(void *, int);
 extern void get_radiate_direction_nico_sight_on(void *, int);
 extern int get_predict_hit_position_nico_sight_on(void *, int);
 
-/* Parked: 1 diff, same size (152 words). Remaining: the final c - len < -rad test is
- * bc1t in the Original but bc1tl in C. Both fill the delay slot with the shared
- * `return 0` block's daddu, but gcc's reorg annuls it. The tail shapes tried (a result
- * variable, `>=`, early `return 0`, scoped -rad, else blocks) leave it or regress. */
-#ifdef NONMATCHING
 int AI_CheckSightOn(int obj, float rad)
 {
     char sp[0x60] __attribute__((aligned(16)));
@@ -137,10 +132,11 @@ int AI_CheckSightOn(int obj, float rad)
                          "mtc1 $2, %0\n"
                          : "=f"(c) : "r"(v40), "r"(sp) : "$2");
         if (c - len < -rad)
-            goto zero;
+            return 0;
     }
     return 1;
 zero:
+    /* Keep this exit distinct so the final distance branch uses a normal delay slot. */
+    __asm__ volatile("");
     return 0;
 }
-#endif
