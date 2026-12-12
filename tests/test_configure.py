@@ -23,7 +23,19 @@ def test_ninja_regenerates_for_added_renamed_and_removed_c_sources(tmp_path):
     (tmp_path / configure.SPLIT_STAMP).write_text(hashlib.sha256().hexdigest() + "\n")
     assembly = tmp_path / "asm/xff/KERNEL"
     assembly.mkdir(parents=True)
-    (assembly / "KERNEL.s").touch()
+    split_output = assembly / "KERNEL.s"
+    split_output.touch()
+    tools_dir = tmp_path / "tools"
+    tools_dir.mkdir()
+    splitter = tools_dir / "xff_split.py"
+    splitter.write_text(
+        "from pathlib import Path\n"
+        'assembly = Path("asm/xff/KERNEL/KERNEL.s")\n'
+        'with assembly.open("a") as output:\n'
+        '    output.write("split\\n")\n'
+    )
+    (tools_dir / "functions.py").touch()
+    (tools_dir / "xff2.py").touch()
     sources = tmp_path / "src/xff/KERNEL"
     sources.mkdir(parents=True)
 
@@ -40,6 +52,15 @@ def test_ninja_regenerates_for_added_renamed_and_removed_c_sources(tmp_path):
     run("-m", "ninja", "build.ninja")
     assert build.stat().st_mtime_ns == initial_mtime
     assert inventory.stat().st_mtime_ns == inventory_mtime
+
+    before = split_output.read_text()
+    with splitter.open("a") as source:
+        source.write("# The splitter now labels another function.\n")
+    run("-m", "ninja", "build.ninja")
+    assert split_output.read_text() == before + "split\n"
+    (tmp_path / "iso/KERNEL.XFF").write_bytes(b"changed original")
+    run("-m", "ninja", "build.ninja")
+    assert split_output.read_text() == before + "split\nsplit\n"
 
     source = sources / "added $name.c"
     source.write_text("void added(void) {}\n")
