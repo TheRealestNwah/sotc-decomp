@@ -1,4 +1,17 @@
-/* Parked: 23 diffs with -fno-strict-aliasing, same size (157 words incl. the split tail func_0004A398). Ribbon per-frame update (caller func_00049198's sibling): when gcGlobalVar.f190 is nonzero, builds the direction from the layout position minus o+0x50 scaled by 1/(f190*speed) (VU0), runs func_00048008/00049350/00049FF8 and fills the per-point width/alpha array (0.1 up to the start index, 0.5 past the end index, linear blend between); then calls func_00049198, copies the point array, advances the timers and returns whether state == 7. VU0 runs match word for word; float constants must be written as 0.1f (gcc 2.96 truncates, 0x3DCCCCCC). Saves diffs: computing f190*speed before the first VU0 run, the dir operand first in that asm, the blend as the middle branch (i < end) with 0.5 last, the timer adds stored through the float/int union (keeps the state load after them), the loop counter pinned to $4, o->iB held in a local, end pinned to $9 and an empty asm before the final return 0 (sweep; gives the beq-with-7 return), o->fC read through a pointer local in the blend and the 0xA4 timer add before the 0x204 one (permuter). Remaining: the Original walks the point array in the pts register itself (p += 3 after the float constants) and hoists g340 into a3 before the loop, evaluates call arguments last-first (a3, a1, a2; memcpy's src before dst), stores state2 before the f48/f40 loads, stores pos before computing the timer delta, and returns state == 7 through a beq with 7 preloaded instead of xori/sltiu. */
+/* Parked: 19 diffs with -fno-strict-aliasing, same size (160 words including
+ * the split tail func_0004A398).
+ *
+ * When gcGlobalVar.f190 is nonzero, this ribbon update computes the direction
+ * from the layout position minus o->pos, scaled by 1/(f190*speed) using VU0. It
+ * calls func_00048008, func_00049350 and func_00049FF8, then updates the
+ * per-point width to 0.1 up to the start, 0.5 past the end, and a linear blend
+ * between them. It calls func_00049198, copies the points and advances the
+ * timers in 0xA4, 0x154, 0x204 order before testing state == 7.
+ *
+ * The VU0 runs match. Use 0.1f for the original 0x3DCCCCCC. The remaining
+ * differences are in the point loop's pointer and field loads, the g340
+ * argument setup for func_00049198, and the f350 load before the timer base.
+ */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -144,8 +157,8 @@ static int func_0004A150(Obj *o)
 
         *(s128 *)(b + 0x210) = *(s128 *)(b + 0x220);
         ((FI *)(b + 0xA4))->f += d;
-        ((FI *)(b + 0x204))->f += d;
         ((FI *)(b + 0x154))->f += d;
+        ((FI *)(b + 0x204))->f += d;
     }
     if (o->state == 7)
         return 1;
