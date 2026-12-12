@@ -73,8 +73,6 @@ static inline SegDef *getSym(SymEnt *e)
     return s;
 }
 
-/* 19 diffs: entry pointer and segment swap registers ($a3/$t0) */
-#ifdef NONMATCHING
 static void func_000E2A40(SegDef *seg, int depth, Sheet **table)
 {
     Sheet *first;
@@ -82,16 +80,24 @@ static void func_000E2A40(SegDef *seg, int depth, Sheet **table)
     int i;
 
     for (i = seg->nsyms - 1; i >= 0; i--) {
-        SymEnt *e = &seg->syms[i];
-        SegDef *s = getSym(e);
+        /* The entry pointer and skip flag share a register in the original. */
+        union {
+            SymEnt *entry;
+            int skip;
+        } entryState;
+        SegDef *s;
         int r;
 
-        if (s != 0) {
-            int skip = 0;
+        entryState.entry = &seg->syms[i];
+        s = getSym(entryState.entry);
 
-            if (((e->flags >> 10) & 1) || (((e->flags >> 11) & 0xF) != 0 && ((e->flags >> 11) & 0xF) != sheetFsLanguageCode))
-                skip = 1;
-            if (skip)
+        if (s != 0) {
+            unsigned int flags = entryState.entry->flags;
+            entryState.skip = 0;
+
+            if (((flags >> 10) & 1) || (((flags >> 11) & 0xF) != 0 && ((flags >> 11) & 0xF) != sheetFsLanguageCode))
+                entryState.skip = 1;
+            if (entryState.skip)
                 r = -3;
             else
                 r = addSeg(s, table, &first);
@@ -101,10 +107,13 @@ static void func_000E2A40(SegDef *seg, int depth, Sheet **table)
         }
     }
     for (i = seg->nsyms - 1; i >= 0; i--) {
-        SegDef *s = getSym(&seg->syms[i]);
+        SymEnt *e = seg->syms;
+        SegDef *s;
+
+        e += i;
+        s = getSym(e);
 
         if (s != 0 && res[i] == 1)
             func_000E2A40(s, depth + 1, table);
     }
 }
-#endif
