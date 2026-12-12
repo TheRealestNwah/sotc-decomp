@@ -1,4 +1,0 @@
-void isysCreateExceptionThread(void)
-{
-
-}
