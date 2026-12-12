@@ -18,46 +18,48 @@ extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
-#ifdef NONMATCHING
-/* Parked: 18 words differ. A stepping section pointer supplies the type
- * and the initial count check. The relocation loop uses a section address
- * computed from the table base and a byte offset, as in the Original.
- * The section loop setup, register choices and count-check scheduling differ. */
-static int func_0000AF78(int addr)
+static char *func_0000AF78(int addr)
 {
-    unsigned int count;
-    register Module *mod asm("$20") = 0;
-    int ret = 0;
+    Module *mod = 0;
+    char *ret = 0;
     void **link;
 
     for (link = isysGroupForFirst(symbolDefModuleGroup, 0); link != 0; link = isysGroupForNext(link, 0)) {
         ModInfo *info;
         int r;
         RelSect *p;
-        int offset = 0;
+        int offset;
         mod = *link;
         info = mod->info;
-        p = info->sects;
-        for (r = 0; r < info->nsects; offset += sizeof(*p), r++, p++) {
-            if (p->type == 4 || p->type == 9) {
-                RelSect *s = (RelSect *)((char *)info->sects + offset);
-                unsigned int j;
-                Sym *syms = info->syms;
-                Rel *rl;
-                count = s->count;
-                rl = s->rels;
-                j = 0;
-                if (p->count != 0) {
-                    do {
-                        Sym *sym = &syms[rl->info >> 8];
-                        if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
-                            ret = (int)(info->strtab + sym->name);
-                            goto done;
-                        }
-                        rl++;
-                    } while (++j < count);
+        r = 0;
+        if (info->nsects > 0) {
+            int rela = 4; /* SHT_RELA */
+            int rel = 9; /* SHT_REL */
+            offset = 0;
+            p = info->sects;
+            do {
+                if (p->type == rela || p->type == rel) {
+                    unsigned int j = 0;
+                    if (p->count != 0) {
+                        RelSect *s = (RelSect *)((char *)info->sects + offset);
+                        Sym *syms = info->syms;
+                        Rel *rl;
+                        unsigned int count = s->count;
+                        rl = s->rels;
+                        do {
+                            Sym *sym = &syms[rl->info >> 8];
+                            if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
+                                ret = info->strtab + sym->name;
+                                goto done;
+                            }
+                            rl++;
+                        } while (++j < count);
+                    }
                 }
-            }
+                offset += sizeof(*p);
+                r++;
+                p++;
+            } while (r < info->nsects);
         }
         ret = 0;
     done:
@@ -68,4 +70,3 @@ static int func_0000AF78(int addr)
         isysGroupForExit(mod, 0);
     return ret;
 }
-#endif
