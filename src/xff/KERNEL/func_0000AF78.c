@@ -18,7 +18,7 @@ extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
-char *func_0000AF78(int addr)
+static char *func_0000AF78(int addr)
 {
     Module *mod = 0;
     char *ret = 0;
