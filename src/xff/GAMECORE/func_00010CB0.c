@@ -4,12 +4,10 @@
  * demo manager on request, fires each cut's finish callback once, and at a cut's end moves
  * to the next orient, flags the group's characters (9) and orient managers (29) as cut
  * finished and starts the next animation. When the orients run out it ends the animation
- * and keeps feeding the effect manager forever.
- * Parked at 4 diffs: the cut argument's lwc1 is scheduled before the first range test
- * instead of in its bc1t delay slot (the Original loads it after the compare, on both
- * paths). The &obj->anim spill slots match once the animation end goes through its own
- * pointer and the next cut passes animp. */
-#ifdef NONMATCHING
+ * and keeps feeding the effect manager forever. */
+/* ee-gcc truncates this literal to the original double 0x403D6D83D625AAE6. */
+#define DEMO_FRAME_RATE 29.427792915531336
+
 extern int *DldSysUndefSymbol;
 extern struct { char pad[0x1AC]; int demoSync; } gcGlobalVar;
 extern void *isysGetThisSubThread(void);
@@ -83,7 +81,7 @@ static inline void fireCut(DemoCutCallback *cb, float arg, int flag)
     }
 }
 
-void func_00010CB0(DemoCamObj *self)
+static void func_00010CB0(DemoCamObj *self)
 {
     DemoCamObj *obj;
     OrientInfo info;
@@ -96,7 +94,7 @@ void func_00010CB0(DemoCamObj *self)
     DemoRes *res;
     DemoRes *r;
     DemoRes *first;
-    float margin;
+    float rate;
     float cur;
     float t;
     float frames;
@@ -126,9 +124,9 @@ void func_00010CB0(DemoCamObj *self)
     animp = &obj->anim;
     for (;;) {
         if (gcGlobalVar.demoSync != 0)
-            addVIntrTime(&vt, cur * (1.0 / (obj->speed * 29.427792915531334)));
+            addVIntrTime(&vt, cur * (1.0 / (obj->speed * DEMO_FRAME_RATE)));
         forwarded = 0;
-        t = getVIntrDiffTime(&vt) * (obj->speed * 29.427792915531334);
+        t = getVIntrDiffTime(&vt) * (obj->speed * DEMO_FRAME_RATE);
         cur = end * 0.033333335f;
         if (obj->forward != 0 && IsForwardTime__DemoMan(obj->demo, cur)) {
             forwarded = 1;
@@ -138,10 +136,12 @@ void func_00010CB0(DemoCamObj *self)
         r = (DemoRes *)dldResolve(info.handle);
         res = r;
         cb = &res->cut;
-        arg = cb->arg;
         on = 1;
-        margin = arg * 30.0f;
-        if (t - start < zero || frames - margin < t - start)
+        rate = 30.0f;
+        /* Keep the callback argument load in the first range test's delay slot. */
+        __asm__("" : "+f"(rate));
+        arg = cb->arg;
+        if (t - start < zero || frames - arg * rate < t - start)
             fireCut(cb, arg, on);
         if (end <= t || forwarded) {
             cb = &r->cut;
@@ -175,7 +175,7 @@ void func_00010CB0(DemoCamObj *self)
                 isysGroupForExit(o, 0);
             start = end;
             if (forwarded) {
-                addVIntrTime(&vt, end * (1.0 / (obj->speed * 29.427792915531334)));
+                addVIntrTime(&vt, end * (1.0 / (obj->speed * DEMO_FRAME_RATE)));
                 t = end;
             }
             res = (DemoRes *)dldResolve(h);
@@ -190,4 +190,3 @@ void func_00010CB0(DemoCamObj *self)
         scrRun();
     }
 }
-#endif
