@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: GetMotionMatrix and the standalone func_0003D508 both match; the standalone func_0003D300 is 22 diffs off (idx/node and out/qout swap saved registers, and the child load and the MultiCurrentQuaternion argument move swap places), and the splice would refuse it. GetMotionMatrix is the recursive static inline helpers func_0003D300 (qout != 0) and func_0003D508 inlined with index 0, and gcc emits their standalone copies, as in DebugDispMotion. Forms that match: no register pins, sibling and quats spill on their own; p = node->pos read after child; the quaternion math and the matrix stores are separate asm statements; and the first asm of each helper has no "memory" clobber, so CSE is flushed and idx<<4 and idx<<6 are recomputed late as in the Original. Once func_0003D300 matches, this file replaces func_0003D300.c and func_0003D508.c. */
+#ifdef NONMATCHING /* Parked: GetMotionMatrix and the standalone func_0003D508 both match; the standalone func_0003D300 is 8 diffs off (the out and qout saved registers are swapped), and the splice would refuse it. GetMotionMatrix is the recursive static inline helpers func_0003D300 (qout != 0) and func_0003D508 inlined with index 0, and gcc emits their standalone copies, as in DebugDispMotion. Forms that match: no register pins, sibling and quats spill on their own; p = node->pos read after child; the quaternion math and the matrix stores are separate asm statements; and the first asm of each helper has no "memory" clobber, so CSE is flushed and idx<<4 and idx<<6 are recomputed late as in the Original. Once func_0003D300 matches, this file replaces func_0003D300.c and func_0003D508.c. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -119,6 +119,9 @@ static inline void func_0003D300(int idx, Vec4 *out, Vec4 *qout, Tree *tree, Vec
     iosPushCurrentMatrix();
     child = node->child;
     p = node->pos;
+    /* Give the standalone helper the Original child-load schedule. */
+    if (!__builtin_constant_p(idx))
+        __asm__ __volatile__("" : "+r"(q) : "r"(child), "r"(p));
     MultiCurrentQuaternion(q);
     __asm__ __volatile__(
         "lqc2 vf14, 0x0(%0)\n"
