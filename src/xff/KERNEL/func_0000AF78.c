@@ -19,13 +19,10 @@ extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
 #ifdef NONMATCHING
-/* Parked: 20 words differ. Control flow and frame match. A separate return
- * variable keeps the section counter a biv, and the type checks go through a
- * stepping pointer. mod is pinned to $20 (the Original's s4) with a barrier
- * after the info load; the section loop rereads mod->info, and the reloc count
- * is copied from &sects[r] before the inner loop (permuter). The Original still reduces
- * &info->sects[r] to a byte-offset giv plus a base copy (constants 4/9 in
- * s3/s2); this draft makes a second pointer biv instead. */
+/* Parked: 18 words differ. A stepping section pointer supplies the type
+ * and the initial count check. The relocation loop uses a section address
+ * computed from the table base and a byte offset, as in the Original.
+ * The section loop setup, register choices and count-check scheduling differ. */
 static int func_0000AF78(int addr)
 {
     unsigned int count;
@@ -37,22 +34,28 @@ static int func_0000AF78(int addr)
         ModInfo *info;
         int r;
         RelSect *p;
+        int offset = 0;
         mod = *link;
         info = mod->info;
-        __asm__ volatile("");
         p = info->sects;
-        for (r = 0; r < mod->info->nsects; r++, p++) {
+        for (r = 0; r < info->nsects; offset += sizeof(*p), r++, p++) {
             if (p->type == 4 || p->type == 9) {
-                RelSect *s = &mod->info->sects[r];
+                RelSect *s = (RelSect *)((char *)info->sects + offset);
                 unsigned int j;
-                Rel *rl = s->rels;
+                Sym *syms = info->syms;
+                Rel *rl;
                 count = s->count;
-                for (j = 0; j < count; j++, rl++) {
-                    Sym *sym = &info->syms[rl->info >> 8];
-                    if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
-                        ret = (int)(info->strtab + sym->name);
-                        goto done;
-                    }
+                rl = s->rels;
+                j = 0;
+                if (p->count != 0) {
+                    do {
+                        Sym *sym = &syms[rl->info >> 8];
+                        if (sym->shndx == 0 && info->shdrs[s->shdr].addr + rl->offset == addr) {
+                            ret = (int)(info->strtab + sym->name);
+                            goto done;
+                        }
+                        rl++;
+                    } while (++j < count);
                 }
             }
         }
