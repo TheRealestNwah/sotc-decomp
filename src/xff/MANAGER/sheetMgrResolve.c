@@ -1,5 +1,3 @@
-/* Parked: 2 diffs (with -fno-strict-aliasing). The unlink tests a local copy of next (then reloads s->next for the store; the head case writes through the local), and clears next before prev; that brings it from 82 to 2. Remaining: the Original loads t->entries into s0 in the iosGetTCount delay slot and copies it to s2 after the blez, with the fp = start copy in the blez delay slot; gcc schedules the fp copy before the blez. */
-#ifdef NONMATCHING
 extern void *DldSysUndefSymbol;
 extern int sheetFsLanguageCode;
 extern void *D_00139F14;
@@ -63,10 +61,11 @@ void sheetMgrResolve(int all)
             int unresolved = 0;
             Sheet *next = s->next;
             Table *t = s->table;
-            Entry *e = t->entries;
+            Entry *entries = t->entries;
             long start = iosGetTCount();
 
-            for (i = 0; i < t->count; i++, e++) {
+            for (i = 0; i < t->count; i++) {
+                Entry *e = &entries[i];
                 if (e->name != 0 && (e->lang == 0 || e->lang == sheetFsLanguageCode)) {
                     if (isysSearchSymbol(e, e->name) == 0) {
                         e->target = DldSysUndefSymbol;
@@ -135,4 +134,3 @@ void sheetMgrResolve(int all)
     if (all != 0)
         isysResolveAllProgramModule();
 }
-#endif
