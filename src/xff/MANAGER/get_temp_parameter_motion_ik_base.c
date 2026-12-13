@@ -1,9 +1,9 @@
-#include "manager/neck_turn.h"
+#include "motion_ik.h"
 
 extern void *DldSysUndefSymbol;
 extern void GAMEUTIL_convert_from_lw_to_game_coord(void *);
 
-typedef struct {
+struct IkWork {
     int unk00;
     unsigned int quats;
     unsigned int offsets;
@@ -14,7 +14,7 @@ typedef struct {
     } *base;
     int index;
     unsigned int *ref;
-} IkWork;
+};
 
 static inline char *resourceData(unsigned int *reference)
 {
@@ -56,7 +56,7 @@ static inline void quatMul(float *dst, float *a, float *b)
 void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
 {
     FVEC tmp;
-    IkWork *work = (IkWork *)ik->unk00;
+    IkWork *work = ik->work;
     char *params = resourceData(work->ref);
     register int idx asm("$5");
     unsigned int nodeOffset;

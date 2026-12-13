@@ -11,7 +11,6 @@ extern int GAMEUTIL_is_diff_nearly_equal_zero(float, float, float);
 extern int GAMEUTIL_is_between_value(int, float, float, float);
 extern void update_node_by_rotXYZ_motion_ik_base(IkInterest *, float *);
 extern FVEC YUnitVector;
-extern void get_temp_parameter_motion_ik_base(IkTemp *, IkInterest *);
 extern void GetOffsetPositionQuaternion(float *, float *, float *, IkTemp *);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
 extern void GAMEUTIL_get_yaw_pitch_by_direction(float *, float *, float *);
