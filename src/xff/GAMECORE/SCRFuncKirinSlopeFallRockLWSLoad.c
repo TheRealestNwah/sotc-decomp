@@ -55,6 +55,118 @@ static inline float distXZ(const float *a, const float *b)
     return d;
 }
 
+/* Rank eight cave positions by XZ distance and try the first three.
+   Only load rocks within 30 units of the layout position. */
+void SCRFuncKirinCaveFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
+{
+    float p[4] __attribute__((aligned(16)));
+    float c[4] __attribute__((aligned(16)));
+    float dist[8];
+    int rank[4];
+    char *fp = GetSCRCharaAIWorkPtr(obj);
+    Layout *lay = GetLayoutClass(obj);
+    char *s1 = resourceData(ref);
+    char *d;
+    int i, k, r, o;
+
+    if (*(int *)(fp + 0x41B0) < 7 && s1) {
+        d = resourceData((unsigned int *)(s1 + 4));
+        if (d) {
+            float spawnXZ[8][2] = {{90, 153}, {90, 167}, {83, 160}, {97, 160},
+                                 {103.5f, 147}, {76.5f, 147}, {76.5f, 172.5f}, {103.5f, 172.5f}};
+            float spawnY[2] = {47.5f, 51.0f};
+            float rotX[8] = {0, 0, 90, 90, -45, 45, -135, -135};
+            float rotYZ[2][2] = {{-90, 0}, {-60, -90}};
+            int req[16];
+            float scale[4] __attribute__((aligned(16)));
+            float quat[4] __attribute__((aligned(16)));
+            V4 pos2;
+            V4 pos;
+            i = 0;
+            copyQ(p, LPOS(lay));
+            GetStageCenter(c, LPOS(lay));
+            for (; i < 3; i++) {
+                p[i] -= c[i];
+                if (i != 1)
+                    p[i] = -p[i];
+            }
+            c[3] = 1.0f;
+            for (i = 0; i < 8; i++) {
+                c[0] = spawnXZ[i][0];
+                c[1] = spawnY[i / 4];
+                c[2] = spawnXZ[i][1];
+                dist[i] = distXZ(p, c);
+            }
+            func_00061D40(rank, 3, 8, dist);
+            {
+                register float x asm("$f1") = *(float *)(s1 + 0x30);
+                pos.v[0] = x;
+            }
+            pos.v[1] = *(float *)(s1 + 0x34);
+            pos.v[2] = *(float *)(s1 + 0x38);
+            pos.v[3] = 1.0f;
+            pos2 = pos;
+            scale[0] = -*(float *)(s1 + 0x18);
+            scale[1] = *(float *)(s1 + 0x1C);
+            scale[2] = -*(float *)(s1 + 0x20);
+            scale[3] = 1.0f;
+            GetQuaternionByDegEulerYXZ(quat, *(float *)(s1 + 0x24), -*(float *)(s1 + 0x28), *(float *)(s1 + 0x2C));
+            req[1] = (int)scale;
+            req[2] = (int)quat;
+            req[3] = (int)&pos2;
+            req[0] = 0;
+            req[8] = 0;
+            req[4] = *(int *)(s1 + 8);
+            req[5] = (int)resourceData((unsigned int *)(s1 + 0x3C));
+            *(float *)&req[6] = *(float *)(s1 + 0x40);
+            req[7] = *(int *)(s1 + 0x44);
+            req[11] = 1;
+            req[9] = 0;
+            req[10] = 0;
+            req[12] = *(int *)(s1 + 0x14);
+            req[0] = (int)ZeroPoint;
+            p[3] = 1.0f;
+            req[13] = 0;
+            req[14] = 0;
+            for (i = 0; i < 3;) {
+                r = rank[i];
+                p[0] = spawnXZ[r][0];
+                p[1] = spawnY[r / 4];
+                p[2] = spawnXZ[r][1];
+                k = 0;
+                GetStageCenter(c, LPOS(lay));
+                for (; k < 3; k++) {
+                    float *pk = &p[k];
+                    float v = c[k];
+                    float w = *pk;
+                    if (k != 1)
+                        v = -v;
+                    *pk = w + v;
+                    if (k != 1)
+                        *pk = -*pk;
+                }
+                copyQ(c, LPOS(lay));
+                if (distXZ(p, c) < 30.0f) {
+                    c[0] = rotX[r];
+                    c[1] = rotYZ[r / 4][0];
+                    c[2] = rotYZ[r / 4][1];
+                    c[3] = 1.0f;
+                    req[1] = (int)p;
+                    req[2] = (int)c;
+                    o = loadObj(d, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
+                    if (o) {
+                        isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
+                        (*(int *)(fp + 0x41B0))++;
+                    }
+                }
+                i++;
+                if (*(int *)(fp + 0x41B0) >= 6)
+                    i = 3;
+            }
+        }
+    }
+}
+
 /* Needs -fno-strict-aliasing (config/ee_cflags.json). The req[12] load comes before the req[0] = ZeroPoint store, as in the Original's store schedule. The non-round position literals carry extra digits because ee-gcc 2.96 converts the shortest decimal for these floats one ulp low. */
 /* Drops up to six falling rocks on the Kirin slope: ranks the five high spawn points by XZ distance from the layout
    position (relative to the stage center), then spawns the three nearest high points and their two low points each. */
