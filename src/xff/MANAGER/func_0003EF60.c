@@ -23,8 +23,6 @@ extern s128 ZeroVector;
 extern void *memset(void *, int, unsigned int);
 extern float func_0003F3F8(NeckLimit *l, float x, float y, float z);
 
-#ifdef NONMATCHING
-/* 9 diffs, same length (216 words): register allocation in the diff loop (a2/a1 vs a1/a0) and the s5/s1 increment order at the loop end. The done test is an absolute-difference compare, and the step test is written goal > cur. Reading the speed into a local before the func_0003F3F8 call saves two words (permuter). */
 static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, float dt)
 {
     float goal[4];
@@ -57,10 +55,11 @@ static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, f
         }
     }
     for (i = 0; i < 3; i++) {
+        float *dest = &diff[i];
         float d = goal[i] - st->cur.f[i];
         if (d < 0.0f)
             d = -d;
-        diff[i] = d;
+        *dest = d;
     }
     if (st->moving == 0) {
         for (i = 0; i < 3; i++) {
@@ -98,4 +97,3 @@ static void func_0003EF60(s128 *out, NeckState *st, float *in, NeckLimit *lim, f
             st->moving = 0;
     }
 }
-#endif
