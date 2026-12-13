@@ -1,7 +1,7 @@
 typedef int s128 __attribute__((mode(TI)));
 
 extern void *DldSysUndefSymbol;
-extern void func_0003EF60(s128 *, void *, s128 *, void *);
+extern void func_0003EF60(s128 *, void *, float *, void *, float);
 
 typedef struct {
     int unknown00;
@@ -24,7 +24,7 @@ static inline void *resourceModuleData(unsigned int *reference)
     return 0;
 }
 
-void doit_neck_turn(NeckTurn *neck, s128 *a, s128 *b, unsigned int *reference)
+void doit_neck_turn(NeckTurn *neck, s128 *a, s128 *b, unsigned int *reference, float dt)
 {
     s128 target[1];
     s128 out;
@@ -34,7 +34,7 @@ void doit_neck_turn(NeckTurn *neck, s128 *a, s128 *b, unsigned int *reference)
             target[0] = *b;
         else
             target[0] = *a;
-        func_0003EF60(&out, neck, target, resourceModuleData(reference));
+        func_0003EF60(&out, neck, (float *)target, resourceModuleData(reference), dt);
         neck->unknown20 = out;
         if (neck->unknown34 && neck->unknown00 == 0)
             neck->unknown30 = 0;
