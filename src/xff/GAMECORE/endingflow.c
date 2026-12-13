@@ -1,24 +1,15 @@
-#include "gamecore/bgm.h"
+#include "gamecore/endingflow.h"
 
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4;
-typedef struct {
-    int pending;
-    int release;
-    int releaseStarted;
-    BgmRequest *bgm;
-    struct {
-        int startTick;
-        int endTick;
-        int id;
-    } req;
-} AdpcmEntry;
 
 extern int D_0017A004;
 extern BgmRequest *D_0017A008;
+extern float D_0017A00C;
+extern AdpcmReq *D_0017A010;
 extern int endingFlag;
 extern int endingFlowShamanStat;
 extern int endingReady;
-extern AdpcmEntry B_00183E10[];
+extern AdpcmEntry B_00183E10[3];
 extern int B_00183E64;
 extern const char RO_0017CAB0[];
 extern const char RO_0017CAB8[];
@@ -26,15 +17,20 @@ extern const char RO_0017CAE0[];
 extern const Vec4 RO_0017CAF0;
 extern int AdpcmSeq_ED_PLAY1_SKIP, AdpcmSeq_ED_PLAY1_WIND, AdpcmSeq_ED_PLAY2_IZUMI, AdpcmSeq_ED_PLAY2_SKIP;
 extern char rootPtn[];
-extern struct { char pad[0x178]; float time; } gcGlobalVar;
-extern void func_00012A40(void);
-extern void func_00013B20(AdpcmEntry *);
-extern void func_00013BA8(void);
+extern struct {
+    char pad0[0x178];
+    float time;
+    char pad17C[4];
+    float dt;
+    char pad184[0x2B0 - 0x184];
+    char player[1];
+} gcGlobalVar;
+extern int *ScriptCtrlDef_SCRPlayerNoWeaponchange;
 
-extern int isysGetThisSubThread(void);
-extern void scrInit(int);
+extern void *isysGetThisSubThread(void);
+extern void scrInit(void *);
 extern void scrRun(void);
-extern int _gcCreateChildScriptObj(void *, void *, void *, int, int, int, const char *, int);
+extern void *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, const char *, void *);
 extern void gcCreateScriptObj(void *, void *, void *, int, int, int, const char *);
 extern void PauseStageBoundaryManager(int);
 extern void SetStageManagerAreaPreload(int);
@@ -53,7 +49,6 @@ extern void setNowLoadingMessageDisplayFlag(int);
 extern void fadeIn(float, int, int);
 extern void fadeOut(int, int, float);
 extern void setPlayerStatusDisableFadeCompareSwitch(int);
-extern void setDefaultFsEffect(void);
 extern void PlayerSprStatusBegin(void);
 extern void PlayerSprStatusEnd(void);
 extern void setSelectWeapon(int);
@@ -65,7 +60,90 @@ extern void iosInverseMatrix(Vec4 *, Vec4 *);
 extern void iosApplyRotMatrix(Vec4 *, Vec4 *, Vec4 *);
 extern void iosGetStabXZVector(Vec4 *, Vec4 *);
 extern void adpcmSetPan(int, float);
-extern void isysRequestDeleteObj(int);
+extern void isysRequestDeleteObj(void *);
+
+extern void setDefaultFsEffect(void);
+extern void *memset(void *, int, unsigned int);
+extern void addPlayerHp(float);
+extern float getPlayerMaxHp(void);
+extern float getPlayerHp(void);
+extern void setPlayerHp(float);
+extern void *SCRGetFirstObj(void *);
+extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
+
+static void func_00013AF0(int, int, int, int, AdpcmEntry *);
+static void func_00013B20(AdpcmEntry *);
+static void func_00013BA8(void);
+
+static inline AdpcmEntry *startEntry(AdpcmReq *req)
+{
+    AdpcmEntry *e;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        if (B_00183E10[i].bgm == 0)
+            goto found;
+    }
+    return 0;
+found:
+    e = &B_00183E10[i];
+    e->req = *req;
+    /* bgmStandby takes the callback and its context as EE words. */
+    if ((e->bgm = bgmStandby(e->req.id, 0, (int)func_00013AF0, (int)e)) != 0)
+        e->pending = 1;
+    return e;
+}
+
+/* Play queued entries until tick -2, then release any remaining tracks. */
+static void func_00012A40(void)
+{
+    AdpcmEntry *e;
+    int i;
+    int t;
+    int n;
+
+    scrInit(isysGetThisSubThread());
+    memset(B_00183E10, 0, sizeof(B_00183E10));
+    D_0017A010 = 0;
+    B_00183E64 = 0;
+    D_0017A00C = 0.0f;
+    while (B_00183E64 != -2) {
+        t = B_00183E64;
+        n = 0;
+        for (i = 0; i < 3; i++) {
+            e = &B_00183E10[i];
+            if (e->bgm == 0)
+                continue;
+            if (e->pending != 0) {
+                n++;
+                if (t >= e->req.startTick) {
+                    bgmPlay(e->bgm, 100.0f);
+                    e->pending = 0;
+                    if (D_0017A010 != 0)
+                        D_0017A010++;
+                }
+            } else if ((e->req.endTick < t || e->release != 0) && e->releaseStarted == 0) {
+                e->releaseStarted = 1;
+                gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+            }
+        }
+        if (D_0017A010 != 0 && n == 0 && D_0017A010->id != 0)
+            startEntry(D_0017A010);
+        if (D_0017A00C != 0.0f) {
+            addPlayerHp(gcGlobalVar.dt * D_0017A00C);
+            if (getPlayerMaxHp() == getPlayerHp())
+                D_0017A00C = 0.0f;
+        }
+        scrRun();
+    }
+    for (i = 0; i < 3; i++) {
+        e = &B_00183E10[i];
+        if (e->bgm != 0 && e->releaseStarted == 0) {
+            e->releaseStarted = 1;
+            gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+        }
+    }
+}
 
 static inline void releaseLongEntries(void)
 {
@@ -89,8 +167,8 @@ void st_endingflow(void)
     Vec4 cam;
     Vec4 mtx[4];
     Vec4 out;
-    int child;
-    int th;
+    void *child;
+    void *th;
     int stage;
     BgmRequest *bgm;
     int mode;
@@ -273,4 +351,94 @@ void st_endingflow(void)
     PauseStageBoundaryManager(0);
     gameModeCls(1);
     B_00183E64 = -2;
+}
+
+void endingflowStartAdpcmSeq(AdpcmReq *req)
+{
+    D_0017A010 = req;
+    B_00183E64 = -1;
+    while (startEntry(D_0017A010) == 0)
+        scrRun();
+}
+
+void endingflowTickAdpcmSeq(int tick)
+{
+    B_00183E64 = tick;
+}
+
+void endingflowEndAdpcmSeq(int flag)
+{
+    AdpcmEntry *e;
+    int i;
+
+    D_0017A010 = 0;
+    D_0017A008 = 0;
+    if (flag != 0) {
+        e = B_00183E10;
+        for (i = 0; i < 3; i++, e++) {
+            if (e->bgm != 0 && e->releaseStarted == 0) {
+                e->releaseStarted = 1;
+                gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+            }
+        }
+        if (D_0017A004 != 0) {
+            while ((D_0017A008 = bgmStandby(D_0017A004, 0, 0, 0)) == 0)
+                scrRun();
+        }
+    }
+    D_0017A004 = 0;
+}
+
+void endingflowDemoEnd(void)
+{
+    endingFlag |= 1;
+}
+
+void *endingflow_create_adpcm_tick_proc(void *parent)
+{
+    return _gcCreateChildScriptObj(func_00012A40, 0, rootPtn, 0x4000, 0, 4, RO_0017CAB8, parent);
+}
+
+void endingflowDecPlayerHpPersent(float ratio)
+{
+    setPlayerHp(getPlayerHp() * ratio);
+}
+
+void endingflowSetTimePlayerHpMax(float time)
+{
+    float max = getPlayerMaxHp();
+    float diff = max - getPlayerHp();
+
+    D_0017A00C = diff / time;
+}
+
+static void func_00013AF0(int a0, int a1, int a2, int a3, AdpcmEntry *e)
+{
+    if (e->req.endTick < 99999)
+        e->release++;
+}
+
+static void func_00013B20(AdpcmEntry *e)
+{
+    int handle;
+    float fade = 2.0f;
+
+    if (e->req.endTick > 99998)
+        fade = 0.8f;
+    bgmStop(e->bgm, &handle, fade);
+    while (!bgmStopChk(handle))
+        scrRun();
+    memset(e, 0, sizeof(*e));
+}
+
+static void func_00013BA8(void)
+{
+    scrInit(isysGetThisSubThread());
+    for (;;) {
+        void *o = SCRGetFirstObj(gcGlobalVar.player);
+
+        if (o != 0)
+            CharaCtrlSetOutsideScriptCtrlStatus(o, ScriptCtrlDef_SCRPlayerNoWeaponchange[1]);
+        scrRun();
+    }
 }
