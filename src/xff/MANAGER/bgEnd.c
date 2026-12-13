@@ -1,5 +1,3 @@
-/* 19 diffs, same size. Ends the background layer: builds a texture descriptor (log2 of the draw size, FBP/TBP), copies it, draws the frame buffer back as a textured sprite, then clears the screen with a black sprite. The 0x40-byte object at sp+0x40 holds the descriptor first and the four colour/rect vectors later, so it is modelled as a union (this gcc never reuses stack slots). Remaining: register choice in the uv build and copy (v1/a1 vs v0/v1), the order of the -w/-h halves in the clear rect, and the 0x80 constant set before a0 = 1 for iosDlPushLayer. */
-#ifdef NONMATCHING
 typedef struct {
     int psm;
     int fbp;
@@ -51,6 +49,7 @@ static inline int bgLog2(int n)
 void bgEnd(void)
 {
     BgTex t;
+    /* The texture descriptor and the four sprite vectors share one stack slot. */
     union {
         BgTex tex;
         struct {
@@ -62,7 +61,10 @@ void bgEnd(void)
     } u;
     BgVec uv;
     BgVec rect;
+    register int height __asm__("$2");
+    register int hx __asm__("$3");
     int hy;
+    int alpha;
     int w = getDrawScreenWidth();
     int h = getDrawScreenHeight();
 
@@ -83,7 +85,9 @@ void bgEnd(void)
     t = u.tex;
     u.v.color = (BgVec){ { 0x80, 0x80, 0x80, 0x80 } };
     memset(&u.v.c2, 0, 16);
-    u.v.c2.v[3] = 0x80;
+    alpha = 0x80;
+    __asm__("" : "+r"(alpha));
+    u.v.c2.v[3] = alpha;
     iosDlPushLayer(1);
     gsRegBegin();
     gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
@@ -91,7 +95,8 @@ void bgEnd(void)
     rect.v[0] = FBOfs[0];
     rect.v[1] = FBOfs[1];
     rect.v[2] = t.w << 4;
-    rect.v[3] = t.h << 4;
+    height = t.h;
+    rect.v[3] = height << 4;
     uv = rect;
     rect = (BgVec){ { FBOfs[0] - t.w2 * 8, FBOfs[1] - t.h2 * 8, t.w2 << 4, t.h2 << 4 } };
     gsReg(0x4C, (unsigned long)t.fbp2 | ((unsigned long)((t.w2 >> 6) & 0x3F) << 16)
@@ -105,8 +110,9 @@ void bgEnd(void)
     gsRegEnd();
     iosSetRootDC();
     gsRegBegin();
+    hx = -w / 2;
     hy = -h / 2;
-    u.v.r.v[0] = (-w / 2) << 4;
+    u.v.r.v[0] = hx << 4;
     u.v.r.v[1] = hy << 4;
     u.v.r.v[2] = w << 4;
     u.v.r.v[3] = h << 4;
@@ -118,4 +124,3 @@ void bgEnd(void)
     gsRegEnd();
     iosDlPopLayer();
 }
-#endif
