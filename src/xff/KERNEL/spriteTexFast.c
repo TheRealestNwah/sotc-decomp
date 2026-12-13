@@ -21,32 +21,36 @@ static __inline__ void GSREG(long reg, long data)
 #define RGBAQ(c) ((long)(c)[0] | ((long)(c)[1] << 8) | ((long)(c)[2] << 16) | ((long)(c)[3] << 24) | ((long)0x3F800000 << 32))
 #define XYZ(x, y, z) (((x) + 0x8000) | ((u64)((y) + 0x8000) << 16) | ((u64)(z) << 32))
 #define SCISSOR(x0, x1, y0, y1) ((u64)(x0) | ((u64)(x1) << 16) | ((u64)(y0) << 32) | ((u64)(y1) << 48))
-#define UV(u, v) (((u) + 8) | (((v) + 8) << 16))
+#define UV(u, v) (((u) + 8) | ((u64)((v) + 8) << 16))
 
-/* Parked: register allocation and frame size differ (0x30 with s0-s4 in the original). */
+/* Parked: 30 words differ in register allocation and loop setup. */
 #ifdef NONMATCHING
-void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe)
+typedef union {
+    struct { int u, v, w, h; } rect;
+    long words[2];
+} SpriteUV;
+
+void spriteTexFast(int x, int y, int w, int h, u32 z, SpriteUV *uv, int *rgba, int abe)
 {
-    int pw, ph, n, i, r, bw;
+    int pw, ph, n, i, partialStrip, stripWidth;
 
-    bw = 64;
-
-    if (D_00040BF8 == 0 || (pw = w >> 4, r = (pw % bw) != 0, ph = h >> 4, pw <= bw)) {
+    if (D_00040BF8 == 0 ||
+        (stripWidth = 64, pw = w >> 4, ph = h >> 4, partialStrip = (pw % stripWidth) != 0, pw <= stripWidth)) {
         GSREG(0, (abe << 6) | 0x116);
         GSREG(1, RGBAQ(rgba));
-        GSREG(3, UV(uv[0], uv[1]));
+        GSREG(3, UV(uv->rect.u, uv->rect.v));
         GSREG(4, XYZ(x, y, z));
-        GSREG(3, UV(uv[0] + uv[2], uv[1] + uv[3]));
+        GSREG(3, UV(uv->rect.u + uv->rect.w, uv->rect.v + uv->rect.h));
         GSREG(4, XYZ(x + w, y + h, z));
     } else {
         GSREG(1, RGBAQ(rgba));
         GSREG(0, (abe << 6) | 0x116);
-        n = (w >> 10) + r;
+        n = (w >> 10) + partialStrip;
         for (i = 0; i < n; i++) {
-            GSREG(0x40, SCISSOR(i * 64, (i + 1) * 64 - 1, 0, ph - 1));
-            GSREG(3, UV(uv[0], uv[1]));
+            GSREG(0x40, SCISSOR(i * stripWidth, (i + 1) * stripWidth - 1, 0, ph - 1));
+            GSREG(3, UV(uv->rect.u, uv->rect.v));
             GSREG(4, XYZ(x, y, z));
-            GSREG(3, UV(uv[0] + uv[2], uv[1] + uv[3]));
+            GSREG(3, UV(uv->rect.u + uv->rect.w, uv->rect.v + uv->rect.h));
             GSREG(4, XYZ(x + w, y + h, z));
         }
         GSREG(0x40, SCISSOR(0, pw - 1, 0, ph - 1));
