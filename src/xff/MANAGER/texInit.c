@@ -1,3 +1,5 @@
+#include "manager/vram.h"
+
 typedef struct Node { int used; int a; struct Node *prev; struct Node *next; } Node;
 extern Node *D_00136274;
 extern float D_00136270;
@@ -10,7 +12,6 @@ extern char rootPtn[];
 extern void isysInitGroup(void *);
 extern void *iosMallocAlign(void *, int, int);
 extern void *iosgluGetCameraContext(void);
-extern void vramReset(void);
 
 /* Union access (alias set 0) keeps the next-link load after the stores. */
 typedef union TexWorkUV {

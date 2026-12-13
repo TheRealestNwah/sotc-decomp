@@ -1,3 +1,5 @@
+#include "manager/vram.h"
+
 typedef struct Node { int used; int a; struct Node *prev; struct Node *next; } Node;
 extern Node *D_00136274;
 extern float D_00136270;
@@ -5,7 +7,6 @@ extern void **B_00148A04;
 extern void **B_00148A08;
 extern int B_00148A0C;
 extern void *iosgluGetCameraContext(void);
-extern void vramReset(void);
 extern void func_0002EC18(void *, float);
 
 void texReset(int enabled, float scale)
