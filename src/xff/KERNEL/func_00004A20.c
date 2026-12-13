@@ -1,7 +1,7 @@
 #ifdef NONMATCHING
-/* Parked at 17 differing words across 0x210 bytes, including the tail
- * labeled func_00004BF8. The allocation call setup and the registers
- * holding the client pointer and connection ID still differ. */
+/* Parked at 8 differing words across 0x210 bytes, including the tail
+ * labeled func_00004BF8. Only the field addresses and slot offset
+ * around iosMallocAlign still differ. */
 typedef struct {
     int cid;
     unsigned int *buf;
@@ -35,7 +35,7 @@ static int func_00004A20(const char *host)
     unsigned int k;
     InetParam *param;
     char *nm;
-    int cid;
+    register int cid __asm__("$17");
     int i;
     char name[0x100];
     InetParam p;
@@ -74,9 +74,9 @@ found:
         }
     }
 
-    sceSifMInitRpc(0);
     /* Keep the field bases and the slot's word offset separate. */
     base = B_000508B0;
+    sceSifMInitRpc(0);
     __asm__("" : "+r"(base));
     client = base->client;
     buf = &base->buf;
