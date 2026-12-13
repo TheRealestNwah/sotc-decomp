@@ -1,48 +1,275 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef struct Ptn Ptn;
-typedef struct {
-    char pad0[0x10];
-    s128 dir;
-    int a;
-    int b;
-    int *obj;
-    int f2C;
-    int f30;
-    int f34;
-    int f38;
-    int f3C;
-    int f40;
-    float f44;
-    char pad48[8];
-} OrientWork;
-extern Ptn rootPtn;
-extern void func_00010CB0();
-extern void func_00011448();
-extern unsigned char RO_0017CA08[];
-extern int *_gcCreateChildScriptObj(void *, void *, Ptn *, int, int, int, void *, void *);
-extern void *iosMallocAlign(int, int, int);
-extern void isysInitGroup(void *);
-extern void SetScriptObjDeleteCallBackFunc(void *, void *, void *);
-extern void setScriptObjArgument(void *, void *);
+/* Keep the caption functions in their own translation unit. The camera code
+ * calls DisplayCaptionTableChild by name and uses -fno-strict-aliasing. */
+#include "gamecore/demo_camera.h"
 
-OrientWork *PlayDemoCameraOrient(int a, int b, s128 *dir, void *parent, int e, float f)
+extern s128 ZeroPoint;
+extern CamFinBase D_00179FB0;
+extern int D_00179FA0;
+extern int D_00179FE0;
+extern char *iosgluGetCameraContext(void);
+extern char InitialGeometryPointer[];
+extern int GetMotionResourceFrames(void *);
+extern int end_camera_lws_animation(int);
+extern void fsEffectManagerSetDemoParam(void *);
+extern int boot_camera_lws_animation(void *, void *, int, int, int, float);
+extern void *isysGetThisSubThread(void);
+extern unsigned int *SetDemoMotionOrientInfo(void *, int, void *);
+extern unsigned int *GetDemoOrientNext(void *);
+extern void setVIntrBaseTime(void *);
+extern float getVIntrDiffTime(void *);
+extern void addVIntrTime(void *, float);
+extern int IsForwardTime__DemoMan(int, float);
+extern void ForwardTime__DemoMan(int, float);
+extern void **isysGroupForFirst(void *, int);
+extern void **isysGroupForNext(void **, int);
+extern void isysGroupForExit(void *, int);
+extern void SetCharacterObjDemoCutFinishFlag(void *, int);
+extern void SetLwoDemoOrientManagerObjCutFinishFlag(void *, int);
+extern unsigned char RO_0017CA08[];
+extern void isysInitGroup(void *);
+extern void setScriptObjArgument(void *, void *);
+extern void isysRequestDeleteObj(void *);
+extern unsigned char D_00179FE4[];
+extern void isysDeleteGroupAllObj(void *);
+
+static void func_00011448(void *, int *);
+
+void st_camfinalizer(void)
 {
-    int *obj = _gcCreateChildScriptObj(func_00010CB0, 0, &rootPtn, 0x1800, 0x50, 1, RO_0017CA08, parent);
-    OrientWork *w = iosMallocAlign(*obj, 0x50, 0x10);
+    char *a;
+    char *b;
+
+    *(CamFinBase *)((char *)&gcGlobalVar + 0x340) = D_00179FB0;
+    *(s128 *)((char *)&gcGlobalVar + 0x370) = ZeroPoint;
+    D_00179FA0 = 0;
+    while (1) {
+        *(s128 *)((char *)&gcGlobalVar + 0x350) = *(s128 *)((char *)&gcGlobalVar + 0x340);
+        if (D_00179FE0 == 0) {
+            a = iosgluGetCameraContext();
+            b = iosgluGetCameraContext();
+            *(s128 *)((char *)&gcGlobalVar + 0x340) = *(s128 *)(a + 0x140);
+            *(s128 *)((char *)&gcGlobalVar + 0x360) = *(s128 *)(b + 0x150);
+        }
+        *(s128 *)((char *)&gcGlobalVar + 0x370) = *(s128 *)(iosgluGetCameraContext() + 0x140);
+        scrRun();
+    }
+}
+
+static int func_00010A88(int *anim, DemoCameraRes *res, char *obj, void *caption)
+{
+    float *pos = (float *)(obj + 0x10);
+    char *lws = dldResolve(&res->lws);
+    int frames = GetMotionResourceFrames(lws + 4);
+    int i;
+    DemoCallback *cb;
+
+    ((Vec3U *)(lws + 0xBC))->f[0] = pos[0];
+    ((Vec3U *)(lws + 0xBC))->f[1] = pos[1];
+    ((Vec3U *)(lws + 0xBC))->f[2] = pos[2];
+    if (*anim >= 0) {
+        end_camera_lws_animation(*anim);
+        *anim = -1;
+    }
+    if (dldResolve(&res->caption) != 0)
+        DisplayCaptionTableChild((int)&res->caption, (int)caption, 2);
+    fsEffectManagerSetDemoParam(dldResolve(&res->effect));
+    *anim = boot_camera_lws_animation(lws, InitialGeometryPointer, 0, 0, 0, 0.0f);
+    cb = res->callbacks;
+    for (i = 1; i != -1; i--, cb++) {
+        if (cb->func != 0)
+            cb->func(cb->arg);
+    }
+    return frames;
+}
+
+/* Demo-camera script thread started by PlayDemoCameraOrient: resolves the first orient
+ * resource, starts its LWS animation through func_00010A88 and then, every frame, advances
+ * the camera time from the VInt clock (scaled by the object's speed), fast-forwards the
+ * demo manager on request, fires each cut's finish callback once, and at a cut's end moves
+ * to the next orient, flags the group's characters (9) and orient managers (29) as cut
+ * finished and starts the next animation. When the orients run out it ends the animation
+ * and keeps feeding the effect manager forever. */
+/* ee-gcc truncates this literal to the original double 0x403D6D83D625AAE6. */
+#define DEMO_FRAME_RATE 29.427792915531336
+
+static inline void fireCut(DemoCutCallback *cb, float arg, int flag)
+{
+    void (*f)(float) = cb->func;
+    if (cb->done == 0 && f != 0) {
+        f(arg);
+        cb->done = flag;
+    }
+}
+
+static void func_00010CB0(DemoCamObj *self)
+{
+    DemoCamObj *obj;
+    OrientInfo info;
+    struct { int a, b, c, d; } vt;
+    void *thread;
+    int *anim;
+    int *animp;
+    unsigned int *h;
+    unsigned int *h0;
+    DemoCameraRes *res;
+    DemoCameraRes *r;
+    DemoCameraRes *first;
+    float rate;
+    float cur;
+    float t;
+    float frames;
+    float end;
+    float start;
+    float zero;
+    int forwarded;
+    void **it;
+    unsigned char *o;
+    DemoCutCallback *cb;
+    float arg;
+    int on;
+
+    thread = isysGetThisSubThread();
+    cur = 0.0f;
+    h0 = SetDemoMotionOrientInfo(&info, self->f24, &self->dir);
+    setVIntrBaseTime(&vt);
+    if (h0 == 0)
+        return;
+    first = (DemoCameraRes *)dldResolve(h0);
+    first->cut.done = 0;
+    obj = self;
+    frames = func_00010A88(&obj->anim, first, (char *)obj, thread);
+    obj->cut = 0;
+    start = zero = 0.0f;
+    end = frames + start;
+    animp = &obj->anim;
+    for (;;) {
+        if (gcGlobalVar.demoSync != 0)
+            addVIntrTime(&vt, cur * (1.0 / (obj->speed * DEMO_FRAME_RATE)));
+        forwarded = 0;
+        t = getVIntrDiffTime(&vt) * (obj->speed * DEMO_FRAME_RATE);
+        cur = end * 0.033333335f;
+        if (obj->forward != 0 && IsForwardTime__DemoMan(obj->demo, cur)) {
+            forwarded = 1;
+            ForwardTime__DemoMan(obj->demo, cur);
+            obj->forward = 0;
+        }
+        r = (DemoCameraRes *)dldResolve(info.handle);
+        res = r;
+        cb = &res->cut;
+        on = 1;
+        rate = 30.0f;
+        /* Keep the callback argument load in the first range test's delay slot. */
+        __asm__("" : "+f"(rate));
+        arg = cb->arg;
+        if (t - start < zero || frames - arg * rate < t - start)
+            fireCut(cb, arg, on);
+        if (end <= t || forwarded) {
+            cb = &r->cut;
+            fireCut(cb, cb->arg, 1);
+            h = GetDemoOrientNext(&info);
+            if (h == 0) {
+                {
+                    int *ap = &obj->anim;
+                    end_camera_lws_animation(*ap);
+                    *ap = -1;
+                }
+                obj->finished = 1;
+                for (;;) {
+                    fsEffectManagerSetDemoParam(dldResolve(&r->effect));
+                    scrRun();
+                }
+            }
+            o = 0;
+            for (it = isysGroupForFirst(obj, 0); it != 0; it = isysGroupForNext(it, 0)) {
+                o = *it;
+                switch (o[8]) {
+                case 9:
+                    SetCharacterObjDemoCutFinishFlag(o, 1);
+                    break;
+                case 29:
+                    SetLwoDemoOrientManagerObjCutFinishFlag(o, 1);
+                    break;
+                }
+            }
+            if (o != 0)
+                isysGroupForExit(o, 0);
+            start = end;
+            if (forwarded) {
+                addVIntrTime(&vt, end * (1.0 / (obj->speed * DEMO_FRAME_RATE)));
+                t = end;
+            }
+            res = (DemoCameraRes *)dldResolve(h);
+            res->cut.done = 0;
+            frames = func_00010A88(animp, res, (char *)obj, thread);
+            obj->cut++;
+            end += frames;
+        }
+        fsEffectManagerSetDemoParam(dldResolve(&res->effect));
+        cur = t;
+        obj->time = cur;
+        scrRun();
+    }
+}
+
+DemoCamObj *PlayDemoCameraOrient(int a, int b, s128 *dir, void *parent, int e, float f)
+{
+    int *obj = _gcCreateChildScriptObj(func_00010CB0, 0, &rootPtn, 0x1800, 0x50, 1, RO_0017CA08, (int)parent);
+    DemoCamObj *w = iosMallocAlign((void *)*obj, sizeof(DemoCamObj), 0x10);
 
     w->obj = obj;
     w->dir = *dir;
-    w->a = a;
-    w->b = b;
+    w->f20 = a;
+    w->f24 = b;
     isysInitGroup(w);
     SetScriptObjDeleteCallBackFunc(obj, func_00011448, w);
     setScriptObjArgument(obj, w);
-    w->f2C = -1;
-    w->f34 = e;
-    w->f40 = -1;
-    w->f44 = f;
-    w->f30 = 0;
-    w->f38 = 0;
-    w->f3C = 0;
+    w->anim = -1;
+    w->demo = e;
+    w->cut = -1;
+    w->speed = f;
+    w->forward = 0;
+    w->finished = 0;
+    w->time = 0;
     return w;
+}
+
+void FinishDemoCameraOrient(DemoCamObj *d)
+{
+    void *last = 0;
+    void **e;
+    for (e = isysGroupForFirst(d, 0); e != 0; e = isysGroupForNext(e, 0))
+        last = *e;
+    if (last != 0)
+        isysGroupForExit(last, 0);
+    isysRequestDeleteObj(d->obj);
+}
+
+void SkipCutDemoCameraOrient(DemoCamObj *obj)
+{
+    obj->forward = 1;
+}
+
+int CheckDemoCameraOrientFinished(DemoCamObj *obj)
+{
+    return obj->finished;
+}
+
+void *getDemoEnableFlag(void)
+{
+    return D_00179FE4;
+}
+
+static void func_00011448(void *unused, int *w)
+{
+    int anim;
+    int *p;
+
+    w[13] = 0;
+    anim = w[11];
+    p = &w[11];
+    if (anim >= 0) {
+        end_camera_lws_animation(w[11]);
+        *p = -1;
+    }
+    isysDeleteGroupAllObj(w);
 }
