@@ -1,3 +1,5 @@
+#include "gamecore/mc_boot.h"
+
 typedef struct { char c[8]; int *result; char pad[4]; } SpriteParam;
 
 typedef struct {
@@ -12,14 +14,9 @@ typedef struct {
 
 typedef struct { char pad[0x170]; float speed; } GcGlobal;
 
-extern int D_0017A97C;
-extern int D_0017A980;
-extern int D_0017A984;
 extern int D_0017A98C;
 extern unsigned char *D_0017A990;
 extern SpriteMenu *D_0017A994;
-extern int B_0018A4D8;
-extern int B_0018A4DC;
 extern int mcMainNeedCluster;
 extern GcGlobal gcGlobalVar;
 extern unsigned char *isysGetThisSubThread(void);
