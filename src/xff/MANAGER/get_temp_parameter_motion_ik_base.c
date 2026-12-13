@@ -1,8 +1,20 @@
-#ifdef NONMATCHING /* 15 diffs with -fno-strict-aliasing (an empty asm after the else-branch out copy saves 3; sweep): word count matches (141); idx/idx*64 temps land in a2/a1 instead of a1/a2, else-branch v1 load order; explicit lw asm adds a nop (worse) */
-typedef int s128 __attribute__((mode(TI)));
+#include "manager/neck_turn.h"
 
-extern int DldSysUndefSymbol;
+extern void *DldSysUndefSymbol;
 extern void GAMEUTIL_convert_from_lw_to_game_coord(void *);
+
+typedef struct {
+    int unk00;
+    unsigned int quats;
+    unsigned int offsets;
+    unsigned int rotations;
+    struct {
+        int pad[2];
+        unsigned int nodes;
+    } *base;
+    int index;
+    unsigned int *ref;
+} IkWork;
 
 static inline char *resourceData(unsigned int *reference)
 {
@@ -14,7 +26,7 @@ static inline char *resourceData(unsigned int *reference)
         module = *(char **)((char *)reference - offset);
     else
         module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
+    if (module && module != DldSysUndefSymbol) {
         int index = (encoded >> 18) & 0xFFF;
         char *definition = *(char **)(module + 8);
         char *data = *(char **)(module + 0x10);
@@ -41,54 +53,66 @@ static inline void quatMul(float *dst, float *a, float *b)
                          : : "r"(a), "r"(b), "r"(dst) : "memory");
 }
 
-void get_temp_parameter_motion_ik_base(float *out, int **ctx)
+void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
 {
-    float tmp[4];
-    int *a3 = *ctx;
-    char *s1 = resourceData(*(unsigned int **)((char *)a3 + 0x18));
-    int idx;
-    int a2;
-    char *v1;
+    FVEC tmp;
+    IkWork *work = (IkWork *)ik->unk00;
+    char *params = resourceData(work->ref);
+    register int idx asm("$5");
+    unsigned int nodeOffset;
+    float *pos;
+    register float w asm("$f3");
+    register unsigned int offsets asm("$3");
 
-    if (*(int *)(s1 + 0x10) == 0) {
-        idx = *(int *)((char *)a3 + 0x14);
+    if (*(int *)(params + 0x10) == 0) {
+        idx = work->index;
         __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                              "vsubw.x vf5, vf0, vf0w\n"
                              "vmulx.xyz vf11, vf11, vf5x\n"
                              "sqc2 vf11, 0x0(%1)\n"
-                             : : "r"(idx * 16 + *(int *)((char *)a3 + 4)), "r"(tmp) : "memory");
-        quatMul(out, (float *)(idx * 16 + *(int *)((char *)a3 + 0xC)), tmp);
-        a2 = idx * 64;
-        quatMul(out, out, (float *)(a2 + *(int *)(*(int *)((char *)a3 + 0x10) + 8) + 0x20));
-        v1 = *(char **)((char *)a3 + 8);
+                             : : "r"(idx * 16u + work->quats), "r"(tmp) : "memory");
+        quatMul(out->q, (float *)(idx * 16u + work->rotations), tmp);
+        /* Keep the index live through the node offset calculation. */
+        nodeOffset = idx * 64u;
+        __asm__("" : "+r"(nodeOffset) : "r"(idx));
+        quatMul(out->q, out->q, (float *)(nodeOffset + work->base->nodes + 0x20));
+        offsets = work->offsets;
     } else {
-        idx = *(int *)((char *)a3 + 0x14);
-        *(s128 *)out = *(s128 *)(idx * 16 + *(int *)((char *)a3 + 0xC));
-        __asm__ volatile("");
-        a2 = idx * 64;
-        v1 = *(char **)((char *)a3 + 8);
+        register unsigned int base asm("$4");
+
+        base = work->rotations;
+        idx = work->index;
+        nodeOffset = idx * 64u;
+        __asm__("" : "+r"(nodeOffset) : "r"(idx));
+        *(s128 *)out->q = *(s128 *)(idx * 16u + base);
+
+        offsets = work->offsets;
     }
-    *(s128 *)(out + 4) = *(s128 *)(a2 + v1 + 0x30);
-    out[8] = *(float *)(s1 + 0x18);
-    out[9] = *(float *)(s1 + 0x1C);
-    out[10] = *(float *)(s1 + 0x20);
-    out[11] = 1.0f;
-    out[12] = *(float *)(s1 + 0x24);
-    out[13] = *(float *)(s1 + 0x28);
-    out[14] = *(float *)(s1 + 0x2C);
-    out[15] = 0;
-    out[16] = *(float *)(s1 + 0x30);
-    out[17] = *(float *)(s1 + 0x34);
-    out[18] = *(float *)(s1 + 0x38);
-    out[19] = 0;
-    GAMEUTIL_convert_from_lw_to_game_coord(out + 8);
-    GAMEUTIL_convert_from_lw_to_game_coord(out + 12);
-    GAMEUTIL_convert_from_lw_to_game_coord(out + 16);
-    out[20] = *(float *)(s1 + 0x60) * 0.017453293f;
-    out[21] = *(float *)(s1 + 0x64) * 0.017453293f;
-    out[22] = *(float *)(s1 + 0x68) * 0.017453293f;
-    out[23] = *(float *)(s1 + 0x6C) * 0.017453293f;
-    out[24] = *(float *)(s1 + 0x70) * 0.017453293f;
-    out[25] = *(float *)(s1 + 0x74) * 0.017453293f;
+
+    /* Prepare the conversion argument and homogeneous coordinate before the copy. */
+    pos = out->pos;
+    w = 1.0f;
+    __asm__("" : "+r"(pos), "+f"(w), "+r"(offsets));
+    *(s128 *)out->ofs = *(s128 *)(nodeOffset + offsets + 0x30);
+    out->pos[0] = *(float *)(params + 0x18);
+    out->pos[1] = *(float *)(params + 0x1C);
+    out->pos[2] = *(float *)(params + 0x20);
+    out->pos[3] = w;
+    out->axisZ[0] = *(float *)(params + 0x24);
+    out->axisZ[1] = *(float *)(params + 0x28);
+    out->axisZ[2] = *(float *)(params + 0x2C);
+    out->axisZ[3] = 0;
+    out->axisY[0] = *(float *)(params + 0x30);
+    out->axisY[1] = *(float *)(params + 0x34);
+    out->axisY[2] = *(float *)(params + 0x38);
+    out->axisY[3] = 0;
+    GAMEUTIL_convert_from_lw_to_game_coord(pos);
+    GAMEUTIL_convert_from_lw_to_game_coord(out->axisZ);
+    GAMEUTIL_convert_from_lw_to_game_coord(out->axisY);
+    out->ratio_max = *(float *)(params + 0x60) * 0.017453293f;
+    out->yaw_max = *(float *)(params + 0x64) * 0.017453293f;
+    out->yaw_min = *(float *)(params + 0x68) * 0.017453293f;
+    out->yaw_thr = *(float *)(params + 0x6C) * 0.017453293f;
+    out->pitch_max = *(float *)(params + 0x70) * 0.017453293f;
+    out->blend_max = *(float *)(params + 0x74) * 0.017453293f;
 }
-#endif
