@@ -1,0 +1,114 @@
+#include "manager/bg_end.h"
+
+extern int getDrawScreenWidth(void);
+extern int getDrawScreenHeight(void);
+extern int getDrawBufferAddressFBP(void);
+extern int getDrawBufferAddressTBP(void);
+extern int getFrameBufferSizeFBP(void);
+extern int getFrameBufferSizeTBP(void);
+extern void *memset(void *, int, unsigned int);
+extern void iosDlPushLayer(int);
+extern int iosDlPopLayer(void);
+extern void iosSetRootDC(void);
+extern unsigned long *gsRegBegin(void);
+extern void gsReg(long reg, long data);
+extern void gsRegEnd(void);
+extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
+extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
+extern int FBOfs[4];
+
+static inline int bgLog2(int n)
+{
+    int i;
+    for (i = 0; i < 11; i++) {
+        if (!((1 << i) < n))
+            return i;
+    }
+    return -1;
+}
+
+void bgEnd(void)
+{
+    BgTransfer t;
+    /* The texture descriptor and the four sprite vectors share one stack slot. */
+    union {
+        BgTransfer tex;
+        struct {
+            BgVec color;
+            BgVec opaqueBlack;
+            BgVec screen;
+            BgVec black;
+        } v;
+    } scratch;
+    BgVec uv;
+    BgVec rect;
+    register int height __asm__("$2");
+    register int hx __asm__("$3");
+    int hy;
+    int alpha;
+    int w = getDrawScreenWidth();
+    int h = getDrawScreenHeight();
+
+    scratch.tex.src.psm = 0;
+    scratch.tex.src.fbp = getDrawBufferAddressFBP();
+    scratch.tex.src.tbp = getDrawBufferAddressTBP();
+    scratch.tex.src.tw = bgLog2(w);
+    scratch.tex.src.th = bgLog2(h);
+    scratch.tex.src.width = w;
+    scratch.tex.src.height = h;
+    scratch.tex.dst.psm = 0;
+    scratch.tex.dst.fbp = getFrameBufferSizeFBP();
+    scratch.tex.dst.tbp = getFrameBufferSizeTBP();
+    scratch.tex.dst.tw = 8;
+    scratch.tex.dst.th = 8;
+    scratch.tex.dst.width = 0x100;
+    scratch.tex.dst.height = 0x100;
+    t = scratch.tex;
+    scratch.v.color = (BgVec){ { 0x80, 0x80, 0x80, 0x80 } };
+    memset(&scratch.v.opaqueBlack, 0, sizeof(scratch.v.opaqueBlack));
+    alpha = 0x80;
+    __asm__("" : "+r"(alpha));
+    scratch.v.opaqueBlack.v[3] = alpha;
+    iosDlPushLayer(1);
+    gsRegBegin();
+    gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
+    gsReg(0x47, 0x31001);
+    rect.v[0] = FBOfs[0];
+    rect.v[1] = FBOfs[1];
+    rect.v[2] = t.src.width << 4;
+    /* Capture the unscaled height before storing the final UV component. */
+    height = t.src.height;
+    rect.v[3] = height << 4;
+    uv = rect;
+    rect = (BgVec){ { FBOfs[0] - t.dst.width * 8, FBOfs[1] - t.dst.height * 8,
+                     t.dst.width << 4, t.dst.height << 4 } };
+    gsReg(0x4C, (unsigned long)t.dst.fbp | ((unsigned long)((t.dst.width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(t.dst.psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - t.dst.width / 2) << 4)
+                | ((unsigned long)((0x800 - t.dst.height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(t.dst.width - 1) << 16) | ((unsigned long)(t.dst.height - 1) << 48));
+    spriteNoTexFast(-t.dst.width * 8, -t.dst.height * 8, t.dst.width << 4, t.dst.height << 4,
+                    0xFFFFFF, scratch.v.opaqueBlack.v, 0);
+    gsReg(6, (unsigned long)t.src.tbp | ((unsigned long)(t.src.width >> 6) << 14) | ((unsigned long)t.src.psm << 20)
+                 | ((unsigned long)t.src.tw << 26) | ((unsigned long)t.src.th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, scratch.v.color.v, 0);
+    gsRegEnd();
+    iosSetRootDC();
+    gsRegBegin();
+    /* Keep the horizontal half in v1 before computing the vertical half. */
+    hx = -w / 2;
+    hy = -h / 2;
+    scratch.v.screen.v[0] = hx << 4;
+    scratch.v.screen.v[1] = hy << 4;
+    scratch.v.screen.v[2] = w << 4;
+    scratch.v.screen.v[3] = h << 4;
+    memset(&scratch.v.black, 0, sizeof(scratch.v.black));
+    gsReg(0x47, 0x32001);
+    spriteNoTexFast(scratch.v.screen.v[0], scratch.v.screen.v[1],
+                    scratch.v.screen.v[2], scratch.v.screen.v[3],
+                    1, scratch.v.black.v, 1);
+    gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
+    gsReg(0x47, 0x5100D);
+    gsRegEnd();
+    iosDlPopLayer();
+}
