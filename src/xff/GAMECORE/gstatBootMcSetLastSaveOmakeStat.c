@@ -1,4 +1,5 @@
-typedef struct { long d[14]; } OmakeStat;
+#include "omake_stat.h"
+
 extern OmakeStat B_00188550;
 
 void gstatBootMcSetLastSaveOmakeStat(OmakeStat *s)

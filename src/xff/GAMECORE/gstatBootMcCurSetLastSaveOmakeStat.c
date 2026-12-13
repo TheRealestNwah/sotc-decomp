@@ -1,4 +1,5 @@
-typedef struct { long d[14]; } OmakeStat;
+#include "omake_stat.h"
+
 extern OmakeStat B_001884D0;
 extern OmakeStat B_00188550;
 extern int D_0017A298;

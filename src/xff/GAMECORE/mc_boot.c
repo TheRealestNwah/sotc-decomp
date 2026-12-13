@@ -1,7 +1,6 @@
-typedef struct {
-    char pad[0x18];
-    char name[0x20];
-} McDirEnt;
+#include "gamecore/mc_boot.h"
+#include "gamecore/script_main.h"
+#include "omake_stat.h"
 
 extern int mcGetInfo(int, int);
 extern int mcReqGetDir(int, int, const char *, int, int, McDirEnt *, int *);
@@ -55,38 +54,12 @@ end:
     gstatBootMcSetExistIcoData(found);
 }
 
-typedef struct { long d[14]; } OmakeStat;
-
-typedef struct {
-    char pad0[0xC];
-    int valid;
-    char pad10[0x24];
-    int stat;
-    char pad38[8];
-    long long time;
-} McSaveHead;
-
-typedef struct {
-    int kind;
-    char pad4[0x3C];
-    McSaveHead head;
-    char pad88[0x6C8 - 0x88];
-} McMainInfo;
-
 extern int mcGetMainDataInfo(int, int, void *);
 extern int mcLoadOptionData(int, int);
 extern void mcReqSetWaitFunc(void (*)(void));
-extern void scrRun(void);
-extern void scrRunM(int);
 extern void gstatBootMcSetExistNicoData(int, int);
-extern void gstatBootMcSetLastSaveOmakeStat(OmakeStat *);
 
-extern int D_0017A97C;
-extern int D_0017A980;
-extern int D_0017A984;
 extern int D_0017A988;
-extern int B_0018A4D8;
-extern int B_0018A4DC;
 extern McMainInfo B_00189E10;
 extern int opflowMcBootLoadedOptionData;
 
