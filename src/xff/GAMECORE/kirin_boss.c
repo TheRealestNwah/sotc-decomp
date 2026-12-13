@@ -1,20 +1,137 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { float v[4]; } __attribute__((aligned(8))) V4;
-typedef struct {
-    s128 q0;
-    char pad10[0x124];
-    union { float *p; float f; } pos;
-} Layout;
+#include "gamecore/kirin_boss.h"
+#include "gamecore/script_main.h"
 
-extern char rootPtn[], gcGlobalVar[], ZeroPoint[];
+extern char rootPtn[];
+extern void *isysGetThisSubThread(void);
+extern int iosCreatePartition(void *, int);
+extern char *GetScriptCharacterClass(void *);
+extern void CharaCtrlResetCtrlStatus(void *);
+extern void CharaCtrlResetAllScriptCtrlStatus(void *);
+extern char *_SCRMallocAlign(int, int, int);
+extern void isysJumpSubThread(void (*)(int *), int *);
+extern int SCRGetSizeOfBossWork(void *);
+extern int SCRCharaInitBossWork(int, void *);
+extern void SCRReleaseBossWork(void);
+extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
+extern char *GetScriptClass(void *);
+extern void initScriptDataSystem(void *, int);
+extern void SetScriptObjDeleteCallBackFunc(void *, void (*)(void), int);
+
+/* The prototypes list float parameters before some integer ones. The EABI
+ * assigns the same registers either way, but gcc 2.96 copies the arguments
+ * in that order, which is the Original's. */
+extern char *GetCharacterClass(void *);
+extern float getexpressiondatapoint(int, int);
+extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
+extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
+extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT;
+extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT;
+extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_REAR_RIGHT;
+extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_REAR_LEFT;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_HARA;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MUNE;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KUBI;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KUBI_B;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KATA_L;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KATA_R;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KOSI;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_L;
+extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_R;
+extern KirinNodeDef *SkelFocusDef_BOSS_TAIL_A;
+
+extern char gcGlobalVar[], ZeroPoint[];
 extern void *DldSysUndefSymbol;
-extern char *GetSCRCharaAIWorkPtr(int);
-extern Layout *GetLayoutClass(int);
+extern KirinLayout *GetLayoutClass(void *);
 extern void GetStageCenter(void *, void *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern int loadObj(char *, void *, void *, void *, int, int);
 extern int isysAddGroupWithLinkParam(int, void *, int, int);
+
+extern void SCRExecBossPreProcess(int);
+extern void SCRExecBossPostProcess(int);
+extern void updateScriptDataSystem(void *);
+extern void scrRunM(int);
+extern int **isysGroupForFirst(void *, int);
+extern int **isysGroupForNext(void *, int);
+extern void isysGroupForExit(int *, int);
+extern void unloadObj(int *);
+
+/* The ranking helper needs the default aliasing rules. */
 extern void func_00061D40(int *rank, int n, int m, float *val);
+
+static void func_00062C88(int *w);
+static void T_00062CE8(void);
+
+void nico_kirinBossStart(void)
+{
+    void *th = isysGetThisSubThread();
+    int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41F3);
+    char *c;
+    int *w;
+    int r;
+
+    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    CharaCtrlResetCtrlStatus(th);
+    CharaCtrlResetAllScriptCtrlStatus(th);
+    c = GetScriptCharacterClass(th);
+    w = (int *)_SCRMallocAlign(part, 0x41C0, 0x10);
+    *(int **)(c + 0x1200) = w;
+    r = SCRCharaInitBossWork(part, th);
+    *w = r;
+    SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
+    CharaCtrlResetCtrlStatus(th);
+    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    w[0x41B8 / 4] = 0;
+    w[0x41BC / 4] = 0;
+    w[0x41B4 / 4] = 0;
+    w[0x41B0 / 4] = 0;
+    *(int *)((char *)GetLayoutClass(th) + 0x1AC) = 0;
+    SetScriptObjDeleteCallBackFunc(th, T_00062CE8, 0);
+    isysJumpSubThread(func_00062C88, w);
+}
+
+static inline float MIN(float a, float b)
+{
+    float r;
+    if (a <= b)
+        r = a;
+    else
+        r = b;
+    return r;
+}
+
+void nico_kirinBodyExpression(void *obj)
+{
+    char *c = GetCharacterClass(obj);
+    void *p = c + 0x470;
+    int exp = *(int *)(c + 0x338);
+    int a0 = *(int *)(c + 0x358);
+    int a1 = *(int *)(c + 0x2E8);
+    double k = 0.049999999999999996;
+    float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT->bits >> 18) & 0xFFF);
+    float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT->bits >> 18) & 0xFFF);
+    float rr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_REAR_RIGHT->bits >> 18) & 0xFFF);
+    float rl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_REAR_LEFT->bits >> 18) & 0xFFF);
+    float side = fl - fr;
+    float rear = rl + rr;
+    float fb = fl + fr - rl - rr;
+    float rside = rr - rl;
+    float x = ((rear * 2.0f - fl - fr) * k);
+    float y = ((fr + rr * 5.0f - fl - rl * 5.0f) * k);
+    float z = fb * k;
+
+    _setRootXYZHPB(a0, a1, p, c + 0x40, y, x, z, side + rside * 3.0f, fb, -(fl + rl - fr - rr), c + 0x90);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_HARA->node, 0.0f, MIN(fl, fr) * -2.0f, side, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_MUNE->node, side * 2.0f, MIN(fl, fr) * -2.0f + rear, -((fr - fl) * 4.0f), a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KUBI->node, (fr - fl) * 5.0f + (rl - rr) * 2.0f, MIN(fl, fr) * 2.0f, 0.0f, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KUBI_B->node, 0.0f, 0.0f, -(side * 3.0f), a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KATA_L->node, fl, fl * -8.0f + fr * -3.0f, fl * 20.0f, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KATA_R->node, -fr, -(fr * 8.0f) - fl * 3.0f, fr * -20.0f, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KOSI->node, 0.0f, MIN(rl, rr) * -4.0f, -((rl - rr) * 5.0f), a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_MATA_L->node, rl * 5.0f, rl * -10.0f, rl * -10.0f, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_MATA_R->node, rr * -5.0f, rr * -10.0f, rr * 10.0f, a0, a1, p);
+    _setNodeHPBIllegal(SkelFocusDef_BOSS_TAIL_A->node, rside * 3.0f, MIN(rl, rr), 0.0f, a0, a1, p);
+}
 
 static inline char *resourceData(unsigned int *reference)
 {
@@ -57,14 +174,14 @@ static inline float distXZ(const float *a, const float *b)
 
 /* Rank eight cave positions by XZ distance and try the first three.
    Only load rocks within 30 units of the layout position. */
-void SCRFuncKirinCaveFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
+void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
 {
     float p[4] __attribute__((aligned(16)));
     float c[4] __attribute__((aligned(16)));
     float dist[8];
     int rank[4];
     char *fp = GetSCRCharaAIWorkPtr(obj);
-    Layout *lay = GetLayoutClass(obj);
+    KirinLayout *lay = GetLayoutClass(obj);
     char *s1 = resourceData(ref);
     char *d;
     int i, k, r, o;
@@ -80,8 +197,8 @@ void SCRFuncKirinCaveFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, in
             int req[16];
             float scale[4] __attribute__((aligned(16)));
             float quat[4] __attribute__((aligned(16)));
-            V4 pos2;
-            V4 pos;
+            KirinV4 pos2;
+            KirinV4 pos;
             i = 0;
             copyQ(p, LPOS(lay));
             GetStageCenter(c, LPOS(lay));
@@ -170,14 +287,14 @@ void SCRFuncKirinCaveFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, in
 /* Needs -fno-strict-aliasing (config/ee_cflags.json). The req[12] load comes before the req[0] = ZeroPoint store, as in the Original's store schedule. The non-round position literals carry extra digits because ee-gcc 2.96 converts the shortest decimal for these floats one ulp low. */
 /* Drops up to six falling rocks on the Kirin slope: ranks the five high spawn points by XZ distance from the layout
    position (relative to the stage center), then spawns the three nearest high points and their two low points each. */
-void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
+void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, int t1, unsigned int *ref)
 {
     float p[4] __attribute__((aligned(16)));
     float c[4] __attribute__((aligned(16)));
     float dist[5];
     int rank[9];
     char *fp = GetSCRCharaAIWorkPtr(obj);
-    Layout *lay = GetLayoutClass(obj);
+    KirinLayout *lay = GetLayoutClass(obj);
     char *s1 = resourceData(ref);
     char *d;
     int i, k, r, o;
@@ -208,8 +325,8 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
             int req[16];
             float scale[4] __attribute__((aligned(16)));
             float quat[4] __attribute__((aligned(16)));
-            V4 pos2;
-            V4 pos;
+            KirinV4 pos2;
+            KirinV4 pos;
             i = 0;
             copyQ(p, LPOS(lay));
             GetStageCenter(c, LPOS(lay));
@@ -311,5 +428,34 @@ void SCRFuncKirinSlopeFallRockLWSLoad(int obj, int a1, int a2, int a3, int t0, i
                 }
             }
         }
+    }
+}
+
+static void func_00062C88(int *w)
+{
+    isysGetThisSubThread();
+
+    while (1) {
+        void *t = isysGetThisSubThread();
+
+        SCRExecBossPreProcess(*w);
+        CharaCtrlResetAllScriptCtrlStatus(t);
+        updateScriptDataSystem(t);
+        isysGetThisSubThread();
+        SCRExecBossPostProcess(*w);
+        scrRunM(1);
+    }
+}
+
+static void T_00062CE8(void)
+{
+    int *obj = 0;
+    int **e;
+    for (e = isysGroupForFirst(gcGlobalVar + 0x304, 0); e != 0; e = isysGroupForNext(e, 0)) {
+        obj = *e;
+        unloadObj(obj);
+    }
+    if (obj != 0) {
+        isysGroupForExit(obj, 0);
     }
 }
