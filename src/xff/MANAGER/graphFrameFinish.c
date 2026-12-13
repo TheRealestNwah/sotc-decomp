@@ -1,3 +1,5 @@
+#include "manager/bg_end.h"
+
 extern int D_0013583C, D_00135838, D_001359B8;
 extern int D_00135830, D_00135834;
 extern float D_001359B0;
@@ -7,7 +9,6 @@ extern void reflectionEnd(void);
 extern void refractionEnd(void);
 extern void waterRefractionEnd(void);
 extern void shadowDraw(void);
-extern void bgEnd(void);
 extern int *getFogMode(void);
 extern void zFog(void);
 extern void feedbackBlur2(int, float, float);
@@ -16,7 +17,7 @@ extern void screenBrightness(int);
 extern void drawFrontFog(void);
 extern void iosDlPushLayer(int);
 extern void iosSetRootDC(void);
-extern void iosDlPopLayer(void);
+extern int iosDlPopLayer(void);
 void graphFrameFinish(void)
 {
     if (D_0013583C != 0) {
