@@ -1,9 +1,10 @@
+#include "manager/refraction.h"
+
 extern int D_0013583C, D_00135838, D_001359B8;
 extern float D_001359B0;
 extern void effectSet(void);
 extern void bgBegin(void);
 extern void shadowReset(void);
-extern void waterRefractionBegin(float);
 extern void refractionBegin(float);
 extern void reflectionBegin(float);
 extern void depthOfField(void);

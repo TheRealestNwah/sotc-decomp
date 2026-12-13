@@ -1,7 +1,9 @@
+#include "manager/refraction.h"
+
 typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
 
-extern void gsRegBegin(void);
-extern void gsReg(int reg, unsigned long value);
+extern unsigned long *gsRegBegin(void);
+extern void gsReg(long reg, long value);
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -11,8 +13,26 @@ extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
 extern int getTWH(int);
 extern void iosDlPushLayer(int);
-extern void iosDlPopLayer(void);
-extern void spriteTexFast(int x0, int y0, int x1, int y1, int rgb, int *uv, int *color, int a7);
+extern int iosDlPopLayer(void);
+extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
+extern void iosFree(void *);
+extern void *iosMallocAlign(void *, int, int);
+extern float iosGetRandom(void);
+extern float iosGetCosf(float);
+extern float iosGetSinf(float);
+extern void *getFogUnderWater(void);
+extern void iosSetRootDC(void);
+
+extern char rootPtn[];
+extern float D_00136128;
+extern float D_0013612C;
+extern float D_00136130;
+extern float D_00136134;
+extern float D_00136138;
+extern int D_STR_0013613C;
+extern int D_00136140;
+extern float D_00136144;
+extern RefractionVertex *D_00136148;
 
 #define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk) \
     ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24) | ((unsigned long)(fbmsk) << 32))
@@ -48,6 +68,7 @@ void waterRefractionBegin(float brightness)
     gsReg(0x14, 0x60);
     gsReg(0x49, 0);
 
+    /* Each pass reuses the same stack space for its sprite vectors. */
     {
         sceVu0IVECTOR rect = { neg, neg, size, size };
         sceVu0IVECTOR color = { 0x80, 0x80, 0x80, 0x80 };
@@ -115,5 +136,103 @@ void waterRefractionBegin(float brightness)
     gsReg(0x40, SCE_GS_SET_SCISSOR(0, width - 1, 0, height - 1));
     gsReg(8, 5);
     gsRegEnd();
+    iosDlPopLayer();
+}
+
+#define GRID_COLS (getDrawScreenWidth() / 64)
+#define GRID_ROWS (getDrawScreenHeight() / 32)
+#define VERTEX(i, j) D_00136148[GRID_COLS * (j) + (j) + (i)]
+
+/* Draw the underwater grid as one triangle strip per column. */
+static void func_00021320(void)
+{
+    int i;
+    int j;
+    int w;
+    int h;
+
+    for (i = 0; i < GRID_COLS + 1; i++) {
+        for (j = 0; j < GRID_ROWS + 1; j++) {
+            VERTEX(i, j).phaseS += VERTEX(i, j).speedS * D_00136144 * 30.0f;
+            VERTEX(i, j).phaseT += VERTEX(i, j).speedT * D_00136144 * 30.0f;
+            VERTEX(i, j).s = (float)i / (float)GRID_COLS;
+            VERTEX(i, j).t = (float)j / (float)GRID_ROWS;
+            VERTEX(i, j).s += VERTEX(i, j).amplitude * iosGetCosf(VERTEX(i, j).phaseS) * D_00136138;
+            VERTEX(i, j).t += VERTEX(i, j).amplitude * iosGetSinf(VERTEX(i, j).phaseT);
+        }
+    }
+    gsRegBegin();
+    w = getDrawScreenWidth();
+    h = getDrawScreenHeight();
+    gsReg(0x47, 0x51001);
+    gsReg(0x42, 0x44);
+    gsReg(8, 5);
+    gsReg(1, (unsigned long)D_00136140 | ((unsigned long)D_00136140 << 8) | ((unsigned long)D_00136140 << 16) |
+                 ((unsigned long)D_STR_0013613C << 24) | ((unsigned long)0x3F800000 << 32));
+    for (i = 0; i < GRID_COLS; i++) {
+        gsReg(0, 0x54);
+        for (j = 0; j < GRID_ROWS + 1; j++) {
+            float x;
+            float y;
+            float x2;
+
+            int ty;
+            int tx;
+
+            gsReg(2, (unsigned long)*(unsigned int *)&VERTEX(i, j).s | ((unsigned long)*(unsigned int *)&VERTEX(i, j).t << 32));
+            x = (float)(i * 64) - (float)(w >> 1) + 2048.0f;
+            y = (float)(j * 32) - (float)(h >> 1) + 2048.0f;
+            ty = (int)y;
+            tx = (int)x;
+            y -= (float)ty;
+            x -= (float)tx;
+            ty = (ty << 4) + (int)(y * 16.0f);
+            tx = (tx << 4) + (int)(x * 16.0f);
+            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) | ((unsigned long)0xFFFFFFFF << 32));
+            gsReg(2, (unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].s |
+                         ((unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].t << 32));
+            x2 = (float)(i * 64 + 64) - (float)(w >> 1) + 2048.0f;
+            tx = (int)x2;
+            x2 -= (float)tx;
+            tx = (tx << 4) + (int)(x2 * 16.0f);
+            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) | ((unsigned long)0xFFFFFFFF << 32));
+        }
+    }
+    gsReg(0x47, 0x5100D);
+    gsRegEnd();
+}
+
+void inWaterEffectInit(int alloc)
+{
+    int y;
+    int x;
+
+    if (alloc) {
+        if (D_00136148) {
+            iosFree(D_00136148);
+        }
+        D_00136148 = iosMallocAlign(rootPtn, 0x120C, 0x10);
+    }
+    for (y = 0; y < GRID_ROWS + 1; y++) {
+        for (x = 0; x < GRID_COLS + 1; x++) {
+            VERTEX(x, y).phaseS = 2.0f * (iosGetRandom() * 3.1415926f);
+            VERTEX(x, y).phaseT = 2.0f * (iosGetRandom() * 3.1415926f);
+            VERTEX(x, y).speedS = (2.0f * iosGetRandom() - 1.0f) * D_0013612C * 0.5f + D_00136128;
+            VERTEX(x, y).speedT = (2.0f * iosGetRandom() - 1.0f) * D_0013612C * 0.5f + D_00136128;
+            VERTEX(x, y).amplitude = iosGetRandom() * D_00136134 + D_00136130;
+        }
+    }
+}
+
+void refractionEnd(void)
+{
+    iosDlPushLayer(0x13);
+    if (*(int *)getFogUnderWater() != 0)
+        func_00021320();
+    gsRegBegin();
+    gsReg(0x42, 0x44);
+    gsReg(0x47, 0x5078D);
+    gsRegEnd();
+    iosSetRootDC();
     iosDlPopLayer();
 }

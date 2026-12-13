@@ -1,4 +1,5 @@
 #include "manager/bg_end.h"
+#include "manager/refraction.h"
 
 extern int D_0013583C, D_00135838, D_001359B8;
 extern int D_00135830, D_00135834;
@@ -6,7 +7,6 @@ extern float D_001359B0;
 extern void bossDeathEffectEnd(void);
 extern void solarFlare(void);
 extern void reflectionEnd(void);
-extern void refractionEnd(void);
 extern void waterRefractionEnd(void);
 extern void shadowDraw(void);
 extern int *getFogMode(void);

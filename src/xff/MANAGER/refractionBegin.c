@@ -5,7 +5,7 @@ extern void gsReg(int reg, unsigned long value);
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
-extern unsigned long getFrameBufferSizeFBP(void);
+extern int getFrameBufferSizeFBP(void);
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
@@ -38,7 +38,11 @@ void refractionBegin(float brightness)
     D_00136144 = brightness;
     iosDlPushLayer(0x13);
     gsRegBegin();
-    gsReg(0x4C, SCE_GS_SET_FRAME(getFrameBufferSizeFBP(), 4, 0, 0));
+    {
+        int fbp = getFrameBufferSizeFBP();
+        unsigned long frameWidth = 4UL << 16;
+        gsReg(0x4C, fbp | frameWidth);
+    }
     gsReg(0x18, 0x0000780000007800);
     gsReg(0x40, 0x00FF000000FF0000);
     gsReg(0x4A, 0);
