@@ -1,3 +1,5 @@
+#include "manager/refraction.h"
+
 typedef struct { void *image, *clut, *effect; } GraphEnvironment;
 extern GraphEnvironment genv;
 extern int D_0013583C;
@@ -12,7 +14,6 @@ extern void kInit(void);
 extern void windowInit(void);
 extern void lineObjectInit(void);
 extern void shadowInit(void);
-extern void inWaterEffectInit(int);
 extern void zFogInit(void);
 void graphInit(void)
 {
