@@ -19,27 +19,29 @@ typedef struct {
     int x14;
     int x18;
     int x1C;
-    int x20;
-    int x24;
+    int x20; /* beat denominator */
+    int x24; /* beat numerator */
     int x28;
     int x2C;
     double tempo;
-    double d38;
-    double d40;
+    double d38; /* ticks per beat */
+    double d40; /* time count delta per tick */
     double d48;
     double d50;
     double d58;
-    unsigned char *p60;
+    unsigned char *p60; /* next event byte */
     unsigned char *p64;
-    char x68;
-    char x69;
+    unsigned char status;
+    unsigned char loopStatus;
     char pad6A[2];
-    int x6C;
-    int x70;
+    unsigned char *loopStart;
+    int loopCount;
     char pad74[0x78 - 0x74];
-    SmfpTime d78;
+    SmfpTime d78; /* playback speed in percent */
 } Smfp;
 
 extern Smfp B_000E0DC0[];
+
+void debug_set_smfp_time_count_delta_per(int i, int delta);
 
 #endif /* KERNEL_SG2SMFP_H */
