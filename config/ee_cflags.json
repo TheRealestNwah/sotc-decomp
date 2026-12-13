@@ -92,7 +92,7 @@
   "src/xff/GAMECORE/func_00053058.c": [
     "-fno-strict-aliasing"
   ],
-  "src/xff/GAMECORE/SCRFuncKirinSlopeFallRockLWSLoad.c": [
+  "src/xff/GAMECORE/kirin_boss.c": [
     "-fno-strict-aliasing"
   ],
   "src/xff/MANAGER/DebugGetParentCharColAttr.c": [
