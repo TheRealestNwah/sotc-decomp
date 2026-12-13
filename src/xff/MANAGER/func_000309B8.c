@@ -1,7 +1,3 @@
-/* Parked at two differing words with -fno-strict-aliasing. The Original loads
-   pool->size at +0x1C and computes &pool->used_list at +0x30. GCC schedules
-   these in the opposite order. */
-#ifdef NONMATCHING
 typedef struct VramInfo {
     int state;
     union {
@@ -53,7 +49,11 @@ extern VramWork D_00136548;
 
 static inline void vramListRemove(VramBlockList *list, VramBlock *block)
 {
-    if (list->s.head == block) {
+    VramBlock *head = list->s.head;
+
+    /* Keep the head in a separate register for the comparison. */
+    __asm__("" : "+r"(head));
+    if (head == block) {
         list->s.head = block->next;
     }
     if (block->prev != 0) {
@@ -83,12 +83,13 @@ static void func_000309B8(VramPool *pool)
     unsigned int base = (pool->base & 0x7FFF) << 16;
     int size = pool->size;
     int state;
+    VramBlockList *used = &pool->used_list;
 
     /* Keep the info address available before removing the free block. */
     __asm__("" : "+r"(b) : "r"(d));
     vramListRemove(&D_00136548.free, b);
     state = 1;
-    vramListPush(&pool->used_list, b);
+    vramListPush(used, b);
     d->state = state;
     d->attr.b.flag = 0;
     d->attr.w = (d->attr.w & 0x8000FFFF) | base;
@@ -99,4 +100,3 @@ static void func_000309B8(VramPool *pool)
     d->f14 = 0;
     pool->last = b;
 }
-#endif
