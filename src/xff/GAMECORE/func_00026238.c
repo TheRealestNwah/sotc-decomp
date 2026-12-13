@@ -1,3 +1,5 @@
+#include "gamecore/back_stage_gobj_load.h"
+
 extern void *DldSysUndefSymbol;
 extern char _GameObject[];
 extern char gcGlobalVar[];
@@ -6,7 +8,6 @@ extern int gStatGObjDispChk(char *);
 extern int gStatGobjDispGflagChk(char *);
 extern void getStageLayoutGeometryPointer(void *, int, void *);
 extern int backStageGobjCheckEntry(char *, int);
-extern int backStageGobjLoad(void *, char *, char *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void setTreeId(int);
 extern void resetTreeId(void);
@@ -67,7 +68,7 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
 {
     char geo[0x40] __attribute__((aligned(16)));
     void *req[15] __attribute__((aligned(16)));
-    char buf[0x50] __attribute__((aligned(16)));
+    BackStageLayout buf __attribute__((aligned(16)));
     V4 dir;
     V4 rot;
     V4 pos;
@@ -107,12 +108,12 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
     }
     L = r;
     if (backStageGobjCheckEntry(obj, 0)) {
-        if (backStageGobjLoad(buf, obj, r)) {
-            *(float *)(buf + 0x18) += off[0];
-            *(float *)(buf + 0x1C) -= off[1];
-            *(float *)(buf + 0x20) += off[2];
+        if (backStageGobjLoad(&buf, (BackStageObject *)obj, (BackStageLayout *)r)) {
+            buf.position[0] += off[0];
+            buf.position[1] -= off[1];
+            buf.position[2] += off[2];
         }
-        L = buf;
+        L = (char *)&buf;
     }
     tmp.x = *(float *)(L + 0x30);
     tmp.y = *(float *)(L + 0x34);
