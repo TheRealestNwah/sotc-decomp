@@ -1,8 +1,3 @@
-/* Parked attempt: 25 words differ. The Original keeps the 64-bit sysex length
- * live in $a2 and counts the copy loop down with a separate truncated int in
- * $a3 (re-truncating len for the pointer advance); gcc here merges the two
- * truncations or keeps a 64-bit counter. Needs --asm-fill-delay-slots (Sg2). */
-#ifdef NONMATCHING
 typedef struct {
     int state;
     char pad04[0x20 - 0x4];
@@ -25,18 +20,22 @@ extern int B_000E19D0;
 extern int B_000E19D4;
 extern unsigned int Sg2CtrlGetTickMode(void);
 
-static inline void put(unsigned char *src, long n)
+static inline void copySysEx(Smfp *p, unsigned long len)
 {
+    unsigned char *src = p->ptr;
+    unsigned int n = len;
+
     for (; n != 0; n--) {
         B_000E11D0[B_000E19D0++] = *src++;
     }
+    /* Keep the full length live so GCC truncates it again after the copy. */
+    __asm__("" : "+r"(len));
+    p->ptr += (int)len;
 }
 
 static void func_0002CF10(Smfp *p)
 {
-    long len;
-    int n;
-    unsigned char *src;
+    unsigned long len;
     unsigned char type;
     unsigned char size;
     unsigned int tempo;
@@ -49,16 +48,14 @@ static void func_0002CF10(Smfp *p)
             len = (len << 7) + (*p->ptr & 0x7F);
         } while (*p->ptr++ & 0x80);
         B_000E11D0[B_000E19D0++] = 0xF0;
-        put(p->ptr, len);
-        p->ptr += (int)len;
+        copySysEx(p, len);
         break;
     case 0xF7:
         len = 0;
         do {
             len = (len << 7) + (*p->ptr & 0x7F);
         } while (*p->ptr++ & 0x80);
-        put(p->ptr, len);
-        p->ptr += (int)len;
+        copySysEx(p, len);
         break;
     case 0xFF:
         type = *p->ptr++;
@@ -95,4 +92,3 @@ static void func_0002CF10(Smfp *p)
         break;
     }
 }
-#endif
