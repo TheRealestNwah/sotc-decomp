@@ -257,6 +257,13 @@ hand-computed ADPCM blocks, envelopes and mixes, and later Reference runs
 ([ADR 0016](adr/0016-verify-the-port-with-reference-runs.md)) and recordings
 from PCSX2.
 
+The oracle is in `port/sound/`: `iop_cpu.c` (the interpreter), `irx.c`
+(loads an IRX, applies its relocations, turns each import stub into a
+`syscall` the host answers) and `sg2_ref.c` (the driver with its imports:
+libsd calls go to an `sd_ops` table, `sd.h`; threads run cooperatively in
+priority order; blocking calls return at once). `test_sg2_ref` checks it
+against the commands above, worked out by hand.
+
 ### Order of work
 
 1. This inventory.
