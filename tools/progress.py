@@ -163,6 +163,14 @@ def module_functions(named: dict[str, int], labels: dict[str, int], targets: set
     return functions
 
 
+def with_parked(functions: set[str], labels: dict[str, int], parked: set[str]) -> set[str]:
+    """`functions` plus the Placeholder labels that have a Parked attempt under
+    their own name. Nothing may reference such a function (a thread entry, for
+    example), so module_functions can't tell it from a split-off tail, but a
+    parked draft shows it is a real function (#4972)."""
+    return functions | {n for n in parked if n in labels and PLACEHOLDER_RE.fullmatch(n)}
+
+
 def placed_function_offsets(spliced_asm: str, label_offsets: dict[str, int]) -> set[int]:
     """Read function starts recorded by xff_splice in its generated text.s."""
     placed: set[int] = set()
@@ -623,10 +631,13 @@ def main(argv: list[str] | None = None) -> int:
         statics = {names_by_offset[offset] for offset in placed.difference(offsets.values())}
         if args.unmatched:
             module_sdk = sdk.get(module, set()) | handwritten.get(module, set())
+            parked = parked_functions(src_dir)
+            listed = with_parked(functions, labels, parked)
+            offsets |= {label: labels[label] - base for label in listed - functions}
             unmatched[module] = unmatched_functions(
                 original_asm,
                 labels,
-                functions,
+                listed,
                 defined,
                 statics,
                 module_sdk,
@@ -634,9 +645,9 @@ def main(argv: list[str] | None = None) -> int:
             groups[module] = group_rows(
                 source_groups(xff_path),
                 offsets,
-                functions - module_sdk,
+                listed - module_sdk,
                 unmatched[module],
-                parked_functions(src_dir),
+                parked,
             )
             continue
         progress[module] = count(
