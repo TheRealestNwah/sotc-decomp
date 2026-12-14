@@ -53,6 +53,8 @@ END = "<!-- progress:end -->"
 
 MODULES = ("KERNEL", "MANAGER", "GAMECORE")
 LOADER_FUNCTIONS_CSV = REPO / "config" / "loader_functions.csv"
+ROADMAP = REPO / "roadmap.md"
+PORT_SECTION = "### Platform layer groundwork"
 
 STT_FUNC = 2
 LABEL_RE = re.compile(r"^\s*(?:glabel|alabel)\s+(\S+)")
@@ -260,7 +262,31 @@ def read_module(xff: Path) -> tuple[dict[str, int], set[int]]:
     return named, targets
 
 
-def render_table(progress: dict[str, Progress], loader: Progress) -> str:
+def port_groundwork(roadmap: str) -> tuple[int, int]:
+    """(ticked, total) checklist items under the roadmap's Platform layer
+    groundwork heading, the Native port work that can land before 1.0's
+    milestones (ADR 0003)."""
+    done = total = 0
+    inside = False
+    for line in roadmap.splitlines():
+        if line.startswith("#"):
+            inside = line.strip() == PORT_SECTION
+        elif inside and line.startswith(("- [x]", "- [X]", "- [ ]")):
+            total += 1
+            done += line[3] in "xX"
+    return done, total
+
+
+def port_cells(port: tuple[int, int] | None) -> tuple[str, str]:
+    """The Native PC port row's Done and Total cells."""
+    if not port or not port[1]:
+        return "not started", "-"
+    return f"groundwork {port[0]}", f"{port[1]} items"
+
+
+def render_table(
+    progress: dict[str, Progress], loader: Progress, port: tuple[int, int] | None = None
+) -> str:
     """Markdown progress table of Game code in the Loader and each Game module."""
 
     def row(stage: str, done: str, total: str, percent: int) -> str:
@@ -299,7 +325,9 @@ def render_table(progress: dict[str, Progress], loader: Progress) -> str:
             percent(done, total),
         )
     )
-    lines.append(row("Native PC port", "not started", "-", 0))
+    # The port itself is M3 onward; the row tracks its Platform layer
+    # groundwork until then.
+    lines.append(row("Native PC port", *port_cells(port), percent(*port) if port else 0))
     return "\n".join(lines)
 
 
@@ -316,7 +344,9 @@ def render_sdk(progress: dict[str, Progress], loader: Progress | None = None) ->
     return text
 
 
-def render_bars(progress: dict[str, Progress], loader: Progress) -> str:
+def render_bars(
+    progress: dict[str, Progress], loader: Progress, port: tuple[int, int] | None = None
+) -> str:
     """Text progress bars using the same function totals as the status table."""
     done = sum(p.matched for p in progress.values())
     total = sum(p.total for p in progress.values())
@@ -335,7 +365,11 @@ def render_bars(progress: dict[str, Progress], loader: Progress) -> str:
             "```",
             row("Matching decompilation", module_percent, "   (Game modules)"),
             row("Loader as matching C", loader_percent),
-            row("Native PC port", 0),
+            row(
+                "Native PC port",
+                0,
+                f"   (groundwork {port[0]} of {port[1]})" if port and port[1] else "",
+            ),
             "```",
         ]
     )
@@ -600,12 +634,13 @@ def main(argv: list[str] | None = None) -> int:
     loader = loader_progress(
         LOADER_FUNCTIONS_CSV, REPO / "src" / "loader", handwritten.get("LOADER", set())
     )
-    table = render_table(progress, loader)
+    port = port_groundwork(ROADMAP.read_text(encoding="utf-8"))
+    table = render_table(progress, loader, port)
     README.write_text(
         update_readme(
             README.read_text(encoding="utf-8"),
             table,
-            render_bars(progress, loader),
+            render_bars(progress, loader, port),
             render_sdk(progress, loader),
         ),
         encoding="utf-8",
