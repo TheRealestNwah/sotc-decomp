@@ -59,8 +59,8 @@ add_executable(gsframe tools/gsframe.c)
 target_link_libraries(gsframe PRIVATE sotc_render)
 target_compile_options(gsframe PRIVATE ${SOTC_PORT_WARNINGS})
 
-# Runtime core: the 4 GB memory arena (ADR 0015).
-add_library(sotc_runtime STATIC runtime/arena.c)
+# Runtime core: the 4 GB memory arena (ADR 0015) and EE threads as fibers (ADR 0014).
+add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
@@ -85,7 +85,7 @@ if(BUILD_TESTING)
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
-  foreach(test test_arena)
+  foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_runtime)
     target_include_directories(${test} PRIVATE tests)
