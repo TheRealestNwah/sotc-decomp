@@ -13,7 +13,8 @@
  * - Q arrives 7 cycles after DIV/SQRT, 13 after RSQRT; P after the EFU's
  *   latency. Reading Q or P never stalls (WAITQ/WAITP and a second DIV or
  *   EFU op do; WAITQ stalls its whole pair, so the upper
- *   instruction beside it sees the new Q). The I bit loads I before the upper instruction reads it.
+ *   instruction beside it sees the new Q). The I bit loads I after the upper instruction beside it
+ *   has read the old value, as in PCSX2.
  * - A conditional branch or jump that reads a VI register written by the
  *   immediately preceding integer instruction sees the old value, as PCSX2
  *   does (and documents as tested on hardware). As in PCSX2, a write by a
