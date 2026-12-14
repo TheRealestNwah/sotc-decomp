@@ -147,7 +147,7 @@ extern char RO_0017E148[];
 extern int SpriteMenuGetPartsDefValueByHashStr(int, char *, char *);
 extern void SpriteMenuSetSelectMenuId(int, int);
 
-#ifdef NONMATCHING /* 17 diffs: s0/s1 and s3/s4 register swaps in the case 10 and case 11 loops */
+#ifdef NONMATCHING /* 6 diffs: s3/s4 register swap for the key copy and the string in the case 11 loop */
 static inline int *keyOf(int i)
 {
     Keys k = RO_0017E070;
@@ -164,12 +164,13 @@ static inline int keyValue(int *p)
 /* Button-config page callback: confirms a row, restores the defaults or applies the edited keys. */
 static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
 {
-    unsigned int i, j;
+    unsigned int i;
 
     if (flags & 1) {
         switch (sel) {
         case 10: {
             char *bc = "BUTTON_CONFIG";
+            unsigned int i, j; /* case 10's own counters give i $s0 like the Original (17 -> 6) */
             B_0018B6A8.block = *PlayerControlButtonContext_control_default;
             for (i = 0; i < 16; i++) {
                 for (j = 0; j < 16; j++) {
