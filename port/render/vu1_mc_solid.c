@@ -35,8 +35,15 @@
 static void batch_end(struct vu1 *vu, const struct vu1_mc_batch *b, uint16_t ret, int in_stride, int out_stride,
                       int textured, int flat_layout)
 {
-    struct vu1_mc_strip s = { in_stride, out_stride, textured, in_stride == 3 ? 1 : 2, in_stride == 3 ? 2 : 3, 0, 1,
-                              flat_layout };
+    struct vu1_mc_strip s = {
+        .in_stride = in_stride,
+        .out_stride = out_stride,
+        .textured = textured,
+        .uv_slot = in_stride == 3 ? 1 : 2,
+        .col_slot = in_stride == 3 ? 2 : 3,
+        .swap_matrix = 1,
+        .flat_layout = flat_layout,
+    };
     if (textured && in_stride == 3)
         s.mode = (int)vu1_ilw(vu, MEM_MODE, VW);
     vu1_mc_batch_end(vu, b, ret, &s);
@@ -273,8 +280,12 @@ static void batch_reflection(struct vu1 *vu, uint16_t ret, enum vu1_mc_reflectio
     for (int i = 0; i < 3; i++)
         lm[i] = vu1_ld(vu, (uint32_t)(MEM_LOCAL + i));
     struct vu1_mc_reflection_pass p = {
-        kind, lm, kind == VU1_MC_REFLECT_FACING ? VZ : VY, kind == VU1_MC_REFLECT_LOCAL ? MXYZW : MXYZ,
-        { 4, 3, 1, 2, 3, 0, 1, 0 },
+        .kind = kind,
+        .view = lm,
+        .alpha_field = kind == VU1_MC_REFLECT_FACING ? VZ : VY,
+        .rgba_mask = kind == VU1_MC_REFLECT_LOCAL ? MXYZW : MXYZ,
+        .uv_scale = 0.5f,
+        .strip = { .in_stride = 4, .out_stride = 3, .textured = 1, .uv_slot = 2, .col_slot = 3, .swap_matrix = 1 },
     };
     vu1_mc_reflection(vu, ret, &p);
 }

@@ -4,10 +4,11 @@
  * MC_SKIN have the same code at different addresses.
  *
  * Besides the registers that live across calls (vu1_mc_common.h), these
- * pieces keep VF24, VF26 and I as the microcode leaves them, because some
- * entries read them without loading them first: MC_SOLID's and MC_SKIN's
- * sphere reflection adds VF24, and MC_SKIN's entry 0x2A stores VF26 as a
- * GIF tag on every batch after the first.
+ * pieces keep VF18, VF24, VF26 and I as the microcode leaves them, because
+ * some entries read them without loading them first: MC_SOLID's and
+ * MC_SKIN's sphere reflection adds VF24, MC_SKIN's entry 0x2A stores VF26 as
+ * a GIF tag on every batch after the first, and MC_SKIN_DISSOLVE's sphere
+ * reflection takes its first vertex's position from VF18.
  */
 #include "vu1_mc_common.h"
 
@@ -176,6 +177,7 @@ int vu1_mc_clip_polygon(struct vu1 *vu, int n, int stride, uint32_t scratch_diff
             read = (uint16_t)(read + stride);
             for (int i = 0; i < stride; i++)
                 next[i] = vu1_ld(vu, (uint32_t)(read + i));
+            vu->vf[18] = cur[0];
             out += clip_edge(vu, &planes[p], cur, next, stride, &write, scratch_diff);
         }
         count = out;
@@ -226,16 +228,19 @@ void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w)
         }
         out = (uint16_t)(out + (textured ? 3 : 2));
     }
-    if (textured) /* the loop's last prefetch, one vertex past the end */
+    /* The loop's last prefetch, one vertex past the end. */
+    vu->vf[18] = vu1_xform(M_SCREEN, vu1_ld(vu, (uint32_t)(src + stride * n)));
+    if (textured)
         vu->vf[24] = vu1_vftoi(vu1_ld(vu, (uint32_t)(src + 3 * n + 2)), 0);
     vu1_xgkick(vu, tag);
 }
 
 /* ---- back-face culling of a strip triangle ---- */
 
-int vu1_mc_triangle_faces_camera(struct vu1 *vu, uint16_t xyzf, uint16_t near, uint16_t left, int stride)
+int vu1_mc_triangle_faces_camera(struct vu1 *vu, uint16_t xyzf, uint16_t near, uint16_t left, int stride,
+                                 int always_cull)
 {
-    if (vu1_ilw(vu, MEM_MODE, VZ) != 0 || near != 0)
+    if ((!always_cull && vu1_ilw(vu, MEM_MODE, VZ) != 0) || near != 0)
         return 1;
     vu1_vec p0 = vu1_vitof(vu1_ld(vu, (uint32_t)(xyzf - 2 * stride)), 12);
     vu1_vec p1 = vu1_vitof(vu1_ld(vu, (uint32_t)(xyzf - stride)), 12);
@@ -285,7 +290,7 @@ static void clip_strip_triangle(struct vu1 *vu, uint16_t in, uint16_t out, uint1
 {
     int stride = s->in_stride;
     uint16_t near = vu1_ilw(vu, (uint32_t)(in - stride), VW);
-    if (!vu1_mc_triangle_faces_camera(vu, (uint16_t)(out - 1), near, left, 3))
+    if (!vu1_mc_triangle_faces_camera(vu, (uint16_t)(out - 1), near, left, 3, s->always_cull))
         return;
     vu1_vec pos[3], uv[3], col[3];
     for (int k = 0; k < 3; k++) {
@@ -407,8 +412,9 @@ void vu1_mc_reflection(struct vu1 *vu, uint16_t ret, const struct vu1_mc_reflect
     const vu1_vec *lm = p->view;
     float alpha_scale = K.f[p->alpha_field];
     vu1_vec eye_offset = vu->vf[24];
-    vu->i = 0.5f; /* LOI 0.5 */
+    vu->i = p->uv_scale; /* LOI */
     uint16_t left = b.count;
+    int first = 1;
     do {
         vu1_vec n = vu1_ld(vu, (uint32_t)(in + 1));
         vu1_vec stq = vu1_ld(vu, out);
@@ -424,7 +430,7 @@ void vu1_mc_reflection(struct vu1 *vu, uint16_t ret, const struct vu1_mc_reflect
             for (int i = 0; i < 3; i++)
                 r[i] = row_dot(lm, n, i, 0.0f);
             if (p->kind == VU1_MC_REFLECT_SPHERE) {
-                vu1_vec pos = vu1_ld(vu, in);
+                vu1_vec pos = first && p->stale_first_position ? vu->vf[18] : vu1_ld(vu, in);
                 for (int i = 0; i < 3; i++)
                     e[i] = row_dot(lm, pos, i, eye_offset.f[i]);
                 float sx = e[0] * e[0], sy = e[1] * e[1], sz = e[2] * e[2];
@@ -440,8 +446,8 @@ void vu1_mc_reflection(struct vu1 *vu, uint16_t ret, const struct vu1_mc_reflect
             u = d + 1.0f;
             v = d + 1.0f;
         }
-        u = u * 0.5f;
-        v = v * 0.5f;
+        u = u * p->uv_scale;
+        v = v * p->uv_scale;
         vu1_vec uv = { { u, v, 1.0f, 0.0f } };
         col.f[VW] = vu1_ld(vu, (uint32_t)(in + 3)).f[VW] * alpha_scale;
         rgba.u[VW] = (uint32_t)vu1_ftoi(col.f[VW], 0);
@@ -453,8 +459,11 @@ void vu1_mc_reflection(struct vu1 *vu, uint16_t ret, const struct vu1_mc_reflect
         in = (uint16_t)(in + p->strip.in_stride);
         out = (uint16_t)(out + 3);
         left--;
+        first = 0;
     } while (left != 0);
     vu->vf[26] = col;
+    if (p->kind == VU1_MC_REFLECT_SPHERE) /* the last prefetch (LQ.xyz) */
+        vu1_ld_mask(vu, in, &vu->vf[18], MXYZ);
     vu1_mc_batch_end(vu, &b, ret, &p->strip);
 }
 
