@@ -1,5 +1,4 @@
-/* NONMATCHING: 7 diffs (scheduling of the billboard bitfield store against the scale stores). */
-#ifdef NONMATCHING
+/* Needs -fno-strict-aliasing (config/ee_cflags.json): the billboard bitfield store is scheduled against the scale stores like the Original. */
 typedef unsigned long long u64;
 typedef struct { float m[4][4]; } __attribute__((aligned(16))) Mtx;
 typedef struct { int pad0; int cur; int dl[1]; } Hdr;
@@ -150,4 +149,3 @@ void lineObjectDispImmediate(int type, Mtx *mtx, int r, int g, int b, int a, int
     iosDlChainTailCurrent((void *)l->hdr->dl[l->hdr->cur]);
     isysRequestDeleteObj(obj);
 }
-#endif
