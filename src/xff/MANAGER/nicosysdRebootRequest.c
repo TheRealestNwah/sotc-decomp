@@ -48,6 +48,8 @@ void nicosysdRebootRequest(void)
                     i = 999999;
                     do {
                         i -= 4;
+                        /* The nop is in the Original source (delay-loop idiom): an empty loop gets the same
+                           padding nops, but gcc then scales the step (-25 or -100 instead of -4). */
                         __asm__ __volatile__("nop");
                     } while (i != -1);
                 }
