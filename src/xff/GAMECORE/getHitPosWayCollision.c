@@ -1,17 +1,13 @@
-/* Parked: 7 diffs, same size. Probes a fan of eight directions (angles from RO_001813C8 in degrees,
-   rotated about Y from ZDirVector) of length radius around center against the path collision,
-   keeps the hit nearest center (true distance via vsqrt) and stores it pulled back by 0.1 along
-   the probe; returns whether any hit was found. Shape, frame and arguments match; the no-op
-   path++/path-- (from the permuter) moves the $a0 spill and the fmove of radius like the
-   Original. Remaining: the Original loads best (lwc1 $f20 from RO_001813EC) right after the
-   prologue, before the out copy and the 0.1 constant; here it is scheduled after them, and
-   assigning it before the copy rehoists the lui (20 diffs). */
-#ifdef NONMATCHING
+/* Probes a fan of eight directions (angles from RO_001813C8 in degrees, rotated about Y from
+   ZDirVector) of length radius around center against the path collision, keeps the hit nearest
+   center (true distance via vsqrt) and stores it pulled back by 0.1 along the probe; returns
+   whether any hit was found. RO_001813EC (0x7FFFFFFF) is this function's own read-only start
+   value; declaring it const lets its load move above the out copy like the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
 extern float RO_001813C8[8];
-extern float RO_001813EC;
+extern const float RO_001813EC;
 extern char pathJudgeFunc[];
 extern int ClipCollisionDirectCallBackDoubleSide(void *, Vec4 *, Vec4 *, int, int, int, int, int, void *, int);
 extern Vec4 ZDirVector;
@@ -80,8 +76,6 @@ int getHitPosWayCollision(int path, Vec4 *out, Vec4 *center, float radius)
 
     out->q = center->q;
     best = RO_001813EC;
-    path++;
-    path--;
     for (i = 0; i < 8; i++) {
         float d;
 
@@ -100,4 +94,3 @@ int getHitPosWayCollision(int path, Vec4 *out, Vec4 *center, float radius)
     }
     return best != RO_001813EC;
 }
-#endif
