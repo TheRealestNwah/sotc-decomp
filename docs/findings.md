@@ -462,6 +462,56 @@ contract. This is static binary and relocation evidence, without a runtime
 reproduction. [Issue #1240](https://github.com/TheRealestNwah/sotc-decomp/issues/1240)
 remains open for reachability and the deliberate port-stage behavior change.
 
+## Passage insertion forward copy (#1073)
+
+GAMECORE `addPassageInsertPos` (`0xF9968`, `src/xff/GAMECORE/addPassageInsertPos.c`)
+makes room for a new entry at index zero by shifting its 32-byte entries
+forward, from the first toward the last (loop at `0xF99A8` through `0xF99D0`).
+Each iteration copies entry `i` to `i + 1`, so from the second iteration on
+it reads the entry it has just overwritten. Entries A, B, C become A, A, A, A,
+and `forceAddPassageWork` then writes the new entry at index zero: New, A, A, A
+instead of New, A, B, C. A full list (20 entries) shifts 19. A locked list
+returns 0 before the copy.
+
+This is static instruction evidence, without a runtime reproduction. The
+matching C keeps the forward copy. A Native-port fix shifts backward (or uses
+an overlap-safe move), with tests for several entries, a full list and the
+locked path. [Issue #1073](https://github.com/TheRealestNwah/sotc-decomp/issues/1073) remains open for that change.
+
+## Collision constructor defaults not reaching the output (#1252)
+
+MANAGER `ConstructorCollisionDynamics` (`0xA8C68`) clears a 48-byte stack
+temporary with `memset` (`0xA8C80`) and loads all six doublewords of it
+(`0xA8C88`, `0xA8C94` through `0xA8CA4`). Only then does it store `1.0f` to
+the temporary at `+0x14` (`0xA8CA8`) and `+0x0C` (`0xA8CCC`). The six output
+stores (`0xA8CB0` through `0xA8CC4`) use the zeros already loaded, so the
+caller's 48-byte object comes out all zero and both `1.0f` writes are lost with
+the stack frame.
+
+The function is still a Parked attempt
+(`src/xff/MANAGER/ConstructorCollisionDynamics.c`). Its notes read the order as
+gcc moving the float stores after the doubleword loads under type-based alias
+analysis, which suggests the source meant to publish both values; that is not
+confirmed. Preserve the Original's behaviour while matching; don't force a
+match with uninitialized reads or artificial type punning.
+[Issue #1252](https://github.com/TheRealestNwah/sotc-decomp/issues/1252) remains open for the intended defaults and their
+gameplay effect.
+
+## CopyMultiQuatPos making no destination stores (#1272)
+
+MANAGER `CopyMultiQuatPos` (`0xB9F20` through `0xB9FA4`) loops over `count`
+32-byte records. Each iteration copies the source record into stack `+0x20`
+through `+0x38` and the destination record into `+0x00` through `+0x18`, then
+stores the source quadwords over that stack copy (`0xB9F94`, `0xB9F9C`). Every
+store targets the stack: neither buffer is written, and a count of zero or less
+returns at once. The matched C (`src/xff/MANAGER/CopyMultiQuatPos.c`) reproduces
+this with an inline helper that takes both records by value.
+
+No relocation in the three Game modules refers to the function, by name or
+section-relative, so there is no static caller to show whether anything relies
+on a copy. The name alone is not a contract. Keep the matched C as it is.
+[Issue #1272](https://github.com/TheRealestNwah/sotc-decomp/issues/1272) remains open for the intended semantics.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
