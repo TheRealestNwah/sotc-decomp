@@ -1,6 +1,7 @@
-/* Parked attempt: 4 words differ (+0x60, +0x64, +0x70, +0x74). gcc schedules the
-   lw of D_00131C00.size before the move of the copy source, and reverses the
-   bssEnd/memEnd additions; no statement order or source-pointer form fixes it. */
+/* Parked attempt: 2 words differ (+0x60, +0x64). gcc schedules the lw of
+   D_00131C00.size before the move of the copy source. Adding into bss itself
+   (found by the permuter) puts the memEnd/bssEnd additions in the Original's
+   order. */
 #ifdef NONMATCHING
 struct LoaderInfo {
     int w[16];
@@ -40,7 +41,8 @@ int LoaderSysGetMemoryInfo(struct LoaderMemoryInfo *m)
     __asm__ volatile("lui %0, %%hi(D_40000)\n\tnop\n\taddiu %0, %0, %%lo(D_40000)\n\tnop" : "=r"(bssSize));
     m->heapEnd = D_0013A014 + D_00131C00.size;
     m->memEnd = base + baseSize;
-    m->bssEnd = bss + bssSize;
+    bss += bssSize;
+    m->bssEnd = bss;
     m->heapStart = D_0013A014;
     m->stackTop = base;
     m->info = D_00131C00;
