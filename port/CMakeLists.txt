@@ -48,7 +48,9 @@ target_link_libraries(nicoinfo PRIVATE sotc_disc)
 target_compile_options(nicoinfo PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Render translator (ADR 0007): GS dumps, GS memory, GIF translation and the CPU reference backend.
-add_library(sotc_render STATIC render/gs_vram.c render/gsdump.c render/gs_translate.c render/gs_ref.c)
+# gs_gpu_map.c is the SDL-free half of the SDL_GPU backend (state mapping, vertex layout).
+add_library(sotc_render STATIC render/gs_vram.c render/gsdump.c render/gs_translate.c render/gs_ref.c
+  render/gs_gpu_map.c)
 target_include_directories(sotc_render PUBLIC render)
 target_compile_options(sotc_render PRIVATE ${SOTC_PORT_WARNINGS})
 if(UNIX)
@@ -96,6 +98,12 @@ if(SOTC_PORT_SDL)
   add_executable(padview tools/padview.c)
   target_link_libraries(padview PRIVATE sotc_platform_sdl)
   target_compile_options(padview PRIVATE ${SOTC_PORT_WARNINGS})
+
+  # SDL_GPU backend for the Render translator's draw batches. Its shaders are
+  # precompiled into render/gs_gpu_shaders.h (render/shaders/compile_shaders.py).
+  add_library(sotc_render_gpu STATIC render/gs_gpu.c)
+  target_link_libraries(sotc_render_gpu PUBLIC sotc_render SDL3::SDL3)
+  target_compile_options(sotc_render_gpu PRIVATE ${SOTC_PORT_WARNINGS})
 endif()
 
 include(CTest)
@@ -111,7 +119,7 @@ if(BUILD_TESTING)
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
-  foreach(test test_gs_vram test_gsdump test_gs_translate test_gs_ref)
+  foreach(test test_gs_vram test_gsdump test_gs_translate test_gs_ref test_gs_gpu_map)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_render)
     target_include_directories(${test} PRIVATE tests)
