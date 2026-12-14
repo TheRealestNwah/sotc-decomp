@@ -12,6 +12,7 @@ from tools.progress import (
     label_addresses,
     loader_game_functions,
     loader_progress,
+    loader_unmatched,
     module_functions,
     parked_functions,
     port_groundwork,
@@ -409,3 +410,33 @@ def test_native_port_row_reports_groundwork():
     assert "| Native PC port | not started | - | 0% |" in render_table(a, loader)
     bars = render_bars(a, loader, (2, 3))
     assert "Native PC port" in bars and "(groundwork 2 of 3)" in bars
+
+
+def test_loader_unmatched_lists_game_code_without_c(tmp_path):
+    path = tmp_path / "loader.csv"
+    path.write_text(
+        "address,size,name,class,library,evidence\n"
+        "0x00100000,0x10,func_00100000,game,loader,x\n"
+        "0x00100010,0xB0,_start,sdk,crt0,y\n"
+        "0x001000D0,0x1A4,ResolveRelocation,game,loader,z\n"
+        "0x00100278,0x240,DecodeSection,game,loader,z\n"
+        "0x001004B8,0x8,Handwritten,game,loader,z\n",
+        encoding="utf-8",
+    )
+    src = tmp_path / "loader"
+    src.mkdir()
+    (src / "a.c").write_text(
+        "void func_00100000(void) {\n}\n"
+        "#ifdef NONMATCHING\nint DecodeSection(int x) {\n    return x;\n}\n#endif\n",
+        encoding="utf-8",
+    )
+    assert loader_unmatched(path, src, {"Handwritten"}) == [
+        (0x1A4, "ResolveRelocation"),
+        (0x240, "DecodeSection"),
+    ]
+
+
+def test_render_unmatched_marks_parked_in_ungrouped_lists():
+    text = render_unmatched({"Loader": [(8, "a"), (16, "b")]}, {}, {"Loader": {"b"}})
+    assert "## Loader (2)" in text
+    assert "- `a` 8\n- `b` 16 *parked*" in text

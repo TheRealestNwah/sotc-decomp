@@ -238,6 +238,20 @@ def loader_progress(path: Path, src_dir: Path, handwritten: set[str] = frozenset
     )
 
 
+def loader_unmatched(
+    path: Path, src_dir: Path, handwritten: set[str] = frozenset()
+) -> list[tuple[int, str]]:
+    """The Loader's Game code functions the C doesn't Match yet, as (size in
+    bytes, name) sorted smallest first, the same set loader_progress leaves
+    out of its Matched count."""
+    with path.open(encoding="utf-8", newline="") as f:
+        sizes = {
+            row["name"]: int(row["size"], 16) for row in csv.DictReader(f) if row["class"] == "game"
+        }
+    defined, _ = c_functions(src_dir)
+    return sorted((size, name) for name, size in sizes.items() if name not in defined | handwritten)
+
+
 def read_module(xff: Path) -> tuple[dict[str, int], set[int]]:
     """A Game module's named .text functions (name -> offset) and the .text
     offsets its section-relative relocations point at."""
@@ -477,6 +491,7 @@ def group_rows(
 def render_unmatched(
     rows: dict[str, list[tuple[int, str]]],
     groups: dict[str, tuple[list[GroupRow], int]] | None = None,
+    parked: dict[str, set[str]] | None = None,
 ) -> str:
     """Markdown list of unmatched real functions per module, sorted into Source
     groups in work order when `groups` is given."""
@@ -502,7 +517,11 @@ def render_unmatched(
     for module, items in rows.items():
         out += [f"## {module} ({len(items)})", ""]
         if groups is None or module not in groups:
-            out += [f"- `{name}` {size}" for size, name in items]
+            marked = (parked or {}).get(module, set())
+            out += [
+                f"- `{name}` {size}" + (" *parked*" if name in marked else "")
+                for size, name in items
+            ]
             out.append("")
             continue
         todo, done = groups[module]
@@ -628,7 +647,17 @@ def main(argv: list[str] | None = None) -> int:
             handwritten.get(module, set()),
         )
     if args.unmatched:
-        args.unmatched.write_text(render_unmatched(unmatched, groups), encoding="utf-8")
+        # The Loader has no Source groups; its list matches the README's
+        # Loader row (config/loader_functions.csv Game code without C).
+        loader_src = REPO / "src" / "loader"
+        unmatched = {
+            "Loader": loader_unmatched(
+                LOADER_FUNCTIONS_CSV, loader_src, handwritten.get("LOADER", set())
+            ),
+            **unmatched,
+        }
+        parked = {"Loader": parked_functions(loader_src)}
+        args.unmatched.write_text(render_unmatched(unmatched, groups, parked), encoding="utf-8")
         print(f"wrote {args.unmatched}")
         return 0
     loader = loader_progress(
