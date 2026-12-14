@@ -77,6 +77,14 @@ static const int16_t gauss[512] = {
     0x5997, 0x599E, 0x59A4, 0x59A9, 0x59AD, 0x59B0, 0x59B2, 0x59B3,
 };
 
+/* The reverb's 39-tap half-band resampling filter (psx-spx). */
+static const int16_t fir[39] = {
+    -0x0001, 0x0000, 0x0002, 0x0000, -0x000A, 0x0000, 0x0023, 0x0000, -0x0067, 0x0000,
+    0x010A,  0x0000, -0x0268, 0x0000, 0x0534, 0x0000, -0x0B90, 0x0000, 0x2806, 0x4000,
+    0x2806,  0x0000, -0x0B90, 0x0000, 0x0534, 0x0000, -0x0268, 0x0000, 0x010A, 0x0000,
+    -0x0067, 0x0000, 0x0023,  0x0000, -0x000A, 0x0000, 0x0002, 0x0000, -0x0001,
+};
+
 static const int8_t filter_pos[5] = { 0, 60, 115, 98, 122 };
 static const int8_t filter_neg[5] = { 0, 0, -52, -55, -60 };
 
@@ -323,6 +331,123 @@ static int32_t voice_tick(struct spu2 *spu, struct spu2_core *c, int n)
     return out;
 }
 
+/* ---- reverb ---- */
+
+static uint32_t rev_addr(const struct spu2_core *c, int32_t off)
+{
+    uint32_t size = c->eea - c->esa + 1;
+    int64_t a = (int64_t)c->reverb.pos - c->esa + off;
+    a %= size;
+    if (a < 0)
+        a += size;
+    return (c->esa + (uint32_t)a) & (SPU2_RAM_WORDS - 1);
+}
+
+static int32_t rev_read(struct spu2 *spu, const struct spu2_core *c, int32_t off)
+{
+    return (int16_t)spu->ram[rev_addr(c, off)];
+}
+
+static void rev_write(struct spu2 *spu, const struct spu2_core *c, int32_t off, int32_t x)
+{
+    if (c->attr & 0x80)
+        spu->ram[rev_addr(c, off)] = (uint16_t)clamp16(x);
+}
+
+static int32_t mul(int32_t a, int32_t b)
+{
+    return a * b >> 15;
+}
+
+void spu2_reverb_step(struct spu2 *spu, int core, int32_t in_l, int32_t in_r, int32_t *out_l, int32_t *out_r)
+{
+    struct spu2_core *c = &spu->core[core & 1];
+    struct spu2_reverb *r = &c->reverb;
+    int32_t a[SPU2_R_ADDRS], v[SPU2_R_VOLS];
+    if (c->eea <= c->esa) {
+        *out_l = *out_r = 0;
+        return;
+    }
+    for (int i = 0; i < SPU2_R_ADDRS; i++)
+        a[i] = (int32_t)r->addr[i];
+    for (int i = 0; i < SPU2_R_VOLS; i++)
+        v[i] = r->vol[i];
+    int32_t lin = mul(v[SPU2_R_VLIN], in_l), rin = mul(v[SPU2_R_VRIN], in_r);
+    int32_t viir = v[SPU2_R_VIIR], vwall = v[SPU2_R_VWALL];
+
+    /* Same side and different side reflections. */
+    int32_t prev = rev_read(spu, c, a[SPU2_R_LSAME] - 1);
+    rev_write(spu, c, a[SPU2_R_LSAME],
+              mul(lin + mul(rev_read(spu, c, a[SPU2_R_DLSAME]), vwall) - prev, viir) + prev);
+    prev = rev_read(spu, c, a[SPU2_R_RSAME] - 1);
+    rev_write(spu, c, a[SPU2_R_RSAME],
+              mul(rin + mul(rev_read(spu, c, a[SPU2_R_DRSAME]), vwall) - prev, viir) + prev);
+    prev = rev_read(spu, c, a[SPU2_R_LDIFF] - 1);
+    rev_write(spu, c, a[SPU2_R_LDIFF],
+              mul(lin + mul(rev_read(spu, c, a[SPU2_R_DRDIFF]), vwall) - prev, viir) + prev);
+    prev = rev_read(spu, c, a[SPU2_R_RDIFF] - 1);
+    rev_write(spu, c, a[SPU2_R_RDIFF],
+              mul(rin + mul(rev_read(spu, c, a[SPU2_R_DLDIFF]), vwall) - prev, viir) + prev);
+
+    /* Early echo: the comb filter. */
+    int32_t lout = mul(v[SPU2_R_VCOMB1], rev_read(spu, c, a[SPU2_R_LCOMB1])) +
+                   mul(v[SPU2_R_VCOMB2], rev_read(spu, c, a[SPU2_R_LCOMB2])) +
+                   mul(v[SPU2_R_VCOMB3], rev_read(spu, c, a[SPU2_R_LCOMB3])) +
+                   mul(v[SPU2_R_VCOMB4], rev_read(spu, c, a[SPU2_R_LCOMB4]));
+    int32_t rout = mul(v[SPU2_R_VCOMB1], rev_read(spu, c, a[SPU2_R_RCOMB1])) +
+                   mul(v[SPU2_R_VCOMB2], rev_read(spu, c, a[SPU2_R_RCOMB2])) +
+                   mul(v[SPU2_R_VCOMB3], rev_read(spu, c, a[SPU2_R_RCOMB3])) +
+                   mul(v[SPU2_R_VCOMB4], rev_read(spu, c, a[SPU2_R_RCOMB4]));
+
+    /* Late reverb: two all-pass filters. */
+    static const int apf_addr[2][2] = { { SPU2_R_LAPF1, SPU2_R_RAPF1 }, { SPU2_R_LAPF2, SPU2_R_RAPF2 } };
+    for (int k = 0; k < 2; k++) {
+        int32_t d = (int32_t)(k ? r->dapf2 : r->dapf1), vapf = v[k ? SPU2_R_VAPF2 : SPU2_R_VAPF1];
+        int32_t *outs[2] = { &lout, &rout };
+        for (int ch = 0; ch < 2; ch++) {
+            int32_t at = a[apf_addr[k][ch]];
+            int32_t delayed = rev_read(spu, c, at - d);
+            int32_t x = clamp16(*outs[ch] - mul(vapf, delayed));
+            rev_write(spu, c, at, x);
+            *outs[ch] = mul(x, vapf) + delayed;
+        }
+    }
+    *out_l = clamp16(lout);
+    *out_r = clamp16(rout);
+
+    r->pos = r->pos + 1 > c->eea || r->pos < c->esa ? c->esa : r->pos + 1;
+}
+
+static int32_t fir_at(const int16_t *hist, int at)
+{
+    int32_t sum = 0;
+    for (int i = 0; i < 39; i++)
+        sum += fir[i] * hist[(at - 38 + i) & 63];
+    return sum;
+}
+
+/* The reverb at 48 kHz: the effect sends are filtered down to 24 kHz, the
+ * reverb steps on every other sample, and its output is filtered back up
+ * (zero-stuffed, so the filter's gain is doubled). */
+static void reverb_tick(struct spu2 *spu, int core, int32_t wet_l, int32_t wet_r, int32_t *out_l, int32_t *out_r)
+{
+    struct spu2_reverb *r = &spu->core[core].reverb;
+    int at = r->at;
+    r->in[0][at] = clamp16(wet_l);
+    r->in[1][at] = clamp16(wet_r);
+    int32_t l = 0, rr = 0;
+    if (r->phase) {
+        spu2_reverb_step(spu, core, clamp16(fir_at(r->in[0], at) >> 15), clamp16(fir_at(r->in[1], at) >> 15), &l,
+                         &rr);
+    }
+    r->out[0][at] = (int16_t)l;
+    r->out[1][at] = (int16_t)rr;
+    *out_l = clamp16(fir_at(r->out[0], at) >> 14);
+    *out_r = clamp16(fir_at(r->out[1], at) >> 14);
+    r->phase ^= 1;
+    r->at = (uint8_t)((at + 1) & 63);
+}
+
 static int32_t gate(uint16_t mmix, uint16_t bit, int32_t x)
 {
     return mmix & bit ? x : 0;
@@ -371,9 +496,14 @@ static void core_tick(struct spu2 *spu, int n, int32_t ext_l, int32_t ext_r, int
                 gate(m, SPU2_MMIX_EXT_DRY_L, ext_l);
     int32_t r = gate(m, SPU2_MMIX_VOICE_DRY_R, dry_r) + gate(m, SPU2_MMIX_IN_DRY_R, inp_r) +
                 gate(m, SPU2_MMIX_EXT_DRY_R, ext_r);
-    /* The effect input (wet sum) goes to the reverb unit, not modelled yet. */
-    (void)wet_l;
-    (void)wet_r;
+    int32_t wl = gate(m, SPU2_MMIX_VOICE_WET_L, wet_l) + gate(m, SPU2_MMIX_IN_WET_L, inp_l) +
+                 gate(m, SPU2_MMIX_EXT_WET_L, ext_l);
+    int32_t wr = gate(m, SPU2_MMIX_VOICE_WET_R, wet_r) + gate(m, SPU2_MMIX_IN_WET_R, inp_r) +
+                 gate(m, SPU2_MMIX_EXT_WET_R, ext_r);
+    int32_t rev_l, rev_r;
+    reverb_tick(spu, n, wl, wr, &rev_l, &rev_r);
+    l += vol(rev_l, c->evol_l);
+    r += vol(rev_r, c->evol_r);
     *out_l = clamp16(vol(clamp16(l), spu2_fixed_volume(c->mvol_l)));
     *out_r = clamp16(vol(clamp16(r), spu2_fixed_volume(c->mvol_r)));
 }

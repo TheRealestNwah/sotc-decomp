@@ -52,7 +52,7 @@ struct sd_spu2 {
     void *handler_arg[2];
     struct sd_spu2_block block[2];
     struct sd_spu2_input input[2];
-    struct sd_effect_attr effect[2]; /* stored for the reverb unit */
+    struct sd_effect_attr effect[2]; /* the last attributes set, flags included */
 };
 
 extern const struct sd_ops sd_spu2_ops;
