@@ -16,13 +16,12 @@ static inline float tensionDir(float *out, float *a, float *b)
 }
 static inline void pullTo(float *out, float *anchor, float *dir, float k)
 {
+    union { float f; int i; } ku; register int kp asm("$8");
     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\nlqc2 vf5, 0x0(%1)\n" : : "r"(anchor), "r"(dir) : "memory");
+    ku.f = k; kp = ku.i;
     __asm__ __volatile__("qmtc2.ni %0, vf6\nvmulx.xyz vf5, vf5, vf6x\nvadd.xyz vf7, vf7, vf5\nsqc2 vf7, 0x0(%1)\n"
-                         : : "r"(k), "r"(out), "r"(dir) : "$2", "memory");
+                         : : "r"(kp), "r"(out), "r"(dir) : "$2", "memory");
 }
-#ifdef NONMATCHING
-/* Parked: 2 words differ (the k * len temp of the second pullTo is in a3, Original t0). A separate u for the
-   tension step fixed the sqrt/one float registers; pins and extra asm operands on pullTo give 2-13. */
 void clothmath_doubleTensionMove(s128 *p, float *q, float *anchor, float maxSq, float k, float lim)
 {
     struct { s128 sp0; float d1[4]; float d2[4]; float d3[4]; float d4[4]; } L;
@@ -55,6 +54,3 @@ void clothmath_doubleTensionMove(s128 *p, float *q, float *anchor, float maxSq, 
     }
     *p = L.sp0;
 }
-#else
-void clothmath_doubleTensionMove(s128 *p, float *q, float *anchor, float maxSq, float k, float lim);
-#endif
