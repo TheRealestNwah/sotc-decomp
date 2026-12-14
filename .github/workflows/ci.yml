@@ -31,9 +31,11 @@ jobs:
       - name: Test
         run: ctest --test-dir build/port --output-on-failure
 
-  # The SDL3 layer is off in the job above; this checks it still builds,
-  # fetching SDL3 (no window is opened). SDL refuses to configure on Linux
-  # without X11 or Wayland headers, and wants the X11 extensions too.
+  # The SDL3 layer and the SDL_GPU backend are off in the job above; this
+  # checks they build, fetching SDL3, and runs the tests (no window is
+  # opened; the GPU oracle test skips without a GPU device). SDL refuses to
+  # configure on Linux without X11 or Wayland headers, and wants the X11
+  # extensions too.
   port-sdl:
     runs-on: ubuntu-latest
     steps:
@@ -42,4 +44,6 @@ jobs:
       - name: Configure
         run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON -DSOTC_PORT_SDL=ON
       - name: Build
-        run: cmake --build build/port --target padview
+        run: cmake --build build/port
+      - name: Test
+        run: ctest --test-dir build/port --output-on-failure
