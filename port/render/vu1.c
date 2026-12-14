@@ -1179,11 +1179,11 @@ int vu1_run(struct vu1 *vu, uint32_t pc, uint64_t max_pairs)
             vu->cycle = need;
         commit_flags(vu);
 
-        if (ibit)
-            vu->i = vu1_float(lower);
-
+        /* The upper instruction reads I before the I bit loads it, as in PCSX2. */
         struct upper_result ur;
         exec_upper(vu, upper, &ur);
+        if (ibit)
+            vu->i = vu1_float(lower);
 
         struct lower_result lr;
         memset(&lr, 0, sizeof(lr));

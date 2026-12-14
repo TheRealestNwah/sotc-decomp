@@ -125,6 +125,13 @@ int vu1_mc_clip_polygon(struct vu1 *vu, int n, int stride, uint32_t scratch_diff
 void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w);
 
 /*
+ * The same with the fog constants (x scale, w base) in VF`k_reg` instead of
+ * VF17, and `eop` instead of 0x8000 as the tag's EOP bit (MC_PARTICLE keeps
+ * its constants in VF12 and the bit in VI06).
+ */
+void vu1_mc_emit_polygon_with(struct vu1 *vu, int n, int textured, float st_w, int k_reg, uint16_t eop);
+
+/*
  * Decides whether a strip triangle that needs clipping is drawn at all:
  * not when it faces away. `near` is the -z flag the transform stored for it;
  * a triangle crossing the near plane is always clipped, and so is every
