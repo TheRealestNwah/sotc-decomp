@@ -348,6 +348,23 @@ def test_protect_inline_asm_declares_register_variables_before_their_function():
     assert "extern" not in protect_inline_asm('void g(void) { register int a, b __asm__("$4"); }')
 
 
+def test_protect_inline_asm_keeps_register_function_pointer_declarations():
+    """#4996: a function-pointer declarator ends in `)`, not in the name."""
+    decl = 'register void (*c)(void) __asm__("$22") = cb;'
+    out = protect_inline_asm(f"void g(void (*cb)(void)) {{ {decl} c(); }}")
+    encoded = [line.split()[-1] for line in out.splitlines() if "b64literal" in line]
+    assert [b64decode(e).decode("utf-8") for e in encoded] == [" " + decl]
+    assert out.startswith("\nextern void (*c)(void);\n")
+    assert out.rstrip().endswith("c(); }")
+
+
+def test_protect_inline_asm_keeps_asm_statements_after_parentheses():
+    out = protect_inline_asm('void g(int x) { if (x) asm("nop"); }')
+    encoded = [line.split()[-1] for line in out.splitlines() if "b64literal" in line]
+    assert [b64decode(e).decode("utf-8") for e in encoded] == ['asm("nop");']
+    assert "extern" not in out
+
+
 ROOT = Path(__file__).resolve().parent.parent
 
 

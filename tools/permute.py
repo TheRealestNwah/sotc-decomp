@@ -291,9 +291,23 @@ DECL_TOKEN_RE = re.compile(
 
 
 def _is_register_declarator(source: str, start: int) -> bool:
-    """Whether the asm at `start` names a register variable's register."""
+    """Whether the asm at `start` names a register variable's register.
+
+    The declarator usually ends in the variable's name (`register int x
+    __asm__("$2")`), but a function pointer's ends in `)` (`register void
+    (*c)(void) __asm__("$22")`). A `)` counts only when its declaration starts
+    with `register`, so `if (x) asm("");` stays an asm statement.
+    """
     before = re.search(r"(\w+)\s*$", source[:start])
-    return before is not None and before.group(1) not in {"else", "do", "return"}
+    if before is not None:
+        return before.group(1) not in {"else", "do", "return"}
+    if not re.search(r"\)\s*$", source[:start]):
+        return False
+    decl_start = max(
+        max(source.rfind(c, 0, start) for c in ";{}") + 1,
+        _perm_argument_start(source, start),
+    )
+    return re.match(r"\s*(?:\w+\s+)*register\b", source[decl_start:start]) is not None
 
 
 def _declaration_end(source: str, pos: int) -> int:
@@ -361,7 +375,7 @@ def _perm_argument_start(source: str, pos: int) -> int:
 def _type_declaration(declarator: str) -> str | None:
     """`extern T x;` for `register T x`, so the permuter's type map knows x."""
     text = re.sub(r"\bregister\b", "", declarator).strip()
-    if "," in text or not re.search(r"\w\s*$", text):
+    if "," in text or not re.search(r"[\w)]\s*$", text):
         return None
     return f"extern {text};"
 
