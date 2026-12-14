@@ -31,6 +31,7 @@ int usbSerialSysInit(void) {
     D_0013A188 = CreateSema(&param);
     if (D_0013A188 == -1) {
         printf(D_00137410);
+        /* The nops are in the Original source (Sony hang-loop idiom). */
         while (1) {
             __asm__ volatile("nop");
             __asm__ volatile("nop");
@@ -43,6 +44,7 @@ int usbSerialSysInit(void) {
     while (1) {
         if (sceSifBindRpc(&D_0013EAC0, 0x80000220, 0) < 0) {
             printf(D_00137428);
+            /* The nops are in the Original source (Sony hang-loop idiom). */
             while (1) {
                 __asm__ volatile("nop");
                 __asm__ volatile("nop");
