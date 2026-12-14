@@ -1,4 +1,4 @@
-/* Parked: 43 diffs. Debug overlay for a layout/character object: prints status lines then the animation names. The position format is pinned to $s1 and held across the fptodp calls; each name line looks its character class up again. Remaining: call-argument scheduling around the iosSetKPrintfLocateContext calls (mov.s/add.s order) and the name-line branch shapes (bnel/beql vs beqz with delay-slot addiu). */
+/* Parked: 37 diffs. Debug overlay for a layout/character object: prints status lines then the animation names. The position format is pinned to $s1 and held across the fptodp calls, and an empty asm after the frame-counter line keeps the next locate call's argument order; each name line looks its character class up again. Remaining: call-argument scheduling around the iosSetKPrintfLocateContext calls (mov.s/add.s order) and the name-line branch shapes (bnel/beql vs beqz with delay-slot addiu). */
 #ifdef NONMATCHING
 extern char *GetLayoutClass(int);
 extern char *GetCharacterClass(int);
@@ -73,6 +73,7 @@ float DEBUG_disp_object_info(int obj, int ctx, float x, float y, float dy)
     iosSetKPrintfLocateContext(ctx, x, y);
     y += dy;
     kprintfContext(ctx, RO_00115010, (int)*(float *)(chara + 0x720));
+    __asm__ volatile("");
     iosSetKPrintfLocateContext(ctx, x, y);
     y += dy;
     kprintfContext(ctx, RO_00115020, GetCharacterClassCurAnimationTotalFrame(chara));
