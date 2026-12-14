@@ -319,6 +319,17 @@ then runs the C driver over the layer and the model: an ADPCM voice from
 upload to key off, and the PCM stream from start to stop, sample for
 sample.
 
+Output is `port/sound/sound_out.c`, in the `SOTC_PORT_SDL` build only: an
+SDL3 audio stream on the default playback device at the SPU2's own 48 kHz
+16-bit stereo, which renders the model from SDL's audio thread whenever the
+device wants samples. The SPU2's transfer interrupts, and so the driver's
+PCM stream handler, run on that thread; `sound_out_lock` holds rendering
+off around anything else that touches the model, the layer or the driver.
+`test_sound_out` checks on SDL's dummy audio driver that samples are pulled
+and that the lock stops them. `tools/soundcheck.c` plays a synthetic
+ADPCM sine as a C major arpeggio through the C driver, the layer, the model
+and SDL, with the hall reverb (`--dry` without), to check the chain by ear.
+
 ### Order of work
 
 1. This inventory.
