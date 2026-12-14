@@ -79,6 +79,12 @@ add_executable(gsframe tools/gsframe.c)
 target_link_libraries(gsframe PRIVATE sotc_render)
 target_compile_options(gsframe PRIVATE ${SOTC_PORT_WARNINGS})
 
+# Sound driver (docs/sound-driver.md). The R3000 interpreter, IRX loader and
+# sg2_ref (the original driver on the interpreter) are its test oracle.
+add_library(sotc_sound STATIC sound/iop_cpu.c sound/irx.c sound/sg2_ref.c)
+target_include_directories(sotc_sound PUBLIC sound)
+target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
+
 # Runtime core: the 4 GB memory arena (ADR 0015) and EE threads as fibers (ADR 0014).
 add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
@@ -168,6 +174,26 @@ if(BUILD_TESTING)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
     add_test(NAME ${test} COMMAND ${test} ${SOTC_PORT_MANAGER_XFF} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
+
+  # The Sound driver's oracle. Given the owner's Disc image (SOTC_PORT_DISC_IMAGE,
+  # default the first iso/*.iso), test_sg2_ref also runs the original driver.
+  file(GLOB SOTC_PORT_ISO_CANDIDATES "${PROJECT_SOURCE_DIR}/../iso/*.iso")
+  set(SOTC_PORT_ISO_DEFAULT "")
+  if(SOTC_PORT_ISO_CANDIDATES)
+    list(SORT SOTC_PORT_ISO_CANDIDATES)
+    list(GET SOTC_PORT_ISO_CANDIDATES 0 SOTC_PORT_ISO_DEFAULT)
+  endif()
+  set(SOTC_PORT_DISC_IMAGE "${SOTC_PORT_ISO_DEFAULT}" CACHE FILEPATH
+      "The owner's Disc image, for local-only Sound driver tests")
+  foreach(test test_iop_cpu test_irx test_sg2_ref)
+    add_executable(${test} tests/${test}.c)
+    target_link_libraries(${test} PRIVATE sotc_sound sotc_disc)
+    target_include_directories(${test} PRIVATE tests)
+    target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
+  endforeach()
+  add_test(NAME test_iop_cpu COMMAND test_iop_cpu WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  add_test(NAME test_irx COMMAND test_irx WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  add_test(NAME test_sg2_ref COMMAND test_sg2_ref "${SOTC_PORT_DISC_IMAGE}" WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
   foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
