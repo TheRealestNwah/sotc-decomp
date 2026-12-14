@@ -432,6 +432,9 @@
   "src/xff/MANAGER/ptclman.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/func_0007C670.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/ptclmanBuildMatPacket.c": [
     "-fno-strict-aliasing"
   ],
