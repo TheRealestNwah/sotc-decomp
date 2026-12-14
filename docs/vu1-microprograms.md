@@ -373,6 +373,74 @@ Checked: 216 calls over the entry, every mode and resume point (missing
 modes included), with particles across the sides and the far plane, 0
 differences.
 
+### MC_SOLID_DISSOLVE (rigid models fading out)
+
+MC_SOLID's entries for constants and matrices and its clipper, with fewer
+modes and every vertex's alpha multiplied by 0x3E4 w, the fade. Modes:
+prelit (0x09-0x10), prelit with two textures (0x11-0x12), lit (0x13-0x14)
+and lit followed by a reflection pass (0x15-0x20 local, 0x21-0x22 facing,
+0x23-0x26 sphere, 0x27-0x28 view), all textured, with MC_SOLID's batch
+layouts. The reflection passes are MC_SKIN's, on an identity matrix built
+from VF00, with MC_SOLID's alpha constants and RGBA masks. The entries
+leave 0x3F3 w alone.
+
+Microcode details the translation reproduces on purpose:
+- the prelit mode fades alpha before anything else and writes the faded
+  colour (floats) and the converted ST back to the batch; the loop does it
+  for the vertex after the last one too, past the end of the batch. The lit
+  mode writes only that vertex's ST there;
+- the lit mode clamps the lit colour to 255, alpha included, before it
+  fades alpha, so an alpha above 255 fades from 255;
+- there is no back-face culling at all (0x3F3 z is never read, and nothing
+  stores a near flag), and the clipper keeps the clip-test matrix;
+- the clipper recentres texture coordinates in wrap mode 0 with MC_MESH's
+  1/3 of 0.333332986;
+- the sphere reflection builds VF24 = MR32(VF00) = (0, 0, 1, 0) and its
+  matrix from that, one MR32 further than the other passes: the rows are
+  (0, 0, 0, 1), (1, 0, 0, 0) and (0, 1, 0, 0), so normal and position go
+  to (y, z, 0) before (0, 0, 1) is added to the position;
+- the second texture pass moves the coordinates through VF25, which keeps
+  the last ones and the z and w of the output qword after the last.
+
+Checked: 876 calls over every entry and resume point and every mode, with
+fades above and below 1 and some texture coordinates near 2^19, 0
+differences. The comparison fills every register the translation does not
+keep with garbage before each call, so it would notice a register read
+before it is written.
+
+### MC_SOLID_POINTLIGHT (rigid models lit by a point light)
+
+MC_SOLID's entries for constants and matrices, and one textured mode
+(0x09-0x14), alone or followed by the second texture pass (0x15-0x16). A
+batch vertex is MC_SOLID's lit layout (position, normal, ST, colour). The
+light is where the other sets keep their light matrices: 0x3D8 xyz its
+position in model space, w its range, and 0x3DC xyz its colour. For each
+vertex, with d the light's position minus the vertex's:
+
+    intensity = max(normal . d / |d|, 0) * max(1 - |d| / range, 0)
+    colour    = vertex colour + light colour * intensity * 255
+
+clamped to 255 in all four fields. The clipper is MC_SOLID_DISSOLVE's.
+
+Microcode details the translation reproduces on purpose:
+- the mode's entry loads all of 0x3D0 into VF17 (the others take y and z
+  from 0x3E4);
+- only x and y of the texture coordinates are read; the converted ST
+  written back to the batch has z 1 and w 0, so the second texture pass,
+  which takes z and w from there, always sends ST (1, 0) times Q;
+- every vertex's ST w is VF25 w, which this set never writes except
+  through the clipper and the second texture pass;
+- the batch uses VF09-VF11, VF13 and VF14 (light colour and light matrix
+  registers) as temporaries: VF13 holds the light with w = 1 / range, VF09
+  the light colour, VF10 the last colour, and VF11 and VF14 what the loop's
+  prefetch of the vertex after the last computed (its screen position times
+  Q with the fog unclamped, and its d with |d|^2);
+- no back-face culling, as in MC_SOLID_DISSOLVE.
+
+Checked: 368 calls over every entry and resume point and both modes, with
+lights whose range ends inside the view, 0 differences (VF25 compared too,
+other registers scrambled before each call).
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -382,4 +450,6 @@ differences.
 | MC_SKIN_DISSOLVE | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_MESH | `vu1_mc_mesh.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_PARTICLE | `vu1_mc_particle.c` | yes: the entry, every mode and resume point, with clipping, bit for bit |
-| the other 8 | not yet | |
+| MC_SOLID_DISSOLVE | `vu1_mc_solid_dissolve.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
+| MC_SOLID_POINTLIGHT | `vu1_mc_solid_pointlight.c` | yes: every entry and resume point, both draw modes with clipping, bit for bit |
+| the other 6 | not yet | |

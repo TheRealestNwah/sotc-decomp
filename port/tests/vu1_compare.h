@@ -62,6 +62,7 @@ struct vu1_pair {
     struct vu1 *ref, *c;
     struct kick_log ref_kicks, c_kicks;
     uint32_t live_vf; /* bit n: VFn lives across calls and is compared */
+    int scramble;     /* before each step, fill the translation's other VF registers, ACC and I with garbage */
     int steps, mismatches;
 };
 
@@ -165,6 +166,16 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
         p->c_kicks.cap = p->ref_kicks.cap;
     }
     memcpy(p->c_kicks.data, p->ref_kicks.data, p->ref_kicks.size);
+    if (p->scramble) {
+        /* A translation that reads a register it does not keep gets garbage, not the interpreter's value. */
+        for (int r = 1; r < 32; r++)
+            if (!(p->live_vf >> r & 1u))
+                for (int i = 0; i < 4; i++)
+                    p->c->vf[r].u[i] = 0x7F8A5A5Au ^ (uint32_t)(r * 4 + i) * 0x9E3779B9u;
+        for (int i = 0; i < 4; i++)
+            p->c->acc.u[i] = 0x7FC0DEADu;
+        p->c->i = 1234.5f;
+    }
     return bad == 0;
 }
 

@@ -99,6 +99,15 @@ struct vu1_mc_mark {
 struct vu1_mc_mark vu1_mc_mark_triangle(const struct vu1 *vu, int16_t first_two);
 
 /*
+ * The mark of the sets built without culling (MC_SOLID_DISSOLVE,
+ * MC_SOLID_POINTLIGHT), after the vertex's output: if the triangle needs
+ * clipping (vu1_mc_mark_triangle), ADC on its XYZF2 (`out` is the slot
+ * after it, 3 qwords a vertex), and 0x8000 in its ST w if the clipper is to
+ * take it, counted in *clips. There is no near flag in the batch.
+ */
+void vu1_mc_mark_vertex(struct vu1 *vu, uint16_t out, int16_t first_two, uint16_t *clips);
+
+/*
  * Whether the last three vertices are all outside one plane of the
  * clip-test box: -y, +y, -x, +x and -z, and with `far_plane` +z too.
  */
@@ -155,6 +164,7 @@ struct vu1_mc_strip {
     int swap_matrix; /* textured: clip with the clipping matrix instead of the clip-test one */
     int flat_layout; /* untextured: lit layout (position, normal, colour) */
     int always_cull; /* textured: cull even when 0x3F3 z asks for no culling */
+    int never_cull;  /* textured: no back-face culling at all (and no count kept for it at 0x3F9 x) */
     float third;     /* textured: recentring's 1/3 (I), or 0 for 0.333333313 */
 };
 
@@ -173,6 +183,17 @@ void vu1_mc_clip_textured_triangle(struct vu1 *vu, uint16_t in, const struct vu1
  * left in the scratch qword.
  */
 void vu1_mc_batch_end(struct vu1 *vu, const struct vu1_mc_batch *b, uint16_t ret, const struct vu1_mc_strip *s);
+
+/*
+ * The second pass of a two-texture model: the second texture coordinates
+ * are the z and w of the first ones in the batch (moved, not converted).
+ * They are written over x and y for the clipper, and times the output's Q
+ * into its ST; then the end of the batch (`strip`: the batch's stride and
+ * ST slot). Leaves the last ST in VF26. With `via_vf25` (the rigid sets'
+ * version) the coordinates pass through VF25, which is left holding the
+ * last ones in x and y and the z and w of the output qword after the last.
+ */
+void vu1_mc_second_uv(struct vu1 *vu, uint16_t ret, const struct vu1_mc_strip *strip, int via_vf25);
 
 /* ---- reflection passes ---- */
 

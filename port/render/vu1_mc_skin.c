@@ -217,37 +217,6 @@ static void batch_skin(struct vu1 *vu, uint16_t ret, int kind, const struct vu1_
     vu1_mc_batch_end(vu, &b, ret, &s);
 }
 
-/*
- * L201 (L1BF in MC_SKIN_DISSOLVE): the second pass of a two-texture model. The second texture
- * coordinates are the z and w of the first ones (moved, not converted):
- * they are written over x and y for the clipper, and times Q into the
- * output's ST.
- */
-static void batch_second_uv(struct vu1 *vu, uint16_t ret, const struct vu1_mc_strip *strip)
-{
-    struct vu1_mc_batch b = vu1_mc_batch_begin(vu);
-    b.clips = vu1_ilw(vu, MEM_SCRATCH, VZ);
-    uint16_t in = (uint16_t)(b.top + 1), out = (uint16_t)(b.out + 1);
-    uint16_t left = b.count;
-    vu1_vec st;
-    do {
-        vu1_vec uv = vu1_ld(vu, (uint32_t)(in + 2));
-        vu1_vec uv2 = uv;
-        uv2.u[VX] = uv.u[VZ];
-        uv2.u[VY] = uv.u[VW];
-        vu1_st(vu, (uint32_t)(in + 2), uv2, MXY);
-        st = vu1_ld(vu, out);
-        st.f[VX] = uv2.f[VX] * st.f[VZ];
-        st.f[VY] = uv2.f[VY] * st.f[VZ];
-        vu1_st(vu, out, st, MXYZW);
-        in = (uint16_t)(in + 5);
-        out = (uint16_t)(out + 3);
-        left--;
-    } while (left != 0);
-    vu->vf[26] = st;
-    vu1_mc_batch_end(vu, &b, ret, strip);
-}
-
 /* ---- the two sets: entry and resume points ---- */
 
 /* One step of what the microcode does between two E bits. */
@@ -478,7 +447,7 @@ static void step(struct vu1 *vu, const struct skin_set *set, const struct step *
         batch_skin(vu, s->ret, s->arg, &set->strip);
         break;
     case OP_SECOND_UV:
-        batch_second_uv(vu, s->ret, &set->strip);
+        vu1_mc_second_uv(vu, s->ret, &set->strip, 0); /* L201 (L1BF in MC_SKIN_DISSOLVE) */
         break;
     case OP_REFLECT:
         reflection(vu, set, s->ret, (enum vu1_mc_reflection)s->arg);
