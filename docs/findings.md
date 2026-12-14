@@ -512,6 +512,54 @@ section-relative, so there is no static caller to show whether anything relies
 on a copy. The name alone is not a contract. Keep the matched C as it is.
 [Issue #1272](https://github.com/TheRealestNwah/sotc-decomp/issues/1272) remains open for the intended semantics.
 
+## Debug transport responses when the transport is off (#1281)
+
+MANAGER `sheetExecUpdate` (`0xE4D90`) and `sheetExecClean`
+(`src/xff/MANAGER/sheet_exec.c`) send a command through `nicosysdSendDataStart`,
+`nicosysdSendDataWrite` and `nicosysdExec`, then return the word at
+`response + 4` of a local response buffer (`0xE4E0C`, `0xE4EB4`). All three
+transport calls do nothing when `D_00139EF0` is zero, and neither wrapper checks
+the flag or initializes the buffer, so with the transport off they return an
+unwritten stack word. The matched `sheetExecCommit`, `sheetExecMake`,
+`csvMakeOpen`, `csvMakeCreateNewSegment`, `csvMakeDeleteSegment` and
+`csvMakeBlockWriteData` return the same word on that path.
+
+Static instruction evidence; no caller has been shown to run these with the
+transport off. Preserve the matching behaviour.
+[Issue #1281](https://github.com/TheRealestNwah/sotc-decomp/issues/1281) remains open for the callers' contract.
+
+## Distant-light lookup with no matching envelope (#1419)
+
+MANAGER `IsEnvelopeDistantLightType` (`0x7DD00`,
+`src/xff/MANAGER/IsEnvelopeDistantLightType.c`) searches three 0x40-byte
+envelope entries for one whose signed type byte at `+0x30` equals the requested
+type at `def + 0x24`. The selected pointer starts at zero. When no entry
+matches, `0x7DD4C` still loads `lw v0, 0x2C(t0)` with `t0` zero, before
+testing bit `0x20000`. A match reads the same field through the found entry.
+
+Static instruction evidence; the callers' type and envelope invariants have not
+been audited. Preserve the matching behaviour.
+[Issue #1419](https://github.com/TheRealestNwah/sotc-decomp/issues/1419) remains open for the no-match contract.
+
+## Sprite part lookup with an empty menu (#1457)
+
+MANAGER `SpriteMenuGetPartsParamByHash` (`0x96DF8`, in
+`src/xff/MANAGER/sprite_menu_parts.c`) selects a layer by hash, then searches
+that layer's parts. The layer pointer starts at zero (`0x96E24`, the delay slot
+of the `blez` at `0x96E20`). When the menu's layer count (loaded at `0x96E18`)
+is zero or less, the search is skipped and `0x96E6C` loads the layer's flags
+from `0x8(t0)` with `t0` zero.
+
+The same inline lookup, shared by the other `SpriteMenuGetParts*` functions in
+that file, has two related paths. When no layer hash matches, the pointer is
+left at the last layer, so the part search runs in the wrong layer instead of
+failing. For an object whose type byte at `+8` isn't `0x21`, the menu pointer
+is zero and the count load reads through it.
+
+Static instruction evidence; empty menus have not been shown to reach this.
+Preserve the matching behaviour. [Issue #1457](https://github.com/TheRealestNwah/sotc-decomp/issues/1457) remains open for a
+deliberate missing-layer result in the Native port.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
