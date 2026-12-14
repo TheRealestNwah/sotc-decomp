@@ -687,6 +687,55 @@ Static instruction evidence; no caller's output size has been measured.
 Preserve the matching behaviour. [Issue #1678](https://github.com/TheRealestNwah/sotc-decomp/issues/1678) remains open for a
 bounded formatting strategy in the Native port.
 
+## Seamless-stage deletion loop never advancing (#1690)
+
+GAMECORE `DeleteAllSeamlessStageObject` (`0x24198`,
+`src/xff/GAMECORE/DeleteAllSeamlessStageObject.c`) loads its cursor from
+`D_0017A3D4` once (`0x241B4`) and loops while it is nonzero (`0x241E0`),
+calling `func_0001EC38` and, when that returns nonzero, `func_0001FA68` with
+three fields of the cursor. Nothing in the loop reloads, advances or clears the
+cursor, so with `D_0017A348` set and a nonzero `D_0017A3D4` it ends only if a
+callee does not return.
+
+Static instruction evidence, without a runtime hang. Whether a nonzero cursor
+reaches this, and whether either callee leaves nonlocally, are not established.
+Preserve the matching behaviour. [Issue #1690](https://github.com/TheRealestNwah/sotc-decomp/issues/1690) remains open for that
+audit.
+
+## Variable-keep clip auxiliary scratch (#1978)
+
+MANAGER `ClipCollisionFinderWithVariableKeep4DCB` (`0xA97E0`, a Parked attempt
+in `src/xff/MANAGER/ClipCollisionFinderWithVariableKeep4DCB.c`) clips each
+finder entry with a keep distance from a callback. For a keep of zero or less it
+takes the basic clip path (`0xA9940` through `0xA9968`), which never writes the
+auxiliary-vector scratch at stack `+0x00`. On a hit it still copies that scratch
+to the result's `+0x10` (`lq` at `0xA997C`, `sq` at `0xA9984`), so the
+auxiliary result is uninitialized, or left over from an earlier positive-keep
+entry in the same call.
+
+The two known GAMECORE callers, `get_camera_collision_data` and
+`camera_collision_check_with_keep`, share a keep callback (`0xD5CA8`) that
+returns one of two fixed positive values (about 0.1 and 0.4), so they never
+take the basic path. Other or indirect callers are not audited. Preserve the
+Original's instructions while matching.
+[Issue #1978](https://github.com/TheRealestNwah/sotc-decomp/issues/1978) remains open for reachability.
+
+## LoaderSysPrintf formatting its output twice (#2385)
+
+Loader `LoaderSysPrintf` (`0x102CF8`, `src/loader/LoaderSysPrintf.c`) formats
+its arguments into a 256-byte stack buffer with `vsprintf` (`0x102D48`), then
+passes that buffer to `printf` as the format (`0x102D50`, buffer in the delay
+slot at `0x102D54`) with no further arguments, and returns `strlen` of the
+buffer. Any `%` left in the formatted text, from an escaped `%%` or a `%s`
+argument, is interpreted again by `printf`, which then reads arguments that
+were never passed. The `vsprintf` into the 256-byte buffer is unbounded as
+well.
+
+Static instruction evidence; no caller has been shown to produce a `%` after
+formatting (the #1219 exhaustion message has none). Preserve the matching
+behaviour. [Issue #2385](https://github.com/TheRealestNwah/sotc-decomp/issues/2385) remains open for an output-as-data fix in
+the Native port.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
