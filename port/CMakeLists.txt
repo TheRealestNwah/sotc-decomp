@@ -128,6 +128,18 @@ if(SOTC_PORT_SDL)
   target_link_libraries(sotc_render_gpu PUBLIC sotc_render SDL3::SDL3)
   target_compile_options(sotc_render_gpu PRIVATE ${SOTC_PORT_WARNINGS})
 
+  # SDL3 audio output for the SPU2 model, and a tool that plays notes
+  # through the whole Sound chain to check it by ear.
+  add_library(sotc_sound_sdl STATIC sound/sound_out.c)
+  target_link_libraries(sotc_sound_sdl PUBLIC sotc_sound SDL3::SDL3)
+  target_compile_options(sotc_sound_sdl PRIVATE ${SOTC_PORT_WARNINGS})
+  add_executable(soundcheck tools/soundcheck.c)
+  target_link_libraries(soundcheck PRIVATE sotc_sound_sdl)
+  target_compile_options(soundcheck PRIVATE ${SOTC_PORT_WARNINGS})
+  if(NOT MSVC AND NOT WIN32)
+    target_link_libraries(soundcheck PRIVATE m)
+  endif()
+
   # gsframe --gpu draws the dump through the GPU backend too.
   target_compile_definitions(gsframe PRIVATE SOTC_GSFRAME_GPU)
   target_link_libraries(gsframe PRIVATE sotc_render_gpu)
@@ -223,6 +235,14 @@ if(BUILD_TESTING)
     target_compile_options(test_gs_gpu PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME test_gs_gpu COMMAND test_gs_gpu WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_gs_gpu PROPERTIES SKIP_RETURN_CODE 77)
+
+    # SDL3 audio output on the dummy driver. Exits 77 (skipped) without one.
+    add_executable(test_sound_out tests/test_sound_out.c)
+    target_link_libraries(test_sound_out PRIVATE sotc_sound_sdl)
+    target_include_directories(test_sound_out PRIVATE tests)
+    target_compile_options(test_sound_out PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME test_sound_out COMMAND test_sound_out WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_sound_out PROPERTIES SKIP_RETURN_CODE 77)
   endif()
 
   # Sanitized tests on Windows need the ASan runtime DLL, which sits in
