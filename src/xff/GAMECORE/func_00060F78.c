@@ -52,8 +52,8 @@ static void func_00060F78(void *unused, int *w)
 }
 
 #ifdef NONMATCHING
-/* demo_battle: 13 differing words, same size (408 words). The stage load and
- * flag reset, the two 0x3FFFF masks and the speed store schedule differently. */
+/* demo_battle: 11 differing words, same size (408 words). The stage load and
+ * flag reset and the two 0x3FFFF masks schedule differently. */
 extern int rootPtn;
 extern char SH_StageDataDEFAULT[];
 extern char *B_0018AF68;
@@ -148,12 +148,11 @@ void demo_battle(void)
     /* The count lookup recomputes tab + 4 independently of the data lookup. */
     asm("" : "+r"(tab));
     n = dldCount((unsigned int *)(tab + 4));
-    speed = *(float *)(tab + 0x10);
+    speed = B_0018AF7C = *(float *)(tab + 0x10);
     count = n - 2;
     if (n < 2)
         count = 0;
     B_0018AF6C = d + n * 12 - 12;
-    B_0018AF7C = speed;
     B_0018AF68 = d;
     B_0018AF74 = count;
     B_0018AF70 = (DemoEnt *)(d + 12);
