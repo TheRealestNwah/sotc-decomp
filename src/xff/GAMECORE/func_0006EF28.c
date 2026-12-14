@@ -1,7 +1,10 @@
-/* Parked at 15 differences in 193 words including the split tail func_0006F1F8.
+/* Parked at 1 difference in 193 words including the split tail func_0006F1F8.
  * Riding camera nudge from the change in player position relative to the horse.
- * The remaining differences are the f22/f21 initialization after the status
- * call and the register choices and scheduling around the yaw clamp and flip. */
+ * The yaw clamp reads -yaw through a pointer to the yaw local (taken just before
+ * the multiply), so gcc keeps the scaled yaw in $f20 through the clamp and flip
+ * as in the Original (found by the permuter); f22 is copied to f21 behind an
+ * empty asm. Remaining: the copy into f21 after the status call reads $f20
+ * instead of $f22. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -35,9 +38,10 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
     } L __attribute__((aligned(16)));
     int horse;
     int st;
-    register float f20 asm("$f20");
+    float f20;
     float f21;
     register float f22 asm("$f22");
+    float *yp;
     float yaw;
 
     f20 = 0.0f;
@@ -51,6 +55,7 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
         __asm__("" : "+f"(f20));
         f22 = f20;
         f21 = f22;
+        __asm__("" : "+f"(f22));
         if (GAMEUTIL_is_player_obj_standing_on_horse(*(int *)(w + 4)) == 1) {
             f20 = 2.0f;
             f22 = 0.299999985f;
@@ -81,14 +86,17 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
                                      : "r"(&L.q), "r"(&L.d), "r"(w + 0x1B0)
                                      : "memory");
                 GAMEUTIL_get_divide_vector_value(&L.yaw, &L.pitch, 0, &L.q, p2, p3, p4);
+                yp = &f20;
                 f20 = L.yaw * f20;
                 L.yaw = f20;
                 L.pitch = L.pitch * f22;
-                if (f20 < 0.0f ? f21 < -f20 : f21 < f20) {
+                if (f20 < 0.0f ? f21 < -*yp : f21 < f20) {
                     if (0.0f <= f20)
                         L.yaw = f21;
-                    else
-                        L.yaw = -f21;
+                    else {
+                        f20 = -f21;
+                        L.yaw = f20;
+                    }
                 }
                 if (L.pitch < 0.0f ? f21 < -L.pitch : f21 < L.pitch) {
                     if (0.0f <= L.pitch)
@@ -96,8 +104,10 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
                     else
                         L.pitch = -f21;
                 }
-                if (*(int *)(w + 0x298) == 1)
-                    L.yaw = -L.yaw;
+                if (*(int *)(w + 0x298) == 1) {
+                    f20 = -L.yaw;
+                    L.yaw = f20;
+                }
             }
             *(int *)(w + 0x1A4) = 1;
             *(s128 *)(w + 0x1B0) = L.d.q;
