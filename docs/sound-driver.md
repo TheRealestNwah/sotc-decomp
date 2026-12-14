@@ -288,7 +288,36 @@ three sources with `MMIX` (bits per source, wet and dry, left and right)
 and applies its master volume. Sums are clamped to 16 bits at each stage.
 `test_spu2` checks it on hand-computed blocks, envelopes, noise sequences
 and mixes. Still to come: the reverb unit (the effect sends are computed
-and dropped), and the `libsd` layer that drives the model.
+and dropped).
+
+`port/sound/sd_spu2.c` is `libsd` over the model: the 13 routines as an
+`sd_ops` table writing the model's registers. `sceSdInit`'s defaults,
+the address encodings (byte addresses to 16-byte-aligned words; `EEA`
+keeps only its top bits) and the block transfer bookkeeping follow ps2sdk's
+open-source `libsd`, which reimplements Sony's:
+
+- voice transfers copy whole 64-byte DMA blocks at once and are complete
+  when the call returns;
+- a block transfer feeds core 0's sound data input in 0x400-byte chunks
+  (256 left samples, then 256 right) through the SPU2's two-chunk input
+  buffer; a chunk moves in when there is room and plays over 256 samples.
+  A looping transfer toggles between its halves (bit 24 of the status) and
+  raises the transfer interrupt after each one, calling the driver's
+  handler from inside `spu2_render`; a one-shot transfer interrupts once
+  and closes the input's dry `MMIX` gates, as ps2sdk's does;
+- a busy channel answers -0xD2, the code the driver waits on;
+- `NAX` reads as the word holding the sample playing (the header is
+  word 0 of a block).
+
+Where it simplifies: stopping a block transfer also drops the queued input,
+and the transfer interrupt runs on the thread that renders audio, so the
+wiring step has to serialise it with RPC calls. A block transfer started
+while the input buffer is full waits for playback; the driver's wait loops
+(as in the original) then rely on audio being rendered meanwhile.
+`test_sd_spu2` checks the mapping, the defaults and the transfers by hand,
+then runs the C driver over the layer and the model: an ADPCM voice from
+upload to key off, and the PCM stream from start to stop, sample for
+sample.
 
 ### Order of work
 
