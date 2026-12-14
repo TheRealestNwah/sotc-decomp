@@ -1,8 +1,3 @@
-/* Parked: 4 diffs with -fno-strict-aliasing (5 without), same size. Remaining: the scheduler orders the six stores
- * after Sg2ExStAdpcmOpen's argument setup (0x288-0x2A0) as cb/user/f40/file/
- * f278/f27C in the Original, but user/f27C/f278/cb/file here; source order of
- * those statements has no effect. */
-#ifdef NONMATCHING
 typedef struct {
     char b[56];
 } AdpcmSeq;
@@ -104,7 +99,7 @@ found:
     e->bits.b40 = 0;
     e->active = 1;
     {
-        int f78 = e->f78;
+        int f78;
 
         e->cb = c;
         e->user = user;
@@ -112,6 +107,7 @@ found:
         e->file = file;
         e->f278 = 0;
         e->f27C = e->f70;
+        f78 = e->f78;
         r = Sg2ExStAdpcmOpen(e->work, *(int *)(file + 0x10), e->f70, D_00139BE4, f78, 0x4000);
     }
     if (r != 0)
@@ -121,6 +117,3 @@ found:
     Sg2ExStAdpcmPreLoad(e->work);
     return i;
 }
-#else
-extern int _adpcmOpenReq(void *, int, void (*)(void), int);
-#endif
