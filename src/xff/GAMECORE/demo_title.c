@@ -49,7 +49,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 113 diffs (was 223), same size (260 words). The partition from iosCreatePartition is stored at layout +0x2D4 and used for the allocation, the wait loops test before running, the camera timing defaults to 1.0 when layout +0x2DC is null, the demo data are pointers (_CAMERA/_PLAYER/_HORSE/_LWS) offset by 4, and the LWS movie gets the game camera. Remaining: the timing value lives in $f20 and is copied to $f12 (the Original keeps 1.0 in $f20 and loads straight into $f12), and the GameObject and gcGlobalVar bases sit in other saved registers. */
+#ifdef NONMATCHING /* 3 diffs (was 113), same size (260 words). The partition from iosCreatePartition is stored at layout +0x2D4 and used for the allocation, the wait loops test before running, the camera timing is 1.0 (kept in $f20) unless layout +0x2DC holds a value, the demo data are pointers offset by 4, and the LWS movie gets the game camera. The menu loop runs scrRun every pass and only does its work while the sprite menu flag is set; it leaves through gotos. Remaining: the gcGlobalVar +0x1AC wait loop computes the base in $v0 and copies it to $s0 in the branch delay slot (ours computes it straight into $s0). */
 void demo_title(void)
 {
     int flag;
@@ -85,9 +85,14 @@ void demo_title(void)
     fadeIn(0, 0, t);
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(s4);
-    if (*(int *)(GetScriptLayoutClass(*(int *)(GameObject_DEMO_TITLE_STARTER + 8)) + 0x2DC))
-        t = *(float *)(resourceData((unsigned int *)*(int *)(GetScriptLayoutClass(*(int *)(GameObject_DEMO_TITLE_STARTER + 8)) + 0x2DC)) + 0x10);
-    s5[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_TITLEDEMO_CAMERA + 4, *(void **)(lay + 0x134), s4, *(int *)(GameObject_DEMO_TITLE_STARTER + 8), t);
+    {
+        float u;
+        if (*(int *)(GetScriptLayoutClass(*(int *)(GameObject_DEMO_TITLE_STARTER + 8)) + 0x2DC))
+            u = *(float *)(resourceData((unsigned int *)*(int *)(GetScriptLayoutClass(*(int *)(GameObject_DEMO_TITLE_STARTER + 8)) + 0x2DC)) + 0x10);
+        else
+            u = t;
+        s5[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_TITLEDEMO_CAMERA + 4, *(void **)(lay + 0x134), s4, *(int *)(GameObject_DEMO_TITLE_STARTER + 8), u);
+    }
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     s0 = SCRGetFirstObj(gcGlobalVar + 0x2B0);
     *(int *)(GetScriptCharacterClass((int)s0) + 0x1204) = 1;
@@ -104,17 +109,20 @@ void demo_title(void)
     _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_TITLE, s4, 0, 0, &p, 0);
     B_0019CF44 = 0;
     f21 = 0.0f;
-    while (p) {
-        if (*(int *)padManagerData & 0x5040)
-            f21 = 30.0f;
-        if (0.0f < f21)
-            f21 -= *(float *)(gcGlobalVar + 0x180);
-        if ((B_0019CF44 = opflowChkAbort()) != 0)
-            break;
-        if (CheckDemoCameraOrientFinished(s5[0]) && f21 <= 0.0f)
-            break;
+    for (;;) {
+        if (p) {
+            if (*(int *)padManagerData & 0x5040)
+                f21 = 30.0f;
+            if (0.0f < f21)
+                { char *g = gcGlobalVar; f21 -= *(float *)(g + 0x180); }
+            if ((B_0019CF44 = opflowChkAbort()) != 0)
+                goto end;
+            if (CheckDemoCameraOrientFinished(s5[0]) && f21 <= 0.0f)
+                goto end;
+        }
         scrRun();
     }
+end:
     func_000C9078(s4, (int)s5);
     p = 0;
     SetScriptObjDeleteCallBackFunc(s4, 0, 0);
