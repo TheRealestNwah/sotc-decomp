@@ -536,7 +536,8 @@
     "-fno-strict-aliasing"
   ],
   "src/xff/GAMECORE/func_00026238.c": [
-    "-fno-gcse"
+    "-fno-gcse",
+    "-fno-strict-aliasing"
   ],
   "src/xff/GAMECORE/nico_SmallNamazuStart.c": [
     "-fno-strict-aliasing"
