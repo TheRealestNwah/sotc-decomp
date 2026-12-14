@@ -1,8 +1,10 @@
-/* Parked attempt: about 14 instructions differ. Pinning info, print and names
-   to the Original's callee-saved registers fixes the allocation, and the
-   do/while (0) around the two field loads moves them past the base = 0 store
-   as in the Original. What is left is scheduling: the format pointer lui in
-   the print block and the order of the final sum's loads. */
+/* Parked attempt: 13 words differ. Reading the state before choosing the
+   format puts its load in the type branch's delay slot as in the Original, and
+   storing state before addr in each case 8 branch lets gcc merge the addr
+   store. Left: the base = 0 store and the numSections load swap at the top;
+   the type is loaded into v1 (the state pin takes v0); the shared print tail
+   computes the name index before loading strtab; and the last base reload and
+   the final sum use v0/v1 the other way round. */
 #ifdef NONMATCHING
 struct Section {
     int addr;
@@ -48,6 +50,8 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
     volatile int base;
     char *fmt;
     int p;
+    int q;
+    register int st asm("$2");
 
     info = info_;
     print = print_;
@@ -79,6 +83,7 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
                     sec->addr = sec->data;
                 }
                 if (print) {
+                    st = sec->state;
                     if (sec->type == 1) {
                         fmt = D_00136230;
                     } else {
@@ -90,18 +95,21 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
 
             case 8:
                 if (sec->flag) {
-                    sec->addr = allocHigh(sec->size);
+                    q = allocHigh(sec->size);
                     sec->state = 2;
+                    sec->addr = q;
                 } else {
-                    sec->addr = alloc(sec->size, sec->align);
+                    q = alloc(sec->size, sec->align);
                     sec->state = 1;
+                    sec->addr = q;
                 }
                 memset((void *)sec->addr, 0, sec->size);
                 if (print) {
                     fmt = D_00136288;
+                    st = sec->state;
                 print:
                     print(fmt, info->strtab + *names, sec->addr, sec->size,
-                          D_00131CC0[sec->state]);
+                          D_00131CC0[st]);
                 }
                 break;
             }
