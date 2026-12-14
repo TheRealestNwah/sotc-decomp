@@ -25,6 +25,7 @@ from tools.progress import (
     text_base,
     unmatched_functions,
     update_readme,
+    with_parked,
 )
 
 
@@ -440,3 +441,14 @@ def test_render_unmatched_marks_parked_in_ungrouped_lists():
     text = render_unmatched({"Loader": [(8, "a"), (16, "b")]}, {}, {"Loader": {"b"}})
     assert "## Loader (2)" in text
     assert "- `a` 8\n- `b` 16 *parked*" in text
+
+
+def test_with_parked_adds_unreferenced_parked_placeholders():
+    labels = {"main": 0x38, "func_00000078": 0x78, "func_000000B8": 0xB8, "T_000000F0": 0xF0}
+    parked = {"func_000000B8", "T_000000F0", "func_00000200", "named_park"}
+    assert with_parked({"main", "func_00000078"}, labels, parked) == {
+        "main",
+        "func_00000078",
+        "func_000000B8",
+        "T_000000F0",
+    }
