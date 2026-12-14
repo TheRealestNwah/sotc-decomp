@@ -432,6 +432,9 @@
   "src/xff/MANAGER/ptclman.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/ptclmanBuildMatPacket.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/KERNEL/func_00023DD0.c": [
     "--asm-fill-delay-slots"
   ],
