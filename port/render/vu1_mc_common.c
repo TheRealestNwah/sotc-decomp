@@ -4,30 +4,31 @@
  * MC_SKIN have the same code at different addresses.
  *
  * Besides the registers that live across calls (vu1_mc_common.h), these
- * pieces keep VF18, VF24, VF26 and I as the microcode leaves them, because
- * some entries read them without loading them first: MC_SOLID's and
+ * pieces keep VF18, VF24, VF25, VF26 and I as the microcode leaves them,
+ * because some entries read them without loading them first: MC_SOLID's and
  * MC_SKIN's sphere reflection adds VF24, MC_SKIN's entry 0x2A stores VF26 as
- * a GIF tag on every batch after the first, and MC_SKIN_DISSOLVE's sphere
- * reflection takes its first vertex's position from VF18.
+ * a GIF tag on every batch after the first, MC_SKIN_DISSOLVE's sphere
+ * reflection takes its first vertex's position from VF18, and MC_MESH's
+ * textured strips send VF25 w as every vertex's ST w.
  */
 #include "vu1_mc_common.h"
 
 /* The clipping flag bits of the last three vertices, and per plane. */
 #define CLIP_LAST3 0x03FFFFu
 #define CLIP_NEAR3 0x020820u /* -z */
-#define CLIP_PLANES3 5
 
-static const uint32_t all_outside[CLIP_PLANES3] = {
+static const uint32_t all_outside[6] = {
     0x008208u, /* -y */
     0x004104u, /* +y */
     0x002082u, /* -x */
     0x001041u, /* +x */
     0x020820u, /* -z */
+    0x010410u, /* +z (MC_MESH only) */
 };
 
-static int triangle_outside_one_plane(const struct vu1 *vu)
+int vu1_mc_triangle_outside_one_plane(const struct vu1 *vu, int far_plane)
 {
-    for (int i = 0; i < CLIP_PLANES3; i++)
+    for (int i = 0; i < (far_plane ? 6 : 5); i++)
         if (vu1_clip_all(vu, all_outside[i]))
             return 1;
     return 0;
@@ -40,7 +41,7 @@ struct vu1_mc_mark vu1_mc_mark_triangle(const struct vu1 *vu, int16_t first_two)
     if (!m.needs)
         return m;
     m.near = (vu->clip & CLIP_NEAR3) != 0;
-    m.clip = first_two < 0 && !triangle_outside_one_plane(vu);
+    m.clip = first_two < 0 && !vu1_mc_triangle_outside_one_plane(vu, 0);
     return m;
 }
 
@@ -181,8 +182,10 @@ int vu1_mc_clip_polygon(struct vu1 *vu, int n, int stride, uint32_t scratch_diff
             out += clip_edge(vu, &planes[p], cur, next, stride, &write, scratch_diff);
         }
         count = out;
-        if (stride == 3)
+        if (stride == 3) {
             vu->vf[24] = next[2]; /* the clipper's colour register; see the sphere reflection */
+            vu->vf[25] = next[1]; /* and its ST register, whose w MC_MESH's strips send */
+        }
         if (count == 0)
             return 0;
         uint16_t t = src;
@@ -220,6 +223,7 @@ void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w)
         if (textured) {
             vu1_vec st = { { uv.f[VX] * q, uv.f[VY] * q, uv.f[VZ] * q, st_w } };
             vu1_st(vu, out, st, MXYZW);
+            vu->vf[25] = st;
             vu1_st(vu, (uint32_t)(out + 1), rgba, MXYZW);
             vu1_st(vu, (uint32_t)(out + 2), xyzf, MXYZW);
         } else {
@@ -258,13 +262,13 @@ int vu1_mc_triangle_faces_camera(struct vu1 *vu, uint16_t xyzf, uint16_t near, u
 }
 
 /* Texture coordinates of a clipped triangle, shifted by their truncated mean so they stay small. */
-static void recentre_uv(vu1_vec *uv, int mode)
+static void recentre_uv(vu1_vec *uv, int mode, float third)
 {
     float sx = uv[0].f[VX] + uv[1].f[VX], sy = uv[0].f[VY] + uv[1].f[VY];
     sx = sx + uv[2].f[VX];
     sy = sy + uv[2].f[VY];
-    sx = sx * 0.333333313f;
-    sy = sy * 0.333333313f;
+    sx = sx * third;
+    sy = sy * third;
     sx = vu1_itof(vu1_ftoi(sx, 0), 0);
     sy = vu1_itof(vu1_ftoi(sy, 0), 0);
     for (int k = 0; k < 3; k++) {
@@ -288,10 +292,14 @@ static void recentre_uv(vu1_vec *uv, int mode)
 static void clip_strip_triangle(struct vu1 *vu, uint16_t in, uint16_t out, uint16_t left,
                                 const struct vu1_mc_strip *s)
 {
+    uint16_t near = vu1_ilw(vu, (uint32_t)(in - s->in_stride), VW);
+    if (vu1_mc_triangle_faces_camera(vu, (uint16_t)(out - 1), near, left, 3, s->always_cull))
+        vu1_mc_clip_textured_triangle(vu, in, s);
+}
+
+void vu1_mc_clip_textured_triangle(struct vu1 *vu, uint16_t in, const struct vu1_mc_strip *s)
+{
     int stride = s->in_stride;
-    uint16_t near = vu1_ilw(vu, (uint32_t)(in - stride), VW);
-    if (!vu1_mc_triangle_faces_camera(vu, (uint16_t)(out - 1), near, left, 3, s->always_cull))
-        return;
     vu1_vec pos[3], uv[3], col[3];
     for (int k = 0; k < 3; k++) {
         uint16_t v = (uint16_t)(in - stride * (3 - k));
@@ -301,7 +309,7 @@ static void clip_strip_triangle(struct vu1 *vu, uint16_t in, uint16_t out, uint1
         col[k] = vu1_ld(vu, (uint32_t)(v + s->col_slot));
     }
     if (s->mode >= 0) {
-        recentre_uv(uv, s->mode);
+        recentre_uv(uv, s->mode, s->third != 0.0f ? s->third : 0.333333313f);
     } else {
         float sx = uv[0].f[VX] + uv[1].f[VX], sy = uv[0].f[VY] + uv[1].f[VY];
         sx = sx + uv[2].f[VX];

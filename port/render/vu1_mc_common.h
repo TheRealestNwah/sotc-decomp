@@ -98,6 +98,12 @@ struct vu1_mc_mark {
 
 struct vu1_mc_mark vu1_mc_mark_triangle(const struct vu1 *vu, int16_t first_two);
 
+/*
+ * Whether the last three vertices are all outside one plane of the
+ * clip-test box: -y, +y, -x, +x and -z, and with `far_plane` +z too.
+ */
+int vu1_mc_triangle_outside_one_plane(const struct vu1 *vu, int far_plane);
+
 /* ---- the clipper ---- */
 
 /*
@@ -142,7 +148,16 @@ struct vu1_mc_strip {
     int swap_matrix; /* textured: clip with the clipping matrix instead of the clip-test one */
     int flat_layout; /* untextured: lit layout (position, normal, colour) */
     int always_cull; /* textured: cull even when 0x3F3 z asks for no culling */
+    float third;     /* textured: recentring's 1/3 (I), or 0 for 0.333333313 */
 };
+
+/*
+ * The clipper's part for one textured strip triangle, after any culling:
+ * position (w 1), ST and colour of the three vertices before `in` (with the
+ * strip's stride and slots) go to 0x360, ST recentred by the strip's mode,
+ * then clipped and sent.
+ */
+void vu1_mc_clip_textured_triangle(struct vu1 *vu, uint16_t in, const struct vu1_mc_strip *s);
 
 /*
  * The end of a batch: remember where things are, clip the triangles the
