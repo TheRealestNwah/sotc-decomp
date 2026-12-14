@@ -44,7 +44,7 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, char *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-#ifdef NONMATCHING /* 6 diffs: the compare zero shares a register with x instead of a fresh $f2; also covers the tail at func_000A0850 */
+#ifdef NONMATCHING /* 3 diffs (was 6): x starts as a zero pinned to $f2, which the compare uses and the else path copies into $f12, as in the Original. Remaining: z reuses that $f2 zero (mov.s $f22, $f2) where the Original builds a fresh one with mtc1 $zero, $f22; also covers the tail at func_000A0850. */
 static float func_000A0600(char *a, char *b)
 {
     Vec4 v __attribute__((aligned(16)));
@@ -92,8 +92,8 @@ static float func_000A0600(char *a, char *b)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(&v), "r"(a + 0x240) : "$2");
-    x = 0.0f;
-    if (d > 0.0f) {
+    { register float z0 __asm__("$f2") = 0.0f; x = z0;
+    if (d > z0) {
         float len;
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
@@ -106,9 +106,8 @@ static float func_000A0600(char *a, char *b)
                              "mtc1 $2, %0\n"
                              : "=f"(len) : "r"(a + 0x2E0) : "$2");
         x = d * (*(float *)(b + 0x1C) - len);
-    }
+    }}
     z = 0.0f;
-    __asm__("" : "+f"(z));
     r1 = AI_GetInterRatioOutCut(x, z, 2.0f, z, 1.0f);
     x = d * dist * *(float *)(a + 0xA0);
     if (x < z)
