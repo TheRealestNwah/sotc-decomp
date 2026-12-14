@@ -158,6 +158,7 @@ extern char D_001372E8[], D_00137300[], D_00137328[], D_00137340[], D_00137360[]
 extern char D_00137380[], D_001373B8[], D_001373C8[];
 extern char D_0013A0F0[], D_0013A0F8[], D_0013A100[], D_0013A108[], D_0013A110[];
 
+/* The nops are in the Original source (Sony hang-loop idiom); an empty while (1) would compile to a bare branch. */
 #define HANG()                       \
     while (1) {                      \
         __asm__ volatile("nop");     \
