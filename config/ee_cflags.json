@@ -552,5 +552,8 @@
   ],
   "src/xff/MANAGER/func_0007F138.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/GAMECORE/func_00060F78.c": [
+    "-fno-strict-aliasing"
   ]
 }
