@@ -264,6 +264,18 @@ libsd calls go to an `sd_ops` table, `sd.h`; threads run cooperatively in
 priority order; blocking calls return at once). `test_sg2_ref` checks it
 against the commands above, worked out by hand.
 
+The driver in C is `port/sound/sg2drv.c`. It keeps the original's queues and
+their order: an RPC call runs its commands, builds the status block, then
+the ADPCM stream monitor and one request, and the transfer thread's queued
+jobs last (the RPC thread outranks it). `test_sg2drv` runs the same
+hand-worked scenario on it as `test_sg2_ref` does on the original (in CI),
+then, with the Disc image, 40,000 random RPC calls on both side by side:
+every `libsd` call, status block and PCM buffer after the transfer
+interrupts must be identical. Half of the calls mix every command, the other
+half hammer the ADPCM stream commands on a few voices, so stream requests
+queue up and get cancelled. Each of the driver's quirks below was checked to
+make that comparison fail when it is changed.
+
 ### Order of work
 
 1. This inventory.
@@ -287,3 +299,24 @@ against the commands above, worked out by hand.
 - The status words at 0x188 are never written.
 - The ADPCM stream request queue handles at most one request per RPC call,
   and none while a stream upload is in flight.
+- Closing an ADPCM stream voice cancels its queued requests by its voice
+  number within the core (0-23), not the driver's number (0-47): closing
+  voice 30 cancels voice 6's uploads, and voice 6's queued key on.
+- Cancelling a voice's queued stream key on clears only its bit in the
+  core 0 mask, shifted by the voice number modulo 32: key off of voice 33
+  drops voice 1's queued key on.
+
+## Where the port differs
+
+Only where the original fails or reads memory it does not own; no game data
+reaches these.
+
+- Pitch table indices outside the table (extreme bends or fine tunes) read
+  the driver's other data in the original; the port clamps them to the
+  table.
+- Opening a stream on voices 48 and up writes past the stream table in the
+  original; the port only makes the `libsd` calls.
+- Playing or keying on a stream voice that is not open divides by its zero
+  interleave count: the original stops with a divide exception, the port
+  copies nothing.
+- IOP addresses outside the 2 MB IOP memory are ignored rather than read.

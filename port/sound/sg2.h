@@ -13,6 +13,7 @@ extern "C" {
 #endif
 
 #define SG2_RPC_SERVER 0x11223344u
+#define SG2_IOP_RAM_SIZE 0x200000u /* IOP memory, which command addresses point into */
 #define SG2_MAX_COMMANDS 512   /* commands per call (the driver's ring) */
 #define SG2_REPLY_SIZE 0x190u  /* status block */
 
