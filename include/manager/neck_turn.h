@@ -1,9 +1,7 @@
 #ifndef MANAGER_NECK_TURN_H
 #define MANAGER_NECK_TURN_H
 
-#include "common.h"
-
-typedef float FVEC[4] __attribute__((aligned(16)));
+#include "motion_ik.h"
 
 typedef struct {
     float unk00;
@@ -13,41 +11,6 @@ typedef struct {
     float unk10;
     float unk14;
 } IkParam;
-
-typedef struct {
-    int unk00;
-    int state;
-    int mode;
-    int reset;
-    char spring[0x10];
-    float speed;
-    char pad24[0xC];
-    FVEC goal;
-    FVEC cur;
-    FVEC targetRot;
-    union {
-        float speed;
-        int bits;
-    } yaw;
-    char pad64[0xC];
-    FVEC last;
-    int done[3];
-} IkInterest;
-
-typedef struct {
-    FVEC q;
-    FVEC ofs;
-    FVEC pos;
-    FVEC axisZ;
-    FVEC axisY;
-    float ratio_max;
-    float yaw_max;
-    float yaw_min;
-    float yaw_thr;
-    float pitch_max;
-    float blend_max;
-    char pad68[8];
-} IkTemp;
 
 typedef struct {
     float pad0;
