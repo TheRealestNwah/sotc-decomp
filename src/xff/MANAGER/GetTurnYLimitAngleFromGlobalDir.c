@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* Parked: 4 diffs: lui of YUnitVector/IdentityQuaternion and sp+0xA0 scheduled in a different order before the clamp branch */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 /* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
@@ -72,6 +71,7 @@ float GetTurnYLimitAngleFromGlobalDir(float *res, float *q, float *dir, float li
     float ang;
     float t;
     unsigned char *iq;
+    char *yv;
     float *m = matrix[0].f;
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
@@ -126,10 +126,10 @@ float GetTurnYLimitAngleFromGlobalDir(float *res, float *q, float *dir, float li
             t = -t;
         ang = t;
     }
+    yv = YUnitVector;
     iq = IdentityQuaternion;
     s = (int)(ang * 32768.0f / 3.14159274f);
-    { float *nv = rot.f; __asm__("" : "+r"(nv)); SetQuaternionByAxisRotateVWithNoRegularize(nv, -s, YUnitVector); }
+    { float *nv = rot.f; SetQuaternionByAxisRotateVWithNoRegularize(nv, -s, yv); __asm__("" : "+r"(nv)); }
     mulQ(res, iq, rot.f);
     return ang;
 }
-#endif
