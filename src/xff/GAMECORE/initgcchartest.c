@@ -1,29 +1,63 @@
-extern char gcGlobalVar[];
-extern char RO_0017C910[];
-extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
+#include "gamecore/initgcchartest.h"
+#include "gamecore/script_main.h"
 
+extern GcTaskGlobals gcGlobalVar;
 extern int rootPtn;
-extern void st_playObjAnim();
+extern int D_00179E90;
+extern int D_00179E94;
+extern int D_00179E98;
+extern char RO_0017C910[];
+extern char padManagerData[];
+extern s128 ZeroVector;
+extern void *DldSysUndefSymbol;
+extern char *GameObject_LAKE_ENV;
+extern int SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA;
+
+extern long iosGetTCountExtension(void);
+extern void *isysGetThisSubThread(void);
+extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
+extern void *GetLayoutClass(void *);
+extern ScrCharClass *GetCharacterClass(int);
+
+/* Cameraman manager. */
+extern int getDrawScreenWidth(void);
+extern int getDrawScreenHeight(void);
+extern void *create_cameraman(void *, float, void *, void *, void *, void *, int, int);
+extern void init_cameraman_manager(void);
+extern void *get_camera_obj(void *);
+extern void *get_clip_screen(void *);
+extern void set_scissor_screen_size(void *, int, int, int);
+extern void update_clip_screen(void *);
+extern void *employ_cameraman(void *);
+extern void change_main_cameraman(void *);
+extern void *get_main_cameraman(void);
+extern void *get_main_cameraman_camera_obj(void);
+extern void doit_cameraman_manager(float);
+
+/* Object groups. */
+extern int *isysGroupForFirst(void *, int);
+extern int *isysGroupForNext(int *, int);
+extern void isysGroupForExit(int, int);
+extern int *isysGetGroupSrhNext(int *);
+extern void _isysDeleteGroup(int, void *, int);
+extern void isysAddGroupRelativeWithLinkParam(int, void *, int *, int, int, int);
+extern void isysRequestDeleteObj(void *);
+extern int SCRGetGetGeometryPointerLegalParentObj(void *);
+extern int GetGeometryPointerObject(void *);
+extern void *GetScriptPriorityGroup(int);
+extern void updatePathInfo(void);
+
+/* Task setup. */
 extern void setScriptAnimationObjChildStatus();
-extern void st_defaultAI();
 extern void st_gameflow();
 extern void st_controltarget();
 extern void st_camfinalizer();
 extern void nico_soundScriptStart();
 extern void st_reloadtask();
-extern void func_0000A990(int);
-extern void func_0000B130();
-extern void D_0000B560();
-extern void func_0000B298();
-extern void D_0000B2E0();
-extern void func_0000B4E0();
-extern void D_0000B530();
-extern void D_0000B438();
 extern void SetScriptAnimationGlobalBaseInfo(void *);
 extern void SetScriptCharDefaultScriptFunc(void *);
 extern void createBinaryMemoryInfoWindow(void);
 extern void initSortDisplayObj(void);
-extern void initdefaultaitask(void);
 extern void CreateStageManager(int);
 extern void CreateStageBoundaryManager(int);
 extern void CreateBgmThread(void *);
@@ -31,12 +65,137 @@ extern void scrDemoInit(void);
 extern void setBossPathColiGroup(void *);
 extern void setHorsePathColiGroup(void *);
 
+/* Per-frame tasks. */
+extern void iosCopyMatrix(void *, void *);
+extern void iosSetCurrentMatrix(void *);
+extern void iosRotCurrentMatrixZ(float);
+extern void iosGetCurrentMatrix(void *);
+extern float getFadeValue(void);
+extern void DispDispObjGroupModel(void *);
+extern unsigned int __gameMode;
+extern void UpdateLayoutClassPastSimpleGeometry(char *);
+extern void UpdateLayoutClassParentGeometry(char *, int, int);
+extern void UpdateLayoutClassSimpleGeometry(char *, float);
+extern void GetLayoutClassWindGeometry(char *, void *);
+extern void GetClothDynamics(void *, int, int, float, float);
+extern int CheckUnderVariableXZSurface(void *, void *, void *, void *);
+extern void doit_wind_manager(float);
+extern void ptclmanFrameInit(void);
+extern void *GAMEUTIL_get_player_obj(void);
+extern void doit_particle_manager(void *, void *, void *, int, float, float);
+extern void disp_particle_manager(void);
+extern void updateSpecialEffectManager(void);
+extern void *GAMEUTIL_get_boss_obj(void);
+extern void GAMEUTIL_set_auto_get_flag_boss_interest_position(int);
+extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
+extern void CharaCtrlResetAllScriptCtrlStatus(void *thread);
+extern void InitFogColMan(void);
+extern void CreateFogColMan(void *);
+extern void ExecFogColMan(void *);
+extern int CheckPositionInsideOfJudgeVolumeObjectByLabel(void *out, int obj, int label, int pos);
+
+static void func_0000B130(void);
+static void func_0000B298(void);
+static void T_0000B2E0(void);
+static void func_0000B390(void);
+static void T_0000B438(void);
+static void func_0000B4E0(void);
+static void T_0000B530(void);
+static void T_0000B560(void);
+static int func_0000B5E0(void);
+static void func_0000B670(void *obj);
+
+/* Creates the main cameraman and starts the cameraman manager task. */
+static void func_0000A990(int arg)
+{
+    int w = getDrawScreenWidth();
+    int h = getDrawScreenHeight();
+    void *cm = create_cameraman(&rootPtn, 45.0f, gcGlobalVar.v274, gcGlobalVar.v22C, gcGlobalVar.v230,
+                                gcGlobalVar.v230, w, h);
+    void *clip;
+
+    gcCreateScriptObj(func_0000B390, 0, &rootPtn, 0x3000, 0, arg, "cameraman_manager_task");
+    init_cameraman_manager();
+    clip = get_clip_screen(get_camera_obj(cm));
+    set_scissor_screen_size(clip, 0, D_00179E90, D_00179E90);
+    set_scissor_screen_size(clip, 1, D_00179E94, D_00179E94);
+    update_clip_screen(clip);
+    change_main_cameraman(employ_cameraman(cm));
+}
+
+/* Reorders a priority group so that objects follow their geometry parents and
+ * the first kind 2 character follows the last kind 3 or 4 one. */
+static void func_0000AA90(void *group)
+{
+    int o = 0;
+    int done = 0;
+    int *g;
+
+    for (g = isysGroupForFirst(group, 0); g != 0; g = isysGroupForNext(g, 0)) {
+        char *lc;
+
+        o = *g;
+        lc = GetLayoutClass((void *)o);
+        if (lc != 0 && *(int *)(lc + 0x124) != 0) {
+            int parent = SCRGetGetGeometryPointerLegalParentObj(lc + 0xC0);
+            int *n;
+
+            if (parent == 0)
+                continue;
+            for (n = g; n != 0; n = isysGetGroupSrhNext(n)) {
+                if (*n == parent) {
+                    _isysDeleteGroup(o, group, 0);
+                    isysAddGroupRelativeWithLinkParam(o, group, n, 1, 0, 0);
+                    goto next;
+                }
+            }
+        } else if (done == 0) {
+            ScrCharClass *cc = GetCharacterClass(o);
+
+            if (cc != 0 && cc->state == 2) {
+                int found = 0;
+                int *fn = 0;
+                int *n;
+
+                for (n = g; n != 0; n = isysGetGroupSrhNext(n)) {
+                    int c = *n;
+                    ScrCharClass *k = GetCharacterClass(c);
+                    char *l;
+
+                    if (k != 0 && (unsigned short)(k->state - 3) < 2) {
+                        found = c;
+                        fn = n;
+                    } else {
+                        l = GetLayoutClass((void *)c);
+                        if (l != 0 && *(int *)(l + 0x124) != 0) {
+                            k = GetCharacterClass(GetGeometryPointerObject(l + 0xC0));
+                            if (k != 0 && k->state == 4) {
+                                found = c;
+                                fn = n;
+                            }
+                        }
+                    }
+                }
+                if (found != 0) {
+                    done = 1;
+                    _isysDeleteGroup(o, group, 0);
+                    isysAddGroupRelativeWithLinkParam(o, group, fn, 1, 0, 0);
+                }
+            }
+        }
+    next:;
+    }
+    if (o != 0)
+        isysGroupForExit(o, 0);
+}
+
+/* The st_initgcchartest task: sets up script animation and starts the game tasks. */
 static void func_0000ACF8(void)
 {
     void *info[11] = {
-        gcGlobalVar + 0x228, gcGlobalVar + 0x280, gcGlobalVar + 0x284, gcGlobalVar + 0x278,
-        gcGlobalVar + 0x27C, gcGlobalVar + 0x270, st_playObjAnim, (void *)4,
-        gcGlobalVar + 0x2AC, setScriptAnimationObjChildStatus, gcGlobalVar + 0x288,
+        gcGlobalVar.v228, gcGlobalVar.v280, gcGlobalVar.v284, gcGlobalVar.v278,
+        gcGlobalVar.v27C, gcGlobalVar.v270, st_playObjAnim, (void *)4,
+        gcGlobalVar.v2AC, setScriptAnimationObjChildStatus, gcGlobalVar.v288,
     };
 
     SetScriptAnimationGlobalBaseInfo(info);
@@ -47,25 +206,274 @@ static void func_0000ACF8(void)
     gcCreateScriptObj(st_gameflow, 0, &rootPtn, 0x2000, 0, 1, "st_gameflow");
     gcCreateScriptObj(st_controltarget, 0, &rootPtn, 0x4000, 0, 2, "st_controltarget");
     func_0000A990(7);
-    gcCreateScriptObj(D_0000B560, 0, &rootPtn, 0x2000, 0, 8, "st_fogcolman");
+    gcCreateScriptObj(T_0000B560, 0, &rootPtn, 0x2000, 0, 8, "st_fogcolman");
     initdefaultaitask();
     gcCreateScriptObj(st_camfinalizer, 0, &rootPtn, 0x1000, 0, 7, "st_camfinalizer");
     gcCreateScriptObj(func_0000B298, 0, &rootPtn, 0x1000, 0, 2, "wind_task");
-    gcCreateScriptObj(D_0000B2E0, 0, &rootPtn, 0x2800, 0, 8, "particle_task");
+    gcCreateScriptObj(T_0000B2E0, 0, &rootPtn, 0x2800, 0, 8, "particle_task");
     CreateStageManager(2);
     CreateStageBoundaryManager(8);
     gcCreateScriptObj(func_0000B4E0, 0, &rootPtn, 0x1000, 0, 3, "beforeobjgeo");
-    gcCreateScriptObj(D_0000B530, 0, &rootPtn, 0x1000, 0, 5, "afterobjgeo");
+    gcCreateScriptObj(T_0000B530, 0, &rootPtn, 0x1000, 0, 5, "afterobjgeo");
     gcCreateScriptObj(nico_soundScriptStart, 0, &rootPtn, 0x2000, 0, 4, "soundscript");
     CreateBgmThread(&rootPtn);
-    gcCreateScriptObj(D_0000B438, 0, &rootPtn, 0x1000, 0, 1, "common_task");
+    gcCreateScriptObj(T_0000B438, 0, &rootPtn, 0x1000, 0, 1, "common_task");
     scrDemoInit();
-    setBossPathColiGroup(gcGlobalVar + 0x244);
-    setHorsePathColiGroup(gcGlobalVar + 0x244 + 0x18);
+    setBossPathColiGroup(gcGlobalVar.v244);
+    setHorsePathColiGroup(gcGlobalVar.v244 + 0x18);
     gcCreateScriptObj(st_reloadtask, 0, &rootPtn, 0x2000, 0, 1, "st_reloadtask");
+}
+
+static inline unsigned char *getGlobals(void)
+{
+    return (unsigned char *)&gcGlobalVar;
+}
+
+void st_defaultAI(void)
+{
+    int self = (int)isysGetThisSubThread();
+    float last = 0.0f;
+    GetLayoutClass((void *)self);
+    for (;;) {
+        float now = *(float *)(getGlobals() + 0x178);
+        if (now - last > 10.0f) {
+            last = now;
+        }
+        scrRun();
+    }
+}
+
+void *testGetCamPos(s128 *pos, void *matrix)
+{
+    void *camera = get_main_cameraman_camera_obj();
+
+    if (camera != 0) {
+        GcLayoutClass *layout = GetLayoutClass(camera);
+
+        iosCopyMatrix(matrix, layout->matrix);
+        *pos = *layout->pos;
+    } else {
+        *pos = ZeroVector;
+    }
+    return camera;
+}
+
+void nico_kimurateststart(void)
+{
+    char *l;
+    char *pd;
+    l = GetLayoutClass(isysGetThisSubThread());
+    scrRun();
+    pd = padManagerData;
+    for (;;) {
+        if (*(int *)(pd + 0xF98) & 2) {
+            iosSetCurrentMatrix(*(void **)(l + 0x158));
+            iosRotCurrentMatrixZ(0.0034888885f);
+            iosGetCurrentMatrix(*(void **)(l + 0x158));
+        }
+        scrRun();
+    }
+}
+
+/* The st_disp task: draws the object groups unless the screen is faded out. */
+static void func_0000B130(void)
+{
+    for (;;) {
+        gcGlobalVar.t30 = iosGetTCountExtension();
+        if (getFadeValue() != 1.0f) {
+            DispDispObjGroupModel(get_main_cameraman_camera_obj());
+        }
+        gcGlobalVar.t38 = iosGetTCountExtension();
+        while (__gameMode & 0x10) {
+            scrRun();
+        }
+        scrRun();
+    }
+}
+
+void nico_clothdrive(void)
+{
+    void *th = isysGetThisSubThread();
+    char *c = GetLayoutClass(th);
+    GcTaskGlobals *g = &gcGlobalVar;
+
+    for (;;) {
+        if (*(int *)(c + 0x124) != 0) {
+            UpdateLayoutClassPastSimpleGeometry(c);
+            UpdateLayoutClassParentGeometry(c, 0, 0);
+            UpdateLayoutClassSimpleGeometry(c, g->scale);
+        }
+        GetLayoutClassWindGeometry(c, c + 0x30);
+        GetClothDynamics(th, 1, 0, g->dt, g->scale);
+        scrRun();
+    }
+}
+
+int nico_individualClothOverSurfDetectFunc(char *p, void *pos)
+{
+    char buf[0x50];
+    void *s = *(void **)(*(char **)(p + 0xC) + 0x10);
+
+    return CheckUnderVariableXZSurface(buf, s, s, pos) == 0;
+}
+
+/* The wind_task. */
+static void func_0000B298(void)
+{
+    for (;;) {
+        gcGlobalVar.tA0 = iosGetTCountExtension();
+        doit_wind_manager(gcGlobalVar.dt);
+        gcGlobalVar.tA8 = iosGetTCountExtension();
+        scrRun();
+    }
+}
+
+/* The particle_task. */
+static void T_0000B2E0(void)
+{
+    void *player;
+
+    for (;;) {
+        ptclmanFrameInit();
+        gcGlobalVar.t50 = iosGetTCountExtension();
+        player = GAMEUTIL_get_player_obj();
+        doit_particle_manager(gcGlobalVar.v230, gcGlobalVar.v240, player, func_0000B5E0(), gcGlobalVar.dt,
+                              gcGlobalVar.f170);
+        disp_particle_manager();
+        gcGlobalVar.t58 = iosGetTCountExtension();
+        updateSpecialEffectManager();
+        scrRun();
+    }
+}
+
+void *getCullingScreenSize(void)
+{
+    return &D_00179E90;
+}
+
+void *getScissoringScreenSize(void)
+{
+    return &D_00179E94;
+}
+
+void *getPlayerAliveInPauseFlag(void)
+{
+    return &D_00179E98;
+}
+
+/* The cameraman_manager_task. */
+static void func_0000B390(void)
+{
+    float f;
+    void *clip;
+
+    for (;;) {
+        gcGlobalVar.t60 = iosGetTCountExtension();
+        f = gcGlobalVar.dt;
+        clip = get_clip_screen(get_camera_obj(get_main_cameraman()));
+        set_scissor_screen_size(clip, 0, D_00179E90, D_00179E90);
+        set_scissor_screen_size(clip, 1, D_00179E94, D_00179E94);
+        update_clip_screen(clip);
+        doit_cameraman_manager(f);
+        gcGlobalVar.t68 = iosGetTCountExtension();
+        scrRun();
+    }
+}
+
+/* The common_task. */
+static void T_0000B438(void)
+{
+    for (;;) {
+        if (GAMEUTIL_get_boss_obj() == 0) {
+            GAMEUTIL_set_auto_get_flag_boss_interest_position(1);
+        }
+        scrRun();
+    }
+}
+
+void nico_defaultAI(void)
+{
+    for (;;) {
+        scrRun();
+    }
+}
+
+void nico_volatileDefaultAI(void)
+{
+    for (;;) {
+        scrRun();
+    }
+}
+
+void nico_deleteMyself(void *character)
+{
+    RequestCharacterMotionShiftFunc(character, &func_0000B670);
+}
+
+void nico_ResetScriptCtrlAI(void)
+{
+    for (;;) {
+        CharaCtrlResetAllScriptCtrlStatus(isysGetThisSubThread());
+        scrRun();
+    }
+}
+
+/* The beforeobjgeo task. */
+static void func_0000B4E0(void)
+{
+    void *group = GetScriptPriorityGroup(4);
+
+    for (;;) {
+        func_0000AA90(group);
+        updatePathInfo();
+        gcGlobalVar.t70 = iosGetTCountExtension();
+        scrRun();
+    }
+}
+
+/* The afterobjgeo task. */
+static void T_0000B530(void)
+{
+    for (;;) {
+        gcGlobalVar.t78 = iosGetTCountExtension();
+        scrRun();
+    }
+}
+
+/* The st_fogcolman task. */
+static void T_0000B560(void)
+{
+    InitFogColMan();
+    CreateFogColMan(&rootPtn);
+    for (;;) {
+        ExecFogColMan(get_main_cameraman_camera_obj());
+        scrRun();
+    }
 }
 
 void *initgcchartest(void)
 {
-    return gcCreateScriptObj(func_0000ACF8, 0, *(void **)(gcGlobalVar + 0x308), 0x10000, 0, 1, RO_0017C910);
+    return gcCreateScriptObj(func_0000ACF8, 0, gcGlobalVar.ptn308, 0x10000, 0, 1, RO_0017C910);
+}
+
+/* Returns 0 when the player is inside the lake's whistle area. */
+static int func_0000B5E0(void)
+{
+    char buf[0x60];
+    int outside = 1;
+
+    if (DldSysUndefSymbol != &GameObject_LAKE_ENV &&
+        DldSysUndefSymbol != &SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA &&
+        *(int *)(GameObject_LAKE_ENV + 8) != 0) {
+        char *cls = GetLayoutClass(GAMEUTIL_get_player_obj());
+        outside = CheckPositionInsideOfJudgeVolumeObjectByLabel(buf, *(int *)(GameObject_LAKE_ENV + 8),
+                                                               SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA,
+                                                               *(int *)(cls + 0x134)) != 1;
+    }
+    return outside;
+}
+
+static void func_0000B670(void *obj)
+{
+    isysRequestDeleteObj(obj);
 }
