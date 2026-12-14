@@ -110,6 +110,10 @@ void spu2_render(struct spu2 *spu, int16_t *out, int frames);
  * history (newest first) and is updated. */
 void spu2_decode_block(const uint8_t block[16], int16_t prev[2], int16_t out[28]);
 
+/* The voice's NAX as the chip reports it: the word holding the sample
+ * playing (the block's header is word 0). */
+uint32_t spu2_voice_nax(const struct spu2_voice *v);
+
 /* Steps an envelope phase once, as the voice does each sample. */
 void spu2_envelope_tick(struct spu2_voice *v);
 

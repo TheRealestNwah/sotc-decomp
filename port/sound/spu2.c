@@ -241,6 +241,11 @@ void spu2_key_off(struct spu2 *spu, int core, uint32_t mask)
         }
 }
 
+uint32_t spu2_voice_nax(const struct spu2_voice *v)
+{
+    return (v->nax + 1 + (v->counter >> 14)) & (SPU2_RAM_WORDS - 1);
+}
+
 static void decode_at(struct spu2 *spu, struct spu2_voice *v)
 {
     uint8_t block[16];
