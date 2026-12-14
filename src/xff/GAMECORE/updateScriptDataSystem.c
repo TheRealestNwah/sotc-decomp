@@ -1,16 +1,12 @@
-/* Parked: 1022 of 1526 words differ (exact instruction alignment 1351/1526).
+/* Parked: 10 of 1526 words differ.
  * Per-frame update of a boss AI's script data: refreshes perception and
  * movement controllers, resolves the current and pending script entries
  * through their dld handles, applies the entry's movement parameters per
- * controller type and runs its base functions. The work block is pinned to
- * $s3 like the Original; both controller switches have an explicit case -1
- * (their jump tables start at -1); the setAttainModePathWork switch keeps
- * case 4 as its own body; each per-type case resolves the entry before
- * computing the controller pointer.
- * Remaining: four words short in total: the Original has a nop after the
- * first half of most dld lookups and recomputes some handle addresses
- * (s + 0x1C, the sentinel address), and register choices in the per-type
- * cases (0xB00-0xC00, 0x1200-0x1300). */
+ * controller type and runs its base functions.
+ * Remaining: the prologue (the Original computes the aligned work pointer
+ * in $v0/$v1 and loads gcGlobalVar's address before the store at 0x4094)
+ * and the register of the resolved entry in the ORIENT_FINISH loop
+ * ($a0 against our $v1). */
 #ifdef NONMATCHING
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
@@ -152,7 +148,7 @@ extern void bgmScriptBossTickProc(void *);
 void updateScriptDataSystem(void *obj)
 {
     int bossLink = 0;
-    register char *w asm("$19") = (char *)((GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
+    register char *w asm("$19");
     int found;
     char *gaze;
     char *perc;
@@ -160,6 +156,11 @@ void updateScriptDataSystem(void *obj)
     char *s;
     int obj0;
 
+    {
+        char *t = (char *)((GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
+        __asm__("" : "+r"(t));
+        w = t;
+    }
     I(w, 0x4094) = 0;
     found = 0;
     obj0 = SCRGetFirstObj(gcGlobalVar + 0x2B0);
@@ -267,7 +268,7 @@ void updateScriptDataSystem(void *obj)
     }
     if (I(w, 0x40B0) != 0 && bossLink == 0 && P(w, 0x409C) != 0 && R(P(w, 0x409C) + 4) != 0) {
         char *c;
-        for (c = R(P(w, 0x409C) + 4); R(c) != SCRConditionDef_ORIENT_FINISH; c += 0xC) {
+        for (c = R(P(w, 0x409C) + 4); SCRConditionDef_ORIENT_FINISH != R(c); c += 0xC) {
             if (F(c, 8) <= F(w, 0x40A8) && execCondition(obj, c) != 0) {
                 P(w, 0x40A0) = R(c + 4);
                 found = 1;
@@ -280,11 +281,11 @@ void updateScriptDataSystem(void *obj)
         if (P(w, 0x409C) != 0) {
             d = R(P(w, 0x409C) + 0x20);
             if (d != 0) {
-                if (dldBase((unsigned int *)(P(w, 0x409C) + 0x20))[2] != (int)_ScriptCtrlDef) {
+                if (dldBase((unsigned int *)(P(w, 0x409C) + 0x20))[2] == (int)_ScriptCtrlDef) {
+                    CharaCtrlSetScriptCtrlStatus(obj, I(d, 4));
+                } else {
                     P(w, 0x4168) = d;
                     createScrDemoManager(obj);
-                } else {
-                    CharaCtrlSetScriptCtrlStatus(obj, I(d, 4));
                 }
             }
             if (bossLink == 0 && R(P(w, 0x409C) + 0x24) != 0)
@@ -303,14 +304,17 @@ void updateScriptDataSystem(void *obj)
             setUserPathExMode(w, I(s, 0));
             setSCRAttainRange(w, s + 0x18);
             setAttackHeadDataFormNewMode(obj);
-            if (R(s + 0x1C) != 0)
-                setPerceptionParam(perc, R(s + 0x1C));
+            if (R(s + 0x1C) != 0) {
+                char *s2 = s;
+                setPerceptionParam(perc, R(s2 + 0x1C));
+            }
             setSCRGazeStatus(obj, w, s + 0x20);
             switch (I(w, 0x4090)) {
             case -1:
                 break;
             case 0: {
                 char *m;
+                char *s;
                 s = R(P(w, 0x40A0));
                 m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
@@ -329,11 +333,12 @@ void updateScriptDataSystem(void *obj)
             }
             case 1: {
                 char *m;
+                char *s;
                 s = R(P(w, 0x40A0));
                 m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
-                setAttainRadPathWork(w, F(s, 0x30) * 0.017453292f);
+                setAttainRadPathWork(w, F(s, 0x30) * 0.017453293f);
                 setDashSlowLegCtrlWork(m, I(s, 0x34));
                 setStabilizeYSlowLegCtrlWork(m, I(s, 0x44));
                 setMoveModeSlowLegCtrlWork(m, I(s, 0x38));
@@ -345,6 +350,7 @@ void updateScriptDataSystem(void *obj)
             }
             case 2: {
                 char *m;
+                char *s;
                 s = R(P(w, 0x40A0));
                 m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
@@ -361,10 +367,12 @@ void updateScriptDataSystem(void *obj)
                 break;
             }
             case 3: {
-                char *m = w + 0x3D10;
+                char *m;
+                char *s;
                 void *ik;
                 s = R(P(w, 0x40A0));
                 ik = getWormIKWork(obj);
+                m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setAttainSpeedWormCtrlWork(m, F(s, 0x2C));
@@ -390,7 +398,7 @@ void updateScriptDataSystem(void *obj)
                     s = R(P(w, 0x40A0));
                     _setExecBaseMoveWork(slow, I(s, 0x24));
                     setAttainModePathWork(w, I(s, 0x28));
-                    setAttainRadPathWork(w, F(s, 0x30) * 0.017453292f);
+                    setAttainRadPathWork(w, F(s, 0x30) * 0.017453293f);
                     setDashSlowLegCtrlWork(slow, I(s, 0x34));
                     setStabilizeYSlowLegCtrlWork(slow, I(s, 0x44));
                     setMoveModeSlowLegCtrlWork(slow, I(s, 0x38));
@@ -414,18 +422,20 @@ void updateScriptDataSystem(void *obj)
             }
             case 5: {
                 char *m;
+                char *s;
                 s = R(P(w, 0x40A0));
                 m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
-                if (I(s, 0x2C) == 0)
-                    setAttainObjBirdCtrl2Work(m, 0);
-                else
+                if (I(s, 0x2C) != 0)
                     setAttainObjBirdCtrl2Work(m, I(w, 0x4078));
+                else
+                    setAttainObjBirdCtrl2Work(m, 0);
                 break;
             }
             case 6: {
                 char *m;
+                char *s;
                 s = R(P(w, 0x40A0));
                 m = w + 0x3D10;
                 _setExecBaseMoveWork(m, I(s, 0x24));
@@ -467,12 +477,15 @@ void updateScriptDataSystem(void *obj)
     d = R(P(w, 0x409C));
     if (d != 0 && R(d + 0x14) != 0 && execCondition(obj, d + 0x14) != 0)
         setAttackHeadDataFormNowMode(obj);
-    F(w, 0x40A4) += F(gcGlobalVar, 0x190);
-    F(w, 0x40A8) += F(gcGlobalVar, 0x190);
+    {
+        char *g = gcGlobalVar;
+        F(w, 0x40A4) += F(g, 0x190);
+        F(w, 0x40A8) += F(g, 0x190);
+    }
     updateHintWork(obj);
     if (I(w, 0x4160) != 0 && I(w, 0x4160) == *GetAnimationClass(obj)) {
         int *a = GetAnimationClass(obj);
-        if (*a != GetAnimationClass(obj)[1] && I(GetCharacterClass(obj), 0x360) != 0)
+        if (*a != GetAnimationClass(obj)[1] && *(signed char *)(GetCharacterClass(obj) + 0x360) != 0)
             CreateDeathTentacle(obj);
     }
     if (I(w, 0x4164) != 0)
