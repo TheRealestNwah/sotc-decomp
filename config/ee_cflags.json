@@ -1,575 +1,192 @@
 {
-  "src/xff/KERNEL/func_00002AB8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_0002FD38.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/func_0002FF00.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/Sg2SlotSetLfoVolDepth.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/isysDisposeModuleObjRelocationElement.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/execPointListSort.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_createPlayerParachute.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_00001260.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_00007B78.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/iosDumpGIFStatus.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_IK_footPosCalcLeafDirectConnect.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000FA1D0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000D0878.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_IK_footPosCalc.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000B53E0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/CAM_doit_view_cut_avoid_cntrl.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/SetDemoMotionOrientInfo.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/spriteInitObject.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/atanf.c": [
-    "-fno-builtin"
-  ],
-  "src/xff/KERNEL/__ieee754_atan2f.c": [
-    "-fno-builtin"
-  ],
-  "src/xff/KERNEL/__ieee754_asinf.c": [
-    "-fno-builtin"
-  ],
-  "src/xff/KERNEL/__ieee754_rem_pio2f.c": [
-    "-fno-builtin"
-  ],
-  "src/xff/KERNEL/__ieee754_powf.c": [
-    "-fno-builtin"
-  ],
-  "src/xff/MANAGER/getPosPQSAnimIntFrame.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/InitClothWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/iosDumpVIF1Status.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/CreateCsvModChkTempFileIppatu.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_0004A150.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/fallenLeafMain.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00053058.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/kirin_boss.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/DebugGetParentCharColAttr.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/InitJudgeVolumeClass.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/InitLwsDemoOrientManagerObj.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00053AE0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/ResetCharacterObjGeoDynamics.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/SpriteMenuSetLayerPriorityAllLayer.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/getBossDBInfo.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/initMcManager.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000A5900.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/get_interest_type_camera_lws_animation_data.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/modelInitDispModelClass.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/motrootdyn_startxzfit_common.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/initWormIKWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00047278.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00047D88.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GetCollisionDBNext3.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GetGeometryPointerWithCollisionDBDataGlobalPoint.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GetGeometryPointerWithCollisionEdgeGlobalPoint.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/initmanagerPartitionConf.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/iosInitKPrintfContext3D.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/begin_nico_sight_on.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/ReplayOverBGScript.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/timeAttackOverBGScript.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/SCRFuncAttackCancelForOneBoneRay.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/EndMessageScript.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00045458.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/arrowWaterMain.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/PlayDemoCameraOrient.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000B7220.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/st_controltarget.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/lightcolman.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/SlideCollisionFinder4D.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/_adpcmOpenReq.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_001289B8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/kite_path.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000B1BC8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000B2890.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/camera_etc_condition.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/playerlifebar_script.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/get_sight_on_cntrl_param_player_expression.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00101B58.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/updateBirdCtrlWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_SmallKiteAdvertiseStart.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000B6A58.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00073180.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00072EE8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000BB520.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000ED058.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000309B8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_0004BC58.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_00052C88.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000D4788.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/_initBaseMoveTmpWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000461E8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/CheckEllipticalCylinderVolumeShape.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/CheckEllipticalCylinderVolumeShapeWithInverseMatrix.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/shockRequestCalcVol.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GetMotionColSphereInfo.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/GetMotionColSphereInfoIntFrame.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E21D0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E2FD8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000EB038.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C5A50.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/entrySyncAnim.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000743D0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000746A0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000AFFC0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C2520.c": [
-    "-fno-gcse"
-  ],
-  "src/xff/GAMECORE/func_0006F230.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": [
-    "-fno-rerun-loop-opt"
-  ],
-  "src/xff/GAMECORE/func_000ECED0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/Sg2SlotSetLfoVolSpeed.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/gspacket.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/Sg2ModGetParam.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/letter.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/iosintr.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/isysGetXffEntryPointPreRelocation.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/isysJumpSubThread.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000B0BC8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C1638.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C5718.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000FA168.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000ED110.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00000218.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_0004A3D0.c": [
-    "-fno-strict-aliasing",
-    "-fno-gcse"
-  ],
-  "src/xff/MANAGER/func_00095F38.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E4A90.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_0002E220.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/getFallenLeafSize.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_0000FA50.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00052EA8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_0005BB30.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_00095458.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000CACE8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000CDAA8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000D0D78.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E2CC8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E2A40.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/debug_sep_config.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/debug_smfp_mod_config.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/sg2smfp_events.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/GAMECORE/updateHorseCtrlWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/sg2smfp_open.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/sg2smfp_play.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/GAMECORE/func_000A0058.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/sg2smfp_tick.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/func_00016380.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/get_temp_parameter_motion_ik_base.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/initScriptSpriteObj.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000E2568.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/ptclman.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_0007C670.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/ptclmanBuildMatPacket.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_00023DD0.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/KERNEL/iosthread.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/isysLaunchModule.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/Sg2ModTickProc.c": [
-    "--asm-fill-delay-slots",
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000A9A10.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000AAC20.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000AA150.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_00025028.c": [
-    "--asm-fill-delay-slots"
-  ],
-  "src/xff/MANAGER/windowSetMouseStatus.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C0178.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000D93F0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/get_particle_parameter_blend_doit.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/sheetMgrResolve.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/windowAddControl.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/InitSpriteObj.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/isys_object.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000DDAC0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeDownHead.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_000024E0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000D2B30.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000586C0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/KERNEL/func_00012C30.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/doit_particle_manager.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/init_particle_manager.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/sheetFileUnloadCallBack.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/updateUserPathWork.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000AB478.c": [
-    "-fno-gcse"
-  ],
-  "src/xff/GAMECORE/func_000F6418.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000124A0.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/gameutil.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000A7630.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00026238.c": [
-    "-fno-gcse",
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/nico_SmallNamazuStart.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/get_camera_lws_animation_data.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000D3B80.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/windowDraw.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/lineObjectDispImmediate.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_0007F138.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_00092CE8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_00060F78.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/MANAGER/func_000C17C8.c": [
-    "-fno-strict-aliasing"
-  ],
-  "src/xff/GAMECORE/func_000FA2D8.c": [
-    "-fno-strict-aliasing"
-  ]
+  "src/xff/GAMECORE/CAM_doit_view_cut_avoid_cntrl.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/EndMessageScript.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/PlayDemoCameraOrient.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/ReplayOverBGScript.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/SCRFuncAttackCancelForOneBoneRay.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/_initBaseMoveTmpWork.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/arrowWaterMain.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/begin_nico_sight_on.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/camera_etc_condition.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/execPointListSort.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/fallenLeafMain.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00000218.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0000FA50.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00026238.c": ["-fno-gcse", "-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0002E220.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00045458.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000461E8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00047278.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00047D88.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0004A150.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0004A3D0.c": ["-fno-strict-aliasing", "-fno-gcse"],
+  "src/xff/GAMECORE/func_00052EA8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00053058.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00053AE0.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0005BB30.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00060F78.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_0006F230.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00072EE8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00073180.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000A0058.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000A5900.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000A7630.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000A9A10.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000AA150.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000AAC20.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000AB478.c": ["-fno-gcse"],
+  "src/xff/GAMECORE/func_000B1BC8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000B2890.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000B53E0.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000B6A58.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000B7220.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000BB520.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000D0878.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000DDAC0.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000ECED0.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000ED058.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000ED110.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000F6418.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000FA168.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000FA1D0.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000FA2D8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00101B58.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_001289B8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/gameutil.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/getFallenLeafSize.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/get_sight_on_cntrl_param_player_expression.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/initWormIKWork.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/kirin_boss.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/kite_path.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_IK_footPosCalc.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_IK_footPosCalcLeafDirectConnect.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_SmallKiteAdvertiseStart.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_SmallNamazuStart.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeDownHead.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_createPlayerParachute.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/playerlifebar_script.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/st_controltarget.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/timeAttackOverBGScript.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/updateBirdCtrlWork.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/updateHorseCtrlWork.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/updateUserPathWork.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/Sg2ModGetParam.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/Sg2ModTickProc.c": ["--asm-fill-delay-slots", "-fno-strict-aliasing"],
+  "src/xff/KERNEL/Sg2SlotSetLfoVolDepth.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/Sg2SlotSetLfoVolSpeed.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/__ieee754_asinf.c": ["-fno-builtin"],
+  "src/xff/KERNEL/__ieee754_atan2f.c": ["-fno-builtin"],
+  "src/xff/KERNEL/__ieee754_powf.c": ["-fno-builtin"],
+  "src/xff/KERNEL/__ieee754_rem_pio2f.c": ["-fno-builtin"],
+  "src/xff/KERNEL/atanf.c": ["-fno-builtin"],
+  "src/xff/KERNEL/debug_sep_config.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/debug_smfp_mod_config.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/func_00001260.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_000024E0.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_00002AB8.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_00007B78.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_00012C30.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_00016380.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/func_00023DD0.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/func_00025028.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/func_0002FD38.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/func_0002FF00.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/gspacket.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/iosDumpGIFStatus.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/iosDumpVIF1Status.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/iosintr.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/iosthread.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/isysDisposeModuleObjRelocationElement.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/isysGetXffEntryPointPreRelocation.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/isysJumpSubThread.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/isysLaunchModule.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/isys_object.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/letter.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/sg2smfp_events.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/sg2smfp_open.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/sg2smfp_play.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/sg2smfp_tick.c": ["--asm-fill-delay-slots"],
+  "src/xff/MANAGER/CheckEllipticalCylinderVolumeShape.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/CheckEllipticalCylinderVolumeShapeWithInverseMatrix.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/CreateCsvModChkTempFileIppatu.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/DebugGetParentCharColAttr.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": ["-fno-rerun-loop-opt"],
+  "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetCollisionDBNext3.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetGeometryPointerWithCollisionDBDataGlobalPoint.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetGeometryPointerWithCollisionEdgeGlobalPoint.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetMotionColSphereInfo.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetMotionColSphereInfoIntFrame.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/InitClothWork.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/InitJudgeVolumeClass.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/InitLwsDemoOrientManagerObj.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/InitSpriteObj.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ResetCharacterObjGeoDynamics.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/SetDemoMotionOrientInfo.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/SlideCollisionFinder4D.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/SpriteMenuSetLayerPriorityAllLayer.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/_adpcmOpenReq.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/doit_particle_manager.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/entrySyncAnim.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000124A0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000309B8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_0004BC58.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00052C88.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000586C0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000743D0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000746A0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_0007C670.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_0007F138.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00092CE8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00095458.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00095F38.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000AFFC0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000B0BC8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000C0178.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000C1638.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000C17C8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000C2520.c": ["-fno-gcse"],
+  "src/xff/MANAGER/func_000C5718.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000C5A50.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000CACE8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000CDAA8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000D0D78.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000D2B30.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000D3B80.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000D4788.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000D93F0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E21D0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E2568.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E2A40.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E2CC8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E2FD8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E4A90.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000EB038.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/getBossDBInfo.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/getPosPQSAnimIntFrame.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/get_camera_lws_animation_data.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/get_interest_type_camera_lws_animation_data.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/get_particle_parameter_blend_doit.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/get_temp_parameter_motion_ik_base.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/initMcManager.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/initScriptSpriteObj.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/init_particle_manager.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/initmanagerPartitionConf.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/iosInitKPrintfContext3D.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/lightcolman.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/lineObjectDispImmediate.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/modelInitDispModelClass.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/motrootdyn_startxzfit_common.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ptclmanBuildMatPacket.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/sheetFileUnloadCallBack.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/sheetMgrResolve.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/spriteInitObject.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/windowAddControl.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/windowDraw.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/windowSetMouseStatus.c": ["-fno-strict-aliasing"]
 }
