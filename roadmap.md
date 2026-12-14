@@ -161,6 +161,44 @@ The port ships as source only until 1.0. After that, prebuilt binaries may go
 on GitHub Releases, each with the maintainer's explicit permission and never
 with Original game files.
 
+### Listing in launchers (at 1.0)
+
+The goal is to list the port in [RecompLauncher](https://recomplauncher.com/sdk)
+and [Quiver Launcher](https://quiverlauncher.com). Both install and update apps
+straight from a project's GitHub Releases. Both let the player bring their own
+copy of the game. Neither hosts game files. A few of their rules shape the port
+now, so it fits them without rework:
+
+- **Portable build.**
+  - Ship one zip per system, with the system and processor in the file name
+    (`<name>-v1.0.0-Windows-x64.zip`).
+  - No installer, no administrator rights, and no self-updater.
+  - One program starts the game.
+- **One data folder.** Saves, settings and caches all go under a single data
+  path:
+  - the path in `RECOMPLAUNCHER_DATA` when that variable is set;
+  - otherwise a folder beside the program, or the user's usual per-user
+    folder.
+
+  Nothing is written to the registry or anywhere else outside the data folder.
+  Caches go in their own `cache/` folder, so save backups skip them.
+- **The Disc image as an input.** The game takes the path to the owner's Disc
+  image on the command line. A `recomplauncher.json` in each release describes:
+  - that input, checked as an NTSC-U disc by its `SCUS_974.72` hash, which is
+    what earns the launcher's verified badge;
+  - where the saves are;
+  - the video settings it offers, which the launcher writes to the port's
+    settings file.
+
+  Quiver needs no file of its own. It reads the same releases.
+- **Getting listed.** The maintainer submits the repository on each site:
+  - RecompLauncher: a free developer account, signed in with the GitHub account
+    that owns the repository.
+  - Quiver: sign in, then use "Submit an app".
+
+  Submit after the first release that plays (1.0). The RecompLauncher launcher's
+  developer tools check a local build's `recomplauncher.json` before then.
+
 ### Community proposals awaiting scope decisions
 
 [Feature request #498](https://github.com/TheRealestNwah/sotc-decomp/issues/498)
