@@ -11,6 +11,7 @@ from tools.try_compilers import (
     fix_moves,
     indexed_la_barriers,
     jump_barriers,
+    score_row,
     verdict,
     volatile_barriers,
     wsl_path,
@@ -82,6 +83,30 @@ def test_verdict_marks_unchecked_same_file_targets():
     target = Function([0x0C000010], {0: Reloc(4, ".text", True, 0x40)})
     built = Function([0x0C000000], {0: Reloc(4, "callee", False, 0)})
     assert verdict(target, built) == ("MATCH?", 0)
+
+
+def test_score_row_counts_functions_a_later_build_adds():
+    # Issue #4888: a second flag set (-DNONMATCHING) emits a function the
+    # first didn't; its differences must count in that row's total.
+    callback = Function([0x03E00008, 0x00000000], {})
+    guarded = Function([0x24020001, 0x03E00008], {})
+    targets = {"callback": callback, "guarded": guarded}
+    header, cells, total, names = score_row([], targets, {"callback": callback})
+    assert (header, cells, total, names) == (["callback"], ["MATCH"], 0, ["callback"])
+    wrong = Function([0x24020002, 0x03E00008], {})
+    built = {"callback": callback, "guarded": wrong, "not_original": callback}
+    header, cells, total, names = score_row(header, targets, built)
+    assert header == ["callback", "guarded"]
+    assert cells == ["MATCH", "1"]
+    assert total == 1
+    assert names == ["callback", "guarded"]
+
+
+def test_score_row_marks_functions_missing_from_a_build():
+    f = Function([0x03E00008, 0x00000000], {})
+    targets = {"a": f, "b": f}
+    header, cells, total, _ = score_row(["a", "b"], targets, {"b": f})
+    assert (header, cells, total) == (["a", "b"], ["-", "MATCH"], 0)
 
 
 def test_fix_moves_uses_daddu(tmp_path):

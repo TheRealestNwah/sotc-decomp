@@ -207,6 +207,22 @@ def verdict(target: Function, built: Function) -> tuple[str, int]:
     return ("MATCH?" if mismatches else "MATCH"), 0
 
 
+def score_row(
+    header: list[str], targets: dict[str, Function], built: dict[str, Function]
+) -> tuple[list[str], list[str], int, list[str]]:
+    """Score one build: (header, cells, total, names). `names` are the built
+    functions that have an Original; each build is scored on all of its own
+    functions, whatever earlier builds emitted (issue #4888). `header` grows
+    by any name this build adds, and `cells` follows it, `-` for a function
+    this build doesn't have."""
+    names = [n for n in built if n in targets]
+    header = header + [n for n in names if n not in header]
+    results = {n: verdict(targets[n], built[n]) for n in names}
+    cells = [results[n][0] if n in results else "-" for n in header]
+    total = sum(count for _, count in results.values())
+    return header, cells, total, names
+
+
 def disassemble(word: int) -> str:
     import rabbitizer  # comes with spimdisasm
 
@@ -274,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         tmpdir = Path(tmp)
         source = tmpdir / "input.c"
         source.write_text(args.source.read_text(encoding="utf-8"), encoding="utf-8")
-        header = None
+        header: list[str] = []
         for compiler in compilers:
             for flags in args.flags:
                 asm, obj = tmpdir / "out.s", tmpdir / "out.o"
@@ -302,17 +318,15 @@ def main(argv: list[str] | None = None) -> int:
                             targets[n] = function(original, n, 4 * len(fn.words))
                         except KeyError:
                             pass  # not in the original
-                names = [n for n in built if n in targets]
-                if header is None:
-                    header = names
-                    print(f"{'':{names_width + 11}} " + " ".join(f"{n[:14]:>14}" for n in names))
-                cells = [verdict(targets[n], built[n]) for n in header if n in built]
-                total = sum(count for _, count in cells)
-                print(f"{label} " + " ".join(f"{text:>14}" for text, _ in cells)
+                new_header, cells, total, names = score_row(header, targets, built)
+                if new_header != header:
+                    header = new_header
+                    print(f"{'':{names_width + 11}} " + " ".join(f"{n[:14]:>14}" for n in header))
+                print(f"{label} " + " ".join(f"{text:>14}" for text in cells)
                       + f"   total {total}")  # fmt: skip
                 if args.diff:
-                    for n in header:
-                        if n in built and verdict(targets[n], built[n])[0] != "MATCH":
+                    for n in names:
+                        if verdict(targets[n], built[n])[0] != "MATCH":
                             show_diff(n, targets[n], built[n])
     return 0
 
