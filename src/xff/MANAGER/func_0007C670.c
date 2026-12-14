@@ -1,7 +1,8 @@
-/* Parked attempt: 9 differing words (292/292). Remaining: in case 0x1A the
- * flag word and the 0x10000/0x20000 bit swap $v0/$v1, and in case 0x18 the
- * vecSub temp (sp+0x10) and w+0xE0 swap $v0/$v1. The helpers are inline copies
- * of globalLightCalcLightNum and CalcColorParam{Distant,Ambient}Light. Needs
+/* Parked attempt: 2 differing words (292/292). Remaining: in case 0x18 the
+ * Original computes the vecSub temp (sp+0x10) before w+0xE0, ours after. The
+ * first vecSub there is written out with its destination pinned to $3, the
+ * register the Original uses. The helpers are inline copies of
+ * globalLightCalcLightNum and CalcColorParam{Distant,Ambient}Light. Needs
  * -fno-strict-aliasing for the store order (gamelight.c matches with it too). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -162,7 +163,15 @@ static inline void setSpotLight(char *w, char *src)
     v[1] = m;
     v[2] = m;
     r = vecLengthSq(v);
-    vecSub(t, p, (float *)(w + 0xE0));
+    {
+        register float *d asm("$3") = t;
+
+        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                             "lqc2 vf6, 0x0(%2)\n"
+                             "vsub.xyz vf5, vf5, vf6\n"
+                             "sqc2 vf5, 0x0(%0)\n"
+                             : : "r"(d), "r"(p), "r"((float *)(w + 0xE0)) : "memory");
+    }
     vecSub(v, v, t);
     len = fsqrt(vecLengthSq(p));
     *(float *)(w + 0x134) = len;
@@ -200,7 +209,10 @@ int func_0007C670(GlobalLightWork *w, GlobalLightDef *def, char *src)
         if (*(signed char *)(s + 0x24) != 0)
             *(unsigned int *)(light + 0x2C) |= 0x1000;
         *(unsigned char *)(light + 0x30) = *(unsigned char *)(s + 0x14);
-        { int f = IsFullFixFormat(*def->res); *(unsigned int *)(light + 0x2C) |= f == 0 ? 0x20000 : 0x10000; }
+        if (IsFullFixFormat(*def->res) == 0)
+            *(unsigned int *)(light + 0x2C) |= 0x20000;
+        else
+            *(unsigned int *)(light + 0x2C) |= 0x10000;
         ret = 1;
         goto end;
     case 0x19:
