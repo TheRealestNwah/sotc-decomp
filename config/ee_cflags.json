@@ -552,5 +552,8 @@
   ],
   "src/xff/MANAGER/func_0007F138.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/func_00092CE8.c": [
+    "-fno-strict-aliasing"
   ]
 }
