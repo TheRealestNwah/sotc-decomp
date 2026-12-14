@@ -14,7 +14,9 @@ from tools.progress import (
     loader_progress,
     module_functions,
     parked_functions,
+    port_groundwork,
     read_sdk_routines,
+    render_bars,
     render_sdk,
     render_table,
     render_unmatched,
@@ -381,3 +383,29 @@ def test_render_sdk_adds_handwritten_asm_when_listed():
     assert render_sdk(plain, Progress(0, 3, 0)).endswith("A 0, B 2.")
     line = render_sdk(progress, Progress(0, 3, 0, handwritten=1))
     assert line.endswith("Handwritten asm, classified and left out too: Loader 1, B 1.")
+
+
+ROADMAP_TEXT = """## Native port
+- [x] not counted
+### Platform layer groundwork
+- [x] Disc reader
+- [ ] Owner records runs
+  over two lines
+- [x] Runtime core
+### After 1.0
+- [ ] Linux
+"""
+
+
+def test_port_groundwork_counts_its_section_only():
+    assert port_groundwork(ROADMAP_TEXT) == (2, 3)
+    assert port_groundwork("# Roadmap\n- [x] other\n") == (0, 0)
+
+
+def test_native_port_row_reports_groundwork():
+    a = {"A": Progress(1, 4, 0)}
+    loader = Progress(2, 8, 0)
+    assert "| Native PC port | groundwork 2 | 3 items | 67% |" in render_table(a, loader, (2, 3))
+    assert "| Native PC port | not started | - | 0% |" in render_table(a, loader)
+    bars = render_bars(a, loader, (2, 3))
+    assert "Native PC port" in bars and "(groundwork 2 of 3)" in bars
