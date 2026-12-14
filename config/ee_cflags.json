@@ -158,6 +158,7 @@
   "src/xff/MANAGER/func_000D3B80.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000D4788.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000D93F0.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000DB0B8.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000EB038.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getBossDBInfo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getPosPQSAnimIntFrame.c": ["-fno-strict-aliasing"],
