@@ -78,6 +78,78 @@ static void test_registers(void)
     CHECK_EQ(spu->core[0].attr & 0x80, 0x80);
 }
 
+static void test_effects(void)
+{
+    reset();
+    ops->init(&sd, 0);
+    struct spu2_core *c = &spu->core[0];
+    struct spu2_reverb *r = &c->reverb;
+
+    /* Room: work area 0x26C0 bytes below EEA 0x1DFFFF; registers in words. */
+    struct sd_effect_attr fx = { 0, 1, 0x1000, -0x1000, 0, 0 };
+    CHECK_EQ(ops->set_effect_attr(&sd, 0, &fx), 0);
+    CHECK_EQ(ops->get_addr(&sd, SD_A_ESA), 0x1DD940u);
+    CHECK_EQ(r->pos, 0x1DD940u >> 1);
+    CHECK_EQ(r->dapf1, 0x7Du << 2);
+    CHECK_EQ(r->vol[SPU2_R_VIIR], 0x6D80);
+    CHECK_EQ(r->vol[SPU2_R_VWALL], (int16_t)0xBA80);
+    CHECK_EQ(r->addr[SPU2_R_LSAME], 0x4D6u << 2);
+    CHECK_EQ(r->addr[SPU2_R_RAPF2], 0x5Cu << 2);
+    CHECK_EQ(r->vol[SPU2_R_VRIN], (int16_t)0x8000);
+    CHECK_EQ(c->evol_l, 0x1000);
+    CHECK_EQ(c->evol_r, -0x1000);
+    CHECK_EQ(ops->set_effect_attr(&sd, 0, &(struct sd_effect_attr){ 0, 10, 0, 0, 0, 0 }), -1);
+
+    /* Echo: delay (0x7F + 1) << 5 = 0x1000 (8-byte units) moves the
+     * addresses, feedback ((0x40 << 7) + 0x40) << 1 = 0x4080 is vWALL. */
+    fx.mode = 7;
+    fx.delay = 0x7F;
+    fx.feedback = 0x40;
+    ops->set_effect_attr(&sd, 1, &fx);
+    r = &spu->core[1].reverb;
+    CHECK_EQ(r->vol[SPU2_R_VWALL], 0x4080);
+    CHECK_EQ(r->addr[SPU2_R_LSAME], (0x2000u - 3) << 2);
+    CHECK_EQ(r->addr[SPU2_R_RSAME], (0x1000u - 3) << 2);
+    CHECK_EQ(r->addr[SPU2_R_DLSAME], (0x0009u + 0x1000) << 2); /* dRSAME + delay */
+    CHECK_EQ(r->addr[SPU2_R_LAPF1], (0x0008u + 0x1000) << 2);
+    CHECK_EQ(ops->get_addr(&sd, SD_A_ESA | 1), 0x1FFFFFu - (0x18040 - 2) - 1);
+
+    /* Clearing (0x100) with effects on zeroes the old mode's area, then the
+     * new one's; the 0x40 odd bytes go in a first 64-byte transfer. */
+    reset();
+    ops->init(&sd, 0);
+    ops->set_core_attr(&sd, SD_C_EFFECT_ENABLE, 1);
+    for (uint32_t i = 0xE0000; i < 0xF0000; i++)
+        spu->ram[i] = 0xFFFF;
+    fx.mode = 6; /* space: 0xF6C0 bytes */
+    ops->set_effect_attr(&sd, 0, &fx);
+    CHECK_EQ(spu->ram[0xE84A0], 0xFFFF);
+    fx.mode = 0x301; /* room, clear, through DMA channel 1 */
+    ops->set_effect_attr(&sd, 0, &fx);
+    CHECK_EQ(spu->ram[0xE849F], 0xFFFF);
+    CHECK_EQ(spu->ram[0xE84A0], 0);
+    CHECK_EQ(spu->ram[0xEECA0], 0);
+    CHECK_EQ(spu->ram[0xEFFFF], 0);
+    CHECK_EQ(spu->core[0].attr & 0x80, 0x80);
+    CHECK_EQ(sd.effect[0].mode, 0x301);
+
+    /* Without effects on, only the new area is cleared. */
+    for (uint32_t i = 0xE0000; i < 0xF0000; i++)
+        spu->ram[i] = 0xFFFF;
+    ops->set_core_attr(&sd, SD_C_EFFECT_ENABLE, 0);
+    fx.mode = 0x105;
+    ops->set_effect_attr(&sd, 0, &fx);
+    /* Hall: 0xADE0 bytes from word 0xEA910. Its 0x60 odd bytes get one
+     * 64-byte transfer, so words 0xEA930-0xEA93F stay as they were. */
+    CHECK_EQ(spu->ram[0xEA90F], 0xFFFF);
+    CHECK_EQ(spu->ram[0xEA910], 0);
+    CHECK_EQ(spu->ram[0xEA92F], 0);
+    CHECK_EQ(spu->ram[0xEA930], 0xFFFF);
+    CHECK_EQ(spu->ram[0xEA940], 0);
+    CHECK_EQ(spu->ram[0xEFFFF], 0);
+    CHECK_EQ(spu->core[0].attr & 0x80, 0);
+}
+
 static int handler_calls;
 static uint32_t handler_status[8];
 
@@ -245,6 +317,32 @@ static void test_driver(void)
     rpc(drv, SG2_PCM_STREAM_STOP, 0, 0, 0);
     spu2_render(spu, out, 1);
     CHECK_EQ(out[0], 0);
+
+    /* Reverb through the driver: depth, then hall with a work-area clear
+     * (command 0x0D runs on the transfer thread): master volume muted
+     * around it and restored, EVOL from the depth. */
+    rpc(drv, SG2_EFFECT_DEPTH, 1, 0x3000, 0x3000);
+    rpc(drv, SG2_EFFECT_MODE_CLEAR, 1, 5, 0);
+    CHECK_EQ(ops->get_addr(&sd, SD_A_ESA | 1), 0x1FFFFFu - (0xADE0 - 2) - 1);
+    CHECK_EQ(spu->core[1].evol_l, 0x3000);
+    CHECK_EQ(spu->core[1].mvol_l, 0x3FFF);
+    CHECK_EQ(sd.effect[1].mode, 0x305);
+    /* A voice with only its effect send on: silent while it plays dry,
+     * then the hall's tail after it stops. */
+    rpc(drv, SG2_EFFECT_SEND, 0, 0, 1u << 6);
+    spu->core[1].vmixl = spu->core[1].vmixr = 0;
+    rpc(drv, SG2_KEY_ON, 0, 0, 1u << 6);
+    spu2_render(spu, out, 256);
+    rpc(drv, SG2_KEY_OFF, 0, 0, 1u << 6);
+    spu2_render(spu, out, 64);
+    CHECK_EQ(spu->core[1].voice[6].phase, SPU2_OFF);
+    int tail = 0;
+    for (int f = 0; f < 4; f++) {
+        spu2_render(spu, out, 512);
+        for (int i = 0; i < 2 * 512; i++)
+            tail |= out[i] != 0;
+    }
+    CHECK(tail);
     free(drv);
 }
 
@@ -257,6 +355,7 @@ int main(void)
     test_init();
     test_registers();
     test_transfers();
+    test_effects();
     test_driver();
     free(iop);
     free(spu);

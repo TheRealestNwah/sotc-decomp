@@ -287,8 +287,17 @@ data input (`BVOL`) and, on core 1, core 0's output (`AVOL`), gates the
 three sources with `MMIX` (bits per source, wet and dry, left and right)
 and applies its master volume. Sums are clamped to 16 bits at each stage.
 `test_spu2` checks it on hand-computed blocks, envelopes, noise sequences
-and mixes. Still to come: the reverb unit (the effect sends are computed
-and dropped).
+and mixes.
+
+The reverb is psx-spx's formula (same and different side reflections, a
+four-tap comb, two all-pass filters, saturating stores, products divided by
+0x8000) on each core's work area from `ESA` to `EEA`, one step per two
+output samples. The effect sends (voices, input and, on core 1, core 0's
+output, each through its wet `MMIX` gate) are filtered down to that rate
+with psx-spx's 39-tap half-band filter, and the output is zero-stuffed and
+filtered back up with the same filter at double gain, then scaled by
+`EVOL` and added to the dry mix before the master volume. Work-area writes
+follow the core's effect enable (`ATTR` bit 7); reads always happen.
 
 `port/sound/sd_spu2.c` is `libsd` over the model: the 13 routines as an
 `sd_ops` table writing the model's registers. `sceSdInit`'s defaults,
@@ -305,6 +314,14 @@ open-source `libsd`, which reimplements Sony's:
   raises the transfer interrupt after each one, calling the driver's
   handler from inside `spu2_render`; a one-shot transfer interrupts once
   and closes the input's dry `MMIX` gates, as ps2sdk's does;
+- `sceSdSetEffectAttr` loads one of ten reverb presets (ps2sdk's tables,
+  which are byte for byte those in the game's `LIBSD.IRX`, checked
+  locally), places the work area below `EEA`, sets `EVOL` from the depth
+  and, for echo and delay, derives the delay addresses and feedback; with
+  the clear flag (0x100) it zeroes the previous mode's area (when effects
+  were on) and the new one, in 1 KB voice transfers whose odd remainder
+  gets a single 64-byte transfer, as ps2sdk's does. 0x200, the driver's
+  "clear through channel 1", changes nothing observable;
 - a busy channel answers -0xD2, the code the driver waits on;
 - `NAX` reads as the word holding the sample playing (the header is
   word 0 of a block).
@@ -336,8 +353,9 @@ sample.
 - Negative voice volumes become `0x7FFF + v`, one below the exact
   phase-inverted value.
 - Effect mode flags 0x100 and 0x200 stay in the stored mode after a clear
-  (see "Effects"), and the clear leaves the effect-return volume at 0 until
-  the next mode change.
+  (see "Effects"). The driver zeroes the effect-return volume before a
+  clear and does not restore it; `sceSdSetEffectAttr` sets it from the
+  stored depth.
 - Two pitch table entries are out of sequence (see "Pitch").
 - The status words at 0x188 are never written.
 - The ADPCM stream request queue handles at most one request per RPC call,

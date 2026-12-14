@@ -11,8 +11,8 @@
  * Registers keep the hardware's encodings (libsd writes them as they are);
  * addresses are in 16-bit words of sound memory, as on the chip.
  * The rules come from the PlayStation's SPU, which the SPU2 cores repeat at
- * 48 kHz (psx-spx, "Sound Processing Unit"). The reverb unit is not
- * modelled yet: the effect path is computed and dropped.
+ * 48 kHz (psx-spx, "Sound Processing Unit"), including the reverb unit,
+ * which runs at half the rate on each core's effect sends.
  */
 #ifndef SOTC_PORT_SOUND_SPU2_H
 #define SOTC_PORT_SOUND_SPU2_H
@@ -66,6 +66,55 @@ struct spu2_voice {
     int16_t out;           /* last output after the envelope */
 };
 
+/* Reverb registers, in the PlayStation's order (psx-spx names in comments).
+ * Addresses are in words, relative to the reverb's buffer position. */
+enum spu2_reverb_addr {
+    SPU2_R_LSAME,  /* mLSAME */
+    SPU2_R_RSAME,
+    SPU2_R_LCOMB1, /* mLCOMB1 */
+    SPU2_R_RCOMB1,
+    SPU2_R_LCOMB2,
+    SPU2_R_RCOMB2,
+    SPU2_R_DLSAME, /* dLSAME */
+    SPU2_R_DRSAME,
+    SPU2_R_LDIFF,  /* mLDIFF */
+    SPU2_R_RDIFF,
+    SPU2_R_LCOMB3,
+    SPU2_R_RCOMB3,
+    SPU2_R_LCOMB4,
+    SPU2_R_RCOMB4,
+    SPU2_R_DLDIFF, /* dLDIFF */
+    SPU2_R_DRDIFF,
+    SPU2_R_LAPF1,  /* mLAPF1 */
+    SPU2_R_RAPF1,
+    SPU2_R_LAPF2,
+    SPU2_R_RAPF2,
+    SPU2_R_ADDRS
+};
+
+enum spu2_reverb_vol {
+    SPU2_R_VIIR,
+    SPU2_R_VCOMB1,
+    SPU2_R_VCOMB2,
+    SPU2_R_VCOMB3,
+    SPU2_R_VCOMB4,
+    SPU2_R_VWALL,
+    SPU2_R_VAPF1,
+    SPU2_R_VAPF2,
+    SPU2_R_VLIN,
+    SPU2_R_VRIN,
+    SPU2_R_VOLS
+};
+
+struct spu2_reverb {
+    uint32_t dapf1, dapf2;        /* APF displacements, words */
+    uint32_t addr[SPU2_R_ADDRS];
+    int16_t vol[SPU2_R_VOLS];
+    uint32_t pos;                 /* buffer position, ESA..EEA */
+    int16_t in[2][64], out[2][64]; /* 48 kHz histories for the resampling filter */
+    uint8_t at, phase;
+};
+
 struct spu2_core {
     struct spu2_voice voice[SPU2_VOICES];
     uint32_t non;                   /* noise on, one bit per voice */
@@ -78,7 +127,8 @@ struct spu2_core {
     int16_t avol_l, avol_r;         /* external input volume (core 0's output, core 1) */
     int16_t bvol_l, bvol_r;         /* sound data input volume */
     uint16_t attr;                  /* bits 8-13: noise clock */
-    uint32_t esa, eea;              /* effect work area */
+    uint32_t esa, eea;              /* effect work area (set pos with ESA) */
+    struct spu2_reverb reverb;
     int32_t noise_timer;
     uint16_t noise_level;
 };
@@ -109,6 +159,13 @@ void spu2_render(struct spu2 *spu, int16_t *out, int frames);
 /* Decodes one 16-byte ADPCM block into 28 samples; prev is the decoder's
  * history (newest first) and is updated. */
 void spu2_decode_block(const uint8_t block[16], int16_t prev[2], int16_t out[28]);
+
+/*
+ * One step of a core's reverb at its 24 kHz rate: in_l/in_r are the
+ * resampled effect sends, *out_l and *out_r the result before EVOL. Writes to
+ * the work area happen only with the core's effect enable (ATTR bit 7).
+ */
+void spu2_reverb_step(struct spu2 *spu, int core, int32_t in_l, int32_t in_r, int32_t *out_l, int32_t *out_r);
 
 /* The voice's NAX as the chip reports it: the word holding the sample
  * playing (the block's header is word 0). */
