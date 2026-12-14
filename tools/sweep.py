@@ -17,7 +17,8 @@ Variants come from:
   declaration statement in the function (`int i;` or `int i = x;`).
 - `--barriers`: tries `__asm__ volatile("");` after each statement line of the
   function body, one at a time, and no barrier.
-- `--decl-order`: every order of the declarations at the top of the body.
+- `--decl-order`: every order of the declarations at the top of the body (past 7
+  declarations, every move of one declaration to another position instead).
 - Choice markers in the C, for anything else (statement order, a union store,
   a cast): `/*@{*/ first /*@| second @| third @}*/`. The file still compiles
   as written, with the first alternative.
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import math
 import random
 import re
 import sys
@@ -156,6 +158,28 @@ class Variant:
     label: str = field(default="unchanged", compare=False)
 
 
+MAX_FULL_ORDERS = 5040  # 7 declarations
+
+
+def declaration_orders(n: int) -> list[tuple[int, ...]]:
+    """Every order of `n` declarations, or, past 7 of them (whose permutations
+    would not fit in memory), the original order plus every way of moving one
+    declaration to another position."""
+    if math.factorial(n) <= MAX_FULL_ORDERS:
+        return list(itertools.permutations(range(n)))
+    orders = [tuple(range(n))]
+    seen = set(orders)
+    for i in range(n):
+        for j in range(n):
+            rest = [k for k in range(n) if k != i]
+            rest.insert(j, i)
+            order = tuple(rest)
+            if order not in seen:
+                seen.add(order)
+                orders.append(order)
+    return orders
+
+
 def variants(
     source: str,
     name: str,
@@ -170,7 +194,7 @@ def variants(
     body = base[start:end]
     marker_axes = [range(len(alts)) for alts in markers(source)]
     decls, _ = leading_declarations(body)
-    orders = list(itertools.permutations(range(len(decls)))) if decl_order else [None]
+    orders = declaration_orders(len(decls)) if decl_order else [None]
     pin_axes = [[None, *registers] for _ in pins]
     barrier_axis = [None, *range(len(statement_lines(body)))] if barriers else [None]
     for m, order, regs, barrier in itertools.product(
