@@ -67,6 +67,7 @@ static inline int LoaderSysLoadIopModule(const char *path, int argsLen, const ch
     return 0;
 }
 
+/* The nops are in the Original source (Sony hang-loop idiom); an empty while (1) would compile to a bare branch. */
 #define LOAD(path, id)                                  \
     if (LoaderSysLoadIopModule(path, 0, 0) < 0) {       \
         while (1) {                                     \
