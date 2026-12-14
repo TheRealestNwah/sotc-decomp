@@ -540,5 +540,8 @@
   ],
   "src/xff/GAMECORE/nico_SmallNamazuStart.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/get_camera_lws_animation_data.c": [
+    "-fno-strict-aliasing"
   ]
 }
