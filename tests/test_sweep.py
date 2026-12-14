@@ -77,3 +77,13 @@ def test_dry_run_lists_variants(tmp_path, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert lines[:3] == ["unchanged", "barrier after statement 0", "barrier after statement 1"]
     assert lines[3] == "markers 1" and len(lines) == 9
+
+
+def test_declaration_orders_stay_small_for_many_declarations():
+    assert len(sweep.declaration_orders(3)) == 6
+    orders = sweep.declaration_orders(14)
+    assert orders[0] == tuple(range(14))
+    assert len(orders) == len(set(orders))
+    assert len(orders) < 14 * 14
+    assert all(sorted(o) == list(range(14)) for o in orders)
+    assert (1, 0, *range(2, 14)) in orders
