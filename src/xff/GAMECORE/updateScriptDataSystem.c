@@ -1,10 +1,10 @@
-/* Parked: 10 of 1526 words differ.
+/* Parked: 6 of 1526 words differ.
  * Per-frame update of a boss AI's script data: refreshes perception and
  * movement controllers, resolves the current and pending script entries
  * through their dld handles, applies the entry's movement parameters per
  * controller type and runs its base functions.
  * Remaining: the prologue (the Original computes the aligned work pointer
- * in $v0/$v1 and loads gcGlobalVar's address before the store at 0x4094)
+ * in $v0/$v1, where ours adds into $s3)
  * and the register of the resolved entry in the ORIENT_FINISH loop
  * ($a0 against our $v1). */
 #ifdef NONMATCHING
@@ -159,7 +159,10 @@ void updateScriptDataSystem(void *obj)
     {
         char *t = (char *)((GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
         __asm__("" : "+r"(t));
-        w = t;
+        do {
+            w = t;
+        } while (0);
+        __asm__("" :: "r"(w));
     }
     I(w, 0x4094) = 0;
     found = 0;
