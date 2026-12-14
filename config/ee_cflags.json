@@ -127,6 +127,7 @@
   "src/xff/MANAGER/SetDemoMotionOrientInfo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/SlideCollisionFinder4D.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/SpriteMenuSetLayerPriorityAllLayer.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/T_000E3230.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/_adpcmOpenReq.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/doit_particle_manager.c": ["-fno-strict-aliasing"],
