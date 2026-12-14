@@ -195,3 +195,51 @@ def test_assemble_preserves_small_data_load_macros(tmp_path, monkeypatch, gp):
         if gp == 0
         else "\tlhu\t$2,pan_tbl($5)\n"
     ]
+
+
+LOADER_CSV = (
+    "address,size,name,class,library,source\n"
+    "0x00100000,0xC,f,game,loader,x\n"
+    "0x0010000C,0x4,sdk,sdk,libc,x\n"
+)
+LOADER_ASM = """glabel func_00100000
+    /* 0 00100000 0000023C */  lui        $v0, %hi(D_00130000)
+    /* 4 00100004 0000000C */  jal        func_00100200
+    /* 8 00100008 00004224 */   addiu     $v0, $v0, %lo(D_00130000)
+glabel func_0010000C
+    /* C 0010000C 0800E003 */  jr         $ra
+"""
+
+
+def test_loader_targets_reads_game_code_from_the_asm():
+    targets = try_compilers.loader_targets(LOADER_CSV, LOADER_ASM)
+    assert list(targets) == ["f"]
+    f = targets["f"]
+    assert f.words == [0x3C020000, 0x0C000000, 0x24420000]
+    assert {i: (r.type, r.target, r.section_relative) for i, r in f.relocs.items()} == {
+        0: (5, "D_00130000", True),
+        1: (4, "func_00100200", True),
+        2: (6, "D_00130000", True),
+    }
+
+
+def test_loader_verdict_leaves_placeholder_targets_to_the_splice():
+    target = try_compilers.loader_targets(LOADER_CSV, LOADER_ASM)["f"]
+    built = Function(
+        [0x3C020000, 0x0C000000, 0x24420000],
+        {0: Reloc(5, "D_x", False), 1: Reloc(4, "callee", False), 2: Reloc(6, "D_x", False)},
+    )
+    assert verdict(target, built, loader=True) == ("MATCH?", 0)
+    built.words[2] = 0x24430000
+    assert verdict(target, built, loader=True) == ("1", 1)
+
+
+def test_loader_verdict_accepts_a_literal_lui_for_a_c_hi16():
+    # splat can leave a lui unpaired as a literal; the splice step checks
+    # the value against the C target (loader_splice.literal_hi).
+    target = Function([0x3C020014], {})
+    built = Function([0x3C020000], {0: Reloc(5, "D_0013D000", False)})
+    assert verdict(target, built) == ("1", 1)
+    assert verdict(target, built, loader=True) == ("MATCH?", 0)
+    other = Function([0x3C030000], {0: Reloc(5, "D_0013D000", False)})
+    assert verdict(target, other, loader=True) == ("1", 1)
