@@ -8,8 +8,8 @@
  * because some entries read them without loading them first: MC_SOLID's and
  * MC_SKIN's sphere reflection adds VF24, MC_SKIN's entry 0x2A stores VF26 as
  * a GIF tag on every batch after the first, MC_SKIN_DISSOLVE's sphere
- * reflection takes its first vertex's position from VF18, and MC_MESH's
- * textured strips send VF25 w as every vertex's ST w.
+ * reflection takes its first vertex's position from VF18, and MC_MESH's and
+ * MC_SOLID_POINTLIGHT's textured strips send VF25 w as every vertex's ST w.
  */
 #include "vu1_mc_common.h"
 
@@ -43,6 +43,19 @@ struct vu1_mc_mark vu1_mc_mark_triangle(const struct vu1 *vu, int16_t first_two)
     m.near = (vu->clip & CLIP_NEAR3) != 0;
     m.clip = first_two < 0 && !vu1_mc_triangle_outside_one_plane(vu, 0);
     return m;
+}
+
+void vu1_mc_mark_vertex(struct vu1 *vu, uint16_t out, int16_t first_two, uint16_t *clips)
+{
+    struct vu1_mc_mark m = vu1_mc_mark_triangle(vu, first_two);
+    if (!m.needs)
+        return;
+    uint16_t w = vu1_ilw(vu, (uint32_t)(out - 1), VW);
+    vu1_isw(vu, (uint32_t)(out - 1), VW, (uint16_t)(w | 0x8000u));
+    if (m.clip) {
+        vu1_isw(vu, (uint32_t)(out - 3), VW, 0x8000);
+        (*clips)++;
+    }
 }
 
 struct vu1_mc_batch vu1_mc_batch_begin(struct vu1 *vu)
@@ -297,6 +310,10 @@ static void recentre_uv(vu1_vec *uv, int mode, float third)
 static void clip_strip_triangle(struct vu1 *vu, uint16_t in, uint16_t out, uint16_t left,
                                 const struct vu1_mc_strip *s)
 {
+    if (s->never_cull) {
+        vu1_mc_clip_textured_triangle(vu, in, s);
+        return;
+    }
     uint16_t near = vu1_ilw(vu, (uint32_t)(in - s->in_stride), VW);
     if (vu1_mc_triangle_faces_camera(vu, (uint16_t)(out - 1), near, left, 3, s->always_cull))
         vu1_mc_clip_textured_triangle(vu, in, s);
@@ -373,7 +390,8 @@ void vu1_mc_batch_end(struct vu1 *vu, const struct vu1_mc_batch *b, uint16_t ret
         uint16_t left = vu1_ilw(vu, b->top, VX) & 0x7FFFu;
         uint16_t out = (uint16_t)(b->out + 1), in = (uint16_t)(b->top + 1);
         if (s->textured) {
-            vu1_isw(vu, MEM_SCRATCH, VX, left);
+            if (!s->never_cull)
+                vu1_isw(vu, MEM_SCRATCH, VX, left);
             do {
                 uint16_t flag = vu1_ilw(vu, out, VW);
                 out = (uint16_t)(out + s->out_stride);
@@ -402,6 +420,38 @@ void vu1_mc_batch_end(struct vu1 *vu, const struct vu1_mc_batch *b, uint16_t ret
                 M_CLIP[i] = vu1_ld(vu, (uint32_t)(MEM_CLIPTEST_LOCAL + i));
     }
     vu1_xgkick(vu, vu1_ilw(vu, MEM_SCRATCH, VY));
+}
+
+/* ---- the second texture pass ---- */
+
+void vu1_mc_second_uv(struct vu1 *vu, uint16_t ret, const struct vu1_mc_strip *strip, int via_vf25)
+{
+    struct vu1_mc_batch b = vu1_mc_batch_begin(vu);
+    b.clips = vu1_ilw(vu, MEM_SCRATCH, VZ);
+    uint16_t in = (uint16_t)(b.top + 1 + strip->uv_slot), out = (uint16_t)(b.out + 1);
+    uint16_t left = b.count;
+    vu1_vec st;
+    do {
+        vu1_vec uv = vu1_ld(vu, in);
+        vu1_vec uv2 = uv;
+        uv2.u[VX] = uv.u[VZ];
+        uv2.u[VY] = uv.u[VW];
+        vu1_st(vu, in, uv2, MXY);
+        st = vu1_ld(vu, out);
+        st.f[VX] = uv2.f[VX] * st.f[VZ];
+        st.f[VY] = uv2.f[VY] * st.f[VZ];
+        vu1_st(vu, out, st, MXYZW);
+        in = (uint16_t)(in + strip->in_stride);
+        out = (uint16_t)(out + 3);
+        left--;
+        if (via_vf25) {
+            vu->vf[25].f[VX] = uv2.f[VX] * 1.0f; /* MULw.xy VF25, VF21, VF00 */
+            vu->vf[25].f[VY] = uv2.f[VY] * 1.0f;
+            vu1_ld_mask(vu, out, &vu->vf[25], MZW); /* the next output qword's z and w */
+        }
+    } while (left != 0);
+    vu->vf[26] = st;
+    vu1_mc_batch_end(vu, &b, ret, strip);
 }
 
 /* ---- reflection passes ---- */
