@@ -144,8 +144,12 @@ the runtime core, then the Render translator, then the Sound driver.
 - [x] SDL_GPU backend for the Render translator's draw batches, with the
   reference backend as its test oracle (`port/render/gs_gpu.c`,
   `test_gs_gpu`, `gsframe --gpu`; DXIL shaders, so D3D12 only for now).
-- [ ] Hand-translate the roughly 14 VU1 microprogram overlay sets into C and
-  check their output against the PATH1 packets in GS dumps.
+- [x] Hand-translate the roughly 14 VU1 microprogram overlay sets into C and
+  check their output against the PATH1 packets in GS dumps. All 13 sets are
+  in `port/render/vu1_mc_*.c`, checked bit for bit against a reference
+  interpreter running the original microcode
+  ([docs/vu1-microprograms.md](docs/vu1-microprograms.md)). A replay against
+  GS dumps needs VU1's input recorded too, and is future work.
 - [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md)).
 
 ### After 1.0

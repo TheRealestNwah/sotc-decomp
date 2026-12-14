@@ -539,6 +539,84 @@ Checked: 112 calls for each set over every entry and the resume point,
 with the strip history carried across batches and 65536-bone vertices,
 0 differences (other VF and VI registers scrambled before each call).
 
+### MC_LINE and MC_COLLISION (debug lines and collision triangles)
+
+These two sets don't use the shared triangle clipper. They share one of
+their own: a segment clipper and a polygon clipper. Both work on positions
+in model space and test each point against the clip-test matrix
+(VF05-VF08), one plane at a time.
+
+MC_LINE has MC_SOLID's entries for constants and matrices: the same code,
+0x14 pairs earlier, at MSCAL 0x00-0x08 (0x15 is the TOP kick again). Its
+other entries:
+- 0x09-0x10 loads the local matrix from TOP with its w column forced to (0,
+  0, 0, 1), then the constants. It makes the screen and clip-test matrices
+  only, without MC_SOLID's stores to 0x3E8-0x3EF;
+- 0x11, 0x12 is the line mode and 0x13, 0x14 the triangle mode, one batch
+  per MSCNT.
+
+A batch is a GIF tag and one position per vertex. The tag's x is the
+vertex count and its w is where the output goes: relative to TOP for
+lines, an absolute address for triangles. The tag is copied there,
+followed by one screen position (12.4 fixed point) per vertex, and kicked
+last. Vertices are handled as follows:
+- A vertex whose clip-test judgement, or the one before it (for triangles,
+  the two before it), is outside gets ADC.
+- From the second vertex on (the third for triangles), that line or
+  triangle is also marked in the batch's w: the integer 1 for lines, 0x8000
+  for triangles.
+- After the loop, each marked one is clipped and drawn on its own from 0x3A0,
+  with the tag that MSCAL 0x04 copied there. Lines are clipped by six planes;
+  triangles by five, as a polygon.
+
+MC_COLLISION draws one triangle per call. MSCAL 0x00 (and 0x05) loads twelve
+qwords from TOP: the fill and outline GIF tags (VF09, VF10), the clipped
+fill and edge tags (VF23, VF24), and the screen and clip-test matrices.
+MSCAL 0x02 loads the fill and outline colours (integers, kept as floats).
+MSCAL 0x04 and every MSCNT draw the triangle at TOP. When it is inside,
+three kicks follow from TOP + 3:
+- the filled triangle;
+- the outline's tag alone, with NLOOP 0;
+- the outline, closed back to the first vertex.
+
+Otherwise, unless it is wholly off one side, its three edges are clipped
+and drawn, then the filled polygon with interpolated colours. Every screen
+z is scaled by 1.08.
+
+Microcode details the translation reproduces on purpose:
+- every clipped piece is kicked twice from 0x3A0. The first kick sends the
+  tag alone (x 0x8000); the second sends it with the vertices.
+  MC_COLLISION stores its tag at 0x3A0 only between the two kicks, so the
+  first one sends whatever tag the last piece left there;
+- the line mode's trivial rejects (FCOR 0x7DF ... 0xFBE) were written for
+  a 12-bit clipping flag, so like MC_SOLID_SHADOW_VOLUME's they never
+  fire. Every line with a vertex outside is marked and clipped, even when
+  it is wholly off one side;
+- the triangle mode's and MC_COLLISION's rejects have no +z, and their
+  polygon clipper has no +z plane either: only -z, -y, +y, -x and +x;
+- the line mode tests bit 0 of the batch's w and never clears it, so a
+  vertex whose w happens to have bit 0 set has its line drawn a second
+  time, clipped, whenever anything in the batch was marked. The triangle
+  mode clears w for every vertex before marking;
+- the first vertex's ADC test includes the last judgement before the
+  batch, and MC_COLLISION tests each vertex together with the two
+  judgements before it. After a triangle that was wholly off one side,
+  even a triangle wholly inside is clipped and drawn as edges and a
+  polygon. Neither case is limited to this batch;
+- MC_COLLISION's clipped vertices keep x, y and z from the projection, but
+  w from the register they are built in (MULq.xyz). The first vertex's w
+  is the 1 of a loaded position. Every later one is the bit pattern of the
+  first's 12.4 conversion read as a float, which converts to 0. The polygon
+  clamps that w to 0..255 first, which changes nothing;
+- in the line mode the output's w low 16 bits get ADC and its high 16 bits
+  are cleared (ILW/ISW). The microcode saves its output address, the
+  number of marked pieces and its own return address at 0x3F9 y, z and w
+  around the clip pass.
+
+Checked: 250 calls of MC_LINE and 252 of MC_COLLISION over every entry and
+resume point, with near and far planes, 0 differences (other registers
+scrambled before each call).
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -554,4 +632,5 @@ with the strip history carried across batches and 65536-bone vertices,
 | MC_SOLID_WATER_REFRACT | `vu1_mc_solid_water.c` | yes: every entry and resume point, with clipping, bit for bit |
 | MC_SOLID_SHADOW_VOLUME | `vu1_mc_shadow_volume.c` | yes: every entry and the resume point, with clipping, bit for bit |
 | MC_SKIN_SHADOW_VOLUME | `vu1_mc_shadow_volume.c` | yes: every entry and the resume point, with clipping, bit for bit |
-| the other 2 | not yet | |
+| MC_LINE | `vu1_mc_line.c` | yes: every entry and resume point, both modes with clipping, bit for bit |
+| MC_COLLISION | `vu1_mc_line.c` | yes: every entry and resume point, with clipping, bit for bit |
