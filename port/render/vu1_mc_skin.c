@@ -1,11 +1,14 @@
 /*
- * MC_SKIN, the VU1 microprogram set for skinned models (MicroCode[5]),
- * translated by hand from the microcode (docs/vu1-microprograms.md).
+ * MC_SKIN and MC_SKIN_DISSOLVE, the VU1 microprogram sets for skinned
+ * models (MicroCode[5] and [6]), translated by hand from the microcode
+ * (docs/vu1-microprograms.md). MC_SKIN_DISSOLVE is MC_SKIN with fewer modes
+ * and alpha scaled for fading; the two share this file, with a table of
+ * entry and resume points for each.
  *
- * It shares MC_SOLID's data memory map, entry points for constants and
+ * They share MC_SOLID's data memory map, entry points for constants and
  * matrices, end of batch, clipper and reflection passes (vu1_mc_common.c).
- * What is its own: every vertex is blended from bone matrices kept in data
- * memory, and the clipper keeps the clip-test matrix and the texture
+ * What is their own: every vertex is blended from bone matrices kept in
+ * data memory, and the clipper keeps the clip-test matrix and the texture
  * coordinates as they are.
  *
  * A batch vertex is 5 qwords: position, normal and texture coordinates
@@ -16,27 +19,32 @@
  * w, x, ... order (w's own index and weight come from w as a float). The
  * morph mode adds a sixth qword, a position offset scaled by 0x3E4 x.
  *
- * Besides VF01-VF17, the translation keeps VF24, VF26 and I as the
- * microcode leaves them (see vu1_mc_common.c): entry 0x2A stores VF26 as the
- * clipped polygons' GIF tag on every batch after the first, and the sphere
- * reflection reads VF24.
+ * Besides VF01-VF17, the translation keeps VF18, VF24, VF26 and I as the
+ * microcode leaves them (see vu1_mc_common.c): entry 0x2A stores VF26 as
+ * the clipped polygons' GIF tag on every batch after the first, the sphere
+ * reflection reads VF24, and MC_SKIN_DISSOLVE's reads VF18.
  */
 #include "vu1_mc_skin.h"
 
 #include "vu1_mc_common.h"
 
-enum skin { SKIN_LIT, SKIN_LIT_ALPHA, SKIN_UNLIT, SKIN_MORPH };
-
-static const struct vu1_mc_strip skin_strip = { 5, 3, 1, 2, 3, -1, 0, 0 };
+/* What a batch routine does, as flags. */
+enum {
+    SKIN_LIT = 1,      /* lit by the directional lights and ambient */
+    SKIN_ALPHA = 2,    /* alpha scaled by 0x3F8 w once per extra bone (MC_SKIN) */
+    SKIN_MORPH = 4,    /* a sixth qword: position offset */
+    SKIN_DISSOLVE = 8, /* alpha scaled for fading (MC_SKIN_DISSOLVE) */
+};
 
 /*
  * Adds bone `k` (fields k mod 4 of the converted bones qword) to the
  * blended position (all four fields, w unweighted) and normal (x, y, z).
  * The position goes through the whole matrix, the normal through its first
- * three rows with VF00 as the fourth.
+ * three rows with VF00 as the fourth. Returns the bone's w for the
+ * position.
  */
-static void add_bone(const struct vu1 *vu, vu1_vec index, vu1_vec weight, int k, vu1_vec pos, vu1_vec nrm,
-                     vu1_vec *bpos, vu1_vec *bnrm)
+static float add_bone(const struct vu1 *vu, vu1_vec index, vu1_vec weight, int k, vu1_vec pos, vu1_vec nrm,
+                      vu1_vec *bpos, vu1_vec *bnrm)
 {
     uint16_t addr = (uint16_t)(index.u[k & 3] * 4u);
     vu1_vec m[4];
@@ -54,12 +62,39 @@ static void add_bone(const struct vu1 *vu, vu1_vec index, vu1_vec weight, int k,
         bpos->f[i] = bpos->f[i] + p.f[i];
     for (int i = 0; i < 3; i++)
         bnrm->f[i] = bnrm->f[i] + n.f[i];
+    return p.f[VW];
+}
+
+/* A vertex's position with the morph offset: (p + 0) + offset * 0x3E4 x (ADDAx, MADDx). */
+static vu1_vec morph(const struct vu1 *vu, vu1_vec pos, uint16_t vertex)
+{
+    vu1_vec delta = vu1_ld(vu, (uint32_t)(vertex + 5)), weight = vu1_ld(vu, MEM_CONST2);
+    for (int i = 0; i < 3; i++)
+        pos.f[i] = (pos.f[i] + 0.0f) + delta.f[i] * weight.f[VX];
+    return pos;
 }
 
 /*
- * L21C (lit), L302 (lit, alpha scaled by 0x3F8 w once per extra bone), L3E9
- * (not lit), L4CF (lit, with a morph offset): blend each vertex's position
- * and normal from its bones, then transform, light and mark it like
+ * MC_SKIN_DISSOLVE's fade: each vertex's alpha is scaled as its colour is
+ * loaded, and the colour, still integer, written back over the batch's
+ * (where the clamped float colour later replaces it). The lit mode scales
+ * by 0x3E4 w; the morph mode does for its first vertex, but every later
+ * vertex is scaled by the unweighted w of the previous vertex's last bone
+ * (the register the lit mode reloads 0x3E4 into holds that there). The
+ * vertex after the last one is loaded and scaled too, and its write is the
+ * one that stays: it lands past the end of the batch.
+ */
+static vu1_vec fade_colour(vu1_vec col, float scale)
+{
+    col.f[VW] = col.f[VW] * scale;
+    return col;
+}
+
+/*
+ * The batch routines: MC_SKIN's L21C (lit), L302 (lit, alpha scaled), L3E9
+ * (not lit), L4CF (lit, morphed) and MC_SKIN_DISSOLVE's L1DA (lit, fading)
+ * and L2BE (lit, morphed, fading). Each blends every vertex's position and
+ * normal from its bones, then transforms, lights and marks it like
  * MC_SOLID's lit mode. The blended position, normal (lit modes) and
  * texture coordinates as floats and the clamped colour go back into the
  * batch for the clipper and the reflection passes.
@@ -69,9 +104,9 @@ static void add_bone(const struct vu1 *vu, vu1_vec index, vu1_vec weight, int k,
  * into VF09-12 for every vertex and use VF09-12 as temporaries, so after a
  * batch they hold the last vertex's colour, XYZF2 and RGBA and a prefetch.
  */
-static void batch_skin(struct vu1 *vu, uint16_t ret, enum skin kind)
+static void batch_skin(struct vu1 *vu, uint16_t ret, int kind, const struct vu1_mc_strip *strip)
 {
-    int lit = kind != SKIN_UNLIT, stride = kind == SKIN_MORPH ? 6 : 5;
+    int lit = kind & SKIN_LIT, morphed = kind & SKIN_MORPH, stride = morphed ? 6 : 5;
     if (lit) {
         for (int i = 0; i < 3; i++)
             M_LIGHT[i].f[VW] = 1.0f * 0.0f; /* MULx.w VF13, VF00, VF00 */
@@ -83,16 +118,16 @@ static void batch_skin(struct vu1 *vu, uint16_t ret, enum skin kind)
     int16_t first_two = 2;
     uint16_t left = b.count;
     vu1_vec colc, xyzf, rgba;
+    float fade = vu1_ld(vu, MEM_CONST2).f[VW]; /* MC_SKIN_DISSOLVE: the next vertex's alpha scale */
     do {
         vu1_vec bones = vu1_ld(vu, (uint32_t)(in + 4));
         vu1_vec pos = vu1_ld(vu, in), nrm = vu1_vitof(vu1_ld(vu, (uint32_t)(in + 1)), 12);
         vu1_vec st = vu1_vitof(vu1_ld(vu, (uint32_t)(in + 2)), 12);
         vu1_vec col = vu1_vitof(vu1_ld(vu, (uint32_t)(in + 3)), 0);
-        if (kind == SKIN_MORPH) {
-            vu1_vec delta = vu1_ld(vu, (uint32_t)(in + 5)), weight = vu1_ld(vu, MEM_CONST2);
-            for (int i = 0; i < 3; i++)
-                pos.f[i] = (pos.f[i] + 0.0f) + delta.f[i] * weight.f[VX]; /* ADDAx, MADDx */
-        }
+        if (kind & SKIN_DISSOLVE)
+            col = fade_colour(col, fade);
+        if (morphed)
+            pos = morph(vu, pos, in);
 
         /* The blend. */
         vu1_vec index = vu1_vftoi(bones, 0), weight;
@@ -102,11 +137,12 @@ static void batch_skin(struct vu1 *vu, uint16_t ret, enum skin kind)
         uint16_t loops = (uint16_t)bones.u[VW]; /* a 16-bit loop counter: 0 means 65536 */
         int k = 0;
         do {
-            if (kind == SKIN_LIT_ALPHA)
+            if (kind & SKIN_ALPHA)
                 col.f[VW] = col.f[VW] * vu1_ld(vu, MEM_ALPHA).f[VW];
             add_bone(vu, index, weight, k++, pos, nrm, &bpos, &bnrm);
         } while (--loops != 0);
-        add_bone(vu, index, weight, k, pos, nrm, &bpos, &bnrm);
+        float last_w = add_bone(vu, index, weight, k, pos, nrm, &bpos, &bnrm);
+        fade = morphed ? last_w : vu1_ld(vu, MEM_CONST2).f[VW];
 
         vu1_st(vu, in, bpos, MXYZW);
         if (lit)
@@ -160,29 +196,34 @@ static void batch_skin(struct vu1 *vu, uint16_t ret, enum skin kind)
         left--;
     } while (left != 0);
 
-    /* What the last vertex leaves in registers, prefetches of the next included. */
-    vu->vf[9] = kind == SKIN_MORPH ? vu1_ld(vu, (uint32_t)(in + 5)) : colc;
+    /* What the last vertex leaves behind, prefetches of the next included. */
+    if (kind & SKIN_DISSOLVE) {
+        vu1_vec next = fade_colour(vu1_vitof(vu1_ld(vu, (uint32_t)(in + 3)), 0), fade);
+        vu1_st(vu, (uint32_t)(in + 3), vu1_vftoi(next, 0), MXYZW);
+    }
+    vu->vf[9] = morphed ? vu1_ld(vu, (uint32_t)(in + 5)) : colc;
     vu->vf[10] = xyzf;
     vu->vf[11] = rgba;
-    vu->vf[12] = kind == SKIN_MORPH ? vu1_ld(vu, MEM_CONST2) : vu1_ld(vu, in);
+    vu->vf[12] = morphed ? vu1_ld(vu, MEM_CONST2) : vu1_ld(vu, in);
+    vu->vf[18] = morphed ? morph(vu, vu1_ld(vu, in), in) : vu1_ld(vu, in);
     vu1_vec next = vu1_vftoi(vu1_ld(vu, (uint32_t)(in + 4)), 0);
     vu1_vec rot = { { next.f[VZ], next.f[VW], next.f[VX], next.f[VY] } };
     vu->vf[24] = vu->vf[0];
     vu->vf[26] = rot;
     vu->i = 255.0f;
 
-    struct vu1_mc_strip s = skin_strip;
+    struct vu1_mc_strip s = *strip;
     s.in_stride = stride;
     vu1_mc_batch_end(vu, &b, ret, &s);
 }
 
 /*
- * L201: the second pass of a two-texture model. The second texture
+ * L201 (L1BF in MC_SKIN_DISSOLVE): the second pass of a two-texture model. The second texture
  * coordinates are the z and w of the first ones (moved, not converted):
  * they are written over x and y for the clipper, and times Q into the
  * output's ST.
  */
-static void batch_second_uv(struct vu1 *vu, uint16_t ret)
+static void batch_second_uv(struct vu1 *vu, uint16_t ret, const struct vu1_mc_strip *strip)
 {
     struct vu1_mc_batch b = vu1_mc_batch_begin(vu);
     b.clips = vu1_ilw(vu, MEM_SCRATCH, VZ);
@@ -204,252 +245,286 @@ static void batch_second_uv(struct vu1 *vu, uint16_t ret)
         left--;
     } while (left != 0);
     vu->vf[26] = st;
-    vu1_mc_batch_end(vu, &b, ret, &skin_strip);
+    vu1_mc_batch_end(vu, &b, ret, strip);
 }
 
+/* ---- the two sets: entry and resume points ---- */
+
+/* One step of what the microcode does between two E bits. */
+enum op {
+    OP_END,
+    OP_KICK_TOP,  /* send the GIF packet at TOP */
+    OP_CONST,     /* VF17 = the constants */
+    OP_TAG1,      /* VF26 = the first pass's GIF tag */
+    OP_TAG2,      /* VF26 = the second pass's GIF tag */
+    OP_COPY,      /* VF26 -> the clipped polygons' GIF tag */
+    OP_REGS1,     /* send the first pass's GS register packet */
+    OP_REGS2,     /* send the second pass's */
+    OP_MATRICES,  /* the local matrix at TOP (VF26 is one of its temporaries) */
+    OP_CAMERA,    /* the camera matrices themselves */
+    OP_CONST_YZ,  /* VF17 y and z from 0x3E4 (through VF26) */
+    OP_BATCH,     /* a batch routine (arg: SKIN_ flags) */
+    OP_SECOND_UV, /* the second texture pass */
+    OP_REFLECT,   /* a reflection pass (arg: enum vu1_mc_reflection) */
+};
+
+struct step {
+    uint8_t op, arg;
+    uint16_t ret; /* the batch routine's return address, kept in the scratch qword */
+};
+
+/* A place MSCAL or MSCNT starts: what runs until the next E bit, and where MSCNT resumes after it. */
+struct resume {
+    uint16_t pc, tpc;
+    struct step steps[5];
+};
+
+struct skin_set {
+    uint16_t entries[0x2C]; /* MSCAL operand -> program address (the entry table) */
+    const struct resume *resumes;
+    size_t count;
+    struct vu1_mc_strip strip;
+    float facing_scale;   /* the facing reflection's uv scale */
+    int facing_alpha;     /* and its alpha constant */
+    int stale_sphere;     /* the sphere reflection's first position is VF18 */
+};
+
+#define S(o, a, r) { o, a, r }
+#define LIT_PASS S(OP_TAG1, 0, 0), S(OP_CONST, 0, 0)
 /*
- * L163, L180, L1A2, L1DA: the reflection passes (vu1_mc_reflection), in the
- * space the batch's blended normals are already in (an identity matrix the
- * microcode builds from VF00), all with alpha scaled by the constants' y and
- * the whole RGBA sent. The sphere map adds VF24 as MC_SOLID's does: the
- * blend leaves it (0, 0, 0, 1), the clipper a colour.
+ * Lit, then a reflection pass: the call ends at once; then one MSCNT for
+ * the lit batch, one that ends at once, and one for the reflection batch.
  */
-static void batch_reflection(struct vu1 *vu, uint16_t ret, enum vu1_mc_reflection kind)
+#define REFLECTION(start, batch, kind)                                                                          \
+    { start, start + 2, { { 0 } } },                                                                           \
+    { start + 2, start + 10,                                                                                   \
+      { LIT_PASS, S(OP_REGS1, 0, 0), S(OP_COPY, 0, 0), S(OP_BATCH, batch, start + 8) } },                     \
+    { start + 10, start + 12, { { 0 } } },                                                                     \
+    { start + 12, start + 2,                                                                                   \
+      { S(OP_TAG2, 0, 0), S(OP_REGS2, 0, 0), S(OP_COPY, 0, 0), S(OP_REFLECT, kind, start + 17) } }
+
+static const struct resume skin_resumes[] = {
+    { 0x02C, 0x031, { S(OP_KICK_TOP, 0, 0) } },
+    { 0x031, 0x037, { S(OP_CONST, 0, 0) } },
+    { 0x037, 0x03E, { S(OP_TAG1, 0, 0), S(OP_COPY, 0, 0) } },
+    { 0x03E, 0x08A, { S(OP_MATRICES, 0, 0) } },
+    { 0x08A, 0x09D, { S(OP_CAMERA, 0, 0) } },
+    { 0x09D, 0x0A2, { S(OP_CONST_YZ, 0, 0) } },
+    /* lit, without a register packet */
+    { 0x0A2, 0x0A7, { LIT_PASS, S(OP_COPY, 0, 0) } },
+    { 0x0A7, 0x0A7, { S(OP_BATCH, SKIN_LIT, 0x0A9) } },
+    /* lit */
+    { 0x0AB, 0x0B3, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x0B3, 0x0B3, { S(OP_BATCH, SKIN_LIT, 0x0B5) } },
+    /* lit, two textures */
+    { 0x0B7, 0x0B9, { { 0 } } },
+    { 0x0B9, 0x0C4, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0), S(OP_BATCH, SKIN_LIT, 0x0C2) } },
+    { 0x0C4, 0x0C6, { { 0 } } },
+    { 0x0C6, 0x0B9, { S(OP_TAG2, 0, 0), S(OP_COPY, 0, 0), S(OP_REGS2, 0, 0), S(OP_SECOND_UV, 0, 0x0CE) } },
+    /* lit, alpha scaled */
+    { 0x0D0, 0x0D8, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x0D8, 0x0D8, { S(OP_BATCH, SKIN_LIT | SKIN_ALPHA, 0x0DA) } },
+    /* lit and alpha scaled, two textures */
+    { 0x0DC, 0x0DE, { { 0 } } },
+    { 0x0DE, 0x0E6, { LIT_PASS, S(OP_REGS1, 0, 0), S(OP_COPY, 0, 0), S(OP_BATCH, SKIN_LIT | SKIN_ALPHA, 0x0E4) } },
+    { 0x0E6, 0x0E8, { { 0 } } },
+    { 0x0E8, 0x0DE, { S(OP_TAG2, 0, 0), S(OP_REGS2, 0, 0), S(OP_COPY, 0, 0), S(OP_SECOND_UV, 0, 0x0ED) } },
+    /* lit, morphed */
+    { 0x0F0, 0x0F8, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x0F8, 0x0F8, { S(OP_BATCH, SKIN_LIT | SKIN_MORPH, 0x0FA) } },
+    /* lit, then a reflection pass */
+    REFLECTION(0x0FC, SKIN_LIT, VU1_MC_REFLECT_LOCAL),
+    REFLECTION(0x10F, SKIN_LIT, VU1_MC_REFLECT_FACING),
+    REFLECTION(0x122, SKIN_LIT, VU1_MC_REFLECT_SPHERE),
+    REFLECTION(0x135, SKIN_LIT, VU1_MC_REFLECT_VIEW),
+    /* lit; the tag copy waits for MSCNT and then uses whatever VF26 holds */
+    { 0x148, 0x14E, { LIT_PASS, S(OP_REGS1, 0, 0) } },
+    { 0x14E, 0x153, { S(OP_COPY, 0, 0), S(OP_BATCH, SKIN_LIT, 0x151) } },
+    { 0x153, 0x155, { { 0 } } },
+    { 0x155, 0x14E, { { 0 } } },
+    /* not lit */
+    { 0x157, 0x15F, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x15F, 0x15F, { S(OP_BATCH, 0, 0x161) } },
+};
+
+static const struct resume dissolve_resumes[] = {
+    { 0x02C, 0x031, { S(OP_KICK_TOP, 0, 0) } },
+    { 0x031, 0x037, { S(OP_CONST, 0, 0) } },
+    { 0x037, 0x03E, { S(OP_TAG1, 0, 0), S(OP_COPY, 0, 0) } },
+    { 0x03E, 0x08A, { S(OP_MATRICES, 0, 0) } },
+    { 0x08A, 0x09D, { S(OP_CAMERA, 0, 0) } },
+    { 0x09D, 0x0A2, { S(OP_CONST_YZ, 0, 0) } },
+    /* lit */
+    { 0x0A2, 0x0AA, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x0AA, 0x0AA, { S(OP_BATCH, SKIN_LIT | SKIN_DISSOLVE, 0x0AC) } },
+    /* lit, two textures */
+    { 0x0AE, 0x0B0, { { 0 } } },
+    { 0x0B0, 0x0BB, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0), S(OP_BATCH, SKIN_LIT | SKIN_DISSOLVE, 0x0B9) } },
+    { 0x0BB, 0x0BD, { { 0 } } },
+    { 0x0BD, 0x0B0, { S(OP_TAG2, 0, 0), S(OP_COPY, 0, 0), S(OP_REGS2, 0, 0), S(OP_SECOND_UV, 0, 0x0C5) } },
+    /* lit, then a reflection pass */
+    REFLECTION(0x0C7, SKIN_LIT | SKIN_DISSOLVE, VU1_MC_REFLECT_LOCAL),
+    REFLECTION(0x0DA, SKIN_LIT | SKIN_DISSOLVE, VU1_MC_REFLECT_FACING),
+    REFLECTION(0x0ED, SKIN_LIT | SKIN_DISSOLVE, VU1_MC_REFLECT_SPHERE),
+    REFLECTION(0x100, SKIN_LIT | SKIN_DISSOLVE, VU1_MC_REFLECT_VIEW),
+    /* lit; the tag copy waits for MSCNT */
+    { 0x113, 0x119, { S(OP_CONST, 0, 0), S(OP_TAG1, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x119, 0x11E, { S(OP_COPY, 0, 0), S(OP_BATCH, SKIN_LIT | SKIN_DISSOLVE, 0x11C) } },
+    { 0x11E, 0x120, { { 0 } } },
+    { 0x120, 0x119, { { 0 } } },
+    /* lit, morphed */
+    { 0x122, 0x12A, { LIT_PASS, S(OP_COPY, 0, 0), S(OP_REGS1, 0, 0) } },
+    { 0x12A, 0x12A, { S(OP_BATCH, SKIN_LIT | SKIN_MORPH | SKIN_DISSOLVE, 0x12C) } },
+};
+
+#undef REFLECTION
+#undef LIT_PASS
+#undef S
+
+static const struct skin_set skin_set = {
+    .entries = {
+        0x02C, 0x031, 0x031, 0x037, 0x037, 0x08A, 0x08A, 0x09D, 0x09D, 0x0AB, 0x0AB, 0x0AB, 0x0AB, 0x0AB, 0x0AB,
+        0x0AB, 0x0AB, 0x0B7, 0x0B7, 0x0D0, 0x0D0, 0x0DC, 0x0DC, 0x0A2, 0x0A2, 0x0A2, 0x0A2, 0x157, 0x157, 0x0F0,
+        0x0F0, 0x0FC, 0x0FC, 0x10F, 0x10F, 0x122, 0x122, 0x122, 0x122, 0x135, 0x135, 0x148, 0x148, 0x02C,
+    },
+    .resumes = skin_resumes,
+    .count = sizeof(skin_resumes) / sizeof(skin_resumes[0]),
+    .strip = { .in_stride = 5, .out_stride = 3, .textured = 1, .uv_slot = 2, .col_slot = 3, .mode = -1 },
+    .facing_scale = 0.5f,
+    .facing_alpha = VY,
+};
+
+/* MC_SKIN_DISSOLVE culls clipped triangles even when 0x3F3 z asks for no culling. */
+static const struct skin_set dissolve_set = {
+    .entries = {
+        0x02C, 0x031, 0x031, 0x037, 0x037, 0x08A, 0x08A, 0x09D, 0x09D, 0x0A2, 0x0A2, 0x0A2, 0x0A2, 0x0A2, 0x0A2,
+        0x0A2, 0x0A2, 0x0AE, 0x0AE, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122, 0x122,
+        0x122, 0x0C7, 0x0C7, 0x0DA, 0x0DA, 0x0ED, 0x0ED, 0x0ED, 0x0ED, 0x100, 0x100, 0x113, 0x113, 0x02C,
+    },
+    .resumes = dissolve_resumes,
+    .count = sizeof(dissolve_resumes) / sizeof(dissolve_resumes[0]),
+    .strip = { .in_stride = 5, .out_stride = 3, .textured = 1, .uv_slot = 2, .col_slot = 3, .mode = -1,
+               .always_cull = 1 },
+    .facing_scale = 0.400000006f, /* LOI 0.4 */
+    .facing_alpha = VZ,
+    .stale_sphere = 1,
+};
+
+/*
+ * The reflection passes (vu1_mc_reflection), in the space the batch's
+ * blended normals are already in (an identity matrix the microcode builds
+ * from VF00), sending the whole RGBA. The sphere map adds VF24 as
+ * MC_SOLID's does: the blend leaves it (0, 0, 0, 1), the clipper a colour.
+ * MC_SKIN scales alpha by the constants' y in all four, MC_SKIN_DISSOLVE's
+ * facing pass by z, with u and v times 0.4 instead of 0.5; its sphere pass
+ * never loads the first vertex's position and uses what VF18 holds.
+ */
+static void reflection(struct vu1 *vu, const struct skin_set *set, uint16_t ret, enum vu1_mc_reflection kind)
 {
     static const vu1_vec identity[3] = {
         { { 1.0f, 0.0f, 0.0f, 0.0f } },
         { { 0.0f, 1.0f, 0.0f, 0.0f } },
         { { 0.0f, 0.0f, 1.0f, 0.0f } },
     };
-    struct vu1_mc_reflection_pass p = { kind, identity, VY, MXYZW, { 5, 3, 1, 2, 3, -1, 0, 0 } };
+    int facing = kind == VU1_MC_REFLECT_FACING;
+    struct vu1_mc_reflection_pass p = {
+        .kind = kind,
+        .view = identity,
+        .alpha_field = facing ? set->facing_alpha : VY,
+        .rgba_mask = MXYZW,
+        .uv_scale = facing ? set->facing_scale : 0.5f,
+        .stale_first_position = kind == VU1_MC_REFLECT_SPHERE && set->stale_sphere,
+        .strip = set->strip,
+    };
     vu1_mc_reflection(vu, ret, &p);
 }
 
-/* ---- entry points and MSCNT resume points ---- */
-
-/* The GS state for a pass: its GIF tag (into VF26) and, for the first pass, the constants. */
-static void load_pass(struct vu1 *vu, int second)
+static void step(struct vu1 *vu, const struct skin_set *set, const struct step *s)
 {
-    vu->vf[26] = vu1_ld(vu, second ? MEM_TAG2 : MEM_TAG1);
-    if (!second)
-        K = vu1_ld(vu, MEM_CONST);
-}
-
-static void copy_tag(struct vu1 *vu)
-{
-    vu1_st(vu, MEM_CLIP_TAG, vu->vf[26], MXYZW);
-}
-
-static void kick_regs(struct vu1 *vu, int second)
-{
-    vu1_xgkick(vu, second ? MEM_REGS2 : MEM_REGS1);
-}
-
-/* MSCAL operand -> program address, from the entry table at the start of the program. */
-static const uint16_t entries[0x2C] = {
-    0x02C, 0x031, 0x031, 0x037, 0x037, 0x08A, 0x08A, 0x09D, 0x09D, 0x0AB, 0x0AB, 0x0AB, 0x0AB, 0x0AB, 0x0AB,
-    0x0AB, 0x0AB, 0x0B7, 0x0B7, 0x0D0, 0x0D0, 0x0DC, 0x0DC, 0x0A2, 0x0A2, 0x0A2, 0x0A2, 0x157, 0x157, 0x0F0,
-    0x0F0, 0x0FC, 0x0FC, 0x10F, 0x10F, 0x122, 0x122, 0x122, 0x122, 0x135, 0x135, 0x148, 0x148, 0x02C,
-};
-
-/*
- * Lit, then a reflection pass (entries 0x20-0x28): the call ends at once;
- * then one MSCNT for the lit batch, one that ends at once, and one for the
- * reflection batch. Returns 0 if `pc` is none of these resume points.
- */
-static int lit_and_reflection(struct vu1 *vu, uint16_t pc)
-{
-    static const uint16_t starts[4] = { 0x0FC, 0x10F, 0x122, 0x135 };
-    for (int r = 0; r < 4; r++) {
-        uint16_t start = starts[r];
-        switch (pc - start) {
-        case 0:
-            vu->tpc = (uint16_t)(start + 2);
-            return 1;
-        case 2:
-            load_pass(vu, 0);
-            kick_regs(vu, 0);
-            copy_tag(vu);
-            batch_skin(vu, (uint16_t)(start + 8), SKIN_LIT);
-            vu->tpc = (uint16_t)(start + 10);
-            return 1;
-        case 10:
-            vu->tpc = (uint16_t)(start + 12);
-            return 1;
-        case 12:
-            load_pass(vu, 1);
-            kick_regs(vu, 1);
-            copy_tag(vu);
-            batch_reflection(vu, (uint16_t)(start + 17), (enum vu1_mc_reflection)r);
-            vu->tpc = (uint16_t)(start + 2);
-            return 1;
-        default:
-            break;
-        }
-    }
-    return 0;
-}
-
-/* Runs from program address `pc` to the next E bit; leaves `tpc` where MSCNT resumes. */
-static void run(struct vu1 *vu, uint16_t pc)
-{
-    switch (pc) {
-    case 0x02C: /* send the GIF packet at TOP */
+    switch (s->op) {
+    case OP_KICK_TOP:
         vu1_xgkick(vu, vu->top & 0x3FFu);
-        vu->tpc = 0x031;
-        return;
-    case 0x031: /* load the constants */
+        break;
+    case OP_CONST:
         K = vu1_ld(vu, MEM_CONST);
-        vu->tpc = 0x037;
-        return;
-    case 0x037: /* copy the first pass's GIF tag */
+        break;
+    case OP_TAG1:
         vu->vf[26] = vu1_ld(vu, MEM_TAG1);
-        copy_tag(vu);
-        vu->tpc = 0x03E;
-        return;
-    case 0x03E: /* the local matrix at TOP (VF26 is one of its temporaries) */
+        break;
+    case OP_TAG2:
+        vu->vf[26] = vu1_ld(vu, MEM_TAG2);
+        break;
+    case OP_COPY:
+        vu1_st(vu, MEM_CLIP_TAG, vu->vf[26], MXYZW);
+        break;
+    case OP_REGS1:
+        vu1_xgkick(vu, MEM_REGS1);
+        break;
+    case OP_REGS2:
+        vu1_xgkick(vu, MEM_REGS2);
+        break;
+    case OP_MATRICES:
         vu1_mc_load_matrices(vu);
         vu->vf[26] = vu1_ld(vu, MEM_LIGHT);
-        vu->tpc = 0x08A;
-        return;
-    case 0x08A: /* the camera matrices themselves (no local matrix) */
+        break;
+    case OP_CAMERA:
         vu1_mc_camera_matrices(vu);
-        vu->tpc = 0x09D;
-        return;
-    case 0x09D: /* refresh the constants' y and z */
+        break;
+    case OP_CONST_YZ:
         vu->vf[26] = vu1_ld(vu, MEM_CONST2);
         vu1_ld_mask(vu, MEM_CONST2, &K, MY | MZ);
-        vu->tpc = 0x0A2;
-        return;
-
-    case 0x0A2: /* lit, without a register packet */
-        load_pass(vu, 0);
-        copy_tag(vu);
-        vu->tpc = 0x0A7;
-        return;
-    case 0x0A7:
-        batch_skin(vu, 0x0A9, SKIN_LIT);
-        vu->tpc = 0x0A7;
-        return;
-
-    case 0x0AB: /* lit */
-        load_pass(vu, 0);
-        copy_tag(vu);
-        kick_regs(vu, 0);
-        vu->tpc = 0x0B3;
-        return;
-    case 0x0B3:
-        batch_skin(vu, 0x0B5, SKIN_LIT);
-        vu->tpc = 0x0B3;
-        return;
-
-    case 0x0B7: /* lit, two textures: ends at once */
-        vu->tpc = 0x0B9;
-        return;
-    case 0x0B9:
-        load_pass(vu, 0);
-        copy_tag(vu);
-        kick_regs(vu, 0);
-        batch_skin(vu, 0x0C2, SKIN_LIT);
-        vu->tpc = 0x0C4;
-        return;
-    case 0x0C4:
-        vu->tpc = 0x0C6;
-        return;
-    case 0x0C6:
-        load_pass(vu, 1);
-        copy_tag(vu);
-        kick_regs(vu, 1);
-        batch_second_uv(vu, 0x0CE);
-        vu->tpc = 0x0B9;
-        return;
-
-    case 0x0D0: /* lit, alpha scaled */
-        load_pass(vu, 0);
-        copy_tag(vu);
-        kick_regs(vu, 0);
-        vu->tpc = 0x0D8;
-        return;
-    case 0x0D8:
-        batch_skin(vu, 0x0DA, SKIN_LIT_ALPHA);
-        vu->tpc = 0x0D8;
-        return;
-
-    case 0x0DC: /* lit and alpha scaled, two textures: ends at once */
-        vu->tpc = 0x0DE;
-        return;
-    case 0x0DE:
-        load_pass(vu, 0);
-        kick_regs(vu, 0);
-        copy_tag(vu);
-        batch_skin(vu, 0x0E4, SKIN_LIT_ALPHA);
-        vu->tpc = 0x0E6;
-        return;
-    case 0x0E6:
-        vu->tpc = 0x0E8;
-        return;
-    case 0x0E8:
-        load_pass(vu, 1);
-        kick_regs(vu, 1);
-        copy_tag(vu);
-        batch_second_uv(vu, 0x0ED);
-        vu->tpc = 0x0DE;
-        return;
-
-    case 0x0F0: /* lit, morphed */
-        load_pass(vu, 0);
-        copy_tag(vu);
-        kick_regs(vu, 0);
-        vu->tpc = 0x0F8;
-        return;
-    case 0x0F8:
-        batch_skin(vu, 0x0FA, SKIN_MORPH);
-        vu->tpc = 0x0F8;
-        return;
-
-    case 0x157: /* not lit */
-        load_pass(vu, 0);
-        copy_tag(vu);
-        kick_regs(vu, 0);
-        vu->tpc = 0x15F;
-        return;
-    case 0x15F:
-        batch_skin(vu, 0x161, SKIN_UNLIT);
-        vu->tpc = 0x15F;
-        return;
-
-    case 0x148: /* lit; the tag copy waits for MSCNT and then uses whatever VF26 holds */
-        load_pass(vu, 0);
-        kick_regs(vu, 0);
-        vu->tpc = 0x14E;
-        return;
-    case 0x14E:
-        copy_tag(vu);
-        batch_skin(vu, 0x151, SKIN_LIT);
-        vu->tpc = 0x153;
-        return;
-    case 0x153:
-        vu->tpc = 0x155;
-        return;
-    case 0x155:
-        vu->tpc = 0x14E;
-        return;
-
+        break;
+    case OP_BATCH:
+        batch_skin(vu, s->ret, s->arg, &set->strip);
+        break;
+    case OP_SECOND_UV:
+        batch_second_uv(vu, s->ret, &set->strip);
+        break;
+    case OP_REFLECT:
+        reflection(vu, set, s->ret, (enum vu1_mc_reflection)s->arg);
+        break;
     default:
         break;
     }
+}
 
-    if (!lit_and_reflection(vu, pc))
-        vu->tpc = pc; /* not a place the game starts or resumes this program */
+/* Runs from program address `pc` to the next E bit; leaves `tpc` where MSCNT resumes. */
+static void run(struct vu1 *vu, const struct skin_set *set, uint16_t pc)
+{
+    for (size_t i = 0; i < set->count; i++) {
+        const struct resume *r = &set->resumes[i];
+        if (r->pc != pc)
+            continue;
+        for (int k = 0; k < 5 && r->steps[k].op != OP_END; k++)
+            step(vu, set, &r->steps[k]);
+        vu->tpc = r->tpc;
+        return;
+    }
+    vu->tpc = pc; /* not a place the game starts or resumes this program */
+}
+
+static void call(struct vu1 *vu, const struct skin_set *set, uint32_t addr)
+{
+    addr &= 0x7FFu;
+    run(vu, set, addr < 0x2C ? set->entries[addr] : (uint16_t)addr);
 }
 
 void vu1_mc_skin_call(struct vu1 *vu, uint32_t addr)
 {
-    addr &= 0x7FFu;
-    run(vu, addr < 0x2C ? entries[addr] : (uint16_t)addr);
+    call(vu, &skin_set, addr);
 }
 
 void vu1_mc_skin_continue(struct vu1 *vu)
 {
-    run(vu, (uint16_t)vu->tpc);
+    run(vu, &skin_set, (uint16_t)vu->tpc);
+}
+
+void vu1_mc_skin_dissolve_call(struct vu1 *vu, uint32_t addr)
+{
+    call(vu, &dissolve_set, addr);
+}
+
+void vu1_mc_skin_dissolve_continue(struct vu1 *vu)
+{
+    run(vu, &dissolve_set, (uint16_t)vu->tpc);
 }

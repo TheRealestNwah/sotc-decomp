@@ -1,5 +1,5 @@
 /*
- * MC_SKIN's C translation (vu1_mc_skin.c).
+ * MC_SKIN's and MC_SKIN_DISSOLVE's C translation (vu1_mc_skin.c).
  *
  * In CI: synthetic batches whose expected output is worked out here.
  * Locally, with the owner's MANAGER.XFF as argv[1]: every entry point and
@@ -53,7 +53,7 @@ static void put_bones(struct vu1 *vu, uint32_t qw, const uint32_t *index, const 
 /* ---- local: against the interpreter on the original microcode ---- */
 
 static struct vu1_pair pair;
-static const struct vu1_translation skin = { vu1_mc_skin_call, vu1_mc_skin_continue };
+static const struct vu1_translation *skin;
 
 /*
  * A batch at `top`: a strip of n skinned vertices around the view volume
@@ -99,14 +99,14 @@ static void run_mode(uint32_t entry, int stride, int calls_per_batch, int batche
 {
     char what[64];
     snprintf(what, sizeof(what), "%s entry", name);
-    vu1_pair_call(&pair, &skin, entry, what);
+    vu1_pair_call(&pair, skin, entry, what);
     for (int b = 0; b < batches; b++) {
         int n = 3 + (int)(rng() % 22);
         float spread = b % 3 == 0 ? 0.5f : 1.4f;
         new_batch(b & 1, n, stride, spread);
         for (int k = 0; k < calls_per_batch; k++) {
             snprintf(what, sizeof(what), "%s batch %d (n %d) call %d", name, b, n, k);
-            vu1_pair_continue(&pair, &skin, what);
+            vu1_pair_continue(&pair, skin, what);
         }
     }
 }
@@ -117,57 +117,105 @@ static void put_scene_bones(struct vu1 *vu)
         put_bone(vu, BONE0 + i, rngf(-0.4f, 0.4f), rngf(-0.5f, 0.5f), rngf(-0.5f, 0.5f), rngf(-0.5f, 0.5f));
 }
 
-static void test_against_microcode(const char *manager_xff)
+/* A mode to run: its entry, batch stride, calls per batch (one per E bit) and batches per scene. */
+struct mode {
+    uint32_t entry;
+    int stride, calls, batches;
+    const char *name;
+};
+
+/* One microprogram set: where it is in MicroCode[] and the modes it has. */
+struct skin_set {
+    const char *name;
+    int index;
+    struct vu1_translation translation;
+    const struct mode *modes;
+    size_t count;
+};
+
+static const struct mode skin_modes[] = {
+    { 0x10, 5, 1, 12, "lit" },
+    { 0x1A, 5, 1, 4, "lit (no regs)" },
+    { 0x18, 5, 1, 2, "lit (no regs, 0x18)" },
+    { 0x12, 5, 3, 8, "lit two textures" },
+    { 0x14, 5, 1, 8, "alpha" },
+    { 0x16, 5, 3, 8, "alpha two textures" },
+    { 0x1C, 5, 1, 8, "unlit" },
+    { 0x1E, 6, 1, 10, "morph" },
+    { 0x20, 5, 3, 6, "lit + local reflection" },
+    { 0x22, 5, 3, 6, "lit + facing reflection" },
+    { 0x24, 5, 3, 3, "lit + sphere reflection (0x24)" },
+    { 0x26, 5, 3, 6, "lit + sphere reflection" },
+    { 0x28, 5, 3, 6, "lit + view reflection" },
+    { 0x2A, 5, 3, 8, "lit, late tag copy" },
+};
+
+static const struct mode dissolve_modes[] = {
+    { 0x10, 5, 1, 12, "lit" },
+    { 0x0A, 5, 1, 2, "lit (0x0A)" },
+    { 0x12, 5, 3, 8, "lit two textures" },
+    { 0x14, 6, 1, 10, "morph" },
+    { 0x1E, 6, 1, 2, "morph (0x1E)" },
+    { 0x20, 5, 3, 6, "lit + local reflection" },
+    { 0x22, 5, 3, 6, "lit + facing reflection" },
+    { 0x24, 5, 3, 3, "lit + sphere reflection (0x24)" },
+    { 0x26, 5, 3, 6, "lit + sphere reflection" },
+    { 0x28, 5, 3, 6, "lit + view reflection" },
+    { 0x2A, 5, 3, 8, "lit, late tag copy" },
+};
+
+static const struct skin_set sets[] = {
+    { "MC_SKIN", 5, { vu1_mc_skin_call, vu1_mc_skin_continue }, skin_modes,
+      sizeof(skin_modes) / sizeof(skin_modes[0]) },
+    { "MC_SKIN_DISSOLVE", 6, { vu1_mc_skin_dissolve_call, vu1_mc_skin_dissolve_continue }, dissolve_modes,
+      sizeof(dissolve_modes) / sizeof(dissolve_modes[0]) },
+};
+
+static void test_against_microcode(const char *manager_xff, const struct skin_set *set)
 {
-    /* VF01-VF17 live across calls, and VF24 and VF26, which entries read without loading. */
-    if (!vu1_pair_init(&pair, manager_xff, 5, 0x3FFFEu | 1u << 24 | 1u << 26)) {
+    /*
+     * VF01-VF17 live across calls, and VF18, VF24 and VF26, which entries
+     * read without loading them.
+     */
+    if (!vu1_pair_init(&pair, manager_xff, set->index, 0x3FFFEu | 1u << 18 | 1u << 24 | 1u << 26)) {
         printf("test_vu1_mc_skin: %s not found, skipping the comparison with the microcode\n", manager_xff);
         return;
     }
+    skin = &set->translation;
     for (int scene = 0; scene < 6; scene++) {
         setup_constants(pair.ref, scene ? 0.05f * (float)scene : 0.0f);
-        put_vec(pair.ref, 0x3E4, rngf(-1, 1), 0.75f, 3.0f, 0); /* x: morph weight */
-        put_vec(pair.ref, 0x3F8, 0, 0, 0, rngf(0.3f, 1.2f));   /* w: alpha scale */
+        /* x: morph weight; w: MC_SKIN_DISSOLVE's alpha scale */
+        put_vec(pair.ref, 0x3E4, rngf(-1, 1), 0.75f, 3.0f, scene == 5 ? 1.0f : rngf(0.1f, 1.0f));
+        put_vec(pair.ref, 0x3F8, 0, 0, 0, rngf(0.3f, 1.2f)); /* w: MC_SKIN's alpha scale */
         if (scene & 1)
             put_ints(pair.ref, 0x3F3, 0, 0, scene == 3, 0); /* culling off in scene 3 */
         put_scene_bones(pair.ref);
         put_local_matrix(pair.ref, 0x300, rngf(-0.3f, 0.3f), rngf(-0.5f, 0.5f), rngf(-0.5f, 0.5f), rngf(-1, 1));
         vu1_pair_sync_memory(&pair);
         vu1_pair_set_top(&pair, 0x300);
-        vu1_pair_call(&pair, &skin, 0x02, "load constants");
-        vu1_pair_call(&pair, &skin, 0x04, "copy tag");
-        vu1_pair_continue(&pair, &skin, "local matrix");
-        vu1_pair_continue(&pair, &skin, "camera matrices");
-        vu1_pair_call(&pair, &skin, 0x08, "constants y z");
+        vu1_pair_call(&pair, skin, 0x02, "load constants");
+        vu1_pair_call(&pair, skin, 0x04, "copy tag");
+        vu1_pair_continue(&pair, skin, "local matrix");
+        vu1_pair_continue(&pair, skin, "camera matrices");
+        vu1_pair_call(&pair, skin, 0x08, "constants y z");
         if (scene & 2)
-            vu1_pair_call(&pair, &skin, 0x06, "camera matrices only");
+            vu1_pair_call(&pair, skin, 0x06, "camera matrices only");
         vu1_pair_set_top(&pair, 0x3F4);
-        vu1_pair_call(&pair, &skin, 0x00, "kick TOP");
-
-        run_mode(0x10, 5, 1, 12, "lit");
-        run_mode(0x1A, 5, 1, 4, "lit (no regs)");
-        run_mode(0x18, 5, 1, 2, "lit (no regs, 0x18)");
-        run_mode(0x12, 5, 3, 8, "lit two textures");
-        run_mode(0x14, 5, 1, 8, "alpha");
-        run_mode(0x16, 5, 3, 8, "alpha two textures");
-        run_mode(0x1C, 5, 1, 8, "unlit");
-        run_mode(0x1E, 6, 1, 10, "morph");
-        run_mode(0x20, 5, 3, 6, "lit + local reflection");
-        run_mode(0x22, 5, 3, 6, "lit + facing reflection");
-        run_mode(0x24, 5, 3, 3, "lit + sphere reflection (0x24)");
-        run_mode(0x26, 5, 3, 6, "lit + sphere reflection");
-        run_mode(0x28, 5, 3, 6, "lit + view reflection");
-        run_mode(0x2A, 5, 3, 8, "lit, late tag copy");
+        vu1_pair_call(&pair, skin, 0x00, "kick TOP");
+        for (size_t m = 0; m < set->count; m++) {
+            const struct mode *mode = &set->modes[m];
+            run_mode(mode->entry, mode->stride, mode->calls, mode->batches, mode->name);
+        }
     }
     /* Every address of the entry table, odd ones (which fall through) included. */
     for (uint32_t addr = 0; addr < 0x2C; addr++) {
         char what[32];
         snprintf(what, sizeof(what), "entry %02X", addr);
         vu1_pair_set_top(&pair, 0x300);
-        vu1_pair_call(&pair, &skin, addr, what);
+        vu1_pair_call(&pair, skin, addr, what);
     }
-    printf("test_vu1_mc_skin: %d steps against the microcode, %d differed; %llu old-VI branches\n", pair.steps,
-           pair.mismatches, (unsigned long long)pair.ref->vi_branch_old);
+    printf("test_vu1_mc_skin: %s: %d steps against the microcode, %d differed; %llu old-VI branches\n", set->name,
+           pair.steps, pair.mismatches, (unsigned long long)pair.ref->vi_branch_old);
     vu1_pair_free(&pair);
 }
 
@@ -180,7 +228,7 @@ static void test_against_microcode(const char *manager_xff)
  * matrix. Bone 0xB0 moves by (1, 0, 0), 0xB1 by (0, 2, 0), 0xB2 and 0xB3
  * are the identity.
  */
-static void skin_camera(struct vu1 *vu, uint32_t mode)
+static void set_camera(struct vu1 *vu, const struct vu1_translation *set, uint32_t mode)
 {
     put_vec(vu, 0x3C0, 100, 0, 0, 0);
     put_vec(vu, 0x3C1, 0, 100, 0, 0);
@@ -193,7 +241,7 @@ static void skin_camera(struct vu1 *vu, uint32_t mode)
     put_vec(vu, 0x3D0, 20, 0.5f, 0, 100);
     put_vec(vu, 0x3DB, 0.5f, 0.5f, 0.5f, 0);
     put_vec(vu, 0x3DF, 0.5f, 0.25f, 2.0f, 0);
-    put_vec(vu, 0x3E4, 0.5f, 0.5f, 0, 0);
+    put_vec(vu, 0x3E4, 0.5f, 0.5f, 0, 0.5f);
     put_vec(vu, 0x3F8, 0, 0, 0, 0.5f);
     put_tag(vu, 0x3F0, 0, 0x5D, 3, 0x412, 0);
     put_ints(vu, 0x3F3, 0, 0, 0, 0);
@@ -203,9 +251,17 @@ static void skin_camera(struct vu1 *vu, uint32_t mode)
     put_bone(vu, 0xB1, 0, 0, 2, 0);
     put_bone(vu, 0xB2, 0, 0, 0, 0);
     put_bone(vu, 0xB3, 0, 0, 0, 0);
-    vu1_mc_skin_call(vu, 0x02);
-    vu1_mc_skin_call(vu, 0x06);
-    vu1_mc_skin_call(vu, mode);
+    set->call(vu, 0x02);
+    set->call(vu, 0x06);
+    set->call(vu, mode);
+}
+
+static const struct vu1_translation skin_c = { vu1_mc_skin_call, vu1_mc_skin_continue };
+static const struct vu1_translation dissolve_c = { vu1_mc_skin_dissolve_call, vu1_mc_skin_dissolve_continue };
+
+static void skin_camera(struct vu1 *vu, uint32_t mode)
+{
+    set_camera(vu, &skin_c, mode);
 }
 
 /* A vertex at (x, y, z) with ST (2, 1), colour (10, 20, 200, 40), on bones a and b with weights wa and wb. */
@@ -338,13 +394,79 @@ static void test_clip(void)
     free(kicks.data);
 }
 
+/*
+ * MC_SKIN_DISSOLVE's fade. Lit (0x10): every alpha times 0x3E4 w (0.5).
+ * Morphed (0x14): the first vertex's too, but each later vertex's alpha is
+ * times the w its previous vertex's last bone gave the position: bone 0xB3,
+ * whose fourth row has w 1.5. The slot after the batch gets the next
+ * colour, faded and still integer.
+ */
+static void test_dissolve(uint32_t mode)
+{
+    struct kick_log kicks;
+    struct vu1 *vu = fresh_vu(&kicks);
+    set_camera(vu, &dissolve_c, mode);
+    put_vec(vu, bone_qw(0xB3) + 3, 0, 0, 0, 1.5f);
+    int stride = mode == 0x14 ? 6 : 5;
+    put_tag(vu, 0x000, 3, 0x5C, 3, 0x412, 0x200);
+    for (uint32_t i = 0; i < 4; i++) {
+        uint32_t v = 0x001 + (uint32_t)stride * i;
+        put_vertex(vu, v, (float)i, 0, 2, 0xB2, 0.5f, 0xB3, 0.5f);
+        if (stride == 6)
+            put_vec(vu, v + 5, 0, 0, 0, 0);
+    }
+    put_ints(vu, 0x001 + 3u * (uint32_t)stride + 3, 1, 2, 3, 100); /* after the batch */
+    vu->top = 0x000;
+    vu1_mc_skin_dissolve_continue(vu);
+    CHECK_EQ(kicks.count, 2);
+    uint32_t size;
+    for (int i = 0; i < 3; i++) {
+        const uint32_t *rgba = kicked(&kicks, 1, 2 + 3 * i, &size);
+        CHECK_EQ(rgba[3], mode == 0x14 && i > 0 ? 60u : 20u);
+        CHECK_EQ(rgba[2], 255u);
+    }
+    vu1_vec after = vu1_ld(vu, 0x001 + 3u * (uint32_t)stride + 3);
+    CHECK_EQ(after.u[VX], 1u);
+    CHECK_EQ(after.u[VZ], 3u);
+    CHECK_EQ(after.u[VW], mode == 0x14 ? 150u : 50u);
+    free(vu);
+    free(kicks.data);
+}
+
+/*
+ * A triangle facing away from the camera that crosses the +x plane, with
+ * culling off (0x3F3 z): MC_SKIN clips it and sends the clipped polygon,
+ * MC_SKIN_DISSOLVE culls it all the same.
+ */
+static void test_dissolve_culls(const struct vu1_translation *set, int expect_kicks)
+{
+    struct kick_log kicks;
+    struct vu1 *vu = fresh_vu(&kicks);
+    set_camera(vu, set, 0x10);
+    put_ints(vu, 0x3F3, 0, 0, 1, 0);
+    put_tag(vu, 0x000, 3, 0x5C, 3, 0x412, 0x200);
+    put_vertex(vu, 0x001, 0, 0, 2, 0xB2, 0.5f, 0xB3, 0.5f);
+    put_vertex(vu, 0x006, 0, 10, 2, 0xB2, 0.5f, 0xB3, 0.5f);
+    put_vertex(vu, 0x00B, 40, 0, 2, 0xB2, 0.5f, 0xB3, 0.5f);
+    vu->top = 0x000;
+    set->cont(vu);
+    CHECK_EQ(kicks.count, expect_kicks);
+    free(vu);
+    free(kicks.data);
+}
+
 int main(int argc, char **argv)
 {
     test_blend(0x10);
     test_blend(0x14);
     test_morph();
     test_clip();
+    test_dissolve(0x10);
+    test_dissolve(0x14);
+    test_dissolve_culls(&skin_c, 4);
+    test_dissolve_culls(&dissolve_c, 2);
     if (argc > 1)
-        test_against_microcode(argv[1]);
+        for (size_t i = 0; i < sizeof(sets) / sizeof(sets[0]); i++)
+            test_against_microcode(argv[1], &sets[i]);
     return check_finish("test_vu1_mc_skin");
 }

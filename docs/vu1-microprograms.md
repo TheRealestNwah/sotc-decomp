@@ -194,7 +194,8 @@ followed by a triangle fan with that register list and 3 to 5 vertices,
 the clipper's output.
 
 The data memory map above, the end of a batch, the clipper and the
-reflection passes are shared with MC_SKIN (`vu1_mc_common.c`).
+reflection passes are shared with MC_SKIN and MC_SKIN_DISSOLVE
+(`vu1_mc_common.c`).
 
 Writing this translation found interpreter bugs, fixed with it: IADDI
 decoded its immediate from the wrong bits, the upper instruction paired with
@@ -240,9 +241,41 @@ Microcode details the translation reproduces on purpose:
   after the first gets whatever the previous batch and its clipper left in
   VF26 as that tag.
 
-The local check compares VF24 and VF26 too, since entries read them without
-loading them. Checked: 1,348 calls over every entry and resume point and
-every mode, with bone blends of two to four bones, 0 differences.
+The local check compares VF18, VF24 and VF26 too, since entries (here or
+in MC_SKIN_DISSOLVE) read them without loading them. Checked: 1,348 calls
+over every entry and resume point and every mode, with bone blends of two
+to four bones, 0 differences.
+
+### MC_SKIN_DISSOLVE (skinned models fading out)
+
+MC_SKIN with fewer modes and alpha scaled by a fade factor; it is
+translated in the same file (`vu1_mc_skin.c`), with its own table of entry
+and resume points. Modes: lit (0x0A-0x10, 0x2A with the late tag copy),
+lit with two textures (0x12), lit with a morph offset (0x13-0x1E) and lit
+followed by a reflection pass (0x20-0x28). There is no unlit mode and no
+0x3F8 alpha scale.
+
+Microcode details the translation reproduces on purpose:
+- every vertex's alpha is multiplied by 0x3E4 w as its colour is loaded,
+  and the colour is written back to the batch as integers before the
+  clamped float colour replaces it. The batch loop also loads and fades the
+  vertex after the last one, so that write lands in the qword past the end
+  of the batch;
+- the morph mode fades only its first vertex by 0x3E4 w; every later
+  vertex (and the one past the end) is multiplied by the unweighted w that
+  the previous vertex's last bone gave its position, the value left in the
+  register the lit mode reloads 0x3E4 into;
+- textured triangles are back-face culled before clipping even when 0x3F3 z
+  turns culling off (MC_SKIN's check of it is gone);
+- the facing reflection scales alpha by the constants' z instead of y, and
+  maps the normal to texture coordinates with 0.4 instead of 0.5;
+- the sphere reflection never loads its first vertex's position: it uses
+  VF18's x, y and z as left by the lit batch or its clipper (the batch's
+  prefetch of the vertex past the end, or the clipper's last transformed
+  vertex).
+
+Checked: 1,078 calls over every entry and resume point and every mode, 0
+differences.
 
 ## Status
 
@@ -250,4 +283,5 @@ every mode, with bone blends of two to four bones, 0 differences.
 | --- | --- | --- |
 | MC_SOLID | `vu1_mc_solid.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_SKIN | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
-| the other 11 | not yet | |
+| MC_SKIN_DISSOLVE | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
+| the other 10 | not yet | |

@@ -14,7 +14,8 @@
  *   0x3C8-0x3CB   clipping matrix        0x3CC-0x3CF  copy of the local matrix
  *   0x3D0         constants: x fog scale, y alpha scale, w fog base
  *   0x3D8-0x3DB   light direction matrix 0x3DC-0x3DF  light colour matrix
- *   0x3E4         y and z replace the constants' y and z (x: the skinned sets' morph weight)
+ *   0x3E4         y and z replace the constants' y and z (x: the skinned sets' morph weight;
+ *                 w: MC_SKIN_DISSOLVE's fade)
  *   0x3E8-0x3EB   clip-test x local      0x3EC-0x3EF  clipping x local
  *   0x3F0, 0x3F1  GIF tags for the two passes
  *   0x3F2         flat colour for the reflection passes
@@ -120,11 +121,13 @@ void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w);
 /*
  * Decides whether a strip triangle that needs clipping is drawn at all:
  * not when it faces away. `near` is the -z flag the transform stored for it;
- * a triangle crossing the near plane is always clipped. xyzf points at the
+ * a triangle crossing the near plane is always clipped, and so is every
+ * triangle when 0x3F3 z is set, unless `always_cull`. xyzf points at the
  * XYZF2 qword of its last vertex in the output; `left` is how many
  * vertices remained after it.
  */
-int vu1_mc_triangle_faces_camera(struct vu1 *vu, uint16_t xyzf, uint16_t near, uint16_t left, int stride);
+int vu1_mc_triangle_faces_camera(struct vu1 *vu, uint16_t xyzf, uint16_t near, uint16_t left, int stride,
+                                 int always_cull);
 
 /* ---- the end of a batch ---- */
 
@@ -138,6 +141,7 @@ struct vu1_mc_strip {
     int mode;        /* textured: texture wrap mode for recentring, or -1 for none */
     int swap_matrix; /* textured: clip with the clipping matrix instead of the clip-test one */
     int flat_layout; /* untextured: lit layout (position, normal, colour) */
+    int always_cull; /* textured: cull even when 0x3F3 z asks for no culling */
 };
 
 /*
@@ -159,14 +163,17 @@ void vu1_mc_batch_end(struct vu1 *vu, const struct vu1_mc_batch *b, uint16_t ret
  *   SPHERE  the view-space normal along the normalised view-space position
  *   VIEW    the view-space normal's x and y (u and v differ)
  * The view space is `view` (three rows), the positions' translation VF24.
+ * u and v are (value + 1) times `uv_scale`.
  */
 enum vu1_mc_reflection { VU1_MC_REFLECT_LOCAL, VU1_MC_REFLECT_FACING, VU1_MC_REFLECT_SPHERE, VU1_MC_REFLECT_VIEW };
 
 struct vu1_mc_reflection_pass {
     enum vu1_mc_reflection kind;
-    const vu1_vec *view;  /* three rows */
-    int alpha_field;      /* the constant (VF17 field) that scales alpha */
-    unsigned rgba_mask;   /* what of RGBA is written to the output */
+    const vu1_vec *view;       /* three rows */
+    int alpha_field;           /* the constant (VF17 field) that scales alpha */
+    unsigned rgba_mask;        /* what of RGBA is written to the output */
+    float uv_scale;            /* I: maps -1..1 to 0..1 (0.5), or not quite (0.4) */
+    int stale_first_position;  /* sphere: the first vertex uses VF18 as its position, never loaded */
     struct vu1_mc_strip strip; /* the batch (normal at 1, ST at 2, colour at 3) and its clipping pass */
 };
 
