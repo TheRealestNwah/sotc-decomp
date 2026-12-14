@@ -139,8 +139,65 @@ The listing is game code: keep it outside the repository.
 owner's file (CMake cache variable `SOTC_PORT_MANAGER_XFF`, default
 `iso/MANAGER.XFF`) that all 13 sets load and every instruction decodes.
 
+## Translations
+
+Each translation is a C file `port/render/vu1_mc_<set>.c` with two calls,
+one for VIF MSCAL (start at an entry) and one for MSCNT (resume where the
+last call ended). It works on the same `struct vu1` as the interpreter: data
+memory, the VF registers that live across calls, the clipping flag and the
+resume address (`tpc`), all left exactly as the microcode leaves them, so
+the game's VIF packets can drive either one. Building blocks that spell out
+the VU's rounding order (transforms, conversions, CLIP) are in
+`port/render/vu1_mc_util.h`.
+
+The local check (`test_vu1_mc_<set>` with the owner's `MANAGER.XFF`) runs
+generated scenes through every entry and resume point on both the
+translation and the interpreter, and compares every kicked packet, all of
+data memory, the live registers, the clipping flag and `tpc` after each
+call. The generator places strips across the view volume so that triangles
+are drawn, culled, clipped by one or several planes, or clipped away. The
+CI check uses hand-computed scenes.
+
+### MC_SOLID (rigid models)
+
+Entries set up per-model state (constants, the local matrix multiplied into
+the screen, clip-test, clipping and light matrices) or pick a draw mode; the
+draw modes then take one batch of vertices per MSCNT. Modes: prelit or lit
+(three directional lights and ambient), textured or not, with an optional
+second pass that either takes a second set of texture coordinates or draws
+a reflection (texture coordinates from the normal in one of four ways). The
+output is a triangle strip with ST, RGBAQ and XYZF2 per vertex; triangles
+with a vertex outside the clip-test box get ADC, and those not wholly
+outside one plane are clipped against five planes (not the far plane) in a
+guard band and sent as a triangle fan after an empty EOP tag. Textured
+triangles are back-face culled before clipping (unless the triangle crosses
+the near plane or culling is off), and their texture coordinates are
+shifted by their truncated mean first so they stay small.
+
+Microcode details the translation reproduces on purpose:
+- the lit second-texture pass multiplies by the batch's GIF tag z word
+  instead of Q (a denormal, so 0 on the console);
+- the sphere-map reflection adds VF24 without loading it, so it depends on
+  what the preceding lit batch or its clipper left there;
+- the untextured clip passes clip against the clip-test matrix, the textured
+  ones against the clipping matrix;
+- the clipped polygons' ST.w is never rewritten, and stays at the last
+  value the clipper loaded.
+
+Dump shape check: frame 0 of the title dump has 7,854 PATH1 packets with the
+strip's register list (ST, RGBAQ, XYZF2), and 1,233 empty EOP tags each
+followed by a triangle fan with that register list and 3 to 5 vertices,
+the clipper's output.
+
+Writing this translation found interpreter bugs, fixed with it: IADDI
+decoded its immediate from the wrong bits, the upper instruction paired with
+WAITQ read Q before the wait (WAITQ stalls the whole pair), and the old-VI
+rule applied to flag reads (FCAND and the like) and to branches whose pair
+stalled, which PCSX2 exempts.
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
 | --- | --- | --- |
-| all 13 | not yet | |
+| MC_SOLID | `vu1_mc_solid.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
+| the other 12 | not yet | |
