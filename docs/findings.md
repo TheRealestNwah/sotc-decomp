@@ -602,6 +602,49 @@ Static instruction evidence; the open-file capacity of the game's callers is not
 audited. Preserve the matching behaviour.
 [Issue #1557](https://github.com/TheRealestNwah/sotc-decomp/issues/1557) remains open for exhaustion handling in the Native port.
 
+## Raw BCD clock conversion (#1575)
+
+The KERNEL idle thread (`src/xff/KERNEL/idlethread.c`) stores the raw 8-byte
+`sceCdReadClock` result in `B_0004F5D8` when the read succeeds with status zero,
+and `iosGetClock` copies it out unchanged. `iosGetClockSecond` (`0x8A0`) fills
+a `struct tm` straight from those bytes: seconds, minutes, hours, day and month
+without BCD decoding, and `tm_year` as the year byte minus 1900 (`lbu` at
+`0x8BC`, `addiu -0x76C` at `0x8C8`, store at `0x8F0`). `sceCdReadClock`
+returns BCD fields with a one-byte year, so the fields don't hold decimal values
+and `tm_year` is always negative. The result goes to the linked `mktime`.
+GAMECORE `setTailCutTime` and `updateSmallManager` call `iosGetClockSecond`.
+
+Static instruction evidence. What `mktime` does with these values, and how the
+game uses the resulting seconds, are not established. Preserve the matching
+behaviour. [Issue #1575](https://github.com/TheRealestNwah/sotc-decomp/issues/1575) remains open for the calendar contract.
+
+## Unchecked SDK thread creation result (#1578)
+
+KERNEL `iosCreateThread` (`0x6188`, `src/xff/KERNEL/iosthread.c`) uses the SDK
+`CreateThread` result (`0x62D4`) directly as an index into `B_000516E0`
+(`sll` at `0x62DC`, store at `0x62EC`) and passes it to
+`LoaderSysEntryExternalThreadList` (`0x62F0`). A negative failure result would
+store before the table and register an invalid ID.
+
+Static instruction evidence. The SDK's failure results and whether the game's
+thread counts can reach them are not established. Preserve the matching
+behaviour. [Issue #1578](https://github.com/TheRealestNwah/sotc-decomp/issues/1578) remains open for that audit.
+
+## PCM output buffer clear rejecting an allocated buffer (#1632)
+
+KERNEL `Sg2ExPcmOutputBufferClear` (`0x2F5B0`) loads the output buffer pointer
+at `B_000E2360 + 0x0C` (`0x2F5C0`) and returns -1 when it is nonzero
+(`0x2F5CC`), before the two clear helpers (`0x2F5E4`, `0x2F600`).
+`Sg2ExPcmOutputOpen` stores its new `malloc` result in that field (`0x2F4D0`)
+and then calls the clear routine (`0x2F4F8`), ignoring its result. The clear
+therefore never runs for the buffer open has just allocated; the helpers run
+only while the pointer is zero. The matched C calls this field `busy` in
+`Sg2ExPcmOutputBufferClear.c` and `buf` in `Sg2ExPcmOutputOpen.c`.
+
+Static instruction evidence; no playback failure has been observed. Preserve
+the matching behaviour. [Issue #1632](https://github.com/TheRealestNwah/sotc-decomp/issues/1632) remains open for the intended
+clear and missing-buffer behaviour.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
