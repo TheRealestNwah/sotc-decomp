@@ -1,0 +1,47 @@
+/*
+ * The SDL3 window, frame loop and input (ADR 0009).
+ *
+ * Built only with -DSOTC_PORT_SDL=ON. One window and one pad: the first
+ * gamepad connected (the next one takes over if it is removed) combined
+ * with the keyboard through pad_map. Drawing is left to the caller; the
+ * SDL_GPU backend for the Render translator comes next.
+ */
+#ifndef SOTC_PORT_SDL_PLATFORM_H
+#define SOTC_PORT_SDL_PLATFORM_H
+
+#include "pad.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The NTSC field rate the frame loop paces to: 60000/1001 Hz. */
+#define PLATFORM_FRAME_NS (1001000000ull / 60)
+
+typedef struct Platform Platform;
+struct SDL_Window;
+
+/* Opens a resizable window. Returns NULL on failure, with the reason from
+ * platform_error. */
+Platform *platform_open(const char *title, int width, int height);
+void platform_close(Platform *platform);
+const char *platform_error(void);
+
+struct SDL_Window *platform_window(Platform *platform);
+
+/* The mapping input goes through; edit it to rebind. */
+PadMapping *platform_pad_mapping(Platform *platform);
+
+/* Handles pending events and reads the pad. Returns 0 once the window has
+ * been asked to close. */
+int platform_poll(Platform *platform, Ps2PadState *pad);
+
+/* Calls frame once per NTSC field with the pad state until the window
+ * closes or frame returns 0. */
+void platform_run(Platform *platform, int (*frame)(void *user, const Ps2PadState *pad), void *user);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

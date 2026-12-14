@@ -12,6 +12,7 @@ endif()
 
 option(SOTC_PORT_WERROR "Treat warnings as errors" OFF)
 option(SOTC_PORT_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(SOTC_PORT_SDL "Build the SDL3 window and input layer (finds SDL3, or fetches it)" OFF)
 
 if(MSVC)
   set(SOTC_PORT_WARNINGS /W4)
@@ -64,6 +65,39 @@ add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kerne
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
+# Pad mapping from host gamepads and keyboards (ADR 0009); no SDL needed.
+add_library(sotc_platform STATIC platform/pad.c)
+target_include_directories(sotc_platform PUBLIC platform)
+target_compile_options(sotc_platform PRIVATE ${SOTC_PORT_WARNINGS})
+
+# SDL3 window, frame loop and input (ADR 0009). Off by default so the
+# port builds offline and CI's tests need no SDL; see CLAUDE.md.
+if(SOTC_PORT_SDL)
+  find_package(SDL3 CONFIG QUIET)
+  if(NOT SDL3_FOUND)
+    message(STATUS "SDL3 not found: fetching release-3.4.22")
+    include(FetchContent)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(SDL3
+      GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+      GIT_TAG release-3.4.22 # 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+      GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(SDL3)
+  endif()
+
+  add_library(sotc_platform_sdl STATIC platform/sdl_platform.c)
+  target_link_libraries(sotc_platform_sdl PUBLIC sotc_platform SDL3::SDL3)
+  target_compile_options(sotc_platform_sdl PRIVATE ${SOTC_PORT_WARNINGS})
+
+  # Opens the window and prints the pad state, to check the mapping by hand.
+  add_executable(padview tools/padview.c)
+  target_link_libraries(padview PRIVATE sotc_platform_sdl)
+  target_compile_options(padview PRIVATE ${SOTC_PORT_WARNINGS})
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
   add_library(sotc_synthetic STATIC tests/synthetic.c)
@@ -88,6 +122,14 @@ if(BUILD_TESTING)
   foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_runtime)
+    target_include_directories(${test} PRIVATE tests)
+    target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  endforeach()
+
+  foreach(test test_pad)
+    add_executable(${test} tests/${test}.c)
+    target_link_libraries(${test} PRIVATE sotc_platform)
     target_include_directories(${test} PRIVATE tests)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
