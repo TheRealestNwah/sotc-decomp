@@ -11,6 +11,51 @@ enum {
     ATTR_EFFECT = 0x0080
 };
 
+/*
+ * sceSdSetEffectAttr's reverb presets, modes 0-9, in the reverb register
+ * order of enum spu2_reverb_addr/vol: dAPF1, dAPF2, the eight volumes
+ * from vIIR to vAPF2, the twenty addresses from mLSAME to mRAPF2, vLIN,
+ * vRIN. Addresses are in 8-byte units. From ps2sdk's libsd (AFL 2.0);
+ * identical to the tables in the game's own LIBSD.IRX.
+ */
+static const uint16_t presets[10][32] = {
+    /* off */
+    { 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000,
+      0x0000, 0x0000, 0x0001, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000 },
+    /* room */
+    { 0x007D, 0x005B, 0x6D80, 0x54B8, 0xBED0, 0x0000, 0x0000, 0xBA80, 0x5800, 0x5300, 0x04D6, 0x0333, 0x03F0, 0x0227, 0x0374, 0x01EF,
+      0x0336, 0x01B7, 0x0335, 0x01B6, 0x0334, 0x01B5, 0x0334, 0x01B5, 0x0334, 0x01B5, 0x01B4, 0x0136, 0x00B8, 0x005C, 0x8000, 0x8000 },
+    /* studio 1 */
+    { 0x0033, 0x0025, 0x70F0, 0x4FA8, 0xBCE0, 0x4410, 0xC0F0, 0x9C00, 0x5280, 0x4EC0, 0x03E4, 0x031B, 0x03A4, 0x02AF, 0x0372, 0x0266,
+      0x031C, 0x025D, 0x025C, 0x018E, 0x022F, 0x0135, 0x01D2, 0x00B7, 0x018F, 0x00B5, 0x00B4, 0x0080, 0x004C, 0x0026, 0x8000, 0x8000 },
+    /* studio 2 */
+    { 0x00B1, 0x007F, 0x70F0, 0x4FA8, 0xBCE0, 0x4510, 0xBEF0, 0xB4C0, 0x5280, 0x4EC0, 0x0904, 0x076B, 0x0824, 0x065F, 0x07A2, 0x0616,
+      0x076C, 0x05ED, 0x05EC, 0x042E, 0x050F, 0x0305, 0x0462, 0x02B7, 0x042F, 0x0265, 0x0264, 0x01B2, 0x0100, 0x0080, 0x8000, 0x8000 },
+    /* studio 3 */
+    { 0x00E3, 0x00A9, 0x6F60, 0x4FA8, 0xBCE0, 0x4510, 0xBEF0, 0xA680, 0x5680, 0x52C0, 0x0DFB, 0x0B58, 0x0D09, 0x0A3C, 0x0BD9, 0x0973,
+      0x0B59, 0x08DA, 0x08D9, 0x05E9, 0x07EC, 0x04B0, 0x06EF, 0x03D2, 0x05EA, 0x031D, 0x031C, 0x0238, 0x0154, 0x00AA, 0x8000, 0x8000 },
+    /* hall */
+    { 0x01A5, 0x0139, 0x6000, 0x5000, 0x4C00, 0xB800, 0xBC00, 0xC000, 0x6000, 0x5C00, 0x15BA, 0x11BB, 0x14C2, 0x10BD, 0x11BC, 0x0DC1,
+      0x11C0, 0x0DC3, 0x0DC0, 0x09C1, 0x0BC4, 0x07C1, 0x0A00, 0x06CD, 0x09C2, 0x05C1, 0x05C0, 0x041A, 0x0274, 0x013A, 0x8000, 0x8000 },
+    /* space */
+    { 0x033D, 0x0231, 0x7E00, 0x5000, 0xB400, 0xB000, 0x4C00, 0xB000, 0x6000, 0x5400, 0x1ED6, 0x1A31, 0x1D14, 0x183B, 0x1BC2, 0x16B2,
+      0x1A32, 0x15EF, 0x15EE, 0x1055, 0x1334, 0x0F2D, 0x11F6, 0x0C5D, 0x1056, 0x0AE1, 0x0AE0, 0x07A2, 0x0464, 0x0232, 0x8000, 0x8000 },
+    /* echo */
+    { 0x0003, 0x0003, 0x7FFF, 0x7FFF, 0x0000, 0x0000, 0x0000, 0x8100, 0x0000, 0x0000, 0x1FFD, 0x0FFD, 0x1009, 0x0009, 0x0000, 0x0000,
+      0x1009, 0x0009, 0x1FFF, 0x1FFF, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1008, 0x1004, 0x0008, 0x0004, 0x8000, 0x8000 },
+    /* delay */
+    { 0x0003, 0x0003, 0x7FFF, 0x7FFF, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x1FFD, 0x0FFD, 0x1009, 0x0009, 0x0000, 0x0000,
+      0x1009, 0x0009, 0x1FFF, 0x1FFF, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1FFE, 0x1008, 0x1004, 0x0008, 0x0004, 0x8000, 0x8000 },
+    /* clear */
+    { 0x0017, 0x0013, 0x70F0, 0x4FA8, 0xBCE0, 0x4510, 0xBEF0, 0x8500, 0x5F80, 0x54C0, 0x0371, 0x02AF, 0x02E5, 0x01DF, 0x02B0, 0x01D7,
+      0x0358, 0x026A, 0x01D6, 0x011E, 0x012D, 0x00B1, 0x011F, 0x0059, 0x01A0, 0x00E3, 0x0058, 0x0040, 0x0028, 0x0014, 0x8000, 0x8000 },
+};
+
+/* Work area sizes, in 16-byte units. */
+static const uint16_t preset_size[10] = { 0x1, 0x26C, 0x1F4, 0x484, 0x6FE, 0xADE, 0xF6C, 0x1804, 0x1804, 0x3C0 };
+
+enum { MODE_ECHO = 7, MODE_DELAY = 8 };
+
 static struct sd_spu2 *self(void *user)
 {
     return user;
@@ -95,6 +140,11 @@ static int sd_init(void *user, int flag)
             spu2_key_off(spu, c, 0xFFFFFF);
         }
         spu->core[1].non = 0;
+        /* Mode 0's work area below the effect end address as it stands. */
+        for (int c = 0; c < 2; c++) {
+            spu->core[c].esa = ((spu->core[c].eea << 1 | 1) - ((uint32_t)preset_size[0] * 16 - 2)) >> 1;
+            spu->core[c].reverb.pos = spu->core[c].esa;
+        }
     }
     for (int c = 0; c < 2; c++) {
         sd->handler[c] = 0;
@@ -217,7 +267,10 @@ static void sd_set_addr(void *user, uint16_t entry, uint32_t value)
      * address keeps only its upper bits. */
     uint32_t words = value >> 1 & 0xFFFF8;
     switch (entry >> 8) {
-    case 0x1C: c->esa = words; break;
+    case 0x1C:
+        c->esa = words;
+        c->reverb.pos = words;
+        break;
     case 0x1D: c->eea = (value >> 17 & 0xF) << 16 | 0xFFFF; break;
     case 0x20: v->ssa = words; break;
     case 0x21: v->lsax = words; break;
@@ -344,10 +397,82 @@ static uint32_t sd_block_trans_status(void *user, int16_t channel, int16_t flag)
     return block_status(self(user), channel & 1);
 }
 
+/* Zeroes a mode's work area below EEA, in voice transfers of up to 1 KB
+ * (whole 64-byte blocks), the way libsd does. */
+static void clear_work_area(struct sd_spu2 *sd, int core, int mode)
+{
+    if (mode == 0)
+        return;
+    uint32_t eea = sd->spu->core[core].eea << 1 | 1;
+    int32_t size = preset_size[mode] * 16;
+    uint32_t addr = eea - ((uint32_t)size - 2);
+    uint32_t start[2] = { addr, 0 };
+    int32_t bytes[2] = { 0, 0 };
+    if (size & 127) {
+        size &= ~127;
+        bytes[0] = 64;
+        addr = eea - ((uint32_t)size - 2);
+    }
+    start[1] = addr;
+    bytes[1] = size;
+    for (int k = 0; k < 2; k++)
+        for (int32_t done = 0; done < bytes[k]; done += 1024) {
+            int32_t n = bytes[k] - done < 1024 ? bytes[k] - done : 1024;
+            uint32_t word = (start[k] + (uint32_t)done) >> 1;
+            for (int32_t i = 0; i < ((n + 63) & ~63) / 2; i++)
+                sd->spu->ram[(word + (uint32_t)i) & (SPU2_RAM_WORDS - 1)] = 0;
+        }
+}
+
 static int sd_set_effect_attr(void *user, int core, const struct sd_effect_attr *attr)
 {
     struct sd_spu2 *sd = self(user);
-    sd->effect[core & 1] = *attr;
+    struct spu2_core *c = &sd->spu->core[core & 1];
+    struct spu2_reverb *r = &c->reverb;
+    int mode = attr->mode & 0xFF;
+    int clear = (attr->mode & 0x100) != 0; /* 0x200 picks the DMA channel for it */
+    int last = sd->effect[core & 1].mode & 0xFF;
+    core &= 1;
+    if (mode > 9)
+        return -1;
+
+    uint16_t data[32];
+    memcpy(data, presets[mode], sizeof data);
+    sd->effect[core] = *attr;
+    sd->effect[core].core = core;
+    if (mode == MODE_ECHO || mode == MODE_DELAY) {
+        uint16_t delay = (uint16_t)((attr->delay + 1) << 5);
+        uint16_t feedback = (uint16_t)(((attr->feedback << 7) + attr->feedback) << 1);
+        data[7] = feedback;
+        data[10] = (uint16_t)((delay << 1) - data[0]);
+        data[11] = (uint16_t)(delay - data[1]);
+        data[16] = (uint16_t)(data[17] + delay);
+        data[12] = (uint16_t)(data[13] + delay);
+        data[27] = (uint16_t)(data[29] + delay);
+        data[26] = (uint16_t)(data[28] + delay);
+    }
+
+    /* Writes to the work area stop while it changes. */
+    int enabled = (c->attr & 0x80) != 0;
+    c->attr &= (uint16_t)~0x80;
+    if (enabled && clear)
+        clear_work_area(sd, core, last <= 9 ? last : 0);
+    c->evol_l = attr->depth_l;
+    c->evol_r = attr->depth_r;
+    r->dapf1 = (uint32_t)data[0] << 2;
+    r->dapf2 = (uint32_t)data[1] << 2;
+    for (int i = 0; i < 8; i++)
+        r->vol[SPU2_R_VIIR + i] = (int16_t)data[2 + i];
+    for (int i = 0; i < SPU2_R_ADDRS; i++)
+        r->addr[i] = (uint32_t)data[10 + i] << 2;
+    r->vol[SPU2_R_VLIN] = (int16_t)data[30];
+    r->vol[SPU2_R_VRIN] = (int16_t)data[31];
+    c->esa = ((c->eea << 1 | 1) - ((uint32_t)preset_size[mode] * 16 - 2)) >> 1;
+    r->pos = c->esa;
+    if (clear)
+        clear_work_area(sd, core, mode);
+    if (enabled)
+        c->attr |= 0x80;
     return 0;
 }
 

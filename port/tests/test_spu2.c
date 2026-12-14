@@ -381,6 +381,108 @@ static void test_mixer(struct spu2 *spu)
     CHECK_EQ(out[0], 0x7FFF * 0x7FFE >> 15);
 }
 
+/* A reverb area of 0x100 words at 0x1000, every register at its own
+ * address so each stage can be read back. */
+static struct spu2_core *reverb_core(struct spu2 *spu)
+{
+    spu2_init(spu);
+    struct spu2_core *c = &spu->core[0];
+    struct spu2_reverb *r = &c->reverb;
+    c->esa = 0x1000;
+    c->eea = 0x10FF;
+    c->attr = 0x80;
+    r->pos = 0x1000;
+    static const uint32_t addr[SPU2_R_ADDRS] = {
+        0x10, 0x30, 0xA0, 0xA8, 0xB0, 0xB8, 0xF0, 0xF0, 0x40, 0x58,
+        0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF0, 0x60, 0x70, 0x80, 0x90,
+    };
+    memcpy(r->addr, addr, sizeof addr);
+    return c;
+}
+
+static void test_reverb(struct spu2 *spu)
+{
+    struct spu2_core *c = reverb_core(spu);
+    struct spu2_reverb *r = &c->reverb;
+    int32_t l, rr;
+
+    /* Same side: (Lin + [dLSAME] vWALL - [mLSAME - 1]) vIIR + [mLSAME - 1],
+     * Lin = vLIN * 0x2000 = 0x1000: (0x1000 - 0x800) / 2 + 0x800 = 0xC00.
+     * Different side, from zero memory: 0x1000 / 2 = 0x800. */
+    r->vol[SPU2_R_VLIN] = 0x4000;
+    r->vol[SPU2_R_VIIR] = 0x4000;
+    spu->ram[0x100F] = 0x0800;
+    /* Comb: vCOMB1 [mLCOMB1] = 0x2000 / 2 = 0x1000. APF1 with vAPF1 1/4 and
+     * [mLAPF1 - 0x10] = 0x400: 0x1000 - 0x100 = 0xF00 is stored, and
+     * 0xF00 / 4 + 0x400 = 0x7C0 goes on. APF2 with vAPF2 0 stores 0x7C0 and
+     * passes on just [mLAPF2 - 8] = 0x123. */
+    r->vol[SPU2_R_VCOMB1] = 0x4000;
+    spu->ram[0x10A0] = 0x2000;
+    r->vol[SPU2_R_VAPF1] = 0x2000;
+    r->dapf1 = 0x10;
+    spu->ram[0x1050] = 0x0400;
+    r->dapf2 = 8;
+    spu->ram[0x1078] = 0x0123;
+    spu2_reverb_step(spu, 0, 0x2000, 0, &l, &rr);
+    CHECK_EQ(spu->ram[0x1010], 0x0C00);
+    CHECK_EQ(spu->ram[0x1040], 0x0800);
+    CHECK_EQ(spu->ram[0x1030], 0);
+    CHECK_EQ(spu->ram[0x1060], 0x0F00);
+    CHECK_EQ(spu->ram[0x1080], 0x07C0);
+    CHECK_EQ(l, 0x123);
+    CHECK_EQ(rr, 0);
+    CHECK_EQ(r->pos, 0x1001u);
+
+    /* Addresses wrap within the area; the position wraps at EEA. */
+    c = reverb_core(spu);
+    r = &c->reverb;
+    r->pos = 0x10FF;
+    r->vol[SPU2_R_VLIN] = 0x4000;
+    r->vol[SPU2_R_VIIR] = 0x7FFF;
+    spu2_reverb_step(spu, 0, 0x2000, 0, &l, &rr);
+    CHECK_EQ(spu->ram[0x100F], 0x0FFF); /* 0x10FF + 0x10 */
+    CHECK_EQ(r->pos, 0x1000u);
+
+    /* Effect writes off: nothing is stored, the reads still produce output. */
+    c = reverb_core(spu);
+    r = &c->reverb;
+    c->attr = 0;
+    r->vol[SPU2_R_VLIN] = 0x4000;
+    r->vol[SPU2_R_VIIR] = 0x4000;
+    r->dapf2 = 8;
+    spu->ram[0x1078] = 0x0123;
+    spu2_reverb_step(spu, 0, 0x2000, 0, &l, &rr);
+    CHECK_EQ(spu->ram[0x1010], 0);
+    CHECK_EQ(l, 0x123);
+
+    /* At 48 kHz: a work area full of 0x1000 read back through APF2 gives a
+     * constant reverb output at 24 kHz; the zero-stuffed resampling filter
+     * turns it into 0x1000 and 0x1000 * 0x3FFE >> 14 = 0xFFF, alternately
+     * (its even and odd taps sum to 0x3FFE and 0x4000). Core 1's EVOL and
+     * master volume carry it to the output. */
+    spu2_init(spu);
+    c = &spu->core[1];
+    c->esa = 0x1000;
+    c->eea = 0x10FF;
+    for (uint32_t i = 0x1000; i <= 0x10FF; i++)
+        spu->ram[i] = 0x1000;
+    c->evol_l = c->evol_r = 0x7FFF;
+    c->mvol_l = c->mvol_r = 0x3FFF;
+    int16_t out[2 * 80];
+    spu2_render(spu, out, 80);
+    int32_t hi = (0x1000 * 0x7FFF >> 15) * 0x7FFE >> 15, lo = (0xFFF * 0x7FFF >> 15) * 0x7FFE >> 15;
+    int seen_hi = 0, seen_lo = 0;
+    for (int i = 40; i < 80; i++) {
+        CHECK(out[2 * i] == hi || out[2 * i] == lo);
+        CHECK_EQ(out[2 * i], out[2 * i + 1]);
+        seen_hi += out[2 * i] == hi;
+        seen_lo += out[2 * i] == lo;
+    }
+    CHECK_EQ(seen_hi, 20);
+    CHECK_EQ(seen_lo, 20);
+    CHECK_EQ(spu->ram[0x1000], 0x1000); /* effect writes are off */
+}
+
 int main(void)
 {
     struct spu2 *spu = malloc(sizeof *spu);
@@ -393,6 +495,7 @@ int main(void)
     test_loop(spu);
     test_noise(spu);
     test_mixer(spu);
+    test_reverb(spu);
     free(spu);
     return check_finish("test_spu2");
 }
