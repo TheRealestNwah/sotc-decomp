@@ -125,6 +125,9 @@
   "src/xff/MANAGER/get_interest_type_camera_lws_animation_data.c": [
     "-fno-strict-aliasing"
   ],
+  "src/xff/MANAGER/modelInitDispModelClass.c": [
+    "-fno-strict-aliasing"
+  ],
   "src/xff/MANAGER/motrootdyn_startxzfit_common.c": [
     "-fno-strict-aliasing"
   ],
