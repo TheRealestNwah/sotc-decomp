@@ -81,6 +81,27 @@ enum {
     GS_GPU_SEL_PABE_LOW = 2 << 2
 };
 
+/*
+ * The blend factor the source colour is multiplied by, for the floor bias
+ * (struct gs_gpu_frag.blend_bias, bits 0-3; bit 4 set for a reverse
+ * subtract). The GS floors ((A - B) * C >> 7) + D where a GPU's blend unit
+ * rounds; the shader moves the source term down (up for reverse subtract) by
+ * 0.49 levels, divided by this factor, so the GPU's rounding gives the floor.
+ * Feedback blends (the game's temporal glow) drift tens of levels without it.
+ * A source factor of zero or of destination alpha can't carry the bias, nor
+ * can a source term below half a level (the moved colour would be negative,
+ * and the target's UNORM output clamps it): those round.
+ */
+enum {
+    GS_GPU_BIAS_NONE,
+    GS_GPU_BIAS_ONE,
+    GS_GPU_BIAS_SRC_ALPHA,
+    GS_GPU_BIAS_ONE_MINUS_SRC_ALPHA,
+    GS_GPU_BIAS_CONSTANT,
+    GS_GPU_BIAS_ONE_MINUS_CONSTANT,
+    GS_GPU_BIAS_REVERSE = 1 << 4
+};
+
 /* Target kinds when sampling a colour target (struct gs_gpu_frag.target_kind). */
 enum { GS_GPU_KIND_CT32, GS_GPU_KIND_CT24, GS_GPU_KIND_CT16 };
 
@@ -90,6 +111,7 @@ struct gs_gpu_frag {
     uint32_t minu, maxu, minv, maxv;
     uint32_t flags, tfx, atest, aref;
     uint32_t select, fogcol, texa, target_kind;
+    uint32_t blend_bias, blend_fix, pad[2]; /* GS_GPU_BIAS_*, min(ALPHA.FIX, 0x80) */
 };
 
 /* Vertex buffer layout (four attributes, see gs_gpu.c). */

@@ -97,6 +97,21 @@ static void test_blend(void)
     CHECK_EQ(plan.pass[0].state.blend, 1);
     CHECK_EQ(plan.pass[0].state.op, p.blend.op);
 
+    /* Floor bias: by the source factor, reversed for a reverse subtract, none without blending. */
+    gs_blend_map(0ull | 1ull << 2 | 0ull << 4 | 1ull << 6, &p.blend);
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_SRC_ALPHA);
+    gs_blend_map(1ull | 0ull << 2 | 2ull << 4 | 0ull << 6 | 0xC0ull << 32, &p.blend); /* Cs*(1-FIX) + Cd*FIX */
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_ONE_MINUS_CONSTANT);
+    CHECK_EQ(plan.pass[0].frag.blend_fix, 0x80u);
+    gs_blend_map(1ull | 0ull << 2 | 0ull << 4 | 2ull << 6, &p.blend); /* (Cd - Cs) * As */
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)(GS_GPU_BIAS_SRC_ALPHA | GS_GPU_BIAS_REVERSE));
+    gs_blend_map(2ull | 1ull << 2 | 1ull << 4 | 1ull << 6, &p.blend); /* Cd * (1 - Ad): source factor zero */
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_NONE);
+
     /* PABE: blended above 0x80, written plain below. */
     gs_blend_map(0ull | 1ull << 2 | 0ull << 4 | 1ull << 6, &p.blend);
     p.pabe = 1;
@@ -107,6 +122,8 @@ static void test_blend(void)
     CHECK_EQ(plan.pass[1].frag.select, (uint32_t)GS_GPU_SEL_PABE_LOW);
     CHECK_EQ(plan.pass[1].state.blend, 0);
     CHECK_EQ(plan.pass[1].state.src, 0);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_SRC_ALPHA);
+    CHECK_EQ(plan.pass[1].frag.blend_bias, 0u);
 }
 
 static void test_masks(void)

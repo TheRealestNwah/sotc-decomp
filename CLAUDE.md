@@ -133,7 +133,8 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   `cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON`, then `cmake --build build/port` and `ctest --test-dir build/port`.
   CI also runs them with `-DSOTC_PORT_SANITIZE=ON` (ASan and UBSan).
   - On Windows, Clang is at `C:\Program Files\LLVM\bin` (not on `PATH` by default); sanitized tests find its ASan runtime DLL through CTest.
-  - `-DSOTC_PORT_SDL=ON` adds the SDL3 window layer and `padview`. It uses an installed SDL3 or fetches release 3.4.22 (FetchContent, a few minutes the first time). It's off by default, and CI's `port-sdl` job only builds it.
+  - `-DSOTC_PORT_SDL=ON` adds the SDL3 window layer, `padview`, the SDL_GPU backend (`sotc_render_gpu`), `gsframe --gpu` and the `test_gs_gpu` oracle test. It uses an installed SDL3 or fetches release 3.4.22 (FetchContent, ten minutes to configure the first time on Windows). It's off by default; CI's `port-sdl` job builds it and runs its tests, where `test_gs_gpu` skips (exit 77) for want of a GPU device.
+  - GPU shaders are HLSL in `port/render/shaders/gs_draw.hlsl`, precompiled to DXIL and checked in as `port/render/gs_gpu_shaders.h`. After editing the HLSL, rerun `python port/render/shaders/compile_shaders.py` (needs the Windows SDK's `dxc.exe`; `--dxc` or `SOTC_DXC` overrides); `tests/test_port_shaders.py` fails while the header is stale. DXIL only, so the backend runs on D3D12 (Windows); SPIR-V waits for the Linux target.
 
 ## Layout
 
@@ -172,8 +173,8 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `disc/disc_image.c`: reads files from the owner's Disc image (ISO 9660, 2048- or 2352-byte sectors)
   - `disc/nicodat.c`: parses the `NICO.DAT` header (format in `docs/nicodat.md`)
   - `tools/nicoinfo.c`: prints a Disc image's `NICO.DAT` table of contents
-  - `render/`: the Render translator prototype (`docs/render-translator.md`): `gsdump.c` reads PCSX2 GS dumps, `gs_vram.c` models GS memory layouts, `gs_translate.c` turns GIF packets into draw batches, `gs_ref.c` is the CPU reference backend
-  - `tools/gsframe.c`: draws one frame of a GS dump to a PNG, next to PCSX2's screenshot
+  - `render/`: the Render translator prototype (`docs/render-translator.md`): `gsdump.c` reads PCSX2 GS dumps, `gs_vram.c` models GS memory layouts, `gs_translate.c` turns GIF packets into draw batches, `gs_ref.c` is the CPU reference backend, `gs_gpu.c` the SDL_GPU backend (`SOTC_PORT_SDL` only) with its SDL-free state mapping in `gs_gpu_map.c` and shaders in `shaders/`
+  - `tools/gsframe.c`: draws one frame of a GS dump to a PNG, next to PCSX2's screenshot; `--gpu` draws it through the GPU backend too and prints the difference
   - `runtime/`: the runtime core. `arena.c` is the 4 GB memory arena (ADR 0015: EE RAM at offset 0, scratchpad at `0x70000000`, offsets are PS2 addresses), `fiber.c` switches fibers (Win32 fibers, ucontext elsewhere), `ee_kernel.c` models the EE kernel's threads and semaphores on them with deterministic cooperative scheduling (ADR 0014; `ee_`-prefixed SDK names)
   - `platform/`: the Platform layer on SDL3 (ADR 0009). `pad.c` maps host gamepads and keyboards to a DualShock 2 state and report (no SDL, unit-tested); `sdl_platform.c` is the window, NTSC-paced frame loop and input, built only with `SOTC_PORT_SDL`
   - `tools/padview.c`: opens the window and prints the pad state, to check the mapping by hand (`SOTC_PORT_SDL` only)
