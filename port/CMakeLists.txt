@@ -57,6 +57,21 @@ if(UNIX)
   target_link_libraries(sotc_render PUBLIC m)
 endif()
 
+# VU1 (docs/vu1-microprograms.md): the reference interpreter and the loader for
+# the owner's microcode, test oracles for the C translations of the
+# microprograms. No FMA contraction, so C and interpreter round alike.
+add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c)
+target_include_directories(sotc_vu1 PUBLIC render)
+target_compile_options(sotc_vu1 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
+if(UNIX)
+  target_link_libraries(sotc_vu1 PUBLIC m)
+endif()
+
+# Disassembles a microprogram set from the owner's MANAGER.XFF (local use only).
+add_executable(vu1dis tools/vu1dis.c)
+target_link_libraries(vu1dis PRIVATE sotc_vu1)
+target_compile_options(vu1dis PRIVATE ${SOTC_PORT_WARNINGS})
+
 # Draws a frame of a PCSX2 GS dump to a PNG.
 add_executable(gsframe tools/gsframe.c)
 target_link_libraries(gsframe PRIVATE sotc_render)
@@ -130,6 +145,16 @@ if(BUILD_TESTING)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
+
+  # The VU1 interpreter. Given the owner's MANAGER.XFF (SOTC_PORT_MANAGER_XFF,
+  # default iso/MANAGER.XFF), it also checks that every microprogram decodes.
+  set(SOTC_PORT_MANAGER_XFF "${PROJECT_SOURCE_DIR}/../iso/MANAGER.XFF" CACHE FILEPATH
+      "The owner's MANAGER.XFF, for local-only VU1 microcode tests")
+  add_executable(test_vu1 tests/test_vu1.c)
+  target_link_libraries(test_vu1 PRIVATE sotc_vu1)
+  target_include_directories(test_vu1 PRIVATE tests)
+  target_compile_options(test_vu1 PRIVATE ${SOTC_PORT_WARNINGS})
+  add_test(NAME test_vu1 COMMAND test_vu1 ${SOTC_PORT_MANAGER_XFF} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
   foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
