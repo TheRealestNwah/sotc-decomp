@@ -12,6 +12,17 @@ Parked attempts (marked *parked*) come first, then fresh functions,
 smallest first. A group is named after its Original source file when a
 string gives one, otherwise after its first and last functions.
 
+## Loader (8)
+
+- `func_00102360` 216 *parked*
+- `LoaderSysGetMemoryInfo` 328 *parked*
+- `func_001021E0` 384 *parked*
+- `ResolveRelocation` 420 *parked*
+- `func_001059D8` 496
+- `DecodeSection` 576 *parked*
+- `_putString` 620
+- `OutputLinkerScriptFile` 1220 *parked*
+
 ## KERNEL (47)
 
 25 Source groups to go, 313 fully matched.
@@ -138,7 +149,7 @@ string gives one, otherwise after its first and last functions.
 - `Sg2ModSetParam` 2632
 - `T_00023200` 3024
 
-## MANAGER (333)
+## MANAGER (330)
 
 62 Source groups to go, 526 fully matched.
 
@@ -333,6 +344,13 @@ string gives one, otherwise after its first and last functions.
 - `func_000CACE8` 584 *parked*
 - `func_000CAA98` 536
 
+### kbGetStatus .. initMcManager: 4 of 33 unmatched
+
+- `kbGetStatus` 420 *parked*
+- `mcManager` 600 *parked*
+- `func_000CCCF0` 1424
+- `func_000CD2B8` 1976
+
 ### windowSetTex .. createAdpcmTest: 4 of 38 unmatched
 
 - `func_000DB530` 528 *parked*
@@ -354,14 +372,6 @@ string gives one, otherwise after its first and last functions.
 - `GAMEUTIL_get_direction_by_yaw_pitch` 316 *parked*
 - `GAMEUTIL_is_reach_aim_pitch_dir` 348 *parked*
 - `GAMEUTIL_near_to_aim_pitch_dir` 636 *parked*
-
-### kbGetStatus .. initMcManager: 5 of 33 unmatched
-
-- `func_000CDAA8` 344 *parked*
-- `kbGetStatus` 420 *parked*
-- `mcManager` 600 *parked*
-- `func_000CCCF0` 1424
-- `func_000CD2B8` 1976
 
 ### update_transform_matrix_set .. getDamageEnableTargetLayoutClass: 5 of 32 unmatched
 
@@ -409,6 +419,30 @@ string gives one, otherwise after its first and last functions.
 - `func_000BCCE8` 816
 - `func_000BD050` 1480
 
+### DeleteSortList .. ExecScriptSpriteObj: 9 of 94 unmatched
+
+- `SpriteMenuGetLayerNoByHash` 124 *parked*
+- `SpriteMenuSetCheckBoxByHash` 240 *parked*
+- `SpriteMenuSetDispFlagByHash` 248 *parked*
+- `func_000936A8` 416 *parked*
+- `func_00096530` 468 *parked*
+- `func_000943F8` 840 *parked*
+- `func_00095C08` 760
+- `func_000957B0` 1056
+- `func_00096070` 1160
+
+### create_particle_texture_and_get_id .. ClipCollisionDirectForParticle: 9 of 131 unmatched
+
+- `func_000C1638` 344 *parked*
+- `func_000C5718` 400 *parked*
+- `func_000BFF48` 504 *parked*
+- `func_000BFA28` 520 *parked*
+- `func_000C2968` 624 *parked*
+- `func_000C39B0` 1504 *parked*
+- `func_000BEC80` 728
+- `func_000C2F88` 1144
+- `func_000C0698` 2120
+
 ### windowPrintf .. windowGetCurrentWindowHandle: 9 of 33 unmatched
 
 - `func_000D5CE8` 480 *parked*
@@ -433,32 +467,6 @@ string gives one, otherwise after its first and last functions.
 - `CalcNodeInterp` 2052
 - `ExecCharaGeometry` 3944
 - `InitCharacterObj` 6372
-
-### DeleteSortList .. ExecScriptSpriteObj: 10 of 94 unmatched
-
-- `SpriteMenuGetLayerNoByHash` 124 *parked*
-- `SpriteMenuSetCheckBoxByHash` 240 *parked*
-- `SpriteMenuSetDispFlagByHash` 248 *parked*
-- `func_000936A8` 416 *parked*
-- `func_00096530` 468 *parked*
-- `func_000943F8` 840 *parked*
-- `func_00095C08` 760
-- `func_00092CE8` 1048
-- `func_000957B0` 1056
-- `func_00096070` 1160
-
-### create_particle_texture_and_get_id .. ClipCollisionDirectForParticle: 10 of 131 unmatched
-
-- `func_000C1638` 344 *parked*
-- `func_000C5718` 400 *parked*
-- `func_000BFF48` 504 *parked*
-- `func_000BFA28` 520 *parked*
-- `func_000C3438` 576 *parked*
-- `func_000C2968` 624 *parked*
-- `func_000C39B0` 1504 *parked*
-- `func_000BEC80` 728
-- `func_000C2F88` 1144
-- `func_000C0698` 2120
 
 ### usbdevInit .. createStringInputDialog: 10 of 37 unmatched
 
@@ -545,8 +553,8 @@ string gives one, otherwise after its first and last functions.
 - `func_000189B0` 524 *parked*
 - `func_00018778` 564 *parked*
 - `func_00019B78` 616 *parked*
+- `modelInitDispModelClass` 984 *parked*
 - `func_00019900` 632
-- `modelInitDispModelClass` 984
 - `func_000194B8` 1092
 - `func_00019040` 1140
 - `func_00018BC0` 1148
@@ -750,7 +758,7 @@ string gives one, otherwise after its first and last functions.
 
 ### calcProgRotRatio: 1 of 1 unmatched
 
-- `calcProgRotRatio` 476
+- `calcProgRotRatio` 476 *parked*
 
 ### createSlowLegCtrlWork .. deleteSlowLegCtrlWork: 1 of 19 unmatched
 
