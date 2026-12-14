@@ -194,7 +194,8 @@ followed by a triangle fan with that register list and 3 to 5 vertices,
 the clipper's output.
 
 The data memory map above, the end of a batch, the clipper and the
-reflection passes are shared with MC_SKIN and MC_SKIN_DISSOLVE
+reflection passes are shared with MC_SKIN and MC_SKIN_DISSOLVE, and the
+entries for constants and matrices and the textured clipper with MC_MESH
 (`vu1_mc_common.c`).
 
 Writing this translation found interpreter bugs, fixed with it: IADDI
@@ -277,6 +278,49 @@ Microcode details the translation reproduces on purpose:
 Checked: 1,078 calls over every entry and resume point and every mode, 0
 differences.
 
+### MC_MESH (meshes)
+
+Same data memory map; the entries for constants and matrices (0x02-0x08)
+are MC_SOLID's code, at other addresses, and so is the textured clipper.
+A batch vertex is 4 qwords of floats: position, normal, texture
+coordinates, colour. A mesh is drawn as strips of two rows of vertices, of
+which the batch sends only the new row (its odd vertices): every batch
+first copies its even vertices from the previous row, kept in data memory.
+A mode's entry runs with the first row at 0x000 (header with the count,
+then the vertices); batches then alternate between TOP 0x1A6 and 0x000 and
+copy from the other buffer (0x3F0 holds the sources, 0x005 and 0x1AB,
+rotated with MR32 after each batch). Modes: not lit (0x09-0x10), textured
+(0x12), lit (0x14) and lit and textured (0x16). The lit modes light the
+first row's odd vertices once at the entry, and each batch's odd vertices
+as it draws them, writing the lit colours back for the next batch to copy.
+
+Microcode details the translation reproduces on purpose:
+- the output goes to TOP + 0xF1, whatever the batch's GIF tag says, and
+  the strip loop and the entry's lighting loop handle two vertices a pass,
+  counting down two at a time (an odd count runs on through 16 bits);
+- the lit entries take the count from qword 0, not from TOP; the first lit
+  entry also transforms each position and divides by its w, and uses
+  neither;
+- the not-lit entry reloads the constants, the others do not;
+- textured strips send VF25 w as every vertex's ST w without loading it,
+  so it is whatever the previous batch, its clipper or another set left;
+- a triangle is kept from the clipper only when wholly outside one plane,
+  the far plane included (MC_SOLID checks five planes), and there is no
+  back-face culling;
+- the mark for the clipper goes to the output qword three back: with
+  texture the vertex's ST w, but without it the previous vertex's XYZF2 w,
+  which becomes exactly 0x8000 (ADC, fog 0). The clipper then looks for
+  the mark in each vertex's RGBAQ w, so untextured triangles are only
+  clipped when a colour's alpha is 32768;
+- the clipper always takes the textured layout (position, ST, colour), even
+  for the untextured modes, and recentres ST with a 1/3 of 0.333332986
+  (MC_SOLID: 0.333333313);
+- lit colours are clamped to 255 in all four fields, alpha included.
+
+Checked: 290 calls over every entry and resume point and every mode, with
+some vertices past the far plane and some texture coordinates near 2^20,
+0 differences.
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -284,4 +328,5 @@ differences.
 | MC_SOLID | `vu1_mc_solid.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_SKIN | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_SKIN_DISSOLVE | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
-| the other 10 | not yet | |
+| MC_MESH | `vu1_mc_mesh.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
+| the other 9 | not yet | |
