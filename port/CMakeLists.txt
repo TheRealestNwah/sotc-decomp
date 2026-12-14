@@ -60,7 +60,7 @@ endif()
 # VU1 (docs/vu1-microprograms.md): the reference interpreter and the loader for
 # the owner's microcode, test oracles for the C translations of the
 # microprograms. No FMA contraction, so C and interpreter round alike.
-add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c render/vu1_mc_solid.c)
+add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c render/vu1_mc_common.c render/vu1_mc_solid.c render/vu1_mc_skin.c)
 target_include_directories(sotc_vu1 PUBLIC render)
 target_compile_options(sotc_vu1 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
 if(UNIX)
@@ -158,7 +158,7 @@ if(BUILD_TESTING)
 
   # The microprogram translations: synthetic checks, and locally the
   # comparison with the interpreter running the original microcode.
-  foreach(test test_vu1_mc_solid)
+  foreach(test test_vu1_mc_solid test_vu1_mc_skin)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_vu1)
     target_include_directories(${test} PRIVATE tests)

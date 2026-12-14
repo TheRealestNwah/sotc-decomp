@@ -168,4 +168,32 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
     return bad == 0;
 }
 
+/* A translation's two entry points (vu1_mc_<set>_call and _continue). */
+struct vu1_translation {
+    void (*call)(struct vu1 *vu, uint32_t addr);
+    void (*cont)(struct vu1 *vu);
+};
+
+/* MSCAL on both, then compare. */
+static void vu1_pair_call(struct vu1_pair *p, const struct vu1_translation *t, uint32_t addr, const char *what)
+{
+    vu1_run(p->ref, addr, 2000000);
+    t->call(p->c, addr);
+    vu1_pair_compare(p, what);
+}
+
+/* MSCNT on both, then compare. */
+static void vu1_pair_continue(struct vu1_pair *p, const struct vu1_translation *t, const char *what)
+{
+    vu1_continue(p->ref, 2000000);
+    t->cont(p->c);
+    vu1_pair_compare(p, what);
+}
+
+/* Copies the scene written into the reference VU's memory to the translation's. */
+static void vu1_pair_sync_memory(struct vu1_pair *p)
+{
+    memcpy(p->c->mem, p->ref->mem, VU1_MEM_SIZE);
+}
+
 #endif

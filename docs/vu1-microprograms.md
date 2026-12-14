@@ -148,7 +148,11 @@ memory, the VF registers that live across calls, the clipping flag and the
 resume address (`tpc`), all left exactly as the microcode leaves them, so
 the game's VIF packets can drive either one. Building blocks that spell out
 the VU's rounding order (transforms, conversions, CLIP) are in
-`port/render/vu1_mc_util.h`.
+`port/render/vu1_mc_util.h`. The pieces several sets were built from (the
+data memory map, the constant and matrix entries, the end of a batch with
+the triangle clipper, the reflection passes) are translated once, in
+`port/render/vu1_mc_common.c`, with parameters for what the sets do
+differently.
 
 The local check (`test_vu1_mc_<set>` with the owner's `MANAGER.XFF`) runs
 generated scenes through every entry and resume point on both the
@@ -189,15 +193,61 @@ strip's register list (ST, RGBAQ, XYZF2), and 1,233 empty EOP tags each
 followed by a triangle fan with that register list and 3 to 5 vertices,
 the clipper's output.
 
+The data memory map above, the end of a batch, the clipper and the
+reflection passes are shared with MC_SKIN (`vu1_mc_common.c`).
+
 Writing this translation found interpreter bugs, fixed with it: IADDI
 decoded its immediate from the wrong bits, the upper instruction paired with
 WAITQ read Q before the wait (WAITQ stalls the whole pair), and the old-VI
 rule applied to flag reads (FCAND and the like) and to branches whose pair
 stalled, which PCSX2 exempts.
 
+### MC_SKIN (skinned models)
+
+Same data memory map and entry layout as MC_SOLID; the entries for
+constants and matrices are the same code. A batch vertex is 5 qwords:
+position, normal and texture coordinates (4.12 fixed point), colour, and a
+bones qword. Its x, y and z each hold a bone's index in the integer part
+(the bone's matrix is at data memory qword 4 * index, sent by the Game
+code) and its weight in the fraction; its w is a plain integer, the number
+of extra bones. The position goes through every bone's whole matrix, the
+normal through the first three rows, each weighted and summed. Modes: lit
+(0x10, 0x18, 0x1A, 0x2A), lit with alpha scaled (0x14), not lit (0x1C), lit
+with a morph offset (0x1E: a sixth qword times 0x3E4 x, added before the
+blend), the two-texture versions of lit and alpha-scaled (0x12, 0x16) and
+lit followed by one of MC_SOLID's four reflection passes (0x20-0x28).
+Clipped triangles go through MC_SOLID's clipper.
+
+Microcode details the translation reproduces on purpose:
+- the bone loop runs `w` times plus one more bone, with the bones taken in
+  x, y, z, w, x... order; `w` = 0 runs it 65536 times, and a fourth bone
+  takes its index and weight from w read as a float (a denormal, so bone 0
+  with weight about 0);
+- the alpha-scaled mode multiplies alpha by 0x3F8 w once per loop pass,
+  that is once per extra bone, not once per vertex;
+- the blended position's w is 1 plus every bone's unweighted w (stored in
+  the batch, later overwritten by the near flag for vertices outside);
+- the lit modes reload the light colour matrix into VF09-12 for every
+  vertex and use those registers as temporaries;
+- clipping uses the clip-test matrix (no switch to the clipping matrix) and
+  leaves texture coordinates as they are; the microcode still sums them and
+  multiplies the sum by I, which only shows in VF26;
+- the second texture pass moves the second coordinates (no arithmetic), and
+  the reflection passes use an identity matrix built from VF00, alpha
+  scaled by the constants' y in all four, and send the whole RGBA;
+- entry 0x2A copies the GIF tag for clipped polygons from VF26 on the
+  MSCNT, after the register that held the tag has been reused: every batch
+  after the first gets whatever the previous batch and its clipper left in
+  VF26 as that tag.
+
+The local check compares VF24 and VF26 too, since entries read them without
+loading them. Checked: 1,348 calls over every entry and resume point and
+every mode, with bone blends of two to four bones, 0 differences.
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
 | --- | --- | --- |
 | MC_SOLID | `vu1_mc_solid.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
-| the other 12 | not yet | |
+| MC_SKIN | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
+| the other 11 | not yet | |
