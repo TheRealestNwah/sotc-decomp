@@ -9,8 +9,6 @@ extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void ExchangeLWQuaternion(void *, void *);
 extern void *memset(void *, int, unsigned int);
 
-/* Parked: 5 diffs (with -fno-strict-aliasing). Cases 1 and 2 written out in full rather than sharing a goto tail let gcc cross-jump them like the Original (63 -> 34 by t.sh); storing the color quad before the 1.0f intensity and pinning the quad to $v0 bring it to 8, and the case 0 flag word through a $v1-pinned, asm-laundered temp to 5. Remaining: cases 1 and 2 still load and OR the flag in v0 (the Original uses v1); pinning or laundering it there breaks the cross-jump or the frame (76). */
-#ifdef NONMATCHING
 void InitStageLightColMan(s128 *q, float *col, int type)
 {
     struct { Vec4 v0; Vec4 v10; } L;
@@ -51,7 +49,7 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     case 1:
         globalLightCalcLightNum(s0, 0x1A);
         other = base + 0x130;
-        *(int *)(s0 + 0x110) |= 0x80;
+        { register int fl __asm__("$3") = *(int *)(s0 + 0x110); fl |= 0x80; *(int *)(s0 + 0x110) = fl; __asm__("" : "+r"(fl)); }
         { register s128 qv __asm__("$2") = *(s128 *)L.v0; *(s128 *)(other + 0x10) = qv; }
         *(float *)(other + 0x24) = 1.0f;
         CalcColorParamDistantLight(other);
@@ -61,7 +59,7 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     case 2:
         globalLightCalcLightNum(s0, 0x1A);
         other = base + 0x170;
-        *(int *)(s0 + 0x110) |= 0x100;
+        { register int fl __asm__("$3") = *(int *)(s0 + 0x110); fl |= 0x100; *(int *)(s0 + 0x110) = fl; __asm__("" : "+r"(fl)); }
         { register s128 qv __asm__("$2") = *(s128 *)L.v0; *(s128 *)(other + 0x10) = qv; }
         *(float *)(other + 0x24) = 1.0f;
         CalcColorParamDistantLight(other);
@@ -79,6 +77,3 @@ void InitStageLightColMan(s128 *q, float *col, int type)
         break;
     }
 }
-#else
-extern void InitStageLightColMan(s128 *q, float *col, int type);
-#endif
