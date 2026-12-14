@@ -34,7 +34,7 @@ extern void sheetFsSectorAlignSkip(void *);
 extern char *sheetMgrSheetHeaderSearchSheetDataObj(void *, int);
 
 #ifdef NONMATCHING
-/* 52 diffs, one word longer. The Original copies the VLA pointer into $s0; an empty asm on a char * copy of the VLA reproduces that copy. Remaining: $s6/$s7 swapped between i and the %hi(B_00151824) base, fn/data/hdr in different saved registers, and the leftover-skip loop subtracts the chunk after the read instead of before it. */
+/* 10 diffs, one word longer. The Original copies the VLA pointer into $s0; an empty asm on a char * copy of the VLA reproduces that copy. The leftover-skip loop subtracts each chunk after its read. The permuter found that the leftover count's identical assignment, split on i, shifts the registers closer to the Original. Remaining: $s6/$s7 swapped between i and the %hi(B_00151824) base, and fn/data/hdr in different saved registers. */
 static void T_000E1870(void *fs)
 {
     Ctx ctx;
@@ -99,11 +99,14 @@ static void T_000E1870(void *fs)
                     r1.c = 0;
                     fn(&r1, data, hdr, size, a, b, B_00151824);
                 }
-                rem = ctx.size - ctx.used;
+                if (i)
+                    rem = ctx.size - ctx.used;
+                else
+                    rem = ctx.size - ctx.used;
                 while (rem > 0) {
                     chunk = rem > 0x1000 ? 0x1000 : rem;
-                    rem -= chunk;
                     sheetFsDataRead(fs, buf, chunk);
+                    rem -= chunk;
                 }
             }
         }
