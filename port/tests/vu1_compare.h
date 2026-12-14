@@ -62,7 +62,8 @@ struct vu1_pair {
     struct vu1 *ref, *c;
     struct kick_log ref_kicks, c_kicks;
     uint32_t live_vf; /* bit n: VFn lives across calls and is compared */
-    int scramble;     /* before each step, fill the translation's other VF registers, ACC and I with garbage */
+    uint16_t live_vi; /* bit n: VIn lives across calls and is compared */
+    int scramble;     /* before each step, fill the translation's other VF and VI registers, ACC and I with garbage */
     int steps, mismatches;
 };
 
@@ -143,6 +144,12 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
             bad++;
         }
     }
+    for (int r = 1; r < 16; r++) {
+        if ((p->live_vi >> r & 1u) && p->ref->vi[r] != p->c->vi[r]) {
+            fprintf(stderr, "%s: VI%02d: %04X vs %04X\n", where, r, p->ref->vi[r], p->c->vi[r]);
+            bad++;
+        }
+    }
     if (p->ref->clip != p->c->clip) {
         fprintf(stderr, "%s: clip flag %06X vs %06X\n", where, p->ref->clip, p->c->clip);
         bad++;
@@ -175,6 +182,10 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
         for (int i = 0; i < 4; i++)
             p->c->acc.u[i] = 0x7FC0DEADu;
         p->c->i = 1234.5f;
+        if (p->live_vi) /* sets that keep VI registers say which; the rest get garbage too */
+            for (int r = 1; r < 16; r++)
+                if (!(p->live_vi >> r & 1u))
+                    p->c->vi[r] = (uint16_t)(0xA5A5u ^ (unsigned)r * 0x3C3Bu);
     }
     return bad == 0;
 }

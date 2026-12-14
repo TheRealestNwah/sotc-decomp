@@ -476,6 +476,69 @@ Microcode details the translation reproduces on purpose:
 Checked: 420 calls for each set over every entry and resume point, with a
 tilted up axis, 0 differences (other registers scrambled before each call).
 
+### MC_SOLID_SHADOW_VOLUME and MC_SKIN_SHADOW_VOLUME (shadow volumes)
+
+A program of its own, not built on MC_SOLID: no entry table, no batch
+modes. MSCAL 0 sets up its constants and draws the batch at TOP, and every
+MSCNT (resuming at 0x03B, or 0x03C for MC_SKIN_SHADOW_VOLUME) draws the
+next. A batch is a GIF tag, whose x is the vertex count and whose y, z and
+w are copied into both output tags, and a strip of vertices:
+- MC_SOLID_SHADOW_VOLUME: one qword per vertex, a position, moved into view
+  space by the local matrix at 0x3CC;
+- MC_SKIN_SHADOW_VOLUME: two qwords per vertex, a position and the bones:
+  x, y and z hold bone indices in their integer parts and weights in their
+  fractions. The bit pattern of w, as an integer, is one less than the
+  number of bones. Bone k's matrix is at qword 4 k.
+
+Each vertex makes a near point (in view space) and a far point (the near
+point plus the extrusion vector, 0x3D8-0x3DA w). The segment between them:
+1. is clipped to z > 0.1;
+2. is projected with the screen matrix (0x3C0);
+3. is clipped to the square 1024 either side of the screen centre (2048,
+   2048).
+
+From the third vertex on, each strip triangle is drawn if its near
+points face the right way. The test is the sign of its normal dotted with
+the extrusion vector, flipped for every other triangle as the strip's
+winding alternates.
+
+A drawn triangle is 10 vertices of a triangle strip: its sides and both
+caps. They go into one of two buffers at 0x360 and 0x380, which swap for
+every triangle, and are kicked from there. Each vertex pair is coloured
+(1, 1, 1) or (255, 255, 255), alpha 128, by the winding on screen of one
+of the strip's triangles.
+
+A vertex that fails a clip hides the three triangles it belongs to.
+
+Microcode details the translation reproduces on purpose:
+- the batch's vertex count in TOP x is overwritten with 0x8000. MSCAL 0
+  also copies 0x3D8 to 0x3BF, which nothing reads;
+- the projection takes the point's w as 1 (MADDw by VF00), whatever the
+  local matrix made of it;
+- a vertex whose near and far points are both behind the near plane is
+  given up before projection. Its screen registers (VF18, VF21) keep the
+  last vertex's values, and the strip history shifts them along with
+  everything else;
+- the trivial rejects before the screen clipper (FCOR 0xDF7, 0xEFB, 0xF7D
+  and 0xFBE) were written for a 12-bit clipping flag. FCOR tests all 24
+  bits, so they also ask for every bit of the two judgements before (the
+  z > 0.1 test), and never fire. A segment wholly off one side is given up
+  a little later, by the interpolation's check that 0 < q <= 1. The only
+  trace of the difference is in the clipping flag;
+- the colours come from the signs of five screen-space cross products (the
+  status flag after MSUBy). The first two vertex pairs are always bright.
+  Three of the five tests pick bright on a negative result and two on a
+  positive one, and even strip triangles swap them all;
+- MC_SKIN_SHADOW_VOLUME's bone loop is a do-while on a 16-bit count, so a
+  count of 0 runs 65536 bones. The weight of a fourth bone comes from w,
+  the count's bit pattern minus its integer part, so it is a denormal and
+  the bone adds nothing. The microcode also scales the extrusion vector by
+  -0.003 and never uses the result.
+
+Checked: 112 calls for each set over every entry and the resume point,
+with the strip history carried across batches and 65536-bone vertices,
+0 differences (other VF and VI registers scrambled before each call).
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -489,4 +552,6 @@ tilted up axis, 0 differences (other registers scrambled before each call).
 | MC_SOLID_POINTLIGHT | `vu1_mc_solid_pointlight.c` | yes: every entry and resume point, both draw modes with clipping, bit for bit |
 | MC_SOLID_WATER | `vu1_mc_solid_water.c` | yes: every entry and resume point, with clipping, bit for bit |
 | MC_SOLID_WATER_REFRACT | `vu1_mc_solid_water.c` | yes: every entry and resume point, with clipping, bit for bit |
-| the other 4 | not yet | |
+| MC_SOLID_SHADOW_VOLUME | `vu1_mc_shadow_volume.c` | yes: every entry and the resume point, with clipping, bit for bit |
+| MC_SKIN_SHADOW_VOLUME | `vu1_mc_shadow_volume.c` | yes: every entry and the resume point, with clipping, bit for bit |
+| the other 2 | not yet | |
