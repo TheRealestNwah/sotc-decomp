@@ -81,7 +81,7 @@ target_compile_options(gsframe PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Sound driver (docs/sound-driver.md). The R3000 interpreter, IRX loader and
 # sg2_ref (the original driver on the interpreter) are its test oracle.
-add_library(sotc_sound STATIC sound/sg2drv.c sound/iop_cpu.c sound/irx.c sound/sg2_ref.c)
+add_library(sotc_sound STATIC sound/sg2drv.c sound/spu2.c sound/iop_cpu.c sound/irx.c sound/sg2_ref.c)
 target_include_directories(sotc_sound PUBLIC sound)
 target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
@@ -185,7 +185,7 @@ if(BUILD_TESTING)
   endif()
   set(SOTC_PORT_DISC_IMAGE "${SOTC_PORT_ISO_DEFAULT}" CACHE FILEPATH
       "The owner's Disc image, for local-only Sound driver tests")
-  foreach(test test_iop_cpu test_irx test_sg2_ref test_sg2drv)
+  foreach(test test_iop_cpu test_irx test_sg2_ref test_sg2drv test_spu2)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_sound sotc_disc)
     target_include_directories(${test} PRIVATE tests)
@@ -194,6 +194,7 @@ if(BUILD_TESTING)
   add_test(NAME test_iop_cpu COMMAND test_iop_cpu WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_irx COMMAND test_irx WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_sg2_ref COMMAND test_sg2_ref "${SOTC_PORT_DISC_IMAGE}" WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  add_test(NAME test_spu2 COMMAND test_spu2 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_sg2drv COMMAND test_sg2drv "${SOTC_PORT_DISC_IMAGE}" WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
   foreach(test test_arena test_fiber test_ee_kernel)

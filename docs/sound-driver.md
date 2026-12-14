@@ -276,6 +276,20 @@ half hammer the ADPCM stream commands on a few voices, so stream requests
 queue up and get cancelled. Each of the driver's quirks below was checked to
 make that comparison fail when it is changed.
 
+The SPU2 model is `port/sound/spu2.c`. Its voice rules are the
+PlayStation SPU's, which each SPU2 core repeats at 48 kHz, as psx-spx
+documents them ("Sound Processing Unit"): ADPCM decoding (five filters,
+shifts 13-15 acting as 9), the pitch counter (capped at 0x4000) with the
+4-point Gaussian interpolation table, the ADSR envelope's step and counter
+rules, loop start/end/repeat flags with `ENDX`, and the noise generator.
+Each core then sums its voices into dry and effect sends, adds its sound
+data input (`BVOL`) and, on core 1, core 0's output (`AVOL`), gates the
+three sources with `MMIX` (bits per source, wet and dry, left and right)
+and applies its master volume. Sums are clamped to 16 bits at each stage.
+`test_spu2` checks it on hand-computed blocks, envelopes, noise sequences
+and mixes. Still to come: the reverb unit (the effect sends are computed
+and dropped), and the `libsd` layer that drives the model.
+
 ### Order of work
 
 1. This inventory.
