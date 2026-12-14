@@ -1,5 +1,4 @@
-/* Parked: 7 diffs, same size (269 words). Applies the root-dynamics mode (XZ, XZFIT, NOROOTDYNAMICS_VEL_XZSTAB or default) of the current motion to the root quaternion at 0x80 and position at 0x40. Remaining: in the XZ case the Original loads the high dword of the vector copy before the negu of the angle and stores it right after the sll; gcc schedules the negu first and the sd late. Explicit dword copies and argument ordering did not move it. Permuter (-j2, 30 min) found nothing better. The empty asm in mulRotF flushes cse so the temporary address is rebuilt after the call. */
-#ifdef NONMATCHING
+/* Applies the root-dynamics mode (XZ, XZFIT, NOROOTDYNAMICS_VEL_XZSTAB or default) of the current motion to the root quaternion at 0x80 and position at 0x40. Needs -fno-strict-aliasing (config/ee_cflags.json). The empty asm in mulRotF flushes cse so the temporary address is rebuilt after the call. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef union { s128 q; int i[4]; } IV;
@@ -141,7 +140,7 @@ static inline void quatRotF(void *out, void *quat, void *vec)
 #define mulRotF(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); __asm__ __volatile__("" : : "r"(a_)); quatMul(o_, a_, &T); }
 #define mulRot(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); quatMul(o_, a_, &T); }
 
-void func_0007F138(char *obj, Root *r, char *a2)
+static void func_0007F138(char *obj, Root *r, char *a2)
 {
     V4 q;
     V4 t10;
@@ -178,7 +177,3 @@ void func_0007F138(char *obj, Root *r, char *a2)
         r->unk80 = *r->unk13C;
     }
 }
-#else
-typedef struct Root Root;
-extern void func_0007F138(char *obj, Root *r, char *a2);
-#endif

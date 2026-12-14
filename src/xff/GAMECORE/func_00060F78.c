@@ -52,8 +52,10 @@ static void func_00060F78(void *unused, int *w)
 }
 
 #ifdef NONMATCHING
-/* demo_battle: 11 differing words, same size (408 words). The stage load and
- * flag reset and the two 0x3FFFF masks schedule differently. */
+/* demo_battle: 2 differing words, same size (408 words), with -fno-strict-aliasing
+ * (11 without it). The count lookup's tab + 4 handle goes through its own barrier.
+ * Remaining: that lookup's 0x3FFFF mask lui is scheduled before the tab + 4 addiu,
+ * the other way round from the Original. */
 extern int rootPtn;
 extern char SH_StageDataDEFAULT[];
 extern char *B_0018AF68;
@@ -146,8 +148,13 @@ void demo_battle(void)
     DEMO_DATA(tab, demo + 0x30, 0);
     DEMO_DATA(d, tab + 4, 0);
     /* The count lookup recomputes tab + 4 independently of the data lookup. */
-    asm("" : "+r"(tab));
-    n = dldCount((unsigned int *)(tab + 4));
+    {
+        unsigned int *h4;
+        asm("" : "+r"(tab));
+        h4 = (unsigned int *)(tab + 4);
+        asm("" : "+r"(h4));
+        n = dldCount(h4);
+    }
     speed = B_0018AF7C = *(float *)(tab + 0x10);
     count = n - 2;
     if (n < 2)
