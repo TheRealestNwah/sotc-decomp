@@ -137,9 +137,10 @@ the runtime core, then the Render translator, then the Sound driver.
   it matches PCSX2's screenshot once the dump is replayed 300 frames (the
   game's double-buffer copy and temporal sky glow need it; see
   docs/render-translator.md).
-- [ ] Runtime core: the 4 GB memory arena ([ADR 0015](docs/adr/0015-game-memory-in-a-4gb-arena.md)),
+- [x] Runtime core: the 4 GB memory arena ([ADR 0015](docs/adr/0015-game-memory-in-a-4gb-arena.md)),
   EE threads as fibers ([ADR 0014](docs/adr/0014-ee-threads-as-fibers.md)) and an SDL3 window
-  and input ([ADR 0009](docs/adr/0009-sdl3-platform-library.md)), tested with synthetic data.
+  and input ([ADR 0009](docs/adr/0009-sdl3-platform-library.md)), tested with synthetic data
+  (`port/runtime/`, `port/platform/`).
 - [ ] SDL_GPU backend for the Render translator's draw batches, with the
   reference backend as its test oracle.
 - [ ] Hand-translate the roughly 14 VU1 microprogram overlay sets into C and

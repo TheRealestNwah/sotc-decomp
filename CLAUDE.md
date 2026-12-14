@@ -132,6 +132,8 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 - `port/` (Native port) builds with CMake and Clang, and its tests use synthetic data only:
   `cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON`, then `cmake --build build/port` and `ctest --test-dir build/port`.
   CI also runs them with `-DSOTC_PORT_SANITIZE=ON` (ASan and UBSan).
+  - On Windows, Clang is at `C:\Program Files\LLVM\bin` (not on `PATH` by default); sanitized tests find its ASan runtime DLL through CTest.
+  - `-DSOTC_PORT_SDL=ON` adds the SDL3 window layer and `padview`. It uses an installed SDL3 or fetches release 3.4.22 (FetchContent, a few minutes the first time). It's off by default, and CI's `port-sdl` job only builds it.
 
 ## Layout
 
@@ -172,7 +174,10 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `tools/nicoinfo.c`: prints a Disc image's `NICO.DAT` table of contents
   - `render/`: the Render translator prototype (`docs/render-translator.md`): `gsdump.c` reads PCSX2 GS dumps, `gs_vram.c` models GS memory layouts, `gs_translate.c` turns GIF packets into draw batches, `gs_ref.c` is the CPU reference backend
   - `tools/gsframe.c`: draws one frame of a GS dump to a PNG, next to PCSX2's screenshot
-  - `tests/`: CTest programs on synthetic images and archives
+  - `runtime/`: the runtime core. `arena.c` is the 4 GB memory arena (ADR 0015: EE RAM at offset 0, scratchpad at `0x70000000`, offsets are PS2 addresses), `fiber.c` switches fibers (Win32 fibers, ucontext elsewhere), `ee_kernel.c` models the EE kernel's threads and semaphores on them with deterministic cooperative scheduling (ADR 0014; `ee_`-prefixed SDK names)
+  - `platform/`: the Platform layer on SDL3 (ADR 0009). `pad.c` maps host gamepads and keyboards to a DualShock 2 state and report (no SDL, unit-tested); `sdl_platform.c` is the window, NTSC-paced frame loop and input, built only with `SOTC_PORT_SDL`
+  - `tools/padview.c`: opens the window and prints the pad state, to check the mapping by hand (`SOTC_PORT_SDL` only)
+  - `tests/`: CTest programs on synthetic data (images, archives, threads, input)
 - `docs/findings.md`: what we know about the binaries, the compiler and the SDK
 - `config/baserom.json`: expected Original Loader path and SHA1
 - `config/refrun/state.toml`: the state map, listing the game state each Reference run frame records

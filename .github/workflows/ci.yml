@@ -30,3 +30,15 @@ jobs:
         run: cmake --build build/port
       - name: Test
         run: ctest --test-dir build/port --output-on-failure
+
+  # The SDL3 layer is off in the job above; this checks it still builds,
+  # fetching SDL3 (no window is opened).
+  port-sdl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build
+      - name: Configure
+        run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON -DSOTC_PORT_SDL=ON
+      - name: Build
+        run: cmake --build build/port --target padview
