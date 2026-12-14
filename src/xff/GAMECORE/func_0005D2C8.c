@@ -96,7 +96,6 @@ static void func_0005D2C8(void)
     gStatUnloadHorseChara();
 }
 
-#ifdef NONMATCHING /* 5 diffs: prologue computes bp->inv from $s4 instead of the incoming $a2, and reloads cloth into $v0 instead of $v1 */
 /* Cloth callback for the horse bridle strips: keeps each point beside the bridle frame (x limited by side, then a
    0.38-radius cylinder around the offset y/z and the xy plane), relaxes the strip toward the two geometry anchor
    points with clothmath_doubleTensionMove, and holds the last segment's length. */
@@ -107,6 +106,9 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
     int i;
     float *tbuf;
     float *inv = bp->inv;
+    /* Only inv is taken from the parameter itself; every other access goes
+       through this copy, so inv is computed from the incoming $a2. */
+    register BridleParam *b asm("$20") = bp;
     float *tp;
 
     tbuf = tmp; /* taking tmp's address before the loop (permuter find) */
@@ -121,8 +123,8 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
         float *p = *(float **)(row + 0x10) + 4;
         int j = cols - 3;
         int c;
-        float lim = bp->lim;
-        float ofs = bp->ofs;
+        float lim = b->lim;
+        float ofs = b->ofs;
         int n;
         int k;
         char *geo;
@@ -130,7 +132,7 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
         float *q;
 
         int last = cols - 1;
-        int isign = bp->sign;
+        int isign = b->sign;
 
         if (j != -1) {
             tp = tbuf;
@@ -151,14 +153,14 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
                 if (ofs < tmp[2]) {
                     if (0.0f < tmp[1]) {
                         tmp[0] = (float)isign * 0.38f;
-                        mulMat4(p, tp, bp->mat);
+                        mulMat4(p, tp, b->mat);
                     } else {
                         d = len2xy(tmp);
                         if (d < 0.1444f)
                             scaleXY(tp, fsqrt(0.1444f / d));
                     }
                 }
-                mulMat4(p, tp, bp->mat);
+                mulMat4(p, tp, b->mat);
                 p += 4;
             } while (--j != -1);
         }
@@ -226,4 +228,3 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
         }
     }
 }
-#endif
