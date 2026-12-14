@@ -441,6 +441,41 @@ Checked: 368 calls over every entry and resume point and both modes, with
 lights whose range ends inside the view, 0 differences (VF25 compared too,
 other registers scrambled before each call).
 
+### MC_SOLID_WATER and MC_SOLID_WATER_REFRACT (water)
+
+MC_SOLID's entries for constants and matrices, and one draw mode, in two
+flavours: one batch per MSCNT (0x09-0x10), or a batch followed by two
+MSCNTs that do nothing (0x11-0x28, and the same code at 0x0BA, which no
+entry reaches). The mode's entry loads all of 0x3D0 into VF17 and kicks no
+register packet. A batch vertex is 3 qwords: position, an unused qword
+and colour (integers). The texture coordinates are screen coordinates for
+a texture of what was drawn behind the water: x and y after the divide by
+w, minus 0x3D2 x and y, times 0x3D2 z and w, with Q 1 (ST z 1, w 0).
+
+The two sets differ only in the colour:
+- MC_SOLID_WATER scales alpha by 0x3F3 w / 128 and by a view-angle term
+  0.2 + 0.8 (1 - |n . up|), where n is the direction from the model's
+  origin to the vertex in the space of the local matrix kept at 0x3CC, and
+  up that matrix's second row. Red, green and blue go out as loaded;
+- MC_SOLID_WATER_REFRACT sends every vertex grey (128, 128, 128) with its
+  own alpha.
+
+Both write the colour back to the batch as floats for the clipper.
+
+Microcode details the translation reproduces on purpose:
+- this is an older copy of the clipper, unscheduled, with position and
+  colour only; it does what the shared one does, and is translated with it
+  (`vu1_mc_clip_polygon`). Its own output loop sends the screen-space
+  texture coordinates and writes the fan's tags into x only;
+- MC_SOLID_WATER reloads the local matrix into VF13-VF16 for every vertex,
+  so after a batch they hold it instead of the light matrix;
+- the near flag goes into the position's w in the batch, and the count
+  for culling into 0x3F9 x, though nothing culls;
+- the view-angle term's sums run x + z + y, both for |p|^2 and for n . up.
+
+Checked: 420 calls for each set over every entry and resume point, with a
+tilted up axis, 0 differences (other registers scrambled before each call).
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -452,4 +487,6 @@ other registers scrambled before each call).
 | MC_PARTICLE | `vu1_mc_particle.c` | yes: the entry, every mode and resume point, with clipping, bit for bit |
 | MC_SOLID_DISSOLVE | `vu1_mc_solid_dissolve.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_SOLID_POINTLIGHT | `vu1_mc_solid_pointlight.c` | yes: every entry and resume point, both draw modes with clipping, bit for bit |
-| the other 6 | not yet | |
+| MC_SOLID_WATER | `vu1_mc_solid_water.c` | yes: every entry and resume point, with clipping, bit for bit |
+| MC_SOLID_WATER_REFRACT | `vu1_mc_solid_water.c` | yes: every entry and resume point, with clipping, bit for bit |
+| the other 4 | not yet | |
