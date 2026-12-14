@@ -199,14 +199,19 @@ int vu1_mc_clip_polygon(struct vu1 *vu, int n, int stride, uint32_t scratch_diff
 
 void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w)
 {
+    vu1_mc_emit_polygon_with(vu, n, textured, st_w, 17, 0x8000);
+}
+
+void vu1_mc_emit_polygon_with(struct vu1 *vu, int n, int textured, float st_w, int k_reg, uint16_t eop)
+{
     uint16_t tag = MEM_CLIP_TAG, out = MEM_CLIP_TAG + 1, src = MEM_POLY_B;
     int stride = textured ? 3 : 2;
-    vu1_isw(vu, tag, VX, 0x8000);
+    vu1_isw(vu, tag, VX, eop);
     vu1_xgkick(vu, tag);
-    vu1_isw(vu, tag, VX, (uint16_t)(n | 0x8000));
+    vu1_isw(vu, tag, VX, (uint16_t)(n | eop));
     if (textured)
         vu->i = 255.0f; /* LOI 255 */
-    float fog_scale = K.f[VX];
+    float fog_scale = vu->vf[k_reg].f[VX];
     for (int i = 0; i < n; i++) {
         vu1_vec pos = vu1_ld(vu, (uint32_t)(src + stride * i));
         vu1_vec uv = textured ? vu1_ld(vu, (uint32_t)(src + stride * i + 1)) : pos;
@@ -218,7 +223,7 @@ void vu1_mc_emit_polygon(struct vu1 *vu, int n, int textured, float st_w)
         xyzf.f[VX] = s.f[VX] * q;
         xyzf.f[VY] = s.f[VY] * q;
         xyzf.f[VZ] = s.f[VZ] * q;
-        xyzf.f[VW] = vu1_mc_fog_clamped(vu1_mc_fog_base(vu) + fog_scale * q);
+        xyzf.f[VW] = vu1_mc_fog_clamped(vu->vf[k_reg].f[VW] * 1.0f + fog_scale * q);
         xyzf = vu1_vftoi(xyzf, 4);
         if (textured) {
             vu1_vec st = { { uv.f[VX] * q, uv.f[VY] * q, uv.f[VZ] * q, st_w } };

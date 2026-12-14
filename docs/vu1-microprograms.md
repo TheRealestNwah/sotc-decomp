@@ -118,8 +118,9 @@ example from a Reference run that records VIF1 packets; that is future work.
 `port/render/vu1.c` executes one instruction pair per cycle and models the
 timing scheduled VU code relies on: 4-cycle FMAC results with stalls on use,
 flags that arrive 4 cycles late without stalling, Q after 7 (DIV, SQRT) or
-13 (RSQRT) cycles and P after the EFU's latency, the I bit, branch delay
-slots, the old-VI rule for a branch right after an integer write, and the E
+13 (RSQRT) cycles and P after the EFU's latency, the I bit (loaded after
+the upper instruction beside it has read the old I, as in PCSX2), branch
+delay slots, the old-VI rule for a branch right after an integer write, and the E
 bit's delay slot. Floats are native ([ADR 0018](adr/0018-native-floats-compared-with-tolerances.md)),
 with VU-style MAX/MINI, FTOI saturation and division by zero
 (`port/render/vu1_ops.h`, shared with the translations). It counts
@@ -321,6 +322,57 @@ Checked: 290 calls over every entry and resume point and every mode, with
 some vertices past the far plane and some texture coordinates near 2^20,
 0 differences.
 
+### MC_PARTICLE (particles)
+
+A memory map of its own and no entry table. MSCAL 0 loads the camera:
+the screen matrix (qwords 8-11, VF01-VF04), the clip-test matrix (12-15,
+VF05-VF08), fog constants (25, VF12: x scale, w base) and the camera
+rotation (rows 0-2, each column times qword 23, into VF09-VF11), and sets
+VI06 to 0x8000. Every MSCNT then draws the packet at TOP: GIF tag (count
+in w), clip tag, then particles of 3 qwords, in the mode qword 22 x names:
+
+| Mode | Particle | Drawn as |
+| ---: | --- | --- |
+| 1 | position (w size), colour, size | quad turned by the camera rotation |
+| 2 | the same | quad turned by the world matrix (qwords 18-21) |
+| 3 | one end (w width), colour, other end | quad across the line, facing the eye (qword 16) |
+| 4 | as 2 | fan around the position, lit by direction |
+| 5 | as 3 | fan around the corners' mean |
+| 7 | as 2, size z w = texture coordinates | quad with those coordinates, colour clamped |
+
+Each particle is written to one of two buffers after the packet (TOP +
+0x5D and TOP + 0x70, in turn) and sent. A particle with any corner outside
+the clip-test volume goes instead, a triangle at a time, through the rigid
+sets' clipper (`vu1_mc_emit_polygon_with` takes the fog register and EOP
+bit, VF12 and VI06 here), and the quad itself is not sent. Only VF01-VF12
+live across calls; every other register is written before it is read.
+
+Microcode details the translation reproduces on purpose:
+- a mode it lacks stops the program at the start of mode 1's loop, so the
+  next MSCNT draws the same packet as mode 1 sprites;
+- the count is TOP w's low 15 bits and the loops count down to 0 after
+  each particle, so a count of 0 runs on through 16 bits;
+- the colour scale (255, 255, 255, 128) relies on an upper instruction
+  reading I in the same pair as the LOI that changes it (#4980);
+- every particle first writes VI06 into each output vertex's XYZF2 w and
+  saves the other buffer and its return address at 0x3F9; unclipped
+  vertices overwrite the marks (the first two with their own w ORed with
+  VI06, for ADC), clipped particles leave them;
+- the ST qwords leave w as memory held it, except through the clipper,
+  where quads and fans send ST w 1 and mode 7 sends 0;
+- the fans' clipped triangles take their colours back from the output
+  buffer as integers;
+- a beam's length check is dead code: its branch compares a 0-or-1 flag
+  result with 0x80, so it always skips the code that would move the near
+  end;
+- the beams' sides come from an unnormalised cross product scaled by
+  half the width over its length (RSQRT), the fans' directions from
+  RSQRT with 1.
+
+Checked: 216 calls over the entry, every mode and resume point (missing
+modes included), with particles across the sides and the far plane, 0
+differences.
+
 ## Status
 
 | Set | Translated | Checked against the interpreter |
@@ -329,4 +381,5 @@ some vertices past the far plane and some texture coordinates near 2^20,
 | MC_SKIN | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_SKIN_DISSOLVE | `vu1_mc_skin.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
 | MC_MESH | `vu1_mc_mesh.c` | yes: every entry and resume point, all draw modes with clipping, bit for bit |
-| the other 9 | not yet | |
+| MC_PARTICLE | `vu1_mc_particle.c` | yes: the entry, every mode and resume point, with clipping, bit for bit |
+| the other 8 | not yet | |

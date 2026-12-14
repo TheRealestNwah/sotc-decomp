@@ -120,6 +120,21 @@ static void test_q_latency(void)
     CHECK_EQ(vu.vf[3].f[0], 2.5f);
 }
 
+/* The I bit loads I after the upper instruction beside it has read the old I (#4980). */
+static void test_i_bit(void)
+{
+    fresh();
+    vu.vf[4] = (union vu1_reg){ { 10, 10, 10, 10 } };
+    put_pair(&vu, 0, UNOP | IBIT, vu1_bits(255.0f));                         /* loi 255 */
+    put_pair(&vu, 1, up(0x1E, DX, 0, 4, 3) | IBIT, vu1_bits(128.0f));        /* muli.x vf3, vf4, I; loi 128 */
+    put_pair(&vu, 2, up(0x1E, DX, 0, 4, 5) | EBIT, LNOP);                    /* muli.x vf5, vf4, I */
+    put_pair(&vu, 3, UNOP, LNOP);
+    CHECK_EQ(vu1_run(&vu, 0, 10), 0);
+    CHECK_EQ(vu.vf[3].f[0], 2550.0f);
+    CHECK_EQ(vu.vf[5].f[0], 1280.0f);
+    CHECK_EQ(vu.i, 128.0f);
+}
+
 /* MAC flags arrive 4 cycles after the FMAC op; FMAND before then sees the old flags. */
 static void test_flag_latency(void)
 {
@@ -302,6 +317,7 @@ int main(int argc, char **argv)
     test_transform();
     test_fmac_stall();
     test_q_latency();
+    test_i_bit();
     test_flag_latency();
     test_branches();
     test_xgkick();
