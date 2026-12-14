@@ -560,6 +560,48 @@ Static instruction evidence; empty menus have not been shown to reach this.
 Preserve the matching behaviour. [Issue #1457](https://github.com/TheRealestNwah/sotc-decomp/issues/1457) remains open for a
 deliberate missing-layer result in the Native port.
 
+## Camera boot returning a slot after resource failure (#1518)
+
+MANAGER `boot_camera_lws_animation` (`0xE65C8`, static in
+`src/xff/MANAGER/boot_camera_lws_animation.c`) takes the first free entry of
+`B_0015DBD0` and calls `initAnimationObjResource`. When that returns zero, the
+branch at `0xE66CC` skips the whole entry setup (ID, animation, geometry,
+callback), and `0xE6728` still returns the entry's index. The caller gets a
+valid-looking index for an entry that stays free; every other rejection returns
+-1. For the main camera type, `D_00139F40` is set before the resource call and
+stays set on this path.
+
+Static instruction evidence, without a runtime reproduction. Preserve the
+matching behaviour. [Issue #1518](https://github.com/TheRealestNwah/sotc-decomp/issues/1518) remains open for the failure
+contract.
+
+## Particle initializer after both allocations fail (#1548)
+
+MANAGER `initParticleObject` (`0x86270`, `src/xff/MANAGER/initParticleObject.c`)
+calls `CreateGeoDispObj` on the given heap and, when that returns zero
+(`0x862CC`), retries on `rootPtn` (`0x862D4`). The second result is not tested:
+`0x862E4` stores zero at `object + 0x108` either way. The matched
+`CreateGeoDispObj` returns zero when `_isysCreateObj` fails, so two failed
+allocations end in a store through zero.
+
+Static instruction evidence; the allocators' failure contracts are not
+reviewed. Preserve the matching behaviour.
+[Issue #1548](https://github.com/TheRealestNwah/sotc-decomp/issues/1548) remains open for deliberate error handling in the Native
+port.
+
+## Loader open with every file slot taken (#1557)
+
+KERNEL `iosLoaderFOpen` (`0xAA70`, `src/xff/KERNEL/iosfile.c`) opens the file
+with `LoaderSysFOpen`, then looks for a free entry (`fd == -1`) among the eight
+in `B_000543A8`. When none is free, the entry pointer is set to zero (`0xAAD0`)
+and the descriptor is stored through it (`0xAADC`), followed by the size at
+`+4`. The open file is neither closed nor reported as a failure. The same
+inline open serves `iosLoaderGetFileSizeName` and `iosFileRead` in that file.
+
+Static instruction evidence; the open-file capacity of the game's callers is not
+audited. Preserve the matching behaviour.
+[Issue #1557](https://github.com/TheRealestNwah/sotc-decomp/issues/1557) remains open for exhaustion handling in the Native port.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
