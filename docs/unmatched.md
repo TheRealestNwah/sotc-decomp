@@ -12,25 +12,17 @@ Parked attempts (marked *parked*) come first, then fresh functions,
 smallest first. A group is named after its Original source file when a
 string gives one, otherwise after its first and last functions.
 
-## KERNEL (53)
+## KERNEL (48)
 
-29 Source groups to go, 309 fully matched.
+25 Source groups to go, 313 fully matched.
 
 ### iosSendMsg .. iosNetOpen: 1 of 15 unmatched
 
-- `func_00004A20` 472
-
-### initDldSys .. isysCreateExceptionThread: 1 of 8 unmatched
-
-- `func_0000AF78` 360 *parked*
+- `func_00004A20` 472 *parked*
 
 ### iosScaleColorToONE .. iosGetDCGroup: 1 of 20 unmatched
 
 - `func_000122B8` 780
-
-### spriteNoTexFast: 1 of 1 unmatched
-
-- `spriteNoTexFast` 1076 *parked*
 
 ### spriteTexFast: 1 of 1 unmatched
 
@@ -87,15 +79,6 @@ string gives one, otherwise after its first and last functions.
 ### Sg2SlotTickProc .. Sg2SlotInit: 1 of 2 unmatched
 
 - `Sg2SlotTickProc` 2488
-
-### debug_set_smfp_time_count_delta_per: 1 of 6 unmatched
-
-- `func_0002CF10` 936 *parked*
-
-### GetDifferencialQuaternionWithNoRegularize .. GetQuaternionByDegEulerYXZ: 2 of 52 unmatched
-
-- `GetDifferencialQuaternionWithNoRegularize` 448 *parked*
-- `GetRotLimitationQuaternion` 880 *parked*
 
 ### iosPushDCWithClear .. InitDL: 2 of 26 unmatched
 
@@ -156,13 +139,9 @@ string gives one, otherwise after its first and last functions.
 - `Sg2ModSetParam` 2632
 - `T_00023200` 3024
 
-## MANAGER (350)
+## MANAGER (343)
 
-71 Source groups to go, 517 fully matched.
-
-### bgEnd: 1 of 1 unmatched
-
-- `bgEnd` 1132 *parked*
+66 Source groups to go, 522 fully matched.
 
 ### bossDeathEffectEnd: 1 of 1 unmatched
 
@@ -196,10 +175,6 @@ string gives one, otherwise after its first and last functions.
 
 - `reflectionBegin` 4352
 
-### waterRefractionBegin .. refractionEnd: 1 of 4 unmatched
-
-- `waterRefractionBegin` 1188
-
 ### shadowDraw: 1 of 1 unmatched
 
 - `shadowDraw` 2904
@@ -207,18 +182,6 @@ string gives one, otherwise after its first and last functions.
 ### texTransResolve .. texScaleClutByName: 1 of 27 unmatched
 
 - `texTransResolve` 14664
-
-### texSetModelName .. vramAllocByTBPSize: 1 of 13 unmatched
-
-- `func_000309B8` 240 *parked*
-
-### get_temp_parameter_motion_ik_base: 1 of 1 unmatched
-
-- `get_temp_parameter_motion_ik_base` 564 *parked*
-
-### doit_motion_ik_interest .. doit_neck_turn: 1 of 15 unmatched
-
-- `func_0003EF60` 864 *parked*
 
 ### SetAnimationClassLastInfoDirectResource .. InitAnimationDefObj: 1 of 8 unmatched
 
@@ -575,11 +538,10 @@ string gives one, otherwise after its first and last functions.
 - `func_0007FD80` 2488
 - `initScriptCharObj` 3400
 
-### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 16 of 121 unmatched
+### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 14 of 121 unmatched
 
 - `GetMotionNS_RootShiftInfo` 304 *parked*
 - `GetMotionColSphereInfoIntFrame` 356 *parked*
-- `func_0003D300` 464 *parked*
 - `func_00033B88` 544 *parked*
 - `resourceRot` 584 *parked*
 - `GetMotionStretchRatio` 596 *parked*
@@ -587,7 +549,6 @@ string gives one, otherwise after its first and last functions.
 - `InterPOrObjectAnimation` 672 *parked*
 - `func_00032188` 696 *parked*
 - `func_00035ED8` 696 *parked*
-- `GetMotionMatrix` 900 *parked*
 - `GetMotionRootShiftInfo` 712
 - `func_00032478` 776
 - `GetMotionDirectResourceNodeQuaternionPosFloatFrame` 968
@@ -722,25 +683,13 @@ string gives one, otherwise after its first and last functions.
 - `func_000A2B30` 3832
 - `func_000A1580` 5496
 
-## GAMECORE (268)
+## GAMECORE (261)
 
-76 Source groups to go, 696 fully matched.
+70 Source groups to go, 702 fully matched.
 
 ### constructor_nico_yaw_pitch_cntrl .. get_merge_pitch_nico_yaw_pitch_cntrl: 1 of 55 unmatched
 
 - `set_offset_yaw_parameter_nico_yaw_pitch_cntrl` 208 *parked*
-
-### backStageGobjLoad: 1 of 1 unmatched
-
-- `backStageGobjLoad` 720 *parked*
-
-### st_camfinalizer .. QuitCaptionSubThreadAll: 1 of 20 unmatched
-
-- `func_00010CB0` 1536 *parked*
-
-### setDefaultFsEffect .. endingflowSetTimePlayerHpMax: 1 of 13 unmatched
-
-- `st_endingflow` 2756
 
 ### _omakeSelectFlagSet .. omakeGetAndSelectSet: 1 of 53 unmatched
 
@@ -758,17 +707,13 @@ string gives one, otherwise after its first and last functions.
 
 - `st_opflow` 3452
 
-### SCRBirdStartBreath .. st_mcBootChk: 1 of 12 unmatched
-
-- `st_mcBootChk` 992
-
 ### nico_IK_targetAiming .. nico_IK_setTargetQFromSkeletonRestWithLimit: 1 of 3 unmatched
 
 - `nico_IK_targetAiming` 1036
 
 ### nico_cerberusEye: 1 of 1 unmatched
 
-- `nico_cerberusEye` 1152
+- `nico_cerberusEye` 1152 *parked*
 
 ### nico_pendulumtest: 1 of 1 unmatched
 
@@ -776,11 +721,7 @@ string gives one, otherwise after its first and last functions.
 
 ### IsGeoColStatus .. demo_battle: 1 of 3 unmatched
 
-- `demo_battle` 1632
-
-### nico_kirinBossStart .. SCRFuncKirinSlopeFallRockLWSLoad: 1 of 7 unmatched
-
-- `SCRFuncKirinCaveFallRockLWSLoad` 1680
+- `demo_battle` 1632 *parked*
 
 ### leoTorch .. nico_leoBossStart: 1 of 4 unmatched
 
@@ -908,11 +849,6 @@ string gives one, otherwise after its first and last functions.
 
 - `func_0005E108` 432 *parked*
 - `func_0005D2E0` 1048 *parked*
-
-### AI_GetGeometryPointerOfLayout .. AI_GetQuaternionNodeDirTargetExt: 2 of 66 unmatched
-
-- `AI_CheckSightOn` 608 *parked*
-- `AI_GetQuaternionNodeDirTarget` 1368
 
 ### AI_GetYRotQuaternionFromVector .. nico_SmallBatStart: 2 of 23 unmatched
 
