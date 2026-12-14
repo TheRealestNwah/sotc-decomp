@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 4 diffs with -fno-strict-aliasing: the callback loop uses v0 for the initial load, null check and call, and lacks the v0-to-v1 copy in the back-edge delay slot. */
+/* Memory card save steps: runs each McStep callback in turn and advances the progress value. Needs -fno-strict-aliasing. */
 typedef struct McStep {
     int arg;
     int (*fn)(void *);
@@ -16,8 +16,8 @@ typedef struct McReq {
 extern McStep *B_0014DB3C;
 extern McReq B_0014CAD0;
 extern float D_00137708;
-extern char RO_0011AA90[];
-extern char RO_0011AAB8[];
+extern char D_00140D30[];
+extern char D_00140D58[];
 extern int iosMcChDir(int, int, char *);
 extern char *strcpy(char *, const char *);
 
@@ -40,7 +40,6 @@ static void func_000CDAA8(McWork *w_)
     int slot = w->slot;
     int n = 0;
     float step;
-    int (*fn)(void *);
     int scaled;
     McReq *req;
 
@@ -49,7 +48,7 @@ static void func_000CDAA8(McWork *w_)
         n++;
     }
     step = 0.8f / n;
-    if ((w->result = iosMcChDir(port, slot, RO_0011AA90)) != 0)
+    if ((w->result = iosMcChDir(port, slot, D_00140D30)) != 0)
         return;
     D_00137708 = 0.1f;
     scaled = w->count * 0x5800;
@@ -58,18 +57,17 @@ static void func_000CDAA8(McWork *w_)
     {
         int sz = scaled + 0xC00;
         int k = 0x5400;
-        strcpy(B_0014CAD0.name, RO_0011AAB8);
+        strcpy(B_0014CAD0.name, D_00140D58);
         B_0014CAD0.unk28 = k;
         B_0014CAD0.unk30 = 0;
         B_0014CAD0.size = sz;
     }
     req = &B_0014CAD0;
-    for (s = B_0014DB3C; (fn = s->fn) != 0; s++) {
-        if ((w->result = fn(req)) != 0)
+    for (s = B_0014DB3C; s->fn != 0; s++) {
+        if ((w->result = s->fn(req)) != 0)
             return;
         D_00137708 += step;
     }
     w->result = 0;
     D_00137708 = 1.0f;
 }
-#endif
