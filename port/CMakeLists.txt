@@ -18,13 +18,17 @@ if(MSVC)
   if(SOTC_PORT_WERROR)
     list(APPEND SOTC_PORT_WARNINGS /WX)
   endif()
-  # clang-cl: the CRT's portable function names are fine here.
-  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 else()
   set(SOTC_PORT_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes)
   if(SOTC_PORT_WERROR)
     list(APPEND SOTC_PORT_WARNINGS -Werror)
   endif()
+endif()
+
+if(WIN32)
+  # The CRT's portable function names (fopen and the rest) are fine here,
+  # with clang-cl or with the GNU-style clang driver.
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 endif()
 
 if(SOTC_PORT_SANITIZE)
@@ -46,7 +50,7 @@ target_compile_options(nicoinfo PRIVATE ${SOTC_PORT_WARNINGS})
 add_library(sotc_render STATIC render/gs_vram.c render/gsdump.c render/gs_translate.c render/gs_ref.c)
 target_include_directories(sotc_render PUBLIC render)
 target_compile_options(sotc_render PRIVATE ${SOTC_PORT_WARNINGS})
-if(NOT MSVC)
+if(UNIX)
   target_link_libraries(sotc_render PUBLIC m)
 endif()
 
@@ -54,6 +58,11 @@ endif()
 add_executable(gsframe tools/gsframe.c)
 target_link_libraries(gsframe PRIVATE sotc_render)
 target_compile_options(gsframe PRIVATE ${SOTC_PORT_WARNINGS})
+
+# Runtime core: the 4 GB memory arena (ADR 0015).
+add_library(sotc_runtime STATIC runtime/arena.c)
+target_include_directories(sotc_runtime PUBLIC runtime)
+target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
 include(CTest)
 if(BUILD_TESTING)
@@ -75,4 +84,23 @@ if(BUILD_TESTING)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
+
+  foreach(test test_arena)
+    add_executable(${test} tests/${test}.c)
+    target_link_libraries(${test} PRIVATE sotc_runtime)
+    target_include_directories(${test} PRIVATE tests)
+    target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  endforeach()
+
+  # Sanitized tests on Windows need the ASan runtime DLL, which sits in
+  # Clang's resource directory rather than on PATH. Without it they stop on a
+  # "DLL not found" dialog instead of failing.
+  if(WIN32 AND SOTC_PORT_SANITIZE)
+    execute_process(COMMAND ${CMAKE_C_COMPILER} -print-resource-dir
+                    OUTPUT_VARIABLE SOTC_CLANG_RESOURCE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+    get_property(SOTC_PORT_TESTS DIRECTORY PROPERTY TESTS)
+    set_tests_properties(${SOTC_PORT_TESTS} PROPERTIES
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${SOTC_CLANG_RESOURCE_DIR}/lib/windows")
+  endif()
 endif()
