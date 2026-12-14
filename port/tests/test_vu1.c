@@ -106,6 +106,18 @@ static void test_q_latency(void)
     CHECK_EQ(vu.vf[3].f[0], 20.0f);
     CHECK_EQ(vu.vf[5].f[0], 2.5f);
     CHECK_EQ(vu.q, 0.25f);
+
+    /* WAITQ in the lower slot stalls its pair, so the upper sees the new Q. */
+    fresh();
+    vu.q = 2.0f;
+    vu.vf[1].f[0] = 1.0f;
+    vu.vf[2].f[0] = 4.0f;
+    vu.vf[4] = (union vu1_reg){ { 10, 10, 10, 10 } };
+    put_pair(&vu, 0, UNOP, lo_fields(0x38, 2, 0, 1, 0));                          /* div Q, vf1x, vf2x */
+    put_pair(&vu, 1, up(0x1C, DX, 0, 4, 3) | EBIT, lo_special(0x3B, 0, 0, 0)); /* mulq.x vf3, vf4, Q; waitq */
+    put_pair(&vu, 2, UNOP, LNOP);
+    CHECK_EQ(vu1_run(&vu, 0, 10), 0);
+    CHECK_EQ(vu.vf[3].f[0], 2.5f);
 }
 
 /* MAC flags arrive 4 cycles after the FMAC op; FMAND before then sees the old flags. */
@@ -172,6 +184,15 @@ static void test_branches(void)
     CHECK_EQ(vu.tpc, 4u);
     CHECK_EQ(vu1_continue(&vu, 20), 0);
     CHECK_EQ(vu.vi[4], 6);
+
+    /* IADDI's 5-bit immediate is signed, in bits 6-10. */
+    fresh();
+    vu.vi[2] = 10;
+    put_pair(&vu, 0, UNOP, lo_op(0x32, 1, 2, (unsigned)-3 & 31u)); /* iaddi vi1, vi2, -3 */
+    put_pair(&vu, 1, UNOP | EBIT, lo_op(0x32, 3, 0, 15));          /* iaddi vi3, vi0, 15 */
+    CHECK_EQ(vu1_run(&vu, 0, 10), 0);
+    CHECK_EQ(vu.vi[1], 7);
+    CHECK_EQ(vu.vi[3], 15);
 
     /* A program that never ends. */
     fresh();

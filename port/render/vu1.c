@@ -16,7 +16,7 @@
 #define FSF(w) (((w) >> 21) & 3u)
 #define FTF(w) (((w) >> 23) & 3u)
 #define IMM11(w) ((int32_t)((w) << 21) >> 21)
-#define IMM5(w) ((int32_t)((w) << 16) >> 27)
+#define IMM5(w) ((int32_t)((w) << 21) >> 27)
 #define IMM15(w) ((((w) >> 10) & 0x7800u) | ((w) & 0x7FFu))
 #define IMM12(w) ((((w) >> 10) & 0x800u) | ((w) & 0x7FFu))
 #define IMM24(w) ((w) & 0xFFFFFFu)
@@ -312,6 +312,23 @@ void vu1_reset(struct vu1 *vu)
     vu->r = 1.0f;
 }
 
+void vu1_xgkick(struct vu1 *vu, uint32_t qword)
+{
+    uint32_t addr = (qword & 0x3FFu) * 16u;
+    size_t size = vu1_gif_packet_size(vu->mem, addr);
+    if (!vu->kick || !size)
+        return;
+    if (addr + size <= VU1_MEM_SIZE) {
+        vu->kick(vu->kick_ctx, vu->mem + addr, size);
+    } else {
+        uint8_t wrapped[VU1_MEM_SIZE];
+        size_t first = VU1_MEM_SIZE - addr;
+        memcpy(wrapped, vu->mem + addr, first);
+        memcpy(wrapped + first, vu->mem, size - first);
+        vu->kick(vu->kick_ctx, wrapped, size);
+    }
+}
+
 uint64_t vu1_fetch(const struct vu1 *vu, uint32_t pc)
 {
     const uint8_t *p = vu->micro + (pc & 0x7FFu) * 8u;
@@ -500,14 +517,7 @@ static void exec_upper(struct vu1 *vu, uint32_t w, struct upper_result *res)
         if (s == US_NOP)
             return;
         if (s == US_CLIP) {
-            float lim = fabsf(ft->f[3]);
-            uint32_t c = 0;
-            for (int i = 0; i < 3; i++) {
-                if (fs->f[i] > lim)
-                    c |= 1u << (2 * i);
-                if (fs->f[i] < -lim)
-                    c |= 2u << (2 * i);
-            }
+            uint32_t c = vu1_clip_bits(fs->f[0], fs->f[1], fs->f[2], ft->f[3]);
             push_clip(vu, vu->cycle + FMAC_LATENCY, (newest_clip(vu) << 6) | c);
             return;
         }
@@ -1064,22 +1074,9 @@ static void exec_lower(struct vu1 *vu, uint32_t w, uint32_t pc, const uint16_t *
     case 0x200u | LS_XITOP:
         SET_VI(it, vu->itop & 0x3FFu);
         break;
-    case 0x200u | LS_XGKICK: {
-        uint32_t addr = (vi[is] & 0x3FFu) * 16u;
-        size_t size = vu1_gif_packet_size(vu->mem, addr);
-        if (vu->kick && size) {
-            if (addr + size <= VU1_MEM_SIZE) {
-                vu->kick(vu->kick_ctx, vu->mem + addr, size);
-            } else {
-                static uint8_t wrapped[VU1_MEM_SIZE];
-                size_t first = VU1_MEM_SIZE - addr;
-                memcpy(wrapped, vu->mem + addr, first);
-                memcpy(wrapped + first, vu->mem, size - first);
-                vu->kick(vu->kick_ctx, wrapped, size);
-            }
-        }
+    case 0x200u | LS_XGKICK:
+        vu1_xgkick(vu, vi[is]);
         break;
-    }
     case 0x200u | LS_ESADD:
     case 0x200u | LS_ERSADD:
     case 0x200u | LS_ELENG:
@@ -1174,7 +1171,11 @@ int vu1_run(struct vu1 *vu, uint32_t pc, uint64_t max_pairs)
         if (!ibit)
             lower_reads(lower, &reads);
         uint64_t need = ready_cycle(vu, &reads);
-        if (need > vu->cycle)
+        /* WAITQ stalls the whole pair, so its upper instruction already sees the new Q. */
+        if (!ibit && lower_op(lower) == (0x200u | LS_WAITQ) && vu->q_pending && vu->q_ready > need)
+            need = vu->q_ready;
+        int stalled = need > vu->cycle;
+        if (stalled)
             vu->cycle = need;
         commit_flags(vu);
 
@@ -1191,7 +1192,8 @@ int vu1_run(struct vu1 *vu, uint32_t pc, uint64_t max_pairs)
         if (!ibit) {
             uint16_t vi_branch[16];
             memcpy(vi_branch, vu->vi, sizeof(vi_branch));
-            if (lower_is_branch(lower) && last_vi > 0) {
+            /* PCSX2 skips the rule when the branch's own pair stalls. */
+            if (lower_is_branch(lower) && last_vi > 0 && !stalled) {
                 unsigned op = lower >> 25;
                 int reads_last = (FS(lower) == (unsigned)last_vi && op != L_B && op != L_BAL) ||
                                  ((op == L_IBEQ || op == L_IBNE) && FT(lower) == (unsigned)last_vi);
@@ -1212,7 +1214,10 @@ int vu1_run(struct vu1 *vu, uint32_t pc, uint64_t max_pairs)
             mark_written(vu, lr.reg, lr.dest, arrive);
         }
         if (lr.writes_vi && lr.vi_reg) {
-            this_vi = (int)lr.vi_reg;
+            /* Flag reads (FC*, FM*, FS*) are not subject to the old-VI rule, as in PCSX2. */
+            unsigned op = lower >> 25;
+            if (op < L_FCEQ || op > L_FCGET)
+                this_vi = (int)lr.vi_reg;
             this_vi_old = vu->vi[lr.vi_reg];
             vu->vi[lr.vi_reg] = lr.vi_value;
         }
