@@ -1,7 +1,4 @@
-/* NONMATCHING: byte-identical only with an explicit asm nop standing in for the
- * do-while loop's alignment nop. A real do/while/for loop makes gcc hoist the
- * 0.0f and 0.78539816f constants out of the loop (147 diffs). */
-#ifdef NONMATCHING
+/* The empty asm after the 0x40 load keeps gcc from hoisting the 0.0f and 0.78539816f constants out of the do/while loop. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } QVec;
 typedef struct { float u, v; int a, b; } __attribute__((aligned(8))) UV;
@@ -56,9 +53,10 @@ static void func_000C3438(char *e, char *a1, char *a2, void *a3)
         src = *(char **)(e + 0x128);
         if (*(unsigned *)(e + 0x124) != 0) {
             p = dl;
-            __asm__ __volatile__("nop");
-        loop:
-                if (*(float *)(src + 0x40) != 0.0f) {
+            do {
+                float t = *(float *)(src + 0x40);
+                __asm__ __volatile__("");
+                if (t != 0.0f) {
                     k = (float)(int)(*(float *)(src + 0x90) * inv);
                     ((QVec *)p)->q = ((QVec *)src)->q;
                     *(float *)(p + 0xC) = *(float *)(e + 0x144) * *(float *)(src + 0x4C);
@@ -79,7 +77,7 @@ static void func_000C3438(char *e, char *a1, char *a2, void *a3)
                     __asm__ __volatile__("");
                 }
                 src = *(char **)(src + 0xA8);
-            if (++i < *(unsigned *)(e + 0x124)) goto loop;
+            } while (++i < *(unsigned *)(e + 0x124));
         }
         if (n != 0 && D_001370E0 != 0) {
             ptclDisplayListPut(n);
@@ -91,4 +89,3 @@ static void func_000C3438(char *e, char *a1, char *a2, void *a3)
         }
     }
 }
-#endif
