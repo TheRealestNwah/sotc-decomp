@@ -150,7 +150,8 @@ the runtime core, then the Render translator, then the Sound driver.
   interpreter running the original microcode
   ([docs/vu1-microprograms.md](docs/vu1-microprograms.md)). A replay against
   GS dumps needs VU1's input recorded too, and is future work.
-- [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md)).
+- [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md);
+  inventory and plan in [docs/sound-driver.md](docs/sound-driver.md)).
 
 ### After 1.0
 
