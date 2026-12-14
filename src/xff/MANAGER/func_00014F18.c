@@ -1,10 +1,9 @@
-#ifdef NONMATCHING
-/* Parked: 3 diffs, same size. Pinning c and the low nibble to $a0 gives the
- * Original's registers around the /7 division, and computing the last
+/* Pinning c to $a0 gives the Original's registers around the /7 division;
+ * taking t >> 8 into its own variable before the getDispBufferAddressTBP call
+ * leaves the low nibble a plain pseudo in $a0, so its unsigned float
+ * conversion shifts into $v1 like the Original. Computing the last
  * statement's advance through an inline helper taking the font fields by
- * value orders its loads like the Original. Remaining: the unsigned float
- * conversion of t & 0xF shifts in place (bltzl, srl $a0) where the
- * Original shifts into $v1 (bltz). */
+ * value orders its loads like the Original. */
 typedef unsigned long u64 __attribute__((mode(DI)));
 extern int D_001359F4;
 extern int getDispBufferAddressTBP(void);
@@ -21,6 +20,7 @@ static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, 
     float xy[4];
     int ixy[4];
     unsigned int t;
+    unsigned int hi8;
     int tbp;
     register int c asm("$4");
     int hi;
@@ -37,12 +37,13 @@ static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, 
     if (t >= 0x200) {
         t -= 0x380;
     }
+    hi8 = t >> 8;
     tbp = getDispBufferAddressTBP();
-    c = t >> 8;
+    c = hi8;
     hi = c / 7;
     tbp += (c % 7) << 10;
     {
-        register unsigned int lo asm("$4") = t & 0xF;
+        unsigned int lo = t & 0xF;
         u0 = (float)lo * 0.0625f + 0.003f;
     }
     v0 = (float)((t & 0xFF) >> 4) * 0.0625f + 0.003f;
@@ -66,4 +67,3 @@ static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, 
     r[0] += advance(fi->w, 2, fi->adv, shift, r);
     return 1;
 }
-#endif
