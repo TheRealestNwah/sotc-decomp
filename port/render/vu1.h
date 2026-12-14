@@ -12,10 +12,13 @@
  *   never stall: a flag read sees the newest result already arrived.
  * - Q arrives 7 cycles after DIV/SQRT, 13 after RSQRT; P after the EFU's
  *   latency. Reading Q or P never stalls (WAITQ/WAITP and a second DIV or
- *   EFU op do). The I bit loads I before the upper instruction reads it.
+ *   EFU op do; WAITQ stalls its whole pair, so the upper
+ *   instruction beside it sees the new Q). The I bit loads I before the upper instruction reads it.
  * - A conditional branch or jump that reads a VI register written by the
  *   immediately preceding integer instruction sees the old value, as PCSX2
- *   does (and documents as tested on hardware).
+ *   does (and documents as tested on hardware). As in PCSX2, a write by a
+ *   flag-reading instruction (FCAND and the like) and a branch whose pair
+ *   stalls are exempt.
  * - XGKICK sends the GIF packet at the given address when it issues.
  *
  * Floats are native IEEE singles (ADR 0018) with no FMA contraction, so the
@@ -99,6 +102,9 @@ int vu1_continue(struct vu1 *vu, uint64_t max_pairs);
  * the end of data memory. Returns 0 if no EOP is found within data memory.
  */
 size_t vu1_gif_packet_size(const uint8_t *mem, uint32_t addr);
+
+/* XGKICK: sends the GIF packet at `qword` (a data memory address in qwords) to the kick callback. */
+void vu1_xgkick(struct vu1 *vu, uint32_t qword);
 
 /* Disassembles one instruction pair at `pc` (8-byte units) into `out`. */
 void vu1_disasm(uint64_t pair, uint32_t pc, char *out, size_t size);

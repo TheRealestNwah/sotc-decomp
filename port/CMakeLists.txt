@@ -60,7 +60,7 @@ endif()
 # VU1 (docs/vu1-microprograms.md): the reference interpreter and the loader for
 # the owner's microcode, test oracles for the C translations of the
 # microprograms. No FMA contraction, so C and interpreter round alike.
-add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c)
+add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c render/vu1_mc_solid.c)
 target_include_directories(sotc_vu1 PUBLIC render)
 target_compile_options(sotc_vu1 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
 if(UNIX)
@@ -155,6 +155,16 @@ if(BUILD_TESTING)
   target_include_directories(test_vu1 PRIVATE tests)
   target_compile_options(test_vu1 PRIVATE ${SOTC_PORT_WARNINGS})
   add_test(NAME test_vu1 COMMAND test_vu1 ${SOTC_PORT_MANAGER_XFF} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+  # The microprogram translations: synthetic checks, and locally the
+  # comparison with the interpreter running the original microcode.
+  foreach(test test_vu1_mc_solid)
+    add_executable(${test} tests/${test}.c)
+    target_link_libraries(${test} PRIVATE sotc_vu1)
+    target_include_directories(${test} PRIVATE tests)
+    target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
+    add_test(NAME ${test} COMMAND ${test} ${SOTC_PORT_MANAGER_XFF} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  endforeach()
 
   foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)

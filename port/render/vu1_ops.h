@@ -89,4 +89,12 @@ static inline float vu1_rsqrt(float x, float y)
     return vu1_div(x, sqrtf(fabsf(y)));
 }
 
+/* CLIP's judgement of (x, y, z) against |w|: +x -x +y -y +z -z in bits 0-5. */
+static inline uint32_t vu1_clip_bits(float x, float y, float z, float w)
+{
+    float lim = fabsf(w);
+    return (uint32_t)(x > lim) | (uint32_t)(x < -lim) << 1 | (uint32_t)(y > lim) << 2 | (uint32_t)(y < -lim) << 3 |
+           (uint32_t)(z > lim) << 4 | (uint32_t)(z < -lim) << 5;
+}
+
 #endif

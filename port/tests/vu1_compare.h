@@ -1,0 +1,171 @@
+/*
+ * Runs a C translation of a VU1 microprogram next to the reference
+ * interpreter on the original microcode (local only: the microcode comes
+ * from the owner's MANAGER.XFF) and compares what they leave behind:
+ * every XGKICK packet, all of data memory, the registers that live across
+ * calls, the clipping flag and the MSCNT resume point.
+ */
+#ifndef SOTC_PORT_TESTS_VU1_COMPARE_H
+#define SOTC_PORT_TESTS_VU1_COMPARE_H
+
+#include "check.h"
+#include "vu1.h"
+#include "vu1_mc.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct kick_log {
+    uint8_t *data;
+    size_t size, cap;
+    int count;
+};
+
+static void kick_log_add(void *ctx, const uint8_t *packet, size_t size)
+{
+    struct kick_log *k = ctx;
+    if (k->size + size + 4 > k->cap) {
+        size_t cap = k->cap ? k->cap * 2 : 1 << 16;
+        while (cap < k->size + size + 4)
+            cap *= 2;
+        uint8_t *p = realloc(k->data, cap);
+        if (!p)
+            abort();
+        k->data = p;
+        k->cap = cap;
+    }
+    uint32_t n = (uint32_t)size;
+    memcpy(k->data + k->size, &n, 4);
+    memcpy(k->data + k->size + 4, packet, size);
+    k->size += size + 4;
+    k->count++;
+}
+
+/* A deterministic generator for test data. */
+static uint32_t rng_state = 12345;
+
+static uint32_t rng(void)
+{
+    rng_state ^= rng_state << 13;
+    rng_state ^= rng_state >> 17;
+    rng_state ^= rng_state << 5;
+    return rng_state;
+}
+
+static float rngf(float lo, float hi)
+{
+    return lo + (hi - lo) * (float)(rng() & 0xFFFFFF) / 16777216.0f;
+}
+
+struct vu1_pair {
+    struct vu1 *ref, *c;
+    struct kick_log ref_kicks, c_kicks;
+    uint32_t live_vf; /* bit n: VFn lives across calls and is compared */
+    int steps, mismatches;
+};
+
+static int vu1_pair_init(struct vu1_pair *p, const char *manager_xff, int set, uint32_t live_vf)
+{
+    memset(p, 0, sizeof(*p));
+    size_t size;
+    uint8_t *xff = vu1_mc_read_file(manager_xff, &size);
+    if (!xff)
+        return 0;
+    p->ref = calloc(1, sizeof(struct vu1));
+    p->c = calloc(1, sizeof(struct vu1));
+    if (!p->ref || !p->c)
+        abort();
+    vu1_reset(p->ref);
+    const uint8_t *packet;
+    size_t packet_size;
+    int ok = vu1_mc_find(xff, size, set, &packet, &packet_size) == 0 &&
+             vu1_mc_upload(packet, packet_size, p->ref->micro) > 0;
+    free(xff);
+    if (!ok)
+        return 0;
+    p->ref->kick = kick_log_add;
+    p->ref->kick_ctx = &p->ref_kicks;
+    p->live_vf = live_vf;
+    *p->c = *p->ref;
+    p->c->kick_ctx = &p->c_kicks;
+    return 1;
+}
+
+static void vu1_pair_free(struct vu1_pair *p)
+{
+    free(p->ref);
+    free(p->c);
+    free(p->ref_kicks.data);
+    free(p->c_kicks.data);
+}
+
+static void vu1_pair_set_top(struct vu1_pair *p, uint32_t top)
+{
+    p->ref->top = p->c->top = top;
+}
+
+/* Compares the two after a step; reports the first few differences. */
+static int vu1_pair_compare(struct vu1_pair *p, const char *what)
+{
+    int bad = 0;
+    char where[160];
+    snprintf(where, sizeof(where), "step %d (%s)", p->steps, what);
+    if (p->ref_kicks.count != p->c_kicks.count || p->ref_kicks.size != p->c_kicks.size ||
+        memcmp(p->ref_kicks.data, p->c_kicks.data, p->ref_kicks.size) != 0) {
+        fprintf(stderr, "%s: kicks differ: %d packets, %zu bytes vs %d, %zu\n", where, p->ref_kicks.count,
+                p->ref_kicks.size, p->c_kicks.count, p->c_kicks.size);
+        size_t n = p->ref_kicks.size < p->c_kicks.size ? p->ref_kicks.size : p->c_kicks.size;
+        for (size_t i = 0; i < n; i++)
+            if (p->ref_kicks.data[i] != p->c_kicks.data[i]) {
+                fprintf(stderr, "  first difference at byte %zu of the kick log\n", i);
+                break;
+            }
+        bad++;
+    }
+    for (uint32_t q = 0; q < VU1_MEM_SIZE / 16; q++) {
+        if (memcmp(p->ref->mem + q * 16, p->c->mem + q * 16, 16) != 0) {
+            const uint32_t *a = (const uint32_t *)(p->ref->mem + q * 16), *b = (const uint32_t *)(p->c->mem + q * 16);
+            if (bad < 8)
+                fprintf(stderr, "%s: mem %03X: %08X %08X %08X %08X vs %08X %08X %08X %08X\n", where, q, a[0], a[1], a[2],
+                        a[3], b[0], b[1], b[2], b[3]);
+            bad++;
+        }
+    }
+    for (int r = 1; r < 32; r++) {
+        if (!(p->live_vf >> r & 1u))
+            continue;
+        if (memcmp(&p->ref->vf[r], &p->c->vf[r], 16) != 0) {
+            const uint32_t *a = p->ref->vf[r].u, *b = p->c->vf[r].u;
+            fprintf(stderr, "%s: VF%02d: %08X %08X %08X %08X vs %08X %08X %08X %08X\n", where, r, a[0], a[1], a[2], a[3],
+                    b[0], b[1], b[2], b[3]);
+            bad++;
+        }
+    }
+    if (p->ref->clip != p->c->clip) {
+        fprintf(stderr, "%s: clip flag %06X vs %06X\n", where, p->ref->clip, p->c->clip);
+        bad++;
+    }
+    if (p->ref->tpc != p->c->tpc) {
+        fprintf(stderr, "%s: tpc %03X vs %03X\n", where, p->ref->tpc, p->c->tpc);
+        bad++;
+    }
+    p->steps++;
+    if (bad) {
+        p->mismatches++;
+        check_failures++;
+    }
+    /* Start the next step from identical state, so one difference is reported once. */
+    *p->c = *p->ref;
+    p->c->kick_ctx = &p->c_kicks;
+    p->c_kicks.size = p->ref_kicks.size;
+    p->c_kicks.count = p->ref_kicks.count;
+    if (p->c_kicks.cap < p->ref_kicks.size) {
+        p->c_kicks.data = realloc(p->c_kicks.data, p->ref_kicks.cap);
+        p->c_kicks.cap = p->ref_kicks.cap;
+    }
+    memcpy(p->c_kicks.data, p->ref_kicks.data, p->ref_kicks.size);
+    return bad == 0;
+}
+
+#endif
