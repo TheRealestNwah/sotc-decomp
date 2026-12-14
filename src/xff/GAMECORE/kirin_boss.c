@@ -57,7 +57,6 @@ extern void isysGroupForExit(int *, int);
 extern void unloadObj(int *);
 
 /* The ranking helper needs the default aliasing rules. */
-extern void func_00061D40(int *rank, int n, int m, float *val);
 
 static void func_00062C88(int *w);
 static void T_00062CE8(void);
@@ -170,6 +169,39 @@ static inline float distXZ(const float *a, const float *b)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
+}
+
+/* Fills rank[0..n) with indices into val[0..m), ordered by value (the cave and slope rock loaders rank distances with it). */
+static void func_00061D40(int *rank, int n, int m, float *val)
+{
+    int i, j, k, tmp, t;
+    float max;
+
+    for (k = 0; k < n; k++)
+        rank[k] = 0;
+    max = val[k];
+    for (k = 0; k < m; k++) {
+        float v = val[k];
+        if (max < v) {
+            rank[0] = k;
+            max = v;
+        }
+    }
+    i = 0;
+    for (j = 0; j < m; j++) {
+        for (; i < n; i++) {
+            if (*(volatile float *)&val[j] <= val[rank[i]] && rank[i] != j) {
+                tmp = rank[i];
+                rank[i] = j;
+                for (i++; i < n; i++) {
+                    t = rank[i];
+                    rank[i] = tmp;
+                    tmp = t;
+                }
+            }
+        }
+        i = 0;
+    }
 }
 
 /* Rank eight cave positions by XZ distance and try the first three.
