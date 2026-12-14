@@ -33,12 +33,12 @@ jobs:
 
   # The SDL3 layer is off in the job above; this checks it still builds,
   # fetching SDL3 (no window is opened). SDL refuses to configure on Linux
-  # without X11 or Wayland headers.
+  # without X11 or Wayland headers, and wants the X11 extensions too.
   port-sdl:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build libx11-dev libxext-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
       - name: Configure
         run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON -DSOTC_PORT_SDL=ON
       - name: Build
