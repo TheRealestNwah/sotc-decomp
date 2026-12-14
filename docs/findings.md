@@ -645,6 +645,48 @@ Static instruction evidence; no playback failure has been observed. Preserve
 the matching behaviour. [Issue #1632](https://github.com/TheRealestNwah/sotc-decomp/issues/1632) remains open for the intended
 clear and missing-buffer behaviour.
 
+## CSV open sending unwritten filename padding (#1672)
+
+MANAGER `csvMakeOpen` (`0xDFAE8`, `src/xff/MANAGER/csvMakeOpen.c`) allocates a
+stack buffer of `strlen(name) + 0x3C` bytes (`0xDFB1C`, `0xDFB20`), writes only
+the name and its terminator into it with `iosSPrintf(buffer, "%s", name)`
+(`0xDFB44`), and sends the whole buffer (`0xDFB88`, `0xDFB8C`). The other 59
+bytes are whatever was on the stack. The protocol may expect a padded name
+field; that has not been checked. This path only runs with the debug transport
+on (see #1281).
+
+Static instruction evidence. Preserve the matching behaviour.
+[Issue #1672](https://github.com/TheRealestNwah/sotc-decomp/issues/1672) remains open for the padding contract.
+
+## Diagnostic initializer result with the transport off (#1675)
+
+MANAGER `nicosysdInit` (`0xDF9D8`, `src/xff/MANAGER/nicosysdInit.c`) returns the
+semaphore ID from `iosCreateSema` when `D_00139EF0` is set. When it is zero,
+`0xDF9EC` branches to the epilogue at `0xDFA84` without setting a result: the
+flag was loaded into `v1`, and `v0` still holds the `lui` of its address from
+`0xDF9D8`. `dsysInit` tail-calls it and returns that value.
+
+The only reference to `dsysInit` in the three Game modules is the call at
+MANAGER `0x7AA8` (`initmanager.c`), which ignores the result, and the only
+reference to `nicosysdInit` is that tail call. No known caller observes the
+value. Preserve the matching behaviour.
+[Issue #1675](https://github.com/TheRealestNwah/sotc-decomp/issues/1675) remains open for the public return contract.
+
+## CSV block formatting before the overflow check (#1678)
+
+MANAGER `csvMakeBlockWriteData` (`0xDFBD0`,
+`src/xff/MANAGER/csvMakeBlockWriteData.c`) clears the byte at
+`B_001507B8 + 0x1000`, formats into `B_001507B8` with unbounded `vsprintf`, and
+only then tests that byte, calling `iosJumpRecoverPoint` if it changed.
+`B_001507B8` is 0x1000 bytes of `.bss`, so the sentinel is the first byte of
+the next object, `B_001517B8`. Longer output has already written past the
+buffer when the check runs. Output of exactly 0x1000 characters puts its
+terminator on the sentinel and passes the check.
+
+Static instruction evidence; no caller's output size has been measured.
+Preserve the matching behaviour. [Issue #1678](https://github.com/TheRealestNwah/sotc-decomp/issues/1678) remains open for a
+bounded formatting strategy in the Native port.
+
 ## Signature and variable audit for parks
 
 Large register-rotation diffs in a park often come from the C, not the compiler. Check these against the Original's register use before running the permuter (2026-11 parks went from 82-238 diffs to 2-23 this way):
