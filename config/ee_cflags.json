@@ -546,5 +546,8 @@
   ],
   "src/xff/MANAGER/func_000D3B80.c": [
     "-fno-strict-aliasing"
+  ],
+  "src/xff/MANAGER/windowDraw.c": [
+    "-fno-strict-aliasing"
   ]
 }
