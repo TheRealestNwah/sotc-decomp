@@ -120,9 +120,10 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 
 1. Pick a Game code row from `config/loader_functions.csv` (SDK routines are identified, not decompiled) and find it in `asm/cod/000000.s`.
 2. Write it in `src/loader/<name>.c` under its Original name from the list. Reference data by its asm label as an `extern` (`extern int D_00139E04;`); `%gp_rel` operands need a global of 8 bytes or less so gcc uses `$gp` too.
-3. `tools/ee_cc.py` builds `src/loader/` with `-O2 -G8`. Run `python configure.py`, then `ninja check`. `tools/loader_splice.py` refuses a function whose words, relocation types or targets differ from the Original, or whose size differs.
-4. `switch` jump tables work: the C `.rodata` is placed where the original's `%lo` operands put it, and each entry must equal the original table's word (from `asm/data/cod/036100.rodata.s`), which stays in the build. Other C data (string literals, constants, statics) isn't supported yet, so functions that need it have to wait.
-5. For register allocation or ordering differences, the permuter works on Loader functions too: `python tools/permute.py setup <file.c> <name> --module LOADER` reads the original from `asm/cod/000000.s` and compiles candidates with `-O2 -G8` wherever the file is (`tools/ee_cc.py --loader`).
+3. Iterate with `python tools/try_compilers.py src/loader/<name>.c --module LOADER --only ee-gcc2.96` (`-O2 -G8` by default). It reads the Original from `asm/cod/000000.s`, whose relocation targets carry Placeholder names, so a match shows as `MATCH?` and `ninja check` confirms it.
+4. `tools/ee_cc.py` builds `src/loader/` with `-O2 -G8`. Run `python configure.py`, then `ninja check`. `tools/loader_splice.py` refuses a function whose words, relocation types or targets differ from the Original, or whose size differs.
+5. `switch` jump tables work: the C `.rodata` is placed where the original's `%lo` operands put it, and each entry must equal the original table's word (from `asm/data/cod/036100.rodata.s`), which stays in the build. Other C data (string literals, constants, statics) isn't supported yet, so functions that need it have to wait.
+6. For register allocation or ordering differences, the permuter works on Loader functions too: `python tools/permute.py setup <file.c> <name> --module LOADER` reads the original from `asm/cod/000000.s` and compiles candidates with `-O2 -G8` wherever the file is (`tools/ee_cc.py --loader`).
 
 ## Tests and lint
 

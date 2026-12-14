@@ -11,6 +11,15 @@ which only the splice step works out, so a function whose words all match but
 which has such a reference prints MATCH? instead of MATCH. `ninja check`
 confirms it.
 
+    python tools/try_compilers.py src/loader/_putString.c --module LOADER --only ee-gcc2.96
+
+`--module LOADER` compares against the Loader's Game code instead, read from
+asm/cod/000000.s with the sizes in config/loader_functions.csv (as
+`permute.py --module LOADER` does), and defaults to the Loader's -O2 -G8. The
+Original's relocation targets there carry Placeholder names, so every relocated
+word is checked for its type and the bits outside the field, and its target is
+left to the splice step (MATCH?).
+
 Compilers come from decomp.me's archive, extracted under --compilers (default
 D:/Modding/compilers or $SOTC_COMPILERS). Windows builds (cc1.exe) run
 directly; Linux builds run under WSL with a private 32-bit libc
@@ -49,7 +58,7 @@ from tools.ee_asm import (
 )
 
 if TYPE_CHECKING:
-    from tools.functions import Function
+    from tools.functions import Function, Mismatch
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_COMPILERS = Path(os.environ.get("SOTC_COMPILERS", "D:/Modding/compilers"))
@@ -57,6 +66,7 @@ I386_LIBS = os.environ.get("SOTC_I386_LIBS", "~/i386libs/root/usr/lib/i386-linux
 ASSEMBLER = os.environ.get("SOTC_AS", "mips64r5900el-ps2-elf-as")
 ASFLAGS = ["-EL", "-march=r5900", "-mabi=eabi", "-G", "0"]
 DEFAULT_FLAGS = ["-O2 -G0", "-O1 -G0", "-O3 -G0", "-O2 -G8", "-Os -G0"]
+LOADER_FLAGS = ["-O2 -G8"]
 
 
 def wsl_path(path: Path) -> str:
@@ -195,12 +205,70 @@ def assemble(
     return None
 
 
-def verdict(target: Function, built: Function) -> tuple[str, int]:
-    """(cell text, number of differing words): MATCH, MATCH? when only
-    section-relative targets are left unchecked, or the count."""
+def loader_targets(functions_csv: str, asm: str) -> dict[str, Function]:
+    """The Loader's Game code functions as the Original has them. Relocated
+    words are section-relative here: the Original names its targets with
+    Placeholder names, so only the splice step can check them."""
+    import csv
+    import io
+
+    from tools.functions import Function, Reloc
+    from tools.loader_splice import original_lines, original_target
+
+    lines = original_lines(asm)
+    out = {}
+    for row in csv.DictReader(io.StringIO(functions_csv)):
+        if row["class"] != "game":
+            continue
+        start, size = int(row["address"], 16), int(row["size"], 16)
+        if any(start + 4 * i not in lines for i in range(size // 4)):
+            continue
+        words, relocs = [], {}
+        for i in range(size // 4):
+            word, text = lines[start + 4 * i]
+            words.append(word)
+            target = original_target(text)
+            if target is not None:
+                rtype, symbol, addend = target
+                relocs[i] = Reloc(rtype, symbol, section_relative=True, addend=addend)
+        out[row["name"]] = Function(words, relocs)
+    return out
+
+
+def compare_loader(target: Function, built: Function) -> list[Mismatch]:
+    """`compare` for the Loader. The flattened Loader has no relocations, so
+    splat sometimes leaves a `lui` as a literal where the C has a HI16; the
+    splice step accepts it when the literal is the C target's high half
+    (`loader_splice.literal_hi`). Without symbol addresses that can't be
+    checked here, so such a word is left unchecked instead of counted."""
+    from tools.functions import Mismatch, compare
+    from tools.loader_splice import R_MIPS_HI16
+
+    out = []
+    for m in compare(target, built):
+        mine = built.relocs.get(m.index)
+        if (
+            m.kind == "relocation"
+            and m.index not in target.relocs
+            and mine is not None
+            and mine.type == R_MIPS_HI16
+            and not (built.words[m.index] ^ target.words[m.index]) & 0xFFFF0000
+        ):
+            m = Mismatch(m.index, "unverified", "literal lui against a C HI16")
+        out.append(m)
+    return out
+
+
+def compare_for(loader: bool):
     from tools.functions import compare
 
-    mismatches = compare(target, built)
+    return compare_loader if loader else compare
+
+
+def verdict(target: Function, built: Function, loader: bool = False) -> tuple[str, int]:
+    """(cell text, number of differing words): MATCH, MATCH? when only
+    section-relative targets are left unchecked, or the count."""
+    mismatches = compare_for(loader)(target, built)
     count = sum(m.verified for m in mismatches)
     if count:
         return str(count), count
@@ -208,7 +276,10 @@ def verdict(target: Function, built: Function) -> tuple[str, int]:
 
 
 def score_row(
-    header: list[str], targets: dict[str, Function], built: dict[str, Function]
+    header: list[str],
+    targets: dict[str, Function],
+    built: dict[str, Function],
+    loader: bool = False,
 ) -> tuple[list[str], list[str], int, list[str]]:
     """Score one build: (header, cells, total, names). `names` are the built
     functions that have an Original; each build is scored on all of its own
@@ -217,7 +288,7 @@ def score_row(
     this build doesn't have."""
     names = [n for n in built if n in targets]
     header = header + [n for n in names if n not in header]
-    results = {n: verdict(targets[n], built[n]) for n in names}
+    results = {n: verdict(targets[n], built[n], loader) for n in names}
     cells = [results[n][0] if n in results else "-" for n in header]
     total = sum(count for _, count in results.values())
     return header, cells, total, names
@@ -229,13 +300,11 @@ def disassemble(word: int) -> str:
     return rabbitizer.Instruction(word, 0, rabbitizer.InstrCategory.R5900).disassemble()
 
 
-def show_diff(name: str, target: Function, built: Function) -> None:
+def show_diff(name: str, target: Function, built: Function, loader: bool = False) -> None:
     """Side-by-side listing, original on the left. `*` marks a differing word,
     `?` one whose section-relative target isn't checked here."""
-    from tools.functions import compare
-
     marks = {}
-    for m in compare(target, built):
+    for m in compare_for(loader)(target, built):
         if m.kind == "length":
             for i in range(m.index, max(len(target.words), len(built.words))):
                 marks[i] = "*"
@@ -259,7 +328,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--module", default="GAMECORE")
     parser.add_argument("--compilers", type=Path, default=DEFAULT_COMPILERS)
     parser.add_argument("--only", nargs="*", help="compiler directory names to try")
-    parser.add_argument("--flags", nargs="*", default=DEFAULT_FLAGS)
+    parser.add_argument(
+        "--flags", nargs="*", help=f"default {DEFAULT_FLAGS}, LOADER {LOADER_FLAGS}"
+    )
     parser.add_argument(
         "--diff", action="store_true", help="print a side-by-side listing of every mismatch"
     )
@@ -271,14 +342,27 @@ def main(argv: list[str] | None = None) -> int:
 
     from elftools.elf.elffile import ELFFile
 
-    from tools.ee_cc import source_cflags
+    from tools.ee_cc import small_data_limit, source_cflags
     from tools.functions import function, functions, open_module
+
+    loader = args.module.upper() == "LOADER"
+    if args.flags is None:
+        args.flags = LOADER_FLAGS if loader else DEFAULT_FLAGS
 
     # A source listed in config/ee_cflags.json brings its assembler options
     # (tools/ee_asm.py) along, as in the build; its compiler flags stay as given.
     _, config_fill = split_asm_options(source_cflags(args.source))
-    original = open_module(args.module, ROOT / "iso")
-    targets = functions(original)
+    if loader:
+        from tools import loader_splice
+
+        original = None
+        targets = loader_targets(
+            loader_splice.LIST.read_text(encoding="utf-8"),
+            loader_splice.ASM.read_text(encoding="latin-1"),
+        )
+    else:
+        original = open_module(args.module, ROOT / "iso")
+        targets = functions(original)
     compilers = sorted(
         p for p in args.compilers.iterdir() if p.is_dir() and not p.name.startswith("_")
     )
@@ -300,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
                 cc_flags, fill = split_asm_options(flags.split())
                 fill = fill or config_fill
                 error = compile_c(compiler, source, cc_flags, asm) or assemble(
-                    asm, obj, package_as, fill_delay_slots=fill
+                    asm, obj, package_as, gp=small_data_limit(cc_flags), fill_delay_slots=fill
                 )
                 label = f"{compiler.name:{names_width}} {flags:10}"
                 if fill and FILL_DELAY_SLOTS not in flags.split():
@@ -313,12 +397,12 @@ def main(argv: list[str] | None = None) -> int:
                 with obj.open("rb") as f:
                     built = functions(ELFFile(f))
                 for n, fn in built.items():
-                    if n not in targets:
+                    if n not in targets and original is not None:
                         try:
                             targets[n] = function(original, n, 4 * len(fn.words))
                         except KeyError:
                             pass  # not in the original
-                new_header, cells, total, names = score_row(header, targets, built)
+                new_header, cells, total, names = score_row(header, targets, built, loader)
                 if new_header != header:
                     header = new_header
                     print(f"{'':{names_width + 11}} " + " ".join(f"{n[:14]:>14}" for n in header))
@@ -326,8 +410,8 @@ def main(argv: list[str] | None = None) -> int:
                       + f"   total {total}")  # fmt: skip
                 if args.diff:
                     for n in names:
-                        if verdict(targets[n], built[n])[0] != "MATCH":
-                            show_diff(n, targets[n], built[n])
+                        if verdict(targets[n], built[n], loader)[0] != "MATCH":
+                            show_diff(n, targets[n], built[n], loader)
     return 0
 
 
