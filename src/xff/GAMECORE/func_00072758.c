@@ -147,7 +147,7 @@ extern char RO_0017E148[];
 extern int SpriteMenuGetPartsDefValueByHashStr(int, char *, char *);
 extern void SpriteMenuSetSelectMenuId(int, int);
 
-#ifdef NONMATCHING /* 6 diffs: s3/s4 register swap for the key copy and the string in the case 11 loop */
+#ifdef NONMATCHING /* 3 diffs: in case 11 the key copy address (sp+0x30) is set after i = 0 and the string table, not before */
 static inline int *keyOf(int i)
 {
     Keys k = RO_0017E070;
@@ -187,8 +187,12 @@ static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
         }
             break;
         case 11: {
-            char *bc = "BUTTON_CONFIG";
-            for (i = 0; i < 10; i++) {
+            /* The counter cleared before the string, which is pinned to $s3, gives
+               the case 11 registers and order of the Original (6 -> 3, permuter). */
+            register char *bc asm("$19");
+            i = 0;
+            bc = "BUTTON_CONFIG";
+            for (; i < 10; i++) {
                 int v = SpriteMenuGetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i]);
                 *keyOf(i) = B_0018B700[v];
             }
