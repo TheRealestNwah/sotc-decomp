@@ -141,8 +141,9 @@ the runtime core, then the Render translator, then the Sound driver.
   EE threads as fibers ([ADR 0014](docs/adr/0014-ee-threads-as-fibers.md)) and an SDL3 window
   and input ([ADR 0009](docs/adr/0009-sdl3-platform-library.md)), tested with synthetic data
   (`port/runtime/`, `port/platform/`).
-- [ ] SDL_GPU backend for the Render translator's draw batches, with the
-  reference backend as its test oracle.
+- [x] SDL_GPU backend for the Render translator's draw batches, with the
+  reference backend as its test oracle (`port/render/gs_gpu.c`,
+  `test_gs_gpu`, `gsframe --gpu`; DXIL shaders, so D3D12 only for now).
 - [ ] Hand-translate the roughly 14 VU1 microprogram overlay sets into C and
   check their output against the PATH1 packets in GS dumps.
 - [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md)).

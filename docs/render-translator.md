@@ -107,6 +107,71 @@ render target is sampled from that target, which is how the game's
 post-processing passes read back what it drew. A vsync composes the displayed
 frame from PMODE, DISPFB and DISPLAY.
 
+## SDL_GPU backend
+
+`gs_gpu` ([ADR 0009](adr/0009-sdl3-platform-library.md)) draws the same
+batches on the GPU, with the reference backend as its test oracle. It is built
+only with `-DSOTC_PORT_SDL=ON` (library `sotc_render_gpu`); its SDL-free half,
+`gs_gpu_map.c`, is in every build and unit-tested.
+
+- **Same resource model as the reference.** One RGBA8 texture per render
+  target and one depth texture per depth buffer, keyed by base page and width,
+  1024 lines tall and loaded from GS memory on first use (depth through a
+  full-screen pass that writes `SV_Depth`). Textures, CLUT lookups included,
+  are decoded on the CPU by `gs_vram.c` and cached until the next transfer.
+  A texture whose base matches a target samples that target; one being drawn
+  into is copied first (a snapshot), as is the target of a DATE draw.
+- **Shaders do the per-fragment GS arithmetic** in GS units, as `shade()` in
+  `gs_ref.c` does: texel fetch with every CLAMP mode, nearest or bilinear,
+  the four texture functions, fog, the alpha test, DATE against the
+  snapshot, FBA and CT16 rounding. Blending, the depth test, the scissor and
+  the colour mask are fixed-function state, mapped by `gs_gpu_plan` with
+  `gs_pipe` as the pipeline cache key.
+- **Encodings.** A target stores RGB as value / 255 and alpha as
+  min(A, 0x80) / 0x80, so the stored alpha is the GS blend factor Ad / 128
+  and the shader's output alpha the factor As / 128. Depth is Z / 2^bits for
+  the ZBUF format, exact in a 32-bit float buffer for Z24 and Z16. Vertices
+  move half a pixel, because the GS samples at integer coordinates and a GPU
+  at pixel centres.
+- **Floor bias.** The GS floors its blend, `((A - B) * C >> 7) + D`, where a
+  GPU's blend unit rounds. Over the game's 2%-a-frame glow history that is
+  tens of levels: the converged glow was white before this. The shader moves
+  the source colour by just under half a level, divided by the source blend
+  factor it knows (1, As, 1 - As, FIX or 1 - FIX), so the GPU's rounding
+  gives the floor.
+- **Passes.** A failing alpha test that still writes something (AFAIL other
+  than KEEP) and PABE each draw the batch twice, the shader keeping the
+  fragments that belong to each pass.
+- **Recording.** Draws are recorded and submitted at each vsync, before a
+  transfer that refreshes a target, and every million vertices or 64 MiB of
+  pixels; all uploads of a submission share one transfer buffer, and at most
+  two submissions are in flight. A transfer makes cached textures stale, as
+  in the reference; a stale texture is decoded again and kept when its pixels
+  didn't change, so only real changes create GPU textures (the title screen
+  makes about 180 transfers a frame, nearly all elsewhere in GS memory).
+
+Shaders are HLSL (`port/render/shaders/gs_draw.hlsl`), compiled ahead of time
+to DXIL by `port/render/shaders/compile_shaders.py` with the Windows SDK's
+`dxc.exe`, and checked in as `port/render/gs_gpu_shaders.h`, so building the
+port needs no shader compiler. Rerun the script after editing the HLSL;
+`tests/test_port_shaders.py` fails while the header's recorded source hash is
+stale. DXIL is what SDL_GPU's D3D12 driver takes, enough for Windows x64
+([ADR 0006](adr/0006-windows-x64-first.md)). SPIR-V for the Vulkan driver
+(Linux) needs a DXC built with SPIR-V code generation, such as the Vulkan
+SDK's, plus SDL's descriptor-set layout for HLSL; it waits for the Linux
+target, so a non-Windows build compiles the backend but finds no device.
+
+`test_gs_gpu` draws synthetic scenes (Gouraud and sub-pixel triangles, every
+CLAMP mode, CLUT and bilinear textures, six blend shapes and PABE, depth
+tests, each AFAIL, masks, scissor, fog, FBA, render targets sampled across and
+in place, DATE, the display) through both backends and compares every target
+and the displayed frame. It exits 77 (CTest's skip) without a GPU device, as
+on CI. To compare a dump by eye:
+
+```
+build/port/gsframe title.gs --frame 300 --gpu -o gpu.png --ref ref.png
+```
+
 ## Approximations and known gaps
 
 Each of these is counted in `gsframe`'s output so a dump shows how much it
@@ -133,6 +198,25 @@ leans on them.
 - **PATH1 is translated as given.** A GS dump records what reached the GS,
   which already includes VU1's output, so this prototype does not run any VU1
   microprograms.
+
+The GPU backend shares all of the above, and adds a few of its own (counted
+on `gsframe --gpu`'s `GPU:` line):
+
+- **Alpha above 0x80 saturates in a target**, so a later blend by Ad, DATE
+  and a texture read of the target see 0x80. In a draw it is exact.
+- **Some blends round** where the reference floors: those whose source
+  factor is zero or destination alpha, and those whose source term is under
+  half a level (the floor bias would need a negative colour, which the target
+  clamps). Wrap-around without COLCLAMP clamps. A level of difference is
+  normal.
+- **Bytes of FBMSK only partly masked are written** (`partial masks`).
+- **FBA with a source-alpha blend** stores the unforced alpha (`FBA blends`),
+  and a CT16 target rounds colours before the blend, not after
+  (`CT16 blends`): in both, the output alpha is also the blend factor.
+- **Within one batch**, DATE and a texture read of the target being drawn
+  see the target as it was before the batch, and a batch split into passes
+  draws all fragments of the first pass before the second.
+- **Lines** follow the GPU's rasteriser rule, not the reference's stepping.
 
 ## Title-screen findings
 
@@ -163,14 +247,24 @@ Two things in the game's frame need the replay:
   overlay. That history starts black in the dump, so the glow needs about
   250 frames to converge; at `--frame 2` the sky is purple-grey and dark.
 
-The SDL_GPU backend will start from the same state, so its tests against
-real dumps should replay the same way.
+The SDL_GPU backend starts from the same state, so it replays the same way:
+
+```
+build/port/gsframe title.gs --frame 300 --gpu -o gpu.png --ref ref.png --targets rt/f_
+```
+
+At frame 300 its frame is within 0.83/255 per channel on average of the
+reference's; 0.04% of pixels differ by more than 8 (at most 78, at edges of
+the scene's triangles, where the GPU's rasteriser and the reference's edge
+rule disagree). Every render target, the glow history at 0x1FE included,
+agrees to within 0.4 on average (`--targets` with `--gpu` prints each). Before
+the floor bias the history converged tens of levels brighter and the glow
+washed the frame out (mean difference 36). The run takes about 25 minutes,
+almost all of it in the reference backend; the GPU backend adds about 0.3 s a
+frame, mostly decoding textures again after transfers.
 
 ## Next steps
 
-1. An SDL_GPU backend that draws `gs_batch` with real pipelines, using the
-   `gs_pipe` key as the pipeline cache key and the reference backend as its
-   test oracle. It needs SDL3 and a shader compiler, neither installed yet.
-2. The VU1 side: hand-translate the game's VU1 microprogram overlay sets into C
+1. The VU1 side: hand-translate the game's VU1 microprogram overlay sets into C
    and check their output against the PATH1 packets in a dump, so the port can
    feed the translator from the Game code's own VIF packets instead of a dump.

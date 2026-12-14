@@ -3,15 +3,24 @@
  * reference backend, and writes the displayed frame as a PNG.
  *
  *   gsframe <dump.gs> [-o frame.png] [--frame N] [--screenshot shot.png]
+ *           [--gpu] [--ref ref.png]
  *
  * --frame picks which vsync to stop at (1, the first, by default).
  * --screenshot also writes the PCSX2 screenshot stored in the dump, to
- * compare against. Compressed dumps must be decompressed first (zstd -d).
- * Format and capture steps: docs/render-translator.md.
+ * compare against. --gpu (SDL builds only) also draws through the SDL_GPU
+ * backend: -o is then the GPU's frame, --ref writes the reference backend's,
+ * and the difference between them is printed. Compressed dumps must be
+ * decompressed first (zstd -d). Format and capture steps:
+ * docs/render-translator.md.
  */
 #include "gs_ref.h"
 #include "gs_translate.h"
 #include "gsdump.h"
+#ifdef SOTC_GSFRAME_GPU
+#include "gs_gpu.h"
+
+#include <SDL3/SDL.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,6 +197,97 @@ static void trace_vsync(void *user, const struct gs_display *display, const uint
     tr->inner.vsync(tr->inner.user, display, vram);
 }
 
+#ifdef SOTC_GSFRAME_GPU
+/* --gpu: feeds every callback to the reference backend and the GPU backend. */
+struct tee {
+    struct gs_ref *ref;
+    struct gs_gpu *gpu;
+};
+
+static void tee_draw(void *user, const struct gs_batch *b)
+{
+    struct tee *tee = user;
+    gs_ref_draw(tee->ref, b);
+    gs_gpu_draw(tee->gpu, b);
+}
+
+static void tee_transfer(void *user, const struct gs_transfer *x, const uint8_t *vram)
+{
+    struct tee *tee = user;
+    (void)vram;
+    gs_ref_transfer(tee->ref, x);
+    gs_gpu_transfer(tee->gpu, x);
+}
+
+static void tee_vsync(void *user, const struct gs_display *display, const uint8_t *vram)
+{
+    struct tee *tee = user;
+    (void)vram;
+    gs_ref_display(tee->ref, display->privregs);
+    gs_gpu_display(tee->gpu, display->privregs);
+}
+
+/* Prints how far the GPU's frame is from the reference's. */
+static void compare_frames(const uint8_t *ref, const uint8_t *gpu, int w, int h)
+{
+    uint64_t sum = 0, over8 = 0, over32 = 0;
+    int max = 0;
+    for (size_t p = 0; p < (size_t)w * h; p++) {
+        int worst = 0;
+        for (int c = 0; c < 3; c++) {
+            int d = ref[p * 4 + c] - gpu[p * 4 + c];
+            d = d < 0 ? -d : d;
+            sum += (uint64_t)d;
+            worst = d > worst ? d : worst;
+        }
+        max = worst > max ? worst : max;
+        over8 += worst > 8;
+        over32 += worst > 32;
+    }
+    double n = (double)w * h;
+    printf("GPU vs reference: mean %.3f/255 per channel, max %d; %.3f%% of pixels differ by more than 8, %.3f%% by "
+           "more than 32\n",
+        (double)sum / (n * 3), max, 100.0 * (double)over8 / n, 100.0 * (double)over32 / n);
+}
+#endif
+
+#ifdef SOTC_GSFRAME_GPU
+/* --gpu --targets: how far each GPU render target is from the reference's (alpha compared up to 0x80). */
+static void compare_targets(struct gs_gpu *gpu, const struct gs_ref *ref)
+{
+    for (int i = 0; i < GS_REF_TARGETS; i++) {
+        const struct gs_ref_target *rt = &ref->colour[i];
+        uint8_t *g = NULL;
+        int w = 0, h = 0;
+        if (!rt->used || gs_gpu_read_target(gpu, rt->base, &g, &w, &h, NULL, NULL) != 0 || w != rt->width
+            || h != rt->height) {
+            free(g);
+            continue;
+        }
+        uint64_t rgb = 0, alpha = 0, over8 = 0;
+        for (size_t p = 0; p < (size_t)w * h; p++) {
+            const uint8_t *a = rt->rgba + p * 4, *b = g + p * 4;
+            int worst = 0;
+            for (int c = 0; c < 4; c++) {
+                int av = c == 3 && a[c] > 0x80 ? 0x80 : a[c];
+                int d = av > b[c] ? av - b[c] : b[c] - av;
+                if (c < 3)
+                    rgb += (uint64_t)d;
+                else
+                    alpha += (uint64_t)d;
+                worst = d > worst ? d : worst;
+            }
+            over8 += worst > 8;
+        }
+        double n = (double)w * h;
+        printf("target %03X: GPU vs reference mean %.3f RGB, %.3f alpha; %.3f%% of pixels differ by more than 8\n",
+            (unsigned)rt->base, (double)rgb / (n * 3), (double)alpha / n, 100.0 * (double)over8 / n);
+        free(g);
+    }
+}
+
+#endif
+
 /* Writes each colour target as <prefix><fbp>.png, with alpha forced opaque. */
 static int write_targets(const struct gs_ref *ref, const char *prefix)
 {
@@ -218,14 +318,14 @@ static int write_targets(const struct gs_ref *ref, const char *prefix)
 static void usage(const char *argv0)
 {
     fprintf(stderr, "usage: %s <dump.gs> [-o frame.png] [--frame N] [--screenshot shot.png]\n"
-                    "       [--targets prefix] [--trace]\n", argv0);
+                    "       [--targets prefix] [--trace] [--gpu] [--ref ref.png]\n", argv0);
 }
 
 int main(int argc, char **argv)
 {
-    const char *input = NULL, *output = "frame.png", *shot = NULL, *targets = NULL;
+    const char *input = NULL, *output = "frame.png", *shot = NULL, *targets = NULL, *ref_output = NULL;
     long stop_frame = 1;
-    int trace_on = 0;
+    int trace_on = 0, use_gpu = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
             output = argv[++i];
@@ -237,6 +337,10 @@ int main(int argc, char **argv)
             trace_on = 1;
         else if (strcmp(argv[i], "--targets") == 0 && i + 1 < argc)
             targets = argv[++i];
+        else if (strcmp(argv[i], "--gpu") == 0)
+            use_gpu = 1;
+        else if (strcmp(argv[i], "--ref") == 0 && i + 1 < argc)
+            ref_output = argv[++i];
         else if (!input && argv[i][0] != '-')
             input = argv[i];
         else {
@@ -248,6 +352,12 @@ int main(int argc, char **argv)
         usage(argv[0]);
         return 2;
     }
+#ifndef SOTC_GSFRAME_GPU
+    if (use_gpu || ref_output) {
+        fprintf(stderr, "--gpu and --ref need a build with -DSOTC_PORT_SDL=ON\n");
+        return 2;
+    }
+#endif
 
     size_t size = 0;
     uint8_t *data = read_file(input, &size);
@@ -288,6 +398,29 @@ int main(int argc, char **argv)
     }
     gs_ref_init(&ref, t.vram);
     t.sink = gs_ref_sink(&ref);
+#ifdef SOTC_GSFRAME_GPU
+    SDL_GPUDevice *device = NULL;
+    struct gs_gpu *gpu = NULL;
+    struct tee tee = { &ref, NULL };
+    if (use_gpu) {
+        if (!SDL_Init(SDL_INIT_VIDEO))
+            SDL_ClearError();
+        device = gs_gpu_create_device(0);
+        gpu = device ? gs_gpu_create(device, t.vram) : NULL;
+        if (!gpu) {
+            fprintf(stderr, "no GPU backend: %s\n", SDL_GetError());
+            if (device)
+                SDL_DestroyGPUDevice(device);
+            gs_ref_free(&ref);
+            gs_translator_free(&t);
+            free(data);
+            return 1;
+        }
+        printf("GPU: %s driver\n", SDL_GetGPUDeviceDriver(device));
+        tee.gpu = gpu;
+        t.sink = (struct gs_sink){ &tee, tee_draw, tee_transfer, tee_vsync };
+    }
+#endif
     struct trace trace = { t.sink, 0 };
     if (trace_on)
         t.sink = (struct gs_sink){ &trace, trace_draw, trace_transfer, trace_vsync };
@@ -354,7 +487,37 @@ int main(int argc, char **argv)
         (unsigned long long)dispfb2, (unsigned long long)display2);
 
     int status = 0;
-    if (ref.frame && write_png(output, ref.frame, ref.frame_width, ref.frame_height) == 0)
+#ifdef SOTC_GSFRAME_GPU
+    if (gpu) {
+        const struct gs_gpu_stats *gs = gs_gpu_get_stats(gpu);
+        printf("GPU: %llu passes, %llu snapshots, %llu flushes, %llu textures; approximated: %llu partial masks, %llu FBA blends, "
+               "%llu CT16 blends\n",
+            (unsigned long long)gs->passes, (unsigned long long)gs->snapshots, (unsigned long long)gs->flushes,
+            (unsigned long long)gs->textures,
+            (unsigned long long)gs->approx_fbmsk, (unsigned long long)gs->approx_fba_blend,
+            (unsigned long long)gs->approx_ct16_blend);
+        uint8_t *frame = NULL;
+        int fw = 0, fh = 0;
+        if (gs_gpu_read_frame(gpu, &frame, &fw, &fh) == 0 && write_png(output, frame, fw, fh) == 0) {
+            printf("wrote %s (%dx%d, frame %ld, GPU)\n", output, fw, fh, frames);
+            if (ref.frame && fw == ref.frame_width && fh == ref.frame_height)
+                compare_frames(ref.frame, frame, fw, fh);
+        } else {
+            fprintf(stderr, "%s: cannot write the GPU frame (%s)\n", output,
+                gs_gpu_error(gpu) ? gs_gpu_error(gpu) : "nothing displayed");
+            status = 1;
+        }
+        free(frame);
+        if (gs_gpu_error(gpu))
+            fprintf(stderr, "GPU: %llu errors, first: %s\n", (unsigned long long)gs->errors, gs_gpu_error(gpu));
+        if (targets)
+            compare_targets(gpu, &ref);
+        output = ref_output;
+    }
+#endif
+    if (!output) {
+        /* --gpu without --ref: the reference frame isn't written. */
+    } else if (ref.frame && write_png(output, ref.frame, ref.frame_width, ref.frame_height) == 0)
         printf("wrote %s (%dx%d, frame %ld)\n", output, ref.frame_width, ref.frame_height, frames);
     else {
         fprintf(stderr, "%s: cannot write\n", output);
@@ -372,6 +535,13 @@ int main(int argc, char **argv)
         }
     }
 
+#ifdef SOTC_GSFRAME_GPU
+    gs_gpu_destroy(gpu);
+    if (device)
+        SDL_DestroyGPUDevice(device);
+    if (use_gpu)
+        SDL_Quit();
+#endif
     gs_ref_free(&ref);
     gs_translator_free(&t);
     free(data);

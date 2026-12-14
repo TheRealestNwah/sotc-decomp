@@ -93,6 +93,39 @@ static void add_blend_passes(struct gs_gpu_plan *out, const struct gs_pipe *p, s
     add_pass(out, &s, &f);
 }
 
+static uint32_t bias_code(uint8_t factor)
+{
+    switch (factor) {
+    case GS_GPU_ONE:
+        return GS_GPU_BIAS_ONE;
+    case GS_GPU_SRC_ALPHA:
+        return GS_GPU_BIAS_SRC_ALPHA;
+    case GS_GPU_ONE_MINUS_SRC_ALPHA:
+        return GS_GPU_BIAS_ONE_MINUS_SRC_ALPHA;
+    case GS_GPU_CONSTANT:
+        return GS_GPU_BIAS_CONSTANT;
+    case GS_GPU_ONE_MINUS_CONSTANT:
+        return GS_GPU_BIAS_ONE_MINUS_CONSTANT;
+    default:
+        return GS_GPU_BIAS_NONE;
+    }
+}
+
+/* Sets each blending pass's floor bias (see GS_GPU_BIAS_NONE). */
+static void plan_bias(const struct gs_pipe *p, struct gs_gpu_plan *out)
+{
+    for (int i = 0; i < out->passes; i++) {
+        struct gs_gpu_pass *ps = &out->pass[i];
+        if (!ps->state.blend)
+            continue;
+        uint32_t code = bias_code(ps->state.src);
+        if (code && ps->state.op == GS_BO_REVERSE_SUBTRACT)
+            code |= GS_GPU_BIAS_REVERSE;
+        ps->frag.blend_bias = code;
+        ps->frag.blend_fix = p->blend.fix > 0x80 ? 0x80 : p->blend.fix;
+    }
+}
+
 void gs_gpu_plan(const struct gs_pipe *p, int target_width, int target_height, struct gs_gpu_plan *out)
 {
     memset(out, 0, sizeof(*out));
@@ -175,6 +208,7 @@ void gs_gpu_plan(const struct gs_pipe *p, int target_width, int target_height, s
 
     if (p->atest == GS_CMP_ALWAYS) {
         add_blend_passes(out, p, s, f);
+        plan_bias(p, out);
         return;
     }
     /* Fragments that pass the alpha test draw with the full state. */
@@ -187,6 +221,7 @@ void gs_gpu_plan(const struct gs_pipe *p, int target_width, int target_height, s
     struct gs_gpu_state fail = s;
     switch (p->afail) {
     case 0: /* KEEP */
+        plan_bias(p, out);
         return;
     case 1: /* FB_ONLY */
         fail.depth_write = 0;
@@ -205,6 +240,7 @@ void gs_gpu_plan(const struct gs_pipe *p, int target_width, int target_height, s
     }
     f.select = GS_GPU_SEL_ATEST_FAIL;
     add_blend_passes(out, p, fail, f);
+    plan_bias(p, out);
 }
 
 void gs_gpu_plan_texture(struct gs_gpu_plan *plan, int width, int height, int from_target, unsigned psm)

@@ -104,6 +104,10 @@ if(SOTC_PORT_SDL)
   add_library(sotc_render_gpu STATIC render/gs_gpu.c)
   target_link_libraries(sotc_render_gpu PUBLIC sotc_render SDL3::SDL3)
   target_compile_options(sotc_render_gpu PRIVATE ${SOTC_PORT_WARNINGS})
+
+  # gsframe --gpu draws the dump through the GPU backend too.
+  target_compile_definitions(gsframe PRIVATE SOTC_GSFRAME_GPU)
+  target_link_libraries(gsframe PRIVATE sotc_render_gpu)
 endif()
 
 include(CTest)
@@ -142,6 +146,17 @@ if(BUILD_TESTING)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
+
+  # The GPU backend against the reference backend. Exits 77 (skipped) when
+  # no GPU device can be created, as on CI.
+  if(SOTC_PORT_SDL)
+    add_executable(test_gs_gpu tests/test_gs_gpu.c)
+    target_link_libraries(test_gs_gpu PRIVATE sotc_render_gpu)
+    target_include_directories(test_gs_gpu PRIVATE tests)
+    target_compile_options(test_gs_gpu PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME test_gs_gpu COMMAND test_gs_gpu WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_gs_gpu PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
 
   # Sanitized tests on Windows need the ASan runtime DLL, which sits in
   # Clang's resource directory rather than on PATH. Without it they stop on a

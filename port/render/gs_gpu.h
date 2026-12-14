@@ -13,7 +13,9 @@
  * reference in docs/render-translator.md.
  *
  * Work is recorded per batch and submitted at a vsync, before a transfer that
- * refreshes a render target, or on gs_gpu_flush.
+ * refreshes a render target, or on gs_gpu_flush. A transfer makes cached
+ * textures stale; a stale one is decoded again and reused if its pixels
+ * didn't change, so only real changes create GPU textures.
  */
 #ifndef SOTC_PORT_RENDER_GS_GPU_H
 #define SOTC_PORT_RENDER_GS_GPU_H
@@ -27,7 +29,7 @@
 struct gs_gpu;
 
 struct gs_gpu_stats {
-    uint64_t batches, passes, skipped, flushes;
+    uint64_t batches, passes, skipped, flushes, textures; /* textures: created from GS memory */
     uint64_t rt_textures, rt_overlaps, snapshots, mip_ignored, bad_textures, unsupported_targets, rt_refreshes;
     uint64_t approx_fbmsk, approx_fba_blend, approx_ct16_blend; /* batches; see gs_gpu_map.h */
     uint64_t errors; /* SDL calls that failed (see gs_gpu_error) */

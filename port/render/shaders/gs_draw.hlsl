@@ -57,6 +57,7 @@ cbuffer FragmentUniforms : register(b0, space3)
     uint4 u_region; // minu, maxu, minv, maxv
     uint4 u_func;   // flags, tfx, atest, aref
     uint4 u_misc;   // select, fogcol, texa (ta0 | ta1 << 8 | aem << 16), target kind
+    uint4 u_blend;  // floor bias (GS_GPU_BIAS_* in gs_gpu_map.h), min(FIX, 0x80)
 };
 
 #define F_TME 1u
@@ -193,7 +194,18 @@ float4 ps_main(VSOutput i) : SV_Target0
     if (flags & F_QUANT_A)
         c.a = (c.a & 0x80) != 0 ? 0x80 : 0;
 
-    return float4(float3(c.rgb) / 255.0, float(min(c.a, 0x80)) / 128.0);
+    float a_out = float(min(c.a, 0x80)) / 128.0;
+    float3 rgb = float3(c.rgb);
+    // The GS floors its blend and the GPU's blend unit rounds: move the source
+    // term by just under half a level, through the factor it is multiplied by.
+    uint bias = u_blend.x & 15u;
+    if (bias != 0u) {
+        float k = float(u_blend.y) / 128.0;
+        float fs = bias == 1u ? 1.0 : bias == 2u ? a_out : bias == 3u ? 1.0 - a_out : bias == 4u ? k : 1.0 - k;
+        if (fs > 1.0 / 256.0)
+            rgb += ((u_blend.x & 16u) != 0u ? 0.49 : -0.49) / fs;
+    }
+    return float4(rgb / 255.0, a_out);
 }
 
 // ---- depth load: fills a depth target from GS memory ----
