@@ -41,7 +41,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-/* Parked: 66 diffs with per-file -fno-gcse (was 249), same size. Places a back-stage game object: resolves the GameObject definition and its optional layout through dld references, checks its display flag, takes the layout record (or the saved copy that backStageGobjLoad fills, offset by off), builds the position (+0x30), direction (+0x18, x/z negated) and rotation (Euler +0x24) vectors and a 15-word loadObj request at sp+0x40. Remaining: the flag/v1 test keeps an extra copy of v1 != 0, the _GameObject compare uses other registers, and the tree-id and request stores are scheduled differently. */
+/* Parked: 17 diffs with per-file -fno-gcse -fno-strict-aliasing (66 with -fno-gcse alone, was 249), same size. Places a back-stage game object: resolves the GameObject definition and its optional layout through dld references, checks its display flag, takes the layout record (or the saved copy that backStageGobjLoad fills, offset by off), builds the position (+0x30), direction (+0x18, x/z negated) and rotation (Euler +0x24) vectors and a 15-word loadObj request at sp+0x40. Remaining: the flag/v1 test keeps an extra copy of v1 != 0, the _GameObject compare uses other registers, the first call after the vectors takes its +0x10 argument out of the jal delay slot, and one lh loads into $v0 instead of $a0. */
 #ifdef NONMATCHING
 typedef struct {
     float x, y, z, w;
