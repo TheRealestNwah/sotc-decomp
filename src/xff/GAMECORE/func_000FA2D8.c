@@ -1,10 +1,15 @@
 typedef int s128 __attribute__((mode(TI)));
 
 extern char *getPointDataByAreaIdx();
-extern float RO_001812F0;
+extern const float RO_001812F0;
 
-#ifdef NONMATCHING /* 40 diffs (was 115): 12-argument candidate scorer; prologue and pinned $s0..$fp match. a3 and t2 (the cntB value and the third counter array) live in volatile stack locals at sp+0x20/0x24, stored in the prologue and reloaded at each use as in the Original. Before, gcc gave the plain local for a3 the register of the pinned a2 ($fp), so the old draft stored a2 into both arrays. Remaining: the stack-argument loads in the prologue are ordered differently, the volatile reload of sp+0x24 is hoisted above the cntA store, and v0/v1 temp numbering. */
-static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va, float *best0)
+#ifdef NONMATCHING /* 2 diffs (was 115, then 40) with -fno-strict-aliasing (config/ee_cflags.json): 12-argument candidate scorer;
+   prologue and pinned $s0..$fp match. a3 and t2 (the cntB value and the third counter array) live in volatile stack
+   locals at sp+0x20/0x24, stored in the prologue and reloaded at each use as in the Original. RO_001812F0 is a const
+   read-only static, so its load schedules ahead of the counter stores; the sp+0x20 reloads go through $v1, and the
+   else branch builds the 1 for *flag in $a0 first. Remaining: the prologue loads va (sp+0x90) before the best pointer
+   (sp+0x98) instead of last; reordering the pins does not move it. */
+static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va0, float *best0)
 {
     register char *cam __asm__("$18") = cam0;
     register int a1 __asm__("$20") = a10;
@@ -19,6 +24,7 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
     float e[4] __attribute__((aligned(16)));
     float dot;
     char *pd;
+    char *va = va0;
     volatile int sp20 = a3;
     int *volatile sp24 = cntC;
 
@@ -73,19 +79,20 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
             *flag = 0;
         }
         cntA[*cnt] = a1;
-        cntB[*cnt] = sp20;
+        { register int v __asm__("$3") = sp20; cntB[*cnt] = v; }
         sp24[*cnt] = a2;
         *cnt += 1;
         *flag = 0;
         *best = RO_001812F0;
     } else if (*cnt == 0 || (*flag != 0 && dot < *best)) {
+        { register int one __asm__("$4") = 1;
         *cnt = 0;
         cntA[0] = a1;
-        cntB[*cnt] = sp20;
+        { register int v __asm__("$3") = sp20; cntB[*cnt] = v; }
         sp24[*cnt] = a2;
         *best = dot;
         *cnt += 1;
-        *flag = 1;
+        *flag = one; }
     }
 }
 #endif
