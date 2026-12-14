@@ -1,27 +1,7 @@
+#include "manager/animationdef.h"
+
 extern void *DldSysUndefSymbol;
 extern int strcmp(const char *, const char *);
-typedef struct { const char *name; char rest[112]; } AnimationDefinition;
-typedef union {
-    struct {
-        int f0;
-        int f4;
-        float f8;
-        float fC;
-        char pad10[8];
-        int f18;
-        float f1C;
-        int f20;
-        int f24;
-        float f28;
-        float f2C;
-        char table[1];
-    } s;
-    char alias;
-} AnimationClass;
-typedef struct {
-    int pad;
-    short frames;
-} AnimResource;
 extern void ResetAnimeFrameTableInfo(void *, int, int);
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 
@@ -74,30 +54,6 @@ typedef struct { int type; int ref; unsigned char loop; unsigned char b9; unsign
 typedef struct { int pad0; char *name; char pad8[4]; } Attr;
 
 static void func_0003FF78(void);
-
-static inline char *resourceModule(unsigned int *reference)
-{
-    unsigned int offset = *reference & 0x3FFFF;
-    if (offset)
-        return *(char **)((char *)reference - offset);
-    return 0;
-}
-
-static inline int resourceCount(unsigned int *reference)
-{
-    char *module = resourceModule(reference);
-    if (module && module != DldSysUndefSymbol)
-        return *(int *)(module + 0xC);
-    return 0;
-}
-
-static inline AnimationDefinition *resourceEntries(unsigned int *reference)
-{
-    char *module = resourceModule(reference);
-    if (module && module != DldSysUndefSymbol)
-        return *(AnimationDefinition **)(module + 0x10);
-    return 0;
-}
 
 static inline AnimationDefinition *findDefinition(AnimationDefinition *entry, int count, const char *name)
 {
@@ -297,8 +253,8 @@ char *GetAnimationDefClass(unsigned char *p)
 
 AnimationDefinition *getAnimationDefByName(unsigned int *reference, const char *name)
 {
-    int count = resourceCount(reference);
-    AnimationDefinition *entry = resourceEntries(reference);
+    int count = dldCount((int *)reference);
+    AnimationDefinition *entry = (AnimationDefinition *)dldData((int *)reference);
     return findDefinition(entry, count, name);
 }
 
