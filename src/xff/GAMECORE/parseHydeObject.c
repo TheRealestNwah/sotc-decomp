@@ -1,16 +1,37 @@
-/* Parked: 21 differing words, same size (178 words). Sets the hide flags of layout object id
-   (and, recursively, its linked children) when it is in the handle table tbl: mask 7 sets
-   b4, otherwise bits 0-2 of mask select b5, b7 and b6; the cloth switch follows b4/b7.
-   The mask bit is tested against a separate `one` variable that stays live into case 2 (from
-   the permuter, 31 -> 21). Remaining: tbl and the bit-field shift swap $fp/$s7, findHyde's
-   result lands in $v1 (Original $v0), and the mask 7 cloth test keeps the byte truncation
-   of `a` where the Original tests g & 0x10 directly (plain int/long forms are far worse). */
+/* Parked: 11 differing words, same size (178 words), with -fno-strict-aliasing: the
+   Original reloads the layout's 0x144 word after the hide-flag bit-field store, which gcc
+   2.96 only does when the two may alias (strict aliasing scores 113). Sets the hide flags
+   of layout object id (and, recursively, its linked children) when it is in the handle
+   table tbl: mask 7 sets b4, otherwise bits 0-2 of mask select b5, b7 and b6; the cloth
+   switch follows b4/b7. Remaining: findHyde's result lands in $v1 where the Original has
+   $v0 (0xD4-0xE8), and the mask 7 cloth block (0x124-0x144) where the Original keeps an
+   unthreaded beql + b CALL without the char truncation. */
 #ifdef NONMATCHING
+/* best_11: 11 differing words with -O2 -G0 -fno-strict-aliasing (113 without the flag). 178 words. */
 extern int *DldSysUndefSymbol;
 extern char *GetLayoutClass(int);
 extern void *GetTwoWayLinkNext(void *);
 extern int GetTwoWayLinkData(void *);
 extern void SetClothAccessSwitch_SystemSetting(int, int);
+
+typedef struct {
+    unsigned long pad : 4;
+    unsigned long b4 : 1;
+    unsigned long b5 : 1;
+    unsigned long b6 : 1;
+    unsigned long b7 : 1;
+} HydeFlags;
+
+typedef struct { char pad[0x260]; union { HydeFlags f; unsigned long w; } u; } Model;
+typedef struct {
+    char pad[0x10C];
+    char link[0x38];
+    Model *model;
+    char pad148[0x30];
+    int cloth;
+    char pad17C[4];
+    int hasCloth;
+} Layout;
 
 static inline char *dldResolve(unsigned int *h)
 {
@@ -33,63 +54,49 @@ static inline int findHyde(int id, unsigned int *tbl, int n)
     return 0;
 }
 
-typedef struct {
-    unsigned long pad : 4;
-    unsigned long b4 : 1;
-    unsigned long b5 : 1;
-    unsigned long b6 : 1;
-    unsigned long b7 : 1;
-} HydeFlags;
-#define HF(lay) ((HydeFlags *)(*(char **)((lay) + 0x144) + 0x260))
-
 void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask)
 {
-    char *lay = GetLayoutClass(id);
+    Layout *lay = (Layout *)GetLayoutClass(id);
     int i;
-    unsigned int one;
 
     if (lay == 0)
         return;
-    if (findHyde(id, tbl, n) && *(char **)(lay + 0x144) != 0) {
+    if (findHyde(id, tbl, n) && lay->model != 0) {
         if (mask == 7) {
-            HF(lay)->b4 = on;
-            __asm__ __volatile__("" ::: "memory");
-            if (*(int *)(lay + 0x180) != 0) {
-                unsigned long g = *(unsigned long *)(*(char **)(lay + 0x144) + 0x260);
+            lay->model->u.f.b4 = on;
+            if (lay->hasCloth != 0) {
+                unsigned long g = lay->model->u.w;
                 char a = g & 0x10;
-                if (a || !(g & 0x80))
-                    SetClothAccessSwitch_SystemSetting(*(int *)(lay + 0x178), on == 0);
+                if (a)
+                    SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
+                else if (!(g & 0x80))
+                    SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
             }
         } else {
             for (i = 0; i < 3; i++) {
-                if ((mask >> i) & (one = 1)) {
+                if ((mask >> i) & 1) {
                     switch (i) {
                     case 0:
-                        HF(lay)->b5 = on;
+                        lay->model->u.f.b5 = on;
                         break;
                     case 1:
-                        HF(lay)->b7 = on;
-                        __asm__ __volatile__("" ::: "memory");
-                        if (*(int *)(lay + 0x180) != 0) {
-                            unsigned long g = *(unsigned long *)(*(char **)(lay + 0x144) + 0x260);
-                            if (g & 0x80)
-                                SetClothAccessSwitch_SystemSetting(*(int *)(lay + 0x178), on == 0);
-                            else if (!(g & 0x10))
-                                SetClothAccessSwitch_SystemSetting(*(int *)(lay + 0x178), on == 0);
+                        lay->model->u.f.b7 = on;
+                        if (lay->hasCloth != 0) {
+                            if (lay->model->u.w & 0x80)
+                                SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
+                            else if (!(lay->model->u.w & 0x10))
+                                SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
                         }
                         break;
                     case 2:
-                        HF(lay)->b6 = on;
-                        if (one) {
-                        }
+                        lay->model->u.f.b6 = on;
                         break;
                     }
                 }
             }
         }
     }
-next:
-    for (lay = GetTwoWayLinkNext(lay + 0x10C); lay != 0; lay = GetTwoWayLinkNext(lay))
+    for (lay = GetTwoWayLinkNext(lay->link); lay != 0; lay = GetTwoWayLinkNext(lay))
         parseHydeObject(GetTwoWayLinkData(lay), tbl, n, on, mask);
 }
 #endif
