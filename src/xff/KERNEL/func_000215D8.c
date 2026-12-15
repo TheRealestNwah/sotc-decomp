@@ -61,8 +61,7 @@ typedef struct {
 
 extern SqPlayer B_000C5C18[];
 
-/* Parked: 6 diffs: loop counter vs constant 1 register swap ($v1/$a1); pins, sweep and a 30-minute permuter run found nothing better */
-#ifdef NONMATCHING
+/* The loop counts up so loop.c reverses the counter itself, after the hoisted constants. */
 static void func_000215D8(int n)
 {
     SqPlayer *p = &B_000C5C18[n];
@@ -81,13 +80,13 @@ static void func_000215D8(int n)
     p->unk10 = 0;
     p->unk2AC = 1;
     p->unk64 = -0x80;
-    p->unk38 = 0x7F;
     p->unk14 = 2;
+    p->unk38 = 0x7F;
     p->unk3C = 0x40;
     p->unk0 = -1;
     p->unk44 = 0x1000;
     c = p->ch;
-    for (i = 15; i >= 0; i--) {
+    for (i = 0; i < 16; i++) {
         c->owner = n;
         c->unk4 = 0;
         c->unk8 = 0xFF;
@@ -120,6 +119,3 @@ static void func_000215D8(int n)
         c++;
     }
 }
-#else
-extern void func_000215D8(int n);
-#endif
