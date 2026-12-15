@@ -1,4 +1,4 @@
-/* Parked at 12 diffs: x0 and pb.v.y swap $f4/$f5 in the loop, and the inlined water-surface
+/* Parked at 6 diffs (was 12; the water check in hitwater now returns 1 from each matching branch and 0 at the end, replacing the ternary and the pinned ok). Remaining: $f1/$f2 swapped in the pt subtraction after lerp. Earlier notes, at 12: x0 and pb.v.y swap $f4/$f5 in the loop, and the inlined water-surface
    check compares table[id] with a bnel shape where the Original uses beq (ok pinned to $a2).
    bary must be an 8-byte aligned struct, otherwise gcc pads it to 16 bytes and the frame grows. */
 #ifdef NONMATCHING
@@ -141,18 +141,19 @@ static inline void lerp(float *dst, float *a, float *b, float r)
 /* Finds the water surface triangle the segment a..b crosses and stores the crossing point in *out. */
 static inline int hitwater(char *res, Vec4 *pend, Vec4 *p, void *obj, WaterJudge *judge, WaterTri *tri)
 {
-    register int ok asm("$6");
     pend->q = p->q;
     pend->v.y += -1000.0f;
     if (ClipCollisionDirectCallBackOneObj(res, p, pend, obj, 0, 0, func_000AE020, 0)) {
         int id = func_000AE060(GetGeometryPointerCollisionDB(res));
-        if (judge->kind < 4 ? id != tri->ids[0] : judge->table[id] != tri->ids[1])
-            ok = 0;
-        else
-            ok = 1;
-    } else
-        ok = 0;
-    return ok;
+        if (judge->kind < 4) {
+            if (id == tri->ids[0])
+                return 1;
+        } else {
+            if (judge->table[id] == tri->ids[1])
+                return 1;
+        }
+    }
+    return 0;
 }
 
 static int func_0009C508(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
