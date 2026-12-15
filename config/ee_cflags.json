@@ -127,7 +127,6 @@
   "src/xff/MANAGER/SlideCollisionFinder4D.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/SpriteMenuSetLayerPriorityAllLayer.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/T_000DBFC0.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/_adpcmOpenReq.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/animationdef.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/bossDeathEffectEnd.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/camera_lws.c": ["-fno-strict-aliasing"],
@@ -191,6 +190,7 @@
   "src/xff/MANAGER/spriteInitObject.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/texTransResolve.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/vram.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/window.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/windowAddControl.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/windowDraw.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/windowSetMouseStatus.c": ["-fno-strict-aliasing"]
