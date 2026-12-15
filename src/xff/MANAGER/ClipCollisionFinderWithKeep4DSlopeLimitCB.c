@@ -1,16 +1,17 @@
-/* 2 diffs: the Original copies the start vector with lq/sq through $v1 (lq $v1, 0($s4); sq $v1, 0x70($sp)) where ours uses $v0; everything else matches. The permuter found nothing better in ~2700 iterations. */
+/* Declaring func_0009D8F8 with a return value (int, as the other callers
+ * declare it) moves the start-vector lq/sq copy into $v1, as in the
+ * Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
 typedef struct { Vec4 position; Vec4 auxiliary; FinderEntry geometry; } KeepResult;
 typedef struct { Vec4 geometry[4]; Vec4 position; } CollisionPoint;
 
-extern void func_0009D8F8(void *, void *, void *, int);
+extern int func_0009D8F8(void *, void *, void *, int);
 extern int func_000A2B30(void *, void *, void *, void *, void *, float, void *);
 extern int func_000A0DE8(void *, void *, void *, void *, void *, float);
 extern int func_000A1580(void *, void *, void *, void *, void *, float);
 
-#ifdef NONMATCHING
 static inline int clip_finder_entry(void *aux, void *e, void *start, void *pos, void *entry, float slope)
 {
     return func_000A0DE8(aux, e, start, pos, entry, slope);
@@ -111,4 +112,3 @@ int ClipCollisionFinderWithKeep4DSlopeLimitCB(KeepResult *out, Vec4 *start, Vec4
     }
     return ret;
 }
-#endif
