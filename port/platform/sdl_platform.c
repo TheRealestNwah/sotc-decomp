@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <stdlib.h>
+#include <string.h>
 
 struct Platform {
     SDL_Window *window;
@@ -136,4 +137,25 @@ void platform_run(Platform *platform, int (*frame)(void *user, const Ps2PadState
         else if (now - next > 4 * PLATFORM_FRAME_NS)
             next = now; /* fell far behind (a breakpoint, a drag): don't race */
     }
+}
+
+int platform_save_root(char *path, size_t size)
+{
+    char *pref = SDL_GetPrefPath("", "sotc");
+    size_t n;
+
+    if (!pref)
+        return -1;
+    n = strlen(pref);
+    while (n > 1 && (pref[n - 1] == '/' || pref[n - 1] == '\\'))
+        n--;
+    if (n >= size) {
+        SDL_free(pref);
+        SDL_SetError("save root path too long");
+        return -1;
+    }
+    memcpy(path, pref, n);
+    path[n] = 0;
+    SDL_free(pref);
+    return 0;
 }

@@ -586,7 +586,8 @@ still uncollected fails with `0x81010010` (`EBUSY`), and errors carry the
 prefix `0x8101`. The port keeps that structure (`sdk_mc2.c`):
 
 - **Cards are folders** under a save root the host sets
-  (`sdk_mc2_set_root`): `memcard0` for port 2, `memcard1` for port 3. Each
+  (`sdk_mc2_set_root`; with SDL, `platform_save_root` gives the platform's
+  per-user data folder, `%APPDATA%\sotc` on Windows): `memcard0` for port 2, `memcard1` for port 3. Each
   card directory is a host folder and each file is byte-identical to the
   card's. A card folder that doesn't exist yet reads as a blank formatted
   card; it is created by the first write. An unformatted card is a
