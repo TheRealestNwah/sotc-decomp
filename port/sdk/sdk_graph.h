@@ -110,6 +110,8 @@ void sdk_gs_init(struct gs_translator *translator);
 /* Ends a field: hands the frame to the translator and wakes sceGsSyncV. In
  * interlaced modes the field alternates; otherwise it stays 0. */
 void sdk_gs_vsync(void);
+/* The translator sdk_gs_init attached, or NULL. */
+struct gs_translator *sdk_gs_translator(void);
 /* The privileged registers (GS_PRIV_SIZE bytes). */
 const uint8_t *sdk_gs_privregs(void);
 /* Number of vsyncs since sdk_gs_init. */
