@@ -1,12 +1,154 @@
+typedef unsigned int u128 __attribute__((mode(TI)));
+typedef unsigned long u64;
+typedef union {
+    u128 q;
+    int w[4];
+} Q;
 typedef struct {
     int sp, base, a, start, end, size, x18, x1C;
+} Env8;
+typedef struct {
+    int sp, base, a, start, end, size, alloc;
+} Env7;
+typedef struct {
+    int sp, base, a, start, end, size;
+} Env6;
+typedef struct {
+    int d0;
+    int d4;
+    char pad8[4];
+    int dC;
+    int d10;
+    int d14;
+    char pad18[8];
 } SubWork;
 
-extern unsigned char *D_00040FA0;
+extern void *D_00040FA0;
 extern int B_000C28F8;
 extern int B_000C28FC;
 extern int B_000C2900;
+extern int B_000C2904;
 extern int B_000C2908;
+extern char rootPtn[];
+extern char subThreadGroup[];
+extern int iosMallocAlign(int, int, int);
+extern void iosFree(int);
+extern int isysSearchModuleFuncNameByAddr(char *, char *, int);
+extern int isysAddGroupWithLinkParam(void *, void *, int, int);
+extern unsigned char *_isysCreateObj(void *heap, int type, int a, int size, void *del, int b);
+extern void isysSleepSubThread();
+int isysWakeupSubThread(unsigned char *o);
+void isysDeleteSubThread(unsigned char *o);
+void *isysGetThisSubThread(void);
+
+/* The quadword stores go through a union so the Original's reload of e->end happens,
+   with each value widened through a u64 first; sp is pinned to $a2 because sched1
+   otherwise moves the 64-bit extension of arg above the e->end load. */
+int isysStartSubThread(unsigned char *o, unsigned int arg) {
+    Env8 *e;
+    register int sp asm("$6");
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env8 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    sp = e->end;
+    e->end = sp - 0x2C0;
+    {
+        u64 t = arg;
+        ((Q *)(sp - 0x200))->q = t;
+    }
+    {
+        u64 t = (unsigned int)e->base;
+        ((Q *)(e->end + 0x270))->q = t;
+    }
+    e->x1C = 0;
+    return isysWakeupSubThread(o);
+}
+
+void isysDeleteSubThread(unsigned char *o) {
+    Env7 *e;
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env7 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    if (e->alloc != 0)
+        iosFree(e->start);
+}
+
+void isysDumpSubThreadStatus(unsigned char *o) {
+    Env6 *e;
+    char *moduleName;
+    char *functionName;
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env6 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    moduleName = (char *)iosMallocAlign((int)rootPtn, 0x100, 4);
+    functionName = (char *)iosMallocAlign((int)rootPtn, 0x100, 4);
+    isysSearchModuleFuncNameByAddr(moduleName, functionName, e->sp);
+    iosFree((int)functionName);
+    iosFree((int)moduleName);
+}
 
 /* The context switch (register save/restore, isysSleepSubThread,
  * SubThreadTerminateRestorePoint) is one inline asm block; old ee-as rejects ABI register
@@ -497,4 +639,151 @@ int isysWakeupSubThread(unsigned char *o) {
         w[7] = *q2900;
         return w[7];
     }
+}
+
+void *isysGetThisSubThread(void) { return D_00040FA0; }
+
+int isysInitSubThreadObj(unsigned char *o, int func, int arg, int size) {
+    Env7 *e;
+    int mem;
+
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env7 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    mem = iosMallocAlign(*(int *)o, size, 16);
+    e->start = mem;
+    if (mem == 0)
+        return -1;
+    e->alloc = 1;
+    e->size = size;
+    e->sp = func;
+    e->base = func;
+    e->end = mem + size;
+    isysAddGroupWithLinkParam(o, subThreadGroup, 0, 0);
+    return 0;
+}
+
+static inline int init_env(unsigned char *o, Env7 *e, int stack, int size) {
+    int p = iosMallocAlign(*(int *)o, size, 16);
+    e->start = p;
+    if (p == 0) {
+        return -1;
+    }
+    e->alloc = 1;
+    e->size = size;
+    e->sp = stack;
+    e->base = stack;
+    e->end = p + size;
+    isysAddGroupWithLinkParam(o, subThreadGroup, 0, 0);
+    return 0;
+}
+
+unsigned char *isysCreateSubThreadS(int stack, void *heap, int size) {
+    unsigned char *o = _isysCreateObj(heap, 3, 0x40, size + 0x10, isysDeleteSubThread, 4);
+    Env7 *e;
+    int err;
+    if (o == 0) {
+        return 0;
+    }
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env7 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    err = init_env(o, e, stack, size);
+    return err ? 0 : o;
+}
+
+void isysSleepSubThreadM(int arg0) {
+    int var_s0;
+
+    if (arg0 > 0) {
+        var_s0 = arg0;
+        do {
+            var_s0 -= 1;
+            isysSleepSubThread();
+        } while (var_s0 != 0);
+    }
+}
+
+void isysJumpSubThread(void *fn, int arg) {
+    char *th = isysGetThisSubThread();
+    SubWork *w;
+
+    switch (*(unsigned char *)(th + 8)) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        w = (SubWork *)(th + 0x20);
+        break;
+    default:
+        w = 0;
+        break;
+    }
+    w->d4 = (int)fn;
+    w->d0 = (int)fn;
+    w->d10 = w->dC + w->d14;
+    B_000C2904 = arg;
+    B_000C28FC = w->d10;
+    B_000C2908 = w->d4;
+    __asm__ __volatile__(".set noreorder\n"
+                         "lui $2, %hi(B_000C28FC)\n"
+                         "nop\n"
+                         "addiu $2, $2, %lo(B_000C28FC)\n"
+                         "nop\n"
+                         "lw $29, 0($2)\n"
+                         "lui $2, %hi(B_000C2904)\n"
+                         "nop\n"
+                         "addiu $2, $2, %lo(B_000C2904)\n"
+                         "nop\n"
+                         "lw $4, 0($2)\n"
+                         "j isysWakeupSubThread+0x3CC\n"
+                         "nop\n"
+                         ".set reorder\n");
 }
