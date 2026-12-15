@@ -1,5 +1,7 @@
-#ifdef NONMATCHING
-/* Parked: 11 words differ with -fno-strict-aliasing (15 without) (the owner pointer lands at sp+0x20 and pos at sp+0; the Original has them the other way round, plus scheduling) */
+/* func_000D0D78 (needs -fno-strict-aliasing, set for this file in
+ * config/ee_cflags.json). The owner pointer is a `char *volatile` local, which
+ * puts it at sp+0 like the Original; pad[4] is declared before pos, and the
+ * get-cursor call takes pos through an asm-opaque float * copy. */
 typedef struct { long a; long b; } R16;
 typedef struct Node {
     void **win;
@@ -40,15 +42,14 @@ extern void windowCloseRequest(void *);
 extern void windowCursorBlink(void *, void *);
 extern void windowGetCursorPosOnWindow(int, float *);
 extern void windowSetCursorPosOnWindow(int, float *);
-void func_000D0D78(Win *w)
+static void func_000D0D78(Win *w)
 {
-    char *o = w->owner;
-    char **po = &o;
+    char *volatile o = w->owner;
     Item *it = w->item;
     Node *n;
     Node *p;
-    float pos[2];
     float pad[4];
+    float pos[2];
 
     n = *(Node **)(o + 0x3E0);
     if (it->onSelect != 0)
@@ -67,7 +68,7 @@ void func_000D0D78(Win *w)
         if (it->onDecide != 0)
             it->onDecide(o, w, it, w->flags);
         if (it->submenu != 0) {
-            windowGetCursorPosOnWindow(*(int *)(o + 0x94), pos);
+            { float *pp = pos; __asm__("" : "+r"(pp)); windowGetCursorPosOnWindow(*(int *)(o + 0x94), pp); }
             pos[0] += 56.0f;
             pos[1] += 32.0f;
             windowSetCursorPosOnWindow(*(int *)(o + 0x94), pos);
@@ -77,7 +78,6 @@ void func_000D0D78(Win *w)
                 windowCloseRequest(p->win[1]);
         }
     } else if (w->flags & 0x40040) {
-        windowCloseRequest(*po);
+        windowCloseRequest(o);
     }
 }
-#endif

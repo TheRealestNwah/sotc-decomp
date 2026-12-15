@@ -1,9 +1,10 @@
 /* Parked draft: debug overlay for collision edges. Each entry is {object, packed reference,
    edge index, pad}; the first loop draws each object's collision, the second draws every edge
    as a line between two corner points of the referenced collision shape (same body as
-   DebugDispCollisionDBEdge). 11 diffs: in the first loop's func_000A6240 call the Original
-   copies e into $a0 before loading 1.0f. The empty asm after the first loop gives its bnez
-   (12 -> 11). */
+   DebugDispCollisionDBEdge). 3 diffs (was 11): the first loop's body is an inline dispDB
+   shaped like DebugDispCollisionDB, with the siblings' prototype for func_000A6240 and a
+   plain for loop. Remaining: a0 = 1 is scheduled before the -1.0f lui in the loop's
+   trianglePolyColor call. */
 #ifdef NONMATCHING
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
@@ -53,7 +54,14 @@ static inline void planeVertices(int *out, CollisionRuntime *runtime, CollisionR
 
 extern void triangleDispSetup(void);
 extern void trianglePolyColor(int, float, float, float, float);
-extern void func_000A6240(CollisionReference *, int, int, float, float, float, float, float, float, float);
+extern void func_000A6240(void *, int, float, float, float, float, float, float, int, float);
+
+static inline void dispDB(void *db, int flags)
+{
+    triangleDispSetup();
+    trianglePolyColor(1, -1.0f, -1.0f, -1.0f, -1.0f);
+    func_000A6240(db, flags, 0.6f, 0.8f, 1.0f, 1.0f, 0.7f, 0.5f, -1, 0.2f);
+}
 
 void DebugDispCollisionEdge(CollisionReference *entries, int count)
 {
@@ -74,19 +82,10 @@ void DebugDispCollisionEdge(CollisionReference *entries, int count)
         CollisionReference *e = entries;
         register int n asm("$19") = count;
 
-        /* Entering the loop through a label keeps loop.c from hoisting the float constants. */
-        goto top;
-        do {
-            e++;
-        top:
-            n--;
-            if (e->object != 0) {
-                triangleDispSetup();
-                trianglePolyColor(1, -1.0f, -1.0f, -1.0f, -1.0f);
-                __asm__ __volatile__("");
-                func_000A6240(e, 0, -1, 0.6f, 0.8f, 1.0f, 1.0f, 0.7f, 0.5f, 0.2f);
-            }
-        } while (n != 0);
+        for (; n != 0; n--, e++) {
+            if (e->object != 0)
+                dispDB(e, 0);
+        }
         __asm__ volatile("");
     }
     glLoadMatrixf(UnitMatrix);

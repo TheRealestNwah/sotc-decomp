@@ -1,8 +1,9 @@
-#ifdef NONMATCHING /* 10 diffs: v0/v1 swap copying the FlareBuffer rodata, and the store order of r.w/r.h */
+/* Parked: 2 diffs (was 10). Declaring gsRegBegin as returning unsigned long * (as the matched callers do) fixes the v0/v1 swap copying the FlareBuffer rodata. Remaining: the r.w/r.h store order, which trades off against their registers. */
+#ifdef NONMATCHING
 typedef unsigned long u64;
 
 extern void gsReg(int, u64);
-extern void gsRegBegin(void);
+extern unsigned long *gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void iosDlPopLayer(void);
 extern void iosDlPushLayer(int);
