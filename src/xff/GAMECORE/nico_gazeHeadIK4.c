@@ -1,10 +1,11 @@
-/* Parked: 132 differing words, same size (1571 words). Head gaze IK: checks every node of
+/* Parked: 72 differing words, same size (1571 words). Head gaze IK: checks every node of
    the chain, builds the gaze target rotation per mode, walks the node chain limiting each
    joint (adjustQuaternionYXZForLimit2) and slerps toward the result with the interpolation
-   ratio and frame time. Offsets 0x0-0x77C match. Remaining: the &u pointer and the vF0 pointer
-   swapped between $s4 and $s2 (about 60 words; global-alloc ranks &u first by reference count,
-   32 against 30), reload-register rotations at 0x1008, 0x1274, 0x14C0-0x1600, the slerp
-   argument copies at 0x1240, and the f70 clamp and slerp at 0x165C-0x1738. */
+   ratio and frame time. The $s2/$s4/$s5 assignment of &u, the vF0 pointer and &g->q10 follows
+   global-alloc's reference counts, tuned through matInverse1 and quatMulIn. Remaining: v0/v1
+   swaps at 0xB14 and 0xB7C, the gcGlobalVar addiu and info reload at 0x1008 and 0x10CC, the
+   two flag-block slerps' argument copies (0x1244-0x13B4), reload rotations at 0x14C0-0x1604,
+   and the f70 clamp and slerp (0x165C-0x1738). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -180,6 +181,24 @@ static inline void quatMul(void *d, void *a, void *b)
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
+static inline void quatMulIn(void *d, void *b)
+{
+    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
+                         "lqc2 vf12, 0x0(%1)\n"
+                         "vmul.xyzw vf13, vf11, vf12\n"
+                         "vaddy.x vf13, vf13, vf13y\n"
+                         "vaddz.x vf13, vf13, vf13z\n"
+                         "vsubx.w vf13, vf13, vf13x\n"
+                         "vmulw.xyz vf14, vf12, vf11w\n"
+                         "vmulw.xyz vf15, vf11, vf12w\n"
+                         "vopmula.xyz ACC, vf12, vf11\n"
+                         "vopmsub.xyz vf16, vf11, vf12\n"
+                         "vadd.xyz vf13, vf14, vf15\n"
+                         "vadd.xyz vf13, vf13, vf16\n"
+                         "sqc2 vf13, 0x0(%0)\n"
+                         : : "r"(d), "r"(b) : "memory");
+}
+
 static inline void normalize4(void *v)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
@@ -259,6 +278,22 @@ static inline void normalizeXYZ(void *out, void *in)
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(in) : "memory");
+}
+
+static inline float dot4p(void *a, void *b)
+{
+    float r;
+    register int ri __asm__("$2");
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+                         "lqc2 vf15, 0x0(%2)\n"
+                         "vmul.xyzw vf15, vf14, vf15\n"
+                         "vaddy.x vf15, vf15, vf15y\n"
+                         "vaddz.x vf15, vf15, vf15z\n"
+                         "vaddw.x vf15, vf15, vf15w\n"
+                         "qmfc2.ni %0, vf15\n"
+                         : "=r"(ri) : "r"(a), "r"(b));
+    __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
+    return r;
 }
 
 static inline float dot4(void *a, void *b)
@@ -460,6 +495,40 @@ static inline void matInverse(Mat *dst, Mat *src)
                          "sqc2 vf26, 0x20(%0)\n"
                          "sqc2 vf29, 0x30(%0)\n"
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+}
+
+static inline void matInverse1(Mat *dst)
+{
+    __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
+                         "vsubw.x vf25, vf0, vf0w\n"
+                         "vmulx.xyz vf28, vf24, vf25x\n"
+                         "vsub.w vf28, vf28, vf28\n"
+                         "lq $8, 0x0(%0)\n"
+                         "lq $9, 0x10(%0)\n"
+                         "lq $10, 0x20(%0)\n"
+                         "qmfc2.ni $11, vf0\n"
+                         "pextlw $12, $9, $8\n"
+                         "pextuw $13, $9, $8\n"
+                         "pextlw $14, $11, $10\n"
+                         "pextuw $15, $11, $10\n"
+                         "pcpyld $8, $14, $12\n"
+                         "pcpyud $9, $12, $14\n"
+                         "pcpyld $10, $15, $13\n"
+                         "pcpyud $11, $13, $15\n"
+                         "qmtc2.ni $8, vf24\n"
+                         "qmtc2.ni $9, vf25\n"
+                         "qmtc2.ni $10, vf26\n"
+                         "vmulax.xyzw ACC, vf24, vf28x\n"
+                         "vmadday.xyzw ACC, vf25, vf28y\n"
+                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
+                         "vmaddw.xyzw vf29, vf0, vf28w\n"
+                         "vsub.w vf29, vf29, vf29\n"
+                         "vadd.w vf29, vf29, vf0\n"
+                         "sqc2 vf24, 0x0(%0)\n"
+                         "sqc2 vf25, 0x10(%0)\n"
+                         "sqc2 vf26, 0x20(%0)\n"
+                         "sqc2 vf29, 0x30(%0)\n"
+                         : : "r"(dst) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
 static inline void matApply(void *out, Mat *m, void *v)
@@ -733,17 +802,20 @@ void nico_gazeHeadIK4(GazeIK *w)
     quatZAxis(vE0, q40);
     GetQuaternionByAxisDirZYExact(q40, vE0, up);
     {
-        Mat *um = &u.m;
+        Mat *um;
+        char *l = lay;
+        __asm__ __volatile__("" : "+r"(l));
+        um = &u.m;
         __asm__ __volatile__("" : : "r"(um));
-        quatToMat3(um, *(Vec4 **)(lay + 0x13C));
+        quatToMat3(um, *(Vec4 **)(l + 0x13C));
+        setIdentityNC(&um->r[3]);
     }
-    setIdentityNC(&u.m.r[3]);
-    matInverse(&u.m, &u.m);
+    matInverse1(&u.m);
     matApply(vF0, &u.m, up);
     {
         float z;
         upright = 1;
-        __asm__("mtc1 $0, %0" : "=f"(z));
+        __asm__("mtc1 $0, %0" : "=f"(z) : "r"(upright));
         if (!(z <= vF0[1]))
             upright = 0;
     }
@@ -812,17 +884,17 @@ void nico_gazeHeadIK4(GazeIK *w)
         c = iosGetCosf(info[2] * D2R);
         DivQuaternion(vF0, q20, &g->q10);
         normalize4(vF0);
-        SetQuaternionByAxisRotateVExact(vF0, vF0, adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f));
+        ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)(vF0, adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f), vF0);
         normalize4(vF0);
         d = dot4(&IdentityQuaternion, vF0);
         if (d < c || g->moving != 0) {
             calcMoveQuaternion(&u.m.r[0], &IdentityQuaternion, &g->q20, info[0]);
             normalize4(&u.m.r[0]);
-            if (dot4(&u.m.r[0], vF0) >= 0.9993908f) {
+            if (dot4p(&u.m.r[0], vF0) >= 0.9993908f) {
                 setIdentity(vF0);
                 g->moving = 0;
             } else {
-                if (dot4(&IdentityQuaternion, &u.m.r[0]) < dot4(&IdentityQuaternion, vF0)) {
+                if (dot4p(&IdentityQuaternion, vF0) > dot4p(&IdentityQuaternion, &u.m.r[0])) {
                     setIdentity(vF0);
                 } else if (d < iosGetCosf(info[1] * D2R * chkTime2Int * 2.0f)) {
                     GetAdjustQuaternion(vF0, vF0, info[1] * D2R);
@@ -838,7 +910,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         slerpZ(&g->q20, &g->q20, rate, vF0, &u.m.r[0]);
         normalize4(&g->q20);
         slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b);
-        quatMul(&g->q10, &g->q10, &u.m.r[0]);
+        quatMulIn(&g->q10, &u.m.r[0]);
         normalize4(&g->q10);
         DivQuaternion(&g->q80, &g->q10, q50);
         normalize4(&g->q80);
