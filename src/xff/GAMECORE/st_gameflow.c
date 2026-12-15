@@ -1,12 +1,12 @@
-/* Parked: 1028 of 1516 words differ (same with -fno-strict-aliasing), same
- * length. The game's top-level flow script (boot, language select, memory
- * card check, the in-game loop and the game over / ending / time attack
- * transitions). The time attack / replay next phase dispatches through a
- * switch (the Original tests 1 and 4 before either body), and the boot
- * branch runs scrRun before sheetMgrSpecialFsStart. Remaining: the Original
- * keeps each sheet-manager font-set address in a saved register across the
- * scrRun before the call (an inline helper taking the address shapes it,
- * but scores worse so far), and register allocation throughout. */
+/* Parked: 2 of 1516 words differ, same length. The game's top-level flow script (boot,
+ * language select, memory card check, the in-game loop and the game over / ending / time
+ * attack transitions). The file's gameflowSheetMgr* helpers are inlined here (static inline
+ * gfSplFsStart/gfSplFsEnd/gfAllReqWait), which keeps each address in a saved register across
+ * scrRun; rootStarted = 1 after the gcCreateScriptObj call sets the reload-register rotation
+ * for the rest of the function; case 1 repeats the reload tail so cross-jumping leaves the
+ * Original's lui in both predecessors. Remaining (0x730-0x73C): `if (loaded && !saved)` is
+ * predicted taken (REG_BR_PROB 6001), so reorg emits bnel with the a0 move in the jal slot;
+ * the Original has bnez with the move in the branch slot and a nop after the jal. */
 #ifdef NONMATCHING
 typedef struct {
     char pad0[0x178];
@@ -159,8 +159,8 @@ extern void _gameFlagCls(int);
 extern void _gameFlagSet(int);
 extern void *SCRGetFirstObj(void *);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
-extern void fadeIn(int, int, float);
-extern void fadeOut(int, int, float);
+extern void fadeIn(float, int, int);
+extern void fadeOut(float, int, int);
 extern void PlayerSprStatusBegin(void);
 extern void PlayerSprStatusEnd(void);
 extern void LoadWaitCancel(int);
@@ -206,7 +206,7 @@ extern int getGameClearCnt(void);
 extern void setGmaeClearCnt(int);
 extern void setClearGameHotStartFlag(int);
 extern void bootMemoryCardSaveScript(int);
-extern void DisplayCaptionTableBlockWithDlLayer(char *, int, int, int, int *);
+extern int DisplayCaptionTableBlockWithDlLayer(char *, int, int, int, int *);
 extern int spriteMenuCheckSelectPushPad(void);
 extern void st_jumphokoraflow(int);
 extern void st_activedemoflow(int);
@@ -229,16 +229,44 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
+
+static inline void gfSplFsStart(char *a)
+{
+    int st;
+    scrRun();
+    sheetMgrSpecialFsStart(a, 1, &st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
+static inline void gfSplFsEnd(char *a)
+{
+    int st;
+    scrRun();
+    sheetMgrSpecialFsEnd(a, &st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
+static inline void gfAllReqWait(void)
+{
+    int st;
+    scrRun();
+    sheetMgrAllReqWait(&st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
 #define WAIT(st)                                                                                             \
     while ((unsigned int)((st) - 0xDEAF) >= 2)                                                                \
     scrRun()
 
 #define WAIT_TIME(t)                                                                                         \
-    do {                                                                                                     \
+    {                                                                                                        \
         float start_ = gcGlobalVar.time;                                                                     \
         while (gcGlobalVar.time - start_ < (t))                                                              \
             scrRun();                                                                                        \
-    } while (0)
+    }
 
 /* The game's top-level flow script: boot, language select, memory card check, then the in-game loop and the
    game over / ending / time attack transitions that follow it. */
@@ -249,23 +277,13 @@ typedef struct {
 void st_gameflow(void)
 {
     union {
-        char flags[16];
+        unsigned char flags[16];
         Segs segs;
     } u;
-    int stCommon;
     int bootDone;
     int playerChara;
-    int stCommonEnd;
-    int stBoot;
-    int stBootEnd;
-    int stChara;
-    int stCharaEnd;
     int opResult;
-    int stReq;
-    int stReq2;
     int gameOver;
-    int stReq3;
-    int stReq4;
     int stEnd;
     int stSeg;
     int captionDone;
@@ -277,6 +295,7 @@ void st_gameflow(void)
     void *thread;
     int skipBoot;
     int saved;
+    int taSaved;
     int pause;
     float taTime;
     int bgm;
@@ -289,13 +308,11 @@ void st_gameflow(void)
     controllerAlertDisable(1);
     _gcCreateChildScriptObj(func_000167B8, 0, rootPtn, 0x2000, 0, 4, RO_0017CB30, thread);
     _gcCreateChildScriptObj(st_boss_status, 0, rootPtn, 0x2000, 0, 4, RO_0017CB30, thread);
-    scrRun();
-    sheetMgrSpecialFsStart(RO_0017CB40, 1, &stCommon);
     rootStarted = 0;
     loadChara = 1;
     taTime = 0.0f;
     noFade = 0;
-    WAIT(stCommon);
+    gfSplFsStart(RO_0017CB40);
     gStatInit();
     languageMenuLoad();
     set_nowloadingflag(0);
@@ -308,9 +325,7 @@ void st_gameflow(void)
     loaded = commonDataLoad(&playerChara);
     while (!gcCheckStageLoadFinish())
         scrRun();
-    scrRun();
-    sheetMgrSpecialFsEnd(RO_0017CB40, &stCommonEnd);
-    WAIT(stCommonEnd);
+    gfSplFsEnd(RO_0017CB40);
     gcCreateScriptObj(arrowManagerInit, 0, rootPtn, 0x3000, 0, 5, RO_0017CB48);
     createPauseMenuMap();
     controllerAlertDisable(0);
@@ -339,19 +354,18 @@ outer:
         if (*getDemoEnableFlag() == 0)
             skipBoot = D_0017A054 < 2;
         if (D_0017A054 == 1) {
-            scrRun();
-            sheetMgrSpecialFsStart(RO_0017CB58, 1, &stBoot);
-            WAIT(stBoot);
-            stagemanager_loadstagecore(rootPtn, 0x8F, -1, 0);
-            B_00184878.done = 0;
-            B_00184878.run = 1;
-            B_00184878.a = -1;
-            B_00184878.b = 0;
-            B_00184878.end = 0;
-            gcCreateScriptObj(func_00018BC0, &B_00184878, rootPtn, 0x1000, 0, 4, RO_0017CB20);
-            scrRun();
-            sheetMgrSpecialFsEnd(RO_0017CB58, &stBootEnd);
-            WAIT(stBootEnd);
+            gfSplFsStart(RO_0017CB58);
+            {
+                BootWork *bw = &B_00184878;
+                stagemanager_loadstagecore(rootPtn, 0x8F, -1, 0);
+                bw->done = 0;
+                bw->a = -1;
+                bw->run = 1;
+                bw->b = 0;
+                bw->end = 0;
+                gcCreateScriptObj(func_00018BC0, bw, rootPtn, 0x1000, 0, 4, RO_0017CB20);
+            }
+            gfSplFsEnd(RO_0017CB58);
             while (!B_00184878.done)
                 scrRun();
         } else {
@@ -366,20 +380,16 @@ outer:
             int chara = playerChara;
             if (chara < 0)
                 chara = 0x2D;
-            scrRun();
-            sheetMgrSpecialFsStart(RO_0017CB60, loadChara, &stChara);
-            WAIT(stChara);
+            gfSplFsStart(RO_0017CB60);
             gStatLoadPlayerChara(chara);
             gStatLoadHorseChara(chara);
-            scrRun();
-            sheetMgrSpecialFsEnd(RO_0017CB60, &stCharaEnd);
-            WAIT(stCharaEnd);
+            gfSplFsEnd(RO_0017CB60);
             loadChara = 0;
         }
         if (!rootStarted) {
-            rootStarted = 1;
             isysAddGroupWithLinkParam(gcCreateScriptObj(rootscripttest, 0, rootPtn, 0x2000, 0, 2, RO_0017CB70),
                                       gcGlobalVar.group, 0, 0);
+            rootStarted = 1;
         }
         adpcmGamePause(0);
         sndSepPauseAll(0);
@@ -409,9 +419,7 @@ outer:
         bootmccheckscriptNoBoot();
     }
     if (skipBoot) {
-        scrRun();
-        sheetMgrAllReqWait(&stReq);
-        WAIT(stReq);
+        gfAllReqWait();
         checkReadyPlayerCollision();
         reset_game_camera(get_game_camera(get_main_cameraman()));
     }
@@ -449,22 +457,20 @@ resume:
                                                 ScriptCtrlDef_SCRPlayerSleepStart->status);
             scrRun();
             reset_game_camera(get_game_camera(get_main_cameraman()));
-            fadeIn(0, 0, 3.0f);
-            WAIT_TIME(0.5f);
+            fadeIn(3.0f, 0, 0);
+            WAIT_TIME(0.5f)
             CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar.objList),
                                                 ScriptCtrlDef_SCRPlayerSleepEnd->status);
         } else {
             if (!noFade) {
-                WAIT_TIME(0.1f);
+                WAIT_TIME(0.1f)
                 reset_game_camera(get_game_camera(get_main_cameraman()));
-                WAIT_TIME(0.1f);
+                WAIT_TIME(0.1f)
             }
             while (gameflowBootBossWait)
                 scrRun();
-            scrRun();
-            sheetMgrAllReqWait(&stReq2);
-            WAIT(stReq2);
-            fadeIn(1, 0, 1.0f);
+            gfAllReqWait();
+            fadeIn(1.0f, 1, 0);
         }
     }
     PlayerSprStatusBegin();
@@ -496,10 +502,11 @@ resume:
             menu = 0;
             if ((padManagerData[0] & 0x800) && getDemoBarFade() == 1.0f && !D_0017A084 && !(__gameMode & 1) &&
                 playerEnableDeath) {
-                if (pause)
+                if (!pause) {
+                    if (padManagerData[2] & 0x800)
+                        pause = 1;
+                } else
                     menu = 1;
-                else if (padManagerData[2] & 0x800)
-                    pause = 1;
             } else {
                 pause = 0;
             }
@@ -564,7 +571,7 @@ resume:
     if (B_00184870 != 7)
         activeDemoAbort();
     setEventScriptEnable(0);
-    saved = 0;
+    taSaved = 0;
     setSmallManagerSystemLock(1);
     D_0017A06C = 0;
     D_0017A060 = 0;
@@ -574,14 +581,17 @@ sw:
     case 1:
     case 2:
         gameOver = 0;
+        {
+        float limit = 5.0f;
         _gameWorkSet(0xD, _gameWorkChk(0xD) + 1);
         bgmScriptSetStatus(1);
         {
             float start = gcGlobalVar.time;
             while (!(bgm = bgmStandby(AdpcmSeq_game_over, 0, 0, 0)))
                 scrRun();
-            while (gcGlobalVar.time - start < 5.0f)
+            while (gcGlobalVar.time - start < limit)
                 scrRun();
+        }
         }
         while (getDemoBarFade() != 1.0f)
             scrRun();
@@ -601,14 +611,17 @@ sw:
             else
                 ReplayGameOverScriptBegin();
             scrRun();
-            if (!gameflowStartMenuKaisou) {
-                while (!(phase = GetTimeAttackNextPhase()))
-                    scrRun();
-            } else {
-                while (!(phase = GetReplayNextPhase()))
-                    scrRun();
+            {
+                int r;
+                if (!gameflowStartMenuKaisou) {
+                    while (!(r = GetTimeAttackNextPhase()))
+                        scrRun();
+                } else {
+                    while (!(r = GetReplayNextPhase()))
+                        scrRun();
+                }
+                if (r == 1) B_00184874 = 0; else B_00184874 = 1;
             }
-            B_00184874 = phase != 1;
         }
         bgmStop(bgm, 0, 5.0f);
         if (gstatTimeAttackMode) {
@@ -627,22 +640,13 @@ sw:
             taTime = timeAttackTimeScriptEnd();
         }
         switch (B_00184874) {
-        case 1:
-            setNowLoadingMessageDisplayFlag(1);
-            SetStageManagerAreaPreload(0);
-            scrRun();
-            sheetMgrAllReqWait(&stReq3);
-            WAIT(stReq3);
-            CancelCaptionSubThreadAll();
-            bgmScriptSetStatus(0);
-            goto reload;
         case 0:
-            fadeOut(1, 0, 1.0f);
+            fadeOut(1.0f, 1, 0);
             setNowLoadingMessageDisplayFlag(1);
-            func_000160E0(saved, 1);
-            if (saved && taTime > 0.0f) {
+            func_000160E0(taSaved, 1);
+            if (taSaved) {
                 float best = time_attack_get_best_time();
-                if (best == 0.0f || taTime < best)
+                if (taTime > 0.0f && (best == 0.0f || taTime < best))
                     time_attack_set_best_time(taTime);
             }
             bgmScriptSetStatus(0);
@@ -650,8 +654,21 @@ sw:
             adpcmGamePause(0);
             sndSepPauseAll(0);
             goto resume;
+        case 1:
+            setNowLoadingMessageDisplayFlag(1);
+            SetStageManagerAreaPreload(0);
+            gfAllReqWait();
+            CancelCaptionSubThreadAll();
+            bgmScriptSetStatus(0);
+            {
+                if (!SCRGetFirstObj(gcGlobalVar.horseList))
+                    gStatLoadHorseChara(-1);
+            }
+            gStatInit();
+            gStatLoadPlayerAccessories();
+            goto outer;
         case 10:
-            fadeOut(1, 0, 1.0f);
+            fadeOut(1.0f, 1, 0);
             setNowLoadingMessageDisplayFlag(1);
             bgmScriptSetStatus(0);
             adpcmGamePause(0);
@@ -663,16 +680,16 @@ sw:
     case 3:
         if (gstatTimeAttackMode)
             goto ta_end;
-        fadeOut(1, 0, 1.0f);
+        fadeOut(1.0f, 1, 0);
         setNowLoadingMessageDisplayFlag(1);
         SetStageManagerAreaPreload(0);
-        scrRun();
-        sheetMgrAllReqWait(&stReq4);
-        WAIT(stReq4);
+        gfAllReqWait();
         CancelCaptionSubThreadAll();
     reload:
-        if (!SCRGetFirstObj(gcGlobalVar.horseList))
-            gStatLoadHorseChara(-1);
+        {
+            if (!SCRGetFirstObj(gcGlobalVar.horseList))
+                gStatLoadHorseChara(-1);
+        }
         gStatInit();
         gStatLoadPlayerAccessories();
         goto outer;
@@ -683,30 +700,33 @@ sw:
         int i, j;
         cleared = mcGetGameClearFlag();
         PauseGame(1);
-        fadeOut(1, 0, 2.0f);
+        fadeOut(2.0f, 1, 0);
         setNowLoadingMessageDisplayFlag(1);
         gStatUnloadPlayerChara();
         gStatUnloadHorseChara();
         setEventScriptEnable(1);
         st_endingflow(0);
         setEventScriptEnable(0);
-        sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, 0xA, &stEnd);
-        WAIT(stEnd);
-        loadChara = 0;
-        StartEndTelop(0.0f);
-        sheetMgrUnloadSegmentIndex(SH_StageDataDEFAULT, 0xA, 0);
+        {
+            char *sh = SH_StageDataDEFAULT;
+            sheetMgrLoadSegmentIndex(sh, 0xA, &stEnd);
+            WAIT(stEnd);
+            loadChara = 0;
+            StartEndTelop(0.0f);
+            sheetMgrUnloadSegmentIndex(sh, 0xA, 0);
+        }
         gStatLoadPlayerChara(0x2D);
         gStatLoadHorseChara(0x2D);
         cnt = getGameClearCnt();
         maxHp = getPlayerMaxHp();
         maxGrip = getPlayerMaxGrip();
         {
-            for (i = 0xD9, j = 0; i < 0xE9; j++)
+            for (j = 0, i = 0xD9; i < 0xE9; j++)
                 u.flags[j] = _gameFlagChk(i++);
             gStatInitNotOmakeInit();
             setPlayerMaxHp(maxHp);
             setPlayerMaxGrip(maxGrip);
-            for (i = 0xD9, j = 0; i < 0xE9; i++, j++)
+            for (j = 0, i = 0xD9; i < 0xE9; i++, j++)
                 if (u.flags[j])
                     _gameFlagSet(i);
         }
@@ -715,21 +735,22 @@ sw:
         bootMemoryCardSaveScript(SavePoint_SAVE_F4);
         mcSetGameClearFlag();
         if (!cleared) {
-            int *p;
+            int k;
+            char *sh;
             u.segs = (Segs){{0xA1, 0xA2, 0}};
-            for (p = u.segs.v; *p; p++) {
-                int seg = *p;
-                fadeOut(1, 0, 3.0f);
-                sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, seg, &stSeg);
+            sh = SH_StageDataDEFAULT;
+            for (k = 0; u.segs.v[k]; k++) {
+                int seg = u.segs.v[k];
+                fadeOut(3.0f, 1, 0);
+                sheetMgrLoadSegmentIndex(sh, seg, &stSeg);
                 WAIT(stSeg);
-                DisplayCaptionTableBlockWithDlLayer(*(char **)(SH_StageDataDEFAULT + 0x10) + seg * 5 * 4 + 4, 0, 0,
-                                                    0x1C, &captionDone);
+                DisplayCaptionTableBlockWithDlLayer(*(char **)(sh + 0x10) + seg * 5 * 4 + 4, 0, 0, 0x1C, &captionDone);
                 while (!captionDone) {
                     if (spriteMenuCheckSelectPushPad() == 1)
                         QuitCaptionSubThreadAll();
                     scrRun();
                 }
-                sheetMgrUnloadSegmentIndex(SH_StageDataDEFAULT, seg, 0);
+                sheetMgrUnloadSegmentIndex(sh, seg, 0);
             }
         }
         gStatInit();
@@ -739,7 +760,7 @@ sw:
         _gameWorkSet(0xD, 0);
         if (gstatTimeAttackMode) {
             if (!gstatKaisouMode)
-                saved = 1;
+                taSaved = 1;
             goto ta_end;
         }
         noFade = 1;
