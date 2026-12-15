@@ -1,3 +1,15 @@
+/* xz Source group: the single function xz, which references nothing section-relative.
+
+   xz: the character-root dynamics XZ mode. It moves the root by the interpolated motion offset,
+   stabilizes its rotation and adds wind, fits it to the ground plane and its slide elements,
+   runs the slide collision against the regular collision finder (restoring the position when
+   nothing was hit), then looks for a landing surface, a parent object to ride and a character
+   edge, and finally updates the chain, water and velocity status. Stack layout: one local
+   struct at sp+0 (offset, interp, motion and root vectors, then the slide-collision buffers in
+   a union with the landing-phase buffers and the matrix pair); the pointer and flag locals are
+   declared in the Original's spill-slot order. charrootdyn_slidecollision and
+   charrootdyn_detectCharEdge are declared with their float parameters where the Original
+   passes them. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
