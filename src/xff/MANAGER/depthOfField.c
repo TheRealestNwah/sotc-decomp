@@ -1,14 +1,14 @@
-/* Parked: 41 of 810 words differ with -fno-strict-aliasing (set for this file
- * in config/ee_cflags.json; 785 without), same length and frame (0x180).
- * Depth-of-field post pass: downsamples the frame buffer through three
- * scratch surfaces, then blends it back D_001303C8 times. The Z for each
- * pass is the focus depth shifted by the pass index; the camera matrix
- * gives that depth. It uses bgEnd's copy shape, and the stack slots follow
- * the scopes: the surface table is built in a block and copied out, and
- * every inline copy keeps its rect/uv slots until the enclosing if closes.
- * The final rect, uv and color are declared in nested blocks. Remaining:
- * scheduling at the start of the first copy (the Original reads the
- * source height before the width) and a few branch-likely shapes. */
+/* Parked: 30 of 810 words differ with -fno-strict-aliasing (set for this file
+ * in config/ee_cflags.json), same length and frame (0x180). The
+ * depth-of-field post pass: it downsamples the frame buffer through three
+ * scratch surfaces, then blends it back D_001303C8 times. Each pass's Z is
+ * the focus depth (from the camera matrix) shifted right by the pass index.
+ * It uses bgEnd's copy shape, and the stack slots follow the scopes: the
+ * surface table is built in a block and copied out, and every inline copy
+ * keeps its rect/uv slots until the enclosing if closes. The final rect, uv
+ * and color are declared in nested blocks. Remaining: the t0/t1 order of
+ * the FBOfs loads in the three copies inside the ifs, and the store order
+ * of the final uv literal. */
 #include "manager/bg_end.h"
 
 #ifdef NONMATCHING
@@ -104,7 +104,6 @@ void depthOfField(void)
     }
     if (D_001303C0 != 0) {
         DofFVec pos;
-        int *col;
 
         pos = (DofFVec){ { 0.0f, 0.0f, (float)D_001303CC, 1.0f } };
         {
@@ -131,15 +130,14 @@ void depthOfField(void)
         gsReg(0x49, 0);
         gsReg(0x47, 0x31001);
         gsReg(8, 5);
-        col = D_001303D0;
-        dofCopy(&t.s[1], &t.s[0], FBOfs[0], FBOfs[1], col);
+        dofCopy(&t.s[1], &t.s[0], FBOfs[0], FBOfs[1], D_001303D0);
         if (D_001303C4 > 0) {
-            dofCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], col);
+            dofCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
             if (D_001303C4 >= 2) {
-                dofCopy(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], col);
-                dofCopy(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], col);
+                dofCopy(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
+                dofCopy(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_001303D0);
             }
-            dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], col);
+            dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], D_001303D0);
         }
         {
             BgVec rect;
