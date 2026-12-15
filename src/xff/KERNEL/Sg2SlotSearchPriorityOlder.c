@@ -1,4 +1,4 @@
-/* Parked attempt: 197 differing words (257/257), try_compilers -O2 -G0.
+/* Parked attempt: 171 differing words (257/257), try_compilers -O2 -G0.
  * Under the interrupt lock, scans the type's slot range (0: 0-23, 1: 24-47, 2: all)
  * for slots with f04 == kind and f18 <= pri, picks the one with the smallest f08
  * below B_000DE360 (unsigned), and resets it with the Sg2SlotInit field values.
@@ -7,8 +7,11 @@
  * from a permuter run (203 -> 197).
  * Left: register allocation and the store schedule of the slot reset (the Original
  * rematerializes address halves where this spills them).
+ * The slot reset's statement order comes from a greedy move search that keeps field
+ * and local dependencies (197 -> 171).
  */
 #ifdef NONMATCHING
+
 
 typedef struct {
     int f00;
@@ -120,35 +123,34 @@ int Sg2SlotSearchPriorityOlder(int type, int kind, int pri) {
     i = *retp;
     if (i >= 0) {
         zf = 0.0f;
-        B_000DE370[i].f00 = 0;
-        B_000DE370[i].f04 = (B_000DE370[i].f08 = 0);
-        B_000DE370[i].f20 = 0;
         B_000DE370[i].f18 = (B_000DE370[i].f1C = -1);
+        B_000DE370[i].f04 = (B_000DE370[i].f08 = 0);
         B_000DE370[i].f38 = (B_000DE370[i].f3C = 127);
         B_000DE370[i].f40 = (B_000DE370[i].f44 = 127);
         B_000DE370[i].f4C = ((&B_000DE370[i])->f50 = 0x40);
         B_000DE370[i].f48 = (B_000DE370[i].f54 = -1);
-        B_000DE370[i].f34 = (B_000DE370[i].f70 = 0x1000);
         B_000DE370[i].f30 = 0;
+        B_000DE370[i].f34 = (B_000DE370[i].f70 = 0x1000);
         B_000DE370[i].f94 = 0;
+        B_000DE370[i].f78 = 0;
+        B_000DE370[i].f20 = 0;
         B_000DE370[i].f58 = 0;
         m1 = -1;
-        B_000DE370[i].f5C = 0x40;
         B_000DE370[i].f74 = (B_000DE370[i].f76 = 1);
-        B_000DE370[i].f84 = (B_000DE370[i].f88 = D_000414A0);
         B_000DE370[i].f8C = D_000414A0 + 0x3C;
-        B_000DE370[i].f78 = 0;
-        B_000DE370[i].f9C = (B_000DE370[i].fA0 = D_000414A0);
         B_000DE370[i].fA4 = D_000414A0 + 0x3C;
         B_000DE370[i].f90 = (B_000DE370[i].f94 = 0);
+        B_000DE370[i].f5C = 0x40;
         B_000DE370[i].f68 = (B_000DE370[i].f6C = m1);
+        B_000DE370[i].f9C = (B_000DE370[i].fA0 = D_000414A0);
         B_000DE370[i].fCC = (B_000DE370[i].fD0 = (B_000DE370[i].fD4 = m1));
+        B_000DE370[i].f00 = 0;
         B_000DE370[i].fBC = (B_000DE370[i].fD8 = (B_000DE370[i].fDC = zf));
-        ;
         B_000DE370[i].f00 = 0;
         B_000DE370[i].f04 = 5;
         B_000DE370[i].f18 = m1;
         B_000DE370[i].fC8 = zf;
+        B_000DE370[i].f84 = (B_000DE370[i].f88 = D_000414A0);
         B_000DE370[i].fB0 = zf;
         B_000DE370[i].f14 = m1;
         B_000DE370[i].f0C = m1;
