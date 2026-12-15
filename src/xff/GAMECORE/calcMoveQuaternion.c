@@ -1,3 +1,10 @@
+/* Parked: 18 differing words, same size (147 words). Two slerps: the current rotation toward
+   identity by c = 1/15 clamped, then toward the target by ratio. dot4 is func_001010F8's form
+   (qmfc2/mtc1 inside the asm, $2 clobber); the first half is func_00110DD8's slerp, the second
+   a slerpTo whose temp goes through a pointer for dot4/lerpNorm but &c for the negate, which
+   gives the Original's hoisted and in-loop address copies. Remaining: register numbering only
+   (global-alloc priority: the first half's tmp outranks dst and r here; the Original has
+   dst > r > tmp), so tmp/r/the negate copy/dst land in a1/t1/a3/a2 instead of a3/a2/t1/a1. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -7,14 +14,16 @@ extern float getRatioFromInterp(float, float);
 static inline float dot4(Vec4 *a, Vec4 *b)
 {
     register float r __asm__("$f1");
+
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
 
@@ -68,33 +77,55 @@ static inline void quatMul(Vec4 *out, Vec4 *b)
                          : : "r"(out), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 36 diffs, same size (was 38: the two quaternion temporaries are one Vec4[2] array and the 1/15 step constant is read through a float local, from a permuter run). Both halves of the loop are one inlined slerp step (copy the target, dot, negate if negative, lerpNorm). Remaining: the Original hoists sp+0x30 into $t4 with a $t1 copy and uses $f21/$f0 directly in lerpNorm, where ours copies the float argument ($f13/$f2) and allocates the address registers differently. A macro form scores 95. */
-static inline void slerp(Vec4 *out, Vec4 *from, Vec4 *to, float t)
+#ifdef NONMATCHING
+static inline void scale4(void *out, void *in, float s)
 {
-    Vec4 tmp;
-    float s;
-    tmp.q = to->q;
-    *(volatile float *)&s = dot4(from, &tmp);
-    if (*(volatile int *)&s < 0) negate4(&tmp);
-    lerpNorm(out, from, &tmp, t);
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "qmtc2.ni %2, vf6\n"
+                         "vmulx.xyzw vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(out), "r"(in), "r"(s) : "memory");
+}
+
+static inline void slerp(Vec4 *b, Vec4 *out, Vec4 *a, float t)
+{
+    float d;
+    *(volatile float *)&d = dot4(a, b);
+    if (*(volatile int *)&d < 0)
+        scale4(b, b, -1.0f);
+    lerpNorm(out, a, b, t);
+}
+
+static inline void slerpTo(Vec4 *dst, Vec4 *q, float t)
+{
+    Vec4 c;
+    Vec4 *p = &c;
+    float dv;
+    p->q = dst->q;
+    *(volatile float *)&dv = dot4(q, p);
+    if (*(volatile int *)&dv < 0)
+        scale4(&c, &c, -1.0f);
+    lerpNorm(dst, q, p, t);
 }
 
 void calcMoveQuaternion(Vec4 *out, Vec4 *cur, Vec4 *tgt, float rate)
 {
-    Vec4 v[2];
+    Vec4 v;
+    Vec4 r;
+    Vec4 tmp;
+    float ratio;
     float c;
-    register float ratio __asm__("$f0");
 
     ratio = getRatioFromInterp(rate, 0.06666667f);
-    v[0].q = tgt->q;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(out) : "memory");
-    if (rate >= (c = 0.06666667f) && dot4(cur, &v[0]) < 0.9993908f) {
+    v.q = tgt->q;
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out) : "memory");
+    if (rate >= (c = 0.06666667f) && dot4(cur, &v) < 0.9993908f) {
         do {
-            slerp(&v[1], &v[0], (Vec4 *)IdentityQuaternion, c);
-            quatMul(out, &v[1]);
-            slerp(&v[0], cur, &v[0], ratio);
-        } while (dot4(cur, &v[0]) < 0.9993908f);
+            tmp.q = *(s128 *)IdentityQuaternion;
+            slerp(&tmp, &r, &v, c);
+            quatMul(out, &r);
+            slerpTo(&v, cur, ratio);
+        } while (dot4(cur, &v) < 0.9993908f);
     }
 }
 #endif
