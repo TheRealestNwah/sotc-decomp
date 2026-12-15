@@ -76,6 +76,7 @@
   "src/xff/GAMECORE/updateUserPathWork.c": ["-fno-strict-aliasing"],
   "src/xff/KERNEL/Sg2ModGetParam.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/Sg2ModTickProc.c": ["--asm-fill-delay-slots", "-fno-strict-aliasing"],
+  "src/xff/KERNEL/Sg2SepTickProc.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/Sg2SlotSetLfoVolDepth.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/Sg2SlotSetLfoVolSpeed.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/__ieee754_asinf.c": ["-fno-builtin"],
