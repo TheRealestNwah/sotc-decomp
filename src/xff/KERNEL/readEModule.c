@@ -16,34 +16,28 @@ extern void iosJumpRecoverPoint(void *, ...);
 extern int iosLoaderGetFileSizeName(char *);
 extern int func_00008BB0(char *, int, int);
 
-#ifdef NONMATCHING
-/* Parked: 2 words differ (name/size argument copy order) */
-int readEModule(char *name, int arg)
-{
+/* Both paths end in their own call; the goto removes the fall-through so gcc can
+   cross-jump the two calls onto one jal as in the Original. */
+int readEModule(char *name, int arg) {
     int result = 0;
-    int size;
     CdFile file;
 
     if (strncmp(name, RO_00042A40, 7) == 0) {
         char *path = strstr(name, RO_00042A10) + 1;
-
-        result++; result--;
         if (sceCdSearchFile(&file, path) == 0) {
             iosJumpRecoverPoint(RO_00042A18, path);
         }
-        size = file.size;
-        if (size >= 0) {
-            goto read;
+        if (file.size >= 0) {
+            result = func_00008BB0(name, file.size, arg);
         }
     } else {
         int n = iosLoaderGetFileSizeName(name);
 
         if (n >= 0) {
-            size = n;
-        read:
-            result = func_00008BB0(name, size, arg);
+            result = func_00008BB0(name, n, arg);
+            goto end;
         }
     }
+end:
     return result;
 }
-#endif
