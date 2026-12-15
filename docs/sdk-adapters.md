@@ -102,17 +102,17 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 
 | Routine | Called from | Port mapping |
 | --- | --- | --- |
-| `sceOpen` | LOADER 1 | New: `cdrom0:` paths open Disc image files read-only; `host0:` and others fail with -1 |
+| `sceOpen` | LOADER 1 | New: `cdrom0:` paths open Disc image files read-only; `host0:` and others fail with a negative error |
 | `sceClose` | LOADER 1 | New |
 | `sceRead` | LOADER 1 | New |
 | `sceLseek` | LOADER 1 | New |
 | `sceLseek64` | LOADER 1 | New |
 | `sceGetstat` | LOADER 1 | New: size of a `cdrom0:` file |
-| `sceWrite` | LOADER 1 | Not needed: `host0:` debug output only; returns -1 |
-| `sceMkdir` | LOADER 1 | Not needed (`host0:`); returns -1 |
-| `sceRemove` | LOADER 1 | Not needed (`host0:`); returns -1 |
-| `sceRmdir` | LOADER 1 | Not needed (`host0:`); returns -1 |
-| `sceChstat` | LOADER 1 | Not needed (`host0:`); returns -1 |
+| `sceWrite` | LOADER 1 | Not needed: `host0:` debug output only; fails with a negative error |
+| `sceMkdir` | LOADER 1 | Not needed (`host0:`); fails with a negative error |
+| `sceRemove` | LOADER 1 | Not needed (`host0:`); fails with a negative error |
+| `sceRmdir` | LOADER 1 | Not needed (`host0:`); fails with a negative error |
+| `sceChstat` | LOADER 1 | Not needed (`host0:`); fails with a negative error |
 | `sceDevctl` | LOADER 1 | Not needed: power-off path (`pfs:`, `dev9x:`); returns 0 |
 | `sceFsReset` | LOADER 1 | New, no-op |
 | `scePrintf` | LOADER 1 | Host stdio (debug log) |
@@ -570,7 +570,8 @@ Boot to title first; saves last.
 
 1. This inventory.
 2. **libcdvd and file I/O** over `port/disc`, with the IOP memory that
-   `sceCdReadIOPm` writes into.
+   `sceCdReadIOPm` writes into. Done: `sdk_cdvd.c`, `sdk_fileio.c`,
+   `sdk_iop.c`, tested by `test_sdk_cdvd`.
 3. **SIF and RPC**: IOP heap, SIF DMA, module loading, the RPC server table
    and the Sound driver's server (docs/sound-driver.md, step 6).
 4. **The remaining kernel calls**: `DelayThread` on a virtual clock,
