@@ -179,6 +179,7 @@
   "src/xff/MANAGER/iosInitKPrintfContext3D.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/lightcolman.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/lineObjectDispImmediate.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/lwsdemo_orient.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/modelInitDispModelClass.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/motrootdyn_startxzfit_common.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
