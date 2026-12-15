@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 22 diffs: frame and loop match. s3 pinned to $19 with a barrier before its load, count no longer volatile (sweep + permuter). Left: register allocation and scheduling differences in the loop */
+#ifdef NONMATCHING /* Parked: 15 diffs (was 22): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -16,7 +16,7 @@ void func_00041260(char *c)
     int count = 0;
     volatile char *v90;
     char *bp;
-    int a1;
+
     char *opt = *(char **)(c + 0x358);
     int i;
     char *s2;
@@ -45,12 +45,10 @@ first:
             __asm__ volatile("");
             s3 = *(char **)(opt + 0x24) + i * 64;
             s0 = *(char **)s6;
-            id = -1;
-            if (s0) {
-                a1 = (int)s0 + 0x50;
-                if (a1 != 0)
-                    id = GetOptionNodePhysicalNodeId(opt, (void *)a1, i);
-            }
+            if (s0 == 0 || s0 + 0x50 == 0)
+                id = -1;
+            else
+                id = GetOptionNodePhysicalNodeId(opt, s0 + 0x50, i);
             if (id >= 0) {
                 GetMotionOptionNodeFloatFrame(s5, s2, bp, s0 + 0x50, id, *(float *)(s6 + 8));
                 flag = *(char *)(c + 0x52E);

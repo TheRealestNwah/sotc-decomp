@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 21 instruction diffs: gcc strength-reduces the first-object loop to a pointer walk; the original indexes arr[i] each pass */
+#ifdef NONMATCHING /* 12 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 15 without; was 21). The first-object search is a static inline shaped like GetFirstSortObj (for loop, separate found variable). Remaining: the result in $t0 instead of $a1, the missing count copy, and the next pointer in $v1 instead of $v0. */
 typedef struct Obj {
     char pad[8];
     struct Obj *next;
@@ -11,30 +11,22 @@ typedef struct {
     int idx;
 } SortList;
 
+static inline Obj *first(SortList *l)
+{
+    int i; Obj *found = 0; int n = l->count;
+    for (i = 0; i < n; i++) {
+        l->idx = i;
+        if (l->arr[i]) { found = l->arr[i]; break; }
+    }
+    return found;
+}
 Obj *GetNextSortObj(SortList *l, Obj *cur)
 {
-    int i;
-    int n;
     Obj *o;
+    int n;
 
-    if (cur == 0) {
-        n = l->count;
-        i = 0;
-        if (i < n) {
-            l->idx = 0;
-            o = l->arr[0];
-            while (o == 0) {
-                i++;
-                if (i >= n) {
-                    return cur;
-                }
-                l->idx = i;
-                o = l->arr[i];
-            }
-            cur = o;
-        }
-        return cur;
-    }
+    if (cur == 0)
+        return first(l);
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(cur->next));
     o = cur->next;
     if (o == 0) {
