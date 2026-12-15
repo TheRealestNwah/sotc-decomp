@@ -1,8 +1,10 @@
-/* Parked: 38 differing words (first draft 112), same size (119 words). calcProgRotRatio is calc_move_angle.c's
-   inline calcMoveAngle (no time output, target 0, the 0x7FFFFFFF read-only static as the goal) followed by a
-   0.9 * |sum| / (speed * scale) ratio clamped to 1 and signed by ang and sum. Remaining: ang and the goal swap
-   callee-saved registers ($f22/$f23 in the Original), the Original computes speed * scale in the delay slot of the
-   speed test, and its sign tests reuse one zero register. */
+/* Parked: 19 differing words (first draft 112), same size (119 words). calcProgRotRatio is
+   calc_move_angle.c's inline calcMoveAngle (no time output, target 0, the 0x7FFFFFFF read-only
+   static as the goal) followed by a 0.9 * |sum| / (speed * scale) ratio clamped to 1 and signed
+   by ang and sum; the sign tests are one || condition, which reuses one zero register as in the
+   Original. Remaining: ang and the goal swap callee-saved registers ($f22/$f23 in the
+   Original), and the Original computes speed * scale in the delay slot of the speed test and
+   recomputes abs(sum) after the isSmallAngle branch instead of reusing the first one. */
 #ifdef NONMATCHING
 extern float getRatioFromInterp(float, float);
 extern float fabsf(float);
@@ -63,10 +65,8 @@ float calcProgRotRatio(float ang, float speed, float scale, float rate, float t)
         res = fabsf(sum) / (speed * scale) * 0.9f;
         if (res > 1.0f)
             res = 1.0f;
-        if (ang > 0.0f && sum < 0.0f)
-            return -res;
-        if (ang < 0.0f && sum > 0.0f)
-            return -res;
+        if ((ang > 0.0f && sum < 0.0f) || (ang < 0.0f && sum > 0.0f))
+            res = -res;
         return res;
     }
     return 0.0f;
