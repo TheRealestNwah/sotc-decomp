@@ -69,7 +69,11 @@ extern void _initBaseMoveTmpWork(void *, Tmp *, Ctrl *, Lay *);
 extern void iosInverseMatrix(void *, void *);
 extern void SCRCharaTurnDirectInput(void *, float);
 extern int _compPassagePos(Tmp *);
+#ifdef NONMATCHING
+static int func_0010E5A8(Tmp *, int, int);
+#else
 extern int func_0010E5A8(Tmp *, int, int);
+#endif
 extern int setLockPassageWork(Lay *, int);
 extern int chkAttainExecLayout(Lay *, s128 *, int, char *);
 extern void _setAttainFlagBaseMoveWork(Ctrl *, int);
@@ -315,6 +319,8 @@ extern float calcAngleTime(float, float, float, float);
 extern void PredictMotionGeometryPotentialWithScaleElem(void *, float *, int, int, float, float);
 
 static void func_0010DF90(char *w);
+static void func_0010FB98(char *o, float *r, float f);
+static float func_0010FB70(char *a, float x);
 static void func_0010F110(char *c, int mode, float ang);
 static void func_0010F338(Obj *o);
 static void func_0010F710(char *c, int mode);
@@ -562,6 +568,325 @@ static void func_0010DF90(char *w)
         *(int *)(w + 0x1E0) = 0;
     }
 }
+
+#ifdef NONMATCHING
+extern float calcNextMotRatio(int, void *, float, float);
+extern int CheckPositionInsideOfJudgeVolumeObject(void *, int, unsigned int *, void *);
+static inline char *dldElem(unsigned int *h)
+{
+    int off = *h & 0x3FFFF;
+    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
+    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
+}
+static inline float vecDot(void *a, void *b)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vaddw.x vf7, vf0, vf0w\n"
+                         "vmul.xyz vf6, vf5, vf6\n"
+                         "vaddax.x ACC, vf0, vf6x\n"
+                         "vmadday.x ACC, vf7, vf6y\n"
+                         "vmaddz.x vf6, vf7, vf6z\n"
+                         "qmfc2.ni $2, vf6\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
+    return r;
+}
+#define X(o) (((U *)(w + (o)))->f)
+#define XI(o) (*(int *)(w + (o)))
+#define CF(o) (*(float *)(cfg + (o)))
+#define CI(o) (*(int *)(cfg + (o)))
+#define MODE (*(int *)(*(char **)(w + 0x14) + 0x750))
+#define MOT (*(void **)(w + 0x1C))
+/* Parked attempt: 295 differing words with -O2 -G0 (same with -fno-strict-aliasing).
+ * Picks the slow-leg motion mode (0 accel, 1 fast, 2 stop/turn, 3 keep, 4 back, 5, 6 trans) and
+ * the root scale ratio (0x160) from the passage/judge-volume state. Control flow and the
+ * if/else chain on s2 (not a switch, not early returns, so case bodies keep "move v0,s2")
+ * match the Original's shape; the remaining diffs are: ratio/f23 swapped in $f20/$f23,
+ * a few FPU temp registers, three "a <= pi/3 ? 1 : 2" tails that gcc cross-jumps here but
+ * the Original keeps separate, which shortens the C by ~37 words and shifts every later
+ * branch offset, and calcNextMotRatio arg-load order in the arg2 == 1 path. */
+static int func_0010E5A8(Tmp *tw, int arg1, int arg2)
+{
+    char *w = (char *)tw;
+    char buf[0x60];
+    int s2;
+    float f5, k, c8;
+    char *cc, *m, *s4, *cfg;
+    float k2, ratio, f21, f23, f3, f2, f22, t, a, q, r, f;
+    unsigned int *h;
+
+    s2 = 3;
+    k = X(0x1CC) / X(0xB0);
+    f5 = X(0x154);
+    c8 = X(0x1C8);
+    cc = *(char **)(w + 0x14);
+    m = MOT;
+    s4 = *(char **)(w + 4);
+    cfg = *(char **)(w + 0xCC);
+    f21 = X(0x140);
+    ratio = k * (f5 / c8) / (*(float *)(cc + 0x374) * *(float *)(m + 0x1C) * *(float *)(cc + 0x524));
+    f23 = X(0x144);
+    if (arg1) {
+        f21 += X(0x14C);
+        f23 += X(0x150);
+        if (arg2 == 1) {
+            if (X(0xA4) > 0.0f) {
+                if (*(int *)(cc + 0x750) == CI(0x70)) {
+                    func_0010FB98(w, (float *)(w + 0x130), f21);
+                    return 3;
+                }
+                if (*(int *)(cc + 0x750) == CI(0x64)) {
+                    if (0.0f <= X(0x138))
+                        X(0x160) = CF(0x58);
+                    else
+                        X(0x160) = f5 / f21;
+                } else {
+                    if (0.0f <= X(0x138))
+                        X(0x160) = f5 / f21;
+                    else
+                        X(0x160) = CF(0x58);
+                }
+                if (*(int *)(cc + 0x750) == CI(0x20)) {
+                    if (*(float *)(cc + 0x570) == 0.0f || f5 < X(0x1C4) * 0.5f)
+                        X(0x158) = X(0x15C);
+                }
+            } else if (CI(0x7C) != 0 && *(int *)(cc + 0x750) != CI(0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f) {
+                r = calcNextMotRatio(XI(8), m, X(0x158), X(0xB4));
+                q = X(0x154) / X(0x140);
+                if (q < r)
+                    X(0x160) = q;
+                else
+                    X(0x160) = r;
+            } else {
+                f = X(0x15C);
+                X(0x158) = f;
+                X(0x160) = calcNextMotRatio(XI(8), m, f, X(0xB4));
+            }
+            if (*(float *)(s4 + 0xE4) < __builtin_fabsf(X(0x15C)))
+                s2 = 2;
+            else if (MODE != CI(0x64))
+                s2 = 3;
+            else if (X(0x138) < 0.0f)
+                s2 = 5;
+            else
+                s2 = 3;
+            return s2;
+        }
+    }
+    if (CI(0x34) == 1) {
+        if (*(int *)(cc + 0x750) == CI(0x70))
+            func_0010FB98(w, (float *)(w + 0x130), f21);
+        else
+            X(0x160) = CF(0x58);
+        return 6;
+    }
+    if (CI(0x64)) {
+        if (*(unsigned int **)(cfg + 0x24) && dldElem(*(unsigned int **)(cfg + 0x24)) && X(0x138) < 0.0f) {
+            if (CheckPositionInsideOfJudgeVolumeObject(buf, XI(8), *(unsigned int **)(cfg + 0x24), w + 0x120))
+                s2 = 4;
+        }
+    }
+    if (s2 == 4 && XI(0x164)) {
+        if (vecDot(w + 0xD0, w + 0x180) > 0.0f)
+            s2 = 3;
+    }
+    if (s2 != 4 && CI(0x70)) {
+        if (*(unsigned int **)(cfg + 0x28) && dldElem(*(unsigned int **)(cfg + 0x28)) && MODE != CI(0x6C)) {
+            if (CheckPositionInsideOfJudgeVolumeObject(buf, XI(8), *(unsigned int **)(cfg + 0x28), w + 0x120))
+                s2 = 6;
+            if (s2 == 6 && XI(0x164) && __builtin_fabsf(X(0x15C)) >= 0.52359875f)
+                s2 = 3;
+        }
+    }
+    if (s2 == 4) {
+        float t4 = X(0x140) + X(0x14C);
+        if (MODE == CI(0x64))
+            X(0x160) = X(0x154) / t4;
+        else if (X(0xA4) > 0.0f)
+            X(0x160) = CF(0x58);
+        else if (CI(0x7C) != 0 && MODE != CI(0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f)
+            X(0x160) = CF(0x58);
+        else
+            X(0x160) = calcNextMotRatio(XI(8), MOT, -X(0x158), X(0xB4));
+    } else if (s2 == 6) {
+        if (MODE == CI(0x70))
+            func_0010FB98(w, (float *)(w + 0x130), f21);
+        else
+            X(0x160) = CF(0x58);
+    } else if (X(0xA4) > 0.0f) {
+        k2 = X(0x1CC) / X(0xB0);
+        c8 = X(0x1C8);
+        if (arg1)
+            f21 += X(0x14C);
+        f3 = CF(0x38);
+        f2 = X(0x154);
+        if (f2 <= f3 * 0.8f * f21 || MODE == CI(0x20)) {
+            X(0x160) = f2 / f21;
+            if (arg1) {
+                s2 = 2;
+                if (func_0010FB70(w, X(0x158)) <= f23)
+                    s2 = 3;
+            } else if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+                s2 = 2;
+            } else {
+                s2 = 2;
+                if (func_0010FB70(w, X(0x158)) <= f23)
+                    s2 = 0;
+            }
+        } else {
+            f22 = f21 + c8;
+            if (f2 <= f3 * f22) {
+                if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+                    s2 = 2;
+                } else {
+                    t = f23 + k2;
+                    s2 = 0;
+                    if (func_0010FB70(w, X(0x158)) <= t) {
+                        X(0x160) = X(0x154) / f22;
+                    } else {
+                        s2 = 2;
+                        if (!arg1 && CI(0x7C) != 0) {
+                            q = X(0x154);
+                            if (!(q < f21 + X(0x1C8))) {
+                                r = f21 + X(0x1D0);
+                                if (!(q < r) && r <= q) {
+                                    a = __builtin_fabsf(X(0x158));
+                                    if (X(0x1D4) <= a) {
+                                        s2 = 1;
+                                            if (!(a <= 1.0471975f))
+                                                s2 = 2;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+                s2 = 2;
+            } else {
+                f = X(0x158);
+                if (CI(0x7C)) {
+                    if (arg1) {
+                        q = X(0x1D4);
+                        a = __builtin_fabsf(f);
+                        if (a < __builtin_fabsf(q) * 0.8f) {
+                            X(0x160) = f3;
+                            s2 = 0;
+                        } else {
+                            s2 = 2;
+                            if (f21 + (X(0x1D0) + X(0x1D0)) <= f2 && q <= a) {
+                                s2 = 1;
+                                    if (!(a <= 1.0471975f))
+                                        s2 = 2;
+                            }
+                        }
+                    } else {
+                        q = X(0x1D4);
+                        a = __builtin_fabsf(f);
+                        if (a < __builtin_fabsf(q)) {
+                            X(0x160) = f3;
+                            s2 = 0;
+                        } else {
+                            s2 = 2;
+                            if (f21 + X(0x1D0) <= f2 && q <= a) {
+                                s2 = 1;
+                                    if (!(a <= 1.0471975f))
+                                        s2 = 2;
+                            }
+                        }
+                    }
+                } else {
+                    a = __builtin_fabsf(f);
+                    if (a <= ratio * CF(0x4C)) {
+                        X(0x160) = f3;
+                        s2 = 0;
+                    } else {
+                        q = CF(0x58);
+                        s2 = 2;
+                        if (a < __builtin_fabsf(CF(0x88)) * q) {
+                            X(0x160) = q;
+                            s2 = 0;
+                        }
+                    }
+                }
+            }
+        }
+    } else if (CI(0x7C)) {
+        f = X(0x158);
+        if (MODE != CI(0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f && XI(0x1E0) && 0.17453293f <= f) {
+            s2 = 2;
+        } else if (arg1) {
+            if (X(0x140) + (X(0x1D0) + X(0x1D0)) <= X(0x154) && X(0x1D4) <= __builtin_fabsf(f) && __builtin_fabsf(f) <= 1.0471975f) {
+                s2 = 1;
+            } else {
+                a = __builtin_fabsf(f);
+                if (a <= ratio * CF(0x4C) * 0.8f)
+                    s2 = 0;
+                else {
+                    s2 = 2;
+                    if (a < 0.10471975f)
+                        s2 = 0;
+                }
+            }
+        } else {
+            if (X(0x140) + X(0x1D0) <= X(0x154) && X(0x1D4) <= __builtin_fabsf(f) && __builtin_fabsf(f) <= 1.0471975f) {
+                s2 = 1;
+            } else {
+                a = __builtin_fabsf(f);
+                if (a <= ratio * CF(0x4C))
+                    s2 = 0;
+                else {
+                    s2 = 2;
+                    if (a < 0.10471975f)
+                        s2 = 0;
+                }
+            }
+        }
+        r = calcNextMotRatio(XI(8), MOT, f, X(0xB4));
+        q = X(0x154) / X(0x140);
+        if (q < r)
+            X(0x160) = q;
+        else
+            X(0x160) = r;
+    } else if (arg1) {
+        f = X(0x158);
+        a = __builtin_fabsf(f);
+        if (__builtin_fabsf(CF(0x88)) <= a) {
+            X(0x160) = CF(0x38);
+            s2 = 2;
+        } else {
+            if (a <= ratio * CF(0x4C) * 0.5f || a < 0.10471975f)
+                s2 = 0;
+            else
+                s2 = 2;
+            X(0x160) = calcNextMotRatio(XI(8), MOT, f, X(0xB4));
+        }
+    } else {
+        f = X(0x158);
+        a = __builtin_fabsf(f);
+        if (__builtin_fabsf(CF(0x88)) <= a) {
+            X(0x160) = CF(0x38);
+            s2 = 2;
+        } else {
+            if (a <= ratio * CF(0x4C) || a < 0.10471975f)
+                s2 = 0;
+            else
+                s2 = 2;
+            X(0x160) = calcNextMotRatio(XI(8), MOT, f, X(0xB4));
+        }
+    }
+    return s2;
+}
+#undef X
+#undef XI
+#undef CF
+#undef CI
+#undef MODE
+#undef MOT
+
+#endif
 
 static void func_0010F110(char *c, int mode, float ang)
 {
