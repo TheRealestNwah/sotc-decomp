@@ -93,7 +93,8 @@ target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 # SDK adapters (docs/sdk-adapters.md): the Platform layer's stand-ins for the
 # SDK routines Game code calls.
 add_library(sotc_sdk STATIC sdk/sdk_alloc.c sdk/sdk_iop.c sdk/sdk_cdvd.c sdk/sdk_fileio.c sdk/sdk_sif.c sdk/sdk_sg2.c
-  sdk/sdk_kernel.c sdk/sdk_pad.c sdk/sdk_graph.c sdk/sdk_dma.c sdk/sdk_hostfs.c)
+  sdk/sdk_kernel.c sdk/sdk_pad.c sdk/sdk_graph.c sdk/sdk_dma.c sdk/sdk_hostfs.c
+  sdk/sdk_mc2.c)
 target_include_directories(sotc_sdk PUBLIC sdk)
 target_link_libraries(sotc_sdk PUBLIC sotc_disc sotc_runtime sotc_sound sotc_platform sotc_render)
 target_compile_options(sotc_sdk PRIVATE ${SOTC_PORT_WARNINGS})
@@ -227,7 +228,7 @@ if(BUILD_TESTING)
   endforeach()
 
   foreach(test test_sdk_cdvd test_sdk_sif test_sdk_kernel test_sdk_pad test_sdk_graph test_sdk_dma
-    test_sdk_hostfs)
+    test_sdk_hostfs test_sdk_mc2)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_sdk sotc_synthetic)
     target_include_directories(${test} PRIVATE tests)
