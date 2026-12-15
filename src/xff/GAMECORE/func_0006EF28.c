@@ -1,11 +1,9 @@
-/* Parked at 1 difference in 193 words including the split tail func_0006F1F8.
- * Riding camera nudge from the change in player position relative to the horse.
+/* Riding camera nudge from the change in player position relative to the horse.
  * The yaw clamp reads -yaw through a pointer to the yaw local (taken just before
- * the multiply), so gcc keeps the scaled yaw in $f20 through the clamp and flip
- * as in the Original (found by the permuter); f22 is copied to f21 behind an
- * empty asm. Remaining: the copy into f21 after the status call reads $f20
- * instead of $f22. */
-#ifdef NONMATCHING
+ * the multiply), so gcc keeps the scaled yaw in $f20 through the clamp and flip.
+ * The pitch scale is copied from the yaw scale after the status call and passed
+ * through an empty asm that also reads the yaw scale, so the limit is copied
+ * from $f22 rather than $f20. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union {
@@ -51,11 +49,9 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
     if (horse != 0) {
         L.one = 1;
         st = GAMEUTIL_get_horse_move_status(&L.one, horse);
-        /* Keep the zero copy after the horse status call. */
-        __asm__("" : "+f"(f20));
         f22 = f20;
+        __asm__("" : "+f"(f22) : "f"(f20));
         f21 = f22;
-        __asm__("" : "+f"(f22));
         if (GAMEUTIL_is_player_obj_standing_on_horse(*(int *)(w + 4)) == 1) {
             f20 = 2.0f;
             f22 = 0.299999985f;
@@ -120,4 +116,3 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
     yaw = GAMEUTIL_increase_yaw(0, get_merge_yaw_nico_yaw_pitch_cntrl(w + 0xC), L.yaw);
     GAMEUTIL_get_direction_by_yaw_pitch(dst, yaw, GAMEUTIL_increase_pitch(0, 0, get_merge_pitch_nico_yaw_pitch_cntrl(w + 0xC), L.pitch, 1.4835299f, -1.4835299f));
 }
-#endif
