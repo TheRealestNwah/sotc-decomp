@@ -1,11 +1,12 @@
-/* Parked: 72 differing words, same size (1571 words). Head gaze IK: checks every node of
+/* Parked: 37 differing words, same size (1571 words). Head gaze IK: checks every node of
    the chain, builds the gaze target rotation per mode, walks the node chain limiting each
    joint (adjustQuaternionYXZForLimit2) and slerps toward the result with the interpolation
-   ratio and frame time. The $s2/$s4/$s5 assignment of &u, the vF0 pointer and &g->q10 follows
-   global-alloc's reference counts, tuned through matInverse1 and quatMulIn. Remaining: v0/v1
-   swaps at 0xB14 and 0xB7C, the gcGlobalVar addiu and info reload at 0x1008 and 0x10CC, the
-   two flag-block slerps' argument copies (0x1244-0x13B4), reload rotations at 0x14C0-0x1604,
-   and the f70 clamp and slerp (0x165C-0x1738). */
+   ratio and frame time. The slerp sites are open-coded blocks with named-local copies of
+   out/a/t; the f70 decay, clamp and slerp are two sequential ifs. The $s2/$s4/$s5 split of
+   the vF0 pointer, &u.m and &g->q10 follows global-alloc reference counts (matInverse1,
+   quatMulIn, normXYZ1). Remaining: the info/lim reload rotation and gcGlobalVar addiu at
+   0x1008, the qmfc2 result at 0x10CC, copy order at slerp site 1, the gcGlobalVar/out
+   registers at slerp site 2 (0x130C-0x13B4), and reload rotations at 0x14C0-0x1604. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -421,6 +422,48 @@ static inline void slerpY(void *a, void *out, void *b, float t, void *tmp)
     lerp4(out, a, tmp, t);
 }
 
+static inline void normXYZ1(void *out)
+
+{
+
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+
+                         "vmul.xyz vf7, vf5, vf5\n"
+
+                         "vmulax.w ACC, vf0, vf7x\n"
+
+                         "vmadday.w ACC, vf0, vf7y\n"
+
+                         "vmaddz.w vf7, vf0, vf7z\n"
+
+                         "vrsqrt Q, vf0w, vf7w\n"
+
+                         "vwaitq\n"
+
+                         "vmulq.xyz vf5, vf5, Q\n"
+
+                         "sqc2 vf5, 0x0(%0)\n"
+
+                         : : "r"(out) : "memory");
+
+}
+
+static inline void vecScale1(void *dst, float s)
+
+{
+
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+
+                         "qmtc2.ni %1, vf6\n"
+
+                         "vmulx.xyz vf5, vf5, vf6x\n"
+
+                         "sqc2 vf5, 0x0(%0)\n"
+
+                         : : "r"(dst), "r"(s) : "memory");
+
+}
+
 static inline void setIdentity(void *v)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
@@ -802,13 +845,17 @@ void nico_gazeHeadIK4(GazeIK *w)
     quatZAxis(vE0, q40);
     GetQuaternionByAxisDirZYExact(q40, vE0, up);
     {
-        Mat *um;
         char *l = lay;
+        Mat *um;
+        Vec4 *q;
         __asm__ __volatile__("" : "+r"(l));
         um = &u.m;
-        __asm__ __volatile__("" : : "r"(um));
-        quatToMat3(um, *(Vec4 **)(l + 0x13C));
-        setIdentityNC(&um->r[3]);
+        __asm__ __volatile__("" : "+r"(um));
+        q = *(Vec4 **)(l + 0x13C);
+        __asm__ __volatile__("" : "+r"(q));
+        quatToMat3(um, q);
+        __asm__ __volatile__("");
+        setIdentityNC(&u.m.r[3]);
     }
     matInverse1(&u.m);
     matApply(vF0, &u.m, up);
@@ -840,7 +887,7 @@ void nico_gazeHeadIK4(GazeIK *w)
                 ((Vec4 *)(q20))->q = ((Vec4 *)(q50))->q;
             } else {
                 vecSub(&u.m.r[0], &g->pos, pos);
-                normalizeXYZ(&u.m.r[0], &u.m.r[0]);
+                normXYZ1(&u.m.r[0]);
                 vecScale(&u.m.r[0], &u.m.r[0], -1.0f);
                 GetQuaternionByAxisDirZYExact(q20, &u.m.r[0], up);
                 if (__builtin_fabsf(GetTurnYAngleFromGlobalDir(q60, &u.m.r[0])) <= g->yawLimit) {
@@ -907,7 +954,8 @@ void nico_gazeHeadIK4(GazeIK *w)
             setIdentity(vF0);
             g->moving = 0;
         }
-        slerpZ(&g->q20, &g->q20, rate, vF0, &u.m.r[0]);
+        { void *o_ = &g->q20; void *a_ = vF0; void *m_ = &u.m.r[0]; union { float f; int i; } d_;
+        Q(&u.m.r[0]) = Q(&g->q20); d_.f = dot4m(a_, &u.m.r[0]); if (d_.i < 0) negate4(&u.m.r[0]); lerpNorm(o_, a_, m_, rate); }
         normalize4(&g->q20);
         slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b);
         quatMulIn(&g->q10, &u.m.r[0]);
@@ -943,19 +991,18 @@ void nico_gazeHeadIK4(GazeIK *w)
                 g->f70 = g->f70 - GC_DT / g->f74;
             else
                 g->f70 = 0.0f;
-            { float f = g->f70; if (!(0.0f <= f)) f = 0.0f; g->f70 = f; __asm__ __volatile__(""); }
-            {
-            if (g->f70 > 0.0f) {
-                slerpY(&g->q80, &g->q80, q30, g->f70, &u.v.c);
-                normalize4(&g->q80);
-                quatMul(&g->q10, q50, &g->q80);
-                normalize4(&g->q10);
-                goto set;
-            }
-            }
+            { float f = g->f70; if (!(0.0f <= f)) f = 0.0f; g->f70 = f; }
         }
-        g->q80.q = Q(q30);
-        g->q10.q = Q(q20);
+        if (g->f70 > 0.0f) {
+            { void *o_ = &g->q80; void *a_ = &g->q80; float t_ = g->f70; union { float f; int i; } d_;
+                Q(&u.v.c) = Q(q30); d_.f = dot4m(a_, &u.v.c); if (d_.i < 0) negate4(&u.v.c); lerp4(o_, a_, &u.v.c, t_); }
+            normalize4(&g->q80);
+            quatMul(&g->q10, q50, &g->q80);
+            normalize4(&g->q10);
+        } else {
+            g->q80.q = Q(q30);
+            g->q10.q = Q(q20);
+        }
     set:
         quatZAxis(&u.v.c, &g->q80);
         getTurnAndPitchFromDir(&u.v.c, &turn2, &pitch2);
