@@ -583,7 +583,9 @@ Boot to title first; saves last.
    with the SDK names, and the arena heap (`malloc`). Done: in `ee_kernel.c`
    and `sdk_kernel.c` (with `sdk_alloc.c`, the range allocator the IOP heap
    now shares), tested by `test_sdk_kernel`.
-5. **libpad2 and libvib** over `pad.c`.
+5. **libpad2 and libvib** over `pad.c`. Done: `sdk_pad.c`, tested by
+   `test_sdk_pad` (which replays the Loader's `padSys*` logic). The host loop
+   feeds it with `sdk_pad_set` and reads the motors for rumble.
 6. **libgraph, libdma and libpkt** into the Render translator.
 7. **libmc2**, as a separate follow-up.
 
