@@ -1,74 +1,115 @@
-/* ~110 word diffs, same size (137 words). Static (alabel) ADPCM stream position lookup: maps o+0x278+a1 against the current segment end (res+0x10 -> +0x14); when a seek callback (o+0x7C) exists and the position crosses the boundary, it asks the callback to prefetch, advances the 5-bit slot field in the 64-bit word at o+0x38 to the next non-empty slot (12 slots at o+0xC) and resolves its entry in SH_AdpcmFileDEFAULT (20-byte records); otherwise it computes the position inside the current segment (setting bit 40 when the segment has no preload flag). Original keeps the slot counter in memory (address passed to the callback) and loads the segment pointer into different registers; ours promotes it. */
+/* Parked attempt: 5 differing words, try_compilers -O2 -G0 -fno-strict-aliasing (53 without).
+ * Static ADPCM stream position lookup: maps base + a1 against the current segment's end.
+ * When a seek callback exists and the position crosses the boundary, it asks the callback
+ * to prefetch, advances the 5-bit cur bitfield to the next non-empty slot (12 slots at
+ * 0xC) and resolves its entry in SH_AdpcmFileDEFAULT. Otherwise it computes the position
+ * inside the current segment.
+ * The word at 0x3C is unsigned int bitfields in an 8-byte aligned struct, so gcc accesses
+ * them with ld/sd 0x38 as the Original does. The slot search breaks out of a while (1)
+ * loop so the mask and address loads hoist out of it. cur stays an address-taken local
+ * passed to the callback. (108 -> 5)
+ * Left: the ld of 0x38 before the loop lands in v1 where the Original uses v0.
+ */
+#ifdef NONMATCHING
 extern int DldSysUndefSymbol;
-extern char SH_AdpcmFileDEFAULT[];
 extern char B_0014E898[];
 
-typedef int (*SeekFn)(unsigned int, int, void *, void *, int);
+typedef struct Seg {
+    char pad0[0xC];
+    int preload;
+    int addr;
+    int end;
+} Seg;
 
-#ifdef NONMATCHING
-static void func_000DB530(char *o, int a1, int *out1, int *out2, int *out3)
+typedef struct Res {
+    char pad0[0x10];
+    Seg *seg;
+} Res;
+
+typedef struct File {
+    char pad0[0x10];
+    Res *res;
+} File;
+
+extern File SH_AdpcmFileDEFAULT;
+
+typedef int (*SeekFn)(unsigned int, int, void *, int *, int);
+
+typedef struct Adpcm {
+    int active;
+    int f4;
+    int f8;
+    int slot[12];
+    unsigned int b32 : 8;
+    unsigned int loop : 1;
+    unsigned int cur : 5;
+    unsigned int rest : 18;
+    char pad40[0x7C - 0x40];
+    SeekFn seek;
+    int user;
+    char pad84[0x274 - 0x84];
+    Res *res;
+    int base;
+} __attribute__((aligned(8))) Adpcm;
+
+static void func_000DB530(Adpcm *o, int a1, int *out1, int *out2, int *out3)
 {
-    int base = *(int *)(o + 0x278);
-    SeekFn fn = *(SeekFn *)(o + 0x7C);
-    char *res = *(char **)(o + 0x274);
+    int base = o->base;
+    SeekFn fn = o->seek;
+    Res *res = o->res;
     int pos = base + a1;
-    char *ent;
+    Seg *seg;
     int lo;
 
     if (fn != 0) {
-        unsigned int index = (unsigned int)(B_0014E898 - o) / 0x560u;
+        unsigned int index = (unsigned int)(B_0014E898 - (char *)o) / 0x560u;
         int cur;
-        unsigned long bits;
-        char *file;
-        char *e;
-        int i;
-        char *r;
 
-        ent = *(char **)(res + 0x10);
-        lo = *(int *)(ent + 0x14);
+        seg = res->seg;
+        lo = seg->end;
         if (base < lo && !(pos < lo)) {
-            fn(index, lo, o + 4, &cur, *(int *)(o + 0x80));
-            bits = *(unsigned long *)(o + 0x38);
-            cur = (int)((bits >> 41) & 0x1F) + 1;
-            for (;;) {
-                if (cur >= 12) {
+            File *file;
+            Res *e;
+
+            fn(index, lo, &o->f4, &cur, o->user);
+            cur = o->cur + 1;
+            while (1) {
+                if (cur >= 12)
                     cur = 0;
-                }
-                if (*(int *)(o + 0xC + cur * 4) != 0) {
+                if (o->slot[cur] != 0) {
+                    o->cur = cur;
+                    file = DldSysUndefSymbol == (int)&SH_AdpcmFileDEFAULT ? 0 : &SH_AdpcmFileDEFAULT;
+                    e = file->res; e += o->slot[cur];
                     break;
                 }
                 cur++;
             }
-            i = cur;
-            *(unsigned long *)(o + 0x38) = (bits & 0xFFFFC1FFFFFFFFFFUL) | ((unsigned long)(i & 0x1F) << 41);
-            file = DldSysUndefSymbol == (int)SH_AdpcmFileDEFAULT ? 0 : SH_AdpcmFileDEFAULT;
-            e = *(char **)(file + 0x10) + *(int *)(o + 0xC + i * 4) * 20;
-            r = *(char **)(o + 0x274);
-            if (e == r) {
-                *out3 = *(int *)(*(char **)(e + 0x10) + 0x10) + (pos - lo);
-                *out1 = pos - *(int *)(o + 0x278);
+            if (e == o->res) {
+                *out3 = e->seg->addr + (pos - lo);
+                *out1 = pos - o->base;
             } else {
-                *out3 = *(int *)(e + 0x10);
-                *out1 = lo - *(int *)(o + 0x278);
+                *out3 = e->seg->addr;
+                *out1 = lo - o->base;
             }
             *out2 = (int)e;
             return;
         }
-    } else {
-        ent = *(char **)(res + 0x10);
-        lo = *(int *)(ent + 0x14);
     }
-    if (base < lo && !(pos < lo)) {
-        *out1 = pos - base;
-        *out3 = *(int *)(ent + 0x10) + (pos - lo);
-        *out2 = *(int *)(o + 0x274);
-        if (*(int *)(ent + 0xC) == 0) {
-            *(unsigned long *)(o + 0x38) |= 0x100000000000UL;
+    seg = res->seg;
+    {
+        int end = seg->end;
+        if (base < end && !(pos < end)) {
+            *out1 = pos - base;
+            *out3 = seg->addr + (pos - end);
+            *out2 = (int)o->res;
+            if (seg->preload == 0) {
+                o->loop = 1;
+            }
+        } else {
+            *out1 = a1;
+            *out2 = (int)o->res;
+            *out3 = o->base + a1;
         }
-    } else {
-        *out1 = a1;
-        *out2 = *(int *)(o + 0x274);
-        *out3 = *(int *)(o + 0x278) + a1;
     }
 }
 #endif
