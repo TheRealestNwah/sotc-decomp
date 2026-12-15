@@ -49,7 +49,9 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 3 diffs (was 113), same size (260 words). The partition from iosCreatePartition is stored at layout +0x2D4 and used for the allocation, the wait loops test before running, the camera timing is 1.0 (kept in $f20) unless layout +0x2DC holds a value, the demo data are pointers offset by 4, and the LWS movie gets the game camera. The menu loop runs scrRun every pass and only does its work while the sprite menu flag is set; it leaves through gotos. Remaining: the gcGlobalVar +0x1AC wait loop computes the base in $v0 and copies it to $s0 in the branch delay slot (ours computes it straight into $s0). */
+/* The gcGlobalVar +0x1AC wait loop tests through the address computed for the
+ * first test and then loops on a copy made by an empty asm, so the base is
+ * computed in $v0 and copied to $s0 in the branch delay slot. */
 void demo_title(void)
 {
     int flag;
@@ -78,8 +80,13 @@ void demo_title(void)
         scrRun();
     {
         char *gc = gcGlobalVar;
-        while (*(int *)(gc + 0x1AC))
-            scrRun();
+        if (*(int *)(gc + 0x1AC)) {
+            char *g2;
+            __asm__("" : "=r"(g2) : "0"(gc));
+            do
+                scrRun();
+            while (*(int *)(g2 + 0x1AC));
+        }
     }
     t = 1.0f;
     fadeIn(0, 0, t);
@@ -127,4 +134,3 @@ end:
     p = 0;
     SetScriptObjDeleteCallBackFunc(s4, 0, 0);
 }
-#endif
