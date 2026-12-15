@@ -73,12 +73,9 @@ static inline int getClass(void *ptn, int sz) {
     return c;
 }
 
-#ifdef NONMATCHING
-/* Parked: 4 differing words, try_compilers -O2 -G0 -fno-strict-aliasing. Allocates a
-   block of size bytes aligned to align from the partition's size-class lists, splitting
-   off the tail as a new free block. The loop, unlink, split and tail match; left is the
-   prologue schedule at 0x54-0x6C, where the Original rounds size up after the align
-   movn and ours before it. */
+/* Allocates a block of size bytes aligned to align from the partition's size-class
+   lists, splitting off the tail as a new free block. The size rounding pins -4 to $v1,
+   where the Original reuses the 0xFFFFFF mask's register, and size + 3 to $a1. */
 static void *func_00001460(Ptn *ptn, unsigned int size, int align, void *ra) {
     Bucket *tbl;
     Bucket *bk;
@@ -94,14 +91,17 @@ static void *func_00001460(Ptn *ptn, unsigned int size, int align, void *ra) {
     unsigned int l;
     int x;
 
-    if (align < 4) {
+    if (align < 4)
         align = 4;
-    }
     tbl = PTR(ptn->table);
-    if (size < 4) {
+    if (size < 4)
         size = 4;
+    {
+        register unsigned int t asm("$5") = size + 3;
+        register int m asm("$3") = ~3;
+        size = t & m;
     }
-    size = (size + 3) & ~3;
+
     idx = getClass(ptn, size) - 1;
     words = (int)size >> 2;
     bk = &tbl[idx];
@@ -172,4 +172,3 @@ found:
     b->r2 = x >> 18;
     return data;
 }
-#endif

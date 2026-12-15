@@ -1,11 +1,9 @@
 /* func_00006B98: runs the track A byte stream of a Shock_Decode node (static, called from
-   Shock_Decode in Shock_Decode.c).
-   Parked: 5 differing words, try_compilers -O2 -G0, all in the final 0x80 check. Without
-   the $a0 pin on p it scores 17: p and c swap $a0/$a1 across the loop (global-alloc
-   priority). The fields are read directly (no locals), the loop is rotated with
-   goto test, and the redundant ret = 0 before it keeps the entry block so its loads
-   cross-jump into the end of the callback block as in the Original. */
-#ifdef NONMATCHING
+   Shock_Decode in Shock_Decode.c). The fields are read
+   directly (no locals), the loop is rotated with goto test, and the redundant ret = 0
+   before it keeps the entry block so its loads cross-jump into the end of the callback
+   block as in the Original. */
+
 typedef struct ShockNode {
     unsigned char kind;
     unsigned char b1;
@@ -30,9 +28,9 @@ typedef struct ShockNode {
     unsigned char c26;
     unsigned char c27;
 } ShockNode;
-int func_00006B98(ShockNode *n, void (*cb)(ShockNode *, unsigned char *)) {
+static int func_00006B98(ShockNode *n, void (*cb)(ShockNode *, unsigned char *)) {
     int ret = 0;
-    register unsigned char *p asm("$4");
+    unsigned char *p;
     int c;
     int x;
     unsigned char b;
@@ -106,7 +104,8 @@ int func_00006B98(ShockNode *n, void (*cb)(ShockNode *, unsigned char *)) {
     }
     if (n->s10 >= n->sE) {
         n->s12 = 0;
-        c = n->a[++n->s8];
+        n->s8++;
+        c = n->a[n->s8];
         if (c == 0x80) {
         stop:
             n->kind &= 0xFE;
@@ -114,4 +113,3 @@ int func_00006B98(ShockNode *n, void (*cb)(ShockNode *, unsigned char *)) {
     }
     return ret;
 }
-#endif
