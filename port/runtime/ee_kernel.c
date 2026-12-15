@@ -20,6 +20,9 @@ struct Thread {
     int wait_id;
     int wakeup_count;
     int wait_result;
+    int delaying;      /* in DelayThread until wake_time */
+    int intr_disabled; /* DIntr state; the EE keeps it per thread context */
+    uint64_t wake_time, delay_seq;
     void *start_arg;
     Fiber *fiber;
     /* Links in the one queue the thread is on: a ready queue while it is
@@ -43,6 +46,14 @@ static struct {
     int interrupt_depth;
     Fiber *graveyard; /* fiber of a thread that deleted itself */
     Queue ready[EE_MAX_PRIORITY + 1];
+    uint64_t now, delay_seq;
+    int host_intr_disabled;
+    uint32_t intc_mask, intc_pending;
+    int next_handler_id;
+    struct {
+        int id;
+        int (*fn)(int cause);
+    } handlers[EE_INTC_CAUSES][EE_MAX_INTC_HANDLERS];
     Thread threads[EE_MAX_THREADS]; /* index = id; 0 unused */
     Sema semas[EE_MAX_SEMAS];       /* index = id; 0 unused */
 } k;
@@ -302,6 +313,7 @@ int ee_StartThread(int id, void *arg)
         return -1;
     }
     t->start_arg = arg;
+    t->intr_disabled = 0;
     t->priority = t->param.initPriority;
     t->wakeup_count = 0;
     make_ready(t);
@@ -327,6 +339,7 @@ int ee_iTerminateThread(int id)
 
     if (!t || t == k.current || t->status == EE_THS_DORMANT)
         return -1;
+    t->delaying = 0;
     if (t->status == EE_THS_WAIT) {
         if (t->wait_type == EE_TSW_SEMA) {
             Sema *s = &k.semas[t->wait_id];
@@ -446,7 +459,7 @@ int ee_iWakeupThread(int id)
 
     if (!t || t == k.current || t->status == EE_THS_DORMANT)
         return -1;
-    if (t->status == EE_THS_WAIT && t->wait_type == EE_TSW_SLEEP)
+    if (t->status == EE_THS_WAIT && t->wait_type == EE_TSW_SLEEP && !t->delaying)
         make_ready(t);
     else
         t->wakeup_count++;
@@ -591,4 +604,196 @@ int ee_iReferSemaStatus(int id, EeSemaParam *info)
 int ee_ReferSemaStatus(int id, EeSemaParam *info)
 {
     return ee_iReferSemaStatus(id, info);
+}
+
+/* Time */
+
+uint64_t ee_kernel_time(void)
+{
+    return k.now;
+}
+
+/* The delayed thread due first, or NULL. */
+static Thread *next_due(void)
+{
+    Thread *best = NULL;
+
+    for (int i = 1; i < EE_MAX_THREADS; i++) {
+        Thread *t = &k.threads[i];
+        if (!t->used || !t->delaying || t->wake_time > k.now)
+            continue;
+        if (!best || t->wake_time < best->wake_time ||
+            (t->wake_time == best->wake_time && t->delay_seq < best->delay_seq))
+            best = t;
+    }
+    return best;
+}
+
+void ee_kernel_advance_time(uint64_t usec)
+{
+    Thread *t;
+
+    if (!k.ready_to_run)
+        return;
+    k.now += usec;
+    while ((t = next_due()) != NULL) {
+        t->delaying = 0;
+        make_ready(t);
+    }
+    reschedule();
+}
+
+int ee_DelayThread(unsigned int usec)
+{
+    Thread *t = k.current;
+
+    if (!may_block())
+        return -1;
+    if (usec == 0)
+        return 0;
+    t->delaying = 1;
+    t->wake_time = k.now + usec;
+    t->delay_seq = k.delay_seq++;
+    block_current(EE_TSW_SLEEP, 0, NULL);
+    return 0;
+}
+
+/* Interrupts */
+
+static int cause_ok(int cause)
+{
+    return k.ready_to_run && cause >= 0 && cause < EE_INTC_CAUSES;
+}
+
+int ee_AddIntcHandler(int cause, int (*handler)(int cause), int next)
+{
+    (void)next;
+    if (!cause_ok(cause) || !handler)
+        return -1;
+    for (int i = 0; i < EE_MAX_INTC_HANDLERS; i++) {
+        if (k.handlers[cause][i].id == 0) {
+            k.handlers[cause][i].id = ++k.next_handler_id;
+            k.handlers[cause][i].fn = handler;
+            return k.handlers[cause][i].id;
+        }
+    }
+    return -1;
+}
+
+int ee_RemoveIntcHandler(int cause, int id)
+{
+    if (!cause_ok(cause) || id <= 0)
+        return -1;
+    for (int i = 0; i < EE_MAX_INTC_HANDLERS; i++) {
+        if (k.handlers[cause][i].id == id) {
+            /* Keep the rest in the order they were added. */
+            memmove(&k.handlers[cause][i], &k.handlers[cause][i + 1],
+                    (size_t)(EE_MAX_INTC_HANDLERS - i - 1) * sizeof(k.handlers[cause][0]));
+            memset(&k.handlers[cause][EE_MAX_INTC_HANDLERS - 1], 0, sizeof(k.handlers[cause][0]));
+            return 0;
+        }
+    }
+    return -1;
+}
+
+int ee_iEnableIntc(int cause)
+{
+    uint32_t bit;
+
+    if (!cause_ok(cause))
+        return -1;
+    bit = 1u << cause;
+    if (k.intc_mask & bit)
+        return 0;
+    k.intc_mask |= bit;
+    return 1;
+}
+
+int ee_iDisableIntc(int cause)
+{
+    uint32_t bit;
+
+    if (!cause_ok(cause))
+        return -1;
+    bit = 1u << cause;
+    if (!(k.intc_mask & bit))
+        return 0;
+    k.intc_mask &= ~bit;
+    k.intc_pending &= ~bit;
+    return 1;
+}
+
+int ee_EnableIntc(int cause)
+{
+    return ee_iEnableIntc(cause);
+}
+
+int ee_DisableIntc(int cause)
+{
+    return ee_iDisableIntc(cause);
+}
+
+static void run_handlers(void *arg)
+{
+    int cause = *(int *)arg;
+    int (*fns[EE_MAX_INTC_HANDLERS])(int);
+    int n = 0;
+
+    /* A handler may remove itself; run the list as it was raised. */
+    for (int i = 0; i < EE_MAX_INTC_HANDLERS && k.handlers[cause][i].id; i++)
+        fns[n++] = k.handlers[cause][i].fn;
+    for (int i = 0; i < n; i++)
+        fns[i](cause);
+}
+
+/* The running context's interrupt-enable state: a thread's own, or the
+ * host's. */
+static int *intr_disabled(void)
+{
+    return k.current ? &k.current->intr_disabled : &k.host_intr_disabled;
+}
+
+static void deliver(int cause)
+{
+    ee_kernel_interrupt(run_handlers, &cause);
+}
+
+/* Delivers held causes, lowest first, while the running context accepts
+ * them. A cause raised inside a handler is delivered after it. */
+static void deliver_pending(void)
+{
+    while (k.intc_pending && !*intr_disabled() && !k.interrupt_depth) {
+        int cause = 0;
+        while (!(k.intc_pending & (1u << cause)))
+            cause++;
+        k.intc_pending &= ~(1u << cause);
+        deliver(cause);
+    }
+}
+
+void ee_kernel_raise_intc(int cause)
+{
+    if (!cause_ok(cause) || !(k.intc_mask & (1u << cause)))
+        return;
+    k.intc_pending |= 1u << cause;
+    deliver_pending();
+}
+
+int ee_DIntr(void)
+{
+    int *flag = intr_disabled();
+    int was = !*flag;
+
+    *flag = 1;
+    return was;
+}
+
+int ee_EIntr(void)
+{
+    int *flag = intr_disabled();
+    int was = !*flag;
+
+    *flag = 0;
+    deliver_pending();
+    return was;
 }
