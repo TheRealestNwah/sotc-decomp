@@ -1,8 +1,10 @@
-/* Beard chain step: resolves the beard parameters, moves each node toward its rest
-   direction under gravity and wind, casts the collision rays (func_00125128 with the
-   func_00125278 callback) and stores the corrected node quaternions. Built with
-   -fno-strict-aliasing: the Original keeps the int store to D_0017B8C0 ahead of the
-   float parameter loads, which gcc only does when the two may alias. */
+/* nico_beard: the beard chain update. nico_BeardNext steps one node: it resolves the
+   beard parameters, moves the node toward its rest direction under gravity and wind,
+   casts the collision rays (func_00125128 with the func_00125278 callback) and stores
+   the corrected node quaternion. nico_BeardLast runs it for the last node, then moves
+   the chain's tip work to the end of that node's bone. Built with -fno-strict-aliasing:
+   nico_BeardNext's Original keeps the int store to D_0017B8C0 ahead of the float
+   parameter loads, which gcc only does when the two may alias. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
@@ -75,6 +77,7 @@ extern float adjustAnglePI(float);
 extern void SetQuaternionByAxisRotateV(void *, short, void *);
 extern int GetLimitationQuaternion(void *, void *, float);
 extern void GetMotionMatrix(char *, Vec4 *, char *, Vec4 *, int, int);
+extern void GetMotionNodeQuaternionPos(float *, float *, int, int, int);
 
 static inline char *dldResolve(unsigned int *h)
 {
@@ -194,6 +197,26 @@ static inline void quatDirY(void *d, void *q)
                          "vadd.w vf5, vf0, vf0\n"
                          "vmulw.xyz vf6, vf6, vf5w\n"
                          "vaddw.y vf6, vf6, vf0w\n"
+                         "sqc2 vf6, 0x0(%0)\n"
+                         : : "r"(d), "r"(q) : "memory");
+}
+
+static inline void quatDirZ(void *d, void *q)
+{
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmul.xyzw vf5, vf4, vf4\n"
+                         "vmr32.xyzw vf6, vf4\n"
+                         "vmul.xyzw vf7, vf6, vf4\n"
+                         "vmr32.xyzw vf6, vf6\n"
+                         "vmul.xyzw vf8, vf6, vf4\n"
+                         "vsubx.z vf6, vf0, vf5x\n"
+                         "vsuby.z vf6, vf6, vf5y\n"
+                         "vaddw.y vf6, vf7, vf7w\n"
+                         "vsuby.x vf6, vf8, vf8y\n"
+                         "vsub.w vf6, vf0, vf0\n"
+                         "vadd.w vf5, vf0, vf0\n"
+                         "vmulw.xyz vf6, vf6, vf5w\n"
+                         "vaddw.z vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(d), "r"(q) : "memory");
 }
@@ -383,4 +406,30 @@ void nico_BeardNext(BeardArg *arg)
     bw->unk10.q = arg->unkC[arg->index].q;
     bw->unk20.q = arg->unk4[arg->index].q;
     D_0017B8BC++;
+}
+
+void nico_BeardLast(BeardArg *arg)
+{
+    int chara = arg->chara;
+    BeardWork *beard = GetCharacterClass(chara)->beard;
+    Vec4 t;
+    Vec4 q;
+    Vec4 pos;
+
+    nico_BeardNext(arg);
+    beard += D_0017B8BC;
+    GetMotionNodeQuaternionPos(q.f, pos.f, chara, arg->index, 1);
+    quatDirZ(t.f, q.f);
+    scale3(t.f, t.f, length3(BONE_SCALE(arg)));
+    vmul3(t.f, t.f, GetLayoutClass(chara) + 0x90);
+    vadd3(t.f, t.f, pos.f);
+    if (beard->initialized) {
+        vsub3(beard->vel.f, t.f, beard->pos.f);
+        scale3(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
+        beard->vel.f[3] = 1.0f;
+    } else {
+        vzero(beard->vel.f);
+        beard->initialized = 1;
+    }
+    beard->pos.q = t.q;
 }
