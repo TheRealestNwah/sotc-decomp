@@ -62,21 +62,24 @@ typedef struct {
 
 extern SqPlayer B_000C5C18[];
 
-#ifdef NONMATCHING
-/* Parked: 65 words differ (register allocation and scheduling); permuter
- * stalled around 1300. */
-static void func_00021488(int n)
-{
-    SqPlayer *p = &B_000C5C18[n];
+/* The stores before the loop keep source order (volatile). $5 and $6 hold
+ * 0x40 and -1 for the last two, then the loop's two 1s; hiding their value
+ * behind the hard registers makes jump emit movz instead of sltiu. The empty
+ * asm keeps k ($7) live to the loop so the hoisted 9 lands in $14. */
+static void func_00021488(int n) {
+    volatile SqPlayer *p = &B_000C5C18[n];
     SqCh *c;
     int i;
+    register int one asm("$5");
+    register int two asm("$6");
+    int k;
 
     p->unk64 = -0x80;
-    p->unk14 = 1;
+    p->unk14 = k = 1;
     p->unk38 = 0x7F;
     p->unk44 = 0x1000;
     p->unk30 = 0;
-    p->unk2AC = 1;
+    p->unk2AC = k;
     p->unk34 = 0x7F;
     p->unk2C = 0;
     p->unk24 = 0;
@@ -86,14 +89,17 @@ static void func_00021488(int n)
     p->unk40 = 0;
     p->unk60 = 0;
     p->unk10 = 0;
-    p->unk3C = 0x40;
-    p->unk0 = -1;
-    c = p->ch;
+    p->unk3C = one = 0x40;
+    p->unk0 = two = -1;
+    one = 1;
+    two = 1;
+    asm("" : "+r"(two) : "r"(k));
+    c = (SqCh *)p->ch;
     for (i = 0; i < 16; i++) {
-        int one = 1; int drum = (i == 9) ? one : 0;
+        int drum;
+
         c->owner = n;
         c->unk4 = 0;
-        c->unk2C = 1 - drum;
         c->unk8 = 0xFF;
         c->unkC = 0x40;
         c->unk10 = 0;
@@ -119,10 +125,14 @@ static void func_00021488(int n)
         c->unk58 = 0;
         c->unk38 = 0;
         c->unk3C = 0;
-        c->unk46 = 1;
-        c->unk44 = 1;
+        c->unk46 = two;
+        c->unk44 = two;
+        drum = 0;
+        if (i == 9) {
+            drum = one;
+        }
         c->unk28 = drum;
+        c->unk2C = one - drum;
         c++;
     }
 }
-#endif
