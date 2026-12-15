@@ -13,11 +13,6 @@ static inline int checkClothSurface(char *characterClass, float limit)
     return 1;
 }
 
-int nico_horseClothOverSurfDetectFunc(void *character)
-{
-    return checkClothSurface(GetCharacterClass(character), 1.2f);
-}
-
 int nico_playerClothOverSurfDetectFunc(void *character)
 {
     return checkClothSurface(GetCharacterClass(character), 0.8f);
