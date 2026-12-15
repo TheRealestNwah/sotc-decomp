@@ -1,12 +1,11 @@
-/* The game's top-level flow script (boot, language select, memory card check, the in-game
- * loop and the game over / ending / time attack transitions). The file's gameflowSheetMgr*
- * helpers are inlined here (static inline gfSplFsStart/gfSplFsEnd/gfAllReqWait), which keeps
- * each address in a saved register across scrRun; rootStarted = 1 after the gcCreateScriptObj
- * call sets the reload-register rotation for the rest of the function; case 1 repeats the
- * reload tail so cross-jumping leaves the Original's lui in both predecessors.
- * gStatCheckPointSave takes no argument: the a0 = 0 in the bnez delay slot at 0x730 is reorg's
- * copy of controllerAlertDisable(0)'s setup from the branch target, and a spurious argument
- * would keep a0 live on the fall-through and force bnel. */
+/* GAMECORE game flow (st_gameflow.c): the pause/menu pause script, the checkpoint and boss reload
+ * routines, the system script thread, the top-level flow script (boot, language select, memory
+ * card check, the in-game loop and the game over / ending / time attack transitions) and the small
+ * gameflow helpers and script entries that go with it.
+ *
+ * st_gameflow inlines the gameflowSheetMgr* helpers (gfSplFsStart/gfSplFsEnd/gfAllReqWait) and
+ * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
+ * calling the global functions changes the generated code. */
 typedef struct {
     char pad0[0x178];
     float time;
@@ -31,44 +30,198 @@ typedef struct {
     int end;
 } BootWork;
 
+typedef struct {
+    int normal;
+    int pad4;
+    int hard;
+    int padC;
+    int *flag;
+} TAItem;
+
+typedef struct {
+    char pad[0x10];
+    TAItem *items;
+} TAList;
+
+typedef int s128 __attribute__((mode(TI)));
+typedef union {
+    s128 q;
+    float f[4];
+    int i[4];
+} Vec4;
+
+typedef struct {
+    int v[3];
+} Segs;
+
+
+extern void *isysGetThisSubThread(void);
+extern void scrInit(void *);
+extern int B_00184870;
+extern int gstatTimeAttackMode;
+extern int vschedGameTimeExec;
+extern int gameflowStartMenuKaisou;
+extern int D_0017A08C;
+extern int SeList_pause;
+extern void PauseGame(int);
+extern void execPause(void);
+extern void timeAttackPauseScriptBegin(void);
+extern void fadeOut(float, int, int);
+extern void setLayerFade(int);
+extern void ReplayPauseScriptBegin(void);
+extern void adpcmGamePause(int);
+extern void sndSepPauseAll(int);
+extern int sePlaySystemSound(int);
+extern void scrRunM(int);
+extern int checkPointChangeHorse;
+extern int gameflowBootBossWait;
+extern void *DldSysUndefSymbol;
+extern TAList SH_TimeAttackItemListDEFAULT;
+extern void PauseSeamlessStageManager(int);
+extern void PauseCamFinalizer(int);
+extern void SetupStageManager(int);
+extern void SetupStageManagerWithVariationId(int, int);
+extern int gStatCheckPointLoad(void);
+extern float GetTimeAttackTimeLimit(void);
+extern char *bossStatGetDeadBoss(void);
+extern char *bossStatGetActiveBoss(void);
+extern void _gameFlagSet(int);
+extern void _gameFlagCls(int);
+extern int _gameFlagChk(int);
+extern int time_attack_get_clear_num(void);
+extern int getGameHardMode(void);
+extern int _omakeGetFlagChk(int);
+extern int _omakeSelectFlagChk(int);
+extern void omakeGetAndSelectSet(int);
+extern void omakeGetAndSelectCls(int);
+extern void gStatOmakeSave(void);
+extern void gStatRestartPlayerChara(void);
+extern void gStatReloadHorseChara(void);
+extern void gStatLoadPlayerAccessories(void);
+extern void scrRun(void);
+extern int bgmStandby(void *, int, int, int *);
+extern int bgmChkStandbyComplete(int);
+extern void bgmPlay(int, float);
+extern void setScrDemoMangerFinishCallback(void (*)(void *), int);
+extern void sheetMgrAllReqWait(int *);
 extern GcGlobal gcGlobalVar;
-extern char rootPtn[];
-extern char ZeroPoint[];
-extern char IdentityQuaternion[];
-extern char SH_StageDataDEFAULT[];
+extern int gstatKaisouMode;
+extern char *BossStatus_EVIS;
+extern void *SCRGetFirstObj(void *);
+extern void setNowLoadingMessageDisplayFlag(int);
+extern void backStageInit(void);
+extern void *getPlayerColCont2(void *);
+extern void ColCont2_Release(void *);
+extern void YattsukeGetSeamlessAreaCenter(Vec4 *, int);
+extern void GetQuaternionByDegEulerYXZ(Vec4 *, float, float, float);
+extern void DebugSetObjectGeometry(void *, Vec4 *, Vec4 *);
+extern char *GetLayoutClass(void *);
+extern void backStageGobjSave(int);
+extern void gStatUnloadHorseChara(void);
+extern void bossStatSekibanJumpSetHorsePos(char *);
+extern void *get_main_cameraman(void);
+extern void *get_game_camera(void *);
+extern void reset_game_camera(void *);
+extern void timeAttackTimeScriptBegin(float);
+extern int ScrIntrDef_SYSTEM_PAUSE;
+extern int ScrIntrDef_SYSTEM_CONTINUE;
+extern int ScrIntrDef_DEMO_PAUSE;
+extern int ScrIntrDef_DEMO_CONTINUE;
+extern int ScrIntrDef_MENU_PAUSE;
+extern int ScrIntrDef_MENU_CONTINUE;
+extern int ScrIntrDef_GAME_ENDING;
+extern int ScrIntrDef_JUMP_HOKORA;
+extern int ScrIntrDef_JUMP_SEKIBAN;
+extern int ScrIntrDef_START_ACTIVE_DEMO;
+extern int ScrIntrDef_DEBUG_CHECKPOINT_LOAD;
+extern int ScrIntrDef_GAME_CANCEL;
+extern int ScrIntrDef_TIMEATTACK_MENU_START;
+extern int ScrIntrDef_TIMEATTACK_RETRY;
+extern char D_0017A098[];
+extern char D_0017A0B0[];
+extern char D_0017A0C8[];
+extern char D_0017A0E0[];
+extern char D_0017A0F8[];
+extern char D_0017A110[];
+extern char D_0017A128[];
+extern char D_0017A140[];
+extern char D_0017A158[];
+extern char D_0017A170[];
+extern char D_0017A188[];
+extern char D_0017A1A0[];
+extern char D_0017A1B8[];
+extern char D_0017A1D0[];
+extern int D_0017A05C;
+extern int D_0017A060;
+extern int D_0017A064;
+extern int D_0017A068;
+extern int D_0017A06C;
+extern int D_0017A07C;
+extern void scriptIntrEntryChildThread(int, void *, void *, void *);
+extern void fadeTickProc(void);
+extern void setPlayerStatusSwitch(int);
+extern void seStop(int);
+extern void func_00018B08(void);
+extern void func_00018B38(void);
+extern void func_00018A58(void);
+extern int D_0017A074;
 extern int padManagerData[];
+extern void sheetMgrSpecialFsStart(char *, int, int *);
+extern void sheetMgrSpecialFsEnd(char *, int *);
+extern int B_00184874;
+extern int D_0017A084;
+extern int D_0017A088;
+extern void SetCaptionPauseFlag(int);
+extern int D_0017A080;
+extern void ReleaseGame(int);
+extern void gameModeSet(int);
+extern void timeAttackInScriptBegin(void);
+extern void ReplayInScriptBegin(void);
+extern int begin_check_and_boot_boss_subjective_camera_lws_animation(void);
+extern void end_check_and_boot_boss_subjective_camera_lws_animation(void);
+extern void fadeIn(float, int, int);
+extern int D_0017A078;
+extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
+extern int ScriptSpriteMenuObjDef_SPRITE_GAME_OVER_LAYOUT;
+extern int D_0017A090;
+extern void bgmStop(void *, int *, float);
+extern void *getFogUnderWater(void);
+extern char *sePlay(char *);
+extern void soundSetRevMode(int, int);
+extern char *D_0017A1E4;
+extern char *SeList_in_water_muddy1;
+extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
+extern int sePlay3D(int, void *, int, int);
+extern int SeList_hp_alert;
+extern int SeList_grip_alert;
+extern int SeList_grip_alert_vo;
+extern char B_001847F0[];
+extern char IdentityQuaternion[];
+extern char ZeroPoint[];
+extern void set_nowloadingflag(int);
+extern void bootmccheckscript(int, int);
+extern int _optionWorkChk(int);
+extern void bootprogressivecheck(int);
+extern void bootscelogoscript(int, int);
+extern int gcCheckStageLoadFinish(void);
+extern void stagemanager_unloadstagecore(int);
+extern BootWork B_00184878;
+extern char rootPtn[];
+extern char SH_StageDataDEFAULT[];
 extern int __gameMode;
 extern int playerEnableDeath;
-extern int gameflowBootBossWait;
-extern int gameflowStartMenuKaisou;
 extern int gameflowAlertDisable;
-extern int gstatTimeAttackMode;
-extern int gstatKaisouMode;
-extern int vschedGameTimeExec;
-extern void *DldSysUndefSymbol;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerSleepStart;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerSleepEnd;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerPrayEnd;
-extern int ScrIntrDef_MENU_PAUSE;
 extern int SeList_grip_release;
 extern int AdpcmSeq_game_over;
 extern int SavePoint_SAVE_F4;
 extern int ScriptAnimationObjDef_FILM_NOISE_TIMEATTACK;
-
 extern int D_0017A050;
 extern int D_0017A054;
-extern int D_0017A060;
-extern int D_0017A06C;
-extern int D_0017A074;
-extern int D_0017A078;
-extern int D_0017A07C;
-extern int D_0017A084;
-extern int D_0017A08C;
 extern int D_0017A1E8;
 extern char B_00184830[];
-extern int B_00184870;
-extern int B_00184874;
-extern BootWork B_00184878;
 extern char RO_0017CB20[];
 extern char RO_0017CB30[];
 extern char RO_0017CB40[];
@@ -77,37 +230,23 @@ extern char RO_0017CB58[];
 extern char RO_0017CB60[];
 extern char RO_0017CB70[];
 extern char RO_0017CB80[];
-
-extern void func_000167B8(void *);
 extern void st_boss_status(void *);
 extern void st_mcBootChk(void *);
 extern void arrowManagerInit(void *);
 extern void func_00018BC0(void *);
 extern void rootscripttest(void *);
-extern void func_000188B0(void *);
 extern void func_00018C98(void *);
-
-extern void *isysGetThisSubThread(void);
-extern void scrInit(void *);
-extern void scrRun(void);
-extern void scrRunM(int);
 extern void controllerAlertDisable(int);
 extern void *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, char *, void *);
-extern void *gcCreateScriptObj(void *, void *, void *, int, int, int, char *);
-extern void sheetMgrSpecialFsStart(char *, int, int *);
-extern void sheetMgrSpecialFsEnd(char *, int *);
-extern void sheetMgrAllReqWait(int *);
 extern void sheetMgrLoadSegmentIndex(char *, int, int *);
 extern void sheetMgrUnloadSegmentIndex(char *, int, int);
 extern void gStatInit(void);
 extern void gStatInitNotOmakeInit(void);
 extern void languageMenuLoad(void);
 extern void languageMenuUnload(void);
-extern void set_nowloadingflag(int);
 extern void bootChooseLangScript(void);
 extern int menuSelected(void);
 extern int commonDataLoad(int *);
-extern int gcCheckStageLoadFinish(void);
 extern void createPauseMenuMap(void);
 extern void initPauseMenuMap(void);
 extern void SCRDeleteAllActiveScriptAnimationObj(void);
@@ -115,51 +254,27 @@ extern void free_all_emitter_and_particle_particle_manager(void);
 extern void setHorseAIStopFlag(int);
 extern void FlushStageManager(int);
 extern void setSmallManagerSystemLock(int);
-extern void PauseGame(int);
-extern void ReleaseGame(int);
 extern int *getDemoEnableFlag(void);
 extern void stagemanager_loadstagecore(void *, int, int, int);
-extern void stagemanager_unloadstagecore(int);
 extern void bootmccheckscriptNoBoot(void);
 extern void gStatLoadPlayerChara(int);
 extern void gStatLoadHorseChara(int);
 extern void gStatUnloadPlayerChara(void);
-extern void gStatUnloadHorseChara(void);
-extern void gStatLoadPlayerAccessories(void);
 extern void gStatCheckPointSave(void);
 extern void isysAddGroupWithLinkParam(void *, void *, int, int);
-extern void adpcmGamePause(int);
-extern void sndSepPauseAll(int);
 extern void SetCamFinalizerReady(int);
 extern void bossStatInitCloudLayout(void);
 extern void st_opflow(void *, int *);
-extern void func_000160E0(int, int);
-extern void func_00016450(int);
-extern char *bossStatGetActiveBoss(void);
 extern char *bossStatSrhSheetAliveBoss(void);
 extern void bossStatSetActiveBoss(char *);
 extern void bossStatSetDeadBoss(int);
 extern int bossStatBootChk(void);
 extern void checkReadyPlayerCollision(void);
-extern void *get_main_cameraman(void);
-extern void *get_game_camera(void *);
-extern void reset_game_camera(void *);
 extern void setEventScriptEnable(int);
-extern void gameModeSet(int);
 extern void gameModeCls(int);
-extern int _omakeSelectFlagChk(int);
-extern int begin_check_and_boot_boss_subjective_camera_lws_animation(void);
-extern void end_check_and_boot_boss_subjective_camera_lws_animation(void);
 extern void check_and_boot_boss_subjective_camera_lws_animation(float, float);
 extern void allArrowRelease(void);
-extern void setNowLoadingMessageDisplayFlag(int);
-extern int _gameFlagChk(int);
-extern void _gameFlagCls(int);
-extern void _gameFlagSet(int);
-extern void *SCRGetFirstObj(void *);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
-extern void fadeIn(float, int, int);
-extern void fadeOut(float, int, int);
 extern void PlayerSprStatusBegin(void);
 extern void PlayerSprStatusEnd(void);
 extern void LoadWaitCancel(int);
@@ -180,15 +295,10 @@ extern float _getPlayerHpRatio(void);
 extern float getPlayerMaxHp(void);
 extern void setPlayerMaxHp(float);
 extern void setPlayerMaxGrip(float);
-extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
-extern void sePlay3D(int, void *, int, int);
 extern void activeDemoAbort(void);
 extern int _gameWorkChk(int);
 extern void _gameWorkSet(int, int);
 extern void bgmScriptSetStatus(int);
-extern int bgmStandby(int, int, int, int);
-extern void bgmPlay(int, float);
-extern void bgmStop(int, int, float);
 extern void CancelCaptionSubThreadAll(void);
 extern void QuitCaptionSubThreadAll(void);
 extern void eventBgmAllClose(void);
@@ -211,6 +321,12 @@ extern void st_jumphokoraflow(int);
 extern void st_activedemoflow(int);
 extern int _SCRSetupLWS(int, int, void *, void *, void *);
 extern void _SCRStartLWS(int, int, int, int);
+
+static void func_000160E0(int timeAttack, int fade);
+static void func_00016450(int unused);
+static void func_000167B8(void *arg);
+static void func_000188B0(int *done);
+static void func_000189A8(void *bgm);
 
 static inline char *resourceData(unsigned int *reference)
 {
@@ -267,11 +383,271 @@ static inline void gfAllReqWait(void)
             scrRun();                                                                                        \
     }
 
-/* The game's top-level flow script: boot, language select, memory card check, then the in-game loop and the
-   game over / ending / time attack transitions that follow it. */
-typedef struct {
-    int v[3];
-} Segs;
+
+static inline void set_demo_geometry(void *o, float x, float y, float z, float rx, float ry, float rz)
+{
+    Vec4 pos, q;
+    pos.f[0] = -x;
+    pos.f[1] = y;
+    pos.f[2] = -z;
+    pos.f[3] = 1.0f;
+    GetQuaternionByDegEulerYXZ(&q, rx, -ry, rz);
+    DebugSetObjectGeometry(o, &q, &pos);
+}
+
+static inline void setGeom(void *obj, Vec4 *pos, float ry)
+{
+    Vec4 p;
+    Vec4 q;
+    float x = pos->f[0];
+    float z = pos->f[2];
+    float y = pos->f[1];
+
+    p.f[0] = x;
+    p.f[1] = y;
+    p.f[2] = z;
+    p.f[3] = 1.0f;
+    GetQuaternionByDegEulerYXZ(&q, 0.0f, ry, 0.0f);
+    DebugSetObjectGeometry(obj, &q, &p);
+}
+
+
+static inline void gfChangeHorse(void)
+{
+    if (checkPointChangeHorse == 1) {
+        if (!_omakeSelectFlagChk(8))
+            omakeGetAndSelectSet(8);
+        else
+            omakeGetAndSelectCls(8);
+        gStatOmakeSave();
+    } else if (checkPointChangeHorse == 2) {
+        if (!_omakeSelectFlagChk(9))
+            omakeGetAndSelectSet(9);
+        else
+            omakeGetAndSelectCls(9);
+        gStatOmakeSave();
+    }
+    checkPointChangeHorse = 0;
+}
+
+void st_menupause(void)
+{
+    scrInit(isysGetThisSubThread());
+    if (B_00184870 != 0)
+        return;
+    if (gstatTimeAttackMode == 0) {
+        PauseGame(1);
+        vschedGameTimeExec = 0;
+        execPause();
+    } else {
+        PauseGame(1);
+        vschedGameTimeExec = 0;
+        D_0017A08C = 2;
+        if (gameflowStartMenuKaisou == 0) {
+            timeAttackPauseScriptBegin();
+        } else {
+            fadeOut(0.4f, 1, 0);
+            setLayerFade(0x19);
+            ReplayPauseScriptBegin();
+        }
+    }
+    adpcmGamePause(1);
+    sndSepPauseAll(1);
+    sePlaySystemSound(SeList_pause);
+    scrRunM(0x32);
+}
+
+static void func_000160E0(int timeAttack, int fade)
+{
+    int handle;
+    int st;
+    int stage;
+    int bgm;
+    char *boss;
+
+    bgm = 0;
+    PauseGame(1);
+    PauseSeamlessStageManager(1);
+    PauseCamFinalizer(1);
+    SetupStageManager(-1);
+    if (fade)
+        fadeOut(0.4f, 1, 0);
+    stage = gStatCheckPointLoad();
+    if (timeAttack && GetTimeAttackTimeLimit() >= 0.0f) {
+        TAItem *item;
+        _gameFlagSet(*(int *)(bossStatGetDeadBoss() + 0xCC));
+        {
+            int n = time_attack_get_clear_num();
+            item = SH_TimeAttackItemListDEFAULT.items;
+            item += n;
+        }
+        {
+            int v = getGameHardMode() ? item->hard : item->normal;
+            if (v != 0) {
+                if (_omakeGetFlagChk(getGameHardMode() ? item->hard : item->normal) == 0)
+                    _gameFlagSet(item->flag[2]);
+            }
+        }
+    }
+    gfChangeHorse();
+    gStatRestartPlayerChara();
+    if (!_gameFlagChk(0x1C))
+        gStatReloadHorseChara();
+    gStatLoadPlayerAccessories();
+    PauseCamFinalizer(0);
+    scrRun();
+    SetupStageManagerWithVariationId(1, stage);
+    PauseSeamlessStageManager(0);
+    if (_gameFlagChk(0x1D)) {
+        boss = bossStatGetActiveBoss();
+        _gameFlagCls(0x1D);
+        if (boss) {
+            handle = 0;
+            bgm = 0;
+            if (*(int *)(boss + 0xD8)) {
+                unsigned int *h;
+                _gameFlagSet(*(int *)(boss + 0xD8));
+                if (handle == 0) {
+                    h = (unsigned int *)(boss + 0xD4);
+                    do {
+                        char *res = resourceData(h);
+                        if (res)
+                            handle = bgmStandby(res, 0, 0, &handle);
+                        scrRun();
+                    } while (handle == 0);
+                }
+                while (!bgmChkStandbyComplete(handle))
+                    scrRun();
+                setScrDemoMangerFinishCallback(func_000189A8, handle);
+                bgm = handle;
+            }
+            gameflowBootBossWait = 1;
+        }
+    }
+    scrRun();
+    sheetMgrAllReqWait(&st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+    if (bgm)
+        bgmPlay(bgm, 100.0f);
+}
+
+static void func_00016450(int unused)
+{
+    char *boss = bossStatGetActiveBoss();
+    void *obj = SCRGetFirstObj(gcGlobalVar.objList);
+    Vec4 center;
+    Vec4 pos;
+    Vec4 tmp;
+    int handle;
+    int st;
+    int bgm;
+
+    scrInit(isysGetThisSubThread());
+    PauseGame(1);
+    fadeOut(0.4f, 1, 0);
+    setNowLoadingMessageDisplayFlag(1);
+    SetupStageManager(-1);
+    backStageInit();
+    ColCont2_Release(getPlayerColCont2(obj));
+    tmp.f[0] = -*(float *)(boss + 0x54);
+    tmp.f[1] = *(float *)(boss + 0x58);
+    tmp.f[2] = -*(float *)(boss + 0x5C);
+    tmp.f[3] = 1.0f;
+    pos = tmp;
+    YattsukeGetSeamlessAreaCenter(&center, *(unsigned char *)(boss + 0x51));
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%0)\n"
+                         "vadd.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(&pos), "r"(&center) : "memory");
+    setGeom(obj, &pos, -*(float *)(boss + 0x60));
+    backStageGobjSave(*(int *)(GetLayoutClass(obj) + 0x1A4));
+    gStatRestartPlayerChara();
+    if (boss != BossStatus_EVIS) {
+        gStatReloadHorseChara();
+    } else {
+        if (SCRGetFirstObj(gcGlobalVar.horseList))
+            gStatUnloadHorseChara();
+        _gameFlagSet(0x23A);
+    }
+    bgm = 0;
+    gStatLoadPlayerAccessories();
+    bossStatSekibanJumpSetHorsePos(boss);
+    reset_game_camera(get_game_camera(get_main_cameraman()));
+    scrRun();
+    SetupStageManagerWithVariationId(1, *(unsigned char *)(boss + 0x52));
+    handle = 0;
+    if (*(int *)(boss + 0xD8)) {
+        unsigned int *h;
+        _gameFlagSet(*(int *)(boss + 0xD8));
+        if (handle == 0) {
+            h = (unsigned int *)(boss + 0xD4);
+            do {
+                char *res = resourceData(h);
+                if (res)
+                    handle = bgmStandby(res, 0, 0, &handle);
+                scrRun();
+            } while (handle == 0);
+        }
+        while (!bgmChkStandbyComplete(handle))
+            scrRun();
+        setScrDemoMangerFinishCallback(func_000189A8, handle);
+        bgm = handle;
+    }
+    scrRun();
+    sheetMgrAllReqWait(&st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+    bgmPlay(bgm, 100.0f);
+    if (gstatTimeAttackMode && !gstatKaisouMode)
+        timeAttackTimeScriptBegin(getGameHardMode() ? *(float *)(boss + 0xC8) : *(float *)(boss + 0xC4));
+    gameflowBootBossWait = 1;
+}
+
+static void func_000167B8(void *arg)
+{
+    void *th = isysGetThisSubThread();
+
+    scrInit(th);
+    scriptIntrEntryChildThread(ScrIntrDef_SYSTEM_PAUSE, th, D_0017A098, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_SYSTEM_CONTINUE, th, D_0017A0B0, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_DEMO_PAUSE, th, D_0017A0C8, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_DEMO_CONTINUE, th, D_0017A0E0, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_MENU_PAUSE, th, D_0017A0F8, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_MENU_CONTINUE, th, D_0017A110, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_GAME_ENDING, th, D_0017A128, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_JUMP_HOKORA, th, D_0017A140, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_JUMP_SEKIBAN, th, D_0017A158, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_START_ACTIVE_DEMO, th, D_0017A170, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_DEBUG_CHECKPOINT_LOAD, th, D_0017A188, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_GAME_CANCEL, th, D_0017A1A0, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_TIMEATTACK_MENU_START, th, D_0017A1B8, arg);
+    scriptIntrEntryChildThread(ScrIntrDef_TIMEATTACK_RETRY, th, D_0017A1D0, arg);
+    for (;;) {
+        fadeTickProc();
+        setPlayerStatusSwitch(D_0017A07C == 0);
+        if (D_0017A05C == 0) {
+            if (D_0017A060 != 0)
+                func_00018B08();
+        } else if (D_0017A060 == 0) {
+            seStop(D_0017A05C);
+            D_0017A05C = 0;
+        }
+        if (D_0017A064 == 0) {
+            if (D_0017A06C != 0)
+                func_00018B38();
+        } else if (D_0017A06C == 0) {
+            seStop(D_0017A064);
+            if (D_0017A068 != 0)
+                seStop(D_0017A068);
+            D_0017A064 = 0;
+            D_0017A068 = 0;
+        }
+        func_00018A58();
+        scrRun();
+    }
+}
 
 void st_gameflow(void)
 {
@@ -586,7 +962,7 @@ sw:
         bgmScriptSetStatus(1);
         {
             float start = gcGlobalVar.time;
-            while (!(bgm = bgmStandby(AdpcmSeq_game_over, 0, 0, 0)))
+            while (!(bgm = bgmStandby((void *)AdpcmSeq_game_over, 0, 0, 0)))
                 scrRun();
             while (gcGlobalVar.time - start < limit)
                 scrRun();
@@ -601,7 +977,7 @@ sw:
         adpcmGamePause(1);
         sndSepPauseAll(1);
         if (!gstatTimeAttackMode) {
-            gcCreateScriptObj(func_000188B0, &gameOver, rootPtn, 0x1000, 0, 4, RO_0017CB80);
+            gcCreateScriptObj((void *)func_000188B0, &gameOver, rootPtn, 0x1000, 0, 4, RO_0017CB80);
             while (!gameOver)
                 scrRun();
         } else {
@@ -622,7 +998,7 @@ sw:
                 if (r == 1) B_00184874 = 0; else B_00184874 = 1;
             }
         }
-        bgmStop(bgm, 0, 5.0f);
+        bgmStop((void *)bgm, 0, 5.0f);
         if (gstatTimeAttackMode) {
             if (B_00184874 == 1) {
             ta_end:
@@ -789,4 +1165,240 @@ fail:
     __asm__ __volatile__("break 0");
     for (;;)
         scrRun();
+}
+
+void gameflowBossEyeCameraDisable(int on)
+{
+    volatile int *p = (volatile int *)&D_0017A074;
+    if (on == 1)
+        *p += 1;
+    else
+        *p -= 1;
+    if (D_0017A074 < 0)
+        D_0017A074 = 0;
+}
+
+int gameflowMpegCancelChk(void)
+{
+    return (padManagerData[2] >> 11) & 1;
+}
+
+void gameflowSheetMgrAllReqWait(void)
+{
+    int st;
+    scrRun();
+    sheetMgrAllReqWait(&st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
+void gameflowSheetMgrSplFsStart(char *a)
+{
+    int st;
+    scrRun();
+    sheetMgrSpecialFsStart(a, 1, &st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
+void gameflowSheetMgrSplFsEnd(char *a)
+{
+    int st;
+    scrRun();
+    sheetMgrSpecialFsEnd(a, &st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+}
+
+void gameflowSelectGameoverMenu(int arg0)
+{
+    B_00184874 = arg0;
+}
+
+void gameflowChangeHorse(void)
+{
+    if (checkPointChangeHorse == 1) {
+        if (!_omakeSelectFlagChk(8))
+            omakeGetAndSelectSet(8);
+        else
+            omakeGetAndSelectCls(8);
+        gStatOmakeSave();
+    } else if (checkPointChangeHorse == 2) {
+        if (!_omakeSelectFlagChk(9))
+            omakeGetAndSelectSet(9);
+        else
+            omakeGetAndSelectCls(9);
+        gStatOmakeSave();
+    }
+    checkPointChangeHorse = 0;
+}
+
+void gameflowSetPos(void *o, float x, float y, float z, float rx, float ry, float rz)
+{
+    Vec4 pos, q;
+    pos.f[0] = -x;
+    pos.f[1] = y;
+    pos.f[2] = -z;
+    pos.f[3] = 1.0f;
+    GetQuaternionByDegEulerYXZ(&q, rx, -ry, rz);
+    DebugSetObjectGeometry(o, &q, &pos);
+}
+
+void gameflowJumpOp2DemoSkip(void)
+{
+    void *player = SCRGetFirstObj(gcGlobalVar.objList);
+    void *horse = SCRGetFirstObj(gcGlobalVar.horseList);
+    set_demo_geometry(player, 300.0f, 11.0f, 278.0f, 0.0f, 0.0f, 0.0f);
+    if (horse != 0)
+        set_demo_geometry(horse, 292.0f, 10.0f, 290.0f, 0.0f, 0.0f, 0.0f);
+}
+
+void gameflowSetPauseEnable(int enable)
+{
+    int *count = &D_0017A084;
+    int v;
+
+    if (enable == 0) {
+        v = *count + 1;
+    } else {
+        v = *count - 1;
+    }
+    *count = v;
+}
+
+void gameflowSetCaptionPause(int on)
+{
+    int *p = &D_0017A088;
+    int n = *p;
+    int m = on == 1 ? n + 1 : n - 1;
+    *p = m;
+    if (n > 0 && m == 0)
+        SetCaptionPauseFlag(0);
+    else if (n == 0 && D_0017A088 > 0)
+        SetCaptionPauseFlag(1);
+}
+
+void gameflowGameOver(void)
+{
+    B_00184870 = 1;
+}
+
+int gameflowGetJumpSekiban(void)
+{
+    return D_0017A080;
+}
+
+void gameflowSetJumpSekiban(int arg0)
+{
+    D_0017A080 = arg0;
+}
+
+static void func_000186A8(void)
+{
+    scrInit(isysGetThisSubThread());
+    PauseGame(1);
+}
+
+static void T_000186D0(void)
+{
+    scrInit(isysGetThisSubThread());
+    ReleaseGame(1);
+}
+
+static void T_000186F8(void)
+{
+    scrInit(isysGetThisSubThread());
+    PauseGame(1);
+}
+
+static void T_00018720(void)
+{
+    scrInit(isysGetThisSubThread());
+    ReleaseGame(1);
+}
+
+static void T_00018748(void)
+{
+    scrInit(isysGetThisSubThread());
+    gameModeSet(1);
+    D_0017A08C = 1;
+    adpcmGamePause(1);
+    sndSepPauseAll(1);
+    sePlaySystemSound(SeList_pause);
+    if (gameflowStartMenuKaisou == 0)
+        timeAttackInScriptBegin();
+    else
+        ReplayInScriptBegin();
+}
+
+static void T_000187B0(void)
+{
+    scrInit(isysGetThisSubThread());
+    adpcmGamePause(0);
+    sndSepPauseAll(0);
+    D_0017A08C = 0;
+    B_00184870 = 9;
+}
+
+static void func_000187F8(void)
+{
+    scrInit(isysGetThisSubThread());
+    ReleaseGame(1);
+    vschedGameTimeExec = 1;
+    adpcmGamePause(0);
+    sndSepPauseAll(0);
+    D_0017A08C = 0;
+    if (_omakeSelectFlagChk(25)) {
+        D_0017A078 = 1;
+        begin_check_and_boot_boss_subjective_camera_lws_animation();
+    } else {
+        end_check_and_boot_boss_subjective_camera_lws_animation();
+        D_0017A078 = 0;
+    }
+    if (gameflowStartMenuKaisou != 0)
+        fadeIn(0.4f, 0, 0);
+}
+
+static void func_000188B0(int *done)
+{
+    int thread = (int)isysGetThisSubThread();
+    scrInit((void *)thread);
+    _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_GAME_OVER_LAYOUT,
+        thread, 0, (int)done, 0, (int)&D_0017A090);
+    while (*done == 0)
+        scrRun();
+}
+static void func_00018930(void)
+{
+    B_00184870 = 4;
+}
+static void func_00018940(void)
+{
+    B_00184870 = 5;
+}
+static void func_00018950(void)
+{
+    B_00184870 = 6;
+}
+static void func_00018960(void)
+{
+    B_00184870 = 7;
+}
+
+static void func_00018970(void)
+{
+    scrInit(isysGetThisSubThread());
+    D_0017A08C = 0;
+    B_00184870 = 3;
+}
+
+static void func_000189A8(void *bgm)
+{
+    bgmStop(bgm, 0, 1.5f);
+}
+
+void gameflowJumpOp2DemoNoSkip(void)
+{
+    void *object = SCRGetFirstObj(gcGlobalVar.horseList);
+    set_demo_geometry(object, 292.0f, 10.0f, 290.0f, 0.0f, 0.0f, 0.0f);
 }
