@@ -207,25 +207,25 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 | `sceVif1PkAddGsData` | LOADER 4 | New |
 | `sceVif1PkTerminate` | LOADER 4 | New |
 
-### libmc2 (saves, a separate follow-up)
+### libmc2 (saves)
 
 | Routine | Called from | Port mapping |
 | --- | --- | --- |
-| `sceMc2Init` | KERNEL 1 | Later: memory card folders (ADR 0013) |
-| `sceMc2End` | KERNEL 1 | Later |
-| `sceMc2CreateSocket` | KERNEL 1 | Later |
-| `sceMc2DeleteSocket` | KERNEL 1 | Later |
-| `sceMc2Sync` | KERNEL 2 | Later |
-| `sceMc2GetInfo` | KERNEL 1 | Later |
-| `sceMc2GetDir` | KERNEL 1 | Later |
-| `sceMc2Chdir` | KERNEL 1 | Later |
-| `sceMc2Mkdir` | KERNEL 1 | Later |
-| `sceMc2CreateFile` | KERNEL 1 | Later |
-| `sceMc2Delete` | KERNEL 1 | Later |
-| `sceMc2ReadFile` | KERNEL 1 | Later |
-| `sceMc2WriteFile` | KERNEL 1 | Later |
-| `sceMc2Format` | KERNEL 1 | Later |
-| `sceMc2Unformat` | KERNEL 1 | Later |
+| `sceMc2Init` | KERNEL 1 | New: memory card folders (ADR 0013), `sdk_mc2.c` |
+| `sceMc2End` | KERNEL 1 | New |
+| `sceMc2CreateSocket` | KERNEL 1 | New |
+| `sceMc2DeleteSocket` | KERNEL 1 | New |
+| `sceMc2Sync` | KERNEL 2 | New: hands back the one pending result |
+| `sceMc2GetInfo` | KERNEL 1 | New: free clusters of the 8 MB card |
+| `sceMc2GetDir` | KERNEL 1 | New |
+| `sceMc2Chdir` | KERNEL 1 | New |
+| `sceMc2Mkdir` | KERNEL 1 | New |
+| `sceMc2CreateFile` | KERNEL 1 | New |
+| `sceMc2Delete` | KERNEL 1 | New |
+| `sceMc2ReadFile` | KERNEL 1 | New |
+| `sceMc2WriteFile` | KERNEL 1 | New: crash-safe replace |
+| `sceMc2Format` | KERNEL 1 | New |
+| `sceMc2Unformat` | KERNEL 1 | New |
 
 ### Network: libinet, libnet, netcnfif (compiled out)
 
@@ -562,18 +562,92 @@ word so its data starts aligned, set each GIF tag's `NLOOP` from the data
 added (padding odd REGLIST data), and set each DMA tag's `QWC` when the next
 tag opens or the packet is terminated.
 
-### libmc2 (left for the saves follow-up)
+### libmc2
 
-KERNEL's `iosmc.c` is the only caller. It creates a socket per memory card
-slot (`sceMc2CreateSocket`, type 2, slots 2 and 3), then issues the
-asynchronous calls (`sceMc2GetInfo`, `GetDir`, `Chdir`, `Mkdir`, `CreateFile`,
-`ReadFile`, `WriteFile`, `Delete`, `Format`, `Unformat`), each followed by
-`sceMc2Sync`, and keeps the low 16 bits of the results as error codes. The
-port maps each card to a folder whose directories hold files byte-identical
-to the card's ([ADR 0013](adr/0013-saves-as-memory-card-folders.md)). This is
-a separate follow-up; the request-pool behaviour noted in
-[findings (#1219)](findings.md#memory-card-request-pool-exhaustion-1219) has
-to be kept.
+KERNEL's `iosmc.c` is the only caller. `iosMcInit` creates a socket per
+memory card slot (`sceMc2CreateSocket` with type 2, port 2 or 3, slot 0) and
+calls `sceMc2Sync(0, 0)`; `iosMcEnd` syncs and deletes them. Every other
+call is a synchronous one, whose result the wrapper keeps the low 16 bits
+of and maps through a 22-entry table (`D_000406E8`) to the game's own
+codes: `ENODEV` 1, `ENEW_DEVICE` 2, `EFORMAT` 3, `EFILE_BROKEN` 4,
+`EDEVICE_BROKEN` 5, `ENOENT` 6, `EEXIST` 7, anything else 8.
+`sceMc2ReadFile`/`WriteFile` count as success when not negative. MANAGER's
+`mcManager` thread issues them for the game's requests; GAMECORE's boot
+retries `mcGetInfo` while it returns 2 (new card), and looks for Ico saves
+with `GetDir("/*ico", offset, 5, ...)` five at a time. The save itself is
+`/BASCUS-97472nico/` holding `BASCUS-97472nico` (slots of 0x5800 bytes
+after a 0x800 header) and its icon files (GAMECORE names `icon.sys` and
+`boy_blk.ico`); MANAGER sizes it in
+1 KB clusters (`mcMainNeedCluster`) against `GetInfo`'s free count.
+
+In the Loader, each synchronous call is its `...Async` routine followed by
+`sceMc2Sync`; an `...Async` call made while another command's result is
+still uncollected fails with `0x81010010` (`EBUSY`), and errors carry the
+prefix `0x8101`. The port keeps that structure (`sdk_mc2.c`):
+
+- **Cards are folders** under a save root the host sets
+  (`sdk_mc2_set_root`): `memcard0` for port 2, `memcard1` for port 3. Each
+  card directory is a host folder and each file is byte-identical to the
+  card's. A card folder that doesn't exist yet reads as a blank formatted
+  card; it is created by the first write. An unformatted card is a
+  `memcardN.unformatted` marker beside it. `sdk_mc2_insert` puts cards in
+  and takes them out; card 0 starts inserted and card 1 out.
+- **Names.** Card entry names are up to 31 bytes. Bytes a host can't keep
+  in a name (`\ / : * ? " < > |`, `%`, controls, everything over 0x7E,
+  such as Shift-JIS), a leading space, a trailing dot or space and the
+  first letter of a Windows device name (`CON`, `COM1`, ...) are written
+  `%XX`. Host entries whose names that mapping can't have produced (other
+  escapes, the `%tmp` temporary files) are not card entries: they are not
+  listed or counted. Paths resolve `.` and `..` on the card (`..` at the
+  root stays there), so no command reaches outside its card folder.
+- **Results.** Commands return 0 or a byte count, or `0x8101xxxx` with
+  `ENOENT` (missing entry or parent), `ENOTDIR` (a file as a directory),
+  `EEXIST`, `ENOTEMPTY` (deleting a directory with entries), `ENOSPC`,
+  `EINVAL` (reading or writing a directory, negative offsets),
+  `ENAMETOOLONG` (a path of 128 bytes or more, or a name over 31), `ENODEV`
+  (no card or no save root), `EFORMAT` (unformatted card), `EID` (bad
+  socket), `EINIT` (before `sceMc2Init`), `ENFILE` (more than 8 sockets).
+  Host I/O failures give `EDEVICE_BROKEN`. The first `GetInfo` after a card
+  goes in reports `ENEW_DEVICE` (with the info filled), as the game expects.
+- **Capacity.** The 8 MB card has 8000 allocatable 1 KB clusters. A file
+  takes its size in clusters; a directory takes one cluster per two
+  entries, `.` and `..` included, so a blank card has 7999 free and the
+  game's directory with one file takes three. `GetInfo` reports the free
+  count in its third word (the only one the game reads); `Mkdir`,
+  `CreateFile` and `WriteFile` fail with `ENOSPC` when they would need more.
+- **Listings.** `GetDir` matches `*` and `?` in the pattern's last part,
+  lists `.` and `..` first in a subdirectory but not at the root, and
+  returns 56-byte entries (dates in Japan time from the host's times,
+  attributes `0x8417` for files and `0x8427` for directories, a
+  directory's size being its entry count).
+- **Crash-safe writes.** `WriteFile` (which grows a file written past its
+  end, zero-filling any gap) and `CreateFile` write a `%tmp` file beside
+  the target, flush it, and rename it over the target, so a crash leaves the
+  old or the new file. Leftover temporary files are overwritten by the next
+  write and removed with their directory.
+- **Asynchronous calls.** Every command runs to completion when issued; its
+  result waits for `sceMc2Sync` or `sceMc2CheckAsync` (which return 1 with
+  it, or -1 when none is pending). As on the PS2, issuing a command (async
+  or sync) before collecting the last result fails with `EBUSY`.
+- **The request pool of #1219** is Game code, not libmc2: MANAGER's two
+  0x30-byte request slots (`B_0014DB50`) in front of `mcManager`. The
+  adapter can't change it; the Native port's fix for an exhausted pool
+  (an explicit failure before any request store) belongs to the matched C
+  at M3, see
+  [findings (#1219)](findings.md#memory-card-request-pool-exhaustion-1219);
+  the issue stays open until then. libmc2's own limit, one uncollected
+  command, is kept and tested.
+
+Deviations from a real card, all invisible to the game's use:
+
+- Entries list sorted by name, where the card lists them in creation order.
+- Names that differ only in case are one entry on Windows and macOS (their
+  file systems ignore case); the card keeps them apart.
+- Format and Unformat erase the card folder outright, as the card does.
+- `sceMc2Sync`'s command numbers (`SDK_MC2_CMD_*`) and `GetInfo`'s other
+  three words are the port's own; the game reads neither.
+- Importing PCSX2 cards or `.psu`/`.max` saves is out of scope; a tool
+  could copy their files into a card folder later.
 
 ### libc, libm, libgcc
 
@@ -623,7 +697,9 @@ Boot to title first; saves last.
    libdma and libpkt are done too: `sdk_dma.c`, tested by `test_sdk_dma`
    (the Loader's `SetPrimColor`/`PutFont` packets word by word and through
    the translator, and hand-built chains of every tag kind).
-7. **libmc2**, as a separate follow-up.
+7. **libmc2** over memory card folders. Done: `sdk_mc2.c` over
+   `sdk_hostfs.c` (UTF-8 host paths, crash-safe replace), tested by
+   `test_sdk_mc2` and `test_sdk_hostfs`.
 
 ## Open questions for the owner
 
@@ -648,3 +724,10 @@ Boot to title first; saves last.
    `void *`) and for matched C that calls libgcc's soft-double helpers by
    name. That is a Game code change for M3: should it go behind the build
    macro in each file, or wait for Source cleanup's shared headers?
+4. **The second memory card slot.** Card 1 (port 3) starts out of its slot,
+   so a player sees one card unless the host inserts the second. Should the
+   port offer a second card at all (an option, or always present)?
+5. **Erasing saves.** Format and Unformat delete the card folder, as on a
+   PS2. Should the port keep a backup of the folder (for example a dated
+   copy beside it) before erasing, in case the game's format prompt is
+   accepted by mistake?
