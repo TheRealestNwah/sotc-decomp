@@ -88,7 +88,7 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 
 | Routine | Called from | Port mapping |
 | --- | --- | --- |
-| `DIntr` | KERNEL 59 | New: `ee_DIntr` (interrupt-enable flag; the host holds interrupts back while it is clear) |
+| `DIntr` | KERNEL 59 | New: `ee_DIntr` (per-thread interrupt-enable flag; raised causes are held while it is clear) |
 | `EIntr` | LOADER 2, KERNEL 59 | New: `ee_EIntr` |
 | `AddIntcHandler` | KERNEL 1 | New: `ee_AddIntcHandler`, handlers raised by the host frame loop |
 | `RemoveIntcHandler` | LOADER 1 | New: `ee_RemoveIntcHandler` |
@@ -286,9 +286,9 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 | `qsort` | MANAGER 1, GAMECORE 1 | Matched C (MANAGER): newlib's order for equal keys, not the host's |
 | `mktime` | KERNEL 1 | Matched C (KERNEL), with its static `func_00030460` |
 | `difftime` | GAMECORE 1 | Matched C (GAMECORE) |
-| `malloc` | LOADER 1, KERNEL 2 | New: allocator in the arena's host region (ADR 0015), not host `malloc` |
-| `memalign` | LOADER 1 | New: same allocator |
-| `free` | LOADER 2, KERNEL 2 | New: same allocator |
+| `malloc` | LOADER 1, KERNEL 2 | New: `ee_malloc`, an allocator in the arena's host region (ADR 0015), not host `malloc` |
+| `memalign` | LOADER 1 | New: `ee_memalign` |
+| `free` | LOADER 2, KERNEL 2 | New: `ee_free` |
 
 ### libm (newlib's float fdlibm)
 
@@ -311,7 +311,7 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 
 | Routine | Called from | Port mapping |
 | --- | --- | --- |
-| `fptodp` | KERNEL 6, MANAGER 4, GAMECORE 26 | Native arithmetic; the named calls in matched C get bit-pattern stand-ins |
+| `fptodp` | KERNEL 6, MANAGER 4, GAMECORE 26 | Native arithmetic; matched C that names them changes for the port (see the notes) |
 | `dptofp` | KERNEL 5, MANAGER 1, GAMECORE 12 | Same |
 | `dpadd` | KERNEL 10, GAMECORE 8 | Same |
 | `dpsub` | KERNEL 4, GAMECORE 9 | Same |
@@ -342,11 +342,11 @@ What the rest of the game relies on:
   vsync), so the wait ends at the same point in every run.
 - **`DIntr`/`EIntr`.** `DIntr` returns whether interrupts were enabled, and
   callers re-enable only when it returned nonzero (`Sg2RemoteSend` and the 58
-  other KERNEL callers). The port keeps an enable flag; while it is clear the
-  host holds interrupts back and raises them when `EIntr` sets it again. Since
-  threads only switch where they block (ADR 0014), the flag matters only when
-  a thread blocks with interrupts disabled, which the Original would also not
-  survive well.
+  other KERNEL callers). The port keeps the flag per thread, as the EE saves
+  the status register with each thread's context, and the host has its own.
+  A cause raised while the running context has interrupts disabled is held
+  and delivered when `EIntr` enables them again; a thread that blocks with
+  interrupts disabled doesn't hold them back from the rest.
 - **`AddIntcHandler(cause, handler, 0)` and `EnableIntc(cause)`.** KERNEL
   installs exactly two handlers through `iosAddIntcHandler`: cause 0 (GS,
   `bootGPThread`) and cause 2 (vblank start, the scheduler). The host frame
@@ -561,8 +561,10 @@ to be kept.
   tolerances cover the remaining float differences.
 - libgcc's soft-double helpers become native `double` arithmetic. A few
   matched functions call them by name (`dpdiv(litodp(x))` in `sg2remote.c`,
-  written that way to match); the port provides them with the same 64-bit
-  bit-pattern arguments, so that C compiles unchanged.
+  written that way to match), and their declarations disagree: some pass the
+  doubles as `long` bit patterns, others as `double`. On x64 those go in
+  different registers, so no single stand-in can serve both; that C needs
+  plain arithmetic under the build macro instead (open question 3).
 
 ## Order of work
 
@@ -578,7 +580,9 @@ Boot to title first; saves last.
    gives the same libsd calls and status blocks as called directly).
 4. **The remaining kernel calls**: `DelayThread` on a virtual clock,
    `DIntr`/`EIntr`, the interrupt handler table, `FlushCache`, `sdk_kernel.h`
-   with the SDK names, the arena heap (`malloc`) and the libgcc helpers.
+   with the SDK names, and the arena heap (`malloc`). Done: in `ee_kernel.c`
+   and `sdk_kernel.c` (with `sdk_alloc.c`, the range allocator the IOP heap
+   now shares), tested by `test_sdk_kernel`.
 5. **libpad2 and libvib** over `pad.c`.
 6. **libgraph, libdma and libpkt** into the Render translator.
 7. **libmc2**, as a separate follow-up.
@@ -601,4 +605,8 @@ Boot to title first; saves last.
    structures with padding (`char pad0[0x24]; void *serve;` for the RPC
    client), which only fits a 32-bit build. On the port these declarations
    need the adapters' real structures (`sdk_sif.h`), through the build macro
-   or Source cleanup headers. That is a Game code change for M3.
+   or Source cleanup headers. The same goes for the adapters' prototypes
+   where the port's differ from the SDK's (IOP addresses as `uint32_t`, not
+   `void *`) and for matched C that calls libgcc's soft-double helpers by
+   name. That is a Game code change for M3: should it go behind the build
+   macro in each file, or wait for Source cleanup's shared headers?

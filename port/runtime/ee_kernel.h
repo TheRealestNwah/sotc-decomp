@@ -34,6 +34,7 @@
 #define SOTC_PORT_EE_KERNEL_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -138,6 +139,54 @@ int ee_PollSema(int id);
 int ee_iPollSema(int id);
 int ee_ReferSemaStatus(int id, EeSemaParam *info);
 int ee_iReferSemaStatus(int id, EeSemaParam *info);
+
+/* Time. The kernel keeps a virtual clock in microseconds that only the host
+ * advances (one NTSC field per vsync in the frame loop), so timed waits end
+ * at the same point in every run. */
+uint64_t ee_kernel_time(void);
+
+/* Advances the clock and readies every delayed thread whose time has come,
+ * earliest first (ties in the order they started waiting). Readied threads
+ * run at the next ee_kernel_run. */
+void ee_kernel_advance_time(uint64_t usec);
+
+/* Blocks the calling thread until the clock has advanced `usec`
+ * microseconds (0 returns at once). Shown as a sleep by ReferThreadStatus;
+ * WakeupThread does not end it early but counts a wakeup. Returns 0, or -1
+ * outside a thread. */
+int ee_DelayThread(unsigned int usec);
+
+/* Interrupts. Causes are the INTC's (0 GS, 2 vblank start, 3 vblank end
+ * and so on); handlers run as interrupt handlers (ee_kernel_interrupt) in
+ * the order they were added. The game installs one per cause. */
+#define EE_INTC_CAUSES 16
+#define EE_MAX_INTC_HANDLERS 8
+#define EE_INTC_GS 0
+#define EE_INTC_VBLANK_START 2
+#define EE_INTC_VBLANK_END 3
+
+/* Returns a handler id (1 or more), or -1. `next` is accepted and ignored. */
+int ee_AddIntcHandler(int cause, int (*handler)(int cause), int next);
+int ee_RemoveIntcHandler(int cause, int id);
+
+/* Unmask and mask a cause. Return 1 if the mask changed, 0 if not, -1 for
+ * a bad cause. A cause raised while masked is dropped. */
+int ee_EnableIntc(int cause);
+int ee_DisableIntc(int cause);
+int ee_iEnableIntc(int cause);
+int ee_iDisableIntc(int cause);
+
+/* The interrupt-enable flag, kept per thread as the EE restores it with
+ * each thread's context (the host has its own). Both return 1 if
+ * interrupts were enabled before the call. A cause raised while the running
+ * context has them disabled is held and delivered when EIntr enables them
+ * again (outside an interrupt handler). */
+int ee_DIntr(void);
+int ee_EIntr(void);
+
+/* Raises an interrupt cause from the host or Platform layer code: runs its
+ * handlers now, or holds it while interrupts are disabled. */
+void ee_kernel_raise_intc(int cause);
 
 #ifdef __cplusplus
 }

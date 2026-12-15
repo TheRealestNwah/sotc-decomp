@@ -1,6 +1,7 @@
 #include "sdk_sif.h"
 
 #include "ee_kernel.h"
+#include "sdk_alloc.h"
 #include "sdk_iop.h"
 
 #include <ctype.h>
@@ -17,14 +18,11 @@ struct sdk_sif_server {
     uint32_t recv_size;
 };
 
-typedef struct Block {
-    uint32_t addr, size;
-} Block;
-
 static struct {
     struct sdk_sif_server servers[SDK_SIF_MAX_SERVERS];
-    Block blocks[SDK_IOP_MAX_BLOCKS]; /* sorted by address */
-    int block_count;
+    SdkAlloc heap;
+    SdkBlock blocks[SDK_IOP_MAX_BLOCKS];
+    int heap_ready;
     struct {
         int id;
         char name[32];
@@ -62,9 +60,11 @@ int sdk_sif_register_server(uint32_t sid, sdk_sif_rpc_func func, void (*reset)(v
     return 0;
 }
 
+static SdkAlloc *heap(void);
+
 static void reset_iop(void)
 {
-    sif.block_count = 0;
+    sdk_alloc_reset(heap());
     memset(sif.modules, 0, sizeof(sif.modules));
     sdk_iop_clear();
 }
@@ -171,60 +171,27 @@ void sceSifWriteBackDCache(const void *ptr, int size)
 
 /* IOP heap */
 
-static uint32_t round_size(int size)
+static SdkAlloc *heap(void)
 {
-    if (size <= 0 || (uint32_t)size > SDK_IOP_RAM_SIZE)
-        return 0;
-    return ((uint32_t)size + SDK_IOP_HEAP_ALIGN - 1) & ~(SDK_IOP_HEAP_ALIGN - 1);
+    if (!sif.heap_ready) {
+        sdk_alloc_init(&sif.heap, SDK_IOP_HEAP_BASE, SDK_IOP_RAM_SIZE, SDK_IOP_HEAP_ALIGN, sif.blocks,
+                       SDK_IOP_MAX_BLOCKS);
+        sif.heap_ready = 1;
+    }
+    return &sif.heap;
 }
 
-static uint32_t insert_block(int at, uint32_t addr, uint32_t size)
+static uint32_t alloc_block(int type, int size, uint32_t want)
 {
-    memmove(&sif.blocks[at + 1], &sif.blocks[at], (size_t)(sif.block_count - at) * sizeof(Block));
-    sif.blocks[at].addr = addr;
-    sif.blocks[at].size = size;
-    sif.block_count++;
-    return addr;
-}
-
-/* The gap before block i (i == block_count: the gap at the top). */
-static void gap(int i, uint32_t *start, uint32_t *end)
-{
-    *start = i == 0 ? SDK_IOP_HEAP_BASE : sif.blocks[i - 1].addr + sif.blocks[i - 1].size;
-    *end = i == sif.block_count ? SDK_IOP_RAM_SIZE : sif.blocks[i].addr;
-}
-
-static uint32_t alloc_block(int type, int size_in, uint32_t want)
-{
-    uint32_t size = round_size(size_in), start, end;
-
-    if (!size || sif.block_count == SDK_IOP_MAX_BLOCKS)
+    if (size <= 0)
         return 0;
     switch (type) {
     case 0:
-        for (int i = 0; i <= sif.block_count; i++) {
-            gap(i, &start, &end);
-            if (end - start >= size)
-                return insert_block(i, start, size);
-        }
-        return 0;
+        return sdk_alloc(heap(), (uint32_t)size, SDK_IOP_HEAP_ALIGN, 0);
     case 1:
-        for (int i = sif.block_count; i >= 0; i--) {
-            gap(i, &start, &end);
-            if (end - start >= size)
-                return insert_block(i, end - size, size);
-        }
-        return 0;
+        return sdk_alloc(heap(), (uint32_t)size, SDK_IOP_HEAP_ALIGN, 1);
     case 2:
-        want &= 0x1FFFFFFFu;
-        if (want % SDK_IOP_HEAP_ALIGN)
-            return 0;
-        for (int i = 0; i <= sif.block_count; i++) {
-            gap(i, &start, &end);
-            if (want >= start && want < end)
-                return end - want >= size ? insert_block(i, want, size) : 0;
-        }
-        return 0;
+        return sdk_alloc_at(heap(), want & 0x1FFFFFFFu, (uint32_t)size);
     default:
         return 0;
     }
@@ -232,15 +199,7 @@ static uint32_t alloc_block(int type, int size_in, uint32_t want)
 
 static int free_block(uint32_t addr)
 {
-    addr &= 0x1FFFFFFFu;
-    for (int i = 0; i < sif.block_count; i++) {
-        if (sif.blocks[i].addr == addr) {
-            memmove(&sif.blocks[i], &sif.blocks[i + 1], (size_t)(sif.block_count - i - 1) * sizeof(Block));
-            sif.block_count--;
-            return 0;
-        }
-    }
-    return -1;
+    return sdk_free(heap(), addr & 0x1FFFFFFFu) ? 0 : -1;
 }
 
 int sceSifInitIopHeap(void)
@@ -270,13 +229,7 @@ int sceSifFreeSysMemory(uint32_t addr)
 
 int sceSifQueryTotalFreeMemSize(void)
 {
-    uint32_t total = 0, start, end;
-
-    for (int i = 0; i <= sif.block_count; i++) {
-        gap(i, &start, &end);
-        total += end - start;
-    }
-    return (int)total;
+    return (int)sdk_alloc_free_total(heap());
 }
 
 /* Modules */
