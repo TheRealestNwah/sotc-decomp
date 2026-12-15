@@ -1,15 +1,19 @@
-/* Parked: 97 of 1201 words differ with -fno-strict-aliasing (set for this
- * file in config/ee_cflags.json; 267 without), same length and frame
- * (0x210). The boss death effect's end pass. It downsamples the frame
- * buffer through a chain of scratch surfaces, repeating the smallest pair
- * D_00130390 + 1 times. Each copy optionally clears its target first.
- * Then it blends the first one or two surfaces back over the screen,
- * tinted by D_001303A0, and finally updates the effect flags. It uses
- * depthOfField's stack-slot scoping (the surface table in its own block;
- * the inline copies and blends keep their rect/uv slots). The repeat loop
- * bound is `n + 1`, so the Original's count is n + 1 with a blezl.
- * Remaining: the t0/t1 order of the FBOfs loads in most copies, and the
- * second blend's slots (0x130 vs the Original's 0x110). */
+/* Parked: 84 of 1201 words differ with -fno-strict-aliasing (set for this
+ * file in config/ee_cflags.json), same length and frame (0x210). The boss
+ * death effect's end pass. It downsamples the frame buffer through a chain of
+ * scratch surfaces, repeating the smallest pair D_00130390 + 1 times. Each
+ * copy optionally clears its target first. Then it blends the first one or
+ * two surfaces back over the screen, tinted by D_001303A0, and finally
+ * updates the effect flags. It uses depthOfField's stack-slot scoping (the
+ * surface table in its own block; the inline copies and blends keep their
+ * rect/uv slots). The repeat loop bound is `n + 1`, which gives the
+ * Original's counter and blezl. The copies down the chain and in the loop
+ * take the source offset y first (bdeCopyYX), the copies back up x first
+ * (bdeCopy); that puts FBOfs into the Original's registers in each. The
+ * sprite colour is read into `rgba` before the layer push. Remaining: the
+ * FBOfs register order in the first few copies, and the second blend's
+ * slots (0x130 against the Original's 0x110). */
+#ifdef NONMATCHING
 #include "manager/bg_end.h"
 
 extern int getDrawScreenWidth(void);
@@ -36,10 +40,32 @@ extern int D_001303A0[3];
 extern int D_001303B0;
 extern int D_001303B4;
 
-#ifdef NONMATCHING
 typedef struct {
     BgSurface s[6];
 } BdeSurfaces;
+
+static inline void bdeCopyYX(BgSurface *dst, BgSurface *src, int oy, int ox, int *clr, int *rgba)
+{
+    BgVec uv;
+    BgVec rect;
+
+    rect.v[0] = ox;
+    rect.v[1] = oy;
+    rect.v[2] = src->width << 4;
+    rect.v[3] = src->height << 4;
+    uv = rect;
+    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
+    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
+                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    if (clr)
+        spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4, 0xFFFFFF, clr, 0);
+    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
+                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+}
 
 static inline void bdeCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *clr, int *rgba)
 {
@@ -88,6 +114,7 @@ static inline void bdeBlend(BgSurface *dst, BgSurface *src, int alpha)
 void bossDeathEffectEnd(void)
 {
     BdeSurfaces t;
+    int *rgba;
     int n;
     int i;
 
@@ -139,21 +166,22 @@ void bossDeathEffectEnd(void)
         t = s;
     }
     if (D_00130380 != 0) {
+        rgba = D_00130350;
         iosDlPushLayer(8);
         gsRegBegin();
         gsReg(0x47, 0x31001);
         gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
         gsReg(0x14, 0x60);
         gsReg(8, 5);
-        bdeCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_00130360, D_00130350);
+        bdeCopyYX(&t.s[2], &t.s[1], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
         if (D_00130390 > 0) {
-            bdeCopy(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_00130360, D_00130350);
+            bdeCopyYX(&t.s[3], &t.s[2], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
             if (D_00130390 >= 2) {
-                bdeCopy(&t.s[4], &t.s[3], FBOfs[0], FBOfs[1], D_00130360, D_00130350);
+                bdeCopyYX(&t.s[4], &t.s[3], FBOfs[1], FBOfs[0], D_00130360, rgba);
                 if ((n = D_00130390) >= 3) {
                     for (i = 0; i < n + 1; i++) {
-                        bdeCopy(&t.s[5], &t.s[4], FBOfs[0], FBOfs[1], D_00130360, D_00130350);
-                        bdeCopy(&t.s[4], &t.s[5], FBOfs[2], FBOfs[3], D_00130360, D_00130350);
+                        bdeCopyYX(&t.s[5], &t.s[4], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
+                        bdeCopyYX(&t.s[4], &t.s[5], FBOfs[3], FBOfs[2], D_00130360, D_00130350);
                     }
                 }
                 bdeCopy(&t.s[3], &t.s[4], FBOfs[2], FBOfs[3], D_00130360, D_00130350);
