@@ -1,13 +1,17 @@
-/* Parked: 2799 of 3666 words differ with -fno-strict-aliasing (set for this file in
- * config/ee_cflags.json; 3576 without), length 3648 (18 short), frame 0xE0 like the Original.
+/* Parked: 2226 of 3666 words differ with -fno-strict-aliasing (set for this file in
+ * config/ee_cflags.json; 3616 without). Same length as the Original (3666 words), frame 0xE0.
  * The texture-transfer resolver: it walks the pending texture requests, allocates VRAM for
  * each (texAlloc) and builds the GS transfer packets per pixel format, retrying when
  * allocation fails. The request-type switch is on (u32)type with an extra `case 2: break;`,
  * which gives the Original's test order (1, 0, default). texFreeCheck reads w->tex[i] itself,
  * so &w->tex[0] stays live past the loop and is spilled like the Original's. The single-object
- * retry loop is a goto loop. Remaining: in the mip loops gcc hoists 0x50000000 into fp where
- * the Original hoists 0x30000000 (and 0x0800000000000000 in the single-object path), which
- * changes the merged arm tails and shifts everything from about 0x900 on. */
+ * retry loop is a goto loop. u32 direct = 0x50000000 is created first, so fp holds 0x30000000
+ * as in the Original. Two empty asm barriers in texTransBuild, only on the single-object paths
+ * (i == 0 && id == 0x20000000), keep the psm 19 and 20 arms' store tails unmerged as in the
+ * Original; they stand in for the real cause, a different register allocation of the
+ * 0x50-0x53, 0xE and 0x10000001 constants in those arms. Remaining: arm 19 keeps four stores
+ * the Original shares, srl t2,t3,1 is hoisted into a beq delay slot, and every texSetTrans
+ * loads its constants in a different order (the Original loads 0x51 first). */
 #ifdef NONMATCHING
 typedef unsigned long u64;
 typedef unsigned int u32;
@@ -327,29 +331,30 @@ static inline TexRect texMakeRect(int x0, int y0, int x1, int y1)
 
 static inline void texSetTrans(TransPkt *p, int tbp, int w, int h, int psm, char *addr)
 {
+    u32 direct = 0x50000000;
     int qwc = texByteSize(w, h, psm) >> 4;
 
     p->tag = 0x10000005;
     p->vif[0] = 0x11000000;
     p->vif[1] = 0x50000005;
+    p->giftag[0] = 0x1000000000008004;
     p->giftag[1] = 0xE;
     p->bitbltbuf = GS_BITBLTBUF(0, 0, 0, tbp, w >> 6, psm);
     p->bitbltbufAddr = 0x50;
     p->trxpos = 0;
     p->trxposAddr = 0x51;
-    p->tag1 = 0x10000001;
     p->trxreg = w | ((u64)h << 32);
     p->trxregAddr = 0x52;
     p->trxdir = 0;
     p->trxdirAddr = 0x53;
+    p->tag1 = 0x10000001;
     p->vif1[0] = 0;
     p->vif1[1] = 0x50000001;
     p->imgtag[0] = qwc | 0x8000 | 0x0800000000000000;
     p->imgtag[1] = 0;
-    p->ref = ((u64)(u32)addr << 32) | 0x30000000 | qwc;
-    p->giftag[0] = 0x1000000000008004;
+    p->ref = (u64)(qwc | 0x30000000) | ((u64)(u32)addr << 32);
     p->vif2[0] = 0;
-    p->vif2[1] = qwc | 0x50000000;
+    p->vif2[1] = qwc | direct;
 }
 
 static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect, u32 id)
@@ -373,6 +378,7 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
         char *addr;
         u64 tex0;
         TexWork *tw2;
+        TexWork *tw3;
 
         p = iosAllocPacketPtrPath1((tex->mip + texIsIdx(tex->psm)) * 0x90 + 0x100);
         PREF(p);
@@ -395,8 +401,10 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
                     break;
                 case 19:
                     texSetTrans(q++, tbp, tw >> 1, th >> 1, 0, addr);
+                    if (i == 0 && id == 0x20000000) __asm__ __volatile__("");
                     break;
                 case 20:
+                    if (i == 0 && id == 0x20000000) __asm__ __volatile__("");
                     texSetTrans(q++, tbp, tw >> 1, th >> 2, 0, addr);
                     break;
                 }
@@ -406,20 +414,21 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
             info->tbp[lv] = tbp;
             info->tbw[lv] = (tw >> 6) ? (tw >> 6) : 1;
             tbp += texTbpSize(tw, th, info->psm);
+            tw >>= 1;
             addr += size;
             th >>= 1;
-            tw >>= 1;
         }
         work->pkt[slot] = (TexPkt *)q;
-        t = tex->work->pkt[slot];
+        tw3 = tex->work;
+        t = tw3->pkt[slot];
         t->tag = 0x6000000C;
-        t->row[2] = rect->x1;
         t->vif[0] = 0x10000000;
         t->vif[1] = 0;
         t->vif[2] = 0;
         t->vif[3] = 0x30000000;
         t->row[0] = rect->x0;
         t->row[1] = rect->y0;
+        t->row[2] = rect->x1;
         t->row[3] = rect->y1;
         t->vif2[0] = 0;
         t->vif2[1] = 0x50000007;
@@ -444,7 +453,7 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
         case 36:
         case 44:
             tex0 = GS_TEX0(info->tbp[0], info->tbw[0], info->psm, info->tw, info->th, 1, prm->tfx,
-                           tex->work->clutBlock->base, 0, 0, 0, 1);
+                           tw3->clutBlock->base, 0, 0, 0, 1);
             t->tex0 = tex0;
             t->tex0b = tex0;
             break;
