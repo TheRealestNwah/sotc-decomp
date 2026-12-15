@@ -1,10 +1,9 @@
-/* Parked: 11 differing words, same size (527 words). Meeting-event head IK step: blends the
-   head toward the target over the parameter's interpolation, casts a collision ray with the
-   func_00125B30 callback, and on a hit builds the corrected orientation from the hit normal
-   and clamps its euler angles. Remaining (0x398-0x3D0): the Original sets hit = 0 between the
-   a1 and a2 argument moves before the GetMotionNodeQuaternionPosToolCoord call (ours after the
-   call), so flags lands in $a1 instead of $v0. */
-#ifdef NONMATCHING
+/* Meeting-event head IK step: blends the head toward the target over the parameter's
+   interpolation, casts a collision ray with the func_00125B30 callback, and on a hit builds
+   the corrected orientation from the hit normal and clamps its euler angles. The second ray
+   passes a70 through a pointer assigned in the argument list (a70p), the parent index is read
+   twice instead of kept in a local, and cond is masked in a separate statement; together these
+   give the Original's hit = 0 placement and flags register. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec;
 
@@ -321,9 +320,9 @@ void nico_Meet2Main(MeetWork *w)
     int node;
     int idx64;
     int o16;
-    int j;
     char *nodes;
     float len;
+    Vec *a70p;
     int cond;
     unsigned int flags;
     int hit;
@@ -369,9 +368,8 @@ void nico_Meet2Main(MeetWork *w)
     quatDirZ(&L.dirZ, &L.q);
     quatDirY(&L.dirY, &L.q);
     nodes = *(char **)(w->skel + 8);
-    j = *(int *)((char *)(idx64 + (int)nodes) + 0x30);
-    if (j >= 0)
-        scale3(&L.dirZ, &L.dirZ, vlen(nodes + j * 64 + 0x10));
+    if (*(int *)((char *)(idx64 + (int)nodes) + 0x30) >= 0)
+        scale3(&L.dirZ, &L.dirZ, vlen(nodes + *(int *)((char *)(idx64 + (int)nodes) + 0x30) * 64 + 0x10));
     else
         scale3(&L.dirZ, &L.dirZ, vlen(nodes + idx64 + 0x10));
     vmul3(&L.dirZ, &L.dirZ, GetLayoutClass(obj) + 0x90);
@@ -382,7 +380,8 @@ void nico_Meet2Main(MeetWork *w)
     __asm__("" : "+r"(hit));
     GetMotionNodeQuaternionPosToolCoord(&L.toolq, &L.dirZ, obj, node, 0);
     flags = *(unsigned int *)(*anim + 0x68);
-    cond = (flags >> 3) & 1;
+    cond = flags >> 3;
+    cond = cond & 1;
     if (P->flag10 != 0 && ((flags >> 1) & 1))
         cond = 0;
     if (cond) {
@@ -396,7 +395,7 @@ void nico_Meet2Main(MeetWork *w)
         if (P->flag14 != 0)
             r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, &L.a70, gcGlobalVar + 0x264, 1, 0, 0, 0, func_00125B30, 0);
         else
-            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, &L.a70, gcGlobalVar + 0x238, 1, 0, 0, 0, func_00125B30, 0);
+            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, a70p = &L.a70, gcGlobalVar + 0x238, 1, 0, 0, 0, func_00125B30, 0);
         if (r) {
             hit = 1;
             scale3(&L.dq, &L.dirY, P->dist);
@@ -487,4 +486,3 @@ void nico_Meet2Main(MeetWork *w)
 end:
     GetEulerYXZFromQuaternion(E, (Vec *)((char *)w->quats + o16));
 }
-#endif
