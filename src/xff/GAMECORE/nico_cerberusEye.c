@@ -1,6 +1,3 @@
-/* Parked at 6 differences in 288 words. The global and matrix addresses
- * and the second matrix pointer are scheduled differently before the loop. */
-#ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 static inline void matApply(float *out, float *m, float *v)
@@ -124,7 +121,6 @@ void nico_cerberusEye(void)
     Vec4 m[4];
     Vec4 inv[4];
     register float *mp asm("$22");
-    register float *base asm("$23");
     void *obj = isysGetThisSubThread();
     void *first = SCRGetFirstObj(gcGlobalVar.player);
     char *lay = GetLayoutClass(obj);
@@ -148,11 +144,7 @@ void nico_cerberusEye(void)
         scrRun();
     } while (geo == 0);
     glay = GetLayoutClass(geo);
-    asm("" : "+r"(glay));
-    /* The loop carries the matrix destination separately from the inverse input. */
     mp = m[0];
-    asm("" : "+r"(mp));
-    base = mp;
     scale = 32768.0f;
     asm("" : "+f"(scale));
 
@@ -169,8 +161,8 @@ void nico_cerberusEye(void)
             asm("" : "+r"(qq));
             quatPosMatrix(dst, qq, pp);
         }
-        iosInverseMatrix(inv[0], base);
-        mp = base;
+        iosInverseMatrix(inv[0], m[0]);
+        mp = m[0];
         sub4(d, *(float **)(tlay + 0x134), *(float **)(glay + 0x134));
         matApply(v, inv[0], d);
         ax = SCRGetXZAngle(v) * 180.0f / 3.1415926f;
@@ -199,4 +191,3 @@ void nico_cerberusEye(void)
         scrRun();
     }
 }
-#endif
