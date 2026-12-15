@@ -1,24 +1,8 @@
-/* Parked: 187 of 863 words differ, same length (with -fno-strict-aliasing, which the
- * Original's stack frame needs: one 16-byte slot is reused by a Vec temp and the Vec3
- * prot, and the hpos/hrot temps share 0x50, so the frame is 0x100 only with it). Opening
- * flow: boots the title and the advertise demo, then either jumps straight back to a
- * restart checkpoint or runs the opening (stage preload around the home point, OP flag
- * waits, the start demo). &B_001885FC is kept in a register across the iosMallocAlign
- * call by storing through a pointer. Remaining (0xA00-0xD7C): gcc's PRE makes case 1's
- * high(rootPtn) reuse a register live from the function top, so the scheduler hoists
- * rootPtn above bgmEnvTickProckMask; the empty volatile asm after
- * gStatGetHorseDemoStageIndex() pins it but also holds back the opFlag lui. */
-#ifdef NONMATCHING
-/* Parked: 502 of 863 words differ (651 with -fno-strict-aliasing, where the
- * length matches). Opening flow: boots the title and the advertise demo,
- * then either jumps straight back to a restart checkpoint or runs the
- * opening (stage preload around the home point, OP flag waits, the start
- * camera LWS or the skip path) depending on the menu state B_001885F0,
- * which is a switch (the Original tests 1 and 2 before either body).
- * opFlag is unsigned (srl). Remaining: register allocation throughout
- * (the Original keeps &B_001885FC in $s0, hoists RO_0017CBF0's lui into $s3
- * and rootPtn into $s2), the Vec temporaries reused for the player
- * position and rotation, and the B_001885F4 == 1 arm's b/nop/nop. */
+/* st_opflow: opening flow. Matches with -fno-strict-aliasing (the Original's
+ * frame reuses slots across types). The do { } while (0) around
+ * endingflow_create_adpcm_tick_proc() leaves loop notes that bound sched1,
+ * which keeps rootPtn's lo_sum after gStatGetHorseDemoStageIndex() and lets
+ * the hoisted %hi(opFlag) land in setDefaultFsEffect()'s delay slot. */
 typedef union {
     struct {
         float x, y, z, w;
@@ -384,9 +368,10 @@ void st_opflow(void (*arg0)(void), int *result)
             SetStageManagerAreaPreloadWithAreaOffset(0x2D, &off);
         }
         gStatUnloadHorseChara();
-        endingflow_create_adpcm_tick_proc(thread);
+        do {
+            endingflow_create_adpcm_tick_proc(thread);
+        } while (0);
         stage = gStatGetHorseDemoStageIndex();
-        __asm__ __volatile__("");
         stagemanager_loadstagecore(rootPtn, stage, 0x2D, 0);
         stagemanager_loadstagecore(rootPtn, 3, 0x2D, 0);
         while (!((opFlag >> 1) & 1))
@@ -453,4 +438,3 @@ void st_opflow(void (*arg0)(void), int *result)
     iosFree(B_001885FC);
     opflowMcBootLoadedOptionData = 1;
 }
-#endif
