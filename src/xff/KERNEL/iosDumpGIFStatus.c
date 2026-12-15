@@ -2,7 +2,7 @@ typedef unsigned int u32;
 typedef struct { char *s[2]; } Str2;
 typedef struct { char *s[4]; } Str4;
 
-extern void LoaderSysPrintf(const char *fmt, ...);
+extern int LoaderSysPrintf(const char *fmt, ...);
 extern Str2 RO_00043718, RO_00043740, RO_00043760, RO_00043768, RO_00043780, RO_000437C0;
 extern Str4 RO_000437A0, RO_00043808;
 extern char RO_00043818[], RO_00043850[], RO_00043868[], RO_00043880[], RO_00043898[], RO_000438B0[],
@@ -11,9 +11,6 @@ extern char RO_00043818[], RO_00043850[], RO_00043868[], RO_00043880[], RO_00043
 
 #define R(a) (*(volatile u32 *)(a))
 
-#ifdef NONMATCHING
-/* Parked: 141 words differ with -fno-strict-aliasing (149 without). Register allocation and frame match; gcc hoists the
-   GIF_STAT load and field shifts into the table copies, which the Original keeps in order. */
 void iosDumpGIFStatus(void)
 {
     Str2 t0, t1, t2, t3, t4;
@@ -46,7 +43,7 @@ void iosDumpGIFStatus(void)
     apath = (stat >> 10) & 3;
     dir = (stat >> 12) & 1;
     fqc = (stat >> 24) & 0x1F;
-    LoaderSysPrintf(RO_00043850, t0.s[m3r], apath, fqc);
+    LoaderSysPrintf(RO_00043850, t0.s[m3r]);
     LoaderSysPrintf(RO_00043868, t0.s[m3p]);
     LoaderSysPrintf(RO_00043880, t1.s[imt]);
     LoaderSysPrintf(RO_00043898, t2.s[pse]);
@@ -66,4 +63,3 @@ void iosDumpGIFStatus(void)
     LoaderSysPrintf(RO_000439D8, R(0x10003080) & 0x7FFF, (R(0x10003080) >> 16) & 0xF, (R(0x10003080) >> 20) & 0x3FF);
     LoaderSysPrintf(RO_00043A20, *stp);
 }
-#endif
