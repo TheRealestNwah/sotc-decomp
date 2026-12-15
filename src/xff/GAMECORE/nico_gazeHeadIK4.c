@@ -1,12 +1,10 @@
-/* Parked: 584 differing words, same size (1571 words). Head gaze IK: checks every node of
+/* Parked: 132 differing words, same size (1571 words). Head gaze IK: checks every node of
    the chain, builds the gaze target rotation per mode, walks the node chain limiting each
    joint (adjustQuaternionYXZForLimit2) and slerps toward the result with the interpolation
-   ratio and frame time. First full draft; VU0 sequences use the helpers of the matched files
-   func_00125C38, func_00127AC8, nico_IK_setTargetQFromSkeletonRestWithLimit,
-   calcMoveQuaternion and AI_CalcIntersectionCircleXZ. About half the differences are position
-   shifts. Remaining: the allOk loop setup (0x184-0x218), loop temporaries passed through a
-   register instead of sp+N (0x454), the else-branch slerp (0x9A8), and the vF0 pointer and &u
-   swapped between $s2 and $s4 (0xB00-0x1500). */
+   ratio and frame time. Offsets 0x0-0x77C match. Remaining: the &u pointer and the vF0 pointer
+   swapped between $s4 and $s2 (about 60 words; global-alloc ranks &u first by reference count,
+   32 against 30), reload-register rotations at 0x1008, 0x1274, 0x14C0-0x1600, the slerp
+   argument copies at 0x1240, and the f70 clamp and slerp at 0x165C-0x1738. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -280,7 +278,7 @@ static inline float dot4(void *a, void *b)
 static inline float dot4m(void *a, void *b)
 {
     register float r __asm__("$f0");
-    register int ri __asm__("$2");
+    int ri;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -362,6 +360,31 @@ static inline void slerpN(void *out, void *a, void *b, float t, void *tmp)
     Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(out, a, tmp, t); } while (0)
 #define SLERPN(out, a, b, t, tmp) do { union { float f; int i; } d_; \
     Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerpNorm(out, a, tmp, t); } while (0)
+
+#define SLERPL2(out, a, b, t, tmp) do { void *o_ = (out); float t_ = (t); union { float f; int i; } d_; \
+    Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a, tmp, t_); } while (0)
+#define SLERPL3(out, a, b, t, tmp) do { void *o_ = (out); void *a_ = (a); float t_ = (t); union { float f; int i; } d_; \
+    Q(tmp) = Q(b); d_.f = dot4m(a_, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a_, tmp, t_); } while (0)
+
+static inline void slerpZ(void *out, void *b, float t, void *a, void *tmp)
+{
+    union { float f; int i; } d;
+    Q(tmp) = Q(b);
+    d.f = dot4m(a, tmp);
+    if (d.i < 0)
+        negate4(tmp);
+    lerpNorm(out, a, tmp, t);
+}
+
+static inline void slerpY(void *a, void *out, void *b, float t, void *tmp)
+{
+    union { float f; int i; } d;
+    Q(tmp) = Q(b);
+    d.f = dot4m(a, tmp);
+    if (d.i < 0)
+        negate4(tmp);
+    lerp4(out, a, tmp, t);
+}
 
 static inline void setIdentity(void *v)
 {
@@ -523,9 +546,13 @@ static inline void chainPos(float *out, float *base, float *q, int idx, GazeIK *
     out[3] = 1.0f;
 }
 
+static inline void xchg(void *m, void *q)
+{
+    ExchangeLWQuaternion(m, q);
+}
+
 void nico_gazeHeadIK4(GazeIK *w)
 {
-    char *G = gcGlobalVar;
     V4 up;
     V4 pos;
     V4 q20;
@@ -589,9 +616,26 @@ void nico_gazeHeadIK4(GazeIK *w)
     chr = GetCharacterClass(obj);
     lay = GetLayoutClass(obj);
     g = *(GazeWork **)(chr + 0x110C);
-    allOk = checkAll(chr);
     idx = w->idx;
     base = idx & ~0x10000;
+    {
+        int i;
+        char *p = *(char **)(chr + 0x30C);
+
+        if (!(*(int *)(*(char **)(chr + 0x1C0) + 0x68) & 1)) {
+            allOk = 0;
+        } else {
+            for (i = 0; i < *(int *)(chr + 0x3FC); i++, p += 0x80) {
+                char *o = *(char **)(p + 4);
+                if (o != 0 && *(int *)(p + 0x44) != -2 && !(*(int *)(o + 0x68) & 1)) {
+                    allOk = 0;
+                    goto done;
+                }
+            }
+            allOk = 1;
+        }
+    done:;
+    }
     if (g == 0 || idx < 0 || base < 0)
         return;
     if (g->info != 0)
@@ -616,14 +660,31 @@ void nico_gazeHeadIK4(GazeIK *w)
         Vec4 *q;
         if (node < 0)
             return;
-        chainPos(pos, pos, q50, node, w, q90, vA0);
-        if (node > 0 && (node & 0x10000)) {
-            q = qB0;
-            GetCharacterClassOptionNodeLocalQuaternionPos(q, pC0, chr, node & 0xFFFEFFFF, 1);
-        } else {
-            q = (Vec4 *)((node << 6) + (int)w->sk->nodes + 0x20);
+        {
+            int obj_ = w->obj;
+            float *b_;
+            float *v_;
+
+            xchg(q90, q50);
+            b_ = pos;
+            v_ = vA0;
+            quatZAxis(v_, q90);
+            if (node > 0 && (node & 0x10000)) {
+                Q(vA0) = Q(pos);
+            } else {
+                vecScale(v_, v_, vecLen((Vec4 *)((node << 6) + (int)w->sk->nodes + 0x10)));
+                vecMulXYZ(v_, v_, GetLayoutClass(obj_) + 0x90);
+                vecAddXYZ(v_, v_, b_);
+            }
+            Q(pos) = Q(vA0);
+            pos[3] = 1.0f;
         }
-        quatMul(q50, q50, q);
+        if (node > 0 && (node & 0x10000)) {
+            GetCharacterClassOptionNodeLocalQuaternionPos(qB0, pC0, chr, node & 0xFFFEFFFF, 1);
+            quatMul(q50, q50, qB0);
+        } else {
+            quatMul(q50, q50, (Vec4 *)((node << 6) + (int)w->sk->nodes + 0x20));
+        }
         normalize4(cur);
     }
 
@@ -659,7 +720,7 @@ void nico_gazeHeadIK4(GazeIK *w)
             GetQuaternionByAxisDirZYExact(&g->qA0, vD0, up);
             quatZAxis(vD0, q50);
             GetQuaternionByAxisDirZYExact(q50, vD0, up);
-            SLERPL(q50, &g->qA0, q50, g->f98, vE0);
+            SLERPL2(q50, &g->qA0, q50, g->f98, vE0);
             normalize4(q50);
         }
         g->f94 = 0;
@@ -671,7 +732,11 @@ void nico_gazeHeadIK4(GazeIK *w)
     ExchangeLWQuaternion(q40, q590);
     quatZAxis(vE0, q40);
     GetQuaternionByAxisDirZYExact(q40, vE0, up);
-    quatToMat3(&u.m, *(Vec4 **)(lay + 0x13C));
+    {
+        Mat *um = &u.m;
+        __asm__ __volatile__("" : : "r"(um));
+        quatToMat3(um, *(Vec4 **)(lay + 0x13C));
+    }
     setIdentityNC(&u.m.r[3]);
     matInverse(&u.m, &u.m);
     matApply(vF0, &u.m, up);
@@ -728,6 +793,7 @@ void nico_gazeHeadIK4(GazeIK *w)
     }
 
     if (flag != 0 && g->f70 == 0.0f) {
+        char *G = gcGlobalVar;
         float rate;
         float c;
         float d;
@@ -769,9 +835,9 @@ void nico_gazeHeadIK4(GazeIK *w)
             setIdentity(vF0);
             g->moving = 0;
         }
-        slerpN(&g->q20, vF0, &g->q20, rate, &u.m.r[0]);
+        slerpZ(&g->q20, &g->q20, rate, vF0, &u.m.r[0]);
         normalize4(&g->q20);
-        slerpN(&u.m.r[0], &g->q20, &IdentityQuaternion, *(float *)(G + 0x190), &u.v.b);
+        slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b);
         quatMul(&g->q10, &g->q10, &u.m.r[0]);
         normalize4(&g->q10);
         DivQuaternion(&g->q80, &g->q10, q50);
@@ -805,13 +871,15 @@ void nico_gazeHeadIK4(GazeIK *w)
                 g->f70 = g->f70 - GC_DT / g->f74;
             else
                 g->f70 = 0.0f;
-            { float f = g->f70; g->f70 = (f >= 0.0f) ? f : 0.0f; }
+            { float f = g->f70; if (!(0.0f <= f)) f = 0.0f; g->f70 = f; __asm__ __volatile__(""); }
+            {
             if (g->f70 > 0.0f) {
-                slerpL(&g->q80, &g->q80, q30, g->f70, &u.v.c);
+                slerpY(&g->q80, &g->q80, q30, g->f70, &u.v.c);
                 normalize4(&g->q80);
                 quatMul(&g->q10, q50, &g->q80);
                 normalize4(&g->q10);
                 goto set;
+            }
             }
         }
         g->q80.q = Q(q30);
