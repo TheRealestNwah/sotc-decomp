@@ -1,9 +1,10 @@
-/* Parked: 5 differing words, same size (612 words). The 0x34/0x38 control resolves sit in
- * a static inline setCtrl whose parameter is reassigned so gcc keeps the copy; the first
- * loop has its own counter, which fixes the s-register assignment; the first VU asm's
- * matrix operand is pinned to $3. Remaining (0x75C-0x7DC): the Original loads aw->cur into
- * a1 and copies it to a3 for setCtrl, ours loads it into v1, so the second resolve's handle
- * is in v1 instead of a1. */
+/* Parked: 3 differing words, same size (612 words). The 0x34/0x38 control resolves sit in
+ * a static inline setCtrl that advances its parameter as a cursor (e2 += 0x38), so one
+ * pseudo holds the loaded pointer and the second handle as in the Original; the call goes
+ * through ne, which gives that pseudo its $a1 preference. The first loop has its own
+ * counter, and the first VU asm's matrix operand is pinned to $3. Remaining (0x764, 0x768,
+ * 0x7C4): ne is live across the earlier setTmpBasePos call, so the copy lands in $s0 where
+ * the Original has $a3. */
 #ifdef NONMATCHING
 extern int *DldSysUndefSymbol;
 
@@ -52,8 +53,9 @@ extern void func_00114170(void *, void *);
 static inline void setCtrl(void *obj, char *e2)
 {
     int *a = (int *)dldResolve((unsigned int *)(e2 + 0x34));
-    int *b = (int *)dldResolve((unsigned int *)(e2 + 0x38));
-    e2 = 0;
+    int *b;
+    e2 += 0x38;
+    b = (int *)dldResolve((unsigned int *)e2);
     if (a != 0)
         CharaCtrlSetScriptCtrlStatus(obj, a[1]);
     if (b != 0)
@@ -71,6 +73,7 @@ void updateAttackWork(void *obj, void *arg)
     char *lay = GetLayoutClass(arg);
     char *p;
     char *e;
+    char *ne;
     float t;
     float z;
     int i;
@@ -152,7 +155,7 @@ void updateAttackWork(void *obj, void *arg)
         if (hit == 0)
             return;
         {
-            char *ne = list + found * 0x54;
+            ne = list + found * 0x54;
             if (*(char **)(aw + 4) != ne) {
                 *(float *)(aw + 0xC) = 0.0f;
                 setTmpBasePos(obj, w);
@@ -241,8 +244,8 @@ void updateAttackWork(void *obj, void *arg)
         char *e2;
         char *e3;
 
-        e2 = *(char **)(aw + 4);
-        setCtrl(obj, e2);
+        ne = *(char **)(aw + 4);
+        setCtrl(obj, ne);
         if (dldResolve((unsigned int *)(*(char **)(aw + 4) + 0x40)) != 0)
             e3 = *(char **)(aw + 4), SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2], *(void **)(lay + 0x134), e3 + 0x44, *(int *)(e3 + 0x48));
     } else if (*(int *)(w + 0x4090) == 1) {
