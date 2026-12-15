@@ -1,6 +1,6 @@
 typedef struct {
     char pad[0x28];
-    long t28;
+    double t28;
     double t30;
     int count;
     unsigned char *base;
@@ -12,18 +12,24 @@ extern unsigned char B_000DE110[];
 extern int B_000DE210;
 extern int B_000DE214;
 
-#define STATUS(s)                                   \
-    if (B_000DE214 != (s)) {                        \
-        B_000DE214 = (s);                           \
-        B_000DE110[B_000DE210++] = (s);             \
+#define PUT(x) B_000DE110[B_000DE210++] = (x)
+#define STATUS(s)                                                                                                      \
+    if (B_000DE214 != (s)) {                                                                                           \
+        B_000DE214 = (s);                                                                                              \
+        {                                                                                                              \
+            unsigned char *bp = B_000DE110;                                                                            \
+            bp += B_000DE210++;                                                                                        \
+            *bp = (s);                                                                                                 \
+        }                                                                                                              \
     }
 
-/* Parked: case dispatch order and sysex buffer register use differ. */
-#ifdef NONMATCHING
-void func_00026B80(Seq *s)
-{
-    int type, a, b, c, d;
-    unsigned char *q;
+/* Sysex bytes are written one at a time through PUT, as the Original's chained copies
+   show; count is reread through a volatile access after the __floatdidf libcall, which
+   gcc would otherwise keep in a register. Built with --asm-fill-delay-slots: the Original
+   fills the conversion's jal slot with daddu a0,a1. */
+static void func_00026B80(Seq *s) {
+    int type;
+    unsigned int a, b, c, d;
     unsigned long v;
 
     type = *s->p++;
@@ -34,67 +40,68 @@ void func_00026B80(Seq *s)
     case 0xA:
         d = *s->p++;
         STATUS(0xF0);
-        q = &B_000DE110[B_000DE210];
-        B_000DE210 += 10;
-        q[0] = 0;
-        q[1] = 0x7E;
-        q[2] = 0;
-        q[3] = a >> 4;
-        q[4] = a & 0xF;
-        q[5] = b >> 4;
-        q[6] = b & 0xF;
-        q[7] = c;
-        q[8] = d;
-        q[9] = 0xF7;
+        PUT(0);
+        PUT(0x7E);
+        PUT(0);
+        PUT(a >> 4);
+        PUT(a & 0xF);
+        PUT(b >> 4);
+        PUT(b & 0xF);
+        PUT(c);
+        PUT(d);
+        PUT(0xF7);
         break;
     case 0x7:
         d = *s->p++;
         STATUS(0xF0);
-        q = &B_000DE110[B_000DE210];
-        B_000DE210 += 10;
-        q[0] = 0;
-        q[1] = 0x7E;
-        q[2] = 1;
-        q[3] = a >> 4;
-        q[4] = a & 0xF;
-        q[5] = b >> 4;
-        q[6] = b & 0xF;
-        q[7] = c;
-        q[8] = d;
-        q[9] = 0xF7;
+        PUT(0);
+        PUT(0x7E);
+        PUT(1);
+        PUT(a >> 4);
+        PUT(a & 0xF);
+        PUT(b >> 4);
+        PUT(b & 0xF);
+        PUT(c);
+        PUT(d);
+        PUT(0xF7);
         break;
     case 0x41:
         d = *s->p++;
         STATUS(0xF0);
-        q = &B_000DE110[B_000DE210];
-        B_000DE210 += 10;
-        q[0] = 0;
-        q[1] = 0x7E;
-        q[2] = 2;
-        q[3] = a >> 4;
-        q[4] = a & 0xF;
-        q[5] = b >> 4;
-        q[6] = b & 0xF;
-        q[7] = c;
-        q[8] = d;
-        q[9] = 0xF7;
+        PUT(0);
+        PUT(0x7E);
+        PUT(2);
+        PUT(a >> 4);
+        PUT(a & 0xF);
+        PUT(b >> 4);
+        PUT(b & 0xF);
+        PUT(c);
+        PUT(d);
+        PUT(0xF7);
         break;
     case 0x1:
+        STATUS(0xF0);
+        PUT(0);
+        PUT(0x7F);
+        PUT(type);
+        PUT(a);
+        PUT(b);
+        PUT(c);
+        PUT(0xF7);
+        break;
     case 0x2:
         STATUS(0xF0);
-        q = &B_000DE110[B_000DE210];
-        B_000DE210 += 7;
-        q[0] = 0;
-        q[1] = 0x7F;
-        q[2] = type;
-        q[3] = a;
-        q[4] = b;
-        q[5] = c;
-        q[6] = 0xF7;
+        PUT(0);
+        PUT(0x7F);
+        PUT(type);
+        PUT(a);
+        PUT(b);
+        PUT(c);
+        PUT(0xF7);
         break;
     case 0x60:
         if (c != 0) {
-            if (s->count == c) {
+            if (*(volatile int *)&s->count == c) {
                 s->count = 0;
             } else {
                 s->flag = 1;
@@ -120,4 +127,3 @@ void func_00026B80(Seq *s)
         break;
     }
 }
-#endif
