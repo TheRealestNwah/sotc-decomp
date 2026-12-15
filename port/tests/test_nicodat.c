@@ -324,6 +324,26 @@ static int failing_read(void *context, uint64_t offset, void *buffer, size_t siz
     return -1;
 }
 
+/* Serves zeros except a huge segment type count after the two boot records. */
+static int huge_count_read(void *context, uint64_t offset, void *buffer, size_t size)
+{
+    unsigned char *out = buffer;
+    (void)context;
+    memset(out, 0, size);
+    for (size_t i = 0; i < size; i++)
+        if (offset + i >= 16 && offset + i < 20)
+            out[i] = (unsigned char)(0x00FFFFFFu >> (8 * (offset + i - 16)));
+    return 0;
+}
+
+/* A bad count in a multi-gigabyte archive is refused, not allocated. */
+static void test_huge_count_in_large_archive(void)
+{
+    NicoArchive *a = NULL;
+    CHECK_EQ(nico_parse(huge_count_read, NULL, 2667340678ull, &a), NICO_ERR_TRUNCATED);
+    CHECK(a == NULL);
+}
+
 static void test_read_error(void)
 {
     NicoArchive *a = NULL;
@@ -401,6 +421,7 @@ int main(void)
     test_truncated();
     test_malformed();
     test_read_error();
+    test_huge_count_in_large_archive();
     test_disc();
     return check_finish("test_nicodat");
 }

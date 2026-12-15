@@ -4,6 +4,9 @@
 #include <string.h>
 
 #define STREAM_BUFFER_SIZE (64u * 1024u)
+/* The real header is about 140 KB. The archive behind it is gigabytes, so without this a bad count
+ * passes the "does the rest hold it" checks and allocates that much. */
+#define NICO_MAX_HEADER_BYTES (1u << 20)
 
 /* A sequential reader over the header, like iosCdStRead on a stream
  * started at sector 0 of the archive. */
@@ -355,7 +358,7 @@ NicoStatus nico_parse(NicoReadFn read, void *context, uint64_t archive_size, Nic
     }
     s->read = read;
     s->context = context;
-    s->size = archive_size;
+    s->size = archive_size < NICO_MAX_HEADER_BYTES ? archive_size : NICO_MAX_HEADER_BYTES;
 
     /* The order of func_000DFEB0's reads. */
     status = read_record(s, &a->boot);
