@@ -1,9 +1,14 @@
-/* Meeting-event head IK step: blends the head toward the target over the parameter's
-   interpolation, casts a collision ray with the func_00125B30 callback, and on a hit builds
-   the corrected orientation from the hit normal and clamps its euler angles. The second ray
-   passes a70 through a pointer assigned in the argument list (a70p), the parent index is read
-   twice instead of kept in a local, and cond is masked in a separate statement; together these
-   give the Original's hit = 0 placement and flags register. */
+/* Meet2 head IK Source group: nico_Meet2Main and its collision callback func_00125B30, in
+   Original order.
+
+   nico_Meet2Main: meeting-event head IK step. Blends the head toward the target over the
+   parameter's interpolation, casts a collision ray with the func_00125B30 callback, and on a
+   hit builds the corrected orientation from the hit normal and clamps its euler angles. The
+   second ray passes a70 through a pointer assigned in the argument list (a70p), the parent
+   index is read twice instead of kept in a local, and cond is masked in a separate statement;
+   together these give the Original's hit = 0 placement and flags register.
+
+   func_00125B30: accepts every collision surface whose attribute class is not 0x30000000. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec;
 
@@ -49,7 +54,8 @@ extern void GetMotionMatrixOfTargetFromParent(void *, void *, void *, void *, vo
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
 extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, int (*)(void *), int);
-extern int func_00125B30(void *);
+extern long *GetCollisionDBAttributeAdr(void *);
+static int func_00125B30(void *);
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
 
 #define GV(o) (*(float *)(gcGlobalVar + (o)))
@@ -485,4 +491,9 @@ void nico_Meet2Main(MeetWork *w)
     }
 end:
     GetEulerYXZFromQuaternion(E, (Vec *)((char *)w->quats + o16));
+}
+
+static int func_00125B30(void *collision)
+{
+    return (*GetCollisionDBAttributeAdr(collision) & 0x7C000000) != 0x30000000;
 }
