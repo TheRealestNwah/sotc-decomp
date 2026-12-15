@@ -66,6 +66,11 @@ void sdk_gs_vsync(void)
         ee_iSignalSema(gs.sema);
 }
 
+struct gs_translator *sdk_gs_translator(void)
+{
+    return gs.t;
+}
+
 const uint8_t *sdk_gs_privregs(void)
 {
     return gs.priv;
