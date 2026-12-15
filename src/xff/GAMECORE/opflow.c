@@ -1,8 +1,18 @@
-/* st_opflow: opening flow. Matches with -fno-strict-aliasing (the Original's
- * frame reuses slots across types). The do { } while (0) around
- * endingflow_create_adpcm_tick_proc() leaves loop notes that bound sched1,
- * which keeps rootPtn's lo_sum after gStatGetHorseDemoStageIndex() and lets
- * the hoisted %hi(opFlag) land in setDefaultFsEffect()'s delay slot. */
+/* Opening flow (GAMECORE, st_opflow .. opflowCompareOptionData).
+ *
+ * st_opflow is the opening flow thread: it boots the title and the advertise
+ * demo, then either jumps back to a restart checkpoint or runs the opening
+ * (stage preload around the home point, the OP flag waits, the start camera
+ * LWS or the skip path). The small opflow* functions after it are the hooks
+ * the demo scripts and the title menu use to drive it through opFlag and the
+ * menu state B_001885F0.
+ *
+ * Built with -fno-strict-aliasing: st_opflow's frame reuses slots across
+ * types. The do { } while (0) around endingflow_create_adpcm_tick_proc()
+ * leaves loop notes that bound sched1, which keeps rootPtn's lo_sum after
+ * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
+ * setDefaultFsEffect()'s delay slot. */
+
 typedef union {
     struct {
         float x, y, z, w;
@@ -39,7 +49,7 @@ extern char *GameObject_KITE_ADVERTISE;
 extern int *ScriptCtrlDef_SCRPlayerSleepStart;
 extern int ScriptAnimationObjDef_E3_HOME_START_CAM_TRIGER;
 extern char ZeroPoint[], IdentityQuaternion[];
-extern char RO_0017CBE0[], RO_0017CBF0[], RO_0017CC00[], RO_0017CC08[], RO_0017CC10[];
+extern char RO_0017CBE0[], RO_0017CBF0[], RO_0017CC00[], RO_0017CC08[];
 extern void func_0001D928(void);
 extern void func_0001D9F8(void);
 extern void T_0001DA58(void);
@@ -51,7 +61,7 @@ extern void *getOptionDataAdrsAndSize(int *);
 extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
 extern void *memcpy(void *, const void *, unsigned int);
-extern void *memset(void *, int, unsigned int);
+extern int memcmp(const void *, const void *, unsigned int);
 extern int _gcCreateChildScriptObj(void *, void *, void *, int, int, int, char *, int);
 extern void gameflowSheetMgrSplFsStart(char *);
 extern void gameflowSheetMgrSplFsEnd(char *);
@@ -128,27 +138,6 @@ extern void gameflowJumpOp2DemoNoSkip(void);
 extern void gStatLoadHorseChara(int);
 extern void endingflowTickAdpcmSeq(int);
 extern void end_stream_lws_movie_playing_game_camera(int);
-
-static inline Vec opPos(float *p)
-{
-    Vec v;
-
-    memset(&v, 0, sizeof(v));
-    v.x = -p[0];
-    v.y = p[1];
-    v.z = -p[2];
-    return v;
-}
-
-static inline Vec3 opRot(float r)
-{
-    Vec3 v;
-
-    v.x = 0.0f;
-    v.y = r;
-    v.z = 0.0f;
-    return v;
-}
 
 static inline void opAdd(Vec *c, Vec *v)
 {
@@ -437,4 +426,54 @@ void st_opflow(void (*arg0)(void), int *result)
     gameModeCls(1);
     iosFree(B_001885FC);
     opflowMcBootLoadedOptionData = 1;
+}
+
+void opflowOp1End(void)
+{
+    opFlag |= 0x11;
+}
+
+void opflowOp2Start(void)
+{
+    opFlag |= 2;
+}
+
+void opflowOp2End(int arg0)
+{
+    opFlag = ((opFlag | 4) & ~8) | ((arg0 & 1) * 8);
+}
+
+int opflowChkTitleDemoStart(void)
+{
+    return (opFlag >> 4) & 1;
+}
+
+void opflowTitleDmoeEnd(void)
+{
+    opFlag |= 0x20;
+}
+
+void opflowSetDemoFrame(float fparg0)
+{
+    B_001885F8 = fparg0 / 30.0f;
+}
+
+int opflowChkAbort(void)
+{
+    return B_001885F0 != 0;
+}
+
+int opflowChkLoadStart(void)
+{
+    return B_001885F0;
+}
+
+int opflowCompareOptionData(void)
+{
+    int size;
+    void *adr = getOptionDataAdrsAndSize(&size);
+
+    if (opflowMcBootLoadedOptionData != 0)
+        return 1;
+    return memcmp(B_001885FC, adr, size);
 }
