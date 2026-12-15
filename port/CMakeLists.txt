@@ -90,6 +90,13 @@ add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kerne
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
+# SDK adapters (docs/sdk-adapters.md): the Platform layer's stand-ins for the
+# SDK routines Game code calls.
+add_library(sotc_sdk STATIC sdk/sdk_iop.c sdk/sdk_cdvd.c sdk/sdk_fileio.c)
+target_include_directories(sotc_sdk PUBLIC sdk)
+target_link_libraries(sotc_sdk PUBLIC sotc_disc)
+target_compile_options(sotc_sdk PRIVATE ${SOTC_PORT_WARNINGS})
+
 # Pad mapping from host gamepads and keyboards (ADR 0009); no SDL needed.
 add_library(sotc_platform STATIC platform/pad.c)
 target_include_directories(sotc_platform PUBLIC platform)
@@ -213,6 +220,14 @@ if(BUILD_TESTING)
   foreach(test test_arena test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_runtime)
+    target_include_directories(${test} PRIVATE tests)
+    target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  endforeach()
+
+  foreach(test test_sdk_cdvd)
+    add_executable(${test} tests/${test}.c)
+    target_link_libraries(${test} PRIVATE sotc_sdk sotc_synthetic)
     target_include_directories(${test} PRIVATE tests)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
