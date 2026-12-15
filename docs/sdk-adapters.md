@@ -131,7 +131,7 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 | `sceSifAllocIopHeap` | KERNEL 1 | New: allocator over the port's 2 MB IOP memory |
 | `sceSifFreeIopHeap` | LOADER 2, KERNEL 1 | New |
 | `sceSifQueryTotalFreeMemSize` | KERNEL 1 | New |
-| `sceSifAllocSysMemory` | LOADER 1, MANAGER 1 | New: same allocator (mode 1 = from the top is ignored) |
+| `sceSifAllocSysMemory` | LOADER 1, MANAGER 1 | New: same allocator (type 0 from the bottom, 1 from the top, 2 at an address) |
 | `sceSifFreeSysMemory` | LOADER 1 | New |
 | `sceSifLoadModule` | LOADER 2 | New: records the module name; IOP modules are replaced by in-process servers (ADR 0011) |
 | `sceSifLoadModuleBuffer` | LOADER 1 | New: same |
@@ -573,7 +573,9 @@ Boot to title first; saves last.
    `sceCdReadIOPm` writes into. Done: `sdk_cdvd.c`, `sdk_fileio.c`,
    `sdk_iop.c`, tested by `test_sdk_cdvd`.
 3. **SIF and RPC**: IOP heap, SIF DMA, module loading, the RPC server table
-   and the Sound driver's server (docs/sound-driver.md, step 6).
+   and the Sound driver's server (docs/sound-driver.md, step 6). Done:
+   `sdk_sif.c`, `sdk_sg2.c`, tested by `test_sdk_sif` (the driver over RPC
+   gives the same libsd calls and status blocks as called directly).
 4. **The remaining kernel calls**: `DelayThread` on a virtual clock,
    `DIntr`/`EIntr`, the interrupt handler table, `FlushCache`, `sdk_kernel.h`
    with the SDK names, the arena heap (`malloc`) and the libgcc helpers.

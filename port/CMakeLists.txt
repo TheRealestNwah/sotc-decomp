@@ -92,9 +92,9 @@ target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
 # SDK adapters (docs/sdk-adapters.md): the Platform layer's stand-ins for the
 # SDK routines Game code calls.
-add_library(sotc_sdk STATIC sdk/sdk_iop.c sdk/sdk_cdvd.c sdk/sdk_fileio.c)
+add_library(sotc_sdk STATIC sdk/sdk_iop.c sdk/sdk_cdvd.c sdk/sdk_fileio.c sdk/sdk_sif.c sdk/sdk_sg2.c)
 target_include_directories(sotc_sdk PUBLIC sdk)
-target_link_libraries(sotc_sdk PUBLIC sotc_disc)
+target_link_libraries(sotc_sdk PUBLIC sotc_disc sotc_runtime sotc_sound)
 target_compile_options(sotc_sdk PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Pad mapping from host gamepads and keyboards (ADR 0009); no SDL needed.
@@ -225,7 +225,7 @@ if(BUILD_TESTING)
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
-  foreach(test test_sdk_cdvd)
+  foreach(test test_sdk_cdvd test_sdk_sif)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_sdk sotc_synthetic)
     target_include_directories(${test} PRIVATE tests)

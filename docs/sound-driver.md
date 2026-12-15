@@ -358,6 +358,11 @@ and SDL, with the hall reverb (`--dry` without), to check the chain by ear.
    `libsd` on top.
 5. SDL3 audio output.
 6. Wiring to the port's SIF replacement once Game code runs on the port.
+   The server side is done: `port/sdk/sdk_sg2.c` registers the driver as
+   RPC server `0x11223344` on the SDK adapters' SIF layer, over the shared IOP
+   memory, with optional lock callbacks for `sound_out_lock`
+   (docs/sdk-adapters.md). Left: the host frame loop that starts it next to
+   the SPU2 model and the SDL output.
 
 ## Odd behaviour to keep
 
