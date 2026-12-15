@@ -1,4 +1,4 @@
-/* ~20 diffs (mostly shifted branch offsets), same size. Static (alabel) fade-item target update: for each 0x44-byte item and its 0x1C-byte entries, when the entry's target is live and the item's cfg word (+0x38) mode matches the object's ids and the group cursor, a ready target gets state 3 + flag, otherwise state 1 without the flag. Item pointer reloaded per iteration (volatile items), target shares the Item layout so the stores alias. Remaining: gcc picks t2/t3/t4 for the three mask constants and the counter differently, and orders the final and/or/sw slightly differently. */
+/* Fade-item target update: for each 0x44-byte item and its 0x1C-byte entries. The ready and idle paths both set st/fl through one static inline helper. */
 typedef struct { int pad0[4]; int flags; int f14; int f18; } Obj2;
 typedef struct { unsigned lo : 9; unsigned mode : 2; int f1 : 10; int f2 : 10; unsigned top : 1; } CfgBits;
 struct Item;
@@ -19,7 +19,12 @@ typedef struct Item {
 } Item;
 typedef struct { int pad0; Item *volatile items; int count; int cur; } Group;
 
-#ifdef NONMATCHING
+static inline void setSt(Item *t, int st, int fl)
+{
+    t->st = st;
+    t->fl = fl;
+}
+
 static void func_000936A8(Group *g)
 {
     int i;
@@ -38,26 +43,21 @@ static void func_000936A8(Group *g)
                 if (c->b.f1 == o->f14 && o->f18 == -1 && i == g->cur) {
                     if (t->has != 0 && t->st == 0) {
                         t->c = 0;
-                        t->st = 3;
-                        t->fl = 1;
+                        setSt(t, 3, 1);
                     }
                 } else {
-                    t->st = 1;
-                    t->fl = 0;
+                    setSt(t, 1, 0);
                 }
             } else if ((*(int *)&c->b & 0x600) == 0x200) {
                 if (c->b.f1 == o->f14 && c->b.f2 == o->f18 && i == g->cur) {
                     if (t->has != 0 && t->st == 0) {
                         t->c = 0;
-                        t->st = 3;
-                        t->fl = 1;
+                        setSt(t, 3, 1);
                     }
                 } else {
-                    t->st = 1;
-                    t->fl = 0;
+                    setSt(t, 1, 0);
                 }
             }
         }
     }
 }
-#endif
