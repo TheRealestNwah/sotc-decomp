@@ -1,4 +1,4 @@
-/* Parked attempt: 206 differing words, try_compilers -O2 -G0.
+/* Parked attempt: 196 differing words, try_compilers -O2 -G0.
  * Under the interrupt lock, scans the type's slot range for slots with alloc == kind
  * and x18 <= pri, keeps the last one with the lowest x18, and resets it with the
  * Sg2SlotInit values.
@@ -7,6 +7,10 @@
  * short volPhase[2] at 0x74. Sub-structs off a 16-byte boundary give the Original's
  * B+0x10/B+0x14 address pairs. The reset's statement order comes from a greedy move
  * search that keeps field and local dependencies. (227 -> 206)
+ * ret and enabled are plain ints (gcc spills them to 0(sp)/4(sp) itself), which
+ * matches the whole head; the reset keeps the greedy-search order (the Init-order
+ * reset scores worse here, since this Original rematerializes D_000414A0 three times).
+ * The Original copies pri into a separate local (best) for the comparison. (206 -> 196)
  * Left: register allocation and some store scheduling in the reset.
  */
 #ifdef NONMATCHING
@@ -82,10 +86,11 @@ extern int EIntr(void);
 /* Slot reset shared with Sg2SlotInit's loop body (same store sequence). */
 
 int Sg2SlotSearchPriority(int type, int kind, int pri) {
-    volatile int ret;
-    volatile int enabled;
+    int ret;
+    int enabled;
     register float zf __asm__("$f0");
     int lo, hi, i;
+    int best;
 
     switch (type) {
     case 2:
@@ -102,11 +107,12 @@ int Sg2SlotSearchPriority(int type, int kind, int pri) {
         break;
     }
     enabled = DIntr();
+    best = pri;
     ret = -1;
     for (i = lo; i < hi; i++) {
-        if (B_000DE370[i].alloc == kind && B_000DE370[i].x18 <= pri) {
+        if (B_000DE370[i].alloc == kind && B_000DE370[i].x18 <= best) {
             ret = i;
-            pri = B_000DE370[i].x18;
+            best = B_000DE370[i].x18;
         }
     }
     i = ret;

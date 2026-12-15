@@ -1,4 +1,4 @@
-/* Parked attempt: 108 differing words, try_compilers -O2 -G0.
+/* Parked attempt: 62 differing words, try_compilers -O2 -G0.
  * Under the interrupt lock, scans the type's slot range (0: 0-23, 1: 24-47, 2: all)
  * for slots with alloc == kind and x18 <= pri, picks the one with the smallest
  * serial below B_000DE360 (unsigned), and resets it with the Sg2SlotInit values.
@@ -7,7 +7,13 @@
  * short volPhase[2] at 0x74. Sub-structs off a 16-byte boundary give the Original's
  * B+0x10/B+0x14 address pairs. The reset's statement order comes from a greedy move
  * search that keeps field and local dependencies. (171 -> 108)
- * Left: register allocation and some store scheduling in the reset.
+ * ret and enabled are plain ints (gcc spills them to 0(sp)/4(sp) itself), which
+ * matches the whole head. The reset is Sg2SlotInit's loop body in Init's own statement
+ * order, with lfoVol.depth = 0 moved after lfoPitch.end (the Original's second store
+ * to 0x94), followed by a Sg2SlotBlock-style tail with the chain
+ * slotClass = ch = x18 = -1; the store order was decoded from the Original. (108 -> 62)
+ * Left: spill-slot numbering, the order of the hoisted address precompute, and the
+ * float-chain stores interleaved with the tail.
  */
 #ifdef NONMATCHING
 typedef struct {
@@ -79,12 +85,9 @@ extern char D_000414DC[];
 extern int DIntr(void);
 extern int EIntr(void);
 int Sg2SlotSearchPriorityOlder(int type, int kind, int pri) {
-    volatile int ret;
+    int ret;
     int m1;
-    volatile int enabled;
-    volatile int *retp;
-
-    register float zf __asm__("$f0");
+    int enabled;
     int lo;
     int hi;
     int i;
@@ -107,57 +110,51 @@ int Sg2SlotSearchPriorityOlder(int type, int kind, int pri) {
     }
 
     enabled = DIntr();
-    retp = &ret;
     best = B_000DE360;
     ret = -1;
     for (i = lo; i < hi; i++) {
         if ((B_000DE370[i].alloc == kind) && (B_000DE370[i].x18 <= pri)) {
             unsigned int v = B_000DE370[i].serial;
             if (v < best) {
-                *((volatile int *)(&ret)) = i;
+                ret = i;
                 best = v;
             }
         }
     }
 
-    i = *retp;
+    i = ret;
     if (i >= 0) {
-        zf = 0.0f;
         B_000DE370[i].flags = 0;
-        B_000DE370[i].alloc = (B_000DE370[i].serial = 0);
+        B_000DE370[i].alloc = B_000DE370[i].serial = 0;
         B_000DE370[i].x20 = 0;
-        B_000DE370[i].x18 = (B_000DE370[i].group = -1);
-        B_000DE370[i].mas2 = (B_000DE370[i].mas3 = 127);
-        B_000DE370[i].mix0 = (B_000DE370[i].mix1 = 127);
-        B_000DE370[i].bend = 0x40;
-        B_000DE370[i].mix3 = ((&B_000DE370[i])->basePan = 0x40);
-        B_000DE370[i].mas1 = (B_000DE370[i].directPitch = 0x1000);
-        B_000DE370[i].lfoVol.depth = 0;
-        B_000DE370[i].mix2 = (B_000DE370[i].pan = -1);
+        B_000DE370[i].x18 = B_000DE370[i].group = -1;
+        B_000DE370[i].mas2 = B_000DE370[i].mas3 = 127;
+        B_000DE370[i].mix0 = B_000DE370[i].mix1 = 127;
+        B_000DE370[i].mix3 = B_000DE370[i].basePan = 0x40;
+        B_000DE370[i].mix2 = B_000DE370[i].pan = -1;
+        B_000DE370[i].mas1 = B_000DE370[i].directPitch = 0x1000;
         B_000DE370[i].mas0 = 0;
         B_000DE370[i].x58 = 0;
-        m1 = -1;
-        B_000DE370[i].volPhase[0] = (B_000DE370[i].volPhase[1] = 1);
-        B_000DE370[i].lfoPitch.tbl = (B_000DE370[i].lfoPitch.cur = D_000414A0);
+        B_000DE370[i].bend = 0x40;
+        B_000DE370[i].volPhase[0] = B_000DE370[i].volPhase[1] = 1;
+        B_000DE370[i].lfoPitch.tbl = B_000DE370[i].lfoPitch.cur = D_000414A0;
         B_000DE370[i].lfoPitch.end = D_000414A0 + 0x3C;
+        B_000DE370[i].lfoVol.depth = 0;
         B_000DE370[i].lfoPitch.speed = 0;
-        B_000DE370[i].lfoVol.tbl = (B_000DE370[i].lfoVol.cur = D_000414A0);
+        B_000DE370[i].lfoVol.tbl = B_000DE370[i].lfoVol.cur = D_000414A0;
         B_000DE370[i].lfoVol.end = D_000414A0 + 0x3C;
-        B_000DE370[i].lfoVol.speed = (B_000DE370[i].lfoVol.depth = 0);
-        B_000DE370[i].x68 = (B_000DE370[i].x6C = m1);
-        B_000DE370[i].polta.start = (B_000DE370[i].polta.cur = (B_000DE370[i].polta.target = m1));
-        B_000DE370[i].timePan.cur = (B_000DE370[i].polta.step = (B_000DE370[i].polta.time = zf));
+        B_000DE370[i].lfoVol.speed = B_000DE370[i].lfoVol.depth = 0;
+        B_000DE370[i].x68 = B_000DE370[i].x6C = -1;
+        B_000DE370[i].polta.start = B_000DE370[i].polta.cur = B_000DE370[i].polta.target = -1;
+        B_000DE370[i].timeVol.cur = B_000DE370[i].timePitch.cur = B_000DE370[i].timePan.cur = B_000DE370[i].polta.step =
+            B_000DE370[i].polta.time = 0.0f;
         B_000DE370[i].flags = 0;
         B_000DE370[i].alloc = 5;
-        B_000DE370[i].x18 = m1;
-        B_000DE370[i].timePitch.cur = zf;
-        B_000DE370[i].timeVol.cur = zf;
-        B_000DE370[i].slotClass = m1;
-        B_000DE370[i].ch = m1;
+        B_000DE370[i].slotClass = B_000DE370[i].ch = B_000DE370[i].x18 = -1;
     }
     if (enabled) {
         EIntr();
     }
-    return *retp;
+    return ret;
 }
 #endif
