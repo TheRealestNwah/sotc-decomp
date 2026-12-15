@@ -1,4 +1,8 @@
-/* 5 diffs with -fno-strict-aliasing (6 without, 17 before that): pinning the first vector's floats to f3/f0/f1/f2 and barriering the second block's lq then lwc1 fixed the register numbering; left is lui/ori mask and lw order. Earlier: 17 diffs, same size (99 words). An empty `asm volatile("" ::: "memory")` after the vector stores keeps the D_001370DC reload and the beql epilogue delay slot (39 -> 17 diffs); remaining diffs are float register numbering (f3,f0,f1 in the Original) and the second vector block's lw/lq/lwc1 order. Earlier note (39 diffs): Static (alabel) damage probe: if the target's dld element (character node +0xD8 -> +0x44) resolves, builds a position vector from a0+0x98 plus w=1, runs ClipCollisionDirect against the layout class's +0x134 and, when it returns 0, sends a damage letter with a0's quad and a0+0x4C. Structure matches; the only difference is scheduling: the Original reloads D_001370DC after the vector stores and shares the epilogue through a beql delay slot, ours hoists the load above the stores. Permuter base 1135, no improvement. */
+/* func_000C1638 (needs -fno-strict-aliasing, set for this file in
+ * config/ee_cflags.json). ClipCollisionDirect takes its 16-byte vector by
+ * value (EABI passes it as a pointer to a stack copy), built with a brace
+ * initializer; the damage-letter vector is a separate local in the inner
+ * block, so it reuses the initializer's stack slot. */
 extern int DldSysUndefSymbol;
 extern int D_001370D4;
 extern int D_001370DC;
@@ -12,43 +16,27 @@ static inline void *dldElement(int *h)
     return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size : 0;
 }
 typedef int s128 __attribute__((mode(TI)));
+typedef union { float f[4]; s128 q; } Vec4;
+typedef struct { float x, y, z, w; } __attribute__((aligned(16))) V4;
 extern char *GetLayoutClass(int);
-extern int ClipCollisionDirect(void *, int, void *, int);
-extern void SendDamageLetter(int, int, void *, void *);
+extern int ClipCollisionDirect(void *, int, V4, int);
+extern void SendDamageLetter(int, int, void *, Vec4 *);
 
-#ifdef NONMATCHING
-void func_000C1638(char *a0, char *a1)
+static void func_000C1638(char *a0, char *a1)
 {
     char out[0x50];
-    long sp50[2];
-    float sp60[4];
 
     if (D_001370DC != 0) {
         if (*(int *)(a1 + 0xD8) != 0) {
             if (dldElement((int *)(*(char **)(a1 + 0xD8) + 0x44)) != 0) {
-                register float fx __asm__("$f3") = *(float *)(a0 + 0x98);
-                register float fy __asm__("$f0") = *(float *)(a0 + 0x9C);
-                register float fz __asm__("$f1") = *(float *)(a0 + 0xA0);
-                register float fw __asm__("$f2") = 1.0f;
-                sp60[0] = fx;
-                sp60[1] = fy;
-                sp60[2] = fz;
-                sp60[3] = fw;
-                __asm__ volatile("" ::: "memory");
-                sp50[0] = *(long *)&sp60[0];
-                sp50[1] = *(long *)&sp60[2];
-                if (ClipCollisionDirect(out, *(int *)(GetLayoutClass(D_001370DC) + 0x134), sp50, D_001370D4) == 0) {
-                    s128 q = *(s128 *)a0;
-                    float w;
-                    __asm__ __volatile__("" : "+r"(q));
-                    w = *(float *)(a0 + 0x4C);
-                    __asm__ __volatile__("" : "+f"(w));
-                    *(s128 *)sp60 = q;
-                    sp60[3] = w;
-                    SendDamageLetter(0, info[2], dldElement((int *)(*(char **)(a1 + 0xD8) + 0x44)), sp60);
+                V4 v = { *(float *)(a0 + 0x98), *(float *)(a0 + 0x9C), *(float *)(a0 + 0xA0), 1.0f };
+                if (ClipCollisionDirect(out, *(int *)(GetLayoutClass(D_001370DC) + 0x134), v, D_001370D4) == 0) {
+                    Vec4 w;
+                    w.q = *(s128 *)a0;
+                    w.f[3] = *(float *)(a0 + 0x4C);
+                    SendDamageLetter(0, info[2], dldElement((int *)(*(char **)(a1 + 0xD8) + 0x44)), &w);
                 }
             }
         }
     }
 }
-#endif

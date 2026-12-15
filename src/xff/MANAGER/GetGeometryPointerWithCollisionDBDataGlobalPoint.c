@@ -1,8 +1,9 @@
-/* Parked: 5 diffs with -fno-strict-aliasing (7 without). Passing &e1 straight into getST (as in GetSTPositionOfCollisionDB) fixes the vertex array and e1 registers, and listing v twice in the matrix asm puts point, e2, the vertex array and e1 in the Original's $s4-$s7. An unused "r"(&d) on the pe2 subtract asm makes gcc load the -2e-5 constant before storing s and t, like the Original.
- * Remaining: &d (addiu $v1, $sp, 0x20) is set up before that asm instead of after it, and one reloaded
- * stack pointer goes to $a0 where the Original uses $v0. getSTDB is an inlined copy of GetSTPositionOfCollisionDB
- * whose result is unused, which leaves the Original's dead c.lt.s. */
-#ifdef NONMATCHING
+/* GetGeometryPointerWithCollisionDBDataGlobalPoint (needs -fno-strict-aliasing,
+ * set for this file in config/ee_cflags.json). Shaped like its matched sibling
+ * GetSTPositionOfCollisionDB: &e1 goes straight into getST, v is listed twice
+ * in the matrix asm, and an empty volatile asm before getST orders the stack
+ * pointer setup. getSTDB is an inlined copy of GetSTPositionOfCollisionDB whose
+ * result is unused, which leaves the Original's dead c.lt.s. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct {
@@ -184,7 +185,7 @@ static inline int getSTDB(float *s, float *t, EdgeRef *edge, Vec4 *point)
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30
 "
                          "sqc2 vf31, 0x0(%0)
-" : : "r"(pe2), "r"(&d) : "memory");
+" : : "r"(pe2) : "memory");
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)
 "
                          "lqc2 vf6, 0x0(%1)
@@ -194,6 +195,7 @@ static inline int getSTDB(float *s, float *t, EdgeRef *edge, Vec4 *point)
                          "sqc2 vf7, 0x0(%2)
 "
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
+    __asm__ volatile("");
     getST(s, t, &e1, pe2, &d);
     if (*s < -0.00002f)
         return 0;
@@ -224,4 +226,3 @@ void GetGeometryPointerWithCollisionDBDataGlobalPoint(GeometryPointer *out, Edge
         out->mode = 3;
     }
 }
-#endif
