@@ -1,3 +1,5 @@
+/* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
+extern int nico_GetGeometryPointerAttr(void *);
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
 typedef struct { int a; int b; unsigned int h; } DemoEnt;
@@ -15,6 +17,11 @@ extern int get_game_camera(int);
 extern void end_stream_lws_movie_playing_game_camera(int);
 extern void demoManEnd(int);
 extern void jumphokoraflowDemoEnd(int);
+
+int IsGeoColStatus(void *g, int mask, int value)
+{
+    return (nico_GetGeometryPointerAttr(g) & mask) == value;
+}
 
 static inline char *dldElem(unsigned int *h)
 {
