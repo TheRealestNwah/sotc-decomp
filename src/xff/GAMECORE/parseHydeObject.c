@@ -1,13 +1,8 @@
-/* Parked: 11 differing words, same size (178 words), with -fno-strict-aliasing: the
-   Original reloads the layout's 0x144 word after the hide-flag bit-field store, which gcc
-   2.96 only does when the two may alias (strict aliasing scores 113). Sets the hide flags
-   of layout object id (and, recursively, its linked children) when it is in the handle
-   table tbl: mask 7 sets b4, otherwise bits 0-2 of mask select b5, b7 and b6; the cloth
-   switch follows b4/b7. Remaining: findHyde's result lands in $v1 where the Original has
-   $v0 (0xD4-0xE8), and the mask 7 cloth block (0x124-0x144) where the Original keeps an
-   unthreaded beql + b CALL without the char truncation. */
-#ifdef NONMATCHING
-/* best_11: 11 differing words with -O2 -G0 -fno-strict-aliasing (113 without the flag). 178 words. */
+/* parseHydeObject sets the hide flags of layout object id (and, recursively, its linked
+ * children) when it is in the handle table tbl. -fno-strict-aliasing: the Original reloads
+ * the layout's 0x144 word after the hide-flag bit-field store. findHyde reuses one variable
+ * for the loaded id and the result so if-conversion can't hoist the = 1 above the compare;
+ * the empty asm in the mask 7 cloth block keeps the two calls from cross-jumping early. */
 extern int *DldSysUndefSymbol;
 extern char *GetLayoutClass(int);
 extern void *GetTwoWayLinkNext(void *);
@@ -45,13 +40,19 @@ static inline char *dldResolve(unsigned int *h)
 
 static inline int findHyde(int id, unsigned int *tbl, int n)
 {
+    char *p;
+    int r;
     while (n-- != 0) {
-        char *p = dldResolve(tbl);
+        p = dldResolve(tbl);
         tbl += 2;
-        if (p != 0 && *(int *)(p + 8) == id)
-            return 1;
+        if (p != 0 && (r = *(int *)(p + 8)) == id) {
+            r = 1;
+            goto out;
+        }
     }
-    return 0;
+    r = 0;
+out:
+    return r;
 }
 
 void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask)
@@ -65,11 +66,10 @@ void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask
         if (mask == 7) {
             lay->model->u.f.b4 = on;
             if (lay->hasCloth != 0) {
-                unsigned long g = lay->model->u.w;
-                char a = g & 0x10;
-                if (a)
+                if (lay->model->u.w & 0x10) {
+                    asm("");
                     SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
-                else if (!(g & 0x80))
+                } else if (!(lay->model->u.w & 0x80))
                     SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
             }
         } else {
@@ -99,4 +99,3 @@ void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask
     for (lay = GetTwoWayLinkNext(lay->link); lay != 0; lay = GetTwoWayLinkNext(lay))
         parseHydeObject(GetTwoWayLinkData(lay), tbl, n, on, mask);
 }
-#endif
