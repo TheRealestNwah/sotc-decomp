@@ -11,6 +11,8 @@
 
 #include "pad.h"
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,6 +41,14 @@ int platform_poll(Platform *platform, Ps2PadState *pad);
 /* Calls frame once per NTSC field with the pad state until the window
  * closes or frame returns 0. */
 void platform_run(Platform *platform, int (*frame)(void *user, const Ps2PadState *pad), void *user);
+
+/* The folder the memory cards live in (ADR 0013): the platform's per-user
+ * data folder for the port, such as %APPDATA%\sotc on Windows or
+ * ~/.local/share/sotc on Linux, created if missing. Writes it as UTF-8
+ * without a trailing separator, for sdk_mc2_set_root. Returns 0, or -1
+ * (with the reason from platform_error) when there is none or it doesn't
+ * fit in `size` bytes. Needs no window. */
+int platform_save_root(char *path, size_t size);
 
 #ifdef __cplusplus
 }

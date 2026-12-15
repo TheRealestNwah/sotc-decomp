@@ -158,8 +158,11 @@ the runtime core, then the Render translator, then the Sound driver.
   libgraph/libdma/libpkt into the Render translator. Left for M3: the Game
   code side (its padded SDK structures and the libgcc helper calls, open
   questions in the doc).
-- [ ] Memory cards (libmc2) as folders ([ADR 0013](docs/adr/0013-saves-as-memory-card-folders.md);
-  mapping in [docs/sdk-adapters.md](docs/sdk-adapters.md)).
+- [x] Memory cards (libmc2) as folders ([ADR 0013](docs/adr/0013-saves-as-memory-card-folders.md);
+  mapping in [docs/sdk-adapters.md](docs/sdk-adapters.md); `port/sdk/sdk_mc2.c`):
+  one folder per card under the platform's data folder, the 8 MB card's
+  cluster accounting, crash-safe writes. Left for M3: the host loop sets the
+  save root, and the #1219 request-pool fix in the matched C.
 - [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md);
   inventory and plan in [docs/sound-driver.md](docs/sound-driver.md)).
 
