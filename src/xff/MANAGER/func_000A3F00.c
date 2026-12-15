@@ -1,121 +1,100 @@
-/* Parked: 113 diffs. Collision clip plus surface normal refresh: after ClipCollisionDB hits, key[1] < 0 selects the layout-class surface table (cls+0x174 +0x24, 96-byte entries) and otherwise the collision tree (cls+0x184 +0x20, 144-byte nodes) with func_0009AE78. When the entry is not yet marked it rebuilds the plane at dst with VU0 (cross product of the three corner points, normalised, w = -dot) and calls EntryModifiedManager. Either way the plane quad is copied to a1. Remaining: the first-branch address arithmetic is scheduled before the key[1] test in ours, and some temps are allocated differently. */
+/* Parked: 13 diffs (was 113). ClipCollisionDB, then GetCollisionDBPlane's body inlined (a static inline shared with it in the Original, since GetCollisionDBPlane comes later in the text). Left: the Original copies the inline's return pointer into v0 before the lq; ours loads from s0. */
 #ifdef NONMATCHING
-extern int ClipCollisionDB(int, int, int, int *);
-extern void *GetLayoutClass(int);
-extern void func_000999E0(int *, int *, void *, int, int);
-extern void func_0009AE78(int *, int *, int, int, int, int, int, int);
+typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
+typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
+typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
+typedef struct {
+    char pad0[8];
+    unsigned char packed;
+    char pad9[0xB];
+    void *shapes;
+    char pad18[0x3C];
+    int *planeIndices;
+    char pad58[0x38];
+} CollisionNode;
+typedef struct {
+    char pad0[8]; CollisionNode *nodes;
+    char padC[8]; void *vertices; CollisionPlane *planes;
+    char pad1C[0x18]; char *attributes;
+} CollisionResource;
+typedef struct { char pad0[0x20]; CollisionResource *resource; } CollisionFile;
+typedef struct { char pad0[0x24]; void *nodes; char geometry[16]; } CollisionModel;
+typedef struct { char pad0[8]; void *matrices; char padC[0x14]; CollisionModel *model; char pad24[0xC]; } CollisionRuntime;
+typedef struct { char pad0[0x154]; CollisionRuntime runtime; CollisionFile *collision; } LayoutClass;
+typedef struct { void *object; unsigned int packed; } CollisionReference;
+typedef struct { char pad0[8]; unsigned char *flags; char padC[8]; long long (*values)[2]; } PlaneCache;
+extern LayoutClass *GetLayoutClass(void *);
+extern void func_000999E0(int *, int *, LayoutClass *, int, int);
+extern void func_0009AE78(int *, int *, void *, void *, void *, CollisionNode *, void *, CollisionPlane *);
 extern void EntryModifiedManager(void *, int);
-
-int func_000A3F00(int a0, int a1_, int a2, int a3, int *key)
+static inline void computePlane(float *out, int *v)
 {
-    int hit;
-    int *s0p;
-    int idx, kind, packed;
-    char *cls;
-    char *entry;
-    char *rec;
-    float *dst;
-    int p1[4];
-    int p2[4];
-    int q1[4];
-    int q2[8];
+    __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[0]) : "memory");
+    __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n""vsub.xyzw vf31, vf29, vf30\n""vmove.xyzw vf18, vf31\n""vmove.xyzw vf29, vf30\n" : : "r"(v[1]) : "memory");
+    __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(v[2]) : "memory");
+    __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30");
+    __asm__ __volatile__("vmove.xyzw vf29, vf18");
+    __asm__ __volatile__("vmove.xyzw vf30, vf31");
+    __asm__ __volatile__("vopmula.xyz ACC, vf29, vf30");
+    __asm__ __volatile__("vopmsub.xyz vf31, vf30, vf29");
+    __asm__ __volatile__("vsub.w vf31, vf31, vf31");
+    __asm__ __volatile__("vmove.xyzw vf29, vf31");
+    __asm__ __volatile__("vmul.xyz vf7, vf29, vf29");
+    __asm__ __volatile__("vmulax.w ACC, vf0, vf7x");
+    __asm__ __volatile__("vmadday.w ACC, vf0, vf7y");
+    __asm__ __volatile__("vmaddz.w vf7, vf0, vf7z");
+    __asm__ __volatile__("vrsqrt Q, vf0w, vf7w");
+    __asm__ __volatile__("vwaitq");
+    __asm__ __volatile__("vmulq.xyz vf29, vf29, Q");
+    __asm__ __volatile__("vmove.xyzw vf31, vf29");
+    __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(out) : "memory");
+    __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n""lqc2 vf5, 0x0(%1)\n""vmul.xyz vf5, vf4, vf5\n""vaddy.x vf5, vf5, vf5y\n""vaddz.x vf5, vf5, vf5z\n""vsubw.xyzw vf6, vf0, vf0w\n""vsubx.w vf4, vf6, vf5x\n""sqc2 vf4, 0x0(%0)\n" : : "r"(out), "r"(v[0]) : "memory");
+}
 
-    hit = ClipCollisionDB(a0, a2, a3, key);
-    if (hit == 0)
-        return 0;
-    kind = key[1] & 0xFFFFFF;
-    idx = ((unsigned)key[1] >> 24) & 0x7F;
-    cls = (char *)GetLayoutClass(key[0]);
-    if (key[1] < 0) {
-        entry = (char *)*(int *)(*(int *)(cls + 0x174) + 0x24) + idx * 96 + 0x30;
-        rec = (char *)*(int *)(entry + 0x14);
-        dst = (float *)(rec + kind * 16);
-        if (*(unsigned char *)(*(int *)(entry + 8) + kind) == 0) {
-
-        func_000999E0(p1, p2, cls, idx, kind);
-        __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(p1[0]) : "memory");
-        __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                         "vsub.xyzw vf31, vf29, vf30\n"
-                         "vmove.xyzw vf18, vf31\n"
-                         "vmove.xyzw vf29, vf30\n"
-                         : : "r"(p1[1]) : "memory");
-        __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                         "vsub.xyzw vf31, vf29, vf30\n"
-                         "vmove.xyzw vf29, vf18\n"
-                         "vmove.xyzw vf30, vf31\n"
-                         "vopmula.xyz ACC, vf29, vf30\n"
-                         "vopmsub.xyz vf31, vf30, vf29\n"
-                         "vsub.w vf31, vf31, vf31\n"
-                         "vmove.xyzw vf29, vf31\n"
-                         "vmul.xyz vf7, vf29, vf29\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf29, vf29, Q\n"
-                         "vmove.xyzw vf31, vf29\n"
-                         "sqc2 vf31, 0x0(%1)\n"
-                         : : "r"(p1[2]), "r"(dst) : "memory");
-        __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf5, vf4, vf5\n"
-                         "vaddy.x vf5, vf5, vf5y\n"
-                         "vaddz.x vf5, vf5, vf5z\n"
-                         "vsubw.xyzw vf6, vf0, vf0w\n"
-                         "vsubx.w vf4, vf6, vf5x\n"
-                         "sqc2 vf4, 0x0(%0)\n"
-                         : : "r"(dst), "r"(p1[0]) : "memory");
-        EntryModifiedManager(entry, kind);
-        }
+static inline float *getPlane(CollisionReference *reference)
+{
+    int nodeIndex = (reference->packed >> 24) & 0x7F;
+    int shapeIndex = reference->packed & 0xFFFFFF;
+    LayoutClass *layout = GetLayoutClass(reference->object);
+    float *entry;
+    PlaneCache *mc;
+    int mi;
+    int v[4];
+    int aux[4];
+    int v2[4];
+    int aux2[8];
+    if (__builtin_expect((int)reference->packed < 0, 1)) {
+        PlaneCache *cache = (PlaneCache *)((char *)((CollisionModel *)layout->runtime.model)->nodes + nodeIndex * 0x60 + 0x30);
+        entry = (float *)&cache->values[shapeIndex];
+        if (cache->flags[shapeIndex] != 0) goto end;
+        func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
+        computePlane(entry, v);
+        mc = cache; mi = shapeIndex;
     } else {
-        char *g = *(char **)(*(char **)(cls + 0x184) + 0x20);
-        char *tab = *(char **)(g + 8);
-        char *q;
-        entry = (char *)*(int *)(cls + 0x174) + 0x58;
-        idx = *(int *)(*(int *)(tab + idx * 144 + 0x54) + kind * 4);
-        dst = (float *)(*(char **)(entry + 0x14) + idx * 16);
-        if (*(unsigned char *)(*(int *)(entry + 8) + idx) == 0) {
-
-        q = *(char **)(cls + 0x154 + 0x20);
-        func_0009AE78(q1, q2, (int)(q + 0x28), *(int *)(q + 0x24), *(int *)(cls + 0x154 + 8), (int)tab, *(int *)(g + 0x14), *(int *)(g + 0x18) + idx * 64);
-        __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(q1[0]) : "memory");
-        __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                         "vsub.xyzw vf31, vf29, vf30\n"
-                         "vmove.xyzw vf18, vf31\n"
-                         "vmove.xyzw vf29, vf30\n"
-                         : : "r"(q1[1]) : "memory");
-        __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                         "vsub.xyzw vf31, vf29, vf30\n"
-                         "vmove.xyzw vf29, vf18\n"
-                         "vmove.xyzw vf30, vf31\n"
-                         "vopmula.xyz ACC, vf29, vf30\n"
-                         "vopmsub.xyz vf31, vf30, vf29\n"
-                         "vsub.w vf31, vf31, vf31\n"
-                         "vmove.xyzw vf29, vf31\n"
-                         "vmul.xyz vf7, vf29, vf29\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf29, vf29, Q\n"
-                         "vmove.xyzw vf31, vf29\n"
-                         "sqc2 vf31, 0x0(%1)\n"
-                         : : "r"(q1[2]), "r"(dst) : "memory");
-        __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf5, vf4, vf5\n"
-                         "vaddy.x vf5, vf5, vf5y\n"
-                         "vaddz.x vf5, vf5, vf5z\n"
-                         "vsubw.xyzw vf6, vf0, vf0w\n"
-                         "vsubx.w vf4, vf6, vf5x\n"
-                         "sqc2 vf4, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q1[0]) : "memory");
-        EntryModifiedManager(entry, idx);
-        }
+        CollisionResource *resource = layout->collision->resource;
+        CollisionRuntime *rt;
+        int plane = resource->nodes[nodeIndex].planeIndices[shapeIndex];
+        PlaneCache *cache = (PlaneCache *)((char *)layout->runtime.model + 0x58);
+        entry = (float *)&cache->values[plane];
+        if (cache->flags[plane] != 0) goto end;
+        rt = &layout->runtime;
+        func_0009AE78(v2, aux2, rt->model->geometry, rt->model->nodes, rt->matrices,
+            resource->nodes, resource->vertices, &resource->planes[plane]);
+        computePlane(entry, v2);
+        mc = cache; mi = plane;
     }
-    *(int __attribute__((mode(TI))) *)a1_ = *(int __attribute__((mode(TI))) *)dst;
+    EntryModifiedManager(mc, mi);
+end:
+    return entry;
+}
+
+extern int ClipCollisionDB(int, int, int, CollisionReference *);
+typedef int s128 __attribute__((mode(TI)));
+int func_000A3F00(int a0, s128 *out, int a2, int a3, CollisionReference *key)
+{
+    int hit = ClipCollisionDB(a0, a2, a3, key);
+    if (hit != 0)
+        *out = *(s128 *)getPlane(key);
     return hit;
 }
 #endif
