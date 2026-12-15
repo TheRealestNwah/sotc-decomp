@@ -93,6 +93,7 @@
   "src/xff/KERNEL/func_00012C30.c": ["-fno-strict-aliasing"],
   "src/xff/KERNEL/func_00023DD0.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/func_00025028.c": ["--asm-fill-delay-slots"],
+  "src/xff/KERNEL/func_00026B80.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/func_0002FD38.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/func_0002FF00.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/gspacket.c": ["-fno-strict-aliasing"],
