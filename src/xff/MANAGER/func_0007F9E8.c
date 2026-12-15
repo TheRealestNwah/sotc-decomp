@@ -1,11 +1,9 @@
 /* Blends a quaternion at offset 0x20 toward IdentityQuaternion by t and
  * renormalises it; which blends run depends on the type at offset 0. */
-/* Parked: 15 diffs. Listing out twice in the blend asm fixes the registers.
- * Remaining: in the cases that keep the temporary quaternion off $sp, the
- * temporary's address (addiu aN, $sp, X) and the copy of the source pointer
- * (daddu aN, $a0) come out in swapped order.
- */
-#ifdef NONMATCHING
+/* The dot product is a macro, not an inline function: its "r"(&tmp) operand
+ * then refers to quatInterp's frame directly, so the inlined frame pointer
+ * (computed first, or $sp itself when tmp is at 0) feeds it, which puts the
+ * temporary's address before the source pointer copy. */
 typedef unsigned int qword __attribute__((mode(TI)));
 
 typedef union {
@@ -13,20 +11,14 @@ typedef union {
     qword q;
 } Quat;
 
-static inline float dot4(Quat *a, Quat *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15
-" "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
+#define DOT4(r, a, b) __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n" \
+                         "lqc2 vf15, 0x0(%2)\n" \
+                         "vmul.xyzw vf15, vf14, vf15\n" \
+                         "vaddy.x vf15, vf15, vf15y\n" \
+                         "vaddz.x vf15, vf15, vf15z\n" \
+                         "vaddw.x vf15, vf15, vf15w\n" \
+                         "qmfc2.ni $2, vf15\n" "mtc1 $2, %0\n" \
+                         : "=f"(r) : "r"(a), "r"(b) : "$2")
 
 static inline void scale4(Quat *out, Quat *in, float s)
 {
@@ -81,14 +73,14 @@ static inline void quatInterp(Quat *out, Quat *a, Quat *b, float t)
     } d;
 
     tmp.q = b->q;
-    d.f = dot4(a, &tmp);
+    DOT4(d.f, a, &tmp);
     if (d.i < 0)
         scale4(&tmp, &tmp, -1.0f);
     lerp4(out, a, &tmp, t);
     normalize4(out, out);
 }
 
-void func_0007F9E8(Blend *b, float t)
+static void func_0007F9E8(Blend *b, float t)
 {
     switch (b->type) {
     case 1:
@@ -118,4 +110,3 @@ void func_0007F9E8(Blend *b, float t)
         break;
     }
 }
-#endif
