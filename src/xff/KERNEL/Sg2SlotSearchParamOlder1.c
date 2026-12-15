@@ -1,23 +1,3 @@
-/* Parked attempt: 86 differing words, try_compilers -O2 -G0.
- * Under the interrupt lock, collects the slots in the type's range (0: 0-23, 1: 24-47,
- * 2: all) whose alloc, slotClass and ch match the arguments, picks the one with the
- * smallest serial below B_000DE360 (unsigned), and resets it with the Sg2SlotInit
- * values. Decoded from the Original, the reset stores 0x94 twice (Sg2SlotInit's
- * extra store).
- * Slot uses the nested layout found from the Original's addressing: lfoPitch/lfoVol
- * at 0x78/0x90, timeVol/timePan/timePitch at 0xA8/0xB4/0xC0, polta at 0xCC and
- * short volPhase[2] at 0x74. Sub-structs off a 16-byte boundary give the Original's
- * B+0x10/B+0x14 address pairs. The reset's statement order comes from a greedy move
- * search that keeps field and local dependencies. (202 -> 194)
- * ret and enabled are plain ints (gcc spills them to 0(sp)/4(sp) itself), which
- * matches the whole head. The reset is Sg2SlotInit's loop body in Init's own statement
- * order, with lfoVol.depth = 0 moved after lfoPitch.end (the Original's second store
- * to 0x94), followed by a Sg2SlotBlock-style tail with the chain
- * slotClass = ch = x18 = -1; the store order was decoded from the Original. (194 -> 86)
- * Left: spill-slot numbering, the order of the hoisted address precompute, and the
- * float-chain stores interleaved with the tail.
- */
-#ifdef NONMATCHING
 typedef struct {
     int speed;
     int depth;
@@ -83,10 +63,13 @@ typedef struct {
 extern Slot B_000DE370[];
 extern unsigned int B_000DE360;
 extern char D_000414A0[];
-extern char D_000414DC[];
 extern int DIntr(void);
 
 extern int EIntr(void);
+/* Sets the current value of all three time envelopes. */
+static inline void setTimeCur(int arg0, float arg2) {
+    B_000DE370[arg0].timeVol.cur = B_000DE370[arg0].timePitch.cur = B_000DE370[arg0].timePan.cur = arg2;
+}
 
 /* Slot reset shared with Sg2SlotInit's loop body (same store sequence). */
 
@@ -94,7 +77,7 @@ int Sg2SlotSearchParamOlder1(int type, int a, int b, int c) {
     int found[0x30];
     int ret;
     int enabled;
-    int lo, hi, i, n, k;
+    int lo, hi, i, n;
     unsigned int best;
 
     switch (type) {
@@ -122,16 +105,11 @@ int Sg2SlotSearchParamOlder1(int type, int a, int b, int c) {
         return -1;
     best = B_000DE360;
     ret = -1;
-    {
-        int *p;
-        p = found;
-        for (k = 0; k < n; k++) {
-            int j = *p++;
-            unsigned int v = B_000DE370[j].serial;
-            if (v < best) {
-                ret = j;
-                best = v;
-            }
+    for (i = 0; i < n; i++) {
+        unsigned int v = B_000DE370[found[i]].serial;
+        if (v < best) {
+            ret = found[i];
+            best = v;
         }
     }
     i = ret;
@@ -151,15 +129,13 @@ int Sg2SlotSearchParamOlder1(int type, int a, int b, int c) {
         B_000DE370[i].volPhase[0] = B_000DE370[i].volPhase[1] = 1;
         B_000DE370[i].lfoPitch.tbl = B_000DE370[i].lfoPitch.cur = D_000414A0;
         B_000DE370[i].lfoPitch.end = D_000414A0 + 0x3C;
-        B_000DE370[i].lfoVol.depth = 0;
-        B_000DE370[i].lfoPitch.speed = 0;
+        B_000DE370[i].lfoPitch.speed = B_000DE370[i].lfoVol.depth = 0;
         B_000DE370[i].lfoVol.tbl = B_000DE370[i].lfoVol.cur = D_000414A0;
         B_000DE370[i].lfoVol.end = D_000414A0 + 0x3C;
         B_000DE370[i].lfoVol.speed = B_000DE370[i].lfoVol.depth = 0;
         B_000DE370[i].x68 = B_000DE370[i].x6C = -1;
         B_000DE370[i].polta.start = B_000DE370[i].polta.cur = B_000DE370[i].polta.target = -1;
-        B_000DE370[i].timeVol.cur = B_000DE370[i].timePitch.cur = B_000DE370[i].timePan.cur = B_000DE370[i].polta.step =
-            B_000DE370[i].polta.time = 0.0f;
+        setTimeCur(i, B_000DE370[i].polta.step = (B_000DE370[i].polta.time = 0.0f));
         B_000DE370[i].flags = 0;
         B_000DE370[i].alloc = 5;
         B_000DE370[i].slotClass = B_000DE370[i].ch = B_000DE370[i].x18 = -1;
@@ -168,4 +144,3 @@ int Sg2SlotSearchParamOlder1(int type, int a, int b, int c) {
         EIntr();
     return ret;
 }
-#endif
