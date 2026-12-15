@@ -9,7 +9,7 @@
   "src/xff/GAMECORE/begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/begin_nico_sight_on.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_etc_condition.c": ["-fno-strict-aliasing"],
-  "src/xff/GAMECORE/doit_debug_camera.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/debug_camera.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/execPointListSort.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/fallenLeafMain.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00000218.c": ["-fno-strict-aliasing"],
