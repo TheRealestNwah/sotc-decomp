@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 40 diffs: tail scheduling (gd/gd+0x40 kept in s0, the -2 mask hoisted above the 0x1C store, call-arg order); parent-chain walk matches; empty memory asm keeps the 0x1C/0xC0/0xEC stores and the 0x260 flag copy in order */
+#ifdef NONMATCHING /* 2 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 68 without; was 40): the 0x1C store goes through c+0x140 instead of gd, and the three memory barriers are gone. Left: the argument order for iosScaleNormalLightMatrix. */
 typedef int s128 __attribute__((mode(TI)));
 typedef unsigned long long u64;
 
@@ -69,15 +69,12 @@ void CalcLightLayoutObj(void *obj)
                                  : : "r"(geo + 0x20), "r"(m), "r"(ld + 0x10) : "memory");
         }
         gm = gd + 0x40;
-        *(float *)(gd + 0x1C) = *(float *)(*(char **)(c + 0x144) + 0x250) * *(float *)(*(char **)(**(char ***)(c + 0x144) + 0x20) + 0x2C);
-        __asm__ __volatile__("" ::: "memory");
+        *(float *)(*(char **)(c + 0x140) + 0x1C) = *(float *)(*(char **)(c + 0x144) + 0x250) * *(float *)(*(char **)(**(char ***)(c + 0x144) + 0x20) + 0x2C);
         *(u64 *)(*(char **)(c + 0x140) + 0xC0) = (*(u64 *)(*(char **)(c + 0x140) + 0xC0) & ~1ULL) | ((unsigned short)(*(u64 *)(*(char **)(c + 0x144) + 0x260) >> 2) & 1);
         *(int *)(gd + 0xEC) = *(int *)(c + 0x130);
-        __asm__ __volatile__("" ::: "memory");
         SetGeoDispClassLightColMan(gd);
         iosScaleNormalLightMatrix(gm, gm, c + 0x90);
         *(u64 *)(*(char **)(c + 0x144) + 0x260) = (*(u64 *)(*(char **)(c + 0x144) + 0x260) & ~8ULL) | ((u64)((unsigned char)(*(u64 *)(*(char **)(c + 0x140) + 0xC0) >> 1) & 1) << 3);
-        __asm__ __volatile__("" ::: "memory");
         iosCopyMatrix(*(char **)(*(char **)(c + 0x144) + 0xC) + 0x50, gd + 0x80);
         iosCopyMatrix(*(char **)(*(char **)(c + 0x144) + 0xC) + 0x10, gm);
         glSetLightColor(*(char **)(*(char **)(c + 0x144) + 0xC) + 0x50);
