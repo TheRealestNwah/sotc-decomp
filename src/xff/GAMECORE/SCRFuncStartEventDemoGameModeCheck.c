@@ -1,5 +1,8 @@
-#ifdef NONMATCHING
-/* 2 diffs, same length (117 words): mov.s $f12,$f23 and daddu $t2,$s3 before the call are scheduled the other way round. Draft from the asm; the dld ref helpers are copied from func_000AE758. Skips unless the game is not cleared, not hard mode, not time attack, the optional flag is unset and execCondition passes, then resolves the two refs and calls createScrEventDemoManager (the float args go through cvt.w.s). The unused pad[4] reproduces the Original's 0x10 bytes of locals (frame 0x80). The do-nothing `if (ref1 || f0)` branch (from the permuter) gives ref1 $s0 and flag $s1 like the Original; any float works in place of f0. Tried: float position in a cast prototype, register pins, computing dldBase earlier. */
+/* Matches. The float parameter f0 is declared before cond: param copies are emitted in declaration
+ * order, so cond's live range starts one insn later and outranks a0 in global alloc (cond $s3, a0 $s4).
+ * createScrEventDemoManager is declared with the float 7th, as in SCRFuncStartEventDemo (same EABI
+ * registers as the header): that orders mov.s $f12 before $t2 at the call. The do-nothing
+ * `if (ref1 || f0)` branch gives ref1 $s0 and flag $s1; pad[4] gives the 0x10 bytes of locals. */
 extern int *DldSysUndefSymbol;
 
 static inline char *dldBase(unsigned int *h)
@@ -25,9 +28,9 @@ extern int getGameHardMode(void);
 extern int gstatTimeAttackMode;
 extern int _gameFlagChk(int);
 extern int execCondition(void *, int);
-extern void createScrEventDemoManager(int, int, int, int, int, int, int, int, float, int, int);
+extern void createScrEventDemoManager(int, int, int, int, int, int, float, int, int, int, int);
 
-void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, int cond, float f0, float f1, float f2, float f3)
+void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, float f0, int cond, float f1, float f2, float f3)
 {
     int pad[4];
     if (getGameClearCnt() > 0)
@@ -44,6 +47,5 @@ void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, long a3, int u
         else
             return;
     }
-    createScrEventDemoManager(a0, (int)dldBase(ref1), a2, (int)dldResolve(ref2), flag, (int)f1, cond, (int)f2, f0, (int)a3, (int)f3);
+    createScrEventDemoManager(a0, (int)dldBase(ref1), a2, (int)dldResolve(ref2), flag, (int)f1, f0, cond, (int)f2, (int)a3, (int)f3);
 }
-#endif
