@@ -1,5 +1,3 @@
-/* Parked attempt: 15 words differ (fd and the string base swap $s4/$s5). */
-#ifdef NONMATCHING
 typedef struct Blk {
     unsigned int size : 24;
     unsigned int o3 : 8;
@@ -43,8 +41,7 @@ extern void *gbPtn;
 
 #define PTR(x) ((void *)((x) << 2))
 
-static void func_00003028(Ptn *ptn, int depth, int flag, int fd)
-{
+static void func_00003028(Ptn *ptn, int depth, int flag, int fd) {
     char indent[depth + 1];
     FreeTable *t;
     Blk *b;
@@ -64,10 +61,19 @@ static void func_00003028(Ptn *ptn, int depth, int flag, int fd)
     t = PTR(ptn->table);
     for (i = 0; i < ptn->tableNum; i++, t++) {
         n = 0;
-        for (b = t->head; b != 0; b = b->nextFree) {
-            func_00002F80(fd, "\t\t%3d:size %d\n", n++, (char *)PTR(b->size));
+        b = t->head;
+        while (b != 0) {
+            func_00002F80(fd, "\t\t%3d:size %d\n", n, (char *)PTR(b->size));
+            n++;
+            b = b->nextFree;
         }
         func_00002F80(fd, "\t\t%d:FreeNum %d\n", i, n);
+    }
+    /* Dead in the Original too; its strings sit here in .rodata. */
+    if (0) {
+        func_00002F80(fd, "illegal Partition Address\n");
+        func_00002F80(fd, "%s freeHashTable %5.5d\n", indent, 0);
+        func_00002F80(fd, "%s  freeInfo %p  next %p prev %p\n", indent, 0, 0, 0);
     }
     p = PTR(ptn->first);
     q = 0;
@@ -96,4 +102,3 @@ static void func_00003028(Ptn *ptn, int depth, int flag, int fd)
         p = PTR(p->next);
     }
 }
-#endif
