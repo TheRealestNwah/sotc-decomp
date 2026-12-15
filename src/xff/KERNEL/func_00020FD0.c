@@ -27,12 +27,10 @@ extern int Sg2ExStAdpcmPitchPercent(Stream *, int);
 extern int Sg2ExStAdpcmVolumePercent(Stream *, int);
 extern void func_00020E98(Stream *);
 
-/* Parked: stream command queue pump. Control flow and switch tree match; 10 words
-   differ: the original schedules `move a0` first in the paused block, so the
-   assembler fills the preceding beqz delay slot with it. */
-#ifdef NONMATCHING
-static void func_00020FD0(Stream *stream)
-{
+/* Stream command queue pump. The first call's argument is a hard-register copy of
+   stream set before the paused test, so the beqz delay slot is filled from before the
+   branch as in the Original. */
+static void func_00020FD0(Stream *stream) {
     int done = 0;
     int paused = stream->state & 0x8000;
     int ret;
@@ -40,8 +38,7 @@ static void func_00020FD0(Stream *stream)
 
     do {
         if (stream->read != stream->write) {
-            ret = B_000C5C00(stream, stream->queue[stream->read].command,
-                             stream->queue[stream->read].args[0],
+            ret = B_000C5C00(stream, stream->queue[stream->read].command, stream->queue[stream->read].args[0],
                              stream->queue[stream->read].args[1]);
             if (ret >= 0) {
                 switch (stream->queue[stream->read].command) {
@@ -55,13 +52,15 @@ static void func_00020FD0(Stream *stream)
                     stream->position += stream->queue[stream->read].args[1];
                     break;
                 }
-                if (paused) {
-                    unsigned int st = stream->state;
-                    ____VolPerBackup(stream, 0);
-                    st &= ~0x8000;
-                    ____VolReflection(stream);
-                    Sg2ExStAdpcmPitchPercent(stream, stream->volume_backup);
-                    stream->state = st;
+                {
+                    register Stream *s __asm__("$4") = stream;
+                    if (paused) {
+                        unsigned int st = stream->state & ~0x8000;
+                        ____VolPerBackup(s, 0);
+                        ____VolReflection(stream);
+                        Sg2ExStAdpcmPitchPercent(stream, stream->volume_backup);
+                        stream->state = st;
+                    }
                 }
                 func_00020E98(stream);
                 stream->queue[stream->read].command = 0;
@@ -81,4 +80,3 @@ static void func_00020FD0(Stream *stream)
         }
     } while (!done);
 }
-#endif
