@@ -2,7 +2,7 @@ typedef unsigned int u32;
 typedef struct { char *s[2]; } Str2;
 typedef struct { char *s[4]; } Str4;
 
-extern void LoaderSysPrintf(const char *fmt, ...);
+extern int LoaderSysPrintf(const char *fmt, ...);
 extern Str2 RO_000432F8, RO_00043370, RO_00043398, RO_000433C0;
 extern Str4 RO_00043340;
 extern char RO_000432B0[], RO_000433C8[], RO_000433E0[], RO_000433F8[], RO_00043410[], RO_00043428[],
@@ -12,8 +12,6 @@ extern char RO_000432B0[], RO_000433C8[], RO_000433E0[], RO_000433F8[], RO_00043
 
 #define R(a) (*(volatile u32 *)(a))
 
-#ifdef NONMATCHING
-/* Parked: 116 words differ with -fno-strict-aliasing (133 without). Copy order of the local string tables and register choice differ. */
 void iosDumpVIF1Status(void)
 {
     Str2 yn;
@@ -40,8 +38,8 @@ void iosDumpVIF1Status(void)
     LoaderSysPrintf(RO_00043488, yn.s[(stat >> 11) & 1]);
     LoaderSysPrintf(RO_000434A0, yn.s[(stat >> 12) & 1]);
     LoaderSysPrintf(RO_000434B8, yn.s[(stat >> 13) & 1]);
-    fqc = (stat >> 24) & 0x1F;
     LoaderSysPrintf(RO_000434D0, c.s[(stat >> 23) & 1]);
+    fqc = (stat >> 24) & 0x1F;
     LoaderSysPrintf(RO_000434E8, fqc, fqc);
     LoaderSysPrintf(RO_00043508);
     LoaderSysPrintf(RO_00043528, R(0x10003C30));
@@ -51,4 +49,3 @@ void iosDumpVIF1Status(void)
     LoaderSysPrintf(RO_00043648, R(0x10003CD0), R(0x10003C90), R(0x10003CA0), R(0x10003CB0));
     LoaderSysPrintf(RO_000436A8, R(0x10003CE0), R(0x10003CC0), R(0x10003C60), R(0x10003C80));
 }
-#endif
