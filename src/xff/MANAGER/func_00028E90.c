@@ -1,6 +1,7 @@
-/* Parked: 6 differing words, same size. CLAMP (gsReg 8), alpha source and blend mode setup for a sprite. The 2-bit wrap masks use
-   andi in the Original; here gcc reuses the register holding the compare constant 3 (and v, v, reg). */
-#ifdef NONMATCHING
+/* func_00028E90: CLAMP (gsReg 8), alpha source and blend mode setup for a
+ * sprite. Every 2-bit wrap field is read as (int)(FLAGS >> n) & 3, with (u64)
+ * casts on the first two OR terms: the SImode compare keeps CSE from holding
+ * the mask constant 3 in a register, so the Original's andi comes back. */
 typedef struct {
     unsigned long lower : 40;
     unsigned long mode : 4;
@@ -61,15 +62,15 @@ static inline int log2i(int n)
     return r;
 }
 
-int func_00028E90(Sprite *s, float *v)
+static int func_00028E90(Sprite *s, float *v)
 {
     int ret = 1;
 
-    gsReg(8, ((FLAGS(s) >> 49) & 3) | ((FLAGS(s) >> 51) & 3) << 2
-                 | (u64)(((FLAGS(s) >> 49) & 3) == 3 ? (1 << log2i(s->u1)) - 1 : s->u0) << 4
-                 | (u64)(((FLAGS(s) >> 49) & 3) != 3 ? s->u1 - 1 : 0) << 14
-                 | (u64)(((FLAGS(s) >> 51) & 3) == 3 ? (1 << log2i(s->v1)) - 1 : s->v0) << 24
-                 | (u64)(((FLAGS(s) >> 51) & 3) != 3 ? s->v1 - 1 : 0) << 34);
+    gsReg(8, (u64)((int)(FLAGS(s) >> 49) & 3) | (u64)((int)(FLAGS(s) >> 51) & 3) << 2
+                 | (u64)(((int)(FLAGS(s) >> 49) & 3) == 3 ? (1 << log2i(s->u1)) - 1 : s->u0) << 4
+                 | (u64)(((int)(FLAGS(s) >> 49) & 3) != 3 ? s->u1 - 1 : 0) << 14
+                 | (u64)(((int)(FLAGS(s) >> 51) & 3) == 3 ? (1 << log2i(s->v1)) - 1 : s->v0) << 24
+                 | (u64)(((int)(FLAGS(s) >> 51) & 3) != 3 ? s->v1 - 1 : 0) << 34);
     switch (((FLAGS(s) >> 44) & 3)) {
     case 1:
         gsReg(0x4A, 0);
@@ -106,4 +107,3 @@ int func_00028E90(Sprite *s, float *v)
     }
     return ret;
 }
-#endif

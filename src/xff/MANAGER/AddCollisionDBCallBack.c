@@ -27,8 +27,8 @@ typedef struct {
 
 extern void DeleteCollisionFinder(FinderSet *, int);
 extern int GetScriptCharacterClass(int);
-extern int func_0009B690(FinderSet *, int, float, float, int, int, void *, int, int, int, int);
-extern void func_000ADF90(void *, Params *);
+extern int func_0009B6C8(FinderSet *, int, float, float, int, int, void *, int, int, int, int);
+extern void func_000ADFC8(void *, Params *);
 extern void isysGroupForExit(int, int);
 extern int *isysGroupForFirst(int, int);
 extern int *isysGroupForNext(int *, int);
@@ -46,7 +46,7 @@ void AddCollisionDBCallBack(FinderSet *set, int group, int a2, int a3, float f12
     p.a2 = a2;
     *(int *)&p.f = 0;
     p.a3 = a3;
-    func_000ADF90(tmp, &p);
+    func_000ADFC8(tmp, &p);
     if (({
             register int l __asm__("$3") = p.limit;
             l;
@@ -62,7 +62,7 @@ void AddCollisionDBCallBack(FinderSet *set, int group, int a2, int a3, float f12
             if (filter != 0)
                 ok = filter(member, user);
             if (ok != 0)
-                func_0009B690(set, member, f12, p.f, p.a2, p.a3, tmp, p.t1, p.t2, p.t3, user);
+                func_0009B6C8(set, member, f12, p.f, p.a2, p.a3, tmp, p.t1, p.t2, p.t3, user);
             }
         }
         if (member != 0)
@@ -75,7 +75,7 @@ void AddCollisionDBCallBack(FinderSet *set, int group, int a2, int a3, float f12
                 member = *it;
                 if (filter == 0 || filter(member, user) != 0) {
                     int before = set->count < set->capacity ? set->count : -1;
-                    int added = func_0009B690(set, member, f12, p.f, p.a2, p.a3, tmp, p.t1, p.t2, p.t3, user);
+                    int added = func_0009B6C8(set, member, f12, p.f, p.a2, p.a3, tmp, p.t1, p.t2, p.t3, user);
                     if (({
                             register int l __asm__("$3") = p.limit;
                             register int t __asm__("$2") = l < added;
