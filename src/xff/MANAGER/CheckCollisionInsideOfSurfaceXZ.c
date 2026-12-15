@@ -1,5 +1,10 @@
-/* Parked: 8 diffs. For each independent-surface boundary whose XZ circle holds pos, it gets the triangle corners and computes barycentric s, t with VU0. The division is inside the asm with $f2/$f3 hard-coded, since a C division gets two nops from gcc before div.s and the Original has none. A hit copies the surface attribute to *out and returns 1. Remaining: the 0x80000000 constant is hoisted before the d-array pointers instead of after, and the loop count reloads into $v1 instead of $v0. */
-#ifdef NONMATCHING
+/* For each independent-surface boundary whose XZ circle holds pos, it gets
+ * the triangle corners and computes barycentric s, t with VU0. The division is
+ * inside the asm with $f2/$f3 hard-coded, since a C division gets two nops
+ * from gcc before div.s and the Original has none. A hit copies the surface
+ * attribute to *out and returns 1. The asm operands go through pointer locals
+ * pd0/pd1/pd2 set at the top of the loop, so the stack addresses are hoisted
+ * before the 0x80000000 constant, and i is left unpinned. */
 extern char *GetLayoutClass(int);
 extern char *getLayoutClassCollisionIndepSurfBoundary(char *, int, int);
 extern void GetCollisionDBVertexPoint(int **, int *);
@@ -20,15 +25,19 @@ int CheckCollisionInsideOfSurfaceXZ(long long *out, int obj, float *pos)
     char *cls;
     char *grp;
     char *b;
-    register int i __asm__("$18");
+    int i;
     int n;
     int *pa;
+    float *pd0, *pd1, *pd2;
 
     cls = GetLayoutClass(obj);
     if (cls[0x1B8] != 0 && cls[0x1BB] != 0) {
         grp = *(char **)(*(char **)(*(char **)(cls + 0x184) + 0x20) + 8);
         {
             for (i = 0; i < *(int *)(grp + 0x10); i++) {
+                pd0 = d0;
+                pd1 = d1;
+                pd2 = d2;
                 b = getLayoutClassCollisionIndepSurfBoundary(cls, 0, i);
                 f3 = *(float *)(b + 0xC);
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -48,17 +57,17 @@ int CheckCollisionInsideOfSurfaceXZ(long long *out, int obj, float *pos)
                              "lqc2 vf6, 0x0(%1)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
                              "sqc2 vf5, 0x0(%2)\n"
-                                     :  : "r"(vp[1]), "r"(vp[0]), "r"(d0) : "memory");
+                                     :  : "r"(vp[1]), "r"(vp[0]), "r"(pd0) : "memory");
                 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "lqc2 vf6, 0x0(%1)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
                              "sqc2 vf5, 0x0(%2)\n"
-                                     :  : "r"(vp[2]), "r"(vp[0]), "r"(d1) : "memory");
+                                     :  : "r"(vp[2]), "r"(vp[0]), "r"(pd1) : "memory");
                 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "lqc2 vf6, 0x0(%1)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
                              "sqc2 vf5, 0x0(%2)\n"
-                                     :  : "r"(pos), "r"(vp[0]), "r"(d2) : "memory");
+                                     :  : "r"(pos), "r"(vp[0]), "r"(pd2) : "memory");
                     d0[1] = d1[1] = d2[1] = 0.0f;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
@@ -87,7 +96,7 @@ int CheckCollisionInsideOfSurfaceXZ(long long *out, int obj, float *pos)
 "
                              "div.s %0, $f2, $f3
 "
-                             : "=f"(s) : "r"(d0), "r"(d1), "r"(d2) : "$2", "$f2", "$f3", "memory");
+                             : "=f"(s) : "r"(pd0), "r"(pd1), "r"(pd2) : "$2", "$f2", "$f3", "memory");
         __asm__ __volatile__("vopmula.xyz ACC, vf8, vf5\n"
                              "vopmsub.xyz vf9, vf5, vf8\n"
                              "vsub.w vf9, vf9, vf9\n"
@@ -122,4 +131,3 @@ int CheckCollisionInsideOfSurfaceXZ(long long *out, int obj, float *pos)
     }
     return 0;
 }
-#endif
