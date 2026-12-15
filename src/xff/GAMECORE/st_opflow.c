@@ -1,3 +1,14 @@
+/* Parked: 187 of 863 words differ, same length (with -fno-strict-aliasing, which the
+ * Original's stack frame needs: one 16-byte slot is reused by a Vec temp and the Vec3
+ * prot, and the hpos/hrot temps share 0x50, so the frame is 0x100 only with it). Opening
+ * flow: boots the title and the advertise demo, then either jumps straight back to a
+ * restart checkpoint or runs the opening (stage preload around the home point, OP flag
+ * waits, the start demo). &B_001885FC is kept in a register across the iosMallocAlign
+ * call by storing through a pointer. Remaining (0xA00-0xD7C): gcc's PRE makes case 1's
+ * high(rootPtn) reuse a register live from the function top, so the scheduler hoists
+ * rootPtn above bgmEnvTickProckMask; the empty volatile asm after
+ * gStatGetHorseDemoStageIndex() pins it but also holds back the opFlag lui. */
+#ifdef NONMATCHING
 /* Parked: 502 of 863 words differ (651 with -fno-strict-aliasing, where the
  * length matches). Opening flow: boots the title and the advertise demo,
  * then either jumps straight back to a restart checkpoint or runs the
@@ -8,7 +19,6 @@
  * (the Original keeps &B_001885FC in $s0, hoists RO_0017CBF0's lui into $s3
  * and rootPtn into $s2), the Vec temporaries reused for the player
  * position and rotation, and the B_001885F4 == 1 arm's b/nop/nop. */
-#ifdef NONMATCHING
 typedef union {
     struct {
         float x, y, z, w;
@@ -102,8 +112,8 @@ extern void reset_game_camera(int);
 extern void forceLoadSeamlessStage(void);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(int, int);
 extern void setHorseAIStopFlag(int);
-extern void fadeIn(int, int, float);
-extern void fadeOut(int, int, float);
+extern void fadeIn(float, int, int);
+extern void fadeOut(float, int, int);
 extern void setSmallManagerSystemLock(int);
 extern int SeamlessStageLoadComplete(void);
 extern long *gStatGetOmakeStatAdrs(void);
@@ -167,15 +177,9 @@ static inline void opAdd(Vec *c, Vec *v)
                          : "memory");
 }
 
-void st_opflow(void (*cb)(void), int *result)
+void st_opflow(void (*arg0)(void), int *result)
 {
-    Vec center;
-    Vec ppos;
-    Vec3 prot;
-    Vec3 hrot;
-    Vec hpos;
-    Vec kpos;
-    Vec3 krot;
+    void (*cb)(void) = arg0;
     int size;
     int done;
     int lws;
@@ -188,8 +192,12 @@ void st_opflow(void (*cb)(void), int *result)
     thread = isysGetThisSubThread();
     scrInit(thread);
     src = getOptionDataAdrsAndSize(&size);
-    B_001885FC = iosMallocAlign(rootPtn, size, 4);
-    memcpy(B_001885FC, src, size);
+    {
+        void **p = &B_001885FC;
+
+        *p = iosMallocAlign(rootPtn, size, 4);
+        memcpy(*p, src, size);
+    }
     B_001885F0 = 0;
     _gcCreateChildScriptObj(func_0001D9F8, 0, rootPtn, 0x4000, 0, 4, RO_0017CBE0, thread);
     gameflowSheetMgrSplFsStart(RO_0017CBF0);
@@ -255,8 +263,6 @@ void st_opflow(void (*cb)(void), int *result)
 
             _gameFlagSet(0x23B);
             if (sp != 0 && (sp->ppos[0] != 0.0f || sp->ppos[1] != 0.0f || sp->ppos[2] != 0.0f)) {
-                int player;
-                int horse;
                 void *bgm;
 
                 done = 0;
@@ -276,25 +282,30 @@ void st_opflow(void (*cb)(void), int *result)
                     kite = *(int *)(GameObject_KITE_ADVERTISE + 8);
                 }
                 gStatReloadHorseChara();
-                player = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-                horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
-                ppos = (Vec){{-sp->ppos[0], sp->ppos[1], -sp->ppos[2]}};
-                prot = (Vec3){0.0f, sp->prot, 0.0f};
-                hpos = (Vec){{-sp->hpos[0], sp->hpos[1], -sp->hpos[2]}};
-                hrot = (Vec3){0.0f, sp->hrot, 0.0f};
-                YattsukeGetSeamlessAreaCenter(&center, sp->area);
-                opAdd(&center, &ppos);
-                opAdd(&center, &hpos);
-                gameflowSetPos(player, -ppos.x, ppos.y, -ppos.z, prot.x, prot.y, prot.z);
-                gameflowSetPos(horse, -hpos.x, hpos.y, -hpos.z, hrot.x, hrot.y, hrot.z);
-                if (kite != 0) {
-                    kpos = (Vec){{-sp->kpos[0], sp->kpos[1], -sp->kpos[2]}};
-                    krot = (Vec3){0.0f, sp->krot, 0.0f};
-                    opAdd(&center, &kpos);
-                    gameflowSetPos(kite, -kpos.x, kpos.y, -kpos.z, krot.x, krot.y, krot.z);
+                {
+                    int player = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+                    int horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+                    Vec center;
+                    Vec ppos = (Vec){{-sp->ppos[0], sp->ppos[1], -sp->ppos[2]}};
+                    Vec3 prot = (Vec3){0.0f, sp->prot, 0.0f};
+                    Vec hpos = (Vec){{-sp->hpos[0], sp->hpos[1], -sp->hpos[2]}};
+                    Vec3 hrot = (Vec3){0.0f, sp->hrot, 0.0f};
+
+                    YattsukeGetSeamlessAreaCenter(&center, sp->area);
+                    opAdd(&center, &ppos);
+                    opAdd(&center, &hpos);
+                    gameflowSetPos(player, -ppos.x, ppos.y, -ppos.z, prot.x, prot.y, prot.z);
+                    gameflowSetPos(horse, -hpos.x, hpos.y, -hpos.z, hrot.x, hrot.y, hrot.z);
+                    if (kite != 0) {
+                        Vec kpos = (Vec){{-sp->kpos[0], sp->kpos[1], -sp->kpos[2]}};
+                        Vec3 krot = (Vec3){0.0f, sp->krot, 0.0f};
+
+                        opAdd(&center, &kpos);
+                        gameflowSetPos(kite, -kpos.x, kpos.y, -kpos.z, krot.x, krot.y, krot.z);
+                    }
+                    checkReadyPlayerCollision();
+                    change_camera_target(get_main_cameraman(), kite != 0 ? kite : horse);
                 }
-                checkReadyPlayerCollision();
-                change_camera_target(get_main_cameraman(), kite != 0 ? kite : horse);
                 reset_game_camera(get_game_camera(get_main_cameraman()));
                 PauseCamFinalizer(0);
                 scrRun();
@@ -308,12 +319,12 @@ void st_opflow(void (*cb)(void), int *result)
                 CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar + 0x2B0), ScriptCtrlDef_SCRPlayerSleepStart[1]);
                 setHorseAIStopFlag(0);
                 setNowLoadingMessageDisplayFlag(0);
-                fadeIn(0, 0, 0.39999998f);
+                fadeIn(0.39999998f, 0, 0);
                 setSmallManagerSystemLock(0);
                 while (!(padManagerData & 0x800) && done == 0)
                     scrRun();
                 bgmStop(bgm, 0, 1.5f);
-                fadeOut(1, 0, 1.0f);
+                fadeOut(1.0f, 1, 0);
                 setNowLoadingMessageDisplayFlag(1);
                 PauseGame(1);
                 setSmallManagerSystemLock(1);
@@ -338,12 +349,12 @@ void st_opflow(void (*cb)(void), int *result)
     }
     if (B_001885F0 == 2 && ((int)(*gStatGetOmakeStatAdrs() >> 8) & 1)) {
         *gStatGetOmakeStatAdrs() &= ~0x100;
-        restart = 1;
         gStatCheckPointLoad();
         gameflowChangeHorse();
         setPlayerHp(getPlayerMaxHp());
         setPlayerGrip(getPlayerMaxGrip());
         B_001885F0 = 1;
+        restart = 1;
     }
     switch (B_001885F0) {
     case 1: {
@@ -367,11 +378,15 @@ void st_opflow(void (*cb)(void), int *result)
         FlushStageManager(1);
         setDefaultFsEffect();
         PauseStageBoundaryManager(0);
-        kpos = *(Vec *)RO_0017CC10;
-        SetStageManagerAreaPreloadWithAreaOffset(0x2D, &kpos);
+        {
+            Vec off = {{50.0f, 0.0f, -150.0f, 0.0f}};
+
+            SetStageManagerAreaPreloadWithAreaOffset(0x2D, &off);
+        }
         gStatUnloadHorseChara();
         endingflow_create_adpcm_tick_proc(thread);
         stage = gStatGetHorseDemoStageIndex();
+        __asm__ __volatile__("");
         stagemanager_loadstagecore(rootPtn, stage, 0x2D, 0);
         stagemanager_loadstagecore(rootPtn, 3, 0x2D, 0);
         while (!((opFlag >> 1) & 1))
