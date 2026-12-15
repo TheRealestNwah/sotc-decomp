@@ -68,6 +68,7 @@
   "src/xff/GAMECORE/nico_createPlayerParachute.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/playerlifebar_script.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/st_controltarget.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/st_opflow.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/timeAttackOverBGScript.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/updateBirdCtrlWork.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/updateHorseCtrlWork.c": ["-fno-strict-aliasing"],
