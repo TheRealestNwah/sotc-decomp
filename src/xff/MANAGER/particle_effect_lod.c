@@ -1,3 +1,17 @@
+/* NPE particle-effect LOD loader Source group: set_npe_file_data_to_particle_effect_lod and
+   its static helpers, in Original order.
+
+   set_npe_file_data_to_particle_effect_lod: reads the NPE file's format version and, per
+   version (0x7BBE20/21 share one branch, then one each from 0x7BBE22 to 0x7BBE3E), copies
+   the LOD header and its effect entries (func_000C9C00), then fills in the defaults for the
+   entry and LOD fields that version lacks. The if/else-if chain (not a switch) and the empty
+   volatile asm before each goto to the shared tail keep gcc from merging the identical
+   tails, which the Original didn't. The fields are stored as plain int/float (LI/LF): stores
+   through a union would block the Original's scheduling of the ZUnitVectorInv load.
+
+   func_000C9B70 .. func_000C9BF8: set an entry's or the LOD's default ranges and flags.
+   func_000C9C00: copies the header (at most 0x140 bytes) and every entry (at most 0x1BC bytes
+   each) after recreating the effect array. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { int i; float f; } W;
 typedef struct { W w[0x1BC / 4]; } Entry;
@@ -15,13 +29,14 @@ typedef struct {
 extern s128 ZUnitVectorInv;
 extern void *memcpy(void *, const void *, unsigned int);
 extern int recreate_particle_effects(Lod *, int);
-extern void func_000C9B70(Entry *);
-extern void func_000C9BA8(Lod *);
-extern void func_000C9BC0(Entry *);
-extern void func_000C9BC8(Lod *);
-extern void func_000C9BE0(Lod *);
-extern void func_000C9BF8(Lod *);
-extern int func_000C9C00(Lod *, char *, unsigned int, unsigned int, int);
+extern void constructor_particle_effect_lod_except_npe(Lod *);
+static void func_000C9B70(Entry *);
+static void func_000C9BA8(Lod *);
+static void func_000C9BC0(Entry *);
+static void func_000C9BC8(Lod *);
+static void func_000C9BE0(Lod *);
+static void func_000C9BF8(Lod *);
+static int func_000C9C00(Lod *, char *, unsigned int, unsigned int, int);
 
 int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
 {
@@ -1044,6 +1059,76 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         return 1;
     } else if (version == 0x7BBE3E) {
         if (!func_000C9C00(lod, data, 0x140, 0x1BC, flag)) return 0;
+    }
+    return 1;
+}
+
+static void func_000C9B70(Entry *e)
+{
+    char *p = (char *)e;
+
+    *(float *)(p + 0x190) = -1.0f;
+    *(int *)(p + 0x194) = 0;
+    *(float *)(p + 0x198) = 1.0f;
+    *(float *)(p + 0x19C) = -1.0f;
+    *(int *)(p + 0x1A0) = 0;
+    *(float *)(p + 0x1A4) = 1.0f;
+    *(float *)(p + 0x1A8) = -1.0f;
+    *(int *)(p + 0x1AC) = 0;
+    *(float *)(p + 0x1B0) = 1.0f;
+}
+
+static void func_000C9BA8(Lod *lod)
+{
+    LF(0xA4) = 1.0f;
+    LI(0xA0) = 0;
+    LI(0xA8) = 0;
+}
+
+static void func_000C9BC0(Entry *e)
+{
+    *(int *)((char *)e + 0x1B4) = 0;
+}
+
+static void func_000C9BC8(Lod *lod)
+{
+    LF(0xB4) = 1.0f;
+    LI(0xB0) = 0;
+    LI(0xB8) = 0;
+}
+
+static void func_000C9BE0(Lod *lod)
+{
+    LI(0xBC) = 3;
+    LI(0xC0) = 0;
+    LI(0xC4) = 0;
+    LI(0xC8) = 0;
+}
+
+static void func_000C9BF8(Lod *lod)
+{
+    LI(0xCC) = 0;
+}
+
+static int func_000C9C00(Lod *lod, char *src, unsigned int size, unsigned int esize, int flag)
+{
+    int i;
+    int count;
+    unsigned int len;
+
+    memcpy(lod, src, size > 0x140 ? 0x140 : size);
+    src += size;
+    constructor_particle_effect_lod_except_npe(lod);
+    if (flag != 0)
+        count = 3;
+    else
+        count = LI(8) + 1;
+    if (!recreate_particle_effects(lod, count))
+        return 0;
+    len = esize > 0x1BC ? 0x1BC : esize;
+    for (i = 0; i < count; i++) {
+        memcpy((char *)lod->entries + i * 0x1BC, src, len);
+        src += esize;
     }
     return 1;
 }
