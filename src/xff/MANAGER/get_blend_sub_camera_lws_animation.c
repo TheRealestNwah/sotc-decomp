@@ -1,13 +1,8 @@
-/* Parked: 27 of 192 words differ with -fno-strict-aliasing (133 without),
- * same length and frame. Sums the six vectors of every active sub-type camera
- * LWS animation slot into out. The Original keeps the constant 1 in a
- * register for every compare, the xor and the movn of the id. An opaque
- * `one` (empty asm) reproduces that, and the id is written as
- * `out->id = 0; out->id = v != one ? one : out->id;` after loading v (the
- * conditional move, with no dead store of 0). Remaining: register rotation.
- * The Original allocates the 1 last (fp, after out+0x10..0x70 in s2..s7);
- * ours takes s2 first. */
-#ifdef NONMATCHING
+/* Sums the six vectors of every active sub-type camera LWS animation slot
+ * into out. The constant 1 is a loop-hoisted invariant (fp): the subtype test
+ * is an if/return helper (if-converted after loop.c, so its xor uses the
+ * register), the id is an if/else, and addXYZ names out twice so the six
+ * pointers outrank the 1 in global allocation. */
 typedef int Quadword __attribute__((mode(TI)));
 typedef struct { Quadword q; } Vector;
 typedef Vector Vec4;
@@ -67,7 +62,7 @@ static inline void initAnimeData(CameraLwsAnimeData *out)
     out->unk88 = 0;
 }
 
-static inline void fill(CameraLwsAnimeData *out, int *anim, char *base, int a, int b, int frame, const Vector *ref, int unk50, int one)
+static inline void fill(CameraLwsAnimeData *out, int *anim, char *base, int a, int b, int frame, const Vector *ref, int unk50)
 {
     V off;
     V t;
@@ -90,11 +85,10 @@ static inline void fill(CameraLwsAnimeData *out, int *anim, char *base, int a, i
     out->unk50 = unk50;
     {
         int v = *(int *)(anim[0x11] + 0x14);
-        out->id = 0;
-        out->id = v != one ? one : out->id;
+        if (v == 1) out->id = 0; else out->id = 1;
     }
     func_000E74B8(out, anim, a, b);
-    if (out->id == one)
+    if (out->id == 1)
         func_000E75F8(out, anim, ref);
     out->rot_speed = out->rot;
     func_000E7688(&out->pos_speed, &out->pos, base, (unsigned char *)out->frame, *(int *)(base + 0x3C), (Vector *)&off);
@@ -106,9 +100,9 @@ static inline void addXYZ(Vector *out, const Vector *offset)
         "lqc2 vf5, 0x0(%0)\n"
         "lqc2 vf6, 0x0(%1)\n"
         "vadd.xyz vf5, vf5, vf6\n"
-        "sqc2 vf5, 0x0(%0)\n"
+        "sqc2 vf5, 0x0(%2)\n"
         ".set reorder\n"
-        : : "r"(out), "r"(offset) : "memory");
+        : : "r"(out), "r"(offset), "r"(out) : "memory");
 }
 
 typedef struct { int id; char pad4[0xBC]; } Slot;
@@ -119,9 +113,11 @@ static inline int isActive(Slot *e)
     return e->id != 0;
 }
 
-static inline int isSubType(void *a, int one)
+static inline int isSubType(void *a)
 {
-    return ((*(unsigned int *)((char *)a + 0x10) >> 3) & 7) == one;
+    if (((*(unsigned int *)((char *)a + 0x10) >> 3) & 7) == 1)
+        return 1;
+    return 0;
 }
 
 
@@ -130,18 +126,18 @@ int get_blend_sub_camera_lws_animation(CameraLwsAnimeData *out, int a, int b, co
     CameraLwsAnimeData d;
     int found;
     int i;
-    int one;
+    
 
-    one = 1;
-    __asm__("" : "+r"(one));
+
+
     initAnimeData(out);
     found = 0;
     for (i = 0; i < 10; i++) {
         Slot *e = &B_0015DBD0[i];
         char *base = (char *)e->id;
-        if (isActive(e) == one && isSubType(base, one) == one) {
+        if (isActive(e) == 1 && isSubType(base) == 1) {
             initAnimeData(&d);
-            fill(&d, (int *)e, base, a, b, 0, ref, 0, one);
+            fill(&d, (int *)e, base, a, b, 0, ref, 0);
             addXYZ(&out->rot, &d.rot);
             addXYZ(&out->rot_speed, &d.rot_speed);
             addXYZ(&out->pos, &d.pos);
@@ -153,4 +149,3 @@ int get_blend_sub_camera_lws_animation(CameraLwsAnimeData *out, int a, int b, co
     }
     return found;
 }
-#endif
