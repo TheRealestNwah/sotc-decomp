@@ -1,13 +1,14 @@
-#ifdef NONMATCHING /* 25 diffs, same length (was 50). Uses update_camera_region_geometry's VU helpers. &p goes through a stack-address asm (addiu sp+0x50) so it isn't held in a saved register, the frame is 0xA0 like the Original, light+0x20 is formed before the first call and light+0x10 after it, and rot is loaded before pos. Left: the obj1 layout class is copied twice (t2, t1) where the Original copies it once, so the id-test block is scheduled a word apart. */
+#ifdef NONMATCHING /* 3 diffs (was 25): calcNodeCoord takes (rot, pos, offq, offv, target, node) like update_camera_region_geometry's, mtx/quat are set before the if, GetMotionNodeQuaternionPosToolCoord takes 5 args, and t is pinned to $2 in quatMatrix. Left: where mtx = m lands (bltz delay slot). Earlier notes, at 25 (was 50): Uses update_camera_region_geometry's VU helpers. &p goes through a stack-address asm (addiu sp+0x50) so it isn't held in a saved register, the frame is 0xA0 like the Original, light+0x20 is formed before the first call and light+0x10 after it, and rot is loaded before pos. Left: the obj1 layout class is copied twice (t2, t1) where the Original copies it once, so the id-test block is scheduled a word apart. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
 extern char *GetLayoutClass(void *);
-extern void GetMotionNodeQuaternionPosToolCoord(Vec4 *, Vec4 *, void *, int, int, char *);
+extern void GetMotionNodeQuaternionPosToolCoord(Vec4 *, Vec4 *, void *, int, int);
 
 static inline void quatMatrix(void *dst0, void *q, void *t)
 {
     register void *dst __asm__("$3") = dst0;
+    register void *tt __asm__("$2") = t;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -39,7 +40,7 @@ static inline void quatMatrix(void *dst0, void *q, void *t)
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(dst), "r"(t) : "memory");
+                         : : "r"(dst), "r"(tt) : "memory");
 }
 
 static inline void quatMul(void *dst, void *a, void *b)
@@ -90,35 +91,33 @@ static inline void applyMatrix(void *dst, void *m, void *v)
 }
 
 
-void updateLightGeo(void *obj0, void *obj1, int id, char *light)
+static inline void calcNodeCoord(Vec4 *rot, Vec4 *pos, void *offq, Vec4 *offv, void *target, int node)
 {
     Vec4 m[4];
     Vec4 q;
     Vec4 p;
     Vec4 *mtx;
     Vec4 *quat;
-    char *p10, *p20;
-    char *lc, *l;
-    Vec4 *pos, *rot;
-
-    p20 = light + 0x20;
-    lc = GetLayoutClass(obj0);
-    p10 = light + 0x10;
-    rot = *(Vec4 **)(lc + 0x13C);
-    pos = *(Vec4 **)(lc + 0x134);
-    l = GetLayoutClass(obj1);
+    char *l = GetLayoutClass(target);
 
     mtx = m;
     quat = &q;
-    if (id >= 0 && (id <= 0 || !(id & 0x10000))) {
-        quat = *(Vec4 **)(l + 0x154) + id;
-        mtx = *(Vec4 **)(l + 0x15C) + id * 4;
+    if (node >= 0 && (node <= 0 || !(node & 0x10000))) {
+        quat = *(Vec4 **)(l + 0x154) + node;
+        mtx = *(Vec4 **)(l + 0x15C) + node * 4;
     } else {
-        GetMotionNodeQuaternionPosToolCoord(&q, &p, obj1, id, 1, l);
-        { Vec4 *pp; __asm__("addiu %0, $29, 0x50" : "=r"(pp)); quatMatrix(m, &q, pp); }
+        GetMotionNodeQuaternionPosToolCoord(quat, &p, target, node, 1);
+        quatMatrix(m, &q, &p);
     }
-    quatMul(rot, quat, p20);
+    quatMul(rot, quat, offq);
     quatNormalize(rot, rot);
-    applyMatrix(pos, mtx, p10);
+    applyMatrix(pos, mtx, offv);
+}
+
+void updateLightGeo(void *obj, void *target, int node, char *light)
+{
+    char *lc = GetLayoutClass(obj);
+
+    calcNodeCoord(*(Vec4 **)(lc + 0x13C), *(Vec4 **)(lc + 0x134), light + 0x20, (Vec4 *)(light + 0x10), target, node);
 }
 #endif

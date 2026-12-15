@@ -1,5 +1,4 @@
-/* Parked: 27 diffs. The switch matches. Reading the layout class flag word at +0x2D0 before adding 0x70 matches the second lookup (40 -> 27). Remaining: the Original copies the character class into s2 and clears it with movz on a zero signed byte at +0x532 (ours: movn into the zeroed s2, lbu), and builds the check result with a branch pair instead of sltu. Explicit if/else and signed-char forms stay at 27-28. */
-#ifdef NONMATCHING
+/* func_000EA590: shaped like its matched sibling func_000EA0B8 (a signed char * class pointer, s2 = *(int *)(q+0x2D0) ? q+0x70 : s2, and a hookok static inline). */
 typedef struct Obj {
     char pad0[8];
     unsigned char kind;
@@ -21,12 +20,13 @@ extern char *GetScriptLayoutClass(Obj *);
 extern char *GetScriptAnimationClass(Obj *);
 extern int func_000EA218(Ctx *, char *, char *, Obj *);
 
+static inline int hookok(Ctx *t, Obj *obj) { if (t->ops->check != 0) { if (t->ops->check(obj) == 0) return 0; } return 1; }
 static int func_000EA590(Obj *obj, Ctx *ctx)
 {
     char *res;
     char *cls;
-    char *c;
-    int ok;
+    signed char *p;
+    char *q;
 
     switch (obj->kind) {
     case 9:
@@ -46,30 +46,19 @@ static int func_000EA590(Obj *obj, Ctx *ctx)
         break;
     }
     if (obj != ctx->self && res != 0) {
+        p = (signed char *)GetCharacterClass(obj);
         cls = 0;
-        c = GetCharacterClass(obj);
-        if (c != 0) {
-            cls = c[0x532] ? c : 0;
-        }
+        if (p != 0 && p[0x532] != 0)
+            cls = (char *)p;
         if (cls == 0) {
-            c = GetScriptLayoutClass(obj);
-            if (c != 0) {
-                int f = *(int *)(c + 0x2D0);
-                c += 0x70;
-                if (f)
-                    cls = c;
-            }
+            q = GetScriptLayoutClass(obj);
+            if (q != 0)
+                cls = *(int *)(q + 0x2D0) ? q + 0x70 : cls;
         }
         if (cls != 0 && func_000EA218(ctx, res, cls, obj) != 0) {
-            ok = 1;
-            if (ctx->ops->check != 0) {
-                ok = ctx->ops->check(obj) != 0;
-            }
-            if (ok) {
+            if (hookok(ctx, obj))
                 return 1;
-            }
         }
     }
     return 0;
 }
-#endif

@@ -51,10 +51,11 @@ extern void func_000D4540(void);
 extern void createMenu(Menu *, int);
 
 #ifdef NONMATCHING
-/* 31 diffs: the value address as data + stride * i + offset loads the fields in the Original order (33 -> 31). Remaining: the Original copies items into s0 right after the allocation and keeps the count in a3; the menu field stores are scheduled differently. Store order and pointer temps do not change it. */
+/* 9 diffs (was 31): an item++ pointer loop replaces items[i] (12), then the menu stores are reordered. Left: the value address loads (data should load last) and 4 store slots. Earlier notes, at 31: the value address as data + stride * i + offset loads the fields in the Original order (33 -> 31). Remaining: the Original copies items into s0 right after the allocation and keeps the count in a3; the menu field stores are scheduled differently. Store order and pointer temps do not change it. */
 void createSheetMenu(SheetMenu *s, int arg)
 {
     int i = 0;
+    SheetItem *item;
     SheetItem *items;
 
     s->menu.x = s->x;
@@ -62,24 +63,24 @@ void createSheetMenu(SheetMenu *s, int arg)
     items = iosMallocAlign(&rootPtn, s->count * sizeof(SheetItem), 4);
     s->menu.items = items;
     s->menu.count = s->count;
+    s->menu.w58 = 1;
     s->menu.func = func_000D4540;
+    s->menu.w54 = s->w18;
     s->menu.w44 = s->w28;
     s->menu.arg = arg;
     s->menu.w50 = 1;
-    s->menu.w54 = s->w18;
-    s->menu.w58 = 1;
-    for (; i < s->menu.count; i++) {
-        iosSPrintf(items[i].name, "sheet_%02d", i);
-        items[i].id20 = i;
-        items[i].id24 = i;
-        items[i].value = *(int *)(s->data + s->stride * i + s->offset);
-        items[i].w2C = 0;
-        items[i].w30 = 0;
-        items[i].w34 = 0;
-        items[i].w38 = s->w20;
-        items[i].w3C = s->w24;
-        items[i].w40 = 0;
-        items[i].w44 = s->w1C;
+    for (item = items; i < s->menu.count; i++, item++) {
+        iosSPrintf(item->name, "sheet_%02d", i);
+        item->id20 = i;
+        item->id24 = i;
+        item->value = *(int *)(s->data + s->stride * i + s->offset);
+        item->w2C = 0;
+        item->w30 = 0;
+        item->w34 = 0;
+        item->w38 = s->w20;
+        item->w3C = s->w24;
+        item->w40 = 0;
+        item->w44 = s->w1C;
     }
     createMenu(&s->menu, arg);
 }
