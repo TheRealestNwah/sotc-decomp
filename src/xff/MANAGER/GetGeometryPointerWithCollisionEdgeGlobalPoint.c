@@ -1,5 +1,4 @@
-/* Parked: 103 diffs with -fno-strict-aliasing. Finds the edge endpoints (through func_000999E0 for a packed-sign entry, else func_0009AE78 on the collision tree) and returns the parameter of p along the edge on its dominant axis. &pts and &ends live in pointer locals set first (the Original holds them in $s3/$s7 and reads ends back from the stack); GetLayoutClass takes one argument; the sign test is e->packed & 0x80000000, which keeps the bgez delay slot on the fallthrough. Remaining: the Original reloads b[0]/b[1]/b[2] for the numerator where ours keeps them in extra FPRs, so the float registers rotate, and pp[idx] adds in the other operand order. */
-#ifdef NONMATCHING
+/* Finds the edge endpoints (func_000999E0 for a packed-sign entry, else func_0009AE78 on the collision tree) and returns the parameter of p along the edge on its dominant axis. The numerators re-read ends[1][i], pe[0] indexes pts, and the results are stored as obj, packed, edge, t, arg, kind. */
 extern char *GetLayoutClass();
 extern void func_000999E0(float **, int, char *, int, int);
 extern void func_0009AE78(float **, int, char *, int, int, int, int, int);
@@ -54,24 +53,22 @@ void GetGeometryPointerWithCollisionEdgeGlobalPoint(Result *out, Edge *e, float 
                       *(int *)(q + 0x14),
                       *(int *)(q + 0x18) + (*(int **)(*(int *)(q + 8) + node * 0x90 + 0x54))[low] * 64);
     }
-    pe[0] = pp[idx];
-    pe[1] = pp[RO_001407D8[idx]];
+    pe[0] = pts[idx]; pe[1] = pts[RO_001407D8[idx]];
     a = ends[0];
     b = ends[1];
     dx = a[0] - b[0];
     dy = a[1] - b[1];
     dz = a[2] - b[2];
     if (ABS(dx) > ABS(dy) && ABS(dx) > ABS(dz))
-        t = (p[0] - b[0]) / dx;
+        t = (p[0] - ends[1][0]) / dx;
     else if (ABS(dy) > ABS(dx) && ABS(dy) > ABS(dz))
-        t = (p[1] - b[1]) / dy;
+        t = (p[1] - ends[1][1]) / dy;
     else
-        t = (p[2] - b[2]) / dz;
+        t = (p[2] - ends[1][2]) / dz;
     out->obj = e->obj;
     out->packed = e->packed;
-    out->arg = arg;
-    out->kind = 4;
     out->edge = e->edge;
     out->t = t;
+    out->arg = arg;
+    out->kind = 4;
 }
-#endif
