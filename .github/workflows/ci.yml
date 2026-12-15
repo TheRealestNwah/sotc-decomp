@@ -31,6 +31,20 @@ jobs:
       - name: Test
         run: ctest --test-dir build/port --output-on-failure
 
+  # Windows x64 is the port's target, and arena.c, fiber.c and disc_image.c have
+  # Win32-only code (VirtualAlloc, fibers, _fseeki64) the Linux jobs never build.
+  # No sanitizers here: Clang's ASan runtime on Windows needs extra setup.
+  port-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON
+      - name: Build
+        run: cmake --build build/port
+      - name: Test
+        run: ctest --test-dir build/port --output-on-failure
+
   # The SDL3 layer and the SDL_GPU backend are off in the job above; this
   # checks they build, fetching SDL3, and runs the tests (no window is
   # opened; the GPU oracle test skips without a GPU device). SDL refuses to
