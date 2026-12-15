@@ -532,6 +532,36 @@ return 0 because every send is consumed before it returns. `sceGsSyncV` blocks
 the thread until the host's next vsync and returns the field
 (0 even, 1 odd) the display shows next.
 
+The register values the port's `sceGsSetDef*` helpers choose, where the game's
+usage doesn't pin them down:
+
+- Buffers are laid out from page 0: draw buffer 0, draw buffer 1, then depth.
+  `disp[id]` shows the buffer `draw<id>` doesn't draw to, so
+  `sceGsSwapDBuff(db, id)` shows the frame just finished.
+- The drawing offset centres the buffer on (2048, 2048);
+  `sceGsSetHalfOffset` takes the buffer size from the environment's scissor
+  and moves half a pixel down for the odd field.
+- `DISPLAY` starts at (636, 50) interlaced or (636, 25) progressive, with
+  `MAGH` = 2560 / width - 1.
+- A depth test of 0 means no depth: `ALWAYS` with writes masked.
+- `sceGsSetDefTexEnv` always sends `TEXFLUSH` and clamps both directions;
+  the game overwrites `TEX1` and `CLAMP` where it wants others.
+- `sceGsExecLoadImage` sends the image in GIF tags of at most 0x7FFF qwords
+  and pads the last qword instead of reading past the image.
+
+`sceDmaSend(chan, addr)` takes the DMA address the game computes (bit 31 for
+the scratchpad, as `PutFont`'s `(pBase & 0x3FF0) | 0x80000000`) and walks the
+source chain in the arena, refusing data that isn't committed, a call stack
+deeper than the hardware's two, and chains of over 2^20 tags. On the VIF1
+channel (with `CHCR.TTE`, which the Loader sets, each tag's upper half too)
+a VIF1 decoder passes DIRECT and DIRECTHL data to PATH 2 and skips every
+other code by its length; UNPACK, MPG and the microprogram calls are counted
+but not modelled, since the game's VU1 work goes through KERNEL's own DMA
+code, not libdma. The libpkt builders put the DIRECT code in a qword's last
+word so its data starts aligned, set each GIF tag's `NLOOP` from the data
+added (padding odd REGLIST data), and set each DMA tag's `QWC` when the next
+tag opens or the packet is terminated.
+
 ### libmc2 (left for the saves follow-up)
 
 KERNEL's `iosmc.c` is the only caller. It creates a socket per memory card
@@ -583,8 +613,16 @@ Boot to title first; saves last.
    with the SDK names, and the arena heap (`malloc`). Done: in `ee_kernel.c`
    and `sdk_kernel.c` (with `sdk_alloc.c`, the range allocator the IOP heap
    now shares), tested by `test_sdk_kernel`.
-5. **libpad2 and libvib** over `pad.c`.
-6. **libgraph, libdma and libpkt** into the Render translator.
+5. **libpad2 and libvib** over `pad.c`. Done: `sdk_pad.c`, tested by
+   `test_sdk_pad` (which replays the Loader's `padSys*` logic). The host loop
+   feeds it with `sdk_pad_set` and reads the motors for rumble.
+6. **libgraph, libdma and libpkt** into the Render translator. libgraph is
+   done: `sdk_graph.c`, tested by `test_sdk_graph` against hand-computed
+   register values for the Loader's 640x448 display and through the
+   translator (environments, the clear sprite, image transfers, vsync).
+   libdma and libpkt are done too: `sdk_dma.c`, tested by `test_sdk_dma`
+   (the Loader's `SetPrimColor`/`PutFont` packets word by word and through
+   the translator, and hand-built chains of every tag kind).
 7. **libmc2**, as a separate follow-up.
 
 ## Open questions for the owner
