@@ -1,13 +1,12 @@
-/* Parked: 2 of 1516 words differ, same length. The game's top-level flow script (boot,
- * language select, memory card check, the in-game loop and the game over / ending / time
- * attack transitions). The file's gameflowSheetMgr* helpers are inlined here (static inline
- * gfSplFsStart/gfSplFsEnd/gfAllReqWait), which keeps each address in a saved register across
- * scrRun; rootStarted = 1 after the gcCreateScriptObj call sets the reload-register rotation
- * for the rest of the function; case 1 repeats the reload tail so cross-jumping leaves the
- * Original's lui in both predecessors. Remaining (0x730-0x73C): `if (loaded && !saved)` is
- * predicted taken (REG_BR_PROB 6001), so reorg emits bnel with the a0 move in the jal slot;
- * the Original has bnez with the move in the branch slot and a nop after the jal. */
-#ifdef NONMATCHING
+/* The game's top-level flow script (boot, language select, memory card check, the in-game
+ * loop and the game over / ending / time attack transitions). The file's gameflowSheetMgr*
+ * helpers are inlined here (static inline gfSplFsStart/gfSplFsEnd/gfAllReqWait), which keeps
+ * each address in a saved register across scrRun; rootStarted = 1 after the gcCreateScriptObj
+ * call sets the reload-register rotation for the rest of the function; case 1 repeats the
+ * reload tail so cross-jumping leaves the Original's lui in both predecessors.
+ * gStatCheckPointSave takes no argument: the a0 = 0 in the bnez delay slot at 0x730 is reorg's
+ * copy of controllerAlertDisable(0)'s setup from the branch target, and a spurious argument
+ * would keep a0 live on the fall-through and force bnel. */
 typedef struct {
     char pad0[0x178];
     float time;
@@ -127,7 +126,7 @@ extern void gStatLoadHorseChara(int);
 extern void gStatUnloadPlayerChara(void);
 extern void gStatUnloadHorseChara(void);
 extern void gStatLoadPlayerAccessories(void);
-extern void gStatCheckPointSave(int);
+extern void gStatCheckPointSave(void);
 extern void isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void adpcmGamePause(int);
 extern void sndSepPauseAll(int);
@@ -425,7 +424,7 @@ outer:
     }
     initPauseMenuMap();
     if (loaded && !saved)
-        gStatCheckPointSave(0);
+        gStatCheckPointSave();
     {
         int v = D_0017A07C - 1;
         if (v < 0)
@@ -791,4 +790,3 @@ fail:
     for (;;)
         scrRun();
 }
-#endif
