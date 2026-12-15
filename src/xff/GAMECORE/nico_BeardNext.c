@@ -1,11 +1,8 @@
-/* Parked: 8 differing words, same size (798 words). Beard chain step: resolves the beard
-   parameters, moves each node toward its rest direction under gravity and wind, casts the
-   collision rays (func_00125128 with the func_00125278 callback) and stores the corrected
-   node quaternions. Helpers from nico_sheathScript.c, nico_BeardLast.c and
-   SCRConditionControlModeCheck.c. Remaining: the 16-byte copy of RO_00181750 at 0xBC-0xDC
-   is allocated and ordered differently (7 words; perhaps a function-local constant in the
-   Original), and the first bc1t at 0x27C targets one word early. */
-#ifdef NONMATCHING
+/* Beard chain step: resolves the beard parameters, moves each node toward its rest
+   direction under gravity and wind, casts the collision rays (func_00125128 with the
+   func_00125278 callback) and stores the corrected node quaternions. Built with
+   -fno-strict-aliasing: the Original keeps the int store to D_0017B8C0 ahead of the
+   float parameter loads, which gcc only does when the two may alias. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
@@ -285,10 +282,9 @@ void nico_BeardNext(BeardArg *arg)
             vadd3(&L.a50, &L.a50, &B_001A5B40);
         vadd3(&L.tgt, &L.a50, &next->pos);
         D_0017B8C0 = 0;
-        { float z = 0.0f; __asm__ __volatile__("" : "+f"(z));
         dir = &L.dir;
         r = prm->unk10;
-        if (r != z) {
+        if (r != 0.0f) {
             float d = 3.0f;
 
             hit = 0;
@@ -315,7 +311,6 @@ void nico_BeardNext(BeardArg *arg)
                 __asm__ __volatile__("");
         }
 
-        }
         rb = prm->unk14;
         if (rb != 0.0f) {
             float d = 3.0f;
@@ -385,11 +380,7 @@ void nico_BeardNext(BeardArg *arg)
         vzero(&bw->unk30);
         bw->initialized = 1;
     }
-    {
-        int *p = &D_0017B8BC;
-        bw->unk10.q = arg->unkC[arg->index].q;
-        bw->unk20.q = arg->unk4[arg->index].q;
-        (*p)++;
-    }
+    bw->unk10.q = arg->unkC[arg->index].q;
+    bw->unk20.q = arg->unk4[arg->index].q;
+    D_0017B8BC++;
 }
-#endif
