@@ -1,11 +1,4 @@
-/* Parked attempt: 6 differing words (183/183), with -fno-strict-aliasing. Static
- * window init called from CreateWindowObj: copies the definition's name, title,
- * rect and parameters into the window object, clears its state, calls the
- * optional init callback (def+0x60) and starts the window's script object.
- * Remaining: the scheduler places the f1A0 store right after the f248 load,
- * where the Original stores f1A4 first and f1A0 last. Source order, a chained
- * assignment and a barrier don't move it; a 30-minute permuter run reached 6. */
-#ifdef NONMATCHING
+/* Static window init called from CreateWindowObj: copies the definition's name, title, rect and parameters into the window object. The float stores end with f1A4 = z, since gcc's scheduler moves the last z store to the front. */
 typedef struct { int a, b, c, d; } Q16;
 typedef struct { long a, b; } D16;
 typedef struct { int a, b, c, d; } B16 __attribute__((aligned(8)));
@@ -95,9 +88,9 @@ static int func_000DB0B8(Obj *obj, WinDef *def, int thread, int a3, int t0, int 
     w->b2 = 0;
     w->b3 = 0;
     w->b4 = 0;
-    *(int *)&w->f248 = 0;
-    *(int *)&w->f24C = 0;
-    *(int *)&w->f250 = 0;
+    w->f248 = 0;
+    w->f24C = 0;
+    w->f250 = 0;
     w->hi = 0;
     w->b5 = def->f4C;
     w->b8 = 0;
@@ -110,13 +103,14 @@ static int func_000DB0B8(Obj *obj, WinDef *def, int thread, int a3, int t0, int 
 
         w->w1C4 = 0;
         w->w1C0 = 0;
-        w->f1A4 = z;
         w->f1DC = z;
-        w->f1E0 = z;
         w->f1D8 = z;
+        w->f1E0 = z;
         w->f198 = z;
         w->f19C = z;
         w->f1A0 = z;
+        w->f1A4 = z;
+
     }
     w->w1C8 = 0;
     w->w1CC = 0;
@@ -141,4 +135,3 @@ static int func_000DB0B8(Obj *obj, WinDef *def, int thread, int a3, int t0, int 
     initScriptObj(obj, info, *(int *)obj);
     return 1;
 }
-#endif
