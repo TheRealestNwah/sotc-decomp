@@ -31,7 +31,7 @@ typedef struct {
     int unk54;
 } GameLight;
 
-extern s128 IdentityQuaternion;
+extern s128 IdentityQuaternion[];
 extern LightColMan *GetLightColMan(void);
 extern void **isysGroupForFirst(void *, int);
 extern void isysGroupForExit(void *, int);
@@ -49,7 +49,7 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 }
 
 #ifdef NONMATCHING
-/* 25 diffs, same length (107 words). unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
+/* 7 diffs (was 25): IdentityQuaternion is an extern s128 array read as [0] (an array access counts as in-struct for alias analysis, so the load stays after the position store), the bytes are stored in order 1,2,3,0, and result = 1 comes after unk39. Left: the a1/a2 order at the loop call and where the rotation sq and intensity store land. Earlier notes, at 25 (107 words): unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
  * shared by savedColor and the brightness call, and empty asm barriers after
  * the position store and after unk48 bring the field stores close to the
  * Original's order. Remaining: the IdentityQuaternion load and the position,
@@ -80,13 +80,12 @@ int NewCreateGameLightClass(int flags, int arg1)
         light->flags = flags | 0x90101;
         gluGetLookAtPosition(&pos, 8.0f);
         light->position = pos;
-        __asm__ __volatile__("");
-        light->rotation = IdentityQuaternion;
-        light->color.rgba[3] = 0xFF;
-        light->color.rgba[0] = 0xFF;
+        light->rotation = IdentityQuaternion[0];
+        light->intensity = 1.0f;
         light->color.rgba[1] = 0xFF;
         light->color.rgba[2] = 0xFF;
-        light->intensity = 1.0f;
+        light->color.rgba[3] = 0xFF;
+        light->color.rgba[0] = 0xFF;
         c = light->color.word;
         light->savedColor = c;
         light->brightness = iosCalcIcolorToBrightness(c);
@@ -95,6 +94,7 @@ int NewCreateGameLightClass(int flags, int arg1)
             f = -f;
         light->scaledBrightness = f;
         light->unk39 = 1;
+        result = 1;
         light->unk28 = 10.0f;
         light->unk34 = 100.0f;
         light->unk30 = arg1;
@@ -104,7 +104,6 @@ int NewCreateGameLightClass(int flags, int arg1)
         light->unk44 = -1.0f;
         light->unk54 = 0;
         light->unk50 = 0;
-        result = 1;
     }
     return result;
 }

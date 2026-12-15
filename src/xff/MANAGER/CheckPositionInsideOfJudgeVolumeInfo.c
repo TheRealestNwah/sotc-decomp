@@ -1,4 +1,4 @@
-/* Parked: 25 diffs, same size (205 words). Tests a point against a judge volume: type 0 is an elliptical cylinder (pre-check against the max of the X/Z radii and the Y half-height), 1 an elliptical sphere (pre-check against the largest radius), 2 a box; each builds the volume matrix from its quaternion and centre. One static inline helper per type gives the Original's 0x110 frame and the $sp-direct matrix in case 0. The shape {f54, f58, 1, 1} goes by value (16-byte copy). Passing info through a fresh variable to the sphere helper gives the Original's daddu a3,a0. Remaining: load order of the shape fields and the 1.0f constant in both shape cases, the sphere X/Y radius load order, and v0/v1 swapped for the matrix and quaternion pointers in the box case. */
+/* Parked: 23 diffs (was 25, from the field store order; left: where the 1.0f constant loads and a v0/v1 swap in case 2), same size (205 words). Tests a point against a judge volume: type 0 is an elliptical cylinder (pre-check against the max of the X/Z radii and the Y half-height), 1 an elliptical sphere (pre-check against the largest radius), 2 a box; each builds the volume matrix from its quaternion and centre. One static inline helper per type gives the Original's 0x110 frame and the $sp-direct matrix in case 0. The shape {f54, f58, 1, 1} goes by value (16-byte copy). Passing info through a fresh variable to the sphere helper gives the Original's daddu a3,a0. Remaining: load order of the shape fields and the 1.0f constant in both shape cases, the sphere X/Y radius load order, and v0/v1 swapped for the matrix and quaternion pointers in the box case. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { float a, b, c, d; } Shape __attribute__((aligned(8)));
@@ -100,9 +100,9 @@ static inline int inSphere(VolInfo *info, void *p)
     if (!(d < r * r))
         return 0;
     quatMatrix(m, &info->quat, &info->pos);
+    s.c = 1.0f;
     s.a = info->f54;
     s.b = info->f58;
-    s.c = 1.0f;
     s.d = 1.0f;
     t = s;
     return CheckEllipticalSphereVolumeShape(m, p, sc, t);
