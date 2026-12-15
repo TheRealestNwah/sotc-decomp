@@ -165,6 +165,7 @@
   "src/xff/MANAGER/func_000EB038.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getBossDBInfo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getPosPQSAnimIntFrame.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/get_blend_sub_camera_lws_animation.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/get_camera_lws_animation_data.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/get_interest_type_camera_lws_animation_data.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/get_particle_parameter_blend_doit.c": ["-fno-strict-aliasing"],
