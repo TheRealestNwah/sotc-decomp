@@ -1,13 +1,13 @@
-/* Parked: first C draft, 3443 of 3666 words differ (length 3687, 21 long), frame 0xD0
- * against the Original's 0xE0. The texture-transfer resolver: it walks the pending texture
- * requests, allocates VRAM for each (texAlloc), and builds the GS transfer packets per pixel
- * format, with a retry loop when allocation fails. Remaining:
- * - the request-type switch tests 0 first, the Original 1;
- * - the Original keeps a third pointer spill (hence the frame), which moves the tex/slot
- *   registers;
- * - the retry loop's reset code is at the bottom in the Original;
- * - the order constants are built in the transfer packets;
- * - the two single-object paths' scheduling (shifts around 0x2000-0x2400). */
+/* Parked: 2799 of 3666 words differ with -fno-strict-aliasing (set for this file in
+ * config/ee_cflags.json; 3576 without), length 3648 (18 short), frame 0xE0 like the Original.
+ * The texture-transfer resolver: it walks the pending texture requests, allocates VRAM for
+ * each (texAlloc) and builds the GS transfer packets per pixel format, retrying when
+ * allocation fails. The request-type switch is on (u32)type with an extra `case 2: break;`,
+ * which gives the Original's test order (1, 0, default). texFreeCheck reads w->tex[i] itself,
+ * so &w->tex[0] stays live past the loop and is spilled like the Original's. The single-object
+ * retry loop is a goto loop. Remaining: in the mip loops gcc hoists 0x50000000 into fp where
+ * the Original hoists 0x30000000 (and 0x0800000000000000 in the single-object path), which
+ * changes the merged arm tails and shifts everything from about 0x900 on. */
 #ifdef NONMATCHING
 typedef unsigned long u64;
 typedef unsigned int u32;
@@ -234,9 +234,10 @@ static inline void texTransClear(TexTransDma *dma, int i)
 static inline void texGetInfo(TexInfo *info, TexHdr *tex)
 {
     int shift;
+    TexWork *work = tex->work;
 
     info->data = (char *)tex + tex->dataOffset;
-    info->clut = tex->work->clut;
+    info->clut = work->clut;
     info->psm = tex->psm;
     info->cpsm = tex->cpsm;
     info->tw = tex->tw;
@@ -255,7 +256,7 @@ static inline void texGetInfo(TexInfo *info, TexHdr *tex)
     case 19:
         shift = 8;
     case 27:
-        info->cw = info->ch = 16;
+        info->ch = info->cw = 16;
         break;
     case 20:
         shift = 9;
@@ -331,22 +332,22 @@ static inline void texSetTrans(TransPkt *p, int tbp, int w, int h, int psm, char
     p->tag = 0x10000005;
     p->vif[0] = 0x11000000;
     p->vif[1] = 0x50000005;
-    p->giftag[0] = 0x1000000000008004;
     p->giftag[1] = 0xE;
     p->bitbltbuf = GS_BITBLTBUF(0, 0, 0, tbp, w >> 6, psm);
     p->bitbltbufAddr = 0x50;
     p->trxpos = 0;
     p->trxposAddr = 0x51;
+    p->tag1 = 0x10000001;
     p->trxreg = w | ((u64)h << 32);
     p->trxregAddr = 0x52;
     p->trxdir = 0;
     p->trxdirAddr = 0x53;
-    p->tag1 = 0x10000001;
     p->vif1[0] = 0;
     p->vif1[1] = 0x50000001;
     p->imgtag[0] = qwc | 0x8000 | 0x0800000000000000;
     p->imgtag[1] = 0;
-    p->ref = qwc | 0x30000000 | ((u64)(u32)addr << 32);
+    p->ref = ((u64)(u32)addr << 32) | 0x30000000 | qwc;
+    p->giftag[0] = 0x1000000000008004;
     p->vif2[0] = 0;
     p->vif2[1] = qwc | 0x50000000;
 }
@@ -406,19 +407,19 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
             info->tbw[lv] = (tw >> 6) ? (tw >> 6) : 1;
             tbp += texTbpSize(tw, th, info->psm);
             addr += size;
-            tw >>= 1;
             th >>= 1;
+            tw >>= 1;
         }
         work->pkt[slot] = (TexPkt *)q;
         t = tex->work->pkt[slot];
         t->tag = 0x6000000C;
+        t->row[2] = rect->x1;
         t->vif[0] = 0x10000000;
         t->vif[1] = 0;
         t->vif[2] = 0;
         t->vif[3] = 0x30000000;
         t->row[0] = rect->x0;
         t->row[1] = rect->y0;
-        t->row[2] = rect->x1;
         t->row[3] = rect->y1;
         t->vif2[0] = 0;
         t->vif2[1] = 0x50000007;
@@ -426,7 +427,7 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
         t->giftag[1] = 0xE;
         t->texflush = 1;
         t->texflushAddr = 0x3F;
-        t->tex0Addr = slot == 0 ? 6 : 7;
+        t->tex0Addr = slot ? 7 : 6;
         prm = &tex->param;
         switch (tex->psm) {
         case 0:
@@ -448,25 +449,25 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
             t->tex0b = tex0;
             break;
         }
+        t->tex1Addr = slot ? 0x15 : 0x14;
         t->tex1 = GS_TEX1(0, info->mip - 1, prm->mmag, prm->mmin, 0, prm->l, (int)(prm->k * D_00136270));
-        t->tex1Addr = slot == 0 ? 0x14 : 0x15;
-        if (info->mip < 2)
-            t->miptbp1 = 0;
-        else
+        t->miptbp1Addr = slot ? 0x35 : 0x34;
+        if (info->mip >= 2)
             t->miptbp1 = GS_MIPTBP(info->tbp[1], info->tbw[1], info->tbp[2], info->tbw[2], info->tbp[3], info->tbw[3]);
-        t->miptbp1Addr = slot == 0 ? 0x34 : 0x35;
-        if (info->mip < 5)
-            t->miptbp2 = 0;
         else
+            t->miptbp1 = 0;
+        t->miptbp2Addr = slot ? 0x37 : 0x36;
+        if (info->mip >= 5)
             t->miptbp2 = GS_MIPTBP(info->tbp[4], info->tbw[4], info->tbp[5], info->tbw[5], info->tbp[6], info->tbw[6]);
-        t->miptbp2Addr = slot == 0 ? 0x36 : 0x37;
+        else
+            t->miptbp2 = 0;
+        t->testAddr = slot ? 0x48 : 0x47;
         t->test = GS_TEST(1, prm->atst, prm->aref, prm->afail, 0, 0, 1, prm->ztst ? 1 : 2);
-        t->testAddr = slot == 0 ? 0x47 : 0x48;
         t->vif3[0] = 0x01000101;
-        t->vif3[1] = slot == 0 ? 0x6C0203F4 : 0x6C0203F6;
+        t->vif3[1] = slot ? 0x6C0203F6 : 0x6C0203F4;
         t->giftag2[0] = 0x1000000000008001;
         t->giftag2[1] = 0xE;
-        t->tex0bAddr = slot == 0 ? 6 : 7;
+        t->tex0bAddr = slot ? 7 : 6;
         t->pad[0] = 0;
         t->pad[1] = 0;
         *dma = ((u64)(u32)p << 32) | id;
@@ -495,9 +496,9 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
     work->ref--;
 }
 
-static inline void texFreeCheck(TexHdr *tex)
+static inline void texFreeCheck(TexTransWork *w, int i)
 {
-    TexWork *work = tex->work;
+    TexWork *work = w->tex[i]->work;
 
     if (work->ref == 0) {
         if (work->clutBlock != 0) {
@@ -535,13 +536,14 @@ static inline void texTransSingle(TexTransWork *w, TexRect *rect, TexRect *tmp)
     TexWork *work;
 
     texGetInfo(&w->info[0], w->tex[0]);
-    for (;;) {
-        res = texAlloc(w, 0);
-        if (res != 3)
-            break;
-        vramReset();
-        func_00030388();
-    }
+retry:
+    res = texAlloc(w, 0);
+    if (res != 3)
+        goto done;
+    vramReset();
+    func_00030388();
+    goto retry;
+done:
     work = w->tex[0]->work;
     tmp->x0 = work->u;
     tmp->y0 = work->v;
@@ -549,7 +551,7 @@ static inline void texTransSingle(TexTransWork *w, TexRect *rect, TexRect *tmp)
     tmp->y1 = 0;
     *rect = *tmp;
     texTransBuild(w, 0, res, rect, 0x20000000);
-    texFreeCheck(w->tex[0]);
+    texFreeCheck(w, 0);
 }
 
 void texTransResolve(void)
@@ -564,7 +566,7 @@ void texTransResolve(void)
     for (layer = 0; layer < B_00148A0C; layer++) {
         for (req = B_00148A04[layer]; req != 0; req = req->next) {
             PREF(req);
-            switch (req->type) {
+            switch ((u32)req->type) {
             case 1:
                 req->dma->dword[0] = 0x60000000;
                 texTransClear(req->dma, 2);
@@ -610,8 +612,8 @@ void texTransResolve(void)
                     }
                     texTransBuild(w, 0, lv.m.res.res[0], &lv.m.rect, 0x50000000);
                     texTransBuild(w, 1, lv.m.res.res[1], &lv.m.rect, 0x20000000);
-                    texFreeCheck(w->tex[0]);
-                    texFreeCheck(w->tex[1]);
+                    texFreeCheck(w, 0);
+                    texFreeCheck(w, 1);
                 } else if (req->obj[0] != 0) {
                     w->dma = (u64 *)req->dma;
                     w->obj[0] = req->obj[0];
@@ -631,6 +633,8 @@ void texTransResolve(void)
                     w->flags = req->param;
                     texTransSingle(w, &lv.s.rect, &lv.s.tmp);
                 }
+                break;
+            case 2:
                 break;
             }
         }

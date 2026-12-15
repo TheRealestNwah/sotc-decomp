@@ -184,6 +184,7 @@
   "src/xff/MANAGER/sheetmgr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/spriteInitObject.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/texTransResolve.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/vram.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/windowAddControl.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/windowDraw.c": ["-fno-strict-aliasing"],
