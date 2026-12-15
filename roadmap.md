@@ -150,6 +150,10 @@ the runtime core, then the Render translator, then the Sound driver.
   interpreter running the original microcode
   ([docs/vu1-microprograms.md](docs/vu1-microprograms.md)). A replay against
   GS dumps needs VU1's input recorded too, and is future work.
+- [ ] SDK adapters: a tested Platform layer stand-in for every SDK routine the
+  Game code calls, so the matched C links and runs on the port at M3
+  (inventory, contracts and order in [docs/sdk-adapters.md](docs/sdk-adapters.md);
+  `port/sdk/`). Memory cards (libmc2) are a separate follow-up.
 - [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md);
   inventory and plan in [docs/sound-driver.md](docs/sound-driver.md)).
 
