@@ -1,14 +1,15 @@
-/* Parked: 30 of 810 words differ with -fno-strict-aliasing (set for this file
+/* Parked: 24 of 810 words differ with -fno-strict-aliasing (set for this file
  * in config/ee_cflags.json), same length and frame (0x180). The
  * depth-of-field post pass: it downsamples the frame buffer through three
  * scratch surfaces, then blends it back D_001303C8 times. Each pass's Z is
  * the focus depth (from the camera matrix) shifted right by the pass index.
  * It uses bgEnd's copy shape, and the stack slots follow the scopes: the
  * surface table is built in a block and copied out, and every inline copy
- * keeps its rect/uv slots until the enclosing if closes. The final rect, uv
- * and color are declared in nested blocks. Remaining: the t0/t1 order of
- * the FBOfs loads in the three copies inside the ifs, and the store order
- * of the final uv literal. */
+ * keeps its rect/uv slots until the enclosing if closes. The first copy back
+ * up the chain takes the source offset y first (dofCopyYX), as in
+ * bossDeathEffectEnd. Remaining: the x/y registers of the 2nd and 3rd copies
+ * (set by the schedule inside each if), the FBOfs load order of the 4th, and
+ * the store order of the final uv literal. */
 #include "manager/bg_end.h"
 
 #ifdef NONMATCHING
@@ -43,6 +44,27 @@ typedef struct {
 } __attribute__((aligned(16))) DofFVec;
 
 static inline void dofCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *rgba)
+{
+    BgVec uv;
+    BgVec rect;
+
+    rect.v[0] = ox;
+    rect.v[1] = oy;
+    rect.v[2] = src->width << 4;
+    rect.v[3] = src->height << 4;
+    uv = rect;
+    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
+    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
+                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
+                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+}
+
+static inline void dofCopyYX(BgSurface *dst, BgSurface *src, int oy, int ox, int *rgba)
 {
     BgVec uv;
     BgVec rect;
@@ -135,7 +157,7 @@ void depthOfField(void)
             dofCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
             if (D_001303C4 >= 2) {
                 dofCopy(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
-                dofCopy(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_001303D0);
+                dofCopyYX(&t.s[2], &t.s[3], FBOfs[3], FBOfs[2], D_001303D0);
             }
             dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], D_001303D0);
         }
