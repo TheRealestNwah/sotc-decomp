@@ -34,7 +34,7 @@ extern void sheetFsSectorAlignSkip(void *);
 extern char *sheetMgrSheetHeaderSearchSheetDataObj(void *, int);
 
 #ifdef NONMATCHING
-/* 10 diffs, one word longer. The Original copies the VLA pointer into $s0; an empty asm on a char * copy of the VLA reproduces that copy. The leftover-skip loop subtracts each chunk after its read. The permuter found that the leftover count's identical assignment, split on i, shifts the registers closer to the Original. Remaining: $s6/$s7 swapped between i and the %hi(B_00151824) base, and fn/data/hdr in different saved registers. */
+/* 6 diffs (was 10): a separate fn2 local for the else branch gives fn its own pseudo per branch. Remaining: the order of the VLA setup (sp copy vs. fn load). Earlier notes: one word longer. The Original copies the VLA pointer into $s0; an empty asm on a char * copy of the VLA reproduces that copy. The leftover-skip loop subtracts each chunk after its read. The permuter found that the leftover count's identical assignment, split on i, shifts the registers closer to the Original. Remaining: $s6/$s7 swapped between i and the %hi(B_00151824) base, and fn/data/hdr in different saved registers. */
 static void T_000E1870(void *fs)
 {
     Ctx ctx;
@@ -52,6 +52,7 @@ static void T_000E1870(void *fs)
     int rem;
     int chunk;
     LoadFn fn;
+    LoadFn fn2;
     void *hdr;
     char *obj;
 
@@ -78,7 +79,7 @@ static void T_000E1870(void *fs)
             sheetFsDataRead(fs, &b, 4);
             sheetFsDataRead(fs, &hash, 4);
             sheetFsDataRead(fs, &len, 4);
-            fn = _StageSegDef.fns[1];
+            fn2 = _StageSegDef.fns[1];
             {
                 char vla[len];
                 char *data = vla;
@@ -92,12 +93,12 @@ static void T_000E1870(void *fs)
                 ctx.fs = fs;
                 ctx.size = size;
                 ctx.used = 0;
-                if (fn != 0 && size != 0) {
+                if (fn2 != 0 && size != 0) {
                     r1.ctx = &ctx;
                     r1.a = 0;
                     r1.b = 0;
                     r1.c = 0;
-                    fn(&r1, data, hdr, size, a, b, B_00151824);
+                    fn2(&r1, data, hdr, size, a, b, B_00151824);
                 }
                 if (i)
                     rem = ctx.size - ctx.used;
