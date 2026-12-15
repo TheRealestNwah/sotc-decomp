@@ -60,6 +60,7 @@
   "src/xff/GAMECORE/initWormIKWork.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/kirin_boss.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/kite_path.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_BeardNext.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_IK_footPosCalc.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_IK_footPosCalcLeafDirectConnect.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_SmallKiteAdvertiseStart.c": ["-fno-strict-aliasing"],
