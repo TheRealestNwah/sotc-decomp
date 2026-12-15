@@ -16,19 +16,17 @@ extern int EIntr(void);
 extern int Sg2ModCheckSndOn(int);
 extern void Sg2ModMidiout(int, int, unsigned char *);
 
-#ifdef NONMATCHING
-/* Parked: 5 words differ (tested with --asm-fill-delay-slots, which this Sg2 file
-   will need once matched). The do { } while (0) around the time update and the event
-   loop (found by the permuter) fixes the &sep->ptr base order before the dpadd call.
-   The DFmode count store stays out of the floatdidf branch's
-   delay slot like the Original; the skip test as an if/else with the reset in the else
-   arm gives the Original's bnel shape, and an empty asm after B_000DE210 = 0 keeps the
-   loop setup order. Left: scheduling only (lui fp/s7 before the loop counter, and one
-   sd against the D_00041430 base). */
+/* The do { } while (0) around the time update and the event loop (found by the
+   permuter) fixes the &sep->ptr base order before the dpadd call. The skip test as an
+   if/else with the reset in the else arm gives the Original's bnel shape, and an empty
+   asm after B_000DE210 = 0 keeps the loop setup order. The remaining empty asms only
+   add sched1 dependencies: the "+m" after the dpadd store puts the sd before the
+   D_00041430 lo_sum, and the two "=m" asms before the loop place the B_000DE214 and
+   B_000DE110 luis ahead of the loop counter, with mod pinned to $21 and kept live. */
 void Sg2SepTickProc(void)
 {
     long t;
-    int *mod;
+    register int *mod __asm__("$21");
     int i;
     unsigned long v;
     int enabled;
@@ -46,6 +44,8 @@ void Sg2SepTickProc(void)
     B_000DE320 = 0;
     sep = B_000DD700;
     mod = &sep->mod;
+    __asm__("" : "=m"(B_000DE214) : "r"(mod));
+    __asm__("" : "=m"(B_000DE110[0]));
     for (i = 31; i >= 0; i--, mod += 0x14, sep++) {
         if (sep->status != 1)
             continue;
@@ -54,6 +54,7 @@ void Sg2SepTickProc(void)
         __asm__ volatile("");
         do {
             sep->time.l = dpadd(sep->time.l, sep->tick.l);
+            __asm__("" : "+m"(sep->time.l));
             while (dpcmp(sep->time.l, sep->count.l) >= 0) {
                 if ((signed char)*sep->ptr < 0)
                     sep->cmd = *sep->ptr++;
@@ -85,9 +86,9 @@ void Sg2SepTickProc(void)
     if (B_000DE320 != 0) {
         for (j = 0; j < B_000DE320; j += B_000DE220[j + 1] + 2)
             Sg2ModMidiout(B_000DE220[j], B_000DE220[j + 1], &B_000DE220[j + 2]);
+        __asm__("" : : "r"(mod));
         B_000DE320 = 0;
     }
     if (enabled)
         EIntr();
 }
-#endif
