@@ -1,12 +1,8 @@
-/* Parked: 166 differing words, one word longer than the Original (259 words). Aims an IK
-   node at the skeleton's focus node: builds the node's matrix from its quaternion and position
-   (translation row in the same asm, so both pointers load first), inverts it, takes the focus
-   direction and position into node space, combines the global rest rotation (getGlobalRest,
-   as in nico_IK_setTargetQFromSkeletonRestWithLimit) with the current and target rotations,
-   and calls GetTargetLookAtQuaternionOnBase. From an archived draft at 200. Remaining: obj
-   stays live in a callee-saved register through getGlobalRest (one extra $s6 save; passing
-   ik->obj instead gives 185), and the matrix pointer is rematerialized instead of kept in $s0. */
-#ifdef NONMATCHING
+/* Aims the IK chain node at the target: resolves the focus node, builds the node's world
+ * matrix and its inverse in VU0, moves the target into node space and stores the clamped
+ * aiming quaternion. obj is read between the handle resolve and GetSkeletonFocusNode, the
+ * matApply asm clobbers memory while quatToMat does not (so sp+0x30 is recomputed and
+ * sp+0x70 stays in $v1), and quatToMat's operands are pinned to $2/$3/$4. */
 extern int *DldSysUndefSymbol;
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -75,6 +71,9 @@ static inline void quatToDir(Vec4 *out, Vec4 *q)
 
 static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
 {
+    register Mat *m_ __asm__("$2") = m;
+    register Vec4 *q_ __asm__("$3") = q;
+    register Vec4 *p_ __asm__("$4") = p;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -105,15 +104,7 @@ static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
                          "lqc2 vf4, 0x0(%2)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(q), "r"(p) : "memory");
-}
-
-static inline void setTrans(Mat *m, Vec4 *p)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(p) : "memory");
+                         : : "r"(m_), "r"(q_), "r"(p_));
 }
 
 static inline void matInverse(Mat *dst, Mat *src)
@@ -162,7 +153,7 @@ static inline void matApply(Vec4 *out, Mat *m, Vec4 *v)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v));
+                         : : "r"(out), "r"(m), "r"(v) : "memory");
 }
 
 static inline void quatMul(Vec4 *d, Vec4 *a, Vec4 *b)
@@ -225,8 +216,11 @@ void nico_IK_targetAiming(int base, IkTarget *ik, int arg2)
     int obj;
     int node;
 
-    node = GetSkeletonFocusNode(dldResolve(ik->h) + 0x5C);
-    obj = ik->obj;
+    {
+        char *t = dldResolve(ik->h);
+        obj = ik->obj;
+        node = GetSkeletonFocusNode(t + 0x5C);
+    }
     GetMotionNodeQuaternionPos(&q, &p, obj, node, 0);
     quatToDir(&dir, &q);
     GetCharacterClassNodeQuaternionPos(&pq, &pp, GetCharacterClass(obj), ik->idx, 0);
@@ -234,10 +228,9 @@ void nico_IK_targetAiming(int base, IkTarget *ik, int arg2)
     matInverse(&u.a.inv, &u.a.m);
     matApply(&ldir, &u.a.inv, &dir);
     matApply(&lpos, &u.a.inv, &p);
-    getGlobalRest(&u.b.q, ik, obj, ik->idx);
+    getGlobalRest(&u.b.q, ik, ik->obj, ik->idx);
     quatConj(&u.b.n, &ik->q[ik->idx]);
     quatMul(&u.b.r, &ik->cur[ik->idx], &u.b.n);
     quatMul(&u.b.r, &u.b.r, &u.b.q);
     GetTargetLookAtQuaternionOnBase(base, arg2, &u.b.r, ik->base + ik->idx * 64 + 0x30, &lpos, &ldir, 0, &RO_0017D0F0, 0, &RO_0017D100);
 }
-#endif
