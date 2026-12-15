@@ -51,11 +51,8 @@ static void func_00060F78(void *unused, int *w)
     jumphokoraflowDemoEnd(B_0018AF78 == 0 ? 0 : flow);
 }
 
-#ifdef NONMATCHING
-/* demo_battle: 2 differing words, same size (408 words), with -fno-strict-aliasing
- * (11 without it). The count lookup's tab + 4 handle goes through its own barrier.
- * Remaining: that lookup's 0x3FFFF mask lui is scheduled before the tab + 4 addiu,
- * the other way round from the Original. */
+/* demo_battle: the Original recomputes tab + 4 for the count lookup; the barrier on tab
+ * inside the d lookup stops gcc reusing it without adding an issue slot to the count block. */
 extern int rootPtn;
 extern char SH_StageDataDEFAULT[];
 extern char *B_0018AF68;
@@ -146,15 +143,16 @@ void demo_battle(void)
     B_0018AF64 = *(int *)(starter + 8);
     DEMO_DATA(demo, starter, 1);
     DEMO_DATA(tab, demo + 0x30, 0);
-    DEMO_DATA(d, tab + 4, 0);
-    /* The count lookup recomputes tab + 4 independently of the data lookup. */
     {
-        unsigned int *h4;
+        unsigned int *handle = (unsigned int *)(tab + 4);
+        unsigned int encoded = *handle;
+        int offset = encoded & 0x3FFFF;
+        char *module = offset ? *(char **)((char *)handle - offset) : 0;
         asm("" : "+r"(tab));
-        h4 = (unsigned int *)(tab + 4);
-        asm("" : "+r"(h4));
-        n = dldCount(h4);
+        d = module && module != (char *)DldSysUndefSymbol
+            ? *(char **)(module + 0x10) + ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC) : 0;
     }
+    n = dldCount((unsigned int *)(tab + 4));
     speed = B_0018AF7C = *(float *)(tab + 0x10);
     count = n - 2;
     if (n < 2)
@@ -199,4 +197,3 @@ void demo_battle(void)
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
 #undef DEMO_DATA
-#endif
