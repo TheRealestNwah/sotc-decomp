@@ -147,7 +147,6 @@ extern char RO_0017E148[];
 extern int SpriteMenuGetPartsDefValueByHashStr(int, char *, char *);
 extern void SpriteMenuSetSelectMenuId(int, int);
 
-#ifdef NONMATCHING /* 3 diffs: in case 11 the key copy address (sp+0x30) is set after i = 0 and the string table, not before */
 static inline int *keyOf(int i)
 {
     Keys k = RO_0017E070;
@@ -159,6 +158,21 @@ static inline int *keyOf(int i)
 static inline int keyValue(int *p)
 {
     return *p;
+}
+
+/* Reads the edited keys back from the page. As an inline function its local copy of the
+   key table gets its own frame slot (sp+0x30), whose address is set before the loop like
+   the Original's, instead of being hoisted out of it after i = 0. */
+static inline void readKeys(int menu)
+{
+    unsigned int i;
+    char *bc = "BUTTON_CONFIG";
+
+    for (i = 0; i < 10; i++) {
+        int v = SpriteMenuGetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i]);
+        Keys k = RO_0017E070;
+        *k.p[i] = B_0018B700[v];
+    }
 }
 
 /* Button-config page callback: confirms a row, restores the defaults or applies the edited keys. */
@@ -187,15 +201,7 @@ static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
         }
             break;
         case 11: {
-            /* The counter cleared before the string, which is pinned to $s3, gives
-               the case 11 registers and order of the Original (6 -> 3, permuter). */
-            register char *bc asm("$19");
-            i = 0;
-            bc = "BUTTON_CONFIG";
-            for (; i < 10; i++) {
-                int v = SpriteMenuGetPartsDefValueByHashStr(menu, bc, D_STR_0017AE58[i]);
-                *keyOf(i) = B_0018B700[v];
-            }
+            readKeys(menu);
             SpriteMenuSetDispFlag(menu, LAYER(menu, "BUTTON_CONFIG"), 0);
             SpriteMenuSetDispFlag(menu, LAYER(menu, "OPTION_TOP"), 1);
             SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
@@ -222,4 +228,3 @@ static void func_000733D8(int menu, unsigned int flags, unsigned int sel)
         SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
     }
 }
-#endif
