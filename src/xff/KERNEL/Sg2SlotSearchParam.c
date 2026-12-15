@@ -1,22 +1,3 @@
-/* Parked attempt: 98 differing words, try_compilers -O2 -G0.
- * Under the interrupt lock, collects the slots in the type's range whose alloc,
- * slotClass and ch match a, b and c, narrows them to those with note == d when any
- * exist, picks the one with the largest x18 (the last of equal ones), and resets it
- * with the Sg2SlotInit values. Shares its structure with Sg2SlotSearchParamOlder0.
- * Slot uses the nested layout found from the Original's addressing: lfoPitch/lfoVol
- * at 0x78/0x90, timeVol/timePan/timePitch at 0xA8/0xB4/0xC0, polta at 0xCC and
- * short volPhase[2] at 0x74. Sub-structs off a 16-byte boundary give the Original's
- * B+0x10/B+0x14 address pairs. The reset's statement order comes from a greedy move
- * search that keeps field and local dependencies. (193 -> 152)
- * ret and enabled are plain ints (gcc spills them to 0(sp)/4(sp) itself), which
- * matches the whole head. The reset is Sg2SlotInit's loop body in Init's own statement
- * order, with lfoVol.depth = 0 moved after lfoPitch.end (the Original's second store
- * to 0x94), followed by a Sg2SlotBlock-style tail with the chain
- * slotClass = ch = x18 = -1; the store order was decoded from the Original. (152 -> 98)
- * Left: spill-slot numbering, the order of the hoisted address precompute, and the
- * float-chain stores interleaved with the tail.
- */
-#ifdef NONMATCHING
 typedef struct {
     int speed;
     int depth;
@@ -82,13 +63,16 @@ typedef struct {
 extern Slot B_000DE370[];
 extern unsigned int B_000DE360;
 extern char D_000414A0[];
-extern char D_000414DC[];
 extern int DIntr(void);
 extern int EIntr(void);
+/* Sets the current value of all three time envelopes. */
+static inline void setTimeCur(int arg0, float arg2) {
+    B_000DE370[arg0].timeVol.cur = B_000DE370[arg0].timePitch.cur = B_000DE370[arg0].timePan.cur = arg2;
+}
+
 int Sg2SlotSearchParam(int type, int a, int b, int c, int d) {
     int found[0x30];
     int pick[0x30];
-    float new_var;
     int ret;
     int enabled;
     int lo;
@@ -96,7 +80,6 @@ int Sg2SlotSearchParam(int type, int a, int b, int c, int d) {
     int i;
     int n;
     int m;
-    int k;
     int *list;
     unsigned int best;
     switch (type) {
@@ -128,30 +111,25 @@ int Sg2SlotSearchParam(int type, int a, int b, int c, int d) {
         return -1;
     }
     m = 0;
-    for (k = 0; k < n; k++) {
-        if (B_000DE370[found[k]].note == d) {
-            pick[m++] = found[k];
+    for (i = 0; i < n; i++) {
+        if (B_000DE370[found[i]].note == d) {
+            pick[m++] = found[i];
         }
     }
 
-    if (m > 0) {
-        list = pick;
-    } else {
+    if (m <= 0) {
         m = n;
         list = found;
+    } else {
+        list = pick;
     }
     best = 0;
     ret = -1;
-    {
-        int *p;
-        p = list;
-        for (k = 0; k < m; k++) {
-            int j = *(p++);
-            int v = B_000DE370[j].x18;
-            if (v >= (int)best) {
-                ret = j;
-                best = v;
-            }
+    for (i = 0; i < m; i++) {
+        int v = B_000DE370[list[i]].x18;
+        if (v >= (int)best) {
+            ret = list[i];
+            best = v;
         }
     }
     i = ret;
@@ -171,15 +149,13 @@ int Sg2SlotSearchParam(int type, int a, int b, int c, int d) {
         B_000DE370[i].volPhase[0] = B_000DE370[i].volPhase[1] = 1;
         B_000DE370[i].lfoPitch.tbl = B_000DE370[i].lfoPitch.cur = D_000414A0;
         B_000DE370[i].lfoPitch.end = D_000414A0 + 0x3C;
-        B_000DE370[i].lfoVol.depth = 0;
-        B_000DE370[i].lfoPitch.speed = 0;
+        B_000DE370[i].lfoPitch.speed = B_000DE370[i].lfoVol.depth = 0;
         B_000DE370[i].lfoVol.tbl = B_000DE370[i].lfoVol.cur = D_000414A0;
         B_000DE370[i].lfoVol.end = D_000414A0 + 0x3C;
         B_000DE370[i].lfoVol.speed = B_000DE370[i].lfoVol.depth = 0;
         B_000DE370[i].x68 = B_000DE370[i].x6C = -1;
         B_000DE370[i].polta.start = B_000DE370[i].polta.cur = B_000DE370[i].polta.target = -1;
-        B_000DE370[i].timeVol.cur = B_000DE370[i].timePitch.cur = B_000DE370[i].timePan.cur = B_000DE370[i].polta.step =
-            B_000DE370[i].polta.time = 0.0f;
+        setTimeCur(i, B_000DE370[i].polta.step = (B_000DE370[i].polta.time = 0.0f));
         B_000DE370[i].flags = 0;
         B_000DE370[i].alloc = 5;
         B_000DE370[i].slotClass = B_000DE370[i].ch = B_000DE370[i].x18 = -1;
@@ -189,4 +165,3 @@ int Sg2SlotSearchParam(int type, int a, int b, int c, int d) {
     }
     return ret;
 }
-#endif
