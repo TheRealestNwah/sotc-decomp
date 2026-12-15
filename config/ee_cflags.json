@@ -138,6 +138,7 @@
   "src/xff/MANAGER/depthOfField.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/doit_particle_manager.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/entrySyncAnim.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/fontboard_light.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000124A0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_0004BC58.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00052C88.c": ["-fno-strict-aliasing"],
