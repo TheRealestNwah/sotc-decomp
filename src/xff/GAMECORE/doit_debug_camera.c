@@ -1,12 +1,6 @@
-/* Parked: 160 differing words, same size (430 words). Debug camera update: takes the
-   position and look-at from the locked camera or from the debug mode (manual, mode 3, pursue,
-   or the mode 5 target-relative view, which stores the view in the target's frame), then
-   sets the camera position, direction and up vector. From an archived draft at 194: one
-   pad Vec4 instead of three fixes the frame, and one pointer to YUnitVector for both uses
-   gives the Original's hoisted address (160). Remaining: cam, YUnitVector and lay rotate
-   through $s5/$s2/$s4 (pins on cam or lay are far worse), and the mode 5 locals sit at other
-   stack offsets. */
-#ifdef NONMATCHING
+/* doit_debug_camera, matches with -O2 -G0 -fno-strict-aliasing (MATCH? from try_compilers).
+   Mode 4 and the second half of mode 5 share an inline helper (storeRel); its 96-byte inline
+   frame block is reused for mode 5's ref/qp, which only happens without strict aliasing. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 
@@ -158,6 +152,17 @@ extern int D_0017B6A0;
 extern Vec4 D_0017B6B0;
 extern Vec4 D_0017B6C0;
 extern unsigned char D_0017B6D0[];
+static inline void storeRel(float *p, float *u)
+{
+    Vec4 qp[2];
+    Vec4 m[4];
+
+    GetGeometryPointerQuatPos(qp[0], D_0017B6D0);
+    quatPosToMatrix(m[0], qp[0], qp[1]);
+    matInverse(m[0], m[0]);
+    matApply(D_0017B6B0, m[0], p);
+    matApply(D_0017B6C0, m[0], u);
+}
 
 void doit_debug_camera(int arg)
 {
@@ -166,13 +171,12 @@ void doit_debug_camera(int arg)
     VecQ up;
     Vec4 dir;
     int cam = get_camera_obj();
-    float *yu = YUnitVector;
     float rot = 0.0f;
     char *lay;
     int mode;
     int target;
 
-    up.q = *(u_long128 *)yu;
+    up.q = *(u_long128 *)YUnitVector;
     if (DEBUG_is_locking_debug_camera() == 1) {
         pos.q = *(u_long128 *)get_camera_position(cam);
         vecAdd(look, get_camera_position(cam), get_camera_direction(cam));
@@ -191,17 +195,8 @@ void doit_debug_camera(int arg)
             if (target != 0) {
                 char *tl = GetLayoutClass(target);
                 if (*(int *)(tl + 0x124) != 0) {
-                    struct { Vec4 q; Vec4 p; } qp;
-                    Vec4 m[4];
-                    float *cp;
-
                     CopyGeometryPointer(D_0017B6D0, tl + 0xC0);
-                    cp = *(float **)(lay + 0x134);
-                    GetGeometryPointerQuatPos((float *)&qp, D_0017B6D0);
-                    quatPosToMatrix(m[0], qp.q, qp.p);
-                    matInverse(m[0], m[0]);
-                    matApply(D_0017B6B0, m[0], cp);
-                    matApply(D_0017B6C0, m[0], yu);
+                    storeRel(*(float **)(lay + 0x134), YUnitVector);
                 }
                 D_0017B6A0 = *(int *)(tl + 0x124);
             } else {
@@ -210,37 +205,37 @@ void doit_debug_camera(int arg)
         } else if (mode == 5) {
             Vec4 ref;
             Vec4 qp[2];
-            Vec4 pad[1];
             Vec4 m[4];
-            Vec4 qp2[2];
-            Vec4 m2[4];
 
             if (target == 0)
                 D_0017B6A0 = 0;
             if (D_0017B6A0 != 0) {
                 GetGeometryPointerQuatPos(qp[0], D_0017B6D0);
                 quatPosToMatrix(m[0], qp[0], qp[1]);
-                matApply(ref, m[0], D_0017B6B0);
+                {
+                    float *v = D_0017B6B0;
+                    __asm__ __volatile__("" :: "r"(v));
+                    matApply(ref, m[0], v);
+                }
+                __asm__ __volatile__("");
                 matApply(up.f, m[0], D_0017B6C0);
             } else {
                 *(u_long128 *)ref = **(u_long128 **)(lay + 0x134);
             }
             if (func_000E45D0(pos.f, look, target, ref) != 0) {
-                GetGeometryPointerQuatPos(qp2[0], D_0017B6D0);
-                quatPosToMatrix(m2[0], qp2[0], qp2[1]);
-                matInverse(m2[0], m2[0]);
-                matApply(D_0017B6B0, m2[0], pos.f);
-                matApply(D_0017B6C0, m2[0], up.f);
+                storeRel(pos.f, up.f);
             }
         } else {
             __asm__ __volatile__("break 0");
         }
     }
-    vecSub(dir, look, pos.f);
-    vecNormalize(dir, dir);
-    CAM_get_camera_space_axisXY(0, up.f, dir, rot);
-    set_camera_position(cam, pos.f);
-    set_camera_direction(cam, dir);
+    {
+        float *d = dir;
+        vecSub(d, look, pos.f);
+        vecNormalize(d, d);
+        CAM_get_camera_space_axisXY(0, up.f, d, rot);
+        set_camera_position(cam, pos.f);
+        set_camera_direction(cam, d);
+    }
     set_camera_up_direction(cam, up.f);
 }
-#endif
