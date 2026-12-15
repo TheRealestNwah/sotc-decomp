@@ -1,18 +1,20 @@
-/* Parked: 84 of 1201 words differ with -fno-strict-aliasing (set for this
+/* Parked: 62 of 1201 words differ with -fno-strict-aliasing (set for this
  * file in config/ee_cflags.json), same length and frame (0x210). The boss
  * death effect's end pass. It downsamples the frame buffer through a chain of
  * scratch surfaces, repeating the smallest pair D_00130390 + 1 times. Each
  * copy optionally clears its target first. Then it blends the first one or
  * two surfaces back over the screen, tinted by D_001303A0, and finally
- * updates the effect flags. It uses depthOfField's stack-slot scoping (the
- * surface table in its own block; the inline copies and blends keep their
- * rect/uv slots). The repeat loop bound is `n + 1`, which gives the
+ * updates the effect flags. The surface table sits in its own block, like
+ * depthOfField's. The repeat loop bound is `n + 1`, which gives the
  * Original's counter and blezl. The copies down the chain and in the loop
  * take the source offset y first (bdeCopyYX), the copies back up x first
- * (bdeCopy); that puts FBOfs into the Original's registers in each. The
- * sprite colour is read into `rgba` before the layer push. Remaining: the
- * FBOfs register order in the first few copies, and the second blend's
- * slots (0x130 against the Original's 0x110). */
+ * (bdeCopy). The blend is a block macro (BDE_BLEND), not an inline function,
+ * with the colour inside a statement expression: an inline function holds
+ * its whole frame until the enclosing block closes, while the macro frees
+ * all but blend 1's uv/colour slots, so blend 2 lands at the Original's
+ * 0xF0/0x110/0x120 and every stack slot matches. Remaining: blend alpha
+ * (D_001303A0[0] is loaded early into t2, shifting the 1<<34 constant to t3)
+ * and the FBOfs registers in the copies (ox in t0 against t1). */
 #ifdef NONMATCHING
 #include "manager/bg_end.h"
 
@@ -90,26 +92,8 @@ static inline void bdeCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
 
-static inline void bdeBlend(BgSurface *dst, BgSurface *src, int alpha)
-{
-    BgVec uv;
-    BgVec rect;
 
-    rect.v[0] = FBOfs[2];
-    rect.v[1] = FBOfs[3];
-    rect.v[2] = src->width << 4;
-    rect.v[3] = src->height << 4;
-    uv = rect;
-    rect = (BgVec){ { FBOfs[2] - dst->width * 8, FBOfs[3] - dst->height * 8, dst->width << 4, dst->height << 4 } };
-    {
-        BgVec color;
-
-        color = (BgVec){ { D_001303A0[0], D_001303A0[1], D_001303A0[2], alpha } };
-        gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14)
-                     | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
-        spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, color.v, 1);
-    }
-}
+#define BDE_BLEND(dst, src, alpha) { BgVec uv; BgVec rect; rect.v[0] = FBOfs[2]; rect.v[1] = FBOfs[3]; rect.v[2] = (src)->width << 4; rect.v[3] = (src)->height << 4; uv = rect; rect = (BgVec){ { FBOfs[2] - (dst)->width * 8, FBOfs[3] - (dst)->height * 8, (dst)->width << 4, (dst)->height << 4 } }; ({ BgVec color; color = (BgVec){ { D_001303A0[0], D_001303A0[1], D_001303A0[2], alpha } }; gsReg(6, (unsigned long)(src)->tbp | ((unsigned long)((src)->width >> 6) << 14) | ((unsigned long)(src)->tw << 26) | ((unsigned long)(src)->th << 30) | ((unsigned long)1 << 34)); spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, color.v, 1); }); }
 
 void bossDeathEffectEnd(void)
 {
@@ -193,9 +177,9 @@ void bossDeathEffectEnd(void)
                     | ((unsigned long)((0x800 - t.s[0].height / 2) << 4) << 32));
         gsReg(0x40, ((unsigned long)(t.s[0].width - 1) << 16) | ((unsigned long)(t.s[0].height - 1) << 48));
         if (D_001303B4 != 0)
-            bdeBlend(&t.s[0], &t.s[1], D_001303B4);
+            BDE_BLEND(&t.s[0], &t.s[1], D_001303B4);
         if (D_001303B0 != 0)
-            bdeBlend(&t.s[0], &t.s[2], D_001303B0);
+            BDE_BLEND(&t.s[0], &t.s[2], D_001303B0);
         gsRegEnd();
         texResetVRAMRequest(0);
         iosSetRootDC();
