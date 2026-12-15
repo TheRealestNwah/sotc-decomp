@@ -1,6 +1,5 @@
-/* NONMATCHING: func_00033B88 (2 diffs, same size). The tail OR-merge
- * loads o[1] and b[1] into swapped registers ($a0/$v0). */
-#ifdef NONMATCHING
+/* func_00033B88: samples a boolean-option motion track (position, rotation,
+ * boolean flags). Static: its callers reach it by its Placeholder name. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -12,7 +11,7 @@ typedef struct {
 
 extern void func_00033868(void *out, int type, void *data, int i0, int i1, float frac);
 extern int func_00031438(void *out, int type, void *data, int frame);
-extern int func_000333C8(unsigned char *out, int type, void **data, float t, float end);
+extern void func_000333C8(unsigned char *out, int type, void **data, float t, float end);
 
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
@@ -73,14 +72,14 @@ static inline void interpBool(unsigned char *o, int type, void **data, int n, fl
         {
             int x = b[0];
 
-            o[1] = b[1] | o[1];
+            o[1] = o[1] | b[1];
             o[0] |= x;
             o[2] |= b[0];
         }
     }
 }
 
-void func_00033B88(char *out, BTrack *trk, int n, float t, float end)
+static void func_00033B88(char *out, BTrack *trk, int n, float t, float end)
 {
     int i0;
     int i1;
@@ -95,4 +94,3 @@ void func_00033B88(char *out, BTrack *trk, int n, float t, float end)
     interpRot(out + 0x10, (trk->types >> 8) & 0xFF, &trk->data1, i0, i1, frac);
     interpBool((unsigned char *)out + 0x20, trk->types & 0xFF, &trk->data2, n, t, end);
 }
-#endif
