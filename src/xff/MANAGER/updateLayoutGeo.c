@@ -1,4 +1,4 @@
-/* Parked: 18 diffs (listing tt twice in an asm helps). The quaternion temporaries and the position pointer land in swapped callee-saved registers ($fp/$s7), and the matrix stores use $sp instead of a copied base register. */
+/* Parked: 13 diffs (was 18; pos is now pinned to $23). Listing tt twice in an asm helps. The quaternion temporaries and the position pointer land in swapped callee-saved registers ($fp/$s7), and the matrix stores use $sp instead of a copied base register. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
@@ -117,7 +117,7 @@ void updateLayoutGeo(char *lc0, void *target, int node, Vec4 *geo, float f)
     register Vec4 *pos1 asm("$19") = geo + 1;
     Vec4 *rot2 = geo + 2;
     register Vec4 *rq asm("$18");
-    Vec4 *pos;
+    register Vec4 *pos asm("$23");
     Vec4 *mtx;
     char *l;
 

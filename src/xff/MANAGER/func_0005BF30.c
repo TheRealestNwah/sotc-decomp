@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked attempt: 18 differing words (register allocation). */
+/* Parked attempt: 11 differing words (was 18). The cos/sin table values are read into locals c0, s0, c1, s1 in that order, and the v0 block is filled before the v1 block. Remaining: c0/s0 land in $f3/$f2 swapped, plus an $f4/$f5 swap. */
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4;
 extern void iosSetCurrentMatrix(void *);
 extern void iosApplyCurrentMatrix(void *, void *);
@@ -99,14 +99,21 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
     for (; i < 8; i++) {
         int j0 = (i + 6) & 7;
         int j1 = (i + 7) & 7;
+        {
+        float c1, s1, c0, s0;
+        c0 = cosT[j0];
+        s0 = sinT[j0];
+        c1 = cosT[j1];
+        s1 = sinT[j1];
         v0.w = 1.0f;
         v1.w = 1.0f;
-        v1.x = cosT[j0] * sx;
-        v1.y = -sinT[j0] * y;
-        v1.z = cosT[j0] * sz;
-        v0.x = cosT[j1] * sx;
-        v0.y = -sinT[j1] * y;
-        v0.z = cosT[j1] * sz;
+        v0.x = c1 * sx;
+        v0.y = -s1 * y;
+        v0.z = c1 * sz;
+        v1.x = c0 * sx;
+        v1.y = -s0 * y;
+        v1.z = c0 * sz;
+        }
         iosSetCurrentMatrix(mtx);
         iosApplyCurrentMatrix(&p0, &v1);
         iosApplyCurrentMatrix(&p1, &v0);
