@@ -1,13 +1,9 @@
-/* Parked: 241 differing words, 4 words shorter than the Original (612 words). Per-frame
-   attack update: registers the motion-shift callbacks for the attack list, then (unless the
-   invisibility cloak is on) picks the attack entry whose conditions and judge volume hit,
-   sets its attain range from the entry's matrix-transformed volume, and when the player is
-   inside it sets the script control states and the pin-attack IK target. From an archived
-   draft at 254: the newly chosen entry is its own variable (ne), so the current-entry pointer
-   e is no longer live across setTmpBasePos and sits in a temporary as in the Original, and
-   the 5.969 bound is biased one ulp (0x40BF0242). Remaining: aw and the saved registers after
-   it are one register off (a pin on aw gives 508), and the late dldResolve calls in the
-   Original carry an e copy and dead nops after each branch (4 words). */
+/* Parked: 5 differing words, same size (612 words). The 0x34/0x38 control resolves sit in
+ * a static inline setCtrl whose parameter is reassigned so gcc keeps the copy; the first
+ * loop has its own counter, which fixes the s-register assignment; the first VU asm's
+ * matrix operand is pinned to $3. Remaining (0x75C-0x7DC): the Original loads aw->cur into
+ * a1 and copies it to a3 for setCtrl, ours loads it into v1, so the second resolve's handle
+ * is in v1 instead of a1. */
 #ifdef NONMATCHING
 extern int *DldSysUndefSymbol;
 
@@ -53,6 +49,17 @@ extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void SCRSetCharacterObjPinAttackIKTargetInfo(void *, int, void *, void *, int);
 extern void func_00114170(void *, void *);
 
+static inline void setCtrl(void *obj, char *e2)
+{
+    int *a = (int *)dldResolve((unsigned int *)(e2 + 0x34));
+    int *b = (int *)dldResolve((unsigned int *)(e2 + 0x38));
+    e2 = 0;
+    if (a != 0)
+        CharaCtrlSetScriptCtrlStatus(obj, a[1]);
+    if (b != 0)
+        CharaCtrlSetScriptCtrlStatus(obj, b[1]);
+}
+
 void updateAttackWork(void *obj, void *arg)
 {
     char buf[0x60] __attribute__((aligned(16)));
@@ -60,13 +67,14 @@ void updateAttackWork(void *obj, void *arg)
     char *w = getSCRDataCtrlWork(obj);
     char *range = dldResolve(*(unsigned int **)(w + 0x409C));
     char *aw = w + 0x40C0;
-    char *lay = GetLayoutClass(arg);
     char *list;
+    char *lay = GetLayoutClass(arg);
     char *p;
     char *e;
     float t;
     float z;
     int i;
+    int n;
 
     z = 0.0f;
     *(float *)(aw + 0x10) += gcGlobalVar.dt;
@@ -87,9 +95,9 @@ void updateAttackWork(void *obj, void *arg)
     if (list == 0)
         return;
     p = list;
-    i = 0;
+    n = 0;
     while (dldResolve((unsigned int *)(p + 0x24)) != 0) {
-        SetCharacterObjMotionShiftCallBackEntry(obj, i++, dldResolve((unsigned int *)(p + 0x3C)), func_001148F8, func_001148B0, p);
+        SetCharacterObjMotionShiftCallBackEntry(obj, n++, dldResolve((unsigned int *)(p + 0x3C)), func_001148F8, func_001148B0, p);
         p += 0x54;
     }
     if (equipmentInvisibilityCloak() != 0) {
@@ -98,12 +106,12 @@ void updateAttackWork(void *obj, void *arg)
     } else if ((e = *(char **)(aw + 4)) == 0 || *(float *)(e + 0x14) < *(float *)(aw + 0xC)) {
         void *jv = GetJudgeVolumeClass(obj);
         int found = -1;
-        int first = -1;
+        int first;
         int hit;
         int o;
         int *it;
 
-        for (p = list, i = 0; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
+        for (p = list, i = 0, first = -1; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
             if (dldResolve((unsigned int *)(p + 0x20)) != 0 && execCondition(obj, p + 0x1C) != 0 && func_00114480(obj, p + 0xC) != 0 &&
                 CheckPositionInsideOfJudgeVolumeObject(buf, obj, p + 0x20, *(void **)(lay + 0x134)) != 0 && func_00114A80(obj, p) != 0) {
                 found = i;
@@ -152,6 +160,8 @@ void updateAttackWork(void *obj, void *arg)
             *(char **)(aw + 4) = ne;
         }
         ExchangeLWQuaternion(buf + 0x30, buf + 0x30);
+        {
+        register s128 *m __asm__("$3") = mtx;
         __asm__ __volatile__(".set noreorder\n"
             "vaddw.xyz vf12, vf0, vf0w\n"
             "lqc2 vf11, 0x0(%0)\n"
@@ -181,8 +191,9 @@ void updateAttackWork(void *obj, void *arg)
             "sqc2 vf15, 0x10(%1)\n"
             "sqc2 vf16, 0x20(%1)\n"
             ".set reorder\n"
-            : : "r"(buf + 0x30), "r"(mtx) : "memory");
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&mtx[3]) : "memory");
+            : : "r"(buf + 0x30), "r"(m) : "memory");
+        }
+        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&mtx[3]));
         __asm__ __volatile__(".set noreorder\n"
             "lqc2 vf8, 0x0(%0)\n"
             "lqc2 vf14, 0x0(%1)\n"
@@ -199,15 +210,18 @@ void updateAttackWork(void *obj, void *arg)
         if (*(int *)(buf + 0x50) == 0) {
             float a;
             float b;
+            float c;
 
-            if (*(float *)(buf + 0x54) > 5.96902575f && *(float *)(buf + 0x58) == 0.0f) {
-                a = 0.0f;
+            if (*(float *)(buf + 0x54) > 5.96902575f && *(float *)(buf + 0x58) == (a = 0.0f)) {
                 b = 3.1415926f;
+                c = *(float *)(buf + 0x44);
             } else {
                 a = *(float *)(buf + 0x48) * *(float *)(buf + 0x58);
-                b = *(float *)(buf + 0x54) * 0.5f;
+                c = *(float *)(buf + 0x44);
+                b = 0.5f;
+                b = *(float *)(buf + 0x54) * b;
             }
-            setAttainRangeData(w, buf + 0x20, a, *(float *)(buf + 0x48), b, *(float *)(buf + 0x44));
+            setAttainRangeData(w, buf + 0x20, a, *(float *)(buf + 0x48), b, c);
         }
         e = *(char **)(aw + 4);
     }
@@ -218,22 +232,19 @@ void updateAttackWork(void *obj, void *arg)
             return;
         if (getWayFinish(w) == 0)
             return;
+        e = *(char **)(aw + 4);
     }
-    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, *(char **)(aw + 4)), *(void **)(lay + 0x134)) != 0 &&
+    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, e), *(void **)(lay + 0x134)) != 0 &&
         func_00114A80(obj, *(char **)(aw + 4)) != 0) {
         int *a;
         int *b;
+        char *e2;
+        char *e3;
 
-        e = *(char **)(aw + 4);
-        a = (int *)dldResolve((unsigned int *)(e + 0x34));
-        b = (int *)dldResolve((unsigned int *)(e + 0x38));
-        if (a != 0)
-            CharaCtrlSetScriptCtrlStatus(obj, a[1]);
-        if (b != 0)
-            CharaCtrlSetScriptCtrlStatus(obj, b[1]);
-        e = *(char **)(aw + 4);
-        if (dldResolve((unsigned int *)(e + 0x40)) != 0)
-            SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e + 0x40)))[2], *(void **)(lay + 0x134), e + 0x44, *(int *)(e + 0x48));
+        e2 = *(char **)(aw + 4);
+        setCtrl(obj, e2);
+        if (dldResolve((unsigned int *)(*(char **)(aw + 4) + 0x40)) != 0)
+            e3 = *(char **)(aw + 4), SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2], *(void **)(lay + 0x134), e3 + 0x44, *(int *)(e3 + 0x48));
     } else if (*(int *)(w + 0x4090) == 1) {
         func_00114170(obj, arg);
     }
