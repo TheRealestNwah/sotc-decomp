@@ -1,12 +1,10 @@
-/* Parked: 14 differing words, same size (273 words). The result is written through a struct
- * pointer (res->col, res->leave, ...) so loop-invariant hoisting gives the Original's
- * $fp/$s3/$s4/$s6 copies; range is a float[2] reached through rp only in the first Keep4DCB
- * call; the 0.1f/0.4f literals are rebuilt in the loop as in the Original. Remaining, all
- * sched1 order in the first basic block: the `mode` load comes late (0x78-0xA8, priority 5
- * with register weight +1 loses to the spill copies), and the Keep4DCB argument setup after
- * ConstructorCollisionDynamics (0xB4-0xC0). */
-#ifdef NONMATCHING
-/* best_14: 14 differing words with -O2 -G0 (15 with -fno-strict-aliasing). Remaining: mode (0x158) load scheduled late by sched1 in block 0 (0x78-0xA8) and the Keep4DCB arg-setup order after ConstructorCollisionDynamics (0xB4-0xC0). */
+/* The result is written through a struct pointer (res->col, res->leave, ...) so loop-invariant
+ * hoisting gives the Original's $fp/$s3/$s4/$s6 copies; range is a float[2] reached through rp
+ * only in the first Keep4DCB call; the 0.1f/0.4f literals are rebuilt in the loop as in the
+ * Original. The stack-passed mode is const: its incoming slot is then read-only, so its load
+ * doesn't depend on the stores through res and is scheduled where the Original has it. The
+ * float parameters' position orders the parameter copies, which sets how sched1 interleaves
+ * the spills with the zero stores (EABI assigns $f12/$f13 in order either way). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { float ordinary, boss; } CameraKeepParameters;
@@ -43,7 +41,7 @@ static inline void vecAdd(void *out, void *a, void *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db, void *t1, float *t2, int t3, float r, float dist, int a8, int mode, int arg9)
+int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db, void *t1, float r, float *t2, float dist, int t3, int a8, const int mode, int arg9)
 {
     float range[2];
     Vec4 start;
@@ -126,4 +124,3 @@ int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db,
     }
     return res->result;
 }
-#endif
