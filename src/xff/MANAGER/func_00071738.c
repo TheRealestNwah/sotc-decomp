@@ -1,13 +1,14 @@
-/* func_00071738 and func_00071AF0, two functions of the MANAGER fog
+/* func_00071738, func_00071AF0 and AddCollMan, from the MANAGER fog
  * collision Source group (NewCreateFogColClass .. AddCollMan), in Original
- * order. They share this file because func_00071AF0's strcmp test only gets
- * the Original's bnez (not bnel) when its static callee func_00071738 is
- * defined in the same file. Both are statics in the Original; AddCollMan (still
- * parked) calls func_00071AF0 and joins this file once it matches. In
- * func_00071738's case 17, w+0x20, b+0x10, the 0.5f
- * scale and b+0x30 are fixed by one empty (non-volatile) asm taking all four
- * as operands after the flag store; the store itself stays in a
- * do { } while (0). */
+ * order. func_00071AF0's strcmp test only gets the Original's bnez (not
+ * bnel) when its static callee func_00071738 is defined in the same file;
+ * both are statics in the Original, and AddCollMan calls func_00071AF0
+ * section-relative, so all three share this file. In func_00071738's case
+ * 17, w+0x20, b+0x10, the 0.5f scale and b+0x30 are fixed by one empty
+ * (non-volatile) asm taking all four as operands after the flag store; the
+ * store itself stays in a do { } while (0). In AddCollMan, both group
+ * addresses are named as locals before the ternary: that stops loop.c from
+ * hoisting their lui halves, so they are built straight into a0/v0. */
 
 typedef struct FogColMan {
     char pad0[0x90];
@@ -253,4 +254,59 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
     }
 end:
     return ret;
+}
+
+
+extern char B_00148AD8[];
+extern char B_00148ADC[];
+
+extern void **isysGroupForFirst(void *, int);
+extern void **isysGroupForNext(void **, int);
+extern void isysGroupForExit(void *, int);
+
+static inline unsigned char *GetObjWork(unsigned char *obj, int type)
+{
+    if (obj[8] == type) {
+        return obj + 0x20;
+    }
+    return 0;
+}
+
+unsigned char *AddCollMan(void *a, void *b, void *c)
+{
+    unsigned char *w = 0;
+    int found;
+    int pass;
+
+    found = 0;
+    for (pass = 0; pass < 2; pass++) {
+        void **node;
+        unsigned char *last;
+
+        if (found) {
+            continue;
+        }
+        {
+            char *g0 = B_00148ADC; char *g1 = B_00148AD8;
+            void *g = pass ? g1 : g0;
+            node = isysGroupForFirst(g, 0);
+        }
+        last = 0;
+        for (; node != 0; node = isysGroupForNext(node, 0)) {
+            last = *node;
+            w = GetObjWork(last, 0x18);
+            if (w == 0) {
+                continue;
+            }
+            if (func_00071AF0(w, a, b, pass, last, c) != 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (last != 0) {
+            isysGroupForExit(last, 0);
+        }
+    }
+    B_00148A40.flags |= 1;
+    return found ? w : 0;
 }
