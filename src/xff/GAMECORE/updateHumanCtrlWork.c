@@ -1,12 +1,7 @@
-/* Parked: 5 differing words, same size (262 words). Builds the human controller's temporary
-   move work: the body matrix from the character quaternion (chr + 0x470), its inverse, then
-   the passage path, and steers toward the next point or restores the locked passage data.
-   Register naming follows the Original once the two work-pointer copies are pinned to $s3/$s5
-   and the matrix pointer, shared by the in-place inverse, iosInverseMatrix and the later
-   matrix apply, is one variable pinned to $s4 (archived draft 70 -> 5). Remaining: the
-   Original sets $f20 = 0 before the iosInverseMatrix call and stores st into the work after
-   setting up func_0010AE08's argument; a zero local, barriers and comma forms do not move them. */
-#ifdef NONMATCHING
+/* Updates the human control work: builds the character matrix from its quaternion and its
+   inverse (the quatToMatrix/unitRow/matInverse inlines shared with updateSlowLegCtrlWork in
+   slow_leg_ctrl.c), stores the state, runs the turn input and moves the target into
+   character space. */
 typedef int u128 __attribute__((mode(TI)));
 typedef struct { float x, y, z, w; } Vec4 __attribute__((aligned(16)));
 typedef struct { long long d[4]; } Save;
@@ -127,87 +122,91 @@ static inline void applyMatrix(void *d, void *m, void *v)
 }
 
 
+static inline void quatToMatrix(float *out, float *quat)
+{
+    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "sqc2 vf14, 0x0(%0)\n"
+                         "sqc2 vf15, 0x10(%0)\n"
+                         "sqc2 vf16, 0x20(%0)\n"
+                         : : "r"(out), "r"(quat));
+}
+static inline void unitRow(float *out)
+{
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out));
+}
+static inline void matInverse(float *dst, float *src)
+{
+    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
+                         "vsubw.x vf25, vf0, vf0w\n"
+                         "vmulx.xyz vf28, vf24, vf25x\n"
+                         "vsub.w vf28, vf28, vf28\n"
+                         "lq $8, 0x0(%1)\n"
+                         "lq $9, 0x10(%1)\n"
+                         "lq $10, 0x20(%1)\n"
+                         "qmfc2.ni $11, vf0\n"
+                         "pextlw $12, $9, $8\n"
+                         "pextuw $13, $9, $8\n"
+                         "pextlw $14, $11, $10\n"
+                         "pextuw $15, $11, $10\n"
+                         "pcpyld $8, $14, $12\n"
+                         "pcpyud $9, $12, $14\n"
+                         "pcpyld $10, $15, $13\n"
+                         "pcpyud $11, $13, $15\n"
+                         "qmtc2.ni $8, vf24\n"
+                         "qmtc2.ni $9, vf25\n"
+                         "qmtc2.ni $10, vf26\n"
+                         "vmulax.xyzw ACC, vf24, vf28x\n"
+                         "vmadday.xyzw ACC, vf25, vf28y\n"
+                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
+                         "vmaddw.xyzw vf29, vf0, vf28w\n"
+                         "vsub.w vf29, vf29, vf29\n"
+                         "vadd.w vf29, vf29, vf0\n"
+                         "sqc2 vf24, 0x0(%0)\n"
+                         "sqc2 vf25, 0x10(%0)\n"
+                         "sqc2 vf26, 0x20(%0)\n"
+                         "sqc2 vf29, 0x30(%0)\n"
+                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+}
 void updateHumanCtrlWork(int obj, char *st, char *path)
 {
     Work w;
+    Work *p = &w;
+    Work *q = &w;
     Vec4 tmp;
     Save save;
-    register Work *p asm("$19") = &w;
-    register Work *q asm("$21") = &w;
-    register Vec4 *mt asm("$20");
 
-    __asm__("" : "+r"(p), "+r"(q));
-
-    _initBaseMoveTmpWork(obj, &w, st, path);
+    _initBaseMoveTmpWork(obj, p, st, path);
     {
-        register Vec4 *mA __asm__("$3") = w.mtx;
-        __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                             "lqc2 vf11, 0x0(%1)\n"
-                             "vmr32.w vf14, vf0\n"
-                             "vmr32.w vf15, vf0\n"
-                             "vmr32.w vf16, vf0\n"
-                             "vopmula.xyz ACC, vf11, vf12\n"
-                             "vmadd.xyz vf11, vf0, vf0\n"
-                             "vmadd.xyz vf10, vf11, vf12\n"
-                             "vmul.xyz vf13, vf11, vf10\n"
-                             "vopmula.xyz ACC, vf11, vf10\n"
-                             "vmaddw.xyz vf15, vf10, vf11w\n"
-                             "vmsubw.xyz vf16, vf10, vf11w\n"
-                             "vopmula.xyz ACC, vf13, vf12\n"
-                             "vmadd.xyz vf17, vf13, vf12\n"
-                             "vopmula.xyz ACC, vf15, vf12\n"
-                             "vmadd.xyz vf15, vf0, vf0\n"
-                             "vsub.xyz vf14, vf12, vf17\n"
-                             "vmove.yz vf17, vf14\n"
-                             "vmove.y vf14, vf16\n"
-                             "vmove.y vf16, vf15\n"
-                             "vmove.y vf15, vf17\n"
-                             "vmove.z vf14, vf15\n"
-                             "vmove.z vf15, vf16\n"
-                             "vmove.z vf16, vf17\n"
-                             "sqc2 vf14, 0x0(%0)\n"
-                             "sqc2 vf15, 0x10(%0)\n"
-                             "sqc2 vf16, 0x20(%0)\n"
-                             "addiu %0, %0, 0x30\n"
-                             "sqc2 vf0, 0x0(%0)\n"
-                             : "+r"(mA) : "r"(w.chr + 0x470) : "memory");
+        register float *m __asm__("$3") = (float *)w.mtx;
+        quatToMatrix(m, (float *)(w.chr + 0x470));
+        m += 12;
+        unitRow(m);
     }
-    mt = q->mtx;
-    {
-        register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"), t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
-        __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
-                             "vsubw.x vf25, vf0, vf0w\n"
-                             "vmulx.xyz vf28, vf24, vf25x\n"
-                             "vsub.w vf28, vf28, vf28\n"
-                             "lq %0, 0x0(%8)\n"
-                             "lq %1, 0x10(%8)\n"
-                             "lq %2, 0x20(%8)\n"
-                             "qmfc2.ni %3, vf0\n"
-                             "pextlw %4, %1, %0\n"
-                             "pextuw %5, %1, %0\n"
-                             "pextlw %6, %3, %2\n"
-                             "pextuw %7, %3, %2\n"
-                             "pcpyld %0, %6, %4\n"
-                             "pcpyud %1, %4, %6\n"
-                             "pcpyld %2, %7, %5\n"
-                             "pcpyud %3, %5, %7\n"
-                             "qmtc2.ni %0, vf24\n"
-                             "qmtc2.ni %1, vf25\n"
-                             "qmtc2.ni %2, vf26\n"
-                             "vmulax.xyzw ACC, vf24, vf28x\n"
-                             "vmadday.xyzw ACC, vf25, vf28y\n"
-                             "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                             "vmaddw.xyzw vf29, vf0, vf28w\n"
-                             "vsub.w vf29, vf29, vf29\n"
-                             "vadd.w vf29, vf29, vf0\n"
-                             "sqc2 vf24, 0x0(%8)\n"
-                             "sqc2 vf25, 0x10(%8)\n"
-                             "sqc2 vf26, 0x20(%8)\n"
-                             "sqc2 vf29, 0x30(%8)\n"
-                             : "=&r"(t0), "=&r"(t1), "=&r"(t2), "=&r"(t3), "=&r"(t4), "=&r"(t5), "=&r"(t6), "=&r"(t7)
-                             : "r"(mt) : "memory");
-    }
-    iosInverseMatrix(q->inv, mt);
+    matInverse((float *)q->mtx, (float *)q->mtx);
+    iosInverseMatrix(q->inv, q->mtx);
     p->st = st;
     func_0010AE08(p);
     SCRCharaTurnDirectInput(obj, 0.0f);
@@ -244,7 +243,7 @@ void updateHumanCtrlWork(int obj, char *st, char *path)
     if (*(int *)(q->chr + 0x750) == *(int *)(st + 0x20) && chkAttainExecLayout(path, q->w0, q->layout, q->chr) == 1) {
         setLockPassageWork(path, 0);
     } else if (p->f144 != 0) {
-        applyMatrix(&tmp, mt, &p->f150);
+        applyMatrix(&tmp, q->mtx, &p->f150);
         tmp.y = 0.0f;
         vecNormalize(&tmp);
         func_0010B200(&p->f100, &tmp, 0, 1, p);
@@ -254,4 +253,3 @@ void updateHumanCtrlWork(int obj, char *st, char *path)
     if (*(int *)(path + 0xE0) == 0)
         *(Save *)(path + 0x3E0) = save;
 }
-#endif
