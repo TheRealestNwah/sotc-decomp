@@ -1,10 +1,5 @@
 typedef struct {
-    int d0;
-    int d4;
-    char pad8[8];
-    int d10;
-    char pad14[8];
-    int d1C;
+    int sp, base, a, start, end, size, x18, x1C;
 } SubWork;
 
 extern unsigned char *D_00040FA0;
@@ -13,17 +8,19 @@ extern int B_000C28FC;
 extern int B_000C2900;
 extern int B_000C2908;
 
-/* Parked: 12 words off. The context switch (register save/restore, isysSleepSubThread,
- * SubThreadTerminateRestorePoint) is one inline asm block; old ee-as rejects ABI register
- * names on some EE instructions, so registers are numeric and mthi1/mtlo1 are .word.
- * Remaining diffs: the original schedules the five stores before the asm with &B_000C2900
- * in $a2 and &B_000C28FC in $a1, and loads B_000C28FC into $v0 after it (ours: $a0/$a1).
- * The empty asm after the ra store keeps the B_000C28FC reload after it, as in the Original. */
 #ifdef NONMATCHING
+/* Parked: 5 differing words, try_compilers -O2 -G0 (12 before). The context switch
+ * (register save/restore, isysSleepSubThread, SubThreadTerminateRestorePoint) is one inline
+ * asm block; old ee-as rejects ABI register names on some EE instructions, so registers are
+ * numeric and mthi1/mtlo1 are .word. The work area is read through int *w, not a struct:
+ * with struct fields gcc assumes the scalar global stores can't alias them and sched1 hoists
+ * the w loads above the stores. w is pinned to $a3.
+ * Left: the address of B_000C2908 lands in $t0 (Original $a0), the w[1] value in $a0
+ * (Original $v1), and the &B_000C28FC lui/addiu order. */
 int isysWakeupSubThread(unsigned char *o)
 {
     register int ra __asm__("$31");
-    SubWork *w;
+    register int *w asm("$7");
 
     switch (o[8]) {
     case 6:
@@ -35,21 +32,21 @@ int isysWakeupSubThread(unsigned char *o)
     case 22:
     case 29:
     case 33:
-        w = (SubWork *)(o + 0x20);
+        w = (int *)(o + 0x20);
         break;
     default:
         w = 0;
         break;
     }
     __asm__ __volatile__("pref 0, 0(%0)" : : "r"(o));
-    if (w->d1C != 0) {
+    if (w[7] != 0) {
         return 1;
     }
-    B_000C2900 = 0;
-    B_000C28FC = w->d10;
-    B_000C28F8 = 0;
     D_00040FA0 = o;
-    B_000C2908 = w->d4;
+    B_000C28F8 = 0;
+    B_000C2900 = 0;
+    B_000C28FC = w[4];
+    B_000C2908 = w[1];
     __asm__ __volatile__(
         ".set noreorder\n"
         "addiu $29, $29, -0x2C0\n"
@@ -488,11 +485,14 @@ int isysWakeupSubThread(unsigned char *o)
         ".word 0x70400013\n"
         "addiu $29, $29, 0x2C0\n"
         ".set reorder\n" : : : "$2", "$3", "memory");
-    w->d4 = ra;
-    __asm__ volatile("");
-    w->d10 = B_000C28FC;
-    *(int *)(B_000C28FC + 0x270) = ra;
-    w->d1C = B_000C2900;
-    return w->d1C;
+    w[1] = ra;
+    {
+        int sp = B_000C28FC;
+
+        w[4] = sp;
+        *(int *)(sp + 0x270) = ra;
+    }
+    w[7] = B_000C2900;
+    return w[7];
 }
 #endif
