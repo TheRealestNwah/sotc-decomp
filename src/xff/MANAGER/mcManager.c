@@ -1,9 +1,4 @@
-/* Parked: 21 diffs. The Original hoists only four of the five loop-invariant %hi loads, which this
-   reproduces only with extra register pressure: r2 is never really assigned (its store sits before
-   the first case label), so case 10 reads unk18 through an uninitialized pointer and this version
-   is not behaviorally correct. The do/while(0) around the B_0014CAD0 stores is also needed.
-   Remaining: port/slot and &B_0014CAD0 land in different callee-saved registers, and 0x400 is
-   not kept in $s0 across the strcpy call. */
+/* Parked: 2 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 119 without; was 21). Case 6 uses a local McReq *r = &B_0014CAD0 and size = 0x400 set before strcpy, which also drops the old park's unreachable read through an uninitialized pointer. Remaining: hi(&B_0014CAD0) and hi(RO_0011AAB8) hoisted into swapped $s7/$fp. */
 #ifdef NONMATCHING
 typedef struct McStep {
     int arg;
@@ -60,14 +55,12 @@ extern void func_000CDD98(McMsg *);
 void mcManager(void)
 {
     McMsg *msg;
-    McMsg *r2;
     int info;
     for (;;) {
         McMsg *req;
         iosRecvMsg(B_0014DB10, &msg, 1);
         req = msg;
         switch (req->type) {
-            r2 = req; /* unreachable: keeps r2 live across the loop */
         case 1:
             msg->result = iosMcGetInfo(req->port, req->slot, &info);
             break;
@@ -86,19 +79,21 @@ void mcManager(void)
         case 6: {
             int port = req->port;
             int slot = req->slot;
+            McReq *r;
+            int size;
             McStep *s;
             if ((req->result = iosMcChDir(port, slot, RO_0011AA90)) != 0)
                 break;
-            strcpy(B_0014CAD0.name, RO_0011AAB8);
-            B_0014CAD0.port = port;
-            B_0014CAD0.slot = slot;
-            do {
-                B_0014CAD0.size = 0x400;
-                B_0014CAD0.unk28 = 0x400;
-                B_0014CAD0.unk30 = 0;
-            } while (0);
+            r = &B_0014CAD0;
+            size = 0x400;
+            r->port = port;
+            r->slot = slot;
+            strcpy(r->name, RO_0011AAB8);
+            r->unk28 = size;
+            r->size = size;
+            r->unk30 = 0;
             for (s = B_0014DB38; s->fn != 0; s++) {
-                if ((req->result = s->fn(&B_0014CAD0)) != 0)
+                if ((req->result = s->fn(r)) != 0)
                     goto done;
             }
             req->result = 0;
@@ -111,7 +106,7 @@ void mcManager(void)
             req->result = iosMcUnformat(req->port, req->slot);
             break;
         case 10:
-            msg->result = iosMcGetDir(req->port, req->slot, req->name, r2->unk18, req->unk1C, req->unk20, req->unk24);
+            msg->result = iosMcGetDir(req->port, req->slot, req->name, req->unk18, req->unk1C, req->unk20, req->unk24);
             break;
         case 11:
             func_000CDD98(req);
