@@ -1,12 +1,34 @@
-/* Parked: 6 diffs, same size (237 words, includes the func_00071AB8 tail). Fills a fog
-   collision work from a definition by kind: kinds 15-16 and 18-21 set the color flags and
-   copy the color bytes (float to unsigned byte) and two float triples, 17 copies two quads
-   and a half-scaled vector, 32 a half-scaled vector; all then set flag 0x800 unless the
-   format is full-fix. Case 17 copies each quad through a temp pinned to $2 or $3, as the
-   Original does. Remaining: the scheduling of the case-17 w+0x20 address and b+0x30 step
-   around the flag store and the VU scale setup. func_00071AF0 (its caller, 1 diff) matches once this function has a body
-   in the same file, so both can land together when this one matches. */
-#ifdef NONMATCHING
+/* func_00071738 and func_00071AF0, two functions of the MANAGER fog
+ * collision Source group (NewCreateFogColClass .. AddCollMan), in Original
+ * order. They share this file because func_00071AF0's strcmp test only gets
+ * the Original's bnez (not bnel) when its static callee func_00071738 is
+ * defined in the same file. Both are statics in the Original; AddCollMan (still
+ * parked) calls func_00071AF0 and joins this file once it matches. In
+ * func_00071738's case 17, w+0x20, b+0x10, the 0.5f
+ * scale and b+0x30 are fixed by one empty (non-volatile) asm taking all four
+ * as operands after the flag store; the store itself stays in a
+ * do { } while (0). */
+
+typedef struct FogColMan {
+    char pad0[0x90];
+    int flags;
+    char pad94[4];
+    char g98[4];
+    char g9C[4];
+    char gA0[4];
+} FogColMan;
+
+typedef struct {
+    int hash;
+    char pad4[0x14];
+    int flags;
+    char pad1C[0x44];
+} FsEntry;
+
+extern FogColMan B_00148A40;
+extern int DldSysUndefSymbol;
+extern char SH_FsEffectDEFAULT[];
+
 extern int IsFullFixFormat(int);
 
 static inline void scale4(void *out, void *in, float s)
@@ -110,19 +132,23 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
         *(int *)(w + 0x40) |= 0x80;
         scale4(w + 0x30, b + 0x30, 0.5f);
         break;
-    case 17:
-        if (*(int *)(w + 0x40) & 0x40)
+    case 17: { int f, nf; unsigned char *o; register s128 *q __asm__("$5"); float k;
+        f = *(int *)(w + 0x40);
+        if (f & 0x40)
             return 0;
-        do { *(int *)(w + 0x40) |= 0x40; } while (0);
-        {
-            register s128 *q __asm__("$5") = (s128 *)(b + 0x10);
-            __asm__("" : "+r"(q));
+        nf = f | 0x40;
+        o = w + 0x20;
+        
+        do { *(int *)(w + 0x40) = nf; } while (0);
+        q = (s128 *)(b + 0x10);
+        k = 0.5f;
+        b += 0x30;
+        __asm__("" : "+r"(o), "+r"(q), "+f"(k), "+r"(b));
             { register s128 x __asm__("$2") = q[0];
             *(s128 *)w = x; }
             { register s128 y __asm__("$3") = q[1];
             *(s128 *)(w + 0x10) = y; }
-        }
-        scale4(w + 0x20, b + 0x30, 0.5f);
+        scale4(o, b, k); }
         break;
     default:
         goto end;
@@ -133,4 +159,98 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
 end:
     return ret;
 }
-#endif
+
+extern char *strstr(const char *, const char *);
+extern int strcmp(const char *, const char *);
+extern int MakeStrHashValue(const char *);
+extern void isysAddGroupWithLinkParam(void *, void *, int, int);
+extern void _isysDeleteGroup(void *, void *, int);
+
+static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj, void *unused)
+{
+    FogColMan *man = &B_00148A40;
+    int ret = 0;
+
+    if (*(int *)(w + 0x40) == 0) {
+        char *s;
+        int name;
+        char *p;
+        int i;
+
+        if (func_00071738(w, a, b, pass) == 0)
+            goto end;
+        *(int *)(w + 0x40) |= 0x100;
+        name = *(int *)(a + 4);
+        *(int *)(w + 0x44) = name;
+        s = strstr((char *)name, "eff_");
+        p = 0;
+        *(int *)(w + 0x7C) = 0;
+        if (s != 0)
+            p = s + 4;
+        *(int *)(w + 0x78) = -1;
+        *(int *)(w + 0x80) = 1;
+        if (p != 0) {
+            char *d = (char *)DldSysUndefSymbol != SH_FsEffectDEFAULT ? SH_FsEffectDEFAULT : 0;
+            int n = *(int *)(d + 0xC);
+            FsEntry *list = *(FsEntry **)(d + 0x10);
+            FsEntry *e;
+
+            i = 0;
+            if (i < n) {
+                do {
+                    e = &list[i];
+                    if (e->hash == MakeStrHashValue(p)) {
+                        *(int *)(w + 0x78) = i;
+                        if (e->flags & 3)
+                            *(int *)(w + 0x7C) |= 2;
+                        break;
+                    }
+                    i++;
+                } while (i < n);
+            }
+        }
+        isysAddGroupWithLinkParam(obj, man->g9C, 0, 0);
+        _isysDeleteGroup(obj, man->g98, 0);
+        ret = 1;
+    } else if (*(int *)(w + 0x40) & 0x100) {
+        int flags;
+        int mask;
+        int nf;
+        float v[4] __attribute__((aligned(16)));
+        float f;
+
+        if (strcmp(*(char **)(w + 0x44), *(char **)(a + 4)) != 0)
+            goto end;
+        if (func_00071738(w, a, b, pass) == 0)
+            goto end;
+        flags = *(int *)(w + 0x40);
+        mask = (flags & 0xC) ? 0x1F0 : 0x1D0;
+        if ((flags & mask) == mask) {
+        f = *(float *)(w + 0x30);
+        if (f < *(float *)(w + 0x34))
+            f = *(float *)(w + 0x34);
+        if (f < *(float *)(w + 0x38))
+            f = *(float *)(w + 0x38);
+        v[0] = f;
+        v[1] = f;
+        v[2] = f;
+        __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
+                             "vmul.xyz vf7, vf7, vf7\n"
+                             "vaddy.x vf7, vf7, vf7y\n"
+                             "vaddz.x vf7, vf7, vf7z\n"
+                             "qmfc2.ni $2, vf7\n"
+                             "mtc1 $2, %0\n"
+                             : "=f"(f) : "r"(v) : "$2", "memory");
+        *(float *)(w + 0x48) = f;
+        nf = flags & ~mask;
+        *(int *)(w + 0x40) = nf;
+        if (!(nf & 0x800))
+            *(int *)(w + 0x40) = nf | 0x400;
+        isysAddGroupWithLinkParam(obj, man->gA0, 0, 0);
+        _isysDeleteGroup(obj, man->g9C, 0);
+        }
+        ret = 1;
+    }
+end:
+    return ret;
+}
