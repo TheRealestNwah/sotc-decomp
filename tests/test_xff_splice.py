@@ -586,3 +586,16 @@ def test_replace_data_twice_replaces_the_earlier_c_words():
         '    .reloc ., R_MIPS_32, "x"',
         "    /* 001008 00001008 7778797A */ .word x",
     ]
+
+
+def test_splice_cli_refuses_output_outside_build(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(xff_splice, "ROOT", tmp_path)
+    monkeypatch.setattr(xff_splice, "open_module", lambda m, iso_dir: m)
+    calls = []
+    monkeypatch.setattr(xff_splice, "splice", lambda *args: calls.append(args) or 3)
+    for bad in (tmp_path, tmp_path / "build", tmp_path / "asm", tmp_path.parent):
+        with pytest.raises(SystemExit):
+            xff_splice.main(["TEST", "a.o", "--out", str(bad)])
+    assert not calls
+    assert "--out must be a folder inside" in capsys.readouterr().err
+    assert xff_splice.main(["TEST", "a.o", "--out", str(tmp_path / "build" / "x")]) == 0

@@ -848,6 +848,9 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(str(e))
     module = args.module.upper()
     out = args.out or ROOT / f"build/xff/{module}/spliced"
+    # The output folder is deleted before it is rewritten, so keep it under build/.
+    if (ROOT / "build").resolve() not in out.resolve().parents:
+        parser.error(f"--out must be a folder inside {ROOT / 'build'}, not {out}")
     try:
         count = splice(
             module, args.objects, ROOT / f"asm/xff/{module}", out, open_module(module, ROOT / "iso")
