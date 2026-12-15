@@ -1,13 +1,16 @@
-/* Parked attempt: 24 differing words, try_compilers -O2 -G0 -fno-strict-aliasing (192 without).
+/* Parked attempt: 13 differing words, try_compilers -O2 -G0 -fno-strict-aliasing (192 without).
  * schedAdpcmFunc (set by adpcmMgrInit): under B_0014F8B8, steps the three ADPCM stream
  * slots in B_0014E898 (play, pause, mode change, close, buffer queues), then runs
  * Sg2ExStAdpcmTickProc on each active slot.
  * The flags word at 0x3C is unsigned int bitfields in an 8-byte aligned struct (ld/sd
  * 0x38 like the Original), and the mask operations are bitfield stores and tests
  * (146 -> 45). The final tick loop is a for loop over n < 3, which gcc turns into the
- * Original's countdown (45 -> 24).
- * Left: register allocation and spill placement around i, mode and the mode bits, which
- * live on the stack because all callee-saved registers are in use.
+ * Original's countdown (45 -> 24). WaitSema, SignalSema and Sg2ExStAdpcmPlay return int;
+ * the dead return value in $v0 moves the following lui and ld into $v1 as in the
+ * Original (24 -> 13).
+ * Left: the loop setup builds B in $v0 and copies it to $s2 (likely a loop
+ * strength-reduction giv the C doesn't reproduce), and the order of the mode-bits stack
+ * reload and the mask constant in the mode-change store.
  */
 #ifdef NONMATCHING
 typedef struct AdpcmBuf {
@@ -65,8 +68,8 @@ extern void *DldSysUndefSymbol;
 extern AdpcmFile SH_AdpcmFileDEFAULT;
 extern char RO_0011B1F0[];
 extern int getSoundMode(void);
-extern void WaitSema(int);
-extern void SignalSema(int);
+extern int WaitSema(int);
+extern int SignalSema(int);
 extern void (*adpcmScriptTickProc)(int);
 extern AdpcmSlot B_0014E898[3];
 extern int B_0014F8B8;
@@ -75,7 +78,7 @@ extern int D_00139BE0;
 extern int D_00139BE4;
 extern int D_00139BE8;
 extern void Sg2ExStAdpcmSetOutputMode(void *, int);
-extern void Sg2ExStAdpcmPlay(void *);
+extern int Sg2ExStAdpcmPlay(void *);
 extern void Sg2ExStAdpcmPause(void *);
 extern void Sg2ExStAdpcmCont(void *);
 extern void Sg2ExStAdpcmClose(void *);

@@ -1,4 +1,4 @@
-/* Parked attempt: 181 differing words, try_compilers -O2 -G0.
+/* Parked attempt: 157 differing words, try_compilers -O2 -G0.
  * Under the interrupt lock, scans the type's slot range (0: 0-23, 1: 24-47, 2: all)
  * for slots with alloc == kind, picks the one with the smallest serial below
  * B_000DE360 (unsigned), and resets it with the Sg2SlotInit values.
@@ -7,6 +7,9 @@
  * short volPhase[2] at 0x74. Sub-structs off a 16-byte boundary give the Original's
  * B+0x10/B+0x14 address pairs. The reset's statement order comes from a greedy move
  * search that keeps field and local dependencies. (194 -> 181)
+ * ret and enabled are plain ints (gcc spills them to 0(sp)/4(sp) itself), which
+ * matches the whole head; the reset keeps the greedy-search order (the Init-order
+ * reset scores worse here, since this Original rematerializes D_000414A0 three times). (181 -> 157)
  * Left: register allocation and some store scheduling in the reset.
  */
 #ifdef NONMATCHING
@@ -80,9 +83,8 @@ extern int DIntr(void);
 extern int EIntr(void);
 
 int Sg2SlotSearchTypeOlder(int type, int kind) {
-    volatile int ret;
-    volatile int enabled;
-    volatile int *retp;
+    int ret;
+    int enabled;
     int lo;
     int hi;
     int i;
@@ -103,19 +105,18 @@ int Sg2SlotSearchTypeOlder(int type, int kind) {
         break;
     }
     enabled = DIntr();
-    retp = &ret;
     best = B_000DE360;
     ret = -1;
     for (i = lo; i < hi; i++) {
         if (B_000DE370[i].alloc == kind) {
             unsigned int v = B_000DE370[i].serial;
             if (v < best) {
-                *((volatile int *)(&ret)) = i;
+                ret = i;
                 best = v;
             }
         }
     }
-    i = *retp;
+    i = ret;
     if (i >= 0) {
         B_000DE370[i].flags = 0;
         B_000DE370[i].alloc = B_000DE370[i].serial = 0;
@@ -151,6 +152,6 @@ int Sg2SlotSearchTypeOlder(int type, int kind) {
     if (enabled) {
         EIntr();
     }
-    return *retp;
+    return ret;
 }
 #endif
