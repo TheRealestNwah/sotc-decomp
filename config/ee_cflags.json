@@ -186,6 +186,7 @@
   "src/xff/MANAGER/motrootdyn_startxzfit_common.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclmanBuildMatPacket.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/screenBlur.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetFileUnloadCallBack.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetmgr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
