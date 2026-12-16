@@ -97,9 +97,9 @@ extern void Sg2SlotSetVol(int s, int v);
 extern int Sg2SlotSetSsa(int s, int ssa);
 extern void Sg2SlotSetKeyOnBit(int hi, int bit);
 
-#ifdef NONMATCHING
-/* Parked: 7 words differ (the B_000C5C18[c->mod] address: the Original loads the
-   table base into $a0 before the index and keeps the offset in $a1) */
+/* Velocity-table lookup: the table base is pinned to $a0 and kept away from CSE by an
+   empty asm before the branch, so the else arm recomputes offset + base (in the bnel
+   delay slot) as the Original does; the "+m" asm puts the velo load first. */
 static void func_00023DD0(void)
 {
     unsigned char *ev = B_000C5C0C;
@@ -220,11 +220,21 @@ static void func_00023DD0(void)
         Sg2SlotSetBaseVol(slot, ul / 0x1F417F);
         Sg2SlotSetSeMasVol(slot, vab_get_semastervol(B_000C5C10->vab));
         {
-            register int mi __asm__("$5") = c->mod;
-            if (B_000C5C18[mi].useVelTbl == 0)
+            register SmfpState *tb __asm__("$4");
+            register int mi __asm__("$5");
+            int x;
+            tb = B_000C5C18;
+            mi = c->mod;
+            x = tb[mi].useVelTbl;
+            __asm__("" : "+r"(tb));
+            if (x == 0)
                 lv = c->velo;
-            else
-                lv = B_000C5C18[mi].velTbl[c->velo];
+            else {
+                SmfpState *e = (SmfpState *)(mi * 0x9B0 + (int)tb);
+                __asm__("" : : "r"(tb));
+                __asm__("" : "+m"(e->velTbl));
+                lv = e->velTbl[c->velo];
+            }
         }
         Sg2SlotSetVol(slot, lv);
         { unsigned int ssa = *(unsigned short *)(sp + 4); lv = (ssa << B_000C5C10->ssaShift) + B_000C5C10->ssaBase; }
@@ -234,4 +244,3 @@ static void func_00023DD0(void)
     }
     Sg2SlotVabKeyOff(B_000C5C10->vab, ev[3], ev[1]);
 }
-#endif
