@@ -1,10 +1,10 @@
-/* Parked: 18 differing words, same size (147 words). Two slerps: the current rotation toward
-   identity by c = 1/15 clamped, then toward the target by ratio. dot4 is func_001010F8's form
-   (qmfc2/mtc1 inside the asm, $2 clobber); the first half is func_00110DD8's slerp, the second
-   a slerpTo whose temp goes through a pointer for dot4/lerpNorm but &c for the negate, which
-   gives the Original's hoisted and in-loop address copies. Remaining: register numbering only
-   (global-alloc priority: the first half's tmp outranks dst and r here; the Original has
-   dst > r > tmp), so tmp/r/the negate copy/dst land in a1/t1/a3/a2 instead of a3/a2/t1/a1. */
+/* Two slerps: the current rotation toward identity by c = 1/15 clamped, then toward the target
+   by ratio. dot4 is func_001010F8's form (qmfc2/mtc1 inside the asm, $2 clobber); lerpNorm is
+   two asm statements (lerp into out, then normalize out), so out is referenced twice. The first
+   half negates through a one-pointer helper with a float -1 (sharing the constant with the
+   second half's scale4); the second half is a slerpTo whose temp goes through a pointer for
+   dot4/lerpNorm but &c for the negate, and whose dst is a local copy of the parameter made
+   after that pointer, which gives the Original's register numbering and copy order. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -27,16 +27,6 @@ static inline float dot4(Vec4 *a, Vec4 *b)
     return r;
 }
 
-static inline void negate4(Vec4 *v)
-{
-    int m = 0xBF800000;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(m) : "memory");
-}
-
 static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
     __asm__ __volatile__("mfc1 $8, %3\n"
@@ -47,7 +37,8 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
                          "vmul.xyzw vf15, vf14, vf14\n"
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
@@ -56,7 +47,7 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vwaitq\n"
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+                         : : "r"(out) : "memory");
 }
 
 static inline void quatMul(Vec4 *out, Vec4 *b)
@@ -77,7 +68,6 @@ static inline void quatMul(Vec4 *out, Vec4 *b)
                          : : "r"(out), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING
 static inline void scale4(void *out, void *in, float s)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -87,19 +77,29 @@ static inline void scale4(void *out, void *in, float s)
                          : : "r"(out), "r"(in), "r"(s) : "memory");
 }
 
+static inline void negf(Vec4 *v, float s)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "qmtc2.ni %1, vf6\n"
+                         "vmulx.xyzw vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(v), "r"(s) : "memory");
+}
+
 static inline void slerp(Vec4 *b, Vec4 *out, Vec4 *a, float t)
 {
     float d;
     *(volatile float *)&d = dot4(a, b);
     if (*(volatile int *)&d < 0)
-        scale4(b, b, -1.0f);
+        negf(b, -1.0f);
     lerpNorm(out, a, b, t);
 }
 
-static inline void slerpTo(Vec4 *dst, Vec4 *q, float t)
+static inline void slerpTo(Vec4 *dst0, Vec4 *q, float t)
 {
     Vec4 c;
     Vec4 *p = &c;
+    Vec4 *dst = dst0;
     float dv;
     p->q = dst->q;
     *(volatile float *)&dv = dot4(q, p);
@@ -128,4 +128,3 @@ void calcMoveQuaternion(Vec4 *out, Vec4 *cur, Vec4 *tgt, float rate)
         } while (dot4(cur, &v) < 0.9993908f);
     }
 }
-#endif
