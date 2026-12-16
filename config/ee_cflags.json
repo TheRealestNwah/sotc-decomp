@@ -47,6 +47,7 @@
   "src/xff/GAMECORE/func_000FA1D0.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_000FA2D8.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00101B58.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_00111218.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_001289B8.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/gameutil.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/getFallenLeafSize.c": ["-fno-strict-aliasing"],
