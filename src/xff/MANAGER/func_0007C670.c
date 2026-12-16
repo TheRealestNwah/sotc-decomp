@@ -1,10 +1,4 @@
-/* Parked attempt: 2 differing words (292/292). Remaining: in case 0x18 the
- * Original computes the vecSub temp (sp+0x10) before w+0xE0, ours after. The
- * first vecSub there is written out with its destination pinned to $3, the
- * register the Original uses. The helpers are inline copies of
- * globalLightCalcLightNum and CalcColorParam{Distant,Ambient}Light. Needs
- * -fno-strict-aliasing for the store order (gamelight.c matches with it too). */
-#ifdef NONMATCHING
+/* Global light setup by type. In the spot-light case the vecSub temp is computed before w+0xE0 (an empty asm between them), and a second empty asm after vecSub(v, v, t) keeps the 0x134 store ahead of the 0x118 store. */
 typedef int s128 __attribute__((mode(TI)));
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -163,16 +157,9 @@ static inline void setSpotLight(char *w, char *src)
     v[1] = m;
     v[2] = m;
     r = vecLengthSq(v);
-    {
-        register float *d asm("$3") = t;
-
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vsub.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(d), "r"(p), "r"((float *)(w + 0xE0)) : "memory");
-    }
+{ float *d = t; float *e; __asm__ __volatile__(""); e = (float*)(w+0xE0); vecSub(d, p, e); }
     vecSub(v, v, t);
+    __asm__ __volatile__("");
     len = fsqrt(vecLengthSq(p));
     *(float *)(w + 0x134) = len;
     *(float *)(w + 0x118) = r;
@@ -189,7 +176,7 @@ static inline void setAmbientLight(char *w, int type, char *src)
     CalcColorParamAmbientLight(w);
 }
 
-int func_0007C670(GlobalLightWork *w, GlobalLightDef *def, char *src)
+static int func_0007C670(GlobalLightWork *w, GlobalLightDef *def, char *src)
 {
     char *s;
     char *light;
@@ -234,4 +221,3 @@ int func_0007C670(GlobalLightWork *w, GlobalLightDef *def, char *src)
 end:
     return ret;
 }
-#endif

@@ -1,9 +1,4 @@
-/* Parked at 2 diffs (was 4). Pinning rotatePoint's point to $a0 and out to
-   $a1 gives the rotation input copy the Original's address and data registers.
-   Remaining: the Original sets $a1 = &v before the copy and $a0 = &tmp after
-   it; ours sets them the other way round. Reusing the dead `target` variable
-   for the quaternion pointer keeps it in $s2 like the Original. */
-#ifdef NONMATCHING
+/* rotatePoint's two VU0 loads are one asm, the pins are declared po ($5) then pp ($4), and po is a "+r" operand so $a1 isn't reused for &v in the following subXYZ. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
@@ -27,11 +22,9 @@ extern void charrootdyn_getCompleteFittingYQFromYDir(Vec4 *, void *, Vec4 *);
 
 static inline void rotatePoint(void *point, void *quaternion, void *out)
 {
-    register void *pp __asm__("$4") = point;
     register void *po __asm__("$5") = out;
-    __asm__ __volatile__("lqc2 vf08, 0x0(%0)
-" : : "r"(pp));
-    __asm__ __volatile__(""
+    register void *pp __asm__("$4") = point;
+    __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf00, vf00w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf00\n"
@@ -61,7 +54,7 @@ static inline void rotatePoint(void *point, void *quaternion, void *out)
                          "vmaddaz.xyzw ACC, vf16, vf08z\n"
                          "vmaddw.xyzw vf10, vf00, vf08w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(po), "r"(point), "r"(quaternion) : "memory");
+                         : "+r"(po) : "r"(pp), "r"(quaternion) : "memory");
 }
 
 static inline void subXZ(void *out, void *a, void *b)
@@ -163,4 +156,3 @@ static void func_00069300(void *id, Vec4 *target, void *keep)
     target = *(Vec4 **)(cls + 0x13C);
     fitInline(id, target, &pt, keep);
 }
-#endif
