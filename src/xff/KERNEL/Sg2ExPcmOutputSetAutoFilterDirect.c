@@ -28,10 +28,11 @@ static inline void filterReset(Filter *f)
     g->d = 0;
 }
 
-#ifdef NONMATCHING
 /*
- * Parked: 1 word differs. The original computes the filter pointer as
- * `addu $a1, $s1, $a0` (base first); this emits `addu $a1, $a0, $s1`. A 25-minute permuter run found nothing better.
+ * The empty "+r" asm on base after DIntr makes CSE forget that base is a symbol
+ * constant, so base + foff keeps base first like the Original; the filter.a store is
+ * then written offset-first. Its unused input t = ch * 3 (the first step of the multiply) delays the
+ * asm by one tick so it doesn't push the -1 constant down in sched2.
  */
 void Sg2ExPcmOutputSetAutoFilterDirect(int ch, int arg1, int arg2, float f0, float f1)
 {
@@ -39,10 +40,11 @@ void Sg2ExPcmOutputSetAutoFilterDirect(int ch, int arg1, int arg2, float f0, flo
     int intr = DIntr();
 
     {
-        int off = ch * sizeof(PcmOutput);
-        register int foff __asm__("$4") = off + 0x30;
-        register Filter *fp __asm__("$5") = (Filter *)((char *)base + foff);
-        ((PcmOutput *)((char *)base + off))->filter.a = 0;
+        int t = ch * 3; int off; register int foff __asm__("$4"); register Filter *fp __asm__("$5");
+        __asm__("" : "+r"(base) : "r"(t)); off = ch * sizeof(PcmOutput);
+        foff = off + 0x30;
+        fp = (Filter *)((char *)base + foff);
+        ((PcmOutput *)(off + (int)base))->filter.a = 0;
         filterReset(fp);
     }
     if (intr) {
@@ -50,4 +52,3 @@ void Sg2ExPcmOutputSetAutoFilterDirect(int ch, int arg1, int arg2, float f0, flo
     }
     func_0002E728(base, ch, arg1, arg2 != -1000 ? arg2 : 0, f0, f1);
 }
-#endif
