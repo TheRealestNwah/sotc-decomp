@@ -1,10 +1,14 @@
-/* The call takes pos, region and arg directly, and an empty asm after the distanceSquare call keeps the Original's order. */
+/* Camera region selection and the debug display of the object-animation region group. */
+/* The get_apply_camera_region call takes pos, region and arg directly, and an empty asm after the distanceSquare call keeps the Original order. */
 typedef int s128 __attribute__((mode(TI)));
 extern char *GetLayoutClass(int);
 extern int is_clear_camera_region_condition(float *pos, void *region, void *arg, void *camera,
                                             int boss);
 extern void *func_000E8F50(int type, unsigned long key);
+extern void disp_camera_region(void *, float, int, int);
 extern void *B_0015E350[];
+extern int D_00139F4C;
+extern int D_00139F50;
 
 static inline float distanceSquare(float *a, float *b)
 {
@@ -66,4 +70,54 @@ void *get_apply_camera_region(int layoutId, int type, unsigned long key, void *a
         }
     }
     return best;
+}
+
+void disp_object_animation_camera_region_group(int mode, int arg)
+{
+    int i;
+    int j;
+    int flag;
+    float alpha;
+
+    for (i = 0; i < 2; i++) {
+        if (i != 0 && mode != 1)
+            continue;
+        flag = 1;
+        alpha = 1.0f;
+        if (i == 1) {
+            alpha = 0.2f;
+            flag = 0;
+        }
+        for (j = 0; j < 50; j++) {
+            if (B_0015E350[j])
+                disp_camera_region(B_0015E350[j], alpha, flag, arg);
+        }
+    }
+}
+
+int get_max_object_animation_camera_region(void)
+{
+    return 50;
+}
+
+int get_cur_total_object_animation_camera_region(void)
+{
+    int i;
+    int n = 0;
+    for (i = 0; i < 50; i++) {
+        if (B_0015E350[i] != 0) {
+            n++;
+        }
+    }
+    return n;
+}
+
+int *get_col_attr_cam_region_select_flag(void)
+{
+    return &D_00139F4C;
+}
+
+int *get_col_attr_cam_region_select_index(void)
+{
+    return &D_00139F50;
 }

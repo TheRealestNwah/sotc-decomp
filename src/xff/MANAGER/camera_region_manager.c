@@ -7,8 +7,6 @@ typedef struct {
 } CameraRegion;
 
 extern CameraRegion *B_0015E350[50];
-extern int D_00139F4C;
-extern int D_00139F50;
 extern int rootPtn;
 extern void *memset(void *, int, unsigned int);
 extern void doit_camera_region(CameraRegion *, void *, float);
@@ -56,31 +54,4 @@ int delete_object_animation_camera_region(void *obj)
         }
     }
     return 0;
-}
-
-int get_max_object_animation_camera_region(void)
-{
-    return 50;
-}
-
-int get_cur_total_object_animation_camera_region(void)
-{
-    int i;
-    int n = 0;
-    for (i = 0; i < 50; i++) {
-        if (B_0015E350[i] != 0) {
-            n++;
-        }
-    }
-    return n;
-}
-
-int *get_col_attr_cam_region_select_flag(void)
-{
-    return &D_00139F4C;
-}
-
-int *get_col_attr_cam_region_select_index(void)
-{
-    return &D_00139F50;
 }
