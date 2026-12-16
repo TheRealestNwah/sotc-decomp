@@ -1,24 +1,22 @@
 extern int strlen(const char *s);
 
-#ifdef NONMATCHING
-
-/* Parked: 6 differing words, try_compilers -O2 -G0 (59 before).
-   The kanji pair reads each source byte through an int temp into signed char k[2]
-   (the Original's lb and copy), keeps an unsigned char copy c of the lead byte, and
-   adjusts the bytes with plain if/else in each arm of the trail < 0x9F branch;
-   writing the trail test as >= 0x7F gives movn instead of movz.
-   Left: c lands in $a2 where the Original uses $a0 (0x48-0x8C). */
+/* The kanji pair reads each source byte through one shared int temp into signed char
+   k[2] (the Original's lb and copy), keeps an unsigned char copy c of the lead byte, and
+   adjusts the bytes with plain if/else in each arm of the trail < 0x9F branch; writing
+   the trail test as >= 0x7F gives movn instead of movz. A block-local temp per byte
+   would inherit k[1]'s $a0 preference and push c into $a2. */
 int iosConvertStringSJIStoEUC(unsigned char *dst, char *src)
 {
     int len = strlen(src);
     int i;
     char k[2];
+    int t;
 
     k[1] = 0;
     for (i = 0; i < len; dst++) {
         unsigned char c;
 
-        { int t = *src++; k[0] = t; }
+        t = *src++; k[0] = t;
         c = k[0];
         i++;
         if (c < 0x80) {
@@ -27,7 +25,7 @@ int iosConvertStringSJIStoEUC(unsigned char *dst, char *src)
             *dst++ = 0x8E;
             *dst = c;
         } else {
-            { int t = *src++; k[1] = t; }
+            t = *src++; k[1] = t;
             i++;
             k[0] = c << 1;
             if ((unsigned char)k[1] < 0x9F) {
@@ -44,4 +42,3 @@ int iosConvertStringSJIStoEUC(unsigned char *dst, char *src)
     *dst = 0;
     return len >> 1;
 }
-#endif
