@@ -1,14 +1,8 @@
-/* Parked attempt: 6 differing words, try_compilers -O2 -G0 (151 before).
- * The mouse polling thread. Same recipe as the keyboard thread func_0001ED70: msInfo
+/* The mouse polling thread. Same recipe as the keyboard thread func_0001ED70: msInfo
  * and msCall return early (so CSE doesn't share one address register across them),
- * and the inner event loop leaves with goto rather than break, which keeps its test
- * at the top like the Original. The outer top:/while (msInfo(info) != 0) {} form stays
- * (the for (;;)/continue form scores 144 here).
- * Left: the store order of the MouseEvent initializer; the Original stores b[0..3]
- * before port and pad. Field-by-field stores score 130, and a {0, 0, {...}} initializer
- * followed by e.port = i scores 26.
+ * and the inner event loop leaves with goto rather than break.
+ * The event is filled field by field (b[] first) and copied for the by-value call.
  */
-#ifdef NONMATCHING
 extern int B_000C4A60;
 extern char B_000C4A00[];
 extern int B_000C4A40;
@@ -71,8 +65,22 @@ static void func_0001F070(void)
             msSync();
             if (ev[0] == 0) goto next;
             if (D_00040FC8) {
-                MouseEvent e = {i, 0, {ev[1], ev[2], ev[3], ev[4]}};
-                D_00040FC8(e);
+                MouseEvent t;
+                MouseEvent e;
+                int b0;
+
+                b0 = ev[1];
+                /* Not a barrier (it has an output): makes the port and pad stores wait
+                 * for the first load, so sched1 keeps them after the b[] stores. */
+                asm("" : "=m"(t.port) : "m"(e.port), "m"(e.pad), "r"(b0));
+                e.b[0] = b0;
+                e.b[1] = ev[2];
+                e.b[2] = ev[3];
+                e.b[3] = ev[4];
+                e.port = i;
+                e.pad = 0;
+                t = e;
+                D_00040FC8(t);
             }
         }
 next:;
@@ -80,4 +88,3 @@ next:;
     waitVscheduler();
     }
 }
-#endif
