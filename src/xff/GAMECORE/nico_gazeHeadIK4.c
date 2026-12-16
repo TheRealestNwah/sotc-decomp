@@ -1,12 +1,18 @@
-/* Parked: 37 differing words, same size (1571 words). Head gaze IK: checks every node of
-   the chain, builds the gaze target rotation per mode, walks the node chain limiting each
-   joint (adjustQuaternionYXZForLimit2) and slerps toward the result with the interpolation
-   ratio and frame time. The slerp sites are open-coded blocks with named-local copies of
-   out/a/t; the f70 decay, clamp and slerp are two sequential ifs. The $s2/$s4/$s5 split of
-   the vF0 pointer, &u.m and &g->q10 follows global-alloc reference counts (matInverse1,
-   quatMulIn, normXYZ1). Remaining: the info/lim reload rotation and gcGlobalVar addiu at
-   0x1008, the qmfc2 result at 0x10CC, copy order at slerp site 1, the gcGlobalVar/out
-   registers at slerp site 2 (0x130C-0x13B4), and reload rotations at 0x14C0-0x1604. */
+/* Parked: 28 differing words, same size (1571 words), -O2 -G0 (29 with -fno-strict-aliasing).
+   Head gaze IK: checks every node of the chain, builds the gaze target rotation per mode,
+   walks the node chain limiting each joint (adjustQuaternionYXZForLimit2) and slerps toward
+   the result with the interpolation ratio and frame time. The $s2/$s4/$s5 split of the vF0
+   pointer, &u.m and &g->q10 follows global-alloc reference counts (matInverse1, quatMulIn,
+   normXYZ1). gcGlobalVar is read through a block-local `char *G` at each of the two dt sites
+   (getRatioFromInterp, the identity slerp): a function-wide G is spilled and rematerialised
+   by reload into one register (lui a0/addiu a0,a0), while per-site Gs are ordinary pseudos
+   (lui a0/addiu v0,a0 like the Original). The cos test reads its dot product through an int
+   pseudo (dot4i, qmfc2 to a GPR then mtc1), not a float "=r" output: that output needed a
+   reload, which advanced reload's spill-register rotation (v0/v1/a0) one step and shifted
+   every later reload of info/lim/allOk. Remaining: slerp site 1 copy order (daddu a2,s1
+   before a1,s4) and its sign-test lw/mfc1 in v1/v0 instead of v0/v1; slerp site 2's
+   lui/addiu order and out in a0 instead of v1 (0x1304-0x13B4); and the allOk/lim/dot4
+   reloads at 0x14C0-0x1604, one rotation step ahead of the Original. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
@@ -308,6 +314,22 @@ static inline float dot4(void *a, void *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(r) : "r"(a), "r"(b));
+    return r;
+}
+
+static inline float dot4i(void *a, void *b)
+{
+    float r;
+    int ri;
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+                         "lqc2 vf15, 0x0(%2)\n"
+                         "vmul.xyzw vf15, vf14, vf15\n"
+                         "vaddy.x vf15, vf15, vf15y\n"
+                         "vaddz.x vf15, vf15, vf15z\n"
+                         "vaddw.x vf15, vf15, vf15w\n"
+                         "qmfc2.ni %0, vf15\n"
+                         : "=r"(ri) : "r"(a), "r"(b));
+    __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
     return r;
 }
 
@@ -912,7 +934,6 @@ void nico_gazeHeadIK4(GazeIK *w)
     }
 
     if (flag != 0 && g->f70 == 0.0f) {
-        char *G = gcGlobalVar;
         float rate;
         float c;
         float d;
@@ -927,13 +948,13 @@ void nico_gazeHeadIK4(GazeIK *w)
         adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * g->s34, lim[4] * D2R * g->s34, lim[1] * D2R * g->s38, lim[2] * D2R * g->s3C);
         quatMul(q20, q50, q30);
         normalize4(q20);
-        rate = getRatioFromInterp(info[0], *(float *)(G + 0x190));
+        { char *G = gcGlobalVar; rate = getRatioFromInterp(info[0], *(float *)(G + 0x190)); }
         c = iosGetCosf(info[2] * D2R);
         DivQuaternion(vF0, q20, &g->q10);
         normalize4(vF0);
         ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)(vF0, adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f), vF0);
         normalize4(vF0);
-        d = dot4(&IdentityQuaternion, vF0);
+        d = dot4i(&IdentityQuaternion, vF0);
         if (d < c || g->moving != 0) {
             calcMoveQuaternion(&u.m.r[0], &IdentityQuaternion, &g->q20, info[0]);
             normalize4(&u.m.r[0]);
@@ -957,7 +978,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         { void *o_ = &g->q20; void *a_ = vF0; void *m_ = &u.m.r[0]; union { float f; int i; } d_;
         Q(&u.m.r[0]) = Q(&g->q20); d_.f = dot4m(a_, &u.m.r[0]); if (d_.i < 0) negate4(&u.m.r[0]); lerpNorm(o_, a_, m_, rate); }
         normalize4(&g->q20);
-        slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b);
+        { char *G = gcGlobalVar; slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b); }
         quatMulIn(&g->q10, &u.m.r[0]);
         normalize4(&g->q10);
         DivQuaternion(&g->q80, &g->q10, q50);
