@@ -1,13 +1,7 @@
-/* Parked: 6 of 1526 words differ.
- * Per-frame update of a boss AI's script data: refreshes perception and
+/* Per-frame update of a boss AI's script data: refreshes perception and
  * movement controllers, resolves the current and pending script entries
  * through their dld handles, applies the entry's movement parameters per
- * controller type and runs its base functions.
- * Remaining: the prologue (the Original computes the aligned work pointer
- * in $v0/$v1, where ours adds into $s3)
- * and the register of the resolved entry in the ORIENT_FINISH loop
- * ($a0 against our $v1). */
-#ifdef NONMATCHING
+ * controller type and runs its base functions. */
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
 extern char *SCRConditionDef_ORIENT_FINISH;
@@ -54,6 +48,21 @@ static inline char *dldResolveReload(unsigned int *h)
     if (t != 0 && t != DldSysUndefSymbol)
         return (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3];
     return 0;
+}
+static inline char *dldResolveS(unsigned int *h)
+{
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    char *t;
+    if (off != 0)
+        t = *(char **)((char *)h - off);
+    else
+        t = 0;
+    if (t != 0 && t != (char *)DldSysUndefSymbol)
+        t = *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * (*(int **)(t + 8))[3];
+    else
+        t = 0;
+    return t;
 }
 #define RR(h) dldResolveReload((unsigned int *)(h))
 
@@ -148,7 +157,7 @@ extern void bgmScriptBossTickProc(void *);
 void updateScriptDataSystem(void *obj)
 {
     int bossLink = 0;
-    register char *w asm("$19");
+    char *w;
     int found;
     char *gaze;
     char *perc;
@@ -156,14 +165,7 @@ void updateScriptDataSystem(void *obj)
     char *s;
     int obj0;
 
-    {
-        char *t = (char *)((GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
-        __asm__("" : "+r"(t));
-        do {
-            w = t;
-        } while (0);
-        __asm__("" :: "r"(w));
-    }
+    w = (char *)((GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
     I(w, 0x4094) = 0;
     found = 0;
     obj0 = SCRGetFirstObj(gcGlobalVar + 0x2B0);
@@ -271,7 +273,7 @@ void updateScriptDataSystem(void *obj)
     }
     if (I(w, 0x40B0) != 0 && bossLink == 0 && P(w, 0x409C) != 0 && R(P(w, 0x409C) + 4) != 0) {
         char *c;
-        for (c = R(P(w, 0x409C) + 4); SCRConditionDef_ORIENT_FINISH != R(c); c += 0xC) {
+        for (c = R(P(w, 0x409C) + 4); SCRConditionDef_ORIENT_FINISH != dldResolveS((unsigned int *)c); c += 0xC) {
             if (F(c, 8) <= F(w, 0x40A8) && execCondition(obj, c) != 0) {
                 P(w, 0x40A0) = R(c + 4);
                 found = 1;
@@ -495,4 +497,3 @@ void updateScriptDataSystem(void *obj)
         bgmScriptBossTickProc(obj);
     I(w, 0x4198) = 0;
 }
-#endif
