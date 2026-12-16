@@ -1,3 +1,4 @@
+/* getOutSide hands &v to its asm through a $3 "+r" operand (this gives bc1tl), the byte and float stores go in offset order with 0x54 last, and empty asms order the 0x44 store, ret = 1 and the 0x48 store. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -29,17 +30,20 @@ static inline float getOutSide(char *p)
     v.f[0] = m;
     v.f[1] = m;
     v.f[2] = m;
+    {
+    register Vec4 *pv asm("$3") = &v;
+    __asm__ __volatile__ ("" : "+r"(pv));
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
-                         : "=r"(r) : "r"(&v));
+                         : "=r"(r) : "r"(pv));
+    }
     return r;
 }
 
 /* Parked: 16 diffs (was 82). gluGetLookAtPosition takes (Vec4 *, float), the {10,10,10,1} initializer is block-scope inside the if, scale4 and getOutSideVectorXYZSquare are static inline helpers, 0x54 and 0x60 are float stores, and the fields are stored in the Original order. Left: the first max compare gets bc1f instead of bc1tl, and the ret = 1 / 0x44 store order. */
-#ifdef NONMATCHING
 int NewCreateFogColClass(char *obj, int flags, int arg)
 {
     char *fog = 0;
@@ -69,22 +73,24 @@ int NewCreateFogColClass(char *obj, int flags, int arg)
         *(unsigned char *)(fog + 0x4E) = 255;
         *(unsigned char *)(fog + 0x4F) = 0;
         *(unsigned char *)(fog + 0x50) = 0;
-        *(float *)(fog + 0x58) = 35.0f;
-        *(float *)(fog + 0x5C) = 65000.0f;
-        *(float *)(fog + 0x60) = 0.0f;
         *(unsigned char *)(fog + 0x51) = 0;
         *(unsigned char *)(fog + 0x52) = 0;
         *(unsigned char *)(fog + 0x53) = 255;
+        *(float *)(fog + 0x58) = 35.0f;
+        *(float *)(fog + 0x5C) = 65000.0f;
+        *(float *)(fog + 0x60) = 0.0f;
         *(float *)(fog + 0x64) = 255.0f;
         *(float *)(fog + 0x68) = 62.0f;
         *(float *)(fog + 0x6C) = 0.5f;
         *(float *)(fog + 0x54) = 0.0f;
-        *(float *)(fog + 0x48) = getOutSide(fog);
+        {
+        float o = getOutSide(fog);
         *(int *)(fog + 0x44) = arg;
+        __asm__ __volatile__("");
         ret = 1;
+        __asm__ __volatile__("");
+        *(float *)(fog + 0x48) = o;
+        }
     }
     return ret;
 }
-#else
-extern int NewCreateFogColClass(char *obj, int flags, int arg);
-#endif

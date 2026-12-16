@@ -1,7 +1,4 @@
-/* Parked attempt: 5 diffs. The Original sets s2 = &func_000DDA00 in the
- * prologue and tests cbMode in v1; this version computes it in v1 and copies
- * it to s2 in the beqz delay slot (cbMode in a0). */
-#ifdef NONMATCHING
+/* The callback defaults to func_000DDA00 and a switch on cbMode replaces it; __builtin_expect(cbMode, 0) gives the Original's branch layout. */
 extern int *DldSysUndefSymbol;
 static void func_000DD938(void);
 static void func_000DDA00(void);
@@ -62,19 +59,11 @@ static inline char *sepReq(void *f1, void *f2, void *f3, void *f4, int u, Se3D *
     return sndSepReq(f1, f2, f3, id, f4, 0, 0);
 }
 
-static inline void *selCb(Se3D *se, void *cb)
-{
-    if (se->f.cbMode == 0)
-        return cb;
-    if (se->f.cbMode == 1)
-        return func_000DDC08;
-    return func_000DDB08;
-}
-
 char *sePlay3D(Se3D *se, int a, int b, int c)
 {
-    void *cb = selCb(se, func_000DDA00);
+    void *cb = func_000DDA00;
     char *ret;
+    switch (__builtin_expect(se->f.cbMode, 0)) { case 0: break; case 1: cb = func_000DDC08; break; default: cb = func_000DDB08; }
 
     B_001502E0 = a;
     B_001502E4 = b;
@@ -111,7 +100,3 @@ char *sePlay3D(Se3D *se, int a, int b, int c)
         D_00139E6C(ret);
     return ret;
 }
-#else
-typedef struct Se3D Se3D;
-extern char *sePlay3D(Se3D *se, int a, int b, int c);
-#endif
