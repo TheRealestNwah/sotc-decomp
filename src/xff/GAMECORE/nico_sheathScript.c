@@ -1,4 +1,4 @@
-/* Parked: 991 of 1004 words (13 short), same structure. Sheath sword script: waits for the action flag, then each frame places the sheath from the horse/player bones (collision checks against the horse and clip finders), limits the turn rate of the sheath quaternion, and waits on the frame counter. The sheathPos helper and the tgt/a1D0 pointer variables reproduce the Original's early POS load and the fp/s6 bases. Remaining: register allocation. The Original keeps horse in s3 and hoists sp+0x40/0x1C0/0x150/0x1D0/0x1F0 into fp/s5/s7/s6/s4, rematerializing the other stack addresses at each use; this version spills horse and hoists a different set, and hoists gcGlobalVar out of the wait loop. Pinning the pointers to the Original's registers made it worse (981 words). */
+/* Parked: 1004 of 1004 words (size matches), 370 differing words. Sheath sword script: waits for the action flag, then each frame places the sheath from the horse/player bones (collision checks against the horse and clip finders), limits the turn rate of the sheath quaternion, and waits on the frame counter. Size fixes: gcGlobalVar is read through one function-level pointer g (the Original rematerializes lui/addiu + lwc1 off(reg) at every use); the blend clamp is a ternary (the Original's mov.s pair); the blend/dot/negate/lerp sequence is an inline taking QUAT as its out argument (loaded first), with normalize4(QUAT) after it (QUAT reloaded); the pi constants are 3.1415927f / 12.5663705f (0x40490FDA / 0x41490FDA as in the Original). The ep pointer (&L.a1E0, set before the loop) and the direct .w stores to L.tgt/L.a1D0 cut most remaining differences. Remaining: register allocation and stack-address rematerialization. The Original holds L.m in s0 across the active block (from matInverse to iosApplyRotMatrix), keeps horse in s3 without a copy, and hoists sp+0x40/0x1C0/0x150/0x1D0/0x1F0 into fp/s5/s7/s6/s4; this version uses s4/s7/fp/s5/s6. The 0x230+ addresses look like inline-function frames (temp slots shared between inlines): with the quat blend's temporary as an inline local, the Original's fresh addiu sp,X pattern appears, but at 0x2C0 instead of 0x240, so L's layout would have to be rebuilt from inline locals. The wait loop's copy of gcGlobalVar into s0 (daddu s0,a0) is still missing. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { struct { float x, y, z, w; } v; s128 q; } Vec;
@@ -342,9 +342,20 @@ static inline void quatMul(void *d, void *a, void *b)
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
+static inline void quatBlend(Vec *out, Vec *a, Vec *b, Vec *src, float t)
+{
+    float dsign;
+    b->q = src->q;
+    dsign = dot4(a, b);
+    __asm__("" : "+m"(dsign));
+    if (*(int *)&dsign < 0)
+        scale4(b, b, -1.0f);
+    lerp4(out, a, b, t);
+}
+
 #define POS (*(Vec **)(lay + 0x134))
 #define QUAT (*(Vec **)(lay + 0x13C))
-#define GV(o) (*(float *)(gcGlobalVar + (o)))
+#define GV(o) (*(float *)(g + (o)))
 
 static inline void sheathPos(Vec *out, Vec *pos, Vec *quat, Vec *tmp)
 {
@@ -403,7 +414,9 @@ void nico_sheathScript(void)
     char *g;
     Vec *tp;
     Vec *dp;
+    Vec *ep;
 
+    g = gcGlobalVar;
     obj = isysGetThisSubThread();
     lay = GetLayoutClass(obj);
     blend = 0.0f;
@@ -414,6 +427,7 @@ void nico_sheathScript(void)
     vzero(&L.vel);
     tp = &L.tgt;
     dp = &L.a1D0;
+    ep = &L.a1E0;
     for (;;) {
         hit = 0;
         parent = GetLayoutParentObj(GetLayoutClass(obj));
@@ -451,10 +465,10 @@ void nico_sheathScript(void)
             if (horse == 0) {
                 char *col;
                 quatDirY(&L.a1E0, *(Vec **)(GetLayoutClass(parent) + 0x13C));
-                scale3(dp, &L.a1E0, 0.6f);
+                scale3(dp, ep, 0.6f);
                 vadd(dp, dp, &L.a1C0);
                 col = chr + 0xE20;
-                dp->v.w = 1.0f;
+                L.a1D0.v.w = 1.0f;
                 if (ClipCollisionFinder(L.col, dp, &L.a1C0, col)) {
                     quatDirY(&L.a1F0, *(Vec **)(GetLayoutClass(obj) + 0x13C));
                     scale3(&L.a1F0, &L.a1F0, -vdist(&L.a1C0, &L.hitPos));
@@ -464,18 +478,18 @@ void nico_sheathScript(void)
                     normalize3(&L.a1B0);
                     scale3(dp, &L.a1B0, 0.6f);
                     vadd3(dp, dp, POS);
-                    dp->v.w = 1.0f;
+                    L.a1D0.v.w = 1.0f;
                     if (ClipCollisionFinder(L.col, dp, &L.a1C0, col))
-                        tp->q = L.hitPos.q;
+                        L.tgt.q = L.hitPos.q;
                 } else if (ClipCollisionFinder(L.col, POS, &L.prev, col)) {
                     hit = 1;
-                    tp->q = L.prev.q;
+                    L.tgt.q = L.prev.q;
                 }
                 vsub(&L.a200, tp, POS);
                 normalize3(&L.a200);
                 scale3(&L.a200, &L.a200, 0.4f);
                 vadd3(tp, &L.a200, POS);
-                tp->v.w = 1.0f;
+                L.tgt.v.w = 1.0f;
                 pl = GetLayoutClass(parent);
                 GetMotionNodeQuaternionPos(&L.a220, &L.a210, parent, SkelFocusDef_PLAYER_SUNE_L->x8, 1);
                 quatToMatrix(L.u.m2, *(Vec **)(pl + 0x13C), *(Vec **)(pl + 0x134));
@@ -494,13 +508,13 @@ void nico_sheathScript(void)
                 vadd(&L.u.t.a240, &L.u.t.a240, &L.a1C0);
                 L.u.t.a240.v.w = 1.0f;
                 if (ClipCollisionDirectCallBackOneObj(&L.a1F0, &L.u.t.a240, &L.a1C0, horse, 0, 0, 0, 0))
-                    tp->q = L.u.t.a230.q;
+                    L.tgt.q = L.u.t.a230.q;
             }
             vsub(dp, POS, tp);
-            dp->v.w = 1.0f;
+            L.a1D0.v.w = 1.0f;
             normalize3(dp);
-            quatDirX(&L.a1E0, QUAT);
-            GetQuaternionByAxisDirZX(&L.a1F0, dp, &L.a1E0);
+            quatDirX(ep, QUAT);
+            GetQuaternionByAxisDirZX(&L.a1F0, dp, ep);
             DivQuaternion(&L.a1F0, &L.a1F0, QUAT);
             normalize4(&L.a1F0);
             GetEulerXYZFromQuaternion(&L.a200, &L.a1F0);
@@ -515,8 +529,8 @@ void nico_sheathScript(void)
             DivQuaternion(&L.a210, QUAT, &L.prevQuat);
             normalize4(&L.a210);
             ang = adjustAnglePI(iosGetACosfExact(L.a210.v.w) * 2.0f);
-            SetQuaternionByAxisRotateV(&L.a210, (int)(ang * 32768.0f / 3.1415925f), &L.a210);
-            if (GetLimitationQuaternion(&L.a210, &L.a210, GV(0x190) * 12.56637f)) {
+            SetQuaternionByAxisRotateV(&L.a210, (int)(ang * 32768.0f / 3.1415927f), &L.a210);
+            if (GetLimitationQuaternion(&L.a210, &L.a210, GV(0x190) * 12.5663705f)) {
                 quatMul(QUAT, &L.prevQuat, &L.a210);
                 normalize4(QUAT);
             }
@@ -527,16 +541,10 @@ void nico_sheathScript(void)
                 blend = 1.0f;
             if (0.0f < blend) {
                 blend -= GV(0x190) + GV(0x190);
-                if (!(0.0f <= blend))
-                    blend = 0.0f;
+                blend = (0.0f <= blend) ? blend : 0.0f;
             }
             if (0.0f < blend) {
-                L.u.t.a240.q = L.u.t.a230.q;
-                dsign = dot4(&L.prevQuat, &L.u.t.a240);
-                __asm__("" : "+m"(dsign));
-                if (*(int *)&dsign < 0)
-                    scale4(&L.u.t.a240, &L.u.t.a240, -1.0f);
-                lerp4(QUAT, &L.prevQuat, &L.u.t.a240, blend);
+                quatBlend(QUAT, &L.prevQuat, &L.u.t.a240, &L.u.t.a230, blend);
                 normalize4(QUAT);
             } else {
                 QUAT->q = L.u.t.a230.q;
@@ -557,13 +565,8 @@ void nico_sheathScript(void)
         UpdateLayoutClassSimpleGeometry(lay, GV(0x184));
         FlushCollisionWork(obj);
         scrRun();
-        g = gcGlobalVar;
-        __asm__ __volatile__("" : "+r"(g));
-        if (*(float *)(g + 0x180) == 0.0f) {
-            do
-                scrRun();
-            while (*(float *)(g + 0x180) == 0.0f);
-        }
+        while (GV(0x180) == 0.0f)
+            scrRun();
     }
 }
 #endif
