@@ -1,12 +1,17 @@
-/* Parked: 41 differing words, same size (150 words). The torch loop: while the target is
+/* Parked: 26 differing words, same size (150 words). The torch loop: while the target is
  * within 2.0 of the torch holder, places the torch at the tool coordinate rotated half a
  * turn about Y and attaches it when within 1.0. The VU0 work goes through static inline
  * helpers (vdist, qmul, vscale, qposmul) so loop invariant motion hoists the constants and
- * sp+N pointers; the pointer locals are set in the Original's preheader order. Remaining:
- * the Original copies &c back into pc right after the qposmul asm (ours at the loop
- * bottom), tg/pc registers swapped (s3/s2), SetQuaternionByAxisRotateVWithNoRegularize
- * gets a direct sp+0x50 in the Original (gcse copy-propagates prq here), and the first p0
- * load register. */
+ * sp+N pointers. pc is a real loop variable: vscale and qposmul write through it and it is
+ * reset to &c inside the if, so loop.c hoists a second copy of &c (the Original's
+ * s0 = s2 after the second p0 load) for vdist; setting pc before the first p0 load and the
+ * other pointer locals between the two p0 loads gives the Original's preheader. Remaining:
+ * the pc reset lands after the second vdist instead of right after the qposmul asm (written
+ * there, cse folds vdist's &c into pc and nothing is hoisted), tg/pc/ppos registers rotated
+ * (s2/s4/s3 vs s3/s2/s4), GetMotionNodeQuaternionPosToolCoord's a0 set in the branch delay
+ * slot, and SetQuaternionByAxisRotateVWithNoRegularize gets prq (s5) where the Original
+ * passes a fresh sp+0x50. The do/while (0) around the block after
+ * GetMotionNodeQuaternionPosToolCoord is a permuter find (29 -> 26). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -128,6 +133,7 @@ void leoTorch(void)
     Vec c;
     Vec q;
     Vec rq;
+    float d;
     int th;
     int tg;
     char *layTh;
@@ -138,23 +144,27 @@ void leoTorch(void)
     tg = SCRGetFirstObj(gcGlobalVar + 0x2B0);
     layTh = GetLayoutClass(th);
     layTg = GetLayoutClass(tg);
-    pz = &ZUnitVector; pc = &c; pp1 = &p1; prq = &rq; pq = &q; ppos = &pos;
+    pc = &c;
     p0.q = **(s128 **)(layTh + 0x134);
+    pz = &ZUnitVector; pp1 = &p1; prq = &rq; pq = &q; ppos = &pos;
     p0.q = **(s128 **)(layTh + 0x134);
     while (1) {
         p1.q = **(s128 **)(layTg + 0x134);
         if (vdist(&p0, pp1) < 2.0f) {
             GetMotionNodeQuaternionPosToolCoord(pq, ppos, tg, 0x10000, 1);
-            SetQuaternionByAxisRotateVWithNoRegularize(&rq, -0x8000, &YUnitVector);
-            qmul(pq, pq, prq);
-            vscale(&c, pz, 0.65f);
-            c.w = 1.0f;
-            qposmul(pc, pq, ppos);
-            if (vdist(&p0, &c) < 1.0f)
+            do {
+                SetQuaternionByAxisRotateVWithNoRegularize(&rq, -0x8000, &YUnitVector);
+                qmul(pq, pq, prq);
+                vscale(pc, pz, 0.65f);
+                c.w = 1.0f;
+                qposmul(pc, pq, ppos);
+                d = vdist(&p0, &c);
+                pc = &c;
+            } while (0);
+            if (d < 1.0f)
                 torchAttached(tg, *(float *)(ScrParam_leoTorchLimit + 1));
         }
         scrRunM(1);
-        pc = &c;
     }
 }
 #endif
