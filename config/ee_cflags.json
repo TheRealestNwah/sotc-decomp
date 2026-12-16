@@ -162,6 +162,7 @@
   "src/xff/MANAGER/func_000D93F0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000DB0B8.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000DB530.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000DFEB0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000EB038.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/gamelight.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getAmbientColorC.c": ["-fno-strict-aliasing"],
