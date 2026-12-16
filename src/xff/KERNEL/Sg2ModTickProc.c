@@ -37,12 +37,10 @@ extern Mod B_000C5C18[];
 extern int DIntr(void);
 extern int EIntr(void);
 extern int Sg2SlotCheckSlotClass(int);
-/* Parked: 4 differing words, try_compilers -O2 -G0 --asm-fill-delay-slots
-   -fno-strict-aliasing (15 before). Loading cur0 and cur1 into locals before the sums
-   gives the Original's load order, and one function-scope k reused as the event-table
-   index fixes the lookups. Left: the fade adds cur0 then cur1 but stores cur1 first
-   (a sched1 ready-list tie). */
-#ifdef NONMATCHING
+/* Loading cur0 and cur1 into locals before the sums gives the Original's load order,
+   and one function-scope k reused as the event-table index fixes the lookups. The fade
+   stores cur0 then cur1 in source order (sched1 emits the store of the last-scheduled
+   add first), with cur0 pinned to $a2. */
 void Sg2ModTickProc(void) {
     int intr = DIntr();
     int k;
@@ -95,10 +93,10 @@ void Sg2ModTickProc(void) {
             Mod *f = B_000C5C10;
             int s0 = f->step0;
             int d = (f->step1 < 0 ? -f->step1 : f->step1) < (s0 < 0 ? -s0 : s0) ? f->step0 : f->step1;
-            int c0 = f->cur0;
+            register int c0 __asm__("$6") = f->cur0;
             int c1 = f->cur1;
-            f->cur1 = c1 + f->step1;
             f->cur0 = c0 + f->step0;
+            f->cur1 = c1 + f->step1;
             if (((d > 0) && (B_000C5C10->cur0 >= B_000C5C10->tgt0)) ||
                 ((d < 0) && (B_000C5C10->cur0 <= B_000C5C10->tgt0))) {
                 B_000C5C10->cur0 = B_000C5C10->tgt0;
@@ -117,4 +115,3 @@ void Sg2ModTickProc(void) {
         EIntr();
     }
 }
-#endif
