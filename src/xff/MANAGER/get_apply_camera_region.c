@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* Parked: 2 diffs (was 3): layout pinned to $3, priority to $4, the layout+0x134 load done in place by an asm lw on a $3-pinned copy, and the call arguments pinned to $a0, $a2, $a1 in that order. Remaining: the Original sets a0 (pos) before a1/a2 ahead of is_clear_camera_region_condition; ours sets a2 first. Chained empty-asm dependencies and other pin orders stayed at 2 or worse. */
+/* The call takes pos, region and arg directly, and an empty asm after the distanceSquare call keeps the Original's order. */
 typedef int s128 __attribute__((mode(TI)));
 extern char *GetLayoutClass(int);
 extern int is_clear_camera_region_condition(float *pos, void *region, void *arg, void *camera,
@@ -51,6 +50,7 @@ void *get_apply_camera_region(int layoutId, int type, unsigned long key, void *a
             register char *l2 __asm__("$3") = layout;
             __asm__("lw %0, 0x134(%0)" : "+r"(l2));
             dist = distanceSquare(pos, (float *)l2);
+            __asm__ volatile("");
         }
         if (region == arg) {
             dist -= 1.0f;
@@ -58,10 +58,7 @@ void *get_apply_camera_region(int layoutId, int type, unsigned long key, void *a
                 dist = 0.0f;
         }
         if (bestPriority < priority || dist < bestDist) {
-            register float *pp __asm__("$4") = pos;
-            register void *aa __asm__("$6") = arg;
-            register char *rr __asm__("$5") = region;
-            if (is_clear_camera_region_condition(pp, rr, aa, camera, boss) == 1) {
+            if (is_clear_camera_region_condition(pos, region, arg, camera, boss) == 1) {
                 bestPriority = *(int *)(entry + 0x10);
                 best = region;
                 bestDist = dist;
@@ -70,6 +67,3 @@ void *get_apply_camera_region(int layoutId, int type, unsigned long key, void *a
     }
     return best;
 }
-#else
-extern void *get_apply_camera_region(int, int, unsigned long, void *, void *, int);
-#endif
