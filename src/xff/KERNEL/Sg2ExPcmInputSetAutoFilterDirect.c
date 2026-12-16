@@ -23,23 +23,11 @@ extern void func_0002E728(PcmChannel *in, int ch, int arg1, int arg2, float f0, 
 
 #ifdef NONMATCHING
 /*
- * Parked: 6 words differ. An empty asm on fp keeps it in $t1 like the
- * Original (10 before). Pinning intr to $s1 gives the original's
- * callee-saved assignment (ch=s2, arg2=s3, arg1=s4, base=s0, intr=s1). The
- * remaining diffs: the original copies fp to $s0 after base is passed in
- * $a0 and stores through it; here the inline's copy goes to $v1, and the
- * -1 constant and the a0 move are scheduled differently.
- * Pinning the inline's copy to $s0 as well clobbers base (wrong code).
- * Recomputing ch * sizeof in the filter.a store and a barrier after the
- * call give 6 (sweep and permuter).
+ * Parked: 4 differing words, try_compilers -O2 -G0 (6 before). base is copied to b0
+ * before the stores so g can be pinned to $s0, the callback argument is computed before
+ * the stores, and -1 is a variable pinned to $v1. Left: the xor for the callback test
+ * lands in $a0 instead of $v1, and `daddu s0,t1` / `li v1,-1` are swapped.
  */
-static inline void filterReset(Filter *f)
-{
-    register Filter *g = f;
-    __asm__("" : "+r"(g));
-    f->b = -1;
-    g->d = 0;
-}
 
 void Sg2ExPcmInputSetAutoFilterDirect(unsigned int port, int ch, int arg1, int arg2, float f0, float f1)
 {
@@ -52,15 +40,17 @@ void Sg2ExPcmInputSetAutoFilterDirect(unsigned int port, int ch, int arg1, int a
     base = B_000E251C[port].ch;
     intr = DIntr();
     {
+        PcmChannel *b0;
+        int cb; register int m1 __asm__("$3");
         int off = ch * sizeof(PcmChannel);
         register int foff __asm__("$8") = off + 0x30;
         register Filter *fp __asm__("$9") = (Filter *)((char *)base + foff);
+        register Filter *g __asm__("$16");
         __asm__("" : "+r"(fp));
-        ((PcmChannel *)((char *)base + ch * sizeof(PcmChannel)))->filter.a = 0;
-        filterReset(fp);
+        { register int x __asm__("$3") = -1000; x ^= arg2; cb = x ? arg2 : 0; } __asm__("" : "+r"(cb)); b0 = base; g = fp; __asm__("" : "+r"(g)); m1 = -1; ((PcmChannel *)((char *)b0 + ch * sizeof(PcmChannel)))->filter.a = 0; fp->b = m1; g->d = 0;
+        func_0002E728(b0, ch, arg1, cb, f0, f1);
     }
-    func_0002E728(base, ch, arg1, arg2 != -1000 ? arg2 : 0, f0, f1);
-    __asm__ volatile("");
+
     if (intr) {
         EIntr();
     }
