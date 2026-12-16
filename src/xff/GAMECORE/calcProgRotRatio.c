@@ -1,11 +1,11 @@
-/* Parked: 19 differing words (first draft 112), same size (119 words). calcProgRotRatio is
-   calc_move_angle.c's inline calcMoveAngle (no time output, target 0, the 0x7FFFFFFF read-only
-   static as the goal) followed by a 0.9 * |sum| / (speed * scale) ratio clamped to 1 and signed
-   by ang and sum; the sign tests are one || condition, which reuses one zero register as in the
-   Original. Remaining: ang and the goal swap callee-saved registers ($f22/$f23 in the
-   Original), and the Original computes speed * scale in the delay slot of the speed test and
-   recomputes abs(sum) after the isSmallAngle branch instead of reusing the first one. */
-#ifdef NONMATCHING
+/* calcProgRotRatio is calc_move_angle.c's inline calcMoveAngle (no time output, target 0, the
+   0x7FFFFFFF read-only static as the goal) followed by a 0.9 * |sum| / (speed * scale) ratio
+   clamped to 1 and signed by ang and sum; the sign tests are one || condition, which reuses one
+   zero register as in the Original. speed * scale is computed before the speed test (the
+   Original fills that branch's delay slot with it). isSmallAngle's abs goes through inline asm,
+   so the ratio's fabsf is recomputed after the branch instead of CSE'd; the empty asm after
+   sum += ang keeps the add ahead of the threshold constant, and the pin puts ang in $f22 (the
+   goal in $f23). */
 extern float getRatioFromInterp(float, float);
 extern float fabsf(float);
 
@@ -46,23 +46,33 @@ static inline float calcMoveAngle(float *out, float target, float cur, float tim
     return sum;
 }
 
+static inline float asmAbs(float x)
+{
+    float r;
+    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
+    return r;
+}
+
 static inline int isSmallAngle(float a)
 {
-    if (fabsf(a) <= 0.017453294f)
+    if (asmAbs(a) <= 0.017453294f)
         return 1;
     return 0;
 }
 
-float calcProgRotRatio(float ang, float speed, float scale, float rate, float t)
+float calcProgRotRatio(float ang0, float speed, float scale, float rate, float t)
 {
+    register float ang asm("$f22") = ang0;
     float sum = calcMoveAngle(0, 0.0f, rate, t, RO_001815C0.f);
     float res;
+    float prod = speed * scale;
 
     if (speed > 0.0f) {
         sum += ang;
+        __asm__ volatile("");
         if (isSmallAngle(sum))
             return 0.0f;
-        res = fabsf(sum) / (speed * scale) * 0.9f;
+        res = fabsf(sum) / prod * 0.9f;
         if (res > 1.0f)
             res = 1.0f;
         if ((ang > 0.0f && sum < 0.0f) || (ang < 0.0f && sum > 0.0f))
@@ -71,4 +81,3 @@ float calcProgRotRatio(float ang, float speed, float scale, float rate, float t)
     }
     return 0.0f;
 }
-#endif
