@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 8 diffs. Allocates the boss work from the B_0018A570 template, resolves the boss definition (parts table chosen by hard mode), sums part times, fades part textures, sets life/rest from the save area and resets the slots. Needs -fno-strict-aliasing. Remaining: the Original keeps hard and entry as register spills at sp0/sp4 (part in s7, th in fp); the empty asm \"m\" operands only approximate that, so the spill stores and the template address load are scheduled differently (sp0 reload lands in v0 not t0). hard/entry are pinned to a1/a2 across initFadeParam, and effect_blood_init takes its int argument last. */
+#ifdef NONMATCHING /* Parked: 6 diffs. Allocates the boss work from the B_0018A570 template, resolves the boss definition (parts table chosen by hard mode), sums part times, fades part textures, sets life/rest from the save area and resets the slots. Needs -fno-strict-aliasing. Remaining: the Original keeps hard and entry as register spills at sp0/sp4 (part in s7, th in fp); the empty asm \"m\" operands only approximate that, so the spill stores and the template address load are scheduled differently (sp0 reload lands in v0 not t0). hard/entry are pinned to a1/a2 across initFadeParam, and effect_blood_init takes its int argument last. */
 typedef struct {
     long long q[30];
 } BossTmpl;
@@ -94,6 +94,7 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
     int i;
 
     __asm__("" : : "m"(hard));
+    __asm__ __volatile__("");
     *(BossTmpl *)w = B_0018A570;
     MotSpdCtrl_Init(B_0018A660, 0);
     w->save = backStageGetBossSaveArea();
