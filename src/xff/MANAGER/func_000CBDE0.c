@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 12 diffs (was 16; an empty asm after the first goto zero, found by tools/sweep.py) (was 44; diff pinned to $s0 gives 20 -> 16): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
+#ifdef NONMATCHING /* 6 diffs (was 16; empty asms after the first goto zero and after one = 1, found by tools/sweep.py) (was 44; diff pinned to $s0 gives 20 -> 16): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
 extern int ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(void *, void *, void *);
 
 static float func_000CBDE0(float *lenSq, void *diff_, void *pos, char *obj)
@@ -14,6 +14,7 @@ static float func_000CBDE0(float *lenSq, void *diff_, void *pos, char *obj)
     if (*(int *)(*(char **)(obj + 4) + 4) == 0)
         return 1.0f;
     one = 1;
+    __asm__ volatile("");
     __asm__ __volatile__("" : "+r"(one));
     if (ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(0, *(void **)(obj + 0x100), pos) != one)
         goto zero;
