@@ -1,5 +1,3 @@
-/* Parked: 14 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 338 without). Sheet file setup: each loop has its own counter (the map loop's outer counter spills to sp+0x18), buf is a local, and l = 0 is set before nSpec is read. Left: &B_00151800 and l take s2/s1 the wrong way round, and one addu has its operands swapped. The "stagetexseg_def" string is a static in sheetfs.c's group, so a match must live with that data. */
-#ifdef NONMATCHING
 typedef struct Ptn Ptn;
 
 typedef struct {
@@ -88,7 +86,7 @@ static void func_000DFEB0(void)
     int i;
     int j;
     int k;
-    int l;
+    int m;
 
     iosCdStStart(0);
     iosCdStRead(B_001517C8, 8);
@@ -172,19 +170,21 @@ static void func_000DFEB0(void)
     for (j = 0; j < B_001517F8.count; j++) {
         iosCdStRead(&B_001517F8.entries[j], 8);
     }
-    l = 0;
+    
     iosCdStRead(&nSpec, 4);
     B_00151800.count = nSpec;
     if (nSpec != 0) {
         char *s;
         char *buf;
+        int l;
         B_00151800.entries = iosMallocAlign(&rootPtn, nSpec * sizeof(SpecialFile), 0x10);
         iosCdStRead(&strSize, 4);
         buf = iosMallocAlign(&rootPtn, strSize, 0x10);
         iosCdStRead(buf, strSize);
         s = buf;
-        for (; l < nSpec; l++) {
-            B_00151800.entries[l].name = s;
+        for (l = 0; l < nSpec; l++) {
+            SpecialFile *f = &B_00151800.entries[l];
+            f->name = s;
             s += strlen(s) + 1;
         }
         for (l = 0; l < nSpec; l++) {
@@ -196,8 +196,8 @@ static void func_000DFEB0(void)
         }
     }
     iosCdStStop();
-    for (l = 0; l < B_001517D8; l++) {
-        SegEntry *e = &B_001517E0[l];
+    for (m = 0; m < B_001517D8; m++) {
+        SegEntry *e = &B_001517E0[m];
         if (strcmp(e->name, RO_001419E0) == 0) {
             B_001517BC = e->count;
             B_001517B8 = iosMallocAlign(&rootPtn, B_001517BC * 8, 0x10);
@@ -206,4 +206,3 @@ static void func_000DFEB0(void)
         }
     }
 }
-#endif
