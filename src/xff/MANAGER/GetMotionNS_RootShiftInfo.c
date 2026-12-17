@@ -1,4 +1,5 @@
-#ifdef NONMATCHING /* 4 diffs (was 10). func_0003A4A8 is declared with its two floats before the int (the same registers under EABI), which gives the Original's f13-before-a3 setup and the d1 register. Remaining: n0 and n1 get $s5/$s4 where the Original has $s4/$s5 (pins, decl order and per-call pinned inlines have no effect). */
+/* func_0003A4A8 is declared with its two floats before the int (the same registers
+ * under EABI) for the Original's f13-before-a3 setup; out is pinned to $s0. */
 typedef struct {
     float v[4];
 } Vec4 __attribute__((aligned(16)));
@@ -45,7 +46,7 @@ static inline void rootShift(Vec4 *dst, void *w, void *d, int n, float t, float 
 void GetMotionNS_RootShiftInfo(void *work, Vec4 *out0, Motion *m0, Motion *m1, int node,
                                float t0, float r0, float t1, float r1, float scale)
 {
-    Vec4 *out = out0;
+    register Vec4 *out asm("$16") = out0;
     Vec4 buf;
     Vec4 tmp;
     Vec4 *o2, *o3;
@@ -64,4 +65,3 @@ void GetMotionNS_RootShiftInfo(void *work, Vec4 *out0, Motion *m0, Motion *m1, i
     scaleXYZ(o3, out, scale);
     o3->v[3] = 0.0f;
 }
-#endif
