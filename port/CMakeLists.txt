@@ -139,8 +139,8 @@ if(SOTC_PORT_SDL)
 
   # SDL3 audio output for the SPU2 model, and a tool that plays notes
   # through the whole Sound chain to check it by ear.
-  add_library(sotc_sound_sdl STATIC sound/sound_out.c)
-  target_link_libraries(sotc_sound_sdl PUBLIC sotc_sound SDL3::SDL3)
+  add_library(sotc_sound_sdl STATIC sound/sound_out.c sdk/sdk_sg2_sdl.c)
+  target_link_libraries(sotc_sound_sdl PUBLIC sotc_sound sotc_sdk SDL3::SDL3)
   target_compile_options(sotc_sound_sdl PRIVATE ${SOTC_PORT_WARNINGS})
   add_executable(soundcheck tools/soundcheck.c)
   target_link_libraries(soundcheck PRIVATE sotc_sound_sdl)
@@ -261,6 +261,14 @@ if(BUILD_TESTING)
     target_compile_options(test_sound_out PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME test_sound_out COMMAND test_sound_out WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_sound_out PROPERTIES SKIP_RETURN_CODE 77)
+
+    # The Sound driver's RPC server on that output.
+    add_executable(test_sdk_sg2_sdl tests/test_sdk_sg2_sdl.c)
+    target_link_libraries(test_sdk_sg2_sdl PRIVATE sotc_sound_sdl)
+    target_include_directories(test_sdk_sg2_sdl PRIVATE tests)
+    target_compile_options(test_sdk_sg2_sdl PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME test_sdk_sg2_sdl COMMAND test_sdk_sg2_sdl WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_sdk_sg2_sdl PROPERTIES SKIP_RETURN_CODE 77)
   endif()
 
   # Sanitized tests on Windows need the ASan runtime DLL, which sits in

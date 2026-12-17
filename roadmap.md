@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-11-17.
+Last reviewed: 2026-12-16.
 
 Planned work before 1.0 lives here. Keep this file current as plans change and
 work lands. Community requests come in as feature-request issues on GitHub
@@ -163,8 +163,10 @@ the runtime core, then the Render translator, then the Sound driver.
   one folder per card under the platform's data folder, the 8 MB card's
   cluster accounting, crash-safe writes. Left for M3: the host loop sets the
   save root, and the #1219 request-pool fix in the matched C.
-- [ ] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md);
-  inventory and plan in [docs/sound-driver.md](docs/sound-driver.md)).
+- [x] Port the Sound driver to C ([ADR 0012](docs/adr/0012-audio-via-a-working-port-of-the-sound-driver.md);
+  inventory and plan in [docs/sound-driver.md](docs/sound-driver.md)), with
+  the SPU2 model, SDL3 output and its RPC server (`port/sdk/sdk_sg2_sdl.c`).
+  Left for M3: the port's main program opens it.
 
 ### After 1.0
 
