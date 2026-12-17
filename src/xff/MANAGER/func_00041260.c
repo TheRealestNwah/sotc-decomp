@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 14 diffs (was 22; flag pinned to $a2 gives 15 -> 14): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
+#ifdef NONMATCHING /* Parked: 13 diffs (was 22; flag pinned to $a2 and c copied into a local pinned to $s1): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -10,8 +10,9 @@ extern int GetMotionVersion(void *);
 extern int GetMotionOptionNodePhysicalId(void *, int);
 extern void GetMotionOptionNodeBooleanInfoFloatFrame(void *, void *, int, float, float);
 
-void func_00041260(char *c)
+void func_00041260(char *c_)
 {
+    register char *c asm("$17") = c_;
     s128 buf[1];
     int count = 0;
     volatile char *v90;

@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 16 diffs: refill block register allocation (AC in s2 reused as the constant 1, min in s1 via movn, got in s0). Permuter (2 workers, 30 min): no valid improvement. Comparing a long long copy of rest against 2 saves six words (permuter, 4 workers). */
+#ifdef NONMATCHING /* 13 diffs (16 before got was pinned to $s0): refill block register allocation (AC in s2 reused as the constant 1, min in s1 via movn, got in s0). Permuter (2 workers, 30 min): no valid improvement. Comparing a long long copy of rest against 2 saves six words (permuter, 4 workers). */
 extern int LoaderSysCheckCDBootMode(void);
 extern int dsysRead(int fd, void *buffer, int size);
 extern void iosJumpRecoverPoint(const char *, ...);
@@ -8,7 +8,7 @@ extern int B_001507B0;
 
 static inline int recvAll(int fd, char *buf, int size)
 {
-    int got;
+    register int got asm("$16");
     int r;
 
     got = 0;
