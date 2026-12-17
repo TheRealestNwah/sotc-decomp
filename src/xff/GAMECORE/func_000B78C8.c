@@ -71,8 +71,9 @@ static inline void quatRotateVector(void *out, void *quat, Vec4 *vec)
 #define I(o) (*(int *)(w + (o)))
 #define Q(o) (*(s128 *)(w + (o)))
 
-/* Parked attempt, 8 diffs: the Original loads the constant 1 for the 0x244 store into $a0
-   before the lq of 0x1C0 ($v0); ours swaps them. The empty asm after the 0x1F0 copy stops
+/* Parked attempt, 6 diffs (was 8): the Original loads the constant 1 for the 0x244 store into $a0
+   before the lq of 0x1C0 ($v0); ours swaps them, and all 24 orders of the four stores after
+   quatRotateVector stay at 6 or worse. The 0x1E0 pointer is pinned to $v1 (8 -> 6). The empty asm after the 0x1F0 copy stops
    the 0x24C load from being hoisted, and the "memory" barrier after the 0x1E4 store makes
    the 0x134 pointer reload before 0x1E8, as in the Original. Permuter (-j4, 30 min) found
    nothing better. */
@@ -96,7 +97,7 @@ void func_000B78C8(char *w)
         hh = F(0x24C);
         Q(0x1F0) = YUnitVectorInv.q;
         __asm__ __volatile__("");
-        F(0x1E0) = (*(float **)(lay + 0x134))[0];
+        { register float *lp __asm__("$3") = *(float **)(lay + 0x134); F(0x1E0) = lp[0]; }
         F(0x1E4) = hh;
         __asm__ __volatile__("" ::: "memory");
         F(0x1E8) = (*(float **)(lay + 0x134))[2];
