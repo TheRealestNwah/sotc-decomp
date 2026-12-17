@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 108 diffs, same length (123 words). Draft from the asm (MANAGER); callee prototypes are guesses. Finds a local-Y geometry point for the root dynamics, parents the layout object to it, reads the limit mode (with the force-no-limit / no-limit overrides picked from the flag word behind root+0x1C0+0xC, plus an optional callback at root+0xC30), then computes the fitted quaternion and the parent offset. Frame (0xB0) and the call structure match; the callee-saved assignment does not: the Original holds root+0xC0 in $s3, root+0xE20 in $s4, root[0x134] in $s5, root+0x6D0 in $s6 and root[0x13C] in $s2, and loads root[0x40C] right after ParentLayoutObj. Declaration-order permutations did not change it. */
+/* 70 diffs, same length (123 words; 108 before root was copied into a local pinned to $a1). Draft from the asm (MANAGER); callee prototypes are guesses. Finds a local-Y geometry point for the root dynamics, parents the layout object to it, reads the limit mode (with the force-no-limit / no-limit overrides picked from the flag word behind root+0x1C0+0xC, plus an optional callback at root+0xC30), then computes the fitted quaternion and the parent offset. Frame (0xB0) and the call structure match; the callee-saved assignment does not: the Original holds root+0xC0 in $s3, root+0xE20 in $s4, root[0x134] in $s5, root+0x6D0 in $s6 and root[0x13C] in $s2, and loads root[0x40C] right after ParentLayoutObj. Declaration-order permutations did not change it. */
 extern int *DldSysUndefSymbol;
 
 static inline char *dldBase(unsigned int *h)
@@ -29,8 +29,9 @@ extern void charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(void *, voi
 extern void SetLayoutClassRootQuaternion(void *, void *);
 extern void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(void *, void *, void *, void *, void *);
 
-void func_0006D2D0(void *obj, char *root)
+void func_0006D2D0(void *obj, char *root_)
 {
+    register char *root asm("$5") = root_;
     char gp[0x50];
     char mode[0x10];
     char *s3 = root + 0xC0;

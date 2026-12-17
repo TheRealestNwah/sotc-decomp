@@ -1,4 +1,4 @@
-/* Parked: 117 diffs. Original keeps the header word in a3 (not s1), selector in s1 and output in s2; tail-calls the clamp helper. */
+/* Parked: 96 diffs (117 before motion was pinned to $fp). Original keeps the header word in a3 (not s1), selector in s1 and output in s2; tail-calls the clamp helper. */
 #ifdef NONMATCHING
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
@@ -60,7 +60,7 @@ void GetMotionFloatFrame(void *output, unsigned int *h, int *selector, float fra
     unsigned int enc = *h;
     if ((int *)dldObj(h, enc)[2] == &_AnimObjDef) {
         AnimationDefinition *d = (AnimationDefinition *)dldEntry(h, enc);
-        char *motion;
+        register char *motion asm("$30");
         if (d->animation == 0)
             iosJumpRecoverPoint(RO_0013E670, d->name);
         motion = *(char **)(d->animation + 0x20);
