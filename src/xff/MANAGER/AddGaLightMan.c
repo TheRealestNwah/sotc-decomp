@@ -1,4 +1,5 @@
-#ifdef NONMATCHING /* 13 diffs (was 72): a goto loop and a local int type = 0x1A fix the loop shape. Left: node and the GetLightColMan result sit in swapped s0/s1. Earlier notes, at 72: the inner loop copies its exit test instead of jumping to it, and the 0x1A type load is scheduled after the test */
+/* A goto loop and a local int type = 0x1A give the Original's loop shape; node is
+ * pinned to $s0 (11 diffs without), and match is set after the two group calls. */
 extern char *GetLightColMan();
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
@@ -20,7 +21,7 @@ void *AddGaLightMan(void *def, void *arg)
     char *man;
     unsigned char *w = 0;
     int found;
-    void **node;
+    register void **node asm("$16");
     unsigned char *last;
     char *lman;
     int match;
@@ -43,9 +44,9 @@ test:
         match = 0;
         lman = GetLightColMan();
         if (func_0007B300(w, def, arg) != 0) {
-            match = 1;
             isysAddGroupWithLinkParam(last, lman + 0x528, 0, 0);
             _isysDeleteGroup(last, lman + 0x524, 0);
+            match = 1;
         }
         if (match) {
             found = 1;
@@ -60,4 +61,3 @@ done:
     *(int *)(man + 0x52C) |= 4;
     return found ? w : 0;
 }
-#endif
