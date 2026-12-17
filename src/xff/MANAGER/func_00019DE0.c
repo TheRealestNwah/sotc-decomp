@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 88 diffs. First of six sibling GS packet-set builders (func_00018228, func_000183F0, func_000185B8, func_00019DE0, func_00019FB8, func_0001A190: same frame shape, different constants and copy counts). Allocates 0x160 bytes from rootPtn, sets size 0x14 and two packet pointers (+0x20, +0xC0), then fills each packet with GIF tag 0x60000009, register words, a flag-dependent 64-bit value ((flag << 7 | 4 or 0x44) << 47 | 0x10004000_00008004, and the 5/0x45 variant), a 4-qword copy from D_00135F40 and the 0x14000014 trailer. The 64-bit constants declared as initialized locals before the iosMallocAlign call reproduce the Original's frame 0x50 and callee-saved constants; gcc assigns them in roughly reverse declaration order. Remaining differences: the Original computes gif4 before the call into s1 and keeps the D_00135F40 base in fp (ours: registers shifted by one), recomputes flag << 7 inside the loop for the first value while hoisting it for the second, keeps the literal 4 in a2 inside the loop, and uses movn for both selects (ours: movz for the second). A match here would carry over to the other five. */
+/* 86 diffs (was 88; an empty asm after the first (b << 47) | gif0 store, found by tools/sweep.py). First of six sibling GS packet-set builders (func_00018228, func_000183F0, func_000185B8, func_00019DE0, func_00019FB8, func_0001A190: same frame shape, different constants and copy counts). Allocates 0x160 bytes from rootPtn, sets size 0x14 and two packet pointers (+0x20, +0xC0), then fills each packet with GIF tag 0x60000009, register words, a flag-dependent 64-bit value ((flag << 7 | 4 or 0x44) << 47 | 0x10004000_00008004, and the 5/0x45 variant), a 4-qword copy from D_00135F40 and the 0x14000014 trailer. The 64-bit constants declared as initialized locals before the iosMallocAlign call reproduce the Original's frame 0x50 and callee-saved constants; gcc assigns them in roughly reverse declaration order. Remaining differences: the Original computes gif4 before the call into s1 and keeps the D_00135F40 base in fp (ours: registers shifted by one), recomputes flag << 7 inside the loop for the first value while hoisting it for the second, keeps the literal 4 in a2 inside the loop, and uses movn for both selects (ours: movz for the second). A match here would carry over to the other five. */
 typedef unsigned long u64;
 typedef int s128 __attribute__((mode(TI)));
 
@@ -55,6 +55,7 @@ void *func_00019DE0(int flag)
         *(int *)(p + 0x3C) = 0x6C058000;
         *(u64 *)(p + 0x48) = tag48;
         *(u64 *)(p + 0x20) = (b << 47) | gif0;
+        __asm__ volatile("");
         dst = (s128 *)(p + 0x50);
         for (j = 0; j < 4; j++)
             *dst++ = *src++;
