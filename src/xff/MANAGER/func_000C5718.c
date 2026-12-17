@@ -19,7 +19,7 @@ static inline float distSq(void *a, void *b)
 }
 
 #ifdef NONMATCHING
-/* 73 diffs with -fno-strict-aliasing (77 without): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
+/* 58 diffs with -fno-strict-aliasing (was 73; an empty asm after the second *(char **)node = def store, found by tools/sweep.py): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
 static char *func_000C5718(char **head, void *pos, char *def, int a3, int t0, int t1, int t2)
 {
     char *ret;
@@ -61,6 +61,7 @@ test:
     node = malloc_from_src_partition(get_fast_get_malloc_partition(), 0x1C0, RO_0011A908, 1);
     if (node != 0) {
         *(char **)node = def;
+        __asm__ volatile("");
         func_000C5A50(node + 0x10, a3, t0, t1, t2, *(int *)(def + 0x48));
         *(char **)(node + 0x1B0) = 0;
     }
