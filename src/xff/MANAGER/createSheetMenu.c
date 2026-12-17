@@ -51,7 +51,7 @@ extern void func_000D4540(void);
 extern void createMenu(Menu *, int);
 
 #ifdef NONMATCHING
-/* 9 diffs (was 31): an item++ pointer loop replaces items[i] (12), then the menu stores are reordered. Left: the value address loads (data should load last) and 4 store slots. Earlier notes, at 31: the value address as data + stride * i + offset loads the fields in the Original order (33 -> 31). Remaining: the Original copies items into s0 right after the allocation and keeps the count in a3; the menu field stores are scheduled differently. Store order and pointer temps do not change it. */
+/* 5 diffs (was 9): menu stores in the order x, y, items, count, arg, func, w50, w54, w58, w44 (found by trying all orders of the last six). Left: the value address loads stride/offset before data, where the Original loads data first (operand orders and pins 5-13). Earlier: an item++ pointer loop replaces items[i]; the value address as data + stride * i + offset loads the fields in the Original order. */
 void createSheetMenu(SheetMenu *s, int arg)
 {
     int i = 0;
@@ -63,12 +63,12 @@ void createSheetMenu(SheetMenu *s, int arg)
     items = iosMallocAlign(&rootPtn, s->count * sizeof(SheetItem), 4);
     s->menu.items = items;
     s->menu.count = s->count;
-    s->menu.w58 = 1;
-    s->menu.func = func_000D4540;
-    s->menu.w54 = s->w18;
-    s->menu.w44 = s->w28;
     s->menu.arg = arg;
+    s->menu.func = func_000D4540;
     s->menu.w50 = 1;
+    s->menu.w54 = s->w18;
+    s->menu.w58 = 1;
+    s->menu.w44 = s->w28;
     for (item = items; i < s->menu.count; i++, item++) {
         iosSPrintf(item->name, "sheet_%02d", i);
         item->id20 = i;
