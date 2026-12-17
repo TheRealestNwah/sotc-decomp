@@ -1,5 +1,4 @@
-/* Parked attempt, 6 diffs, same size (281 words incl. the split tail func_00046F10). Path-follow init (sibling of func_00046F48 / func_00047278): rotates RO_0017D1A0 (-0.02, 0.1, 0, 0) and ZUnitVectorInv by the layout's quaternion, adds the offset to the layout position, forces the direction's y to 1.0 and normalises it, scales w+0x90 and the direction into w+0x30 / w+0x40, gets the travel time from AI_GetTimeFromAccelC3 (projected speeds along the normalised chord), clamps it to 2pi / o+0x358 and dt * o+0x350, and calls AI_GetAccelC/A/B3XYZ. The inline getTime helper reproduces the early arg-register copies; rotate without the memory clobber rematerialises &off; a bare asm barrier before the lc+0x134 load puts the RO_0017D1A0 frame copy (ld 8 before ld 0) first. Taking &off into a local before the barrier and passing it to rotate_nm puts sp+0x20 before that copy as in the Original. A call-site VADD3 macro with &off pinned to $4 gives the Original's a0; pinning the w+0x60 copy to $2 and laundering the ZeroVector copy after w40 fix most of the store order. The first AI call's sixth argument is pinned to $t1 so it is set up first, like the Original. Remaining: the Original loads pos for the w+0x60 copy from sp rather than through s1, and the ZeroVector store and the getTime argument copies are ordered differently (pinning those arguments does not move them). */
-#ifdef NONMATCHING
+/* Path-follow init (sibling of func_00046F48 / func_00047278): rotates the offset (-0.02, 0.1, 0, 0) and ZUnitVectorInv by the layout's quaternion, adds the offset to the layout position, forces the direction's y to 1.0 and normalises it, scales w+0x90 and the direction into w+0x30 / w+0x40, gets the travel time from AI_GetTimeFromAccelC3 (projected speeds along the normalised chord), clamps it to 2pi / o+0x358 and dt * o+0x350, and calls AI_GetAccelC/A/B3XYZ. Register tricks: rotate without the memory clobber, the barrier before the lc+0x134 load, the $a0-pinned VADD3, the $v0 pos copy, pp pinned to $s1, getTime's v1 pinned to $a3 and the $t1 sixth argument; the getTime helper takes its pointers in the order (p0, v0, p1, v1), which sets up the argument copies in the Original's order. Needs -fno-strict-aliasing. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -181,7 +180,7 @@ static inline float vdot(void *a, void *b)
 }
 
 
-static inline float getTime(void *p1, void *p0, void *v0, void *v1, float acc)
+static inline float getTime(void *p0, void *v0, void *p1, void *v1, float acc)
 {
     Vec4 n1;
     Vec4 n2;
@@ -211,7 +210,7 @@ static void func_00046AD0(char *o, char *w)
     Vec4 pos;
     Vec4 dir;
     Vec4 *pd = &dir;
-    Vec4 *pp = &pos;
+    register Vec4 *pp __asm__("$17") = &pos;
     char *lc = GetLayoutClass(*(int *)(o + 8));
     Vec4F off = {{ -0.02f, 0.1f, 0.0f, 0.0f }};
     float t;
@@ -220,7 +219,7 @@ static void func_00046AD0(char *o, char *w)
     void *po = &off;
 
     __asm__ __volatile__("");
-    pp->q = **(s128 **)(lc + 0x134);
+    pos.q = **(s128 **)(lc + 0x134);
     rotate_nm(po, *(void **)(lc + 0x13C));
     { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
@@ -229,12 +228,15 @@ static void func_00046AD0(char *o, char *w)
     normalize(pd);
     vscale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
     vscale4(w + 0x40, &dir, F(o, 0x358));
-    { register s128 a __asm__("$2") = pp->q;
+    { register s128 a __asm__("$2") = pos.q;
       *(s128 *)(w + 0x60) = a; }
     *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
     w40 = w + 0x40;
-    { s128 zz = ZeroVector.q; __asm__("" : "+r"(zz)); *(s128 *)(w + 0x70) = zz; }
-    t = getTime(w + 0x60, w + 0x80, w + 0x30, w40, F(o, 0x358) + F(o, 0x358));
+    *(s128 *)(w + 0x70) = ZeroVector.q;
+    {
+        register char *r3 __asm__("$7") = w40;
+        t = getTime(w + 0x80, w + 0x30, w + 0x60, r3, F(o, 0x358) + F(o, 0x358));
+    }
     F(w, 0xA0) = t;
     F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
     lim = 6.2831852f / F(o, 0x358);
@@ -249,4 +251,3 @@ static void func_00046AD0(char *o, char *w)
     AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
     AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
 }
-#endif
