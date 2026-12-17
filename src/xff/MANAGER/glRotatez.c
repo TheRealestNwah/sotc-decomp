@@ -44,7 +44,7 @@ static inline void mulCurrentMatrix(Matrix *src)
 }
 
 #ifdef NONMATCHING
-/* 19 diffs: original reloads sc[0] and stores rows 0-1 in another order */
+/* 17 diffs (was 19; an empty asm after rot.m[7] = 0.0f, found by tools/sweep.py): original reloads sc[0] and stores rows 0-1 in another order */
 void glRotatez(float angle)
 {
     float sc[4];
@@ -61,6 +61,7 @@ void glRotatez(float angle)
     rot.m[0] = sc[0];
     rot.m[10] = 1.0f;
     rot.m[7] = 0.0f;
+    __asm__ volatile("");
     rot.m[4] = -sc[1];
     do {
         memset(&rot.m[12], 0, 0x10);

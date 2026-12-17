@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 24 diffs (was 33): the matrix and quat addresses go through empty asm copies so gcc recomputes sp+0x40/sp+0x90 like the Original instead of holding m in s0. Left: the Original holds rot (sp) in s0 for the quat-to-matrix stores; ours still keeps the quat address there. */
+#ifdef NONMATCHING /* 22 diffs (was 24; an empty asm after the crossXYZ call, found by tools/sweep.py) (was 33): the matrix and quat addresses go through empty asm copies so gcc recomputes sp+0x40/sp+0x90 like the Original instead of holding m in s0. Left: the Original holds rot (sp) in s0 for the quat-to-matrix stores; ours still keeps the quat address there. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 extern void iosRotMatrixY(void *, float);
@@ -61,6 +61,7 @@ void GAMEUTIL_get_direction_by_yaw_pitch(Vec4 *out, float yaw, float pitch)
     { float *mp = m; __asm__("" : "+r"(mp)); iosRotMatrixY(mp, yaw); }
     { float *mp = m; __asm__("" : "+r"(mp)); iosApplyRotMatrix(out, mp, ZUnitVector); }
     crossXYZ(axis.f, YUnitVector, out);
+    __asm__ volatile("");
     SetQuaternionByAxisRotateVWithNoRegularize(quat.f, (int)(pitch * 32768.0f / 3.14159262f), axis.f);
     { float *qp = quat.f; __asm__("" : "+r"(qp)); quatToMatrix(rot, qp); }
     iosApplyRotMatrix(out, rot, out);
