@@ -28,10 +28,18 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 30 diffs (was 343), same size (368 words). The rock template is the resolved ref, its +4 reference is the object definition passed to loadObj, the rock count lives in the AI work, the hit offsets use pos[0]/pos[2], and the loaded object is passed to isysAddGroupWithLinkParam. Remaining: the template copy and the first count test are interleaved differently, the loop-entry test is not a branch-likely, and a few stores are scheduled in another order. */
+#ifdef NONMATCHING /* 10 diffs (was 30), same size (368 words). The rock template is the resolved ref, its +4 reference is the object definition passed to loadObj, the rock count lives in the AI work, the hit offsets use pos[0]/pos[2], and the loaded object is passed to isysAddGroupWithLinkParam. Type-based aliasing decides the store order: centre is copied as ints (I4P) so the count load stays behind it, the p70/p80 copies and the req[6] float store go through the U4 union so they stay in source order, pos and hit are both stored in each branch, and one = 1.0f is set inside the hit block (loop.c hoists it after the entry test). Remaining: the pos/hit stack stores come out hit first (both branches and the retry block), and the n % 4 temporaries use v0/v1 the other way round. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(8))) V4P;
+typedef struct {
+    int a[4];
+} __attribute__((aligned(8))) I4P;
+typedef union {
+    s128 q;
+    int i[4];
+    float f[4];
+} U4;
 
 void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, int u2, unsigned int *ref,
                             float f12, float f13, float f14, float f15)
@@ -56,19 +64,19 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     int off, k, n, o;
     float base_f, t, one;
 
-    centre = *(V4P *)RO_00180AC0;
+    *(I4P *)&centre = *(I4P *)RO_00180AC0;
     if (*(int *)(ai + 0x41C8) < limit && r) {
         def = resourceData((unsigned int *)(r + 4));
         if (def) {
             if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(work + 0x4078)), 0x1E00000, 0x200000)) {
                 off = base + 1;
                 *(s128 *)pos = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
+                *(s128 *)hit = *(s128 *)pos;
             } else {
                 off = base + 5;
                 *(s128 *)pos = *(s128 *)&centre;
+                *(s128 *)hit = *(s128 *)pos;
             }
-            *(s128 *)hit = *(s128 *)pos;
-            one = 1.0f;
             while ((n = *(int *)(ai + 0x41C8)) < limit) {
                 base_f = (float)n * 3.5f;
                 switch (n % 4) {
@@ -89,11 +97,12 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                     hit[2] = pos[2] + (base_f + (float)off) * iosGetRandom();
                     break;
                 }
-                *(s128 *)p70 = *(s128 *)hit;
-                *(s128 *)p80 = *(s128 *)hit;
+                ((U4 *)p70)->q = *(s128 *)hit;
+                ((U4 *)p80)->q = *(s128 *)hit;
                 p70[1] = 70.0f;
                 p80[1] = -30.0f;
                 if (SCRGetCollision(buf, p70, p80, gcGlobalVar + 0x248)) {
+                    one = 1.0f;
                     hit[1] = f12 + (pos[1] + f13 * iosGetRandom());
                     sc[0] = f14;
                     sc[1] = f14;
@@ -116,7 +125,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                     req[8] = 0;
                     req[4] = *(int *)(r + 8);
                     req[5] = (int)resourceData((unsigned int *)(r + 0x3C));
-                    *(float *)&req[6] = *(float *)(r + 0x40);
+                    ((U4 *)&req[4])->f[2] = ((U4 *)(r + 0x40))->f[0];
                     req[7] = *(int *)(r + 0x44);
                     req[9] = 0;
                     req[10] = 0;
@@ -136,8 +145,8 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                         isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
                     }
                 } else {
-                    *(s128 *)hit = *(s128 *)&centre;
                     *(s128 *)pos = *(s128 *)&centre;
+                    *(s128 *)hit = *(s128 *)&centre;
                     if (++tries >= 11)
                         break;
                 }
