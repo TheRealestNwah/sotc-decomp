@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 19 diffs: listing v1 twice in the first blend asm fixes v1's register; ba and bb still swap stack slots (bb gets sp+0 instead of sp+0x10) and which address lives in s1; declaring bb first fixes the rest of the saved-reg numbering. Each VU0 run moves t with its own mfc1, switch cases store the second field last, case 2 sits before case 1 */
+#ifdef NONMATCHING /* 3 diffs (was 19): ba declared first gives the Original's stack slots (ba sp+0, bb +0x10, bc +0x20, bd +0x30), and pointers to bb/bc/bd pinned to $s1/$s4/$s5 give its saved-register numbering. Left: the GetTRS_Onake_From_ObjectAnimation argument setup runs a1, a2, a3, t0 where the Original runs a2, t0, a3, a1 (arg pins, prototype-less call, sweep stay at 3). Earlier: listing v1 twice in the first blend asm fixes v1's register; each VU0 run moves t with its own mfc1, switch cases store the second field last, case 2 sits before case 1. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -6,8 +6,11 @@ extern void GetTRS_Onake_From_ObjectAnimation(int *, Vec4 *, Vec4 *, Vec4 *, Vec
 
 void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, float t)
 {
-    Vec4 bb, ba, bc, bd, be, bf;
+    Vec4 ba, bb, bc, bd, be, bf;
     float dot;
+    register Vec4 *pbb asm("$17") = &bb;
+    register Vec4 *pbc asm("$20") = &bc;
+    register Vec4 *pbd asm("$21") = &bd;
 
     GetTRS_Onake_From_ObjectAnimation(obj, &ba, &bb, &bc, &bd);
     __asm__ __volatile__("mfc1 $8, %0\n" "qmtc2.ni $8, vf7\n"
@@ -43,7 +46,7 @@ void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, f
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%3)\n"
-                         : : "f"(t), "r"(v2), "r"(&be), "r"(&bb) : "$8", "memory");
+                         : : "f"(t), "r"(v2), "r"(&be), "r"(pbb) : "$8", "memory");
     __asm__ __volatile__("mfc1 $8, %0\n" "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -51,7 +54,7 @@ void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, f
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%3)\n"
-                         : : "f"(t), "r"(v3), "r"(&bc), "r"(&bc) : "$8", "memory");
+                         : : "f"(t), "r"(v3), "r"(pbc), "r"(pbc) : "$8", "memory");
     __asm__ __volatile__("mfc1 $8, %0\n" "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -59,7 +62,7 @@ void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, f
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%3)\n"
-                         : : "f"(t), "r"(v4), "r"(&bd), "r"(&bd) : "$8", "memory");
+                         : : "f"(t), "r"(v4), "r"(pbd), "r"(pbd) : "$8", "memory");
     switch (*obj - 1) {
     case 0: case 4:
         *(s128 *)(obj + 4) = ba.q;
