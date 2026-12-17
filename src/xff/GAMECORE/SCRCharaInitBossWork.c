@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 73 diffs, 347 vs 345 words. Allocates the boss work from the B_0018A570 template, resolves the boss definition (parts table chosen by hard mode), sums part times, fades part textures, sets life/rest from the save area and resets the slots. Needs -fno-strict-aliasing. Remaining: the Original keeps hard and entry as register spills at sp0/sp4 (part in s7, th in fp); the empty asm \"m\" operands only approximate that, so hard/entry are reloaded after the float stores and the code is 2 words longer. Pinning part/th spills entry but hard takes s6; pinning i as well removes every spill. */
+#ifdef NONMATCHING /* Parked: 8 diffs. Allocates the boss work from the B_0018A570 template, resolves the boss definition (parts table chosen by hard mode), sums part times, fades part textures, sets life/rest from the save area and resets the slots. Needs -fno-strict-aliasing. Remaining: the Original keeps hard and entry as register spills at sp0/sp4 (part in s7, th in fp); the empty asm \"m\" operands only approximate that, so the spill stores and the template address load are scheduled differently (sp0 reload lands in v0 not t0). hard/entry are pinned to a1/a2 across initFadeParam, and effect_blood_init takes its int argument last. */
 typedef struct {
     long long q[30];
 } BossTmpl;
@@ -49,7 +49,7 @@ extern char *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
 extern void texScaleClutAlpha(int, float);
 extern void initFadeParam(void *, int, int, float);
-extern int effect_blood_init(int, int, float, float, float, float, float, float);
+extern int effect_blood_init(int, float, float, float, float, float, float, int);
 extern void effectClearDamageWork(void *);
 extern void init_weakpoint_effect(void);
 extern void BossSprStatusBegin(void);
@@ -124,18 +124,23 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
             }
         }
     }
-    off = hard ? 4 : 0;
-    w->life = *(float *)((char *)w->hp + off);
-    if (entry) {
-        float sum = 0.0f;
-        int j;
-        for (j = 0; j < w->nparts; j++)
-            sum += *(float *)(w->save + 0x24 + j * 8);
-        w->rest = w->life - sum;
-    } else
-        w->rest = w->life;
-    initFadeParam(w->fade, hard, entry, 1.0f);
-    w->blood = effect_blood_init(part, *(int *)((char *)w->hp + 0x20), w->hp[2], w->hp[3], w->hp[4], w->hp[5], w->hp[6], w->hp[7]);
+    {
+        register int h asm("$5") = hard;
+        register int e asm("$6");
+        off = h ? 4 : 0;
+        w->life = *(float *)((char *)w->hp + off);
+        e = entry;
+        if (e) {
+            float sum = 0.0f;
+            int j;
+            for (j = 0; j < w->nparts; j++)
+                sum += *(float *)(w->save + 0x24 + j * 8);
+            w->rest = w->life - sum;
+        } else
+            w->rest = w->life;
+        initFadeParam(w->fade, h, e, 1.0f);
+    }
+    w->blood = effect_blood_init(part, w->hp[2], w->hp[3], w->hp[4], w->hp[5], w->hp[6], w->hp[7], *(int *)((char *)w->hp + 0x20));
     effectClearDamageWork(th);
     init_weakpoint_effect();
     BossSprStatusBegin();
