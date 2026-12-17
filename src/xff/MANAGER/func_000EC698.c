@@ -49,11 +49,12 @@ typedef struct {
     int data;
 } Entry;
 
-/* Parked: 7 diffs (28 before permuter runs; passing the entry as CheckControlDef's fourth
+/* Parked: 6 diffs (28 before permuter runs; writing the loop test's address as
+ * i + (int)first gives the Original's addu operand order (7 -> 6); passing the entry as CheckControlDef's fourth
  * argument took it from 13 to 10, and deriving ent from q took it to 7). Remaining: the
  * D_00139F7C walk sets up its loop constants (lui s5/s4, addiu s0, daddu s2) in a different
  * order, and the Original recomputes ent as first + i (addu a3) at the top of the body,
- * with the loop test using its own a0 = i + first, where gcc derives ent from q. Computing
+ * where gcc derives ent from q. Computing
  * ent as first + i gets CSE'd with the loop test (10 diffs). */
 #ifdef NONMATCHING
 static int func_000EC698(unsigned int *list, void *ctx)
@@ -69,7 +70,7 @@ static int func_000EC698(unsigned int *list, void *ctx)
 
     if (D_00139F7C) {
         char *q = (char *)first + 4;
-        for (i = 0; (e = dldEntry((unsigned int *)((char *)first + i))) != 0; q += 8, i += 8) {
+        for (i = 0; (e = dldEntry((unsigned int *)(i + (int)first))) != 0; q += 8, i += 8) {
             if (e != elseAlways) {
                 Entry *ent = (Entry *)(q - 4);
                 if (*(char **)(dldModule(&ent->ref) + 8) == _ControlDef) {
