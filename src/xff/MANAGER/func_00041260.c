@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 15 diffs (was 22): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
+#ifdef NONMATCHING /* Parked: 14 diffs (was 22; flag pinned to $a2 gives 15 -> 14): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -26,7 +26,7 @@ void func_00041260(char *c)
     char *s0;
     register char * s3 asm("$19");
     int id;
-    int flag;
+    register int flag asm("$6");
 
     if (opt)
         count = *(int *)(opt + 0x20);

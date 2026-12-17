@@ -139,10 +139,10 @@ static void func_000BC1B8(Cloth *cloth, void *work)
 }
 #endif
 
-/* Parked at 10 diffs: in case 1, one q variable serves as the loops' first
+/* Parked at 2 diffs: in case 1, one q variable serves as the loops' first
  * argument and as the s->pts reload, which keeps those loads in $a0 like the
- * Original. Left: case 0 rotates the param pointer, m and the next-point
- * pointer through $v1/$a0 the other way round. */
+ * Original; m pinned to $a0 fixes case 0's rotation (10 before). Left: the
+ * lwc1 of the point's z and m's decrement are scheduled the other way round. */
 #ifdef NONMATCHING
 extern void GetGeometryPointerPosition(Vec4 *, ClothGeo *);
 extern void clothmath_doubleTensionMove(Vec4 *p, Vec4 *q, Vec4 *anchor, float maxSq, float k, float lim);
@@ -157,7 +157,7 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
         int n = h->count;
         float len = h->param[1];
         float lim = h->param[2];
-        int m = h->n - 1;
+        register int m asm("$4") = h->n - 1;
         ClothStrand *s = cloth->strands;
 
         while (n--) {

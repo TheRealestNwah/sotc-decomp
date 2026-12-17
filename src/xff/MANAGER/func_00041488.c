@@ -1,4 +1,4 @@
-/* Parked at 10 diffs. Pinning opt to $s4 and moving the final transform into an inline helper
+/* Parked at 8 diffs (10 before i was pinned to $s6). Pinning opt to $s4 and moving the final transform into an inline helper
    (with the positions address as off + (int)positions) fix the s4/s5 swap and the last block.
    Remaining: the n loads use $v0 where the Original uses $v1, and the sll for off is scheduled
    before the inner loop invariants instead of after them. */
@@ -41,7 +41,7 @@ void func_00041488(Cls *c)
     Vec4 pquat;
     volatile int n;
     register int *opt asm("$20");
-    int i;
+    register int i asm("$22");
     int p;
     int off;
 
