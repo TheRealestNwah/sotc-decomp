@@ -149,6 +149,7 @@
   "src/xff/MANAGER/fontboard_light.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00010B10.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00011348.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00011730.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000124A0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_0004BC58.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00052A80.c": ["-fno-strict-aliasing"],
