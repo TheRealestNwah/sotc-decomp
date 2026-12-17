@@ -123,6 +123,7 @@
   "src/xff/MANAGER/CreateCsvModChkTempFileIppatu.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/DebugGetParentCharColAttr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": ["-fno-rerun-loop-opt"],
+  "src/xff/MANAGER/ExecGlobalLightMan.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBNext3.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetGeometryPointerWithCollisionDBDataGlobalPoint.c": ["-fno-strict-aliasing"],
