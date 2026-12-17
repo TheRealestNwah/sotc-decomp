@@ -1,4 +1,4 @@
-/* ~94 diffs, same length (100 words). VIF packet allocator in the func_00018228 family (see that park): 0x180 bytes, header count 4, two 0xB0-byte packets, 5-quad copy of D_00135D70 (the Original counts the copy down from 4 with bgez, unlike func_00018228), same constants and GS regs as func_00018228. Same register-allocation diffs as the family. */
+/* 89 diffs (was 94; an empty asm after the first a = arg != 0 ? ... select, found by tools/sweep.py), same length (100 words). VIF packet allocator in the func_00018228 family (see that park): 0x180 bytes, header count 4, two 0xB0-byte packets, 5-quad copy of D_00135D70 (the Original counts the copy down from 4 with bgez, unlike func_00018228), same constants and GS regs as func_00018228. Same register-allocation diffs as the family. */
 typedef unsigned long u64;
 typedef int s128 __attribute__((mode(TI)));
 extern char rootPtn[];
@@ -24,6 +24,7 @@ static void *func_000185B8(int arg)
         u64 b;
 
         a = arg != 0 ? (u64)((arg << 7) | 2) : (u64)((arg << 7) | 0x42);
+        __asm__ volatile("");
         b = arg != 0 ? (u64)((arg << 7) | 2) : (u64)((arg << 7) | 0x42);
         *(u64 *)(p + 0x40) = (a << 47) | 0x1000400000008005UL;
         *(u64 *)(p + 0) = 0x6000000AUL;

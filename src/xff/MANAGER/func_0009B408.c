@@ -1,4 +1,4 @@
-/* Parked: 117 diffs. Returns the surface vertex for a collision-tree node: for a direct entry (a != -1) it transforms the source vertex by the node matrix into the layout surface record when not yet built. Otherwise it sums the referenced vertices (each built on demand) into the shared record with VU0 and marks both modified. Remaining: the Original hoists the -1 constant before the register saves, and the lp/s registers are swapped in the list walk. */
+/* Parked: 103 diffs (was 117; an empty asm after a = s[0], found by tools/sweep.py). Returns the surface vertex for a collision-tree node: for a direct entry (a != -1) it transforms the source vertex by the node matrix into the layout surface record when not yet built. Otherwise it sums the referenced vertices (each built on demand) into the shared record with VU0 and marks both modified. Remaining: the Original hoists the -1 constant before the register saves, and the lp/s registers are swapped in the list walk. */
 #ifdef NONMATCHING
 extern void EntryModifiedManager(void *, int);
 
@@ -63,6 +63,7 @@ char *func_0009B408(char *obj, int idx)
             lp = *(int **)(recs + b * 4);
             s = lp + 1;
             a = s[0];
+            __asm__ volatile("");
             b_ = s[1];
             e = (char *)(a * 96 + (int)ent0);
             t = *(char **)(tab + a * 144 + 4);
