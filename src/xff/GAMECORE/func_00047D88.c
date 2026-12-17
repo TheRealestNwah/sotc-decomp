@@ -1,4 +1,4 @@
-/* Parked: 23 diffs with -fno-strict-aliasing (104 before), same size (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. The changed-cursor block comes first (cur != old), w+0x50 and the gcGlobalVar address are hoisted into locals before the scan loop, the cursor is re-read after the increment and pinned to a1, and 20.0f is one local shared by the divide and the last argument. Remaining: float register order of the two Q results (Original f2/f3 swapped against ours) and the copy of w+0x50 going to a3 instead of w+0x60's to t0. */
+/* Parked: 10 diffs with -fno-strict-aliasing (23 before), same size (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. The changed-cursor block comes first (cur != old), w+0x50 and the gcGlobalVar address are hoisted into locals before the scan loop, the cursor is re-read after the increment and pinned to a1, and 20.0f is one local shared by the divide and the last argument. The scan loop has its own qa2/lim2 (shared locals made them global pseudos and swapped the float registers), its distance asm is an inline vdist(w + 0x50, p60) with w+0x60 in a local, so only w+0x50 gets the loop copy. Remaining: the hoisted w+0x50 and its asm copy have a3/t0 swapped, the cur index shift lands in a1 (pin) instead of v0, and one slt temp is v1 instead of v0. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -10,6 +10,25 @@ extern void func_00047278(char *, char *, char *, char *);
 extern void func_00047C78(char *);
 extern void func_000479F0(char *, char *, float, float, float);
 
+static inline float vdist(void *a, void *b)
+{
+    float d;
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsub.xyzw vf7, vf5, vf6\n"
+                         "vmul.xyz vf7, vf7, vf7\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         ".word 0x4BA703BD\n"
+                         "vwaitq\n"
+                         "cfc2.ni $2, $vi22\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(d)
+                         : "r"(a), "r"(b)
+                         : "$2", "memory");
+    return d;
+}
 void func_00047D88(char *o)
 {
     char *w;
@@ -19,6 +38,8 @@ void func_00047D88(char *o)
     float qa;
     float qb;
     float lim;
+    float qa2;
+    float lim2;
     float r;
     float pa;
     float pb;
@@ -27,6 +48,7 @@ void func_00047D88(char *o)
     char *p160;
     char *q50;
     char *gv;
+    char *p60;
 
     w = o + 0x100;
     old = *(int *)(o + 0x340);
@@ -77,27 +99,15 @@ void func_00047D88(char *o)
             return;
         q50 = w + 0x50;
         gv = gcGlobalVar;
+        p60 = w + 0x60;
         do {
             *(s128 *)(w + 0x50) = *(s128 *)(*(char **)(o + 0x70) + (cur << 4));
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "vmul.xyz vf7, vf7, vf7\n"
-                                 "vmulax.w ACC, vf0, vf7x\n"
-                                 "vmadday.w ACC, vf0, vf7y\n"
-                                 "vmaddz.w vf7, vf0, vf7z\n"
-                                 ".word 0x4BA703BD\n"
-                                 "vwaitq\n"
-                                 "cfc2.ni $2, $vi22\n"
-                                 "mtc1 $2, %0\n"
-                                 : "=f"(qa)
-                                 : "r"(q50), "r"(w + 0x60)
-                                 : "$2", "memory");
-            qa = qa / *(float *)(o + 0x358);
-            *(float *)(w + 0xA0) = qa;
-            lim = *(float *)(gv + 0x190) * *(float *)(o + 0x350);
-            *(float *)(w + 0xA4) = lim;
-            if (lim <= qa)
+            qa2 = vdist(w + 0x50, p60);
+            qa2 = qa2 / *(float *)(o + 0x358);
+            *(float *)(w + 0xA0) = qa2;
+            lim2 = *(float *)(gv + 0x190) * *(float *)(o + 0x350);
+            *(float *)(w + 0xA4) = lim2;
+            if (lim2 <= qa2)
                 goto found;
             *(int *)(o + 0x340) = *(int *)(o + 0x340) + 1;
             cur = *(int *)(o + 0x340);
