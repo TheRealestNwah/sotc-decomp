@@ -3,12 +3,10 @@ typedef int s128 __attribute__((mode(TI)));
 extern char *getPointDataByAreaIdx();
 extern const float RO_001812F0;
 
-#ifdef NONMATCHING /* 2 diffs (was 115, then 40) with -fno-strict-aliasing (config/ee_cflags.json): 12-argument candidate scorer;
-   prologue and pinned $s0..$fp match. a3 and t2 (the cntB value and the third counter array) live in volatile stack
+/* 12-argument candidate scorer. Needs -fno-strict-aliasing (config/ee_cflags.json). a3 and t2 (the cntB value and the third counter array) live in volatile stack
    locals at sp+0x20/0x24, stored in the prologue and reloaded at each use as in the Original. RO_001812F0 is a const
-   read-only static, so its load schedules ahead of the counter stores; the sp+0x20 reloads go through $v1, and the
-   else branch builds the 1 for *flag in $a0 first. Remaining: the prologue loads va (sp+0x90) before the best pointer
-   (sp+0x98) instead of last; reordering the pins does not move it. */
+   read-only static, so its load schedules ahead of the counter stores. The best pin is declared after the va local,
+   which makes the prologue load va (sp+0x90) last like the Original. */
 static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va0, float *best0)
 {
     register char *cam __asm__("$18") = cam0;
@@ -19,12 +17,12 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
     register int *cnt __asm__("$17") = cnt0;
     register int *flag __asm__("$19") = flag0;
     register char *vb __asm__("$16") = vb0;
-    register float *best __asm__("$22") = best0;
     float d[4] __attribute__((aligned(16)));
     float e[4] __attribute__((aligned(16)));
     float dot;
     char *pd;
     char *va = va0;
+    register float *best __asm__("$22") = best0;
     volatile int sp20 = a3;
     int *volatile sp24 = cntC;
 
@@ -95,4 +93,3 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
         *flag = one; }
     }
 }
-#endif
