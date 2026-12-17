@@ -81,8 +81,6 @@ static inline float lerpf(float x, float x0, float x1, float y0, float y1)
 }
 
 
-/* Parked: 3 differing words (7 before assigning the 1.0f in the final t = 1 - (z+1)*0.5 tail through cur; the rest is register allocation there). Built with -fno-gcse (config/ee_cflags.json): the Original rereads p->x40/x48 at the clamps instead of reusing the branch loads. */
-#ifdef NONMATCHING
 static void func_000AB478(char *w)
 {
     Vec4 v;
@@ -111,6 +109,7 @@ static void func_000AB478(char *w)
         v.f[1] = 0.0f;
         normalizeXYZ(v.f, v.f);
         quatRotateVector(&v, (float *)(w + 0x2B0), &v);
+        __asm__ volatile("");
         t = 1.0f - (v.f[2] + (cur = 1.0f)) * 0.5f; /* 1.0f through cur (permuter find) */
         if (v.f[0] > 0.0f) t = -t;
         *(float *)(w + 0x2C0) = t * f;
@@ -121,4 +120,3 @@ static void func_000AB478(char *w)
         AI_UpdateVelocity((float *)(w + 0x308), 0.0f, 0.5f);
     }
 }
-#endif
