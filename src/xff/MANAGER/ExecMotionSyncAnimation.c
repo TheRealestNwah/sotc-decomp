@@ -1,4 +1,4 @@
-/* Parked: 11 diffs (was 13; an empty asm after the fr[2] load, found by tools/sweep.py) (was 21; cnt pinned to $s0). The remaining diffs are node and the kinds offset swapping $fp/$s7, plus the scheduling of the loop setup. Synchronised motion: resets the damage class, and if the layout has a sync
+/* Parked: 10 diffs (was 13; empty asms after the fr[2] load and after the quatMatrix call, found by tools/sweep.py) (was 21; cnt pinned to $s0). The remaining diffs are node and the kinds offset swapping $fp/$s7, plus the scheduling of the loop setup. Synchronised motion: resets the damage class, and if the layout has a sync
    list, takes the parent node's quaternion matrix and runs func_0008D6D0 for each active entry
    at the current float frame. The node++/node-- pair (from the permuter) gets the Original's
    register split for node and parent; an empty asm after the fr[2] store keeps it ahead of the
@@ -96,6 +96,7 @@ int ExecMotionSyncAnimation(char *obj, int arg1, float t, float dt)
         if (nodeId > 0) {
             GetMotionNodeQuaternionPos(*(void **)(lay + 0x13C), *(void **)(lay + 0x134), geom, nodeId, 1);
             quatMatrix(*(void **)(lay + 0x158), *(void **)(lay + 0x13C), *(void **)(lay + 0x134));
+            __asm__ volatile("");
             parent = obj;
             node = 0;
         }
