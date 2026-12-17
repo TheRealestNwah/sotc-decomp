@@ -1,4 +1,4 @@
-/* Parked: 85 diffs, same length (98 words). Constants-only sibling of func_00018228 (see that file): 0x160-byte allocation, packet 2 at +0xC0, 4-quad copy from D_00135D30, 0x60000009 / 0x6C058000, GS reg low word 0x8004. Written the same way as func_00018228 (constant locals before iosMallocAlign, int arg widened to s64); the remaining diffs are the same. */
+/* Parked: 72 diffs, same length (98 words; 85 before j was pinned to $s7). Constants-only sibling of func_00018228 (see that file): 0x160-byte allocation, packet 2 at +0xC0, 4-quad copy from D_00135D30, 0x60000009 / 0x6C058000, GS reg low word 0x8004. Written the same way as func_00018228 (constant locals before iosMallocAlign, int arg widened to s64); the remaining diffs are the same. */
 typedef unsigned long u64;
 typedef long s64;
 typedef int s128 __attribute__((mode(TI)));
@@ -28,7 +28,7 @@ static void *func_000183F0(int arg)
         char *p = *slot;
         s128 *src = D_00135D30;
         s128 *dst;
-        unsigned int j;
+        register unsigned int j asm("$23");
         s64 sel = ((s64)arg << 7) | (arg != 0 ? 2 : 0x42);
 
         *(s64 *)(p + 0x40) = (sel << 47) | tag48;

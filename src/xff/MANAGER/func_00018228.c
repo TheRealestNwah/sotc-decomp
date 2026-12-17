@@ -1,4 +1,4 @@
-/* Parked: 85 diffs, same length (98 words). Allocates and fills a pair of VIF/GIF packets (iosMallocAlign 0x180 bytes, header words 8/0xC point at the two 0xB0-byte packets): each packet gets the DMAtag-like words (0x6000000A, 0x10000000, 0x01000101, 0x6C0103A0, 0x6C068000), two GS-reg qwords whose value is ((arg << 7) | (arg ? 2 : 0x42)) << 47 | 0x10004000_0000800x, a 5-quad copy of D_00135CE0, and a 0x14000012 / 0x10000000 tail. Sibling func_000183F0 differs only in constants (0x160 bytes, 4 quads from D_00135D30, 0x60000009, 0x6C058000, reg low word 8004). The GIF tag constants are locals set before iosMallocAlign (declared in reverse so they land in $s2-$s6 like the Original, with the 0x01000101 word in $s1), and arg is an int widened to s64 for the shift. Remaining: the Original keeps the source table address in $s7 and a copy of arg in $t2, and computes (arg << 7) twice (one copy hoisted into $t1, one inside the loop) with two movn; ours computes one sel with movz. Writing the two GS-reg values as separate expressions made it worse (95-108). */
+/* Parked: 72 diffs, same length (98 words; 85 before j was pinned to $s7). Allocates and fills a pair of VIF/GIF packets (iosMallocAlign 0x180 bytes, header words 8/0xC point at the two 0xB0-byte packets): each packet gets the DMAtag-like words (0x6000000A, 0x10000000, 0x01000101, 0x6C0103A0, 0x6C068000), two GS-reg qwords whose value is ((arg << 7) | (arg ? 2 : 0x42)) << 47 | 0x10004000_0000800x, a 5-quad copy of D_00135CE0, and a 0x14000012 / 0x10000000 tail. Sibling func_000183F0 differs only in constants (0x160 bytes, 4 quads from D_00135D30, 0x60000009, 0x6C058000, reg low word 8004). The GIF tag constants are locals set before iosMallocAlign (declared in reverse so they land in $s2-$s6 like the Original, with the 0x01000101 word in $s1), and arg is an int widened to s64 for the shift. Remaining: the Original keeps the source table address in $s7 and a copy of arg in $t2, and computes (arg << 7) twice (one copy hoisted into $t1, one inside the loop) with two movn; ours computes one sel with movz. Writing the two GS-reg values as separate expressions made it worse (95-108). */
 typedef unsigned long u64;
 typedef long s64;
 typedef int s128 __attribute__((mode(TI)));
@@ -28,7 +28,7 @@ static void *func_00018228(int arg)
         char *p = *slot;
         s128 *src = D_00135CE0;
         s128 *dst;
-        unsigned int j;
+        register unsigned int j asm("$23");
         s64 sel = ((s64)arg << 7) | (arg != 0 ? 2 : 0x42);
 
         *(s64 *)(p + 0x40) = (sel << 47) | tag48;
