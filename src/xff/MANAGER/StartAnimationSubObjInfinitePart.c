@@ -1,4 +1,4 @@
-/* Parked: 14 diffs. Switch on type (2..48): 2 func_00090D28, 4 wind, 7 camera vibration, 12 SE, 39-42 camera region, 45 func_00090DC0, 47 volume shape, 48 wind box. The case bodies are in the Original order (4, 48, 47, 2, 45, 7, 12, 39-42). The wind cases share the function-level wp/tmp, hold &wp in a pointer set before GetLayoutClass, and keep layout block-local. Remaining: the 0x48/0x40 field addresses are scheduled in a different order in the three wind cases, and case 47 sets its two constant arguments in the other order. */
+/* Parked: 12 diffs (was 14). Switch on type (2..48): 2 func_00090D28, 4 wind, 7 camera vibration, 12 SE, 39-42 camera region, 45 func_00090DC0, 47 volume shape, 48 wind box. The case bodies are in the Original order (4, 48, 47, 2, 45, 7, 12, 39-42). The wind cases share the function-level wp/tmp, hold &wp in a pointer set before GetLayoutClass, and keep layout block-local. Case 47 hands the kick a second pointer to wp (q), from the permuter. Remaining: the 0x48/0x40 field addresses are scheduled in a different order in the three wind cases, and case 47 sets its two constant arguments in the other order. */
 #ifdef NONMATCHING
 extern char *GetLayoutClass();
 extern void SetGeometryPointerNodePosState();
@@ -57,7 +57,19 @@ int StartAnimationSubObjInfinitePart(int a0, int obj, int a2, char *a3, int a4, 
         WIND_CASE(updateWindGeo(obj, a3, 0, a6, handle, 1), SequenceKickWindBox)
         break;
     case 47:
-        WIND_CASE(updateVolumeShapePQSGeo(obj, a3, 0, a6, handle, 1, 0), SequenceKickWindVolumeShape)
+    {
+        char *layout;
+        WindParam *q;
+        updateVolumeShapePQSGeo(obj, a3, 0, a6, handle, 1, 0);
+        p = q = &wp;
+        layout = GetLayoutClass(obj);
+        q->a = layout + 0x1B8;
+        wp.b = layout + 0x48;
+        wp.d = layout + 0x44;
+        wp.c = layout + 0x40;
+        SetGeometryPointerNodePosState(tmp, obj, 0, IdentityQuaternion, ZeroPoint);
+        result = SequenceKickWindVolumeShape(handle, q);
+    }
         break;
     case 2:
         result = func_00090D28(obj, a3, a3, a6 + 0x10, handle, a2);
