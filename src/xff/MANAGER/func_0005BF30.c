@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked attempt: 11 differing words (was 18). The cos/sin table values are read into locals c0, s0, c1, s1 in that order, and the v0 block is filled before the v1 block. Remaining: c0/s0 land in $f3/$f2 swapped, plus an $f4/$f5 swap. */
+/* Parked attempt: 4 differing words (was 11). The cos/sin table values are read into locals c0, s0, c1, s1 in that order, pinned to $f2, $f3, $f0 and $f1, and the v0 block is filled before the v1 block. Remaining: the two products by $f21 land in $f5/$f4 instead of $f4/$f5 (pins on the products, statement orders and the decl-order/barrier sweep don't move them). */
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4;
 extern void iosSetCurrentMatrix(void *);
 extern void iosApplyCurrentMatrix(void *, void *);
@@ -100,7 +100,10 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
         int j0 = (i + 6) & 7;
         int j1 = (i + 7) & 7;
         {
-        float c1, s1, c0, s0;
+        register float s0 __asm__("$f3");
+        register float c0 __asm__("$f2");
+        register float s1 __asm__("$f1");
+        register float c1 __asm__("$f0");
         c0 = cosT[j0];
         s0 = sinT[j0];
         c1 = cosT[j1];
