@@ -49,7 +49,7 @@ extern int ClipCollisionFinderWithKeep4DSlopeLimitCB(CollisionHit *, void *, voi
 extern int func_000A43F8(void *, void *, void *, int, int, float, float, void *, void *);
 
 #ifdef NONMATCHING
-/* Parked: 97 words differ (the Original keeps &qc in $fp per branch and spills a3/t0). */
+/* Parked: 76 words differ (was 97; an empty asm after keep->have = 0, found by tools/sweep.py; the Original keeps &qc in $fp per branch and spills a3/t0). */
 int SlideCollisionFinder4DCB(char *finder, s128 *p, s128 *q, int a3, int t0, void *filter, void *user, float f12, float f13)
 {
     CollisionHit hit;
@@ -60,6 +60,7 @@ int SlideCollisionFinder4DCB(char *finder, s128 *p, s128 *q, int a3, int t0, voi
     s128 *qq = &qc;
 
     keep->have = 0;
+    __asm__ volatile("");
     if (filter != 0)
         ok = ClipCollisionFinderWithKeep4DSlopeLimitCB(&hit, &pc, qq, a3, t0, filter, 0, user, f12, f13);
     else
