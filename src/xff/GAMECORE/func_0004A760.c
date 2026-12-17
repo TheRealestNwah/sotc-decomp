@@ -95,7 +95,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                            : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 7 diffs, same word count. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. An empty volatile asm at the top of the final loop stops gcc strength-reducing A - 1 into its own register, so it is recomputed at the top like the Original (22 to 7). Left: the mesh-loop preheader schedule (rootPtn lui and the f10 store before j = 0). */
+#ifdef NONMATCHING /* 6 diffs, same word count. The mesh loop is an if (n > 0) do-while with j = 0 inside the guard, which puts j = 0 in the blez delay slot like the Original. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. An empty volatile asm at the top of the final loop stops gcc strength-reducing A - 1 into its own register, so it is recomputed at the top like the Original (22 to 7). Left: the Original computes the rootPtn upper half before the n > 0 guard (a rootPtn local is far worse, 131). */
 static void func_0004A760(Obj *o, int heap, Def *d, int lev)
 {
     Vec4 step;
@@ -142,10 +142,10 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
             int k = 0;
             int n = d->f50;
             int j;
-            int *p;
             o->f10 = 0;
-            p = o->f14;
-            for (j = 0; j < n; j++) {
+            if (n > 0) {
+            j = 0;
+            do {
                 int m;
                 if (j == (n - 1)) {
                     m = meshCreate(rootPtn, 2, rest / 2, 1, 0);
@@ -158,6 +158,7 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
                 }
                 o->f14[j] = m;
                 k += 29;
+            } while (++j < n);
             }
             o->f34 = 0;
         }
