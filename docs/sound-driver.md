@@ -361,8 +361,11 @@ and SDL, with the hall reverb (`--dry` without), to check the chain by ear.
    The server side is done: `port/sdk/sdk_sg2.c` registers the driver as
    RPC server `0x11223344` on the SDK adapters' SIF layer, over the shared IOP
    memory, with optional lock callbacks for `sound_out_lock`
-   (docs/sdk-adapters.md). Left: the host frame loop that starts it next to
-   the SPU2 model and the SDL output.
+   (docs/sdk-adapters.md). `port/sdk/sdk_sg2_sdl.c` (SDL build) starts it
+   next to the SPU2 model and the SDL output, locking calls against the audio
+   thread; nothing is needed per frame. `test_sdk_sg2_sdl` checks it on SDL's
+   dummy audio driver. Left: the port's main program calling it, once there is
+   one that runs Game code (M3).
 
 ## Odd behaviour to keep
 

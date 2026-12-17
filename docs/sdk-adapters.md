@@ -683,6 +683,7 @@ Boot to title first; saves last.
    and the Sound driver's server (docs/sound-driver.md, step 6). Done:
    `sdk_sif.c`, `sdk_sg2.c`, tested by `test_sdk_sif` (the driver over RPC
    gives the same libsd calls and status blocks as called directly).
+   `sdk_sg2_sdl.c` puts that server on SDL audio (`test_sdk_sg2_sdl`).
 4. **The remaining kernel calls**: `DelayThread` on a virtual clock,
    `DIntr`/`EIntr`, the interrupt handler table, `FlushCache`, `sdk_kernel.h`
    with the SDK names, and the arena heap (`malloc`). Done: in `ee_kernel.c`
