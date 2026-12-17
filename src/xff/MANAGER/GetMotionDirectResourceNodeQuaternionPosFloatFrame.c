@@ -1,5 +1,3 @@
-/* Parked: 6 diffs, same size (242 words). Option-node quaternion/position from a motion's direct resource: finds the option index, samples it, then walks the parent chain twice over a VLA of node frames (quaternion product, then rotate-and-add positions). The &qa operand of the final rotate pinned to $v0 gives the Original's extra copy; pp pinned to $a1; the opts and arr addresses written as base + shift / shift + (int)arr fix the addu operand orders (72 -> 6). Left: in the position loop the Original loads cls->nodes into $v0 for the pos address and $v1 for the parent link; here they are swapped (pins on either address 8-10). */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -89,12 +87,12 @@ int GetMotionDirectResourceNodeQuaternionPosFloatFrame(Vec4 *q, Vec4 *pos, Cls *
 {
     Vec4 buf;
     Vec4 qa;
-    Vec4 pa;
     int parent;
     int i;
     int j;
     int k;
     Vec4 *pq;
+    Vec4 pa;
     register Vec4 *pp asm("$5");
 
     if (node > 0 && (node & 0x10000)) {
@@ -116,7 +114,8 @@ int GetMotionDirectResourceNodeQuaternionPosFloatFrame(Vec4 *q, Vec4 *pos, Cls *
                 pp = &pa;
                 for (; k != -1; k = cls->nodes[k].parent) {
                     quatRot(pp, (Vec4 *)((k << 4) + (int)arr));
-                    vecAddXYZ(pp, &cls->nodes[k].pos);
+                    __asm__ volatile("");
+                    vecAddXYZ(pp, &((Node *)((k << 6) + (int)cls->nodes))->pos);
                 }
                 { register Vec4 *t asm("$2") = &qa; quatRotAdd(pos, t, pp); }
                 quatMulInto(&qa, q);
@@ -126,4 +125,3 @@ int GetMotionDirectResourceNodeQuaternionPosFloatFrame(Vec4 *q, Vec4 *pos, Cls *
     }
     return 0;
 }
-#endif
