@@ -23,56 +23,23 @@ string gives one, otherwise after its first and last functions.
 - `_putString` 620
 - `OutputLinkerScriptFile` 1220 *parked*
 
-## KERNEL (16)
+## KERNEL (4)
 
-9 Source groups to go, 329 fully matched.
-
-### iosSendMsg .. iosNetOpen: 1 of 15 unmatched
-
-- `func_00004A20` 472 *parked*
-
-### get_letter_type .. iosGetFontIDWithEUC: 1 of 13 unmatched
-
-- `iosConvertStringSJIStoEUC` 316 *parked*
-
-### InitIopDev .. iosMouseSetCallBackFunc: 1 of 9 unmatched
-
-- `func_0001F070` 628 *parked*
-
-### Sg2SepTickProc .. Sg2SepInit: 1 of 2 unmatched
-
-- `Sg2SepTickProc` 668 *parked*
-
-### Sg2SlotTickProc .. Sg2SlotInit: 1 of 2 unmatched
-
-- `Sg2SlotTickProc` 2488
-
-### iosPushDCWithClear .. InitDL: 2 of 26 unmatched
-
-- `iosDlChainHead` 196 *parked*
-- `iosDlChainHeadCurrent` 200 *parked*
+2 Source groups to go, 336 fully matched.
 
 ### Sg2SlotSetBasicParam .. Sg2SlotSetNoiseOffBit: 2 of 43 unmatched
 
 - `Sg2SlotSetPitch` 120 *parked*
 - `Sg2SlotSetLfoPitchSpeed` 180 *parked*
 
-### get_vabid .. IirParam: 3 of 75 unmatched
+### get_vabid .. IirParam: 2 of 75 unmatched
 
 - `func_0002E068` 176 *parked*
-- `Sg2ExPcmOutputSetAutoFilterDirect` 200 *parked*
 - `Sg2ExPcmInputSetAutoFilterDirect` 240 *parked*
 
-### Sg2ExStAdpcmGetUserParam .. debug_mod_config: 4 of 85 unmatched
+## MANAGER (284)
 
-- `func_00020FD0` 400 *parked*
-- `Sg2ModTickProc` 932 *parked*
-- `func_00023DD0` 1608 *parked*
-- `T_00023200` 3024
-
-## MANAGER (296)
-
-52 Source groups to go, 536 fully matched.
+48 Source groups to go, 540 fully matched.
 
 ### bossDeathEffectEnd: 1 of 1 unmatched
 
@@ -81,6 +48,10 @@ string gives one, otherwise after its first and last functions.
 ### depthOfField: 1 of 1 unmatched
 
 - `depthOfField` 3240 *parked*
+
+### screenBlur .. cameraBlur: 1 of 3 unmatched
+
+- `screenBlur` 2436 *parked*
 
 ### ptclmanBuildMatPacket: 1 of 1 unmatched
 
@@ -102,13 +73,9 @@ string gives one, otherwise after its first and last functions.
 
 - `texTransResolve` 14664 *parked*
 
-### NewCreateFogColClass .. AddCollMan: 1 of 5 unmatched
+### charrootdyn_parentpointxzfitstab .. motrootdyn_startpendulum_with_VCOL: 1 of 14 unmatched
 
-- `NewCreateFogColClass` 520 *parked*
-
-### GameLightCalcImpact .. AddGlLightMan: 1 of 3 unmatched
-
-- `func_0007C670` 1156 *parked*
+- `pendulum` 6560
 
 ### GetNextSortObj: 1 of 1 unmatched
 
@@ -126,38 +93,25 @@ string gives one, otherwise after its first and last functions.
 
 - `FlushPadHistory` 804
 
-### sound3DCalc .. seUnloadBDFile: 1 of 24 unmatched
-
-- `sePlay3D` 472 *parked*
-
-### get_apply_camera_region .. get_col_attr_cam_region_select_index: 1 of 8 unmatched
-
-- `get_apply_camera_region` 424 *parked*
-
-### screenBlur .. cameraBlur: 2 of 3 unmatched
-
-- `cameraBlur` 2004
-- `screenBlur` 2436
-
 ### spriteInitObject .. spriteCreateObject: 2 of 13 unmatched
 
 - `spriteDrawSpriteTexNoSet` 3572
 - `spriteDrawSprite` 3688
 
-### charrootdyn_parentpointxzfitstab .. motrootdyn_startpendulum_with_VCOL: 2 of 14 unmatched
-
-- `func_00069300` 804 *parked*
-- `pendulum` 6560
-
 ### SetDemoMotionOrientInfo .. ExecFogColMan: 2 of 3 unmatched
 
+- `func_00070B20` 1336 *parked*
 - `ExecFogColMan` 1240
-- `func_00070B20` 1336
+
+### windowSetTex .. createAdpcmTest: 2 of 38 unmatched
+
+- `func_000DB530` 528 *parked*
+- `T_000DBFC0` 1104 *parked*
 
 ### CreateEndAutoModFile .. sheetFsInit: 2 of 23 unmatched
 
 - `func_000DEE30` 464 *parked*
-- `func_000DFEB0` 2100
+- `func_000DFEB0` 2100 *parked*
 
 ### sheetFileUnloadCallBack .. sheetfileInit: 2 of 16 unmatched
 
@@ -205,12 +159,6 @@ string gives one, otherwise after its first and last functions.
 - `mcManager` 600 *parked*
 - `func_000CCCF0` 1424
 - `func_000CD2B8` 1976
-
-### windowSetTex .. createAdpcmTest: 3 of 38 unmatched
-
-- `func_000DB530` 528 *parked*
-- `func_000DB0B8` 732 *parked*
-- `T_000DBFC0` 1104 *parked*
 
 ### dsysInit .. _dsysOpen: 3 of 11 unmatched
 
@@ -387,11 +335,10 @@ string gives one, otherwise after its first and last functions.
 - `glRotatef` 1072
 - `func_000121E8` 2572
 
-### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 13 of 121 unmatched
+### getZFogNear .. GetMotionOptionNodeBooleanInfoFloatFrameDirectResource: 12 of 121 unmatched
 
 - `GetMotionNS_RootShiftInfo` 304 *parked*
 - `GetMotionColSphereInfoIntFrame` 356 *parked*
-- `resourceRot` 584 *parked*
 - `GetMotionStretchRatio` 596 *parked*
 - `GetMotionFloatFrame` 608 *parked*
 - `InterPOrObjectAnimation` 672 *parked*
@@ -479,7 +426,7 @@ string gives one, otherwise after its first and last functions.
 - `GetCharaRootDynamics` 3696
 - `func_00053F80` 3936
 
-### resetMicroCodeManager .. objfilter: 44 of 174 unmatched
+### resetMicroCodeManager .. objfilter: 40 of 174 unmatched
 
 - `ConstructorCollisionDynamics` 112 *parked*
 - `NippingCheckCollisionFindetWithKeep4D` 316 *parked*
@@ -489,15 +436,11 @@ string gives one, otherwise after its first and last functions.
 - `GetCollisionDBNext3Direct` 580 *parked*
 - `GetCollisionDBNext3` 592 *parked*
 - `SlideCollisionFinder4DCB` 600 *parked*
-- `GetCollisionDBPlane` 616 *parked*
 - `func_000A3F00` 616 *parked*
 - `AddCollisionDBCallBack` 620 *parked*
 - `AddCollisionDB` 628 *parked*
-- `func_0009A7C0` 632 *parked*
 - `GetCollisionDBCallBack` 636 *parked*
 - `func_0009B408` 648 *parked*
-- `func_0009A258` 684 *parked*
-- `func_0009A508` 692 *parked*
 - `DebugDispCollisionEdge` 820 *parked*
 - `func_0009C508` 904 *parked*
 - `func_0009AA70` 976 *parked*
@@ -526,13 +469,9 @@ string gives one, otherwise after its first and last functions.
 - `func_000A2B30` 3832
 - `func_000A1580` 5496
 
-## GAMECORE (239)
+## GAMECORE (234)
 
-53 Source groups to go, 719 fully matched.
-
-### constructor_nico_yaw_pitch_cntrl .. get_merge_pitch_nico_yaw_pitch_cntrl: 1 of 55 unmatched
-
-- `set_offset_yaw_parameter_nico_yaw_pitch_cntrl` 208 *parked*
+48 Source groups to go, 724 fully matched.
 
 ### nico_pendulumtest: 1 of 1 unmatched
 
@@ -544,7 +483,7 @@ string gives one, otherwise after its first and last functions.
 
 ### st_boss_dead .. nico_shamanStart: 1 of 11 unmatched
 
-- `func_00096E00` 1900
+- `func_00096E00` 1900 *parked*
 
 ### nico_sheathScript: 1 of 1 unmatched
 
@@ -554,41 +493,25 @@ string gives one, otherwise after its first and last functions.
 
 - `begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager` 552 *parked*
 
-### calcMoveQuaternion: 1 of 1 unmatched
-
-- `calcMoveQuaternion` 596 *parked*
-
-### calcProgRotRatio: 1 of 1 unmatched
-
-- `calcProgRotRatio` 476 *parked*
-
 ### createSlowLegCtrlWork .. deleteSlowLegCtrlWork: 1 of 19 unmatched
 
-- `func_0010E5A8` 2864
+- `func_0010E5A8` 2864 *parked*
 
 ### createWormCtrlWork .. getBuryingWormCtrlWork: 1 of 31 unmatched
 
-- `func_00111218` 6328
+- `func_00111218` 6328 *parked*
 
 ### updateAttackWork .. setAttackHeadDataFormNowMode: 1 of 14 unmatched
 
 - `updateAttackWork` 2448 *parked*
 
-### initScriptDataSystem .. finishLoadMotList: 1 of 12 unmatched
-
-- `updateScriptDataSystem` 6104 *parked*
-
-### updateInterestWork: 1 of 1 unmatched
-
-- `updateInterestWork` 1208
-
 ### nico_aimIK: 1 of 1 unmatched
 
-- `nico_aimIK` 2676
+- `nico_aimIK` 2676 *parked*
 
 ### nico_attackIK_waist: 1 of 1 unmatched
 
-- `nico_attackIK_waist` 2268
+- `nico_attackIK_waist` 2268 *parked*
 
 ### initBuriesIKWork .. updateGazeIKWork: 1 of 14 unmatched
 
