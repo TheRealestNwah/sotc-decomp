@@ -1,8 +1,13 @@
-#ifdef NONMATCHING /* 6 diffs (was 16; empty asms after the first goto zero and after one = 1, found by tools/sweep.py) (was 44; diff pinned to $s0 gives 20 -> 16): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
+/* Both 0.0f returns share one exit (goto zero), and the constant 1 is a local made
+ * opaque by a volatile empty asm, so it lives in a saved register across the call.
+ * diff and pos are copied into locals pinned to $s0/$s2 for the Original's
+ * saved-register numbering; the empty asms after the first goto zero and after
+ * one = 1 came from tools/sweep.py. */
 extern int ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(void *, void *, void *);
 
-static float func_000CBDE0(float *lenSq, void *diff_, void *pos, char *obj)
+static float func_000CBDE0(float *lenSq, void *diff_, void *pos_, char *obj)
 {
+    register void *pos asm("$18") = pos_;
     register void *diff asm("$16") = diff_;
     int type;
     int one;
@@ -40,4 +45,3 @@ static float func_000CBDE0(float *lenSq, void *diff_, void *pos, char *obj)
 zero:
     return 0.0f;
 }
-#endif
