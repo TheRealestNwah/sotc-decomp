@@ -1,11 +1,15 @@
-#ifdef NONMATCHING /* 3 diffs (was 19): ba declared first gives the Original's stack slots (ba sp+0, bb +0x10, bc +0x20, bd +0x30), and pointers to bb/bc/bd pinned to $s1/$s4/$s5 give its saved-register numbering. Left: the GetTRS_Onake_From_ObjectAnimation argument setup runs a1, a2, a3, t0 where the Original runs a2, t0, a3, a1 (arg pins, prototype-less call, sweep stay at 3). Earlier: listing v1 twice in the first blend asm fixes v1's register; each VU0 run moves t with its own mfc1, switch cases store the second field last, case 2 sits before case 1. */
+/* ba declared first gives the Original's stack slots, and pointers to bb/bc/bd
+ * pinned to $s1/$s4/$s5 its saved-register numbering. v1 is copied into a local
+ * pinned to $s0, which gives the call's argument setup order; listing v1 twice in
+ * the first blend asm fixes its register. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
 extern void GetTRS_Onake_From_ObjectAnimation(int *, Vec4 *, Vec4 *, Vec4 *, Vec4 *);
 
-void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, float t)
+void InterPOrObjectAnimation(int *obj, Vec4 *v1_, Vec4 *v2, Vec4 *v3, Vec4 *v4, float t)
 {
+    register Vec4 *v1 asm("$16") = v1_;
     Vec4 ba, bb, bc, bd, be, bf;
     float dot;
     register Vec4 *pbb asm("$17") = &bb;
@@ -112,4 +116,3 @@ void InterPOrObjectAnimation(int *obj, Vec4 *v1, Vec4 *v2, Vec4 *v3, Vec4 *v4, f
         break;
     }
 }
-#endif
