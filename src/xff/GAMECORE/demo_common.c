@@ -34,11 +34,11 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 2 diffs (was 254), same size (272 words). The partition from iosCreatePartition is stored at
+/* The partition from iosCreatePartition is stored at
    layout +0x2D4 and used for the allocation, and gcGlobalVar goes through a block-local pointer so only its %hi is
    hoisted. The segment-load result buffer and the source's +0x40 word are read through int/float unions, so their
    int loads stay behind the float stores like the Original; the new +0x3C value has its own local, apart from the
-   loop-long step. Remaining: case 0 builds the constant 1 for the state store in $v1, not $v0. */
+   loop-long step. Case 0's state = 1 goes through a $v0 pin, as in the Original. */
 typedef struct {
     int state;
     int ready1;
@@ -99,7 +99,7 @@ void demo_common(void)
             w->seg = stagemanager_getStageNumberWithStageDataStrptr(w->res + 0x10);
             if (w->seg > 0) {
                 sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, w->seg, sp.i);
-                w->state = 1;
+                { register int one __asm__("$2") = 1; w->state = one; }
             } else {
                 w->state = 6;
             }
@@ -164,4 +164,3 @@ void demo_common(void)
         scrRun();
     }
 }
-#endif
