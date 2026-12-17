@@ -38,7 +38,7 @@ import random
 import re
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -180,30 +180,46 @@ def declaration_orders(n: int) -> list[tuple[int, ...]]:
     return orders
 
 
-def variants(
-    source: str,
-    name: str,
-    pins: list[str],
-    registers: list[str],
-    barriers: bool,
-    decl_order: bool,
-) -> Iterator[Variant]:
-    """Every combination, the unchanged source first."""
-    base = choose_markers(source, tuple(0 for _ in markers(source)))
-    start, end = function_body(base, name)
-    body = base[start:end]
-    marker_axes = [range(len(alts)) for alts in markers(source)]
-    decls, _ = leading_declarations(body)
-    orders = declaration_orders(len(decls)) if decl_order else [None]
-    pin_axes = [[None, *registers] for _ in pins]
-    barrier_axis = [None, *range(len(statement_lines(body)))] if barriers else [None]
-    for m, order, regs, barrier in itertools.product(
-        itertools.product(*marker_axes),
-        orders,
-        itertools.product(*pin_axes),
-        barrier_axis,
-    ):
-        chosen = tuple((v, r) for v, r in zip(pins, regs, strict=True) if r is not None)
+class Variants(Sequence):
+    """Every combination, the unchanged source first. Built one at a time: with
+    barriers and several pins there are far too many to hold in memory."""
+
+    def __init__(
+        self,
+        source: str,
+        name: str,
+        pins: list[str],
+        registers: list[str],
+        barriers: bool,
+        decl_order: bool,
+    ) -> None:
+        base = choose_markers(source, tuple(0 for _ in markers(source)))
+        start, end = function_body(base, name)
+        body = base[start:end]
+        self._pins = pins
+        self._markers = len(markers(source))
+        decls, _ = leading_declarations(body)
+        self._axes = [
+            *[range(len(alts)) for alts in markers(source)],
+            declaration_orders(len(decls)) if decl_order else [None],
+            *[[None, *registers] for _ in pins],
+            [None, *range(len(statement_lines(body)))] if barriers else [None],
+        ]
+
+    def __len__(self) -> int:
+        return math.prod(len(axis) for axis in self._axes)
+
+    def __getitem__(self, index: int) -> Variant:
+        if not 0 <= index < len(self):
+            raise IndexError(index)
+        values = []
+        for axis in reversed(self._axes):
+            index, digit = divmod(index, len(axis))
+            values.append(axis[digit])
+        values.reverse()
+        m, order = tuple(values[: self._markers]), values[self._markers]
+        regs, barrier = values[self._markers + 1 : -1], values[-1]
+        chosen = tuple((v, r) for v, r in zip(self._pins, regs, strict=True) if r is not None)
         if order is not None and list(order) == sorted(order):
             order = None
         parts = []
@@ -214,8 +230,7 @@ def variants(
         parts += [f"{v}->{r}" for v, r in chosen]
         if barrier is not None:
             parts.append(f"barrier after statement {barrier}")
-        variant = Variant(m, order, chosen, barrier, "; ".join(parts) or "unchanged")
-        yield variant
+        return Variant(m, order, chosen, barrier, "; ".join(parts) or "unchanged")
 
 
 def render(source: str, name: str, variant: Variant) -> str:
@@ -234,12 +249,12 @@ def render(source: str, name: str, variant: Variant) -> str:
     return text[:start] + body + text[end:]
 
 
-def sample(all_variants: list[Variant], limit: int) -> list[Variant]:
+def sample(all_variants: Sequence[Variant], limit: int) -> list[Variant]:
     """At most `limit` variants, always keeping the first (unchanged) one."""
     if len(all_variants) <= limit:
-        return all_variants
-    rest = random.Random(0).sample(all_variants[1:], limit - 1)
-    return [all_variants[0], *rest]
+        return list(all_variants)
+    rest = random.Random(0).sample(range(1, len(all_variants)), limit - 1)
+    return [all_variants[i] for i in [0, *rest]]
 
 
 class ThreadServers:
@@ -293,11 +308,7 @@ def main(argv: list[str] | None = None) -> int:
 
     source = only_target(args.source.read_text(encoding="utf-8"), args.function)
     chosen = sample(
-        list(
-            variants(
-                source, args.function, args.pin, args.registers, args.barriers, args.decl_order
-            )
-        ),
+        Variants(source, args.function, args.pin, args.registers, args.barriers, args.decl_order),
         args.limit,
     )
     if args.dry_run:
