@@ -1,5 +1,4 @@
-/* Parked: 8 diffs (was 12; findSlot takes cls and reads the slot count at cls+0x3FC in its loop condition, which gives the Original's blez v0 and copy to a0). Remaining: v0/v1 swapped in the two vtarget compares and the found test. func_00053058 and func_00052EA8 are statics in other files and will have to share a file with this one. For every motion-shift entry of the character class (relocatable table at class+0x10EC), resolves the kind and target refs; a non-ALWAYS entry whose target matches looks up the active motion slot and hands it to func_00053058 (returning when that fires). If nothing was found, every ALWAYS entry for the target goes to func_00052EA8. Writing the first table decode out with found=0 inside it puts the result in a0 and the store in the branch delay slot like the Original (22 before). Remaining: v0/v1 swapped for the decoded target compare (both loops) and the found test, and findSlot keeps the count in a0 instead of copying it from v0. */
-#ifdef NONMATCHING
+/* findSlot takes cls and reads the slot count at cls+0x3FC in its loop condition (blez v0 and the copy to a0). The decoded target is compared with the volatile target read into a $v1 pin (result == target), and the found test reads found into a $v1 pin. func_00053058 and func_00052EA8 are statics in other files and will have to share a file with this one. For every motion-shift entry of the character class (relocatable table at class+0x10EC), resolves the kind and target refs; a non-ALWAYS entry whose target matches looks up the active motion slot and hands it to func_00053058 (returning when that fires). If nothing was found, every ALWAYS entry for the target goes to func_00052EA8. Writing the first table decode out with found=0 inside it puts the result in a0 and the store in the branch delay slot like the Original. */
 extern int DldSysUndefSymbol;
 extern int MotionKind_ALWAYS;
 typedef struct { char pad0[0xC]; int size; } DldType;
@@ -48,7 +47,7 @@ extern char *GetCharacterClass(int);
 extern int func_00053058(int, int, Shift *, int, float);
 extern void func_00052EA8(int, char *, Shift *, float);
 
-void func_000532C8(int obj, int target, float f)
+static void func_000532C8(int obj, int target, float f)
 {
     volatile int vtarget;
     volatile int found;
@@ -76,7 +75,7 @@ void func_000532C8(int obj, int target, float f)
     s = tab;
     for (i = 0; i < n; i++, s++) {
         int kind = dldElement(&s->kind);
-        if (kind != always && vtarget == dldElement(&s->target)) {
+        if (kind != always && ({ int e = dldElement(&s->target); register int vt __asm__("$3") = vtarget; e == vt; })) {
             int j = findSlot(cls, kind);
             if (j >= 0) {
                 found = 1;
@@ -85,12 +84,12 @@ void func_000532C8(int obj, int target, float f)
             }
         }
     }
-    if (found == 0) {
+    if (({ register int fv __asm__("$3") = found; fv; }) == 0) {
         s = tab;
         if (n > 0) {
             i = n;
             do {
-                if (dldElement(&s->kind) == always && vtarget == dldElement(&s->target))
+                if (dldElement(&s->kind) == always && ({ int e = dldElement(&s->target); register int vt __asm__("$3") = vtarget; e == vt; }))
                     func_00052EA8(obj, cls, s, f);
                 i--;
                 s++;
@@ -98,4 +97,3 @@ void func_000532C8(int obj, int target, float f)
         }
     }
 }
-#endif
