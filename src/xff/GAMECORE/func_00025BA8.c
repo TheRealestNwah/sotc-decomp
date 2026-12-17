@@ -94,3 +94,69 @@ static int func_00025BA8(void)
     iosFree(buf);
     return total;
 }
+
+#ifdef NONMATCHING /* Parked: 16 diffs. Staff-roll main loop: sets the roll parameters, sums the entry heights through func_00025BA8, then scrolls until the roll ends (func_00025670 reports the end, after which the fade runs out). Needs -fno-strict-aliasing. D_0017A820 = 0 must come before the D_0017A834 store for the loop's s-register choice to match. Remaining: register numbering of the address temps for the opening constant stores, and the position of the D_0017A844 store among them. */
+extern int D_0017A820, D_0017A828, D_0017A82C, D_0017A830;
+extern int D_0017A840, D_0017A844, D_0017A848, D_0017A84C;
+extern float D_0017A850;
+extern int B_00188620[4], B_00188630[4], B_00188640[4];
+extern struct { char pad[0x180]; float dt; } gcGlobalVar;
+extern int func_00025670(int);
+extern int getDrawScreenWidth(void);
+extern void drawDemoBar(int, int, float);
+extern void scrRun(void);
+
+void func_00025E00(int arg)
+{
+    float total;
+    float pos;
+    float dt;
+    int sixteen;
+
+    sixteen = 0x10;
+    D_0017A830 = sixteen;
+    D_0017A824 = 0x10;
+    D_0017A82C = 0x10;
+    D_0017A840 = 8;
+    D_0017A828 = 4;
+    D_0017A820 = 0;
+    D_0017A834 = 2.0f;
+    D_0017A838 = 5.0f;
+    D_0017A844 = 8;
+    D_0017A83C = 200.0f;
+    D_0017A848 = 1;
+    D_0017A850 = 1.0f;
+    total = func_00025BA8();
+    pos = 0.0f;
+    D_0017A84C = 1;
+    do {
+        B_00188620[0] = 0;
+        dt = gcGlobalVar.dt;
+        {
+            int w = getDrawScreenWidth();
+            B_00188630[0] = 0;
+            B_00188620[1] = w << 4;
+        }
+        B_00188630[1] = 0x400;
+        B_00188630[2] = (getDrawScreenHeight() - 0x40) << 4;
+        B_00188630[3] = getDrawScreenHeight() << 4;
+        B_00188640[3] = 0x80;
+        B_00188640[2] = 0x80;
+        B_00188640[1] = 0x80;
+        B_00188640[0] = 0x80;
+        if (func_00025670(arg) != 0) {
+            D_0017A838 -= dt;
+            if (D_0017A838 < 0.0f) {
+                if (D_0017A834 + D_0017A838 < 0.0f)
+                    D_0017A84C = 0;
+                D_0017A850 = (D_0017A834 + D_0017A838) / D_0017A834;
+            }
+            dt = 0.0f;
+        }
+        pos += dt;
+        D_0017A820 = -(int)(pos * total / D_0017A83C);
+        drawDemoBar(0x1C, 0x40, 1.0f);
+        scrRun();
+    } while (D_0017A84C != 0);
+}
+#endif
