@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 47 diffs (with -fno-strict-aliasing): every instruction matches but shifted by one word from the case 2 branch. The Original fills that beq delay slot with case 2's first sll (frame * 2) and leaves a nop after the default case's b; gcc 2.96 fills it from the fall-through here. The id word is loaded whole and narrowed by the callee's unsigned char parameter; the default case copies through its own pointer so it is not cross-jumped with case 0. */
+#ifdef NONMATCHING /* 7 diffs (with -fno-strict-aliasing; 47 before): pinning e to $a0 gives the Original's case 2 delay-slot fill and block layout, but e itself lands in $a0 where the Original computes it in $v0 (copies through another local or an asm, or a $v0 pin, fall back to 47). Earlier notes, at 47: every instruction matches but shifted by one word from the case 2 branch. The Original fills that beq delay slot with case 2's first sll (frame * 2) and leaves a nop after the default case's b; gcc 2.96 fills it from the fall-through here. The id word is loaded whole and narrowed by the callee's unsigned char parameter; the default case copies through its own pointer so it is not cross-jumped with case 0. */
 typedef struct {
     union {
         unsigned int id;
@@ -30,7 +30,7 @@ int GetMotionColSphereInfoIntFrame(float *out, Motion *m, int frame)
         out[3] = 1.0f;
         if (type != 0) {
             if (type != 2) {
-            float *e = d + frame * 3;
+            register float *e asm("$4") = d + frame * 3;
             out[0] = e[0];
             out[1] = e[1];
             out[2] = e[2];
