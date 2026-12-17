@@ -1,17 +1,17 @@
-/* Parked: 20 differing words, same size (150 words). The torch loop: while the target is
+/* Parked: 9 differing words, same size (150 words). The torch loop: while the target is
  * within 2.0 of the torch holder, places the torch at the tool coordinate rotated half a
  * turn about Y and attaches it when within 1.0. The VU0 work goes through static inline
  * helpers (vdist, qmul, vscale, qposmul) so loop invariant motion hoists the constants and
  * sp+N pointers. pc is a real loop variable: vscale and qposmul write through it and it is
  * reset to &c inside the if, so loop.c hoists a second copy of &c (the Original's
  * s0 = s2 after the second p0 load) for vdist; setting pc before the first p0 load and the
- * other pointer locals between the two p0 loads gives the Original's preheader. Remaining:
- * the pc reset lands after the second vdist instead of right after the qposmul asm (written
- * there, cse folds vdist's &c into pc and nothing is hoisted), and the hoisted &c and &rq
- * registers are swapped (s5/s2 vs s2/s5). SetQuaternionByAxisRotateVWithNoRegularize gets
- * &rq through an empty asm (opaque), so it is a fresh sp+0x50 like the Original instead of
- * the hoisted copy; that also fixed the tg/ppos registers (26 -> 20). The do/while (0) around the
- * block after GetMotionNodeQuaternionPosToolCoord is a permuter find (29 -> 26). */
+ * other pointer locals between the two p0 loads gives the Original's preheader. The reset
+ * goes through a second pointer (pc = (pc2 = &c)) and the second vdist reads pc2 in the if
+ * condition; &rq for SetQuaternionByAxisRotateVWithNoRegularize goes through an empty asm
+ * (opaque); the do/while (0) after GetMotionNodeQuaternionPosToolCoord stops scheduling
+ * across it (permuter finds, 29 -> 9). Remaining: the hoisted &c and &rq registers are
+ * swapped (s5/s2 vs s2/s5), and the &rq argument is a copy of the hoisted register where
+ * the Original has a fresh addiu a0,sp,0x50. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -140,12 +140,11 @@ void leoTorch(void)
     Vec c;
     Vec q;
     Vec rq;
-    float d;
     int th;
     int tg;
     char *layTh;
     char *layTg;
-    Vec *pz; Vec *pc; Vec *pp1; Vec *prq; Vec *pq; Vec *ppos;
+    Vec *pz; Vec *pc; Vec *pp1; Vec *pc2; Vec *prq; Vec *pq; Vec *ppos;
 
     th = isysGetThisSubThread();
     tg = SCRGetFirstObj(gcGlobalVar + 0x2B0);
@@ -165,10 +164,9 @@ void leoTorch(void)
                 vscale(pc, pz, 0.65f);
                 c.w = 1.0f;
                 qposmul(pc, pq, ppos);
-                d = vdist(&p0, &c);
-                pc = &c;
+                pc = (pc2 = &c);
             } while (0);
-            if (d < 1.0f)
+            if (vdist(&p0, pc2) < 1.0f)
                 torchAttached(tg, *(float *)(ScrParam_leoTorchLimit + 1));
         }
         scrRunM(1);
