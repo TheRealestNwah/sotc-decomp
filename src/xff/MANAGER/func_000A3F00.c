@@ -1,5 +1,4 @@
-/* Parked: 13 diffs (was 113). ClipCollisionDB, then GetCollisionDBPlane's body inlined (a static inline shared with it in the Original, since GetCollisionDBPlane comes later in the text). Left: the Original copies the inline's return pointer into v0 before the lq; ours loads from s0. */
-#ifdef NONMATCHING
+/* ClipCollisionDB, then GetCollisionDBPlane's body inlined (a static inline shared with it in the Original, since GetCollisionDBPlane comes later in the text). The returned plane pointer and the loaded quadword are pinned to $v0, where the Original copies and loads them. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -90,11 +89,17 @@ end:
 
 extern int ClipCollisionDB(int, int, int, CollisionReference *);
 typedef int s128 __attribute__((mode(TI)));
-int func_000A3F00(int a0, s128 *out, int a2, int a3, CollisionReference *key)
+static int func_000A3F00(int a0, s128 *out, int a2, int a3, CollisionReference *key)
 {
     int hit = ClipCollisionDB(a0, a2, a3, key);
     if (hit != 0)
-        *out = *(s128 *)getPlane(key);
+    {
+        register float *r __asm__("$2") = getPlane(key);
+        __asm__("" : "+r"(r));
+        {
+            register s128 q __asm__("$2") = *(s128 *)r;
+            *out = q;
+        }
+    }
     return hit;
 }
-#endif
