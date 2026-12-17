@@ -163,6 +163,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `m2c.py`, `permute.py`: run m2c and decomp-permuter on an XFF function
   - `wsl_exec_server.py`: runs commands sent as JSON lines inside one WSL process (the permuter's compile server)
   - `sweep.py`: compiles every combination of hand-tuning edits to one function and ranks them
+  - `memory_limit.py`: caps each sweep or permuter process at 4 GB, so a runaway one fails instead of taking the PC down
   - `similar.py`: finds the Matched functions most like a given one and prints their C
   - `refrun.py`: records and diffs Reference runs from PCSX2 (`docs/reference-runs.md`), with `pine.py` (PCSX2 PINE client), `p2m2.py` (Input Recording files) and `disc.py` (reads files from a Disc image)
 - `asm/xff/<MODULE>/`: generated Game module assembly (gitignored like all asm)
