@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 86 diffs with -fno-strict-aliasing (88 without); stack layout differs: 0xC0 frame vs target 0x70 temp-then-copy */
+#ifdef NONMATCHING /* 46 diffs with -fno-strict-aliasing (86 before out was copied into a local pinned to $a0); stack layout differs: 0xC0 frame vs target 0x70 temp-then-copy */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 #define VU_OUTER_PRODUCT(dst, a, b) \
@@ -38,8 +38,9 @@ static inline int is_dir_sandwich(Vec4f *pa, Vec4f *pb, Vec4f *pc)
     return 0;
 }
 
-int GAMEUTIL_is_reach_aim_pitch_dir(s128 *out, float *cur, float *next, float *aim)
+int GAMEUTIL_is_reach_aim_pitch_dir(s128 *out_, float *cur, float *next, float *aim)
 {
+    register s128 *out asm("$4") = out_;
     Vec4f a, b, c;
 
     a = to_pitch_plane(aim);
