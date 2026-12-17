@@ -1,3 +1,5 @@
+typedef int s128 __attribute__((mode(TI)));
+
 typedef struct {
     float f[4];
 } __attribute__((aligned(16))) V4;
@@ -24,6 +26,30 @@ extern void SetGeometryPointerNodePosState(void *, void *, int, float *, V4 *);
 extern void *CreateScriptAnimationSequence(LWSSetup *);
 extern void _SCRStartLWS(void *, int, int, int);
 extern int GetAnimationDefObjLeaveType(int);
+extern int isysGetThisSubThread(void);
+extern char *GetCharacterClass(int);
+extern void iosApplyRotMatrix(void *, void *, void *);
+extern void isysRequestDeleteObj(int);
+extern void _SCRPlayLWS(char *, void *, void *, int);
+extern void SetGeometryPointerGlobalState(void *, void *, void *);
+extern int boot_camera_lws_animation(char *, void *, int, int, int, float);
+
+typedef struct {
+    float f[4];
+} __attribute__((aligned(8))) V4P;
+
+typedef struct {
+    int pad;
+    unsigned int res;
+    int key;
+    float x, y, z;
+    float t0, t1;
+    unsigned int res2;
+    float t2;
+    unsigned int res3;
+    float t3;
+    unsigned int res4;
+} Elem;
 
 static inline char *dldResolve(unsigned int *h)
 {
@@ -75,4 +101,58 @@ static void *func_0003CF78(void *obj, char *p)
         return seq;
     }
     return 0;
+}
+
+static int func_0003D0D8(void *unused, char *d)
+{
+    V4 pos;
+    V4P rp;
+    V4 t;
+    char work[0x40];
+    int th = isysGetThisSubThread();
+    char *cls = GetCharacterClass(th);
+    Elem *arr = *(Elem **)(d + 0xC);
+    int i;
+
+    for (i = 0; i < *(int *)(d + 8); i++) {
+        if (*(char **)(d + 0x14) == dldResolve(&arr[i].res)) {
+            Elem *p = &arr[i];
+            int node;
+            t.f[0] = p->x;
+            t.f[1] = p->y;
+            t.f[2] = p->z;
+            t.f[3] = 1.0f;
+            rp = *(V4P *)&t;
+            node = GetSkeletonFocusNode(&p->key);
+            *(s128 *)&pos = *(s128 *)(*(char **)(cls + 0x15C) + node * 64 + 0x30);
+            iosApplyRotMatrix(&rp, *(char **)(cls + 0x15C) + node * 64, &rp);
+            __asm__ __volatile__("lqc2 $vf5, 0x0(%0)\n"
+                                 "lqc2 $vf6, 0x0(%1)\n"
+                                 "vadd.xyz $vf5, $vf5, $vf6\n"
+                                 "sqc2 $vf5, 0x0(%0)\n"
+                                 : : "r"(&pos), "r"(&rp) : "memory");
+            if (*(float *)(d + 0x1C) <= p->t0 && p->t0 < *(float *)(d + 0x18)) {
+                int o = (int)func_0003CF78((void *)th, (char *)p);
+                if (o != 0 && (*(int **)(d + 0x5C))[i] != 0)
+                    isysRequestDeleteObj((*(int **)(d + 0x5C))[i]);
+                (*(int **)(d + 0x5C))[i] = o;
+            }
+            if (*(float *)(d + 0x1C) <= p->t1 && p->t1 < *(float *)(d + 0x18)) {
+                if ((*(int **)(d + 0x5C))[i] != 0) {
+                    isysRequestDeleteObj((*(int **)(d + 0x5C))[i]);
+                    (*(int **)(d + 0x5C))[i] = 0;
+                }
+            }
+            if (*(float *)(d + 0x1C) <= p->t2 && p->t2 < *(float *)(d + 0x18)) {
+                char *r = dldResolve(&p->res3);
+                *(s128 *)&t = *(s128 *)&pos;
+                _SCRPlayLWS(r, &t, IdentityQuaternion, th);
+            }
+            if (*(float *)(d + 0x1C) <= p->t3 && p->t3 < *(float *)(d + 0x18)) {
+                SetGeometryPointerGlobalState(work, *(char **)(cls + 0x154) + node * 16, &pos);
+                boot_camera_lws_animation(dldResolve(&p->res4), work, 0, 0, 0, 0.0f);
+            }
+        }
+    }
+    return -1;
 }
