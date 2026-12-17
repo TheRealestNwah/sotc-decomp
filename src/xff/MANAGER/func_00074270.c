@@ -2,7 +2,7 @@ extern int func_000781E0(void *);
 extern int ModelDispGetWorkSize(int);
 
 #ifdef NONMATCHING
-/* 71 diffs: flag-size sum uses xori/movn chains and register order the original lays out differently */
+/* 66 diffs (was 71; an empty asm after the third size += unit, found by tools/sweep.py): flag-size sum uses xori/movn chains and register order the original lays out differently */
 static int func_00074270(char *w) {
     int n = *(int *)(w + 4);
     int hasExtra = 0;
@@ -24,6 +24,7 @@ static int func_00074270(char *w) {
         size += unit;
     if (flags & 0x10)
         size += unit;
+        __asm__ volatile("");
     if (flags & 0x20)
         size += unit;
     if (flags & 8)
