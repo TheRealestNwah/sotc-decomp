@@ -95,8 +95,11 @@ __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          : : "r"(dst), "r"(src) : "memory");
 }
 
-inline static void quatPosToRot(float *pos, float *quat, float *out)
+inline static void quatPosToRot(float *pos0, float *quat0, float *out0)
 {
+    register float *pos asm("$4") = pos0;
+    register float *quat asm("$2") = quat0;
+    register float *out asm("$3") = out0;
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -148,7 +151,6 @@ typedef union
   s128 q;
   float *p[4];
 } UQ;
-#ifdef NONMATCHING /* Parked: 2 diffs. The first quatPosToRot call loads lc+0x158 before lc+0x134 in the Original (the second call loads 0x134 first); the Original cross-jumps the first block's stores into the second block's tail, and any change at the first call site splits that tail (204-206 diffs). */
 static void func_00033C48(char *o)
 {
   Vec4 tmp;
@@ -191,6 +193,7 @@ static void func_00033C48(char *o)
       }
       while (0);
       ParentLayoutObj(*((void **) (o + 0x94)), o + 0x50);
+      __asm__ __volatile__("");
       quatPosToRot(*((float **) (lc + 0x134)), *((float **) (lc + 0x13C)), *((float **) (lc + 0x158)));
       updateVelocity(GetLayoutClass(*((void **) (o + 0x94))));
       done = 1;
@@ -231,4 +234,3 @@ static void func_00033C48(char *o)
     updateVelocity(GetLayoutClass(*((void **) (o + 0x94))));
   }
 }
-#endif
