@@ -34,7 +34,7 @@ extern int func_000E7C38(char *, char *, CamModeParam *, void *);
 #define F(b, o) (*(float *)((char *)(b) + (o)))
 #define I(b, o) (*(int *)((char *)(b) + (o)))
 
-/* Parked attempt, 9 diffs. Camera mode tick: steps the requested yaw/pitch by the mode speeds,
+/* Parked attempt, 8 diffs. Camera mode tick: steps the requested yaw/pitch by the mode speeds,
    starts the mode with a parameter block (flags from the 0x98 axis mode), keeps its result
    pair at 0xF38, and in state 2 ends the mode once the target is lost or the camera has
    reached the requested yaw/pitch. Left: the Original loads the direction (lq) before the
@@ -116,6 +116,7 @@ static void func_000E82A8(char *cam, char *g, void *arg)
     p.g.i = 0;
     p.h.i = 0;
     func_000E7C38(cam, g + 4, &p, arg);
+    __asm__ volatile("");
     I(cam, 0xF38) = p.g.i;
     I(cam, 0xF3C) = p.h.i;
     if (I(g, 0x94) == two) {
