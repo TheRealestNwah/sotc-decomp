@@ -1,4 +1,4 @@
-/* 28 diffs, same length (184 words). Applies a character-class "additional motion" table: chara+0x750 points at a dld list (16-byte entries); each entry resolves a run of 0x30-byte condition records (func_0004C898 must accept every record up to the one whose first word is 1), optionally gated by a bit of cls2+0x1C0|0x1C8 chosen by the entry at e+4 (kind 2 forces false, kind 1 and any other kind force true), and when the result is positive requests RequestCharacterClassAdditionMotionChange(chara, resolved e+8). The dld decode uses func_00081D08's DldTable helpers. Left: the loop count and the 0x3FFFF mask swap $s3/$s4, the first record test is beq instead of beql, and the kind-1 case sets ok with bnel instead of movn from a register holding 1. */
+/* 10 diffs (was 28), same length (184 words). An empty asm after the kind-1 ok = 1 (found by tools/sweep.py) gives the Original's movn from a register holding 1 and fixes the layout after it. Applies a character-class "additional motion" table: chara+0x750 points at a dld list (16-byte entries); each entry resolves a run of 0x30-byte condition records (func_0004C898 must accept every record up to the one whose first word is 1), optionally gated by a bit of cls2+0x1C0|0x1C8 chosen by the entry at e+4 (kind 2 forces false, kind 1 and any other kind force true), and when the result is positive requests RequestCharacterClassAdditionMotionChange(chara, resolved e+8). The dld decode uses func_00081D08's DldTable helpers. Left: the loop count and the 0x3FFFF mask swap $s3/$s4 (pins on n or i 53-58, a count-down loop 23), and the first record test is beq instead of beql. */
 extern int DldSysUndefSymbol;
 
 typedef struct DldType {
@@ -34,9 +34,9 @@ extern void RequestCharacterClassAdditionMotionChange(void *, void *);
 static void func_0004E880(void *a0, char *chara, char *cls2, int flag)
 {
     char *tbl = *(char **)(chara + 0x750);
-    int n;
     char *e;
     unsigned long mask;
+    int n;
     int i;
 
     if (tbl == 0)
@@ -69,6 +69,7 @@ static void func_0004E880(void *a0, char *chara, char *cls2, int flag)
                 default:
                     if (m != 0)
                         ok = 1;
+                    __asm__ volatile("");
                     break;
                 case 2:
                     if (m != 0)
