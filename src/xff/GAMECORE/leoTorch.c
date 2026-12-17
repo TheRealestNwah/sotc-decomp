@@ -1,4 +1,4 @@
-/* Parked: 26 differing words, same size (150 words). The torch loop: while the target is
+/* Parked: 20 differing words, same size (150 words). The torch loop: while the target is
  * within 2.0 of the torch holder, places the torch at the tool coordinate rotated half a
  * turn about Y and attaches it when within 1.0. The VU0 work goes through static inline
  * helpers (vdist, qmul, vscale, qposmul) so loop invariant motion hoists the constants and
@@ -7,11 +7,11 @@
  * s0 = s2 after the second p0 load) for vdist; setting pc before the first p0 load and the
  * other pointer locals between the two p0 loads gives the Original's preheader. Remaining:
  * the pc reset lands after the second vdist instead of right after the qposmul asm (written
- * there, cse folds vdist's &c into pc and nothing is hoisted), tg/pc/ppos registers rotated
- * (s2/s4/s3 vs s3/s2/s4), GetMotionNodeQuaternionPosToolCoord's a0 set in the branch delay
- * slot, and SetQuaternionByAxisRotateVWithNoRegularize gets prq (s5) where the Original
- * passes a fresh sp+0x50. The do/while (0) around the block after
- * GetMotionNodeQuaternionPosToolCoord is a permuter find (29 -> 26). */
+ * there, cse folds vdist's &c into pc and nothing is hoisted), and the hoisted &c and &rq
+ * registers are swapped (s5/s2 vs s2/s5). SetQuaternionByAxisRotateVWithNoRegularize gets
+ * &rq through an empty asm (opaque), so it is a fresh sp+0x50 like the Original instead of
+ * the hoisted copy; that also fixed the tg/ppos registers (26 -> 20). The do/while (0) around the
+ * block after GetMotionNodeQuaternionPosToolCoord is a permuter find (29 -> 26). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -125,6 +125,13 @@ static inline void qposmul(void *v0_, void *q, void *pos)
                          : "memory");
 }
 
+static inline Vec *opaque(Vec *p)
+{
+    Vec *t_;
+    __asm__("" : "=r"(t_) : "0"(p));
+    return t_;
+}
+
 void leoTorch(void)
 {
     Vec p0;
@@ -153,7 +160,7 @@ void leoTorch(void)
         if (vdist(&p0, pp1) < 2.0f) {
             GetMotionNodeQuaternionPosToolCoord(pq, ppos, tg, 0x10000, 1);
             do {
-                SetQuaternionByAxisRotateVWithNoRegularize(&rq, -0x8000, &YUnitVector);
+                SetQuaternionByAxisRotateVWithNoRegularize(opaque(&rq), -0x8000, &YUnitVector);
                 qmul(pq, pq, prq);
                 vscale(pc, pz, 0.65f);
                 c.w = 1.0f;
