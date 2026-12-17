@@ -716,6 +716,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--function")
     p.add_argument("args", nargs="+")
     args = parser.parse_args(argv)
+    from tools.memory_limit import limit_memory
+
+    limit_memory()
     if args.command == "setup":
         setup(args.c_file, args.function, args.module.upper(),
               args.out or ROOT / "build/permuter" / args.function)  # fmt: skip

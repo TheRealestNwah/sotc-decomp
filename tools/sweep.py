@@ -303,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top", type=int, default=10, help="how many results to print")
     parser.add_argument("--dry-run", action="store_true", help="list the variants only")
     args = parser.parse_args(argv)
+    from tools.memory_limit import limit_memory
+
+    limit_memory()
 
     from tools.permute import only_target
 
