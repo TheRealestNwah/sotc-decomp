@@ -1,18 +1,10 @@
-/* Parked attempt: 13 differing words, try_compilers -O2 -G0 -fno-strict-aliasing (192 without).
- * schedAdpcmFunc (set by adpcmMgrInit): under B_0014F8B8, steps the three ADPCM stream
+/* schedAdpcmFunc (set by adpcmMgrInit): under B_0014F8B8, steps the three ADPCM stream
  * slots in B_0014E898 (play, pause, mode change, close, buffer queues), then runs
  * Sg2ExStAdpcmTickProc on each active slot.
  * The flags word at 0x3C is unsigned int bitfields in an 8-byte aligned struct (ld/sd
- * 0x38 like the Original), and the mask operations are bitfield stores and tests
- * (146 -> 45). The final tick loop is a for loop over n < 3, which gcc turns into the
- * Original's countdown (45 -> 24). WaitSema, SignalSema and Sg2ExStAdpcmPlay return int;
- * the dead return value in $v0 moves the following lui and ld into $v1 as in the
- * Original (24 -> 13).
- * Left: the loop setup builds B in $v0 and copies it to $s2 (likely a loop
- * strength-reduction giv the C doesn't reproduce), and the order of the mode-bits stack
- * reload and the mask constant in the mode-change store.
- */
-#ifdef NONMATCHING
+ * 0x38 like the Original). WaitSema, SignalSema and Sg2ExStAdpcmPlay return int.
+ * slot and work start from block-local copies, which gives the Original's
+ * B -> $v0 -> $s2 copy before the loop. */
 typedef struct AdpcmBuf {
     unsigned int pos;
     int unk4;
@@ -66,7 +58,6 @@ typedef struct { char pad0[0x10]; unsigned int base; } AdpcmFile;
 
 extern void *DldSysUndefSymbol;
 extern AdpcmFile SH_AdpcmFileDEFAULT;
-extern char RO_0011B1F0[];
 extern int getSoundMode(void);
 extern int WaitSema(int);
 extern int SignalSema(int);
@@ -111,8 +102,12 @@ static void T_000DBFC0(void)
     WaitSema(B_0014F8B8);
     if (adpcmScriptTickProc)
         adpcmScriptTickProc(0);
-    slot = B_0014E898;
-    work = B_0014E898[0].work;
+    {
+        AdpcmSlot *s0 = B_0014E898;
+        char *w0 = B_0014E898[0].work;
+        slot = s0;
+        work = w0;
+    }
     for (i = 0; i < 3; i++, slot++, work += sizeof(AdpcmSlot)) {
         unsigned int t;
         int wait;
@@ -157,7 +152,7 @@ static void T_000DBFC0(void)
                     AdpcmFile *sh = DldSysUndefSymbol == &SH_AdpcmFileDEFAULT ? 0 : &SH_AdpcmFileDEFAULT;
                     unsigned int idx;
                     if (!sh)
-                        iosJumpRecoverPoint(RO_0011B1F0);
+                        iosJumpRecoverPoint("adpcmMgr:segHeader not resolve\n");
                     idx = (b->pos - sh->base) / 20;
                     if (!D_00139BE0)
                         sheetMgrAdpcmIntLoad(i, idx, b->unk4, b->unk8, b->unkC, D_00139BE4, &b->seg);
@@ -211,4 +206,3 @@ static void T_000DBFC0(void)
         }
     }
 }
-#endif
