@@ -1,7 +1,8 @@
-/* Parked at 10 diffs. Pinning opt to $s4 and moving the final transform into an inline helper
+/* Parked at 5 diffs (was 10). Pinning opt to $s4 and moving the final transform into an inline helper
    (with the positions address as off + (int)positions) fix the s4/s5 swap and the last block.
-   Remaining: the n loads use $v0 where the Original uses $v1, and the sll for off is scheduled
-   before the inner loop invariants instead of after them. */
+   The loop test reads the volatile n into a $v1 pin and the compare result into a $v0 pin.
+   Remaining: the sll for off is scheduled before the inner loop invariants instead of after them
+   (barriers, statement placement, i * 16 and the decl-order sweep stay at 5). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
@@ -49,7 +50,7 @@ void func_00041488(Cls *c)
     opt = c->options;
     if (opt)
         n = opt[8];
-    for (i = 0; i < n; i++) {
+    for (i = 0; ({ register int nv asm("$3") = n; register int lt asm("$2") = i < nv; lt; }); i++) {
         if (GetMotionOptionNodeParentId(opt, i) < 0)
             continue;
         p = GetMotionOptionNodeParentId(opt, i);
