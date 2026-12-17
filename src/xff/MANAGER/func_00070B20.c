@@ -1,4 +1,4 @@
-/* Parked: 6 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 44 without). Static fog-colour blend called by ExecFogColMan, which is still unmatched; the two make up the rest of their group. */
+/* Parked: func_00070B20 6 diffs, ExecFogColMan 97 diffs, with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; they are the last two unmatched functions of their group. ExecFogColMan: same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
@@ -68,6 +68,8 @@ extern float GetRateInOutEllipticalSphereVolumeWithInverseMatrix(void *, void *,
 extern float GetRateInOutCubeVolumeWithInverseMatrix(void *, void *, void *, void *);
 extern void fsEffectSetParam(FsEntry *);
 extern void fsEffectDefault(void);
+extern void foginterp(void);
+extern void *memset(void *, int, unsigned int);
 extern void foginterp(void);
 extern void *memset(void *, int, unsigned int);
 extern void func_00070B20(FogColMan *, int, Vec4 *, Vec4 *);
@@ -240,5 +242,132 @@ done:
         tmp.b = (unsigned int)col.f[2];
     }
     setFogParam(&tmp);
+}
+
+static inline unsigned char *GetObjWork(unsigned char *obj, int type)
+{
+    if (obj[8] == type) {
+        return obj + 0x20;
+    }
+    return 0;
+}
+
+void ExecFogColMan(int cam)
+{
+    FogColMan *man = &B_00148A40;
+    int n = 0;
+    void *grp = man->gA0;
+    Vec4 pos;
+    Vec4 dir;
+    float mtx[16] __attribute__((aligned(16)));
+    FogWork *w;
+
+    *getFogUnderWater() = 0;
+    if (man->flags & 3) {
+        if (man->flags & 2) {
+            unsigned char *last = 0;
+            void **it;
+            for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+                last = *it;
+                w = (FogWork *)GetObjWork(last, 0x18);
+                if (w->flags & 0x2000) {
+                    w->flags = 0;
+                    isysAddGroupWithLinkParam(last, B_00148A40.g98, 0, 0);
+                    _isysDeleteGroup(last, B_00148A40.gA0, 0);
+                }
+            }
+            if (last != 0) {
+                isysGroupForExit(last, 0);
+            }
+        }
+        man->count = 0;
+        
+        {
+            unsigned char *last = 0;
+            void **it;
+            for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+                last = *it;
+                n++;
+            }
+            if (last != 0) {
+                isysGroupForExit(last, 0);
+            }
+        }
+        man->count = n;
+    }
+    {
+    unsigned char *last;
+    void **it;
+    FogWork **p;
+    n = 0;
+    last = 0;
+    
+    pos.q = get_camera_position(cam)->q;
+    dir.q = get_camera_direction(cam)->q;
+    p = man->list;
+    for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+        last = *it;
+        w = (FogWork *)GetObjWork(last, 0x18);
+        if (w != 0 && w->enable != 0) {
+            float d;
+            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                                 "lqc2 vf6, 0x0(%2)\n"
+                                 "vsub.xyzw vf7, vf5, vf6\n"
+                                 "vmul.xyz vf7, vf7, vf7\n"
+                                 "vaddy.x vf7, vf7, vf7y\n"
+                                 "vaddz.x vf7, vf7, vf7z\n"
+                                 "qmfc2.ni %0, vf7\n"
+                                 : "=r"(d) : "r"(w), "r"(&pos));
+            w->dist = d;
+            if (d < w->radius) {
+                int hit = 0;
+                float r;
+                GetInverseMatrixFromQuaternionPos(mtx, &w->rot, &w->pos);
+                __asm__ volatile("");
+                if (w->flags & 1) {
+                    r = GetRateInOutEllipticalSphereVolumeWithInverseMatrix(mtx, &pos, &w->ext, &w->ext2);
+                } else if (w->flags & 2) {
+                    r = GetRateInOutCubeVolumeWithInverseMatrix(mtx, &pos, &w->ext, &w->ext2);
+                } else {
+                    goto skip;
+                }
+                w->rate = r;
+                if (r >= 0.0f) {
+                    hit = 1;
+                }
+            skip:
+                if (hit) {
+                    *p++ = w;
+                    n++;
+                }
+            }
+        }
+    }
+    if (last != 0) {
+        isysGroupForExit(last, 0);
+    }
+    }
+    if (n == 0) {
+        if (!(man->flags & 0x20)) {
+            setFogParam(&man->def);
+            man->flags |= 0x20;
+        }
+        fsEffectDefault();
+    } else {
+        if (n != 1) {
+            int i, j;
+            for (i = 1; i < n; i++) {
+                FogWork *t = man->list[i];
+                for (j = i - 1; j >= 0 && t->radius < man->list[j]->radius; j--) {
+                    man->list[j + 1] = man->list[j];
+                }
+                man->list[j + 1] = t;
+            }
+        }
+        func_00070B20(man, n, &pos, &dir);
+        man->flags &= ~0x20;
+    }
+    man->flags &= ~3;
+    foginterp();
 }
 #endif
