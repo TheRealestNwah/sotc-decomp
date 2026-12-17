@@ -32,22 +32,19 @@ typedef struct {
 static inline int dldsym(char *h)
 {
     int res = 0;
-    int *t = 0;
+    int *t;
     unsigned int v = *(unsigned int *)h;
     int off = v & 0x3FFFF;
     if (off != 0)
         t = *(int **)(h - off);
+    else
+        t = 0;
     if (t != 0 && t != DldSysUndefSymbol)
         res = t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
     return res;
 }
 
-/* Parked: 4 words differ with -fno-strict-aliasing (config/ee_cflags.json). Without the
- * two empty asm statements of the earlier draft, and with the descriptor's v80 pointer
- * stored before &a0, the descriptor block schedules like the Original (23 -> 4).
- * Left: $f1 for the 0x30 load where we use $f0, and the inlined dldsym's two zero
- * locals land in $t4/$t3 instead of $t3/$t4. */
-#ifdef NONMATCHING
+/* Builds the player's parachute: unloads the previous one, reads its stage layout entry (position, Euler rotation, geometry), fills the load descriptor and loads the object. Needs -fno-strict-aliasing (config/ee_cflags.json). The 0x30 load is pinned to $f1, and dldsym's t is set in an if/else so its zero follows res's like the Original. */
 void nico_createPlayerParachute(int chara)
 {
     struct { LoadDesc d; char pad[4]; char geo[0x40]; Vec4 v80; Vec4 q90; VU a0; VU vb0; } L;
@@ -68,7 +65,7 @@ void nico_createPlayerParachute(int chara)
     nico_ResetCharacterObjFallDownInfo(chara);
     lay = StageLayout_PLAYER_PARACHUTE;
     getStageLayoutGeometryPointer(L.geo, chara, lay + 0x10);
-    L.vb0.f[0] = *(float *)(lay + 0x30);
+    { register float x __asm__("$f1") = *(float *)(lay + 0x30); L.vb0.f[0] = x; }
     L.vb0.f[1] = *(float *)(lay + 0x34);
     L.vb0.f[2] = *(float *)(lay + 0x38);
     L.vb0.f[3] = 1.0f;
@@ -97,6 +94,3 @@ void nico_createPlayerParachute(int chara)
     *(int *)(work + 0x1C60) = loadObj(h, &L.d, rootPtn, 0, 0, 4);
     nico_ResetCharacterObjFallDownInfo(chara);
 }
-#else
-extern void nico_createPlayerParachute(int chara);
-#endif
