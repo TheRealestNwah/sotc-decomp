@@ -1,4 +1,4 @@
-/* Parked: 13 diffs (was 18; pos is now pinned to $23). Listing tt twice in an asm helps. The quaternion temporaries and the position pointer land in swapped callee-saved registers ($fp/$s7), and the matrix stores use $sp instead of a copied base register. */
+/* Parked: 4 diffs (was 13). getNode gets the stack matrix m directly (the Original stores through $sp, not a copied base), l is pinned to $t1, pos1 is no longer pinned (so pos1 + 2 is recomputed into v1), and the node-table base is pinned to $a0. Listing tt twice in an asm helps. Remaining: the getNode arguments before the bltz are set up a3, a1, a2, t0 with a0 in the delay slot (Original: a3, a0, a1, a2, t0); geo/arg pins, barriers and the decl-order sweep don't move it. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
@@ -114,12 +114,12 @@ void updateLayoutGeo(char *lc0, void *target, int node, Vec4 *geo, float f)
     Vec4 q;
     Vec4 p;
     Vec4 s;
-    register Vec4 *pos1 asm("$19") = geo + 1;
+    Vec4 *pos1 = geo + 1;
     Vec4 *rot2 = geo + 2;
     register Vec4 *rq asm("$18");
     register Vec4 *pos asm("$23");
     Vec4 *mtx;
-    char *l;
+    register char *l asm("$9");
 
     UpdateLayoutClassPastSimpleGeometry(lc);
     rq = *(Vec4 **)(lc + 0x13C);
@@ -128,10 +128,13 @@ void updateLayoutGeo(char *lc0, void *target, int node, Vec4 *geo, float f)
     geo = &q;
     mtx = m;
     if (node >= 0 && (node <= 0 || !(node & 0x10000))) {
-        geo = *(Vec4 **)(l + 0x154) + node;
+        {
+        register Vec4 *gb asm("$4") = *(Vec4 **)(l + 0x154);
+        geo = gb + node;
         mtx = *(Vec4 **)(l + 0x15C) + node * 4;
+        }
     } else {
-        getNode(mtx, geo, &p, target, node);
+        getNode(m, geo, &p, target, node);
     }
     quatMul(rq, geo, rot2);
     normalize(rq);
