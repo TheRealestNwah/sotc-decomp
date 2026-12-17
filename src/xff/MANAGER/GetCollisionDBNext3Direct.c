@@ -23,80 +23,83 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 60 words differ. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head; the loop's dst/any/i registers still differ. */
-int GetCollisionDBNext3Direct(CollisionNext *out0, CollisionReference *reference)
+/* Parked: 25 words differ (was 60). Starts from an earlier unlanded 27-diff draft, plus an empty asm in the edge loop found by tools/sweep.py. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head. Left: the edge loop's temporaries are numbered one register lower (t0-t4 vs t1-t5) and the 0x80000000 constant is loaded before the loop instead of inside it. */
+int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
 {
-    unsigned char hi = ((unsigned char *)reference)[7];
-    int nodeIndex;
+    unsigned char b = ((unsigned char *)reference)[7];
     register CollisionFile *cf __asm__("$5") = GetLayoutClass(reference->object)->collision;
-    CollisionResource *resource = cf->resource;
-    int shapeIndex;
-    unsigned int packed;
-    int i;
-    int any;
-    int ok;
-    CollisionNext *dst;
-    void *obj;
-    nodeIndex = hi & 0x7F;
-    if (resource->nodes[nodeIndex].packed != 0) {
+    CollisionNode *g = &cf->resource->nodes[b & 0x7F];
+
+    if (g->packed != 0) {
+        int i;
         unsigned short *p;
-        packed = reference->packed;
-        nodeIndex = packed >> 24;
-        packed &= 0xFFFFFF;
-        resource = GetLayoutClass(reference->object)->collision->resource;
-        nodeIndex &= 0x7F;
-        p = (unsigned short *)((char *)resource->nodes[nodeIndex].shapes + packed * 0x14 + 8);
+        CollisionNext *o;
+        unsigned int hi, lo;
+        CollisionResource *d;
+        unsigned int k = reference->packed;
+        int any;
+        void *obj;
+        lo = k & 0xFFFFFF;
+        hi = (k >> 24) & 0x7F;
+        d = GetLayoutClass(reference->object)->collision->resource;
+        { CollisionNode *gr = d->nodes; gr += hi; p = (unsigned short *)((char *)gr->shapes + lo * 0x14 + 8); }
         any = 0;
-        dst = out0;
+        o = out;
         obj = reference->object;
         for (i = 2; i != -1; i--) {
-            ok = 0;
+            int ok = 0;
             if (!(p[0] & 0x8000)) {
-                dst->object = obj;
+                o->object = obj;
                 ok = 1;
-                dst->packed = p[1] | 0x80000000;
+                __asm__ volatile("");
+                o->packed = p[1] | 0x80000000;
             }
             if (ok != 0)
                 any = 1;
             else
-                dst->object = 0;
+                o->object = 0;
             p += 2;
-            dst++;
+            o++;
         }
         return any;
-    } else {
+    }
+    {
+        unsigned int key = reference->packed;
+        int s1 = key & 0xFFFFFF;
+        int s0 = (key >> 24) & 0x7F;
+        CollisionResource *d = GetLayoutClass(reference->object)->collision->resource;
         int *p;
-        packed = reference->packed;
-        nodeIndex = (packed >> 24) & 0x7F;
-        shapeIndex = packed & 0xFFFFFF;
-        resource = GetLayoutClass(reference->object)->collision->resource;
-        if ((int)reference->packed < 0) {
-            p = (int *)((char *)resource->nodes[nodeIndex].shapes + shapeIndex * 0x34 + 0xC);
-        } else {
-            p = (int *)((char *)&resource->planes[resource->nodes[nodeIndex].planeIndices[shapeIndex]] + 0x18);
-        }
+        CollisionNext *o;
+        int i;
+        int any;
+        void *obj;
+
+        if ((int)reference->packed < 0)
+            { CollisionNode *gr = d->nodes; gr += s0; p = (int *)((char *)gr->shapes + s1 * 0x34 + 0xC); }
+        else
+            p = (int *)((char *)&d->planes[d->nodes[s0].planeIndices[s1]] + 0x18);
         any = 0;
-        dst = out0;
+        o = out;
         obj = reference->object;
         for (i = 2; i != -1; i--) {
             int a = p[1];
-            ok = 0;
+            int ok = 0;
             if (a != -1) {
                 int v;
-                dst->object = obj;
+                o->object = obj;
                 v = p[2];
                 if (v < 0)
-                    dst->packed = ((v & 0x7FFFFFFF) << 24) | a | 0x80000000;
+                    o->packed = ((v & 0x7FFFFFFF) << 24) | a | 0x80000000;
                 else
-                    dst->packed = (v << 24) | a;
+                    o->packed = (v << 24) | a;
                 ok = 1;
             }
             if (ok != 0)
                 any = 1;
             else
-                dst->object = 0;
+                o->object = 0;
             p += 3;
-            dst++;
+            o++;
         }
         return any;
     }
