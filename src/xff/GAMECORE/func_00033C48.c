@@ -1,7 +1,6 @@
-#ifdef NONMATCHING /* Parked: 2 diffs, same size. Steps a grabbed layout object: when it has a parent (o+0x90) whose layout is live, or else when its own layout is live, it advances the geometry (STEP_GEOMETRY: quaternion times o+0x10, normalized, position offset by -0.5 along the rotated Y), parents it in the first case, rebuilds the layout matrix at lc+0x158, and updates the velocity from gcGlobalVar; otherwise it only refreshes the past and current geometry. STEP_GEOMETRY is a macro (one tmp slot), the matrix store and the position row are one asm so the two branches cross-jump at the sqc2s, and the file needs -fno-strict-aliasing (the o+0x20 copy stays ahead of the 0x134 load). Remaining: after ParentLayoutObj the 0x158/0x134 pointer loads come out in the other order; temporaries, argument orders and a 30-minute permuter run don't change it. */
+
 typedef int s128 __attribute__((mode(TI)));
 typedef float Vec4[4] __attribute__((aligned(16)));
-
 extern char *GetLayoutClass(void *);
 extern void SetLayoutObjAccessSwitchThisObjOnly(void *, int);
 extern void isysRequestDeleteObj(void *);
@@ -10,12 +9,16 @@ extern void UpdateLayoutClassGeometry(char *);
 extern void GetGeometryPointerQuaternion(float *, void *);
 extern void GetGeometryPointerPosition(float *, void *);
 extern void ParentLayoutObj(void *, void *);
-extern struct { char pad[0x180]; float scale; float rate; } gcGlobalVar;
-extern s128 ZeroVector;
-
-static inline void quatRotY(float *dst, float *q)
+extern struct 
 {
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+  char pad[0x180];
+  float scale;
+  float rate;
+} gcGlobalVar;
+extern s128 ZeroVector;
+inline static void quatRotY(float *dst, float *q)
+{
+__asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
                          "vmul.xyzw vf7, vf6, vf4\n"
@@ -33,36 +36,36 @@ static inline void quatRotY(float *dst, float *q)
                          : : "r"(dst), "r"(q) : "memory");
 }
 
-static inline void vecScaleXYZ(float *dst, float *src, float s)
+inline static void vecScaleXYZ(float *dst, float *src, float s)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(dst), "r"(src), "r"(s) : "memory");
 }
 
-static inline void vecAddXYZ(float *dst, float *a, float *b)
+inline static void vecAddXYZ(float *dst, float *a, float *b)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-static inline void vecSub(float *dst, float *a, float *b)
+inline static void vecSub(float *dst, float *a, float *b)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-static inline void quatMul(float *dst, float *a, float *b)
+inline static void quatMul(float *dst, float *a, float *b)
 {
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
+__asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
                          "vaddy.x vf13, vf13, vf13y\n"
@@ -78,9 +81,9 @@ static inline void quatMul(float *dst, float *a, float *b)
                          : : "r"(a), "r"(b), "r"(dst) : "memory");
 }
 
-static inline void quatNormalize(float *dst, float *src)
+inline static void quatNormalize(float *dst, float *src)
 {
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+__asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "vmul.xyzw vf15, vf14, vf14\n"
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
@@ -92,9 +95,9 @@ static inline void quatNormalize(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "memory");
 }
 
-static inline void quatPosToRot(float *pos, float *quat, float *out)
+inline static void quatPosToRot(float *pos, float *quat, float *out)
 {
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
+__asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
                          "vmr32.w vf15, vf0\n"
@@ -119,7 +122,7 @@ static inline void quatPosToRot(float *pos, float *quat, float *out)
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
                          : : "r"(quat));
-    __asm__ __volatile__("sqc2 vf14, 0x0(%1)\n"
+__asm__ __volatile__("sqc2 vf14, 0x0(%1)\n"
                          "sqc2 vf15, 0x10(%1)\n"
                          "sqc2 vf16, 0x20(%1)\n"
                          "lqc2 vf4, 0x0(%0)\n"
@@ -128,63 +131,104 @@ static inline void quatPosToRot(float *pos, float *quat, float *out)
                          : : "r"(pos), "r"(out) : "memory");
 }
 
-#define STEP_GEOMETRY(o, g)                                                                        \
-    do {                                                                                           \
-        char *c_;                                                                                  \
-        UpdateLayoutClassPastGeometry(GetLayoutClass(*(void **)((o) + 0x94)));                     \
-        c_ = GetLayoutClass(*(void **)((o) + 0x94));                                               \
-        GetGeometryPointerQuaternion(*(float **)(c_ + 0x13C), (g));                                \
-        *(s128 *)((o) + 0x20) = **(s128 **)(c_ + 0x13C);                                           \
-        GetGeometryPointerPosition(*(float **)(c_ + 0x134), (g));                                  \
-        quatMul(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C), (float *)((o) + 0x10));          \
-        quatNormalize(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C));                           \
-        quatRotY(tmp, *(float **)(c_ + 0x13C));                                                    \
-        if (*(int *)((o) + 0x48) != 5)                                                             \
-            vecScaleXYZ(tmp, tmp, -0.5f);                                                          \
-        else                                                                                       \
-            vecScaleXYZ(tmp, tmp, -0.5f);                                                          \
-        vecAddXYZ(*(float **)(c_ + 0x134), *(float **)(c_ + 0x134), tmp);                          \
-    } while (0)
-static inline void updateVelocity(char *c)
+inline static void updateVelocity(char *c)
 {
-    UpdateLayoutClassGeometry(c);
-    if (gcGlobalVar.scale != 0.0f) {
-        vecSub((float *)(c + 0x30), *(float **)(c + 0x134), *(float **)(c + 0x138));
-        vecScaleXYZ((float *)(c + 0x30), (float *)(c + 0x30), gcGlobalVar.rate);
-    } else
-        *(s128 *)(c + 0x30) = ZeroVector;
+  UpdateLayoutClassGeometry(c);
+  if (gcGlobalVar.scale != 0.0f)
+  {
+    vecSub((float *) (c + 0x30), *((float **) (c + 0x134)), *((float **) (c + 0x138)));
+    vecScaleXYZ((float *) (c + 0x30), (float *) (c + 0x30), gcGlobalVar.rate);
+  }
+  else
+    *((s128 *) (c + 0x30)) = ZeroVector;
 }
 
+typedef union
+{
+  s128 q;
+  float *p[4];
+} UQ;
+#ifdef NONMATCHING /* Parked: 2 diffs. The first quatPosToRot call loads lc+0x158 before lc+0x134 in the Original (the second call loads 0x134 first); the Original cross-jumps the first block's stores into the second block's tail, and any change at the first call site splits that tail (204-206 diffs). */
 static void func_00033C48(char *o)
 {
-    Vec4 tmp;
-    int done = 0;
-    char *lc = GetLayoutClass(*(void **)(o + 0x94));
-
-    if (*(void **)(o + 0x90) != 0) {
-        if (*(int *)(GetLayoutClass(*(void **)(o + 0x90)) + 0x124) != 0) {
-            if (*(int *)(o + 0x9C) != 0) {
-                SetLayoutObjAccessSwitchThisObjOnly(*(void **)(o + 0x94), 1);
-                if (*(void **)(o + 0x90) != 0 && *(int *)(o + 0x9C) == 0)
-                    isysRequestDeleteObj(*(void **)(o + 0x90));
-                *(void **)(o + 0x90) = 0;
-                *(int *)(o + 0x9C) = 0;
-            }
-            STEP_GEOMETRY(o, o + 0x50);
-            ParentLayoutObj(*(void **)(o + 0x94), o + 0x50);
-            quatPosToRot(*(float **)(lc + 0x134), *(float **)(lc + 0x13C), *(float **)(lc + 0x158));
-            updateVelocity(GetLayoutClass(*(void **)(o + 0x94)));
-            done = 1;
+  Vec4 tmp;
+  int done = 0;
+  char *lc = GetLayoutClass(*((void **) (o + 0x94)));
+  if ((*((void **) (o + 0x90))) != 0)
+  {
+    if ((*((int *) (GetLayoutClass(*((void **) (o + 0x90))) + 0x124))) != 0)
+    {
+      if ((*((int *) (o + 0x9C))) != 0)
+      {
+        SetLayoutObjAccessSwitchThisObjOnly(*((void **) (o + 0x94)), 1);
+        if (((*((void **) (o + 0x90))) != 0) && ((*((int *) (o + 0x9C))) == 0))
+        {
+          isysRequestDeleteObj(*((void **) (o + 0x90)));
         }
-    } else if (*(int *)(GetLayoutClass(*(void **)(o + 0x94)) + 0x124) != 0) {
-        STEP_GEOMETRY(o, o + 0x50);
-        quatPosToRot(*(float **)(lc + 0x134), *(float **)(lc + 0x13C), *(float **)(lc + 0x158));
-        updateVelocity(GetLayoutClass(*(void **)(o + 0x94)));
-        done = 1;
+        *((void **) (o + 0x90)) = 0;
+        *((int *) (o + 0x9C)) = 0;
+      }
+      do
+      {
+        char *c_;
+        UpdateLayoutClassPastGeometry(GetLayoutClass(*((void **) (o + 0x94))));
+        c_ = GetLayoutClass(*((void **) (o + 0x94)));
+        GetGeometryPointerQuaternion(*((float **) (c_ + 0x13C)), o + 0x50);
+        *((s128 *) (o + 0x20)) = *(*((s128 **) (c_ + 0x13C)));
+        GetGeometryPointerPosition(((UQ *) (c_ + 0x134))->p[0], o + 0x50);
+        quatMul(*((float **) (c_ + 0x13C)), *((float **) (c_ + 0x13C)), (float *) (o + 0x10));
+        quatNormalize(*((float **) (c_ + 0x13C)), *((float **) (c_ + 0x13C)));
+        quatRotY(tmp, *((float **) (c_ + 0x13C)));
+        if ((*((int *) (o + 0x48))) != 5)
+        {
+          vecScaleXYZ(tmp, tmp, -0.5f);
+        }
+        else
+        {
+          vecScaleXYZ(tmp, tmp, -0.5f);
+        }
+        vecAddXYZ(*((float **) (c_ + 0x134)), *((float **) (c_ + 0x134)), tmp);
+      }
+      while (0);
+      ParentLayoutObj(*((void **) (o + 0x94)), o + 0x50);
+      quatPosToRot(*((float **) (lc + 0x134)), *((float **) (lc + 0x13C)), *((float **) (lc + 0x158)));
+      updateVelocity(GetLayoutClass(*((void **) (o + 0x94))));
+      done = 1;
     }
-    if (!done) {
-        UpdateLayoutClassPastGeometry(GetLayoutClass(*(void **)(o + 0x94)));
-        updateVelocity(GetLayoutClass(*(void **)(o + 0x94)));
+  }
+  else
+    if ((*((int *) (GetLayoutClass(*((void **) (o + 0x94))) + 0x124))) != 0)
+  {
+    do
+    {
+      char *c_;
+      UpdateLayoutClassPastGeometry(GetLayoutClass(*((void **) (o + 0x94))));
+      c_ = GetLayoutClass(*((void **) (o + 0x94)));
+      GetGeometryPointerQuaternion(*((float **) (c_ + 0x13C)), o + 0x50);
+      *((s128 *) (o + 0x20)) = *(*((s128 **) (c_ + 0x13C)));
+      GetGeometryPointerPosition(((UQ *) (c_ + 0x134))->p[0], o + 0x50);
+      quatMul(*((float **) (c_ + 0x13C)), *((float **) (c_ + 0x13C)), (float *) (o + 0x10));
+      quatNormalize(*((float **) (c_ + 0x13C)), *((float **) (c_ + 0x13C)));
+      quatRotY(tmp, *((float **) (c_ + 0x13C)));
+      if ((*((int *) (o + 0x48))) != 5)
+      {
+        vecScaleXYZ(tmp, tmp, -0.5f);
+      }
+      else
+      {
+        vecScaleXYZ(tmp, tmp, -0.5f);
+      }
+      vecAddXYZ(*((float **) (c_ + 0x134)), *((float **) (c_ + 0x134)), tmp);
     }
+    while (0);
+    quatPosToRot(*((float **) (lc + 0x134)), *((float **) (lc + 0x13C)), *((float **) (lc + 0x158)));
+    updateVelocity(GetLayoutClass(*((void **) (o + 0x94))));
+    done = 1;
+  }
+  if (!done)
+  {
+    UpdateLayoutClassPastGeometry(GetLayoutClass(*((void **) (o + 0x94))));
+    updateVelocity(GetLayoutClass(*((void **) (o + 0x94))));
+  }
 }
 #endif
