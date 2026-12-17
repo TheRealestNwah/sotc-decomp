@@ -1,8 +1,9 @@
-#ifdef NONMATCHING /* 20 diffs (was 44): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
+#ifdef NONMATCHING /* 16 diffs (was 44; diff pinned to $s0 gives 20 -> 16): both 0.0f returns share one exit (goto zero), and the constant 1 is a local made opaque by a volatile empty asm, so it lives in a saved register across the call like the Original. Left: the saved registers are numbered differently (Original s0 diff, s1 obj, s2 pos, s3 one, s4 lenSq; ours puts one in s0). */
 extern int ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(void *, void *, void *);
 
-static float func_000CBDE0(float *lenSq, void *diff, void *pos, char *obj)
+static float func_000CBDE0(float *lenSq, void *diff_, void *pos, char *obj)
 {
+    register void *diff asm("$16") = diff_;
     int type;
     int one;
     float d;
