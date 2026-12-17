@@ -1,4 +1,4 @@
-/* Parked: 18 diffs (the identity-row sqc2 lists m[3] twice), same size (333 words). An empty clobber-free asm after GetDifferencialQuaternionWithNoRegularize and a clobber-free first quatToMatrix flush CSE so gcc recomputes the stack addresses like the Original; permuter temporaries (new_var/new_var2/new_var3) fixed the s4/s5 and s0/s1 choices. Remaining: the three static stores (D_00136B80/60/70) use different lui registers and order, and the sp+0x80 matrix address setup is scheduled differently around the identity-row sqc2; the second quatToMatrix stores through $s4 where the Original stores through a $v0 copy. */
+/* Parked: 16 diffs (was 18; an empty asm after the float *o = m copy, found by tools/sweep.py) (the identity-row sqc2 lists m[3] twice), same size (333 words). An empty clobber-free asm after GetDifferencialQuaternionWithNoRegularize and a clobber-free first quatToMatrix flush CSE so gcc recomputes the stack addresses like the Original; permuter temporaries (new_var/new_var2/new_var3) fixed the s4/s5 and s0/s1 choices. Remaining: the three static stores (D_00136B80/60/70) use different lui registers and order, and the sp+0x80 matrix address setup is scheduled differently around the identity-row sqc2; the second quatToMatrix stores through $s4 where the Original stores through a $v0 copy. */
 #ifdef NONMATCHING
 
 typedef int s128 __attribute__((mode(TI)));
@@ -259,6 +259,7 @@ __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m[3]), "r"(m[3]) : "memory");
   subXYZ(p[1], new_var3, t);
   {
     float *o = (float *) m;
+    __asm__ volatile("");
     new_var2 = o;
     quatToMatrix(new_var2, q);
 __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"

@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 38 diffs, same length (117 words; was 42 before an empty asm made r opaque so every return reads $s4 like the Original): ported charrootdyn_restoreposition's form (float[4] Vec4, separate res/neg buffers, -1.0f passed as a float local, no memory clobber) and pinned r to $20 like the Original's s4. Remaining: pos lands in s5 too late, the else-path return and the Link branch keep c+0x1020 in s0 before the call; proto is (float t, int unused, q, pos, v) */
+#ifdef NONMATCHING /* 36 diffs (was 38; an empty asm after the negOne/neg/pos VU0 asm block, found by tools/sweep.py), same length (117 words; was 42 before an empty asm made r opaque so every return reads $s4 like the Original): ported charrootdyn_restoreposition's form (float[4] Vec4, separate res/neg buffers, -1.0f passed as a float local, no memory clobber) and pinned r to $20 like the Original's s4. Remaining: pos lands in s5 too late, the else-path return and the Link branch keep c+0x1020 in s0 before the call; proto is (float t, int unused, q, pos, v) */
 typedef int s128 __attribute__((mode(TI)));
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -98,6 +98,7 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
                              "sqc2 vf10, 0x0(%5)
 "
                 : : "r"(v), "r"(negOne), "r"(neg), "r"(pos), "r"(q), "r"(res));
+                __asm__ volatile("");
             r = 1;
             a1020 = c + 0x1020;
             if (*(int *)(c + 0x124) != 0 && (unsigned int)(*(int *)(c + 0xF0) - 2) < 2u) {
