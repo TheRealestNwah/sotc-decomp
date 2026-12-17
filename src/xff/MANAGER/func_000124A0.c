@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 17 diffs, same length. GL vertex emit: VU0 transform + clip, ST/RGBAQ/XYZF packet writes, per-prim kick/ADC rules, glEnd/glBegin at 256 vertices. Needs -fno-strict-aliasing (config/ee_cflags.json) for the Original packet store order. The else branch calls a GNU nested function (static chain in $v0, as in DebugSnapShot). Left: 12 diffs at 0x4C-0x8C (vertex base-address order and the n<<6 register), the iosFTOI4Vector argument registers at 0x284-0x290, bne vs bnel at 0x4CC, and sltiu vs slti at 0x4E8. Tried: decl-order and asm operand-order sweeps, 30 min permuter on an extern stand-in (pycparser cannot parse the nested function; best gain was a no-op duplicate branch). */
+#ifdef NONMATCHING /* Parked: 12 diffs (was 17; an empty asm after the color pointer setup, found by tools/sweep.py), same length. GL vertex emit: VU0 transform + clip, ST/RGBAQ/XYZF packet writes, per-prim kick/ADC rules, glEnd/glBegin at 256 vertices. Needs -fno-strict-aliasing (config/ee_cflags.json) for the Original packet store order. The else branch calls a GNU nested function (static chain in $v0, as in DebugSnapShot). Left: 12 diffs at 0x4C-0x8C (vertex base-address order and the n<<6 register), the iosFTOI4Vector argument registers at 0x284-0x290, bne vs bnel at 0x4CC, and sltiu vs slti at 0x4E8. Tried: decl-order and asm operand-order sweeps, 30 min permuter on an extern stand-in (pycparser cannot parse the nested function; best gain was a no-op duplicate branch). */
 typedef int u128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -79,6 +79,7 @@ static void func_000124A0(int n)
         u128 *pos = &D_00130480.v[n].pos;
         u128 *st = &D_00130480.v[n].st;
         u128 *color = &D_00130480.v[n].color;
+        __asm__ volatile("");
 
         op = &o;
         kick = 0;
