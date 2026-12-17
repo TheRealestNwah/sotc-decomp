@@ -52,7 +52,7 @@ def test_declaration_order_and_barriers():
 
 
 def test_variants_cover_every_combination_unchanged_first():
-    found = list(sweep.variants(SOURCE, "f", ["i"], ["$16", "$17"], True, True))
+    found = list(sweep.Variants(SOURCE, "f", ["i"], ["$16", "$17"], True, True))
     assert found[0].label == "unchanged"
     # 3 marker choices x 6 orders x 3 pin choices x 3 barrier choices
     assert len(found) == 3 * 6 * 3 * 3
@@ -63,11 +63,11 @@ def test_variants_cover_every_combination_unchanged_first():
 
 
 def test_sample_keeps_the_unchanged_source():
-    found = list(sweep.variants(SOURCE, "f", ["i"], sweep.DEFAULT_REGISTERS, True, True))
+    found = list(sweep.Variants(SOURCE, "f", ["i"], sweep.DEFAULT_REGISTERS, True, True))
     picked = sweep.sample(found, 20)
     assert len(picked) == 20 and picked[0] == found[0]
     assert sweep.sample(found, 20) == picked
-    assert sweep.sample(found[:5], 20) == found[:5]
+    assert sweep.sample(list(found)[:5], 20) == list(found)[:5]
 
 
 def test_dry_run_lists_variants(tmp_path, capsys):
@@ -87,3 +87,10 @@ def test_declaration_orders_stay_small_for_many_declarations():
     assert len(orders) < 14 * 14
     assert all(sorted(o) == list(range(14)) for o in orders)
     assert (1, 0, *range(2, 14)) in orders
+
+
+def test_huge_variant_spaces_are_sampled_without_being_built():
+    pins = ["i", "total", "s"] * 4
+    found = sweep.Variants(SOURCE, "f", pins, sweep.DEFAULT_REGISTERS, True, True)
+    assert len(found) > 10**9
+    assert len(sweep.sample(found, 20)) == 20
