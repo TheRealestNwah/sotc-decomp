@@ -23,7 +23,7 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 25 words differ (was 60). Starts from an earlier unlanded 27-diff draft, plus an empty asm in the edge loop found by tools/sweep.py. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head. Left: the edge loop's temporaries are numbered one register lower (t0-t4 vs t1-t5) and the 0x80000000 constant is loaded before the loop instead of inside it. */
+/* Parked: 17 words differ (was 60; obj pinned to $t0 gives 25 -> 17). Starts from an earlier unlanded 27-diff draft, plus an empty asm in the edge loop found by tools/sweep.py. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head. Left: the edge loop's temporaries are numbered one register lower (t0-t4 vs t1-t5) and the 0x80000000 constant is loaded before the loop instead of inside it. */
 int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
 {
     unsigned char b = ((unsigned char *)reference)[7];
@@ -38,7 +38,7 @@ int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
         CollisionResource *d;
         unsigned int k = reference->packed;
         int any;
-        void *obj;
+        register void *obj asm("$8");
         lo = k & 0xFFFFFF;
         hi = (k >> 24) & 0x7F;
         d = GetLayoutClass(reference->object)->collision->resource;
