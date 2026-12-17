@@ -1,5 +1,4 @@
-/* Parked attempt, 5 diffs, same size. Per-state AI update: picks random timings, steers the velocity work areas with AI_UpdateVelocity, and in state 3 aims a random point around the target before calling func_00045A20. Inline wrappers on AI_GetRandomRange and AI_UpdateVelocity keep gcc from holding float constants across calls. Remaining: in cases 5-7 the Original computes the 3.1415926f product into $f20 (mul.s $f20,$f20,$f0) and divides from $f20; ours writes it to $f0. */
-#ifdef NONMATCHING
+/* Per-state AI update: picks random timings, steers the velocity work areas with AI_UpdateVelocity, and in state 3 aims a random point around the target before calling func_00045A20. Inline wrappers on AI_GetRandomRange and AI_UpdateVelocity keep gcc from holding float constants across calls. Cases 5-7 have their own locals, so local-alloc puts the pi product in A's register. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -81,7 +80,6 @@ static void func_00048008(char *o)
     float A;
     float B;
     float C;
-    float D;
 
     func_000450B8(o);
     func_00047570(o);
@@ -137,7 +135,8 @@ static void func_00048008(char *o)
         Q(o, 0x370) = Q(o, 0xD0);
         F(o, 0x374) = F(o, 0x184);
         break;
-    case 5:
+    case 5: {
+        float A, B, D;
         RR(0.8f, 1.0f);
         UV(o + 0x360, 1.0f, 3.0f);
         A = F(o, 0x360);
@@ -150,7 +149,9 @@ static void func_00048008(char *o)
         func_000479F0(o, o + 0x1B0, A, D / B, B);
         Q(o, 0x370) = Q(o, 0x180);
         break;
-    case 6:
+    }
+    case 6: {
+        float A, B, D;
         B = 20.0f;
         A = RR(0.3f, 0.6f);
         UV(o + 0x358, 25.0f, 10.0f);
@@ -159,7 +160,9 @@ static void func_00048008(char *o)
         D = A * 3.1415926f;
         func_000479F0(o, o + 0x1B0, A, D / B, B);
         break;
-    case 7:
+    }
+    case 7: {
+        float A, B, D;
         B = 20.0f;
         A = RR(0.3f, 0.6f);
         UV(o + 0x358, 25.0f, 10.0f);
@@ -168,10 +171,10 @@ static void func_00048008(char *o)
         D = A * 3.1415926f;
         func_000479F0(o, o + 0x260, A, D / B, B);
         break;
+    }
     case 8:
         func_00047D88(o);
         break;
     }
     func_00044D08(o, o + 0x100);
 }
-#endif
