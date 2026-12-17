@@ -28,7 +28,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 10 diffs (was 30), same size (368 words). The rock template is the resolved ref, its +4 reference is the object definition passed to loadObj, the rock count lives in the AI work, the hit offsets use pos[0]/pos[2], and the loaded object is passed to isysAddGroupWithLinkParam. Type-based aliasing decides the store order: centre is copied as ints (I4P) so the count load stays behind it, the p70/p80 copies and the req[6] float store go through the U4 union so they stay in source order, pos and hit are both stored in each branch, and one = 1.0f is set inside the hit block (loop.c hoists it after the entry test). Remaining: the pos/hit stack stores come out hit first (both branches and the retry block), and the n % 4 temporaries use v0/v1 the other way round. */
+#ifdef NONMATCHING /* 4 diffs (was 30), same size (368 words). The rock template is the resolved ref, its +4 reference is the object definition passed to loadObj, the rock count lives in the AI work, the hit offsets use pos[0]/pos[2], and the loaded object is passed to isysAddGroupWithLinkParam. Type-based aliasing decides the store order: centre is copied as ints (I4P) so the count load stays behind it, the p70/p80 copies and the req[6] float store go through the U4 union so they stay in source order, pos and hit are both stored in each branch, and one = 1.0f is set inside the hit block (loop.c hoists it after the entry test). n % 4 goes through its own variable q (fixes the v0/v1 swap; permuter). Remaining: in both branches and the retry block the two sq of the same register come out hit (0x40) before pos (0x50); statement order, chained and temp forms (sweep) don't change it. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(8))) V4P;
@@ -61,7 +61,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     char *r = resourceData(ref);
     char *def;
     int tries = 0;
-    int off, k, n, o;
+    int off, k, n, o, q;
     float base_f, t, one;
 
     *(I4P *)&centre = *(I4P *)RO_00180AC0;
@@ -79,7 +79,8 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
             }
             while ((n = *(int *)(ai + 0x41C8)) < limit) {
                 base_f = (float)n * 3.5f;
-                switch (n % 4) {
+                q = n % 4;
+                switch (q) {
                 case 0:
                     hit[0] = pos[0] - (base_f + (float)off) * iosGetRandom();
                     hit[2] = pos[2] - (base_f + (float)off) * iosGetRandom();
