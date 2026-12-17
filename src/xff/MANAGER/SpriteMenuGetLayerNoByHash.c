@@ -1,11 +1,11 @@
 #ifdef NONMATCHING
-/* Parked: 16 diffs (was 24). The explicit count>0 test adds a second blez; plain for loops without it give 27. */
+/* Parked: 13 diffs (was 24; no pinned to $t0 gives 16 -> 13). The explicit count>0 test adds a second blez; plain for loops without it give 27. */
 typedef struct { int a; int hash; } LayerDef;
 typedef struct { LayerDef *def; char pad[0x40]; } Layer;
 int SpriteMenuGetLayerNoByHash(unsigned char *o, int hash)
 {
     unsigned char *c;
-    int no = -1;
+    register int no asm("$8") = -1;
     int i;
 
     c = 0;
