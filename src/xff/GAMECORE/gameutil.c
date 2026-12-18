@@ -6,97 +6,8 @@
  * -fno-strict-aliasing (config/ee_cflags.json): two of its functions
  * only match without type-based alias analysis.
  */
-typedef int s128 __attribute__((mode(TI)));
-typedef struct {
-    float x, y, z, w;
-} Vec4f;
-typedef struct {
-    char p0[0x2B0];
-    char playerGroup[8];
-    char bossGroup[4];
-} GcGlobalVar;
-typedef struct {
-    char p0[0x54];
-    int node;
-    char p58[0x18];
-    s128 ofs;
-    char p80[0x10];
-} InterestData;
-typedef struct {
-    float angle;   /* 0x00 */
-    float len;     /* 0x04 */
-    float diff;    /* 0x08 */
-    float ratio;   /* 0x0C */
-    int crossed;   /* 0x10 */
-    int near;      /* 0x14 */
-    int mode;      /* 0x18 */
-    char cntrl[0x20]; /* 0x1C */
-    float f3C;
-    float f40;
-    float f44;
-    float f48;
-    float f4C;
-    float f50;
-} Look;
-typedef struct {
-    char *obj;
-    int valid;
-    int attr;
-    int pad0C;
-    long parent;
-    long pad18;
-    s128 normal;
-    s128 pos;
-    s128 q40;
-    char *geom;
-} ColPlaneInfo;
-typedef union { s128 q; float f[4]; } U128;
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
-typedef struct {
-    char pad0[0x134];
-    Vec4 *pos;
-} LayoutClass;
-typedef struct { int x0; int x4; int x8; int xC; int x10; } PadManagerData;
-typedef struct {
-    float current;
-    float target;
-    float velocity;
-    float ratio;
-    int changedSide;
-    int active;
-    int mode;
-    char interpolation[0x20];
-} LookAtOffset;
-typedef struct { int a, b, c, pad; long d; long pad2; Vec4 n; Vec4 p0; Vec4 p1; int e; } ColPlane;
-typedef unsigned int u_long128 __attribute__((mode(TI)));
-typedef union {
-    u_long128 words[3];
-    struct {
-        u_long128 first;
-        u_long128 second;
-        int count;
-    } fields;
-} PositionFilter;
-typedef struct {
-    Vec4 current;
-    Vec4 previous;
-    int updated;
-    float threshold;
-} PositionFilterState;
-typedef unsigned int u128 __attribute__((mode(TI)));
-typedef struct { int a; int b; void *buf; int c; } RecordInfo;
-typedef struct {
-    int size;
-    int max;
-    char *buf;
-    int n;
-} DataRecord;
-typedef struct {
-    int cur;
-    int prev;
-    int last_changed;
-    float time;
-} StatusManager;
+
+#include "gamecore/gameutil.h"
 
 extern s128 YUnitVector;
 extern s128 ZeroPoint;
@@ -139,7 +50,6 @@ extern char RO_0017C778[];
 extern char RO_0017C788[];
 extern void kColor(int, float, float, float, float);
 extern void kPrintf(int x, int y, const char *fmt, ...);
-void GAMEUTIL_set_parameter_col_plane_info_filter(char *p, float f1, float f2);
 extern int D_00179AD0;
 extern int D_00179AD4;
 extern int D_00179AD8;
@@ -150,13 +60,9 @@ extern char *GetScriptCharacterClass(int);
 extern int *DldSysUndefSymbol;
 extern s128 All1Vector;
 extern PadManagerData padManagerData;
-void GAMEUTIL_get_1p_left_analog_input_extend(float *x, float *z, int mode, float threshold);
 extern void iosPadGetXZInputLwithThreshold(float *, void *, float);
 extern void iosPadGetXZInputLwithThresholdIndepAxis(float *, void *, float);
 extern void iosPadGetXZInputR(float *, void *);
-int GAMEUTIL_is_horse_obj_contact_ground(void **output, void *actor);
-int GAMEUTIL_get_horse_move_status(int *out, void *actor);
-int GAMEUTIL_is_player_obj(void *actor);
 extern int ControlMode_PLAYER_SWIM;
 extern int ControlMode_PLAYER_SWIM_MOVE;
 extern int ControlMode_PLAYER_SWIM_DASH;
@@ -180,26 +86,18 @@ extern int ControlMode_HORSE_TURN_RUN_N;
 extern int ControlMode_HORSE_RUN;
 extern int ControlMode_HORSE_TURN_RUN;
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
-void GAMEUTIL_reset_move_angle(int *arg0);
 extern float GAMEUTIL_get_interp_value_ratio_pow(float, float, float, float);
 extern float GAMEUTIL_get_new_velocity(float, float, float, float, float);
 extern float GAMEUTIL_get_velocity_by_diff_move(int, float, float, float, float);
 extern void GAMEUTIL_constructor_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(void *, int);
-void GAMEUTIL_reset_look_at_vs_offset(LookAtOffset *offset);
 extern void GAMEUTIL_reset_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_set_param_interp_ratio_cntrl(void *, float, float);
-float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void *mtx, void *target, void *axis, float unused_f, float speed);
-void GAMEUTIL_init_col_plane_info_filter(char *f, float first, float second);
 extern char RO_0017C798[];
 extern char RO_0017C7B8[];
-float GAMEUTIL_disp_col_plane_info_debug(char *plane, float x, float y, float dy);
-void GAMEUTIL_reset_position_filter(PositionFilter *filter, u_long128 *position);
-void GAMEUTIL_set_parameter_position_filter(void *arg0, float fparg0);
 extern void ConstructorCollisionDynamics(int);
 extern s128 ZeroVector;
 extern void ConvertFromCollisionPointToDynamics(s128 *, void *);
-void GAMEUTIL_set_data_by_dynamics_collision_info(char *o, void *src, int filter);
 extern void FilterCopyCollisionDynamics(void *, void *);
 extern void CopyCollisionDynamics(void *, void *);
 extern void GetCollisionDBCurrentPointOnLastPlane(void *, void *, void *);
