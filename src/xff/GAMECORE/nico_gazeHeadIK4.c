@@ -1,4 +1,4 @@
-/* Parked: 28 differing words, same size (1571 words), -O2 -G0 (29 with -fno-strict-aliasing).
+/* Parked: 24 differing words (28 before the sweep's empty asm), same size (1571 words), -O2 -G0 (29 with -fno-strict-aliasing).
    Head gaze IK: checks every node of the chain, builds the gaze target rotation per mode,
    walks the node chain limiting each joint (adjustQuaternionYXZForLimit2) and slerps toward
    the result with the interpolation ratio and frame time. The $s2/$s4/$s5 split of the vF0
@@ -978,6 +978,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         { void *o_ = &g->q20; void *a_ = vF0; void *m_ = &u.m.r[0]; union { float f; int i; } d_;
         Q(&u.m.r[0]) = Q(&g->q20); d_.f = dot4m(a_, &u.m.r[0]); if (d_.i < 0) negate4(&u.m.r[0]); lerpNorm(o_, a_, m_, rate); }
         normalize4(&g->q20);
+        __asm__ volatile("");
         { char *G = gcGlobalVar; slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b); }
         quatMulIn(&g->q10, &u.m.r[0]);
         normalize4(&g->q10);
