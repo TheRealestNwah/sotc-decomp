@@ -1,5 +1,5 @@
-/* Parked: 17 diffs, same size. Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0. VU0 runs match word for word. Remaining: register numbering (the Original keeps the start and end arrays in s6/s5 and the object in s4; ours puts them in different saved registers) and the order of the first address setups. Computing the end point's w address into a local (p4) before i++ fixes most of the loop's register choice (100 -> 35); pointer locals for the array bases made it worse (168). An empty asm after the +0x3E4 reach load (sweep) took it to 33, a duplicate "r"(p0) operand on the SUB asm (from a 12-02 operand scan) to 24, and listing the destination first in the ADD/SUB asm operands (the Original sets up each destination address before its source) to 17. With st = &L.p[0] and en = &L.p[4] assigned just before the loop, the stores and arguments written as st + off / en + off, and an empty asm("" : "+r"(st), "+r"(en)) at the top of the loop body (stops strength reduction), the loop is the Original's instruction for instruction (sll/addu from saved bases copied from $a3/$a2), but the saved registers are numbered differently throughout (44). */
-#ifdef NONMATCHING
+/* Matched (176 words). Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0.
+   What the match needs: the loop declares its two array bases and the 1.0 inside the body and adds the w offset to the index first (woff), so the store addresses and the call-argument addresses are separate single-use sums and gcc leaves them unreduced; the hit-flag pointer is a copy (s2 = h0) made after i = 0, which puts it in $s2 ahead of i and o; the duplicate "r"(q) operand on the SUB asm gives &L.B the higher local priority ($s0); the empty asm after the +0x3E4 load and the destination-first asm operands are from the park. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union {
@@ -25,12 +25,11 @@ int chkCurveCollision(char *o, float f12)
         char hit[0x50];
     } L __attribute__((aligned(16)));
     int *s2;
+    int *h0;
     int i;
     int bits;
     int g;
     float k;
-    char *pos;
-    char *p4;
 
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
@@ -86,10 +85,10 @@ int chkCurveCollision(char *o, float f12)
                          :
                          : "r"(&L.A), "r"(bits)
                          : "memory");
-    s2 = L.hitf;
-    memset(s2, 0, 0x10);
+    h0 = L.hitf;
+    memset(h0, 0, 0x10);
 #define ADD(d, p0, q) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvadd.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%0)\n" : : "r"(d), "r"(p0), "r"(q) : "memory")
-#define SUB(d, p0, q) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%0)\n" : : "r"(d), "r"(p0), "r"(q), "r"(p0) : "memory")
+#define SUB(d, p0, q) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%0)\n" : : "r"(d), "r"(p0), "r"(q), "r"(q) : "memory")
     ADD(&L.p[0], *(char **)(*(char **)(o + 0x18) + 0x134), &L.A);
     L.p[1].q = **(s128 **)(*(char **)(o + 0x18) + 0x134);
     ADD(&L.p[2], *(char **)(*(char **)(o + 0x18) + 0x134), &L.A);
@@ -99,14 +98,18 @@ int chkCurveCollision(char *o, float f12)
     SUB(&L.p[6], &L.p[2], &L.B);
     SUB(&L.p[7], &L.p[3], &L.B);
     i = 0;
+    s2 = h0;
     do {
+        float w = 1.0f;
+        char *P = (char *)&L.p[0];
+        char *Q = (char *)&L.p[4];
         int off = i * 16;
-        p4 = (char *)&L.p[4] + off + 0xC;
+        int woff = off + 0xC;
         i++;
-        *(float *)((char *)&L.p[0] + off + 0xC) = 1.0f;
-        *(float *)p4 = 1.0f;
+        *(float *)(P + woff) = w;
+        *(float *)(Q + woff) = w;
         g = getColiGroupByUserPathWork(*(int *)(o + 4));
-        if (ClipCollisionDirectCallBack(L.hit, (char *)&L.p[0] + off, (char *)&L.p[4] + off, g, 0, 0, 0, getRealColJudgeFunc(*(int *)(o + 4)), 0) != 0)
+        if (ClipCollisionDirectCallBack(L.hit, P + off, Q + off, g, 0, 0, 0, getRealColJudgeFunc(*(int *)(o + 4)), 0) != 0)
             *s2 = 1;
         s2++;
     } while (i < 4);
@@ -120,4 +123,3 @@ int chkCurveCollision(char *o, float f12)
         return 2;
     return 0;
 }
-#endif
