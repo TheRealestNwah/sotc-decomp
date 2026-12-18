@@ -1,8 +1,3 @@
-/* Parked attempt: 2 words differ (+0x60, +0x64). gcc schedules the lw of
-   D_00131C00.size before the move of the copy source. Adding into bss itself
-   (found by the permuter) puts the memEnd/bssEnd additions in the Original's
-   order. */
-#ifdef NONMATCHING
 struct LoaderInfo {
     int w[16];
     int size;
@@ -21,7 +16,7 @@ struct LoaderMemoryInfo {
     struct LoaderInfo info;
 };
 
-extern struct LoaderInfo D_00131C00;
+extern const struct LoaderInfo D_00131C00;
 extern int D_00139E00;
 extern int D_0013A014;
 
@@ -48,4 +43,3 @@ int LoaderSysGetMemoryInfo(struct LoaderMemoryInfo *m)
     m->info = D_00131C00;
     return 1;
 }
-#endif
