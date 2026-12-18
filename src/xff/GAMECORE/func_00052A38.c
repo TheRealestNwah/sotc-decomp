@@ -1,4 +1,4 @@
-/* Parked: 64 diffs (185 compiled words versus 184 in the Original, including the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. The owner pointer *(char **)a is reread at every use (no local), the loop runs on a count copy, the y zero is an int store, both zero arguments come from one volatile-asm zero, &L.t1 goes through one pointer, and the post-loop length is its own variable (so the limit stays in $f20). An explicit single-iteration block around each waypoint contribution and forming the post-loop a+0x20 pointer after the jitter limit improve ee-gcc scheduling. Remaining: the count, a+0x20 and &L.t1 rotate through $s2-$s4, the first AI_GetInterRatioOutCut arguments are set up in another order, and the final && branches plain where the Original's first test is a likely branch. */
+/* Parked: 44 diffs (64 before the sweep's empty asm and k pinned to $3) (185 compiled words versus 184 in the Original, including the split tail func_00052CE0). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, then adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. The second AI_GetInterRatioOutCut call passes only four floats, so it goes through an asm-renamed four-argument prototype. The owner pointer *(char **)a is reread at every use (no local), the loop runs on a count copy, the y zero is an int store, both zero arguments come from one volatile-asm zero, &L.t1 goes through one pointer, and the post-loop length is its own variable (so the limit stays in $f20). An explicit single-iteration block around each waypoint contribution and forming the post-loop a+0x20 pointer after the jitter limit improve ee-gcc scheduling. Remaining: the count, a+0x20 and &L.t1 rotate through $s2-$s4, the first AI_GetInterRatioOutCut arguments are set up in another order, and the final && branches plain where the Original's first test is a likely branch. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -113,7 +113,7 @@ static void func_00052A38(char *a)
     float len;
     float len2;
     float ratio;
-    float k;
+    register float k asm("$3");
     float lim;
     float rnd;
     char *s2;
@@ -193,6 +193,7 @@ static void func_00052A38(char *a)
 
         if (*(float *)(q + 0x38) < *(float *)(a + 8) * (f4 * *(float *)(q + 0x3C) + 1.0f) && *(float *)((char *)&gcGlobalVar + 0x68) < f4)
             func_00052558(a);
+            __asm__ volatile("");
     }
     *(float *)(a + 0x74) = *(float *)(a + 0x74) + gcGlobalVar.f190;
 }

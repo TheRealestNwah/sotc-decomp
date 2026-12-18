@@ -1,4 +1,4 @@
-/* Parked: 49 diffs (102 before). v[2] is stored right after the sin call and v[3] before the screen-height adjust, as the Original schedules them; mode is an if/else on != 1.0, and the 0x80 flag goes through an empty asm so it's or'd from a register. The empty-asm launder on the 0x8000 constant stops it being hoisted (the Original adds it via $at). Remaining: the Original keeps only the hi parts of B_0019CCD0/D_0017AFFC in s0/s1 and recomputes the addresses at each of the three uses (volatile declarations make it worse, 97); the 0x8000 adds are scheduled around slti differently. */
+/* Parked: 47 diffs (102 before; 49 before the sweep's empty asm). v[2] is stored right after the sin call and v[3] before the screen-height adjust, as the Original schedules them; mode is an if/else on != 1.0, and the 0x80 flag goes through an empty asm so it's or'd from a register. The empty-asm launder on the 0x8000 constant stops it being hoisted (the Original adds it via $at). Remaining: the Original keeps only the hi parts of B_0019CCD0/D_0017AFFC in s0/s1 and recomputes the addresses at each of the three uses (volatile declarations make it worse, 97); the 0x8000 adds are scheduled around slti differently. */
 #ifdef NONMATCHING
 extern float D_0017AFF0;
 extern float D_0017AFFC;
@@ -43,6 +43,7 @@ void func_000BD7A0(int *buf)
     if (B_0019CCD0.f4 * D_0017AFFC == 1.0f)
         { int f = 0x80; __asm__("" : "+r"(f)); mode |= f; }
     gsReg(0, mode);
+    __asm__ volatile("");
     gsReg(1, ((long)(int)(B_0019CCD0.f4 * D_0017AFFC * 128.0f) << 0x18) | (((long)0x3F800000 << 0x10 | 0xFF) << 0x10 | 0xFFFF));
     q = buf;
     for (i = 0; i < 0x2C; i++) {
