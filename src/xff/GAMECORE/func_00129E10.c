@@ -1,4 +1,4 @@
-/* func_00129E10: Parked attempt, 92 diffs, same size. Built with -fno-strict-aliasing so block locals share stack slots like the Original (frame 0x1D0); the second clip goes through clipNotWater and slide is block-local. Remaining: the 0x50+0x14 element address, register allocation and scheduling in the slide block. */
+/* func_00129E10: Parked attempt, 89 diffs, same size. Built with -fno-strict-aliasing so block locals share stack slots like the Original (frame 0x1D0); the second clip goes through clipNotWater and slide is block-local; the permuter found the unsigned `was` and the early dz load. Remaining: the 0x50+0x14 element address, register allocation and scheduling in the slide block. */
 #ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int s128 __attribute__((mode(TI)));
@@ -121,7 +121,7 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
     char *sp;
     Spring *s;
     int r;
-    int was;
+    unsigned int was;
     float dt;
 
     *(s128 *)p30 = *(s128 *)ED(0x60);
@@ -237,6 +237,7 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
                     *(float *)(w + D_0017B8C8 * 4 + 0xE20) = 0.95f;
                 } else {
                     float k = *(float *)(slide + 0x14);
+                    float dz = *(float *)ED(0x64) - s->f0;
                     float q;
                     if (k < 0.0f)
                         k = 0.0f;
@@ -245,7 +246,7 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
                     s->f8 = 0.0f;
                     s->n18--;
                     s->f14 = q * q;
-                    s->f10 = (s->f4 * gcGlobalVar.f190 + (*(float *)ED(0x64) - s->f0)) * q * k;
+                    s->f10 = (s->f4 * gcGlobalVar.f190 + dz) * q * k;
                 }
             } else {
                 w[D_0017B8C8 + 0xEC0] = 0;
