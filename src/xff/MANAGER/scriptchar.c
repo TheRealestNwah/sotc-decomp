@@ -1,3 +1,7 @@
+/* The MANAGER scriptchar Source group (CreateScriptCharObj .. SetScriptCharacterObjReleaseCallBackFunc). */
+
+#include "manager/scriptchar.h"
+
 extern int DldSysUndefSymbol;
 extern int D_00136E70;
 extern int GetCharacterObjWorkSize(int *);
@@ -14,24 +18,8 @@ extern void FlushCharacterObj(unsigned char *);
 extern void iosFree(void *);
 extern void flushScriptObjImmediate(void *);
 extern void FlushCharacterObjImmediate(void *);
-typedef struct {
-    void (*func)(int);
-    int arg;
-} Callback;
-typedef struct {
-    char p0[0x1208];
-    Callback cb;
-} Work;
-typedef struct {
-    int p0;
-    int p4;
-    unsigned char type;
-    char p9[0x17];
-    Work work;
-} Obj;
 extern void isysFlushISYSLetterObj(void *);
 
-void InitScriptCharObj(unsigned char *obj, int *def);
 static void func_00091A08(Obj *o);
 static void T_00091A60(char *o);
 
@@ -91,7 +79,6 @@ void FlushScriptCharObj(unsigned char *p)
         iosFree(w);
 }
 
-
 void InitScriptCharObj(unsigned char *obj, int *def)
 {
     long start = iosGetTCount();
@@ -127,7 +114,6 @@ void SetScriptCharacterObjReleaseCallBackFunc(unsigned char *p, int a, int b)
 static void func_00091A08(Obj *o)
 {
     Work *w = o->type == 9 ? &o->work : 0;
-
 
     if (w->cb.func != 0) {
         w->cb.func(w->cb.arg);
