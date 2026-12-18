@@ -1,13 +1,8 @@
+/* The GAMECORE guard sword pickup Source group (SCRGuardSwordPickup .. SCRGuardSwordPickupEnd). */
+
+#include "gamecore/guard_sword_pickup.h"
+
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
-typedef union {
-    struct {
-        float x;
-        float y;
-        float z;
-        float w;
-    } f;
-    int i[4];
-} __attribute__((aligned(8))) Vec4;
 extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern void ParentLayoutObj(int, void *);
 extern Vec4 IdentityQuaternion;
