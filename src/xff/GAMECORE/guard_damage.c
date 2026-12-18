@@ -1,4 +1,7 @@
-typedef float Vec4[4] __attribute__((aligned(16)));
+/* The GAMECORE guard damage Source group (guardDamageMain .. nico_guardEStart). */
+
+#include "gamecore/guard_damage.h"
+
 extern char *GetDamageClass(void *);
 extern int GetDamagerClassDamageSheetType(char *);
 extern char *GetLayoutClass(void *);
