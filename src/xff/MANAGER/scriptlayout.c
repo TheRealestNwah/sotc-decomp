@@ -1,3 +1,7 @@
+/* The MANAGER scriptlayout Source group (CreateScriptLayoutObj .. FlushScriptLayoutObjImmediate). */
+
+#include "manager/scriptlayout.h"
+
 extern int GetLayoutObjWorkSize(void *);
 extern int GetScriptObjWorkSize(int *);
 extern void *_isysCreateObj(void *, int, int, int, int, int);
@@ -17,13 +21,8 @@ extern void CheckDamageLetter(void *, void *);
 extern void CheckLetter(void *, void (*)(void *, void *));
 extern void FlushLayoutObjImmediate(void *obj);
 extern void flushScriptObjImmediate(void *obj);
-typedef struct {
-    char pad0[0x2D4];
-    void *buf;
-} ScriptLayoutClass;
 extern void isysFlushISYSLetterObj(void *);
 
-void *GetScriptLayoutClass(unsigned char *o);
 static void func_00091FC0(void *obj);
 static void T_00092010(void *obj);
 
