@@ -1,5 +1,4 @@
-/* InitSeamlessStageLoad: Parked attempt, 47 diffs, same size. Remaining: the Original keeps the header copy (0x5C-0xEC) in source order and loads h = arg->hdr before the state = 0 store; gcc hoists the float loads above int stores. Small register swap in the second clearChip. */
-#ifdef NONMATCHING
+/* -fno-strict-aliasing (config/ee_cflags.json) keeps the header copy in source order: the float loads stay after the int stores, like the Original. */
 typedef struct { unsigned int lo : 4; unsigned int hi : 28; } ChipFlags;
 typedef struct { int data[2]; ChipFlags flags[2]; int f10; int pad14; } ChipRow;
 typedef struct {
@@ -113,8 +112,8 @@ void InitSeamlessStageLoad(StageArg *arg)
     m->ox = h->ox;
     m->oy = h->oy;
     m->width = h->cw * h->dx;
-    m->a24 = 0;
     m->height = h->ch * h->dy;
+    m->a24 = 0;
     m->count = m->width * m->height;
     D_0017A340.a14 = dldData(&h->h44);
     D_0017A340.a18 = dldSize(&h->h44);
@@ -123,9 +122,11 @@ void InitSeamlessStageLoad(StageArg *arg)
     D_0017A340.chips = iosMallocAlign(rootPtn, D_0017A340.count * 0x18, 0x10);
     memset((void *)D_0017A340.chips, 0, D_0017A340.count * 0x18);
     for (i = 0; i < D_0017A340.count; i++) {
+        StageMap *map = &D_0017A340;
+
         clearChip(i, 0, 0);
         clearChip(i, 1, 0);
-        ((ChipRow *)D_0017A340.chips)[i].f10 = 0;
+        ((ChipRow *)map->chips)[i].f10 = 0;
     }
     D_0017A340.state = 1;
     func_00022EF8(h);
@@ -133,4 +134,3 @@ void InitSeamlessStageLoad(StageArg *arg)
         gcCreateScriptObj(func_000220C0, 0, rootPtn, 0x2000, 0, 1, RO_0017CCB8);
 }
 
-#endif
