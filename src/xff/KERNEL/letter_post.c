@@ -1,22 +1,12 @@
-typedef struct Letter {
-    void *data;
-    struct Letter *next;
-} Letter;
+/* The KERNEL letter post office Source group (create_letter_post .. close_letter_post). */
 
-typedef struct {
-    int count;
-    Letter *head;
-    int pad8;
-    Letter *cur;
-    Letter *next;
-} Post;
+#include "kernel/letter_post.h"
 
 extern void *g_pLetterMem;
 extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
 extern void decrement_letter_refcount(Letter *);
 
-void discard_all_letter_in_post(Post *p);
 static void func_0001BFE8(char *pa0);
 
 Post *create_letter_post(void)
