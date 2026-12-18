@@ -1,4 +1,4 @@
-/* Parked: 32 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first. Left: the w == 256 TEX0 or-order, f-register picks in both draw paths and the vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
+/* Parked: 21 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 or-order, the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
 #ifdef NONMATCHING
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
 typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
@@ -103,8 +103,8 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             continue;
         gsReg(1, col.v[0] | ((unsigned long)col.v[1] << 8) | ((unsigned long)col.v[2] << 16) | ((unsigned long)col.v[3] << 24) | (0x3F800000L << 32));
         if (ABS(angle) < 0.015707961f) {
-            float fh = (float)sh * scale;
-            float fw = (float)sw * scale;
+            register float fh asm("$f5") = (float)sh * scale;
+            register float fw asm("$f4") = (float)sw * scale;
             r[0] = (float)(dx * n / count) - fw * 0.5f;
             r[1] = (float)(dy * n / count) - fh * 0.5f;
             r[2] = r[0] + fw;
