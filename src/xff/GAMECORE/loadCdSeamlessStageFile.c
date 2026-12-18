@@ -1,4 +1,4 @@
-/* loadCdSeamlessStageFile: parked draft (~157 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
+/* loadCdSeamlessStageFile: parked draft (~156 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
 extern char D_0017A340[];
 extern char D_0017A3AC[];
 extern int D_0017A3D0;
@@ -40,6 +40,7 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
         p = iosMallocAlign(rootPtn, 0x10, 0x10);
         p[2] = 5;
         p[0] = z;
+        __asm__ volatile("");
         p[1] = idx;
         e = (char *)(idx * 0x18 + *(int *)(D_0017A340 + 8) + z * 4);
         *(int *)(e + 8) = (*(int *)(e + 8) & ~0xF) | 4;

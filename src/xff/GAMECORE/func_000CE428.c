@@ -1,6 +1,6 @@
 /* Parked draft: projects a world-space offset into the compass/sprite plane and draws one
    128x128-colour sprite there (create, colour, scale, blend, position, rotation, draw, delete).
-   Parked: 51 diffs (67 before scale was pinned to $19; was 112; same size). The vector is built at sp+0x10 as (-x, y, -z, 1), copied
+   Parked: 49 diffs (67 before scale was pinned to $19; was 112; same size). The vector is built at sp+0x10 as (-x, y, -z, 1), copied
    to sp+0 as two doublewords and back with lq/sq, scaled in place, then copied to sp+0 once more,
    from where x and z are read; 0.857142857 rounds to 0x3F5B6DB6. The rotation's 0.0f goes through
    an empty asm so it isn't shared with drawSprite's 0.0f (the Original materializes each zero at
@@ -28,7 +28,7 @@ static void func_000CE428(float *v, char *obj)
     Vec4 t __attribute__((aligned(16)));
     Vec4 u __attribute__((aligned(16)));
     register float scale asm("$19");
-    float f0;
+    register float f0 asm("$6");
     float f1;
     float f2;
     float x;
@@ -71,6 +71,7 @@ static void func_000CE428(float *v, char *obj)
                          *(float *)(obj + 0x48) + *(float *)(obj + 0x50),
                          *(float *)(obj + 0x4C) + *(float *)(obj + 0x54), 1.0f, 1.0f,
                          0.0f, *(float *)(obj + 0x14));
+                         __asm__ volatile("");
         spriteDeleteObject(sprite, -1);
     }
 }

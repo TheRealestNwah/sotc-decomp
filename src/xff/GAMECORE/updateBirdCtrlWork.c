@@ -1,4 +1,4 @@
-/* Parked: 404 differing words with -fno-strict-aliasing (was 516), 842 of 844 words. Bird path following:
+/* Parked: 403 differing words with -fno-strict-aliasing (was 516), 842 of 844 words. Bird path following:
  * orientation from Euler angles, passage targets, line-distance steering
  * toward the next passage point with func_001010F8, the FlapWing script and
  * layout attainment. Branch layout follows the Original's: the x40 test,
@@ -606,6 +606,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
             {
               ctrl->x44 = ctrl->x224;
               ctrl->x50.q = b.q;
+              __asm__ volatile("");
             }
             else
               if (ctrl->x50.v.x != RO_00181440)
