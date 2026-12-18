@@ -2,7 +2,7 @@ extern int func_000781E0(void *);
 extern int ModelDispGetWorkSize(int);
 
 #ifdef NONMATCHING
-/* 32 diffs (66 before total was pinned to $v0; was 71: an empty asm after the third size += unit, found by tools/sweep.py): flag-size sum uses xori/movn chains and register order the original lays out differently */
+/* 66 diffs over the 80 words the C compiles to; the Original with its split tail (func_00074398) is 87 words, so the score is understated (issue #5326). Was 71 before an empty asm after the third size += unit, found by tools/sweep.py. Pinning total to $v0 is wrong: the func_000781E0 call clobbers it and gcc drops the flag-size sum, which only looked like 32 because the Original is cut to the C length for this static. Flag-size sum uses xori/movn chains and register order the Original lays out differently. */
 static int func_00074270(char *w) {
     int n = *(int *)(w + 4);
     int hasExtra = 0;
@@ -10,7 +10,7 @@ static int func_00074270(char *w) {
     int unit;
     int size;
     int base;
-    register int total asm("$2");
+    int total;
 
     if (*(int *)(w + 0x78) != 0 || *(int *)(w + 0xC) != 0 || *(int *)(w + 0x10) != 0 ||
         *(void **)(w + 8) != 0)
