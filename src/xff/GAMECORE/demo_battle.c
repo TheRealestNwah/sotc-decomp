@@ -1,8 +1,10 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
+
+#include "gamecore/demo_battle.h"
+
 extern int nico_GetGeometryPointerAttr(void *);
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
-typedef struct { int a; int b; unsigned int h; } DemoEnt;
 extern DemoEnt *B_0018AF70;
 extern int B_0018AF74;
 extern int B_0018AF64;
