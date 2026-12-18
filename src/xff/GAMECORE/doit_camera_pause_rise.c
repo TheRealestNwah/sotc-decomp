@@ -1,4 +1,4 @@
-/* doit_camera_pause_rise: Parked attempt, 67 diffs, same size. Permuter draft plus one empty asm (sweep). Remaining: register allocation. */
+/* doit_camera_pause_rise: Parked attempt, 53 diffs, same size (67 before s was pinned to $s1). Permuter draft plus one empty asm (sweep). Remaining: the Original computes the matrix address fresh (v1, then s0) around the quaternion-to-matrix asm where ours keeps it in a saved register, and the interp calls load their float arguments in a different order. */
 #ifdef NONMATCHING
 
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -96,8 +96,9 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-void doit_camera_pause_rise(PauseRise *s, int *g, void *arg)
+void doit_camera_pause_rise(PauseRise *s_, int *g, void *arg)
 {
+  register PauseRise *s asm("$17") = s_;
   Vec4 pos;
   Vec4 fwd;
   Vec4 up;
