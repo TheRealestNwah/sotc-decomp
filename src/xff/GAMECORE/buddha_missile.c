@@ -1,3 +1,7 @@
+/* The GAMECORE Buddha missile Source group (SCRBuddhaShoot .. SCRFuncBuddhaMissileMain2). */
+
+#include "gamecore/buddha_missile.h"
+
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(void *);
 extern float RO_0017D12C;
@@ -14,12 +18,6 @@ static inline char *dldElem(unsigned int *h)
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 extern float RO_0017D130;
-typedef float Vec4[4] __attribute__((aligned(16)));
-typedef unsigned int u_long128 __attribute__((mode(TI)));
-typedef union {
-    u_long128 q;
-    Vec4 f;
-} VecQ;
 extern int SkelFocusDef_BUDDHA_OPT_ATTACK;
 extern void SCRGetCharNodePos(float *, void *, int);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
