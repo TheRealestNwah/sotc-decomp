@@ -1,7 +1,12 @@
-/* Parked attempt: about 14 instructions differ, all in case 5's scan for the
-   paired LO16. The Original copies rels and saved into temporaries, recomputes
-   j * 8 on each pass and keeps 5 and 6 in registers; gcc here strength-reduces
-   the loop to pointers, so the function is 2 words short. */
+/* Parked attempt: 4 differing words, full length (105 words; 32 before).
+   Case 5's scan for the paired LO16 is a while (1) loop with the printf
+   branch inside it, as in the Original. The Original doesn't strength-reduce
+   it: it copies rels and saved into temporaries and recomputes j * 8 on each
+   pass. Here an empty asm keeps the two copies, and j * 8 is an inline-asm
+   sll; every plain-C form tried (shift, multiply, struct index, goto loop,
+   volatile load) gets strength-reduced to pointers. Remaining: the saved
+   copy and the hoisted constant 5 swap $a1/$a2. A 30-minute permuter run
+   found nothing better. */
 #ifdef NONMATCHING
 struct ElfRel {
     unsigned int offset;
@@ -77,17 +82,26 @@ int ResolveRelocation(struct ElfInfo *info, struct RelocSection *section, int in
         *where = a + ((s >> 2) & 0x3FFFFFF);
         break;
     case 5:
-        for (j = index + 1; ; j++) {
-            t = *(unsigned char *)&rels[j].info;
-            if (t != 5) {
-                if (t != 6) {
-                    LoaderSysPrintf(D_00136120, index);
-                    lo = 0;
-                } else {
-                    lo = section->saved[j].value;
-                }
+        {
+        char *r = (char *)rels;
+        char *sv = (char *)section->saved;
+        int off;
+        __asm__("" : "+r"(r), "+r"(sv));
+        j = index + 1;
+        while (1) {
+            __asm__("sll %0, %1, 3" : "=r"(off) : "r"(j));
+            t = *(unsigned char *)(r + off + 4);
+            j++;
+            if (t == 5)
+                continue;
+            if (t != 6) {
+                LoaderSysPrintf(D_00136120, index);
+                lo = 0;
                 break;
             }
+            lo = *(int *)(sv + off);
+            break;
+        }
         }
         *where = (a & 0xFFFF0000) | (((((int)(AddHi(s, a) + (short)lo) >> 15) + 1) >> 1) & 0xFFFF);
         break;
