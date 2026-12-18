@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 65 diffs, 4 words short (148 vs 152; was 124). Draft from the asm. w[0] is the tracked obstacle id, w[1]/w[2] a distance and a timer, w[3] a "closer than before" flag, w[4] a running maximum. The scan asks func_000E1FA8 for a count and an id list (stack: n, ids[1], hit[1]), re-measures the tracked id, or adopts the first id when slot 0 is free. GetLayoutClass takes one argument here (the Original never sets a1); 0.0f is a local set before the loop so it stays in $f21; the distance test is a goto ladder (set/clr/done) so the likely branches jump to shared stores as in the Original; the slot loop walks a hit pointer alongside the slot pointer; ids/hits are locals. Remaining: ids and hits swap s7/fp (the call's L.ids argument is CSEd with the ids local), the reset-path stores are scheduled differently, the w[4] reload at the end is hoisted above the w[4] = 0 store (int store, float load), and the loop tail uses bnez where the Original has bnel. */
+/* 58 diffs (65 before the sweep's empty asm and ids pinned to $23), 4 words short (148 vs 152; was 124). Draft from the asm. w[0] is the tracked obstacle id, w[1]/w[2] a distance and a timer, w[3] a "closer than before" flag, w[4] a running maximum. The scan asks func_000E1FA8 for a count and an id list (stack: n, ids[1], hit[1]), re-measures the tracked id, or adopts the first id when slot 0 is free. GetLayoutClass takes one argument here (the Original never sets a1); 0.0f is a local set before the loop so it stays in $f21; the distance test is a goto ladder (set/clr/done) so the likely branches jump to shared stores as in the Original; the slot loop walks a hit pointer alongside the slot pointer; ids/hits are locals. Remaining: ids and hits swap s7/fp (the call's L.ids argument is CSEd with the ids local), the reset-path stores are scheduled differently, the w[4] reload at the end is hoisted above the w[4] = 0 store (int store, float load), and the loop tail uses bnez where the Original has bnel. */
 extern int is_reset_or_lws_movie_or_cutout_game_camera(void *);
 extern void func_000E1FA8(int *n, int *ids);
 extern char *GetLayoutClass(int);
@@ -14,7 +14,7 @@ void CAM_doit_obstacle_avoid_cntrl(int *w, void *a1, void *a2, float dt)
     } L;
     float *wf = (float *)w;
     int i;
-    int *ids;
+    register int * ids asm("$23");
     int *hits;
     float zero;
 
@@ -23,6 +23,7 @@ void CAM_doit_obstacle_avoid_cntrl(int *w, void *a1, void *a2, float dt)
         w[0] = 0;
         w[1] = 0;
         w[2] = 0;
+        __asm__ volatile("");
         w[3] = 0;
         return;
     }

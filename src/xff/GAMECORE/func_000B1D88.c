@@ -4,7 +4,7 @@
    re-parents to the hit or starts SCRFall; while the global time scale is positive it runs the
    per-frame helpers (func_000B1128, 000AEAD0, 000AFCE8, 000B1378, 000B1BC8) and sets the
    character's float-frame flag. Never returns (loops on scrRunM). Continues in func_000B1FA8.
-   Parked: 75 diffs (was 105; same size, 143 words). The 52C flag stores are byte stores, and the
+   Parked: 69 diffs (75 before inArea was pinned to $2; was 105; same size, 143 words). The 52C flag stores are byte stores, and the
    re-enter block is an inline helper taking the hit/offset/end/from buffers, which moves frameArg
    to sp+0x94 like the Original. inArea = 1 follows the time-scale block (the Original's
    delay-slot copy of it), so the 52C store builds its own 1; the 0x190 load goes through
@@ -115,7 +115,7 @@ static void func_000B1D88(int self)
     Vec4 offset __attribute__((aligned(16)));
     Vec4 end __attribute__((aligned(16)));
     Vec4 from __attribute__((aligned(16)));
-    int inArea = 1;
+    register int inArea asm("$2") = 1;
     int thread = isysGetThisSubThread();
     int frameArg = self + 0x14;
 
