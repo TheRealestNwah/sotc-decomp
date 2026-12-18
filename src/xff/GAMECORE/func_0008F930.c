@@ -1,4 +1,4 @@
-/* Parked: 27 differing words, same size (initialising v as { a, b } at its declaration saves two; was 88). Stick-input dead-zone/shaping step, the same body as func_0008F560:
+/* Parked: 20 differing words, same size (assigning ra = 0.0f before the b clamps and testing ra <= b in place of 0.0f <= b saves seven, from a permuter run; initialising v as { a, b } at its declaration saves two; was 88). Stick-input dead-zone/shaping step, the same body as func_0008F560:
    clamps the two axes to the extended range (+-1.2 on x, +-1 on y), normalises each against the dead zone
    (axis * 5 degrees in radians), raises the y ratio to 1.5, and when the x ratio is below it interpolates x
    toward the dead-zone edge, then hands the pair to func_0008E918.
@@ -25,9 +25,10 @@ static void func_0008F930(int arg0, float a, float b, float c, float d)
 
     if (maxA < a) maxA = a;
     if (a < minA) minA = a;
+    ra = 0.0f;
     if (maxB < b) maxB = b;
     if (b < minB) minB = b;
-    if (0.0f <= b)
+    if (ra <= b)
         r0 = GAMEUTIL_get_dist_ratio(b, rd, maxB);
     else
         r0 = 1.0f - GAMEUTIL_get_dist_ratio(b, minB, nd);

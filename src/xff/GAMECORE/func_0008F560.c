@@ -1,4 +1,4 @@
-/* Parked: 27 differing words, same size (initialising v as { a, b } at its declaration saves two; was 59; reading v[1] through a pointer for the last call saves one). c/d/p/arg0 are pinned to $f28/$f27/$s0/$s1 for the callee-saved assignment.
+/* Parked: 20 differing words, same size (assigning ra = 0.0f before the b clamps and testing ra <= b in place of 0.0f <= b saves seven, from a permuter run; initialising v as { a, b } at its declaration saves two; was 59; reading v[1] through a pointer for the last call saves one). c/d/p/arg0 are pinned to $f28/$f27/$s0/$s1 for the callee-saved assignment.
    The pre-pow ratio is its own local (r0), and the interp call is split into two calls per sign of a (the Original sets $f12 in each branch).
    Remaining: the prologue schedule (the v[1]/v[0] stores from $f13/$f12, the hoisted 0.0f into $f1, f1/f2 numbering of rd/nd)
    and the final call's $f13 move, which comes after $f14/$f15 in the Original.
@@ -26,9 +26,10 @@ void func_0008F560(int arg0, float a, float b, float c, float d)
 
     if (maxA < a) maxA = a;
     if (a < minA) minA = a;
+    ra = 0.0f;
     if (maxB < b) maxB = b;
     if (b < minB) minB = b;
-    if (0.0f <= b)
+    if (ra <= b)
         r0 = GAMEUTIL_get_dist_ratio(b, rd, maxB);
     else
         r0 = 1.0f - GAMEUTIL_get_dist_ratio(b, minB, nd);
