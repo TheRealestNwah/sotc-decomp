@@ -7,43 +7,9 @@
  * registers as the real prototype): that orders mov.s $f12 before $t2 at the call, matching the
  * Original in both SCRFuncStartEventDemo and SCRFuncStartEventDemoGameModeCheck.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
+
 #include "vu0.h"
-
-typedef int s128 __attribute__((mode(TI)));
-typedef float Vec4[4] __attribute__((aligned(16)));
-typedef union { s128 q; float f[4]; int i[4]; } Quad;
-typedef struct { long long x, y; } Pair;
-
-typedef struct {
-    int pad0;
-    int pad4;
-    long m;
-    long v;
-    char gaze[4];
-    float time;
-} RelEntry;
-
-typedef struct {
-    float timer;
-    RelEntry *cur;
-} RelState;
-
-typedef struct {
-    char *area;
-    unsigned *cnt;
-    char pad[0x1C];
-} PathArea;
-
-typedef struct {
-    PathArea a[4];
-    char pad[0x90 - 4 * 0x24];
-    int n;
-} PathInfo;
-
-typedef struct {
-    unsigned long mask;
-    unsigned long value;
-} AttrRange;
+#include "gamecore/scr_func_event.h"
 
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
