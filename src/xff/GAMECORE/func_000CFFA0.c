@@ -1,4 +1,4 @@
-/* func_000CFFA0: Parked attempt, 164 diffs. Boss and save-tower map icons (two loops). Was dropped at 206 (real DrawSprite prototype applied); an empty asm (sweep) took it to 164. Remaining: register allocation and scheduling in both loops. */
+/* func_000CFFA0: Parked attempt, 130 diffs (164 before -fno-strict-aliasing, set in config/ee_cflags.json). Boss and save-tower map icons (two loops). Was dropped at 206 (real DrawSprite prototype applied); an empty asm (sweep) took it to 164. Remaining: register allocation and scheduling in both loops. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
