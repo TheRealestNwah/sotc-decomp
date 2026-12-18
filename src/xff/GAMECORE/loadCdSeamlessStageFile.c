@@ -1,4 +1,4 @@
-/* loadCdSeamlessStageFile: parked draft (~198 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
+/* loadCdSeamlessStageFile: parked draft (198 diffs; C 28 words short, 201 of 229 words: index calc compiles to movz here, explicit branches there) */
 extern char D_0017A340[];
 extern char D_0017A3AC[];
 extern int D_0017A3D0;

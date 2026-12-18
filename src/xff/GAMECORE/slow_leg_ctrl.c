@@ -599,7 +599,7 @@ static inline float vecDot(void *a, void *b)
 #define CI(o) (*(int *)(cfg + (o)))
 #define MODE (*(int *)(*(char **)(w + 0x14) + 0x750))
 #define MOT (*(void **)(w + 0x1C))
-/* Parked attempt: 295 differing words with -O2 -G0 (same with -fno-strict-aliasing).
+/* Parked attempt: 296 differing words with -O2 -G0; C 37 words short (693 of 730, #5326).
  * Picks the slow-leg motion mode (0 accel, 1 fast, 2 stop/turn, 3 keep, 4 back, 5, 6 trans) and
  * the root scale ratio (0x160) from the passage/judge-volume state. Control flow and the
  * if/else chain on s2 (not a switch, not early returns, so case bodies keep "move v0,s2")
