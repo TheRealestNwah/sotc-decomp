@@ -1,4 +1,4 @@
-/* player_HellDangerDetect: Parked attempt, 20 diffs, same size. Pinning the kind==2 quaternion pointer q to $17 (the Original's s1) took it from 21.
+/* player_HellDangerDetect: Parked attempt, 19 diffs, same size. Pinning the kind==2 quaternion pointer q to $17 (the Original's s1) took it from 21; pinning a to $2 to 19.
  * Remaining: the kind==2 block keeps &dir (sp+0x50) in s2 where the Original
  * rematerializes it after SetQuaternionByAxisRotateVWithNoRegularize, and
  * col / the -1 loop constant / &normal sit in swapped callee-saved registers.
@@ -196,7 +196,7 @@ void player_HellDangerDetect(int obj, char *work)
     int kind;
     float d;
     register void *q asm("$17");
-    short a;
+    register short a asm("$2");
     Vec4 *r;
     float f;
     Vec4 *off;
