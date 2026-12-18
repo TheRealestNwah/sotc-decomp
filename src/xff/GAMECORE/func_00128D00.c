@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 2 words: the a1/a3 argument moves at 0x294 (the Original sets a3 first and puts the a1 move in the jal delay slot). The do-while around the else-branch quat store fixes its sll/lq order (from the permuter). Laundering, pinning or casting the call's arguments did not help. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int s128 __attribute__((mode(TI)));
 
@@ -199,7 +198,7 @@ static inline void vecAdd(float *out, float *a, float *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-void func_00128D00(float *out, WormNode *n, float *a, float *b, float *q, float *v, float *opt, float deg)
+static void func_00128D00(float *out, WormNode *n, float *a, float *b, float *q, float *v, float *opt, float deg)
 {
     Vec4 d;
     Vec4 t;
@@ -233,7 +232,13 @@ void func_00128D00(float *out, WormNode *n, float *a, float *b, float *q, float 
     matApply(dir, (float *)inv, v);
     vecNormalize(dir, dir);
     vecScale(dir, dir, -1.0f);
-    GetDifferencialQuaternionWithNoRegularize(dq, dir, ZUnitVector, ZUnitVector);
+    {
+        float *dst = dq;
+        float *z = ZUnitVector;
+        float *up = z;
+        __asm__("" : "+r"(up) : "r"(z), "r"(dst) : "$5");
+        GetDifferencialQuaternionWithNoRegularize(dst, dir, z, up);
+    }
     if (opt != 0) {
         matApply(tgt, (float *)inv, opt);
         GetQuaternionByAxisDirZY(rq, dir, tgt);
@@ -249,4 +254,3 @@ void func_00128D00(float *out, WormNode *n, float *a, float *b, float *q, float 
     }
     GetMotionMatrixOfTargetFromParent(n->p8, n->pC, n->p10, n->quats, n->pB4, n->pB8, n->idx);
 }
-#endif
