@@ -1,5 +1,4 @@
-/* Parked: func_00070B20 6 diffs, ExecFogColMan 81 diffs (97 before cam was pinned to $s3 and the delete loop's last pointer to $a1), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; they are the last two unmatched functions of their group. ExecFogColMan: same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
-#ifdef NONMATCHING
+/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 81 diffs (97 before cam was pinned to $s3 and the delete loop's last pointer to $a1), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -72,9 +71,9 @@ extern void foginterp(void);
 extern void *memset(void *, int, unsigned int);
 extern void foginterp(void);
 extern void *memset(void *, int, unsigned int);
-extern void func_00070B20(FogColMan *, int, Vec4 *, Vec4 *);
 static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
 {
+    register Vec4 *q asm("$4") = quat;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -104,7 +103,7 @@ static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(vec), "r"(quat));
+                         : : "r"(vec), "r"(q));
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
@@ -206,8 +205,11 @@ done:
         tmp.fogMax += w->fogMax * k;
         tmp.offset += w->offset * k;
         if (w->flags & 0xC) {
-            Vec4 v = { .f = { 0.0f, 0.0f, 1.0f, 1.0f } };
+            static const Vec4 vz = { .f = { 0.0f, 0.0f, 1.0f, 1.0f } };
+            Vec4 v;
             float d, a;
+            { const unsigned long long *s = (const unsigned long long *)&vz; register unsigned long long t0 asm("$2") = s[0]; register unsigned long long t1 asm("$3") = s[1];
+              ((unsigned long long *)&v)[0] = t0; ((unsigned long long *)&v)[1] = t1; }
             quatRotateVector(&v, &w->rot, &v);
             d = dot3(dir, &v); a = d;
             if (d < 0.0f) {
@@ -244,6 +246,7 @@ done:
     setFogParam(&tmp);
 }
 
+#ifdef NONMATCHING
 static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 {
     if (obj[8] == type) {
