@@ -1,4 +1,4 @@
-/* Parked: 31 diffs, same size (156 words; Original continues into the split tail func_000487A8). Ribbon strip builder: transforms each path point by the camera matrix (iosCopyMatrix of the camera context at +0x1A0, VU0 matrix multiply run), derives the tangent between consecutive transformed points (the last point extrapolates from the previous one), normalises it, crosses with ZUnitVector to a side vector scaled by point.w * 0.5, and writes two vertices (point +/- side) per point into the output with the depth in the 4th word. Locals in one struct (cur +0, a +0x10, b +0x20, c +0x30, dir +0x40, side +0x50, matrix +0x60, d +0xA0). Remaining: the Original keeps ten hoisted pointers in t1..t9/a-regs and fills delay slots differently; ours reloads addresses. */
+/* Parked: 143 diffs, same size (156 words; Original continues into the split tail func_000487A8). Ribbon strip builder: transforms each path point by the camera matrix (iosCopyMatrix of the camera context at +0x1A0, VU0 matrix multiply run), derives the tangent between consecutive transformed points (the last point extrapolates from the previous one), normalises it, crosses with ZUnitVector to a side vector scaled by point.w * 0.5, and writes two vertices (point +/- side) per point into the output with the depth in the 4th word. Locals in one struct (cur +0, a +0x10, b +0x20, c +0x30, dir +0x40, side +0x50, matrix +0x60, d +0xA0). Remaining: the Original keeps ten hoisted pointers in t1..t9/a-regs and fills delay slots differently; ours reloads addresses. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -58,16 +58,16 @@ void func_00048558(char *o, char *out)
         Vec m[4];
         Vec d;
     } L __attribute__((aligned(16)));
-    register char * pts asm("$2");
-    register int count asm("$21");
-    register int i asm("$21");
+    char *pts;
+    int count;
+    int i;
     int j;
     int s0;
     int t8;
     float f1;
     float f2;
     float sc;
-    register int bits asm("$11");
+    int bits;
     char *p;
     char *a2;
     float *a3;
