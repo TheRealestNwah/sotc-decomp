@@ -1,4 +1,4 @@
-/* 59 diffs with -fno-strict-aliasing (was 69; empty asms after the *(Blk30 *)keep = *(Blk30 *)h copy and after r = 0, found by tools/sweep.py), same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Laundering the hit pointer through an empty asm makes the 0x30-byte copy interleave its loads and stores like the Original (73 -> 69). Remaining: f12/f13 homes are swapped (f20/f21), the keep->have = 0 store belongs in the Clip call delay slot, the return-0 path sets v0 explicitly and branches to a second epilogue, the first GetLayoutClass argument is read as 0x20(sp), and the block copy pairs words 8/0 rather than 0/8. */
+/* 55 diffs with -fno-strict-aliasing (59 before finder was pinned to $s5; was 69; empty asms after the *(Blk30 *)keep = *(Blk30 *)h copy and after r = 0, found by tools/sweep.py), same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Laundering the hit pointer through an empty asm makes the 0x30-byte copy interleave its loads and stores like the Original (73 -> 69). Remaining: f12/f13 homes are swapped (f20/f21), the keep->have = 0 store belongs in the Clip call delay slot, the return-0 path sets v0 explicitly and branches to a second epilogue, the first GetLayoutClass argument is read as 0x20(sp), and the block copy pairs words 8/0 rather than 0/8. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -48,8 +48,9 @@ extern int ClipCollisionFinderWithKeep4DSlopeLimit(CollisionHit *, void *, void 
 extern int func_000A43F8(void *, void *, void *, int, int, float, float, int, int);
 
 #ifdef NONMATCHING
-int SlideCollisionFinder4D(char *finder, s128 *p, s128 *q, int a3, int t0, float f12, float f13)
+int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, float f12, float f13)
 {
+    register char *finder asm("$21") = finder_;
     CollisionHit hit;
     s128 pc = *p;
     s128 qc = *q;

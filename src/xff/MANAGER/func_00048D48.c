@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 67 diffs: rot is sign-extended on its own before the negate (target folds sll/negu/sra), the quatMul pointers stay in s1/s0 with buf[1] rematerialized, and beql on the !s0 exit */
+#ifdef NONMATCHING /* 63 diffs (67 before t2 was pinned to $a1): rot is sign-extended on its own before the negate (target folds sll/negu/sra), the quatMul pointers stay in s1/s0 with buf[1] rematerialized, and beql on the !s0 exit */
 extern int DldSysUndefSymbol;
 extern int _BlendMotionDef;
 
@@ -42,8 +42,9 @@ static inline void quatMul(float *dst, float *a, float *b)
                          : : "r"(a), "r"(b), "r"(dst) : "memory");
 }
 
-void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char *c2, void *sel, void *t2)
+void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char *c2, void *sel, void *t2_)
 {
+    register void *t2 asm("$5") = t2_;
     Vec4 buf[2];
     char *s0;
     short rot;
