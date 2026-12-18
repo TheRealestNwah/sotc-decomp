@@ -1,7 +1,6 @@
-typedef struct {
-    void (*func)(void);
-    int count;
-} Ctrl;
+/* The KERNEL Sg2 chip control Source group (Sg2ChipInitHot .. Sg2CtrlInit). */
+
+#include "kernel/sg2ctrl.h"
 
 extern Ctrl B_000C5A80[];
 extern int B_000C5B00;
@@ -9,9 +8,6 @@ extern int B_000C5B04;
 extern void Sg2RemoteSend(int, int, int, int);
 extern int DIntr(void);
 extern int EIntr(void);
-
-int Sg2CtrlEntryTickProcById(int i, void (*proc)(void));
-int Sg2CtrlSetTickTime(int arg0);
 
 int Sg2ChipInitHot(void)
 {
