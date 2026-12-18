@@ -1,4 +1,7 @@
-typedef struct { int v; char pad[0x14]; } E;
+/* The KERNEL Sg2 DSP master volume Source group (Sg2DspSetMasterVolume .. Sg2DspSetMasterVolumeMax). */
+
+#include "kernel/sg2dsp_mastervol.h"
+
 extern E B_000C5B08[];
 extern int DIntr();
 extern int EIntr(void);
@@ -15,7 +18,6 @@ void Sg2DspSetMasterVolume(int i, int l, int r)
         EIntr();
     }
 }
-
 
 void Sg2DspSetMasterVolumeMax(void)
 {
