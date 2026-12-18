@@ -1,14 +1,6 @@
-typedef struct {
-    int fd;
-    int size;
-} FileEnt;
+/* The KERNEL loader file I/O Source group (iosLoaderGetFileSizeName .. iosFileRead). */
 
-typedef struct {
-    int unk0;
-    int unk4;
-    int size;
-    char pad[0x34];
-} LoaderStat;
+#include "kernel/iosfile.h"
 
 extern FileEnt B_000543A8[8];
 extern int LoaderSysFOpen(char *, int, int);
