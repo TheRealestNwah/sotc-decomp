@@ -1,5 +1,7 @@
 #ifdef NONMATCHING
-/* 6 diffs with -fno-strict-aliasing, same size (138 words). Structure fixed: out1 is an address-taken parameter (&out1 -> the entry spill sw a0,0x54(sp) and reloads), n is a plain address-taken local at sp+0x50, func_000DBC18 takes a third arg (a, still in a2), body under if (cur >= 0) with return 0 last, the prev == next case is a ternary (xori/movn), the else arm takes pc = &list[idx] before idx = next (cur and idx share $s1), the cache path re-reads a+0x3D4 for *out1 and stores a+0x3D0 last, and func_000DBD88 is declared with its two float params first (ABI-identical under EABI; the sibling still matches with that order) which gives the Original arg-setup order. cur is pinned to $17 (without it idx/prev swap s0/s1, 19 diffs). Remaining: next = idx + 1 is computed before prev = idx - 1 (written prev-first, prev and next swap s0/s2, 18 diffs), and the first get_difference_yaw_and_yaw call loads list[prev] into v0 instead of v1. */
+/* Parked at 2 of 138 words with -fno-strict-aliasing. The Original computes
+   prev before next. Reversing the statements also swaps their registers.
+   Taking &out1 keeps the spill at sp+0x54. Pinning cur lets idx reuse s1. */
 extern int GAMEUTIL_is_between_yaw_and_yaw(float, float, float);
 extern float GAMEUTIL_get_difference_yaw_and_yaw(float, float);
 extern void func_000DBC18(int *, float **, char *);
@@ -40,8 +42,14 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
                 if (GAMEUTIL_is_between_yaw_and_yaw(ref, (*pc)[1], list[prev][1]) != 1) {
                     idx = prev;
                     if (GAMEUTIL_is_between_yaw_and_yaw(ref, (*pc)[1], list[next][1]) != 1) {
-                        float d1 = GAMEUTIL_get_difference_yaw_and_yaw(list[prev][1], (*pc)[1]);
-                        float d2 = GAMEUTIL_get_difference_yaw_and_yaw(list[next][1], (*pc)[1]);
+                        float *previous = list[prev];
+                        float *center = *pc;
+                        float d1, d2;
+
+                        /* Keep the center pointer in v0 for the first comparison. */
+                        __asm__("" : "+r"(center));
+                        d1 = GAMEUTIL_get_difference_yaw_and_yaw(previous[1], center[1]);
+                        d2 = GAMEUTIL_get_difference_yaw_and_yaw(list[next][1], (*pc)[1]);
                         if (!(d1 < d2))
                             idx = next;
                     }
