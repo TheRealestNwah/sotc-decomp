@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 45 words differ. Storing id and name after the other fields and the alpha 0x80 last gets the Original store schedule closer (54 -> 45). Remaining: the Original loads d->id first and stores id and name before the floats, and the struct copy uses t1/t2 swapped. A struct initializer is much worse (115). */
+/* Parked: 39 words differ (was 45), full length (98 words). The window description is filled in with the colour and flag fields first, then user, id, name, the three callbacks and the floats; the struct copy and the rest match. Remaining: the Original loads 214.0f and 124.0f and d->id first and stores id and name before the floats, and the callback addresses land in a3/t0/a2 where ours use a3/t0/t1 with name in a2. A 30-minute permuter run found nothing below 39. A struct initializer is much worse (115). */
 typedef struct {
     void *name;
     int id;
@@ -49,15 +49,10 @@ void createStringInputDialog(Dlg *d, int parent)
     WinDesc tmp;
     WinDesc desc;
 
-    desc.id = d->id;
-    desc.name = RO_0011B0F0;
-    desc.x = d->x;
-    desc.y = d->y;
-    desc.w = 214.0f;
-    desc.h = 124.0f;
     desc.r = 0xC0;
     desc.g = 0xC0;
     desc.b = 0xC0;
+    desc.a = 0x80;
     desc.i30 = 1;
     desc.i34 = 0;
     desc.i38 = 0;
@@ -71,10 +66,15 @@ void createStringInputDialog(Dlg *d, int parent)
     desc.i58 = 0;
     desc.user = d;
     desc.i60 = 0;
+    desc.id = d->id;
+    desc.name = RO_0011B0F0;
     desc.fn64 = func_000D3890;
     desc.fn68 = func_000D3B80;
     desc.fn6C = func_000D4A38;
-    desc.a = 0x80;
+    desc.x = d->x;
+    desc.y = d->y;
+    desc.w = 214.0f;
+    desc.h = 124.0f;
     tmp = desc;
     d->buf = iosMallocAlign(rootPtn, 0x21, 0x10);
     d->i18 = 0;
