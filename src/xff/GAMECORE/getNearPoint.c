@@ -1,6 +1,4 @@
-/* getNearPoint: Parked attempt, 18 diffs with -fno-strict-aliasing (25 before; the empty do-while ahead of the mode == 1 tail stores is from the permuter), same size. Remaining: prologue store scheduling (two separate -1 constants, list+4 early), point loaded before area in the found block, v0/v1 swaps in the loop increment and the return. */
-#ifdef NONMATCHING
-
+/* getNearPoint: picks the nearest usable path point from a list. Per-file -fno-strict-aliasing. cnt, dist, area and point are plain locals whose addresses are passed on; arg6 and the loop counter sit on the stack only because the compiler ran out of saved registers and spilled them, so they must not be modelled as struct fields. The list entry is &e[i], computed in the loop, which the compiler turns into a pointer that it initialises after the loop's entry test. */
 typedef struct 
 {
   float x;
@@ -44,34 +42,31 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
 
 int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list, Vec4 *pos, int arg6, int arg7)
 {
-  struct 
-  {
-    int cnt;
-    float dist;
-    int area;
-    int point;
-    int arg6;
-    unsigned int i;
-  } s;
+  int cnt;
+  float dist;
+  int area;
+  int point;
+  unsigned int i;
   PointRef *p;
   PointRef *e;
   Vec4 *pt;
   float best;
-  s.area = -1;
+  cnt = 0;
+  area = -1;
+  point = -1;
   e = list->e;
   best = RO_001812D8;
-  *outArea = (s.point = -1);
+  *outArea = -1;
   *outPoint = -1;
-  s.arg6 = arg6;
-  s.cnt = 0;
   if (e != 0)
   {
-    s.dist = best;
-    p = e;
-    for (s.i = 0; s.i < list->n; s.i++, p++)
+    dist = best;
+    for (i = 0; i < list->n; i++)
+      {
+      p = &e[i];
     {
       {
-        if (func_000FA870(w, p->area, p->point, pos, mode, s.arg6, arg7, &s.cnt) == 0)
+        if (func_000FA870(w, p->area, p->point, pos, mode, arg6, arg7, &cnt) == 0)
         {
           goto next;
         }
@@ -82,7 +77,7 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
         }
         if (func_000FAD88(w, pos, pt) == 0)
         {
-          if ((mode == 1) && (func_000FAF18(w, pos, p->area, p->point, &s.dist, &s.area, &s.point, *((float *) (w + 0x3B4))) != 0))
+          if ((mode == 1) && (func_000FAF18(w, pos, p->area, p->point, &dist, &area, &point, *((float *) (w + 0x3B4))) != 0))
           {
             goto found;
           }
@@ -106,30 +101,31 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
         }
         if (best == RO_001812D8)
         {
-          s.area = p->area;
-          s.point = p->point;
+          area = p->area;
+          point = p->point;
           best = distanceXYZ(pt, pos);
           goto next;
         }
         if ((best + (*((float *) (w + 0x3C0)))) < distanceXYZ(pt, pos))
         {
-          *outArea = s.area;
-          *outPoint = s.point;
+          *outArea = area;
+          *outPoint = point;
           return 1;
         }
         goto next;
         unset:
-        if ((s.area == (-1)) || (s.point == (-1)))
+        if ((area == (-1)) || (point == (-1)))
         {
-          s.area = p->area;
-          s.point = p->point;
+          area = p->area;
+          point = p->point;
         }
 
         next:
-        if ((*((int *) (w + 0x3BC))) <= s.cnt)
+        if ((*((int *) (w + 0x3BC))) <= cnt)
         {
           break;
         }
+      }
 
       }
     }
@@ -137,19 +133,19 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
     if (best != RO_001812D8)
     {
       done:
-      *outArea = s.area;
+      *outArea = area;
 
-      *outPoint = s.point;
+      *outPoint = point;
       return 1;
     }
   }
   if (mode == 1)
   {
-    if ((s.area != (-1)) && (s.point != (-1)))
+    if ((area != (-1)) && (point != (-1)))
     {
       do { } while (0);
-      *outArea = s.area;
-      *outPoint = s.point;
+      *outArea = area;
+      *outPoint = point;
       return 1;
     }
     return 0;
@@ -157,4 +153,3 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
   return 0;
 }
 
-#endif
