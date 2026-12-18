@@ -1,4 +1,4 @@
-/* func_000EEA28: Parked attempt, 33 diffs, same size (with the split tail). Camera-param blend over a list. Remaining: s6/s7 swap (arg3 vs saved sp) and helper argument scheduling. */
+/* func_000EEA28: Parked attempt, 27 diffs with -fno-strict-aliasing (33 without), same size (with the split tail). Camera-param blend over a list. Remaining: s6/s7 swap (arg3 vs saved sp) and helper argument scheduling. */
 #ifdef NONMATCHING
 typedef struct {
     int n;
