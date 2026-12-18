@@ -1,21 +1,7 @@
-typedef struct {
-    char pad[0x24];
-    float radius;
-    float scale;
-    char pad2C[0x8];
-} AnimalType;
-typedef struct {
-    char pad[0x10];
-    AnimalType *types;
-} AnimalTypeTable;
-typedef struct {
-    char pad[0x10];
-    float minRadius;
-    short type;
-    char pad16[0x8];
-    unsigned short flags;
-    float maxRadius;
-} SpawnParam;
+/* The GAMECORE Namazu boss Source group (NamazuInitFunc .. nico_snakeCBossStart). */
+
+#include "gamecore/namazu.h"
+
 extern AnimalTypeTable SH_SmallAnimalTypeDEFAULT;
 extern void AI_GetRandomCylinderOfs(float *, float, float, float, float);
 static inline void vecAddXYZ(float *dst, float *a, float *b)
@@ -32,11 +18,6 @@ static inline void vecAddXYZ(float *dst, float *a, float *b)
    control, and while the damage class is in state 1/2/4 a *_DEFLATE_SWELLING part hit at the right
    attack point (0x20 front, 0x180 centre, 0x190 back) plays the fade effect. Never returns (loops on
    scrRunM). */
-typedef struct {
-    char pad0[4];
-    int ctrl;
-}
-ScriptCtrlDef;
 extern int MotionKind_SNAKE_C_B_DEFLATE0;
 extern int MotionKind_SNAKE_C_B_DEFLATE1;
 extern int MotionKind_SNAKE_C_B_DEFLATE_SWELLING;
@@ -74,14 +55,6 @@ extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void getWormIKWork(void *);
-typedef struct {
-    char pad0[0x1AC];
-    int mode;
-} LayoutClass;
-typedef struct {
-    char pad0[0x409C];
-    int status;
-} SCRWork;
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_MIDDLE;
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_TAKE_OFF;
 extern LayoutClass *GetLayoutClass(void);
