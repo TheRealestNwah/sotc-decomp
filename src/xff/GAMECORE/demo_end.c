@@ -1,3 +1,7 @@
+/* The GAMECORE ending demo Source group (demo_PlayerDeathEffectEnd .. demo_end3). */
+
+#include "gamecore/demo_end.h"
+
 extern void endBossDeathEffect(void);
 extern void FinishDemoCameraOrient(int);
 extern char *GetScriptCharacterClass(int);
@@ -25,8 +29,6 @@ extern int *GameObject_SHARMAN;
 #define STOP(o, f) \
     SetCharacterObjDemoMotionMode((o)[2], 0, 0, f); \
     *(int *)(GetScriptCharacterClass((o)[2]) + 0x1204) = 0
-typedef struct { int frame; int vol; int seq; } SeqEnt;
-typedef struct { int i0; int status; } CtrlDef;
 extern int AdpcmSeq_DEMO_ED3_C1;
 extern char *SDemoStationedMotOriData_ENDDEMO2_CAMERA, *SDemoStationedMotOriData_ENDDEMO2_PLAYER,
     *SDemoStationedMotOriData_ENDDEMO2_HORSE, *SDemoStationedMotOriData_ENDDEMO2_GIRL,
@@ -37,7 +39,6 @@ extern char *SDemoStationedMotOriData_ENDDEMO2_CAMERA, *SDemoStationedMotOriData
 extern CtrlDef *ScriptCtrlDef_SCRDemoCharaMaru, *ScriptCtrlDef_SCRDemoCharaBatsu, *ScriptCtrlDef_SCRDemoCharaSankaku,
     *ScriptCtrlDef_SCRDemoCharaShikaku, *ScriptCtrlDef_SCRDemoCharaR1;
 extern int endingReady;
-typedef struct { int i0; int i4; int trig; } Pad;
 extern Pad padManagerData;
 extern int DldSysUndefSymbol;
 extern char rootPtn[];
