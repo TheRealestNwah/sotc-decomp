@@ -57,23 +57,30 @@ INDEXED_LOAD_RE = re.compile(
 )
 
 
-def expand_indexed_loads(asm: Path) -> None:
+def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
     """gcc writes an indexed load from a constant-base array as the macro
     `lw $r,sym($b)` or `lhu $r,sym($b)`. Our ee-as sometimes encodes the
     `lui` of its expansion with the load opcode (issues #2343 and #2265),
     so write out the expansion the assembler would make: `lui` / `addu` /
     load with `%lo`, through $r or through $at when $r is also the base. Only for -G0
-    code, where the assembler never picks a $gp-relative form."""
+    code, where the assembler never picks a $gp-relative form.
+
+    `barrier` puts an empty `.set noreorder` / `.set reorder` pair after the
+    load, for code assembled with delay-slot filling: the original assembler
+    never moved part of a macro expansion into a delay slot (Sg2SlotGetVol)."""
     text = asm.read_text(encoding="latin-1")
 
     def expand(m: re.Match[str]) -> str:
         indent, opcode, reg, sym, base = m.group(1, 2, 3, 4, 5)
         tmp = "$at" if reg == base else reg
-        return (
+        out = (
             f"{indent}lui\t{tmp},%hi({sym})\n"
             f"{indent}addu\t{tmp},{tmp},{base}\n"
             f"{indent}{opcode}\t{reg},%lo({sym})({tmp})"
         )
+        if barrier:
+            out += f"\n{indent}.set\tnoreorder\n{indent}.set\treorder"
+        return out
 
     asm.write_text(INDEXED_LOAD_RE.sub(expand, text), encoding="latin-1")
 
@@ -119,12 +126,12 @@ def split_asm_options(flags: list[str]) -> tuple[list[str], bool]:
 
 
 def prepare_asm(asm: Path, gp: int = 0, fill_delay_slots: bool = False) -> None:
-    """`fill_delay_slots` leaves out only the jump barriers: volatile accesses
-    and indexed `la` stay out of delay slots either way."""
+    """`fill_delay_slots` leaves out only the jump barriers: volatile accesses,
+    indexed `la` and expanded indexed loads stay out of delay slots either way."""
     volatile_barriers(asm)
     indexed_la_barriers(asm)
     if gp == 0:
-        expand_indexed_loads(asm)
+        expand_indexed_loads(asm, fill_delay_slots)
     if not fill_delay_slots:
         jump_barriers(asm)
 

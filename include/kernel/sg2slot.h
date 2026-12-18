@@ -1,7 +1,7 @@
 #ifndef KERNEL_SG2SLOT_H
 #define KERNEL_SG2SLOT_H
 
-/* KERNEL Sg2 sound slots (src/xff/KERNEL/Sg2Slot*.c): the 48 voice slots in
+/* KERNEL Sg2 sound slots (src/xff/KERNEL/sg2slot.c, sg2slot_tick.c and Sg2Slot*.c): the 48 voice slots in
  * B_000DE370, 0xE0 bytes each. Field names follow what the Sg2Slot setters
  * write; xNN fields are not understood yet. */
 
