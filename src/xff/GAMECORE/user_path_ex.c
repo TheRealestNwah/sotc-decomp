@@ -1,55 +1,7 @@
+/* The GAMECORE extended user path Source group (updateUserPathWorkEx .. getConnectPPointIdx). */
+
 #include "common.h"
-
-typedef float Vec4[4] __attribute__((aligned(16)));
-
-typedef union {
-    u_long128 q;
-    Vec4 f;
-} VecQ;
-
-typedef union {
-    float f[4];
-    s128 q;
-} V4;
-
-typedef struct {
-    char pad0[0x14];
-    unsigned int count;
-} RootPoint;
-
-typedef struct {
-    char pad0[0x14];
-    unsigned int count;
-} GoalPoint;
-
-typedef struct {
-    float pos[4];
-    int flags;
-} SubPoint;
-
-typedef struct UserPathWork {
-    char pad0000[0x3C60];
-    int path[6];
-    int field3C78;
-    int field3C7C;
-    int field3C80;
-    int field3C84;
-    int link[3];
-    int field3C94;
-    char pad3C98[8];
-    int field3CA0;
-    int field3CA4;
-    int field3CA8;
-    int field3CAC;
-    int field3CB0;
-} UserPathWork;
-
-typedef struct {
-    char pad0[0x3CA4];
-    int f3CA4;
-    int f3CA8;
-    int f3CAC;
-} PathEx;
+#include "gamecore/user_path_ex.h"
 
 static const int RO_00181300 = 20;
 static const float RO_00181304 = 0.5f;
