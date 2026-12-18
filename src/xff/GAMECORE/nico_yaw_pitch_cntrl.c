@@ -1,5 +1,8 @@
 /* nico_yaw_pitch_cntrl: the yaw/pitch controller of the Nico camera target, with its
  * static helpers (yaw limit, yaw/pitch base move), in Original order. */
+
+#include "gamecore/nico_yaw_pitch_cntrl.h"
+
 #define DEG2RAD(d) ((d) * 3.14159265358979323846 / 180.0f)
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 #define PITCH_MAX 1.483529806137085f
@@ -36,77 +39,6 @@ extern void func_0000DAF0_noarg() __asm__("func_0000DAF0");
 extern void func_0000DCF8(void *, float, float);
 extern void func_0000DD58(float *, float *, void *);
 extern void func_0000DDC0(void *, float);
-
-typedef struct {
-    char pad0[0x2C];
-    int f2C;
-    int f30;
-    int f34;
-    int f38;
-    int f3C;
-    int f40;
-    int f44;
-    int f48;
-    int f4C;
-    int f50;
-    int f54;
-    int f58;
-    int f5C;
-    int f60;
-    int f64;
-    int f68;
-} ResetFields;
-
-extern void reset_nico_yaw_pitch_cntrl(ResetFields *);
-extern float update_base_yaw_nico_yaw_pitch_cntrl(void *, float);
-extern float update_base_pitch_nico_yaw_pitch_cntrl(void *, float);
-extern int is_enable_base_yaw_rot_nico_yaw_pitch_cntrl(void *);
-extern int is_enable_base_pitch_rot_nico_yaw_pitch_cntrl(void *);
-
-typedef struct {
-    char pad0[0x6C];
-    float f6C;
-    float f70;
-    float f74;
-    float f78;
-    float f7C;
-    float max0;
-    float min0;
-    char move0[0xA4 - 0x88];
-    float fA4;
-    float max1;
-    float min1;
-    char move1[0xCC - 0xB0];
-    float fCC;
-    float fD0;
-    float fD4;
-    float fD8;
-    float fDC;
-    float fE0;
-    float fE4;
-    float fE8;
-    float fEC;
-    float fF0;
-    float fF4;
-    float fF8;
-    float fFC;
-    float f100;
-    float f104;
-    float f108;
-    float f10C;
-    float f110;
-    float f114;
-    float f118;
-    float f11C;
-    float f120;
-    float f124;
-    float f128;
-    float f12C;
-    float f130;
-    float f134;
-    float f138;
-    float f13C;
-} CtorFields;
 
 void constructor_nico_yaw_pitch_cntrl(CtorFields *c)
 {
@@ -153,29 +85,6 @@ void constructor_nico_yaw_pitch_cntrl(CtorFields *c)
     c->f13C = 1.0f;
     c->f138 = 1.0f;
 }
-
-typedef struct {
-    char pad0[0x34];
-    int atMin;
-    int atMax;
-    char state[0x40 - 0x3C];
-    float value;
-    char pad44[0x5C - 0x44];
-    float yaw;
-    char pad60[0x6C - 0x60];
-    float p6C;
-    float p70;
-    char pad74[0x7C - 0x74];
-    float p7C;
-    float min;
-    float max;
-    char work[0x108 - 0x88];
-    int useMin;
-    int useMax;
-    float baseYaw;
-    float minYaw;
-    float maxYaw;
-} YawLimit;
 
 static void func_0000C820(YawLimit *p, float dt)
 {
@@ -383,14 +292,6 @@ void set_offset_yaw_parameter_nico_yaw_pitch_cntrl(char *p, float a, float b, fl
     GAMEUTIL_set_parameter_move_angle((float *)(p + 0x88), d, e, f, g, h, i);
 }
 
-typedef struct {
-    char pad[0xA4];
-    float offset;
-    float max;
-    float min;
-    float move[1];
-} OffsetPitchFields;
-
 void set_offset_pitch_parameter_nico_yaw_pitch_cntrl(OffsetPitchFields *p, float a, float b, float c, float d, float e, float f, float g, float h, float i)
 {
     float k = 0.017453293f;
@@ -528,20 +429,6 @@ void begin_nico_yaw_pitch_cntrl(void *arg0, float fparg0, float fparg1)
     GAMEUTIL_begin_move_angle(arg0 + 0x88);
     GAMEUTIL_begin_move_angle(arg0 + 0xB0);
 }
-
-typedef struct {
-    char pad0[0x2C];
-    int active;
-    char pad30[0xD0 - 0x30];
-    float yawVec[4];
-    char padE0[0xEC - 0xE0];
-    float pitchVec[4];
-    char padFC[0x130 - 0xFC];
-    int flipYaw;
-    int flipPitch;
-    float yawScale;
-    float pitchScale;
-} NicoYawPitchCntrl;
 
 /* Not in this group (it follows func_0000DAF0), but it is called only from doit and is
  * matched as part of it; it differs from the inline normInput above, so both stay. */
@@ -755,19 +642,6 @@ float get_base_pitch_nico_yaw_pitch_cntrl(void *arg0)
 {
     return (*(float *)((char *)(arg0) + 0x68));
 }
-
-typedef struct {
-    char pad0[0x40];
-    float add;
-    char pad44[0x5C - 0x44];
-    float yaw;
-    char pad60[0x108 - 0x60];
-    int mode0;
-    int mode1;
-    char pad110[0x114 - 0x110];
-    float min;
-    float max;
-} MergeYawFields;
 
 float get_merge_yaw_nico_yaw_pitch_cntrl(MergeYawFields *c)
 {
