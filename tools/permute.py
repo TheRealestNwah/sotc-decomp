@@ -107,7 +107,7 @@ def loader_function(name: str, functions_csv: str, asm: str) -> tuple[list[int],
 # Parks often carry a comment on a directive line, such as the diff count
 # after `#ifdef NONMATCHING`. A /* comment there can run on over the next lines
 # (#4823), so the rest of a directive line takes whole comments with it.
-_DIRECTIVE_REST = r"(?:/\*.*?\*/|[^\n])*\n"
+_DIRECTIVE_REST = r"(?:/\*.*?\*/|[^\n])*(?:\n|\Z)"  # \Z: #endif may end the file
 NONMATCHING_RE = re.compile(
     rf"^#ifdef NONMATCHING\b{_DIRECTIVE_REST}(.*?)"
     rf"^#(?:else\b{_DIRECTIVE_REST}(.*?)^#)?endif\b{_DIRECTIVE_REST}",
