@@ -1,14 +1,11 @@
-#ifdef NONMATCHING
-/* func_000BFAE0 matches (166 words); its nested func_000BF880 is at 127 diffs,
-   same length (152 words). func_000BF880 is a GNU C nested function of this
-   one: each call passes the static chain (sp) in v0, func_000BF880 stores it
-   at sp+0, and gcc emits it before its parent as in the Original. An earlier
-   note reported 0 diffs, but try_compilers left the nested function
-   (func_000BF880.0) out of its table (fixed in #4761); the body here
-   was the separate func_000BF880.c draft. Differences in the nested body: the
-   Original keeps B_0019CD48's hi in s4 and RO_001803B4's in s3 (ours shares
-   one), holds scale/rot in f5/f4 for one store block shared by states 1 and 3
-   (a goto form of that block scored 129), and saves f20/f21 only. */
+/* Matched: func_000BFAE0 (166 words) and its nested func_000BF880 (152 words).
+   func_000BF880 is a GNU C nested function of this one: each call passes the
+   static chain (sp) in v0, func_000BF880 stores it at sp+0, and gcc emits it
+   before its parent as in the Original. In the nested body the three store
+   blocks (animating, full, hidden) are the same statements in the same order,
+   fed by the scale/c/rot variables; states 1 and 3 share one copy through
+   goto. The sprite values are updated in place (+=, -=) and then read back
+   into the variables, which keeps the Original's mov.s copies. */
 typedef struct {
     int name;
     int flag;
@@ -54,7 +51,7 @@ extern int D_0017B044;
 extern int D_0017B048;
 extern int _omakeSelectFlagChk(int);
 extern void playerWeaponChangeIconMax(int);
-static const float RO_001803B4[1] = { 0.0f };
+extern const float RO_001803B4;
 
 #define GC_TIME (((struct { char pad[0x178]; float f; } *)gcGlobalVar)->f)
 
@@ -70,6 +67,14 @@ static inline int dldElem(int *h)
     return t != 0 && t != (int *)DldSysUndefSymbol ? t[4] + ((*(unsigned *)h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
+static inline void setRGBA(unsigned char *o, int r, int g, int b, int a)
+{
+    o[4] = r;
+    o[5] = g;
+    o[6] = b;
+    o[7] = a;
+}
+
 static void func_000BFAE0(SprList *spr)
 {
     int idx;
@@ -80,84 +85,70 @@ static void func_000BFAE0(SprList *spr)
     int i;
     float t;
 
-    /* Stand-in body: the real one is the Parked draft in func_000BF880.c.
-       It must write memory, or gcc treats the calls as pure and reschedules
-       the loads around them. */
-    void func_000BF880(char *obj, int idx, int unused, int val, float t)
+    void func_000BF880(unsigned char *obj, int idx, int unused, int val, float t)
     {
         float x = B_0019CD48[idx].x;
         float y = B_0019CD48[idx].y;
         float dt = *(float *)(gcGlobalVar + 0x180) * 3.0f;
-        float zero = RO_001803B4[0];
+        float zero = RO_001803B4;
         int c;
-        float scale, size, rot;
+        float scale, rot;
 
         if (B_0019CD48[idx].active == 1) {
-            scale = B_0019CD48[idx].scale + dt * 0.5f;
-            B_0019CD48[idx].scale = scale;
-            B_0019CD48[idx].size = B_0019CD48[idx].size + dt * 128.0f;
+            B_0019CD48[idx].scale += dt * 0.5f;
+            scale = B_0019CD48[idx].scale;
+            B_0019CD48[idx].size += dt * 128.0f;
             c = (int)B_0019CD48[idx].size;
-            rot = B_0019CD48[idx].rot + dt;
-            B_0019CD48[idx].rot = rot;
+            B_0019CD48[idx].rot += dt;
+            rot = B_0019CD48[idx].rot;
             if (1.0f <= rot) {
                 B_0019CD48[idx].active = 2;
                 playerWeaponChangeIconMax(c);
-            } else {
-                *(float *)(obj + 0x44) = scale;
-                *(char *)(obj + 6) = c;
-                *(char *)(obj + 7) = 0x80;
-                *(float *)(obj + 8) = rot;
-                *(float *)(obj + 0x30) = x;
-                *(float *)(obj + 0x34) = y;
-                *(float *)(obj + 0x40) = scale;
-                *(char *)(obj + 4) = c;
-                *(char *)(obj + 5) = c;
-                *(char *)(obj + 0x4C) = val;
+                goto done;
             }
         } else if (B_0019CD48[idx].active == 3) {
-            scale = B_0019CD48[idx].scale - dt * 0.5f;
-            B_0019CD48[idx].scale = scale;
-            B_0019CD48[idx].size = B_0019CD48[idx].size - dt * 128.0f;
+            B_0019CD48[idx].scale -= dt * 0.5f;
+            scale = B_0019CD48[idx].scale;
+            B_0019CD48[idx].size -= dt * 128.0f;
             c = (int)B_0019CD48[idx].size;
-            rot = B_0019CD48[idx].rot - dt;
-            B_0019CD48[idx].rot = rot;
+            B_0019CD48[idx].rot -= dt;
+            rot = B_0019CD48[idx].rot;
             if (rot <= zero) {
                 B_0019CD48[idx].active = 0;
-            } else {
-                *(float *)(obj + 0x44) = scale;
-                *(char *)(obj + 6) = c;
-                *(char *)(obj + 7) = 0x80;
-                *(float *)(obj + 8) = rot;
-                *(float *)(obj + 0x30) = x;
-                *(float *)(obj + 0x34) = y;
-                *(float *)(obj + 0x40) = scale;
-                *(char *)(obj + 4) = c;
-                *(char *)(obj + 5) = c;
-                *(char *)(obj + 0x4C) = val;
+                goto done;
             }
-        }
+        } else
+            goto done;
+        *(float *)(obj + 0x30) = x;
+        *(float *)(obj + 0x34) = y;
+        *(float *)(obj + 0x40) = scale;
+        *(float *)(obj + 0x44) = scale;
+        setRGBA(obj, c, c, c, 0x80);
+        *(float *)(obj + 8) = rot;
+        *(obj + 0x4C) = val;
+    done:
         if (B_0019CD48[idx].active == 2) {
-            *(char *)(obj + 0x4C) = val;
+            c = 0x80;
+            rot = 1.0f;
+            scale = 1.0f;
             *(float *)(obj + 0x30) = x;
             *(float *)(obj + 0x34) = y;
-            *(char *)(obj + 7) = 0x80;
-            *(float *)(obj + 8) = 1.0f;
-            *(float *)(obj + 0x40) = 1.0f;
-            *(float *)(obj + 0x44) = 1.0f;
-            *(char *)(obj + 4) = 0x80;
-            *(char *)(obj + 5) = 0x80;
-            *(char *)(obj + 6) = 0x80;
+            *(float *)(obj + 0x40) = scale;
+            *(float *)(obj + 0x44) = scale;
+            setRGBA(obj, c, c, c, 0x80);
+            *(float *)(obj + 8) = rot;
+            *(obj + 0x4C) = val;
         } else if (B_0019CD48[idx].active == 0) {
-            *(char *)(obj + 0x4C) = val;
+            scale = 0.5f;
+            rot = RO_001803B4;
+            c = 0;
             *(float *)(obj + 0x30) = x;
             *(float *)(obj + 0x34) = y;
-            *(float *)(obj + 0x44) = 0.5f;
-            *(char *)(obj + 7) = 0x80;
-            *(float *)(obj + 8) = zero;
-            *(float *)(obj + 0x40) = zero;
-            *(char *)(obj + 4) = 0;
-            *(char *)(obj + 5) = 0;
-            *(char *)(obj + 6) = 0;
+            *(float *)(obj + 0x40) = scale;
+            *(float *)(obj + 0x44) = scale;
+            setRGBA(obj, c, c, c, 0x80);
+            *(float *)(obj + 8) = rot;
+            *(obj + 0x4C) = val;
         }
     }
 
@@ -204,13 +195,12 @@ static void func_000BFAE0(SprList *spr)
         if (t > 1.0f)
             t = 1.0f;
         if (i == cur)
-            func_000BF880(p, idx, 1, 3, t);
+            func_000BF880((unsigned char *)p, idx, 1, 3, t);
         else if (i == prev)
-            func_000BF880(p, idx, 0, i == D_0017B048 ? 2 : 1, t);
+            func_000BF880((unsigned char *)p, idx, 0, i == D_0017B048 ? 2 : 1, t);
         else if (i == next)
-            func_000BF880(p, idx, 2, i == D_0017B048 ? 2 : 1, t);
+            func_000BF880((unsigned char *)p, idx, 2, i == D_0017B048 ? 2 : 1, t);
         else
-            func_000BF880(p, idx, 3, 1, t);
+            func_000BF880((unsigned char *)p, idx, 3, 1, t);
     }
 }
-#endif
