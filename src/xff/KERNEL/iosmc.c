@@ -1,13 +1,6 @@
-typedef struct {
-    char *buf;
-    int port;
-    int type;
-    int slot;
-    int unk10;
-    char pad[0x14];
-} McPortEx;
-typedef struct { int port; char pad[0x24]; } McPort;
-typedef struct { int code; int ret; int pad; } McErr;
+/* The KERNEL memory card Source group (iosMcInit .. iosMcGetDir). */
+
+#include "kernel/iosmc.h"
 
 extern McPortEx B_0004F800[];
 extern McPort B_0004F804[];
