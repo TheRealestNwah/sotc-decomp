@@ -1,4 +1,4 @@
-/* Parked: 6 diffs, same length (184 words including the split tail func_00052CE0; was 40). Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. What fixed the rest: the mfc1/mtc1 around the VU0 blocks are reloads, not asm text (a float variable under an "r" constraint), so they always use $v0 and never push other values off it; the second AI_GetInterRatioOutCut call takes five floats, the fifth being o+0x110 read once into a local ($f16) that also feeds the 0.1 limit; the second speed test reads q+0x68, not gcGlobalVar; a + 0x20 is written out at each use (PRE gives the Original's two addiu); the loop's zero argument is a variable assigned twice so it is not hoisted; each scale factor is its own variable. Remaining: the first call sets $f12 before loading $f14, the dead distance result lands in $f1 (wants its mtc1 as a reload next to the limit multiply, which needs a float use of the result), the post-loop mtc1 $v0,$f12 comes before the zero load, and the last test is a plain bc1f where this gives bc1fl. */
+/* Parked: 1 diff, same length (184 words including the split tail func_00052CE0). It is MATCH? once func_00052558 is defined static earlier in the same file (a dummy body is enough to test): the last bc1f comes out as bc1fl only while that callee is external. So this matches when func_00052558 (parked) does; put both in one file then. Path-follow per-frame update (sibling of func_00052790 and func_000523E8): zeroes the move accumulator at owner+0x140, adds a weighted pull toward each of the owner's waypoints (VU0 length through .word 0x4BA703BD, AI_GetInterRatioOutCut weight), the damped -o+0x108 * a+0x50 term, and a random jitter along the normalised offset to a+0x40 when iosGetRandom is below 0.1 * o+0x110; calls func_00052790, then func_00052558 when the speed bound at o+0x114 is exceeded, and finally adds gcGlobalVar.f190 to a+0x74. Helper shapes that matter: the scale takes its float under an "r" constraint (the mfc1 is a reload); the length helpers write cfc2/mtc1 through $2 in the asm text with a "$2" clobber. The second AI_GetInterRatioOutCut call takes five floats, the fifth being o+0x110 read once into a local; the loop's zero argument is a variable assigned twice so it is not hoisted; each scale factor is its own variable; a + 0x20 is written out at each use. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -24,29 +24,15 @@ static inline float vlen(void *v)
 {
     float f;
 
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n" "vmul.xyz vf7, vf7, vf7\n" "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" ".word 0x4BA703BD\n" "vwaitq\n" "cfc2.ni %0, $vi22\n" : "=r"(f) : "r"(v) : "memory");
+    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n" "vmul.xyz vf7, vf7, vf7\n" "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" ".word 0x4BA703BD\n" "vwaitq\n" "cfc2.ni $2, $vi22\n" "mtc1 $2, %0\n" : "=f"(f) : "r"(v) : "$2", "memory");
     return f;
 }
 
 static inline float vdist(void *a, void *b)
 {
-    int bits;
     float f;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni %0, $vi22\n"
-                         : "=&r"(bits)
-                         : "r"(a), "r"(b)
-                         : "memory");
-    __asm__ __volatile__("mtc1 %1, %0" : "=f"(f) : "r"(bits));
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" "lqc2 vf6, 0x0(%2)\n" "vsub.xyzw vf7, vf5, vf6\n" "vmul.xyz vf7, vf7, vf7\n" "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" ".word 0x4BA703BD\n" "vwaitq\n" "cfc2.ni $2, $vi22\n" "mtc1 $2, %0\n" : "=f"(f) : "r"(a), "r"(b) : "$2", "memory");
     return f;
 }
 
