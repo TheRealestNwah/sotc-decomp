@@ -95,7 +95,7 @@ static int func_00025BA8(void)
     return total;
 }
 
-#ifdef NONMATCHING /* Parked: 11 diffs. Staff-roll main loop: sets the roll parameters, sums the entry heights through func_00025BA8, then scrolls until the roll ends (func_00025670 reports the end, after which the fade runs out). Needs -fno-strict-aliasing. D_0017A820 = 0 must come before the D_0017A834 store for the loop's s-register choice to match. The opening constant stores follow the Original order (D_0017A83C, D_0017A844, D_0017A840). Remaining: register numbering of the address temps and constants for those stores. */
+/* Staff-roll main loop: sets the roll parameters, sums the entry heights through func_00025BA8, then scrolls until the roll ends (func_00025670 reports the end, after which the fade runs out). Needs -fno-strict-aliasing. The opening stores are in the Original's source order (D_0017A824, D_0017A828, D_0017A82C, D_0017A830, then D_0017A820 = 0 before the float stores; D_0017A840 before D_0017A844), which fixes the address and constant registers. Several other orders give the same words with the globals behind the wrong registers; only the splice step tells them apart. */
 extern int D_0017A820, D_0017A828, D_0017A82C, D_0017A830;
 extern int D_0017A840, D_0017A844, D_0017A848, D_0017A84C;
 extern float D_0017A850;
@@ -106,24 +106,22 @@ extern int getDrawScreenWidth(void);
 extern void drawDemoBar(int, int, float);
 extern void scrRun(void);
 
-void func_00025E00(int arg)
+static void func_00025E00(int arg)
 {
     float total;
     float pos;
     float dt;
-    int sixteen;
 
-    sixteen = 0x10;
-    D_0017A830 = sixteen;
     D_0017A824 = 0x10;
-    D_0017A82C = 0x10;
     D_0017A828 = 4;
+    D_0017A82C = 0x10;
+    D_0017A830 = 0x10;
     D_0017A820 = 0;
     D_0017A834 = 2.0f;
     D_0017A838 = 5.0f;
     D_0017A83C = 200.0f;
-    D_0017A844 = 8;
     D_0017A840 = 8;
+    D_0017A844 = 8;
     D_0017A848 = 1;
     D_0017A850 = 1.0f;
     total = func_00025BA8();
@@ -159,4 +157,3 @@ void func_00025E00(int arg)
         scrRun();
     } while (D_0017A84C != 0);
 }
-#endif
