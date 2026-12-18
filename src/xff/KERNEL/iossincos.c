@@ -1,6 +1,8 @@
-extern float RO_00042F60[];
+/* The KERNEL sine and cosine Source group (iosGetAlignSinCosf .. iosGetTan). */
 
-void iosGetSinCosf(float *, float);
+#include "kernel/iossincos.h"
+
+extern float RO_00042F60[];
 
 void iosGetAlignSinCosf(float *out, float a)
 {
