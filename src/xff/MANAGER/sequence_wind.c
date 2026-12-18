@@ -1,4 +1,7 @@
-typedef struct { int emitter; void *owner; } WindInfo;
+/* The MANAGER sequence wind Source group (SequenceKickWind .. SequenceKickWindVolumeShape). */
+
+#include "manager/sequence_wind.h"
+
 extern unsigned char *CreateSubLinkObjByGeometryPointer(char *, int);
 extern int boot_wind_emitter(void *, char *, int, unsigned char *);
 extern int boot_wind_emitter_by_box(void *, char *, int, unsigned char *);
