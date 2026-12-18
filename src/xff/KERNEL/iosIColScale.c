@@ -1,6 +1,6 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef union { long words[2]; int i[4]; s128 q; } IVector;
-typedef struct { unsigned char r, g, b, a; } Col;
+/* The KERNEL integer color scaling Source group (iosMulMvec .. iosSwClip255Mvec). */
+
+#include "kernel/iosIColScale.h"
 
 /* component-wise integer-vector multiplication. */
 static void iosMulMvec(IVector *dst, const IVector *a, const IVector *b)
@@ -95,8 +95,6 @@ void iosIColScale(Col *out, unsigned int color, float scale)
     out->b = c.i[2];
     out->a = 0xFF;
 }
-
-typedef union { Col c; int i; s128 q; } ColU;
 
 void iosIColAddVec(Col *out, int a, int b)
 {
