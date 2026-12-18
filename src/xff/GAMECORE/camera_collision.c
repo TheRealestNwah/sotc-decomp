@@ -4,14 +4,10 @@
  *
  * get_camera_collision_data's signature is load-bearing: the float parameters in the middle and
  * the const stack-passed mode order the parameter copies and the mode load (see its comment). */
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
-typedef struct { Vec4 pos; Vec4 n; Vec4 c; } Dyn;
+
+#include "gamecore/camera_collision.h"
+
 /* 0x48 bytes: the constructor sets the slide-move ratio pair at +0x40/+0x44. */
-typedef struct { int result; int pad; int leave; int warp; Dyn col; float slide_a, slide_b; } Res;
-typedef float Vector[4] __attribute__((aligned(16)));
-typedef struct { int n; int obj[7]; } JudgeData;
-typedef struct { int n; int obj[5]; } JudgeData5;
 
 #define ADD_OBJ(d, o) ((d)->obj[(d)->n] = (int)(o), (d)->n++)
 
@@ -46,8 +42,6 @@ extern int func_000D5C88();
 extern int func_000D5CA8();
 extern int func_000D5CF0(Res *, char *, float *, int, int, float, float, float);
 extern int func_000D5E80(int *, void *, void *, float *, void *);
-extern float get_camera_collision_data_base_filter_radius(float, float, float);
-extern void reset_camera_collision_data_except_slide_move_ratio(Res *);
 
 static int func_000D4DA0(Vec4 *, Vec4 *, Vec4 *, Vec4 *, float);
 
