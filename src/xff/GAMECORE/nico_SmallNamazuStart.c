@@ -37,7 +37,7 @@ static inline char *dldData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 29 diffs (33 before a permuter run moved the 0x174 store after 0x164; 34 before the sweep's empty asm) with per-file -fno-strict-aliasing (was 228), same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. Remaining: the constant stores in the 0x15C..0x178 init block and the float field stores are scheduled in a different order. */
+#ifdef NONMATCHING /* 7 diffs (29 before) with per-file -fno-strict-aliasing, same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. The scheduler emits independent stores roughly in reverse source order, so the constant block is written 15C/160/164, 170, 174, 178, 16C (found by a 120-order sweep), the 0x270 copy comes before the 0x26C store, and the two float reads go into locals ahead of the float stores. Remaining, all in the float block at 0x120..0x138: the Original loads RO_001801CC into $f2 and builds 1.0 last in $f1, stores 24C, 264, 260; here 1.0 is built first in $f2. Order sweeps of the reads and stores (plain, locals, chained) do not move it. */
 void nico_SmallNamazuStart(void)
 {
     register int thr asm("$16") = isysGetThisSubThread();
@@ -63,22 +63,26 @@ void nico_SmallNamazuStart(void)
     AI_InitAnimalWork(o, 3);
     AI_InitAnimalOptimize(o + 0x14);
     *(int *)(o + 0x158) = 0;
-    *(int *)(o + 0x16C) = 0x1A;
-    *(int *)(o + 0x178) = 0x1A;
     *(int *)(o + 0x15C) = 1;
     *(int *)(o + 0x160) = 1;
     *(int *)(o + 0x164) = 1;
-    *(int *)(o + 0x174) = 0x10;
     *(int *)(o + 0x170) = 0x10;
+    *(int *)(o + 0x174) = 0x10;
+    *(int *)(o + 0x178) = 0x1A;
+    *(int *)(o + 0x16C) = 0x1A;
     *(s128 *)(o + 0x210) = *(s128 *)ZeroVector;
     *(int *)(o + 0x234) = 0;
     *(int *)(o + 0x238) = 0;
     *(int *)(o + 0x23C) = 0;
     *(int *)(o + 0x184) = 0;
-    *(float *)(o + 0x24C) = RO_001801CC;
-    *(float *)(o + 0x264) = 1.0f;
-    *(float *)(o + 0x260) = 1.0f;
-    *(float *)(o + 0x180) = *(float *)(*(char **)(o + 0x64) + 0xB0);
+    {
+        float fr = RO_001801CC;
+        float fb = *(float *)(*(char **)(o + 0x64) + 0xB0);
+        *(float *)(o + 0x180) = fb;
+        *(float *)(o + 0x264) = 1.0f;
+        *(float *)(o + 0x260) = 1.0f;
+        *(float *)(o + 0x24C) = fr;
+    }
     *(int *)(o + 0x304) = 1;
     *(int *)(o + 0x188) = 0;
     *(int *)(o + 0x18C) = 0;
@@ -95,9 +99,8 @@ void nico_SmallNamazuStart(void)
     *(float *)(o + 0x1A4) = *(float *)(*(char **)(GetCharacterClass(isysGetThisSubThread()) + 0x1140) + 0x88);
     *(s128 *)(o + 0x290) = *(s128 *)IdentityQuaternion;
     *(s128 *)(o + 0x280) = *(s128 *)IdentityQuaternion;
-    __asm__ volatile("");
-    *(int *)(o + 0x26C) = 0;
     *(s128 *)(o + 0x270) = *(s128 *)XUnitVector;
+    *(int *)(o + 0x26C) = 0;
     thr2 = isysGetThisSubThread();
     mode = *(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750);
     if (mode == ControlMode_NAMAZU_DEFAULT)
