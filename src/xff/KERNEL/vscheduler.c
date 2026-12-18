@@ -1,26 +1,6 @@
-typedef struct {
-    void (*func)(int);
-    int arg;
-} SchedSubFunc;
-typedef struct { int start; float ofs; } VTime;
-typedef struct Thread {
-    char pad[0x28];
-    struct Thread *next;
-} Thread;
-typedef struct {
-    int msg;
-    int unk4;
-} MsgEntry;
-typedef struct {
-    MsgEntry *buf;
-    int size;
-    int count;
-    int wr;
-    int unk10;
-    int recv;
-    Thread *send;
-} MsgQueue;
-typedef struct { void *func; int arg; } ITask;
+/* The KERNEL virtual scheduler Source group (isysObjSignalSema .. GetGarbageTime). */
+
+#include "kernel/vscheduler.h"
 
 extern int D_00040D60;
 extern int D_00040D5C;
@@ -42,8 +22,6 @@ extern int schedGarbageDisableFlag;
 extern int ischedExecSubThread;
 extern int gpMainCallCounter;
 extern char rootPtn[];
-extern void ischedStop(void);
-extern void ischedRestart(void);
 extern void iosCdSetErrorCallback(void (*)(void), void (*)(void));
 extern void iosCreateMsgQueue(void *, void *, int);
 extern void bootGPThread(void (*)(void));
