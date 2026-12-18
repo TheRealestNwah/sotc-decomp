@@ -1,4 +1,4 @@
-/* func_00129E10: Parked attempt, 289 diffs, same size. Was dropped at 293; one empty asm (sweep). Remaining: register allocation and scheduling. */
+/* func_00129E10: Parked attempt, 92 diffs, same size. Built with -fno-strict-aliasing so block locals share stack slots like the Original (frame 0x1D0); the second clip goes through clipNotWater and slide is block-local. Remaining: the 0x50+0x14 element address, register allocation and scheduling in the slide block. */
 #ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int s128 __attribute__((mode(TI)));
@@ -118,8 +118,6 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
     Vec4 p10;
     Vec4 p20;
     Vec4 p30;
-    char hit2[0x50];
-    char slide[0x80];
     char *sp;
     Spring *s;
     int r;
@@ -138,9 +136,15 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
         float hi = *(float *)ED(0x64);
         float d = hi - lo;
         float lim = gcGlobalVar.f190 * 9.8f;
-        if (d < 0.0f ? lim < -d : lim < d)
-            lo = hi - (d < 0.0f ? -lim : lim);
-        *(float *)ED(0x64) = lo;
+        if (d < 0.0f ? lim < -d : lim < d) {
+            if (d < 0.0f)
+                d = -lim;
+            else
+                d = lim;
+            d = hi - d;
+        } else
+            d = lo;
+        *(float *)ED(0x64) = d;
     } else if (r == 0) {
         if (was == 0) {
             *(float *)ED(0x64) += *(float *)(sp + 0x384) * dt;
@@ -159,7 +163,11 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
             s->f10 = 0.0f;
             s->fC = 0.0f;
         }
-        if (s->n18 > 0) {
+        if (s->n18 <= 0) {
+            s->f10 = 0.0f;
+            s->f8 = 0.0f;
+            s->fC = a * s->f14;
+        } else {
             float n = s->f10 * g + v;
             s->fC *= g;
             s->f8 *= g;
@@ -167,10 +175,6 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
             if (n < a)
                 s->f10 = a;
             s->f10 *= 0.98999995f;
-        } else {
-            s->f10 = 0.0f;
-            s->f8 = 0.0f;
-            s->fC = a * s->f14;
         }
         if (r == 0)
             *(float *)ED(0x64) += s->fC;
@@ -199,7 +203,7 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
     if (D_0017B8C8 % 6 == 0)
         charrootdyn_getCollisionDB(fp + 0xE20, *(char **)(fp + 0xE38) + *(short *)(fp + 0x370) * 4, id, ED(0x10),
                                    w + D_0017B8C8 * 0x10 + 0xC20, *(int *)(fp + 0x1C0), *(float *)(w + 0x1290));
-    if (ClipCollisionDirectCallBack(hit2, p20, p10, gcGlobalVar.col238, 0, 0, 0, coliJudgeNotWater, 0) != 0) {
+    if (clipNotWater(p20, p10) != 0) {
         w[D_0017B8C8 + 0xEA0] = 1;
         w[0x1299] = 1;
     } else if (r != 0) {
@@ -211,6 +215,7 @@ void func_00129E10(int unused, NodeArg *arg, int id, char *w, char *e, char *fp)
         float f10;
         float m;
         if (r == 0) {
+            char slide[0x80];
             if (SlideCollisionFinder4DCB(slide, p20, p10, fp + 0xE20, 0, coliJudgeNotWater, 0, 0.02f, 0.01f) != 0) {
                 w[D_0017B8C8 + 0xEC0] = 1;
                 *(s128 *)ED(0x60) = *(s128 *)slide;
