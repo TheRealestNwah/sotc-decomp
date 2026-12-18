@@ -1,4 +1,5 @@
-/* Parked attempt: full length (270 words), 78 differing words. */
+/* Parked attempt: full length (270 words), 68 differing words (78 before the SUB asm listed its
+   destination operand first: the Original sets up the destination address before the sources). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -15,7 +16,7 @@ extern int chkAttainExecLayout(int, void *, void *, void *);
 extern int getPathColiGroup(int);
 extern int ClipCollisionDirect(void *, void *, void *, int);
 
-#define SUB(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nlqc2 vf6, 0x0(%1)\nvsub.xyzw vf7, vf5, vf6\nsqc2 vf7, 0x0(%2)\n" : : "r"(a), "r"(b), "r"(d) : "memory")
+#define SUB(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyzw vf7, vf5, vf6\nsqc2 vf7, 0x0(%0)\n" : : "r"(d), "r"(a), "r"(b): "memory")
 #define ADD(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nlqc2 vf6, 0x0(%1)\nvadd.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%2)\n" : : "r"(a), "r"(b), "r"(d) : "memory")
 #define NORM(d) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nvmul.xyz vf7, vf5, vf5\nvmulax.w ACC, vf0, vf7x\nvmadday.w ACC, vf0, vf7y\nvmaddz.w vf7, vf0, vf7z\nvrsqrt Q, vf0w, vf7w\nvwaitq\nvmulq.xyz vf5, vf5, Q\nsqc2 vf5, 0x0(%0)\n" : : "r"(d) : "memory")
 #define SCALE(d, a, s) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nqmtc2.ni %1, vf6\nvmulx.xyz vf5, vf5, vf6x\nsqc2 vf5, 0x0(%2)\n" : : "r"(a), "r"(s), "r"(d) : "memory")
