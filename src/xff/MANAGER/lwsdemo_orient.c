@@ -26,40 +26,12 @@
    T_0007E978 (static)                      flushes the script object, then its letter object.
 
    Needs -fno-strict-aliasing (config/ee_cflags.json), from InitLwsDemoOrientManagerObj. */
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { s128 q; } Q;
+
+#include "manager/lwsdemo_orient.h"
 
 /* A demo orient list entry; f4 < -2.0f selects mode 5. */
-typedef struct DemoOrient {
-    char pad0[4];
-    float f4;
-} DemoOrient;
 
 /* The orient list at object + 0x90. */
-typedef struct {
-    Q q;
-    int pad;
-    DemoOrient *cur;
-} OrientList;
-
-typedef struct { char pad[0x90]; int b0; int b4; } OrientSub;
-
-typedef struct { char pad0[0xC]; int size; } DldType;
-typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
-typedef struct { char pad0[8]; int node; } Elem;
-typedef struct {
-    void *res;
-    void *parent;
-    void *a8;
-    void *aC;
-    void *a10;
-    int a14;
-    void *a18;
-    int a1C;
-    int a20;
-    int a24;
-    int a28;
-} SeqParam;
 
 extern int DldSysUndefSymbol;
 extern Q IdentityQuaternion;
