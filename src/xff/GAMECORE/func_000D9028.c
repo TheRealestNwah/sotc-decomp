@@ -4,7 +4,7 @@ extern int GAMEUTIL_get_boss_obj(void);
 extern int GetCollisionCameraAttributeShareArrayNumber(int);
 extern void GetCollisionCameraAttributeShareArray(void *, int);
 
-#ifdef NONMATCHING /* 11 diffs, same length (81 words): the flag test is (x & 1) == 1 and the loop indexes p[i * 4] from i = found. Remaining: the original enters the loop with slt against the zero in $s4 (found) instead of blez, and stores the share-array count from $v0 without the extra copy */
+/* The share-array count goes to memory from its own local; the scan is guarded by found < n (found is still 0, in $s4; the unused asm operand keeps it live so the test result goes to $v0) and counts down over a pointer copy. */
 static void func_000D9028(char *c, char *arg1, float dt)
 {
     char *f = c + 0x150;
@@ -28,17 +28,23 @@ static void func_000D9028(char *c, char *arg1, float dt)
                 int i;
 
                 bestw = -1.0f;
-                n = GetCollisionCameraAttributeShareArrayNumber(*(int *)(f + 0x50));
-                *(int *)(c + 0x1C) = n;
-                if (n >= 0xB)
-                    __asm__ __volatile__("break 0");
+                { int m = GetCollisionCameraAttributeShareArrayNumber(*(int *)(f + 0x50));
+                *(int *)(c + 0x1C) = m;
+                if (m >= 0xB)
+                    __asm__ __volatile__("break 0"); }
                 GetCollisionCameraAttributeShareArray(c + 0x20, *(int *)(f + 0x50));
                 p = (float *)(c + 0x20);
                 n = *(int *)(c + 0x1C);
-                for (i = found; i < n; i++) {
-                    if (bestw < p[i * 4 + 2]) {
-                        best = *(long *)&p[i * 4];
-                        bestw = p[i * 4 + 2];
+                if (found < n) {
+                    __asm__("" : : "r"(found));
+                    { float *q = p; i = n;
+                    do {
+                    if (bestw < q[2]) {
+                        best = *(long *)q;
+                        bestw = q[2];
+                    }
+                    q += 4;
+                    } while (--i != 0);
                     }
                 }
             }
@@ -52,4 +58,3 @@ static void func_000D9028(char *c, char *arg1, float dt)
         *(int *)(c + 0x18) = 0;
     }
 }
-#endif
