@@ -1,4 +1,4 @@
-/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 38 diffs (81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register; cam is pinned to $s7; the main loop takes its group from w set before the camera calls, and stores through man->list[n++] so loop.c derives the list pointer), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original; the Original rematerialises &mtx for each call where ours holds it in $s1). */
+/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 22 diffs (38 before the empty asm taking mtx after the matrix call and the separate count-loop counter c; 81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register; cam is pinned to $s7; the main loop takes its group from w set before the camera calls, and stores through man->list[n++] so loop.c derives the list pointer), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original; the Original rematerialises &mtx for each call where ours holds it in $s1). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -260,6 +260,7 @@ void ExecFogColMan(int cam_)
     register int cam asm("$23") = cam_;
     FogColMan *man = &B_00148A40;
     int n = 0;
+    int c = 0;
     void *grp = man->gA0;
     Vec4 pos;
     Vec4 dir;
@@ -292,13 +293,13 @@ void ExecFogColMan(int cam_)
             void **it;
             for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
                 last = *it;
-                n++;
+                c++;
             }
             if (last != 0) {
                 isysGroupForExit(last, 0);
             }
         }
-        man->count = n;
+        man->count = c;
     }
     {
     unsigned char *last;
@@ -327,7 +328,7 @@ void ExecFogColMan(int cam_)
                 int hit = 0;
                 float r;
                 GetInverseMatrixFromQuaternionPos(mtx, &w->rot, &w->pos);
-                __asm__ volatile("");
+                __asm__ volatile("" :: "r"(mtx));
                 if (w->flags & 1) {
                     r = GetRateInOutEllipticalSphereVolumeWithInverseMatrix(mtx, &pos, &w->ext, &w->ext2);
                 } else if (w->flags & 2) {
