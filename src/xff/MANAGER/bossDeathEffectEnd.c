@@ -1,4 +1,4 @@
-/* Parked: 62 of 1201 words differ with -fno-strict-aliasing (set for this
+/* Parked: 36 of 1201 words differ (62 before the per-call x/y register pins below) with -fno-strict-aliasing (set for this
  * file in config/ee_cflags.json), same length and frame (0x210). The boss
  * death effect's end pass. It downsamples the frame buffer through a chain of
  * scratch surfaces, repeating the smallest pair D_00130390 + 1 times. Each
@@ -91,6 +91,61 @@ static inline void bdeCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *
                  | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
+/* The same copy with ox/oy held in fixed registers through an empty "+r" asm:
+ * gcc otherwise picks $t0/$t1 the other way round from the Original for some
+ * calls. Which register each call needs differs, so there are two variants. */
+static inline void bdeCopyYX98(BgSurface *dst, BgSurface *src, int oy0, int ox0, int *clr, int *rgba)
+{
+    BgVec uv;
+    BgVec rect;
+    register int ox asm("$9") = ox0;
+    register int oy asm("$8") = oy0;
+    __asm__("" : "+r"(ox), "+r"(oy));
+
+    rect.v[0] = ox;
+    rect.v[1] = oy;
+    rect.v[2] = src->width << 4;
+    rect.v[3] = src->height << 4;
+    uv = rect;
+    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
+    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
+                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    if (clr)
+        spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4, 0xFFFFFF, clr, 0);
+    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
+                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+}
+
+static inline void bdeCopyYX89(BgSurface *dst, BgSurface *src, int oy0, int ox0, int *clr, int *rgba)
+{
+    BgVec uv;
+    BgVec rect;
+    register int ox asm("$8") = ox0;
+    register int oy asm("$9") = oy0;
+    __asm__("" : "+r"(ox), "+r"(oy));
+
+    rect.v[0] = ox;
+    rect.v[1] = oy;
+    rect.v[2] = src->width << 4;
+    rect.v[3] = src->height << 4;
+    uv = rect;
+    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
+    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
+                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    if (clr)
+        spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4, 0xFFFFFF, clr, 0);
+    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
+                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+}
+
 
 
 #define BDE_BLEND(dst, src, alpha) { BgVec uv; BgVec rect; rect.v[0] = FBOfs[2]; rect.v[1] = FBOfs[3]; rect.v[2] = (src)->width << 4; rect.v[3] = (src)->height << 4; uv = rect; rect = (BgVec){ { FBOfs[2] - (dst)->width * 8, FBOfs[3] - (dst)->height * 8, (dst)->width << 4, (dst)->height << 4 } }; ({ BgVec color; color = (BgVec){ { D_001303A0[0], D_001303A0[1], D_001303A0[2], alpha } }; gsReg(6, (unsigned long)(src)->tbp | ((unsigned long)((src)->width >> 6) << 14) | ((unsigned long)(src)->tw << 26) | ((unsigned long)(src)->th << 30) | ((unsigned long)1 << 34)); spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, color.v, 1); }); }
@@ -159,13 +214,13 @@ void bossDeathEffectEnd(void)
         gsReg(8, 5);
         bdeCopyYX(&t.s[2], &t.s[1], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
         if (D_00130390 > 0) {
-            bdeCopyYX(&t.s[3], &t.s[2], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
+            bdeCopyYX98(&t.s[3], &t.s[2], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
             if (D_00130390 >= 2) {
-                bdeCopyYX(&t.s[4], &t.s[3], FBOfs[1], FBOfs[0], D_00130360, rgba);
+                bdeCopyYX98(&t.s[4], &t.s[3], FBOfs[1], FBOfs[0], D_00130360, rgba);
                 if ((n = D_00130390) >= 3) {
                     for (i = 0; i < n + 1; i++) {
-                        bdeCopyYX(&t.s[5], &t.s[4], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
-                        bdeCopyYX(&t.s[4], &t.s[5], FBOfs[3], FBOfs[2], D_00130360, D_00130350);
+                        bdeCopyYX98(&t.s[5], &t.s[4], FBOfs[1], FBOfs[0], D_00130360, D_00130350);
+                        bdeCopyYX89(&t.s[4], &t.s[5], FBOfs[3], FBOfs[2], D_00130360, D_00130350);
                     }
                 }
                 bdeCopy(&t.s[3], &t.s[4], FBOfs[2], FBOfs[3], D_00130360, D_00130350);
