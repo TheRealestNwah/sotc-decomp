@@ -49,7 +49,7 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 }
 
 #ifdef NONMATCHING
-/* 7 diffs (was 25): IdentityQuaternion is an extern s128 array read as [0] (an array access counts as in-struct for alias analysis, so the load stays after the position store), the bytes are stored in order 1,2,3,0, and result = 1 comes after unk39. Left: the a1/a2 order at the loop call and where the rotation sq and intensity store land. Earlier notes, at 25 (107 words): unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
+/* 6 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 7 without, 25 before): IdentityQuaternion is an extern s128 array read as [0] (an array access counts as in-struct for alias analysis, so the load stays after the position store), the bytes are stored in order 1,2,3,0, and result = 1 comes after unk39. Left: the a1/a2 order at the loop call and where the rotation sq and intensity store land. Earlier notes, at 25 (107 words): unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
  * shared by savedColor and the brightness call, and empty asm barriers after
  * the position store and after unk48 bring the field stores close to the
  * Original's order. Remaining: the IdentityQuaternion load and the position,

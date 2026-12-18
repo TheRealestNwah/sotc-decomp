@@ -49,7 +49,7 @@ extern int ClipCollisionFinderWithKeep4DSlopeLimitCB(CollisionHit *, void *, voi
 extern int func_000A43F8(void *, void *, void *, int, int, float, float, void *, void *);
 
 #ifdef NONMATCHING
-/* Parked: 73 words differ (76 before keep was pinned to $s2; was 97; an empty asm after keep->have = 0, found by tools/sweep.py; the Original keeps &qc in $fp per branch and spills a3/t0). */
+/* Parked: 64 words differ with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 73 without; 76 before keep was pinned to $s2; was 97; an empty asm after keep->have = 0, found by tools/sweep.py; the Original keeps &qc in $fp per branch and spills a3/t0). */
 int SlideCollisionFinder4DCB(char *finder, s128 *p, s128 *q, int a3, int t0, void *filter, void *user, float f12, float f13)
 {
     CollisionHit hit;
