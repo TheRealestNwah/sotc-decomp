@@ -2,36 +2,10 @@
  * fixed position, a motion node, a collision surface or edge, cloth), and
  * the queries that resolve it to a position, quaternion or plane. */
 
-typedef int s128 __attribute__((mode(TI)));
-typedef union {
-    s128 q;
-    float f[4];
-    int i[4];
-} Vec4;
-
-typedef struct {
-    void *p0;
-    void *p4;
-    float f8;
-    float fC;
-    Vec4 v10;
-    Vec4 v20;
-    int type;
-} GeometryPointer;
-
-typedef struct {
-    Vec4 quat;
-    Vec4 pos;
-} QuatPos;
+#include "manager/geometry_pointer.h"
 
 /* A GeometryPointer as ConvertGeometryPointerZNormalMode copies it, in
  * doublewords. */
-typedef struct {
-    long pad0[6];
-    int type;
-    int pad34;
-    long pad38;
-} GeometryPointerWords;
 
 extern unsigned char InitialGeometryPointer[];
 extern Vec4 YUnitVector;
