@@ -1,27 +1,7 @@
 /* Matches only with -fno-strict-aliasing (config/ee_cflags.json), for
    iosCreateThread. */
-typedef struct {
-    int status;
-    void (*func)(void);
-    void *stack;
-    int stack_size;
-    void *gp_reg;
-    int initial_priority;
-    char pad18[0x18];
-} ThreadParam;
 
-typedef struct Thread {
-    int id;
-    int tid;
-    ThreadParam *info;
-    void (*exit)(struct Thread *);
-    char pad10[4];
-    int prio;
-    unsigned int flags;
-    struct Thread *prev;
-    struct Thread *next;
-    char pad24[0x8];
-} Thread;
+#include "kernel/iosthread.h"
 
 extern void *memcpy(void *, const void *, unsigned int);
 extern void *memset(void *, int, unsigned int);
