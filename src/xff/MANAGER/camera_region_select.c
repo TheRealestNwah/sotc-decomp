@@ -1,6 +1,8 @@
 /* Camera region selection and the debug display of the object-animation region group. */
+
+#include "manager/camera_region_select.h"
+
 /* The get_apply_camera_region call takes pos, region and arg directly, and an empty asm after the distanceSquare call keeps the Original order. */
-typedef int s128 __attribute__((mode(TI)));
 extern char *GetLayoutClass(int);
 extern int is_clear_camera_region_condition(float *pos, void *region, void *arg, void *camera,
                                             int boss);
