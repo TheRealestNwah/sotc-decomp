@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 32 diffs (was 44), C 82 words to the Original's 83. Each vertex copy loop's entry test is beqz on the count, where the Original compares count - 1 with a -1 it loads separately. The C is one word short overall, which shifts the tail. The callback branch also sets a0 before a2 where the Original sets a2 first. while (--n != -1) and an asm-opaque counter score 49-58. */
+#ifdef NONMATCHING /* 29 diffs (was 32), C 82 words to the Original's 83. Each vertex copy loop compares against an end variable e = -1, which gives the Original's separate -1 register in the loop. The entry test is still beqz on the count, where the Original compares count - 1 with a -1 it loads separately (an asm-opaque counter or end value scores 35-58). The C is one word short overall, which shifts the tail. The callback branch also sets a0 before a2 where the Original sets a2 first. */
 typedef struct { int a; int b; char pad8[8]; int c; int d; } ClothVert;
 typedef struct { int pad0; int count; } ClothHeader;
 typedef struct { ClothHeader *header; char pad4[8]; ClothVert *verts; char pad10[0x70]; unsigned char flip; } Cloth;
@@ -14,14 +14,16 @@ int getClothDynamics(Cloth *cloth, void *work, int flag, ClothCallback callback,
         int n = cloth->header->count;
         if ((cloth->flip = (cloth->flip + 1) & 1) != 0) {
             int i;
-            for (i = n - 1; i != -1; i--) {
+            int e;
+            for (i = n - 1, e = -1; i != e; i--) {
                 v->c = v->b;
                 v->d = v->a;
                 v++;
             }
         } else {
             int i;
-            for (i = n - 1; i != -1; i--) {
+            int e;
+            for (i = n - 1, e = -1; i != e; i--) {
                 v->c = v->a;
                 v->d = v->b;
                 v++;
