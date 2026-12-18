@@ -1,4 +1,4 @@
-/* Parked attempt: full length (237 words), 80 differing words. */
+/* Parked attempt: full length (237 words), 55 differing words (80 before first was also cleared ahead of the memory barrier, from the permuter). Remaining: the stack slots of outPos, id, the path set pointer, found and pass are laid out in a different order, and best and radius swap $f21/$f22. */
 #ifdef NONMATCHING
 
 typedef int s128 __attribute__((mode(TI)));
@@ -135,6 +135,7 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
       int first;
       *outPos = *((s128 *) found);
       *outQ = *(*((s128 **) (cls + 0x13C)));
+      first = 0;
       __asm__ __volatile__("" : : : "memory");
       quatDir(&tmp[0], *((void **) (cls + 0x13C)));
       first = 0;
