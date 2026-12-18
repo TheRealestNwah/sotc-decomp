@@ -2,6 +2,9 @@
  * character's script data from its dld handle, updates it every frame
  * (movement controllers, gaze, hints, base functions), resolves conditions and
  * base function lists, and loads the motion lists the script names. */
+
+#include "gamecore/script_data.h"
+
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
 extern char *SCRConditionDef_ORIENT_FINISH;
@@ -122,12 +125,6 @@ extern void bgmScriptBossTickProc(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
-extern void execSCRBaseFunc(void *, void *);
-extern int execCondition(void *, void *);
-extern void setSCRAttainRange(void *, void *);
-extern void setSCRGazeStatus(void *, void *, void *);
-extern void loadRequestMotList(void *, void *);
-extern int finishLoadMotList(void *);
 extern void *getPlayerColCont2(int);
 extern int ColCont2_IsParentObj(void *, void *);
 extern int ColCont2_IsColStatus(void *, long, long);
@@ -219,7 +216,6 @@ static inline int *dldBaseU(unsigned int *h)
         return t;
     return 0;
 }
-
 
 static inline char *dldResolveReload(unsigned int *h)
 {
@@ -827,28 +823,6 @@ int getDPGroupID(void *a0, int *h)
     return -1;
 }
 
-typedef int (*CondFunc)(void *, int, int, int, float, float, float, long, long, long, void *, void *, void *);
-
-typedef struct {
-    int mode;
-    int result;
-    CondFunc func;
-    int a1;
-    int a2;
-    int a3;
-    float f0;
-    float f1;
-    float f2;
-    int pad24;
-    long l0;
-    long l1;
-    long l2;
-    int p40;
-    int p44;
-    int p48;
-    int pad4C;
-} Cond;
-
 static inline char *DldGetPtr(unsigned int *h)
 {
     unsigned int v = *h;
@@ -885,25 +859,6 @@ int execCondition(void *obj, void *h0)
     }
     return 0;
 }
-
-typedef void (*AIInitFn)(void *, int, int, float, float, float, float, long long, long long, int *, int *, int *, int *);
-
-typedef struct {
-    AIInitFn fn;
-    int a;
-    int b;
-    float f0;
-    float f1;
-    float f2;
-    float f3;
-    int pad1C;
-    long long c;
-    long long d;
-    int p30;
-    int p34;
-    int p38;
-    int p3C;
-} AIInitEnt;
 
 static inline char *dldA(unsigned int *h)
 {
@@ -990,25 +945,6 @@ void *getSCRDataCtrlWork(void *actor)
 {
     return (void *)(((unsigned int)GetSCRCharaAIWorkPtr(actor) + 0x13) & ~0xF);
 }
-
-typedef void (*SCRBaseFunc)(void *, int, int, float, float, float, float, long, long, int *, int *, int *, int *);
-
-typedef struct {
-    SCRBaseFunc func;
-    int a;
-    int b;
-    float f0;
-    float f1;
-    float f2;
-    float f3;
-    int pad;
-    long l0;
-    long l1;
-    int p0;
-    int p1;
-    int p2;
-    int p3;
-} SCRBaseEntry;
 
 void execSCRBaseFunc(void *actor, void *h)
 {
