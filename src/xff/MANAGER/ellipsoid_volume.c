@@ -1,9 +1,9 @@
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(8))) Vec4;
-extern void iosInverseMatrix(float *, void *);
+/* The MANAGER elliptical sphere volume Source group
+ * (GetRateInOutEllipticalSphereVolume .. GetRateInOutEllipticalSphereVolumeWithInverseMatrix). */
 
-float GetRateInOutEllipticalSphereVolumeWithInverseMatrix(float *inv, float *point, float *inner, float *radius);
+#include "manager/ellipsoid_volume.h"
+
+extern void iosInverseMatrix(float *, void *);
 
 static inline void applyMatrix(float *out, float *m, float *v)
 {
