@@ -1,4 +1,5 @@
-/* Parked: 6 diffs, same size. AI state machine on o+0x38 (states 1..10, jump table RO_0017D170): timer checks on 0x44/0x48, a distance check against the layout position in state 5 that faces the object and picks state 6 or 7 by the dot product with ZUnitVector rotated by the layout quaternion, a speed check in state 7 (same shape as func_00047D88's first test), the path end in state 8 and the group-done scan in state 9. Each case has its own locals; shared ones made them global pseudos (60 diffs). State 5 reads the layout position through a pointer pinned to $5 (was 2 more), and gives the dot product a fresh copy of &fwd pinned to $4 through an empty asm (was 25). Remaining, all in state 5: &ZUnitVector for rotate goes to a2 instead of a0, the quaternion to a0 instead of a1 (pins on rotate's arguments are lost in the inline's parameter copies, and reordering its asm operands changes nothing), and the dot product's a0 comes from s0 instead of a fresh addiu a0,sp,0x10 (the $4 copy alone gives the addiu, 8 diffs, but not together with the $5 pin). */
+/* State 5 tests the distance to the layout position and the direction relative to
+   the rotated Z axis. State 7 tests speed and distance, and state 9 waits for the group. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -15,6 +16,8 @@ extern char *GetLayoutClass(int);
 
 static inline void rotate(void *v, void *in, void *q)
 {
+    register void *axis asm("$4") = in;
+    register void *quat asm("$5") = q;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -45,7 +48,7 @@ static inline void rotate(void *v, void *in, void *q)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(v), "r"(in), "r"(q) : "memory");
+                         : : "r"(v), "r"(axis), "r"(quat) : "memory");
 }
 
 
@@ -128,7 +131,7 @@ static inline float vlen(void *v)
     return d;
 }
 
-#ifdef NONMATCHING
+
 static void func_000450B8(char *o)
 {
 
@@ -160,10 +163,11 @@ static void func_000450B8(char *o)
             fp = &fwd;
             lc = GetLayoutClass(I(o, 8));
             {
-                register s128 *pp asm("$5") = *(s128 **)(lc + 0x134);
+                s128 *pp = *(s128 **)(lc + 0x134);
                 pos.q = *pp;
                 rotate(fp, &ZUnitVector, *(void **)(lc + 0x13C));
             }
+            __asm__ __volatile__("" : "+r"(fp));
             dir.q = *(s128 *)(o + 0x190);
             normalize(&dir);
             {
@@ -229,4 +233,3 @@ static void func_000450B8(char *o)
         break;
     }
 }
-#endif
