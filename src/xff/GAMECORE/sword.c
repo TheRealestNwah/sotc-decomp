@@ -1343,14 +1343,14 @@ extern int _omakeSelectFlagChk(int flag);
 extern void SetLayoutObjAccessSwitch(GameObj *obj, int on);
 
 #ifdef NONMATCHING
-/* Parked: 290 words vs the original 288. The rotation addresses (rotX/rotZ)
+/* Parked: 196 diffs (248 before obj was pinned to $6); 290 words vs the original 288. The rotation addresses (rotX/rotZ)
    get callee-saved registers instead of the D_0017B150/D_0017B154 high parts
    and `origin`. See issue #51. */
 /* The sword's script thread: each frame, places the sword's lights and runs
    the beam update for the current target. */
 void nico_swordstart(void)
 {
-    GameObj *obj = isysGetThisSubThread();
+    register GameObj * obj asm("$6") = isysGetThisSubThread();
     SwordLayout *layout = GetLayoutClass(obj);
     sceVu0FVECTOR pos;
     sceVu0FVECTOR dir;
