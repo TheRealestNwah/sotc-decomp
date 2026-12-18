@@ -1,25 +1,8 @@
+/* The MANAGER motion ik base Source group (update_node_by_rotXYZ_motion_ik_base .. convert_from_rotXYZ_to_quater_direct_motion_ik_base). */
+
+#include "manager/motion_ik_base.h"
+
 extern void *DldSysUndefSymbol;
-typedef struct {
-    char pad[0x20];
-    float q[4];
-    char pad2[0x10];
-} MotNode;
-typedef struct {
-    int pad[2];
-    MotNode *nodes;
-} MotBase;
-typedef struct {
-    int pad;
-    float (*quats)[4];
-    int pad2[2];
-    MotBase *base;
-    int index;
-    unsigned int *ref;
-} MotWork;
-typedef struct {
-    int pad[3];
-    int size;
-} ResInfo;
 static inline char *resourceModule(unsigned int *reference)
 {
     unsigned int offset = *reference & 0x3FFFF;
@@ -63,18 +46,6 @@ inline void update_node_by_quater_motion_ik_base(MotWork **pw, float *q)
         quatMul(w->quats[idx], w->quats[idx], q);
     }
 }
-typedef union { float f[4]; int q __attribute__((mode(TI))); } Vec4;
-typedef struct { Vec4 vectors[2]; Vec4 rotation; Vec4 last; } NodeGeometry;
-typedef struct { int unknown0, unknown4; NodeGeometry *nodes; } GeometryTable;
-typedef struct {
-    int unknown0;
-    Vec4 *quaternions;
-    int unknown8, unknownC;
-    GeometryTable *geometry;
-    int node;
-    unsigned int *resource;
-} MotionIkWork;
-typedef struct { MotionIkWork *work; } MotionIkBase;
 extern Vec4 IdentityQuaternion;
 extern void DivQuaternion(Vec4 *, Vec4 *, Vec4 *);
 static inline char *dldResolve(unsigned int *h)
@@ -97,11 +68,6 @@ extern void GetEulerYXZFromQuaternion(void *, void *);
 extern void GetEulerZXYFromQuaternion(void *, void *);
 extern void GetQuaternionByEulerYXZ(float *, float, float, float);
 extern void GetQuaternionByEulerZXY(float *, float, float, float);
-
-void convert_from_quater_to_rotXYZ_motion_ik_base(void *a, void *b, char **c);
-void convert_from_quater_to_rotXYZ_direct_motion_ik_base(void *rot, void *q, int mode);
-void convert_from_rotXYZ_to_quater_motion_ik_base(void *a, void *b, char **c);
-void convert_from_rotXYZ_to_quater_direct_motion_ik_base(float *q, float *r, int order);
 
 void update_node_by_rotXYZ_motion_ik_base(MotWork **pw, void *rot)
 {
