@@ -1,4 +1,3 @@
-#ifdef NONMATCHING
 
 typedef int s128 __attribute__((mode(TI)));
 typedef union 
@@ -126,7 +125,8 @@ inline static unsigned int *dldElem(unsigned int *h)
   return 0;
 }
 
-static int func_00068328(void *obj, void *unused, Vec4 *rot)
+#ifdef NONMATCHING
+static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
 {
   Vec4 v;
   unsigned int *new_var;
@@ -229,4 +229,119 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot)
   }
   return 1;
 }
+#else
+extern int func_00068328(void *, void *, Vec4 *, float);
 #endif
+
+typedef struct {
+    s128 q0;
+    s128 q10;
+    s128 q20;
+    s128 q30;
+    s128 q40;
+    char pad50[0x30];
+    int x80;
+    int pad84[3];
+} SlideResult;
+
+extern s128 ZeroPoint;
+extern s128 ZeroVector;
+extern char *GetCharacterClass(void *);
+extern void charrootdyn_updateCharacterClassParentGeometry(char *, s128 *, char *);
+extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
+extern void charrootdyn_getCollisionDB(void *, void *, void *, void *, void *, int, float);
+extern void charrootdyn_getInterpVector(void *, void *, void *, float);
+extern int charrootdyn_slidecollision(void *, void *, void *, void *, void *, int, int, float, float);
+extern void charrootdyn_setkeepcolhitstatus(char *, void *, void *, void *, void *, float);
+extern char *GetLayoutClass(int);
+extern void ForceUnparentLayoutObj(void *);
+extern void charrootdyn_getLocalOffsetFromParentGP(void *, void *, void *, void *);
+extern int charrootdyn_checkIYplane4D(void *, char *, float, float);
+extern void charrootdyn_setHColFindStatus(char *, void *, float);
+extern void charrootdyn_getWaterStatus(char *, void *, void *, void *, void *, float);
+extern void charrootdyn_getvelocity(void *, void *, void *, float);
+
+inline static void scaleXYZW(void *out, void *a, float s)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "qmtc2.ni %2, vf6\n"
+                         "vmulx.xyzw vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(s) : "memory");
+}
+
+void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
+{
+    struct {
+        Vec4 iv;
+        s128 v;
+        Vec4 a;
+        Vec4 b;
+        SlideResult r;
+        Vec4 off;
+    } L;
+    char *c;
+    char *geom;
+    char *db;
+    s128 *pos;
+    char *finder;
+    s128 *quat;
+    float radius;
+    int parent;
+    s128 *prev;
+    int off6d0;
+
+    c = GetCharacterClass(id);
+    geom = c + 0x6D0;
+    db = c + 0xE20;
+    pos = *(s128 **)(c + 0x134);
+    finder = c + 0x4C0;
+    quat = *(s128 **)(c + 0x13C);
+    radius = *(float *)(c + 0xE34);
+    parent = *(int *)(c + 0x1C0);
+    prev = *(s128 **)(c + 0x138);
+    if (*(int *)(c + 0x124) != 0) {
+        charrootdyn_updateCharacterClassParentGeometry(c, &ZeroPoint, geom);
+        {
+            /* $v1, as in the Original. */
+            register s128 tv __asm__("$3") = *vel;
+            L.v = tv;
+        }
+        *(int *)&L.v = 0;
+        charrootdyn_getInterpVector(&L.iv, &L.v, geom, t);
+        charrootdyn_getRegularColFinderPosition(finder, c, quat, pos);
+        charrootdyn_getCollisionDB(db, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, id, finder, c + 0x4D0, parent, radius);
+        L.b.q = ZeroVector;
+        L.b.f[0] = *yaw;
+        *(s128 *)(c + 0x6F0) = L.b.q;
+        rotatePoint(&L.a, c + 0x6F0, quat);
+        scaleXYZW(&L.a, &L.a, s);
+        addXYZ(pos, pos, &L.a);
+        if (func_00068328(id, yaw, &L.iv, s) == 0)
+            *(char *)(c + 0x35F) = 1;
+        rotatePoint(&L.off, c + 0xE00, quat);
+        addXYZ(&L.a, prev, &L.off);
+        addXYZ(&L.b, pos, &L.off);
+        if (charrootdyn_slidecollision(&L.r, &L.a, &L.b, &ZeroVector, db, 0, parent, *(float *)(c + 0xE0C), 0.01f) != 0) {
+            charrootdyn_setkeepcolhitstatus(c, &L.r.q20, &L.r, &L.r.q30, &L.r.q40, *(float *)(c + 0x3E4));
+            subXYZ(prev, &L.r.q10, &L.off);
+            subXYZ(pos, &L.r, &L.off);
+            if (*(int *)(*(char **)(GetLayoutClass(*(int *)GetGeometryPointerCollisionDB(c + 0xC0)) + 0x174) + 0x20) < L.r.x80) {
+                ForceUnparentLayoutObj(id);
+                goto unparent;
+            }
+        }
+        /* Through a variable, so gcc keeps the %hi of ZeroVector in a saved register like the Original. */
+        off6d0 = 0x6D0;
+        charrootdyn_getLocalOffsetFromParentGP(c + off6d0, *(void **)(c + 0x13C), *(void **)(c + 0x134), c + 0xC0);
+    } else {
+    unparent:
+        *(char *)(c + 0x35F) = 1;
+        *(char *)(c + 0x531) = 1;
+    }
+    if (charrootdyn_checkIYplane4D(&L.r, c, 0.0f, 0.0f) != 0)
+        charrootdyn_setHColFindStatus(c, &L.r, 0.0f);
+    if (*(char *)(*(char **)(c + 0x1C0) + 0x6B) & 1)
+        charrootdyn_getWaterStatus(c, &L.r, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, db, pos, -*(float *)(c + 0x3DC));
+    charrootdyn_getvelocity(c + 0x30, pos, prev, dt);
+}
