@@ -1,3 +1,7 @@
+/* The KERNEL IOP heap and semaphores Source group (iosAllocIopHeap .. iosSignalIopSema). */
+
+#include "kernel/iosiop.h"
+
 extern char rootPtn[];
 extern int B_000C3950;
 
@@ -18,9 +22,6 @@ extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
 extern void WaitSema(int);
 extern void SignalSema(int);
-
-void iosWaitIopSema(void);
-void iosSignalIopSema(void);
 
 int iosAllocIopHeap(int arg0)
 {
