@@ -37,7 +37,6 @@ static inline char *dldData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 7 diffs (29 before) with per-file -fno-strict-aliasing, same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. The scheduler emits independent stores roughly in reverse source order, so the constant block is written 15C/160/164, 170, 174, 178, 16C (found by a 120-order sweep), the 0x270 copy comes before the 0x26C store, and the two float reads go into locals ahead of the float stores. Remaining, all in the float block at 0x120..0x138: the Original loads RO_001801CC into $f2 and builds 1.0 last in $f1, stores 24C, 264, 260; here 1.0 is built first in $f2. Order sweeps of the reads and stores (plain, locals, chained) do not move it. */
 void nico_SmallNamazuStart(void)
 {
     register int thr asm("$16") = isysGetThisSubThread();
@@ -76,12 +75,19 @@ void nico_SmallNamazuStart(void)
     *(int *)(o + 0x23C) = 0;
     *(int *)(o + 0x184) = 0;
     {
-        float fr = RO_001801CC;
-        float fb = *(float *)(*(char **)(o + 0x64) + 0xB0);
-        *(float *)(o + 0x180) = fb;
-        *(float *)(o + 0x264) = 1.0f;
-        *(float *)(o + 0x260) = 1.0f;
-        *(float *)(o + 0x24C) = fr;
+        /* Load both values before building 1.0f and keep them live through the first store. */
+        register float defaultValue asm("$f2") = RO_001801CC;
+        register float initValue asm("$f0");
+        register float one asm("$f1");
+        asm("" : "+f"(defaultValue) : : "$f0", "$f1");
+        initValue = *(float *)(*(char **)(o + 0x64) + 0xB0);
+        asm("" : "+f"(initValue) : : "$f1");
+        one = 1.0f;
+        asm("" : "+f"(defaultValue) : "f"(one), "f"(initValue));
+        *(float *)(o + 0x180) = initValue;
+        *(float *)(o + 0x260) = one;
+        *(float *)(o + 0x264) = one;
+        *(float *)(o + 0x24C) = defaultValue;
     }
     *(int *)(o + 0x304) = 1;
     *(int *)(o + 0x188) = 0;
@@ -152,4 +158,3 @@ void nico_SmallNamazuStart(void)
         *(float *)(o + 0x18) = *(float *)(v + 4);
     isysJumpSubThread(func_000BB520, (int)o);
 }
-#endif
