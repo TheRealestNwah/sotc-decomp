@@ -1,42 +1,7 @@
 /* Camera regions: layout regions that switch the camera when the player is
  * inside them, with their metadata getters and debug display. */
 
-typedef int s128 __attribute__((mode(TI)));
-typedef struct {
-    float v[4];
-} __attribute__((aligned(16))) Vec4;
-
-typedef union {
-    s128 q;
-    struct {
-        float x, y, z, w;
-    } f;
-} QVec;
-
-typedef struct {
-    char pad[0x90];
-    QVec scale;
-} LayoutClass;
-
-typedef struct {
-    int unk0;
-    int objectId;
-    int parentKind; /* 1 or 2: the parent object is a boss */
-    int kind;       /* 10000 always clear, 10001 clear once the parent is behind the camera */
-    int priority;
-    float hitOffset;
-    float changeGraceTime;
-} CameraRegionMetadata;
-
-typedef struct {
-    int type;
-    int shape;
-    long unk8;
-    void *object;
-    CameraRegionMetadata *metadata;
-    char pad18[8];
-    Vec4 region;
-} CameraRegion;
+#include "manager/camera_region.h"
 
 static inline void vecAddXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
 {
@@ -102,8 +67,6 @@ extern void DEBUG_disp_region_object(int, void *, Vec4 *, Vec4 *, void *, float,
 extern void glDrawNull(float, void *, Vec4 *, void *);
 extern void glDrawLineArrow(void *, Vec4 *, Vec4 *, void *, float, float);
 
-int is_parent_obj_boss_camera_region(CameraRegion *region);
-int is_have_region_camera_region(CameraRegion *region);
 static void func_000E86C8(CameraRegion *p, int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata);
 
 int get_view_matrix(int arg0)
