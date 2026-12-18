@@ -1,11 +1,11 @@
+/* The GAMECORE Canossa wall script Source group (SCRCanossaWallBreakEnd .. SCRCanossaWallDelete). */
+
+#include "gamecore/canossa_wall.h"
+
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern char gcGlobalVar[];
 extern void *SCRGetFirstObj(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
-typedef struct {
-    char pad0[8];
-    int id;
-} GameObject;
 extern GameObject *GameObject_CANOSSA_WALL11;
 extern GameObject *GameObject_CANOSSA_WALL16;
 extern GameObject *GameObject_CANOSSA_WALL17;
