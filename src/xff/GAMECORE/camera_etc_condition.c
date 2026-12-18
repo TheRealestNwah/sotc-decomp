@@ -2,36 +2,7 @@
  * hits, horse ground contact, boss riding, water) for the game camera, and
  * answers the camera's condition queries from them. */
 
-typedef int s128 __attribute__((mode(TI)));
-
-typedef union {
-    s128 q;
-    float f[4];
-} VecQ;
-
-typedef struct {
-    int inWater;
-    int hit;
-    int pad8;
-    int ground;
-    int boss;
-    int pad14[3];
-    s128 pos;
-    int f30;
-    float time;
-} EtcCond;
-
-typedef struct {
-    int a;
-    int b;
-    int c;
-    int d;
-    int e;
-} CameraEtcFlags;
-
-typedef struct {
-    char pad[0x50];
-} __attribute__((aligned(16))) WaterHit;
+#include "gamecore/camera_etc_condition.h"
 
 extern s128 ZeroPoint;
 extern int opflowAdvertiseDemoStat;
