@@ -1,5 +1,4 @@
-/* Parked: 2 diffs (was 5). g is pinned to $a0 for the slope call, which puts daddu a0 in the 0x124 branch delay slot as in the Original; an empty asm before zv = ZeroVector keeps zv from being set before the 0x124 test, and zv is pinned to $21. Remaining: with the pin gcc writes lui $s5 where the Original has lui $v0; addiu $s5,$v0 (unpinned, zv lands in $s3: 10 diffs). */
-#ifdef NONMATCHING
+/* charrootdyn_addSlideElement: g is pinned to $a0 for the slope call (puts daddu a0 in the 0x124 branch delay slot); the out/pos copies taken before the third zero() give zv, out and pos the Original's saved registers ($s5, $s4, $s3). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -54,8 +53,10 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     float t;
     float len2;
     float *plane;
+    float *nv;
+    float *no;
     char *g = obj + 0xC0;
-    register float *zv __asm__("$21");
+    float *zv;
 
     *(s128 *)vel = *(s128 *)src;
     obj[0x10A1] = 0;
@@ -68,6 +69,8 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
         plane = GetGeometryPointerSurfacePlane(g);
         zero(&buf[2].q);
         zero(&buf[1].q);
+        no = out;
+        nv = pos;
         zero(&buf[0].q);
         if (obj[0xC96] != 0) {
             buf[2].q = *(s128 *)zv;
@@ -79,7 +82,7 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
             obj[0x10A1] = 1;
         }
         scaleTo(buf[3].f, vel, dt);
-        addXYZ(out, pos, buf[3].f);
+        addXYZ(no, nv, buf[3].f);
         addXYZ(vel, vel, buf[0].f);
     }
     f1 = slope > 90.0f ? 90.0f : slope;
@@ -98,4 +101,3 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     *(s128 *)vel = *(s128 *)ZeroVector;
     return 0;
 }
-#endif
