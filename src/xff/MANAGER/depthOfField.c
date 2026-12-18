@@ -1,4 +1,4 @@
-/* Parked: 24 of 810 words differ with -fno-strict-aliasing (set for this file
+/* Parked: 8 of 810 words differ (24 before the 2nd and 3rd copies used dofCopy98) with -fno-strict-aliasing (set for this file
  * in config/ee_cflags.json), same length and frame (0x180). The
  * depth-of-field post pass: it downsamples the frame buffer through three
  * scratch surfaces, then blends it back D_001303C8 times. Each pass's Z is
@@ -7,8 +7,7 @@
  * surface table is built in a block and copied out, and every inline copy
  * keeps its rect/uv slots until the enclosing if closes. The first copy back
  * up the chain takes the source offset y first (dofCopyYX), as in
- * bossDeathEffectEnd. Remaining: the x/y registers of the 2nd and 3rd copies
- * (set by the schedule inside each if), the FBOfs load order of the 4th, and
+ * bossDeathEffectEnd. Remaining: the FBOfs load order of the 4th copy and
  * the store order of the final uv literal. */
 #include "manager/bg_end.h"
 
@@ -84,6 +83,33 @@ static inline void dofCopyYX(BgSurface *dst, BgSurface *src, int oy, int ox, int
                  | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
+/* dofCopy with ox/oy held in $t1/$t0 through an empty "+r" asm: gcc otherwise
+ * picks the registers the other way round from the Original for these calls. */
+static inline void dofCopy98(BgSurface *dst, BgSurface *src, int ox0, int oy0, int *rgba)
+{
+    BgVec uv;
+    BgVec rect;
+    register int ox asm("$9") = ox0;
+    register int oy asm("$8") = oy0;
+    __asm__("" : "+r"(ox), "+r"(oy));
+
+    rect.v[0] = ox;
+    rect.v[1] = oy;
+    rect.v[2] = src->width << 4;
+    rect.v[3] = src->height << 4;
+    uv = rect;
+    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
+    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned long)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
+                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
+                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+}
+
+
 
 void depthOfField(void)
 {
@@ -154,9 +180,9 @@ void depthOfField(void)
         gsReg(8, 5);
         dofCopy(&t.s[1], &t.s[0], FBOfs[0], FBOfs[1], D_001303D0);
         if (D_001303C4 > 0) {
-            dofCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
+            dofCopy98(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
             if (D_001303C4 >= 2) {
-                dofCopy(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
+                dofCopy98(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
                 dofCopyYX(&t.s[2], &t.s[3], FBOfs[3], FBOfs[2], D_001303D0);
             }
             dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], D_001303D0);
