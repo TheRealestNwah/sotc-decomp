@@ -1,11 +1,12 @@
+/* The KERNEL Sg2 external stream ADPCM slot Source group (Sg2ExStAdpcmQuit .. Sg2ExStAdpcmSlotFree). */
+
+#include "kernel/sg2exstadpcm_slot.h"
+
 extern int B_000C5B40[];
 extern void Sg2StAdpcmQuit();
 extern int Sg2SlotFreeSearchTerm(int);
 extern void Sg2SlotBlock(int, int);
 extern void Sg2SlotFree(int);
-
-int Sg2ExStAdpcmSlotReserv(int core, int count);
-int Sg2ExStAdpcmSlotFree(void);
 
 void Sg2ExStAdpcmQuit(void)
 {
