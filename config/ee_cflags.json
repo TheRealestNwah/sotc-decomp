@@ -79,6 +79,7 @@
   "src/xff/GAMECORE/nico_SmallKiteAdvertiseStart.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_SmallNamazuStart.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_beard.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_calcTailGenealogicalNodeNext.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeDownHead.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeHead.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_createPlayerParachute.c": ["-fno-strict-aliasing"],
