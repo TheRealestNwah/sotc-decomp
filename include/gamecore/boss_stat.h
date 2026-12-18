@@ -23,6 +23,7 @@ typedef struct {
     float a, b, c;
 } Vec3;
 
+/* bossStatSekibanJumpSetHorsePos's vector. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(8))) Vector;

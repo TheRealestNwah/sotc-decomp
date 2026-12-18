@@ -5,6 +5,7 @@ typedef struct {
     int v[10];
 } OptionBlock;
 
+/* Snapshot of the options being edited; unk0 holds the seven settings, unk44 the five control settings. */
 typedef struct {
     int unk0[7];
     OptionBlock block;
@@ -75,6 +76,7 @@ typedef struct {
     int cur;
 } MenuInfo;
 
+/* Button-config rows in display order, as pointers into the saved key options. */
 typedef struct {
     int *p[10];
 } Keys;

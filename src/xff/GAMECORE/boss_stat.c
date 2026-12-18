@@ -5,8 +5,6 @@
 
 #include "gamecore/boss_stat.h"
 
-/* bossStatSekibanJumpSetHorsePos's vector. */
-
 extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
 extern int SH_GameObjectStatusDEFAULT[];

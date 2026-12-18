@@ -5,9 +5,6 @@
 
 #include "gamecore/minotaur_c_script.h"
 
-/* SCRFuncMinoCSetTemporaryTarget's vectors. */
-/* T_0006CF58's vectors. */
-
 extern GcGlobal gcGlobalVar;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);

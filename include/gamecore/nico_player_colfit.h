@@ -5,8 +5,11 @@ typedef int s128 __attribute__((mode(TI)));
 
 typedef union { s128 q; float f[4]; } Vec4;
 
+/* nico_player_edgecolfit_Shoulder's vectors: a 16-byte aligned struct. */
 typedef struct { float x, y, z, w; } Vec4f __attribute__((aligned(16)));
 
+/* func_00092958's vectors: 8-byte alignment changes how its struct copies are scheduled, so the
+ * type stays separate (every local is aligned(16) explicitly). */
 typedef struct { float x, y, z, w; } Vec4d __attribute__((aligned(8)));
 
 typedef struct { Vec4f v; char pad[0x30]; Vec4f pos; char pad2[0x50]; } ColResult;

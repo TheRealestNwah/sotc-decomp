@@ -4,10 +4,6 @@
 
 #include "gamecore/nico_player_colfit.h"
 
-/* nico_player_edgecolfit_Shoulder's vectors: a 16-byte aligned struct. */
-/* func_00092958's vectors: 8-byte alignment changes how its struct copies are scheduled, so the
- * type stays separate (every local is aligned(16) explicitly). */
-
 extern char B_0018B7B0[], B_0018B7C0[], B_0018B7D0[], B_0018B7E0[], B_0018B7F0[];
 extern float B_0018B800;
 extern int B_0018B804;

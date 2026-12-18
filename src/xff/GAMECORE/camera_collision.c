@@ -7,8 +7,6 @@
 
 #include "gamecore/camera_collision.h"
 
-/* 0x48 bytes: the constructor sets the slide-move ratio pair at +0x40/+0x44. */
-
 #define ADD_OBJ(d, o) ((d)->obj[(d)->n] = (int)(o), (d)->n++)
 
 extern void ConstructorCollisionDynamics(void *);

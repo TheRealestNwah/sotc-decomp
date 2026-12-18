@@ -7,6 +7,7 @@ typedef union { s128 q; float f[4]; } Vec4;
 
 typedef struct { Vec4 pos; Vec4 n; Vec4 c; } Dyn;
 
+/* 0x48 bytes: the constructor sets the slide-move ratio pair at +0x40/+0x44. */
 typedef struct { int result; int pad; int leave; int warp; Dyn col; float slide_a, slide_b; } Res;
 
 typedef float Vector[4] __attribute__((aligned(16)));
