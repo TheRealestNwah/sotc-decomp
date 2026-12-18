@@ -92,3 +92,14 @@ def test_permuter_copy_carries_the_option_through_ee_cc(tmp_path, monkeypatch):
     argv = ["base.c", "base.o", f"--flag={ee_asm.FILL_DELAY_SLOTS}"]
     assert ee_cc.main(argv) == 0
     assert calls[0][3] == ["-O2", "-G0", ee_asm.FILL_DELAY_SLOTS]
+
+
+def test_fill_delay_slots_keeps_expanded_indexed_loads_out_of_delay_slots(tmp_path):
+    asm = tmp_path / "x.s"
+    asm.write_text("\tlw\t$2,B_000DE3B8($3)\n\tj\t$31\n", encoding="latin-1")
+    ee_asm.prepare_asm(asm, 0, True)
+    assert asm.read_text(encoding="latin-1") == (
+        "\tlui\t$2,%hi(B_000DE3B8)\n\taddu\t$2,$2,$3\n\tlw\t$2,%lo(B_000DE3B8)($2)\n"
+        + BARRIER
+        + "\tj\t$31\n"
+    )
