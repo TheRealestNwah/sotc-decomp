@@ -1,3 +1,7 @@
+/* The KERNEL Sg2 external stream ADPCM open Source group (Sg2ExStAdpcmWorkClear .. Sg2ExStAdpcmOpen). */
+
+#include "kernel/sg2exstadpcm_open.h"
+
 extern void *memset(void *, int, unsigned int);
 
 void Sg2ExStAdpcmWorkClear(int *p, int a)
@@ -12,13 +16,6 @@ extern int B_000C5B40[];
 extern int Sg2StAdpcmOpen(char *);
 extern void Sg2SlotSetReverbOnBit(int, int);
 extern void Sg2SlotSetReverbOffBit(int, int);
-
-typedef struct {
-    int magic;
-    int info;
-    char pad8[0x50];
-    int rev[1];
-} ExStRevHdr;
 
 static int func_000200F0(char *st)
 {
@@ -82,7 +79,6 @@ static int func_000200F0(char *st)
     return 0;
 }
 
-
 int Sg2ExStAdpcmOpenFake(char *st)
 {
     int *magic = (int *)(st + 0x28);
@@ -101,35 +97,6 @@ int Sg2ExStAdpcmOpenFake(char *st)
         return -2;
     return 0;
 }
-
-typedef struct {
-    int w[0x1E];
-} ExStHdr;
-
-typedef struct {
-    int a;
-    int b;
-} ExStVol;
-
-typedef struct {
-    char pad0[0x28];
-    ExStHdr hdr;
-    char padA0[0x230 - 0xA0];
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    char pad248[4];
-    ExStVol vol[8];
-    char pad28C[0x2CC - 0x28C];
-    int unk2CC;
-    char pad2D0[8];
-    int unk2D8;
-    int unk2DC;
-} ExSt;
-
 
 int Sg2ExStAdpcmOpen(ExSt *st, ExStHdr *hdr, int a2, int a3, int a4, int a5)
 {
