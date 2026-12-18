@@ -1,4 +1,4 @@
-/* Parked: 52 words off (58 before the sweep's empty asm). Updates the camera target offset. Resets it when the camera is in reset/
+/* Parked: 50 words off (58 before the sweep's empty asm). Updates the camera target offset. Resets it when the camera is in reset/
    movie/cutout, builds the camera rotation about cam+0xC0 by the roll at +0x1C0, derives a forward
    vector (YUnitVector x up, normalised) and a side vector (up x forward), rotates both, then eases
    the offset at ctl+0x80 with func_000DDAC0/DDD40/E19E0 using a distance ratio. Only `up` goes
@@ -78,6 +78,7 @@ void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
     iosApplyRotMatrix(&outA, matrix, &fwd);
     cross(&side, up, &fwd);
     iosApplyRotMatrix(&outB, matrix, &side);
+    __asm__ volatile("");
     func_000DDAC0(dyn, ctl, cam, a2);
     ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn[1].f[1]);
     ((Vec4 *)(ctl + 0x80))->q = ZeroVector.q;

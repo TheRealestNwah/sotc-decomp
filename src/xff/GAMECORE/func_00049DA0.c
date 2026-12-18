@@ -1,4 +1,4 @@
-/* Parked: 54 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
+/* Parked: 53 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -32,6 +32,7 @@ int func_00049DA0(char *o, float *p, int n)
         n = 1;
         f = *(float *)(o + 0x9C);
         step = *(float *)(o + 0x344) / *(float *)(o + 0x7C);
+        __asm__ volatile("");
         lim = f - (float)(int)f;
         f += step;
         *(float *)(o + 0x9C) = f;
