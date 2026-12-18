@@ -1,6 +1,8 @@
+/* The GAMECORE Poseidon script Source group (SCRGetPlayerTiredParam .. SCRFuncPoseidonModifyGP2AttainPos). */
+
+#include "gamecore/poseidon_script.h"
+
 extern void *GetCharacterClass(void *);
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void *memset(void *, int, unsigned int);
 extern char *SkelFocusDef_BOSS_OPT_ATTACK;
@@ -73,9 +75,6 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-typedef float Vec4_SCRFuncPoseidonParallelTrans[4] __attribute__((aligned(16)));
-typedef unsigned int u_long128 __attribute__((mode(TI)));
-typedef union { u_long128 q; Vec4_SCRFuncPoseidonParallelTrans f; } VecQ;
 extern char *getSCRDataCtrlWork(void *);
 extern float *getGoalPointDataByAreaIdx(char *, int, int);
 extern int ClipCollisionDirect(void *, void *, void *, void *);
@@ -171,11 +170,6 @@ static inline void vecAdd(float *out, float *a, float *b)
 "
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
-typedef float Vec4_func_00094340[4] __attribute__((aligned(16)));
-typedef union {
-    u_long128 q;
-    Vec4_func_00094340 f;
-} VecQ_func_00094340;
 extern void SCRGetCharNodePos(float *, void *, int);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
 extern void SCRSetupMissile1(void *, float *, float *, int);
