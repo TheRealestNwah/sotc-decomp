@@ -28,7 +28,9 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 4 diffs (was 30), same size (368 words). The rock template is the resolved ref, its +4 reference is the object definition passed to loadObj, the rock count lives in the AI work, the hit offsets use pos[0]/pos[2], and the loaded object is passed to isysAddGroupWithLinkParam. Type-based aliasing decides the store order: centre is copied as ints (I4P) so the count load stays behind it, the p70/p80 copies and the req[6] float store go through the U4 union so they stay in source order, pos and hit are both stored in each branch, and one = 1.0f is set inside the hit block (loop.c hoists it after the entry test). n % 4 goes through its own variable q (fixes the v0/v1 swap; permuter). Remaining: in both branches and the retry block the two sq of the same register come out hit (0x40) before pos (0x50); statement order, chained and temp forms (sweep) don't change it. */
+/* Type-based aliasing decides the store order: centre is copied as ints (I4P) so the count load stays
+   behind it, the p70/p80 copies and the req[6] float store go through the U4 union so they stay in
+   source order, and hit is stored before pos (pos copies hit) in both branches and the retry block. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(8))) V4P;
@@ -70,12 +72,12 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
         if (def) {
             if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(work + 0x4078)), 0x1E00000, 0x200000)) {
                 off = base + 1;
-                *(s128 *)pos = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
-                *(s128 *)hit = *(s128 *)pos;
+                *(s128 *)hit = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
+                *(s128 *)pos = *(s128 *)hit;
             } else {
                 off = base + 5;
-                *(s128 *)pos = *(s128 *)&centre;
-                *(s128 *)hit = *(s128 *)pos;
+                *(s128 *)hit = *(s128 *)&centre;
+                *(s128 *)pos = *(s128 *)hit;
             }
             while ((n = *(int *)(ai + 0x41C8)) < limit) {
                 base_f = (float)n * 3.5f;
@@ -146,8 +148,8 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                         isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
                     }
                 } else {
-                    *(s128 *)pos = *(s128 *)&centre;
                     *(s128 *)hit = *(s128 *)&centre;
+                    *(s128 *)pos = *(s128 *)hit;
                     if (++tries >= 11)
                         break;
                 }
@@ -155,4 +157,3 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
         }
     }
 }
-#endif
