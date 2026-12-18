@@ -1,8 +1,11 @@
-/* Parked attempt: 4 words differ. The original schedules "move s0,v0" (the
-   thread id) into the delay slot of the jal to LoaderSysExecuteRecoveryFirstProcess
-   and the loop counter clear into ChangeThreadPriority's slot; gcc 2.96 moves the
-   id copy above the $gp reload instead. The volatile "la $gp, _gp" form gives 17
-   diffs; id copies, register pins and loop forms don't change the order. */
+/* Parked attempt: 5 words differ (7 with the current tools before this). The
+   thread id comes back in a variable pinned to $2 and goes through the
+   "la $gp, _gp" asm as a "+r" operand, so its copy to s0 lands in the delay
+   slot of LoaderSysExecuteRecoveryFirstProcess like the Original. Remaining:
+   the loop counter clear (s1 = 0) is scheduled before that call instead of
+   into ChangeThreadPriority's slot. Setting i before or after
+   ChangeThreadPriority, a do/while loop, or i in the priority argument don't
+   move it; an asm on i gives 79. The volatile "la" form gives 17. */
 #ifdef NONMATCHING
 struct RecoverReg { int lo; int hi; };
 extern int GetThreadId(void);
@@ -32,8 +35,11 @@ void func_001021E0(unsigned int stat, unsigned int cause, unsigned int epc, unsi
     int id;
     int i;
 
-    id = GetThreadId();
-    __asm__("la %0, _gp" : "=r"(gp));
+    {
+        register int r asm("$2") = GetThreadId();
+        __asm__("la %0, _gp" : "=r"(gp), "+r"(r));
+        id = r;
+    }
     LoaderSysExecuteRecoveryFirstProcess();
     ChangeThreadPriority(id, 0x7F);
     EIntr();
