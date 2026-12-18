@@ -1,23 +1,6 @@
-typedef struct {
-    int status;
-    int a;
-    int mod;
-    char pad0C[0x24 - 0xC];
-    int x24;
-    int x28;
-    int x2C;
-    char pad30[8];
-    double d38;
-    double d40;
-    double d48;
-    double d50;
-    double d58;
-    unsigned char *p60;
-    unsigned char *p64;
-    unsigned char cmd;
-    char pad69[0x78 - 0x69];
-    double d78;
-} Smfp;
+/* The KERNEL Sg2 SMF player tick Source group (Sg2SmfpTickProc .. Sg2SmfpInit). */
+
+#include "kernel/sg2smfp_tick.h"
 
 extern Smfp B_000E0DC0[];
 extern unsigned char B_000E11C0;
@@ -86,7 +69,6 @@ void Sg2SmfpTickProc(void)
     if (enabled)
         EIntr();
 }
-
 
 extern int B_000E11C4, B_000E11C8;
 extern void *memset(void *p, int c, unsigned int n);
