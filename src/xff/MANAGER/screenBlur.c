@@ -1,4 +1,4 @@
-/* Parked: 21 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 or-order, the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
+/* Parked: 18 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first and v[0][0] stored last. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 or-order, the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
 #ifdef NONMATCHING
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
 typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
@@ -136,7 +136,6 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             v[2][3] = 1.0f;
             v[3][2] = 0.0f;
             v[3][3] = 1.0f;
-            v[0][0] = x0;
             v[0][1] = y0;
             v[1][1] = y0;
             v[1][0] = x1;
@@ -144,6 +143,7 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             v[2][1] = y1;
             v[3][0] = x1;
             v[3][1] = y1;
+            v[0][0] = x0;
             }
             ox = (float)(dx * n / count);
             oy = (float)(dy * n / count);
