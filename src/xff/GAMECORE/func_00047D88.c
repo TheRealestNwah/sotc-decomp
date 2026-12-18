@@ -1,5 +1,4 @@
-/* Parked: 2 diffs with -fno-strict-aliasing (10 before), same size (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. The changed-cursor block comes first (cur != old), w+0x50 and the gcGlobalVar address are hoisted into locals before the scan loop, the cursor is re-read after the increment and pinned to a1, and 20.0f is one local shared by the divide and the last argument. The scan loop has its own qa2/lim2 (shared locals made them global pseudos and swapped the float registers), its distance asm is an inline vdist(w + 0x50, p60) with w+0x60 in a local, so only w+0x50 gets the loop copy. The path point is read offset first, (cur << 4) + path, with cur unpinned (10 to 5). The pointer the scan asm reads is an explicit copy qc of q50 made between gv and p60, kept distinct by an empty asm with a "+r" operand and passed to func_00047278, so q50 no longer prefers $a3 (5 to 2). Remaining: that copy is scheduled before the gcGlobalVar addiu instead of after it (24 statement orders and gv as an extra asm operand all give 2). */
-#ifdef NONMATCHING
+/* Matched with -fno-strict-aliasing (158 words; Original continues into the split tail func_00047FD0, a tail call to func_000479F0). Animal path-follow step: updates velocity, compares the squared distances (VU0 sum of squares; vrsqrt .word, Q read by cfc2.ni) against a speed limit, advances the cursor at +0x340, and when it changes scans the path (+0x70) for the next point whose scaled distance fits, then picks a random duration and calls func_000479F0. The changed-cursor block comes first (cur != old), w+0x50 and the gcGlobalVar address are hoisted into locals before the scan loop, the cursor is re-read after the increment and pinned to a1, and 20.0f is one local shared by the divide and the last argument. The scan loop has its own qa2/lim2 (shared locals made them global pseudos and swapped the float registers), its distance asm is an inline vdist(w + 0x50, p60) with w+0x60 in a local, so only w+0x50 gets the loop copy. The path point is read offset first, (cur << 4) + path, with cur unpinned (10 to 5). The pointer the scan asm reads is an explicit copy qc of q50 made between gv and p60, kept distinct by an empty asm with a "+r" operand and passed to func_00047278, so q50 no longer prefers $a3 (5 to 2). gv = gcGlobalVar sits in a do/while (0) (permuter) so the copy is scheduled after its addiu. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char gcGlobalVar[];
@@ -29,7 +28,7 @@ static inline float vdist(void *a, void *b)
                          : "$2", "memory");
     return d;
 }
-void func_00047D88(char *o)
+static void func_00047D88(char *o)
 {
     char *w;
     int old;
@@ -99,7 +98,7 @@ void func_00047D88(char *o)
         if (!(*(int *)(o + 0x340) < *(int *)(o + 0x84)))
             return;
         q50 = w + 0x50;
-        gv = gcGlobalVar;
+        do { gv = gcGlobalVar; } while (0);
         qc = q50; __asm__("" : "+r"(qc));
         p60 = w + 0x60;
         do {
@@ -129,4 +128,3 @@ void func_00047D88(char *o)
         func_000479F0(o, o + 0x260, r, r * 3.1415927f / k, k);
     }
 }
-#endif
