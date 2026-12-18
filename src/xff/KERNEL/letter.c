@@ -1,23 +1,6 @@
-typedef struct {
-    int x0;
-    int size;
-    void (*init)(void *);
-    int xC;
-    int extra;
-    void (*post)(void *);
-} LetterType;
+/* The KERNEL letter Source group (create_letter .. get_letter_contents_data). */
 
-typedef struct {
-    int state;
-    int x4;
-    int x8;
-    int type;
-    LetterType *lt;
-    int x14;
-    void *data;
-    void *data2;
-    int x20;
-} Letter;
+#include "kernel/letter.h"
 
 extern void *g_pLetterMem;
 extern LetterType *get_letter_type(int);
