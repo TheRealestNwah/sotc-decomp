@@ -4,41 +4,7 @@
  * (config/ee_cflags.json).
  */
 
-typedef struct Object {
-    int partition;
-    int pc;
-    union {
-        unsigned int word;
-        struct {
-            unsigned char type;
-            unsigned char refs;
-            short flags;
-        } bytes;
-    } header;
-    unsigned short groups;
-    unsigned short last;
-    struct Object *next;
-    void (*entry)(struct Object *);
-    void (*immediateDelete)(struct Object *);
-} Object;
-
-typedef struct {
-    unsigned short first;
-    unsigned short last;
-} GroupHead;
-
-typedef struct {
-    Object *obj;
-    GroupHead *head;
-    int arg;
-    unsigned char removed;
-    char padD;
-    unsigned short next;
-    unsigned short prev;
-    unsigned short objNext;
-    unsigned short objPrev;
-    unsigned short freeNext;
-} SysGroup;
+#include "kernel/isys_object.h"
 
 extern int GetThreadId(void);
 extern void SignalSema(int);
