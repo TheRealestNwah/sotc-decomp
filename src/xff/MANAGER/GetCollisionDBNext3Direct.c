@@ -22,8 +22,7 @@ typedef struct { char pad0[0x154]; CollisionRuntime runtime; CollisionFile *coll
 typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
-#ifdef NONMATCHING
-/* Parked: 17 words differ (was 60; obj pinned to $t0 gives 25 -> 17). Starts from an earlier unlanded 27-diff draft, plus an empty asm in the edge loop found by tools/sweep.py. GetCollisionDBEdgeInfo's $5 pin on the collision file shapes the head. Left: the edge loop's temporaries are numbered one register lower (t0-t4 vs t1-t5) and the 0x80000000 constant is loaded before the loop instead of inside it. */
+/* The 0x80000000 constant goes through a $8-pinned asm copy so the loop rebuilds it each iteration like the Original; -fno-strict-aliasing orders the object store before the p[2] load. */
 int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
 {
     unsigned char b = ((unsigned char *)reference)[7];
@@ -86,10 +85,12 @@ int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
             int ok = 0;
             if (a != -1) {
                 int v;
+                unsigned int m;
                 o->object = obj;
+                { register unsigned int t asm("$8") = 0x80000000; __asm__("" : "+r"(t)); m = t; }
                 v = p[2];
                 if (v < 0)
-                    o->packed = ((v & 0x7FFFFFFF) << 24) | a | 0x80000000;
+                    o->packed = ((v & 0x7FFFFFFF) << 24) | a | m;
                 else
                     o->packed = (v << 24) | a;
                 ok = 1;
@@ -105,6 +106,3 @@ int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference)
     }
 }
 
-#else
-int GetCollisionDBNext3Direct(CollisionNext *out, CollisionReference *reference);
-#endif
