@@ -3,33 +3,10 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { long long x, y; } Pair;
-typedef float Vec4[4] __attribute__((aligned(16)));
+#include "gamecore/minotaur_c_script.h"
+
 /* SCRFuncMinoCSetTemporaryTarget's vectors. */
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(16))) Vec4s;
 /* T_0006CF58's vectors. */
-typedef union { s128 q; float f[4]; } Vec4u;
-
-typedef struct {
-    char p0[0x180];
-    float frameTime;
-    char p184[0x2B0 - 0x184];
-    int list[3];
-} GcGlobal;
-
-typedef struct { char pad0[0x20]; void *res; } ColInfo;
-typedef struct { char pad0[0x184]; ColInfo *col; } LayoutClass;
-
-typedef struct {
-    char pad0[0x10];
-    int mode;
-} MissileWork;
-
-typedef struct { int a, b, c, d, e, f, g, h, i, j, k, l, m, n, o; } MParam;
-
 
 extern GcGlobal gcGlobalVar;
 extern char *GetSCRCharaAIWorkPtr(void *);
