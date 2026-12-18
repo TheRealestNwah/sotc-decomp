@@ -1,13 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
-typedef float Vec4[4] __attribute__((aligned(16)));
-typedef unsigned int u_long128 __attribute__((mode(TI)));
-
-typedef union {
-    u_long128 q;
-    Vec4 f;
-} VecQ;
+#include "gamecore/guard.h"
 
 static inline void vecNormalize(float *dst, float *src)
 {
@@ -57,7 +51,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(quat), "r"(pos) : "memory");
 }
-
 
 static inline void matInverse(float *dst, float *src)
 {
