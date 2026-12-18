@@ -1,10 +1,4 @@
-#ifdef NONMATCHING /* Parked: 7 diffs, same size. Fast-leg turn control: picks a target angle (stored, or atan2 of the target in local space, then collision-adjusted), then either sets a turn/stop/go script status or, mid-turn, updates the motion ratio at p+0x110. Needs -fno-strict-aliasing, the memory barrier before the p+0x70 store, and the float pins. Remaining: in the second applyMatrix the vector and matrix pointers land in a0/v0 instead of v0/a0; the asm on w that stops w+0x20 being shared with the first call is what decides it, and operand order, temporaries, pins and a 30-minute permuter run don't change it. */
 typedef float Vec4[4] __attribute__((aligned(16)));
-
-typedef union {
-    float f;
-    int *q;
-} FloatOrPtr;
 
 extern char gcGlobalVar[];
 extern float RO_00181490;
@@ -25,6 +19,7 @@ extern int func_001073E0(char *, int);
 extern int func_001074D0(char *, int, float, float);
 extern void func_00106C80(char *, int);
 extern void func_00106B68(char *, int, float);
+
 static inline void vecSub(void *d, void *a, void *b)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -89,14 +84,13 @@ static inline int isTurnMot(char *w)
     return 0;
 }
 
+/* Select a fast-leg turn status or update the ratio of the current turn. */
 static void func_001065D0(char *w, int flag, int mode)
 {
     Vec4 d;
     Vec4 d2;
     char *p;
     char *lay;
-    char *q;
-    int cur;
     int *cp;
     int ok;
     int in;
@@ -123,13 +117,15 @@ static void func_001065D0(char *w, int flag, int mode)
     dang = (ang - *(float *)(p + 0x70)) / *(float *)(gcGlobalVar + 0x190);
     dang *= *(float *)(w + 0xA0);
 
-    if ( *(float *)(p + 0x84) > *(float *)(p + 0x50) )
+    if (*(float *)(p + 0x84) > *(float *)(p + 0x50))
         sel = *(float *)(p + 0xC8);
     else
         sel = *(float *)(p + 0xC4);
     ratio = len / (sel / *(float *)(w + 0xB0));
 
-     __asm__("" ::: "memory"); *(float *)(p + 0x70) = ang;     in = isTurnMot(w);
+    __asm__("" ::: "memory");
+    *(float *)(p + 0x70) = ang;
+    in = isTurnMot(w);
     cp = *(int **)(w + 0x1C);
     if (in == 0) {
         lim = 0.0523598716f;
@@ -194,8 +190,12 @@ static void func_001065D0(char *w, int flag, int mode)
     } else {
         if (*(float *)(p + 0x110) == RO_00181490) {
             if (*(int *)(p + 0xF0) == *cp) {
-                __asm__("" : "+r"(w));
-                applyMatrix(d2, w + 0x20, lay + 0xB0);
+                register char *v asm("$2") = lay + 0xB0;
+                register void *dst asm("$3") = d2;
+
+                /* Set up both vectors before recomputing the matrix address. */
+                __asm__("" : "+r"(w) : "r"(v), "r"(dst));
+                applyMatrix(dst, w + 0x20, v);
                 d2[1] = 0.0f;
                 vecNormalize(d2);
                 ang = iosGetATan2fExact(d2[0], d2[2]);
@@ -205,4 +205,3 @@ static void func_001065D0(char *w, int flag, int mode)
         SCRSetCharaRootTurnScaleRatio(*(void **)(w + 8), *(float *)(p + 0x110));
     }
 }
-#endif
