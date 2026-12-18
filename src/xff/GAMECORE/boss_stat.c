@@ -3,32 +3,9 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
-typedef struct {
-    char pad0[0x18];
-    int flag;
-    char pad1[0x8];
-    unsigned int layout;
-    char pad2[0x8C];
-    float hp;
-    float grip;
-    char pad3[0x30];
-} BossStatus;
-
-typedef union {
-    struct {
-        float x, y, z, w;
-    };
-    long l[2];
-} Vec;
-
-typedef struct {
-    float a, b, c;
-} Vec3;
+#include "gamecore/boss_stat.h"
 
 /* bossStatSekibanJumpSetHorsePos's vector. */
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(8))) Vector;
 
 extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
@@ -68,8 +45,6 @@ extern void ExchangeLWVector(float *, float *);
 extern void setPlayerMaxHp(float);
 extern void setPlayerMaxGrip(float);
 extern void scriptIntrSignal(int);
-
-char *bossStatGetActiveBoss(void);
 
 /* The element a dld reference h points to, or 0 when it's unresolved. */
 static inline char *dldResolve(unsigned int *h)
