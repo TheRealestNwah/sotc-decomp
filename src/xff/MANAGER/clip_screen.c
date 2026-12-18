@@ -1,26 +1,7 @@
-typedef float ClipMatrix[4][4];
-typedef struct ClipScreen {
-    int width;
-    int height;
-    float aspect;
-    float viewAngle;
-    ClipMatrix clip;
-    ClipMatrix clip128;
-    ClipMatrix clip256;
-    ClipMatrix clipFovIgnore;
-    ClipMatrix screen;
-    ClipMatrix screen128;
-    ClipMatrix screen256;
-    int scissorW[2];
-    int scissorH[2];
-    ClipMatrix scissorClip[2];
-} ClipScreen;
-typedef struct ClipScreenEntry {
-    char pad0[0x8];
-    unsigned long key;
-    int unk10;
-    int unk14;
-} ClipScreenEntry;
+/* The MANAGER clip screen Source group (create_clip_screen .. get_screen_size_scale_screen_matrix). */
+
+#include "manager/clip_screen.h"
+
 extern int D_00139F44;
 extern ClipScreenEntry **D_00139F48;
 extern float D_00139F54;
@@ -35,10 +16,6 @@ extern float iosGetTanf(float x);
 extern void iosUnitMatrix(void *m);
 
 static ClipScreenEntry *func_000E8FD0(ClipScreenEntry *p);
-void set_screen_size(ClipScreen *p, int width, int height);
-void set_view_angle(ClipScreen *p, float angle);
-void set_scissor_screen_size(ClipScreen *p, int i, int width, int height);
-void update_clip_screen(ClipScreen *p);
 static float func_000E95C8(float angle, int height);
 static void func_000E9640(ClipScreen *p, float dist);
 static void func_000E9730(ClipScreen *p);
