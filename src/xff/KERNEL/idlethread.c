@@ -1,9 +1,6 @@
-typedef struct { void *buf; int n; char pad[0x14]; } MsgQueue;
-typedef struct {
-    unsigned char stat, second, minute, hour, pad, day, month, year;
-} sceCdCLOCK;
-typedef union { sceCdCLOCK clock; long raw; } ClockValue;
-struct tm { int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst; };
+/* The KERNEL idle thread and clock Source group (iosCreateIdleThread .. iosGetClockSecond). */
+
+#include "kernel/idlethread.h"
 
 extern MsgQueue B_0004E5B0;
 extern char B_0004E5D0[];
