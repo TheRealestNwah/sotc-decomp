@@ -113,7 +113,6 @@ static inline void waitFrame(GcGlobal *g)
         scrRunM(1);
 }
 
-#ifdef NONMATCHING /* Parked: 9 diffs. Small bat AI main loop: waits for the frame, updates the path work, the AI helpers and the collision flag, runs the per-state step, sets the script control status and integrates the velocity. Needs -fno-strict-aliasing. Remaining: stack slots of the hoisted o+0x228/o+0x14 pointers (0x3C/0x40 swapped) and the 0x1B4 switch splitting at 9 instead of 10. A 30-minute permuter run found nothing better. */
 static void func_0009E060(char *o0)
 {
     register char *o asm("$17") = o0;
@@ -134,10 +133,10 @@ static void func_0009E060(char *o0)
     char *p228;
 
     th = isysGetThisSubThread();
-    pa0 = o + 0xA0;
     p590 = o + 0x590;
     p224 = o + 0x224;
     p228 = o + 0x228;
+    pa0 = o + 0xA0;
     for (;;) {
         while (1.0f <= gcGlobalVar.dt)
             scrRunM(1);
@@ -232,6 +231,8 @@ static void func_0009E060(char *o0)
             break;
         }
         switch (I(0x1B4)) {
+        case 8:
+            break;
         case 9:
             CharaCtrlSetScriptCtrlStatus(th, *(int *)(ScriptCtrlDef_SCRFly + 4));
             break;
@@ -274,4 +275,3 @@ static void func_0009E060(char *o0)
         scrRunM(1);
     }
 }
-#endif
