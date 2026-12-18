@@ -1,20 +1,13 @@
+/* The GAMECORE main fade Source group (initgcmaingp .. getDemoBarFade). */
+
+#include "gamecore/gcmain_fade.h"
+
 extern char rootPtn[];
 extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
 extern void D_0000C5A0(void);
 extern void D_0000C538(void);
 extern void D_0000C5F0(void);
 extern int D_00179F14;
-typedef union {
-    struct {
-        float start;
-        float end;
-        float from;
-        float to;
-        float cur;
-        int kind;
-    } s;
-    char alias;
-} FadeParam;
 extern FadeParam D_00179F00;
 extern void setFadeParam(FadeParam *, int, float, float);
 extern int checkFadeParam(float *);
