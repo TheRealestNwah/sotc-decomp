@@ -1,6 +1,6 @@
-/* parked: func_00096530 53 diffs, entrySyncAnim 12 (reg alloc), sheetMgrNopSegmentIndex 37 (lui hoist) */
+/* parked: func_00096530 18 diffs, entrySyncAnim 12 (reg alloc), sheetMgrNopSegmentIndex 37 (lui hoist) */
 #ifdef NONMATCHING
-/* Parked: 31 diffs. Sums the sizes of the dld table: 0x77 per outer entry, 0x4F per inner entry, 0x4B per inner entry with a non-negative +0x14 field, plus 0x40. The inner loop resolves both +0x68/+0x6C references and discards the results; each result pinned to $v1 and fed to an empty asm reproduces those loads (53 -> 31). Remaining: the outer pointer in t0 instead of a3, beq+nop instead of beql on the DldSysUndefSymbol test, and the second reference computing its address into v1 and loading into a1 instead of v0/v1. if/else touch helpers are worse (49-54). */
+/* Parked: 18 diffs (was 31). Sums the sizes of the dld table: 0x77 per outer entry, 0x4F per inner entry, 0x4B per inner entry with a non-negative +0x14 field, plus 0x40. The inner loop resolves both +0x68/+0x6C references and discards the results; touchRef pins the reference to $v1, the offset and address to $v0 and the result to $v1, and feeds it to an empty asm, which reproduces the Original's inner loop exactly. The outer pointer is a copy of the table pointer (a2 -> a3) and valid is pinned to $t2. Remaining: total, the outer count, the 0x3FFFF mask and the DldSysUndefSymbol address sit one t-register lower than the Original's t1/t3/t4/t5, and beq+nop instead of beql on the DldSysUndefSymbol test. */
 extern void *DldSysUndefSymbol;
 
 static inline char *refModule(unsigned int *reference)
@@ -12,13 +12,19 @@ static inline char *refModule(unsigned int *reference)
     return 0;
 }
 
-static inline char *refModuleV(unsigned int *reference)
+static inline void touchRef(unsigned int *reference)
 {
-    unsigned int offset = *(volatile unsigned int *)reference & 0x3FFFF;
+    register unsigned int *r __asm__("$3") = reference;
+    register unsigned int off __asm__("$2") = *(volatile unsigned int *)r & 0x3FFFF;
+    register char *m __asm__("$3");
 
-    if (offset)
-        return *(char **)((char *)reference - offset);
-    return 0;
+    if (off) {
+        register char **ad __asm__("$2") = (char **)((char *)r - off);
+        m = *ad;
+    } else {
+        m = 0;
+    }
+    __asm__ __volatile__("" :: "r"(m));
 }
 
 static inline char *moduleData(unsigned int *reference)
@@ -42,15 +48,17 @@ static inline int moduleCount(unsigned int *reference)
 static int func_00096530(char *self)
 {
     unsigned int *ref = *(unsigned int **)(self + 8);
-    unsigned int *outer = (unsigned int *)moduleData(ref);
+    unsigned int *data = (unsigned int *)moduleData(ref);
+    unsigned int *outer;
     int count = moduleCount(ref);
     int total = count * 0x77;
 
     if (count > 0) {
         int i = count;
+        outer = data;
         do {
             char *e = moduleData(outer);
-            int valid = 0;
+            register int valid asm("$10") = 0;
             int n = moduleCount(outer);
 
             total += n * 0x4F;
@@ -59,8 +67,8 @@ static int func_00096530(char *self)
                 do {
                     *(int *)(e + 0xC) = 0;
                     if (*(int *)(e + 0x14) >= 0) {
-                        { register char *m1 __asm__("$3") = refModuleV((unsigned int *)(e + 0x68)); __asm__ __volatile__("" :: "r"(m1)); }
-                        { register char *m2 __asm__("$3") = refModuleV((unsigned int *)(e + 0x6C)); __asm__ __volatile__("" :: "r"(m2)); }
+                        touchRef((unsigned int *)(e + 0x68));
+                         touchRef((unsigned int *)(e + 0x6C)); 
                         valid++;
                     }
                     e += 0x80;
