@@ -1,4 +1,4 @@
-/* st_activedemo: Parked attempt, 65 diffs, same size. Remaining: tbl in t0 vs a2, n in v1 vs a1 (extra copies), d in s4 vs s3 (prologue swap), second loop condition v0 vs v1. */
+/* st_activedemo: Parked attempt, 67 diffs, same size. The demo count (cnt < 2 ? 0 : cnt - 2) is stored to B_00188994 and passed to demoManBootRequest, like the Original (an earlier draft stored an uninitialized local at 65). Remaining: tbl in t0 vs a2, the count in v1 vs a1 (extra copies), d in s4 vs s3 (prologue swap), second loop condition v0 vs v1. */
 #ifdef NONMATCHING
 
 extern int DldSysUndefSymbol;
@@ -91,13 +91,13 @@ void st_activedemo(void **d)
   t = DldGetTable((unsigned int *) (p + 4));
   cnt = ((t != 0) && (t != ((char *) DldSysUndefSymbol))) ? (*((int *) (t + 0xC))) : (0);
   f = *((float *) (p + 0x10));
-  ;
+  n = (cnt < 2) ? (0) : (cnt - 2);
   B_0018898C = (((Ent *) tbl) + cnt) - 1;
   B_00188998 = f;
   B_00188994 = n;
   B_00188990 = ((Ent *) tbl) + 1;
   B_00188988 = (Ent *) tbl;
-  demoManBootRequest(B_00188984, (cnt < 2) ? (0) : (cnt - 2), (Ent *) tbl);
+  demoManBootRequest(B_00188984, n, (Ent *) tbl);
   while (demoManBootChk(B_00188984) != 1)
   {
     scrRun();
