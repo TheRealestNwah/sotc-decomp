@@ -1,7 +1,7 @@
 /* Parked draft: boss-status map markers. For every boss whose game flag is clear it projects the
    boss position to the compass/map plane (/ 600, * zoom * 0.1, y * -0.067, * 0.857) and draws one
    sprite with a texture-coordinate cell picked from the boss number (4 x 4 atlas, cell size 0.25 + 0.01
-   inset). Sibling of func_000CEAE0 / func_000CE620. ~176 diffs (was ~185): restructured with the
+   inset). Sibling of func_000CEAE0 / func_000CE620. ~155 diffs (was ~185): restructured with the
    CE620 tricks (V4h ld/sd temp, in-loop float locals, do-while). Remaining: the V4h temp gets its own
    stack slot (0x20) instead of sharing vv's 0x10, an extra callee-saved float, and the cell/4 divide
    and tex/image loads are scheduled differently. A union-shared temp scored 177. */
@@ -28,9 +28,9 @@ typedef struct { float x, y, z, w; } V4h __attribute__((aligned(8)));
 static void func_000CED18(char *map)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    int count = sh[3];
+    register int count asm("$2") = sh[3];
     char *b;
-    int i;
+    register int i asm("$2");
 
     if (count > 0) {
         b = (char *)sh[4];
