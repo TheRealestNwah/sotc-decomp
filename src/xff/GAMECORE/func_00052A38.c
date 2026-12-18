@@ -15,7 +15,7 @@ extern struct {
 } gcGlobalVar;
 extern float iosGetRandom(void);
 extern float AI_GetInterRatioOutCut(float, float, float, float, float);
-extern float AI_GetInterRatioOutCut4(float, float, float, float) __asm__("AI_GetInterRatioOutCut");
+
 extern void func_000523E8(char *);
 extern void func_00052790(char *);
 extern void func_00052558(char *);
@@ -120,8 +120,7 @@ static void func_00052A38(char *a)
     char *s0;
     Vec *t1;
 
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(*(char **)a + 0x140) : "memory");
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(*(char **)a + 0x140) : "memory");
     func_000523E8(a);
     o = *(char **)a;
     n = *(int *)o;
@@ -129,14 +128,10 @@ static void func_00052A38(char *a)
     if (n > 0) {
         int cnt = n;
         do {
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)
-"
-                                 "lqc2 vf6, 0x0(%1)
-"
-                                 "vsub.xyz vf5, vf5, vf6
-"
-                                 "sqc2 vf5, 0x0(%2)
-"
+            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                                 "lqc2 vf6, 0x0(%1)\n"
+                                 "vsub.xyz vf5, vf5, vf6\n"
+                                 "sqc2 vf5, 0x0(%2)\n"
                                  :
                                  : "r"(a + 0x20), "r"(p), "r"(&L.t0)
                                  : "memory");
@@ -165,14 +160,10 @@ static void func_00052A38(char *a)
     s2 = a + 0x20;
     vdist(a + 0x40, s2);
     s0 = (char *)&L.t3;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)
-"
-                         "lqc2 vf6, 0x0(%1)
-"
-                         "vsub.xyz vf5, vf5, vf6
-"
-                         "sqc2 vf5, 0x0(%2)
-"
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "lqc2 vf6, 0x0(%1)\n"
+                         "vsub.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%2)\n"
                          :
                          : "r"(a + 0x40), "r"(s2), "r"(s0)
                          : "memory");
@@ -181,7 +172,7 @@ static void func_00052A38(char *a)
         k = 1.0f / len2;
         SCALE(s0, s0, k);
     }
-    ratio = AI_GetInterRatioOutCut4(len2, 0.0f, *(float *)(*(char **)a + 0xF0), 0.0f);
+    ratio = ((float (*)(float, float, float, float))AI_GetInterRatioOutCut)(len2, 0.0f, *(float *)(*(char **)a + 0xF0), 0.0f);
     ratio = ratio * ratio;
     SCALE(s0, &L.t4, ratio);
     rnd = iosGetRandom();
