@@ -25,7 +25,7 @@ extern void LoaderSysRelocateOnlineElfInfo(ModInfo_func_00007B78 *, void *, void
 extern void DecodeSection(ModInfo_func_00007B78 *, void *, void *, void *);
 extern void RelocateSelfSymbol(ModInfo_func_00007B78 *, int);
 extern void isysAddGroupWithLinkParam(void *, void *, int, int);
-extern void *T_0000A0A0(int);
+static void *T_0000A0A0(int size);
 extern void *SearchStrHashKey(void *, int);
 extern int DldSysUndefSymbol;
 extern void DeleteStrHashKey(void *, void *);
@@ -1666,6 +1666,11 @@ int getModuleSize(void *arg0) { return (*(int *)((char *)((*(void **)((char *)(a
 
 static void *func_0000A078(int size, int align) { return iosMallocAlign(B_000543A0, size, align); }
 
+static void *T_0000A0A0(int size)
+{
+    return iosMallocAlign(B_000543A0, size, 16);
+}
+
 int isysGetUndefModuleObjNum(void) {
     void *last = 0;
     int n = 0;
@@ -1696,6 +1701,14 @@ static int func_0000A1A8(int buf, void *name, int size) {
     int fd = iosLoaderFOpen(name, 1, 0);
     iosLoaderFRead(fd, buf, size);
     return iosLoaderFClose(fd);
+}
+
+static void *T_0000A208(int size, int align)
+{
+    void *r = iosMallocAlign(rootPtn, size, align);
+
+    D_00040900 += size;
+    return r;
 }
 
 static void *func_0000A250(int size) {
