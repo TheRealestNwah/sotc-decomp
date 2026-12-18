@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* 44 diffs (was 58; an empty asm after v->c = v->a, found by tools/sweep.py): the vertex copy loops' entry tests fill their delay slots from the exit path (beql) where the original takes the loop's -1 constant (beq), which shifts everything after */
+#ifdef NONMATCHING /* 32 diffs (was 44), C 82 words to the Original's 83. Each vertex copy loop's entry test is beqz on the count, where the Original compares count - 1 with a -1 it loads separately. The C is one word short overall, which shifts the tail. The callback branch also sets a0 before a2 where the Original sets a2 first. while (--n != -1) and an asm-opaque counter score 49-58. */
 typedef struct { int a; int b; char pad8[8]; int c; int d; } ClothVert;
 typedef struct { int pad0; int count; } ClothHeader;
 typedef struct { ClothHeader *header; char pad4[8]; ClothVert *verts; char pad10[0x70]; unsigned char flip; } Cloth;
@@ -13,15 +13,16 @@ int getClothDynamics(Cloth *cloth, void *work, int flag, ClothCallback callback,
         ClothVert *v = cloth->verts;
         int n = cloth->header->count;
         if ((cloth->flip = (cloth->flip + 1) & 1) != 0) {
-            while (n-- != 0) {
+            int i;
+            for (i = n - 1; i != -1; i--) {
                 v->c = v->b;
                 v->d = v->a;
                 v++;
             }
         } else {
-            while (n-- != 0) {
+            int i;
+            for (i = n - 1; i != -1; i--) {
                 v->c = v->a;
-                __asm__ volatile("");
                 v->d = v->b;
                 v++;
             }
