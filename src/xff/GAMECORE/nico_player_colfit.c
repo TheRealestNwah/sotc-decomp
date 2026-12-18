@@ -2,26 +2,11 @@
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
  * it through func_00091CE0, which leaves its angle in B_0018B800 and B_0018B804. */
 
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+#include "gamecore/nico_player_colfit.h"
+
 /* nico_player_edgecolfit_Shoulder's vectors: a 16-byte aligned struct. */
-typedef struct { float x, y, z, w; } Vec4f __attribute__((aligned(16)));
 /* func_00092958's vectors: 8-byte alignment changes how its struct copies are scheduled, so the
  * type stays separate (every local is aligned(16) explicitly). */
-typedef struct { float x, y, z, w; } Vec4d __attribute__((aligned(8)));
-typedef struct { Vec4f v; char pad[0x30]; Vec4f pos; char pad2[0x50]; } ColResult;
-typedef struct { char pad[0x40]; Vec4f pos; } ColResult2;
-typedef struct { char pad[0x40]; s128 pos; } ColHit;
-typedef struct { float *p0; float *p1; } EdgePts;
-typedef struct { char pad[0xC]; float t; int flag; char pad2[0x2C]; } GeoPtr;
-typedef struct { Vec4 geometry[4]; Vec4 position; } CollisionPoint;
-typedef struct { s128 v; } E16;
-typedef struct {
-    void *actor;
-    int pad[3];
-    char *skel;
-    int node;
-} PendObj;
 
 extern char B_0018B7B0[], B_0018B7C0[], B_0018B7D0[], B_0018B7E0[], B_0018B7F0[];
 extern float B_0018B800;
