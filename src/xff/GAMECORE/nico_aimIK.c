@@ -1,4 +1,4 @@
-/* nico_aimIK: Parked, 20 differing words (same size, 669 words; 32 before both dot-product asms moved their result through $2 themselves, qmfc2 + mtc1 into an "=f" output), -O2 -G0 (110 with
+/* nico_aimIK: Parked, 18 differing words (same size, 669 words; 32 before both dot-product asms moved their result through $2 themselves, qmfc2 + mtc1 into an "=f" output), -O2 -G0 (110 with
    -fno-strict-aliasing). Shares the IK helpers and tricks of nico_attackIK_waist.
    Key shapes: dot4's float result pinned to an FPU register and its sign tested through a
    GNU cast-to-union (gives the mtc1/swc1/lw round trip through reload slots 0x19C/0x1A0, so
@@ -8,7 +8,9 @@
    is not sunk into the branch delay slot (keeps &w->q in $v0 for the setIdentity tail);
    the Identity copy goes through an s128 pointer so w->rate is not reloaded after it;
    quatToMatrix/matInverse pin their destination to $v1 and the m[3] store to $v0.
-   Remaining: matInverse's addiu v1/s3 order (2), the aim-path slerp register numbering
+   matInverse and matApply take the inverse through a pointer local (permuter find),
+   which gives matInverse's addiu v1/s3 order.
+   Remaining: the aim-path slerp register numbering
    (Original lq v1, tmp a3, out a2; ours v0/a2/v1, 11), the decay path's rate/time in
    f2/f1 instead of f1/f2 (7), w->rate reloaded instead of mov.s f1,f0 after the clamp
    (1), and the decay slerp's numbering (a/tmp in a1/v0 vs a2/a1, dot in v1 vs v0, 11). */
@@ -403,8 +405,12 @@ void nico_aimIK(AimIK *ik)
         GetQuaternionByAxisDirZY(&qz, &dirZ, &YUnitVector);
         quatToMatrix(m, &qz);
          { register void *pm __asm__("$2") = &m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(pm)); } 
-        matInverse(inv, m);
-        matApply(&v, inv, &dir);
+        {
+            Vec4 *ip = inv;
+
+            matInverse(ip, m);
+            matApply(&v, ip, &dir);
+        }
         getTurnAndPitchFromDir(&v, &yaw, &pitch);
         yaw = adjustAngleForLimit(yaw, prm->yaw * 0.0174532925f);
         pitch = adjustAngleForLimit(pitch, prm->pitch * 0.0174532925f);
