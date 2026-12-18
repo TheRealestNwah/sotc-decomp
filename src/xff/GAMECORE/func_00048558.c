@@ -1,4 +1,4 @@
-/* Parked: 116 diffs, same size (156 words; Original continues into the split tail func_000487A8). Ribbon strip builder: transforms each path point by the camera matrix (iosCopyMatrix of the camera context at +0x1A0, VU0 matrix multiply run), derives the tangent between consecutive transformed points (the last point extrapolates from the previous one), normalises it, crosses with ZUnitVector to a side vector scaled by point.w * 0.5, and writes two vertices (point +/- side) per point into the output with the depth in the 4th word. Locals in one struct (cur +0, a +0x10, b +0x20, c +0x30, dir +0x40, side +0x50, matrix +0x60, d +0xA0). Remaining: the Original keeps ten hoisted pointers in t1..t9/a-regs and fills delay slots differently; ours reloads addresses. */
+/* Parked: 89 diffs, same size (156 words; Original continues into the split tail func_000487A8). Ribbon strip builder: transforms each path point by the camera matrix (iosCopyMatrix of the camera context at +0x1A0, VU0 matrix multiply run), derives the tangent between consecutive transformed points (the last point extrapolates from the previous one), normalises it, crosses with ZUnitVector to a side vector scaled by point.w * 0.5, and writes two vertices (point +/- side) per point into the output with the depth in the 4th word. Locals in one struct (cur +0, a +0x10, b +0x20, c +0x30, dir +0x40, side +0x50, matrix +0x60, d +0xA0). Remaining: the Original keeps ten hoisted pointers in t1..t9/a-regs and fills delay slots differently; ours reloads addresses. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -60,7 +60,7 @@ void func_00048558(char *o, char *out)
     } L __attribute__((aligned(16)));
     char *pts;
     int count;
-    int i;
+    register int i asm("$21");
     int j;
     int s0;
     int t8;
@@ -81,6 +81,7 @@ void func_00048558(char *o, char *out)
     f2 = L.a.z;
     L.a.z = 0.0f;
     i = 0;
+    __asm__ volatile("");
     if (count > 0) {
         s0 = 0;
         t8 = 0;

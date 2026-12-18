@@ -1,4 +1,4 @@
-/* Parked: 142 diffs, same size (incl. the split tail func_001287C0). Cubic Hermite sample along a 32-entry ring of 0x30-byte control points (position at +0, tangent seed at +0x10, derivative at +0x20; head/current index at +0x604/+0x608, segment length at +0x600, flag bytes at +0x60D): finds the entry for the current index, and if the query distance t is below the accumulated distance d, wraps rem+t through iosFloatModulo, clamps u to [0,1], builds the four basis weights (3u^2-2u^3 form) and writes position (out, w = 1.0) and normalised blended tangent (tan), returning 1; otherwise advances the current index and d by one segment until 0x1F. VU0 runs are inline asm. Remaining: not diffed in detail yet. */
+/* Parked: 133 diffs, same size (incl. the split tail func_001287C0). Cubic Hermite sample along a 32-entry ring of 0x30-byte control points (position at +0, tangent seed at +0x10, derivative at +0x20; head/current index at +0x604/+0x608, segment length at +0x600, flag bytes at +0x60D): finds the entry for the current index, and if the query distance t is below the accumulated distance d, wraps rem+t through iosFloatModulo, clamps u to [0,1], builds the four basis weights (3u^2-2u^3 form) and writes position (out, w = 1.0) and normalised blended tangent (tan), returning 1; otherwise advances the current index and d by one segment until 0x1F. VU0 runs are inline asm. Remaining: not diffed in detail yet. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -61,7 +61,7 @@ static int func_00128510(char *out, char *tan, char *S, char *pos, float t)
         float b0, b1, b2, b3;
         Vec tmp;
     } L __attribute__((aligned(16)));
-    int head;
+    register int head asm("$8");
     register int cur asm("$2");
     int idx;
     int j;
@@ -86,6 +86,7 @@ static int func_00128510(char *out, char *tan, char *S, char *pos, float t)
     if (*(S + idx + 0x60D) == 0 && cur < 0x1F) {
         do {
             idx = (head - cur + 0x20) % 0x20;
+            __asm__ volatile("");
             if (t < d) {
                 u = iosFloatModulo(rem + t, seg) / *(float *)(S + 0x600);
                 if (!(u <= 1.0f))

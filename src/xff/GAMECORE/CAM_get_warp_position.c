@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* 33 diffs, 4 words shorter (141 vs 145). Draft from the asm; callee prototypes are guesses from the call sites. Semantics: probe the camera path from two candidate points (a3 then a4) against the collision world; on a hit convert it to collision dynamics and re-aim via get_camera_position_float_by_hit_collision (ok = 1), copy the result into *out (and into dynOut if given); otherwise, when mode == 1, fall back to check_camera_position_float_by_collision; finally, if the camera record (get_game_camera(a5)+0x10) has +4 == 1, take its +0x20 position and set +0x30. The Original holds a3/t0/t1/t2/t3/a1/a2 in s3/s5/s1/s4/s6/s7/s0 and ok in s2; ours picks a different order, which shifts every later register. The locals are one struct (dyn[3], p30, res40, res90) so the stack layout matches (frame 0x150 not yet). Permuter (12 workers, 25 min): 2725 -> 1535 only. */
+/* 30 diffs, 4 words shorter (141 vs 145). Draft from the asm; callee prototypes are guesses from the call sites. Semantics: probe the camera path from two candidate points (a3 then a4) against the collision world; on a hit convert it to collision dynamics and re-aim via get_camera_position_float_by_hit_collision (ok = 1), copy the result into *out (and into dynOut if given); otherwise, when mode == 1, fall back to check_camera_position_float_by_collision; finally, if the camera record (get_game_camera(a5)+0x10) has +4 == 1, take its +0x20 position and set +0x30. The Original holds a3/t0/t1/t2/t3/a1/a2 in s3/s5/s1/s4/s6/s7/s0 and ok in s2; ours picks a different order, which shifts every later register. The locals are one struct (dyn[3], p30, res40, res90) so the stack layout matches (frame 0x150 not yet). Permuter (12 workers, 25 min): 2725 -> 1535 only. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char *get_game_camera(void *);
@@ -57,6 +57,7 @@ after:
     if (*(int *)(fp + 4) == 1) {
         ok = 1;
         *out = *(s128 *)(fp + 0x20);
+        __asm__ volatile("");
         *(int *)(fp + 0x30) = 1;
     }
     return ok;

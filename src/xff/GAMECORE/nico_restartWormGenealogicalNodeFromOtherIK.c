@@ -9,7 +9,7 @@ typedef struct Node {
 
 extern int GetSCRCharaAIWorkPtr(int);
 
-/* Parked: 22 words off (29 before w was pinned to $8; was 39; the cur/prev node pointers are offset-first idx * 0x30 + w adds, with the wrapped previous index in its own local). Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
+/* Parked: 14 words off (29 before w was pinned to $8; was 39; the cur/prev node pointers are offset-first idx * 0x30 + w adds, with the wrapped previous index in its own local). Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
 #ifdef NONMATCHING
 void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
 {
@@ -19,7 +19,7 @@ void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
     char *nrm = base + 0xC20;
     Vec4 tmpbuf;
     float *tmp;
-    int n;
+    register int n asm("$11");
 
     for (n = 31; n >= 0; n--) {
         tmp = tmpbuf;
