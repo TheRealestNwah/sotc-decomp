@@ -1,33 +1,13 @@
+/* The KERNEL sound SEP tick Source group (isysDebugSetSubThreadSleepProtection .. sndSepTickProc). */
+
+#include "kernel/snd_sep_tick.h"
+
 extern int D_00040FA4;
 
 void isysDebugSetSubThreadSleepProtection(int arg0)
 {
     D_00040FA4 = arg0;
 }
-
-typedef unsigned long u64;
-
-typedef struct {
-    short unk0;
-    short unk2;
-    int id;
-    union {
-        struct {
-            u64 lo : 34;
-            u64 mode : 3;
-        } b;
-        int w;
-        u64 d;
-    } f;
-    char pad10[0x10];
-    float cur;
-    float target;
-    short volTarget;
-    short vol;
-    short unk2C;
-    short unk2E;
-    short unk30;
-} SepVoice;
 
 extern int D_00040FAC;
 extern int Sg2SepSetParam(unsigned int id, int selector, int value, int extra);
@@ -92,23 +72,6 @@ static void func_0001DC58(SepVoice *v)
     }
     v->f.w = 0;
 }
-
-typedef struct SepData { int pad0; int id; } SepData;
-typedef struct SepEntry SepEntry;
-struct SepEntry {
-    int state;
-    int handle;
-    long flags;
-    SepData *data;
-    short a;
-    short b;
-    char pad18[0x34 - 0x18];
-    int (*prepare)(SepEntry *);
-    int (*tick)(SepEntry *);
-    int pad3C;
-    void (*done)(SepEntry *);
-    char pad44[0x70 - 0x44];
-};
 
 extern int Sg2SepPlay(int, int, int, int);
 extern int Sg2SepStatus(int);
