@@ -1,5 +1,7 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+/* The MANAGER plane fit Source group (GetPlaneTopDir .. GetPlaneZTopYPlaneCoordQuaternion). */
+
+#include "manager/plane_fit.h"
+
 extern s128 YUnitVector;
 extern s128 ZUnitVector;
 extern float iosGetACosfExact(float);
