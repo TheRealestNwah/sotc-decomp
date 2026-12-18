@@ -1,4 +1,8 @@
-#ifdef NONMATCHING /* Parked: 6 diffs. Allocates the boss work from the B_0018A570 template, resolves the boss definition (parts table chosen by hard mode), sums part times, fades part textures, sets life/rest from the save area and resets the slots. Needs -fno-strict-aliasing. Remaining: the Original keeps hard and entry as register spills at sp0/sp4 (part in s7, th in fp); the empty asm \"m\" operands only approximate that, so the spill stores and the template address load are scheduled differently (sp0 reload lands in v0 not t0). hard/entry are pinned to a1/a2 across initFadeParam, and effect_blood_init takes its int argument last. */
+#ifdef NONMATCHING
+/* Parked at 4 of 345 words with -fno-strict-aliasing. The memory operands
+   keep hard and entry on the stack. Reading entry after GetCharacterClass
+   puts its spill in the call's delay slot. The hard reload still uses v0
+   instead of t0, and the 0x3F4 load and mask setup are reversed. */
 typedef struct {
     long long q[30];
 } BossTmpl;
@@ -100,8 +104,14 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
     w->save = backStageGetBossSaveArea();
     hi = hard != 0;
     entry = backStageGobjCheckEntry(*(int *)(GetLayoutClass(th) + 0x1A4), 1);
-    __asm__("" : : "m"(entry));
-    r = dldResolve(*(unsigned int **)(GetCharacterClass(th) + 0x3F4));
+    {
+        char *ch = GetCharacterClass(th);
+        unsigned int *ptr;
+
+        __asm__("" : : "m"(entry));
+        ptr = *(unsigned int **)(ch + 0x3F4);
+        r = dldResolve(ptr);
+    }
     w->def = r;
     w->slotdef = dldResolve((unsigned int *)(r + 8));
     w->nslot = dldCount((unsigned int *)(r + 8));
