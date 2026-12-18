@@ -23,7 +23,7 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { void *object; unsigned int packed; } CollisionNext;
 extern LayoutClass *GetLayoutClass(void *);
 #ifdef NONMATCHING
-/* Parked: 52 words differ with -fno-strict-aliasing (64 before ok was pinned to $v0). GetCollisionDBEdgeInfo's $5 pin on the collision file and a $18 pin on reference shape the head; both loops' temporaries still get different registers, and the second loop doesn't hoist reference->object/out like the Original. */
+/* Parked: 35 words differ with -fno-strict-aliasing (52 before the second loop took GetCollisionDBNext3Direct's form; 64 before ok was pinned to $v0). GetCollisionDBEdgeInfo's $5 pin on the collision file and a $18 pin on reference shape the head. The second loop hoists reference->object (pinned to $t5) and out into locals and builds 0x80000000 through a $8-pinned asm copy, as in GetCollisionDBNext3Direct. Remaining: the first loop's temporaries get different registers (any change there to obj or dst makes it worse), and a few head/tail register swaps. */
 int GetCollisionDBNext3(CollisionNext *out, CollisionReference *ref0)
 {
     register CollisionReference *reference __asm__("$18") = ref0;
@@ -37,7 +37,7 @@ int GetCollisionDBNext3(CollisionNext *out, CollisionReference *ref0)
     int n;
     register int ok asm("$2");
     CollisionNext *dst;
-    void *obj;
+    register void *obj asm("$13");
     nodeIndex = hi & 0x7F;
     if (resource->nodes[nodeIndex].packed != 0) {
         unsigned short *p;
@@ -78,22 +78,26 @@ int GetCollisionDBNext3(CollisionNext *out, CollisionReference *ref0)
             p = (int *)((char *)&resource->planes[resource->nodes[nodeIndex].planeIndices[shapeIndex]] + 0x18);
         }
         n = 0;
+        dst = out;
+        obj = reference->object;
         for (i = 2; i != -1; i--) {
             if (p[0] == 0) {
                 int a = p[1];
                 ok = 0;
                 if (a != -1) {
                     int v;
-                    out->object = reference->object;
+                    unsigned int m;
+                    dst->object = obj;
+                    { register unsigned int t asm("$8") = 0x80000000; __asm__("" : "+r"(t)); m = t; }
                     v = p[2];
                     if (v < 0)
-                        out->packed = ((v & 0x7FFFFFFF) << 24) | a | 0x80000000;
+                        dst->packed = ((v & 0x7FFFFFFF) << 24) | a | m;
                     else
-                        out->packed = (v << 24) | a;
+                        dst->packed = (v << 24) | a;
                     ok = 1;
                 }
                 if (ok) {
-                    out++;
+                    dst++;
                     n++;
                 }
             }
