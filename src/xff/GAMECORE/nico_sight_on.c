@@ -8,10 +8,6 @@
 
 #include "gamecore/nico_sight_on.h"
 
-/* The sight-on work as func_0006ED88 sees it. */
-
-/* The sight-on work as begin/end see it. */
-
 extern s128 ZeroVector;
 extern s128 ZeroPoint;
 extern s128 ZUnitVector;

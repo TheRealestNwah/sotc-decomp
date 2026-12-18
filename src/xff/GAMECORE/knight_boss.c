@@ -22,7 +22,6 @@ extern int *GameObject_KNIGHT_NECK_PARTS;
 extern int *GameObject_KNIGHT_NECK_BREAK;
 extern int _gameFlagChk(int);
 extern void _SCRStartLWS(int, int, int, int *);
-/* Knight arm/neck break: starts the PARTS LWS, rebuilds each break part's geometry from the node quaternion (VU0 basis from the quaternion, run twice) and starts the BREAK LWS, then sets the game flags. One local struct {pos, rot, q} pins the frame (pos +0, rot +0x10, q +0x20). */
 extern GameObj *SkelFocusDef_KNIGHT_UDE_R;
 extern GameObj *SkelFocusDef_KNIGHT_NECK;
 extern char YUnitVector[];
@@ -252,6 +251,7 @@ static void func_00063820(int *boss)
     }
 }
 
+/* Knight arm/neck break: starts the PARTS LWS, rebuilds each break part's geometry from the node quaternion (VU0 basis from the quaternion, run twice) and starts the BREAK LWS, then sets the game flags. One local struct {pos, rot, q} pins the frame (pos +0, rot +0x10, q +0x20). */
 void SCRKnightBossPartsBroken(void *character)
 {
     RequestCharacterMotionShiftFunc(character, &func_000631A0);

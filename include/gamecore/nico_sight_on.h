@@ -30,6 +30,7 @@ typedef struct {
     Vec4 pos;
 } ClipResult;
 
+/* The sight-on work as func_0006ED88 sees it. */
 typedef struct {
     char pad0[4];
     void *owner;
@@ -40,6 +41,7 @@ typedef struct {
     int hit;
 } Snipe;
 
+/* The sight-on work as begin/end see it. */
 typedef struct {
     int on;
     void *target;

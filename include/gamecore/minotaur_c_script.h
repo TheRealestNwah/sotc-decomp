@@ -7,10 +7,12 @@ typedef struct { long long x, y; } Pair;
 
 typedef float Vec4[4] __attribute__((aligned(16)));
 
+/* SCRFuncMinoCSetTemporaryTarget's vectors. */
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec4s;
 
+/* T_0006CF58's vectors. */
 typedef union { s128 q; float f[4]; } Vec4u;
 
 typedef struct {

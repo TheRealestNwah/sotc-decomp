@@ -3,10 +3,6 @@
 
 #include "gamecore/option_menu.h"
 
-/* Snapshot of the options being edited; unk0 holds the seven settings, unk44 the five control settings. */
-
-/* Button-config rows in display order, as pointers into the saved key options. */
-
 extern GcGlobal gcGlobalVar;
 extern OptionSave B_0018B6A8;
 extern int B_0018B6B8;
