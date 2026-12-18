@@ -1,4 +1,4 @@
-/* Parked: 35 diffs, same size. Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0. VU0 runs match word for word. Remaining: register numbering (the Original keeps the start and end arrays in s6/s5 and the object in s4; ours puts them in different saved registers) and the order of the first address setups. Computing the end point's w address into a local (p4) before i++ fixes most of the loop's register choice (100 -> 35); pointer locals for the array bases made it worse (168). */
+/* Parked: 33 diffs, same size. Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0. VU0 runs match word for word. Remaining: register numbering (the Original keeps the start and end arrays in s6/s5 and the object in s4; ours puts them in different saved registers) and the order of the first address setups. Computing the end point's w address into a local (p4) before i++ fixes most of the loop's register choice (100 -> 35); pointer locals for the array bases made it worse (168). An empty asm after the +0x3E4 reach load (sweep) took it to 33. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -77,6 +77,7 @@ int chkCurveCollision(char *o, float f12)
                          : "r"(&L.B), "r"(bits)
                          : "memory");
     k = *(float *)(*(char **)(o + 0x14) + 0x3E4);
+    __asm__ volatile("");
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(k));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
