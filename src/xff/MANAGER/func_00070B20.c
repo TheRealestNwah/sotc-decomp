@@ -1,4 +1,4 @@
-/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 81 diffs (97 before cam was pinned to $s3 and the delete loop's last pointer to $a1), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
+/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 40 diffs (81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register, and cam is pinned to $s7), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -257,7 +257,7 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 
 void ExecFogColMan(int cam_)
 {
-    register int cam asm("$19") = cam_;
+    register int cam asm("$23") = cam_;
     FogColMan *man = &B_00148A40;
     int n = 0;
     void *grp = man->gA0;
@@ -269,15 +269,16 @@ void ExecFogColMan(int cam_)
     *getFogUnderWater() = 0;
     if (man->flags & 3) {
         if (man->flags & 2) {
-            register unsigned char *last asm("$5") = 0;
+            unsigned char *last = 0;
             void **it;
             for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
                 last = *it;
                 w = (FogWork *)GetObjWork(last, 0x18);
                 if (w->flags & 0x2000) {
                     w->flags = 0;
-                    isysAddGroupWithLinkParam(last, B_00148A40.g98, 0, 0);
-                    _isysDeleteGroup(last, B_00148A40.gA0, 0);
+                    w = (FogWork *)&B_00148A40;
+                    isysAddGroupWithLinkParam(last, ((FogColMan *)w)->g98, 0, 0);
+                    _isysDeleteGroup(last, ((FogColMan *)w)->gA0, 0);
                 }
             }
             if (last != 0) {
