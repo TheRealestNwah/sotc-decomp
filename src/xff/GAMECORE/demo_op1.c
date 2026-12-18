@@ -1,12 +1,12 @@
+/* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
+
+#include "gamecore/demo_op1.h"
+
 extern char gcGlobalVar[];
 extern int *SkelFocusDef_PLAYER_HAND_A_L, *SkelFocusDef_PLAYER_HAND_A_R;
 extern float RO_0017DF30[], RO_0017DF40[];
 extern void *SCRGetFirstObj(void *);
 extern void nico_setHorseRidingStatusForHorseIndep(void *, void *, int, float *, int, float *);
-typedef struct { int i0; int i4; int obj; } GObj;
-typedef struct { int h; int del; int obj; } Arg;
-typedef struct { char pad0[0x1204]; int i1204; } SChara;
-typedef struct { char pad0[0x48]; int disp; } Lay;
 extern int B_0018B6A4;
 extern GObj *GameObject_GIRL, *GameObject_GIRL_B, *GameObject_GIRL_CLOTH, *GameObject_SMOKE_MAN, *GameObject_SMOKE_MAN_B,
     *GameObject_SMOKE_MAN_C, *GameObject_SMOKE_MAN_D, *GameObject_SMOKE_MAN_E, *GameObject_BIRD_B_DEMO,
@@ -28,7 +28,6 @@ extern void opflowOp2End(int);
 #define STOP(g, t)                                          \
     SetCharacterObjDemoMotionMode((g)->obj, 0, 0, t);       \
     GetScriptCharacterClass((g)->obj)->i1204 = 0
-typedef struct { int frame; int vol; int seq; } SeqEnt;
 extern int AdpcmSeq_DEMO_OP2_C1, AdpcmSeq_DEMO_OP2_C18, AdpcmSeq_DEMO_OP2_C28, AdpcmSeq_DEMO_OP2_C37;
 extern char *SDemoStationedMotOriData_OPDEMO2_CAMERA, *SDemoStationedMotOriData_OPDEMO2_PLAYER,
     *SDemoStationedMotOriData_OPDEMO2_HORSE, *SDemoStationedMotOriData_OPDEMO2_GIRL,
