@@ -40,8 +40,9 @@
  *   group: they share .data and the "%s" literal) and DEBUG_disp_collision_name (after it: it
  *   shares "%s" and "-----"). D_0012FDE0..D_0012FDEC stay extern until those join the file.
  */
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+
+#include "manager/debug.h"
+
 /* dst = a * b */
 #define VU_MUL_MATRIX(dst, a, b) \
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n" \
@@ -117,11 +118,6 @@ static float D_0012FDE8 = 0;
 static int (*D_0012FDEC)(s128 *, s128 *) = 0;
 static void *D_0012FDF0 = 0;
 static void *D_0012FDF4 = 0;
-
-char *DEBUG_get_base_name(char *s);
-void DEBUG_disp_cylinder_object(float *pos, float *quat, void *color, void *mode, float axis, float radius, float height);
-void DEBUG_disp_sphere_object(float *pos, float *quat, void *color, void *mode, float sx, float sy, float sz);
-void DEBUG_disp_box_object(float *pos, float *quat, float *size, float *color);
 
 static inline char *cntrl_mode_name(void *actor, char *def)
 {
