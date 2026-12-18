@@ -55,14 +55,14 @@ extern float iosGetRandom(void);
 extern void iosGetSinCosf(void *, float);
 extern char *iosgluGetCameraContext(void *);
 
-#ifdef NONMATCHING /* 131 diffs, same word count: particle spawner; register assignment and float constant hoisting */
+#ifdef NONMATCHING /* 111 diffs, same word count: particle spawner; register assignment and float constant hoisting */
 void func_00052558(Spawner *sp)
 {
     float off[4] __attribute__((aligned(16)));
     s128 cam;
     int n = 0;
     float fn = (float)n;
-    Emitter *em = sp->em;
+    register Emitter * em asm("$3") = sp->em;
     Particle **slot = (Particle **)((char *)em + 0x124);
 
     if (fn < em->params->count) {

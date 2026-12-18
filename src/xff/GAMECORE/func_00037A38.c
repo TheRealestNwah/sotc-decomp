@@ -1,4 +1,4 @@
-/* Parked: 121 diffs, same size (132 words; Original tail is the split func_00037C58). Slide/sweep probe: offsets the start and end points by dir * step0 (VU0), then up to 10 times probes with ClipCollisionDirectCallBack (flag set) or ClipCollisionFinderCallBack against character_ikcolattrfilter; on a hit lerps the midpoint (0.5), nudges by dir * step1 and retries; copies the clipped point (or *a2 when the budget runs out) to *out. Locals in one struct: t +0x10, s +0x20, e +0x30, hit +0x40 (0x40 bytes, hit point at +0x80), m +0x90, d +0xA0, n +0xB0; the Original spills a2/flag/count to sp+0xC0/0xC4/0xC8 and keeps out in fp, finder in s2, dir in s3 (pins don't change the count). */
+/* Parked: 116 diffs, same size (132 words; Original tail is the split func_00037C58). Slide/sweep probe: offsets the start and end points by dir * step0 (VU0), then up to 10 times probes with ClipCollisionDirectCallBack (flag set) or ClipCollisionFinderCallBack against character_ikcolattrfilter; on a hit lerps the midpoint (0.5), nudges by dir * step1 and retries; copies the clipped point (or *a2 when the budget runs out) to *out. Locals in one struct: t +0x10, s +0x20, e +0x30, hit +0x40 (0x40 bytes, hit point at +0x80), m +0x90, d +0xA0, n +0xB0; the Original spills a2/flag/count to sp+0xC0/0xC4/0xC8 and keeps out in fp, finder in s2, dir in s3 (pins don't change the count). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -28,7 +28,7 @@ void func_00037A38(Vec *outp, Vec *a1, Vec *a2, Vec *dirp, int flag, void *finde
         Vec d;
         Vec n;
     } L __attribute__((aligned(16)));
-    int count;
+    register int count asm("$5");
     int r;
 
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
