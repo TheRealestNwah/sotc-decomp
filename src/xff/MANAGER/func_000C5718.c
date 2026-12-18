@@ -19,10 +19,10 @@ static inline float distSq(void *a, void *b)
 }
 
 #ifdef NONMATCHING
-/* 58 diffs with -fno-strict-aliasing (was 73; an empty asm after the second *(char **)node = def store, found by tools/sweep.py): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
+/* 53 diffs with -fno-strict-aliasing (58 before ret was pinned to $a0; was 73; an empty asm after the second *(char **)node = def store, found by tools/sweep.py): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
 static char *func_000C5718(char **head, void *pos, char *def, int a3, int t0, int t1, int t2)
 {
-    char *ret;
+    register char *ret asm("$4");
     char *cur;
     char *prev;
     char *node;

@@ -1,4 +1,4 @@
-/* Parked: 19 diffs (was 23; reading a[1] into a local right after the b[5] store, a permuter find, fixes the early load order). Earlier: 23 diffs (was 56). Named struct fields replace the char * writes, which removes the extra copy pointer. Left: the float load/store order and the first.f[3] = 0 store. Earlier notes: Parked: 56 diffs. Struct-by-value argument; the original copies the 0xB0-byte local straight into the argument area (no separate copy local) and stores the fields in a different order. File is initLightObj2.c because InitLightObj.c already exists (case-insensitive file names). */
+/* Parked: 16 diffs (19 before kind was pinned to $a0; was 23; reading a[1] into a local right after the b[5] store, a permuter find, fixes the early load order). Earlier: 23 diffs (was 56). Named struct fields replace the char * writes, which removes the extra copy pointer. Left: the float load/store order and the first.f[3] = 0 store. Earlier notes: Parked: 56 diffs. Struct-by-value argument; the original copies the 0xB0-byte local straight into the argument area (no separate copy local) and stores the fields in a different order. File is initLightObj2.c because InitLightObj.c already exists (case-insensitive file names). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct {
@@ -25,7 +25,7 @@ void initLightObj(void *heap, int *a, int *b)
 {
     LightDefinition e;
     LightDefinition d;
-    int kind;
+    register int kind asm("$4");
 
     memset(&d, 0, 0x7C);
     d.name = RO_0013FD30;

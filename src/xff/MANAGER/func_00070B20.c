@@ -1,4 +1,4 @@
-/* Parked: func_00070B20 6 diffs, ExecFogColMan 97 diffs, with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; they are the last two unmatched functions of their group. ExecFogColMan: same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
+/* Parked: func_00070B20 6 diffs, ExecFogColMan 81 diffs (97 before cam was pinned to $s3 and the delete loop's last pointer to $a1), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; they are the last two unmatched functions of their group. ExecFogColMan: same length; left are register allocation (count-loop counter and the main-loop counter are separate registers in the Original, &B_00148A40 recomputed in the delete loop) and the delete loop scheduling. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
@@ -252,8 +252,9 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
     return 0;
 }
 
-void ExecFogColMan(int cam)
+void ExecFogColMan(int cam_)
 {
+    register int cam asm("$19") = cam_;
     FogColMan *man = &B_00148A40;
     int n = 0;
     void *grp = man->gA0;
@@ -265,7 +266,7 @@ void ExecFogColMan(int cam)
     *getFogUnderWater() = 0;
     if (man->flags & 3) {
         if (man->flags & 2) {
-            unsigned char *last = 0;
+            register unsigned char *last asm("$5") = 0;
             void **it;
             for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
                 last = *it;
