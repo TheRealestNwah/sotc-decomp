@@ -55,7 +55,7 @@ extern float iosGetRandom(void);
 extern void iosGetSinCosf(void *, float);
 extern char *iosgluGetCameraContext(void *);
 
-#ifdef NONMATCHING /* 104 diffs, same word count: particle spawner; register assignment and float constant hoisting */
+#ifdef NONMATCHING /* 102 diffs, same word count: particle spawner; register assignment and float constant hoisting */
 void func_00052558(Spawner *sp)
 {
     float off[4] __attribute__((aligned(16)));
@@ -93,6 +93,7 @@ void func_00052558(Spawner *sp)
                     p->next = 0;
                     p->owner = sp;
                     p->life = v;
+                    __asm__ volatile("");
                     p->size = sp->em->params->size;
                     __asm__ volatile("");
                     if (n == 0) {

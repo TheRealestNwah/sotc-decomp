@@ -1,4 +1,4 @@
-/* Parked: 180 diffs with -fno-strict-aliasing (was 383; 1000 without), same size (1332 words). Bird root-dynamics update: hovering approach (xC0/xD0 motions), dive arc (x154 == 3), hover (x3C == 2), landing turn (x200 motion) and free flight with yaw limits, then the XZ-stabilised and default root cases. Structure and every call match; the score is positional, from small scheduling and register-choice drift (block A tail loads p->obj before its branch to the end, and the first vector temporaries take a0/v0 where the Original uses v0/v1). The sp+0 matrix pointer is copied into a register through an empty asm, as the Original does, and the limited yaw is stored through a chained assignment (c->x234 = a = ...). */
+/* Parked: 172 diffs with -fno-strict-aliasing (was 383; 1000 without), same size (1332 words). Bird root-dynamics update: hovering approach (xC0/xD0 motions), dive arc (x154 == 3), hover (x3C == 2), landing turn (x200 motion) and free flight with yaw limits, then the XZ-stabilised and default root cases. Structure and every call match; the score is positional, from small scheduling and register-choice drift (block A tail loads p->obj before its branch to the end, and the first vector temporaries take a0/v0 where the Original uses v0/v1). The sp+0 matrix pointer is copied into a register through an empty asm, as the Original does, and the limited yaw is stored through a chained assignment (c->x234 = a = ...). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union
@@ -520,6 +520,7 @@ static void func_00101B58(Tmp *p)
         one = 1.0f;
         L.s20.v.w = one;
         scale4(&L.s10, &L.s20, c->xF8);
+        __asm__ volatile("");
         vadd3(&L.s0, p->xC, &L.s10);
         L.s0.v.w = one;
         c->x120.q = L.s0.q;
