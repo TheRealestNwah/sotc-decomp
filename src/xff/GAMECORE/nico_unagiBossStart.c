@@ -35,13 +35,14 @@ extern void func_000CC7F8(void);
 extern void func_000CC4C0(int);
 extern void func_000CB658(void);
 
-#ifdef NONMATCHING /* 9 diffs (was 244), same size (272 words). The partition from iosCreatePartition is the allocation source, the work pointer goes to a second GetScriptCharacterClass result, and each _SCRStartLWS is an if/else call. Remaining: the GameObject_EEL_DISCHARGE and gcGlobalVar %hi loads are scheduled earlier in the Original, and the loop constants use $s7/$fp instead of $fp/$s7. */
+#ifdef NONMATCHING /* 7 diffs (was 244), same size (272 words). req is passed to loadObj through rq, copied just before func_000CC4C0 (permuter, 9 -> 7). The partition from iosCreatePartition is the allocation source, the work pointer goes to a second GetScriptCharacterClass result, and each _SCRStartLWS is an if/else call. Remaining: the GameObject_EEL_DISCHARGE and gcGlobalVar %hi loads are scheduled earlier in the Original, and the loop constants use $s7/$fp instead of $fp/$s7. */
 void nico_unagiBossStart(void)
 {
     int req[16];
     int s2 = isysGetThisSubThread();
     char *s0, *s1, *s3, *w;
     int i, a;
+    int *rq;
     int *objs;
 
     s0 = (char *)iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(s2) + 0x5B73);
@@ -99,6 +100,7 @@ void nico_unagiBossStart(void)
     bootTexAlphaAnim(s2, D_0017B2E8, 1.0f, 0.0f);
     bootTexAlphaAnim(s2, D_0017B300, 1.0f, 0.0f);
     scrRun();
+    rq = req;
     func_000CC4C0(s2);
     objs = (int *)(s3 + 0x5AA4);
     for (i = 2; i >= 0; i--) {
@@ -117,7 +119,7 @@ void nico_unagiBossStart(void)
         req[12] = 0;
         req[13] = 0;
         req[14] = 0;
-        *objs = loadObj(GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
+        *objs = loadObj(GameObject_EEL_DISCHARGE, rq, rootPtn, gcGlobalVar + 0x280, 0, 4);
         setDischargeParam(*objs++, *(void **)(GetLayoutClass(s2) + 0x134), 0.0f, 0.0f);
     }
     SetScriptObjDeleteCallBackFunc(s2, (void *)func_000CC7F8, 0);
