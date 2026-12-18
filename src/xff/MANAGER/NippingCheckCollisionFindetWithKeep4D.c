@@ -1,9 +1,16 @@
-#ifdef NONMATCHING /* Parked: 1 diff (was 6). found is pinned to $s2, which fixes the found/aux s2-s3 swap. Remaining: the Original passes &auxiliary to func_000AE618 as a fresh addiu sp+0x20, not the hoisted aux register (other address spellings and launders: 1 or worse). */
+/* found is pinned to $s2 (otherwise found and the auxiliary pointer swap
+ * s2/s3). The collision call goes through an inline helper so its
+ * &auxiliary argument is rebuilt (addiu sp+0x20) instead of reusing the
+ * register dot3's pointer lives in. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
 typedef struct { Vec4 geometry[4]; Vec4 position; } CollisionPoint;
 static int func_000AE618(CollisionPoint *, Vec4 *, float *, Vec4 *, FinderEntry *, float);
+static inline int ae618(CollisionPoint *p, Vec4 *a, float *s, Vec4 *e, FinderEntry *f, float k)
+{
+    return func_000AE618(p, a, s, e, f, k);
+}
 extern int D_00136EF0;
 
 static inline float dot3(Vec4 *a, Vec4 *b)
@@ -35,9 +42,8 @@ int NippingCheckCollisionFindetWithKeep4D(float *start, Vec4 *finish, int *finde
         register int found __asm__("$18") = 0;
         end.q = finish->q;
         while (--count != -1) {
-            Vec4 *aux = &auxiliary;
-            if (entry->f0 != 0 && func_000AE618(&point, &auxiliary, start, &end, entry, keep)) {
-                if (found != 0 && dot3(aux, &normal) < 0.0f)
+            if (entry->f0 != 0 && ae618(&point, &auxiliary, start, &end, entry, keep)) {
+                if (found != 0 && dot3(&auxiliary, &normal) < 0.0f)
                     return 1;
                 found = 1;
                 end.q = point.position.q;
@@ -49,5 +55,3 @@ int NippingCheckCollisionFindetWithKeep4D(float *start, Vec4 *finish, int *finde
     }
     return 0;
 }
-
-#endif
