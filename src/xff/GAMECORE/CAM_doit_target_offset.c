@@ -1,4 +1,4 @@
-/* Parked: 50 words off (58 before the sweep's empty asm). Updates the camera target offset. Resets it when the camera is in reset/
+/* Parked: 42 words off (50 before ratio and f moved in the two callee prototypes, so the float arguments are set up where the Original sets them; 58 before the sweep's empty asm). Updates the camera target offset. Resets it when the camera is in reset/
    movie/cutout, builds the camera rotation about cam+0xC0 by the roll at +0x1C0, derives a forward
    vector (YUnitVector x up, normalised) and a side vector (up x forward), rotates both, then eases
    the offset at ctl+0x80 with func_000DDAC0/DDD40/E19E0 using a distance ratio. Only `up` goes
@@ -18,8 +18,8 @@ extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern int act_camera_cutout_game_camera_param_manager(int, int);
 extern void func_000DD928(void *, void *, int);
 extern void func_000DDAC0(void *, void *, void *, int);
-extern void func_000DDD40(void *, void *, void *, void *, float, float, void *, int, void *, void *, void *, int);
-extern void func_000E19E0(void *, void *, void *, void *, float, float, void *, int, int);
+extern void func_000DDD40(void *, void *, void *, void *, float, void *, int, void *, float, void *, void *, int);
+extern void func_000E19E0(void *, void *, void *, float, void *, void *, int, int, float);
 extern void iosApplyRotMatrix(void *, void *, void *);
 extern void iosRotMatrixAxis(void *, void *, int, float);
 extern int is_reset_or_lws_movie_or_cutout_game_camera(int);
@@ -83,7 +83,7 @@ void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
     ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn[1].f[1]);
     ((Vec4 *)(ctl + 0x80))->q = ZeroVector.q;
     __asm__ volatile("");
-    func_000DDD40(ctl + 0x80, ctl, dyn, ctl + 0x80, ratio, f, cam, a2, &outA, &outB, sub + 0x20, forced);
-    func_000E19E0(ctl + 0x80, ctl, ctl + 0x80, dyn, ratio, f, cam, a2, forced);
+    func_000DDD40(ctl + 0x80, ctl, dyn, ctl + 0x80, ratio, cam, a2, &outA, f, &outB, sub + 0x20, forced);
+    func_000E19E0(ctl + 0x80, ctl, ctl + 0x80, ratio, dyn, cam, a2, forced, f);
 }
 #endif
