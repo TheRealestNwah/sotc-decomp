@@ -1,4 +1,4 @@
-/* 55 diffs with -fno-strict-aliasing (59 before finder was pinned to $s5; was 69; empty asms after the *(Blk30 *)keep = *(Blk30 *)h copy and after r = 0, found by tools/sweep.py), same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Laundering the hit pointer through an empty asm makes the 0x30-byte copy interleave its loads and stores like the Original (73 -> 69). Remaining: f12/f13 homes are swapped (f20/f21), the keep->have = 0 store belongs in the Clip call delay slot, the return-0 path sets v0 explicitly and branches to a second epilogue, the first GetLayoutClass argument is read as 0x20(sp), and the block copy pairs words 8/0 rather than 0/8. */
+/* Parked: 8 diffs with -fno-strict-aliasing (was 55), same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Taking &hit.ref before the keep test gives the Original's branch shape, the copy is written out in doublewords, and the callee's prototype takes its floats first. Remaining: the Original sets up the hit pointer (s3) before ref (s0), reads the first GetLayoutClass argument as 0x20(sp) rather than through s0, and has a1/a2 the other way round in the decode. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -45,7 +45,8 @@ typedef struct { long long b[6]; } Blk30;
 typedef struct { char b[0x30]; int have; } HitCopy;
 typedef struct { char pad0[0x30]; CollisionHit best; int have; } Finder;
 extern int ClipCollisionFinderWithKeep4DSlopeLimit(CollisionHit *, void *, void *, int, int, float, float);
-extern int func_000A43F8(void *, void *, void *, int, int, float, float, int, int);
+/* Floats first: the EABI registers are the same, and the Original sets up f12/f13 before a3/t0. */
+extern int func_000A43F8(void *, void *, void *, float, float, int, int, int, int);
 
 #ifdef NONMATCHING
 int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, float f12, float f13)
@@ -55,21 +56,30 @@ int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, floa
     s128 pc = *p;
     s128 qc = *q;
     HitCopy *keep = (HitCopy *)(finder + 0x30);
+    CollisionReference *ref;
     int r;
 
     keep->have = 0;
     if (ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &pc, &qc, a3, t0, f12, f13) != 0) {
+        ref = &hit.ref;
         if (keep->have == 0) {
             CollisionHit *h = &hit;
-            CollisionReference *ref = &h->ref;
             if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
-                __asm__("" : "+r"(h));
-                *(Blk30 *)keep = *(Blk30 *)h;
-                __asm__ volatile("");
+                {
+                    /* The Original copies the hit in doublewords, the second before the first. */
+                    unsigned long *d = (unsigned long *)keep, *s = (unsigned long *)h;
+                    unsigned long x1 = s[1], x0 = s[0];
+                    d[1] = x1;
+                    d[0] = x0;
+                    d[2] = s[2];
+                    d[3] = s[3];
+                    d[4] = s[4];
+                    d[5] = s[5];
+                }
                 keep->have = 1;
             }
         }
-        r = func_000A43F8(finder, &hit, &qc, a3, t0, f12, f13, 0, 0);
+        r = func_000A43F8(finder, &hit, &qc, f12, f13, a3, t0, 0, 0);
     } else {
         r = 0;
         __asm__ volatile("");
