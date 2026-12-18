@@ -1,11 +1,9 @@
-/* Parked draft: debug overlay for collision edges. Each entry is {object, packed reference,
-   edge index, pad}; the first loop draws each object's collision, the second draws every edge
-   as a line between two corner points of the referenced collision shape (same body as
-   DebugDispCollisionDBEdge). 3 diffs (was 11): the first loop's body is an inline dispDB
-   shaped like DebugDispCollisionDB, with the siblings' prototype for func_000A6240 and a
-   plain for loop. Remaining: a0 = 1 is scheduled before the -1.0f lui in the loop's
-   trianglePolyColor call. */
-#ifdef NONMATCHING
+/* Debug overlay for collision edges. Each entry is {object, packed reference, edge index,
+   pad}; the first loop draws each object's collision, the second draws every edge as a line
+   between two corner points of the referenced collision shape (same body as
+   DebugDispCollisionDBEdge). The first loop's body is an inline dispDB shaped like
+   DebugDispCollisionDB; pinning the -1.0f colour to $f12 makes it load before a0 = 1, as in
+   the Original. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -59,7 +57,7 @@ extern void func_000A6240(void *, int, float, float, float, float, float, float,
 static inline void dispDB(void *db, int flags)
 {
     triangleDispSetup();
-    trianglePolyColor(1, -1.0f, -1.0f, -1.0f, -1.0f);
+    { register float m asm("$f12") = -1.0f; trianglePolyColor(1, m, m, m, m); }
     func_000A6240(db, flags, 0.6f, 0.8f, 1.0f, 1.0f, 0.7f, 0.5f, -1, 0.2f);
 }
 
@@ -136,4 +134,3 @@ void DebugDispCollisionEdge(CollisionReference *entries, int count)
     iosDlPopLayer();
     glEnable(3);
 }
-#endif
