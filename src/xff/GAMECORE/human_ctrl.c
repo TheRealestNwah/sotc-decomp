@@ -3,35 +3,8 @@
    through script control statuses. The work holds the character matrix built from its
    quaternion and its inverse, the target direction in character space and the turn
    target positions. */
-typedef int u128 __attribute__((mode(TI)));
-typedef struct { float x, y, z, w; } Vec4 __attribute__((aligned(16)));
-typedef struct { long long d[4]; } Save;
-typedef struct { int pad0; void *ctrl; } ScriptCtrlDef;
-typedef struct {
-    int *state;
-    char *path;
-    int obj;
-    int w0;
-    int w1;
-    char *chr;
-    int layout;
-    void *in;
-    Vec4 mtx[4];
-    Vec4 inv[4];
-    char padA0[0xC0 - 0xA0];
-    char mp[8];
-    int fC8;
-    char *st;
-    Vec4 fD0;
-    Vec4 fE0;
-    Vec4 fF0;
-    Vec4 f100;
-    Vec4 f110;
-    char pad120[0x144 - 0x120];
-    int f144;
-    char pad148[8];
-    Vec4 f150;
-} HumanWork;
+
+#include "gamecore/human_ctrl.h"
 
 extern Vec4 fltMaxVector;
 extern int *DldSysUndefSymbol;
