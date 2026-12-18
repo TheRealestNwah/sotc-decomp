@@ -1,3 +1,7 @@
+/* The GAMECORE event script Source group (nico_snakeAllTexEnd .. setEventScriptEnable). */
+
+#include "gamecore/event_script.h"
+
 extern void *isysGetThisSubThread(void);
 extern void bootTexAlphaAnim(void *, void *, float, float);
 extern int D_0017AF88[], D_0017AFA0[], D_0017AFB8[];
