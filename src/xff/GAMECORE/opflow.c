@@ -13,26 +13,7 @@
  * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
  * setDefaultFsEffect()'s delay slot. */
 
-typedef union {
-    struct {
-        float x, y, z, w;
-    };
-    long l[2];
-} Vec;
-typedef struct {
-    float x, y, z;
-} Vec3;
-
-typedef struct {
-    signed char area;
-    char pad[0x13];
-    float ppos[3];
-    float prot;
-    float hpos[3];
-    float hrot;
-    float kpos[3];
-    float krot;
-} SavePoint;
+#include "gamecore/opflow.h"
 
 extern char rootPtn[];
 extern char gcGlobalVar[];
