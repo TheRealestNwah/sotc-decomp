@@ -1,16 +1,12 @@
+/* The MANAGER sequence particle Source group (SequenceKickParticle .. KickParticleGetResourceId). */
+
+#include "manager/sequence_particle.h"
+
 extern unsigned char *CreateSubLinkObjByGeometryPointer(char *, int);
 extern int boot_particle_emitter(int, char *, void *, unsigned char *);
 extern void isysRequestDeleteObj(void *);
 extern void SetSubLinkObjDeleteFuncInfo(unsigned char *, int, void *, int);
-typedef struct ParticleKickInfo {
-    int emitter;
-    int particle;
-} ParticleKickInfo;
 extern char *GetSubLinkClass(unsigned char *object);
-typedef struct {
-    int id;
-    void *emitter;
-} EmitterRef;
 extern void stop_particle_emitter_callback(void *, int);
 extern void end_particle_emitter(void *, int, int);
 extern void stop_particle_emitter_geometry_pointer_reference(void *, int);
