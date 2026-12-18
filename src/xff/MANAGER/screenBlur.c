@@ -1,4 +1,4 @@
-/* Parked: 72 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. Left: the w == 256 TEX0 or-order, f-register picks in both draw paths, and the rotation block's schedule. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
+/* Parked: 32 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first. Left: the w == 256 TEX0 or-order, f-register picks in both draw paths and the vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
 #ifdef NONMATCHING
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
 typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
@@ -119,26 +119,34 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             gsReg(3, ((uvs[1][0] << 4) + 8) | ((unsigned long)((uvs[1][1] << 4) + 8) << 16));
             gsReg(4, xy[2] | ((unsigned long)xy[3] << 16) | (-1L << 32));
         } else {
-            float oy = (float)(dy * n / count);
             float ang = -angle * (float)(count - i) / (float)count;
-            float ox = (float)(dx * n / count);
+            float ox;
+            float oy;
             int k;
-            v[0][0] = (float)-sw * scale * 0.5f;
-            v[0][1] = (float)-sh * scale * 0.5f;
+            {
+            float x0 = (float)-sw * scale * 0.5f;
+            float x1 = (float)sw * scale * 0.5f;
+            float y0 = (float)-sh * scale * 0.5f;
+            float y1 = (float)sh * scale * 0.5f;
             v[0][2] = 0.0f;
             v[0][3] = 1.0f;
-            v[1][0] = (float)sw * scale * 0.5f;
-            v[1][1] = v[0][1];
             v[1][2] = 0.0f;
             v[1][3] = 1.0f;
-            v[2][0] = v[0][0];
-            v[2][1] = (float)sh * scale * 0.5f;
             v[2][2] = 0.0f;
             v[2][3] = 1.0f;
-            v[3][0] = v[1][0];
-            v[3][1] = v[2][1];
             v[3][2] = 0.0f;
             v[3][3] = 1.0f;
+            v[0][0] = x0;
+            v[0][1] = y0;
+            v[1][1] = y0;
+            v[1][0] = x1;
+            v[2][0] = x0;
+            v[2][1] = y1;
+            v[3][0] = x1;
+            v[3][1] = y1;
+            }
+            ox = (float)(dx * n / count);
+            oy = (float)(dy * n / count);
             gsReg(0, 0x154);
             iosRotMatrixZ(mat, ang);
             for (k = 0; k < 4; k++) {
