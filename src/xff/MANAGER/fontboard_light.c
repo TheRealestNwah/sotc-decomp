@@ -31,61 +31,8 @@
    The light vectors and colours are one quadword union (Vec); the component getters keep their
    own Placeholder symbols, which the Original references by name.
    Needs -fno-strict-aliasing (config/ee_cflags.json), from getAmbientColorC. */
-typedef int s128 __attribute__((mode(TI)));
-typedef union {
-    s128 q;
-    float f[4];
-} Vec;
-typedef struct { float x, y, z, w; } Vec4;
-typedef union { int i; float f; } IF;
-typedef struct LightParam {
-    char pad0[0x34];
-    float amb;
-    IF col0;
-    float d0[3];
-    float p0[3];
-    IF col1;
-    float d1[3];
-    float p1[3];
-    IF col2;
-    float d2[3];
-    float p2[3];
-    IF col3;
-    float d3[3];
-} LightParam;
 
-typedef struct {
-    char pad0[0xC];
-    unsigned char (*colors)[4];
-} AmbPal;
-
-typedef struct {
-    char pad0[0xC];
-    AmbPal *pal;
-    char pad10[4];
-    int offset;
-    char pad18[4];
-    union {
-        unsigned int flags;
-        struct {
-            unsigned short lo;
-            unsigned short w : 4;
-            unsigned short rest : 12;
-        } b;
-    } f;
-} AmbGrid;
-
-typedef struct {
-    char pad0[0x20];
-    AmbGrid *grid;
-} AmbRes;
-
-typedef struct {
-    AmbRes *res;
-    int x;
-    int z;
-} AmbLight;
-
+#include "manager/fontboard_light.h"
 
 extern unsigned char D_001359F8[];
 extern float D_00135B50;
@@ -119,8 +66,6 @@ extern void iosRotCurrentMatrixX(float);
 extern void iosRotCurrentMatrixY(float);
 extern void iosRotCurrentMatrixZ(float);
 extern void iosApplyCurrentMatrix(void *, void *);
-
-void rotLightVector(int index, float *angle);
 
 void *getFontBoard(void)
 {
