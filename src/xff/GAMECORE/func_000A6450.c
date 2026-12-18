@@ -1,4 +1,4 @@
-/* func_000A6450: Parked attempt, 314 diffs, same size. Archived draft (dropped at 317) plus edits from tools/sweep.py (empty asm / register pin). Remaining: register allocation and scheduling. */
+/* func_000A6450: Parked attempt, 304 diffs, same size. Built with -fno-strict-aliasing, which gives the Original frame (0x110). Remaining: register allocation (s7 used where the Original saves f24) and scheduling. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
