@@ -1,3 +1,7 @@
+/* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
+
+#include "gamecore/knight_boss.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -19,14 +23,6 @@ extern int *GameObject_KNIGHT_NECK_BREAK;
 extern int _gameFlagChk(int);
 extern void _SCRStartLWS(int, int, int, int *);
 /* Knight arm/neck break: starts the PARTS LWS, rebuilds each break part's geometry from the node quaternion (VU0 basis from the quaternion, run twice) and starts the BREAK LWS, then sets the game flags. One local struct {pos, rot, q} pins the frame (pos +0, rot +0x10, q +0x20). */
-typedef struct {
-    char p0[8];
-    int id;
-}
-GameObj;
-typedef struct {
-    float x, y, z, w;
-} Vec;
 extern GameObj *SkelFocusDef_KNIGHT_UDE_R;
 extern GameObj *SkelFocusDef_KNIGHT_NECK;
 extern char YUnitVector[];
@@ -45,7 +41,6 @@ extern int *ScriptCtrlDef_SCRKnightShackHead;
 extern int *ScriptCtrlDef_SCRKnightShackBody;
 extern int *ScriptCtrlDef_SCRKnightShackArmRight;
 extern int *ScriptCtrlDef_SCRKnightShackArmLeft;
-typedef struct { char pad[0x180]; float dt; } GcGlobal;
 extern GcGlobal gcGlobalVar;
 #define DT (gcGlobalVar.dt)
 #define COL(a) ColCont2_IsColStatus(getPlayerColCont2(*(int *)(scr + 0x4078)), 0x3F0, (a))
