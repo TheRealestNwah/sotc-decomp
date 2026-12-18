@@ -89,3 +89,90 @@ void SpriteMenuSetSpriteObjectParam(void *obj, SpriteMenuParam *mp)
     }
     spriteSetBlendMode(obj, mode, p->x54, p->x58);
 }
+#ifdef NONMATCHING
+extern char rootPtn[];
+extern void *iosMallocAlign(void *, int, int);
+extern void iosFree(void *);
+extern int getDrawScreenHeight(void);
+extern void spriteDrawSprite(void *, int, float, float, float, float, float, float, int, int);
+
+typedef struct { float x, y; } OutU;
+
+static int func_00094D40(OutU *, char *, char *);
+static void func_00095218(int *, char *, char *, float);
+static void func_00095458(int *, char *, char *, int, float);
+static void func_000957B0(int *, char *, char *, int, float);
+
+static void func_00095C08(void *unused, char *m, float scale)
+{
+    float alpha = *(float *)(m + 0xC) * scale;
+    int *spr = iosMallocAlign(rootPtn, 0x50, 0x10);
+    int i;
+    unsigned int f;
+    OutU out;
+
+    for (i = 0; i < (int)(((f = *(unsigned int *)(m + 8)) >> 4) & 0x3FF); i++) {
+        char *ent = (char *)(i * 0x1C + *(int *)(m + 4));
+        char *o = *(char **)ent;
+        unsigned int fl = *(unsigned int *)(o + 0x10);
+
+        if (fl & 0x800)
+            continue;
+        if (fl & 4) {
+            SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
+            if (func_00094D40(&out, m, o) == 0)
+                continue;
+            *(float *)((char *)spr + 0x30) = out.x;
+            *(float *)((char *)spr + 0x34) = out.y;
+        draw:
+            {
+                int dy = getDrawScreenHeight() >= 0x1C0 ? 0 : *(int *)(*(char **)m + 8);
+                float lx = *(float *)(m + 0x1C);
+
+                f = *(unsigned int *)(m + 8);
+
+                spriteDrawSprite(spr, *(int *)(m + 0x24), lx, *(float *)(m + 0x20) + (float)dy,
+                                 *(float *)(m + 0x28), *(float *)(m + 0x2C), *(float *)(m + 0x30),
+                                 (!((f >> 20) & 1) && (*(unsigned int *)(m + 0x38) & 0x1FF)) ? alpha * 0.6f : alpha,
+                                 (f >> 14) & 0xF, *(int *)(o + 0x70));
+            }
+        } else if (fl & 0x10) {
+            SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
+            func_00095218(spr, m, o, alpha);
+        } else if (fl & 0x40) {
+            SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
+            {
+                unsigned int g = *(unsigned int *)(o + 0x10);
+            if (g & 0x2000)
+                func_00095458(spr, m, o, (*(int *)(*(char **)(m + 4) + i * 0x1C + 0x18) << 4) >> 24, alpha);
+            else if (g & 0xC000)
+                func_000957B0(spr, m, o, ((int)g >> 15) & 1, alpha);
+            }
+        } else if (fl & 0x200) {
+            float s;
+
+            SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
+            s = (float)*(int *)(o + 0xC) * 0.01f;
+            spriteSetTextureCoordinateUV(spr, *(float *)(o + 0x2C), *(float *)(o + 0x30), *(float *)(o + 0x34) * s, *(float *)(o + 0x38));
+            spriteSetScale(spr, *(float *)(o + 0x24) * s, *(float *)(o + 0x28));
+            goto draw;
+        } else {
+            SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
+            {
+                int dy = getDrawScreenHeight() >= 0x1C0 ? 0 : *(int *)(*(char **)m + 8);
+                float lx = *(float *)(m + 0x1C);
+
+                float a = alpha;
+
+                f = *(unsigned int *)(m + 8);
+
+                spriteDrawSprite(spr, *(int *)(m + 0x24), lx, *(float *)(m + 0x20) + (float)dy,
+                                 *(float *)(m + 0x28), *(float *)(m + 0x2C), *(float *)(m + 0x30),
+                                 (!((f >> 20) & 1) && (*(unsigned int *)(m + 0x38) & 0x1FF)) ? a * 0.6f : a,
+                                 (f >> 14) & 0xF, *(int *)(o + 0x70));
+            }
+        }
+    }
+    iosFree(spr);
+}
+#endif
