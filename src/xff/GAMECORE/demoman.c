@@ -1,3 +1,7 @@
+/* The GAMECORE demo manager Source group (demoManEnd .. ForwardTime__DemoMan). */
+
+#include "gamecore/demoman.h"
+
 extern char rootPtn[];
 extern char *GetScriptLayoutClass(void *);
 extern void *createScriptObj(void (*)(void), int, void *, int, int, int, int, int);
