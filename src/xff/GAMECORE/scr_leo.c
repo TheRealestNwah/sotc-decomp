@@ -1,18 +1,6 @@
-typedef struct {
-    char unknown000[0x168];
-    float animT;
-    char unknown16C[0x170 - 0x16C];
-    float animX;
-    float animY;
-    char unknown178[0x1AC - 0x178];
-    int animOn;
-} GlobalVar;
+/* The GAMECORE Leo script Source group (SCRLeoTorch0_Disp .. setNowLoadingEffectDisplayFlagHokoraBack). */
 
-typedef struct {
-    char pad0[0x28];
-    void (*draw)(void *, int, int, int, float);
-    void (*flush)(void *);
-} SpriteMenu;
+#include "gamecore/scr_leo.h"
 
 extern GlobalVar gcGlobalVar;
 extern char rootPtn[];
