@@ -1,8 +1,7 @@
 /* Display context (DC) functions: the GIF draw-environment packet builder, the DC object,
  * its viewport and clear parameters, and the DC stack. */
-typedef unsigned long u64;
-typedef unsigned long u_long;
-typedef int s128 __attribute__((mode(TI)));
+
+#include "kernel/iosdcparam.h"
 
 extern char B_00065008[];
 extern int RO_00042F90[];
@@ -26,65 +25,6 @@ void iosScaleColorToONE(void *a0, void *a1) {
  * Original); each register pair is written addresses first, then one chained data
  * assignment, and the GIF tag fields after the registers: the stores schedule in source
  * order, so their order reads back the Original's. */
-typedef struct {
-    u64 NLOOP : 15;
-    u64 EOP : 1;
-    u64 pad16 : 16;
-    u64 id : 14;
-    u64 PRE : 1;
-    u64 PRIM : 11;
-    u64 FLG : 2;
-    u64 NREG : 4;
-    u64 REGS0 : 4;
-    u64 REGS1 : 60;
-} GifTag;
-typedef struct {
-    u64 data;
-    u64 addr;
-} AD;
-typedef struct {
-    u64 dmatag;
-    unsigned int vif0;
-    unsigned int vif1;
-    union {
-        s128 q;
-        GifTag t;
-    } tag;
-    AD frame1;
-    AD frame2;
-    AD zbuf1;
-    AD zbuf2;
-    AD xyoffset1;
-    AD xyoffset2;
-    AD scissor1;
-    AD scissor2;
-    AD dthe;
-    AD prmodecont;
-    unsigned int end[4];
-    u64 cdmatag;
-    unsigned int cvif0;
-    unsigned int cvif1;
-    union {
-        s128 q;
-        GifTag t;
-    } ctag;
-    AD test1;
-    AD prim;
-    AD rgbaq;
-    AD xyz2a;
-    AD xyz2b;
-    AD test2;
-    unsigned int cend[4];
-    int fbp;
-    int zbp;
-    unsigned short w;
-    unsigned short h;
-    unsigned char r;
-    unsigned char g;
-    unsigned char b;
-    unsigned char a;
-    long flags;
-} DC;
 static void func_000122B8(DC *dc) {
     int hw;
     int hh;
@@ -149,15 +89,6 @@ static void func_000122B8(DC *dc) {
 }
 
 /* The owner word is part of the same DC aggregate as its flag bits. */
-typedef struct {
-    char pad[0x170];
-    unsigned long first : 1;
-    unsigned long second : 1;
-    unsigned long rest : 62;
-    char pad178[0xC];
-    int owner;
-    char pad188[8];
-} DCObj;
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 static void func_00012AD0(void);
 static void func_00012AD8(void);
@@ -206,23 +137,6 @@ void iosSetDCClearParam(char *dc, int on, int r, int g, int b, int a) {
     dc[0x16F] = a;
     func_000122B8(dc);
 }
-
-typedef struct {
-    char pad0[0x60];
-    u_long xyoffset1;
-    u_long xyoffset1addr;
-    u_long xyoffset2;
-    u_long xyoffset2addr;
-    u_long scissor1;
-    u_long scissor1addr;
-    u_long scissor2;
-    u_long scissor2addr;
-    char padA0[0x174 - 0xA0];
-    int x;
-    int y;
-    int w;
-    int h;
-} DispCtx;
 
 #define SCE_GS_SET_XYOFFSET(ofx, ofy) ((u_long)(ofx) | ((u_long)(ofy) << 32))
 #define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1)                                                                 \
