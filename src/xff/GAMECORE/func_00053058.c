@@ -1,4 +1,9 @@
-/* 7 diffs with -fno-strict-aliasing (was ~105), same length (170 words), same frame. Builds the visible-leaf list for the fallen-leaf/arrow effect (called from fallenLeafMain / arrowWaterMain): resolves the layout object for obj, its table of 0x14-byte entries (count from the module header, undef-safe: the dldCount helper matches the Original branch shape), and for each entry whose script object (SCRGetFirstObj of gcGlobalVar+0x2A8[e[4]]) and node exist and while fewer than 7 are stored, reads the node quaternion/position (GetMotionNodeQuaternionPos) and keeps it (position quad + e[8], e[0xC] floats, stride 0x20 from work+0x10) unless e[0x10] == 0 and the node y is below scale[0x24] + 0.05; finally stores the count in work[0]. The Original hoists only the %hi parts of gcGlobalVar and DldSysUndefSymbol out of the loop ($s6/$s5) and rebuilds the 0x3FFFF mask, gcGlobalVar+0x2A8 and 0.05f each iteration; volatile empty asm on those three in the loop keeps gcc from hoisting them (a plain asm gets hoisted itself), which frees $s7 for scale and keeps work in $fp. An asm on n keeps out = work+0x10 + n*0x20 from folding. Remaining: scheduling of the out setup, the e[4] load vs the 0x2A8 addiu, and the pos[1] load vs the add. */
+/* Parked at 4 of 168 words with -fno-strict-aliasing. Build the list of up to
+   seven visible nodes shared by fallenLeafMain and arrowWaterMain.
+   The Original rebuilds the mask, object table address and 0.05f in each
+   iteration. The empty asm operands keep them in the loop and make the
+   position load precede the height addition. The mask and object table
+   setup still trade places with their respective entry loads. */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern char gcGlobalVar[];
@@ -52,7 +57,7 @@ static void func_00053058(char *obj, char *work, char *scale)
     if (count > 0) {
         __asm__("" : "+r"(n));
         __asm__ volatile("");
-        out = base + n * 0x20;
+        out = (char *)(n * 0x20 + (unsigned int)base);
         e = list;
         for (i = count; i != 0; i--, e += 0x14) {
             char *node = dldResolveB((unsigned int *)e);
@@ -72,7 +77,7 @@ static void func_00053058(char *obj, char *work, char *scale)
                     float sc = *(float *)(scale + 0x24);
 
                     k = 0.05f;
-                    __asm__ __volatile__("" : "+f"(k));
+                    __asm__ __volatile__("" : "+f"(k) : "f"(((float *)pos)[1]));
                     if (!(((float *)pos)[1] <= sc + k))
                         continue;
                 }
