@@ -1,12 +1,7 @@
 /* Matches only with -fno-strict-aliasing (config/ee_cflags.json), for
    iosAddIntcHandler. */
-typedef struct {
-    int id;
-    int intc;
-    int (*handler)(int);
-} IntcEntry;
-typedef struct { int count; int max_count; int init_count; int wait_threads; int attr; int option; } SemaParam;
-typedef void (*ResetCallback)(void);
+
+#include "kernel/iosintr.h"
 
 extern IntcEntry D_000405A0[];
 extern int D_00040624;
