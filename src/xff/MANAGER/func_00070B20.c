@@ -1,4 +1,4 @@
-/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 40 diffs (81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register, and cam is pinned to $s7), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original). */
+/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 38 diffs (81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register; cam is pinned to $s7; the main loop takes its group from w set before the camera calls, and stores through man->list[n++] so loop.c derives the list pointer), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original; the Original rematerialises &mtx for each call where ours holds it in $s1). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -304,13 +304,12 @@ void ExecFogColMan(int cam_)
     unsigned char *last;
     void **it;
     FogWork **p;
+    w = (FogWork *)man->gA0;
     n = 0;
     last = 0;
-    
     pos.q = get_camera_position(cam)->q;
     dir.q = get_camera_direction(cam)->q;
-    p = man->list;
-    for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+    for (it = isysGroupForFirst(w, 0); it != 0; it = isysGroupForNext(it, 0)) {
         last = *it;
         w = (FogWork *)GetObjWork(last, 0x18);
         if (w != 0 && w->enable != 0) {
@@ -342,7 +341,7 @@ void ExecFogColMan(int cam_)
                 }
             skip:
                 if (hit) {
-                    *p++ = w;
+                    man->list[n] = w;
                     n++;
                 }
             }
