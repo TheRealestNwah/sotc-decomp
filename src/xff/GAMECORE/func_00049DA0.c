@@ -1,4 +1,4 @@
-/* Parked: 90 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
+/* Parked: 54 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -23,7 +23,7 @@ int func_00049DA0(char *o, float *p, int n)
     register s128 *qp __asm__("$18") = &L.quat;
     float step;
     float f;
-    float lim;
+    register float lim asm("$4");
     char *b0;
 
     pts = *(char **)(o + 0x70);

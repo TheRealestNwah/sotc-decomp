@@ -1,4 +1,4 @@
-/* loadCdSeamlessStageFile: parked draft (~199 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
+/* loadCdSeamlessStageFile: parked draft (~158 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
 extern char D_0017A340[];
 extern char D_0017A3AC[];
 extern int D_0017A3D0;
@@ -24,10 +24,10 @@ extern void vschedSetNextFrameForceGarbage(void);
 #ifdef NONMATCHING
 int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y, int z)
 {
-    int idx;
-    int buf;
-    int mod;
-    int *p;
+    register int idx asm("$2");
+    register int buf asm("$4");
+    register int mod asm("$4");
+    register int * p asm("$2");
     char *e;
 
     if (mode == 0) {
