@@ -20,45 +20,16 @@
    func_0001FA68          the mesh class's (empty) object function.
    func_0001FA70          the mesh class's (empty) immediate-delete function.
    CreateMeshObj          creates a bare mesh object of the given size. */
+
+#include "manager/mesh.h"
+
 #include "common.h"
 
 /* The mesh class, at object + 0x20. */
-typedef struct {
-    char *buf[2]; /* the two packet buffers */
-    int count;
-    int nodes;
-    int cur; /* buffer meshDisp sends; meshFlip toggles it */
-    int qwc;
-    int nloop;
-    int pad1C[5];
-    char name[1];
-} MeshClass;
 
 /* One matrix uploaded to VU1 (DMA tag, VIF STCYCL/UNPACK, matrix, VIF command). */
-typedef struct {
-    unsigned long dmaTag;
-    unsigned int vifCycle;
-    unsigned int vifUnpack;
-    float matrix[16];
-    unsigned int command;
-    unsigned int padding[3];
-} MatrixPacket;
 
 /* The two light matrices uploaded to VU1. */
-typedef struct {
-    unsigned long dmaTag;
-    unsigned int vifCycle;
-    unsigned int vifUnpack;
-    float matrix[2][16];
-    unsigned int command;
-    unsigned int padding[3];
-} LightMatrixPacket;
-
-typedef struct {
-    MatrixPacket packet[2];
-    unsigned char *mesh;
-    unsigned int padding[3];
-} MeshInstance;
 
 #define GIF_TAG(nloop, eop, pre, prim, flg, nreg)                                                \
     ((unsigned long)(nloop) | ((unsigned long)(eop) << 15) | ((unsigned long)(pre) << 46) |    \
