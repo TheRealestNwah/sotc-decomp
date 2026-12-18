@@ -1,14 +1,7 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef struct {
-    s128 q0;
-    s128 q10;
-    s128 q20;
-    s128 q30;
-    s128 q40;
-    char pad50[0x30];
-    int x80;
-    int pad84[3];
-} SlideResult;
+/* The MANAGER swim Source group (swim .. motrootdyn_startswim). */
+
+#include "manager/swim.h"
+
 extern s128 ZeroPoint;
 extern s128 ZeroVector;
 extern char *GetCharacterClass(int);
