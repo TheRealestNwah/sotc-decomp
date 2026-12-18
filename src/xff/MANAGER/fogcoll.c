@@ -1,7 +1,6 @@
-/* func_00071738, func_00071AF0 and AddCollMan, from the MANAGER fog
- * collision Source group (NewCreateFogColClass .. AddCollMan), in Original
- * order. func_00071AF0's strcmp test only gets the Original's bnez (not
- * bnel) when its static callee func_00071738 is defined in the same file;
+/* The MANAGER fog collision Source group (NewCreateFogColClass ..
+ * AddCollMan), in Original order. func_00071AF0's strcmp test only gets the
+ * Original's bnez (not bnel) when its static callee func_00071738 is defined in the same file;
  * both are statics in the Original, and AddCollMan calls func_00071AF0
  * section-relative, so all three share this file. In func_00071738's case
  * 17, w+0x20, b+0x10, the 0.5f scale and b+0x30 are fixed by one empty
@@ -10,24 +9,7 @@
  * addresses are named as locals before the ternary: that stops loop.c from
  * hoisting their lui halves, so they are built straight into a0/v0. */
 
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
-
-typedef struct FogColMan {
-    char pad0[0x90];
-    int flags;
-    char pad94[4];
-    char g98[4];
-    char g9C[4];
-    char gA0[4];
-} FogColMan;
-
-typedef struct {
-    int hash;
-    char pad4[0x14];
-    int flags;
-    char pad1C[0x44];
-} FsEntry;
+#include "manager/fogcoll.h"
 
 extern FogColMan B_00148A40;
 extern int DldSysUndefSymbol;
@@ -295,8 +277,8 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
                 } while (i < n);
             }
         }
-        isysAddGroupWithLinkParam(obj, man->g9C, 0, 0);
-        _isysDeleteGroup(obj, man->g98, 0);
+        isysAddGroupWithLinkParam(obj, &man->g[1], 0, 0);
+        _isysDeleteGroup(obj, &man->g[0], 0);
         ret = 1;
     } else if (*(int *)(w + 0x40) & 0x100) {
         int flags;
@@ -332,13 +314,28 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
         *(int *)(w + 0x40) = nf;
         if (!(nf & 0x800))
             *(int *)(w + 0x40) = nf | 0x400;
-        isysAddGroupWithLinkParam(obj, man->gA0, 0, 0);
-        _isysDeleteGroup(obj, man->g9C, 0);
+        isysAddGroupWithLinkParam(obj, &man->g[2], 0, 0);
+        _isysDeleteGroup(obj, &man->g[1], 0);
         }
         ret = 1;
     }
 end:
     return ret;
+}
+
+extern void *memset(void *, int, unsigned int);
+extern void isysInitGroup(FogColGroup *);
+
+void InitFogColMan(void)
+{
+    FogColMan *m = &B_00148A40;
+    int i;
+    memset(m, 0, 0x2B0);
+    for (i = 127; i >= 0; i--)
+        m->a[i] = 0;
+    isysInitGroup(&m->g[0]);
+    isysInitGroup(&m->g[1]);
+    isysInitGroup(&m->g[2]);
 }
 
 extern char B_00148AD8[];
