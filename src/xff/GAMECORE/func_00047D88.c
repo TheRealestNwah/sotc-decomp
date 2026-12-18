@@ -28,7 +28,7 @@ static inline float vdist(void *a, void *b)
                          : "$2", "memory");
     return d;
 }
-void func_00047D88(char *o)
+static void func_00047D88(char *o)
 {
     char *w;
     int old;
