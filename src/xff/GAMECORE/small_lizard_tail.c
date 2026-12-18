@@ -1,13 +1,8 @@
 /* Source cleanup of the GAMECORE lizard_berry .. nico_SmallLizardTailStart Source group
    (ADR 0004): the small lizard tail's script setup, main loop and state handlers, in
    Original address order. No Original file name is known. */
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
-typedef struct {
-    char pad0[4];
-    int ctrl;
-} ScriptCtrlDef;
+#include "gamecore/small_lizard_tail.h"
 
 extern char gcGlobalVar[];
 extern char rootPtn[];
@@ -160,14 +155,6 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
    quadword and switches the script control to SCRDeath; on 2 it detaches the layout object, resets
    the sync mode, rotates YUnitVector by the layout's orientation quaternion (VU0) and picks
    SCRTailDamage or SCRTailFallDamage by the sign of the rotated Y component. */
-typedef struct {
-    char pad0[0x20];
-    int owner;
-    int old;
-    int state;
-    int flag;
-    s128 value;
-} PartState;
 
 static inline void rotateByQuat(Vec4 *out, Vec4 *q, Vec4 *v)
 {
