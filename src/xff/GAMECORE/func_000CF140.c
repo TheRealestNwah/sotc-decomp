@@ -1,13 +1,4 @@
-/* Parked: 2 diffs, same size. Lays out the MAP_ALL scroll-map sprites
- * (scale, scroll clamps, texture ST) and draws them. Remaining: the Original
- * stores +0x34 before +0x38 but allocates W(0x2C) to f5 and the screen
- * height to f6; every statement order that stores +0x34 first swaps f5/f6
- * (10 diffs). The second draw needs the held x temp (drawParts2) to load
- * +0x1C before SpriteMenuGetProgressiveOffset. 0x3F5B6DB6 spells 0.85714281f.
- * Permuter: base scoring failed (inf). */
-
-#ifdef NONMATCHING
-
+/* Lay out and draw the MAP_ALL scroll-map sprites. */
 extern const char RO_00180BE0[];
 extern const char RO_00180BE8[];
 
@@ -59,11 +50,16 @@ static void func_000CF140(void *menu, int unused, char *w)
     SpriteMenuSetSpriteObjectParam(&B_0019FC50, SpriteMenuGetPartsParamByHashStr(menu, RO_00180BE0, RO_00180BE0));
     SpriteMenuSetSpriteObjectParam(&B_0019FCA0, SpriteMenuGetPartsParamByHashStr(menu, RO_00180BE0, RO_00180BE8));
     W(float, 0x40) = getDrawScreenWidth();
-    W(float, 0x44) = getDrawScreenHeight() - 12;
+    {
+        /* Keep the screen height in f6 while the map offset uses f5. */
+        register float height asm("$f6") = getDrawScreenHeight() - 12;
+        __asm__("" : "+f"(height));
+        W(float, 0x44) = height;
+    }
     W(float, 0x14) = L(float, 0xC);
     W(int, 0x58) = 0x19;
-    W(float, 0x38) = W(float, 0x2C);
     W(float, 0x34) = W(float, 0x28) * W(float, 0x40) * 0.1f;
+    W(float, 0x38) = W(float, 0x2C);
     W(float, 0x3C) = -W(float, 0x30) * W(float, 0x44) * 0.1f;
     s = W(float, 0x18);
     W(float, 0x48) = -W(float, 0x34) * s;
@@ -91,5 +87,3 @@ static void func_000CF140(void *menu, int unused, char *w)
     B_0019FCA0.f[13] = W(float, 0x4C) + W(float, 0x54);
     drawAll(menu);
 }
-
-#endif
