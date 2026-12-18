@@ -1,3 +1,7 @@
+/* The KERNEL font Source group (get_letter_type .. iosGetFontIDWithEUC). */
+
+#include "kernel/iosfont.h"
+
 extern int strlen(const char *s);
 extern int B_000C2758[];
 extern char D_00040D98[];
@@ -5,9 +9,6 @@ extern int B_000C27A8;
 extern int B_000C27AC;
 extern int B_000C27B0;
 
-typedef struct {
-    char d[32];
-} FontData;
 extern FontData B_000C27B8[];
 
 static inline int sjis_to_jis(int code) {
