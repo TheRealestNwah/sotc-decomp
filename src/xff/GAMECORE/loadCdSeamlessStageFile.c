@@ -1,4 +1,4 @@
-/* loadCdSeamlessStageFile: parked draft (~158 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
+/* loadCdSeamlessStageFile: parked draft (~157 diffs; original is ~28 words longer: index calc compiles to movz here, explicit branches there) */
 extern char D_0017A340[];
 extern char D_0017A3AC[];
 extern int D_0017A3D0;
@@ -28,7 +28,7 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
     register int buf asm("$4");
     register int mod asm("$4");
     register int * p asm("$2");
-    char *e;
+    register char * e asm("$20");
 
     if (mode == 0) {
         idx = -1;

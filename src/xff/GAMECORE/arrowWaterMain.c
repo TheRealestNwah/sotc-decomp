@@ -1,5 +1,5 @@
 typedef int s128 __attribute__((mode(TI)));
-/* 77 diffs (was ~140, with -fno-strict-aliasing), same size (170 words). Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. The spawn predicate sets r = 1 behind an empty asm, which keeps it out of a store-flag (sltiu). Remaining: the Original branches on prev (we get movn), the table and work pointers sit in swapped saved registers, and the round-robin loop keeps extra copies of the count. */
+/* 76 diffs (was ~140, with -fno-strict-aliasing), same size (170 words). Arrow-water ripple effect update over a 25-entry table B_0018AD70 (stride 0x14: on, prev, pad, t, handle): spawns new entries (on && !prev) via func_00054388, round-robins one new handle via func_00054598 from the cursor at work+0x150, steps live ones (func_00052A38, func_000540D0), runs the group list (func_00052D18, stride 0x40), func_00053AE0, then copies on->prev and advances t by gcGlobalVar+0x190. The spawn predicate sets r = 1 behind an empty asm, which keeps it out of a store-flag (sltiu). Remaining: the Original branches on prev (we get movn), the table and work pointers sit in swapped saved registers, and the round-robin loop keeps extra copies of the count. */
 typedef struct {
     int on;
     int prev;
@@ -248,6 +248,7 @@ void arrowWaterMain(char *obj)
     for (i = 0; i < n; i++, s0++) {
         if (!(s0 < n))
             s0 = 0;
+            __asm__ volatile("");
         if (B_0018AD70[s0].on != 0 && B_0018AD70[s0].handle == 0) {
             B_0018AD70[s0].handle = func_00054598(s6 + (s0 << 7), s0);
             s2[0x150 / 4] = s0 + 1;

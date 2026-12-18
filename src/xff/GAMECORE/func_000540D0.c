@@ -1,4 +1,4 @@
-/* Parked: 100 diffs (was 158), same size (incl. the split tail func_00054350). Per-slot layout sync for a 25-entry table (B_0018AD70, 0x14 bytes each, object id at +8, active flag at +0x10): if the object's layout class exists and the slot is active, builds a yaw quaternion from o+0x30/o+0x34 (sign-flipped for negative o+0x34), stores it in the layout, rotates the owner-derived offset vector by it (VU0 quaternion-to-matrix block applied straight from registers), writes layout position = o+0x20 - rotated offset, regenerates the layout matrix at +0x158 and calls UpdateLayoutClassGeometry; if the layout is gone, clears and re-arms the slot found by id. Remaining: not diffed in detail yet. The entry id is read through a kept pointer (&table[idx].id), which the fail loop rereads, and the transform input is copied as a 4-float struct. Remaining: the Original keeps the table base and base+8 apart in $s3/$s5, and copies the vector with ld/sd pairs (8-aligned) where ours uses ldl/ldr. */
+/* Parked: 99 diffs (was 158), same size (incl. the split tail func_00054350). Per-slot layout sync for a 25-entry table (B_0018AD70, 0x14 bytes each, object id at +8, active flag at +0x10): if the object's layout class exists and the slot is active, builds a yaw quaternion from o+0x30/o+0x34 (sign-flipped for negative o+0x34), stores it in the layout, rotates the owner-derived offset vector by it (VU0 quaternion-to-matrix block applied straight from registers), writes layout position = o+0x20 - rotated offset, regenerates the layout matrix at +0x158 and calls UpdateLayoutClassGeometry; if the layout is gone, clears and re-arms the slot found by id. Remaining: not diffed in detail yet. The entry id is read through a kept pointer (&table[idx].id), which the fail loop rereads, and the transform input is copied as a 4-float struct. Remaining: the Original keeps the table base and base+8 apart in $s3/$s5, and copies the vector with ld/sd pairs (8-aligned) where ours uses ldl/ldr. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct {
@@ -69,6 +69,7 @@ static void func_000540D0(char *o, int idx)
         if (*(float *)(o + 0x34) < zero)
             y = -y;
         L.axis[1] = y;
+        __asm__ volatile("");
         SetQuaternionByCosineAxisRotateVWithNoRegularize(&L.q, L.axis, *(float *)(o + 0x30));
         **(s128 **)(lay + 0x13C) = L.q;
         L.t.x = *(float *)(*(char **)(*(char **)o + 0x114) + 0x70);
