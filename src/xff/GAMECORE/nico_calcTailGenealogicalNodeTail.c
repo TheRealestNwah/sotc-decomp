@@ -6,13 +6,6 @@ extern Pair RO_00181790;
 extern char *GetCharacterClass(int);
 extern void nico_calcTailGenealogicalNodeNext(void *);
 
-/* Parked: 2 diffs (same size, 81 words). The pair copied as one struct,
- * the entry address written inline in mkmat's arguments and ik aliased
- * through nv for the final store take it from 10. Remaining: the final
- * &L.v / &D_0017B8C4 argument setup is in the wrong order (the Original sets
- * a1 = &L.v first); reordering the asm operands or pointer locals did not
- * help. */
-#ifdef NONMATCHING
 static inline void mkmat(float *mm, char *q, char *t)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -54,14 +47,17 @@ void nico_calcTailGenealogicalNodeTail(int *obj)
     struct { Vec4 mat[4]; Pair v; } L;
     char *ik = *(char **)(GetCharacterClass(*obj) + 0x1118);
     char *nv;
-    int *pd;
+    int *nodeIndex;
+    Pair *vector;
     float *m = L.mat[0];
-
 
     L.v = RO_00181790;
     nv = ik;
     mkmat(m, (char *)((D_0017B8C4 << 4) + (int)ik), (char *)((D_0017B8C4 << 4) + (int)ik) + 0x280);
-    pd = &D_0017B8C4;
+    nodeIndex = &D_0017B8C4;
+    vector = &L.v;
+    /* Prepare the vector address before reloading the node index. */
+    __asm__("" : "+r"(nodeIndex) : "r"(vector));
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -72,11 +68,8 @@ void nico_calcTailGenealogicalNodeTail(int *obj)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"((char *)((*pd << 4) + (int)ik) + 0x290), "r"(L.mat), "r"(&L.v) : "memory");
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"((char *)((*pd << 4) + (int)ik) + 0x10) : "memory");
+                         : : "r"((char *)((*nodeIndex << 4) + (int)ik) + 0x290), "r"(L.mat), "r"(vector) : "memory");
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"((char *)((*nodeIndex << 4) + (int)ik) + 0x10) : "memory");
     nico_calcTailGenealogicalNodeNext(obj);
     *(int *)(nv + 0x3C0) = 1;
 }
-#else
-extern void nico_calcTailGenealogicalNodeTail(int *obj);
-#endif
