@@ -1,4 +1,4 @@
-/* ~96 diffs, same length (105 words). VIF packet allocator in the func_00018228 family (see that park): 0x140 bytes, two 0xB0-byte packets, 3-quad copy of D_00135F80, tags 0x60000008 / 0x6C048000 / 0x14000014, GS reg low words 8003 (value (arg<<7)|(arg?4:0x44)) and 8002 (value (arg<<7)|(arg?5:0x45)). Same register-allocation diffs as the family: the Original hoists constants into saved registers and recomputes (arg << 7) per use. */
+/* 91 diffs (96 before buf was pinned to $v0), same length (105 words). VIF packet allocator in the func_00018228 family (see that park): 0x140 bytes, two 0xB0-byte packets, 3-quad copy of D_00135F80, tags 0x60000008 / 0x6C048000 / 0x14000014, GS reg low words 8003 (value (arg<<7)|(arg?4:0x44)) and 8002 (value (arg<<7)|(arg?5:0x45)). Same register-allocation diffs as the family: the Original hoists constants into saved registers and recomputes (arg << 7) per use. */
 typedef unsigned long u64;
 typedef int s128 __attribute__((mode(TI)));
 extern char rootPtn[];
@@ -8,7 +8,7 @@ extern void *iosMallocAlign(void *, int, int);
 #ifdef NONMATCHING
 static void *func_00019FB8(int arg)
 {
-    char *buf = iosMallocAlign(rootPtn, 0x140, 0x10);
+    register char *buf asm("$2") = iosMallocAlign(rootPtn, 0x140, 0x10);
     int i;
     int j;
 

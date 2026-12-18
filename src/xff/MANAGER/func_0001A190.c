@@ -1,4 +1,4 @@
-/* ~96 diffs, same length (105 words). Larger variant of func_00019FB8 (see that file): 0x220 bytes, packets at +0x20 / +0x120, header count 0x14, 10-quad copy of D_00135FB0, tags 0x6000000F / 0x6C0B8000 / 0x14000014, GS reg low words 800A and 8000. */
+/* 93 diffs (98 before buf was pinned to $v0), same length (105 words). Larger variant of func_00019FB8 (see that file): 0x220 bytes, packets at +0x20 / +0x120, header count 0x14, 10-quad copy of D_00135FB0, tags 0x6000000F / 0x6C0B8000 / 0x14000014, GS reg low words 800A and 8000. */
 typedef unsigned long u64;
 typedef int s128 __attribute__((mode(TI)));
 extern char rootPtn[];
@@ -8,7 +8,7 @@ extern void *iosMallocAlign(void *, int, int);
 #ifdef NONMATCHING
 static void *func_0001A190(int arg)
 {
-    char *buf = iosMallocAlign(rootPtn, 0x220, 0x10);
+    register char *buf asm("$2") = iosMallocAlign(rootPtn, 0x220, 0x10);
     int i;
     int j;
 
