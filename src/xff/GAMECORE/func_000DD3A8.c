@@ -12,7 +12,7 @@ extern int is_acting_rewind_camera_dist_to_look_at(void *);
 extern float GAMEUTIL_get_interp_yaw(float, float, float);
 extern float GAMEUTIL_get_interp_pitch(float, float, float);
 
-#ifdef NONMATCHING /* 4 diffs (27 before ok was pinned to $18): frame, calls and branch structure match. The constant 1 compared against move, a3 and the keep-check result lives in one local, and an empty do-while after the prev load shapes the schedule (permuter; 32 -> 27; neither alone helps). Remaining: $s1/$s2 hold out and co the other way round (pinning them makes it worse), two arguments are set up in a different order before the first collision call, a bnel/bnez on the collision result, and a mov.s where the Original leaves a nop. */
+#ifdef NONMATCHING /* 1 diff: an empty asm "+r"(pos) after prev fixes the argument order before the first collision call. Remaining: the Original leaves the bne (a3 != 1) delay slot empty and reaches the forward-timer call with dt still in $f12; ours fills it with mov.s $f12, $f20. Two forward-timer calls (inner and outer else) give that shape but gcc doesn't cross-jump them (+4 words). Earlier notes: */ /* 4 diffs (27 before ok was pinned to $18): frame, calls and branch structure match. The constant 1 compared against move, a3 and the keep-check result lives in one local, and an empty do-while after the prev load shapes the schedule (permuter; 32 -> 27; neither alone helps). Remaining: $s1/$s2 hold out and co the other way round (pinning them makes it worse), two arguments are set up in a different order before the first collision call, a bnel/bnez on the collision result, and a mov.s where the Original leaves a nop. */
 #define DIST_SQ(d, a, b)     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "                          "lqc2 vf6, 0x0(%2)
 "                          "vsub.xyzw vf7, vf5, vf6
@@ -43,6 +43,7 @@ void func_000DD3A8(s128 *out, char *st0, char *co, int a3, float dt, int move, c
     if (move == one) {
         if (*(int *)(st + 0x44) == 0) {
             prev = co + 0x60;
+            __asm__("" : "+r"(pos));
             DIST_SQ(dpos, st, pos);
             DIST_SQ(dprev, st, prev);
             if (dprev < dpos) {
