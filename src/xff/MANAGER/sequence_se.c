@@ -1,3 +1,7 @@
+/* The MANAGER sequence se Source group (SequenceKickSE .. seSetKeyOnOff). */
+
+#include "manager/sequence_se.h"
+
 extern unsigned char *CreateSubLinkObjByGeometryPointer(char *, int);
 extern int sePlay3D(int, void *, int, int);
 extern void isysRequestDeleteObj(void *);
