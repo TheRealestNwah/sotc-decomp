@@ -1,6 +1,23 @@
-extern char RO_0011A908[];
 extern void *get_fast_get_malloc_partition(void);
 extern void *malloc_from_src_partition(void *, int, char *, int);
+
+typedef struct Def {
+    char pad0[0x2C];
+    int id;
+    float radius;
+    int prio;
+    char pad38[0x10];
+    int x48;
+} Def;
+
+typedef struct Node {
+    Def *def;
+    char pad4[0xC];
+    char body[0x10];
+    char pos[0x190];
+    struct Node *next;
+} Node;
+
 extern void func_000C5A50(char *, int, int, int, int, int);
 
 static inline float distSq(void *a, void *b)
@@ -18,62 +35,65 @@ static inline float distSq(void *a, void *b)
     return r;
 }
 
-#ifdef NONMATCHING
-/* 53 diffs with -fno-strict-aliasing (58 before ret was pinned to $a0; was 73; an empty asm after the second *(char **)node = def store, found by tools/sweep.py): register allocation (head/t1 saved registers swapped, cur not copied from a temporary) */
-static char *func_000C5718(char **head, void *pos, char *def, int a3, int t0, int t1, int t2)
+static inline Node *newNode(void *ptn, Def *def, int a3, int t0, int t1, int t2)
 {
-    register char *ret asm("$4");
-    char *cur;
-    char *prev;
-    char *node;
-    int id;
+    Node *node = malloc_from_src_partition(ptn, 0x1C0, "\xA5\xD1\xA1\xBC\xA5\xC6\xA5\xA3\xA5\xAF\xA5\xEB Emitter List", 1);
 
-    cur = *head;
-    ret = 0;
-    if (cur == 0)
+    if (node != 0) {
+        node->def = def;
+        func_000C5A50(node->body, a3, t0, t1, t2, def->x48);
+        node->next = 0;
+    }
+    return node;
+}
+
+static Node *func_000C5718(Node **head, void *pos, Def *def, int a3, int t0, int t1, int t2)
+{
+    Node *first = *head;
+    Node *ret = 0;
+    Node *cur;
+    Node *prev;
+    int id;
+    Def *fd;
+
+    if (first == 0)
         goto end;
-    id = *(int *)(def + 0x2C);
+    id = def->id;
+    fd = first->def;
     if (id == 0)
         goto end;
-    if (id != *(int *)(*(char **)cur + 0x2C))
+    if (id != fd->id)
         goto end;
-    if (!(distSq(pos, cur + 0x20) <= *(float *)(def + 0x30) * *(float *)(def + 0x30)))
+    if (!(distSq(pos, first->pos) <= def->radius * def->radius))
         goto end;
+    cur = first;
     prev = 0;
     goto test;
 next:
     prev = cur;
-    cur = *(char **)(cur + 0x1B0);
+    cur = cur->next;
     if (cur != 0)
         goto test;
-    node = malloc_from_src_partition(get_fast_get_malloc_partition(), 0x1C0, RO_0011A908, 1);
-    if (node != 0) {
-        *(char **)node = def;
-        func_000C5A50(node + 0x10, a3, t0, t1, t2, *(int *)(def + 0x48));
-        *(char **)(node + 0x1B0) = 0;
-    }
-    ret = node;
-    *(char **)(prev + 0x1B0) = ret;
+    ret = newNode(get_fast_get_malloc_partition(), def, a3, t0, t1, t2);
+    prev->next = ret;
     goto end;
 test:
-    if (!(*(int *)(def + 0x34) < *(int *)(*(char **)cur + 0x34)))
+    if (!(def->prio < cur->def->prio))
         goto next;
-    node = malloc_from_src_partition(get_fast_get_malloc_partition(), 0x1C0, RO_0011A908, 1);
-    if (node != 0) {
-        *(char **)node = def;
-        __asm__ volatile("");
-        func_000C5A50(node + 0x10, a3, t0, t1, t2, *(int *)(def + 0x48));
-        *(char **)(node + 0x1B0) = 0;
-    }
-    ret = node;
+    ret = newNode(get_fast_get_malloc_partition(), def, a3, t0, t1, t2);
     if (ret == 0)
         goto end;
-    if (prev == 0)
-        *head = ret;
+    if (prev != 0)
+        prev->next = ret;
     else
-        *(char **)(prev + 0x1B0) = ret;
-    *(char **)(node + 0x1B0) = cur;
+        *head = ret;
+    ret->next = cur;
 end:
     return ret;
 }
-#endif
+
+/* The standalone copy of the constructor, called from create_and_boot_particle_geodisp. */
+static Node *func_000C58E0(void *ptn, Def *def, int a2, int a3, int t0, int t1)
+{
+    return newNode(ptn, def, a2, a3, t0, t1);
+}
