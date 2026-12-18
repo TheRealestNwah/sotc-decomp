@@ -1,4 +1,4 @@
-/* Parked: 83 diffs with -fno-strict-aliasing (115 without), same size (156 words; Original continues into the split tail func_000456A0, which finishes the GetQuaternionFromMatrix call). Spawn orientation for a path actor: copies the source quad into the actor, picks a geometry position + surface plane (n % count) or, with no geometry, a random circle offset and a random unit direction; builds a right/up/forward frame with three VU0 normalise runs and two vopmula/vopmsub cross products, and calls GetQuaternionFromMatrix with the matrix in a stack struct (rows +0x50, +0x60, +0x70 copied to +0x10..+0x30, zero row +0x40; direction and ZeroPoint passed as 128-bit by-value args in a2/a3). Remaining: n is kept in s0 by the Original (ours a3), the s6 alias of &pos, and prologue/store order. */
+/* Parked: 82 diffs with -fno-strict-aliasing (115 without), same size (156 words; Original continues into the split tail func_000456A0, which finishes the GetQuaternionFromMatrix call). Spawn orientation for a path actor: copies the source quad into the actor, picks a geometry position + surface plane (n % count) or, with no geometry, a random circle offset and a random unit direction; builds a right/up/forward frame with three VU0 normalise runs and two vopmula/vopmsub cross products, and calls GetQuaternionFromMatrix with the matrix in a stack struct (rows +0x50, +0x60, +0x70 copied to +0x10..+0x30, zero row +0x40; direction and ZeroPoint passed as 128-bit by-value args in a2/a3). Remaining: n is kept in s0 by the Original (ours a3), the s6 alias of &pos, and prologue/store order. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -80,6 +80,7 @@ void func_00045458(char *o, char *src, int n)
         one = 1.0f;
         *(float *)s2 = 2.0f * iosGetRandom() - one;
         *(float *)(s2 + 4) = 2.0f * iosGetRandom() - one;
+        __asm__ volatile("");
         *(int *)(s2 + 0xC) = 0;
         *(float *)(s2 + 8) = 2.0f * iosGetRandom() - one;
         NORM(s2);
