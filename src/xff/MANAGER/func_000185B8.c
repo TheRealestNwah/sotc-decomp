@@ -1,5 +1,5 @@
-/* 89 diffs (was 94; an empty asm after the first a = arg != 0 ? ... select, found by tools/sweep.py), same length (100 words). VIF packet allocator in the func_00018228 family (see that park): 0x180 bytes, header count 4, two 0xB0-byte packets, 5-quad copy of D_00135D70 (the Original counts the copy down from 4 with bgez, unlike func_00018228), same constants and GS regs as func_00018228. Same register-allocation diffs as the family. */
-typedef unsigned long u64;
+/* 30 diffs (was 89), same length (100 words). VIF packet allocator in the func_00018228 family (see that park): 0x180 bytes, header count 4, two 0xB0-byte packets, 5-quad copy of D_00135D70 (the Original counts the copy down from 4 with bgez, unlike func_00018228), same constants and GS regs as func_00018228. The GIF tags and constants are s64 locals set before the loop, the packet slots are walked through a pointer, and both select values are computed at the top of the loop. Remaining: register allocation only (the 0x6000000A tag and the table pointer swap $s5/$s6, the arg copy and loop counter swap $t1/$t2, 2/0x42/0x10000000 rotate through $t3-$t5). */
+typedef long s64;
 typedef int s128 __attribute__((mode(TI)));
 extern char rootPtn[];
 extern s128 D_00135D70[];
@@ -9,38 +9,44 @@ extern void *iosMallocAlign(void *, int, int);
 static void *func_000185B8(int arg)
 {
     char *buf = iosMallocAlign(rootPtn, 0x180, 0x10);
+    s128 *table;
+    s64 giftag = 0x6000000A;
+    s64 tag20 = 0x1000400000008002L;
+    s64 four = 4;
+    s64 nloop = 0xDF00000004L;
+    s64 tag48 = 0x1000400000008005L;
+    char **slot;
     int i;
-    int j;
 
+    table = D_00135D70;
+    *(int *)buf = 4;
     *(int *)(buf + 8) = (int)(buf + 0x20);
     *(int *)(buf + 0xC) = (int)(buf + 0xD0);
-    *(int *)buf = 4;
     *(int *)(buf + 4) = 0;
+    slot = (char **)(buf + 8);
     for (i = 0; i < 2; i++) {
-        char *p = *(char **)(buf + 8 + i * 4);
-        s128 *src = D_00135D70;
+        char *p = *slot;
+        s128 *src = table;
         s128 *dst;
-        u64 a;
-        u64 b;
+        int j;
+        s64 sel = ((s64)arg << 7) | (arg == 0 ? 0x42 : 2);
+        s64 sel2 = ((s64)arg << 7) | (arg == 0 ? 0x42 : 2);
 
-        a = arg != 0 ? (u64)((arg << 7) | 2) : (u64)((arg << 7) | 0x42);
-        __asm__ volatile("");
-        b = arg != 0 ? (u64)((arg << 7) | 2) : (u64)((arg << 7) | 0x42);
-        *(u64 *)(p + 0x40) = (a << 47) | 0x1000400000008005UL;
-        *(u64 *)(p + 0) = 0x6000000AUL;
+        *(s64 *)(p + 0) = giftag;
         *(int *)(p + 8) = 0x10000000;
         *(int *)(p + 0xC) = 0;
         *(int *)(p + 0x10) = 0;
         *(int *)(p + 0x14) = 0;
         *(int *)(p + 0x18) = 0x1000101;
         *(int *)(p + 0x1C) = 0x6C0103A0;
-        *(u64 *)(p + 0x28) = 4;
+        *(s64 *)(p + 0x28) = four;
         *(int *)(p + 0x30) = 0;
         *(int *)(p + 0x34) = 0;
         *(int *)(p + 0x38) = 0;
         *(int *)(p + 0x3C) = 0x6C068000;
-        *(u64 *)(p + 0x48) = 0xDF00000004UL;
-        *(u64 *)(p + 0x20) = (b << 47) | 0x1000400000008002UL;
+        *(s64 *)(p + 0x48) = nloop;
+        *(s64 *)(p + 0x20) = (sel << 47) | tag20;
+        *(s64 *)(p + 0x40) = (sel2 << 47) | tag48;
         dst = (s128 *)(p + 0x50);
         for (j = 4; j >= 0; j--)
             *dst++ = *src++;
@@ -48,8 +54,9 @@ static void *func_000185B8(int arg)
         dst = (s128 *)((char *)dst + 4);
         *(int *)dst = 0;
         dst = (s128 *)((char *)dst + 4);
-        *(int *)((char *)dst + 4) = 0x10000000;
         *(int *)dst = 0;
+        *(int *)((char *)dst + 4) = 0x10000000;
+        slot += 1;
     }
     return buf;
 }
