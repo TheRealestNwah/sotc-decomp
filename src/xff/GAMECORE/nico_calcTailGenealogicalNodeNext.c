@@ -243,7 +243,7 @@ static inline void lerp4(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 
 #define CALC(a) GetMotionMatrixOfTargetFromParent((a)->unk8, (a)->unkC, (a)->unk10, (a)->unk4, (a)->unkB4, (a)->unkB8, (a)->unk14)
 
- /* Parked: 125 diffs, full length (380 words). Needs -fno-strict-aliasing, so D_0017B8C4 is reloaded after each quadword store as in the Original. Both 1.0f stores go through an empty asm, so the constant is rebuilt for the second one instead of reused from $f1. a, t and chara are pinned to the Original s-registers. Left: the Original rebuilds &q (sp+0x90) after GetDifferencialQuaternionWithNoRegularize, ours keeps it in $s2 from before the call, which shifts the scheduling of the following block (0x280-0x3CC); then temp register numbering. */
+ /* Parked: 68 diffs, full length (380 words). Needs -fno-strict-aliasing, so D_0017B8C4 is reloaded after each quadword store as in the Original. The first 1.0f store goes through an empty asm, so the second rebuilds the constant instead of reusing $f1. q is a TImode scalar (its address is resolved late, so &q is rebuilt after GetDifferencialQuaternionWithNoRegularize instead of kept in $s2), and normalize4nc and GetLimitationQuaternion share one pointer to it. a, t and chara are pinned to the Original s-registers. Left: temp register numbering and scheduling in the address blocks. */
 #ifdef NONMATCHING
 void nico_calcTailGenealogicalNodeNext(TailCtrl *a_)
 {
@@ -251,7 +251,7 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a_)
     Vec4 m[4];
     Vec4 inv[4];
     Vec4 v;
-    Vec4 q;
+    s128 qs;
     union { float f; int i; } d;
     register int chara asm("$18") = a->chara;
     register TailWork *t asm("$17") = *(TailWork **)(GetCharacterClass(chara) + 0x1118);
@@ -276,11 +276,15 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a_)
             matApply(&v, inv, tgt);
             normalize3(&v);
             scale3(&v, -1.0f);
-            { float one = 1.0f; __asm__("" : "+f"(one)); v.f[3] = one; }
-            GetDifferencialQuaternionWithNoRegularize(&q, &v, &ZUnitVector, &YUnitVector);
-            normalize4nc(&q);
-            r = r * 0.017453293f;
-            GetLimitationQuaternion(&a->unk4[a->unk14], &q, r + r);
+            v.f[3] = 1.0f;
+            GetDifferencialQuaternionWithNoRegularize((Vec4 *)&qs, &v, &ZUnitVector, &YUnitVector);
+            {
+                Vec4 *qp = (Vec4 *)&qs;
+
+                normalize4nc(qp);
+                r = r * 0.017453293f;
+                GetLimitationQuaternion(&a->unk4[a->unk14], qp, r + r);
+            }
             quatMul(&t->rot[D_0017B8C4], &t->rot[D_0017B8C4] - 1, &a->unk4[a->unk14]);
             normalize4(&t->rot[D_0017B8C4]);
             t->vel[D_0017B8C4].q = a->unk4[a->unk14].q;
