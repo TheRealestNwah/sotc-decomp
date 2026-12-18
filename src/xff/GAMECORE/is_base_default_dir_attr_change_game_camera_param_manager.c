@@ -1,5 +1,5 @@
 #ifdef NONMATCHING
-/* Parked: 24 words differ. The empty asm on same stops gcc threading the constant into each branch; the switch scores better than the if chain (31) but compiles to range tests where the Original compares 0, 4, 5 and 6 one at a time. Remaining: the Original keeps the result in $v0 and same in $v1, loads the kinds in the other order, and tests same with a branch instead of sltiu. */
+/* Parked: 22 words differ. An empty asm after the kind load (sweep) took it from 24. The empty asm on same stops gcc threading the constant into each branch; the switch scores better than the if chain (31) but compiles to range tests where the Original compares 0, 4, 5 and 6 one at a time. Remaining: the Original keeps the result in $v0 and same in $v1, loads the kinds in the other order, and tests same with a branch instead of sltiu. */
 int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
 {
     int ret = 0;
@@ -13,6 +13,7 @@ int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
         if (q != 0) {
             char *a0 = (char *)p + 0x6B0;
             int kind = *(int *)(a0 + 0x8C);
+            __asm__ volatile("");
 
             same = 0;
             if (kind == *(int *)(a2 + 0x8C)) {

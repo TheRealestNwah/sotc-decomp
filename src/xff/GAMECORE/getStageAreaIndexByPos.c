@@ -1,4 +1,4 @@
-/* 22 diffs, 1 word short (66 vs 67). Maps a world position to a stage-area grid cell: x/z are negated and offset by D_0017A340 f50/f54, divided by the cell sizes f40/f44, the integer cells divided again by d38 / d3C (the C divide-by-zero guards are the `break 0, 7` words) with the row flipped (n34 - z/d3C - 1), both clamped to -1 outside [0, n30) / [0, n34), and the index is row * n48 + col only when col < n48 and row < n4C, else -1. Computing x before z and the col divide before the row divide took it from 50 to 42; the empty asm after the divides (sweep) to 32; n48 read once into a local (permuter) to 22. Remaining: the Original keeps a copy of row in $t0 for the clamp, and its final tests use beql/bltzl into a shared -1 result. */
+/* 19 diffs, 1 word short (66 vs 67). Maps a world position to a stage-area grid cell: x/z are negated and offset by D_0017A340 f50/f54, divided by the cell sizes f40/f44, the integer cells divided again by d38 / d3C (the C divide-by-zero guards are the `break 0, 7` words) with the row flipped (n34 - z/d3C - 1), both clamped to -1 outside [0, n30) / [0, n34), and the index is row * n48 + col only when col < n48 and row < n4C, else -1. Computing x before z and the col divide before the row divide took it from 50 to 42; the empty asm after the divides (sweep) to 32; n48 read once into a local (permuter) to 22; pinning it to $8 (sweep) to 19. Remaining: the Original keeps a copy of row in $t0 for the clamp, and its final tests use beql/bltzl into a shared -1 result. */
 typedef struct {
     char pad0[0x30];
     int n30;
@@ -19,7 +19,7 @@ extern StageGrid D_0017A340;
 #ifdef NONMATCHING
 int getStageAreaIndexByPos(float *pos)
 {
-    int n48;
+    register int n48 asm("$8");
     int row;
     int col;
     float fx = -pos[0] - D_0017A340.f50;
