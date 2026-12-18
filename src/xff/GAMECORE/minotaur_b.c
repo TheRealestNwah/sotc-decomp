@@ -1,3 +1,7 @@
+/* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
+
+#include "gamecore/minotaur_b.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -13,11 +17,6 @@ extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void setRealColJudgeFunc(void *, void (*)(void));
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(16))) Vec4;
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { long long x, y; } Pair;
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
