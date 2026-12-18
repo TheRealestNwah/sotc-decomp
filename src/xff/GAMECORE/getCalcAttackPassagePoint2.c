@@ -1,4 +1,4 @@
-/* Parked attempt: full length (270 words), 78 differing words. */
+/* Parked attempt: full length (270 words), 43 differing words (was 78). o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). Remaining: o+0x20 reuses $s2 where the Original builds it in $v0, the case-2 copies (the Original keeps w+0x160 in $s3 and loads 0x190 late),, the case-1 height add operand order, and some temporaries in v0/v1 and a0/a1 swapped. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -80,8 +80,9 @@ static inline void matVec(void *d, void *m, void *v)
                          : "memory");
 }
 
-int getCalcAttackPassagePoint2(void *out, char *o)
+int getCalcAttackPassagePoint2(void *out, char *o_)
 {
+    register char *o asm("$18") = o_;
     Vec dir;
     Vec perp;
     Vec np;
@@ -99,11 +100,14 @@ int getCalcAttackPassagePoint2(void *out, char *o)
     SUB(&dir, pos, *(void **)((char *)*(int *)(o + 0x18) + 0x134));
     dir.y = 0.0f;
     NORM(&dir);
+    {
+    float l = sqlen(&dir);
     zero = 0.0f;
-    if (sqlen(&dir) == zero) {
+    if (l == zero) {
         SUB(&dir, pos, *(void **)((char *)*(int *)(o + 0x18) + 0x138));
         dir.y = zero;
         NORM(&dir);
+    }
     }
     quatAxis(&perp, o + 0xD0);
     perp.y = zero;
@@ -112,13 +116,13 @@ int getCalcAttackPassagePoint2(void *out, char *o)
     case 3:
         SUB(&a, w + 0x160, *(void **)((char *)*(int *)(o + 0x18) + 0x134));
         SUB(&b, w + 0x160, w + 0x170);
-        b.y = zero;
         a.y = zero;
+        b.y = zero;
         NORM(&a);
         NORM(&b);
         if (dot(&a, &b) < 0.049999998f) {
-            *(int *)(w + 0x154) = 0;
             *(int *)(w + 0x30) = 0;
+            *(int *)(w + 0x154) = 0;
             setRouteLockPathWork(path, 0);
         }
         break;    case 1:
@@ -134,7 +138,8 @@ int getCalcAttackPassagePoint2(void *out, char *o)
         if (chkAttainExecLayout(*(int *)(o + 4), w + 0x160, *(void **)(o + 0x18), *(void **)(o + 0x14)) == 1
             || distxz(pos, *(void **)((char *)*(int *)(o + 0x18) + 0x134)) < *(float *)(w + 0x194)
             || ClipCollisionDirect(hit, *(void **)((char *)*(int *)(o + 0x18) + 0x134), pos, getPathColiGroup(*(int *)(o + 4))) != 0) {
-            *(int *)(w + 0x154) = 3;
+            bits = 3;
+            *(int *)(w + 0x154) = bits;
             __asm__ __volatile__("");
             ((Vec *)(w + 0x160))->q = *(s128 *)((s128 *)pos);
             ((Vec *)(w + 0x170))->q = *(s128 *)(*(s128 **)((char *)*(int *)(o + 0x18) + 0x134));
