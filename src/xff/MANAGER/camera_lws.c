@@ -60,170 +60,20 @@
    func_000E74B8 its char-offset view of CameraLwsAnimeData.
    Needs -fno-strict-aliasing (config/ee_cflags.json), from get_blend_sub_camera_lws_animation,
    get_camera_lws_animation_data and get_interest_type_camera_lws_animation_data. */
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { s128 q; } Vector;
-typedef Vector Vec4;
 
-typedef struct {
-    int id;
-    int frame;
-    int next;
-    int pad0C;
-    Vec4 rot;
-    Vec4 rot_speed;
-    Vec4 pos;
-    Vec4 pos_speed;
-    int unk50;
-    int unk54;
-    int pad58[2];
-    Vec4 target;
-    Vec4 target_speed;
-    int unk80;
-    int unk84;
-    int unk88;
-    float scale;
-} CameraLwsAnimeData;
-
-typedef struct { float x, y, z; int w; } __attribute__((aligned(8))) V;
-
-typedef struct {
-    char prefix[0x10];
-    Vector position;
-    char pad20[0x10];
-    int auxiliary;
-    char tail[0x2C];
-} AnimationSample;
-
-typedef struct {
-    char *mot;
-    int a;
-    float b;
-    float c;
-    int pad10;
-    int pad14;
-    int d;
-    float e;
-    int f;
-    int g;
-    float ratio;
-    float inv;
-    char table[1];
-} AnimClass;
+#include "manager/camera_lws.h"
 
 /* A camera LWS animation slot. */
-typedef struct CameraAnimation {
-    int id;
-    AnimClass animation;
-    char animationReserved[0x40 - sizeof(AnimClass)];
-    int field44, geometryReference, reserved4C;
-    char geometry[0x40];
-    Vector position;
-    int callbackActive;
-    void (*callback)(void *);
-    void *callbackArg;
-    int fieldAC, fieldB0, fieldB4;
-    char reservedB8[8];
-} CameraAnimation;
 
 /* B_0015DC18 and B_0015DC70: one word of each slot, referenced by name. */
-typedef struct {
-    int ref;
-    char pad[0xBC];
-} CamLwsRef;
 
 /* func_000E5CF8's view of a slot. */
-typedef struct {
-    char pad0[0x10];
-    int flags;
-} LwsDef;
-
-typedef struct {
-    LwsDef *def;
-    char anim[0x40];
-    int motion;
-    int usePos;
-    int x4C;
-    char gp[0x40];
-    s128 pos;
-    int xA0;
-    void (*callback)(int);
-    int callbackArg;
-    int xAC;
-    int started;
-    int xB4;
-    char padB8[0xC0 - 0xB8];
-} CameraLwsAnime;
 
 /* func_000E6100's view of a slot. */
-typedef struct ShapeObj {
-    char pad0[0x64];
-    int type;
-    float in[3];
-    float out[3];
-} ShapeObj;
-typedef struct ShapeSlot {
-    ShapeObj *obj;
-    char pad4[0x4C];
-    char geo[0x40];
-    s128 pos;
-} ShapeSlot;
-typedef struct Color {
-    float r, g, b, a;
-} __attribute__((aligned(8))) Color;
 
 /* disp_camera_lws_animation_debug_info's view of a slot. */
-typedef struct Ctx {
-    char data[0x40];
-} Ctx;
-typedef union PairW {
-    long l;
-    float f[2];
-} PairW;
-typedef struct Pair {
-    PairW a, b;
-} Pair;
-typedef struct DebugObj {
-    char pad0[0x18];
-    unsigned int ref;
-    float radius;
-} DebugObj;
-typedef struct DebugSlot {
-    DebugObj *obj;
-    char pad4[0x8C];
-    char xform[0x30];
-} DebugSlot;
-
-typedef struct { char pad[0x10]; unsigned int lo:3; unsigned int type:3; } AnimObj;
-
-typedef struct { const char *name; char pad4[0xC4]; } CameraLwsParam;
-
-typedef struct {
-    char pad0[0xC8];
-} CameraLwsAnimation;
-
-typedef struct {
-    char pad0[0xC];
-    int count;
-    CameraLwsAnimation *animations;
-} CameraLwsSegment;
 
 /* func_000E7388's views. */
-typedef union { s128 q; float f[4]; } QF;
-typedef struct {
-    char pad0[0x18];
-    unsigned int ref;
-    float radius;
-} EffectDef;
-typedef struct {
-    char pad0[0x90];
-    QF pos;
-    char padA0[0xB4 - 0xA0];
-    int active;
-} EffectObj;
-typedef struct {
-    char pad0[0x134];
-    float *pos;
-} LayoutClass;
 
 extern int D_00139F3C;
 extern int D_00139F40;
@@ -266,9 +116,6 @@ extern char *GetCharacterClass(void *);
 extern int GetCharacterClassCurAnimationFrameRate(char *cls);
 extern void fsEffectSetParam(void *);
 
-int is_sub_type_camera_lws_animation(void *arg0);
-int is_interest_type_camera_lws_animation(void *arg0);
-void *get_main_type_camera_lws_animation(void);
 static float func_000E72E0(char *p, void *a, void *b);
 static void func_000E7388(EffectObj *obj, EffectDef *def, void *layout);
 static void func_000E74B8(char *out, int **anim, int a, int b);
