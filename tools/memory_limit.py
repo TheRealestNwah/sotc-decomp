@@ -1,5 +1,9 @@
 """Cap each process of a search tool, so a runaway one fails with MemoryError
-instead of using up the machine's memory (#5278)."""
+instead of using up the machine's memory (#5278).
+
+On Windows the cap's job object also ends the tool's children when the tool
+itself exits or is killed (a `timeout` on a permuter run), so its workers don't
+outlive it (#5346)."""
 
 from __future__ import annotations
 
@@ -10,7 +14,9 @@ LIMIT = 4 << 30  # bytes per process; a healthy search process stays under 100 M
 
 
 def limit_memory(limit: int = LIMIT) -> None:
-    """Limit this process and the ones it starts, each to `limit` bytes."""
+    """Limit this process and the ones it starts, each to `limit` bytes.
+
+    On Windows, the processes it starts also end when this one does."""
     if sys.platform != "win32":
         import resource
 
@@ -56,7 +62,9 @@ def limit_memory(limit: int = LIMIT) -> None:
     kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
 
     info = Extended()
-    info.BasicLimitInformation.LimitFlags = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    # JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: the job's
+    # only handle is this process's, so the job closes, and kills the rest, when it exits.
+    info.BasicLimitInformation.LimitFlags = 0x100 | 0x2000
     info.ProcessMemoryLimit = limit
     job = kernel32.CreateJobObjectW(None, None)
     if not (
