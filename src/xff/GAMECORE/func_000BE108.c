@@ -1,5 +1,4 @@
-/* func_000BE108: Parked attempt, 36 diffs, same size (with the split tail). Everything after the prologue matches except the scheduling of the alpha conversion against the UV struct copy and loop constants (the Original converts late and loads D_0017AFFC first). */
-#ifdef NONMATCHING
+/* -fno-strict-aliasing (config/ee_cflags.json) keeps the alpha conversion after the UV copy and the loop constants, like the Original. */
 typedef struct { unsigned int u0, v0, u1, v1; } __attribute__((aligned(16))) UV;
 extern UV RO_00180230;
 extern float B_0019CCD4;
@@ -58,4 +57,3 @@ static void func_000BE108(char *obj, int *in, int *out)
     gsReg(4, (long)out[0] | ((long)out[1] << 0x10) | ((long)0xFFFE524F << 0x20));
 }
 
-#endif
