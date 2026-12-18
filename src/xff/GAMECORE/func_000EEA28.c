@@ -1,5 +1,4 @@
-/* func_000EEA28: Parked attempt, 27 diffs with -fno-strict-aliasing (33 without), same size (with the split tail). Camera-param blend over a list. Remaining: s6/s7 swap (arg3 vs saved sp) and helper argument scheduling. */
-#ifdef NONMATCHING
+/* Camera-param blend over a list: blends every entry into p, then blends again over the entries whose param kind matches p's (isSameCamParam), weighted by 1/sum. Per-file -fno-strict-aliasing. What matters: the helper has one "return 0" at the end, reached by every failed test, and "return 1" at the two successes; the early exits jump to the end of the variable-length-array block instead of returning, so the saved stack pointer has one restore and is allocated after a3; the second func_000F2A80 call passes its float last (cast prototype) to set it up in the delay slot. */
 typedef struct {
     int n;
     int items;
@@ -13,10 +12,9 @@ extern void func_000F2A80(float *, int *, float *, int *, float, int, char *, in
 static inline int isSameCamParam(char *a, char *b)
 {
     char *x;
-    int k;
     char *y;
+    int k;
     int v;
-    int r;
 
     if (b != 0) {
         x = a + 0x4C;
@@ -25,36 +23,23 @@ static inline int isSameCamParam(char *a, char *b)
         if (k == *(int *)(y + 0x8C)) {
             if (*(int *)(x + 0xA8) == *(int *)(y + 0xA8)) {
                 if (k == 1) {
-                    r = 1;
-                } else {
-                    v = *(int *)(x + 0x90);
-                    if (v == *(int *)(y + 0x90)) {
-                        if ((unsigned int)(v - 0x64) < 3) {
-                            if (k == 0 || k == 4 || k == 5 || k == 6) {
-                                r = 1;
-                            } else {
-                                r = 0;
-                            }
-                        } else {
-                            r = 0;
+                    return 1;
+                }
+                v = *(int *)(x + 0x90);
+                if (v == *(int *)(y + 0x90)) {
+                    if ((unsigned int)(v - 0x64) < 3) {
+                        if (k == 0 || k == 4 || k == 5 || k == 6) {
+                            return 1;
                         }
-                    } else {
-                        r = 0;
                     }
                 }
-            } else {
-                r = 0;
             }
-        } else {
-            r = 0;
         }
-    } else {
-        r = 0;
     }
-    return r;
+    return 0;
 }
 
-void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
+static void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
 {
     int i;
     int cnt;
@@ -74,7 +59,7 @@ void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
 
         func_000EDCA8(p, sel);
         if (l->n < 2) {
-            return;
+            goto end;
         }
         i1 = 0;
         i2 = 0;
@@ -93,15 +78,15 @@ void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
             }
         }
         if (cnt < 2) {
-            return;
+            goto end;
         }
         inv = 1.0f / sum;
         last = cnt - 1;
         for (i = 0; i < last; i++) {
-            func_000F2A80(&w, &i1, &w2, &i2, inv, i, p, same);
+            ((void (*)(float *, int *, float *, int *, int, char *, int *, float))func_000F2A80)(&w, &i1, &w2, &i2, i, p, same, inv);
             func_000F2610(p + 0x4C, (char *)i1 + 0x4C, (char *)i2 + 0x4C, w, w2);
         }
+end:;
     }
 }
 
-#endif
