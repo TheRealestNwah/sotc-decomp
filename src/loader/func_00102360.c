@@ -1,4 +1,4 @@
-/* Parked attempt: 4 words differ. The original schedules "move s0,v0" (the
+/* Parked attempt: 6 words differ (was 7: 0x7F pinned to $5 for ChangeThreadPriority). The original schedules "move s0,v0" (the
    thread id) into the delay slot of the jal to LoaderSysExecuteRecoveryFirstProcess
    and the loop counter clear into ChangeThreadPriority's slot; gcc 2.96 moves the
    id copy above the $gp reload instead. The volatile "la $gp, _gp" form gives 17
@@ -26,7 +26,7 @@ void func_00102360(unsigned int stat, unsigned int cause, unsigned int epc, unsi
     __asm__("la %0, _gp" : "=r"(gp));
 
     LoaderSysExecuteRecoveryFirstProcess();
-    ChangeThreadPriority(id, 0x7F);
+    { register int pr asm("$5") = 0x7F; ChangeThreadPriority(id, pr); }
     EIntr();
     LoaderSysPrintf(D_001368A0, id);
 
