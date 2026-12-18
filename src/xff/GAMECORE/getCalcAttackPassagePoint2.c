@@ -1,4 +1,4 @@
-/* Parked attempt: full length (270 words), 43 differing words (was 78). o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). Remaining: o+0x20 reuses $s2 where the Original builds it in $v0, the case-2 copies (the Original keeps w+0x160 in $s3 and loads 0x190 late),, the case-1 height add operand order, and some temporaries in v0/v1 and a0/a1 swapped. */
+/* Parked attempt: full length (270 words), 32 differing words (was 78). The SUB asm lists its destination operand first (the Original sets up the destination address before the sources), o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). Remaining: o+0x20 reuses $s2 where the Original builds it in $v0, the case-2 copies (the Original keeps w+0x160 in $s3 and loads 0x190 late),, the case-1 height add operand order, and some temporaries in v0/v1 and a0/a1 swapped. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -15,7 +15,7 @@ extern int chkAttainExecLayout(int, void *, void *, void *);
 extern int getPathColiGroup(int);
 extern int ClipCollisionDirect(void *, void *, void *, int);
 
-#define SUB(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nlqc2 vf6, 0x0(%1)\nvsub.xyzw vf7, vf5, vf6\nsqc2 vf7, 0x0(%2)\n" : : "r"(a), "r"(b), "r"(d) : "memory")
+#define SUB(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyzw vf7, vf5, vf6\nsqc2 vf7, 0x0(%0)\n" : : "r"(d), "r"(a), "r"(b): "memory")
 #define ADD(d, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nlqc2 vf6, 0x0(%1)\nvadd.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%2)\n" : : "r"(a), "r"(b), "r"(d) : "memory")
 #define NORM(d) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nvmul.xyz vf7, vf5, vf5\nvmulax.w ACC, vf0, vf7x\nvmadday.w ACC, vf0, vf7y\nvmaddz.w vf7, vf0, vf7z\nvrsqrt Q, vf0w, vf7w\nvwaitq\nvmulq.xyz vf5, vf5, Q\nsqc2 vf5, 0x0(%0)\n" : : "r"(d) : "memory")
 #define SCALE(d, a, s) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nqmtc2.ni %1, vf6\nvmulx.xyz vf5, vf5, vf6x\nsqc2 vf5, 0x0(%2)\n" : : "r"(a), "r"(s), "r"(d) : "memory")
