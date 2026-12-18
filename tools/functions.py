@@ -206,15 +206,68 @@ def _cut(elf: ELFFile, start: int, size: int) -> Function:
     return Function(words, own)
 
 
+_STARTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _function_starts(elf: ELFFile) -> list[int]:
+    """Sorted .text offsets where a function may start: every named function,
+    and every .text offset a section-relative relocation points at (a call,
+    a function pointer, or a jump-table case, which can sit inside a
+    function). Labels spimdisasm made where it split a function at a tail
+    call aren't referenced, so a function runs on through them."""
+    with _ELF_LOCK:
+        if elf not in _STARTS:
+            starts = {start for start, _, _ in _read_text_functions(elf)}
+            for section in elf.iter_sections():
+                if section.name.startswith((".rel.", ".rela.")):
+                    continue
+                for reloc in read_relocs(elf, section.name).values():
+                    if (
+                        reloc.section_relative
+                        and reloc.target == ".text"
+                        and reloc.addend is not None
+                    ):
+                        starts.add(reloc.addend)
+            _STARTS[elf] = sorted(starts)
+        return _STARTS[elf]
+
+
 def functions(elf: ELFFile) -> dict[str, Function]:
     """Every named function in the object's .text."""
     return {name: _cut(elf, start, size) for start, size, name in _text_functions(elf)}
 
 
+def _unconditional_jump(word: int) -> bool:
+    """J, or JR on any register (a return, a tail call or a switch)."""
+    return word >> 26 == 2 or (word >> 26 == 0 and word & 0x3F == 8)
+
+
+def _static_size(elf: ELFFile, start: int, size: int) -> int:
+    """The Original's size for a Placeholder-named static whose C compiled to
+    `size` bytes. A C that ends right after an unconditional jump's delay
+    slot keeps its size. One that stops elsewhere dropped code, so the
+    Original runs on to the end of the next unconditional jump's delay slot,
+    no further than the next function start; scoring then shows a `length`
+    mismatch instead of hiding the dropped words (#5326). A C longer than
+    that (a split-off tail, or a case label taken for a start) keeps its size."""
+    data, _ = _text(elf)
+    starts = _function_starts(elf)
+    i = bisect.bisect_right(starts, start)
+    limit = starts[i] if i < len(starts) else len(data)
+    end = start + size
+    o = max(start, end - 8)
+    while o + 8 <= limit:
+        if _unconditional_jump(int.from_bytes(data[o : o + 4], "little")):
+            return max(size, o + 8 - start)
+        o += 4
+    return max(size, limit - start)
+
+
 def function(elf: ELFFile, name: str, size: int | None = None) -> Function:
     """One function, by symbol name or by Placeholder name. A Placeholder-named
     static has no symbol: it starts at its asm label's address (a file offset)
-    and is `size` bytes long, which the caller takes from the C it compiled.
+    and is `size` bytes long, which the caller takes from the C it compiled,
+    unless the C stops short of the Original's end (see _static_size).
     A gcc nested function's name (func_000BF880.0) is looked up without its
     .N suffix. Raises KeyError when there's no such function."""
     for start, sym_size, sym_name in _text_functions(elf):
@@ -233,7 +286,7 @@ def function(elf: ELFFile, name: str, size: int | None = None) -> Function:
     start = int(m.group(1), 16) - text["sh_offset"]  # asm addresses are file offsets
     if not 0 <= start < text["sh_size"]:
         raise KeyError(f"{name}: address outside .text")
-    return _cut(elf, start, size)
+    return _cut(elf, start, _static_size(elf, start, size))
 
 
 def describe(reloc: Reloc | None) -> str:
