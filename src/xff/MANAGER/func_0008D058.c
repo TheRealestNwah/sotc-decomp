@@ -1,5 +1,9 @@
-/* Parked: 1 diff, same size (118 words). Debug draw of a circle sweep: fills the layer 0x17 state, draws two vertical axis lines (z = B then A), calls func_0008CDA0 twice, then loops ang over 0..2*pi in pi/2 steps: sincos of ang and of step, two VU0 scalings of the step sincos by A and B, and one line segment per pass. Prototype order of func_0008CDA0 (float, float, float, int, int) and iosGetSinCosf (float, float *) fixes the argument setup. Remaining: the second iosGetSinCosf call takes its address as a fresh `addiu $a0, $sp, 0x10`; ours reuses the s0 copy. A 25-minute permuter run found nothing better. */
-#ifdef NONMATCHING
+/* Debug draw of a circle sweep: fills the layer 0x17 state, draws two
+ * vertical axis lines (z = B then A), calls func_0008CDA0 twice, then loops
+ * ang over 0..2*pi in pi/2 steps: sincos of ang and of step, two VU0
+ * scalings of the step sincos by A and B, and one line segment per pass.
+ * The step sincos goes through an inline helper so the call rebuilds its
+ * address (addiu a0,sp,0x10) instead of reusing the asm inputs' copy. */
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
 extern void glColor4f(float, float, float, float);
@@ -9,6 +13,11 @@ extern void glBlendFunc(int, int);
 extern void glVertex3f(float, float, float);
 extern void iosGetSinCosf(float angle, float *out);
 extern void func_0008CDA0(float, float, float, int, int);
+
+static inline void sc2(float x, float *o)
+{
+    iosGetSinCosf(x, o);
+}
 
 static void func_0008D058(float *color, float step, float A, float B)
 {
@@ -32,7 +41,7 @@ static void func_0008D058(float *color, float step, float A, float B)
     ang = 0.0f;
     do {
         iosGetSinCosf(ang, sc);
-        iosGetSinCosf(step, a);
+        sc2(step, a);
         glBegin(1);
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "qmtc2.ni %2, vf6\n"
@@ -51,4 +60,3 @@ static void func_0008D058(float *color, float step, float A, float B)
     } while (ang < 6.2831853f);
     iosDlPopLayer();
 }
-#endif
