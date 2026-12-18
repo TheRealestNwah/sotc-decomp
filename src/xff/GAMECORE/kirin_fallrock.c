@@ -1,3 +1,7 @@
+/* The GAMECORE Kirin falling rock Source group (SCRKirinFallRockEnd .. SCRConditionKirinIntervalOfMovement). */
+
+#include "gamecore/kirin_fallrock.h"
+
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(int);
 extern int SCRGetFirstObj(void *);
