@@ -1,9 +1,9 @@
+/* The GAMECORE knight boss script Source group (SCRKnightBossPartsDelete .. SCRConditionKnightGetStandKeyFlag). */
+
+#include "gamecore/knight_boss_script.h"
+
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(void *);
-typedef struct {
-    char p0[8];
-    int id;
-} GameObj;
 extern GameObj *GameObject_KNIGHT_ARM_BREAK;
 extern GameObj *GameObject_KNIGHT_ARM_PARTS;
 extern GameObj *GameObject_KNIGHT_NECK_PARTS;
