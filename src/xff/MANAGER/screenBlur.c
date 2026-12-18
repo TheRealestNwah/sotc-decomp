@@ -1,4 +1,4 @@
-/* Parked: 90 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect, rgba and uv, the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. Left: register choice in the rect/uv setup, the w == 256 TEX0 or-order, f-register picks in both draw paths, and the rotation block's schedule. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
+/* Parked: 72 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. Left: the w == 256 TEX0 or-order, f-register picks in both draw paths, and the rotation block's schedule. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
 #ifdef NONMATCHING
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
 typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
@@ -71,13 +71,13 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     gsReg(0x14, 0x60);
     col = (BgVec){ { (-w / 2) << 4, (-h / 2) << 4, w << 4, h << 4 } };
     rgba = (BgVec){ { 0x80, 0x80, 0x80, 0x80 } };
-    uv = (BgVec){ { 4, 4, sw << 4, sh << 4 } };
+    uv.v[0] = 4; uv.v[1] = 4; uv.v[2] = sw << 4; uv.v[3] = sh << 4;
     gsReg(6, getDrawBufferAddressTBP() | ((unsigned long)(sw / 64) << 14) | tex0);
     spriteTexFast(col.v[0], col.v[1], col.v[2], col.v[3], 0xFFFFFF, uv.v, rgba.v, 0);
     gsReg(0x47, 0x31001);
     gsReg(0x3F, 0);
     if (w == 0x100)
-        gsReg(6, getFrameBufferSizeTBP() | 0x10000 | (0xC402L << 19));
+        { long t = getFrameBufferSizeTBP() | 0x10000; register long k asm("$2") = 0xC402L << 19; gsReg(6, t | k); }
     else
         gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | tex0);
     gsReg(0x4C, getDrawBufferAddressFBP() | ((unsigned long)((sw >> 6) & 0x3F) << 16));
