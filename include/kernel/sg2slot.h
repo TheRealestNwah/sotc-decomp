@@ -63,9 +63,11 @@ typedef struct {
     int x6C;
     int directPitch;
     short volPhase[2];
-    int lfoPitchSpeed;
-    int lfoPitchDepth;
-    int lfoPitchCount;
+    struct {
+        int speed;
+        int depth;
+        int count;
+    } lfoPitch; /* nested: its stores go through slot+0x70 with 8/0xC/0x10 */
     int lfoPitchTbl;
     int lfoPitchCur;
     int lfoPitchEnd;

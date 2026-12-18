@@ -10,8 +10,8 @@ void Sg2SlotSetLfoPitchDepth(int slot, int depth)
     } else {
         adjusted = 0;
     }
-    B_000DE370[slot].lfoPitchDepth = adjusted;
-    if (depth != 0 && B_000DE370[slot].lfoPitchSpeed != 0)
+    B_000DE370[slot].lfoPitch.depth = adjusted;
+    if (depth != 0 && B_000DE370[slot].lfoPitch.speed != 0)
         B_000DE370[slot].flags |= 0x400;
     else
         B_000DE370[slot].flags &= ~0x400;
