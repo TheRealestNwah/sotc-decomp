@@ -1,43 +1,7 @@
 /* Script objects: sub-thread objects grouped by priority, run once a frame
  * by execScript, with their finish and delete callbacks. */
 
-typedef void (*ScriptCallBack)(void *, int);
-
-typedef struct ScriptClass {
-    int thread;
-    char pad4[0x1C];
-    int priority;
-    int entry;
-    unsigned char state; /* 0 not started, 1 running, 2 finished */
-    unsigned char flags;
-    char pad2A[2];
-    int parent;
-    int group;
-    int work; /* freed with iosFree */
-    int reset;
-    int *env;
-    int w40;
-    int w44;
-    int w48;
-    ScriptCallBack finish;
-    int finishArg;
-    ScriptCallBack del;
-    int delArg;
-    ScriptCallBack del2;
-    int del2Arg;
-} ScriptClass;
-
-typedef struct ScriptParam {
-    int func;
-    int arg4;
-    int arg8;
-    int priority;
-    int parent;
-    int flag14;
-    int w18;
-    int w1C;
-    int w20;
-} ScriptParam;
+#include "manager/script.h"
 
 extern int execScriptGroup[];
 static void T_00087920(void *o);
@@ -288,8 +252,6 @@ static void func_000878B0(char *o)
     }
     isysFlushISYSLetterObj(o);
 }
-
-typedef void (*Hook)(void *, void *);
 
 static void T_00087920(void *o)
 {
