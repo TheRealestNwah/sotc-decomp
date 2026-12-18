@@ -1,4 +1,4 @@
-/* Parked: 25 diffs, same size. AI state machine on o+0x38 (states 1..10, jump table RO_0017D170): timer checks on 0x44/0x48, a distance check against the layout position in state 5 that faces the object and picks state 6 or 7 by the dot product with ZUnitVector rotated by the layout quaternion, a speed check in state 7 (same shape as func_00047D88's first test), the path end in state 8 and the group-done scan in state 9. Each case has its own locals; shared ones made them global pseudos (60 diffs). Remaining, all in state 5: the rotate operands get a1/a0 instead of a0/a1, and the Original recomputes &fwd (sp+0x10) for the dot product instead of reusing fp in s0. */
+/* Parked: 6 diffs, same size. AI state machine on o+0x38 (states 1..10, jump table RO_0017D170): timer checks on 0x44/0x48, a distance check against the layout position in state 5 that faces the object and picks state 6 or 7 by the dot product with ZUnitVector rotated by the layout quaternion, a speed check in state 7 (same shape as func_00047D88's first test), the path end in state 8 and the group-done scan in state 9. Each case has its own locals; shared ones made them global pseudos (60 diffs). State 5 reads the layout position through a pointer pinned to $5 (was 2 more), and gives the dot product a fresh copy of &fwd pinned to $4 through an empty asm (was 25). Remaining, all in state 5: &ZUnitVector for rotate goes to a2 instead of a0, the quaternion to a0 instead of a1 (pins on rotate's arguments are lost in the inline's parameter copies, and reordering its asm operands changes nothing), and the dot product's a0 comes from s0 instead of a fresh addiu a0,sp,0x10 (the $4 copy alone gives the addiu, 8 diffs, but not together with the $5 pin). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -159,11 +159,19 @@ static void func_000450B8(char *o)
         if (vdist2(*(void **)(lc + 0x134), o + 0x180) < 9.0f) {
             fp = &fwd;
             lc = GetLayoutClass(I(o, 8));
-            pos.q = **(s128 **)(lc + 0x134);
-            rotate(fp, &ZUnitVector, *(void **)(lc + 0x13C));
+            {
+                register s128 *pp asm("$5") = *(s128 **)(lc + 0x134);
+                pos.q = *pp;
+                rotate(fp, &ZUnitVector, *(void **)(lc + 0x13C));
+            }
             dir.q = *(s128 *)(o + 0x190);
             normalize(&dir);
-            if (-0.98480770f < vdot(&dir, &fwd))
+            {
+                register Vec4 *f2 asm("$4") = &fwd;
+                __asm__("" : "+r"(f2));
+                fp = f2;
+            }
+            if (-0.98480770f < vdot(&dir, fp))
                 I(o, 0x38) = 6;
             else if (dir.f[1] < -0.70710665f)
                 I(o, 0x38) = 6;
