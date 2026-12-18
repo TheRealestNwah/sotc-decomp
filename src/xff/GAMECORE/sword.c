@@ -4,17 +4,7 @@
  * functions not decompiled yet stay in the module's assembly; the statics
  * below are the file's whole .data block, in the original order. */
 
-typedef struct GameObj GameObj;
-typedef float sceVu0FVECTOR[4] __attribute__((aligned(16)));
-typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
-
-/* The sword's transform: position, then its direction at 0xB0. */
-typedef struct {
-    sceVu0FVECTOR pos;
-    char pad10[0xA0];
-    sceVu0FVECTOR dir;
-} SwordMatrix;
-typedef struct SpriteMenuObjDef SpriteMenuObjDef;
+#include "gamecore/sword.h"
 
 extern SpriteMenuObjDef *ScriptSpriteMenuObjDef_SPRITE_BOSS_LIFE_LAYOUT;
 extern void _SCRStartSpriteMenuAnim(SpriteMenuObjDef *def, int a1, int a2, int a3, int *status,
@@ -38,14 +28,6 @@ extern int boot_particle_emitter(int effect, void *param, void (*onEnd)(int *don
 extern void *get_particle_emitter_from_emitter_id(int id);
 extern int is_loop_particle(int effect);
 extern void end_particle_emitter(int effect, int id, int a2);
-
-typedef struct {
-    char pad0[0xC];
-    float f0C;
-    char pad10[0xC];
-    float f1C;
-    char pad20[0x20];
-} ParticleParam;
 
 extern float iosGetSinf(float x);
 extern int bossStatGetActiveBoss(void);
@@ -90,42 +72,6 @@ extern void GetCollisionDBGroupCallBack(void *group, void (*func)(), void *query
 extern void SetGeometryPointerGlobalState(void *geom, sceVu0FVECTOR a, sceVu0FVECTOR b);
 extern void ConvertGeometryPointerZNormalMode(void *dst, void *src);
 extern void boot_weakpoint_effect(sceVu0FVECTOR pos, float power, float a, float b);
-
-typedef unsigned int u_long128 __attribute__((mode(TI)));
-
-/* Collision query for the sword's glow: filled in by T_000C2620. */
-typedef struct {
-    int a;
-    int b;
-} SwordCollisionId;
-
-typedef struct {
-    u_long128 pos;
-    float dist;
-    int hit;
-    int pad18;
-    float power;
-    unsigned long attr;
-    int part;
-    char pad2C[4];
-    /* Passed on as a vector: trigger flag and weak-point index as ints,
-       then the part's two damage values. */
-    sceVu0FVECTOR hitPos;
-    char geometry[0x50];
-    SwordCollisionId col;
-    char pad98[0x38];
-} SwordGlowQuery;
-
-typedef struct {
-    char pad0[0x178];
-    float time;
-    char pad17C[0x1AC - 0x17C];
-    int pause;
-    char pad1B0[0x258 - 0x1B0];
-    char colGroup[0x2B0 - 0x258];
-    char playerList[0x360 - 0x2B0];
-    u_long128 cameraDir;
-} GcGlobalVar;
 
 extern GcGlobalVar gcGlobalVar;
 
@@ -351,20 +297,6 @@ extern sceVu0FVECTOR ZUnitVector;
 extern sceVu0FVECTOR YUnitVector;
 extern void fogSetFogColorMulRatio(float ratio);
 
-typedef struct {
-    int values[11];
-} SwordSheets;
-/* The original reuses the sheet initializer's scratch space for rotations. */
-typedef union {
-    SwordSheets initial;
-    struct {
-        sceVu0FVECTOR line;
-        sceVu0FVECTOR z;
-        sceVu0FVECTOR pad20;
-        sceVu0FVECTOR y;
-    } rotations;
-} SwordScratch;
-
 static void func_000C1440(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle, float ambient, float ambientLine, int boss)
 {
     SwordSheets sheetList;
@@ -522,25 +454,6 @@ extern void shockRequest(int shock);
                          "vsub.xyz vf05, vf05, vf06\n" \
                          "sqc2 vf05, 0(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(b) : "memory")
-
-typedef struct {
-    u_long128 pos;
-    float dist;
-    int hit;
-    float planeDot;
-    float power;
-    unsigned long attr;
-    int part;
-    char pad2C[4];
-    /* Trigger flag and weak-point index as ints, then two damage values. */
-    sceVu0FVECTOR target;
-    char geometry[0x50];
-    int surface[2];
-    char pad98[0x18];
-    sceVu0FVECTOR dir;
-    float bestDot;
-    char padC4[0xC];
-} SwordBeamQuery;
 
 extern int CheckSCRCharaAIWorkPtr(GameObj *obj);
 extern unsigned long *GetCollisionDBAttributeAdr(void *geom);
@@ -969,19 +882,6 @@ static void func_000C29B0(u_long128 *pos)
     }
 }
 
-/* A glow reaction on something the sword hits. */
-typedef struct {
-    int active;
-    float target;
-    float value;
-    float time;
-    char geometry[0x50];
-    struct {
-        int id;
-        char *emitter;
-    } emitters[2];
-} SwordReaction;
-
 /* Moves the reaction's value towards its target and updates its two emitters.
    Returns 1 once the value has arrived. */
 static int func_000C2BE0(SwordReaction *r)
@@ -1054,14 +954,6 @@ static void func_000C2D20(SwordReaction *r)
         resetReactionEmitter((int *)&r->emitters[j]);
     }
 }
-
-/* Character collision fields used by the sword ray. */
-typedef struct {
-    char pad0[0x370];
-    short collisionIndex;
-    char pad372[0xE38 - 0x372];
-    int *attributes;
-} SwordCharacterCollision;
 
 extern SwordCharacterCollision *GetCharacterClass(GameObj *obj);
 extern int ClipCollisionDirectCallBack(void *geometry, void *start, void *end,
@@ -1274,7 +1166,6 @@ static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
     }
 }
 
-
 extern void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *dir);
 
 /* libvu0's sceVu0ApplyMatrix, inlined: dst = m * v. */
@@ -1291,35 +1182,12 @@ extern void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *dir);
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst), "r"(m), "r"(v) : "memory")
 
-typedef union {
-    u_long128 q;
-    struct {
-        float x, y, z, w;
-    } v;
-} SwordVec;
-
 /* Preserve the script's original vector literals while it stays in assembly.
    When enabled, its local initializers below emit these same read-only bytes. */
 #ifndef NONMATCHING
 static const float RO_001806F0[4] = { -1.0f, 0.0f, 0.0f, 1.0f };
 static const float RO_00180700[4] = { 0.0f, 0.0f, 0.1f, 1.0f };
 #endif
-
-typedef struct {
-    char pad0[0x144];
-    struct {
-        char pad0[0x260];
-        unsigned long flags;
-    } *info;
-} SwordHitLayout;
-
-typedef struct {
-    char pad0[0xC0];
-    char geometry[0x124 - 0xC0];
-    int hasGeometry;
-    char pad128[0x158 - 0x128];
-    sceVu0FVECTOR *matrix;
-} SwordLayout;
 
 extern void *isysGetThisSubThread(void);
 /* The script and display paths use different views of the returned layout. */
@@ -1540,7 +1408,6 @@ static void func_000C3CF8(void)
    copies (eight saved float registers, ours seven), copies the center and
    quaternion pointers inside the loop, and rematerializes the plane/mid1
    addresses after the d range test. See issue #55. */
-typedef sceVu0FVECTOR sceVu0FMATRIX[4];
 
 /* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
 #define VU_INVERSE_MATRIX(dst, src) \
@@ -1692,16 +1559,6 @@ typedef sceVu0FVECTOR sceVu0FMATRIX[4];
                          "vmulx.xyzw vf05, vf05, vf06x\n" \
                          "sqc2 vf05, 0x0(%0)\n" \
                          : : "r"(dst), "r"(src), "r"(scale) : "memory")
-
-typedef struct {
-    char pad0[0x90];
-    sceVu0FVECTOR scale;
-    char padA0[0x15C - 0xA0];
-    sceVu0FVECTOR *blurMatrix;
-    char pad160[0x168 - 0x160];
-    sceVu0FVECTOR *matrix;
-    sceVu0FVECTOR *worldMatrix;
-} WeaponLayout;
 
 extern void DispLayoutObjModel(void);
 extern int GetResetCameraFlagForDisplay(void);
