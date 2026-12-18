@@ -1,4 +1,4 @@
-/* getNearPoint: Parked attempt, 30 diffs, same size. Remaining: prologue store scheduling (two separate -1 constants, list+4 early), point loaded before area in the found block, v0/v1 swaps in the loop increment and the return. */
+/* getNearPoint: Parked attempt, 25 diffs with -fno-strict-aliasing (30 without), same size. Remaining: prologue store scheduling (two separate -1 constants, list+4 early), point loaded before area in the found block, v0/v1 swaps in the loop increment and the return. */
 #ifdef NONMATCHING
 
 typedef struct 
