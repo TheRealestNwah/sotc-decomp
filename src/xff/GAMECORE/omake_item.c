@@ -1,3 +1,7 @@
+/* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
+
+#include "gamecore/omake_item.h"
+
 extern int D_0017AD3C;
 extern void gameflowSetPauseEnable(int);
 extern void isysRequestDeleteObj(int);
