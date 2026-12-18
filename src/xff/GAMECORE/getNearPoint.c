@@ -1,4 +1,4 @@
-/* getNearPoint: Parked attempt, 25 diffs with -fno-strict-aliasing (30 without), same size. Remaining: prologue store scheduling (two separate -1 constants, list+4 early), point loaded before area in the found block, v0/v1 swaps in the loop increment and the return. */
+/* getNearPoint: Parked attempt, 18 diffs with -fno-strict-aliasing (25 before; the empty do-while ahead of the mode == 1 tail stores is from the permuter), same size. Remaining: prologue store scheduling (two separate -1 constants, list+4 early), point loaded before area in the found block, v0/v1 swaps in the loop increment and the return. */
 #ifdef NONMATCHING
 
 typedef struct 
@@ -147,7 +147,8 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
   {
     if ((s.area != (-1)) && (s.point != (-1)))
     {
- do { *outArea = s.area; } while (0);
+      do { } while (0);
+      *outArea = s.area;
       *outPoint = s.point;
       return 1;
     }
