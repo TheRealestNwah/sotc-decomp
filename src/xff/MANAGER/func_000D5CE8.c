@@ -3,10 +3,11 @@ typedef unsigned int u32;
 
 extern void gsReg();
 
-/* Parked draft: draws a flat-shaded sprite rectangle through the GS register list. */
+/* Parked draft (84 diffs; 126 before rect was pinned to $a1): draws a flat-shaded sprite rectangle through the GS register list. */
 #ifdef NONMATCHING
-static void func_000D5CE8(float *rect, u64 z, u32 *col)
+static void func_000D5CE8(float *rect_, u64 z, u32 *col)
 {
+    register float *rect asm("$5") = rect_;
     u64 zs = z << 32;
     u64 top = 0xFF00UL << 48;
     float fy = rect[1];
