@@ -1,4 +1,11 @@
-/* func_000EAAC0: Parked attempt, 25 diffs, same size (189 words). Alternate entry inside func_000EAA88. Remaining: src = b + 0x230 kept in s0 before func_000ED440, s0/s2 swap for cd/bg, sp+0x50 recomputed for dyn. */
+/* func_000EAAC0: Parked attempt, 3 diffs, same size (189 words). Alternate entry inside func_000EAA88.
+   dyn is a TImode scalar (s128, not an array), so &dyn is rebuilt as addiu sp,0x50 at each call like the
+   Original (an address-taken register-mode local isn't CSEd before the addressof pass). It is allocated
+   after the arrays, so two more TImode locals kept in memory by an empty asm with "m" operands (it emits
+   nothing) take the 0x20 bytes after it, which puts dyn at sp+0x50 (a plain s128 pad[2] array leaves it at
+   0x70: 4 diffs). src pinned to $17 fixes the s0/s1 swap with src + 0x230 (was 25). Remaining: the
+   argument moves before get_camera_position_float_by_hit_collision come out a3, t1, a2 instead of
+   t1, a2, a3. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 extern char *get_game_camera(void *);
@@ -42,10 +49,13 @@ static inline void updateDir(char *data)
     GAMEUTIL_get_yaw_pitch_by_direction((float *)(data + 0x30), (float *)(data + 0x34), dir);
 }
 
-static void func_000EAAC0(char *self, char *src, void *arg)
+static void func_000EAAC0(char *self, char *src_, void *arg)
 {
+    register char *src asm("$17") = src_;
     s128 hit[5];
-    s128 dyn[3];
+    s128 dyn;
+    s128 padA;
+    s128 padB;
     char *cam;
     char *cam2;
     int mode;
@@ -69,9 +79,8 @@ static void func_000EAAC0(char *self, char *src, void *arg)
         ps = *(char **)(src + 0xCC);
         pe = self + 0xE0;
         if (func_000ED530(hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
-            ConvertFromCollisionPointToDynamics(dyn, hit);
-            __asm__ volatile("");
-            get_camera_position_float_by_hit_collision(pe, pb, dyn, self + 0x1814, arg, ps, 0,
+            ConvertFromCollisionPointToDynamics(&dyn, hit);
+            get_camera_position_float_by_hit_collision(pe, pb, &dyn, self + 0x1814, arg, ps, 0,
                                                        *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             *(int *)(src + 0x260) = mode;
         } else {
@@ -98,6 +107,7 @@ static void func_000EAAC0(char *self, char *src, void *arg)
         *(int *)(self + 0x1834) = 1;
     *(int *)(self + 0x1838) = *(int *)(self + 0x17BC);
     CAM_doit_camera_warp_cntrl(self + 0x1840, self, -1.0f, -1.0f, -1.0f, D_0017B720);
+    __asm__("" : : "m"(padA), "m"(padB));
 }
 
 #endif
