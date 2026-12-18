@@ -1,17 +1,8 @@
-typedef struct {
-    float rot;
-    float start;
-    float end;
-    float spd;
-    unsigned char active;
-    unsigned char dir;
-    char pad[2];
-    float *rate;
-} MotSpd;
-extern char *GetCharacterClass(void *);
+/* The GAMECORE motion speed control Source group (MotSpdCtrl_Init .. MotSpdCtrl_Reset). */
 
-int MotSpdCtrl_StartExt(MotSpd *m, void *obj, float spd);
-void MotSpdCtrl_Reset(char *p);
+#include "gamecore/motspdctrl.h"
+
+extern char *GetCharacterClass(void *);
 
 void MotSpdCtrl_Init(char *p, int a)
 {
