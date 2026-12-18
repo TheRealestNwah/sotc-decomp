@@ -1,57 +1,6 @@
-typedef struct Thread {
-    char pad[0x28];
-    struct Thread *next;
-} Thread;
+/* The KERNEL network Source group (iosSendMsg .. iosNetOpen). */
 
-typedef struct {
-    int msg;
-    int unk4;
-} MsgEntry;
-
-typedef struct {
-    MsgEntry *buf;
-    int size;
-    int count;
-    int wr;
-    int unk10;
-    int recv;
-    Thread *send;
-} MsgQueue;
-
-typedef struct {
-    int cid;
-    unsigned int *buf;
-    char client[0x3C];
-} NetConn;
-
-typedef struct {
-    int id;
-    int handle;
-    char data[0x3C];
-} NetSlot;
-
-typedef struct {
-    int type;
-    int local_port;
-    char remote_addr[0x10];
-    int remote_port;
-    char pad1C[0x24];
-} InetParam;
-
-typedef struct {
-    int currentCount;
-    int maxCount;
-    int initCount;
-    int numWaitThreads;
-    unsigned int attr;
-    unsigned int option;
-} SemaParam;
-
-typedef struct {
-    char pad0[0x24];
-    void *serve;
-    char pad28[8];
-} SifClientData;
+#include "kernel/iosnet.h"
 
 extern int iosSystemSema;
 extern unsigned char RO_00042628[];
