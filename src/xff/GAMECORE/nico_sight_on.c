@@ -5,93 +5,12 @@
  * ray. The file ends with the omake item flag setter and the time attack
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
-typedef int s128 __attribute__((mode(TI)));
 
-typedef union {
-    struct {
-        float x, y, z, w;
-    } v;
-    s128 q;
-} Vec;
-
-typedef union {
-    s128 q;
-    float f[4];
-    int i[4];
-} Vec4;
-
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(16))) Vec4a;
-
-typedef union {
-    float f[4];
-    long l[2];
-} Vec4f;
-
-typedef struct {
-    char geo[0x40];
-    Vec4 pos;
-} ClipResult;
+#include "gamecore/nico_sight_on.h"
 
 /* The sight-on work as func_0006ED88 sees it. */
-typedef struct {
-    char pad0[4];
-    void *owner;
-    void *col;
-    char padC[0x1C0 - 0xC];
-    Vec4 start;
-    Vec4 end;
-    int hit;
-} Snipe;
 
 /* The sight-on work as begin/end see it. */
-typedef struct {
-    int on;
-    void *target;
-    int arg;
-    char yp[0x14C - 0xC];
-    int f14C;
-    s128 q150;
-    char spring[0x1A0 - 0x160];
-    int f1A0;
-    int f1A4;
-    char pad1A8[8];
-    s128 q1B0;
-} Sight;
-
-typedef struct {
-    int pad;
-    /* The char member lets the local float stores alias this load, so it
-       stays after them, as in the original. */
-    union {
-        void *obj;
-        char alias;
-    } obj;
-    char pad8[0x240];
-    float merge;
-    char pad24C[0x34];
-    float yaw;
-} Nico;
-
-typedef struct {
-    int pad0;
-    void *obj;
-} SightActor;
-
-typedef struct {
-    int normalFlag;
-    int pad4;
-    int hardFlag;
-    int padC;
-    int pad10;
-} TimeAttackItem;
-
-typedef struct {
-    int pad0[3];
-    int count;
-    TimeAttackItem *items;
-} TimeAttackItemList;
 
 extern s128 ZeroVector;
 extern s128 ZeroPoint;
@@ -199,8 +118,6 @@ extern void mcSetCompleteTimeAttack(int, int);
 extern int _omakeGetFlagChk(int);
 extern void _omakeGetFlagSet(int);
 
-int is_doing_nico_sight_on(int *);
-void get_hope_camera_direction_nico_sight_on(void *, char *);
 static void func_0006EF28(float *, char *, float *, float *, float *);
 static void func_0006F578(char *, int, float);
 static void func_0006F8E0(char *, float, float);
