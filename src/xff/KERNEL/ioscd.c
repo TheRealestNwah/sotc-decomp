@@ -1,10 +1,6 @@
-typedef struct {
-    unsigned int lsn;
-    unsigned int size;
-    char name[16];
-    unsigned char date[8];
-    unsigned int flag;
-} CdFile;
+/* The KERNEL CD driver Source group (_iosAssert .. iosCdStRead). */
+
+#include "kernel/ioscd.h"
 
 extern void iosJumpRecoverPoint(void *, int, int, int);
 extern unsigned char RO_00041E80[];
