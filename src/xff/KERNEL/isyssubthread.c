@@ -1,27 +1,6 @@
-typedef unsigned int u128 __attribute__((mode(TI)));
-typedef unsigned long u64;
-typedef union {
-    u128 q;
-    int w[4];
-} Q;
-typedef struct {
-    int sp, base, a, start, end, size, x18, x1C;
-} Env8;
-typedef struct {
-    int sp, base, a, start, end, size, alloc;
-} Env7;
-typedef struct {
-    int sp, base, a, start, end, size;
-} Env6;
-typedef struct {
-    int d0;
-    int d4;
-    char pad8[4];
-    int dC;
-    int d10;
-    int d14;
-    char pad18[8];
-} SubWork;
+/* The KERNEL sub thread Source group (isysStartSubThread .. isysJumpSubThread). */
+
+#include "kernel/isyssubthread.h"
 
 extern void *D_00040FA0;
 extern int B_000C28F8;
@@ -37,9 +16,6 @@ extern int isysSearchModuleFuncNameByAddr(char *, char *, int);
 extern int isysAddGroupWithLinkParam(void *, void *, int, int);
 extern unsigned char *_isysCreateObj(void *heap, int type, int a, int size, void *del, int b);
 extern void isysSleepSubThread();
-int isysWakeupSubThread(unsigned char *o);
-void isysDeleteSubThread(unsigned char *o);
-void *isysGetThisSubThread(void);
 
 /* The quadword stores go through a union so the Original's reload of e->end happens,
    with each value widened through a u64 first; sp is pinned to $a2 because sched1
