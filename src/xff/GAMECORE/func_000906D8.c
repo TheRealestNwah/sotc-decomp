@@ -3,13 +3,15 @@
  * level) for the closest climbable hit, builds the hang orientation from the hit
  * direction and sets the matching direction-hang script status.
  *
- * Parked: 24 diffs, same size. Draft from the dropped N.c (31): setStatus reads
+ * Parked: 18 diffs, same size. Draft from the dropped N.c (31): setStatus reads
  * res->f[1] into a local before copying the position, which gives the
- * Original's compare-before-copy order (31 -> 24). Remaining: &start/&end in
- * $s3/$s5 are swapped at each sweep's loop setup, qmfc2 goes to $a0 instead of
- * $v0, the second sweep's failure branch is bc1f instead of bc1fl, and a few
- * $a0/$v1 choices in the tail. Sweep (barriers) and one 30-minute permuter run:
- * no gain (26 at best). -fno-strict-aliasing: 115. */
+ * Original's compare-before-copy order (31 -> 24). The distance asm moves the
+ * result through $2 itself (qmfc2 + mtc1 into an "=f" output, like the vdist
+ * helpers elsewhere; 24 -> 18). Remaining: &end/&start are hoisted in the other
+ * order at each sweep's loop setup (listing &end first in the vadd asm fixes the
+ * order but swaps &start with isClimb's r, 38), the second sweep's failure
+ * branch is bc1f instead of bc1fl, and a few $a0/$v1 choices in the tail.
+ * -fno-strict-aliasing: worse. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -101,7 +103,8 @@ vsub.xyzw vf7, vf5, vf6
 vmul.xyz vf7, vf7, vf7
 vaddy.x vf7, vf7, vf7y
 vaddz.x vf7, vf7, vf7z
-qmfc2.ni %0, vf7" : "=r"(dist) : "r"(&geo.hit), "r"(&start));
+qmfc2.ni $2, vf7
+mtc1 $2, %0" : "=f"(dist) : "r"(&geo.hit), "r"(&start) : "$2");
         ok = 0;
         if (best < 0.0f || dist < best)
             ok = 1;

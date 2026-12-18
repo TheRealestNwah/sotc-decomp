@@ -1,4 +1,4 @@
-/* nico_aimIK: Parked, 32 differing words (same size, 669 words), -O2 -G0 (110 with
+/* nico_aimIK: Parked, 20 differing words (same size, 669 words; 32 before both dot-product asms moved their result through $2 themselves, qmfc2 + mtc1 into an "=f" output), -O2 -G0 (110 with
    -fno-strict-aliasing). Shares the IK helpers and tricks of nico_attackIK_waist.
    Key shapes: dot4's float result pinned to an FPU register and its sign tested through a
    GNU cast-to-union (gives the mtc1/swc1/lw round trip through reload slots 0x19C/0x1A0, so
@@ -111,8 +111,9 @@ static inline float dot4(void *a, void *b)
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
 
@@ -125,8 +126,9 @@ static inline float dot4b(void *a, void *b)
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
 
