@@ -1,4 +1,4 @@
-/* Parked: 28 differing words, same size (initialising v as { a, b } at its declaration saves two; was 105). Stick-input shaping step, the same body as func_0008F748 with other constants (+-1 / +-0.9 clamps, dead zone = arg * 2.5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
+/* Parked: 21 differing words, same size (assigning ra = 0.0f before the b clamps and testing ra <= b in place of 0.0f <= b saves seven, from a permuter run; initialising v as { a, b } at its declaration saves two; was 105). Stick-input shaping step, the same body as func_0008F748 with other constants (+-1 / +-0.9 clamps, dead zone = arg * 2.5 degrees in radians): normalises each axis against the dead zone, raises the y ratio to 1.5 and interpolates x toward the dead-zone edge when its ratio is below, then calls func_0008E918. Remaining (as in func_0008F748): the prologue schedule and the final call's $f13 move order. */
 #ifdef NONMATCHING
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern float GAMEUTIL_get_interp_value(float, float, float);
@@ -21,9 +21,10 @@ void func_0008F378(int arg0, float a, float b, float c, float d)
 
     if (maxA < a) maxA = a;
     if (a < minA) minA = a;
+    ra = 0.0f;
     if (maxB < b) maxB = b;
     if (b < minB) minB = b;
-    if (0.0f <= b)
+    if (ra <= b)
         r0 = GAMEUTIL_get_dist_ratio(b, rd, maxB);
     else
         r0 = 1.0f - GAMEUTIL_get_dist_ratio(b, minB, nd);
