@@ -1,15 +1,7 @@
-typedef struct {
-    int flag;
-    float near;
-    float far;
-    float c;
-    float d;
-    float e;
-    int f;
-    int r;
-    int g;
-    int b;
-} FogState;
+/* The MANAGER fog param Source group (setFogImmediate .. changeFogParam). */
+
+#include "manager/fog_param.h"
+
 extern FogState B_00147398;
 extern FogState B_00147370;
 extern float B_001473C0;

@@ -1,0 +1,34 @@
+#ifndef MANAGER_FOG_PARAM_H
+#define MANAGER_FOG_PARAM_H
+
+typedef struct {
+    int flag;
+    float near;
+    float far;
+    float c;
+    float d;
+    float e;
+    int f;
+    int r;
+    int g;
+    int b;
+} FogState;
+
+void setFogImmediate(void);
+int GetNowFogColorR(void);
+int GetNowFogColorG(void);
+int GetNowFogColorB(void);
+void *getFogMode(void);
+void *getFogNearDist(void);
+void *getFogFarDist(void);
+void *getFogNearRate(void);
+void *getFogFarRate(void);
+void *getFogRate(void);
+void *getFogOffset(void);
+void *getFogUnderWater(void);
+void *getFogColorR(void);
+void *getFogColorG(void);
+void *getFogColorB(void);
+void changeFogParam(void);
+
+#endif /* MANAGER_FOG_PARAM_H */
