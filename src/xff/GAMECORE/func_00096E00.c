@@ -1,4 +1,4 @@
-/* func_00096E00: Parked, 226 of 475 words differ (-O2 -G0, same with -fno-strict-aliasing), same size.
+/* func_00096E00: Parked, 184 of 475 words differ (226 before the sweep's empty asm) (-O2 -G0, same with -fno-strict-aliasing), same size.
    Shaman script loop (st_boss_dead .. nico_shamanStart group). Fixed vs the 261 draft: for-loop in the
    line-priority update (integer registers now match), gcGlobalVar as a struct (lui/addiu/lwc1 0x190),
    float literal 0.087266464f (0x3DB2B8C2), quatPosToMatrix as a 2-asm macro (out folds to $sp) with
@@ -269,6 +269,7 @@ static void func_00096E00(char *w)
             if (*(int *)(w + 0x3CB8) != 0)
                 goto turn;
             edit = *(float **)(w + 0x3CBC);
+            __asm__ volatile("");
             if (*(float *)(w + 0x3CB4) <= 0.0f
                 && distXZ(*(float **)(dl + 0x134), *(float **)(ml + 0x134)) <= edit[0])
                 goto turn;
