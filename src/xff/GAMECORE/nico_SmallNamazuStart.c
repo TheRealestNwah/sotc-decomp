@@ -37,7 +37,7 @@ static inline char *dldData(unsigned int *reference)
     return 0;
 }
 
-#ifdef NONMATCHING /* 34 diffs with per-file -fno-strict-aliasing (was 228), same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. Remaining: the constant stores in the 0x15C..0x178 init block and the float field stores are scheduled in a different order. */
+#ifdef NONMATCHING /* 33 diffs (34 before the sweep's empty asm) with per-file -fno-strict-aliasing (was 228), same size (246 words). The partition from iosCreatePartition is stored at +0x11FC and used for the allocation, the death control mode selects 0x25, the +0x178 value comes from a switch on the mode code, the sub-thread jump gets the work object, and the thread values are pinned to $s0/$s1. Remaining: the constant stores in the 0x15C..0x178 init block and the float field stores are scheduled in a different order. */
 void nico_SmallNamazuStart(void)
 {
     register int thr asm("$16") = isysGetThisSubThread();
@@ -95,6 +95,7 @@ void nico_SmallNamazuStart(void)
     *(float *)(o + 0x1A4) = *(float *)(*(char **)(GetCharacterClass(isysGetThisSubThread()) + 0x1140) + 0x88);
     *(s128 *)(o + 0x290) = *(s128 *)IdentityQuaternion;
     *(s128 *)(o + 0x280) = *(s128 *)IdentityQuaternion;
+    __asm__ volatile("");
     *(int *)(o + 0x26C) = 0;
     *(s128 *)(o + 0x270) = *(s128 *)XUnitVector;
     thr2 = isysGetThisSubThread();
