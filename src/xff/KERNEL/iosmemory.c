@@ -1,4 +1,6 @@
-typedef char *va_list;
+/* The KERNEL memory manager Source group (iosCreateIopMgr .. getMemorySafetyLockFlag). */
+
+#include "kernel/iosmemory.h"
 
 extern unsigned char rootPtn[];
 extern signed char D_00040650[];
@@ -79,19 +81,6 @@ static void func_00000FF8(int dst, int src, unsigned int size) {
     size = 0;
 }
 
-typedef struct Blk1260 {
-    unsigned int size;
-    int pad4[4];
-    unsigned int prev : 24;
-    unsigned int flag : 8;
-    int pad18;
-    struct Blk1260 *next;
-} Blk1260;
-typedef struct {
-    Blk1260 *head;
-    Blk1260 *tail;
-} Bucket1260;
-
 /* Size class of a free block. The large path's for (;;) around the shift loop keeps the
    loop-exit barrier inside a loop, so loop.c moves the caller's append block behind the
    c = 0xC jump as in the Original; s is pinned to $a0 for the Original's copy of sz. */
@@ -170,39 +159,6 @@ static void func_00001260(Blk1260 *b, Bucket1260 *tbl, unsigned int n, void *ptn
     b->next = 0;
     b->prev = 0;
 }
-
-typedef struct Hdr1460 {
-    unsigned int size : 24;
-    unsigned int p0 : 8;
-    unsigned int off : 24;
-    unsigned int p1 : 8;
-    unsigned int next : 24;
-    unsigned int p2 : 8;
-    unsigned int prev : 24;
-    unsigned int used : 1;
-    unsigned int b25 : 1;
-    unsigned int cls : 3;
-    unsigned int q : 2;
-    unsigned int b31 : 1;
-    unsigned int f10 : 24;
-    unsigned int r0 : 8;
-    unsigned int fprev : 24;
-    unsigned int r1 : 8;
-    unsigned int f18 : 24;
-    unsigned int r2 : 8;
-    struct Hdr1460 *fnext;
-} Hdr1460;
-
-typedef struct {
-    Hdr1460 *head;
-    Hdr1460 *tail;
-} Bucket1460;
-
-typedef struct Ptn {
-    unsigned int table : 24;
-    unsigned int t3 : 8;
-    unsigned short tableNum;
-} Ptn;
 
 static inline int getClass1460(void *ptn, int sz) {
     int c;
@@ -338,33 +294,6 @@ found:
     b->r2 = x >> 18;
     return data;
 }
-
-typedef struct Hdr1910 {
-    unsigned int size : 24;
-    unsigned int p0 : 8;
-    unsigned int off : 24;
-    unsigned int p1 : 8;
-    unsigned int next : 24;
-    unsigned int p2 : 8;
-    unsigned int prev : 24;
-    unsigned int used : 1;
-    unsigned int sub : 1;
-    unsigned int align : 3;
-    unsigned int q : 2;
-    unsigned int b31 : 1;
-    unsigned int f10 : 24;
-    unsigned int r0 : 8;
-    unsigned int f14 : 24;
-    unsigned int r1 : 8;
-    unsigned int f18 : 24;
-    unsigned int r2 : 8;
-    struct Hdr1910 *nextFree;
-} Hdr1910;
-
-typedef struct {
-    Hdr1910 *head;
-    Hdr1910 *tail;
-} Bucket1910;
 
 static inline int getClass1910(void *ptn, int sz) {
     int t;
@@ -639,28 +568,6 @@ static void func_00002050(char *ptr) {
     func_00001260(h, tbl, ptn->tableNum, ptn);
 }
 
-typedef struct Hdr24E0 {
-    unsigned int size : 24;
-    unsigned int p0 : 8;
-    unsigned int off : 24;
-    unsigned int p1 : 8;
-    unsigned int next : 24;
-    unsigned int p2 : 8;
-    unsigned int prev : 24;
-    unsigned int used : 1;
-    unsigned int b25 : 1;
-    unsigned int cls : 3;
-    unsigned int q : 2;
-    unsigned int b31 : 1;
-    unsigned int f10 : 24;
-    unsigned int r0 : 8;
-    unsigned int f14 : 24;
-    unsigned int r1 : 8;
-    unsigned int f18 : 24;
-    unsigned int r2 : 8;
-    int pad1c;
-} Hdr24E0;
-
 static void *func_000024E0(char *ptr, char *p, int n) {
     Hdr24E0 *h = ((Hdr24E0 **)ptr)[-1];
     int keep;
@@ -741,27 +648,6 @@ static void *func_000024E0(char *ptr, char *p, int n) {
     return ret;
 }
 
-typedef struct Hdr2868 {
-    unsigned int next : 24;
-    unsigned int p0 : 8;
-    unsigned int size : 24;
-    unsigned int p1 : 8;
-    unsigned int x8 : 24;
-    unsigned int p2 : 8;
-    unsigned int xC : 26;
-    unsigned int align : 3;
-    unsigned int own : 2;
-    unsigned int xC31 : 1;
-    unsigned int x10 : 24;
-    unsigned int o0 : 8;
-    unsigned int x14 : 24;
-    unsigned int o1 : 8;
-    unsigned int ra : 24;
-    unsigned int o2 : 8;
-    int x1C;
-    int x20;
-} Hdr2868;
-
 static void *func_00002868(void *ptn, void *ptr, int size, int align) {
     register void *ra __asm__("$31");
     void *t = ra;
@@ -808,43 +694,6 @@ static void *func_00002868(void *ptn, void *ptr, int size, int align) {
     }
     return n;
 }
-
-typedef struct Hdr2AB8 {
-    unsigned int next : 24;
-    unsigned int p0 : 8;
-    unsigned int size : 24;
-    unsigned int p1 : 8;
-    unsigned int link : 24;
-    unsigned int p2 : 8;
-    unsigned int prev : 24;
-    unsigned int used : 1;
-    unsigned int sub : 1;
-    unsigned int align : 3;
-    unsigned int own : 2;
-    unsigned int b31 : 1;
-    unsigned int x10 : 24;
-    unsigned int o0 : 8;
-    unsigned int x14 : 24;
-    unsigned int o1 : 8;
-    unsigned int ra : 24;
-    unsigned int o2 : 8;
-    struct Hdr2AB8 *nextFree;
-    int x20;
-} Hdr2AB8;
-
-typedef struct {
-    Hdr2AB8 *head;
-    Hdr2AB8 *tail;
-} Bucket2AB8;
-
-typedef struct Ptn2AB8 {
-    unsigned int table : 24;
-    unsigned int t3 : 8;
-    unsigned short tableNum;
-    unsigned short pad6;
-    unsigned int first : 24;
-    unsigned int f3 : 8;
-} Ptn2AB8;
 
 static inline int getClass2AB8(void *ptn, int sz) {
     int c;
@@ -981,43 +830,6 @@ static int func_00002F80(int fd, const char *fmt, ...) {
     return strlen(buf);
 }
 
-typedef struct Blk3028 {
-    unsigned int size : 24;
-    unsigned int o3 : 8;
-    unsigned int x4;
-    unsigned int next : 24;
-    unsigned int p8 : 8;
-    unsigned int xC : 24;
-    unsigned int used : 1;
-    unsigned int sub : 1;
-    unsigned int align : 3;
-    unsigned int own : 2;
-    unsigned int b31 : 1;
-    unsigned int x10 : 24;
-    unsigned int o0 : 8;
-    unsigned int x14 : 24;
-    unsigned int o1 : 8;
-    unsigned int pc : 24;
-    unsigned int o2 : 8;
-    struct Blk3028 *nextFree;
-    int x20;
-    int x24;
-} Blk3028;
-
-typedef struct Ptn3028 {
-    unsigned int table : 24;
-    unsigned int t3 : 8;
-    unsigned short tableNum;
-    unsigned short x6;
-    unsigned int first : 24;
-    unsigned int p8 : 8;
-} Ptn3028;
-
-typedef struct {
-    Blk3028 *head;
-    int x4;
-} FreeTable;
-
 static void func_00003028(Ptn3028 *ptn, int depth, int flag, int fd) {
     char indent[depth + 1];
     FreeTable *t;
@@ -1080,21 +892,6 @@ static void func_00003028(Ptn3028 *ptn, int depth, int flag, int fd) {
     }
 }
 
-typedef struct Block {
-    int x0;
-    int x4;
-    unsigned int next;
-    union {
-        unsigned int flags;
-        struct {
-            unsigned int lo : 24;
-            unsigned int free : 1;
-        } f;
-    };
-    char pad10[0x24 - 0x10];
-    int sub;
-} Block;
-
 #define NEXT(b) ((Block *)(((b)->next & 0xFFFFFF) << 2))
 
 static void func_00003330(Block *head, Block *parent, int *count) {
@@ -1153,15 +950,6 @@ static void func_00003330(Block *head, Block *parent, int *count) {
 void iosWaitMalloc(void) { WaitSema(B_0004F5F8); }
 
 void iosSignalMalloc(void) { SignalSema(B_0004F5F8); }
-
-typedef struct {
-    char pad0[8];
-    unsigned int next;
-    unsigned int pad0C : 24;
-    unsigned int flag : 1;
-    unsigned int cb;
-    unsigned int arg;
-} GarbageNode;
 
 /* The $3 pin keeps gbPtn out of a saved register for the first node load. */
 void iosMallocGarbageTickProc(int (*fn)(void *), void *arg) {
@@ -1235,14 +1023,6 @@ void *iosMallocInGarbagePtn(int size, int align) {
     SignalSema(B_0004F5F8);
     return r;
 }
-
-typedef struct {
-    char prefix[0x10];
-    unsigned int callback : 24;
-    unsigned int callbackFlags : 8;
-    unsigned int context : 24;
-    unsigned int contextFlags : 8;
-} AllocationHeader;
 
 void iosMallocSetExecGarbageCallback(void *allocation, int callback, int context) {
     AllocationHeader *header;
