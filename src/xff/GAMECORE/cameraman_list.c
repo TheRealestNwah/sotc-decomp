@@ -1,6 +1,9 @@
+/* The GAMECORE cameraman list Source group (get_cameraman .. get_max_cameraman). */
+
+#include "gamecore/cameraman_list.h"
+
 extern void *B_0019FD28[];
 extern void *get_camera_obj(void *);
-typedef struct { int a; int n; int man[5]; } CameraMen;
 extern CameraMen B_0019FD20;
 extern int B_0019FD24;
 
