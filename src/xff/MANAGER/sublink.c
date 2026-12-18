@@ -1,11 +1,8 @@
-typedef struct Link { struct Link *next; struct Link *prev; } Link;
+/* The MANAGER sublink Source group (CreateSubLinkObj .. CreateSubLinkObjByGeometryPointer). */
+
+#include "manager/sublink.h"
+
 extern int DeleteTwoWayLink(Link *);
-typedef struct {
-    Link link;
-    int unk8;
-    void (*callback)(unsigned char *, int);
-    int arg;
-} SubLink;
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
 extern void InitTwoWayLink(char *, int);
