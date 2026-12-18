@@ -5,13 +5,8 @@
 
    DebugGetCameraWithManual moves the free debug camera with the second controller's
    translation and the right stick's yaw/pitch (dead zone, squared response, pitch clamp). */
-typedef float Vec4[4] __attribute__((aligned(16)));
-typedef unsigned int u_long128 __attribute__((mode(TI)));
 
-typedef union {
-    u_long128 q;
-    Vec4 f;
-} VecQ;
+#include "gamecore/debug_camera.h"
 
 static inline void vecNormalize(float *dst, float *src)
 {
@@ -62,7 +57,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(pos) );
 }
-
 
 static inline void matInverse(float *dst, float *src)
 {
@@ -138,8 +132,6 @@ extern float *get_camera_direction(int);
 extern char *get_camera_obj_layout_class(int);
 extern int get_cur_camera_mode(int);
 extern int get_cur_camera_target(int);
-typedef union { u_long128 q; float f[4]; } VecU;
-void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float *pitch);
 extern void func_000E41A0(float *, float *, int, void *, void *);
 extern void DebugGetCameraWithPursue2(float *, float *, int, void *, void *);
 extern int func_000E45D0(float *, float *, int, float *);
