@@ -1,14 +1,10 @@
-typedef char *va_list;
+/* The KERNEL kernel startup and reset Source group (ioskernel .. iosResetKernel). */
+
+#include "kernel/ioskernel.h"
+
 #define va_start(ap, last) (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
 extern int vsprintf(char *, const char *, va_list);
 extern void LoaderSysJumpRecoverPoint(char *);
-
-typedef struct {
-    char pad0[0x18];
-    int start;
-    int size;
-    char pad20[0x50];
-} MemoryInfo;
 
 extern char __loader_version_id__[];
 extern char RO_00042770[];
@@ -48,8 +44,6 @@ extern void iosMouseInit(void);
 extern void iosKeybdInit(void);
 extern void IosCdvdManagerSimulation(void);
 extern void iosDeleteThread(int);
-
-typedef void (*PrintFn)(const char *, ...);
 
 int ioskernel(int verbose, char *version)
 {
