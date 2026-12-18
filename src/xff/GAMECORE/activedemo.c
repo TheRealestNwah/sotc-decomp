@@ -1,16 +1,10 @@
-typedef struct { int a; int b; char finder[0x14]; int c; } VuColiDisp;
+/* The GAMECORE active demo Source group (initVuColiDispWork .. activeDemoStart). */
+
+#include "gamecore/activedemo.h"
+
 extern VuColiDisp B_00183B30;
 extern char rootPtn[];
 extern void InitCollisionFinder(void *, void *, int);
-typedef struct {
-    unsigned int f0 : 2;
-    unsigned int end : 1;
-    unsigned int loaded : 1;
-    int b;
-    char *arg;
-    void *obj;
-} DemoInfo;
-typedef struct { int w[5]; } StageEnt;
 extern DemoInfo activedemoInfo;
 extern int B_00183B50;
 extern int AdpcmSeq_F8_HORSE_DOWN;
@@ -23,15 +17,6 @@ extern void bgmStop(int, int, float);
 extern void active_demo_end(void);
 extern void scrRun(void);
 extern void memset(void *, int, unsigned int);
-typedef struct {
-    unsigned int active : 1;
-    unsigned int end : 1;
-    unsigned int pad2 : 1;
-    unsigned int ready : 1;
-    int b;
-    int arg;
-    void *obj;
-} DemoInfo_st_activedemoflow;
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
 extern void gameModeSet(int);
@@ -41,13 +26,10 @@ extern void setDefaultFsEffect(void);
 extern void *get_main_cameraman(void);
 extern void *get_game_camera(void *);
 extern void end_stream_lws_movie_playing_game_camera(void *);
-typedef struct Ptn Ptn;
 extern void *createScriptObj(void *, void *, Ptn *, int, int, int, int, int);
 extern int ScrIntrDef_START_ACTIVE_DEMO;
 extern void bgmPlay(int, float);
 extern void scriptIntrSignal(int);
-
-void activeDemoCancel(int id);
 
 void initVuColiDispWork(int a)
 {
