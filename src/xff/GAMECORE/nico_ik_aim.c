@@ -14,44 +14,13 @@
  * blend weight, then blends the node's quaternion toward the target along the shortest arc
  * and normalizes it. Register-pinned temps (the tgt copy in v1, the dot4 result in v0)
  * give the Original's allocation. */
+
+#include "gamecore/nico_ik_aim.h"
+
 extern int *DldSysUndefSymbol;
-typedef int s128 __attribute__((mode(TI)));
-typedef union {
-    s128 q;
-    float f[4];
-} Vec4;
-typedef struct {
-    Vec4 r[4];
-} Mat;
-typedef struct {
-    char pad[0x20];
-    Vec4 q;
-    char pad30[8];
-    int parent;
-    int pad3C;
-} Node;
-typedef struct {
-    int obj;
-    Vec4 *q;
-    char *base;
-    Vec4 *cur;
-    struct {
-        int pad[2];
-        Node *nodes;
-    } *sk;
-    int idx;
-    unsigned int *h;
-} IkTarget;
 
 extern void convert_from_quater_to_rotXYZ_direct_motion_ik_base(float *, void *, int);
 extern void convert_from_rotXYZ_to_quater_direct_motion_ik_base(void *, float *, int);
-
-typedef struct {
-    float pad0;
-    float min;
-    float max;
-    char pad[0x1C];
-} Limit;
 
 static inline char *dldResolve(unsigned int *h)
 {
