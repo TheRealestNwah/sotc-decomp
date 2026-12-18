@@ -1,3 +1,7 @@
+/* The GAMECORE progressive check Source group (SCRFuncPoseidonToothMiRTexAnimEnd .. progressive_check_script). */
+
+#include "gamecore/progressive_check.h"
+
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void bootTexAlphaAnim(void *, void *, float, float);
 extern int D_0017AF40[];
@@ -11,7 +15,6 @@ static inline int texAnimEnd(unsigned int *f, unsigned int on, unsigned int end)
     }
     return 0;
 }
-typedef struct { char pad[0x168]; float x168; } GV;
 extern GV gcGlobalVar;
 extern void _optionWorkSet(int, int);
 extern void graphFrameBufferReInitializeRequest(void);
@@ -22,19 +25,6 @@ extern void SpriteMenuSetDispFlag(void *, int, int);
 extern void SpriteMenuSetLayer(void *, int);
 extern void SpriteMenuSetSelectMenuId(void *, int);
 #define GF(o) (gcGlobalVar.x168)
-typedef struct { char c[16]; } SpriteParam;
-typedef struct {
-    char pad0[0x28];
-    void (*exec)(unsigned char *, float, int, void (*)(void), void *);
-    void (*draw)(unsigned char *);
-} SpriteMenu;
-typedef struct { char pad[0x168]; float time; int pad16C; float speed; } GcGlobal;
-typedef struct {
-    int active;
-    int mode;
-    float t8;
-    float start;
-} ProgressiveCheck;
 extern void *isysGetThisSubThread(void);
 extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
 extern void ScrSpriteParamSetup(SpriteParam *, SpriteParam *);
