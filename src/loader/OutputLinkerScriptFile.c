@@ -1,8 +1,6 @@
-/* Parked attempt: about 17 instructions differ, all in the inlined section-name
-   lookup (IsListed). The Original tests D_00131CD0[0] with its own zero index
-   register, then reloads each entry through %lo with a separate byte offset; gcc
-   here reuses the first loaded entry, so the function is 4 words short. */
-#ifdef NONMATCHING
+/* The inlined section-name lookup (IsListed) tests the first entry through its
+   own zero index, then reloads each entry through a volatile read, so gcc
+   doesn't reuse the first load inside the loop, like the Original. */
 struct Symbol {
     int name;
     int value;
@@ -65,11 +63,15 @@ static inline void BufWrite(int fd, const char *s)
 static inline int IsListed(const char *name)
 {
     int i;
+    int z = 0;
 
-    for (i = 0; *(char **)((char *)D_00131CD0 + i) != 0; i += 4) {
-        if (strcmp(*(char **)((char *)D_00131CD0 + i), name) == 0) {
-            return 1;
-        }
+    if (*(char **)((char *)D_00131CD0 + z) != 0) {
+        i = 0;
+        do {
+            if (strcmp(*(char * volatile *)((char *)D_00131CD0 + i), name) == 0)
+                return 1;
+            i += 4;
+        } while (*(char **)((char *)D_00131CD0 + i) != 0);
     }
     return 0;
 }
@@ -108,4 +110,3 @@ int OutputLinkerScriptFile(struct ElfInfo *info, const char *path, int (*print)(
     LoaderSysFClose(fd);
     return 1;
 }
-#endif
