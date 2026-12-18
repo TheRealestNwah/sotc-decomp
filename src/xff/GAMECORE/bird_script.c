@@ -1,3 +1,7 @@
+/* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
+
+#include "gamecore/bird_script.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -45,12 +49,6 @@ void nico_birdBossStart(void)
 
 /* Bird path attain: looks up the two event points, follows each one's connecting line to its neighbour, takes the dot of the normalized directions (layout->point, point->neighbour) and sets the attainment position to the point with the larger dot. The loop walks pts/dot through a pointer pinned to s4 with the counter pinned to s5 (an int counter otherwise loses the strength-reduced pointer; char adds a sign extension), and the first VU subtraction pins its operands. The counter and the d0/d1 addresses (held in q0/q1) are set before the loop's pp init, so s4 is set after them as in the Original. An empty asm after the getPointData call keeps the p move into a1 ahead of the pts load, as in the Original. */
 
-typedef struct 
-{
-  int unk0;
-  int pts;
-  int lines;
-} PathInfo;
 extern int GetSCRCharaAIWorkPtr(void);
 extern char *GetLayoutClass(int);
 extern PathInfo *getPathInfo(int);
