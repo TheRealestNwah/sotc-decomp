@@ -1,9 +1,6 @@
 /* IOP device init and the keyboard and mouse polling (sceSifCallRpc to the IOP). */
-typedef struct {
-    int port;
-    int pad;
-    int b[4];
-} MouseEvent;
+
+#include "kernel/iosiopdev.h"
 
 extern int B_000C3950;
 extern int B_000C3980;
