@@ -1,3 +1,7 @@
+/* The GAMECORE Minotaur A boss Source group (nico_BossMinotaurAStart .. nico_BossMinotaurCStart). */
+
+#include "gamecore/minotaur_a.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -12,10 +16,6 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-typedef struct {
-    float x, y, z, w;
-} __attribute__((aligned(16))) Vec4;
-typedef int s128 __attribute__((mode(TI)));
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
