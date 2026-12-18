@@ -1,3 +1,7 @@
+/* The KERNEL letter manager Source group (doit_letter_manager .. send_letter). */
+
+#include "kernel/letter_manager.h"
+
 extern int B_000C2750;
 extern void *g_pLetterMem;
 extern unsigned char rootPtn[];
@@ -16,16 +20,6 @@ extern void isysGroupForExit(void *, int);
 extern void discard_all_letter_in_post(int);
 extern void close_letter_post(int);
 extern void *get_letter_receiver_data(void *);
-
-typedef struct {
-    char pad0[0xC];
-    int (*filter)(void *, void *);
-} Receiver;
-
-typedef struct {
-    char pad0[0x1C];
-    int post;
-} Postman;
 
 static int func_0001BE30(unsigned char *, void *, int *);
 
