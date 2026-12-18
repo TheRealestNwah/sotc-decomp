@@ -1,3 +1,7 @@
+/* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
+
+#include "gamecore/narga_boss.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -18,7 +22,6 @@ extern void setObstacleWormCtrlWork(void *, int);
 extern void setTypeWormCtrlWork(void *, int);
 extern void setColOffsetJudgeFunc(void *, void (*)(void));
 extern void *getWormIKWork(void *);
-typedef float Vec4[4] __attribute__((aligned(16)));
 extern int *DldSysUndefSymbol;
 extern float iosGetCosf(float);
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
