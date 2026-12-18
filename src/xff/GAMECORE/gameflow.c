@@ -6,54 +6,8 @@
  * st_gameflow inlines the gameflowSheetMgr* helpers (gfSplFsStart/gfSplFsEnd/gfAllReqWait) and
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
-typedef struct {
-    char pad0[0x178];
-    float time;
-    char pad17C[0x1AC - 0x17C];
-    int menuOpen;
-    char pad1B0[0x280 - 0x1B0];
-    char group[0x2B0 - 0x280];
-    char objList[4];
-    char horseList[4];
-} GcGlobal;
 
-typedef struct {
-    int pad0;
-    int status;
-} ScriptCtrlDef;
-
-typedef struct {
-    int done;
-    int a;
-    int b;
-    int run;
-    int end;
-} BootWork;
-
-typedef struct {
-    int normal;
-    int pad4;
-    int hard;
-    int padC;
-    int *flag;
-} TAItem;
-
-typedef struct {
-    char pad[0x10];
-    TAItem *items;
-} TAList;
-
-typedef int s128 __attribute__((mode(TI)));
-typedef union {
-    s128 q;
-    float f[4];
-    int i[4];
-} Vec4;
-
-typedef struct {
-    int v[3];
-} Segs;
-
+#include "gamecore/gameflow.h"
 
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
@@ -344,7 +298,6 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-
 static inline void gfSplFsStart(char *a)
 {
     int st;
@@ -383,7 +336,6 @@ static inline void gfAllReqWait(void)
             scrRun();                                                                                        \
     }
 
-
 static inline void set_demo_geometry(void *o, float x, float y, float z, float rx, float ry, float rz)
 {
     Vec4 pos, q;
@@ -410,7 +362,6 @@ static inline void setGeom(void *obj, Vec4 *pos, float ry)
     GetQuaternionByDegEulerYXZ(&q, 0.0f, ry, 0.0f);
     DebugSetObjectGeometry(obj, &q, &p);
 }
-
 
 static inline void gfChangeHorse(void)
 {
