@@ -1,4 +1,4 @@
-/* Parked: 26 words off, same size (41 before). Camera rewind step: while the distance-to-look-at rewind
+/* Parked: 24 words off, same size (41 before; 26 before the dot-product asm moved its result through $2 itself, qmfc2 + mtc1 into an "=f" output). Camera rewind step: while the distance-to-look-at rewind
    is active and the target direction (t0 - a3) normalises to less than the rewind distance, the probe
    position is pulled to from + dir * limit (scale then add, through a temporary), else it is the target.
    Then collision-checks it, converts the hit to dynamics and either copies it back or ends the rewind.
@@ -64,8 +64,9 @@ static inline float distSq(Vec4 *a, Vec4 *b)
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni %0, vf7\n"
-                         : "=r"(r) : "r"(a), "r"(b) : "memory");
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
     return r;
 }
 

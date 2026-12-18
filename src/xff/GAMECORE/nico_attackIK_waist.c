@@ -1,4 +1,4 @@
-/* nico_attackIK_waist: Parked, 34 differing words (same size, 567 words), -O2 -G0, with or
+/* nico_attackIK_waist: Parked, 21 differing words (same size, 567 words; 34 before the dot-product asm moved its result through $2 itself, qmfc2 + mtc1 into an "=f" output), -O2 -G0, with or
    without -fno-strict-aliasing (34 both). Three of the 34 are relocated addends (RO_00181718,
    B_001A5B30) that try_compilers compares raw; the splice step should place them.
    Key shapes: cc is a reload spill at sp+0x130 and the two slerp sign tests go through
@@ -111,8 +111,9 @@ static inline float dot4(void *a, void *b)
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
 
