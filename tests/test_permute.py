@@ -58,6 +58,12 @@ def test_only_target_accepts_comments_on_directive_lines():
     assert out == "int h(void) { return 2; }\n"
 
 
+def test_only_target_accepts_endif_at_end_of_file():
+    # #5293: no newline after the last #endif.
+    source = "#ifdef NONMATCHING\nint h(void) { return 2; }\n#endif"
+    assert only_target(source, "h") == "int h(void) { return 2; }\n"
+
+
 def test_only_target_drops_a_directive_comment_spanning_lines():
     # #4823: the comment's later lines must not be left behind as code.
     source = (
