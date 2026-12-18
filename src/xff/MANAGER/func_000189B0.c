@@ -1,4 +1,4 @@
-/* Parked draft (~99 diffs): two-buffer GIF display list of 12 quad strips copied from the D_00135DC0 table.
+/* Parked draft (94 diffs; 99 before slot was pinned to $s1): two-buffer GIF display list of 12 quad strips copied from the D_00135DC0 table.
    The original keeps 2/0x42/4 and the GIF tag key in s-regs, ORs before the <<47 shift (ours folds the
    shift into the select), and stores the STCYCL word through a stack slot (volatile cyc here). */
 #ifdef NONMATCHING
@@ -13,7 +13,7 @@ static void *func_000189B0(s64 arg)
 {
     char *list = iosMallocAlign(rootPtn, 0x6A0, 0x10);
     int *hdr = (int *)list;
-    char **slot;
+    register char **slot asm("$17");
     int buf;
     volatile int cyc;
     s64 key = (0x10004000L << 0x20) | 0x8002;
