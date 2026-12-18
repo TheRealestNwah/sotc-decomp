@@ -3,7 +3,15 @@ from dataclasses import dataclass
 import pytest
 from synthetic_xff import build
 
-from tools.functions import Function, Reloc, compare, function, functions, sext16
+from tools.functions import (
+    Function,
+    Reloc,
+    _unconditional_jump,
+    compare,
+    function,
+    functions,
+    sext16,
+)
 
 JAL = 0x0C000000
 
@@ -47,6 +55,36 @@ def test_function_by_placeholder_name_needs_a_size():
     assert function(elf, name, 8) == function(elf, "f2")
     with pytest.raises(KeyError, match="size"):
         function(elf, name)
+
+
+def test_placeholder_static_is_not_cut_to_a_shorter_c():
+    # A C that compiles shorter than the Original must not shorten the
+    # Original it is scored against (#5326).
+    elf = build()
+    address = elf.get_section_by_name(".text")["sh_offset"] + 0x10
+    target = function(elf, f"func_{address:08X}", 4)
+    assert target == function(elf, "f2")
+    built = Function(target.words[:1], {0: target.relocs[0]})
+    assert [m.kind for m in compare(target, built)] == ["length"]
+
+
+def test_placeholder_static_c_may_run_past_the_next_start():
+    # A C longer than the extent (a split-off tail, or a case label taken
+    # for a start) is compared over its own length, as before.
+    elf = build()
+    address = elf.get_section_by_name(".text")["sh_offset"] + 0x08
+    target = function(elf, f"func_{address:08X}", 16)
+    assert target.words == function(elf, "f1").words + function(elf, "f2").words
+
+
+def test_a_c_ending_after_a_jump_keeps_its_length():
+    # jr $ra, j and jr $v0 end a function (or a matched C that stops there,
+    # with an unreferenced function after it); jal and branches don't.
+    assert _unconditional_jump(0x03E00008)  # jr $ra
+    assert _unconditional_jump(0x08000010)  # j
+    assert _unconditional_jump(0x00400008)  # jr $v0
+    assert not _unconditional_jump(JAL)
+    assert not _unconditional_jump(0x10000004)  # b
 
 
 def test_nested_function_suffix_is_dropped():
