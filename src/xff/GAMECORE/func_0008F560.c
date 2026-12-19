@@ -1,22 +1,17 @@
-/* Parked: 20 differing words, same size (assigning ra = 0.0f before the b clamps and testing ra <= b in place of 0.0f <= b saves seven, from a permuter run; initialising v as { a, b } at its declaration saves two; was 59; reading v[1] through a pointer for the last call saves one). c/d/p/arg0 are pinned to $f28/$f27/$s0/$s1 for the callee-saved assignment.
-   The pre-pow ratio is its own local (r0), and the interp call is split into two calls per sign of a (the Original sets $f12 in each branch).
-   Remaining: the prologue schedule (the v[1]/v[0] stores from $f13/$f12, the hoisted 0.0f into $f1, f1/f2 numbering of rd/nd)
-   and the final call's $f13 move, which comes after $f14/$f15 in the Original.
-   Siblings func_0008F748 and func_0008F930 have identical bodies.
-   Permuter (40 min, on the 65-diff version) found only semantics-changing variants. */
-#ifdef NONMATCHING
+/* Clamps the (a, b) direction pair against the c/d limits and forwards it to func_0008E918. a and b have their addresses taken (p, pb), so gcc homes them on the stack from $f12/$f13 at entry and reloads a for the final call; ra = 0.0f comes first so the zero is built before the first clamp. */
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern float GAMEUTIL_get_interp_value(float, float, float);
 extern void func_0008E918(int, float, float, float, float);
 extern float powf(float, float);
 
-void func_0008F560(int arg0, float a, float b, float c, float d)
+static void func_0008F560(int arg0, float a0, float b0, float c, float d)
 {
-    float v[2] = { a, b };
-    register float *p __asm__("$16") = v;
-    register float cc __asm__("$f28") = c;
-    register float dd __asm__("$f27") = d;
-    register int ar __asm__("$17") = arg0;
+    float * p = &a0;
+    float *pb = &b0;
+    float a = *p, b = *pb;
+    float cc = c;
+    float dd = d;
+    int ar = arg0;
     float rc = cc * 0.0872664626f;
     float rd = dd * 0.0872664626f;
     float maxA = 1.2f, minA = -1.2f, maxB = 1.0f, minB = -1.0f;
@@ -24,9 +19,9 @@ void func_0008F560(int arg0, float a, float b, float c, float d)
     float r0;
     float nc = -rc, nd = -rd;
 
+    ra = 0.0f;
     if (maxA < a) maxA = a;
     if (a < minA) minA = a;
-    ra = 0.0f;
     if (maxB < b) maxB = b;
     if (b < minB) minB = b;
     if (ra <= b)
@@ -45,7 +40,6 @@ void func_0008F560(int arg0, float a, float b, float c, float d)
             *p = GAMEUTIL_get_interp_value(nc, a, rb - ra);
     } else
         *p = a;
-    v[1] = b;
-    { float *nv2 = &v[1]; func_0008E918(ar, v[0], *nv2, cc, dd); }
+    *pb = b;
+    func_0008E918(ar, a0, b0, cc, dd);
 }
-#endif
