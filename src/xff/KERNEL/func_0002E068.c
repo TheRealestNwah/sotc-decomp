@@ -1,21 +1,43 @@
-#ifdef NONMATCHING
-/* Parked: 40 words differ. Stereo looping mixer; loop/flow and frame match, but
-   gcc schedules the wrap tests (slt/movz, andi/movn) and the div/mflo pairs
-   in a different order. */
-typedef struct { short *src; float *out; int pad[2]; int idx; } PcmCvt;
-static void func_0002E068(PcmCvt *p, int n, int gl, int gr, int start, int end)
+typedef struct {
+    short *buf;
+    float *out;
+    int len;
+    int pad;
+    int pos;
+} Dsp;
+
+/* Looping stereo PCM has 256 left samples followed by 256 right samples.
+ * The saved position is in the left block. Check the loop end against the
+ * right channel before skipping over the next right block. */
+static void func_0002E068(Dsp *s, int n, int l, int r, int lo, int hi)
 {
-    float *ol = p->out;
-    short *src = p->src;
-    float *or = ol + 256;
-    int idx = p->idx;
-    int j; int k;
-    for (j = 0; j < n; j += 0x200) {
-        for (k = 0; k < 256; k++) {
-            int a = src[idx], b = src[idx + 0x100]; int l = a * gl; int r = b * gr; idx++; if (idx + 0x100 >= end) idx = start; if (idx & 0x100) idx += 0x100; *ol = l / 100; ol++; *or = r / 100; or++;
+    float *left = s->out;
+    short *buf = s->buf;
+    float *right = left + 256;
+    int pos = s->pos;
+    int k, c;
+
+    for (k = 0; k < n; k += 512) {
+        for (c = 0; c < 256; c++) {
+            int rightPos, nextRight;
+
+            *left++ = (float)(buf[pos] * l / 100);
+            rightPos = pos + 256;
+            *right++ = (float)(buf[rightPos] * r / 100);
+
+            pos++;
+            nextRight = pos + 256;
+            if (nextRight >= hi) {
+                nextRight = lo + 256;
+                pos = lo;
+            }
+            if (pos & 256) {
+                nextRight += 256;
+                pos += 256;
+            }
         }
-        ol += 256; or += 256;
+        left += 256;
+        right += 256;
     }
-    p->idx = idx;
+    s->pos = pos;
 }
-#endif
