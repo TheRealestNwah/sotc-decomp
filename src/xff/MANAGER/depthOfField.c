@@ -1,17 +1,8 @@
-/* Parked: 8 of 810 words differ (24 before the 2nd and 3rd copies used dofCopy98) with -fno-strict-aliasing (set for this file
- * in config/ee_cflags.json), same length and frame (0x180). The
- * depth-of-field post pass: it downsamples the frame buffer through three
- * scratch surfaces, then blends it back D_001303C8 times. Each pass's Z is
- * the focus depth (from the camera matrix) shifted right by the pass index.
- * It uses bgEnd's copy shape, and the stack slots follow the scopes: the
- * surface table is built in a block and copied out, and every inline copy
- * keeps its rect/uv slots until the enclosing if closes. The first copy back
- * up the chain takes the source offset y first (dofCopyYX), as in
- * bossDeathEffectEnd. Remaining: the FBOfs load order of the 4th copy and
- * the store order of the final uv literal. */
+/* Downsample the frame buffer through three scratch surfaces, then blend it
+ * back D_001303C8 times. Each pass uses the projected focus depth shifted
+ * right by the pass index. The nested scopes let the surface table and
+ * copy temporaries reuse stack slots in the same order as bgEnd. */
 #include "manager/bg_end.h"
-
-#ifdef NONMATCHING
 
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -83,6 +74,7 @@ static inline void dofCopyYX(BgSurface *dst, BgSurface *src, int oy, int ox, int
                  | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
+
 /* dofCopy with ox/oy held in $t1/$t0 through an empty "+r" asm: gcc otherwise
  * picks the registers the other way round from the Original for these calls. */
 static inline void dofCopy98(BgSurface *dst, BgSurface *src, int ox0, int oy0, int *rgba)
@@ -108,8 +100,6 @@ static inline void dofCopy98(BgSurface *dst, BgSurface *src, int ox0, int oy0, i
                  | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
-
-
 
 void depthOfField(void)
 {
@@ -183,7 +173,14 @@ void depthOfField(void)
             dofCopy98(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
             if (D_001303C4 >= 2) {
                 dofCopy98(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
-                dofCopyYX(&t.s[2], &t.s[3], FBOfs[3], FBOfs[2], D_001303D0);
+                {
+                    /* Read the return offsets in X, Y order and keep X in $t0. */
+                    const volatile int *offsets = FBOfs;
+                    register int x asm("$8") = offsets[2];
+                    int y = offsets[3];
+
+                    dofCopyYX(&t.s[2], &t.s[3], y, x, D_001303D0);
+                }
             }
             dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], D_001303D0);
         }
@@ -194,8 +191,20 @@ void depthOfField(void)
             {
                 BgVec uv;
 
-                uv = (BgVec){ { 0, 0, t.s[1].width << 4, t.s[1].height << 4 } };
-                gsReg(0x42, 0x44);
+                {
+                    BgVec coords;
+                    register int alphaReg asm("$4") = 0x42;
+
+                    /* Keep the GS register argument in $a0 across the UV copy.
+                     * The rectangle must be copied before loading surface 1. */
+                    __asm__("" : "+r"(alphaReg) : : "memory");
+                    coords.v[0] = 0;
+                    coords.v[1] = 0;
+                    coords.v[3] = t.s[1].height << 4;
+                    coords.v[2] = t.s[1].width << 4;
+                    uv = coords;
+                    gsReg(alphaReg, 0x44);
+                }
                 gsReg(0x47, 0x51001);
                 gsReg(0x4C, (unsigned long)t.s[0].fbp | ((unsigned long)((t.s[0].width >> 6) & 0x3F) << 16));
                 gsReg(0x18, (unsigned long)((0x800 - t.s[0].width / 2) << 4)
@@ -220,4 +229,3 @@ void depthOfField(void)
         iosDlPopLayer();
     }
 }
-#endif
