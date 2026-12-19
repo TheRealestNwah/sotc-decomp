@@ -1,4 +1,4 @@
-/* Parked: 13 diffs, same size (424 words). BGM slot state machine: steps the 3 entries of B_001887D0 through standby (1-2), delayed start with bgmPlay/bgmChangeVol plus onPlay script and caption (3), per-tick volume control from distance and conditions with end-mode checks (4), bgmStop (5) and slot release (6). Pinning the case 4 firstObj() result to a0 fixes the condition register. Remaining: register choice only. The caption handle address lives in a1 in the Original (v1 here), and the %hi of D_0017A968 in firstObj uses a0 in the Original (a1 here). */
+/* Parked: 5 diffs, same size (424 words). BGM slot state machine: steps the 3 entries of B_001887D0 through standby (1-2), delayed start with bgmPlay/bgmChangeVol plus onPlay script and caption (3), per-tick volume control from distance and conditions with end-mode checks (4), bgmStop (5) and slot release (6). 13 to 5: getSCRDataCtrlWork takes the first object as its argument, which puts the object in a0 and the %hi of D_0017A968 in a0 (both firstObj copies) without a pin. Remaining: the caption handle address lives in a1 in the Original (v1 here), which also makes its beqz a beql. */
 #ifdef NONMATCHING
 typedef struct Entry {
     unsigned int bgm;
@@ -67,7 +67,7 @@ extern void execSCRBaseFunc(void *, unsigned int *);
 extern int execCondition(void *, Cond *);
 extern void *SCRGetFirstObj(void *);
 extern void DisplayCaptionTableChild(unsigned int *, void *, int);
-extern char *getSCRDataCtrlWork(void);
+extern char *getSCRDataCtrlWork();
 
 static inline int *dldBase(unsigned int *h)
 {
@@ -178,8 +178,8 @@ static void func_0002F770(void)
                 float m;
                 int j;
                 if (v->kind == 0) {
-                    register void *o4 asm("$4") = firstObj(); if (o4 != 0) {
-                        t = *(float *)(getSCRDataCtrlWork() + 0x4080);
+                    void *o4 = firstObj(); if (o4 != 0) {
+                        t = *(float *)(getSCRDataCtrlWork(o4) + 0x4080);
                         e = (Entry *)p->owner;
                     } else {
                         finish(p);
