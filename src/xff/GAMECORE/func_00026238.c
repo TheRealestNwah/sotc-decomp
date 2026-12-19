@@ -10,7 +10,7 @@ extern void getStageLayoutGeometryPointer(void *, int, void *);
 extern int backStageGobjCheckEntry(char *, int);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void setTreeId(int);
-extern void resetTreeId(void);
+extern void resetTreeId(int);
 extern int loadObj(void *, void *, void *, void *, int, int);
 
 static inline char *dldBase(unsigned int *reference)
@@ -41,8 +41,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-/* Parked: 17 diffs with per-file -fno-gcse -fno-strict-aliasing (66 with -fno-gcse alone, was 249), same size. Places a back-stage game object: resolves the GameObject definition and its optional layout through dld references, checks its display flag, takes the layout record (or the saved copy that backStageGobjLoad fills, offset by off), builds the position (+0x30), direction (+0x18, x/z negated) and rotation (Euler +0x24) vectors and a 15-word loadObj request at sp+0x40. Remaining: the flag/v1 test keeps an extra copy of v1 != 0, the _GameObject compare uses other registers, the first call after the vectors takes its +0x10 argument out of the jal delay slot, and one lh loads into $v0 instead of $a0. */
-#ifdef NONMATCHING
+/* Matched with per-file -fno-gcse -fno-strict-aliasing (config/ee_cflags.json). Places a back-stage game object: resolves the GameObject definition and its optional layout through dld references, checks its display flag, takes the layout record (or the saved copy that backStageGobjLoad fills, offset by off), builds the position (+0x30), direction (+0x18, x/z negated) and rotation (Euler +0x24) vectors and a 15-word loadObj request at sp+0x40. The _GameObject compare and the layout-present flag are pinned to the Original's registers; the flag == 0 arm tests has ^ 1 as a value, and the other arm jumps to the shared return 0. resetTreeId is passed the tree id, as the Original loads it into a0. */
 typedef struct {
     float x, y, z, w;
 } V4 __attribute__((aligned(16)));
@@ -64,7 +63,7 @@ static inline char *dldData(unsigned int *reference)
     return 0;
 }
 
-int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
+static int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
 {
     char geo[0x40] __attribute__((aligned(16)));
     void *req[15] __attribute__((aligned(16)));
@@ -83,8 +82,9 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
     int disp;
     int gf;
 
-    if (*(char **)(dldBase(ref) + 8) != _GameObject)
-        return 0;
+    { register char *t asm("$3") = *(char **)(dldBase(ref) + 8); register char *go asm("$2") = _GameObject;
+    if (t != go)
+        return 0; }
     obj = dldData(ref);
     v1 = dldData((unsigned int *)(r + 0xC));
     lay = 0;
@@ -93,8 +93,13 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
     *(int *)(r + 0x48) = 0;
     if (v1 && lay == 0)
         return 1;
-    if (!((v1 != 0) ^ (flag == 0)))
-        return 0;
+    { register int has asm("$2") = v1 != 0;
+    if (flag == 0) {
+        int t = has ^ 1;
+        if (!t)
+            return 0;
+    } else if (!has)
+        goto ret0; }
     res = resourceData((unsigned int *)(obj + 0x10));
     disp = 0;
     if (res == 0 || gStatGObjDispChk(res))
@@ -103,8 +108,8 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
         return 0;
     g = 0;
     if (lay) {
-        getStageLayoutGeometryPointer(geo, (int)lay, r + 0x10);
         g = geo;
+        getStageLayoutGeometryPointer(g, (int)lay, r + 0x10);
     }
     L = r;
     if (backStageGobjCheckEntry(obj, 0)) {
@@ -147,7 +152,7 @@ int func_00026238(int arg0, char *r, float *off, int flag, int flag2)
         gf = gStatGobjDispGflagChk(res);
     *(int *)(r + 0x48) = loadObj(ref, req, (void *)arg0, flag2 ? gcGlobalVar + 0x280 : 0, gf, 4);
     if (*(short *)(obj + 0xC) >= 0)
-        resetTreeId();
+        resetTreeId(*(short *)(obj + 0xC));
+ret0:
     return 0;
 }
-#endif
