@@ -1,6 +1,8 @@
 /* Small bat AI Source group: AI_GetYRotQuaternionFromVector, the bat's state checks and steps (func_0009BC48 to func_0009E6C0) and nico_SmallBatStart. */
 
 #include "gamecore/small_bat.h"
+
+static void func_0009EA40();
 static inline void normalizeXYZ(float *output, const float *input)
 {
     __asm__ __volatile__(".set noreorder\n"
@@ -1594,4 +1596,10 @@ void nico_SmallBatStart(void)
     func_0009E6C0(w);
     SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_0009EA40, w);
     isysJumpSubThread((void (*)(void))func_0009E060, w);
+}
+
+static void func_0009EA40(void *unused, char *work)
+{
+    if (work && *(void **)(work + 0x278))
+        iosFree(*(void **)(work + 0x278));
 }
