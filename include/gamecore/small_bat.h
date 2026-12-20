@@ -159,7 +159,6 @@ extern void SCRCharaTurnDirectInput(void *, float);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
-extern void func_0009EA40(void);
 
 void AI_GetYRotQuaternionFromVector(float *quaternion, Vec4 *vector);
 void nico_SmallBatStart(void);
