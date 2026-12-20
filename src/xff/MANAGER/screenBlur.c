@@ -1,4 +1,4 @@
-/* Parked: 18 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 constant is pinned to $v0. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first and v[0][0] stored last. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 or-order, the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
+/* Parked: 17 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 operands are pinned, the TBP | 0x10000 value to $a1 and the constant to $v0, behind an empty asm. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first and v[0][0] stored last. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 lui register ($v1 in the Original), the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
 #ifdef NONMATCHING
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
 typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
@@ -77,7 +77,7 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     gsReg(0x47, 0x31001);
     gsReg(0x3F, 0);
     if (w == 0x100)
-        { long t = getFrameBufferSizeTBP() | 0x10000; register long k asm("$2") = 0xC402L << 19; gsReg(6, t | k); }
+        { register long t asm("$5"); register long k asm("$2"); t = getFrameBufferSizeTBP() | 0x10000; k = 0xC402L << 19; __asm__("" : "+r"(t), "+r"(k)); gsReg(6, t | k); }
     else
         gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | tex0);
     gsReg(0x4C, getDrawBufferAddressFBP() | ((unsigned long)((sw >> 6) & 0x3F) << 16));
