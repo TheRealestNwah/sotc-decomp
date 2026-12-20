@@ -161,7 +161,7 @@ def test_jump_barriers_only_guard_reorder_mode_jumps(tmp_path):
 
 
 @pytest.mark.parametrize("opcode", ["lw", "lhu"])
-def test_expand_indexed_loads_writes_out_symbol_loads_only(tmp_path, opcode):
+def test_expand_indexed_loads_writes_out_symbol_loads_and_stores_only(tmp_path, opcode):
     asm = tmp_path / "x.s"
     asm.write_text(
         f"\t{opcode}\t$16,tbl($2)\n\t{opcode}\t$2,tbl+8($2)\n\t{opcode}\t$3,28($18)\n"
@@ -172,7 +172,8 @@ def test_expand_indexed_loads_writes_out_symbol_loads_only(tmp_path, opcode):
     assert asm.read_text(encoding="latin-1") == (
         f"\tlui\t$16,%hi(tbl)\n\taddu\t$16,$16,$2\n\t{opcode}\t$16,%lo(tbl)($16)\n"
         f"\tlui\t$at,%hi(tbl+8)\n\taddu\t$at,$at,$2\n\t{opcode}\t$2,%lo(tbl+8)($at)\n"
-        f"\t{opcode}\t$3,28($18)\n\t{opcode}\t$4,-4($sp)\n\t{opcode}\t$5,%lo(tbl)($5)\n\t{opcode}\t$6,tbl\n\tsw\t$7,tbl($2)\n"
+        f"\t{opcode}\t$3,28($18)\n\t{opcode}\t$4,-4($sp)\n\t{opcode}\t$5,%lo(tbl)($5)\n\t{opcode}\t$6,tbl\n"
+        "\tlui\t$at,%hi(tbl)\n\taddu\t$at,$at,$2\n\tsw\t$7,%lo(tbl)($at)\n"
     )
 
 

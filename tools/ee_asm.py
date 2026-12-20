@@ -53,17 +53,18 @@ def indexed_la_barriers(asm: Path) -> None:
 
 
 INDEXED_LOAD_RE = re.compile(
-    r"^(\s*)(lw|lhu)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$", flags=re.M
+    r"^(\s*)(lw|lhu|sw)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$", flags=re.M
 )
 
 
 def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
-    """gcc writes an indexed load from a constant-base array as the macro
-    `lw $r,sym($b)` or `lhu $r,sym($b)`. Our ee-as sometimes encodes the
-    `lui` of its expansion with the load opcode (issues #2343 and #2265),
-    so write out the expansion the assembler would make: `lui` / `addu` /
-    load with `%lo`, through $r or through $at when $r is also the base. Only for -G0
-    code, where the assembler never picks a $gp-relative form.
+    """gcc writes an indexed load or store with a constant-base array as the
+    macro `lw $r,sym($b)`, `lhu $r,sym($b)` or `sw $r,sym($b)`. Our ee-as
+    sometimes encodes the `lui` of its expansion with the load or store
+    opcode (issues #2343 and #2265), so write out the expansion the assembler
+    would make: `lui` / `addu` / load or store with `%lo`, through $r, or
+    through $at for a store or when $r is also the base. Only for -G0 code,
+    where the assembler never picks a $gp-relative form.
 
     `barrier` puts an empty `.set noreorder` / `.set reorder` pair after the
     load, for code assembled with delay-slot filling: the original assembler
@@ -72,7 +73,7 @@ def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
 
     def expand(m: re.Match[str]) -> str:
         indent, opcode, reg, sym, base = m.group(1, 2, 3, 4, 5)
-        tmp = "$at" if reg == base else reg
+        tmp = "$at" if reg == base or opcode == "sw" else reg
         out = (
             f"{indent}lui\t{tmp},%hi({sym})\n"
             f"{indent}addu\t{tmp},{tmp},{base}\n"

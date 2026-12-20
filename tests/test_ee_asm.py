@@ -103,3 +103,12 @@ def test_fill_delay_slots_keeps_expanded_indexed_loads_out_of_delay_slots(tmp_pa
         + BARRIER
         + "\tj\t$31\n"
     )
+
+
+def test_indexed_store_expands_through_at(tmp_path):
+    asm = tmp_path / "x.s"
+    asm.write_text("\tsw\t$5,B_000E26D8($2)\n", encoding="latin-1")
+    ee_asm.expand_indexed_loads(asm)
+    assert asm.read_text(encoding="latin-1") == (
+        "\tlui\t$at,%hi(B_000E26D8)\n\taddu\t$at,$at,$2\n\tsw\t$5,%lo(B_000E26D8)($at)\n"
+    )
