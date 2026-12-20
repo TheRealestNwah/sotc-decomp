@@ -3,14 +3,15 @@
  * level) for the closest climbable hit, builds the hang orientation from the hit
  * direction and sets the matching direction-hang script status.
  *
- * Parked: 18 diffs, same size. Draft from the dropped N.c (31): setStatus reads
+ * Parked: 17 diffs, same size. Draft from the dropped N.c (31): setStatus reads
  * res->f[1] into a local before copying the position, which gives the
  * Original's compare-before-copy order (31 -> 24). The distance asm moves the
  * result through $2 itself (qmfc2 + mtc1 into an "=f" output, like the vdist
  * helpers elsewhere; 24 -> 18). Remaining: &end/&start are hoisted in the other
  * order at each sweep's loop setup (listing &end first in the vadd asm fixes the
- * order but swaps &start with isClimb's r, 38), the second sweep's failure
- * branch is bc1f instead of bc1fl, and a few $a0/$v1 choices in the tail.
+ * order but swaps &start with isClimb's r, 38) and a few $a0/$v1 choices in
+ * the tail. Sending both failure exits to one shared return 0 gives the
+ * second sweep's bc1fl with $v0 = 0 in its delay slot (18 -> 17).
  * -fno-strict-aliasing: worse. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -192,7 +193,7 @@ static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *
     if (!(0.0f < b)) {
         b = search(pos, 0.0f, flag ? &limPos : 0, count, arg, work, &best, &dir);
         if (!(0.0f < b))
-            return 0;
+            goto fail;
     }
     {
         Vec4 res;
@@ -245,6 +246,7 @@ sqc2 vf10, 0(%0)" : : "r"(&res), "r"(&dir), "r"(&up) : "memory");
     }
     return 1;
     }
+fail:
     return 0;
 }
 #endif
