@@ -21,7 +21,8 @@ extern char **GetAnimationClass(int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, int, int, int, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern void func_00125128(Vec4 *, void *, float, Vec4 *, BeardWork *, BeardWork *, float, Vec4 *, Vec4 *);
-extern int func_00125278();
+extern long *GetCollisionDBAttributeAdr(void *);
+static int func_00125278();
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void DivQuaternion(void *, void *, void *);
 extern float iosGetACosfExact(float);
@@ -384,4 +385,9 @@ void nico_BeardLast(BeardArg *arg)
         beard->initialized = 1;
     }
     beard->pos.q = t.q;
+}
+
+static int func_00125278(void *collision)
+{
+    return (*GetCollisionDBAttributeAdr(collision) & 0x7C000000) != 0x64000000;
 }
