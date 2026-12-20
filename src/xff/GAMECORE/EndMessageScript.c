@@ -17,7 +17,7 @@ extern void SpriteMenuSetLayer(unsigned char *o, int layer);
 extern int SpriteMenuIsFadeCheckAllLayer(unsigned char *);
 extern void scrRun(void);
 extern GcGlobal gcGlobalVar;
-extern void func_00051AB8(void);
+static void func_00051AB8();
 
 void EndMessageScript(SpriteParam *parameters)
 {
@@ -55,4 +55,12 @@ void EndMessageScript(SpriteParam *parameters)
         scrRun();
     }
     ScrSpriteParamEnd(&local, 1);
+}
+
+/* EndMessageScript completion callback. */
+static void func_00051AB8(void *object, int *running, int flags)
+{
+    if (flags & 3) {
+        *running = 0;
+    }
 }
