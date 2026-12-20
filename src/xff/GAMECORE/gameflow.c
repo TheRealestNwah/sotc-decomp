@@ -1353,3 +1353,8 @@ void gameflowJumpOp2DemoNoSkip(void)
     void *object = SCRGetFirstObj(gcGlobalVar.horseList);
     set_demo_geometry(object, 292.0f, 10.0f, 290.0f, 0.0f, 0.0f, 0.0f);
 }
+
+static void func_00018A48(void)
+{
+    B_00184870 = 8;
+}
