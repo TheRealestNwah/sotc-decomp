@@ -18,7 +18,7 @@ extern int *isysGroupForFirst(void *, int);
 extern void isysGroupForExit(void *, int);
 extern int *isysGroupForNext(int *, int);
 extern int nico_playerIsActingSightOn(void *);
-extern int func_0000A898(s128 *);
+static int func_0000A898(s128 *);
 extern int bossStatBootChk(void);
 extern int get_interest_type_camera_lws_animation(void);
 extern int get_interest_type_camera_lws_animation_data(InterestData *, int, void *);
@@ -1582,4 +1582,34 @@ void *getFreeModeRevControlUD(void)
 void *getFreeModeRevAngleVelRatio(void)
 {
     return &D_00179AE4;
+}
+
+static int func_0000A898(s128 *out)
+{
+    int *it;
+    void *obj = 0;
+    void *boss = 0;
+    int ok;
+    int st;
+
+    for (it = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); it != 0; it = isysGroupForNext(it, 0)) {
+        obj = (void *)*it;
+        boss = obj;
+        break;
+    }
+    if (obj != 0) {
+        isysGroupForExit(obj, 0);
+    }
+    if (boss != 0) {
+        st = bossStatBootChk();
+        ok = st > 0;
+        if (st > 0) {
+            if (GAMEUTIL_get_node_posi_by_id(out, boss,
+                    GetSkeletonFocusNode(*(char **)(GetCharacterClass(boss) + 0x750) + 0x14)) == ok) {
+                return ok;
+            }
+        }
+    }
+    *out = ZeroPoint;
+    return 0;
 }
