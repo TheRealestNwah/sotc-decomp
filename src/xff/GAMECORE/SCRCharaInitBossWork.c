@@ -1,11 +1,3 @@
-#ifdef NONMATCHING
-/* Parked at 2 of 345 words with -fno-strict-aliasing. The memory operands
-   keep hard and entry on the stack. Reading entry after GetCharacterClass
-   puts its spill in the call's delay slot. The first control resolve goes
-   through dldResolveM, which builds the mask behind a volatile asm before
-   loading the handle word, with the handle pinned to $a0 and the mask to
-   $v1 (4 -> 2). Remaining: the hard reload uses v0 instead of t0; pinning
-   it to $t0 moves the resolved control pointer into $t0 too (18). */
 typedef struct {
     long long q[30];
 } BossTmpl;
@@ -31,7 +23,7 @@ typedef struct {
     float rest;
     int f48;
     char pad4C[0x50 - 0x4C];
-    int blood;
+    void *blood;
     int nparts;
     char pad58[0x5C - 0x58];
     int *slots;
@@ -39,7 +31,7 @@ typedef struct {
     float maxtime;
     float sumtime;
     char pad6C[0xD0 - 0x6C];
-    char fade[0xE8 - 0xD0];
+    float fade[6];
     char *save;
     int fEC;
 } BossWork;
@@ -51,16 +43,16 @@ extern int getGameHardMode(void);
 extern void *iosMallocAlign(int, int, int);
 extern void MotSpdCtrl_Init(void *, int);
 extern char *backStageGetBossSaveArea(void);
-extern int backStageGobjCheckEntry(int, int);
+extern int backStageGobjCheckEntry(unsigned char *, int);
 extern char *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
 extern void texScaleClutAlpha(int, float);
-extern void initFadeParam(void *, int, int, float);
-extern int effect_blood_init(int, float, float, float, float, float, float, int);
+extern void initFadeParam(float *, float);
+extern void *effect_blood_init(void *, int, float, float, float, float, float, float);
 extern void effectClearDamageWork(void *);
 extern void init_weakpoint_effect(void);
 extern void BossSprStatusBegin(void);
-extern void func_0003C740(BossWork *, int);
+extern void func_0003C778(BossWork *, int);
 extern void bosslifebar_resethp(float, float);
 
 static inline char *dldResolve(unsigned int *h)
@@ -115,13 +107,18 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
     char *r;
     int i;
 
+    /* hard and entry occupy separate stack slots across the calls below. */
     __asm__("" : : "m"(hard));
     __asm__ __volatile__("");
     *(BossTmpl *)w = B_0018A570;
     MotSpdCtrl_Init(B_0018A660, 0);
     w->save = backStageGetBossSaveArea();
-    hi = hard != 0;
-    entry = backStageGobjCheckEntry(*(int *)(GetLayoutClass(th) + 0x1A4), 1);
+    {
+        register int mode asm("$8") = hard;
+        __asm__("" : "+r"(mode));
+        hi = mode != 0;
+    }
+    entry = backStageGobjCheckEntry(*(unsigned char **)(GetLayoutClass(th) + 0x1A4), 1);
     {
         char *ch = GetCharacterClass(th);
         register unsigned int *ptr asm("$4");
@@ -132,6 +129,8 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
         r = dldResolveM(ptr);
     }
     w->def = r;
+    /* Keep the resolved definition in a2, separate from the t0 mode reload. */
+    __asm__("" : : "r"(r) : "$8");
     w->slotdef = dldResolve((unsigned int *)(r + 8));
     w->nslot = dldCount((unsigned int *)(r + 8));
     w->hp = (float *)dldResolve((unsigned int *)(r + 0xC));
@@ -168,9 +167,22 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
             w->rest = w->life - sum;
         } else
             w->rest = w->life;
-        initFadeParam(w->fade, h, e, 1.0f);
+        /* Keep both reloads live through the life calculation. */
+        __asm__("" : : "r"(h), "r"(e));
+        initFadeParam(w->fade, 1.0f);
     }
-    w->blood = effect_blood_init(part, w->hp[2], w->hp[3], w->hp[4], w->hp[5], w->hp[6], w->hp[7], *(int *)((char *)w->hp + 0x20));
+    {
+        /* Keep the six float loads in argument order after the count load. */
+        register float hp2 asm("$f12") = w->hp[2];
+        register float hp3 asm("$f13") = w->hp[3];
+        register float hp4 asm("$f14") = w->hp[4];
+        register float hp5 asm("$f15") = w->hp[5];
+        register float hp6 asm("$f16") = w->hp[6];
+        register float hp7 asm("$f17") = w->hp[7];
+
+        w->blood = effect_blood_init((void *)part, *(int *)((char *)w->hp + 0x20), hp2, hp3, hp4, hp5, hp6, hp7);
+    }
+    /* The caller passes the character even though the callee ignores it. */
     effectClearDamageWork(th);
     init_weakpoint_effect();
     BossSprStatusBegin();
@@ -179,10 +191,9 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
         for (j = 0; j < w->nslot; j++)
             w->slots[j] = 0;
     }
-    func_0003C740(w, entry);
+    func_0003C778(w, entry);
     bosslifebar_resethp(w->life, w->rest);
     w->f48 = 0;
     w->fEC = 0;
     return w;
 }
-#endif
