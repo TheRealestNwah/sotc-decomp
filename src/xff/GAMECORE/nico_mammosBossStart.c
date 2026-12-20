@@ -12,7 +12,11 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-extern void func_00064D18(void);
+extern void SCRExecBossPreProcess(int);
+extern void SCRExecBossPostProcess(int);
+extern void updateScriptDataSystem(void *);
+extern void scrRunM(int);
+static void func_00064D18();
 
 void nico_mammosBossStart(void)
 {
@@ -34,4 +38,19 @@ void nico_mammosBossStart(void)
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
     isysJumpSubThread(func_00064D18, w);
+}
+
+static void func_00064D18(int *boss)
+{
+    isysGetThisSubThread();
+    for (;;) {
+        void *th = isysGetThisSubThread();
+
+        SCRExecBossPreProcess(*boss);
+        CharaCtrlResetAllScriptCtrlStatus(th);
+        updateScriptDataSystem(th);
+        isysGetThisSubThread();
+        SCRExecBossPostProcess(*boss);
+        scrRunM(1);
+    }
 }
