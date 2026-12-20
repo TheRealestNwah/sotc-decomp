@@ -1,5 +1,4 @@
-/* SCRFuncHorseStandRundmSendkey: Parked attempt, 31 diffs, same size. Picks a random horse stand motion and sends it as a key. Pinning res to $4 (sweep) took it from 34. Remaining: the two float callee registers c and e are swapped ($f23/$f22 vs the Original's $f22/$f23), which reorders the sub, add, div and store chain. */
-#ifdef NONMATCHING
+/* Picks a random horse stand motion and sends it as a key. The selector's five stores are in natural order; sched1 moves p[4] first by itself. res is pinned to $4 for the third (written-out) copy of the loop. */
 extern int PHMotionKind_HORSE_STAND1;
 extern int PHMotionKind_HORSE_STAND2;
 extern int PHMotionKind_HORSE_STAND3;
@@ -23,11 +22,11 @@ static inline int sel(float *p, float a, float b, float c, float e, float f)
     float sum = a + b + c + e + f;
     int i;
 
-    p[4] = f / sum;
     p[0] = a / sum;
     p[1] = b / sum;
     p[2] = c / sum;
     p[3] = e / sum;
+    p[4] = f / sum;
     for (i = 0; i < 5; i++) {
         acc += p[i];
         if (r <= acc)
@@ -115,5 +114,3 @@ found3:
     }
 end:;
 }
-
-#endif
