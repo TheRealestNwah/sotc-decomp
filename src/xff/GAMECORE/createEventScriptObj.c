@@ -5,7 +5,8 @@ typedef struct {
 
 extern ScriptDesc D_0017B8D0;
 extern char D_0012AE40[];
-extern void func_0012AE28(void);
+extern void flushScriptObjImmediate(void *obj);
+static void func_0012AE28();
 extern int GetScriptObjWorkSize(void *);
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
@@ -31,4 +32,9 @@ unsigned char *createEventScriptObj(void *parent, int extra, int *desc)
     *(int *)(c + 0x70) = desc[1];
     *(int *)(c + 0x74) = desc[2];
     return o;
+}
+
+static void func_0012AE28(void *obj)
+{
+    flushScriptObjImmediate(obj);
 }
