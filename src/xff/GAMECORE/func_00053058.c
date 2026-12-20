@@ -1,9 +1,8 @@
-/* Parked at 4 of 168 words with -fno-strict-aliasing. Build the list of up to
-   seven visible nodes shared by fallenLeafMain and arrowWaterMain.
-   The Original rebuilds the mask, object table address and 0.05f in each
-   iteration. The empty asm operands keep them in the loop and make the
-   position load precede the height addition. The mask and object table
-   setup still trade places with their respective entry loads. */
+/* Build the list of up to seven visible nodes shared by fallenLeafMain and
+   arrowWaterMain (-fno-strict-aliasing). The Original rebuilds the mask,
+   object table address and 0.05f in each iteration; the empty asm operands
+   keep them in the loop. Volatile asm after each entry load keeps it ahead
+   of the constant that follows, and idx * 4 is pinned to $a0. */
 typedef int s128 __attribute__((mode(TI)));
 extern int DldSysUndefSymbol;
 extern char gcGlobalVar[];
@@ -28,16 +27,17 @@ static inline char *dldResolve(unsigned int *h)
 static inline char *dldResolveB(unsigned int *h)
 {
     unsigned int v = *h;
-    unsigned int m = 0x3FFFF;
+    unsigned int m;
     int off;
     char *t;
+    __asm__ __volatile__("" : "+r"(v));
+    m = 0x3FFFF;
     __asm__ __volatile__("" : "+r"(m));
     off = v & m;
     t = off != 0 ? *(char **)((char *)h - off) : 0;
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
-#ifdef NONMATCHING
 static void func_00053058(char *obj, char *work, char *scale)
 {
     char *p;
@@ -61,15 +61,17 @@ static void func_00053058(char *obj, char *work, char *scale)
         e = list;
         for (i = count; i != 0; i--, e += 0x14) {
             char *node = dldResolveB((unsigned int *)e);
-            char *objs = gcGlobalVar + 0x2A8;
+            char *objs;
             void *first;
             s128 pos[2];
             float k;
             int idx;
 
             idx = *(int *)(e + 4);
+            __asm__ __volatile__("" : "+r"(idx));
+            objs = gcGlobalVar + 0x2A8;
             __asm__ __volatile__("" : "+r"(objs));
-            first = SCRGetFirstObj((char *)(idx * 4 + (int)objs));
+            { register int a0 asm("$4") = idx * 4; first = SCRGetFirstObj((char *)(a0 + (int)objs)); }
 
             if (first != 0 && node != 0 && n < 7) {
                 GetMotionNodeQuaternionPos(&pos[1], &pos[0], first, *(void **)(node + 8), 1);
@@ -91,4 +93,3 @@ static void func_00053058(char *obj, char *work, char *scale)
     }
     *(int *)work = n;
 }
-#endif
