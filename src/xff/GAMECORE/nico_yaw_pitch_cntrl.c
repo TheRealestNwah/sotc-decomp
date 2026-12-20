@@ -25,7 +25,35 @@ extern void GAMEUTIL_constructor_move_angle(void *);
 extern void GAMEUTIL_begin_move_angle(void *);
 extern void GAMEUTIL_set_parameter_move_angle(float *, float, float, float, float, float, float);
 
-extern float func_0000DEC0(void *, void *, float, float, float, float, float, float, float);
+typedef struct {
+    int count;
+    float hist[5][2];
+} History;
+
+typedef struct {
+    char unknown00[0x44];
+    int overMax;
+    int underMin;
+    char unknown4C[4];
+    float result;
+    char unknown54[0x14];
+    float base;
+    char unknown6C[8];
+    float unknown74;
+    float unknown78;
+    char unknown7C[0x28];
+    float unknownA4;
+    float max;
+    float min;
+    char unknownB0[0x70];
+    float limitMax;
+    float limitMin;
+} Limiter;
+
+extern char gcGlobalVar[];
+extern float GAMEUTIL_update_and_get_move_angle(void *, float, float);
+
+static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current, float center, float max, float min);
 extern float func_0000E010(void *, float);
 extern float func_0000E0B8(float, void *);
 extern float func_0000E158(void *, float);
@@ -36,9 +64,9 @@ extern float func_0000E468(float, float, float, void *);
 
 extern void func_0000DAF0(void *);
 extern void func_0000DAF0_noarg() __asm__("func_0000DAF0");
-extern void func_0000DCF8(void *, float, float);
+static void func_0000DCF8(History *h, float a, float b);
 extern void func_0000DD58(float *, float *, void *);
-extern void func_0000DDC0(void *, float);
+static void func_0000DDC0(Limiter *l, float value);
 
 void constructor_nico_yaw_pitch_cntrl(CtorFields *c)
 {
@@ -658,4 +686,74 @@ float get_merge_yaw_nico_yaw_pitch_cntrl(MergeYawFields *c)
 float get_merge_pitch_nico_yaw_pitch_cntrl(char *p)
 {
     return GAMEUTIL_increase_pitch(0, 0, *(float *)(p + 0x68), *(float *)(p + 0x50), *(float *)(p + 0x120), *(float *)(p + 0x124));
+}
+
+static void func_0000DCF8(History *h, float a, float b)
+{
+    int i;
+
+    if (h->count < 5)
+        h->count++;
+    for (i = h->count - 1; i > 0; i--) {
+        h->hist[i][0] = h->hist[i - 1][0];
+        h->hist[i][1] = h->hist[i - 1][1];
+    }
+    h->hist[0][0] = a;
+    h->hist[0][1] = b;
+}
+
+static void func_0000DDC0(Limiter *l, float value)
+{
+    float base = l->base;
+    float max = l->max;
+    float min = l->min;
+    float result;
+
+    if (l->limitMax < base + max) {
+        max = l->limitMax - base;
+        if (max < 0)
+            max = 0;
+    }
+    if (base + min < l->limitMin) {
+        min = l->limitMin - base;
+        if (0 < min)
+            min = 0;
+    }
+    result = func_0000DEC0((int *)&l->unknown4C, l->unknownB0, l->unknown74, l->unknown78, value, l->result, l->unknownA4, max,
+                           min);
+    l->underMin = 0;
+    l->result = result;
+    l->overMax = 0;
+    if (max - 0.0174532925f <= result)
+        l->overMax = 1;
+    else if (result <= min + 0.0174532925f)
+        l->underMin = 1;
+}
+
+static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current, float center,
+                           float max, float min)
+{
+    float ratio = GAMEUTIL_get_dist_ratio(value < 0 ? -value : value, near, far);
+    float target;
+    float diff;
+
+    if (value >= 0) {
+        if (max <= center)
+            target = max;
+        else
+            target = center + ratio * (max - center);
+    } else {
+        if (center <= min)
+            target = min;
+        else
+            target = center + ratio * (min - center);
+    }
+    diff = target - current;
+    if (diff < 0 ? -0.0017453292f < diff : diff < 0.0017453292f)
+        *direction = 0;
+    else if (0 < diff)
+        *direction = 1;
+    else
+        *direction = -1;
+    return current + GAMEUTIL_update_and_get_move_angle(move, diff, *(float *)(gcGlobalVar + 0x180));
 }
