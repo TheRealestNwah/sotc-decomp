@@ -1,6 +1,5 @@
-#ifdef NONMATCHING
-/* 2 diffs (was 27), full length (145 words). Callee prototypes are guesses from the call sites, except check_camera_position_float_by_collision's: camera_collision.c's definition with the two floats moved before player (the same registers under the EABI), which gives the Original's argument setup order. Semantics: probe the camera path from two candidate points (a3 then a4) against the collision world; on a hit convert it to collision dynamics and re-aim via get_camera_position_float_by_hit_collision (ok = 1), copy the result into *out (and into dynOut if given); otherwise, when mode == 1, fall back to check_camera_position_float_by_collision; finally, if the camera record (get_game_camera(a5)+0x10) has +4 == 1, take its +0x20 position and set +0x30.
-   The hit probe is an inline function (toDyn) that returns the no-hit flag: that keeps the flag in $s0, tested once before and once after the convert call, and sp+0x90 rebuilt for each use (27 -> 2). Left: in the tail the Original reloads out (lw a0, 0xE0(sp)) before ok = 1 and the 16-byte load; ours loads first. Tried without gain: statement orders and barrier positions (48 forms), do/while(0) wrappers, an inline copy function, a pinned or asm-held copy of out, out on the stack, and a 25-minute permuter run from this base. */
+/* Callee prototypes are guesses from the call sites, except check_camera_position_float_by_collision's: camera_collision.c's definition with the two floats moved before player (the same registers under the EABI), which gives the Original's argument setup order. Semantics: probe the camera path from two candidate points (a3 then a4) against the collision world; on a hit convert it to collision dynamics and re-aim via get_camera_position_float_by_hit_collision (ok = 1), copy the result into *out (and into dynOut if given); otherwise, when mode == 1, fall back to check_camera_position_float_by_collision; finally, if the camera record (get_game_camera(a5)+0x10) has +4 == 1, take its +0x20 position and set +0x30.
+   The hit probe is an inline function (toDyn) that returns the no-hit flag: that keeps the flag in $s0, tested once before and once after the convert call, and sp+0x90 rebuilt for each use. In the tail, out is reloaded into a copy pinned to $a0 behind a volatile asm, and another volatile asm keeps ok = 1 ahead of the 16-byte load; the mode test reads mode through an asm-held copy pinned to $a0 as well. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char *get_game_camera(void *);
@@ -50,16 +49,14 @@ int CAM_get_warp_position(s128 *out, void *dynOut, s128 *pos, void *a3, void *a4
             CopyCollisionDynamics(dynOut, L.dyn);
         else
             goto after;
-    } else if (mode == 1) {
+    } else if (({ register int m asm("$4") = mode; __asm__ ("" : "+r"(m)); m; }) == 1) {
         ok = check_camera_position_float_by_collision(out, dynOut, a7, &L.p30, f0, f1, a5, a6, 1);
     }
 after:
     if (*(int *)(fp + 4) == 1) {
-        ok = 1;
-        *out = *(s128 *)(fp + 0x20);
+        { register s128 *o asm("$4") = out; __asm__ __volatile__("" : "+r"(o)); ok = 1; __asm__ __volatile__(""); *o = *(s128 *)(fp + 0x20); }
         __asm__ volatile("");
         *(int *)(fp + 0x30) = 1;
     }
     return ok;
 }
-#endif
