@@ -132,9 +132,9 @@ extern float *get_camera_direction(int);
 extern char *get_camera_obj_layout_class(int);
 extern int get_cur_camera_mode(int);
 extern int get_cur_camera_target(int);
-extern void func_000E41A0(float *, float *, int, void *, void *);
+static void func_000E41A0(VecU *, VecU *, int, float *, float *);
 extern void DebugGetCameraWithPursue2(float *, float *, int, void *, void *);
-extern int func_000E45D0(float *, float *, int, float *);
+static int func_000E45D0(VecU *, VecU *, int, VecU *);
 extern char *GetLayoutClass(int);
 extern void CopyGeometryPointer(void *, void *);
 extern void GetGeometryPointerQuatPos(float *, void *);
@@ -244,6 +244,16 @@ extern float D_0017B698;
 extern float D_0017B69C;
 extern int DebugGetGlobalDiffWith2ndController(VecU *);
 extern void GAMEUTIL_get_direction_by_yaw_pitch(VecU *, float, float);
+extern float D_0017B718;
+extern int GAMEUTIL_get_node_posi_by_id(VecU *, int, int);
+extern int GetSkeletonFocusNodeDirect(int);
+extern int get_main_cameraman_camera_obj(void);
+extern void DebugGlobalMoveWith1stController(VecU *, VecU *);
+extern void DebugGlobalMoveWith2ndController(VecU *, VecU *);
+extern void GetMoveVectorOnWV(VecU *, float *, float *, int, float);
+extern void iosPadGetXZInputR(float *, void *);
+extern void *memset(void *, int, unsigned int);
+extern char iosDefaultPadData[];
 
 static inline float fsqrt(float x)
 {
@@ -345,4 +355,117 @@ void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float
             *pitch = *pitch < 0.0f ? -1.5550882f : 1.5550882f;
     }
     vecAddXYZ(out, pos, &dir);
+}
+
+static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pitch)
+{
+    VecU dir;
+    VecU node;
+    char *lay;
+    float dist;
+    float sx, sy;
+    float t, mag, inv, ax, ay, dx, dy, nx, ny;
+
+    dist = D_0017B718;
+    lay = GetLayoutClass(obj);
+    sx = 0.0f;
+    if (*(char **)(lay + 0x1A8) != 0
+        && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(*(char **)(lay + 0x1A8) + 8))) == 1)
+        focus->q = node.q;
+    else
+        focus->q = (*(VecU **)(lay + 0x134))->q;
+    if (!(*(int *)padManagerData & 1))
+        sx = padManagerData[0x57] / 127.5f - 1.0f;
+    sy = -(padManagerData[0x56] / 127.5f - 1.0f);
+    t = sy * sy + sx * sx;
+    if (t < 0.15999997f) {
+        sx = 0.0f;
+        sy = sx;
+    } else {
+        mag = fsqrt(t);
+        inv = 1.0f / mag;
+        ny = sy * inv;
+        nx = sx * inv;
+        if (1.0f < mag) {
+            sy = ny;
+            sx = nx;
+        } else {
+            ay = ny;
+            if (ay < 0.0f)
+                ay = -ay;
+            ax = nx;
+            if (ax < 0.0f)
+                ax = -ax;
+            dy = ay * 0.39999998f;
+            dx = ax * 0.39999998f;
+            sy = dz(sy, ay, dy);
+            sx = dz(sx, ax, dx);
+        }
+    }
+    sy = sy < 0.0f ? sy * -sy : sy * sy;
+    sx = sx < 0.0f ? sx * -sx : sx * sx;
+    sy = sy * 1.5f;
+    sx = sx * 1.5f;
+    *yaw += sy * gcGlobalVar.speed;
+    *pitch += sx * gcGlobalVar.speed;
+    if (*pitch < 0.0f ? *pitch <= -1.5550882f : 1.5550882f <= *pitch)
+        *pitch = *pitch < 0.0f ? -1.5550882f : 1.5550882f;
+    GAMEUTIL_get_direction_by_yaw_pitch(&dir, *yaw, *pitch);
+    if (0.0f < *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC))
+        dist = *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC);
+    vecScale(&dir, &dir, -dist);
+    vecAddXYZ(out, focus, &dir);
+}
+
+static inline float distSq(VecU *a, VecU *b)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsub.xyzw vf7, vf5, vf6\n"
+                         "vmul.xyz vf7, vf7, vf7\n"
+                         "vaddy.x vf7, vf7, vf7y\n"
+                         "vaddz.x vf7, vf7, vf7z\n"
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
+    return r;
+}
+
+static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
+{
+    VecU old;
+    VecU move;
+    float stick[4];
+    float v1[4];
+    float v2[4];
+    VecU node;
+    char *layout;
+    char *cam;
+    char *target;
+
+    old.q = src->q;
+    if ((*(int *)padManagerData & 1))
+        DebugGlobalMoveWith1stController(pos, src);
+    else
+        pos->q = old.q;
+    DebugGlobalMoveWith2ndController(pos, pos);
+    cam = GetLayoutClass(get_main_cameraman_camera_obj());
+    memset(v1, 0, 0x10);
+    memset(v2, 0, 0x10);
+    iosPadGetXZInputR(stick, iosDefaultPadData + 0x78);
+    stick[0] = stick[0] < 0.0f ? stick[0] * -stick[0] : stick[0] * stick[0];
+    stick[2] = stick[2] < 0.0f ? stick[2] * -stick[2] : stick[2] * stick[2];
+    v1[0] = -stick[0];
+    if ((*(int *)padManagerData & 1))
+        v1[2] = stick[2];
+    GetMoveVectorOnWV(&move, v1, v2, *(int *)(cam + 0x164), gcGlobalVar.speed * 30.0f);
+    vecAddXYZ(pos, pos, &move);
+    layout = GetLayoutClass(obj);
+    target = *(char **)(layout + 0x1A8);
+    if (target != 0 && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(target + 8))) == 1)
+        focus->q = node.q;
+    else
+        focus->q = **(u_long128 **)(layout + 0x134);
+    return distSq(pos, &old) > 0.009999998f;
 }
