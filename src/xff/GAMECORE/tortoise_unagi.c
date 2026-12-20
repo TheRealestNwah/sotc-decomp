@@ -26,9 +26,9 @@ void nico_tortoiseBossStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x41F0, 0x10);
+    w = _SCRMallocAlign((char *)part, 0x41F0, 0x10);
     *(char **)(c + 0x1200) = w;
-    r = SCRCharaInitBossWork(part, th);
+    r = SCRCharaInitBossWork((char *)part, th);
     *(int *)w = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
@@ -153,7 +153,7 @@ static void func_000C9DA0(int obj, int unused, int node)
 
         iosRotMatrixY(m, a + a);
         applyMatrix(&pos, m, &pos);
-        subXYZW(&dir, *(void **)(GetLayoutClass(obj) + 0x134), *(void **)(*(char **)(w + 0x408C) + 0x134));
+        subXYZW(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(*(char **)(w + 0x408C) + 0x134));
         dir.y = 0.0f;
         vecNormalize(&dir);
         scaleVector(&dir, &dir, 5.0f);
@@ -161,9 +161,9 @@ static void func_000C9DA0(int obj, int unused, int node)
         addXYZ(&pos, &pos, &dir);
         pos.v.w = 1.0f;
     } else {
-        pos.q = **(s128 **)(*(char **)(getSCRDataCtrlWork(obj) + 0x407C) + 0x134);
+        pos.q = **(s128 **)(*(char **)(getSCRDataCtrlWork((void *)obj) + 0x407C) + 0x134);
     }
-    SCRGetCharNodePos(&np, obj, node);
+    SCRGetCharNodePos(&np, (void *)obj, node);
     dirNormalize(&dz, &pos, &np);
     GetQuaternionByAxisDirZY(&dir, &dz, &dz);
     SCRSetupMissile1(obj, &np, &dir, 0);
@@ -219,8 +219,8 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     float m0[4] __attribute__((aligned(16)));
     V4P tp;
     V4P tt;
-    char *ai = GetSCRCharaAIWorkPtr_v1(obj);
-    char *work = getSCRDataCtrlWork(obj);
+    char *ai = GetSCRCharaAIWorkPtr(obj);
+    char *work = getSCRDataCtrlWork((void *)obj);
     char *r = resourceData(ref);
     char *def;
     int tries = 0;
@@ -231,7 +231,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     if (*(int *)(ai + 0x41C8) < limit && r) {
         def = resourceData((unsigned int *)(r + 4));
         if (def) {
-            if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(work + 0x4078)), 0x1E00000, 0x200000)) {
+            if (ColCont2_IsColStatus((getPlayerColCont2((void *)*(int *)(work + 0x4078))), 0x1E00000, 0x200000)) {
                 off = base + 1;
                 *(s128 *)hit = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
                 *(s128 *)pos = *(s128 *)hit;
@@ -330,34 +330,34 @@ static inline int *dldObj(int *h)
 {
     int *t = dldTable(h);
 
-    return (t != 0 && t != (int *)DldSysUndefSymbol_v2) ? (int *)t[4] : 0;
+    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (int *)t[4] : 0;
 }
 
 int SCRConditionKameBattleAreaEscape(void *a, int b, int c, int d, int e, int f, int g, int *h)
 {
-    char *w = getSCRDataCtrlWork_v3(a);
+    char *w = getSCRDataCtrlWork(a);
     int *o = dldObj(h);
     int ok;
 
     if (o != 0) {
         ok = 0;
-        if (ColCont2_IsParentObj(getPlayerColCont2_v4(*(int *)(w + 0x4078)), o))
+        if (ColCont2_IsParentObj(getPlayerColCont2((void *)*(int *)(w + 0x4078)), o))
             ok = 1;
     } else {
         ok = dldTable(h) == 0;
     }
     if (ok) {
-        if (ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1000000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1800000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2000000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2800000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3000000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3800000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4000000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4800000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0xA800000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x3F800000000000L, 0xB000000000000L) == 0
-            && ColCont2_IsColStatus_v5(getPlayerColCont2_v4(*(int *)(w + 0x4078)), 0x1E00000L, 0x200000L) == 0)
+        if (ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0xA800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0xB000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x1E00000L, 0x200000L) == 0)
             return 1;
         return 0;
     }
@@ -398,27 +398,27 @@ void SCRTortoisePulseChargeStop(void *character)
 
 void SCRFuncTortoiseGeyserDamagedMain(void *a, int b, int c, int d, int e, int *h)
 {
-    char *ai = GetSCRCharaAIWorkPtr_v7(a);
+    char *ai = GetSCRCharaAIWorkPtr(a);
     int off = *h & 0x3FFFF;
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    int *g = (t != 0 && t != (int *)DldSysUndefSymbol_v2) ? (int *)t[4] : 0;
+    int *g = (t != 0 && t != (int *)DldSysUndefSymbol) ? (int *)t[4] : 0;
     *(int *)(ai + 0x41B0) = 0;
     GetScriptAnimationSubObjectWithTypeFiltering(g[2], 2, func_000CB3A8, ai);
 }
 
 int SCRConditionTortoiseGeyserDamaged(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41B0));
+    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41B0));
 }
 
 int SCRConditionTortoiseGeyserHitColAttr(void *actor, int a, int b, int c, long mask, long value)
 {
-    return value == (mask & *(long *)(GetSCRCharaAIWorkPtr_v7(actor) + 0x41B8));
+    return value == (mask & *(long *)(GetSCRCharaAIWorkPtr(actor) + 0x41B8));
 }
 
 void SCRFuncKameFallPatienceCunterInit(void *a, float base, float add)
 {
-    char *ai = GetSCRCharaAIWorkPtr_v7(a);
+    char *ai = GetSCRCharaAIWorkPtr(a);
 
     *(float *)(ai + 0x41C0) = base;
     if (_gameFlagChk(0x117) || _gameFlagChk(0x118) || _gameFlagChk(0x119) || _gameFlagChk(0x11A))
@@ -429,21 +429,21 @@ void SCRFuncKameFallPatienceCunterMain(void *actor) {
     float temp_f1;
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     temp_f1 = (*(float *)((char *)(temp_v0) + 0x41C0));
     if (temp_f1 > 0.0f) {
-        (*(float *)((char *)(temp_v0) + 0x41C0)) = (float) (temp_f1 - (*(float *)((char *)(gcGlobalVar_v12) + 0x180)));
+        (*(float *)((char *)(temp_v0) + 0x41C0)) = (float) (temp_f1 - (*(float *)(gcGlobalVar + 0x180)));
     }
 }
 
 void SCRFuncKameFallPatienceCunterEnd(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41C0)) = 0;
+    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41C0)) = 0;
 }
 
 int SCRConditionKameFallPatienceCunterCheck(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr_v8(actor);
+    char *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
     if (!(0.0f < *(float *)(w + 0x41C0)))
         r = 0;
@@ -452,7 +452,7 @@ int SCRConditionKameFallPatienceCunterCheck(void *actor)
 
 void SCRFuncKameSetMissileRadius(void *actor, float r0, float r1, float r2, float r3)
 {
-    char *work = GetSCRCharaAIWorkPtr_v8(actor);
+    char *work = GetSCRCharaAIWorkPtr(actor);
 
     if (r0 != 0.0f) {
         *(int *)(work + 0x41C4) = 0;
@@ -467,12 +467,12 @@ void SCRFuncKameSetMissileRadius(void *actor, float r0, float r1, float r2, floa
 
 void SCRFuncKameDemoFlagSet(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41D8)) = 1;
+    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41D8)) = 1;
 }
 
 void SCRFuncKameDemoFlagReset(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41D8)) = 0;
+    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41D8)) = 0;
 }
 
 void SCRFallRockDelete(void *character)
@@ -487,14 +487,14 @@ void SCRFallRockSub(void *character)
 
 void SCRSetCrackAnimTimer(void)
 {
-    int boss = SCRGetFirstObj(gcGlobalVar_v12 + 0x2B8);
+    int boss = ((int)SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B8));
     char *work;
 
     if (boss == 0) {
         return;
     }
-    work = GetSCRCharaAIWorkPtr_v1(boss);
-    if ((*(long *)(GetCharacterClass_v18(boss) + 0x690) & 0x01E00000) == 0x200000) {
+    work = GetSCRCharaAIWorkPtr(boss);
+    if ((*(long *)(GetCharacterClass((void *)boss) + 0x690) & 0x01E00000) == 0x200000) {
         *(float *)(work + 0x41CC) += 0.5f;
     } else {
         *(float *)(work + 0x41CC) = 0.0f;
@@ -506,7 +506,7 @@ void SCRSetCrackAnimTimer(void)
 
 int SCRConditionKameCrackAnimChack(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr_v8(actor);
+    char *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
     if (!(0.0f < *(float *)(w + 0x41CC)))
         r = 0;
@@ -517,10 +517,10 @@ void SCRFuncKameCrackAnimMain(void *actor) {
     float temp_f1;
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     temp_f1 = (*(float *)((char *)(temp_v0) + 0x41CC));
     if (temp_f1 > 0.0f) {
-        (*(float *)((char *)(temp_v0) + 0x41CC)) = (float) (temp_f1 - (*(float *)((char *)(gcGlobalVar_v12) + 0x180)));
+        (*(float *)((char *)(temp_v0) + 0x41CC)) = (float) (temp_f1 - (*(float *)(gcGlobalVar + 0x180)));
     }
 }
 
@@ -555,13 +555,13 @@ void SCRFuncKameSetTemporaryTarget(void *obj, float a, float b)
     char *work;
     char *ctrl;
 
-    work = GetSCRCharaAIWorkPtr_v7(obj);
-    ctrl = getSCRDataCtrlWork_v3(obj);
+    work = GetSCRCharaAIWorkPtr(obj);
+    ctrl = getSCRDataCtrlWork(obj);
     *(LL2 *)&L.p50 = *(LL2 *)RO_00180AD0;
     __asm__ __volatile__("" : : : "memory");
     *(s128 *)&L.v60 = **(s128 **)(*(char **)(ctrl + 0x407C) + 0x134);
     __asm__ __volatile__("" : : : "memory");
-    if (ColCont2_IsColStatus_v28(getPlayerColCont2_v27(*(void **)(ctrl + 0x4078)), 0xFE00LL << 38, 0xB000LL << 36) != 0) {
+    if (ColCont2_IsColStatus(getPlayerColCont2(*(void **)(ctrl + 0x4078)), 0xFE00LL << 38, 0xB000LL << 36) != 0) {
         L.p50.x = 818.0f;
         L.p50.y = 21.0f;
         L.p50.z = -1045.0f;
@@ -608,17 +608,17 @@ sqc2 vf5, 0x0(%2)
 
 int SCRConditionKameNextTime(void *actor, int n)
 {
-    return (int)*(float *)(getSCRDataCtrlWork_v3(actor) + 0x40A4) % n < 1;
+    return (int)*(float *)(getSCRDataCtrlWork(actor) + 0x40A4) % n < 1;
 }
 
 int SCRConditionKameWallCaseFlagChack(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41D4));
+    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41D4));
 }
 
 int SCRConditionKameMoveTimeChack(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr_v8(actor);
+    char *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
     if (!(*(float *)(w + 0x41DC) <= 0.0f))
         r = 0;
@@ -629,7 +629,7 @@ void SCRFuncKameMoveTimeSet(void *actor, float fparg0)
 {
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     if ((*(float *)((char *)(temp_v0) + 0x41DC)) <= 0.0f) {
         (*(float *)((char *)(temp_v0) + 0x41DC)) = fparg0;
     }
@@ -637,23 +637,23 @@ void SCRFuncKameMoveTimeSet(void *actor, float fparg0)
 
 void SCRFuncKameMoveTimeReset(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr_v8(actor)) + 0x41DC)) = 0;
+    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41DC)) = 0;
 }
 
 void SCRFuncKameMoveTimeMain(void *actor) {
     float temp_f1;
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     temp_f1 = (*(float *)((char *)(temp_v0) + 0x41DC));
     if (temp_f1 >= 0.0f) {
-        (*(float *)((char *)(temp_v0) + 0x41DC)) = (float) (temp_f1 - (*(float *)((char *)(gcGlobalVar_v12) + 0x180)));
+        (*(float *)((char *)(temp_v0) + 0x41DC)) = (float) (temp_f1 - (*(float *)(gcGlobalVar + 0x180)));
     }
 }
 
 int SCRConditionKameNextAtkTime(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr_v8(actor);
+    char *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
     if (!(*(float *)(w + 0x41E0) < 0.0f))
         r = 0;
@@ -664,7 +664,7 @@ void SCRFuncKameNextAtkTimeInit(void *actor, float fparg0)
 {
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     if ((*(float *)((char *)(temp_v0) + 0x41E0)) < 0.0f) {
         (*(float *)((char *)(temp_v0) + 0x41E0)) = fparg0;
     }
@@ -674,10 +674,10 @@ void SCRFuncKameNextAtkTimeMain(void *actor) {
     float temp_f1;
     void *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr_v8(actor);
+    temp_v0 = GetSCRCharaAIWorkPtr(actor);
     temp_f1 = (*(float *)((char *)(temp_v0) + 0x41E0));
     if (temp_f1 >= 0.0f) {
-        (*(float *)((char *)(temp_v0) + 0x41E0)) = (float) (temp_f1 - (*(float *)((char *)(gcGlobalVar_v12) + 0x180)));
+        (*(float *)((char *)(temp_v0) + 0x41E0)) = (float) (temp_f1 - (*(float *)(gcGlobalVar + 0x180)));
     }
 }
 
@@ -685,7 +685,7 @@ static void func_000CB3A8(void *obj, char *out)
 {
     char buf[0x50];
     union { Vec4 v; u128 q; } u;
-    char *l = GetLayoutClass_v26(obj);
+    char *l = GetLayoutClass(obj);
     void *th;
 
     if (*(float *)(l + 0x90) == 0.0f || *(float *)(l + 0x94) == 0.0f || *(float *)(l + 0x98) == 0.0f) {
@@ -719,11 +719,11 @@ static void func_000CB3A8(void *obj, char *out)
 
 static void func_000CB608(void)
 {
-    void *obj = SCRGetFirstObj_v41(gcGlobalVar + 0x2B8);
+    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
     char *work;
 
     if (obj != 0) {
-        work = GetSCRCharaAIWorkPtr_v7(obj);
+        work = GetSCRCharaAIWorkPtr(obj);
         if (*(int *)(work + 0x41D8) == 0 && *(int *)(work + 0x41C8) > 0) {
             *(int *)(work + 0x41C8) -= 1;
         }
@@ -750,15 +750,15 @@ static void func_000CB658(char *o)
   float (*new_var)[4];
   float ratio;
   float d;
-  thr = isysGetThisSubThread_v43();
+  thr = ((int)isysGetThisSubThread());
   base = o + 4;
   for (;;)
   {
     s6 = 0;
-    s0 = isysGetThisSubThread_v43();
+    s0 = ((int)isysGetThisSubThread());
     SCRExecBossPreProcess(*((int *) o));
-    CharaCtrlResetAllScriptCtrlStatus_v44(s0);
-    updateScriptDataSystem_v45(s0);
+    CharaCtrlResetAllScriptCtrlStatus((void *)s0);
+    updateScriptDataSystem((void *)s0);
     new_var = &c.f;
     do
     {
@@ -796,7 +796,7 @@ static void func_000CB658(char *o)
               case 13:
 
               case 0x2B:
-                pos.q = *(*((s128 **) (GetLayoutClass(entry) + 0x134)));
+                pos.q = *(*((s128 **) (GetLayoutClass((void *)entry) + 0x134)));
                 found = 1;
                 break;
 
@@ -838,7 +838,7 @@ __asm__ volatile("sqrt.s %0, %0" : "+f"(ratio));
       s6++;
     }
     while (s6 < 3);
-    if (GetDamageClass(thr))
+    if (GetDamageClass((void *)thr))
     {
       int g = nico_GetCharacterAttackedGPAttr(thr, 0x3F0);
       if (((g == 0x10) || (g == 0x30)) || (g == 0x40))
@@ -846,7 +846,7 @@ __asm__ volatile("sqrt.s %0, %0" : "+f"(ratio));
         func_000CC4C0((void *)thr);
       }
     }
-    isysGetThisSubThread_v43();
+    ((int)isysGetThisSubThread());
     SCRExecBossPostProcess(*((int *) o));
     scrRunM(1);
   }
@@ -857,23 +857,23 @@ __asm__ volatile("sqrt.s %0, %0" : "+f"(ratio));
 void nico_unagiBossStart(void)
 {
     int req[16];
-    int s2 = isysGetThisSubThread_v43();
+    int s2 = ((int)isysGetThisSubThread());
     char *s0, *s1, *s3, *w;
     int i, a;
     int *objs;
 
-    s0 = (char *)iosCreatePartition(rootPtn, SCRGetSizeOfBossWork_v47(s2) + 0x5B73);
-    *(char **)(GetScriptCharacterClass_v48(s2) + 0x11FC) = s0;
-    CharaCtrlResetCtrlStatus_v50(s2);
-    CharaCtrlResetAllScriptCtrlStatus_v44(s2);
-    s1 = GetScriptCharacterClass_v48(s2);
-    s3 = _SCRMallocAlign_v52(s0, 0x5B40, 0x10);
+    s0 = (char *)iosCreatePartition(rootPtn, SCRGetSizeOfBossWork((void *)s2) + 0x5B73);
+    *(char **)(GetScriptCharacterClass((void *)s2) + 0x11FC) = s0;
+    CharaCtrlResetCtrlStatus((void *)s2);
+    CharaCtrlResetAllScriptCtrlStatus((void *)s2);
+    s1 = GetScriptCharacterClass((void *)s2);
+    s3 = _SCRMallocAlign(s0, 0x5B40, 0x10);
     *(char **)(s1 + 0x1200) = s3;
     w = s3 + 0x3D20;
-    *(int *)s3 = SCRCharaInitBossWork_v53(s0, s2);
-    SetScriptCharacterObjReleaseCallBackFunc_v54(s2, (void *)SCRReleaseBossWork, *(int *)s3);
-    CharaCtrlResetCtrlStatus_v50(s2);
-    initScriptDataSystem_v55(s2, *(int *)(GetScriptClass_v49(s2) + 0x48));
+    *(int *)s3 = SCRCharaInitBossWork(s0, (void *)s2);
+    SetScriptCharacterObjReleaseCallBackFunc((void *)s2, SCRReleaseBossWork, *(int *)s3);
+    CharaCtrlResetCtrlStatus((void *)s2);
+    initScriptDataSystem((void *)s2, *(int *)(GetScriptClass((void *)s2) + 0x48));
     setRotColCheckWormCtrlWork(w, 1);
     setObstacleWormCtrlWork(w, 1);
     setTypeWormCtrlWork(w, 2);
@@ -883,11 +883,11 @@ void nico_unagiBossStart(void)
     *(int *)(s3 + 0x5A8C) = 0;
     *(int *)(s3 + 0x5A90) = 0;
     *(int *)(s3 + 0x5A94) = 0;
-    if (getBossPartsLifeRatio(s2, 0x10) == 0.0f)
+    if (getBossPartsLifeRatio((void *)s2, 0x10) == 0.0f)
         *(int *)(s3 + 0x5A8C) = 1;
-    if (getBossPartsLifeRatio(s2, 0x30) == 0.0f)
+    if (getBossPartsLifeRatio((void *)s2, 0x30) == 0.0f)
         *(int *)(s3 + 0x5A90) = 1;
-    if (getBossPartsLifeRatio(s2, 0x40) == 0.0f)
+    if (getBossPartsLifeRatio((void *)s2, 0x40) == 0.0f)
         *(int *)(s3 + 0x5A94) = 1;
     a = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_EEL_THUNDER_A, s2, SkelFocusDef_WORM_HEAD2);
     *(int *)(s3 + 0x5A80) = a;
@@ -910,12 +910,12 @@ void nico_unagiBossStart(void)
     *(int *)(s3 + 0x5A98) = 0;
     *(int *)(s3 + 0x5A9C) = 0;
     *(int *)(s3 + 0x5AA0) = 0;
-    bootTexAlphaAnim(s2, D_0017B288, 1.0f, 0.0f);
-    bootTexAlphaAnim(s2, D_0017B2A0, 1.0f, 0.0f);
-    bootTexAlphaAnim(s2, D_0017B2B8, 1.0f, 0.0f);
-    bootTexAlphaAnim(s2, D_0017B2D0, 1.0f, 0.0f);
-    bootTexAlphaAnim(s2, D_0017B2E8, 1.0f, 0.0f);
-    bootTexAlphaAnim(s2, D_0017B300, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B288, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B2A0, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B2B8, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B2D0, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B2E8, 1.0f, 0.0f);
+    bootTexAlphaAnim((void *)s2, D_0017B300, 1.0f, 0.0f);
     scrRun();
     func_000CC4C0((void *)s2);
     objs = (int *)(s3 + 0x5AA4);
@@ -935,27 +935,27 @@ void nico_unagiBossStart(void)
         req[12] = 0;
         req[13] = 0;
         req[14] = 0;
-        objs[i] = loadObj_v56(GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
-        setDischargeParam(objs[i], *(void **)(GetLayoutClass(s2) + 0x134), 0.0f, 0.0f);
+        objs[i] = loadObj((char *)GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
+        setDischargeParam(objs[i], *(void **)(GetLayoutClass((void *)s2) + 0x134), 0.0f, 0.0f);
     }
-    SetScriptObjDeleteCallBackFunc_v57(s2, (void *)func_000CC7F8, 0);
+    SetScriptObjDeleteCallBackFunc((void *)s2, (void (*)(void))func_000CC7F8, 0);
     isysJumpSubThread((void (*)(void))func_000CB658, s3);
 }
 
 void SCRFuncUnagiThunder(void *obj, float limit)
 {
-    char *w = GetSCRCharaAIWorkPtr_v7(obj);
+    char *w = GetSCRCharaAIWorkPtr(obj);
     float pos[4];
 
-    if (GetDamageClass_v59(obj) != 0) {
-        if (getBossPartsLifeRatio_v60(obj, 0x10) == 0.0f)
+    if (((void *)GetDamageClass(obj)) != 0) {
+        if (getBossPartsLifeRatio(obj, 0x10) == 0.0f)
             *(int *)(w + 0x5A8C) = 1;
-        if (getBossPartsLifeRatio_v60(obj, 0x30) == 0.0f)
+        if (getBossPartsLifeRatio(obj, 0x30) == 0.0f)
             *(int *)(w + 0x5A90) = 1;
-        if (getBossPartsLifeRatio_v60(obj, 0x40) == 0.0f)
+        if (getBossPartsLifeRatio(obj, 0x40) == 0.0f)
             *(int *)(w + 0x5A94) = 1;
     }
-    SCRGetCharNodePos_v61(pos, obj, SkelFocusDef_WORM_HEAD2);
+    SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_HEAD2);
     if (limit < pos[1] || *(int *)(w + 0x5A8C) != 0) {
         if (GetScriptAnimationClass(*(int *)(w + 0x5A80))[0x364] != 1)
             _SCRStartLWS(*(int *)(w + 0x5A80), -1, 1, 0);
@@ -963,7 +963,7 @@ void SCRFuncUnagiThunder(void *obj, float limit)
         if (GetScriptAnimationClass(*(int *)(w + 0x5A80))[0x364] != 5)
             _SCRStartLWS(*(int *)(w + 0x5A80), -1, 5, 0);
     }
-    SCRGetCharNodePos_v61(pos, obj, SkelFocusDef_WORM_KUBI4);
+    SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_KUBI4);
     if (limit < pos[1] || *(int *)(w + 0x5A90) != 0) {
         if (GetScriptAnimationClass(*(int *)(w + 0x5A84))[0x364] != 1)
             _SCRStartLWS(*(int *)(w + 0x5A84), -1, 1, 0);
@@ -971,7 +971,7 @@ void SCRFuncUnagiThunder(void *obj, float limit)
         if (GetScriptAnimationClass(*(int *)(w + 0x5A84))[0x364] != 5)
             _SCRStartLWS(*(int *)(w + 0x5A84), -1, 5, 0);
     }
-    SCRGetCharNodePos_v61(pos, obj, SkelFocusDef_WORM_MUNE4);
+    SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_MUNE4);
     if (limit < pos[1] || *(int *)(w + 0x5A94) != 0) {
         if (GetScriptAnimationClass(*(int *)(w + 0x5A88))[0x364] != 1)
             _SCRStartLWS(*(int *)(w + 0x5A88), -1, 1, 0);
@@ -1040,7 +1040,7 @@ static inline char *dldTarget(unsigned int *h)
     int off = *h & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
 
-    return (t != 0 && t != (char *)DldSysUndefSymbol_v2) ? *(char **)(t + 0x10) : 0;
+    return (t != 0 && t != (char *)(*(int *)&DldSysUndefSymbol)) ? *(char **)(t + 0x10) : 0;
 }
 
 static int func_000CBF88(void *actor, int select, unsigned int *h)
@@ -1060,9 +1060,9 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     char *s;
     int i;
 
-    ai = GetSCRCharaAIWorkPtr_v7(actor);
-    ctl = getSCRDataCtrlWork_v3(actor);
-    lay = GetLayoutClass_v26(actor);
+    ai = GetSCRCharaAIWorkPtr(actor);
+    ctl = getSCRDataCtrlWork(actor);
+    lay = GetLayoutClass(actor);
     iosRotMatrixY(m, (float)*(unsigned int *)(ai + 0x5ACC) * 0.19634954f);
     applyMatrix(&dir, m, &ZDirVector);
     /* Through a union with an int member, so the store may alias the 0x407C load below and stays ahead of it. */
@@ -1121,38 +1121,38 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
 
 static void func_000CC4C0(void *chr)
 {
-    char *w = GetSCRCharaAIWorkPtr_v7(chr);
+    char *w = GetSCRCharaAIWorkPtr(chr);
     float r;
 
     if (*(int *)(w + 0x5A98) == 0) {
-        r = getBossPartsLifeRatio_v60(chr, 0x10);
+        r = getBossPartsLifeRatio(chr, 0x10);
         if (r == 0.0f) {
             *(int *)(w + 0x5A98) = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
-        if (D_0017B288_v70.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B288_v70, r, FADE);
-        if (D_0017B2A0_v71.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B2A0_v71, r, FADE);
+        if ((*(TexAnim *)D_0017B288).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B288), r, FADE);
+        if ((*(TexAnim *)D_0017B2A0).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2A0), r, FADE);
     }
     if (*(int *)(w + 0x5A9C) == 0) {
-        r = getBossPartsLifeRatio_v60(chr, 0x30);
+        r = getBossPartsLifeRatio(chr, 0x30);
         if (r == 0.0f) {
             *(int *)(w + 0x5A9C) = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
-        if (D_0017B2B8_v72.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B2B8_v72, r, FADE);
-        if (D_0017B2D0_v73.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B2D0_v73, r, FADE);
+        if ((*(TexAnim *)D_0017B2B8).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2B8), r, FADE);
+        if ((*(TexAnim *)D_0017B2D0).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2D0), r, FADE);
     }
     if (*(int *)(w + 0x5AA0) == 0) {
-        r = getBossPartsLifeRatio_v60(chr, 0x40);
+        r = getBossPartsLifeRatio(chr, 0x40);
         if (r == 0.0f) {
             *(int *)(w + 0x5AA0) = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
-        if (D_0017B2E8_v74.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B2E8_v74, r, FADE);
-        if (D_0017B300_v75.cur != r) bootTexAlphaAnim_v69(chr, &D_0017B300_v75, r, FADE);
+        if ((*(TexAnim *)D_0017B2E8).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2E8), r, FADE);
+        if ((*(TexAnim *)D_0017B300).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B300), r, FADE);
     }
 }
 
@@ -1160,12 +1160,12 @@ void nico_eelAllTexEnd(void)
 {
     void *th = isysGetThisSubThread();
 
-    bootTexAlphaAnim_v69(th, D_0017B288, 0.0f, -0.05f);
-    bootTexAlphaAnim_v69(th, D_0017B2A0, 0.0f, -0.05f);
-    bootTexAlphaAnim_v69(th, D_0017B2B8, 0.0f, -0.05f);
-    bootTexAlphaAnim_v69(th, D_0017B2D0, 0.0f, -0.05f);
-    bootTexAlphaAnim_v69(th, D_0017B2E8, 0.0f, -0.05f);
-    bootTexAlphaAnim_v69(th, D_0017B300, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B288, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B2A0, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B2B8, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B2D0, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B2E8, 0.0f, -0.05f);
+    bootTexAlphaAnim(th, D_0017B300, 0.0f, -0.05f);
 }
 
 static int func_000CC7C0(void *surface)
@@ -1186,7 +1186,7 @@ static void func_000CC7F8(void)
 
 void SCRFuncUnagiSetSelfColiForPath(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr_v7(a);
+    char *w = GetSCRCharaAIWorkPtr(a);
     setSelfColAndNearMinDist(w + 0x10, *(int *)(GetCharacterClass(a) + 0x5B4), 30.0f);
     setPassageWideRayPathWork(w + 0x10, 1);
     setReductionCosUserPathWork(w + 0x10, 2.0943951f);
@@ -1195,7 +1195,7 @@ void SCRFuncUnagiSetSelfColiForPath(void *a)
 
 void SCRFuncUnagiResetSelfColiForPath(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr_v7(a);
+    char *w = GetSCRCharaAIWorkPtr(a);
     setSelfColAndNearMinDist(w + 0x10, 0, RO_00180B68);
     setPassageWideRayPathWork(w + 0x10, 0);
     setReductionCosUserPathWork(w + 0x10, 3.1415926f);
@@ -1204,13 +1204,13 @@ void SCRFuncUnagiResetSelfColiForPath(void *a)
 
 void SCRFuncUnagiSetPlayerGazePos(void *actor)
 {
-    GAMEUTIL_set_custom_boss_interest_position((s128 *)((char *)GetSCRCharaAIWorkPtr_v8(actor) + 0x5AF0));
+    GAMEUTIL_set_custom_boss_interest_position((s128 *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x5AF0));
     GAMEUTIL_set_auto_get_flag_boss_interest_position(0);
 }
 
 void SCRFuncUnagiSetAttackParam0(void *actor, float a, float b, float c, float d)
 {
-    UnagiWork *w = ((UnagiWork *)GetSCRCharaAIWorkPtr_v8(actor));
+    UnagiWork *w = ((UnagiWork *)GetSCRCharaAIWorkPtr(actor));
 
     w->unk5AB0 = a;
     w->unk5AB4 = b;
@@ -1220,7 +1220,7 @@ void SCRFuncUnagiSetAttackParam0(void *actor, float a, float b, float c, float d
 
 void SCRFuncUnagiSetAttackParam1(void *actor, float a, float b, float c)
 {
-    UnagiWork_t81 *w = ((UnagiWork_t81 *)GetSCRCharaAIWorkPtr_v8(actor));
+    UnagiWork_t81 *w = ((UnagiWork_t81 *)GetSCRCharaAIWorkPtr(actor));
 
     w->unk5AC4 = a;
     w->unk5AC8 = b;
@@ -1229,7 +1229,7 @@ void SCRFuncUnagiSetAttackParam1(void *actor, float a, float b, float c)
 
 int SCRConditionUnagiSelectAttackLine(void *actor, int a, int b, int c, int d, int e, int f, int g)
 {
-    char *w = GetSCRCharaAIWorkPtr_v7(actor);
+    char *w = GetSCRCharaAIWorkPtr(actor);
     *(int *)(w + 0x5ACC) = (*(int *)(w + 0x5ACC) + 1) & 0x1F;
     return T_000CBF88(actor, 1, g);
 }
@@ -1237,7 +1237,7 @@ int SCRConditionUnagiSelectAttackLine(void *actor, int a, int b, int c, int d, i
 int SCRConditionUnagiDamageCheck(void *arg0, int arg1) {
     void *temp_v1;
 
-    temp_v1 = GetSCRCharaAIWorkPtr_v8(arg0);
+    temp_v1 = GetSCRCharaAIWorkPtr(arg0);
     switch (arg1) {                                 /* irregular */
     case 1:
         return (*(int *)((char *)(temp_v1) + 0x5A90));
@@ -1266,11 +1266,11 @@ static inline float distanceXZ_h88(float *a, float *b)
 int SCRConditionUnagiCheckAttackLine(void *actor, int a, int b, int c,
     int d, int e, int f, int g)
 {
-    char *ai = GetSCRCharaAIWorkPtr_v85(actor);
-    char *control = getSCRDataCtrlWork_v86(actor);
+    char *ai = GetSCRCharaAIWorkPtr(actor);
+    char *control = getSCRDataCtrlWork(actor);
     char *layout;
     float distance;
-    if (T_000CBF88_v87(actor, 0, g) == 0) {
+    if (T_000CBF88(actor, 0, g) == 0) {
             layout = *(char **)(control + 0x407C);
         distance = distanceXZ_h88((float *)(ai + 0x5AF0), *(float **)(layout + 0x134));
         if (distance < 7.0f) return 1;
