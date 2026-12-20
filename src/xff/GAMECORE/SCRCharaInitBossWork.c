@@ -1,8 +1,11 @@
 #ifdef NONMATCHING
-/* Parked at 4 of 345 words with -fno-strict-aliasing. The memory operands
+/* Parked at 2 of 345 words with -fno-strict-aliasing. The memory operands
    keep hard and entry on the stack. Reading entry after GetCharacterClass
-   puts its spill in the call's delay slot. The hard reload still uses v0
-   instead of t0, and the 0x3F4 load and mask setup are reversed. */
+   puts its spill in the call's delay slot. The first control resolve goes
+   through dldResolveM, which builds the mask behind a volatile asm before
+   loading the handle word, with the handle pinned to $a0 and the mask to
+   $v1 (4 -> 2). Remaining: the hard reload uses v0 instead of t0; pinning
+   it to $t0 moves the resolved control pointer into $t0 too (18). */
 typedef struct {
     long long q[30];
 } BossTmpl;
@@ -69,6 +72,21 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
+static inline char *dldResolveM(unsigned int *h)
+{
+    unsigned int v;
+    register unsigned int m asm("$3");
+    int off;
+    int *t;
+    m = 0x3FFFF;
+    __asm__ __volatile__("" : "+r"(m));
+    v = *h;
+    off = v & m;
+    t = off != 0 ? *(int **)((char *)h - off) : 0;
+
+    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
+}
+
 static inline int dldCount(unsigned int *h)
 {
     unsigned int v = *h;
@@ -106,11 +124,12 @@ BossWork *SCRCharaInitBossWork(int part, void *th)
     entry = backStageGobjCheckEntry(*(int *)(GetLayoutClass(th) + 0x1A4), 1);
     {
         char *ch = GetCharacterClass(th);
-        unsigned int *ptr;
+        register unsigned int *ptr asm("$4");
 
         __asm__("" : : "m"(entry));
         ptr = *(unsigned int **)(ch + 0x3F4);
-        r = dldResolve(ptr);
+        __asm__ __volatile__("" : "+r"(ptr));
+        r = dldResolveM(ptr);
     }
     w->def = r;
     w->slotdef = dldResolve((unsigned int *)(r + 8));
