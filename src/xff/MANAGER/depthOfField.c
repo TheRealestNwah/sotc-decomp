@@ -2,7 +2,7 @@
  * back D_001303C8 times. Each pass uses the projected focus depth shifted
  * right by the pass index. The nested scopes let the surface table and
  * copy temporaries reuse stack slots in the same order as bgEnd. */
-#include "manager/bg_end.h"
+#include "manager/depth_of_field.h"
 
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -25,14 +25,6 @@ extern int D_001303C8;
 extern int D_001303CC;
 extern int D_001303D0[4];
 
-typedef struct {
-    BgSurface s[4];
-} DofSurfaces;
-
-typedef struct {
-    float v[4];
-} __attribute__((aligned(16))) DofFVec;
-
 static inline void dofCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *rgba)
 {
     BgVec uv;
@@ -54,51 +46,14 @@ static inline void dofCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
 
-static inline void dofCopyYX(BgSurface *dst, BgSurface *src, int oy, int ox, int *rgba)
+/* The two smaller downsampling passes keep X in $t1 and Y in $t0. */
+static inline void dofDownsample(BgSurface *dst, BgSurface *src, int ox0, int oy0, int *rgba)
 {
-    BgVec uv;
-    BgVec rect;
-
-    rect.v[0] = ox;
-    rect.v[1] = oy;
-    rect.v[2] = src->width << 4;
-    rect.v[3] = src->height << 4;
-    uv = rect;
-    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
-                    | ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
-                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
-                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
-    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
-}
-
-/* dofCopy with ox/oy held in $t1/$t0 through an empty "+r" asm: gcc otherwise
- * picks the registers the other way round from the Original for these calls. */
-static inline void dofCopy98(BgSurface *dst, BgSurface *src, int ox0, int oy0, int *rgba)
-{
-    BgVec uv;
-    BgVec rect;
     register int ox asm("$9") = ox0;
     register int oy asm("$8") = oy0;
     __asm__("" : "+r"(ox), "+r"(oy));
 
-    rect.v[0] = ox;
-    rect.v[1] = oy;
-    rect.v[2] = src->width << 4;
-    rect.v[3] = src->height << 4;
-    uv = rect;
-    rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
-                    | ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
-                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
-                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
-    spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
+    dofCopy(dst, src, ox, oy, rgba);
 }
 
 void depthOfField(void)
@@ -141,9 +96,9 @@ void depthOfField(void)
         t = s;
     }
     if (D_001303C0 != 0) {
-        DofFVec pos;
+        DofPosition pos;
 
-        pos = (DofFVec){ { 0.0f, 0.0f, (float)D_001303CC, 1.0f } };
+        pos = (DofPosition){ { 0.0f, 0.0f, (float)D_001303CC, 1.0f } };
         {
             char *m = iosgluGetCameraContext() + 0x4A0;
             __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
@@ -170,16 +125,16 @@ void depthOfField(void)
         gsReg(8, 5);
         dofCopy(&t.s[1], &t.s[0], FBOfs[0], FBOfs[1], D_001303D0);
         if (D_001303C4 > 0) {
-            dofCopy98(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
+            dofDownsample(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
             if (D_001303C4 >= 2) {
-                dofCopy98(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
+                dofDownsample(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
                 {
                     /* Read the return offsets in X, Y order and keep X in $t0. */
                     const volatile int *offsets = FBOfs;
                     register int x asm("$8") = offsets[2];
                     int y = offsets[3];
 
-                    dofCopyYX(&t.s[2], &t.s[3], y, x, D_001303D0);
+                    dofCopy(&t.s[2], &t.s[3], x, y, D_001303D0);
                 }
             }
             dofCopy(&t.s[1], &t.s[2], FBOfs[2], FBOfs[3], D_001303D0);
