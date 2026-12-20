@@ -6,11 +6,13 @@ extern void GetEulerYXZFromQuaternion(float *, float *, float *, float *);
 extern void GetEulerYXZFromQuaternionZHalfPI(float *, float *, float *, float *);
 extern void GetQuaternionByEulerYXZ(float *, float, float, float);
 
-/* Parked: 17 words off. Structure and both VU blocks follow the asm. q is pinned to $a3 (the identity fallback is loaded straight into it) and the result buffer address to $t1, as in the Original. The Euler adds run e[1], e[0], e[2] in source order, which gives the Original's float scheduling. Left: the Original computes &L.q10 into $s1 in the prologue and keeps cur in $a2 until after the first VU block (then copies it to $s0); ours puts cur in $s0 from the start. Splitting cur into a $a2-pinned and a later copy: 53+. */
+/* Parked: 9 words off (17 before). Structure and both VU blocks follow the asm. q is pinned to $a3 and the result buffer address to $t1, as in the Original. The Euler adds run e[1], e[0], e[2] in source order, which gives the Original's float scheduling. &L.q10 is an early local (qq), so it is set up in the prologue. cur stays in $a2 because everything after the first VU block uses a copy (out); the empty asm after the copy keeps it ahead of the hoisted argument loads, so the second arm's $a2 load disappears. Left: the identity fallback (Original lui $v0 / addiu $a3,$v0, which needs q as a pseudo in $a3; unpinned it lands in $t2, 88), the v0/v1 swap that follows from it, and $a1 loaded from $t1 rather than $sp. */
 #ifdef NONMATCHING
 void _setNodeHPB(int idx, char *obj, char *base, float *q_, int halfPi, float h, float p, float b)
 {
     struct { Vec4 r; Vec4 q10; Vec4 e; Vec4 neg; } L;
+    float *out;
+    float *qq = L.q10;
     float *cur = (float *)(base + idx * 16);
     register float *q __asm__("$7") = q_;
     register float *rr __asm__("$9") = L.r;
@@ -36,11 +38,13 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q_, int halfPi, float h,
                          "vadd.xyz vf13, vf14, vf15\n"
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%3)\n"
-                         : : "r"(L.q10), "r"(L.neg), "r"(cur), "r"(rr) : "memory");
+                         : : "r"(qq), "r"(L.neg), "r"(cur), "r"(rr) : "memory");
+    out = cur;
+    __asm__ __volatile__("");
     if (halfPi)
-        GetEulerYXZFromQuaternionZHalfPI(L.e, L.r, cur, q);
+        GetEulerYXZFromQuaternionZHalfPI(L.e, rr, out, q);
     else
-        GetEulerYXZFromQuaternion(L.e, L.r, cur, q);
+        GetEulerYXZFromQuaternion(L.e, rr, out, q);
     L.e[1] += h * 0.017453292519943295f;
     L.e[0] += 0.017453292519943295f * -p;
     L.e[2] += b * 0.017453292519943295f;
@@ -67,7 +71,7 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q_, int halfPi, float h,
                          "vwaitq\n"
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%2)\n"
-                         : : "r"(L.q10), "r"(L.r), "r"(cur) : "memory");
+                         : : "r"(qq), "r"(L.r), "r"(out) : "memory");
 }
 #else
 extern void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, float p, float b);
