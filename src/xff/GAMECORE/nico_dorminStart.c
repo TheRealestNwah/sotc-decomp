@@ -13,7 +13,11 @@ extern float getPlayerMaxGrip(void);
 extern void setPlayerGrip(float);
 extern void createArrowThrustWork(void *, void *, void *);
 extern void scrRunM(int);
-extern void func_0004B8E0(void);
+extern int *GetDamageClass(void *);
+extern void addPlayerHp(float);
+extern float getPlayerHp(void);
+extern void updateArrowThrustWork(void *, void *);
+static void func_0004B8E0();
 
 void nico_dorminStart(void)
 {
@@ -34,4 +38,20 @@ void nico_dorminStart(void)
     createArrowThrustWork(th, w + 0x10, SH_SCRArrowThrustMotListDORMIN_P);
     scrRunM(1);
     isysJumpSubThread(func_0004B8E0, w);
+}
+
+static void func_0004B8E0(char *arg)
+{
+    void *th = isysGetThisSubThread();
+
+    for (;;) {
+        CharaCtrlResetAllScriptCtrlStatus(th);
+        if (*GetDamageClass(th) == 3) {
+            addPlayerHp(-1.0f);
+            if (getPlayerHp() < 0.0f)
+                setPlayerHp(1.0f);
+        }
+        updateArrowThrustWork(th, arg + 0x10);
+        scrRunM(1);
+    }
 }
