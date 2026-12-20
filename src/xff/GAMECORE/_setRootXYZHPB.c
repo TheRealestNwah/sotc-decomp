@@ -99,13 +99,12 @@ static inline void vadd3(float *d, float *a, float *b)
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* Parked: 16 diffs. Sets the root rotation (heading/pitch/bank) of every node in a chain relative to q, then offsets pos by the scaled XYZ rotated through q. r1..r3 are TImode scalars (s128), so each SetQuaternionByAxisRotateVWithNoRegularize call rebuilds addiu a0,sp,0x20/0x30/0x40 like the Original (was 25 with Vec4 arrays). Remaining: y/z/h FPU registers (f23/f24 swapped), the order of the p1..p3 addiu setup, and the s1/s2 numbering for r1 and c. */
+#ifdef NONMATCHING /* Parked: 2 diffs. Sets the root rotation (heading/pitch/bank) of every node in a chain relative to q, then offsets pos by the scaled XYZ rotated through q. r1..r3 are TImode scalars (s128), so each SetQuaternionByAxisRotateVWithNoRegularize call rebuilds addiu a0,sp,0x20/0x30/0x40 like the Original (was 25 with Vec4 arrays). The tail writes r1 directly in the order w, x, z, y, which gives y and z the Original's f25/f24, and vmul3 takes its source through src = &r1 set mid-tail (permuter find), which gives &r1 and &c the Original's s2/s1 (16 -> 2). Remaining: the w store goes through src's register (sw zero,0xC(s2)) ahead of the y store; the Original stores y first and w sp-relative. All 120 orders of the four stores and the src assignment give 2 or more; int store, barriers and do/while(0) are worse. */
 void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, float x, float y, float z, float h, float p, float b)
 {
     Vec4 neg, c;
-    s128 *rv;
     s128 r1, r2, r3;
-    float *p1, *p2, *p3;
+    s128 *src;
     char *nodes = *(char **)(obj + 8);
     int idx = 0;
 
@@ -114,10 +113,6 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%1)\n"
                          : : "r"(q), "r"(neg) : "memory");
-    p1 = (float *)&r1;
-    p2 = (float *)&r2;
-    p3 = (float *)&r3;
-    rv = &r1;
     do {
         float *cur = (float *)(base + idx * 16);
         qmul(c, neg, cur);
@@ -125,28 +120,28 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
         {
             short a1 = (short)(h * 182.04444f);
             SetQuaternionByAxisRotateVWithNoRegularize((float *)&r1, -a1, YUnitVector);
-            qmul(cur, cur, p1);
+            qmul(cur, cur, (float *)&r1);
         }
         {
             short a2 = (short)(-p * 182.04444f);
             SetQuaternionByAxisRotateVWithNoRegularize((float *)&r2, -a2, XUnitVector);
-            qmul(cur, cur, p2);
+            qmul(cur, cur, (float *)&r2);
         }
         {
             short a3 = (short)(b * 182.04444f);
             SetQuaternionByAxisRotateVWithNoRegularize((float *)&r3, -a3, ZUnitVector);
-            qmul(cur, cur, p3);
+            qmul(cur, cur, (float *)&r3);
         }
         qmul(cur, cur, c);
         qnorm(cur);
     } while ((idx = *(int *)(nodes + idx * 64 + 0x34)) >= 0);
-    /* y goes through &r1 directly and the rest through rv (permuter find, 20 -> 16). */
-    ((float *)rv)[0] = -x;
+    ((float *)&r1)[3] = 0.0f;
+    ((float *)&r1)[0] = -x;
+    src = &r1;
+    ((float *)&r1)[2] = -z;
     ((float *)&r1)[1] = y;
-    ((float *)rv)[2] = -z;
-    ((float *)rv)[3] = 0.0f;
-    vmul3(p1, p1, scale);
-    quatRotateVector((float *)&r2, q, p1);
+    vmul3((float *)&r1, (float *)src, scale);
+    quatRotateVector((float *)&r2, q, (float *)&r1);
     vadd3(pos, pos, (float *)&r2);
 }
 #endif

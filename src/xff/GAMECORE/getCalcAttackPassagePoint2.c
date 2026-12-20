@@ -1,4 +1,4 @@
-/* Parked attempt: full length (270 words), 32 differing words (was 78). The SUB asm lists its destination operand first (the Original sets up the destination address before the sources), o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). Remaining: o+0x20 reuses $s2 where the Original builds it in $v0, the case-2 copies (the Original keeps w+0x160 in $s3 and loads 0x190 late),, the case-1 height add operand order, and some temporaries in v0/v1 and a0/a1 swapped. */
+/* Parked attempt: full length (270 words), 17 differing words (was 32). The SUB asm lists its destination operand first (the Original sets up the destination address before the sources), o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). An empty asm reading o after the final matVec keeps o live, so o+0x20 is built in $v0 instead of reusing $s2 (also gives the Original's likely branches, 32 -> 23); in the case-2 copies the 0x13C pointer is loaded before a volatile asm that precedes the 0x190 store (23 -> 17). Remaining: the case-2 0x160 store goes through $s3 (w+0x160) in the Original (a variable for it changes the size), the case-1 height add's registers, some v0/v1 temporaries, and the return value set after the $s0 restore. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -143,8 +143,12 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
             __asm__ __volatile__("");
             ((Vec *)(w + 0x160))->q = *(s128 *)((s128 *)pos);
             ((Vec *)(w + 0x170))->q = *(s128 *)(*(s128 **)((char *)*(int *)(o + 0x18) + 0x134));
-            *(float *)(w + 0x190) = zero;
-            ((Vec *)(w + 0x180))->q = *(s128 *)(*(s128 **)((char *)*(int *)(o + 0x18) + 0x13C));
+            {
+                s128 *rot = *(s128 **)((char *)*(int *)(o + 0x18) + 0x13C);
+                __asm__ __volatile__("");
+                *(float *)(w + 0x190) = zero;
+                ((Vec *)(w + 0x180))->q = *rot;
+            }
         } else {
             __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(-*(float *)(w + 0x194)));
             SCALE(&s2, &dir, bits);
@@ -157,7 +161,7 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
     case 0:
         break;
     }
-    matVec(out, o + 0x20, w + 0x160);
+    { char *m = o + 0x20; __asm__("" : : "r"(o)); matVec(out, m, w + 0x160); }
     return 1;
 }
 #endif
