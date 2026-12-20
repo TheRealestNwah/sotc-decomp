@@ -1,5 +1,5 @@
-/* Parked at 2 diffs: the original sets $a2 = 0x238E before zeroing $f20 for the second matrix. */
-#ifdef NONMATCHING
+/* The rotation constant is held behind a volatile asm that also reads the matrix pointer,
+   so $a2 = 0x238E is set after &m2 and before $f20 is zeroed, as in the Original. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern char *GetLayoutClass(void *);
@@ -136,7 +136,7 @@ typedef struct {
     float radius;
 } Collider;
 
-int func_00080E68(float *pos, Collider *c)
+static int func_00080E68(float *pos, Collider *c)
 {
     Vec4 inv[4];
     Vec4 m[4];
@@ -168,8 +168,7 @@ int func_00080E68(float *pos, Collider *c)
     }
     GetMotionNodeQuaternionPos(local, npos, c->obj, 0x10000, 1);
     { float *mp = m2[0]; __asm__("" : "=r"(mp) : "0"(mp)); quatPosToMatrix(mp, local, npos); }
-    top = 0.0f;
-    iosMulRotMatrixZInt16(m2, m2, 0x238E);
+    { Vec4 *pm = m2; int a2 = 0x238E; __asm__ __volatile__("" : "+r"(a2) : "r"(pm)); top = 0.0f; iosMulRotMatrixZInt16(pm, pm, a2); }
     r = 0.3f;
     iosTransMatrixF(m2, m2, top, r, top);
     matInverse(inv2[0], m2[0]);
@@ -184,6 +183,3 @@ int func_00080E68(float *pos, Collider *c)
     }
     return ret;
 }
-#else
-extern int func_00080E68(float *pos, int param, float *prev);
-#endif
