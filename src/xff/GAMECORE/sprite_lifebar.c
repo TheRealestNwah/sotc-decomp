@@ -462,8 +462,8 @@ void playerlifebar_script(SpriteParam *parameters)
     GcGlobal_t13 *g;
     int i;
 
-    thread = isysGetThisSubThread_v14();
-    menu = GetSpriteMenuClass_v15(thread);
+    thread = isysGetThisSubThread();
+    menu = GetSpriteMenuClass(thread);
     layout = menu->layout;
     ScrSpriteParamSetup(&local, parameters);
     D_0017B030.target = 1.0f;
@@ -1002,8 +1002,8 @@ void bosslifebar_script(SpriteParam *parameters)
     int disp;
     int i;
 
-    thread = isysGetThisSubThread_v14();
-    menu = GetSpriteMenuClass_v15(thread);
+    thread = isysGetThisSubThread();
+    menu = GetSpriteMenuClass(thread);
     layout = menu->layout;
     ScrSpriteParamSetup(&local, parameters);
     while (*local.active) {
