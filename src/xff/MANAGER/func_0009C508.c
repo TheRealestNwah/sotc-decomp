@@ -1,7 +1,7 @@
-/* Parked at 6 diffs (was 12; the water check in hitwater now returns 1 from each matching branch and 0 at the end, replacing the ternary and the pinned ok). Remaining: $f1/$f2 swapped in the pt subtraction after lerp. Earlier notes, at 12: x0 and pb.v.y swap $f4/$f5 in the loop, and the inlined water-surface
-   check compares table[id] with a bnel shape where the Original uses beq (ok pinned to $a2).
-   bary must be an 8-byte aligned struct, otherwise gcc pads it to 16 bytes and the frame grows. */
-#ifdef NONMATCHING
+/* Tests the segment a-b against a layout's water-surface triangles and returns the hit point.
+   The point's offsets from the triangle origin live in variables pinned to $f1/$f0, so each
+   subtraction overwrites its loaded value like the Original. The water check in hitwater
+   returns 1 from each matching branch and 0 at the end. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union Vec4 {
@@ -190,9 +190,7 @@ static int func_0009C508(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
         if (pb.v.y < y && y < pa.v.y) {
             int ok;
             lerp(&p.v.x, &pb.v.x, &pa.v.x, (y - pa.v.y) / (pb.v.y - pa.v.y));
-            y = p.v.x - x0;
-            pt->v.x = y;
-            pt->v.z = p.v.z - z0;
+            { register float dx asm("$f1") = p.v.x; register float dz asm("$f0") = p.v.z; dx -= x0; dz -= z0; pt->v.x = dx; pt->v.z = dz; }
             stpos(&bary.s, &bary.t, &e1->v.x, &e2->v.x, &pt->v.x);
             if (bary.s < -0.00002f || bary.t < -0.00002f || bary.s + bary.t - 1.0f > 0.00002f)
                 continue;
@@ -207,4 +205,3 @@ static int func_0009C508(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
     }
     return 0;
 }
-#endif
