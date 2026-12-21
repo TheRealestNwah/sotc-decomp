@@ -10,12 +10,6 @@ extern void iosGetSinCosf(float *out, float angle);
                          "sqc2 vf5, 0x0(%0)\n" \
                          : : "r"(v), "r"(s) : "memory")
 
-/*
- * Parked: 2 diffs (1 per loop). Remaining: in both loops the second
- * iosGetSinCosf call takes its argument from the hoisted copy of &b
- * ($s0) instead of recomputing addiu $a0,$sp,0x10 in the delay slot.
- */
-#ifdef NONMATCHING
 static inline void vtx(float *v, float ang, float r, float y)
 {
     float *p;
@@ -28,10 +22,14 @@ static inline void vtx(float *v, float ang, float r, float y)
 static inline void vtx2(float *v, float ang, float r, float y)
 {
     /* Sets $f12 before the jal, as the Original does. */
+    float *p;
     float a2 = ang;
     __asm__ __volatile__("" : "+f"(a2));
     iosGetSinCosf(v, a2);
-    VSCALE(v, r);
+    /* the scale goes through a hoisted copy; the call rebuilds &v */
+    p = v;
+    __asm__("" : : "r"(p));
+    VSCALE(p, r);
     glVertex3f(v[1], y, v[0]);
 }
 
@@ -65,4 +63,3 @@ static void func_0008C988(int n, float r0, float r1, float range, float y)
     }
     glEnd();
 }
-#endif
