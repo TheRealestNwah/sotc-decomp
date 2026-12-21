@@ -1,9 +1,9 @@
-/* func_00031438 and the motion-track samplers that call it (func_00033DE0 to
- * func_00035C78). They share one file because the samplers only match with
- * func_00031438 defined in the same translation unit: with its body known,
- * reorg fills interpRot's null-test branch as a plain beqz instead of beql.
- * Each sampler's helpers carry its address as a suffix until the group's
- * Source cleanup merges them. */
+/* func_00031438 and the motion-track samplers that call it (func_00032188,
+ * func_00032478 and func_00033DE0 to func_00035C78). They share one file
+ * because the samplers only match with func_00031438 defined in the same
+ * translation unit: with its body known, reorg fills the branches next to its
+ * calls as plain beqz/bnez instead of likely branches. Each sampler's helpers
+ * carry its address as a suffix until the group's Source cleanup merges them. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -272,6 +272,216 @@ static int func_00031438(Vec4 *o, int type, void *data, int idx)
     return 0;
 }
 
+typedef struct {
+    short ver;
+    char pad2[2];
+    short count;
+    char pad6[0x1A];
+    void *p20;
+    void *p24;
+} Track_32188;
+
+static inline int getKey_32188(Vec4 *o, Track_32188 *t, int k)
+{
+    if (t->ver >= 4 && t->p24 != 0) {
+        func_00031438(o, (int)t->p20, t->p24, k);
+        return 1;
+    }
+    return 0;
+}
+
+static inline float dot4_32188(Vec4 *a, Vec4 *b)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+        "lqc2 vf15, 0x0(%2)\n"
+        "vmul.xyzw vf15, vf14, vf15\n"
+        "vaddy.x vf15, vf15, vf15y\n"
+        "vaddz.x vf15, vf15, vf15z\n"
+        "vaddw.x vf15, vf15, vf15w\n"
+        "qmfc2.ni $2, vf15\n"
+        "mtc1 $2, %0\n"
+        : "=f"(r) : "r"(a), "r"(b) : "$2");
+    return r;
+}
+
+static inline void scale4_32188(Vec4 *v, float s)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+        "qmtc2.ni %1, vf6\n"
+        "vmulx.xyzw vf5, vf5, vf6x\n"
+        "sqc2 vf5, 0x0(%0)\n"
+        : : "r"(v), "r"(s) : "memory");
+}
+
+static inline void lerp4_32188(Vec4 *out, Vec4 *a, Vec4 *b, float w)
+{
+    __asm__ __volatile__("mfc1 $8, %3\n"
+        "qmtc2.ni $8, vf7\n"
+        "lqc2 vf5, 0x0(%1)\n"
+        "lqc2 vf6, 0x0(%2)\n"
+        "vsubx.w vf8, vf0, vf7x\n"
+        "vmulax.xyzw ACC, vf5, vf7x\n"
+        "vmaddw.xyzw vf9, vf6, vf8w\n"
+        "sqc2 vf9, 0x0(%0)\n"
+        : : "r"(out), "r"(a), "r"(b), "f"(w) : "$8", "memory");
+}
+
+static inline void nearest_32188(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float w)
+{
+    int d;
+
+    c->q = b->q;
+    *(float *)&d = dot4_32188(a, c);
+    if (d < 0)
+        scale4_32188(c, -1.0f);
+    lerp4_32188(out, a, c, w);
+}
+
+/* Samples a quaternion track at a frame: wraps the frame, then returns the key
+ * or a hemisphere-corrected lerp of the two nearest keys. */
+static int func_00032188(Vec4 *out, Track_32188 *t, float frame)
+{
+    Vec4 a, b, c;
+    float orig = frame;
+    int n = t->count;
+    int i, k, k1;
+    float f, s;
+
+    if (n == 1) {
+        frame = frame - (float)(int)frame;
+    } else {
+        int m = n - 1;
+        frame = frame - (float)(m * (int)(frame / (float)m));
+    }
+    if (frame == 0.0f && 0.0f < orig)
+        frame = (float)(t->count - 1);
+    f = frame;
+    k = (int)f;
+    k1 = k + 1;
+    s = f - (float)k;
+    if (s == 0.0f)
+        return getKey_32188(out, t, k);
+    if (s < 0.5f) {
+        if (!getKey_32188(&a, t, k))
+            return 0;
+        getKey_32188(&b, t, k1);
+        nearest_32188(out, &a, &b, &c, 1.0f - s);
+    } else {
+        if (!getKey_32188(&a, t, k))
+            return 0;
+        getKey_32188(&b, t, k1);
+        nearest_32188(out, &b, &a, &c, s);
+    }
+    return 1;
+}
+
+typedef struct {
+    short ver;
+    char pad2[2];
+    short count;
+    char pad6[0x32];
+    void *p38;
+    void *p3C;
+} Track_32478;
+
+static inline int getKey_32478(Vec4 *o, Track_32478 *t, int k)
+{
+    if (t->ver >= 9 && t->p3C != 0) {
+        func_00031438(o, (int)t->p38, t->p3C, k);
+        return 1;
+    }
+    return 0;
+}
+
+static inline float dot4_32478(Vec4 *a, Vec4 *b)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+        "lqc2 vf15, 0x0(%2)\n"
+        "vmul.xyzw vf15, vf14, vf15\n"
+        "vaddy.x vf15, vf15, vf15y\n"
+        "vaddz.x vf15, vf15, vf15z\n"
+        "vaddw.x vf15, vf15, vf15w\n"
+        "qmfc2.ni $2, vf15\n"
+        "mtc1 $2, %0\n"
+        : "=f"(r) : "r"(a), "r"(b) : "$2");
+    return r;
+}
+
+static inline void scale4_32478(Vec4 *v, float s)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+        "qmtc2.ni %1, vf6\n"
+        "vmulx.xyzw vf5, vf5, vf6x\n"
+        "sqc2 vf5, 0x0(%0)\n"
+        : : "r"(v), "r"(s) : "memory");
+}
+
+static inline void lerp4_32478(Vec4 *out, Vec4 *a, Vec4 *b, float w)
+{
+    __asm__ __volatile__("mfc1 $8, %3\n"
+        "qmtc2.ni $8, vf7\n"
+        "lqc2 vf5, 0x0(%1)\n"
+        "lqc2 vf6, 0x0(%2)\n"
+        "vsubx.w vf8, vf0, vf7x\n"
+        "vmulax.xyzw ACC, vf5, vf7x\n"
+        "vmaddw.xyzw vf9, vf6, vf8w\n"
+        "sqc2 vf9, 0x0(%0)\n"
+        : : "r"(out), "r"(a), "r"(b), "f"(w) : "$8", "memory");
+}
+
+static inline void nearest_32478(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float w)
+{
+    int d;
+
+    c->q = b->q;
+    *(float *)&d = dot4_32478(a, c);
+    if (d < 0)
+        scale4_32478(c, -1.0f);
+    lerp4_32478(out, a, c, w);
+}
+
+/* The same for version 9 tracks, whose keys sit at 0x38/0x3C. */
+static int func_00032478(Vec4 *out, Track_32478 *t, float frame)
+{
+    Vec4 a, b, c;
+    float orig;
+    int n;
+    int i, k, k1;
+    float f, s;
+
+    if (t->ver < 9)
+        return 0;
+    orig = frame;
+    n = t->count;
+    if (n == 1) {
+        frame = frame - (float)(int)frame;
+    } else {
+        int m = n - 1;
+        frame = frame - (float)(m * (int)(frame / (float)m));
+    }
+    if (frame == 0.0f && 0.0f < orig)
+        frame = (float)(t->count - 1);
+    f = frame;
+    k = (int)f;
+    k1 = k + 1;
+    s = f - (float)k;
+    if (s == 0.0f)
+        return getKey_32478(out, t, k);
+    if (s < 0.5f) {
+        if (!getKey_32478(&a, t, k))
+            return 0;
+        getKey_32478(&b, t, k1);
+        nearest_32478(out, &a, &b, &c, 1.0f - s);
+    } else {
+        if (!getKey_32478(&a, t, k))
+            return 0;
+        getKey_32478(&b, t, k1);
+        nearest_32478(out, &b, &a, &c, s);
+    }
+    return 1;
+}
 
 typedef struct {
     int types; /* track types: data2 in bits 0-3, data1 in 8-11, data0 in 16-19 */
