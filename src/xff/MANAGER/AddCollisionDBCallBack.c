@@ -1,10 +1,10 @@
 /* Parked draft: adds collision finders for every member of a group, optionally filtered by a
    callback, and (when limit >= 0) deletes the finders again that a script character class
-   produced beyond the limit. Parked: 6 diffs, same size. An ok flag for the loop-1 filter check
+   produced beyond the limit. Parked: 4 diffs (was 6; do-while(0) around the limit test, from the permuter, puts the loop-2 user reload in v1), same size. An ok flag for the loop-1 filter check
    and an int-typed zero store into p.f brought it from 20; v1/v0 register pins on both p.limit
    tests brought it from 11. Remaining: the p.f zero store is scheduled after the a3 store
    (original: before), the original loads user in the loop-1 filter-check delay slot instead of
-   ok = 1, and the loop-2 user reload is in v0 (original: v1). The same ok flag in loop 2 changes
+   ok = 1. The same ok flag in loop 2 changes
    the size; moving or laundering the zero or a3 store gives the same or worse. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -47,6 +47,7 @@ void AddCollisionDBCallBack(FinderSet *set, int group, int a2, int a3, float f12
     *(int *)&p.f = 0;
     p.a3 = a3;
     func_000ADFC8(tmp, &p);
+    do {
     if (({
             register int l __asm__("$3") = p.limit;
             l;
@@ -101,5 +102,6 @@ void AddCollisionDBCallBack(FinderSet *set, int group, int a2, int a3, float f12
         if (member != 0)
             isysGroupForExit(member, 0);
     }
+} while (0);
 }
 #endif
