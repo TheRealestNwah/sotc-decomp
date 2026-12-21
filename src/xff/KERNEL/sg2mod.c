@@ -45,7 +45,7 @@ extern void Sg2SlotSetVolPhase(int s, int a, int b);
 extern void Sg2SlotSetVol(int s, int v);
 extern void Sg2SlotSetPan(int s, int v);
 extern int Sg2CtrlEntryTickProcById(int id, void (*proc)(void));
-extern int vab_check_alive(void);
+extern int vab_check_alive(int);
 extern void vab_get_info(int, void *, void *);
 extern void *vab_get_lfotbl_param(int, int *, void **);
 extern int vab_get_veltbl(int, int *);
@@ -821,7 +821,7 @@ int Sg2ModOpenBgm(int vab, int arg) {
     int i, n, intr;
     int idx;
 
-    if (vab_check_alive() == 0) {
+    if (vab_check_alive(vab) == 0) {
         return -1;
     }
     intr = DIntr();
@@ -856,7 +856,7 @@ int Sg2ModOpenSe(int vab, int arg) {
     int i, n, intr;
     int idx;
 
-    if (vab_check_alive() == 0) {
+    if (vab_check_alive(vab) == 0) {
         return -1;
     }
     intr = DIntr();
