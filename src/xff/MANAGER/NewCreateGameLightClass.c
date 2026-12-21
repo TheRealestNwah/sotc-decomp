@@ -48,13 +48,15 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
     return 0;
 }
 
-#ifdef NONMATCHING
-/* 6 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 7 without, 25 before): IdentityQuaternion is an extern s128 array read as [0] (an array access counts as in-struct for alias analysis, so the load stays after the position store), the bytes are stored in order 1,2,3,0, and result = 1 comes after unk39. Left: the a1/a2 order at the loop call and where the rotation sq and intensity store land. Earlier notes, at 25 (107 words): unk54 is cleared before unk50 (gcc emits the two stores reversed). The color word goes through a local
- * shared by savedColor and the brightness call, and empty asm barriers after
- * the position store and after unk48 bring the field stores close to the
- * Original's order. Remaining: the IdentityQuaternion load and the position,
- * rotation and intensity stores are scheduled differently, result's
- * li 1 lands late, and the a1/a2 setups before isysAddGroupWithLinkParam swap. */
+/* Takes a light from the free group, moves it to the active group and sets
+ * its defaults. IdentityQuaternion is an extern s128 array read as [0] (an
+ * array access counts as in-struct for alias analysis, so the load stays after
+ * the position store); the colour bytes are stored in order and read back as
+ * one word, shared by savedColor and the brightness call; result = 1 comes
+ * after unk39 and an empty asm after unk48 keeps the last stores in the
+ * Original's order. The zero third argument of isysAddGroupWithLinkParam is
+ * pinned to $a2 so it is set up before the group pointer, as in the
+ * Original. */
 int NewCreateGameLightClass(int flags, int arg1)
 {
     GameLight *light = 0;
@@ -64,9 +66,11 @@ int NewCreateGameLightClass(int flags, int arg1)
     void **group;
 
     for (group = isysGroupForFirst(man->free, 0); group != 0; ) {
+        register int zero asm("$6") = 0;
+
         obj = *group;
         light = (GameLight *)GetObjWork(obj, 0x1A);
-        isysAddGroupWithLinkParam(obj, man->active, 0, 0);
+        isysAddGroupWithLinkParam(obj, man->active, zero, 0);
         _isysDeleteGroup(obj, man->free, 0);
         man->flags |= 4;
         break;
@@ -82,10 +86,7 @@ int NewCreateGameLightClass(int flags, int arg1)
         light->position = pos;
         light->rotation = IdentityQuaternion[0];
         light->intensity = 1.0f;
-        light->color.rgba[1] = 0xFF;
-        light->color.rgba[2] = 0xFF;
-        light->color.rgba[3] = 0xFF;
-        light->color.rgba[0] = 0xFF;
+        light->color.rgba[0] = 0xFF; light->color.rgba[1] = 0xFF; light->color.rgba[2] = 0xFF; light->color.rgba[3] = 0xFF;
         c = light->color.word;
         light->savedColor = c;
         light->brightness = iosCalcIcolorToBrightness(c);
@@ -107,4 +108,3 @@ int NewCreateGameLightClass(int flags, int arg1)
     }
     return result;
 }
-#endif
