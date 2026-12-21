@@ -1,4 +1,4 @@
-/* 1 diff, same length (152 words). Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). See the Parked note below. */
+/* Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). */
 typedef int Vec4 __attribute__((mode(TI)));
 extern int dispCompleteAlertHard;
 extern int dispCompleteAlertNormal;
@@ -37,16 +37,13 @@ extern void nico_hydePlayerByNearClip(void);
 extern void func_0007BFD8(void);
 extern void T_00077088(void);
 
-#ifdef NONMATCHING
-/* Parked: 1 diff, same size. The 0x4B0 clear goes through a Vec4/int union so it stays after the
-   ZeroPoint copy, before the 0x4C0 call, like the Original (as a plain int store it moves above
-   the Vec4 loads). Setting playerEnableDeath first and the two alerts in one chained assignment
-   gives the Original's global store order. Remaining: the 0x95 byte clear goes through $s0 instead
-   of v (w + 0x84); new_var in the index is the closest form found, a permuter run found nothing. */
+/* The 0x4B0 clear goes through a Vec4/int union so it stays after the ZeroPoint copy, before the
+   0x4C0 call, like the Original. playerEnableDeath is set first and the two alerts in one chained
+   assignment, which gives the Original's global store order. In the w + 0x84 clear the 0xC store is
+   last in source: the scheduler emits the store that ends v's life first, then the rest in order. */
 typedef union { Vec4 q; int i[4]; } QI;
-void func_00078168(char *w)
+static void func_00078168(char *w)
 {
-  int new_var;
   void *th = isysGetThisSubThread();
   char *c;
   setPlayerHp(getPlayerMaxHp());
@@ -115,12 +112,12 @@ void func_00078168(char *w)
     v1[0x20] = 0;
     v1[0x21] = 0;
     *((int *) (w + 0xE0)) = 0;
-    *((int *) (v + 0xC)) = 0;
     v[0x10] = 0;
     *((int *) (v + 0x4)) = 0;
     *((int *) (v + 0x0)) = 0;
-    v[new_var = 0x11] = 0;
+    v[0x11] = 0;
     *((int *) (v + 0x8)) = 0;
+    *((int *) (v + 0xC)) = 0;
   }
   D_0017AE8C = 0;
   initPowerWork();
@@ -128,4 +125,3 @@ void func_00078168(char *w)
   *((int *) (w + 0x1C78)) = 0;
   *((long *) (w + 0x1C80)) = 0;
 }
-#endif
