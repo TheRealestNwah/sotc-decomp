@@ -1,4 +1,8 @@
-#ifdef NONMATCHING /* 3 diffs (was 25): calcNodeCoord takes (rot, pos, offq, offv, target, node) like update_camera_region_geometry's, mtx/quat are set before the if, GetMotionNodeQuaternionPosToolCoord takes 5 args, and t is pinned to $2 in quatMatrix. Left: where mtx = m lands (bltz delay slot). Earlier notes, at 25 (was 50): Uses update_camera_region_geometry's VU helpers. &p goes through a stack-address asm (addiu sp+0x50) so it isn't held in a saved register, the frame is 0xA0 like the Original, light+0x20 is formed before the first call and light+0x10 after it, and rot is loaded before pos. Left: the obj1 layout class is copied twice (t2, t1) where the Original copies it once, so the id-test block is scheduled a word apart. */
+/* Updates a light's rotation and position from a target node's coordinates plus the light's
+   offsets. calcNodeCoord follows update_camera_region_geometry's VU helpers; quat and mtx take
+   their local defaults inside the else arm (not before the test), which puts the mtx copy in the
+   bltz delay slot like the Original. GetMotionNodeQuaternionPosToolCoord takes 5 arguments and
+   t is pinned to $2 in quatMatrix. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
@@ -100,12 +104,12 @@ static inline void calcNodeCoord(Vec4 *rot, Vec4 *pos, void *offq, Vec4 *offv, v
     Vec4 *quat;
     char *l = GetLayoutClass(target);
 
-    mtx = m;
-    quat = &q;
     if (node >= 0 && (node <= 0 || !(node & 0x10000))) {
         quat = *(Vec4 **)(l + 0x154) + node;
         mtx = *(Vec4 **)(l + 0x15C) + node * 4;
     } else {
+        quat = &q;
+        mtx = m;
         GetMotionNodeQuaternionPosToolCoord(quat, &p, target, node, 1);
         quatMatrix(m, &q, &p);
     }
@@ -120,4 +124,3 @@ void updateLightGeo(void *obj, void *target, int node, char *light)
 
     calcNodeCoord(*(Vec4 **)(lc + 0x13C), *(Vec4 **)(lc + 0x134), light + 0x20, (Vec4 *)(light + 0x10), target, node);
 }
-#endif

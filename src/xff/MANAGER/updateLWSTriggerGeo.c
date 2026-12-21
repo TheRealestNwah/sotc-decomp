@@ -1,5 +1,5 @@
-/* Parked: 3 diffs. Remaining: mtx = m (daddu s4,sp) is scheduled early at 0x7C instead of in the bltz delay slot at 0x94. Moving it into the else arm, reordering the defaults, barriers and pins are all worse; a 25-minute permuter run found nothing. */
-#ifdef NONMATCHING
+/* quat and mtx take their local defaults inside the else arm (both, in that order), which puts
+   the mtx copy in the bltz delay slot like the Original; see updateLightGeo. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
@@ -139,12 +139,12 @@ static inline void calcNodeCoord(Vec4 *offv, Vec4 *pos, Vec4 *rot, void *target,
     Vec4 *quat;
     char *l = GetLayoutClass(target);
 
-    mtx = m;
-    quat = &q;
     if (node >= 0 && (node <= 0 || !(node & 0x10000))) {
         quat = *(Vec4 **)(l + 0x154) + node;
         mtx = *(Vec4 **)(l + 0x15C) + node * 4;
     } else {
+        quat = &q;
+        mtx = m;
         GetMotionNodeQuaternionPosToolCoord(quat, &p, target, node, 1);
         quatMatrix(m, quat, &p);
     }
@@ -175,4 +175,3 @@ void updateLWSTriggerGeo(int p0, void *obj, int p2, void *target, int node, char
         kickLWS(p6, p2, target, p7, p0, gp);
     }
 }
-#endif
