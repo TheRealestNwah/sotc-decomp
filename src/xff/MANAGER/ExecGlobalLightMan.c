@@ -1,4 +1,3 @@
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -167,10 +166,12 @@ int ExecGlobalLightMan(GObj *obj, GLight *gl)
     } else {
         int k;
 
-        i = 1;
+        register int one asm("$3"); /* the n == 1 test's constant, kept apart from k so it stays in $v1 */
+
         memset((char *)gl + 0x240, 0, 0x150);
-        k = i;
-        if (n != i) {
+        one = 1;
+        k = 1;
+        if (n != one) {
             for (; k < n; k++) {
                 Light *l = gl->sel[k];
                 int j = k - 1;
@@ -197,4 +198,3 @@ int ExecGlobalLightMan(GObj *obj, GLight *gl)
     }
     return n;
 }
-#endif

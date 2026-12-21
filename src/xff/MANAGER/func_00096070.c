@@ -1,6 +1,5 @@
-#ifdef NONMATCHING
 extern void *DldSysUndefSymbol;
-extern const char RO_0011A420[];
+extern const char RO_001406C0[];
 extern void *iosMallocAlign(int, int, int);
 extern void iosSPrintf(char *, const char *, ...);
 extern int func_00092CE8(void *, void *, void *, void *, int);
@@ -115,19 +114,19 @@ static void func_00096070(unsigned char *obj, Def *def)
     int i = 0;
 
     ctx->name = iosMallocAlign(*(int *)obj, 0x40, 0x10);
-    iosSPrintf(ctx->name, RO_0011A420, def->name);
+    iosSPrintf(ctx->name, RO_001406C0, def->name);
     ctx->ents = iosMallocAlign(*(int *)obj, count * 0x44, 4);
     ctx->f24 = 0;
     ctx->f28 = T_00094740;
     ctx->f2C = func_000989D0;
-    ctx->f14 = -1;
+    /* store order: the Original keeps f14 last of this group */
     ctx->count = count;
     ctx->fC = -1;
     ctx->f10 = 0;
-     ctx->f18 = -1;
-    ctx->f20 = 0; 
+    ctx->f18 = -1;
+    ctx->f14 = -1;
+    ctx->f20 = 0;
     if (count > 0) {
-    __asm__("" :: "r"(data0));
     outer = data0;
     do {
         Ent *e = &ctx->ents[i];
@@ -186,4 +185,3 @@ static void func_00096070(unsigned char *obj, Def *def)
     } while (i < ctx->count);
     }
 }
-#endif
