@@ -1,7 +1,7 @@
-typedef int s128 __attribute__((mode(TI)));
+#include "common.h"
 
 typedef struct {
-    int chara;
+    void *chara;
     int unk4;
     char *geo;
     char *pos;
@@ -9,56 +9,92 @@ typedef struct {
     int index;
 } HeadCtrl;
 
-extern int D_0017B8C8;
+typedef struct {
+    s128 q0;
+    s128 pos;
+    s128 vel;
+    char pad30[0x20];
+} WormNode;
+
+typedef struct {
+    int x0;
+    int x4;
+    int x8;
+    int xC;
+    int x10;
+    int x14;
+    int x18;
+} WormSeg;
+
+typedef struct {
+    WormNode node[32];
+    char padA00[0x20];
+    s128 quat[32];
+    s128 hist[40];
+    char a[0x20];
+    char b[0x20];
+    char c[0x20];
+    WormSeg seg[32];
+    char pad1280[0x1298 - 0x1280];
+    signed char unk1298;
+    signed char unk1299;
+    signed char unk129A;
+    signed char active;
+    char pad129C[4];
+    char history[1]; /* Start of the history block used by func_001289B8. */
+} WormWork;
+
 extern s128 ZeroVector;
-extern char B_001A5B50[];
-extern char *GetSCRCharaAIWorkPtr(int);
-extern void nico_calcWormGenealogicalNodeHeadBase(void *);
-extern void func_001289B8(void *, void *, void *);
+extern int D_0017B8C8;
+extern s128 B_001A5B50;
+extern char *GetSCRCharaAIWorkPtr(void *obj);
+extern void nico_calcWormGenealogicalNodeHeadBase(HeadCtrl *arg);
+extern void func_001289B8(void *, void *, s128 *);
 
-#ifdef NONMATCHING
-/* Flag note: needs per-file -fno-strict-aliasing (48 diffs without at the old 29-diff state). */
-/* Parked: 11 words differ (was 29). D_0017B8C8 read once into d, offset-first adds for the d and d*0x50 pointers, and the three flag stores go through copies of t0 kept apart by empty asm (the Original addresses them through three registers). Left: the ZeroVector lq and d*16 scheduling/registers, and beqz vs beql on the first test. */
-void nico_calcWormGenealogicalNodeHead(HeadCtrl *ctrl)
+void nico_calcWormGenealogicalNodeHead(HeadCtrl *arg)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(ctrl->chara) + 0x41B3) & ~0xF);
+    register int scratch asm("$10");
+    WormWork *w;
+    int i;
 
-    if (*(char *)(w + 0x1298) != 0) {
-        nico_calcWormGenealogicalNodeHeadBase(ctrl);
-        func_001289B8(w + 0x12A0, w + 0x60, B_001A5B50);
+    w = (WormWork *)(((int)GetSCRCharaAIWorkPtr(arg->chara) + 0x41B3) & ~0xF);
+
+    /* Reserve t2 across the test on the call path. That makes ee-gcc
+       annul the counter address load in the delay slot on that path.
+       The empty constraints emit no code and no C value depends on t2. */
+    __asm__ __volatile__("" : "=r"(scratch) : "r"(arg));
+    if (w->unk1298 != 0) {
+        __asm__ __volatile__("" : : "r"(scratch));
+        nico_calcWormGenealogicalNodeHeadBase(arg);
+        func_001289B8(w->history, &w->node[1].pos, &B_001A5B50);
     } else {
         D_0017B8C8 = 0;
-        *(s128 *)(w + 0x10) = *(s128 *)(ctrl->geo + ctrl->index * 0x40 + 0x30);
-        *(s128 *)(w + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)(ctrl->pos + ctrl->index * 0x10);
+        w->node[0].pos = *(s128 *)(arg->geo + arg->index * 0x40 + 0x30);
+        w->quat[D_0017B8C8] = *(s128 *)(arg->pos + arg->index * 0x10);
     }
-    if (*(char *)(w + 0x129B) != 0) {
-        int d = D_0017B8C8;
-        char *p = w + 0xF00;
-        char *t0 = (char *)(d + (int)w);
-        char *rec = (char *)(d * 0x50 + (int)w);
-        int n = 0x1F;
 
-        *(s128 *)(rec + 0x20) = ZeroVector;
-        *(s128 *)(w + d * 0x10 + 0xC20) = *(s128 *)(rec + 0x10);
-        { char *ta = t0; char *tb;
-        __asm__("" : "+r"(ta));
-        tb = ta;
-        __asm__("" : "+r"(tb));
-        *(char *)(ta + 0xEA0) = 0;
-        *(char *)(tb + 0xEC0) = 0;
-        *(char *)(t0 + 0xEE0) = 0; }
-        do {
-            n--;
-            *(int *)(p + 8) = 0;
-            *(int *)(p + 0xC) = 0;
-            *(int *)(p + 0x10) = 0;
-            *(int *)(p + 0x14) = 0;
-            p += 0x1C;
-        } while (n >= 0);
-        *(char *)(w + 0x1299) = 0;
+    if (w->active != 0) {
+        WormNode *n;
+        WormSeg *s;
+        int j;
+
+        i = D_0017B8C8;
+        n = (WormNode *)(i * sizeof(WormNode) + (int)w);
+
+        n->vel = ZeroVector;
+        w->hist[i] = n->pos;
+        w->a[i] = 0;
+        w->b[i] = 0;
+        w->c[i] = 0;
+        s = w->seg;
+        for (j = 0x1F; j >= 0; j--) {
+            s->x8 = 0;
+            s->xC = 0;
+            s->x10 = 0;
+            s->x14 = 0;
+            s++;
+        }
+        w->unk1299 = 0;
     }
-    D_0017B8C8 += 1;
+    D_0017B8C8++;
 }
-#else
-void nico_calcWormGenealogicalNodeHead(HeadCtrl *ctrl);
-#endif
