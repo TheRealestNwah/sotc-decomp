@@ -1,5 +1,4 @@
-/* Parked: 5 diffs, same size (424 words). BGM slot state machine: steps the 3 entries of B_001887D0 through standby (1-2), delayed start with bgmPlay/bgmChangeVol plus onPlay script and caption (3), per-tick volume control from distance and conditions with end-mode checks (4), bgmStop (5) and slot release (6). 13 to 5: getSCRDataCtrlWork takes the first object as its argument, which puts the object in a0 and the %hi of D_0017A968 in a0 (both firstObj copies) without a pin. Remaining: the caption handle address lives in a1 in the Original (v1 here), which also makes its beqz a beql. */
-#ifdef NONMATCHING
+/* Matched (424 words). BGM slot state machine: steps the 3 entries of B_001887D0 through standby (1-2), delayed start with bgmPlay/bgmChangeVol plus onPlay script and caption (3), per-tick volume control from distance and conditions with end-mode checks (4), bgmStop (5) and slot release (6). getSCRDataCtrlWork takes the first object as its argument, which puts the object in a0 and the %hi of D_0017A968 in a0 (both firstObj copies) without a pin. The caption handle address and the first object share one local, which gives that pseudo obj's $a1 preference (and the beql before the caption resolve). */
 typedef struct Entry {
     unsigned int bgm;
     unsigned int caption;
@@ -163,10 +162,13 @@ static void func_0002F770(void)
             p->state = 4;
             if (dldResolve(&((Entry *)p->owner)->onPlay) != 0)
                 execSCRBaseFunc(p->ctx, &((Entry *)p->owner)->onPlay);
-            if (dldResolve(&((Entry *)p->owner)->caption) != 0) {
-                void *obj = firstObj();
-                if (obj != 0 && gstatKaisouMode == 0)
-                    DisplayCaptionTableChild(&((Entry *)p->owner)->caption, obj, 1);
+            {
+                void *obj = &((Entry *)p->owner)->caption;
+                if (dldResolve(obj) != 0) {
+                    obj = firstObj();
+                    if (obj != 0 && gstatKaisouMode == 0)
+                        DisplayCaptionTableChild(&((Entry *)p->owner)->caption, obj, 1);
+                }
             }
             break;
         }
@@ -235,4 +237,3 @@ static void func_0002F770(void)
         }
     }
 }
-#endif
