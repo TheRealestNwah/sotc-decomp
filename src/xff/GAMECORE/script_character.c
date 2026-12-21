@@ -992,7 +992,8 @@ void _SCRStartLWSIgnorePause(void *o, int a, int b, int *done)
 static inline int setGeometry(void *object, void *parent, ScriptVector *position, ScriptVector *quaternion)
 {
     char *layout;
-    if (parent) ForceParentLayoutObj(object, parent);
+    if (parent)
+        ForceParentLayoutObj(object, parent);
     layout = GetLayoutClass(object);
     (*(ScriptVector **)(layout + 0x134))->q = position->q;
     (*(ScriptVector **)(layout + 0x13C))->q = quaternion->q;
@@ -1004,6 +1005,7 @@ static inline int setGeometry(void *object, void *parent, ScriptVector *position
     UpdateLayoutClassSimpleGeometry(layout, 0.0f);
     return 1;
 }
+
 int SCRSetLWSGeometryWithNoParentChange(void *object, ScriptVector *position, ScriptVector *quaternion)
 {
     return setGeometry(object, 0, position, quaternion);
