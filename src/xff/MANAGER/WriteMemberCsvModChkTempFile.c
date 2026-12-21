@@ -20,8 +20,16 @@ extern char *strcpy(char *, const char *);
 extern unsigned int strlen(const char *);
 extern char RO_001416D0[];
 
-/* Parked: 13 differing words (register allocation). */
-#ifdef NONMATCHING
+/* Writes the MEMBER line of the mod-check temp file, built in two passes
+ * (measure, then format into a buffer). The terminator store reads e[0]
+ * through the inline first() under a test of f->descriptor with the same
+ * store in both arms (found by the permuter): gcc merges the arms, but the
+ * extra reload of f gives the Original's $v0/$v1 choices for the rest of
+ * the function. */
+static inline char first(char *s)
+{
+    return s[0];
+}
 int WriteMemberCsvModChkTempFile(DsysFile *f, int n, CsvMember *m)
 {
     char tmp[0x80];
@@ -40,7 +48,10 @@ int WriteMemberCsvModChkTempFile(DsysFile *f, int n, CsvMember *m)
                 __asm__ __volatile__("break 0");
             else
                 buf = iosMallocAlign(rootPtn, len, 0x10);
-            *buf = e[0];
+            if (f->descriptor)
+                *buf = first(e);
+            else
+                *buf = first(e);
         }
         for (i = -1; i < n; i++) {
             if (i == -1)
@@ -66,4 +77,3 @@ int WriteMemberCsvModChkTempFile(DsysFile *f, int n, CsvMember *m)
         iosFree(buf);
     return ret;
 }
-#endif
