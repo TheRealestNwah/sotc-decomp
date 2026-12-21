@@ -1,11 +1,3 @@
-/* Parked attempt: 13 words differ. Reading the state before choosing the
-   format puts its load in the type branch's delay slot as in the Original, and
-   storing state before addr in each case 8 branch lets gcc merge the addr
-   store. Left: the base = 0 store and the numSections load swap at the top;
-   the type is loaded into v1 (the state pin takes v0); the shared print tail
-   computes the name index before loading strtab; and the last base reload and
-   the final sum use v0/v1 the other way round. */
-#ifdef NONMATCHING
 struct Section {
     int addr;
     int data;
@@ -36,32 +28,22 @@ extern char D_00136230[];
 extern char D_00136258[];
 extern char D_00136288[];
 extern char *D_00131CC0[];
-typedef int (*PrintFn)(const char *, ...);
 
-void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
-                   int (*allocHigh)(int size), int (*print_)(const char *format, ...))
+#define PRINT(fmt) print(fmt, info->strtab + *names, sec->addr, sec->size, D_00131CC0[sec->state])
+void DecodeSection(struct ElfInfo *info, int (*alloc)(int size, int align),
+                   int (*allocHigh)(int size), int (*print)(const char *format, ...))
 {
-    register struct ElfInfo *info asm("$18");
-    register PrintFn print asm("$17");
     struct Section *sec;
-    register int *names asm("$19");
-    int high;
+    int *names;
     int i;
-    volatile int base;
-    char *fmt;
+    int base[1]; /* lives on the stack in the Original and is reloaded after every call; a volatile int orders the stores differently */
     int p;
     int q;
-    register int st asm("$2");
 
-    info = info_;
-    print = print_;
-    high = 2;
-    sec = info->sections + 1;
-    base = 0;
-    do {
-        i = info->numSections;
-        names = info->names;
-    } while (0);
+    sec = &info->sections[1];
+    base[0] = 0;
+    i = info->numSections;
+    names = info->names;
     if (print) {
         print(D_00136218);
     }
@@ -74,7 +56,7 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
                 if (sec->flag) {
                     sec->addr = (p = allocHigh(sec->size));
                     memcpy((void *)p, (void *)sec->data, sec->size);
-                    sec->state = high;
+                    sec->state = 2;
                 } else if ((sec->data & (sec->align - 1)) != 0) {
                     sec->addr = (p = alloc(sec->size, sec->align));
                     memcpy((void *)p, (void *)sec->data, sec->size);
@@ -83,13 +65,11 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
                     sec->addr = sec->data;
                 }
                 if (print) {
-                    st = sec->state;
                     if (sec->type == 1) {
-                        fmt = D_00136230;
+                        PRINT(D_00136230);
                     } else {
-                        fmt = D_00136258;
+                        PRINT(D_00136258);
                     }
-                    goto print;
                 }
                 break;
 
@@ -105,23 +85,17 @@ void DecodeSection(struct ElfInfo *info_, int (*alloc)(int size, int align),
                 }
                 memset((void *)sec->addr, 0, sec->size);
                 if (print) {
-                    fmt = D_00136288;
-                    st = sec->state;
-                print:
-                    print(fmt, info->strtab + *names, sec->addr, sec->size,
-                          D_00131CC0[st]);
+                    PRINT(D_00136288);
                 }
                 break;
             }
         } else {
             sec->addr = 0;
         }
-        if (base == 0) {
-            base = sec->addr;
+        if (base[0] == 0) {
+            base[0] = sec->addr;
         }
     }
 
-    info->entry = info->entryOffset;
-    info->entry += base;
+    info->entry = base[0] + info->entryOffset;
 }
-#endif
