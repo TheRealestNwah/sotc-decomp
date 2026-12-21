@@ -3,7 +3,7 @@
  * level) for the closest climbable hit, builds the hang orientation from the hit
  * direction and sets the matching direction-hang script status.
  *
- * Parked: 17 diffs, same size. Draft from the dropped N.c (31): setStatus reads
+ * Parked: 10 diffs, same size. Draft from the dropped N.c (31): setStatus reads
  * res->f[1] into a local before copying the position, which gives the
  * Original's compare-before-copy order (31 -> 24). The distance asm moves the
  * result through $2 itself (qmfc2 + mtc1 into an "=f" output, like the vdist
@@ -12,6 +12,8 @@
  * order but swaps &start with isClimb's r, 38) and a few $a0/$v1 choices in
  * the tail. Sending both failure exits to one shared return 0 gives the
  * second sweep's bc1fl with $v0 = 0 in its delay slot (18 -> 17).
+ * CharaCtrlSetScriptCtrlStatus takes two arguments (as its other callers pass),
+ * so the position stores go through obj itself with no $a2 pin (17 -> 10).
  * -fno-strict-aliasing: worse. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
@@ -37,7 +39,7 @@ extern int ClipCollisionDirectCallBackObjAry(Geo *, Vec4 *, Vec4 *, void *, int,
 extern int ClipCollisionDirectCallBack(Geo *, Vec4 *, Vec4 *, void *, int, int, int, int, int);
 extern int charrootdyn_detectCharClimbableWall(void *, void *, int, Vec4 *, float, float, float, float, Vec4 *, void *);
 extern long nico_GetGeometryPointerAttr(void *);
-extern void CharaCtrlSetScriptCtrlStatus(void *, int, void *);
+extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 
 static inline int isAttr4(void *geo) { long a = nico_GetGeometryPointerAttr(geo) & 4; return a != 0; }
 static inline int isAttr1(void *geo) { return nico_GetGeometryPointerAttr(geo) & 1; }
@@ -127,10 +129,9 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
 {
     int *def;
     float ry = res->f[1];
-    register Vec4 *r asm("a2") = o;
 
-    r->q = pos->q;
-    r->f[1] = y;
+    o->q = pos->q;
+    o->f[1] = y;
     def = ScriptCtrlDef_SCRPlayerLeftDirectionHang;
     if (ry > 0.70699996f)
         def = ScriptCtrlDef_SCRPlayerUpDirectionHang;
@@ -142,7 +143,7 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
         def = ScriptCtrlDef_SCRPlayerBackDirectionHang;
     else if (res->f[0] > 0.70699996f)
         def = ScriptCtrlDef_SCRPlayerRightDirectionHang;
-    CharaCtrlSetScriptCtrlStatus(chara, def[1], r);
+    CharaCtrlSetScriptCtrlStatus(chara, def[1]);
 }
 
 static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj)
