@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 13 diffs (was 22; flag pinned to $a2 and c copied into a local pinned to $s1): id = (s0 == 0 || s0 + 0x50 == 0) ? -1 : call gets id into $v0 like the Original; left: branch layout of that test and the loop-head order (s3 temps, bp placement). */
+#ifdef NONMATCHING /* Parked: 6 diffs (was 13: the loop body sits in an inner do { first: ... } while (0) with the exit as a return inside it, which gives the Original's aligned entry label; id is pinned to $v0 and preset to -1 before the two null tests; flag is unpinned). Left: the s3 address uses $v1/$v0 temps in the Original (ours $v0/$s3), and the id copy to $t0 comes after the bp and node arguments. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -26,8 +26,8 @@ void func_00041260(char *c_)
     char *s6;
     char *s0;
     register char * s3 asm("$19");
-    int id;
-    register int flag asm("$6");
+    register int id asm("$2");
+    int flag;
 
     if (opt)
         count = *(int *)(opt + 0x20);
@@ -41,15 +41,17 @@ void func_00041260(char *c_)
         goto first;
         for (;;) {
             opt = *(char **)(c + 0x358);
+            do {
 first:
-            bp = (char *)buf;
-            __asm__ volatile("");
             s3 = *(char **)(opt + 0x24) + i * 64;
             s0 = *(char **)s6;
-            if (s0 == 0 || s0 + 0x50 == 0)
-                id = -1;
-            else
-                id = GetOptionNodePhysicalNodeId(opt, s0 + 0x50, i);
+            bp = (char *)buf;
+            id = -1;
+            if (s0 != 0) {
+                char *p = s0 + 0x50;
+                if (p != 0)
+                    id = GetOptionNodePhysicalNodeId(opt, p, i);
+            }
             if (id >= 0) {
                 GetMotionOptionNodeFloatFrame(s5, s2, bp, s0 + 0x50, id, *(float *)(s6 + 8));
                 flag = *(char *)(c + 0x52E);
@@ -92,7 +94,8 @@ first:
             s5 += 0x10;
             s4 += 3;
             if (!(i < count))
-                break;
+                return;
+            } while (0);
         }
     }
 }
