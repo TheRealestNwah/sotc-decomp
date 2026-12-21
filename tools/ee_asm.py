@@ -53,15 +53,15 @@ def indexed_la_barriers(asm: Path) -> None:
 
 
 INDEXED_LOAD_RE = re.compile(
-    r"^(\s*)(lw|lhu|sw)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$", flags=re.M
+    r"^(\s*)(lw|lhu|lbu|sw)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$", flags=re.M
 )
 
 
 def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
     """gcc writes an indexed load or store with a constant-base array as the
-    macro `lw $r,sym($b)`, `lhu $r,sym($b)` or `sw $r,sym($b)`. Our ee-as
+    macro `lw`, `lhu`, `lbu` or `sw` with operands `$r,sym($b)`. Our ee-as
     sometimes encodes the `lui` of its expansion with the load or store
-    opcode (issues #2343 and #2265), so write out the expansion the assembler
+    opcode (#2343, #2265, #5104), so write out the expansion the assembler
     would make: `lui` / `addu` / load or store with `%lo`, through $r, or
     through $at for a store or when $r is also the base. Only for -G0 code,
     where the assembler never picks a $gp-relative form.

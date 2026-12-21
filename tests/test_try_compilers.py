@@ -160,7 +160,7 @@ def test_jump_barriers_only_guard_reorder_mode_jumps(tmp_path):
     )
 
 
-@pytest.mark.parametrize("opcode", ["lw", "lhu"])
+@pytest.mark.parametrize("opcode", ["lw", "lhu", "lbu"])
 def test_expand_indexed_loads_writes_out_symbol_loads_and_stores_only(tmp_path, opcode):
     asm = tmp_path / "x.s"
     asm.write_text(
