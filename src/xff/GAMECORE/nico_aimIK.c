@@ -1,20 +1,16 @@
-/* nico_aimIK: Parked, 18 differing words (same size, 669 words; 32 before both dot-product asms moved their result through $2 themselves, qmfc2 + mtc1 into an "=f" output), -O2 -G0 (110 with
-   -fno-strict-aliasing). Shares the IK helpers and tricks of nico_attackIK_waist.
-   Key shapes: dot4's float result pinned to an FPU register and its sign tested through a
-   GNU cast-to-union (gives the mtc1/swc1/lw round trip through reload slots 0x19C/0x1A0, so
-   prm's spill lands at 0x198); the aim-path slerp needs $f1 (r is live in $f0) and the decay
-   path $f0, hence dot4/dot4b and slerpQ/slerpQb; the decay clamp is
-   r2 = w->rate; if (!(r2 >= 0)) r2 = 0; w->rate = r2; plus an asm using r2 so the store
-   is not sunk into the branch delay slot (keeps &w->q in $v0 for the setIdentity tail);
+/* nico_aimIK: Matched (669 words), -O2 -G0. Shares the IK helpers and tricks of
+   nico_attackIK_waist.
+   Key shapes: dot4's float result comes out of the asm through $2 (qmfc2 + mtc1 into an
+   unpinned "=f" output) and its sign is tested through a GNU cast-to-union (gives the
+   mtc1/swc1/lw round trip through reload slots 0x19C/0x1A0, so prm's spill lands at 0x198);
+   pinning that output shifts reload's spill-register rotation by one step;
+   the decay path pins w->time to $f2, clamps the rate in a local that an asm keeps live past
+   its copy into t (the store stays ahead of the zero), and its slerp (slerpQb) takes
+   out, a, b, src in that order;
    the Identity copy goes through an s128 pointer so w->rate is not reloaded after it;
-   quatToMatrix/matInverse pin their destination to $v1 and the m[3] store to $v0.
+   quatToMatrix/matInverse pin their destination to $v1.
    matInverse and matApply take the inverse through a pointer local (permuter find),
-   which gives matInverse's addiu v1/s3 order.
-   Remaining: the aim-path slerp register numbering
-   (Original lq v1, tmp a3, out a2; ours v0/a2/v1, 11), the decay path's rate/time in
-   f2/f1 instead of f1/f2 (7), w->rate reloaded instead of mov.s f1,f0 after the clamp
-   (1), and the decay slerp's numbering (a/tmp in a1/v0 vs a2/a1, dot in v1 vs v0, 11). */
-#ifdef NONMATCHING
+   which gives matInverse's addiu v1/s3 order. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -106,22 +102,7 @@ static inline void quatMul(void *d, void *a, void *b)
 
 static inline float dot4(void *a, void *b)
 {
-    register float r __asm__("$f1");
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline float dot4b(void *a, void *b)
-{
-    register float r __asm__("$f0");
+    float r;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -257,7 +238,7 @@ static inline void vecNormalize(void *dst, void *src)
 
 static inline void quatToMatrix(void *out_, void *quat)
 {
-     register void *out __asm__("$3") = out_; 
+    register void *out __asm__("$3") = out_;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -290,7 +271,7 @@ static inline void quatToMatrix(void *out_, void *quat)
 
 static inline void matInverse(void *dst_, void *src)
 {
-     register void *dst __asm__("$3") = dst_; 
+    register void *dst __asm__("$3") = dst_;
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -348,11 +329,11 @@ static inline void slerpQ(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
     lerp4(out, a, b, t);
     normalize4(out);
 }
-static inline void slerpQb(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
+static inline void slerpQb(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *src, float t)
 {
     float d;
-     b->q = src->q; 
-    d = dot4b(a, b);
+    b->q = src->q;
+    d = dot4(a, b);
     if (((union { float f; int i; })d).i < 0)
         scale4(b, -1.0f);
     lerp4(out, a, b, t);
@@ -404,7 +385,7 @@ void nico_aimIK(AimIK *ik)
         dir.f[3] = 1.0f;
         GetQuaternionByAxisDirZY(&qz, &dirZ, &YUnitVector);
         quatToMatrix(m, &qz);
-         { register void *pm __asm__("$2") = &m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(pm)); } 
+        { void *pm = &m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(pm)); }
         {
             Vec4 *ip = inv;
 
@@ -451,22 +432,31 @@ void nico_aimIK(AimIK *ik)
         w->rate = 1.0f;
         w->time = prm->time;
     }
-     if (w->rate > 0.0f) { 
-         if (w->time > 0.0f) 
-             w->rate = w->rate - *(float *)(gcGlobalVar + 0x190) / w->time; 
+    if (w->rate > 0.0f) {
+        register float tm asm("$f2") = w->time;
+        if (tm > 0.0f)
+            w->rate = w->rate - *(float *)(gcGlobalVar + 0x190) / tm;
         else
             w->rate = 0.0f;
-          { float r2 = w->rate; if (!(r2 >= 0.0f)) r2 = 0.0f; w->rate = r2;  __asm__ __volatile__("" :: "f"(r2));  } 
-          if (w->rate > 0.0f) { 
-             *(s128 *)&tmp = IdentityQuaternion.q; 
-            slerpQb(&tmp, &w->q, &w->q, &tmp, w->rate);
-            quatMul(&ik->q[ik->idx], &w->q, &ik->q[ik->idx]);
-            normalize4(&ik->q[ik->idx]);
-            w->on = 0;
-            return;
+        {
+            float r2 = w->rate;
+            float t;
+
+            if (!(r2 >= 0.0f))
+                r2 = 0.0f;
+            w->rate = r2;
+            t = r2;
+            __asm__("" : : "f"(r2));
+            if (t > 0.0f) {
+                *(s128 *)&tmp = IdentityQuaternion.q;
+                slerpQb(&w->q, &w->q, &tmp, &tmp, t);
+                quatMul(&ik->q[ik->idx], &w->q, &ik->q[ik->idx]);
+                normalize4(&ik->q[ik->idx]);
+                w->on = 0;
+                return;
+            }
         }
     }
     setIdentity(&w->q);
     w->on = 0;
 }
-#endif
