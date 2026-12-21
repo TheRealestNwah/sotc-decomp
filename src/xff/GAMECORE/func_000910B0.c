@@ -1,5 +1,4 @@
-/* Parked: 3 diffs, same size. Builds a quaternion/translation matrix from the character class, then for each of n 0x20-byte hang segments transforms both endpoints, casts a collision ray (SCRGetCollisionCallBack with func_00091AB8) and either sets the segment's script-control status (dld-linked def) or records edge/hand grip geometry from func_00090408. Pinning the first endpoint's x to $f2, loading the second endpoint into temporaries and placing the empty asm between v[0] = v[1] and v[1] = v[2] reproduce the Original's interleaving of the copy with the second endpoint's loads. Remaining: the Original stores v[2].f[3] (swc1 $f20, 0x8C) before the sd pair of v[0] = v[1]; ours stores it after. */
-#ifdef NONMATCHING
+/* Builds a quaternion/translation matrix from the character class, then for each of n 0x20-byte hang segments transforms both endpoints, casts a collision ray (SCRGetCollisionCallBack with func_00091AB8) and either sets the segment's script-control status (dld-linked def) or records edge/hand grip geometry from func_00090408. The first endpoint's x is pinned to $f2. v[0] = v[1] is written as two 64-bit halves read around the second endpoint's loads and stored after an empty asm, so the v[2] stores come first as in the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { Vec4 a; Vec4 b; } Seg;
@@ -102,15 +101,21 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
         v[1].f[2] = ((float *)item)[2];
         v[1].f[3] = 1.0f;
         {
-            float a = ((float *)item)[3];
-            float b = ((float *)item)[4];
-            float c = ((float *)item)[5];
+            long lo, hi;
+            float a, b, c;
+            lo = ((long *)&v[1])[0];
+            a = ((float *)item)[3];
+            b = ((float *)item)[4];
+            c = ((float *)item)[5];
+            hi = ((long *)&v[1])[1];
             v[2].f[0] = a;
             v[2].f[1] = b;
             v[2].f[2] = c;
             v[2].f[3] = 1.0f;
+            __asm__ __volatile__("");
+            ((long *)&v[0])[0] = lo;
+            ((long *)&v[0])[1] = hi;
         }
-        v[0] = v[1];
         __asm__ __volatile__("");
         v[1] = v[2];
         mulVec(&a, m, &v[0]);
@@ -143,6 +148,3 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
     }
     return r;
 }
-#else
-extern int func_000910B0();
-#endif
