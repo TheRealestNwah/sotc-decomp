@@ -44,7 +44,7 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, char *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-#ifdef NONMATCHING /* 3 diffs (was 6): x starts as a zero pinned to $f2, which the compare uses and the else path copies into $f12, as in the Original. Remaining: z reuses that $f2 zero (mov.s $f22, $f2) where the Original builds a fresh one with mtc1 $zero, $f22; also covers the tail at func_000A0850. */
+/* x starts as a zero pinned to $f2 behind a volatile empty asm, so the later z zero is built fresh; x is pinned to $f12 and takes the zero in the else arm (the Original has that copy in the branch delay slot), and a + 0x2E0 is computed before the compare. Also covers the tail at func_000A0850. */
 static float func_000A0600(char *a, char *b)
 {
     Vec4 v __attribute__((aligned(16)));
@@ -92,7 +92,7 @@ static float func_000A0600(char *a, char *b)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(&v), "r"(a + 0x240) : "$2");
-    { register float z0 __asm__("$f2") = 0.0f; x = z0;
+    { register float z0 __asm__("$f2") = 0.0f; register float x0 __asm__("$f12"); char *p; __asm__ __volatile__("" : "+f"(z0)); p = a + 0x2E0; __asm__("" : : "r"(p));
     if (d > z0) {
         float len;
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
@@ -104,11 +104,12 @@ static float func_000A0600(char *a, char *b)
                              "vwaitq\n"
                              "cfc2.ni $2, $vi22\n"
                              "mtc1 $2, %0\n"
-                             : "=f"(len) : "r"(a + 0x2E0) : "$2");
-        x = d * (*(float *)(b + 0x1C) - len);
-    }}
+                             : "=f"(len) : "r"(p) : "$2");
+        { register float t __asm__("$f0") = *(float *)(b + 0x1C) - len; x0 = d * t; }
+    } else x0 = z0;
     z = 0.0f;
-    r1 = AI_GetInterRatioOutCut(x, z, 2.0f, z, 1.0f);
+    r1 = AI_GetInterRatioOutCut(x0, z, 2.0f, z, 1.0f);
+    }
     x = d * dist * *(float *)(a + 0xA0);
     if (x < z)
         x = z;
@@ -117,4 +118,3 @@ static float func_000A0600(char *a, char *b)
     return one + r1 + r2 * r3;
     }
 }
-#endif
