@@ -1,4 +1,4 @@
-/* Parked attempt: full length (270 words), 17 differing words (was 32). The SUB asm lists its destination operand first (the Original sets up the destination address before the sources), o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). An empty asm reading o after the final matVec keeps o live, so o+0x20 is built in $v0 instead of reusing $s2 (also gives the Original's likely branches, 32 -> 23); in the case-2 copies the 0x13C pointer is loaded before a volatile asm that precedes the 0x190 store (23 -> 17). Remaining: the case-2 0x160 store goes through $s3 (w+0x160) in the Original (a variable for it changes the size), the case-1 height add's registers, some v0/v1 temporaries, and the return value set after the $s0 restore. */
+/* Parked attempt: full length (270 words), 1 differing word (was 17). The SUB asm lists its destination operand first (the Original sets up the destination address before the sources), o is pinned to $s2 like the Original, the squared-length call runs before zero is set, the case-3 y clears and the state stores follow the Original's order, and the case-2 state 3 goes through bits (permuter). An empty asm reading o after the final matVec keeps o live, so o+0x20 is built in $v0 instead of reusing $s2 (also gives the Original's likely branches, 32 -> 23); in the case-2 copies the 0x13C pointer is loaded before a volatile asm that precedes the 0x190 store (23 -> 17). The perp address is pinned to $2 across quatAxis and its normalize, the case-1 height add goes through a temporary pinned to $f1, the case-2 rotation copy through a value pinned to $4, the barrier before the case-2 0x160 store is a plain empty asm, and an empty asm before return 1 puts the return value after the $s0 restore (17 -> 1). Remaining: the case-2 0x160 store goes through $s3 (w+0x160) in the Original and through 0x160($s0) here. A pointer variable for it, in any scope, adds a saved register or moves the $s3 setup (it sits after the case-1 branch at 0x160 and inside case 1 at 0x2B4). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -109,9 +109,10 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
         NORM(&dir);
     }
     }
-    quatAxis(&perp, o + 0xD0);
+    { register Vec *pp asm("$2") = &perp;
+    quatAxis(pp, o + 0xD0);
     perp.y = zero;
-    NORM(&perp);
+    NORM(pp); }
     switch (*(int *)(w + 0x154)) {
     case 3:
         SUB(&a, w + 0x160, *(void **)((char *)*(int *)(o + 0x18) + 0x134));
@@ -128,7 +129,7 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
         break;    case 1:
         __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(-*(float *)(w + 0x194)));
         SCALE(&s, &dir, bits);
-        s.y += *(float *)(w + 0x198);
+        { register float t asm("$f1") = s.y; t += *(float *)(w + 0x198); s.y = t; }
         ADD(&np, pos, &s);
         np.w = 1.0f;
         *(int *)(w + 0x154) = 2;
@@ -140,14 +141,14 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
             || ClipCollisionDirect(hit, *(void **)((char *)*(int *)(o + 0x18) + 0x134), pos, getPathColiGroup(*(int *)(o + 4))) != 0) {
             bits = 3;
             *(int *)(w + 0x154) = bits;
-            __asm__ __volatile__("");
+            __asm__("");
             ((Vec *)(w + 0x160))->q = *(s128 *)((s128 *)pos);
             ((Vec *)(w + 0x170))->q = *(s128 *)(*(s128 **)((char *)*(int *)(o + 0x18) + 0x134));
             {
-                s128 *rot = *(s128 **)((char *)*(int *)(o + 0x18) + 0x13C);
+                s128 *rot; register s128 v asm("$4"); rot = *(s128 **)((char *)*(int *)(o + 0x18) + 0x13C);
                 __asm__ __volatile__("");
                 *(float *)(w + 0x190) = zero;
-                ((Vec *)(w + 0x180))->q = *rot;
+                v = *rot; ((Vec *)(w + 0x180))->q = v;
             }
         } else {
             __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(-*(float *)(w + 0x194)));
@@ -162,6 +163,7 @@ int getCalcAttackPassagePoint2(void *out, char *o_)
         break;
     }
     { char *m = o + 0x20; __asm__("" : : "r"(o)); matVec(out, m, w + 0x160); }
+    __asm__("");
     return 1;
 }
 #endif
