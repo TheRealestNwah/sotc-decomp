@@ -11,7 +11,9 @@ static inline void *dldElement(int *h)
 typedef struct {
     int w0, w4, w8, wC, w10, w14;
     float w18;
-    int w1C, w20, w24, w28, w2C, w30, w34;
+    int w1C, w20;
+    void *w24; /* a pointer: loading it as int schedules the load too early */
+    int w28, w2C, w30, w34;
 } LayoutInfo;
 typedef struct {
     int w0;
@@ -39,8 +41,8 @@ extern void DispLayoutObjModel();
 extern void ClipLayoutObjModel();
 extern void CalcLightLayoutObj();
 
-/* Parked attempt: 33 diffs (same size). Remaining: ad lands in $t4 instead of $t6 (the ad->w8/wC copies take
-   $t6/$t5), w24 is loaded before w18, and the w64/w78 zero stores are scheduled late.
+/* Parked attempt: 31 diffs (same size). Remaining: ad lands in $t4 instead of $t6 (the ad->w8/wC copies take
+   $t6/$t5), and the w64/w78 zero stores are scheduled late.
    Builds the layout class init parameters for an alias layout object, like setLayoutClassInitParam
    but from an alias definition, with the alias fields appended. */
 static void func_00082838(AliasInitParam *out, int a1, int a2, void *owner, AliasDef *ad, LayoutInfo *info, int t2,
@@ -82,7 +84,7 @@ static void func_00082838(AliasInitParam *out, int a1, int a2, void *owner, Alia
     p.w48 = 0;
     p.w4C = info->w14;
     p.w50 = info->w18;
-    p.w54 = info->w24;
+    p.w54 = (int)info->w24;
     p.w58 = 0;
     p.w5C = 0;
     p.disp = ad->w24 != 0 ? ad->w24 : (void *)DispLayoutObjModel;
