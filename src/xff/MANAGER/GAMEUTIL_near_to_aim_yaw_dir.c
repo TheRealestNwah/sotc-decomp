@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 4 words differ (the "!= 1" constant lands in $a0 instead of $v0, so the two tail branches are not filled as branch-likely) */
+#ifdef NONMATCHING /* Parked: 3 words differ (was 4). Pinning the "!= 1" constant to $v0, behind an empty asm that reads it, puts it in $v0 like the Original. Remaining: the Original keeps that 1 in $v0 for the return when out is 0 (bnel, then beql out with the epilogue ld in the delay slot); ours reloads it. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 #define VU_OUTER_PRODUCT(dst, a, b) \
@@ -40,8 +40,14 @@ int GAMEUTIL_near_to_aim_yaw_dir(Vec4 *out, int *rot, Vec4 *cur, float speed, Ve
         *rot = r;
     }
     __asm__ __volatile__("");
-    if (is_yaw_dir_sandwich(aim->f, v.f, out->f) != 1) {
-        return 0;
+    {
+        int s = is_yaw_dir_sandwich(aim->f, v.f, out->f);
+        register int one asm("$2") = 1;
+
+        __asm__("" : : "r"(one));
+        if (s != one) {
+            return 0;
+        }
     }
     if (out != 0) {
         out->q = aim->q;
