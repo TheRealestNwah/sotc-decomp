@@ -1,4 +1,4 @@
-/* 1 diff: at 0x118 the Original has bnel v1,zero (delay slot v0 = k, annulled) where gcc 2.96 emits bnez. Same unsolved beql/beqz reorg puzzle as the track samplers (func_00033DE0 and siblings). Everything else matches; the keep path must be an inline helper or gcc hoists the stack addresses into saved registers. */
+/* 1 diff: at 0x118 the Original has bnel v1,zero (delay slot v0 = k, annulled) where gcc 2.96 emits bnez. Same unsolved beql/beqz reorg puzzle as the track samplers (func_00033DE0 and siblings). Everything else matches; the keep path must be an inline helper or gcc hoists the stack addresses into saved registers. It matches outright once func_000A1580 is defined earlier in the same C file (a dummy body is enough; declaring it pure also matches but misstates its side effects), so it should match when the Source group becomes one file with func_000A1580 matched. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;

@@ -1,4 +1,4 @@
-/* 1 diff: the same bnel/bnez difference as ClipCollisionFinderWithVariableKeepCB (at 0x12C). func_0009D8F8 must be declared non-void (its unused return value moves the copy temp to v1 like the Original). */
+/* 1 diff: the same bnel/bnez difference as ClipCollisionFinderWithVariableKeepCB (at 0x12C). func_0009D8F8 must be declared non-void (its unused return value moves the copy temp to v1 like the Original). Like the 3D variant, it matches outright once func_000A1580 is defined earlier in the same C file (a dummy body is enough). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
