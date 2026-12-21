@@ -1,10 +1,7 @@
-/* Parked: 4 diffs. An empty asm copy of y (y_ -> y) puts x and y in the
- * Original's callee-saved FP registers (x in $f21, y in $f22), and the plain
- * 64-bit bit test on the 0x1B8 word loads it with ld like the Original.
- * Remaining: the ld/dsll of that word are scheduled before the a2/a3
- * va_list spills instead of between them.
- */
-#ifdef NONMATCHING
+/* Window-relative printf (varargs): fades unless the window flag is set, culls outside the window, formats with the font board cleared and prints in the window colour.
+   The window flag (bit 2 of the 64-bit word at 0x1B8) is tested as (int)(flags >> 2) & 1:
+   the shift pair is then one instruction to the scheduler, which gives the Original's order
+   against the va_list spills. fmt is pinned to $s1, which also leaves x and y in $f21/$f22. */
 typedef char *va_list;
 #define va_start(ap, last)     (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
 
@@ -17,8 +14,9 @@ extern void iosDlPopLayer(void);
 extern int kColor(int, float, float, float, float);
 extern void kPrintf(int, int, const char *, ...);
 
-void windowPrintf(char *w, const char *fmt, float x_, float y_, ...)
+void windowPrintf(char *w, const char *fmt_, float x, float y, ...)
 {
+    register const char *fmt asm("$17") = fmt_;
     char buf[0x100];
     va_list ap;
     float fade;
@@ -26,12 +24,8 @@ void windowPrintf(char *w, const char *fmt, float x_, float y_, ...)
     int *board;
     int saved;
     unsigned int *col;
-    float x, y;
 
-    x = x_;
-    __asm__("" : "=f"(y) : "0"(y_));
-
-    if (((int)((*(long *)(w + 0x1B8) << 30) >> 32) & 1) == 0)
+    if (((int)(*(long *)(w + 0x1B8) >> 2) & 1) == 0)
         fade = D_00139B68[D_00139BC0];
     else
         fade = 1.0f;
@@ -40,7 +34,7 @@ void windowPrintf(char *w, const char *fmt, float x_, float y_, ...)
     if (px > -16.0f && py > -16.0f && px < *(float *)(w + 0x26C) && py < *(float *)(w + 0x270)) {
         board = getFontBoard();
         saved = *board;
-        va_start(ap, y_);
+        va_start(ap, y);
         vsprintf(buf, fmt, ap);
         *board = 0;
         col = (unsigned int *)(w + 0x1F0);
@@ -57,4 +51,3 @@ void windowPrintf(char *w, const char *fmt, float x_, float y_, ...)
         iosDlPopLayer();
     }
 }
-#endif
