@@ -1,4 +1,4 @@
-/* 8 diffs, same length (152 words). Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). Remaining real diffs: store scheduling of the three small int/byte blocks (w+0x84 / w+0x30 clears, w+0x4B0 store placed after the first constructor_motion_ik_interest call) and f13/f14 load order for set_param_double_spring_interp_common. */
+/* 1 diff, same length (152 words). Player-state initialiser (HP/grip reset, weapon setup, parent-judge callbacks, double-spring interp, motion IK interest, ColCont init, release/control callbacks). See the Parked note below. */
 typedef int Vec4 __attribute__((mode(TI)));
 extern int dispCompleteAlertHard;
 extern int dispCompleteAlertNormal;
@@ -38,10 +38,11 @@ extern void func_0007BFD8(void);
 extern void T_00077088(void);
 
 #ifdef NONMATCHING
-/* Parked: 5 diffs, same size. The 0x4B0 clear goes through a Vec4/int union so it stays after the
+/* Parked: 1 diff, same size. The 0x4B0 clear goes through a Vec4/int union so it stays after the
    ZeroPoint copy, before the 0x4C0 call, like the Original (as a plain int store it moves above
-   the Vec4 loads). Remaining: playerEnableDeath = 1 is stored last of the three globals instead of
-   second (any source or extern order), and the 0x95 byte clear goes through $s0 instead of v. */
+   the Vec4 loads). Setting playerEnableDeath first and the two alerts in one chained assignment
+   gives the Original's global store order. Remaining: the 0x95 byte clear goes through $s0 instead
+   of v (w + 0x84); new_var in the index is the closest form found, a permuter run found nothing. */
 typedef union { Vec4 q; int i[4]; } QI;
 void func_00078168(char *w)
 {
@@ -81,9 +82,8 @@ void func_00078168(char *w)
   *((int *) (w + 0x180)) = 0;
   *((int *) (w + 0x138)) = 0;
   *((int *) (w + 0x134)) = 0;
-  dispCompleteAlertHard = 0;
   playerEnableDeath = 1;
-  dispCompleteAlertNormal = 0;
+  dispCompleteAlertHard = dispCompleteAlertNormal = 0;
   *((int *) (w + 0x68)) = 0;
   *((int *) (w + 0x6C)) = 0;
   initWeapon();
