@@ -1,13 +1,3 @@
-/* Parked attempt: 4 differing words, full length (105 words; 32 before).
-   Case 5's scan for the paired LO16 is a while (1) loop with the printf
-   branch inside it, as in the Original. The Original doesn't strength-reduce
-   it: it copies rels and saved into temporaries and recomputes j * 8 on each
-   pass. Here an empty asm keeps the two copies, and j * 8 is an inline-asm
-   sll; every plain-C form tried (shift, multiply, struct index, goto loop,
-   volatile load) gets strength-reduced to pointers. Remaining: the saved
-   copy and the hoisted constant 5 swap $a1/$a2. A 30-minute permuter run
-   found nothing better. */
-#ifdef NONMATCHING
 struct ElfRel {
     unsigned int offset;
     unsigned int info;
@@ -65,6 +55,7 @@ int ResolveRelocation(struct ElfInfo *info, struct RelocSection *section, int in
     unsigned int t;
     int lo;
     int j;
+    struct ElfRel *next;
 
     rels = section->rels;
     rel = &rels[index];
@@ -82,26 +73,21 @@ int ResolveRelocation(struct ElfInfo *info, struct RelocSection *section, int in
         *where = a + ((s >> 2) & 0x3FFFFFF);
         break;
     case 5:
-        {
-        char *r = (char *)rels;
-        char *sv = (char *)section->saved;
-        int off;
-        __asm__("" : "+r"(r), "+r"(sv));
         j = index + 1;
         while (1) {
-            __asm__("sll %0, %1, 3" : "=r"(off) : "r"(j));
-            t = *(unsigned char *)(r + off + 4);
-            j++;
-            if (t == 5)
+            next = &section->rels[j];
+            t = next->info & 0xFF;
+            if (t == 5) {
+                j++;
                 continue;
+            }
             if (t != 6) {
                 LoaderSysPrintf(D_00136120, index);
                 lo = 0;
                 break;
             }
-            lo = *(int *)(sv + off);
+            lo = section->saved[j].value;
             break;
-        }
         }
         *where = (a & 0xFFFF0000) | (((((int)(AddHi(s, a) + (short)lo) >> 15) + 1) >> 1) & 0xFFFF);
         break;
@@ -114,4 +100,3 @@ int ResolveRelocation(struct ElfInfo *info, struct RelocSection *section, int in
     }
     return 1;
 }
-#endif
