@@ -1,4 +1,4 @@
-/* Parked: 7 diffs (was 10). Pinning is_sandwich's r to $v1 fixes the result register. Remaining: the is_sandwich address setup order (a3/a0/a1 for t1, xa, xc) and the tail, where the Original keeps the compare constant 1 in v0 for the return (bnel, then beqz out with the epilogue ld in the delay slot). */
+/* Parked: 6 diffs (was 10). Pinning is_sandwich's r to $v1 fixes the result register, and pinning the "!= 1" constant to $v0 behind an empty asm that reads it puts it in $v0. Remaining: the is_sandwich address setup order (a3/a0/a1 for t1, xa, xc) and the tail, where the Original keeps the compare constant 1 in v0 for the return (bnel, then beqz out with the epilogue ld in the delay slot); ours reloads it. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct 
@@ -65,7 +65,10 @@ int GAMEUTIL_near_to_aim_pitch_dir(Vec4 *out, int *rot, Vec4 *cur, Vec4 *aim, in
     Vec4s xa = {aim->f[1], 0, aim->f[2], 0};
     Vec4s xb = {v.f[1], 0, v.f[2], 0};
     Vec4s xc = {out->f[1], 0, out->f[2], 0};
-    if (is_sandwich(&xa, &xc, &xb) != 1)
+    int s = is_sandwich(&xa, &xc, &xb);
+    register int one asm("$2") = 1;
+    __asm__("" : : "r"(one));
+    if (s != one)
       return 0;
   }
   if (out)
