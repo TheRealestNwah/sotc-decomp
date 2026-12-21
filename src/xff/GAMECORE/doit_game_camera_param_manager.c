@@ -3,11 +3,7 @@ extern void func_000EEA28(int *, int, int, int);
 /* Defined as (char *, char *, char *, int, int, float, float); the floats travel in $f12/$f13 either way, and this order matches the Original's argument setup. */
 extern void func_000EED00(int *, float, int *, float, int *, int, int);
 extern int func_000F2700(int *, int *);
-#ifdef NONMATCHING
 static void func_000F27A0(char *, char *, char *, char *, int, float);
-#else
-extern void func_000F27A0(char *, char *, char *, char *, int, float);
-#endif
 extern void func_000F2970(void *, int *, int);
 extern void func_000F29C0(void *);
 extern void func_000F2A40(int);
@@ -55,7 +51,7 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     func_000F2A40(a1);
 }
 
-#ifdef NONMATCHING /* 2 diffs: only the order of the two moves that copy the last two arguments into $t7/$t2 differs; a 400-iteration permuter run found nothing better */
+/* The list walk indexes list + i * 3 from an up-counting i; gcc reverses the loop and sets up its countdown after the hoisted constants, like the Original. */
 extern int *DldSysUndefSymbol;
 extern unsigned int *get_cutout_mode_manager_segment_camera_place_status(int *, void *);
 
@@ -85,10 +81,8 @@ static void func_000F27A0(char *m, char *cur, char *next, char *seg, int cam, fl
     *(float *)(m + 0xC) += dt;
     if (*(float *)(m + 0xC) >= 1.0f && cur != next) {
         unsigned int *l;
-        if (n <= 0) return;
-        l = list;
-        i = n;
-        do {
+        for (i = 0; i < n; i++) {
+            l = list + i * 3;
             if (cur == dldElem(l)) {
                 for (j = 0; j < 2; j++) {
                     e = l + 1 + j;
@@ -98,8 +92,6 @@ static void func_000F27A0(char *m, char *cur, char *next, char *seg, int cam, fl
                     }
                 }
             }
-            l += 3;
-        } while (--i != 0);
+        }
     }
 }
-#endif
