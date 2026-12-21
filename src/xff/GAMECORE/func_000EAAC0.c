@@ -1,12 +1,11 @@
-/* func_000EAAC0: Parked attempt, 3 diffs, same size (189 words). Alternate entry inside func_000EAA88.
+/* func_000EAAC0: alternate entry inside func_000EAA88.
    dyn is a TImode scalar (s128, not an array), so &dyn is rebuilt as addiu sp,0x50 at each call like the
    Original (an address-taken register-mode local isn't CSEd before the addressof pass). It is allocated
    after the arrays, so two more TImode locals kept in memory by an empty asm with "m" operands (it emits
    nothing) take the 0x20 bytes after it, which puts dyn at sp+0x50 (a plain s128 pad[2] array leaves it at
-   0x70: 4 diffs). src pinned to $17 fixes the s0/s1 swap with src + 0x230 (was 25). Remaining: the
-   argument moves before get_camera_position_float_by_hit_collision come out a3, t1, a2 instead of
-   t1, a2, a3. */
-#ifdef NONMATCHING
+   0x70: 4 diffs). src pinned to $17 fixes the s0/s1 swap with src + 0x230 (was 25). &dyn is pinned to $6 for the
+   get_camera_position_float_by_hit_collision call, which gives the Original's argument moves
+   (t1, a2, a3). */
 typedef int s128 __attribute__((mode(TI)));
 extern char *get_game_camera(void *);
 extern void func_000ED440(char *, int);
@@ -80,8 +79,10 @@ static void func_000EAAC0(char *self, char *src_, void *arg)
         pe = self + 0xE0;
         if (func_000ED530(hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
             ConvertFromCollisionPointToDynamics(&dyn, hit);
-            get_camera_position_float_by_hit_collision(pe, pb, &dyn, self + 0x1814, arg, ps, 0,
+            { register s128 *d2 asm("$6") = &dyn;
+            get_camera_position_float_by_hit_collision(pe, pb, d2, self + 0x1814, arg, ps, 0,
                                                        *(float *)(src + 0xBC), *(float *)(src + 0xC0));
+            }
             *(int *)(src + 0x260) = mode;
         } else {
             int r = check_camera_position_float_by_collision(pe, 0, self + 0x1814, pa, arg, ps, 0,
@@ -110,4 +111,3 @@ static void func_000EAAC0(char *self, char *src_, void *arg)
     __asm__("" : : "m"(padA), "m"(padB));
 }
 
-#endif
