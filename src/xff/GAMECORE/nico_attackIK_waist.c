@@ -1,19 +1,14 @@
-/* nico_attackIK_waist: Parked, 21 differing words (same size, 567 words; 34 before the dot-product asm moved its result through $2 itself, qmfc2 + mtc1 into an "=f" output), -O2 -G0, with or
-   without -fno-strict-aliasing (34 both). Three of the 34 are relocated addends (RO_00181718,
-   B_001A5B30) that try_compilers compares raw; the splice step should place them.
+/* nico_attackIK_waist: Matched (567 words), -O2 -G0.
    Key shapes: cc is a reload spill at sp+0x130 and the two slerp sign tests go through
    reload-time slots 0x134/0x138 (GNU cast-to-union of a float dot4 result held in $f0);
    m = cc + 0x1C0 is computed before the second GetCharacterClass call (gives the separate
    addiu/lw 0); b1/b2 are bitfields read b1 then b2; quatRotate's asm has no clobber so CSE
    flushes and &cpos is rebuilt in s0 like the Original; &w->q is never held in a variable;
    the flag-path slerp copies its source inside the inline (path 2 copies Identity outside).
-   Remaining: flag path slerp register numbering (Original lq into v1 and a3 = copy of s5 for
-   out; ours v0/v1), and the decay path's float registers (Original rate in f1/time in f2,
-   clamp result stored then copied to f1 for t; ours swaps f1/f2 and reloads w->rate) plus
-   v0/v1/a1/a2 numbering in its slerp. Variants that fix the clamp (rt = w->rate before the
-   time test, or rt read after the compare) cut the aligned diffs to 28 but drop the nop
-   before the final setIdentity block, shifting the tail. */
-#ifdef NONMATCHING
+   Decay path: w->time is pinned to $f2 (rate stays in $f1); the clamp is an if on a local r,
+   stored, then copied into t while an asm keeps r live, so the store stays ahead of the
+   zero rematerialised into r's register (mov.s f1,f0 then mtc1 zero,f0); its slerp
+   (slerpQd) takes out, a, b, src in that order, which gives the a2 copy before a1. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -301,6 +296,16 @@ static inline void slerpQ(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
     lerp4(out, a, b, t);
     normalize4(out);
 }
+static inline void slerpQd(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *src, float t)
+{
+    float d;
+    b->q = src->q;
+    d = dot4(a, b);
+    if (((union { float f; int i; })d).i < 0)
+        scale4(b, -1.0f);
+    lerp4(out, a, b, t);
+    normalize4(out);
+}
 
 #define q0 (*q0_)
 #define dir (*dir_)
@@ -402,21 +407,30 @@ void nico_attackIK_waist(WaistIK *ik)
         w->time = prm->time;
     }
     if (w->rate > 0.0f) {
-        if (w->time > 0.0f)
-            w->rate -= *(float *)(gcGlobalVar + 0x190) / w->time;
+        register float tm asm("$f2") = w->time;
+        if (tm > 0.0f)
+            w->rate -= *(float *)(gcGlobalVar + 0x190) / tm;
         else
             w->rate = 0.0f;
-        { float r = w->rate; w->rate = (r >= 0.0f) ? r : 0.0f; }
-        if (w->rate > 0.0f) {
-            tmp.q = IdentityQuaternion.q;
-            slerpQ(&tmp, &w->q, &w->q, &tmp, w->rate);
-            quatMul(&ik->q[ik->idx], &w->q, &ik->q[ik->idx]);
-            normalize4(&ik->q[ik->idx]);
-            w->on = 0;
-            return;
+        {
+            float r = w->rate;
+            float t;
+
+            if (!(r >= 0.0f))
+                r = 0.0f;
+            w->rate = r;
+            t = r;
+            __asm__("" : : "f"(r));
+            if (t > 0.0f) {
+                tmp.q = IdentityQuaternion.q;
+                slerpQd(&w->q, &w->q, &tmp, &tmp, t);
+                quatMul(&ik->q[ik->idx], &w->q, &ik->q[ik->idx]);
+                normalize4(&ik->q[ik->idx]);
+                w->on = 0;
+                return;
+            }
         }
     }
     setIdentity(&w->q);
     w->on = 0;
 }
-#endif
