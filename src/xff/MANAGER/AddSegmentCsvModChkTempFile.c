@@ -1,12 +1,13 @@
-/* Parked: 10 of 209 words differ, with -fno-strict-aliasing (set for this
- * file in config/ee_cflags.json); same length and frame. Writes one CSV
+/* Parked: 3 of 209 words differ (was 10), with -fno-strict-aliasing (set for
+ * this file in config/ee_cflags.json); same length and frame. Writes one CSV
  * segment of the mod-check temp file: a SEGMENT line, then per record a
  * VALUE line built in two passes (measure, then format into a buffer). The
- * empty-string copy e[] is declared in the pass loop so gcc hoists its
- * init to the loop preheader, which needs the explicit count > 0 test.
- * Remaining: that test is emitted twice (the Original has one guard with
- * data in its delay slot), the seg reload order after iosMallocAlign, and
- * the register for RO_001416D0 in the second write. */
+ * record pointer is seg->data + j * stride (strength-reduced, which gives
+ * the Original's single loop guard with the data load in its delay slot),
+ * and the file write is the inline fwr. The empty-string copy e[] is
+ * declared in the pass loop so gcc hoists its init to the loop preheader.
+ * Remaining: the seg reload after the first iosMallocAlign uses $v0 after
+ * the buf copy in the Original; ours loads it into $v1 before the copy. */
 #ifdef NONMATCHING
 typedef struct DsysFile {
     int descriptor;
@@ -37,11 +38,22 @@ extern char *strcpy(char *, const char *);
 extern unsigned int strlen(const char *);
 extern char RO_001416D0[];
 
+static inline int fwr(DsysFile *f, char *buf)
+{
+    int ret = -1;
+    int wlen = strlen(buf);
+    if (f->type == 0)
+        ret = LoaderSysFWrite(f->descriptor, buf, wlen);
+    else
+        iosJumpRecoverPoint(RO_001416D0);
+    return ret;
+}
 int AddSegmentCsvModChkTempFile(DsysFile *f, int stride, CsvSegment *seg, int n, CsvMember *m)
 {
     char tmp[0x40];
     char *buf;
     char *data;
+    char *base;
     int len;
     int pass;
     int i;
@@ -51,12 +63,7 @@ int AddSegmentCsvModChkTempFile(DsysFile *f, int stride, CsvSegment *seg, int n,
 
     buf = iosMallocAlign(rootPtn, 0x80, 0x10);
     iosSPrintf(buf, "SEGMENT:%s\n", seg->name);
-    ret = -1;
-    wlen = strlen(buf);
-    if (f->type == 0)
-        ret = LoaderSysFWrite(f->descriptor, buf, wlen);
-    else
-        iosJumpRecoverPoint(RO_001416D0);
+    ret = fwr(f, buf);
     ret = ret >= 0;
     if (buf != 0) {
         iosFree(buf);
@@ -64,9 +71,9 @@ int AddSegmentCsvModChkTempFile(DsysFile *f, int stride, CsvSegment *seg, int n,
     }
     if (!ret)
         return 0;
-    data = seg->data;
-    if (0 < seg->count) {
-    for (j = 0; j < seg->count; j++) {
+    {
+    for (j = 0, base = seg->data; j < seg->count; j++) {
+        data = base + j * stride;
         len = 0;
         for (pass = 0; pass < 2; pass++) {
             char e[] = "";
@@ -97,12 +104,7 @@ int AddSegmentCsvModChkTempFile(DsysFile *f, int stride, CsvSegment *seg, int n,
                     strcat(buf, tmp);
             }
             if (pass == 1) {
-                ret = -1;
-                wlen = strlen(buf);
-                if (f->type == 0)
-                    ret = LoaderSysFWrite(f->descriptor, buf, wlen);
-                else
-                    iosJumpRecoverPoint(RO_001416D0);
+                ret = fwr(f, buf);
                 ret = ret >= 0;
                 if (buf != 0) {
                     iosFree(buf);
@@ -112,7 +114,6 @@ int AddSegmentCsvModChkTempFile(DsysFile *f, int stride, CsvSegment *seg, int n,
                     return 0;
             }
         }
-        data += stride;
     }
     }
     if (buf != 0)
