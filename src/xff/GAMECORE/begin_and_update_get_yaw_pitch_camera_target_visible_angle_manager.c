@@ -1,13 +1,11 @@
-#ifdef NONMATCHING
-/* Parked at 2 of 138 words with -fno-strict-aliasing. The Original computes
-   prev before next. Reversing the statements also swaps their registers.
-   Taking &out1 keeps the spill at sp+0x54. Pinning cur lets idx reuse s1. */
 extern int GAMEUTIL_is_between_yaw_and_yaw(float, float, float);
 extern float GAMEUTIL_get_difference_yaw_and_yaw(float, float);
 extern void func_000DBC18(int *, float **, char *);
 extern int func_000DBC88(int, float **, char *, char *);
 extern int func_000DBD88(float, float, float *, char *, char *);
 
+/* Pick the visible angle nearest the reference yaw, wrapping the
+   sorted list at both ends. Cache the selected yaw and pitch. */
 int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *out1, float *out2, float yaw, float pitch, char *a, char *b)
 {
     float *list[20];
@@ -18,9 +16,9 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
     register int cur asm("$17");
     int idx;
     int next;
-    int r;
 
     n = 0;
+    /* Taking the address keeps out1 in the original stack slot. */
     po = &out1;
     ref = *(float *)(b + 0xA94);
     **po = yaw;
@@ -30,10 +28,17 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
     if (cur >= 0) {
         idx = cur;
         if (n != 1) {
-            next = idx + 1;
+            /* Keep the unwrapped right neighbor separate so the compiler
+               computes prev first without swapping the two registers. */
+            register int right asm("$18");
+
             prev = idx - 1;
-            if (prev < 0) prev = n - 1;
-            if (!(next < n)) next = 0;
+            right = idx + 1;
+            next = right;
+            if (prev < 0)
+                prev = n - 1;
+            if (!(next < n))
+                next = 0;
             if (prev == next) {
                 idx = GAMEUTIL_is_between_yaw_and_yaw(ref, list[idx][1], list[next][1]) != 1 ? next : idx;
             } else {
@@ -71,4 +76,3 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
     }
     return 0;
 }
-#endif
