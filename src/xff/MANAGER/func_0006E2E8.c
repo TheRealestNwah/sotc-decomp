@@ -1,4 +1,7 @@
 #ifdef NONMATCHING
+/* Parked: 5 diffs (was 8). Reading obj+0x18 into a local before the w.f stores puts its load first, as in the Original.
+ * Remaining: &w.off is set up before &w.v around the second rotation (0xF8), poff is a copy of it instead of a fresh
+ * addiu (0x178), and the obj+0x18/0x1C stores into w.f come out in the opposite order (0x458). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { float x, y, z, w; } F4 __attribute__((aligned(8)));
@@ -228,13 +231,15 @@ static void func_0006E2E8(Vec4 *out, Vec4 *quat, Vec4 *pos, Vec4 *base, Vec4 *of
     }
     if (*rate < 1.0f) {
         float r = *rate + step;
+        float x;
 
         if (r <= 1.0f)
             *rate = r;
         else
             *rate = 1.0f;
+        x = *(float *)(obj + 0x18);
         w.f.y = *(float *)(obj + 0x1C);
-        w.f.x = *(float *)(obj + 0x18);
+        w.f.x = x;
         w.f.z = *(float *)(obj + 0x20);
         w.f.w = *(float *)(obj + 0x24);
         w.e = w.f;
