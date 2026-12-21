@@ -1,14 +1,5 @@
-/* Parked attempt: 39 diffs (same size, 375 words).
- * Builds the rotation that turns base so that its Z axis looks from pos at
- * where the ray along dir from origin meets the sphere around pos through
- * target, then (when up and roll targets are given) rolls it about that
- * axis.
- * The matrix helpers' identity-row stores have no "memory" clobber, so gcc
- * recomputes the stack addresses like the Original (255 -> 39).
- * Remaining: the temporaries for several stack addresses land in a0/v0/v1
- * in a different order, and the m address is set before the base
- * conjugate instead of after it. */
-#ifdef NONMATCHING
+/* Aim the base Z axis at the ray's intersection with the target sphere.
+ * When both up and roll are supplied, correct the roll about that axis. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int s128 __attribute__((mode(TI)));
 
@@ -145,13 +136,6 @@ static inline void zeroRow(float *v)
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v));
 }
 
-static inline void invQuatMatrix(Vec4 *m, float *q, float *tmp)
-{
-    conj(tmp, q);
-    quatMatrix(m[0], tmp);
-    zeroRow(m[3]);
-}
-
 static inline void applyM(float *out, Vec4 *m, float *v)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
@@ -234,14 +218,37 @@ void GetTargetLookAtQuaternionOnBase(float *out, float *target, float *base, flo
     b = dot(nd, origin) * s;
     b += fsqrt(b * b - lengthSq(origin) + dist);
     b *= s;
-    scaleXYZ(off, dir, b);
-    addXYZ(hit, origin, off);
-    scaleXYZ(look, hit, rinv);
-    invQuatMatrix(m, base, inv);
+    /* Keep each VU operand in its register only until its last use. */
+    {
+        register float *offset asm("$3") = off;
+        __asm__("" : "+r"(offset));
+        scaleXYZ(offset, dir, b);
+        addXYZ(hit, origin, offset);
+    }
+    {
+        register float *direction asm("$4") = look;
+        __asm__("" : "+r"(direction));
+        scaleXYZ(direction, hit, rinv);
+    }
+    {
+        register float *inverse asm("$3") = inv;
+        __asm__("" : "+r"(inverse));
+        conj(inverse, base);
+        {
+            register float *matrix asm("$4") = m[0];
+            __asm__("" : "+r"(matrix));
+            quatMatrix(matrix, inverse);
+        }
+        {
+            register float *row asm("$2") = m[3];
+            __asm__("" : "+r"(row));
+            zeroRow(row);
+        }
+    }
     scaleXYZ(from, d, rinv);
     applyM(from, m, from);
     GetDifferencialQuaternionWithNoRegularize(out, from, look, YUnitVector);
-    
+
     if ((upGlobal != 0 || upLocal != 0) && (rollLocal != 0 || rollGlobal != 0)) {
         if (upLocal != 0)
             applyM(up, m, upLocal);
@@ -251,18 +258,37 @@ void GetTargetLookAtQuaternionOnBase(float *out, float *target, float *base, flo
         zeroRow(m2[3]);
         applyM(up, m2, up);
         if (rollGlobal != 0) {
-            invQuatMatrix(m3, base, inv2);
+            conj(inv2, base);
+            quatMatrix(m3[0], inv2);
+            {
+                register float *row asm("$2") = m3[3];
+                __asm__("" : "+r"(row));
+                zeroRow(row);
+            }
             applyM(roll, m3, rollGlobal);
         } else {
             *(s128 *)roll = *(s128 *)rollLocal;
         }
         GetQuaternionByAxisDirZY(zq, from, roll);
-        invQuatMatrix(m4, zq, zinv);
-        applyM(dirv, m4, up);
-        dirv[2] = 0.0f;
-        normalizeXYZ(dirv);
+        conj(zinv, zq);
+        {
+            register float *matrix asm("$4") = m4[0];
+            __asm__("" : "+r"(matrix));
+            quatMatrix(matrix, zinv);
+        }
+        {
+            register float *row asm("$3") = m4[3];
+            __asm__("" : "+r"(row));
+            zeroRow(row);
+        }
+        {
+            register float *direction asm("$2") = dirv;
+            __asm__("" : "+r"(direction));
+            applyM(direction, m4, up);
+            dirv[2] = 0.0f;
+            normalizeXYZ(direction);
+        }
         SetQuaternionByAxisRotateV(r, -(int)(iosGetATan2fExact(dirv[0], dirv[1]) * 32768.0f / 3.1415926f), from);
         quatMul(out, r, out);
     }
 }
-#endif
