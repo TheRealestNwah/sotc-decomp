@@ -1,9 +1,10 @@
-/* player_HellDangerDetect: Parked attempt, 19 diffs, same size. Pinning the kind==2 quaternion pointer q to $17 (the Original's s1) took it from 21; pinning a to $2 to 19.
- * Remaining: the kind==2 block keeps &dir (sp+0x50) in s2 where the Original
- * rematerializes it after SetQuaternionByAxisRotateVWithNoRegularize, and
- * col / the -1 loop constant / &normal sit in swapped callee-saved registers.
+/* player_HellDangerDetect: chr is pinned to $19 (the Original's s3). In the
+ * kind==2 block the Original rebuilds &dir (sp+0x50) after
+ * SetQuaternionByAxisRotateVWithNoRegularize instead of keeping it in a saved
+ * register, so the call's copy of the address goes through an empty asm that
+ * makes it opaque (and reads the pinned axis pointer, which fixes the order of
+ * the two argument setups).
  */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -26,7 +27,7 @@ extern void GetPlaneFittingPoint(void *, void *, void *);
 extern int ClipCollisionFinder(void *, void *, void *, void *);
 extern void CopyGeometryPointer(void *, void *);
 
-static Vec4 D_0017AE90 = {{0}};
+static Vec4 D_0017AE90 = {f: {0.0f, 0.0f, 0.0f, 1.0f}};
 
 static inline void transformPoint(void *out, void *q, void *t, void *v)
 {
@@ -190,13 +191,13 @@ void player_HellDangerDetect(int obj, char *work)
     Vec4 tmp;
     Vec4 cp;
     char clip[0x50];
-    char *chr;
+    register char *chr asm("$19");
     int *col;
     int m;
     int kind;
     float d;
-    register void *q asm("$17");
-    register short a asm("$2");
+    void *q;
+    short a;
     Vec4 *r;
     float f;
     Vec4 *off;
@@ -219,16 +220,13 @@ void player_HellDangerDetect(int obj, char *work)
     if (kind == 0)
         return;
     /* Permuter find: the redundant branch shifts register allocation. */
-    if (chr)
-        vscale(&neg, &normal, -1.0f);
-    else
-        vscale(&neg, &normal, -1.0f);
+    vscale(&neg, &normal, -1.0f);
     if (kind == 2) {
         d = GetTurnYAngleFromGlobalDir(*(void **)(chr + 0x13C), &neg);
         r = &rq;
         a = (int)(d * 32768.0f / 180.0f);
         q = *(void **)(chr + 0x13C);
-        SetQuaternionByAxisRotateVWithNoRegularize(&dir, -a, &YUnitVector);
+        { register void *yv asm("$6") = &YUnitVector; void *pd = &dir; __asm__("" : "+r"(pd) : "r"(yv)); SetQuaternionByAxisRotateVWithNoRegularize(pd, -a, yv); }
         quatMul(r, q, &dir);
         SetLayoutClassRootQuaternion(chr, r);
         GetPlaneFittingPoint(&hit, &normal, *(void **)(chr + 0x134));
@@ -253,4 +251,3 @@ void player_HellDangerDetect(int obj, char *work)
         CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRPlayerHellDanger + 4));
     }
 }
-#endif
