@@ -1,5 +1,6 @@
-#ifdef NONMATCHING
-/* Parked: 3 words differ. Laying the direct-resource call inline and using a fresh i = idx + 1 fixes the block order and registers (was 15); the original still uses bc1t with a duplicated mov.s f13 in the bc1f delay slot where gcc picks bc1tl. */
+/* The idx < 0 path calls the direct-resource reader with the incoming rate and
+   delta; the other paths use opaque copies pinned to $f3/$f2, so the two
+   direct calls share only the jal, as in the Original. */
 extern int DldSysUndefSymbol;
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
@@ -30,19 +31,21 @@ static void func_0008BE00(unsigned char *obj, float rate, float delta)
     int *list = *(int **)(w + 0x328);
     char *res = *(char **)(w + 0x334);
     int cnt;
+    register float r asm("$f3") = rate;
+    register float d asm("$f2") = delta;
 
-    if (idx < 0)
-        goto direct;
-    {
+    __asm__("" : "+f"(r), "+f"(d));
+    if (idx < 0) {
+        GetAnimationClassCurrentInfoDirectResource(anim, res, rate, delta);
+    } else {
         float f = -1.0f;
         int i = idx + 1;
         if (i < list[2])
             f = ((float *)list[3])[i];
         if (f < 0.0f || (float)(*(short *)(res + 4) - 1) <= f) {
-        direct:
-            GetAnimationClassCurrentInfoDirectResource(anim, res, rate, delta);
+            GetAnimationClassCurrentInfoDirectResource(anim, res, r, d);
         } else {
-            GetAnimationClassCurrentInfoWithOutsideLimit(anim, (int)f, rate, delta);
+            GetAnimationClassCurrentInfoWithOutsideLimit(anim, (int)f, r, d);
         }
     }
     if (*(int *)(anim + 0x20) != 0)
@@ -53,4 +56,3 @@ static void func_0008BE00(unsigned char *obj, float rate, float delta)
     if (cnt != -1)
         *(int *)(w + 0x340) = cnt + 1;
 }
-#endif
