@@ -91,10 +91,8 @@ static inline void limitLen(Vec4 *out, Vec4 *base, float len, float lim)
     }
 }
 
-/* Parked at 2 diffs: listing out twice in scaleAdd's asm puts &tmp in a3 and &d in t1
- * like the Original (8 before); only the order of their two setup moves before the loop
- * differs. Other duplicate operands give 8-27, sweep 2. */
-#ifdef NONMATCHING
+/* out is listed twice in scaleAdd's asm, and tp is taken before subRsqrt: together they put
+ * &tmp in a3 and &d in t1 and set them up in the Original's order. */
 static void func_000BC1B8(Cloth *cloth, void *work)
 {
     ClothHeader *h = cloth->header;
@@ -111,9 +109,10 @@ static void func_000BC1B8(Cloth *cloth, void *work)
             Vec4 tmp;
             Vec4 d;
             Vec4 *next = p + 1;
+            Vec4 *tp = &tmp;
             float r = subRsqrt(&d, next, p);
             if (r < lim) {
-                scaleAdd(&tmp, p, &d, len * r);
+                scaleAdd(tp, p, &d, len * r);
             } else {
                 tmp.q = next->q;
             }
@@ -137,13 +136,10 @@ static void func_000BC1B8(Cloth *cloth, void *work)
         s++;
     }
 }
-#endif
 
-/* Parked at 2 diffs: in case 1, one q variable serves as the loops' first
- * argument and as the s->pts reload, which keeps those loads in $a0 like the
- * Original; m pinned to $a0 fixes case 0's rotation (10 before). Left: the
- * lwc1 of the point's z and m's decrement are scheduled the other way round. */
-#ifdef NONMATCHING
+/* In case 1, one q variable serves as the loops' first argument and as the s->pts reload,
+ * which keeps those loads in $a0; m pinned to $a0 fixes case 0's rotation, and case 0's
+ * locals are declared len, s, lim, m, n for the Original's load order. */
 extern void GetGeometryPointerPosition(Vec4 *, ClothGeo *);
 extern void clothmath_doubleTensionMove(Vec4 *p, Vec4 *q, Vec4 *anchor, float maxSq, float k, float lim);
 
@@ -154,11 +150,11 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
     switch (h->type) {
     case 0:
     default: {
-        int n = h->count;
         float len = h->param[1];
+        ClothStrand *s = cloth->strands;
         float lim = h->param[2];
         register int m asm("$4") = h->n - 1;
-        ClothStrand *s = cloth->strands;
+        int n = h->count;
 
         while (n--) {
             Vec4 *p = s->pts;
@@ -213,4 +209,3 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
     }
     }
 }
-#endif
