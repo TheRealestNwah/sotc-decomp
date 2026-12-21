@@ -1,12 +1,3 @@
-/* Parked attempt: 5 words differ (7 with the current tools before this). The
-   thread id comes back in a variable pinned to $2 and goes through the
-   "la $gp, _gp" asm as a "+r" operand, so its copy to s0 lands in the delay
-   slot of LoaderSysExecuteRecoveryFirstProcess like the Original. Remaining:
-   the loop counter clear (s1 = 0) is scheduled before that call instead of
-   into ChangeThreadPriority's slot. Setting i before or after
-   ChangeThreadPriority, a do/while loop, or i in the priority argument don't
-   move it; an asm on i gives 79. The volatile "la" form gives 17. */
-#ifdef NONMATCHING
 struct RecoverReg { int lo; int hi; };
 extern int GetThreadId(void);
 extern void LoaderSysExecuteRecoveryFirstProcess(void);
@@ -27,6 +18,7 @@ extern char D_00136850[];
 extern char D_00136880[];
 extern char D_00139FF0[];
 
+extern char _gp;
 register char *gp asm("$28");
 
 void func_001021E0(unsigned int stat, unsigned int cause, unsigned int epc, unsigned int bva, unsigned int bpa, unsigned int *regs)
@@ -35,11 +27,8 @@ void func_001021E0(unsigned int stat, unsigned int cause, unsigned int epc, unsi
     int id;
     int i;
 
-    {
-        register int r asm("$2") = GetThreadId();
-        __asm__("la %0, _gp" : "=r"(gp), "+r"(r));
-        id = r;
-    }
+    id = GetThreadId();
+    gp = (char *)&_gp;
     LoaderSysExecuteRecoveryFirstProcess();
     ChangeThreadPriority(id, 0x7F);
     EIntr();
@@ -58,4 +47,3 @@ void func_001021E0(unsigned int stat, unsigned int cause, unsigned int epc, unsi
     func_00101EC0(code, cause, epc, bva, bpa, (int *)D_00131D80, 0);
     LoaderSysJumpRecoverPointNoStateSetting(D_00136880);
 }
-#endif
