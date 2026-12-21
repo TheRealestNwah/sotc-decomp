@@ -75,36 +75,33 @@ static inline void quatRotateVector(float *out, float *quat, float *vec)
 
 static inline void vmul3(float *d, float *a, float *b)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "lqc2 vf6, 0x0(%2)
-"
-                         "vmul.xyz vf5, vf5, vf6
-"
-                         "sqc2 vf5, 0x0(%0)
-"
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vmul.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
 static inline void vadd3(float *d, float *a, float *b)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "lqc2 vf6, 0x0(%2)
-"
-                         "vadd.xyz vf5, vf5, vf6
-"
-                         "sqc2 vf5, 0x0(%0)
-"
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vadd.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* Parked: 2 diffs. Sets the root rotation (heading/pitch/bank) of every node in a chain relative to q, then offsets pos by the scaled XYZ rotated through q. r1..r3 are TImode scalars (s128), so each SetQuaternionByAxisRotateVWithNoRegularize call rebuilds addiu a0,sp,0x20/0x30/0x40 like the Original (was 25 with Vec4 arrays). The tail writes r1 directly in the order w, x, z, y, which gives y and z the Original's f25/f24, and vmul3 takes its source through src = &r1 set mid-tail (permuter find), which gives &r1 and &c the Original's s2/s1 (16 -> 2). Remaining: the w store goes through src's register (sw zero,0xC(s2)) ahead of the y store; the Original stores y first and w sp-relative. All 120 orders of the four stores and the src assignment give 2 or more; int store, barriers and do/while(0) are worse. */
-void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, float x, float y, float z, float h, float p, float b)
+/* Rotate each node relative to q, then apply the scaled, rotated offset.
+   The scalar quaternion temporaries keep the calls' stack addresses separate.
+   Pin y across the loop and take both pointers before writing the offset
+   so all four stores stay stack-relative. */
+void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, float x, float y0, float z, float h, float p, float b)
 {
+    register float y asm("$f25") = y0;
     Vec4 neg, c;
     s128 r1, r2, r3;
     s128 *src;
+    float *out;
     char *nodes = *(char **)(obj + 8);
     int idx = 0;
 
@@ -135,13 +132,13 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
         qmul(cur, cur, c);
         qnorm(cur);
     } while ((idx = *(int *)(nodes + idx * 64 + 0x34)) >= 0);
-    ((float *)&r1)[3] = 0.0f;
-    ((float *)&r1)[0] = -x;
+    out = (float *)&r1;
     src = &r1;
-    ((float *)&r1)[2] = -z;
-    ((float *)&r1)[1] = y;
-    vmul3((float *)&r1, (float *)src, scale);
+    out[3] = 0.0f;
+    out[0] = -x;
+    out[2] = -z;
+    out[1] = y;
+    vmul3(out, (float *)src, scale);
     quatRotateVector((float *)&r2, q, (float *)&r1);
     vadd3(pos, pos, (float *)&r2);
 }
-#endif
