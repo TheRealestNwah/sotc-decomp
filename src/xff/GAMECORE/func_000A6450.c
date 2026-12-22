@@ -1,15 +1,65 @@
-/* func_000A6450: Parked attempt, 304 diffs, same size. Built with -fno-strict-aliasing, which gives the Original frame (0x110). Remaining: register allocation (s7 used where the Original saves f24) and scheduling. */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
+typedef struct {
+    float x;
+    float y;
+} Pair;
+typedef struct {
+    float x;
+    float y;
+} PV __attribute__((aligned(16)));
+typedef struct {
+    char pad000[0xF4];
+    float f0F4;
+    float f0F8;
+} Def;
+typedef struct {
+    char pad000[0x134];
+    Vec4 *pos;
+    char pad138[4];
+    int rot;
+} Layout;
+typedef struct {
+    char pad000[0x20];
+    Def *def;
+    char pad024[0x274 - 0x24];
+    int state;
+    char pad278[0x890 - 0x278];
+    Pair angle;
+    char pad898[0x10];
+    Pair vel;
+    Pair target;
+    Pair timer;
+    Pair limit;
+    int moving[2];
+    float roll;
+    char pad8D4[0x8E0 - 0x8D4];
+    Vec4 ofs;
+    Pair speed;
+    Pair spring;
+    Pair accel;
+} Work;
+typedef struct {
+    char pad00[0x40];
+    Vec4 pos;
+} Geo;
+typedef struct {
+    char pad000[0x190];
+    float dt;
+    char pad194[0x230 - 0x194];
+    char collision[0x10];
+} GlobalVar;
 
-extern char gcGlobalVar[];
+extern GlobalVar gcGlobalVar;
 extern void *isysGetThisSubThread(void);
-extern char *GetLayoutClass(void *);
+extern Layout *GetLayoutClass(void *);
 extern float iosGetRandom(void);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int (*)(), int, int, int (*)(), int);
-extern char *GetGeometryPointerCollisionDB(void *);
-extern float *GetCollisionDBPlane(void *);
+extern void *GetGeometryPointerCollisionDB(void *);
+extern Vec4 *GetCollisionDBPlane(void *);
 extern int AI_JudgeNotCharaObjFunc();
 extern int AI_JudgeColAttrFunc();
 extern void AI_UpdateVelocity(float *, float, float);
@@ -18,10 +68,7 @@ extern float AI_GetInterRatio(float, float, float, float, float);
 extern float AI_GetInterRatioOutCut(float, float, float, float, float);
 extern void AI_GetYRotQuaternion(Vec4 *, int);
 
-#define I(o) (*(int *)(w + (o)))
-#define F(o) (*(float *)(w + (o)))
-
-static inline void addXYZ(Vec4 *out, void *a, void *b)
+static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -30,11 +77,13 @@ static inline void addXYZ(Vec4 *out, void *a, void *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-static inline void quatRotateVector(void *out0, Vec4 *quat0, Vec4 *vec0)
+static inline void clearQuat(Vec4 *q)
 {
-    register Vec4 *vec __asm__("$17") = vec0;
-    register void *out __asm__("$2") = out0;
-    register Vec4 *quat __asm__("$16") = quat0;
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(q) : "memory");
+}
+
+static inline void quatRotate(Vec4 *out, Vec4 *q, Vec4 *v)
+{
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -64,112 +113,137 @@ static inline void quatRotateVector(void *out0, Vec4 *quat0, Vec4 *vec0)
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(vec), "r"(quat), "r"(out) : "memory");
+                         : : "r"(v), "r"(q));
+    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-static void func_000A6450(char *w)
+static inline float absf(float x)
 {
-    register char * lc asm("$19");
+    if (x < 0.0f)
+        x = -x;
+    return x;
+}
+
+static inline float randomSpeed(void)
+{
+    float r = iosGetRandom() + 2.0f;
+
+    return iosGetRandom() - 0.5f < 0.0f ? -r : r;
+}
+
+static inline void copyPair(Pair *out, Pair *in)
+{
+    out->x = in->x;
+    out->y = in->y;
+}
+
+static inline int findGround(Vec4 *hit, Vec4 *pos, Work *w)
+{
+    Vec4 from;
+    Vec4 to;
+    Geo res;
+
+    to.q = from.q = pos->q;
+    to.f[1] -= w->def->f0F8;
+    if (ClipCollisionDirectCallBack(&res, &from, &to, gcGlobalVar.collision, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0) {
+        Vec4 *plane = GetCollisionDBPlane(GetGeometryPointerCollisionDB(&res));
+        register float y __asm__("$f1") = plane->f[1];
+
+        if (y > 0.70710665f) {
+            hit->q = res.pos.q;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Swings a hovering actor around its path: in state 11 it picks new side and height speeds at random and
+ * rises when the ground is close, then a spring pulls it back, and the roll follows its movement. */
+static void func_000A6450(Work *w)
+{
     Vec4 hit;
     Vec4 pos;
-    float r, d, s, t;
+    Layout *lc = GetLayoutClass(isysGetThisSubThread());
 
-    lc = GetLayoutClass(isysGetThisSubThread());
-    if (I(0x274) == 11) {
-        if (F(0x8B8) > F(0x8C0)) {
-            if (I(0x8C8) != 0) {
-                r = iosGetRandom() + 2.0f;
-                F(0x8B0) = iosGetRandom() - 0.5f < 0.0f ? -r : r;
-            } else {
-                F(0x8B0) = 0.0f;
-            }
-            F(0x8B8) = 0.0f;
-            F(0x8C0) = iosGetRandom() * 0.5f + 1.0f;
-            I(0x8C8) = I(0x8C8) == 0;
+    if (w->state == 11) {
+        if (w->timer.x > w->limit.x) {
+            if (w->moving[0] != 0)
+                w->target.x = randomSpeed();
+            else
+                w->target.x = 0.0f;
+            w->timer.x = 0.0f;
+            w->limit.x = iosGetRandom() * 0.5f + 1.0f;
+            w->moving[0] = w->moving[0] == 0;
         }
-        {
-            int ok;
-            Vec4 a, b;
-            char res[0x50] __attribute__((aligned(16)));
-
-            addXYZ(&pos, *(void **)(lc + 0x134), w + 0x8E0);
-            b.q = a.q = pos.q;
-            b.f[1] -= *(float *)(*(char **)(w + 0x20) + 0xF8);
-            ok = 0;
-            if (ClipCollisionDirectCallBack(res, &a, &b, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)) {
-                if (GetCollisionDBPlane(GetGeometryPointerCollisionDB(res))[1] > 0.70710665f) {
-                    ok = 1;
-                    hit.q = *(s128 *)(res + 0x40);
-                } else {
-                    ok = 0;
-                }
-            }
-            if (ok && pos.f[1] - hit.f[1] < *(float *)(*(char **)(w + 0x20) + 0xF4)) {
-                F(0x8B4) = 2.0f;
-            } else if (F(0x8BC) > F(0x8C4)) {
-                if (I(0x8CC) != 0) {
-                    r = iosGetRandom() + 2.0f;
-                    F(0x8B4) = iosGetRandom() - 0.5f < 0.0f ? -r : r;
-                } else {
-                    F(0x8B4) = 0.0f;
-                }
-                F(0x8BC) = 0.0f;
-                F(0x8C4) = iosGetRandom() * 1.5f;
-                I(0x8CC) = I(0x8CC) == 0;
-            }
+        addXYZ(&pos, lc->pos, &w->ofs);
+        if (findGround(&hit, &pos, w) && pos.f[1] - hit.f[1] < w->def->f0F4) {
+            w->target.y = 2.0f;
+        } else if (w->timer.y > w->limit.y) {
+            if (w->moving[1] != 0)
+                w->target.y = randomSpeed();
+            else
+                w->target.y = 0.0f;
+            w->timer.y = 0.0f;
+            w->limit.y = iosGetRandom() * 1.5f;
+            w->moving[1] = w->moving[1] == 0;
         }
     }
     {
-    Vec4 a, b;
-    __asm__ volatile("");
-    AI_UpdateVelocity((float *)(w + 0x8A8), F(0x8B0), 3.0f);
-    AI_UpdateVelocity((float *)(w + 0x8AC), F(0x8B4), 3.0f);
-    a.f[0] = AI_GetInterRatioOutCut(F(0x890) < 0.0f ? -F(0x890) : F(0x890), 0.0f, 3.0f, 3.0f, 1.0f);
-    a.f[1] = AI_GetInterRatioOutCut(F(0x894) < 0.0f ? -F(0x894) : F(0x894), 0.0f, 3.0f, 3.0f, 1.0f);
-    {
-        float old[2];
+        PV ratio;
+        PV next;
+        Pair old;
+        float roll;
+        float d;
+        float lo;
+        float span;
+        float range;
+        float f;
 
-        F(0x8F0) += F(0x8A8) * *(float *)(gcGlobalVar + 0x190);
-        b.f[0] = F(0x8F0) + F(0x8F8);
-        F(0x8F4) += F(0x8AC) * *(float *)(gcGlobalVar + 0x190);
-        b.f[1] = F(0x8F4) + F(0x8FC);
-        old[0] = F(0x8F8);
-        old[1] = F(0x8FC);
-        F(0x8F8) = AI_UpdateVelocity2(b.f[0], 0.0f, -F(0x890), a.f[0]) - F(0x8F0);
-        F(0x8FC) = AI_UpdateVelocity2(b.f[1], 0.0f, -F(0x894), a.f[1]) - F(0x8F4);
-        F(0x900) = (F(0x8F8) - old[0]) / *(float *)(gcGlobalVar + 0x190);
-        F(0x904) = (F(0x8FC) - old[1]) / *(float *)(gcGlobalVar + 0x190);
+        AI_UpdateVelocity(&w->vel.x, w->target.x, 3.0f);
+        AI_UpdateVelocity(&w->vel.y, w->target.y, 3.0f);
+        ratio.x = AI_GetInterRatioOutCut(absf(w->angle.x), 0.0f, 3.0f, 3.0f, 1.0f);
+        ratio.y = AI_GetInterRatioOutCut(absf(w->angle.y), 0.0f, 3.0f, 3.0f, 1.0f);
+        lo = 0.79999999f;
+        range = 0.78539815f;
+        w->speed.x += w->vel.x * gcGlobalVar.dt;
+        next.x = w->speed.x + w->spring.x;
+        w->speed.y += w->vel.y * gcGlobalVar.dt;
+        next.y = w->speed.y + w->spring.y;
+        copyPair(&old, &w->spring);
+        w->spring.x = AI_UpdateVelocity2(next.x, 0.0f, -w->angle.x, ratio.x) - w->speed.x;
+        w->spring.y = AI_UpdateVelocity2(next.y, 0.0f, -w->angle.y, ratio.y) - w->speed.y;
+        w->accel.x = (w->spring.x - old.x) / gcGlobalVar.dt;
+        w->accel.y = (w->spring.y - old.y) / gcGlobalVar.dt;
+        w->angle.x += (w->spring.x + w->speed.x) * gcGlobalVar.dt;
+        w->angle.y += (w->spring.y + w->speed.y) * gcGlobalVar.dt;
+        ratio.x = w->vel.x + w->accel.x;
+        ratio.y = w->vel.y + w->accel.y;
+        f = AI_GetInterRatio(absf(ratio.x), 0.0f, 2.0f, 0.0f, range);
+        if (ratio.x < 0.0f)
+            f = -f;
+        next.x = f;
+        f = AI_GetInterRatio(absf(ratio.y), 0.0f, 2.0f, 0.0f, range);
+        if (ratio.y < 0.0f)
+            f = -f;
+        next.y = f;
+        span = 0.20000005f;
+        __asm__("" : "+f"(span) : "m"(next.y));
+        roll = next.x * ((f < 0.0f ? 1.0f - -f / range : 1.0f - f / range) * span + lo);
+        d = roll - w->roll;
+        if (d < 0.0f)
+            d = -d * 10.0f;
+        else
+            d = d * 10.0f;
+        AI_UpdateVelocity(&w->roll, roll, d);
     }
-    F(0x890) += (F(0x8F8) + F(0x8F0)) * *(float *)(gcGlobalVar + 0x190);
-    F(0x894) += (F(0x8FC) + F(0x8F4)) * *(float *)(gcGlobalVar + 0x190);
-    a.f[0] = F(0x8A8) + F(0x900);
-    a.f[1] = F(0x8AC) + F(0x904);
-    t = AI_GetInterRatio(a.f[0] < 0.0f ? -a.f[0] : a.f[0], 0.0f, 2.0f, 0.0f, 0.7853981f);
-    if (a.f[0] < 0.0f)
-        t = -t;
-    b.f[0] = t;
-    t = AI_GetInterRatio(a.f[1] < 0.0f ? -a.f[1] : a.f[1], 0.0f, 2.0f, 0.0f, 0.7853981f);
-    if (a.f[1] < 0.0f)
-        t = -t;
-    b.f[1] = t;
-    if (t < 0.0f)
-        s = 1.0f - -t / 0.7853981f;
-    else
-        s = 1.0f - t / 0.7853981f;
-    s = b.f[0] * (s * 0.20000005f + 0.79999995f);
-    d = s - F(0x8D0);
-    if (d < 0.0f)
-        d = -d * 10.0f;
-    else
-        d = d * 10.0f;
-    AI_UpdateVelocity((float *)(w + 0x8D0), s, d);
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&a) : "memory");
-    a.f[0] = F(0x890);
-    AI_GetYRotQuaternion(&b, *(int *)(lc + 0x13C));
-    quatRotateVector(w + 0x8E0, &b, &a);
-    F(0x8E4) = F(0x894);
+    {
+        Vec4 v;
+        Vec4 q;
+
+        clearQuat(&v);
+        v.f[0] = w->angle.x;
+        AI_GetYRotQuaternion(&q, lc->rot);
+        quatRotate(&w->ofs, &q, &v);
+        w->ofs.f[1] = w->angle.y;
     }
 }
-
-#endif
