@@ -167,6 +167,7 @@
   "src/xff/MANAGER/animationdef.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/bossDeathEffectEnd.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/camera_lws.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/character_motchange_adjustrootrot.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/charnodeparent.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/depthOfField.c": ["-fno-strict-aliasing"],
