@@ -227,6 +227,7 @@
   "src/xff/MANAGER/lineObjectDispImmediate.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/lwsdemo_orient.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/mcManager.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/modelDisp.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/modelInitDispModelClass.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclmanBuildMatPacket.c": ["-fno-strict-aliasing"],
