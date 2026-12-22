@@ -155,6 +155,7 @@
   "src/xff/MANAGER/GetMotionColSphereInfo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetMotionColSphereInfoIntFrame.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetNextSortObj.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetObjectAnimationFloatFrame.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/InitClothWork.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/InitCollisionWork.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/InitJudgeVolumeClass.c": ["-fno-strict-aliasing"],
