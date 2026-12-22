@@ -1,5 +1,7 @@
+/* Characters hanging from an edge: edgexz is the per-frame root update. The Original calls
+ * charrootdyn_edgepointstab by name here, so this is a source file apart from edgepoint.c. */
 
-typedef int s128 __attribute__((mode(TI)));
+#include "manager/edgepoint.h"
 typedef union {
     s128 q;
     float f[4];
@@ -102,13 +104,10 @@ inline static void quatAxisY(void *out, void *q)
 }
 
 extern int DldSysUndefSymbol;
-extern char *GetCharacterClass(void *);
-extern int charrootdyn_edgepointstab(float, void *, void *, void *, int *, char *, float, float, int, int,
-                                     int, int, int);
-extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *, float,
-                                               float, void *);
-extern int charrootdyn_detectCharClimbableWallContinue(void *, void *, int, void *, void *, float, float,
-                                                       void *);
+extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *,
+                                               float, float, void *);
+extern int charrootdyn_detectCharClimbableWallContinue(void *, void *, int, void *, void *, float,
+                                                       float, void *);
 extern void *GetCollisionDBPlane(void *);
 extern void GetPlaneTopDir(void *, void *);
 extern void *GetGeometryPointerCollisionDB(void *);
@@ -177,7 +176,7 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
         } else {
             flag = 1;
         }
-        if (!charrootdyn_edgepointstab(h, &q, pl, ed, hs, c, h, -0.3f, flag, 0, 0, 0, 0)) {
+        if (!charrootdyn_edgepointstab(&q, &pl->q, ed, hs, c, h, h, -0.3f, flag, 0, 0, 0, 0)) {
             return 0;
         }
     }
@@ -190,9 +189,10 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
         scaleXYZ(&top, &top, 0.3f);
         addXYZ(&p, &edge[0].pos, &top);
         *((char *)(c + 0xA94)) = charrootdyn_detectCharClimbableWall(
-            buf, r, r, ed, 1, &p, pos, 0.5f, (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f,
-            col);
-        ok = charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, ed, 1, &v, pos, 0.5f, 0.0f, col) != 0;
+            buf, r, r, ed, 1, &p, pos, 0.5f,
+            (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f, col);
+        ok = charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, ed, 1, &v, pos, 0.5f, 0.0f,
+                                                 col) != 0;
     }
     ed = &edge[1];
     if (has[1]) {
@@ -200,20 +200,24 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
         scaleXYZ(&top, &top, 0.3f);
         addXYZ(&p, &edge[1].pos, &top);
         *((char *)(c + 0xA95)) = charrootdyn_detectCharClimbableWall(
-            buf, r, r, ed, 1, &p, pos, 0.5f, (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f,
-            col);
+            buf, r, r, ed, 1, &p, pos, 0.5f,
+            (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f, col);
         if (ok) {
-            charrootdyn_detectCharClimbableWallContinue((c + 0x5F0), ed, 1, &v, pos, 0.5f, 0.0f, col);
+            charrootdyn_detectCharClimbableWallContinue((c + 0x5F0), ed, 1, &v, pos, 0.5f, 0.0f,
+                                                        col);
         } else {
-            ok = charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, ed, 1, &v, pos, 0.5f, 0.0f, col) != 0;
+            ok = charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, ed, 1, &v, pos, 0.5f, 0.0f,
+                                                     col) != 0;
         }
     }
-    if (ok || charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, GetGeometryPointerCollisionDB(gp), 1, &v,
-                                                  pos, 0.5f, 0.0f, col)) {
+    if (ok ||
+        charrootdyn_detectCharClimbableWall((c + 0x5F0), r, r, GetGeometryPointerCollisionDB(gp), 1,
+                                            &v, pos, 0.5f, 0.0f, col)) {
         ParentLayoutObj(obj, c + 0x630);
         charrootdyn_updateParentPointGPInfo(c);
         charrootdyn_getUpperEdgeEffectiveHeight((c + 0x5F0), c, pos, *((float *)(c + 0x3E4)),
-                                                (*((float *)(c + 0xE34))) + (*((float *)(c + 0xE34))));
+                                                (*((float *)(c + 0xE34))) +
+                                                    (*((float *)(c + 0xE34))));
     }
     SetLayoutClassRootQuaternion(c, &q);
     rp->q = rot->q;
@@ -223,17 +227,6 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
     return 1;
 }
 
-typedef struct {
-    s128 q0;
-    s128 q10;
-    s128 q20;
-    s128 q30;
-    s128 q40;
-    char pad50[0x30];
-    int x80;
-    int pad84[3];
-} SlideResult;
-
 extern s128 ZeroPoint;
 extern s128 ZeroVector;
 extern char *GetCharacterClass(void *);
@@ -241,7 +234,8 @@ extern void charrootdyn_updateCharacterClassParentGeometry(char *, s128 *, char 
 extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
 extern void charrootdyn_getCollisionDB(void *, void *, void *, void *, void *, int, float);
 extern void charrootdyn_getInterpVector(void *, void *, void *, float);
-extern int charrootdyn_slidecollision(void *, void *, void *, void *, void *, int, int, float, float);
+extern int charrootdyn_slidecollision(void *, void *, void *, void *, void *, int, int, float,
+                                      float);
 extern void charrootdyn_setkeepcolhitstatus(char *, void *, void *, void *, void *, float);
 extern char *GetLayoutClass(int);
 extern void ForceUnparentLayoutObj(void *);
@@ -302,8 +296,8 @@ void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
         *(int *)&L.v = 0;
         charrootdyn_getInterpVector(&L.iv, &L.v, geom, t);
         charrootdyn_getRegularColFinderPosition(finder, c, quat, pos);
-        charrootdyn_getCollisionDB(db, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, id, finder,
-                                   c + 0x4D0, parent, radius);
+        charrootdyn_getCollisionDB(db, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, id,
+                                   finder, c + 0x4D0, parent, radius);
         L.b.q = ZeroVector;
         L.b.f[0] = *yaw;
         *(s128 *)(c + 0x6F0) = L.b.q;
@@ -315,21 +309,25 @@ void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
         rotatePoint(&L.off, c + 0xE00, quat);
         addXYZ(&L.a, prev, &L.off);
         addXYZ(&L.b, pos, &L.off);
-        if (charrootdyn_slidecollision(&L.r, &L.a, &L.b, &ZeroVector, db, 0, parent, *(float *)(c + 0xE0C),
-                                       0.01f) != 0) {
-            charrootdyn_setkeepcolhitstatus(c, &L.r.q20, &L.r, &L.r.q30, &L.r.q40, *(float *)(c + 0x3E4));
+        if (charrootdyn_slidecollision(&L.r, &L.a, &L.b, &ZeroVector, db, 0, parent,
+                                       *(float *)(c + 0xE0C), 0.01f) != 0) {
+            charrootdyn_setkeepcolhitstatus(c, &L.r.q20, &L.r, &L.r.q30, &L.r.q40,
+                                            *(float *)(c + 0x3E4));
             subXYZ(prev, &L.r.q10, &L.off);
             subXYZ(pos, &L.r, &L.off);
-            if (*(int *)(*(char **)(GetLayoutClass(*(int *)GetGeometryPointerCollisionDB(c + 0xC0)) + 0x174) +
+            if (*(int *)(*(char **)(GetLayoutClass(
+                                        *(int *)GetGeometryPointerCollisionDB(c + 0xC0)) +
+                                    0x174) +
                          0x20) < L.r.x80) {
                 ForceUnparentLayoutObj(id);
                 goto unparent;
             }
         }
-        /* Through a variable, so gcc keeps the %hi of ZeroVector in a saved register like the Original. */
+        /* Through a variable, so gcc keeps the %hi of ZeroVector in a saved register like the
+         * Original. */
         off6d0 = 0x6D0;
-        charrootdyn_getLocalOffsetFromParentGP(c + off6d0, *(void **)(c + 0x13C), *(void **)(c + 0x134),
-                                               c + 0xC0);
+        charrootdyn_getLocalOffsetFromParentGP(c + off6d0, *(void **)(c + 0x13C),
+                                               *(void **)(c + 0x134), c + 0xC0);
     } else {
     unparent:
         *(char *)(c + 0x35F) = 1;
@@ -338,7 +336,7 @@ void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
     if (charrootdyn_checkIYplane4D(&L.r, c, 0.0f, 0.0f) != 0)
         charrootdyn_setHColFindStatus(c, &L.r, 0.0f);
     if (*(char *)(*(char **)(c + 0x1C0) + 0x6B) & 1)
-        charrootdyn_getWaterStatus(c, &L.r, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, db, pos,
-                                   -*(float *)(c + 0x3DC));
+        charrootdyn_getWaterStatus(c, &L.r, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, db,
+                                   pos, -*(float *)(c + 0x3DC));
     charrootdyn_getvelocity(c + 0x30, pos, prev, dt);
 }
