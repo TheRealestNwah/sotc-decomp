@@ -1,16 +1,6 @@
-/* Parked: 28 diffs, same size (352 words). Draws the parameter menu: cursor bar, scroll marks, then one name and
- * value per visible row.
- * Remaining: scheduling and register choice where the name and value font colours are built. The Original loads the
- * first word of the second colour before storing the first one (b0 gets closest), keeps the item's colour pointer in
- * a1 and the constant 1 in t5.
- */
-#ifdef NONMATCHING
+/* Draws the parameter menu: the cursor bar, the two scroll markers, then each visible row's name and value. Needs -fno-strict-aliasing. */
 typedef struct { float x, y, w, h; } Rect;
 typedef struct { int v[4]; } __attribute__((aligned(8))) Color;
-typedef struct {
-    int rgba[4] __attribute__((aligned(16)));
-    int flag;
-} FontColor;
 typedef struct {
     const char *name;
     int (*get)(void);
@@ -47,6 +37,11 @@ typedef struct {
     Scroll *scroll;
 } Win;
 
+typedef struct {
+    int r __attribute__((aligned(16)));
+    int g, b, a;
+    int flag;
+} FontColor;
 extern Color D_001396C0[];
 extern const char RO_00140E90[];
 extern const char RO_00140E98[];
@@ -77,7 +72,7 @@ static void func_000D2368(void *unused, Win *w)
     windowCursorBlink(color, &D_001396C0[3]);
     windowSpriteNoTex(w, &r, 16777215.0f, color);
     windowCursorBlink(color, &D_001396C0[4]);
-    {
+    { /* this block frees the two marker rects' stack slots */
     if (scroll->top > 0) {
         Rect r = (Rect){ width - 6.0f, w->y + 2.0f, 4.0f, 4.0f };
         windowSpriteNoTex(w, &r, 16777215.0f, color);
@@ -93,16 +88,15 @@ static void func_000D2368(void *unused, Win *w)
         Color *a = &D_001396C0[1];
         Color *b = &D_001396C0[2];
         int *c = item->color;
-        FontColor name = { { c[0], c[1], c[2], c[3] }, c[4] };
-        int b0 = b->v[0];
+        FontColor name = { c[0], c[1], c[2], c[3], c[4] };
         FontColor value[2] = {
-            { { a->v[0], a->v[1], a->v[2], a->v[3] }, 1 },
-            { { b0, b->v[1], b->v[2], b->v[3] }, 0 }
+            { a->v[0], a->v[1], a->v[2], a->v[3], 1 },
+            { b->v[0], b->v[1], b->v[2], b->v[3], 0 }
         };
 
         if (selected) {
             name.flag = 0;
-            name.rgba[3] = 0xFF;
+            name.a = 0xFF;
         }
         windowFontColor(w, &name);
         windowPrintf(w, 4.0f, i * 16, RO_00140E90, item->name);
@@ -130,4 +124,3 @@ static void func_000D2368(void *unused, Win *w)
         }
     }
 }
-#endif
