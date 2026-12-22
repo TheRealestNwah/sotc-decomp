@@ -1,72 +1,196 @@
-/* Parked: 96 diffs (117 before motion was pinned to $fp). Original keeps the header word in a3 (not s1), selector in s1 and output in s2; tail-calls the clamp helper. */
-#ifdef NONMATCHING
-extern int DldSysUndefSymbol;
-extern int _AnimObjDef;
-extern int _BlendMotionDef;
-extern unsigned char RO_0013E670[];
-extern void iosJumpRecoverPoint(void *, ...);
-extern void func_00039858();
-extern void GetMotionFloatFrameNoCaribration();
+#include "vu0.h"
+
+typedef int s128 __attribute__((mode(TI)));
+
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
 
 typedef struct {
-    const char *name;
-    char pad[8];
+    char pad0[4];
+    short frames;
+} Motion;
+
+typedef struct {
+    char pad0[0x30];
+    int right;
+    int left;
+    int twist;
+    char pad3C[4];
+} TreeNode;
+
+typedef struct {
+    int unk0;
+    int count;
+    TreeNode *nodes;
+} Tree;
+
+typedef struct {
+    char *name;
+    char pad4[8];
     char *animation;
 } AnimationDefinition;
 
-static inline int *dldObj(unsigned int *h, unsigned int enc)
+typedef struct {
+    unsigned int animation;
+    char pad4[8];
+} DefinitionLink;
+
+typedef struct {
+    char pad0[0x50];
+    unsigned int animation;
+    char pad54[8];
+    int frames;
+} BlendTrack;
+
+typedef struct {
+    unsigned int definition;
+    unsigned int focus;
+    unsigned int flags;
+} BlendEntry;
+
+extern int _AnimObjDef;
+extern int _BlendMotionDef;
+extern char *DldSysUndefSymbol;
+extern const char RO_0013E670[];
+extern void iosJumpRecoverPoint(const char *, ...);
+extern int GetSkeletonFocusNode(void *);
+extern void GetMotionFloatFrameNoCaribration(void *, void *, int, float);
+extern int func_00032478(void *, void *, float);
+extern void func_00032940(void *, void *, int, int, int, float);
+extern void func_0003D220(void *, void *, void *, int, int, int, float);
+
+static inline char *dldModule(unsigned int *reference)
 {
-    unsigned int off = enc & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return (t != 0 && t != (int *)DldSysUndefSymbol) ? t : 0;
+    unsigned int offset = *reference & 0x3FFFF;
+
+    return offset != 0 ? *(char **)((char *)reference - offset) : 0;
 }
 
-static inline char *dldEntry(unsigned int *reference, unsigned int encoded)
+static inline void *dldEntry(unsigned int *reference)
 {
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
+    char *module = dldModule(reference);
 
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        char *definition = *(char **)(module + 8);
-        char *data = *(char **)(module + 0x10);
-        return data + index * *(int *)(definition + 0xC);
-    }
-    return 0;
+    return module != 0 && module != DldSysUndefSymbol
+               ? *(char **)(module + 0x10) +
+                     ((*reference >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC)
+               : 0;
 }
 
-typedef struct { char pad[4]; short frameCount; } Motion;
-static inline void getMotionFloatFrame(void *output, Motion *motion, int selector, float frame)
+static inline float wrapFrame(Motion *motion, float frame)
 {
-    float original = frame;
-    if (motion->frameCount == 1) {
-        int integer = (int)frame;
-        frame -= (float)integer;
+    if (motion->frames == 1) {
+        frame -= (float)(int)frame;
     } else {
-        int last = motion->frameCount - 1;
+        int last = motion->frames - 1;
+
         frame -= (float)(last * (int)(frame / (float)last));
     }
-    if (frame == 0.0f && original > 0.0f)
-        frame = (float)(motion->frameCount - 1);
-    GetMotionFloatFrameNoCaribration(output, motion, selector, frame);
+    return frame;
 }
 
-void GetMotionFloatFrame(void *output, unsigned int *h, int *selector, float frame)
+static inline void getMotionFloatFrame(void *output, Motion *motion, int count, float frame)
 {
-    unsigned int enc = *h;
-    if ((int *)dldObj(h, enc)[2] == &_AnimObjDef) {
-        AnimationDefinition *d = (AnimationDefinition *)dldEntry(h, enc);
-        register char *motion asm("$30");
-        if (d->animation == 0)
-            iosJumpRecoverPoint(RO_0013E670, d->name);
-        motion = *(char **)(d->animation + 0x20);
-        getMotionFloatFrame(output, motion, selector[1], frame);
-    } else if ((int *)dldObj(h, *h)[2] == &_BlendMotionDef) {
-        func_00039858(output, dldEntry(h, *h), selector, *h, frame);
+    float wrapped = wrapFrame(motion, frame);
+
+    if (wrapped == 0.0f && frame > 0.0f)
+        wrapped = (float)(motion->frames - 1);
+    GetMotionFloatFrameNoCaribration(output, motion, count, wrapped);
+}
+
+static inline Motion *getMotion(unsigned int *reference)
+{
+    AnimationDefinition *definition = dldEntry(reference);
+
+    if (definition->animation == 0)
+        iosJumpRecoverPoint(RO_0013E670, definition->name);
+    return *(Motion **)(definition->animation + 0x20);
+}
+
+static inline float motionScale(Motion *motion)
+{
+    unsigned int bits = *(unsigned int *)&motion->frames;
+
+    bits >>= 20;
+    return bits != 0 ? (float)bits * 0.000244140625f : 1.0f;
+}
+
+static inline void blendMotion(Vec4 *output, Motion *motion, int focus, Tree *tree, Vec4 *twist,
+                               float frame)
+{
+    float t = wrapFrame(motion, frame);
+    int frame0 = (int)t;
+    int frame1 = frame0 + 1;
+    float u = t - (float)frame0;
+    int branch;
+    int left;
+    int right;
+
+    func_00032940(&output[focus], motion, focus, frame0, frame1, u);
+    if (twist != 0 && tree->nodes[focus].twist < 0)
+        vu0_quatMul(&output[focus], twist, &output[focus]);
+    branch = tree->nodes[focus].right;
+    left = tree->nodes[branch].left;
+    right = tree->nodes[branch].right;
+    if (left != -1)
+        func_0003D220(output, motion, tree, left, frame0, frame1, u);
+    if (right != -1)
+        func_0003D220(output, motion, tree, right, frame0, frame1, u);
+    func_00032940(&output[branch], motion, branch, frame0, frame1, u);
+}
+
+/* Blends a list of motions onto a skeleton: the first drives every node, each later one the
+ * branch below its focus node. */
+static void func_00039858(Vec4 *output, BlendEntry *entry, float frame, Tree *tree)
+{
+    Vec4 twist;
+    float rate = 1.0f;
+    int i = 0;
+
+    while (1) {
+        BlendTrack *track = dldEntry(&entry->definition);
+        Motion *motion;
+        int focus;
+
+        if (track == 0)
+            break;
+        motion = getMotion(&track->animation);
+        focus = GetSkeletonFocusNode(&entry->focus);
+        if (i == 0) {
+            getMotionFloatFrame(output, motion, tree->count, frame);
+            rate = track->frames != 0 ? 1.0f / (float)track->frames : 0.0f;
+            rate /= motionScale(motion);
+            if (func_00032478(&twist, motion, frame) == 0) {
+                __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&twist) : "memory");
+            }
+        } else {
+            float scale = motionScale(motion);
+
+            blendMotion(output, motion, focus, tree, (entry->flags >> 1) & 1 ? &twist : 0,
+                        frame * (float)track->frames * rate * scale);
+        }
+        i++;
+        entry++;
     }
 }
-#endif
+
+static inline char *dldObject(unsigned int *reference)
+{
+    char *module = dldModule(reference);
+
+    return module != 0 && module != DldSysUndefSymbol ? module : 0;
+}
+
+/* Every node's rotation at a frame of an animation or blended motion. */
+void GetMotionFloatFrame(void *output, unsigned int *reference, Tree *tree, float frame)
+{
+    if (*(int **)(dldObject(reference) + 8) == &_AnimObjDef) {
+        getMotionFloatFrame(output, getMotion(reference), tree->count, frame);
+    } else if (*(int **)(dldObject(reference) + 8) == &_BlendMotionDef) {
+        /* The Original doesn't make this one a tail call. */
+        do {
+            func_00039858(output, dldEntry(reference), frame, tree);
+        } while (0);
+    }
+}
