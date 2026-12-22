@@ -1,9 +1,9 @@
-/* Parked: 7 diffs with -fno-strict-aliasing (42 before). Updates the camera target offset. Resets it when the
+/* Parked: 5 diffs with -fno-strict-aliasing (42 before). Updates the camera target offset. Resets it when the
  * camera is in reset/movie/cutout, then getSideUp builds the camera rotation about the up axis by the roll and
  * rotates a forward and a side vector, and the offset at ctl+0x80 is eased with func_000DDAC0/DDD40/E19E0 using a
- * distance ratio. The helper is inlined: its matrix and vectors sit after the caller's locals on the stack. The
- * two empty asms stop gcc from reusing the addresses worked out before them and rank the saved registers.
- * Remaining: the first two argument moves of the func_000DDAC0 call, and ctl+0x80 set two instructions early. */
+ * distance ratio. The helper is inlined: its matrix and vectors sit after the caller's
+ * locals on the stack. The empty asm ranks the saved registers. Remaining: the order of the first four argument
+ * moves of the func_000DDAC0 call, and the zero store going through ofs instead of ctl. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -65,6 +65,7 @@ static inline void getSideUp(Vec4 *a, Vec4 *b, char *cam)
 
 void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
 {
+    Vec4 *ofs;
     Vec4 outA __attribute__((aligned(16)));
     Vec4 outB __attribute__((aligned(16)));
     Vec4 dyn[4] __attribute__((aligned(16)));
@@ -84,12 +85,15 @@ void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
     }
     func_000DD928(ctl, cam, a3);
     getSideUp(&outA, &outB, cam);
-    __asm__("" : : "r"(forced), "r"(ctl), "r"(cam));
-    func_000DDAC0(dyn, ctl, cam, a2);
-    __asm__("");
-    ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn[1].f[1]);
-    ((Vec4 *)(ctl + 0x80))->q = ZeroVector.q;
-    func_000DDD40(ctl + 0x80, ctl, dyn, ctl + 0x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
-    func_000E19E0(ctl + 0x80, ctl, ctl + 0x80, ratio, dyn, cam, a2, forced, f);
+    __asm__("" : : "r"(ctl), "r"(cam));
+    /* The loop note stops gcc from reusing addresses worked out before it. */
+    do {
+        func_000DDAC0(dyn, ctl, cam, a2);
+        ofs = (Vec4 *)(ctl + 0x80);
+        ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn[1].f[1]);
+        ofs->q = ZeroVector.q;
+        func_000DDD40(ofs, ctl, dyn, ofs, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
+        func_000E19E0(ofs, ctl, ofs, ratio, dyn, cam, a2, forced, f);
+    } while (0);
 }
 #endif
