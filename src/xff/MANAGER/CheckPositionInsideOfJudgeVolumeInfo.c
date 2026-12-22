@@ -1,10 +1,13 @@
-/* Parked: 14 diffs (was 23), same size (205 words). Tests a point against a judge volume: type 0 is an elliptical cylinder (pre-check against the max of the X/Z radii and the Y half-height), 1 an elliptical sphere (pre-check against the largest radius), 2 a box; each builds the volume matrix from its quaternion and centre. One static inline helper per type gives the Original's 0x110 frame and the $sp-direct matrix in case 0. The shape {f54, f58, 1, 1} goes by value (16-byte copy). Passing info through a fresh variable to the sphere helper gives the Original's daddu a3,a0. The box case uses its own copy of the matrix helper with the matrix pinned to $v1 and the quaternion to $v0, and the sphere pre-check compares sc[0] > sc[1] so X loads first. Remaining: where the 1.0f constant loads in both shape cases (no store order of the four fields moves it). */
-#ifdef NONMATCHING
+/* Tests a point against a judge volume: type 0 is an elliptical cylinder (pre-check against the
+   larger of the X/Z radii and the Y half-height), 1 an elliptical sphere (pre-check against the
+   largest radius), 2 a box. Each builds the volume matrix from its quaternion and centre. The shape
+   {f54, f58, 1, 1} goes by value (a 16-byte copy passed by address). The pins and the empty asm put
+   the 1.0f load after the shape loads for the cylinder and before them for the sphere. */
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { float a, b, c, d; } Shape __attribute__((aligned(8)));
 
-extern int CheckEllipticalCylinderVolumeShape(void *, void *, float *, Shape);
-extern int CheckEllipticalSphereVolumeShape(void *, void *, float *, Shape);
+extern int CheckEllipticalCylinderVolumeShape(void *, void *, float *, Shape *);
+extern int CheckEllipticalSphereVolumeShape(void *, void *, float *, Shape *);
 extern int CheckCubeVolume(void *, void *, float *);
 
 typedef struct {
@@ -111,6 +114,11 @@ static inline int inCylinder(VolInfo *info, void *p)
     s128 m[4];
     Shape t;
     Shape s;
+    register Shape *a3 __asm__("$7");
+    register s128 *a0 __asm__("$4");
+    register float x __asm__("$f2");
+    register float y __asm__("$f0");
+    register float one __asm__("$f1");
     float *sc = info->scale;
     float d = dist2(info, p);
     float r = sc[2] <= sc[0] ? sc[0] : sc[2];
@@ -118,12 +126,18 @@ static inline int inCylinder(VolInfo *info, void *p)
     if (!(d < sc[1] * sc[1] + r * r))
         return 0;
     quatMatrix(m, &info->quat, &info->pos);
-    s.b = info->f58;
-    s.a = info->f54;
-    s.c = 1.0f;
-    s.d = 1.0f;
+    y = info->f54;
+    a3 = &t;
+    x = info->f58;
+    a0 = m;
+    __asm__ __volatile__("" : : "f"(x), "f"(y), "r"(a0), "r"(a3));
+    one = 1.0f;
+    s.a = y;
+    s.b = x;
+    s.c = one;
+    s.d = one;
     t = s;
-    return CheckEllipticalCylinderVolumeShape(m, p, sc, t);
+    return CheckEllipticalCylinderVolumeShape(a0, p, sc, a3);
 }
 
 static inline int inSphere(VolInfo *info, void *p)
@@ -131,6 +145,11 @@ static inline int inSphere(VolInfo *info, void *p)
     s128 m[4];
     Shape t;
     Shape s;
+    register Shape *a3 __asm__("$7");
+    register s128 *a0 __asm__("$4");
+    register float x __asm__("$f2");
+    register float y __asm__("$f0");
+    register float one __asm__("$f1");
     float *sc = info->scale;
     float d = dist2(info, p);
     float r = sc[0] > sc[1] ? (sc[2] < sc[0] ? sc[0] : sc[2]) : (sc[2] < sc[1] ? sc[1] : sc[2]);
@@ -138,12 +157,18 @@ static inline int inSphere(VolInfo *info, void *p)
     if (!(d < r * r))
         return 0;
     quatMatrix(m, &info->quat, &info->pos);
-    s.c = 1.0f;
-    s.a = info->f54;
-    s.b = info->f58;
-    s.d = 1.0f;
+    one = 1.0f;
+    __asm__ __volatile__("" : : "f"(one));
+    y = info->f54;
+    a3 = &t;
+    x = info->f58;
+    a0 = m;
+    s.b = x;
+    s.a = y;
+    s.c = one;
+    s.d = one;
     t = s;
-    return CheckEllipticalSphereVolumeShape(m, p, sc, t);
+    return CheckEllipticalSphereVolumeShape(a0, p, sc, a3);
 }
 
 static inline int inCube(VolInfo *info, void *p)
@@ -169,4 +194,3 @@ int CheckPositionInsideOfJudgeVolumeInfo(VolInfo *info, void *p)
     }
     return 0;
 }
-#endif
