@@ -1,10 +1,13 @@
+/* Bends the tail of the character in a at the next node (D_0017B8C4): with the character's flag set the node turns
+ * towards the target position from its parent, at most *lim degrees either way; otherwise it eases from the stored
+ * rotation by unk3C8, or takes the motion's own. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
 typedef struct {
     int chara;
     Vec4 *unk4;
-    char *unk8;
+    Vec4 (*unk8)[4];
     Vec4 *unkC;
     int unk10;
     int unk14;
@@ -29,11 +32,11 @@ typedef struct {
 } TailWork;
 
 extern int *DldSysUndefSymbol;
-extern int D_0017B8C4;
+extern int D_0017B8C4; /* the tail node being handled */
 extern Vec4 ZUnitVector;
 extern Vec4 YUnitVector;
 extern char *GetCharacterClass(int);
-extern void GetMotionMatrixOfTargetFromParent(char *, Vec4 *, int, Vec4 *, int, int, int);
+extern void GetMotionMatrixOfTargetFromParent(Vec4 (*)[4], Vec4 *, int, Vec4 *, int, int, int);
 extern void GetDifferencialQuaternionWithNoRegularize(Vec4 *, Vec4 *, Vec4 *, Vec4 *);
 extern void GetLimitationQuaternion(Vec4 *, Vec4 *, float);
 
@@ -222,8 +225,8 @@ static inline float dot4(Vec4 *a, Vec4 *b)
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15
-" "mtc1 $2, %0\n"
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
@@ -241,79 +244,90 @@ static inline void lerp4(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
-#define CALC(a) GetMotionMatrixOfTargetFromParent((a)->unk8, (a)->unkC, (a)->unk10, (a)->unk4, (a)->unkB4, (a)->unkB8, (a)->unk14)
+/* The node entries, with the index added first as in the Original. */
+#define NODE(a) (*(Vec4 *)(((a)->unk14 << 4) + (int)(a)->unk4))
+#define ROT(t) (D_0017B8C4 + (t)->rot)
+#define VEL(t) (*(Vec4 *)((D_0017B8C4 << 4) + (int)(t) + 0x140))
 
- /* Parked: 68 diffs, full length (380 words). Needs -fno-strict-aliasing, so D_0017B8C4 is reloaded after each quadword store as in the Original. The first 1.0f store goes through an empty asm, so the second rebuilds the constant instead of reusing $f1. q is a TImode scalar (its address is resolved late, so &q is rebuilt after GetDifferencialQuaternionWithNoRegularize instead of kept in $s2), and normalize4nc and GetLimitationQuaternion share one pointer to it. a, t and chara are pinned to the Original s-registers. Left: temp register numbering and scheduling in the address blocks. */
-#ifdef NONMATCHING
-void nico_calcTailGenealogicalNodeNext(TailCtrl *a_)
+static inline void calcMatrix(TailCtrl *a)
 {
-    register TailCtrl *a asm("$16") = a_;
+    GetMotionMatrixOfTargetFromParent(a->unk8, a->unkC, a->unk10, a->unk4, a->unkB4, a->unkB8, a->unk14);
+}
+
+void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
+{
     Vec4 m[4];
     Vec4 inv[4];
     Vec4 v;
     s128 qs;
-    union { float f; int i; } d;
-    register int chara asm("$18") = a->chara;
-    register TailWork *t asm("$17") = *(TailWork **)(GetCharacterClass(chara) + 0x1118);
+    union {
+        float f;
+        int i;
+    } d;
+    int chara = a->chara;
+    TailWork *t = *(TailWork **)(GetCharacterClass(chara) + 0x1118);
     float *lim = (float *)dldResolve(a->unk18);
 
     if (t->unk3C0 != 0) {
         if (((*(TailFlags **)(GetCharacterClass(chara) + 0x1C0))->unk68 >> 3) & 1) {
-            Vec4 *e, *tgt, *pp, *prev;
-            float r;
+            Vec4 *rot;
+            Vec4 *target;
+            Vec4 *pos;
+            Vec4 *prev;
+            Vec4 *q;
+            float limit;
+            float one;
 
-            CALC(a);
-            e = &t->rot[D_0017B8C4];
-            tgt = e + 0x29;
-            prev = e - 1;
-            pp = e + 0x28;
-            r = *lim;
-            pp->q = ((Vec4 *)(a->unk8 + (a->unk14 << 6) + 0x30))->q;
-            { float one = 1.0f; __asm__("" : "+f"(one)); pp->f[3] = one; }
+            calcMatrix(a);
+            rot = ROT(t);
+            target = rot + 0x29;
+            prev = rot - 1;
+            pos = rot + 0x28;
+            limit = *lim;
+            pos->q = a->unk8[a->unk14][3].q;
+            one = 1.0f;
+            __asm__("" : "+f"(one)); /* the 1.0f below is built again */
+            pos->f[3] = one;
             quatToMatrix(m, prev);
-            setTrans(m, pp);
+            setTrans(m, pos);
             matInverse(inv, m);
-            matApply(&v, inv, tgt);
+            matApply(&v, inv, target);
             normalize3(&v);
             scale3(&v, -1.0f);
             v.f[3] = 1.0f;
             GetDifferencialQuaternionWithNoRegularize((Vec4 *)&qs, &v, &ZUnitVector, &YUnitVector);
-            {
-                Vec4 *qp = (Vec4 *)&qs;
-
-                normalize4nc(qp);
-                r = r * 0.017453293f;
-                GetLimitationQuaternion(&a->unk4[a->unk14], qp, r + r);
-            }
-            quatMul(&t->rot[D_0017B8C4], &t->rot[D_0017B8C4] - 1, &a->unk4[a->unk14]);
-            normalize4(&t->rot[D_0017B8C4]);
-            t->vel[D_0017B8C4].q = a->unk4[a->unk14].q;
-            CALC(a);
+            q = (Vec4 *)&qs;
+            normalize4nc(q);
+            limit = limit * 0.017453293f;
+            GetLimitationQuaternion(&a->unk4[a->unk14], q, limit + limit);
+            quatMul(ROT(t), ROT(t) - 1, &a->unk4[a->unk14]);
+            normalize4(ROT(t));
+            VEL(t).q = a->unk4[a->unk14].q;
+            calcMatrix(a);
         } else {
-            float s = t->unk3C8;
-            if (0.0f < s) {
-                Vec4 *p = &a->unk4[a->unk14];
-                Vec4 *vel;
+            float ratio = t->unk3C8;
 
-                m[0].q = p->q;
-                vel = &t->vel[D_0017B8C4];
+            if (0.0f < ratio) {
+                Vec4 *node = &NODE(a);
+                Vec4 *vel = &VEL(t);
+
+                m[0].q = node->q;
                 d.f = dot4(vel, &m[0]);
                 if (d.i < 0)
                     scale4(&m[0], -1.0f);
-                lerp4(p, vel, &m[0], s);
+                lerp4(node, vel, &m[0], ratio);
                 normalize4(&a->unk4[a->unk14]);
-                CALC(a);
+                calcMatrix(a);
             } else {
-                t->vel[D_0017B8C4].q = a->unk4[a->unk14].q;
+                VEL(t).q = a->unk4[a->unk14].q;
             }
-            t->pos[D_0017B8C4].q = ((Vec4 *)(a->unk8 + (a->unk14 << 6) + 0x30))->q;
-            t->rot[D_0017B8C4].q = a->unkC[a->unk14].q;
+            t->pos[D_0017B8C4].q = a->unk8[a->unk14][3].q;
+            ROT(t)->q = a->unkC[a->unk14].q;
         }
     } else {
-        t->pos[D_0017B8C4].q = ((Vec4 *)(a->unk8 + (a->unk14 << 6) + 0x30))->q;
-        t->rot[D_0017B8C4].q = a->unkC[a->unk14].q;
-        t->vel[D_0017B8C4].q = a->unk4[a->unk14].q;
+        t->pos[D_0017B8C4].q = a->unk8[a->unk14][3].q;
+        ROT(t)->q = a->unkC[a->unk14].q;
+        VEL(t).q = a->unk4[a->unk14].q;
     }
     D_0017B8C4++;
 }
-#endif
