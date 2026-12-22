@@ -1,7 +1,6 @@
-#ifdef NONMATCHING
-/* Parked: 4 diffs. The goto loop with the success path returning through the sibling call gives the
-   Original layout and tail call. Remaining: the loop entry test is bgezl (ld $s0 in the delay slot)
-   where the Original has bgez with the hoisted rootPtn lui in the slot, then a nop before the body. */
+/* A goto loop, so the success path returns through the sibling call. Keeping the entry test in w
+   gives the plain bgez with the hoisted rootPtn lui in its slot, and the do/while(0) around the
+   first call gives the loop alignment before it. */
 extern char *GetScriptLayoutClass(void *);
 extern void *dynamic_cast_to_camera_obj(void *);
 extern char *get_camera_obj_layout_class(void *);
@@ -37,9 +36,12 @@ static void func_000748C0(unsigned char *o)
     int w;
 
     l = layoutClass(o);
-    if (*(int *)(l + 0x174) < 0) {
+    w = *(int *)(l + 0x174) < 0;
+    if (w) {
     loop:
+        do {
         w = InitCollisionWork(rootPtn, *(int *)(*(int *)(l + 0x184) + 0x20), l, 1);
+        } while (0);
         if (w != 0) {
             l = layoutClass(o);
             *(int *)(l + 0x174) = w;
@@ -53,4 +55,3 @@ static void func_000748C0(unsigned char *o)
             goto loop;
     }
 }
-#endif
