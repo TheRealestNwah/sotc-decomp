@@ -13,6 +13,7 @@
   "src/xff/GAMECORE/_initBaseMoveTmpWork.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/arrow_manager.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/bgm_script.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/calcAttainPosForAttainRange.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_etc_condition.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_target_angle.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/cerberus_script.c": ["-fno-strict-aliasing"],
