@@ -11,6 +11,8 @@
   "src/xff/GAMECORE/base_move_ctrl.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/bgm_script.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/bird_ctrl.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/camera_default_angle.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/camera_dist_to_look_at.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_etc_condition.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_target_angle.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/cerberus_script.c": ["-fno-strict-aliasing"],
