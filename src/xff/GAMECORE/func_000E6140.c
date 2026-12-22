@@ -24,13 +24,20 @@ extern void constructor_camera_collision_data(void *);
 extern void func_000ECB78(void *, void *);
 extern void func_000ECBA0(void *);
 
-#ifdef NONMATCHING /* 8 diffs: only the order of the three swc1 stores and the sq of +0x20 in the 0x60 and 0x120 init blocks differs, plus the 0x160 block storing its +0x34 float through $s0 instead of the block pointer. Each block spells out its own store order (the w temp in the 0x160 block fixes that block's order); calls, offsets and constants match */
-#define PT(v, o) Vec4 *v = (Vec4 *)(p + (o))
-#define W(v, k) (((float *)&v[3])[k])
-
+#ifdef NONMATCHING /* 3 diffs with -fno-strict-aliasing (8 before, without it): the five spring blocks are one inline helper in natural order. Left: the first block's 4.5f store comes before its y and x stores. The later blocks get the Original's order from how many instructions depend on each store. */
 #define F(o) (*(float *)(p + (o)))
 #define I(o) (*(int *)(p + (o)))
 #define V(o) (*(Vec4 *)(p + (o)))
+
+typedef struct { Vec4 a, b, c; float x, y, z; } Sp;
+static inline void initSp(Sp *s)
+{
+    s->a = ZeroPoint;
+    s->b = ZeroPoint;
+    s->c = ZUnitVector;
+    s->x = s->y = 0.0f;
+    s->z = 4.5f;
+}
 
 void func_000E6140(char *p, void *a1)
 {
@@ -42,50 +49,11 @@ void func_000E6140(char *p, void *a1)
     F(0x10) = zero;
     F(0xC) = zero;
     constructor_game_camera_mode_local_parameter(p + 0x14);
-    {
-        PT(v, 0x60);
-        v[0] = ZeroPoint;
-        v[1] = ZeroPoint;
-        v[2] = ZUnitVector;
-        W(v, 0) = zero;
-        W(v, 1) = zero;
-        W(v, 2) = 4.5f;
-    }
-    {
-        PT(v, 0xA0);
-        v[0] = ZeroPoint;
-        v[1] = ZeroPoint;
-        v[2] = ZUnitVector;
-        W(v, 0) = W(v, 1) = zero;
-        W(v, 2) = 4.5f;
-    }
-    {
-        PT(v, 0xE0);
-        v[0] = ZeroPoint;
-        v[1] = ZeroPoint;
-        v[2] = ZUnitVector;
-        W(v, 0) = W(v, 1) = zero;
-        W(v, 2) = 4.5f;
-    }
-    {
-        PT(v, 0x120);
-        v[0] = ZeroPoint;
-        v[1] = ZeroPoint;
-        W(v, 0) = zero;
-        W(v, 1) = zero;
-        v[2] = ZUnitVector;
-        W(v, 2) = 4.5f;
-    }
-    {
-        PT(v, 0x160);
-        float *w;
-        v[0] = ZeroPoint;
-        w = (float *)&v[3];
-        v[1] = ZeroPoint;
-        v[2] = ZUnitVector;
-        W(v, 0) = w[1] = zero;
-        W(v, 2) = 4.5f;
-    }
+    initSp((Sp *)(p + 0x60));
+    initSp((Sp *)(p + 0xA0));
+    initSp((Sp *)(p + 0xE0));
+    initSp((Sp *)(p + 0x120));
+    initSp((Sp *)(p + 0x160));
     F(0x1A0) = one;
     constructor_double_spring_interp_cntrl(p + 0x1A4, eps);
     F(0x1C4) = zero;
