@@ -1,0 +1,213 @@
+#ifndef GAMECORE_SMALL_LIZARD_H
+#define GAMECORE_SMALL_LIZARD_H
+
+#include "common.h"
+
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
+
+typedef struct {
+    int f0;
+    int status;
+} ScriptDef;
+
+typedef struct {
+    char pad0[0x190];
+    float dt;
+    char pad194[0x9C];
+    char x230[4];
+} GlobalVar;
+
+typedef struct {
+    int state;
+    char pad4[0x44 - 4];
+    int id;
+    char pad48[0x12C - 0x48];
+    float timer;
+    float limit;
+    char pad134[0x180 - 0x134];
+    Vec4 rot;
+    char pad190[0x19C - 0x190];
+    int dir;
+    int motion;
+    float turn;
+    char pad1A8[0x1D4 - 0x1A8];
+    int hit;
+    char pad1D8[0x1E0 - 0x1D8];
+    Vec4 fallDir;
+    char pad1F0[0x204 - 0x1F0];
+    float speed;
+} Actor;
+
+typedef struct {
+    char pad0[0x24];
+    float scale;
+    float size;
+    int layout;
+    char pad30[4];
+} AnimalType;
+
+typedef struct {
+    char pad0[0x10];
+    AnimalType *types;
+} AnimalTypeTable;
+
+typedef struct {
+    char pad0[0xC];
+    int flag;
+    char pad10[0x10];
+    s128 pos;
+    float f30;
+    short type;
+    char pad36[0xA];
+    float f40;
+    char pad44[0xC];
+    short s50;
+    short s52;
+} SObjNode;
+
+typedef struct { unsigned int h; float r; } Ent;
+
+typedef struct {
+    char pad0[0x44];
+    void *parent;
+    char pad48[0x90 - 0x48];
+    float dist;
+    char pad94[0x140 - 0x94];
+    float range;
+    char pad144[4];
+    float speed;
+} HorseAIWork;
+
+typedef struct {
+    char pad0[0x10];
+    int *p10;
+} ScriptWork;
+
+typedef struct {
+    int kind;
+    char pad4[0x3C];
+    float *rand40;
+    char pad44[0xE0];
+    float f124;
+    int n128;
+    int n12C;
+    char pad130[4];
+    int n134;
+    int n138;
+    char pad13C[4];
+    float f140;
+    char pad144[0x4C];
+    int state;
+    int next;
+    char pad198[4];
+    int n19C;
+    int n1A0;
+    char pad1A4[8];
+    int n1AC;
+    float f1B0;
+    char pad1B4[0x14];
+    int n1C8;
+    char pad1CC[4];
+    float f1D0;
+    int n1D4;
+    char pad1D8[8];
+    Vec4 v1E0;
+    Vec4 v1F0;
+    float f200;
+} GexWork;
+
+typedef struct {
+    char pad0[0xFF0];
+    int target;
+    char padFF4[0xFF8 - 0xFF4];
+    int targetId;
+    char padFFC[0x1000 - 0xFFC];
+    Vec4 targetPos;
+} CharWork;
+
+typedef union { float *p; float f; } UF;
+
+typedef struct {
+    Vec4 pos;
+    float f10;
+    short type;
+    char pad16[8];
+    unsigned short flags;
+    float height;
+} KiteParam;
+
+typedef struct {
+    long long d[8];
+} GeoPtr;
+
+typedef struct {
+    GeoPtr g;
+    char pad40[0x10];
+} ClipHit;
+
+typedef struct {
+    char pad0[0x30];
+    s128 pos;
+} NodeMatrix;
+
+typedef struct {
+    char pad0[0x30];
+    int child;
+    char pad34[4];
+    int parent;
+    char pad3C[4];
+} NodeInfo;
+
+typedef struct {
+    char pad0[8];
+    NodeInfo *nodes;
+} NodeTree;
+
+typedef struct {
+    int object;
+    Vec4 *local;
+    NodeMatrix *matrices;
+    Vec4 *global;
+    NodeTree *tree;
+    int node;
+} LegCtrl;
+
+typedef struct {
+    int parent;
+    int child;
+    int contact;
+    int padC;
+    Vec4 root;
+    Vec4 joint;
+    Vec4 foot;
+    Vec4 side;
+    Vec4 up;
+    Vec4 dir;
+    Vec4 inverse;
+    Vec4 quat;
+} LegWork;
+
+typedef struct {
+    char pad0[0x40];
+    s128 hit;
+} Geometry;
+
+void Kite_SucceedKitePathWork(void *arg0, void *arg1);
+void *GexInitCommonFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag, float *dir);
+void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag, float *dir, float ratio);
+void nico_SmallKameStart(void);
+void nico_SmallLizardStart(void);
+void GexCutTail(void *actor);
+void AI_SetQuaternionFromGP(float *q, void *gp);
+void GexInitFunc(void *a, void *b, void *c, void *d, void *e);
+void GexCeilInitFunc(void *a, void *b, void *c, void *d, void *e);
+void GexWallInitFunc(void *a, void *b, void *c, void *d, void *e);
+void lizard_head(void);
+void lizard_chest(void *obj);
+void lizard_waist(void);
+void lizard_tail(void *obj);
+
+#endif
