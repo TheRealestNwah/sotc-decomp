@@ -1,15 +1,11 @@
-/* Steps a point around a half circle of radius r in the YZ plane and runs the
- * collision finder on each segment; returns 1 on the first hit. */
-/* Parked: 5 diffs. n is pinned to s4 as in the Original, and (float)n is
- * converted before 1.0f is loaded, both laundered, which puts them in f1/f2.
- * Holding the callback in a local set after the step setup materialises its
- * address right before the call like the Original. Remaining: &cur and &w
- * swap s5/s6 (the Original rematerialises sp+0x20 for the call). The
- * constants are laundered so cse2 doesn't share the outer pi/32768 with the loop.
- */
-#ifdef NONMATCHING
+/* Steps a point around a half circle of radius r in the YZ plane and runs the collision finder on
+ * each segment; returns 1 on the first hit. */
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
+typedef union {
+    s128 q;
+    float f[4];
+    int i[4];
+} Vec4;
 
 extern float iosGetTableSin(short);
 extern float iosGetTableCos(short);
@@ -50,7 +46,8 @@ static inline void transformPoint(Vec4 *out, Vec4 *v, Vec4 *quat, Vec4 *pos)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(quat), "r"(pos) : "memory");
+                         :
+                         : "r"(out), "r"(v), "r"(quat), "r"(pos));
 }
 
 static inline void makePoint(Vec4 *out, float r, float a)
@@ -61,22 +58,15 @@ static inline void makePoint(Vec4 *out, float r, float a)
     out->f[2] = r * iosGetTableCos(ang);
     out->f[3] = 1.0f;
 }
-static inline void makePoint0(Vec4 *out, float r, float a, float one)
+static inline int blocked(void *ctx, Vec4 *to, Vec4 *from, void *db, int (*cb)())
 {
-    float k = 32768.0f, pi = 3.1415927f;
-    short ang;
-    __asm__("" : "+f"(k), "+f"(pi));
-    ang = (int)(a * k / pi);
-    out->i[0] = 0;
-    out->f[1] = r * iosGetTableSin(ang);
-    out->f[2] = r * iosGetTableCos(ang);
-    out->f[3] = one;
+    return ClipCollisionFinderCallBack(ctx, to, from, db, cb, 0);
 }
 
-int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *quat, int n_, void *db, float r)
+int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *quat, int n, void *db,
+                                                 float r)
 {
     int (*cb)();
-    register int n __asm__("$20") = n_;
     Vec4 prev;
     Vec4 v;
     Vec4 cur;
@@ -86,13 +76,8 @@ int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *qua
     int i;
 
     start = (r < 0.0f) ? 0.78539813f : -0.78539813f;
-    {
-        float fn = (float)n;
-        float one = 1.0f;
-        __asm__("" : "+f"(one), "+f"(fn));
-        step = one / fn;
-        makePoint0(&v, r, start, one);
-    }
+    step = 1.0f / (float)n;
+    makePoint(&v, r, start);
     cb = func_00064660;
     transformPoint(&prev, &v, quat, pos);
     for (i = 0; i < n; i++) {
@@ -101,10 +86,9 @@ int charrootdyn_getCyclicCollisionDetectZYOneWay(void *ctx, Vec4 *pos, Vec4 *qua
             t = -t;
         makePoint(&w, r, t);
         transformPoint(&cur, &w, quat, pos);
-        if (ClipCollisionFinderCallBack(ctx, &cur, &prev, db, cb, 0))
+        if (blocked(ctx, &cur, &prev, db, cb))
             return 1;
         prev.q = cur.q;
     }
     return 0;
 }
-#endif

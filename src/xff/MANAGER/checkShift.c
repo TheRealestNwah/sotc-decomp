@@ -1,174 +1,161 @@
-/* Parked: 35 words differ, all from one delay slot (built with -fno-strict-aliasing).
- * In the last block, the null test of the second dldEntry takes its slot from the target
- * (daddu v0,zero) in the Original and from the fall-through (lui v0) here, which leaves an extra
- * three-word zero block and shifts the rest. The first block's copy of the same helper matches.
- * Tried: empty asm on the fall-through (stops the three copies from merging), other forms of
- * dldEntry, one exit, all 24 store orders of the tail, one permuter run. */
-#ifdef NONMATCHING
-/* One motion shift: when it fires and which motion it leads to. */
+/* When one motion change happens and which motion it leads to: 0 if it does not, 2 if its time has
+ * passed. func_00053F80 (motion_change_predict.c) contains the same code twice, inlined. */
+#define FIELD(p, type, offset) (*(type *)((char *)(p) + (offset)))
+
+/* A change from one motion to another. */
 typedef struct {
-    int id;
-    unsigned int from;
-    unsigned int to;
-    float time;
+    unsigned int motion;
+    unsigned int kind;
+    unsigned int next;
+    float frame; /* below 0: when the motion ends; from 100000: counted from the end */
     float blend;
-    int flags;
-    int params[1];
-} ShiftDef;
+    int unk14;
+    int unk18;
+} MotionChange;
 
 typedef struct {
-    int pad0[2];
-    int active;
+    int unk0;
+    void *orient;
+    int valid;
     float wait;
     float frame;
-    int to;
-    int from;
+    void *next;
+    void *kind;
     float blend;
-    int flags;
-    int *params;
-    int inside;
-} ShiftInfo;
+    int unk20;
+    int *unk24;
+    int early;
+} MotionPrediction;
 
-typedef struct {
-    char *res;
-    int pad4;
-    float frame;
-    float prev;
-    int pad10[2];
-    float now;
-    float speed;
-    int loops;
-    int pad24;
-    float scale;
-} MotionState;
-
-extern int DldSysUndefSymbol;
+extern char *DldSysUndefSymbol;
 extern int GetMotionResourceFrames(void *);
 
-static inline int dldEntry(unsigned int *h)
+static inline void *dldEntry(unsigned int *reference)
 {
-    unsigned int enc = *h;
-    unsigned int off = enc & 0x3FFFF;
-    int *o = off ? *(int **)((char *)h - off) : 0;
+    unsigned int encoded = *reference;
+    unsigned int offset = encoded & 0x3FFFF;
+    char *module = offset != 0 ? *(char **)((char *)reference - offset) : 0;
 
-    if (o != 0 && o != (int *)DldSysUndefSymbol) {
-        return o[4] + ((enc >> 18) & 0xFFF) * *(int *)(o[2] + 0xC);
+    return module != 0 && module != DldSysUndefSymbol
+               ? *(char **)(module + 0x10) +
+                     ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC)
+               : 0;
+}
+
+static inline void setTargetAt(MotionPrediction *out, MotionChange *change, unsigned int *next)
+{
+    out->next = dldEntry(next);
+    out->kind = dldEntry(&change->kind);
+    out->blend = change->blend;
+    out->unk20 = change->unk14;
+    out->unk24 = &change->unk18;
+}
+
+static inline float wrapFrame(float frame, int frames)
+{
+    return frame + (frame < 0.0f ? (float)frames : 0.0f);
+}
+
+static inline float notNegative(float x) { return x < 0.0f ? 0.0f : x; }
+
+static inline void setTarget(MotionPrediction *out, MotionChange *change)
+{
+    setTargetAt(out, change, &change->next);
+}
+
+static inline float frameRate(char *c, char *anim, char *motion)
+{
+    return (float)FIELD(motion, int, 0x5C) * FIELD(c, float, 0x374) * FIELD(anim, float, 0x1C) *
+           FIELD(c, float, 0x524);
+}
+
+static inline float inverse(float rate) { return rate != 0.0f ? 1.0f / rate : 0.0f; }
+
+static inline float secondsPerFrame(char *c, char *anim, char *motion)
+{
+    return inverse(frameRate(c, anim, motion));
+}
+
+int checkShift(MotionChange *change, MotionPrediction *out, char *c, char *anim)
+{
+    char *motion = FIELD(anim, char *, 0);
+    char *resource = motion + 0x50;
+    int frames;
+    float frame;
+
+    if (resource != 0) {
+        frames = GetMotionResourceFrames(resource);
+        frame = change->frame;
+        if (frame < 100000.0f) {
+            if (!(frame < 0.0f))
+                frame *= FIELD(anim, float, 0x28);
+            if (frame < 0.0f) {
+                if (FIELD(anim, int, 0x20) != 0) {
+                    float spf = secondsPerFrame(c, anim, motion);
+
+                    out->valid = 1;
+                    out->wait = FIELD(anim, float, 8) * spf;
+                    out->frame = frames;
+                    setTarget(out, change);
+                    out->early = 0;
+                    return 1;
+                }
+            } else if (frame <= FIELD(anim, float, 0x18)) {
+                if (frame == 0.0f) {
+                    float spf = secondsPerFrame(c, anim, motion);
+                    float left = FIELD(anim, float, 8) - FIELD(anim, float, 0xC);
+
+                    left = wrapFrame(left, frames);
+                    left = notNegative(left);
+                    out->valid = 1;
+                    out->wait = left * spf;
+                    out->frame = FIELD(anim, float, 0xC);
+                    setTarget(out, change);
+                    out->early = 1;
+                    return 1;
+                } else {
+                    float left = FIELD(anim, float, 0x18) - FIELD(anim, float, 0xC);
+                    float at =
+                        frame < FIELD(anim, float, 0x18) - left ? FIELD(anim, float, 0xC) : frame;
+
+                    out->valid = 1;
+                    out->wait = 0.0f;
+                    out->frame = at;
+                    setTarget(out, change);
+                    out->early = 1;
+                    return 1;
+                }
+            }
+        } else {
+            float total;
+            float left;
+            float at;
+
+            frame = (frame - 100000.0f) * FIELD(anim, float, 0x28);
+            total = FIELD(anim, float, 0x18) - FIELD(c, float, 0x434);
+            left = total - frame;
+            at = FIELD(anim, float, 8) - left;
+            at = wrapFrame(at, frames);
+            if (!(frame <= total))
+                return 2;
+            {
+                float spf = secondsPerFrame(c, anim, motion);
+
+                out->valid = 1;
+                out->frame = at;
+                out->wait = left * spf;
+                setTarget(out, change);
+                out->early = 1;
+                return 1;
+            }
+        }
+    } else {
+        out->valid = 1;
+        out->wait = 0.0f;
+        out->frame = 0.0f;
+        setTarget(out, change);
+        out->early = 1;
+        return 1;
     }
     return 0;
 }
-
-/* Seconds per motion frame, 0 when the motion stands still. */
-static inline float secondsPerFrame(char *res, MotionState *m, char *c)
-{
-    float length = (float)*(int *)(res + 0x5C);
-    float speed = *(float *)(c + 0x374);
-    float scale = m->speed;
-    float global = *(float *)(c + 0x524);
-    float rate = length * speed * scale * global;
-
-    return rate == 0.0f ? 0.0f : 1.0f / rate;
-}
-
-static inline void setTarget(ShiftInfo *out, ShiftDef *def)
-{
-    out->to = dldEntry(&def->to);
-    out->from = dldEntry(&def->from);
-    out->blend = def->blend;
-    out->flags = def->flags;
-    out->params = def->params;
-    out->inside = 1;
-}
-
-static inline void setTarget0(ShiftInfo *out, ShiftDef *def, int inside)
-{
-    out->to = dldEntry(&def->to);
-    out->from = dldEntry(&def->from);
-    out->blend = def->blend;
-    out->flags = def->flags;
-    out->params = def->params;
-    out->inside = inside;
-}
-
-static inline float wrapFrame(float d, int frames)
-{
-    return d < 0.0f ? d + (float)frames : d + 0.0f;
-}
-
-static inline float clampZero(float d) { return d < 0.0f ? 0.0f : d; }
-
-int checkShift(ShiftDef *def, ShiftInfo *out, char *c, MotionState *m)
-{
-    char *res = m->res;
-    void *motion = res + 0x50;
-
-    if (motion != 0) {
-        int frames = GetMotionResourceFrames(motion);
-        float t = def->time;
-
-        if (t < 100000.0f) {
-            if (!(t < 0.0f)) {
-                t *= m->scale;
-            }
-            if (t < 0.0f) {
-                if (m->loops != 0) {
-                    {
-                        float inv = secondsPerFrame(res, m, c);
-
-                        out->active = 1;
-                        out->wait = m->frame * inv;
-                        out->frame = (float)frames;
-                        setTarget0(out, def, 0);
-                    }
-                    return 1;
-                }
-                return 0;
-            }
-            if (!(t <= m->now)) {
-                return 0;
-            }
-            if (t == 0.0f) {
-                float inv = secondsPerFrame(res, m, c);
-                float d = m->frame - m->prev;
-
-                d += d < 0.0f ? (float)frames : 0.0f;
-                d = d < 0.0f ? 0.0f : d;
-                out->active = 1;
-                out->wait = d * inv;
-                out->frame = m->prev;
-                setTarget(out, def);
-                return 1;
-            } else {
-                out->frame = t < m->now - (m->now - m->prev) ? m->prev : t;
-                out->active = 1;
-                out->wait = 0.0f;
-                setTarget(out, def);
-                return 1;
-            }
-        } else {
-            float end;
-            float at;
-            float d;
-
-            t = (t - 100000.0f) * m->scale;
-            end = m->now - *(float *)(c + 0x434);
-            at = end - t;
-            d = m->frame - at;
-            d += d < 0.0f ? (float)frames : 0.0f;
-            if (!(t <= end)) {
-                return 2;
-            }
-            out->wait = at * secondsPerFrame(res, m, c);
-            out->active = 1;
-            out->frame = d;
-            setTarget(out, def);
-            return 1;
-        }
-    } else {
-        out->active = 1;
-        out->wait = 0.0f;
-        out->frame = 0.0f;
-    }
-    setTarget(out, def);
-    return 1;
-}
-#endif
