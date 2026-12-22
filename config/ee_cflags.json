@@ -147,6 +147,7 @@
   "src/xff/MANAGER/DebugGetParentCharColAttr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": ["-fno-rerun-loop-opt"],
   "src/xff/MANAGER/GAMEUTIL_is_reach_aim_pitch_dir.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetCharaVCollisionStatus.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBNext3.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBNext3Direct.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBPlaneNormalZQuaternion.c": ["-fno-strict-aliasing"],
