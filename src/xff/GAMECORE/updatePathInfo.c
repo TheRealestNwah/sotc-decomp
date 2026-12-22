@@ -1,78 +1,87 @@
+/* Refreshes the path table B_001A03E0 every frame: the first script object with its character, and for each of the
+ * four path lists the points of its objects and their total count. */
+typedef struct {
+    int v[9];
+} PathPoint;
+
+typedef struct {
+    PathPoint pt[4];
+    int count;
+    int total;
+} PathGroup;
+
+typedef struct {
+    char pad0[0x5408];
+    PathGroup group[4];
+    int first;
+    int chr;
+} PathInfo;
+
 extern char gcGlobalVar[];
-extern char B_001A03E0[];
-extern char B_001A57E8[];
+extern PathInfo B_001A03E0;
+extern PathGroup B_001A57E8[4]; /* B_001A03E0.group */
 extern int SCRGetFirstObj(void *);
 extern int GetCharacterClass(int);
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
-typedef struct {
-    int v[9];
-} PathPoint;
+#define I(b, o) (*(int *)((char *)(b) + (o)))
 
-/* Parked: 2 diffs. Reading `it` through its address (from the permuter) makes the inner loop match; zeroing i before off and reading cnt back from the stored point fix the s2 zeroing and the 0x3C load. Left: the Original hoists the gcGlobalVar lui (s4) before the off zeroing (s3). */
-#ifdef NONMATCHING
+static inline void setPoint(PathPoint *p, char *obj)
+{
+    p->v[0] = I(obj, 0x38);
+    p->v[1] = I(obj, 0x3C);
+    p->v[2] = I(obj, 0x40);
+    p->v[3] = I(obj, 0x44);
+    p->v[4] = I(obj, 0x48);
+    p->v[5] = I(obj, 0x4C);
+    p->v[6] = I(obj, 0x50);
+    p->v[7] = I(obj, 0x54);
+    p->v[8] = I(obj, 0x58);
+}
+
+static inline void addPoint(PathGroup *g, char *obj)
+{
+    PathPoint *p = &g->pt[g->count];
+
+    setPoint(p, obj);
+    if (p->v[1] != 0)
+        g->total += *(int *)p->v[1];
+    g->count++;
+}
+
+static inline void setFirst(int first)
+{
+    B_001A03E0.first = first;
+    if (first != 0)
+        B_001A03E0.chr = GetCharacterClass(first);
+    else
+        B_001A03E0.chr = 0;
+}
+
 void updatePathInfo(void)
 {
-    int first;
-    void ***pit;
-    int i;
-    char *e;
-    char *w;
-    int off;
+    PathGroup *base;
     void **it;
     char *obj;
+    int i;
 
-    first = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-    w = B_001A03E0;
-    __asm__("" : "+r"(w));
-    *(int *)(w + 0x5668) = first;
-    if (first != 0) {
-        *(int *)(w + 0x566C) = GetCharacterClass(first);
-    } else {
-        *(int *)(w + 0x566C) = 0;
-    }
-    i = 0;
-    off = 0;
-    do {
-        e = off + B_001A57E8;
-        *(int *)(e + 0x90) = 0;
-        *(int *)(e + 0x94) = 0;
+    setFirst(SCRGetFirstObj(gcGlobalVar + 0x2B0));
+    base = B_001A57E8;
+    for (i = 0; i < 4; i++) {
+        /* Setting g twice keeps the loop from stepping it as a pointer, as in the Original. */
+        PathGroup *g = base;
+
+        g = (PathGroup *)(i * 0x98 + (int)base);
+        g->count = 0;
+        g->total = 0;
         obj = 0;
-        it = isysGroupForFirst(gcGlobalVar + 0x2EC + i * 4, 0);
-        if (it != 0) {
-            do {
-                PathPoint *pt;
-                int *cnt;
-
-                obj = *it;
-                pt = (PathPoint *)(e + *(int *)(e + 0x90) * 0x24);
-                pt->v[0] = *(int *)(obj + 0x38);
-                pt->v[1] = *(int *)(obj + 0x3C);
-                cnt = (int *)pt->v[1];
-                pt->v[2] = *(int *)(obj + 0x40);
-                pt->v[3] = *(int *)(obj + 0x44);
-                pt->v[4] = *(int *)(obj + 0x48);
-                pt->v[5] = *(int *)(obj + 0x4C);
-                pt->v[6] = *(int *)(obj + 0x50);
-                pit = &it;
-                pt->v[7] = *(int *)(obj + 0x54);
-                pt->v[8] = *(int *)(obj + 0x58);
-                if (cnt != 0) {
-                    *(int *)(e + 0x94) = *(int *)(e + 0x94) + *cnt;
-                }
-                *(int *)(e + 0x90) = *(int *)(e + 0x90) + 1;
-                it = isysGroupForNext(*pit, 0);
-            } while (it != 0);
+        for (it = isysGroupForFirst(gcGlobalVar + 0x2EC + i * 4, 0); it != 0; it = isysGroupForNext(*&it, 0)) {
+            obj = *it;
+            addPoint(g, obj);
         }
-        if (obj != 0) {
+        if (obj != 0)
             isysGroupForExit(obj, 0);
-        }
-        i++;
-        off += 0x98;
-    } while (i < 4);
+    }
 }
-#else
-extern void updatePathInfo(void);
-#endif
