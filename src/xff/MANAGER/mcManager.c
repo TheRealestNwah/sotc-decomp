@@ -1,5 +1,4 @@
-/* Parked: 2 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 119 without; was 21). Case 6 uses a local McReq *r = &B_0014CAD0 and size = 0x400 set before strcpy, which also drops the old park's unreachable read through an uninitialized pointer. Remaining: hi(&B_0014CAD0) and hi(RO_0011AAB8) hoisted into swapped $s7/$fp. */
-#ifdef NONMATCHING
+/* Memory card thread: serves one request at a time from the B_0014DB10 queue. */
 typedef struct McStep {
     int arg;
     int (*fn)(void *);
@@ -32,9 +31,9 @@ typedef struct McMsg {
 extern McStep *B_0014DB38;
 extern McReq B_0014CAD0;
 extern char B_0014DB10[];
-extern char RO_0011AA90[];
-extern char RO_0011AAB8[];
-extern char RO_0011AAE8[];
+extern char RO_00140D30[];
+extern char RO_00140D58[];
+extern char RO_00140D88[];
 extern void iosRecvMsg(void *, void *, int);
 extern int iosMcGetInfo(int, int, void *);
 extern int iosMcChDir(int, int, char *);
@@ -82,13 +81,13 @@ void mcManager(void)
             McReq *r;
             int size;
             McStep *s;
-            if ((req->result = iosMcChDir(port, slot, RO_0011AA90)) != 0)
+            if ((req->result = iosMcChDir(port, slot, RO_00140D30)) != 0)
                 break;
             r = &B_0014CAD0;
             size = 0x400;
             r->port = port;
             r->slot = slot;
-            strcpy(r->name, RO_0011AAB8);
+            strcpy(r->name, RO_00140D58);
             r->unk28 = size;
             r->size = size;
             r->unk30 = 0;
@@ -121,11 +120,10 @@ void mcManager(void)
             req->result = iosMcReadFile(req->port, req->slot, req->name, req->unk24, req->unk18, req->unk1C);
             break;
         default:
-            LoaderSysPrintf(RO_0011AAE8, msg->type);
+            LoaderSysPrintf(RO_00140D88, msg->type);
             break;
         }
     done:
         msg->type = 0;
     }
 }
-#endif
