@@ -1,5 +1,3 @@
-/* func_000218E0: Parked attempt, 1 diff (was 302), same size. Fresh rewrite: getKind helper as in func_00020850, a switch on the kind, and forceLoadSeamlessStage() with no argument followed by return at each hit. Remaining: the bltz after getChipNo(i, j) in the default case is a bltzl here (reorg annuls the D_0017A318 load it takes from the branch target; the Original does not). Break/return forms, loop forms, empty asm and a 25 minute permuter run did not change it. */
-#ifdef NONMATCHING
 typedef struct {
     unsigned int lo : 4;
     unsigned int hi : 28;
@@ -43,10 +41,11 @@ typedef struct {
 } Rect;
 
 extern StageMap D_0017A340;
+extern ChipRow *D_0017A348;
+extern int D_0017A314;
 extern int D_0017A318;
 extern int SeamlessStageLoadComplete(void);
 extern void forceLoadSeamlessStage(void);
-extern int func_0001EF58(int, int, int, int, int, int, int);
 extern void func_00021020(int, int, int, int);
 extern void scrRun(void);
 
@@ -68,13 +67,72 @@ static inline int getChipState(int no, int z)
     return s;
 }
 
+static inline int getChipStateAt(int no, int z)
+{
+    int s;
+
+    if (no != -1)
+        s = D_0017A348[no].flags[z].lo;
+    else
+        s = 7;
+    return s;
+}
+
 static inline int getKind(int x, int y)
 {
     Grp *g = D_0017A340.chips[getChipNo(x, y)].grp;
     return g != 0 ? g->kind : 0;
 }
 
-void func_000218E0(int x, int y, int cx, int cy)
+/* Visibility test for map chip (x, y) on layer z: only chips whose state is 0 or 5 qualify. By group kind: kind 1 is visible when it shares its group with the chip at (ox, oy); kinds 2 and 3 additionally need the same group or chip +0x14 set, then pass the range test; kinds 0, 4 and 5 take the range test alone. The range test (VIEW) on layer 0 checks |d + 0.5| <= D_0017A314 on both axes around (cx, cy); on other layers the chip must lie outside that square but inside the one of D_0017A314 + D_0017A318. ABS evaluates its argument twice, as in the Original. */
+#define ABS(a) ((a) < 0.0f ? -(a) : (a))
+#define inRange(dx, dy, r) (ABS((float)(dx) + 0.5f) <= (float)(r) && ABS((float)(dy) + 0.5f) <= (float)(r))
+
+#define VIEW                                                     \
+    if (z == 0) {                                                \
+        if (inRange(x - cx, y - cy, D_0017A314))                 \
+            return 1;                                            \
+    } else {                                                     \
+        if (!inRange(x - cx, y - cy, D_0017A314) &&              \
+            inRange(x - cx, y - cy, D_0017A314 + D_0017A318))    \
+            return 1;                                            \
+    }
+
+static int func_0001EF58(int x, int y, int z, int cx, int cy, int ox, int oy)
+{
+    int no = getChipNo(x, y);
+    Grp *g;
+    int kind;
+
+    if (no < 0)
+        return 0;
+    if (getChipStateAt(no, z) == 0 || getChipStateAt(no, z) == 5) {
+        g = D_0017A340.chips[no].grp;
+        kind = g != 0 ? g->kind : 0;
+        switch (kind) {
+        case 1:
+            if (D_0017A340.chips[no].grp == D_0017A340.chips[getChipNo(ox, oy)].grp)
+                return 1;
+            break;
+        case 2:
+        case 3:
+            if (D_0017A340.chips[no].grp != D_0017A340.chips[getChipNo(ox, oy)].grp && D_0017A340.chips[no].f14 == 0)
+                break;
+            VIEW;
+            break;
+        case 0:
+        case 4:
+        case 5:
+            VIEW;
+            break;
+        }
+    }
+    return 0;
+}
+
+/* Loads the first unloaded visible chip next to (x, y) at once: the chips of the current group, or the square around
+ * the player. func_0001EF58 has to be defined in this file for the match (one delay slot). */
+static void func_000218E0(int x, int y, int cx, int cy)
 {
     Grp *g;
     int kind;
@@ -146,4 +204,3 @@ void func_000218E0(int x, int y, int cx, int cy)
         break;
     }
 }
-#endif
