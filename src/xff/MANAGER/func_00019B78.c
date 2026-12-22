@@ -1,73 +1,97 @@
-/* Parked: 106 diffs. Two-buffer GIF display list for a small triangle fan. The vertex quadwords (a 0.866/-0.5 triangle, twice) are stored element by element on the stack, in offset order, and copied in. The 64-bit GIF tag constants are locals set up before the iosMallocAlign call, which puts them in $s2-$s6 as in the Original. The declaration order (reversed) picks the register for each. Remaining: the float constants load in a different order and gcc stores the five reused values early; the sel words are computed with movz instead of the Original's two movn copies (writing sel inline twice made it worse, 126); and the tail stores after the copy loop advance the pointer with separate addiu in the Original. */
+/* Parked: 11 diffs (was 106). Same builder as func_000183F0 (see include/manager/drawpacket.h) with its eight
+   vertices on the stack; everything after the iosMallocAlign call matches. The Original only reorders the
+   vertex stores within each vertex, which the asm chain between vertices reproduces. Remaining: the chain
+   delays the stack adjustment and four other prologue instructions. */
 #ifdef NONMATCHING
-typedef int s128 __attribute__((mode(TI)));
-typedef long s64;
+#include "manager/drawpacket.h"
 
-extern char rootPtn[];
-extern void *iosMallocAlign(char *, int, int);
-
-static void *func_00019B78(s64 arg)
+typedef union { float f[4]; s128 q; } Vu;
+static void *func_00019B78(int aa)
 {
-    float v[32] __attribute__((aligned(16)));
-    char *list;
-    int *hdr;
-    char **slot;
-    int buf;
-    s64 giftag = 0x6000000D;
-    s64 tag20 = (0x10004000L << 0x20) | 0x8002;
-    s64 four = 4;
-    s64 nloop = (0xDFL << 0x20) | 4;
-    s64 tag48 = (0x10004000L << 0x20) | 0x8008;
-    int prim = 0x01000101;
+    Vu v[8];
+    DrawPacketSet *set;
+    int i;
+    float one = 1.0f, mh = -0.5f, two = 2.0f, ms = -0.8660254f, ps = 0.8660254f;
 
-    v[0] = 0.0f; v[1] = 0.0f; v[2] = 1.0f; v[3] = 1.0f;
-    v[4] = -0.8660254f; v[5] = 0.0f; v[6] = -0.5f; v[7] = 1.0f;
-    v[8] = 0.0f; v[9] = 2.0f; v[10] = 0.0f; v[11] = 1.0f;
-    v[12] = 0.0f; v[13] = 0.0f; v[14] = 1.0f; v[15] = 1.0f;
-    v[16] = 0.8660254f; v[17] = 0.0f; v[18] = -0.5f; v[19] = 1.0f;
-    v[20] = 0.0f; v[21] = 2.0f; v[22] = 0.0f; v[23] = 1.0f;
-    v[24] = -0.8660254f; v[25] = 0.0f; v[26] = -0.5f; v[27] = 1.0f;
-    v[28] = 0.8660254f; v[29] = 0.0f; v[30] = -0.5f; v[31] = 1.0f;
-    list = iosMallocAlign(rootPtn, 0x1E0, 0x10);
-    hdr = (int *)list;
-    hdr[2] = (int)(list + 0x20);
-    hdr[0] = 0x12;
-    hdr[3] = (int)(list + 0x100);
-    hdr[1] = 0;
-    slot = (char **)(list + 8);
-    for (buf = 0; buf < 2; buf++) {
-        char *p = *slot;
-        s128 *dst;
-        s128 *src = (s128 *)v;
+    v[0].f[0] = 0.0f;
+    v[0].f[1] = 0.0f;
+    v[0].f[2] = one;
+    v[0].f[3] = one;
+    __asm__("" : "=m"(v[1].q) : "m"(v[0].q));
+    v[1].f[0] = ms;
+    v[1].f[1] = 0.0f;
+    v[1].f[2] = mh;
+    v[1].f[3] = one;
+    __asm__("" : "=m"(v[2].q) : "m"(v[1].q));
+    v[2].f[0] = 0.0f;
+    v[2].f[1] = two;
+    v[2].f[2] = 0.0f;
+    v[2].f[3] = one;
+    __asm__("" : "=m"(v[3].q) : "m"(v[2].q));
+    v[3].f[0] = 0.0f;
+    v[3].f[1] = 0.0f;
+    v[3].f[2] = one;
+    v[3].f[3] = one;
+    __asm__("" : "=m"(v[4].q) : "m"(v[3].q));
+    v[4].f[0] = ps;
+    v[4].f[1] = 0.0f;
+    v[4].f[2] = mh;
+    v[4].f[3] = one;
+    __asm__("" : "=m"(v[5].q) : "m"(v[4].q));
+    v[5].f[0] = 0.0f;
+    v[5].f[1] = two;
+    v[5].f[2] = 0.0f;
+    v[5].f[3] = one;
+    __asm__("" : "=m"(v[6].q) : "m"(v[5].q));
+    v[6].f[0] = ms;
+    v[6].f[1] = 0.0f;
+    v[6].f[2] = mh;
+    v[6].f[3] = one;
+    __asm__("" : "=m"(v[7].q) : "m"(v[6].q));
+    v[7].f[0] = ps;
+    v[7].f[1] = 0.0f;
+    v[7].f[2] = mh;
+    v[7].f[3] = one;
+    set = iosMallocAlign(rootPtn, 0x1E0, 0x10);
+
+    set->pkt[0] = (int *)((char *)set + 0x20);
+    set->unk0 = 0x12;
+    set->pkt[1] = (int *)((char *)set + 0x100);
+    set->unk4 = 0;
+    for (i = 0; i < 2; i++) {
+        unsigned int j;
         int *q;
-        unsigned int i;
-        s64 sel = (arg << 7) | (arg != 0 ? 2 : 0x42);
 
-        *(s64 *)(p + 0x40) = (sel << 0x2F) | tag48;
-        *(s64 *)(p + 0x0) = giftag;
-        *(int *)(p + 0x8) = 0x10000000;
-        *(int *)(p + 0xC) = 0;
-        *(int *)(p + 0x10) = 0;
-        *(int *)(p + 0x14) = 0;
-        *(int *)(p + 0x18) = prim;
-        *(int *)(p + 0x1C) = 0x6C0103A0;
-        *(s64 *)(p + 0x28) = four;
-        *(int *)(p + 0x30) = 0;
-        *(int *)(p + 0x34) = 0;
-        *(int *)(p + 0x38) = 0;
-        *(int *)(p + 0x3C) = 0x6C098000;
-        *(s64 *)(p + 0x48) = nloop;
-        *(s64 *)(p + 0x20) = (sel << 0x2F) | tag20;
-        dst = (s128 *)(p + 0x50);
-        for (i = 0; i < 8; i++)
-            *dst++ = *src++;
-        q = (int *)dst;
+        *(s64 *)(set->pkt[i] + 0) = 0x6000000D;
+        set->pkt[i][2] = 0x10000000;
+        set->pkt[i][3] = 0;
+        set->pkt[i][4] = 0;
+        set->pkt[i][5] = 0;
+        set->pkt[i][6] = 0x1000101;
+        set->pkt[i][7] = 0x6C0103A0;
+        *(s64 *)(set->pkt[i] + 8) = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        *(s64 *)(set->pkt[i] + 10) = 4;
+        set->pkt[i][12] = 0;
+        set->pkt[i][13] = 0;
+        set->pkt[i][14] = 0;
+        set->pkt[i][15] = 0x6C098000;
+        *(s64 *)(set->pkt[i] + 18) = 0xDF00000004L;
+        *(s64 *)(set->pkt[i] + 16) = (gsPrim(2, aa) << 47) | 0x1000400000008008L;
+        q = set->pkt[i];
+        q++; q++; q++; q++;
+        q++; q++; q++; q++;
+        q++; q++; q++; q++;
+        q++; q++; q++; q++;
+        q++; q++; q++; q++;
+        for (j = 0; j < 8; j++) {
+            *(s128 *)q = v[j].q;
+            q += 4;
+        }
         *q++ = 0x14000012;
         *q++ = 0;
-        q[1] = 0x10000000;
-        q[0] = 0;
-        slot += 1;
+        *q++ = 0;
+        *q++ = 0x10000000;
     }
-    return list;
+    return set;
 }
 #endif
