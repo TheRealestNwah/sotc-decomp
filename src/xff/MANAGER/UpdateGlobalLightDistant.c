@@ -1,5 +1,3 @@
-#ifdef NONMATCHING
-/* original recomputes lights + i * 0x40 at the found point; otherwise matches. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {s128 q;float f[4];} Color;
 
@@ -22,6 +20,10 @@ typedef struct {
     float dir[3];
 } DistantParam;
 
+typedef struct {
+    DistantLight light[3];
+} DistantWork;
+
 extern float iosCalcFColorToBrightness(float *);
 extern void func_0007CDF8(void *);
 
@@ -39,15 +41,15 @@ static inline void calcColorParam(DistantLight *l)
     l->scaled = v;
 }
 
-void UpdateGlobalLightDistant(DistantLight *lights, void *parameter)
+void UpdateGlobalLightDistant(DistantWork *work, void *parameter)
 {
     DistantParam *p = (DistantParam *)((char *)parameter + 0x10);
     DistantLight *l = 0;
     int i;
 
     for (i = 0; i < 3; i++) {
-        if (lights[i].id == p->id) {
-            l = &lights[i];
+        if (work->light[i].id == p->id) {
+            l = &work->light[i];
             break;
         }
     }
@@ -57,6 +59,5 @@ void UpdateGlobalLightDistant(DistantLight *lights, void *parameter)
     l->dir[1] = p->dir[1] * p->intensity;
     l->dir[2] = p->dir[2] * p->intensity;
     calcColorParam(l);
-    func_0007CDF8(lights);
+    func_0007CDF8(work);
 }
-#endif
