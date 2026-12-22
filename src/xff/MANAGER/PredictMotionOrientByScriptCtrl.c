@@ -1,8 +1,5 @@
-/* Parked: 26 diffs of 273 words, same length, register choices only: the Original keeps ok in $v0,
-   the constant 1 in $a2 and reload temporaries in $a3; here they are $a2, $a3 and $a2. Looks
-   through the character's motion orientation keys for the last one active in this state whose kind
-   isn't a plain turn. */
-#ifdef NONMATCHING
+/* Looks through the character's motion orientation keys for the last one active in this state whose
+ * kind isn't one of those handled elsewhere (turns, world directions, speed changes and so on). */
 typedef long long s64;
 
 typedef struct {
@@ -37,31 +34,31 @@ typedef struct {
 
 extern DldSym *DldSysUndefSymbol;
 extern CharClass *GetCharacterClass(int);
-extern int MotOriKind_TURN;
-extern int MotOriKind_GLOBAL_XP;
-extern int MotOriKind_GLOBAL_XM;
-extern int MotOriKind_GLOBAL_ZP;
-extern int MotOriKind_GLOBAL_ZM;
-extern int MotOriKind_SLOPEHEAD_TURN;
-extern int MotOriKind_WINDDIR;
-extern int MotOriKind_WINDINVDIR;
-extern int MotOriKind_WINDINVDIR_NATIVESPEED;
-extern int MotOriKind_ADD_ROOTPOS_OFFSET;
-extern int MotOriKind_SLOPETAIL_TURN;
-extern int MotOriKind_RADICON_TURN;
-extern int MotOriKind_FORCE_RADICON_MAXLEFTTURN;
-extern int MotOriKind_FORCE_RADICON_MAXRIGHTTURN;
-extern int MotOriKind_RADICON_TURN_INVERSE;
-extern int MotOriKind_MOTPLAYSPEEDUP;
-extern int MotOriKind_MOTPLAYSPEEDDOWN;
-extern int MotOriKind_MOTPLAYSPEEDDOWN2;
-extern int MotOriKind_AIRRESIST_MOVE;
-extern int MotOriKind_SLIP;
-extern int MotOriKind_NOCLIMBABLESLIP;
-extern int MotOriKind_CTRLCHANGE;
-extern int MotOriKind_WALLAVOIDTURN;
-extern int MotOriKind_WALLATTACKTURN;
-extern int MotOriKind_CURRENTOBJECTSELECTOR;
+extern void *MotOriKind_TURN;
+extern void *MotOriKind_GLOBAL_XP;
+extern void *MotOriKind_GLOBAL_XM;
+extern void *MotOriKind_GLOBAL_ZP;
+extern void *MotOriKind_GLOBAL_ZM;
+extern void *MotOriKind_SLOPEHEAD_TURN;
+extern void *MotOriKind_WINDDIR;
+extern void *MotOriKind_WINDINVDIR;
+extern void *MotOriKind_WINDINVDIR_NATIVESPEED;
+extern void *MotOriKind_ADD_ROOTPOS_OFFSET;
+extern void *MotOriKind_SLOPETAIL_TURN;
+extern void *MotOriKind_RADICON_TURN;
+extern void *MotOriKind_FORCE_RADICON_MAXLEFTTURN;
+extern void *MotOriKind_FORCE_RADICON_MAXRIGHTTURN;
+extern void *MotOriKind_RADICON_TURN_INVERSE;
+extern void *MotOriKind_MOTPLAYSPEEDUP;
+extern void *MotOriKind_MOTPLAYSPEEDDOWN;
+extern void *MotOriKind_MOTPLAYSPEEDDOWN2;
+extern void *MotOriKind_AIRRESIST_MOVE;
+extern void *MotOriKind_SLIP;
+extern void *MotOriKind_NOCLIMBABLESLIP;
+extern void *MotOriKind_CTRLCHANGE;
+extern void *MotOriKind_WALLAVOIDTURN;
+extern void *MotOriKind_WALLATTACKTURN;
+extern void *MotOriKind_CURRENTOBJECTSELECTOR;
 
 static inline DldSym *dldSym(unsigned int *h)
 {
@@ -74,51 +71,43 @@ static inline void *dldElem(unsigned int *h)
 {
     DldSym *t = dldSym(h);
 
-    if (t != 0 && t != DldSysUndefSymbol) {
-        return t->data + ((*h >> 18) & 0xFFF) * t->type[3];
-    }
-    return 0;
+    return t != 0 && t != DldSysUndefSymbol ? t->data + ((*h >> 18) & 0xFFF) * t->type[3] : 0;
 }
 
 static inline int dldCount(unsigned int *h)
 {
     DldSym *t = dldSym(h);
 
-    if (t != 0 && t != DldSysUndefSymbol) {
-        return t->count;
-    }
-    return 0;
+    return t != 0 && t != DldSysUndefSymbol ? t->count : 0;
 }
 
 static inline int condMatch(MotCond *c, s64 bit)
 {
     s64 hit;
 
-    if (c == 0) {
+    if (c == 0)
+        return 0;
+    hit = bit & ((s64)1 << c->bit);
+    switch (c->mode) {
+    default:
+    case 1:
+        return hit != 0;
+    case 2:
         return 0;
     }
-    hit = bit & ((s64)1 << c->bit);
-    if (c->mode != 1) {
-        if (c->mode == 2) {
-            return 0;
-        }
-    }
-    return hit != 0;
 }
 
 static inline int findKind(MotOri *e, int n, int state)
 {
     int result = 0;
     s64 bit = (s64)1 << state;
-    int *cur = &MotOriKind_CURRENTOBJECTSELECTOR;
 
     while (n-- != 0) {
         MotCond *c = dldElem(&e->cond);
-        register unsigned int *kp asm("$5") = &e->kind;
-        int ok = condMatch(c, bit);
+        unsigned int *kp = &e->kind;
 
-        if (ok > 0) {
-            int kind = (int)dldElem(kp);
+        if (condMatch(c, bit) > 0) {
+            void *kind = dldElem(kp);
 
             if (!(kind == MotOriKind_TURN || kind == MotOriKind_GLOBAL_XP ||
                   kind == MotOriKind_GLOBAL_XM || kind == MotOriKind_GLOBAL_ZP ||
@@ -133,8 +122,8 @@ static inline int findKind(MotOri *e, int n, int state)
                   kind == MotOriKind_AIRRESIST_MOVE || kind == MotOriKind_SLIP ||
                   kind == MotOriKind_NOCLIMBABLESLIP || kind == MotOriKind_CTRLCHANGE ||
                   kind == MotOriKind_WALLAVOIDTURN || kind == MotOriKind_WALLATTACKTURN)) {
-                if (kind != *cur) {
-                    result = kind;
+                if (kind != MotOriKind_CURRENTOBJECTSELECTOR) {
+                    result = (int)kind;
                 }
             }
         }
@@ -159,4 +148,3 @@ int PredictMotionOrientByScriptCtrl(int chr, int state)
     }
     return 0;
 }
-#endif
