@@ -1,8 +1,3 @@
-/* Parked: 2 diffs, same size (153 words), needs -fno-strict-aliasing. Plane and state share one local struct
- * {plane, state} at sp+0x10/sp+0x20. The three stack arguments come last in the signature. Remaining: the load of
- * s7 and the store of the saved value trade places around the first branch (the store is in its delay slot). */
-#ifdef NONMATCHING
-
 typedef long long s64;
 typedef struct State State;
 extern char *GetGeometryPointerSurfacePlane(void *);
@@ -33,19 +28,23 @@ typedef struct {
     Quad q;
 } Geo;
 
-int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0, float f1, float f2, float f3, float f4,
+static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0, float f1, float f2, float f3, float f4,
                   Owner *owner, int s7, int fp)
 {
     int found = 0;
     Slot **sp;
     struct { Quad plane; State st; } L;
-    float savedF;
+    register float savedF __asm__("$f26");
+    s64 saved;
 
     L.st.ctx = ctx;
     L.st.zero = 0;
     sp = &slot; /* reading slot through its address puts the load of f8 where the Original has it */
     savedF = (*sp)->f8;
-    L.st.saved = owner->d1C0;
+    __asm__("" : "+f"(savedF)); /* the two empty asm set the order of the loads and the store */
+    saved = owner->d1C0;
+    __asm__("" : "+r"(saved) : "r"(s7), "r"(fp));
+    L.st.saved = saved;
     if (hasB != 0) {
         L.plane = *quad;
         found = func_0005ABD8(L.st.ctx, (char *)quad + 0x10, &L.plane, 0, hasB == 1, &L.st, slot, owner, f0, f1, f2, f3, f4,
@@ -78,5 +77,3 @@ int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, i
     }
     return found != 0;
 }
-
-#endif
