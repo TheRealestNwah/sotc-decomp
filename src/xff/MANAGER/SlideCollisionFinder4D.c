@@ -1,4 +1,4 @@
-/* Parked: 8 diffs with -fno-strict-aliasing (was 55), same length (135 words). Clips a 4D slide segment against the finder (ClipCollisionFinderWithKeep4DSlopeLimit with copies of both input quads at sp+0x50/0x60), then, when the finder has no kept hit yet, reads the hit collision attribute with the same node/plane decode as CollisionPlaneJudgeCallbackParticle and, if bit 0 is set, copies the 0x30-byte hit into finder+0x30 and marks it kept; always finishes with func_000A43F8. Taking &hit.ref before the keep test gives the Original's branch shape, the copy is written out in doublewords, and the callee's prototype takes its floats first. Remaining: the Original sets up the hit pointer (s3) before ref (s0), reads the first GetLayoutClass argument as 0x20(sp) rather than through s0, and has a1/a2 the other way round in the decode. */
+/* Clips a 4D slide segment against the finder, keeps the first hit whose collision attribute has bit 0 set, then continues in func_000A43F8. Needs -fno-strict-aliasing (config/ee_cflags.json). The shape index is computed before the node index, and the first GetLayoutClass call takes the object straight from the hit. */
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -22,9 +22,12 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 extern LayoutClass *GetLayoutClass(void *);
 static inline int collisionAttributeIndex(CollisionReference *reference)
 {
-    int nodeIndex = (reference->packed >> 24) & 0x7F;
-    int shapeIndex = reference->packed & 0xFFFFFF;
-    CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
+    int nodeIndex;
+    int shapeIndex;
+    CollisionResource *resource;
+    shapeIndex = reference->packed & 0xFFFFFF;
+    nodeIndex = (reference->packed >> 24) & 0x7F;
+    resource = GetLayoutClass(reference->object)->collision->resource;
     if ((int)reference->packed < 0) {
         CollisionNode *node = &resource->nodes[nodeIndex];
         if (node->packed != 0)
@@ -39,6 +42,12 @@ static inline void *attributeAddress(CollisionReference *reference)
     int index = collisionAttributeIndex(reference);
     return resource->attributes + index * 16;
 }
+static inline void *attributeAddress2(void *obj, CollisionReference *reference)
+{
+    CollisionResource *resource = GetLayoutClass(obj)->collision->resource;
+    int index = collisionAttributeIndex(reference);
+    return resource->attributes + index * 16;
+}
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { char pad0[0x20]; CollisionReference ref; char tail[0x28]; } CollisionHit;
 typedef struct { long long b[6]; } Blk30;
@@ -48,7 +57,6 @@ extern int ClipCollisionFinderWithKeep4DSlopeLimit(CollisionHit *, void *, void 
 /* Floats first: the EABI registers are the same, and the Original sets up f12/f13 before a3/t0. */
 extern int func_000A43F8(void *, void *, void *, float, float, int, int, int, int);
 
-#ifdef NONMATCHING
 int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, float f12, float f13)
 {
     register char *finder asm("$21") = finder_;
@@ -57,14 +65,17 @@ int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, floa
     s128 qc = *q;
     HitCopy *keep = (HitCopy *)(finder + 0x30);
     CollisionReference *ref;
+    CollisionHit *h;
     int r;
 
     keep->have = 0;
     if (ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &pc, &qc, a3, t0, f12, f13) != 0) {
-        ref = &hit.ref;
+        h = &hit;
         if (keep->have == 0) {
-            CollisionHit *h = &hit;
-            if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
+            {
+            void *obj = h->ref.object;
+            ref = &h->ref;
+            if ((int)(*(unsigned long *)attributeAddress2(obj, ref) & 1) != 0) {
                 {
                     /* The Original copies the hit in doublewords, the second before the first. */
                     unsigned long *d = (unsigned long *)keep, *s = (unsigned long *)h;
@@ -78,6 +89,7 @@ int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, floa
                 }
                 keep->have = 1;
             }
+            }
         }
         r = func_000A43F8(finder, &hit, &qc, f12, f13, a3, t0, 0, 0);
     } else {
@@ -86,4 +98,3 @@ int SlideCollisionFinder4D(char *finder_, s128 *p, s128 *q, int a3, int t0, floa
     }
     return r;
 }
-#endif
