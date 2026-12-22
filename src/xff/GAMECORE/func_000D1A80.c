@@ -1,5 +1,6 @@
-/* func_000D1A80: Parked attempt, 57 diffs, same size. Was dropped at 182 (helpers from SCRConditionRootAnglePlayerWorldXZ.c; no memory clobber on the quatPosToMatrix pos asm restores the fresh sp+0x20). Two empty asms (sweep) took it to 57. Remaining: register allocation. */
-#ifdef NONMATCHING
+/* Picks the player's target position around the colossus arena's centre (RO_00180DB0): finds which angular
+ * section and height band the player (or the event position) is in, maps the section through one of two
+ * tables, and puts the position at that angle, 19.5 plus the AI's radius out, at the band's height. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 typedef union { u_long128 q; Vec4 f; } VecQ;
@@ -150,7 +151,7 @@ static inline float secAng(int n)
     return r;
 }
 
-void func_000D1A80(void *obj, float *out, int useMap, int ev)
+static void func_000D1A80(void *obj, float *out, int useMap, int ev)
 {
     V4s org;
     VecQ p;
@@ -197,45 +198,42 @@ void func_000D1A80(void *obj, float *out, int useMap, int ev)
     band = -1;
     if (a == RO_00180DC0.f)
         return;
-        __asm__ volatile("");
+    __asm__ volatile("");
     v.f[1] = RO_00180DC0.f;
     if (p.f[1] <= 0.0f) {
         v.f[1] = -6.1f;
-        __asm__ volatile("");
     } else {
-        int nx = 0;
-    top:
-        band = nx;
+        /* The pin keeps the counter out of $v1, which the Original uses for the loop test. */
+        register int next asm("$2") = 0;
+
+    nextBand:
+        band = next;
         if (band < 5) {
-            nx = band + 1;
-            if (p.f[1] <= nx * step)
-                v.f[1] = band * step + base;
-            else
-                goto top;
+            next = band + 1;
+            if (!(p.f[1] <= next * step))
+                goto nextBand;
+            v.f[1] = band * step + base;
         }
     }
     if (v.f[1] == RO_00180DC0.f)
         return;
     if (band == -1) {
-        SecPair *tbl = D_0017B400;
-        SecPair *e = tbl;
-        int (*t)[6] = (int (*)[6])tbl;
-        for (j = 0; j < 4; j++, e++) {
-            if (e->sec[0] == sec || t[j][1] == sec || t[j][2] == sec || t[j][3] == sec) {
-                a = (secAng(e->lo) + secAng(e->hi)) * 0.5f;
+        for (j = 0; j < 4; j++) {
+            if (D_0017B400[j].sec[0] == sec || D_0017B400[j].sec[1] == sec || D_0017B400[j].sec[2] == sec
+                || D_0017B400[j].sec[3] == sec) {
+                a = (secAng(D_0017B400[j].lo) + secAng(D_0017B400[j].hi)) * 0.5f;
                 break;
             }
         }
     } else if (useMap != 0) {
-        SecMap *e = D_0017B460;
-        j = 0;
-        do {
-            if (e->band == band && e->sec == sec) {
-                a = secAng(e->out);
+        int k;
+
+        for (k = 0; k < 0x16; k++) {
+            if (D_0017B460[k].band == band && D_0017B460[k].sec == sec) {
+                a = secAng(D_0017B460[k].out);
                 break;
             }
-            e++;
-        } while (++j < 0x16);
+        }
     }
     iosRotMatrixY(rot, -a * 0.017453293f);
     vecScale(v.f, ZDirVector, -(*(float *)(ai + 0x41C4) + 19.5f));
@@ -249,5 +247,3 @@ void func_000D1A80(void *obj, float *out, int useMap, int ev)
         DebugDispRadiusIndicator(out, 5, 2.5f);
     }
 }
-
-#endif
