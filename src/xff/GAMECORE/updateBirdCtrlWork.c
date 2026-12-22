@@ -1,16 +1,4 @@
-/* Parked: 403 differing words with -fno-strict-aliasing (was 516), 842 of 844 words. Bird path following:
- * orientation from Euler angles, passage targets, line-distance steering
- * toward the next passage point with func_001010F8, the FlapWing script and
- * layout attainment. Branch layout follows the Original's: the x40 test,
- * both func_001038C8 tests and the x44 == 0.0f test are written with the
- * fall-through case first, and the two FlapWing calls share one block
- * (goto flap). The p->x1A0 zero goes through a float local, so it stays in
- * f0 for the following x74 compare. Each func_001010F8 call is followed by
- * its own empty asm, so gcc keeps the four calls apart like the Original
- * instead of cross-jumping them. Remaining: register assignment (p in s5,
- * a in s4, p->xD0 in s2 and b in fp in the Original), and 2 words. */
-#ifdef NONMATCHING
-
+/* Updates a bird controller: steering, walk targets, layout passages and wing flapping. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union 
 {
@@ -352,7 +340,7 @@ __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "sqc2 vf25, 0x10(%0)\n"
                          "sqc2 vf26, 0x20(%0)\n"
                          "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+                         : : "r"(dst), "r"(src), "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
 inline static void scale3(void *d, void *a, float s)
@@ -443,7 +431,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(m) : "memory");
+                         : : "r"(v), "r"(m) : "$2", "memory");
 }
 
 inline static void lerp4(Vec *out, Vec *a, Vec *b, float t)
@@ -468,12 +456,15 @@ inline static void blend4(Vec *out, Vec *b, Vec *a, float t)
   } dsign;
   dsign.f = dot4(a, b);
   if (dsign.i < 0)
-    negate4(b);
+  {
+    register Vec *n __asm__("$3") = b;
+
+    negate4(n);
+  }
   lerp4(out, a, b, t);
   normalize4(out);
 }
 
-extern float *m;
 int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
 {
   float z;
@@ -494,11 +485,18 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   } hit;
   float turn;
   float pitch;
+  float *inv;
+  float *mat;
   _initBaseMoveTmpWork(th, p, ctrl, lay);
   p->x150 = getRatioFromInterp(ctrl->xA8, gcGlobalVar.x190);
-  GetQuaternionByEulerYXZ(&a, 0.0f, 0.0f, ctrl->x230);
   p->owner = ctrl;
-  quatMul3(&p->xD0, p->obj->quat, &a);
+  {
+    float zero = 0.0f;
+
+    __asm__("" : "+f"(zero));
+    GetQuaternionByEulerYXZ(&a, zero, 0.0f, ctrl->x230);
+  }
+  quatMul3(&p->xD0, w.obj->quat, &a);
   quatDir(&b, &p->xD0);
   if (__builtin_fabsf(dot3(&b, &YUnitVector)) > 0.97999996f)
   {
@@ -510,19 +508,32 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   {
     float t = getRatioFromInterp(ctrl->xA8, gcGlobalVar.x190);
     GetQuaternionByAxisDirZY(&d, &b, &YUnitVector);
-    e.q = p->xD0.q;
-    blend4(&p->xD0, &e, &d, t);
+    {
+      Vec *q = &p->xD0;
+
+      __asm__ __volatile__("" : "+r"(q));
+      e.q = q->q;
+      blend4(q, &e, &d, t);
+    }
   }
   normalize4(&p->xD0);
   {
 
-        register float *m __asm__("$2") = p->mat[0];
+        register float *m __asm__("$2") = w.mat[0];
     quatToMatrix(m, (float *) (&p->xD0));
     m += 12;
     unitRow(m);
   }
-  matInverse(p->inv[0], p->mat[0]);
-  matVec(&p->x170, p->mat, &ZUnitVector);
+  inv = w.inv[0];
+  mat = w.mat[0];
+  __asm__("" : "+r"(inv), "+r"(mat));
+  matInverse(inv, mat);
+  {
+    Vec *z = &ZUnitVector;
+
+    __asm__ __volatile__("");
+    matVec(&p->x170, mat, z);
+  }
   getTurnAndPitchFromDir(&p->x170, &p->x180, &p->x184);
   if (!func_001038C8(p))
   {
@@ -539,11 +550,9 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   getTurnAndPitchFromDir(&e, &turn, &pitch);
   if (!func_001038C8(p))
   {
-    float s = (-iosGetSinf(pitch)) * ctrl->x84;
-    p->x154 = s;
-    __asm__ volatile("");
-    p->x15C = (ctrl->x80 + s) - p->x158;
-    p->x160 = s - ((ctrl->x224 * ctrl->x224) * (ctrl->x8C + ctrl->x88));
+    p->x154 = (-iosGetSinf(pitch)) * ctrl->x84;
+    p->x15C = (ctrl->x80 + p->x154) - p->x158;
+    p->x160 = p->x154 - ((ctrl->x224 * ctrl->x224) * (ctrl->x8C + ctrl->x88));
   }
   else
   {
@@ -555,7 +564,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   p->x1A0 = z;
   if (ctrl->x74 > z)
   {
-    f.q = p->obj->pos->q;
+    f.q = w.obj->pos->q;
     scale3(&g, &YUnitVector, -ctrl->x74);
     vadd3(&g, &g, &f);
     g.v.w = 1.0f;
@@ -568,10 +577,10 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   _initMovePathWork(p, &p->xC0, ctrl->x7C);
   if (_compPassagePos(p))
   {
-    ctrl->x10 = *p->target;
+    ctrl->x10 = *w.target;
     func_00103830(ctrl);
   }
-  if ((ctrl->x3C == 1) && (p->x1C->x4 == ctrl->xD0))
+  if ((ctrl->x3C == 1) && (w.x1C->x4 == ctrl->xD0))
   {
     ctrl->x3C = 2;
   }
@@ -580,23 +589,23 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
     ctrl->x10 = fltMaxVector;
   }
   else
-    if ((((p->chr->x750 != ctrl->x64) && (p->x1C->x0 != ctrl->x200)) && (ctrl->x3C != 2)) && (p->target != 0))
+    if ((((w.chr->x750 != ctrl->x64) && (w.x1C->x0 != ctrl->x200)) && (ctrl->x3C != 2)) && (w.target != 0))
   {
-    if (!(p->x10 == 0))
+    if (!(w.x10 == 0))
     {
-      if (p->chr->x750 == ctrl->x20)
+      if (w.chr->x750 == ctrl->x20)
       {
         goto flap;
       }
       else
-        if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == p->chr->x510)
+        if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == w.chr->x510)
       {
         int ok = func_000FFE48(&a, p);
         int flag = 0;
         float dd;
         float len;
         float dt;
-        matVec(&b, p->mat, &a);
+        matVec(&b, mat, &a);
         if (ctrl->x40 == 0)
         {
           dd = CalcDistancePointAndLine(&a, &p->x110, &p->xE0);
@@ -606,13 +615,12 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
             {
               ctrl->x44 = ctrl->x224;
               ctrl->x50.q = b.q;
-              __asm__ volatile("");
             }
             else
               if (ctrl->x50.v.x != RO_00181440)
             {
               b.q = ctrl->x50.q;
-              matVec(&a, p->inv, &b);
+              matVec(&a, inv, &b);
             }
           }
           else
@@ -625,19 +633,20 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
               vadd(&a, &a, &c);
               a.v.w = 1.0f;
             }
-            matVec(&b, p->mat, &a);
+            matVec(&b, mat, &a);
             flag = 1;
             ctrl->x50.q = b.q;
           }
           else
           {
             b.q = ctrl->x50.q;
-            matVec(&a, p->inv, &b);
-            if (ctrl->x44 < ctrl->x224)
+            matVec(&a, inv, &b);
+            if (ctrl->x224 > ctrl->x44)
             {
               float h = p->x160 * 0.5f;
               float t = (ctrl->x224 - ctrl->x44) / p->x160;
-              if (vdist(&b, p->obj->pos) < (((ctrl->x224 * t) + ((h * t) * t)) * 1.05f))
+              float reach = (ctrl->x224 * t) + ((h * t) * t);
+              if (vdist(&b, w.obj->pos) < (reach * 1.05f))
               {
                 flag = 1;
               }
@@ -647,7 +656,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
         else
         {
           b.q = ctrl->x50.q;
-          matVec(&a, p->inv, &b);
+          matVec(&a, inv, &b);
         }
         vsub(&c, &a, &p->x120);
         len = vlen(&c);
@@ -658,11 +667,11 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           ctrl->x40 = 1;
           if (p->xC8 == 0)
           {
-            func_001010F8(&p->x110, &p->xF0, flag, 1, 0, p); __asm__("#2");
+            func_001010F8(&p->x110, &p->xF0, flag, 1, 0, p);
           }
           else
           {
-            func_001010F8(&p->x110, &p->x100, flag, 1, 0, p); __asm__("#3");
+            func_001010F8(&p->x110, &p->x100, flag, 1, 0, p);
           }
         }
         else
@@ -674,13 +683,12 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           if (dot3(&e, &p->xE0) < dot3(&f, &p->xE0))
           {
             d.q = f.q;
-            __asm__ volatile("");
           }
           else
           {
             d.q = p->xE0.q;
           }
-          func_001010F8(&a, &d, flag, 0, 0, p); __asm__("#4");
+          func_001010F8(&a, &d, flag, 0, 0, p);
         }
       }
     }
@@ -691,43 +699,43 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
       {
         setLockPassageWork(lay, 1);
       }
-      r = chkAttainExecLayout(lay, &p->x130, p->obj, p->chr);
+      r = chkAttainExecLayout(lay, &p->x130, w.obj, w.chr);
       if (r == 1)
       {
         ctrl->x60 = r;
       }
-      if (((lay->xE0 == 0) && (p->chr->x750 == ctrl->x20)) && (ctrl->x60 != 0))
+      if (((lay->xE0 == 0) && (w.chr->x750 == ctrl->x20)) && (ctrl->x60 != 0))
       {
         setLockPassageWork(lay, 0);
         func_001038E8(ctrl);
         forceSetWayFinish(lay);
       }
       else
-        if ((p->chr->x750 == ctrl->x20) && (ctrl->x60 == 0))
+        if ((w.chr->x750 == ctrl->x20) && (ctrl->x60 == 0))
       {
       flap:
-        CharaCtrlSetScriptCtrlStatus(p->x8, ScriptCtrlDef_SCRFlapWing->x4);
+        CharaCtrlSetScriptCtrlStatus(w.x8, ScriptCtrlDef_SCRFlapWing->x4);
       }
       else
-        if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == p->chr->x510)
+        if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == w.chr->x510)
       {
         if (lay->xA8 != 0)
         {
-          matVec(&a, p->inv, &lay->xB0);
+          matVec(&a, inv, &lay->xB0);
         }
         else
         {
           vsub(&a, &p->x130, &lay->x30);
           a.v.w = 1.0f;
-          matVec(&a, p->inv, &a);
+          matVec(&a, inv, &a);
         }
         a.v.y = 0.0f;
         normalize3(&a);
-        func_001010F8(&p->x110, &a, 0, 0, 1, p); __asm__("#5");
+        func_001010F8(&p->x110, &a, 0, 0, 1, p);
       }
     }
   }
-  if (p->chr->x750 != ctrl->x64)
+  if (w.chr->x750 != ctrl->x64)
   {
     func_00101B58(p, ctrl->x64);
     ctrl->x1A8 = 0;
@@ -740,4 +748,3 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   }
   return 1;
 }
-#endif
