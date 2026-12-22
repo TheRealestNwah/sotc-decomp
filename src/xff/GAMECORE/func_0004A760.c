@@ -95,7 +95,9 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                            : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-#ifdef NONMATCHING /* 6 diffs, same word count. The mesh loop is an if (n > 0) do-while with j = 0 inside the guard, which puts j = 0 in the blez delay slot like the Original. Storing f350 just before the step load and writing the mesh handles as o->f14[j] fix the f350/step order and the $s3/$s4 swap. An empty volatile asm at the top of the final loop stops gcc strength-reducing A - 1 into its own register, so it is recomputed at the top like the Original (22 to 7). Left: the Original computes the rootPtn upper half before the n > 0 guard (a rootPtn local is far worse, 131). */
+/* Starts an AI trail object: waits for the first object, allocates its two point lists, builds the ribbon meshes
+ * (30 points each, the last one shorter) and fills the points along a random direction. m starts as the rootPtn address:
+ * the store is dead, but it places the address load as in the Original. */
 static void func_0004A760(Obj *o, int heap, Def *d, int lev)
 {
     Vec4 step;
@@ -138,27 +140,27 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
             }
             o->f34 = d->f48;
         } else {
-            int rest = o->f84 * 2;
-            int k = 0;
-            int n = d->f50;
+            int rest;
+            int m;
+            int n;
             int j;
+            int k;
+
+            rest = o->f84 * 2;
+            k = 0;
+            n = d->f50;
             o->f10 = 0;
-            if (n > 0) {
-            j = 0;
-            do {
-                int m;
-                if (j == (n - 1)) {
+            m = (int)rootPtn;
+            for (j = 0; j < n; j++, k += 29) {
+                if (j == n - 1) {
                     m = meshCreate(rootPtn, 2, rest / 2, 1, 0);
                 } else {
                     rest -= 58;
                     m = meshCreate(rootPtn, 2, 30, 1, 0);
                 }
-                if (m) {
+                if (m != 0)
                     func_0004A3D0(o, m, k);
-                }
                 o->f14[j] = m;
-                k += 29;
-            } while (++j < n);
             }
             o->f34 = 0;
         }
@@ -200,4 +202,3 @@ static void func_0004A760(Obj *o, int heap, Def *d, int lev)
         }
     } while (0);
 }
-#endif
