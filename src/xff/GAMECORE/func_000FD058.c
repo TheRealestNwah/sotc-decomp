@@ -1,7 +1,11 @@
-/* func_000FD058: Parked attempt, 96 diffs, same size. Static wall check for calcAttainPosForAttainRange: offsets the position back along dir by the body radius, transforms it into the layout's space and tests the move with the slope-limited finder, the user-path and the path-type collision groups. Pinning cls to $4 (146 -> 102) and o to $3 (96) fixed most of the early numbering; the $4 pin costs one extra copy before the 0x400 load. Remaining: register numbering through the vector helpers, and the matInverse base the Original rematerializes. */
-#ifdef NONMATCHING
+/* Static wall check for calcAttainPosForAttainRange: offsets the position back along dir by the body
+ * radius, moves it into the layout's space and tests the way there with the slope-limited finder and
+ * the user-path and path-type collision groups. */
 typedef int s128 __attribute__((mode(TI)));
-typedef float Vec4[4] __attribute__((aligned(16)));
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
 
 typedef struct {
     Vec4 m[4];
@@ -20,7 +24,7 @@ extern void *getColiGroupByUserPathWork(void *);
 extern void *getPathColiGroupByType(int);
 extern int moveCtrlWallJudgeFunc(void *, char *);
 
-static inline void quatAxisX(float *out, float *q)
+static inline void quatAxisX(void *out, void *q)
 {
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
@@ -59,10 +63,10 @@ static inline void vecAdd(void *out, void *a, void *b)
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
-static inline void quatPosToMatrix(float *out, float *quat, float *pos)
+static inline void quatPosToMatrix(void *out, void *quat, void *pos)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
+                         "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
                          "vmr32.w vf15, vf0\n"
                          "vmr32.w vf16, vf0\n"
@@ -85,10 +89,11 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          "vmove.z vf14, vf15\n"
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
+                         : : "r"(quat));
+    __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(out), "r"(quat) : "memory");
+                         : : "r"(out) : "memory");
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
@@ -96,7 +101,7 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 }
 
 
-static inline void matInverse(float *dst, float *src)
+static inline void matInverse(void *dst, void *src)
 {
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
@@ -130,7 +135,7 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void matApply(float *out, float *m, float *v)
+static inline void matApply(void *out, void *m, void *v)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
@@ -158,35 +163,33 @@ static int func_000FD058(char *obj, float *out, float *rot, char *l, float r, fl
     Vec4 e;
     Vec4 lm[4];
     WallJudge j;
-    register char *cls asm("$4");
-    register float *o asm("$3");
+    char *cls;
+    float *o = (float *)(obj + 0x3E0);
 
-    *(s128 *)p = *pos;
-    GetQuaternionByAxisDirZY(q, dir, YUnitVector);
-    o = (float *)(obj + 0x3E0);
-    quatAxisX(ax, q);
-    vecScale(a, dir, -(o[2] + r));
-    vecScale(b, ax, -o[0]);
-    vecAdd(p, p, a);
-    vecAdd(p, p, b);
-    matApply(out, m, p);
+    p.q = *pos;
+    GetQuaternionByAxisDirZY(&q, dir, YUnitVector);
+    quatAxisX(&ax, &q);
+    vecScale(&a, dir, -(o[2] + r));
+    vecScale(&b, &ax, -o[0]);
+    vecAdd(&p, &p, &a);
+    vecAdd(&p, &p, &b);
+    matApply(out, m, &p);
     iosApplyRotMatrix(rot, m, dir);
     cls = GetCharacterClass(isysGetThisSubThread());
     j.lim = *(float *)(cls + 0x400) * 57.29578f;
-    quatPosToMatrix(lm[0], *(float **)(l + 0x13C), *(float **)(l + 0x134));
-    matInverse(j.m[0], lm[0]);
-    matApply(p, j.m[0], out);
-    *(s128 *)e = *(s128 *)p;
-    *(int *)&e[1] = 0;
-    matApply(e, lm[0], e);
-    if (ClipCollisionFinderWithKeepSlopeLimitCB(hit2, *(void **)(l + 0x134), e, cls + 0xE20,
+    quatPosToMatrix(lm, *(void **)(l + 0x13C), *(void **)(l + 0x134));
+    matInverse(j.m, lm);
+    matApply(&p, j.m, out);
+    e.q = p.q;
+    e.f[1] = 0.0f;
+    matApply(&e, lm, &e);
+    if (ClipCollisionFinderWithKeepSlopeLimitCB(hit2, *(void **)(l + 0x134), &e, cls + 0xE20,
                                                 *(float *)(cls + 0x3E4) + *(float *)(cls + 0x3B8) + 1.0f, 0,
                                                 moveCtrlWallJudgeFunc, 0, &j) ||
-        ClipCollisionDirectCallBack(hit, *(void **)(l + 0x134), e, getColiGroupByUserPathWork(obj), 0, 0, 0,
+        ClipCollisionDirectCallBack(hit, *(void **)(l + 0x134), &e, getColiGroupByUserPathWork(obj), 0, 0, 0,
                                     moveCtrlWallJudgeFunc, &j) ||
-        ClipCollisionDirect(hit, *(void **)(l + 0x134), e, getPathColiGroupByType(*(int *)(obj + 0x3C50))) ||
-        ClipCollisionDirect(hit, e, end, getPathColiGroupByType(*(int *)(obj + 0x3C50))))
+        ClipCollisionDirect(hit, *(void **)(l + 0x134), &e, getPathColiGroupByType(*(int *)(obj + 0x3C50))) ||
+        ClipCollisionDirect(hit, &e, end, getPathColiGroupByType(*(int *)(obj + 0x3C50))))
         return 0;
     return 1;
 }
-#endif

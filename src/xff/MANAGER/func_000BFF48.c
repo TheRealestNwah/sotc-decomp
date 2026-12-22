@@ -1,10 +1,4 @@
-/* Parked: 21 diffs (was 22; one temporary is reused for the lo and hi half-extents, which fixes the load order and float registers; lo still goes to the 0x40 slot, not 0x30). Emitter visibility clip: sphere (shape type 1, clipBySphere) or oriented box
-   (type 2: quaternion matrix times the camera matrix at 0x5A0, clipByMinMaxCube). The clobber-free
-   translation asm stops gcc keeping &m in $s0 across iosgluGetCameraContext, and the register pins
-   in quatMatrix give the Original's a0/a1/a2. Remaining: the box corner loads, negations and
-   stores are scheduled differently (the Original loads 0x74, 0x4, 0x70 and stores hi.x/hi.y
-   after the first corner copy). Reading the half-extents as x, y, z (0x4, 0x70, 0x74) gives 22 (was 23). */
-#ifdef NONMATCHING
+/* Emitter visibility clip: a sphere (shape type 1) or an oriented box (type 2) against the camera. */
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) Vec;
 typedef union { s128 q; float f[4]; } Vec4;
@@ -107,10 +101,6 @@ static int func_000BFF48(char *e, int *shape)
 {
     Vec4 center;
     Vec4 tmp;
-    Vec box[2];
-    Vec hi;
-    struct { Vec4 r[4]; } m;
-    Vec4 m2[4];
     int ret = 0;
 
     scaleXYZ(&tmp, e + 0x30, *(float *)((char *)shape + 0x20));
@@ -121,21 +111,15 @@ static int func_000BFF48(char *e, int *shape)
             ret = 1;
     } else if (shape[0] == 2) {
         float *s = (float *)shape;
-        hi.x = -s[1] * 0.5f;
-        hi.y = -s[0x1C] * 0.5f;
-        hi.z = -s[0x1D] * 0.5f;
-        hi.w = 0.0f;
-        box[0] = hi;
-        hi.x = s[1] * 0.5f;
-        hi.y = s[0x1C] * 0.5f;
-        hi.z = s[0x1D] * 0.5f;
-        hi.w = 0.0f;
-        box[1] = hi;
+        Vec lo = { -s[1] * 0.5f, -s[0x1C] * 0.5f, -s[0x1D] * 0.5f, 0.0f };
+        Vec hi = { s[1] * 0.5f, s[0x1C] * 0.5f, s[0x1D] * 0.5f, 0.0f };
+        struct { Vec4 r[4]; } m;
+        Vec4 m2[4];
+
         quatMatrix(&m, e + 0x20, &center);
         m.r[3].f[3] = 1.0f;
         mulMatrix(m2, iosgluGetCameraContext() + 0x5A0, &m);
-        ret = clipByMinMaxCube(&box[0], &box[1], m2) != 0;
+        ret = clipByMinMaxCube(&lo, &hi, m2) != 0;
     }
     return ret;
 }
-#endif

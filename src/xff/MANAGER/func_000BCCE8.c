@@ -1,14 +1,6 @@
-/* Parked attempt: 24 diffs (same size, 218 words).
- * Draws one cloth: computes each point's normal from its neighbours along and
- * across the strands, writes points and normalized normals into the mesh's
- * current vertex buffer, then draws the mesh on the model's layer with the
- * camera matrix.
- * Remaining: in the vertex-buffer loop the Original keeps j * 64 in $s1 and
- * the first GetMeshClass result in $s2, where ours swaps them, and it adds
- * j * 64 to the buffer before the strip offset. Operand order, an address
- * helper and declaration order don't change it, and a 30-minute permuter
- * run found nothing better. */
-#ifdef NONMATCHING
+/* Draws one cloth: computes each point's normal from its neighbours along and across the strands,
+ * writes points and normalized normals into the mesh's current vertex buffer, then draws the mesh on
+ * the model's layer with the camera matrix. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -67,6 +59,17 @@ static inline void normalize(void *dst, s128 *src)
                          : : "r"(dst), "r"(src) : "memory");
 }
 
+typedef struct {
+    s128 pos;
+    s128 nrm;
+    s128 pad[2];
+} MeshVertex;
+
+typedef struct {
+    char pad0[0xB0];
+    MeshVertex v[1];
+} MeshBuffer;
+
 static void func_000BCCE8(Cloth *c)
 {
     ClothHeader *h = c->header;
@@ -105,14 +108,8 @@ static void func_000BCCE8(Cloth *c)
     }
     for (i = 0; i < h->count; i++) {
         for (j = 0; j < h->n; j++) {
-            *(s128 *)(GetMeshClass(c->mesh)->buf[GetMeshClass(c->mesh)->cur] + j * 64
-                      + i * (GetMeshClass(c->mesh)->verts * 64 + 16) + 0xB0) = s[i].pts[j];
-            {
-                char *d = GetMeshClass(c->mesh)->buf[GetMeshClass(c->mesh)->cur] + j * 64
-                          + i * (GetMeshClass(c->mesh)->verts * 64 + 16) + 0xC0;
-
-                normalize(d, &s[i].nrm[j]);
-            }
+            *&((MeshVertex *)((char *)&((MeshBuffer *)GetMeshClass(c->mesh)->buf[GetMeshClass(c->mesh)->cur])->v[j] + i * (GetMeshClass(c->mesh)->verts * 64 + 16)))->pos = s[i].pts[j];
+            normalize(&((MeshVertex *)((char *)&((MeshBuffer *)GetMeshClass(c->mesh)->buf[GetMeshClass(c->mesh)->cur])->v[j] + i * (GetMeshClass(c->mesh)->verts * 64 + 16)))->nrm, &s[i].nrm[j]);
         }
     }
     {
@@ -129,4 +126,3 @@ static void func_000BCCE8(Cloth *c)
     meshFlip(c->mesh);
     iosDlPopLayer();
 }
-#endif
