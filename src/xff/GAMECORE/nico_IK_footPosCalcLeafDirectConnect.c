@@ -20,14 +20,13 @@ extern void *DldSysUndefSymbol;
 extern int CharIkTypeDef_PINATTACKIK[];
 extern s128 ZeroVector;
 extern char gcGlobalVar[];
-extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int);
+extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern char *GetCharacterClass(int);
 extern void func_00038238(void *, int, void *, void *, void *, int);
 
-#ifdef NONMATCHING
-/* 8 diffs with -fno-strict-aliasing (config/ee_cflags.json; 15 without), same size and same fixes as nico_IK_footPosCalc (tail call passes 1, empty asm using s after noHit = 0 so 1.0f lands in $f1). From a 30 min permuter run: do { } while (0) around the PinAttackIK lookup, the tmp copy before that empty asm, and fl = 1; fl = noHit & fl. A second run (10 to 8): ik = z before
- * the GetCharacterClass call and the do loop ending on a zero variable rather than 0. The remaining
- * differences are scheduling. */
+/* GetMotionNodeQuaternionPosToolCoord takes a fifth argument (1 in $t0, as in func_000396F0),
+ * and func_00038238 a sixth: noHit & 1, with noHit pinned to $t1 so combine keeps the mask.
+ * The empty asm using s after noHit = 0 keeps $f0 live so 1.0f goes to $f1. */
 void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
 {
     float qv[4] __attribute__((aligned(16)));
@@ -46,13 +45,12 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
     register int noHit __asm__("$9");
     int fl;
     int z;
-    register int si __asm__("$8") = 1;
-    __asm__ __volatile__("" : : "r"(si));
+    register int si __asm__("$8");
 
-    GetMotionNodeQuaternionPosToolCoord(qv, tmp, obj, f->node);
+    GetMotionNodeQuaternionPosToolCoord(qv, tmp, obj, f->node, 1);
     node = f->node;
-    z = 0;
     tp = tmp;
+    z = 0;
     ik = (PinAttackIK *)z;
     chr = GetCharacterClass(obj);
     once = 0;
@@ -105,4 +103,3 @@ void nico_IK_footPosCalcLeafDirectConnect(FootIK *f)
         data = (char *)z;
     func_00038238(f, 1, data, qv, tmp, fl);
 }
-#endif
