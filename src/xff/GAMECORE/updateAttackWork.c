@@ -1,11 +1,3 @@
-/* Parked: 3 differing words, same size (612 words). The 0x34/0x38 control resolves sit in
- * a static inline setCtrl that advances its parameter as a cursor (e2 += 0x38), so one
- * pseudo holds the loaded pointer and the second handle as in the Original; the call goes
- * through ne, which gives that pseudo its $a1 preference. The first loop has its own
- * counter, and the first VU asm's matrix operand is pinned to $3. Remaining (0x764, 0x768,
- * 0x7C4): ne is live across the earlier setTmpBasePos call, so the copy lands in $s0 where
- * the Original has $a3. */
-#ifdef NONMATCHING
 extern int *DldSysUndefSymbol;
 
 static inline char *dldResolve(unsigned int *h)
@@ -54,7 +46,11 @@ static inline void setCtrl(void *obj, char *e2)
 {
     int *a = (int *)dldResolve((unsigned int *)(e2 + 0x34));
     int *b;
+
     e2 += 0x38;
+    /* Keep the first result live and leave v1 and a0 free for the
+       second handle lookup. The entry cursor then stays in a1. */
+    __asm__("" : "+r"(a) : : "$3", "$4");
     b = (int *)dldResolve((unsigned int *)e2);
     if (a != 0)
         CharaCtrlSetScriptCtrlStatus(obj, a[1]);
@@ -62,6 +58,8 @@ static inline void setCtrl(void *obj, char *e2)
         CharaCtrlSetScriptCtrlStatus(obj, b[1]);
 }
 
+/* Select a valid attack entry, update the attainable range and apply
+   the active entry's script controls and pin-attack IK target. */
 void updateAttackWork(void *obj, void *arg)
 {
     char buf[0x60] __attribute__((aligned(16)));
@@ -73,7 +71,7 @@ void updateAttackWork(void *obj, void *arg)
     char *lay = GetLayoutClass(arg);
     char *p;
     char *e;
-    char *ne;
+    char *current;
     float t;
     float z;
     int i;
@@ -155,46 +153,46 @@ void updateAttackWork(void *obj, void *arg)
         if (hit == 0)
             return;
         {
-            ne = list + found * 0x54;
-            if (*(char **)(aw + 4) != ne) {
+            char *selected = list + found * 0x54;
+            if (*(char **)(aw + 4) != selected) {
                 *(float *)(aw + 0xC) = 0.0f;
                 setTmpBasePos(obj, w);
             }
-            *(char **)(aw + 4) = ne;
+            *(char **)(aw + 4) = selected;
         }
         ExchangeLWQuaternion(buf + 0x30, buf + 0x30);
         {
-        register s128 *m __asm__("$3") = mtx;
-        __asm__ __volatile__(".set noreorder\n"
-            "vaddw.xyz vf12, vf0, vf0w\n"
-            "lqc2 vf11, 0x0(%0)\n"
-            "vmr32.w vf14, vf0\n"
-            "vmr32.w vf15, vf0\n"
-            "vmr32.w vf16, vf0\n"
-            "vopmula.xyz ACC, vf11, vf12\n"
-            "vmadd.xyz vf11, vf0, vf0\n"
-            "vmadd.xyz vf10, vf11, vf12\n"
-            "vmul.xyz vf13, vf11, vf10\n"
-            "vopmula.xyz ACC, vf11, vf10\n"
-            "vmaddw.xyz vf15, vf10, vf11w\n"
-            "vmsubw.xyz vf16, vf10, vf11w\n"
-            "vopmula.xyz ACC, vf13, vf12\n"
-            "vmadd.xyz vf17, vf13, vf12\n"
-            "vopmula.xyz ACC, vf15, vf12\n"
-            "vmadd.xyz vf15, vf0, vf0\n"
-            "vsub.xyz vf14, vf12, vf17\n"
-            "vmove.yz vf17, vf14\n"
-            "vmove.y vf14, vf16\n"
-            "vmove.y vf16, vf15\n"
-            "vmove.y vf15, vf17\n"
-            "vmove.z vf14, vf15\n"
-            "vmove.z vf15, vf16\n"
-            "vmove.z vf16, vf17\n"
-            "sqc2 vf14, 0x0(%1)\n"
-            "sqc2 vf15, 0x10(%1)\n"
-            "sqc2 vf16, 0x20(%1)\n"
-            ".set reorder\n"
-            : : "r"(buf + 0x30), "r"(m) : "memory");
+            register s128 *m __asm__("$3") = mtx;
+            __asm__ __volatile__(".set noreorder\n"
+                "vaddw.xyz vf12, vf0, vf0w\n"
+                "lqc2 vf11, 0x0(%0)\n"
+                "vmr32.w vf14, vf0\n"
+                "vmr32.w vf15, vf0\n"
+                "vmr32.w vf16, vf0\n"
+                "vopmula.xyz ACC, vf11, vf12\n"
+                "vmadd.xyz vf11, vf0, vf0\n"
+                "vmadd.xyz vf10, vf11, vf12\n"
+                "vmul.xyz vf13, vf11, vf10\n"
+                "vopmula.xyz ACC, vf11, vf10\n"
+                "vmaddw.xyz vf15, vf10, vf11w\n"
+                "vmsubw.xyz vf16, vf10, vf11w\n"
+                "vopmula.xyz ACC, vf13, vf12\n"
+                "vmadd.xyz vf17, vf13, vf12\n"
+                "vopmula.xyz ACC, vf15, vf12\n"
+                "vmadd.xyz vf15, vf0, vf0\n"
+                "vsub.xyz vf14, vf12, vf17\n"
+                "vmove.yz vf17, vf14\n"
+                "vmove.y vf14, vf16\n"
+                "vmove.y vf16, vf15\n"
+                "vmove.y vf15, vf17\n"
+                "vmove.z vf14, vf15\n"
+                "vmove.z vf15, vf16\n"
+                "vmove.z vf16, vf17\n"
+                "sqc2 vf14, 0x0(%1)\n"
+                "sqc2 vf15, 0x10(%1)\n"
+                "sqc2 vf16, 0x20(%1)\n"
+                ".set reorder\n"
+                : : "r"(buf + 0x30), "r"(m) : "memory");
         }
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&mtx[3]));
         __asm__ __volatile__(".set noreorder\n"
@@ -239,17 +237,16 @@ void updateAttackWork(void *obj, void *arg)
     }
     if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, e), *(void **)(lay + 0x134)) != 0 &&
         func_00114A80(obj, *(char **)(aw + 4)) != 0) {
-        int *a;
-        int *b;
-        char *e2;
         char *e3;
 
-        ne = *(char **)(aw + 4);
-        setCtrl(obj, ne);
-        if (dldResolve((unsigned int *)(*(char **)(aw + 4) + 0x40)) != 0)
-            e3 = *(char **)(aw + 4), SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2], *(void **)(lay + 0x134), e3 + 0x44, *(int *)(e3 + 0x48));
+        current = *(char **)(aw + 4);
+        setCtrl(obj, current);
+        if (dldResolve((unsigned int *)(*(char **)(aw + 4) + 0x40)) != 0) {
+            e3 = *(char **)(aw + 4);
+            SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2],
+                                                    *(void **)(lay + 0x134), e3 + 0x44, *(int *)(e3 + 0x48));
+        }
     } else if (*(int *)(w + 0x4090) == 1) {
         func_00114170(obj, arg);
     }
 }
-#endif
