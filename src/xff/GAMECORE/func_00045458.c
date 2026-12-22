@@ -1,109 +1,132 @@
-/* Parked: 82 diffs with -fno-strict-aliasing (115 without), same size (156 words; Original continues into the split tail func_000456A0, which finishes the GetQuaternionFromMatrix call). Spawn orientation for a path actor: copies the source quad into the actor, picks a geometry position + surface plane (n % count) or, with no geometry, a random circle offset and a random unit direction; builds a right/up/forward frame with three VU0 normalise runs and two vopmula/vopmsub cross products, and calls GetQuaternionFromMatrix with the matrix in a stack struct (rows +0x50, +0x60, +0x70 copied to +0x10..+0x30, zero row +0x40; direction and ZeroPoint passed as 128-bit by-value args in a2/a3). Remaining: n is kept in s0 by the Original (ours a3), the s6 alias of &pos, and prologue/store order. */
-#ifdef NONMATCHING
+/* Starts a path actor at a spot next to its source, or at a random one when there is no geometry,
+ * and turns it to look at the source. Needs -fno-strict-aliasing. */
 typedef int s128 __attribute__((mode(TI)));
+typedef struct { float x, y, z, w; } __attribute__((aligned(16))) V4;
+typedef struct { V4 r[4]; } Mtx;
+typedef struct { V4 pos; char pad10[0x10]; int count; char *geo; } Src;
+typedef struct {
+    char pad0[0x88];
+    int x88, x8C, x90, x94, x98, x9C;
+    V4 quat;
+    V4 pos;
+    V4 up;
+    V4 org;
+    V4 top;
+} Actor;
 
-extern s128 ZeroPoint;
-extern void *memset(void *, int, unsigned int);
-extern void AI_GetRandomCircleOfsXZ(float *, float, float);
+extern V4 ZeroPoint;
+extern void AI_GetRandomCircleOfsXZ(V4 *, float, float);
 extern float iosGetRandom(void);
-extern void GetGeometryPointerPosition(char *, char *, int);
-extern s128 *GetGeometryPointerSurfacePlane(char *);
-extern void GetQuaternionFromMatrix(char *, s128 *, s128, s128);
+extern void GetGeometryPointerPosition(V4 *, char *, int);
+extern V4 *GetGeometryPointerSurfacePlane(char *);
+extern void GetQuaternionFromMatrix(V4 *, Mtx *);
 
-#define NORM(p)                                         \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"          \
-                         "vmul.xyz vf7, vf5, vf5\n"     \
-                         "vmulax.w ACC, vf0, vf7x\n"    \
-                         "vmadday.w ACC, vf0, vf7y\n"   \
-                         "vmaddz.w vf7, vf0, vf7z\n"    \
-                         "vrsqrt Q, vf0w, vf7w\n"       \
-                         "vwaitq\n"                     \
-                         "vmulq.xyz vf5, vf5, Q\n"      \
-                         "sqc2 vf5, 0x0(%0)\n"          \
-                         :                              \
-                         : "r"(p)                       \
-                         : "memory")
+#define COPY(d, s) (*(s128 *)(d) = *(s128 *)(s))
 
-#define CROSS(a, b, d)                                  \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"          \
-                         "lqc2 vf6, 0x0(%1)\n"          \
-                         "vopmula.xyz ACC, vf5, vf6\n"  \
-                         "vopmsub.xyz vf7, vf6, vf5\n"  \
-                         "vsub.w vf7, vf7, vf7\n"       \
-                         "sqc2 vf7, 0x0(%2)\n"          \
-                         :                              \
-                         : "r"(a), "r"(b), "r"(d)       \
-                         : "memory")
-
-void func_00045458(char *o, char *src, int n)
+static inline void vecAdd(V4 *out, V4 *a, V4 *b)
 {
-    struct {
-        float v[4];
-        s128 m[4];
-        s128 c;
-        s128 plane;
-        s128 dir;
-    } L __attribute__((aligned(16)));
-    char *s2 = o + 0xC0;
-    char *s4 = o + 0xB0;
-    char *s5 = o + 0xD0;
-    char *s6 = s4;
-    int cnt;
-    int off;
-    register float one asm("$16");
-
-    *(int *)(o + 0x8C) = 1;
-    *(s128 *)(o + 0xE0) = *(s128 *)src;
-    *(s128 *)(o + 0xD0) = *(s128 *)src;
-    *(int *)(o + 0x98) = 0;
-    *(float *)(o + 0xE4) = *(float *)(o + 0xE4) + 10.0f;
-    *(int *)(o + 0x9C) = 0;
-    *(int *)(o + 0x94) = 0;
-    *(int *)(o + 0x90) = 0;
-    *(int *)(o + 0x88) = 0;
-    cnt = *(int *)(src + 0x20);
-    if (cnt > 0) {
-        off = (n % cnt) << 6;
-        GetGeometryPointerPosition(s4, *(char **)(src + 0x24) + off, 0x10);
-        *(s128 *)(o + 0xC0) = *GetGeometryPointerSurfacePlane(*(char **)(src + 0x24) + off);
-    } else {
-        memset(L.v, 0, 0x10);
-        L.v[0] = -10.0f;
-        AI_GetRandomCircleOfsXZ(L.v, 10.0f, 15.0f);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             :
-                             : "r"(s5), "r"(L.v), "r"(s6)
-                             : "memory");
-        one = 1.0f;
-        *(float *)s2 = 2.0f * iosGetRandom() - one;
-        *(float *)(s2 + 4) = 2.0f * iosGetRandom() - one;
-        __asm__ volatile("");
-        *(int *)(s2 + 0xC) = 0;
-        *(float *)(s2 + 8) = 2.0f * iosGetRandom() - one;
-        NORM(s2);
-    }
-    L.plane = *(s128 *)s2;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         :
-                         : "r"(s4), "r"(o + 0xE0), "r"(&L.dir)
-                         : "memory");
-    NORM(&L.dir);
-    CROSS(&L.plane, &L.dir, &L.c);
-    NORM(&L.c);
-    CROSS(&L.c, &L.plane, &L.dir);
-    *(int *)((char *)&L.c + 0xC) = 0;
-    *(int *)((char *)&L.plane + 0xC) = 0;
-    *(int *)((char *)&L.dir + 0xC) = 0;
-    L.m[0] = L.c;
-    L.m[1] = L.plane;
-    L.m[2] = L.dir;
-    L.m[3] = ZeroPoint;
-    GetQuaternionFromMatrix(o + 0xA0, L.m, L.dir, ZeroPoint);
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vadd.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
-#endif
+
+static inline void vecSub(V4 *out, V4 *a, V4 *b)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsub.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(b) : "memory");
+}
+
+static inline void vecNormalize(V4 *v)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "vmul.xyz vf7, vf5, vf5\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         "vrsqrt Q, vf0w, vf7w\n"
+                         "vwaitq\n"
+                         "vmulq.xyz vf5, vf5, Q\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(v) : "memory");
+}
+
+static inline void vecCross(V4 *out, V4 *a, V4 *b)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vopmula.xyz ACC, vf5, vf6\n"
+                         "vopmsub.xyz vf7, vf6, vf5\n"
+                         "vsub.w vf7, vf7, vf7\n"
+                         "sqc2 vf7, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(b) : "memory");
+}
+
+static inline void setMatrix(Mtx *m, V4 *x, V4 *y, V4 *z, V4 *t)
+{
+    COPY(&m->r[0], x);
+    COPY(&m->r[1], y);
+    COPY(&m->r[2], z);
+    COPY(&m->r[3], t);
+}
+
+static inline void randomDir(V4 *d)
+{
+    d->x = 2.0f * iosGetRandom() - 1.0f;
+    d->y = 2.0f * iosGetRandom() - 1.0f;
+    d->z = 2.0f * iosGetRandom() - 1.0f;
+    d->w = 0.0f;
+    vecNormalize(d);
+}
+
+static inline void randomSpot(V4 *pos, V4 *org)
+{
+    V4 v = { -10.0f, 0.0f, 0.0f, 0.0f };
+
+    AI_GetRandomCircleOfsXZ(&v, 10.0f, 15.0f);
+    vecAdd(pos, org, &v);
+}
+
+static inline void lookQuat(V4 *q, V4 *from, V4 *at, V4 *up)
+{
+    Mtx m;
+    V4 x, y, z;
+
+    COPY(&y, up);
+    vecSub(&z, from, at);
+    vecNormalize(&z);
+    vecCross(&x, &y, &z);
+    vecNormalize(&x);
+    vecCross(&z, &x, &y);
+    x.w = 0.0f;
+    y.w = 0.0f;
+    z.w = 0.0f;
+    setMatrix(&m, &x, &y, &z, &ZeroPoint);
+    GetQuaternionFromMatrix(q, &m);
+}
+
+static void func_00045458(Actor *o, Src *src, int n)
+{
+    *(s128 *)&o->org = *(s128 *)&o->top = *(s128 *)&src->pos;
+    o->x8C = 1;
+    o->x98 = 0;
+    o->top.y += 10.0f;
+    o->x9C = 0;
+    o->x94 = 0;
+    o->x90 = 0;
+    o->x88 = 0;
+    if (src->count > 0) {
+        int i = n % src->count;
+
+        GetGeometryPointerPosition(&o->pos, src->geo + i * 0x40, 0x10);
+        COPY(&o->up, GetGeometryPointerSurfacePlane(src->geo + i * 0x40));
+    } else {
+        randomSpot(&o->pos, &o->org);
+        randomDir(&o->up);
+    }
+    lookQuat(&o->quat, &o->pos, &o->top, &o->up);
+}

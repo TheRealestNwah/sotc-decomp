@@ -1,38 +1,18 @@
-extern char rootPtn[], gcGlobalVar[], SH_StageDataDEFAULT[];
-extern void *DldSysUndefSymbol;
-extern int isysGetThisSubThread(void);
-extern int iosCreatePartition(void *, int);
-extern char *GetScriptLayoutClass(int);
-extern void SetScriptLayoutObjLetterProcMode(int, int);
-extern char *_SCRMallocAlign(char *, int, int);
-extern void *memset(void *, int, unsigned int);
-extern void scrRun(void);
-extern int stagemanager_getStageNumberWithStageDataStrptr(char *);
-extern int sheetMgrLoadSegmentIndex(char *, int, int *);
-extern int sheetMgrUnloadSegmentIndex(char *, int, int);
-extern void PauseGame(int);
-extern void ReleaseGame(int);
-extern void ischedStop(void);
-extern void ischedRestart(void);
-extern void DelayThread(int);
-extern void func_000D3F00(int *, int);
-extern float func_000D3D60(char *, int *);
+#include "gamecore/demo_common.h"
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
+typedef struct {
+    char pad0[0x14];
+    char *layout;
+    char *stage;
+    char *data;
+    int stageNo;
+    int unk24;
+    float unk28;
+    char pad2C[0x14];
+    float unk40;
+    char pad44[0xC];
+    char unk50[1];
+} Work;
 
 /* The partition from iosCreatePartition is stored at
    layout +0x2D4 and used for the allocation, and gcGlobalVar goes through a block-local pointer so only its %hi is
@@ -62,6 +42,107 @@ typedef struct {
     int sum;
 } DemoW;
 
+extern int DldSysUndefSymbol;
+extern char SH_StageDataDEFAULT[];
+extern char rootPtn[];
+extern char gcGlobalVar[];
+extern short *getAnimObjResource(char *);
+extern char *GetScriptLayoutClass(void *);
+extern int stagemanager_getStageNumberWithStageDataStrptr(char *);
+extern int sheetMgrLoadSegmentIndex(char *, int, int *);
+extern void scrRun(void);
+extern int isysGetThisSubThread(void);
+extern int iosCreatePartition(void *, int);
+extern void SetScriptLayoutObjLetterProcMode(int, int);
+extern char *_SCRMallocAlign(char *, int, int);
+extern void *memset(void *, int, unsigned int);
+extern int sheetMgrUnloadSegmentIndex(char *, int, int);
+extern void PauseGame(int);
+extern void ReleaseGame(int);
+extern void ischedStop(void);
+extern void ischedRestart(void);
+extern void DelayThread(int);
+
+static float func_000D3D60(char *p, int *count);
+static void func_000D3F00(Work *w, void *arg);
+
+static inline int dldCount(unsigned int *h)
+{
+    int off = *h & 0x3FFFF;
+    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
+
+    return (t != 0 && t != (int *)DldSysUndefSymbol) ? t[3] : 0;
+}
+
+static inline char *dldResolve(unsigned int *h)
+{
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
+
+    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
+}
+
+static inline char *DldGetPtr(unsigned int *h)
+{
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
+    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
+}
+
+static inline char *resourceData(unsigned int *reference)
+{
+    unsigned int encoded = *reference;
+    unsigned int offset = encoded & 0x3FFFF;
+    char *module;
+    if (offset)
+        module = *(char **)((char *)reference - offset);
+    else
+        module = 0;
+    if (module && module != (void *)DldSysUndefSymbol) {
+        int index = (encoded >> 18) & 0xFFF;
+        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
+    }
+    return 0;
+}
+
+static float func_000D3D60(char *p, int *count)
+{
+    float total = 0.0f;
+    int n = dldCount((unsigned int *)(p + 4));
+    char *e = dldResolve((unsigned int *)(p + 4));
+
+    *count = n;
+    while (n--) {
+        char *r = dldResolve((unsigned int *)(e + 4));
+
+        e += 0x30;
+        total += getAnimObjResource(r + 4)[2];
+    }
+    return total * (1.0f / 30.0f);
+}
+
+static void func_000D3F00(Work *w, void *arg)
+{
+    int st;
+    int no;
+    float f;
+
+    w->layout = GetScriptLayoutClass(arg);
+    w->stage = DldGetPtr((unsigned int *)*(char **)(w->layout + 0x2DC));
+    no = stagemanager_getStageNumberWithStageDataStrptr(w->stage + 0xC);
+    sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, no, &st);
+    while ((unsigned int)(st - 0xDEAF) >= 2)
+        scrRun();
+    w->stageNo = no;
+    w->data = DldGetPtr((unsigned int *)(w->stage + 8));
+    f = func_000D3D60(w->data, w->unk50);
+    w->unk24 = 0;
+    w->unk28 = f;
+    w->unk40 = f;
+}
+
 void demo_common(void)
 {
     union { int i[2]; float f[2]; } sp;
@@ -80,7 +161,7 @@ void demo_common(void)
     memset(w, 0, 0x54);
     while (w->ready1 == 0)
         scrRun();
-    func_000D3F00((int *)w, s2);
+    ((void (*)(int *, int))func_000D3F00)((int *)w, s2);
     w->go = 1;
     while (w->ready3 == 0)
         scrRun();

@@ -1,5 +1,5 @@
 typedef struct {
-    float m[16];
+    float m[4][4];
 } __attribute__((aligned(16))) Matrix;
 
 extern int B_001482A0;
@@ -43,34 +43,14 @@ static inline void mulCurrentMatrix(Matrix *src)
                          : : "r"(m), "r"(src) : "memory");
 }
 
-#ifdef NONMATCHING
-/* Parked: 4 diffs (was 7). The s/c locals with s = -s make the negation reuse $f0 like the Original; this store order is the best of about 400 random orders plus single moves. Remaining: the Original stores m[0] and m[7] before m[10] and fills the memset delay slot with the m[9] store (we fill it with the m[0] store). */
 void glRotatex(float angle)
 {
     float sc[4];
     Matrix tmp;
-    Matrix rot;
 
     iosGetSinCosf(sc, angle);
-    memset(&rot.m[0], 0, 0x10);
     {
-        float s = sc[1];
-        float c = sc[0];
-
-        rot.m[5] = c;
-        rot.m[4] = 0.0f;
-        rot.m[8] = 0.0f;
-        rot.m[7] = 0.0f;
-        rot.m[11] = 0.0f;
-        rot.m[0] = 1.0f;
-        rot.m[6] = s;
-        rot.m[10] = c;
-        s = -s;
-        rot.m[9] = s;
+        tmp = (Matrix){ { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, sc[0], sc[1], 0.0f }, { 0.0f, -sc[1], sc[0], 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
     }
-    memset(&rot.m[12], 0, 0x10);
-    rot.m[15] = 1.0f;
-    tmp = rot;
     mulCurrentMatrix(&tmp);
 }
-#endif

@@ -1,14 +1,12 @@
-/* Parked attempt: 17 diffs (same size, 218 words).
+/* Parked attempt: 7 diffs (was 17), same size, 218 words.
  * Clip callback for IsWaterSurfaceExistAround: for one water surface
  * triangle near the probe, drops a ray from the probe's surface point and
  * records the triangle's height when it is the closest one found so far.
  * The squared-distance asms hardcode $2 and their own mtc1 like the
  * Original, the centroid and radius loops count up (gcc reverses them), and
- * the surface id lookup is an inline (found by the permuter, 36 -> 17).
- * Remaining: the clip result ok lives in $v1 where the Original reuses $v0
- * (so its failure branches are bnel/beql), sqrt.s writes the radius back
- * into its own register, and the callback address and rodata loads are
- * scheduled around the clip call's argument setup differently. */
+ * the surface id lookup is an inline.
+ * Remaining: the order in which the clip call's arguments and the judge's
+ * id list are loaded before the call. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 
@@ -134,7 +132,7 @@ static inline float dist2xz(Vec4 *a, Vec4 *b)
 
 static inline float fsqrt(float x)
 {
-    float r;
+    register float r __asm__("$f0");
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
 }
@@ -184,7 +182,7 @@ static int func_0009D0B0(void *obj, WaterTri *tri, WaterRes *res)
             if (r < d)
                 r = d;
         }
-        r = fsqrt(r) + res->lo;
+        r = res->lo + fsqrt(r);
         r *= r;
         applyM(&q.v.x, layout->m164, &res->pos.v.x);
         if (dist2xz(&q, (Vec4 *)&c) <= r) {
@@ -201,17 +199,16 @@ static int func_0009D0B0(void *obj, WaterTri *tri, WaterRes *res)
             end.q = top.q;
             end.v.y += -1000.0f;
             h = RO_0011A534;
-            if (ClipCollisionDirectCallBackOneObj(hitp(), &top, &end, obj, 0, 0, func_000AE020, 0) == 0) {
-                ok = 0;
-            } else {
+            if (ClipCollisionDirectCallBackOneObj(hitp(), &top, &end, obj, 0, 0, func_000AE020, 0)) {
                 int id = surfaceId(hit);
 
-                if (judge->version < 4 ? id != ids[0] : judge->remap[id] != ids[1]) {
-                    ok = 0;
-                } else {
-                    ok = 1;
-                    h = top.v.y - *(float *)(hit + 0x44);
-                }
+                if (!(judge->version < 4 ? id == ids[0] : judge->remap[id] == ids[1]))
+                    goto miss;
+                ok = 1;
+                h = top.v.y - *(float *)(hit + 0x44);
+            } else {
+miss:
+                ok = 0;
             }
             if (ok == 0 || res->hi <= h) {
                 res->dist = y;
