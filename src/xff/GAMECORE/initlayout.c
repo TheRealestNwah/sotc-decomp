@@ -1,4 +1,6 @@
-#ifdef NONMATCHING /* 2 diffs: the two independent mul.s (nx*0.5, w*0.5) in the v[0] block are scheduled the other way round. L->d pinned to $f0 fixes the v[2] block. Tried: operand order, temporaries, $f2/$f3/$f5 pins and asm passthroughs on nx*0.5, w and w*0.5. */
+/* Sets up the layout's objects at the stage grid cell idx: resolves the layout table, works out the cell's
+ * position, clears the previous objects when flag is set, then creates the entries and retries those
+ * whose resources aren't ready. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 extern int DldSysUndefSymbol;
 extern char _GameObject[];
 typedef int Q __attribute__((mode(TI)));
@@ -49,13 +51,11 @@ void initlayout(int a0, int *h, int idx, int unused, int arg4, int flag)
     base = (Elem *)dldElem(h);
     if (idx >= 0) {
         Layout *L = D_0017A868;
+        int ix = idx % L->nx, iz = idx / L->nx;
 
-        v[0] = -(((idx % L->nx) - L->nx * 0.5f) * L->w + L->w * 0.5f);
+        v[0] = -((ix - L->nx * 0.5f) * L->w + L->w * 0.5f);
         v[1] = 0;
-        {
-        register float dd __asm__("$f0") = L->d;
-        v[2] = ((idx / L->nx) - (float)L->nz * 0.5f) * dd + dd * 0.5f;
-        }
+        v[2] = (iz - L->nz * 0.5f) * L->d + L->d * 0.5f;
         v[3] = 1.0f;
     } else {
         *(Q *)v = ZeroPoint;
@@ -96,6 +96,3 @@ void initlayout(int a0, int *h, int idx, int unused, int arg4, int flag)
                 any |= func_00026238(a0, e, &ZeroPoint, 1, arg4);
     } while (any);
 }
-#else
-extern void initlayout(int a0, int *h, int idx, int unused, int arg4, int flag);
-#endif

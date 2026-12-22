@@ -72,6 +72,7 @@
   "src/xff/GAMECORE/getNearPoint.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/get_sight_on_cntrl_param_player_expression.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/initWormIKWork.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/initlayout.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/jumphokoraflow.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/kirin_boss.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/kite_path.c": ["-fno-strict-aliasing"],
