@@ -1,83 +1,94 @@
 typedef int s128 __attribute__((mode(TI)));
-typedef float Vec4[4] __attribute__((aligned(16)));
-
-typedef struct Node {
-    s128 pos;
-    s128 dir;
-    s128 pad;
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
+typedef struct {
+    Vec4 pos;
+    Vec4 dir;
+    Vec4 tangent;
 } Node;
+typedef struct {
+    Node node[32];
+    float len;
+    int idx;
+    int cur;
+    signed char full;
+    signed char fresh[32];
+} Trail;
 
 extern int GetSCRCharaAIWorkPtr(int);
 
-/* Parked: 14 words off (29 before w was pinned to $8; was 39; the cur/prev node pointers are offset-first idx * 0x30 + w adds, with the wrapped previous index in its own local). Structure and VU blocks follow the asm; the node index is reread through volatile loads and the first store goes through a volatile s128 instead of a memory barrier, so the Original's reloads survive; the node flag goes through a w+0xD pointer. Left: register naming (original keeps a 0x20 constant in $t8 and the flag base in $t3 inside the loop), the a2/a3 swap in (idx + 31) % 32 and loop-counter scheduling. */
-#ifdef NONMATCHING
-void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0)
+static inline void axisZ(Vec4 *out, Vec4 *quat)
 {
-    char *base = (char *)((GetSCRCharaAIWorkPtr(*arg0) + 0x41B3) & ~0xF);
-    register char * w asm("$8") = base + 0x12A0;
-    s128 *src = (s128 *)(base + 0xA10);
-    char *nrm = base + 0xC20;
-    Vec4 tmpbuf;
-    float *tmp;
-    register int n asm("$11");
-
-    for (n = 31; n >= 0; n--) {
-        tmp = tmpbuf;
-        __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
-                             "vmul.xyzw vf5, vf4, vf4\n"
-                             "vmr32.xyzw vf6, vf4\n"
-                             "vmul.xyzw vf7, vf6, vf4\n"
-                             "vaddy.z vf6, vf0, vf7y\n"
-                             "vsubw.z vf6, vf6, vf7w\n"
-                             "vsubx.y vf6, vf0, vf5x\n"
-                             "vsubz.y vf6, vf6, vf5z\n"
-                             "vaddz.x vf6, vf7, vf7z\n"
-                             "vsub.w vf6, vf0, vf0\n"
-                             "vadd.w vf5, vf0, vf0\n"
-                             "vmulw.xyz vf6, vf6, vf5w\n"
-                             "vaddw.y vf6, vf6, vf0w\n"
-                             "sqc2 vf6, 0x0(%1)\n"
-                             : : "r"(nrm), "r"(tmp) : "memory");
-        { char *w2 = w; __asm__("" : "+r"(w2)); if (*(signed char *)(w2 + 0x60C) != 0) {
-            Node *p = (Node *)w;
-            char *flag = w + 0x60D;
-            int i;
-            for (i = 31; i >= 0; i--) {
-                p->pos = *src;
-                p->dir = *(s128 *)tmp;
-                p = (Node *)((char *)p + 0x30);
-                *flag++ = 1;
-            }
-            *(signed char *)(w + 0x60C) = 0;
-        } }
-        {
-            int idx = *(int *)(w + 0x604);
-            int pi = (idx + 31) % 32;
-            Node *cur = (Node *)(idx * 0x30 + (int)w);
-            Node *prev = (Node *)(pi * 0x30 + (int)w);
-            float d;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "vmul.xyz vf7, vf7, vf7\n"
-                                 "vaddy.x vf7, vf7, vf7y\n"
-                                 "vaddz.x vf7, vf7, vf7z\n"
-                                 "qmfc2.ni $2, vf7\n"
-                                 "mtc1 $2, %0\n"
-                                 : "=f"(d) : "r"(prev), "r"(cur) : "$2", "memory");
-            idx = idx + 1;
-            if (idx == 0x20)
-                idx = 0;
-            *(int *)(w + 0x604) = idx;
-            { char *fl = w + 0xD; fl[idx + 0x600] = 0; }
-        }
-        *(volatile s128 *)(w + *(volatile int *)(w + 0x604) * 0x30) = *src;
-        src -= 5;
-        *(s128 *)(w + *(volatile int *)(w + 0x604) * 0x30 + 0x10) = *(s128 *)tmp;
-        nrm -= 0x10;
-    }
-    *(signed char *)(base + 0x1298) = 1;
+    __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
+                         "vmul.xyzw vf5, vf4, vf4\n"
+                         "vmr32.xyzw vf6, vf4\n"
+                         "vmul.xyzw vf7, vf6, vf4\n"
+                         "vaddy.z vf6, vf0, vf7y\n"
+                         "vsubw.z vf6, vf6, vf7w\n"
+                         "vsubx.y vf6, vf0, vf5x\n"
+                         "vsubz.y vf6, vf6, vf5z\n"
+                         "vaddz.x vf6, vf7, vf7z\n"
+                         "vsub.w vf6, vf0, vf0\n"
+                         "vadd.w vf5, vf0, vf0\n"
+                         "vmulw.xyz vf6, vf6, vf5w\n"
+                         "vaddw.y vf6, vf6, vf0w\n"
+                         "sqc2 vf6, 0x0(%1)\n"
+                         : : "r"(quat), "r"(out) : "memory");
 }
-#else
-extern void nico_restartWormGenealogicalNodeFromOtherIK(int *arg0);
-#endif
+
+static inline float distSq(Vec4 *a, Vec4 *b)
+{
+    float d;
+
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsub.xyzw vf7, vf5, vf6\n"
+                         "vmul.xyz vf7, vf7, vf7\n"
+                         "vaddy.x vf7, vf7, vf7y\n"
+                         "vaddz.x vf7, vf7, vf7z\n"
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(d) : "r"(a), "r"(b) : "$2");
+    return d;
+}
+
+/* Appends a node to a worm's trail, a ring of 32 nodes. A new trail is filled with the first node.
+ * The Original computes the distance to the previous node without using it. */
+static inline void pushTrail(Trail *t, Vec4 *pos, Vec4 *dir)
+{
+    int i, idx, prev;
+
+    if (t->full != 0) {
+        for (i = 0; i < 32; i++) {
+            t->node[i].pos.q = pos->q;
+            t->node[i].dir.q = dir->q;
+            t->fresh[i] = 1;
+        }
+        t->full = 0;
+    }
+    prev = (t->idx + 31) % 32;
+    distSq(&t->node[prev].pos, &t->node[t->idx].pos);
+    idx = t->idx + 1;
+    if (idx == 32)
+        idx = 0;
+    t->idx = idx;
+    t->fresh[idx] = 0;
+    (t->node + t->idx)->pos.q = pos->q;
+    t->node[t->idx].dir.q = dir->q;
+}
+
+/* Restarts a worm's trail from the poses of its 32 IK joints, the last joint first. */
+void nico_restartWormGenealogicalNodeFromOtherIK(int *obj)
+{
+    char *w = (char *)((GetSCRCharaAIWorkPtr(*obj) + 0x41B3) & ~0xF);
+    Vec4 dir;
+    int i;
+
+    for (i = 0; i < 32; i++) {
+        axisZ(&dir, (Vec4 *)(w + (32 - i) * 0x10 + 0xA20));
+        pushTrail((Trail *)(w + 0x12A0), (Vec4 *)(w + (32 - i) * 0x50 + 0x10), &dir);
+    }
+    *(signed char *)(w + 0x1298) = 1;
+}
