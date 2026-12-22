@@ -120,8 +120,11 @@ static int func_000677B8(char *o, s128 *plane)
     return 0;
 }
 
-#ifdef NONMATCHING
-/* edgepoint: 4 differing words, two pairs of instructions scheduled the other way round: the parent and t1 argument setup before charrootdyn_getCollisionDB, and the c copy against c + 0xC0 after charrootdyn_updateCharacterClassParentGeometry. */
+/* edgepoint: gp is set after the c copy and pinned to $22. The unused result
+ * of charrootdyn_updateCharacterClassParentGeometry has its real int type:
+ * the call then sets $v0, which changes how many later instructions depend
+ * on the address add before charrootdyn_getCollisionDB and so the order the
+ * scheduler picks for it and the parent argument. */
 typedef struct {
     s128 q0;
     s128 q10;
@@ -136,7 +139,7 @@ typedef struct {
 extern s128 ZeroPoint;
 extern s128 ZeroVector;
 extern char *GetCharacterClass(void *);
-extern void charrootdyn_updateCharacterClassParentGeometry(char *, s128 *, char *);
+extern int charrootdyn_updateCharacterClassParentGeometry(char *, s128 *, char *);
 extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
 extern void charrootdyn_getCollisionDB(void *, void *, void *, void *, void *, int, float);
 extern void charrootdyn_getInterpVector(void *, void *, void *, float);
@@ -252,7 +255,7 @@ void edgepoint(void *id, float *vel, float t, float unused, float dt)
     char *db;
     s128 *prev;
     char *geom;
-    char *gp;
+    register char *gp asm("$22");
     char *c2;
     char *wall;
 
@@ -267,9 +270,9 @@ void edgepoint(void *id, float *vel, float t, float unused, float dt)
     charrootdyn_getRegularColFinderPosition(finder, c, quat, pos);
     charrootdyn_getCollisionDB(db, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, id, finder, c + 0x4D0, parent, radius);
     geom = c + 0x6D0;
-    gp = c + 0xC0;
     charrootdyn_getInterpVector(geom, vel, geom, t);
     c2 = c;
+    gp = c + 0xC0;
     charrootdyn_updateCharacterClassParentGeometry(c, &ZeroPoint, geom);
     rotatePoint(c + 0xE00, quat, &L.off);
     addXYZ(&L.a, prev, &L.off);
@@ -321,4 +324,3 @@ void edgepoint(void *id, float *vel, float t, float unused, float dt)
         charrootdyn_getWaterStatus(c, &L.r, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, db, pos, -*(float *)(c + 0x3DC));
     charrootdyn_getvelocity(c + 0x30, pos, prev, dt);
 }
-#endif
