@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 23 diffs (the dead do-while after the return is from the permuter, was 25): the early returns load the result register differently and the final filter test is not branched */
 extern char *GetCharacterClass(void *);
 extern char *GetScriptLayoutClass(void *);
 extern char *GetScriptAnimationClass(void *);
@@ -19,40 +18,30 @@ static inline char *getDamageClass(char *o)
     return 0;
 }
 
-static inline int body(char *o, char **p)
+static inline int accepts(char *o, char **p)
 {
-    char *dmg = getDamageClass(o);
-    char *cls;
-    int (*fn)(char *);
+    int (*fn)(char *) = *(int (**)(char *))(p[0xD] + 4);
 
-    if (o == p[0])
-        return 0;
-    if (dmg == 0)
-        return 0;
-    cls = GetCharacterClass(o);
-    if (cls == 0) {
-        char *layout = GetScriptLayoutClass(o);
-
-        if (layout != 0 && *(int *)(layout + 0x2D0) != 0)
-            cls = layout + 0x70;
-    }
-    if (cls == 0)
-        return 0;
-    if (func_000EA6F0(p, dmg, cls, o) == 0)
-        return 0;
-    fn = *(int (**)(char *))(p[0xD] + 4);
-    {
-        int ok = fn == 0 || fn(o) != 0;
-
-        if (ok)
-            return 1;
-    }
+    if (fn == 0 || fn(o))
+        return 1;
     return 0;
 }
 
 static int func_000EA9F8(char *o, char **p)
 {
-    return body(o, p);
-    do { } while (0);
+    char *dmg = getDamageClass(o);
+
+    if (o != p[0] && dmg != 0) {
+        char *cls = GetCharacterClass(o);
+
+        if (cls == 0) {
+            char *layout = GetScriptLayoutClass(o);
+
+            if (layout != 0 && *(int *)(layout + 0x2D0) != 0)
+                cls = layout + 0x70;
+        }
+        if (cls != 0 && func_000EA6F0(p, dmg, cls, o) != 0 && accepts(o, p))
+            return 1;
+    }
+    return 0;
 }
-#endif

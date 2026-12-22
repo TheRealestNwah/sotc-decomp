@@ -1,11 +1,10 @@
-/* Parked: 58 diffs, same size. Starts script animation sequence `seq` in `mode` on an animation
-   object: sets the start/end frames from the sequence table, resets the frame table, restarts every
-   enabled sub-object animation (switching lights on for light kinds), then runs the immediate update
-   and, for mode 3, the resource's play callback. Mode 1 stops the animation instead. Remaining: the
-   Original sets cls[0x368] with a bnel/addiu where gcc emits movn (which also swaps seq/flag/anim
-   registers s0-s2), the mode 1 branch has a nop where the Original fills it with a0 = obj, and the
-   mode 7 path reloads the spilled header. The second animClass needs the opaque copy of obj, or gcc
-   keeps obj + 0x20 in a saved register. */
+/* Parked: 44 diffs, same size (was 58; 20 aligned). Starts script animation sequence `seq` in `mode` on
+   an animation object: sets the start/end frames from the sequence table, resets the frame table,
+   restarts every enabled sub-object animation (switching lights on for light kinds), then runs the
+   immediate update and, for mode 3, the resource's play callback. Mode 1 stops the animation instead.
+   Storing the plain && expression in cls[0x368] gives the Original's bnel. Remaining: the mode 7 path
+   reloads the spilled header, and the second animClass needs the opaque copy of obj, or gcc keeps
+   obj + 0x20 in a saved register. */
 #ifdef NONMATCHING
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
@@ -61,16 +60,12 @@ int PlayScriptAnimationSequence(char *obj, int arg1, int seq, int mode)
     AnimHdr *hdr;
     short *anim;
     float *fp;
-    int flag = 0;
 
-    __asm__("" : "+r"(flag));
     func_00087E40(obj);
     cls = animClass(obj);
     hdr = *(AnimHdr **)(cls + 0x328);
     anim = *(short **)(cls + 0x334);
-    if (*(int *)(GetLayoutClass(obj) + 0x124) == 0 && anim[2] < 3)
-        flag = 1;
-    cls[0x368] = flag;
+    cls[0x368] = *(int *)(GetLayoutClass(obj) + 0x124) == 0 && anim[2] < 3;
     cls[0x369] = 0;
     if (mode != 1) {
     func_00088678(obj, 1);

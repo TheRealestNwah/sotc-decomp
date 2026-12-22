@@ -1,5 +1,5 @@
-/* GetInitWallFunc: Parked attempt, 113 diffs, same size. Remaining: branch-block float registers (Original uses f0/f1 then moves to f13/f15, type index in v0), YUnitVector high half kept in s5 with addiu per use, gq/rq recomputed with fresh addiu. */
-#ifdef NONMATCHING
+/* Picks a random point around a wall animal parameter, probes for a wall along dir and returns the
+ * hit geometry pointer with a randomly turned orientation, or 0 when there is no wall. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -98,8 +98,8 @@ static inline void quatRotate(float *v, float *q)
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : "+r"(v) : "r"(q) : "memory");
+                         : : "r"(v), "r"(q));
+    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(v) : "memory");
 }
 
 static inline void vecAdd4(float *out, void *a, float *b)
@@ -129,20 +129,21 @@ static inline void vecScale(float *out, float *v, float s)
                          : : "r"(out), "r"(v), "r"(s) : "memory");
 }
 
-static inline void setQuatFromGP(float *q, void *gp)
+static inline void setQuatFromGP(float *q, void *gp, Vec4 *plane, Vec4 *gq, Vec4 *rq)
 {
-    Vec4 plane;
-    Vec4 gq;
-    Vec4 rq;
-
-    plane.q = GetCollisionDBPlane(gp)->q;
-    plane.f[3] = 1.0f;
-    GetGeometryPointerQuaternion(gq.f, gp);
-    GetDifferencialQuaternionWithNoRegularize(q, plane.f, YUnitVector, XUnitVector);
-    SetQuaternionByAxisRotateVWithNoRegularize(rq.f,
+    plane->q = GetCollisionDBPlane(gp)->q;
+    plane->f[3] = 1.0f;
+    GetGeometryPointerQuaternion(gq->f, gp);
+    GetDifferencialQuaternionWithNoRegularize(q, plane->f, YUnitVector, XUnitVector);
+    SetQuaternionByAxisRotateVWithNoRegularize(rq->f,
         (int)(iosGetRandom() * 6.2831850051879883f * 32768.0f / 3.14159262f), YUnitVector);
-    VU_QUAT_MUL(q, q, rq.f);
-    DivQuaternion(q, q, gq.f);
+    {
+        float *r = rq->f;
+
+        __asm__("" : "+r"(r));
+        VU_QUAT_MUL(q, q, r);
+    }
+    DivQuaternion(q, q, gq->f);
 }
 
 void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag, float *dir, float ratio)
@@ -161,50 +162,36 @@ void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag,
             Vec4 rq;
         } s;
     } u;
-    AnimalType *types;
+    AnimalType *types = SH_SmallAnimalTypeDEFAULT.types;
     float dist;
     float scale;
     float height;
 
-    types = SH_SmallAnimalTypeDEFAULT.types;
     if (p == 0)
         return 0;
     if (types == 0)
         return 0;
-    if ((unsigned short)(p->flags & 1) && !flag) {
+    if ((p->flags & 1) && !flag) {
         scale = height = 0.0f;
-        dist = p->f10;
     } else {
-        dist = p->f10;
         height = p->height;
-        scale = types[p->type].scale;
-        if (!(scale < dist))
-            scale = dist;
+        scale = types[p->type].scale < p->f10 ? types[p->type].scale : p->f10;
     }
+    dist = p->f10;
     AI_GetRandomRectOfsXY(ofs.f, ratio * types[p->type].size, scale, height * types[p->type].size, height);
     GetDifferencialQuaternionWithNoRegularize(q.f, dir, ZUnitVectorInv, YUnitVector);
     quatRotate(ofs.f, q.f);
     vecAdd4(from.f, p, ofs.f);
     to.q = from.q;
     vecScale(fwd.f, dir, dist);
-    dist = -dist;
-    vecScale(back.f, dir, dist);
+    vecScale(back.f, dir, -dist);
     vecAdd(from.f, from.f, back.f);
     vecAdd(to.f, to.f, fwd.f);
     if (ClipCollisionDirectCallBack(&u.hit, from.f, to.f, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0,
-                                        AI_JudgeColAttrFunc, 0) == 0)
+                                    AI_JudgeColAttrFunc, 0) == 0)
         return 0;
     *gp = u.hit.g;
     *pos = ZeroPoint;
-    u.s.plane.q = GetCollisionDBPlane(gp)->q;
-    u.s.plane.f[3] = 1.0f;
-    GetGeometryPointerQuaternion(u.s.gq.f, gp);
-    GetDifferencialQuaternionWithNoRegularize(rot, u.s.plane.f, YUnitVector, XUnitVector);
-    SetQuaternionByAxisRotateVWithNoRegularize(u.s.rq.f,
-        (int)(iosGetRandom() * 6.2831850051879883f * 32768.0f / 3.14159262f), YUnitVector);
-    VU_QUAT_MUL(rot, rot, u.s.rq.f);
-    DivQuaternion(rot, rot, u.s.gq.f);
+    setQuatFromGP(rot, gp, &u.s.plane, &u.s.gq, &u.s.rq);
     return gp;
 }
-
-#endif

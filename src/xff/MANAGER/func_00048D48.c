@@ -1,4 +1,3 @@
-#ifdef NONMATCHING /* 63 diffs (67 before t2 was pinned to $a1): rot is sign-extended on its own before the negate (target folds sll/negu/sra), the quatMul pointers stay in s1/s0 with buf[1] rematerialized, and beql on the !s0 exit */
 extern int DldSysUndefSymbol;
 extern int _BlendMotionDef;
 
@@ -16,15 +15,15 @@ extern char XUnitVector[];
 extern void GetMotionFloatFrame(void *, void *, void *, void *, float);
 extern void GetMotionIntFrame(void *, void *, int, void *);
 extern int GetMotionResourceRotAngle(int);
-extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, void *);
+extern void SetQuaternionByAxisRotateVWithNoRegularize(Vec4 *, short, void *);
 extern void MultiGlobalQuaternionToRootSkeleton(void *, void *, void *);
 
-static inline void zero(s128 *v)
+static inline void zero(Vec4 *v)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v) : "memory");
 }
 
-static inline void quatMul(float *dst, float *a, float *b)
+static inline void quatMul(Vec4 *dst, Vec4 *a, Vec4 *b)
 {
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
@@ -38,48 +37,54 @@ static inline void quatMul(float *dst, float *a, float *b)
                          "vopmsub.xyz vf16, vf11, vf12\n"
                          "vadd.xyz vf13, vf14, vf15\n"
                          "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(dst) : "memory");
+                         : : "r"(a), "r"(b));
+    __asm__ __volatile__("sqc2 vf13, 0x0(%0)\n" : : "r"(dst) : "memory");
 }
 
-void func_00048D48(void *a0, unsigned int *h1, char *c1, unsigned int *h2, char *c2, void *sel, void *t2_)
+static inline void rotateX(Vec4 *out, Vec4 *a, int rot)
 {
-    register void *t2 asm("$5") = t2_;
-    Vec4 buf[2];
-    char *s0;
-    short rot;
-    unsigned int *h;
+    Vec4 r;
 
-    if (h1) {
-        if (dldObj(h1)[2] == (int)&_BlendMotionDef) {
-            GetMotionFloatFrame(a0, h1, sel, t2, 0.0f);
-        } else {
-            GetMotionIntFrame(a0, h1, 0, t2);
-        }
-        s0 = *(char **)(c1 + 0x34);
-        rot = GetMotionResourceRotAngle((int)s0);
-        if (s0) {
-            float *q = buf[0].f;
-            zero(&buf[0].q);
-            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -rot, XUnitVector);
-            quatMul(q, q, buf[1].f);
-            MultiGlobalQuaternionToRootSkeleton(a0, buf, sel);
-        }
+    SetQuaternionByAxisRotateVWithNoRegularize(&r, -(rot << 16) >> 16, XUnitVector);
+    quatMul(out, a, &r);
+}
+
+static inline void fixRoot(void *root, void *sel, int rot)
+{
+    Vec4 q;
+
+    zero(&q);
+    rotateX(&q, &q, rot);
+    MultiGlobalQuaternionToRootSkeleton(root, &q, sel);
+}
+
+static void func_00048D48(void *root, unsigned int *h1, char *c1, unsigned int *h2, char *c2, void *sel, void *t)
+{
+    if (h1 != 0) {
+        void *res;
+        int rot;
+
+        if (dldObj(h1)[2] == (int)&_BlendMotionDef)
+            GetMotionFloatFrame(root, h1, sel, t, 0.0f);
+        else
+            GetMotionIntFrame(root, h1, 0, t);
+        res = *(void **)(c1 + 0x34);
+        rot = GetMotionResourceRotAngle((int)res);
+        if (res != 0)
+            fixRoot(root, sel, rot);
     } else {
+        void *res;
+        int rot;
+
         if (dldObj(h2)[2] == (int)&_BlendMotionDef) {
-            GetMotionFloatFrame(a0, h2, sel, t2, 0.0f);
+            /* The Original passes h2 here, where the h1 branch passes t. */
+            GetMotionFloatFrame(root, h2, sel, h2, 0.0f);
         } else {
-            GetMotionIntFrame(a0, h2, 0, t2);
+            GetMotionIntFrame(root, h2, 0, t);
         }
-        s0 = *(char **)(c2 + 0x34);
-        rot = GetMotionResourceRotAngle((int)s0);
-        if (s0) {
-            float *q = buf[0].f;
-            zero(&buf[0].q);
-            SetQuaternionByAxisRotateVWithNoRegularize(buf[1].f, -rot, XUnitVector);
-            quatMul(q, q, buf[1].f);
-            MultiGlobalQuaternionToRootSkeleton(a0, buf, sel);
-        }
+        res = *(void **)(c2 + 0x34);
+        rot = GetMotionResourceRotAngle((int)res);
+        if (res != 0)
+            fixRoot(root, sel, rot);
     }
 }
-#endif
