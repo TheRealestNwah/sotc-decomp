@@ -1,7 +1,15 @@
 /* Clamps a vector's length into [min, 1] and its direction into a cone around +Z. */
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
-typedef struct F4 { float x, y, z; int w; } F4 __attribute__((aligned(8)));
+#include "common.h"
+
+typedef union {
+    s128 q;
+    float f[4];
+    int i[4];
+} Vec4;
+typedef struct F4 {
+    float x, y, z;
+    int w;
+} F4 __attribute__((aligned(8)));
 
 extern char ZUnitVector[];
 extern char YUnitVector[];
@@ -14,7 +22,9 @@ static inline void mulXYZ(void *out, void *a, void *b)
                          "lqc2 vf6, 0x0(%2)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b)
+                         : "memory");
 }
 
 static inline float vecLen(void *v)
@@ -29,7 +39,9 @@ static inline float vecLen(void *v)
                          "vwaitq\n"
                          "cfc2 $2, $vi22\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(v) : "$2", "memory");
+                         : "=f"(r)
+                         : "r"(v)
+                         : "$2", "memory");
     return r;
 }
 
@@ -39,7 +51,9 @@ static inline void scaleXYZ(void *out, void *a, float factor)
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(factor) : "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(factor)
+                         : "memory");
 }
 
 static inline float dotXYZ(void *a, void *b)
@@ -54,7 +68,9 @@ static inline float dotXYZ(void *a, void *b)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
+                         : "=f"(r)
+                         : "r"(a), "r"(b)
+                         : "$2", "memory");
     return r;
 }
 
@@ -69,7 +85,9 @@ static inline void normalize(void *v)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(v) : "memory");
+                         :
+                         : "r"(v), "r"(v)
+                         : "memory");
 }
 
 static inline void outerXYZ(void *out, void *a, void *b)
@@ -80,7 +98,9 @@ static inline void outerXYZ(void *out, void *a, void *b)
                          "vopmsub.xyz vf7, vf6, vf5\n"
                          "vsub.w vf7, vf7, vf7\n"
                          "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b)
+                         : "memory");
 }
 
 static inline void quatRotateVector(Vec4 *out0, void *quat0, void *vec0)
@@ -117,26 +137,17 @@ static inline void quatRotateVector(Vec4 *out0, void *quat0, void *vec0)
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(vec), "r"(quat));
+                         :
+                         : "r"(vec), "r"(quat));
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-/* Parked: 6 diffs.
- * Remaining: the scheduling of the inverse scale vector's `w = 0` store (the Original
- * issues it after the first div.s, this C before the loads; moving n.w gives the same).
- * Copying n into t directly and listing normalize's pointer twice fixed the t copy.
- */
-#ifdef NONMATCHING
-static float D_00136BD0[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
+static float D_00136BD0[4] = {0.0f, 0.0f, 1.0f, 0.0f};
 
 static void func_00072B58(Vec4 *out, char *a1, Vec4 *in)
 {
     Vec4 v;
     F4 inv;
-    F4 n __attribute__((aligned(16)));
-    Vec4 q;
-    Vec4 axis;
-    Vec4 t;
     float *scale = (float *)(a1 + 0x40);
     int changed = 0;
     float len;
@@ -144,45 +155,48 @@ static void func_00072B58(Vec4 *out, char *a1, Vec4 *in)
     float half;
     float lim;
 
-    n.x = 1.0f / scale[0];
-    n.y = 1.0f / scale[1];
-    n.z = 1.0f / scale[2];
-    n.w = 0;
-    inv = n;
-    mulXYZ(&v, in, &inv);
-    len = vecLen(&v);
-    scaleXYZ(&n, &v, 1.0f / len);
-    if (1.0f <= len) {
-        v.q = *(s128 *)&n;
-        len = 1.0f;
-        changed = 1;
-    } else {
-        lim = *(float *)(a1 + 0x58);
-        if (len <= lim) {
-            scaleXYZ(&v, &n, lim);
-            len = lim;
+    inv = (F4){1.0f / scale[0], 1.0f / scale[1], 1.0f / scale[2], 0};
+    {
+        F4 n __attribute__((aligned(16)));
+        Vec4 q;
+        Vec4 axis;
+        Vec4 t;
+
+        mulXYZ(&v, in, &inv);
+        len = vecLen(&v);
+        scaleXYZ(&n, &v, 1.0f / len);
+        if (1.0f <= len) {
+            v.q = *(s128 *)&n;
+            len = 1.0f;
+            changed = 1;
+        } else {
+            lim = *(float *)(a1 + 0x58);
+            if (len <= lim) {
+                scaleXYZ(&v, &n, lim);
+                len = lim;
+                changed = 1;
+            }
+        }
+        c = dotXYZ(&n, ZUnitVector);
+        half = *(float *)(a1 + 0x54) * 0.5f;
+        if (c < iosGetCosf(half)) {
+            Vec4 *qp;
+            short ang = (int)(half * 32768.0f / 3.1415927f);
+            if (c <= -0.9999f) {
+                qp = &q;
+                SetQuaternionByAxisRotateV(qp, ang, YUnitVector);
+            } else {
+                t.q = *(s128 *)&n;
+                t.f[2] = 0.0f;
+                normalize(&t);
+                outerXYZ(&axis, ZUnitVector, &t);
+                qp = &q;
+                SetQuaternionByAxisRotateV(qp, -ang, &axis);
+            }
+            D_00136BD0[2] = len;
+            quatRotateVector(&v, qp, D_00136BD0);
             changed = 1;
         }
-    }
-    c = dotXYZ(&n, ZUnitVector);
-    half = *(float *)(a1 + 0x54) * 0.5f;
-    if (c < iosGetCosf(half)) {
-        Vec4 *qp;
-        short ang = (int)(half * 32768.0f / 3.1415927f);
-        if (c <= -0.9999f) {
-            qp = &q;
-            SetQuaternionByAxisRotateV(qp, ang, YUnitVector);
-        } else {
-            t.q = *(s128 *)&n;
-            t.f[2] = 0.0f;
-            normalize(&t);
-            outerXYZ(&axis, ZUnitVector, &t);
-            qp = &q;
-            SetQuaternionByAxisRotateV(qp, -ang, &axis);
-        }
-        D_00136BD0[2] = len;
-        quatRotateVector(&v, qp, D_00136BD0);
-        changed = 1;
     }
     if (changed) {
         mulXYZ(out, &v, scale);
@@ -191,4 +205,3 @@ static void func_00072B58(Vec4 *out, char *a1, Vec4 *in)
         out->q = in->q;
     }
 }
-#endif
