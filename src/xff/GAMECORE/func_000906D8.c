@@ -2,20 +2,7 @@
  * the character, sweeps eight directions twice (0.5 below the position, then
  * level) for the closest climbable hit, builds the hang orientation from the hit
  * direction and sets the matching direction-hang script status.
- *
- * Parked: 10 diffs, same size. Draft from the dropped N.c (31): setStatus reads
- * res->f[1] into a local before copying the position, which gives the
- * Original's compare-before-copy order (31 -> 24). The distance asm moves the
- * result through $2 itself (qmfc2 + mtc1 into an "=f" output, like the vdist
- * helpers elsewhere; 24 -> 18). Remaining: &end/&start are hoisted in the other
- * order at each sweep's loop setup (listing &end first in the vadd asm fixes the
- * order but swaps &start with isClimb's r, 38) and a few $a0/$v1 choices in
- * the tail. Sending both failure exits to one shared return 0 gives the
- * second sweep's bc1fl with $v0 = 0 in its delay slot (18 -> 17).
- * CharaCtrlSetScriptCtrlStatus takes two arguments (as its other callers pass),
- * so the position stores go through obj itself with no $a2 pin (17 -> 10).
- * -fno-strict-aliasing: worse. */
-#ifdef NONMATCHING
+ */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { float f[4]; } __attribute__((aligned(8))) V8;
@@ -50,6 +37,8 @@ static inline int isClimb(void *geo)
     int r = 0;
     if (isAttr4(geo) || (isAttr1(geo) && notAttr2(geo)))
         r = 1;
+    /* Keep the result in s2 across the geometry attribute checks. */
+    __asm__("" : "+r"(r) : "r"(geo));
     return r;
 }
 
@@ -90,24 +79,28 @@ static inline float search(Vec4 *pos, float off, Vec4 *lim, int count, void *grp
         end.f[2] = iosGetTableCos(a) * 2.0f;
         end.f[3] = 0.0f;
         d = *(V8 *)&end;
-        __asm__ __volatile__("lqc2 vf5, 0(%0)
-lqc2 vf6, 0(%1)
-vadd.xyz vf5, vf5, vf6
-sqc2 vf5, 0(%2)" : : "r"(&start), "r"(&d), "r"(&end) : "memory");
+        __asm__ __volatile__("lqc2 vf5, 0(%2)\n"
+                             "lqc2 vf6, 0(%1)\n"
+                             "vadd.xyz vf5, vf5, vf6\n"
+                             "sqc2 vf5, 0(%0)"
+                             : : "r"(&end), "r"(&d), "r"(&start) : "memory");
         if (count >= 0)
             hit = ClipCollisionDirectCallBackObjAry(&geo, &start, &end, grp, count, 0, 0, 0, 0, 0);
         else
             hit = ClipCollisionDirectCallBack(&geo, &start, &end, grp, 0, 0, 0, 0, 0);
         if (!hit)
             continue;
-        __asm__ __volatile__("lqc2 vf5, 0(%1)
-lqc2 vf6, 0(%2)
-vsub.xyzw vf7, vf5, vf6
-vmul.xyz vf7, vf7, vf7
-vaddy.x vf7, vf7, vf7y
-vaddz.x vf7, vf7, vf7z
-qmfc2.ni $2, vf7
-mtc1 $2, %0" : "=f"(dist) : "r"(&geo.hit), "r"(&start) : "$2");
+        __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
+                             "lqc2 vf6, 0(%2)\n"
+                             "vsub.xyzw vf7, vf5, vf6\n"
+                             "vmul.xyz vf7, vf7, vf7\n"
+                             "vaddy.x vf7, vf7, vf7y\n"
+                             "vaddz.x vf7, vf7, vf7z\n"
+                             "qmfc2.ni $2, vf7\n"
+                             "mtc1 $2, %0"
+                             : "=f"(dist) : "r"(&geo.hit), "r"(&start) : "$2");
+        /* Keep the hit address in s1 across the climb check. */
+        __asm__("" : : "r"(&geo.hit));
         ok = 0;
         if (best < 0.0f || dist < best)
             ok = 1;
@@ -117,10 +110,11 @@ mtc1 $2, %0" : "=f"(dist) : "r"(&geo.hit), "r"(&start) : "$2");
             continue;
         *out = geo;
         best = dist;
-        __asm__ __volatile__("lqc2 vf5, 0(%0)
-lqc2 vf6, 0(%1)
-vsub.xyzw vf7, vf5, vf6
-sqc2 vf7, 0(%2)" : : "r"(&geo.hit), "r"(&start), "r"(dir) : "memory");
+        __asm__ __volatile__("lqc2 vf5, 0(%0)\n"
+                             "lqc2 vf6, 0(%1)\n"
+                             "vsub.xyzw vf7, vf5, vf6\n"
+                             "sqc2 vf7, 0(%2)"
+                             : : "r"(&geo.hit), "r"(&start), "r"(dir) : "memory");
     }
     return best;
 }
@@ -143,7 +137,13 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
         def = ScriptCtrlDef_SCRPlayerBackDirectionHang;
     else if (res->f[0] > 0.70699996f)
         def = ScriptCtrlDef_SCRPlayerRightDirectionHang;
-    CharaCtrlSetScriptCtrlStatus(chara, def[1]);
+    {
+        int status = def[1];
+
+        /* Keep the orientation pointer live through the status load. */
+        __asm__("" : : "r"(res));
+        CharaCtrlSetScriptCtrlStatus(chara, status);
+    }
 }
 
 static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj)
@@ -188,66 +188,74 @@ static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *
         isysGroupForExit(last, 0);
     count = ov ? -1 : n;
     if (count != 0) {
+        arg = count < 0 ? grp : list;
+        b = search(pos, -0.5f, flag ? &limPos : 0, count, arg, work, &best, &dir);
+        if (!(0.0f < b)) {
+            b = search(pos, 0.0f, flag ? &limPos : 0, count, arg, work, &best, &dir);
+            if (!(0.0f < b))
+                goto fail;
+        }
+        {
+            Vec4 res;
+            Vec4 up;
+            __asm__ __volatile__("lqc2 vf5, 0(%0)\n"
+                                 "vmul.xyz vf7, vf5, vf5\n"
+                                 "vmulax.w ACC, vf0, vf7x\n"
+                                 "vmadday.w ACC, vf0, vf7y\n"
+                                 "vmaddz.w vf7, vf0, vf7z\n"
+                                 "vrsqrt Q, vf0w, vf7w\n"
+                                 "vwaitq\n"
+                                 "vmulq.xyz vf5, vf5, Q\n"
+                                 "sqc2 vf5, 0(%0)"
+                                 : : "r"(&dir) : "memory");
+            {
+                register char *input asm("$3") = work + 0x470;
 
-    arg = count < 0 ? grp : list;
-    b = search(pos, -0.5f, flag ? &limPos : 0, count, arg, work, &best, &dir);
-    if (!(0.0f < b)) {
-        b = search(pos, 0.0f, flag ? &limPos : 0, count, arg, work, &best, &dir);
-        if (!(0.0f < b))
-            goto fail;
-    }
-    {
-        Vec4 res;
-        Vec4 up;
-        __asm__ __volatile__("lqc2 vf5, 0(%0)
-vmul.xyz vf7, vf5, vf5
-vmulax.w ACC, vf0, vf7x
-vmadday.w ACC, vf0, vf7y
-vmaddz.w vf7, vf0, vf7z
-vrsqrt Q, vf0w, vf7w
-vwaitq
-vmulq.xyz vf5, vf5, Q
-sqc2 vf5, 0(%0)" : : "r"(&dir) : "memory");
-        __asm__ __volatile__("lqc2 vf11, 0(%1)
-vsubw.x vf5, vf0, vf0w
-vmulx.xyz vf11, vf11, vf5x
-sqc2 vf11, 0(%0)" : : "r"(&up), "r"(work + 0x470) : "memory");
-        __asm__ __volatile__("lqc2 vf8, 0(%1)
-vaddw.xyz vf12, vf0, vf0w
-lqc2 vf11, 0(%2)
-vmr32.w vf14, vf0
-vmr32.w vf15, vf0
-vmr32.w vf16, vf0
-vopmula.xyz ACC, vf11, vf12
-vmadd.xyz vf11, vf0, vf0
-vmadd.xyz vf10, vf11, vf12
-vmul.xyz vf13, vf11, vf10
-vopmula.xyz ACC, vf11, vf10
-vmaddw.xyz vf15, vf10, vf11w
-vmsubw.xyz vf16, vf10, vf11w
-vopmula.xyz ACC, vf13, vf12
-vmadd.xyz vf17, vf13, vf12
-vopmula.xyz ACC, vf15, vf12
-vmadd.xyz vf15, vf0, vf0
-vsub.xyz vf14, vf12, vf17
-vmove.yz vf17, vf14
-vmove.y vf14, vf16
-vmove.y vf16, vf15
-vmove.y vf15, vf17
-vmove.z vf14, vf15
-vmove.z vf15, vf16
-vmove.z vf16, vf17
-vmulax.xyzw ACC, vf14, vf8x
-vmadday.xyzw ACC, vf15, vf8y
-vmaddaz.xyzw ACC, vf16, vf8z
-vmaddw.xyzw vf10, vf0, vf8w
-sqc2 vf10, 0(%0)" : : "r"(&res), "r"(&dir), "r"(&up) : "memory");
-        outDir->q = dir.q;
-        setStatus(chara, obj, pos, best.hit.f[1], &res);
-    }
-    return 1;
+                __asm__ __volatile__("lqc2 vf11, 0(%1)\n"
+                                     "vsubw.x vf5, vf0, vf0w\n"
+                                     "vmulx.xyz vf11, vf11, vf5x\n"
+                                     "sqc2 vf11, 0(%0)"
+                                     : : "r"(&up), "r"(input) : "memory");
+            }
+            __asm__ __volatile__("lqc2 vf8, 0(%1)\n"
+                                 "vaddw.xyz vf12, vf0, vf0w\n"
+                                 "lqc2 vf11, 0(%2)\n"
+                                 "vmr32.w vf14, vf0\n"
+                                 "vmr32.w vf15, vf0\n"
+                                 "vmr32.w vf16, vf0\n"
+                                 "vopmula.xyz ACC, vf11, vf12\n"
+                                 "vmadd.xyz vf11, vf0, vf0\n"
+                                 "vmadd.xyz vf10, vf11, vf12\n"
+                                 "vmul.xyz vf13, vf11, vf10\n"
+                                 "vopmula.xyz ACC, vf11, vf10\n"
+                                 "vmaddw.xyz vf15, vf10, vf11w\n"
+                                 "vmsubw.xyz vf16, vf10, vf11w\n"
+                                 "vopmula.xyz ACC, vf13, vf12\n"
+                                 "vmadd.xyz vf17, vf13, vf12\n"
+                                 "vopmula.xyz ACC, vf15, vf12\n"
+                                 "vmadd.xyz vf15, vf0, vf0\n"
+                                 "vsub.xyz vf14, vf12, vf17\n"
+                                 "vmove.yz vf17, vf14\n"
+                                 "vmove.y vf14, vf16\n"
+                                 "vmove.y vf16, vf15\n"
+                                 "vmove.y vf15, vf17\n"
+                                 "vmove.z vf14, vf15\n"
+                                 "vmove.z vf15, vf16\n"
+                                 "vmove.z vf16, vf17\n"
+                                 "vmulax.xyzw ACC, vf14, vf8x\n"
+                                 "vmadday.xyzw ACC, vf15, vf8y\n"
+                                 "vmaddaz.xyzw ACC, vf16, vf8z\n"
+                                 "vmaddw.xyzw vf10, vf0, vf8w\n"
+                                 "sqc2 vf10, 0(%0)"
+                                 : : "r"(&res), "r"(&dir), "r"(&up) : "memory");
+            {
+                register s128 direction asm("$2") = dir.q;
+                outDir->q = direction;
+            }
+            setStatus(chara, obj, pos, best.hit.f[1], &res);
+        }
+        return 1;
     }
 fail:
     return 0;
 }
-#endif
