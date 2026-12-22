@@ -1,12 +1,10 @@
-/* Parked: 2 diffs, same size (161 words) (was 9). p, count and unset are
- * initialised as statements before the first walk and the walk advances p
- * before count, which fixes the init move order. rand() is evaluated before
- * acc/share are initialised and the first walk uses its own pointer `p`.
- * Indexing the second walk as &first[i] makes e a strength-reduced giv, so
- * i = 0 fills the blez delay slot like the Original. The no-op w++/w-- pair
- * (permuter) moves the giv init `e = first` ahead of one of the two hoisted
- * lui (dldEntry's symbols); it still lands after the other one. */
-#ifdef NONMATCHING
+/* p, count and unset are initialised as statements before the first walk and
+ * the walk advances p before count, which fixes the init move order. rand() is
+ * evaluated before acc/share are initialised and the first walk uses its own
+ * pointer `p`. The second walk indexes first[i] at every use (no pointer
+ * local), so the strength-reduced giv fills the blez delay slot with i = 0.
+ * The no-op w++/w-- pair (permuter) moves the giv init ahead of the two
+ * hoisted lui (dldEntry's symbols). */
 extern int DldSysUndefSymbol;
 extern unsigned char RO_00141E70[];
 extern void iosJumpRecoverPoint(void *, ...);
@@ -41,7 +39,6 @@ static void func_000EC410(unsigned int *list, void *ctx)
 {
     Entry *first = (Entry *)dldEntry(list);
     Entry *p;
-    Entry *e;
     float remaining = 100.0f;
     float share;
     float acc;
@@ -68,19 +65,17 @@ static void func_000EC410(unsigned int *list, void *ctx)
         share = remaining / (float)unset;
     for (i = 0; i < count; i++) {
         float w = share;
-        e = &first[i];
-        if (!(e->weight < 0.0f))
-            w = e->weight;
+        if (!(first[i].weight < 0.0f))
+            w = first[i].weight;
         acc += w * 0.01f;
         if (r < acc) {
             w++;
             w--;
-            if (dldEntry(&e->ref) == (char *)first)
+            if (dldEntry(&first[i].ref) == (char *)first)
                 iosJumpRecoverPoint(RO_00141E70);
-            func_000ED618(e, ctx);
+            func_000ED618(&first[i], ctx);
             return;
         }
     }
     func_000ED618(first, ctx);
 }
-#endif

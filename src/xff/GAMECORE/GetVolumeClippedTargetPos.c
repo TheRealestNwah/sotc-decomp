@@ -1,6 +1,10 @@
+/* Clips a target position into the judge volumes of the group ref names: a position already inside one is
+ * kept, otherwise the closest clipped position is used. The two call wrappers and the pointer to best give
+ * the Original's address handling (info's is rebuilt at each use, best's stays in a register). */
 typedef int s128 __attribute__((mode(TI)));
+
 typedef struct {
-    char b[0x60];
+    long b[0xC];
 } VolInfo;
 
 extern char *GetCharacterClass(int);
@@ -11,59 +15,61 @@ extern void isysGroupForExit(void *, int);
 extern int ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(VolInfo *, void *, s128 *);
 extern float ClipJudgeVolumeInfo(s128 *, VolInfo *, s128 *);
 
-#ifdef NONMATCHING
-/* 18 diffs, same size: the Original keeps the copy destination (sp+0) in s6
- * and rematerializes the info buffer (sp+0x60); this keeps the info pointer
- * in s6 instead, which also swaps the struct copy loop's registers. */
+static inline int isInside(void *vol, s128 *pos, VolInfo *info)
+{
+    return ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(info, vol, pos);
+}
+
+static inline float clipToVolume(s128 *clip, VolInfo *info, s128 *pos)
+{
+    return ClipJudgeVolumeInfo(clip, info, pos);
+}
+
 void GetVolumeClippedTargetPos(s128 *out, int obj, unsigned int *ref, s128 *pos)
 {
-    VolInfo v[2];
-    VolInfo *pi;
-    s128 clip;
+    VolInfo best;
+    VolInfo info;
+    s128 clip[1];
+    VolInfo *pBest;
     char *chr = GetCharacterClass(obj);
     int id = (*ref >> 18) & 0xFFF;
     void **it;
     void *vol;
-    float best;
+    float bestDist;
+    float dist;
     int first;
-    void **it0;
+    int take;
 
-    pi = &v[0];
+    pBest = &best;
     if (id < 0) {
         *out = *pos;
         return;
     }
-    best = 0.0f;
-    it0 = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(chr + 0x2A0, id), 0);
+    bestDist = 0.0f;
+    it = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(chr + 0x2A0, id), 0);
     first = 1;
     vol = 0;
-    for (it = it0; it != 0; it = isysGroupForNext(it, 0)) {
-        int take;
-        float d;
-
+    for (; it != 0; it = isysGroupForNext(it, 0)) {
         vol = *it;
-        if (ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(pi, vol, pos)) {
+        if (isInside(vol, pos, &info)) {
             *out = *pos;
-            v[1] = v[0];
+            *pBest = info;
             break;
         }
         take = 0;
-        d = ClipJudgeVolumeInfo(&clip, pi, pos);
+        dist = clipToVolume(clip, &info, pos);
         if (first) {
             first = 0;
             take = 1;
-        } else if (d < best) {
+        } else if (dist < bestDist) {
             take = 1;
         }
         if (take) {
-            best = d;
-            *out = clip;
-            v[1] = v[0];
+            bestDist = dist;
+            *out = clip[0];
+            *pBest = info;
         }
     }
     if (vol)
         isysGroupForExit(vol, 0);
 }
-#else
-extern void GetVolumeClippedTargetPos(s128 *out, int obj, unsigned int *ref, s128 *pos);
-#endif
