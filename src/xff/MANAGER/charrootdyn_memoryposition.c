@@ -1,7 +1,3 @@
-/* Parked: 2 diffs (was 36). Rewritten with one exit, a relink helper and empty asm at the statement
-   boundaries. Remaining: before the charrootdyn_getInterpPoint call the Original computes c + 0x1C0
-   ahead of the mov.s to $f12; ours has the two swapped. */
-#ifdef NONMATCHING
 typedef float Vec4[4] __attribute__((aligned(16)));
 
 extern char *GetCharacterClass(void);
@@ -21,13 +17,17 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
     Vec4 res;
     Vec4 neg;
     int r = 0;
+    int ofs;
+    char *parent;
     char *c = GetCharacterClass();
     char **pm = (char **)(c + 0x1C0);
 
     __asm__("" : "+r"(r));
-    charrootdyn_getInterpPoint((float *)(c + 0x700), v, (float *)(c + 0x700), t);
+    ofs = 0x700;
+    charrootdyn_getInterpPoint((float *)(c + 0x700), v, (float *)(c + ofs), t);
+    parent = *pm;
     __asm__("");
-    if ((*(unsigned int *)(*pm + 0x68) >> 25) & 1) {
+    if ((*(unsigned int *)(parent + 0x68) >> 25) & 1) {
         if (*(int *)(c + 0x106C) == 0 && t >= 1.0f) {
             float negOne = -1.0f;
             float *out = res;
@@ -85,4 +85,3 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
     }
     return r;
 }
-#endif
