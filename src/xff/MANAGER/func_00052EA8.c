@@ -1,5 +1,4 @@
-#ifdef NONMATCHING
-/* Parked: 3 diffs. Was 4; the slot address is now int arithmetic for the addu operand order. Remaining: in the inlined findSlot loop the Original copies n to a1 and keeps e in a3; ours copies e. Register pins inside the inline and swapped parameter order make it worse. Permuter tried earlier. */
+/* The second search reads n through its address: gcc then copies n (not e) for the first loop, as the Original does. */
 extern int DldSysUndefSymbol;
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
@@ -52,7 +51,6 @@ static void func_00052EA8(void *w, unsigned char *o, unsigned char *m)
     int i;
     int ok;
     float t;
-    void **new_var;
     float a;
     float b;
     float len;
@@ -65,7 +63,7 @@ static void func_00052EA8(void *w, unsigned char *o, unsigned char *m)
     b = 1.0f;
     ok = 0;
     if (i < 0) {
-        i = findFree(s, n);
+        i = findFree(s, *(int *)&n);
         if (i >= 0)
             ok = 1;
     } else {
@@ -80,12 +78,10 @@ static void func_00052EA8(void *w, unsigned char *o, unsigned char *m)
             b = 0.0f;
         }
     }
-    new_var = &e;
     if (ok) {
         r = &s[i];
-        func_00051A60(w, o, i, *new_var);
+        func_00051A60(w, o, i, e);
         r->a = a;
         r->b = b;
     }
 }
-#endif
