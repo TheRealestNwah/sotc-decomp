@@ -2,7 +2,6 @@
  * reference to a node index of skel, or to an option node (0x10000 | index); -0x100 when neither
  * exists. */
 extern int DldSysUndefSymbol;
-extern char RO_00119A40[];
 extern int strcmp(const char *, const char *);
 
 typedef struct {
@@ -74,7 +73,7 @@ static inline int findRef(Skeleton *skel, char *name)
         char *names = skel->names;
 
         for (i = 0; i < m; i++, opt++) {
-            if (strcmp(RO_00119A40, name) == 0)
+            if (strcmp("__MOTION_ROOTPOSITION__", name) == 0)
                 return -2;
             if (strcmp(names + opt->nameOffset, name) == 0)
                 return i | 0x10000;
