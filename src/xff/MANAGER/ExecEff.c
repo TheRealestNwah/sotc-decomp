@@ -29,13 +29,10 @@ extern int GetCharacterClass(void *);
 extern void GetGeometryPointerQuatPos(QuatPos *, void *);
 extern void func_000ED618(int, int);
 
-#ifdef NONMATCHING
-/* 12 diffs (was 15; obj is also pinned to $4 before the if and passed to GetLayoutClass, which fixes both delay slots; was 40 before that). The three quad globals are declared as a union with an int
- * array, so their stores alias the int loads of l->pos/l->rot. geom is copied
- * into a $a1-pinned local before the branch, so both calls reuse the a1 set
- * there like the Original. Remaining: the else-branch a0 = sp goes in the beqz
- * delay slot instead of the jal's, and the quad loads use $t1/$t2 instead of
- * $a2/$a3. */
+/* obj and geom are pinned to $4/$5 before the if, so both calls reuse the argument registers set
+ * there like the Original. The three quad globals are a union with an int array, so their stores
+ * alias the int loads of l->pos/l->rot. In the else arm the two zero stores come before the
+ * a2/a3/geom stores in source order; sched1 moves the register-killing stores first. */
 void ExecEff(int a0, void *obj, int a2, int a3, void *geom)
 {
     register void *g __asm__("$5") = geom;
@@ -58,12 +55,11 @@ void ExecEff(int a0, void *obj, int a2, int a3, void *geom)
         B_0015E430.q = qp.pos;
         B_0015E440.q = qp.rot;
         B_0015E420.q = All1Vector;
+        D_00139F78 = 0;
+        D_00139F7C = 0;
         D_00139F84 = a2;
         D_00139F88 = a3;
         D_00139F80 = (int)geom;
-        D_00139F78 = 0;
-        D_00139F7C = 0;
     }
     func_000ED618(a0, 0);
 }
-#endif
