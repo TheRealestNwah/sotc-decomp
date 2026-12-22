@@ -1,4 +1,4 @@
-#ifdef NONMATCHING /* Parked: 6 diffs (was 13: the loop body sits in an inner do { first: ... } while (0) with the exit as a return inside it, which gives the Original's aligned entry label; id is pinned to $v0 and preset to -1 before the two null tests; flag is unpinned). Left: the s3 address uses $v1/$v0 temps in the Original (ours $v0/$s3), and the id copy to $t0 comes after the bp and node arguments. */
+/* Updates the character class option nodes: for each option node, takes its motion frame (or the rest pose when the node has no physical id), adds the sub-geometries and scales the result. The s3 address is built from a base and offset pinned to $v1/$v0, and the frame call's arguments are pinned and set up in the Original's order behind empty asms. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern char All1Vector[];
@@ -10,7 +10,7 @@ extern int GetMotionVersion(void *);
 extern int GetMotionOptionNodePhysicalId(void *, int);
 extern void GetMotionOptionNodeBooleanInfoFloatFrame(void *, void *, int, float, float);
 
-void func_00041260(char *c_)
+static void func_00041260(char *c_)
 {
     register char *c asm("$17") = c_;
     s128 buf[1];
@@ -43,7 +43,11 @@ void func_00041260(char *c_)
             opt = *(char **)(c + 0x358);
             do {
 first:
-            s3 = *(char **)(opt + 0x24) + i * 64;
+            {
+                register char *base asm("$3") = *(char **)(opt + 0x24);
+                register int off asm("$2") = i * 64;
+                s3 = base + off;
+            }
             s0 = *(char **)s6;
             bp = (char *)buf;
             id = -1;
@@ -53,7 +57,19 @@ first:
                     id = GetOptionNodePhysicalNodeId(opt, p, i);
             }
             if (id >= 0) {
-                GetMotionOptionNodeFloatFrame(s5, s2, bp, s0 + 0x50, id, *(float *)(s6 + 8));
+                {
+                    register char *a2 asm("$6") = bp;
+                    register char *a3 asm("$7");
+                    register int t asm("$8");
+                    register float f asm("$f12");
+
+                    f = *(float *)(s6 + 8);
+                    __asm__("" :: "r"(a2), "f"(f));
+                    a3 = s0 + 0x50;
+                    __asm__("" :: "r"(a3));
+                    t = id;
+                    GetMotionOptionNodeFloatFrame(s5, s2, a2, a3, t, f);
+                }
                 flag = *(char *)(c + 0x52E);
             } else {
                 *(s128 *)s5 = *(s128 *)(s3 + 0x20);
@@ -99,4 +115,3 @@ first:
         }
     }
 }
-#endif
