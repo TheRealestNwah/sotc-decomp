@@ -1,8 +1,7 @@
-/* Parked: 1 diff (was 5), same size.
- * Remaining: beqz instead of beql on the final dst+0x144 check (the Original
- * annuls the "return 1" copy in the delay slot). Selecting the source pointer
- * before the 16-byte copy lets the sq go into the func_00074A78 jal slot. */
-#ifdef NONMATCHING
+/* Sets up an alias layout object that shares its parent layout's transform and node pointers, creates
+   its cloth child, adds it to the display and layout groups and numbers its display object. The file
+   name avoids initAliasLayoutObj.c on case-insensitive file systems. `live` only marks $v0 as used
+   after the last test, which gives the Original's branch-likely form. */
 
 extern char *GetScriptLayoutClass(void *);
 extern void *dynamic_cast_to_camera_obj(void *);
@@ -50,6 +49,7 @@ int InitAliasLayoutObj(unsigned char *obj, int *def, unsigned char *parent)
 {
   char *src;
     int new_var;
+  register int live __asm__("$2");
   char *dst;
   src = layoutClass(parent);
   if (src == 0)
@@ -85,13 +85,15 @@ int InitAliasLayoutObj(unsigned char *obj, int *def, unsigned char *parent)
     isysAddGroupWithLinkParam(obj, GetLayoutDispObjGroup(), 0, 0);
   }
   isysAddGroupWithLinkParam(obj, GetLayoutObjGroup(), 0, 0);
-  if (new_var = (*((int *) (dst + 0x144))) != 0)
+  new_var = *(int *)(dst + 0x144);
+  __asm__("" : "+r"(new_var), "=r"(live));
+  if (new_var != 0)
   {
-    unsigned short n = D_00136BE0++;
+    unsigned short n;
+
+    __asm__("" : : "r"(live));
+    n = D_00136BE0++;
     *((unsigned short *) ((*((int *) (dst + 0x144))) + 0x262)) = n;
   }
   return 1;
 }
-#else
-extern int InitAliasLayoutObj(unsigned char *, int *, unsigned char *);
-#endif
