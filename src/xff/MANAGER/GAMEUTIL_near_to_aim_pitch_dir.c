@@ -1,5 +1,4 @@
-/* Parked: 6 diffs (was 10). Pinning is_sandwich's r to $v1 fixes the result register, and pinning the "!= 1" constant to $v0 behind an empty asm that reads it puts it in $v0. Remaining: the is_sandwich address setup order (a3/a0/a1 for t1, xa, xc) and the tail, where the Original keeps the compare constant 1 in v0 for the return (bnel, then beqz out with the epilogue ld in the delay slot); ours reloads it. */
-#ifdef NONMATCHING
+/* The compare constant 1 stays pinned in $v0 and is the return value when out is 0; the vector copy goes through a temp pinned to $v0 too. The pointer locals give the address setup order before is_sandwich. */
 typedef int s128 __attribute__((mode(TI)));
 typedef struct 
 {
@@ -65,14 +64,17 @@ int GAMEUTIL_near_to_aim_pitch_dir(Vec4 *out, int *rot, Vec4 *cur, Vec4 *aim, in
     Vec4s xa = {aim->f[1], 0, aim->f[2], 0};
     Vec4s xb = {v.f[1], 0, v.f[2], 0};
     Vec4s xc = {out->f[1], 0, out->f[2], 0};
-    int s = is_sandwich(&xa, &xc, &xb);
+    Vec4s *pa = &xa;
+    Vec4s *pb = &xb;
+    Vec4s *pc = &xc;
+    int s = is_sandwich(pa, pc, pb);
     register int one asm("$2") = 1;
-    __asm__("" : : "r"(one));
-    if (s != one)
-      return 0;
+    if (s == one) {
+      if (out == 0)
+        return one;
+      { register s128 t asm("$2") = aim->q; out->q = t; __asm__("" : : "r"(t)); }
+      return 1;
+    }
+    return 0;
   }
-  if (out)
-    out->q = aim->q;
-  return 1;
 }
-#endif
