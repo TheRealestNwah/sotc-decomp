@@ -1,6 +1,8 @@
-#ifdef NONMATCHING
-/* Parked attempt: 4 differing words (was 11). The cos/sin table values are read into locals c0, s0, c1, s1 in that order, pinned to $f2, $f3, $f0 and $f1, and the v0 block is filled before the v1 block. Remaining: the two products by $f21 land in $f5/$f4 instead of $f4/$f5 (pins on the products, statement orders and the decl-order/barrier sweep don't move them). */
-typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4;
+/* Probes a segment of an eight-sided ellipse around obj; on a hit, returns where it crosses and the
+ * slope there. */
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(16))) Vec4;
 extern void iosSetCurrentMatrix(void *);
 extern void iosApplyCurrentMatrix(void *, void *);
 extern int ClipCollisionFinderCallBack(char *, Vec4 *, Vec4 *, int, int (*)(), int);
@@ -9,10 +11,11 @@ extern float iosGetTableCos(short);
 extern float iosGetTableSin(short);
 extern float *GetGeometryPointerSurfacePlane(char *);
 extern int func_00064660();
-static const float T_0013EC90[10] = { 0.0f, 0.707f, 1.0f, 0.707f, -0.0f, -0.707f, -1.0f, -0.707f, 0.0f, 0.707f };
+static const float T_0013EC90[10] = {0.0f,    0.707f, 1.0f,    0.707f, -0.0f,
+                                     -0.707f, -1.0f,  -0.707f, 0.0f,   0.707f};
 inline static void applyMatrix(float *out, float *m, float *v)
 {
-__asm__ __volatile__(".set noreorder\n"
+    __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf8, 0(%2)\n"
                          "lqc2 vf14, 0(%1)\n"
                          "lqc2 vf15, 16(%1)\n"
@@ -24,27 +27,31 @@ __asm__ __volatile__(".set noreorder\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0(%0)\n"
                          ".set reorder\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
+                         :
+                         : "r"(out), "r"(m), "r"(v)
+                         : "memory");
 }
 inline static void normalizeXYZ(float *output, const float *input)
 {
-__asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%1)\n"
-        "vmul.xyz vf7, vf5, vf5\n"
-        "vmulax.w ACC, vf0, vf7x\n"
-        "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n"
-        "vrsqrt Q, vf0w, vf7w\n"
-        "vwaitq\n"
-        "vmulq.xyz vf5, vf5, Q\n"
-        "sqc2 vf5, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(output), "r"(input) : "memory");
+    __asm__ __volatile__(".set noreorder\n"
+                         "lqc2 vf5, 0x0(%1)\n"
+                         "vmul.xyz vf7, vf5, vf5\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         "vrsqrt Q, vf0w, vf7w\n"
+                         "vwaitq\n"
+                         "vmulq.xyz vf5, vf5, Q\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         ".set reorder\n"
+                         :
+                         : "r"(output), "r"(input)
+                         : "memory");
 }
 inline static float vecDot(float *a, float *b)
 {
-  float dot;
-__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+    float dot;
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
                          "vmul.xyz vf6, vf5, vf6\n"
@@ -53,8 +60,10 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-  return dot;
+                         : "=f"(dot)
+                         : "r"(a), "r"(b)
+                         : "$2");
+    return dot;
 }
 static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
 {
@@ -62,10 +71,13 @@ static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b)
+                         : "memory");
 }
 
-static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, float x, float y, float z)
+static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, float x, float y,
+                         float z)
 {
     Vec4 v0, v1, p0, p1, d, ad, n;
     float sx, sz;
@@ -100,22 +112,26 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
         int j0 = (i + 6) & 7;
         int j1 = (i + 7) & 7;
         {
-        register float s0 __asm__("$f3");
-        register float c0 __asm__("$f2");
-        register float s1 __asm__("$f1");
-        register float c1 __asm__("$f0");
-        c0 = cosT[j0];
-        s0 = sinT[j0];
-        c1 = cosT[j1];
-        s1 = sinT[j1];
-        v0.w = 1.0f;
-        v1.w = 1.0f;
-        v0.x = c1 * sx;
-        v0.y = -s1 * y;
-        v0.z = c1 * sz;
-        v1.x = c0 * sx;
-        v1.y = -s0 * y;
-        v1.z = c0 * sz;
+            register float s0 __asm__("$f3");
+            register float c0 __asm__("$f2");
+            register float s1 __asm__("$f1");
+            register float c1 __asm__("$f0");
+            float zz0, zz1;
+            c0 = cosT[j0];
+            s0 = sinT[j0];
+            c1 = cosT[j1];
+            s1 = sinT[j1];
+            v0.w = 1.0f;
+            v1.w = 1.0f;
+            v0.x = c1 * sx;
+            v0.y = -s1 * y;
+            zz0 = c1 * sz;
+            v0.z = zz0;
+            __asm__("" : "+m"(v0.z) : "f"(zz0));
+            v1.x = c0 * sx;
+            v1.y = -s0 * y;
+            zz1 = c0 * sz;
+            v1.z = zz1;
         }
         iosSetCurrentMatrix(mtx);
         iosApplyCurrentMatrix(&p0, &v1);
@@ -150,5 +166,3 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
     }
     return 0;
 }
-
-#endif
