@@ -1,4 +1,4 @@
-/* Parked attempt: full length (237 words), 55 differing words (80 before first was also cleared ahead of the memory barrier, from the permuter). Remaining: the stack slots of outPos, id, the path set pointer, found and pass are laid out in a different order, and best and radius swap $f21/$f22. */
+/* Parked attempt: full length (237 words), 32 differing words (was 55), with no forced stack variable or barrier. The retry is a goto (as a do/while pass gets a register and outQ is spilled), ps, found and pass are declared in spill slot order and assigned pass first, and the outPos copy goes through a union so the layout rotation pointer is reloaded after it. Remaining: best and radius swap $f21/$f22, and the order of the hoisted constants before the angle loop. */
 #ifdef NONMATCHING
 
 typedef int s128 __attribute__((mode(TI)));
@@ -24,6 +24,7 @@ typedef struct
   char pad94[0x4];
 } PathSet;
 extern PathSet B_001A57E8[];
+typedef union { s128 q; float f[4]; } QV;
 extern float RO_001812E8;
 extern char *GetLayoutClass(int);
 extern char *getDeadPointData(DeadList *, int);
@@ -85,11 +86,11 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
 
 int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int id, float radius)
 {
-  float best = RO_001812E8;
-  char *found = 0;
-  int pass = 2;
-  PathSet *ps = &B_001A57E8[*((int *) (g + 0x3C50))];
-  char *cls = GetLayoutClass(layout);
+  float best;
+  PathSet *ps;
+  char *found;
+  int pass;
+  char *cls;
   int i;
   unsigned int j;
   Area *a;
@@ -97,11 +98,16 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
   float d;
   int ok;
   s128 tmp[5];
-  __asm__("" : : "m"(pass));
-  do
+  best = RO_001812E8;
+  pass = 2;
+  found = 0;
+  ps = &B_001A57E8[*((int *) (g + 0x3C50))];
+  cls = GetLayoutClass(layout);
+retry:
   {
-    for (i = 0, a = (Area *) ps; i < ps->n; i++, a++)
+    for (i = 0; i < ps->n; i++)
     {
+      a = (Area *) ps + i;
       if (a->dead == 0)
       {
         continue;
@@ -111,7 +117,7 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
         pt = getDeadPointData(a->dead, j);
         d = distSq(*((void **) (cls + 0x134)), pt);
         j++;
-        if (((d < best) && (d < (radius * radius))) && ((*((short *) (pt + 0x18))) == id))
+        if (((d < best) && (d < (radius * radius))) && (id == (*((short *) (pt + 0x18)))))
         {
           ok = 0;
           if ((pass != 2) || (func_000FACB0(tmp, *((void **) (cls + 0x134)), pt, getPathColiGroupByType(*((int *) (g + 0x3C50))), func_000FAEC8(g), pathJudgeFunc) == 0))
@@ -133,12 +139,10 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
       short *ang;
       int k;
       int first;
-      *outPos = *((s128 *) found);
+      ((QV *) outPos)->q = ((QV *) found)->q;
+      first = 0;
       *outQ = *(*((s128 **) (cls + 0x13C)));
-      first = 0;
-      __asm__ __volatile__("" : : : "memory");
       quatDir(&tmp[0], *((void **) (cls + 0x13C)));
-      first = 0;
       ang = (short *) (found + 0x10);
       for (k = 3; k >= 0; k--, ang++)
       {
@@ -172,7 +176,8 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
       return 1;
     }
   }
-  while ((--pass) > 0);
+  if ((--pass) > 0)
+    goto retry;
   return 0;
 }
 #endif
