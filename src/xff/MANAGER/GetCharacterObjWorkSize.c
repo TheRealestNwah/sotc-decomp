@@ -1,13 +1,5 @@
-/* Parked attempt: 48 diffs (same size, 193 words).
- * Work size of a character object: the layout object, node and part work, the
- * collision finders, the per-class extension callbacks and the judge volumes.
- * Remaining: the Original tests obj->res with a likely branch (beql) where ours
- * uses bnel, and keeps obj->def in $a2 (copying it to $a0 for the flag tests)
- * where ours uses $a1, which shifts the temp registers that follow. partWork and
- * the memory barrier between the volume blocks keep gcc from folding the multiplies and
- * reusing the volume count, as the Original does not. A 30-minute permuter run
- * found nothing better. */
-#ifdef NONMATCHING
+/* Work size of a character object: the layout object, node and part work, the collision finders,
+ * the per-class extension callbacks and the judge volumes. */
 extern int DldSysUndefSymbol;
 extern int GetLayoutObjWorkSize(void *);
 extern int GetCollisionFinderWorkSize(int, int, int);
@@ -80,17 +72,23 @@ static inline int dldCount(int *h)
 static inline void *dldElement(int *h)
 {
     DldTable *t = dldTable(h);
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size : 0;
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol)
+               ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size
+               : 0;
 }
 
-static inline int partWork(int nodes, int parts)
-{
-    return (nodes * 0x10 + 0x80) * parts;
-}
+static inline int partWork(int nodes, int parts) { return (nodes * 0x10 + 0x80) * parts; }
 
 static inline int volumeWork(CharDef *def)
 {
     return def->volumeCount != 0 ? def->volumeCount * 0x10 + 0x33 : 0;
+}
+
+static inline int finderSlots(CharObj *obj, CharDef *def)
+{
+    if (def->flags50 & 1)
+        return obj->finderCount != 0 ? obj->finderCount * 4 : 0;
+    return obj->finderCount;
 }
 
 int GetCharacterObjWorkSize(CharObj *obj)
@@ -101,26 +99,22 @@ int GetCharacterObjWorkSize(CharObj *obj)
     int finders;
     int parts;
     int size;
+    int total;
     int i;
     int big;
-    CharDef *def;
     WorkSizeFn *fn;
 
-    if (obj->res == 0)
-        nodes = obj->nodeCount;
-    else
+    if (obj->res != 0)
         nodes = obj->res->skel->nodeCount;
+    else
+        nodes = obj->nodeCount;
     motions = -1;
     if (obj->res != 0)
         motions = obj->res->skel->motionCount;
     obj->nodeCount = nodes;
     layout = GetLayoutObjWorkSize(obj);
-    def = obj->def;
-    if (def->flags50 & 1)
-        finders = obj->finderCount != 0 ? obj->finderCount * 4 : 0;
-    else
-        finders = obj->finderCount;
-    big = (def->flags38 >> 6) & 1;
+    finders = finderSlots(obj, obj->def);
+    big = (obj->def->flags38 >> 6) & 1;
     parts = obj->partCount;
     size = nodes * 0x108 + 0x33;
     if (parts != 0) {
@@ -133,22 +127,19 @@ int GetCharacterObjWorkSize(CharObj *obj)
         size = size + (big ? motions * 0x17A : motions * 0x12A) + 0x33;
     size += 0x333;
     size += GetCollisionFinderWorkSize(finders, parts, finders);
-    size = layout + size + nodes * 2 + 0x33;
-    def = obj->def;
-    size += dldCount(&def->list134) * 0x10 + 0x33;
-    size += dldCount(&def->list130) * 0x10 + 0x33;
+    total = layout + size;
+    total += nodes * 2 + 0x33;
+    total += dldCount(&obj->def->list134) * 0x10 + 0x33;
+    total += dldCount(&obj->def->list130) * 0x10 + 0x33;
     for (i = 0; i < 4; i++) {
         fn = dldElement(&obj->def->ext[i]);
         if (fn != 0 && *fn != 0)
-            size += (*fn)(obj);
+            total += (*fn)(obj);
     }
-    size += GetJudgeVolumeClassWorkSize(obj->def->volumes);
-    def = obj->def;
-    size += volumeWork(def);
-    __asm__("" ::: "memory"); /* the Original reads volumeCount again */
-    size += volumeWork(def);
-    if (def->flags50 & 2)
-        size += GetCollisionEdgeLinkDBWorkSize(obj->finderCount);
-    return size;
+    total += GetJudgeVolumeClassWorkSize(obj->def->volumes);
+    total += volumeWork(obj->def);
+    total += volumeWork(obj->def);
+    if (obj->def->flags50 & 2)
+        total += GetCollisionEdgeLinkDBWorkSize(obj->finderCount);
+    return total;
 }
-#endif
