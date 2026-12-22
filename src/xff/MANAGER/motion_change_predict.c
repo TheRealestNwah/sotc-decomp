@@ -1,3 +1,4 @@
+/* Prediction of when a character's motion changes to the next one. */
 #define FIELD(p, type, offset) (*(type *)((char *)(p) + (offset)))
 
 /* A change from one motion to another. */
@@ -123,23 +124,12 @@ static inline int predictChange(MotionPrediction *out, char *c, char *anim, Moti
                 frame *= FIELD(anim, float, 0x28);
             if (frame < 0.0f) {
                 if (FIELD(anim, int, 0x20) != 0) {
-                    float spf = frameRate(c, anim, motion);
-                    float end;
-                    float wait;
-                    unsigned int *next;
+                    float spf = secondsPerFrame(c, anim, motion);
 
                     out->valid = 1;
-                    spf = inverse(spf);
-                    end = frames;
-                    next = &change->next;
-                    /* Two empty asm statements keep the Original's order of the loads and stores
-                     * here. */
-                    __asm__("");
-                    wait = FIELD(anim, float, 8) * spf;
-                    __asm__("");
-                    out->frame = end;
-                    out->wait = wait;
-                    setTargetAt(out, change, next);
+                    out->wait = FIELD(anim, float, 8) * spf;
+                    out->frame = frames;
+                    setTarget(out, change);
                     out->early = 0;
                     return 1;
                 }
@@ -157,18 +147,17 @@ static inline int predictChange(MotionPrediction *out, char *c, char *anim, Moti
                     out->early = 1;
                     return 1;
                 } else {
-                    float last = FIELD(anim, float, 0xC);
-                    float total = FIELD(anim, float, 0x18);
+                    float left = FIELD(anim, float, 0x18) - FIELD(anim, float, 0xC);
+                    float at =
+                        frame < FIELD(anim, float, 0x18) - left ? FIELD(anim, float, 0xC) : frame;
 
-                    if (!(frame < total - (total - last)))
-                        last = frame;
-                    out->frame = last;
                     out->valid = 1;
-                    *(int *)&out->wait = 0; /* an integer zero, as in the Original */
+                    out->wait = 0.0f;
+                    out->frame = at;
                     setTarget(out, change);
                     out->early = 1;
+                    return 1;
                 }
-                return 1;
             }
         } else {
             float total;
@@ -202,6 +191,60 @@ static inline int predictChange(MotionPrediction *out, char *c, char *anim, Moti
         return 1;
     }
     return 0;
+}
+
+/* Predicts when and at which frame a motion changes to one of the given kind. Looks in the class's
+ * own table first, then in the motion's. Returns 0 when neither has such a change, 1 when only the
+ * motion's table has it and it isn't due yet, and -1 otherwise. */
+static int func_00053F80(MotionPrediction *out, char *c, char *anim, char *motion, void *kind)
+{
+    int result = 0;
+    int found = 0;
+    int count = dldCount(FIELD(c, unsigned int *, 0x10E8));
+    MotionChange *table = dldData(FIELD(c, unsigned int *, 0x10E8));
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (dldEntry(&table[i].kind) == kind) {
+            int state;
+
+            result = 1;
+            state = predictChange(out, c, anim, &table[i]);
+            found = 1;
+            if (state == 0)
+                return -1;
+            break;
+        }
+    }
+    if (FIELD(motion, MotionChange *, 0xD4) != 0) {
+        count = FIELD(motion, int, 0xD8);
+        table = FIELD(motion, MotionChange *, 0xD4);
+    } else {
+        count = dldCount(FIELD(c, unsigned int *, 0x10F0));
+        table = dldData(FIELD(c, unsigned int *, 0x10F0));
+    }
+    for (i = 0; i < count; i++) {
+        if (dldEntry(&table[i].motion) == motion) {
+            void *entry = dldEntry(&table[i].kind);
+
+            if (entry < MotOriKind_ELSE && entry == kind) {
+                if (found) {
+                    if (predictChange(out, c, anim, &table[i]) == 1)
+                        return -1;
+                    out->valid = 0;
+                } else {
+                    switch (predictChange(out, c, anim, &table[i])) {
+                    case 1:
+                        return -1;
+                    case 2:
+                        return -1;
+                    }
+                    result = 1;
+                }
+            }
+        }
+    }
+    return found ? -1 : result;
 }
 
 /* Predicts when and at which frame a motion's change to the given orientation happens. Returns 0
