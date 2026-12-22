@@ -63,6 +63,7 @@
   "src/xff/GAMECORE/nico_calcWormGenealogicalNodeTailBase.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_createPlayerParachute.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_ik_leg.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/nico_sheathScript.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/nico_sight_on.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/opflow.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/path_work.c": ["-fno-strict-aliasing"],
