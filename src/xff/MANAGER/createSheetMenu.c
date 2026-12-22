@@ -50,8 +50,8 @@ extern void iosSPrintf(char *, const char *, ...);
 extern void func_000D4540(void);
 extern void createMenu(Menu *, int);
 
-#ifdef NONMATCHING
-/* 5 diffs (was 9): menu stores in the order x, y, items, count, arg, func, w50, w54, w58, w44 (found by trying all orders of the last six). Left: the value address loads stride/offset before data, where the Original loads data first (operand orders and pins 5-13). Earlier: an item++ pointer loop replaces items[i]; the value address as data + stride * i + offset loads the fields in the Original order. */
+/* Lays out the debug sheet menu: one "sheet_NN" item per sheet, its value read from the sheet's data
+   table. The pins and empty asms reproduce the Original's load order and saved registers. */
 void createSheetMenu(SheetMenu *s, int arg)
 {
     int i = 0;
@@ -70,10 +70,26 @@ void createSheetMenu(SheetMenu *s, int arg)
     s->menu.w58 = 1;
     s->menu.w44 = s->w28;
     for (item = items; i < s->menu.count; i++, item++) {
-        iosSPrintf(item->name, "sheet_%02d", i);
+        {
+            register int n __asm__("$6") = i;
+
+            iosSPrintf(item->name, "sheet_%02d", n);
+        }
         item->id20 = i;
         item->id24 = i;
-        item->value = *(int *)(s->data + s->stride * i + s->offset);
+        {
+            register int step __asm__("$4") = s->stride;
+            register int off __asm__("$2") = s->offset;
+            register char *p __asm__("$3");
+
+            __asm__("" : : "r"(step), "r"(off));
+            p = s->data;
+            step *= i;
+            p += off;
+            p += step;
+            off = *(int *)p;
+            item->value = off;
+        }
         item->w2C = 0;
         item->w30 = 0;
         item->w34 = 0;
@@ -82,6 +98,6 @@ void createSheetMenu(SheetMenu *s, int arg)
         item->w40 = 0;
         item->w44 = s->w1C;
     }
+    __asm__("");
     createMenu(&s->menu, arg);
 }
-#endif
