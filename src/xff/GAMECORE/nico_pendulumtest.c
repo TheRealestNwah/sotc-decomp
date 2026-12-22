@@ -1,14 +1,5 @@
-#ifdef NONMATCHING
-/* 105 diffs with ee-gcc 2.96 -O2 -G0 (105 with -fno-strict-aliasing too), C 456 words vs 454 (the two extra are the &q1/&q2 temp copies). Draft from the asm,
- * same Source file as nico_balltest/getPendulum*Ratio (D_0017A9B8 gravity ratio, D_0017A9BC air resist, D_0017A9C0 side friction).
- * Structure found: hitPlane = &res[1] assigned before the Slide test (its own pointer), if/else with the hit branch first,
- * scale3/lerp helpers returning their destination (gives the Original's param-copy daddu before vadd), the length clamp
- * as an inline taking &fric with a pointer copy (dd = d) inside its if, ternary clamps for the bc1fl shape, 1.65f biased
- * to 1.6499999f (0x3FD33332), 1.1f shared between init and the clamp (f23).
- * Remaining: geo = lc + 0xC0 is computed/spilled after the first memset instead of in InitCollisionFinder's delay slot;
- * from 0x3C8 caller-saved register names differ (a0/a1/v0/v1 shuffles after the arm/vel subtracts, the friction clamp and
- * glLoadMatrixf(UnitMatrix)); GetQuaternionByAxisDirZY sets a1 before a2; the two SetQuaternionByAxisRotateVWithNoRegularize
- * calls build &q1/&q2 in a temp then copy to a0 instead of addiu a0 directly. One permuter run (25 min) found the hitPlane change only. */
+/* Test of a pendulum: swings the layout class of this thread's object around its position, sliding along the collision
+ * it hits, and draws the arm. Same Original source file as nico_balltest and getPendulum*Ratio. */
 #include "vu0.h"
 
 static inline void *scale3r(void *d, void *a, float s)
@@ -127,10 +118,10 @@ static inline float length3(void *a)
     return r;
 }
 
-static inline void quatToMatrix(void *m, void *q, void *t)
+static inline void quatRot(void *m, void *q)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%2)\n"
+                         "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
                          "vmr32.w vf15, vf0\n"
                          "vmr32.w vf16, vf0\n"
@@ -156,19 +147,41 @@ static inline void quatToMatrix(void *m, void *q, void *t)
                          "sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(t), "r"(q) : "memory");
+                         : : "r"(m), "r"(q) : "memory");
 }
 
-static inline void limitLen(void *p, void *base, void *d, float k)
+static inline void setTrans(void *m, void *t)
+{
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmove.w vf4, vf0\n"
+                         "sqc2 vf4, 0x30(%0)\n"
+                         : : "r"(m), "r"(t) : "memory");
+}
+
+static inline void quatToMatrix(void *m, void *t, void *q)
+{
+    quatRot(m, q);
+    setTrans(m, t);
+}
+
+/* Pulls p back to 1 / k from base; d gets the arm. */
+static inline void limitLen(void *out, void *p, void *base, void *d, float k)
 {
     float s = invDist(d, p, base) * k;
+
     if (s > 1.0f) {
-         void *pp = p;
-        madd3(pp, base, d, s); 
+        void *dd = d;
+
+        madd3(out, base, dd, s);
     }
+}
+
+static inline void rotQuat(Vec4 *q, int angle, void *axis)
+{
+    Vec4 r;
+
+    SetQuaternionByAxisRotateVWithNoRegularize(&r, angle, axis);
+    vu0_quatMul(q, q, &r);
 }
 
 void nico_pendulumtest(void)
@@ -186,8 +199,6 @@ void nico_pendulumtest(void)
     Vec4 fric;
     Vec4 quat;
     Vec4 dir;
-    Vec4 q1;
-    Vec4 q2;
     void *geo;
     Vec4 *hitPlane;
     int hit = 0;
@@ -195,8 +206,9 @@ void nico_pendulumtest(void)
     char *lc = GetLayoutClass(th);
     float *plane;
 
-     UpdateLayoutClassParentSimpleGeometry(lc);
-    InitCollisionFinder(finder, *th, 0x80); geo = lc + 0xC0; 
+    UpdateLayoutClassParentSimpleGeometry(lc);
+    InitCollisionFinder(finder, *th, 0x80);
+    geo = lc + 0xC0;
     GetCollisionDB(finder, gcGlobalVar.col, th, *(void **)(lc + 0x134), *(void **)(lc + 0x134), 1.6499999f);
     memset(&vel, 0, 16);
     plane = GetGeometryPointerSurfacePlane(geo);
@@ -220,7 +232,7 @@ void nico_pendulumtest(void)
             if (hit != 0) {
                 float t = -GetPointDistanceFromPlane(hitPlane, &pos) / lenSq(hitPlane);
                 t = 1.0f - D_0017A9C0 * 10.0f * t;
-                 t = (t < 0.0f) ? 0.0f : t; 
+                t = (t < 0.0f) ? 0.0f : t;
                 vu0_sub3(&diff, &res[0], *(void **)(lc + 0x134));
                 vu0_add3(&pos, *(void **)(lc + 0x134), lerpXYZ(&mix, &diff, &arm, t));
             }
@@ -231,13 +243,18 @@ void nico_pendulumtest(void)
         } else {
             hit = 0;
         }
-         limitLen(&pos, *(void **)(lc + 0x134), &fric, 1.1f);
-        vu0_sub3(&arm, &pos, *(void **)(lc + 0x134)); 
+        {
+            Vec4 *out = &pos;
+            void *base = *(void **)(lc + 0x134);
+
+            limitLen(out, &pos, base, &fric, 1.1f);
+            vu0_sub3(&arm, &pos, base);
+        }
         vu0_sub3(&vel, &pos, &prev);
         vu0_scale3(&vel, &vel, gcGlobalVar.rate);
         if (hit == 0) {
             float f = length3(&vel) * D_0017A9BC;
-             f = (1.0f < f) ? 1.0f : f; 
+            f = (1.0f < f) ? 1.0f : f;
             vu0_scale3(&fric, &vel, f);
             vu0_sub3(&vel, &vel, &fric);
         }
@@ -266,14 +283,15 @@ void nico_pendulumtest(void)
         quat.f[3] = 1.0f;
         vu0_sub3(&dir, &pos, *(void **)(lc + 0x134));
         vu0_normalize3(&dir, &dir);
-        GetQuaternionByAxisDirZY(&quat, &dir, GetGeometryPointerSurfacePlane(geo));
-        SetQuaternionByAxisRotateVWithNoRegularize(&q1, 0x4000, XUnitVector);
-        vu0_quatMul(&quat, &quat, &q1);
-        SetQuaternionByAxisRotateVWithNoRegularize(&q2, -0x8000, YUnitVector);
-        vu0_quatMul(&quat, &quat, &q2);
-        quatToMatrix(*(void **)(lc + 0x158), &quat, *(void **)(lc + 0x134));
+        {
+            void *axis = GetGeometryPointerSurfacePlane(geo);
+
+            GetQuaternionByAxisDirZY(&quat, &dir, axis);
+        }
+        rotQuat(&quat, 0x4000, XUnitVector);
+        rotQuat(&quat, -0x8000, YUnitVector);
+        quatToMatrix(*(void **)(lc + 0x158), *(void **)(lc + 0x134), &quat);
         UpdateLayoutClassGeometry(lc);
         scrRun();
     }
 }
-#endif
