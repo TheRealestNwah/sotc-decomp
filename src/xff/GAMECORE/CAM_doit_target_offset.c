@@ -1,10 +1,9 @@
-/* Parked: 4 diffs with -fno-strict-aliasing (42 before). Updates the camera target offset. Resets it when the
- * camera is in reset/movie/cutout, then getSideUp builds the camera rotation about the up axis by the roll and
- * rotates a forward and a side vector, and the offset at ctl+0x80 is eased with func_000DDAC0/DDD40/E19E0 using a
- * distance ratio. The helper is inlined: its matrix and vectors sit after the caller's
- * locals on the stack. The empty asm ranks the saved registers. Remaining: the order of the first four argument
- * moves of the func_000DDAC0 call. Permuter: 23,000 candidates, no improvement. */
-#ifdef NONMATCHING
+/*
+ * Updates the camera target offset. Resets it when the camera is in reset/movie/cutout, then getSideUp builds the
+ * camera rotation about the up axis by the roll and rotates a forward and a side vector, and the offset at ctl+0x80
+ * is eased with func_000DDAC0/DDD40/E19E0 using a distance ratio. The helper is inlined: its matrix and vectors sit
+ * after the caller's locals on the stack. The empty asm ranks the saved registers.
+ */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -90,11 +89,12 @@ void CAM_doit_target_offset(TargetOffset *ctl, char *cam, int a2, int a3, float 
     __asm__("" : : "r"(ctl), "r"(cam));
     /* The loop note stops gcc from reusing addresses worked out before it. */
     do {
-        func_000DDAC0(&dyn, ctl, cam, a2);
+        register void *own asm("$5") = ctl; /* set before the other arguments, as in the Original */
+
+        func_000DDAC0(&dyn, own, cam, a2);
         ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn.v[1].f[1]);
         ctl->v80.q = ZeroVector.q;
         func_000DDD40(&ctl->v80, ctl, &dyn, &ctl->v80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
         func_000E19E0(&ctl->v80, ctl, &ctl->v80, ratio, &dyn, cam, a2, forced, f);
     } while (0);
 }
-#endif

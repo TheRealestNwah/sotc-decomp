@@ -1,7 +1,5 @@
-/* Parked: 1004 of 1004 words (size matches), 346 differing words. Sheath sword script: waits for the action flag, then each frame places the sheath from the horse/player bones (collision checks against the horse and clip finders), limits the turn rate of the sheath quaternion, and waits on the frame counter. Size fixes: gcGlobalVar is read through one function-level pointer g (the Original rematerializes lui/addiu + lwc1 off(reg) at every use); the blend clamp is a ternary (the Original's mov.s pair); the blend/dot/negate/lerp sequence is an inline taking QUAT as its out argument (loaded first), with normalize4(QUAT) after it (QUAT reloaded); the pi constants are 3.1415927f / 12.5663705f (0x40490FDA / 0x41490FDA as in the Original). The ep pointer (&L.a1E0, set before the loop) and the direct .w stores to L.tgt/L.a1D0 cut most remaining differences. Remaining: register allocation and stack-address rematerialization. The Original holds L.m in s0 across the active block (from matInverse to iosApplyRotMatrix), keeps horse in s3 without a copy, and hoists sp+0x40/0x1C0/0x150/0x1D0/0x1F0 into fp/s5/s7/s6/s4; this version uses s4/s7/fp/s5/s6. The 0x230+ addresses look like inline-function frames (temp slots shared between inlines): with the quat blend's temporary as an inline local, the Original's fresh addiu sp,X pattern appears, but at 0x2C0 instead of 0x240, so L's layout would have to be rebuilt from inline locals. The wait loop's copy of gcGlobalVar into s0 (daddu s0,a0) is still missing. */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
-typedef union { struct { float x, y, z, w; } v; s128 q; } Vec;
+typedef float Vec4[4] __attribute__((aligned(16)));
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
 typedef struct { int pad[2]; int x8; } SkelDef;
 
@@ -48,7 +46,7 @@ static inline void normalize3(void *v)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
+                         : : "r"(v), "r"(v) : "memory");
 }
 
 static inline void normalize4(void *v)
@@ -62,7 +60,7 @@ static inline void normalize4(void *v)
                          "vwaitq\n"
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
+                         : : "r"(v), "r"(v) : "memory");
 }
 
 static inline void matInverse(float *dst, float *src)
@@ -150,7 +148,7 @@ static inline void matVec(void *d, void *m, void *v)
                          : : "r"(d), "r"(m), "r"(v) : "memory");
 }
 
-static inline float dot4(Vec *a, Vec *b)
+static inline float dot4(float *a, float *b)
 {
     float r;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
@@ -159,22 +157,13 @@ static inline float dot4(Vec *a, Vec *b)
                          "vaddy.x vf15, vf15, vf15y\n"
                          "vaddz.x vf15, vf15, vf15z\n"
                          "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
 
-static inline void negate4(Vec *v)
-{
-    float m = -1.0f;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(m) : "memory");
-}
-
-static inline void lerp4(Vec *out, Vec *a, Vec *b, float t)
+static inline void lerp4(float *out, float *a, float *b, float t)
 {
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
@@ -289,10 +278,10 @@ static inline float vdist(void *a, void *b)
     return r;
 }
 
-static inline void quatToMatrix(void *out, void *quat, void *pos)
+static inline void quatToMatrix(void *out, void *pos, void *quat)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
+                         "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
                          "vmr32.w vf15, vf0\n"
                          "vmr32.w vf16, vf0\n"
@@ -315,13 +304,15 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          "vmove.z vf14, vf15\n"
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
+                         : : "r"(quat));
+    __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf4, 0x0(%2)\n"
+                         : : "r"(out));
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(quat), "r"(pos) : "memory");
+                         : : "r"(out), "r"(pos) : "memory");
 }
 
 static inline void quatMul(void *d, void *a, void *b)
@@ -342,235 +333,256 @@ static inline void quatMul(void *d, void *a, void *b)
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
-static inline void quatBlend(Vec *out, Vec *a, Vec *b, Vec *src, float t)
+static inline float globalFloat(int o)
 {
-    float dsign;
-    b->q = src->q;
-    dsign = dot4(a, b);
-    __asm__("" : "+m"(dsign));
-    if (*(int *)&dsign < 0)
-        scale4(b, b, -1.0f);
-    lerp4(out, a, b, t);
+    char *g = gcGlobalVar;
+
+    return *(float *)(g + o);
 }
 
-#define POS (*(Vec **)(lay + 0x134))
-#define QUAT (*(Vec **)(lay + 0x13C))
-#define GV(o) (*(float *)(g + (o)))
-
-static inline void sheathPos(Vec *out, Vec *pos, Vec *quat, Vec *tmp)
+static inline float maxF(float a, float b)
 {
-    quatDirZ(tmp, quat);
-    scale3(tmp, tmp, 0.6f);
-    vsub(out, pos, tmp);
+    if (!(b <= a))
+        a = b;
+    return a;
 }
 
+/* The point 0.6 along the sheath from its top */
+static inline void sheathTip(float *out, float *quat, float *pos)
+{
+    Vec4 dir;
+
+    quatDirZ(dir, quat);
+    scale3(dir, dir, 0.6f);
+    vsub(out, pos, dir);
+}
+
+static inline void blendQuat(float *out, float *a, float *b, float t)
+{
+    Vec4 q;
+    union {
+        float f;
+        int i;
+    } d;
+
+    *(s128 *)q = *(s128 *)b;
+    d.f = dot4(a, q);
+    if (d.i < 0)
+        scale4(q, q, -1.0f);
+    lerp4(out, a, q, t);
+}
+
+#define POS (*(float **)(lay + 0x134))
+#define QUAT (*(float **)(lay + 0x13C))
+#define CP(d, s) (*(s128 *)(d) = *(s128 *)(s))
+
+/*
+ * The sheath swings like a pendulum while bit 3 of the animation's flags at 0x68
+ * is set (kept clear of the player or the horse), otherwise it blends back to its
+ * motion node.
+ */
 void nico_sheathScript(void)
 {
-    struct {
-        Vec prev;          /* 0x0 */
-        Vec vel;           /* 0x10 */
-        Vec prevQuat;      /* 0x20 */
-        Vec off;           /* 0x30 */
-        Vec tgt;           /* 0x40 */
-        Vec inv[4];        /* 0x50 */
-        Vec m[4];          /* 0x90 */
-        Vec loc;           /* 0xD0 */
-        Vec col[4];        /* 0xE0 */
-        Vec hitPos;        /* 0x120 */
-        Vec a130;
-        Vec a140;
-        Vec a150;
-        F4 dir;            /* 0x160 */
-        Vec motPos;        /* 0x170 */
-        Vec motQuat;       /* 0x180 */
-        Vec a190;
-        Vec a1A0;
-        Vec a1B0;
-        Vec a1C0;
-        Vec a1D0;
-        Vec a1E0;
-        Vec a1F0;          /* also the callback hit result */
-        Vec a200;
-        Vec a210;
-        Vec a220;
-        union {
-            Vec m2[4];     /* 0x230 */
-            struct { Vec a230, a240, a250, a260; } t;
-        } u;
-        Vec inv2[4];       /* 0x270 */
-        Vec a2B0;
-    } L;
-    void *obj;
-    char *lay;
-    void *parent;
-    char *chr;
-    char *a;
-    register int horse asm("$19");
-    int hit;
-    float blend;
-    float dsign;
-    char *pl;
-    float ang;
-    char *g;
-    Vec *tp;
-    Vec *dp;
-    Vec *ep;
+    Vec4 prev;
+    Vec4 vel;
+    Vec4 prevQuat;
+    void *obj = isysGetThisSubThread();
+    char *lay = GetLayoutClass(obj);
+    float blend = 0.0f;
+    int held = 0;
 
-    g = gcGlobalVar;
-    obj = isysGetThisSubThread();
-    lay = GetLayoutClass(obj);
-    blend = 0.0f;
-    horse = 0;
-    sheathPos(&L.prev, POS, QUAT, &L.off);
-    L.prev.v.w = 1.0f;
-    L.prevQuat.q = QUAT->q;
-    vzero(&L.vel);
-    tp = &L.tgt;
-    dp = &L.a1D0;
-    __asm__ volatile("");
-    ep = &L.a1E0;
+    sheathTip(prev, QUAT, POS);
+    prev[3] = 1.0f;
+    CP(prevQuat, QUAT);
+    vzero(vel);
     for (;;) {
-        hit = 0;
-        parent = GetLayoutParentObj(GetLayoutClass(obj));
-        a = (char *)GetAnimationClass(parent);
+        Vec4 tgt;
+        char *chr;
+        int hit = 0;
+        void *parent = GetLayoutParentObj(GetLayoutClass(obj));
+        char **anim = GetAnimationClass(parent);
+        char *a;
+
         chr = GetCharacterClass(parent);
         UpdateLayoutClassParentGeometry(lay, 0, 0);
         UpdateLayoutClassPastSimpleGeometry(lay);
-        a = *(char **)a;
+        a = *anim;
         if (a != 0 && ((*(unsigned int *)(a + 0x68) >> 3) & 1)) {
-            horse = nico_GetPlayerCharacterRidingHorseObject(parent);
-            quatToMatrix(L.m, QUAT, POS);
-            matInverse((float *)L.inv, (float *)L.m);
-            matVec(&L.loc, L.inv, &L.prev);
-            L.dir = RO_0017F900;
-            if (horse != 0) {
-                GetMotionNodeQuaternionPos(&L.motQuat, &L.motPos, parent, SkelFocusDef_PLAYER_SHEATH3->x8, 1);
-                quatDirZ(&L.dir, &L.motQuat);
-                vadd(&L.a190, &L.dir, POS);
-                iosApplyRotMatrix(&L.dir, L.inv, &L.dir);
+            Vec4 inv[4];
+            Vec4 mtx[4];
+            Vec4 loc;
+            Vec4 hitGeo[5];
+            Vec4 pull;
+            Vec4 fall;
+            Vec4 step;
+            F4 dir;
+            Vec4 motPos;
+            Vec4 motQuat;
+            Vec4 unused;
+            Vec4 drag;
+            Vec4 way;
+            Vec4 tip;
+            Vec4 end;
+            Vec4 side;
+            float ang;
+
+            held = nico_GetPlayerCharacterRidingHorseObject(parent);
+            quatToMatrix(mtx, POS, QUAT);
+            __asm__("" : : "r"(held), "r"(held)); /* ranks held first for a saved register */
+            matInverse(inv[0], mtx[0]);
+            matVec(loc, inv, prev);
+            dir = RO_0017F900;
+            if (held != 0) {
+                GetMotionNodeQuaternionPos(motQuat, motPos, parent, SkelFocusDef_PLAYER_SHEATH3->x8, 1);
+                quatDirZ(&dir, motQuat);
+                vadd(unused, &dir, POS);
+                iosApplyRotMatrix(&dir, inv, &dir);
             }
-            scale3(&L.a130, &L.loc, -1.0f);
-            scale3(&L.a130, &L.a130, 1.96f);
-            scale3(&L.a140, &L.dir, 1.96f);
-            vadd3(&L.a150, &L.a130, &L.a140);
-            iosApplyRotMatrix(&L.a150, L.m, &L.a150);
-            scale3(&L.a1A0, &L.vel, 0.85f);
-            vadd3(&L.a150, &L.a150, &L.a1A0);
-            scale3(&L.a150, &L.a150, GV(0x190));
-            vadd3(tp, &L.a150, &L.prev);
-            vsub(&L.a1B0, tp, POS);
-            normalize3(&L.a1B0);
-            scale3(&L.a1C0, &L.a1B0, 0.6f);
-            vadd3(&L.a1C0, &L.a1C0, POS);
-            L.a1C0.v.w = 1.0f;
-            __asm__ volatile("");
-            if (horse == 0) {
-                char *col;
-                quatDirY(&L.a1E0, *(Vec **)(GetLayoutClass(parent) + 0x13C));
-                scale3(dp, ep, 0.6f);
-                vadd(dp, dp, &L.a1C0);
-                col = chr + 0xE20;
-                L.a1D0.v.w = 1.0f;
-                if (ClipCollisionFinder(L.col, dp, &L.a1C0, col)) {
-                    quatDirY(&L.a1F0, *(Vec **)(GetLayoutClass(obj) + 0x13C));
-                    scale3(&L.a1F0, &L.a1F0, -vdist(&L.a1C0, &L.hitPos));
-                    vadd3(tp, tp, &L.a1F0);
+            scale3(pull, loc, -1.0f);
+            scale3(pull, pull, 1.96f);
+            scale3(fall, &dir, 1.96f);
+            vadd3(step, pull, fall);
+            iosApplyRotMatrix(step, mtx, step);
+            scale3(drag, vel, 0.85f);
+            vadd3(step, step, drag);
+            scale3(step, step, globalFloat(0x190));
+            vadd3(tgt, step, prev);
+            vsub(way, tgt, POS);
+            normalize3(way);
+            scale3(tip, way, 0.6f);
+            vadd3(tip, tip, POS);
+            tip[3] = 1.0f;
+            /* The doubled braces let gcc reuse the block's stack slots */
+            if (held == 0) {{
+                Vec4 up;
+                Vec4 rope;
+                Vec4 legPos;
+                Vec4 legQuat;
+                Vec4 body[4];
+                Vec4 bodyInv[4];
+                Vec4 locTgt;
+                char *db;
+                char *pl;
+
+                quatDirY(side, *(float **)(GetLayoutClass(parent) + 0x13C));
+                scale3(end, side, 0.6f);
+                vadd(end, end, tip);
+                end[3] = 1.0f;
+                db = chr + 0xE20;
+                if (ClipCollisionFinder(hitGeo, end, tip, db)) {
+                    quatDirY(up, *(float **)(GetLayoutClass(obj) + 0x13C));
+                    scale3(up, up, -vdist(tip, hitGeo[4]));
+                    vadd3(tgt, tgt, up);
                     hit = 1;
-                    vsub(&L.a1B0, tp, POS);
-                    normalize3(&L.a1B0);
-                    scale3(dp, &L.a1B0, 0.6f);
-                    vadd3(dp, dp, POS);
-                    L.a1D0.v.w = 1.0f;
-                    if (ClipCollisionFinder(L.col, dp, &L.a1C0, col))
-                        L.tgt.q = L.hitPos.q;
-                } else if (ClipCollisionFinder(L.col, POS, &L.prev, col)) {
+                    vsub(way, tgt, POS);
+                    normalize3(way);
+                    scale3(end, way, 0.6f);
+                    vadd3(end, end, POS);
+                    end[3] = 1.0f;
+                    if (ClipCollisionFinder(hitGeo, end, tip, db))
+                        CP(tgt, hitGeo[4]);
+                } else if (ClipCollisionFinder(hitGeo, POS, prev, db)) {
                     hit = 1;
-                    L.tgt.q = L.prev.q;
+                    CP(tgt, prev);
                 }
-                vsub(&L.a200, tp, POS);
-                normalize3(&L.a200);
-                scale3(&L.a200, &L.a200, 0.4f);
-                vadd3(tp, &L.a200, POS);
-                L.tgt.v.w = 1.0f;
+                vsub(rope, tgt, POS);
+                normalize3(rope);
+                scale3(rope, rope, 0.4f);
+                vadd3(tgt, rope, POS);
+                __asm__("" : : "r"(tgt)); /* keeps one saved copy of the address */
+                tgt[3] = 1.0f;
                 pl = GetLayoutClass(parent);
-                GetMotionNodeQuaternionPos(&L.a220, &L.a210, parent, SkelFocusDef_PLAYER_SUNE_L->x8, 1);
-                quatToMatrix(L.u.m2, *(Vec **)(pl + 0x13C), *(Vec **)(pl + 0x134));
-                matInverse((float *)L.inv2, (float *)L.u.m2);
-                matVec(&L.a210, L.inv2, &L.a210);
-                tp = &L.tgt;
-                matVec(&L.a2B0, L.inv2, tp);
-                L.a210.v.x -= 0.05f;
-                if (L.a210.v.x < L.a2B0.v.x) {
-                    L.a2B0.v.x = L.a210.v.x;
-                    matVec(tp, L.u.m2, &L.a2B0);
+                GetMotionNodeQuaternionPos(legQuat, legPos, parent, SkelFocusDef_PLAYER_SUNE_L->x8, 1);
+                quatToMatrix(body, *(float **)(pl + 0x134), *(float **)(pl + 0x13C));
+                matInverse(bodyInv[0], body[0]);
+                matVec(legPos, bodyInv, legPos);
+                matVec(locTgt, bodyInv, tgt);
+                legPos[0] -= 0.05f;
+                if (legPos[0] < locTgt[0]) {
+                    locTgt[0] = legPos[0];
+                    matVec(tgt, body, locTgt);
                 }
-            } else {
-                quatDirX(&L.u.t.a250, *(Vec **)(GetLayoutClass(parent) + 0x13C));
-                scale3(&L.u.t.a240, &L.u.t.a250, -0.6f);
-                vadd(&L.u.t.a240, &L.u.t.a240, &L.a1C0);
-                L.u.t.a240.v.w = 1.0f;
-                if (ClipCollisionDirectCallBackOneObj(&L.a1F0, &L.u.t.a240, &L.a1C0, horse, 0, 0, 0, 0))
-                    L.tgt.q = L.u.t.a230.q;
-            }
-            vsub(dp, POS, tp);
-            L.a1D0.v.w = 1.0f;
-            normalize3(dp);
-            quatDirX(ep, QUAT);
-            GetQuaternionByAxisDirZX(&L.a1F0, dp, ep);
-            DivQuaternion(&L.a1F0, &L.a1F0, QUAT);
-            normalize4(&L.a1F0);
-            GetEulerXYZFromQuaternion(&L.a200, &L.a1F0);
-            L.a200.v.x = adjustAngleForLimit(L.a200.v.x, 1.7453293f);
-            if (L.a200.v.y < -0.34906587f)
-                L.a200.v.y = -0.34906587f;
-            else if (0.17453292f < L.a200.v.y)
-                L.a200.v.y = 0.17453292f;
-            GetQuaternionByEulerXYZ(&L.a1F0, L.a200.v.x, L.a200.v.y, 0.0f);
-            quatMul(QUAT, QUAT, &L.a1F0);
-            normalize4(QUAT);
-            DivQuaternion(&L.a210, QUAT, &L.prevQuat);
-            normalize4(&L.a210);
-            ang = adjustAnglePI(iosGetACosfExact(L.a210.v.w) * 2.0f);
-            SetQuaternionByAxisRotateV(&L.a210, (int)(ang * 32768.0f / 3.1415927f), &L.a210);
-            if (GetLimitationQuaternion(&L.a210, &L.a210, GV(0x190) * 12.5663705f)) {
-                quatMul(QUAT, &L.prevQuat, &L.a210);
-                __asm__ volatile("");
+            }} else {{
+                Vec4 hitObj[5];
+                Vec4 from;
+                Vec4 right;
+
+                quatDirX(right, *(float **)(GetLayoutClass(parent) + 0x13C));
+                scale3(from, right, -0.6f);
+                vadd(from, from, tip);
+                from[3] = 1.0f;
+                if (ClipCollisionDirectCallBackOneObj(hitObj, from, tip, held, 0, 0, 0, 0))
+                    CP(tgt, hitObj[4]);
+            }}
+            {
+                Vec4 rot;
+                Vec4 euler;
+                Vec4 turn;
+
+                vsub(end, POS, tgt);
+                end[3] = 1.0f;
+                normalize3(end);
+                quatDirX(side, QUAT);
+                GetQuaternionByAxisDirZX(rot, end, side);
+                DivQuaternion(rot, rot, QUAT);
+                normalize4(rot);
+                GetEulerXYZFromQuaternion(euler, rot);
+                euler[0] = adjustAngleForLimit(euler[0], 1.7453292f);
+                if (euler[1] < -0.34906587f)
+                    euler[1] = -0.34906587f;
+                else if (0.17453293f < euler[1])
+                    euler[1] = 0.17453293f;
+                GetQuaternionByEulerXYZ(rot, euler[0], euler[1], 0.0f);
+                quatMul(QUAT, QUAT, rot);
                 normalize4(QUAT);
+                DivQuaternion(turn, QUAT, prevQuat);
+                normalize4(turn);
+                ang = adjustAnglePI(iosGetACosfExact(turn[3]) * 2.0f);
+                SetQuaternionByAxisRotateV(turn, (int)(ang * 32768.0f / 3.1415927f), turn);
+                if (GetLimitationQuaternion(turn, turn, globalFloat(0x190) * 12.5663705f)) {
+                    quatMul(QUAT, prevQuat, turn);
+                    normalize4(QUAT);
+                }
             }
-            horse = 1;
+            held = 1;
         } else {
-            GetMotionNodeQuaternionPosToolCoord(&L.u.t.a230, &L.a220, parent, SkelFocusDef_PLAYER_SHEATH->x8, 1);
-            if (horse)
+            Vec4 pos;
+            Vec4 quat;
+
+            GetMotionNodeQuaternionPosToolCoord(quat, pos, parent, SkelFocusDef_PLAYER_SHEATH->x8, 1);
+            if (held)
                 blend = 1.0f;
             if (0.0f < blend) {
-                blend -= GV(0x190) + GV(0x190);
-                blend = (0.0f <= blend) ? blend : 0.0f;
+                blend -= globalFloat(0x190) + globalFloat(0x190);
+                blend = maxF(blend, 0.0f);
             }
             if (0.0f < blend) {
-                quatBlend(QUAT, &L.prevQuat, &L.u.t.a240, &L.u.t.a230, blend);
+                blendQuat(QUAT, prevQuat, quat, blend);
                 normalize4(QUAT);
             } else {
-                QUAT->q = L.u.t.a230.q;
+                CP(QUAT, quat);
             }
-            horse = 0;
-            POS->q = L.a220.q;
+            held = 0;
+            CP(POS, pos);
         }
-        sheathPos(&L.u.t.a240, POS, QUAT, &L.u.t.a250);
-        L.u.t.a240.v.w = 1.0f;
-        if (!hit) {
-            vsub3(&L.vel, &L.u.t.a240, &L.prev);
-            scale3(&L.vel, &L.vel, GV(0x194));
-        } else {
-            vzero(&L.vel);
+        {
+            Vec4 now;
+
+            sheathTip(now, QUAT, POS);
+            now[3] = 1.0f;
+            if (!hit) {
+                vsub3(vel, now, prev);
+                scale3(vel, vel, globalFloat(0x194));
+            } else {
+                vzero(vel);
+            }
+            CP(prev, now);
+            CP(prevQuat, QUAT);
         }
-        L.prev.q = L.u.t.a240.q;
-        L.prevQuat.q = QUAT->q;
-        UpdateLayoutClassSimpleGeometry(lay, GV(0x184));
+        UpdateLayoutClassSimpleGeometry(lay, globalFloat(0x184));
         FlushCollisionWork(obj);
         scrRun();
-        while (GV(0x180) == 0.0f)
+        while (globalFloat(0x180) == 0.0f)
             scrRun();
-            __asm__ volatile("");
     }
 }
-#endif
