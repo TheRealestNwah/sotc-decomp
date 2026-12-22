@@ -1,4 +1,7 @@
-/* 1 diff: the same bnel/bnez difference as ClipCollisionFinderWithVariableKeepCB (at 0x12C). func_0009D8F8 must be declared non-void (its unused return value moves the copy temp to v1 like the Original). Like the 3D variant, it matches outright once func_000A1580 is defined earlier in the same C file (a dummy body is enough). */
+/* Clips a 4D segment against each collision finder entry, with a keep distance the callback chooses per
+   object, and keeps the nearest hit. `live` only marks $v0 as used after the r == 0 test, which gives
+   the Original's branch-likely form; it isn't needed
+   once func_000A1580 is defined earlier in the same C file. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
@@ -21,6 +24,7 @@ static inline int keep_hit(CollisionPoint *point, Vec4 *auxiliary, Vec4 *start, 
     Vec4 pos;
     int r;
     int k = 0;
+    register int live __asm__("$2");
     func_0009D8F8(&local, entry, start, 1);
     pos.q = cur->q;
     r = func_000A0DE8(point, auxiliary, &local, &pos, keep, entry);
@@ -28,7 +32,9 @@ static inline int keep_hit(CollisionPoint *point, Vec4 *auxiliary, Vec4 *start, 
         k = 1;
         pos.q = point->position.q;
     }
+    __asm__("" : "=r"(live));
     if (r == 0) {
+        __asm__("" : "+m"(pos) : "r"(live));
         if (func_000A1580(point, auxiliary, &local, &pos, keep, entry))
             k = 1;
     }
@@ -44,7 +50,6 @@ static inline int clip_hit(CollisionPoint *point, Vec4 *start, Vec4 *cur, Finder
     return ClipCollisionDB(point, &local, &pos, entry);
 }
 
-#ifdef NONMATCHING
 int ClipCollisionFinderWithVariableKeep4DCB(KeepResult *out, Vec4 *start, Vec4 *finish, int *finder,
                                             float (*getKeep)(int, void *), int (*filter)(FinderEntry *, void *),
                                             void (*onHit)(FinderEntry *, int, void *), void *user)
@@ -87,4 +92,3 @@ int ClipCollisionFinderWithVariableKeep4DCB(KeepResult *out, Vec4 *start, Vec4 *
     }
     return result;
 }
-#endif

@@ -1,4 +1,6 @@
-#ifdef NONMATCHING /* 1 diff: the second zero-init copies $f5 where the Original copies $f6. Zeroing through the int i (i = a = 0.0f; b = c = i) and dividing by c = a instead of a give the rest (permuter, 4 workers). */
+/* Solves the quadratic for where the line p..q (direction q..r) is dist away: writes the two
+   coefficients in descending order and returns whether real roots exist. The empty asms keep the
+   zero initialisations as separate copies of a, as in the Original. */
 int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *t0, float *t1, float *p, float *q, float *r)
 {
     float a, b, c;
@@ -9,7 +11,9 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
     int ok;
 
     i = a = 0.0f;
-    b = c = i;
+    b = i;
+    __asm__("" : "+f"(b));
+    __asm__("" : "=f"(c) : "0"(a));
     for (i = 0; i < 3; i++) {
         float u = r[i] - q[i];
         float v = q[i] - p[i];
@@ -34,4 +38,3 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
     }
     return ok;
 }
-#endif

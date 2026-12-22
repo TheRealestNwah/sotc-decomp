@@ -1,5 +1,6 @@
-/* Parked: 10 diffs (17 before motion was pinned to $a0). An empty volatile asm before the animation reload keeps the reload out of a branch-likely delay slot, as in the Original. Left: the reload sits at the join instead of on the recover-call path (which leaves the bnez delay slot empty), and the Original keeps the stretch word and its >>20 apart in the unsigned-to-float conversion (srl 1 on the shifted value, ours srl 21 on the word). */
-#ifdef NONMATCHING
+/* Stretch ratio of a motion: the top 12 bits of the animation's second word as 4.12 fixed point, or
+   0 when unset; a blend motion uses its base motion's. The pins, clobber and empty asms reproduce the
+   Original's animation reload and unsigned-to-float conversion. */
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
 extern int _BlendMotionDef;
@@ -40,10 +41,14 @@ static inline AnimationDefinition *resourceData(unsigned int *reference)
 
 static inline char *animationData(AnimationDefinition *definition)
 {
-    if (definition->animation == 0)
+    char *animation = definition->animation;
+
+    if (animation == 0) {
         iosJumpRecoverPoint(RO_0013E670, definition->name);
-    __asm__ volatile("");
-    return definition->animation;
+        animation = definition->animation;
+    }
+    __asm__("" : : : "$4");
+    return animation;
 }
 
 static inline void *getAnimObjResource(unsigned int *reference)
@@ -74,9 +79,11 @@ static inline unsigned int *blendBaseMotion(unsigned int *reference)
 float GetMotionStretchRatio(unsigned int *h)
 {
     if ((int *)dldObj(h)[2] == &_AnimObjDef) {
-        register char *motion asm("$4") = getAnimObjResource(h);
+        register char *motion __asm__("$3") = getAnimObjResource(h);
         float r = 1.0f;
-        unsigned int s = *(unsigned int *)(motion + 4) >> 20;
+        register unsigned int word __asm__("$4") = *(unsigned int *)(motion + 4);
+        unsigned int s = word >> 20;
+        __asm__("" : "+r"(s));
         if (s != 0) {
             r = (float)s * (1.0f / 4096.0f);
         }
@@ -86,4 +93,3 @@ float GetMotionStretchRatio(unsigned int *h)
     }
     return 0.0f;
 }
-#endif

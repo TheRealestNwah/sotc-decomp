@@ -1,5 +1,6 @@
-/* Parked: 1 diff. The m/q/p and kick locals share one 6-quadword buffer w, which gives the Original 0xD0 frame. Remaining: at +0x1FC the X-flip SetQuaternionByAxisRotateVWithNoRegularize argument is copied from s1 (which holds sp+0x10 for quatMul) instead of rebuilt as addiu a0,sp,0x10. Barriers, pointer copies, s128 types and a 25-minute permuter run found nothing. */
-#ifdef NONMATCHING
+/* Places a wind emitter's layout at its target node, applies the X flip and the scale, and kicks the
+   emitter. The m/q/p and kick locals share one 6-quadword buffer w. Its address goes through an
+   opaque copy (wp) so the axis-rotation call rebuilds it from $sp, as in the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
@@ -171,12 +172,6 @@ extern void SetQuaternionByAxisRotateVWithNoRegularize(Vec4 *, int, Vec4 *);
 extern void SetGeometryPointerNodePosState(void *, void *, int, Vec4 *, Vec4 *);
 extern int SequenceKickWind(int, WindParam *);
 
-static inline void flipX(void *q, Vec4 *r)
-{
-    SetQuaternionByAxisRotateVWithNoRegularize(r, -0x8000, &XUnitVector);
-    quatMul(q, q, r);
-}
-
 static inline void kick(void *obj, int handle, Vec4 *w)
 {
     WindParam *p;
@@ -195,8 +190,9 @@ static void updateWindGeo(void *obj, void *target, int node, char *geo, int hand
 {
     Vec4 v;
     Vec4 w[6];
-    char *lc = GetLayoutClass(obj);
+    register char *lc asm("$19") = GetLayoutClass(obj);
     Vec4 *scale = &All1Vector;
+    Vec4 *wp;
 
     if (target != 0) {
         char *l = GetLayoutClass(target);
@@ -211,11 +207,22 @@ static void updateWindGeo(void *obj, void *target, int node, char *geo, int hand
         __asm__("" : "+r"(rot));
         pos = *(Vec4 **)(lc + 0x134);
         calcNodeCoord(&v, pos, rot, target, node, geo + 0x20, w);
+        wp = w;
+        __asm__("" : "+r"(wp));
     }
-    flipX(*(void **)(lc + 0x13C), w);
+    {
+        register Vec4 *axis __asm__("$6") = &XUnitVector;
+        register Vec4 *arg __asm__("$4");
+        void *q;
+
+        __asm__("" : : "r"(axis));
+        arg = w;
+        q = *(void **)(lc + 0x13C);
+        SetQuaternionByAxisRotateVWithNoRegularize(arg, -0x8000, axis);
+        quatMul(q, q, wp);
+    }
     vecMul(lc + 0x40, geo + 0x30, scale);
     quatMatrixQ(*(void **)(lc + 0x158), *(void **)(lc + 0x13C), *(void **)(lc + 0x134));
     if (flag == 0 && geo[0x40])
         kick(obj, handle, w);
 }
-#endif
