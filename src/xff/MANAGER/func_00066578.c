@@ -27,7 +27,7 @@ extern char *GetCharacterClass(void *);
 extern void CompletePlaneD(void *, void *);
 extern void regularizeMatAry(void *, int);
 extern void CopyMultiQuaternion(void *, void *, int);
-extern int func_000652C8(Vec4 *, void *, Vec4 *, FitDef *, float, float);
+extern void func_000652C8(Vec4 *, void *, Vec4 *, FitDef *, float, float);
 extern void func_00065AA8(Vec4 *, char *, void *, int);
 extern void func_00065DD8(Vec4 *, char *, void *, int, Matrix *);
 
