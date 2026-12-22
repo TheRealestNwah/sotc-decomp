@@ -1,4 +1,5 @@
 {
+  "src/xff/GAMECORE/CAM_doit_obstacle_avoid_cntrl.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/CAM_doit_target_offset.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/CAM_doit_view_cut_avoid_cntrl.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/EndMessageScript.c": ["-fno-strict-aliasing"],
