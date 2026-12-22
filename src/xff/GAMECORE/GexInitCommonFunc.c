@@ -1,5 +1,3 @@
-/* GexInitCommonFunc: Parked attempt, 128 diffs, same size. The archived draft (150) compiled one word long: it saved $fp as a ninth callee-saved register. Pinning scale to $16 (sweep) brings it to full length; a float in an integer register is unlikely to be the Original's source, so treat that pin as a register-pressure hint. Remaining: register allocation. */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -52,23 +50,7 @@ extern float iosGetRandom(void);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, void *);
 extern void DivQuaternion(float *, float *, float *);
 
-#define VU_QUAT_MUL(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n" \
-                         "lqc2 vf12, 0x0(%1)\n" \
-                         "vmul.xyzw vf13, vf11, vf12\n" \
-                         "vaddy.x vf13, vf13, vf13y\n" \
-                         "vaddz.x vf13, vf13, vf13z\n" \
-                         "vsubx.w vf13, vf13, vf13x\n" \
-                         "vmulw.xyz vf14, vf12, vf11w\n" \
-                         "vmulw.xyz vf15, vf11, vf12w\n" \
-                         "vopmula.xyz ACC, vf12, vf11\n" \
-                         "vopmsub.xyz vf16, vf11, vf12\n" \
-                         "vadd.xyz vf13, vf14, vf15\n" \
-                         "vadd.xyz vf13, vf13, vf16\n" \
-                         "sqc2 vf13, 0x0(%2)\n" \
-                         : : "r"(a), "r"(b), "r"(dst) : "memory")
-
-static inline void quatRotate(float *v, float *q)
+static inline void quatRotate(float *out, float *q, float *v)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
@@ -99,8 +81,8 @@ static inline void quatRotate(float *v, float *q)
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(v), "r"(q) : "memory");
+                         : : "r"(v), "r"(q));
+    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
 static inline void vecAdd4(float *out, void *a, float *b)
@@ -130,18 +112,15 @@ static inline void vecScale(float *out, float *v, float s)
                          : : "r"(out), "r"(v), "r"(s) : "memory");
 }
 
-static inline GeoPtr *clipGP(GeoPtr *gp, float *from, float *to)
+static inline float minf(float a, float b)
 {
-    ClipHit hit;
-    if (ClipCollisionDirectCallBack(&hit, from, to, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0,
-                                    AI_JudgeColAttrFunc, 0) != 0) {
-        *gp = hit.g;
-        return gp;
-    }
-    return 0;
+    if (a < b)
+        return a;
+    return b;
 }
 
-void *GexInitCommonFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag, float *dir)
+/* Shoots a ray through a random point of the circle around p and copies the ground it hits into gp. */
+static inline GeoPtr *findSpot(GeoPtr *gp, KiteParam *p, AnimalType *types, int flag, float *dir)
 {
     Vec4 from;
     Vec4 to;
@@ -150,32 +129,22 @@ void *GexInitCommonFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int fla
     ClipHit hit;
     Vec4 q;
     Vec4 ofs;
-    AnimalType *types;
-    GeoPtr *g;
-    register float scale asm("$16");
+    float r;
+    float scale;
     float dist;
-    float d;
     float size;
 
-    types = SH_SmallAnimalTypeDEFAULT.types;
-    if (p == 0)
-        return 0;
-    if (types == 0)
-        return 0;
-    if ((unsigned short)(p->flags & 1) && !flag) {
+    if ((unsigned short)(p->flags & 1) && !flag)
         scale = 0.0f;
-    } else {
-        d = p->f10;
-        scale = types[p->type].scale;
-        if (!(scale < d))
-            scale = d;
-    }
+    else
+        scale = minf(types[p->type].scale, p->f10);
     dist = p->height;
     size = types[p->type].size;
     isysGetThisSubThread();
+    r = scale * size;
     GetDifferencialQuaternionWithNoRegularize(q.f, dir, YUnitVector, XUnitVector);
-    AI_GetRandomCircleOfsXZ(ofs.f, scale * size, scale);
-    quatRotate(ofs.f, q.f);
+    AI_GetRandomCircleOfsXZ(ofs.f, r, scale);
+    quatRotate(ofs.f, q.f, ofs.f);
     vecAdd(from.f, p->pos.f, ofs.f);
     to.q = from.q;
     vecScale(fwd.f, dir, dist);
@@ -186,21 +155,60 @@ void *GexInitCommonFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int fla
     if (ClipCollisionDirectCallBack(&hit, from.f, to.f, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0,
                                     AI_JudgeColAttrFunc, 0) != 0) {
         *gp = hit.g;
-    } else {
-        gp = 0;
+        return gp;
     }
-    if (gp == 0)
-        return 0;
-    *pos = ZeroPoint;
-    from.q = GetCollisionDBPlane(gp)->q;
-    from.f[3] = 1.0f;
-    GetGeometryPointerQuaternion(to.f, gp);
-    GetDifferencialQuaternionWithNoRegularize(rot, from.f, YUnitVector, XUnitVector);
-    SetQuaternionByAxisRotateVWithNoRegularize(back.f,
-        (int)(iosGetRandom() * 6.2831850051879883f * 32768.0f / 3.14159262f), YUnitVector);
-    VU_QUAT_MUL(rot, rot, back.f);
-    DivQuaternion(rot, rot, to.f);
-    return gp;
+    return 0;
 }
 
-#endif
+static inline void quatMul(float *out, float *a, float *b)
+{
+    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
+                         "lqc2 vf12, 0x0(%1)\n"
+                         "vmul.xyzw vf13, vf11, vf12\n"
+                         "vaddy.x vf13, vf13, vf13y\n"
+                         "vaddz.x vf13, vf13, vf13z\n"
+                         "vsubx.w vf13, vf13, vf13x\n"
+                         "vmulw.xyz vf14, vf12, vf11w\n"
+                         "vmulw.xyz vf15, vf11, vf12w\n"
+                         "vopmula.xyz ACC, vf12, vf11\n"
+                         "vopmsub.xyz vf16, vf11, vf12\n"
+                         "vadd.xyz vf13, vf14, vf15\n"
+                         "vadd.xyz vf13, vf13, vf16\n"
+                         "sqc2 vf13, 0x0(%2)\n"
+                         : : "r"(a), "r"(b), "r"(out) : "memory");
+}
+
+static inline void place(float *rot, GeoPtr *g)
+{
+    Vec4 plane;
+    Vec4 inv;
+    Vec4 turn;
+
+    plane.q = GetCollisionDBPlane(g)->q;
+    plane.f[3] = 1.0f;
+    GetGeometryPointerQuaternion(inv.f, g);
+    GetDifferencialQuaternionWithNoRegularize(rot, plane.f, YUnitVector, XUnitVector);
+    SetQuaternionByAxisRotateVWithNoRegularize(turn.f,
+        (int)(iosGetRandom() * 6.2831850051879883f * 32768.0f / 3.14159262f), YUnitVector);
+    quatMul(rot, rot, turn.f);
+    DivQuaternion(rot, rot, inv.f);
+}
+
+/* Puts a small animal on the ground near p: finds the spot, then sets its position and a random heading on
+ * the ground plane. Returns the ground geometry, or 0 when there is none. */
+void *GexInitCommonFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag, float *dir)
+{
+    AnimalType *types = SH_SmallAnimalTypeDEFAULT.types;
+    GeoPtr *g;
+
+    if (p == 0)
+        return 0;
+    if (types == 0)
+        return 0;
+    g = findSpot(gp, p, types, flag, dir);
+    if (g == 0)
+        return 0;
+    *pos = ZeroPoint;
+    place(rot, g);
+    return g;
+}
