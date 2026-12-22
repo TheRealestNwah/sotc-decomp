@@ -1,4 +1,3 @@
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } U4;
 typedef union { int i; float f; } UI;
@@ -34,11 +33,9 @@ extern int func_000E7C38(char *, char *, CamModeParam *, void *);
 #define F(b, o) (*(float *)((char *)(b) + (o)))
 #define I(b, o) (*(int *)((char *)(b) + (o)))
 
-/* Parked attempt, 4 diffs with -fno-strict-aliasing (8 before, without it). Camera mode tick: steps the
-   requested yaw/pitch by the mode speeds, starts the mode with a parameter block (flags from the 0x98
-   axis mode), keeps its result pair at 0xF38, and in state 2 ends the mode once the target is lost or
-   the camera has reached the requested yaw/pitch. Left: the Original keeps the 0x1C flag in $s5 (the
-   same variable as the done flag) and stores it after the 0x18 flag. */
+/* Camera mode tick: steps the requested yaw/pitch by the mode speeds, starts the mode with a parameter block
+   (flags from the 0x98 axis mode), keeps its result pair at 0xF38, and in state 2 ends the mode once the target
+   is lost or the camera has reached the requested yaw/pitch. */
 static void func_000E82A8(char *cam, char *g, void *arg)
 {
     CamModeParam p;
@@ -78,12 +75,12 @@ static void func_000E82A8(char *cam, char *g, void *arg)
     one2 = 1;
     two = 2;
     mode = I(g, 0x98);
-    one = mode != one2;
-    p.on1.i = one;
+    done = mode != one2;
+    p.on0.i = mode != two;
     p.dir.q = *(s128 *)(g + 0xA0);
     p.yaw.f = F(g, 0xB0);
     p.pitch.f = F(g, 0xB4);
-    p.on0.i = mode != two;
+    p.on1.i = done;
     p.dist = src[4];
     p.ang0[0] = src[5] * DEG;
     p.ang0[1] = src[6] * DEG;
@@ -116,39 +113,38 @@ static void func_000E82A8(char *cam, char *g, void *arg)
     I(cam, 0xF38) = p.g.i;
     I(cam, 0xF3C) = p.h.i;
     if (I(g, 0x94) == two) {
-        one = 0;
+        done = 0;
         c = cam + 0xE0;
         if (I(cam, 0x1838) == one2) {
-            one = 1;
+            done = 1;
         } else {
             vis = cam + 0x520;
             if (CAM_is_visible_now_target_visibility(vis) == 0) {
-                one = 1;
+                done = 1;
             } else if (CAM_is_return_cam_posi_target_visibility(vis) == one2) {
-                one = 1;
+                done = 1;
             } else {
                 switch (I(g, 0x98)) {
                 case 1:
                     if (GAMEUTIL_get_difference_yaw_and_yaw(F(c, 0x30), F(g, 0xB0)) <= DEG)
-                        one = 1;
+                        done = 1;
                     break;
                 case 2:
                     if (GAMEUTIL_get_difference_pitch_and_pitch(F(c, 0x34), F(g, 0xB4)) <= DEG)
-                        one = 1;
+                        done = 1;
                     break;
                 case 3:
                     if (GAMEUTIL_get_difference_yaw_and_yaw(F(c, 0x30), F(g, 0xB0)) <= DEG
                         && GAMEUTIL_get_difference_pitch_and_pitch(F(c, 0x34), F(g, 0xB4)) <= DEG)
-                        one = 1;
+                        done = 1;
                     break;
                 default:
-                    one = 1;
+                    done = 1;
                     break;
                 }
             }
         }
-        if (one == 1)
+        if (done == 1)
             I(g, 0x94) = 0;
     }
 }
-#endif
