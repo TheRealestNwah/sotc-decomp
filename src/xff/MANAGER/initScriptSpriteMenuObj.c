@@ -1,5 +1,6 @@
-/* Parked: 11 diffs. Only scheduling differs: the Original issues the sheetFsLanguageCode lui/lw before the stack adjust and $ra save, and loads src[0] earlier. Permuter not yet run. */
-#ifdef NONMATCHING
+/* Builds the sprite menu creation record from its script data and creates the object. The layout
+   reference for the current language is read before the record's first store, as in the Original;
+   the empty asm keeps that order. */
 extern int sheetFsLanguageCode;
 extern int DldSysUndefSymbol;
 
@@ -23,18 +24,24 @@ typedef struct {
 
 extern void *CreateScriptSpriteMenuObj(void *heap, int extra, SpriteMenuDef def);
 
-static inline int symVal(int *h)
+static inline int symVal(int *h, int word)
 {
-    unsigned int off = *h & 0x3FFFF;
+    unsigned int off = word & 0x3FFFF;
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
     return (t != 0 && t != (int *)DldSysUndefSymbol) ? t[3] : 0;
 }
 
 void *initScriptSpriteMenuObj(void *heap, int *src, int a2, int a3, int t0, int t1)
 {
-    SpriteMenuDef d = {
-        src[0],
-        symVal(src + sheetFsLanguageCode),
+    register int w0 __asm__("$5") = src[0];
+    int *lang = (int *)(sheetFsLanguageCode * 4 + (int)src);
+    int word = *lang;
+    SpriteMenuDef d;
+
+    __asm__("" : "+r"(w0) : "r"(word));
+    d = (SpriteMenuDef){
+        w0,
+        symVal(lang, word),
         src + sheetFsLanguageCode,
         ((float *)src)[6], ((float *)src)[7], ((float *)src)[8], ((float *)src)[9], ((float *)src)[10], ((float *)src)[11],
         src[12],
@@ -49,4 +56,3 @@ void *initScriptSpriteMenuObj(void *heap, int *src, int a2, int a3, int t0, int 
     };
     return CreateScriptSpriteMenuObj(heap, src[4], d);
 }
-#endif
