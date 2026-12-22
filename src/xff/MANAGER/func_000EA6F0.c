@@ -1,4 +1,3 @@
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { float x, y, z, w; } Vec4 __attribute__((aligned(16)));
 typedef struct { int a[4]; } V2 __attribute__((aligned(8)));
@@ -25,7 +24,7 @@ typedef struct {
     float v30[4];
     float scale[4];
     int type;
-    float ext[2];
+    float e0, e1;
     int pad;
 } JudgeVolumeInfo;
 
@@ -138,8 +137,7 @@ static inline int visible(TargetWork *w, char *obj, void *buf, void *vec, void *
 }
 
 /* Judge-volume test for the damage letters: like func_000E9E50, finds the hit point, then tests it against the sender's judge volume (position, quaternion, scale, type and extents) with CheckPositionInsideOfJudgeVolumeInfo and checks the line of sight.
-   Parked: 22 diffs, same size (194 words). The volume info is built in a union with the line-of-sight buffer (they share 0xC0 in the Original) and copied for the by-value argument.
-   Remaining: the scheduling of the first info block (the Original keeps pos[1] in $f4 and stores pos[3] = 1.0 before quat[0]) and of v30[3] = 1.0, which the Original stores first after the second memset. Source order, a shared `one` and a 30 min permuter run (best valid 300) didn't move it. */
+   Needs -fno-strict-aliasing, which also lets the volume info and the line-of-sight buffer share a stack slot. */
 static int func_000EA6F0(TargetWork *w, char *dmg, char *tgt, char *obj)
 {
     Vec4 pos;
@@ -149,11 +147,6 @@ static int func_000EA6F0(TargetWork *w, char *dmg, char *tgt, char *obj)
     int idx;
     int ok;
     int in;
-    JudgeVolumeInfo arg;
-    union {
-        JudgeVolumeInfo info;
-        char buf[0x50];
-    } u;
 
     p = &pos;
     out = p;
@@ -171,33 +164,15 @@ static int func_000EA6F0(TargetWork *w, char *dmg, char *tgt, char *obj)
             p = *(Vec4 **)(tgt + 0x134);
     }
     {
-        u.info.pos[0] = w->pos[0];
-        u.info.quat[0] = w->quat[0];
-        u.info.pos[1] = w->pos[1];
-        u.info.pos[2] = w->pos[2];
-        u.info.pos[3] = 1.0f;
-        u.info.quat[1] = w->quat[1];
-        u.info.quat[2] = w->quat[2];
-        u.info.quat[3] = w->quat[3];
-        memset(u.info.v20, 0, sizeof(u.info.v20));
-        u.info.v20[3] = 1.0f;
-        memset(u.info.v30, 0, sizeof(u.info.v30));
-        u.info.v30[3] = 1.0f;
-        u.info.scale[0] = w->scale[0];
-        u.info.scale[1] = w->scale[1];
-        u.info.scale[2] = w->scale[2];
-        u.info.scale[3] = 1.0f;
-        u.info.type = w->type;
-        u.info.ext[0] = w->ext[0];
-        u.info.ext[1] = w->ext[1];
-        u.info.pad = 0;
-        arg = u.info;
+        JudgeVolumeInfo info = { { w->pos[0], w->pos[1], w->pos[2], 1.0f }, { w->quat[0], w->quat[1], w->quat[2], w->quat[3] }, { 0.0f, 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, { w->scale[0], w->scale[1], w->scale[2], 1.0f }, w->type, w->ext[0], w->ext[1], 0 };
+
         ok = 0;
-        in = CheckPositionInsideOfJudgeVolumeInfo(arg, p);
+        in = CheckPositionInsideOfJudgeVolumeInfo(info, p);
     }
     if (in) {
-        ok = visible(w, obj, u.buf, w->pos, p) != 0;
+        char buf[0x50];
+
+        ok = visible(w, obj, buf, w->pos, p) != 0;
     }
     return ok;
 }
-#endif

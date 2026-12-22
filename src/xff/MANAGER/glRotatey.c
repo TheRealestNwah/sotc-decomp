@@ -1,5 +1,5 @@
 typedef struct {
-    float m[16];
+    float m[4][4];
 } __attribute__((aligned(16))) Matrix;
 
 extern int B_001482A0;
@@ -43,28 +43,14 @@ static inline void mulCurrentMatrix(Matrix *src)
                          : : "r"(m), "r"(src) : "memory");
 }
 
-#ifdef NONMATCHING
-/* 3 diffs: the 1.0f store to m[5] is scheduled after the row 2 stores. Permuter (5 workers, 25 min): no improvement from 15. */
 void glRotatey(float angle)
 {
     float sc[4];
     Matrix tmp;
-    Matrix rot;
 
     iosGetSinCosf(sc, angle);
-    rot.m[0] = sc[0];
-    rot.m[1] = 0.0f;
-    rot.m[2] = -sc[1];
-    rot.m[3] = 0.0f;
-    memset(&rot.m[4], 0, 0x10);
-    rot.m[5] = 1.0f;
-    rot.m[8] = sc[1];
-    rot.m[9] = 0.0f;
-    rot.m[10] = sc[0];
-    rot.m[11] = 0.0f;
-    memset(&rot.m[12], 0, 0x10);
-    rot.m[15] = 1.0f;
-    tmp = rot;
+    {
+        tmp = (Matrix){ { { sc[0], 0.0f, -sc[1], 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { sc[1], 0.0f, sc[0], 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
+    }
     mulCurrentMatrix(&tmp);
 }
-#endif
