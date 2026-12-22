@@ -1,5 +1,8 @@
-#ifdef NONMATCHING
-/* Parked: 15 diffs with -fno-strict-aliasing (24 without), same size. Remaining: each of the three loop guards is blez where the Original has beqz (unsigned or for-loop forms either get folded into the earlier zero check or lose the down-counting loop), and the key build loads the index and ORs before storing c->id, where the Original stores key.a first and loads filter2 into $a2. */
+/* Clips a segment against the shapes in one leaf of a layout's collision tree: transforms the segment
+   into the layout's space, rejects shapes outside the cylinder or refused by the two filters, and
+   keeps the nearest hit. mode picks which way round the segment is clipped (0 forward, 1 both ways,
+   2 backward). The empty asms on n keep the loop's own zero test and its delay slot, as in the
+   Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int a; int b; } Key;
@@ -82,28 +85,39 @@ static int func_000B0BC8(Hit *hit, Vec4 *p0, Vec4 *p1, Tree *tree, int leafNo, C
             break;
         xform(&q0, c->mtx, p0);
         xform(&q1, c->mtx, p1);
-        if (n > 0) { i = n; do {
-            Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
-            bnd.q = b->q;
-            bnd.f[3] = 1.0f;
-            m = c->mtx2;
-            h = c->height;
-            r = b->f[3];
-            xform2(&bnd, m, &loc);
-            if (!inCylinder(&loc, r, h))
-                continue;
-            if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
-                continue;
-            t0.a = c->id; t0.b = *ip | 0x80000000; key = t0;
-            if (c->filter2 && !c->filter2(&key, c->arg))
-                continue;
-            if (ClipCollisionDB(hit, &q0, &q1, &key)) {
-                found = 1;
-                hit->key.a = key.a;
-                hit->key.b = key.b;
-                q1.q = hit->pos.q;
-            }
-        } while (ip++, --i); }
+        __asm__("" : "+r"(n));
+        if (n != 0) {
+            __asm__("");
+            i = n;
+            do {
+                Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
+                bnd.q = b->q;
+                bnd.f[3] = 1.0f;
+                m = c->mtx2;
+                h = c->height;
+                r = b->f[3];
+                xform2(&bnd, m, &loc);
+                if (!inCylinder(&loc, r, h))
+                    continue;
+                if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
+                    continue;
+                {
+                    int word = c->id;
+                    t0.a = word;
+                    word = *ip | 0x80000000;
+                    t0.b = word;
+                }
+                key = t0;
+                if (c->filter2 && !c->filter2(&key, c->arg))
+                    continue;
+                if (ClipCollisionDB(hit, &q0, &q1, &key)) {
+                    found = 1;
+                    hit->key.a = key.a;
+                    hit->key.b = key.b;
+                    q1.q = hit->pos.q;
+                }
+            } while (ip++, --i);
+        }
         break;
     case 1:
         n = leaf->count;
@@ -112,28 +126,39 @@ static int func_000B0BC8(Hit *hit, Vec4 *p0, Vec4 *p1, Tree *tree, int leafNo, C
             break;
         xform(&q0, c->mtx, p0);
         xform(&q1, c->mtx, p1);
-        if (n > 0) { i = n; do {
-            Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
-            bnd.q = b->q;
-            bnd.f[3] = 1.0f;
-            m = c->mtx2;
-            h = c->height;
-            r = b->f[3];
-            xform2(&bnd, m, &loc);
-            if (!inCylinder(&loc, r, h))
-                continue;
-            if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
-                continue;
-            t1.a = c->id; t1.b = *ip | 0x80000000; key = t1;
-            if (c->filter2 && !c->filter2(&key, c->arg))
-                continue;
-            if (ClipCollisionDB(hit, &q0, &q1, &key) || ClipCollisionDB(hit, &q1, &q0, &key)) {
-                found = 1;
-                hit->key.a = key.a;
-                hit->key.b = key.b;
-                q1.q = hit->pos.q;
-            }
-        } while (ip++, --i); }
+        __asm__("" : "+r"(n));
+        if (n != 0) {
+            __asm__("");
+            i = n;
+            do {
+                Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
+                bnd.q = b->q;
+                bnd.f[3] = 1.0f;
+                m = c->mtx2;
+                h = c->height;
+                r = b->f[3];
+                xform2(&bnd, m, &loc);
+                if (!inCylinder(&loc, r, h))
+                    continue;
+                if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
+                    continue;
+                {
+                    int word = c->id;
+                    t1.a = word;
+                    word = *ip | 0x80000000;
+                    t1.b = word;
+                }
+                key = t1;
+                if (c->filter2 && !c->filter2(&key, c->arg))
+                    continue;
+                if (ClipCollisionDB(hit, &q0, &q1, &key) || ClipCollisionDB(hit, &q1, &q0, &key)) {
+                    found = 1;
+                    hit->key.a = key.a;
+                    hit->key.b = key.b;
+                    q1.q = hit->pos.q;
+                }
+            } while (ip++, --i);
+        }
         break;
     case 2:
         n = leaf->count;
@@ -142,32 +167,40 @@ static int func_000B0BC8(Hit *hit, Vec4 *p0, Vec4 *p1, Tree *tree, int leafNo, C
             break;
         xform(&q0, c->mtx, p0);
         xform(&q1, c->mtx, p1);
-        if (n > 0) { i = n; do {
-            Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
-            bnd.q = b->q;
-            bnd.f[3] = 1.0f;
-            m = c->mtx2;
-            h = c->height;
-            r = b->f[3];
-            xform2(&bnd, m, &loc);
-            if (!inCylinder(&loc, r, h))
-                continue;
-            if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
-                continue;
-            t2.a = c->id; t2.b = *ip | 0x80000000; key = t2;
-            if (c->filter2 && !c->filter2(&key, c->arg))
-                continue;
-            if (ClipCollisionDB(hit, &q1, &q0, &key)) {
-                found = 1;
-                hit->key.a = key.a;
-                hit->key.b = key.b;
-                q1.q = hit->pos.q;
-            }
-        } while (ip++, --i); }
+        __asm__("" : "+r"(n));
+        if (n != 0) {
+            __asm__("");
+            i = n;
+            do {
+                Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(c->layout, 0, *ip);
+                bnd.q = b->q;
+                bnd.f[3] = 1.0f;
+                m = c->mtx2;
+                h = c->height;
+                r = b->f[3];
+                xform2(&bnd, m, &loc);
+                if (!inCylinder(&loc, r, h))
+                    continue;
+                if (c->filter && !c->filter(&bnd, c->mtx2, c->arg))
+                    continue;
+                {
+                    int word = c->id;
+                    t2.a = word;
+                    word = *ip | 0x80000000;
+                    t2.b = word;
+                }
+                key = t2;
+                if (c->filter2 && !c->filter2(&key, c->arg))
+                    continue;
+                if (ClipCollisionDB(hit, &q1, &q0, &key)) {
+                    found = 1;
+                    hit->key.a = key.a;
+                    hit->key.b = key.b;
+                    q1.q = hit->pos.q;
+                }
+            } while (ip++, --i);
+        }
         break;
     }
     return found;
 }
-#else
-static int func_000B0BC8();
-#endif
