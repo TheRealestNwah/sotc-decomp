@@ -1,19 +1,3 @@
-/* Parked: 24 differing words (28 before the sweep's empty asm), same size (1571 words), -O2 -G0 (29 with -fno-strict-aliasing).
-   Head gaze IK: checks every node of the chain, builds the gaze target rotation per mode,
-   walks the node chain limiting each joint (adjustQuaternionYXZForLimit2) and slerps toward
-   the result with the interpolation ratio and frame time. The $s2/$s4/$s5 split of the vF0
-   pointer, &u.m and &g->q10 follows global-alloc reference counts (matInverse1, quatMulIn,
-   normXYZ1). gcGlobalVar is read through a block-local `char *G` at each of the two dt sites
-   (getRatioFromInterp, the identity slerp): a function-wide G is spilled and rematerialised
-   by reload into one register (lui a0/addiu a0,a0), while per-site Gs are ordinary pseudos
-   (lui a0/addiu v0,a0 like the Original). The cos test reads its dot product through an int
-   pseudo (dot4i, qmfc2 to a GPR then mtc1), not a float "=r" output: that output needed a
-   reload, which advanced reload's spill-register rotation (v0/v1/a0) one step and shifted
-   every later reload of info/lim/allOk. Remaining: slerp site 1 copy order (daddu a2,s1
-   before a1,s4) and its sign-test lw/mfc1 in v1/v0 instead of v0/v1; slerp site 2's
-   lui/addiu order and out in a0 instead of v1 (0x1304-0x13B4); and the allOk/lim/dot4
-   reloads at 0x14C0-0x1604, one rotation step ahead of the Original. */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -120,15 +104,13 @@ extern void getTurnAndPitchFromDir(void *, float *, float *);
 extern int func_00125C38(void *, void *, int, GazeIK *);
 extern void func_00125EA8(char *, GazeIK *, int, float, float);
 
-#define dldResolveM(H) ({ unsigned int *h_ = (H); unsigned int v_ = *h_; int off_ = v_ & 0x3FFFF; \
-    char *t_ = off_ != 0 ? *(char **)((char *)h_ - off_) : 0; \
-    (t_ != 0 && t_ != (char *)DldSysUndefSymbol) ? *(char **)(t_ + 0x10) + ((v_ >> 18) & 0xFFF) * *(int *)(*(char **)(t_ + 8) + 0xC) : 0; })
 static inline char *dldResolve(unsigned int *h)
 {
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
+    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char
+               **)(t + 8) + 0xC) : 0;
 }
 
 static inline void quatYAxis(void *out, void *q)
@@ -273,20 +255,6 @@ static inline void vecSub(void *out, void *a, void *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-static inline void normalizeXYZ(void *out, void *in)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in) : "memory");
-}
-
 static inline float dot4p(void *a, void *b)
 {
     float r;
@@ -300,20 +268,6 @@ static inline float dot4p(void *a, void *b)
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(ri) : "r"(a), "r"(b));
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
-    return r;
-}
-
-static inline float dot4(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni %0, vf15\n"
-                         : "=r"(r) : "r"(a), "r"(b));
     return r;
 }
 
@@ -372,28 +326,6 @@ static inline void lerp4(void *out, void *a, void *b, float t)
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
-static inline void lerpNorm(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
 static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
 {
     union { float f; int i; } d;
@@ -404,46 +336,8 @@ static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
     lerp4(out, a, tmp, t);
 }
 
-static inline void slerpN(void *out, void *a, void *b, float t, void *tmp)
-{
-    union { float f; int i; } d;
-    Q(tmp) = Q(b);
-    d.f = dot4m(a, tmp);
-    if (d.i < 0)
-        negate4(tmp);
-    lerpNorm(out, a, tmp, t);
-}
-
-#define SLERPL(out, a, b, t, tmp) do { union { float f; int i; } d_; \
-    Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(out, a, tmp, t); } while (0)
-#define SLERPN(out, a, b, t, tmp) do { union { float f; int i; } d_; \
-    Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerpNorm(out, a, tmp, t); } while (0)
-
 #define SLERPL2(out, a, b, t, tmp) do { void *o_ = (out); float t_ = (t); union { float f; int i; } d_; \
     Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a, tmp, t_); } while (0)
-#define SLERPL3(out, a, b, t, tmp) do { void *o_ = (out); void *a_ = (a); float t_ = (t); union { float f; int i; } d_; \
-    Q(tmp) = Q(b); d_.f = dot4m(a_, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a_, tmp, t_); } while (0)
-
-static inline void slerpZ(void *out, void *b, float t, void *a, void *tmp)
-{
-    union { float f; int i; } d;
-    Q(tmp) = Q(b);
-    d.f = dot4m(a, tmp);
-    if (d.i < 0)
-        negate4(tmp);
-    lerpNorm(out, a, tmp, t);
-}
-
-static inline void slerpY(void *a, void *out, void *b, float t, void *tmp)
-{
-    union { float f; int i; } d;
-    Q(tmp) = Q(b);
-    d.f = dot4m(a, tmp);
-    if (d.i < 0)
-        negate4(tmp);
-    lerp4(out, a, tmp, t);
-}
-
 static inline void normXYZ1(void *out)
 
 {
@@ -528,40 +422,6 @@ static inline void quatToMat3(Mat *m, void *q)
                          : : "r"(m), "r"(q) : "memory");
 }
 
-static inline void matInverse(Mat *dst, Mat *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 static inline void matInverse1(Mat *dst)
 {
     __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
@@ -627,64 +487,68 @@ static inline int parentN(int n, GazeIK *a)
     return v;
 }
 
-#define nodeChainPos(out, base_, q, idx, w, M, v_) do { \
-    Vec4 *base = base_; \
-    Vec4 *v = v_; \
-    int obj = w->obj; \
-    ExchangeLWQuaternion(M, q); \
-    quatZAxis(v, M); \
-    nodeChainPos2(out, base, idx, w, v, obj); } while (0)
-
-static inline void nodeChainPos2(Vec4 *out, Vec4 *base, int idx, GazeIK *w, Vec4 *v, int obj)
-{
-    if (idx > 0 && (idx & 0x10000)) {
-        v->q = base->q;
-    } else {
-        vecScale(v, v, vecLen(&w->sk->nodes[idx].pos));
-        vecMulXYZ(v, v, GetLayoutClass(obj) + 0x90);
-        vecAddXYZ(v, v, base);
-    }
-    out->q = v->q;
-    out->f[3] = 1.0f;
-}
-
-static inline int checkAll(char *chr)
-{
-    int i;
-    char *p = *(char **)(chr + 0x30C);
-
-    if (!(*(int *)(*(char **)(chr + 0x1C0) + 0x68) & 1))
-        return 0;
-    for (i = 0; i < *(int *)(chr + 0x3FC); i++, p += 0x80) {
-        char *o = *(char **)(p + 4);
-        if (o != 0 && *(int *)(p + 0x44) != -2 && !(*(int *)(o + 0x68) & 1))
-            return 0;
-    }
-    return 1;
-}
-
-static inline void chainPos(float *out, float *base, float *q, int idx, GazeIK *w, float *m, float *v)
-{
-    int obj = w->obj;
-
-    ExchangeLWQuaternion(m, q);
-    quatZAxis(v, m);
-    if (idx > 0 && (idx & 0x10000)) {
-        Q(v) = Q(base);
-    } else {
-        vecScale(v, v, vecLen((Vec4 *)((idx << 6) + (int)w->sk->nodes + 0x10)));
-        vecMulXYZ(v, v, GetLayoutClass(obj) + 0x90);
-        vecAddXYZ(v, v, base);
-    }
-    Q(out) = Q(v);
-    out[3] = 1.0f;
-}
-
 static inline void xchg(void *m, void *q)
 {
     ExchangeLWQuaternion(m, q);
 }
 
+static inline float dot4(void *a, void *b)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
+                         "lqc2 vf15, 0x0(%2)\n"
+                         "vmul.xyzw vf15, vf14, vf15\n"
+                         "vaddy.x vf15, vf15, vf15y\n"
+                         "vaddz.x vf15, vf15, vf15z\n"
+                         "vaddw.x vf15, vf15, vf15w\n"
+                         "qmfc2.ni $2, vf15\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(a), "r"(b) : "$2");
+    return r;
+}
+static inline void scale4(void *v, float m)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "qmtc2.ni %1, vf6\n"
+                         "vmulx.xyzw vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(v), "r"(m) : "memory");
+}
+static inline void slerpNorm(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
+{
+    float d;
+    b->q = src->q;
+    d = dot4(a, b);
+    if (((union { float f; int i; })d).i < 0)
+        scale4(b, -1.0f);
+    lerp4(out, a, b, t);
+    normalize4(out);
+}
+static inline void lerpNorm(void *out, void *a, void *b, float t)
+{
+    __asm__ __volatile__("mfc1 $8, %3\n"
+                         "qmtc2.ni $8, vf7\n"
+                         "lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsubx.w vf8, vf0, vf7x\n"
+                         "vmulax.xyzw ACC, vf5, vf7x\n"
+                         "vmaddw.xyzw vf9, vf6, vf8w\n"
+                         "sqc2 vf9, 0x0(%0)\n"
+                         "lqc2 vf14, 0x0(%0)\n"
+                         "vmul.xyzw vf15, vf14, vf14\n"
+                         "vaddy.x vf15, vf15, vf15y\n"
+                         "vaddz.x vf15, vf15, vf15z\n"
+                         "vaddw.x vf15, vf15, vf15w\n"
+                         "vrsqrt Q, vf0w, vf15x\n"
+                         "vwaitq\n"
+                         "vmulq.xyzw vf15, vf14, Q\n"
+                         "sqc2 vf15, 0x0(%0)\n"
+                         : : "r"(out), "r"(a), "r"(b), "f"(t), "r"(a), "r"(b) : "$8", "memory");
+}
+/* Turns a creature's head towards its gaze target: walks the node chain to the head's parent, builds the target
+ * rotation for the current mode, limits it to the layout's angles and blends the head towards it, or back to the
+ * animation when there is no target. The extra asm operands and empty asm only fix gcc's register and instruction
+ * order. */
 void nico_gazeHeadIK4(GazeIK *w)
 {
     V4 up;
@@ -940,19 +804,26 @@ void nico_gazeHeadIK4(GazeIK *w)
 
         DivQuaternion(q30, &g->q10, q50);
         normalize4(q30);
-        adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * 1.01f, lim[4] * D2R * 1.01f, lim[1] * D2R * 1.01f, lim[2] * D2R * 1.01f);
+        adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * 1.01f, lim[4] * D2R * 1.01f, lim[1] * D2R * 1.01f,
+                                     lim[2] * D2R * 1.01f);
         quatMul(&g->q10, q50, q30);
         normalize4(&g->q10);
         DivQuaternion(q30, q20, q50);
         normalize4(q30);
-        adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * g->s34, lim[4] * D2R * g->s34, lim[1] * D2R * g->s38, lim[2] * D2R * g->s3C);
+        adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * g->s34, lim[4] * D2R * g->s34, lim[1] * D2R * g->s38,
+                                     lim[2] * D2R * g->s3C);
         quatMul(q20, q50, q30);
         normalize4(q20);
-        { char *G = gcGlobalVar; rate = getRatioFromInterp(info[0], *(float *)(G + 0x190)); }
+        {
+            char *G = gcGlobalVar;
+
+            rate = getRatioFromInterp(info[0], *(float *)(G + 0x190));
+        }
         c = iosGetCosf(info[2] * D2R);
         DivQuaternion(vF0, q20, &g->q10);
         normalize4(vF0);
-        ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)(vF0, adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f), vF0);
+        ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)(vF0,
+            adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f), vF0);
         normalize4(vF0);
         d = dot4i(&IdentityQuaternion, vF0);
         if (d < c || g->moving != 0) {
@@ -975,11 +846,26 @@ void nico_gazeHeadIK4(GazeIK *w)
             setIdentity(vF0);
             g->moving = 0;
         }
-        { void *o_ = &g->q20; void *a_ = vF0; void *m_ = &u.m.r[0]; union { float f; int i; } d_;
-        Q(&u.m.r[0]) = Q(&g->q20); d_.f = dot4m(a_, &u.m.r[0]); if (d_.i < 0) negate4(&u.m.r[0]); lerpNorm(o_, a_, m_, rate); }
+        {
+            void *from = vF0;
+            void *to = &u.m.r[0];
+            void *out = &g->q20;
+            float d;
+
+            Q(&u.m.r[0]) = Q(&g->q20);
+            d = dot4(from, &u.m.r[0]);
+            if (((union { float f; int i; })d).i < 0)
+                scale4(&u.m.r[0], -1.0f);
+            lerpNorm(out, from, to, rate);
+        }
         normalize4(&g->q20);
         __asm__ volatile("");
-        { char *G = gcGlobalVar; slerpZ(&u.m.r[0], &IdentityQuaternion, *(float *)(G + 0x190), &g->q20, &u.v.b); }
+        {
+            char *G = gcGlobalVar;
+
+            slerpNorm((Vec4 *)&u.v.b, (Vec4 *)&u.m.r[0], (Vec4 *)&g->q20, (Vec4 *)&IdentityQuaternion, *(float *)(G +
+                      0x190));
+        }
         quatMulIn(&g->q10, &u.m.r[0]);
         normalize4(&g->q10);
         DivQuaternion(&g->q80, &g->q10, q50);
@@ -994,7 +880,8 @@ void nico_gazeHeadIK4(GazeIK *w)
         if (allOk) {
             DivQuaternion(q30, q40, q50);
             normalize4(q30);
-            adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * g->s34, lim[4] * D2R * g->s34, lim[1] * D2R * g->s38, lim[2] * D2R * g->s3C);
+            adjustQuaternionYXZForLimit2(q30, q30, lim[3] * D2R * g->s34, lim[4] * D2R * g->s34, lim[1] * D2R *
+                                         g->s38, lim[2] * D2R * g->s3C);
             quatMul(q20, q50, q30);
             normalize4(q20);
         } else {
@@ -1013,11 +900,27 @@ void nico_gazeHeadIK4(GazeIK *w)
                 g->f70 = g->f70 - GC_DT / g->f74;
             else
                 g->f70 = 0.0f;
-            { float f = g->f70; if (!(0.0f <= f)) f = 0.0f; g->f70 = f; }
+            {
+                float f = g->f70;
+
+                if (!(0.0f <= f))
+                    f = 0.0f;
+                g->f70 = f;
+            }
         }
         if (g->f70 > 0.0f) {
-            { void *o_ = &g->q80; void *a_ = &g->q80; float t_ = g->f70; union { float f; int i; } d_;
-                Q(&u.v.c) = Q(q30); d_.f = dot4m(a_, &u.v.c); if (d_.i < 0) negate4(&u.v.c); lerp4(o_, a_, &u.v.c, t_); }
+            {
+                void *out = &g->q80;
+                void *from = &g->q80;
+                float t = g->f70;
+                union { float f; int i; } d;
+
+                Q(&u.v.c) = Q(q30);
+                d.f = dot4m(from, &u.v.c);
+                if (d.i < 0)
+                    negate4(&u.v.c);
+                lerp4(out, from, &u.v.c, t);
+            }
             normalize4(&g->q80);
             quatMul(&g->q10, q50, &g->q80);
             normalize4(&g->q10);
@@ -1033,4 +936,3 @@ void nico_gazeHeadIK4(GazeIK *w)
     }
     g->prevAll = allOk;
 }
-#endif
