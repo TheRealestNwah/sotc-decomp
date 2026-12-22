@@ -1,4 +1,11 @@
-/* func_000372D8: Parked attempt, 170 diffs, same size (with the split tail). Was dropped at 171; one empty asm (sweep). Remaining: register allocation and scheduling. */
+/* func_000372D8: Parked attempt, 8 diffs, same size (with the split tail). Was 170.
+   What fixed the rest: quatToMatrixQ as a compute asm plus a store asm, the
+   0x90 scale read after the if/else, opaque pointer copies (input asm) around
+   quatToMatrix3, matApply and quatPosApply, vzero for the matrix's last row,
+   quat copied before `if (opt)`, and an opaque res before the second
+   switch-frame call. Remaining: the order of the two pointer copies before
+   quatPosApply, and the scratch address after it in $a0 (Original $v0, with
+   the float reload in $t0). Permuter 25 min from 16: only the quat copy. */
 #ifdef NONMATCHING
 #define NONMATCHING
 
@@ -75,6 +82,38 @@ __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
 __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(out + 12) : "memory");
 }
 
+inline static void quatToMatrix3(float *out, float *quat)
+{
+__asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "sqc2 vf14, 0x0(%0)\n"
+                         "sqc2 vf15, 0x10(%0)\n"
+                         "sqc2 vf16, 0x20(%0)\n"
+                         : : "r"(out), "r"(quat) : "memory");
+}
+
 inline static void quatToMatrixQ(float *out, float *quat)
 {
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -101,10 +140,11 @@ __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "vmove.z vf14, vf15\n"
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%1)\n"
-                         "sqc2 vf15, 0x10(%1)\n"
-                         "sqc2 vf16, 0x20(%1)\n"
-                         : : "r"(quat), "r"(out) : "memory");
+                         : : "r"(quat));
+__asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
+                         "sqc2 vf15, 0x10(%0)\n"
+                         "sqc2 vf16, 0x20(%0)\n"
+                         : : "r"(out) : "memory");
 __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(out + 12) : "memory");
 }
 
@@ -258,6 +298,7 @@ static float func_000372D8(float *out, FootIK *f, float *opt)
   char *nx;
   char *mot2;
   float *quat;
+  float *quat2;
   float scl;
   float r;
   float k;
@@ -266,13 +307,14 @@ static float func_000372D8(float *out, FootIK *f, float *opt)
   {
     flag = fr < cur;
     frames = (flag) ? (GetMotionResourceFrames(mot)) : (0);
-    quat = *((float **) (cc + 0x13C));
     scl = *((float *) (cc + 0x570));
+    quat = *((float **) (cc + 0x13C));
     nx = dldElem((unsigned int *) (m + 0x64));
     if (flag && nx)
     {
       mot2 = nx + 0x50;
       res = GetAnimObjResource(mot2);
+      __asm__("" : "+r"(res));
       fr = GetMotionOptionNodeNextSwitchFrameDirectResource(fr, f->x10, res, node, 1);
     }
     else
@@ -310,35 +352,30 @@ static float func_000372D8(float *out, FootIK *f, float *opt)
         quatMul(L.d80.f, L.d80.f, L.dB0.f);
       }
       quatMul(L.d70.f, L.d70.f, L.d80.f);
-      quatToMatrix(L.m2[0].f, L.d80.f);
-      matApply(out, L.m2[0].f, out);
-      s = *((float *) (cc + 0x90));
-      __asm__ volatile("");
+      { float *mm = L.m2[0].f; __asm__("" : : "r"(mm)); quatToMatrix3(mm, L.d80.f); }
+      vzero(L.m2[3].f);
+      { float *mm = L.m2[0].f; __asm__("" : : "r"(mm)); matApply(out, mm, out); }
     }
     else
     {
       vzero(L.d70.f);
-      s = *((float *) (cc + 0x90));
     }
+    s = *((float *) (cc + 0x90));
     vscale(out, out, s);
     L.mat[3].q = L.pos.q;
     matApply(out, L.mat[0].f, out);
+    quat2 = quat;
     if (opt)
     {
-      quatMul(L.d70.f, quat, L.d70.f);
-      quatPosApply(L.d80.f, opt, L.d70.f, L.pos.f);
+      quatMul(L.d70.f, quat2, L.d70.f);
+      { float *q = L.d70.f; float *o = L.d80.f; __asm__("" : : "r"(o), "r"(q)); quatPosApply(o, opt, q, L.pos.f); }
       vsub4(out, out, L.d80.f);
       vscalexz(out, out, scl);
       vadd(out, L.d80.f, out);
     }
     {
       float d = (float) (*((int *) ((*ctrl) + 0x5C)));
-      if (flag)
-      {
-        return (((fr + ((float) frames)) - cur) * 30.0f) / d;
-      }
-      flag = (((fr + 0.0f) - cur) * 30.0f) / d;
-      return flag;
+      return (((fr + (flag ? (float) frames : 0.0f)) - cur) * 30.0f) / d;
     }
   }
   return -1.0f;
