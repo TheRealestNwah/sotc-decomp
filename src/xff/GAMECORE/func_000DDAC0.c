@@ -1,11 +1,10 @@
-/* Parked: 2 diffs. Fills the camera target descriptor for CAM_doit_target_offset: default
+/* Fills the camera target descriptor for CAM_doit_target_offset: default
    orientation and zeros, the target position from the controller's work, then the interest
    position from the boss (mode 4/5 or work type 1/2) or the versus-offset control (default).
    Needs -fno-strict-aliasing (config/ee_cflags.json): the Original reloads base+0x2ED0 after
    every float store. The named constants `two`/`one` reproduce the Original's s6/s0 constants.
-   The 2 diffs: the Original stores zero to +0x10 before +0x14; gcc swaps them whatever the
-   statement order, field types or init form (sweeps and a 20-minute permuter run found nothing). */
-#ifdef NONMATCHING
+   The empty asm gives the +0x10 store a later dependency like the one +0x14 has, which keeps the
+   two zero stores in the Original's order. */
 typedef int s128 __attribute__((mode(TI)));
 
 extern s128 ZeroPoint;
@@ -24,7 +23,7 @@ typedef struct {
     s128 pos;
 } Target;
 
-void func_000DDAC0(Target *out, char *cam, char *ctl, char *base)
+static void func_000DDAC0(Target *out, char *cam, char *ctl, char *base)
 {
     char *src = 0;
     char *s2;
@@ -50,6 +49,7 @@ void func_000DDAC0(Target *out, char *cam, char *ctl, char *base)
     out->a[2] = *(float *)(s2 + 0x24);
     out->a[3] = *(float *)(s2 + 0x28);
     *(float *)&out->i14 = *(float *)(ctl + 0x30);
+    __asm__("" : "+m"(out->pad10));
     if (mode == 4) {
         out->kind = 3;
         src = base + 0x2EE0;
@@ -101,4 +101,3 @@ void func_000DDAC0(Target *out, char *cam, char *ctl, char *base)
         out->pos = *(s128 *)(src + 0x50);
     }
 }
-#endif
