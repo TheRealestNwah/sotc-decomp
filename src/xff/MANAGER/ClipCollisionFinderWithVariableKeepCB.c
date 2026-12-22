@@ -1,4 +1,7 @@
-/* 1 diff: at 0x118 the Original has bnel v1,zero (delay slot v0 = k, annulled) where gcc 2.96 emits bnez. Same unsolved beql/beqz reorg puzzle as the track samplers (func_00033DE0 and siblings). Everything else matches; the keep path must be an inline helper or gcc hoists the stack addresses into saved registers. It matches outright once func_000A1580 is defined earlier in the same C file (a dummy body is enough; declaring it pure also matches but misstates its side effects), so it should match when the Source group becomes one file with func_000A1580 matched. */
+/* Clips a segment against each collision finder entry, with a keep distance the callback chooses per
+   object, and keeps the nearest hit. `live` only marks $v0 as used after the r == 0 test, which gives
+   the Original's branch-likely form; it isn't needed
+   once func_000A1580 is defined earlier in the same C file. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int f0; int id; } FinderEntry;
@@ -19,20 +22,22 @@ static inline int keep_hit(CollisionPoint *point, Vec4 *auxiliary, float *start,
     Vec4 pos;
     int r;
     int k = 0;
+    register int live __asm__("$2");
     pos.q = cur->q;
     r = func_000A0DE8(point, auxiliary, start, &pos, keep, entry);
     if (r == 1) {
         k = 1;
         pos.q = point->position.q;
     }
+    __asm__("" : "=r"(live));
     if (r == 0) {
+        __asm__("" : "+m"(pos) : "r"(live));
         if (func_000A1580(point, auxiliary, start, &pos, keep, entry))
             k = 1;
     }
     return k;
 }
 
-#ifdef NONMATCHING
 int ClipCollisionFinderWithVariableKeepCB(KeepResult *out, float *start, Vec4 *finish, int *finder,
                                           float (*getKeep)(int, void *), int (*filter)(FinderEntry *, void *),
                                           void (*onHit)(FinderEntry *, int, void *), void *user)
@@ -51,6 +56,8 @@ int ClipCollisionFinderWithVariableKeepCB(KeepResult *out, float *start, Vec4 *f
         float keep = 0.0f;
         while (--count != -1) {
             int id = entry->f0;
+
+            __asm__("");
             if (id != 0 && (filter == 0 || filter(entry, user))) {
                 int r;
                 if (last != id) {
@@ -75,4 +82,3 @@ int ClipCollisionFinderWithVariableKeepCB(KeepResult *out, float *start, Vec4 *f
     }
     return result;
 }
-#endif
