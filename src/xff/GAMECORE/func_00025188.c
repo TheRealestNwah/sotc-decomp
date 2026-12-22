@@ -1,39 +1,40 @@
+/* Draws one staff-roll font character as a sprite and returns the x position after it (12.4 fixed point).
+ * The corner positions are computed before the texture coordinates, and the CLAMP value's terms are in
+ * this order, to give the Original's registers. */
 extern void gsReg(long, long);
 extern int D_0017A82C, D_0017A830, D_0017A420[];
 
-#ifdef NONMATCHING /* 14 diffs, same word count: register numbering only. Reusing x for (s4 + 0x800) << 4 (permuter) took it from 15. The Original keeps x and x*w in $a3 and D_0017A82C in $t2 (ours swap them), and puts (yh<<4)+8 in $s1 and (xw<<4)+8 in $s3 (ours swap them). */
-static int func_00025188(int base, int dst, unsigned int id)
+static int func_00025188(int x, int y, unsigned int c)
 {
-    int x, y, w, h, xw, yh, s4, ya, xs, b1, d1, v0, b0, u0, xw16, d0, u1, v1;
+    int cellW, cellH, charW;
+    int s0, t0, s1, t1;
+    int x0, y0, x1, y1;
+    int u0, v0, u1, v1;
 
-    id &= 0xFF;
-    x = id & 0xF;
-    y = id >> 4;
-    w = D_0017A82C;
-    h = D_0017A830;
-    xw = x * w;
-    xw16 = xw << 4;
-    yh = y * h;
-    s4 = D_0017A420[id];
-    ya = yh + h;
-    xs = xw + s4;
-    x = (s4 + 0x800) << 4;
-    v0 = (yh << 4) + 8;
-    b0 = base + 0x8000;
-    b1 = base + x;
-    u1 = (xs << 4) + 8;
-    d0 = dst + 0x8000;
-    d1 = dst + ((h + 0x800) << 4);
-    u0 = xw16 + 8;
-    v1 = (ya << 4) + 8;
+    c &= 0xFF;
+    cellW = D_0017A82C;
+    cellH = D_0017A830;
+    charW = D_0017A420[c];
+    s0 = (c & 0xF) * cellW;
+    t0 = (c >> 4) * cellH;
+    t1 = t0 + cellH;
+    s1 = s0 + charW;
+    x0 = x + 0x8000;
+    y0 = y + 0x8000;
+    x1 = x + ((charW + 0x800) << 4);
+    y1 = y + ((cellH + 0x800) << 4);
+    u0 = (s0 << 4) + 8;
+    v0 = (t0 << 4) + 8;
+    u1 = (s1 << 4) + 8;
+    v1 = (t1 << 4) + 8;
 
-    if (((id + 0xDF) & 0xFF) < 0x5A) {
-        gsReg(8, ((long)xw << 4) | ((long)xs << 14) | ((long)yh << 24) | 0xA | ((long)ya << 34));
+    /* '!' to 'z' */
+    if (((c + 0xDF) & 0xFF) < 0x5A) {
+        gsReg(8, ((long)s0 << 4) | 0xA | ((long)s1 << 14) | ((long)t0 << 24) | ((long)t1 << 34));
         gsReg(3, (long)u0 | ((long)v0 << 16));
-        gsReg(4, (long)b0 | ((long)d0 << 16) | 0xFFFE524F00000000L);
+        gsReg(4, (long)x0 | ((long)y0 << 16) | 0xFFFE524F00000000L);
         gsReg(3, (long)u1 | ((long)v1 << 16));
-        gsReg(4, (long)b1 | ((long)d1 << 16) | 0xFFFE524F00000000L);
+        gsReg(4, (long)x1 | ((long)y1 << 16) | 0xFFFE524F00000000L);
     }
-    return base + (s4 << 4);
+    return x + (charW << 4);
 }
-#endif
