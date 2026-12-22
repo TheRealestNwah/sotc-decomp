@@ -1,84 +1,76 @@
-/* Parked draft: builds a two-buffer GIF display list for a 32-segment unit circle fan
-   (cos, sin, 0, 1 quadwords). Written from the m2c draft; not yet compared closely. */
-#ifdef NONMATCHING
-typedef int s128 __attribute__((mode(TI)));
-typedef long s64;
+#include "manager/drawpacket.h"
 
-extern char rootPtn[];
-extern void *iosMallocAlign(char *, int, int);
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(8))) Vec;
+
 extern float iosGetCosf(float);
 extern float iosGetSinf(float);
 
-typedef struct Packet {
-    int tag0;
-    int pad4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    s64 f20;
-    int f28;
-    char pad2C[4];
-    int f30;
-    int f34;
-    int f38;
-    int f3C;
-    s64 f40;
-    s64 f48;
-} Packet;
-
-static void *func_00018778(s64 arg)
+/* A unit circle of 32 segments. The empty asms keep the order in which the Original builds and stores the
+   packet's first two VIF codes. */
+static void *func_00018778(int aa)
 {
-    char *list = iosMallocAlign(rootPtn, 0x500, 0x10);
-    int *hdr = (int *)list;
-    Packet **slot;
-    int buf;
+    DrawPacketSet *set = iosMallocAlign(rootPtn, 0x500, 0x10);
+    int k;
 
-    hdr[0] = 6;
-    hdr[2] = (int)(list + 0x20);
-    hdr[3] = (int)(list + 0x290);
-    hdr[1] = 0;
-    slot = (Packet **)(list + 8);
-    for (buf = 0; buf < 2; buf++) {
-        Packet *p = *slot;
-        s64 flags;
-        s128 *q;
+    set->unk0 = 6;
+    set->pkt[0] = (int *)((char *)set + 0x20);
+    set->pkt[1] = (int *)((char *)set + 0x290);
+    set->unk4 = 0;
+    for (k = 0; k < 2; k++) {
         int i;
+        int *q;
+        s64 prim;
+        int cycle;
+        int unpack;
+        int nloop = 4;
+        s64 nregs = 0xDF00000000L;
+        Quad *p = (Quad *)set->pkt[k];
 
-        p->f18 = 0x01000101;
-        p->f1C = 0x6C0103A0;
-        p->tag0 = 0x60000026;
-        p->f8 = 0x10000000;
-        p->fC = 0;
-        p->f10 = 0;
-        p->f14 = 0;
-        flags = ((arg << 7) | (arg == 0 ? 0x42 : 2)) << 0x2F;
-        p->f20 = flags | ((0x10004000L << 0x20) | 0x8002);
-        p->f3C = 0x6C228000;
-        p->f40 = flags | ((0x10004000L << 0x20) | 0x8021);
-        q = (s128 *)((char *)p + 0x50);
-        p->f28 = 4;
-        p->f30 = 0x10000000;
-        p->f34 = 0;
-        p->f38 = 0;
-        p->f48 = (0xDFL << 0x20) | 4;
-        for (i = 0; i <= 0x20; i++) {
-            float ang = (float)i * 6.283185f * 0.03125f;
-            float v[4];
-            v[0] = iosGetCosf(ang);
-            v[1] = iosGetSinf(ang);
-            v[2] = 0;
-            v[3] = 1.0f;
-            *q++ = *(s128 *)v;
+        __asm__ volatile("");
+        cycle = 0x1000101;
+        __asm__ volatile("" : "+r"(cycle));
+        unpack = 0x6C0103A0;
+        __asm__ volatile("" : "+r"(unpack));
+        p[1].w[2] = cycle;
+        __asm__("" : "+m"(p[1].w[2]));
+        p[1].w[3] = unpack;
+        p[0].l[0] = 0x60000026;
+        p[0].w[2] = 0x10000000;
+        p[0].w[3] = 0;
+        p[1].w[0] = 0;
+        p[1].w[1] = 0;
+        prim = ((s64)aa << 7) | (aa == 0 ? 0x42 : 2);
+        p[2].l[0] = (prim << 47) | 0x1000400000008002L;
+        p[2].l[1] = nloop;
+        p[3].w[0] = 0x10000000;
+        p[3].w[1] = 0;
+        p[3].w[2] = 0;
+        p[3].w[3] = 0x6C228000;
+        p[4].l[0] = (prim << 47) | 0x1000400000008021L;
+        p[4].l[1] = nregs | nloop;
+        q = (int *)(p + 5);
+        for (i = 0; i < 33; i++) {
+            float a = (float)i * 6.2831853f * 0.03125f;
+            union {
+                Vec v;
+                s128 q;
+            } u;
+            Vec v;
+
+            v.x = iosGetCosf(a);
+            v.y = iosGetSinf(a);
+            v.z = 0.0f;
+            v.w = 1.0f;
+            u.v = v;
+            *(s128 *)q = u.q;
+            q += 4;
         }
-        ((int *)q)[0] = 0x14000012;
-        ((int *)q)[1] = 0;
-        ((int *)q)[2] = 0;
-        ((int *)q)[3] = 0x10000000;
-        slot += 1;
+        *q++ = 0x14000012;
+        *q++ = 0;
+        *q++ = 0;
+        *q++ = 0x10000000;
     }
-    return list;
+    return set;
 }
-#endif

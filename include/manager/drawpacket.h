@@ -7,6 +7,20 @@
 typedef long s64;
 typedef int s128 __attribute__((mode(TI)));
 
+typedef union {
+    s128 q;
+    s64 l[2];
+    int w[4];
+} Quad;
+
+/* A VIF code: STCYCL's immediate is the CL and WL cycle counts. */
+typedef union {
+    int w;
+    struct {
+        unsigned char cl, wl, num, cmd;
+    } b;
+} VifCode;
+
 typedef struct {
     int unk0;
     int unk4;
