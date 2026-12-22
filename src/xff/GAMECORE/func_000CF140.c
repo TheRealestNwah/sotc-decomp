@@ -56,11 +56,17 @@ static void func_000CF140(void *menu, int unused, char *w)
         __asm__("" : "+f"(height));
         W(float, 0x44) = height;
     }
-    W(float, 0x14) = L(float, 0xC);
-    W(int, 0x58) = 0x19;
-    W(float, 0x34) = W(float, 0x28) * W(float, 0x40) * 0.1f;
-    W(float, 0x38) = W(float, 0x2C);
-    W(float, 0x3C) = -W(float, 0x30) * W(float, 0x44) * 0.1f;
+    {
+        /* The pin keeps the factor in the Original's register; the offset next to it takes $f5. */
+        register float scale asm("$f7");
+
+        W(float, 0x14) = L(float, 0xC);
+        W(int, 0x58) = 0x19;
+        scale = 0.1f;
+        W(float, 0x34) = W(float, 0x28) * W(float, 0x40) * scale;
+        W(float, 0x38) = W(float, 0x2C);
+        W(float, 0x3C) = -W(float, 0x30) * W(float, 0x44) * scale;
+    }
     s = W(float, 0x18);
     W(float, 0x48) = -W(float, 0x34) * s;
     W(float, 0x4C) = -(W(float, 0x3C) + W(float, 0x38) * -0.067f) * s;
