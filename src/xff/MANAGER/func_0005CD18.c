@@ -1,11 +1,11 @@
-/* Parked: 13 diffs (was 19; charrootdyn_slidecollisionCB is declared with its two floats first, the same registers under EABI, which fixes the argument setup order). An asm lists q twice and v twice. charrootdyn_slidecollision is inlined; empty asm barriers keep &rel and &fl out of CSE so the frame and length match.
-   Remaining: register numbering only (rotate operands a0/v1/v0, p0/p1/fl addresses t6/t5/t7, o in v1, fl.b stored at 0xC4(sp)). */
-#ifdef NONMATCHING
+/* Slides a character root from its previous to its current position through charrootdyn_slidecollision
+   (inlined, with charrootdyn_getSlideCollisionJudgeCBArg inside it), then refreshes the regular
+   collision finder. The callback takes its two floats first (same registers under EABI), and the
+   rotate asm lists q and v twice. */
 typedef int s128 __attribute__((mode(TI)));
-typedef struct { int a, b; } Flags;
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) V4;
 extern s128 ZeroVector;
-extern int charrootdyn_slidecollisionCB(float, float, void *, void *, void *, void *, void *, void *, void *, Flags *);
+extern int charrootdyn_slidecollisionCB(float, float, void *, void *, void *, void *, void *, void *, void *, int *);
 extern int charrootdyn_slideExceptionJudgeCB();
 extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
 
@@ -62,24 +62,29 @@ static inline void sub(void *out, void *a, void *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-static inline int slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o, Flags *fp, float g, float h)
+static inline int *judgeArg(int *out, char *p, int flag)
 {
-    __asm__("" : "=r"(fp) : "0"(fp));
-    if (o != 0) {
-        fp->a = (*(unsigned int *)(o + 0x68) >> 11) & 1;
-        fp->b = (*(unsigned int *)(o + 0x68) >> 15) & 1;
-        return charrootdyn_slidecollisionCB(g, h, a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB, fp);
-    }
+    out[0] = ((*(unsigned int *)(p + 0x68) >> 11) & 1) ? flag != 0 : 0;
+    out[1] = (*(unsigned int *)(p + 0x68) >> 15) & 1;
+    return out;
+}
+
+static inline int slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o, float g, float h)
+{
+    int fl[2];
+
+    if (o != 0)
+        return charrootdyn_slidecollisionCB(g, h, a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB,
+                                            judgeArg(fl, o, 1));
     return charrootdyn_slidecollisionCB(g, h, a, b, c, d, e, f, o, 0);
 }
 
-void func_0005CD18(void *motion, char *c)
+static void func_0005CD18(void *motion, char *c)
 {
     struct { float v[4]; char rest[0x80]; } __attribute__((aligned(16))) out;
     V4 p0;
     V4 p1;
     V4 rel;
-    Flags fl;
     s128 *pos = *(s128 **)(c + 0x134);
     s128 *prev = *(s128 **)(c + 0x138);
     void *q = *(void **)(c + 0x13C);
@@ -92,11 +97,10 @@ void func_0005CD18(void *motion, char *c)
     }
     add(&p0, prev, &rel);
     add(&p1, pos, &rel);
-    if (slidecollision(&out, &p0, &p1, &ZeroVector, c + 0xE20, 0, *(char **)(c + 0x1C0), &fl,
+    if (slidecollision(&out, &p0, &p1, &ZeroVector, c + 0xE20, 0, *(char **)(c + 0x1C0),
                        r, 0.01f)) {
         sub(pos, &out, &rel);
     }
     charrootdyn_getRegularColFinderPosition(c + 0x4D0, c, *(void **)(c + 0x13C), *(void **)(c + 0x138));
     *(s128 *)(c + 0x10B0) = **(s128 **)(c + 0x134);
 }
-#endif
