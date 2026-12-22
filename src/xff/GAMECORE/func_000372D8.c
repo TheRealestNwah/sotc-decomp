@@ -1,14 +1,3 @@
-/* func_000372D8: Parked attempt, 8 diffs, same size (with the split tail). Was 170.
-   What fixed the rest: quatToMatrixQ as a compute asm plus a store asm, the
-   0x90 scale read after the if/else, opaque pointer copies (input asm) around
-   quatToMatrix3, matApply and quatPosApply, vzero for the matrix's last row,
-   quat copied before `if (opt)`, and an opaque res before the second
-   switch-frame call. Remaining: the order of the two pointer copies before
-   quatPosApply, and the scratch address after it in $a0 (Original $v0, with
-   the float reload in $t0). Permuter 25 min from 16: only the quat copy. */
-#ifdef NONMATCHING
-#define NONMATCHING
-
 typedef int s128 __attribute__((mode(TI)));
 typedef union 
 {
@@ -213,11 +202,12 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
 
 inline static void vscalexz(float *out, float *v, float s)
 {
-__asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
+__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "mfc1 $8, %2\n"
+                         "qmtc2.ni $8, vf6\n"
                          "vmulx.xz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(v), "r"(s), "r"(out) : "memory");
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(out), "r"(v), "f"(s) : "$8", "memory");
 }
 
 inline static void quatMul(float *out, float *a, float *b)
@@ -368,7 +358,8 @@ static float func_000372D8(float *out, FootIK *f, float *opt)
     if (opt)
     {
       quatMul(L.d70.f, quat2, L.d70.f);
-      { float *q = L.d70.f; float *o = L.d80.f; __asm__("" : : "r"(o), "r"(q)); quatPosApply(o, opt, q, L.pos.f); }
+      { float *o = L.d80.f; register float *q __asm__("$2") = L.d70.f; __asm__("" : : "r"(o), "r"(q)); quatPosApply(o, opt, q, L.pos.f); }
+      __asm__("");
       vsub4(out, out, L.d80.f);
       vscalexz(out, out, scl);
       vadd(out, L.d80.f, out);
@@ -380,5 +371,3 @@ static float func_000372D8(float *out, FootIK *f, float *opt)
   }
   return -1.0f;
 }
-
-#endif
