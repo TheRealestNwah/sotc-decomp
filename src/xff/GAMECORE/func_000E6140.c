@@ -3,7 +3,7 @@ typedef unsigned int Vec4 __attribute__((mode(TI)));
 extern Vec4 ZeroPoint, ZUnitVector, ZeroVector;
 extern void constructor_game_camera_mode_local_parameter(void *);
 extern void constructor_double_spring_interp_cntrl(void *, float);
-extern void reset_double_spring_interp_cntrl(void *, float);
+extern float reset_double_spring_interp_cntrl(void *, float);
 extern void constructor_camera_view_angle_cntrl(void *);
 extern void CAM_constructor_target(void *, void *);
 extern void CAM_constructor_target_visibility(void *);
@@ -24,7 +24,6 @@ extern void constructor_camera_collision_data(void *);
 extern void func_000ECB78(void *, void *);
 extern void func_000ECBA0(void *);
 
-#ifdef NONMATCHING /* 3 diffs with -fno-strict-aliasing (8 before, without it): the five spring blocks are one inline helper in natural order. Left: the first block's 4.5f store comes before its y and x stores. The later blocks get the Original's order from how many instructions depend on each store. */
 #define F(o) (*(float *)(p + (o)))
 #define I(o) (*(int *)(p + (o)))
 #define V(o) (*(Vec4 *)(p + (o)))
@@ -39,7 +38,7 @@ static inline void initSp(Sp *s)
     s->z = 4.5f;
 }
 
-void func_000E6140(char *p, void *a1)
+static void func_000E6140(char *p, void *a1)
 {
     float zero = 0.0f;
     float one = 1.0f;
@@ -97,6 +96,3 @@ void func_000E6140(char *p, void *a1)
     F(0x18C4) = zero;
     I(0x18C8) = 0;
 }
-#else
-extern void func_000E6140(char *p, void *a1);
-#endif
