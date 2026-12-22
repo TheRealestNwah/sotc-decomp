@@ -241,6 +241,7 @@
   "src/xff/MANAGER/ptclmanBuildVtxPacket.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/rootfitting.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/screenBlur.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/shadowDraw.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetFileUnloadCallBack.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetmgr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
