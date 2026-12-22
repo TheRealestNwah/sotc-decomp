@@ -1,15 +1,6 @@
-/* func_00096E00: Parked, 180 of 475 words differ (226 before the sweep's empty asms) (-O2 -G0, same with -fno-strict-aliasing), same size.
-   Shaman script loop (st_boss_dead .. nico_shamanStart group). Fixed vs the 261 draft: for-loop in the
-   line-priority update (integer registers now match), gcGlobalVar as a struct (lui/addiu/lwc1 0x190),
-   float literal 0.087266464f (0x3DB2B8C2), quatPosToMatrix as a 2-asm macro (out folds to $sp) with
-   pos copied into a macro local (reproduces the Original's daddu v1,a0 at the turn block), and the
-   spell-path edit pointer reloaded fresh.
-   Remaining: (1) the Original has `b .L21C; lui; nop` after the first distance check and bc1tl instead
-   of bc1t: GCSE in the Original inserted high(GameObject_GUARD_C_P) on both edges into the GUARD_C check
-   (split-edge block + jump around it), while here LCM hoists all symbol highs to the loop preheader
-   (infinite loop => everything anticipated). This 3-word gap shifts the rest (and the label-alignment
-   nops), accounting for ~210 of the diffs. (2) f0/f1 swapped in the two (int)((z +- n*5)/5) conversions,
-   (3) f23/f24 swapped for the 2698/2702 constants. */
+/* Script loop of the shaman in the ending: lights the event lines next to Dormin, starts the end camera when Dormin
+ * reaches its trigger, and while the guards A and B are walking turns to Dormin and casts the freezing spell on it when
+ * it comes near the shaman or the guards C and E. */
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 typedef union { u_long128 q; Vec4 f; } VecQ;
@@ -69,40 +60,51 @@ static inline void vecNormalize(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "memory");
 }
 
-#define quatPosToMatrix(out, quat, pos0) do { float *pos = (pos0); \
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n" \
-                         "lqc2 vf11, 0x0(%1)\n" \
-                         "vmr32.w vf14, vf0\n" \
-                         "vmr32.w vf15, vf0\n" \
-                         "vmr32.w vf16, vf0\n" \
-                         "vopmula.xyz ACC, vf11, vf12\n" \
-                         "vmadd.xyz vf11, vf0, vf0\n" \
-                         "vmadd.xyz vf10, vf11, vf12\n" \
-                         "vmul.xyz vf13, vf11, vf10\n" \
-                         "vopmula.xyz ACC, vf11, vf10\n" \
-                         "vmaddw.xyz vf15, vf10, vf11w\n" \
-                         "vmsubw.xyz vf16, vf10, vf11w\n" \
-                         "vopmula.xyz ACC, vf13, vf12\n" \
-                         "vmadd.xyz vf17, vf13, vf12\n" \
-                         "vopmula.xyz ACC, vf15, vf12\n" \
-                         "vmadd.xyz vf15, vf0, vf0\n" \
-                         "vsub.xyz vf14, vf12, vf17\n" \
-                         "vmove.yz vf17, vf14\n" \
-                         "vmove.y vf14, vf16\n" \
-                         "vmove.y vf16, vf15\n" \
-                         "vmove.y vf15, vf17\n" \
-                         "vmove.z vf14, vf15\n" \
-                         "vmove.z vf15, vf16\n" \
-                         "vmove.z vf16, vf17\n" \
-                         "sqc2 vf14, 0x0(%0)\n" \
-                         "sqc2 vf15, 0x10(%0)\n" \
-                         "sqc2 vf16, 0x20(%0)\n" \
-                         : : "r"(out), "r"(quat) ); \
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n" \
-                         "vmove.w vf4, vf0\n" \
-                         "sqc2 vf4, 0x30(%0)\n" \
-                         : : "r"(out), "r"(pos) ); \
-} while (0)
+static inline void quatRot(float *out, float *quat)
+{
+    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "sqc2 vf14, 0x0(%0)\n"
+                         "sqc2 vf15, 0x10(%0)\n"
+                         "sqc2 vf16, 0x20(%0)\n"
+                         : : "r"(out), "r"(quat) : "memory");
+}
+
+static inline void setTrans(float *out, float *pos)
+{
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmove.w vf4, vf0\n"
+                         "sqc2 vf4, 0x30(%0)\n"
+                         : : "r"(out), "r"(pos) : "memory");
+}
+
+static inline void quatPosToMatrix(float *out, float *quat, float *pos)
+{
+    quatRot(out, quat);
+    setTrans(out, pos);
+}
 
 static inline void matInverse(float *dst, float *src)
 {
@@ -153,7 +155,6 @@ static inline void matApply(float *out, float *m, float *v)
                          : : "r"(v), "r"(m), "r"(out) : "memory");
 }
 
-
 static inline float distXZ(float *a, float *b)
 {
     float r;
@@ -180,16 +181,19 @@ static inline void updateLines(char *w, char *pw, char *dl)
 {
     float x, z;
     int i, k;
+    float q;
 
     allResetLineAttr(pw);
     z = ((float *)*(void **)(dl + 0x134))[2];
     x = ((float *)*(void **)(dl + 0x134))[0];
     z = __builtin_fabsf(z - -2690.0f);
     for (i = 0; i < 2; i++) {
-        k = (int)((z + (float)(i + 1) * 5.0f) / 5.0f);
+        q = z + (float)(i + 1) * 5.0f;
+        k = (int)(q / 5.0f);
         if ((unsigned)k < 14)
             setPrio(w, k);
-        k = (int)((z - (float)i * 5.0f) / 5.0f);
+        q = z - (float)i * 5.0f;
+        k = (int)(q / 5.0f);
         if ((unsigned)k < 14) {
             setPrio(w, k);
             if (x < 2698.0f)
@@ -217,7 +221,6 @@ static inline char *lastPoint(char *pw)
     return getPointDataByAreaIdx(pw, p, getLastPassageAreaIdx(pw));
 }
 
-#ifdef NONMATCHING
 static void func_00096E00(char *w)
 {
     char *pw = w + 0x10;
@@ -239,7 +242,6 @@ static void func_00096E00(char *w)
         float r;
 
         updateLines(w, pw, dl);
-        __asm__ volatile("");
         updateCtrl(w);
         if (*(int *)(w + 0x3CB0) == 0 && lastPoint(pw) != 0) {
             short k = *(short *)(lastPoint(pw) + 0x1C);
@@ -270,10 +272,12 @@ static void func_00096E00(char *w)
             if (*(int *)(w + 0x3CB8) != 0)
                 goto turn;
             edit = *(float **)(w + 0x3CBC);
-            __asm__ volatile("");
-            if (*(float *)(w + 0x3CB4) <= 0.0f
-                && distXZ(*(float **)(dl + 0x134), *(float **)(ml + 0x134)) <= edit[0])
-                goto turn;
+            if (*(float *)(w + 0x3CB4) <= 0.0f) {
+                if (distXZ(*(float **)(dl + 0x134), *(float **)(ml + 0x134)) <= edit[0])
+                    goto turn;
+            } else {
+                __asm__(""); /* keeps the Original's jump over this arm */
+            }
             if (distXZ(*(float **)(dl + 0x134), *(float **)(GetLayoutClass(GameObject_GUARD_C_P[2]) + 0x134)) <= edit[3])
                 goto turn;
             edit = *(float **)(w + 0x3CBC);
@@ -311,4 +315,3 @@ static void func_00096E00(char *w)
         scrRunM(1);
     }
 }
-#endif
