@@ -1,7 +1,5 @@
-#ifdef NONMATCHING
-/* Parked: 13 diffs, same size. Wind emitter update: expires the emitter once its life (volume xC) runs out, refreshes the wind parameters from the script animation, the direction from the rotation quaternion and the strength (xD0), and when attached to geometry rebuilds the inverse matrix and the scaled offset (x140/x150/x160).
- * Shaped with: a $5 pin on the geometry argument (the Original sets a1 before a0), a separate one = 1 loaded after an empty asm so it lands in the x4 test's delay slot, and pinned pointers for the two final VU0 scales.
- * Remaining: the first block reloads the constant 1 in the bc1f delay slot (ours reuses v0, so three branches are one word short), e->volume is loaded before the xD0 multiply, and the x160 result uses f1 where ours uses f0. */
+/* Wind emitter update: expires the emitter once its life (volume xC) runs out, refreshes the wind parameters from the script animation, the direction from the rotation quaternion and the strength (xD0), and when attached to geometry rebuilds the inverse matrix and the scaled offset (x140/x150/x160).
+ * Shaped with: active reread from memory after the life check, a $5 pin on the geometry argument and on the constant 1, the volume pointer pinned to $3 and reloaded before the barrier, and the xC scale kept live in $f0 past lenSq so the result lands in $f1. */
 typedef union { int q __attribute__((mode(TI))); float v[4]; } s128;
 
 typedef struct {
@@ -132,23 +130,20 @@ static inline float lenSq(void *v)
     return r;
 }
 
-void func_000CAA98(WindEmitter *e, int force, float dt)
+static void func_000CAA98(WindEmitter *e, int force, float dt)
 {
-    WindVolume *v;
+    register WindVolume *v asm("$3");
     char *lc;
     int act;
-    int one;
+    register int one asm("$5");
     WindParam *p;
 
-    act = e->active;
-    if (act == 1 && 0.0f < e->volume->xC) {
+    if (e->active == 1 && 0.0f < e->volume->xC) {
         float life = e->volume->xC;
-        if (life < (e->xA4 += dt)) {
+        if (life < (e->xA4 += dt))
             e->active = 0;
-            act = 0;
-        }
     }
-    __asm__ __volatile__("");
+    act = e->active;
     if (act != 1)
         return;
     p = &e->param;
@@ -164,10 +159,11 @@ void func_000CAA98(WindEmitter *e, int force, float dt)
     if (v->x8 == act || force == act)
         e->pos.q = p->pos.q;
     quatDir(&e->dir, &p->rot);
-    e->xD0 = p->x4 * v->x10;
-    __asm__ __volatile__("");
+    { register float k asm("$f0") = v->x10; e->xD0 = p->x4 * k; }
+    v = e->volume;
+    __asm__("");
     one = 1;
-    if (e->volume->x4 == 0)
+    if (v->x4 == 0)
         vecScale(&e->up, &e->dir, e->xD0);
     __asm__ __volatile__("");
     if (e->x8 == one) {
@@ -184,14 +180,14 @@ void func_000CAA98(WindEmitter *e, int force, float dt)
         }
         {
             register void *o2 asm("$3") = &e->x150;
+            register float xc asm("$f0") = e->param.xC;
             register void *i2 asm("$4") = &e->x140;
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "qmtc2.ni %2, vf6\n"
                                  "vmulx.xyz vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
-                                 : : "r"(o2), "r"(i2), "r"(e->param.xC) : "memory");
-            e->x160 = lenSq(o2);
+                                 : : "r"(o2), "r"(i2), "r"(xc) : "memory");
+            { float l = lenSq(o2); __asm__("" : : "f"(xc)); e->x160 = l; }
         }
     }
 }
-#endif
