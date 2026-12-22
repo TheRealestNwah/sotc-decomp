@@ -1,8 +1,7 @@
 /* basescript/src/sword.c: the sword's light beam, glow and weak-point effects.
  *
  * Inferred file boundaries and the source name are in docs/findings.md. The
- * functions not decompiled yet stay in the module's assembly; the statics
- * below are the file's whole .data block, in the original order. */
+ * statics below are the file's whole .data block, in the original order. */
 
 #include "gamecore/sword.h"
 
@@ -1182,13 +1181,6 @@ extern void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *dir);
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst), "r"(m), "r"(v) : "memory")
 
-/* Preserve the script's original vector literals while it stays in assembly.
-   When enabled, its local initializers below emit these same read-only bytes. */
-#ifndef NONMATCHING
-static const float RO_001806F0[4] = { -1.0f, 0.0f, 0.0f, 1.0f };
-static const float RO_00180700[4] = { 0.0f, 0.0f, 0.1f, 1.0f };
-#endif
-
 extern void *isysGetThisSubThread(void);
 /* The script and display paths use different views of the returned layout. */
 extern void *GetLayoutClass(GameObj *obj);
@@ -1210,25 +1202,42 @@ extern GameObj *GetGeometryPointerObject(void *geom);
 extern int _omakeSelectFlagChk(int flag);
 extern void SetLayoutObjAccessSwitch(GameObj *obj, int on);
 
-#ifdef NONMATCHING
-/* Parked: 196 diffs (248 before obj was pinned to $6); 290 words vs the original 288. The rotation addresses (rotX/rotZ)
-   get callee-saved registers instead of the D_0017B150/D_0017B154 high parts
-   and `origin`. See issue #51. */
+static inline void applyMatrix(void *dst, void *m, void *v)
+{
+    VU_APPLY_MATRIX(dst, m, v);
+}
+
+static inline void quatMul(void *dst, void *a, void *b)
+{
+    VU_QUAT_MUL(dst, a, b);
+}
+
+static inline void rotQuat(void *q, int angle, void *axis)
+{
+    SwordVec r;
+
+    SetQuaternionByAxisRotateVWithNoRegularize((float *)&r, angle, axis);
+    quatMul(q, q, &r);
+}
+
+static inline float angleCos(float y, float x)
+{
+    float r = iosGetCosf(iosGetATan2fExact(y, x) * 8.0f);
+
+    return r;
+}
+
 /* The sword's script thread: each frame, places the sword's lights and runs
    the beam update for the current target. */
 void nico_swordstart(void)
 {
-    register GameObj * obj asm("$6") = isysGetThisSubThread();
+    GameObj *obj = isysGetThisSubThread();
     SwordLayout *layout = GetLayoutClass(obj);
     sceVu0FVECTOR pos;
     sceVu0FVECTOR dir;
     sceVu0FVECTOR dirLocal = { -1.0f, 0.0f, 0.0f, 1.0f };
     sceVu0FVECTOR origin = { 0.0f, 0.0f, 0.0f, 1.0f };
     sceVu0FVECTOR tip = { 0.0f, 0.0f, 0.1f, 1.0f };
-    sceVu0FVECTOR rotX;
-    sceVu0FVECTOR rotZ;
-    SwordVec a;
-    SwordVec b;
     SwordHitLayout *hit;
 
     for (;;) {
@@ -1238,15 +1247,16 @@ void nico_swordstart(void)
             FlushCollisionWork(obj);
         }
         if (isSeamlessStage()) {
-            VU_APPLY_MATRIX(B_0019CEC0, layout->matrix, tip);
+            applyMatrix(B_0019CEC0, layout->matrix, tip);
             GetQuaternionFromMatrix(B_0019CEB0, layout->matrix);
-            SetQuaternionByAxisRotateVWithNoRegularize(rotX, -0x8000, XUnitVector);
-            VU_QUAT_MUL(B_0019CEB0, B_0019CEB0, rotX);
-            SetQuaternionByAxisRotateVWithNoRegularize(rotZ, -0x8000, ZUnitVector);
-            VU_QUAT_MUL(B_0019CEB0, B_0019CEB0, rotZ);
+            rotQuat(B_0019CEB0, -0x8000, XUnitVector);
+            rotQuat(B_0019CEB0, -0x8000, ZUnitVector);
             SetGeometryPointerNodePosState(B_0019CE70, obj, 0, IdentityQuaternion, ZeroPoint);
             if (D_0017B154 != 0 || D_0017B150 != 0) {
+                SwordVec a;
+                SwordVec b;
                 float t;
+                float u;
 
                 a.q = *(u_long128 *)dir;
                 b.q = gcGlobalVar.cameraDir;
@@ -1254,13 +1264,20 @@ void nico_swordstart(void)
                 b.v.z += b.v.y;
                 VU0_NORMALIZE(&a, &a);
                 VU0_NORMALIZE(&b, &b);
-                t = iosGetCosf(iosGetATan2fExact(a.v.z, a.v.x) * 8.0f);
+                t = angleCos(a.v.z, a.v.x);
+                u = iosGetSinf(iosGetATan2fExact(-b.v.z, b.v.x));
                 t += 1.0f;
                 t *= 0.5f;
-                t = (t + (iosGetSinf(iosGetATan2fExact(-b.v.z, b.v.x)) + 1.0f) * 0.5f) * 0.5f;
-                origin[2] = t * 0.55f * D_0017B0EC + -0.55f;
+                u += 1.0f;
+                u *= 0.5f;
+                t += u;
+                t *= 0.5f;
+                t *= 0.55f;
+                t *= D_0017B0EC;
+                t += -0.55f;
+                origin[2] = t;
             }
-            VU_APPLY_MATRIX(pos, layout->matrix, origin);
+            applyMatrix(pos, layout->matrix, origin);
             iosApplyRotMatrix(dir, layout->matrix, dirLocal);
             if (D_0017B154 != 0) {
                 func_000C3198(obj, (u_long128 *)pos, (u_long128 *)dir);
@@ -1288,7 +1305,6 @@ void nico_swordstart(void)
         scrRun();
     }
 }
-#endif
 
 /* Written out in each function: a static helper isn't inlined at -O2. */
 #define STOP_SWORD_SE()            \
@@ -1398,17 +1414,6 @@ static void func_000C3CF8(void)
     gsRegEnd();
 }
 
-#ifdef NONMATCHING
-/* Parked: DispWithSwordBlur and DispWithTorchBlur (identical but for the blade
-   tip offset) compile to 616 of the original 629 words. The structure matches.
-   The 1.0f of quat[3] is shared with the alpha clamp compares (one), the 0.1f
-   of the angle with the loop's alpha ramp (k01), and the 0.5f grey goes
-   through a volatile asm so it is reloaded for every glColor4f like the
-   Original. Remaining: the Original keeps 0.1f, 1.0f and 0.8f in f27/f26/f22
-   copies (eight saved float registers, ours seven), copies the center and
-   quaternion pointers inside the loop, and rematerializes the plane/mid1
-   addresses after the d range test. See issue #55. */
-
 /* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
 #define VU_INVERSE_MATRIX(dst, src) \
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n" \
@@ -1473,19 +1478,6 @@ static void func_000C3CF8(void)
                          "sqc2 vf26, 0x20(%0)\n" \
                          "sqc2 vf27, 0x30(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(b) : "memory")
-/* libvu0's sceVu0ApplyMatrix, inlined: dst = m * v. */
-#define VU_APPLY_MATRIX(dst, m, v) \
-    __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n" \
-                         "lqc2 vf14, 0x0(%1)\n" \
-                         "lqc2 vf15, 0x10(%1)\n" \
-                         "lqc2 vf16, 0x20(%1)\n" \
-                         "lqc2 vf17, 0x30(%1)\n" \
-                         "vmulax.xyzw ACC, vf14, vf08x\n" \
-                         "vmadday.xyzw ACC, vf15, vf08y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf08z\n" \
-                         "vmaddw.xyzw vf10, vf17, vf08w\n" \
-                         "sqc2 vf10, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(m), "r"(v) : "memory")
 /* Inlined dot product of two vectors' xyz. */
 #define VU_INNER_PRODUCT(ret, a, b) \
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
@@ -1581,170 +1573,226 @@ extern void glColor4f(float r, float g, float b, float a);
 extern void glTexCoord2f(float s, float t);
 extern void glVertex3fv(float *v);
 
+static inline void inverseMatrix(void *dst, void *src)
+{
+    VU_INVERSE_MATRIX(dst, src);
+}
+
+static inline void mulMatrix(void *dst, void *a, void *b)
+{
+    VU_MUL_MATRIX(dst, a, b);
+}
+
+static inline float innerProduct(void *a, void *b)
+{
+    float r;
+
+    VU_INNER_PRODUCT(r, a, b);
+    return r;
+}
+
+static inline void outerProduct(void *dst, void *a, void *b)
+{
+    VU_OUTER_PRODUCT(dst, a, b);
+}
+
+static inline void interVector(void *dst, void *a, void *b, float t)
+{
+    VU_INTER_VECTOR(dst, a, b, t);
+}
+
+static inline void quatRotTrans(void *dst, void *q, void *v, void *t)
+{
+    VU_QUAT_ROT_TRANS(dst, q, v, t);
+}
+
+static inline void scaleVector(void *dst, void *src, float scale)
+{
+    VU_SCALE_XYZW(dst, src, scale);
+}
+
+static inline void subVector(void *dst, void *a, void *b)
+{
+    VU_SUB_XYZ(dst, a, b);
+}
+
+static inline void addVector(void *dst, void *a, void *b)
+{
+    VU_ADD_XYZ(dst, a, b);
+}
+
+static inline void normalize(void *dst, void *src)
+{
+    VU0_NORMALIZE(dst, src);
+}
+
+static inline float minFloat(float a, float b)
+{
+    return a <= b ? a : b;
+}
+
+/* Texture coordinates of a point in the frame copy func_000C3CF8 made. */
+static inline void calcBlurUv(float *uv, float *pos)
+{
+    iosgluGetViewCoordPosition(uv, pos);
+    uv[0] = (uv[0] + 256.0f) * 256.0f / getDrawScreenWidth();
+    uv[1] = (uv[1] + 224.0f) * 256.0f / getDrawScreenHeight();
+}
+
+static inline void blurVertex(float *uv, float *pos, float alpha)
+{
+    glColor4f(0.5f, 0.5f, 0.5f, alpha);
+    glTexCoord2f(uv[0], uv[1]);
+    glVertex3fv(pos);
+}
+
 /* Draws the blur trail of a weapon swing: a fan of quads swept from the
    blade's previous to its current position, textured with the frame buffer. */
-/* The Original reloads the 0.5f grey for every glColor4f. */
-#define BLUR_GREY4(alpha)                                                                 \
-    {                                                                                     \
-        float h_ = 0.5f;                                                                  \
-        __asm__ __volatile__("" : "+f"(h_));                                              \
-        glColor4f(h_, h_, h_, alpha);                                                     \
-    }
+static inline void dispWeaponBlur(GameObj *holder, GameObj *weapon, float tipOffset)
+{
+    sceVu0FMATRIX m;
+    sceVu0FVECTOR p0;
+    sceVu0FVECTOR p1;
+    sceVu0FVECTOR p2;
+    sceVu0FVECTOR p3;
+    sceVu0FVECTOR base;
+    sceVu0FVECTOR tip;
+    sceVu0FVECTOR axis;
+    sceVu0FVECTOR d0;
+    sceVu0FVECTOR d1;
+    sceVu0FVECTOR mid0;
+    sceVu0FVECTOR mid1;
+    sceVu0FVECTOR plane;
+    sceVu0FVECTOR tmp;
+    sceVu0FVECTOR center;
+    sceVu0FVECTOR quat;
+    sceVu0FVECTOR rot;
+    sceVu0FVECTOR prev0;
+    sceVu0FVECTOR prev1;
+    float uv0[4];
+    float uv1[4];
+    sceVu0FVECTOR rel0;
+    sceVu0FVECTOR rel1;
+    sceVu0FVECTOR cur0;
+    sceVu0FVECTOR cur1;
+    WeaponLayout *h;
+    WeaponLayout *w;
+    float angle;
+    float d;
+    int i;
 
-#define DISP_WEAPON_BLUR(holder, weapon, tipOffset)                                         \
-    {                                                                                     \
-        sceVu0FMATRIX m;                                                                  \
-        sceVu0FVECTOR p0;                                                                 \
-        sceVu0FVECTOR p1;                                                                 \
-        sceVu0FVECTOR p2;                                                                 \
-        sceVu0FVECTOR p3;                                                                 \
-        sceVu0FVECTOR base;                                                               \
-        sceVu0FVECTOR tip;                                                                \
-        sceVu0FVECTOR axis;                                                               \
-        sceVu0FVECTOR d0;                                                                 \
-        sceVu0FVECTOR d1;                                                                 \
-        sceVu0FVECTOR mid0;                                                               \
-        sceVu0FVECTOR mid1;                                                               \
-        sceVu0FVECTOR plane;                                                              \
-        sceVu0FVECTOR tmp;                                                                \
-        sceVu0FVECTOR center;                                                             \
-        sceVu0FVECTOR quat;                                                               \
-        sceVu0FVECTOR rot;                                                                \
-        sceVu0FVECTOR prev0;                                                              \
-        sceVu0FVECTOR prev1;                                                              \
-        float uv0[4];                                                                     \
-        float uv1[4];                                                                     \
-        sceVu0FVECTOR rel0;                                                               \
-        sceVu0FVECTOR rel1;                                                               \
-        sceVu0FVECTOR cur0;                                                               \
-        sceVu0FVECTOR cur1;                                                               \
-        WeaponLayout *h;                                                                  \
-        WeaponLayout *w;                                                                  \
-        float angle;                                                                      \
-        float d;                                                                          \
-        float k01;                                                                        \
-        float one;                                                                        \
-        int i;                                                                            \
-                                                                                          \
-        DispLayoutObjModel();                                                             \
-        h = GetLayoutClass(holder);                                                       \
-        w = GetLayoutClass(weapon);                                                       \
-        if (GetResetCameraFlagForDisplay() == 0) {                                        \
-            float z0 = 0.05f;                                                             \
-            float z1 = (tipOffset);                                                       \
-                                                                                          \
-            glEnable(0);                                                                  \
-            glEnable(0x14);                                                               \
-            glDisable(2);                                                                 \
-            glEnable(3);                                                                  \
-            glDisable(8);                                                                 \
-            glLoadMatrixf(UnitMatrix);                                                    \
-            VU_INVERSE_MATRIX(m, h->matrix);                                              \
-            VU_MUL_MATRIX(m, w->worldMatrix, m);                                          \
-            iosScaleMatrixV(m, m, h->scale);                                              \
-            iosDlPushLayer(0x17);                                                         \
-            base[0] = 0.0f;                                                               \
-            base[1] = 0.0f;                                                               \
-            base[2] = z0;                                                                 \
-            base[3] = 1.0f;                                                               \
-            tip[0] = 0.0f;                                                                \
-            tip[1] = 0.0f;                                                                \
-            tip[2] = z1;                                                                  \
-            tip[3] = 1.0f;                                                                \
-            func_000C3CF8();                                                              \
-            glZOffset(1.05f);                                                             \
-            VU_APPLY_MATRIX(p2, h->blurMatrix, base);                                     \
-            VU_APPLY_MATRIX(p3, h->blurMatrix, tip);                                      \
-            VU_APPLY_MATRIX(p0, m, base);                                                 \
-            VU_APPLY_MATRIX(p1, m, tip);                                                  \
-            VU_SUB_XYZ(d0, p3, p2);                                                       \
-            VU0_NORMALIZE(d0, d0);                                                        \
-            VU_SUB_XYZ(d1, p1, p0);                                                       \
-            VU0_NORMALIZE(d1, d1);                                                        \
-            VU_INNER_PRODUCT(d, d0, d1);                                                  \
-            angle = iosGetACosfExact(d);                                                  \
-            VU_OUTER_PRODUCT(axis, d0, d1);                                               \
-            VU_INTER_VECTOR(mid0, p0, p2, 0.5f);                                          \
-            VU_INTER_VECTOR(mid1, p1, p3, 0.5f);                                          \
-            VU_SUB_XYZ(plane, p2, p0);                                                    \
-            VU0_NORMALIZE(plane, plane);                                                  \
-            CompletePlaneD(plane, mid0);                                                  \
-            VU_SUB_XYZ(tmp, p3, p1);                                                      \
-            VU0_NORMALIZE(tmp, tmp);                                                      \
-            VU_OUTER_PRODUCT(tmp, tmp, axis);                                             \
-            VU_INNER_PRODUCT(d, plane, tmp);                                              \
-            if (d < 0.0f ? d < -0.001f : d > 0.001f) {                                    \
-                VU_SCALE_XYZW(tmp, tmp, -GetPointDistanceFromPlane(plane, mid1) / d);     \
-                VU_ADD_XYZ(center, mid1, tmp);                                            \
-                memset(quat, 0, sizeof(quat));                                            \
-                one = 1.0f;                                                               \
-                quat[3] = one;                                                            \
-                k01 = 0.1f;                                                               \
-                SetQuaternionByAxisRotateV(rot, -(int)(angle * k01 * 32768.0f / 3.1415926f), \
-                                           axis);                                         \
-                VU_SUB_XYZ(rel0, p2, center);                                             \
-                VU_SUB_XYZ(rel1, p3, center);                                             \
-                iosgluGetViewCoordPosition(uv0, p2);                                      \
-                uv0[0] = (uv0[0] + 256.0f) * 256.0f / getDrawScreenWidth();               \
-                uv0[1] = (uv0[1] + 224.0f) * 256.0f / getDrawScreenHeight();              \
-                iosgluGetViewCoordPosition(uv1, p3);                                      \
-                uv1[0] = (uv1[0] + 256.0f) * 256.0f / getDrawScreenWidth();               \
-                uv1[1] = (uv1[1] + 224.0f) * 256.0f / getDrawScreenHeight();              \
-                for (i = 0; i < 10; i++) {                                                \
-                    VU_QUAT_ROT_TRANS(cur0, quat, rel0, center);                          \
-                    VU_QUAT_ROT_TRANS(cur1, quat, rel1, center);                          \
-                    VU_QUAT_MUL(quat, rot, quat);                                         \
-                    if (i > 0) {                                                          \
-                        float a0 = (9 - i) * k01 * 1.6f;                                  \
-                        float a1 = (10 - i) * k01 * 1.6f;                                 \
-                                                                                          \
-                        if (!(a0 <= one)) {                                               \
-                            a0 = 1.0f;                                                    \
-                        }                                                                 \
-                        a0 *= 0.8f;                                                       \
-                        if (!(a1 <= one)) {                                               \
-                            a1 = 1.0f;                                                    \
-                        }                                                                 \
-                        a1 *= 0.8f;                                                       \
-                        glBegin(5);                                                       \
-                        BLUR_GREY4(a0 * 0.3f);                                            \
-                        glTexCoord2f(uv1[0], uv1[1]);                                     \
-                        glVertex3fv(cur1);                                                \
-                        BLUR_GREY4(a0);                                                   \
-                        glTexCoord2f(uv0[0], uv0[1]);                                     \
-                        glVertex3fv(cur0);                                                \
-                        BLUR_GREY4(a1 * 0.3f);                                            \
-                        glTexCoord2f(uv1[0], uv1[1]);                                     \
-                        glVertex3fv(prev1);                                               \
-                        BLUR_GREY4(a1);                                                   \
-                        glTexCoord2f(uv0[0], uv0[1]);                                     \
-                        glVertex3fv(prev0);                                               \
-                        glEnd();                                                          \
-                    }                                                                     \
-                    *(u_long128 *)prev0 = *(u_long128 *)cur0;                             \
-                    *(u_long128 *)prev1 = *(u_long128 *)cur1;                             \
-                }                                                                         \
-            }                                                                             \
-            glZOffset(1.0f);                                                              \
-            glDisable(0);                                                                 \
-            glDisable(0x14);                                                              \
-            glEnable(2);                                                                  \
-            glEnable(3);                                                                  \
-            glDisable(8);                                                                 \
-            iosDlPopLayer();                                                              \
-        }                                                                                 \
+    DispLayoutObjModel();
+    h = GetLayoutClass(holder);
+    w = GetLayoutClass(weapon);
+    if (GetResetCameraFlagForDisplay() == 0) {
+        float z0 = 0.05f;
+        float z1 = tipOffset;
+
+        glEnable(0);
+        glEnable(0x14);
+        glDisable(2);
+        glEnable(3);
+        glDisable(8);
+        glLoadMatrixf(UnitMatrix);
+        inverseMatrix(m, h->matrix);
+        mulMatrix(m, w->worldMatrix, m);
+        iosScaleMatrixV(m, m, h->scale);
+        iosDlPushLayer(0x17);
+        base[0] = 0.0f;
+        base[1] = 0.0f;
+        base[2] = z0;
+        base[3] = 1.0f;
+        __asm__("" : "+m"(base)); /* keeps the two groups of stores apart */
+        tip[0] = 0.0f;
+        tip[1] = 0.0f;
+        tip[2] = z1;
+        tip[3] = 1.0f;
+        func_000C3CF8();
+        glZOffset(1.05f);
+        applyMatrix(p2, h->blurMatrix, base);
+        applyMatrix(p3, h->blurMatrix, tip);
+        applyMatrix(p0, m, base);
+        applyMatrix(p1, m, tip);
+        subVector(d0, p3, p2);
+        normalize(d0, d0);
+        subVector(d1, p1, p0);
+        normalize(d1, d1);
+        angle = iosGetACosfExact(innerProduct(d0, d1));
+        outerProduct(axis, d0, d1);
+        interVector(mid0, p0, p2, 0.5f);
+        interVector(mid1, p1, p3, 0.5f);
+        subVector(plane, p2, p0);
+        normalize(plane, plane);
+        CompletePlaneD(plane, mid0);
+        subVector(tmp, p3, p1);
+        normalize(tmp, tmp);
+        outerProduct(tmp, tmp, axis);
+        d = innerProduct(plane, tmp);
+        if (d < 0.0f ? d < -0.001f : d > 0.001f) {
+            scaleVector(tmp, tmp, -GetPointDistanceFromPlane(plane, mid1) / d);
+            addVector(center, mid1, tmp);
+            memset(quat, 0, sizeof(quat));
+            quat[3] = 1.0f;
+            SetQuaternionByAxisRotateV(rot, -(int)(angle * 0.1f * 32768.0f / 3.1415926f), axis);
+            subVector(rel0, p2, center);
+            subVector(rel1, p3, center);
+            calcBlurUv(uv0, p2);
+            calcBlurUv(uv1, p3);
+            for (i = 0; i < 10; i++) {
+                /* The pointer, the asm and the loop note give the rotations the Original's separate
+                   address registers. */
+                void *q = quat;
+
+                quatRotTrans(cur0, q, rel0, center);
+                __asm__("" : : "r"(q));
+                do {
+                    quatRotTrans(cur1, quat, rel1, center);
+                } while (0);
+                quatMul(quat, rot, quat);
+                if (i > 0) {
+                    float t0 = 9 - i;
+                    float t1 = 10 - i;
+                    float a0;
+                    float a1;
+
+                    t0 *= 0.1f;
+                    t1 *= 0.1f;
+                    t0 *= 1.6f;
+                    t1 *= 1.6f;
+                    t0 = minFloat(t0, 1.0f);
+                    t1 = minFloat(t1, 1.0f);
+                    a0 = t0 * 0.8f;
+                    a1 = t1 * 0.8f;
+                    glBegin(5);
+                    blurVertex(uv1, cur1, a0 * 0.3f);
+                    blurVertex(uv0, cur0, a0);
+                    blurVertex(uv1, prev1, a1 * 0.3f);
+                    blurVertex(uv0, prev0, a1);
+                    glEnd();
+                }
+                *(u_long128 *)prev0 = *(u_long128 *)cur0;
+                *(u_long128 *)prev1 = *(u_long128 *)cur1;
+            }
+        }
+        glZOffset(1.0f);
+        glDisable(0);
+        glDisable(0x14);
+        glEnable(2);
+        glEnable(3);
+        glDisable(8);
+        iosDlPopLayer();
     }
+}
 
 void DispWithSwordBlur(GameObj *weapon, GameObj *holder)
 {
-    DISP_WEAPON_BLUR(holder, weapon, -0.55f);
+    dispWeaponBlur(holder, weapon, -0.55f);
 }
 
 void DispWithTorchBlur(GameObj *weapon, GameObj *holder)
 {
-    DISP_WEAPON_BLUR(holder, weapon, -0.8f);
+    dispWeaponBlur(holder, weapon, -0.8f);
 }
-#endif
 
 int CheckSwordIndicateAimPoint(GameObj *obj)
 {
