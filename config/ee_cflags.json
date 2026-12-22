@@ -177,6 +177,7 @@
   "src/xff/MANAGER/func_00056F60.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000586C0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000599B8.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_0005D0B0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00070B20.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000743D0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000746A0.c": ["-fno-strict-aliasing"],
