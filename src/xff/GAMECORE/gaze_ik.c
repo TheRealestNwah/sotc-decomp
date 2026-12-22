@@ -1,116 +1,24 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef union {
-    s128 q;
-    float f[4];
-} Vec4;
-typedef struct {
-    Vec4 r[4];
-} Mat;
-typedef float V4[4] __attribute__((aligned(16)));
-#define Q(x) (*(s128 *)(x))
+#include "gamecore/gaze_ik.h"
 
-typedef struct {
-    char pad0[0x10];
-    Vec4 pos;
-    Vec4 q;
-    char pad30[8];
-    int parent;
-    int pad3C;
-} Node;
+/* Gaze IK (and the buries IK work setup): turns a creature's head towards a target. */
 
-typedef struct {
-    char pad0[0x30];
-    int parent;
-    char pad34[0xC];
-} OptNode;
-
-typedef struct {
-    int pad0[2];
-    Node *nodes;
-    int padC[6];
-    OptNode *opts;
-} Skel;
-
-typedef struct {
-    int obj;
-    int arg4;
-    int arg8;
-    int argC;
-    Skel *sk;
-    int idx;
-    unsigned int *h;
-    char pad1C[0xB4 - 0x1C];
-    int argB4;
-    int argB8;
-} GazeIK;
-
-typedef struct {
-    Vec4 pos;
-    Vec4 q10;
-    Vec4 q20;
-    int enable;
-    float s34;
-    float s38;
-    float s3C;
-    float yawLimit;
-    char pad44[0xC];
-    Vec4 dir50;
-    int mode;
-    int prevAll;
-    int active;
-    int moving;
-    float f70;
-    float f74;
-    char pad78[8];
-    Vec4 q80;
-    float timer;
-    int f94;
-    float f98;
-    char pad9C[4];
-    Vec4 qA0;
-    int fB0;
-    char padB4[8];
-    float *info;
-} GazeWork;
-
-extern int DldSysUndefSymbol;
-extern Vec4 IdentityQuaternion;
-extern Vec4 ZUnitVector;
-extern float chkTime2Int;
-extern char gcGlobalVar[];
-
-#define GC_DT (*(float *)(gcGlobalVar + 0x190))
-#define D2R 0.0174532924f
-
-extern char *GetCharacterClass(int);
-extern char *GetLayoutClass(int);
-extern void GetMotionMatrix(int, int, int, int, int, int);
-extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
-extern void ExchangeLWQuaternion(void *, void *);
-extern void GetCharacterClassOptionNodeLocalQuaternionPos(void *, void *, void *, int, int);
-extern void GetQuaternionByAxisDirZYExact(void *, void *, void *);
-extern float GetTurnYAngleFromGlobalDir(void *, void *);
-extern void DivQuaternion(void *, void *, void *);
-extern void adjustQuaternionYXZForLimit2(void *, void *, float, float, float, float);
-extern float getRatioFromInterp(float, float);
-extern float iosGetCosf(float);
-extern float iosGetACosfExact(float);
-extern float adjustAnglePI(float);
-extern void SetQuaternionByAxisRotateVExact(void *, void *, float);
-extern void calcMoveQuaternion(void *, void *, void *, float);
-extern void GetAdjustQuaternion(void *, void *, float);
-extern void GetLimitationQuaternion(void *, void *, float);
-extern void getTurnAndPitchFromDir(void *, float *, float *);
-extern int func_00125C38(void *, void *, int, GazeIK *);
-extern void func_00125EA8(char *, GazeIK *, int, float, float);
+#define RAD 57.29578f
 
 static inline char *dldResolve(unsigned int *h)
 {
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char
-               **)(t + 8) + 0xC) : 0;
+    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) +
+            ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
+}
+
+static inline char *dldB(unsigned int *h)
+{
+    int off = *h & 0x3FFFF;
+    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
+    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) +
+            ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
 static inline void quatYAxis(void *out, void *q)
@@ -338,46 +246,28 @@ static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
 
 #define SLERPL2(out, a, b, t, tmp) do { void *o_ = (out); float t_ = (t); union { float f; int i; } d_; \
     Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a, tmp, t_); } while (0)
+
 static inline void normXYZ1(void *out)
-
 {
-
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-
                          "vmul.xyz vf7, vf5, vf5\n"
-
                          "vmulax.w ACC, vf0, vf7x\n"
-
                          "vmadday.w ACC, vf0, vf7y\n"
-
                          "vmaddz.w vf7, vf0, vf7z\n"
-
                          "vrsqrt Q, vf0w, vf7w\n"
-
                          "vwaitq\n"
-
                          "vmulq.xyz vf5, vf5, Q\n"
-
                          "sqc2 vf5, 0x0(%0)\n"
-
                          : : "r"(out) : "memory");
-
 }
 
 static inline void vecScale1(void *dst, float s)
-
 {
-
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-
                          "qmtc2.ni %1, vf6\n"
-
                          "vmulx.xyz vf5, vf5, vf6x\n"
-
                          "sqc2 vf5, 0x0(%0)\n"
-
                          : : "r"(dst), "r"(s) : "memory");
-
 }
 
 static inline void setIdentity(void *v)
@@ -506,6 +396,7 @@ static inline float dot4(void *a, void *b)
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
     return r;
 }
+
 static inline void scale4(void *v, float m)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -514,6 +405,7 @@ static inline void scale4(void *v, float m)
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "memory");
 }
+
 static inline void slerpNorm(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
 {
     float d;
@@ -524,6 +416,7 @@ static inline void slerpNorm(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
     lerp4(out, a, b, t);
     normalize4(out);
 }
+
 static inline void lerpNorm(void *out, void *a, void *b, float t)
 {
     __asm__ __volatile__("mfc1 $8, %3\n"
@@ -545,6 +438,105 @@ static inline void lerpNorm(void *out, void *a, void *b, float t)
                          "sqc2 vf15, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t), "r"(a), "r"(b) : "$8", "memory");
 }
+
+/* Places the node array after the header and clears each node. */
+void initBuriesIKWork(void *obj, void *param, BuriesIKWork *w)
+{
+    int i = 0;
+
+    w->nodes = (int)(w + 2);
+    w->n = GetCharacterClassInitParamNbOptionNodes(param);
+    for (; i < w->n; i++) {
+        ((BuriesIKNode *)w->nodes)[i].a = 0;
+        ((BuriesIKNode *)w->nodes)[i].b = 0;
+        ((BuriesIKNode *)w->nodes)[i].c = 0;
+    }
+}
+
+/* Position and rotation of the parent of the head's `id`th ancestor; 0 if the chain ends first. */
+static int func_00125C38(float *out, float *out2, int id, char *w)
+{
+    float tmp[4] __attribute__((aligned(16)));
+    int chr = *(int *)w;
+    int s1 = func_00127A48(id, w);
+    float *o = out;
+
+    if (s1 == -1) {
+        s1 = id - 1;
+        if (func_00127A48(s1, w) < 0 || s1 < 0)
+            return 0;
+        *(s128 *)o = *(s128 *)(GetCharacterClass(chr) + 0x480);
+        *(s128 *)out2 = **(s128 **)(GetLayoutClass(chr) + 0x134);
+        return 1;
+    }
+    if (*(int *)(GetCharacterClass(chr) + 0x378) == s1) {
+        quatMul(o, GetCharacterClass(chr) + 0x480, (char *)&((char (*)[64])*(char **)(*(char **)(w + 0x10) +
+                8))[s1][0x20]);
+        normalize4(o);
+        func_00127AC8(out2, *(void **)(GetLayoutClass(chr) + 0x134), out, s1, w);
+        return 1;
+    }
+    if (s1 < 0 || (s1 > 0 && (s1 & 0x10000)))
+        return 0;
+    {
+        register int o4 __asm__("$3") = s1 << 4;
+        register char *a __asm__("$2") = (char *)(o4 + *(int *)(w + 4));
+        register char *b __asm__("$4");
+        __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
+                             "vsubw.x vf5, vf0, vf0w\n"
+                             "vmulx.xyz vf11, vf11, vf5x\n"
+                             "sqc2 vf11, 0x0(%0)\n"
+                             : : "r"(tmp), "r"(a) : "memory");
+        b = *(char **)(w + 0xC);
+        {
+            register char *bb __asm__("$3") = (char *)(o4 + (int)b);
+            b = bb;
+        }
+        quatMul(o, b, tmp);
+        {
+            register int o6 __asm__("$5") = s1 << 6;
+            b = *(char **)(w + 0x10);
+            {
+                register char *cc __asm__("$2") = (char *)(o6 + *(int *)(b + 8));
+                quatMul(o, o, cc + 0x20);
+            }
+            normalize4(o);
+            b = *(char **)(w + 8);
+            *(s128 *)out2 = *(s128 *)((o6 += (int)b) + 0x30);
+        }
+    }
+    return 1;
+}
+
+/* Plays the gaze addition animation for a yaw and pitch, scaled by the layout's limits. */
+static void func_00125EA8(char *chr, char *arg, int flag, float x, float y)
+{
+    char *w = *(char **)(chr + 0x110C);
+    unsigned int *ch = (unsigned int *)dldResolve(*(unsigned int **)(arg + 0x18));
+    float *info = (float *)dldB(ch);
+    *(float *)(w + 0xB4) = x;
+    *(float *)(w + 0xB8) = y;
+    if (0.0f <= x) {
+        x = x * RAD / info[4];
+        if (1.0f < x) x = 1.0f;
+    } else {
+        x = x * RAD / info[3];
+        if (x < -1.0f) x = -1.0f;
+    }
+    if (0.0f <= y) {
+        y = y * RAD / info[1];
+        if (1.0f < y) y = 1.0f;
+    } else {
+        y = y * RAD / info[2];
+        if (y < -1.0f) y = -1.0f;
+    }
+    if (!flag) {
+        x = -x;
+        y = -y;
+    }
+    SetCharacterClassGazeAdditionChannelInfo(chr, ch, x, y);
+}
+
 /* Turns a creature's head towards its gaze target: walks the node chain to the head's parent, builds the target
  * rotation for the current mode, limits it to the layout's angles and blends the head towards it, or back to the
  * animation when there is no target. The extra asm operands and empty asm only fix gcc's register and instruction
@@ -651,7 +643,7 @@ void nico_gazeHeadIK4(GazeIK *w)
     q590 = (Vec4 *)(chr + 0x590);
     quatYAxis(up, q590);
     cur = q50;
-    if (!func_00125C38(q50, pos, *(int *)(ch + 4), w))
+    if (!func_00125C38(q50, pos, *(int *)(ch + 4), (char *)w))
         return;
     for (n = *(int *)(ch + 4) - 1; n >= 0; n--) {
         int node = parentN(n, w);
@@ -872,7 +864,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         normalize4(&g->q80);
         quatZAxis(&u.v.b, &g->q80);
         getTurnAndPitchFromDir(&u.v.b, &turn, &pitch);
-        func_00125EA8(chr, w, upright, turn, pitch);
+        func_00125EA8(chr, (char *)w, upright, turn, pitch);
         g->active = 1;
     } else {
         setIdentity(&g->q20);
@@ -931,8 +923,94 @@ void nico_gazeHeadIK4(GazeIK *w)
     set:
         quatZAxis(&u.v.c, &g->q80);
         getTurnAndPitchFromDir(&u.v.c, &turn2, &pitch2);
-        func_00125EA8(chr, w, upright, turn2, pitch2);
+        func_00125EA8(chr, (char *)w, upright, turn2, pitch2);
         g->active = 0;
     }
     g->prevAll = allOk;
+}
+
+/* Sets the limit ratios; a change restarts the blend. */
+void setRatioGazeIKWork(char *p, float x, float y, float z)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        if (w->s34 != x || w->s38 != y || w->s3C != z) {
+            w->f70 = 1.0f;
+        }
+        w->s34 = x;
+        w->s38 = y;
+        w->s3C = z;
+    }
+}
+
+/* Sets the yaw limit. */
+void setGoingAngleGazeIKWork(char *p, float a)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->yawLimit = a;
+    }
+}
+
+/* Sets the gaze direction. */
+void setGazeDirGazeIKWork(char *p, s128 *v)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->dir50.q = *v;
+    }
+}
+
+/* Overrides the layout's gaze parameters. */
+void setSubParamGazeIKWork(char *p, float *info)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->info = info;
+    }
+}
+
+/* Sets the gaze mode. */
+void setGazeModeGazeIKWork(char *p, int a)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->mode = a;
+    }
+}
+
+/* Turns the root rotation override on or off. */
+void setExecRootQuatGazeIKWork(char *p, int a)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->fB0 = a;
+    }
+}
+
+/* Turns the gaze on or off. */
+void setExecGazeIKWork(char *p, int a)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w != 0) {
+        w->enable = a;
+    }
+}
+
+/* Sets the gaze target position. */
+void updateGazeIKWork(char *p, s128 *target)
+{
+    GazeWork *w = *(GazeWork **)(p + 0x110C);
+
+    if (w) {
+        w->pos.q = *target;
+        w->pos.f[3] = 1.0f;
+    }
 }
