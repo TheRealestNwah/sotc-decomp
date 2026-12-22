@@ -1,4 +1,6 @@
-#ifdef NONMATCHING /* 8 diffs (was 41): no volatile; pr.state is read back through an int *pp, v[8] = 1 is stored early and pr.flag = 0 last, with an empty asm volatile (no clobber). func_00053F80 is a same-file static in the Original. */
+/* Predicts what changing chr's motion to state would do. The pins, the asm that keeps one and s live and
+   the volatile reread of pr.state reproduce the Original's store order, and
+   the argument locals interleave the call's arguments with the stores. */
 typedef struct {
     int v[16];
 } MotBlk;
@@ -19,33 +21,42 @@ typedef struct {
 extern CharClass *GetCharacterClass(int);
 extern int func_00053F80(MotResult *, CharClass *, MotPredict *, int);
 extern void func_00054F18(MotResult *, CharClass *, MotPredict *, int);
+
 void PredictMotionChangeState(MotResult *res, int chr, int state)
 {
-    CharClass *cls;
+    CharClass *cls = GetCharacterClass(chr);
     MotPredict pr;
     int r;
     int key;
+    register int one asm("$2") = 1;
+    register int s asm("$8");
 
-    cls = GetCharacterClass(chr);
+    __asm__ volatile("" : "+r"(one));
     pr.blk = cls->blk;
-    pr.state = state;
-     
-     pr.blk.v[8] = 1; 
-     __asm__ volatile("");
-    key = pr.blk.v[0];
-     
     {
-        int *pp = &pr.state;
-         res->state = pp[0]; res->a = 0; res->b = 0; 
+        MotResult *a0;
+        CharClass *a1;
+        MotPredict *a2;
+        int a3;
+
+        a0 = res;
+        pr.state = state;
+        a1 = cls;
+        key = pr.blk.v[0];
+        a2 = &pr;
+        s = *(volatile int *)&pr.state;
+        pr.blk.v[8] = one;
+        a3 = key;
+        res->b = 0;
+        res->state = s;
+        res->a = 0;
+        __asm__("" : : "r"(one), "r"(s));
+        pr.flag = 0;
+        r = func_00053F80(a0, a1, a2, a3);
     }
-     pr.flag = 0; 
-    r = func_00053F80(res, cls, &pr, key);
-    if (r < 0) {
+    if (r < 0)
         return;
-    }
-    if (r != 0) {
+    if (r != 0)
         return;
-    }
     func_00054F18(res, cls, &pr, key);
 }
-#endif

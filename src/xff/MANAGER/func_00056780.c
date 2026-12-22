@@ -1,5 +1,6 @@
-#ifdef NONMATCHING
-/* 6 diffs (was 17), full length (190 words), with -fno-strict-aliasing. Advances a character's motion frame (calcFrame), then requests the pending motion (request) through func_00053F80 / func_00054F18 and copies the work block back. Pins: the loop counter to $s4, the pending pair's a/b to $a0/$v1, and the loop's p->a load to $t0. p = list goes in the for initializer after i = 0, and the pair's b is stored before the request's f0. Remaining: the Original tests 0 < n for loop entry with i = 0 in the delay slot, where the pinned counter makes gcc test i < n, and the pair's a is stored before f0 instead of last. */
+/* Advances a character's motion frame (calcFrame), then requests the pending motion (request) through
+   func_00053F80 / func_00054F18 and copies the work block back. The register pins, the asm that orders
+   the f0 store before the pair's a, and the separate entry test reproduce the Original's schedule. */
 typedef struct {
     char pad0[0x3C];
     float f3C;
@@ -92,22 +93,42 @@ static inline void request(MotReq *req, Cls *c, MotWork *w)
     {
         register int a asm("$4") = c->pC44.a;
         register int b asm("$3") = c->pC44.b;
+        int f = n ? a : 0;
+
+        __asm__("" : "+r"(a) : "r"(f));
+        req->f0 = f;
         list[0].b = b;
-        req->f0 = n ? a : 0;
         list[0].a = a;
     }
     req->f8 = 0;
     cur = w->mot;
     hit = 0;
-    if (n != 0)
-    for (p = list, i = 0; i < n; i++, p++) {
-        int r;
-        {register int a asm("$8") = p->a; int b = p->b; req->f0 = a; req->f4 = b;}
-        r = func_00053F80(req, c, w, cur);
-        if (r < 0)
-            return;
-        if (r)
-            hit = 1;
+    if (n != 0) {
+        int z = 0;
+        int go = z < n;
+
+        i = 0;
+        if (go) {
+            p = list;
+            do {
+                int r;
+
+                {
+                    register int a asm("$8") = p->a;
+                    int b = p->b;
+
+                    req->f0 = a;
+                    req->f4 = b;
+                }
+                p++;
+                r = func_00053F80(req, c, w, cur);
+                if (r < 0)
+                    return;
+                if (r)
+                    hit = 1;
+                i++;
+            } while (i < n);
+        }
     }
     if (!hit)
         func_00054F18(req, c, w, cur);
@@ -132,4 +153,3 @@ static void func_00056780(MotReq *req, int id, float dt)
     *ws = w;
     c->bC40 = 0;
 }
-#endif
