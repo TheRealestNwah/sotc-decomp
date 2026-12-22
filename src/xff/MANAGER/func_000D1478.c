@@ -1,13 +1,9 @@
-/* Parked: 20 diffs, same size (956 words).
- * Remaining: register allocation in two places.
- * - Int dialog (0xB48-0xB5C): with the name pinned to a0, the Original stores
- *   d->val before d->name, then reloads SC into v1; here v1/v0 are swapped
- *   and d->val is stored after the SC reload.
- * - Float path changed() calls (0xD6C-0xDBC): v0/v1 swapped, and in the
- *   fp && f2C branch the Original loads SC into v1, keeping a2 live, where
- *   here SC is reloaded into a2.
+/* Parameter menu update: cursor and scroll handling, then the int and float item editors.
+ * - NumDlg.val is a pointer: the int dialog loads the item name before storing val, which only
+ *   holds if the two can alias.
+ * - The float path's third changed() call passes two arguments, and the merged tail of its first
+ *   two calls keeps the function pointer in $v1.
  */
-#ifdef NONMATCHING
 typedef struct { int rows; int cur; int top; } Scroll;
 typedef union { int i; char c[4]; } SU3;
 typedef struct { SU3 rows, cur, top; } ScrollU;
@@ -71,7 +67,7 @@ typedef struct {
     char *name;
     float x;
     float y;
-    int val;
+    char *val;
     float *min;
     float *max;
     int type;
@@ -108,7 +104,7 @@ static inline void setCursor(Ctx *c, Ctx *d)
     windowSetCursorPosOnWindow(((Win *)c->winv)->idu.i, c);
 }
 
-void func_000D1478(int a0, Win *w)
+static void func_000D1478(int a0, Win *w)
 {
     Ctx c;
     List *list;
@@ -271,11 +267,8 @@ void func_000D1478(int a0, Win *w)
                 items[SC->cur].changed(WN, items, SC);
         } else if (fp || s6) {
             NumDlg *d = iosMallocAlign(rootPtn, 0x30, 0x10);
-            float *min;
-            {register char *nm asm("$4") = items[SC->cur].name; d->name = nm;}
-            min = &items[SC->cur].min;
-            d->val = (int)p;
-            d->min = min;
+            {char *nm = items[SC->cur].name; d->val = (char *)p; d->name = nm;}
+            d->min = &items[SC->cur].min;
             d->max = &items[SC->cur].max;
             d->x = ms->x + (float)(getDrawScreenWidth() >> 1);
             d->y = ms->y + (float)(getDrawScreenHeight() >> 1);
@@ -303,23 +296,27 @@ void func_000D1478(int a0, Win *w)
             *p -= step;
             if (*p < items[SC->cur].min)
                 *p = items[SC->cur].max;
-            if (items[SC->cur].changed != 0)
-                items[SC->cur].changed(WN, items, SC);
+            { register void (*f)(Win *, Item *, Scroll *) asm("$3");
+            f = items[SC->cur].changed;
+            if (f != 0)
+                f(WN, items, SC); }
         } else if ((padManagerData.trig & 0x2000) || (s6 && items[SC->cur].f2C)) {
             *p += step;
             if (items[SC->cur].max < *p)
                 *p = items[SC->cur].min;
-            if (items[SC->cur].changed != 0)
-                items[SC->cur].changed(WN, items, SC);
+            { register void (*f)(Win *, Item *, Scroll *) asm("$3");
+            f = items[SC->cur].changed;
+            if (f != 0)
+                f(WN, items, SC); }
         } else if (fp && items[SC->cur].f2C) {
             if (items[SC->cur].changed != 0)
-                items[SC->cur].changed(WN, items, SC);
+                ((void (*)())items[SC->cur].changed)(WN, items);
         } else if (fp || s6) {
             NumDlg *d = iosMallocAlign(rootPtn, 0x30, 0x10);
             d->name = items[SC->cur].name;
             d->x = ms->x + (float)(getDrawScreenWidth() >> 1);
             d->y = ms->y + (float)(getDrawScreenHeight() >> 1);
-            d->val = (int)p;
+            d->val = (char *)p;
             d->min = &items[SC->cur].min;
             d->max = &items[SC->cur].max;
             d->type = 2;
@@ -332,6 +329,3 @@ void func_000D1478(int a0, Win *w)
         }
     }
 }
-#else
-static void func_000D1478();
-#endif
