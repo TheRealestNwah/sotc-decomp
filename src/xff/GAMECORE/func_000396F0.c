@@ -1,11 +1,3 @@
-/* Parked: 41 diffs with -fno-strict-aliasing, same length and structure. The first real difference is the address of
- * step: the Original sets it right after the frame count is converted, before the rate, 30.0f and gcGlobalVar are
- * loaded, here it is set just before the scale. The scratch registers ($v0/$v1/$a1/$t0) rotate from there to the end,
- * and the x and z sums of want have $f0 and $f1 swapped. The empty do/while(0) and asm statements are scheduling
- * boundaries. Tried: all clobber subsets of the vector helpers, all orders of the statements around the frame count and
- * of the want sums, an asm that makes the rate load depend on step (right order, but chr takes another register).
- * Permuter: 30 minutes, it found the first do/while(0). */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -121,17 +113,17 @@ static inline void matInverse(float *dst, float *src)
 
 static inline void matApply(float *out, float *m, float *v)
 {
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
+    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
+                         "lqc2 vf14, 0x0(%2)\n"
+                         "lqc2 vf15, 0x10(%2)\n"
+                         "lqc2 vf16, 0x20(%2)\n"
+                         "lqc2 vf17, 0x30(%2)\n"
                          "vmulax.xyzw ACC, vf14, vf8x\n"
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
+                         "sqc2 vf10, 0x0(%0)\n"
+                         : : "r"(out), "r"(v), "r"(m) : "memory");
 }
 
 static inline void setOrigin(float *v)
@@ -160,26 +152,20 @@ static inline void sub3(float *out, float *a, float *b)
 
 static inline void scale3(float *out, float *a, float s)
 {
-    int si;
-
-    __asm__ __volatile__("mfc1 %0, %1" : "=r"(si) : "f"(s));
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(si) : "memory");
+                         : : "r"(out), "r"(a), "r"(s) : "memory");
 }
 
 static inline void scale4(float *out, float *a, float s)
 {
-    int si;
-
-    __asm__ __volatile__("mfc1 %0, %1" : "=r"(si) : "f"(s));
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(si) : "memory");
+                         : : "r"(out), "r"(a), "r"(s) : "memory");
 }
 
 static inline void normalize3(float *v)
@@ -330,13 +316,9 @@ static void func_000396F0(float *quat, float *pos, FootIK *f)
 
                     dt = *(float *)(g + 0x190);
                 }
-                do {
-                } while (0);
                 scale3(step, dir, left);
                 add3(next, cur, step);
                 next[1] = want[1];
-                do {
-                } while (0);
                 sub3(acc, want, next);
                 acc[1] = 0.0f;
                 len = sqrtF(acc[0] * acc[0] + acc[2] * acc[2]);
@@ -353,7 +335,6 @@ static void func_000396F0(float *quat, float *pos, FootIK *f)
 
                     scale4(next, dir, *(float *)(g + 0x190));
                 }
-                __asm__ __volatile__("");
                 want[0] = cur[0] + next[0];
                 want[1] = world[1];
                 want[2] = cur[2] + next[2];
@@ -365,4 +346,3 @@ static void func_000396F0(float *quat, float *pos, FootIK *f)
         }
     }
 }
-#endif
