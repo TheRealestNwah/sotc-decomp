@@ -89,7 +89,6 @@ void SpriteMenuSetSpriteObjectParam(void *obj, SpriteMenuParam *mp)
     }
     spriteSetBlendMode(obj, mode, p->x54, p->x58);
 }
-#ifdef NONMATCHING
 extern char rootPtn[];
 extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
@@ -153,7 +152,14 @@ static void func_00095C08(void *unused, char *m, float scale)
 
             SpriteMenuSetSpriteObjectParam(spr, (SpriteMenuParam *)ent);
             s = (float)*(int *)(o + 0xC) * 0.01f;
-            spriteSetTextureCoordinateUV(spr, *(float *)(o + 0x2C), *(float *)(o + 0x30), *(float *)(o + 0x34) * s, *(float *)(o + 0x38));
+            {
+                register float h __asm__("$f15");
+                register float w __asm__("$f14") = *(float *)(o + 0x34);
+
+                h = *(float *)(o + 0x38);
+                __asm__("" : "+r"(o) : "f"(h)); /* the UV loads come last, as in the Original */
+                spriteSetTextureCoordinateUV(spr, *(float *)(o + 0x2C), *(float *)(o + 0x30), w * s, h);
+            }
             spriteSetScale(spr, *(float *)(o + 0x24) * s, *(float *)(o + 0x28));
             goto draw;
         } else {
@@ -175,4 +181,3 @@ static void func_00095C08(void *unused, char *m, float scale)
     }
     iosFree(spr);
 }
-#endif
