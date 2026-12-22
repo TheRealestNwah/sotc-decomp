@@ -1,4 +1,6 @@
-#ifdef NONMATCHING /* 7 diffs (with -fno-strict-aliasing; 47 before): pinning e to $a0 gives the Original's case 2 delay-slot fill and block layout, but e itself lands in $a0 where the Original computes it in $v0 (copies through another local or an asm, or a $v0 pin, fall back to 47). Earlier notes, at 47: every instruction matches but shifted by one word from the case 2 branch. The Original fills that beq delay slot with case 2's first sll (frame * 2) and leaves a nop after the default case's b; gcc 2.96 fills it from the fall-through here. The id word is loaded whole and narrowed by the callee's unsigned char parameter; the default case copies through its own pointer so it is not cross-jumped with case 0. */
+/* Reads a motion's collision sphere for one frame: position from the track (constant, float or packed
+   16-bit keys by type) and radius as half the track's extra channel. The empty asm keeps the type 2
+   branch's delay slot filled from its target, as in the Original. */
 typedef struct {
     union {
         unsigned int id;
@@ -12,7 +14,7 @@ typedef struct {
     unsigned char pad2[0x2A];
     Track track;
 } Motion;
-extern void func_00032B40(float *, unsigned char, void *, int);
+extern void func_00032B78(float *, unsigned char, void *, int);
 
 int GetMotionColSphereInfoIntFrame(float *out, Motion *m, int frame)
 {
@@ -30,7 +32,10 @@ int GetMotionColSphereInfoIntFrame(float *out, Motion *m, int frame)
         out[3] = 1.0f;
         if (type != 0) {
             if (type != 2) {
-            register float *e asm("$4") = d + frame * 3;
+            float *e;
+
+            __asm__("");
+            e = d + frame * 3;
             out[0] = e[0];
             out[1] = e[1];
             out[2] = e[2];
@@ -45,11 +50,10 @@ int GetMotionColSphereInfoIntFrame(float *out, Motion *m, int frame)
             out[1] = d[1];
             out[2] = d[2];
         }
-    func_00032B40(tmp, id, t->extra, frame);
+    func_00032B78(tmp, id, t->extra, frame);
     }
     out[3] = tmp[1] * 0.5f;
     return 1;
     }
     return 0;
 }
-#endif
