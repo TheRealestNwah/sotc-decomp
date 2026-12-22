@@ -1,29 +1,12 @@
 /*
  * func_00111218 (GAMECORE, worm control group createWormCtrlWork ..
- * getBuryingWormCtrlWork): Parked attempt, NONMATCHING.
+ * getBuryingWormCtrlWork): steers the burrowing worm. It turns the wanted
+ * direction away from walls and the ground edge, then blends the body
+ * rotation towards it.
  *
- * Score (try_compilers, ee-gcc2.96): 738 differing words with
- * "-O2 -G0 -fno-strict-aliasing" (needs a config/ee_cflags.json entry),
- * 1095 with plain "-O2 -G0". Size: 1592 words compiled vs 1596 in the
- * Original (0x18F0 bytes incl. the func_00112AD0 tail spimdisasm split off).
- * Frame 0x300 and every spill slot (n, flagA, flagB, d, mat, inv, res)
- * match. Most of the 738 is position shift from the 4 missing words.
- *
- * What remains (aligned, register-insensitive diff = 15 words):
- * - clipRays loop: the Original keeps both `from` and `to` in s5/s4 and
- *   i*16 in s1 and computes (i*16+12)+base for the w stores; here `to` is
- *   rematerialised as sp+0x100 and from+i*16 / to+i*16 live across the
- *   calls (empty asm on `from` and `i` is what got this close; asm on `to`
- *   as well spills both).
- * - start: bnez + "addiu v1,sp,0x30" in the delay slot vs our bnel with the
- *   x110 base address.
- * - xEC==2 tail: mat (w->mat) set in the bne delay slot from the taken
- *   path in the Original; we fill it from the fall-through.
- * - vu0_apply(&vA0, m1B0, ...) recomputes sp+0x1B0 in the Original; we
- *   reuse quatToMatrix's pointer (one word short).
- * - 3 alignment nops after unconditional b follow from the above.
- * Lives in its own file src/xff/GAMECORE/func_00111218.c (callers in
- * func_00112B08.c and updateWormCtrlWork.c declare it extern).
+ * The empty asm statements in clipRays only keep the argument setup and the
+ * loop end in the Original's order; the ones on p70 and out raise their
+ * register priority.
  */
 typedef int s128 __attribute__((mode(TI)));
 
@@ -315,6 +298,11 @@ typedef struct {
     Vec m1F0[4];
 } Locals;
 
+static inline void storeUnitNC(void *v)
+{
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v), "r"(v));
+}
+
 static inline void quatBlend(Vec *from, Vec *out, Vec *tmp, float t)
 {
     union { float f; int i; } d;
@@ -327,23 +315,33 @@ static inline void quatBlend(Vec *from, Vec *out, Vec *tmp, float t)
     vu0_normalize4(out);
 }
 
-static inline void clipRays(void *buf, Work *w, float *from, float *to, int *res)
+static inline void clipRays(int *res, Vec *from, Vec *to, void *buf, Work *w)
 {
+    char *pf;
+    char *pt;
     int i;
 
-    __asm__("" : "+r"(from));
     for (i = 0; i < 4; i++) {
+        void *out = buf;
+        void *judge;
+        int hit;
+        int off = i * 16;
+        int woff = off + 0xC;
         int grp;
 
-        __asm__("" : "+r"(i));
-        from[i * 4 + 3] = 1.0f;
-        to[i * 4 + 3] = 1.0f;
+        pf = (char *)from;
+        pt = (char *)to;
+        *(float *)(pf + woff) = 1.0f;
+        *(float *)(pt + woff) = 1.0f;
         grp = getColiGroupByUserPathWork(w->pw);
-        *res++ = ClipCollisionDirectCallBack(buf, &from[i * 4], &to[i * 4], grp, 0, 0, 0, getRealColJudgeFunc(w->pw), 0);
+        judge = getRealColJudgeFunc(w->pw);
+        __asm__("" : "+r"(grp) : "r"(out));
+        hit = ClipCollisionDirectCallBack(out, pf + off, pt + off, grp, 0, 0, 0, judge, 0);
+        __asm__("" : "+r"(hit));
+        res[i] = hit;
     }
 }
 
-#ifdef NONMATCHING
 static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
 {
     Locals L;
@@ -362,6 +360,7 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
     Vec *inv;
     int *res;
     Vec *base;
+    Vec *p70;
 
     ctrl = w->ctrl;
     flagA = 0;
@@ -375,16 +374,22 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
         float len;
         float span;
         float d;
+        float cs;
         float r;
 
-        vu0_sub4(&L.t30, pos, base = &w->x110);
+        {
+            Vec *diff = &L.t30;
+
+            base = &w->x110;
+            vu0_sub4(diff, pos, base);
+        }
         len = vu0_length3(&L.t30);
         span = len / ctrl->x9C;
         vu0_normalize3(&L.t30, &L.t30);
-        d = vu0_dot3(&L.t30, dir);
+        cs = vu0_dot3(&L.t30, dir);
         L.t50.q = dir->q;
         vu0_normalize3(&L.t50, &L.t50);
-        d = len * __builtin_fabsf(d);
+        d = len * __builtin_fabsf(cs);
         vu0_scale3(&L.t40, &L.t50, -d);
         L.p.q = pos->q;
         d = __builtin_fabsf(d);
@@ -440,9 +445,13 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
     }
 
     if (ctrl->xEC == 2) {
-        if (w->chr->x5B4 != 0) {
+        if (w->chr->x5B4 == 0)
+            goto noChr;
+        {
             vu0_apply(&L.v60, inv, &L.p);
-            vu0_apply(&L.v70, inv, &L.d);
+            p70 = &L.v70;
+            __asm__("" : "+r"(p70) : "r"(p70), "r"(p70), "r"(p70), "r"(p70));
+            vu0_apply(p70, inv, &L.d);
             vu0_sub4(&L.c[2], &L.v60, w->obj->pos);
             vu0_normalize3(&L.c[2], &L.c[2]);
             vu0_cross(&L.c[1], &L.c[2], &YUnitVector);
@@ -451,16 +460,16 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
             vu0_scale3(&L.c[1], &L.c[1], w->chr->x3E4 * 0.7f);
             L.c[3].q = w->obj->pos->q;
             L.c[4].q = w->obj->pos->q;
-            L.c[6].q = L.v60.q;
             L.c[5].q = L.v60.q;
+            L.c[6].q = L.v60.q;
             vu0_add3(&L.c[3], &L.c[3], &L.c[1]);
             vu0_add3(&L.c[5], &L.c[5], &L.c[1]);
             vu0_sub3(&L.c[4], &L.c[4], &L.c[1]);
             vu0_sub3(&L.c[6], &L.c[6], &L.c[1]);
-            L.c[6].v.w = 1.0f;
             L.c[3].v.w = 1.0f;
             L.c[4].v.w = 1.0f;
             L.c[5].v.w = 1.0f;
+            L.c[6].v.w = 1.0f;
             if (ClipCollisionDirectCallBackOneObj(&L.v80, w->obj->pos, &L.v60, w->chr->x5B4, 0, 0, 0, 0) != 0
                 || ClipCollisionDirectCallBackOneObj(&L.v80, &L.c[3], &L.c[5], w->chr->x5B4, 0, 0, 0, 0) != 0
                 || ClipCollisionDirectCallBackOneObj(&L.v80, &L.c[4], &L.c[6], w->chr->x5B4, 0, 0, 0, 0) != 0) {
@@ -485,14 +494,16 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
                 } else {
                     L.v70.v.y = 0.0f;
                 }
-                vu0_normalize3(&L.v70, &L.v70);
+                vu0_normalize3(p70, p70);
             }
             mat = w->mat;
-            vu0_apply(&L.d, mat, &L.v70);
-        } else {
-            mat = w->mat;
+            vu0_apply(&L.d, mat, p70);
         }
     } else {
+        mat = w->mat;
+    }
+    if (0) {
+    noChr:
         mat = w->mat;
     }
 
@@ -548,8 +559,8 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
 
     if (flagB == 0 && ctrl->x7C > 0.0f && ctrl->xD8 != 0) {
         vu0_apply(&L.v60, inv, &L.d);
-        L.v80.q = w->pw->x20.q;
-        L.v70.q = L.v80.q;
+        L.v70.q = w->pw->x20.q;
+        L.v80.q = L.v70.q;
         if (ctrl->xEC == 1) {
             iosGetStabXZVector(&L.v70, &L.v70);
             iosGetStabXZVector(&L.v60, &L.v60);
@@ -559,7 +570,7 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
             vu0_normalize4(&L.v90);
             GetLimitationQuaternion(&L.v90, &L.v90, 1.5707963f);
             quatToMatrix(L.m1B0, &L.v90);
-            storeUnit(&L.m1B0[3]);
+            storeUnitNC(&L.m1B0[3]);
             vu0_apply(&L.vA0, L.m1B0, &L.v70);
             vu0_scale3(&L.vA0, &L.vA0, ctrl->x7C);
             vu0_scale3(&L.vB0, &w->pw->x20, w->chr->x3E4);
@@ -571,7 +582,7 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
             vu0_add3(&L.c[5], &L.c[1], &L.vA0);
             vu0_sub3(&L.c[6], &L.c[2], &L.vA0);
             vu0_sub3(&L.c[7], &L.c[3], &L.vA0);
-            clipRays(L.buf, w, L.c[0].f, L.c[4].f, L.u140.hit);
+            clipRays(L.u140.hit, &L.c[0], &L.c[4], L.buf, w);
             res = L.u140.hit;
             if ((res[0] != 0 || res[1] != 0) && res[2] == 0 && res[3] == 0) {
                 if (ctrl->xEC == 1) {
@@ -598,8 +609,8 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
         vu0_apply(&L.v90, inv, &L.d);
         iosGetStabXZVector(&L.vA0, &w->x140);
         iosGetStabXZVector(&L.vB0, &L.v90);
-        L.vB0.v.w = 1.0f;
         L.vA0.v.w = 1.0f;
+        L.vB0.v.w = 1.0f;
         if (vu0_dot3(&L.vA0, &L.vB0) < 0.0f) {
             float lim;
             float a;
@@ -641,7 +652,7 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
         GetQuaternionByEulerYXZ(&L.c[1], pitch1, turn1, 0.0f);
         quatDirZ(&L.c[0], &L.c[1]);
         vu0_apply(&L.d, mat, &L.c[0]);
-        c = iosGetCosf(0.05235988f);
+        c = iosGetCosf(0.052359877f);
         getTurnAndPitchFromDir(&L.d, &turn2, &pitch2);
         turn2 = adjustAngleForLimit(turn2, w->x160);
         pitch2 = adjustAngleForLimit(pitch2, w->x160);
@@ -657,18 +668,18 @@ static void func_00111218(Vec *pos, Vec *dir, int n, Work *w)
         }
         GetLimitationQuaternion(&ctrl->xA0, &ctrl->xA0, w->x160 + w->x160);
         {
+            Vec *tmp = &L.c[4];
             Vec *from = &L.c[2];
             Vec *out = &ctrl->xA0;
-            Vec *tmp = &L.c[4];
             float t = w->x130;
 
-            tmp->q = out->q;
+            L.c[4].q = out->q;
             d.f = dot4(from, tmp);
             if (d.i < 0)
                 vu0_scale4(tmp, tmp, -1.0f);
             quatLerp(out, from, tmp, t);
             vu0_normalize4(out);
+            __asm__("" : : "r"(out));
         }
     }
 }
-#endif
