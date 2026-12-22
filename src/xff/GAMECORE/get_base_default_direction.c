@@ -1,5 +1,7 @@
-/* get_base_default_direction: Parked attempt, 86 diffs, same size. The archived draft (278) compiled 17 words long; pinning obj to $5 (sweep), where it is passed to the lookup calls, brings it to full length. Remaining: register allocation and scheduling. */
-#ifdef NONMATCHING
+/* The camera's default direction for the mode at prm+0x8C: 1 = away from the camera's place status, 2 = the front of a
+ * focus node, 3 = from one node to another, and otherwise a direction of the object itself (0 = character front,
+ * 4-6 = local axes, 7 = player sight, 8 = the reverse of the local Y axis, leaning towards Z when it is steep).
+ * Returns 1 if out was set. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -88,111 +90,108 @@ static inline void quatAxisY(Vec4 *out, Vec4 *q)
                          : : "r"(out), "r"(q) : "memory");
 }
 
+#define I(b, o) (*(int *)((char *)(b) + (o)))
+
+#define PITCH_MAX 1.4835299f /* 85 degrees */
+
 int get_base_default_direction(Vec4 *out, int *r1, void *u2, void *u3, int *r4, void *u5, void *u6, char *prm, char *cam)
 {
-    struct {
-        Vec4 q;
-        Vec4 y;
-        Vec4 z;
-        Vec4 t;
-        Vec4 u;
-        float yaw;
-        float pitch;
-    } L __attribute__((aligned(16)));
+    Vec4 q;
+    Vec4 y;
+    Vec4 z;
+    Vec4 t;
+    Vec4 u;
+    float yaw;
+    float pitch;
     int ret = 0;
-    int mode = *(int *)(prm + 0x8C);
-    int id = *(int *)(prm + 0x90);
-    int skel = *(int *)(prm + 0x98);
-    int id2 = *(int *)(prm + 0x9C);
-    int skel2 = *(int *)(prm + 0xA4);
-    register void * obj asm("$5");
-    char *p;
-    float f;
-    float p0;
-    int r;
-    int r2;
+    int mode = I(prm, 0x8C);
+    int id = I(prm, 0x90);
+    int id2 = I(prm, 0x9C);
+    int skel = I(prm, 0x98);
+    int skel2 = I(prm, 0xA4);
 
     if (r1)
         *r1 = 0;
     if (r4)
         *r4 = 0;
     if (mode == 1) {
-        p = cam + 0x1440;
+        char *place = cam + 0x1440;
+
         if (get_place_status_camera_place_status(cam + 0x1270) == 2)
-            p = cam + 0x13C0;
-        if (*(int *)(p + 8)) {
-            vscale(out, p + 0x20, -1.0f);
+            place = cam + 0x13C0;
+        if (I(place, 8) != 0) {
+            vscale(out, place + 0x20, -1.0f);
             out->f[3] = 0.0f;
             ret = 1;
         }
     } else if (mode == 2) {
-        obj = func_000D6FF0(id, cam);
-        if (GAMEUTIL_get_node_quaternion_posi_by_id_extend(&L.q, &L.y, obj, GetSkeletonFocusNode(skel), 1, 1) != 1)
-            return ret;
-        quatAxisZ(out, &L.q);
-        ret = 1;
-    } else if (mode == 3) {
-        r = func_000D6A98(&L.q, id, skel, cam);
-        if (r != 1)
-            return ret;
-        r2 = func_000D6A98(&L.y, id2, skel2, cam);
-        if (r2 != r)
-            return ret;
-        vsub(out, &L.y, &L.q);
-        if (GAMEUTIL_check_and_get_normalize_vector(out, 0, out) == r2)
+        void *obj = func_000D6FF0(id, cam);
+
+        if (GAMEUTIL_get_node_quaternion_posi_by_id_extend(&q, &y, obj, GetSkeletonFocusNode(skel), 1, 1) == 1) {
+            quatAxisZ(out, &q);
             ret = 1;
-        else
-            return ret;
+        }
+    } else if (mode == 3) {
+        if (func_000D6A98(&q, id, skel, cam) == 1 && func_000D6A98(&y, id2, skel2, cam) == 1) {
+            vsub(out, &y, &q);
+            if (GAMEUTIL_check_and_get_normalize_vector(out, 0, out) == 1)
+                ret = 1;
+        }
     } else {
-        obj = func_000D6FF0(id, cam);
-        if (obj) {
+        void *obj = func_000D6FF0(id, cam);
+
+        if (obj != 0) {
+            void *chr;
+            float steep;
+            float ratio;
+
             ret = 1;
             switch (mode) {
             case 0:
-                if ((obj = GetCharacterClass(obj)) != 0) {
-                    GetCharacterClassControlFrontDirection(out, obj);
-                    return ret;
-                }
-                ret = 0;
+                chr = GetCharacterClass(obj);
+                if (chr != 0)
+                    GetCharacterClassControlFrontDirection(out, chr);
+                else
+                    ret = 0;
                 break;
             case 4:
                 GAMEUTIL_get_local_directionX(out, obj);
-                return ret;
+                break;
             case 5:
                 GAMEUTIL_get_local_directionY(out, obj);
-                return ret;
+                break;
             case 6:
                 GAMEUTIL_get_local_directionZ(out, obj);
-                return ret;
+                break;
             case 7:
                 nico_playerSightOnDirection(out, obj);
-                return ret;
+                break;
             case 8:
-                GAMEUTIL_get_local_quaternion(&L.q, obj);
-                quatAxisY(&L.y, &L.q);
-                iosGetInverseVectorXYZ(&L.y, &L.y);
-                quatAxisZ(&L.z, &L.q);
-                GAMEUTIL_get_yaw_pitch_by_direction(&L.yaw, &L.pitch, &L.y);
-                p0 = L.pitch;
-                if (p0 < 0.0f)
-                    p0 = -p0;
-                f = GAMEUTIL_get_dist_ratio(p0, 0.87266463f, 1.3962634f);
-                if (0.0f < f) {
-                    vscale(&L.t, &L.y, (float)(1.0 - f));
-                    vscale(&L.u, &L.z, f);
-                    vadd(&L.t, &L.t, &L.u);
-                    L.t.f[1] = 0.0f;
-                    if (GAMEUTIL_check_and_get_normalize_vector(&L.t, 0, &L.t) == 1)
-                        L.yaw = GAMEUTIL_get_yaw_by_direction(&L.t);
+                GAMEUTIL_get_local_quaternion(&q, obj);
+                quatAxisY(&y, &q);
+                iosGetInverseVectorXYZ(&y, &y);
+                quatAxisZ(&z, &q);
+                GAMEUTIL_get_yaw_pitch_by_direction(&yaw, &pitch, &y);
+                steep = pitch;
+                if (steep < 0.0f)
+                    steep = -steep;
+                ratio = GAMEUTIL_get_dist_ratio(steep, 0.87266463f, 1.3962634f);
+                if (ratio > 0.0f) {
+                    vscale(&t, &y, (float)(1.0 - ratio));
+                    vscale(&u, &z, ratio);
+                    vadd(&t, &t, &u);
+                    t.f[1] = 0.0f;
+                    if (GAMEUTIL_check_and_get_normalize_vector(&t, 0, &t) == 1)
+                        yaw = GAMEUTIL_get_yaw_by_direction(&t);
                     else
                         ret = 0;
                 }
-                if (L.pitch > 1.4835298f)
-                    L.pitch = 1.4835298f;
-                if (L.pitch < -1.4835298f)
-                    L.pitch = -1.4835298f;
-                GAMEUTIL_get_direction_by_yaw_pitch(out, L.yaw, L.pitch);
-                return ret;
+                if (pitch > PITCH_MAX)
+                    pitch = PITCH_MAX;
+                if (pitch < -PITCH_MAX)
+                    pitch = -PITCH_MAX;
+                GAMEUTIL_get_direction_by_yaw_pitch(out, yaw, pitch);
+                break;
             default:
                 __asm__ __volatile__("break 0");
                 break;
@@ -201,5 +200,3 @@ int get_base_default_direction(Vec4 *out, int *r1, void *u2, void *u3, int *r4, 
     }
     return ret;
 }
-
-#endif
