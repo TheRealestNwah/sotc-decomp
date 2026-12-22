@@ -1,5 +1,6 @@
-/* Parked: 1 diff. Built from updateWindGeo: the m/q/p and kick locals share one 6-quadword buffer w; rot, offq and the vecMul operands are pinned. Remaining (same as updateWindGeo): at +0x1FC the X-flip SetQuaternionByAxisRotateVWithNoRegularize argument is copied from s2 instead of rebuilt as addiu a0,sp,0x10. */
-#ifdef NONMATCHING
+/* Places a wind box's layout at its target node, applies the X flip and the box scale, and kicks the
+   wind emitter. The m/q/p and kick locals share one 6-quadword buffer w. Its address goes through an
+   opaque copy (wp) so the axis-rotation call rebuilds it from $sp, as in the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { float f[4]; s128 q; } Vec4;
 
@@ -190,12 +191,6 @@ static inline void vscale(void *v, float s)
                          : : "r"(v), "r"(s) : "memory");
 }
 
-static inline void flipX(void *q, Vec4 *r)
-{
-    SetQuaternionByAxisRotateVWithNoRegularize(r, -0x8000, &XUnitVector);
-    quatMul(q, q, r);
-}
-
 static inline void kick(void *obj, int handle, Vec4 *w)
 {
     WindParam *p;
@@ -217,6 +212,7 @@ static void updateWindBoxGeo(void *obj, void *target, int node, char *geo, int h
     char *g = geo + 0x10;
     register char *lc asm("$17") = GetLayoutClass(obj);
     Vec4 *scale = &All1Vector;
+    Vec4 *wp;
 
     if (target != 0) {
         char *l = GetLayoutClass(target);
@@ -233,9 +229,21 @@ static void updateWindBoxGeo(void *obj, void *target, int node, char *geo, int h
         {
             register char *oq asm("$30") = geo + 0x20;
             calcNodeCoord(&v, pos, rot, target, node, oq, w);
+            wp = w;
+            __asm__("" : "+r"(wp));
         }
     }
-    flipX(*(void **)(lc + 0x13C), w);
+    {
+        register Vec4 *axis __asm__("$6") = &XUnitVector;
+        register Vec4 *arg __asm__("$4");
+        void *q;
+
+        __asm__("" : : "r"(axis));
+        arg = w;
+        q = *(void **)(lc + 0x13C);
+        SetQuaternionByAxisRotateVWithNoRegularize(arg, -0x8000, axis);
+        quatMul(q, q, wp);
+    }
     {
         char *e = g + 0x40;
         char *d = lc + 0x90;
@@ -249,4 +257,3 @@ static void updateWindBoxGeo(void *obj, void *target, int node, char *geo, int h
     if (flag == 0 && g[0x30])
         kick(obj, handle, w);
 }
-#endif
