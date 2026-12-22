@@ -1,6 +1,4 @@
-/* st_activedemo: Parked attempt, 67 diffs, same size. The demo count (cnt < 2 ? 0 : cnt - 2) is stored to B_00188994 and passed to demoManBootRequest, like the Original (an earlier draft stored an uninitialized local at 65). Remaining: tbl in t0 vs a2, the count in v1 vs a1 (extra copies), d in s4 vs s3 (prologue swap), second loop condition v0 vs v1. */
-#ifdef NONMATCHING
-
+/* st_activedemo: demoManBootRequest takes the demo id alone, PlayDemoCameraOrient takes it as a fifth argument, and isysAddGroupWithLinkParam returns int. The clamp is n = cnt - 2; if (cnt < 2) n = 0; and the five global stores are in source order 98, 88, 8C, 94, 90. */
 extern int DldSysUndefSymbol;
 extern char gcGlobalVar[];
 typedef struct 
@@ -18,12 +16,12 @@ extern float B_00188998;
 extern void func_00031418(void *, void **);
 extern int isysGetThisSubThread(void);
 extern char *getActivedemoStage(void);
-extern void demoManBootRequest(int, int, Ent *);
+extern void demoManBootRequest(int);
 extern int demoManBootChk(int);
 extern int chkActiveDemoStart(void);
 extern void scrRun(void);
 extern void *get_main_cameraman_camera_obj(void);
-extern void *PlayDemoCameraOrient(void *, void *, void *, int, float);
+extern void *PlayDemoCameraOrient(void *, void *, void *, int, int, float);
 extern char *GetLayoutClass(int);
 extern void *get_main_cameraman(void);
 extern void *get_game_camera(void *);
@@ -32,7 +30,7 @@ extern void end_stream_lws_movie_playing_game_camera(void *);
 extern void *SCRGetFirstObj(void *);
 extern char *GetScriptCharacterClass(void *);
 extern void SetCharacterObjDemoMotionMode(void *, void *, void *, float);
-extern void isysAddGroupWithLinkParam(void *, void *, int, int);
+extern int isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void *_SCRStartLwsDemoOrient(void *, void *, void *, int);
 extern void demoManStart(int, void *);
 extern void SetScriptObjDeleteCallBackFunc(int, void (*)(void *, void **), void *);
@@ -91,13 +89,15 @@ void st_activedemo(void **d)
   t = DldGetTable((unsigned int *) (p + 4));
   cnt = ((t != 0) && (t != ((char *) DldSysUndefSymbol))) ? (*((int *) (t + 0xC))) : (0);
   f = *((float *) (p + 0x10));
-  n = (cnt < 2) ? (0) : (cnt - 2);
-  B_0018898C = (((Ent *) tbl) + cnt) - 1;
+  n = cnt - 2;
+  if (cnt < 2)
+    n = 0;
   B_00188998 = f;
+  B_00188988 = (Ent *) tbl;
+  B_0018898C = (((Ent *) tbl) + cnt) - 1;
   B_00188994 = n;
   B_00188990 = ((Ent *) tbl) + 1;
-  B_00188988 = (Ent *) tbl;
-  demoManBootRequest(B_00188984, n, (Ent *) tbl);
+  demoManBootRequest(B_00188984);
   while (demoManBootChk(B_00188984) != 1)
   {
     scrRun();
@@ -109,7 +109,7 @@ void st_activedemo(void **d)
   }
 
   i = 0;
-  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, *((void **) (GetLayoutClass(th) + 0x134)), th, B_00188998);
+  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, *((void **) (GetLayoutClass(th) + 0x134)), th, B_00188984, B_00188998);
   begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
   for (; i < B_00188994; i++)
   {
@@ -168,5 +168,3 @@ void st_activedemo(void **d)
   }
   SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
-
-#endif
