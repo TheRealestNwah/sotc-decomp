@@ -1,6 +1,3 @@
-/* func_0005ABD8: Parked attempt, 8 diffs (was 180), same size, built with -fno-strict-aliasing. Rewritten on the shape of func_0005A750: the AI work pointer is fetched before the character class, the skip override comes after *out = 0, the slope limit is computed inside the test, each wall-stop arm sets hit, the control word and *out itself (cross-jumping merges them as in the Original), the second side test is a nested if, and the touch-wall angle is a block local. A permuter variant that wraps the first a assignment in a bogus if (slot) scores 1 but is not kept (it changes meaning). Remaining: tgt and skip swap $s5/$s6 (7 words), and the final flag test is a bnez where the Original has bnel. tgt ranks 0.0606 against 0.0622 for skip, one instruction too long. A second permuter run found nothing. */
-#ifdef NONMATCHING
-
 typedef float Vec4[4] __attribute__((aligned(16)));
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *GetCharacterClass(void *);
@@ -22,7 +19,7 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRHorseTouchWallR;
 extern float RO_0017D4EC;
 #define BIT(d, def) ((int)(((d) >> (def)->status) & 1))
 #define DEG 0.017453293f
-int func_0005ABD8(void *obj, void *plane, void *tgt, int skip, int flag, int *out, float *slot, char *ctrl, float f12, float f13, float f14, float f15, float f16, float *outDist, float *outAng)
+static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip, int flag, int *out, float *slot, char *ctrl, float f16, float *outDist, float *outAng)
 {
   Vec4 v;
   float dist;
@@ -164,11 +161,14 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
     *((float *) (ai + 0x4224)) = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
     func_0005A320(obj, a, slot, ctrl);
   }
-  if (flag == 0)
   {
-    *((float *) (ai + 0x4224)) = RO_0017D4EC;
+    /* Reading f again on the fall-through makes gcc annul the delay slot, as in the Original. */
+    register int f __asm__("$2") = flag;
+
+    if (f == 0) {
+      __asm__("" : : "r"(f));
+      *((float *) (ai + 0x4224)) = RO_0017D4EC;
+    }
   }
   return hit;
 }
-
-#endif
