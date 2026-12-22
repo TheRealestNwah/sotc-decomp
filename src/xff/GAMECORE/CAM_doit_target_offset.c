@@ -1,12 +1,9 @@
-/* Parked: 42 words off (50 before ratio and f moved in the two callee prototypes, so the float arguments are set up where the Original sets them; 58 before the sweep's empty asm). Updates the camera target offset. Resets it when the camera is in reset/
-   movie/cutout, builds the camera rotation about cam+0xC0 by the roll at +0x1C0, derives a forward
-   vector (YUnitVector x up, normalised) and a side vector (up x forward), rotates both, then eases
-   the offset at ctl+0x80 with func_000DDAC0/DDD40/E19E0 using a distance ratio. Only `up` goes
-   through the asm barrier; with `sub` in it too (87 diffs) the registers shift by one. Without it,
-   gcc folds sub + 0x20 into up, so the Original's separate s7 = cam+0xA0 (and t4 = s7+0x20) is
-   missing. Remaining: callee-saved numbering (Original: s2 cam, s3 ctl, s4 up, s5 a2, s6 forced,
-   s7 cam+0xA0), and the matrix address, which the Original rematerializes while keeping &outA in
-   s1. Pins on the parameters spill (130); permuter (-j2, 30 min) best rescored 81. */
+/* Parked: 7 diffs with -fno-strict-aliasing (42 before). Updates the camera target offset. Resets it when the
+ * camera is in reset/movie/cutout, then getSideUp builds the camera rotation about the up axis by the roll and
+ * rotates a forward and a side vector, and the offset at ctl+0x80 is eased with func_000DDAC0/DDD40/E19E0 using a
+ * distance ratio. The helper is inlined: its matrix and vectors sit after the caller's locals on the stack. The
+ * two empty asms stop gcc from reusing the addresses worked out before them and rank the saved registers.
+ * Remaining: the first two argument moves of the func_000DDAC0 call, and ctl+0x80 set two instructions early. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -49,22 +46,36 @@ static inline void normalize(Vec4 *v)
                          : : "r"(v) : "memory");
 }
 
+typedef struct { Vec4 x, y, z; } Axes;
+static inline void getSideUp(Vec4 *a, Vec4 *b, char *cam)
+{
+    Vec4 matrix[4] __attribute__((aligned(16)));
+    Vec4 fwd __attribute__((aligned(16)));
+    Vec4 side __attribute__((aligned(16)));
+    Vec4 *up = (Vec4 *)(cam + 0xC0);
+    float roll = *(float *)(cam + 0x1C0);
+
+    iosRotMatrixAxis(matrix, up, 1, roll);
+    cross(&fwd, &YUnitVector, up);
+    normalize(&fwd);
+    iosApplyRotMatrix(a, matrix, &fwd);
+    cross(&side, up, &fwd);
+    iosApplyRotMatrix(b, matrix, &side);
+}
+
 void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
 {
     Vec4 outA __attribute__((aligned(16)));
     Vec4 outB __attribute__((aligned(16)));
     Vec4 dyn[4] __attribute__((aligned(16)));
-    Vec4 matrix[4] __attribute__((aligned(16)));
-    Vec4 fwd __attribute__((aligned(16)));
-    Vec4 side __attribute__((aligned(16)));
     float ratio;
-    char *sub = cam + 0xA0;
     Vec4 *up = (Vec4 *)(cam + 0xC0);
-    int forced = 0;
+    Axes *ax = (Axes *)(cam + 0xA0);
+    int forced;
     int r;
-    __asm__("" : "+r"(up));
-    r = is_reset_or_lws_movie_or_cutout_game_camera(a2);
 
+    forced = 0;
+    r = is_reset_or_lws_movie_or_cutout_game_camera(a2);
     if (r == 1) {
         CAM_reset_target_offset(ctl);
         if (act_camera_cutout_game_camera_param_manager(a2 + 0x50, a2) != r)
@@ -72,18 +83,13 @@ void CAM_doit_target_offset(char *ctl, char *cam, int a2, int a3, float f)
         forced = 1;
     }
     func_000DD928(ctl, cam, a3);
-    iosRotMatrixAxis(matrix, up, 1, *(float *)(cam + 0x1C0));
-    cross(&fwd, &YUnitVector, up);
-    normalize(&fwd);
-    iosApplyRotMatrix(&outA, matrix, &fwd);
-    cross(&side, up, &fwd);
-    iosApplyRotMatrix(&outB, matrix, &side);
-    __asm__ volatile("");
+    getSideUp(&outA, &outB, cam);
+    __asm__("" : : "r"(forced), "r"(ctl), "r"(cam));
     func_000DDAC0(dyn, ctl, cam, a2);
+    __asm__("");
     ratio = GAMEUTIL_get_dist_ratio(*(float *)(cam + 0x1020), 0.5f, dyn[1].f[1]);
     ((Vec4 *)(ctl + 0x80))->q = ZeroVector.q;
-    __asm__ volatile("");
-    func_000DDD40(ctl + 0x80, ctl, dyn, ctl + 0x80, ratio, cam, a2, &outA, f, &outB, sub + 0x20, forced);
+    func_000DDD40(ctl + 0x80, ctl, dyn, ctl + 0x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
     func_000E19E0(ctl + 0x80, ctl, ctl + 0x80, ratio, dyn, cam, a2, forced, f);
 }
 #endif
