@@ -1,85 +1,81 @@
-#ifdef NONMATCHING /* 2 words: only the order of the two hoisted lui (gcGlobalVar first in the original) differs; the w->in store goes through a union so the float loads aren't moved above it */
+/* Fills the per-frame base-move work of obj from its character: passages, speeds in radians, and the frame time,
+ * at most chkTime2Int. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+typedef struct {
+    char pad0[0x74];
+    int angle;
+} MoveParam;
 
-typedef struct 
-{
-  char pad0[0x74];
-  int deg;
-} BmSub;
-typedef struct 
-{
-  BmSub *sub;
-  char pad4[0x1C - 4];
-  float f1C;
-} BmInner;
-typedef struct 
-{
-  char pad0[0x1C0];
-  BmInner in;
-  char pad1DC[0x374 - 0x1DC];
-  float f374;
-  char pad378[0x524 - 0x378];
-  float f524;
-  char pad528[0x570 - 0x528];
-  float f570;
-  float f574;
-  char pad578[0x72C - 0x578];
-  float f72C;
-} BmChr;
-typedef struct 
-{
-  int *state;
-  int path;
-  int obj;
-  int w0;
-  int w1;
-  BmChr *chr;
-  int layout;
-  BmInner *in;
-  char pad20[0xA0 - 0x20];
-  float dt;
-  float a4;
-  float a8;
-  float aC;
-  float b0;
-  float b4;
-  float b8;
-} BmWork;
-typedef union { BmInner *p; BmSub *s; float f; int i; } InOrAny;
-typedef struct { char pad[0x190]; float dt; } GcG;
-extern GcG gcGlobalVar;
-extern float chkTime2Int;
+typedef struct {
+    MoveParam *param;
+    char pad4[0x18];
+    float x1C;
+} MoveInfo;
+
+typedef struct {
+    char pad0[0x1C0];
+    MoveInfo move;
+    char pad1E0[0x374 - 0x1E0];
+    float x374;
+    char pad378[0x524 - 0x378];
+    float x524;
+    char pad528[0x570 - 0x528];
+    float x570;
+    float x574;
+    char pad578[0x72C - 0x578];
+    float x72C;
+} Character;
+
+typedef struct {
+    int *state;
+    int path;
+    int obj;
+    int passage0;
+    int passage1;
+    Character *chr;
+    int layout;
+    MoveInfo *move;
+    char pad20[0xA0 - 0x20];
+    float dt;
+    float xA4;
+    float xA8;
+    float xAC;
+    float xB0;
+    float xB4;
+    float xB8;
+} BaseMoveWork;
+
+extern struct {
+    char pad[0x190];
+    float dt;
+} gcGlobalVar;
+extern const float chkTime2Int;
 extern int getPassageWork(int, int);
-extern BmChr *GetCharacterClass(int);
+extern Character *GetCharacterClass(int);
 extern int GetLayoutClass(int);
-void _initBaseMoveTmpWork(int obj, BmWork *w, int *state, int path)
+
+void _initBaseMoveTmpWork(int obj, BaseMoveWork *w, int *state, int path)
 {
-  float g;
-  float ct;
-  w->obj = obj;
-  w->state = state;
-  w->path = path;
-  w->w0 = getPassageWork(path, 0);
-  w->w1 = getPassageWork(path, 1);
-  w->chr = GetCharacterClass(obj);
-  w->layout = GetLayoutClass(obj);
-  {
-  register char *chr __asm__("$5") = (char *)w->chr;
-  register BmInner *in __asm__("$3") = (BmInner *)(chr + 0x1C0);
-  ((InOrAny *)&w->in)->p = in;
-  ct = chkTime2Int;
-  w->a4 = ((float) in->sub->deg) * 0.0174532924f;
-  w->a8 = (*((float *) (chr + 0x72C))) * 0.0174532924f;
-  w->aC = in->f1C;
-  w->b0 = 1.0f / (((*((float *) (chr + 0x374))) * in->f1C) * (*((float *) (chr + 0x524))));
-  w->b4 = *((float *) (chr + 0x574));
-  w->b8 = *((float *) (chr + 0x570));
-  g = gcGlobalVar.dt;
-  w->dt = g;
-  if (ct < g)
-  {
-    w->dt = ct;
-  }
-  }
-  *state = 0;
+    MoveInfo *move;
+    Character *chr;
+
+    w->obj = obj;
+    w->state = state;
+    w->path = path;
+    w->passage0 = getPassageWork(path, 0);
+    w->passage1 = getPassageWork(path, 1);
+    w->chr = GetCharacterClass(obj);
+    w->layout = GetLayoutClass(obj);
+    chr = w->chr;
+    move = &chr->move;
+    w->move = move;
+    w->xA4 = move->param->angle * 0.0174532924f;
+    w->xA8 = chr->x72C * 0.0174532924f;
+    w->xAC = move->x1C;
+    w->xB0 = 1.0f / (chr->x374 * move->x1C * chr->x524);
+    w->xB4 = chr->x574;
+    w->xB8 = chr->x570;
+    w->dt = gcGlobalVar.dt;
+    if (w->dt > chkTime2Int)
+        w->dt = chkTime2Int;
+    *state = 0;
 }
-#endif
