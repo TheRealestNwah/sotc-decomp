@@ -1,4 +1,0 @@
-void initSavePoint(void)
-{
-
-}
