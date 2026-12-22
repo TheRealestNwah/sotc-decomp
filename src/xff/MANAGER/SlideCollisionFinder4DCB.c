@@ -22,9 +22,12 @@ typedef struct { void *object; unsigned int packed; } CollisionReference;
 extern LayoutClass *GetLayoutClass(void *);
 static inline int collisionAttributeIndex(CollisionReference *reference)
 {
-    int nodeIndex = (reference->packed >> 24) & 0x7F;
-    int shapeIndex = reference->packed & 0xFFFFFF;
-    CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
+    int nodeIndex;
+    int shapeIndex;
+    CollisionResource *resource;
+    shapeIndex = reference->packed & 0xFFFFFF;
+    nodeIndex = (reference->packed >> 24) & 0x7F;
+    resource = GetLayoutClass(reference->object)->collision->resource;
     if ((int)reference->packed < 0) {
         CollisionNode *node = &resource->nodes[nodeIndex];
         if (node->packed != 0)
@@ -49,33 +52,52 @@ extern int ClipCollisionFinderWithKeep4DSlopeLimitCB(CollisionHit *, void *, voi
 extern int func_000A43F8(void *, void *, void *, int, int, float, float, void *, void *);
 
 #ifdef NONMATCHING
-/* Parked: 64 words differ with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 73 without; 76 before keep was pinned to $s2; was 97; an empty asm after keep->have = 0, found by tools/sweep.py; the Original keeps &qc in $fp per branch and spills a3/t0). */
-int SlideCollisionFinder4DCB(char *finder, s128 *p, s128 *q, int a3, int t0, void *filter, void *user, float f12, float f13)
+/* Parked: 2 words differ with -fno-strict-aliasing (set for this file in config/ee_cflags.json; was 64). Written like the matched SlideCollisionFinder4D, with the two vector copies and a3/t0 in one stack struct. Left: the Original stores t0 before the second vector, ours after. */
+int SlideCollisionFinder4DCB(char *finder_, s128 *p, s128 *q, int a3, int t0, void *filter, void *user, float f12, float f13)
 {
+    register char *finder asm("$21") = finder_;
     CollisionHit hit;
-    s128 pc = *p;
-    s128 qc = *q;
-    register HitCopy *keep asm("$18") = (HitCopy *)(finder + 0x30);
+    struct { s128 pc; s128 qc; int a3; int t0; } L;
+    HitCopy *keep = (HitCopy *)(finder + 0x30);
+    CollisionReference *ref;
+    CollisionHit *h;
+    s128 *qq;
     int ok;
-    s128 *qq = &qc;
+    int r;
 
+    L.pc = *p;
+    { s128 t = *q; L.a3 = a3; L.t0 = t0; L.qc = t; }
     keep->have = 0;
-    __asm__ volatile("");
-    if (filter != 0)
-        ok = ClipCollisionFinderWithKeep4DSlopeLimitCB(&hit, &pc, qq, a3, t0, filter, 0, user, f12, f13);
-    else
-        ok = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &pc, qq, a3, t0, f12, f13);
-    if (ok == 0)
-        return 0;
-    if (keep->have == 0) {
-        CollisionHit *h = &hit;
-        CollisionReference *ref = &h->ref;
-        if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
-            *(Blk30 *)keep = *(Blk30 *)h;
-            keep->have = 1;
-        }
+    if (filter != 0) {
+        qq = &L.qc;
+        ok = ClipCollisionFinderWithKeep4DSlopeLimitCB(&hit, &L.pc, qq, a3, t0, filter, 0, user, f12, f13);
+    } else {
+        qq = &L.qc;
+        ok = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &L.pc, qq, a3, t0, f12, f13);
     }
-    return func_000A43F8(finder, &hit, qq, a3, t0, f12, f13, filter, user);
+    if (ok != 0) {
+        h = &hit;
+        if (keep->have == 0) {
+            ref = &h->ref;
+            if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
+                {
+                    unsigned long *d = (unsigned long *)keep, *s = (unsigned long *)h;
+                    unsigned long x1 = s[1], x0 = s[0];
+                    d[1] = x1;
+                    d[0] = x0;
+                    d[2] = s[2];
+                    d[3] = s[3];
+                    d[4] = s[4];
+                    d[5] = s[5];
+                }
+                keep->have = 1;
+            }
+        }
+        r = func_000A43F8(finder, &hit, qq, L.a3, L.t0, f12, f13, filter, user);
+    } else {
+        r = 0;
+    }
+    return r;
 }
 #else
 extern int SlideCollisionFinder4DCB(char *, s128 *, s128 *, int, int, void *, void *, float, float);
