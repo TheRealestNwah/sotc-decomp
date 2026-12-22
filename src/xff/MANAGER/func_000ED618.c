@@ -1,17 +1,7 @@
-/* Parked: 8 diffs, same size (477 words). Dispatches a Dld reference by
- * its definition type (SeList, RandomSE, SECondKind, PackageSE, EffKind,
- * RandomEffKind, PackageEFF, EffCondKind, ShockList, ScriptAnimationObjDef).
- * The two package loops, the shared 0x40-byte stack buffer (a TImode member
- * gives the lq/sq copy) and the reused `module` result in dldEntry2 fix most
- * of the layout.
- * Remaining: the EffKind entry's two failure branches are beql with the
- * zero in the delay slot in the Original (the zero block is out of line);
- * here they are beqz/bnel with the zero inline (6 words), and the
- * EffCondKind type test is bne rather than bnel. Pointer and int module
- * types, && / || / goto spellings and nested ifs all stayed at 8 or grew.
- * The permuter's base score is distorted on this static, so it was not
- * used. */
-#ifdef NONMATCHING
+/* Dispatches a Dld reference by its definition type (SeList, RandomSE, SECondKind, PackageSE, EffKind,
+   RandomEffKind, PackageEFF, EffCondKind, ShockList, ScriptAnimationObjDef) to the matching kick
+   routine. dldEntry2 is dldEntry returning through one variable; its empty asms and the $2 clobber
+   before func_000ED160 reproduce the Original's branch delay slots. */
 typedef struct {
     float x, y, z, w;
 } Vec4 __attribute__((aligned(16)));
@@ -94,10 +84,16 @@ static inline char *dldEntry2(unsigned int *reference)
         module = *(char **)((char *)reference - offset);
     else
         module = 0;
-    if (module == 0 || module == (char *)DldSysUndefSymbol)
-        module = 0;
-    else
-        module = *(char **)(module + 0x10) + ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC);
+    if (module != 0) {
+        __asm__("");
+        if (module != (char *)DldSysUndefSymbol) {
+            __asm__("");
+            module = *(char **)(module + 0x10) + ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC);
+            goto out;
+        }
+    }
+    module = 0;
+out:
     return module;
 }
 
@@ -145,8 +141,10 @@ static int func_000ED618(unsigned int *ref, void *ctx)
             func_000ED618(p++, ctx);
         return 0;
     }
-    if (DLDTYPE(ref) == _EffCondKind)
+    if (DLDTYPE(ref) == _EffCondKind) {
+        __asm__("" : : : "$2");
         return func_000ED618(func_000ED160(ref), ctx);
+    }
     if (DLDTYPE(ref) == _ShockList) {
         if (D_00139F80)
             GetGeometryPointerPosition(&buf.v, D_00139F80);
@@ -159,4 +157,3 @@ static int func_000ED618(unsigned int *ref, void *ctx)
         return kickLWS(dldEntry(ref), D_00139F78, D_00139F84, 0, D_00139F88, D_00139F80);
     return 0;
 }
-#endif
