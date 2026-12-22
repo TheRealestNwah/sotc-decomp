@@ -50,7 +50,6 @@ extern void iosSPrintf(char *, const char *, ...);
 extern void func_000D4540(void);
 extern void createMenu(Menu *, int);
 
-#ifdef NONMATCHING
 /* 5 diffs (was 9): menu stores in the order x, y, items, count, arg, func, w50, w54, w58, w44 (found by trying all orders of the last six). Left: the value address loads stride/offset before data, where the Original loads data first (operand orders and pins 5-13). Earlier: an item++ pointer loop replaces items[i]; the value address as data + stride * i + offset loads the fields in the Original order. */
 void createSheetMenu(SheetMenu *s, int arg)
 {
@@ -73,7 +72,7 @@ void createSheetMenu(SheetMenu *s, int arg)
         iosSPrintf(item->name, "sheet_%02d", i);
         item->id20 = i;
         item->id24 = i;
-        item->value = *(int *)(s->data + s->stride * i + s->offset);
+        item->value = *(int *)(s->data + s->offset + s->stride * i);
         item->w2C = 0;
         item->w30 = 0;
         item->w34 = 0;
@@ -84,4 +83,3 @@ void createSheetMenu(SheetMenu *s, int arg)
     }
     createMenu(&s->menu, arg);
 }
-#endif
