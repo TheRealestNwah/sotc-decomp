@@ -1,4 +1,6 @@
-/* Parked: 21 diffs, same length (was 23; the sub index goes to initstage as (id << 27) >> 27 directly). Remaining: register assignment for id, id >> 5, the sub-index copy and area (the Original keeps id in $a2 and copies sub from $v1 to $s4), and the rootPtn address, which the Original loads in a beqz delay slot. The shift = 5 local comes from a permuter run. */
+/* Parked: 17 diffs with -fno-strict-aliasing, same length (21 before). The sub index is worked out once for the
+ * lookup and again into its own local, which gives the Original's copy. Remaining: temporaries between the
+ * lookup and the part flag store ($v1/$a0/$t0), and the copy to $s4 scheduled later than the Original's. */
 #ifdef NONMATCHING
 typedef struct
 {
@@ -23,21 +25,17 @@ inline static char *dldResolve(unsigned int *h)
 
 static void func_00026AB8(int id)
 {
-  StageArea *sl = &D_0017A86C[(id >> 5) & 0x3FF];
-  char *part = dldResolve(&sl->slot[0]) + (((id << 27) >> 27) * 0x3C);
-  int shift;
-  int idx;
-  int area;
-  char *t;
-  char *e;
-  int status;
-  char *root;
-  shift = 5;
+  StageArea *sl;
+  char *base, *part, *t, *e, *root;
+  int idx, area, sub, status;
+  sl = &D_0017A86C[(id >> 5) & 0x3FF];
+  base = dldResolve(&sl->slot[0]); part = base + ((id << 27) >> 27) * 0x3C;
   idx = (id >> 15) & 0x3FFF;
-  area = (id >> shift) & 0x3FF;
-  root = rootPtn;
+  area = (id >> 5) & 0x3FF;
   *((int *) (part + 4)) &= ~1;
   t = (SH_StageDataDEFAULT != ((char *) DldSysUndefSymbol)) ? (SH_StageDataDEFAULT) : (0);
+  sub = (id << 27) >> 27;
+  root = rootPtn;
   e = (t != 0) ? ((*((char **) (t + 0x10))) + (idx * 20)) : (0);
   if ((++(*((unsigned short *) (e + 0x10)))) == 1)
   {
@@ -50,7 +48,7 @@ static void func_00026AB8(int id)
 
     if (status != 0xDEB0)
     {
-      initstage(root, idx, area, (id << 27) >> 27, 1, 0);
+      initstage(root, idx, area, sub, 1, 0);
     }
   }
   *((int *) (part + 4)) = ((*((int *) (part + 4))) & (~3)) | 5;
