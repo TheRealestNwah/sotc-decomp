@@ -1,9 +1,3 @@
-/* Parked: 46 diffs, same length. Everything comes from one delay slot in updateAvoid: the Original fills the slot of
- * the last beqz with the lui of ScriptCtrlDef_SCRPlayerAvoid in $a0. Written plainly (test isButtonPushed directly, no
- * def), all registers are right but gcc leaves that slot empty, because it takes $a0 as live at the branch target, and
- * the nop moves the rest of the function (152 diffs). This form fills the slot with $v1 instead. With a call without
- * arguments at the target (func_00076180) the slot is filled as in the Original. Permuter: no match in 30 minutes. */
-#ifdef NONMATCHING
 typedef struct {
     unsigned int ref;
     float time;
@@ -96,12 +90,81 @@ extern void func_000767D0(char *);
 extern void func_0007C1C0(void *, char *);
 extern void func_00075EF0(char *);
 extern void func_00075D08(char *);
-extern void func_00076180(char *);
 extern void func_00078F30(void *, char *);
 extern void func_00076338(char *);
 extern void func_000764B0(char *);
 extern void func_00076698(char *);
 extern int func_00075BA0(void *);
+
+extern char SH_WeaponChangeMotList2DEFAULT[];
+extern int *ScriptCtrlDef_SCRPlayerWeaponChangeExec;
+extern int SeList_cursor;
+extern int chkMotionList(int, void *);
+extern int is_doing_nico_sight_on(void *);
+extern void end_nico_sight_on(void *);
+extern int selectWeaponNext(int);
+extern int selectWeaponBefore(int);
+extern int sePlaySystemSound(int);
+extern void func_0007A8F0(void *, int);
+
+/*
+ * Weapon change: while a weapon-change motion plays, the next and previous buttons step the chosen weapon (w + 0x7C)
+ * and play the cursor sound. Afterwards the choice becomes the current weapon (w + 0x70). The explicit returns after
+ * the final calls give the sibling-call `j`. nico_player1's delay slots depend on this function being defined first.
+ */
+static void func_00076180(char *w)
+{
+    void *t = isysGetThisSubThread();
+    int *anim = (int *)GetAnimationClass(t);
+    int played;
+
+    if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0) {
+        int pad;
+        int one;
+        char *g;
+
+        if (*(int *)(w + 0x80) != 0)
+            return;
+        g = gcGlobalVar;
+        pad = padManagerData.push;
+        one = 1;
+        played = 0;
+        if (pad & (one << *(int *)(g + 0x318))) {
+            char *s = w + 0x190;
+
+            if (is_doing_nico_sight_on(s) == one)
+                end_nico_sight_on(s);
+            *(int *)(w + 0x7C) = selectWeaponNext(*(int *)(w + 0x7C));
+            played = 1;
+        } else if (pad & (one << *(int *)(g + 0x314))) {
+            char *s = w + 0x190;
+
+            if (is_doing_nico_sight_on(s) == one)
+                end_nico_sight_on(s);
+            *(int *)(w + 0x7C) = selectWeaponBefore(*(int *)(w + 0x7C));
+            played = 1;
+        }
+        CharaCtrlSetScriptCtrlStatus(t, ScriptCtrlDef_SCRPlayerWeaponChangeExec[1]);
+        if (played) {
+            sePlaySystemSound(SeList_cursor);
+            return;
+        }
+    } else {
+        int old;
+
+        *(int *)(w + 0x80) = 0;
+        if (GetCharacterClass(t)[0x360] == 0)
+            return;
+        if (chkMotionList(anim[1], SH_WeaponChangeMotList2DEFAULT) == 0)
+            return;
+        if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0)
+            return;
+        old = *(int *)(w + 0x70);
+        *(int *)(w + 0x70) = *(int *)(w + 0x7C);
+        func_0007A8F0(t, old);
+        return;
+    }
+}
 
 #define I(o) (*(int *)(w + (o)))
 #define F(o) (*(float *)(w + (o)))
@@ -272,17 +335,8 @@ static inline void updateAvoid(char *w)
     } else {
         F(0x164) = 0.0f;
     }
-    if (!(__gameMode & 1) && F(0x164) > 0.0f) {
-        char *g = gcGlobalVar;
-        PadManager *pad = &padManagerData;
-        int **def;
-        int bit = 1 << *(int *)(g + 0x31C);
-
-        bit = pad->push & bit;
-        def = &ScriptCtrlDef_SCRPlayerAvoid;
-        if (bit)
-            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerAvoid[1]);
-    }
+    if (!(__gameMode & 1) && F(0x164) > 0.0f && isButtonPushed(gcGlobalVar, &padManagerData))
+        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerAvoid[1]);
 }
 
 static inline void updateJump(char *w)
@@ -377,6 +431,3 @@ void nico_player1(char *w)
         CharaCtrlResetAllScriptCtrlStatus(th);
     }
 }
-#else
-extern void nico_player1(void);
-#endif
