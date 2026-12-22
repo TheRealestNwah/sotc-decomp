@@ -1,4 +1,4 @@
-/* func_000218E0: Parked attempt, 302 diffs, same size. Archived draft (dropped at 411) plus edits from tools/sweep.py (empty asm / register pin). Remaining: register allocation and scheduling. */
+/* func_000218E0: Parked attempt, 1 diff (was 302), same size. Fresh rewrite: getKind helper as in func_00020850, a switch on the kind, and forceLoadSeamlessStage() with no argument followed by return at each hit. Remaining: the bltz after getChipNo(i, j) in the default case is a bltzl here (reorg annuls the D_0017A318 load it takes from the branch target; the Original does not). Break/return forms, loop forms, empty asm and a 25 minute permuter run did not change it. */
 #ifdef NONMATCHING
 typedef struct {
     unsigned int lo : 4;
@@ -45,7 +45,7 @@ typedef struct {
 extern StageMap D_0017A340;
 extern int D_0017A318;
 extern int SeamlessStageLoadComplete(void);
-extern void forceLoadSeamlessStage(int);
+extern void forceLoadSeamlessStage(void);
 extern int func_0001EF58(int, int, int, int, int, int, int);
 extern void func_00021020(int, int, int, int);
 extern void scrRun(void);
@@ -68,11 +68,17 @@ static inline int getChipState(int no, int z)
     return s;
 }
 
+static inline int getKind(int x, int y)
+{
+    Grp *g = D_0017A340.chips[getChipNo(x, y)].grp;
+    return g != 0 ? g->kind : 0;
+}
+
 void func_000218E0(int x, int y, int cx, int cy)
 {
     Grp *g;
-    register int kind asm("$2");
-    int i, j, z, xx, yy, no;
+    int kind;
+    int i, j, z, xx;
     Span *s;
     Rect *r;
 
@@ -80,10 +86,7 @@ void func_000218E0(int x, int y, int cx, int cy)
         func_00021020(x, y, cx, cy);
         scrRun();
     }
-    g = D_0017A340.chips[getChipNo(cx, cy)].grp;
-    kind = 0;
-    if (g != 0)
-        kind = g->kind;
+    kind = getKind(cx, cy);
     switch (kind) {
     case 5:
         g = D_0017A340.chips[getChipNo(cx, cy)].grp;
@@ -92,12 +95,13 @@ void func_000218E0(int x, int y, int cx, int cy)
             for (j = 0; j < s->w; j++) {
                 if (getChipNo(s->x + j, s->y) >= 0) {
                     for (z = 0; z < 2; z++) {
-                        if (func_0001EF58(s->x + j, s->y, z, x, y, cx, cy) != 0) {
-                            no = getChipNo(s->x + j, s->y);
-                            if (getChipState(no, z) == 0)
-                                goto found;
-                        }
-                    }
+    if (func_0001EF58(s->x + j, s->y, z, x, y, cx, cy) != 0) {
+        if (getChipState(getChipNo(s->x + j, s->y), z) == 0) {
+            forceLoadSeamlessStage();
+            return;
+        }
+    }
+}
                 }
             }
         }
@@ -112,12 +116,13 @@ void func_000218E0(int x, int y, int cx, int cy)
                 for (xx = r->x; xx < r->x + r->w; xx++) {
                     if (getChipNo(xx, j) >= 0) {
                         for (z = 0; z < 2; z++) {
-                            if (func_0001EF58(xx, j, z, x, y, cx, cy) != 0) {
-                                no = getChipNo(xx, j);
-                                if (getChipState(no, z) == 0)
-                                    goto found;
-                            }
-                        }
+    if (func_0001EF58(xx, j, z, x, y, cx, cy) != 0) {
+        if (getChipState(getChipNo(xx, j), z) == 0) {
+            forceLoadSeamlessStage();
+            return;
+        }
+    }
+}
                     }
                 }
             }
@@ -128,20 +133,17 @@ void func_000218E0(int x, int y, int cx, int cy)
             for (i = x - D_0017A318; i < x + D_0017A318; i++) {
                 if (getChipNo(i, j) >= 0) {
                     for (z = 0; z < 2; z++) {
-                        if (func_0001EF58(i, j, z, x, y, cx, cy) != 0) {
-                            no = getChipNo(i, j);
-                            if (getChipState(no, z) == 0)
-                                goto found;
-                        }
-                    }
+    if (func_0001EF58(i, j, z, x, y, cx, cy) != 0) {
+        if (getChipState(getChipNo(i, j), z) == 0) {
+            forceLoadSeamlessStage();
+            return;
+        }
+    }
+}
                 }
             }
         }
         break;
     }
-    return;
-found:
-    forceLoadSeamlessStage(no);
 }
-
 #endif
