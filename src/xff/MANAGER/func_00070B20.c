@@ -1,4 +1,4 @@
-/* func_00070B20 is matched: the inline quatRotateVector takes quat in $a0, and the 16-byte {0,0,1,1} constant is copied through two u64 temps pinned to $v0/$v1 from one base pointer (a plain struct copy swaps them). Parked: ExecFogColMan 22 diffs (38 before the empty asm taking mtx after the matrix call and the separate count-loop counter c; 81 with the old cam $s3 / last $a1 pins; the delete loop reuses w for &B_00148A40, as the Original recomputes it from a kept %hi in $s3 into w's register; cam is pinned to $s7; the main loop takes its group from w set before the camera calls, and stores through man->list[n++] so loop.c derives the list pointer), with -fno-strict-aliasing (set for this file in config/ee_cflags.json). ExecFogColMan calls the static fog-colour blend func_00070B20 section-relative, so both live in this file; ExecFogColMan is the last unmatched function of its group. Same length; left is register allocation in the count and main loops (the count-loop counter and the main-loop counter are separate registers in the Original; the Original rematerialises &mtx for each call where ours holds it in $s1). */
+/* Fog volume selection and colour blending. The blend is a local call in the Original. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -32,10 +32,10 @@ typedef struct FogColMan {
     FogWork def;        /* 0x00 */
     int flags;          /* 0x90 */
     int count;          /* 0x94 */
-    char g98[4];
+    char freeGroup[4];
     char g9C[4];
-    char gA0[4];
-    FogWork *list[1];   /* 0xA4 */
+    char activeGroup[4];
+    FogWork *list[128 + 1]; /* 128 volumes plus the default blend entry */
 } FogColMan;
 
 typedef struct {
@@ -48,7 +48,7 @@ extern char SH_FsEffectDEFAULT[];
 
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
-extern void isysAddGroupWithLinkParam(void *, void *, int, int);
+extern int isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void _isysDeleteGroup(void *, void *, int);
 extern void isysGroupForExit(void *, int);
 extern int *getFogUnderWater(void);
@@ -69,8 +69,7 @@ extern void fsEffectSetParam(FsEntry *);
 extern void fsEffectDefault(void);
 extern void foginterp(void);
 extern void *memset(void *, int, unsigned int);
-extern void foginterp(void);
-extern void *memset(void *, int, unsigned int);
+
 static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
 {
     register Vec4 *q asm("$4") = quat;
@@ -189,7 +188,7 @@ done:
         man->def.weight = k;
         n = i + 1;
     }
-        for (i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         float k1;
         float k2;
 
@@ -246,7 +245,8 @@ done:
     setFogParam(&tmp);
 }
 
-#ifdef NONMATCHING
+#define OBJ_FOG 0x18
+
 static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 {
     if (obj[8] == type) {
@@ -255,13 +255,30 @@ static inline unsigned char *GetObjWork(unsigned char *obj, int type)
     return 0;
 }
 
+/* Passing the matrix into this inline keeps its stack address local to each call. */
+static inline int fogVolumeHit(float *mtx, Vec4 *pos, FogWork *w)
+{
+    int hit = 0;
+
+    GetInverseMatrixFromQuaternionPos(mtx, &w->rot, &w->pos);
+    if (w->flags & 1) {
+        w->rate = GetRateInOutEllipticalSphereVolumeWithInverseMatrix(mtx, pos, &w->ext, &w->ext2);
+        if (w->rate >= 0.0f)
+            hit = 1;
+    } else if (w->flags & 2) {
+        w->rate = GetRateInOutCubeVolumeWithInverseMatrix(mtx, pos, &w->ext, &w->ext2);
+        if (w->rate >= 0.0f)
+            hit = 1;
+    }
+    return hit;
+}
+
 void ExecFogColMan(int cam_)
 {
     register int cam asm("$23") = cam_;
     FogColMan *man = &B_00148A40;
-    int n = 0;
+    int n;
     int c = 0;
-    void *grp = man->gA0;
     Vec4 pos;
     Vec4 dir;
     float mtx[16] __attribute__((aligned(16)));
@@ -272,14 +289,20 @@ void ExecFogColMan(int cam_)
         if (man->flags & 2) {
             unsigned char *last = 0;
             void **it;
-            for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+            for (it = isysGroupForFirst(man->activeGroup, 0); it != 0; it = isysGroupForNext(it, 0)) {
                 last = *it;
-                w = (FogWork *)GetObjWork(last, 0x18);
+                w = (FogWork *)GetObjWork(last, OBJ_FOG);
                 if (w->flags & 0x2000) {
                     w->flags = 0;
                     w = (FogWork *)&B_00148A40;
-                    isysAddGroupWithLinkParam(last, ((FogColMan *)w)->g98, 0, 0);
-                    _isysDeleteGroup(last, ((FogColMan *)w)->gA0, 0);
+                    {
+                        /* Keep the free group address in a1 before setting up the zero arguments. */
+                        register void *obj asm("$4") = last;
+                        register void *group asm("$5") = ((FogColMan *)w)->freeGroup;
+                        __asm__("" : : "r"(group));
+                        isysAddGroupWithLinkParam(obj, group, 0, 0);
+                    }
+                    _isysDeleteGroup(last, ((FogColMan *)w)->activeGroup, 0);
                 }
             }
             if (last != 0) {
@@ -287,11 +310,11 @@ void ExecFogColMan(int cam_)
             }
         }
         man->count = 0;
-        
+
         {
             unsigned char *last = 0;
             void **it;
-            for (it = isysGroupForFirst(man->gA0, 0); it != 0; it = isysGroupForNext(it, 0)) {
+            for (it = isysGroupForFirst(man->activeGroup, 0); it != 0; it = isysGroupForNext(it, 0)) {
                 last = *it;
                 c++;
             }
@@ -302,56 +325,51 @@ void ExecFogColMan(int cam_)
         man->count = c;
     }
     {
-    unsigned char *last;
-    void **it;
-    FogWork **p;
-    w = (FogWork *)man->gA0;
-    n = 0;
-    last = 0;
-    pos.q = get_camera_position(cam)->q;
-    dir.q = get_camera_direction(cam)->q;
-    for (it = isysGroupForFirst(w, 0); it != 0; it = isysGroupForNext(it, 0)) {
-        last = *it;
-        w = (FogWork *)GetObjWork(last, 0x18);
-        if (w != 0 && w->enable != 0) {
-            float d;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "vmul.xyz vf7, vf7, vf7\n"
-                                 "vaddy.x vf7, vf7, vf7y\n"
-                                 "vaddz.x vf7, vf7, vf7z\n"
-                                 "qmfc2.ni %0, vf7\n"
-                                 : "=r"(d) : "r"(w), "r"(&pos));
-            w->dist = d;
-            if (d < w->radius) {
-                int hit = 0;
-                float r;
-                GetInverseMatrixFromQuaternionPos(mtx, &w->rot, &w->pos);
-                __asm__ volatile("" :: "r"(mtx));
-                if (w->flags & 1) {
-                    r = GetRateInOutEllipticalSphereVolumeWithInverseMatrix(mtx, &pos, &w->ext, &w->ext2);
-                } else if (w->flags & 2) {
-                    r = GetRateInOutCubeVolumeWithInverseMatrix(mtx, &pos, &w->ext, &w->ext2);
-                } else {
-                    goto skip;
+        unsigned char *last;
+        void **it;
+        FogWork **p;
+
+        w = (FogWork *)man->activeGroup;
+        n = 0;
+        last = 0;
+        pos.q = get_camera_position(cam)->q;
+        dir.q = get_camera_direction(cam)->q;
+        it = isysGroupForFirst(w, 0);
+        if (it != 0) {
+            register int type asm("$23");
+            /* Reuse the camera register for the object type once the list is nonempty. */
+            p = man->list;
+            type = OBJ_FOG;
+            do {
+                last = *it;
+                w = (FogWork *)GetObjWork(last, type);
+                if (w != 0 && w->enable != 0) {
+                    float d;
+                    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                                         "lqc2 vf6, 0x0(%2)\n"
+                                         "vsub.xyzw vf7, vf5, vf6\n"
+                                         "vmul.xyz vf7, vf7, vf7\n"
+                                         "vaddy.x vf7, vf7, vf7y\n"
+                                         "vaddz.x vf7, vf7, vf7z\n"
+                                         "qmfc2.ni %0, vf7\n"
+                                         : "=r"(d) : "r"(w), "r"(&pos));
+                    w->dist = d;
+                    if (d < w->radius) {
+                        int hit = fogVolumeHit(mtx, &pos, w);
+                        if (hit) {
+                            *p++ = w;
+                            n++;
+                        }
+                    }
                 }
-                w->rate = r;
-                if (r >= 0.0f) {
-                    hit = 1;
-                }
-            skip:
-                if (hit) {
-                    man->list[n] = w;
-                    n++;
-                }
-            }
+                it = isysGroupForNext(it, 0);
+            } while (it != 0);
+        }
+        if (last != 0) {
+            isysGroupForExit(last, 0);
         }
     }
-    if (last != 0) {
-        isysGroupForExit(last, 0);
-    }
-    }
+
     if (n == 0) {
         if (!(man->flags & 0x20)) {
             setFogParam(&man->def);
@@ -361,6 +379,7 @@ void ExecFogColMan(int cam_)
     } else {
         if (n != 1) {
             int i, j;
+            /* Blend smaller volumes first, keeping equal radii in group order. */
             for (i = 1; i < n; i++) {
                 FogWork *t = man->list[i];
                 for (j = i - 1; j >= 0 && t->radius < man->list[j]->radius; j--) {
@@ -375,4 +394,3 @@ void ExecFogColMan(int cam_)
     man->flags &= ~3;
     foginterp();
 }
-#endif
