@@ -1,5 +1,4 @@
-/* Parked: 2 diffs. Builds a particle display list: for each live particle with a projected position writes a vertex record, then builds the matrix, brightness-clamped env and vertex packets and returns the list. An empty asm on p keeps p = dl before q = dl + 0x20, and the second branch declares a pad UV before uv/t so t lands at 0x60. Remaining (2 diffs): at 0x134 the mfc1 of t is scheduled into the second mul.s latency slot; the Original keeps both mul.s back to back. */
-#ifdef NONMATCHING
+/* Builds a particle display list: for each live particle with a projected position writes a vertex record, then builds the matrix, brightness-clamped env and vertex packets and returns the list. An empty asm on p keeps p = dl before q = dl + 0x20, the second branch declares a pad UV before uv/t so t lands at 0x60, and the do/while(0) in vecPos keeps the asm operand moves behind both mul.s. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } QVec;
 typedef struct { float u, v; int a, b; } __attribute__((aligned(8))) UV;
@@ -55,6 +54,7 @@ static inline void mulMatrix(float *d, float *a, float *b)
 
 static inline void vecPos(char *out, char *v, char *a, char *p, float d, float t, float s)
 {
+    do {
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "qmtc2.ni %4, vf4\n"
                          "lqc2 vf8, 0x0(%2)\n"
@@ -69,6 +69,7 @@ static inline void vecPos(char *out, char *v, char *a, char *p, float d, float t
                          "vsub.xyz vf10, vf10, vf11\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(v), "r"(a), "r"(p), "r"(d), "r"(t), "r"(s) : "a2");
+    } while (0);
 }
 
 static inline int calcPos(char *out, char *src)
@@ -214,4 +215,3 @@ static void func_000C39B0(char *e, char *a1, char *a2)
         }
     }
 }
-#endif
