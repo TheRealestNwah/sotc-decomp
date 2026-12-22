@@ -1,6 +1,7 @@
-/* Parked: 17 diffs with -fno-strict-aliasing, same length (21 before). The sub index is worked out once for the
- * lookup and again into its own local, which gives the Original's copy. Remaining: temporaries between the
- * lookup and the part flag store ($v1/$a0/$t0), and the copy to $s4 scheduled later than the Original's. */
+/* Parked: 1 diff with -fno-strict-aliasing, same length (17 before). The sub index is worked out once for the
+ * lookup and again into its own local, which gives the Original's copy, and the flag mask has its own variable.
+ * Remaining: the operand order of the flag clear, "and a0,a0,v0" in the Original against "and a0,v0,a0": gcc puts
+ * the value it knows to be constant second. Permuter: no improvement in 25 minutes. */
 #ifdef NONMATCHING
 typedef struct
 {
@@ -32,7 +33,12 @@ static void func_00026AB8(int id)
   base = dldResolve(&sl->slot[0]); part = base + ((id << 27) >> 27) * 0x3C;
   idx = (id >> 15) & 0x3FFF;
   area = (id >> 5) & 0x3FF;
-  *((int *) (part + 4)) &= ~1;
+  {
+    int m = ~1;
+
+    m &= *(int *)(part + 4);
+    *(int *)(part + 4) = m;
+  }
   t = (SH_StageDataDEFAULT != ((char *) DldSysUndefSymbol)) ? (SH_StageDataDEFAULT) : (0);
   sub = (id << 27) >> 27;
   root = rootPtn;
