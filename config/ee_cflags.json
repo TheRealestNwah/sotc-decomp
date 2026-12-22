@@ -25,6 +25,7 @@
   "src/xff/GAMECORE/func_0001BB48.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00026238.c": ["-fno-gcse", "-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00026AB8.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/func_000318E0.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00033C48.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_0003CF78.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00045458.c": ["-fno-strict-aliasing"],
