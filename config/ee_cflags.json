@@ -165,6 +165,7 @@
   "src/xff/MANAGER/entrySyncAnim.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/fontboard_light.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_0001DA30.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_00023010.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00041670.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00048D48.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_00048F90.c": ["-fno-strict-aliasing"],
