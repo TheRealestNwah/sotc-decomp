@@ -1,41 +1,147 @@
-/* func_000A8018: Parked attempt, 496 diffs, same size. Archived draft (dropped at 528) plus edits from tools/sweep.py (empty asm / register pin). Remaining: register allocation and scheduling. */
-#ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
-
-#define I(p, o) (*(int *)((char *)(p) + (o)))
-#define F(p, o) (*(float *)((char *)(p) + (o)))
-#define P(p, o) (*(char **)((char *)(p) + (o)))
-#define Q(p, o) (*(s128 *)((char *)(p) + (o)))
-#define V(p, o) ((Vec4 *)((char *)(p) + (o)))
-
-typedef union { struct { Vec4 a; Vec4 b; } v; struct { char pad[0x40]; Vec4 pos; } c; } ClipResult;
+typedef union {
+    s128 q;
+    float f[4];
+} Vec4;
+typedef struct {
+    char pad0[0x40];
+    Vec4 pos;
+} Geo;
+typedef struct {
+    char pad0[0x134];
+    Vec4 *pos;
+    char pad138[4];
+    Vec4 *quat;
+} Obj;
+typedef struct {
+    char pad0[0x750];
+    int mode;
+    char pad754[0xFF0 - 0x754];
+    int xFF0;
+    char padFF4[4];
+    char xFF8[8];
+} Chr;
+typedef struct {
+    char pad0[0x14];
+    float x14;
+    char pad18[0xF4 - 0x18];
+    float xF4;
+    float xF8;
+    float xFC;
+    char pad100[0xC];
+    float x10C;
+    float x110;
+} Param;
+typedef struct {
+    char pad0[0x190];
+    float x190;
+    char pad194[0x230 - 0x194];
+    char x230[0x10];
+} Global;
+typedef struct {
+    int x0;
+    char pad4[0x1C];
+    Param *x20;
+    void *x24;
+    char pad28[0x10];
+    int x38;
+    int x3C;
+    int x40;
+    char pad44[0xC];
+    char x50;
+    char pad51[0x5F];
+    char xB0;
+    char padB1[0x5F];
+    char x110;
+    char pad111[0x5F];
+    char x170;
+    char pad171[0x5F];
+    char x1D0;
+    char pad1D1[0x5F];
+    Vec4 x230;
+    Vec4 x240;
+    Vec4 x250;
+    int x260;
+    char pad264[0x10];
+    int x274;
+    char pad278[0x24];
+    float x29C;
+    int x2A0;
+    char pad2A4[0x40];
+    int x2E4;
+    char pad2E8[0x3C];
+    float x324;
+    char pad328[0x8];
+    Vec4 x330;
+    Vec4 x340;
+    char pad350[0x230];
+    int x580;
+    char pad584[0x4];
+    float x588;
+    float x58C;
+    Vec4 x590;
+    Vec4 x5A0;
+    Vec4 x5B0;
+    Vec4 x5C0;
+    Vec4 x5D0;
+    Vec4 x5E0;
+    char pad5F0[0x10];
+    Vec4 x600;
+    char pad610[0x4];
+    int x614;
+    char pad618[0x28];
+    Vec4 x640;
+    char pad650[0x30];
+    Vec4 x680;
+    char pad690[0xD4];
+    int x764;
+    char pad768[0x8];
+    Vec4 x770;
+    char x780;
+    char pad781[0xF];
+    float x790;
+    char pad794[0x8];
+    float x79C;
+    float x7A0;
+    int x7A4;
+    float x7A8;
+    float x7AC;
+    float x7B0;
+    char pad7B4[0x1C];
+    char x7D0;
+    char pad7D1[0x1B];
+    char x7EC;
+    char pad7ED[0x53];
+    Vec4 x840;
+    Vec4 x850;
+    Vec4 x860;
+} Kite;
 
 extern void *isysGetThisSubThread(void);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
-extern char gcGlobalVar[];
+extern Obj *GetLayoutClass(void *);
+extern Chr *GetCharacterClass(void *);
+extern Global gcGlobalVar;
 extern Vec4 ZUnitVector;
 extern Vec4 All1Vector;
-extern float RO_0017FCEC;
+extern const float RO_0017FCEC;
 extern int ControlMode_KITE_DEFAULT;
 extern int ControlMode_KITE_TAKEOFF;
 extern int ControlMode_KITE_FLY;
 extern int ControlMode_KITE_SURFING;
 extern int ControlMode_KITE_LANDING;
 extern int ControlMode_KITE_DEATH;
-extern void func_000A7360(char *);
-extern void func_000A0888(char *, char *);
-extern void func_000A0B40(char *, char *);
-extern void func_000A1080(char *, char *);
-extern void func_000A1AC0(char *, Vec4 *, Vec4 *, float);
+extern void func_000A7360(Kite *);
+extern void func_000A0888(Kite *, void *);
+extern void func_000A0B40(Kite *, void *);
+extern void func_000A1080(Kite *, void *);
+extern void func_000A1AC0(Kite *, Vec4 *, Vec4 *, float);
 extern void func_000A7C90(Vec4 *, Vec4 *, void *, Vec4 *, Vec4 *);
 extern int AI_UpdateVelocity(void *, float, float);
 extern int AI_CheckPathPoint(void *, void *, float, float);
 extern float iosGetRandom(void);
 extern void *memset(void *, int, unsigned int);
-extern int ClipCollisionDirectCallBack(ClipResult *, Vec4 *, Vec4 *, void *, int (*)(), int, int, int (*)(), void *);
-extern void *GetGeometryPointerCollisionDB(ClipResult *);
+extern int ClipCollisionDirectCallBack(Geo *, Vec4 *, Vec4 *, void *, int (*)(), int, int, int (*)(), void *);
+extern void *GetGeometryPointerCollisionDB(Geo *);
 extern float *GetCollisionDBPlane(void *);
 extern int AI_JudgeNotCharaObjFunc();
 extern int AI_JudgeColAttrFunc();
@@ -43,10 +149,8 @@ extern void AI_GetHitPosPerpendicular(Vec4 *, Vec4 *, Vec4 *, Vec4 *, int);
 extern float AI_GetInterRatio(float, float, float, float, float);
 extern void AI_GetSmallAnimalAIParam(void *, void *, void *, void *, void *, void *);
 
-static inline void quatRotateVector(Vec4 *out, Vec4 *quat0, Vec4 *vec0)
+static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
 {
-    register Vec4 *vec asm("$2") = vec0;
-    register Vec4 *quat asm("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -72,7 +176,7 @@ static inline void quatRotateVector(Vec4 *out, Vec4 *quat0, Vec4 *vec0)
                          "vmove.z vf14, vf15\n"
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
-                         : : "r"(vec), "r"(quat));
+                         : : "r"(vec), "r"(quat), "r"(vec));
     __asm__ __volatile__("vmulax.xyzw ACC, vf14, vf8x\n"
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
@@ -169,12 +273,6 @@ static inline float dist3(Vec4 *a, Vec4 *b)
     return d;
 }
 
-static inline float slope(Vec4 *a, Vec4 *b)
-{
-    float d = dist3(a, b);
-    return (a->f[1] - b->f[1]) / d;
-}
-
 static inline float xzDistSq(Vec4 *a, Vec4 *b)
 {
     float d;
@@ -197,14 +295,56 @@ static inline float fsqrt(float x)
     return r;
 }
 
-static inline void setTargets(char *w)
+static inline float slope(Vec4 *a, Vec4 *b)
 {
-    addXYZ(V(w, 0x590), V(w, 0x600), V(w, 0x5D0));
-    addXYZ(V(w, 0x5A0), V(w, 0x680), V(w, 0x5E0));
-    addXYZ(V(w, 0x5B0), V(w, 0x640), V(w, 0x5D0));
+    float d = dist3(a, b);
+
+    return (a->f[1] - b->f[1]) / d;
 }
 
-static void func_000A8018(char *w)
+static inline int findGround(Vec4 *out, Vec4 *from, Vec4 *to, float minSlope)
+{
+    Geo hit;
+
+    if (ClipCollisionDirectCallBack(&hit, from, to, gcGlobalVar.x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)
+        && GetCollisionDBPlane(GetGeometryPointerCollisionDB(&hit))[1] > minSlope) {
+        out->q = hit.pos.q;
+        return 1;
+    }
+    return 0;
+}
+
+static inline void setTargets(Kite *w)
+{
+    addXYZ(&w->x590, &w->x600, &w->x5D0);
+    addXYZ(&w->x5A0, &w->x680, &w->x5E0);
+    addXYZ(&w->x5B0, &w->x640, &w->x5D0);
+}
+
+/* Puts pos on the line from a to b as seen from above, at the height the line has there. */
+static inline void projectOnLine(Vec4 *out, Vec4 *pos, Vec4 *a, Vec4 *b, float y)
+{
+    Vec4 flatA;
+    Vec4 flatB;
+    Vec4 hit;
+    float height;
+    float whole;
+    float part;
+
+    flatA.q = a->q;
+    flatB.q = b->q;
+    pos->f[1] = y;
+    height = pos->f[1];
+    flatA.f[1] = height;
+    flatB.f[1] = height;
+    AI_GetHitPosPerpendicular(&hit, pos, &flatA, &flatB, 1);
+    whole = dist3(&flatA, &flatB);
+    part = dist3(&hit, &flatB);
+    hit.f[1] = AI_GetInterRatio(part, height, whole, b->f[1], a->f[1]);
+    out->q = hit.q;
+}
+
+static void func_000A8018(Kite *w)
 {
     Vec4 s10;
     Vec4 s20;
@@ -212,32 +352,18 @@ static void func_000A8018(char *w)
     Vec4 s40;
     Vec4 s50;
     Vec4 s60;
-    Vec4 s70;
-    Vec4 s80;
-    ClipResult s90;
+    Obj *tgt;
+    Obj *me;
     void *th;
-    char *tgt;
-    register char * me asm("$23");
     int mode;
     int sel;
-    int st;
-    register float len asm("$21");
-    float f;
-    float r;
-    float y;
-    float lim;
-    float py;
+    float len;
     float v;
-    int hit;
-    char *ch;
-    char *l3;
-    Vec4 *pos;
-    Vec4 *flat;
 
     th = isysGetThisSubThread();
-    tgt = GetLayoutClass(P(w, 0x24));
+    tgt = GetLayoutClass(w->x24);
     me = GetLayoutClass(th);
-    mode = I(GetCharacterClass(isysGetThisSubThread()), 0x750);
+    mode = GetCharacterClass(isysGetThisSubThread())->mode;
     if (mode == ControlMode_KITE_DEFAULT)
         sel = 0x1C;
     else if (mode == ControlMode_KITE_TAKEOFF)
@@ -252,163 +378,171 @@ static void func_000A8018(char *w)
         sel = 0x21;
     else
         sel = 0x1C;
-    I(w, 0x260) = sel;
-    quatRotateVector(V(w, 0x230), (Vec4 *)P(me, 0x13C), &ZUnitVector);
-    Q(w, 0x240) = Q(w, 0x230);
-    I(w, 0x244) = 0;
-    normalize(V(w, 0x240), V(w, 0x240));
-    conjugate(V(w, 0x250), (Vec4 *)P(me, 0x13C));
-    subXYZ(V(w, 0x340), (Vec4 *)P(tgt, 0x134), V(w, 0x330));
-    if (F(gcGlobalVar, 0x190) > 0.0f)
-        vecScale(V(w, 0x340), V(w, 0x340), 1.0f / F(gcGlobalVar, 0x190));
+    w->x260 = sel;
+    quatRotateVector(&w->x230, me->quat, &ZUnitVector);
+    w->x240.q = w->x230.q;
+    w->x240.f[1] = 0.0f;
+    normalize(&w->x240, &w->x240);
+    conjugate(&w->x250, me->quat);
+    subXYZ(&w->x340, tgt->pos, &w->x330);
+    if (gcGlobalVar.x190 > 0.0f)
+        vecScale(&w->x340, &w->x340, 1.0f / gcGlobalVar.x190);
     else
-        setZero(V(w, 0x340));
-    len = length3(V(w, 0x340));
-    F(w, 0x324) = len;
+        setZero(&w->x340);
+    len = length3(&w->x340);
+    w->x324 = len;
     if (len > 50.0f) {
-        setZero(V(w, 0x340));
-        F(w, 0x324) = 0.0f;
+        setZero(&w->x340);
+        w->x324 = 0.0f;
     }
     func_000A7360(w);
-    st = I(w, 0x274);
-    if (st == 7) {
-        AI_UpdateVelocity(w + 0x7EC, F(w, 0x324), 5.0f);
-        __asm__ volatile("");
-        func_000A0888(w, w + 0x7D0);
-        func_000A0B40(w, w + 0x7D0);
-        func_000A1080(w, w + 0x7D0);
-        Q(w, 0x590) = Q(w, 0x840);
-        Q(w, 0x5A0) = Q(w, 0x850);
-        Q(w, 0x5B0) = Q(w, 0x860);
-    } else if (st == 9 && I(w, 0x38) == 0 && I(w, 0x3C) != 0x24) {
-        void *th2 = isysGetThisSubThread();
-        if (AI_CheckPathPoint(th2, V(w, 0x590), 5.0f, 100.0f)) {
-            r = iosGetRandom() * 10.0f + 10.0f;
-            Q(w, 0x5E0) = Q(w, 0x5D0);
-            F(w, 0x5D0) = iosGetRandom();
-            F(w, 0x5D4) = iosGetRandom();
-            F(w, 0x5D8) = iosGetRandom();
-            vecScale(V(w, 0x5D0), V(w, 0x5D0), 2.0f);
-            subXYZ(V(w, 0x5D0), V(w, 0x5D0), &All1Vector);
-            normalize(V(w, 0x5D0), V(w, 0x5D0));
-            vecScale(V(w, 0x5D0), V(w, 0x5D0), F(P(w, 0x20), 0x14));
-            F(w, 0x5DC) = iosGetRandom();
-            Q(w, 0x5A0) = *(s128 *)P(GetLayoutClass(th2), 0x134);
-            func_000A1AC0(w, V(w, 0x590), V(w, 0x5D0), r);
-            addXYZ(V(w, 0x5B0), V(w, 0x640), V(w, 0x5D0));
-            I(w, 0x2A0) = 0;
-            F(w, 0x29C) = 3.0f;
-        }
-    } else if (st == 0 || st == 10) {
-        setTargets(w);
-        f = F(w, 0x790) * 0.5f;
-        f = f * f;
-        if (!(xzDistSq(V(w, 0x590), (Vec4 *)P(GetLayoutClass(isysGetThisSubThread()), 0x134)) <= f))
-            func_000A7C90(V(w, 0x590), V(w, 0x5A0), w + 0x780, V(w, 0x590), V(w, 0x5B0));
-    } else if (st == 12) {
-        float c = 0.70710665f;
-        setTargets(w);
-        if (F(P(w, 0x20), 0xF4) > 0.0f) {
-            char *lay = GetLayoutClass(isysGetThisSubThread());
-            memset(&s80, 0, 16);
-            s80.f[1] = F(w, 0x7A0);
-            s70 = s80;
-            s50.q = s60.q = *(s128 *)P(lay, 0x134);
-            s60.f[1] -= F(P(w, 0x20), 0xF8);
-            hit = 0;
-            if (ClipCollisionDirectCallBack(&s90, &s50, &s60, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0,
-                                            AI_JudgeColAttrFunc, 0) &&
-                GetCollisionDBPlane(GetGeometryPointerCollisionDB(&s90))[1] > c) {
-                hit = 1;
-                s70.q = s90.c.pos.q;
-            }
-            f = s70.f[1];
-            if (hit)
-                F(w, 0x7A0) = f;
-            th = isysGetThisSubThread();
-            ch = GetCharacterClass(th);
-            l3 = GetLayoutClass(th);
-            if (I(ch, 0xFF0) != 0 && GetCollisionDBPlane(ch + 0xFF8)[1] < c) {
-                I(w, 0x2E4) = 0;
-                if (I(w, 0x7A4) == 0)
-                    F(w, 0x79C) = F(P(l3, 0x134), 4);
-                I(w, 0x7A4) = 1;
-            } else {
-                I(w, 0x7A4) = 0;
-                F(w, 0x79C) = RO_0017FCEC;
-            }
-            y = f + F(P(w, 0x20), 0xF4);
-            lim = F(P(w, 0x20), 0xFC) * 0.7f;
-            py = F(P(me, 0x134), 4);
-            if (lim < py - y)
-                y = py - lim;
-            F(w, 0x5B4) = F(w, 0x5A4) = F(w, 0x594) = y;
-        }
-    } else if (st == 13) {
-        setTargets(w);
-        s60.q = *(s128 *)P(me, 0x134);
-        s60.f[1] = 0.0f;
-        s70.q = Q(w, 0x600);
-        s80.q = Q(w, 0x680);
-        f = s60.f[1];
-        s70.f[1] = f;
-        s80.f[1] = f;
-        AI_GetHitPosPerpendicular(&s90.v.a, &s60, &s70, &s80, 1);
-        s90.v.a.f[1] = AI_GetInterRatio(dist3(&s90.v.a, &s80), f, dist3(&s70, &s80), F(w, 0x684),
-                                            F(w, 0x604));
-        s50.q = s90.v.a.q;
-        if (s50.f[1] < F(w, 0x7AC))
-            F(w, 0x7AC) = s50.f[1];
-        if (f < F(P(w, 0x20), 0xF4))
-            F(w, 0x5B4) = F(w, 0x5A4) = F(w, 0x594) = F(w, 0x7AC);
-        v = F(P(w, 0x20), 0x10C);
-        if (v < f)
-            v = -v;
-        AI_UpdateVelocity(w + 0x7A8, -F(P(w, 0x20), 0x110), v);
-        F(w, 0x7B0) += F(w, 0x7A8) * F(gcGlobalVar, 0x190);
-        F(w, 0x5B4) += F(w, 0x7B0);
-        F(w, 0x5A4) += F(w, 0x7B0);
-        F(w, 0x594) += F(w, 0x7B0);
-    } else if (st != 14) {
-        setTargets(w);
-    }
-    addXYZ(&s40, V(w, 0x600), V(w, 0x5D0));
-    if (I(w, 0x40) == 0 || !(F(P(w, 0x20), 0xF4) > 0.0f)) {
-        if (I(w, 0) != 6)
-            I(w, 0x7A4) = 0;
-        F(w, 0x79C) = RO_0017FCEC;
-    }
-    s10.q = Q(w, 0x590);
-    if (I(w, 0x580) != 0 && I(w, 0x614) >= 0) {
+    if (w->x274 == 7) {
+        Vec4 *a = &w->x590;
+        Vec4 *b = &w->x5A0;
+        Vec4 *c = &w->x5B0;
 
-        s70.q = *(s128 *)P(me, 0x134);
-        s80.q = Q(w, 0x590);
-        s90.v.a.q = Q(w, 0x5A0);
-        f = 0.0f;
-        s70.f[1] = f;
-        s80.f[1] = f;
-        s90.v.a.f[1] = f;
-        AI_GetHitPosPerpendicular(&s90.v.b, &s70, &s80, &s90.v.a, 1);
-        s90.v.b.f[1] = AI_GetInterRatio(dist3(&s90.v.b, &s90.v.a), f, dist3(&s80, &s90.v.a), F(w, 0x5A4),
-                                    F(w, 0x594));
-        s30 = s90.v.b;
-        s60 = s90.v.b;
-        Q(w, 0x5C0) = s90.v.b.q;
+        AI_UpdateVelocity(&w->x7EC, w->x324, 5.0f);
+        func_000A0888(w, &w->x7D0);
+        func_000A0B40(w, &w->x7D0);
+        func_000A1080(w, &w->x7D0);
+        a->q = w->x840.q;
+        b->q = w->x850.q;
+        c->q = w->x860.q;
+    } else if (w->x274 == 9 && w->x38 == 0 && w->x3C != 0x24) {
+        void *self = isysGetThisSubThread();
+        Vec4 *a = &w->x590;
+        Vec4 *b = &w->x5A0;
+        Vec4 *c = &w->x5B0;
+
+        if (AI_CheckPathPoint(self, a, 5.0f, 100.0f)) {
+            float r = iosGetRandom() * 10.0f + 10.0f;
+
+            w->x5E0.q = w->x5D0.q;
+            w->x5D0.f[0] = iosGetRandom();
+            w->x5D0.f[1] = iosGetRandom();
+            w->x5D0.f[2] = iosGetRandom();
+            vecScale(&w->x5D0, &w->x5D0, 2.0f);
+            subXYZ(&w->x5D0, &w->x5D0, &All1Vector);
+            normalize(&w->x5D0, &w->x5D0);
+            vecScale(&w->x5D0, &w->x5D0, w->x20->x14);
+            w->x5D0.f[3] = iosGetRandom();
+            b->q = GetLayoutClass(self)->pos->q;
+            func_000A1AC0(w, a, &w->x5D0, r);
+            addXYZ(c, &w->x640, &w->x5D0);
+            w->x2A0 = 0;
+            w->x29C = 3.0f;
+        }
+    } else if (w->x274 == 0 || w->x274 == 10) {
+        setTargets(w);
+        {
+        void *self = isysGetThisSubThread();
+        float range = w->x790 * 0.5f;
+        Obj *obj = GetLayoutClass(self);
+
+        range *= range;
+        if (!(xzDistSq(&w->x590, obj->pos) <= range))
+            func_000A7C90(&w->x590, &w->x5A0, &w->x780, &w->x590, &w->x5B0);
+        }
+    } else if (w->x274 == 12) {
+        float minSlope = 0.70710665f;
+
+        setTargets(w);
+        if (w->x20->xF4 > 0.0f) {
+            Obj *obj;
+            Chr *chr;
+            void *self;
+            float ground;
+            float lim;
+            float top;
+            Vec4 pos;
+            Vec4 start;
+            int found;
+
+            obj = GetLayoutClass(isysGetThisSubThread());
+            memset(&start, 0, 0x10);
+            start.f[1] = w->x7A0;
+            pos = start;
+            s50.q = s60.q = obj->pos->q;
+            s60.f[1] -= w->x20->xF8;
+            found = findGround(&pos, &s50, &s60, minSlope);
+            ground = pos.f[1];
+            if (found)
+                w->x7A0 = ground;
+            self = isysGetThisSubThread();
+            chr = GetCharacterClass(self);
+            obj = GetLayoutClass(self);
+            if (chr->xFF0 != 0 && GetCollisionDBPlane(chr->xFF8)[1] < minSlope) {
+                w->x2E4 = 0;
+                if (w->x7A4 == 0)
+                    w->x79C = obj->pos->f[1];
+                w->x7A4 = 1;
+            } else {
+                w->x7A4 = 0;
+                w->x79C = RO_0017FCEC;
+            }
+            v = ground + w->x20->xF4;
+            top = me->pos->f[1];
+            lim = w->x20->xFC * 0.7f;
+            if (lim < top - v)
+                v = top - lim;
+            w->x5B0.f[1] = w->x590.f[1] = w->x5A0.f[1] = v;
+        }
+    } else if (w->x274 == 13) {
+        float *speed;
+        float accel;
+
+        setTargets(w);
+        s60.q = me->pos->q;
+        projectOnLine(&s50, &s60, &w->x600, &w->x680, 0.0f);
+        if (s50.f[1] < w->x7AC)
+            w->x7AC = s50.f[1];
+        if (w->x20->xF4 > 0.0f)
+            w->x5B0.f[1] = w->x590.f[1] = w->x5A0.f[1] = w->x7AC;
+        speed = &w->x7A8;
+        v = w->x20->x10C;
+        accel = -w->x20->x110;
+        if (v < 0.0f)
+            v = -v;
+        AI_UpdateVelocity(speed, accel, v);
+        w->x7B0 += *speed * gcGlobalVar.x190;
+        w->x5A0.f[1] += w->x7B0;
+        w->x590.f[1] += w->x7B0;
+        w->x5B0.f[1] += w->x7B0;
+    } else if (w->x274 != 14) {
+        setTargets(w);
     }
-    if (I(w, 0x764) != 0)
-        s20.q = Q(w, 0x770);
+    addXYZ(&s40, &w->x600, &w->x5D0);
+    if (w->x40 == 0 || !(w->x20->xF4 > 0.0f)) {
+        if (w->x0 == 6) {
+            w->x79C = RO_0017FCEC;
+        } else {
+            w->x7A4 = 0;
+            w->x79C = RO_0017FCEC;
+        }
+    }
+    s10.q = w->x590.q;
+    if (w->x580 != 0 && w->x614 >= 0) {
+        Vec4 flat;
+        float y = 0.0f;
+
+        flat.q = me->pos->q;
+        projectOnLine(&s60, &flat, &w->x590, &w->x5A0, y);
+        w->x5C0.q = s60.q;
+        s30.q = s60.q;
+    }
+    if (w->x764 != 0)
+        s20.q = w->x770.q;
     else
-        s20.q = Q(w, 0x590);
-    AI_GetSmallAnimalAIParam(w + 0x50, P(tgt, 0x134), P(me, 0x134), w + 0x250, w + 0x230, w + 0x240);
-    AI_GetSmallAnimalAIParam(w + 0x1D0, &s30, P(me, 0x134), w + 0x250, w + 0x230, w + 0x240);
-    AI_GetSmallAnimalAIParam(w + 0xB0, &s20, P(me, 0x134), w + 0x250, w + 0x230, w + 0x240);
-    AI_GetSmallAnimalAIParam(w + 0x110, &s10, P(me, 0x134), w + 0x250, w + 0x230, w + 0x240);
-    AI_GetSmallAnimalAIParam(w + 0x170, &s40, P(me, 0x134), w + 0x250, w + 0x230, w + 0x240);
-    F(w, 0x58C) = slope(V(w, 0x590), V(w, 0x5A0));
+        s20.q = w->x590.q;
+    AI_GetSmallAnimalAIParam(&w->x50, tgt->pos, me->pos, &w->x250, &w->x230, &w->x240);
+    AI_GetSmallAnimalAIParam(&w->x1D0, &s30, me->pos, &w->x250, &w->x230, &w->x240);
+    AI_GetSmallAnimalAIParam(&w->xB0, &s20, me->pos, &w->x250, &w->x230, &w->x240);
+    AI_GetSmallAnimalAIParam(&w->x110, &s10, me->pos, &w->x250, &w->x230, &w->x240);
+    AI_GetSmallAnimalAIParam(&w->x170, &s40, me->pos, &w->x250, &w->x230, &w->x240);
+    w->x58C = slope(&w->x590, &w->x5A0);
     {
-        float t = slope(V(w, 0x590), V(w, 0x5A0));
-        F(w, 0x588) = fsqrt(1.0f - t * t);
+        float t = slope(&w->x590, &w->x5A0);
+
+        w->x588 = fsqrt(1.0f - t * t);
     }
 }
-
-#endif
