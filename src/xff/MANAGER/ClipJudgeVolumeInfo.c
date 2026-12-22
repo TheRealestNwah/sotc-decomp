@@ -1,6 +1,5 @@
-/* Parked: 2 diffs (was 3). Writing sp[i] as (int)sp + (i << 2) gives the
- * size-axis loop's base-first addu. Remaining: the hoisted ZeroVector address
- * is built through $v1 in the Original, $v0 here (pins on the hoisted copy: 4). */
+/* Parked: 2 diffs. Remaining: the hoisted ZeroVector address is built through $v1 in the
+ * Original, $v0 here. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -124,9 +123,29 @@ static inline float squareDistance(float *a, float *b)
     return r;
 }
 
+static inline void clampBox(float *p, void *size)
+{
+    Vec4 s;
+    float *d = p;
+    int i;
+
+    iosAbsVector(&s, size);
+    for (i = 0; i < 3; i++) {
+        float v = p[i];
+        float e = s.f[i];
+        if (v < 0.0f)
+            v = -v;
+        if (v > 0.001f) {
+            float r = e / v;
+            if (r < 1.0f)
+                lerpXYZ(d, d, ZeroVector, r);
+        }
+    }
+}
+
 float ClipJudgeVolumeInfo(s128 *out, char *info, s128 *pos)
 {
-    Vec4 buf[11];
+    Vec4 buf[10];
     float *m;
     float *lp;
     int i;
@@ -150,20 +169,7 @@ float ClipJudgeVolumeInfo(s128 *out, char *info, s128 *pos)
             func_00072B58(lp, info, lp);
             break;
         case 2: {
-            float *sp = buf[10].f;
-            float *dst = lp;
-            iosAbsVector(sp, info + 0x40);
-            for (i = 0; i < 3; i++) {
-                float v = lp[i];
-                float s = *(float *)((int)sp + (i << 2));
-                if (v < 0.0f)
-                    v = -v;
-                if (v > 0.001f) {
-                    float r = s / v;
-                    if (r < 1.0f)
-                        lerpXYZ(dst, dst, ZeroVector, r);
-                }
-            }
+            clampBox(lp, info + 0x40);
             break;
         }
         }
