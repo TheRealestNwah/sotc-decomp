@@ -1,4 +1,4 @@
-/* func_0005ABD8: Parked attempt, 180 diffs. Was dropped at 217 (structure and constants right; permuter draft). Swapping two declarations (sweep) took it to 180. Remaining: register allocation. */
+/* func_0005ABD8: Parked attempt, 8 diffs (was 180), same size, built with -fno-strict-aliasing. Rewritten on the shape of func_0005A750: the AI work pointer is fetched before the character class, the skip override comes after *out = 0, the slope limit is computed inside the test, each wall-stop arm sets hit, the control word and *out itself (cross-jumping merges them as in the Original), the second side test is a nested if, and the touch-wall angle is a block local. A permuter variant that wraps the first a assignment in a bogus if (slot) scores 1 but is not kept (it changes meaning). Remaining: tgt and skip swap $s5/$s6 (7 words), and the final flag test is a bnez where the Original has bnel. */
 #ifdef NONMATCHING
 
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -8,133 +8,126 @@ extern float GetPlaneSlopeDegree(void *);
 extern float iosGetATan2fExact(float, float);
 extern float adjustAnglePI(float);
 extern void func_0005BD98(void *, float *, float *, void *, void *);
-extern int func_0005A320(void *, float *, char *, float);
-extern char *ScriptCtrlDef_SCRGoL;
-extern char *ScriptCtrlDef_SCRGoR;
-extern char *ScriptCtrlDef_SCRHorseWallStopL;
-extern char *ScriptCtrlDef_SCRHorseWallStopR;
-extern char *ScriptCtrlDef_SCRHorseTouchWallL;
-extern char *ScriptCtrlDef_SCRHorseTouchWallR;
+extern int func_0005A320(void *, float, float *, char *);
+typedef struct {
+    int pad0;
+    int status;
+} ScriptCtrlDef;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGoL;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGoR;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRHorseWallStopL;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRHorseWallStopR;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRHorseTouchWallL;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRHorseTouchWallR;
 extern float RO_0017D4EC;
+#define BIT(d, def) ((int)(((d) >> (def)->status) & 1))
+#define DEG 0.017453293f
 int func_0005ABD8(void *obj, void *plane, void *tgt, int skip, int flag, int *out, float *slot, char *ctrl, float f12, float f13, float f14, float f15, float f16, float *outDist, float *outAng)
 {
   Vec4 v;
   float dist;
   float ang;
-  char *cc = GetCharacterClass(obj);
   char *ai = GetSCRCharaAIWorkPtr(obj);
-  float lim;
+  char *cc = GetCharacterClass(obj);
   float r;
   float a;
   float s;
   float t;
   float lo;
   int hit;
-  int right;
-  unsigned long d;
+
   *out = 0;
-  lim = (*((float *) (cc + 0x400))) * 57.29578f;
   if (flag == 0)
-  {
     skip = 1;
-  }
-  if (!(lim <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
-  {
+  if (!(*(float *)(cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
     return 0;
-  }
   hit = 0;
-  r = (*((float **) (ai + 0x41C4)))[1];
+  r = (*(float **)(ai + 0x41C4))[1];
   if (skip != 0)
-  {
     r = 0;
-  }
   func_0005BD98(obj, &dist, &ang, tgt, plane);
-  a = (0 <= ang) ? (ang - (1.5707963f - (r * 0.017453293f))) : (ang + (1.5707963f - (r * 0.017453293f)));
+  if (0 <= ang)
+    a = ang - (1.5707963f - r * DEG);
+  else
+    a = ang + (1.5707963f - r * DEG);
   *outDist = dist;
   *outAng = a;
-  if (skip == 0)
-  {
-    if ((dist < f16) || (0.29999999f <= (*((float *) (ai + 0x41C8)))))
-    {
-      d = *((unsigned long *) (ctrl + 0x1C0));
-      right = 1;
-      if (((int) ((d >> (*((int *) (ScriptCtrlDef_SCRGoR + 4)))) & 1)) == 0)
-      {
+  if (skip == 0) {
+    if (dist < f16 || 0.29999999f <= *(float *)(ai + 0x41C8)) {
+      unsigned long d;
+      int right;
+
+      d = *(unsigned long *)(ctrl + 0x1C0);
+      if (BIT(d, ScriptCtrlDef_SCRGoR))
+        right = 1;
+      else if (BIT(d, ScriptCtrlDef_SCRGoL))
         right = 0;
-        if (((int) ((d >> (*((int *) (ScriptCtrlDef_SCRGoL + 4)))) & 1)) == 0)
-        {
-          s = slot[2];
-          if (__builtin_fabsf(s) <= (*((float **) (ai + 0x41C4)))[0])
-          {
-            if (0 < ang)
-            {
-              right = 1;
-            }
-          }
+      else {
+        s = slot[2];
+        if (__builtin_fabsf(s) <= (*(float **)(ai + 0x41C4))[0]) {
+          if (0 < ang)
+            right = 1;
           else
-          {
+            right = 0;
+        } else {
+          if (0 <= s)
             right = 1;
-            if (!(0 <= s))
-            {
-              hit = 1;
-              right = 0;
-            }
-          }
+          else
+            right = 0;
         }
       }
-      hit = 1;
-      if (right != 0)
-      {
-        *((unsigned long *) (ctrl + 0x1C0)) = d | (1L << (*((int *) (ScriptCtrlDef_SCRHorseWallStopR + 4))));
-      }
-      else
-      {
-        *((unsigned long *) (ctrl + 0x1C0)) = d | (1L << (*((int *) (ScriptCtrlDef_SCRHorseWallStopL + 4))));
-      }
-      *out = hit;
-    }
-    else
-      if (dist <= f14)
-    {
-      t = f15 * 0.017453293f;
-      lo = t + (-3.1415926f);
-      if ((ang <= lo) || ((3.1415926f - t) <= ang))
-      {
-        d = *((unsigned long *) (ctrl + 0x1C0));
-        right = 0;
-        if (((int) ((d >> (*((int *) (ScriptCtrlDef_SCRGoR + 4)))) & 1)) != 0)
-        {
-          right = 1;
-        }
-        else
-          if (((int) ((d >> (*((int *) (ScriptCtrlDef_SCRGoL + 4)))) & 1)) == 0)
-        {
-          s = slot[2];
-          if ((__builtin_fabsf(s) <= (*((float **) (ai + 0x41C4)))[0]) ? (lo <= ang) : (0 <= s))
-          {
-            right = 1;
-          }
-        }
-        *((unsigned long *) (ctrl + 0x1C0)) = d | (1L << (*((int *) (((right != 0) ? (ScriptCtrlDef_SCRHorseWallStopR) : (ScriptCtrlDef_SCRHorseWallStopL)) + 4))));
+      if (right != 0) {
+        hit = 1;
+        *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
         *out = hit;
+      } else {
+        hit = 1;
+        *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+        *out = hit;
+      }
+    } else if (dist <= f14) {
+      t = f15 * DEG;
+      lo = t + -3.1415926f;
+      if (ang <= lo || 3.1415926f - t <= ang) {
+        unsigned long d;
+        int right;
+
+        d = *(unsigned long *)(ctrl + 0x1C0);
+        right = 0;
+        if (BIT(d, ScriptCtrlDef_SCRGoR))
+          right = 1;
+        else if (!BIT(d, ScriptCtrlDef_SCRGoL)) {
+          s = slot[2];
+          if (__builtin_fabsf(s) <= (*(float **)(ai + 0x41C4))[0]) {
+            if (lo <= ang)
+              right = 1;
+          } else {
+            if (0 <= s)
+              right = 1;
+          }
+        }
+        if (right != 0) {
+          hit = 1;
+          *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
+          *out = hit;
+        } else {
+          hit = 1;
+          *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+          *out = hit;
+        }
       }
     }
   }
-  if ((dist <= f12) && (hit == 0))
-  {
+  if (dist <= f12 && hit == 0) {
     hit = 1;
-    if ((skip == 0) && (dist <= f13))
-    {
-      t = (*((float **) (ai + 0x41C4)))[0x98 / 4] * 0.017453293f;
-      if (t < a)
-      {
-        *((unsigned long *) (ctrl + 0x1C0)) |= 1L << (*((int *) (ScriptCtrlDef_SCRHorseTouchWallR + 4)));
+    if (skip == 0 && dist <= f13) {
+      float u = (*(float **)(ai + 0x41C4))[0x98 / 4] * DEG;
+
+      if (u < a) {
+        *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
         *out = hit;
-      }
-      else
-        if (a < (-t))
-      {
-        *((unsigned long *) (ctrl + 0x1C0)) |= 1L << (*((int *) (ScriptCtrlDef_SCRHorseTouchWallL + 4)));
+      } else if (a < -u) {
+        *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallL->status;
         *out = hit;
       }
     }
@@ -169,7 +162,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(v), "r"(v) : "memory");
     *((float *) (ai + 0x4224)) = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
-    func_0005A320(obj, slot, ctrl, a);
+    func_0005A320(obj, a, slot, ctrl);
   }
   if (flag == 0)
   {
