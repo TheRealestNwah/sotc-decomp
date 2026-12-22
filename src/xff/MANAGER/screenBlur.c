@@ -1,7 +1,11 @@
-/* Parked: 17 diffs with -fno-strict-aliasing (set for this file in config/ee_cflags.json; 187 without). The last unmatched function in its group. Draws the screen blur as rotated, scaled copies of the frame. BgVec compound literals build the rect and rgba, uv is written field by field (a compound literal stores it in a different order), the gsReg values are cast to unsigned long, the vertices are float v[4][4], and the angle uses (float)(count - i); the scalar locals are declared in stack-slot order. The w == 256 TEX0 operands are pinned, the TBP | 0x10000 value to $a1 and the constant to $v0, behind an empty asm. In the rotation path ox/oy are computed after the vertex setup (the Original divides there), and the vertices are built from four temps with z/w stored first and v[0][0] stored last. In the straight path fh/fw are pinned to $f5/$f4. Left: the w == 256 TEX0 lui register ($v1 in the Original), the r[2]/r[3] store order, f-register picks in the rotation path (float register pins there have no effect) and its vertex store order. The {0x80,0x80,0x80,0x80} literal must land at RO_0013C9C0. */
-#ifdef NONMATCHING
-typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4f;
-typedef struct { int v[4]; } __attribute__((aligned(16))) BgVec;
+/* Draws the screen blur as count rotated, scaled copies of the frame, each fainter than the last.
+ */
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(16))) Vec4f;
+typedef struct {
+    int x, y, w, h;
+} __attribute__((aligned(16))) BgVec;
 
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -30,22 +34,22 @@ static inline void vu0ApplyMatrix(void *v, void *out, void *m)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
+                         :
+                         : "r"(out), "r"(m), "r"(v)
+                         : "memory");
 }
 
 #define TOFIX(f) (((int)(f) << 4) + (int)(((f) - (float)(int)(f)) * 16.0f) + 0x8000)
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
-void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, float angle, float zoom)
+void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, float angle,
+                float zoom)
 {
     BgVec col;
     BgVec rgba;
     BgVec uv;
     int uvs[2][2];
     int xy[4];
-    float r[4];
-    float mat[16] __attribute__((aligned(16)));
-    float v[4][4] __attribute__((aligned(16)));
     int i;
     float scale;
     long tex0;
@@ -69,15 +73,15 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     gsReg(0x3F, 0);
     gsReg(8, 5);
     gsReg(0x14, 0x60);
-    col = (BgVec){ { (-w / 2) << 4, (-h / 2) << 4, w << 4, h << 4 } };
-    rgba = (BgVec){ { 0x80, 0x80, 0x80, 0x80 } };
-    uv.v[0] = 4; uv.v[1] = 4; uv.v[2] = sw << 4; uv.v[3] = sh << 4;
+    col = (BgVec){(-w / 2) << 4, (-h / 2) << 4, w << 4, h << 4};
+    rgba = (BgVec){0x80, 0x80, 0x80, 0x80};
+    uv = (BgVec){4, 4, sw << 4, sh << 4};
     gsReg(6, getDrawBufferAddressTBP() | ((unsigned long)(sw / 64) << 14) | tex0);
-    spriteTexFast(col.v[0], col.v[1], col.v[2], col.v[3], 0xFFFFFF, uv.v, rgba.v, 0);
+    spriteTexFast(col.x, col.y, col.w, col.h, 0xFFFFFF, &uv.x, &rgba.x, 0);
     gsReg(0x47, 0x31001);
     gsReg(0x3F, 0);
     if (w == 0x100)
-        { register long t asm("$5"); register long k asm("$2"); t = getFrameBufferSizeTBP() | 0x10000; k = 0xC402L << 19; __asm__("" : "+r"(t), "+r"(k)); gsReg(6, t | k); }
+        gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | (0xC402L << 19));
     else
         gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | tex0);
     gsReg(0x4C, getDrawBufferAddressFBP() | ((unsigned long)((sw >> 6) & 0x3F) << 16));
@@ -85,10 +89,10 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     gsReg(0x18, ((0x800 - sw / 2) << 4) | ((unsigned long)((0x800 - sh / 2) << 4) << 32));
     gsReg(0x40, ((unsigned long)(sw - 1) << 16) | ((unsigned long)(sh - 1) << 48));
     gsReg(0x42, 0x44);
-    col.v[0] = 0x80;
-    col.v[1] = 0x80;
-    col.v[2] = 0x80;
-    col.v[3] = alpha;
+    col.x = 0x80;
+    col.y = 0x80;
+    col.w = 0x80;
+    col.h = alpha;
     gsReg(8, 5);
     for (i = 0; i < count; i++) {
         div++;
@@ -98,17 +102,17 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
         uvs[1][1] = h;
         n = count - i;
         scale = (zoom - 1.0f) * (float)n / (float)count + 1.0f;
-        col.v[3] = 0x80 / div;
-        if (col.v[3] <= 0)
+        col.h = 0x80 / div;
+        if (col.h <= 0)
             continue;
-        gsReg(1, col.v[0] | ((unsigned long)col.v[1] << 8) | ((unsigned long)col.v[2] << 16) | ((unsigned long)col.v[3] << 24) | (0x3F800000L << 32));
+        gsReg(1, col.x | ((unsigned long)col.y << 8) | ((unsigned long)col.w << 16) |
+                     ((unsigned long)col.h << 24) | (0x3F800000L << 32));
         if (ABS(angle) < 0.015707961f) {
-            register float fh asm("$f5") = (float)sh * scale;
-            register float fw asm("$f4") = (float)sw * scale;
-            r[0] = (float)(dx * n / count) - fw * 0.5f;
-            r[1] = (float)(dy * n / count) - fh * 0.5f;
-            r[2] = r[0] + fw;
-            r[3] = r[1] + fh;
+            float fw = (float)sw * scale;
+            float fh = (float)sh * scale;
+            float r[4] = {(float)(dx * n / count) - fw * 0.5f, (float)(dy * n / count) - fh * 0.5f,
+                          (float)(dx * n / count) - fw * 0.5f + fw,
+                          (float)(dy * n / count) - fh * 0.5f + fh};
             gsReg(0, 0x156);
             xy[0] = TOFIX(r[0]);
             xy[1] = TOFIX(r[1]);
@@ -120,31 +124,15 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             gsReg(4, xy[2] | ((unsigned long)xy[3] << 16) | (-1L << 32));
         } else {
             float ang = -angle * (float)(count - i) / (float)count;
+            float mat[16] __attribute__((aligned(16)));
+            float v[4][4] __attribute__((aligned(16))) = {
+                {(float)-sw * scale * 0.5f, (float)-sh * scale * 0.5f, 0.0f, 1.0f},
+                {(float)sw * scale * 0.5f, (float)-sh * scale * 0.5f, 0.0f, 1.0f},
+                {(float)-sw * scale * 0.5f, (float)sh * scale * 0.5f, 0.0f, 1.0f},
+                {(float)sw * scale * 0.5f, (float)sh * scale * 0.5f, 0.0f, 1.0f}};
             float ox;
             float oy;
             int k;
-            {
-            float x0 = (float)-sw * scale * 0.5f;
-            float x1 = (float)sw * scale * 0.5f;
-            float y0 = (float)-sh * scale * 0.5f;
-            float y1 = (float)sh * scale * 0.5f;
-            v[0][2] = 0.0f;
-            v[0][3] = 1.0f;
-            v[1][2] = 0.0f;
-            v[1][3] = 1.0f;
-            v[2][2] = 0.0f;
-            v[2][3] = 1.0f;
-            v[3][2] = 0.0f;
-            v[3][3] = 1.0f;
-            v[0][1] = y0;
-            v[1][1] = y0;
-            v[1][0] = x1;
-            v[2][0] = x0;
-            v[2][1] = y1;
-            v[3][0] = x1;
-            v[3][1] = y1;
-            v[0][0] = x0;
-            }
             ox = (float)(dx * n / count);
             oy = (float)(dy * n / count);
             gsReg(0, 0x154);
@@ -153,7 +141,8 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
                 vu0ApplyMatrix(&v[k], &v[k], mat);
                 v[k][0] += ox;
                 v[k][1] += oy;
-                gsReg(3, ((uvs[k % 2][0] << 4) + 8) | ((unsigned long)((uvs[k / 2][1] << 4) + 8) << 16));
+                gsReg(3, ((uvs[k % 2][0] << 4) + 8) |
+                             ((unsigned long)((uvs[k / 2][1] << 4) + 8) << 16));
                 xy[0] = TOFIX(v[k][0]);
                 xy[1] = TOFIX(v[k][1]);
                 gsReg(4, xy[0] | ((unsigned long)xy[1] << 16) | (-1L << 32));
@@ -165,4 +154,3 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     iosSetRootDC();
     iosDlPopLayer();
 }
-#endif
