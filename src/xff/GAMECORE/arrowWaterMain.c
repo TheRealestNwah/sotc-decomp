@@ -1,17 +1,21 @@
+/* Ripples of the arrows in the water. B_0018AD70 holds the 25 ripples; each has a leaf-like work entry of 0x80
+ * bytes. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 typedef int s128 __attribute__((mode(TI)));
-/* Arrow-water ripple effect: a 25-entry table of slots and the 0x80-byte ripple objects behind it.
- * Needs -fno-strict-aliasing. */
 typedef struct {
     int on;
     int prev;
-    int pad8;
+    int layout;
     float t;
-    int handle;
+    int needsPlace;
 } ArrowWater;
 
 extern ArrowWater B_0018AD70[25];
-typedef struct { char pad0[0x190]; float dt; char pad194[0x9C]; char x230[4]; } GlobalVar;
-extern GlobalVar gcGlobalVar;
+extern struct {
+    char pad0[0x190];
+    float dt;
+    char pad194[0x9C];
+    char waterFinder[4];
+} gcGlobalVar;
 extern int *getSpecialEffectObjWork(void *);
 extern char *getEditWorkInitData(int);
 extern void func_00053058(void *, void *, void *);
@@ -187,94 +191,73 @@ static int func_00054598(char *p, int i)
     addXYZ(pos, (float *)(p + 0x20), ofs);
     d = 0.1f;
     y = *(float *)(p + 0x24);
-    return GetWaterSurfacePositionY(out, pos, gcGlobalVar.x230, y + d, y - d);
+    return GetWaterSurfacePositionY(out, pos, gcGlobalVar.waterFinder, y + d, y - d);
 }
 
-typedef struct {
-    char *owner;
-    char pad4[0xF0];
-    int count;
-    char padF8[4];
-    float param[6];
-    char pad114[4];
-    int live;
-    int x11C;
-    int groups;
-    char pad124[0x2C];
-    int cursor;
-} WaterWork;
-
-static inline int pending(ArrowWater *e)
+static inline int isNew(int i)
 {
-    if (e->on != 0) {
-        if (e->prev == 0)
-            return 1;
-    }
+    if (B_0018AD70[i].on != 0 && B_0018AD70[i].prev == 0)
+        return 1;
     return 0;
 }
 
-static inline void spawnNew(WaterWork *w, char *obj)
-{
-    int i;
-
-    w->live = 0;
-    w->x11C = 0;
-    for (i = 0; i < w->count; i++) {
-        if (pending(&B_0018AD70[i]))
-            func_00054388(obj + i * 0x80, i);
-    }
-}
-
-static inline void ageAll(void)
-{
-    int i;
-
-    for (i = 0; i < 25; i++) {
-        B_0018AD70[i].prev = B_0018AD70[i].on;
-        if (B_0018AD70[i].on != 0)
-            B_0018AD70[i].t += gcGlobalVar.dt;
-    }
-}
+#define WI(o) (*(int *)(w + (o)))
+#define WF(o) (*(float *)(w + (o)))
+#define DF(o) (*(float *)(d + (o)))
 
 void arrowWaterMain(char *obj)
 {
-    void **work = (void **)getSpecialEffectObjWork(obj);
-    WaterWork *w = work[0];
-    char *water = work[1];
-    char *group = work[2];
+    int *work = getSpecialEffectObjWork(obj);
+    char *w = (char *)work[0];
+    char *ripples = (char *)work[1];
+    char *groups = (char *)work[2];
     char *d = getEditWorkInitData(*(int *)(*(char **)(obj + 0x1C) + 8));
-    char *p;
-    int k;
+    char *group = groups;
+    char *ripple;
     int i;
-    char *g = group;
+    int j;
 
-    spawnNew(w, water);
-    func_00053058(obj, w, water);
-    w->param[0] = *(float *)(d + 0x10);
-    w->param[1] = *(float *)(d + 0x14);
-    w->param[2] = *(float *)(d + 0x18);
-    w->param[3] = *(float *)(d + 0x1C);
-    w->param[4] = *(float *)(d + 0x20);
-    w->param[5] = *(float *)(d + 0x24);
-    k = w->cursor;
-    for (i = 0; i < w->count; i++, k++) {
-        if (k >= w->count)
-            k = 0;
-        if (B_0018AD70[k].on != 0 && B_0018AD70[k].handle != 0) {
-            B_0018AD70[k].handle = func_00054598(water + k * 0x80, k);
-            w->cursor = k + 1;
+    WI(0x118) = 0;
+    WI(0x11C) = 0;
+    for (i = 0; i < WI(0xF4); i++) {
+        if (isNew(i))
+            func_00054388(ripples + i * 0x80, i);
+    }
+    func_00053058(obj, w, ripples);
+    WF(0xFC) = DF(0x10);
+    WF(0x100) = DF(0x14);
+    WF(0x104) = DF(0x18);
+    WF(0x108) = DF(0x1C);
+    WF(0x10C) = DF(0x20);
+    WF(0x110) = DF(0x24);
+    /* Place one waiting ripple per frame, taking turns from the cursor at +0x150. */
+    j = WI(0x150);
+    for (i = 0; i < WI(0xF4); i++, j++) {
+        if (j >= WI(0xF4))
+            j = 0;
+        if (B_0018AD70[j].on != 0 && B_0018AD70[j].needsPlace != 0) {
+            B_0018AD70[j].needsPlace = func_00054598(ripples + j * 0x80, j);
+            WI(0x150) = j + 1;
             break;
         }
     }
-    for (p = water, i = 0; i < w->count; i++, p += 0x80) {
+    for (i = 0, ripple = ripples; i < WI(0xF4); i++, ripple += 0x80) {
         if (B_0018AD70[i].on != 0) {
-            func_00052A38(p);
-            func_000540D0(p, i);
-            w->live++;
+            func_00052A38(ripple);
+            func_000540D0(ripple, i);
+            WI(0x118)++;
         }
     }
-    for (i = 0; i < w->groups; i++, g += 0x40)
-        func_00052D18(&w->groups, g);
-    func_00053AE0(obj, w, water, d, group);
-    ageAll();
+    for (i = 0; i < WI(0x120); i++, group += 0x40)
+        func_00052D18(w + 0x120, group);
+    func_00053AE0(obj, w, ripples, d, groups);
+    {
+        int k;
+
+        for (k = 0; k < 25; k++) {
+            B_0018AD70[k].prev = B_0018AD70[k].on;
+            if (B_0018AD70[k].on != 0)
+                B_0018AD70[k].t += gcGlobalVar.dt;
+        }
+    }
 }
