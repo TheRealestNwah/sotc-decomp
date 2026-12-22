@@ -1,5 +1,3 @@
-/* Parked attempt: full length (1348 words incl. the split epilogue tail), 1031 differing words. */
-#ifdef NONMATCHING
 #include "common.h"
 
 typedef union {
@@ -18,6 +16,11 @@ typedef struct {
     float radius;
     char pad28[8];
 } Point;
+
+typedef struct {
+    long a;
+    long b;
+} Quad;
 
 typedef struct Node {
     int obj;
@@ -68,7 +71,7 @@ typedef struct {
     int flagged;
     int group;
     char pad14[4];
-    void *(*geo)(s128 *, s128 *, void *, Point *);
+    void *(*geo)(s128 *, s128 *, void *, Point *, int);
     int needGeo;
     int boss;
     char pad24[0xC];
@@ -118,14 +121,14 @@ extern void isysGroupForExit(void *, int);
 extern char *getLayoutPointData(void *, int);
 extern int gexsFlagChk(int, int);
 extern int tailsFlagChk(int, int);
-extern int bossStatGetDeadBossNum(int);
+extern int bossStatGetDeadBossNum(void);
 extern unsigned int iosGetMallocRootPtnRemainSize(void);
 extern int stagemanager_checkstageAlreadyLoadedByStrptr(void *);
 extern int stagemanager_getStageNumberWithStageDataStrptr(void *);
 extern void stagemanager_loadstage_nowait_norefcount(int);
 extern void getStageLayoutGeometryPointer(void *, int, void *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
-extern int loadObj(void *, LoadArgs *, void *, void *);
+extern int loadObj(void *, LoadArgs *, void *, void *, int, int);
 extern int func_000B6A58(Mgr *, List *, int, int);
 extern unsigned int *func_000B7460(Node *);
 extern int func_000B74C0(Rec *, int);
@@ -143,8 +146,9 @@ static inline float distSq(void *a, void *b)
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni %0, vf7\n"
-                         : "=r"(d) : "r"(a), "r"(b));
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
 }
 
@@ -173,72 +177,66 @@ static inline int dldCount(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
 }
 
-static inline int listRemove(List *l, Node *n)
+static inline int listRemove(List *list, Node *n)
 {
-    Node *p;
-    Node *prev;
+    Node *p, *prev;
 
-    if (n == 0) {
-        return 0;
-    }
-    p = l->head;
-    prev = 0;
-    while (p != 0) {
-        if (p == n) {
-            if (prev != 0) {
-                prev->next = n->next;
+    if (list->head) {
+        p = list->head;
+        prev = 0;
+        for (; p; p = p->next) {
+            if (p == n) {
+                if (prev)
+                    prev->next = n->next;
+                if (list->head == n)
+                    list->head = n->next;
+                if (list->tail == n)
+                    list->tail = prev;
+                list->n--;
+                return 1;
             }
-            if (l->head == n) {
-                l->head = n->next;
-            }
-            if (l->tail == n) {
-                l->tail = prev;
-            }
-            l->n--;
-            return 1;
+            prev = p;
         }
-        prev = p;
-        p = p->next;
+        return 0;
     }
     return 0;
 }
 
-#define LIST_APPEND(l, x)              \
-    if ((x) != 0) {                    \
-        if ((l)->tail == 0) {          \
-            (l)->head = (x);           \
-        } else {                       \
-            (l)->tail->next = (x);     \
-        }                              \
-        (x)->next = 0;                 \
-        (l)->tail = (x);               \
-        (l)->n++;                      \
+static inline void listAppend(List *list, Node *n)
+{
+    if (n) {
+        if (list->tail)
+            list->tail->next = n;
+        else
+            list->head = n;
+        n->next = 0;
+        list->tail = n;
+        list->n++;
     }
+}
 
 static inline void release(Mgr *m, List *l, Node *n)
 {
-    if (listRemove(l, n)) {
-        LIST_APPEND(&m->free, n);
-    }
+    if (n && listRemove(l, n))
+        listAppend(&m->free, n);
 }
 
-static inline Node *attach(Mgr *m, Rec *r, Node *n)
+static inline Node *takeFromPool(Mgr *m, List *l)
 {
-    if (n != 0) {
-        listRemove(&m->free, n);
-        LIST_APPEND(&r->list, n);
-    } else {
-        Node *h = m->pool.head;
+    Node *n = m->pool.head;
 
-        if (listRemove(&m->pool, h)) {
-            LIST_APPEND(&r->list, h);
-            n = h;
+    if (n) {
+        if (listRemove(&m->pool, n)) {
+            listAppend(l, n);
+            return n;
         }
     }
-    return n;
+    return 0;
 }
 
-void func_000B5548(Mgr *m, char *layout)
+/* Keeps the ten nearest small-animal spawn points in m->cur, hands their nodes over from the last frame's
+   table, trims and refills each point's list, and loads at most one animal per call. */
+static void func_000B5548(Mgr *m, char *layout)
 {
     char buf[0x40];
     Vec4 pos;
@@ -250,188 +248,164 @@ void func_000B5548(Mgr *m, char *layout)
     float sc[4];
     AnimalType *types;
     Table *cur;
+    Table *t;
     void **it;
     char *obj;
     int i;
     int j;
     int k;
-    register int pass asm("$23");
+    int pass;
     int base;
     int total;
 
-    cur = &m->cur;
+    t = &m->cur;
+    types = *(AnimalType **)(SH_SmallAnimalTypeDEFAULT + 0x10);
+    m->full = 0;
+    t->count = 0;
     {
-        char *b0 = (char *)m + 0x120;
-        int mm = -1;
-        char *b4 = (char *)m + 0x124, *b8 = (char *)m + 0x128, *bC = (char *)m + 0x12C;
-        int *p = (int *)((char *)m + 0x130);
-        int off = 0;
-        int n = 9;
-        float f;
+        int n;
 
-        types = *(AnimalType **)(SH_SmallAnimalTypeDEFAULT + 0x10);
-        f = RO_001800A4;
-        m->full = 0;
-        cur->count = 0;
-        do {
-            *(int *)(b0 + off) = mm;
-            *(int *)(b4 + off) = mm;
-            *(float *)(b8 + off) = f;
-            *(int *)(bC + off) = 0;
-            n--;
-            off += 0x1C;
-            p[0] = 0;
-            p[1] = 0;
-            p[2] = 0;
-            p += 7;
-        } while (n >= 0);
+        for (n = 0; n < 10; n++) {
+            List *l = &t->rec[n].list;
+
+            t->rec[n].id = -1;
+            t->rec[n].idx = -1;
+            t->rec[n].dist = RO_001800A4;
+            t->rec[n].point = 0;
+            l->n = 0;
+            l->head = 0;
+            l->tail = 0;
+        }
     }
 
     obj = 0;
     for (it = isysGroupForFirst(gcGlobalVar + 0x2F4, 0); it != 0; it = isysGroupForNext(it, 0)) {
         unsigned int idx;
+        register unsigned int *pd asm("$3");
 
         obj = *it;
-        if (*(unsigned int **)(obj + 0x58) == 0) {
-            continue;
-        }
-        for (idx = 0; idx < **(unsigned int **)(obj + 0x58); idx++) {
-            Rec *first = (Rec *)((char *)m + 0x120);
-            Point *pt = (Point *)getLayoutPointData(*(void **)(obj + 0x58), idx);
-            float d = distSq(pt, *(void **)(layout + 0x134));
-            float r2 = 22500.0f;
-            int n;
+        pd = *(unsigned int **)(obj + 0x58);
+        if (pd != 0) {
+            for (idx = 0; idx < *pd; idx++, pd = *(unsigned int **)(obj + 0x58)) {
+                Point *pt = (Point *)getLayoutPointData(pd, idx);
+                float d = distSq(pt, *(void **)(layout + 0x134));
+                float r2 = 22500.0f;
 
-            if (types[pt->type].group != m->group) {
-                continue;
-            }
-            if (pt->radius > 0.0f) {
-                r2 = pt->radius * pt->radius;
-            }
-            if (!(d < r2)) {
-                continue;
-            }
-            n = cur->count;
-            if (n == 0) {
-                first->dist = d;
-                first->id = *(int *)(*(char **)(obj + 0x38) + 0x1C);
-                first->point = pt;
-                first->idx = idx;
-            } else {
-                Rec *r;
-
-                if (n == 10) {
-                    if (cur->rec[9].dist < d) {
-                        continue;
-                    }
-                    n = 9;
-                    cur->count = 9;
-                }
-                j = 0;
-                if (n < 0) {
+                if (types[pt->type].group != m->group)
                     continue;
-                }
-                r = &cur->rec[0];
-                while (!(d < r->dist)) {
-                    if (j == n) {
-                        break;
+                if (pt->radius > 0.0f)
+                    r2 = pt->radius * pt->radius;
+                if (!(d < r2))
+                    continue;
+                if (t->count == 0) {
+                    Rec *r = m->cur.rec;
+
+                    r->id = *(int *)(*(char **)(obj + 0x38) + 0x1C);
+                    r->idx = idx;
+                    r->dist = d;
+                    r->point = pt;
+                    t->count++;
+                } else {
+                    int a;
+                    int b;
+
+                    if (t->count == 10) {
+                        if (t->rec[9].dist < d)
+                            continue;
+                        t->count = 9;
                     }
-                    j++;
-                    r++;
-                    if (n < j) {
-                        goto next;
+                    for (a = 0; a <= t->count; a++) {
+                        Rec *r = &t->rec[a];
+
+                        if (d < r->dist || a == t->count) {
+                            for (b = t->count - 1; b >= a; b--)
+                                t->rec[b + 1] = t->rec[b];
+                            r->id = *(int *)(*(char **)(obj + 0x38) + 0x1C);
+                            r->idx = idx;
+                            r->dist = d;
+                            r->point = pt;
+                            t->count++;
+                            break;
+                        }
                     }
                 }
-                for (k = n - 1; k >= j; k--) {
-                    cur->rec[k + 1] = cur->rec[k];
-                }
-                r->point = pt;
-                r->id = *(int *)(*(char **)(obj + 0x38) + 0x1C);
-                r->dist = d;
-                r->idx = idx;
             }
-            cur->count++;
-        next:;
         }
     }
     if (obj != 0) {
         isysGroupForExit(obj, 0);
     }
 
-    for (k = 0; k < m->old.count; k++) {
-        Rec *o = &m->old.rec[k];
-        int found = 0;
+    /* Keeps gcse from reusing t: the Original computes m + 0x11C a second time. */
+    __asm__("" : "+r"(m));
+    {
+        int count = m->old.count;
 
-        {
-            int n = cur->count;
+        cur = &m->cur;
+        __asm__("");
+        k = 0;
+        if (count > 0) {
+            do {
+                Rec *o = &m->old.rec[k];
+                int jj;
+                int found = 0;
 
-            j = 0;
-            if (n <= 0) {
-                goto done;
-            }
-            if (cur->rec[0].id == o->id && cur->rec[0].idx == o->idx) {
-                cur->rec[0].list = o->list;
-                found = 1;
-                goto done;
-            }
-            j = 1;
-        top:
-            if (j < n) {
-                if (cur->rec[j].id == o->id && cur->rec[j].idx == o->idx) {
-                    cur->rec[j].list = o->list;
-                    found = 1;
-                } else {
-                    j++;
-                    goto top;
-                }
-            }
-        done:;
-        }
-        if (found == 0) {
-            int c = o->list.n;
+                for (jj = 0; jj < cur->count; jj++) {
+                    Rec *r = &cur->rec[jj];
 
-            if (c > 0) {
-                Node *n = o->list.head;
-
-                do {
-                    Node *next = n->next;
-
-                    if (n->busy == 0) {
-                        release(m, &o->list, n);
+                    if (r->id == o->id && r->idx == o->idx) {
+                        r->list = o->list;
+                        found = 1;
+                        break;
                     }
-                    n = next;
-                } while (--c != 0);
-            }
-            if (o->list.n > 0) {
-                Rec *dst = 0;
+                }
+                if (found == 0) {
+                    Node *n = o->list.head;
+                    int c = o->list.n;
 
-                if (cur->count >= 10) {
-                    Rec *r = &cur->rec[0];
+                    if (c > 0) {
+                        int left = c;
 
-                    for (j = 1; j < cur->count; j++, r++) {
-                        if (func_000B7500(r) == 0) {
-                            dst = r;
-                            break;
+                        do {
+                            Node *next = n->next;
+
+                            if (n->busy == 0) {
+                                release(m, &o->list, n);
+                            }
+                            n = next;
+                        } while (--left != 0);
+                    }
+                    if (o->list.n > 0) {
+                        Rec *dst = 0;
+
+                        if (cur->count >= 10) {
+                            for (jj = 0; jj < cur->count; jj++) {
+                                if (func_000B7500(&cur->rec[jj]) == 0) {
+                                    dst = &cur->rec[jj];
+                                    break;
+                                }
+                            }
+                        } else {
+                            dst = &cur->rec[cur->count++];
+                        }
+                        if (dst != 0) {
+                            *dst = *o;
+                            dst->point = &dst->list.head->data;
+                            dst->dist = distSq(dst->point, *(void **)(layout + 0x134));
                         }
                     }
-                } else {
-                    dst = &cur->rec[cur->count++];
                 }
-                if (dst != 0) {
-                    *dst = *o;
-                    dst->point = &dst->list.head->data;
-                    dst->dist = distSq(dst->point, *(void **)(layout + 0x134));
-                }
-            }
+            } while (++k < m->old.count);
         }
     }
 
-    pass = 0;
     base = func_000B7540(cur);
+    pass = 0;
     do {
         total = base;
         for (j = 0; j < cur->count; j++) {
             Rec *r = &cur->rec[j];
+            List *l = &r->list;
             Point *pt = r->point;
             float r2 = 22500.0f;
             int want = 0;
@@ -440,80 +414,97 @@ void func_000B5548(Mgr *m, char *layout)
                 r2 = pt->radius * pt->radius;
             }
             if (types[pt->type].flagged != 0) {
-                if (pt->nflags > 0) {
-                    i = 0;
-                    do {
-                        int f = pt->flagBase + i;
+                int f1i;
 
-                        if (f < 0x40) {
-                            if (gexsFlagChk(r->id, f) == 0 || func_000B74C0(r, pt->flagBase + i) != 0) {
-                                want += want < pt->max;
-                            }
+                for (f1i = 0; f1i < pt->nflags; f1i++) {
+                    int f = pt->flagBase + f1i;
+
+                    if (f < 0x40) {
+                        if (gexsFlagChk(r->id, f) == 0 || func_000B74C0(r, pt->flagBase + f1i) != 0) {
+                            want += want < pt->max;
                         }
-                    } while (++i < pt->nflags);
+                    }
                 }
             } else {
                 want = pt->max;
             }
-            if (types[pt->type].boss != 0 && bossStatGetDeadBossNum(pt->type) < want) {
-                want = bossStatGetDeadBossNum(pt->type);
+            if (types[pt->type].boss != 0 && bossStatGetDeadBossNum() < want) {
+                want = bossStatGetDeadBossNum();
             }
             if (m->max < want + total) {
                 want = m->max - total;
             }
             if (pass == 0) {
-                if (want < r->list.n) {
-                    Node *h = r->list.head;
-                    int n0 = r->list.n;
+                if (want < l->n) {
+                    Node *p = l->head;
+                    int n0 = l->n;
 
-                    if (h != 0) {
-                        Node *p = h->next;
+                    if (p != 0) {
+                        int ti;
 
-                        for (i = 1; i < n0; i++) {
+                        p = p->next;
+
+                        for (ti = 1; ti < n0; ti++) {
                             Node *next = p->next;
 
                             if (p->busy == 0) {
-                                release(m, &r->list, p);
+                                release(m, l, p);
                             }
-                            if (!(want < r->list.n)) {
+                            if (!(want < l->n)) {
                                 goto trimmed;
                             }
                             p = next;
                         }
                     }
-                    if (want < r->list.n && r->list.head->busy == 0) {
-                        release(m, &r->list, r->list.head);
+                    if (want < l->n) {
+                        p = l->head;
+                        if (p->busy == 0) {
+                            release(m, l, p);
+                        }
                     }
                 trimmed:
-                    want = r->list.n;
+                    want = l->n;
                 }
-            } else if (MGR.f13D0 == 0 && r->list.n < want && MGR.f13C0 == 0 && r->dist < r2) {
+            } else if (MGR.f13D0 == 0 && l->n < want && MGR.f13C0 == 0 && r->dist < r2) {
                 Node *n = 0;
                 int fp = -1;
 
                 if (types[pt->type].flagged != 0) {
-                    if (pt->nflags > 0) {
-                        i = 0;
-                        do {
-                            int f = pt->flagBase + i;
+                    int f2i = 0;
 
-                            if (f < 0x40 && gexsFlagChk(r->id, f) == 0 && func_000B74C0(r, pt->flagBase + i) == 0) {
-                                fp = pt->flagBase + i;
+                    if (pt->nflags > 0) {
+                        do {
+                            int f = pt->flagBase + f2i;
+
+                            if (f < 0x40 && gexsFlagChk(r->id, f) == 0 && func_000B74C0(r, pt->flagBase + f2i) == 0) {
+                                fp = pt->flagBase + f2i;
                                 break;
                             }
-                        } while (++i < pt->nflags);
+                        } while (++f2i < pt->nflags);
                     }
                     if (fp != -1) {
-                        n = attach(m, r, func_000B75B0(m, fp));
+                        n = func_000B75B0(m, fp);
+                        if (n != 0) {
+                            listRemove(&m->free, n);
+                            listAppend(l, n);
+                        } else {
+                            n = takeFromPool(m, l);
+                        }
                     }
                 } else {
-                    n = attach(m, r, func_000B7600(m, r->idx, r->id));
+                    n = func_000B7600(m, r->idx, r->id);
+                    if (n != 0) {
+                        listRemove(&m->free, n);
+                        listAppend(l, n);
+                    } else {
+                        n = takeFromPool(m, l);
+                    }
                 }
                 if (n != 0) {
                     n->data = *pt;
                     n->id = r->id;
-                    n->fp = fp;
                     n->idx = r->idx;
+                    n->fp = fp;
                     if (types[n->data.type].flagged != 0 && tailsFlagChk(n->id, fp) != 0) {
                         n->tails = 1;
                     }
@@ -540,13 +531,15 @@ void func_000B5548(Mgr *m, char *layout)
     if (MGR.f13D0 == 0) {
         for (j = 0; j < cur->count; j++) {
             Rec *r = &cur->rec[j];
-            Node *p = r->list.head;
+            List *l = &r->list;
+            Node *p = l->head;
             Point *pt = r->point;
             int loaded = 0;
             Node *q;
 
             for (q = p; q != 0; q = q->next) {
-                loaded = q->obj != 0 ? loaded + 1 : loaded;
+                if (q->obj != 0)
+                    loaded++;
             }
             for (; p != 0; p = p->next) {
                 int fail = 0;
@@ -554,7 +547,7 @@ void func_000B5548(Mgr *m, char *layout)
                 if (MGR.f13C4 != 0 || p->obj != 0 || stagemanager_checkstageAlreadyLoadedByStrptr(func_000B7460(p)) == 0) {
                     continue;
                 }
-                if ((float)iosGetMallocRootPtnRemainSize() > 1258291.1f) {
+                if ((float)iosGetMallocRootPtnRemainSize() > 1258291.2f) {
                     char *cls = dldResolve(func_000B7460(p));
                     unsigned int *tbl = (unsigned int *)dldBase((unsigned int *)(cls + 4));
 
@@ -577,63 +570,71 @@ void func_000B5548(Mgr *m, char *layout)
                             for (i = 0; i < cnt; i++, e += 0x4C) {
                                 char *model = dldResolve((unsigned int *)(e + 4));
                                 void *geo = 0;
+                                int loadedObj;
                                 int h;
-                                AnimalType *t;
 
+                                loadedObj = p->obj;
                                 pos.q = pt->pos;
                                 __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&quat) : "memory");
-                                if (p->obj != 0) {
+                                if (loadedObj != 0) {
                                     geo = buf;
-                                    getStageLayoutGeometryPointer(buf, p->obj, e + 0x10);
+                                    getStageLayoutGeometryPointer(buf, loadedObj, e + 0x10);
                                 } else {
-                                    t = &types[pt->type];
-                                    if (t->geo != 0) {
-                                        geo = t->geo(&pos, &quat, buf, pt);
+                                    if (types[pt->type].geo != 0) {
+                                        geo = types[pt->type].geo(&pos, &quat, buf, pt, loaded);
                                         if (types[pt->type].needGeo != 0 && geo == 0) {
                                             fail = 1;
                                             break;
                                         }
                                     }
                                 }
-                                sc[0] = *(float *)(e + 0x30);
-                                sc[1] = *(float *)(e + 0x34);
+                                {
+                                    float v = *(float *)(e + 0x30);
+
+                                    sc[0] = v;
+                                    {
+                                        register float y asm("$f1") = *(float *)(e + 0x34);
+
+                                        sc[1] = y;
+                                    }
+                                    v = *(float *)(e + 0x38);
+                                    sc[2] = v;
+                                }
                                 sc[3] = 1.0f;
-                                sc[2] = *(float *)(e + 0x38);
-                                *(s128 *)scale = *(s128 *)sc;
+                                *(Quad *)scale = *(Quad *)sc;
                                 posv[0] = -*(float *)(e + 0x18);
                                 posv[1] = *(float *)(e + 0x1C);
-                                posv[3] = 1.0f;
                                 posv[2] = -*(float *)(e + 0x20);
+                                posv[3] = 1.0f;
                                 GetQuaternionByDegEulerYXZ(rotq, *(float *)(e + 0x24), -*(float *)(e + 0x28),
                                                            *(float *)(e + 0x2C));
-                                args.scale = scale;
-                                args.pos = posv;
-                                args.geo = geo;
                                 args.a = 0;
+                                args.pos = posv;
                                 args.rot = rotq;
+                                args.scale = scale;
+                                args.geo = geo;
                                 args.x8 = *(int *)(e + 8);
                                 args.model = dldResolve((unsigned int *)(e + 0x3C));
                                 args.x40 = *(float *)(e + 0x40);
-                                args.z0 = 0;
                                 args.x44 = *(int *)(e + 0x44);
+                                args.z0 = 0;
                                 args.z1 = 0;
                                 args.one = 1;
-                                args.z2 = 0;
                                 args.x14 = *(int *)(e + 0x14);
+                                args.z2 = 0;
                                 args.z3 = 0;
                                 if (i == 0) {
-                                    args.pos = &pos;
                                     args.a = ZeroPoint;
+                                    args.pos = &pos;
                                     args.rot = &quat;
                                 }
-                                h = loadObj(model, &args, rootPtn, gcGlobalVar + 0x280);
-                                if (i != 0) {
-                                    p->obj2 = h;
-                                } else {
+                                h = loadObj(model, &args, rootPtn, gcGlobalVar + 0x280, 0, 4);
+                                if (i == 0) {
                                     p->obj = h;
-                                    if (h == 0) {
+                                    if (h == 0)
                                         break;
-                                    }
+                                } else {
+                                    p->obj2 = h;
                                 }
                             }
                         }
@@ -648,6 +649,6 @@ void func_000B5548(Mgr *m, char *layout)
             }
         }
     }
-    m->old = m->cur;
+    m->old = *cur;
 }
-#endif
+
