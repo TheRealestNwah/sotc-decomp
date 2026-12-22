@@ -1,5 +1,6 @@
-/* Parked: 53 diffs, same size (150 words, was 106; the Original continues into the split tail func_00049FC0). Animation step advance: with o+0x8C clear it advances the fractional cursor (o+0x9C) and clamps both cursors to the key count (o+0x84); otherwise it walks the key list, building a 4x4 basis from each key's quaternion (30-instruction VU0 run: cross products, vmove shuffles, ACC multiply-add) until the y of the transformed delta goes negative, writing -y to *p. Registers pinned: points base s3, quaternion pointer s2. The key loop is entered at its test (goto), o+0xB0 is hoisted into a local before it, and the negative-y exit jumps to the shared return n. Remaining: float temp numbering in the cursor-advance block (f2/f3/f4 vs f5/f1/f2) and in the loop, the (n<<4)+pts operand order, and two pointer copies (sp, s2) the Original makes for the basis asm's operands (an inline-function wrapper doesn't produce them). */
-#ifdef NONMATCHING
+/* Advances the animation cursors along the key list. With +0x8C clear, moves the fractional cursors (+0x9C and
+ * +0x94) on by one step, clamped to the key count, and returns the next key. Otherwise walks the keys from n,
+ * turning each key's offset from +0xB0 into the local frame, until one lies behind (y < 0): *p gets how far. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union {
@@ -9,108 +10,113 @@ typedef union {
     s128 q;
 } Vec;
 
+#define F(b, o) (*(float *)((char *)(b) + (o)))
+#define I(b, o) (*(int *)((char *)(b) + (o)))
+
 extern char XUnitVector[];
 extern char YUnitVector[];
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
 
-int func_00049DA0(char *o, float *p, int n)
+static inline void subtract(void *out, void *a, void *b)
 {
-    struct {
-        Vec v;
-        s128 quat;
-    } L __attribute__((aligned(16)));
-    register char *pts __asm__("$19");
-    register s128 *qp __asm__("$18") = &L.quat;
-    float step;
-    float f;
-    register float lim asm("$4");
-    char *b0;
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "lqc2 vf6, 0x0(%1)\n"
+                         "vsub.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%2)\n"
+                         : : "r"(a), "r"(b), "r"(out) : "memory");
+}
 
-    pts = *(char **)(o + 0x70);
-    GetDifferencialQuaternionWithNoRegularize(qp, YUnitVector, o + 0xC0, XUnitVector);
-    if (*(int *)(o + 0x8C) == 0) {
+/* The out and quat pointers are read-write operands, which gives the Original's copies of them. */
+static inline void rotate(void *out, void *quat, void *v)
+{
+    void *outEnd;
+    void *quatEnd;
+
+    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
+                         "vaddw.xyz vf12, vf0, vf0w\n"
+                         "lqc2 vf11, 0x0(%1)\n"
+                         "vmr32.w vf14, vf0\n"
+                         "vmr32.w vf15, vf0\n"
+                         "vmr32.w vf16, vf0\n"
+                         "vopmula.xyz ACC, vf11, vf12\n"
+                         "vmadd.xyz vf11, vf0, vf0\n"
+                         "vmadd.xyz vf10, vf11, vf12\n"
+                         "vmul.xyz vf13, vf11, vf10\n"
+                         "vopmula.xyz ACC, vf11, vf10\n"
+                         "vmaddw.xyz vf15, vf10, vf11w\n"
+                         "vmsubw.xyz vf16, vf10, vf11w\n"
+                         "vopmula.xyz ACC, vf13, vf12\n"
+                         "vmadd.xyz vf17, vf13, vf12\n"
+                         "vopmula.xyz ACC, vf15, vf12\n"
+                         "vmadd.xyz vf15, vf0, vf0\n"
+                         "vsub.xyz vf14, vf12, vf17\n"
+                         "vmove.yz vf17, vf14\n"
+                         "vmove.y vf14, vf16\n"
+                         "vmove.y vf16, vf15\n"
+                         "vmove.y vf15, vf17\n"
+                         "vmove.z vf14, vf15\n"
+                         "vmove.z vf15, vf16\n"
+                         "vmove.z vf16, vf17\n"
+                         "vmulax.xyzw ACC, vf14, vf8x\n"
+                         "vmadday.xyzw ACC, vf15, vf8y\n"
+                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
+                         "vmaddw.xyzw vf10, vf0, vf8w\n"
+                         "sqc2 vf10, 0x0(%0)\n"
+                         : "=&r"(outEnd), "=&r"(quatEnd) : "r"(v), "0"(out), "1"(quat) : "memory");
+}
+
+static int func_00049DA0(char *o, float *p, int n)
+{
+    Vec v[1];
+    s128 quat[1];
+    s128 *keys = *(s128 **)(o + 0x70);
+    char *origin;
+    int count;
+
+    GetDifferencialQuaternionWithNoRegularize(quat, YUnitVector, o + 0xC0, XUnitVector);
+    if (I(o, 0x8C) == 0) {
+        float step = F(o, 0x344) / F(o, 0x7C);
+        float cursor = F(o, 0x9C);
+
+        F(o, 0x9C) = cursor + step;
         n = 1;
-        f = *(float *)(o + 0x9C);
-        step = *(float *)(o + 0x344) / *(float *)(o + 0x7C);
-        __asm__ volatile("");
-        lim = f - (float)(int)f;
-        f += step;
-        *(float *)(o + 0x9C) = f;
-        if (lim == 0.0f)
+        if (cursor - (float)(int)cursor == 0.0f)
             n = 0;
-        n = n + (int)f;
-        if (*(int *)(o + 0x84) < n)
-            n = *(int *)(o + 0x84);
-        lim = (float)*(int *)(o + 0x84);
-        *(float *)(o + 0x94) = *(float *)(o + 0x94) + step;
-        if (lim < f)
-            *(float *)(o + 0x9C) = lim;
-        if (lim < *(float *)(o + 0x94))
-            *(float *)(o + 0x94) = lim;
-        return n;
-    } else {
-        *(int *)p = 0;
-        b0 = o + 0xB0;
-        goto test;
-        do {
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vsub.xyz vf5, vf5, vf6\n"
-                                 "sqc2 vf5, 0x0(%2)\n"
-                                 :
-                                 : "r"(pts + (n << 4)), "r"(b0), "r"(&L.v)
-                                 : "memory");
-            L.v.w = 1.0f;
-            __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                                 "vaddw.xyz vf12, vf0, vf0w\n"
-                                 "lqc2 vf11, 0x0(%1)\n"
-                                 "vmr32.w vf14, vf0\n"
-                                 "vmr32.w vf15, vf0\n"
-                                 "vmr32.w vf16, vf0\n"
-                                 "vopmula.xyz ACC, vf11, vf12\n"
-                                 "vmadd.xyz vf11, vf0, vf0\n"
-                                 "vmadd.xyz vf10, vf11, vf12\n"
-                                 "vmul.xyz vf13, vf11, vf10\n"
-                                 "vopmula.xyz ACC, vf11, vf10\n"
-                                 "vmaddw.xyz vf15, vf10, vf11w\n"
-                                 "vmsubw.xyz vf16, vf10, vf11w\n"
-                                 "vopmula.xyz ACC, vf13, vf12\n"
-                                 "vmadd.xyz vf17, vf13, vf12\n"
-                                 "vopmula.xyz ACC, vf15, vf12\n"
-                                 "vmadd.xyz vf15, vf0, vf0\n"
-                                 "vsub.xyz vf14, vf12, vf17\n"
-                                 "vmove.yz vf17, vf14\n"
-                                 "vmove.y vf14, vf16\n"
-                                 "vmove.y vf16, vf15\n"
-                                 "vmove.y vf15, vf17\n"
-                                 "vmove.z vf14, vf15\n"
-                                 "vmove.z vf15, vf16\n"
-                                 "vmove.z vf16, vf17\n"
-                                 "vmulax.xyzw ACC, vf14, vf8x\n"
-                                 "vmadday.xyzw ACC, vf15, vf8y\n"
-                                 "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                                 "vmaddw.xyzw vf10, vf0, vf8w\n"
-                                 "sqc2 vf10, 0x0(%2)\n"
-                                 :
-                                 : "r"(&L.v), "r"(qp), "r"(&L.v)
-                                 : "memory");
-            step = L.v.y / *(float *)(o + 0x7C);
-            *(float *)(o + 0x94) = (float)*(int *)(o + 0x90) + step;
-            *(float *)(o + 0x9C) = (float)n + step;
-            if (L.v.y < 0.0f) {
-                *p = -L.v.y;
-                goto out;
-            }
-            if (*(int *)(o + 0x88) != 0)
-                *(int *)(o + 0x90) = *(int *)(o + 0x90) + 1;
-            if (*(int *)(o + 0x90) == *(int *)(o + 0x84))
-                *(int *)(o + 0x90) = *(int *)(o + 0x84) - 1;
-            n++;
-        test:;
-        } while (n < *(int *)(o + 0x84));
-        *(int *)(o + 0x8C) = 0;
-    out:
+        n += (int)F(o, 0x9C);
+        count = I(o, 0x84);
+        if (count < n)
+            n = count;
+        F(o, 0x94) += step;
+        if ((float)I(o, 0x84) < F(o, 0x9C))
+            F(o, 0x9C) = (float)I(o, 0x84);
+        if ((float)I(o, 0x84) < F(o, 0x94))
+            F(o, 0x94) = (float)I(o, 0x84);
         return n;
     }
+    *(int *)p = 0;
+    origin = o + 0xB0;
+    goto test;
+    do {
+        float step;
+
+        subtract(v, keys + n, origin);
+        v->w = 1.0f;
+        rotate(v, quat, v);
+        step = v->y / F(o, 0x7C);
+        F(o, 0x9C) = (float)n + step;
+        F(o, 0x94) = (float)I(o, 0x90) + step;
+        if (v->y < 0.0f) {
+            *p = -v->y;
+            goto out;
+        }
+        if (I(o, 0x88) != 0)
+            I(o, 0x90)++;
+        if (I(o, 0x90) == I(o, 0x84))
+            I(o, 0x90) = I(o, 0x84) - 1;
+        n++;
+    test:;
+    } while (n < (count = I(o, 0x84)));
+    I(o, 0x8C) = 0;
+out:
+    return n;
 }
-#endif
