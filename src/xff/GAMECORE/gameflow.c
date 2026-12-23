@@ -7,6 +7,7 @@
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
+#include "boss_status.h"
 #include "gamecore/gameflow.h"
 
 extern void *isysGetThisSubThread(void);
@@ -37,8 +38,8 @@ extern void SetupStageManager(int);
 extern void SetupStageManagerWithVariationId(int, int);
 extern int gStatCheckPointLoad(void);
 extern float GetTimeAttackTimeLimit(void);
-extern char *bossStatGetDeadBoss(void);
-extern char *bossStatGetActiveBoss(void);
+extern BossStatus *bossStatGetDeadBoss(void);
+extern BossStatus *bossStatGetActiveBoss(void);
 extern void _gameFlagSet(int);
 extern void _gameFlagCls(int);
 extern int _gameFlagChk(int);
@@ -60,7 +61,7 @@ extern void setScrDemoMangerFinishCallback(void (*)(void *), int);
 extern void sheetMgrAllReqWait(int *);
 extern GcGlobal gcGlobalVar;
 extern int gstatKaisouMode;
-extern char *BossStatus_EVIS;
+extern BossStatus *BossStatus_EVIS;
 extern void *SCRGetFirstObj(void *);
 extern void setNowLoadingMessageDisplayFlag(int);
 extern void backStageInit(void);
@@ -72,7 +73,7 @@ extern void DebugSetObjectGeometry(void *, Vec4 *, Vec4 *);
 extern char *GetLayoutClass(void *);
 extern void backStageGobjSave(int);
 extern void gStatUnloadHorseChara(void);
-extern void bossStatSekibanJumpSetHorsePos(char *);
+extern void bossStatSekibanJumpSetHorsePos(BossStatus *);
 extern void *get_main_cameraman(void);
 extern void *get_game_camera(void *);
 extern void reset_game_camera(void *);
@@ -220,9 +221,9 @@ extern void isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void SetCamFinalizerReady(int);
 extern void bossStatInitCloudLayout(void);
 extern void st_opflow(void *, int *);
-extern char *bossStatSrhSheetAliveBoss(void);
+extern BossStatus *bossStatSrhSheetAliveBoss(void);
 extern void bossStatSetActiveBoss(char *);
-extern void bossStatSetDeadBoss(int);
+extern void bossStatSetDeadBoss(BossStatus *);
 extern int bossStatBootChk(void);
 extern void checkReadyPlayerCollision(void);
 extern void setEventScriptEnable(int);
@@ -415,7 +416,7 @@ static void func_000160E0(int timeAttack, int fade)
     int st;
     int stage;
     int bgm;
-    char *boss;
+    BossStatus *boss;
 
     bgm = 0;
     PauseGame(1);
@@ -427,7 +428,7 @@ static void func_000160E0(int timeAttack, int fade)
     stage = gStatCheckPointLoad();
     if (timeAttack && GetTimeAttackTimeLimit() >= 0.0f) {
         TAItem *item;
-        _gameFlagSet(*(int *)(bossStatGetDeadBoss() + 0xCC));
+        _gameFlagSet(bossStatGetDeadBoss()->timeAttackFlag);
         {
             int n = time_attack_get_clear_num();
             item = SH_TimeAttackItemListDEFAULT.items;
@@ -456,11 +457,11 @@ static void func_000160E0(int timeAttack, int fade)
         if (boss) {
             handle = 0;
             bgm = 0;
-            if (*(int *)(boss + 0xD8)) {
+            if (*(int *)&boss->bgmFlag) {
                 unsigned int *h;
-                _gameFlagSet(*(int *)(boss + 0xD8));
+                _gameFlagSet(boss->bgmFlag);
                 if (handle == 0) {
-                    h = (unsigned int *)(boss + 0xD4);
+                    h = &boss->bgm;
                     do {
                         char *res = resourceData(h);
                         if (res)
@@ -486,7 +487,7 @@ static void func_000160E0(int timeAttack, int fade)
 
 static void func_00016450(int unused)
 {
-    char *boss = bossStatGetActiveBoss();
+    BossStatus *boss = bossStatGetActiveBoss();
     void *obj = SCRGetFirstObj(gcGlobalVar.objList);
     Vec4 center;
     Vec4 pos;
@@ -502,18 +503,18 @@ static void func_00016450(int unused)
     SetupStageManager(-1);
     backStageInit();
     ColCont2_Release(getPlayerColCont2(obj));
-    tmp.f[0] = -*(float *)(boss + 0x54);
-    tmp.f[1] = *(float *)(boss + 0x58);
-    tmp.f[2] = -*(float *)(boss + 0x5C);
+    tmp.f[0] = -boss->playerPos[0];
+    tmp.f[1] = boss->playerPos[1];
+    tmp.f[2] = -boss->playerPos[2];
     tmp.f[3] = 1.0f;
     pos = tmp;
-    YattsukeGetSeamlessAreaCenter(&center, *(unsigned char *)(boss + 0x51));
+    YattsukeGetSeamlessAreaCenter(&center, boss->area);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%0)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(&pos), "r"(&center) : "memory");
-    setGeom(obj, &pos, -*(float *)(boss + 0x60));
+    setGeom(obj, &pos, -boss->playerYaw);
     backStageGobjSave(*(int *)(GetLayoutClass(obj) + 0x1A4));
     gStatRestartPlayerChara();
     if (boss != BossStatus_EVIS) {
@@ -528,13 +529,13 @@ static void func_00016450(int unused)
     bossStatSekibanJumpSetHorsePos(boss);
     reset_game_camera(get_game_camera(get_main_cameraman()));
     scrRun();
-    SetupStageManagerWithVariationId(1, *(unsigned char *)(boss + 0x52));
+    SetupStageManagerWithVariationId(1, boss->variation);
     handle = 0;
-    if (*(int *)(boss + 0xD8)) {
+    if (*(int *)&boss->bgmFlag) {
         unsigned int *h;
-        _gameFlagSet(*(int *)(boss + 0xD8));
+        _gameFlagSet(boss->bgmFlag);
         if (handle == 0) {
-            h = (unsigned int *)(boss + 0xD4);
+            h = &boss->bgm;
             do {
                 char *res = resourceData(h);
                 if (res)
@@ -553,7 +554,7 @@ static void func_00016450(int unused)
         scrRun();
     bgmPlay(bgm, 100.0f);
     if (gstatTimeAttackMode && !gstatKaisouMode)
-        timeAttackTimeScriptBegin(getGameHardMode() ? *(float *)(boss + 0xC8) : *(float *)(boss + 0xC4));
+        timeAttackTimeScriptBegin(getGameHardMode() ? boss->hardTimeLimit : boss->timeLimit);
     gameflowBootBossWait = 1;
 }
 
@@ -807,7 +808,7 @@ resume:
     if (!_gameFlagChk(0x1B)) {
         B_00184870 = 0;
     } else {
-        bossStatSetDeadBoss((int)bossStatGetActiveBoss() - 0xEC);
+        bossStatSetDeadBoss(bossStatGetActiveBoss() - 1);
         B_00184870 = 5;
     }
     bossStatInitCloudLayout();
@@ -819,8 +820,8 @@ resume:
     while (B_00184870 == 0) {
         int menu;
         if (D_0017A078) {
-            char *boss = bossStatGetActiveBoss();
-            if (boss && !D_0017A074 && _gameFlagChk(*(int *)(boss + 0x1C)))
+            BossStatus *boss = bossStatGetActiveBoss();
+            if (boss && !D_0017A074 && _gameFlagChk(boss->bootFlag))
                 check_and_boot_boss_subjective_camera_lws_animation(50.0f, 60.0f);
             else
                 end_check_and_boot_boss_subjective_camera_lws_animation();
@@ -871,7 +872,7 @@ resume:
             char *r;
             if (bossStatBootChk() < 0)
                 B_00184870 = 2;
-            r = resourceData((unsigned int *)(bossStatGetActiveBoss() + 0xD0));
+            r = resourceData(&bossStatGetActiveBoss()->leaveArea);
             if (r && nico_CheckPlayerThroughObject(r))
                 B_00184870 = 2;
         }

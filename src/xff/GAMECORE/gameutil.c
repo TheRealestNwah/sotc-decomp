@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "boss_status.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/gameutil.h"
@@ -29,7 +30,7 @@ extern void GetOffsetPositionQuaternion(s128 *, s128 *, s128 *, s128 *);
 extern char *GetCharacterClass(void *);
 extern int GetSkeletonFocusNode(void *);
 extern int GAMEUTIL_get_node_posi_by_id(void *, void *, int);
-extern char *bossStatGetActiveBoss(void);
+extern BossStatus *bossStatGetActiveBoss(void);
 extern void bossStatGetBossCloudPos(s128 *, void *);
 extern void iosGetExceptAxisVector(void *, void *, void *);
 extern int GAMEUTIL_check_and_get_normalize_vector(void *, float *, void *);
@@ -1058,13 +1059,13 @@ static inline char *dldElem(unsigned int *h)
 int GAMEUTIL_is_boss_battle_area(void *pos)
 {
     char buf[0x60];
-    char *boss = bossStatGetActiveBoss();
+    BossStatus *boss = bossStatGetActiveBoss();
     char *cls;
     void *vol;
 
-    if (boss != 0 && (cls = dldBase((unsigned int *)(boss + 0xE0))) != 0 && (vol = *(void **)(cls + 8)) != 0
-        && dldElem((unsigned int *)(boss + 0xE4)) != 0)
-        return CheckPositionInsideOfJudgeVolumeObject(buf, vol, boss + 0xE4, pos);
+    if (boss != 0 && (cls = dldBase(&boss->battleArea)) != 0 && (vol = *(void **)(cls + 8)) != 0
+        && dldElem(&boss->battleAreaPart) != 0)
+        return CheckPositionInsideOfJudgeVolumeObject(buf, vol, &boss->battleAreaPart, pos);
     return 0;
 }
 

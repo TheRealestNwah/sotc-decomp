@@ -23,22 +23,6 @@ typedef struct {
 
 typedef struct { char pad[0x168]; float time; char pad2[0x40]; int flag; } GcGlobal;
 
-typedef struct {
-    char pad0[0x20];
-    int flag;
-    char pad24[0x74 - 0x24];
-    float pos0[3];
-    float rot0;
-    float pos1[3];
-    float rot1;
-    int stage;
-    unsigned int bgm;
-    unsigned int seq;
-    short count;
-    short stage2;
-    unsigned int seq2;
-} DeadBoss;
-
 void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask);
 void st_jumphokoraflow(void);
 

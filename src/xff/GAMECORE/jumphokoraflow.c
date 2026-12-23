@@ -1,6 +1,7 @@
 /* Hokora jump flow Source group: parseHydeObject, the stage-core load/unload helper
  * func_0001A418 and st_jumphokoraflow. */
 
+#include "boss_status.h"
 #include "gamecore/jumphokoraflow.h"
 
 extern char gcGlobalVar[];
@@ -158,7 +159,7 @@ static void func_0001A418(int stage, int bgm, int standby, int a3, int cont, int
 extern int D_0017A2A8;
 extern int BossStatus_POSEIDON;
 extern int AdpcmSeq_HOME_BOSS_12_1;
-extern DeadBoss *bossStatGetDeadBoss(void);
+extern BossStatus *bossStatGetDeadBoss(void);
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
 extern int _gameFlagChk(int);
@@ -200,13 +201,13 @@ static inline int dldResolveInt(unsigned int *h)
 void st_jumphokoraflow(void)
 {
     int bgm = 0;
-    DeadBoss *boss = bossStatGetDeadBoss();
+    BossStatus *boss = bossStatGetDeadBoss();
     int first;
 
     scrInit(isysGetThisSubThread());
     bgmEnvTickProckMask(1);
     if (!_gameFlagChk(0x1B)) {
-        int seq = dldResolveInt(&boss->bgm);
+        int seq = dldResolveInt(&boss->shrineBgm);
         bgm = 0;
         if (seq != 0) {
             while ((bgm = bgmStandby(seq, 0, 0, 0)) == 0)
@@ -253,20 +254,20 @@ void st_jumphokoraflow(void)
         PauseCamFinalizer(1);
         gameflowSheetMgrAllReqWait();
     }
-    func_0001A418(boss->stage, bgm, dldResolveInt(&boss->seq), 0x2D, 0, first);
+    func_0001A418(boss->shrineStage, bgm, dldResolveInt(&boss->shrineSeq), 0x2D, 0, first);
     _gameFlagCls(0x1B);
-    if (boss->stage2 != 0 && jumphokoraFlag[1] != 0 && jumphokoraFlag[1] < boss->count)
-        func_0001A418(boss->stage2, 0, dldResolveInt(&boss->seq2), 0x2D, 0, 0);
-    if (boss->flag != 0)
-        _gameFlagSet(boss->flag);
+    if (boss->shrineStage2 != 0 && jumphokoraFlag[1] != 0 && jumphokoraFlag[1] < boss->shrineStage2Limit)
+        func_0001A418(boss->shrineStage2, 0, dldResolveInt(&boss->shrineSeq2), 0x2D, 0, 0);
+    if (boss->clearFlag != 0)
+        _gameFlagSet(boss->clearFlag);
     setDefaultFsEffect();
     end_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     if (jumphokoraFlag[1] != 0) {
         char *g = gcGlobalVar + 0x2B0;
         int pl = SCRGetFirstObj(g);
         int horse = SCRGetFirstObj(g + 4);
-        gameflowSetPos(pl, boss->pos0[0], boss->pos0[1], boss->pos0[2], 0.0f, boss->rot0, 0.0f);
-        gameflowSetPos(horse, boss->pos1[0], boss->pos1[1], boss->pos1[2], 0.0f, boss->rot1, 0.0f);
+        gameflowSetPos(pl, boss->shrinePos[0], boss->shrinePos[1], boss->shrinePos[2], 0.0f, boss->shrineYaw, 0.0f);
+        gameflowSetPos(horse, boss->shrineHorsePos[0], boss->shrineHorsePos[1], boss->shrineHorsePos[2], 0.0f, boss->shrineHorseYaw, 0.0f);
         scrRun();
         reset_game_camera(get_game_camera(get_main_cameraman()));
         scrRun();
