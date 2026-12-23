@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from tools.sdk_routines import Routine, function_extents, parse_list, signature
+from tools.sdk_routines import Routine, function_extents, parse_list, signature, text_symbols
 
 
 def test_signature_ignores_relocated_fields():
@@ -34,6 +34,27 @@ def test_function_extents_uses_symbol_size_or_next_function():
         "named": (0x40, 0x30),
         "last": (0x80, 0x20),
     }
+
+
+def test_text_symbols_include_hand_written_labels():
+    symbols = [
+        ("", 0x0, 0, 3, 1),  # section symbol
+        ("compiled", 0x0, 0x20, 0x12, 1),
+        ("hand_written", 0x24, 0, 0x11, 1),
+        ("data", 0x0, 4, 0x11, 2),
+    ]
+
+    class FakeModule:
+        num_symbols = len(symbols) + 1
+
+        def symbol(self, i):
+            _, value, size, info, shndx = symbols[i - 1]
+            return 0, value, size, info, 0, shndx
+
+        def symbol_name(self, i):
+            return symbols[i - 1][0]
+
+    assert text_symbols(FakeModule(), 1) == {"compiled": (0x0, 0x20), "hand_written": (0x24, 0)}
 
 
 def test_parse_list_round_trips_lines():
