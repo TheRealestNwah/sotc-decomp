@@ -110,7 +110,6 @@ extern void AI_GetYRotQuaternion(void *, void *);
 extern float iosGetACosfExact(float);
 extern float iosGetATan2fExact(float, float);
 
-#define P(p, o) (*(void **)((char *)(p) + (o)))
 #define NEXT(state) I(s, 0x194) = state
 
 /* Picks the next turn (5 none, 6 left, 7 right) once the timer passes the current one's length. */
@@ -131,7 +130,6 @@ extern float iosGetATan2fExact(float, float);
 
 #define DT (*(float *)(getGlobals() + 0x190))
 
-#define Q(o) (*(s128 *)(a + (o)))
 #define CLIP(geo, from, to) ClipCollisionDirectCallBack(geo, from, to, (char *)&gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)
 
 void Kite_SucceedKitePathWork(void *arg0, void *arg1)
@@ -355,7 +353,7 @@ static int func_000AE8C0(char *unused)
 
 static inline int isFalling(int me)
 {
-    int mode = I(GetCharacterClass(me), 0x750);
+    int mode = *(int *)((char *)(GetCharacterClass(me)) + 0x750);
     int falling = 1;
 
     if (mode == ControlMode_GEX_RE_FALL)
@@ -384,7 +382,7 @@ static inline int onSteepGround(int me)
 
     memset(&n, 0, 0x10);
     n.f[1] = 1.0f;
-    if (I(layout, 0x124))
+    if (*(int *)((char *)layout + 0x124))
         n.q = GetCollisionDBPlane(layout->parentPoint)->q;
     if (n.f[1] <= 0.70710665f)
         return 1;
@@ -394,7 +392,7 @@ static inline int onSteepGround(int me)
 static inline int isDead(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
-    int mode = I(GetCharacterClass(me), 0x750);
+    int mode = *(int *)((char *)(GetCharacterClass(me)) + 0x750);
 
     if (mode == ControlMode_GEX_DEATH || mode == ControlMode_GEX_RE_FALL_DEATH || mode == ControlMode_GEX_DEATH_RE ||
         mode == ControlMode_SMALL_KAME_DEATH)
@@ -414,7 +412,7 @@ static inline int isHit(SmallLizard *s)
 
     if (!s->x1BC && AI_CheckDamage_Impact(0, me))
         return 1;
-    return AI_CheckNearArrow(&v, P(layout, 0x134), s->x1B4);
+    return AI_CheckNearArrow(&v, *(void **)((char *)layout + 0x134), s->x1B4);
 }
 
 static inline int isStartled(SmallLizard *s)
@@ -468,7 +466,7 @@ static inline int inWater(int me)
 {
     ObjLayout *layout = GetLayoutClass(me);
 
-    if (I(layout, 0x124) && (*GetCollisionDBAttributeAdr(layout->parentPoint) & 0xF80000000) == 0x180000000)
+    if (*(int *)((char *)layout + 0x124) && (*GetCollisionDBAttributeAdr(layout->parentPoint) & 0xF80000000) == 0x180000000)
         return 1;
     return 0;
 }
@@ -523,7 +521,7 @@ static inline int isSunk(SmallLizard *s)
 
     GAMEUTIL_get_object_scale(&scale, me);
     depth = scale.f[1] * 0.1f;
-    if (F(P(layout, 0x134), 4) - s->x1B0 < -depth)
+    if (*(float *)((char *)(*(void **)((char *)layout + 0x134)) + 4) - s->x1B0 < -depth)
         return 1;
     return 0;
 }
@@ -547,7 +545,7 @@ static void func_000AEAD0(SmallLizard *s)
         NEXT(28);
         return;
     }
-    if (s->x190 < 28 && I(s, 0x1C4) == 1) {
+    if (s->x190 < 28 && *(int *)((char *)s + 0x1C4) == 1) {
         if (onSteepGround(isysGetThisSubThread()))
             NEXT(24);
         else
@@ -564,7 +562,7 @@ static void func_000AEAD0(SmallLizard *s)
     }
     switch (s->x190) {
     case 1:
-        if (s->x128 < F(s->x040, 4)) {
+        if (s->x128 < *(float *)((char *)(s->x040) + 4)) {
             if (func_000AE498(s)) {
                 if (inView(s))
                     NEXT(4);
@@ -731,11 +729,11 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(1);
         break;
     case 23:
-        if (I(s, 0x1CC) && !isFalling(isysGetThisSubThread()))
+        if (*(int *)((char *)s + 0x1CC) && !isFalling(isysGetThisSubThread()))
             NEXT(4);
         break;
     case 24:
-        if (I(s, 0x1CC) && !isFalling(isysGetThisSubThread()))
+        if (*(int *)((char *)s + 0x1CC) && !isFalling(isysGetThisSubThread()))
             NEXT(4);
         break;
     case 25:
@@ -1012,14 +1010,14 @@ static void func_000B0350(SmallLizard *s)
     target = GetLayoutClass(s->x044);
     mine = GetLayoutClass(me);
     {
-        void *q = P(target, 0x13C);
+        void *q = *(void **)((char *)target + 0x13C);
 
         rotateTo(&ahead, &ZUnitVector, q);
     }
-    vu0_add3(&ahead, P(target, 0x134), &ahead);
-    from.q = *(s128 *)P(target, 0x134);
-    AI_GetHitPosPerpendicular(&hit, P(mine, 0x134), &from, &ahead, 0);
-    vu0_sub3(&d, &hit, P(mine, 0x134));
+    vu0_add3(&ahead, *(void **)((char *)target + 0x134), &ahead);
+    from.q = *(s128 *)*(void **)((char *)target + 0x134);
+    AI_GetHitPosPerpendicular(&hit, *(void **)((char *)mine + 0x134), &from, &ahead, 0);
+    vu0_sub3(&d, &hit, *(void **)((char *)mine + 0x134));
     len = vu0_length3b(&d);
     if (len > 0.0001f)
         vu0_scale4(&d, &d, 1.0f / len);
@@ -1091,7 +1089,7 @@ static void func_000B0A90(SmallLizard *o)
         char *target = o->x040;
 
         t = iosGetRandom();
-        h = F(target, 8);
+        h = *(float *)((char *)target + 8);
         r = iosGetRandom();
         if (o->x12C < o->x130) {
             if (r < h) o->x19C = 6; else if (r < h + h) o->x19C = 7; else o->x19C = 5;
@@ -1376,7 +1374,7 @@ static inline void turnToTarget(SmallLizard *s)
 
 static inline void moveUp(int me, float speed)
 {
-    F(P(GetLayoutClass(me), 0x134), 4) += gcGlobalVar.dt * speed;
+    *(float *)((char *)(*(void **)((char *)(GetLayoutClass(me)) + 0x134)) + 4) += gcGlobalVar.dt * speed;
 }
 
 static inline void goHome(SmallLizard *s)
@@ -1411,8 +1409,8 @@ static inline void approach(SmallLizard *s)
     float limit;
     register int live __asm__("$4");
 
-    vu0_sub3(&d, (char *)&s->x110, P(layout, 0x134));
-    vu0_quatConj(&inv, P(layout, 0x13C));
+    vu0_sub3(&d, (char *)&s->x110, *(void **)((char *)layout + 0x134));
+    vu0_quatConj(&inv, *(void **)((char *)layout + 0x13C));
     rotateTo(&local, &d, &inv);
     s->x1A0 = 0x29;
     local.f[1] = 0.0f;
@@ -1639,7 +1637,7 @@ static void func_000B1BC8(SmallLizard *a)
     a->x198 = a->x19C;
     a->x144 = a->x140;
     a->x13C = a->x090;
-    a->x208 = I(a, 0x1CC);
+    a->x208 = *(int *)((char *)a + 0x1CC);
     a->x150.q = *(s128 *)l2->worldPos;
     a->x120 = inView(a);
 }
@@ -1964,59 +1962,59 @@ void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag,
 }
 
 /* Initialises the work area of a small animal from its stage object and type. */
-static void func_000B2890(char *a)
+static void func_000B2890(SmallLizard *a)
 {
     ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
     void *th;
     SObjNode *n;
 
-    AI_InitAnimalOptimize(a + 0x14);
-    I(a, 0x4C) = 0;
-    I(a, 0x198) = 5;
-    I(a, 0x19C) = 5;
-    I(a, 0x190) = 0;
-    I(a, 0x194) = 1;
-    I(a, 0x130) = 0;
-    I(a, 0x13C) = 0;
-    F(a, 0x1A4) = 1.0f;
-    I(a, 0x124) = 0;
-    I(a, 0x128) = 0;
-    I(a, 0x134) = 0;
-    I(a, 0x138) = 0;
-    I(a, 0x120) = 1;
-    I(a, 0x1AC) = 0;
-    AI_InitSurpriseArrow(a + 0x1B4);
-    I(a, 0x1BC) = 1;
-    I(a, 0x1D4) = 0;
-    I(a, 0x1D8) = 0;
-    F(a, 0x1DC) = 3.40282347e+38f;
-    vu0_clear(a + 0x1E0);
-    vu0_clear(a + 0x1F0);
-    Q(0x110) = *(s128 *)lay->worldPos;
-    Q(0x150) = *(s128 *)GetLayoutClass(*(void **)(a + 0x44))->worldPos;
-    F(a, 0x200) = 1.0f;
-    I(a, 0x140) = 0;
-    I(a, 0x148) = 0;
-    I(a, 0x204) = 0;
-    I(a, 0x208) = 0;
-    I(a, 0x20C) = 0;
-    AI_InitGexCommonWork(a + 0x1C0);
-    AI_SetAnimalWorkParam(a, a + 0x1C0);
+    AI_InitAnimalOptimize(a->x014);
+    a->x04C = 0;
+    a->x198 = 5;
+    a->x19C = 5;
+    a->x190 = 0;
+    a->x194 = 1;
+    *(int *)&a->x130 = 0;
+    *(int *)&a->x13C = 0;
+    a->x1A4 = 1.0f;
+    *(int *)&a->x124 = 0;
+    *(int *)&a->x128 = 0;
+    *(int *)&a->x134 = 0;
+    *(int *)&a->x138 = 0;
+    a->x120 = 1;
+    a->x1AC = 0;
+    AI_InitSurpriseArrow(a->x1B4);
+    a->x1BC = 1;
+    a->x1D4 = 0;
+    a->x1D8 = 0;
+    a->x1DC = 3.40282347e+38f;
+    vu0_clear((char *)&a->x1E0);
+    vu0_clear((char *)&a->x1F0);
+    a->x110.q = *(s128 *)lay->worldPos;
+    a->x150.q = *(s128 *)GetLayoutClass(*(void **)&a->x044)->worldPos;
+    a->x200 = 1.0f;
+    *(int *)&a->x140 = 0;
+    *(int *)&a->x148 = 0;
+    *(int *)&a->x204 = 0;
+    a->x208 = 0;
+    *(int *)&a->x20C = 0;
+    AI_InitGexCommonWork(&a->x1C0);
+    AI_SetAnimalWorkParam(a, &a->x1C0);
     func_000B1FE0(a);
     th = isysGetThisSubThread();
     n = getSObjNode(th);
     if (n != 0) {
         if (SH_SmallAnimalTypeDEFAULT.types != 0)
-            I(a, 0x1BC) = SH_SmallAnimalTypeDEFAULT.types[n->type].layout;
-        F(a, 0x34) = n->f40;
-        F(a, 0x30) = n->f30;
-        Q(0x20) = n->pos;
-        I(a, 0x8) = n->s52;
-        I(a, 0x4) = n->s50;
+            a->x1BC = SH_SmallAnimalTypeDEFAULT.types[n->type].layout;
+        a->x034 = n->f40;
+        a->x030 = n->f30;
+        *(s128 *)((char *)a + 0x20) = n->pos;
+        a->x008 = n->s52;
+        a->x004 = n->s50;
     } else {
-        F(a, 0x34) = 100.0f;
-        F(a, 0x30) = 15.0f;
-        Q(0x20) = *(s128 *)GetLayoutClass(th)->worldPos;
+        a->x034 = 100.0f;
+        a->x030 = 15.0f;
+        *(s128 *)((char *)a + 0x20) = *(s128 *)GetLayoutClass(th)->worldPos;
     }
 }
 
@@ -2025,7 +2023,7 @@ void nico_SmallKameStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x243);
     char *c;
-    char *w;
+    SmallLizard *w;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
@@ -2034,8 +2032,8 @@ void nico_SmallKameStart(void)
     w = _SCRMallocAlign(part, 0x210, 0x10);
     *(char **)(c + 0x1200) = w;
     CharaCtrlResetCtrlStatus(th);
-    *(int *)(w + 0x40) = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
-    while ((*(void **)(w + 0x44) = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
+    *(int *)&w->x040 = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    while ((*(void **)&w->x044 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     AI_InitAnimalWork(w, 7);
     func_000B2890(w);
@@ -2047,7 +2045,7 @@ void nico_SmallLizardStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x243);
     char *c;
-    char *w;
+    SmallLizard *w;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
@@ -2056,8 +2054,8 @@ void nico_SmallLizardStart(void)
     w = _SCRMallocAlign(part, 0x210, 0x10);
     *(char **)(c + 0x1200) = w;
     CharaCtrlResetCtrlStatus(th);
-    *(int *)(w + 0x40) = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
-    while ((*(void **)(w + 0x44) = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
+    *(int *)&w->x040 = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    while ((*(void **)&w->x044 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     AI_InitAnimalWork(w, 2);
     func_000B2890(w);
@@ -2180,7 +2178,7 @@ static int func_000B2FC0(LegCtrl *c, Vec4 *pos, Vec4 *normal, LegWork *w)
     w->root.q = c->matrices[w->parent].pos;
     w->joint.q = c->matrices[c->node].pos;
     w->foot.q = c->matrices[w->child].pos;
-    legFrame(&w->side, &w->up, &w->dir, &w->root, &w->joint, &w->foot, P(layout, 0x13C));
+    legFrame(&w->side, &w->up, &w->dir, &w->root, &w->joint, &w->foot, *(void **)((char *)layout + 0x13C));
     GetQuaternionByAxisDirZY(&w->quat, &w->dir, &w->up);
     vu0_quatConj(&w->inverse, &w->quat);
     w->contact = 0;
@@ -2222,7 +2220,7 @@ static int func_000B2FC0(LegCtrl *c, Vec4 *pos, Vec4 *normal, LegWork *w)
                 pos->q = geo.hit;
                 normal->q = GetCollisionDBPlane(db)->q;
                 normal->f[3] = 0.0f;
-                if (heightOn(normal, P(layout, 0x13C)) > 0.9848077f)
+                if (heightOn(normal, *(void **)((char *)layout + 0x13C)) > 0.9848077f)
                     return 0;
                 w->contact = 2;
                 return 2;
