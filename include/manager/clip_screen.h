@@ -38,5 +38,13 @@ void create_original_clip_matrix(float *m, float angle, float width, float near,
 void update_clip_screen(ClipScreen *p);
 void create_directX_projection_matrix(float *m, float fov, float aspect, float zNear, float zFar);
 void *get_screen_size_scale_screen_matrix(void);
+void *get_clip_matrix(ClipScreen *p);
+void *get_clip_matrix128(ClipScreen *p);
+void *get_clip_matrix256(ClipScreen *p);
+void *get_clip_matrix_fovignore(ClipScreen *p);
+void *get_screen_matrix(ClipScreen *p);
+void *get_screen_matrix128(ClipScreen *p);
+void *get_screen_matrix256(ClipScreen *p);
+void *get_scissor_clip_matrix(ClipScreen *p, int i);
 
 #endif /* MANAGER_CLIP_SCREEN_H */
