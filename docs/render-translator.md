@@ -155,8 +155,8 @@ to DXIL by `port/render/shaders/compile_shaders.py` with the Windows SDK's
 `dxc.exe`, and checked in as `port/render/gs_gpu_shaders.h`, so building the
 port needs no shader compiler. Rerun the script after editing the HLSL;
 `tests/test_port_shaders.py` fails while the header's recorded source hash is
-stale. DXIL is what SDL_GPU's D3D12 driver takes, enough for Windows x64
-([ADR 0006](adr/0006-windows-x64-first.md)). SPIR-V for the Vulkan driver
+stale. DXIL is what SDL_GPU's D3D12 driver takes, enough for Windows
+([ADR 0022](adr/0022-port-is-32-bit.md)). SPIR-V for the Vulkan driver
 (Linux) needs a DXC built with SPIR-V code generation, such as the Vulkan
 SDK's, plus SDL's descriptor-set layout for HLSL; it waits for the Linux
 target, so a non-Windows build compiles the backend but finds no device.

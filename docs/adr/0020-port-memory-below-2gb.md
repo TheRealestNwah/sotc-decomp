@@ -6,6 +6,8 @@ Game code keeps pointers in 4-byte fields and `int`s, not only in asset data but
 
 The cost: it is a Windows trick. Linux has a comparable one; macOS on Apple silicon has none, so that target needs another answer later. Address 0 can't be mapped, so null reads the PS2 tolerated will crash.
 
+Amended 2026-12-23 by [ADR 0022](0022-port-is-32-bit.md): the port is 32-bit, so the 64-bit link options, the `MAP_32BIT` fiber stacks and the arena are gone. The findings below about the low, fixed base and PS2 RAM still hold.
+
 ## What the prototype showed
 
 - Windows: linking with `/LARGEADDRESSAWARE:NO /BASE:0x400000 /DYNAMICBASE:NO /HIGHENTROPYVA:NO` keeps code, globals, the heap, thread and fiber stacks and every `VirtualAlloc` below 2 GB, and `0x70000000` is free for the scratchpad.

@@ -26,3 +26,10 @@ def test_placeholder_name_points_into_its_section():
     name = f"B_{section_bases(xff)[index] + 8:08X}"
     asm, _ = generate("TEST", xff, {name})
     assert f".set {name}, module_TEST_1 + 0x8" in asm
+
+
+def test_symbol_prefix_for_32_bit_windows():
+    module = make_module()
+    asm, c = generate("TEST", write(module), {"D_00000000"}, "_")
+    assert "_module_TEST_0:" in asm and '"@feat.00"' in asm
+    assert "extern unsigned char module_TEST_0[];" in c  # C names stay bare

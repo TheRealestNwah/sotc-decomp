@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build
+      # The port is 32-bit (ADR 0022): CMake adds -m32.
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build gcc-multilib
       - name: Configure
         run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON -DSOTC_PORT_SANITIZE=ON
       - name: Build
@@ -31,9 +32,9 @@ jobs:
       - name: Test
         run: ctest --test-dir build/port --output-on-failure
 
-  # Windows x64 is the port's target, and arena.c, fiber.c and disc_image.c have
-  # Win32-only code (VirtualAlloc, fibers, _fseeki64) the Linux jobs never build.
-  # No sanitizers here: Clang's ASan runtime on Windows needs extra setup.
+  # 32-bit Windows is the port's target (ADR 0022), and lowmem.c, fiber.c and
+  # disc_image.c have Win32-only code the Linux job never builds. No sanitizers:
+  # LLVM for Windows has no 32-bit ASan runtime.
   port-windows:
     runs-on: windows-latest
     steps:
@@ -46,15 +47,12 @@ jobs:
         run: ctest --test-dir build/port --output-on-failure
 
   # The SDL3 layer and the SDL_GPU backend are off in the job above; this
-  # checks they build, fetching SDL3, and runs the tests (no window is
-  # opened; the GPU oracle test skips without a GPU device). SDL refuses to
-  # configure on Linux without X11 or Wayland headers, and wants the X11
-  # extensions too.
+  # checks they build for the port's target, fetching SDL3, and runs the tests
+  # (no window is opened; the GPU oracle test skips without a GPU device).
   port-sdl:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
       - name: Configure
         run: cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON -DSOTC_PORT_SDL=ON
       - name: Build

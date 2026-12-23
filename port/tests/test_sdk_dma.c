@@ -1,5 +1,5 @@
 /* libdma and libpkt over the Render translator (sdk_dma.h). */
-#include "arena.h"
+#include "lowmem.h"
 #include "check.h"
 #include "gs_regs.h"
 #include "gs_translate.h"
@@ -92,7 +92,7 @@ static void test_packet_layout(void)
     CHECK_EQ(word(buf, 16) & 0x7FFF, 1u);
 }
 
-/* Arena-backed transfers. */
+/* Transfers from game memory. */
 
 static struct gs_translator tr;
 
@@ -105,6 +105,8 @@ static void put_ad(uint8_t *p, int *q, uint32_t reg, uint64_t value)
     memcpy(p + 16 * (*q)++ + 8, &(uint64_t){ reg }, 8);
 }
 
+static uint32_t test_base; /* a quadword-aligned stretch of game RAM */
+
 static void put_tag(uint8_t *p, uint32_t id, uint32_t qwc, uint32_t addr)
 {
     uint32_t w[4] = { id << 28 | qwc, addr, 0, 0 };
@@ -114,20 +116,20 @@ static void put_tag(uint8_t *p, uint32_t id, uint32_t qwc, uint32_t addr)
 
 static void test_gif_chain(void)
 {
-    uint8_t *ram = arena_ptr(0x100000);
+    uint8_t *ram = (uint8_t *)(uintptr_t)test_base;
     sceDmaChan *gif = sceDmaGetChan(SCE_DMA_GIF);
     int q;
 
     sceDmaReset(0);
     /* next -> ref -> call -> ret -> end, each carrying one A+D write. */
     q = 1;
-    put_tag(ram, 2 /* next */, 2, 0x100100);
+    put_tag(ram, 2 /* next */, 2, test_base + 0x100);
     put_ad(ram, &q, GS_FOGCOL, 0x11);
-    put_tag(ram + 0x100, 3 /* ref */, 2, 0x100200);
+    put_tag(ram + 0x100, 3 /* ref */, 2, test_base + 0x200);
     q = 0;
     put_ad(ram + 0x200, &q, GS_TEXA, 0x22);
     q = 1;
-    put_tag(ram + 0x110, 5 /* call */, 2, 0x100300);
+    put_tag(ram + 0x110, 5 /* call */, 2, test_base + 0x300);
     put_ad(ram + 0x110, &q, GS_TEXCLUT, 0x33);
     q = 1;
     put_tag(ram + 0x300, 6 /* ret */, 2, 0);
@@ -136,7 +138,7 @@ static void test_gif_chain(void)
     put_tag(ram + 0x140, 7 /* end */, 2, 0);
     put_ad(ram + 0x140, &q, GS_DIMX, 0x55);
 
-    CHECK_EQ(sceDmaSend(gif, 0x100000), 0);
+    CHECK_EQ(sceDmaSend(gif, test_base), 0);
     CHECK_EQ(sceDmaSync(gif, 0, 0), 0);
     CHECK_EQ(tr.regs[GS_FOGCOL], 0x11u);
     CHECK_EQ(tr.regs[GS_TEXA], 0x22u);
@@ -148,20 +150,20 @@ static void test_gif_chain(void)
     CHECK_EQ(gif->tadr, 0u);
 
     /* A ret with an empty stack ends the chain too. */
-    CHECK_EQ(sceDmaSend(gif, 0x100300), 0);
+    CHECK_EQ(sceDmaSend(gif, test_base + 0x300), 0);
 
     /* Chains that leave committed memory, loop, or nest calls too deep. */
-    put_tag(ram + 0x400, 2, 0, 0x1F000000); /* the host region, uncommitted */
-    CHECK_EQ(sceDmaSend(gif, 0x100400), -1);
+    put_tag(ram + 0x400, 2, 0, 0x1F000000); /* past game RAM */
+    CHECK_EQ(sceDmaSend(gif, test_base + 0x400), -1);
     put_tag(ram + 0x400, 3, 4, 0x01FFFFF0); /* data past EE RAM's end */
-    CHECK_EQ(sceDmaSend(gif, 0x100400), -1);
+    CHECK_EQ(sceDmaSend(gif, test_base + 0x400), -1);
     CHECK_EQ(sceDmaSend(gif, 0x100408), -1); /* misaligned */
-    put_tag(ram + 0x400, 2, 0, 0x100400);    /* next to itself */
-    CHECK_EQ(sceDmaSend(gif, 0x100400), -1);
-    put_tag(ram + 0x400, 5, 0, 0x100400); /* calls itself */
-    CHECK_EQ(sceDmaSend(gif, 0x100400), -1);
+    put_tag(ram + 0x400, 2, 0, test_base + 0x400);    /* next to itself */
+    CHECK_EQ(sceDmaSend(gif, test_base + 0x400), -1);
+    put_tag(ram + 0x400, 5, 0, test_base + 0x400); /* calls itself */
+    CHECK_EQ(sceDmaSend(gif, test_base + 0x400), -1);
     CHECK_EQ(sdk_dma_stats()->errors, 5u);
-    CHECK_EQ(sceDmaSend(NULL, 0x100000), -1);
+    CHECK_EQ(sceDmaSend(NULL, test_base), -1);
     CHECK(sceDmaGetChan(SDK_DMA_CHANNELS) == NULL);
 }
 
@@ -173,7 +175,7 @@ static void test_vif1_packets(void)
         sceGifTag tag;
         sceGsDrawEnv1 env;
     } draw;
-    uint32_t *spr = arena_ptr(ARENA_SCRATCHPAD_BASE + 0x2000);
+    uint32_t *spr = (uint32_t *)(uintptr_t)(LOWMEM_SCRATCHPAD_BASE + 0x2000);
     sceDmaChan *ch;
     sceVif1Packet pk;
 
@@ -259,7 +261,7 @@ static void test_vif1_packets(void)
     /* VIF0 isn't modelled: walked, not decoded. */
     CHECK_EQ(sceDmaSend(sceDmaGetChan(SCE_DMA_VIF0), 0x80002000u), 0);
     /* Scratchpad overrun. */
-    put_tag((uint8_t *)arena_ptr(ARENA_SCRATCHPAD_BASE + 0x3FF0), 1, 1, 0);
+    put_tag((uint8_t *)(uintptr_t)(LOWMEM_SCRATCHPAD_BASE + 0x3FF0), 1, 1, 0);
     CHECK_EQ(sceDmaSend(ch, 0x80003FF0u), -1);
 }
 
@@ -268,17 +270,16 @@ int main(void)
     struct gs_sink sink = { NULL, on_draw, NULL, NULL };
 
     test_packet_layout();
-    CHECK_EQ(sceDmaSend(sceDmaGetChan(SCE_DMA_GIF), 0x100000), -1); /* no arena */
-    if (arena_init() != ARENA_OK) {
-        fprintf(stderr, "test_sdk_dma: arena unavailable, transfer checks skipped\n");
+    CHECK_EQ(sceDmaSend(sceDmaGetChan(SCE_DMA_GIF), 0), -1); /* address 0 */
+    test_base = lowmem_init();
+    CHECK(test_base != 0);
+    if (!test_base)
         return check_finish("test_sdk_dma");
-    }
     CHECK_EQ(gs_translator_init(&tr, &sink), 0);
     sdk_gs_init(&tr);
     test_gif_chain();
     test_vif1_packets();
     gs_translator_free(&tr);
     sdk_gs_init(NULL);
-    arena_shutdown();
     return check_finish("test_sdk_dma");
 }
