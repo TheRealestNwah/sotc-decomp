@@ -1,31 +1,21 @@
-/* Parked: 32 of 314 words differ, with -fno-strict-aliasing (set for this
- * file in config/ee_cflags.json); same length and frame. Returns the three
- * cached, transformed vertices of an independent collision shape and their
- * indices: four loops, by vertex format (packed shorts, three floats, four
- * floats) and index width (u16 at +2 of a 20-byte shape, int in a 52-byte
- * shape). A miss decodes the vertex, applies the node matrix and registers
- * the entry with EntryModifiedManager.
- * What shaped it: an explicit byte offset n next to i for the index
- * output, a per-loop copy of out that is walked as a pointer (plain
- * indexing in the last loop), a function-level `one` shared by the two
- * packed loops (stops the 1.0f hoist), and the dequant record read above
- * the cache test.
- * Remaining: &dec and the index pointer / offset swap $s6 and $s1 in the
- * packed loops, and scratch registers around the index stores. The index
- * output pointer is kept in a local struct here; as a plain variable it
- * is spilled to the same slot with the Original's reload registers, but
- * the matrix pointer and i then swap $s4 and $s5 (60 words). */
-#ifdef NONMATCHING
+/* The three moved vertices of a collision node's shape, and their indices if idx is given. Each vertex is decoded from
+ * the node's vertices (packed shorts with an offset and scale, three floats, or whole vectors), moved by the node's
+ * matrix and cached (see func_00099EC8 for a shape's first point only). */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
     int x, y, z, w;
 } IVec __attribute__((aligned(8)));
 
+typedef struct {
+    float x, y, z, w;
+} FVec __attribute__((aligned(8)));
+
 typedef union {
     s128 q;
     float f[4];
     IVec i;
+    FVec v;
 } Vec4;
 
 typedef struct {
@@ -77,26 +67,46 @@ typedef struct {
     CollisionFile *collision;
 } LayoutClass;
 
+typedef struct {
+    unsigned short attribute;
+    unsigned short index[3];
+    char pad8[12];
+} ShortShape;
+
+typedef struct {
+    int index[3];
+    char padC[40];
+} IntShape;
+
 extern void EntryModifiedManager(void *, int);
 
-static inline void itof15(Vec4 *src)
+/* VU0 steps: the working value is in vf29 or vf31, the operand in vf30. They are separate, as
+ * the instruction count of the loops decides whether 1.0f is kept in a register. */
+static inline void load(const void *src)
 {
-    __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                         "vitof15.xyzw vf29, vf30\n"
-                         : : "r"(src) : "memory");
+    __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(src) : "memory");
 }
 
-static inline void dequant(Vec4 *dst, Dequant *dq)
+static inline void itof15(void)
 {
-    __asm__ __volatile__("lqc2 vf30, 0x0(%2)\n"
-                         "vmul.xyzw vf31, vf29, vf30\n"
-                         "lqc2 vf30, 0x0(%1)\n"
-                         "vmove.xyzw vf29, vf31\n"
+    __asm__ __volatile__("vitof15.xyzw vf29, vf30");
+}
+
+static inline void mul(void)
+{
+    __asm__ __volatile__("vmul.xyzw vf31, vf29, vf30");
+}
+
+static inline void add3(void)
+{
+    __asm__ __volatile__("vmove.xyzw vf29, vf31\n"
                          "vmove.xyzw vf31, vf29\n"
-                         "vadd.xyz vf31, vf29, vf30\n"
-                         "sqc2 vf31, 0x0(%0)\n"
-                         : : "r"(dst), "r"(dq), "r"(&dq->scale)
-                         : "memory");
+                         "vadd.xyz vf31, vf29, vf30");
+}
+
+static inline void store(void *dst)
+{
+    __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(dst) : "memory");
 }
 
 static inline void applyM(Vec4 *dst, Vec4 *m, Vec4 *src)
@@ -114,133 +124,113 @@ static inline void applyM(Vec4 *dst, Vec4 *m, Vec4 *src)
                          : : "r"(dst), "r"(m), "r"(src) : "memory");
 }
 
-void func_000999E0(Vec4 **out, int *idx, LayoutClass *layout, int node, int shape)
+static inline void decode(Vec4 *dst, short *sh, Dequant *dq)
 {
-    int buf[4];
-    Vec4 dec;
     Vec4 tmp;
-    Vec4 dv;
-    CollisionNode *cn;
-    VertexCache *cache;
-    Vec4 *m;
-    int i;
-    int packed;
-    float one;
-    struct { int *ids; int *ix; } w;
 
-    cn = &layout->collision->resource->nodes[node];
-    cache = &layout->model->nodes[node];
-    m = layout->matrices[node];
-    packed = cn->packed;
+    tmp.i = (IVec){sh[0], sh[1], sh[2], 0};
+    tmp.i.w >>= 1;
+    load(&tmp);
+    itof15();
+    load(&dq->scale);
+    mul();
+    load(&dq->offset);
+    add3();
+    store(dst);
+}
+
+static inline Vec4 *pointPacked(VertexCache *cache, CollisionNode *cn, Vec4 *m, int id)
+{
+    Vec4 *v = &cache->values[id];
+    void *verts = cn->vertices;
+    Dequant *dq = cn->dequant;
+
+    if (cache->flags[id] != 0)
+        return v;
+    {
+        Vec4 dec;
+        short *sh = (short *)verts + id * 3;
+
+        decode(&dec, sh, dq);
+        dec.f[3] = 1.0f;
+        applyM(v, m, &dec);
+        EntryModifiedManager(cache, id);
+    }
+    return v;
+}
+
+static inline Vec4 *pointFloat3(VertexCache *cache, CollisionNode *cn, Vec4 *m, int id)
+{
+    Vec4 *v = &cache->values[id];
+    void *verts = cn->vertices;
+
+    if (cache->flags[id] != 0)
+        return v;
+    {
+        Vec4 dec;
+        float *fv = (float *)verts + id * 3;
+
+        dec.v = (FVec){fv[0], fv[1], fv[2], 1.0f};
+        applyM(v, m, &dec);
+        EntryModifiedManager(cache, id);
+    }
+    return v;
+}
+
+static inline Vec4 *pointVec4(VertexCache *cache, CollisionNode *cn, Vec4 *m, int id)
+{
+    Vec4 *v = &cache->values[id];
+    void *verts = cn->vertices;
+
+    if (cache->flags[id] != 0)
+        return v;
+    applyM(v, m, (Vec4 *)(id * 16 + (int)verts));
+    EntryModifiedManager(cache, id);
+    return v;
+}
+
+static void func_000999E0(Vec4 **out, int *idx, LayoutClass *layout, int node, int shape)
+{
+    int buf[3];
+    CollisionNode *cn = &layout->collision->resource->nodes[node];
+    VertexCache *cache = &layout->model->nodes[node];
+    Vec4 *m = layout->matrices[node];
+    int i;
+
     if (idx == 0) {
         idx = buf;
     }
-    w.ids = idx;
-    if (packed) {
+    if (cn->packed) {
         if (cn->shortIndices) {
-            unsigned short *ix = (unsigned short *)((char *)cn->shapes + shape * 20 + 2);
+            ShortShape *sp = &((ShortShape *)cn->shapes)[shape];
 
-            Vec4 **o = out;
-
-            { int n; for (i = 0, n = 0; i < 3; i++, n += 4) {
-                int id = ix[i];
-                Vec4 *v;
-                short *sh;
-                Dequant *dq;
-
-                *(int *)(n + (int)w.ids) = id;
-                v = &cache->values[id];
-                sh = (short *)cn->vertices + id * 3;
-                dq = cn->dequant;
-                if (cache->flags[id] == 0) {
-                    dv.i.x = sh[0];
-                    dv.i.y = sh[1];
-                    dv.i.z = sh[2];
-                    dv.i.w = 0;
-                    tmp.i = dv.i;
-                    tmp.i.w >>= 1;
-                    itof15(&tmp);
-                    dequant(&dec, dq);
-                    one = 1.0f;
-                    dec.f[3] = one;
-                    applyM(v, m, &dec);
-                    EntryModifiedManager(cache, id);
-                }
-                *o++ = v;
-            } }
+            for (i = 0; i < 3; i++) {
+                idx[i] = sp->index[i];
+                out[i] = pointPacked(cache, cn, m, idx[i]);
+            }
         } else {
-            Vec4 **o = out;
+            IntShape *sp = &((IntShape *)cn->shapes)[shape];
 
-            w.ix = (int *)((char *)cn->shapes + shape * 52);
-            { int n; for (i = 0, n = 0; i < 3; i++, n += 4) {
-                int id = *(int *)((int)w.ix + n);
-                Vec4 *v;
-                short *sh;
-                Dequant *dq;
-
-                *(int *)(n + (int)w.ids) = id;
-                v = &cache->values[id];
-                sh = (short *)cn->vertices + id * 3;
-                dq = cn->dequant;
-                if (cache->flags[id] == 0) {
-                    dv.i.x = sh[0];
-                    dv.i.y = sh[1];
-                    dv.i.z = sh[2];
-                    dv.i.w = 0;
-                    tmp.i = dv.i;
-                    tmp.i.w >>= 1;
-                    itof15(&tmp);
-                    dequant(&dec, dq);
-                    one = 1.0f;
-                    dec.f[3] = one;
-                    applyM(v, m, &dec);
-                    EntryModifiedManager(cache, id);
-                }
-                *o++ = v;
-            } }
+            for (i = 0; i < 3; i++) {
+                idx[i] = sp->index[i];
+                out[i] = pointPacked(cache, cn, m, idx[i]);
+            }
         }
     } else {
         if (cn->shortIndices) {
-            unsigned short *ix = (unsigned short *)((char *)cn->shapes + shape * 20 + 2);
-            Vec4 **o = out;
-
-            { int n; for (i = 0, n = 0; i < 3; i++, n += 4) {
-                int id = ix[i];
-                Vec4 *v;
-                float *fv;
-
-                *(int *)(n + (int)w.ids) = id;
-                v = &cache->values[id];
-                fv = (float *)cn->vertices + id * 3;
-                if (cache->flags[id] == 0) {
-                    tmp.f[0] = fv[0];
-                    tmp.f[1] = fv[1];
-                    tmp.f[2] = fv[2];
-                    tmp.f[3] = 1.0f;
-                    dec = tmp;
-                    applyM(v, m, &dec);
-                    EntryModifiedManager(cache, id);
-                }
-                *o++ = v;
-            } }
-        } else {
-            int *ix = (int *)((char *)cn->shapes + shape * 52);
+            ShortShape *sp = &((ShortShape *)cn->shapes)[shape];
 
             for (i = 0; i < 3; i++) {
-                int id = ix[i];
-                Vec4 *v;
-                Vec4 *src;
+                idx[i] = sp->index[i];
+                out[i] = pointFloat3(cache, cn, m, idx[i]);
+            }
+        } else {
+            IntShape *sp = &((IntShape *)cn->shapes)[shape];
 
-                w.ids[i] = id;
-                v = &cache->values[id];
-                src = (Vec4 *)cn->vertices + id;
-                if (cache->flags[id] == 0) {
-                    applyM(v, m, src);
-                    EntryModifiedManager(cache, id);
-                }
-                out[i] = v;
+            for (i = 0; i < 3; i++) {
+                idx[i] = sp->index[i];
+                out[i] = pointVec4(cache, cn, m, idx[i]);
             }
         }
     }
 }
-#endif
