@@ -179,6 +179,7 @@
   "src/xff/MANAGER/init_particle_manager.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/initmanagerPartitionConf.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/iosInitKPrintfContext3D.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/kickLWS.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/layoutobj.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/layoutobj_disp.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/lightcolman.c": ["-fno-strict-aliasing"],
