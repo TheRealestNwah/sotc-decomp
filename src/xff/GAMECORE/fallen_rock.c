@@ -1,3 +1,4 @@
+/* Fallen rock script object: while its flag is set, holds the rock at its starting position. */
 typedef int qword __attribute__((mode(TI)));
 
 typedef struct {
@@ -6,6 +7,7 @@ typedef struct {
 } RockWork;
 
 extern char rootPtn[];
+
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
 extern char *GetScrLwsOriClass(void *);
@@ -14,6 +16,17 @@ extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
 extern char *GetLayoutClass(void *);
 extern void scrRunM(int);
+
+void fallenRockMain(RockWork *w)
+{
+    char *l = GetLayoutClass(isysGetThisSubThread());
+
+    for (;;) {
+        if (w->flag != 0)
+            **(qword **)(l + 0x134) = w->pos;
+        scrRunM(1);
+    }
+}
 
 void fallenRockStart(void)
 {
