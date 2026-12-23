@@ -2093,3 +2093,34 @@ void GetQuaternionByDegEulerYXZ(float *q, float x, float y, float z)
                              : : "r"(q) : "memory");
     }
 }
+
+static inline float squareLength(void *v)
+{
+    float r;
+    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
+                         "vmul.xyz vf7, vf7, vf7\n"
+                         "vaddy.x vf7, vf7, vf7y\n"
+                         "vaddz.x vf7, vf7, vf7z\n"
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(r) : "r"(v) : "$2");
+    return r;
+}
+
+float GetQuaternionAxisRotInfo(float *axis, float *q)
+{
+    if (squareLength(q) == 0.0f) {
+        *(s128 *)axis = *(s128 *)ZUnitVector;
+        return 0.0f;
+    }
+    normalize3(axis, q);
+    return iosGetACosfExact(q[3]) * 2.0f;
+}
+
+void SetQuaternionByCosineAxisRotateV(float *q, float *axis, float c)
+{
+    Vec4 n;
+
+    normalize3(n, axis);
+    quatFromCosineAxis(q, n, c);
+}
