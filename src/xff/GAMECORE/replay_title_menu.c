@@ -3,6 +3,8 @@
    Second part of the GAMECORE Source group timeAttackTimeScriptEnd .. title_options; timeattack_menu.c holds the
    first part and explains the split. */
 
+#include "object_class.h"
+
 typedef struct {
     int pad0;
     int *active; /* 0x04 */
@@ -128,7 +130,7 @@ extern char *_SCRMallocAlign(char *ptn, int size, int align);
 extern void demoManBootRequest(int starter);
 extern int demoManBootChk(int starter);
 extern int get_main_cameraman_camera_obj(void);
-extern char *GetLayoutClass(int obj);
+extern ObjLayout *GetLayoutClass(int obj);
 extern int PlayDemoCameraOrient(int cam, void *ori, void *layout, int parent, int starter, float time);
 extern int get_main_cameraman(void);
 extern int get_game_camera(int cameraman);
@@ -1211,18 +1213,18 @@ void demo_title(void)
             u = *(float *)(resourceData((unsigned int *)*(int *)(GetScriptLayoutClass(*(int *)(GameObject_DEMO_TITLE_STARTER + 8)) + 0x2DC)) + 0x10);
         else
             u = t;
-        s5[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_TITLEDEMO_CAMERA + 4, *(void **)(lay + 0x134), s4, *(int *)(GameObject_DEMO_TITLE_STARTER + 8), u);
+        s5[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_TITLEDEMO_CAMERA + 4, (void *)((ObjLayout *)lay)->worldPos, s4, *(int *)(GameObject_DEMO_TITLE_STARTER + 8), u);
     }
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     s0 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
     *(int *)(GetScriptCharacterClass(s0) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(s0, SDemoStationedMotOriData_TITLEDEMO_PLAYER + 4, 0.0f, *(void **)(GetLayoutClass(s4) + 0x134));
+    SetCharacterObjDemoMotionMode(s0, SDemoStationedMotOriData_TITLEDEMO_PLAYER + 4, 0.0f, (void *)GetLayoutClass(s4)->worldPos);
     isysAddGroupWithLinkParam((int)s0, s5[0], 0, 0);
     s0 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B4);
     *(int *)(GetScriptCharacterClass(s0) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(s0, SDemoStationedMotOriData_TITLEDEMO_HORSE + 4, 0.0f, *(void **)(GetLayoutClass(s4) + 0x134));
+    SetCharacterObjDemoMotionMode(s0, SDemoStationedMotOriData_TITLEDEMO_HORSE + 4, 0.0f, (void *)GetLayoutClass(s4)->worldPos);
     isysAddGroupWithLinkParam((int)s0, s5[0], 0, 0);
-    s5[1] = _SCRStartLwsDemoOrient(s5[0], SDemoStationedMotOriData_TITLEDEMO_LWS + 4, *(void **)(GetLayoutClass(s4) + 0x134), s4);
+    s5[1] = _SCRStartLwsDemoOrient(s5[0], SDemoStationedMotOriData_TITLEDEMO_LWS + 4, (void *)GetLayoutClass(s4)->worldPos, s4);
     demoManStart(*(int *)(GameObject_DEMO_TITLE_STARTER + 8), s5[0]);
     SetScriptObjDeleteCallBackFunc(s4, (void *)func_000C9078, (int)s5);
     p = 1;

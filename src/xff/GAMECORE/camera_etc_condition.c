@@ -2,6 +2,7 @@
  * hits, horse ground contact, boss riding, water) for the game camera, and
  * answers the camera's condition queries from them. */
 
+#include "object_class.h"
 #include "gamecore/camera_etc_condition.h"
 
 extern s128 ZeroPoint;
@@ -10,7 +11,7 @@ extern int opflowAdvertiseDemoStat;
 extern int is_reset_or_lws_movie_or_cutout_game_camera(char *);
 extern void *CAM_get_target_obj(void *);
 extern void *CAM_get_target_riding_obj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int is_hit_cam_opt_leave_collision_attribute(void *, int, int, void *);
 extern char *GAMEUTIL_get_motion_kind(void *);
 extern int GAMEUTIL_get_parent_collision_attribute(void *, void *);
@@ -165,7 +166,7 @@ static void func_000D7CE8(EtcCond *st, void *target, void *cam, void *player)
     int horse;
 
     horse = GAMEUTIL_is_horse_obj_contact_ground(0, target);
-    end.q = start.q = **(s128 **)(GetLayoutClass(target) + 0x134);
+    end.q = start.q = *(s128 *)GetLayoutClass(target)->worldPos;
     if (st->inWater == 1) {
         if (horse == 1) {
             end.f[1] -= 2.0f;

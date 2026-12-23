@@ -1,5 +1,6 @@
 /* GAMECORE tortoise and unagi boss scripts Source group (nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine), in Original address order. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/tortoise_unagi.h"
 
@@ -106,7 +107,7 @@ static void func_000C9DA0(int obj, int unused, int node)
 
         iosRotMatrixY(m, a + a);
         vu0_apply(&pos, m, &pos);
-        vu0_sub4(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(w->x408C + 0x134));
+        vu0_sub4(&dir, (void *)((ObjLayout *)GetLayoutClass((void *)obj))->worldPos, *(void **)(w->x408C + 0x134));
         dir.y = 0.0f;
         vu0_unit3(&dir);
         vu0_scale4(&dir, &dir, 5.0f);
@@ -124,10 +125,10 @@ static void func_000C9DA0(int obj, int unused, int node)
 
 void nico_kameBodyExpression(void *obj)
 {
-    char *c = GetCharacterClass(obj);
-    int exp = *(int *)(c + 0x338);
-    int a0 = *(int *)(c + 0x358);
-    int a1 = *(int *)(c + 0x2E8);
+    ObjCharacter *c = GetCharacterClass(obj);
+    int exp = *(int *)((char *)c + 0x338);
+    int a0 = *(int *)((char *)c + 0x358);
+    int a1 = *(int *)((char *)c + 0x2E8);
     float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KAME_FRONT_RIGHT->bits >> 18) & 0xFFF);
     float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KAME_FRONT_LEFT->bits >> 18) & 0xFFF);
     float rr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KAME_REAR_RIGHT->bits >> 18) & 0xFFF);
@@ -136,7 +137,7 @@ void nico_kameBodyExpression(void *obj)
     float rear = rl + rr;
     float roll = (fl + rl) - (fr + rr);
 
-    _setRootXYZHPB(a0, a1, c + 0x470, c + 0x40, c + 0x90, roll * -0.19999999f,
+    _setRootXYZHPB(a0, a1, c->motionQuat, c->position, c->scale, roll * -0.19999999f,
                    (front * 0.5f + (rear + rear)) * 0.19999999f - 1.0f, (front - rear) * 0.19999999f, 0.0f,
                    front * 1.5999999046325684f - rear * 1.4f, -roll);
 }
@@ -629,17 +630,17 @@ static void func_000CB3A8(void *obj, char *out)
 {
     char buf[0x50];
     union { Vec4 v; u128 q; } u;
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     void *th;
 
-    if (*(float *)(l + 0x90) == 0.0f || *(float *)(l + 0x94) == 0.0f || *(float *)(l + 0x98) == 0.0f) {
+    if (l->scale[0] == 0.0f || l->scale[1] == 0.0f || l->scale[2] == 0.0f) {
         return;
     }
     th = isysGetThisSubThread();
-    vu0_axisZ(&u, *(void **)(l + 0x13C));
-    u.q = **(u128 **)(l + 0x134);
+    vu0_axisZ(&u, (void *)l->worldQuat);
+    u.q = *(u128 *)l->worldPos;
     u.v.y += 50.0f;
-    if (ClipCollisionDirectCallBackOneObj(buf, *(void **)(l + 0x134), &u,
+    if (ClipCollisionDirectCallBackOneObj(buf, (void *)l->worldPos, &u,
                                           *(void **)(GetCharacterClass(th) + 0x5B4), 0, 0, T_000CB4D0, 0)) {
         *(long *)(out + 0x41B8) = nico_GetGeometryPointerAttr(buf);
         *(int *)(out + 0x41B0) = 1;
@@ -899,7 +900,7 @@ void nico_unagiBossStart(void)
         req[13] = 0;
         req[14] = 0;
         objs[i] = loadObj((char *)GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
-        setDischargeParam(objs[i], *(void **)(GetLayoutClass((void *)s2) + 0x134), 0.0f, 0.0f);
+        setDischargeParam(objs[i], (void *)((ObjLayout *)GetLayoutClass((void *)s2))->worldPos, 0.0f, 0.0f);
     }
     SetScriptObjDeleteCallBackFunc((void *)s2, (void (*)(void))func_000CC7F8, 0);
     isysJumpSubThread((void (*)(void))func_000CB658, s3);
@@ -982,7 +983,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     int n1;
     UnagiAIWork *ai;
     char *ctl;
-    char *lay;
+    ObjLayout *lay;
     char *s;
     int i;
 
@@ -1013,15 +1014,15 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     pts.p[4].w = 1.0f;
     if (select != 0) {
         *(PtList *)((char *)ai + 0x5AD0) = pts;
-        vu0_sub4(&d, &pts.p[0], *(void **)(lay + 0x134));
+        vu0_sub4(&d, &pts.p[0], (void *)lay->worldPos);
         d.y = 0.0f;
         vu0_unit3(&d);
         if (vu0_dot3(&dir, &d) < -0.93969262f)
             return 0;
-        vu0_axisZ(&f, *(void **)(lay + 0x13C));
+        vu0_axisZ(&f, (void *)lay->worldQuat);
         f.y = 0.0f;
         vu0_unit3(&f);
-        if (distanceXZ(&pts.p[0], *(void **)(lay + 0x134)) < 20.0f) {
+        if (distanceXZ(&pts.p[0], (void *)lay->worldPos) < 20.0f) {
             if (vu0_dot3(&dir, &f) < -0.93969262f)
                 return 0;
             if (vu0_dot3(&d, &f) < -0.93969262f)

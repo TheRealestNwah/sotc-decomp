@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/camera_pause_place.h"
 
@@ -63,8 +64,8 @@ extern int get_manage_object_id_camera_region(void *);
 extern void *GAMEUTIL_get_boss_obj(void);
 extern int GetCollisionCameraAttributeShareArrayNumber(int);
 extern void GetCollisionCameraAttributeShareArray(void *, int);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern float GetCharacterClassCurAnimationCurFrame(void *);
 extern void GAMEUTIL_constructor_col_plane_info_filter(void *);
 extern int is_parent_obj_boss_camera_region(void *);
@@ -368,17 +369,17 @@ static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, ch
 int get_manage_obj_status_camera_place_status(char *obj)
 {
     char *found = 0;
-    char *lc;
-    char *cc;
+    ObjLayout *lc;
+    ObjCharacter *cc;
     int s3;
     int s2;
 
     if (*(void **)(obj + 8) != 0) {
         lc = GetLayoutClass(*(void **)(obj + 8));
-        if (lc != 0 && *(char **)(lc + 0x1A8) != 0 && **(char ***)(lc + 0x1A8) != 0) {
+        if (lc != 0 && lc->switches != 0 && *(char **)lc->switches != 0) {
             cc = GetCharacterClass(*(void **)(obj + 8));
-            if (cc != 0 && (s3 = *(int *)(cc + 0x750)) != 0 && (s2 = *(int *)(cc + 0x578)) != 0) {
-                char *p = *(char **)(lc + 0x1A8);
+            if (cc != 0 && (s3 = cc->controlMode) != 0 && (s2 = *(int *)((char *)cc + 0x578)) != 0) {
+                char *p = lc->switches;
                 int n = dldCount(*(unsigned int **)p + 8);
                 char *e;
                 char *q;
@@ -476,7 +477,7 @@ int get_mode_condition_segment_camera_place_status(int *out, int type, CondSrc *
     if (type == 1) {
         n = GAMEUTIL_get_segment_num_and_data(out, *(char **)(s->mode + 0x14) + 0x24);
     } else if (type == 2) {
-        p = *(char ***)(GetLayoutClass(s->obj) + 0x1A8);
+        p = (char **)GetLayoutClass(s->obj)->switches;
         if (p != 0) {
             if (*p != 0)
                 n = GAMEUTIL_get_segment_num_and_data(out, *p + 0x24);
@@ -508,7 +509,7 @@ int get_cutout_mode_manager_segment_camera_place_status(int *out, CutoutSrc *s)
     if (t == 1) {
         n = GAMEUTIL_get_segment_num_and_data(out, *(char **)(s->mode + 0x14) + 0x1C);
     } else if (t == 2) {
-        p = *(char ***)(GetLayoutClass(s->obj) + 0x1A8);
+        p = (char **)GetLayoutClass(s->obj)->switches;
         if (p != 0 && *p != 0)
             n = GAMEUTIL_get_segment_num_and_data(out, *p + 0x1C);
     }

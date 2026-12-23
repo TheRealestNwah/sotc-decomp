@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_namazu.h"
 
@@ -52,7 +53,7 @@ static int func_000B76A8(SmallWork *w, float a, float b)
 {
     Vec4 ry;
     Vec4 tmp;
-    char *lc = GetLayoutClass(isysGetThisSubThread());
+    ObjLayout *lc = GetLayoutClass(isysGetThisSubThread());
     float ang;
 
     ang = a * *(float *)(((char *)w->param) + 0x10) * gcGlobalVar.dt;
@@ -61,10 +62,10 @@ static int func_000B76A8(SmallWork *w, float a, float b)
     }
     SetQuaternionByAxisRotateVWithNoRegularize(w->x280, (int)(b * 32768.0f / 3.1415926f), w->x270);
     SetQuaternionByAxisRotateVWithNoRegularize(&ry, (int)(ang * 32768.0f / 180.0f), &YUnitVector);
-    tmp.q = **(s128 **)(lc + 0x13C);
+    tmp.q = *(s128 *)lc->worldQuat;
     vu0_quatMul(&tmp, w->x290, &tmp);
     vu0_quatMul(&tmp, &tmp, &ry);
-    vu0_quatMul(*(void **)(lc + 0x13C), w->x280, &tmp);
+    vu0_quatMul((void *)lc->worldQuat, w->x280, &tmp);
     vu0_quatConj(w->x290, w->x280);
     return 0;
 }
@@ -109,7 +110,7 @@ static void func_000B78C8(char *w)
 {
     void *th;
     char *cc;
-    char *lay;
+    ObjLayout *lay;
     float h;
     float hh;
     Vec4 d;
@@ -118,7 +119,7 @@ static void func_000B78C8(char *w)
     cc = GetCharacterClass(th);
     lay = GetLayoutClass(th);
     h = F(0x24C) - F(0x1A4) - F(0x60) + *(float *)(*(char **)(w + 0x64) + 8);
-    if (I(0x248) != 0 && h <= (*(float **)(lay + 0x134))[1]) {
+    if (I(0x248) != 0 && h <= (lay->worldPos)[1]) {
         int one;
         quatRotateVector(w + 0x1C0, w + 0x1B0, &YUnitVector);
         one = 1;
@@ -133,16 +134,16 @@ static void func_000B78C8(char *w)
         }
         __asm__ __volatile__("");
         {
-            register float *lp __asm__("$3") = *(float **)(lay + 0x134);
+            register float *lp __asm__("$3") = lay->worldPos;
             F(0x1E0) = lp[0];
         }
         F(0x1E4) = hh;
         __asm__ __volatile__("" ::: "memory");
-        F(0x1E8) = (*(float **)(lay + 0x134))[2];
+        F(0x1E8) = (lay->worldPos)[2];
         return;
     }
     if (I(0x244) != 0) {
-        vu0_sub4(&d, cc + 0x1000, *(char **)(lay + 0x134));
+        vu0_sub4(&d, cc + 0x1000, (char *)lay->worldPos);
         quatRotateVector(w + 0x1C0, w + 0x1B0, &d);
         vu0_normalize3(w + 0x1D0, w + 0x1C0);
         Q(0x1F0) = GetCollisionDBPlane(cc + 0xFF8)->q;
@@ -618,7 +619,7 @@ static inline int isBehind(char *w)
 static void func_000B8AF8(char *w, int unused)
 {
     int thread;
-    char *layout;
+    ObjLayout *layout;
     int mode;
     int kind;
     float t;
@@ -696,7 +697,7 @@ static void func_000B8AF8(char *w, int unused)
         I(0x23C) = 0;
         y = F(0x24C);
         __asm__("");
-        y -= *(float *)(*(char **)(layout + 0x134) + 4);
+        y -= *(float *)((char *)layout->worldPos + 4);
         if (y < F(0x60)) {
             F(0x2A0) = PRM(0x58) * 0.017453293f;
         } else {
@@ -776,7 +777,7 @@ static void func_000B8AF8(char *w, int unused)
         break;
     case 14:
         F(0x188) = AI_GetTimeOfCurrMotion(GetCharacterClass(thread), 1.0f);
-        quatRotate(&F(0x220), &F(0x210), *(float **)(layout + 0x13C));
+        quatRotate(&F(0x220), &F(0x210), layout->worldQuat);
         break;
     case 15:
         F(0x2EC) = 0.0f;
@@ -1189,8 +1190,8 @@ static void func_000BA290(SmallWork *w)
 {
     register char *a0 __asm__("$4");
     int th = isysGetThisSubThread();
-    char *tl = GetLayoutClass(*(int *)((char *)w + 0x40));
-    char *lc = GetLayoutClass(th);
+    ObjLayout *tl = GetLayoutClass(*(int *)((char *)w + 0x40));
+    ObjLayout *lc = GetLayoutClass(th);
     char *cc = GetCharacterClass(th);
     char *ndir;
     char *conj;
@@ -1212,7 +1213,7 @@ static void func_000BA290(SmallWork *w)
         w->x2F8 = 1.0f;
         w->x300 = 1.0f;
     }
-    mode = *(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750);
+    mode = ((ObjCharacter *)GetCharacterClass(isysGetThisSubThread()))->controlMode;
     if (mode == ControlMode_NAMAZU_DEFAULT)
         c = 0x21;
     else if (mode == ControlMode_NAMAZU_MOVE)
@@ -1222,18 +1223,18 @@ static void func_000BA290(SmallWork *w)
     else
         c = (mode == ControlMode_NAMAZU_DEATH) ? 0x25 : 0x21;
     w->x150 = c;
-    quatRotateVector(&w->x130, (float *)*(char **)(lc + 0x13C), (Vec4 *)XUnitVector);
+    quatRotateVector(&w->x130, (float *)(char *)lc->worldQuat, (Vec4 *)XUnitVector);
     w->x140.q = w->x130.q;
     ndir = (char *)&w->x140;
     __asm__ __volatile__("" : : : "memory");
     *(int *)((char *)w + 0x144) = 0;
     vu0_unit3(ndir);
     conj = w->x1B0;
-    vu0_quatConj(conj, *(char **)(lc + 0x13C));
+    vu0_quatConj(conj, (char *)lc->worldQuat);
     dirq = (char *)&w->x130;
-    AI_GetSmallAnimalAIParam(w->x70, *(char **)(tl + 0x134), *(char **)(lc + 0x134), conj, dirq, ndir);
-    AI_GetSmallAnimalAIParam(w->xD0, w->x14 + 0xC, *(char **)(lc + 0x134), conj, dirq, ndir);
-    len = vu0_length3b(tl + 0x30);
+    AI_GetSmallAnimalAIParam(w->x70, (char *)tl->worldPos, (char *)lc->worldPos, conj, dirq, ndir);
+    AI_GetSmallAnimalAIParam(w->xD0, w->x14 + 0xC, (char *)lc->worldPos, conj, dirq, ndir);
+    len = vu0_length3b(tl->vel);
     w->x1A0 = len;
     __asm__ __volatile__("" : : : "memory");
     /* The call argument and the 0x362 byte are pinned to $a0 and $v1, as in the Original. */
@@ -1270,9 +1271,9 @@ static void func_000BA520(SmallWork *w)
     float dsq;
     int th2;
     register char *lc asm("$18");
-    char *lay0;
-    char *lay;
-    char *lay3;
+    ObjLayout *lay0;
+    ObjLayout *lay;
+    ObjLayout *lay3;
     char *pos;
     Vec4 v;
     Vec4 t;
@@ -1287,11 +1288,11 @@ static void func_000BA520(SmallWork *w)
     lc = GetLayoutClass(th);
     AI_GetMotionBasicVelocity(w->x200, GetCharacterClass(th) + 0x9E0, w->x264);
     if ((unsigned int)(w->x15C - 0xE) < 2) {
-        quatRotateVector(&v, *(float **)(lc + 0x13C), (Vec4 *)(w->x200));
+        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, (Vec4 *)(w->x200));
         vu0_add3(&v, (char *)&w->x220, &v);
     } else {
         vu0_add3(&v, (char *)&w->x210, w->x200);
-        quatRotateVector(&v, *(float **)(lc + 0x13C), &v);
+        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, &v);
         *(s128 *)((char *)w + 0x220) = v.q;
     }
     if (w->x2F4 != 0)
@@ -1299,19 +1300,19 @@ static void func_000BA520(SmallWork *w)
     vu0_scale3(&v, &v, k);
     lay0 = GetLayoutClass(th);
     vu0_scale3(&t, &v, gcGlobalVar.dt);
-    vu0_add3(*(char **)(lay0 + 0x134), *(char **)(lay0 + 0x134), &t);
+    vu0_add3((char *)lay0->worldPos, (char *)lay0->worldPos, &t);
 
     th2 = isysGetThisSubThread();
     lay = GetLayoutClass(th2);
     h = w->x24C - w->x1A4 + *(float *)(((char *)w->param) + 8);
-    if (h < ((float *)*(char **)(lay + 0x134))[1]) {
+    if (h < ((float *)(char *)lay->worldPos)[1]) {
         char *cc = GetCharacterClass(th2);
         register int f asm("$3");
-        ((float *)*(char **)(lay + 0x134))[1] = h;
+        ((float *)(char *)lay->worldPos)[1] = h;
         __asm__ __volatile__("" : : : "memory");
         f = *(int *)(cc + 0xFF0);
         if (f != 0) {
-            vu0_sub4(&d, cc + 0x1000, *(char **)(lay + 0x134));
+            vu0_sub4(&d, cc + 0x1000, (char *)lay->worldPos);
             *(int *)&d.f[1] = 0;
             vu0_normalize3(&d, &d);
             if (vu0_dot3(&d, &w->x140) > 0.0f)
@@ -1320,18 +1321,18 @@ static void func_000BA520(SmallWork *w)
     }
 
     lay3 = GetLayoutClass(isysGetThisSubThread());
-    pos = *(char **)(lay3 + 0x134);
+    pos = (char *)lay3->worldPos;
     dsq = vu0_distSq(pos, w->x14 + 0xC);
     dy = ((float *)pos)[1] - *(float *)((char *)w + 0x24);
     if (*(float *)((char *)w + 0x30) * *(float *)((char *)w + 0x30) < dsq) {
         vu0_sub3(&e, pos, w->x14 + 0xC);
         vu0_normalize3(&e, &e);
         vu0_scale4(&e, &e, *(float *)((char *)w + 0x30));
-        vu0_add3(*(char **)(lay3 + 0x134), w->x14 + 0xC, &e);
+        vu0_add3((char *)lay3->worldPos, w->x14 + 0xC, &e);
     }
     lim = *(float *)((char *)w + 0x34);
     if (((dy < 0.0f) ? -dy : dy) > lim) {
-        float *p = (float *)*(char **)(lay3 + 0x134);
+        float *p = (float *)(char *)lay3->worldPos;
         float b = *(float *)((char *)w + 0x24);
         if (dy < 0.0f) {
             float nl = -lim;
@@ -1693,7 +1694,7 @@ void nico_SmallNamazuStart(void)
     *(s128 *)(o + 0x270) = *(s128 *)XUnitVector;
     *(int *)(o + 0x26C) = 0;
     thr2 = isysGetThisSubThread();
-    mode = *(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750);
+    mode = ((ObjCharacter *)GetCharacterClass(isysGetThisSubThread()))->controlMode;
     if (mode == ControlMode_NAMAZU_DEFAULT)
         c = 0x21;
     else if (mode == ControlMode_NAMAZU_MOVE)
@@ -1734,7 +1735,7 @@ void nico_SmallNamazuStart(void)
     } else {
         *(int *)(o + 8) = 0;
         *(int *)(o + 4) = -1;
-        *(s128 *)(o + 0x20) = **(s128 **)(lay + 0x134);
+        *(s128 *)(o + 0x20) = *(s128 *)((ObjLayout *)lay)->worldPos;
         *(float *)(o + 0x30) = 10.0f;
         *(float *)(o + 0x34) = 3.0f;
     }
