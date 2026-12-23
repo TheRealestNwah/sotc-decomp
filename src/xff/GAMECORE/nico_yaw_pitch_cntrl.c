@@ -18,6 +18,9 @@ extern float GAMEUTIL_increase_pitch_limit_clip(int, int, float, float, float, f
 extern float GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(float, float);
 extern float GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(float, float);
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
+extern float GAMEUTIL_get_new_velocity(float, float, float, float, float);
+extern float GAMEUTIL_get_new_velocity_by_brake_abs(float, float, float, float);
+extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 extern float GAMEUTIL_get_cur_velocity_move_angle(void *);
 extern int GAMEUTIL_is_between_yaw_and_yaw(float, float, float);
 extern int GAMEUTIL_check_and_get_normalize_vector(float *, int, float *);
@@ -50,22 +53,30 @@ typedef struct {
     float limitMin;
 } Limiter;
 
-extern char gcGlobalVar[];
+typedef struct {
+    char pad0[0x180];
+    float dt;
+} GcGlobal;
+
+extern GcGlobal gcGlobalVar;
 extern float GAMEUTIL_update_and_get_move_angle(void *, float, float);
 
 static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current, float center, float max, float min);
-extern float func_0000E010(void *, float);
-extern float func_0000E0B8(float, void *);
-extern float func_0000E158(void *, float);
-extern float func_0000E198(float, void *);
-extern float func_0000E1D8(void *, int, int, int, int, float, float, float, float, float, float, int, float, float, float, float);
-extern float func_0000E3E8(float, float, float, void *);
-extern float func_0000E468(float, float, float, void *);
+static float func_0000E010(void *cntrl, float limit);
+static float func_0000E0B8(float yaw, void *cntrl);
+static float func_0000E158(void *cntrl, float x);
+static float func_0000E198(float x, void *cntrl);
+static float func_0000E1D8(void *out, int on, int lock, int left, int right, float range, float d, float cur, float accel,
+                           float maxv, float brake, int unused, float scale, float angle, float in, float lim);
+static float func_0000E370(int on, int lock, int left, int right, float range, float d, float scale);
+static float func_0000E3E8(float a, float b, float x, void *cntrl);
+static float func_0000E468(float yaw, float add, float base, void *cntrl);
 
-extern void func_0000DAF0(void *);
+static void func_0000DAF0(void *history);
 extern void func_0000DAF0_noarg() __asm__("func_0000DAF0");
+static void func_0000DB18(float *a, float *b, float x, float y);
 static void func_0000DCF8(History *h, float a, float b);
-extern void func_0000DD58(float *, float *, void *);
+static void func_0000DD58(float *outA, float *outB, void *history);
 static void func_0000DDC0(Limiter *l, float value);
 
 void constructor_nico_yaw_pitch_cntrl(CtorFields *c)
@@ -458,42 +469,6 @@ void begin_nico_yaw_pitch_cntrl(void *arg0, float fparg0, float fparg1)
     GAMEUTIL_begin_move_angle(arg0 + 0xB0);
 }
 
-/* Not in this group (it follows func_0000DAF0), but it is called only from doit and is
- * matched as part of it; it differs from the inline normInput above, so both stay. */
-static void func_0000DB18(float *a, float *b, float x, float y)
-{
-    float v[4] __attribute__((aligned(16)));
-    float m;
-
-    v[0] = x;
-    v[1] = y;
-    v[2] = 0.0f;
-    v[3] = 0.0f;
-    if (GAMEUTIL_check_and_get_normalize_vector(v, 0, v) == 1) {
-        m = ABS(v[0]);
-        if (m < ABS(v[1]))
-            m = ABS(v[1]);
-        m = 1.0f / m;
-        *a = m * x;
-        *b = m * y;
-        if (ABS(*a) > 1.0f) {
-            if (*a >= 0.0f)
-                *a = 1.0f;
-            else
-                *a = -1.0f;
-        }
-        if (ABS(*b) > 1.0f) {
-            if (*b >= 0.0f)
-                *b = 1.0f;
-            else
-                *b = -1.0f;
-        }
-    } else {
-        *a = x;
-        *b = y;
-    }
-}
-
 void doit_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float yaw, float pitch)
 {
     float m[8];
@@ -688,6 +663,50 @@ float get_merge_pitch_nico_yaw_pitch_cntrl(char *p)
     return GAMEUTIL_increase_pitch(0, 0, *(float *)(p + 0x68), *(float *)(p + 0x50), *(float *)(p + 0x120), *(float *)(p + 0x124));
 }
 
+/* Clears the input history. */
+static void func_0000DAF0(void *history)
+{
+    History *h = history;
+
+    h->count = 0;
+    memset(h->hist, 0, sizeof(h->hist));
+}
+
+/* Differs from the inline normInput above, so both stay. */
+static void func_0000DB18(float *a, float *b, float x, float y)
+{
+    float v[4] __attribute__((aligned(16)));
+    float m;
+
+    v[0] = x;
+    v[1] = y;
+    v[2] = 0.0f;
+    v[3] = 0.0f;
+    if (GAMEUTIL_check_and_get_normalize_vector(v, 0, v) == 1) {
+        m = ABS(v[0]);
+        if (m < ABS(v[1]))
+            m = ABS(v[1]);
+        m = 1.0f / m;
+        *a = m * x;
+        *b = m * y;
+        if (ABS(*a) > 1.0f) {
+            if (*a >= 0.0f)
+                *a = 1.0f;
+            else
+                *a = -1.0f;
+        }
+        if (ABS(*b) > 1.0f) {
+            if (*b >= 0.0f)
+                *b = 1.0f;
+            else
+                *b = -1.0f;
+        }
+    } else {
+        *a = x;
+        *b = y;
+    }
+}
+
 static void func_0000DCF8(History *h, float a, float b)
 {
     int i;
@@ -700,6 +719,28 @@ static void func_0000DCF8(History *h, float a, float b)
     }
     h->hist[0][0] = a;
     h->hist[0][1] = b;
+}
+
+/* Average of the input history. */
+static void func_0000DD58(float *outA, float *outB, void *history)
+{
+    History *h = history;
+    float a = 0.0f;
+    float b = 0.0f;
+    int n = h->count;
+    int i;
+    float (*p)[2];
+
+    if (n > 0) {
+        p = h->hist;
+        for (i = n; i != 0; i--) {
+            a += (*p)[0];
+            b += (*p)[1];
+            p++;
+        }
+    }
+    *outA = a / n;
+    *outB = b / h->count;
 }
 
 static void func_0000DDC0(Limiter *l, float value)
@@ -755,5 +796,106 @@ static float func_0000DEC0(int *direction, void *move, float near, float far, fl
         *direction = 1;
     else
         *direction = -1;
-    return current + GAMEUTIL_update_and_get_move_angle(move, diff, *(float *)(gcGlobalVar + 0x180));
+    return current + GAMEUTIL_update_and_get_move_angle(move, diff, gcGlobalVar.dt);
+}
+
+static float func_0000E010(void *cntrl, float limit)
+{
+    char *c = cntrl;
+
+    if (*(int *)(c + 0x108) == 1 && isCcw(GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(*(float *)(c + 0x110), limit)) == 1)
+        return GAMEUTIL_increase_yaw_limit_clip(0, 0, *(float *)(c + 0x114), -*(float *)(c + 0x80), *(float *)(c + 0x114),
+                                                limit);
+    return GAMEUTIL_increase_yaw(0, *(float *)(c + 0x114), -*(float *)(c + 0x80));
+}
+
+static float func_0000E0B8(float yaw, void *cntrl)
+{
+    char *c = cntrl;
+
+    if (*(int *)(c + 0x10C) == 1) {
+        int ok = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(*(float *)(c + 0x110), yaw) >= 0.0f;
+
+        if (!ok)
+            return GAMEUTIL_increase_yaw_limit_clip(0, 0, *(float *)(c + 0x118), -*(float *)(c + 0x84),
+                                                    *(float *)(c + 0x118), yaw);
+    }
+    return GAMEUTIL_increase_yaw(0, *(float *)(c + 0x118), -*(float *)(c + 0x84));
+}
+
+static float func_0000E158(void *cntrl, float x)
+{
+    char *c = cntrl;
+
+    return GAMEUTIL_increase_pitch_limit_clip(0, 0, *(float *)(c + 0x120), -*(float *)(c + 0xA8), DEG2RAD(85.0f), x);
+}
+
+static float func_0000E198(float x, void *cntrl)
+{
+    char *c = cntrl;
+
+    return GAMEUTIL_increase_pitch_limit_clip(0, 0, *(float *)(c + 0x124), -*(float *)(c + 0xAC), x, -DEG2RAD(85.0f));
+}
+
+static float func_0000E1D8(void *out, int on, int lock, int left, int right, float range, float d, float cur, float accel,
+                           float maxv, float brake, int unused, float scale, float angle, float in, float lim)
+{
+    float spd = cur;
+    float target;
+    float vel;
+    float dir;
+
+    if (cur < 0.0f)
+        spd = -cur;
+    target = func_0000E370(on, lock, left, right, range, d, scale);
+    if (spd <= target)
+        vel = GAMEUTIL_get_new_velocity(spd, accel, maxv, target, gcGlobalVar.dt);
+    else
+        vel = GAMEUTIL_get_new_velocity_by_brake_abs(spd, brake, target, gcGlobalVar.dt);
+    if (target <= 0.0f && 0.0f < spd)
+        dir = cur;
+    else
+        dir = d;
+    if (!GAMEUTIL_is_nearly_equal_zero(in, 0.0001f) && 0.0f <= dir * in) {
+        if (lim * scale < vel)
+            vel = lim * scale;
+    }
+    *(float *)out = vel;
+    if (dir < 0.0f)
+        *(float *)out = -vel;
+    return *(float *)out * gcGlobalVar.dt;
+}
+
+static float func_0000E370(int on, int lock, int left, int right, float range, float d, float scale)
+{
+    if (on == 1 && lock == 0 && (left == 1 || right == 1))
+        return GAMEUTIL_get_dist_ratio(d < 0.0f ? -d : d, range, 1.0f) * scale;
+    return 0.0f;
+}
+
+static float func_0000E3E8(float a, float b, float x, void *cntrl)
+{
+    float hi = func_0000E158(cntrl, x);
+    float lo = func_0000E198(x, cntrl);
+
+    return GAMEUTIL_increase_pitch_limit_clip(0, 0, a, b, hi, lo);
+}
+
+static float func_0000E468(float yaw, float add, float base, void *cntrl)
+{
+    char *c = cntrl;
+    float max, min;
+
+    if (*(int *)(c + 0x104) == 1) {
+        if (*(int *)(c + 0x108) == 1)
+            max = func_0000E010(c, base);
+        else
+            max = GAMEUTIL_increase_yaw(0, *(float *)(c + 0x110), *(float *)(c + 0x128));
+        if (*(int *)(c + 0x10C) == 1)
+            min = func_0000E0B8(base, c);
+        else
+            min = GAMEUTIL_increase_yaw(0, *(float *)(c + 0x110), *(float *)(c + 0x12C));
+        return GAMEUTIL_increase_yaw_limit_clip(0, 0, yaw, add, max, min);
+    }
+    return GAMEUTIL_increase_yaw(0, yaw, add);
 }

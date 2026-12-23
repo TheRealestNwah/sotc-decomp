@@ -89,6 +89,12 @@ extern void *isysGroupForFirst(void *, int);
 extern void *isysGroupForNext(void *, int);
 extern void isysGroupForExit(void *, int);
 extern void scrRun(void);
+extern void initVuColiDispWork(void *);
+extern void doit_debug_utility(float);
+extern void disp_debug_utility(void);
+extern void updateVuColiDispWork(void);
+extern void dispVuColiDispWork(void);
+extern void drawGazeTool(float);
 extern void scrRunM(int);
 extern void *createScriptObj(void *, void *, void *, int, int, int, int, int);
 extern void *gcCreateScriptObj(void *, int, void *, int, int, int, const char *);
@@ -3337,5 +3343,20 @@ void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
         tgt->q = v;
         pos->q = v;
         pos->f[2] += 5.0f;
+    }
+}
+
+static void func_00008050(void)
+{
+    initVuColiDispWork(&gcGlobalVar.pad184[0x228 - 0x184]);
+    for (;;) {
+        iosDlPushLayer(0x18);
+        doit_debug_utility(gcGlobalVar.dt);
+        disp_debug_utility();
+        updateVuColiDispWork();
+        dispVuColiDispWork();
+        drawGazeTool(gcGlobalVar.time);
+        iosDlPopLayer();
+        scrRun();
     }
 }

@@ -20,7 +20,8 @@ extern int GetLayoutParentObj(char *);
 extern char **GetAnimationClass(int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, int, int, int, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
-extern void func_00125128(Vec4 *, void *, float, Vec4 *, BeardWork *, BeardWork *, float, Vec4 *, Vec4 *);
+static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len, Vec4 *from,
+                          Vec4 *to);
 extern long *GetCollisionDBAttributeAdr(void *);
 static int func_00125278();
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
@@ -385,6 +386,60 @@ void nico_BeardLast(BeardArg *arg)
         beard->initialized = 1;
     }
     beard->pos.q = t.q;
+}
+
+static inline float vecDot(float *a, float *b)
+{
+    float dot;
+
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vaddw.x vf7, vf0, vf0w\n"
+                         "vmul.xyz vf6, vf5, vf6\n"
+                         "vaddax.x ACC, vf0, vf6x\n"
+                         "vmadday.x ACC, vf7, vf6y\n"
+                         "vmaddz.x vf6, vf7, vf6z\n"
+                         "qmfc2.ni $2, vf6\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
+    return dot;
+}
+
+static inline void normalizeTo(float *dst, float *src)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "vmul.xyz vf7, vf5, vf5\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         "vrsqrt Q, vf0w, vf7w\n"
+                         "vwaitq\n"
+                         "vmulq.xyz vf5, vf5, Q\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(dst), "r"(src) : "memory");
+}
+
+/* Moves the node out of the surface it hit (normal n) and back to its distance from the node before. */
+static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len, Vec4 *from,
+                          Vec4 *to)
+{
+    Vec4 tmp;
+    Vec4 nd;
+    float dot;
+
+    D_0017B8C0 = 1;
+    vsub3(&B_001A5B40, p, next);
+    normalizeTo(nd.f, B_001A5B40.f);
+    dot = vecDot(nd.f, n->f);
+    scale3(&B_001A5B40, n, length3(&B_001A5B40) * -__builtin_fabsf(dot));
+    B_001A5B40.f[3] = 1.0f;
+    scale3(&tmp, n, radius);
+    vadd3((char *)hit + 0x40, (char *)hit + 0x40, &tmp);
+    vsub3(p, (char *)hit + 0x40, bw);
+    normalizeTo(p->f, p->f);
+    scale3(p, p, len);
+    vadd3(p, p, bw);
+    p->f[3] = 1.0f;
 }
 
 static int func_00125278(void *collision)

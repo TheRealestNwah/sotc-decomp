@@ -2,6 +2,9 @@
 
 /* Gaze IK (and the buries IK work setup): turns a creature's head towards a target. */
 
+static int func_00127A48(int n, char *a);
+static void func_00127AC8(float *__restrict out, void *base, float *q, int idx, char *w);
+
 #define RAD 57.29578f
 
 static inline char *dldResolve(unsigned int *h)
@@ -1013,4 +1016,55 @@ void updateGazeIKWork(char *p, s128 *target)
         w->pos.q = *target;
         w->pos.f[3] = 1.0f;
     }
+}
+
+static int func_00127A48(int n, char *a)
+{
+    int i;
+    int v = *(int *)(a + 0x14);
+
+    for (i = 0; i != n; i++) {
+        if (v < 0)
+            return -2;
+        if (v > 0 && (v & 0x10000))
+            v = *(int *)(*(char **)(*(char **)(a + 0x10) + 0x24) + (v & ~0x10000) * 64 + 0x30);
+        else
+            v = *(int *)(*(char **)(*(char **)(a + 0x10) + 0x8) + v * 64 + 0x38);
+    }
+    return v;
+}
+
+/* __restrict on out lets the epilogue's first ld move above the final w store, as in the Original. */
+static void func_00127AC8(float *__restrict out, void *base, float *q, int idx, char *w)
+{
+    float m[4] __attribute__((aligned(16)));
+    float v[4] __attribute__((aligned(16)));
+    int obj = *(int *)w;
+
+    ExchangeLWQuaternion(m, q);
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmul.xyzw vf5, vf4, vf4\n"
+                         "vmr32.xyzw vf6, vf4\n"
+                         "vmul.xyzw vf7, vf6, vf4\n"
+                         "vmr32.xyzw vf6, vf6\n"
+                         "vmul.xyzw vf8, vf6, vf4\n"
+                         "vsubx.z vf6, vf0, vf5x\n"
+                         "vsuby.z vf6, vf6, vf5y\n"
+                         "vaddw.y vf6, vf7, vf7w\n"
+                         "vsuby.x vf6, vf8, vf8y\n"
+                         "vsub.w vf6, vf0, vf0\n"
+                         "vadd.w vf5, vf0, vf0\n"
+                         "vmulw.xyz vf6, vf6, vf5w\n"
+                         "vaddw.z vf6, vf6, vf0w\n"
+                         "sqc2 vf6, 0x0(%0)\n"
+                         : : "r"(v), "r"(m) : "memory");
+    if (idx > 0 && (idx & 0x10000)) {
+        *(s128 *)v = *(s128 *)base;
+    } else {
+        vecScale(v, v, vecLen((float *)((idx << 6) + *(int *)(*(char **)(w + 0x10) + 8) + 0x10)));
+        vecMulXYZ(v, v, (float *)(GetLayoutClass(obj) + 0x90));
+        vecAddXYZ(v, v, base);
+    }
+    *(s128 *)out = *(s128 *)v;
+    out[3] = 1.0f;
 }
