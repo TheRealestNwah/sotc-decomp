@@ -48,25 +48,20 @@ typedef struct {
 
 extern MenuList *func_00093E40(MenuEntry *e);
 
-#ifdef NONMATCHING
-/* 2 diffs: c->entries is loaded into $s3 (e's register) instead of $v1 */
 static void func_000943F8(char *o)
 {
     MenuCtx *c = *(unsigned char *)(o + 8) == 0x21 ? (MenuCtx *)(o + 0x90) : 0;
-    register MenuEntry *e asm("$19");
-    register MenuSub *sub asm("$16");
+    MenuEntry *e;
+    MenuSub *sub;
     register MenuList *l asm("$17");
     register MenuInfo *info asm("$20");
     int flags;
     int old;
     int n;
 
-    {
-        register int i asm("$5") = c->idx;
-        if (i == -1)
-            return;
-        e = &c->entries[i];
-    }
+    if (c->idx == -1)
+        return;
+    e = &c->entries[c->idx];
     sub = &e->sub;
     l = func_00093E40(e);
     if (l == 0)
@@ -140,4 +135,3 @@ static void func_000943F8(char *o)
             e->cb(o, c->arg, c->flags, sub->x, sub->y);
     }
 }
-#endif
