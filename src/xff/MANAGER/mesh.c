@@ -59,6 +59,21 @@ static inline MeshClass *meshClassOf(unsigned char *p)
 }
 #define MESH(o) meshClassOf(o)
 
+/* Draws an instance: its matrix packet and the mesh's current buffer. */
+void meshDispInstance(MeshInstance *instance)
+{
+    unsigned char *mesh = instance->mesh;
+    MeshClass *m = meshClassOf(mesh);
+
+    iosDlLockObj(mesh);
+    iosDlChainTailCurrent(&instance->packet[m->cur]);
+    {
+        MeshClass *c = meshClassOf(mesh);
+
+        iosDlChainTailCurrent(c->buf[c->cur]);
+    }
+}
+
 unsigned char *meshCreate(void *heap, int count, int nodes, int flag, int mode)
 {
     unsigned char *obj;

@@ -274,3 +274,8 @@ void InitAnimationDefObj(int arg0, int arg1, int arg2)
 {
     func_0003F860((char **)arg2, (unsigned char *)arg0, arg1);
 }
+
+int GetAnimationDefObjWorkSize(void **arg0)
+{
+    return ((*(int *)((char *)((*(void **)((char *)(*arg0) + 0x20))) + 0x14)) * 0xC) + 0x33;
+}
