@@ -81,8 +81,8 @@ extern void isysSleepSubThread(void);
 extern void scrRun(void);
 extern void texScaleClutAlpha(void *, float);
 
-static void func_00044418(void);
-static void func_00044888(void *object);
+static void lwsIgnorePauseThread(void);
+static void reset4DDynamicsShiftCallBack(void *object);
 
 /* Test each node's movement and the two cross-node paths.
    The fourth ray stores the start w first through a union to preserve
@@ -165,7 +165,7 @@ int _SCRGetCollisionTwoBoneRay(void *out, int nodeB, int nodeA, void *cb, int ch
 /* The texture animation thread steps cur toward target by step, rescaling the
    texture's CLUT alpha each frame. The step == 0 case keeps its own texScaleClutAlpha
    call and shares only the busy store with the other paths. */
-static void func_000420B8(TexAlphaAnim *p)
+static void texAlphaAnimThread(TexAlphaAnim *p)
 {
     void *mop = texSearchMopByName(p->name);
 
@@ -212,7 +212,7 @@ end:
 /* Scale a layout using the animation frame. The operand order keeps
    the vector argument on the stack across the link traversal. */
 
-static void func_000421F8(ObjCharacter *o, float *vec)
+static void applyScaleAnimation(ObjCharacter *o, float *vec)
 {
     struct { s128 tmp; s128 frame; char pad[0x20]; s128 anim; char pad2[0x20]; s128 res; } v;
     int node;
@@ -736,7 +736,7 @@ int _SCRSetupLWSIgnorePauseSetStackSize(int id, int a, int b, int c, int e, int 
     s.b = b;
     s.c = c;
     s.e = e;
-    s.func = func_00044418;
+    s.func = lwsIgnorePauseThread;
     s.g = 1;
     s.h = h;
     s.d = 0;
@@ -755,7 +755,7 @@ int _SCRSetupLWSIgnorePause(int id, int a, int b, int c, int e)
     s.b = b;
     s.c = c;
     s.e = e;
-    s.func = func_00044418;
+    s.func = lwsIgnorePauseThread;
     s.g = 1;
     s.h = none;
     s.d = 0;
@@ -1222,7 +1222,7 @@ void bootTexAlphaAnim(void *parent, int *st, float a, float b)
     *(float *)&st[2] = a;
     if (st[0] == 0) {
         st[0] = 1;
-        _gcCreateChildScriptObj(func_000420B8, st, rootPtn, 0x4000, 0, 4, RO_0017D138, parent);
+        _gcCreateChildScriptObj(texAlphaAnimThread, st, rootPtn, 0x4000, 0, 4, RO_0017D138, parent);
         st = 0;
     }
 }
@@ -1263,7 +1263,7 @@ void *getBosstatusDispMode(void)
     return D_0017A9A0;
 }
 
-static void func_00044418(void)
+static void lwsIgnorePauseThread(void)
 {
     void *th = isysGetThisSubThread();
 
@@ -1357,7 +1357,7 @@ void SCRResetMyOwnGameFlag(void *a)
 
 void SCRResetCharacterObj4DDynamicsInfo(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00044888);
+    RequestCharacterMotionShiftFunc(character, &reset4DDynamicsShiftCallBack);
 }
 
 void nico_demoCharaScaleSync(void)
@@ -1365,7 +1365,7 @@ void nico_demoCharaScaleSync(void)
     ObjCharacter *c = GetCharacterClass(isysGetThisSubThread());
     s128 s = *(s128 *)c->scale;
     for (;;) {
-        func_000421F8(c, (float *)&s);
+        applyScaleAnimation(c, (float *)&s);
         scrRun();
     }
 }
@@ -1385,7 +1385,7 @@ void nico_parentSync(void)
         scrRun();
 }
 
-static void func_00044888(void *object)
+static void reset4DDynamicsShiftCallBack(void *object)
 {
     ResetCharacterObj4DDynamicsInfo(object);
 }

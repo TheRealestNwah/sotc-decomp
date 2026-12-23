@@ -1,4 +1,4 @@
-/* IK aiming Source group: nico_IK_targetAiming, func_0003BEB8 and
+/* IK aiming Source group: nico_IK_targetAiming, clampIkAngles and
  * nico_IK_setTargetQFromSkeletonRestWithLimit, in Original order.
  *
  * nico_IK_targetAiming aims the IK chain node at the target: resolves the focus node,
@@ -8,7 +8,7 @@
  * sp+0x30 is recomputed and sp+0x70 stays in $v1), and quatToMat's operands are pinned to
  * $2/$3/$4.
  *
- * func_0003BEB8 clamps a quaternion's XYZ euler angles to the chain node's degree limits.
+ * clampIkAngles clamps a quaternion's XYZ euler angles to the chain node's degree limits.
  *
  * nico_IK_setTargetQFromSkeletonRestWithLimit opens or closes the node's limited rest
  * blend weight, then blends the node's quaternion toward the target along the shortest arc
@@ -124,7 +124,7 @@ void nico_IK_targetAiming(int base, IkTarget *ik, int arg2)
     GetTargetLookAtQuaternionOnBase(base, arg2, &u.b.r, ik->base + ik->idx * 64 + 0x30, &lpos, &ldir, 0, &RO_0017D0F0, 0, &RO_0017D100);
 }
 
-static void func_0003BEB8(void *out, char *ik, void *q)
+static void clampIkAngles(void *out, char *ik, void *q)
 {
     float rot[4];
     Limit *lim = (Limit *)dldResolve((unsigned int *)(ik + 0xC));
@@ -202,7 +202,7 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
     new_var = &ik;
     if (open) {
         getGlobalRest(&q, ik, (*new_var)->obj, idx);
-        func_0003BEB8(&lim, dldResolve(ik->h), base);
+        clampIkAngles(&lim, dldResolve(ik->h), base);
         vu0_quatMul((Vec4 *)cc->ikBlendQuats + idx, &q, &lim);
         *w += rate * 0.5f;
         *w = *w <= 1.0f ? *w : 1.0f;

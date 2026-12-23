@@ -13,20 +13,20 @@ extern GameObject *GameObject_END_SWORD;
 extern int D_0017ABBC;
 extern int D_0017ABC0;
 
-static void func_00055AE0(void *character);
-static void func_00055B48(void);
+static void guardGrabSwordShiftCallBack(void *character);
+static void guardSwordPickedUpShiftCallBack(void);
 
 void SCRGuardSwordPickup(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00055AE0);
+    RequestCharacterMotionShiftFunc(character, &guardGrabSwordShiftCallBack);
 }
 
 void SCRGuardSwordPickupEnd(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00055B48);
+    RequestCharacterMotionShiftFunc(character, &guardSwordPickedUpShiftCallBack);
 }
 
-static void func_00055AE0(void *character)
+static void guardGrabSwordShiftCallBack(void *character)
 {
     char gp[0x40];
     Vec4 pos = {{0.01f, 0.0f, -0.05f, 1.0f}};
@@ -36,7 +36,7 @@ static void func_00055AE0(void *character)
     ParentLayoutObj((int)GameObject_END_SWORD->obj, gp);
 }
 
-static void func_00055B48(void)
+static void guardSwordPickedUpShiftCallBack(void)
 {
     D_0017ABBC = 1;
     D_0017ABC0 = 0;

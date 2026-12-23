@@ -57,9 +57,9 @@ extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern void scrRunM(int);
 
-static int func_0006A930(void *surface);
-static void func_0006A960(int *boss);
-static int T_0006A9C0(void *p, unsigned long *m);
+static int minotaurBRealColJudge(void *surface);
+static void minotaurBMain(int *boss);
+static int minotaurBAttrColJudge(void *p, unsigned long *m);
 
 void nico_BossMinotaurStart(void)
 {
@@ -79,9 +79,9 @@ void nico_BossMinotaurStart(void)
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     initScriptDataSystem(th, GetScriptClass(th)->scriptData);
-    setRealColJudgeFunc(&w->script, func_0006A930);
+    setRealColJudgeFunc(&w->script, minotaurBRealColJudge);
     w->breakingWalls = 0;
-    isysJumpSubThread(func_0006A960, w);
+    isysJumpSubThread(minotaurBMain, w);
 }
 
 void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, long long ey, float a, float b)
@@ -106,18 +106,20 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     held.y = ey;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
         char *grp = &gcGlobalVar.collisionGroups[OBJ_BOSS];
-        if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006A9C0, &held) != 0) {
+        if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, minotaurBAttrColJudge, &held) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
             vu0_unit3(&nrm);
             vu0_scale3(&v80, &nrm, 30.0f);
             vu0_add3(&v80, &v70, &v80);
             v80.w = 1.0f;
-            if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, T_0006A9C0, &held) != 0)
+            if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, minotaurBAttrColJudge, &held) != 0)
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0, T_0006A9C0, &held) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70,
+                                          &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0,
+                                          minotaurBAttrColJudge, &held) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
@@ -206,7 +208,7 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
     }
 }
 
-static int func_0006A930(void *surface)
+static int minotaurBRealColJudge(void *surface)
 {
     if (*GetCollisionDBAttributeAdr(surface) & 0x2000000000000000) {
         return 0;
@@ -214,7 +216,7 @@ static int func_0006A930(void *surface)
     return 1;
 }
 
-static void func_0006A960(int *boss)
+static void minotaurBMain(int *boss)
 {
     void *th;
 
@@ -230,7 +232,7 @@ static void func_0006A960(int *boss)
     }
 }
 
-static int T_0006A9C0(void *p, unsigned long *m)
+static int minotaurBAttrColJudge(void *p, unsigned long *m)
 {
     return m[1] == (*GetCollisionDBAttributeAdr(p) & m[0]);
 }

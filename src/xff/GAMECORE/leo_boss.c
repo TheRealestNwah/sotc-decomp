@@ -1,5 +1,5 @@
 /* Leo boss Source group: the torch-grab loop leoTorch, the torch sub-thread
-   (func_00063C70), nico_leoBossStart and its delete callback (func_00064200). */
+   (leoMain), nico_leoBossStart and its delete callback (leoDelete). */
 
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -7,7 +7,7 @@
 #include "vu0.h"
 #include "gamecore/leo_boss.h"
 
-static void func_00064200(void);
+static void leoDelete(void);
 
 static inline void qposmul(void *v0_, void *q, void *pos)
 {
@@ -94,7 +94,7 @@ void leoTorch(void)
 /* Leo torch sub-thread loop: boss pre/post process; once all four torch layouts exist, the four
    TORCH_ANIM layouts get SCRLeoTorchFinish / SCRTorchRebirth ctrl status depending on
    B_0018AF80 (0 idle, 1 finished, 2 reset). */
-static void func_00063C70(int *arg)
+static void leoMain(int *arg)
 {
     isysGetThisSubThread();
     for (;;) {
@@ -193,11 +193,11 @@ void nico_leoBossStart(void)
         t = StageLayout_LEO_TORCH3;
         SetLayoutObjAccessSwitch(t->obj, 0);
     }
-    SetScriptObjDeleteCallBackFunc(th, func_00064200, 0);
-    isysJumpSubThread((void (*)(void))func_00063C70, w);
+    SetScriptObjDeleteCallBackFunc(th, leoDelete, 0);
+    isysJumpSubThread((void (*)(void))leoMain, w);
 }
 
-static void func_00064200(void)
+static void leoDelete(void)
 {
     torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
 }

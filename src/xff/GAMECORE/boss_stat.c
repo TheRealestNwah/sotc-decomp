@@ -143,7 +143,7 @@ BossStatus *bossStatGetFromIconGObj(char *icon, int *idx, int *byArea)
 }
 
 /* Boss check-point save: player and horse position records built from the status floats, offset by the seamless-area centre with VU0, then the save hook. */
-static void func_0000FA50(void)
+static void bossCheckPointSave(void)
 {
     struct {
         Vec center;
@@ -234,7 +234,7 @@ void bossStatStartDemo(void)
     }
     if (s->startCloud)
         bossCloudStart();
-    func_0000FA50();
+    bossCheckPointSave();
     if (gstatTimeAttackMode != 0)
         gStatStartTimeAttack();
 }
@@ -262,7 +262,7 @@ void bossStatInitCloudLayout(void)
 }
 
 /* Links each boss status entry to its game object (type 0x303) in the game object sheet sh and sets its flag. */
-static void func_0000FF60(int *sh)
+static void linkBossGameObjects(int *sh)
 {
     unsigned int *e = (unsigned int *)sh[4];
     int i;
@@ -288,7 +288,7 @@ void bossStatInit(void)
     BossStatus *e;
     int i;
 
-    func_0000FF60(DldSysUndefSymbol != SH_GameObjectStatusDEFAULT ? SH_GameObjectStatusDEFAULT : 0);
+    linkBossGameObjects(DldSysUndefSymbol != SH_GameObjectStatusDEFAULT ? SH_GameObjectStatusDEFAULT : 0);
     _gameWorkSet(8, -1);
     sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     e = (BossStatus *)sh[4];
@@ -307,7 +307,7 @@ void bossStatInit(void)
 }
 
 /* Marks the first n bosses dead (B_00183E0C) and the rest alive, then makes the next one active. */
-static void func_000101D0(void)
+static void selectBossByCount(void)
 {
     int *sh = bossTable();
     BossStatus *base = (BossStatus *)sh[4];
@@ -464,7 +464,7 @@ void bossStatGetBossCloudPos(float *out, float *in)
 void bossStatTimeAttackJumpSekiban(int n)
 {
     B_00183E0C = n;
-    func_000101D0();
+    selectBossByCount();
     if (gstatKaisouMode == 0) {
         BossStatus *s = getBossStatus();
 

@@ -20,7 +20,7 @@ extern DamageClass *GetDamageClass(void *);
 extern void addPlayerHp(float);
 extern float getPlayerHp(void);
 extern void updateArrowThrustWork(void *, void *);
-static void func_0004B8E0();
+static void dorminMain();
 
 void nico_dorminStart(void)
 {
@@ -40,10 +40,10 @@ void nico_dorminStart(void)
     setPlayerGrip(getPlayerMaxGrip());
     createArrowThrustWork(th, w + 0x10, SH_SCRArrowThrustMotListDORMIN_P);
     scrRunM(1);
-    isysJumpSubThread(func_0004B8E0, w);
+    isysJumpSubThread(dorminMain, w);
 }
 
-static void func_0004B8E0(char *arg)
+static void dorminMain(char *arg)
 {
     void *th = isysGetThisSubThread();
 

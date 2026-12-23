@@ -25,7 +25,7 @@ extern void stagemanager_unloadstagecore(int);
 extern void *stagemanager_createsubthread(void *, void *, int);
 extern void _gameWorkSet(int, int);
 
-static void func_000128E0(int level);
+static void changeInspireLevelThread(int level);
 
 void deleteSeamlessCommonLayout(char *s)
 {
@@ -59,11 +59,11 @@ void SetDefaultStageLoad(int stage)
 
 void *st_changePlayerInspireLevel(int level)
 {
-    return stagemanager_createsubthread((void *)func_000128E0, (void *)level, 0);
+    return stagemanager_createsubthread((void *)changeInspireLevelThread, (void *)level, 0);
 }
 
 /* Sub-thread: loads the player's stage for the level and unloads the previous one. */
-static void func_000128E0(int level)
+static void changeInspireLevelThread(int level)
 {
     unsigned int *layout = SeamlessCommonLayout_player;
     int stage;

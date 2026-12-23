@@ -52,7 +52,7 @@ void deleteAdpcmOrient(AdpcmOrient *orient)
     }
 }
 
-static void func_000306C0(void)
+static void bgmTickProc(void)
 {
     int i;
     BgmRequest *r;
@@ -248,7 +248,7 @@ void bgmStageInit(void)
 
 int CreateBgmThread(void)
 {
-    adpcmScriptTickProc = func_000306C0;
+    adpcmScriptTickProc = bgmTickProc;
     memset(B_001888E8, 0, sizeof(B_001888E8));
     return 0;
 }

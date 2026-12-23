@@ -65,9 +65,9 @@ extern void scrRunM(int);
 extern GameObject *GameObject_NARGA_HEAD;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRNargaMouthClose;
 
-static int func_0006DFF0(void *collision);
-static int func_0006E028(void *col);
-static void func_0006E098(NargaWork *w);
+static int nargaRealColJudge(void *collision);
+static int nargaColOffsetJudge(void *col);
+static void nargaMain(NargaWork *w);
 
 void nico_nargaBossStart(void)
 {
@@ -91,13 +91,13 @@ void nico_nargaBossStart(void)
     CharaCtrlResetCtrlStatus(th);
     w->wayAttr = 0;
     initScriptDataSystem(th, GetScriptClass(th)->scriptData);
-    setRealColJudgeFunc(&w->script, func_0006DFF0);
+    setRealColJudgeFunc(&w->script, nargaRealColJudge);
     setRotColCheckWormCtrlWork(worm, 1);
     setObstacleWormCtrlWork(worm, 1);
     setTypeWormCtrlWork(worm, 1);
-    setColOffsetJudgeFunc(worm, func_0006E028);
+    setColOffsetJudgeFunc(worm, nargaColOffsetJudge);
     getWormIKWork(th);
-    isysJumpSubThread(func_0006E098, w);
+    isysJumpSubThread(nargaMain, w);
 }
 
 int SCRConditionNaragaBodyRot(int a0, int a1, int a2, int a3, int t0, int t1, int t2, unsigned int *ref)
@@ -141,7 +141,7 @@ int SCRConditionNaragaBodyRot(int a0, int a1, int a2, int a3, int t0, int t1, in
     return 0;
 }
 
-static void func_0006DEA8(void *obj)
+static void nargaUpdateCamera(void *obj)
 {
     Vec4 pos;
     Vec4 dir;
@@ -176,12 +176,12 @@ static void func_0006DEA8(void *obj)
         layout->cameraId = 0;
 }
 
-static int func_0006DFF0(void *collision)
+static int nargaRealColJudge(void *collision)
 {
     return (*GetCollisionDBAttributeAdr(collision) & 0x7C000000) != 0x34000000;
 }
 
-static int func_0006E028(void *col)
+static int nargaColOffsetJudge(void *col)
 {
     unsigned long attr = *GetCollisionDBAttributeAdr(col) & 0x7C000000;
 
@@ -190,7 +190,7 @@ static int func_0006E028(void *col)
     return attr == 0x34000000;
 }
 
-static void func_0006E098(NargaWork *w)
+static void nargaMain(NargaWork *w)
 {
     void *th = isysGetThisSubThread();
 
@@ -208,7 +208,7 @@ static void func_0006E098(NargaWork *w)
         } else {
             CharaCtrlResetAllScriptCtrlStatus(GameObject_NARGA_HEAD->obj);
         }
-        func_0006DEA8(th);
+        nargaUpdateCamera(th);
         isysGetThisSubThread();
         SCRExecBossPostProcess(w->boss);
         scrRunM(1);

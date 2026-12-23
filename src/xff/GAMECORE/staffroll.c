@@ -46,7 +46,7 @@ extern int B_00188640[4]; /* text colour */
 /* Draws one font character as a sprite and returns the x position after it (12.4 fixed point).
  * The corner positions are computed before the texture coordinates, and the CLAMP value's terms are in
  * this order, to give the Original's registers. */
-static int func_00025188(int x, int y, unsigned int c)
+static int staffRollDrawChar(int x, int y, unsigned int c)
 {
     int cellW, cellH, charW;
     int s0, t0, s1, t1;
@@ -83,7 +83,7 @@ static int func_00025188(int x, int y, unsigned int c)
 
 /* Draws a text line, aligned by its entry type (centre, right, left) and faded near the top and bottom.
  * The screen-centre offset of y is pinned to $v1 so the subtractions get the Original's registers. */
-static void func_00025330(int y, unsigned char *str, int mode)
+static void staffRollDrawLine(int y, unsigned char *str, int mode)
 {
     int alpha = (int)(D_0017A850 * 128.0f);
     int x = 0;
@@ -143,12 +143,12 @@ static void func_00025330(int y, unsigned char *str, int mode)
         s = str;
         gsReg(0x42, 0x8000000042L);
         for (; *s != 0; s++)
-            px = func_00025188(px, yy, *s);
+            px = staffRollDrawChar(px, yy, *s);
     }
     gsReg(0x42, 0x8000000044L);
     px = x;
     for (s = str; *s != 0; s++)
-        px = func_00025188(px, y, *s);
+        px = staffRollDrawChar(px, y, *s);
     gsRegEnd();
 }
 
@@ -156,7 +156,7 @@ static void func_00025330(int y, unsigned char *str, int mode)
  * last line is still above the bottom of the screen. '_' becomes a space, and the names in D_0017A858
  * become their characters. The count and entries loads go through int indexing, and the token shift loop
  * has an empty asm after p++, to keep the Original's order. */
-static int func_00025670(void *tex)
+static int staffRollDrawPage(void *tex)
 {
     StaffDef *def = (StaffDef *)((void *)DldSysUndefSymbol == (void *)SH_StaffRollDefDEFAULT ? 0 : SH_StaffRollDefDEFAULT);
     char *font = (void *)DldSysUndefSymbol == (void *)SH_TexListDeftex_staffroll_font_256 ? 0 : SH_TexListDeftex_staffroll_font_256;
@@ -257,7 +257,7 @@ static int func_00025670(void *tex)
                         } while (*p != 0);
                     }
                 }
-                func_00025330(y, buf, e->type);
+                staffRollDrawLine(y, buf, e->type);
             }
             switch (e->type) {
             case 1:
@@ -283,7 +283,7 @@ static int func_00025670(void *tex)
 
 /* Sums the roll's height by entry type and reads its timing parameters. The entries and count loads go
  * through int indexing to keep the Original's order. */
-static int func_00025BA8(void)
+static int staffRollInitParam(void)
 {
     StaffDef *def = (StaffDef *)((void *)DldSysUndefSymbol == (void *)SH_StaffRollDefDEFAULT ? 0 : SH_StaffRollDefDEFAULT);
     StaffEntry *e;
@@ -355,7 +355,7 @@ static int func_00025BA8(void)
 /* The staff-roll script: sets the parameters, then scrolls until the roll and its fade-out end. The
  * opening stores are in the Original's order. Several other orders give the same words with the globals
  * behind the wrong registers; only the splice step tells them apart. */
-static void func_00025E00(int arg)
+static void staffRollThread(int arg)
 {
     float total;
     float pos;
@@ -373,7 +373,7 @@ static void func_00025E00(int arg)
     D_0017A844 = 8;
     D_0017A848 = 1;
     D_0017A850 = 1.0f;
-    total = func_00025BA8();
+    total = staffRollInitParam();
     pos = 0.0f;
     D_0017A84C = 1;
     do {
@@ -391,7 +391,7 @@ static void func_00025E00(int arg)
         B_00188640[2] = 0x80;
         B_00188640[1] = 0x80;
         B_00188640[0] = 0x80;
-        if (func_00025670(arg) != 0) {
+        if (staffRollDrawPage(arg) != 0) {
             D_0017A838 -= dt;
             if (D_0017A838 < 0.0f) {
                 if (D_0017A834 + D_0017A838 < 0.0f)
@@ -413,7 +413,7 @@ void StaffRollStart(void)
     if (D_0017A84C != 0)
         return;
     m = texSearchMopByName("staffroll_font_256");
-    createScriptObj(func_00025E00, m, rootPtn, 0x2000, 0, 9, 0, 0);
+    createScriptObj(staffRollThread, m, rootPtn, 0x2000, 0, 9, 0, 0);
 }
 
 void StaffRollCancel(void)

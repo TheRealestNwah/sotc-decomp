@@ -34,8 +34,8 @@ extern int fadeChkStat(int);
 extern void gameflowSelectGameoverMenu(int);
 extern void scrRun(void);
 extern int D_0017ABB8;
-static void func_00055308(void *a0, void *a1, int flags, int mode);
-static void func_00055350(void *a0, void *a1, int flags, int mode);
+static void gameOverPad(void *a0, void *a1, int flags, int mode);
+static void gameEndAlertPad(void *a0, void *a1, int flags, int mode);
 
 void gameover(void *parameters)
 {
@@ -67,8 +67,10 @@ void gameover(void *parameters)
         parts->tex = texSearchMopByName("game_over_bg_default");
     }
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_OVER_BG")), 1);
-    SpriteMenuSetPadEventCallback(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_OVER")), func_00055308);
-    SpriteMenuSetPadEventCallback(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_END_ALERT")), func_00055350);
+    SpriteMenuSetPadEventCallback(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_OVER")),
+                                  gameOverPad);
+    SpriteMenuSetPadEventCallback(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_END_ALERT")),
+                                  gameEndAlertPad);
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_OVER")), 1);
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_OVER")));
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue("GAME_END_ALERT")), 0);
@@ -137,7 +139,7 @@ void gameover(void *parameters)
     ScrSpriteParamEnd(&local, 1);
 }
 
-static void func_00055308(void *a0, void *a1, int flags, int mode)
+static void gameOverPad(void *a0, void *a1, int flags, int mode)
 {
     if (flags & 1) {
         switch (mode) {
@@ -151,7 +153,7 @@ static void func_00055308(void *a0, void *a1, int flags, int mode)
     }
 }
 
-static void func_00055350(void *a0, void *a1, int flags, int mode)
+static void gameEndAlertPad(void *a0, void *a1, int flags, int mode)
 {
     if (flags & 1) {
         if (mode != 0) {

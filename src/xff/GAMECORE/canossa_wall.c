@@ -13,20 +13,20 @@ extern GameObject *GameObject_CANOSSA_WALL16;
 extern GameObject *GameObject_CANOSSA_WALL17;
 extern int setGameFlagForGameObj(int);
 
-static void func_0006AA40(void);
-static int func_0006AA88(void);
+static void canossaWallBreakEndShiftCallBack(void);
+static int canossaWallFlagShiftCallBack(void);
 
 void SCRCanossaWallBreakEnd(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006AA40);
+    RequestCharacterMotionShiftFunc(character, &canossaWallBreakEndShiftCallBack);
 }
 
 void SCRCanossaWallDelete(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006AA88);
+    RequestCharacterMotionShiftFunc(character, &canossaWallFlagShiftCallBack);
 }
 
-static void func_0006AA40(void)
+static void canossaWallBreakEndShiftCallBack(void)
 {
     void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     MinotaurBWork *work;
@@ -39,7 +39,7 @@ static void func_0006AA40(void)
     }
 }
 
-static int func_0006AA88(void)
+static int canossaWallFlagShiftCallBack(void)
 {
     setGameFlagForGameObj((int)GameObject_CANOSSA_WALL11->obj);
     setGameFlagForGameObj((int)GameObject_CANOSSA_WALL16->obj);

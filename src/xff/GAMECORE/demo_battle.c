@@ -1,4 +1,4 @@
-/* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
+/* Battle demo Source group: IsGeoColStatus, the demo end handler demoBattleFinish and demo_battle. */
 
 #include "game_object.h"
 #include "demo_object.h"
@@ -29,7 +29,7 @@ int IsGeoColStatus(void *g, int mask, int value)
     return (nico_GetGeometryPointerAttr(g) & mask) == value;
 }
 
-static void func_00060F78(void *unused, int *w)
+static void demoBattleFinish(void *unused, int *w)
 {
     int flow;
     int i;
@@ -183,7 +183,7 @@ void demo_battle(void)
 
     m[1] = _SCRStartLwsDemoOrient(m[0], B_0018AF6C + 4, (int)GetLayoutClass(th)->worldPos, th);
     demoManStart(B_0018AF64, m[0]);
-    SetScriptObjDeleteCallBackFunc(th, func_00060F78, m);
+    SetScriptObjDeleteCallBackFunc(th, demoBattleFinish, m);
     while (!CheckDemoCameraOrientFinished(m[0]) && !(B_0018AF78 = demoscrCheckDemoFinish())) {
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(B_0018AF64))
             demoManSkip(B_0018AF64, m[0]);
@@ -191,7 +191,7 @@ void demo_battle(void)
     }
     if (skip || B_0018AF78)
         fadeOut(1, 0, 1.0f);
-    func_00060F78(th, m);
+    demoBattleFinish(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
 #undef DEMO_DATA

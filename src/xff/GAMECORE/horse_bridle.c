@@ -67,9 +67,9 @@ extern const signed char RO_0017D500[];
 extern Vec4 RO_0017D510;
 extern float IdentityQuaternion[4];
 
-static void func_0005D2C8(void *character);
+static void unloadHorseShiftCallBack(void *character);
 
-/* The same block as mulMat4, as a statement macro: func_0005E108 needs it written out in the loop body so that
+/* The same block as mulMat4, as a statement macro: minotaurClothCallBack needs it written out in the loop body so that
    loop invariant motion hoists the delta buffer pointer as in the Original. */
 #define MUL_MAT4(dst, vec, mat)                \
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n" \
@@ -143,7 +143,7 @@ static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
 
 void SCRHorseUnLoad(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0005D2C8);
+    RequestCharacterMotionShiftFunc(character, &unloadHorseShiftCallBack);
 }
 
 void nico_setHorseBridleObjToHorseWork(void *actor, void *bridle)
@@ -156,7 +156,7 @@ int nico_horseClothOverSurfDetectFunc(void *character)
     return checkClothSurface(GetCharacterClass(character), 1.2f);
 }
 
-static void func_0005D2C8(void *character)
+static void unloadHorseShiftCallBack(void *character)
 {
     gStatUnloadHorseChara();
 }
@@ -164,7 +164,7 @@ static void func_0005D2C8(void *character)
 /* Cloth callback for the horse bridle strips: keeps each point beside the bridle frame (x limited by side, then a
    0.38-radius cylinder around the offset y/z and the xy plane), relaxes the strip toward the two geometry anchor
    points with clothmath_doubleTensionMove, and holds the last segment's length. */
-static void func_0005D2E0(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
+static void bridleClothCallBack(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
 {
     float tmp[4] __attribute__((aligned(16)));
     float delta[4] __attribute__((aligned(16)));
@@ -338,7 +338,7 @@ void nico_resetHorseBridleTerminalParentPoint(void *obj)
 /* Cloth callback for the horse strips past the first two: keeps each point out of a 0.5-radius cylinder around
    the bone at layout +0x158 (offset -0.43 in z and rotated about X), then pulls it back toward the previous point
    when the segment gets too long. */
-static void func_0005D888(Cloth *cloth, ObjLayout *lay)
+static void horseStripClothCallBack(Cloth *cloth, ObjLayout *lay)
 {
     float m[16] __attribute__((aligned(16)));
     float im[16] __attribute__((aligned(16)));
@@ -411,7 +411,7 @@ static void func_0005D888(Cloth *cloth, ObjLayout *lay)
 
 /* Cloth callback for the first two horse strips: keeps each point out of the three anchor cylinders built by
    nico_execHorseCloth, then pulls it back toward the previous point when the segment gets too long. */
-static void T_0005DAB8(Cloth *cloth, int unused, HorseClothColliders *body)
+static void horseFrontStripClothCallBack(Cloth *cloth, int unused, HorseClothColliders *body)
 {
     ClothDef *desc = cloth->def;
     float tmp[4] __attribute__((aligned(16)));
@@ -491,7 +491,7 @@ static void T_0005DAB8(Cloth *cloth, int unused, HorseClothColliders *body)
 
 /* Horse cloth update: builds three anchor matrices (layout +0x158 plus 0x5C0, 0x580 and 0x40, rotated about X) and
    their inverses with three parameters, then runs getClothDynamics for every cloth in the list at +0x178 (stride
-   0x90): the first two with T_0005DAB8 and the anchor data, the rest with func_0005D888. */
+   0x90): the first two with horseFrontStripClothCallBack and the anchor data, the rest with horseStripClothCallBack. */
 void nico_execHorseCloth(int unused, int a1, float f23, float f22)
 {
     HorseClothColliders L __attribute__((aligned(16)));
@@ -523,9 +523,9 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
             int t = i < 2;
             i++;
             if (t) {
-                getClothDynamics(p, lay, f23, f22, a1, (void *)T_0005DAB8, &L);
+                getClothDynamics(p, lay, f23, f22, a1, (void *)horseFrontStripClothCallBack, &L);
             } else {
-                getClothDynamics(p, lay, f23, f22, a1, (void *)func_0005D888, 0);
+                getClothDynamics(p, lay, f23, f22, a1, (void *)horseStripClothCallBack, 0);
             }
             p++;
         } while (i < n);
@@ -559,7 +559,7 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
 
 /* Cloth constraint pass for the Minotaur cloth: for each row, pushes each point out of the collision volumes
    (COLLIDE), then pulls it back toward the previous point through VU0 inline asm. */
-static void func_0005E108(Cloth *cloth, int unused, ClothColliders *body)
+static void minotaurClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
 {
     ClothDef *desc = cloth->def;
     ClothStrand *strand = cloth->strands;
@@ -662,7 +662,7 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
     if (n > 0) {
         int i = n;
         do {
-            getClothDynamics(p, lay, f25, f24, a1, (p->def->type != 0) ? 0 : (void *)func_0005E108, &L);
+            getClothDynamics(p, lay, f25, f24, a1, (p->def->type != 0) ? 0 : (void *)minotaurClothCallBack, &L);
             p++;
         } while (--i != 0);
     }
@@ -671,7 +671,8 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
 /* Minotaur A cloth update: for two cloth anchor matrices (layout +0x158 plus 0x240 / 0x280, scaled by the layout
    size at +0x90, the second rotated 0xE38 about X) builds the matrix with iosTransMatrixF and the two rotate calls,
    inverts it into the next slot, stores two size-scaled parameters beside each, then runs getClothDynamics for
-   every cloth in the list at +0x178 (stride 0x90), passing func_0005E108 unless the first entry's flag is nonzero.
+   every cloth in the list at +0x178 (stride 0x90), passing minotaurClothCallBack unless the first entry's flag is
+   nonzero.
    The matrices and the int 2 sit in one frame struct. */
 void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
 {
@@ -712,7 +713,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
     if (n > 0) {
         int i = n;
         do {
-            getClothDynamics(p, lay, f25, f24, a1, (p->def->type != 0) ? 0 : (void *)func_0005E108, &L);
+            getClothDynamics(p, lay, f25, f24, a1, (p->def->type != 0) ? 0 : (void *)minotaurClothCallBack, &L);
             p++;
         } while (--i != 0);
     }
@@ -747,7 +748,7 @@ static inline void collide(float *p, ClothCollider *col, float *tmp)
 
 /* Cloth constraint pass for the Guard A cloth: pulls each point toward the previous one, pushes it out of the
    collision volumes, then pulls it back again. */
-static void func_0005E848(Cloth *cloth, int unused, ClothColliders *body)
+static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
 {
     ClothDef *desc = cloth->def;
     ClothStrand *strand = cloth->strands;
@@ -890,7 +891,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
         if (n > 0) {
             int i = n;
             do {
-                getClothDynamics(p, lay, f24, f23, a1, (void *)func_0005E848, &L);
+                getClothDynamics(p, lay, f24, f23, a1, (void *)guardAClothCallBack, &L);
                 p++;
             } while (--i != 0);
         }
@@ -965,7 +966,7 @@ void nico_setHorseBridleTerminalParentPointIndep(void *obj, void *target, int no
 }
 
 /* Horse bridle cloth step: builds the bridle matrix (translate 0.23 up the bone at layout+0x158, rotate -0x800
-   about X), inverts it with one VU0 block, then steps every cloth strip with getClothDynamics and func_0005D2E0,
+   about X), inverts it with one VU0 block, then steps every cloth strip with getClothDynamics and bridleClothCallBack,
    alternating side sign per strip. The matrices and params share one stack block, passed as the last argument. */
 void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
 {
@@ -997,7 +998,7 @@ void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
             w.params[1] = -0.6f;
         }
         i++;
-        getClothDynamics(cloth, lay, f0, f1, arg1, (void *)func_0005D2E0, &w);
+        getClothDynamics(cloth, lay, f0, f1, arg1, (void *)bridleClothCallBack, &w);
         cloth++;
     }
 }

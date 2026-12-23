@@ -133,7 +133,7 @@ void initVuColiDispWork(int a)
     InitCollisionFinder(&B_00183B30.finder, rootPtn, 0x400);
 }
 
-static void func_0000E828(void)
+static void activeDemoLoadThread(void)
 {
     DemoInfo *d = &activedemoInfo;
 
@@ -200,7 +200,7 @@ void activeDemoStandby(void *a)
 {
     if (activedemoInfo.obj == 0) {
         activedemoInfo.arg = a;
-        activedemoInfo.obj = createScriptObj(func_0000E828, 0, (Ptn *)&rootPtn, 0x1000, 0, 1, 0, 0);
+        activedemoInfo.obj = createScriptObj(activeDemoLoadThread, 0, (Ptn *)&rootPtn, 0x1000, 0, 1, 0, 0);
     }
 }
 
@@ -218,7 +218,7 @@ void activeDemoStart(int arg)
     bgmPlay(B_00183B50, 100.0f);
     if (activedemoInfo.obj == 0) {
         activedemoInfo.arg = (char *)arg;
-        activedemoInfo.obj = (void *)createScriptObj(func_0000E828, 0, &(*(int *)&rootPtn), 0x1000, 0, 1, 0, 0);
+        activedemoInfo.obj = (void *)createScriptObj(activeDemoLoadThread, 0, &(*(int *)&rootPtn), 0x1000, 0, 1, 0, 0);
     }
     scriptIntrSignal(ScrIntrDef_START_ACTIVE_DEMO);
 }

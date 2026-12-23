@@ -28,7 +28,7 @@ extern void SCRExecBossPostProcess(void *);
 extern void updateScriptDataSystem(void *);
 extern void updateAimIKWork(void *, void *);
 extern void scrRunM(int);
-static void func_0003F6C8(void **boss);
+static void buddhaMain(void **boss);
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(void *);
@@ -62,10 +62,10 @@ void nico_buddhaStart(void)
     w->bursting = 0;
     w->shotCount = 0;
     w->aimHeight = 0.0f;
-    isysJumpSubThread(func_0003F6C8, w);
+    isysJumpSubThread(buddhaMain, w);
 }
 
-static void func_0003F6C8(void **boss)
+static void buddhaMain(void **boss)
 {
     void *self = isysGetThisSubThread();
 
@@ -106,11 +106,11 @@ static inline void vecDirection(float *dst, float *a, float *b)
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
-static void func_0003FAD0(void *obj);
+static void buddhaShootShiftCallBack(void *obj);
 
 void SCRBuddhaShoot(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0003FAD0);
+    RequestCharacterMotionShiftFunc(character, &buddhaShootShiftCallBack);
 }
 
 void SCRFuncBuddhaMissileInit(void *actor)
@@ -186,7 +186,7 @@ void SCRFuncBuddhaMissileMain2(void *actor, int aim, int count, int a3, int a4, 
     }
 }
 
-static void func_0003FAD0(void *obj)
+static void buddhaShootShiftCallBack(void *obj)
 {
     BuddhaWork *w = (BuddhaWork *)GetSCRCharaAIWorkPtr(obj);
     Vec4 q;

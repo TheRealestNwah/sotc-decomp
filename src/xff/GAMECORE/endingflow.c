@@ -72,9 +72,9 @@ extern void setPlayerHp(float);
 extern void *SCRGetFirstObj(void *);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 
-static void func_00013AF0(int, int, int, int, AdpcmEntry *);
-static void func_00013B20(AdpcmEntry *);
-static void func_00013BA8(void);
+static void endingAdpcmFinish(int, int, int, int, AdpcmEntry *);
+static void endingAdpcmStopThread(AdpcmEntry *);
+static void endingNoWeaponChangeThread(void);
 
 static inline AdpcmEntry *startEntry(AdpcmReq *req)
 {
@@ -90,13 +90,13 @@ found:
     e = &B_00183E10[i];
     e->req = *req;
     /* bgmStandby takes the callback and its context as EE words. */
-    if ((e->bgm = bgmStandby(e->req.id, 0, (int)func_00013AF0, (int)e)) != 0)
+    if ((e->bgm = bgmStandby(e->req.id, 0, (int)endingAdpcmFinish, (int)e)) != 0)
         e->pending = 1;
     return e;
 }
 
 /* Play queued entries until tick -2, then release any remaining tracks. */
-static void func_00012A40(void)
+static void endingAdpcmThread(void)
 {
     AdpcmEntry *e;
     int i;
@@ -125,7 +125,7 @@ static void func_00012A40(void)
                 }
             } else if ((e->req.endTick < t || e->release != 0) && e->releaseStarted == 0) {
                 e->releaseStarted = 1;
-                gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+                gcCreateScriptObj(endingAdpcmStopThread, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
             }
         }
         if (D_0017A010 != 0 && n == 0 && D_0017A010->id != 0)
@@ -141,7 +141,7 @@ static void func_00012A40(void)
         e = &B_00183E10[i];
         if (e->bgm != 0 && e->releaseStarted == 0) {
             e->releaseStarted = 1;
-            gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+            gcCreateScriptObj(endingAdpcmStopThread, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
         }
     }
 }
@@ -155,7 +155,7 @@ static inline void releaseLongEntries(void)
         e = &B_00183E10[i];
         if (e->bgm != 0 && e->req.endTick > 99998 && e->releaseStarted == 0) {
             e->releaseStarted = 1;
-            gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+            gcCreateScriptObj(endingAdpcmStopThread, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
         }
     }
 }
@@ -180,7 +180,7 @@ void st_endingflow(void)
     D_0017A004 = 0;
     D_0017A008 = 0;
     endingFlowShamanStat = 0;
-    _gcCreateChildScriptObj(func_00012A40, 0, rootPtn, 0x4000, 0, 4, RO_0017CAB8, th);
+    _gcCreateChildScriptObj(endingAdpcmThread, 0, rootPtn, 0x4000, 0, 4, RO_0017CAB8, th);
     PauseStageBoundaryManager(1);
     SetStageManagerAreaPreload(0);
     setDemoBar(1.0f, 2.0f);
@@ -260,7 +260,7 @@ void st_endingflow(void)
     stagemanager_unloadstagecore(8);
     setDefaultFsEffect();
     setDemoBar(0.0f, 2.0f);
-    child = _gcCreateChildScriptObj(func_00013BA8, 0, rootPtn, 0x4000, 0, 4, RO_0017CAE0, th);
+    child = _gcCreateChildScriptObj(endingNoWeaponChangeThread, 0, rootPtn, 0x4000, 0, 4, RO_0017CAE0, th);
     gameModeCls(1);
 
     PlayerSprStatusBegin();
@@ -379,7 +379,7 @@ void endingflowEndAdpcmSeq(int flag)
         for (i = 0; i < 3; i++, e++) {
             if (e->bgm != 0 && e->releaseStarted == 0) {
                 e->releaseStarted = 1;
-                gcCreateScriptObj(func_00013B20, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
+                gcCreateScriptObj(endingAdpcmStopThread, e, rootPtn, 0x1000, 0, 4, RO_0017CAB0);
             }
         }
         if (D_0017A004 != 0) {
@@ -397,7 +397,7 @@ void endingflowDemoEnd(void)
 
 void *endingflow_create_adpcm_tick_proc(void *parent)
 {
-    return _gcCreateChildScriptObj(func_00012A40, 0, rootPtn, 0x4000, 0, 4, RO_0017CAB8, parent);
+    return _gcCreateChildScriptObj(endingAdpcmThread, 0, rootPtn, 0x4000, 0, 4, RO_0017CAB8, parent);
 }
 
 void endingflowDecPlayerHpPersent(float ratio)
@@ -413,13 +413,13 @@ void endingflowSetTimePlayerHpMax(float time)
     D_0017A00C = diff / time;
 }
 
-static void func_00013AF0(int a0, int a1, int a2, int a3, AdpcmEntry *e)
+static void endingAdpcmFinish(int a0, int a1, int a2, int a3, AdpcmEntry *e)
 {
     if (e->req.endTick < 99999)
         e->release++;
 }
 
-static void func_00013B20(AdpcmEntry *e)
+static void endingAdpcmStopThread(AdpcmEntry *e)
 {
     int handle;
     float fade = 2.0f;
@@ -432,7 +432,7 @@ static void func_00013B20(AdpcmEntry *e)
     memset(e, 0, sizeof(*e));
 }
 
-static void func_00013BA8(void)
+static void endingNoWeaponChangeThread(void)
 {
     scrInit(isysGetThisSubThread());
     for (;;) {

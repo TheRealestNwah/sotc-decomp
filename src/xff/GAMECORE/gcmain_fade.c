@@ -34,11 +34,11 @@ extern void InitLightColMan(void);
 extern void CreateLightColMan(void *);
 extern void TaskExecLightColMan(void);
 
-static void func_0000C4E8(void);
+static void frameInitThread(void);
 
 void initgcmaingp(void)
 {
-    gcCreateScriptObj(func_0000C4E8, 0, rootPtn, 0x1000, 0, 1, "st_gpframeinit");
+    gcCreateScriptObj(frameInitThread, 0, rootPtn, 0x1000, 0, 1, "st_gpframeinit");
     gcCreateScriptObj(D_0000C5A0, 0, rootPtn, 0x2000, 0, 10, "st_windowdraw");
     gcCreateScriptObj(D_0000C538, 0, rootPtn, 0x1000, 0, 11, "st_gpframefinish");
     gcCreateScriptObj(D_0000C5F0, 0, rootPtn, 0x1000, 0, 2, "st_lightcolman");
@@ -96,7 +96,7 @@ float getDemoBarFade(void)
     return 1.0f - D_00179F28;
 }
 
-static void func_0000C4E8(void)
+static void frameInitThread(void)
 {
     GcGlobalVar *g = &gcGlobalVar;
 

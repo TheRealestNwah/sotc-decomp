@@ -1,5 +1,6 @@
 /*
- * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
+ * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo ..
+ * effectLeaveWaterThread).
  */
 #include "damage_class.h"
 #include "motion_class.h"
@@ -210,8 +211,8 @@ extern int ClipCollisionDirect(void *, void *, void *, int);
 static BossWork B_0018A570;         /* cleared work */
 static char B_0018A660[0x20];       /* motion speed control of the boss */
 
-static int func_0003F278(void *lws, int def);
-static void func_0003F488(int def);
+static int watchEffectLeaveWater(void *lws, int def);
+static void effectLeaveWaterThread(int def);
 
 /* dldResolve with its mask set up first and kept in $3. */
 static inline char *dldResolveMask(u32 *h)
@@ -253,7 +254,7 @@ void getSkeletonGlobalGeo(s128 *out, SkeletonRef *ref)
 }
 
 /* Plays the active boss's sound for a weak point that is used up. */
-static void func_0003C3B8(void *obj)
+static void playWeakPointEndSe(void *obj)
 {
     int boss = bossStatGetActiveBoss();
     LayoutClass *l = GetLayoutClass(obj);
@@ -293,7 +294,7 @@ static void func_0003C3B8(void *obj)
 }
 
 /* Shares the life out: a weak point has a fixed life, the other parts split 40% of the boss's by weight. */
-static void func_0003C778(BossWork *w, int keep)
+static void shareBossLife(BossWork *w, int keep)
 {
     float sum = 0.0f;
     float fixed = sum;
@@ -432,7 +433,7 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
         for (j = 0; j < w->effectNum; j++)
             w->effectObj[j] = 0;
     }
-    func_0003C778(w, entry);
+    shareBossLife(w, entry);
     bosslifebar_resethp(w->lifeMax, w->life);
     w->absoluteDeath = 0;
     w->deadMotionLoaded = 0;
@@ -440,7 +441,7 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
 }
 
 /* Starts the looped effect p on its node. Returns it, or 0 when it ends by itself. */
-static void *func_0003CF78(void *obj, BossEffect *p)
+static void *startBossLoopEffect(void *obj, BossEffect *p)
 {
     char work[0x40];
     V4 pos;
@@ -484,7 +485,7 @@ static void *func_0003CF78(void *obj, BossEffect *p)
 }
 
 /* Runs the effects of the motion being played: those whose frame lies between the last frame and this one. */
-static int func_0003D0D8(float *local, BossWork *w, float *root)
+static int execBossMotionEffects(float *local, BossWork *w, float *root)
 {
     V4 pos;
     V4D rp;
@@ -509,7 +510,7 @@ static int func_0003D0D8(float *local, BossWork *w, float *root)
             iosApplyRotMatrix(&rp, *(char **)(cls + 0x15C) + node * 64, &rp);
             vu0_add3(&pos, &pos, &rp);
             if (w->prevFrame <= p->start && p->start < w->frame) {
-                int o = (int)func_0003CF78(obj, p);
+                int o = (int)startBossLoopEffect(obj, p);
                 if (o != 0 && w->effectObj[i] != 0)
                     isysRequestDeleteObj((void *)w->effectObj[i]);
                 w->effectObj[i] = o;
@@ -535,7 +536,7 @@ static int func_0003D0D8(float *local, BossWork *w, float *root)
 }
 
 /* Damage of an attack of the given type on part, and the share of its life the attack can take (rate). */
-static float func_0003D488(void *chara, BossPart *part, int type, float *rate)
+static float calcBossAttackDamage(void *chara, BossPart *part, int type, float *rate)
 {
     float damage = 0.0f;
     float r = damage;
@@ -590,7 +591,7 @@ static float func_0003D488(void *chara, BossPart *part, int type, float *rate)
  * Applies the hit on part. Attacks of types 1, 2 and 4 cannot take the life below their share, and types 0 and 5 use up
  * the attack power. Signals the boss's death when no life is left. Returns the life.
  */
-static float func_0003D650(void *obj, BossWork *w, BossPart *part, BossDamage *d)
+static float applyBossDamage(void *obj, BossWork *w, BossPart *part, BossDamage *d)
 {
     int type = GetDamageClass(obj)->directPower;
     float zero = 0.0f;
@@ -605,7 +606,7 @@ static float func_0003D650(void *obj, BossWork *w, BossPart *part, BossDamage *d
         float tmp;
         float r;
 
-        r = func_0003D488(obj, part, type, &tmp);
+        r = calcBossAttackDamage(obj, part, type, &tmp);
         ratio = hp / max;
         dmg = part->life * r;
         lim = part->life * (1.0f - tmp);
@@ -701,7 +702,7 @@ void SCRExecBossPreProcess(BossWork *w)
         return;
     SCRGetRoot(root, obj);
     SCRGetRoot(root2, player);
-    func_0003D0D8(local, w, root2);
+    execBossMotionEffects(local, w, root2);
     w->time += gcGlobalVar.gameDelta;
     if (gcGlobalVar.pause == 0)
         effect_blood_frame(w->blood, *(int *)(*GetLayoutClass(obj)->model + 0x1C));
@@ -728,7 +729,7 @@ void SCRExecBossPreProcess(BossWork *w)
                 tp = &sv->damage[j];
                 if (hit == pp->attr) {
                     float rest = w->life;
-                    func_0003D650(obj, w, pp, tp);
+                    applyBossDamage(obj, w, pp, tp);
                     {
                         register float now asm("$f1") = w->life;
 
@@ -756,13 +757,13 @@ void SCRExecBossPreProcess(BossWork *w)
 
                             if (dmg <= ScrParam_bloodSDamage[1]) {
                                 h = _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_EEL_BLOOD_S_IN, obj);
-                                func_0003F278(h, ScriptAnimationObjDef_EEL_BLOOD_S_OUT);
+                                watchEffectLeaveWater(h, ScriptAnimationObjDef_EEL_BLOOD_S_OUT);
                             } else if (dmg <= ScrParam_bloodMDamage[1]) {
                                 h = _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_EEL_BLOOD_M_IN, obj);
-                                func_0003F278(h, ScriptAnimationObjDef_EEL_BLOOD_M_OUT);
+                                watchEffectLeaveWater(h, ScriptAnimationObjDef_EEL_BLOOD_M_OUT);
                             } else {
                                 h = _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_EEL_BLOOD_IN, obj);
-                                func_0003F278(h, ScriptAnimationObjDef_EEL_BLOOD_OUT);
+                                watchEffectLeaveWater(h, ScriptAnimationObjDef_EEL_BLOOD_OUT);
                             }
                         } else if (dldResolve(&w->parts[j].lws) != 0) {
                             _SCRPlayLWSWithTargetAttackedPoint((int)dldResolve(&w->parts[j].lws), obj);
@@ -802,7 +803,7 @@ void SCRExecBossPreProcess(BossWork *w)
             } else {
                 if (p->timer < 0.0f) {
                     p->timer = 0.0f;
-                    func_0003C3B8(obj);
+                    playWeakPointEndSe(obj);
                 }
                 if (p->timer < 1.0f) {
                     float v;
@@ -1296,7 +1297,7 @@ float getBossWeakCurDamage(void *obj, u64 weak)
     return 0.0f;
 }
 
-/* Whether an attack of the given type on part would kill the boss; the same sums as func_0003D650. */
+/* Whether an attack of the given type on part would kill the boss; the same sums as applyBossDamage. */
 int IsBossDeathNextAttack(void *chara, BossWork *w, BossPart *part, float *damage, int type)
 {
     float hp = w->life;
@@ -1311,7 +1312,7 @@ int IsBossDeathNextAttack(void *chara, BossWork *w, BossPart *part, float *damag
     }
     diff = part->life - *damage;
     max = w->lifeMax;
-    r = func_0003D488(chara, part, type, &rate);
+    r = calcBossAttackDamage(chara, part, type, &rate);
     ratio = hp / max;
     lim = part->life * (1.0f - rate);
     dmg = part->life * r;
@@ -1344,11 +1345,11 @@ void SCRExecBossPostProcess(void)
 {
 }
 
-/* Watches the effect lws and swaps it for def when it leaves the water (func_0003F488). */
-static int func_0003F278(void *lws, int def)
+/* Watches the effect lws and swaps it for def when it leaves the water (effectLeaveWaterThread). */
+static int watchEffectLeaveWater(void *lws, int def)
 {
     if (lws != 0)
-        return createScriptObj(func_0003F488, def, rootPtn, 0x1800, 0, 4, lws, 0);
+        return createScriptObj(effectLeaveWaterThread, def, rootPtn, 0x1800, 0, 4, lws, 0);
 }
 
 BossPart *SCRGetBossPartsDamageFromWeak(u64 weak, void *obj)
@@ -1396,8 +1397,8 @@ float GetBossPartsDamagePerParts(BossWork *w, int index)
     return (life - w->save->damage[index].total) / life;
 }
 
-/* Script of func_0003F278: plays def on the parent object while it is under water. */
-static void func_0003F488(int def)
+/* Script of watchEffectLeaveWater: plays def on the parent object while it is under water. */
+static void effectLeaveWaterThread(int def)
 {
     char geo[0x40];
     float y;

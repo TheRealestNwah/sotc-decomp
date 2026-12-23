@@ -7,23 +7,23 @@ extern void setAttainmentPos(void *, void *);
 extern BirdLayout *GetLayoutClass(void *);
 extern void _SCRStartLWS(void *, int, int, int *);
 
-static void func_00035408(void *obj);
-static void func_00035438(void *obj);
-static void T_00035468(void *obj);
+static void birdStartBreathShiftCallBack(void *obj);
+static void birdStopBreathShiftCallBack(void *obj);
+static void birdStartFlapShiftCallBack(void *obj);
 
 void SCRBirdStartBreath(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, func_00035408);
+    RequestCharacterMotionShiftFunc(character, birdStartBreathShiftCallBack);
 }
 
 void SCRBirdStopBreath(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, func_00035438);
+    RequestCharacterMotionShiftFunc(character, birdStopBreathShiftCallBack);
 }
 
 void SCRBirdStartFlap(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, T_00035468);
+    RequestCharacterMotionShiftFunc(character, birdStartFlapShiftCallBack);
 }
 
 static inline float distXZ2(char *a, char *b)
@@ -110,20 +110,20 @@ void SCRFuncBirdSetAttainFarPosForPathData(void *obj, int ev0, int ev1)
     }
 }
 
-static void func_00035408(void *obj)
+static void birdStartBreathShiftCallBack(void *obj)
 {
     BirdMotionWork *work = GetSCRCharaAIWorkPtr(obj);
 
     _SCRStartLWS(work->lws, -1, 4, 0);
 }
 
-static void func_00035438(void *obj)
+static void birdStopBreathShiftCallBack(void *obj)
 {
     BirdMotionWork *work = GetSCRCharaAIWorkPtr(obj);
 
     _SCRStartLWS(work->lws, -1, 1, 0);
 }
 
-static void T_00035468(void *obj)
+static void birdStartFlapShiftCallBack(void *obj)
 {
 }

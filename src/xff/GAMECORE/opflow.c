@@ -33,9 +33,9 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerSleepStart;
 extern int ScriptAnimationObjDef_E3_HOME_START_CAM_TRIGER;
 extern char ZeroPoint[], IdentityQuaternion[];
 extern char RO_0017CBE0[], RO_0017CBF0[], RO_0017CC00[], RO_0017CC08[];
-static void func_0001D928(void);
-static void func_0001D9F8(void);
-static void T_0001DA58(int a0, int a1, int a2, int a3, int *done);
+static void buttonBgmFinish(void);
+static void gameStartScriptThread(void);
+static void openingBgmFinish(int a0, int a1, int a2, int a3, int *done);
 
 extern int isysGetThisSubThread(void);
 extern void scrInit(int);
@@ -161,7 +161,7 @@ void st_opflow(void (*arg0)(void), int *result)
         memcpy(*p, src, size);
     }
     B_001885F0 = 0;
-    _gcCreateChildScriptObj(func_0001D9F8, 0, rootPtn, 0x4000, 0, 4, RO_0017CBE0, thread);
+    _gcCreateChildScriptObj(gameStartScriptThread, 0, rootPtn, 0x4000, 0, 4, RO_0017CBE0, thread);
     gameflowSheetMgrSplFsStart(RO_0017CBF0);
     PauseStageBoundaryManager(1);
     SetStageManagerAreaPreload(0);
@@ -170,7 +170,7 @@ void st_opflow(void (*arg0)(void), int *result)
     setDemoBar(1.0f, 2.0f);
     gameModeSet(1);
     if (buttonBgm == 0) {
-        while ((buttonBgm = bgmStandby(AdpcmSeq_PRESS_START, 0, func_0001D928, 0)) == 0)
+        while ((buttonBgm = bgmStandby(AdpcmSeq_PRESS_START, 0, buttonBgmFinish, 0)) == 0)
             scrRun();
     }
     PauseCamFinalizer(1);
@@ -274,7 +274,7 @@ void st_opflow(void (*arg0)(void), int *result)
                 SetupStageManager(1);
                 forceLoadSeamlessStage();
                 gameflowSheetMgrAllReqWait();
-                while ((bgm = bgmAutoStart(AdpcmSeq_sub_thema, 0, T_0001DA58, &done)) == 0)
+                while ((bgm = bgmAutoStart(AdpcmSeq_sub_thema, 0, openingBgmFinish, &done)) == 0)
                     scrRun();
                 ReleaseGame(1);
                 reset_game_camera(get_game_camera(get_main_cameraman()));
@@ -469,7 +469,7 @@ int opflowCompareOptionData(void)
 }
 
 /* Button menu scripts: BGM stop and restart, menu kind, and the new game / load game entries. */
-static void func_0001D928(void)
+static void buttonBgmFinish(void)
 {
     bgmStop(buttonBgmPlay, 0, 100.0f);
 }
@@ -489,7 +489,7 @@ static void func_0001D9C8(void)
     scrInit((int)isysGetThisSubThread());
     B_001885F0 = 2;
 }
-static void func_0001D9F8(void)
+static void gameStartScriptThread(void)
 {
     int thread = (int)isysGetThisSubThread();
     scrInit(thread);
@@ -499,7 +499,7 @@ static void func_0001D9F8(void)
         scrRun();
 }
 
-static void T_0001DA58(int a0, int a1, int a2, int a3, int *done)
+static void openingBgmFinish(int a0, int a1, int a2, int a3, int *done)
 {
     *done = 1;
 }
