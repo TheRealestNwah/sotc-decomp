@@ -200,5 +200,6 @@
   "src/xff/MANAGER/window.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/window_dialog.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/window_obj.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/worklight.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/xzfit.c": ["-fno-strict-aliasing"]
 }

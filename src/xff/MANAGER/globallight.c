@@ -648,3 +648,134 @@ void UpdateGlobalLightDistant(GlobalLightWork *w, void *update)
     calcDistantBrightness(l);
     func_0007CDF8(w);
 }
+
+/* Whether the distant light of the given id belongs to an envelope light. */
+int IsEnvelopeDistantLightType(GlobalLightWork *w, GlobalLightDef *def)
+{
+    DistantLight *light = 0;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        if (w->distant[i].id == def->id) {
+            light = &w->distant[i];
+            break;
+        }
+    }
+    if (light->unk2C & GLOBAL_LIGHT_ENVELOPE)
+        return 1;
+    return 0;
+}
+
+/* Counts a light of the given frame type; returns its slot, 3 for the ambient one, 4 for none. */
+int globalLightCalcLightNum(GlobalLightWork *w, int type)
+{
+    int slot = 4;
+
+    switch (type) {
+    case 0x19:
+        slot = 3;
+        w->flags |= GLOBAL_LIGHT_AMBIENT;
+        w->unk124 = w->distantNum + 1;
+        break;
+    case 0x1A:
+        switch (w->distantNum) {
+        case 0:
+            slot = 0;
+            w->flags |= 8;
+            break;
+        case 1:
+            slot = 1;
+            w->flags |= 0x10;
+            break;
+        case 2:
+            slot = 2;
+            w->flags |= 0x20;
+            break;
+        }
+        if (slot != 4) {
+            w->distantNum++;
+            w->unk124++;
+        }
+        break;
+    }
+    return slot;
+}
+
+void CalcColorParamDistantLight(DistantLight *light)
+{
+    float brightness = iosCalcFColorToBrightness(light->color.f);
+    float impact = brightness * light->power;
+
+    light->brightness = brightness;
+    if (impact < 0.0f)
+        impact = -impact;
+    light->absBrightness = impact;
+}
+
+void CalcColorParamAmbientLight(GlobalLightWork *w)
+{
+    float brightness = iosCalcFColorToBrightness(w->ambient.f);
+    float power = w->ambientPower;
+    float impact;
+
+    w->ambientBrightness = brightness;
+    if (power < 0.0f)
+        impact = -power * brightness;
+    else
+        impact = power * brightness;
+    w->ambientAbsBrightness = impact;
+}
+
+static inline void rotationToDirection(float *out, float *q)
+{
+    __asm__ __volatile__(
+        "lqc2 vf4, 0(%1)\n"
+        "vmul.xyzw vf5, vf4, vf4\n"
+        "vmr32.xyzw vf6, vf4\n"
+        "vmul.xyzw vf7, vf6, vf4\n"
+        "vmr32.xyzw vf6, vf6\n"
+        "vmul.xyzw vf8, vf6, vf4\n"
+        "vsubx.z vf6, vf0, vf5x\n"
+        "vsuby.z vf6, vf6, vf5y\n"
+        "vaddw.y vf6, vf7, vf7w\n"
+        "vsuby.x vf6, vf8, vf8y\n"
+        "vsub.w vf6, vf0, vf0\n"
+        "vadd.w vf5, vf0, vf0\n"
+        "vmulw.xyz vf6, vf6, vf5w\n"
+        "vaddw.z vf6, vf6, vf0w\n"
+        "sqc2 vf6, 0(%0)\n"
+        : : "r"(out), "r"(q) : "memory");
+}
+
+static inline void scaleColor(float *out, float *a, float s)
+{
+    __asm__ __volatile__(
+        "lqc2 vf5, 0(%1)\n" "qmtc2.ni %2, vf6\n"
+        "vmulx.xyz vf5, vf5, vf6x\n" "sqc2 vf5, 0(%0)\n"
+        : : "r"(out), "r"(a), "r"(s) : "memory");
+}
+
+/* Adds the blended global lights to the object's work lights. */
+void SetWorkFromGlobalLight(GlobalLightContext *gl)
+{
+    int i;
+    DistantLight *light;
+    WorkLight *work;
+    float impact;
+
+    for (light = gl->out.distant, i = 0; i < 3; i++, light++) {
+        work = GetNextWorkLightClass(gl);
+        if (work != 0) {
+            work->flags = 2;
+            if (light->unk2C & 0x1000)
+                work->flags = 0x102;
+            rotationToDirection(work->dir.f, light->dir.f);
+            work->id = 0;
+            scaleColor(work->color.f, light->color.f, light->power);
+            impact = light->absBrightness;
+            if (impact < 0.0f)
+                impact = -impact;
+            work->impact = impact;
+        }
+    }
+}
