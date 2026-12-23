@@ -9,7 +9,7 @@ static void func_000ED678(CamParamCopy *dst, CamParamCopy *src);
 static void func_000EDCA8(CamParam *dst, CamSrc *src);
 static void func_000EEA28(char *p, int sel, CamParamList *l, int a3);
 static void func_000EED00(char *out, char *a, char *b, int mode, int flags, float wa, float wb);
-static void func_000EEEA0(char *o, float wa, char *a, float wb, char *b);
+static void func_000EEEA0(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b);
 static void func_000EF8C8(char *out, float wa, char *a, float wb, char *b);
 static void func_000EFD90(PoseWide *out, float wa, PoseWide *a, float wb, PoseWide *b, void *x);
 static void func_000F01B8(PoseNarrow *out, float wa, PoseNarrow *a, float wb, PoseNarrow *b, Base *x, char *cam);
@@ -309,113 +309,113 @@ static void func_000EED00(char *out, char *a, char *b, int mode, int flags, floa
 #define I(p, o) (*(int *)((p) + (o)))
 
 /* Blends the first parameter group; values only one side sets are kept. */
-static void func_000EEEA0(char *o, float wa, char *a, float wb, char *b)
+static void func_000EEEA0(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b)
 {
-    if (0.0f < F(a, 0x1C) && 0.0f < F(b, 0x1C))
-        F(o, 0x1C) = wa * F(a, 0x1C) + wb * F(b, 0x1C);
-    if (0.0f < F(a, 0x20) && 0.0f < F(b, 0x20))
-        F(o, 0x20) = wa * F(a, 0x20) + wb * F(b, 0x20);
-    if (0.0f < F(a, 0x24) && 0.0f < F(b, 0x24))
-        F(o, 0x24) = wa * F(a, 0x24) + wb * F(b, 0x24);
-    F(o, 0x28) = wa * F(a, 0x28) + wb * F(b, 0x28);
-    F(o, 0x34) = wa * F(a, 0x34) + wb * F(b, 0x34);
-    F(o, 0x38) = wa * F(a, 0x38) + wb * F(b, 0x38);
-    F(o, 0x3C) = wa * F(a, 0x3C) + wb * F(b, 0x3C);
-    F(o, 0x40) = wa * F(a, 0x40) + wb * F(b, 0x40);
-    if (0.0f < F(a, 0x44) && 0.0f < F(b, 0x44))
-        F(o, 0x44) = wa * F(a, 0x44) + wb * F(b, 0x44);
-    if (0.0f < F(a, 0x48) && 0.0f < F(b, 0x48))
-        F(o, 0x48) = wa * F(a, 0x48) + wb * F(b, 0x48);
-    F(o, 0x4C) = wa * F(a, 0x4C) + wb * F(b, 0x4C);
-    F(o, 0x50) = wa * F(a, 0x50) + wb * F(b, 0x50);
-    F(o, 0x54) = wa * F(a, 0x54) + wb * F(b, 0x54);
-    F(o, 0x58) = wa * F(a, 0x58) + wb * F(b, 0x58);
-    F(o, 0x5C) = wa * F(a, 0x5C) + wb * F(b, 0x5C);
-    F(o, 0x60) = wa * F(a, 0x60) + wb * F(b, 0x60);
-    F(o, 0x64) = wa * F(a, 0x64) + wb * F(b, 0x64);
-    F(o, 0x68) = wa * F(a, 0x68) + wb * F(b, 0x68);
-    F(o, 0x6C) = wa * F(a, 0x6C) + wb * F(b, 0x6C);
-    if (0.0f < F(a, 0x70) && 0.0f < F(b, 0x70))
-        F(o, 0x70) = wa * F(a, 0x70) + wb * F(b, 0x70);
-    if (0.0f < F(a, 0x74) && 0.0f < F(b, 0x74))
-        F(o, 0x74) = wa * F(a, 0x74) + wb * F(b, 0x74);
-    F(o, 0x78) = wa * F(a, 0x78) + wb * F(b, 0x78);
-    if (0.0f < F(a, 0x7C) && 0.0f < F(b, 0x7C))
-        F(o, 0x7C) = wa * F(a, 0x7C) + wb * F(b, 0x7C);
-    F(o, 0x80) = wa * F(a, 0x80) + wb * F(b, 0x80);
-    F(o, 0x84) = wa * F(a, 0x84) + wb * F(b, 0x84);
-    F(o, 0x88) = wa * F(a, 0x88) + wb * F(b, 0x88);
-    F(o, 0xAC) = wa * F(a, 0xAC) + wb * F(b, 0xAC);
-    F(o, 0xB0) = wa * F(a, 0xB0) + wb * F(b, 0xB0);
-    if (0.0f < F(a, 0xB8) && 0.0f < F(b, 0xB8))
-        F(o, 0xB8) = wa * F(a, 0xB8) + wb * F(b, 0xB8);
-    if (0.0f < F(a, 0xBC) && 0.0f < F(b, 0xBC))
-        F(o, 0xBC) = wa * F(a, 0xBC) + wb * F(b, 0xBC);
-    if (0.0f < F(a, 0xC0) && 0.0f < F(b, 0xC0))
-        F(o, 0xC0) = wa * F(a, 0xC0) + wb * F(b, 0xC0);
-    if (0.0f < F(a, 0xC4) && 0.0f < F(b, 0xC4))
-        F(o, 0xC4) = wa * F(a, 0xC4) + wb * F(b, 0xC4);
-    if (0.0f < F(a, 0xD4) && 0.0f < F(b, 0xD4))
-        F(o, 0xD4) = wa * F(a, 0xD4) + wb * F(b, 0xD4);
-    if (0.0f < F(a, 0xD8) && 0.0f < F(b, 0xD8))
-        F(o, 0xD8) = wa * F(a, 0xD8) + wb * F(b, 0xD8);
-    if (0.0f < F(a, 0xDC) && 0.0f < F(b, 0xDC))
-        F(o, 0xDC) = wa * F(a, 0xDC) + wb * F(b, 0xDC);
-    F(o, 0xE0) = wa * F(a, 0xE0) + wb * F(b, 0xE0);
-    F(o, 0xE4) = wa * F(a, 0xE4) + wb * F(b, 0xE4);
-    F(o, 0xEC) = wa * F(a, 0xEC) + wb * F(b, 0xEC);
-    F(o, 0xF0) = wa * F(a, 0xF0) + wb * F(b, 0xF0);
-    F(o, 0xF4) = wa * F(a, 0xF4) + wb * F(b, 0xF4);
-    F(o, 0xF8) = wa * F(a, 0xF8) + wb * F(b, 0xF8);
-    F(o, 0x100) = wa * F(a, 0x100) + wb * F(b, 0x100);
-    F(o, 0x104) = wa * F(a, 0x104) + wb * F(b, 0x104);
-    F(o, 0x108) = wa * F(a, 0x108) + wb * F(b, 0x108);
-    F(o, 0x10C) = wa * F(a, 0x10C) + wb * F(b, 0x10C);
-    F(o, 0x110) = wa * F(a, 0x110) + wb * F(b, 0x110);
-    if (0.0f < F(a, 0x11C) && 0.0f < F(b, 0x11C))
-        F(o, 0x11C) = wa * F(a, 0x11C) + wb * F(b, 0x11C);
-    if (0.0f < F(a, 0x120) && 0.0f < F(b, 0x120))
-        F(o, 0x120) = wa * F(a, 0x120) + wb * F(b, 0x120);
-    if (0.0f < F(a, 0x124) && 0.0f < F(b, 0x124))
-        F(o, 0x124) = wa * F(a, 0x124) + wb * F(b, 0x124);
-    F(o, 0x128) = wa * F(a, 0x128) + wb * F(b, 0x128);
-    F(o, 0x12C) = wa * F(a, 0x12C) + wb * F(b, 0x12C);
-    F(o, 0x130) = wa * F(a, 0x130) + wb * F(b, 0x130);
-    F(o, 0x134) = wa * F(a, 0x134) + wb * F(b, 0x134);
-    F(o, 0x138) = wa * F(a, 0x138) + wb * F(b, 0x138);
-    F(o, 0x13C) = wa * F(a, 0x13C) + wb * F(b, 0x13C);
-    if (0.0f < F(a, 0x144) && 0.0f < F(b, 0x144))
-        F(o, 0x144) = wa * F(a, 0x144) + wb * F(b, 0x144);
-    if (0.0f < F(a, 0x148) && 0.0f < F(b, 0x148))
-        F(o, 0x148) = wa * F(a, 0x148) + wb * F(b, 0x148);
-    if (0.0f < F(a, 0x14C) && 0.0f < F(b, 0x14C))
-        F(o, 0x14C) = wa * F(a, 0x14C) + wb * F(b, 0x14C);
-    if (I(b, 0x140) == 1)
-        F(o, 0x150) = F(a, 0x150);
+    if (0.0f < a->x01C && 0.0f < b->x01C)
+        o->x01C = wa * a->x01C + wb * b->x01C;
+    if (0.0f < a->x020 && 0.0f < b->x020)
+        o->x020 = wa * a->x020 + wb * b->x020;
+    if (0.0f < a->x024 && 0.0f < b->x024)
+        o->x024 = wa * a->x024 + wb * b->x024;
+    o->x028 = wa * a->x028 + wb * b->x028;
+    o->x034 = wa * a->x034 + wb * b->x034;
+    o->x038 = wa * a->x038 + wb * b->x038;
+    o->x03C = wa * a->x03C + wb * b->x03C;
+    o->x040 = wa * a->x040 + wb * b->x040;
+    if (0.0f < a->x044 && 0.0f < b->x044)
+        o->x044 = wa * a->x044 + wb * b->x044;
+    if (0.0f < a->x048 && 0.0f < b->x048)
+        o->x048 = wa * a->x048 + wb * b->x048;
+    o->x04C = wa * a->x04C + wb * b->x04C;
+    o->x050 = wa * a->x050 + wb * b->x050;
+    o->x054 = wa * a->x054 + wb * b->x054;
+    o->x058 = wa * a->x058 + wb * b->x058;
+    o->x05C = wa * a->x05C + wb * b->x05C;
+    o->x060 = wa * a->x060 + wb * b->x060;
+    o->x064 = wa * a->x064 + wb * b->x064;
+    o->x068 = wa * a->x068 + wb * b->x068;
+    o->x06C = wa * a->x06C + wb * b->x06C;
+    if (0.0f < a->x070 && 0.0f < b->x070)
+        o->x070 = wa * a->x070 + wb * b->x070;
+    if (0.0f < a->x074 && 0.0f < b->x074)
+        o->x074 = wa * a->x074 + wb * b->x074;
+    o->x078 = wa * a->x078 + wb * b->x078;
+    if (0.0f < a->x07C && 0.0f < b->x07C)
+        o->x07C = wa * a->x07C + wb * b->x07C;
+    o->x080 = wa * a->x080 + wb * b->x080;
+    o->x084 = wa * a->x084 + wb * b->x084;
+    o->x088 = wa * a->x088 + wb * b->x088;
+    o->x0AC = wa * a->x0AC + wb * b->x0AC;
+    o->x0B0 = wa * a->x0B0 + wb * b->x0B0;
+    if (0.0f < a->x0B8 && 0.0f < b->x0B8)
+        o->x0B8 = wa * a->x0B8 + wb * b->x0B8;
+    if (0.0f < a->x0BC && 0.0f < b->x0BC)
+        o->x0BC = wa * a->x0BC + wb * b->x0BC;
+    if (0.0f < a->x0C0 && 0.0f < b->x0C0)
+        o->x0C0 = wa * a->x0C0 + wb * b->x0C0;
+    if (0.0f < a->x0C4 && 0.0f < b->x0C4)
+        o->x0C4 = wa * a->x0C4 + wb * b->x0C4;
+    if (0.0f < a->x0D4 && 0.0f < b->x0D4)
+        o->x0D4 = wa * a->x0D4 + wb * b->x0D4;
+    if (0.0f < a->x0D8 && 0.0f < b->x0D8)
+        o->x0D8 = wa * a->x0D8 + wb * b->x0D8;
+    if (0.0f < a->x0DC && 0.0f < b->x0DC)
+        o->x0DC = wa * a->x0DC + wb * b->x0DC;
+    o->x0E0 = wa * a->x0E0 + wb * b->x0E0;
+    o->x0E4 = wa * a->x0E4 + wb * b->x0E4;
+    o->x0EC = wa * a->x0EC + wb * b->x0EC;
+    o->x0F0 = wa * a->x0F0 + wb * b->x0F0;
+    o->x0F4 = wa * a->x0F4 + wb * b->x0F4;
+    o->x0F8 = wa * a->x0F8 + wb * b->x0F8;
+    o->x100 = wa * a->x100 + wb * b->x100;
+    o->x104 = wa * a->x104 + wb * b->x104;
+    o->x108 = wa * a->x108 + wb * b->x108;
+    o->x10C = wa * a->x10C + wb * b->x10C;
+    o->x110 = wa * a->x110 + wb * b->x110;
+    if (0.0f < a->x11C && 0.0f < b->x11C)
+        o->x11C = wa * a->x11C + wb * b->x11C;
+    if (0.0f < a->x120 && 0.0f < b->x120)
+        o->x120 = wa * a->x120 + wb * b->x120;
+    if (0.0f < a->x124 && 0.0f < b->x124)
+        o->x124 = wa * a->x124 + wb * b->x124;
+    o->x128 = wa * a->x128 + wb * b->x128;
+    o->x12C = wa * a->x12C + wb * b->x12C;
+    o->x130 = wa * a->x130 + wb * b->x130;
+    o->x134 = wa * a->x134 + wb * b->x134;
+    o->x138 = wa * a->x138 + wb * b->x138;
+    o->x13C = wa * a->x13C + wb * b->x13C;
+    if (0.0f < a->x144 && 0.0f < b->x144)
+        o->x144 = wa * a->x144 + wb * b->x144;
+    if (0.0f < a->x148 && 0.0f < b->x148)
+        o->x148 = wa * a->x148 + wb * b->x148;
+    if (0.0f < a->x14C && 0.0f < b->x14C)
+        o->x14C = wa * a->x14C + wb * b->x14C;
+    if (b->x140 == 1)
+        o->x150 = a->x150;
     else
-        F(o, 0x150) = wa * F(a, 0x150) + wb * F(b, 0x150);
-    if (0.0f < F(a, 0x154) && 0.0f < F(b, 0x154))
-        F(o, 0x154) = wa * F(a, 0x154) + wb * F(b, 0x154);
-    if (0.0f < F(a, 0x158) && 0.0f < F(b, 0x158))
-        F(o, 0x158) = wa * F(a, 0x158) + wb * F(b, 0x158);
-    if (0.0f < F(a, 0x15C) && 0.0f < F(b, 0x15C))
-        F(o, 0x15C) = wa * F(a, 0x15C) + wb * F(b, 0x15C);
-    F(o, 0x160) = wa * F(a, 0x160) + wb * F(b, 0x160);
-    F(o, 0x164) = wa * F(a, 0x164) + wb * F(b, 0x164);
-    F(o, 0x170) = wa * F(a, 0x170) + wb * F(b, 0x170);
-    if (0.0f < F(a, 0x174) && 0.0f < F(b, 0x174))
-        F(o, 0x174) = wa * F(a, 0x174) + wb * F(b, 0x174);
-    if (0.0f < F(a, 0x178) && 0.0f < F(b, 0x178))
-        F(o, 0x178) = wa * F(a, 0x178) + wb * F(b, 0x178);
-    if (0.0f < F(a, 0x17C) && 0.0f < F(b, 0x17C))
-        F(o, 0x17C) = wa * F(a, 0x17C) + wb * F(b, 0x17C);
-    if (0.0f < F(a, 0x180) && 0.0f < F(b, 0x180))
-        F(o, 0x180) = wa * F(a, 0x180) + wb * F(b, 0x180);
-    if (0.0f < F(a, 0x184) && 0.0f < F(b, 0x184))
-        F(o, 0x184) = wa * F(a, 0x184) + wb * F(b, 0x184);
-    if (0.0f < F(a, 0x188) && 0.0f < F(b, 0x188))
-        F(o, 0x188) = wa * F(a, 0x188) + wb * F(b, 0x188);
-    F(o, 0x18C) = wa * F(a, 0x18C) + wb * F(b, 0x18C);
+        o->x150 = wa * a->x150 + wb * b->x150;
+    if (0.0f < a->x154 && 0.0f < b->x154)
+        o->x154 = wa * a->x154 + wb * b->x154;
+    if (0.0f < a->x158 && 0.0f < b->x158)
+        o->x158 = wa * a->x158 + wb * b->x158;
+    if (0.0f < a->x15C && 0.0f < b->x15C)
+        o->x15C = wa * a->x15C + wb * b->x15C;
+    o->x160 = wa * a->x160 + wb * b->x160;
+    o->x164 = wa * a->x164 + wb * b->x164;
+    o->x170 = wa * a->x170 + wb * b->x170;
+    if (0.0f < a->x174 && 0.0f < b->x174)
+        o->x174 = wa * a->x174 + wb * b->x174;
+    if (0.0f < a->x178 && 0.0f < b->x178)
+        o->x178 = wa * a->x178 + wb * b->x178;
+    if (0.0f < a->x17C && 0.0f < b->x17C)
+        o->x17C = wa * a->x17C + wb * b->x17C;
+    if (0.0f < a->x180 && 0.0f < b->x180)
+        o->x180 = wa * a->x180 + wb * b->x180;
+    if (0.0f < a->x184 && 0.0f < b->x184)
+        o->x184 = wa * a->x184 + wb * b->x184;
+    if (0.0f < a->x188 && 0.0f < b->x188)
+        o->x188 = wa * a->x188 + wb * b->x188;
+    o->x18C = wa * a->x18C + wb * b->x18C;
 }
 
 #define FP(p, o) (((U *)((char *)(p) + (o)))->f)
@@ -872,7 +872,7 @@ static void func_000F1B38(float *d, float *a, float *b, float s, float t)
 void get_game_camera_mode_local_parameter(ModeParam *d, char *g)
 {
     int mode = I(g, 0x1360);
-    char *cm = P(g, 0x1370);
+    CameraFollowParam *cm = (CameraFollowParam *)P(g, 0x1370);
 
     d->f[0] = 0;
     d->f[1] = 0;
@@ -893,137 +893,137 @@ void get_game_camera_mode_local_parameter(ModeParam *d, char *g)
 
     if (mode == 1) {
         d->f[0] = F(P(g, 0x2C44), 0xC);
-        d->f[1] = F(cm, 0x4C);
-        d->f[2] = F(cm, 0x50);
-        d->f[3] = F(cm, 0x54);
-        d->f[4] = F(cm, 0x58);
-        d->f[5] = F(cm, 0x5C);
-        d->f[6] = F(cm, 0x60);
-        d->f[7] = F(cm, 0x150);
-        d->f[8] = F(cm, 0x128);
-        d->f[9] = F(cm, 0x12C);
-        d->f[10] = F(cm, 0x130);
-        d->f[11] = F(cm, 0x134);
-        d->f[12] = F(cm, 0x138);
-        d->f[13] = F(cm, 0x13C);
-        d->f[14] = F(cm, 0x160);
-        d->f[15] = F(cm, 0x164);
+        d->f[1] = cm->x04C;
+        d->f[2] = cm->x050;
+        d->f[3] = cm->x054;
+        d->f[4] = cm->x058;
+        d->f[5] = cm->x05C;
+        d->f[6] = cm->x060;
+        d->f[7] = cm->x150;
+        d->f[8] = cm->x128;
+        d->f[9] = cm->x12C;
+        d->f[10] = cm->x130;
+        d->f[11] = cm->x134;
+        d->f[12] = cm->x138;
+        d->f[13] = cm->x13C;
+        d->f[14] = cm->x160;
+        d->f[15] = cm->x164;
     } else if (mode == 2) {
         d->f[0] = F(P(g, 0x2D20), 0x4);
-        d->f[1] = F(cm, 0x4C);
-        d->f[2] = F(cm, 0x50);
-        d->f[3] = F(cm, 0x54);
-        d->f[4] = F(cm, 0x58);
-        d->f[5] = F(cm, 0x5C);
-        d->f[6] = F(cm, 0x60);
-        d->f[7] = F(cm, 0x150);
-        d->f[8] = F(cm, 0x128);
-        d->f[9] = F(cm, 0x12C);
-        d->f[10] = F(cm, 0x130);
-        d->f[11] = F(cm, 0x134);
-        d->f[12] = F(cm, 0x138);
-        d->f[13] = F(cm, 0x13C);
-        d->f[14] = F(cm, 0x160);
-        d->f[15] = F(cm, 0x164);
+        d->f[1] = cm->x04C;
+        d->f[2] = cm->x050;
+        d->f[3] = cm->x054;
+        d->f[4] = cm->x058;
+        d->f[5] = cm->x05C;
+        d->f[6] = cm->x060;
+        d->f[7] = cm->x150;
+        d->f[8] = cm->x128;
+        d->f[9] = cm->x12C;
+        d->f[10] = cm->x130;
+        d->f[11] = cm->x134;
+        d->f[12] = cm->x138;
+        d->f[13] = cm->x13C;
+        d->f[14] = cm->x160;
+        d->f[15] = cm->x164;
     } else if (mode == 3) {
-        char *p = P(g, 0x2DE0);
-        d->f[0] = F(p, 0x4);
-        d->f[1] = F(p, 0x94);
-        d->f[2] = F(p, 0x98);
-        d->f[3] = F(p, 0x9C);
-        d->f[4] = F(p, 0xA0);
-        d->f[5] = F(p, 0xA4);
-        d->f[6] = F(p, 0xA8);
-        d->f[7] = F(p, 0xAC);
-        d->f[8] = F(p, 0xB0);
-        d->f[9] = F(p, 0xB4);
-        d->f[10] = F(p, 0xB8);
-        d->f[11] = F(p, 0xBC);
-        d->f[12] = F(p, 0xC0);
-        d->f[13] = F(p, 0xC4);
-        d->f[14] = F(p, 0xC8);
-        d->f[15] = F(p, 0xCC);
+        CameraModeParam *p = (CameraModeParam *)P(g, 0x2DE0);
+        d->f[0] = p->x004;
+        d->f[1] = p->x094;
+        d->f[2] = p->x098;
+        d->f[3] = p->x09C;
+        d->f[4] = p->x0A0;
+        d->f[5] = p->x0A4;
+        d->f[6] = p->x0A8;
+        d->f[7] = p->x0AC;
+        d->f[8] = p->x0B0;
+        d->f[9] = p->x0B4;
+        d->f[10] = p->x0B8;
+        d->f[11] = p->x0BC;
+        d->f[12] = p->x0C0;
+        d->f[13] = p->x0C4;
+        d->f[14] = p->x0C8;
+        d->f[15] = p->x0CC;
     } else if (mode == 4) {
-        char *p = P(g, 0x2ED0);
-        d->f[0] = F(p, 0x4);
-        d->f[1] = F(p, 0xA8);
-        d->f[2] = F(p, 0xAC);
-        d->f[3] = F(p, 0xB0);
-        d->f[4] = F(p, 0xB4);
-        d->f[5] = F(p, 0xB8);
-        d->f[6] = F(p, 0xBC);
-        d->f[7] = F(p, 0xC0);
-        d->f[8] = F(p, 0xC4);
-        d->f[9] = F(p, 0xC8);
-        d->f[10] = F(p, 0xCC);
-        d->f[11] = F(p, 0xD0);
-        d->f[12] = F(p, 0xD4);
-        d->f[13] = F(p, 0xD8);
-        d->f[14] = F(p, 0xDC);
-        d->f[15] = F(p, 0xE0);
+        CameraModeParam *p = (CameraModeParam *)P(g, 0x2ED0);
+        d->f[0] = p->x004;
+        d->f[1] = p->x0A8;
+        d->f[2] = p->x0AC;
+        d->f[3] = p->x0B0;
+        d->f[4] = p->x0B4;
+        d->f[5] = p->x0B8;
+        d->f[6] = p->x0BC;
+        d->f[7] = p->x0C0;
+        d->f[8] = p->x0C4;
+        d->f[9] = p->x0C8;
+        d->f[10] = p->x0CC;
+        d->f[11] = p->x0D0;
+        d->f[12] = p->x0D4;
+        d->f[13] = p->x0D8;
+        d->f[14] = p->x0DC;
+        d->f[15] = p->x0E0;
     } else if (mode == 5) {
-        char *p = P(g, 0x2FF0);
-        d->f[0] = F(p, 0x4);
-        d->f[1] = F(p, 0xA8);
-        d->f[2] = F(p, 0xAC);
-        d->f[3] = F(p, 0xB0);
-        d->f[4] = F(p, 0xB4);
-        d->f[5] = F(p, 0xB8);
-        d->f[6] = F(p, 0xBC);
-        d->f[7] = F(p, 0xC0);
-        d->f[8] = F(p, 0xC4);
-        d->f[9] = F(p, 0xC8);
-        d->f[10] = F(p, 0xCC);
-        d->f[11] = F(p, 0xD0);
-        d->f[12] = F(p, 0xD4);
-        d->f[13] = F(p, 0xD8);
-        d->f[14] = F(p, 0xDC);
-        d->f[15] = F(p, 0xE0);
+        CameraModeParam *p = (CameraModeParam *)P(g, 0x2FF0);
+        d->f[0] = p->x004;
+        d->f[1] = p->x0A8;
+        d->f[2] = p->x0AC;
+        d->f[3] = p->x0B0;
+        d->f[4] = p->x0B4;
+        d->f[5] = p->x0B8;
+        d->f[6] = p->x0BC;
+        d->f[7] = p->x0C0;
+        d->f[8] = p->x0C4;
+        d->f[9] = p->x0C8;
+        d->f[10] = p->x0CC;
+        d->f[11] = p->x0D0;
+        d->f[12] = p->x0D4;
+        d->f[13] = p->x0D8;
+        d->f[14] = p->x0DC;
+        d->f[15] = p->x0E0;
     } else if (mode == 6) {
         d->f[0] = F(P(g, 0x3120), 0x4);
-        d->f[1] = F(cm, 0x4C);
-        d->f[2] = F(cm, 0x50);
-        d->f[3] = F(cm, 0x54);
-        d->f[4] = F(cm, 0x58);
-        d->f[5] = F(cm, 0x5C);
-        d->f[6] = F(cm, 0x60);
-        d->f[14] = F(cm, 0x160);
-        d->f[15] = F(cm, 0x164);
+        d->f[1] = cm->x04C;
+        d->f[2] = cm->x050;
+        d->f[3] = cm->x054;
+        d->f[4] = cm->x058;
+        d->f[5] = cm->x05C;
+        d->f[6] = cm->x060;
+        d->f[14] = cm->x160;
+        d->f[15] = cm->x164;
         if (((int (*)(int))is_boss_interest_mode_game_camera)(I(g, 0x1364)) == 1) {
-            char *p = P(g, 0x2ED0);
-            d->f[7] = F(p, 0xC0);
-            d->f[8] = F(p, 0xC4);
-            d->f[9] = F(p, 0xC8);
-            d->f[10] = F(p, 0xCC);
-            d->f[11] = F(p, 0xD0);
-            d->f[12] = F(p, 0xD4);
-            d->f[13] = F(p, 0xD8);
+            CameraModeParam *p = (CameraModeParam *)P(g, 0x2ED0);
+            d->f[7] = p->x0C0;
+            d->f[8] = p->x0C4;
+            d->f[9] = p->x0C8;
+            d->f[10] = p->x0CC;
+            d->f[11] = p->x0D0;
+            d->f[12] = p->x0D4;
+            d->f[13] = p->x0D8;
         } else {
-            d->f[7] = F(cm, 0x150);
-            d->f[8] = F(cm, 0x128);
-            d->f[9] = F(cm, 0x12C);
-            d->f[10] = F(cm, 0x130);
-            d->f[11] = F(cm, 0x134);
-            d->f[12] = F(cm, 0x138);
-            d->f[13] = F(cm, 0x13C);
+            d->f[7] = cm->x150;
+            d->f[8] = cm->x128;
+            d->f[9] = cm->x12C;
+            d->f[10] = cm->x130;
+            d->f[11] = cm->x134;
+            d->f[12] = cm->x138;
+            d->f[13] = cm->x13C;
         }
     } else {
         d->f[0] = F(P(g, 0x2C44), 0xC);
-        d->f[1] = F(cm, 0x4C);
-        d->f[2] = F(cm, 0x50);
-        d->f[3] = F(cm, 0x54);
-        d->f[4] = F(cm, 0x58);
-        d->f[5] = F(cm, 0x5C);
-        d->f[6] = F(cm, 0x60);
-        d->f[7] = F(cm, 0x150);
-        d->f[8] = F(cm, 0x128);
-        d->f[9] = F(cm, 0x12C);
-        d->f[10] = F(cm, 0x130);
-        d->f[11] = F(cm, 0x134);
-        d->f[12] = F(cm, 0x138);
-        d->f[13] = F(cm, 0x13C);
-        d->f[14] = F(cm, 0x160);
-        d->f[15] = F(cm, 0x164);
+        d->f[1] = cm->x04C;
+        d->f[2] = cm->x050;
+        d->f[3] = cm->x054;
+        d->f[4] = cm->x058;
+        d->f[5] = cm->x05C;
+        d->f[6] = cm->x060;
+        d->f[7] = cm->x150;
+        d->f[8] = cm->x128;
+        d->f[9] = cm->x12C;
+        d->f[10] = cm->x130;
+        d->f[11] = cm->x134;
+        d->f[12] = cm->x138;
+        d->f[13] = cm->x13C;
+        d->f[14] = cm->x160;
+        d->f[15] = cm->x164;
     }
 }
 
