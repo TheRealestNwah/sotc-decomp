@@ -26,20 +26,20 @@ static void T_00091A60(char *o);
 static inline void InitScriptCharObjInline(unsigned char *obj, int *def)
 {
     long start = iosGetTCount();
-    unsigned char *cls;
+    ScriptCharacterClass *cls;
     InitCharacterObj(obj, def);
     iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
     initScriptObj(obj, def + 71, *(int *)obj);
     iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
-    cls = obj[8] != 9 ? 0 : obj + 0x20;
-    *(int *)(cls + 0x11F0) = def[80];
-    *(int *)(cls + 0x11F4) = def[81];
-    *(int *)(cls + 0x11F8) = def[82];
-    *(int *)(cls + 0x1204) = 0;
-    *(int *)(cls + 0x1200) = 0;
-    *(int *)(cls + 0x11FC) = 0;
-    *(int *)(cls + 0x1208) = 0;
-    *(int *)(cls + 0x120C) = 0;
+    cls = obj[8] != 9 ? 0 : (ScriptCharacterClass *)(obj + 0x20);
+    cls->x11F0 = def[80];
+    cls->x11F4 = def[81];
+    cls->x11F8 = def[82];
+    cls->x1204 = 0;
+    *(int *)&cls->work = 0;
+    *(int *)&cls->memory = 0;
+    *(int *)&cls->cb.func = 0;
+    cls->cb.arg = 0;
 }
 
 unsigned char *CreateScriptCharObj(void *heap, int extra, int *def)
@@ -70,11 +70,11 @@ char *GetScriptCharacterClass(unsigned char *p)
 
 void FlushScriptCharObj(unsigned char *p)
 {
-    unsigned char *c = p[8] != 9 ? 0 : p + 0x20;
+    ScriptCharacterClass *c = p[8] != 9 ? 0 : (ScriptCharacterClass *)(p + 0x20);
     void *w;
     flushScriptObj(p);
     FlushCharacterObj(p);
-    w = *(void **)(c + 0x11FC);
+    w = c->memory;
     if (w != 0)
         iosFree(w);
 }
@@ -82,20 +82,20 @@ void FlushScriptCharObj(unsigned char *p)
 void InitScriptCharObj(unsigned char *obj, int *def)
 {
     long start = iosGetTCount();
-    unsigned char *cls;
+    ScriptCharacterClass *cls;
     InitCharacterObj(obj, def);
     iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
     initScriptObj(obj, def + 71, *(int *)obj);
     iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
-    cls = obj[8] != 9 ? 0 : obj + 0x20;
-    *(int *)(cls + 0x11F0) = def[80];
-    *(int *)(cls + 0x11F4) = def[81];
-    *(int *)(cls + 0x11F8) = def[82];
-    *(int *)(cls + 0x1204) = 0;
-    *(int *)(cls + 0x1200) = 0;
-    *(int *)(cls + 0x11FC) = 0;
-    *(int *)(cls + 0x1208) = 0;
-    *(int *)(cls + 0x120C) = 0;
+    cls = obj[8] != 9 ? 0 : (ScriptCharacterClass *)(obj + 0x20);
+    cls->x11F0 = def[80];
+    cls->x11F4 = def[81];
+    cls->x11F8 = def[82];
+    cls->x1204 = 0;
+    *(int *)&cls->work = 0;
+    *(int *)&cls->memory = 0;
+    *(int *)&cls->cb.func = 0;
+    cls->cb.arg = 0;
 }
 
 void SetScriptCharDefaultScriptFunc(int arg0)
@@ -105,15 +105,15 @@ void SetScriptCharDefaultScriptFunc(int arg0)
 
 void SetScriptCharacterObjReleaseCallBackFunc(unsigned char *p, int a, int b)
 {
-    char *c = p[8] != 9 ? 0 : (char *)p + 0x20;
+    ScriptCharacterClass *c = p[8] != 9 ? 0 : (ScriptCharacterClass *)(p + 0x20);
 
-    *(int *)(c + 0x1208) = a;
-    *(int *)(c + 0x120C) = b;
+    *(int *)&c->cb.func = a;
+    c->cb.arg = b;
 }
 
 static void func_00091A08(Obj *o)
 {
-    Work *w = o->type == 9 ? &o->work : 0;
+    ScriptCharacterClass *w = o->type == 9 ? &o->work : 0;
 
     if (w->cb.func != 0) {
         w->cb.func(w->cb.arg);
@@ -124,12 +124,12 @@ static void func_00091A08(Obj *o)
 
 static void T_00091A60(char *o)
 {
-    char *w = *(unsigned char *)(o + 8) == 9 ? o + 0x20 : 0;
+    ScriptCharacterClass *w = *(unsigned char *)(o + 8) == 9 ? (ScriptCharacterClass *)(o + 0x20) : 0;
 
     flushScriptObj(o);
     FlushCharacterObj(o);
-    if (*(void **)(w + 0x11FC))
-        iosFree(*(void **)(w + 0x11FC));
+    if (w->memory)
+        iosFree(w->memory);
     isysFlushISYSLetterObj(o);
 }
 
