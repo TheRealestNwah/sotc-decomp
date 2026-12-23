@@ -89,7 +89,7 @@ int SetAnimationClassLastInfoDirectResource(AnimationClass *anim, AnimResource *
  * after the stores into the object. */
 static void func_0003F860(char **cls, unsigned char *obj, int arg2)
 {
-    char *w;
+    AnimationDefWork *w;
     char *def;
     Src *list;
     Src *src;
@@ -106,19 +106,19 @@ static void func_0003F860(char **cls, unsigned char *obj, int arg2)
         w = (char *)obj + 0x1C;
     def = *(char **)(cls[0] + 0x20);
     list = *(Src **)(def + 0x10);
-    *(int *)(w + 0) = *(int *)(def + 0x14);
-    *(Ent **)(w + 0x18) = iosMallocAlign(*(int *)obj, *(int *)(def + 0x14) * 12, 4);
-    *(short *)(w + 4) = *(short *)(cls[1] + 0x1C);
-    *(short *)(w + 6) = *(short *)(cls[1] + 0x20);
+    w->entryCount = *(int *)(def + 0x14);
+    w->entries = iosMallocAlign(*(int *)obj, *(int *)(def + 0x14) * 12, 4);
+    w->frames = *(short *)(cls[1] + 0x1C);
+    w->x06 = *(short *)(cls[1] + 0x20);
     {
         char *c1 = cls[1];
 
-        *(char **)(w + 0x14) = c1;
-        *(int *)(w + 8) = dldCount((int *)(c1 + 0x18));
+        w->resource = c1;
+        w->x08 = dldCount((int *)(c1 + 0x18));
     }
-    *(char **)(w + 0xC) = dldData((int *)(*(char **)(w + 0x14) + 0x18));
-    *(char **)(w + 0x10) = dldElement((int *)(*(char **)(w + 0x14) + 0x18));
-    e = *(Ent **)(w + 0x18);
+    w->x0C = dldData((int *)(w->resource + 0x18));
+    w->x10 = dldElement((int *)(w->resource + 0x18));
+    e = w->entries;
     src = list;
     n = *(int *)(def + 0x14);
     res = cls[1];

@@ -33,6 +33,18 @@ typedef struct {
     short frames;
 } AnimResource;
 
+/* What GetAnimationDefClass returns. */
+typedef struct AnimationDefWork {
+    int entryCount;
+    short frames;
+    short x06;
+    int x08;
+    char *x0C;
+    char *x10;
+    char *resource;
+    void *entries;
+} AnimationDefWork;
+
 int SetAnimationClassLastInfoDirectResource(AnimationClass *anim, AnimResource *res);
 int GetAnimationDefObjLeaveType(int arg0);
 char *GetAnimationDefClass(unsigned char *p);
