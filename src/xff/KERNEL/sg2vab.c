@@ -63,6 +63,14 @@ static int func_0002D5A8(Vab *vab, VabHeader *hd)
     return -1;
 }
 
+/* Entry i of the header's program table: a 16-bit offset from the start of the table. */
+static char *func_0002D720(Vab *vab, int i)
+{
+    unsigned short *chunk = (unsigned short *)vab->header->chunk[0];
+
+    return (char *)chunk + chunk[i + 1];
+}
+
 int vab_check_alive(int i)
 {
     if (i < 0)

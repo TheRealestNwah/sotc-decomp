@@ -193,7 +193,7 @@ def text_section(rows, relocs=None):
     """rows: an instruction (mnemonic and operands) or a label line per row."""
     lines, offset = [], 0
     for row in rows:
-        if row.startswith("glabel") or row.endswith(":"):
+        if row.startswith(("glabel", "jlabel")) or row.endswith(":"):
             lines.append(row)
             continue
         lines.append(line(offset, "00000000", row))
@@ -243,12 +243,49 @@ def test_leaf_code_without_evidence_gets_no_label():
     assert label_inner_functions(sec) == (sec.lines, [])
 
 
+def test_named_start_gets_a_label_without_other_evidence():
+    sec = text_section(EPILOGUE + ["addiu $v0, $zero, 0x1", "jr $ra", " nop"])
+    assert label_inner_functions(sec, {0x10C})[1] == ["func_0000010C"]
+
+
+def test_nop_in_the_delay_slot_of_the_return_before_is_no_alignment():
+    sec = text_section(["glabel func_00000100", "jr $ra", " nop", "addiu $sp, $sp, -0x20"])
+    assert label_inner_functions(sec)[1] == ["func_00000108"]
+
+
+def test_table_label_on_a_function_does_not_count_as_a_function_label():
+    rows = ["jlabel .L0000010C", "addiu $sp, $sp, -0x20", "jr $v0", " nop", "jr $ra", " nop"]
+    rows += ["jlabel .L00000120", "addiu $sp, $sp, -0x30", "jr $ra", " nop"]
+    sec = text_section(EPILOGUE + rows)
+    # The second one starts its own stretch, so the jump table before it doesn't matter.
+    assert label_inner_functions(sec)[1] == ["func_0000010C", "func_00000120"]
+
+
+def test_jump_table_target_is_not_a_function():
+    rows = [
+        "jr $v0",
+        " nop",
+        "jr $ra",
+        " nop",
+        "jlabel .L00000110",
+        "li $v0, 0x1",
+        "jr $ra",
+        " nop",
+    ]
+    assert label_inner_functions(text_section(["glabel func_00000100", *rows]))[1] == []
+
+
 def test_code_a_branch_crosses_into_is_not_a_function():
     sec = text_section(
         ["glabel func_00000100", "beqz $a0, .L00000114", " nop", "jr $ra", " nop"]
         + ["addiu $sp, $sp, -0x20", "  .L00000114:", "jr $ra", " nop"]
     )
     assert label_inner_functions(sec)[1] == []
+
+
+def test_named_start_counts_even_after_a_jump_table():
+    rows = ["glabel func_00000100", "jr $v0", " nop", "jr $ra", " nop", "addiu $sp, $sp, -0x20"]
+    assert label_inner_functions(text_section(rows), {0x110})[1] == ["func_00000110"]
 
 
 def test_code_after_a_jump_table_is_not_a_function():
