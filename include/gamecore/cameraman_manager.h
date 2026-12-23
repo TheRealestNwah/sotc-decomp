@@ -14,5 +14,6 @@ typedef struct {
 void doit_cameraman_manager(float time);
 int get_main_cameraman(void);
 void *get_main_cameraman_camera_obj(void);
+void init_cameraman_manager(void);
 
 #endif /* GAMECORE_CAMERAMAN_MANAGER_H */

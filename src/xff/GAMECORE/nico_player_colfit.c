@@ -356,6 +356,21 @@ static inline void vecMul3(void *dst, void *a, void *b)
                          : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
+static inline void setHangGeometry(char *character, char *geometry)
+{
+    float zero = 0.0f;
+    charrootdyn_setHColFindStatus(character, (int)geometry, zero);
+    charrootdyn_setVColFindFlag(character, geometry, zero);
+    CopyGeometryPointer(character + 0xE90, geometry);
+    *(int *)(character + 0xE70) = 1;
+    charrootdyn_setFallDownLandingOffset(character, geometry);
+}
+
+void player_setEdgeHangPointGeometry(void *actor, char *work)
+{
+    setHangGeometry(GetCharacterClass(actor), work + 0x70);
+}
+
 void player_setGripHangPointGeometry(void *actor, char *work)
 {
     setGripGeometry(GetCharacterClass(actor), work + 0xB0);

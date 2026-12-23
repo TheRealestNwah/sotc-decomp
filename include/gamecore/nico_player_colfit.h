@@ -45,5 +45,6 @@ void nico_player_pendulum_HandEffector(int *p);
 void nico_player_pendulum_Shoulder(void *object);
 void nico_player_pendulum_FootEffector(PendObj *obj);
 void nico_player_pendulum_Leg(void *object);
+void player_setEdgeHangPointGeometry(void *actor, char *work);
 
 #endif /* GAMECORE_NICO_PLAYER_COLFIT_H */

@@ -1,6 +1,11 @@
 #include "gamecore/cameraman_manager.h"
 
 extern CameraManager B_0019FD20;
+extern void init_camera_lws_animation_manager(void);
+extern void init_camera_region_manager(void);
+extern void constructor_camera_context(void *);
+extern void push_camera_context(void *);
+extern void reset_camera_vs_ofst_cntrl_param_segment_array(void);
 extern char B_0019FD40[];
 extern void *GAMEUTIL_get_player_obj(void);
 extern void *GAMEUTIL_get_boss_obj(void);
@@ -17,6 +22,20 @@ struct CameraSelectionView {
 };
 extern void *get_camera_obj(void *);
 
+void init_cameraman_manager(void)
+{
+    int i;
+
+    B_0019FD20.selected = -1;
+    B_0019FD20.total = 0;
+    for (i = 4; i >= 0; i--)
+        B_0019FD20.cameras[i] = 0;
+    init_camera_lws_animation_manager();
+    init_camera_region_manager();
+    constructor_camera_context(B_0019FD40);
+    push_camera_context(B_0019FD40);
+    reset_camera_vs_ofst_cntrl_param_segment_array();
+}
 
 void doit_cameraman_manager(float time)
 {

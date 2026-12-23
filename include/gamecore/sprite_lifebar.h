@@ -246,7 +246,6 @@ extern float B_0019CCD4;
 #define B_0019CD10_v11 (*(LifebarWave *)&B_0019CD10)
 extern LifebarWave B_0019CD28;
 #define gcGlobalVar_v12 (*(unsigned char (*)[])&gcGlobalVar)
-extern void func_000BE838(float);
 extern LifeBar D_0017B030;
 extern int D_0017B040;
 extern void ScrSpriteParamSetup(SpriteParam *, SpriteParam *);
@@ -298,5 +297,8 @@ extern float D_0017B068;
 
 extern SpriteMenu *GetSpriteMenuClass(void *);
 extern void *isysGetThisSubThread(void);
+void setWeaponSpriteStatus(int cur, int next);
+void SetPlayerStatusDispSw(int on);
+void spriteselweapon(void *arg);
 
 #endif /* GAMECORE_SPRITE_LIFEBAR_H */
