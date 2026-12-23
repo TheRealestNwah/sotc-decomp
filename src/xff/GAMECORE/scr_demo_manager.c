@@ -1,3 +1,4 @@
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "common.h"
@@ -20,7 +21,7 @@ extern struct {
     int b;
     int trig;
 } padManagerData;
-extern char *getSCRDataCtrlWork(void);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void);
 extern void gameflowSetPauseEnable(int);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
 extern int get_main_cameraman(void);
@@ -298,7 +299,7 @@ static int func_001205B0(void *surface)
 
 static void func_001205F0(int obj)
 {
-    unsigned int *h = *(unsigned int **)(getSCRDataCtrlWork() + 0x4168);
+    unsigned int *h = *(unsigned int**)&getSCRDataCtrlWork()->demo;
     char *e;
     int cam;
 
