@@ -61,6 +61,7 @@
    Needs -fno-strict-aliasing (config/ee_cflags.json), from get_blend_sub_camera_lws_animation,
    get_camera_lws_animation_data and get_interest_type_camera_lws_animation_data. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "manager/camera_lws.h"
 
@@ -98,7 +99,7 @@ extern void InitAnimationClass(void *, char *);
 extern void InitAnimationClassWithFrame(AnimClass *, char *, float);
 extern void CopyGeometryPointer(void *, void *);
 extern char *initAnimationObjResource(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void GetGeometryPointerQuaternion(float *, void *);
 extern float GetRateInOutEllipticalSphereVolume(float *, void *, V *, V *);
 extern float GetRateInOutCubeVolume(float *, void *, V *, V *);
@@ -113,7 +114,7 @@ extern void iosDlPopLayer(void);
 extern void iosInitKPrintfContext(Ctx *, int, int, float, float, float, float, float, float);
 extern void kprintfContext(Ctx *, char *, int, int);
 extern int strcmp(const char *, const char *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern int GetCharacterClassCurAnimationFrameRate(char *cls);
 extern void fsEffectSetParam(void *);
 
@@ -854,7 +855,7 @@ static float func_000E72E0(char *p, void *a, void *b)
     }
     if (obj != 0) {
         rate = GetCharacterClassCurAnimationFrameRate(GetCharacterClass(obj));
-        rate *= *(float *)(GetCharacterClass(obj) + 0x524);
+        rate *= *(float *)((char *)GetCharacterClass(obj) + 0x524);
     }
     return rate;
 }
@@ -973,7 +974,7 @@ static void func_000E7688(Vector *out, const Vector *input, void *parameter, uns
     *out = *input;
     if (!is_sub_type_camera_lws_animation(parameter)) {
         if (object)
-            multiplyXYZ(out, (Vector *)(GetLayoutClass(object) + 0x90));
+            multiplyXYZ(out, (Vector *)(GetLayoutClass(object)->scale));
         if (mode == 1)
             addXYZ(out, offset);
     }

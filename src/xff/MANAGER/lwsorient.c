@@ -37,6 +37,7 @@
    GetMotKToMotP                a motion's animation resource, or 0.
    ExecScriptLwsOrientClass     runs func_0007FD80 and, within the distance limit, the anime
                                 table infos, then the child group manager. */
+#include "object_class.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -88,8 +89,8 @@ extern int ReparentChildObjects;
 extern void *memset(void *, int, unsigned int);
 extern AnimRes *getAnimObjResource(void *);
 extern char *GetScrLwsOriClass(void *);
-extern char *GetCharacterClass(int);
-extern char *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void getPosPQSAnimIntFrame(Vec4 *, int, int);
 extern void GetMotionIntFrame(Vec4 *, int *, int, int);
 extern void resourceRot(void *, void *, void *, int, int);
@@ -756,7 +757,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
 
         res = 0;
         cc = GetCharacterClass(obj);
-        mi = (MotInfo *)(cc + 0x1C0);
+        mi = (MotInfo *)(((ObjCharacter *)cc)->anim);
         sd = *(SubDef **)(info + 0x54);
         w = *(SubWork **)(sc + 0x1200);
     }
@@ -818,9 +819,9 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                 vu0_clear(&pos);
                 __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(&rot) : "memory");
             }
-            resourceRot(*(void **)(cc + 0x2D0), &pos, &rot, *(int *)(lws + 0x34), 0);
-            vu0_mul3(&pos, &pos, cc + 0x90);
-            vu0_mul3(&rot, &rot, cc + 0x90);
+            resourceRot((void *)((ObjCharacter *)cc)->motionQuats, &pos, &rot, *(int *)(lws + 0x34), 0);
+            vu0_mul3(&pos, &pos, ((ObjCharacter *)cc)->scale);
+            vu0_mul3(&rot, &rot, ((ObjCharacter *)cc)->scale);
             vu0_scale3(&rot, &rot, *(float *)(cc + 0x570));
             vu0_scale4(cc + 0x9E0, &rot, f1);
             if (!((*(unsigned int *)(lws + 0x68) >> 26) & 1)) {
@@ -832,14 +833,14 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                         a = *(int *)(cc + 0xE3C) != 0;
                     }
                     GetCharaRootDynamics(obj, ext, a, (fl >> 20) & 1, &pos, &rot, *(float *)(lws + 0x70),
-                                         D_00136C08 != 0 ? *(float *)(cc + 0x724) : 1.0f, f1, f2);
+                                         D_00136C08 != 0 ? ((ObjCharacter *)cc)->interpRatio : 1.0f, f1, f2);
                 }
             }
             func_0007F138(cc, (Root *)cc, lws);
-            if (*(int *)(cc + 0x3FC) > 0) {
-                char *e = *(char **)(cc + 0x30C);
+            if (((ObjCharacter *)cc)->additionCount > 0) {
+                char *e = (char *)((ObjCharacter *)cc)->additions;
 
-                for (i = 0; i < *(int *)(cc + 0x3FC); i++, e += 0x80) {
+                for (i = 0; i < ((ObjCharacter *)cc)->additionCount; i++, e += 0x80) {
                     int *pp = (int *)(e + 4);
 
                     if (*(int *)(e + 0x44) >= 0 && resolve((unsigned int *)(*pp + 8)) == MotRootDyn_ADDITIONAL) {
@@ -848,33 +849,33 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                     }
                 }
                 if (found) {
-                    Vec4 *m = *(Vec4 **)(cc + 0x2DC);
+                    Vec4 *m = (Vec4 *)((ObjCharacter *)cc)->blendQuats;
                     int k;
 
                     for (i = 0; i < *(int *)(*(char **)(sc + 0x11F8) + 0x30); i++, m++) {
                         vu0_clear(m);
                     }
                     k = *(int *)(*(char **)(sc + 0x11F8) + 0x30);
-                    func_0007EF00((int)(cc + 0x40), (int)&v80, (int)*(Vec4 **)(cc + 0x2DC), (W *)cc,
+                    func_0007EF00((int)(((ObjCharacter *)cc)->position), (int)&v80, (int)(Vec4 *)((ObjCharacter *)cc)->blendQuats, (W *)cc,
                                   (char *)MotRootDyn_ADDITIONAL, k, f2, k);
                 }
             }
-            ((Vec4 *)(cc + 0x470))->q = (*(Vec4 **)(cc + 0x13C))->q;
+            ((Vec4 *)(((ObjCharacter *)cc)->motionQuat))->q = ((Vec4 *)((ObjCharacter *)cc)->worldQuat)->q;
             if (*(int *)(*(char **)(sc + 0x11F8) + 0x34) != 0) {
                 GetMotionNS_RootDirInfo(&v80, res, idx, mi->f8);
-                vu0_quatMul(cc + 0x470, cc + 0x470, &v80);
+                vu0_quatMul(((ObjCharacter *)cc)->motionQuat, ((ObjCharacter *)cc)->motionQuat, &v80);
             }
             vu0_scale3(&v80, &pos, -1.0f);
-            transform(cc + 0x460, *(void **)(cc + 0x13C), *(void **)(cc + 0x134), &v80);
+            transform(((ObjCharacter *)cc)->baseRoot, (void *)((ObjCharacter *)cc)->worldQuat, (void *)((ObjCharacter *)cc)->worldPos, &v80);
             __asm__ __volatile__("");
             if (!((*(unsigned int *)(lws + 0x68) >> 26) & 1)) {
                 GetCharaRootDynamicsAfter(cc, ext, f1, f2);
                 *(int *)(cc + 0x438) = ext;
             }
             set = 0;
-            regularizeMatAry(*(void **)(cc + 0x2DC), 1);
-            blend = *(float *)(cc + 0x724);
-            mat = *(char **)(cc + 0x2DC);
+            regularizeMatAry((void *)((ObjCharacter *)cc)->blendQuats, 1);
+            blend = ((ObjCharacter *)cc)->interpRatio;
+            mat = (char *)((ObjCharacter *)cc)->blendQuats;
             if (blend < 1.0f) {
                 *(char *)(cc + 0x533) = 0;
             }
@@ -1026,7 +1027,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
     LayoutParam param;
     int base;
     char *res;
-    char *lc;
+    ObjLayout *lc;
     SubDef *sd;
     SubWork *w;
     int i = 0;
@@ -1055,7 +1056,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
     param.pad28[2] = 0;
     param.pad38 = 0;
     {
-        register s128 *src __asm__("$3") = *(s128 **)(lc + 0x134);
+        register s128 *src __asm__("$3") = (s128 *)lc->worldPos;
         register s128 *dst __asm__("$4") = *(s128 **)(cls + 0x11F8);
         register s128 t __asm__("$2");
 
@@ -1105,7 +1106,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
             case 9:
                 if (sd->param != 0) {
                     w->layout = initLayoutObj("lwsori_subobj_lws_trigger", rootPtn, 0, &param);
-                    *(s128 *)(GetLayoutClass(w->layout) + 0x90) = *(s128 *)(lc + 0x90);
+                    *(s128 *)GetLayoutClass(w->layout)->scale = *(s128 *)lc->scale;
                 }
                 break;
             case 6:
@@ -1150,7 +1151,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
                 int m = AddGaLightMan(ent, anim, sd->param);
 
                 w->sub = m;
-                if (*(int *)(lc + 0x124) != 0 && m != 0) {
+                if (lc->hasParent != 0 && m != 0) {
                     ForceGameLightFlagEnvelope(m);
                 }
                 break;
@@ -1320,33 +1321,33 @@ int ExecScriptLwsOrientClass(int obj, void *a1, float *pos, float f1, float f2)
     int result = 0;
     float r;
     float lim;
-    char *chr;
-    char *c1;
+    ObjCharacter *chr;
+    ObjCharacter *c1;
     char *q;
     int i;
 
     if (GetAnimationClass()[9] != 0) {
         return 0;
     }
-    if (*(signed char *)(GetCharacterClass(obj) + 0x2B4) != 0) {
+    if (*(signed char *)((char *)GetCharacterClass(obj) + 0x2B4) != 0) {
         return 0;
     }
     if (f1 != 0.0f) {
         func_0007FD80(obj, f1, f2, a1);
     }
     c1 = GetCharacterClass(obj);
-    lim = *(float *)(*(char **)(c1 + 0x1140) + 0x3C);
+    lim = *(float *)(*(char **)((char *)c1 + 0x1140) + 0x3C);
     if (0.0f <= lim) {
         float d;
         float lim2 = lim * lim;
 
-        d = vu0_distSq(pos, *(float **)(c1 + 0x134));
+        d = vu0_distSq(pos, c1->worldPos);
         if (d < lim2) {
             chr = GetCharacterClass(obj);
-            q = chr + 0x1C0;
-            ExecAnimeTableInfo(chr + 0x1F0, obj, *(float *)(q + 8) * *(float *)(q + 0x2C));
-            for (i = 0; i < *(int *)(chr + 0x3FC); i++) {
-                char *e = *(char **)(chr + 0x30C) + (i << 7);
+            q = (char *)chr + 0x1C0;
+            ExecAnimeTableInfo((char *)chr + 0x1F0, obj, *(float *)(q + 8) * *(float *)(q + 0x2C));
+            for (i = 0; i < chr->additionCount; i++) {
+                char *e = (char *)chr->additions + (i << 7);
                 char *q2;
 
                 if (*(int *)(e + 0x44) >= 0) {
