@@ -169,90 +169,6 @@ static inline void quatToMatrix(void *out, void *quat)
                          : : "r"(out), "r"(quat));
 }
 
-static inline void matInverse(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline float distXZ(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2", "memory");
-    return d;
-}
-
-static inline void matMul(WormVec *dst, WormVec *a, WormVec *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 static inline float dot4(WormVec *a, WormVec *b)
 {
     register float r __asm__("$f0");
@@ -316,33 +232,6 @@ static inline void quatMul(WormVec *out, WormVec *b)
                          : : "r"(out), "r"(b) : "memory");
 }
 
-static inline void quatAxisY(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline float vuSqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline void quatDirZ(void *d, void *q)
 {
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
@@ -366,34 +255,6 @@ static inline void quatDirZ(void *d, void *q)
 static inline void storeUnit(void *d)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(d) : "memory");
-}
-
-static inline float dot4S(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void quatLerp(void *d, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
 static inline float interpTo(float cur, float tgt, float rate, float dt)
@@ -425,10 +286,10 @@ static inline void quatBlend(WormVec *from, WormVec *out, WormVec *tmp, float t)
     union { float f; int i; } d;
 
     tmp->q = out->q;
-    d.f = dot4S(from, tmp);
+    d.f = vu0_dot4(from, tmp);
     if (d.i < 0)
         vu0_scale4(tmp, tmp, -1.0f);
-    quatLerp(out, from, tmp, t);
+    vu0_lerp4(out, from, tmp, t);
     vu0_normalize4(out);
 }
 
@@ -489,9 +350,9 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
             register float *m __asm__("$3") = w.inv[0].f;
             quatToMatrix(m, w.layout->quat->f);
             m += 12;
-            storeUnit(m);
+            vu0_clear(m);
         }
-        matInverse(b->inv[0].f, b->inv[0].f);
+        vu0_invert(b->inv[0].f, b->inv[0].f);
         iosInverseMatrix(b->mat, b->inv);
         p->turnRatio = getRatioFromInterp(ctrl->turnTime, gcGlobalVar.dt);
         func_001106D0(p);
@@ -620,7 +481,7 @@ static void func_001106D0(WormMove *w)
         vu0_sub4(d1, b, a);
     } else {
         layout = w->layout;
-        if (distXZ(a, layout->pos) < ctrl->attackRange) {
+        if (vu0_distXZ(a, layout->pos) < ctrl->attackRange) {
             *(s128 *)a = w->target->q;
             __asm__ __volatile__("" ::: "memory");
             {
@@ -703,7 +564,7 @@ static int func_00110A88(WormVec *out, WormMove *p)
         iosRotMatrixY(m2[0].f, rz * dt);
     else
         iosRotMatrixY(m2[0].f, -rz * dt);
-    matMul(m, m, m2);
+    vu0_mulMatrix(m, m, m2);
     out->q = ZeroVector;
     step.q = p->dirMid.q;
     vu0_scale3(step.f, step.f, p->ctrl->speed);
@@ -779,7 +640,7 @@ static void func_00110DD8(WormMove *w)
         quatMul(w->layout->quat, &L.r);
         vu0_normalize4(w->layout->quat);
         y = w->layout->pos->f[1];
-        quatAxisY(&L.q, w->layout->quat);
+        vu0_axisZ(&L.q, w->layout->quat);
         vu0_scale3(&L.q, &L.q, p->speed * gcGlobalVar.dt);
         vu0_add3(w->layout->pos, w->layout->pos, &L.q);
         w->layout->pos->f[3] = 1.0f;
@@ -1076,7 +937,7 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
             GetDifferencialQuaternionWithNoRegularize(&L.v90, &L.v60, &L.v70, &YUnitVector);
             vu0_normalize4(&L.v90);
             GetLimitationQuaternion(&L.v90, &L.v90, 1.5707963f);
-            quatToMatrix(L.m1B0, &L.v90);
+            vu0_quatToRotation(L.m1B0, &L.v90);
             storeUnitNC(&L.m1B0[3]);
             vu0_apply(&L.vA0, L.m1B0, &L.v70);
             vu0_scale3(&L.vA0, &L.vA0, ctrl->bodyWidth);
@@ -1093,7 +954,7 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
             res = L.u140.hit;
             if ((res[0] != 0 || res[1] != 0) && res[2] == 0 && res[3] == 0) {
                 if (ctrl->type == 1) {
-                    float s = vuSqrt(L.v80.v.x * L.v80.v.x) + L.v80.v.z * L.v80.v.z;
+                    float s = vu0_sqrt(L.v80.v.x * L.v80.v.x) + L.v80.v.z * L.v80.v.z;
 
                     if (L.d.v.x >= 0.0f)
                         iosRotMatrixY(L.m1F0, 1.7453292f);
@@ -1123,9 +984,9 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
             float a;
 
             GetQuaternionByAxisDirZY(&L.c[0], &L.vA0, &YUnitVector);
-            quatToMatrix(&L.c[5], &L.c[0]);
+            vu0_quatToRotation(&L.c[5], &L.c[0]);
             storeUnit(&L.u140.v);
-            matInverse(&L.c[1], &L.c[1]);
+            vu0_invert(&L.c[1], &L.c[1]);
             vu0_apply(&L.v150, &L.c[1], &L.vB0);
             getTurnAndPitchFromDir(&L.v150, &turn0, &pitch0);
             lim = w->turnLimit;
@@ -1164,9 +1025,9 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
         turn2 = adjustAngleForLimit(turn2, w->turnLimit);
         pitch2 = adjustAngleForLimit(pitch2, w->turnLimit);
         GetQuaternionByEulerYXZ(&L.c[2], pitch2, turn2, 0.0f);
-        if (dot4S(&IdentityQuaternion, &L.c[2]) < c) {
+        if (vu0_dot4(&IdentityQuaternion, &L.c[2]) < c) {
             calcMoveQuaternion(&L.c[3], &IdentityQuaternion, &ctrl->rot, ctrl->turnTime);
-            if (!(dot4S(&L.c[3], &L.c[2]) >= c))
+            if (!(vu0_dot4(&L.c[3], &L.c[2]) >= c))
                 GetAdjustQuaternion(&L.c[2], &L.c[2], w->turnLimit);
             else
                 storeUnit(&L.c[2]);
@@ -1181,10 +1042,10 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
             float t = w->turnRatio;
 
             L.c[4].q = out->q;
-            d.f = dot4S(from, tmp);
+            d.f = vu0_dot4(from, tmp);
             if (d.i < 0)
                 vu0_scale4(tmp, tmp, -1.0f);
-            quatLerp(out, from, tmp, t);
+            vu0_lerp4(out, from, tmp, t);
             vu0_normalize4(out);
             __asm__("" : : "r"(out));
         }
@@ -1334,7 +1195,7 @@ void resetVelocityWormCtrlWork(void *obj, WormCtrl *ctrl)
     ctrl->speed = 0;
     ctrl->speedRate = 0;
     ctrl->fallSpeed = 0;
-    storeUnit(&ctrl->rot);
+    vu0_clear(&ctrl->rot);
 }
 
 void setAcceleParamWormCtrlWork(WormCtrl *ctrl, float accel, float time)
