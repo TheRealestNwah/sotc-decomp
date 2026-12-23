@@ -75,8 +75,8 @@ static float get_pose_ratio_camera_pause_rise(unsigned int *s);
 static float get_roll_ratio_camera_pause_rise(unsigned int *s);
 static void get_end_angle_camera_pause_rise(Quad *out, float *dir);
 static float get_key_value_camera_pause_rise(Key *tab, int n, float *s);
-static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *cam, void *x, float dt);
-static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, char *arg1, float dt);
+static void update_hit_region_camera_place_status(CameraPlaceStatus *c, GameCamera *cam, void *x, float dt);
+static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, GameCamera *arg1, float dt);
 static void reset_on_boss_col_attr_camera_place_status();
 
 /* The second, unused operand ranks the pointer first for $v0, as in the Original. */
@@ -266,9 +266,9 @@ static float get_key_value_camera_pause_rise(Key *tab, int n, float *s)
                                      GAMEUTIL_get_dist_ratio(s[1], tab[i - 1].x, tab[i].x));
 }
 
-static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *cam, void *x, float dt)
+static void update_hit_region_camera_place_status(CameraPlaceStatus *c, GameCamera *cam, void *x, float dt)
 {
-    void *tgt = CAM_get_target_obj(cam + 0x15AC);
+    void *tgt = CAM_get_target_obj((char *)cam + 0x15AC);
     float noise = GAMEUTIL_get_object_move_noise(tgt);
     char *f;
     void *reg;
@@ -279,7 +279,7 @@ static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *ca
         noise = get_hit_region_ofst_camera_region(c->x00C);
     f = c->x0D0;
     GAMEUTIL_set_parameter_col_plane_info_filter(f, noise, 2.0f);
-    GAMEUTIL_doit_col_plane_info_filter(f, cam + 0x27B0, dt);
+    GAMEUTIL_doit_col_plane_info_filter(f, (char *)cam + 0x27B0, dt);
     {
         void *co = get_camera_obj(x);
 
@@ -307,7 +307,7 @@ static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *ca
 /* The share-array count goes to memory from its own local; the scan is guarded by found < n (found is
  * still 0, in $s4; the unused asm operand keeps it live so the test result goes to $v0) and counts down
  * over a pointer copy. */
-static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, char *arg1, float dt)
+static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, GameCamera *arg1, float dt)
 {
     char *f = c->x150;
     register long best __asm__("$19");
@@ -317,7 +317,7 @@ static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, ch
     int obj;
 
     GAMEUTIL_set_parameter_col_plane_info_filter(f, 0.0f, 2.0f);
-    GAMEUTIL_doit_col_plane_info_filter(f, arg1 + 0x27B0, dt);
+    GAMEUTIL_doit_col_plane_info_filter(f, (char *)arg1 + 0x27B0, dt);
     st = *(int *)(f + 8);
     if (st == 1 && (*(long *)(f + 0x10) & 1L) == 1) {
         obj = (int)GAMEUTIL_get_boss_obj();
