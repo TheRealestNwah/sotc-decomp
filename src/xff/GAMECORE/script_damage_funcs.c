@@ -1,4 +1,5 @@
 /* Script functions for programmed rotation input and sending damage. */
+#include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
 #define CHECK_ATTR(attr, mask, val, m) \
@@ -67,20 +68,6 @@ static inline float distanceXZ(void *a, void *b)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
-}
-
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -153,21 +140,6 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
 static inline float fabsf(float x) { return __builtin_fabsf(x); }
 
 void SCRFuncProgramRotInputForGP(void *obj, int b, int c, int d, int e, int f, unsigned int *mot1,
@@ -207,9 +179,9 @@ void SCRFuncProgramRotInputForGP(void *obj, int b, int c, int d, int e, int f, u
         setAttainMotScaleSlowLegCtrlWork(w + 0x3D10, dist / (len1 + len2));
         quatPosToMatrix(m[0], *(float **)(lay + 0x13C), *(float **)(lay + 0x134));
         matInverse(m[0], m[0]);
-        matApply(dir.f, m[0], goal);
+        vu0_apply(dir.f, m[0], goal);
         ((int *)dir.f)[1] = 0;
-        vecNormalize(dir.f, dir.f);
+        vu0_normalize3(dir.f, dir.f);
         a = iosGetATan2fExact(dir.f[0], dir.f[2]);
         spd = spd / (*(float *)(chr + 0x374) * *(float *)(anim + 0x1C) * *(float *)(chr + 0x524));
         lim = deg * 0.017453293f;
@@ -300,25 +272,6 @@ void SCRFuncCheckBoneColAndSendDamage(void *actor, int b, int c, int d, int e, u
     }
 }
 
-static inline float distanceXYZ(void *a, void *b)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(a), "r"(b) : "$2", "memory");
-    return len;
-}
-
 static inline int getTargetPos(int obj, VecD *pos, long mask, long val)
 {
     char *l = GetLayoutClass((void *)obj);
@@ -370,16 +323,16 @@ void SCRFuncDamageSendFunc(void *obj, int u1, int u2, long mask, long val, int u
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
     if (!riding) {
         if (getTargetPos(horse, &pos, mask, val)) {
-            pos.v.w = distanceXYZ(*(void **)(hl + 0x134), &pos) + 2.0f;
+            pos.v.w = vu0_dist3(*(void **)(hl + 0x134), &pos) + 2.0f;
             SendDamageLetter(0, *(int *)(info + 8), sheet, &pos);
         }
     }
     if (getTargetPos(player, &pos, mask, val)) {
         if (riding) {
-            pos.v.w = distanceXYZ(*(void **)(hl + 0x134), &pos) + 2.0f;
+            pos.v.w = vu0_dist3(*(void **)(hl + 0x134), &pos) + 2.0f;
             SendDamageLetter(0, *(int *)(info + 8), sheet, &pos);
         } else {
-            pos.v.w = distanceXYZ(*(void **)(pl + 0x134), &pos) + 2.0f;
+            pos.v.w = vu0_dist3(*(void **)(pl + 0x134), &pos) + 2.0f;
             SendDamageLetter(0, *(int *)(info + 8), sheet, &pos);
         }
     }

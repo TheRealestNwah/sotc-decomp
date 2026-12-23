@@ -88,21 +88,6 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15");
 }
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
 extern int get_camera_obj(void);
 extern int DEBUG_is_locking_debug_camera(void);
 extern float *get_camera_position(int);
@@ -133,8 +118,8 @@ static inline void storeRel(float *p, float *u)
     GetGeometryPointerQuatPos(qp[0], D_0017B6D0);
     quatPosToMatrix(m[0], qp[0], qp[1]);
     matInverse(m[0], m[0]);
-    matApply(D_0017B6B0, m[0], p);
-    matApply(D_0017B6C0, m[0], u);
+    vu0_apply(D_0017B6B0, m[0], p);
+    vu0_apply(D_0017B6C0, m[0], u);
 }
 
 void doit_debug_camera(int arg)

@@ -363,11 +363,6 @@ static inline void vecSub(float *d, float *a, float *b)
                          : : "r"(dd), "r"(a), "r"(bb) : "memory");
 }
 
-static inline void vecZero(float *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
-}
-
 static inline void vecZeroNC(float *v)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)
@@ -841,8 +836,8 @@ void SCRFuncYamoriAdjustment(void *obj, float f, int a1, int a2, int a3, int t0,
     { float *p = lay->worldPos; vecSub(to.f, (float *)&tgt, p); }
     to.f[1] = 0.0f;
     vu0_unit3(to.f);
-    vecZero(A.f);
-    vecZero(B.f);
+    vu0_clear(A.f);
+    vu0_clear(B.f);
     B.f[0] = to.f[2];
     A.f[2] = to.f[0];
     A.f[0] = -to.f[2];

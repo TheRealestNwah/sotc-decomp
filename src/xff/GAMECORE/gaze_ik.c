@@ -98,19 +98,6 @@ static inline void negate4(void *v)
     vu0_mulBy4(v, m);
 }
 
-static inline void lerp4(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
 static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
 {
     union { float f; int i; } d;
@@ -122,7 +109,7 @@ static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
 }
 
 #define SLERPL2(out, a, b, t, tmp) do { void *o_ = (out); float t_ = (t); union { float f; int i; } d_; \
-    Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); lerp4(o_, a, tmp, t_); } while (0)
+    Q(tmp) = Q(b); d_.f = dot4m(a, tmp); if (d_.i < 0) negate4(tmp); vu0_lerp4(o_, a, tmp, t_); } while (0)
 
 static inline void matInverse1(Mat *dst)
 {

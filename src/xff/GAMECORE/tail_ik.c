@@ -65,20 +65,6 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static inline void normalize4(Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 static inline void normalize4nc(Vec4 *v)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
@@ -209,7 +195,7 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
             limit = limit * 0.017453293f;
             GetLimitationQuaternion(&a->unk4[a->unk14], q, limit + limit);
             vu0_quatMul(ROT(t), ROT(t) - 1, &a->unk4[a->unk14]);
-            normalize4(ROT(t));
+            vu0_normalize4(ROT(t));
             VEL(t).q = a->unk4[a->unk14].q;
             calcMatrix(a);
         } else {
@@ -224,7 +210,7 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
                 if (d.i < 0)
                     vu0_mulBy4(&m[0], -1.0f);
                 vu0_lerp4(node, vel, &m[0], ratio);
-                normalize4(&a->unk4[a->unk14]);
+                vu0_normalize4(&a->unk4[a->unk14]);
                 calcMatrix(a);
             } else {
                 VEL(t).q = a->unk4[a->unk14].q;

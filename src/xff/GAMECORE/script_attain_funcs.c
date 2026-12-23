@@ -1,4 +1,5 @@
 /* Script functions that set the attain position, run the path system and flee the player. */
+#include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
 
@@ -114,20 +115,6 @@ void SCRFuncSetAttainPlayerGroundPos(void *obj, float h)
     }
 }
 
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 void SCRFuncSetAttainMyselfFrontPos(void *obj, float dist)
 {
     SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
@@ -151,7 +138,7 @@ void SCRFuncSetAttainMyselfFrontPos(void *obj, float dist)
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(&v), "r"(*(void **)(l + 0x13C)) : "memory");
     v.y = 0.0f;
-    vecNormalize(&v);
+    vu0_unit3(&v);
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -208,20 +195,6 @@ void SCRFuncSetAttainNearMyselfPoint(void *a, float dy)
 void SCRFuncResetPathSystem(void *actor)
 {
     resetPassageWork(getSCRDataCtrlWork(actor));
-}
-
-static inline void vecNormalizeA(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -294,39 +267,6 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
-static inline float vecDist(float *a, float *b)
-{
-    float len;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(a), "r"(b) : "$2");
-    return len;
-}
-
 void SCRFuncRegressFromPlayer(void *obj, float dist)
 {
     SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
@@ -340,13 +280,13 @@ void SCRFuncRegressFromPlayer(void *obj, float dist)
     float a;
     float r;
 
-    if (vecDist(*(float **)(l + 0x134), *(float **)(t + 0x134)) <= dist) {
+    if (vu0_dist3(*(float **)(l + 0x134), *(float **)(t + 0x134)) <= dist) {
         quatPosToMatrix(m[0], *(float **)(l + 0x13C), *(float **)(l + 0x134));
         mp = m[0];
         matInverse(mp, mp);
-        matApply(d.f, mp, *(float **)(t + 0x134));
+        vu0_apply(d.f, mp, *(float **)(t + 0x134));
         d.f[1] = 0;
-        vecNormalizeA(d.f, d.f);
+        vu0_normalize3(d.f, d.f);
         a = iosGetATan2fExact(d.f[0], d.f[2]);
         r = calcProgRotRatio(a, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(gcGlobalVar + 0x190),
                              *(float *)(cc + 0x72C) * 0.017453294f, *(float *)(p + 0x78));

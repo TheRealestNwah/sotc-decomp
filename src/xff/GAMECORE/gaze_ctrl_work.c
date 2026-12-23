@@ -1,4 +1,5 @@
 /* The gaze control work: its update, set-up and setters. */
+#include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
 
@@ -55,45 +56,6 @@ static inline void quatMul(void *d, void *a, void *bb)
                          : : "r"(d), "r"(a), "r"(b) : "memory");
 }
 
-static inline void quatToDir(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
-static inline float distanceXYZ(void *a, void *b)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(a), "r"(b) : "$2");
-    return len;
-}
-
 void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
 {
     s128 target[1];
@@ -139,7 +101,7 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
             GetScaleQuaternion(tmp, q, w->scale);
             GetLimitationQuaternion(tmp, tmp, 1.3962634f);
             quatMul(tmp, tmp, *(char **)(chr + 0x13C));
-            quatToDir(dir, tmp);
+            vu0_axisZ(dir, tmp);
             setExecGazeIKWork(chr, 1);
             setGazeModeGazeIKWork(chr, 1);
             setGazeDirGazeIKWork(chr, dir);
@@ -158,7 +120,7 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
         }
         flag = 1;
     } else if (p0 != 0) {
-        if (p1 != 0 && distanceXYZ(*(char **)(chr + 0x134), p0) < *(float *)&w->unk8) {
+        if (p1 != 0 && vu0_dist3(*(char **)(chr + 0x134), p0) < *(float *)&w->unk8) {
             *target = *(s128 *)p1;
         } else {
             *target = *(s128 *)p0;
@@ -173,7 +135,7 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
     }
     e = *(char **)(arg3 + 0x4C);
     if (w->unk4 == 0) {
-        if (distanceXYZ(target, *(char **)(e + 0x134)) < 0.1f && equipmentInvisibilityCloak(e) != 0) {
+        if (vu0_dist3(target, *(char **)(e + 0x134)) < 0.1f && equipmentInvisibilityCloak(e) != 0) {
             setExecGazeIKWork(chr, 0);
         } else {
             setExecGazeIKWork(chr, 1);
@@ -181,7 +143,7 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
         updateGazeIKWork(chr, target);
         return;
     }
-    if (distanceXYZ(target, *(char **)(e + 0x134)) < 0.1f) {
+    if (vu0_dist3(target, *(char **)(e + 0x134)) < 0.1f) {
         if (*(float *)(arg3 + 0x28) < 0.0f && equipmentInvisibilityCloak(e) == 0) {
             setExecGazeIKWork(chr, 1);
         } else {

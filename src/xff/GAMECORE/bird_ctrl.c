@@ -507,20 +507,6 @@ __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          : : "r"(dst), "r"(src), "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-inline static float dot4(Vec *a, Vec *b)
-{
-  float r;
-__asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n" "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-  return r;
-}
-
 inline static void negate4(Vec *v)
 {
   float m = -1.0f;
@@ -531,19 +517,6 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "$2", "memory");
 }
 
-inline static void lerp4(Vec *out, Vec *a, Vec *b, float t)
-{
-__asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
 inline static void blend4(Vec *out, Vec *b, Vec *a, float t)
 {
   union 
@@ -551,14 +524,14 @@ inline static void blend4(Vec *out, Vec *b, Vec *a, float t)
     float f;
     int i;
   } dsign;
-  dsign.f = dot4(a, b);
+  dsign.f = vu0_dot4(a, b);
   if (dsign.i < 0)
   {
     register Vec *n __asm__("$3") = b;
 
     negate4(n);
   }
-  lerp4(out, a, b, t);
+  vu0_lerp4(out, a, b, t);
   vu0_normalize4(out);
 }
 
@@ -1569,10 +1542,10 @@ inline static void blend4_Root(Vec *out, Vec *b, Vec *a, float t)
     float f;
     int i;
   } dsign;
-  dsign.f = dot4(a, b);
+  dsign.f = vu0_dot4(a, b);
   if (dsign.i < 0)
     negate4_Root(b);
-  lerp4(out, a, b, t);
+  vu0_lerp4(out, a, b, t);
   vu0_normalize4(out);
 }
 
@@ -1596,7 +1569,7 @@ inline static void blend4b(Vec *out, Vec *b, Vec *a, float t)
     float f;
     int i;
   } dsign;
-  dsign.f = dot4(a, b);
+  dsign.f = vu0_dot4(a, b);
   if (dsign.i < 0)
     negate4_Root(b);
   lerp4b(out, a, b, t);
@@ -2044,10 +2017,10 @@ inline static void blend4_Move(Vec *out, Vec *b, Vec *a, float t)
     float f;
     int i;
   } dsign;
-  dsign.f = dot4(a, b);
+  dsign.f = vu0_dot4(a, b);
   if (dsign.i < 0)
     negate4_Move(b);
-  lerp4(out, a, b, t);
+  vu0_lerp4(out, a, b, t);
   vu0_normalize4(out);
 }
 

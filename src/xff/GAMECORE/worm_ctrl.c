@@ -252,11 +252,6 @@ static inline void quatDirZ(void *d, void *q)
                          : : "r"(d), "r"(q) : "memory");
 }
 
-static inline void storeUnit(void *d)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(d) : "memory");
-}
-
 static inline float interpTo(float cur, float tgt, float rate, float dt)
 {
     float t = getRatioFromInterp(rate, dt);
@@ -985,7 +980,7 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
 
             GetQuaternionByAxisDirZY(&L.c[0], &L.vA0, &YUnitVector);
             vu0_quatToRotation(&L.c[5], &L.c[0]);
-            storeUnit(&L.u140.v);
+            vu0_clear(&L.u140.v);
             vu0_invert(&L.c[1], &L.c[1]);
             vu0_apply(&L.v150, &L.c[1], &L.vB0);
             getTurnAndPitchFromDir(&L.v150, &turn0, &pitch0);
@@ -1030,9 +1025,9 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
             if (!(vu0_dot4(&L.c[3], &L.c[2]) >= c))
                 GetAdjustQuaternion(&L.c[2], &L.c[2], w->turnLimit);
             else
-                storeUnit(&L.c[2]);
+                vu0_clear(&L.c[2]);
         } else {
-            storeUnit(&L.c[2]);
+            vu0_clear(&L.c[2]);
         }
         GetLimitationQuaternion(&ctrl->rot, &ctrl->rot, w->turnLimit + w->turnLimit);
         {

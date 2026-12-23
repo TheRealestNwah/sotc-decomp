@@ -1,4 +1,5 @@
 /* The eye work: steps through eye colour conditions and blends the colours. */
+#include "vu0.h"
 #include "script_ctrl_work.h"
 
 typedef struct {
@@ -54,33 +55,6 @@ static inline char *dldBase(unsigned int *h)
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
 
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
-}
-
-static inline void vecSub(V4 *out, V4 *a, V4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecScale(V4 *out, V4 *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(s) : "memory");
-}
-
-static inline void vecAdd(V4 *out, V4 *a, V4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 void updateEyeWork(void *obj)
@@ -139,9 +113,9 @@ void updateEyeWork(void *obj)
                 f1 = l->w; tmp.w = f1; }
                 col.v = tmp;
                 if (l->time > e->timer) {
-                    vecSub(&tmp, &col.v, &e->col[i]);
-                    vecScale(&tmp, &tmp, gcGlobalVar.dt / (l->time - e->timer));
-                    vecAdd(&e->col[i], &e->col[i], &tmp);
+                    vu0_sub4(&tmp, &col.v, &e->col[i]);
+                    vu0_scale4(&tmp, &tmp, gcGlobalVar.dt / (l->time - e->timer));
+                    vu0_add4(&e->col[i], &e->col[i], &tmp);
                 } else {
                     *(u_long128 *)&e->col[i] = col.q;
                 }

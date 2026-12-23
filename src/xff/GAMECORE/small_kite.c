@@ -1161,38 +1161,6 @@ static void func_000A0888(SmallKite *obj, int *w)
     }
 }
 
-static inline void vadd3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalize3(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void vscale4(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(s) : "memory");
-}
-
 static inline float distXZ(void *a, void *b)
 {
     float d;
@@ -1235,16 +1203,16 @@ static inline void setGoal(Vec4 *goal, Vec4 *dir, SmallKite *w, char *s, float d
     float t;
     float *own;
 
-    vscale4(&off, dir, dist);
+    vu0_scale4(&off, dir, dist);
     off.f[1] = height;
     pos.q = off.q;
-    vadd3(&pos, *(char **)((char *)targetLayout + 0x134), &pos);
+    vu0_add3(&pos, *(char **)((char *)targetLayout + 0x134), &pos);
     t = AI_GetInterRatioOutCut(*(float *)((char *)s + 0x1C), 3.0f, 15.0f, 0.0f, 10.0f);
     lead.q = w->x340.q;
     lead.f[1] = 0.0f;
-    normalize3(&lead);
-    vscale4(&lead, &lead, t);
-    vadd3(&pos, &pos, &lead);
+    vu0_unit3(&lead);
+    vu0_scale4(&lead, &lead, t);
+    vu0_add3(&pos, &pos, &lead);
     goal->q = pos.q;
     own = *(char **)((char *)layout + 0x134);
     t = distXZ(goal, own);
@@ -1259,7 +1227,7 @@ static inline void randomDir(Vec4 *dir)
     dir->f[1] = 0.0f;
     dir->f[2] = iosGetRandom();
     dir->f[3] = 0.0f;
-    normalize3(dir);
+    vu0_unit3(dir);
 }
 
 /* Sets up the flight when its state (0x4 of the flight work) changes. */
@@ -1350,46 +1318,6 @@ static inline void rotateTo(void *out, void *v, void *q)
                          : : "r"(out) : "memory");
 }
 
-static inline void vsub3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vdot(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2", "memory");
-    return d;
-}
-
-static inline void transform(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(m) : "memory");
-}
-
 /* How fast the target turns away from the bat's heading, in degrees per second. */
 static inline void updateTurn(SmallKite *w, char *s)
 {
@@ -1404,9 +1332,9 @@ static inline void updateTurn(SmallKite *w, char *s)
     rotateTo(&other, &ZUnitVector, *(char **)((char *)layout + 0x13C));
     own.f[1] = 0.0f;
     other.f[1] = 0.0f;
-    normalize3(&own);
-    normalize3(&other);
-    angle = iosGetACosfExact(vdot(&own, &other)) * 57.29578f;
+    vu0_unit3(&own);
+    vu0_unit3(&other);
+    angle = iosGetACosfExact(vu0_dot3(&own, &other)) * 57.29578f;
     dt = gcGlobalVar.dt;
     if (dt > 0.0f)
         angle /= dt;
@@ -1417,7 +1345,7 @@ static inline void updateTurn(SmallKite *w, char *s)
 
 static inline void scaleAndLift(Vec4 *v, float dist, float height)
 {
-    vscale4(v, v, dist);
+    vu0_scale4(v, v, dist);
     v->f[1] += height;
 }
 
@@ -1426,12 +1354,12 @@ static inline void stepBack(Vec4 *back, void *start, void *goal)
 {
     Matrix turn;
 
-    vsub3(back, start, goal);
+    vu0_sub3(back, start, goal);
     back->f[1] = 0.0f;
-    normalize3(back);
+    vu0_unit3(back);
     scaleAndLift(back, 20.0f, 5.0f);
     iosRotMatrixY(&turn, 3.1415927f);
-    transform(back, &turn, back);
+    vu0_apply(back, &turn, back);
 }
 
 /* Runs one frame of the flight state. */

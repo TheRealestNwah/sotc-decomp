@@ -122,15 +122,6 @@ static inline float xzlen(void *a, void *b)
     return r;
 }
 
-static inline void vsub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
 static inline void quatToMatrix(float *out, float *quat)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"

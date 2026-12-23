@@ -116,22 +116,6 @@ static inline void intersect(void *out, void *plane, float *p0, float *p1, Vec4f
     }
 }
 
-static inline float lengthXYZ(void *v)
-{
-    float len;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(v) : "$2");
-    return len;
-}
-
 static inline void quatPosTransform(void *dst, void *v, void *pos, void *q)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"

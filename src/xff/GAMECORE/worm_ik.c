@@ -56,20 +56,6 @@ static inline void quatPosToMatrix(float *out0, float *quat, float *pos)
                          : "+r"(out) : "r"(pos) : "memory");
 }
 
-static inline void quatNormalize(void *q)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(q) : "memory");
-}
-
 static inline float absf(float x)
 {
     float r;
@@ -113,7 +99,7 @@ static inline void slerpTo(Vec4 *dst0, Vec4 *q, float t)
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
                          : : "r"(dst), "r"(q), "r"(p), "f"(t) : "$8", "memory");
-    quatNormalize(dst);
+    vu0_normalize4(dst);
 }
 
 static inline void slerpTo2(Vec4 *dst0, Vec4 *q, float t)
@@ -153,7 +139,7 @@ static inline void slerpTo2(Vec4 *dst0, Vec4 *q, float t)
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
                          : : "r"(dst), "r"(q), "r"(p), "f"(t) : "$8", "memory");
-    quatNormalize(dst);
+    vu0_normalize4(dst);
 }
 
 /* Appends a node to a worm's trail, a ring of 32 nodes. A new trail is filled with the first node.
@@ -485,7 +471,7 @@ static void func_00128D00(void *out, WormCtrl *n, void *a, void *b, void *q, voi
 
 /* Head of a worm: turns the current node's rotation from its X or Y axis, then builds the head's target
  * matrices. The two slerps differ only in pinned registers, so gcc keeps both copies; they share
- * quatNormalize because gcc merges asm tails only when they come from the same source line. */
+ * vu0_normalize4 because gcc merges asm tails only when they come from the same source line. */
 void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
 {
     Vec4 dir;

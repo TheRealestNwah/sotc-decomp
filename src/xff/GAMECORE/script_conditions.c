@@ -1,4 +1,5 @@
 /* GAMECORE script conditions: the SCRCondition* tests (and two volume checks) a layout script branches on. */
+#include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
 
@@ -274,20 +275,6 @@ int SCRConditionCheckWayOrientAttainPlayer(void *a)
     return getNearPoint(w, 0, &i, &j, l, (int)w->playerLayout->worldPos, 1, 1);
 }
 
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -358,21 +345,6 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
 int SCRConditionCheckAngleToNextPoint(void *obj, float deg)
 {
     SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
@@ -388,9 +360,9 @@ int SCRConditionCheckAngleToNextPoint(void *obj, float deg)
     quatPosToMatrix(m[0], *(float **)(l + 0x13C), *(float **)(l + 0x134));
     v = p;
     matInverse(m[0], m[0]);
-    matApply(d.f, m[0], v);
+    vu0_apply(d.f, m[0], v);
     d.f[1] = 0;
-    vecNormalize(d.f, d.f);
+    vu0_normalize3(d.f, d.f);
     a = iosGetATan2fExact(d.f[0], d.f[2]);
     return __builtin_fabsf(a) <= deg * 0.017453293f;
 }
@@ -895,55 +867,6 @@ int SCRConditionAnglePlayerWorldXZ(void *actor, float limit)
     return result;
 }
 
-static inline void matInverseSync(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2 $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2 $8, vf24\n"
-                         "qmtc2 $9, vf25\n"
-                         "qmtc2 $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void matApplyRev(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
 int SCRConditionRootAnglePlayerWorldXZ(void *obj, float min, float max)
 {
     SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
@@ -954,10 +877,10 @@ int SCRConditionRootAnglePlayerWorldXZ(void *obj, float min, float max)
     float a;
 
     quatPosToMatrix(m[0], (float *)(ch + 0x470), *(float **)(l + 0x134));
-    matInverseSync(m[0], m[0]);
-    matApplyRev(d.f, m[0], w->playerLayout->worldPos);
+    vu0_invert(m[0], m[0]);
+    vu0_apply(d.f, m[0], w->playerLayout->worldPos);
     d.f[1] = 0;
-    vecNormalize(d.f, d.f);
+    vu0_normalize3(d.f, d.f);
     a = iosGetATan2fExact(d.f[0], d.f[2]);
     return min * 0.017453293f <= a && a <= max * 0.017453293f;
 }
@@ -1492,24 +1415,6 @@ int SCRConditionSwordFlareHitColAttr(void *a, int b, int c, int d, int mask, int
     return (GetSwordFlareHitPlaneAttribute(a) & mask) != 0;
 }
 
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline void vecAddXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 int SCRConditionUnderWaterByBone(void *actor, int a1, int a2, int a3, int a4, int a5, int a6, int a7, float up,
         float down,
        unsigned int *bone)
@@ -1520,11 +1425,11 @@ int SCRConditionUnderWaterByBone(void *actor, int a1, int a2, int a3, int a4, in
     float q[4] __attribute__((aligned(16)));
 
     GetMotionNodeQuaternionPos(q, pos, actor, *(int *)(dldResolve(bone) + 8), 1);
-    vecScale(hi, YUnitVector, up);
-    vecAddXYZ(hi, hi, pos);
+    vu0_scale4(hi, YUnitVector, up);
+    vu0_add3(hi, hi, pos);
     hi[3] = 1.0f;
-    vecScale(lo, YUnitVector, down);
-    vecAddXYZ(lo, lo, pos);
+    vu0_scale4(lo, YUnitVector, down);
+    vu0_add3(lo, lo, pos);
     lo[3] = 1.0f;
     return CheckUnderVariableXZSurface(0, hi, lo, gcGlobalVar + 0x238) != 0;
 }
@@ -1539,11 +1444,11 @@ int SCRConditionUnderWaterByBoneForHorse(void *actor, int a1, int a2, int a3, in
     float q[4] __attribute__((aligned(16)));
 
     GetMotionNodeQuaternionPos(q, pos, actor, *(int *)(dldResolve(bone) + 8), 1);
-    vecScale(hi, YUnitVector, up);
-    vecAddXYZ(hi, hi, pos);
+    vu0_scale4(hi, YUnitVector, up);
+    vu0_add3(hi, hi, pos);
     hi[3] = 1.0f;
-    vecScale(lo, YUnitVector, down);
-    vecAddXYZ(lo, lo, pos);
+    vu0_scale4(lo, YUnitVector, down);
+    vu0_add3(lo, lo, pos);
     lo[3] = 1.0f;
     return CheckUnderVariableXZSurface(0, hi, lo, gcGlobalVar + 0x234) != 0;
 }
