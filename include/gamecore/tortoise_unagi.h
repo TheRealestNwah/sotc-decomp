@@ -60,6 +60,59 @@ typedef struct {
 
 typedef struct { char pad[0x5AC0]; float unk5AC0; float unk5AC4; float unk5AC8; } UnagiWork_t81;
 
+/* The tortoise's AI work. xNNN fields are not understood yet. */
+typedef struct KameWork {
+    char pad000[0x10];
+    char x010[0x407C];
+    char *x408C;
+    char pad4090[0x120];
+    int x41B0;
+    char pad41B4[0x4];
+    long long x41B8;
+    float x41C0;
+    int x41C4;
+    int x41C8;
+    float x41CC;
+    int x41D0;
+    int x41D4;
+    int x41D8;
+    int x41DC;
+    int x41E0;
+    char pad41E4[0x1C];
+} KameWork;
+
+/* The unagi's AI work. xNNN fields are not understood yet. */
+typedef struct UnagiAIWork {
+    char pad000[0x4];
+    char x004[0xC];
+    char x010[0x3C3C];
+    float x3C4C;
+    int x3C50;
+    char pad3C54[0xCC];
+    char x3D20[0x1D60];
+    int x5A80;
+    int x5A84;
+    int x5A88;
+    int x5A8C;
+    int x5A90;
+    int x5A94;
+    int x5A98;
+    int x5A9C;
+    int x5AA0;
+    char pad5AA4[0xC];
+    float x5AB0;
+    float x5AB4;
+    float x5AB8;
+    float x5ABC;
+    float x5AC0;
+    float x5AC4;
+    float x5AC8;
+    int x5ACC;
+    char x5AD0[0x20];
+    char x5AF0[0x30];
+    char x5B20[0x10];
+} UnagiAIWork;
+
 extern char rootPtn[];
 extern int iosCreatePartition(void *, int);
 extern void isysJumpSubThread(void (*)(void), void *);
