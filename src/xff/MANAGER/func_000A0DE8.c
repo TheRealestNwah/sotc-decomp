@@ -1,29 +1,6 @@
-/* Parked: 13 instructions differ after alignment (78 of 485 words by
- * position, the tail is shifted), with -fno-strict-aliasing (set for this
- * file in config/ee_cflags.json); same frame. The sphere version of
- * ClipCollisionDB: clips the segment a-b, widened by radius, against one
- * collision triangle and fills the hit record and the plane (w less radius).
- * Returns 1 for a hit, 0 for a miss and 2 when the triangle is out of reach.
- * What shaped it:
- * - getPlane is GetCollisionDBPlane's body with a separate entry variable
- *   and return in each arm, so plane stays its own register. The unused
- *   asm input of entry after the first computePlane gives entry $s0 and
- *   the node index $s1 (stand-in).
- * - planeDist is two asm: the first has no clobber, so cse forgets the 0.0
- *   and the Original's second mtc1 $zero appears.
- * - sphereFar returns the comparison from both arms (li 1 in each arm, movz
- *   in the caller).
- * - The S/T part is in the function body with hit, bnd, ea, eb, dv and v as
- *   function locals in slot order; pe1, pe2, vp declared in that order; the
- *   store to dv is its own asm without a clobber (the address is rebuilt
- *   for getST).
- * - getST's asm writes $f0/$f1 itself and has no outputs (outputs count
- *   every input twice and reorder $s3/$s6/$s7); the two swc1 are separate
- *   asm on register variables.
- * Remaining: the Original loads -0.00002 into $f2 between the div.s and the
- * two swc1; here it is loaded into $f0 after them. That moves three words
- * and, through the 8-byte label alignment, two nops further down. */
-#ifdef NONMATCHING
+/* The sphere version of ClipCollisionDB: clips the segment a-b, widened by radius, against one collision triangle and
+ * fills the hit record and the plane (w less radius). Returns 1 for a hit, 0 for a miss and 2 when the triangle is out
+ * of reach. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
@@ -45,7 +22,10 @@ typedef struct {
 } CollisionResource;
 typedef struct { char pad0[0x20]; CollisionResource *resource; } CollisionFile;
 typedef struct { char pad0[0x24]; void *nodes; char geometry[16]; } CollisionModel;
-typedef struct { char pad0[8]; void *matrices; char padC[0x14]; CollisionModel *model; char pad24[0xC]; } CollisionRuntime;
+typedef struct {
+    char pad0[8]; void *matrices;
+    char padC[0x14]; CollisionModel *model; char pad24[0xC];
+} CollisionRuntime;
 typedef struct { char pad0[0x154]; CollisionRuntime runtime; CollisionFile *collision; } LayoutClass;
 typedef struct { void *object; unsigned int packed; } CollisionReference;
 typedef struct { char pad0[8]; unsigned char *flags; char padC[8]; long long (*values)[2]; } PlaneCache;
@@ -56,25 +36,35 @@ extern void EntryModifiedManager(void *, int);
 static inline void computePlane(float *out, int *v)
 {
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[0]) : "memory");
-    __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n""vsub.xyzw vf31, vf29, vf30\n""vmove.xyzw vf18, vf31\n""vmove.xyzw vf29, vf30\n" : : "r"(v[1]) : "memory");
+    __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
+                         "vsub.xyzw vf31, vf29, vf30\n"
+                         "vmove.xyzw vf18, vf31\n"
+                         "vmove.xyzw vf29, vf30\n" : : "r"(v[1]) : "memory");
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(v[2]) : "memory");
-    __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30");
-    __asm__ __volatile__("vmove.xyzw vf29, vf18");
-    __asm__ __volatile__("vmove.xyzw vf30, vf31");
-    __asm__ __volatile__("vopmula.xyz ACC, vf29, vf30");
-    __asm__ __volatile__("vopmsub.xyz vf31, vf30, vf29");
-    __asm__ __volatile__("vsub.w vf31, vf31, vf31");
-    __asm__ __volatile__("vmove.xyzw vf29, vf31");
-    __asm__ __volatile__("vmul.xyz vf7, vf29, vf29");
-    __asm__ __volatile__("vmulax.w ACC, vf0, vf7x");
-    __asm__ __volatile__("vmadday.w ACC, vf0, vf7y");
-    __asm__ __volatile__("vmaddz.w vf7, vf0, vf7z");
-    __asm__ __volatile__("vrsqrt Q, vf0w, vf7w");
-    __asm__ __volatile__("vwaitq");
-    __asm__ __volatile__("vmulq.xyz vf29, vf29, Q");
-    __asm__ __volatile__("vmove.xyzw vf31, vf29");
+    __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
+                         "vmove.xyzw vf29, vf18\n"
+                         "vmove.xyzw vf30, vf31\n"
+                         "vopmula.xyz ACC, vf29, vf30\n"
+                         "vopmsub.xyz vf31, vf30, vf29\n"
+                         "vsub.w vf31, vf31, vf31\n"
+                         "vmove.xyzw vf29, vf31\n"
+                         "vmul.xyz vf7, vf29, vf29\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         "vrsqrt Q, vf0w, vf7w\n"
+                         "vwaitq\n"
+                         "vmulq.xyz vf29, vf29, Q\n"
+                         "vmove.xyzw vf31, vf29\n");
     __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(out) : "memory");
-    __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n""lqc2 vf5, 0x0(%1)\n""vmul.xyz vf5, vf4, vf5\n""vaddy.x vf5, vf5, vf5y\n""vaddz.x vf5, vf5, vf5z\n""vsubw.xyzw vf6, vf0, vf0w\n""vsubx.w vf4, vf6, vf5x\n""sqc2 vf4, 0x0(%0)\n" : : "r"(out), "r"(v[0]) : "memory");
+    __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
+                         "lqc2 vf5, 0x0(%1)\n"
+                         "vmul.xyz vf5, vf4, vf5\n"
+                         "vaddy.x vf5, vf5, vf5y\n"
+                         "vaddz.x vf5, vf5, vf5z\n"
+                         "vsubw.xyzw vf6, vf0, vf0w\n"
+                         "vsubx.w vf4, vf6, vf5x\n"
+                         "sqc2 vf4, 0x0(%0)\n" : : "r"(out), "r"(v[0]) : "memory");
 }
 static inline float *getPlane(CollisionReference *reference)
 {
@@ -86,12 +76,12 @@ static inline float *getPlane(CollisionReference *reference)
     int v2[4];
     int aux2[8];
     if (__builtin_expect((int)reference->packed < 0, 1)) {
-        PlaneCache *cache = (PlaneCache *)((char *)((CollisionModel *)layout->runtime.model)->nodes + nodeIndex * 0x60 + 0x30);
+        PlaneCache *cache =
+            (PlaneCache *)((char *)((CollisionModel *)layout->runtime.model)->nodes + nodeIndex * 0x60 + 0x30);
         float *entry = (float *)&cache->values[shapeIndex];
         if (cache->flags[shapeIndex] == 0) {
             func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
             computePlane(entry, v);
-        __asm__("" : : "r"(entry));
             EntryModifiedManager(cache, shapeIndex);
         }
         return entry;
@@ -111,6 +101,7 @@ static inline float *getPlane(CollisionReference *reference)
         return entry;
     }
 }
+
 static inline void getST(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
 {
     float rs;
@@ -118,7 +109,8 @@ static inline void getST(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "lqc2 vf7, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
+                         : : "r"(a), "r"(b), "r"(p));
+    __asm__ __volatile__("vopmula.xyz ACC, vf5, vf6\n"
                          "vopmsub.xyz vf8, vf6, vf5\n"
                          "vsub.w vf8, vf8, vf8\n"
                          "vopmula.xyz ACC, vf8, vf6\n"
@@ -138,7 +130,7 @@ static inline void getST(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
                          "vmaddz.x vf10, vf10, vf11z\n"
                          "qmfc2.ni $2, vf10\n"
                          "mtc1 $2, $f3\n"
-                         "div.s $f0, $f2, $f3\n"
+                         "div.s %0, $f2, $f3\n"
                          "vopmula.xyz ACC, vf8, vf5\n"
                          "vopmsub.xyz vf9, vf5, vf8\n"
                          "vsub.w vf9, vf9, vf9\n"
@@ -156,14 +148,10 @@ static inline void getST(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
                          "vmaddz.x vf10, vf10, vf11z\n"
                          "qmfc2.ni $2, vf10\n"
                          "mtc1 $2, $f3\n"
-                         "div.s $f1, $f2, $f3\n"
-                         : : "r"(a), "r"(b), "r"(p) : "$2", "$f2", "$f3");
-    {
-        register float rs asm("$f0");
-        register float rt asm("$f1");
-        __asm__ ("swc1 %1, 0x0(%0)\n" : : "r"(s), "f"(rs) : "memory");
-        __asm__ ("swc1 %1, 0x0(%0)\n" : : "r"(t), "f"(rt) : "memory");
-    }
+                         "div.s %1, $f2, $f3\n"
+                         : "=f"(rs), "=f"(rt) : : "$2", "$f2", "$f3");
+    *s = rs;
+    *t = rt;
 }
 
 static inline float planeDist(float *plane, float *p)
@@ -268,7 +256,8 @@ static inline int sphereFar(float rr, float r, float dsq)
     return lim + two * rr < dsq;
 }
 
-int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *reference, float radius)
+
+static int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *reference, float radius)
 {
     float *plane = getPlane(reference);
     float e0;
@@ -355,11 +344,7 @@ int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *ref
         __asm__ __volatile__("sqc2 vf31, 0x0(%0)\n" : : "r"(&dv));
         getST(&fs, &ft, pe1, pe2, &dv);
     }
-    if (fs < -0.00002f)
-        return 0;
-    if (ft < -0.00002f)
-        return 0;
-    if (fs + ft - 1.0f > 0.00002f)
+    if (fs < -0.00002f || ft < -0.00002f || fs + ft - 1.0f > 0.00002f)
         return 0;
     out->s = fs;
     out->pos.q = hit.q;
@@ -371,7 +356,9 @@ int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *ref
         LayoutClass *layout = GetLayoutClass(reference->object);
 
         out->kind = 2;
-        xform(&out->normal, (Vec4 *)((char *)*(void **)((char *)layout + 0x164) + (((unsigned char *)reference)[7] & 0x7F) * 0x40), pos);
+        xform(&out->normal,
+              (Vec4 *)((char *)*(void **)((char *)layout + 0x164) + (((unsigned char *)reference)[7] & 0x7F) * 0x40),
+              pos);
         mul3(&out->normal, &out->normal, (Vec4 *)((char *)layout + 0xA0));
     } else {
         out->kind = 3;
@@ -380,4 +367,3 @@ int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *ref
     nrm->f[3] -= radius;
     return 1;
 }
-#endif
