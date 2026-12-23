@@ -36,7 +36,7 @@ they're left out, and so are the Loader's SDK routines
 (`config/loader_functions.csv`). Refreshed periodically on main, so it
 can lag behind the latest merges.
 
-SDK routines identified by signature and left out of the totals: KERNEL 39, MANAGER 4, GAMECORE 1. Handwritten asm, classified and left out too: Loader 1, MANAGER 1.
+SDK routines identified by signature and left out of the totals: KERNEL 39, MANAGER 4, GAMECORE 1. Handwritten asm, classified and left out too: Loader 1, MANAGER 2.
 
 Overall, a playable build needs all three bars full.
 
