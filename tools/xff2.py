@@ -51,6 +51,7 @@ class Section:
     size: int
     align: int
     data: bytes | None = None  # None when the XFF doesn't store the contents
+    offset: int = field(default=0, compare=False)  # in the XFF read, 0 if not stored
 
 
 @dataclass
@@ -124,7 +125,7 @@ def parse(data: bytes) -> Module:
             "<8I", data, shdrs_off + SHDR_SIZE * i
         )
         contents = bytes(data[offset : offset + size]) if offset else None
-        sections.append(Section(name_offsets[i], sh_type, size, align, contents))
+        sections.append(Section(name_offsets[i], sh_type, size, align, contents, offset))
 
     module = Module(
         sections=sections,
