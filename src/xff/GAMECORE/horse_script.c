@@ -1,4 +1,5 @@
 /* The script conditions and functions of the player's horse. */
+#include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -24,7 +25,7 @@ typedef struct {
 extern GcGlobalVar gcGlobalVar;
 extern int DldSysUndefSymbol;
 
-extern char *GetSCRCharaAIWorkPtr(void *);
+extern HorseWork *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
 extern void *SCRGetFirstObj(void *);
 extern ObjCharacter *GetCharacterClass(void *);
@@ -49,7 +50,7 @@ int SCRConditionOverHorseLife(void *actor, float life)
 {
     int r = 1;
 
-    if (!(life <= *(float *)(GetSCRCharaAIWorkPtr(actor) + 0x4220)))
+    if (!(life <= GetSCRCharaAIWorkPtr(actor)->life))
         r = 0;
     return r;
 }
@@ -61,24 +62,24 @@ int SCRConditionPlayerNippingHorseAndWall(void *actor)
 
 void SCRFuncHorseEscapeCounterInit(void *actor, float time)
 {
-    *(float *)(GetSCRCharaAIWorkPtr(actor) + 0x422C) = time;
+    GetSCRCharaAIWorkPtr(actor)->escapeTime = time;
 }
 
 void SCRFuncHorseEscapeCounterMain(void *actor)
 {
-    char *ai = GetSCRCharaAIWorkPtr(actor);
-    float t = *(float *)(ai + 0x422C);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(actor);
+    float t = ai->escapeTime;
 
     if (t > 0.0f)
-        *(float *)(ai + 0x422C) = t - gcGlobalVar.dt;
+        ai->escapeTime = t - gcGlobalVar.dt;
 }
 
 int SCRConditionHorseEscapeCounterChack(void *actor)
 {
-    char *ai = GetSCRCharaAIWorkPtr(actor);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
 
-    if (!(0.0f < *(float *)(ai + 0x422C)))
+    if (!(0.0f < ai->escapeTime))
         r = 0;
     return r;
 }
@@ -102,7 +103,7 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 /* Keeps the horse's yaw angle as seen in the player's frame, or -1 without a player. */
 void SRCFuncHorseAngleFromPlayerToHorse(void *obj)
 {
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(obj);
     void *pl = SCRGetFirstObj(gcGlobalVar.player);
     float m[4][4] __attribute__((aligned(16)));
     VecQ d;
@@ -114,9 +115,9 @@ void SRCFuncHorseAngleFromPlayerToHorse(void *obj)
         vu0_apply(d.f, m[0], GetLayoutClass(obj)->worldPos);
         d.f[1] = 0;
         vu0_normalize3(d.f, d.f);
-        *(float *)(ai + 0x4234) = iosGetATan2fExact(d.f[0], d.f[2]);
+        ai->angleFromPlayer = iosGetATan2fExact(d.f[0], d.f[2]);
     } else {
-        *(float *)(ai + 0x4234) = -1.0f;
+        ai->angleFromPlayer = -1.0f;
     }
 }
 
@@ -126,7 +127,7 @@ int SRCConditionHorseAngleFromPlayerToHorse(void *actor, float lower, float uppe
     int result;
     int selected;
 
-    angle = *(float *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x4234);
+    angle = GetSCRCharaAIWorkPtr(actor)->angleFromPlayer;
     result = 0;
     selected = 0;
     if (angle != -1.0f) {
@@ -152,7 +153,7 @@ void SRCFuncHorseRayHitColAttr(void *obj, float fwd, float side)
     char buf[0x50];
     Vec4 q;
     Vec4 right;
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(obj);
     ObjCharacter *ch = GetCharacterClass(obj);
     ObjLayout *l = GetLayoutClass(obj);
 
@@ -169,28 +170,28 @@ void SRCFuncHorseRayHitColAttr(void *obj, float fwd, float side)
     vu0_scale3(&tmp, &front, fwd);
     vu0_add3(&end, &base, &tmp);
     if (ClipCollisionDirect(buf, &base, &end, (char *)&gcGlobalVar + 0x234) == 1) {
-        *(long *)(ai + 0x4238) = GetGeometryPointerCharColAttr(buf);
+        ai->hitAttr = GetGeometryPointerCharColAttr(buf);
     } else {
-        *(long *)(ai + 0x4238) = 0;
+        ai->hitAttr = 0;
     }
 }
 
 int SRCConditionHorseHitColAttrChack(void *actor, int a, int b, int c, long mask, long value)
 {
-    return value == (*(long *)(GetSCRCharaAIWorkPtr(actor) + 0x4238) & mask);
+    return value == (GetSCRCharaAIWorkPtr(actor)->hitAttr & mask);
 }
 
 int SRCConditionHorseHitColChack(void *actor)
 {
-    return *(long *)(GetSCRCharaAIWorkPtr(actor) + 0x4238) != 0;
+    return GetSCRCharaAIWorkPtr(actor)->hitAttr != 0;
 }
 
 void setHorseForceScriptKey(void *actor, int *key)
 {
-    char *ai = GetSCRCharaAIWorkPtr(actor);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(actor);
 
     if (key != 0)
-        *(long *)(ai + 0x4208) |= 1L << key[1];
+        ai->forcedKeys |= 1L << key[1];
 }
 
 static inline char *dldResolve(unsigned int *h)
@@ -206,16 +207,16 @@ static inline char *dldResolve(unsigned int *h)
 
 void SCRFuncFromHorceToPlayerSendKey(void *obj, int a1, int a2, int a3, int a4, int a5, int a6, int a7, unsigned int *h)
 {
-    char *work = GetSCRCharaAIWorkPtr(obj);
+    HorseWork *work = GetSCRCharaAIWorkPtr(obj);
     void *player = SCRGetFirstObj(gcGlobalVar.player);
     char *key = dldResolve(h);
 
-    if (0.0f < *(float *)(work + 0x4240)) {
-        *(float *)(work + 0x4240) -= gcGlobalVar.dt;
-        if (*(float *)(work + 0x4240) < 0.0f)
-            *(float *)(work + 0x4240) = 0.0f;
+    if (0.0f < work->stillTime) {
+        work->stillTime -= gcGlobalVar.dt;
+        if (work->stillTime < 0.0f)
+            work->stillTime = 0.0f;
     }
-    if (*(float *)(work + 0x4240) <= 0.0f && key != 0)
+    if (work->stillTime <= 0.0f && key != 0)
         CharaCtrlSetOutsideScriptCtrlStatus(player, *(int *)(key + 4));
 }
 
@@ -274,13 +275,13 @@ void SCRFuncHorseBossDetectStop(void *obj)
 
 void SCRFuncConditionStillnessTimerSet(void *a, float time, int b, int c, int d, int e, int f, int cond, int func)
 {
-    char *ai = GetSCRCharaAIWorkPtr(a);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(a);
 
     if (execCondition(a, cond)) {
         execSCRBaseFunc(a, func);
         return;
     }
-    *(float *)(ai + 0x4240) = time;
+    ai->stillTime = time;
 }
 
 int SCRConditionHorseForceStandby(void)

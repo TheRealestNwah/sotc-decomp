@@ -1,9 +1,10 @@
+#include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "gamecore/horse_main.h"
 
 /* The ridden horse's script: setup, per-frame control, wall avoidance and boss fight movement. */
 
-static void func_00056C60(char *w);
+static void func_00056C60(HorseWork *w);
 static void func_00058000(int obj, char *d);
 static int func_0005A028(char *a, int *b, char *c, char *d, float f);
 static int func_0005A320(int obj, float *in, char *d, float ang);
@@ -18,7 +19,7 @@ static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int 
                          float f1, float f2, float f3, float f4, Owner *owner, int s7, int fp);
 static void func_0005BD98(void *obj, float *dist, float *angle, float *target, float *dir);
 int nico_hydeHorseByNearClip(void *a, int b);
-static void func_0005BFF0(char *w);
+static void func_0005BFF0(HorseWork *w);
 static int T_0005C0C0(char *a, int *b);
 
 /* func_0005BB30 passes func_0005ABD8 its pointers first and floats last, which sets up the arguments in the
@@ -45,7 +46,7 @@ void home_sound(void)
    collision teleport and the user path (passage work) bookkeeping. */
 #define ANIMSPD(o) (*GetAnimationClass(o) != 0 ? *(float *)(*GetAnimationClass(o) + 0xB4) : 0.0f)
 
-static void func_00056C60(char *w)
+static void func_00056C60(HorseWork *w)
 {
     struct {
         char hit[0x50];
@@ -59,69 +60,69 @@ static void func_00056C60(char *w)
 
     CharaCtrlResetAllScriptCtrlStatus(obj);
     if (ANIMSPD(obj) > 0.0f) {
-        v = *(float *)(w + 0x4220) = *(float *)(w + 0x4220) + *(float *)((char *)&gcGlobalVar + 0x190) * ANIMSPD(obj);
+        v = w->life = w->life + *(float *)((char *)&gcGlobalVar + 0x190) * ANIMSPD(obj);
         if (!(v <= 100.0f))
             v = 100.0f;
-        *(float *)(w + 0x4220) = v;
+        w->life = v;
     } else if (ANIMSPD(obj) < 0.0f && *(signed char *)(GetCharacterClass(obj) + 0x360) != 0) {
-        v = *(float *)(w + 0x4220) = *(float *)(w + 0x4220) + ANIMSPD(obj);
+        v = w->life = w->life + ANIMSPD(obj);
         if (!(0.0f <= v))
             v = 0.0f;
-        *(float *)(w + 0x4220) = v;
+        w->life = v;
     }
     if (on == 0) {
-        setExecRayChkPathWork(w + 0x10, 0);
+        setExecRayChkPathWork(w->scriptData, 0);
     } else {
-        if (*(int *)(w + 0x41C0) == 0 && *(signed char *)(GetCharacterClass(obj) + 0x35C) != 0) {
+        if (w->lastStepValid == 0 && *(signed char *)(GetCharacterClass(obj) + 0x35C) != 0) {
             L.e.q = L.s.q = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
             L.e.f[1] += 10.0f;
             L.s.f[1] -= 10.0f;
             if (ClipCollisionDirect(L.hit, &L.s, &L.e, (char *)&gcGlobalVar + 0x2B4) != 0)
                 SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit + 0x40);
         }
-        setExecRayChkPathWork(w + 0x10, 1);
+        setExecRayChkPathWork(w->scriptData, 1);
     }
     found = 0;
-    if (*(int *)(w + 0x4204) == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
+    if (w->advertise == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
             StageLayout_COMPULSION_DEATH_COLI != 0 &&
         *(int *)(StageLayout_COMPULSION_DEATH_COLI + 0x48) == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
         int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
-        if ((*(float *)(w + 0x4228) += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
+        if ((w->deathAreaTime += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
             ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&
-            getNearPointPosUserPathWork(w + 0x10, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
+            getNearPointPosUserPathWork(w->scriptData, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
             found = 1;
             DebugSetObjectGeometry(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit);
         }
     } else {
-        *(float *)(w + 0x4228) = 0;
+        w->deathAreaTime = 0;
     }
-    if (on == 0 && found != 0 && *(int *)(w + 0x3B0) == 0 && *(int *)(w + 0x390) != 0) {
-        if (*(int *)(getPassageWork(w + 0x10, 0) + 0x10) != 0 &&
-            getPointDataByAreaIdx(w + 0x10, *(short *)(getPassageWork(w + 0x10, 0) + 0x14),
-                    *(int *)(getPassageWork(w + 0x10, 0) + 0x1C)) == 0) {
-            deletePassageWork(w + 0x10, 0);
-            if (*(int *)(w + 0x390) != 0) {
+    if (on == 0 && found != 0 && *(int *)((char *)w + 0x3B0) == 0 && *(int *)((char *)w + 0x390) != 0) {
+        if (*(int *)(getPassageWork(w->scriptData, 0) + 0x10) != 0 &&
+            getPointDataByAreaIdx(w->scriptData, *(short *)(getPassageWork(w->scriptData, 0) + 0x14),
+                    *(int *)(getPassageWork(w->scriptData, 0) + 0x1C)) == 0) {
+            deletePassageWork(w->scriptData, 0);
+            if (*(int *)((char *)w + 0x390) != 0) {
                 do {
-                    pw = getPassageWork(w + 0x10, 0);
+                    pw = getPassageWork(w->scriptData, 0);
                     if (*(int *)(pw + 0x10) == 0)
                         break;
-                    if (getPointDataByAreaIdx(w + 0x10, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
+                    if (getPointDataByAreaIdx(w->scriptData, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
                         SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C),
-                                            getPointDataByAreaIdx(w + 0x10, *(short *)(pw + 0x14),
+                                            getPointDataByAreaIdx(w->scriptData, *(short *)(pw + 0x14),
                                                     *(int *)(pw + 0x1C)));
                         break;
                     }
-                    deletePassageWork(w + 0x10, 0);
-                } while (*(int *)(w + 0x390) != 0);
+                    deletePassageWork(w->scriptData, 0);
+                } while (*(int *)((char *)w + 0x390) != 0);
             }
         }
-        if (*(int *)(w + 0x390) != 0 && *(int *)(getPassageWork(w + 0x10, 0) + 0x10) == 0 &&
-            getPathDataAddr(w + 0x10, GetStageAreaNumberByPos(getPassageWork(w + 0x10, 0))) == 0)
-            setFreezeHorseCtrlWork(w + 0x3D20, 1);
+        if (*(int *)((char *)w + 0x390) != 0 && *(int *)(getPassageWork(w->scriptData, 0) + 0x10) == 0 &&
+            getPathDataAddr(w->scriptData, GetStageAreaNumberByPos(getPassageWork(w->scriptData, 0))) == 0)
+            setFreezeHorseCtrlWork((char *)w + 0x3D20, 1);
     }
     updateScriptDataSystem(obj);
-    *(int *)(w + 0x41C0) = on;
-    setFreezeHorseCtrlWork(w + 0x3D20, 0);
+    w->lastStepValid = on;
+    setFreezeHorseCtrlWork((char *)w + 0x3D20, 0);
 }
 
 /* Allocates and initialises the ridden horse's script work, then hands over to func_0005BFF0. */
@@ -130,7 +131,7 @@ void nico_horseRStart(void)
     int th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x4283);
     char *c;
-    char *w;
+    HorseWork *w;
     char *cc;
     int i;
 
@@ -138,10 +139,10 @@ void nico_horseRStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x4250, 0x10);
+    w = _SCRMallocAlign(part, sizeof(HorseWork), 0x10);
     *(char **)(c + 0x1200) = w;
-    *(int *)(w + 0x41C4) = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
-    *(int *)(w + 0x4248) = 0;
+    *(int *)&w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    w->bridle = 0;
     cc = GetCharacterClass(th);
     if (*(void **)(cc + 0xE40) != 0) {
         SetCollisionEdgeLinkDBFinderCollectStatus(*(void **)(cc + 0xE40), 0, 0, YUnitVector,
@@ -149,32 +150,32 @@ void nico_horseRStart(void)
         cc[0xAA0] = 1;
         cc[0xB10] = 1;
     }
-    *(int *)(w + 0x4204) = 0;
+    w->advertise = 0;
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    setSearchPointMax(w + 0x10, 0xF);
+    setSearchPointMax(w->scriptData, 0xF);
     *(void (**)(void))(GetCharacterClass(th) + 0xCC0) = (void (*)(void))nico_hydeHorseByNearClip;
     D_0017ABC8 = 0;
-    *(int *)(w + 0x41C0) = 1;
-    *(float *)(w + 0x4234) = -1.0f;
-    *(float *)(w + 0x4224) = RO_0017D49C;
-    *(float *)(w + 0x422C) = 500.0f;
-    *(float *)(w + 0x4220) = 100.0f;
-    *(float *)(w + 0x4240) = 100.0f;
-    *(int *)(w + 0x41F4) = 0;
-    *(int *)(w + 0x41F8) = 0;
-    *(int *)(w + 0x41FC) = 0;
-    *(int *)(w + 0x4200) = 0;
-    *(long long *)(w + 0x4238) = 0;
-    *(int *)(w + 0x4244) = 0;
-    *(int *)(w + 0x41E0) = 0;
-    *(int *)(w + 0x41E4) = 0;
-    *(int *)(w + 0x41E8) = 0;
-    *(int *)(w + 0x41EC) = 0;
+    w->lastStepValid = 1;
+    w->angleFromPlayer = -1.0f;
+    w->wallHeading = RO_0017D49C;
+    w->escapeTime = 500.0f;
+    w->life = 100.0f;
+    w->stillTime = 100.0f;
+    w->semiAutomatic = 0;
+    w->trotShiftUp = 0;
+    w->walkShiftUp = 0;
+    w->avoiding = 0;
+    w->hitAttr = 0;
+    w->standMotion = 0;
+    w->lastTurn = 0;
+    w->turn = 0;
+    w->turnTime = 0.0f;
+    w->yawInput = 0.0f;
     for (i = 0; i < 3; i++)
-        ((float *)(w + 0x4210))[i] = RO_0017D4A0;
-    *(int *)(w + 0x421C) = 0;
-    *(int *)(w + 0x4228) = 0;
-    *(long long *)(w + 0x4208) = 0;
+        w->accelTimes[i] = RO_0017D4A0;
+    w->repeatAccelTime = 0.0f;
+    w->deathAreaTime = 0.0f;
+    w->forcedKeys = 0;
     SetCharacterObjControlBypassFunc(th, (void (*)(void))func_00058000);
     scrRunM(1);
     isysJumpSubThread((void (*)(void))func_0005BFF0, w);
@@ -354,9 +355,7 @@ void nico_horseBodyExpression(int obj)
 
 /* Horse control: filters the script controls and the stick, looks for walls ahead (objects, animals and the edge
    list) and turns the horse away from them. */
-#define W(o) (*(int *)(w + (o)))
-#define WF(o) (*(float *)(w + (o)))
-#define PRM (*(float **)(w + 0x41C4))
+#define PRM (w->param)
 #define DT gcGlobalVar.dt
 #define MODE (*(int *)(cc + 0x750))
 #define CTRL (*(unsigned long *)(d + 0x1C0))
@@ -395,7 +394,7 @@ static void func_00058000(int obj, char *d)
     int res;
     int running;
     float *fp;
-    char *w;
+    HorseWork *w;
     int tick;
     int on;
     float turn;
@@ -430,28 +429,28 @@ static void func_00058000(int obj, char *d)
     }
     turn = fp[2];
     if (self == *(int *)(cc + 0x960)) {
-        WF(0x41C8) = 0.0f;
-        *(u_long128 *)(w + 0x41D0) = **(u_long128 **)(lay + 0x134);
+        w->runTime = 0.0f;
+        w->runStartPos = **(u_long128 **)(lay + 0x134);
     } else {
         int m = MODE;
 
         if ((ControlMode_HORSE_WALK == m || ControlMode_HORSE_RUN_N == m || ControlMode_HORSE_TURN_RUN_N == m ||
              ControlMode_HORSE_RUN == m || ControlMode_HORSE_TURN_RUN == m) &&
             *(char *)(cc + 0x530) != 0) {
-            WF(0x41C8) = WF(0x41C8) + DT;
+            w->runTime = w->runTime + DT;
         } else {
-            WF(0x41C8) = 0.0f;
-            *(u_long128 *)(w + 0x41D0) = **(u_long128 **)(GetLayoutClass(self) + 0x134);
+            w->runTime = 0.0f;
+            w->runStartPos = **(u_long128 **)(GetLayoutClass(self) + 0x134);
         }
     }
-    W(0x41E0) = W(0x41E4);
-    W(0x41E4) = 0;
+    w->lastTurn = w->turn;
+    w->turn = 0;
     if (ControlMode_HORSE_TURN_WALK != MODE && ControlMode_HORSE_TURN != MODE) {
-        W(0x41E0) = 0;
-        W(0x41E8) = 0;
+        w->lastTurn = 0;
+        w->turnTime = 0.0f;
     }
     {
-        float *t = (float *)(w + 0x4210);
+        float *t = w->accelTimes;
         float zero = 0.0f;
         float off = RO_0017D4A8;
         int i;
@@ -467,35 +466,35 @@ static void func_00058000(int obj, char *d)
     }
     if (*(int *)(fp + 13) != 0) {
         {
-            float *p = &WF(0x4218);
+            float *p = &w->accelTimes[2];
 
             p[0] = p[-1];
-            p = &WF(0x4214);
+            p = &w->accelTimes[1];
             p[0] = p[-1];
         }
-        W(0x4210) = 0;
+        *(int *)&w->accelTimes[0] = 0;
     }
-    if (WF(0x4218) != RO_0017D4A8 && WF(0x4218) <= PRM[41]) {
-        WF(0x421C) = PRM[43];
+    if (w->accelTimes[2] != RO_0017D4A8 && w->accelTimes[2] <= PRM[41]) {
+        w->repeatAccelTime = PRM[43];
         CTRL |= BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
     }
-    if (WF(0x421C) > 0.0f) {
+    if (w->repeatAccelTime > 0.0f) {
         tick = 1;
-        WF(0x421C) = WF(0x421C) - DT;
+        w->repeatAccelTime = w->repeatAccelTime - DT;
     } else {
-        WF(0x421C) = 0.0f;
+        w->repeatAccelTime = 0.0f;
     }
     if (self != *(int *)(cc + 0x960) && func_0005B0E8() != 0) {
-        WF(0x41F0) = WF(0x41F0) + DT;
-        if (PRM[5] < WF(0x41F0) && ControlMode_HORSE_DEFAULT != MODE) {
+        w->slowDownTime = w->slowDownTime + DT;
+        if (PRM[5] < w->slowDownTime && ControlMode_HORSE_DEFAULT != MODE) {
             CTRL |= BIT(ScriptCtrlDef_SCRSlowDown);
         }
     } else {
-        WF(0x41F0) = 0.0f;
+        w->slowDownTime = 0.0f;
     }
     {
         unsigned long mask;
-        unsigned long f = *(unsigned long *)(w + 0x4208);
+        unsigned long f = *(unsigned long *)&w->forcedKeys;
 
         if (f != 0) {
             keep = 1;
@@ -511,7 +510,7 @@ static void func_00058000(int obj, char *d)
                    BIT(ScriptCtrlDef_SCRHorseKicked) |
                    BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
             CTRL |= f;
-            *(unsigned long *)(w + 0x4208) = 0;
+            w->forcedKeys = 0;
             if ((CTRL & ~mask) == 0) {
                 keep = 0;
             }
@@ -531,10 +530,10 @@ static void func_00058000(int obj, char *d)
                 else if (s < -0.3)
                     a = s - -0.3;
                 a = a * k;
-                if (WF(0x41EC) > 0.3)
-                    b = WF(0x41EC) - 0.3;
-                else if (WF(0x41EC) < -0.3)
-                    b = WF(0x41EC) - -0.3;
+                if (w->yawInput > 0.3)
+                    b = w->yawInput - 0.3;
+                else if (w->yawInput < -0.3)
+                    b = w->yawInput - -0.3;
                 a = getValueInterp(b * k, a, PRM[4], DT) / k;
                 if (a > 0.0f)
                     a = a + 0.3;
@@ -542,7 +541,7 @@ static void func_00058000(int obj, char *d)
                     a = a + -0.3;
                 turn = a;
             } else {
-                turn = getValueInterp(WF(0x41EC), 0.0f, PRM[4], DT);
+                turn = getValueInterp(w->yawInput, 0.0f, PRM[4], DT);
             }
             turn = maxf(turn, -1.0f);
             turn = minf(turn, 1.0f);
@@ -596,28 +595,28 @@ static void func_00058000(int obj, char *d)
             }
             if (ControlMode_HORSE_WALK == MODE || ControlMode_HORSE_TURN_WALK == MODE) {
                 if (sel != 0 && dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseShiftUp) {
-                    W(0x41FC) = 1;
-                } else if (W(0x41FC) != 0) {
+                    w->walkShiftUp = 1;
+                } else if (w->walkShiftUp != 0) {
                     CTRL |= BIT(ScriptCtrlDef_SCRHorseShiftUp);
                 }
             } else {
-                W(0x41FC) = 0;
+                w->walkShiftUp = 0;
             }
             if (ControlMode_HORSE_RUN_N == MODE || ControlMode_HORSE_TURN_RUN_N == MODE) {
                 if (sel != 0 && dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseShiftUp) {
-                    W(0x41F8) = 1;
-                } else if (W(0x41F8) != 0) {
+                    w->trotShiftUp = 1;
+                } else if (w->trotShiftUp != 0) {
                     CTRL |= BIT(ScriptCtrlDef_SCRHorseShiftUp);
                 }
             } else {
-                W(0x41F8) = 0;
+                w->trotShiftUp = 0;
             }
             pass = 0;
-            if (W(0x4204) != 0) {
-                char *pw = getPassageWork(w + 0x10, 0);
+            if (w->advertise != 0) {
+                char *pw = getPassageWork(w->scriptData, 0);
 
                 if (pw != 0) {
-                    char *ln = getLineDataByAreaIdx(w + 0x10, *(short *)(pw + 0x16), *(int *)(pw + 0x1C));
+                    char *ln = getLineDataByAreaIdx(w->scriptData, *(short *)(pw + 0x16), *(int *)(pw + 0x1C));
 
                     if (ln != 0) {
                         if (*(short *)(ln + 0x10) == 1 || *(short *)(ln + 0x12) == 1) {
@@ -635,7 +634,7 @@ static void func_00058000(int obj, char *d)
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
                         func_0005A028(ccw, (int *)fp, sel, d, PRM[32]);
                         *(int *)(fp + 13) = 0;
-                        W(0x41FC) = 0;
+                        w->walkShiftUp = 0;
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseKicked);
                     }
@@ -649,7 +648,7 @@ static void func_00058000(int obj, char *d)
                         if (ControlMode_HORSE_RUN_N == MODE || ControlMode_HORSE_TURN_RUN_N == MODE ||
                             ControlMode_HORSE_RUN == MODE || ControlMode_HORSE_TURN_RUN == MODE) {
                             *(int *)(fp + 13) = 0;
-                            W(0x41F8) = 0;
+                            w->trotShiftUp = 0;
                             CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                             CTRL &= ~BIT(ScriptCtrlDef_SCRHorseKicked);
                             CTRL &= ~BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
@@ -669,10 +668,10 @@ static void func_00058000(int obj, char *d)
                 }
             }
             {
-                if (keep != 0 || (self == *(int *)(cc + 0x960) && W(0x41F4) == 0)) {
+                if (keep != 0 || (self == *(int *)(cc + 0x960) && w->semiAutomatic == 0)) {
                     fp[2] = turn;
-                    WF(0x41EC) = turn;
-                    W(0x4200) = 0;
+                    w->yawInput = turn;
+                    w->avoiding = 0;
                     return;
                 }
                 hitA = 0;
@@ -891,12 +890,12 @@ static void func_00058000(int obj, char *d)
                     }
                 }
                 if (res == 0) {
-                    register float yaw asm("$f3") = WF(0x4224);
+                    register float yaw asm("$f3") = w->wallHeading;
 
                     if (yaw != RO_0017D4AC) {
                         if (PRM[0] <= fabsf(cur = fp[2]) ||
                             (CTRL & (BIT(ScriptCtrlDef_SCRGoR) | BIT(ScriptCtrlDef_SCRGoL))) != 0) {
-                            WF(0x4224) = RO_0017D4AC;
+                            w->wallHeading = RO_0017D4AC;
                             yaw = RO_0017D4AC;
                         }
                         if (yaw != RO_0017D4AC) {
@@ -905,7 +904,7 @@ static void func_00058000(int obj, char *d)
                             quatDir(target, cc + 0x470);
                             target[1] = 0.0f;
                             vu0_normalize3(target, target);
-                            da = adjustAnglePI(WF(0x4224) - iosGetATan2fExact(target[0], target[2]));
+                            da = adjustAnglePI(w->wallHeading - iosGetATan2fExact(target[0], target[2]));
                             if (((int (*)(int, float, float *, char *))func_0005A320)(self, da, fp, d) == 0) {
                                 if (ControlMode_HORSE_TURN_WALK == MODE) {
                                     res = 3;
@@ -920,10 +919,10 @@ static void func_00058000(int obj, char *d)
                 if (res != 0) {
                     goto done;
                 }
-                on = W(0x4200);
+                on = w->avoiding;
                 if (on != 0) {
-                    if (fabsf(WF(0x41EC)) < 0.3 || PRM[0] < fabsf(cur = fp[2])) {
-                        W(0x4200) = 0;
+                    if (fabsf(w->yawInput) < 0.3 || PRM[0] < fabsf(cur = fp[2])) {
+                        w->avoiding = 0;
                         on = 0;
                         cur = fp[2];
                     }
@@ -934,13 +933,13 @@ static void func_00058000(int obj, char *d)
                 }
                 goto end;
             done:
-                W(0x4200) = 1;
+                w->avoiding = 1;
             }
         }
     }
     cur = fp[2];
 end:
-    WF(0x41EC) = cur;
+    w->yawInput = cur;
 }
 
 /* Horse slow-down script condition: below the speed threshold, cancels any accelerate/dash/shift-up request
@@ -979,13 +978,13 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
 /* Horse turn input: picks a GoR/GoL script control bit from the turn angle, with a hold timer (0x41E8) before
    reversing direction. The work fields go through an int/float union so the 0x41E4 store keeps its place before
    the gcGlobalVar float load. */
-#define WU(o) (((LI *)(w + (o)))->i)
-#define WFU(o) (((LI *)(w + (o)))->f)
+#define WU(m) (((LI *)&w->m)->i)
+#define WFU(m) (((LI *)&w->m)->f)
 #define CTRLU (((LI *)(d + 0x1C0))->l)
 
 static int func_0005A320(int obj, float *in, char *d, float ang)
 {
-    char *w;
+    HorseWork *w;
     ObjCharacter *cc;
     char *p;
     float r;
@@ -1003,33 +1002,33 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
             r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(g + 0x190),
                                  cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
             if (r != 0.0f) {
-                WU(0x41E4) = 0;
+                WU(turn) = 0;
                 if (thr < ang) {
-                    if (fabsf(in[2]) <= **(float **)(w + 0x41C4) && in[2] <= r) {
-                        if (WU(0x41E0) == 2 && WFU(0x41E8) < 2.0f) {
-                            WU(0x41E4) = WU(0x41E0);
-                            WFU(0x41E8) = WFU(0x41E8) + *(float *)(g + 0x180);
+                    if (fabsf(in[2]) <= *w->param && in[2] <= r) {
+                        if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
+                            WU(turn) = WU(lastTurn);
+                            WFU(turnTime) = WFU(turnTime) + *(float *)(g + 0x180);
                         } else {
-                            WFU(0x41E8) = 0.0f;
-                            WU(0x41E4) = 1;
+                            WFU(turnTime) = 0.0f;
+                            WU(turn) = 1;
                         }
                     }
                 } else if (ang < -thr) {
-                    if (fabsf(in[2]) <= **(float **)(w + 0x41C4) && -r <= in[2]) {
-                        if (WU(0x41E0) == 1 && WFU(0x41E8) < 2.0f) {
-                            WU(0x41E4) = WU(0x41E0);
-                            WFU(0x41E8) = WFU(0x41E8) + *(float *)(g + 0x180);
+                    if (fabsf(in[2]) <= *w->param && -r <= in[2]) {
+                        if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
+                            WU(turn) = WU(lastTurn);
+                            WFU(turnTime) = WFU(turnTime) + *(float *)(g + 0x180);
                         } else {
-                            WFU(0x41E8) = 0.0f;
-                            WU(0x41E4) = 2;
+                            WFU(turnTime) = 0.0f;
+                            WU(turn) = 2;
                         }
                     }
                 }
-                if (WU(0x41E4) == 1) {
+                if (WU(turn) == 1) {
                     CTRLU |= BIT(ScriptCtrlDef_SCRGoR);
                     CTRLU &= ~BIT(ScriptCtrlDef_SCRGoL);
                     in[2] = r;
-                } else if (WU(0x41E4) == 2) {
+                } else if (WU(turn) == 2) {
                     CTRLU |= BIT(ScriptCtrlDef_SCRGoL);
                     CTRLU &= ~BIT(ScriptCtrlDef_SCRGoR);
                     in[2] = -r;
@@ -1037,36 +1036,36 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                 return 1;
             }
         } else if (ControlMode_HORSE_TURN_WALK == cc->controlMode) {
-            WU(0x41E4) = 0;
+            WU(turn) = 0;
             thr2 = 0.052359876f;
             if (thr2 < ang) {
-                if (fabsf(in[2]) <= **(float **)(w + 0x41C4)) {
-                    if (WU(0x41E0) == 2 && WFU(0x41E8) < 2.0f) {
-                        WU(0x41E4) = WU(0x41E0);
-                        WFU(0x41E8) = WFU(0x41E8) + *(float *)((char *)&gcGlobalVar + 0x180);
+                if (fabsf(in[2]) <= *w->param) {
+                    if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
+                        WU(turn) = WU(lastTurn);
+                        WFU(turnTime) = WFU(turnTime) + *(float *)((char *)&gcGlobalVar + 0x180);
                     } else {
-                        WFU(0x41E8) = 0.0f;
-                        WU(0x41E4) = 1;
+                        WFU(turnTime) = 0.0f;
+                        WU(turn) = 1;
                     }
                 }
             } else if (ang < -thr2) {
-                if (fabsf(in[2]) <= **(float **)(w + 0x41C4)) {
-                    if (WU(0x41E0) == 1 && WFU(0x41E8) < 2.0f) {
-                        WU(0x41E4) = WU(0x41E0);
-                        WFU(0x41E8) = WFU(0x41E8) + *(float *)((char *)&gcGlobalVar + 0x180);
+                if (fabsf(in[2]) <= *w->param) {
+                    if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
+                        WU(turn) = WU(lastTurn);
+                        WFU(turnTime) = WFU(turnTime) + *(float *)((char *)&gcGlobalVar + 0x180);
                     } else {
-                        WFU(0x41E8) = 0.0f;
-                        WU(0x41E4) = 2;
+                        WFU(turnTime) = 0.0f;
+                        WU(turn) = 2;
                     }
                 }
             }
-            if (WU(0x41E4) == 1) {
+            if (WU(turn) == 1) {
                 CTRLU |= BIT(ScriptCtrlDef_SCRGoR);
                 CTRLU &= ~BIT(ScriptCtrlDef_SCRGoL);
                 in[2] = 1.0f;
                 return 1;
             }
-            if (WU(0x41E4) == 2) {
+            if (WU(turn) == 2) {
                 CTRLU |= BIT(ScriptCtrlDef_SCRGoL);
                 CTRLU &= ~BIT(ScriptCtrlDef_SCRGoR);
                 in[2] = -1.0f;
@@ -1074,7 +1073,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
             }
         }
     }
-    WFU(0x4224) = RO_0017D4E8;
+    WFU(wallHeading) = RO_0017D4E8;
     return 0;
 }
 
@@ -1084,7 +1083,7 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
         unsigned int *scr,
                   float thr, float *outDist, float *outAng)
 {
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(obj);
     ObjCharacter *cc = GetCharacterClass(obj);
     ObjLayout *lc = GetLayoutClass(obj);
     struct {
@@ -1121,42 +1120,42 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
     *outAng = ang;
     if (!(dist < thr))
         goto ret0;
-    *(int *)(ai + 0x41E4) = 0;
+    ai->turn = 0;
     if (scr != 0 && dldResolve(scr + 1) == (char *)ScriptCtrlDef_SCRHorseDash)
         goto stm;
     r = p60[2];
-    if (__builtin_fabsf(r) <= **(float **)(ai + 0x41C4)) {
+    if (__builtin_fabsf(r) <= *ai->param) {
     stm:
-        st = *(int *)(ai + 0x41E0);
+        st = ai->lastTurn;
         if (0 <= ang) {
-            if (st == 2 && *(float *)(ai + 0x41E8) < 2.0f) {
-                *(int *)(ai + 0x41E4) = 2;
+            if (st == 2 && ai->turnTime < 2.0f) {
+                ai->turn = 2;
                 goto add;
             } else {
-                *(float *)(ai + 0x41E8) = 0;
-                *(int *)(ai + 0x41E4) = 1;
+                ai->turnTime = 0;
+                ai->turn = 1;
             }
         } else {
-            if (st == 1 && *(float *)(ai + 0x41E8) < 2.0f) {
-                *(int *)(ai + 0x41E4) = 1;
+            if (st == 1 && ai->turnTime < 2.0f) {
+                ai->turn = 1;
             add:
-                *(float *)(ai + 0x41E8) += *(float *)((char *)&gcGlobalVar + 0x180);
+                ai->turnTime += *(float *)((char *)&gcGlobalVar + 0x180);
             } else {
-                *(float *)(ai + 0x41E8) = 0;
-                *(int *)(ai + 0x41E4) = 2;
+                ai->turnTime = 0;
+                ai->turn = 2;
             }
         }
         p60[2] = 0;
     } else {
         if (0 < r) {
-            *(float *)(ai + 0x41E8) = 0;
-            *(int *)(ai + 0x41E4) = 1;
+            ai->turnTime = 0;
+            ai->turn = 1;
         } else {
-            *(float *)(ai + 0x41E8) = 0;
-            *(int *)(ai + 0x41E4) = 2;
+            ai->turnTime = 0;
+            ai->turn = 2;
         }
     }
-    if (*(int *)(ai + 0x41E4) == 1) {
+    if (ai->turn == 1) {
         *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRStopR->status;
         *(unsigned long *)(ctrl + 0x1C0) &= ~(1L << ScriptCtrlDef_SCRStopL->status);
     } else {
@@ -1169,7 +1168,7 @@ ret0:
 }
 
 /* Handles a wall at distance *outDist and angle *outAng: sets the wall stop or touch control bits, and when it
-   reacts, records the new heading (0x4224) and turns towards it. */
+   reacts, records the new heading (wallHeading) and turns towards it. */
 #define CTRLBIT(d, def) ((int)(((d) >> (def)->status) & 1))
 #define DEG 0.017453293f
 static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip,
@@ -1178,7 +1177,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     Vec4 v;
     float dist;
     float ang;
-    char *ai = GetSCRCharaAIWorkPtr((int)obj);
+    HorseWork *ai = GetSCRCharaAIWorkPtr((int)obj);
     ObjCharacter *cc = GetCharacterClass((int)obj);
     float r;
     float a;
@@ -1193,7 +1192,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
     hit = 0;
-    r = (*(float **)(ai + 0x41C4))[1];
+    r = ai->param[1];
     if (skip != 0)
         r = 0;
     func_0005BD98(obj, &dist, &ang, tgt, plane);
@@ -1204,7 +1203,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     *outDist = dist;
     *outAng = a;
     if (skip == 0) {
-        if (dist < f16 || 0.29999999f <= *(float *)(ai + 0x41C8)) {
+        if (dist < f16 || 0.29999999f <= ai->runTime) {
             unsigned long d;
             int right;
 
@@ -1215,7 +1214,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                 right = 0;
             else {
                 s = slot[2];
-                if (__builtin_fabsf(s) <= (*(float **)(ai + 0x41C4))[0]) {
+                if (__builtin_fabsf(s) <= ai->param[0]) {
                     if (0 < ang)
                         right = 1;
                     else
@@ -1249,7 +1248,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                     right = 1;
                 else if (!CTRLBIT(d, ScriptCtrlDef_SCRGoL)) {
                     s = slot[2];
-                    if (__builtin_fabsf(s) <= (*(float **)(ai + 0x41C4))[0]) {
+                    if (__builtin_fabsf(s) <= ai->param[0]) {
                         if (lo <= ang)
                             right = 1;
                     } else {
@@ -1272,7 +1271,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     if (dist <= f12 && hit == 0) {
         hit = 1;
         if (skip == 0 && dist <= f13) {
-            float u = (*(float **)(ai + 0x41C4))[0x98 / 4] * DEG;
+            float u = ai->param[0x98 / 4] * DEG;
 
             if (u < a) {
                 *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
@@ -1287,7 +1286,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
         quatDir(v, cc->motionQuat);
         v[1] = 0;
         vu0_normalize3(v, v);
-        *((float *) (ai + 0x4224)) = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
+        ai->wallHeading = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
         /* the angle goes second here, which sets up f12 before a1 */
         ((int (*)(void *, float, float *, char *))func_0005A320)(obj, a, slot, ctrl);
     }
@@ -1297,7 +1296,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
 
         if (f == 0) {
             __asm__("" : : "r"(f));
-            *((float *) (ai + 0x4224)) = RO_0017D4EC;
+            ai->wallHeading = RO_0017D4EC;
         }
     }
     return hit;
@@ -1368,13 +1367,13 @@ static int func_0005B0E8(void)
 
 /* Picks a random horse stand motion and sends it as a key. The selector's five stores are in natural order;
    sched1 moves p[4] first by itself. res is pinned to $4 for the third (written-out) copy of the loop. */
-#define SEND (*(long *)(w + 0x4208))
+#define SEND (w->forcedKeys)
 
 void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int u5, int x, float a, float b,
                                    float c, float e)
 {
     float p[5];
-    char *w = GetSCRCharaAIWorkPtr(obj);
+    HorseWork *w = GetSCRCharaAIWorkPtr(obj);
     ObjCharacter *cc;
     int *m;
     int st;
@@ -1385,31 +1384,31 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
     if (execCondition(obj, x)) {
     cc = GetCharacterClass(obj);
     m = (int *)(cc->anim);
-    if (W(0x4244) == 0) {
+    if (w->standMotion == 0) {
         if (PHMotionKind_HORSE_STAND1 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
                 SEND |= 1L << ScriptCtrlDef_SCRHorseStand1->status;
             goto end;
         }
-    } else if (W(0x4244) == 1) {
+    } else if (w->standMotion == 1) {
         if (PHMotionKind_HORSE_STAND2 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
                 SEND |= 1L << ScriptCtrlDef_SCRHorseStand2->status;
             goto end;
         }
-    } else if (W(0x4244) == 2) {
+    } else if (w->standMotion == 2) {
         if (PHMotionKind_HORSE_STAND3 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
                 SEND |= 1L << ScriptCtrlDef_SCRHorseStand3->status;
             goto end;
         }
-    } else if (W(0x4244) == 3) {
+    } else if (w->standMotion == 3) {
         if (PHMotionKind_HORSE_STAND4 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
                 SEND |= 1L << ScriptCtrlDef_SCRHorseStand4->status;
             goto end;
         }
-    } else if (W(0x4244) == 4) {
+    } else if (w->standMotion == 4) {
         if (PHMotionKind_HORSE_STAND5 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
                 SEND |= 1L << ScriptCtrlDef_SCRHorseStand5->status;
@@ -1419,9 +1418,9 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
     d = c - e;
     z = 0.0f;
     if (d < z) {
-        W(0x4244) = sel(p, a, b, c, e, e - c);
+        w->standMotion = sel(p, a, b, c, e, e - c);
     } else if (d > z) {
-        W(0x4244) = sel(p, a, b, c, e, d);
+        w->standMotion = sel(p, a, b, c, e, d);
     } else {
         r = iosGetRandom();
         acc = z;
@@ -1439,10 +1438,10 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
         }
         res = 0;
 found3:
-        W(0x4244) = res;
+        w->standMotion = res;
     }
     } else {
-        W(0x4244) = 0;
+        w->standMotion = 0;
     }
 end:;
 }
@@ -1569,14 +1568,14 @@ int getHorseStandByMode(void)
 
 /* Horse script main loop: updates every frame, waiting while the stage area under the horse is not loaded or the
    AI is stopped. */
-static void func_0005BFF0(char *w)
+static void func_0005BFF0(HorseWork *w)
 {
     int th = isysGetThisSubThread();
     for (;;) {
         func_00056C60(w);
         isysGetThisSubThread();
         scrRunM(1);
-        if (*(int *)(w + 0x4204) != 0 || opflowAdvertiseDemoStat == 2) {
+        if (w->advertise != 0 || opflowAdvertiseDemoStat == 2) {
             while (*(int *)(GetCharacterClass(th) + 0x1170) != 0
                    && StageManagerCheckAreaExist(*(int *)(GetLayoutClass(th) + 0x134)) == 0) {
                 scrRun();
@@ -1639,7 +1638,7 @@ void nico_blankHorseStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x4250, 0x10);
+    w = _SCRMallocAlign(part, sizeof(HorseWork), 0x10);
     *(char **)(c + 0x1200) = w;
     *(int *)(w + 0x4248) = 0;
     cc = GetCharacterClass(th);
@@ -1663,19 +1662,19 @@ int SCRConditionHorseRiddenOn(int arg0)
 /* Script call: initialises the horse's interest work. */
 void SCRFuncHorseInterestInit(void *actor)
 {
-    initInterestWork((int)actor, (char *)GetSCRCharaAIWorkPtr(actor) + 0x41B0);
+    initInterestWork((int)actor, GetSCRCharaAIWorkPtr(actor)->interest);
 }
 
 /* Script call: updates the horse's interest work. */
 int SCRFuncHorseInterestMain(void *actor, int a, int b, int c, int d, int e)
 {
-    return updateInterestWork(actor, GetSCRCharaAIWorkPtr(actor) + 0x41B0, e);
+    return updateInterestWork(actor, GetSCRCharaAIWorkPtr(actor)->interest, e);
 }
 
 /* Script condition: the horse's interest is running. */
 int SCRConditionHorseInterestExec(void *actor)
 {
-    return getInterestExec((int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x41B0));
+    return getInterestExec((int *)GetSCRCharaAIWorkPtr(actor)->interest);
 }
 
 /* Script condition: the player called the horse; clears the call. */
@@ -1693,18 +1692,18 @@ float getHorseInterpSpeed(void *actor)
 /* Turns semi-automatic control on or off; the wall stop is off while it is on. */
 void setHorseSemiAutomaticCtrl(void *actor, int on)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
-    *(int *)(w + 0x41F4) = on;
+    HorseWork *w = GetSCRCharaAIWorkPtr(actor);
+    w->semiAutomatic = on;
     if (on != 0)
-        setWallStopHorseCtrlWork(w + 0x3D20, 0);
+        setWallStopHorseCtrlWork((char *)w + 0x3D20, 0);
     else
-        setWallStopHorseCtrlWork(w + 0x3D20, 1);
+        setWallStopHorseCtrlWork((char *)w + 0x3D20, 1);
 }
 
 /* Script call: sets the bit of the given script key in the horse's forced keys. */
 void SCRFuncHorseForceScriptKey(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *ai = GetSCRCharaAIWorkPtr(a);
+    HorseWork *ai = GetSCRCharaAIWorkPtr(a);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
@@ -1712,13 +1711,13 @@ void SCRFuncHorseForceScriptKey(void *a, int b, int c, int d, int e, int f, int 
         ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
         : 0;
     if (p != 0)
-        *(long *)(ai + 0x4208) |= 1L << *(int *)(p + 4);
+        ai->forcedKeys |= 1L << *(int *)(p + 4);
 }
 
 /* Script call: sets the horse's advertise flag. */
 void SCRFuncHorseAdvertisFlag(void *actor, int flag)
 {
-    *(int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x4204) = flag;
+    GetSCRCharaAIWorkPtr(actor)->advertise = flag;
 }
 
 /* Script call: sets the horse stand-by flag. */
