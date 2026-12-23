@@ -29,9 +29,9 @@ extern void setAttainRadPathWork(void *, float);
 extern void _setStopCtrlModeBaseMoveWork(void *, void *);
 extern void _resetBaseMoveWork(void *, char *);
 
-static void func_0010AE08(char *w);
+static void func_0010AE08(HumanWork *w);
 static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w);
-static void func_0010B680(void *a, char *p);
+static void func_0010B680(void *a, HumanCtrl *p);
 static void func_0010B6B0(char *p);
 static void func_0010B6B8(HumanWork *w, int check);
 
@@ -85,7 +85,7 @@ static inline char *dldResolveRe(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-void updateHumanCtrlWork(int obj, char *st, char *path)
+void updateHumanCtrlWork(int obj, HumanCtrl *st, char *path)
 {
     HumanWork w;
     HumanWork *p = &w;
@@ -105,13 +105,13 @@ void updateHumanCtrlWork(int obj, char *st, char *path)
     p->st = st;
     func_0010AE08((char *)p);
     SCRCharaTurnDirectInput(obj, 0.0f);
-    _initMovePathWork(p, *(float *)(st + 0x34), p->mp);
+    _initMovePathWork(p, st->x034, p->mp);
     if (_compPassagePos(p)) {
-        *(u128 *)(st + 0x10) = *(u128 *)q->w0;
+        *(u128 *)((char *)st + 0x10) = *(u128 *)q->w0;
         func_0010B6B0(st);
     }
-    if (*(int *)(st + 4) == 0) {
-        *(u128 *)(st + 0x10) = *(u128 *)&fltMaxVector;
+    if (st->x004 == 0) {
+        *(u128 *)((char *)st + 0x10) = *(u128 *)&fltMaxVector;
         func_0010B6B0(st);
         return;
     }
@@ -135,7 +135,7 @@ void updateHumanCtrlWork(int obj, char *st, char *path)
         setLockPassageWork(path, 1);
     else
         setLockPassageWork(path, 0);
-    if (*(int *)(q->chr + 0x750) == *(int *)(st + 0x20) && chkAttainExecLayout(path, q->w0, q->layout, q->chr) == 1) {
+    if (*(int *)(q->chr + 0x750) == st->x020 && chkAttainExecLayout(path, q->w0, q->layout, q->chr) == 1) {
         setLockPassageWork(path, 0);
     } else if (p->f144 != 0) {
         vu0_apply(&tmp, q->mtx, &p->f150);
@@ -149,34 +149,34 @@ void updateHumanCtrlWork(int obj, char *st, char *path)
         *(Save *)(path + 0x3E0) = save;
 }
 
-static void func_0010AE08(char *w)
+static void func_0010AE08(HumanWork *w)
 {
     Vec4 d0, d1, d2, t, p, q, r;
     float a;
 
-    *(int *)(w + 0x144) = 0;
-    vu0_clear(w + 0x150);
-    vu0_apply(&t, w + 0x20, *(char **)(w + 0x18) + 0x30);
+    w->f144 = 0;
+    vu0_clear((char *)&w->f150);
+    vu0_apply(&t, (char *)w + 0x20, *(char **)&w->layout + 0x30);
     t.y = 0.0f;
-    *(float *)(w + 0x140) = vu0_length3(&t);
-    if (*(void **)(w + 0xC) == 0)
+    w->x140 = vu0_length3(&t);
+    if (*(void **)&w->w0 == 0)
         return;
-    if (*(void **)(w + 0x10) != 0) {
-        *(u128 *)(w + 0x120) = **(u128 **)(w + 0xC);
-        vu0_sub4(&d0, w + 0x120, *(char **)(w + 4) + 0x30);
-        vu0_sub4(&d1, *(void **)(w + 0x10), *(void **)(w + 0xC));
+    if (*(void **)&w->w1 != 0) {
+        *(u128 *)((char *)w + 0x120) = **(u128 **)((char *)w + 0xC);
+        vu0_sub4(&d0, w->x120, w->path + 0x30);
+        vu0_sub4(&d1, *(void **)&w->w1, *(void **)&w->w0);
     } else {
-        if (calcAttainPosForAttainRange(w, &r, &p, &q, *(void **)(w + 0xC), 0, 0)) {
-            *(int *)(w + 0x144) = 1;
-            *(u128 *)(w + 0x150) = *(u128 *)&q;
-            *(u128 *)(w + 0x120) = *(u128 *)&p;
+        if (calcAttainPosForAttainRange(w, &r, &p, &q, *(void **)&w->w0, 0, 0)) {
+            w->f144 = 1;
+            *(u128 *)((char *)w + 0x150) = *(u128 *)&q;
+            *(u128 *)((char *)w + 0x120) = *(u128 *)&p;
         } else {
-            *(u128 *)(w + 0x120) = **(u128 **)(w + 0xC);
-            *(u128 *)(w + 0x150) = *(u128 *)(*(char **)(w + 4) + 0xB0);
+            *(u128 *)((char *)w + 0x120) = **(u128 **)((char *)w + 0xC);
+            *(u128 *)((char *)w + 0x150) = *(u128 *)(w->path + 0xB0);
             __asm__ __volatile__("" ::: "memory");
-            *(int *)(w + 0x144) = *(int *)(*(char **)(w + 4) + 0xA8);
+            w->f144 = *(int *)(w->path + 0xA8);
         }
-        vu0_sub4(&d0, w + 0x120, *(void **)(*(char **)(w + 0x18) + 0x134));
+        vu0_sub4(&d0, w->x120, *(void **)(*(char **)&w->layout + 0x134));
         *(u128 *)&d1 = *(u128 *)&d0;
     }
     d0.w = 1.0f;
@@ -186,22 +186,22 @@ static void func_0010AE08(char *w)
     vu0_add4(&d2, &d0, &d1);
     d2.w = 1.0f;
     vu0_normalize3(&d2, &d2);
-    vu0_apply(w + 0xE0, w + 0x20, &d2);
-    vu0_apply(w + 0xD0, w + 0x20, &d0);
-    vu0_apply(w + 0xF0, w + 0x20, &d1);
-    vu0_apply(w + 0x100, w + 0x20, w + 0x120);
-    vu0_apply(w + 0x110, w + 0x20, *(void **)(*(char **)(w + 0x18) + 0x134));
-    *(float *)(w + 0xE4) = 0.0f;
-    *(float *)(w + 0xD4) = 0.0f;
-    *(float *)(w + 0xF4) = 0.0f;
-    vu0_normalize3(w + 0xE0, w + 0xE0);
-    vu0_normalize3(w + 0xD0, w + 0xD0);
-    vu0_normalize3(w + 0xF0, w + 0xF0);
-    a = iosGetATan2fExact(*(float *)(w + 0xE0), *(float *)(w + 0xE8));
-    *(float *)(w + 0x130) = iosGetATan2fExact(*(float *)(w + 0xD0), *(float *)(w + 0xD8));
-    *(float *)(w + 0x134) = iosGetATan2fExact(*(float *)(w + 0xF0), *(float *)(w + 0xF8));
-    *(float *)(w + 0x138) = a - *(float *)(w + 0x130);
-    *(float *)(w + 0x13C) = vu0_distXZ(w + 0x110, w + 0x100);
+    vu0_apply((char *)&w->fE0, (char *)w + 0x20, &d2);
+    vu0_apply((char *)&w->fD0, (char *)w + 0x20, &d0);
+    vu0_apply((char *)&w->fF0, (char *)w + 0x20, &d1);
+    vu0_apply((char *)&w->f100, (char *)w + 0x20, w->x120);
+    vu0_apply((char *)&w->f110, (char *)w + 0x20, *(void **)(*(char **)&w->layout + 0x134));
+    w->fE0.y = 0.0f;
+    w->fD0.y = 0.0f;
+    w->fF0.y = 0.0f;
+    vu0_normalize3((char *)&w->fE0, (char *)&w->fE0);
+    vu0_normalize3((char *)&w->fD0, (char *)&w->fD0);
+    vu0_normalize3((char *)&w->fF0, (char *)&w->fF0);
+    a = iosGetATan2fExact(w->fE0.x, w->fE0.z);
+    w->x130 = iosGetATan2fExact(w->fD0.x, w->fD0.z);
+    w->x134 = iosGetATan2fExact(w->fF0.x, w->fF0.z);
+    w->x138 = a - w->x130;
+    w->x13C = vu0_distXZ(&w->f110, &w->f100);
 }
 
 static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w)
@@ -255,14 +255,14 @@ static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork
     }
 }
 
-void createHumanCtrlWork(void *w, char *ctrl, unsigned int *h, void *path)
+void createHumanCtrlWork(void *w, HumanCtrl *ctrl, unsigned int *h, void *path)
 {
     float *o = (float *)dldData(h);
 
     setAttainRadPathWork(path, 3.1415926f);
     func_0010B680(w, ctrl);
     _setStopCtrlModeBaseMoveWork(ctrl, dldResolveRe((unsigned int *)o));
-    *(float *)(ctrl + 0x34) = o[1];
+    ctrl->x034 = o[1];
 }
 
 void deleteHumanCtrlWork(void)
@@ -274,10 +274,10 @@ void setDashHumanCtrlWork(void *st, int dash)
     *(int *)((char *)st + 0x30) = dash;
 }
 
-static void func_0010B680(void *a, char *p)
+static void func_0010B680(void *a, HumanCtrl *p)
 {
     _resetBaseMoveWork(a, p);
-    *(int *)(p + 0x30) = 0;
+    p->x030 = 0;
     func_0010B6B0(p);
 }
 
