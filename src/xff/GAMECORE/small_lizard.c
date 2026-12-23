@@ -179,15 +179,15 @@ static inline int dldCount(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? t[3] : 0;
 }
 
-static int func_000ADF90(char *o)
+static int func_000ADF90(SmallLizard *o)
 {
-    unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(*(char **)(o + 0x20C) + 0x18));
-    char *cur = AI_GetCurMotionKind(*(void **)(o + 0x44));
+    unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(o->x20C + 0x18));
+    char *cur = AI_GetCurMotionKind(*(void **)&o->x044);
     int n = 0;
     int i;
 
     if (list != 0)
-        n = dldCount((unsigned int *)(*(char **)(o + 0x20C) + 0x18));
+        n = dldCount((unsigned int *)(o->x20C + 0x18));
     for (i = 0; i < n; i++) {
         if (cur == dldResolve(&list[i]))
             return 0;
@@ -195,15 +195,15 @@ static int func_000ADF90(char *o)
     return 1;
 }
 
-static int func_000AE118(char *obj)
+static int func_000AE118(SmallLizard *obj)
 {
-    unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(*(char **)(obj + 0x20C) + 0x1C));
-    char *mode = AI_GetCurControlMode(*(void **)(obj + 0x44));
+    unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(obj->x20C + 0x1C));
+    char *mode = AI_GetCurControlMode(*(void **)&obj->x044);
     int n = 0;
     int i;
 
     if (mode != 0)
-        n = dldCount((unsigned int *)(*(char **)(obj + 0x20C) + 0x1C));
+        n = dldCount((unsigned int *)(obj->x20C + 0x1C));
     for (i = 0; i < n; i++) {
         if (mode == dldResolve(&list[i]))
             return 0;
@@ -219,10 +219,10 @@ static inline char *dldResolveReread(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static int func_000AE2A0(char *a)
+static int func_000AE2A0(SmallLizard *a)
 {
     void *th = isysGetThisSubThread();
-    unsigned int *h = (unsigned int *)(*(char **)(a + 0x20C) + 0x20);
+    unsigned int *h = (unsigned int *)(a->x20C + 0x20);
     unsigned int v = *h;
     int *t;
     char *p;
@@ -238,13 +238,13 @@ static int func_000AE2A0(char *a)
     lay = GetLayoutClass(th);
     n = 0;
     if (p != 0)
-        n = dldCount((unsigned int *)(*(char **)(a + 0x20C) + 0x20));
+        n = dldCount((unsigned int *)(a->x20C + 0x20));
     for (i = 0; i < n; i++) {
         float r = ((Ent *)p)[i].r;
         Vec4 pos;
         float d;
 
-        SCRGetCharNodePos(pos.f, *(void **)(a + 0x44), (int)dldResolveReread(&((Ent *)p)[i].h));
+        SCRGetCharNodePos(pos.f, *(void **)&a->x044, (int)dldResolveReread(&((Ent *)p)[i].h));
         d = vu0_distSq(pos.f, *(float **)(lay + 0x134));
         if (d < r * r)
             return 1;
@@ -390,7 +390,7 @@ static inline int onSteepGround(int me)
     return 0;
 }
 
-static inline int isDead(char *s)
+static inline int isDead(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
     int mode = I(GetCharacterClass(me), 0x750);
@@ -398,67 +398,67 @@ static inline int isDead(char *s)
     if (mode == ControlMode_GEX_DEATH || mode == ControlMode_GEX_RE_FALL_DEATH || mode == ControlMode_GEX_DEATH_RE ||
         mode == ControlMode_SMALL_KAME_DEATH)
         return 1;
-    if (I(s, 0x1BC) && AI_CheckDamage_Impact(0, me))
+    if (s->x1BC && AI_CheckDamage_Impact(0, me))
         return 1;
-    if (I(s, 0) == 2 && AI_CheckDamage_Sword(0, me))
+    if (s->x000 == 2 && AI_CheckDamage_Sword(0, me))
         return 1;
     return 0;
 }
 
-static inline int isHit(char *s)
+static inline int isHit(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
     char *layout = GetLayoutClass(me);
     Vec4 v;
 
-    if (!I(s, 0x1BC) && AI_CheckDamage_Impact(0, me))
+    if (!s->x1BC && AI_CheckDamage_Impact(0, me))
         return 1;
-    return AI_CheckNearArrow(&v, P(layout, 0x134), s + 0x1B4);
+    return AI_CheckNearArrow(&v, P(layout, 0x134), s->x1B4);
 }
 
-static inline int isStartled(char *s)
+static inline int isStartled(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
 
-    if (I(s, 0) == 2 && (AI_CheckDamage_Reaction(0, me) || AI_CheckDamage_SoundBow(0, me)))
+    if (s->x000 == 2 && (AI_CheckDamage_Reaction(0, me) || AI_CheckDamage_SoundBow(0, me)))
         return 1;
     return 0;
 }
 
-static inline int inView(char *s)
+static inline int inView(SmallLizard *s)
 {
-    if (F(s, 0xF4) < F(s, 0x30) && F(s, 0xF8) < F(s, 0x34) && -F(s, 0x34) < F(s, 0xF8))
+    if (s->x0F4 < s->x030 && s->x0F8 < s->x034 && -s->x034 < s->x0F8)
         return 1;
     return 0;
 }
 
-static inline int atWall(char *s)
+static inline int atWall(SmallLizard *s)
 {
-    if (I(s, 0x1D4) && F(s, 0x1E8) < 0.0f)
+    if (s->x1D4 && s->x1E0.f[2] < 0.0f)
         return 1;
-    if (I(s, 0x1D8) && F(s, 0x1F8) < 0.0f)
+    if (s->x1D8 && s->x1F0.f[2] < 0.0f)
         return 1;
     return 0;
 }
 
-static inline int canSee(char *s)
+static inline int canSee(SmallLizard *s)
 {
     return inView(s) != 0;
 }
 
-static inline int isFar(char *s)
+static inline int isFar(SmallLizard *s)
 {
-    if (F(s, 0x134) > 20.0f)
+    if (s->x134 > 20.0f)
         return 1;
     return 0;
 }
 
 /* 1 when the target is out of view and the 0x138 timer has passed 20. */
-static inline int isLost(char *s)
+static inline int isLost(SmallLizard *s)
 {
     if (inView(s))
         return 0;
-    if (F(s, 0x138) > 20.0f)
+    if (s->x138 > 20.0f)
         return 1;
     return 0;
 }
@@ -478,17 +478,17 @@ static inline float minf(float a, float b)
 }
 
 /* 1 once the action's time is up and the target is out of range; a horse's range grows with its speed (0x140). */
-static inline int isAway(char *s, float range)
+static inline int isAway(SmallLizard *s, float range)
 {
-    if (F(s, 0x128) < F(s, 0x124))
+    if (s->x128 < s->x124)
         return 0;
-    if (AI_CheckHorseParent(I(s, 0x44))) {
-        if (F(s, 0x140) > 3.0f) {
-            if (!(F(s, 0x90) < F(s, 0x140) * 3.0f))
+    if (AI_CheckHorseParent(s->x044)) {
+        if (s->x140 > 3.0f) {
+            if (!(s->x090 < s->x140 * 3.0f))
                 goto away;
             goto near;
         } else {
-            if (!(F(s, 0x90) < range))
+            if (!(s->x090 < range))
                 goto away;
             goto near;
         }
@@ -497,23 +497,23 @@ static inline int isAway(char *s, float range)
     near:
         return 0;
     }
-    if (F(s, 0x90) < range)
+    if (s->x090 < range)
         return 0;
     return 1;
 }
 
-static inline int leftGround(char *s)
+static inline int leftGround(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
-    char *layout = GetLayoutClass(I(s, 0x44));
+    char *layout = GetLayoutClass(s->x044);
 
-    if (F(s, 0x128) < F(s, 0x124))
+    if (s->x128 < s->x124)
         return 0;
     return GetGeometryPointerObject(layout + 0xC0) != me;
 }
 
 /* 1 when the animal has sunk more than a tenth of its height below its start (0x1B0). */
-static inline int isSunk(char *s)
+static inline int isSunk(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
     char *layout = GetLayoutClass(me);
@@ -522,14 +522,14 @@ static inline int isSunk(char *s)
 
     GAMEUTIL_get_object_scale(&scale, me);
     depth = scale.f[1] * 0.1f;
-    if (F(P(layout, 0x134), 4) - F(s, 0x1B0) < -depth)
+    if (F(P(layout, 0x134), 4) - s->x1B0 < -depth)
         return 1;
     return 0;
 }
 
-static inline int hasStopped(char *s)
+static inline int hasStopped(SmallLizard *s)
 {
-    if (F(s, 0xC8) <= 0.0f)
+    if (s->x0C0.f[2] <= 0.0f)
         return 1;
     return 0;
 }
@@ -540,30 +540,30 @@ static inline int onLand(int me)
 }
 
 /* Chooses the animal's next action (0x194) from the current one (0x190). */
-static void func_000AEAD0(char *s)
+static void func_000AEAD0(SmallLizard *s)
 {
-    if (!I(s, 0x1AC) && isDead(s)) {
+    if (!s->x1AC && isDead(s)) {
         NEXT(28);
         return;
     }
-    if (I(s, 0x190) < 28 && I(s, 0x1C4) == 1) {
+    if (s->x190 < 28 && I(s, 0x1C4) == 1) {
         if (onSteepGround(isysGetThisSubThread()))
             NEXT(24);
         else
             NEXT(23);
         return;
     }
-    if (I(s, 0x190) < 28 && I(s, 0x190) != 23 && I(s, 0x190) != 24 && isHit(s)) {
+    if (s->x190 < 28 && s->x190 != 23 && s->x190 != 24 && isHit(s)) {
         NEXT(25);
         return;
     }
-    if (I(s, 0x190) < 28 && isStartled(s) && !isFalling(isysGetThisSubThread())) {
+    if (s->x190 < 28 && isStartled(s) && !isFalling(isysGetThisSubThread())) {
         NEXT(26);
         return;
     }
-    switch (I(s, 0x190)) {
+    switch (s->x190) {
     case 1:
-        if (F(s, 0x128) < F(P(s, 0x40), 4)) {
+        if (s->x128 < F(s->x040, 4)) {
             if (func_000AE498(s)) {
                 if (inView(s))
                     NEXT(4);
@@ -587,7 +587,7 @@ static void func_000AEAD0(char *s)
                 NEXT(16);
         } else if (!inView(s))
             NEXT(14);
-        else if (F(s, 0x128) > F(s, 0x124))
+        else if (s->x128 > s->x124)
             NEXT(2);
         break;
     case 4:
@@ -598,13 +598,13 @@ static void func_000AEAD0(char *s)
         else if (inWater(isysGetThisSubThread()))
             NEXT(17);
         else if (!inView(s)) {
-            if (F(s, 0x90) < 4.0f || !I(s, 0x120))
+            if (s->x090 < 4.0f || !s->x120)
                 NEXT(16);
             else
                 NEXT(14);
-        } else if (isAway(s, minf(6.0f, F(s, 0x30) * 0.5f)))
+        } else if (isAway(s, minf(6.0f, s->x030 * 0.5f)))
             NEXT(1);
-        else if (F(s, 0x128) > F(s, 0x124) && !func_000AE498(s))
+        else if (s->x128 > s->x124 && !func_000AE498(s))
             NEXT(1);
         break;
     case 2:
@@ -620,11 +620,11 @@ static void func_000AEAD0(char *s)
             else
                 NEXT(4);
         } else if (!inView(s)) {
-            if (I(s, 0x120))
+            if (s->x120)
                 NEXT(14);
             else
                 NEXT(16);
-        } else if (F(s, 0x128) > F(s, 0x124))
+        } else if (s->x128 > s->x124)
             NEXT(1);
         break;
     case 14:
@@ -635,7 +635,7 @@ static void func_000AEAD0(char *s)
                 NEXT(16);
             else
                 NEXT(4);
-        } else if (F(s, 0x128) > F(s, 0x124)) {
+        } else if (s->x128 > s->x124) {
             if (inView(s))
                 NEXT(15);
             else
@@ -663,7 +663,7 @@ static void func_000AEAD0(char *s)
             NEXT(4);
         else if (func_000AE498(s))
             NEXT(16);
-        else if (isAway(s, minf(6.0f, F(s, 0x30) * 0.5f)))
+        else if (isAway(s, minf(6.0f, s->x030 * 0.5f)))
             NEXT(1);
         break;
     case 20:
@@ -681,7 +681,7 @@ static void func_000AEAD0(char *s)
             NEXT(1);
         else if (isLost(s))
             NEXT(18);
-        else if (F(s, 0x128) > F(s, 0x124))
+        else if (s->x128 > s->x124)
             NEXT(1);
         break;
     case 17:
@@ -692,7 +692,7 @@ static void func_000AEAD0(char *s)
                 NEXT(18);
             else
                 NEXT(2);
-        } else if (F(s, 0x128) > F(s, 0x124))
+        } else if (s->x128 > s->x124)
             NEXT(1);
         break;
     case 18:
@@ -704,21 +704,21 @@ static void func_000AEAD0(char *s)
             NEXT(2);
         else if (func_000AE498(s))
             NEXT(16);
-        else if (F(s, 0x128) > F(s, 0x124))
+        else if (s->x128 > s->x124)
             NEXT(1);
         break;
     case 19:
         if (onLand(isysGetThisSubThread()))
             NEXT(2);
-        else if (F(s, 0x128) > F(s, 0x124))
+        else if (s->x128 > s->x124)
             NEXT(1);
         break;
     case 21:
-        if (F(s, 0x128) > F(s, 0x124))
+        if (s->x128 > s->x124)
             NEXT(22);
         break;
     case 22:
-        if (F(s, 0x128) > F(s, 0x124))
+        if (s->x128 > s->x124)
             NEXT(2);
         break;
     case 10:
@@ -987,7 +987,7 @@ static inline void rotateTo(void *out, void *v, void *q)
 }
 
 /* Steers a rider's mount away from its target: decides on a turn from the distance, the direction and the horse. */
-static void func_000B0350(char *s)
+static void func_000B0350(SmallLizard *s)
 {
     Vec4 d;
     Vec4 from;
@@ -1001,14 +1001,14 @@ static void func_000B0350(char *s)
     char *target;
     char *mine;
 
-    I(s, 0x1A0) = 0x28;
-    if (AI_CheckHorseParent(I(s, 0x44)))
-        ratio = AI_GetInterRatioOutCut(F(s, 0x140), 0.0f, 1.0f, 1.0f, 1.1f);
+    s->x1A0 = 0x28;
+    if (AI_CheckHorseParent(s->x044))
+        ratio = AI_GetInterRatioOutCut(s->x140, 0.0f, 1.0f, 1.0f, 1.1f);
     else
-        ratio = AI_GetInterRatioOutCut(F(s, 0x140), 3.0f, 10.0f, 1.0f, 1.1f);
-    if (F(s, 0x200) < ratio)
-        F(s, 0x200) = ratio;
-    target = GetLayoutClass(I(s, 0x44));
+        ratio = AI_GetInterRatioOutCut(s->x140, 3.0f, 10.0f, 1.0f, 1.1f);
+    if (s->x200 < ratio)
+        s->x200 = ratio;
+    target = GetLayoutClass(s->x044);
     mine = GetLayoutClass(me);
     {
         void *q = P(target, 0x13C);
@@ -1024,21 +1024,21 @@ static void func_000B0350(char *s)
         vu0_scale4(&d, &d, 1.0f / len);
     else
         d.q = ZUnitVector.q;
-    rotateTo(&local, &d, s + 0x180);
+    rotateTo(&local, &d, s->x180);
     local.f[1] = 0.0f;
     vu0_unit3(&local);
     dot = vu0_dot3(&ZUnitVectorInv, &local);
     if (len < 0.1f)
         dot = -1.0f;
-    if (AI_CheckHorseParent(I(s, 0x44)) && F(s, 0x140) > 3.0f) {
-        if (F(s, 0x9C) > -0.5f) {
+    if (AI_CheckHorseParent(s->x044) && s->x140 > 3.0f) {
+        if (s->x09C > -0.5f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
             func_000B0160(s, &d, 13, 1.0f);
         } else {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
             func_000B0160(s, &d, 13, (dot + 1.0f) * 0.5f);
         }
-    } else if (F(s, 0x90) < 5.0f) {
+    } else if (s->x090 < 5.0f) {
         if (dot > 0.5f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
             func_000B0160(s, &d, 13, 1.0f);
@@ -1049,80 +1049,80 @@ static void func_000B0350(char *s)
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
             func_000B0160(s, &d, 13, (dot + 1.0f) * 0.5f);
         }
-    } else if (F(s, 0x90) < 10.0f) {
+    } else if (s->x090 < 10.0f) {
         if (dot >= 0.0f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
             func_000B0160(s, &d, 13, 1.0f);
         } else {
-            I(s, 0x19C) = 5;
-            F(s, 0x204) = 0.0f;
-            F(s, 0x12C) = 0.0f;
+            s->x19C = 5;
+            s->x204 = 0.0f;
+            s->x12C = 0.0f;
         }
     } else {
         float time = iosGetRandom();
 
         chooseTurn(s, time, 0.2f, 0.4f);
-        switch (I(s, 0x19C)) {
+        switch (s->x19C) {
         case 5:
-            F(s, 0x204) = 0.0f;
+            s->x204 = 0.0f;
             break;
         case 7:
             CharaCtrlSetScriptCtrlStatus(me, ScriptCtrlDef_SCRGoR->status);
-            F(s, 0x204) = F(s, 0x1A4) * 0.25f;
-            SCRCharaTurnDirectInput(me, F(s, 0x204));
+            s->x204 = s->x1A4 * 0.25f;
+            SCRCharaTurnDirectInput(me, s->x204);
             break;
         case 6:
             CharaCtrlSetScriptCtrlStatus(me, ScriptCtrlDef_SCRGoL->status);
-            F(s, 0x204) = F(s, 0x1A4) * -0.25f;
-            SCRCharaTurnDirectInput(me, F(s, 0x204));
+            s->x204 = s->x1A4 * -0.25f;
+            SCRCharaTurnDirectInput(me, s->x204);
             break;
         }
     }
 }
 
-static void func_000B0A90(char *o)
+static void func_000B0A90(SmallLizard *o)
 {
     void *th = isysGetThisSubThread();
 
-    I(o, 0x1A0) = 0x29;
-    if (!inView(o) && F(o, 0xFC) < 0.0f) {
+    o->x1A0 = 0x29;
+    if (!inView(o) && o->x0FC < 0.0f) {
         float t, h, r;
-        char *target = *(char **)(o + 0x40);
+        char *target = o->x040;
 
         t = iosGetRandom();
         h = F(target, 8);
         r = iosGetRandom();
-        if (F(o, 0x12C) < F(o, 0x130)) {
-            if (r < h) I(o, 0x19C) = 6; else if (r < h + h) I(o, 0x19C) = 7; else I(o, 0x19C) = 5;
-            F(o, 0x12C) = t;
-            I(o, 0x130) = 0;
+        if (o->x12C < o->x130) {
+            if (r < h) o->x19C = 6; else if (r < h + h) o->x19C = 7; else o->x19C = 5;
+            o->x12C = t;
+            *(int *)&o->x130 = 0;
         }
-        if ((unsigned)(I(o, 0x19C) - 6) < 2)
-            func_000B0160(o, o + 0xD0, 12, 0.25f);
+        if ((unsigned)(o->x19C - 6) < 2)
+            func_000B0160(o, o->x0D0, 12, 0.25f);
     } else {
         float t, r;
 
         t = iosGetRandom() * 0.5f;
         r = iosGetRandom();
-        if (F(o, 0x12C) < F(o, 0x130)) {
-            if (r < 0.2f) I(o, 0x19C) = 6; else if (r < 0.4f) I(o, 0x19C) = 7; else I(o, 0x19C) = 5;
-            F(o, 0x12C) = t;
-            I(o, 0x130) = 0;
+        if (o->x12C < o->x130) {
+            if (r < 0.2f) o->x19C = 6; else if (r < 0.4f) o->x19C = 7; else o->x19C = 5;
+            o->x12C = t;
+            *(int *)&o->x130 = 0;
         }
-        switch (I(o, 0x19C)) {
+        switch (o->x19C) {
         case 5:
-            I(o, 0x204) = 0;
+            *(int *)&o->x204 = 0;
             break;
         case 7:
-            F(o, 0x204) = F(o, 0x1A4) * 0.25f;
+            o->x204 = o->x1A4 * 0.25f;
             CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGoR->status);
-            SCRCharaTurnDirectInput(th, F(o, 0x204));
+            SCRCharaTurnDirectInput(th, o->x204);
             break;
         case 6:
-            F(o, 0x204) = F(o, 0x1A4) * -0.25f;
+            o->x204 = o->x1A4 * -0.25f;
             CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGoL->status);
             {
-                float f = -F(o, 0x204);
+                float f = -o->x204;
                 SCRCharaTurnDirectInput(th, f);
             }
             break;
@@ -1131,7 +1131,7 @@ static void func_000B0A90(char *o)
 }
 
 /* Pins 1.0f to $f20 like the original so 3.0f loads straight into $f13. */
-static void func_000B0D08(char *c)
+static void func_000B0D08(SmallLizard *c)
 {
     Vec4 v;
     float ratio;
@@ -1140,17 +1140,17 @@ static void func_000B0D08(char *c)
     float three;
     int r;
 
-    *(int *)(c + 0x1A0) = 0x28;
-    v.q = *(s128 *)(c + 0xC0);
+    c->x1A0 = 0x28;
+    v.q = c->x0C0.q;
     v.f[1] = 0.0f;
     three = 3.0f;
-    if (AI_CheckHorseParent(*(int *)(c + 0x44)) != 0) {
-        ratio = AI_GetInterRatioOutCut(*(float *)(c + 0x140), 0.0f, one, one, 1.0999999047f);
+    if (AI_CheckHorseParent(c->x044) != 0) {
+        ratio = AI_GetInterRatioOutCut(c->x140, 0.0f, one, one, 1.0999999047f);
     } else {
-        ratio = AI_GetInterRatioOutCut(*(float *)(c + 0x140), three, 10.0f, one, 1.0999999047f);
+        ratio = AI_GetInterRatioOutCut(c->x140, three, 10.0f, one, 1.0999999047f);
     }
-    if (*(float *)(c + 0x200) < ratio) {
-        *(float *)(c + 0x200) = ratio;
+    if (c->x200 < ratio) {
+        c->x200 = ratio;
     }
     r = AI_CheckNormZero(&v);
     f12 = 0.0f;
@@ -1158,7 +1158,7 @@ static void func_000B0D08(char *c)
         vu0_unit3(&v);
         f12 = (v.f[2] + 1.0f) * 0.5f;
     }
-    func_000B0160(c, c + 0xD0, 0xC, f12);
+    func_000B0160(c, c->x0D0, 0xC, f12);
 }
 
 static inline void turnLeft(Actor *a, void *th)
@@ -1276,12 +1276,12 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 }
 
 /* The copy into m+0x170 comes before ndir's address so the sq keeps the m+0x170 form; len and g are pinned to $f1 as in the Original. */
-static void func_000B1128(char *m)
+static void func_000B1128(SmallLizard *m)
 {
     char sp[0x10] __attribute__((aligned(16)));
     int th = isysGetThisSubThread();
     char *lc = GetLayoutClass(th);
-    char *tl = GetLayoutClass(*(int *)(m + 0x44));
+    char *tl = GetLayoutClass(m->x044);
     char *cc = GetCharacterClass(th);
     char *ndir;
     char *conj;
@@ -1291,20 +1291,20 @@ static void func_000B1128(char *m)
     char *gp;
 
     func_000B0F90(m);
-    *(int *)(m + 0x1D8) = 0;
-    *(int *)(m + 0x1A0) = 0x27;
-    quatRotateVector((Vec4 *)(m + 0x160), (float *)*(char **)(lc + 0x13C), &ZUnitVectorInv);
-    *(s128 *)(m + 0x170) = *(s128 *)(m + 0x160);
-    ndir = m + 0x170;
+    m->x1D8 = 0;
+    m->x1A0 = 0x27;
+    quatRotateVector(&m->x160, (float *)*(char **)(lc + 0x13C), &ZUnitVectorInv);
+    m->x170.q = m->x160.q;
+    ndir = (char *)&m->x170;
     __asm__ __volatile__("" : : : "memory");
-    *(int *)(m + 0x174) = 0;
+    *(int *)((char *)m + 0x174) = 0;
     vu0_unit3(ndir);
-    conj = m + 0x180;
+    conj = m->x180;
     vu0_quatConj(conj, *(char **)(lc + 0x13C));
-    dirq = m + 0x160;
-    AI_GetSmallAnimalAIParam(m + 0x50, *(char **)(tl + 0x134), *(char **)(lc + 0x134), conj, dirq, ndir);
-    AI_GetSmallAnimalAIParam(m + 0xB0, m + 0x20, *(char **)(lc + 0x134), conj, dirq, ndir);
-    vu0_sub3(sp, m + 0x150, *(char **)(tl + 0x134));
+    dirq = (char *)&m->x160;
+    AI_GetSmallAnimalAIParam(m->x050, *(char **)(tl + 0x134), *(char **)(lc + 0x134), conj, dirq, ndir);
+    AI_GetSmallAnimalAIParam(m->x0B0, m->x020, *(char **)(lc + 0x134), conj, dirq, ndir);
+    vu0_sub3(sp, (char *)&m->x150, *(char **)(tl + 0x134));
     gp = (char *)&gcGlobalVar;
     g = *(float *)(gp + 0x190);
     if (0.0f < g) {
@@ -1324,52 +1324,52 @@ static void func_000B1128(char *m)
                              "cfc2.ni $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(len) : "r"(sp), "f"(inv) : "$2", "memory");
-        *(float *)(m + 0x140) = len;
-        *(float *)(m + 0x148) = (len - *(float *)(m + 0x144)) / *(float *)(gp + 0x190);
+        m->x140 = len;
+        m->x148 = (len - m->x144) / *(float *)(gp + 0x190);
     }
-    *(float *)(m + 0x1A4) = *(float *)(*(char **)(cc + 0x1140) + 0x44);
+    m->x1A4 = *(float *)(*(char **)(cc + 0x1140) + 0x44);
 }
 
 /* Stands still or looks around: steps away from a target that is close and aware, otherwise picks a random idle. */
-static inline void idle(char *s)
+static inline void idle(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
     float r = iosGetRandom();
 
-    if ((F(s, 0x13C) >= 2.0f && F(s, 0x90) < 2.0f) || (F(s, 0x13C) >= 3.0f && F(s, 0x90) < 3.0f)) {
-        if (F(s, 0x9C) >= 0.0f)
-            I(s, 0x1A0) = 0x2A;
+    if ((s->x13C >= 2.0f && s->x090 < 2.0f) || (s->x13C >= 3.0f && s->x090 < 3.0f)) {
+        if (s->x09C >= 0.0f)
+            s->x1A0 = 0x2A;
         else
-            I(s, 0x1A0) = 0x29;
-        I(s, 0x19C) = 5;
+            s->x1A0 = 0x29;
+        s->x19C = 5;
     } else if (r < 0.002f) {
-        I(s, 0x1A0) = 0x2C;
-        I(s, 0x19C) = 6;
+        s->x1A0 = 0x2C;
+        s->x19C = 6;
     } else if (r < 0.004f) {
-        I(s, 0x1A0) = 0x2D;
-        I(s, 0x19C) = 7;
+        s->x1A0 = 0x2D;
+        s->x19C = 7;
     } else if (r < 0.006f) {
-        I(s, 0x1A0) = 0x2A;
-        I(s, 0x19C) = 5;
+        s->x1A0 = 0x2A;
+        s->x19C = 5;
     } else {
-        I(s, 0x1A0) = 0x2B;
-        I(s, 0x19C) = 5;
+        s->x1A0 = 0x2B;
+        s->x19C = 5;
     }
 }
 
-static inline void turnToTarget(char *s)
+static inline void turnToTarget(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
     Vec4 v;
-    void *q = s + 0x180;
+    void *q = s->x180;
 
-    rotateTo(&v, s + 0xD0, q);
+    rotateTo(&v, s->x0D0, q);
     if (v.f[0] >= 0.0f) {
-        I(s, 0x19C) = 6;
-        I(s, 0x1A0) = 0x2C;
+        s->x19C = 6;
+        s->x1A0 = 0x2C;
     } else {
-        I(s, 0x19C) = 7;
-        I(s, 0x1A0) = 0x2D;
+        s->x19C = 7;
+        s->x1A0 = 0x2D;
     }
 }
 
@@ -1378,13 +1378,13 @@ static inline void moveUp(int me, float speed)
     F(P(GetLayoutClass(me), 0x134), 4) += gcGlobalVar.dt * speed;
 }
 
-static inline void goHome(char *s)
+static inline void goHome(SmallLizard *s)
 {
     Vec4 v;
     float ratio;
 
-    I(s, 0x1A0) = 0x29;
-    v.q = *(s128 *)(s + 0xC0);
+    s->x1A0 = 0x29;
+    v.q = s->x0C0.q;
     v.f[1] = 0.0f;
     if (AI_CheckNormZero(&v)) {
         vu0_unit3(&v);
@@ -1395,12 +1395,12 @@ static inline void goHome(char *s)
         }
     } else
         ratio = 0.0f;
-    func_000B0160(s, s + 0xD0, 12, ratio);
+    func_000B0160(s, s->x0D0, 12, ratio);
 }
 
 /* Walks towards the target point, stopping when it is right behind. "live" keeps $a0 in use across the test, which
  * makes the branch a likely one as in the Original. */
-static inline void approach(char *s)
+static inline void approach(SmallLizard *s)
 {
     Vec4 d;
     Vec4 local;
@@ -1410,10 +1410,10 @@ static inline void approach(char *s)
     float limit;
     register int live __asm__("$4");
 
-    vu0_sub3(&d, s + 0x110, P(layout, 0x134));
+    vu0_sub3(&d, (char *)&s->x110, P(layout, 0x134));
     vu0_quatConj(&inv, P(layout, 0x13C));
     rotateTo(&local, &d, &inv);
-    I(s, 0x1A0) = 0x29;
+    s->x1A0 = 0x29;
     local.f[1] = 0.0f;
     if (AI_CheckNormZero(&local)) {
         vu0_unit3(&local);
@@ -1430,11 +1430,11 @@ static inline void approach(char *s)
 }
 
 /* Runs one frame of the animal's action (0x194): chooses its movement (0x1A0) and starts the matching script. */
-static void func_000B1378(char *s)
+static void func_000B1378(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
 
-    switch (I(s, 0x194)) {
+    switch (s->x194) {
     case 4:
         func_000B0350(s);
         break;
@@ -1443,28 +1443,28 @@ static void func_000B1378(char *s)
         break;
     case 1:
         idle(s);
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 14:
-        if (I(s, 0x190) != I(s, 0x194)) {
-            if (vu0_dot3(s + 0xD0, s + 0x160) >= 0.0f) {
-                I(s, 0x19C) = 9;
-                I(s, 0x1A0) = 0x29;
+        if (s->x190 != s->x194) {
+            if (vu0_dot3(s->x0D0, &s->x160) >= 0.0f) {
+                s->x19C = 9;
+                s->x1A0 = 0x29;
             } else {
-                I(s, 0x19C) = 8;
-                I(s, 0x1A0) = 0x2A;
+                s->x19C = 8;
+                s->x1A0 = 0x2A;
             }
         }
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 15:
         {
             turnToTarget(s);
         }
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 26:
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 16:
         func_000B0D08(s);
@@ -1484,72 +1484,72 @@ static void func_000B1378(char *s)
         func_000B0E28(s);
         break;
     case 21:
-        I(s, 0x1A0) = 0x2A;
-        F(s, 0x204) = 0.0f;
+        s->x1A0 = 0x2A;
+        s->x204 = 0.0f;
         break;
     case 22:
-        if (I(s, 0x19C) == 6)
-            I(s, 0x1A0) = 0x2C;
+        if (s->x19C == 6)
+            s->x1A0 = 0x2C;
         else
-            I(s, 0x1A0) = 0x2D;
+            s->x1A0 = 0x2D;
         break;
     case 10: {
         int th = isysGetThisSubThread();
 
-        if (GetGeometryPointerObject(GetLayoutClass(I(s, 0x44)) + 0xC0) == th)
-            F(s, 0x128) = 0.0f;
-        F(s, 0x204) = 0.0f;
+        if (GetGeometryPointerObject(GetLayoutClass(s->x044) + 0xC0) == th)
+            s->x128 = 0.0f;
+        s->x204 = 0.0f;
         break;
     }
     case 11:
-        I(s, 0x1A0) = 0x34;
+        s->x1A0 = 0x34;
         break;
     case 23:
         if (isFalling(isysGetThisSubThread()))
-            I(s, 0x1A0) = 0x36;
-        F(s, 0x204) = 0.0f;
-        F(s, 0x1C4) = 0.0f;
+            s->x1A0 = 0x36;
+        s->x204 = 0.0f;
+        s->x1C0.f[1] = 0.0f;
         break;
     case 24:
         {
         if (onSteepGround(isysGetThisSubThread()))
-            I(s, 0x1A0) = 0x30;
+            s->x1A0 = 0x30;
         else
-            I(s, 0x1A0) = 0x37;
+            s->x1A0 = 0x37;
         }
-        F(s, 0x204) = 0.0f;
-        F(s, 0x1C4) = 0.0f;
+        s->x204 = 0.0f;
+        s->x1C0.f[1] = 0.0f;
         break;
     case 25:
         {
         if (onSteepGround(isysGetThisSubThread()))
-            I(s, 0x1A0) = 0x30;
+            s->x1A0 = 0x30;
         else
-            I(s, 0x1A0) = 0x28;
+            s->x1A0 = 0x28;
         }
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 28:
         {
         if (onSteepGround(isysGetThisSubThread()))
-            I(s, 0x1A0) = 0x33;
+            s->x1A0 = 0x33;
         }
-        F(s, 0x204) = 0.0f;
+        s->x204 = 0.0f;
         break;
     case 30:
         break;
     case 29: {
         int th = isysGetThisSubThread();
 
-        if (F(s, 0x128) > 3.0f)
+        if (s->x128 > 3.0f)
             moveUp(th, -0.1f);
-        I(s, 0x1A0) = 0x27;
+        s->x1A0 = 0x27;
         break;
     }
     }
-    SCRSetRootScaleRatio(me, F(s, 0x1A8));
-    SCRSetCharaMotionPlaySpeedRatioDirect(me, F(s, 0x200));
-    switch (I(s, 0x1A0)) {
+    SCRSetRootScaleRatio(me, s->x1A8);
+    SCRSetCharaMotionPlaySpeedRatioDirect(me, s->x200);
+    switch (s->x1A0) {
     case 0x28:
         CharaCtrlSetScriptCtrlStatus(me, ScriptCtrlDef_SCRDash->status);
         break;
@@ -1614,33 +1614,33 @@ static inline int onAttr(void)
     return 0;
 }
 
-static void func_000B1BC8(char *a)
+static void func_000B1BC8(SmallLizard *a)
 {
-    char *l2 = GetLayoutClass(*(void **)(a + 0x44));
+    char *l2 = GetLayoutClass(*(void **)&a->x044);
     char *l1 = GetLayoutClass(isysGetThisSubThread());
 
     if (onAttr()) {
-        F(a, 0x134) += DT;
+        a->x134 += DT;
     } else {
-        F(a, 0x134) = 0;
-        *(s128 *)(a + 0x110) = **(s128 **)(l1 + 0x134);
+        a->x134 = 0;
+        a->x110.q = **(s128 **)(l1 + 0x134);
     }
     if (inView(a)) {
-        F(a, 0x138) = 0;
+        a->x138 = 0;
     } else if (*(int *)(l1 + 0x124) != 0) {
-        F(a, 0x138) += DT;
+        a->x138 += DT;
     } else {
-        F(a, 0x138) = 0;
+        a->x138 = 0;
     }
-    F(a, 0x130) += DT;
-    F(a, 0x128) += DT;
-    I(a, 0x190) = I(a, 0x194);
-    I(a, 0x198) = I(a, 0x19C);
-    F(a, 0x144) = F(a, 0x140);
-    F(a, 0x13C) = F(a, 0x90);
-    I(a, 0x208) = I(a, 0x1CC);
-    *(s128 *)(a + 0x150) = **(s128 **)(l2 + 0x134);
-    I(a, 0x120) = inView(a);
+    a->x130 += DT;
+    a->x128 += DT;
+    a->x190 = a->x194;
+    a->x198 = a->x19C;
+    a->x144 = a->x140;
+    a->x13C = a->x090;
+    a->x208 = I(a, 0x1CC);
+    a->x150.q = **(s128 **)(l2 + 0x134);
+    a->x120 = inView(a);
 }
 
 static inline void rotateByQuat(Vec4 *out, Vec4 *q, Vec4 *v)
@@ -1752,7 +1752,7 @@ static void func_000B1D88(int self)
 /* AI setup from the script data block: resets the surprise scale, copies the character speed, and when the script
  * entry resolves, stores the entry pointer, its first float and its surprised area. Reading the first float through a
  * pointer/float union keeps the load after the pointer store. */
-static void func_000B1FE0(char *a)
+static void func_000B1FE0(SmallLizard *a)
 {
     void *obj = isysGetThisSubThread();
     char *chr = GetCharacterClass(obj);
@@ -1761,15 +1761,15 @@ static void func_000B1FE0(char *a)
     float *r;
     float v = *(float *)(*(char **)(chr + 0x1140) + 0x44);
 
-    *(float *)(a + 0x1A8) = 1.0f;
-    *(float *)(a + 0x1D0) = v;
+    a->x1A8 = 1.0f;
+    a->x1D0 = v;
     if (d != 0) {
         r = (float *)dldResolve((unsigned int *)d);
-        *(float *)(a + 0x18) = *(float *)(d + 4);
+        a->x018 = *(float *)(d + 4);
         if (r != 0) {
-            char *p = a + 0x1B4;
-            *(float **)(a + 0x20C) = r;
-            *(float *)(a + 0x1A8) = ((UF *)r)->f;
+            char *p = a->x1B4;
+            *(float **)((char *)a + 0x20C) = r;
+            a->x1A8 = ((UF *)r)->f;
             AI_SetSurprisedArea(p, r[3]);
         }
     }
