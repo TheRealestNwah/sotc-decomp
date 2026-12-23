@@ -1,3 +1,4 @@
+#include "camera_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -36,7 +37,7 @@ extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
 extern void iosRotMatrixX(void *, float);
 extern void iosUnitMatrix(void *);
-extern char *iosgluGetCameraContext();
+extern CameraContext *iosgluGetCameraContext();
 extern void *memset(void *, int, unsigned int);
 extern void modelResetSurface(int);
 extern int ptclDisplayListGet(int);
@@ -380,9 +381,9 @@ static void spawn_particles(Leaf *a)
         p = l->free;
         f = (float)z;
         if (p != 0) {
-            c = iosgluGetCameraContext();
+            c = (char *)iosgluGetCameraContext();
             r = a->work->settings->emitDist;
-            cam.q = *(s128 *)(c + 0x140);
+            cam.q = ((CameraContext *)c)->pos;
             if (r * r > vu0_distSq(&cam, a->pos.f)) {
                 float v = AI_GetInterRatio(a->size, f, 1.0f, a->work->sizeMin, a->work->sizeMax) + f;
 
@@ -782,12 +783,12 @@ static void draw_leaves(LeafObject *obj, EffectWork *w, char *tbl, s128 *colp)
     }
     cur = tbl;
     L.env = RO_0017D3D0;
-    cam = iosgluGetCameraContext();
+    cam = (char *)iosgluGetCameraContext();
     if (w->textureCount <= 0)
         return;
     iosUnitMatrix(L.m);
     iosRotMatrixX(L.m, 1.5707963f);
-    L.eye = *(s128 *)(cam + 0x140);
+    L.eye = ((CameraContext *)cam)->pos;
     if (tab == 0)
         return;
     iosDlPushLayer(0x12);
@@ -977,7 +978,7 @@ void fallenLeafMain(LeafObject *obj)
         mx[0] = mx[0] + (a2->sizeX * 0.5f + p->maxDist + d->sizeMax);
         mx[2] = mx[2] + (a2->sizeZ * 0.5f + p->maxDist + d->sizeMax);
     }
-    cam = iosgluGetCameraContext() + 0x5A0;
+    cam = (char *)iosgluGetCameraContext()->clipView;
     __asm__ volatile("");
     clipped = clipByMinMaxCube(mn, mx, cam);
     s2->drawnLeaves = 0;

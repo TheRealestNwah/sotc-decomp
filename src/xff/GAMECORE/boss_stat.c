@@ -3,6 +3,7 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
+#include "object_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "vu0.h"
@@ -26,7 +27,7 @@ extern void _gameWorkSet(int, int);
 extern int _gameWorkChk(int);
 extern void setBossClearCnt(int);
 extern void *SCRGetFirstObj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int GetStageAreaNumberByPos(int);
 extern void *memset(void *, int, unsigned int);
 extern void gStatCheckPointSave(void);
@@ -121,7 +122,8 @@ BossStatus *bossStatGetFromIconGObj(char *icon, int *idx, int *byArea)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     BossStatus *e = (BossStatus *)sh[4];
-    int area = GetStageAreaNumberByPos(*(int *)(GetLayoutClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER])) + 0x134));
+    int area =
+        GetStageAreaNumberByPos((int)GetLayoutClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]))->worldPos);
 
     int n = sh[3];
 

@@ -1,5 +1,7 @@
 /* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
+#include "demo_object.h"
+#include "object_class.h"
 #include "dld.h"
 #include "script_class.h"
 #include "gamecore/demo_end.h"
@@ -71,7 +73,7 @@ extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
 extern ScriptLayout *GetScriptLayoutClass(int);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void SetScriptLayoutObjLetterProcMode(int, int);
 extern int *_SCRMallocAlign(void *, int, int);
 extern void endingflowStartAdpcmSeq(SeqEnt *);
@@ -127,7 +129,7 @@ void demo_PlayerDeathEffectStart(void)
 
 #define SETUP_func_0004FC58(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
-    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
+    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass(th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 #define SETUPG_func_0004FC58(g, d)            \
     {                           \
@@ -165,7 +167,7 @@ extern char *SDemoStationedMotOriData_ENDDEMO3_CAMERA, *SDemoStationedMotOriData
     *SDemoStationedMotOriData_ENDDEMO3_LWS;
 #define SETUP_func_00050678(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                     \
-    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
+    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass(th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 #define SETUPG_func_00050678(g, d)            \
     {                           \
@@ -218,7 +220,7 @@ void demo_end2(void)
     ScriptLayout *lc;
     int *m;
     int cam;
-    char *lay;
+    ObjLayout *lay;
     float f;
     int o;
     int frame;
@@ -243,7 +245,7 @@ void demo_end2(void)
         f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
-    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
+    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO2_CAMERA + 4, (int)lay->worldPos, th,
                                 GameObject_DEMO_END2_STARTER[2], f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     o = GameObject_PLAYER_A_DEMO_MORPH[2];
@@ -260,17 +262,18 @@ void demo_end2(void)
     SETUPG_func_0004FC58(GameObject_GUARD_C, SDemoStationedMotOriData_ENDDEMO2_GUARD_C);
     SETUPG_func_0004FC58(GameObject_GUARD_D, SDemoStationedMotOriData_ENDDEMO2_GUARD_D);
     SETUPG_func_0004FC58(GameObject_GUARD_E, SDemoStationedMotOriData_ENDDEMO2_GUARD_E);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO2_LWS + 4, *(int *)(GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO2_LWS + 4, (int)GetLayoutClass(th)->worldPos,
+                                  th);
     demoManStart(GameObject_DEMO_END2_STARTER[2], m[0]);
     SetScriptObjDeleteCallBackFunc(th, func_0004FC58, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
         m[3] = demoscrCheckDemoFinish();
         if (m[3])
             break;
-        frame = *(int *)(m[0] + 0x40);
+        frame = ((DemoCamObj *)m[0])->cut;
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_END2_STARTER[2]))
             demoManSkip(GameObject_DEMO_END2_STARTER[2], m[0]);
-        endingflowTickAdpcmSeq(*(int *)(m[0] + 0x40));
+        endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         if (frame < 10) {
             if (m[4] == 0) {
                 SetCharacterObjScriptKeyEnableFlagOnDemoOrient(GameObject_DORMIN[2], 1);
@@ -339,7 +342,7 @@ void demo_end3(void)
     ScriptLayout *lc;
     int *m;
     int cam;
-    char *lay;
+    ObjLayout *lay;
     float f;
     int o;
     int frame;
@@ -364,7 +367,7 @@ void demo_end3(void)
         f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
-    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO3_CAMERA + 4, *(int *)(lay + 0x134), th,
+    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO3_CAMERA + 4, (int)lay->worldPos, th,
                                 GameObject_DEMO_END3_STARTER[2], f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     o = GameObject_PLAYER_A_DEMO[2];
@@ -397,11 +400,12 @@ void demo_end3(void)
     SETUPG_func_00050678(GameObject_BIRD_F_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_F);
     SETUPG_func_00050678(GameObject_BIRD_G_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_G);
     SETUPG_func_00050678(GameObject_BIRD_H_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_H);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO3_LWS + 4, *(int *)(GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO3_LWS + 4, (int)GetLayoutClass(th)->worldPos,
+                                  th);
     demoManStart(GameObject_DEMO_END3_STARTER[2], m[0]);
     SetScriptObjDeleteCallBackFunc(th, func_00050678, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
-        frame = *(int *)(m[0] + 0x40);
+        frame = ((DemoCamObj *)m[0])->cut;
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_END3_STARTER[2]))
             demoManSkip(GameObject_DEMO_END3_STARTER[2], m[0]);
         if (frame >= 0x30) {
@@ -417,7 +421,7 @@ void demo_end3(void)
             PAD_func_00050678(0x08, ScriptCtrlDef_SCRDemoCharaR1);
         }
         scrRun();
-        endingflowTickAdpcmSeq(*(int *)(m[0] + 0x40));
+        endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
     }
     func_00050678(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);

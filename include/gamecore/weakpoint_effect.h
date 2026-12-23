@@ -2,6 +2,7 @@
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
 #include "dld.h"
+#include "object_class.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -77,6 +78,30 @@ typedef union {
     DamageWork s;
     char raw[0x2AC];
 } DamageWorkAlias;
+
+/* The film burn texture, whose palette scrolls. MANAGER texture.h has these in full. */
+typedef struct {
+    char pad0[0x8];
+    short clutScroll;
+    short clutTimer;
+} FilmTexWork;
+
+/* Drawing settings, which end in the palette scroll. */
+typedef struct {
+    char pad0[0x40];
+    unsigned int start; /* 0x40 */
+    unsigned int end;
+    int period;
+    int step;
+    int interpolate;
+} FilmTexParam;
+
+typedef struct {
+    char pad0[0xC];
+    FilmTexWork *work;
+    char pad10[0x10];
+    FilmTexParam param; /* 0x20 */
+} FilmTex;
 
 /* One particle emitter of a weak-point effect. */
 typedef struct {
@@ -237,7 +262,7 @@ extern void *iosCreatePartition(void *, int);
 extern void createParamMenu(void *, int);
 extern char *GetDamageClass(void *);
 extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern ScriptLayout *GetScriptLayoutClass(int);
 extern ScriptCharacter *GetScriptCharacterClass(int);
 extern char *bossStatGetActiveBoss(void);

@@ -1,4 +1,5 @@
 /* The discharge special effect: a ring of electric arcs around a point. */
+#include "camera_class.h"
 #include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -66,7 +67,7 @@ extern void SCRSetLWSGeometry(int, int, void *, void *);
 extern int GetLayoutClass(int);
 extern void SetLayoutClassScaleElem(int, void *, int);
 extern ScriptAnimation *GetScriptAnimationClass(int);
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern int clipByMinMaxCube(Vec4 *, Vec4 *, char *);
 extern int *getFogUnderWater(void);
 extern void iosDlPushLayer(int);
@@ -162,7 +163,7 @@ void dischargeMain(char *obj)
         min.f[2] -= w->scale;
         max.f[0] += w->scale;
         max.f[2] += w->scale;
-        if (clipByMinMaxCube(&min, &max, iosgluGetCameraContext() + 0x5A0) != 0)
+        if (clipByMinMaxCube(&min, &max, (char *)iosgluGetCameraContext()->clipView) != 0)
             return;
     }
     color.q = d->color.q;

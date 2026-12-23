@@ -1,5 +1,6 @@
 /* The GAMECORE stage boundary Source group (st_stageboundary .. CreateStageBoundaryManager). */
 
+#include "camera_class.h"
 #include "object_class.h"
 #include "gamecore/stageboundary.h"
 
@@ -12,7 +13,7 @@ extern char RO_0017CE80[];
 extern char rootPtn[];
 extern void *get_main_cameraman(void);
 extern void *get_cur_camera_target(void *);
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern int GetStageContextByPos(StageContext *, void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern void scrRun(void);
@@ -33,7 +34,7 @@ void st_stageboundary(void)
     while (1) {
         if (D_0017A890 == 0) {
             target = get_cur_camera_target(get_main_cameraman());
-            if (GetStageContextByPos(&ctx, iosgluGetCameraContext() + 0x140) != -1 && ctx.id != D_0017A8A0.id) {
+            if (GetStageContextByPos(&ctx, &iosgluGetCameraContext()->pos) != -1 && ctx.id != D_0017A8A0.id) {
                 old = D_0017A8A0;
                 D_0017A8A0 = ctx;
                 if (D_0017A8A0.id != -1) {

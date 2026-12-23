@@ -1,6 +1,7 @@
 #ifndef GAMECORE_DEMO_CAMERA_H
 #define GAMECORE_DEMO_CAMERA_H
 
+#include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "common.h"
@@ -39,21 +40,6 @@ typedef struct {
     unsigned int *handle;
     char pad18[8];
 } OrientInfo;
-
-typedef struct {
-    char pad0[0x10];
-    s128 dir;
-    int f20;
-    int f24;
-    int *obj;
-    int anim;
-    int forward;
-    int demo;
-    int finished;
-    float time;
-    int cut;
-    float speed;
-} DemoCamObj;
 
 typedef struct {
     int tex;
