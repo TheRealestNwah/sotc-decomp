@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/small_manager.h"
 
 #define MGR B_0019B870
@@ -171,21 +172,6 @@ static void func_000B53E0(char *c, int a1, int a2)
     }
 }
 
-static inline float distSq(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
 static inline char *dldResolve(unsigned int *h)
 {
     unsigned int v = *h;
@@ -322,7 +308,7 @@ static void func_000B5548(Mgr *m, char *layout)
         if (pd != 0) {
             for (idx = 0; idx < *pd; idx++, pd = *(unsigned int **)(obj + 0x58)) {
                 Point *pt = (Point *)getLayoutPointData(pd, idx);
-                float d = distSq(pt, *(void **)(layout + 0x134));
+                float d = vu0_distSq(pt, *(void **)(layout + 0x134));
                 float r2 = 22500.0f;
 
                 if (types[pt->type].group != m->group)
@@ -425,7 +411,7 @@ static void func_000B5548(Mgr *m, char *layout)
                         if (dst != 0) {
                             *dst = *o;
                             dst->point = &dst->list.head->data;
-                            dst->dist = distSq(dst->point, *(void **)(layout + 0x134));
+                            dst->dist = vu0_distSq(dst->point, *(void **)(layout + 0x134));
                         }
                     }
                 }
@@ -610,7 +596,7 @@ static void func_000B5548(Mgr *m, char *layout)
 
                                 loadedObj = p->obj;
                                 pos.q = pt->pos;
-                                __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&quat) : "memory");
+                                vu0_clear(&quat);
                                 if (loadedObj != 0) {
                                     geo = buf;
                                     getStageLayoutGeometryPointer(buf, loadedObj, e + 0x10);
