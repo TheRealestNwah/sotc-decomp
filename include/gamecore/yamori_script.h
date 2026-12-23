@@ -5,6 +5,28 @@
 
 /* GAMECORE Yamori B boss script functions (src/xff/GAMECORE/yamori_script.c). */
 
+/* The yamori's AI work. xNNN fields are not understood yet. */
+typedef struct YamoriAIWork {
+    char pad000[0x41B0];
+    float x41B0;
+    float x41B4;
+    float x41B8;
+    float x41BC;
+    char pad41C0[0x4];
+    int x41C4;
+    char pad41C8[0x4];
+    int x41CC;
+    int x41D0;
+    int x41D4;
+    int x41D8;
+    int x41DC;
+    int x41E0;
+    float x41E4;
+    float x41E8;
+    char pad41EC[0x4];
+    char x41F0[0x10];
+} YamoriAIWork;
+
 void nico_yamori2Start(void);
 void SCRFuncYamoriBSendFallKey(int obj);
 void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e, int f, unsigned int *mot, float deg, float g, float off);

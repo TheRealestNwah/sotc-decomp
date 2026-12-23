@@ -136,7 +136,7 @@ extern void setAttainmentPosAndDirAndLock(void *, Vec4 *, Vec4 *);
 extern void bootTexAlphaAnim(void *, void *, float, float);
 extern s128 *getAimIKWork(void *);
 
-static void yamori_boss_thread(char *w);
+static void yamori_boss_thread(YamoriAIWork *w);
 static void func_000D15F8(void *obj);
 static void func_000D1A80(void *obj, float *out, int useMap, int ev);
 static void launch_missile_from_node(void *obj, VecQ *tgt, int node);
@@ -537,7 +537,7 @@ static const Vec4s RO_00180DF0 = { -965.0f, -69.5f, 950.0f, 1.0f };
 
 static const Vec4s RO_00180E00 = { -965.0f, -69.5f, 950.0f, 1.0f };
 
-static void yamori_boss_thread(char *w)
+static void yamori_boss_thread(YamoriAIWork *w)
 {
     void *th = isysGetThisSubThread();
     char *g = gcGlobalVar;
@@ -556,14 +556,14 @@ static void yamori_boss_thread(char *w)
                 || nico_GetCharacterAttackedGPAttr(th, 0x3F0) == 0x170
                 || nico_GetCharacterAttackedGPAttr(th, 0x3F0) == 0x190)
             && ((unsigned int)(d[0x18] - 1) < 2 || d[0x18] == 4)) {
-            *(int *)(w + 0x41E4) = 0;
-            *(int *)(w + 0x41E0) += 1;
+            *(int *)&w->x41E4 = 0;
+            w->x41E0 += 1;
         }
-        if (*(int *)(w + 0x41E0) > 0)
-            *(float *)(w + 0x41E4) += *(float *)(g + 0x180);
-        if (*(float *)(w + 0x41E8) < *(float *)(w + 0x41E4)) {
-            *(float *)(w + 0x41E4) = RO_00180D90;
-            *(int *)(w + 0x41E0) = 0;
+        if (w->x41E0 > 0)
+            w->x41E4 += *(float *)(g + 0x180);
+        if (w->x41E8 < w->x41E4) {
+            w->x41E4 = RO_00180D90;
+            w->x41E0 = 0;
         }
         isysGetThisSubThread();
         SCRExecBossPostProcess(*(int *)w);
@@ -576,7 +576,7 @@ void nico_yamori2Start(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4233);
     char *c;
-    char *w;
+    YamoriAIWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
@@ -589,15 +589,15 @@ void nico_yamori2Start(void)
     *(int *)w = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
-    *(int *)(w + 0x41CC) = 0;
-    *(int *)(w + 0x41C4) = 0;
-    *(int *)(w + 0x41D8) = 0;
-    *(float *)(w + 0x41E4) = RO_00180D94;
-    *(int *)(w + 0x41DC) = 0;
-    *(int *)(w + 0x41D0) = 0;
-    *(int *)(w + 0x41D4) = 0;
-    *(int *)(w + 0x41E0) = 0;
-    *(int *)(w + 0x41E8) = 0;
+    w->x41CC = 0;
+    w->x41C4 = 0;
+    w->x41D8 = 0;
+    w->x41E4 = RO_00180D94;
+    w->x41DC = 0;
+    w->x41D0 = 0;
+    w->x41D4 = 0;
+    w->x41E0 = 0;
+    *(int *)&w->x41E8 = 0;
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
     isysJumpSubThread(yamori_boss_thread, w);
 }
@@ -663,7 +663,7 @@ static void func_000D1A80(void *obj, float *out, int useMap, int ev)
     VecQ v;
     VecQ d;
     Vec4 rot[4];
-    char *ai;
+    YamoriAIWork *ai;
     char *w;
     float ang, lo, hi, a;
     float step, base;
@@ -740,7 +740,7 @@ static void func_000D1A80(void *obj, float *out, int useMap, int ev)
         }
     }
     iosRotMatrixY(rot, -a * 0.017453293f);
-    vu0_scale3(v.f, ZDirVector, -(*(float *)(ai + 0x41C4) + 19.5f));
+    vu0_scale3(v.f, ZDirVector, -(*(float *)&ai->x41C4 + 19.5f));
     v.f[3] = 1.0f;
     vu0_apply(v.f, rot[0], v.f);
     v.f[1] = band * step + base;
@@ -760,7 +760,7 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
     Vec4 pos;
     Vec4 quat;
     float len;
-    char *ai;
+    YamoriAIWork *ai;
     char *w;
     char *anim;
     char *lay;
@@ -773,10 +773,10 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
         analyzeMotionProperty(obj, *(char **)anim, &len, 0, 0, 1.0f, *(float *)(anim + 0xC));
         quatPosToMatrixPinned(m[0], *(float **)(lay + 0x13C), *(float **)(lay + 0x134));
         { float *mi = matInverseRet(m[0], m[0]);
-        vu0_apply(dir.f, mi, (float *)(ai + 0x41F0)); }
+        vu0_apply(dir.f, mi, (float *)(ai->x41F0)); }
         ((int *)dir.f)[1] = 0;
         setAttainMotScaleSlowLegCtrlWork(w + 0x3D10, (vu0_length3b(dir.f) - off) / len);
-        _sendProgramRotInput(obj, w + 0x3D10, ai + 0x41F0, deg * 0.017453293f);
+        _sendProgramRotInput(obj, w + 0x3D10, ai->x41F0, deg * 0.017453293f);
     }
     if (equipmentInvisibilityCloak() == 0) {
         GetMotionNodeQuaternionPos(quat, pos, obj, *(int *)(SkelFocusDef_BOSS_OPT_ATTACK + 8), 1);
@@ -793,16 +793,16 @@ static void launch_missile_from_node(void *obj, VecQ *tgt, int node)
     Vec4 dir;
     float r;
     float r2;
-    char *ai;
+    YamoriAIWork *ai;
 
     ai = GetSCRCharaAIWorkPtr(obj);
     SCRGetCharNodePos(pos, obj, node);
     r = 0.0f;
-    if (*(int *)(ai + 0x41D0) != 0) {
-        if (*(int *)(ai + 0x41D4) != 0) {
-            r = *(float *)(ai + 0x41DC);
+    if (ai->x41D0 != 0) {
+        if (ai->x41D4 != 0) {
+            r = *(float *)&ai->x41DC;
         } else {
-            r = *(float *)(ai + 0x41D8);
+            r = *(float *)&ai->x41D8;
         }
     }
     if (r == 0.0f) {
@@ -945,36 +945,36 @@ void SCRFuncYamoriBDamageCheckMain(void *obj, float limit)
 
 int SCRConditionYamoriBDamageCheckFrontR(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    YamoriAIWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f <= *(float *)(w + 0x41B0)))
+    if (!(0.0f <= w->x41B0))
         r = 0;
     return r;
 }
 
 int SCRConditionYamoriBDamageCheckBackR(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    YamoriAIWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f <= *(float *)(w + 0x41B4)))
+    if (!(0.0f <= w->x41B4))
         r = 0;
     return r;
 }
 
 int SCRConditionYamoriBDamageCheckFrontL(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    YamoriAIWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f <= *(float *)(w + 0x41B8)))
+    if (!(0.0f <= w->x41B8))
         r = 0;
     return r;
 }
 
 int SCRConditionYamoriBDamageCheckBackL(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    YamoriAIWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f <= *(float *)(w + 0x41BC)))
+    if (!(0.0f <= w->x41BC))
         r = 0;
     return r;
 }
