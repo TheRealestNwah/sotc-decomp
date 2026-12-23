@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss script Source group (SCRKnightBossPartsDelete .. SCRConditionKnightGetStandKeyFlag). */
 
+#include "gamecore/boss_ai_work.h"
 #include "gamecore/knight_boss_script.h"
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
@@ -21,39 +22,39 @@ void SCRKnightBossPartsDelete(void *character)
 
 void SCRFuncKnightSetStand(void *actor)
 {
-    void *temp_v0;
+    KnightWork *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    (*(int *)((char *)(temp_v0) + 0x41B0)) = (int) ((*(int *)((char *)(temp_v0) + 0x41B0)) | 1);
+    temp_v0 = (KnightWork *)GetSCRCharaAIWorkPtr(actor);
+    temp_v0->flags = temp_v0->flags | 1;
 }
 
 void SCRFuncKnightSetWalk(void *actor)
 {
     int temp_v0_2;
-    void *temp_v0;
+    KnightWork *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    temp_v0_2 = (*(int *)((char *)(temp_v0) + 0x41B0));
+    temp_v0 = (KnightWork *)GetSCRCharaAIWorkPtr(actor);
+    temp_v0_2 = temp_v0->flags;
     if (!(temp_v0_2 & 4)) {
-        (*(int *)((char *)(temp_v0) + 0x41B0)) = (int) (temp_v0_2 | 2);
+        temp_v0->flags = (int) (temp_v0_2 | 2);
     }
 }
 
 void SCRFuncKnightSetShakeStop(void *actor)
 {
     int temp_v0_2;
-    void *temp_v0;
+    KnightWork *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    temp_v0_2 = (*(int *)((char *)(temp_v0) + 0x41B0));
+    temp_v0 = (KnightWork *)GetSCRCharaAIWorkPtr(actor);
+    temp_v0_2 = temp_v0->flags;
     if (!(temp_v0_2 & 4)) {
-        (*(int *)((char *)(temp_v0) + 0x41B0)) = (int) (temp_v0_2 | 4);
+        temp_v0->flags = (int) (temp_v0_2 | 4);
     }
 }
 
 int SCRConditionKnightGetStandKeyFlag(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41B0)) & 1;
+    return ((KnightWork *)GetSCRCharaAIWorkPtr(actor))->flags & 1;
 }
 
 static void func_00063980(void *character)

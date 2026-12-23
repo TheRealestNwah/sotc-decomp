@@ -1,6 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/narga_boss.h"
@@ -84,14 +84,14 @@ extern char *ScriptCtrlDef_SCRNargaMouthClose;
 
 static int func_0006DFF0(void *collision);
 static int func_0006E028(void *col);
-static void func_0006E098(int *w);
+static void func_0006E098(NargaWork *w);
 
 void nico_nargaBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x5AF3);
     char *c;
-    int *w;
+    NargaWork *w;
     char *worm;
     int r;
 
@@ -99,16 +99,16 @@ void nico_nargaBossStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x5AC0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (NargaWork *)_SCRMallocAlign(part, sizeof(NargaWork), 0x10);
+    *(NargaWork **)(c + 0x1200) = w;
     worm = (char *)w + 0x3D20;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
-    *(long *)((char *)w + 0x5AA8) = 0;
+    w->wayAttr = 0;
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    setRealColJudgeFunc(w + 4, func_0006DFF0);
+    setRealColJudgeFunc(&w->script, func_0006DFF0);
     setRotColCheckWormCtrlWork(worm, 1);
     setObstacleWormCtrlWork(worm, 1);
     setTypeWormCtrlWork(worm, 1);
@@ -207,7 +207,7 @@ static int func_0006E028(void *col)
     return attr == 0x34000000;
 }
 
-static void func_0006E098(int *w)
+static void func_0006E098(NargaWork *w)
 {
     void *th = isysGetThisSubThread();
 
@@ -215,7 +215,7 @@ static void func_0006E098(int *w)
         void *t = isysGetThisSubThread();
         SCRDataCtrlWork *work;
 
-        SCRExecBossPreProcess(*w);
+        SCRExecBossPreProcess(w->boss);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
         work = getSCRDataCtrlWork(th);
@@ -227,7 +227,7 @@ static void func_0006E098(int *w)
         }
         func_0006DEA8(th);
         isysGetThisSubThread();
-        SCRExecBossPostProcess(*w);
+        SCRExecBossPostProcess(w->boss);
         scrRunM(1);
     }
 }

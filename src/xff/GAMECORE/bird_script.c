@@ -1,6 +1,6 @@
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/bird_script.h"
@@ -25,33 +25,33 @@ extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void scrRunM(int);
-static void func_00034C98();
+static void func_00034C98(BirdWork *w);
 
 void nico_birdBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4213);
     char *c;
-    int *w;
+    BirdWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x41E0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (BirdWork *)_SCRMallocAlign(part, sizeof(BirdWork), 0x10);
+    *(BirdWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    setReductionCosUserPathWork(w + 4, 2.09439504f);
-    w[0x41B4 / 4] = 0;
-    w[0x41B8 / 4] = 0;
-    vu0_clear((char *)w + 0x41C0);
-    w[0x41D4 / 4] = 0;
-    w[0x41D8 / 4] = 0;
+    setReductionCosUserPathWork(&w->script, 2.09439504f);
+    w->x41B4 = 0;
+    w->x41B8 = 0;
+    vu0_clear(w->x41C0);
+    w->playerDist = 0.0f;
+    w->lastPlayerDist = 0.0f;
     isysJumpSubThread(func_00034C98, w);
 }
 
@@ -147,7 +147,7 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
   }
 }
 
-static void func_00034C98(char *w)
+static void func_00034C98(BirdWork *w)
 {
     void *th = isysGetThisSubThread();
 
@@ -157,16 +157,16 @@ static void func_00034C98(char *w)
         char *other;
         float d;
 
-        SCRExecBossPreProcess(*(int *)w);
+        SCRExecBossPreProcess(w->boss);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
-        *(float *)(w + 0x41D8) = *(float *)(w + 0x41D4);
+        w->lastPlayerDist = w->playerDist;
         layout = GetLayoutClass((int)th);
         other = (char *)getSCRDataCtrlWork(th)->playerLayout;
         d = vu0_distXZ(layout->worldPos, *(float **)(other + 0x134));
-        *(float *)(w + 0x41D4) = d;
+        w->playerDist = d;
         isysGetThisSubThread();
-        SCRExecBossPostProcess(*(int *)w);
+        SCRExecBossPostProcess(w->boss);
         scrRunM(1);
     }
 }

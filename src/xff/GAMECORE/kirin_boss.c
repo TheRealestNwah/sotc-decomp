@@ -1,3 +1,4 @@
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/kirin_boss.h"
@@ -60,7 +61,7 @@ extern void unloadObj(int *);
 
 /* The ranking helper needs the default aliasing rules. */
 
-static void func_00062C88(int *w);
+static void func_00062C88(KirinWork *w);
 static void T_00062CE8(void);
 
 void nico_kirinBossStart(void)
@@ -68,24 +69,24 @@ void nico_kirinBossStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41F3);
     char *c;
-    int *w;
+    KirinWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x41C0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (KirinWork *)_SCRMallocAlign(part, sizeof(KirinWork), 0x10);
+    *(KirinWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    w[0x41B8 / 4] = 0;
-    w[0x41BC / 4] = 0;
-    w[0x41B4 / 4] = 0;
-    w[0x41B0 / 4] = 0;
+    w->rockTimerOn = 0;
+    w->rockDrop = 0;
+    w->rockTimer = 0.0f;
+    w->rockCount = 0;
     *(int *)((char *)GetLayoutClass(th) + 0x1AC) = 0;
     SetScriptObjDeleteCallBackFunc(th, T_00062CE8, 0);
     isysJumpSubThread(func_00062C88, w);
@@ -198,13 +199,13 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
     float c[4] __attribute__((aligned(16)));
     float dist[8];
     int rank[4];
-    char *fp = GetSCRCharaAIWorkPtr(obj);
+    KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
     char *s1 = resourceData(ref);
     char *d;
     int i, k, r, o;
 
-    if (*(int *)(fp + 0x41B0) < 7 && s1) {
+    if (fp->rockCount < 7 && s1) {
         d = resourceData((unsigned int *)(s1 + 4));
         if (d) {
             float spawnXZ[8][2] = {{90, 153}, {90, 167}, {83, 160}, {97, 160},
@@ -291,11 +292,11 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
                     o = loadObj(d, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
                     if (o) {
                         isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
-                        (*(int *)(fp + 0x41B0))++;
+                        fp->rockCount++;
                     }
                 }
                 i++;
-                if (*(int *)(fp + 0x41B0) >= 6)
+                if (fp->rockCount >= 6)
                     i = 3;
             }
         }
@@ -311,16 +312,16 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
     float c[4] __attribute__((aligned(16)));
     float dist[5];
     int rank[9];
-    char *fp = GetSCRCharaAIWorkPtr(obj);
+    KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
     char *s1 = resourceData(ref);
     char *d;
     int i, k, r, o;
 
-    if (*(int *)(fp + 0x41BC) == 0)
+    if (fp->rockDrop == 0)
         return;
-    if (*(int *)(fp + 0x41B0) >= 7) {
-        *(int *)(fp + 0x41BC) = 0;
+    if (fp->rockCount >= 7) {
+        fp->rockDrop = 0;
         return;
     }
     if (s1) {
@@ -437,11 +438,11 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                 o = loadObj(d, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
                 if (o) {
                     isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
-                    (*(int *)(fp + 0x41B0))++;
+                    fp->rockCount++;
                 }
                 i++;
-                if (*(int *)(fp + 0x41B0) >= 6) {
-                    *(int *)(fp + 0x41BC) = 0;
+                if (fp->rockCount >= 6) {
+                    fp->rockDrop = 0;
                     i = 9;
                 }
             }
@@ -449,18 +450,18 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
     }
 }
 
-static void func_00062C88(int *w)
+static void func_00062C88(KirinWork *w)
 {
     isysGetThisSubThread();
 
     while (1) {
         void *t = isysGetThisSubThread();
 
-        SCRExecBossPreProcess(*w);
+        SCRExecBossPreProcess(w->boss);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
         isysGetThisSubThread();
-        SCRExecBossPostProcess(*w);
+        SCRExecBossPostProcess(w->boss);
         scrRunM(1);
     }
 }

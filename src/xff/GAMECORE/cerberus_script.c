@@ -1,4 +1,4 @@
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/cerberus_script.h"
@@ -426,39 +426,39 @@ void nico_cerberusRStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4203);
     char *c;
-    char *w;
+    CerberusWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x41D0, 0x10);
-    *(char **)(c + 0x1200) = w;
+    w = (CerberusWork *)_SCRMallocAlign(part, sizeof(CerberusWork), 0x10);
+    *(CerberusWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *(int *)w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    *(int *)(w + 0x41C8) = 0;
-    *(int *)(w + 0x41B0) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_HEAD, th, SkelFocusDef_LEO_HEAD);
-    _SCRStartLWS(*(int *)(w + 0x41B0), -1, 2, 0);
-    *(int *)(w + 0x41B4) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_NECK1, th, SkelFocusDef_LEO_NECK_B);
-    _SCRStartLWS(*(int *)(w + 0x41B4), -1, 2, 0);
-    *(int *)(w + 0x41B8) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_NECK2, th, SkelFocusDef_LEO_NECK_A);
-    _SCRStartLWS(*(int *)(w + 0x41B8), -1, 2, 0);
-    *(int *)(w + 0x41BC) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_BACK, th, SkelFocusDef_LEO_CHEST);
-    _SCRStartLWS(*(int *)(w + 0x41BC), -1, 2, 0);
-    *(int *)(w + 0x41C0) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_KATA_L, th, SkelFocusDef_LEO_F_MOMO_L);
-    _SCRStartLWS(*(int *)(w + 0x41C0), -1, 2, 0);
-    *(int *)(w + 0x41C4) = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_KATA_R, th, SkelFocusDef_LEO_F_MOMO_R);
-    _SCRStartLWS(*(int *)(w + 0x41C4), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41B0), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41B4), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41B8), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41BC), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41C0), -1, 2, 0);
-    _SCRStartLWS(*(int *)(w + 0x41C4), -1, 2, 0);
+    w->playerParent = 0;
+    w->armorHead = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_HEAD, th, SkelFocusDef_LEO_HEAD);
+    _SCRStartLWS(w->armorHead, -1, 2, 0);
+    w->armorNeck1 = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_NECK1, th, SkelFocusDef_LEO_NECK_B);
+    _SCRStartLWS(w->armorNeck1, -1, 2, 0);
+    w->armorNeck2 = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_NECK2, th, SkelFocusDef_LEO_NECK_A);
+    _SCRStartLWS(w->armorNeck2, -1, 2, 0);
+    w->armorBack = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_BACK, th, SkelFocusDef_LEO_CHEST);
+    _SCRStartLWS(w->armorBack, -1, 2, 0);
+    w->armorShoulderL = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_KATA_L, th, SkelFocusDef_LEO_F_MOMO_L);
+    _SCRStartLWS(w->armorShoulderL, -1, 2, 0);
+    w->armorShoulderR = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_CERBERUS_ARMOR_KATA_R, th, SkelFocusDef_LEO_F_MOMO_R);
+    _SCRStartLWS(w->armorShoulderR, -1, 2, 0);
+    _SCRStartLWS(w->armorHead, -1, 2, 0);
+    _SCRStartLWS(w->armorNeck1, -1, 2, 0);
+    _SCRStartLWS(w->armorNeck2, -1, 2, 0);
+    _SCRStartLWS(w->armorBack, -1, 2, 0);
+    _SCRStartLWS(w->armorShoulderL, -1, 2, 0);
+    _SCRStartLWS(w->armorShoulderR, -1, 2, 0);
     SetCharacterObjParentPlaneDiscontinuousJudgeFunc(th, judge_parent_plane);
     isysJumpSubThread((void (*)(void))cerberus_thread, w);
 }
@@ -489,7 +489,7 @@ int SCRConditionSendDamageToCollisionObject2(void *obj, int a1, int a2, int a3, 
 /* Sends damage if the hit passes the attribute and angle tests and a table entry matches the two parts. */
 static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float angle, unsigned int *h)
 {
-    char *aiw;
+    CerberusWork *aiw;
     long attr;
     int ok;
     ObjLayout *lc;
@@ -504,7 +504,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
     char *a;
     char *b;
 
-    aiw = GetSCRCharaAIWorkPtr();
+    aiw = (CerberusWork *)GetSCRCharaAIWorkPtr();
     attr = nico_GetGeometryPointerAttr(geo);
     ok = 1;
     if (mask != -1) {
@@ -538,7 +538,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
                     continue;
                 if (GetLayoutClass(go) == 0 || (char *)GetLayoutClass(go)->releaseArg != b)
                     continue;
-                if (GetLayoutClass(*(void **)(aiw + 0x41C8)) == 0 || (char *)GetLayoutClass(*(void **)(aiw + 0x41C8))->releaseArg != a)
+                if (GetLayoutClass((void *)aiw->playerParent) == 0 || (char *)GetLayoutClass((void *)aiw->playerParent)->releaseArg != a)
                     continue;
                 if (execCondition(obj, &e[2])) {
                     SendCharaAttackMsg(obj, go, geo, -1, 0.0f);
@@ -621,14 +621,14 @@ void SCRCerberusEventLineCut(void *actor, int line)
 /* Switches the armor pieces to their broken motions. */
 void SCRCerberusArmorBroken(void *a)
 {
-    char *ai = GetSCRCharaAIWorkPtr(a);
+    CerberusWork *ai = (CerberusWork *)GetSCRCharaAIWorkPtr(a);
 
-    _SCRStartLWS(*(int *)(ai + 0x41B0), -1, 4, 0);
-    _SCRStartLWS(*(int *)(ai + 0x41C0), -1, 4, 0);
-    _SCRStartLWS(*(int *)(ai + 0x41C4), -1, 4, 0);
-    _SCRStartLWS(*(int *)(ai + 0x41B4), -1, 3, 0);
-    _SCRStartLWS(*(int *)(ai + 0x41B8), -1, 3, 0);
-    _SCRStartLWS(*(int *)(ai + 0x41BC), -1, 3, 0);
+    _SCRStartLWS(ai->armorHead, -1, 4, 0);
+    _SCRStartLWS(ai->armorShoulderL, -1, 4, 0);
+    _SCRStartLWS(ai->armorShoulderR, -1, 4, 0);
+    _SCRStartLWS(ai->armorNeck1, -1, 3, 0);
+    _SCRStartLWS(ai->armorNeck2, -1, 3, 0);
+    _SCRStartLWS(ai->armorBack, -1, 3, 0);
 }
 
 /* Asks for a motion shift with a do-nothing callback. */
@@ -689,9 +689,9 @@ static int clip_accept_other(int a, int b)
 /* Remembers the object the player's collision is parented to. */
 void SCRFuncCerberusSetPlayerParentObj(void *obj)
 {
-    char *aiw = GetSCRCharaAIWorkPtr(obj);
+    CerberusWork *aiw = (CerberusWork *)GetSCRCharaAIWorkPtr(obj);
 
-    *(int *)(aiw + 0x41C8) = *(int *)((char *)getPlayerColCont2(getSCRDataCtrlWork(obj)->player) + 0x10);
+    aiw->playerParent = *(int *)((char *)getPlayerColCont2(getSCRDataCtrlWork(obj)->player) + 0x10);
 }
 
 /* Empty motion shift callback. */

@@ -1,6 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "vu0.h"
 #include "gamecore/knight_boss.h"
 
@@ -58,23 +58,23 @@ void nico_KnightBossStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41F3);
     char *c;
-    int *w;
+    KnightWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x41C0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (KnightWork *)_SCRMallocAlign(part, sizeof(KnightWork), 0x10);
+    *(KnightWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    w[0x41B0 / 4] = 0;
-    w[0x41B4 / 4] = 0;
-    w[0x41B8 / 4] = 0;
+    w->flags = 0;
+    w->walkTimer = 0.0f;
+    w->shakeTimer = 0.0f;
     if (_gameFlagChk(0x10A)) {
         _SCRStartLWS(GameObject_KNIGHT_ARM_PARTS[2], -1, 1, 0);
         _SCRStartLWS(GameObject_KNIGHT_ARM_BREAK[2], -1, 1, 0);
@@ -114,48 +114,48 @@ static void func_000631A0(void *character)
 
 int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float moveTime, float stopTime)
 {
-    char *ai;
+    KnightWork *ai;
     SCRDataCtrlWork *scr;
     int flag;
     float t;
     float u;
     int n;
 
-    ai = GetSCRCharaAIWorkPtr(chara);
+    ai = (KnightWork *)GetSCRCharaAIWorkPtr(chara);
     scr = getSCRDataCtrlWork(chara);
-    flag = *(int *)(ai + 0x41B0);
+    flag = ai->flags;
     if (flag & 2) {
-        t = *(float *)(ai + 0x41B4);
+        t = ai->walkTimer;
         if (t < stopTime) {
             u = t + DT;
-            *(float *)(ai + 0x41B4) = u;
+            ai->walkTimer = u;
             t = u;
         }
         if (stopTime <= t) {
             register int *p asm("$3") = ScriptCtrlDef_SCRKnightMoveStop; /* pins the pointer to $v1 like the Original */
 
             CharaCtrlSetScriptCtrlStatus(chara, p[1]);
-            flag = *(int *)(ai + 0x41B0);
+            flag = ai->flags;
         }
         if (flag & 1) {
-            *(float *)(ai + 0x41B4) += DT;
-            if (moveTime + stopTime <= *(float *)(ai + 0x41B4)) {
+            ai->walkTimer += DT;
+            if (moveTime + stopTime <= ai->walkTimer) {
                 n = flag ^ 3;
-                *(float *)(ai + 0x41B4) = 0.0f;
-                *(int *)(ai + 0x41B0) = n;
+                ai->walkTimer = 0.0f;
+                ai->flags = n;
                 flag = n;
             }
         }
     }
     if (flag & 4) {
-        *(float *)(ai + 0x41B8) += DT;
+        ai->shakeTimer += DT;
         __asm__ volatile("" ::: "memory");
         if (COL(0x10) || COL(0x20)) {
-            *(float *)(ai + 0x41B8) += DT;
+            ai->shakeTimer += DT;
         }
-        if (waitTime <= *(float *)(ai + 0x41B8)) {
-            *(float *)(ai + 0x41B8) = 0.0f;
-            *(int *)(ai + 0x41B0) ^= 4;
+        if (waitTime <= ai->shakeTimer) {
+            ai->shakeTimer = 0.0f;
+            ai->flags ^= 4;
         }
     } else {
         if (COL(0x10) || COL(0x20)) {

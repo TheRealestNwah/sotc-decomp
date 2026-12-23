@@ -3,7 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
@@ -166,15 +166,15 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     Pair held;
     char pt[0x10] __attribute__((aligned(16)));
     struct { Vec4s v80; Vec4s nrm; Vec4s vA0; Vec4s vB0; } L;
-    char *work;
+    MinotaurCWork *work;
     char *attain;
     SCRDataCtrlWork *ctrl;
     char *grp;
     float scale;
 
-    work = GetSCRCharaAIWorkPtr(obj);
+    work = (MinotaurCWork *)GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
-    attain = work + 0x10;
+    attain = (char *)&work->script;
     *(s128 *)&L.v80 = *(s128 *)ctrl->playerLayout->worldPos;
     held.x = ex;
     held.y = ey;
@@ -197,27 +197,27 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
         long long attr = GetGeometryPointerCharColAttr(buf);
         if ((attr & 0x3F800000000000LL) == 0x2000000000000LL) {
             vu0_scale3(&L.vA0, &L.nrm, c);
-            if (*(int *)(work + 0x41FC) != 2) {
-                *(int *)(work + 0x41FC) = 2;
-                if (*(int *)(work + 0x41F8) == 0)
-                    *(int *)(work + 0x41F8) = 1;
+            if (work->wallKind != 2) {
+                work->wallKind = 2;
+                if (work->wallChanged == 0)
+                    work->wallChanged = 1;
             }
             goto done;
         } else if ((attr & 0x3F800000000000LL) == 0x1800000000000LL) {
             vu0_scale3(&L.vA0, &L.nrm, b);
-            if (*(int *)(work + 0x41FC) != 2) {
-                *(int *)(work + 0x41FC) = 2;
-                if (*(int *)(work + 0x41F8) == 0)
-                    *(int *)(work + 0x41F8) = 1;
+            if (work->wallKind != 2) {
+                work->wallKind = 2;
+                if (work->wallChanged == 0)
+                    work->wallChanged = 1;
             }
             goto done;
         }
     weak:
         vu0_scale3(&L.vA0, &L.nrm, a);
-        if (*(int *)(work + 0x41FC) != 1) {
-            *(int *)(work + 0x41FC) = 1;
-            if (*(int *)(work + 0x41F8) == 0)
-                *(int *)(work + 0x41F8) = 1;
+        if (work->wallKind != 1) {
+            work->wallKind = 1;
+            if (work->wallChanged == 0)
+                work->wallChanged = 1;
         }
     done:;
     }
@@ -226,10 +226,10 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     vu0_scale3(&L.vB0, &L.nrm, -1.0f);
     L.vB0.w = 1.0f;
     setAttainmentPosAndDir(attain, &L.vA0, &L.vB0);
-    *(int *)(work + 0x41F0) = 1;
+    work->wallTarget = 1;
     return;
 fail:
-    *(int *)(work + 0x41F0) = 0;
+    work->wallTarget = 0;
 }
 
 int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long ex0, long long ex1, int u4, int u5, unsigned int *key, float f0, float f1, float f2)
@@ -411,30 +411,30 @@ static int func_0006BC58(void *collision, long *mask)
 
 int SCRConditionMinoCTargetWallChangeChack(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F8));
+    return ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->wallChanged;
 }
 
 void SCRFuncMinoCTargetWallReset(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F8)) = 0;
+    ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->wallChanged = 0;
 }
 
 void SCRFuncMinoCAtkCountInit(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41E8)) = 0;
+    ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->attackCount = 0;
 }
 
 void SCRFuncMinoCAddAtkCount(void *actor)
 {
-    void *temp_v0;
+    MinotaurCWork *temp_v0;
 
-    temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    (*(int *)((char *)(temp_v0) + 0x41E8)) = (int) ((*(int *)((char *)(temp_v0) + 0x41E8)) + 1);
+    temp_v0 = (MinotaurCWork *)GetSCRCharaAIWorkPtr(actor);
+    temp_v0->attackCount = temp_v0->attackCount + 1;
 }
 
 int SCRConditionMinoCAtkCountChack(int a, int n)
 {
-    return n < *(int *)(((char *)GetSCRCharaAIWorkPtr((void *)a)) + 0x41E8);
+    return n < ((MinotaurCWork *)GetSCRCharaAIWorkPtr((void *)a))->attackCount;
 }
 
 void SCRMinoCSetAddFlag(void *character)
@@ -449,27 +449,27 @@ void SCRMinoCResetAddFlag(void *character)
 
 int SCRConditionMinoCAddFlagChack(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41EC));
+    return ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->addFlag;
 }
 
 int SCRConditionMinoCWallCaseFlagChack(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F0));
+    return ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->wallTarget;
 }
 
 void SCRFuncMinoCSetPlayerInCorridorFlag(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F4)) = 1;
+    ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->playerInCorridor = 1;
 }
 
 void SCRFuncMinoCResetPlayerInCorridorFlag(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F4)) = 0;
+    ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->playerInCorridor = 0;
 }
 
 int SCRFuncMinoCPlayerInCorridorFlagChack(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41F4));
+    return ((MinotaurCWork *)GetSCRCharaAIWorkPtr(actor))->playerInCorridor;
 }
 
 void SCRMinotourCResetWeaponCameraFlag(void *character)
@@ -479,11 +479,11 @@ void SCRMinotourCResetWeaponCameraFlag(void *character)
 
 static void func_0006BE58(void *obj)
 {
-    char *w;
+    MinotaurCWork *w;
 
-    w = GetSCRCharaAIWorkPtr(obj);
+    w = (MinotaurCWork *)GetSCRCharaAIWorkPtr(obj);
     if (!_gameFlagChk(0x13F)) {
-        *(int *)(w + 0x4200) = 1;
+        w->dropWeapon = 1;
     }
 }
 
@@ -500,7 +500,7 @@ static void func_0006BED0(void)
 
     obj = (void *)SCRGetFirstObj(GC + 0x2B8);
     if (obj != 0) {
-        *(int *)(GetSCRCharaAIWorkPtr(obj) + 0x41EC) = 1;
+        ((MinotaurCWork *)GetSCRCharaAIWorkPtr(obj))->addFlag = 1;
     }
 }
 
@@ -510,7 +510,7 @@ static void func_0006BF08(void)
 
     obj = (void *)SCRGetFirstObj(GC + 0x2B8);
     if (obj != 0) {
-        *(int *)(GetSCRCharaAIWorkPtr(obj) + 0x41EC) = 0;
+        ((MinotaurCWork *)GetSCRCharaAIWorkPtr(obj))->addFlag = 0;
     }
 }
 

@@ -1,6 +1,7 @@
 /* Leo boss Source group: the torch-grab loop leoTorch, the torch sub-thread
    (func_00063C70), nico_leoBossStart and its delete callback (func_00064200). */
 
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/leo_boss.h"
@@ -150,33 +151,33 @@ void nico_leoBossStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4203);
     char *c;
-    int *w;
+    LeoWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x41D0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (LeoWork *)_SCRMallocAlign(part, sizeof(LeoWork), 0x10);
+    *(LeoWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     scrRunM(1);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
     if (_gameFlagChk(0x125) == 0) {
-        w[0x41B0 / 4] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER0, th, SkelFocusDef_LEO_NECK_A);
-        _SCRStartLWS(w[0x41B0 / 4], -1, 2, 0);
-        w[0x41B4 / 4] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER1, th, SkelFocusDef_LEO_CHEST);
-        _SCRStartLWS(w[0x41B4 / 4], -1, 2, 0);
-        w[0x41B8 / 4] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER2, th, SkelFocusDef_LEO_WAIST);
-        _SCRStartLWS(w[0x41B8 / 4], -1, 2, 0);
-        w[0x41BC / 4] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER3, th, SkelFocusDef_LEO_TAIL_A);
-        _SCRStartLWS(w[0x41BC / 4], -1, 2, 0);
-        w[0x41C0 / 4] = 0;
+        w->armor[0] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER0, th, SkelFocusDef_LEO_NECK_A);
+        _SCRStartLWS(w->armor[0], -1, 2, 0);
+        w->armor[1] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER1, th, SkelFocusDef_LEO_CHEST);
+        _SCRStartLWS(w->armor[1], -1, 2, 0);
+        w->armor[2] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER2, th, SkelFocusDef_LEO_WAIST);
+        _SCRStartLWS(w->armor[2], -1, 2, 0);
+        w->armor[3] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER3, th, SkelFocusDef_LEO_TAIL_A);
+        _SCRStartLWS(w->armor[3], -1, 2, 0);
+        w->armorStage = 0;
     } else {
-        w[0x41C0 / 4] = 2;
+        w->armorStage = 2;
     }
     B_0018AF80 = 0;
     {

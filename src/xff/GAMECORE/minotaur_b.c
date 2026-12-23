@@ -1,6 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_b.h"
@@ -77,21 +77,21 @@ void nico_BossMinotaurStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4223);
     char *c;
-    int *w;
+    MinotaurBWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x41F0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (MinotaurBWork *)_SCRMallocAlign(part, sizeof(MinotaurBWork), 0x10);
+    *(MinotaurBWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    setRealColJudgeFunc(w + 4, func_0006A930);
-    w[0x41E0 / 4] = 0;
+    setRealColJudgeFunc(&w->script, func_0006A930);
+    w->breakingWalls = 0;
     isysJumpSubThread(func_0006A960, w);
 }
 
@@ -105,13 +105,13 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     Vec4 v90;
     Vec4 nrm;
     int hit = 0;
-    char *work;
+    MinotaurBWork *work;
     char *attain;
     SCRDataCtrlWork *ctrl;
 
-    work = GetSCRCharaAIWorkPtr(obj);
+    work = (MinotaurBWork *)GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
-    attain = work + 0x10;
+    attain = (char *)&work->script;
     *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     held.x = ex;
     held.y = ey;
@@ -150,12 +150,12 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
     char buf[0x60];
     float q[4] __attribute__((aligned(16)));
     float pos[4] __attribute__((aligned(16)));
-    char *work = GetSCRCharaAIWorkPtr(self);
+    MinotaurBWork *work = (MinotaurBWork *)GetSCRCharaAIWorkPtr(self);
     char *obj = dldData(h);
     ObjLayout *lay;
     int i;
 
-    if (*(int *)(work + 0x41E0) < 4 && obj != 0 && *(void **)(obj + 8) != 0 && GetCharacterClass(*(void **)(obj + 8)) != 0) {
+    if (work->breakingWalls < 4 && obj != 0 && *(void **)(obj + 8) != 0 && GetCharacterClass(*(void **)(obj + 8)) != 0) {
         char **slot = (char **)(GetCharacterClass(*(void **)(obj + 8))->anim);
 
         if (dldResolve(bone) == *slot) {
@@ -205,7 +205,7 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
                         bone = (unsigned int *)CheckPositionInsideOfJudgeVolumeObject(buf, *(void **)(GameObject_CANOSSA_ENV + 8), vh, pos);
                     if (bone) {
                         CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), *(int *)(ScriptCtrlDef_SCRCanossaWallBreak + 4));
-                        (*(int *)(work + 0x41E0))++;
+                        work->breakingWalls++;
                         break;
                     }
                 }
