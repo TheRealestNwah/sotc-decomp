@@ -208,71 +208,10 @@ static inline float xzlen(void *a, void *b)
     return r;
 }
 
-/* the same with a "memory" clobber */
-static inline float xzlenMem(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2", "memory");
-    return d;
-}
-
-/* vu0_length3 with a "memory" clobber */
-static inline float lengthMem(void *v)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(v) : "$2", "memory");
-    return len;
-}
-
-/* one operand, unlike vu0_normalize3 */
-static inline void normalize3(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 /* passes its pointer twice: the Original holds it in two registers */
 static inline void normalize3InOut(void *v)
 {
     vu0_normalize3(v, v);
-}
-
-static inline void unitRowMem(void *d)
-{
-    __asm__ __volatile__("sqc2 $vf0, 0x0(%0)\n" : : "r"(d) : "memory");
-}
-
-static inline void unitRow(float *out)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out));
 }
 
 static inline void quatToMatrix(float *out, float *quat)
@@ -307,49 +246,11 @@ static inline void quatToMatrix(float *out, float *quat)
                          : : "r"(out), "r"(quat));
 }
 
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 /* scale3 with the float pinned to $2, for the first call in updateHorseCtrlWork */
 static inline void scale3r2(void *d, void *a, float s)
 {
     register float t __asm__("$2") = s;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(t) : "memory");
+    vu0_scale3(d, a, t);
 }
 
 static inline float dot4(Vec *a, Vec *b)
@@ -373,24 +274,7 @@ static inline void negate4b(Vec *v)
     register float m __asm__("$3");
     __asm__("" : "+f"(m0));
     m = m0;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(m) : "memory");
-}
-
-static inline void lerp4(Vec *out, Vec *a, Vec *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+    vu0_mulBy4(v, m);
 }
 
 /* also copies *q to b, so the load lands after the first argument setup */
@@ -402,7 +286,7 @@ static inline void blend4x(Vec *out, Vec *q, Vec *b, Vec *a, float t)
     __asm__("" : "+m"(dsign));
     if (*(int *)&dsign < 0)
         negate4b(b);
-    lerp4(out, a, b, t);
+    vu0_lerp4(out, a, b, t);
     vu0_normalize4(out);
 }
 
@@ -487,9 +371,9 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
         register float *m __asm__("$2") = w.inv[0];
         quatToMatrix(m, w.chr->quat);
         m += 12;
-        unitRow(m);
+        vu0_clear(m);
     }
-    matInverse(q->mat[0], q->inv[0]);
+    vu0_invert(q->mat[0], q->inv[0]);
     p->ctrl = ctrl;
     calcPassageDirs((char *)p);
     q->chr->x5E4 = 1.0f;
@@ -523,7 +407,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
         if (ld != 0 && (ld->h10 == 0x200 || ld->h12 == 0x200))
             return;
         vu0_sub4(&a, p->target, p->obj->pos);
-        normalize3(&a);
+        vu0_unit3(&a);
         d.q = a.q;
         d.v.y = 0.0f;
         GetQuaternionByAxisDirZY(&c, &d, &YUnitVector);
@@ -564,7 +448,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
             CalcFootVec(&c, &a, &p->x100, dir);
             len = vu0_length3(&c);
             if (p->chr->x3E4 <= len) {
-                normalize3(&c);
+                vu0_unit3(&c);
                 vu0_scale3(&c, &c, len - p->chr->x3E4);
                 vu0_add4(&a, &a, &c);
                 a.v.w = 1.0f;
@@ -614,8 +498,8 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
                                 vu0_sub4(&e, &b, p->obj->pos);
                                 d.v.y = 0.0f;
                                 e.v.y = 0.0f;
-                                normalize3(&d);
-                                normalize3(&e);
+                                vu0_unit3(&d);
+                                vu0_unit3(&e);
                                 if (iosGetCosf(0.52359879f) > vu0_dot3(&d, &e)) {
                                     if (ctrl->xA0 < p->xAC * dist || 1.25f * f21 < ctrl->xF0)
                                         flag = 1;
@@ -631,7 +515,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
         }
         vu0_sub4(&c, &a, &p->x110);
         c.v.y = 0.0f;
-        normalize3(&c);
+        vu0_unit3(&c);
         xl = xzlen(&b, p->obj->pos);
         dt = vu0_dot3(&c, dir);
         a3 = ctrl->xD4;
@@ -663,7 +547,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
             if (p->x144 != 0) {
                 vu0_apply(&c, p->mat, &p->x150);
                 c.v.y = 0.0f;
-                normalize3(&c);
+                vu0_unit3(&c);
                 moveToPassagePoint(&p->x100, &c, 0, 0, 1, (char *)p);
             } else {
                 moveToPassagePoint(&p->x100, &p->xD0, 0, 0, 1, (char *)p);
@@ -689,10 +573,10 @@ static void calcPassageDirs(char *w)
     float a;
 
     *(int *)(w + 0x144) = 0;
-    unitRowMem(w + 0x150);
+    vu0_clear(w + 0x150);
     vu0_apply(t, w + 0x20, *(char **)(w + 0x18) + 0x30);
     t[1] = 0.0f;
-    *(float *)(w + 0x140) = lengthMem(t);
+    *(float *)(w + 0x140) = vu0_length3(t);
     if (*(void **)(w + 0xC) == 0)
         return;
     if (*(void **)(w + 0x10) != 0) {
@@ -735,7 +619,7 @@ static void calcPassageDirs(char *w)
     *(float *)(w + 0x130) = iosGetATan2fExact(*(float *)(w + 0xD0), *(float *)(w + 0xD8));
     *(float *)(w + 0x134) = iosGetATan2fExact(*(float *)(w + 0xF0), *(float *)(w + 0xF8));
     *(float *)(w + 0x138) = a - *(float *)(w + 0x130);
-    *(float *)(w + 0x13C) = xzlenMem(w + 0x110, w + 0x100);
+    *(float *)(w + 0x13C) = vu0_distXZ(w + 0x110, w + 0x100);
 }
 
 /* Steers towards a passage point: turn, stop, jump and slow-down commands. */
@@ -954,7 +838,7 @@ static void steerToAttainPoint(char *w, int flag)
     vu0_apply(d, w + 0x20, d);
     d[1] = 0.0f;
     len = vu0_length3(d);
-    normalize3(d);
+    vu0_unit3(d);
     ang = iosGetATan2fExact(d[0], d[2]);
     ang = adjustCurveAngleForCollision(w, ang, 1.5707963f, 2.0f);
     dang = (ang - *(float *)(p + 0x60)) / gcGlobalVar.x190;
