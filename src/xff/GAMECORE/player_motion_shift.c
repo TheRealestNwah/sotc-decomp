@@ -111,15 +111,6 @@ static inline void rotByAxis(float *out, float *base, short ang, float *axis)
     vu0_quatMul(out, base, rot);
 }
 
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 /* Whether the player is on a surface that the cloth goes over. */
 int nico_playerClothOverSurfDetectFunc(void *character)
 {
