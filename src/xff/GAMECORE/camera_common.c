@@ -243,58 +243,62 @@ typedef union {
     FVec4 f;
 } VecQ;
 
-static int func_000DCC98(float *out, AimRot *s, float from, float step, float aim);
-static void func_000DCE28(TargetVisibility *ctx, void *pos, CameraWork *cam, void *arg);
-static int func_000DD1C8(int owner, int a1, CameraWork *camera, CameraVec *from, CameraVec *target, int t1);
-static void func_000DD3A8(int outAddr, TargetVisibility *st0, char *co, int a3, int move, void *pos0, int camAddr,
-                          float dt);
-static void func_000DD928(TargetOffset *w, CameraWork *cam, void *to);
-static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, GameCamera *base);
-static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt, char *cam, int forced,
-                          void *m1, void *m2, void *pos, int opt);
-static float func_000DE0A8(TargetOffset *obj, int *prm0, CameraWork *cam, int forced, float dt);
-static void func_000DED78(s128 *out, CameraWork *cam, int mode, float time);
-static void func_000DF090(FollowRot *c, CameraWork *b, float t);
-static int func_000DF200(FollowRot *c, CameraWork *b, char *mode, float t);
-static void func_000DF418(void *out, float *pos, float *base, char *lim, void *mtx);
-static void func_000DF598(float *dst, FollowRot *w, float *v, char **pp);
-static float func_000E15F8(float value, float limit);
-static void func_000E1620(AimRot *object);
-static void func_000E1650(AimRot *object);
-static int func_000E1658(AimRot *object, float from, float aim, float high, float low);
-static float func_000E16F0(AimRot *object, float a, float b, float center);
-static void func_000E1788(AimRot *object, int force, float from, float aim);
-static void func_000E1820(CameraTarget *object);
-static void func_000E1890(MotionParam *output, char *camera, MotionParam *previous, MotionParam *current, float ratio);
-static void func_000E1970(TargetOffset *self);
-static void func_000E19E0(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, CameraWork *a, GameCamera *cam, int c, float rate,
-                          float dt);
-static int func_000E1AD0(float *a, int **b);
-static int func_000E1B48(int a);
-static int func_000E1B58(int a);
-static int func_000E1B68(void *a, char *b);
-static int func_000E1C10(CameraHeightView *c, float f);
-static void func_000E1C38(NoiseWork *w, char *obj);
-static void func_000E1CF0(WarpCntrl *s, CameraWarpView *g, float dt);
-static void func_000E1D58(WarpCntrl *a, CameraWork *b, float yaw, float pitch, float dt);
-static void func_000E1E48(WarpCntrl *a, CameraWork *b, float r, float dt);
-static int func_000E1EC8(void *a, char *b);
-static float func_000E1ED8(void *obj, void *unused, RegionParam *prm, char *target);
-static void func_000E1FA8(int *n, int *ids);
-static void func_000E2030(char *a, char *b, void *cam);
-static void func_000E2118(void *self, float t, int u1, int u2, int p);
-static void func_000E2178(void *a, int *b, int reset, float rate);
-static float func_000E2278(float a, float b, float min);
-static float func_000E22C0(FollowRot *control, void *camera, float delta);
-static float func_000E22E0(FollowRot *control, void *camera, float delta);
-static float func_000E2308(FollowRot *control, void *camera, float delta);
-static float func_000E2330(void *object, void *unused);
-static float func_000E2358(char *ratio, void *value, float target, float delta);
-static void func_000E23E8(FollowRot *obj, void *a, void *b, void *c, SpringParam **prm, char *mode, float t);
-static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t);
-static float func_000E2670(void *pos, void *neg, float t);
-static void func_000E26E8(float *a, float *b, float *v, char **pp, float fa, float fb);
-static float func_000E27F0(float *vec, ViewAngleWork *w);
+static int stepAimRotValue(float *out, AimRot *s, float from, float step, float aim);
+static void updateTargetPosFilter(TargetVisibility *ctx, void *pos, CameraWork *cam, void *arg);
+static int stepCameraRewind(int owner, int a1, CameraWork *camera, CameraVec *from, CameraVec *target, int t1);
+static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, int a3, int move, void *pos0,
+                                 int camAddr,
+                                 float dt);
+static void updateLookAtBlocked(TargetOffset *w, CameraWork *cam, void *to);
+static void makeTargetDesc(TargetDesc *out, char *cam, char *ctl, GameCamera *base);
+static void calcTargetOffset(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt, char *cam,
+                             int forced,
+                             void *m1, void *m2, void *pos, int opt);
+static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, int forced, float dt);
+static void updateLookAtVelocity(s128 *out, CameraWork *cam, int mode, float time);
+static void updateFollowAxisWeights(FollowRot *c, CameraWork *b, float t);
+static int turnTowardLookAt(FollowRot *c, CameraWork *b, char *mode, float t);
+static void calcLocalLookOffset(void *out, float *pos, float *base, char *lim, void *mtx);
+static void rotateByTargetAngle(float *dst, FollowRot *w, float *v, char **pp);
+static float getLimitRatio(float value, float limit);
+static void resetAimRot(AimRot *object);
+static void stopAimRot(AimRot *object);
+static int startAimRotOutsideRegion(AimRot *object, float from, float aim, float high, float low);
+static float getNearerAngle(AimRot *object, float a, float b, float center);
+static void setAimRotDirection(AimRot *object, int force, float from, float aim);
+static void updateMotionParamOutput(CameraTarget *object);
+static void interpMotionParam(MotionParam *output, char *camera, MotionParam *previous, MotionParam *current,
+                              float ratio);
+static void resetTargetOffset(TargetOffset *self);
+static void addAvoidOffset(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, CameraWork *a,
+                           GameCamera *cam, int c, float rate,
+                           float dt);
+static int hasSideOffset(float *a, int **b);
+static int isOffsetMode3Or4(int a);
+static int isOffsetMode1Or2(int a);
+static int isDirRatioMotionKind(void *a, char *b);
+static int isViewHeightInLimit(CameraHeightView *c, float f);
+static void updateTargetMovedAfterReset(NoiseWork *w, char *obj);
+static void updateWarpRatio(WarpCntrl *s, CameraWarpView *g, float dt);
+static void updateWarpTurn(WarpCntrl *a, CameraWork *b, float yaw, float pitch, float dt);
+static void updateWarpTimer(WarpCntrl *a, CameraWork *b, float r, float dt);
+static int isWarpViewHidden(void *a, char *b);
+static float getObstacleDistance(void *obj, void *unused, RegionParam *prm, char *target);
+static void listBossObstacles(int *n, int *ids);
+static void calcViewHalfExtents(char *a, char *b, void *cam);
+static void returnLookAtSpring(void *self, float t, int u1, int u2, int p);
+static void stepLookAtSpring(void *a, int *b, int reset, float rate);
+static float getSpringSpeedLimit(float a, float b, float min);
+static float updateHiddenRatio(FollowRot *control, void *camera, float delta);
+static float updateMode1Ratio(FollowRot *control, void *camera, float delta);
+static float updateContactRatio(FollowRot *control, void *camera, float delta);
+static float getContactDistRatio(void *object, void *unused);
+static float updateRatioValue(char *ratio, void *value, float target, float delta);
+static void updateLookOffsetSpring(FollowRot *obj, void *a, void *b, void *c, SpringParam **prm, char *mode, float t);
+static void calcFollowPoints(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t);
+static float getSignedInterpValue(void *pos, void *neg, float t);
+static void calcFollowRatios(float *a, float *b, float *v, char **pp, float fa, float fb);
+static float getFollowYawRatio(float *vec, ViewAngleWork *w);
 
 #define ABS(x) (((x) < 0.0f) ? -(x) : (x))
 #define F(b, o) (*(float *)((char *)(b) + (o)))
@@ -544,7 +548,7 @@ static inline void trackSlot(ObstacleSlot *s, void *cam, float dt)
     char *layout = GetLayoutClass((void *)s->id);
     char *param = OBSTACLE_PARAM(layout);
 
-    updateSlot(s, func_000E1ED8((void *)s->id, layout, (RegionParam *)param, cam), param, dt);
+    updateSlot(s, getObstacleDistance((void *)s->id, layout, (RegionParam *)param, cam), param, dt);
 }
 
 static inline float occupySlot(ObstacleSlot *s, int id, void *cam)
@@ -553,7 +557,7 @@ static inline float occupySlot(ObstacleSlot *s, int id, void *cam)
     char *param = OBSTACLE_PARAM(layout);
 
     s->id = id;
-    return func_000E1ED8((void *)id, layout, (RegionParam *)param, cam);
+    return getObstacleDistance((void *)id, layout, (RegionParam *)param, cam);
 }
 
 static inline void initAimRot(AimRot *r, int target)
@@ -570,7 +574,7 @@ static inline void initAimRot(AimRot *r, int target)
     GAMEUTIL_constructor_interp_ratio_cntrl(r->ratio);
     GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(r->ratio, 1);
     r->pitch = target;
-    func_000E1620(r);
+    resetAimRot(r);
 }
 
 static inline void initRatio(int *r)
@@ -902,7 +906,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                           cm + 0x1814, 0.1f, 0.4f, 1);
 }
 
-/* The region check and func_000E16F0 go through casts with w moved after the floats: the same registers, but $a2/$a0
+/* The region check and getNearerAngle go through casts with w moved after the floats: the same registers, but $a2/$a0
    are set before $f12. hi is reused in the yaw branch ($f21); hp fixes the half/0.5f registers; in the pitch branch
    the scaled velB goes back into VA and the scaled velA into h2 ($f25). */
 float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float a2, float width,
@@ -924,7 +928,7 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
         w->busy = 0;
         GAMEUTIL_reset_interp_ratio_cntrl(w->ratio);
     }
-    func_000E1658(w, cur, center, a2, W);
+    startAimRotOutsideRegion(w, cur, center, a2, W);
     if (w->active == 0) {
         w->done = 1;
     } else {
@@ -939,14 +943,14 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
             r = GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(w->ratio);
             VA = r * VA;
             VB = r * VB;
-            target = ((float (*)(float, float, float, void *))func_000E16F0)(rs, re, cur, w);
+            target = ((float (*)(float, float, float, void *))getNearerAngle)(rs, re, cur, w);
             if (w->pitch == 0) {
                 half = range * 0.5f * 0.017453292519943295f;
                 lo = VB * 0.017453292519943295f;
                 hi = VA * 0.017453292519943295f;
                 d = GAMEUTIL_get_difference_yaw_and_yaw(cur, target);
                 hi = hi - lo;
-                hi = hi * powf(func_000E15F8(d, half), expo);
+                hi = hi * powf(getLimitRatio(d, half), expo);
                 vel = lo + hi;
             } else {
                 float t, h2;
@@ -961,7 +965,7 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
             }
             if (w->maxVel >= 0.0f && w->maxVel < vel)
                 vel = w->maxVel;
-            ret = func_000DCC98(&out, w, cur, vel * dt, target);
+            ret = stepAimRotValue(&out, w, cur, vel * dt, target);
             if (ret == 1) {
                 w->done = ret;
                 w->active = 0;
@@ -971,14 +975,14 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
         }
     }
     if (w->active == 0 && w->done == 1) {
-        func_000E1650(w);
+        stopAimRot(w);
         w->busy = 0;
         GAMEUTIL_reset_interp_ratio_cntrl(w->ratio);
     }
     return out;
 }
 
-static int func_000DCC98(float *out, AimRot *s, float from, float step, float aim)
+static int stepAimRotValue(float *out, AimRot *s, float from, float step, float aim)
 {
     int st;
 
@@ -1019,7 +1023,7 @@ static int func_000DCC98(float *out, AimRot *s, float from, float step, float ai
     return GAMEUTIL_is_reach_aim_pitch_angle(out, from, *out, aim);
 }
 
-static void func_000DCE28(TargetVisibility *ctx, void *pos, CameraWork *cam, void *arg)
+static void updateTargetPosFilter(TargetVisibility *ctx, void *pos, CameraWork *cam, void *arg)
 {
     char *sm = ctx->status;
     char *c = cam->target;
@@ -1041,9 +1045,9 @@ static void func_000DCE28(TargetVisibility *ctx, void *pos, CameraWork *cam, voi
         ctx->x30 = 0;
 }
 
-/* Subjective camera visibility: collision probe, camera state checks, and a VU0 lerp between p2+0x60 and the context
-   into v, then func_000DD3A8 and the status manager. The == 1 hit test comes first, p60 and dst are separate copies,
-   and t goes to qmtc2 through $t0, as in the Original. */
+/* Subjective camera visibility: collision probe, camera state checks, and a VU0 lerp between p2+0x60 and the
+   context into v, then updateReturnPosition and the status manager. The == 1 hit test comes first, p60 and dst are
+   separate copies, and t goes to qmtc2 through $t0, as in the Original. */
 int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *c, int a1, char *p2, int a3, int t0,
     int t1, float f12, float f13)
 {
@@ -1062,7 +1066,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
     memset(&v, 0, 0x10);
     c->returning = 0;
     v.f[3] = 1.0f;
-    if (func_000DD1C8((int)info, a1, p2, (CameraVec *)c, (CameraVec *)a3, t1) == 1) {
+    if (stepCameraRewind((int)info, a1, p2, (CameraVec *)c, (CameraVec *)a3, t1) == 1) {
         GAMEUTIL_reset_collision_info(c->collision2);
         c->state = 0;
     } else {
@@ -1095,7 +1099,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
         if (c->returning == 0 && c->state == 0)
             c->state = 2;
     }
-    func_000DD3A8(a1, c, p2, cam1360, c->returning, &v, t1, f13);
+    updateReturnPosition(a1, c, p2, cam1360, c->returning, &v, t1, f13);
     GAMEUTIL_doit_status_manager(c->status, c->state, 0, f13);
     return c->returning;
 }
@@ -1104,7 +1108,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
    limit instead of the target,
        collision-checks it and either copies the hit back or ends the rewind. Returns whether it
    is still rewinding. The inline wrappers rebuild their buffer addresses at each call. */
-static int func_000DD1C8(int owner, int a1, CameraWork *camera, CameraVec *from, CameraVec *target, int t1)
+static int stepCameraRewind(int owner, int a1, CameraWork *camera, CameraVec *from, CameraVec *target, int t1)
 {
     CameraVec pos __attribute__((aligned(16)));
     CameraVec dir __attribute__((aligned(16)));
@@ -1150,8 +1154,9 @@ static int func_000DD1C8(int owner, int a1, CameraWork *camera, CameraVec *from,
     return still;
 }
 
-static void func_000DD3A8(int outAddr, TargetVisibility *st0, char *co, int a3, int move, void *pos0, int camAddr,
-                          float dt)
+static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, int a3, int move, void *pos0,
+                                 int camAddr,
+                                 float dt)
 {
     s128 *out = (s128 *)outAddr;
     char *cam = (char *)camAddr;
@@ -1255,7 +1260,7 @@ void CAM_reset_target_offset(TargetOffset *p)
     p->x150.q = ZeroPoint.q;
     constructor_double_spring_interp_cntrl(p->spring160, 0.0001f);
     set_param_double_spring_interp_common(p->spring160, 10.0f, -1.0f, 5.0f, -1.0f);
-    func_000E1970((char *)p);
+    resetTargetOffset((char *)p);
 }
 
 /* Updates the target offset (reset in reset/movie/cutout). getSideUp is inlined so that its matrix and vectors sit
@@ -1279,24 +1284,24 @@ void CAM_doit_target_offset(TargetOffset *ctl, CameraWork *cam, int a2, int a3, 
             return;
         forced = 1;
     }
-    ((void (*)(void *, void *, int))func_000DD928)(ctl, cam, a3);
+    ((void (*)(void *, void *, int))updateLookAtBlocked)(ctl, cam, a3);
     getSideUp(&outA, &outB, cam);
     __asm__("" : : "r"(ctl), "r"(cam));
     /* The loop note stops gcc from reusing addresses worked out before it. */
     do {
         register void *own asm("$5") = ctl; /* set before the other arguments, as in the Original */
 
-        ((void (*)(void *, void *, void *, int))func_000DDAC0)(&dyn, own, cam, a2);
+        ((void (*)(void *, void *, void *, int))makeTargetDesc)(&dyn, own, cam, a2);
         ratio = GAMEUTIL_get_dist_ratio(cam->targetDist, 0.5f, dyn.x14);
         ctl->x80.q = ZeroVector.q;
         ((void (*)(void *, void *, void *, void *, float, void *, int, void *, float, void *, void *, int))
-         func_000DDD40)(&ctl->x80, ctl, &dyn, &ctl->x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
-        ((void (*)(void *, void *, void *, float, void *, void *, int, int, float))func_000E19E0)(&ctl->x80, ctl,
+         calcTargetOffset)(&ctl->x80, ctl, &dyn, &ctl->x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
+        ((void (*)(void *, void *, void *, float, void *, void *, int, int, float))addAvoidOffset)(&ctl->x80, ctl,
             &ctl->x80, ratio, &dyn, cam, a2, forced, f);
     } while (0);
 }
 
-static void func_000DD928(TargetOffset *w, CameraWork *cam, void *to)
+static void updateLookAtBlocked(TargetOffset *w, CameraWork *cam, void *to)
 {
     float pos[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
@@ -1341,7 +1346,7 @@ static void func_000DD928(TargetOffset *w, CameraWork *cam, void *to)
 
 /* Fills the target descriptor: defaults, the target position from the control, then the interest position from the boss
    (mode 4/5 or work type 1/2) or the versus-offset control. The empty asm keeps the two zero stores in order. */
-static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, GameCamera *base)
+static void makeTargetDesc(TargetDesc *out, char *cam, char *ctl, GameCamera *base)
 {
     char *src = 0;
     char *s2;
@@ -1421,8 +1426,8 @@ static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, GameCamera *bas
     }
 }
 
-static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt,
-                          char *cam, int forced, void *m1, void *m2, void *pos, int opt)
+static void calcTargetOffset(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt,
+                             char *cam, int forced, void *m1, void *m2, void *pos, int opt)
 {
     float v[4];
     float *p;
@@ -1434,7 +1439,7 @@ static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, f
 
     p = (float *)(cam + 0x14);
     q = cam + 0xFC0;
-    ofs = func_000DE0A8(obj, (int *)prm, cam, forced, dt);
+    ofs = calcLookAtVsOffset(obj, (int *)prm, cam, forced, dt);
     w = 1.0f;
     mode = *(int *)(*(char **)cam + 0x18);
     a = p[2];
@@ -1475,7 +1480,7 @@ static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, f
         }
     }
     GAMEUTIL_get_offset_position_by_option_space(&obj->x60, &ZeroPoint, v, 1, m1, m2, pos);
-    if (func_000E1AD0(p, (int **)cam) == 1) {
+    if (hasSideOffset(p, (int **)cam) == 1) {
         dst = (char *)&obj->x70;
         v[0] *= obj->x17C;
         GAMEUTIL_get_offset_position_by_option_space(dst, &ZeroPoint, v, 1, m1, m2, pos);
@@ -1490,7 +1495,7 @@ static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, f
     vu0_add3(out, add, r);
 }
 
-static float func_000DE0A8(TargetOffset *obj, int *prm0, CameraWork *cam, int forced, float dt)
+static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, int forced, float dt)
 {
     register int *prm asm("$18") = prm0;
     CameraVec la;
@@ -1533,16 +1538,16 @@ static float func_000DE0A8(TargetOffset *obj, int *prm0, CameraWork *cam, int fo
     GAMEUTIL_get_camera_target_look_at_position(&la, own);
     GAMEUTIL_set_parameter_look_at_vs_offset(*(float *)&prm[7], lo, *(float *)&prm[8], *(float *)&prm[9],
                                              *(float *)&prm[10], 1.0f);
-    if (func_000E1B48(prm[6]) == 1) {
+    if (isOffsetMode3Or4(prm[6]) == 1) {
         if (prm[11] == 1) {
-            if (func_000E1C10((CameraHeightView *)cam, 1.0f) == 1)
+            if (isViewHeightInLimit((CameraHeightView *)cam, 1.0f) == 1)
                 sc = 0.61086518f;
-            GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(lo, func_000E1B68((void *)own, cam));
+            GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(lo, isDirRatioMotionKind((void *)own, cam));
             GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(lo, sc);
             res = GAMEUTIL_doit_look_at_vs_offset(lo, sub, sub + 0x20, ang, &la, own, prm + 0xC, ps, dt);
         }
         obj->xB0 = prm[6];
-    } else if (func_000E1B58(prm[6]) == 1) {
+    } else if (isOffsetMode1Or2(prm[6]) == 1) {
         int ok = 1;
 
         if (prm[6] == 2) {
@@ -1566,7 +1571,7 @@ static float func_000DE0A8(TargetOffset *obj, int *prm0, CameraWork *cam, int fo
                 vu0_sub3(pf, &la, sub);
                 GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(lo, 0);
                 __asm__("" : : "r"(lo));
-                if (func_000E1C10((CameraHeightView *)cam, 2.0f) == r) {
+                if (isViewHeightInLimit((CameraHeightView *)cam, 2.0f) == r) {
                     long *src = (long *)(obj->lookD0);
                     float f;
 
@@ -1698,12 +1703,12 @@ void CAM_doit_view_cut_avoid_cntrl(int *w, CameraWork *ctx, char **pp, float dt)
         GAMEUTIL_constructor_interp_ratio_cntrl(w + 0xC);
         GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(w + 0xC, 1);
         s0[0] = 0;
-        func_000E1620((AimRot *)s0);
+        resetAimRot((AimRot *)s0);
         initRatio(s1);
         GAMEUTIL_constructor_interp_ratio_cntrl(w + 0x1D);
         GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(w + 0x1D, 1);
         s1[0] = 1;
-        func_000E1620((AimRot *)s1);
+        resetAimRot((AimRot *)s1);
         __asm__ __volatile__("");
     } else {
         st = w[0];
@@ -1738,9 +1743,9 @@ void CAM_doit_view_cut_avoid_cntrl(int *w, CameraWork *ctx, char **pp, float dt)
     }
 }
 
-/* Tracks the obstacle listed by func_000E1FA8: updates its distance, gives a new one the free slot and clears a slot
-   whose obstacle has gone; keeps the largest distance and whether it grew. There is one slot, but the Original loops
-   over it. */
+/* Tracks the obstacle listed by listBossObstacles: updates its distance, gives a new one the free slot and clears a
+   slot whose obstacle has gone; keeps the largest distance and whether it grew. There is one slot, but the Original
+   loops over it. */
 void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void *coll, float dt)
 {
     int n;
@@ -1760,7 +1765,7 @@ void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void 
     }
     n = 0;
     hit[0] = 0;
-    func_000E1FA8(&n, ids);
+    listBossObstacles(&n, ids);
     for (i = 0; i < n; i++) {
         int found = 0;
 
@@ -1809,7 +1814,7 @@ void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void 
     }
 }
 
-static void func_000DED78(s128 *out, CameraWork *cam, int mode, float time)
+static void updateLookAtVelocity(s128 *out, CameraWork *cam, int mode, float time)
 {
     s128 look[1];
     float x[4] __attribute__((aligned(16)));
@@ -1872,7 +1877,7 @@ void CAM_constructor_follow_rot(FollowRot *c)
     c->x200.q = ZeroVector.q;
 }
 
-static void func_000DF090(FollowRot *c, CameraWork *b, float t)
+static void updateFollowAxisWeights(FollowRot *c, CameraWork *b, float t)
 {
     int obj;
     char *kind;
@@ -1892,31 +1897,31 @@ static void func_000DF090(FollowRot *c, CameraWork *b, float t)
     w = 0.0f;
     if (k == 1 || k == 2)
         w = 1.0f;
-    func_000E2358(c->axis[0].ratio, c->axis[0].value, w, t);
+    updateRatioValue(c->axis[0].ratio, c->axis[0].value, w, t);
     w = 0.0f;
     if (k == 1 || k == 3)
         w = 1.0f;
-    func_000E2358(c->axis[1].ratio, c->axis[1].value, w, t);
+    updateRatioValue(c->axis[1].ratio, c->axis[1].value, w, t);
     w = 0.0f;
     if (k == 1 || k == 4)
         w = 1.0f;
-    func_000E2358(c->axis[2].ratio, c->axis[2].value, w, t);
+    updateRatioValue(c->axis[2].ratio, c->axis[2].value, w, t);
     w = 0.0f;
     if (k == 1 || k == 5)
         w = 1.0f;
-    func_000E2358(c->axis[3].ratio, c->axis[3].value, w, t);
+    updateRatioValue(c->axis[3].ratio, c->axis[3].value, w, t);
     w = 0.0f;
     if (k == 1 || k == 6)
         w = 1.0f;
-    func_000E2358(c->axis[4].ratio, c->axis[4].value, w, t);
+    updateRatioValue(c->axis[4].ratio, c->axis[4].value, w, t);
     w = 0.0f;
     if (k == 1 || k == 7)
         w = 1.0f;
-    func_000E2358(c->axis[5].ratio, c->axis[5].value, w, t);
+    updateRatioValue(c->axis[5].ratio, c->axis[5].value, w, t);
 }
 
 /* Turns the camera towards the look-at points: yaw by the first, pitch by the second. Returns 1 if either changed. */
-static int func_000DF200(FollowRot *c, CameraWork *b, char *mode, float t)
+static int turnTowardLookAt(FollowRot *c, CameraWork *b, char *mode, float t)
 {
     FVec4 yawDir;
     FVec4 pitchDir;
@@ -1928,8 +1933,9 @@ static int func_000DF200(FollowRot *c, CameraWork *b, char *mode, float t)
     float *out = b->base.pos.f;
     int moved;
 
-    func_000E23E8(c, &b->base.lookAt, (char *)&b->cur.lookAt, *(void **)((char *)b + 0x23C), (SpringParam **)b, mode, t);
-    func_000E24B8(&yawOn, &pitchOn, c, (char **)b, mode, t);
+    updateLookOffsetSpring(c, &b->base.lookAt, (char *)&b->cur.lookAt, *(void **)((char *)b + 0x23C),
+                           (SpringParam **)b, mode, t);
+    calcFollowPoints(&yawOn, &pitchOn, c, (char **)b, mode, t);
     moved = 0;
     if (yawOn == 1) {
         float yaw;
@@ -1961,7 +1967,7 @@ static int func_000DF200(FollowRot *c, CameraWork *b, char *mode, float t)
     return moved;
 }
 
-static void func_000DF418(void *out, float *pos, float *base, char *lim, void *mtx)
+static void calcLocalLookOffset(void *out, float *pos, float *base, char *lim, void *mtx)
 {
     FVec4 d;
     FVec4 dx;
@@ -1977,13 +1983,13 @@ static void func_000DF418(void *out, float *pos, float *base, char *lim, void *m
     loc[1] = vu0_dot3(d, dy);
     loc[2] = vu0_dot3(d, dz);
     loc[3] = 0.0f;
-    loc[0] = func_000E2670(lim + 0x80, lim + 0xAC, loc[0]);
-    loc[1] = func_000E2670(lim + 0xD8, lim + 0x104, loc[1]);
-    loc[2] = func_000E2670(lim + 0x130, lim + 0x15C, loc[2]);
+    loc[0] = getSignedInterpValue(lim + 0x80, lim + 0xAC, loc[0]);
+    loc[1] = getSignedInterpValue(lim + 0xD8, lim + 0x104, loc[1]);
+    loc[2] = getSignedInterpValue(lim + 0x130, lim + 0x15C, loc[2]);
     GAMEUTIL_get_offset_position_by_option_space(out, &ZeroVector, loc, 1, dx, dy, dz);
 }
 
-static void func_000DF598(float *dst, FollowRot *w, float *v, char **pp)
+static void rotateByTargetAngle(float *dst, FollowRot *w, float *v, char **pp)
 {
     float d0[4] __attribute__((aligned(16)));
     float d1[4] __attribute__((aligned(16)));
@@ -2083,7 +2089,7 @@ float CAM_get_yaw_velocity(float a, float b, float target, float cur, float rang
     limit *= 0.0174532925f;
     d = GAMEUTIL_get_difference_yaw_and_yaw(a, b);
     delta = t - c;
-    return c + delta * powf(func_000E15F8(d, limit), exp);
+    return c + delta * powf(getLimitRatio(d, limit), exp);
 }
 
 float CAM_get_pitch_velocity(float a, float b, float target, float cur, float range, float exp)
@@ -2348,12 +2354,12 @@ void CAM_init_aim_angle_rot(AimRot *r, int target)
     GAMEUTIL_constructor_interp_ratio_cntrl(r->ratio);
     GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(r->ratio, 1);
     r->pitch = target;
-    func_000E1620(r);
+    resetAimRot(r);
 }
 
 void CAM_reset_aim_angle_rot(AimRot *object)
 {
-    func_000E1650(object);
+    stopAimRot(object);
     object->busy = 0;
     GAMEUTIL_reset_interp_ratio_cntrl((int *)(object->ratio));
 }
@@ -2412,7 +2418,7 @@ void CAM_doit_target(CameraTarget *cn, void *obj, float dt)
     }
     GAMEUTIL_set_param_interp_ratio_cntrl(s2, 0.0f, 1.0f);
     GAMEUTIL_doit_interp_ratio_cntrl(s2, dt);
-    func_000E1820(cn);
+    updateMotionParamOutput(cn);
     cn->riding = GAMEUTIL_get_riding_horse_object(cn->obj);
     fl = GAMEUTIL_is_floating_now((void *)CAM_get_ground_contact_obj((int *)cn));
     GAMEUTIL_add_data_record_info(cn->record, &fl);
@@ -2570,7 +2576,7 @@ void CAM_doit_objective_target_visibility(TargetVisibility *ctx, void *from, Cam
     char *sub = cam->target;
     int miss;
 
-    func_000DCE28(ctx, (void *)GetLayoutClass(*(void **)sub)->worldPos, cam, arg);
+    updateTargetPosFilter(ctx, (void *)GetLayoutClass(*(void **)sub)->worldPos, cam, arg);
     ctx->state = GAMEUTIL_get_cur_status_status_manager(ctx->status);
     miss = checkHitVisible(dyn, ctx, from, to, sub);
     if (miss == 1) {
@@ -2620,10 +2626,10 @@ void CAM_reset_camera_warp_cntrl(WarpCntrl *work)
 
 void CAM_doit_camera_warp_cntrl(void *a, void *b, float p, float q, float r, float t)
 {
-    func_000E1C38(a, b);
-    func_000E1CF0(a, b, t);
-    func_000E1D58(a, b, p, q, t);
-    func_000E1E48(a, b, r, t);
+    updateTargetMovedAfterReset(a, b);
+    updateWarpRatio(a, b, t);
+    updateWarpTurn(a, b, p, q, t);
+    updateWarpTimer(a, b, r, t);
 }
 
 int CAM_act_warp_camera_warp_cntrl(WarpCntrl *w, float x, float y, int unused, int manager)
@@ -2756,8 +2762,8 @@ void CAM_constructor_base_look_at(BaseLookAt *p)
 
 void CAM_doit_base_look_at(void *a, void *b, void *cam, void *d, float t)
 {
-    func_000DED78(a, b, is_reset_or_lws_movie_or_cutout_game_camera(cam), t);
-    func_000E2030(a, b, d);
+    updateLookAtVelocity(a, b, is_reset_or_lws_movie_or_cutout_game_camera(cam), t);
+    calcViewHalfExtents(a, b, d);
 }
 
 void CAM_constructor_look_at_spring(char *c)
@@ -2771,8 +2777,8 @@ void CAM_constructor_look_at_spring(char *c)
 void CAM_doit_look_at_spring(void *a, int *b, void *c, float f)
 {
     int r = is_reset_or_lws_movie_or_cutout_game_camera(c);
-    ((void (*)(void *, int *, int, int, float))func_000E2118)(a, b, *b, r, f);
-    func_000E2178(a, b, r, f);
+    ((void (*)(void *, int *, int, int, float))returnLookAtSpring)(a, b, *b, r, f);
+    stepLookAtSpring(a, b, r, f);
 }
 
 void CAM_reset_mode_ratio_follow_rot(FollowRot *control, int mode, FollowRotationParams *parameters)
@@ -2815,47 +2821,47 @@ apply:
 
 void CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t)
 {
-    c->x1A0 = func_000E22C0(c, b, t);
-    c->x1A4 = func_000E22E0(c, d, t);
-    c->x1A8 = func_000E2308(c, b, t);
-    c->x1AC = func_000E2330(b, d);
-    func_000DF090(c, b, t);
-    func_000DF200(c, b, d, t);
+    c->x1A0 = updateHiddenRatio(c, b, t);
+    c->x1A4 = updateMode1Ratio(c, d, t);
+    c->x1A8 = updateContactRatio(c, b, t);
+    c->x1AC = getContactDistRatio(b, d);
+    updateFollowAxisWeights(c, b, t);
+    turnTowardLookAt(c, b, d, t);
 }
 
-static float func_000E15F8(float value, float limit)
+static float getLimitRatio(float value, float limit)
 {
     if (limit <= value)
         return 1.0f;
     return value / limit;
 }
 
-static void func_000E1620(AimRot *object)
+static void resetAimRot(AimRot *object)
 {
-    func_000E1650(object);
+    stopAimRot(object);
     object->busy = 0;
     GAMEUTIL_reset_interp_ratio_cntrl((int *)object->ratio);
 }
 
-static void func_000E1650(AimRot *object)
+static void stopAimRot(AimRot *object)
 {
     object->active = 0;
 }
 
-static int func_000E1658(AimRot *object, float from, float aim, float high, float low)
+static int startAimRotOutsideRegion(AimRot *object, float from, float aim, float high, float low)
 {
     if (object->active == 0) {
         if (high - low < 0.034906585f)
             high = low + 0.034906585f;
         if (!CAM_is_inside_of_region_aim_angle_rot(0, 0, &object->pitch, from, aim, high)) {
-            func_000E1788(object, 1, from, aim);
+            setAimRotDirection(object, 1, from, aim);
             return 1;
         }
     }
     return 0;
 }
 
-static float func_000E16F0(AimRot *object, float a, float b, float center)
+static float getNearerAngle(AimRot *object, float a, float b, float center)
 {
     float da, db;
     if (object->pitch == 0) {
@@ -2868,7 +2874,7 @@ static float func_000E16F0(AimRot *object, float a, float b, float center)
     return da < db ? a : b;
 }
 
-static void func_000E1788(AimRot *object, int force, float from, float aim)
+static void setAimRotDirection(AimRot *object, int force, float from, float aim)
 {
     if (object->pitch == 1 || object->shortest == 1) {
         object->active = 1;
@@ -2883,29 +2889,29 @@ static void func_000E1788(AimRot *object, int force, float from, float aim)
     }
 }
 
-static void func_000E1820(CameraTarget *object)
+static void updateMotionParamOutput(CameraTarget *object)
 {
     if (object->kind) {
         float ratio = CAM_get_motion_kind_interp_ratio_target(object);
         if (object->prevValid)
-            func_000E1890((MotionParam *)(&object->out), (char *)object,
+            interpMotionParam((MotionParam *)(&object->out), (char *)object,
                          (MotionParam *)(&object->prev),
                          (MotionParam *)(&object->cur), ratio);
         else
-            func_000E1890((MotionParam *)(&object->out), (char *)object, 0,
+            interpMotionParam((MotionParam *)(&object->out), (char *)object, 0,
                          (MotionParam *)(&object->cur), ratio);
         object->outValid = 1;
     } else
         object->outValid = 0;
 }
 
-static void func_000E1890(MotionParam *output, char *camera,
-                          MotionParam *previous, MotionParam *current, float ratio)
+static void interpMotionParam(MotionParam *output, char *camera,
+                              MotionParam *previous, MotionParam *current, float ratio)
 {
     *output = *current;
 }
 
-static void func_000E1970(TargetOffset *self)
+static void resetTargetOffset(TargetOffset *self)
 {
     reset_double_spring_interp_cntrl(self->spring160, 1.0f);
     self->x180 = 1.0f;
@@ -2914,8 +2920,9 @@ static void func_000E1970(TargetOffset *self)
     self->x1B0.q = ZUnitVector.q;
 }
 
-static void func_000E19E0(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, CameraWork *a, GameCamera *cam, int c, float rate,
-                          float dt)
+static void addAvoidOffset(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, CameraWork *a,
+                           GameCamera *cam, int c, float rate,
+                           float dt)
 {
     float v;
     char *sp = w->x40;
@@ -2929,7 +2936,7 @@ static void func_000E19E0(u_long128 *out, TargetOffset *w, u_long128 *src, int u
 }
 
 /* The double branch on one float flag and the dead return 0 come from an ABS macro compared against zero. */
-static int func_000E1AD0(float *a, int **b)
+static int hasSideOffset(float *a, int **b)
 {
     if ((*b)[1] != 2) {
         if (ABS(a[2]) > 0.0f)
@@ -2940,11 +2947,11 @@ static int func_000E1AD0(float *a, int **b)
     return 0;
 }
 
-static int func_000E1B48(int a) { return (unsigned)(a - 3) < 2; }
+static int isOffsetMode3Or4(int a) { return (unsigned)(a - 3) < 2; }
 
-static int func_000E1B58(int a) { return (unsigned)(a - 1) < 2; }
+static int isOffsetMode1Or2(int a) { return (unsigned)(a - 1) < 2; }
 
-static int func_000E1B68(void *a, char *b)
+static int isDirRatioMotionKind(void *a, char *b)
 {
     ObjPair s;
     ObjPair t;
@@ -2976,13 +2983,13 @@ static int func_000E1B68(void *a, char *b)
     return 0;
 }
 
-static int func_000E1C10(CameraHeightView *c, float f)
+static int isViewHeightInLimit(CameraHeightView *c, float f)
 {
     if (c->x564 == 0 && f <= c->xD8) return 1;
     return 0;
 }
 
-static void func_000E1C38(NoiseWork *w, char *obj)
+static void updateTargetMovedAfterReset(NoiseWork *w, char *obj)
 {
     void *target = *(void **)(obj + 0x23C);
     float noise;
@@ -3000,7 +3007,7 @@ static void func_000E1C38(NoiseWork *w, char *obj)
     }
 }
 
-static void func_000E1CF0(WarpCntrl *s, CameraWarpView *g, float dt)
+static void updateWarpRatio(WarpCntrl *s, CameraWarpView *g, float dt)
 {
     float v;
     if (s->x0 == 0 || g->x1834 == 1) {
@@ -3013,12 +3020,12 @@ static void func_000E1CF0(WarpCntrl *s, CameraWarpView *g, float dt)
     }
 }
 
-static void func_000E1D58(WarpCntrl *a, CameraWork *b, float yaw, float pitch, float dt)
+static void updateWarpTurn(WarpCntrl *a, CameraWork *b, float yaw, float pitch, float dt)
 {
     int r = 0;
 
     if (a->xC != 0) {
-        if (func_000E1EC8(a, b) != 1) {
+        if (isWarpViewHidden(a, b) != 1) {
             if (is_leave_camera_dist_to_look_at(b) == 1 || a->xC == 1 ||
                 (GAMEUTIL_is_nearly_equal_yaw(*(float *)((char *)b + 0x110), yaw, a->x14) &&
                  (a->xC != 3 ||
@@ -3035,7 +3042,7 @@ static void func_000E1D58(WarpCntrl *a, CameraWork *b, float yaw, float pitch, f
 /* Warp timer of the camera warp control: while warping is enabled (0x1C) and the distance r is
    inside the limit at 0x118, flags 0x24 and, unless 0x1834 is set, counts the timer at 0x20 up by
    dt; otherwise counts it down by dt, clamped at zero. */
-static void func_000E1E48(WarpCntrl *a, CameraWork *b, float r, float dt)
+static void updateWarpTimer(WarpCntrl *a, CameraWork *b, float r, float dt)
 {
     int up = 0;
     float v;
@@ -3056,9 +3063,9 @@ static void func_000E1E48(WarpCntrl *a, CameraWork *b, float r, float dt)
     }
 }
 
-static int func_000E1EC8(void *a, char *b) { return *(int *)(b + 0x564) == 0; }
+static int isWarpViewHidden(void *a, char *b) { return *(int *)(b + 0x564) == 0; }
 
-static float func_000E1ED8(void *obj, void *unused, RegionParam *prm, char *target)
+static float getObstacleDistance(void *obj, void *unused, RegionParam *prm, char *target)
 {
     VecQ tgt;
     FVec4 pos;
@@ -3077,7 +3084,7 @@ static float func_000E1ED8(void *obj, void *unused, RegionParam *prm, char *targ
     return r;
 }
 
-static void func_000E1FA8(int *n, int *ids)
+static void listBossObstacles(int *n, int *ids)
 {
     void *boss = GAMEUTIL_get_boss_obj();
     char *p;
@@ -3095,7 +3102,7 @@ static void func_000E1FA8(int *n, int *ids)
 /* Half extents of the view at the look-at point: the distance from the camera position (b+0xA0)
    to the point (a+0x10) along the view axis (b+0xC0), times tan(fov / 2), gives the height at
    0x44 and, scaled by the aspect ratio, the width at 0x40. */
-static void func_000E2030(char *a, char *b, void *cam)
+static void calcViewHalfExtents(char *a, char *b, void *cam)
 {
     FVec4 d;
     void *clip;
@@ -3115,7 +3122,7 @@ static void func_000E2030(char *a, char *b, void *cam)
     *(float *)(a + 0x40) = aspect * h;
 }
 
-static void func_000E2118(void *self, float t, int u1, int u2, int p)
+static void returnLookAtSpring(void *self, float t, int u1, int u2, int p)
 {
     char tmp[0x10];
 
@@ -3125,7 +3132,7 @@ static void func_000E2118(void *self, float t, int u1, int u2, int p)
 
 /* Look-at spring step: per axis, the spring speed limit is |offset| / (scale * range), at least
    the minimum; then sets the double spring parameters from the camera parameters and steps it. */
-static void func_000E2178(void *a, int *b, int reset, float rate)
+static void stepLookAtSpring(void *a, int *b, int reset, float rate)
 {
     FVec4 v;
     char *p = (char *)b + 0x14;
@@ -3133,16 +3140,16 @@ static void func_000E2178(void *a, int *b, int reset, float rate)
     char *prm = *(char **)b;
 
     memset(v, 0, sizeof(v));
-    v[0] = func_000E2278(*(float *)(p + 0x2C) * *(float *)(q + 0x40), *(float *)(q + 0x30), *(float *)(p + 0x20));
-    v[1] = func_000E2278(*(float *)(p + 0x30) * *(float *)(q + 0x44), *(float *)(q + 0x34), *(float *)(p + 0x24));
-    v[2] = func_000E2278(*(float *)(p + 0x34) * *(float *)((char *)b + 0xD8), *(float *)(q + 0x38),
-                         *(float *)(p + 0x28));
+    v[0] = getSpringSpeedLimit(*(float *)(p + 0x2C) * *(float *)(q + 0x40), *(float *)(q + 0x30), *(float *)(p + 0x20));
+    v[1] = getSpringSpeedLimit(*(float *)(p + 0x30) * *(float *)(q + 0x44), *(float *)(q + 0x34), *(float *)(p + 0x24));
+    v[2] = getSpringSpeedLimit(*(float *)(p + 0x34) * *(float *)((char *)b + 0xD8), *(float *)(q + 0x38),
+                               *(float *)(p + 0x28));
     set_param_double_spring_interp_common((char *)a + 0x40, *(float *)(prm + 0x11C), *(float *)(prm + 0x124),
                                           *(float *)(prm + 0x120), -1.0f);
     doit_double_spring_interp_cntrl3D((char *)a + 0x40, v, reset, rate);
 }
 
-static float func_000E2278(float a, float b, float min)
+static float getSpringSpeedLimit(float a, float b, float min)
 {
     float r;
     if (b < 0.0f) {
@@ -3156,28 +3163,28 @@ static float func_000E2278(float a, float b, float min)
     return r;
 }
 
-static float func_000E22C0(FollowRot *control, void *camera, float delta)
+static float updateHiddenRatio(FollowRot *control, void *camera, float delta)
 {
     if (*(int *)((char *)camera + 0x564) != 0)
         delta = -delta;
     return GAMEUTIL_doit_interp_ratio_cntrl(control, delta);
 }
 
-static float func_000E22E0(FollowRot *control, void *camera, float delta)
+static float updateMode1Ratio(FollowRot *control, void *camera, float delta)
 {
     if (*(int *)((char *)camera + 0x1360) != 1)
         delta = -delta;
     return GAMEUTIL_doit_interp_ratio_cntrl(control->ratio20, delta);
 }
 
-static float func_000E2308(FollowRot *control, void *camera, float delta)
+static float updateContactRatio(FollowRot *control, void *camera, float delta)
 {
     if (*(int *)((char *)camera + 0x3B0) >= 0)
         delta = -delta;
     return GAMEUTIL_doit_interp_ratio_cntrl(control->ratio40, delta);
 }
 
-static float func_000E2330(void *object, void *unused)
+static float getContactDistRatio(void *object, void *unused)
 {
     char *camera = object;
     char *definition = *(char **)camera;
@@ -3185,7 +3192,7 @@ static float func_000E2330(void *object, void *unused)
                                   *(float *)(definition + 0x150));
 }
 
-static float func_000E2358(char *ratio, void *value, float target, float delta)
+static float updateRatioValue(char *ratio, void *value, float target, float delta)
 {
     if (GAMEUTIL_get_hope_value_interp_value_cntrl(value) != target) {
         GAMEUTIL_reset_interp_ratio_cntrl((int *)ratio);
@@ -3195,19 +3202,19 @@ static float func_000E2358(char *ratio, void *value, float target, float delta)
     return GAMEUTIL_doit_interp_value_cntrl(value, ratio, target);
 }
 
-static void func_000E23E8(FollowRot *obj, void *a, void *b, void *c, SpringParam **prm, char *mode, float t)
+static void updateLookOffsetSpring(FollowRot *obj, void *a, void *b, void *c, SpringParam **prm, char *mode, float t)
 {
     if (*(int *)(mode + 0x1360) != 1) {
         reset_double_spring_interp_cntrl3D(obj->spring, &ZeroVector);
     } else {
-        func_000DF418(&obj->x200.q, a, b, (char *)obj, c);
+        calcLocalLookOffset(&obj->x200.q, a, b, (char *)obj, c);
         set_param_double_spring_interp_common(obj->spring, (*prm)->x64, -1.0f, (*prm)->x64 * 0.5f, -1.0f);
         doit_double_spring_interp_cntrl3D(obj->spring, &obj->x200.q, 0, t);
     }
 }
 
 /* mode is unused, but the caller passes it. */
-static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t)
+static void calcFollowPoints(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t)
 {
     float v[4] __attribute__((aligned(16)));
     float dir[4] __attribute__((aligned(16)));
@@ -3224,9 +3231,9 @@ static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mo
         *(s128 *)v = ZeroVector.q;
     else
         *(s128 *)v = *(s128 *)&w->spring[0x30];
-    func_000E26E8(&fa, &fb, v, p, fa, fb);
-    func_000DF598(dir, (char *)w, v, p);
-    r = func_000E27F0(dir, (ViewAngleWork *)p);
+    calcFollowRatios(&fa, &fb, v, p, fa, fb);
+    rotateByTargetAngle(dir, (char *)w, v, p);
+    r = getFollowYawRatio(dir, (ViewAngleWork *)p);
     fa = fa * r;
     vu0_scale3(tmp, dir, fa);
     tmp[1] = 0.0f;
@@ -3239,7 +3246,7 @@ static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mo
     w->x170.q = *(s128 *)(q + 0x10);
 }
 
-static float func_000E2670(void *pos, void *neg, float t)
+static float getSignedInterpValue(void *pos, void *neg, float t)
 {
     float r;
 
@@ -3252,7 +3259,7 @@ static float func_000E2670(void *pos, void *neg, float t)
     return GAMEUTIL_mul_ratio(1, t, r);
 }
 
-static void func_000E26E8(float *a, float *b, float *v, char **pp, float fa, float fb)
+static void calcFollowRatios(float *a, float *b, float *v, char **pp, float fa, float fb)
 {
     char *p = *pp;
     float xz;
@@ -3278,7 +3285,7 @@ static void func_000E26E8(float *a, float *b, float *v, char **pp, float fa, flo
     }
 }
 
-static float func_000E27F0(float *vec, ViewAngleWork *w)
+static float getFollowYawRatio(float *vec, ViewAngleWork *w)
 {
     QuadXYZW n;
     QuadXYZW t;

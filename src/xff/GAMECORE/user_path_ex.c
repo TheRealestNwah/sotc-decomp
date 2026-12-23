@@ -36,15 +36,15 @@ extern void createUserPathWork(int, UserPathWork *, float, float, int);
 extern void createAttackWork(int);
 extern void deleteUserPathWork(char *);
 
-static int func_000FB928(UserPathWork *w, char *lay, int area, int cur, int stage);
-static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *lay2);
-static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx);
-static int func_000FC070(UserPathWork *w);
-static void func_000FC0C0(UserPathWork *p);
-static void func_000FC0D0(UserPathWork *w, char *layout);
-static void func_000FC1A0(UserPathWork *w, char *lay);
-static void func_000FC310(UserPathWork *w, char *a, char *b);
-static int func_000FC4B8(UserPathWork *w, char *lay, char *lay2, int g1, int g2);
+static int selectSubPoint(UserPathWork *w, char *lay, int area, int cur, int stage);
+static int selectGoalPoint(UserPathWork *w, char *lay, int area, int idx, char *lay2);
+static int findNearestSubPointOfGoal(UserPathWork *w, char *lay, int area, int idx);
+static int attainSubPoint(UserPathWork *w);
+static void clearSubPoints(UserPathWork *p);
+static void setAttainBeyondGoal(UserPathWork *w, char *layout);
+static void startAtNearestSubPoint(UserPathWork *w, char *lay);
+static void selectRootGoal(UserPathWork *w, char *a, char *b);
+static int compareGoalDistance(UserPathWork *w, char *lay, char *lay2, int g1, int g2);
 
 void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
 {
@@ -70,32 +70,32 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
         resetAttackWork(owner);
         switch (w->path[0]) {
         case -1:
-            func_000FC0C0(w);
+            clearSubPoints(w);
             setUserPathMode(w, -1);
             break;
         case 0:
-            func_000FC0C0(w);
+            clearSubPoints(w);
             setUserPathMode(w, 0);
             break;
         case 1:
-            func_000FC0C0(w);
+            clearSubPoints(w);
             setUserPathMode(w, 1);
             break;
         case 2:
         case 3:
         case 4:
-            func_000FC310(w, lay, tlay);
-            func_000FC1A0(w, lay);
+            selectRootGoal(w, lay, tlay);
+            startAtNearestSubPoint(w, lay);
             break;
         case 5:
         case 8:
-            func_000FC310(w, lay, tlay);
+            selectRootGoal(w, lay, tlay);
             goal = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
             sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
             if (goal == 0)
                 break;
             if (sp == 0 && w->path[0] == 8) {
-                func_000FC1A0(w, lay);
+                startAtNearestSubPoint(w, lay);
                 sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
             }
             if (sp != 0 && w->link[2] == *(short *)((char *)sp + 0x18)) {
@@ -116,7 +116,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
             setUserPathMode(w, 0);
             break;
         case 6:
-            func_000FC310(w, lay, tlay);
+            selectRootGoal(w, lay, tlay);
             sp = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
             if (sp == 0)
                 break;
@@ -132,17 +132,17 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
             setUserPathMode(w, 0);
             break;
         case 7:
-            func_000FC310(w, lay, tlay);
-            func_000FC0D0(w, tlay);
+            selectRootGoal(w, lay, tlay);
+            setAttainBeyondGoal(w, tlay);
             break;
         case 9:
             w->field3CB0 = 0;
-            func_000FC310(w, lay, tlay);
-            w->x3C9C = func_000FB928(w, lay, w->link[2], -1, w->link[1]);
-            func_000FC070(w);
+            selectRootGoal(w, lay, tlay);
+            w->x3C9C = selectSubPoint(w, lay, w->link[2], -1, w->link[1]);
+            attainSubPoint(w);
             break;
         case 10:
-            func_000FC0C0(w);
+            clearSubPoints(w);
             setAttainmentObj(w, target);
             setUserPathMode(w, 0);
             break;
@@ -208,15 +208,15 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
                 break;
             if (getWayFinish(w))
                 w->field3CA4 = 1;
-            func_000FC0D0(w, tlay);
+            setAttainBeyondGoal(w, tlay);
             break;
         case 9:
             updateAttackWork2(owner, target);
             if (w->x3C9C == -1)
                 break;
             if (getWayFinish(w)) {
-                w->x3C9C = func_000FB928(w, lay, w->link[2], w->x3C9C, w->link[1]);
-                func_000FC070(w);
+                w->x3C9C = selectSubPoint(w, lay, w->link[2], w->x3C9C, w->link[1]);
+                attainSubPoint(w);
                 w->field3CAC = 1;
                 w->field3CB0++;
             }
@@ -233,7 +233,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
     updateUserPathWork(owner, w);
 }
 
-static int func_000FB928(UserPathWork *w, char *lay, int area, int cur, int stage)
+static int selectSubPoint(UserPathWork *w, char *lay, int area, int cur, int stage)
 {
     int n = 0;
     char *goal = getGoalPointDataByAreaIdx(w, area, stage);
@@ -275,7 +275,7 @@ void createUserPathWorkEx(int owner, UserPathWork *work, float arg3, float arg4,
     work->field3C80 = 0;
     work->field3C84 = 0;
     work->field3C78 = 0;
-    func_000FC0C0((char *)work);
+    clearSubPoints((char *)work);
     work->field3CA0 = 1;
     work->field3CA4 = 0;
     work->field3CA8 = 0;
@@ -351,13 +351,13 @@ int changedGPIndex(void *a, UserPathWork *w, void *c)
 {
     char *l1 = GetLayoutClass(a);
     char *l2 = GetLayoutClass(c);
-    int r = func_000FBDF8(w, l1, w->link[0], w->link[1], l2);
-    return func_000FC4B8(w, l1, l2, w->link[2], r);
+    int r = selectGoalPoint(w, l1, w->link[0], w->link[1], l2);
+    return compareGoalDistance(w, l1, l2, w->link[2], r);
 }
 
 int changedAPIndex(void *actor, UserPathWork *work)
 {
-    return work->x3C98 != func_000FBF38(work, GetLayoutClass(actor), work->link[2], work->link[1]);
+    return work->x3C98 != findNearestSubPointOfGoal(work, GetLayoutClass(actor), work->link[2], work->link[1]);
 }
 
 int changedDPGroupID(int a, UserPathWork *p, int g, int h)
@@ -404,7 +404,7 @@ int getConnectPPointIdx(char *context, int point, int area)
 
 static const int RO_00181390 = 0x7FFFFFFF;
 
-static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *lay2)
+static int selectGoalPoint(UserPathWork *w, char *lay, int area, int idx, char *lay2)
 {
     RootPoint *root = getRootPointDataByAreaIdx(w, area, idx);
     short *child = getChildGoalPointIdxArrayByAreaIdx(w, area, idx);
@@ -432,7 +432,7 @@ static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *la
 
 static const int RO_00181394 = 0x7FFFFFFF;
 
-static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx)
+static int findNearestSubPointOfGoal(UserPathWork *w, char *lay, int area, int idx)
 {
     GoalPoint *goal = getGoalPointDataByAreaIdx(w, area, idx);
     short *child = getChildSubPointIdxArrayByAreaIdx(w, area, idx);
@@ -454,7 +454,7 @@ static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx)
     return sel;
 }
 
-static int func_000FC070(UserPathWork *w)
+static int attainSubPoint(UserPathWork *w)
 {
     void *sp = getSubPointDataByAreaIdx(w, w->x3C9C, w->link[1]);
 
@@ -464,13 +464,13 @@ static int func_000FC070(UserPathWork *w)
     }
 }
 
-static void func_000FC0C0(UserPathWork *p)
+static void clearSubPoints(UserPathWork *p)
 {
     p->x3C98 = -1;
     p->x3C9C = -1;
 }
 
-static void func_000FC0D0(UserPathWork *w, char *layout)
+static void setAttainBeyondGoal(UserPathWork *w, char *layout)
 {
     Vec4 pos;
     Vec4 dir;
@@ -517,7 +517,7 @@ static inline int findNearestSubPoint(UserPathWork *w, char *lay)
     return sel;
 }
 
-static void func_000FC1A0(UserPathWork *w, char *lay)
+static void startAtNearestSubPoint(UserPathWork *w, char *lay)
 {
     SubPoint *sp;
 
@@ -530,7 +530,7 @@ static void func_000FC1A0(UserPathWork *w, char *lay)
     }
 }
 
-static void func_000FC310(UserPathWork *w, char *a, char *b)
+static void selectRootGoal(UserPathWork *w, char *a, char *b)
 {
     VecQ pos;
     RootPoint *root;
@@ -568,7 +568,7 @@ static void func_000FC310(UserPathWork *w, char *a, char *b)
         goal = sel;
     }
     if (w->field3C94 == w->link[0] && w->link[2] != -1 && w->link[2] != goal) {
-        if (func_000FC4B8(w, a, b, w->link[2], goal) == 0)
+        if (compareGoalDistance(w, a, b, w->link[2], goal) == 0)
             return;
         w->link[2] = goal;
         w->field3C94 = w->link[0];
@@ -578,7 +578,7 @@ static void func_000FC310(UserPathWork *w, char *a, char *b)
     w->field3C94 = w->link[0];
 }
 
-static int func_000FC4B8(UserPathWork *w, char *lay, char *lay2, int g1, int g2)
+static int compareGoalDistance(UserPathWork *w, char *lay, char *lay2, int g1, int g2)
 {
     float *a = getGoalPointDataByAreaIdx(w, g1, w->link[1]);
     float *b = getGoalPointDataByAreaIdx(w, g2, w->link[1]);

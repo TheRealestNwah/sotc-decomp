@@ -5,28 +5,28 @@
 /* Camera parameters: selects the parameter blocks that apply each frame and blends them. A call through a cast
    keeps the argument or return types the Original's call was compiled with. */
 
-static void func_000ED5D8(Tables *t);
-static void func_000ED678(CamParamCopy *dst, CamParamCopy *src);
-static void func_000EDCA8(CamParam *dst, CamSrc *src);
-static void func_000EEA28(char *p, int sel, CamParamList *l, int a3);
-static void func_000EED00(char *out, char *a, char *b, int mode, int flags, float wa, float wb);
-static void func_000EEEA0(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b);
-static void func_000EF8C8(char *out, float wa, char *a, float wb, char *b);
-static void func_000EFD90(PoseWide *out, float wa, PoseWide *a, float wb, PoseWide *b, void *x);
-static void func_000F01B8(PoseNarrow *out, float wa, PoseNarrow *a, float wb, PoseNarrow *b, Base *x, char *cam);
-static void func_000F09E8(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam);
-static void func_000F1290(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam);
-static void func_000F1B38(float *d, float *a, float *b, float s, float t);
-static void func_000F2610(PoseAngles *out, PoseAngles *a, PoseAngles *b, float wa, float wb);
-static int func_000F2700(Obj *a, Obj *b);
-static void func_000F27A0(char *m, char *cur, char *next, char *seg, int cam, float dt);
-static void func_000F2970(int *outA, int *outB, CandidateList *list);
-static void func_000F29C0(char *p);
-static void func_000F2A40(int *a);
-static void func_000F2A80(Slot *w0, Slot *p0, Slot *w1, Slot *p1, int idx, char *def, Slot *tbl, float scale);
+static void clearCamParam(Tables *t);
+static void copyCamParam(CamParamCopy *dst, CamParamCopy *src);
+static void loadCamParam(CamParam *dst, CamSrc *src);
+static void blendCamParamList(char *p, int sel, CamParamList *l, int a3);
+static void blendCamParam(char *out, char *a, char *b, int mode, int flags, float wa, float wb);
+static void blendFollowParam(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b);
+static void blendMode1Param(char *out, float wa, char *a, float wb, char *b);
+static void blendMode2Param(PoseWide *out, float wa, PoseWide *a, float wb, PoseWide *b, void *x);
+static void blendMode3Param(PoseNarrow *out, float wa, PoseNarrow *a, float wb, PoseNarrow *b, Base *x, char *cam);
+static void blendMode4Param(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam);
+static void blendMode5Param(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam);
+static void blendMode6Param(float *d, float *a, float *b, float s, float t);
+static void blendYawPitch(PoseAngles *out, PoseAngles *a, PoseAngles *b, float wa, float wb);
+static int isSameSegmentKind(Obj *a, Obj *b);
+static void updateCutoutRequest(char *m, char *cur, char *next, char *seg, int cam, float dt);
+static void pickBestCandidate(int *outA, int *outB, CandidateList *list);
+static void setEffectParamSheet(char *p);
+static void freeCandidates(int *a);
+static void getBlendStep(Slot *w0, Slot *p0, Slot *w1, Slot *p1, int idx, char *def, Slot *tbl, float scale);
 
 /* Clears a camera parameter block. */
-static void func_000ED5D8(Tables *t)
+static void clearCamParam(Tables *t)
 {
     t->count = 0;
     memset(t->a, 0, sizeof(t->a));
@@ -40,7 +40,7 @@ static void func_000ED5D8(Tables *t)
 }
 
 /* Copies a camera parameter block. */
-static void func_000ED678(CamParamCopy *dst, CamParamCopy *src)
+static void copyCamParam(CamParamCopy *dst, CamParamCopy *src)
 {
     dst->head = src->head;
     dst->a = src->a;
@@ -63,7 +63,7 @@ static inline char *dldResolve(unsigned int *h)
 }
 
 /* Fills a camera parameter block from its data. */
-static void func_000EDCA8(CamParam *dst, CamSrc *src)
+static void loadCamParam(CamParam *dst, CamSrc *src)
 {
     dst->head = src;
     dst->a = *(A48 *)src;
@@ -85,7 +85,7 @@ static inline char *dldElem(unsigned int *h)
         ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
-/* Picks the best camera parameter segment and blends to it. To keep the match: func_000EED00 is called with its
+/* Picks the best camera parameter segment and blends to it. To keep the match: blendCamParam is called with its
    float arguments interleaved, the `off` copy of 0x664 and the `m - -0x10` spelling stay, and cp is taken after the
    sp0 compare. */
 void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
@@ -98,11 +98,11 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     int *cp;
 
     sp0 = 0;
-    func_000F2970(m + 0x130C, &sp0, a1);
-    func_000F27A0(m, *(char **)(m + 0x664), (char *)sp0, (char *)a2, a3, dt);
+    pickBestCandidate(m + 0x130C, &sp0, a1);
+    updateCutoutRequest(m, *(char **)(m + 0x664), (char *)sp0, (char *)a2, a3, dt);
     off = 0x664;
     if (sp0 != *(int *)(m + off)) {
-        func_000ED678((int *)(m + 0x10), (int *)(m + 0xCB8));
+        copyCamParam((int *)(m + 0x10), (int *)(m + 0xCB8));
         *(int *)m = 1;
         *(int *)(m + 0x664) = sp0;
     } else {
@@ -110,7 +110,7 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     }
     cp = (int *)(m + 0x664);
     sel = cp;
-    func_000EEA28(cp, sp0, a1, a3);
+    blendCamParamList(cp, sp0, a1, a3);
     if (is_reset_or_lws_movie_or_cutout_game_camera(a3) == 1) {
         *(float *)(m + 4) = get_interp_time_game_camera_param_manager(m);
     } else if (*(int *)m == 1) {
@@ -121,11 +121,11 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     r = get_interp_ratio_game_camera_param_manager(m);
     inv = 1.0f - r;
     if (*(int *)(m - -0x10) != 0) sel = (int *)(m + 0x10);
-    func_000ED678((int *)(m + 0xCB8), cp);
-    ((void (*)(int *, float, int *, float, int *, int, int))func_000EED00)((int *)(m + 0xCB8), inv, sel, r, cp,
-        func_000F2700(cp, sel), a3);
-    func_000F29C0(m);
-    func_000F2A40(a1);
+    copyCamParam((int *)(m + 0xCB8), cp);
+    ((void (*)(int *, float, int *, float, int *, int, int))blendCamParam)((int *)(m + 0xCB8), inv, sel, r, cp,
+        isSameSegmentKind(cp, sel), a3);
+    setEffectParamSheet(m);
+    freeCandidates(a1);
 }
 
 /* Finds the mode manager that best matches the collision under the look-at point. */
@@ -236,9 +236,9 @@ static inline int isSameCamParam(char *a, char *b)
 
 /* Camera-param blend over a list: blends every entry into p, then blends again over the entries whose kind matches
    p's (isSameCamParam), weighted by 1/sum. To keep the match: the helper has one "return 0" at the end, the early
-   exits jump to the end of the variable-length-array block instead of returning, and the second func_000F2A80 call
+   exits jump to the end of the variable-length-array block instead of returning, and the second getBlendStep call
    passes its float last (cast prototype). */
-static void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
+static void blendCamParamList(char *p, int sel, CamParamList *l, int a3)
 {
     int i;
     int cnt;
@@ -256,7 +256,7 @@ static void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
         int all[l->n];
         int same[l->n];
 
-        func_000EDCA8(p, sel);
+        loadCamParam(p, sel);
         if (l->n < 2) {
             goto end;
         }
@@ -266,9 +266,9 @@ static void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
             all[i] = l->items + i * 0x65C;
         }
         for (i = 0; i < l->n - 1; i++) {
-            ((void (*)(float *, int *, float *, int *, float, int, char *, int *))func_000F2A80)(&w, &i1, &w2, &i2,
+            ((void (*)(float *, int *, float *, int *, float, int, char *, int *))getBlendStep)(&w, &i1, &w2, &i2,
                 1.0f, i, p, all);
-            ((void (*)(char *, float, int, float, int, int, int))func_000EED00)(p, w, i1, w2, i2, 0, a3);
+            ((void (*)(char *, float, int, float, int, int, int))blendCamParam)(p, w, i1, w2, i2, 0, a3);
         }
         for (i = 0; i < l->n; i++) {
             char *e = (char *)(l->items + i * 0x65C);
@@ -283,26 +283,26 @@ static void func_000EEA28(char *p, int sel, CamParamList *l, int a3)
         inv = 1.0f / sum;
         last = cnt - 1;
         for (i = 0; i < last; i++) {
-            ((void (*)(float *, int *, float *, int *, int, char *, int *, float))func_000F2A80)(&w, &i1, &w2, &i2,
+            ((void (*)(float *, int *, float *, int *, int, char *, int *, float))getBlendStep)(&w, &i1, &w2, &i2,
                 i, p, same, inv);
-            func_000F2610(p + 0x4C, (char *)i1 + 0x4C, (char *)i2 + 0x4C, w, w2);
+            blendYawPitch(p + 0x4C, (char *)i1 + 0x4C, (char *)i2 + 0x4C, w, w2);
         }
 end:;
     }
 }
 
 /* Blends two whole parameter blocks. */
-static void func_000EED00(char *out, char *a, char *b, int mode, int flags, float wa, float wb)
+static void blendCamParam(char *out, char *a, char *b, int mode, int flags, float wa, float wb)
 {
-    func_000EEEA0(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
-    func_000EF8C8(out + 0x1E0, wa, a + 0x1E0, wb, b + 0x1E0);
-    func_000EFD90(out + 0x2AC, wa, a + 0x2AC, wb, b + 0x2AC, b + 0x4C);
-    func_000F01B8(out + 0x330, wa, a + 0x330, wb, b + 0x330, b + 0x4C, flags);
-    func_000F09E8(out + 0x400, wa, a + 0x400, wb, b + 0x400, b + 0x4C, flags);
-    func_000F1290(out + 0x4E4, wa, a + 0x4E4, wb, b + 0x4E4, b + 0x4C, flags);
-    func_000F1B38(out + 0x5C8, a + 0x5C8, b + 0x5C8, wa, wb);
+    blendFollowParam(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
+    blendMode1Param(out + 0x1E0, wa, a + 0x1E0, wb, b + 0x1E0);
+    blendMode2Param(out + 0x2AC, wa, a + 0x2AC, wb, b + 0x2AC, b + 0x4C);
+    blendMode3Param(out + 0x330, wa, a + 0x330, wb, b + 0x330, b + 0x4C, flags);
+    blendMode4Param(out + 0x400, wa, a + 0x400, wb, b + 0x400, b + 0x4C, flags);
+    blendMode5Param(out + 0x4E4, wa, a + 0x4E4, wb, b + 0x4E4, b + 0x4C, flags);
+    blendMode6Param(out + 0x5C8, a + 0x5C8, b + 0x5C8, wa, wb);
     if (mode == 1)
-        ((void (*)(char *, float, char *, float, char *))func_000F2610)(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
+        ((void (*)(char *, float, char *, float, char *))blendYawPitch)(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
 }
 
 #define F(p, o) (*(float *)((p) + (o)))
@@ -310,7 +310,7 @@ static void func_000EED00(char *out, char *a, char *b, int mode, int flags, floa
 #define I(p, o) (*(int *)((p) + (o)))
 
 /* Blends the first parameter group; values only one side sets are kept. */
-static void func_000EEEA0(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b)
+static void blendFollowParam(CameraFollowParam *o, float wa, CameraFollowParam *a, float wb, CameraFollowParam *b)
 {
     if (0.0f < a->x01C && 0.0f < b->x01C)
         o->x01C = wa * a->x01C + wb * b->x01C;
@@ -424,7 +424,7 @@ static void func_000EEEA0(CameraFollowParam *o, float wa, CameraFollowParam *a, 
 #define B(o) FP(out, o) = wa * FP(a, o) + wb * FP(b, o)
 
 /* Blends the second parameter group. */
-static void func_000EF8C8(char *out, float wa, char *a, float wb, char *b)
+static void blendMode1Param(char *out, float wa, char *a, float wb, char *b)
 {
     B(0xC);
     if (0.0f < FP(a, 0x14) && 0.0f < FP(b, 0x14) && FP(b, 0x14) != 0.001f) B(0x14);
@@ -497,7 +497,7 @@ static inline float angBlend(float wa, float wb, float pb, float pa)
 }
 
 /* Blends the third parameter group. */
-static void func_000EFD90(PoseWide *out, float wa, PoseWide *a, float wb, PoseWide *b, void *x)
+static void blendMode2Param(PoseWide *out, float wa, PoseWide *a, float wb, PoseWide *b, void *x)
 {
     out->a[0] = wa * a->a[0] + wb * b->a[0];
     out->a[1] = wa * a->a[1] + wb * b->a[1];
@@ -553,7 +553,7 @@ static inline int useOwn(int sel, GameCamera *cam)
 }
 
 /* Blends the fourth parameter group. */
-static void func_000F01B8(PoseNarrow *out, float wa, PoseNarrow *a, float wb, PoseNarrow *b, Base *x, char *cam)
+static void blendMode3Param(PoseNarrow *out, float wa, PoseNarrow *a, float wb, PoseNarrow *b, Base *x, char *cam)
 {
     int use;
 
@@ -652,7 +652,7 @@ static inline int useOwn2(int sel, GameCamera *cam)
 }
 
 /* Blends the fifth parameter group. */
-static void func_000F09E8(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam)
+static void blendMode4Param(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam)
 {
     int use;
 
@@ -740,7 +740,7 @@ static void func_000F09E8(Pose *out, float wa, Pose *a, float wb, Pose *b, Base 
 }
 
 /* Blends the sixth parameter group. */
-static void func_000F1290(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam)
+static void blendMode5Param(Pose *out, float wa, Pose *a, float wb, Pose *b, Base *x, char *cam)
 {
     int use;
 
@@ -828,7 +828,7 @@ static void func_000F1290(Pose *out, float wa, Pose *a, float wb, Pose *b, Base 
 }
 
 /* Blends the last parameter group. */
-static void func_000F1B38(float *d, float *a, float *b, float s, float t)
+static void blendMode6Param(float *d, float *a, float *b, float s, float t)
 {
     d[1] = s * a[1] + t * b[1];
     d[2] = s * a[2] + t * b[2];
@@ -1035,9 +1035,9 @@ void constructor_game_camera_param_manager(void *arg0)
     (*(int *)((char *)(arg0) + 4)) = 0;
     (*(int *)((char *)(arg0) + 8)) = 0;
     (*(int *)((char *)(arg0) + 0xC)) = 0;
-    func_000ED5D8(arg0 + 0x10);
-    func_000ED5D8(arg0 + 0x664);
-    func_000ED5D8(arg0 + 0xCB8);
+    clearCamParam(arg0 + 0x10);
+    clearCamParam(arg0 + 0x664);
+    clearCamParam(arg0 + 0xCB8);
     (*(int *)((char *)(arg0) + 0x130C)) = 0;
 }
 
@@ -1157,7 +1157,7 @@ void reset_game_camera_param_update_data_manager(UpdManager *m, int n)
         e = (char *)(i * 0x65C + (int)m->ents);
         *(int *)(e + 0) = 0;
         *(int *)(e + 4) = 0;
-        func_000ED5D8(e + 8);
+        clearCamParam(e + 8);
     }
 }
 
@@ -1166,7 +1166,7 @@ void set_update_data_game_camera_param_update_data_manager(CameraParamUpdateData
 {
     mgr->data.data[index].value = value;
     mgr->data.data[index].mode = mode;
-    func_000EDCA8(mgr->data.data[index].param, get_best_mode_manager(mode, a, b));
+    loadCamParam(mgr->data.data[index].param, get_best_mode_manager(mode, a, b));
 }
 
 /* Entry mode of the given index. */
@@ -1204,7 +1204,7 @@ float get_mode_common_data_filter_base_dist_to_look_at(CameraModeCommonData **mo
 }
 
 /* Blends two yaw/pitch pairs, taking the short way round for yaw. */
-static void func_000F2610(PoseAngles *out, PoseAngles *a, PoseAngles *b, float wa, float wb)
+static void blendYawPitch(PoseAngles *out, PoseAngles *a, PoseAngles *b, float wa, float wb)
 {
     float fb = b->yaw;
     float fa = a->yaw;
@@ -1231,7 +1231,7 @@ static void func_000F2610(PoseAngles *out, PoseAngles *a, PoseAngles *b, float w
 }
 
 /* Whether two segments are of the same kind. */
-static int func_000F2700(Obj *a, Obj *b)
+static int isSameSegmentKind(Obj *a, Obj *b)
 {
     int t;
 
@@ -1254,7 +1254,7 @@ static int func_000F2700(Obj *a, Obj *b)
 }
 
 /* Updates the cutout request. */
-static void func_000F27A0(char *m, char *cur, char *next, char *seg, int cam, float dt)
+static void updateCutoutRequest(char *m, char *cur, char *next, char *seg, int cam, float dt)
 {
     int n;
     unsigned int *list;
@@ -1288,7 +1288,7 @@ static void func_000F27A0(char *m, char *cur, char *next, char *seg, int cam, fl
 }
 
 /* Picks the highest scoring candidate. */
-static void func_000F2970(int *outA, int *outB, CandidateList *list)
+static void pickBestCandidate(int *outA, int *outB, CandidateList *list)
 {
     int i;
     int a = 0;
@@ -1313,13 +1313,13 @@ static void func_000F2970(int *outA, int *outB, CandidateList *list)
 }
 
 /* Sets the effect parameter sheet of the segment. */
-static void func_000F29C0(char *p)
+static void setEffectParamSheet(char *p)
 {
     fsEffectSetParamSheetSeg((unsigned int *)(dldResolve(*(unsigned int **)(*(char **)(p + 0x664) + 0x14)) + 0x190));
 }
 
 /* Frees the entries. */
-static void func_000F2A40(int *a)
+static void freeCandidates(int *a)
 {
     a[0] = 0;
     if (a[1] != 0) {
@@ -1329,7 +1329,7 @@ static void func_000F2A40(int *a)
 }
 
 /* Fetches the two weights and parameters for one blend step. */
-static void func_000F2A80(Slot *w0, Slot *p0, Slot *w1, Slot *p1, int idx, char *def, Slot *tbl, float scale)
+static void getBlendStep(Slot *w0, Slot *p0, Slot *w1, Slot *p1, int idx, char *def, Slot *tbl, float scale)
 {
     Slot *next = (Slot *)(idx * 4 + (int)tbl) + 1;
 

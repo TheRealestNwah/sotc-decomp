@@ -43,8 +43,8 @@ static inline float dot3(Vec4 *a, Vec4 *b)
 }
 extern void *GAMEUTIL_get_riding_horse_object(void *);
 
-static void func_000DAC30(int arg0, char *arg1, int unused, int arg3, float fp);
-static float func_000DAD60(void *cam, int mode);
+static void updateApproachStatus(int arg0, char *arg1, int unused, int arg3, float fp);
+static float getApproachScale(void *cam, int mode);
 
 void doit_camera_target_approach(ApproachWork *w, char **cam, void *game, void *arg, float rate)
 {
@@ -69,7 +69,7 @@ void doit_camera_target_approach(ApproachWork *w, char **cam, void *game, void *
                 if (GAMEUTIL_get_difference_yaw_and_yaw(w->yaw, *(float *)(place + 0x30)) >= 0.052359879f)
                     w->yaw = *(float *)(place + 0x30);
             }
-            ((void (*)(ApproachWork *, char **, void *, void *, float))func_000DAC30)(w, cam, game, arg, rate);
+            ((void (*)(ApproachWork *, char **, void *, void *, float))updateApproachStatus)(w, cam, game, arg, rate);
             return;
         }
     }
@@ -138,7 +138,7 @@ void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, f
     vu0_scale3(tmp, dir, d);
     vu0_add3(pos, base, tmp);
     pos[1] += 0.6f;
-    vu0_scale3(tmp, dir, ((float (*)(void *, int))func_000DAD60)(c, GAMEUTIL_get_cur_status_status_manager(st)));
+    vu0_scale3(tmp, dir, ((float (*)(void *, int))getApproachScale)(c, GAMEUTIL_get_cur_status_status_manager(st)));
     vu0_add3(look, pos, tmp);
     CAM_act_ray_check_for_camera(a0, pos, look, t1, 0, CAM_get_target_riding_obj(c));
 }
@@ -148,7 +148,7 @@ int get_status_camera_target_approach(char *work)
     return ((int (*)(int *))GAMEUTIL_get_cur_status_status_manager)((int *)(work + 0));
 }
 
-static void func_000DAC30(int arg0, char *arg1, int unused, int arg3, float fp)
+static void updateApproachStatus(int arg0, char *arg1, int unused, int arg3, float fp)
 {
     Vec4 v0[3];
     Vec4 v30;
@@ -173,7 +173,7 @@ static void func_000DAC30(int arg0, char *arg1, int unused, int arg3, float fp)
     GAMEUTIL_doit_status_manager(arg0, flag, 0, fp);
 }
 
-static float func_000DAD60(void *cam, int mode)
+static float getApproachScale(void *cam, int mode)
 {
     float r = 1.0f;
 

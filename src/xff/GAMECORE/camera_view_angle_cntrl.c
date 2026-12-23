@@ -27,8 +27,8 @@ typedef struct {
     float timer;
 } DispWork;
 
-static float func_000E2B88(int mode, char *p, void *lws);
-static float func_000E2BB8(int which, char *cam, char *p);
+static float getBaseViewAngle(int mode, char *p, void *lws);
+static float getZoomRatio(int which, char *cam, char *p);
 
 void doit_camera_view_angle_cntrl(char *cntrl, char *cam, int flag, float dt)
 {
@@ -43,11 +43,11 @@ void doit_camera_view_angle_cntrl(char *cntrl, char *cam, int flag, float dt)
     if (base != 0)
         exists = is_view_angle_exist_lws_anime_mode_base(base);
     if (flag == 1) {
-        reset_double_spring_interp_cntrl(cntrl, func_000E2B88(exists, s2, base));
+        reset_double_spring_interp_cntrl(cntrl, getBaseViewAngle(exists, s2, base));
         reset_double_spring_interp_cntrl(cntrl + 0x20, 1.0f);
     } else {
-        f21 = func_000E2B88(exists, s2, base);
-        f20 = func_000E2BB8(exists, cam, base);
+        f21 = getBaseViewAngle(exists, s2, base);
+        f20 = getZoomRatio(exists, cam, base);
         p = *(char **)s2;
         if (exists == 1) {
             set_param_double_spring_interp_common(cntrl + 0x20, *(float *)(p + 0x154), *(float *)(p + 0x15C), *(float *)(p + 0x158), -1.0f);
@@ -80,7 +80,7 @@ float get_view_angle_camera_view_angle_cntrl(void *arg0)
     return (*(float *)((char *)(arg0) + 0x1C));
 }
 
-static float func_000E2B88(int mode, char *p, void *lws)
+static float getBaseViewAngle(int mode, char *p, void *lws)
 {
     if (mode == 1) {
         return get_view_angle_lws_anime_mode_base(lws);
@@ -88,7 +88,7 @@ static float func_000E2B88(int mode, char *p, void *lws)
     return *(float *)(p + 0x4C);
 }
 
-static float func_000E2BB8(int which, char *cam, char *p)
+static float getZoomRatio(int which, char *cam, char *p)
 {
     float r = 1.0f;
     int z = is_view_angle_zoom_game_camera(cam);

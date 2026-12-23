@@ -70,7 +70,7 @@ typedef struct {
     CameraVec x1B0;
 } TargetOffset;
 
-/* What func_000DDAC0 fills in for the target offset. */
+/* What makeTargetDesc fills in for the target offset. */
 typedef struct {
     float x0[4];
     int x10;

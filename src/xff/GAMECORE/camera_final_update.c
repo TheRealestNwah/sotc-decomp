@@ -30,7 +30,7 @@ extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 #define Q(p, o) (*(s128 *)((char *)(p) + (o)))
 typedef struct {
     float f[4];
-} __attribute__((aligned(16))) Vec4_func_000D80A0;
+} __attribute__((aligned(16))) Vec4_calcFinalCamera;
 typedef struct {
     float m[4][4];
 } __attribute__((aligned(16))) Mat4;
@@ -43,9 +43,9 @@ extern int GAMEUTIL_get_yaw_pitch_by_direction(float *, float *, void *);
 extern float GAMEUTIL_increase_pitch(int, int, float, float, float, float);
 extern void GAMEUTIL_get_direction_by_yaw_pitch(void *, float, float);
 typedef struct {
-    Vec4_func_000D80A0 pos;
-    Vec4_func_000D80A0 at;
-    Vec4_func_000D80A0 dir;
+    Vec4_calcFinalCamera pos;
+    Vec4_calcFinalCamera at;
+    Vec4_calcFinalCamera dir;
     float yaw;
     float pitch;
     float dist;
@@ -73,8 +73,8 @@ static inline char *dldResolve(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static void func_000D80A0(char *self, CameraWork *c, void *mode, int unused, float t);
-static void func_000D8380(int *anim, char *cam, char *mgr);
+static void calcFinalCamera(char *self, CameraWork *c, void *mode, int unused, float t);
+static void updateTargetGeometry(int *anim, char *cam, char *mgr);
 
 void doit_camera_final_update(char *mgr, CameraWork *cam, char *mode, char *arg3, float dt)
 {
@@ -95,8 +95,8 @@ void doit_camera_final_update(char *mgr, CameraWork *cam, char *mode, char *arg3
     base = get_cur_using_lws_anime_mode_base_class(mode);
     copy_mode_common_camera_data(cd, &cam->next.pos);
     F(cam, 0x1C4) = F(cam, 0x1C0);
-    ((void (*)(char *, char *, char *, char *, float))func_000D80A0)(mgr, cam, mode, arg3, dt);
-    ((void (*)(char *, char *, char *, char *))func_000D8380)(mgr, cam, mode, arg3);
+    ((void (*)(char *, char *, char *, char *, float))calcFinalCamera)(mgr, cam, mode, arg3, dt);
+    ((void (*)(char *, char *, char *, char *))updateTargetGeometry)(mgr, cam, mode, arg3);
     if (base != 0 && I(base, 0x9C) != 0)
         goto out;
     pos = (char *)&cam->final.lookAt;
@@ -135,11 +135,11 @@ out:
     Q(cam, 0x18B0) = bl.look.q;
 }
 
-static void func_000D80A0(char *self, CameraWork *c, void *mode, int unused, float t)
+static void calcFinalCamera(char *self, CameraWork *c, void *mode, int unused, float t)
 {
-    Vec4_func_000D80A0 tgt;
-    Vec4_func_000D80A0 axis;
-    Vec4_func_000D80A0 dir;
+    Vec4_calcFinalCamera tgt;
+    Vec4_calcFinalCamera axis;
+    Vec4_calcFinalCamera dir;
     Mat4 m;
     float yaw;
     float pitch;
@@ -198,7 +198,7 @@ void constructor_camera_final_update(char *c)
     set_param_double_spring_interp_common(c, 6.0f, -1.0f, 3.0f, -1.0f);
 }
 
-static void func_000D8380(int *anim, char *cam, char *mgr)
+static void updateTargetGeometry(int *anim, char *cam, char *mgr)
 {
     ObjLayout *layout;
     char *lws;
