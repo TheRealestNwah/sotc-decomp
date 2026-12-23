@@ -94,19 +94,6 @@ static inline void *lerpXYZ(void *out, void *a, void *b, float t)
     return out;
 }
 
-static inline float lenSq(void *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline float length3(void *a)
 {
     float r;
@@ -123,50 +110,10 @@ static inline float length3(void *a)
     return r;
 }
 
-static inline void quatRot(void *m, void *q)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(m), "r"(q) : "memory");
-}
-
-static inline void setTrans(void *m, void *t)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(t) : "memory");
-}
-
 static inline void quatToMatrix(void *m, void *t, void *q)
 {
-    quatRot(m, q);
-    setTrans(m, t);
+    vu0_quatToRotation(m, q);
+    vu0_setTrans(m, t);
 }
 
 /* Pulls p back to 1 / k from base; d gets the arm. */
@@ -293,7 +240,7 @@ void nico_pendulumtest(void)
         hitPlane = &res[1];
         if (SlideCollisionFinder4D(res, &prev, &pos, 0.2f, finder, 0, 0.001f) != 0) {
             if (hit != 0) {
-                float t = -GetPointDistanceFromPlane(hitPlane, &pos) / lenSq(hitPlane);
+                float t = -GetPointDistanceFromPlane(hitPlane, &pos) / vu0_lengthSq3(hitPlane);
                 t = 1.0f - D_0017A9C0 * 10.0f * t;
                 t = (t < 0.0f) ? 0.0f : t;
                 vu0_sub3(&diff, &res[0], lc->worldPos);

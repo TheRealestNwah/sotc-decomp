@@ -36,13 +36,6 @@ extern int MotRootDyn_XZ;
         (v) = r_; \
     }
 
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1\n" : "=f"(r) : "f"(x));
-    return r;
-}
-
 extern void *memset(void *, int, unsigned int);
 extern int strcmp(const char *, const char *);
 extern int vsprintf(char *, const char *, va_list);
@@ -466,7 +459,7 @@ static void func_00000568(void *obj, void *camera, float dt)
     if (len < 0.15999997f) {
         a.x = a.z = 0.0f;
     } else {
-        float m = fsqrt(len);
+        float m = vu0_sqrt(len);
         float s = 1.0f / m;
         float nx;
         float nz;
@@ -535,7 +528,7 @@ static void func_00000B18(void *obj, float dt)
     if (len < 0.15999997f) {
         tilt = turn = 0.0f;
     } else {
-        float mag = fsqrt(len);
+        float mag = vu0_sqrt(len);
         float s = 1.0f / mag;
         float nx;
         float ny;
@@ -749,15 +742,6 @@ static inline void quatMulBy(void *q, void *b)
                          : : "r"(q), "r"(q), "r"(b) : "memory");
 }
 
-static inline void quatInverse(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
 /* quatPosToMatrix with pos listed twice, which puts it in $2 for the first ring. */
 static inline void quatPosToMatrixFirst(void *m, void *q, void *pos)
 {
@@ -925,7 +909,7 @@ static void func_00001620(void *obj)
             V4f e;
 
             Q(&q) = Q(I(joint, 0x38) < 0 ? lay->worldQuat : (char *)lay->nodeQuats + I(joint, 0x38) * 16);
-            quatInverse(&inv, &q);
+            vu0_quatConj(&inv, &q);
             vu0_quatMul(&local, &inv, quat);
             GetEulerYXZFromQuaternion(&e, &local);
             RING(quatMulFirst, quatPosToMatrixFirst, &q, mtx + 0x30, &scale, ztest, -0x4000, &XUnitVector, 1.0f, 0.0f, 0.0f, ANGLE(e.f[1]), &YUnitVector)
@@ -1447,45 +1431,6 @@ static const char RO_0017C598[] = "\xbf\xe5\xb0\xe8\xb8\xa1\xc3\xce: \xbf\xe5\xb
 #define WHITE(c) COLOR(c, 1.0f, 1.0f, 1.0f, 1.0f, 0)
 #define BLUE(c) COLOR(c, 0.25f, 0.75f, 1.0f, 1.0f, 0)
 
-static inline void axisZ(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
-static inline void axisY(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
 static inline float fsqrtInPlace(float x)
 {
     __asm__ __volatile__("sqrt.s %0, %0\n" : "+f"(x));
@@ -1783,13 +1728,13 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 glColor4f(0.07f, 0.07f, 0.0f, 1.0f);
                 DebugDispArrow(((ObjLayout *)lay)->worldPos, &front, chara->finderRadius * 0.2f, 1);
                 quat = chara->motionQuat;
-                axisZ(&axis, quat);
+                vu0_axisZ(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
                 DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.0f, 0.07f, 0.07f, 1.0f);
                 DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 1);
-                axisY(&axis, quat);
+                vu0_axisY(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
                 DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 0);
@@ -2300,80 +2245,6 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
         isysGroupForExit(cur, 0);
 }
 
-static inline void matMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline float quatDot(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void lerp4(void *d, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline void lerp3(void *d, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
 static inline void quatToMatrix(void *out, void *quat, void *pos)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -2445,21 +2316,6 @@ static inline void matInverse(float *dst, float *src)
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
 static inline void norm4(void *d, void *a)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
@@ -2483,10 +2339,10 @@ static inline void quatInterp(void *d, void *a, void *b, float t)
     union { float f; int i; } u;
 
     *(s128 *)&q = *(s128 *)b;
-    u.f = quatDot(e, p);
+    u.f = vu0_dot4(e, p);
     if (u.i < 0)
         vu0_scale4(p, p, -1.0f);
-    lerp4(d, e, p, t);
+    vu0_lerp4(d, e, p, t);
     vu0_normalize4(d);
 }
 
@@ -2515,7 +2371,7 @@ static void func_00005B68(void)
                 V4 m[4];
                 int i;
 
-                matMul(full, lay->matrices, lay->lastMatrices);
+                vu0_mulMatrix(full, lay->matrices, lay->lastMatrices);
                 vu0_apply(&dir, lay->matrices, &ZUnitVector);
                 vu0_apply(&up, lay->matrices, &YUnitVector);
                 GetQuaternionByAxisDirZY(&q1, &dir, &up);
@@ -2529,10 +2385,10 @@ static void func_00005B68(void)
 
                     quatInterp(&q, &q1, &q2, t);
                     norm4(&q, &q);
-                    lerp3(&pos, lay->matrices + 0x30, &inv[3], u);
+                    vu0_lerp3(&pos, lay->matrices + 0x30, &inv[3], u);
                     quatToMatrix(m, &q, &pos);
                     matInverse((float *)m, (float *)m);
-                    matMul(mats[i], lay->matrices, m);
+                    vu0_mulMatrix(mats[i], lay->matrices, m);
                 }
                 {
                     V4 base;
@@ -2667,34 +2523,6 @@ static inline float vlen(void *v)
     return d;
 }
 
-static inline float distSq(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline float lenSq(void *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline int clampZoom(int v)
 {
     if (v < 0)
@@ -2759,7 +2587,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         dx = 0.0f;
         dy = 0.0f;
     } else {
-        float m = fsqrt(len);
+        float m = vu0_sqrt(len);
         float s = 1.0f / m;
         float nx;
         float ny;
@@ -2803,7 +2631,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             locked = ((ObjCharacter *)c)->type == OBJ_BOSS;
     }
     if (lay != 0) {
-        lerp3(&D_00179A60, &D_00179A60, lay->vel, 0.95f);
+        vu0_lerp3(&D_00179A60, &D_00179A60, lay->vel, 0.95f);
         if (lay->hasParent != 0) {
             char *o = GetGeometryPointerObject(lay->parentPoint);
             char *c = GetCharacterClass(o);
@@ -2843,7 +2671,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         int out;
         int moving;
 
-        if (distSq(&D_00179A70, &pos) > 25.0f) {
+        if (vu0_distSq(&D_00179A70, &pos) > 25.0f) {
             Q(&D_00179AB0) = Q(&pos);
             D_00179AC0 = 1.0f;
             Q(&D_00179A70) = Q(&pos);
@@ -2852,7 +2680,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         vu0_add3(&v, &D_00179A70, &w);
         vu0_sub3(&d, &v, &pos);
         l = vlen(&d);
-        lerp3(&v, &pos, &v, l > 1.0f ? 0.3f : l * 0.3f);
+        vu0_lerp3(&v, &pos, &v, l > 1.0f ? 0.3f : l * 0.3f);
         Q(&D_00179A70) = Q(&v);
         D_00179A70.w = 1.0f;
         cam = iosgluGetCameraContext();
@@ -2861,19 +2689,19 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         x = absf(scr.x / scr.w - 2048.0f);
         y = absf(scr.y / scr.w - 2048.0f);
         x = x * x + y * y;
-        x = fsqrt(x);
-        lerp3(&D_00179A80, &D_00179A70, &D_00179A80, D_00179AC0);
+        x = vu0_sqrt(x);
+        vu0_lerp3(&D_00179A80, &D_00179A70, &D_00179A80, D_00179AC0);
         out = 0;
         if (x > 30.0f || view.z > dist * 1.1f || view.z < dist * 0.1f)
             out = 1;
-        speed = lenSq(&D_00179A60);
+        speed = vu0_lengthSq3(&D_00179A60);
         moving = speed > 0.25f ? 1 : 0;
         iosDlPushLayer(0x17);
         kprintfContext(ctx, RO_0017C6F8, D_00179AC0);
         if (out)
             kprintfContext(ctx, RO_0017C708);
         if (moving)
-            kprintfContext(ctx, RO_0017C718, fsqrt(speed));
+            kprintfContext(ctx, RO_0017C718, vu0_sqrt(speed));
         iosDlPopLayer();
         if (out || moving) {
             D_00179AC0 += gcGlobalVar.gameDelta;
@@ -2896,7 +2724,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         GetRayVolumeUncollisionPointForCamera(&w, &D_00179AA0, &pos, &D_00179A90, &gcGlobalVar.collisionGroups[1], target, 0.2f);
         vu0_sub3(&d, at, &w);
         *yaw = iosGetATan2fExact2(d.x, d.z);
-        *pitch = iosGetATan2fExact2(d.y, fsqrt(d.x * d.x + d.z * d.z));
+        *pitch = iosGetATan2fExact2(d.y, vu0_sqrt(d.x * d.x + d.z * d.z));
         *yaw += dy * gcGlobalVar.realDelta;
         *pitch += dx * gcGlobalVar.realDelta;
         if (FABS(*pitch) >= 1.5550882f)
@@ -2912,7 +2740,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             Q(&tmp) = Q(&view);
         Q(&D_00179A90) = Q(&pos);
         Q(&D_00179AA0) = Q(&tmp);
-        lerp3(&D_00179AB0, &D_00179AB0, &tmp, (float)D_00179AC4 * 0.05f);
+        vu0_lerp3(&D_00179AB0, &D_00179AB0, &tmp, (float)D_00179AC4 * 0.05f);
         Q(eye) = Q(&D_00179AB0);
     }
 }

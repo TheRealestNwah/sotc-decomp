@@ -146,12 +146,7 @@ static inline float vdistBits(void *a, void *b)
     return f;
 }
 
-static inline void vscale(void *dst, void *src, float f)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n" "qmtc2.ni %1, vf6\n" "vmulx.xyzw vf5, vf5, vf6x\n" "sqc2 vf5, 0x0(%2)\n" : : "r"(src), "r"(f), "r"(dst) : "memory");
-}
-
-#define SCALE(s,d,f) vscale(d,s,f)
+#define SCALE(s,d,f) vu0_scale4(d, s, f)
 
 /* The .dld handle helpers: an encoded handle resolves to an entry of the table stored before it. */
 static inline int dldRef(unsigned int *h)

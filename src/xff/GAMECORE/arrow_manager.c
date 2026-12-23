@@ -465,21 +465,6 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          : : "r"(pos), "r"(out) : "memory");
 }
 
-static inline float dot4(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 static inline void quatNormalize(void *dst, void *src)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
@@ -509,7 +494,7 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
         Vec4 *from_ = a; \
         Vec4 *out_ = out; \
         (tmp).q = (b)->q; \
-        d_.f = dot4(from_, &(tmp)); \
+        d_.f = vu0_dot4(from_, &(tmp)); \
         if (d_.i < 0) \
             vu0_scale4(&(tmp), &(tmp), -1.0f); \
         lerpNorm(out_, from_, to_, t); \

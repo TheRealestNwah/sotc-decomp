@@ -16,7 +16,7 @@
             FVec4 *point;                                             \
                                                                      \
             scaleXY(&local, 0.2f / fsqrt(d));                        \
-            mulMat4(p, &local, &(world));                            \
+            vu0_apply(p, &(world), &local);                            \
             point = p;                                               \
             clampLength(point, point, prev, length, limit);          \
         }                                                            \
@@ -75,45 +75,12 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
     vu0_setTrans(out, pos);
 }
 
-static inline void mulMat4(void *dst, void *vec, void *mat)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(dst), "r"(vec), "r"(mat) : "memory");
-}
-
 static inline float fsqrt(float x)
 {
     float r;
 
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
-}
-
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void vadd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
 }
 
 static inline int ok(float *s, float *t)

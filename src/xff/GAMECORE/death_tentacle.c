@@ -199,20 +199,6 @@ static inline void rotate(void *v0_, void *in, void *q)
                          : : "r"(v), "r"(in), "r"(q));
 }
 
-static inline void normalize(void *v, void *in)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%1)\n"
-                         : : "r"(in), "r"(v) : "memory");
-}
-
 static inline void qmul(void *out, void *a, void *b)
 {
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)
@@ -299,7 +285,7 @@ static inline void place(Strand *o, char *dir, char *base, char *out, char *offs
     float f;
     Vec4 *ap;
 
-    normalize(&n, dir);
+    vu0_normalize3(&n, dir);
     f = o->normal.f[0];
     if (f < 0.0f) {
         if (-0.5f < f)

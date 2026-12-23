@@ -260,92 +260,10 @@ static inline void quatToMatrix(float *out, float *quat)
                          : : "r"(out), "r"(quat), "r"(quat));
 }
 
-static inline void vsub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalize3(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline float dot3(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void matVec(void *d, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(d), "r"(m), "r"(v) : "memory");
-}
-
-static inline void setPosRow(float *m, void *pos)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(pos) : "memory");
-}
-
-static inline void axisZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 static inline void makeMatrix(float (*m)[4], float *q, void *pos)
 {
     quatToMatrix(m[0], q);
-    setPosRow(m[0], pos);
+    vu0_setTrans(m[0], pos);
 }
 
 static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
@@ -357,8 +275,8 @@ static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
 
     layout = GetLayoutClass(obj);
     makeMatrix(m, layout->worldQuat, layout->worldPos);
-    matVec(&a, m, from);
-    matVec(&b, m, to);
+    vu0_apply(&a, m, from);
+    vu0_apply(&b, m, to);
     return ClipCollisionDirectCallBack(hit, &a, &b, &gcGlobalVar.collisionGroups[OBJ_BOSS], clip_accept_other, 0, 0, 0, (int)getSCRDataCtrlWork(obj)->player);
 }
 
@@ -380,11 +298,11 @@ static inline int attack(void *obj, Hit *hit, long mask, long match, float angle
     }
     if (ok) {
         layout = GetLayoutClass(obj);
-        axisZ(&up, layout->worldQuat);
-        vsub(&dir, &hit->at, layout->worldPos);
-        normalize3(&dir);
+        vu0_axisZ(&up, layout->worldQuat);
+        vu0_sub4(&dir, &hit->at, layout->worldPos);
+        vu0_unit3(&dir);
         c = iosGetCosf(angle * 0.0174532925f);
-        if (c < dot3(&up, &dir)) {
+        if (c < vu0_dot3(&up, &dir)) {
             SendCharaAttackMsg(obj, GetGeometryPointerObject(hit), hit, -1, 0.0f);
             return 1;
         }

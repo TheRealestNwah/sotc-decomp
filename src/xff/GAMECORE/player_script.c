@@ -94,15 +94,6 @@ static inline void *get_horse(void *obj)
     return 0;
 }
 
-static inline void vadd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 /* Gives the player a weapon and switches to it. */
 void SCRPlayerGetWeapon(int weapon)
 {

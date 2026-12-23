@@ -72,29 +72,11 @@ static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
                          : : "r"(m_), "r"(q_), "r"(p_));
 }
 
-static inline void quatMul(Vec4 *d, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
 static inline void getGlobalRest(Vec4 *out, IkTarget *ik, int obj, int idx)
 {
     if (ik->sk->nodes[idx].parent == -1) {
         ObjLayout *lay = GetLayoutClass(obj);
-        quatMul(out, (Vec4 *)lay->worldQuat, &ik->sk->nodes[ik->idx].q);
+        vu0_quatMul(out, (Vec4 *)lay->worldQuat, &ik->sk->nodes[ik->idx].q);
     } else {
         out->q = ik->sk->nodes[idx].q.q;
     }

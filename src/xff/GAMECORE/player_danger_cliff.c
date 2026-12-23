@@ -64,35 +64,6 @@ static int func_0007E608(void *geom, Collision *col, Vec4 *a, Vec4 *b);
 
 static Vec4 D_0017AE90 = {f: {0.0f, 0.0f, 0.0f, 1.0f}};
 
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void vadd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void vcross(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 static inline int ok(float *s, float *t)
 {
     float m = -0.00002f;
@@ -113,9 +84,9 @@ static inline int hitEdge(void *surface, int index, s128 *out, void *normal, voi
 
     GetCollisionDBEdgeVertexPoint(vp, surface, index);
     *(s128 *)v0 = *vp[0];
-    vsub(e, vp[1], v0);
-    vcross(plane, e, YUnitVector);
-    vadd(e2, e, RO_0017E260);
+    vu0_sub3(e, vp[1], v0);
+    vu0_cross(plane, e, YUnitVector);
+    vu0_add3(e2, e, RO_0017E260);
     CompletePlaneD(plane, v0);
     if (GetPointDistanceFromPlane(plane, a) > 0.0f) {
         if (GetPlaneCrossPos(cross, plane, a, b)) {
