@@ -132,3 +132,9 @@ static void T_00091A60(char *o)
         iosFree(*(void **)(w + 0x11FC));
     isysFlushISYSLetterObj(o);
 }
+
+int GetScriptCharObjWorkSize(unsigned char *def)
+{
+    int work = GetCharacterObjWorkSize(def);
+    return work + GetScriptObjWorkSize((int *)(def + 0x11C));
+}

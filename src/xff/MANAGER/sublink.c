@@ -21,6 +21,14 @@ static inline SubLink *getSubLink(unsigned char *p)
     return (SubLink *)(p + 0x1C);
 }
 
+char *GetSubLinkClass(unsigned char *p)
+{
+    if (p[0x8] != 0x15) {
+        return 0;
+    }
+    return (char *)p + 0x1C;
+}
+
 unsigned char *CreateSubLinkObj(void *heap, int callback, void *data, int size)
 {
     unsigned char *obj = _isysCreateObj(heap, 21, 0x30, size + 0x20, 0, 16);
@@ -80,4 +88,16 @@ static int func_00099470(unsigned char *p)
         c->callback = 0;
     }
     return DeleteTwoWayLink((Link *)getSubLink(p));
+}
+
+void InitSubLinkObj(unsigned char *obj, int callback, void *data, int size)
+{
+    unsigned char *cls = obj[8] != 21 ? 0 : obj + 0x1C;
+    unsigned char *other;
+    InitTwoWayLink((char *)cls, (int)obj);
+    *(void **)(cls + 0x10) = iosMallocAlign(*(void **)obj, size, 16);
+    other = obj[8] != 21 ? 0 : obj + 0x1C;
+    *(int *)(other + 0xC) = callback;
+    if (data)
+        memcpy(*(void **)(other + 0x10), data, size);
 }
