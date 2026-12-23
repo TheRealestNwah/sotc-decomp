@@ -285,6 +285,12 @@ if(BUILD_TESTING)
   target_compile_options(test_vu0 PRIVATE ${SOTC_PORT_WARNINGS})
   add_test(NAME test_vu0 COMMAND test_vu0)
 
+  add_executable(test_vu0_gpr tests/test_vu0_gpr.c)
+  target_link_libraries(test_vu0_gpr PRIVATE sotc_vu0)
+  target_include_directories(test_vu0_gpr PRIVATE tests)
+  target_compile_options(test_vu0_gpr PRIVATE ${SOTC_PORT_WARNINGS})
+  add_test(NAME test_vu0_gpr COMMAND test_vu0_gpr)
+
   # The macros Game code takes from include/port.h.
   add_executable(test_port_h tests/test_port_h.c)
   target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")
