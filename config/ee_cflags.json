@@ -106,6 +106,7 @@
   "src/xff/MANAGER/GetCharaRootDynamics.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCharaRootDynamicsAfter.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCharaVCollisionStatus.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetCollisionDBEdgeInfoNext3.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBNext3.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBNext3Direct.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionDBPlaneNormalZQuaternion.c": ["-fno-strict-aliasing"],
