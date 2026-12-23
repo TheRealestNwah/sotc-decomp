@@ -20,6 +20,6 @@ typedef struct {
     u32 unk1C[2];
 } BackStageSlot;
 
-int backStageGobjLoad(BackStageLayout *dst, BackStageObject *obj, BackStageLayout *src);
+int backStageGobjLoad(StageLayout *dst, BackStageObject *obj, StageLayout *src);
 
 #endif /* GAMECORE_BACK_STAGE_GOBJ_LOAD_H */

@@ -1,6 +1,7 @@
 /* The GAMECORE Leo script Source group (SCRLeoTorch0_Disp .. setNowLoadingEffectDisplayFlagHokoraBack). */
 
 #include "gamecore/boss_ai_work.h"
+#include "stage_layout.h"
 #include "gamecore/scr_leo.h"
 
 extern GlobalVar gcGlobalVar;
@@ -14,14 +15,14 @@ extern int D_0017ABD0;
 extern int D_0017ABD4;
 extern int D_0017ABD8;
 extern int D_0017ABDC;
-extern char *StageLayout_LEO_TORCH0;
-extern char *StageLayout_LEO_TORCH1;
-extern char *StageLayout_LEO_TORCH2;
-extern char *StageLayout_LEO_TORCH3;
-extern char *StageLayout_LEO_TORCH0_ANIM;
-extern char *StageLayout_LEO_TORCH1_ANIM;
-extern char *StageLayout_LEO_TORCH2_ANIM;
-extern char *StageLayout_LEO_TORCH3_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH0;
+extern StageLayout *StageLayout_LEO_TORCH1;
+extern StageLayout *StageLayout_LEO_TORCH2;
+extern StageLayout *StageLayout_LEO_TORCH3;
+extern StageLayout *StageLayout_LEO_TORCH0_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH1_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH2_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH3_ANIM;
 extern int *ScriptCtrlDef_SCRLeoTorchFinish;
 extern int ScriptAnimationObjDef_LOAD_EFF_START;
 extern int ScriptAnimationObjDef_LOAD_EFF_LOOP;
@@ -115,42 +116,42 @@ void SCRLeoDashAttack(void *character)
 
 static void func_00064370(void *character)
 {
-    SetLayoutObjAccessSwitch(*(void **)(StageLayout_LEO_TORCH0 + 0x48), 1);
+    SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH0->obj, 1);
     B_0018AF80 = 1;
     torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH1_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH2_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH3_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
 }
 
 static void T_00064410(void)
 {
-    SetLayoutObjAccessSwitch(*(void **)(StageLayout_LEO_TORCH1 + 0x48), 1);
+    SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH1->obj, 1);
     B_0018AF80 = 1;
     torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH0_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH2_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH3_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
 }
 
 static void T_000644B0(void)
 {
-    SetLayoutObjAccessSwitch(*(void **)(StageLayout_LEO_TORCH2 + 0x48), 1);
+    SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH2->obj, 1);
     B_0018AF80 = 1;
     torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH0_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH1_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH3_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
 }
 
 static void T_00064550(void)
 {
-    SetLayoutObjAccessSwitch(*(void **)(StageLayout_LEO_TORCH3 + 0x48), 1);
+    SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH3->obj, 1);
     B_0018AF80 = 1;
     torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH0_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH1_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-    CharaCtrlSetScriptCtrlStatus(*(void **)(StageLayout_LEO_TORCH2_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+    CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
 }
 
 static void T_000645F0(void)

@@ -102,41 +102,41 @@ static void func_00063C70(int *arg)
         SCRExecBossPreProcess(arg[0]);
         CharaCtrlResetAllScriptCtrlStatus(th);
         updateScriptDataSystem(th);
-        if (*(int *)(StageLayout_LEO_TORCH0 + 0x48) &&
-            *(int *)(StageLayout_LEO_TORCH1 + 0x48) &&
-            *(int *)(StageLayout_LEO_TORCH2 + 0x48) &&
-            *(int *)(StageLayout_LEO_TORCH3 + 0x48)) {
+        if (StageLayout_LEO_TORCH0->obj &&
+            StageLayout_LEO_TORCH1->obj &&
+            StageLayout_LEO_TORCH2->obj &&
+            StageLayout_LEO_TORCH3->obj) {
             torch = getTorchObj(SCRGetFirstObj(gcGlobalVar + 0x2B0));
             if (_omakeGetFlagChk(0x10)) {
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH0_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH1_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH2_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH3_ANIM + 0x48), ScriptCtrlDef_SCRLeoTorchFinish[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
                 B_0018AF80 = 1;
             }
             if (B_0018AF80 == 2) {
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH0_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH1_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH2_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH3_ANIM + 0x48));
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj);
                 B_0018AF80 = 0;
             }
-            if (GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH0 + 0x48))[0x1B8] == 0 &&
-                GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH1 + 0x48))[0x1B8] == 0 &&
-                GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH2 + 0x48))[0x1B8] == 0 &&
-                GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH3 + 0x48))[0x1B8] == 0 &&
+            if (GetLayoutClass((void *)StageLayout_LEO_TORCH0->obj)[0x1B8] == 0 &&
+                GetLayoutClass((void *)StageLayout_LEO_TORCH1->obj)[0x1B8] == 0 &&
+                GetLayoutClass((void *)StageLayout_LEO_TORCH2->obj)[0x1B8] == 0 &&
+                GetLayoutClass((void *)StageLayout_LEO_TORCH3->obj)[0x1B8] == 0 &&
                 B_0018AF80 == 1 && torch != 0 &&
                 ((ObjLayout *)GetLayoutClass(torch))->hasParent != 0 &&
                 (nico_GetGeometryPointerAttr(((ObjLayout *)GetLayoutClass(torch))->parentPoint) & 0x1E00000) != 0x200000 &&
                 (nico_GetGeometryPointerAttr(((ObjLayout *)GetLayoutClass(torch))->parentPoint) & 0x1E00000) != 0x400000) {
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH0_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH1_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH2_ANIM + 0x48));
-                CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH3_ANIM + 0x48));
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH0_ANIM + 0x48), ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH1_ANIM + 0x48), ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH2_ANIM + 0x48), ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(*(int *)(StageLayout_LEO_TORCH3_ANIM + 0x48), ScriptCtrlDef_SCRTorchRebirth[1]);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj);
+                CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
                 B_0018AF80 = 2;
             }
         }
@@ -181,16 +181,16 @@ void nico_leoBossStart(void)
     }
     B_0018AF80 = 0;
     {
-        char *t;
+        StageLayout *t;
 
         t = StageLayout_LEO_TORCH0;
-        SetLayoutObjAccessSwitch(*(int *)(t + 0x48), 0);
+        SetLayoutObjAccessSwitch(t->obj, 0);
         t = StageLayout_LEO_TORCH1;
-        SetLayoutObjAccessSwitch(*(int *)(t + 0x48), 0);
+        SetLayoutObjAccessSwitch(t->obj, 0);
         t = StageLayout_LEO_TORCH2;
-        SetLayoutObjAccessSwitch(*(int *)(t + 0x48), 0);
+        SetLayoutObjAccessSwitch(t->obj, 0);
         t = StageLayout_LEO_TORCH3;
-        SetLayoutObjAccessSwitch(*(int *)(t + 0x48), 0);
+        SetLayoutObjAccessSwitch(t->obj, 0);
     }
     SetScriptObjDeleteCallBackFunc(th, func_00064200, 0);
     isysJumpSubThread((void (*)(void))func_00063C70, w);

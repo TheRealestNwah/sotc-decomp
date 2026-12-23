@@ -85,7 +85,7 @@ static void func_00056C60(HorseWork *w)
     found = 0;
     if (w->advertise == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
             StageLayout_COMPULSION_DEATH_COLI != 0 &&
-        *(int *)(StageLayout_COMPULSION_DEATH_COLI + 0x48) == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
+        StageLayout_COMPULSION_DEATH_COLI->obj == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
         int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
         if ((w->deathAreaTime += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
             ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&

@@ -353,7 +353,7 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode)
     float rot[4] __attribute__((aligned(16)));
     Vec scale;
     int n = dldCount(h);
-    LayoutRec *recs = (LayoutRec *)dldResolve(h);
+    StageLayout *recs = (StageLayout *)dldResolve(h);
     int i;
     int retry;
 
@@ -362,18 +362,18 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode)
     for (i = 0; i < n; i++) {
         if (dldResolve(&recs[i].parent) == 0 && recs[i].enable != 0) {
             scale = (Vec){ recs[i].scale[0], recs[i].scale[1], recs[i].scale[2], 1.0f };
-            pos.x = -recs[i].pos[0];
-            pos.y = recs[i].pos[1];
-            pos.z = -recs[i].pos[2];
+            pos.x = -recs[i].position[0];
+            pos.y = recs[i].position[1];
+            pos.z = -recs[i].position[2];
             pos.w = 1.0f;
-            GetQuaternionByDegEulerYXZ(rot, recs[i].rot[0], -recs[i].rot[1], recs[i].rot[2]);
+            GetQuaternionByDegEulerYXZ(rot, recs[i].euler[0], -recs[i].euler[1], recs[i].euler[2]);
             req.pos = &pos;
             req.scale = &scale;
             req.unk0 = 0;
             req.rot = rot;
             req.geo = 0;
             req.unk10 = recs[i].unk8;
-            req.res = dldResolve(&recs[i].res);
+            req.res = dldResolve(&recs[i].resource);
             req.unk18 = recs[i].unk40;
             req.unk1C = recs[i].unk44;
             req.unk24 = 0;
@@ -382,13 +382,13 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode)
             req.unk30 = recs[i].unk14;
             req.unk34 = 0;
             req.unk38 = 0;
-            recs[i].obj = (int)loadObj(&recs[i].name, (char **)&req, ptn, grp, 0, (void *)mode);
+            recs[i].obj = (int)loadObj(&recs[i].object, (char **)&req, ptn, grp, 0, (void *)mode);
         }
     }
     do {
         retry = 0;
         for (i = 0; i < n; i++) {
-            LayoutRec *p = (LayoutRec *)dldResolve(&recs[i].parent);
+            StageLayout *p = (StageLayout *)dldResolve(&recs[i].parent);
 
             if (p != 0 && recs[i].enable != 0) {
                 if (p->obj != 0) {
@@ -397,18 +397,18 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode)
 
                     placeAtNode(geo, (void *)p->obj, &recs[i].node);
                     scale = (Vec){ recs[i].scale[0], recs[i].scale[1], recs[i].scale[2], 1.0f };
-                    pos.x = -recs[i].pos[0];
-                    pos.y = recs[i].pos[1];
-                    pos.z = -recs[i].pos[2];
+                    pos.x = -recs[i].position[0];
+                    pos.y = recs[i].position[1];
+                    pos.z = -recs[i].position[2];
                     pos.w = 1.0f;
-                    GetQuaternionByDegEulerYXZ(rot, recs[i].rot[0], -recs[i].rot[1], recs[i].rot[2]);
+                    GetQuaternionByDegEulerYXZ(rot, recs[i].euler[0], -recs[i].euler[1], recs[i].euler[2]);
                     req.pos = &pos;
                     req.scale = &scale;
                     req.unk0 = 0;
                     req.rot = rot;
                     req.geo = geo;
                     req.unk10 = recs[i].unk8;
-                    req.res = dldResolve(&recs[i].res);
+                    req.res = dldResolve(&recs[i].resource);
                     req.unk18 = recs[i].unk40;
                     req.unk1C = recs[i].unk44;
                     req.unk24 = 0;
@@ -417,7 +417,7 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode)
                     req.unk30 = recs[i].unk14;
                     req.unk34 = 0;
                     req.unk38 = 0;
-                    recs[i].obj = (int)loadObj(&recs[i].name, (char **)&req, ptn, grp, 0, (void *)mode);
+                    recs[i].obj = (int)loadObj(&recs[i].object, (char **)&req, ptn, grp, 0, (void *)mode);
                 } else {
                     retry = 1;
                 }

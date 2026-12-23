@@ -2,6 +2,7 @@
 #define GAMECORE_HORSE_MAIN_H
 
 #include "common.h"
+#include "stage_layout.h"
 #include "gamecore/horse_work.h"
 #include "vu0.h"
 
@@ -119,7 +120,7 @@ extern int D_0017ABC8;
 extern int opflowAdvertiseDemoStat;
 extern int SeList_st03_air_0;
 extern int SeList_st03_wind1_0;
-extern char *StageLayout_COMPULSION_DEATH_COLI;
+extern StageLayout *StageLayout_COMPULSION_DEATH_COLI;
 extern HydeList SH_PlayerHydeObjListHorseHydeList;
 extern CutCtrlmodeList SH_HandleCutCtrlmodeListDEFAULT;
 extern const float RO_0017D49C;
