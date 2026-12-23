@@ -1,4 +1,5 @@
 #include "object_class.h"
+#include "boss_status.h"
 #include "vu0.h"
 #include "gamecore/pause_map.h"
 
@@ -206,7 +207,7 @@ extern void GetCharacterClassControlFrontDirection(Vec4 *, void *);
 extern float iosGetATan2fExact(float, float);
 extern void SpriteMenuSetSpriteObjectParam(void *, void *);
 extern int bossStatBootChk(void);
-extern int bossStatGetActiveBoss(void);
+extern BossStatus *bossStatGetActiveBoss(void);
 extern void spriteSetTextureCoordinateST(void *, float, float, float, float);
 extern int getGameClearCnt(void);
 extern int _omakeSelectFlagChk(int);
@@ -793,8 +794,8 @@ static void draw_player_marker(char *menu)
 static void func_000CEAE0(IconSet *icons, char *cam)
 {
     int *sh = DldSysUndefSymbol != (int)SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *bosses = (char *)sh[4];
-    int active = bossStatGetActiveBoss();
+    BossStatus *bosses = (BossStatus *)sh[4];
+    BossStatus *active = bossStatGetActiveBoss();
     int count = sh[3];
     int booting = 0;
     int i;
@@ -804,13 +805,13 @@ static void func_000CEAE0(IconSet *icons, char *cam)
 
     for (i = 0; i < count; i++) {
         int v = 0;
-        if (booting == 0 || active != (int)(bosses + i * 0xEC))
-            v = _gameFlagChk(*(int *)(bosses + i * 0xEC + 0x18)) != 0;
+        if (booting == 0 || active != &bosses[i])
+            v = _gameFlagChk(bosses[i].flag) != 0;
         show[i] = v;
     }
     for (i = 0; i < count; i++) {
         if (show[i] != 0) {
-            char *group = icons->groups + *(int *)(bosses + i * 0xEC + 0x14) * 0x44;
+            char *group = icons->groups + bosses[i].number * 0x44;
             int k;
             char sprite[0x50] __attribute__((aligned(16)));
 
@@ -838,13 +839,13 @@ static void func_000CED18(char *map)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     int count = sh[3];
-    char *list = (char *)sh[4];
+    BossStatus *list = (BossStatus *)sh[4];
     int i;
 
     for (i = 0; i < count; i++) {
-        char *boss = list + i * 0xEC;
+        BossStatus *boss = &list[i];
 
-        if (_gameFlagChk(I(boss, 0x18)) == 0) {
+        if (_gameFlagChk(boss->flag) == 0) {
             Vec4 pos;
             Vec4 p;
             float size = 0.25f;
@@ -859,11 +860,11 @@ static void func_000CED18(char *map)
             int data;
 
             memset(&p, 0, 0x10);
-            p.f[0] = F(boss, 0x44);
-            p.f[1] = F(boss, 0x48);
-            p.f[2] = F(boss, 0x4C);
+            p.f[0] = boss->mapPos[0];
+            p.f[1] = boss->mapPos[1];
+            p.f[2] = boss->mapPos[2];
             *(Pair *)&pos = *(Pair *)&p;
-            cell = I(boss, 0x14) - 1;
+            cell = boss->number - 1;
             row = cell / 4;
             col = cell % 4;
             p.q = pos.q;
@@ -1155,7 +1156,7 @@ static void func_000CFFA0(void *menu, float alpha)
 {
     int icon = texSearchMopByName(RO_00180C58);
     int *bs = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *bosses = (char *)bs[4];
+    BossStatus *bosses = (BossStatus *)bs[4];
     float fade =
         SpriteMenuGetFadeByLayer(menu, SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(RO_00180BE0))) * alpha;
     int i;
@@ -1200,7 +1201,7 @@ static void func_000CFFA0(void *menu, float alpha)
         }
     }
     for (j = 0; j < D_0017B3A4; j++) {
-        char *boss = bosses + j * 0xEC;
+        BossStatus *boss = &bosses[j];
         Vec4 pos;
         V4h t;
         float mx;
@@ -1210,11 +1211,11 @@ static void func_000CFFA0(void *menu, float alpha)
         int cell;
 
         memset(&t, 0, 0x10);
-        t.x = F(boss, 0x44);
-        t.y = F(boss, 0x48);
-        t.z = F(boss, 0x4C);
+        t.x = boss->mapPos[0];
+        t.y = boss->mapPos[1];
+        t.z = boss->mapPos[2];
         *(V4h *)&pos = t;
-        cell = I(boss, 0x14) - 1;
+        cell = boss->number - 1;
         getPosOnMap(&pos, &mx, &my);
         mx = (D_0017B398 - mx * 512.0f * 0.1f) * D_0017B3A8;
         my = (D_0017B39C + my * 512.0f * 0.1f) * D_0017B3A8 + 32.0f;

@@ -16,7 +16,12 @@ typedef struct {
     BossRef layout; /* 0x24: its flag (0x0C) is clear for the active boss only */
     BossRef icon; /* 0x28 */
     BossRef icon2; /* 0x2C */
-    char pad30[0x20];
+    BossRef deathMotion; /* 0x30: played until the player may look around */
+    BossRef deathStageMotion; /* 0x34: played once deathStage is loaded */
+    int deathStage; /* 0x38: stage loaded for the end of the death demo, or 0 */
+    BossRef deathEffect; /* 0x3C */
+    int x40;
+    float mapPos[3]; /* 0x44: on the pause menu's map */
     unsigned int moveHorse : 1; /* 0x50: puts the horse at horsePos for the demo */
     unsigned int option1 : 1;
     unsigned int startCloud : 1;
