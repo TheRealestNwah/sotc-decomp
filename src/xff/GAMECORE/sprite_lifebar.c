@@ -563,7 +563,7 @@ void playerlifebar_script(SpriteParam *parameters)
         g = &gcGlobalVar_v37;
         SpriteMenuSetDispFlag(thread, 0, D_0017AFE8);
         updateGaugeFade(g->dt);
-        menu->exec(thread, g->dt, 1, 0, 0);
+        PS2_CALL(menu->exec, thread, g->dt, 1, 0, 0);
         D_0017B040 = 0;
         if (D_0017AFE8 != 0) {
             drawWeaponSprites(layout, g->dt);
@@ -734,7 +734,7 @@ static void drawWeaponSprites(Layout *self, float t)
             s->a = tbl[i].mode;
             s->b = 1;
             p = tbl[i].f18 != 0 ? pulse : 1.0f;
-            e->draw(s, vv, tbl[i].mode, p, self->alpha * B_0019CCD0_v21.f14);
+            PS2_CALL(e->draw, s, vv, tbl[i].mode, p, self->alpha * B_0019CCD0_v21.f14);
         }
     }
     iosFree(spr);
@@ -997,7 +997,7 @@ static void drawWeaponSpritesB(Layout *self, float t)
             vv[3] += (float)((0x1C0 - getDrawScreenHeight()) >> 1);
             s->a = tbl[i].mode;
             s->b = 1;
-            (tbl + i)->draw(s, vv, tbl[i].mode, 1.0f, self->alpha * B_0019CCD0_v21.f34);
+            PS2_CALL((tbl + i)->draw, s, vv, tbl[i].mode, 1.0f, self->alpha * B_0019CCD0_v21.f34);
         }
     }
     iosFree(spr);
@@ -1064,7 +1064,7 @@ void bosslifebar_script(SpriteParam *parameters)
         }
         g = &gcGlobalVar_v38;
         SpriteMenuSetDispFlag(thread, 0, disp);
-        menu->exec(thread, g->dt, 0, 0, 0);
+        PS2_CALL(menu->exec, thread, g->dt, 0, 0, 0);
         D_0017B060 = 0;
         if (bossStatBootChk() == 1 && D_0017AFE8 != 0) {
             drawWeaponSpritesB(layout, g->dt);

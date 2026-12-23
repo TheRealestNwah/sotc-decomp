@@ -1307,7 +1307,7 @@ scaled:
             Vec4 c;
 
             vu0_scale3(&c, &cn->shapeCenter, scale);
-            if (vu0_distSq(&mid, &c) < rr * rr && (cbNode == 0 || cbNode(&mid, rr, m15C, m164, user))) {
+            if (vu0_distSq(&mid, &c) < rr * rr && (cbNode == 0 || PS2_CALL(cbNode, &mid, rr, m15C, m164, user))) {
                 if (res->tree != 0) {
                     func_0009AA70(set, nodes, res, cn, m15C, &mid, &midW, layout, rad, scale, obj, i, cbBound,
                         cbKey, user);
@@ -1355,7 +1355,7 @@ nextIndep:
             Vec4 c;
 
             vu0_scale3(&c, &cn->planes.center, scale);
-            if (vu0_distSq(&mid, &c) < rr * rr && (cbNode == 0 || cbNode(&mid, rr, m15C, m164, user))) {
+            if (vu0_distSq(&mid, &c) < rr * rr && (cbNode == 0 || PS2_CALL(cbNode, &mid, rr, m15C, m164, user))) {
                 int unused[4];
                 CollisionPlaneList *dl = &cn->planes;
                 CollisionNode *cnodes;
@@ -1644,7 +1644,7 @@ static int func_0009C0B0(Vec4 *out, Vec4 *a, Vec4 *b, void *obj, int strict, Wat
         check:
             if (ok == 0 && strict != 0)
                 continue;
-            if (post != 0 && post(&p, obj, org, user, dist) == 0)
+            if (post != 0 && PS2_CALL(post, &p, obj, org, user, dist) == 0)
                 continue;
             out->q = p.q;
             return 1;

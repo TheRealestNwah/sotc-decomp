@@ -782,7 +782,7 @@ static inline int clipNodes(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutC
 
             vu0_apply(&center, matrix, &node->indepCenter);
             if (inSphere(&center, rows, r, length)
-                && (nodeFilter == 0 || nodeFilter(&center, r, segment, segmentInv, user))) {
+                && (nodeFilter == 0 || PS2_CALL(nodeFilter, &center, r, segment, segmentInv, user))) {
                 if (res->tree != 0) {
                     if (walkTree(out, p0, &end, obj, res, toWorld, inverse, segmentInv, length, scale, boundaryFilter,
                             surfaceFilter, user, mode))
@@ -799,7 +799,7 @@ static inline int clipNodes(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutC
 
             vu0_apply(&depCenter, matrix, &node->depCenter);
             if (inSphere(&depCenter, rows, r, length)
-                && (nodeFilter == 0 || nodeFilter(&depCenter, r, segment, segmentInv, user))) {
+                && (nodeFilter == 0 || PS2_CALL(nodeFilter, &depCenter, r, segment, segmentInv, user))) {
                 Vec4 toSegment[4];
 
                 if (nodeFilter != 0) {

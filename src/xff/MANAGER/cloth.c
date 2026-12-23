@@ -697,7 +697,7 @@ int GetClothDynamics(void *obj, float t0, float t1, int mode, void *arg)
         r = (ClothWork *)lc->clothWork;
     } while (0);
     if (r->override != 0) {
-        r->override(obj, t0, t1, mode, arg);
+        PS2_CALL(r->override, obj, t0, t1, mode, arg);
         return 1;
     }
     n = r->count;

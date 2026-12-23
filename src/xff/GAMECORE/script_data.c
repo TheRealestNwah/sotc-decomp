@@ -853,7 +853,7 @@ int execCondition(void *obj, void *h0)
     if (c->mode == 1) {
         for (; c->func != 0; c++) {
             fn = c->func;
-            if (c->result != fn(obj, c->a1, c->a2, c->a3, c->f0, c->f1, c->f2, c->l0, c->l1, c->l2, &c->p40, &c->p44, &c->p48))
+            if (c->result != PS2_CALL(fn, obj, c->a1, c->a2, c->a3, c->f0, c->f1, c->f2, c->l0, c->l1, c->l2, &c->p40, &c->p44, &c->p48))
                 return 0;
         }
         return 1;
@@ -861,7 +861,7 @@ int execCondition(void *obj, void *h0)
     if (c->mode == 2) {
         for (; c->func != 0; c++) {
             fn = c->func;
-            if (c->result == fn(obj, c->a1, c->a2, c->a3, c->f0, c->f1, c->f2, c->l0, c->l1, c->l2, &c->p40, &c->p44, &c->p48))
+            if (c->result == PS2_CALL(fn, obj, c->a1, c->a2, c->a3, c->f0, c->f1, c->f2, c->l0, c->l1, c->l2, &c->p40, &c->p44, &c->p48))
                 return 1;
         }
         return 0;
@@ -892,7 +892,7 @@ static void releaseScriptData(void *chr)
     if (e != 0) {
         for (; e->fn != 0; e++) {
             AIInitFn fn = e->fn;
-            fn(chr, e->a, e->b, e->f0, e->f1, e->f2, e->f3, e->c, e->d, &e->p30, &e->p34, &e->p38, &e->p3C);
+            PS2_CALL(fn, chr, e->a, e->b, e->f0, e->f1, e->f2, e->f3, e->c, e->d, &e->p30, &e->p34, &e->p38, &e->p3C);
         }
     }
     s = (unsigned int *)dldA(w->releaseStages);
@@ -964,7 +964,7 @@ void execSCRBaseFunc(void *actor, void *h)
     if (e != 0) {
         while (e->func != 0) {
             f = e->func;
-            f(actor, e->a, e->b, e->f0, e->f1, e->f2, e->f3, e->l0, e->l1, &e->p0, &e->p1, &e->p2, &e->p3);
+            PS2_CALL(f, actor, e->a, e->b, e->f0, e->f1, e->f2, e->f3, e->l0, e->l1, &e->p0, &e->p1, &e->p2, &e->p3);
             e++;
         }
     }

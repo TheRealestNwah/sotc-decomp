@@ -1,4 +1,5 @@
 /* Pauses the game with an alert while the controller is unplugged. */
+#include "port.h"
 #include "gc_global.h"
 
 typedef void (*DrawFn)(void *, int, int, int, float);
@@ -51,7 +52,7 @@ void controllerAlertScript(void)
             }
             break;
         }
-        (*(DrawFn *)(m + 0x28))(th, 0, 0, 0, g->realDelta);
+        PS2_CALL((*(DrawFn *)(m + 0x28)), th, 0, 0, 0, g->realDelta);
         (*(ExecFn *)(m + 0x2C))(th);
         scrRun();
     }

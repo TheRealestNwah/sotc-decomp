@@ -9,7 +9,9 @@ Each file is compiled to LLVM IR for 32-bit x86, where typedefs, headers and
 called function-pointer casts are already resolved, and every direct ``call`` is
 compared with the ``define``: parameter count, order, float/int/64-bit classes
 and return class. Calls of a function with no definition must agree with each
-other. Calls through stored pointers aren't seen.
+other. A call through a stored pointer can't be compared, so in ``src/`` one
+passing both ints and floats must go through PS2_CALL (include/port.h), which
+orders them for the callee at run time.
 
 Needs clang, no game files. Exits 1 on any mismatch.
 """
@@ -106,6 +108,23 @@ def parse_ir(ir: str) -> tuple[dict, list]:
     return defines, calls
 
 
+def mixed_pointer_calls(ir: str) -> list[str]:
+    """Functions that call through a pointer passing both ints and floats."""
+    found, inside = [], ""
+    for line in ir.splitlines():
+        line = line.strip()
+        if line.startswith("define"):
+            inside = SYMBOL.search(line)[1]
+            continue
+        call = re.match(r"(?:%[\w.]+ = )?(?:tail |musttail )?call ([^@]*?)%[\w.]+\(", line)
+        if not call or " asm " in line:
+            continue
+        params = set(signature(call[1], line[call.end() :])[1])
+        if params & {"float", "double"} and params & {"int", "int64", "struct"}:
+            found.append(inside)
+    return found
+
+
 def describe(sig: tuple) -> str:
     return f"{sig[0]}({', '.join(sig[1]) or 'void'})"
 
@@ -167,7 +186,12 @@ def check(irs: dict[str, str]) -> list[str]:
         for name, sig, inside, read in calls:
             key = (path if name in local and local[name][1] else "", name)
             uses.setdefault(key, {}).setdefault((sig, read), set()).add(f"{path}: {inside}")
-    lines = []
+    lines = [
+        f"{name}: {path} calls through a pointer mixing ints and floats: use PS2_CALL"
+        for path, ir in irs.items()
+        if path.startswith("src/")
+        for name in mixed_pointer_calls(ir)
+    ]
     for key in sorted(uses):
         name = key[1]
         if key in defines:

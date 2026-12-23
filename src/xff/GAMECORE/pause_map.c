@@ -1179,7 +1179,7 @@ static void run_pause_map(int *menu)
     SpriteMenuSetDispFlag(menu, 0, 1);
     while (gcGlobalVar.time - start < t + 0.1f) {
         update_map_scroll(menu, (int)cls, (char *)&w);
-        (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
+        PS2_CALL((*(DrawFn *)(cls + 0x28)), menu, 0, 0, 0, gcGlobalVar.frameTime);
         pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         feedbackBlur2((t + 0.1f - (gcGlobalVar.time - start)) * 64.0f / (t + 0.1f), 1.0f, 0.0f);
@@ -1190,7 +1190,7 @@ static void run_pause_map(int *menu)
         update_map_scroll(menu, (int)cls, (char *)&w);
         if (pauseMapStep(menu, cls, &w) != 0)
             break;
-        (*(DrawFn *)(cls + 0x28))(menu, w.button10 != 0, 0, 0, gcGlobalVar.frameTime);
+        PS2_CALL((*(DrawFn *)(cls + 0x28)), menu, w.button10 != 0, 0, 0, gcGlobalVar.frameTime);
         pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         scrRun();
@@ -1198,7 +1198,7 @@ static void run_pause_map(int *menu)
     SetLayoutDisplayFlag(1);
     update_map_scroll(menu, (int)cls, (char *)&w);
     pauseMapStep(menu, cls, &w);
-    (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
+    PS2_CALL((*(DrawFn *)(cls + 0x28)), menu, 0, 0, 0, gcGlobalVar.frameTime);
     pauseMapInit(menu, (int)cls, (char *)&w);
     draw_map_contents(menu, cls, (char *)&w);
     feedbackBlur2(0x40, 1.0f, 0.0f);
@@ -1210,7 +1210,7 @@ static void run_pause_map(int *menu)
     while (SpriteMenuIsFadeCheckSelectLayer(menu) != 0) {
         update_map_scroll(menu, (int)cls, (char *)&w);
         pauseMapStep(menu, cls, &w);
-        (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
+        PS2_CALL((*(DrawFn *)(cls + 0x28)), menu, 0, 0, 0, gcGlobalVar.frameTime);
         pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         feedbackBlur2(0x40, 1.0f, 0.0f);
@@ -1359,7 +1359,7 @@ static void pauseMapDraw(int arg0, void *arg1, Obj2 *arg2, int arg3)
     int n;
 
     ((void (*)(PS2_VOID()))pauseMapUpdateSprites)(PS2_IMPLICIT(arg0));
-    (*(void (**)(int, int, int, int, float))((char *)arg1 + 0x28))(arg0, 0, 0, 0, gcGlobalVar.frameTime);
+    PS2_CALL((*(void (**)(int, int, int, int, float))((char *)arg1 + 0x28)), arg0, 0, 0, 0, gcGlobalVar.frameTime);
     ((void (*)(int, void *, void *))pauseMapDrawParts)(arg0, arg1, arg2);
     iosDlPushLayer(0x1A);
     t = (1.1f - D_0017B3A8) * 10.0f;
@@ -1446,7 +1446,7 @@ static void pauseMapThread(int *menu, PauseParam *prm)
     while (SpriteMenuGetLayerStatus(menu, 0) != 3) {
         setFlags(menu);
         ((void (*)(void *, void *, void *))pauseMapUpdateSprites)(menu, cls, &ctx);
-        cls->draw(menu, 0, 0, 0, gcGlobalVar.frameTime);
+        PS2_CALL(cls->draw, menu, 0, 0, 0, gcGlobalVar.frameTime);
         ((void (*)(int, void *, void *))pauseMapDrawParts)((int)menu, cls, &ctx);
         scrRun();
     }

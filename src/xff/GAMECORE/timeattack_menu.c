@@ -5,6 +5,7 @@
    between them, so one object can't place both. The strings are referenced by their Placeholder names: the
    Original's string literals are laid out in an order the text order doesn't give (the TIME_ATTACK_IN strings of
    func_000C8628 come first), so C literals can't reproduce them yet. */
+#include "port.h"
 
 typedef struct {
     int pad0;
@@ -292,7 +293,7 @@ void timeAttackInScript(SpriteParam *parameters)
         SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_001808F8)), 1);
     }
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8628, ta);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, func_000C8628, ta);
         if (timeAttackInCheck(thread, ta)) {
             break;
         }
@@ -318,7 +319,7 @@ void timeAttackPauseScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180750)));
     layer = MakeStrHashValue(RO_00180750);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180768)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, timeAttackPausePad, ta), !timeAttackPauseStep(thread, ta)) {
+    while (PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, timeAttackPausePad, ta), !timeAttackPauseStep(thread, ta)) {
         menu->draw(thread);
         scrRun();
     }
@@ -366,7 +367,7 @@ void timeAttackRetryScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_001807C8);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180740)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8730, ta);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, func_000C8730, ta);
         if (timeAttackRetryCheck(thread, ta)) {
             break;
         }
@@ -395,7 +396,7 @@ void timeAttackEndScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_001807E0)));
     layer = MakeStrHashValue(RO_001807E0);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180740)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, func_000C8810, ta), !timeAttackEndStep(thread, ta)) {
+    while (PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, func_000C8810, ta), !timeAttackEndStep(thread, ta)) {
         menu->draw(thread);
         scrRun();
     }
@@ -438,7 +439,7 @@ void timeAttackOverBGScript(SpriteParam *parameters)
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180838)), 1);
     while (1) {
         rp->busy = 1;
-        menu->exec(thread, gcGlobalVar.speed, 1, 0, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, 0, rp);
         if (timeAttackOverBGCheck(thread, rp)) {
             break;
         }
@@ -486,7 +487,7 @@ void timeAttackOverAlertScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_001807F0);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180780)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8900, ta);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, func_000C8900, ta);
         if (timeAttackOverAlertCheck(thread, ta)) {
             break;
         }
@@ -515,7 +516,7 @@ void timeAttackTimeScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180850);
     SpriteMenuGetPartsDefByHash(thread, layer, MakeStrHashValue(RO_00180888))->value = ta->limit * 100.0f;
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180850)), 1);
-    while (menu->exec(thread, gcGlobalVar.dt, 1, 0, ta), !timeAttackTimerStep(thread, ta, &state)) {
+    while (PS2_CALL(menu->exec, thread, gcGlobalVar.dt, 1, 0, ta), !timeAttackTimerStep(thread, ta, &state)) {
         menu->draw(thread);
         scrRun();
     }

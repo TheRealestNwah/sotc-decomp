@@ -1,3 +1,4 @@
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 
@@ -131,7 +132,7 @@ void gameover(void *parameters)
             }
             break;
         }
-        menu->exec(thread, gcGlobalVar.realDelta, active, 0, 0);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, active, 0, 0);
         menu->draw(thread);
         scrRun();
     } while (loop);
