@@ -14,7 +14,9 @@
 #include "sdk_cdvd.h"
 #include "sdk_dma.h"
 #include "sdk_graph.h"
+#include "sdk_hostfs.h"
 #include "sdk_iop.h"
+#include "sdk_mc2.h"
 #include "sdk_pad.h"
 #include "sdk_sg2.h"
 
@@ -140,7 +142,8 @@ int main(int argc, char **argv)
     DiscImage *disc = NULL;
     EeThreadParam param = {0};
     unsigned long frames = 600;
-    const char *screenshot = NULL;
+    const char *screenshot = NULL, *saves = "saves";
+    unsigned long tap = 0, every = 0;
     Ps2PadState pad;
 
     setvbuf(stdout, NULL, _IONBF, 0); /* so a stop doesn't lose the log */
@@ -149,15 +152,28 @@ int main(int argc, char **argv)
             frames = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--screenshot"))
             screenshot = argv[i + 1];
+        else if (!strcmp(argv[i], "--saves"))
+            saves = argv[i + 1];
+        else if (!strcmp(argv[i], "--tap"))
+            tap = strtoul(argv[i + 1], NULL, 10);
+        else if (!strcmp(argv[i], "--every"))
+            every = strtoul(argv[i + 1], NULL, 10);
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--every frames]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
         return 1;
     printf("port: game RAM %#x-%#x\n", (unsigned)lowmem_init(), LOWMEM_EE_RAM_END);
     sdk_cdvd_attach(disc);
+    /* The memory card in slot 1, as a folder (ADR 0013). */
+    if (hostfs_mkdirs(saves)) {
+        fprintf(stderr, "can't make the save folder %s\n", saves);
+        return 1;
+    }
+    sdk_mc2_set_root(saves);
+    sdk_mc2_insert(0, 1);
     pad_neutral(&pad);
     sdk_pad_set(0, &pad);
     padsysInit(); /* as the Loader does before KERNEL */
@@ -170,7 +186,17 @@ int main(int argc, char **argv)
     param.initPriority = 2;
     ee_StartThread(ee_CreateThread(&param), NULL);
     for (unsigned long i = 0; i < frames; i++) {
+        if (tap) { /* presses Cross for a few frames every `tap`, to get past menus */
+            pad.buttons = i % tap < 4 ? PAD_CROSS : 0;
+            memset(pad.pressure, i % tap < 4 ? 0xFF : 0, sizeof(pad.pressure));
+            sdk_pad_set(0, &pad);
+        }
         ee_kernel_run();
+        if (every && screenshot && i % every == 0) { /* file.ppm.<frame> */
+            char path[1024];
+            snprintf(path, sizeof(path), "%s.%lu", screenshot, i);
+            write_ppm(path);
+        }
         ee_kernel_advance_time(FRAME_USEC);
         vsync();
     }
