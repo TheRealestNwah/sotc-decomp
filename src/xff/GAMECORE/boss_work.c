@@ -1,6 +1,7 @@
 /*
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
  */
+#include "object_class.h"
 #include "common.h"
 #include "gamecore/boss_work.h"
 #include "vu0.h"
@@ -569,7 +570,7 @@ static int func_0003D0D8(float *local, BossWork *w, float *root)
                 _SCRPlayLWS((int)r, &t, &IdentityQuaternion, obj);
             }
             if (w->prevFrame <= p->cameraFrame && p->cameraFrame < w->frame) {
-                SetGeometryPointerGlobalState(work, *(char **)(cls + 0x154) + node * 16, &pos);
+                SetGeometryPointerGlobalState(work, (char *)((ObjCharacter *)cls)->nodeQuats + node * 16, &pos);
                 boot_camera_lws_animation(dldResolve(&p->cameraLws), work, 0, 0, 0, 0.0f);
             }
         }
@@ -991,7 +992,7 @@ static inline void vecSubSub(float *out, float *a, float *b)
 static inline int jumpNearest(void *obj, int point)
 {
     struct { Vec4 q; Vec4 pos; char buf[0x50]; Vec4 a1; Vec4 a2; Vec4 mat[4]; Vec4 vd0; union { Pair p; float f[4]; } ve0; } L;
-    char *chr;
+    ObjCharacter *chr;
     float *pos;
 
     if (getDeadPosAndQuaternion(obj, (char *)GetSCRCharaAIWorkPtr(obj) + 0x10, pos = L.pos, L.q, point, 600.0f) != 0) {
@@ -1002,7 +1003,7 @@ static inline int jumpNearest(void *obj, int point)
         ResetCharacterClassPositionMemoryInfo(chr);
         SetObjectGeo(obj, L.q, pos);
         memset(&L.ve0, 0, 0x10);
-        L.ve0.f[1] = *(float *)(chr + 0xE34);
+        L.ve0.f[1] = chr->finderRadius;
         ((Pair *)L.vd0)->y = L.ve0.p.y;
         ((Pair *)L.vd0)->x = L.ve0.p.x;
         mkMat((float *)L.mat, L.q);
@@ -1015,7 +1016,7 @@ static inline int jumpNearest(void *obj, int point)
         vecSubSub(L.a2, pos, L.vd0);
         {
             char *p = L.buf;
-            if (ClipCollisionDirect(p, L.a1, L.a2, *(int *)(chr + 0xE38) + *(short *)(chr + 0x370) * 4) != 0)
+            if (ClipCollisionDirect(p, L.a1, L.a2, (int)chr->finderGroups + chr->type * 4) != 0)
                 ParentLayoutObj(obj, p);
         }
         SetCharacterObjDemoCutFinishFlag(obj, 1);

@@ -625,7 +625,7 @@ float SCRGetAngle(float *from, float *dir, float *to)
 
 void SCRSetCharaMotionPlaySpeedRatioDirect(void *actor, float fparg0)
 {
-    (*(float *)((char *)(GetCharacterClass(actor)) + 0x524)) = fparg0;
+    GetCharacterClass(actor)->motionSpeed = fparg0;
 }
 
 void SCRGetLocalDirZ(void *output, void *actor)
@@ -641,9 +641,9 @@ void SCRRequestMotionDirect(void *actor, int *request)
 
 int SCRSetRootScaleRatio(void *actor, float ratio)
 {
-    char *character = GetCharacterClass(actor);
+    ObjCharacter *character = GetCharacterClass(actor);
     if (character != 0) {
-        *(float *)(character + 0x570) = ratio;
+        character->rootScale = ratio;
         return 1;
     }
     return 0;
@@ -651,9 +651,9 @@ int SCRSetRootScaleRatio(void *actor, float ratio)
 
 int SCRSetCharaRootTurnScaleRatio(void *actor, float ratio)
 {
-    char *character = GetCharacterClass(actor);
+    ObjCharacter *character = GetCharacterClass(actor);
     if (character != 0) {
-        *(float *)(character + 0x574) = ratio;
+        character->rootTurnScale = ratio;
         return 1;
     }
     return 0;
@@ -807,7 +807,7 @@ static inline int setGeometry(void *object, void *parent, ScriptVector *position
     layout = GetLayoutClass(object);
     ((ScriptVector *)layout->worldPos)->q = position->q;
     ((ScriptVector *)layout->worldQuat)->q = quaternion->q;
-    if (*(void **)((char *)layout + 0x124)) {
+    if (layout->hasParent) {
         ((ScriptVector *)(layout->localQuat))->q = quaternion->q;
         ((ScriptVector *)(layout->localPos))->q = position->q;
         UpdateLayoutClassParentSimpleGeometry(layout);

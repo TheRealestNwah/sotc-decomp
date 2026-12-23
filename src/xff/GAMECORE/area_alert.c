@@ -18,7 +18,7 @@ void r1_alert(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar.list);
     ObjLayout *layout = GetLayoutClass(obj);
-    char *chara = GetCharacterClass(obj);
+    ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
     unsigned long st = 0x1400000;
     unsigned long st2 = 0x1600000;
@@ -27,7 +27,7 @@ void r1_alert(void)
 
     while (!_gameFlagChk(0x109)) {
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
-            unsigned long m = *(unsigned long *)(chara + 0x690) & mask;
+            unsigned long m = (unsigned long)chara->parentAttr & mask;
             if (m == st) {
                 start = gcGlobalVar.time;
             } else if (m == st2) {
@@ -47,7 +47,7 @@ void checkpoint_alert(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar.list);
     ObjLayout *layout = GetLayoutClass(obj);
-    char *chara = GetCharacterClass(obj);
+    ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
     unsigned long st = 0x200000;
     unsigned long mask = 0x1E00000;
@@ -55,7 +55,7 @@ void checkpoint_alert(void)
 
     while (!_gameFlagChk(0x108)) {
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
-            if ((*(unsigned long *)(chara + 0x690) & mask) == st) {
+            if (((unsigned long)chara->parentAttr & mask) == st) {
                 start = gcGlobalVar.time;
             }
             if (_gameFlagChk(0x47)) {

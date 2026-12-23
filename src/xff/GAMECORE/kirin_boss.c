@@ -88,7 +88,7 @@ void nico_kirinBossStart(void)
     w->rockDrop = 0;
     w->rockTimer = 0.0f;
     w->rockCount = 0;
-    *(int *)((char *)GetLayoutClass(th) + 0x1AC) = 0;
+    GetLayoutClass(th)->cameraId = 0;
     SetScriptObjDeleteCallBackFunc(th, T_00062CE8, 0);
     isysJumpSubThread(func_00062C88, w);
 }
@@ -107,9 +107,9 @@ void nico_kirinBodyExpression(void *obj)
 {
     ObjCharacter *c = GetCharacterClass(obj);
     void *p = (char *)c + 0x470;
-    int exp = *(int *)((char *)c + 0x338);
-    int a0 = *(int *)((char *)c + 0x358);
-    int a1 = *(int *)((char *)c + 0x2E8);
+    int exp = (int)c->positionMemory;
+    int a0 = (int)c->skeleton;
+    int a1 = (int)c->localQuats;
     double k = 0.049999999999999996;
     float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT->bits >> 18) & 0xFFF);
     float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT->bits >> 18) & 0xFFF);
@@ -482,10 +482,10 @@ static void T_00062CE8(void)
 
 void SCRFuncKirinCameraNeckDownIdSet(void *actor)
 {
-    *(int *)((char *)GetLayoutClass(actor) + 0x1AC) = 0xA;
+    GetLayoutClass(actor)->cameraId = 0xA;
 }
 
 void SCRFuncKirinCameraNeckDownIdReset(void *actor)
 {
-    *(int *)((char *)GetLayoutClass(actor) + 0x1AC) = 0;
+    GetLayoutClass(actor)->cameraId = 0;
 }

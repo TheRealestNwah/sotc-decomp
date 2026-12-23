@@ -303,12 +303,12 @@ void ResetCharacterObj(void *obj)
 
     if (cc == 0)
         return;
-    if (dldResolve((unsigned int *)(*(char **)((char *)cc + 0x1140) + 0xEC)) != 0)
-        ctrl = dldResolve((unsigned int *)(*(char **)((char *)cc + 0x1140) + 0xEC));
+    if (dldResolve((unsigned int *)(cc->tuning + 0xEC)) != 0)
+        ctrl = dldResolve((unsigned int *)(cc->tuning + 0xEC));
     else
         ctrl = (char *)cc->orients;
     DebugCallCharacterObjMotionLeaveFunc(obj);
-    ForceAcceptMotion(cc, *(int *)((char *)cc + 0x2AC), 0.0f);
+    ForceAcceptMotion(cc, (int)cc->defaultMotion, 0.0f);
     ForceAcceptMotionControlChange(cc, ctrl);
     ResetCharacterClassSyncMode(cc);
     ResetCharacterClassMotInterpInfo(cc);
@@ -348,10 +348,10 @@ static void func_00000218(int obj, int unused)
         char *pos = c->finderPos;
         db = c->finder;
         charrootdyn_getRegularColFinderPosition(pos, c, c->worldQuat, c->worldPos);
-        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)((char *)c + 0x370) * 4, obj, pos, (int)(c->finderLastPos), *q, c->finderRadius);
+        charrootdyn_getCollisionDB(db, (char *)c->finderGroups + c->type * 4, obj, pos, (int)(c->finderLastPos), *q, c->finderRadius);
     } else {
         db = c->finder;
-        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)((char *)c + 0x370) * 4, obj, c->worldPos, (int)c->lastWorldPos, *q, c->finderRadius);
+        charrootdyn_getCollisionDB(db, (char *)c->finderGroups + c->type * 4, obj, c->worldPos, (int)c->lastWorldPos, *q, c->finderRadius);
     }
     L.end = *(s128 *)c->worldPos;
     ((float *)&L.end)[1] -= c->finderRadius;
@@ -427,13 +427,13 @@ static inline void setGeo(void *obj, void *quat, V4 *pos)
     l = GetLayoutClass(obj);
     if (l == 0)
         return;
-    Q(P(l, 0x134)) = Q(pos);
+    Q(l->worldPos) = Q(pos);
     Q((char *)l + 0x40) = Q(pos);
     Q(l->vel) = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c->finderPos, c, P(l, 0x13C), P(l, 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, l->worldQuat, l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -452,8 +452,8 @@ static void func_00000568(void *obj, void *camera, float dt)
     V4 a;
     V4 b;
     V4 t;
-    char *lay = GetLayoutClass(obj);
-    char *cam = GetLayoutClass(camera);
+    ObjLayout *lay = GetLayoutClass(obj);
+    ObjLayout *cam = GetLayoutClass(camera);
     float len;
     float size;
 
@@ -501,14 +501,14 @@ static void func_00000568(void *obj, void *camera, float dt)
     else
         D_001798C4 = 1.0f;
     if (cam != 0)
-        GetMoveVectorOnWV(&mv, &a, &b, I(cam, 0x164), dt * 30.0f * D_001798C4);
+        GetMoveVectorOnWV(&mv, &a, &b, (int)cam->inverseMatrices, dt * 30.0f * D_001798C4);
     else
         Q(&mv) = Q(&ZUnitVector);
-    Q(P(lay, 0x138)) = Q(P(lay, 0x134));
-    DEBUG_update_position(&pos, P(lay, 0x134));
+    Q(lay->lastWorldPos) = Q(lay->worldPos);
+    DEBUG_update_position(&pos, lay->worldPos);
     vu0_add3(&pos, &pos, &mv);
     {
-        char *quat = P(lay, 0x13C);
+        char *quat = lay->worldQuat;
 
         ForceUnparentLayoutObj(obj);
         CallLayoutObjDebugResetFunc(obj);
@@ -526,7 +526,7 @@ static void func_00000B18(void *obj, float dt)
     V4 front;
     V4 frontOut;
     float m[4][4] __attribute__((aligned(16)));
-    char *lay;
+    ObjLayout *lay;
     float turn;
     float tilt;
     float len;
@@ -580,7 +580,7 @@ static void func_00000B18(void *obj, float dt)
     vu0_apply(&frontOut, m, &front);
     create_original_view_matrix(m, ZeroPoint, &frontOut, &upOut);
     iosInverseMatrix(m, m);
-    GetQuaternionFromMatrix(P(lay, 0x13C), m);
+    GetQuaternionFromMatrix(lay->worldQuat, m);
     UpdateLayoutClassPastSimpleGeometry(lay);
     UpdateLayoutClassSimpleGeometry(lay, gcGlobalVar.frame);
 }
@@ -713,7 +713,7 @@ static void func_00001170(void *obj)
         }
         DebugDispCollisionFinder(f, 2, 0);
     } else if (D_001798CC == 3) {
-        DebugDispCollisionFinderKeep(who->finder, F(c, 0xE0C));
+        DebugDispCollisionFinderKeep(who->finder, c->finderSphere[3]);
     } else {
         int mode = 0;
 
@@ -722,7 +722,7 @@ static void func_00001170(void *obj)
         else if (D_001798CC == 4)
             mode = 2;
         DebugDispCollisionFinder(who->finder, mode, 0);
-        if (mode < 2 && I(c, 0x124) != 0 && (unsigned int)(I(c, 0xF0) - 2) < 3)
+        if (mode < 2 && c->hasParent != 0 && (unsigned int)(I(c, 0xF0) - 2) < 3)
             DebugDispCollisionDBShine(GetGeometryPointerCollisionDB(c->parentPoint), 0.18f);
         if (D_001798CC == 5) {
             int finder[8];
@@ -730,7 +730,7 @@ static void func_00001170(void *obj)
             int nodes[0x300];
 
             InitializeCollisionFinder(finder, entries, nodes, 0x100, -1);
-            GetCollisionDBCallBack(finder, I(who, 0xE38) + S(who, 0x370) * 4, who->worldPos, who->lastWorldPos, 0, 0, 0, func_00007988, 0, who->finderRadius);
+            GetCollisionDBCallBack(finder, (int)who->finderGroups + who->type * 4, who->worldPos, who->lastWorldPos, 0, 0, 0, func_00007988, 0, who->finderRadius);
             DebugDispCollisionFinder(finder, 0, 0);
             FlushCollisionFinder(finder);
         }
@@ -912,8 +912,8 @@ static void func_00001620(void *obj)
     joint = P(c->skeleton, 8);
     lay = GetLayoutClass(obj);
     i = lay->nodeCount;
-    mtx = P(lay, 0x158);
-    quat = P(lay, 0x154);
+    mtx = lay->matrices;
+    quat = lay->nodeQuats;
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     iosDlPushLayer(0x17);
     ztest = glGetZTest();
@@ -931,7 +931,7 @@ static void func_00001620(void *obj)
             V4f local;
             V4f e;
 
-            Q(&q) = Q(I(joint, 0x38) < 0 ? P(lay, 0x13C) : P(lay, 0x154) + I(joint, 0x38) * 16);
+            Q(&q) = Q(I(joint, 0x38) < 0 ? lay->worldQuat : (char *)lay->nodeQuats + I(joint, 0x38) * 16);
             quatInverse(&inv, &q);
             vu0_quatMul(&local, &inv, quat);
             GetEulerYXZFromQuaternion(&e, &local);
@@ -1645,10 +1645,10 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
         chara = GetCharacterClass(horse);
     }
     kprintfContext(ctx, RO_0017C198, isysGetLinkNum(), isysGetLinkMax());
-    item(ctx, RO_0017C1A8, P(lay, 0x130));
+    item(ctx, RO_0017C1A8, ((ObjLayout *)lay)->name);
     item(ctx, RO_0017C1B8, GetLayoutClassObjectName(lay));
     glEnable(7);
-    GetStageCenter(&center, P(lay, 0x134));
+    GetStageCenter(&center, ((ObjLayout *)lay)->worldPos);
     GetStageName(name);
     item(ctx, RO_0017C1C8, name);
     iosSPrintf(name, RO_0017C1D0, stagemanager_getSegmentVariation());
@@ -1657,20 +1657,20 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
         WHITE(ctx);
         axisName(ctx, i);
         BLUE(ctx);
-        printAxis(ctx, i, ((float *)P(lay, 0x134))[i] - center.f[i]);
+        printAxis(ctx, i, ((ObjLayout *)lay)->worldPos[i] - center.f[i]);
     }
     kprintfContext(ctx, RO_0017C208);
     for (i = 0; i < 3; i++) {
         WHITE(ctx);
         axisName(ctx, i);
         BLUE(ctx);
-        printAxis(ctx, i, ((float *)P(lay, 0x134))[i]);
+        printAxis(ctx, i, ((ObjLayout *)lay)->worldPos[i]);
     }
     if (chara != 0) {
         WHITE(ctx);
         kprintfContext(ctx, RO_0017C218);
         BLUE(ctx);
-        kprintfContext(ctx, RO_0017C228, *(int *)chara->finder, I(chara, 0xE3C));
+        kprintfContext(ctx, RO_0017C228, *(int *)chara->finder, chara->finderCount);
         WHITE(ctx);
         kprintfContext(ctx, RO_0017C230);
         BLUE(ctx);
@@ -1680,7 +1680,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
     if (mode == 10)
         return;
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-    if (INIT3D(ctx, P(lay, 0x134), 1.0f, 1.0f, 1.0f, 1.0f, 0, 1) == 0)
+    if (INIT3D(ctx, ((ObjLayout *)lay)->worldPos, 1.0f, 1.0f, 1.0f, 1.0f, 0, 1) == 0)
         return;
     {
         float y = 64.0f;
@@ -1698,8 +1698,8 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
     if (chara != 0) {
         glColor4f(0.3f, 0.1f, 0.0f, 1.0f);
         glDisable(8);
-        DebugSetTurnFront(P(lay, 0x134), chara->finderRadius);
-        DebugDispArc((float)*(int *)chara->finder / (float)I(chara, 0xE3C), 0.0f, 0.02f, 0.8f, 0.95f);
+        DebugSetTurnFront(((ObjLayout *)lay)->worldPos, chara->finderRadius);
+        DebugDispArc((float)*(int *)chara->finder / (float)chara->finderCount, 0.0f, 0.02f, 0.8f, 0.95f);
     }
     sub = chara->damage;
     {
@@ -1716,7 +1716,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
             else
                 anb = RO_0017C278;
             glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-            DebugDispRadiusIndicator(P(lay, 0x134), chara->finderRadius, 1);
+            DebugDispRadiusIndicator(((ObjLayout *)lay)->worldPos, chara->finderRadius, 1);
             if (mode != 0) {
                 kprintfContextCentering(ctx, RO_0017C108, *(char**)&chara->controlMode ? P(*(char**)&chara->controlMode, 8) : RO_0017C280);
                 kprintfContextCentering(ctx, RO_0017C288, chara->requestCount ? P(*(char* *)chara->request, 8) : RO_0017C280);
@@ -1732,12 +1732,12 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 } else {
                     kprintfContextCentering(ctx, RO_0017C2E0);
                 }
-                if (F(chara, 0x574) != 1.0f) {
+                if (chara->rootTurnScale != 1.0f) {
                     WHITE(ctx);
                     kprintfContextCentering(ctx, RO_0017C2F0);
                 } else {
                     COLOR(ctx, 0.0f, 1.0f, 1.0f, 1.0f, 0);
-                    kprintfContextCentering(ctx, RO_0017C308, F(chara, 0x574));
+                    kprintfContextCentering(ctx, RO_0017C308, chara->rootTurnScale);
                 }
                 WHITE(ctx);
                 if (chara->interpRatio < 0.0f || chara->interpRatio >= 1.0f) {
@@ -1754,10 +1754,10 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                     kprintfContextCentering(ctx, RO_0017C330, cur, len);
                 }
                 WHITE(ctx);
-                kprintfContextCentering(ctx, RO_0017C348, P(chara, 0x438) ? P(P(chara, 0x438), 4) : RO_0017C278);
+                kprintfContextCentering(ctx, RO_0017C348, *(char **)&chara->rootDyn ? P(*(char **)&chara->rootDyn, 4) : RO_0017C278);
                 kprintfContextCentering(ctx, RO_0017C358, F(chara, 0x6D0), F(chara, 0x6D4), F(chara, 0x6D8));
             }
-            if (P(lay, 0x124) != 0) {
+            if (((ObjLayout *)lay)->hasParent != 0) {
                 glColor4f(0.0f, 0.0f, 1.0f, 1.0f);
                 kprintfContextCentering(ctx, RO_0017C368);
                 if (mode != 0) {
@@ -1783,28 +1783,28 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 GetCharacterClassControlFrontDirection(&front, chara);
                 TO_RADIUS(&front)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &front, chara->finderRadius * 0.2f, 0);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &front, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.07f, 0.07f, 0.0f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &front, chara->finderRadius * 0.2f, 1);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &front, chara->finderRadius * 0.2f, 1);
                 quat = chara->motionQuat;
                 axisZ(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 0);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.0f, 0.07f, 0.07f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 1);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 1);
                 axisY(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 0);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.0f, 0.07f, 0.07f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 1);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &axis, chara->finderRadius * 0.2f, 1);
                 GetCharacterClassMotionFrontDirection(&motion, chara);
                 TO_RADIUS(&motion)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &motion, chara->finderRadius * 0.2f, 0);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &motion, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.15f, 0.03f, 0.0f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &motion, chara->finderRadius * 0.2f, 1);
+                DebugDispArrow(((ObjLayout *)lay)->worldPos, &motion, chara->finderRadius * 0.2f, 1);
 
                 if (I(chara, 0xF3C) != 0)
                     {
@@ -1847,7 +1847,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 }
                 if (I(sub, 0x54) >= 0)
                     kprintfContextCentering(ctx, RO_0017C580, F(sub, 0x58));
-                if (B(chara, 0x362) != 0)
+                if (chara->underwater != 0)
                     kprintfContextCentering(ctx, RO_0017C598, F(chara, 0x10C4), F(chara, 0x10CC));
                 func_00002DB8(chara, ctx);
             }
@@ -2095,7 +2095,7 @@ static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -2114,7 +2114,7 @@ static void func_00005138(void *obj, void *id)
     if (lc) {
         pos.q = *(s128 *)lc->worldPos;
         pos.f[1] += 10.0f;
-        inl_DebugSetObjectGeometry(obj, (void *)lc->worldQuat, &pos.q);
+        inl_DebugSetObjectGeometry(obj, lc->worldQuat, &pos.q);
         D_00179A54 += 1;
         reset_game_camera(get_game_camera(get_main_cameraman()));
     }
@@ -2279,8 +2279,8 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                     register int r3 __asm__("$7");
 
                     ((void (*)(char *, float))UpdateCharacterClassGeometry)(chr, k);
-                    r2 = *(int *)((char *)lay + 0x13C);
-                    r3 = *(int *)((char *)lay + 0x134);
+                    r2 = (int)lay->worldQuat;
+                    r3 = (int)lay->worldPos;
                     charrootdyn_getRegularColFinderPosition(chr->finderPos, chr, r2, r3);
                     UpdateCharacterClassPastGeometry(chr);
                     SetCharacterObjDemoCutFinishFlag(cur, 1);
@@ -2799,7 +2799,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         target = obj;
     }
     base = lay;
-    if (P(lay, 0x124) != 0) {
+    if (lay->hasParent != 0) {
         char *c = GetCharacterClass(GetGeometryPointerObject(lay->parentPoint));
 
         if (c != 0)
@@ -2807,7 +2807,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     }
     if (lay != 0) {
         lerp3(&D_00179A60, &D_00179A60, lay->vel, 0.95f);
-        if (P(lay, 0x124) != 0) {
+        if (lay->hasParent != 0) {
             char *o = GetGeometryPointerObject(lay->parentPoint);
             char *c = GetCharacterClass(o);
 
@@ -2821,21 +2821,21 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
 
                 GetGeometryPointerPosition(p, base->parentPoint);
                 if (chara != 0) {
-                    if (I(chara, 0x438) == MotRootDyn_XZ) {
+                    if (chara->rootDyn == MotRootDyn_XZ) {
                         memset(&w, 0, 0x10);
                         w.y = F(chara->skeleton, 0x14);
                         v = w;
                         rotate(&v, base->worldQuat);
                         vu0_add3(p, p, &v);
                     } else {
-                        Q(&pos) = Q(P(lay, 0x134));
+                        Q(&pos) = Q(lay->worldPos);
                     }
                 }
             } else {
                 Q(&pos) = Q(base->worldPos);
             }
         } else {
-            Q(&pos) = Q(P(lay, 0x134));
+            Q(&pos) = Q(lay->worldPos);
         }
         {
         char *cam;
@@ -2911,7 +2911,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     }
     if (chara != 0) {
         /* The hit buffer covers v, w, d, scr and view; the hit position lands in view. */
-        if (ClipCollisionDirectCallBack(&v, at, &tmp, I(chara, 0xE38) + *(short *)((char *)chara + 0x370) * 4, 0, 0, 0, func_00007E78, 0))
+        if (ClipCollisionDirectCallBack(&v, at, &tmp, (int)chara->finderGroups + chara->type * 4, 0, 0, 0, func_00007E78, 0))
             Q(&tmp) = Q(&view);
         Q(&D_00179A90) = Q(&pos);
         Q(&D_00179AA0) = Q(&tmp);
@@ -3003,7 +3003,7 @@ void DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3032,7 +3032,7 @@ void SetObjectGeo(void *obj, void *quat, s128 *pos)
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3061,7 +3061,7 @@ void SetObjectGeoAndUnparent(void *obj, void *quat, s128 *pos)
     scale = 100.0f;
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3246,7 +3246,7 @@ void DebugDispMotionTurnRequest(ObjCharacter *obj)
 done:
     if ((unsigned)(D_001798B8 - 1) < 2 && ok) {
         D_00179930[idx].font.i = (int)obj->worldPos;
-        k = *(short *)((char *)obj + 0x370);
+        k = obj->type;
         if (k == 2 || k == 4 || k == 3) {
             createScriptObj(func_00004E50, &D_00179930[obj->directionMode], rootPtn, 0x1000, 0, 1, 0, 0);
         }

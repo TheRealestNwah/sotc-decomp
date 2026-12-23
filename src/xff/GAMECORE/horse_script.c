@@ -266,7 +266,7 @@ void SCRFuncHorseBossDetectStop(void *obj)
     char *c = GetCharacterClass(obj);
     SCRDataCtrlWork *ctrl;
 
-    if (*(int *)(c + 0xFF0) == 0)
+    if (((ObjCharacter *)c)->touching == 0)
         return;
     if (*(int *)(c + 0xFF4) == 0)
         return;

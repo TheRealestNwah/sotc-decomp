@@ -123,10 +123,10 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
     float t;
     char *an;
 
-    *(float *)((char *)GetCharacterClass(obj) + 0x524) = 1.0f;
+    GetCharacterClass(obj)->motionSpeed = 1.0f;
     if (MotionKind_SHAMAN_WALK == *GetAnimationClass(sh) || MotionKind_SHAMAN_RUN == *GetAnimationClass(sh)) {
         if (vu0_distXZ(ls->worldPos, lo->worldPos) < 3.0f)
-            *(float *)((char *)GetCharacterClass(obj) + 0x524) = 0.7f;
+            GetCharacterClass(obj)->motionSpeed = 0.7f;
         setAttainModePathWork(path, 1);
     } else {
         setAttainModePathWork(path, 0);

@@ -698,7 +698,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
     CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerFDirectSlip->id);
     CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBDirectSlip->id);
     cc = GetCharacterClass(obj);
-    if (*(int *)(cc + 0x438) == MotRootDyn_EDGEXZ) {
+    if (((ObjCharacter *)cc)->rootDyn == MotRootDyn_EDGEXZ) {
         if (cc[0xA94] == 0)
             CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRHandSlipEdge->id);
         if (cc[0xA95] == 0)

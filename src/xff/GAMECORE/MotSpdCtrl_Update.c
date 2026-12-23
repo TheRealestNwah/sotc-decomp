@@ -1,3 +1,5 @@
+#include "object_class.h"
+
 typedef struct {
     float rot;
     float start;
@@ -42,10 +44,10 @@ void MotSpdCtrl_Update(MotSpd *m, void *obj)
             v = (m->end * (3.1415926f - t) + rate[0] * t) * 0.318309886f;
         }
         v = m->spd * (v * v);
-        *(float *)(GetCharacterClass(obj) + 0x524) = v * v;
+        ((ObjCharacter *)GetCharacterClass(obj))->motionSpeed = v * v;
     } else if (rot < 0.0f) {
         m->rot = 0.0f;
-        *(float *)(GetCharacterClass(obj) + 0x524) = m->start;
+        ((ObjCharacter *)GetCharacterClass(obj))->motionSpeed = m->start;
         m->active = 0;
         m->dir = 0;
     }

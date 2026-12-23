@@ -162,18 +162,18 @@ static void func_0006DEA8(void *obj)
 {
     Vec4 pos;
     Vec4 dir;
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     void *player = GAMEUTIL_get_player_obj();
     float range;
     float offset;
     int state;
 
     if (player == 0) {
-        *(int *)(layout + 0x1AC) = 0;
+        layout->cameraId = 0;
         return;
     }
     offset = 10.0f;
-    state = *(int *)(layout + 0x1AC);
+    state = layout->cameraId;
     if (GAMEUTIL_get_riding_horse_object(player) == 0) {
         range = 30.0f;
         if (state == 10)
@@ -188,9 +188,9 @@ static void func_0006DEA8(void *obj)
     vu0_mulBy3(dir, offset);
     vu0_add3(pos, pos, dir);
     if (distXZ2(pos, GetLayoutClass(player)->worldPos) <= range * range)
-        *(int *)(layout + 0x1AC) = 10;
+        layout->cameraId = 10;
     else
-        *(int *)(layout + 0x1AC) = 0;
+        layout->cameraId = 0;
 }
 
 static int func_0006DFF0(void *collision)

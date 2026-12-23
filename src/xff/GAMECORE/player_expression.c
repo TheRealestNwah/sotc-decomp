@@ -3,6 +3,7 @@
  * in. nico_playerExpression picks the pose function for the motion's expression type; each one sets the joint angles
  * from the look direction's yaw and pitch.
  */
+#include "object_class.h"
 #include "gamecore/player_expression.h"
 
 extern GcGlobal gcGlobalVar;
@@ -255,7 +256,7 @@ void nico_playerExpression(void *obj)
 {
     ExpressionParam p;
     void *sight;
-    char *cc;
+    ObjCharacter *cc;
     int kind;
     void *expr;
     float yaw, pitch;
@@ -266,8 +267,8 @@ void nico_playerExpression(void *obj)
         return;
     sight = nico_playerGetSightOn(obj);
     cc = GetCharacterClass(obj);
-    if (*(char **)(cc + 0x578) != 0)
-        kind = (*(unsigned int *)(*(char **)(cc + 0x578) + 0x6C) >> 10) & 0x1F;
+    if (cc->motion != 0)
+        kind = (*(unsigned int *)(cc->motion + 0x6C) >> 10) & 0x1F;
     else
         kind = 1;
     expr = nico_playerGetExpression(obj);
@@ -882,12 +883,12 @@ void get_sight_on_cntrl_param_player_expression(int *p0, int *p1, int *p2, float
                                                 float *p18, void *obj)
 {
     ExpressionParam param __attribute__((aligned(16)));
-    char *chr = GetCharacterClass(obj);
+    ObjCharacter *chr = GetCharacterClass(obj);
     int s0;
     int s3;
     float z;
 
-    s0 = *(char **)(chr + 0x578) == 0 ? 1 : (*(unsigned *)(*(char **)(chr + 0x578) + 0x6C) >> 10) & 0x1F;
+    s0 = chr->motion == 0 ? 1 : (*(unsigned *)(chr->motion + 0x6C) >> 10) & 0x1F;
     *p0 = 0;
     *p1 = 2;
     *p2 = 0;

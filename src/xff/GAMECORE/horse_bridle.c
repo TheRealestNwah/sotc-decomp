@@ -1010,7 +1010,7 @@ void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
     int i;
     int n;
 
-    iosTransMatrixF(w.mat, (void *)(*(int *)((char *)lay + 0x158) + 0x40), 0.0f, 0.23f, 0.0f);
+    iosTransMatrixF(w.mat, (void *)((int)lay->matrices + 0x40), 0.0f, 0.23f, 0.0f);
     iosMulRotMatrixXInt16(w.mat, w.mat, -0x800);
     vu0_invert(w.inv, w.mat);
     list = (ClothList *)lay->clothWork;

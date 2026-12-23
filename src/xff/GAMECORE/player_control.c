@@ -577,11 +577,11 @@ static inline int checkUnder(FVec4 *top, FVec4 *bottom) {
 static inline void updateGeoDynamics(void *obj)
 {
     PlayerWork *work = GetSCRCharaAIWorkPtr(obj);
-    char *cc = GetCharacterClass(obj);
+    ObjCharacter *cc = GetCharacterClass(obj);
 
-    if (work->lastHasParent != 0 && I(cc, 0x124) != 0 && (work->lastParentAttr & 1) == 1 && (L(cc, 0x690) & 1) != 1)
+    if (work->lastHasParent != 0 && cc->hasParent != 0 && (work->lastParentAttr & 1) == 1 && (L(cc, 0x690) & 1) != 1)
         ResetCharacterObjGeoDynamics(obj);
-    work->lastHasParent = I(cc, 0x124);
+    work->lastHasParent = cc->hasParent;
     work->lastParentAttr = L(cc, 0x690);
 }
 
@@ -739,7 +739,7 @@ void physicalOp(void)
     float speed = 0.0f;
     float accel = 3.0f;
     char *script;
-    char *layout;
+    ObjLayout *layout;
     int player;
     int ball;
     Vec4 pos;
@@ -771,8 +771,8 @@ void physicalOp(void)
     ball = _SCRSetupLWS(ScriptAnimationObjDef_BALL_STOP, 0, P(GetLayoutClass(me), 0x134), P(GetLayoutClass(me), 0x13C),
                         me);
     layout = GetLayoutClass(ball);
-    pos.q = *(s128 *)P(layout, 0x134);
-    quat.q = *(s128 *)P(layout, 0x13C);
+    pos.q = *(s128 *)layout->worldPos;
+    quat.q = *(s128 *)layout->worldQuat;
     _SCRStartLWS(ball, -1, 2, 0);
     if (player != 0)
         target = GetLayoutClass(player);
@@ -787,7 +787,7 @@ void physicalOp(void)
                 sendArrowPos(&goal, player);
                 dist = 100.0f;
             } else {
-                goal.q = *(s128 *)P(target, 0x134);
+                goal.q = *(s128 *)((ObjLayout *)target)->worldPos;
                 dist = vu0_length3b(target + 0x30);
             }
             vu0_sub4(&diff, &goal, &pos);
@@ -814,7 +814,7 @@ void physicalOp(void)
                 if (speed < 0.0f)
                     speed = 0.0f;
             }
-            quatPosMatrix(&m, P(layout, 0x13C), &pos);
+            quatPosMatrix(&m, layout->worldQuat, &pos);
             __asm__("");
             vu0_scale4(&step, &ZUnitVector, speed * (*(struct {
                                 char pad0[0x178];
@@ -862,7 +862,7 @@ void physicalOp(void)
                                    int objects;
                                } *)gcGlobalVar)
                                    .dt;
-            turnQuat(&quat, P(layout, 0x13C), turn);
+            turnQuat(&quat, layout->worldQuat, turn);
         }
         pos.f[1] = 0.5f + ABS(iosGetSinf((*(struct {
                                              char pad0[0x178];
@@ -1116,7 +1116,7 @@ static void func_000764B0(PlayerWork *self)
                          "vwaitq\n"
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(dist) : "r"((char *)l2->worldPos), "r"((char *)l1->worldPos) : "$2", "memory");
+                         : "=f"(dist) : "r"(l2->worldPos), "r"(l1->worldPos) : "$2", "memory");
     cfg = self->param;
     if (dist <= cfg->horseNearDist) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseNear->status);
@@ -1424,7 +1424,7 @@ static void T_00077088(void *obj)
         if (getPlayerGrip() == 0.0f)
             work->gripWait = work->param->gripWaitTime;
     }
-    if (*(signed char *)(GetCharacterClass(obj) + 0x362) != 0) {
+    if (((ObjCharacter *)GetCharacterClass(obj))->underwater != 0) {
         float height;
 
         SCRGetCharNodePos(&pos, obj, SkelFocusDef_PLAYER_HEAD);
@@ -2293,7 +2293,7 @@ void nico_playerstart(void)
     player_initAvoidDangerCliffWork(th, w->dangerCliff);
     player_initSlipEffect(th, w->slipEffect);
     cc = GetCharacterClass(th);
-    SetCollisionEdgeLinkDBFinderCollectStatus(*(int *)(cc + 0xE40), 0, 1, ((char *)YUnitVector), func_0007C828, 1.0f);
+    SetCollisionEdgeLinkDBFinderCollectStatus(((ObjCharacter *)cc)->edgeLinkDB, 0, 1, ((char *)YUnitVector), func_0007C828, 1.0f);
     cc[0xB10] = 1;
     cc[0xB11] = 1;
     w->parachute = 0;

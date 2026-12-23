@@ -604,7 +604,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
     if (0.0f <= frame) {
         wraps = frame < cur;
         frames = wraps ? GetMotionResourceFrames(mot) : 0;
-        scale = *(float *)((char *)chr + 0x570);
+        scale = chr->rootScale;
         quat = chr->worldQuat;
         next = dldResolve((unsigned int *)(m + 0x64));
         if (wraps && next) {
@@ -632,7 +632,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
         vu0_scale3(L.d60.f, L.d60.f, scale);
         vu0_apply(L.d60.f, L.mat[0].f, L.d60.f);
         vu0_add3(L.pos.f, L.pos.f, L.d60.f);
-        if (GetMotionRootDirInfo(L.d70.f, mot2, frame) != 0 && (r = *(float *)((char *)chr + 0x574)) != 1.0f) {
+        if (GetMotionRootDirInfo(L.d70.f, mot2, frame) != 0 && (r = chr->rootTurnScale) != 1.0f) {
             k = r - 1.0f;
             SetQuaternionByAxisRotateVWithNoRegularize(
                 L.d80.f, (int)(GetQuaternionAxisRotInfo(L.d90.f, L.d70.f) * k * 32768.0f / 3.14159255f), L.d90.f);
@@ -997,7 +997,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             vu0_scale3(ofs, ofs, chr->scale[0]);
             quatPosApplyKeep(cur, ofs, (float *)(chr->motionQuat), (float *)(chr->position));
             vu0_sub4(tgt, tgt, cur);
-            scaleXZ(tgt, tgt, *(float *)((char *)chr + 0x570));
+            scaleXZ(tgt, tgt, chr->rootScale);
             vu0_add3(tgt, cur, tgt);
         }
     }
@@ -1020,7 +1020,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             if (*arcState != 0 && st[1] == 0) {
                 Vec4 hit[5];
                 int direct = prm->direct;
-                void *db = direct ? (void *)(*(int **)((char *)chr + 0xE38) + prm->id) : (char *)chr + 0xE20;
+                void *db = direct ? (void *)(chr->finderGroups + prm->id) : (char *)chr + 0xE20;
 
                 *len = func_000372D8(p1, f, data != 0 ? ofs : 0);
                 if (0.0f < *len) {
@@ -1120,7 +1120,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             wk->hit = 0;
         }
         if (*locked == 0 || st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) ||
-            *(int *)((char *)chr + 0x438) == 0) {
+            chr->rootDyn == 0) {
             float t = *swing - deltaTime();
 
             *swing = 0.0f <= t ? t : 0.0f;
@@ -1132,7 +1132,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             *swing = prm->holdTime;
         }
         if (*locked) {
-            if (st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) || *(int *)((char *)chr + 0x438) == 0) {
+            if (st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) || chr->rootDyn == 0) {
                 float t = *left - deltaTime() * *slip;
 
                 t = minF(maxF(t, 0.0f), prm->holdTime);
@@ -1411,7 +1411,7 @@ void nico_IK_footPosCalc(IkLegWork *f)
     do {
         if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
             *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
-            ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
+            ik = (PinAttackIK *)((ObjCharacter *)chr)->extraWork[1] + (node & 0xFFFEFFFF);
         noHit = 1;
         if (ik != (PinAttackIK *)z) {
             float *time = &ik->time;
@@ -1469,7 +1469,7 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
     do {
         if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
             *(int *)(chr + 0x1100) == *CharIkTypeDef_PINATTACKIK)
-            ik = *(PinAttackIK **)(chr + 0x1110) + (node & 0xFFFEFFFF);
+            ik = (PinAttackIK *)((ObjCharacter *)chr)->extraWork[1] + (node & 0xFFFEFFFF);
     } while (once);
     noHit = 1;
     if (ik != (PinAttackIK *)z) {
@@ -1742,7 +1742,7 @@ void nico_neckFitToParentInvDirIK(IkLegWork *w)
         j = *(int *)((node << 6) + *(int *)((char *)pcls->skeleton + 8) + 0x38);
         if (j == -1)
             return;
-        pq = (s128 *)((j << 4) + *(int *)((char *)pcls + 0x154));
+        pq = (s128 *)((j << 4) + (int)pcls->nodeQuats);
         k = *(int *)((w->node << 6) + (int)w->motion->frames + 0x38);
         rotQuatX(r0, (float *)pq, -0x8000);
         {
@@ -1803,7 +1803,7 @@ void SCRSetCharacterObjPinAttackIKTargetInfo(void *object, int index, const VecQ
     PinAttackIK *ik = 0;
     if (DldSysUndefSymbol != CharIkTypeDef_PINATTACKIK &&
         *(int *)(character + 0x1100) == *CharIkTypeDef_PINATTACKIK) {
-        ik = *(PinAttackIK **)(character + 0x1110) + (index & 0xFFFEFFFF);
+        ik = (PinAttackIK *)((ObjCharacter *)character)->extraWork[1] + (index & 0xFFFEFFFF);
     }
     if (ik != 0) {
         ik->node = targetObject ? ((*targetObject >> 18) & 0xFFF) : -1;

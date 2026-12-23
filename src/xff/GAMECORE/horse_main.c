@@ -64,7 +64,7 @@ static void func_00056C60(HorseWork *w)
         if (!(v <= 100.0f))
             v = 100.0f;
         w->life = v;
-    } else if (ANIMSPD(obj) < 0.0f && *(signed char *)(GetCharacterClass(obj) + 0x360) != 0) {
+    } else if (ANIMSPD(obj) < 0.0f && ((ObjCharacter *)GetCharacterClass(obj))->motionChanged != 0) {
         v = w->life = w->life + ANIMSPD(obj);
         if (!(0.0f <= v))
             v = 0.0f;
@@ -562,8 +562,8 @@ static void func_00058000(int obj, char *d)
         }
     }
     {
-        char *cc2 = GetCharacterClass(self);
-        unsigned int *list = *(unsigned int **)(cc2 + 0x750);
+        ObjCharacter *cc2 = GetCharacterClass(self);
+        unsigned int *list = *(unsigned int **)&cc2->controlMode;
         int pass;
 
         if (list != 0) {
@@ -847,7 +847,7 @@ static void func_00058000(int obj, char *d)
                                     plane = GetGeometryPointerSurfacePlane(hit0);
                                 }
                                 if (plane != 0) {
-                                    float lim = *(float *)((char *)cc + 0x400) * 57.29578f;
+                                    float lim = cc->wallSlope * 57.29578f;
 
                                     if (lim <= fabsf(GetPlaneSlopeDegree(plane))) {
                                         HorseParam *pr;
@@ -1108,7 +1108,7 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
     } else {
         goto ret0;
     }
-    if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
+    if (!(cc->wallSlope * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
     dist = vdist(lc->worldPos, L.p);
     *(u_long128 *)L.v = *(u_long128 *)plane;
@@ -1195,7 +1195,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     *out = 0;
     if (flag == 0)
         skip = 1;
-    if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
+    if (!(cc->wallSlope * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
     hit = 0;
     r = ai->param->wallAngle;
@@ -1583,7 +1583,7 @@ static void func_0005BFF0(HorseWork *w)
         scrRunM(1);
         if (w->advertise != 0 || opflowAdvertiseDemoStat == 2) {
             while (*(int *)(GetCharacterClass(th) + 0x1170) != 0
-                   && StageManagerCheckAreaExist(*(int *)(GetLayoutClass(th) + 0x134)) == 0) {
+                   && StageManagerCheckAreaExist((int)((ObjLayout *)GetLayoutClass(th))->worldPos) == 0) {
                 scrRun();
             }
         }
@@ -1662,7 +1662,7 @@ void nico_blankHorseStart(void)
 /* Script condition: the object differs from the one its character class records at 0x960. */
 int SCRConditionHorseRiddenOn(int arg0)
 {
-    return arg0 != (*(int *)((char *)(GetCharacterClass((void *)arg0)) + 0x960));
+    return arg0 != (int)((ObjCharacter *)GetCharacterClass((void *)arg0))->controlSource;
 }
 
 /* Script call: initialises the horse's interest work. */
