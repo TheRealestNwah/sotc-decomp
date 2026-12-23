@@ -453,24 +453,6 @@ static inline float dot3F0(void *a, void *b)
     return r;
 }
 
-static inline float dist3(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
-    return r;
-}
-
 static inline int checkHitFlag(void *dyn, char *hit, void *from, void *to, void *col, int flag, int riding)
 {
     int miss = camera_collision_check_direct(hit, from, to, col, flag, 0, (void *)riding, 1) == 0;
@@ -1646,7 +1628,7 @@ void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, Camer
         miss = checkHitFlag(L.dyn, L.hit2, &L.from, &L.to, col, 0, riding);
         ratio = 1.0f;
         if (miss != 1)
-            ratio = GAMEUTIL_get_dist_ratio(dist3(&L.from, L.dyn), L.len * 0.39999998f, L.len);
+            ratio = GAMEUTIL_get_dist_ratio(vu0_dist3b(&L.from, L.dyn), L.len * 0.39999998f, L.len);
     }
     st = 1;
     one1 = 1.0f;

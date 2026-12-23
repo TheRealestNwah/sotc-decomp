@@ -5,7 +5,7 @@
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "gamecore/script_character.h"
 
 extern ScriptVec4 IdentityQuaternion;
@@ -1108,41 +1108,6 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, 
     vu0_normalize4(out);
 }
 
-static inline void quatRotateVector(float *out, float *quat, float *vec)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(vec), "r"(quat));
-    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
-}
-
 /* Rotate each node relative to q, then apply the scaled, rotated offset.
    The scalar quaternion temporaries keep the calls' stack addresses separate.
    Pin y across the loop and take both pointers before writing the offset
@@ -1187,7 +1152,7 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
     out[2] = -z;
     out[1] = y;
     vu0_mul3(out, (float *)src, scale);
-    quatRotateVector((float *)&r2, q, (float *)&r1);
+    vu0_quatRotate((float *)&r2, q, (float *)&r1);
     vu0_add3(pos, pos, (float *)&r2);
 }
 

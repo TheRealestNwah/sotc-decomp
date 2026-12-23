@@ -94,22 +94,6 @@ static inline void *lerpXYZ(void *out, void *a, void *b, float t)
     return out;
 }
 
-static inline float length3(void *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline void quatToMatrix(void *m, void *t, void *q)
 {
     vu0_quatToRotation(m, q);
@@ -171,7 +155,7 @@ void nico_balltest(void)
 
             ((Vec4 *)lc->worldPos)->q = res[0].q;
             vu0_sub4(&diff, (char *)lc->worldPos, (char *)lc->lastWorldPos);
-            len = length3(&diff);
+            len = vu0_length3b(&diff);
             len += len;
             vu0_normalize3(&diff, &diff);
             vu0_cross(&rot, &diff, YUnitVector);
@@ -263,7 +247,7 @@ void nico_pendulumtest(void)
         vu0_sub3(&vel, &pos, &prev);
         vu0_scale3(&vel, &vel, gcGlobalVar.gameRate);
         if (hit == 0) {
-            float f = length3(&vel) * D_0017A9BC;
+            float f = vu0_length3b(&vel) * D_0017A9BC;
             f = (1.0f < f) ? 1.0f : f;
             vu0_scale3(&fric, &vel, f);
             vu0_sub3(&vel, &vel, &fric);

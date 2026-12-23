@@ -39,7 +39,7 @@
                                 table infos, then the child group manager. */
 #include "port.h"
 #include "object_class.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -127,47 +127,6 @@ static inline int resolve(unsigned int *h)
     return t != 0 && t != (int *)DldSysUndefSymbol ? t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static inline void scale4(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void normalize4(void *out, void *in)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(out), "r"(in) : "memory");
-}
-
-static inline void quatMul(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 /* func_0007E9B8 */
 
 typedef struct {
@@ -237,7 +196,7 @@ static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, An
                         vu0_scale4(&q, &q, -1.0f);
                     }
                     vu0_lerp4(&out[i], &nxt[i], &q, bt);
-                    normalize4(&out[i], &out[i]);
+                    vu0_normalize4To(&out[i], &out[i]);
                     nxt[i].q = out[i].q;
                 }
             } else {
@@ -261,7 +220,7 @@ static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, An
                         vu0_scale4(&q, &q, -1.0f);
                     }
                     vu0_lerp4(pn, po, &q, rs);
-                    normalize4(pn, pn);
+                    vu0_normalize4To(pn, pn);
                 }
             }
             if (pos) {
@@ -426,8 +385,8 @@ static inline void quatRotF(void *out, void *quat, void *vec)
                          : : "r"(out), "r"(vec), "r"(quat));
 }
 
-#define mulRotF(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); ASM_BARRIER_VOLATILE("" : : "r"(a_)); quatMul(o_, a_, &T); }
-#define mulRot(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); quatMul(o_, a_, &T); }
+#define mulRotF(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); ASM_BARRIER_VOLATILE("" : : "r"(a_)); vu0_quatMul(o_, a_, &T); }
+#define mulRot(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); vu0_quatMul(o_, a_, &T); }
 
 static void func_0007F138(char *obj, Root *r, char *a2)
 {
@@ -617,9 +576,9 @@ static inline void quatInterp(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     tmp.q = b->q;
     DOT4(d.f, a, &tmp);
     if (d.i < 0)
-        scale4(&tmp, &tmp, -1.0f);
+        vu0_scale4(&tmp, &tmp, -1.0f);
     lerp4Out(out, a, &tmp, t);
-    normalize4(out, out);
+    vu0_normalize4To(out, out);
 }
 
 static void func_0007F9E8(Blend *b, float t)
@@ -892,7 +851,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                 }
                 if (set == 0 && blend < 1.0f) {
                     InterPOrObjectAnimation(anim, &w->s, &w->t, &w->r, &w->q, blend);
-                    normalize4(&w->t, &w->t);
+                    vu0_normalize4To(&w->t, &w->t);
                 }
                 if (*(float *)(sc + 0x1218) != 1.0f) {
                     func_0007F9E8((Blend *)anim, *(float *)(sc + 0x1218));

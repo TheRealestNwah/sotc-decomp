@@ -1,7 +1,7 @@
 /* Character root dynamics. Functions are in the Original's address order; func_XXXXXXXX are its statics. */
 
 #include "port.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "manager/character_root_dynamics.h"
 
 #define VU_INVERSE_MATRIX(dst, src) \
@@ -87,7 +87,7 @@
         d = l2 - 1.0f;                                                       \
         sc = f;                                                              \
         if (d < 0.0f ? !(d > -0.01f) : !(d < 0.01f))                         \
-            sc = f * (1.0f / SQRT(l2));                                      \
+            sc = f * (1.0f / vu0_sqrt(l2));                                      \
         iv = *(int *)&sc;                                                    \
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                           \
                              "qmtc2.ni %1, vf6\n"                            \
@@ -163,33 +163,6 @@ static float D_00136B58[2] = {0};
 static Vec4f D_00136B60 = {0};
 static Vec4f D_00136B70 = {0};
 static Vec4f D_00136B80 = {0};
-
-static inline void qnorm(void *out, void *a)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(out), "r"(a) : "memory");
-}
-
-static inline float squareLength3(void *p)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(p) : "$2");
-    return r;
-}
 
 static inline void quatPosToMatrix(void *out, void *quat, void *pos)
 {
@@ -579,25 +552,10 @@ static inline void segmentDelta(void *out, void *a, void *b, void *from)
                          : "memory");
 }
 
-static inline float lengthSquaredXZ(void *v)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(v)
-                         : "$2");
-    return r;
-}
-
 /* How steep a plane is: the square of its normal's height over its horizontal length. */
 static inline float slopeSquared(Vec4s *normal, float y)
 {
-    float across = lengthSquaredXZ(normal);
+    float across = vu0_lengthSqXZ(normal);
 
     return across != 0.0f ? y * y / across : 3.40282347e+38f;
 }
@@ -647,13 +605,6 @@ static inline void noteHit2(SlideResult *out, void *bossInfo, int object, PlaneH
     out->lowest = level < out->lowest ? level : out->lowest;
     out->highest = out->highest < level ? level : out->highest;
     getBossDBInfo(bossInfo, hit);
-}
-
-static inline float SQRT(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline void quatToMatrix(Vec4 *m, Vec4 *quat)
@@ -1078,7 +1029,7 @@ static inline void fitYQ(float *out, float *dir, float *q)
     vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
-    qnorm(out, out);
+    vu0_normalize4To(out, out);
 }
 
 static inline void localOffset(Vec4 *local, Vec4 *global, float *q, Vec4 *offset, void *gp)
@@ -1618,7 +1569,7 @@ static inline void yqFromYDir(float *out, float *dir, float *q)
     vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
-    qnorm(out, out);
+    vu0_normalize4To(out, out);
 }
 
 static inline int groundNormals(void *plane, Vec4 *points, int p2, Vec4 *pos, float lim0, float lim1, int p6, int p7,
@@ -1812,7 +1763,7 @@ static void func_000586C0(Character *chr, float dt, float invdt)
         GetGeometryPointerQuaternion(&q, gp);
         vu0_quatConj(&tmp, &chr->prevQuat);
         vu0_quatMul(rel, &q, &tmp);
-        qnorm(rel, rel);
+        vu0_normalize4To(rel, rel);
     } else {
         vu0_clear(rel);
         gp = chr->gp;
@@ -2578,7 +2529,7 @@ int charrootdyn_HslidecollisionCB(SlideResult *out, Vec4s *from, Vec4s *to, Vec4
                 GetNormalPlane(normal, normal);
                 distance = GetPointDistanceFromPlane(normal, &start4);
                 if (distance < 0.0f) {
-                    vu0_scale3(&push, normal, -(distance / squareLength3(normal)));
+                    vu0_scale3(&push, normal, -(distance / vu0_lengthSq3(normal)));
                     vu0_add3(&moved, &moved, &push);
                 }
                 copyLayout(&out->layout, &first.hit.layout);
@@ -3059,7 +3010,7 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
     GetDifferencialQuaternionWithNoRegularize(d, ax, up, az2);
     ASM_BARRIER_VOLATILE("" : :);
     vu0_quatMul(out, d, q);
-    qnorm(out, out);
+    vu0_normalize4To(out, out);
     vu0_axisY(up, out);
     return ay[1] < 0.0f;
 }
@@ -3308,7 +3259,7 @@ static void func_0005DB18(void *o)
         vu0_axisZ(z, cq);
         diffq(d, plane, y, z);
         vu0_quatMul(qp, d, cq);
-        qnorm(qp, qp);
+        vu0_normalize4To(qp, qp);
         {
             float *q2 = q;
             *(s128 *)v = *(s128 *)c->position;
@@ -3358,7 +3309,7 @@ static void func_0005DE30(void *o)
         vu0_axisZ(z, cq);
         diffq(d, yu, y, z);
         vu0_quatMul(qp, d, cq);
-        qnorm(qp, qp);
+        vu0_normalize4To(qp, qp);
         {
             float *q2 = q;
             v = c->position;
@@ -3555,7 +3506,7 @@ void GetCharaRootDynamics(void *object, unsigned int *kind, int collide, int win
          FIELD(c, unsigned int *, 0x438) == MotRootDyn_FREEFALL_FORCESTOP) &&
         FIELD(c, char, 0x529) != 0 && kind != FIELD(c, unsigned int *, 0x438)) {
         vu0_quatMul(rotation, c + 0x4B0, rotation);
-        qnorm(rotation, rotation);
+        vu0_normalize4To(rotation, rotation);
     }
     if (FIELD(c, unsigned int *, 0x438) == MotRootDyn_DIRECTPLAY)
         resetGeoDynamics(c);
@@ -3636,7 +3587,7 @@ void GetCharaRootDynamics(void *object, unsigned int *kind, int collide, int win
     }
     memoryPosition(object, rotation, position, move, t);
     FIELD(c, char, 0xC95) = 0;
-    qnorm(rotation, rotation);
+    vu0_normalize4To(rotation, rotation);
     FIELD(c, float, 0x51C) = FIELD(c, float, 0x10B4) - position->f[1];
     if (FIELD(c, char, 0x35D) != 0 || FIELD(c, char, 0x361) != 0)
         FIELD(c, float, 0x520) = FIELD(c, float, 0x51C);
@@ -3673,7 +3624,7 @@ void GetCharaRootDynamicsAfter(char *c, int kind, float dt, float rate)
             if (damping != 0)
                 FIELD(FIELD(c, char *, 0x19C), float, 0x50) *= FIELD(damping, float, 0x10);
             vu0_quatMul(root, &turn, root);
-            qnorm(root, root);
+            vu0_normalize4To(root, root);
             node = nodes;
             if (FIELD(c, Skel *, 0x358) != 0) {
                 Node *tree = FIELD(c, Skel *, 0x358)->nodes;
@@ -3706,7 +3657,7 @@ void GetCharaRootDynamicsAfter(char *c, int kind, float dt, float rate)
             FIELD(c, char, 0x529) =
                 rotationSpeed((float *)(FIELD(c, char *, 0x19C) + 0x40), (float *)&turn, rate);
             blendQuaternion(root, IdentityQuaternion, root, ratio);
-            qnorm(root, root);
+            vu0_normalize4To(root, root);
         }
     } else {
         QVec turn;
@@ -3723,7 +3674,7 @@ void GetCharaRootDynamicsAfter(char *c, int kind, float dt, float rate)
         FIELD(c, char, 0x529) =
             rotationSpeed((float *)(FIELD(c, char *, 0x19C) + 0x40), (float *)(c + 0xA10), rate);
         blendQuaternion(root, IdentityQuaternion, root, ratio);
-        qnorm(root, root);
+        vu0_normalize4To(root, root);
         i = 0;
         do {
             vu0_quatMul(&nodes[i], root, &nodes[i]);
@@ -4430,7 +4381,7 @@ void charrootdyn_getCompleteFittingYQFromYDir(float *out, float *dir, float *q)
     vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
-    qnorm(out, out);
+    vu0_normalize4To(out, out);
 }
 
 void charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, float depth)

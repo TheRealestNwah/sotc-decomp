@@ -16,7 +16,7 @@
         if (d < 0.2f * 0.2f) {                                       \
             FVec4 *point;                                             \
                                                                      \
-            scaleXY(&local, 0.2f / fsqrt(d));                        \
+            scaleXY(&local, 0.2f / vu0_sqrt(d));                        \
             vu0_apply(p, &(world), &local);                            \
             point = p;                                               \
             clampLength(point, point, prev, length, limit);          \
@@ -74,14 +74,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
     vu0_quatToRotation(out, quat);
     vu0_setTrans(out, pos);
-}
-
-static inline float fsqrt(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline int ok(float *s, float *t)
@@ -862,7 +854,7 @@ static int demoClothColRightHandSword(float *pos, Collider *c)
     if (top < local2[2]) {
         d = lenSqXY(local2);
         if (d < 0.31f * 0.31f) {
-            scaleXYFloat(local2, 0.31f / fsqrt(d));
+            scaleXYFloat(local2, 0.31f / vu0_sqrt(d));
             vu0_apply(pos, m2[0], local2);
             ret |= 1;
         }

@@ -36,21 +36,6 @@ static inline int func_000B69F0(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree 
     ASM_BARRIER(""); \
     ASM_BARRIER("")
 
-static inline void xform(Vec4 *out, Vec4 *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
 static inline int inCylinder(Vec4 *v, float r, float h)
 {
     int in = 0;
@@ -93,8 +78,8 @@ static inline void localize(Vec4 *v, Vec4 *m, Vec4 *out)
     found = 0; \
     if (n == 0) \
         break; \
-    xform(&q0, walk->toWorld, p0); \
-    xform(&q1, walk->toWorld, p1); \
+    vu0_apply(&q0, walk->toWorld, p0); \
+    vu0_apply(&q1, walk->toWorld, p1); \
     KEEP_TEST; \
     if (n CMP 0) { \
         ASM_BARRIER(""); \

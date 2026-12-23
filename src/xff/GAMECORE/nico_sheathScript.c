@@ -66,40 +66,6 @@ static inline void normalize4(void *v)
                          : : "r"(v), "r"(v) : "memory");
 }
 
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 static inline void quatDirZ(void *d, void *q)
 {
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
@@ -118,24 +84,6 @@ static inline void quatDirZ(void *d, void *q)
                          "vaddw.z vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(d), "r"(q) : "memory");
-}
-
-static inline float vdist(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
-    return r;
 }
 
 static inline void quatToMatrix(void *out, void *pos, void *quat)
@@ -271,7 +219,7 @@ void nico_sheathScript(void)
             held = nico_GetPlayerCharacterRidingHorseObject(parent);
             quatToMatrix(mtx, POS, QUAT);
             ASM_BARRIER("" : : "r"(held), "r"(held)); /* ranks held first for a saved register */
-            matInverse(inv[0], mtx[0]);
+            vu0_invert(inv[0], mtx[0]);
             vu0_apply(loc, inv, prev);
             dir = RO_0017F900;
             if (held != 0) {
@@ -313,7 +261,7 @@ void nico_sheathScript(void)
                 db = chr + 0xE20;
                 if (ClipCollisionFinder(hitGeo, end, tip, db)) {
                     vu0_axisY(up, *(float **)(GetLayoutClass(obj) + 0x13C));
-                    vu0_scale3(up, up, -vdist(tip, hitGeo[4]));
+                    vu0_scale3(up, up, -vu0_dist3b(tip, hitGeo[4]));
                     vu0_add3(tgt, tgt, up);
                     hit = 1;
                     vu0_sub4(way, tgt, POS);
@@ -336,7 +284,7 @@ void nico_sheathScript(void)
                 pl = GetLayoutClass(parent);
                 GetMotionNodeQuaternionPos(legQuat, legPos, parent, SkelFocusDef_PLAYER_SUNE_L->x8, 1);
                 quatToMatrix(body, *(float **)(pl + 0x134), *(float **)(pl + 0x13C));
-                matInverse(bodyInv[0], body[0]);
+                vu0_invert(bodyInv[0], body[0]);
                 vu0_apply(legPos, bodyInv, legPos);
                 vu0_apply(locTgt, bodyInv, tgt);
                 legPos[0] -= 0.05f;

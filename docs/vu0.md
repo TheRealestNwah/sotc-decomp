@@ -56,6 +56,17 @@ the scalar code around it in plain C.
 - The permuter parses files with `__asm__` statements; run it on the C around
   the asm when only scheduling or register choice differs.
 
+## The port
+
+`include/vu0.h` and `include/vu0_ext.h` helpers are C on the port
+(`port/vu0/vu0.c`). Don't add to `vu0.h`: growing it shifts gcc 2.96's codegen
+in some files (`nextVertex` in MANAGER's `collision_db.c`). A file's own VU0
+asm gets a `TARGET_PC` version that either calls those helpers or, when other
+asm later reads the registers, is written instruction for instruction with
+`port/vu0/vu0_regs.h`. Floats are native (ADR 0018): no saturation or
+round-toward-zero, except that Q gives ±max on division by zero and square
+roots take the absolute value.
+
 ## Worked examples
 
 - `CheckEllipticalSphereVolumeShape` and `...WithInverseMatrix` (MANAGER): four

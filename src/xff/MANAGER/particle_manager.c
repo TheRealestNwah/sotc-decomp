@@ -970,39 +970,6 @@ static inline void quatMatrix(void *dst0, void *q0, void *t0)
                          : : "r"(dst), "r"(t));
 }
 
-static inline void mulMatrix(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 /* Emitter visibility clip: a sphere (clip type 1) or an oriented box (type 2) against the camera. */
 static int func_000BFF48(Emitter *e, PtclLod *shape)
 {
@@ -1025,7 +992,7 @@ static int func_000BFF48(Emitter *e, PtclLod *shape)
 
         quatMatrix(&m, &e->quat, &center);
         m.r[3].f[3] = 1.0f;
-        mulMatrix(m2, iosgluGetCameraContext() + 0x5A0, &m);
+        vu0_mulMatrix(m2, iosgluGetCameraContext() + 0x5A0, &m);
         ret = clipByMinMaxCube(&lo, &hi, m2) != 0;
     }
     return ret;

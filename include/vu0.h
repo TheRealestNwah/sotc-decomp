@@ -15,8 +15,8 @@
 
 #ifdef TARGET_PC
 
-/* The port's interface: the same helpers as C functions (M3 Phase B
- * implements them). */
+/* The port's interface: the same helpers as C functions (port/vu0/vu0.c).
+ * port/vu0/vu0_regs.h has the registers, for a file's own VU0 asm. */
 
 /* d.xyz = a.xyz + b.xyz */
 void vu0_add3(void *d, void *a, void *b);

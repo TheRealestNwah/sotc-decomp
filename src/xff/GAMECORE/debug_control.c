@@ -7,7 +7,7 @@
 #include "object_class.h"
 #include "motion_class.h"
 #include "gamecore/debug_control.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 
 extern char UnitMatrix[];
 extern char iosDefaultPadData[];
@@ -394,18 +394,6 @@ static void func_00000218(int obj, int unused)
     charrootdyn_getChainStatus(obj);
 }
 
-static inline float lenSqXZ(void *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline void setGeo(void *obj, void *quat, V4 *pos)
 {
     ObjLayout *l;
@@ -482,7 +470,7 @@ static void func_00000568(void *obj, void *camera, float dt)
         }
     }
     DEADZONE(b.y, 1.0f, 0.39999998f)
-    size = lenSqXZ(&a);
+    size = vu0_lengthSqXZ(&a);
     if (size > 0.63999988f || (b.y < 0.0f ? b.y < -0.8f : 0.8f < b.y))
         D_001798C4 += gcGlobalVar.realDelta;
     else
@@ -2284,54 +2272,6 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          : : "r"(out), "r"(pos) : "memory");
 }
 
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void norm4(void *d, void *a)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(d), "r"(a) : "memory");
-}
-
 /* The two pointer copies are in the order the Original sets them up before the loop. The sign is tested on the float's bits. */
 static inline void quatInterp(void *d, void *a, void *b, float t)
 {
@@ -2377,7 +2317,7 @@ static void debugGridThread(void)
                 vu0_apply(&dir, lay->matrices, &ZUnitVector);
                 vu0_apply(&up, lay->matrices, &YUnitVector);
                 GetQuaternionByAxisDirZY(&q1, &dir, &up);
-                matInverse((float *)inv, (float *)lay->lastMatrices);
+                vu0_invert((float *)inv, (float *)lay->lastMatrices);
                 vu0_apply(&dir2, inv, &ZUnitVector);
                 vu0_apply(&up2, inv, &YUnitVector);
                 GetQuaternionByAxisDirZY(&q2, &dir2, &up2);
@@ -2386,10 +2326,10 @@ static void debugGridThread(void)
                     float u = ((float)i + 1.0f) / 3.0f;
 
                     quatInterp(&q, &q1, &q2, t);
-                    norm4(&q, &q);
+                    vu0_normalize4To(&q, &q);
                     vu0_lerp3(&pos, lay->matrices + 0x30, &inv[3], u);
                     quatToMatrix(m, &q, &pos);
-                    matInverse((float *)m, (float *)m);
+                    vu0_invert((float *)m, (float *)m);
                     vu0_mulMatrix(mats[i], lay->matrices, m);
                 }
                 {

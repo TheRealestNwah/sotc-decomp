@@ -2,7 +2,7 @@
  * the control data (Ctrl); the character's motion rules then check it through control definitions.
  */
 #include "port.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "manager/character_control.h"
 
 /* A DLD data object: the table a reference's handle points into. */
@@ -278,21 +278,6 @@ static inline int dldCount(unsigned int *h)
     DldSym *t = dldSym(h);
 
     return t != 0 && t != DldSysUndefSymbol ? t->count : 0;
-}
-
-static inline float lenSqXZ(void *a)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a)
-                         : "$2");
-    return r;
 }
 
 static inline void quatToMatrix(void *m, void *q)
@@ -1790,7 +1775,7 @@ static inline void readPad(CtrlInput *ctrl, CtrlCharacter *targetClass, LayoutCl
         ctrl->x = v[0];
     else
         ctrl->flags &= ~0x40000;
-    ctrl->level = lenSqXZ(v);
+    ctrl->level = vu0_lengthSqXZ(v);
     ctrl->mode = padManagerData[port].xF88[1];
     if (ctrl->level > 0.1f * 0.1f) {
         Vec4 dir;

@@ -3,7 +3,7 @@
  * judge volumes. Needs -fno-strict-aliasing. */
 #include "port.h"
 #include "manager/script_animation.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 
 extern int DldSysUndefSymbol;
 extern ScriptAnimationGlobalBaseInfo info;
@@ -289,21 +289,6 @@ static inline void *dldElement(int *h)
 
 #define NODE_COORD(q, p, target, node)                                                                             \
     GetMotionNodeQuaternionPosToolCoord((Vec4 *)(q), (Vec4 *)(p), (int)(target), node, 1)
-
-/* v = normalize(a); the two operands count as two uses, which decides some register choices. */
-static inline void quatNormalize(void *v, void *a)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(v), "r"(a) : "memory");
-}
 
 /* The rows are written through the copy of dst. */
 static inline void quatMatrixCopy(void *dst0, void *q, void *t)
@@ -692,7 +677,7 @@ static inline void calcNodeCoordObject(LayoutVec *offv, LayoutVec *pos, s128 *ro
         quatMatrix(&m, &q, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     ASM_BARRIER("");
     vu0_apply(pos, mtx, offv);
     vu0_mul3(&sc, &GetLayoutClass(target)->scale, g + 2);
@@ -792,7 +777,7 @@ static inline void calcNodeCoordBuf(LayoutVec *offv, LayoutVec *pos, s128 *rot, 
         quatMatrixCopy(mtx, &nq, &np);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 #undef nq
@@ -907,7 +892,7 @@ static inline void calcNodeCoordBox(LayoutVec *offv, LayoutVec *pos, s128 *rot, 
         quatMatrixNode(m, quat, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 
@@ -2031,7 +2016,7 @@ int updateDamageGeo(unsigned char *self, unsigned char *obj, int node, ObjectFra
                 quatMatrixPin2(mtx, nq, &b);
             }
             vu0_quatMul(oq, nq, gq);
-            quatNormalize(oq, oq);
+            vu0_normalize4To(oq, oq);
             vu0_apply(op, mtx, pos);
             if (type != 10) {
                 if (type == 13)
@@ -2321,7 +2306,7 @@ static inline void calcNodeCoordShape(LayoutVec *offv, LayoutVec *pos, s128 *rot
         quatMatrixCopy(mtx, &q, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
     ASM_BARRIER("" : : "r"(pos));
 }
@@ -2415,7 +2400,7 @@ static inline void placeOnNode(s128 *rot, LayoutVec *pos, unsigned char *target,
         quatMatrix(mtx, quat, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 
@@ -2441,7 +2426,7 @@ static inline void findOnNode(LayoutVec *rot, LayoutVec *pos, unsigned char *tar
     }
     vu0_quatMul(rot, quat, offq);
     ASM_BARRIER("" : : "r"(quat)); /* gives quat the saved register the Original uses */
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 
@@ -3045,7 +3030,7 @@ void updateLayoutGeo(LayoutObjClass *lc, unsigned char *target, int node, Layout
         quatMatrix(&m, geo, &p);
     }
     vu0_quatMul(outRot, geo, rot);
-    quatNormalize(outRot, outRot);
+    vu0_normalize4To(outRot, outRot);
     applyMatrixTwice(outPos, mtx, pos);
     vu0_mul3(&s, &GetLayoutClass(target)->scale, pos + 2);
     SetLayoutClassScaleElem(lc, &s, 1);
@@ -3093,7 +3078,7 @@ static inline void calcNodeCoordLWS(LayoutVec *offv, LayoutVec *pos, s128 *rot, 
         quatMatrix(&m, quat, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 
@@ -3144,7 +3129,7 @@ static inline void calcNodeCoordLight(s128 *rot, LayoutVec *pos, void *offq, voi
         quatMatrixPinLight(&m, &q, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
 
@@ -3187,7 +3172,7 @@ static inline void calcNodeCoordRegion(LayoutVec *offv, LayoutVec *pos, s128 *ro
         quatMatrixPinLight(mtx, &q, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    quatNormalize(rot, rot);
+    vu0_normalize4To(rot, rot);
     vu0_apply(pos, mtx, offv);
     dst->q = src->q;
 }

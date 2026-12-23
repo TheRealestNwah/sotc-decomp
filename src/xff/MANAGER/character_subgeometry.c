@@ -1,7 +1,7 @@
 /* MANAGER character sub geometries: option node and addition motions posed onto a character, their skeleton
  * passes, and the gaze additions. */
 #include "port.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "manager/character_subgeometry.h"
 
 typedef float Vec[4] __attribute__((aligned(16)));
@@ -124,22 +124,6 @@ static inline void blendQuaternion(void *out, void *a, void *b, float t)
     vu0_lerp4(out, a, &tmp, t);
 }
 
-static inline void normalize4(void *out, void *in)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in)
-                         : "memory");
-}
-
 static inline void zeroQuad(Vec4 *v)
 {
     __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(v) : "memory");
@@ -205,7 +189,7 @@ static inline void quatInterp(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     if (d.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
     vu0_lerp4(out, a, tp, t);
-    normalize4(out, out);
+    vu0_normalize4To(out, out);
 }
 
 /* Same as quatInterp, with the pointers copied in the Original's order. */
@@ -226,7 +210,7 @@ static inline void quatInterpTo(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     if (d.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
     vu0_lerp4(o, s, tp, t);
-    normalize4(o, o);
+    vu0_normalize4To(o, o);
 }
 
 #define CLAMP1(v) ((v) < -1.0f ? -1.0f : (1.0f < (v) ? 1.0f : (v)))
@@ -549,7 +533,7 @@ static int func_00048F90(Vec4 *position, Vec4 *delta, Vec4 *quats, MotionReferen
         if (blend < 1.0f) {
             for (i = 0; i < count; i++) {
                 blendQuaternion(&lastPose[i], &pose[i], &lastPose[i], blend);
-                normalize4(&lastPose[i], &lastPose[i]);
+                vu0_normalize4To(&lastPose[i], &lastPose[i]);
                 pose[i].q = lastPose[i].q;
             }
         } else {
@@ -559,7 +543,7 @@ static int func_00048F90(Vec4 *position, Vec4 *delta, Vec4 *quats, MotionReferen
         if (weight < 1.0f) {
             for (i = 0; i < count; i++) {
                 blendQuaternion(&pose[i], &lastPose[i], &IdentityQuaternion, weight);
-                normalize4(&pose[i], &pose[i]);
+                vu0_normalize4To(&pose[i], &pose[i]);
             }
         }
         for (i = 0; i < count; i++)
@@ -709,7 +693,7 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
             turnBetween(&turn, &to, &from);
             vu0_axisZ(&front, &turn);
             GetQuaternionByAxisDirZY(&turn, &front, &fronts[index]);
-            normalize4(&turn, &turn);
+            vu0_normalize4To(&turn, &turn);
             vu0_quatMul(&quats[index], &quats[index], &turn);
             placementMatrix(&mats[index], &quats[index], &now.row[3]);
             if (moveOthers) {
@@ -737,7 +721,7 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
         if (dirty[index] != 0) {
             vu0_quatConj(&turn, &bases[index]);
             vu0_quatMul(&turn, &turn, &targets[index]);
-            normalize4(&turn, &turn);
+            vu0_normalize4To(&turn, &turn);
             vu0_quatMul(&turn, &rests[index], &turn);
             vu0_quatMul(&quats[index], &quats[skeleton->nodes[index].parent], &turn);
             placementMatrix(&mats[index], &quats[index], &now.row[3]);
@@ -809,7 +793,7 @@ static int func_0004A5F8(void *mats, void *quats, Skeleton *skeleton, void *scal
 
                 while (n-- != 0) {
                     blendQuaternion(from, to, from, blend);
-                    normalize4(from, from);
+                    vu0_normalize4To(from, from);
                     to->q = from->q;
                     from++;
                     to++;
@@ -934,7 +918,7 @@ static void func_0004AFA8(Vec4 *pose, Skeleton *node, Gaze *gaze)
             Vec4 q;
 
             quatInterpTo(&q, &b, &a, t);
-            normalize4(&q, &q);
+            vu0_normalize4To(&q, &q);
             vu0_quatMul(dst, dst, &q);
         }
     }

@@ -54,23 +54,6 @@ static inline void quatPosToMatrix(Vec4 *m, void *q, void *p)
                          : "r"(m), "r"(q), "r"(q), "r"(q));
 }
 
-static inline void matApply(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(m), "r"(v)
-                         : "memory");
-}
-
 /* Looks for the ground under one point next to the character. */
 #define PROBE(hitp, out, x, z, finder)                     \
     {                                                      \
@@ -84,9 +67,9 @@ static inline void matApply(void *out, void *m, void *v)
         p.f[2] = z;                                        \
         p.f[3] = 1.0f;                                     \
         p.f[1] = top;                                      \
-        matApply(&from, m, &p);                            \
+        vu0_apply(&from, m, &p);                            \
         p.f[1] = bottom;                                   \
-        matApply(&to, m, &p);                              \
+        vu0_apply(&to, m, &p);                              \
         if (ClipCollisionFinder(&h, &from, &to, finder)) { \
             (out).q = h.pos.q;                             \
             r = 1;                                         \
