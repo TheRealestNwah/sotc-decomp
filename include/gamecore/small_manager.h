@@ -2,6 +2,7 @@
 #define GAMECORE_SMALL_MANAGER_H
 
 #include "common.h"
+#include "stage_layout.h"
 
 /* Small-animal manager: the two pools of creature nodes in B_0019B870 (B_0019C250 is the second), filled from the
    layout points near the player. */
