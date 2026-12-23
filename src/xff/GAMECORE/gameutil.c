@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/gameutil.h"
 
@@ -314,7 +315,7 @@ void GAMEUTIL_set_col_plane_info(ColPlaneInfo *cp, char *obj)
             cp->geom = GetLayoutClass(src) + 0xC0;
             cp->normal = *GetGeometryPointerSurfacePlane(cp->geom);
             GetGeometryPointerPosition(&cp->pos, cp->geom);
-            cp->q40 = **(s128 **)(GetLayoutClass(obj) + 0x134);
+            cp->q40 = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
         } else {
             cp->attr = 0;
             cp->parent = 0;
@@ -598,12 +599,12 @@ int GAMEUTIL_get_obj_from_stagelayout_sheet(unsigned int *h)
 #define NULL ((void *)0)
 
 void GAMEUTIL_get_object_scale(s128 *arg0, void *arg1) {
-    void *temp_v0;
+    ObjLayout *temp_v0;
 
     if (arg1 != NULL) {
         temp_v0 = GetLayoutClass(arg1);
         if (temp_v0 != NULL) {
-            *arg0 = (*(s128 *)((char *)(temp_v0) + 0x90));
+            *arg0 = (*(s128 *)temp_v0->scale);
             return;
         }
     }
@@ -729,7 +730,7 @@ int GAMEUTIL_is_swimming_now(void *o)
 {
     int m;
     if (GAMEUTIL_is_player_obj(o) == 1) {
-        m = *(int *)(GetCharacterClass(o) + 0x750);
+        m = ((ObjCharacter *)GetCharacterClass(o))->controlMode;
         if (m == ControlMode_PLAYER_SWIM || m == ControlMode_PLAYER_SWIM_MOVE || m == ControlMode_PLAYER_SWIM_DASH)
             return 1;
     }
@@ -743,7 +744,7 @@ int GAMEUTIL_is_floating_now(int arg0)
     int var_v0;
 
     if (GAMEUTIL_check_parent_flag((void *)arg0) == 0) {
-        if ((GAMEUTIL_is_player_obj(arg0) != 1) || ((temp_a0 = (*(int *)((char *)(GetCharacterClass(arg0)) + 0x750)), var_a1 = 1, (temp_a0 != ControlMode_PLAYER_SWIM)) && (temp_a0 != ControlMode_PLAYER_SWIM_MOVE) && (temp_a0 != ControlMode_PLAYER_SWIM_DASH))) {
+        if ((GAMEUTIL_is_player_obj(arg0) != 1) || ((temp_a0 = (((ObjCharacter *)GetCharacterClass(arg0))->controlMode), var_a1 = 1, (temp_a0 != ControlMode_PLAYER_SWIM)) && (temp_a0 != ControlMode_PLAYER_SWIM_MOVE) && (temp_a0 != ControlMode_PLAYER_SWIM_DASH))) {
             var_a1 = 0;
         }
         var_v0 = 1;
@@ -818,7 +819,7 @@ static inline int is_player_obj(void *actor)
 int GAMEUTIL_is_player_obj_standing_on_horse(void *actor)
 {
     if (is_player_obj(actor)) {
-        int mode = *(int *)(GetCharacterClass(actor) + 0x750);
+        int mode = ((ObjCharacter *)GetCharacterClass(actor))->controlMode;
 
         if (mode == ControlMode_PLAYER_RIDING_STAND || mode == ControlMode_PLAYER_RIDING_STAND_END
             || mode == ControlMode_PLAYER_RIDINGSTAND_WEAPON || mode == ControlMode_PLAYER_RIDING_STD_BOW
@@ -839,7 +840,7 @@ int GAMEUTIL_get_weapon_release_position_of_player_obj(void *out, void *actor)
         GetMotionNodePos(out, actor, 0x10000, 0);
         return 1;
     }
-    *(s128 *)out = **(s128 **)(GetLayoutClass(actor) + 0x134);
+    *(s128 *)out = *(s128 *)((ObjLayout *)GetLayoutClass(actor))->worldPos;
     return 0;
 }
 
@@ -893,10 +894,10 @@ int GAMEUTIL_is_horse_obj(void *actor)
 
 void *GAMEUTIL_get_riding_horse_object(void *obj)
 {
-    char *c = GetCharacterClass(obj);
+    ObjCharacter *c = GetCharacterClass(obj);
 
     if (c != 0) {
-        void *h = *(void **)(c + 0x950);
+        void *h = c->controlTarget;
 
         if (obj != h)
             return h;
@@ -906,10 +907,10 @@ void *GAMEUTIL_get_riding_horse_object(void *obj)
 
 static inline void *ridingHorse(void *obj)
 {
-    char *c = GetCharacterClass(obj);
+    ObjCharacter *c = GetCharacterClass(obj);
 
     if (c != 0) {
-        void *h = *(void **)(c + 0x950);
+        void *h = c->controlTarget;
 
         if (obj != h)
             return h;
@@ -948,7 +949,7 @@ int GAMEUTIL_get_horse_move_status(int *out, void *actor)
     int moving = 0;
 
     if (is_horse_obj(actor)) {
-        int m = *(int *)(GetCharacterClass(actor) + 0x750);
+        int m = ((ObjCharacter *)GetCharacterClass(actor))->controlMode;
 
         if (m == ControlMode_HORSE_WALK || m == ControlMode_HORSE_TURN_WALK) {
             mode = 2;

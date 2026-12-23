@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/weakpoint_effect.h"
 
@@ -703,16 +704,16 @@ void effect_blood_frame(BloodWork *w, int base)
 /* Spawns blood on the hit character if the hit was of the bleeding kind. */
 void effect_blood_set(void *obj, void *target, float scale)
 {
-    char *c = GetCharacterClass(obj);
+    ObjCharacter *c = GetCharacterClass(obj);
     float pos[4] __attribute__((aligned(16)));
 
     if (*(int *)GetDamageClass(obj) == 3) {
         int **m;
 
         GetGeometryPointerPosition(pos, B_0018A970);
-        m = *(int ***)(c + 0x144);
+        m = (int **)c->model;
         func_0004C940(target, (Layout *)c, (Model *)*(int *)((char *)m[0] + 0x20), pos, *(int *)((char *)m[3] + 0x104),
-                   *(short *)(c + 0x1B4), D_0017A9D0, scale);
+                   c->nodeCount, D_0017A9D0, scale);
     }
 }
 
@@ -858,11 +859,11 @@ void effect_death(void *o)
 {
     Vec4 pos;
     char *m;
-    char *l = GetLayoutClass(o);
+    ObjLayout *l = GetLayoutClass(o);
     GetGeometryPointerPosition(&pos, B_0018A970);
-    m = *(char **)(l + 0x144);
+    m = l->model;
     if (func_0004D8B0((Layout *)l, (Model *)*(int *)(*(char **)m + 0x20), &pos, *(int *)(*(char **)(m + 0xC) +
-        0x104), *(short *)(l + 0x1B4))) {
+        0x104), l->nodeCount)) {
         fsEffectCreateSetScriptSheetSeg(rootPtn, o, bossStatGetActiveBoss() + 0x40);
         o = 0;
     }

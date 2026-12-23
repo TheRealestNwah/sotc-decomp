@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/effect_leaf_water.h"
 
@@ -15,7 +16,7 @@ extern float AI_GetInterRatio(float, float, float, float, float);
 extern float AI_GetInterRatioOutCut(float, float, float, float, float);
 extern int AI_GetSideSignalFromDirLev(void *, void *);
 extern void AI_UpdateVelocity(float *, float, float);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, void *, int);
 extern char *GetScrLwsOriClass(void *);
 extern int GetWaterSurfacePositionY(float *, float *, void *, float, float);
@@ -1087,7 +1088,7 @@ static void start_ripple(char *p, int i)
     float dir[4] __attribute__((aligned(16)));
     Ofs ofs __attribute__((aligned(16)));
     char *pq;
-    char *lay = GetLayoutClass(B_0018AD78[i * 5]);
+    ObjLayout *lay = GetLayoutClass(B_0018AD78[i * 5]);
     char *q;
     char *w;
     Ofs t;
@@ -1111,10 +1112,10 @@ static void start_ripple(char *p, int i)
     t.z = *(float *)(((PU *)(w + 0x114))->c + 0x74);
     t.w = 0;
     ofs = t;
-    q = (char *)*(int *)(lay + 0x13C); quatRotateVector((float *)&ofs, (float *)q, (float *)&ofs);
-    vu0_add3((float *)(p + 0x40), *(float **)(lay + 0x134), (float *)&ofs);
+    q = (char *)*(int *)((char *)lay + 0x13C); quatRotateVector((float *)&ofs, (float *)q, (float *)&ofs);
+    vu0_add3((float *)(p + 0x40), lay->worldPos, (float *)&ofs);
     *(s128 *)(pq + 0x20) = *(s128 *)(p + 0x40);
-    quatRotateVectorP(dir, (float *)*(int *)(lay + 0x13C), ZUnitVector);
+    quatRotateVectorP(dir, (float *)*(int *)((char *)lay + 0x13C), ZUnitVector);
     *(float *)(p + 0x34) = -dir[0];
     *(int *)(p + 0x38) = 0;
     *(float *)(p + 0x30) = dir[2];
@@ -1130,7 +1131,7 @@ static int find_ripple_surface(char *p, int i)
     float pos[4] __attribute__((aligned(16)));
     float ofs[4] __attribute__((aligned(16)));
     float out[4] __attribute__((aligned(16)));
-    char *lay;
+    ObjLayout *lay;
     float y;
     float d;
 
@@ -1141,7 +1142,7 @@ static int find_ripple_surface(char *p, int i)
     *(int *)&ofs[1] = 0;
     ofs[2] = randSign(*(float *)(((PU *)(*(char **)p + 0x114))->c + 0x74));
     *(int *)&ofs[3] = 0;
-    quatRotateVector(ofs, *(float **)(lay + 0x13C), ofs);
+    quatRotateVector(ofs, lay->worldQuat, ofs);
     vu0_add3(pos, (float *)(p + 0x20), ofs);
     d = 0.1f;
     y = *(float *)(p + 0x24);

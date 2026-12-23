@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
@@ -149,7 +150,7 @@ void nico_playerRootReverseByZRot(void *obj)
         pos = (float *)(c + 0x6D0);
         quatRotate(pos, inv, pos);
     }
-    vu0_quatMul(q, *(float **)(GetLayoutClass(obj) + 0x13C), q);
+    vu0_quatMul(q, ((ObjLayout *)GetLayoutClass(obj))->worldQuat, q);
     SetCharacterClassRootQuaternion(c, q);
 }
 

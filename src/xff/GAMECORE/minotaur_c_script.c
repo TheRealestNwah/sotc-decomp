@@ -3,13 +3,14 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
 
 extern GcGlobal gcGlobalVar;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, void *, void *);
 extern float *GetGeometryPointerSurfacePlane(void *);
@@ -18,7 +19,7 @@ extern long GetGeometryPointerCharColAttr(void *);
 extern int *DldSysUndefSymbol;
 extern char *GameObject_PARTHENON_BRIDGE_1;
 extern char *GameObject_PARTHENON_BRIDGE_2;
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void RequestCharacterMotionShiftFunc(void *, void *);
 extern unsigned long *GetCollisionDBAttributeAdr(void *);
 extern int _gameFlagChk(int);
@@ -244,10 +245,10 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     
     
 
-    c1 = GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
+    c1 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
     r1 = dldResolve(key);
     cnt = r1 != *(char **)c1;
-    c2 = GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
+    c2 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
     r2 = dldResolve(key);
     if (r2 != *(char **)c2)
         cnt += 2;
@@ -259,7 +260,7 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     void *lp;
     register float *pa __asm__("$18");
 
-    L.q = *(s128 *)(GetCharacterClass(obj) + 0x470);
+    L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
     vu0_axisY(pa, &L.q);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -267,9 +268,9 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
-    lp = *(void **)(GetLayoutClass(obj) + 0x134);
+    lp = (void *)GetLayoutClass(obj)->worldPos;
     vu0_add3(L.p70, lp, L.p90);
-    chr = GetCharacterClass(obj) + 0x470;
+    chr = (char *)GetCharacterClass(obj) + 0x470;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -319,10 +320,10 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     
     
 
-    c1 = GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
+    c1 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
     r1 = dldResolve(key);
     cnt = r1 != *(char **)c1;
-    c2 = GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
+    c2 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
     r2 = dldResolve(key);
     if (r2 != *(char **)c2)
         cnt += 2;
@@ -334,7 +335,7 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     void *lp;
     register float *pa __asm__("$18");
 
-    L.q = *(s128 *)(GetCharacterClass(obj) + 0x470);
+    L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
     vu0_axisY(pa, &L.q);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -342,9 +343,9 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
-    lp = *(void **)(GetLayoutClass(obj) + 0x134);
+    lp = (void *)GetLayoutClass(obj)->worldPos;
     vu0_add3(L.p70, lp, L.p90);
-    chr = GetCharacterClass(obj) + 0x470;
+    chr = (char *)GetCharacterClass(obj) + 0x470;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -536,16 +537,16 @@ static void func_0006BFB0(void *layout)
     Vec4 dir;
     Vec4 inv2[4];
     Vec4 lp;
-    char *lc;
+    ObjLayout *lc;
 
     lc = GetLayoutClass(layout);
     vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
-    vu0_sub3(dir, inv[3], *(float **)(lc + 0x134));
+    vu0_sub3(dir, inv[3], lc->worldPos);
     vu0_normalize3(dir, dir);
-    vu0_sub4(axis, *(float **)(lc + 0x134), *(float **)(lc + 0x138));
+    vu0_sub4(axis, lc->worldPos, lc->lastWorldPos);
     vu0_scale4(axis, axis, 1.0f / vu0_length3b(axis));
     GetQuaternionByAxisDirZY(quat, axis, dir);
-    quatPosToMatrix(m[0], quat, *(float **)(lc + 0x138));
+    quatPosToMatrix(m[0], quat, lc->lastWorldPos);
     glLoadMatrixf(m[0]);
     glEnable(3);
     glBegin(8);
@@ -553,7 +554,7 @@ static void func_0006BFB0(void *layout)
     glEnd();
     glBegin(5);
     vu0_invert(inv2[0], m[0]);
-    vu0_apply(lp, inv2[0], *(float **)(lc + 0x134));
+    vu0_apply(lp, inv2[0], lc->worldPos);
     glColor4f(0.7f, 0.7f, 0.7f, 0.0f);
     glVertex3f(-0.01f, 0.0f, 0.0f);
     glVertex3f(0.01f, 0.0f, 0.0f);
@@ -610,7 +611,7 @@ static void func_0006C328(int *arg0)
     }
     if (lws != 0)
         _SCRStartLWS(lws, -1, 4, 0);
-    vel = (float *)(s4 + 0x30);
+    vel = (float *)(((ObjLayout *)s4)->vel);
     for (;;) {
         UpdateLayoutClassPastGeometry(s4);
         if (arg0[4] == 2) {
@@ -632,7 +633,7 @@ static void func_0006C328(int *arg0)
                     vu0_sub3(vel, L.v30, V(s4, 0x134));
                     vu0_normalize3(vel, vel);
                     vu0_scale3(vel, vel, len);
-                    *(float *)(s4 + 0x3C) = 1.0f;
+                    ((ObjLayout *)s4)->vel[3] = 1.0f;
                 }
             }
         }
@@ -652,7 +653,7 @@ static void func_0006C328(int *arg0)
                 if (SCRGetFirstObj(GC + 0x2B0) == GetGeometryPointerObject(L.geo)
                     || SCRGetFirstObj(GC + 0x2B4) == GetGeometryPointerObject(L.geo))
                     hitPlayer = 1;
-                if (*(int *)(GetCharacterClass((void *)SCRGetFirstObj(GC + 0x2B8)) + 0x5B4) == GetGeometryPointerObject(L.geo)) {
+                if (*(int *)((char *)GetCharacterClass((void *)SCRGetFirstObj(GC + 0x2B8)) + 0x5B4) == GetGeometryPointerObject(L.geo)) {
                     isysRequestDeleteObj(lws);
                     switch (arg0[4]) {
                     case 0:
@@ -758,8 +759,8 @@ static void func_0006C328(int *arg0)
         if (lws != 0)
             SCRSetLWSGeometry(lws, 0, V(s4, 0x134), arg0);
         {
-            char *me = GetLayoutClass((void *)self);
-            vu0_normalize3(L.v20, me + 0x30);
+            ObjLayout *me = GetLayoutClass((void *)self);
+            vu0_normalize3(L.v20, me->vel);
             GetQuaternionByAxisDirZY(V(me, 0x13C), L.v20, YUnitVector);
         }
         UpdateLayoutClassGeometry(s4);
@@ -773,11 +774,11 @@ static void func_0006C328(int *arg0)
 static void T_0006CF58(MissileWork *w)
 {
     void *th = isysGetThisSubThread();
-    char *lay = GetLayoutClass(th);
+    ObjLayout *lay = GetLayoutClass(th);
     float speed = 0.0f;
     Vec4u dir;
     Vec4u n;
-    char *l2;
+    ObjLayout *l2;
 
     switch (w->mode) {
     case 0:
@@ -797,11 +798,11 @@ static void T_0006CF58(MissileWork *w)
         w->mode = -1;
         break;
     }
-    vu0_axisZ(&dir, *(void **)(lay + 0x13C));
-    vu0_scale4(lay + 0x30, &dir, speed * 1000.0f / 3600.0f);
+    vu0_axisZ(&dir, (void *)lay->worldQuat);
+    vu0_scale4(lay->vel, &dir, speed * 1000.0f / 3600.0f);
     l2 = GetLayoutClass(th);
-    vu0_normalize3(&n, l2 + 0x30);
-    GetQuaternionByAxisDirZY(*(void **)(l2 + 0x13C), &n, YUnitVector);
+    vu0_normalize3(&n, l2->vel);
+    GetQuaternionByAxisDirZY((void *)l2->worldQuat, &n, YUnitVector);
     UpdateLayoutClassGeometry(lay);
     scrRunM(1);
     isysJumpSubThread(func_0006C328, w);

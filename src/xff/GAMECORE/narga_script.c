@@ -1,4 +1,5 @@
 /* Script functions and conditions of the Narga boss: the wall checks, attain targets and the way volume. */
+#include "object_class.h"
 #include "common.h"
 #include "vu0.h"
 
@@ -15,7 +16,7 @@ extern int DldSysUndefSymbol;
 
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int getPassageNum(void *);
 extern float iosGetCosf(float);
 extern void *getColiGroupByUserPathWork(void *);
@@ -40,7 +41,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
     } L;
     char *ai;
     char *data;
-    char *lay;
+    ObjLayout *lay;
     float cs;
     float dot;
     float d;
@@ -56,12 +57,12 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
     *(int *)(ai + 0x5AA0) = 0;
     if (getPassageNum(data) < 2) {
         s0 = (char *)&L.v20;
-        vu0_axisZ(s0, *(char **)(lay + 0x13C));
+        vu0_axisZ(s0, (char *)lay->worldQuat);
         L.v20.y = 0.0f;
         vu0_normalize3(s0, s0);
         s1 = (char *)&L.v10;
         new_var = &L.v30;
-        vu0_sub4(s1, *(char **)(*(char **)(data + 0x407C) + 0x134), *(char **)(lay + 0x134));
+        vu0_sub4(s1, *(char **)(*(char **)(data + 0x407C) + 0x134), (char *)lay->worldPos);
         L.v10.y = 0.0f;
         vu0_normalize3(s1, s1);
         cs = iosGetCosf(f21 * 0.017453294f);
@@ -83,10 +84,10 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                                  "vmulx.xyz vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%2)\n"
                                  : : "r"(s1), "r"(bits), "r"(s2) : "memory");
-            vu0_add3(s2, s2, *(char **)(lay + 0x134));
+            vu0_add3(s2, s2, (char *)lay->worldPos);
             L.v30.w = 1.0f;
             grp = getColiGroupByUserPathWork(data);
-            if (ClipCollisionDirectCallBack(L.hit, *(char **)(lay + 0x134), s2, grp, 0, 0, 0,
+            if (ClipCollisionDirectCallBack(L.hit, (char *)lay->worldPos, s2, grp, 0, 0, 0,
                                             getRealColJudgeFunc(data), 0) != 0) {
                 int r;
                 /* the pin keeps the hit position's register */
@@ -100,7 +101,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                                      ".word 0x4A2703BD\n"
                                      "vwaitq\n"
                                      "cfc2.ni %0, $vi22\n"
-                                     : "=&r"(r) : "r"(*(char **)(lay + 0x134)), "r"(hp) : "memory");
+                                     : "=&r"(r) : "r"((char *)lay->worldPos), "r"(hp) : "memory");
                 __asm__("mtc1 %1, %0" : "=f"(d) : "r"(r));
                 if (d < f22) {
                     if (d < 20.0f) {
@@ -134,19 +135,19 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
 int SCRConditionNargaWallCheck2(void *obj, float dist)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     Vec4 v;
     char hit[0x50];
 
     if (getPassageNum(w) >= 2)
         return 0;
-    vu0_sub4(&v, w + 0x70, *(void **)(l + 0x134));
+    vu0_sub4(&v, w + 0x70, l->worldPos);
     v.y = 0.0f;
     vu0_normalize3(&v, &v);
     vu0_scale3(&v, &v, dist);
-    vu0_add3(&v, &v, *(void **)(l + 0x134));
+    vu0_add3(&v, &v, l->worldPos);
     v.w = 1.0f;
-    return ClipCollisionDirectCallBack(hit, *(void **)(l + 0x134), &v, getColiGroupByUserPathWork(w), 0, 0, 0,
+    return ClipCollisionDirectCallBack(hit, l->worldPos, &v, getColiGroupByUserPathWork(w), 0, 0, 0,
                                        getRealColJudgeFunc(w), 0);
 }
 
@@ -155,9 +156,9 @@ void SCRFuncNargaSetWallAttainPos(void *a, float s)
     VecQ p;
     char *ai = GetSCRCharaAIWorkPtr(a);
     char *w = getSCRDataCtrlWork(a);
-    char *l = GetLayoutClass(a);
+    ObjLayout *l = GetLayoutClass(a);
     vu0_scale3(&p, ai + 0x5A90, s);
-    vu0_add3(&p, &p, *(void **)(l + 0x134));
+    vu0_add3(&p, &p, l->worldPos);
     p.f[3] = 1.0f;
     setAttainmentPosAndLock(w, &p);
 }
@@ -166,10 +167,10 @@ void SCRFuncNargaSetWallAttainDir(void *actor)
 {
     char *ai = GetSCRCharaAIWorkPtr(actor);
     char *work = getSCRDataCtrlWork(actor);
-    char *layout = GetLayoutClass(actor);
+    ObjLayout *layout = GetLayoutClass(actor);
     char *target = *(char **)(work + 0x407C);
     float *direction = (float *)(ai + 0x5A90);
-    vu0_sub4(direction, *(float **)(target + 0x134), *(float **)(layout + 0x134));
+    vu0_sub4(direction, *(float **)(target + 0x134), layout->worldPos);
     *(float *)(ai + 0x5A94) = 0.0f;
     vu0_normalize3(direction, direction);
 }
@@ -195,13 +196,13 @@ void SCRFuncNargaSetPlayerAttainmentPos(void *actor, float distance)
 {
     VecQ result[5];
     char *work = getSCRDataCtrlWork(actor);
-    char *layout = GetLayoutClass(actor);
+    ObjLayout *layout = GetLayoutClass(actor);
     void *group;
     void *callback;
     if (getPassageNum(work) == 1) {
         group = getColiGroupByUserPathWork(work);
         callback = getRealColJudgeFunc(work);
-        if (ClipCollisionDirectCallBack(result, *(void **)(layout + 0x134),
+        if (ClipCollisionDirectCallBack(result, layout->worldPos,
                 *(void **)(*(char **)(work + 0x407C) + 0x134), group,
                 0, 0, 0, callback, 0)) {
             if (vu0_distXZ(*(float **)(*(char **)(work + 0x407C) + 0x134), result[4].f) < distance) {
@@ -232,7 +233,7 @@ void SCRFuncNargaWayVolumeMain(void *a, int b, int c, int d, int e, int *h)
     void *g;
 
     if (o != 0 && (g = (void *)o[2]) != 0)
-        CheckCollisionInsideOfSurfaceXZ(ai + 0x5AA8, g, *(void **)(GetLayoutClass(a) + 0x134));
+        CheckCollisionInsideOfSurfaceXZ(ai + 0x5AA8, g, (void *)GetLayoutClass(a)->worldPos);
 }
 
 int SCRConditionNargaWallNear(void *actor, int a, int b, int c, long mask, long value)
@@ -243,19 +244,19 @@ int SCRConditionNargaWallNear(void *actor, int a, int b, int c, long mask, long 
 int SCRConditionNargaStruggleStart(void *obj, float dist)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     Vec4 v;
     char buf[0x50];
     void *grp;
 
-    vu0_axisZ(&v, *(void **)(l + 0x13C));
+    vu0_axisZ(&v, l->worldQuat);
     v.y = 0.0f;
     vu0_normalize3(&v, &v);
     vu0_scale3(&v, &v, dist);
-    vu0_add3(&v, &v, *(void **)(l + 0x134));
+    vu0_add3(&v, &v, l->worldPos);
     v.w = 1.0f;
     grp = getColiGroupByUserPathWork(w);
-    if (ClipCollisionDirectCallBack(buf, *(void **)(l + 0x134), &v, grp, 0, 0, 0, getRealColJudgeFunc(w), 0)) {
+    if (ClipCollisionDirectCallBack(buf, l->worldPos, &v, grp, 0, 0, 0, getRealColJudgeFunc(w), 0)) {
         if ((nico_GetGeometryPointerAttr(buf) & 0x1E00000) == 0x200000 ||
             (nico_GetGeometryPointerAttr(buf) & 0x1E00000) == 0x800000 ||
             (nico_GetGeometryPointerAttr(buf) & 0x1E00000) == 0xA00000) {

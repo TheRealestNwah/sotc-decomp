@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "gamecore/back_stage_gobj_load.h"
 
 extern BackStageSlot B_00183B58;
@@ -9,7 +10,7 @@ extern int *DldSysUndefSymbol;
 typedef struct {
     int v[0x93];
 } CheckPoint;
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void GetEulerYXZFromQuaternion(float *, void *);
 typedef union {
     float *p;
@@ -30,16 +31,16 @@ static inline char *dldResolve(unsigned int *h)
 /* Fills a checkpoint record: the object's id, its position and its rotation in degrees. */
 static inline void saveCp(float *cp, unsigned char *o, float *eul)
 {
-    char *lc;
+    ObjLayout *lc;
     float e0, e1, e2, m0, m1, m2;
     __asm__("" : "+r"(cp));
     *(int *)cp++ = *(unsigned short *)(o + 0xE);
     lc = GetLayoutClass(*(void **)(o + 8));
-    GetEulerYXZFromQuaternion(eul, *(void **)(lc + 0x13C));
+    GetEulerYXZFromQuaternion(eul, lc->worldQuat);
     e1 = eul[1]; e0 = eul[0]; e2 = eul[2];
-    cp[0] = -((PU *)(lc + 0x134))->p[0];
-    cp[1] = ((PU *)(lc + 0x134))->p[1];
-    cp[2] = -((PU *)(lc + 0x134))->p[2];
+    cp[0] = -((PU *)((char *)lc + 0x134))->p[0];
+    cp[1] = ((PU *)((char *)lc + 0x134))->p[1];
+    cp[2] = -((PU *)((char *)lc + 0x134))->p[2];
     m0 = e0 * 57.29578f; m2 = e2 * 57.29578f; m1 = -(e1 * 57.29578f);
     cp[3] = m0; cp[4] = m1; cp[5] = m2;
 }

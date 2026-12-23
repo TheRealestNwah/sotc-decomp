@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/guard.h"
 
@@ -62,8 +63,8 @@ extern char gcGlobalVar[];
 extern void *isysGetThisSubThread(void);
 extern void isysJumpSubThread(void (*)(void), void *);
 extern int iosCreatePartition(void *, int);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern int *GetAnimationClass(void *);
 extern char *GetScriptClass(void *);
 extern char *GetScriptCharacterClass(void *);
@@ -111,9 +112,9 @@ extern void T_00056860(void *character);
 void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, float yaw, float scale)
 {
     void *sh = *(void **)(GameObject_SHAMAN_P + 8);
-    char *ls = GetLayoutClass(sh);
-    char *ld = GetLayoutClass(*(void **)(GameObject_DORMIN_P + 8));
-    char *lo = GetLayoutClass(obj);
+    ObjLayout *ls = GetLayoutClass(sh);
+    ObjLayout *ld = GetLayoutClass(*(void **)(GameObject_DORMIN_P + 8));
+    ObjLayout *lo = GetLayoutClass(obj);
     VecQ d;
     Vec4 rm[4];
     Vec4 m[4];
@@ -122,26 +123,26 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
     float t;
     char *an;
 
-    *(float *)(GetCharacterClass(obj) + 0x524) = 1.0f;
+    *(float *)((char *)GetCharacterClass(obj) + 0x524) = 1.0f;
     if (MotionKind_SHAMAN_WALK == *GetAnimationClass(sh) || MotionKind_SHAMAN_RUN == *GetAnimationClass(sh)) {
-        if (vu0_distXZ(*(float **)(ls + 0x134), *(float **)(lo + 0x134)) < 3.0f)
-            *(float *)(GetCharacterClass(obj) + 0x524) = 0.7f;
+        if (vu0_distXZ(ls->worldPos, lo->worldPos) < 3.0f)
+            *(float *)((char *)GetCharacterClass(obj) + 0x524) = 0.7f;
         setAttainModePathWork(path, 1);
     } else {
         setAttainModePathWork(path, 0);
     }
-    if (vu0_distXZ(*(float **)(lo + 0x134), *(float **)(ls + 0x134)) > 5.0f)
+    if (vu0_distXZ(lo->worldPos, ls->worldPos) > 5.0f)
         setDashHumanCtrlWork(hc, 1);
     else
         setDashHumanCtrlWork(hc, 0);
-    vu0_sub4(d.f, *(float **)(ld + 0x134), *(float **)(ls + 0x134));
+    vu0_sub4(d.f, ld->worldPos, ls->worldPos);
     d.f[1] = 0;
     vu0_normalize3(d.f, d.f);
     d.f[3] = 1.0f;
     iosRotMatrixY(rm[0], yaw);
     vu0_apply(d.f, rm[0], d.f);
     vu0_scale3(d.f, d.f, scale);
-    vu0_add4(d.f, d.f, *(float **)(ls + 0x134));
+    vu0_add4(d.f, d.f, ls->worldPos);
     d.f[3] = 1.0f;
     setAttainmentPos(path, d.f);
     if (MotionKind_SHAMAN_SPELL_START == *GetAnimationClass(sh) || MotionKind_SHAMAN_SPELL_LOOP == *GetAnimationClass(sh) ||
@@ -151,8 +152,8 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
         if (*flag != 0) {
         {
             register float *po __asm__("$4") = m[0];
-            register float *pq __asm__("$2") = *(float **)(lo + 0x13C);
-            register float *pp __asm__("$5") = *(float **)(lo + 0x134);
+            register float *pq __asm__("$2") = lo->worldQuat;
+            register float *pp __asm__("$5") = lo->worldPos;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -190,7 +191,7 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
             register float *pi __asm__("$3") = m[0];
 
     vu0_invert(pi, pi);
-            vu0_apply(r.f, pi, *(float **)(ld + 0x134));
+            vu0_apply(r.f, pi, ld->worldPos);
         }
         r.f[1] = 0;
         vu0_normalize3(r.f, r.f);
@@ -201,7 +202,7 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
         } else {
             an = *(char **)GetAnimationClass(obj);
             t = calcProgRotRatio(a, *(int *)(an + 0x74) * 0.017453293f, *(float *)(gcGlobalVar + 0x190),
-                                 *(float *)(GetCharacterClass(obj) + 0x72C) * 0.017453293f, *(float *)(an + 0x78));
+                                 GetCharacterClass(obj)->turnRate * 0.017453293f, *(float *)(an + 0x78));
             if (a > 0.0f) {
                 CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRGoR + 4));
                 SCRCharaTurnDirectInput(obj, t);
@@ -269,7 +270,7 @@ static void func_000562C8(char *w)
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateUserPathWork(t, w + 0x10);
         updateHumanCtrlWork(t, hc, w + 0x10);
-        updateGazeIKWork(GetCharacterClass(t), *(void **)(GetLayoutClass(obj) + 0x134));
+        updateGazeIKWork(GetCharacterClass(t), (void *)GetLayoutClass(obj)->worldPos);
         guardDamageMain(th, ScriptCtrlDef_SCRGuardADamageFront, ScriptCtrlDef_SCRGuardADamageBack);
         if (*(int *)(GameObject_SHAMAN_P + 8) != 0 && *(int *)(GameObject_DORMIN_P + 8) != 0)
             guardMainCommon(th, &state, pw, hc, (char *)ScriptCtrlDef_SCRGuardAssume, 0.0f, 1.5f);

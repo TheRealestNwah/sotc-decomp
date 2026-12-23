@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/cerberus_script.h"
 
@@ -68,7 +69,7 @@ extern void initScriptDataSystem(void *, int);
 extern int _SCRSetupLWSWithTargetNodeParent(int, void *, int);
 extern void _SCRStartLWS(int, int, int, int);
 extern void SetCharacterObjParentPlaneDiscontinuousJudgeFunc(void *, int (*)(void *));
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *getSCRDataCtrlWork(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, int, int);
 extern long nico_GetGeometryPointerAttr(void *);
@@ -78,7 +79,7 @@ extern float iosGetCosf(float);
 extern char *GetSCRCharaAIWorkPtr(); /* unprototyped: attack_hit_by_table passes nothing */
 extern Vec4 *GetGeometryPointerSurfacePlane(void *);
 extern int execCondition(void *, void *);
-extern char *GetCharacterClass(); /* unprototyped: SCRConditionSendDamageToCollisionObject passes nothing */
+extern ObjCharacter *GetCharacterClass(); /* unprototyped: SCRConditionSendDamageToCollisionObject passes nothing */
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
@@ -163,8 +164,8 @@ void nico_cerberusEye(void)
     register float *mp asm("$22");
     void *obj = isysGetThisSubThread();
     void *first = SCRGetFirstObj(gcGlobalVar.player);
-    char *lay = GetLayoutClass(obj);
-    char *tlay = GetLayoutClass(first);
+    ObjLayout *lay = GetLayoutClass(obj);
+    ObjLayout *tlay = GetLayoutClass(first);
     register char *glay asm("$18");
     void *geo;
     float curX = 0.0f;
@@ -180,7 +181,7 @@ void nico_cerberusEye(void)
     register float scale asm("$f28");
 
     do {
-        geo = GetGeometryPointerObject(lay + 0xC0);
+        geo = GetGeometryPointerObject(lay->parentPoint);
         scrRun();
     } while (geo == 0);
     glay = GetLayoutClass(geo);
@@ -196,14 +197,14 @@ void nico_cerberusEye(void)
 
             dst = mp;
             asm("" : "+r"(dst));
-            pp = *(float **)(glay + 0x134);
-            qq = *(float **)(glay + 0x13C);
+            pp = ((ObjLayout *)glay)->worldPos;
+            qq = ((ObjLayout *)glay)->worldQuat;
             asm("" : "+r"(qq));
             quatPosMatrix(dst, qq, pp);
         }
         iosInverseMatrix(inv[0], m[0]);
         mp = m[0];
-        vu0_sub4(d, *(float **)(tlay + 0x134), *(float **)(glay + 0x134));
+        vu0_sub4(d, tlay->worldPos, ((ObjLayout *)glay)->worldPos);
         vu0_apply(v, inv[0], d);
         ax = SCRGetXZAngle(v) * 180.0f / 3.1415926f;
         ay = SCRGetYZAngle(v) * 180.0f / 3.1415926f;
@@ -357,10 +358,10 @@ static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
     float m[4][4] __attribute__((aligned(16)));
     Vec a;
     Vec b;
-    char *layout;
+    ObjLayout *layout;
 
     layout = GetLayoutClass(obj);
-    makeMatrix(m, *(float **)(layout + 0x13C), *(void **)(layout + 0x134));
+    makeMatrix(m, layout->worldQuat, layout->worldPos);
     matVec(&a, m, from);
     matVec(&b, m, to);
     return ClipCollisionDirectCallBack(hit, &a, &b, gcGlobalVar.x238, clip_accept_other, 0, 0, 0, *(int *)(getSCRDataCtrlWork(obj) + 0x4078));
@@ -370,7 +371,7 @@ static inline int attack(void *obj, Hit *hit, long mask, long match, float angle
 {
     long attr = nico_GetGeometryPointerAttr(hit);
     int ok = 1;
-    char *layout;
+    ObjLayout *layout;
     Vec up;
     Vec dir;
     float c;
@@ -384,8 +385,8 @@ static inline int attack(void *obj, Hit *hit, long mask, long match, float angle
     }
     if (ok) {
         layout = GetLayoutClass(obj);
-        axisZ(&up, *(void **)(layout + 0x13C));
-        vsub(&dir, &hit->at, *(void **)(layout + 0x134));
+        axisZ(&up, layout->worldQuat);
+        vsub(&dir, &hit->at, layout->worldPos);
         normalize3(&dir);
         c = iosGetCosf(angle * 0.0174532925f);
         if (c < dot3(&up, &dir)) {
@@ -490,7 +491,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
     char *aiw;
     long attr;
     int ok;
-    char *lc;
+    ObjLayout *lc;
     Vec4 up;
     Vec u;
     float c;
@@ -520,7 +521,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
 
         vu0_mulBy3(&u.v, -1.0f);
         u.v.w = -1.0f;
-        vu0_axisZ(&up, *(void **)(lc + 0x13C));
+        vu0_axisZ(&up, lc->worldQuat);
         c = iosGetCosf(angle * 0.0174532925f);
         d = vu0_dot3(&up, &u.v);
         if (!(c < d))
@@ -534,9 +535,9 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
                 b = dldPtr(&e[1]);
                 if (a == 0 || b == 0)
                     continue;
-                if (GetLayoutClass(go) == 0 || *(char **)(GetLayoutClass(go) + 0x1A4) != b)
+                if (GetLayoutClass(go) == 0 || (char *)GetLayoutClass(go)->releaseArg != b)
                     continue;
-                if (GetLayoutClass(*(void **)(aiw + 0x41C8)) == 0 || *(char **)(GetLayoutClass(*(void **)(aiw + 0x41C8)) + 0x1A4) != a)
+                if (GetLayoutClass(*(void **)(aiw + 0x41C8)) == 0 || (char *)GetLayoutClass(*(void **)(aiw + 0x41C8))->releaseArg != a)
                     continue;
                 if (execCondition(obj, &e[2])) {
                     SendCharaAttackMsg(obj, go, geo, -1, 0.0f);
@@ -568,11 +569,11 @@ int SCRConditionSendDamageToCollisionObject3(void *obj, int a1, int a2, int a3, 
 /* Bends the root, hips and front upper arms from the four feet's expression data. */
 void nico_leoBodyExpression(void *obj)
 {
-    char *c = GetCharacterClass(obj);
-    void *pp = c + 0x470;
-    int exp = *(int *)(c + 0x338);
-    int a0 = *(int *)(c + 0x358);
-    int a1 = *(int *)(c + 0x2E8);
+    ObjCharacter *c = GetCharacterClass(obj);
+    void *pp = (char *)c + 0x470;
+    int exp = *(int *)((char *)c + 0x338);
+    int a0 = *(int *)((char *)c + 0x358);
+    int a1 = *(int *)((char *)c + 0x2E8);
     float k = 12.0f;
     float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_LEO_FRONT_RIGHT->bits >> 18) & 0xFFF);
     float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_LEO_FRONT_LEFT->bits >> 18) & 0xFFF);
@@ -581,7 +582,7 @@ void nico_leoBodyExpression(void *obj)
     float front = fr + fl;
     float hip = front * k;
 
-    _setRootXYZHPB(a0, a1, pp, c + 0x40, ((fl + rl) - fr - rr) * -0.1f, ((fl + rl) + fr + rr) * 0.2f, (front - rr - rl) * 0.4f, 0.0f, (front - rr - rl) * k, ((fl + rl) - fr - rr) * -3.0f, c + 0x90);
+    _setRootXYZHPB(a0, a1, pp, c->position, ((fl + rl) - fr - rr) * -0.1f, ((fl + rl) + fr + rr) * 0.2f, (front - rr - rl) * 0.4f, 0.0f, (front - rr - rl) * k, ((fl + rl) - fr - rr) * -3.0f, c->scale);
     _setNodeHPBIllegal(SkelFocusDef_LEOBone_B_HIP_B_L->node, 0.0f, hip, 0.0f, a0, a1, pp);
     _setNodeHPBIllegal(SkelFocusDef_LEOBone_B_HIP_B_R->node, 0.0f, hip, 0.0f, a0, a1, pp);
     _setNodeHPBIllegal(SkelFocusDef_LEOBone_F_JOWAN_L->node, 0.0f, front * 5.0f, 0.0f, a0, a1, pp);
@@ -642,7 +643,7 @@ int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, l
     register char *coll asm("$18");
     long attr;
     int ok;
-    char *layout;
+    ObjLayout *layout;
     Vec4 up;
     Vec4 dir;
     char info[0x40] __attribute__((aligned(16)));
@@ -662,9 +663,9 @@ int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, l
         }
         if (ok != 0) {
             layout = GetLayoutClass(obj);
-            vu0_axisZ(&up, *(void **)(layout + 0x13C));
+            vu0_axisZ(&up, layout->worldQuat);
             pos = cc + 0x1000;
-            vu0_sub4(&dir, pos, *(void **)(layout + 0x134));
+            vu0_sub4(&dir, pos, layout->worldPos);
             vu0_unit3(&dir);
             c = iosGetCosf(angle * 0.017453292519943295f);
             len = vu0_dot3(&up, &dir);

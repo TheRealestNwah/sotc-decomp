@@ -1,5 +1,7 @@
 /* Collision attribute tracking: the attributes of what a character stands on. */
 
+#include "object_class.h"
+
 typedef struct {
     long status;
     float timer;
@@ -21,8 +23,8 @@ typedef struct {
 
 extern GcGlobalVar gcGlobalVar;
 
-extern char *GetLayoutClass(int);
-extern char *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern void InitTwoWayLink(void *, void *);
 extern int DeleteTwoWayLink(void *);
 
@@ -35,7 +37,7 @@ void ColCont_Reset(ColCont *c)
 /* Takes the parent's attributes; drops them after half a second without a parent. */
 void ColCont_Update(ColCont *c, int obj, int keep)
 {
-    if (*(int *)(GetLayoutClass(obj) + 0x124) == 0) {
+    if (GetLayoutClass(obj)->hasParent == 0) {
         float dt = gcGlobalVar.dt;
 
         c->timer += dt;
@@ -47,7 +49,7 @@ void ColCont_Update(ColCont *c, int obj, int keep)
             }
         }
     } else {
-        c->status = *(long *)(GetCharacterClass(obj) + 0x690);
+        c->status = *(long *)((char *)GetCharacterClass(obj) + 0x690);
     }
 }
 
@@ -127,7 +129,7 @@ int ColCont2_IsParentObj(ColCont2 *c, int obj)
     if (c->hasLink != 0) {
         linked = c->linked;
         if (linked != 0)
-            return obj == *(int *)(GetLayoutClass(linked) + 0x1A4);
+            return obj == *(int *)((char *)GetLayoutClass(linked) + 0x1A4);
     }
     return 0;
 }

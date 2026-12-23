@@ -1,4 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "object_class.h"
 #include "vu0.h"
 
 typedef struct {
@@ -15,8 +16,8 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRStopR;
 
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(int);
-extern char *GetLayoutClass(int);
-extern char *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern int *GetAnimationClass(int);
 extern int getPointPosFromEvent(void *, int, Vec4 *);
 extern void setAttainmentPosAndDir(void *, Vec4 *, Vec4 *);
@@ -123,15 +124,15 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     float prop;
     char *ai;
     char *ctrl;
-    char *layout;
-    char *cc;
+    ObjLayout *layout;
+    ObjCharacter *cc;
     float ang;
 
     ai = ((char *(*)(void))GetSCRCharaAIWorkPtr)();
     ctrl = getSCRDataCtrlWork(chara);
     layout = GetLayoutClass(chara);
     cc = GetCharacterClass(chara);
-    if (*(signed char *)(cc + 0x360) != 0) {
+    if (*(signed char *)((char *)cc + 0x360) != 0) {
         prop = 0.0f;
         analyzeMotionProperty(chara, *GetAnimationClass(chara), 1.0f, 0.0f, 0, 0, &prop);
         if (prop > 0.0f)
@@ -147,7 +148,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     register int one __asm__("$3") = 1; /* pinned: keeps the store's register */
     *(int *)(ai + 0x41D0) = one;
     }
-    quatPosMatrix(mtx, cc + 0x470, *(void **)(layout + 0x134));
+    quatPosMatrix(mtx, cc->motionQuat, layout->worldPos);
     invMatrix(mtx);
     vu0_apply(dir, mtx, ctrl + 0x4030);
     dir[1] = 0.0f;

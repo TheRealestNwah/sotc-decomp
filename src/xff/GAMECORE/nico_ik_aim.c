@@ -15,6 +15,7 @@
  * and normalizes it. Register-pinned temps (the tgt copy in v1, the dot4 result in v0)
  * give the Original's allocation. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_ik_aim.h"
 
@@ -35,8 +36,8 @@ static inline char *dldResolve(unsigned int *h)
 static const Vec4 RO_0017D0F0 = { .f = { -0.0f, 1.0f, -0.0f, 0.0f } };
 static const Vec4 RO_0017D100 = { .f = { -0.0f, 1.0f, -0.0f, 0.0f } };
 
-extern char *GetCharacterClass(int);
-extern char *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern int GetSkeletonFocusNode(char *);
 extern void GetMotionNodeQuaternionPos(Vec4 *, Vec4 *, int, int, int);
 extern void GetCharacterClassNodeQuaternionPos(Vec4 **, Vec4 **, char *, int, int);
@@ -101,8 +102,8 @@ static inline void quatMul(Vec4 *d, Vec4 *a, Vec4 *b)
 static inline void getGlobalRest(Vec4 *out, IkTarget *ik, int obj, int idx)
 {
     if (ik->sk->nodes[idx].parent == -1) {
-        char *lay = GetLayoutClass(obj);
-        quatMul(out, *(Vec4 **)(lay + 0x13C), &ik->sk->nodes[ik->idx].q);
+        ObjLayout *lay = GetLayoutClass(obj);
+        quatMul(out, (Vec4 *)lay->worldQuat, &ik->sk->nodes[ik->idx].q);
     } else {
         out->q = ik->sk->nodes[idx].q.q;
     }
@@ -221,15 +222,15 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
     float t;
     Vec4 *cur;
     Vec4 *src;
-    char *cc = GetCharacterClass(ik->obj);
+    ObjCharacter *cc = GetCharacterClass(ik->obj);
     int idx = ik->idx;
-    float *w = (float *)*(char **)(cc + 0x320) + idx;
+    float *w = (float *)(char *)cc->ikBlendTime + idx;
 
     new_var = &ik;
     if (open) {
         getGlobalRest(&q, ik, (*new_var)->obj, idx);
         func_0003BEB8(&lim, dldResolve(ik->h), base);
-        vu0_quatMul(*(Vec4 **)(cc + 0x328) + idx, &q, &lim);
+        vu0_quatMul((Vec4 *)cc->ikBlendQuats + idx, &q, &lim);
         *w += rate * 0.5f;
         *w = *w <= 1.0f ? *w : 1.0f;
     } else {
@@ -237,7 +238,7 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
         *w = *w >= 0.0f ? *w : 0.0f;
     }
     cur = (Vec4 *)((ik->idx << 4) + (int)ik->q);
-    src = (Vec4 *)((idx << 4) + *(int *)(cc + 0x328));
+    src = (Vec4 *)((idx << 4) + *(int *)((char *)cc + 0x328));
     t = *w;
     {
         register s128 tq __asm__("$3") = cur->q;
@@ -249,5 +250,5 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
     }
     lerp4(cur, src, &tgt, t);
     vu0_normalize4(&ik->q[ik->idx]);
-    ((float *)*(char **)(cc + 0x324))[idx] = 2.0f;
+    ((float *)(char *)cc->ikBlendDuration)[idx] = 2.0f;
 }

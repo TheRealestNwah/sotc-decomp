@@ -1,5 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/narga_boss.h"
 
@@ -46,7 +47,7 @@ static inline int resolveCount(unsigned int *p)
         return t[3];
     return 0;
 }
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void *GAMEUTIL_get_player_obj(void);
 extern void *GAMEUTIL_get_riding_horse_object(void *);
 extern int SkelFocusDef_WORM_HEAD1;
@@ -75,7 +76,7 @@ extern void SCRExecBossPostProcess(int);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void updateScriptDataSystem(void *);
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void scrRunM(int);
 extern char *GameObject_NARGA_HEAD;
 extern char *ScriptCtrlDef_SCRNargaMouthClose;
@@ -185,7 +186,7 @@ static void func_0006DEA8(void *obj)
     GAMEUTIL_get_local_directionZ(dir, obj);
     vu0_mulBy3(dir, offset);
     vu0_add3(pos, pos, dir);
-    if (distXZ2(pos, *(float **)(GetLayoutClass(player) + 0x134)) <= range * range)
+    if (distXZ2(pos, GetLayoutClass(player)->worldPos) <= range * range)
         *(int *)(layout + 0x1AC) = 10;
     else
         *(int *)(layout + 0x1AC) = 0;
@@ -217,7 +218,7 @@ static void func_0006E098(int *w)
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
         work = getSCRDataCtrlWork(th);
-        if (*(int *)(GetCharacterClass(th) + 0x750) != *(int *)(work + 0x4170)) {
+        if (GetCharacterClass(th)->controlMode != *(int *)(work + 0x4170)) {
             CharaCtrlSetOutsideScriptCtrlStatus(*(void **)(GameObject_NARGA_HEAD + 8),
                                                 *(int *)(ScriptCtrlDef_SCRNargaMouthClose + 4));
         } else {

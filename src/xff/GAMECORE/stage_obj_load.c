@@ -1,6 +1,7 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/stage_obj_load.h"
 
@@ -55,14 +56,14 @@ extern void nico_defaultAI();
 extern void st_motionsyncanimation();
 extern void st_playObjAnim();
 extern int GetSkeletonFocusNode(unsigned int *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern int GetScriptAnimationClass(void *);
 extern void *GetScriptAnimationObjChildObjWithName(void *, int);
 extern void *GetLayoutObjChildWithName(void *, int);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void SetGeometryPointerNodePosState(void *, void *, int, s128 *, s128 *);
 extern void *SCRGetFirstObj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirect(void *, float *, float *, void *);
 extern long nico_GetGeometryPointerAttr(void *);
 extern void sheetMgrLoadSegmentIndex(void *, int, int *);
@@ -441,20 +442,20 @@ int checkReadyPlayerCollision(void)
         return 0;
     for (i = 0; i < 2; i++) {
         for (j = 0; j < 2; j++) {
-            from.q = (*(Vec4 **)(GetLayoutClass(obj) + 0x134))->q;
+            from.q = ((Vec4 *)GetLayoutClass(obj)->worldPos)->q;
             from.f[0] += D_0017A2B8[i];
             from.f[2] += D_0017A2B8[j];
             to.q = from.q;
             from.f[1] += 1000.0f;
             to.f[1] -= 1000.0f;
             cc = GetCharacterClass(obj);
-            if (ClipCollisionDirect(buf, from.f, to.f, (void *)(*(int *)(cc + 0xE38) + *(short *)(GetCharacterClass(obj) + 0x370) * 4)) == 0
+            if (ClipCollisionDirect(buf, from.f, to.f, (void *)(*(int *)(cc + 0xE38) + *(short *)((char *)GetCharacterClass(obj) + 0x370) * 4)) == 0
                 || (nico_GetGeometryPointerAttr(buf) & 0x2000000) != 0)
                 return 0;
         }
     }
-    pos.q = (*(Vec4 **)(GetLayoutClass(obj) + 0x134))->q;
-    pos.f[1] = *(float *)(buf + 0x44) + *(float *)(*(char **)(GetCharacterClass(obj) + 0x358) + 0x14);
+    pos.q = ((Vec4 *)GetLayoutClass(obj)->worldPos)->q;
+    pos.f[1] = *(float *)(buf + 0x44) + *(float *)((char *)GetCharacterClass(obj)->skeleton + 0x14);
     return 1;
 }
 

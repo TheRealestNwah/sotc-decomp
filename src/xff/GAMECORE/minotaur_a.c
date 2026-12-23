@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
+#include "object_class.h"
 #include "gamecore/minotaur_a.h"
 
 #include "vu0.h"
@@ -35,7 +36,7 @@ extern void initScriptDataSystem(void *, int);
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
@@ -167,7 +168,7 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, *(void **)(GetLayoutClass(obj) + 0x134), &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006B070, 0) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006B070, 0) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);

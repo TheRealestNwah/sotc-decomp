@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "gamecore/initgcchartest.h"
 #include "gamecore/script_main.h"
 
@@ -16,8 +17,8 @@ extern int SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA;
 extern long iosGetTCountExtension(void);
 extern void *isysGetThisSubThread(void);
 extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
-extern void *GetLayoutClass(void *);
-extern ScrCharClass *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(int);
 
 /* Cameraman manager. */
 extern int getDrawScreenWidth(void);
@@ -132,12 +133,12 @@ static void func_0000AA90(void *group)
     int *g;
 
     for (g = isysGroupForFirst(group, 0); g != 0; g = isysGroupForNext(g, 0)) {
-        char *lc;
+        ObjLayout *lc;
 
         o = *g;
         lc = GetLayoutClass((void *)o);
-        if (lc != 0 && *(int *)(lc + 0x124) != 0) {
-            int parent = SCRGetGetGeometryPointerLegalParentObj(lc + 0xC0);
+        if (lc != 0 && lc->hasParent != 0) {
+            int parent = SCRGetGetGeometryPointerLegalParentObj(lc->parentPoint);
             int *n;
 
             if (parent == 0)
@@ -160,15 +161,15 @@ static void func_0000AA90(void *group)
                 for (n = g; n != 0; n = isysGetGroupSrhNext(n)) {
                     int c = *n;
                     ScrCharClass *k = GetCharacterClass(c);
-                    char *l;
+                    ObjLayout *l;
 
                     if (k != 0 && (unsigned short)(k->state - 3) < 2) {
                         found = c;
                         fn = n;
                     } else {
                         l = GetLayoutClass((void *)c);
-                        if (l != 0 && *(int *)(l + 0x124) != 0) {
-                            k = GetCharacterClass(GetGeometryPointerObject(l + 0xC0));
+                        if (l != 0 && l->hasParent != 0) {
+                            k = GetCharacterClass(GetGeometryPointerObject(l->parentPoint));
                             if (k != 0 && k->state == 4) {
                                 found = c;
                                 fn = n;
@@ -260,16 +261,16 @@ void *testGetCamPos(s128 *pos, void *matrix)
 
 void nico_kimurateststart(void)
 {
-    char *l;
+    ObjLayout *l;
     char *pd;
     l = GetLayoutClass(isysGetThisSubThread());
     scrRun();
     pd = padManagerData;
     for (;;) {
         if (*(int *)(pd + 0xF98) & 2) {
-            iosSetCurrentMatrix(*(void **)(l + 0x158));
+            iosSetCurrentMatrix(l->matrices);
             iosRotCurrentMatrixZ(0.0034888885f);
-            iosGetCurrentMatrix(*(void **)(l + 0x158));
+            iosGetCurrentMatrix(l->matrices);
         }
         scrRun();
     }
@@ -294,16 +295,16 @@ static void func_0000B130(void)
 void nico_clothdrive(void)
 {
     void *th = isysGetThisSubThread();
-    char *c = GetLayoutClass(th);
+    ObjLayout *c = GetLayoutClass(th);
     GcTaskGlobals *g = &gcGlobalVar;
 
     for (;;) {
-        if (*(int *)(c + 0x124) != 0) {
+        if (c->hasParent != 0) {
             UpdateLayoutClassPastSimpleGeometry(c);
             UpdateLayoutClassParentGeometry(c, 0, 0);
             UpdateLayoutClassSimpleGeometry(c, g->scale);
         }
-        GetLayoutClassWindGeometry(c, c + 0x30);
+        GetLayoutClassWindGeometry(c, c->vel);
         GetClothDynamics(th, 1, 0, g->dt, g->scale);
         scrRun();
     }

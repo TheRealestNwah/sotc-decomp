@@ -1,5 +1,7 @@
 /* Time attack: finding the boss statue the player faces, the best times, and starting and ending a run. */
 
+#include "object_class.h"
+
 typedef struct {
     unsigned int h;
     char unk4[0x10];
@@ -24,8 +26,8 @@ extern int gameflowStartMenuKaisou;
 extern int gstatKaisouMode;
 extern int gstatTimeAttackMode;
 
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void *GetGeometryPointerObject(char *);
 extern unsigned int bossStatGetFromIconGObj(int, int *, int *);
 extern void bossStatTimeAttackJumpSekiban(int);
@@ -50,16 +52,16 @@ void time_attack_search(void *actor)
     unsigned int boss = 0;
     int icon2 = 0;
     char *chara = GetCharacterClass(actor);
-    char *layout = GetLayoutClass(actor);
+    ObjLayout *layout = GetLayoutClass(actor);
     void *g1 = GetGeometryPointerObject(chara + 0xEF0);
-    void *g2 = GetGeometryPointerObject(layout + 0xC0);
+    void *g2 = GetGeometryPointerObject(layout->parentPoint);
     int *sh;
     float best;
 
     if (g1 != 0 && *(int *)(chara + 0xF3C) != 0)
-        icon1 = *(int *)(GetLayoutClass(g1) + 0x1A4);
-    if (g2 != 0 && *(int *)(layout + 0x124) != 0)
-        icon2 = *(int *)(GetLayoutClass(g2) + 0x1A4);
+        icon1 = *(int *)((char *)GetLayoutClass(g1) + 0x1A4);
+    if (g2 != 0 && layout->hasParent != 0)
+        icon2 = *(int *)((char *)GetLayoutClass(g2) + 0x1A4);
     if (icon1 != 0)
         boss = bossStatGetFromIconGObj(icon1, &B_001887B8, &B_001887BC);
     if (boss == 0)

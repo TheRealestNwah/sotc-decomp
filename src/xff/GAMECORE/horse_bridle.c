@@ -2,6 +2,7 @@
    the horse bridle and horse cloth updates, the Minotaur A/C and Guard A cloth updates, and the static
    getClothDynamics callbacks that keep their cloth points clear of the collision volumes. */
 
+#include "object_class.h"
 #include "vu0.h"
 
 typedef struct {
@@ -45,8 +46,8 @@ typedef union { char *p; float f; } PU;
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern void *GetCharacterClass(void *character);
-extern char *GetLayoutClass();
+extern ObjCharacter *GetCharacterClass(void *character);
+extern ObjLayout *GetLayoutClass();
 extern void gStatUnloadHorseChara(void);
 extern void GetGeometryPointerPosition(float *, void *);
 extern int GetGeometryPointerObject(void *);
@@ -309,7 +310,7 @@ static inline void inl_setHorseBridleTerminalParentPoint(void *obj, void *target
     p.v.x = pos->v.x + ofs;
     SetGeometryPointerNodePosState(&pointer[1], target, node, IdentityQuaternion, &p);
     first = &pointer[0];
-    list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    list = (ClothChainList *)GetLayoutClass(obj)->clothWork;
     count = list->count;
     chain = list->chains;
     for (i = 0; i < count; i++, chain++)
@@ -319,7 +320,7 @@ static inline void inl_setHorseBridleTerminalParentPoint(void *obj, void *target
 
 void nico_resetHorseBridleTerminalParentPoint(void *obj)
 {
-    ClothChainList *list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    ClothChainList *list = (ClothChainList *)GetLayoutClass(obj)->clothWork;
     int count = list->count;
     const unsigned char *base = &RO_0017D4F0[0][0];
     const unsigned char *tbl;
@@ -331,7 +332,7 @@ void nico_resetHorseBridleTerminalParentPoint(void *obj)
         SetClothSingleFixedChainLeafFixNodeOffset(chain, *tbl++);
         SetClothWorkDispFlag(list, i, RO_0017D500[i]);
     }
-    inl_setHorseBridleTerminalParentPoint(obj, *(void **)(GetLayoutClass(obj) + 0x194), 0, &RO_0017D510, 0.0f);
+    inl_setHorseBridleTerminalParentPoint(obj, GetLayoutClass(obj)->source, 0, &RO_0017D510, 0.0f);
 }
 
 /* Cloth callback for the horse strips past the first two: keeps each point out of a 0.5-radius cylinder around
@@ -641,7 +642,7 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
         float v110[4];
         int two;
     } L __attribute__((aligned(16)));
-    char *lay;
+    ObjLayout *lay;
     float f20;
     float nz;
     float z;
@@ -655,23 +656,23 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
     L.two = 2;
     z = 0.0f;
     nz = -z;
-    f20 = ((PU *)(lay + 0x90))->f;
+    f20 = ((PU *)(lay->scale))->f;
     m = (char *)L.m1;
-    iosTransMatrixF(L.m1, ((PU *)(lay + 0x158))->p, f20 * nz, f20 * -1.1f, f20 * 3.0f);
+    iosTransMatrixF(L.m1, ((PU *)((char *)lay + 0x158))->p, f20 * nz, f20 * -1.1f, f20 * 3.0f);
     iosMulRotMatrixYInt16(L.m1, L.m1, 0);
     iosMulRotMatrixXInt16(L.m1, L.m1, 0);
     vu0_invert(L.im1, (float *)m);
     L.v80[1] = f20 * -5.0f;
     L.v80[0] = f20 * 36.0f * f20 * 0.25f;
-    h = ((PU *)(lay + 0x90))->f;
+    h = ((PU *)(lay->scale))->f;
     m = (char *)L.m2;
-    iosTransMatrixF(L.m2, ((PU *)(lay + 0x158))->p + 0x280, h * nz, h * -1.67f, 2.0f * h);
+    iosTransMatrixF(L.m2, ((PU *)((char *)lay + 0x158))->p + 0x280, h * nz, h * -1.67f, 2.0f * h);
     iosMulRotMatrixYInt16(L.m2, L.m2, 0);
     iosMulRotMatrixXInt16(L.m2, L.m2, 0xE38);
     vu0_invert(L.im2, (float *)m);
     L.v110[1] = h * -5.0f;
     L.v110[0] = h * 49.0f * h * 0.25f;
-    cl = ((PU *)(lay + 0x178))->p;
+    cl = ((PU *)((char *)lay + 0x178))->p;
     n = *(short *)(cl + 4);
     p = *(char **)cl;
     if (n > 0) {
@@ -699,7 +700,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
         float v110[4];
         int two;
     } L __attribute__((aligned(16)));
-    char *lay;
+    ObjLayout *lay;
     float f20;
     float nz;
     float z;
@@ -713,23 +714,23 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
     L.two = 2;
     z = 0.0f;
     nz = -z;
-    f20 = ((PU *)(lay + 0x90))->f;
+    f20 = ((PU *)(lay->scale))->f;
     m = (char *)L.m1;
-    iosTransMatrixF(L.m1, ((PU *)(lay + 0x158))->p + 0x240, f20 * nz, f20 * z, 2.0f * f20);
+    iosTransMatrixF(L.m1, ((PU *)((char *)lay + 0x158))->p + 0x240, f20 * nz, f20 * z, 2.0f * f20);
     iosMulRotMatrixYInt16(L.m1, L.m1, 0);
     iosMulRotMatrixXInt16(L.m1, L.m1, 0);
     vu0_invert(L.im1, (float *)m);
     L.v80[1] = f20 * -6.0f;
     L.v80[0] = f20 * 20.25f * f20 * 0.25f;
-    h = ((PU *)(lay + 0x90))->f;
+    h = ((PU *)(lay->scale))->f;
     m = (char *)L.m2;
-    iosTransMatrixF(L.m2, ((PU *)(lay + 0x158))->p + 0x280, h * nz, h * -0.6f, h * 1.8f);
+    iosTransMatrixF(L.m2, ((PU *)((char *)lay + 0x158))->p + 0x280, h * nz, h * -0.6f, h * 1.8f);
     iosMulRotMatrixYInt16(L.m2, L.m2, 0);
     iosMulRotMatrixXInt16(L.m2, L.m2, 0xE38);
     vu0_invert(L.im2, (float *)m);
     L.v110[1] = h * -6.0f;
     L.v110[0] = h * 31.36f * h * 0.25f;
-    cl = ((PU *)(lay + 0x178))->p;
+    cl = ((PU *)((char *)lay + 0x178))->p;
     n = *(short *)(cl + 4);
     p = *(char **)cl;
     if (n > 0) {
@@ -873,7 +874,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
         float v110[4];
         int two;
     } L __attribute__((aligned(16)));
-    char *lay;
+    ObjLayout *lay;
     register char *g __asm__("$17");
     float f20;
     float f21;
@@ -885,12 +886,12 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
 
     lay = GetLayoutClass();
     L.two = -1;
-    if (*(int *)(lay + 0x124) != 0) {
-        int geo = GetGeometryPointerObject(lay + 0xC0);
+    if (lay->hasParent != 0) {
+        int geo = GetGeometryPointerObject(lay->parentPoint);
         if (geo != 0) {
             g = GetLayoutClass(geo);
             L.two = 2;
-            f20 = ((PU *)(g + 0x90))->f;
+            f20 = ((PU *)(((ObjLayout *)g)->scale))->f;
             m = (char *)L.m1;
             {
                 float y = f20 * 0.088f;
@@ -901,7 +902,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
             vu0_invert(L.im1, (float *)m);
             L.v80[1] = f20 * -0.29999998211860657f;
             L.v80[0] = f20 * 0.089999995f * f20 * 0.25f;
-            h = ((PU *)(g + 0x90))->f;
+            h = ((PU *)(((ObjLayout *)g)->scale))->f;
             m = (char *)L.m2;
             f21 = h * 0.25f;
             iosTransMatrixF(L.m2, ((PU *)(g + 0x158))->p + 0x280, f21, h * 0.12f, h * -0.17999999225139618f);
@@ -913,7 +914,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
         }
     }
     if (L.two >= 0) {
-        cl = ((PU *)(lay + 0x178))->p;
+        cl = ((PU *)((char *)lay + 0x178))->p;
         n = *(short *)(cl + 4);
         p = *(char **)cl;
         if (n > 0) {
@@ -928,7 +929,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
 
 void nico_setHorseBridleType(void *obj, int type)
 {
-    char *layout;
+    ObjLayout *layout;
     const unsigned char *t;
     char *cls;
     char *w;
@@ -938,7 +939,7 @@ void nico_setHorseBridleType(void *obj, int type)
     layout = GetLayoutClass(obj);
     i = type * 4;
     t = &RO_0017D4F0[0][0] + i;
-    cls = *(char **)(layout + 0x178);
+    cls = (char *)layout->clothWork;
     n = *(short *)(cls + 4);
     w = *(char **)cls;
     for (i = 0; i < n; i++) {
@@ -964,7 +965,7 @@ void nico_setHorseBridleTerminalParentPoint(void *obj, void *target, int node, V
     SetGeometryPointerNodePosState(&pointer[1], target, node, IdentityQuaternion, &p);
     first = &pointer[0];
     second = &pointer[1];
-    list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    list = (ClothChainList *)GetLayoutClass(obj)->clothWork;
     count = list->count;
     chain = list->chains;
     for (i = 0; i < count; i++, chain++)
@@ -985,7 +986,7 @@ void nico_setHorseBridleTerminalParentPointIndep(void *obj, void *target, int no
     SetGeometryPointerNodePosState(&pointer[1], target, node1, IdentityQuaternion, pos1);
     first = &pointer[0];
     second = &pointer[1];
-    list = *(ClothChainList **)(GetLayoutClass(obj) + 0x178);
+    list = (ClothChainList *)GetLayoutClass(obj)->clothWork;
     count = list->count;
     chain = list->chains;
     for (i = 0; i < count; i++, chain++)
@@ -1003,16 +1004,16 @@ void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
         float inv[16];
         float params[4];
     } w __attribute__((aligned(16)));
-    char *lay = GetLayoutClass();
+    ObjLayout *lay = GetLayoutClass();
     ClothList *list;
     char *cloth;
     int i;
     int n;
 
-    iosTransMatrixF(w.mat, (void *)(*(int *)(lay + 0x158) + 0x40), 0.0f, 0.23f, 0.0f);
+    iosTransMatrixF(w.mat, (void *)(*(int *)((char *)lay + 0x158) + 0x40), 0.0f, 0.23f, 0.0f);
     iosMulRotMatrixXInt16(w.mat, w.mat, -0x800);
     vu0_invert(w.inv, w.mat);
-    list = *(ClothList **)(lay + 0x178);
+    list = (ClothList *)lay->clothWork;
     cloth = (char *)list->unk0;
     n = list->count;
     for (i = 0; i < n; ) {

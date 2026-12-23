@@ -6,6 +6,7 @@
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_sight_on.h"
 
@@ -98,7 +99,7 @@ extern float GAMEUTIL_get_dist_ratio(float, float, float);
    (void *, float *, float), but only this order sets them up as the original does. */
 extern void GAMEUTIL_act_axis_rot_root_quaternion_abs(void *, float, float *);
 
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int CollisionObjectJudgeCallbackExceptOneObj();
 extern int CollisionPlaneJudgeCallbackArrow();
 extern int ClipCollisionDirectCallBack(ClipResult *, float *, float *, void *, int (*)(), int, int, int (*)(),
@@ -261,11 +262,11 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
             f20 = f22;
         }
         if (0.0f < f21) {
-            char *layout;
+            ObjLayout *layout;
 
-            L.p.q = *(s128 *)*(char **)(GetLayoutClass(*(void **)(w + 4)) + 0x134);
+            L.p.q = *(s128 *)(char *)GetLayoutClass(*(void **)(w + 4))->worldPos;
             layout = GetLayoutClass((void *)horse);
-            vu0_sub3(&L.d, &L.p, *(char **)(layout + 0x134));
+            vu0_sub3(&L.d, &L.p, (char *)layout->worldPos);
             if (*(int *)(w + 0x1A4) == 1) {
                 vu0_sub3(&L.q, &L.d, w + 0x1B0);
                 GAMEUTIL_get_divide_vector_value(&L.yaw, &L.pitch, 0, &L.q, p2, p3, p4);
@@ -338,7 +339,7 @@ static void func_0006F230(char *w, float a, float b, int mode)
     GAMEUTIL_get_yaw_pitch_by_direction(&yaw, &pitch, &dir);
     y = yaw;
     memset(&v, 0, 0x10);
-    dir.q = **(s128 **)(GetLayoutClass((void *)I(4)) + 0x134);
+    dir.q = *(s128 *)GetLayoutClass((void *)I(4))->worldPos;
     dir.v.y += F(0x29C);
     vu0_sub3(n, w + 0x1D0, &dir);
     GAMEUTIL_check_and_get_normalize_vector(n, 0, n);
@@ -1027,15 +1028,15 @@ static inline char *dldResolveRe(unsigned int *h)
 
 void nico_setOmakeItemFlag(void *obj)
 {
-    char *c = GetLayoutClass(obj);
-    char *g;
+    ObjLayout *c = GetLayoutClass(obj);
+    ObjLayout *g;
     unsigned int *s;
     int *it;
     int f;
 
     gameflowSetPauseEnable(0);
-    g = GetLayoutClass(SCRGetGetGeometryPointerLegalParentObj(c + 0xC0));
-    s = (unsigned int *)dldResolve((unsigned int *)(*(char **)(g + 0x1A4) + 0x10));
+    g = GetLayoutClass(SCRGetGetGeometryPointerLegalParentObj(c->parentPoint));
+    s = (unsigned int *)dldResolve((unsigned int *)((char *)g->releaseArg + 0x10));
     gStatGobjDispGflagSet(s);
     it = (int *)dldResolveRe(s);
     if (getGameHardMode())

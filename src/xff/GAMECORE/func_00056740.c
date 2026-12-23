@@ -1,9 +1,11 @@
+#include "object_class.h"
+
 extern void *isysGetThisSubThread(void);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern void updateUserPathWork(void *, void *);
 extern void updateHumanCtrlWork(void *, void *, void *);
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void updateGazeIKWork(void *, void *);
 extern void guardDamageMain(void *obj, int front, int back);
 extern void guardMainCommon(void *, int *, void *, void *, int, float, float);
@@ -25,7 +27,7 @@ static void func_00056740(char *w)
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateUserPathWork(t, w + 0x10);
         updateHumanCtrlWork(t, hc, w + 0x10);
-        updateGazeIKWork(GetCharacterClass(t), *(void **)(GetLayoutClass(obj) + 0x134));
+        updateGazeIKWork(GetCharacterClass(t), (void *)GetLayoutClass(obj)->worldPos);
         guardDamageMain(th, *(int *)(w + 0x3CB4), *(int *)(w + 0x3CB8));
         if (*(int *)(GameObject_SHAMAN_P + 8) != 0 && *(int *)(GameObject_DORMIN_P + 8) != 0)
             guardMainCommon(th, &state, pw, hc, ScriptCtrlDef_SCRGuardAttack, *(float *)(w + 0x3CB0), 1.5f);

@@ -1,11 +1,13 @@
-extern char *GetLayoutClass(void *);
+#include "object_class.h"
+
+extern ObjLayout *GetLayoutClass(void *);
 extern void SCRGetDir(float *, void *);
 extern float SCRGetAngle(float *, float *, float *);
 
 int IsTouchableObj(void *obj, void *target, float near, float far, float angle)
 {
-    char *ct = GetLayoutClass(target);
-    char *co = GetLayoutClass(obj);
+    ObjLayout *ct = GetLayoutClass(target);
+    ObjLayout *co = GetLayoutClass(obj);
     float d;
     float dir[4] __attribute__((aligned(16)));
 
@@ -17,11 +19,11 @@ int IsTouchableObj(void *obj, void *target, float near, float far, float angle)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d)
-                         : "r"(*(float **)(co + 0x134)), "r"(*(float **)(ct + 0x134))
+                         : "r"(co->worldPos), "r"(ct->worldPos)
                          : "$2");
     if (near * near < d && d < far * far) {
         SCRGetDir(dir, obj);
-        if (__builtin_fabsf(SCRGetAngle(*(float **)(co + 0x134), dir, *(float **)(ct + 0x134))) < angle)
+        if (__builtin_fabsf(SCRGetAngle(co->worldPos, dir, ct->worldPos)) < angle)
             return 1;
     }
     return 0;

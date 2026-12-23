@@ -1,5 +1,6 @@
 /* GAMECORE Source group is_LwsOrientObj .. AI_GetBaseWorkSize (no Original file name known): the path-following
  * AI, its ribbon trails and the death tentacle. Built with -fno-strict-aliasing. */
+#include "object_class.h"
 #include "common.h"
 #include "vu0.h"
 #include "gamecore/death_tentacle.h"
@@ -389,16 +390,16 @@ static void func_000450B8(char *o)
         Vec4 pos;
         Vec4 fwd;
         Vec4 dir;
-        char *lc;
+        ObjLayout *lc;
         Vec4 *fp;
         lc = GetLayoutClass(I(o, 8));
-        if (vu0_distSq(*(void **)(lc + 0x134), o + 0x180) < 9.0f) {
+        if (vu0_distSq(lc->worldPos, o + 0x180) < 9.0f) {
             fp = &fwd;
             lc = GetLayoutClass(I(o, 8));
             {
-                s128 *pp = *(s128 **)(lc + 0x134);
+                s128 *pp = (s128 *)lc->worldPos;
                 pos.q = *pp;
-                rotate_450B8(fp, &ZUnitVector, *(void **)(lc + 0x13C));
+                rotate_450B8(fp, &ZUnitVector, lc->worldQuat);
             }
             __asm__ __volatile__("" : "+r"(fp));
             dir.q = *(s128 *)(o + 0x190);
@@ -900,7 +901,7 @@ static void func_00045F40(char *o, char *w)
 
 static inline s128 *layoutPos(char *obj)
 {
-    return *(s128 **)(GetLayoutClass(*(int *)(obj + 8)) + 0x134);
+    return (s128 *)((ObjLayout *)GetLayoutClass(*(int *)(obj + 8)))->worldPos;
 }
 
 /* The $t1 pin sets up AI_GetAccelC3XYZ's sixth argument first, o is pinned to $s3, new_var breaks the w+0x40
@@ -944,7 +945,7 @@ static void func_000461E8(char *o_in, char *w)
     F(w, 0xA0) = d / sp;
     do {
         new_var = 0x40;
-        a.q = **(s128 **)(GetLayoutClass(*(int *)(o + 8)) + 0x134);
+        a.q = *(s128 *)((ObjLayout *)GetLayoutClass(*(int *)(o + 8)))->worldPos;
         b.q = *pd;
         b.f[1] = 0.0f;
         a.f[1] = 0.0f;
@@ -1034,7 +1035,7 @@ static void func_00046580(char *o, char *w)
     Vec4 vel;
     Vec4 side;
     Vec4 to;
-    char *lc;
+    ObjLayout *lc;
     Vec4 *pd = &dir;
     float dist = 2.0f;
     float d;
@@ -1042,12 +1043,12 @@ static void func_00046580(char *o, char *w)
     float lim;
 
     lc = GetLayoutClass(*(int *)(o + 8));
-    pos.q = **(s128 **)(lc + 0x134);
+    pos.q = *(s128 *)lc->worldPos;
     {
         Vec4 *z = &ZUnitVector;
 
         __asm__("" : "+r"(z));
-        rotateTo(pd, z, *(void **)(lc + 0x13C));
+        rotateTo(pd, z, lc->worldQuat);
     }
     vu0_unit3(&dir);
     vu0_sub3(&to, o + 0x180, &pos);
@@ -1100,7 +1101,7 @@ static void func_00046AD0(char *o, char *w)
     Vec4 dir;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    char *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
     Vec4F off = sLayoutOffset;
     float t;
     char *w40;
@@ -1108,11 +1109,11 @@ static void func_00046AD0(char *o, char *w)
     void *po = &off;
 
     __asm__ __volatile__("");
-    pos.q = **(s128 **)(lc + 0x134);
-    rotate_nm(po, *(void **)(lc + 0x13C));
+    pos.q = *(s128 *)lc->worldPos;
+    rotate_nm(po, lc->worldQuat);
     { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
-    rotate_45F40(pd, *(void **)(lc + 0x13C));
+    rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     vu0_scale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
@@ -1149,18 +1150,18 @@ static void func_00046F48(char *o, char *w)
     Vec4 pos;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    char *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
     Vec4F off = sLayoutOffset;
     float len;
     float a;
     void *po = &off;
 
     __asm__ __volatile__("");
-    pos.q = **(s128 **)(lc + 0x134);
-    rotate_nm(po, *(void **)(lc + 0x13C));
+    pos.q = *(s128 *)lc->worldPos;
+    rotate_nm(po, lc->worldQuat);
     { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
-    rotate_45F40(pd, *(void **)(lc + 0x13C));
+    rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     { register s128 a __asm__("$2") = pos.q;
@@ -1193,17 +1194,17 @@ static void func_00047278(char *o, char *w)
     Vec4 dir;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    char *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
     Vec4F off = sLayoutOffset;
     float len;
     void *po = &off;
 
     __asm__ __volatile__("");
-    pos.q = **(s128 **)(lc + 0x134);
-    rotate_nm(po, *(void **)(lc + 0x13C));
+    pos.q = *(s128 *)lc->worldPos;
+    rotate_nm(po, lc->worldQuat);
     { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
-    rotate_45F40(pd, *(void **)(lc + 0x13C));
+    rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     { register s128 a __asm__("$2") = pos.q;
@@ -2356,9 +2357,9 @@ static int func_0004A150(Ribbon *o)
     float *pts;
 
     if (gcGlobalVar.dt != 0.0f) {
-        char *lay = GetLayoutClass(o->owner);
+        ObjLayout *lay = GetLayoutClass(o->owner);
 
-        lp = *(float **)(lay + 0x134);
+        lp = lay->worldPos;
         k = gcGlobalVar.dt * o->f350;
         vu0_sub4(&o->dir, lp, &o->pos);
         if (0.0f < k) {
@@ -2411,7 +2412,7 @@ static int func_0004A150(Ribbon *o)
         o->f48 = o->f48 + gcGlobalVar.dt * sp;
         o->f40 = o->f40 + gcGlobalVar.dt * sp;
     }
-    o->pos = *(s128 *)*(float **)(GetLayoutClass(o->owner) + 0x134);
+    o->pos = *(s128 *)((ObjLayout *)GetLayoutClass(o->owner))->worldPos;
     {
         float d = gcGlobalVar.dt * o->f350;
         char *b = (char *)o + 0x100;

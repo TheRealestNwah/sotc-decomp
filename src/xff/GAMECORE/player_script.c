@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
@@ -47,10 +48,10 @@ static inline int checkThroughObject(void *a, char *o)
     char buf[0x50];
     if (o != 0) {
         void *t = *(void **)(o + 8);
-        char *lc;
+        ObjLayout *lc;
         if (t == 0) return 0;
         lc = GetLayoutClass(a);
-        if (ClipCollisionDirectCallBackOneObj(buf, *(void **)(lc + 0x138), *(void **)(lc + 0x134), t, 0, 0, 0, 0) != 0)
+        if (ClipCollisionDirectCallBackOneObj(buf, lc->lastWorldPos, lc->worldPos, t, 0, 0, 0, 0) != 0)
             return 1;
     }
     return 0;
@@ -83,7 +84,7 @@ static inline int isTrue(long v)
 
 static inline void *getHorse(void *a)
 {
-    void *h = *(void **)(GetCharacterClass(a) + 0x950);
+    void *h = ((ObjCharacter *)GetCharacterClass(a))->controlTarget;
     if (h != a && *(short *)(GetCharacterClass(h) + 0x370) == 3)
         return h;
     return 0;
@@ -91,7 +92,7 @@ static inline void *getHorse(void *a)
 
 static inline void *get_horse(void *obj)
 {
-    void *horse = *(void **)(GetCharacterClass(obj) + 0x950);
+    void *horse = ((ObjCharacter *)GetCharacterClass(obj))->controlTarget;
     if (horse != obj && *(short *)(GetCharacterClass(horse) + 0x370) == 3)
         return horse;
     return 0;
@@ -194,7 +195,7 @@ int nico_playerIsSwimmingNow(void *o)
 {
     int m;
     if (GAMEUTIL_is_player_obj(o) == 1) {
-        m = *(int *)(GetCharacterClass(o) + 0x750);
+        m = ((ObjCharacter *)GetCharacterClass(o))->controlMode;
         if (m == ControlMode_PLAYER_SWIM || m == ControlMode_PLAYER_SWIM_MOVE || m == ControlMode_PLAYER_SWIM_DASH)
             return 1;
     }
@@ -283,7 +284,7 @@ void nico_ResetPlayerHorseRidingControl(void *arg0)
     void *temp_s0;
     void *temp_s2;
 
-    temp_s0 = (*(void **)((char *)(GetCharacterClass(arg0)) + 0x960));
+    temp_s0 = (((ObjCharacter *)GetCharacterClass(arg0))->controlSource);
     temp_s2 = GetCharacterClass(temp_s0);
     ChangeCharacterObjControlTarget((int) temp_s0, (int) temp_s0);
     ChangeCharacterObjControlledTarget((int) arg0, (int) arg0, (int) InitialGeometryPointer, 0);
@@ -321,7 +322,7 @@ unsigned char IsHorseAutoControlled(void *actor)
 /* Whether the player is hanging from the horse. */
 int player_IsHorseHang(void *o)
 {
-    int m = *(int *)(GetCharacterClass(o) + 0x750);
+    int m = ((ObjCharacter *)GetCharacterClass(o))->controlMode;
     if (m == ControlMode_PLAYER_RIDING_HANG || m == ControlMode_PLAYER_RIDING_HANG_DOWN_R ||
         m == ControlMode_PLAYER_RIDING_HANG_DOWN_L || m == ControlMode_PLAYER_DUMMY)
         return 1;
@@ -350,7 +351,7 @@ void getPlayerPosAfterXSeconds(void *obj, float *out, float t)
                          "vadd.xyz vf6, vf4, vf5\n"
                          "vmove.w vf6, vf0\n"
                          "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(out), "r"(*(float **)(GetLayoutClass(obj) + 0x134)) : "memory");
+                         : : "r"(out), "r"(out), "r"(((ObjLayout *)GetLayoutClass(obj))->worldPos) : "memory");
 }
 
 /* Records the arrow's position. */
@@ -544,10 +545,10 @@ int nico_CheckThroughObject(void *a, char *o)
     char buf[0x50];
     if (o != 0) {
         void *t = *(void **)(o + 8);
-        char *lc;
+        ObjLayout *lc;
         if (t == 0) return 0;
         lc = GetLayoutClass(a);
-        if (ClipCollisionDirectCallBackOneObj(buf, *(void **)(lc + 0x138), *(void **)(lc + 0x134), t, 0, 0, 0, 0) != 0)
+        if (ClipCollisionDirectCallBackOneObj(buf, lc->lastWorldPos, lc->worldPos, t, 0, 0, 0, 0) != 0)
             return 1;
     }
     return 0;
@@ -626,13 +627,13 @@ unsigned char isWeaponTargetMarker(void *actor)
 int isWeaponTargetReady(void *object)
 {
     void *target = SCRGetFirstObj(gcGlobalVar + 0x2B8);
-    char *targetLayout;
-    char *layout;
+    ObjLayout *targetLayout;
+    ObjLayout *layout;
     float distance;
     if (target == 0) goto fail;
     targetLayout = GetLayoutClass(target);
     layout = GetLayoutClass(object);
-    distance = vu0_dist3(*(float **)(targetLayout + 0x134), *(float **)(layout + 0x134));
+    distance = vu0_dist3(targetLayout->worldPos, layout->worldPos);
     if (distance < GetWeaponRange()) goto success;
     if (!(*(unsigned long *)(GetCharacterClass(object) + 0x690) & 1UL)) goto fail;
 success:
@@ -734,7 +735,7 @@ void SCRPlayerRotateStop(void *actor)
 {
     void *temp_v1;
 
-    temp_v1 = (*(void **)((char *)(GetLayoutClass(actor)) + 0x19C));
+    temp_v1 = ((void *)((ObjLayout *)GetLayoutClass(actor))->dynamics);
     (*(float *)((char *)(temp_v1) + 0x50)) = (float) ((*(float *)((char *)(temp_v1) + 0x50)) * 0.5f);
 }
 
@@ -990,7 +991,7 @@ void nico_ResetPlayerHorseRidingControlAndContinueMotionCurrentSpeed(void *arg0)
     void *temp_s0;
     void *temp_s2;
 
-    temp_s0 = (*(void **)((char *)(GetCharacterClass(arg0)) + 0x960));
+    temp_s0 = (((ObjCharacter *)GetCharacterClass(arg0))->controlSource);
     temp_s2 = GetCharacterClass(temp_s0);
     ChangeCharacterObjControlTarget((int) temp_s0, (int) temp_s0);
     ChangeCharacterObjControlledTarget((int) arg0, (int) arg0, (int) InitialGeometryPointer, 0);
@@ -1194,10 +1195,10 @@ void nico_setPlayerHorseBridleDoubleLong(void *a)
 /* Mounts the horse that is the player's parent object. */
 void nico_ChangePlayerHorseRidingControlWithParentObj(unsigned char *actor)
 {
-    char *layout = GetLayoutClass(actor);
+    ObjLayout *layout = GetLayoutClass(actor);
 
-    if (*(int *)(layout + 0x124) != 0) {
-        char *geometry = layout + 0xC0;
+    if (layout->hasParent != 0) {
+        char *geometry = (char *)layout + 0xC0;
         char *work = (char *)GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);

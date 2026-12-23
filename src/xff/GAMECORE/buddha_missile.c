@@ -1,5 +1,6 @@
 /* The GAMECORE Buddha missile Source group (nico_buddhaStart .. SCRFuncBuddhaMissileMain2): start-up and missiles. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/buddha_missile.h"
 
@@ -34,7 +35,7 @@ extern float RO_0017D12C;
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 void nico_buddhaStart(void)
 {
@@ -129,12 +130,12 @@ void SCRFuncBuddhaMissileMain(void *actor, int a1, int a2, int a3, int a4, int a
 {
     char *ai = GetSCRCharaAIWorkPtr(actor);
     char *data = getSCRDataCtrlWork(actor);
-    char *layout = GetLayoutClass(actor);
+    ObjLayout *layout = GetLayoutClass(actor);
     float d;
     float *tbl;
     char *e;
 
-    d = vu0_distXZ(*(float **)(layout + 0x134), *(float **)(*(char **)(data + 0x407C) + 0x134));
+    d = vu0_distXZ(layout->worldPos, *(float **)(*(char **)(data + 0x407C) + 0x134));
     tbl = *(float **)(ai + 0x41B0);
     if (tbl[0] <= d && d <= tbl[1]) {
         if (tbl[2] + (tbl[3] - tbl[2]) * ((d - tbl[0]) / (tbl[1] - tbl[0])) <= *(float *)(ai + 0x41B4)) {
