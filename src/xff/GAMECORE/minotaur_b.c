@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "script_ctrl_def.h"
 #include "game_object.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -36,7 +37,7 @@ extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern GameObject *GameObject_CANOSSA_ENV;
-extern char *ScriptCtrlDef_SCRCanossaWallBreak;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRCanossaWallBreak;
 extern char *SkelFocusDef_MINO_B_Opt_HandR_Front;
 extern char *SkelFocusDef_MINO_B_Opt_HandR_Back;
 extern char *SkelFocusDef_MINO_B_Opt_HandR_Right;
@@ -192,7 +193,7 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
                         bone = (unsigned int *)CheckPositionInsideOfJudgeVolumeObject(
                             buf, GameObject_CANOSSA_ENV->obj, vh, pos);
                     if (bone) {
-                        CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), *(int *)(ScriptCtrlDef_SCRCanossaWallBreak + 4));
+                        CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), ScriptCtrlDef_SCRCanossaWallBreak->status);
                         work->breakingWalls++;
                         break;
                     }

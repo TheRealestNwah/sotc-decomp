@@ -48,15 +48,15 @@ void time_attack_search(void *actor)
     int icon2 = 0;
     char *chara = GetCharacterClass(actor);
     ObjLayout *layout = GetLayoutClass(actor);
-    void *g1 = GetGeometryPointerObject(chara + 0xEF0);
+    void *g1 = GetGeometryPointerObject(((ClimbInfo *)((ObjCharacter *)chara)->edgeInfo)->wallPoint);
     void *g2 = GetGeometryPointerObject(layout->parentPoint);
     int *sh;
     float best;
 
-    if (g1 != 0 && *(int *)(chara + 0xF3C) != 0)
-        icon1 = *(int *)((char *)GetLayoutClass(g1) + 0x1A4);
+    if (g1 != 0 && ((ClimbInfo *)((ObjCharacter *)chara)->edgeInfo)->wall != 0)
+        icon1 = (int)((ObjLayout *)GetLayoutClass(g1))->releaseArg;
     if (g2 != 0 && layout->hasParent != 0)
-        icon2 = *(int *)((char *)GetLayoutClass(g2) + 0x1A4);
+        icon2 = (int)((ObjLayout *)GetLayoutClass(g2))->releaseArg;
     if (icon1 != 0)
         boss = bossStatGetFromIconGObj(icon1, &B_001887B8, &B_001887BC);
     if (boss == 0)

@@ -1,9 +1,9 @@
 #ifndef GAMECORE_DEMO_END_H
 #define GAMECORE_DEMO_END_H
 
-typedef struct { int frame; int vol; int seq; } SeqEnt;
+#include "script_ctrl_def.h"
 
-typedef struct { int i0; int status; } CtrlDef;
+typedef struct { int frame; int vol; int seq; } SeqEnt;
 
 typedef struct { int i0; int i4; int trig; } Pad;
 

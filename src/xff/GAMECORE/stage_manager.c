@@ -96,7 +96,7 @@ static inline int stageIndex(StageData *e)
     t = SH_StageDataDEFAULT != (char *)DldSysUndefSymbol ? SH_StageDataDEFAULT : 0;
     b = 0;
     if (t != 0)
-        b = *(StageData **)(t + 0x10);
+        b = (StageData *)((DldModule *)t)->data;
     return e - b;
 none:
     return -1;
@@ -362,8 +362,8 @@ static void func_00026AB8(int id)
     sheet = SH_StageDataDEFAULT != (char *)DldSysUndefSymbol ? SH_StageDataDEFAULT : 0;
     index = (id << 27) >> 27;
     root = rootPtn;
-    data = sheet != 0 ? *(char **)(sheet + 0x10) + stage * 20 : 0;
-    if (++*(unsigned short *)(data + 0x10) == 1) {
+    data = sheet != 0 ? (char *)((DldModule *)sheet)->data + stage * 20 : 0;
+    if (++((StageData *)data)->cnt == 1) {
         sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, stage, &status);
         sheetMgrNopSegmentIndex(0);
         while ((unsigned int)(status - 0xDEAF) >= 2)
@@ -388,8 +388,8 @@ static void func_00026CA8(int id)
     *(int *)(part + 4) &= ~4;
     t = SH_StageDataDEFAULT != (char *)DldSysUndefSymbol ? SH_StageDataDEFAULT : 0;
     idx = (id >> 15) & 0x3FFF;
-    e = t != 0 ? *(char **)(t + 0x10) + idx * 20 : 0;
-    if (--*(unsigned short *)(e + 0x10) == 0) {
+    e = t != 0 ? (char *)((DldModule *)t)->data + idx * 20 : 0;
+    if (--((StageData *)e)->cnt == 0) {
         sheetMgrUnloadSegmentIndex(SH_StageDataDEFAULT, idx, &status);
         while ((unsigned int)(status - 0xDEAF) >= 2)
             scrRun();
@@ -1193,7 +1193,7 @@ static void func_0002BAB8(int idx, int arg)
     D_0017A86C = 0;
     if (idx >= 0) {
         stages = SH_StageDataDEFAULT != (char *)DldSysUndefSymbol ? SH_StageDataDEFAULT : 0;
-        entry = stages != 0 ? *(char **)(stages + 0x10) + idx * 20 : 0;
+        entry = stages != 0 ? (char *)((DldModule *)stages)->data + idx * 20 : 0;
         h = (unsigned int *)(entry + 8);
         off = *h & 0x3FFFF;
         sym = off != 0 ? *(int **)((char *)h - off) : 0;
@@ -1511,7 +1511,7 @@ void stagemanager_getCenterFromAreaId(float *out, int id)
 
 int stagemanager_getNbWorldLayoutDatas(void) {
     if ((D_0017A868 != 0) && (D_0017A86C != 0)) {
-        return (*(int *)((char *)(D_0017A868) + 0x34)) * (*(int *)((char *)(D_0017A868) + 0x38));
+        return D_0017A868->columns * D_0017A868->rows;
     }
     return 0;
 }
@@ -1536,7 +1536,7 @@ long stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *h)
 int stagemanager_checkstageAlreadyLoadedByStageData(StageData *s)
 {
     char *d = (char *)DldSysUndefSymbol == SH_StageDataDEFAULT ? 0 : SH_StageDataDEFAULT;
-    StageData *base = d != 0 ? *(StageData **)(d + 0x10) : 0;
+    StageData *base = d != 0 ? (StageData *)((DldModule *)d)->data : 0;
     int r = sheetMgrChkStageIndexResolve(s - base);
     s = 0;
     return r;
@@ -1615,8 +1615,8 @@ void deleteWorldLayout(void)
 
 void initGameObject(char *g)
 {
-    int n = *(int *)(g + 0xC);
-    GObjEnt *e = *(GObjEnt **)(g + 0x10);
+    int n = ((DldModule *)g)->count;
+    GObjEnt *e = (GObjEnt *)((DldModule *)g)->data;
     int i;
 
     for (i = 0; i < n; i++, e++) {
@@ -1630,8 +1630,8 @@ void initGameObject(char *g)
 
 void deleteGameObject(char *g)
 {
-    int n = *(int *)(g + 0xC);
-    GObjEnt *e = *(GObjEnt **)(g + 0x10);
+    int n = ((DldModule *)g)->count;
+    GObjEnt *e = (GObjEnt *)((DldModule *)g)->data;
     int i;
 
     for (i = 0; i < n; i++, e++) {

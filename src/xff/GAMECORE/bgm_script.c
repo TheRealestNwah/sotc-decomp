@@ -595,7 +595,7 @@ static inline void addPackage(Pkg **tbl, int n, Pkg *p)
 
 void initAdpcmPackage(char *a)
 {
-    Pkg *p = *(Pkg **)(a + 0x10);
+    Pkg *p = (Pkg *)((DldModule *)a)->data;
 
     switch (p->type) {
     case 0:
@@ -628,7 +628,7 @@ static inline void removePackage(Pkg **tbl, int n, Pkg *p)
 
 void deleteAdpcmPackage(char *a)
 {
-    Pkg *p = *(Pkg **)(a + 0x10);
+    Pkg *p = (Pkg *)((DldModule *)a)->data;
 
     switch (p->type) {
     case 0:

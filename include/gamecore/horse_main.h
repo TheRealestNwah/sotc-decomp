@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "script_ctrl_def.h"
 #include "dld.h"
 #include "motion_class.h"
 #include "script_class.h"
@@ -38,11 +39,6 @@ typedef union {
     int i;
     float f;
 } LI;
-
-typedef struct ScriptCtrlDef {
-    int pad0;
-    int status; /* bit number in the control word */
-} ScriptCtrlDef;
 
 typedef struct {
     char pad0[8];

@@ -37,8 +37,8 @@ extern ObjLayout *GetLayoutClass(void *);
 
 void initSlowObject(char *list)
 {
-    int n = *(int *)(list + 0xC);
-    char *e = *(char **)(list + 0x10);
+    int n = ((DldModule *)list)->count;
+    char *e = (char *)((DldModule *)list)->data;
     int i;
 
     for (i = 0; i < n; i++, e += 0xC) {
@@ -72,8 +72,8 @@ typedef struct {
 
 void deleteSlowObject(char *w)
 {
-    int n = *(int *)(w + 0xC);
-    SlowEntry *e = *(SlowEntry **)(w + 0x10);
+    int n = ((DldModule *)w)->count;
+    SlowEntry *e = (SlowEntry *)((DldModule *)w)->data;
     int i;
 
     for (i = 0; i < n; i++, e++) {

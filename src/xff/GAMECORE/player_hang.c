@@ -1,3 +1,4 @@
+#include "script_ctrl_def.h"
 #include "motion_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -11,28 +12,28 @@ typedef struct { int w[16]; Vec4 hit; } __attribute__((aligned(8))) Geo;
 typedef struct { Vec4 a; Vec4 b; } Seg;
 
 extern HangDef B_0018B748[];
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerBDirectSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerBackDirectionHang;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerDownDirectionHang;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerEdgeGripSub;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerFDirectSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerFrontDirectionHang;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerHandGripSub;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLDirectSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLFootGrip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLFootSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLHandGrip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLHandSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLHandSlipEdge;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerLeftDirectionHang;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRDirectSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRFootGrip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRFootSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandGrip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandSlip;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandSlipEdge;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerRightDirectionHang;
-extern HangScriptDef *ScriptCtrlDef_SCRPlayerUpDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerBDirectSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerBackDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerDownDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerEdgeGripSub;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerFDirectSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerFrontDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerHandGripSub;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLDirectSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLFootGrip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLFootSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLHandGrip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLHandSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLHandSlipEdge;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerLeftDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRDirectSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRFootGrip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRFootSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRHandGrip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRHandSlip;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRHandSlipEdge;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerRightDirectionHang;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerUpDirectionHang;
 extern MotionState *GetAnimationClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
@@ -123,8 +124,8 @@ static inline int canHang(Geo *g, Vec4 *pos, char *work)
     int ok;
 
     copy.q = g->hit.q;
-    if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, g, 1, &copy,
-                                            pos, work + 0xE20, 0.5f, 0.0f))
+    if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, g, 1, &copy,
+                                            pos, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
         ok = 1;
     else
         ok = isClimbForFall(g);
@@ -180,7 +181,7 @@ static inline float search(Vec4 *pos, float off, Vec4 *lim, int count, void *grp
 
 static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res)
 {
-    HangScriptDef *def;
+    ScriptCtrlDef *def;
     float ry = res->f[1];
 
     o->q = pos->q;
@@ -197,7 +198,7 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
     else if (res->f[0] > 0.70699996f)
         def = ScriptCtrlDef_SCRPlayerRightDirectionHang;
     {
-        int status = def->id;
+        int status = def->status;
 
         /* Keep the orientation pointer live through the status load. */
         __asm__("" : : "r"(res));
@@ -275,7 +276,7 @@ static inline int dldCount(unsigned int *h, unsigned int v)
     return (t != 0 && t != (int *)DldSysUndefSymbol) ? t[3] : 0;
 }
 
-HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *work,
+ScriptCtrlDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *work,
                                         Vec4 *src, Vec4 *tbl, void *extra, float off)
 {
     char buf[0xA0];
@@ -297,8 +298,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -312,8 +313,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -327,8 +328,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -342,8 +343,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -357,8 +358,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -372,8 +373,8 @@ HangScriptDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
         int ok;
         GetGeometryPointerPosition(pos, geo);
         copy.q = pos->q;
-        if (charrootdyn_detectCharClimbableWall(100.0f, *(float *)(work + 0xE34), buf, geo, 1, &copy,
-                                                vec, work + 0xE20, 0.5f, 0.0f))
+        if (charrootdyn_detectCharClimbableWall(100.0f, ((ObjCharacter *)work)->finderRadius, buf, geo, 1, &copy,
+                                                vec, ((ObjCharacter *)work)->finder, 0.5f, 0.0f))
             ok = 1;
         else
             ok = isClimb(geo);
@@ -397,7 +398,8 @@ static int func_00090408(void *geo, char *obj, int check)
     GetGeometryPointerPosition(pos, geo);
     if (check != 0 &&
         charrootdyn_detectCharClimbableWall(1.3f, 0.55f, &probe, geo, 1, pos,
-                                           *(void **)(obj + 0x134), obj + 0xE20, 0.5f, 0.0f) != 0) {
+                                           ((ObjCharacter *)obj)->worldPos,
+                                           ((ObjCharacter *)obj)->finder, 0.5f, 0.0f) != 0) {
         if (probe.h < 0.55f && IsGeoColStatus(hit, 0x7C000000L, 0x18000000L) == 0 &&
             IsGeoColStatus(hit, 0xFE00L << 38, 0x9E00L << 38) == 0) {
             CopyGeometryPointer(geo, hit);
@@ -481,7 +483,7 @@ static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *
     if (flag)
         GetGeometryPointerPosition(&limPos, limObj + 4);
     grp = &gcGlobalVar.collisionGroups[OBJ_PLAYER];
-    pos = *(Vec4 **)(work + 0x134);
+    pos = (Vec4 *)((ObjCharacter *)work)->worldPos;
     p = list;
     e = isysGroupForFirst(grp, 0);
     n = 0;
@@ -587,12 +589,12 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
         return;
     switch (func_00090408(geo, ch, 1)) {
     case 4:
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->id);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->status);
         w->grip |= 1;
         CopyGeometryPointer(w->edge, geo);
         break;
     case 2:
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->id);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->status);
         w->grip |= 2;
         CopyGeometryPointer(w->hand, geo);
         break;
@@ -684,26 +686,26 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
     HangDef *p;
 
     work->grip = 0;
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerUpDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerDownDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRightDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLeftDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerFrontDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBackDirectionHang->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRHandSlipEdge->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLHandSlipEdge->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRDirectSlip->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLDirectSlip->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerFDirectSlip->id);
-    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBDirectSlip->id);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerUpDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerDownDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRightDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLeftDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerFrontDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBackDirectionHang->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRHandSlipEdge->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLHandSlipEdge->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRDirectSlip->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLDirectSlip->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerFDirectSlip->status);
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBDirectSlip->status);
     cc = GetCharacterClass(obj);
     if (((ObjCharacter *)cc)->rootDyn == MotRootDyn_EDGEXZ) {
         if (cc[0xA94] == 0)
-            CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRHandSlipEdge->id);
+            CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerRHandSlipEdge->status);
         if (cc[0xA95] == 0)
-            CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLHandSlipEdge->id);
+            CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLHandSlipEdge->status);
     }
     anim = GetAnimationClass(obj)->motion;
     done = 0;
@@ -737,9 +739,9 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
         work->grip = r2;
     }
     if (work->grip & 1)
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->id);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->status);
     if (work->grip & 2)
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->id);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->status);
     if (work->grip == 0 && noFall == 0) {
         int fall;
         int mode;
@@ -771,13 +773,13 @@ void player_initHangPointWork(GripWork *w)
 {
     HangDef defs[4] = {
         { SkelFocusDef_PLAYER_HAND_L_START[2], SkelFocusDef_PLAYER_HAND_L_END[2],
-          ScriptCtrlDef_SCRPlayerLHandSlip->id, ScriptCtrlDef_SCRPlayerLHandGrip->id, 1, 1 },
+          ScriptCtrlDef_SCRPlayerLHandSlip->status, ScriptCtrlDef_SCRPlayerLHandGrip->status, 1, 1 },
         { SkelFocusDef_PLAYER_HAND_R_START[2], SkelFocusDef_PLAYER_HAND_R_END[2],
-          ScriptCtrlDef_SCRPlayerRHandSlip->id, ScriptCtrlDef_SCRPlayerRHandGrip->id, 1, 1 },
+          ScriptCtrlDef_SCRPlayerRHandSlip->status, ScriptCtrlDef_SCRPlayerRHandGrip->status, 1, 1 },
         { SkelFocusDef_PLAYER_FOOT_L_START[2], SkelFocusDef_PLAYER_FOOT_L_END[2],
-          ScriptCtrlDef_SCRPlayerLFootSlip->id, ScriptCtrlDef_SCRPlayerLFootGrip->id, 0, 0 },
+          ScriptCtrlDef_SCRPlayerLFootSlip->status, ScriptCtrlDef_SCRPlayerLFootGrip->status, 0, 0 },
         { SkelFocusDef_PLAYER_FOOT_R_START[2], SkelFocusDef_PLAYER_FOOT_R_END[2],
-          ScriptCtrlDef_SCRPlayerRFootSlip->id, ScriptCtrlDef_SCRPlayerRFootGrip->id, 0, 0 },
+          ScriptCtrlDef_SCRPlayerRFootSlip->status, ScriptCtrlDef_SCRPlayerRFootGrip->status, 0, 0 },
     };
     int i;
 

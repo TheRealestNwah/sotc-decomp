@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "script_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
@@ -226,11 +227,11 @@ static inline void updateCollision(void *self, PlayerWork *w, char *hist)
 static inline void updateFlyWeaponLock(void *th, PlayerWork *w)
 {
     if (w->lockFlyWeapon == 1) {
-        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerLockBeginFlyWeapon[1]);
+        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerLockBeginFlyWeapon->status);
         if (GAMEUTIL_is_push_or_down_1p_button(0, *(int *)(GetPlayerControlButtonContext() + 0xC)) == 0)
             w->lockFlyWeapon = 0;
     } else {
-        CharaCtrlResetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerLockBeginFlyWeapon[1]);
+        CharaCtrlResetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerLockBeginFlyWeapon->status);
     }
 }
 
@@ -258,7 +259,7 @@ static inline void updatePickUp(PlayerWork *w)
 
             if (dist < range * range) {
                 w->pickUp = obj;
-                CharaCtrlSetScriptCtrlStatus(self, ScriptCtrlDef_SCRPlayerPickUp[1]);
+                CharaCtrlSetScriptCtrlStatus(self, ScriptCtrlDef_SCRPlayerPickUp->status);
             }
         }
     }
@@ -288,7 +289,7 @@ static inline void updateSwordExtract(PlayerWork *w)
 
 static inline int isButtonPushed(char *g, PadManager *pad)
 {
-    int bit = 1 << *(int *)(g + 0x31C);
+    int bit = 1 << ((GcGlobalVar *)g)->button[2];
 
     return pad->push & bit;
 }
@@ -309,7 +310,7 @@ static inline void updateAvoid(PlayerWork *w)
         w->avoidTime = 0.0f;
     }
     if (!(__gameMode & 1) && w->avoidTime > 0.0f && isButtonPushed(((char *)&gcGlobalVar), &(*(PadManager *)&padManagerData)))
-        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerAvoid[1]);
+        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerAvoid->status);
 }
 
 static inline void updateJump(PlayerWork *w)
@@ -319,11 +320,11 @@ static inline void updateJump(PlayerWork *w)
 
     if (updatePowerWork(th, prm->heapPower, prm->heapPower2, prm->jumpPower)) {
         if (getAttackPowerRatio() < 0.33f)
-            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpLow[1]);
+            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpLow->status);
         else if (getAttackPowerRatio() < 0.66f)
-            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpMiddle[1]);
+            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpMiddle->status);
         else
-            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpHigh[1]);
+            CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpHigh->status);
     }
 }
 
@@ -335,13 +336,13 @@ static inline void updateBoss(void)
     if (obj != 0 && bossStatBootChk() > 0) {
         BossStatus *boss = bossStatGetActiveBoss();
 
-        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossExist[1]);
+        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossExist->status);
         if (boss != 0) {
             ObjLayout *me = GetLayoutClass(th);
             ObjLayout *it = GetLayoutClass(obj);
 
             if (vu0_distXZ(me->worldPos, it->worldPos) <= boss->nearDist)
-                CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossNear[1]);
+                CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossNear->status);
         }
     }
 }
@@ -351,7 +352,7 @@ static inline void updateParachute(void)
     void *th = isysGetThisSubThread();
 
     if (_omakeSelectFlagChk(0x18))
-        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerParachute[1]);
+        CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerParachute->status);
 }
 
 static inline void updateWhistle(void *th)
@@ -366,7 +367,7 @@ static inline void updateWhistle(void *th)
     } else {
         if (mode == 0)
             set_object_interest_mode_target_game_camera(cam, 1);
-        CharaCtrlSetOutsideScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerWhistle[1]);
+        CharaCtrlSetOutsideScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerWhistle->status);
     }
 }
 
@@ -659,13 +660,14 @@ void physicalOp(void)
     GetScriptLayoutClass(me)->partition = part;
     SetScriptLayoutObjLetterProcMode(me, 1);
     script = GetScriptLayoutClass(me);
-    P(script, 0x2D8) = _SCRMallocAlign(part, 0, 0x10);
+    ((ScriptLayout *)script)->work = _SCRMallocAlign(part, 0, 0x10);
     scrRunM(1);
     player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     SCRPlayerGetWeapon(5);
     SCRPlayerGetWeapon(4);
     SCRPlayerGetWeapon(1);
-    ball = _SCRSetupLWS(ScriptAnimationObjDef_BALL_STOP, 0, P(GetLayoutClass(me), 0x134), P(GetLayoutClass(me), 0x13C),
+    ball = _SCRSetupLWS(ScriptAnimationObjDef_BALL_STOP, 0, (char *)((ObjLayout *)GetLayoutClass(me))->worldPos,
+                        (char *)((ObjLayout *)GetLayoutClass(me))->worldQuat,
                         me);
     layout = GetLayoutClass(ball);
     pos.q = *(s128 *)layout->worldPos;
@@ -878,7 +880,7 @@ static void func_00076180(PlayerWork *w)
             w->nextWeapon = selectWeaponBefore(w->nextWeapon);
             played = 1;
         }
-        CharaCtrlSetScriptCtrlStatus(t, ScriptCtrlDef_SCRPlayerWeaponChangeExec[1]);
+        CharaCtrlSetScriptCtrlStatus(t, ScriptCtrlDef_SCRPlayerWeaponChangeExec->status);
         if (played) {
             sePlaySystemSound(SeList_cursor);
             return;
@@ -929,7 +931,7 @@ static void func_00076338(PlayerWork *obj)
             r = obj->param->diveHeight;
             if (r * r < len) {
                 if (SCRGetCollision(col, ((ObjLayout *)GetLayoutClass(th))->worldPos, hit.pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) == 0)
-                    CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerDive[1]);
+                    CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerDive->status);
             }
         }
     }
@@ -1074,7 +1076,7 @@ static void func_00076A80(void *p, PlayerWork *work)
             SendCharaAttackMsg(p, obj, w, 0, (float)getSelectWeapon());
             *(int *)(w + 0x40) = 0;
         }
-        CharaCtrlSetScriptCtrlStatus(p, *(int *)(ScriptCtrlDef_SCRPlayerAttackSuccess + 4));
+        CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerAttackSuccess->status);
         obj = GetGeometryPointerObject(w);
         if (obj != SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]))
             return;
@@ -1082,13 +1084,13 @@ static void func_00076A80(void *p, PlayerWork *work)
         dmg2 = SCRGetBackStageBossPartsDamageFromColAttr(attr, obj);
         if (dmg != 0 && IsBossDeathNextAttack(obj, SCRGetBossWork(obj), dmg, dmg2, 0)) {
             CopyGeometryPointer(work->deathBlow, w);
-            CharaCtrlSetScriptCtrlStatus(p, *(int *)(ScriptCtrlDef_SCRPlayerFinishAttack + 4));
+            CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerFinishAttack->status);
         }
         return;
     }
     if ((attr & 0xF80000008UL) == (0xE000UL << 19))
-        CharaCtrlSetScriptCtrlStatus(p, *(int *)(ScriptCtrlDef_SCRPlayerAttackFail2 + 4));
-    CharaCtrlSetScriptCtrlStatus(p, *(int *)(ScriptCtrlDef_SCRPlayerAttackFail + 4));
+        CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerAttackFail2->status);
+    CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerAttackFail->status);
 }
 
 /* Moves the node of the dld element at p[0x14] with the object's geometry pointer. */
@@ -1177,7 +1179,7 @@ static void T_00077088(void *obj)
         char *layout = GetLayoutClass(obj);
 
         GetGeometryPointerPosition(&pos, damage->hit);
-        vu0_sub4(&a, CP(layout, 0x134), &pos);
+        vu0_sub4(&a, ((ObjLayout *)layout)->worldPos, &pos);
         vu0_normalize3(&b, &a);
         vu0_scale3(&a, &b, damage->damage * work->param->knockBack + 1.0f);
         if (GetDamagerClassDamageSheetType(damage) == 2)
@@ -1189,7 +1191,7 @@ static void T_00077088(void *obj)
             addPlayerHp(-damage->damage);
             if (dldResolve(&damage->def->effect) != 0)
                 ExecEff(&damage->def->effect, obj, obj, 0, 0);
-            if (work->riding == 0 && I(cc, 0x750) != ControlMode_PLAYER_PRAY) {
+            if (work->riding == 0 && ((ObjCharacter *)cc)->controlMode != ControlMode_PLAYER_PRAY) {
                 FVec4 *axis;
 
                 switch (damage->def->turn) {
@@ -1243,7 +1245,7 @@ static void T_00077088(void *obj)
             setPlayerHp(0.01f);
     }
     if (getPlayerHp() <= 0.0f && playerEnableDeath != 0)
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLifeEmpty[1]);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLifeEmpty->status);
     if (0.0f < getPlayerHp()) {
         if (MOTION_RATE(obj, hpRate) < 0.0f || getPlayerHp() < hp)
             work->hpWait = 0.0f;
@@ -1256,8 +1258,8 @@ static void T_00077088(void *obj)
             addPlayerHp(MOTION_RATE(obj, hpRate) * work->param->hpUseRate * gcGlobalVar.gameDelta);
     }
     if (getPlayerHpRatio() <= work->param->breathlessHpRatio && nico_GetPlayerCharacterRidingHorseObject(obj) == 0) {
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathless[1]);
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathlessEndStop[1]);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathless->status);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathlessEndStop->status);
     }
     resting = 0;
     if (work->gripDamage < 0.0f) {
@@ -1314,7 +1316,7 @@ static void T_00077088(void *obj)
     }
     work->gripDamage = 0.0f;
     if (getPlayerGrip() <= 0.0f)
-        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerJump[1]);
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerJump->status);
     setrollup(getNowPowerRatio());
     player_updateSlipEffect(obj, work->slipEffect);
     if (is_hit_leave_plane_game_camera(get_game_camera(get_main_cameraman())) != 0) {
@@ -1323,7 +1325,7 @@ static void T_00077088(void *obj)
         F(cc, 0x51C) = 1000.0f;
         F(cc, 0x520) = 1000.0f;
         *(s128 *)((ObjCharacter *)cc)->fallDownPos = *(s128 *)CP(cc, 0x134);
-        F(cc, 0x10B4) += 1000.0f;
+        ((ObjCharacter *)cc)->fallDownPos[1] += 1000.0f;
     }
     updateGeoDynamics(obj);
     player_AvoidDangerCliff(obj, work->dangerCliff);
@@ -1592,7 +1594,7 @@ static void T_00078DA0(void *obj)
     } else {
         node = getSObjNodeBySubObj(ai->heldItem);
         SetLayoutObjAccessSwitch(ai->heldItem, 0);
-        CharaCtrlSetOutsideScriptCtrlStatus(ai->heldItem, *(int *)(ScriptCtrlDef_SCREnd + 0x4));
+        CharaCtrlSetOutsideScriptCtrlStatus(ai->heldItem, ScriptCtrlDef_SCREnd->status);
         do {
             if (node != 0) {
                 tailsFlagSet(*(short *)(node + 0x50), *(int *)(node + 0xC));
@@ -2284,7 +2286,7 @@ static int func_0007ABA0(s128 *out, PlayerWork *w, void *obj)
     void *horse;
 
     if (get_boss_interest_position_game_camera(out, cam) == 1) {
-        CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerWhistle[1]);
+        CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerWhistle->status);
         return 1;
     }
     if (w->attentionHead == 1 || (motionAttr(obj) == 2 && get_object_interest_mode_target_game_camera(cam) == 1)) {

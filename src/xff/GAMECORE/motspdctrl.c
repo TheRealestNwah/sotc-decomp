@@ -8,7 +8,7 @@ extern char *GetCharacterClass(void *);
 void MotSpdCtrl_Init(char *p, int a)
 {
     MotSpdCtrl_Reset(p);
-    *(int *)(p + 0x14) = a;
+    *(int *)&((MotSpd *)p)->rate = a;
 }
 
 int MotSpdCtrl_Start(int a, int b, int c, int d)
@@ -38,9 +38,9 @@ int MotSpdCtrl_StartExt(MotSpd *m, void *obj, float spd)
 
 void MotSpdCtrl_Reset(char *p)
 {
-    *(char *)(p + 0x10) = 0;
-    *(int *)(p + 0x0) = 0;
-    *(char *)(p + 0x11) = 0;
+    ((MotSpd *)p)->active = 0;
+    *(int *)&((MotSpd *)p)->rot = 0;
+    ((MotSpd *)p)->dir = 0;
 }
 
 int MotSpdCtrl_SetSpeed(void *work, void *actor, float speed)
@@ -48,11 +48,11 @@ int MotSpdCtrl_SetSpeed(void *work, void *actor, float speed)
     int result;
     int enabled;
 
-    enabled = *(int *)((char *)work + 0x14) != 0;
+    enabled = ((MotSpd *)work)->rate != 0;
     result = 0;
     if (enabled) {
         do {
-            if (*(unsigned char *)((char *)work + 0x10) != 0) {
+            if (((MotSpd *)work)->active != 0) {
                 return 0;
             }
             ((ObjCharacter *)GetCharacterClass(actor))->motionSpeed = speed;
@@ -65,5 +65,5 @@ int MotSpdCtrl_SetSpeed(void *work, void *actor, float speed)
 
 void MotSpdCtrl_SetParam(void *work, int rate)
 {
-    *(int *)((char *)work + 0x14) = rate;
+    *(int *)&((MotSpd *)work)->rate = rate;
 }

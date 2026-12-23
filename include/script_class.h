@@ -62,4 +62,16 @@ typedef struct {
     signed char state; /* 0x364 */
 } ScriptAnimation;
 
+/* GetScrLwsOriClass: a script object that an animation moves */
+typedef struct {
+    SCRIPT_CLASS_HEAD;
+    char pad4C[0x11B8];
+    int partition; /* 0x1204: memory of the script, freed with the object */
+    void *work; /* 0x1208 */
+    char pad120C[0x10];
+    int fruitTree; /* 0x121C: tree and number of a fruit */
+    int x1220;
+    int fruit; /* 0x1224 */
+} ScriptDemoObject;
+
 #endif /* SCRIPT_CLASS_H */

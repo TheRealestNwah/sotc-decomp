@@ -1,5 +1,6 @@
 /* The GAMECORE guard damage Source group (guardDamageMain .. nico_guardEStart). */
 
+#include "script_ctrl_def.h"
 #include "damage_class.h"
 #include "game_object.h"
 #include "object_class.h"
@@ -65,7 +66,7 @@ extern void getPointPosFromEvent(void *, int, float *);
 extern void setAttainmentPos(void *, float *);
 extern void _setExecBaseMoveWork(void *, int);
 extern int getWayFinish(void *);
-extern char *ScriptCtrlDef_SCRGuardSwordPickup;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGuardSwordPickup;
 extern void scrRunM(int);
 extern void createUserPathWork(int, void *, float, float, int);
 extern void setCreateTempAttain(void *, int);
@@ -143,7 +144,7 @@ static void func_00055580(GuardSwordWork *w)
         if (D_0017ABBC == 0) {
                 if (D_0017ABC0 == 0) {
                 if (getWayFinish(p) != 0 && w->pickedUp == 0) {
-                    CharaCtrlSetScriptCtrlStatus(th, *(int *)(ScriptCtrlDef_SCRGuardSwordPickup + 4));
+                    CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGuardSwordPickup->status);
                     w->pickedUp = 1;
                     D_0017ABC0 = 1;
                 }

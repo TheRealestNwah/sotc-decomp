@@ -1,6 +1,7 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "script_ctrl_def.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -10,7 +11,7 @@
 
 extern int _GameObject, _SpecialEffect, _SCREventData, _PathObject, _LayoutObjDef, _AliasLayoutObjDef, _ScriptLayoutObjDef, _ScriptCharObjDef, _ScriptAnimationObjDef, _LightObjDef, _AmbientTextureDef, _ScriptSpriteObjDef, _ScriptSpriteMenuObjDef, _ScriptLwsorientObjDef, _SCameraLwsAnimationParam, _SlowGroupNameDef, _SlowGroupDef, _AnimObjSegmentDef, _AdpcmPackage;
 extern int _SkelFocusDef;
-extern ScriptDef *ScriptCtrlDef_SCRGflagOnStart;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGflagOnStart;
 extern int B_001885C0;
 extern int B_001885C4;
 extern s128 B_001885D0;
@@ -218,7 +219,7 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
                 ADD(obj, &gcGlobalVar.grp288[I(data, 4)]);
             ADD(obj, &gcGlobalVar.objGroups[*(short *)(data + 8)]);
             if (flag != 0)
-                CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRGflagOnStart->x4);
+                CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRGflagOnStart->status);
         }
     } else if (IS_TYPE(h, _ScriptAnimationObjDef)) {
         char *d = dldData(h);
@@ -255,7 +256,7 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
                 AddDefaultAIGroup(obj);
             }
             if (flag != 0)
-                CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRGflagOnStart->x4);
+                CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRGflagOnStart->status);
         }
     } else if (IS_TYPE(h, _SCameraLwsAnimationParam)) {
         F(data, 0xBC) = F(pos[0], 0);

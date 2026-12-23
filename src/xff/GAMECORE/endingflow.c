@@ -1,3 +1,4 @@
+#include "script_ctrl_def.h"
 #include "gamecore/endingflow.h"
 
 typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec4;
@@ -25,7 +26,7 @@ extern struct {
     char pad184[0x2B0 - 0x184];
     char player[1];
 } gcGlobalVar;
-extern int *ScriptCtrlDef_SCRPlayerNoWeaponchange;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerNoWeaponchange;
 
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
@@ -438,7 +439,7 @@ static void func_00013BA8(void)
         void *o = SCRGetFirstObj(gcGlobalVar.player);
 
         if (o != 0)
-            CharaCtrlSetOutsideScriptCtrlStatus(o, ScriptCtrlDef_SCRPlayerNoWeaponchange[1]);
+            CharaCtrlSetOutsideScriptCtrlStatus(o, ScriptCtrlDef_SCRPlayerNoWeaponchange->status);
         scrRun();
     }
 }
