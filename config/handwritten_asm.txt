@@ -10,4 +10,5 @@
 # lines for new ones. Names and evidence only, never code.
 
 MANAGER func_0001E9C0 0x1b0 6bbaa869df029314 hand-laid di/ei around VU0 macro code, no prologue, input in $t0
+MANAGER clipVectorPlaneVolume 0x23c f771a1de94ac21ea symbol isn't a function (STT_OBJECT, no size), starts off gcc's 8-byte alignment, VU0 instruction in a branch delay slot
 LOADER setCop0Epc 0xc 4cd66a4120bb8ab4 a lone mtc0 to the EPC register; gcc emits no coprocessor 0 moves

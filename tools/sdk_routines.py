@@ -34,6 +34,10 @@ from tools.progress import (  # noqa: E402
     module_functions,
     read_module,
 )
+from tools.xff2 import Module as XffModule  # noqa: E402
+from tools.xff2 import parse  # noqa: E402
+
+STT_OBJECT = 1
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,17 @@ def signature(code: bytes, relocs: dict[int, int]) -> str:
     return hashlib.sha1(bytes(words)).hexdigest()[:16]
 
 
+def text_symbols(module: XffModule, text: int) -> dict[str, tuple[int, int]]:
+    """(start, size) of each named symbol in section `text`. A label from hand-written
+    assembly has type STT_OBJECT there: only the compiler marks its functions STT_FUNC."""
+    symbols = {}
+    for i in range(1, module.num_symbols):
+        _, value, size, info, _, shndx = module.symbol(i)
+        if info & 0xF in (STT_FUNC, STT_OBJECT) and shndx == text:
+            symbols[module.symbol_name(i)] = (value, size)
+    return symbols
+
+
 def function_extents(
     starts: dict[str, int], sizes: dict[str, int], text_size: int
 ) -> dict[str, tuple[int, int]]:
@@ -86,18 +101,13 @@ class ModuleCode:
     """A Game module's .text, relocations and function extents."""
 
     def __init__(self, xff: Path, asm: Path | None):
-        from tools.xff2 import parse
-
         module = parse(xff.read_bytes())
         text = module.index_of(".text")
         self.code = module.sections[text].data
-        sizes = {}
-        for i in range(1, module.num_symbols):
-            _, _, size, info, _, shndx = module.symbol(i)
-            if info & 0xF == STT_FUNC and shndx == text:
-                sizes[module.symbol_name(i)] = size
+        symbols = text_symbols(module, text)
+        sizes = {name: size for name, (_, size) in symbols.items()}
         named, targets = read_module(xff)
-        starts = dict(named)
+        starts = {name: start for name, (start, _) in symbols.items()}
         if asm is not None and asm.exists():
             labels = label_addresses(asm.read_text(encoding="latin-1"))
             base = next(labels[n] - v for n, v in named.items() if n in labels)
