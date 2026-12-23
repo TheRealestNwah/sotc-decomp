@@ -1,5 +1,6 @@
 /* Object manager: creates layout, character, light, sprite and LWS orient objects from their
  * definitions in the resource modules, and loads and unloads the modules themselves. */
+#include "object_class.h"
 #include "manager/objectmanager.h"
 
 typedef struct Ptn Ptn;
@@ -429,7 +430,7 @@ extern void CalcLightLayoutObj();
 extern void disp_particle_geodisp(void);
 extern void clip_particle_geodisp(void);
 extern void calc_light_particle_geodisp(void);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern void *CreateAnimationDefObj(Ptn *, int, AnimationDefParam *);
 extern void *CreateScriptLwsOrientDefObj(Ptn *, int, OrientParam *);
@@ -1142,7 +1143,7 @@ void *initScriptCharObj(void *owner, CharDef *def, LayoutInfo *info, int a3, voi
                 isysAddGroupWithLinkParam(obj, &D_00136C10->chained, 0, 0);
             if (dldElement(&def->w128) != 0)
                 addInterestGroups(obj, &def->w128);
-            out = (void **)(GetCharacterClass(obj) + 0x5B0);
+            out = (void **)(GetCharacterClass(obj)->parts);
             h = def->w24;
             for (i = 4; i-- != 0; out++, h++) {
                 void *col = dldElement(h);

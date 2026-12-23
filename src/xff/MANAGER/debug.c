@@ -41,6 +41,7 @@
  *   shares "%s" and "-----"). D_0012FDE0..D_0012FDEC stay extern until those join the file.
  */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "manager/debug.h"
 
@@ -49,8 +50,8 @@ extern int _AnimObjDef;
 extern void *rootPtn;
 extern char UnitMatrix[];
 extern unsigned char padManagerData[];
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void *GetLayoutParentObj(void *);
 extern void iosSetKPrintfLocateContext(void *, float, float);
 extern void kprintfContext(void *, const char *, ...);
@@ -250,9 +251,9 @@ int DEBUG_update_direction(s128 *out, s128 *in, int pad2)
 char *DEBUG_get_cur_using_anb_file_name(void *chr, char *dflt)
 {
     if (chr != 0) {
-        char *cls = GetCharacterClass(chr);
+        ObjCharacter *cls = GetCharacterClass(chr);
         if (cls != 0) {
-            char **pp = (char **)(cls + 0x1C0);
+            char **pp = (char **)(cls->anim);
             if (pp == 0) return 0;
             if (*pp == 0) return 0;
             if ((int *)dldObj((unsigned int *)(*pp + 0x50))[2] == &_AnimObjDef)
@@ -265,8 +266,8 @@ char *DEBUG_get_cur_using_anb_file_name(void *chr, char *dflt)
 
 float DEBUG_disp_object_info(void *obj, void *ctx, float x, float y, float dy)
 {
-    char *layout;
-    char *chara;
+    ObjLayout *layout;
+    ObjCharacter *chara;
     float *pos;
     char *e;
     int n;
@@ -275,18 +276,18 @@ float DEBUG_disp_object_info(void *obj, void *ctx, float x, float y, float dy)
 
     if (obj != 0 && (layout = GetLayoutClass(obj)) != 0) {
         chara = GetCharacterClass(obj);
-        iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "%s", *(int *)(layout + 0x130)); y += dy;
-        iosSetKPrintfLocateContext(ctx, x, y); pos = *(float **)(layout + 0x134); kprintfContext(ctx, "\xB0\xCC\xC3\xD6 %.1f %.1f %.1f", pos[0], pos[1], pos[2]); y += dy;
+        iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "%s", *(int *)((char *)layout + 0x130)); y += dy;
+        iosSetKPrintfLocateContext(ctx, x, y); pos = layout->worldPos; kprintfContext(ctx, "\xB0\xCC\xC3\xD6 %.1f %.1f %.1f", pos[0], pos[1], pos[2]); y += dy;
         if (chara != 0) {
             iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xC0\xA9\xB8\xE6\xA5\xE2\xA5\xC9 %s", cntrl_mode_name_or_unknown(obj)); y += dy;
             iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xC6\xB0\xA4\xAD %s", latest_motion_name_or_unknown(obj)); y += dy;
             shown = 0;
             iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "anb %s", DEBUG_get_cur_using_anb_file_name(obj, "\xA4\xBF\xA4\xAF\xA4\xB5\xA4\xF3")); y += dy;
-            iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xCA\xE4\xA5\xD5\xA5\xEC\xBF\xF4 %3d", (int)*(float *)(chara + 0x720)); y += dy;
+            iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xCA\xE4\xA5\xD5\xA5\xEC\xBF\xF4 %3d", (int)chara->interpLength); y += dy;
             do { iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xC1\xED\xA5\xD5\xA5\xEC\xBF\xF4 %3d", GetCharacterClassCurAnimationTotalFrame(chara)); y += dy; } while (0);
             iosSetKPrintfLocateContext(ctx, x, y); kprintfContext(ctx, "\xB8\xBD\xA5\xD5\xA5\xEC\xBF\xF4 %.2f", GetCharacterClassCurAnimationCurFrame(chara)); y += dy;
-            n = *(int *)(chara + 0x3FC);
-            e = *(char **)(chara + 0x30C);
+            n = chara->additionCount;
+            e = (char *)chara->additions;
             x -= 100.0f;
             if (n > 0) {
                 i = n;
@@ -800,7 +801,7 @@ static inline const char *parent_layout_name(void *obj, const char *def)
     void *parent = GetLayoutParentObj(GetLayoutClass(obj));
     if (parent == 0)
         return def;
-    return *(const char **)(GetLayoutClass(parent) + 0x130);
+    return (const char *)GetLayoutClass(parent)->name;
 }
 
 static inline const char *parent_layout_name_or_dashes(void *obj)
@@ -920,7 +921,7 @@ char *DEBUG_get_parent_layout_name(void *actor, char *def)
     void *p = GetLayoutParentObj(GetLayoutClass(actor));
     if (p == 0)
         return def;
-    return *(char **)((char *)GetLayoutClass(p) + 0x130);
+    return GetLayoutClass(p)->name;
 }
 
 void DEBUG_disp_region_object(int type, float *pos, float *quat, void *color, void *mode, float x, float y, float z)

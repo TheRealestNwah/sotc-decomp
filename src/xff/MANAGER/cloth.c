@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "manager/cloth.h"
 
@@ -88,7 +89,7 @@ extern void isysGroupForExit(int, int);
 extern void isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void isysRequestDeleteObj(void *);
 extern void isysDeleteGroupAllObj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void *SearchLayoutObjDefByName(void *, char *);
 extern void *initLayoutObj(char *, void *, void *, void *);
 extern void *initLayoutObjVU0Secure(char *, void *, void *, void *);
@@ -409,18 +410,18 @@ static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
         for (node = isysGroupForFirst(cloth->group, 0); node != 0; node = isysGroupForNext(node, 0)) {
             Vec4 d;
             Vec4 *next = p + 1;
-            char *lc;
+            ObjLayout *lc;
             last = *node;
             lc = GetLayoutClass((void *)last);
             vu0_sub3(&d, p, next);
             if (first) {
                 float l = vu0_length3(&d);
                 first = 0;
-                *(float *)(lc + 0x98) = l / h->param[1];
+                lc->scale[2] = l / h->param[1];
             }
             normalize(&d);
-            GetQuaternionByAxisDirZY(*(void **)(lc + 0x13C), &d, ZUnitVector);
-            (*(Vec4 **)(lc + 0x134))->q = p->q;
+            GetQuaternionByAxisDirZY((void *)lc->worldQuat, &d, ZUnitVector);
+            ((Vec4 *)lc->worldPos)->q = p->q;
             p = next;
             UpdateLayoutClassSimpleGeometry(lc, 0.0f);
         }
@@ -534,15 +535,15 @@ static inline void step(Cloth *cloth, char *lc, int f, float t0, float t1)
 /* Steps every cloth of a layout object, or hands off to the work's override. */
 int GetClothDynamics(void *obj, float t0, float t1, int mode, void *arg)
 {
-    char *lc = GetLayoutClass(obj);
+    ObjLayout *lc = GetLayoutClass(obj);
     ClothWork *r;
     Cloth *c;
     int n;
 
     do {
-        if (*(int *)(lc + 0x180) == 0)
+        if (lc->hasCloth == 0)
             return 0;
-        r = *(ClothWork **)(lc + 0x178);
+        r = (ClothWork *)lc->clothWork;
     } while (0);
     if (r->override != 0) {
         r->override(obj, t0, t1, mode, arg);
@@ -797,8 +798,8 @@ static inline void initParam(InitParam *p, int type)
 
 void CreateClothChildLayoutObj(void *obj, char *res, int secure)
 {
-    char *lc = GetLayoutClass(obj);
-    ClothDef *c = *(ClothDef **)(lc + 0x180);
+    ObjLayout *lc = GetLayoutClass(obj);
+    ClothDef *c = *(ClothDef **)((char *)lc + 0x180);
     ClothDef *p;
     char *grp;
     int count;
@@ -812,7 +813,7 @@ void CreateClothChildLayoutObj(void *obj, char *res, int secure)
     count = 0;
     for (; p->type >= 0; p++)
         count++;
-    grp = (char *)(*(ClothWork **)(lc + 0x178))->cloths;
+    grp = (char *)((ClothWork *)lc->clothWork)->cloths;
     for (i = 0; i < count; i++, c++, grp += 0x90) {
         if (c->type == 1) {
             initParam(&param, c->type);
@@ -873,7 +874,7 @@ int CheckClothChainDetect(void *point, void *obj, float *pos, float r)
     int n;
     int i;
 
-    h = *(ClothWork **)(GetLayoutClass(obj) + 0x178);
+    h = (ClothWork *)GetLayoutClass(obj)->clothWork;
     n = h->count;
     c = h->cloths;
     for (i = 0; i < n; i++, c++) {
@@ -990,8 +991,8 @@ void GetClothQuaternion(Vec4 *out, void *obj, int cloth, int vertex, float time)
     Vec4 dir[1];
     Vec4 up[1];
     s128 rot; /* A scalar, so its address is rebuilt for each use. */
-    char *lc = GetLayoutClass(obj);
-    Cloth *entry = &(*(ClothWork **)(lc + 0x178))->cloths[cloth];
+    ObjLayout *lc = GetLayoutClass(obj);
+    Cloth *entry = &((ClothWork *)lc->clothWork)->cloths[cloth];
     ClothDef *def = entry->def;
     ClothStrand *track;
     Vec4 *positions;
@@ -1002,10 +1003,10 @@ void GetClothQuaternion(Vec4 *out, void *obj, int cloth, int vertex, float time)
     track += vertex;
     positions = track->pts;
     subNormalize(dir, &positions[f.next], &positions[f.frame]);
-    vu0_axisZ(up, *(Vec4 **)(lc + 0x13C));
+    vu0_axisZ(up, (Vec4 *)lc->worldQuat);
     vu0_scale3(up, up, -1.0f);
     GetQuaternionByAxisDirZY(out, dir, up);
-    q = *(Vec4 **)(lc + 0x13C);
+    q = (Vec4 *)lc->worldQuat;
     SetQuaternionByAxisRotateVWithNoRegularize((Vec4 *)&rot, 0x4000, &XUnitVector);
     vu0_quatMul(out, q, (Vec4 *)&rot);
 }
@@ -1080,9 +1081,9 @@ int DebugDispCloth(ClothWork *work)
 void FlushClothWork(void *obj)
 {
     int n = 0;
-    char *cls = GetLayoutClass(obj);
-    ClothDef *d = *(ClothDef **)(cls + 0x180);
-    Cloth *w = (*(ClothWork **)(cls + 0x178))->cloths;
+    ObjLayout *cls = GetLayoutClass(obj);
+    ClothDef *d = *(ClothDef **)((char *)cls + 0x180);
+    Cloth *w = ((ClothWork *)cls->clothWork)->cloths;
     ClothDef *e = d;
     int i;
 
@@ -1176,7 +1177,7 @@ void SetClothWorkDispFlag(ClothWork *work, int index, int enabled)
 void GetClothPosition(Vec4 *out, void *obj, int cloth, int vertex, float time)
 {
     ClothFrame f;
-    Cloth *entry = &(*(ClothWork **)(GetLayoutClass(obj) + 0x178))->cloths[cloth];
+    Cloth *entry = &((ClothWork *)GetLayoutClass(obj)->clothWork)->cloths[cloth];
     ClothDef *def = entry->def;
     ClothStrand *track;
     Vec4 *positions;
@@ -1207,9 +1208,9 @@ static inline void zeroVector(Vec4 *v)
 
 void ResetClothDynamics(void *obj)
 {
-    char *layout = GetLayoutClass(obj);
-    if (*(int *)(layout + 0x180)) {
-        ClothWork *work = *(ClothWork **)(layout + 0x178);
+    ObjLayout *layout = GetLayoutClass(obj);
+    if (layout->hasCloth) {
+        ClothWork *work = (ClothWork *)layout->clothWork;
         int count = work->count;
         Cloth *instance = work->cloths;
         if (count > 0) {

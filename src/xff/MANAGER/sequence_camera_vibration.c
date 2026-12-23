@@ -1,6 +1,8 @@
+#include "object_class.h"
+
 extern unsigned char *CreateSubLinkObjByGeometryPointer(char *, int);
 extern char *GetGeometryPointerObject(char *);
-extern char *GetLayoutClass(char *);
+extern ObjLayout *GetLayoutClass(char *);
 extern int boot_camera_lws_animation(int, char *, void *, unsigned char *,
                                      char *, float);
 extern void isysRequestDeleteObj(void *);
@@ -22,18 +24,18 @@ unsigned char *SequenceKickCameraVibration(int id, char *geometry)
     unsigned char *link;
     char *parent = 0;
     char *object;
-    char *cls;
+    ObjLayout *cls;
     CameraVibration copy;
     CameraVibration info;
 
     link = CreateSubLinkObjByGeometryPointer(geometry, 8);
     for (object = GetGeometryPointerObject(geometry); object != 0;
-         object = GetGeometryPointerObject(cls + 0xC0)) {
+         object = GetGeometryPointerObject(cls->parentPoint)) {
         cls = GetLayoutClass(object);
         if (cls == 0)
             break;
         parent = object;
-        if (*(int *)(cls + 0x124) == 0)
+        if (cls->hasParent == 0)
             break;
     }
     info.handle = boot_camera_lws_animation(id, geometry, T_000EE3A0, link,
@@ -66,16 +68,16 @@ void *getBootParent(void *g)
 {
     void *parent = 0;
     void *obj = GetGeometryPointerObject(g);
-    char *lc;
+    ObjLayout *lc;
 
     while (obj != 0) {
         lc = GetLayoutClass(obj);
         if (lc == 0)
             break;
         parent = obj;
-        if (*(int *)(lc + 0x124) == 0)
+        if (lc->hasParent == 0)
             break;
-        obj = GetGeometryPointerObject(lc + 0xC0);
+        obj = GetGeometryPointerObject(lc->parentPoint);
     }
     return parent;
 }

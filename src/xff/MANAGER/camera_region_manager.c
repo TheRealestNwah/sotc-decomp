@@ -1,5 +1,6 @@
 /* MANAGER camera region manager (init_col_attr_table_segment .. func_000E8FD0): the regions made from collision
  * attributes, the table of regions attached to objects, and the choice of the region that applies. */
+#include "object_class.h"
 #include "manager/camera_region_manager.h"
 
 #define OBJECT_REGION_MAX 50
@@ -27,7 +28,7 @@ extern int D_00139F50;
 extern int strcmp(const char *, const char *);
 extern void *memset(void *, int, unsigned int);
 extern void *iosMallocAlign(void *, int, int);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void *initLayoutObjVU0Secure(char *, void *, int, void *);
 
 static CameraRegion *func_000E8F50(int type, unsigned long key);
@@ -202,7 +203,7 @@ void *get_apply_camera_region(void *obj, int type, unsigned long key, CameraRegi
     CameraRegion *best;
     float bestDist = 3.4028235e38f;
 
-    *(s128 *)pos = **(s128 **)(GetLayoutClass(obj) + 0x134);
+    *(s128 *)pos = *(s128 *)GetLayoutClass(obj)->worldPos;
     best = func_000E8F50(type, key);
     if (best)
         bestPriority = best->metadata->priority;
