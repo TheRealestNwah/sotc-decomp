@@ -1,5 +1,6 @@
 /* The GAMECORE Buddha missile Source group (nico_buddhaStart .. SCRFuncBuddhaMissileMain2): start-up and missiles. */
 
+#include "vu0.h"
 #include "gamecore/buddha_missile.h"
 
 typedef struct { char pad0[0x134]; void *target; } AimInfo;
@@ -133,17 +134,7 @@ void SCRFuncBuddhaMissileMain(void *actor, int a1, int a2, int a3, int a4, int a
     float *tbl;
     char *e;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(*(float **)(layout + 0x134)), "r"(*(float **)(*(char **)(data + 0x407C) + 0x134))
-                         : "$2");
+    d = vu0_distXZ(*(float **)(layout + 0x134), *(float **)(*(char **)(data + 0x407C) + 0x134));
     tbl = *(float **)(ai + 0x41B0);
     if (tbl[0] <= d && d <= tbl[1]) {
         if (tbl[2] + (tbl[3] - tbl[2]) * ((d - tbl[0]) / (tbl[1] - tbl[0])) <= *(float *)(ai + 0x41B4)) {

@@ -1,5 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
+#include "vu0.h"
 #include "gamecore/narga_boss.h"
 
 extern char rootPtn[];
@@ -25,53 +26,6 @@ extern void *getWormIKWork(void *);
 extern int *DldSysUndefSymbol;
 extern float iosGetCosf(float);
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
-static inline void quatDirZ(float *dst, float *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q) : "memory");
-}
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-static inline float vecDot(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
 static inline char *resolveElem(unsigned int *p)
 {
     unsigned int w = *p;
@@ -99,22 +53,6 @@ extern int SkelFocusDef_WORM_HEAD1;
 extern int GetSkeletonFocusNodeDirect(int);
 extern void GAMEUTIL_get_node_posi_by_id(float *, void *, int);
 extern void GAMEUTIL_get_local_directionZ(float *, void *);
-static inline void vecScale(float *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
-}
-static inline void vecAdd(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
 static inline float distXZ2(float *a, float *b)
 {
     float d;
@@ -195,21 +133,21 @@ int SCRConditionNaragaBodyRot(int a0, int a1, int a2, int a3, int t0, int t1, in
     c1 = iosGetCosf(0x1.4f1a6cp+1f);
     c2 = iosGetCosf(0x1.921fb4p-1f);
     GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(list) + 8), 1);
-    quatDirZ(base, q);
+    vu0_axisZ(base, q);
     base[1] = 0.0f;
-    vecNormalize(base, base);
+    vu0_normalize3(base, base);
     for (i = 1; i < n; i++) {
         GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(&list[i]) + 8), 1);
-        quatDirZ(dir, q);
+        vu0_axisZ(dir, q);
         dir[1] = 0.0f;
-        vecNormalize(dir, dir);
-        if (vecDot(dir, base) < c1) {
+        vu0_normalize3(dir, dir);
+        if (vu0_dot3(dir, base) < c1) {
             for (j = i + 1; j < n; j++) {
                 GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(&list[j]) + 8), 1);
-                quatDirZ(dir, q);
+                vu0_axisZ(dir, q);
                 dir[1] = 0.0f;
-                vecNormalize(dir, dir);
-                if (c2 < vecDot(dir, base))
+                vu0_normalize3(dir, dir);
+                if (c2 < vu0_dot3(dir, base))
                     return 1;
             }
             return 0;
@@ -245,8 +183,8 @@ static void func_0006DEA8(void *obj)
     }
     GAMEUTIL_get_node_posi_by_id(pos, obj, GetSkeletonFocusNodeDirect(SkelFocusDef_WORM_HEAD1));
     GAMEUTIL_get_local_directionZ(dir, obj);
-    vecScale(dir, offset);
-    vecAdd(pos, pos, dir);
+    vu0_mulBy3(dir, offset);
+    vu0_add3(pos, pos, dir);
     if (distXZ2(pos, *(float **)(GetLayoutClass(player) + 0x134)) <= range * range)
         *(int *)(layout + 0x1AC) = 10;
     else

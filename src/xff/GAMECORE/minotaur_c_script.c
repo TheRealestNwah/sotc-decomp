@@ -3,6 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
 
 extern GcGlobal gcGlobalVar;
@@ -98,38 +99,6 @@ static void func_0006D2E8(void);
 #define GC ((char *)&gcGlobalVar)
 #define V(p, o) (*(char **)((char *)(p) + (o)))
 
-static inline void normalizeXYZInPlace(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void scaleXYZTo(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(v), "r"(s), "r"(out) : "memory");
-}
-
-static inline void addXYZTo(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 static inline char *dldResolve(unsigned int *h)
 {
     unsigned int v = *h;
@@ -137,63 +106,6 @@ static inline char *dldResolve(unsigned int *h)
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
 
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline void vecSubXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecSub(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecLength(float *v)
-{
-    float f;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(f) : "r"(v) : "$2");
-    return f;
-}
-
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -232,71 +144,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          : : "r"(out), "r"(pos) : "memory");
 }
 
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%2)\n"
-                         : : "r"(v), "r"(m), "r"(out) : "memory");
-}
-
-static inline float lenXYZ(void *a)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a) : "$2");
-    return d;
-}
-
 static inline float distXZ2(void *a, void *b)
 {
     float d;
@@ -309,91 +156,6 @@ static inline float distXZ2(void *a, void *b)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
-}
-
-static inline float distXYZ2(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2 $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline void sub4(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void add4(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void sub3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void add3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void scale3(void *out, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2 %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(s) : "memory");
-}
-
-static inline void scale4(void *out, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2 %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(s) : "memory");
-}
-
-static inline void normalize3(void *out, void *in)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(out), "r"(in) : "memory");
 }
 
 void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, long long ey, float a, float b, float c)
@@ -420,19 +182,19 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
         goto fail;
     *(volatile s128 *)&L.nrm = *(s128 *)GetGeometryPointerSurfacePlane(buf);
     *(volatile float *)&L.nrm.y = 0.0f;
-    normalizeXYZInPlace(&L.nrm);
-    scaleXYZTo(&L.vA0, &L.nrm, 30.0f);
-    addXYZTo(&L.vA0, &L.v80, &L.vA0);
+    vu0_unit3(&L.nrm);
+    vu0_scale3(&L.vA0, &L.nrm, 30.0f);
+    vu0_add3(&L.vA0, &L.v80, &L.vA0);
     L.vA0.w = 1.0f;
     if (ClipCollisionDirectCallBack(buf, &L.vA0, &L.v80, grp, 0, 0, 0, func_0006BC58, &held) == 0)
         goto fail;
     *(volatile s128 *)&L.nrm = *(s128 *)GetGeometryPointerSurfacePlane(buf);
     *(volatile float *)&L.nrm.y = 0.0f;
-    normalizeXYZInPlace(&L.nrm);
+    vu0_unit3(&L.nrm);
     {
         long long attr = GetGeometryPointerCharColAttr(buf);
         if ((attr & 0x3F800000000000LL) == 0x2000000000000LL) {
-            scaleXYZTo(&L.vA0, &L.nrm, c);
+            vu0_scale3(&L.vA0, &L.nrm, c);
             if (*(int *)(work + 0x41FC) != 2) {
                 *(int *)(work + 0x41FC) = 2;
                 if (*(int *)(work + 0x41F8) == 0)
@@ -440,7 +202,7 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
             }
             goto done;
         } else if ((attr & 0x3F800000000000LL) == 0x1800000000000LL) {
-            scaleXYZTo(&L.vA0, &L.nrm, b);
+            vu0_scale3(&L.vA0, &L.nrm, b);
             if (*(int *)(work + 0x41FC) != 2) {
                 *(int *)(work + 0x41FC) = 2;
                 if (*(int *)(work + 0x41F8) == 0)
@@ -449,7 +211,7 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
             goto done;
         }
     weak:
-        scaleXYZTo(&L.vA0, &L.nrm, a);
+        vu0_scale3(&L.vA0, &L.nrm, a);
         if (*(int *)(work + 0x41FC) != 1) {
             *(int *)(work + 0x41FC) = 1;
             if (*(int *)(work + 0x41F8) == 0)
@@ -457,9 +219,9 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
         }
     done:;
     }
-    addXYZTo(&L.vA0, buf + 0x40, &L.vA0);
+    vu0_add3(&L.vA0, buf + 0x40, &L.vA0);
     L.vA0.w = 1.0f;
-    scaleXYZTo(&L.vB0, &L.nrm, -1.0f);
+    vu0_scale3(&L.vB0, &L.nrm, -1.0f);
     L.vB0.w = 1.0f;
     setAttainmentPosAndDir(attain, &L.vA0, &L.vB0);
     *(int *)(work + 0x41F0) = 1;
@@ -499,32 +261,14 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
 
     L.q = *(s128 *)(GetCharacterClass(obj) + 0x470);
     pa = L.pa0;
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(pa), "r"(&L.q) : "memory");
+    vu0_axisY(pa, &L.q);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
     lp = *(void **)(GetLayoutClass(obj) + 0x134);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(L.p70), "r"(lp), "r"(L.p90) : "memory");
+    vu0_add3(L.p70, lp, L.p90);
     chr = GetCharacterClass(obj) + 0x470;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
@@ -556,11 +300,7 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(L.p80), "r"(L.p70), "r"(L.p90) : "memory");
+    vu0_add3(L.p80, L.p70, L.p90);
     return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, func_0006BC58, &L.held) == 0;
     }
 }
@@ -596,32 +336,14 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
 
     L.q = *(s128 *)(GetCharacterClass(obj) + 0x470);
     pa = L.pa0;
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(pa), "r"(&L.q) : "memory");
+    vu0_axisY(pa, &L.q);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
     lp = *(void **)(GetLayoutClass(obj) + 0x134);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(L.p70), "r"(lp), "r"(L.p90) : "memory");
+    vu0_add3(L.p70, lp, L.p90);
     chr = GetCharacterClass(obj) + 0x470;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
@@ -665,11 +387,7 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(L.p80), "r"(L.p70), "r"(L.p90) : "memory");
+    vu0_add3(L.p80, L.p70, L.p90);
     return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, func_0006BC58, &L.held) == 0;
     }
 }
@@ -821,11 +539,11 @@ static void func_0006BFB0(void *layout)
     char *lc;
 
     lc = GetLayoutClass(layout);
-    matInverse(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
-    vecSubXYZ(dir, inv[3], *(float **)(lc + 0x134));
-    vecNormalize(dir, dir);
-    vecSub(axis, *(float **)(lc + 0x134), *(float **)(lc + 0x138));
-    vecScale(axis, axis, 1.0f / vecLength(axis));
+    vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
+    vu0_sub3(dir, inv[3], *(float **)(lc + 0x134));
+    vu0_normalize3(dir, dir);
+    vu0_sub4(axis, *(float **)(lc + 0x134), *(float **)(lc + 0x138));
+    vu0_scale4(axis, axis, 1.0f / vu0_length3b(axis));
     GetQuaternionByAxisDirZY(quat, axis, dir);
     quatPosToMatrix(m[0], quat, *(float **)(lc + 0x138));
     glLoadMatrixf(m[0]);
@@ -834,8 +552,8 @@ static void func_0006BFB0(void *layout)
     glBlendFunc(5, 6);
     glEnd();
     glBegin(5);
-    matInverse(inv2[0], m[0]);
-    matApply(lp, inv2[0], *(float **)(lc + 0x134));
+    vu0_invert(inv2[0], m[0]);
+    vu0_apply(lp, inv2[0], *(float **)(lc + 0x134));
     glColor4f(0.7f, 0.7f, 0.7f, 0.0f);
     glVertex3f(-0.01f, 0.0f, 0.0f);
     glVertex3f(0.01f, 0.0f, 0.0f);
@@ -901,25 +619,25 @@ static void func_0006C328(int *arg0)
             if (o1 != 0 && o0 != 0) {
                 char *l1 = GetLayoutClass((void *)o1);
                 char *l0 = GetLayoutClass((void *)o0);
-                float len = lenXYZ(vel);
+                float len = vu0_length3(vel);
                 float k = 3.0f;
                 if (((float *)V(l1, 0x134))[1] < ((float *)V(s4, 0x134))[1]
                     && distXZ2(V(l0, 0x134), V(l1, 0x134)) > distXZ2(V(l0, 0x134), V(s4, 0x134))
-                    && distXYZ2(V(l1, 0x134), V(s4, 0x134)) > 25.0f) {
-                    sub4(L.v20, V(l0, 0x134), V(l1, 0x134));
+                    && vu0_distSq(V(l1, 0x134), V(s4, 0x134)) > 25.0f) {
+                    vu0_sub4(L.v20, V(l0, 0x134), V(l1, 0x134));
                     L.v20[1] = 0.0f;
-                    normalize3(L.v20, L.v20);
-                    scale3(L.v20, L.v20, k);
-                    add3(L.v30, V(l1, 0x134), L.v20);
-                    sub3(vel, L.v30, V(s4, 0x134));
-                    normalize3(vel, vel);
-                    scale3(vel, vel, len);
+                    vu0_normalize3(L.v20, L.v20);
+                    vu0_scale3(L.v20, L.v20, k);
+                    vu0_add3(L.v30, V(l1, 0x134), L.v20);
+                    vu0_sub3(vel, L.v30, V(s4, 0x134));
+                    vu0_normalize3(vel, vel);
+                    vu0_scale3(vel, vel, len);
                     *(float *)(s4 + 0x3C) = 1.0f;
                 }
             }
         }
-        scale3(L.v20, vel, gcGlobalVar.frameTime);
-        add3(V(s4, 0x134), V(s4, 0x138), L.v20);
+        vu0_scale3(L.v20, vel, gcGlobalVar.frameTime);
+        vu0_add3(V(s4, 0x134), V(s4, 0x138), L.v20);
         hitPlayer = 0;
         hit = 0;
         {
@@ -970,9 +688,9 @@ static void func_0006C328(int *arg0)
                 lws = _SCRSetupLWS(ScriptAnimationObjDef_PSD_PLS_HIT, 0, V(pl, 0x134), IdentityQuaternion, SCRGetFirstObj(GC + 0x2B8));
                 break;
             case 4:
-                sub3(L.v20, V(s4, 0x134), V(s4, 0x138));
+                vu0_sub3(L.v20, V(s4, 0x134), V(s4, 0x138));
                 L.v20[1] = 0.0f;
-                normalize3(L.v20, L.v20);
+                vu0_normalize3(L.v20, L.v20);
                 L.v20[3] = 1.0f;
                 GetQuaternionByAxisDirZY(L.v30, L.v20, YUnitVector);
                 lws = _SCRSetupLWS(ScriptAnimationObjDef_YAMORI_B_BREATH_HIT, 0, V(pl, 0x134), L.v30, SCRGetFirstObj(GC + 0x2B8));
@@ -1012,16 +730,16 @@ static void func_0006C328(int *arg0)
                     if (o0 != 0 && o1 != 0) {
                         char *l0 = GetLayoutClass((void *)o0);
                         char *l1 = GetLayoutClass((void *)o1);
-                        scale4(L.vE0, GetGeometryPointerSurfacePlane(L.geo), 0.0499999985f);
-                        add4(L.vE0, L.vE0, L.v80);
-                        if (distXYZ2(V(l0, 0x134), L.v80) <= 18.489996f
+                        vu0_scale4(L.vE0, GetGeometryPointerSurfacePlane(L.geo), 0.0499999985f);
+                        vu0_add4(L.vE0, L.vE0, L.v80);
+                        if (vu0_distSq(V(l0, 0x134), L.v80) <= 18.489996f
                             && SCRGetCollisionCallBack(L.col, L.vE0, V(l0, 0x134), GC + 0x230, func_0006D1B0, 0) == 0) {
                             char *info; { register int a asm("$4") = lws; __asm__ __volatile__("" : : "r"(a)); info = GetScriptAnimationGlobalBaseInfo(a); }
-                            sub4(L.vF0, V(l1, 0x134), V(l0, 0x134));
+                            vu0_sub4(L.vF0, V(l1, 0x134), V(l0, 0x134));
                             L.vF0[1] = 0.0f;
-                            normalize3(L.vF0, L.vF0);
-                            scale4(L.vF0, L.vF0, 0.5f);
-                            add4(L.vF0, L.vF0, V(l0, 0x134));
+                            vu0_normalize3(L.vF0, L.vF0);
+                            vu0_scale4(L.vF0, L.vF0, 0.5f);
+                            vu0_add4(L.vF0, L.vF0, V(l0, 0x134));
                             ((union { int i; float f; } *)&L.vF0[3])->f = 4.2999997138977051f;
                             SendDamageLetter(0, *(int *)(info + 8), DamageDef_BUDDHA_EXPLODE_IMPACT, L.vF0);
                         }
@@ -1035,13 +753,13 @@ static void func_0006C328(int *arg0)
             _SCRStartLWS(lws, -1, 3, 0);
             isysJumpSubThread(func_0006D2E8, arg0);
         }
-        normalize3(L.v10, vel);
+        vu0_normalize3(L.v10, vel);
         GetQuaternionByAxisDirZY(arg0, L.v10, YUnitVector);
         if (lws != 0)
             SCRSetLWSGeometry(lws, 0, V(s4, 0x134), arg0);
         {
             char *me = GetLayoutClass((void *)self);
-            normalize3(L.v20, me + 0x30);
+            vu0_normalize3(L.v20, me + 0x30);
             GetQuaternionByAxisDirZY(V(me, 0x13C), L.v20, YUnitVector);
         }
         UpdateLayoutClassGeometry(s4);
@@ -1079,38 +797,10 @@ static void T_0006CF58(MissileWork *w)
         w->mode = -1;
         break;
     }
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(&dir), "r"(*(void **)(lay + 0x13C)) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(lay + 0x30), "r"(&dir), "r"(speed * 1000.0f / 3600.0f) : "memory");
+    vu0_axisZ(&dir, *(void **)(lay + 0x13C));
+    vu0_scale4(lay + 0x30, &dir, speed * 1000.0f / 3600.0f);
     l2 = GetLayoutClass(th);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&n), "r"(l2 + 0x30) : "memory");
+    vu0_normalize3(&n, l2 + 0x30);
     GetQuaternionByAxisDirZY(*(void **)(l2 + 0x13C), &n, YUnitVector);
     UpdateLayoutClassGeometry(lay);
     scrRunM(1);

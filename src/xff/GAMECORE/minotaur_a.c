@@ -96,35 +96,6 @@ void nico_minotaur_weaponstart(void)
     }
 }
 
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-static inline void vecScale(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(v), "r"(s), "r"(out) : "memory");
-}
-static inline void vecAdd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
@@ -188,9 +159,9 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
         if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
-            vecNormalize(&nrm);
-            vecScale(&v80, &nrm, 30.0f);
-            vecAdd(&v80, &v70, &v80);
+            vu0_unit3(&nrm);
+            vu0_scale3(&v80, &nrm, 30.0f);
+            vu0_add3(&v80, &v70, &v80);
             v80.w = 1.0f;
             if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0)
                 hit = 1;
@@ -201,12 +172,12 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
         *(volatile float *)&nrm.y = 0.0f;
-        vecNormalize(&nrm);
-        vecScale(&v80, &nrm, a);
-        vecAdd(&v80, buf + 0x40, &v80);
+        vu0_unit3(&nrm);
+        vu0_scale3(&v80, &nrm, a);
+        vu0_add3(&v80, buf + 0x40, &v80);
         v80.y += b;
         v80.w = 1.0f;
-        vecScale(&v90, &nrm, -1.0f);
+        vu0_scale3(&v90, &nrm, -1.0f);
         v90.w = 1.0f;
         setAttainmentPosAndDir(attain, &v80, &v90);
     }
@@ -249,22 +220,7 @@ static void func_0006B0A8(char *w)
             isysRequestDeleteObj(*(int *)(w + 0x41E0));
             GetMotionNodeQuaternionPos(&q, &pos, th, *(int *)(SkelFocusDef_MINOTAUR_SWORD + 8), 1);
             StabilizeToYRotQuaternion(&q);
-            __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                                 "vmul.xyzw vf5, vf4, vf4\n"
-                                 "vmr32.xyzw vf6, vf4\n"
-                                 "vmul.xyzw vf7, vf6, vf4\n"
-                                 "vmr32.xyzw vf6, vf6\n"
-                                 "vmul.xyzw vf8, vf6, vf4\n"
-                                 "vsubx.z vf6, vf0, vf5x\n"
-                                 "vsuby.z vf6, vf6, vf5y\n"
-                                 "vaddw.y vf6, vf7, vf7w\n"
-                                 "vsuby.x vf6, vf8, vf8y\n"
-                                 "vsub.w vf6, vf0, vf0\n"
-                                 "vadd.w vf5, vf0, vf0\n"
-                                 "vmulw.xyz vf6, vf6, vf5w\n"
-                                 "vaddw.z vf6, vf6, vf0w\n"
-                                 "sqc2 vf6, 0x0(%0)\n"
-                                 : : "r"(&dir), "r"(&q) : "memory");
+            vu0_axisZ(&dir, &q);
             ForceUnparentLayoutObj(*(int *)(w + 0x41E4));
             SCRSetLWSGeometryWithZY(*(int *)(w + 0x41E4), 0, &pos, &dir, &YUnitVector);
             _SCRStartLWS(*(int *)(w + 0x41E4), -1, 4, 0);

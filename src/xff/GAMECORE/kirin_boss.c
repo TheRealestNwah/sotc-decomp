@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/kirin_boss.h"
 #include "gamecore/script_main.h"
 
@@ -155,22 +156,6 @@ static inline void copyQ(float *dst, float *src)
     *(s128 *)dst = *(s128 *)src;
 }
 
-static inline float distXZ(const float *a, const float *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
 /* Fills rank[0..n) with indices into val[0..m), ordered by value (the cave and slope rock loaders rank distances with it). */
 static void func_00061D40(int *rank, int n, int m, float *val)
 {
@@ -244,7 +229,7 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
                 c[0] = spawnXZ[i][0];
                 c[1] = spawnY[i / 4];
                 c[2] = spawnXZ[i][1];
-                dist[i] = distXZ(p, c);
+                dist[i] = vu0_distXZ(p, c);
             }
             func_00061D40(rank, 3, 8, dist);
             {
@@ -295,7 +280,7 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
                         *pk = -*pk;
                 }
                 copyQ(c, LPOS(lay));
-                if (distXZ(p, c) < 30.0f) {
+                if (vu0_distXZ(p, c) < 30.0f) {
                     c[0] = rotX[r];
                     c[1] = rotYZ[r / 4][0];
                     c[2] = rotYZ[r / 4][1];
@@ -372,7 +357,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                 c[0] = highPos[i][0];
                 c[1] = highPos[i][1];
                 c[2] = highPos[i][2];
-                dist[i] = distXZ(p, c);
+                dist[i] = vu0_distXZ(p, c);
             }
             func_00061D40(rank, 3, 5, dist);
             for (i = 0; i < 3; i++) {

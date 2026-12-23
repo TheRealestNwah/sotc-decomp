@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/cerberus_script.h"
 
 typedef float EyeVec[4] __attribute__((aligned(16)));
@@ -98,21 +99,6 @@ static void cerberus_thread(int *boss);
 static int clip_accept_other(int a, int b);
 static void falldown_shift_callback(void);
 
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
 static inline void quatPosMatrix(void *m0, void *q, void *p)
 {
     void *m = m0;
@@ -150,39 +136,12 @@ static inline void quatPosMatrix(void *m0, void *q, void *p)
                          : : "r"(m), "r"(q), "r"(p) : "memory");
 }
 
-static inline void sub4(float *d, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void quatMul(float *d, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                         "lqc2 vf12, 0x0(%1)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(d) : "memory");
-}
-
 static inline void rotQuat(float *d, float *a, int ang, void *axis)
 {
     float r[4] __attribute__((aligned(16)));
 
     SetQuaternionByAxisRotateVWithNoRegularize(r, ang, axis);
-    quatMul(d, a, r);
+    vu0_quatMul(d, a, r);
 }
 
 static inline int negAngle(float angle)
@@ -244,8 +203,8 @@ void nico_cerberusEye(void)
         }
         iosInverseMatrix(inv[0], m[0]);
         mp = m[0];
-        sub4(d, *(float **)(tlay + 0x134), *(float **)(glay + 0x134));
-        matApply(v, inv[0], d);
+        vu0_sub4(d, *(float **)(tlay + 0x134), *(float **)(glay + 0x134));
+        vu0_apply(v, inv[0], d);
         ax = SCRGetXZAngle(v) * 180.0f / 3.1415926f;
         ay = SCRGetYZAngle(v) * 180.0f / 3.1415926f;
         if (ABSF(ax) > limX)
@@ -557,17 +516,13 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
         lc = GetLayoutClass(obj);
         u.q = *(s128 *)GetGeometryPointerSurfacePlane(geo);
         u.v.y = 0.0f;
-        normalize3(&u.v);
+        vu0_unit3(&u.v);
 
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "qmtc2.ni %1, vf6\n"
-                             "vmulx.xyz vf5, vf5, vf6x\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(&u.v), "r"(-1.0f) : "memory");
+        vu0_mulBy3(&u.v, -1.0f);
         u.v.w = -1.0f;
-        axisZ(&up, *(void **)(lc + 0x13C));
+        vu0_axisZ(&up, *(void **)(lc + 0x13C));
         c = iosGetCosf(angle * 0.0174532925f);
-        d = dot3(&up, &u.v);
+        d = vu0_dot3(&up, &u.v);
         if (!(c < d))
             return 0;
         go = GetGeometryPointerObject(geo);
@@ -707,12 +662,12 @@ int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, l
         }
         if (ok != 0) {
             layout = GetLayoutClass(obj);
-            axisZ(&up, *(void **)(layout + 0x13C));
+            vu0_axisZ(&up, *(void **)(layout + 0x13C));
             pos = cc + 0x1000;
-            vsub(&dir, pos, *(void **)(layout + 0x134));
-            normalize3(&dir);
+            vu0_sub4(&dir, pos, *(void **)(layout + 0x134));
+            vu0_unit3(&dir);
             c = iosGetCosf(angle * 0.017453292519943295f);
-            len = dot3(&up, &dir);
+            len = vu0_dot3(&up, &dir);
             if (c < len) {
                 MakeGeometryPointerCollisionInfo(info, pos, coll, 0.0f, 0.0f);
                 SendCharaAttackMsg(obj, (void *)*(int *)coll, info, -1, 0.0f);
