@@ -1,4 +1,4 @@
-/* The MANAGER clip screen Source group (create_clip_screen .. get_screen_size_scale_screen_matrix). */
+/* The MANAGER clip screen Source group (create_clip_screen .. get_scissor_clip_matrix). */
 
 #include "manager/clip_screen.h"
 
@@ -254,4 +254,44 @@ static void func_000E9930(ClipMatrix m, int w, int h)
     m[3][0] = 2048.0f;
     m[3][1] = 2048.0f;
     m[3][3] = 1.0f;
+}
+
+void *get_clip_matrix(ClipScreen *p)
+{
+    return p->clip;
+}
+
+void *get_clip_matrix128(ClipScreen *p)
+{
+    return p->clip128;
+}
+
+void *get_clip_matrix256(ClipScreen *p)
+{
+    return p->clip256;
+}
+
+void *get_clip_matrix_fovignore(ClipScreen *p)
+{
+    return p->clipFovIgnore;
+}
+
+void *get_screen_matrix(ClipScreen *p)
+{
+    return p->screen;
+}
+
+void *get_screen_matrix128(ClipScreen *p)
+{
+    return p->screen128;
+}
+
+void *get_screen_matrix256(ClipScreen *p)
+{
+    return p->screen256;
+}
+
+void *get_scissor_clip_matrix(ClipScreen *p, int i)
+{
+    return p->scissorClip[i];
 }
