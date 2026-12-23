@@ -362,7 +362,7 @@ static void func_001289B8(Trail *w, u_long128 *pos, u_long128 *dir)
 /* Clears a worm's work and derives its joint spacing from the model's bone lengths. */
 void initWormIKWork(int obj, float k)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
+    WormWork *w = (WormWork *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
     ObjCharacter *chr = GetCharacterClass(obj);
     register char *s5 __asm__("$21") = (char *)chr->skeleton;
     float sum = 0.0f;
@@ -373,8 +373,8 @@ void initWormIKWork(int obj, float k)
     char *p;
 
     memset(w, 0, 0x18D0);
-    w[0x1298] = 0;
-    z = w + 0xEA0;
+    w->unk1298 = 0;
+    z = (char *)w->a;
     q = w;
     do {
         ReflectIK_initWormDynamics(q, &ZeroVector, &YUnitVector, &ZeroVector, k);
@@ -382,7 +382,7 @@ void initWormIKWork(int obj, float k)
         *z++ = 0;
     } while (--i >= 0);
     n = *(int *)(s5 + 4);
-    *(int *)(w + 0x1294) = n;
+    w->count = n;
     if (n > 0) {
     p = *(char **)(s5 + 8) + 0x10;
     m = n;
@@ -398,13 +398,13 @@ void initWormIKWork(int obj, float k)
         __asm__("");
     }
     { register int d __asm__("$2") = m - 1; sum = sum / (float)d; }
-    w[0x129B] = 1;
-    *(float *)(w + 0x1280) = 10.0f;
-    *(float *)(w + 0x1284) = -7.3499999f;
-    *(float *)(w + 0x1288) = 0.5f;
-    *(float *)(w + 0x1290) = sum * 6.0f;
+    w->unk129B = 1;
+    w->bounceRate = 10.0f;
+    w->gravity = -7.3499999f;
+    w->bounceRatio = 0.5f;
+    w->length = sum * 6.0f;
     {
-        char *y = w + 0xF00;
+        char *y = (char *)w->seg;
         int j = 0x1F;
         do {
             *(int *)(y + 8) = 0;
@@ -414,9 +414,9 @@ void initWormIKWork(int obj, float k)
             y += 0x1C;
         } while (--j >= 0);
     }
-    *(float *)(w + 0x128C) = 2.0f;
+    w->bankInterpSec = 2.0f;
     {
-        char *t = w + 0x12A0;
+        char *t = (char *)&w->trail;
         float v = sum * chr->scale[0];
         t[0x60C] = 1;
         *(int *)(t + 0x604) = 0;
@@ -555,15 +555,15 @@ void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
 /* Restarts a worm's trail from the poses of its 32 IK joints, the last joint first. */
 void nico_restartWormGenealogicalNodeFromOtherIK(WormCtrl *ctrl)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(ctrl->id) + 0x41B3) & ~0xF);
+    WormWork *w = (WormWork *)(((int)GetSCRCharaAIWorkPtr(ctrl->id) + 0x41B3) & ~0xF);
     Vec4 dir;
     int i;
 
     for (i = 0; i < 32; i++) {
-        vu0_axisY(&dir, (Vec4 *)(w + (32 - i) * 0x10 + 0xA20));
-        pushTrail((Trail *)(w + 0x12A0), (Vec4 *)(w + (32 - i) * 0x50 + 0x10), &dir);
+        vu0_axisY(&dir, (Vec4 *)((char *)w + (32 - i) * 0x10 + 0xA20));
+        pushTrail(&w->trail, (Vec4 *)((char *)w + (32 - i) * 0x50 + 0x10), &dir);
     }
-    *(signed char *)(w + 0x1298) = 1;
+    w->unk1298 = 1;
 }
 
 /* The float goes third here, which sets up the arguments in the Original's order. */
@@ -705,7 +705,7 @@ void nico_calcWormGenealogicalNodeTailBase(WormCtrl *ctrl)
 }
 
 /* A joint falling under its own dynamics: gravity, water surface, collision and bouncing. */
-static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *e, char *fp, int flag)
+static void func_00129E10(void *node, WormCtrl *arg, int id, WormWork *w, WormNode *e, char *fp, int flag)
 {
     V4 p10;
     V4 p20;
@@ -717,13 +717,13 @@ static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *
     float dt;
 
     *(s128 *)p30 = *(s128 *)&e[D_0017B8C8 + 1].position.f[0];
-    sp = w + 0xF00;
+    sp = (char *)w->seg;
     s = (Spring *)sp + D_0017B8C8;
     dt = gcGlobalVar.f190;
     p30[1] += 100.0f;
     r = clipNotWater(p30, &e[D_0017B8C8 + 1].position.f[0]);
     was = ((char *)(D_0017B8C8 + (int)w))[0xEA0];
-    if (w[0x1299] == 0) {
+    if (w->unk1299 == 0) {
         float hi = e[D_0017B8C8 + 1].position.f[1];
         float lo = e[D_0017B8C8].position.f[1];
         float d = hi - lo;
@@ -791,17 +791,17 @@ static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *
         }
     }
     *(s128 *)p10 = *(s128 *)&e[D_0017B8C8 + 1].position.f[0];
-    *(s128 *)p20 = *(s128 *)(w + D_0017B8C8 * 0x10 + 0xC30);
+    *(s128 *)p20 = *(s128 *)((char *)w + D_0017B8C8 * 0x10 + 0xC30);
     if (D_0017B8C8 % 6 == 0)
         charrootdyn_getCollisionDB(fp + 0xE20, *(char **)(fp + 0xE38) + *(short *)(fp + 0x370) * 4, id,
                 &e[D_0017B8C8].position.f[0],
-                                   w + D_0017B8C8 * 0x10 + 0xC20, *(float *)(w + 0x1290), *(int *)(fp + 0x1C0));
+                                   (char *)w + D_0017B8C8 * 0x10 + 0xC20, w->length, *(int *)(fp + 0x1C0));
     if (clipNotWater(p20, p10) != 0) {
         ((char *)(D_0017B8C8 + (int)w))[0xEA0] = 1;
-        w[0x1299] = 1;
+        w->unk1299 = 1;
     } else if (r != 0) {
         ((char *)(D_0017B8C8 + (int)w))[0xEA0] = 1;
-        w[0x1299] = 1;
+        w->unk1299 = 1;
         ((char *)(D_0017B8C8 + (int)w))[0xEE0] = 1;
     }
     if (((char *)(D_0017B8C8 + (int)w))[0xEA0] != 0) {
@@ -818,14 +818,14 @@ static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *
                 if (was == 0) {
                     springStart(s, e[D_0017B8C8 + 1].position.f[1], *(float *)(slide + 0x14), *(float *)(sp + 0x380),
                             *(float *)(sp + 0x388), gcGlobalVar.f190);
-                    *(float *)(w + D_0017B8C8 * 4 + 0xE20) = 0.95f;
+                    *(float *)((char *)w + D_0017B8C8 * 4 + 0xE20) = 0.95f;
                 } else {
                     springBounce(s, e[D_0017B8C8 + 1].position.f[1], *(float *)(slide + 0x14), gcGlobalVar.f190);
                 }
             } else {
                 ((char *)(D_0017B8C8 + (int)w))[0xEC0] = 0;
             }
-            if (vu0_dist3(&e[D_0017B8C8 + 1].position.f[0], w + D_0017B8C8 * 0x10 +
+            if (vu0_dist3(&e[D_0017B8C8 + 1].position.f[0], (char *)w + D_0017B8C8 * 0x10 +
                     0xC30) * gcGlobalVar.f194 < 0.39999998f)
                 ((char *)(D_0017B8C8 + (int)w))[0xEE0] = 1;
             else
@@ -837,7 +837,7 @@ static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *
         s->fC = m;
         s->f8 = m;
     }
-    *(s128 *)(w + D_0017B8C8 * 0x10 + 0xC30) = *(s128 *)&e[D_0017B8C8 + 1].position.f[0];
+    *(s128 *)((char *)w + D_0017B8C8 * 0x10 + 0xC30) = *(s128 *)&e[D_0017B8C8 + 1].position.f[0];
 }
 
 /* Head of a falling worm. The register pins reproduce the Original's argument and address setup, and
@@ -847,15 +847,15 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
     char *m = (char *)ctrl;
     char sp[0x20] __attribute__((aligned(16)));
     int s2 = *(int *)m;
-    char *wk = (char *)(((int)GetSCRCharaAIWorkPtr(s2) + 0x41B3) & ~0xF);
+    WormWork *wk = (WormWork *)(((int)GetSCRCharaAIWorkPtr(s2) + 0x41B3) & ~0xF);
     char *cc;
     char *e;
     int idx;
 
-    *(char *)(wk + 0x129B) = 1;
+    wk->unk129B = 1;
     D_0017B8C8 = 0;
-    vu0_axisY(sp, wk + 0xA20);
-    if (*(signed char *)(wk + 0x129A) == 0) {
+    vu0_axisY(sp, wk->rot);
+    if (wk->unk129A == 0) {
         {
         register char * pa1 __asm__("$5");
         register int pa2 __asm__("$6");
@@ -866,12 +866,12 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
         register int i0 __asm__("$2") = D_0017B8C8;
         register char *e0 __asm__("$4");
         pa1 = m; pa2 = s2;
-        e0 = wk + i0 * 0x50;
-        *(s128 *)(wk + i0 * 0x10 + 0xC20) = *(s128 *)(e0 + 0x10);
+        e0 = (char *)wk + i0 * 0x50;
+        *(s128 *)((char *)wk + i0 * 0x10 + 0xC20) = *(s128 *)(e0 + 0x10);
         e = e0;
         }
         pa3 = wk; pt0 = wk;
-        *(s128 *)(wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)((char *)((*(int *)(m + 0x14) << 6) + *(int *)(m + 8)) +
+        *(s128 *)((char *)wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)((char *)((*(int *)(m + 0x14) << 6) + *(int *)(m + 8)) +
                 0x30);
         func_00129E10(e + 0x70, (WormCtrl *)pa1, pa2, pa3, (WormNode *)pt0, cc, 1);
         }
@@ -885,7 +885,7 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
         { int dd = D_0017B8C8; register int o2 __asm__("$2") = *(int *)(m + 0x14);
         o2 = o2 * 0x10;
         o2 = o2 + *(int *)(m + 4);
-        *(s128 *)(wk + dd * 0x10 + 0xA20) = *(s128 *)o2; }
+        *(s128 *)((char *)wk + dd * 0x10 + 0xA20) = *(s128 *)o2; }
         { register int i2 __asm__("$2") = D_0017B8C8;
         i2 = i2 * 0x10;
         e = (char *)(i2 + (int)wk) + 0xA20; }
@@ -901,7 +901,7 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
 void nico_calcWormGenealogicalNodeDownNext(WormCtrl *arg)
 {
     int obj;
-    char *w;
+    WormWork *w;
     char *cls;
     WormNode *n;
     Vec4 *p;
@@ -910,13 +910,13 @@ void nico_calcWormGenealogicalNodeDownNext(WormCtrl *arg)
     w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & ~0xF);
     cls = GetCharacterClass(obj);
     p = &((WormNode *)w)[D_0017B8C8 + 1].velocity;
-    if (w[0x129A] == 0) {
+    if (w->unk129A == 0) {
         func_00129E10(p, arg, obj, w, (WormNode *)w, cls, 0);
-        n = (WormNode *)w + D_0017B8C8;
+        n = (WormNode *)(char *)w + D_0017B8C8;
         func_00128D00(&n->position, arg, &n[-1].position, (char *)arg->mtx + arg->idx * 64 + 0x30,
-                      (s128 *)(w + 0xA10) + D_0017B8C8, &n[1].position, 0, n->parameter);
-        vu0_quatMul((float *)((s128 *)(w + 0xA20) + D_0017B8C8), (float *)((s128 *)(w + 0xA10) + D_0017B8C8), (float *)(arg->rot + arg->idx));
-        vu0_normalize4((s128 *)(w + 0xA20) + D_0017B8C8);
+                      (s128 *)&w->attainVector + D_0017B8C8, &n[1].position, 0, n->parameter);
+        vu0_quatMul((float *)((s128 *)(w->rot) + D_0017B8C8), (float *)((s128 *)&w->attainVector + D_0017B8C8), (float *)(arg->rot + arg->idx));
+        vu0_normalize4((s128 *)(w->rot) + D_0017B8C8);
         D_0017B8C8++;
     } else {
         nico_calcWormGenealogicalNodeNextBase(arg);
@@ -939,10 +939,10 @@ void setWormIKBoundDynamics(WormWork *w, float f1, float f2, float f3)
 }
 
 /* Sets the turn limit of all 32 joints. */
-void setWormIKNodeLimit(char *w, float limit)
+void setWormIKNodeLimit(WormWork *w, float limit)
 {
     int i;
-    char *p = w + 0x9F0;
+    char *p = (char *)w + 0x9F0;
 
     for (i = 31; i >= 0; i--) {
         *(float *)p = limit;
@@ -1025,18 +1025,18 @@ void nico_calcWormGenealogicalNodeTail(WormCtrl *a)
 /* The last joint of a falling worm; flags the worm once every joint has settled. */
 void nico_calcWormGenealogicalNodeDownTail(WormCtrl *a)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(a->id) + 0x41B3) & ~0xF);
+    WormWork *w = (WormWork *)(((int)GetSCRCharaAIWorkPtr(a->id) + 0x41B3) & ~0xF);
     int ok;
     int i;
 
     nico_calcWormGenealogicalNodeTailBase(a);
     ok = 1;
-    for (i = 1; i < *(int *)(w + 0x1294) - 2; i++) {
-        if (((signed char *)(w + 0xEE0))[i] == 0)
+    for (i = 1; i < w->count - 2; i++) {
+        if (((signed char *)((char *)w + 0xEE0))[i] == 0)
             ok = 0;
     }
     if (ok)
-        w[0x129A] = 1;
+        w->unk129A = 1;
 }
 
 /* Passes its argument straight on. */
