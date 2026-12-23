@@ -1,6 +1,7 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "vu0.h"
 #include "gamecore/stage_obj_load.h"
 
 extern GcGlobal gcGlobalVar;
@@ -100,7 +101,6 @@ static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode);
 static void idleScript(void);
 
 struct Quad { s128 q; };
-
 
 static inline DldTable *dldTable(unsigned int *h)
 {
@@ -458,11 +458,6 @@ int checkReadyPlayerCollision(void)
     return 1;
 }
 
-static inline void setUnitVector(s128 *v)
-{
-    __asm__ volatile("sqc2 vf0, 0(%0)\n" : : "r"(v) : "memory");
-}
-
 int commonDataLoad(int *out)
 {
     float pos[4];
@@ -489,7 +484,7 @@ int commonDataLoad(int *out)
         loadStageLayout((unsigned int *)p, ptn, 0, 4);
     }
     *(s128 *)pos = ZeroPoint;
-    setUnitVector((s128 *)unit);
+    vu0_clear((s128 *)unit);
     D_0017A2C4 = loaded;
     B_001885D0 = *(s128 *)pos;
     B_001885E0 = *(s128 *)unit;
@@ -636,7 +631,7 @@ void reloadStage(int a, int b)
     struct Quad v[2];
 
     v[0] = *(struct Quad *)&ZeroPoint;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&v[1]) : "memory");
+    vu0_clear(&v[1]);
     if (a != 0) {
         D_0017A2C4 = a;
         D_0017A2C8 = b;

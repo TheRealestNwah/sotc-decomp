@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "vu0.h"
 #include "gamecore/gameutil.h"
 
 extern s128 YUnitVector;
@@ -189,17 +190,6 @@ static inline float vdot(void *a, void *b)
     return r;
 }
 
-static inline void vcross(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 static inline void vscale(void *out, void *a, float s)
 {
     __asm__ __volatile__("mfc1 $2, %2
@@ -213,15 +203,6 @@ static inline void vscale(void *out, void *a, float s)
                          "sqc2 vf5, 0x0(%0)
 "
                          : : "r"(out), "r"(a), "f"(s) : "$2", "memory");
-}
-
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void *mtx, void *target, void *axis,
@@ -252,7 +233,7 @@ float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void
         }
         if (diff <= s->f50 || prev == 0.0f) {
             float lim = s->f3C;
-            vcross(&v[2], &v[0], &v[1]);
+            vu0_cross(&v[2], &v[0], &v[1]);
             if (vdot(&v[2], axis) < 0.0f) {
                 res = -res;
             }
@@ -278,7 +259,7 @@ float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void
     if (0.0f < GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(s->cntrl) && mtx != 0) {
         GAMEUTIL_get_local_directionZ(&v[2], mtx);
         vscale(&v[3], axis, vdot(&v[2], axis));
-        vsub(&v[2], &v[2], &v[3]);
+        vu0_sub3(&v[2], &v[2], &v[3]);
         if (GAMEUTIL_check_and_get_normalize_vector(&v[2], 0, &v[2]) == 1) {
             float a;
             if (vdot(&v[2], &v[0]) < 0.0f) {
@@ -404,15 +385,7 @@ void GAMEUTIL_doit_col_plane_info_filter(char *f, char *in, float add)
         }
         if (I(in, 8) != 0) {
             if (I(f, 8) != 0 && !(F(f, 0x70) <= 0.0f)) {
-                __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                     "lqc2 vf6, 0x0(%2)\n"
-                                     "vsub.xyzw vf7, vf5, vf6\n"
-                                     "vmul.xyz vf7, vf7, vf7\n"
-                                     "vaddy.x vf7, vf7, vf7y\n"
-                                     "vaddz.x vf7, vf7, vf7z\n"
-                                     "qmfc2.ni $2, vf7\n"
-                                     "mtc1 $2, %0\n"
-                                     : "=f"(d) : "r"(f + 0x30), "r"(in + 0x30) : "$2");
+                d = vu0_distSq(f + 0x30, in + 0x30);
                 F(f, 0x64) = d;
                 if (!(F(f, 0x70) * F(f, 0x70) <= d)) {
                     if (P(f, 0x68) == 0 || P(f, 0x68) == target)
@@ -689,43 +662,17 @@ void GAMEUTIL_get_1p_right_analog_input(float *x, float *z)
     *z=v[2];
 }
 
-static inline void vecSubXYZ(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecDot(float *a, float *b)
-{
-    float dot;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-
 int GAMEUTIL_is_overtake_aim_position(float *base, float *a, float *b, int flat)
 {
     float da[4];
     float db[4];
 
-    vecSubXYZ(da, a, base);
-    vecSubXYZ(db, b, base);
+    vu0_sub3(da, a, base);
+    vu0_sub3(db, b, base);
     if (flat) {
         da[1] = db[1] = 0.0f;
     }
-    return vecDot(da, db) <= 0.0f;
+    return vu0_dot3(da, db) <= 0.0f;
 }
 
 int GAMEUTIL_is_advance_near_dir_to_aim_position(float *base, float *a, float *b, int flat)
@@ -733,12 +680,12 @@ int GAMEUTIL_is_advance_near_dir_to_aim_position(float *base, float *a, float *b
     float da[4];
     float db[4];
 
-    vecSubXYZ(da, a, base);
-    vecSubXYZ(db, b, a);
+    vu0_sub3(da, a, base);
+    vu0_sub3(db, b, a);
     if (flat) {
         da[1] = db[1] = 0.0f;
     }
-    return vecDot(da, db) <= 0.0f;
+    return vu0_dot3(da, db) <= 0.0f;
 }
 
 int GAMEUTIL_get_character_type(void *actor)
@@ -828,11 +775,7 @@ void GAMEUTIL_get_add_cur_stage_ofst_position(Vec4 *out, Vec4 *ofs)
 {
     Vec4 c;
     GetStageCenter(&c, get_camera_position(get_main_cameraman_camera_obj()));
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "lqc2 vf06, 0(%2)\n"
-                         "vadd.xyz vf05, vf05, vf06\n"
-                         "sqc2 vf05, 0(%0)\n"
-                         : : "r"(out), "r"(ofs), "r"(&c) : "memory");
+    vu0_add3(out, ofs, &c);
 }
 
 void *GAMEUTIL_get_player_obj(void)
@@ -917,21 +860,7 @@ int GAMEUTIL_get_player_look_around_direction(float *out, void *obj)
             if (flag == isPlayer) {
                 r = GAMEUTIL_get_node_quaternion_posi_by_id(q, pos, obj, SkelFocusDef_PLAYER_HEAD[2]);
                 if (r == flag) {
-                    __asm__ __volatile__("lqc2 vf04, 0(%1)\n"
-                                         "vmul.xyzw vf05, vf04, vf04\n"
-                                         "vmr32.xyzw vf06, vf04\n"
-                                         "vmul.xyzw vf07, vf06, vf04\n"
-                                         "vaddy.z vf06, vf00, vf07y\n"
-                                         "vsubw.z vf06, vf06, vf07w\n"
-                                         "vsubx.y vf06, vf00, vf05x\n"
-                                         "vsubz.y vf06, vf06, vf05z\n"
-                                         "vaddz.x vf06, vf07, vf07z\n"
-                                         "vsub.w vf06, vf00, vf00\n"
-                                         "vadd.w vf05, vf00, vf00\n"
-                                         "vmulw.xyz vf06, vf06, vf05w\n"
-                                         "vaddw.y vf06, vf06, vf00w\n"
-                                         "sqc2 vf06, 0(%0)\n"
-                                         : : "r"(out), "r"(q) : "memory");
+                    vu0_axisY(out, q);
                     return r;
                 }
             }
@@ -1284,8 +1213,8 @@ void GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, i
 {
     float v0[4] __attribute__((aligned(16)));
     float v1[4] __attribute__((aligned(16)));
-    VU_SUB_XYZ(v0, p0, base);
-    VU_SUB_XYZ(v1, p1, base);
+    vu0_sub3(v0, p0, base);
+    vu0_sub3(v1, p1, base);
     GAMEUTIL_doit_look_at_vs_offset_vec(c, b, v0, (void *)d, v1, (void *)e, unused_f, speed);
 }
 
@@ -1331,20 +1260,12 @@ void GAMEUTIL_set_parameter_col_plane_info_filter(char *p, float f1, float f2)
     *(float *)(p + 0x74) = f2;
 }
 
-static inline float fsqrt(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 float GAMEUTIL_disp_col_plane_info_filter_debug(char *plane, float x, float y0, float dy)
 {
     float y = GAMEUTIL_disp_col_plane_info_debug(plane, x, y0, dy);
     kPrintf((int)x, (int)y, RO_0017C798, *(float *)(plane + 0x6C), *(float *)(plane + 0x74));
     y += dy;
-    kPrintf((int)x, (int)y, RO_0017C7B8, fsqrt(*(float *)(plane + 0x64)), *(float *)(plane + 0x70));
+    kPrintf((int)x, (int)y, RO_0017C7B8, vu0_sqrt(*(float *)(plane + 0x64)), *(float *)(plane + 0x70));
     y += dy;
     return y + dy;
 }
@@ -1366,24 +1287,9 @@ void GAMEUTIL_set_parameter_position_filter(void *arg0, float fparg0)
     (*(float *)((char *)(arg0) + 0x24)) = fparg0;
 }
 
-static inline float distanceSquared(void *a, void *b)
-{
-    float distance;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(distance) : "r"(a), "r"(b) : "$2");
-    return distance;
-}
-
 int GAMEUTIL_doit_position_filter(PositionFilterState *filter, Vec4 *position, int mode)
 {
-    if (mode == 1 || distanceSquared(filter, position) >= filter->threshold * filter->threshold) {
+    if (mode == 1 || vu0_distSq(filter, position) >= filter->threshold * filter->threshold) {
         filter->previous.q = filter->current.q;
         filter->current.q = position->q;
         filter->updated = 1;
@@ -1415,11 +1321,7 @@ void GAMEUTIL_set_data_by_dynamics_collision_info(char *o, void *src, int filter
     else
         CopyCollisionDynamics(o + 0x10, src);
     GetCollisionDBCurrentPointOnLastPlane(o + 0x40, o + 0x30, o + 0x10);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(o + 0x50), "r"(o + 0x10), "r"(o + 0x40) : "memory");
+    vu0_sub3(o + 0x50, o + 0x10, o + 0x40);
     if (GAMEUTIL_is_nearly_equal_zero3D(o + 0x50, 0.001f) == 1)
         *(int *)o = 1;
     else

@@ -1,5 +1,6 @@
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
+#include "vu0.h"
 #include "gamecore/bird_script.h"
 
 extern char rootPtn[];
@@ -46,7 +47,7 @@ void nico_birdBossStart(void)
     setReductionCosUserPathWork(w + 4, 2.09439504f);
     w[0x41B4 / 4] = 0;
     w[0x41B8 / 4] = 0;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"((char *)w + 0x41C0) : "memory");
+    vu0_clear((char *)w + 0x41C0);
     w[0x41D4 / 4] = 0;
     w[0x41D8 / 4] = 0;
     isysJumpSubThread(func_00034C98, w);
@@ -62,20 +63,6 @@ extern short *getConnectLineArray(int, int);
 extern short *getLineData(int, short);
 extern float *getPointData(int, short);
 extern void setAttainmentPos(int, int);
-static inline void normalize3(float *v)
-{
-__asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 /* returns no value; a void return type moves the scheduling (3 more diffs) */
 static inline short sub4(float *d, float *a, float *b)
 {
@@ -84,22 +71,6 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline float dot3(float *a, float *b)
-{
-  float r;
-__asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-  return r;
 }
 
 void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
@@ -158,9 +129,9 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
                          : : "r"(q0), "r"(pa), "r"(lp) : "memory");
     }
     sub4(q1, p, (float *) *pp);
-    normalize3(q0);
-    normalize3(q1);
-    *(float *)(pp + 8) = dot3(q0, q1);
+    vu0_unit3(q0);
+    vu0_unit3(q1);
+    *(float *)(pp + 8) = vu0_dot3(q0, q1);
   }
 
   }
@@ -190,17 +161,7 @@ static void func_00034C98(char *w)
         *(float *)(w + 0x41D8) = *(float *)(w + 0x41D4);
         layout = GetLayoutClass((int)th);
         other = *(char **)(getSCRDataCtrlWork(th) + 0x407C);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vsub.xyzw vf7, vf5, vf6\n"
-                             "vmul.xz vf7, vf7, vf7\n"
-                             "vaddz.x vf7, vf7, vf7z\n"
-                             "vsqrt Q, vf7x\n"
-                             "vwaitq\n"
-                             "cfc2 $2, $vi22\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(d) : "r"(*(float **)(layout + 0x134)), "r"(*(float **)(other + 0x134))
-                             : "$2");
+        d = vu0_distXZ(*(float **)(layout + 0x134), *(float **)(other + 0x134));
         *(float *)(w + 0x41D4) = d;
         isysGetThisSubThread();
         SCRExecBossPostProcess(*(int *)w);

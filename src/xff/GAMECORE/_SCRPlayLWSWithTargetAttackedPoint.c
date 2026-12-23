@@ -1,3 +1,5 @@
+#include "vu0.h"
+
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef struct {
     int id;
@@ -31,16 +33,6 @@ extern float *GetGeometryPointerSurfacePlane(void *);
 extern void iosGetArbitraryUpVectorElement(float *, float *);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
 extern void GetGeometryPointerQuaternion(float *, void *);
-#define VU_QUAT_MUL(dst, a, b)     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"                          "lqc2 vf12, 0x0(%1)\n"                          "vmul.xyzw vf13, vf11, vf12\n"                          "vaddy.x vf13, vf13, vf13y\n"                          "vaddz.x vf13, vf13, vf13z\n"                          "vsubx.w vf13, vf13, vf13x\n"                          "vmulw.xyz vf14, vf12, vf11w\n"                          "vmulw.xyz vf15, vf11, vf12w\n"                          "vopmula.xyz ACC, vf12, vf11\n"                          "vopmsub.xyz vf16, vf11, vf12\n"                          "vadd.xyz vf13, vf14, vf15\n"                          "vadd.xyz vf13, vf13, vf16\n"                          "sqc2 vf13, 0x0(%2)\n"                          : : "r"(a), "r"(b), "r"(dst) : "memory")
-static inline void quatConj(float *out, float *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 void *_SCRPlayLWSWithTargetAttackedPoint(int id, int target)
 {
     Vec4 up;
@@ -58,8 +50,8 @@ void *_SCRPlayLWSWithTargetAttackedPoint(int id, int target)
     iosGetArbitraryUpVectorElement(up, plane);
     GetQuaternionByAxisDirZY(dq, up, plane);
     GetGeometryPointerQuaternion(gq, geo);
-    quatConj(gq, gq);
-    VU_QUAT_MUL(q, gq, dq);
+    vu0_quatConj(gq, gq);
+    vu0_quatMul(q, gq, dq);
     zp = ZeroPoint;
     s.id = id;
     s.ptn = rootPtn;

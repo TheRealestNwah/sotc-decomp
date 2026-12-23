@@ -473,43 +473,6 @@ static inline float dot4(void *a, void *b)
     return r;
 }
 
-static inline void lerp4(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-static inline void quatRotY(void *dst, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q) : "memory");
-}
-
-static inline void quatIdentity(void *q)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(q) : "memory");
-}
-
 static inline void quatNormalize(void *dst, void *src)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
@@ -526,7 +489,7 @@ static inline void quatNormalize(void *dst, void *src)
 
 static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
-    lerp4(out, a, b, t);
+    vu0_lerp4(out, a, b, t);
     quatNormalize(out, out);
 }
 
@@ -797,10 +760,10 @@ static void arrowManagerThread(void)
                             if (__builtin_fabsf(iosGetACosfExact(a->x20.v.w) * 2.0f) < 0.26179937f)
                                 GetAdjustQuaternion(&a->x20, &a->x20, 0.26179937f);
                         } else {
-                            quatIdentity(&a->x20);
+                            vu0_clear(&a->x20);
                         }
                     } else {
-                        quatIdentity(&a->x20);
+                        vu0_clear(&a->x20);
                     }
                     if (20.0f < vu0_length3(&l->vel)) {
                         vu0_normalize3(&l->vel, &l->vel);
@@ -830,7 +793,7 @@ static void arrowManagerThread(void)
                     static const Vec down = { 0.0f, -1.0f, 0.0f, 1.0f };
                     float r;
                     *(Vec *)&u.v[3] = down;
-                    quatRotY(&u.v[2], l->rot);
+                    vu0_axisZ(&u.v[2], l->rot);
                     GetDifferencialQuaternionWithNoRegularize(&u.v[1], &u.v[3], &u.v[2], &XUnitVector);
                     vu0_quatMul(&u.v[1], &u.v[1], l->rot);
                     quatNormalize(&u.v[1], &u.v[1]);
@@ -1049,7 +1012,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     n->x44 = sp;
     rg = sp;
     __asm__ __volatile__("" : : : "memory");
-    quatRotY(q, *(Vec **)(lc + 0x13C));
+    vu0_axisZ(q, *(Vec **)(lc + 0x13C));
     switch (n->kind) {
     case 4:
     case 6:
@@ -1125,39 +1088,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(pos) : "memory");
 }
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
 /* A position pointer read as part of a quadword, so the load may alias a preceding quadword store. */
 typedef union {
     s128 q;
@@ -1188,12 +1118,12 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
         *(s128 *)p0 = **(s128 **)(lc + 0x134);
         *(s128 *)p1 = *(s128 *)((UQ *)(lc + 0x138))->p[0];
     } else {
-        quatRotY(tmp, *(float **)(lc + 0x13C));
+        vu0_axisZ(tmp, *(float **)(lc + 0x13C));
         vu0_scale3(tmp, tmp, -0.65f);
         vu0_add3(p0, *(float **)(lc + 0x134), tmp);
         vu0_add3(p1, *(float **)(lc + 0x138), tmp);
     }
-    matInverse(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
+    vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
     vu0_sub3(dir, inv[3], p0);
     vu0_normalize3(dir, dir);
     vu0_sub4(axis, p0, p1);
@@ -1209,7 +1139,7 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
     glBlendFunc(5, 6);
     glEnd();
     glBegin(5);
-    matInverse(inv2[0], m[0]);
+    vu0_invert(inv2[0], m[0]);
     vu0_apply(lp, inv2[0], p0);
     glColor4f(0.7f, 0.7f, 0.7f, 0.0f);
     glVertex3f(-0.01f, 0.0f, 0.0f);
@@ -1317,7 +1247,7 @@ static void arrowStickUpdate(Arrow *o)
                 GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
                 vu0_quatMul(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C), &o->hitRot);
                 quatNormalize(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C));
-                quatRotY(tmp, *(float **)(c_ + 0x13C));
+                vu0_axisZ(tmp, *(float **)(c_ + 0x13C));
                 if (o->kind != 5) {
                     vu0_scale3(tmp, tmp, -0.5f);
                 } else {
@@ -1341,7 +1271,7 @@ static void arrowStickUpdate(Arrow *o)
             GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
             vu0_quatMul(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C), &o->hitRot);
             quatNormalize(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C));
-            quatRotY(tmp, *(float **)(c_ + 0x13C));
+            vu0_axisZ(tmp, *(float **)(c_ + 0x13C));
             if (o->kind != 5) {
                 vu0_scale3(tmp, tmp, -0.5f);
             } else {
