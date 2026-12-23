@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/weakpoint_effect.h"
 
 /* Blood, weak-point glow and boss death effects, the film burn and the end of the ending demo. */
@@ -45,11 +46,6 @@ static inline void splitWeights(void *bone, void *frac, void *src)
                          "sqc2 vf25, 0x0(%0)\n"
                          "sqc2 vf24, 0x0(%1)\n"
                          : : "r"(bone), "r"(frac), "r"(src) : "memory");
-}
-
-static inline void unitVec(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
 }
 
 static inline void clearSum(void)
@@ -304,7 +300,7 @@ static int func_0004C940(BloodWork *work, Layout *layout, Model *m, void *pos, i
                 Vec4 v = { vtx[i].x, vtx[i].y, vtx[i].z, 1.0f };
                 int j;
 
-                unitVec(&sum);
+                vu0_clear(&sum);
                 splitWeights(bone, frac, &t);
                 clearSum();
                 for (j = 0; j < n; j++)
@@ -544,7 +540,7 @@ static int func_0004D8B0(Layout *layout, Model *m, void *pos, int a3, int a4)
                     Vec4 sum;
                     Vec4 v = { vtx[i].x, vtx[i].y, vtx[i].z, 1.0f };
 
-                    unitVec(&sum);
+                    vu0_clear(&sum);
                     splitWeights(bone, frac, &t);
                     clearSum();
                     for (j = 0; j < n; j++)

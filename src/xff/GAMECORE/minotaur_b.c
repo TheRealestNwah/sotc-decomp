@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "vu0.h"
 #include "gamecore/minotaur_b.h"
 
 extern char rootPtn[];
@@ -25,35 +26,6 @@ extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-static inline void vecScale(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(v), "r"(s), "r"(out) : "memory");
-}
-static inline void vecAdd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
 extern int *DldSysUndefSymbol;
 extern char *GetCharacterClass(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
@@ -87,22 +59,6 @@ static inline char *dldResolve(unsigned int *h)
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
 
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-static inline float distXZ(float *a, float *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 extern void SCRExecBossPreProcess(int);
@@ -162,9 +118,9 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
         if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006A9C0, &held) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
-            vecNormalize(&nrm);
-            vecScale(&v80, &nrm, 30.0f);
-            vecAdd(&v80, &v70, &v80);
+            vu0_unit3(&nrm);
+            vu0_scale3(&v80, &nrm, 30.0f);
+            vu0_add3(&v80, &v70, &v80);
             v80.w = 1.0f;
             if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, T_0006A9C0, &held) != 0)
                 hit = 1;
@@ -175,12 +131,12 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
         *(volatile float *)&nrm.y = 0.0f;
-        vecNormalize(&nrm);
-        vecScale(&v80, &nrm, a);
-        vecAdd(&v80, buf + 0x40, &v80);
+        vu0_unit3(&nrm);
+        vu0_scale3(&v80, &nrm, a);
+        vu0_add3(&v80, buf + 0x40, &v80);
         v80.y += b;
         v80.w = 1.0f;
-        vecScale(&v90, &nrm, -1.0f);
+        vu0_scale3(&v90, &nrm, -1.0f);
         v90.w = 1.0f;
         setAttainmentPosAndDir(attain, &v80, &v90);
     }
@@ -203,7 +159,7 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
         if (dldResolve(bone) == *slot) {
             bone = 0;
             lay = GetLayoutClass(*(void **)(obj + 8));
-            if (__builtin_fabsf(distXZ(*(float **)(lay + 0x134), *(float **)(GetLayoutClass(self) + 0x134))) < dist) {
+            if (__builtin_fabsf(vu0_distXZ(*(float **)(lay + 0x134), *(float **)(GetLayoutClass(self) + 0x134))) < dist) {
                 for (i = 0; i < 12; i++) {
                     switch (i) {
                     case 0:

@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "vu0.h"
 #include "gamecore/knight_boss.h"
 
 extern char rootPtn[];
@@ -97,75 +98,11 @@ static void func_000631A0(void *character)
         _SCRStartLWS((*(GameObj * *)&GameObject_KNIGHT_NECK_PARTS)->id, -1, 6, 0);
         GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_UDE_R->id, 1);
         StabilizeToYRotQuaternion(&L.q);
-        __asm__ __volatile__("lqc2 vf4, 0x0(%0)
-"
-                             "vmul.xyzw vf5, vf4, vf4
-"
-                             "vmr32.xyzw vf6, vf4
-"
-                             "vmul.xyzw vf7, vf6, vf4
-"
-                             "vmr32.xyzw vf6, vf6
-"
-                             "vmul.xyzw vf8, vf6, vf4
-"
-                             "vsubx.z vf6, vf0, vf5x
-"
-                             "vsuby.z vf6, vf6, vf5y
-"
-                             "vaddw.y vf6, vf7, vf7w
-"
-                             "vsuby.x vf6, vf8, vf8y
-"
-                             "vsub.w vf6, vf0, vf0
-"
-                             "vadd.w vf5, vf0, vf0
-"
-                             "vmulw.xyz vf6, vf6, vf5w
-"
-                             "vaddw.z vf6, vf6, vf0w
-"
-                             "sqc2 vf6, 0x0(%1)
-"
-                             :
-                             : "r"(&L.q), "r"(&L.rot)
-                             : "memory");
+        vu0_axisZ(&L.rot, &L.q);
         SCRSetLWSGeometryWithZY((*(GameObj * *)&GameObject_KNIGHT_ARM_BREAK)->id, 0, &L.pos, &L.rot, YUnitVector);
         GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_NECK->id, 0);
         StabilizeToYRotQuaternion(&L.q);
-        __asm__ __volatile__("lqc2 vf4, 0x0(%0)
-"
-                             "vmul.xyzw vf5, vf4, vf4
-"
-                             "vmr32.xyzw vf6, vf4
-"
-                             "vmul.xyzw vf7, vf6, vf4
-"
-                             "vmr32.xyzw vf6, vf6
-"
-                             "vmul.xyzw vf8, vf6, vf4
-"
-                             "vsubx.z vf6, vf0, vf5x
-"
-                             "vsuby.z vf6, vf6, vf5y
-"
-                             "vaddw.y vf6, vf7, vf7w
-"
-                             "vsuby.x vf6, vf8, vf8y
-"
-                             "vsub.w vf6, vf0, vf0
-"
-                             "vadd.w vf5, vf0, vf0
-"
-                             "vmulw.xyz vf6, vf6, vf5w
-"
-                             "vaddw.z vf6, vf6, vf0w
-"
-                             "sqc2 vf6, 0x0(%1)
-"
-                             :
-                             : "r"(&L.q), "r"(&L.rot)
-                             : "memory");
+        vu0_axisZ(&L.rot, &L.q);
         SCRSetLWSGeometryWithZY((*(GameObj * *)&GameObject_KNIGHT_NECK_BREAK)->id, 0, &L.pos, &L.rot, YUnitVector);
         _SCRStartLWS((*(GameObj * *)&GameObject_KNIGHT_ARM_BREAK)->id, -1, 6, 0);
         _SCRStartLWS((*(GameObj * *)&GameObject_KNIGHT_NECK_BREAK)->id, -1, 6, 0);

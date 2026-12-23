@@ -27,27 +27,6 @@ extern void setAttainmentPosAndLock(char *, void *);
 extern void setOffsetParamWormCtrlWork(void *, void *, int, float, float);
 extern void CheckCollisionInsideOfSurfaceXZ(void *, void *, void *);
 
-/* The front (z) axis of a layout's root quaternion. */
-static inline void quatFrontAxis(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
 /* Casts a ray toward the target when the boss faces it within the angle, and keeps the wall it hits
  * (1: wall within range, 2: too close, 3: no hit) with the hit position and direction. */
 void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float f21)
@@ -77,7 +56,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
     *(int *)(ai + 0x5AA0) = 0;
     if (getPassageNum(data) < 2) {
         s0 = (char *)&L.v20;
-        quatFrontAxis(s0, *(char **)(lay + 0x13C));
+        vu0_axisZ(s0, *(char **)(lay + 0x13C));
         L.v20.y = 0.0f;
         vu0_normalize3(s0, s0);
         s1 = (char *)&L.v10;
@@ -212,19 +191,6 @@ void SCRFuncNargaSetPlayerDamage(void *actor, int value)
     *(int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x5AA4) = value;
 }
 
-static inline float distanceXZ(float *a, float *b)
-{
-    float distance;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n" "lqc2 vf6, 0(%2)\n"
-        "vsub.xyzw vf7, vf5, vf6\n"
-        "vmul.xz vf7, vf7, vf7\n" "vaddz.x vf7, vf7, vf7z\n"
-        "vsqrt Q, vf7x\n" "vwaitq\n" "cfc2 $2, $vi22\n"
-        "mtc1 $2, %0\n"
-        : "=f"(distance) : "r"(a), "r"(b) : "$2");
-    return distance;
-}
-
 void SCRFuncNargaSetPlayerAttainmentPos(void *actor, float distance)
 {
     VecQ result[5];
@@ -238,7 +204,7 @@ void SCRFuncNargaSetPlayerAttainmentPos(void *actor, float distance)
         if (ClipCollisionDirectCallBack(result, *(void **)(layout + 0x134),
                 *(void **)(*(char **)(work + 0x407C) + 0x134), group,
                 0, 0, 0, callback, 0)) {
-            if (distanceXZ(*(float **)(*(char **)(work + 0x407C) + 0x134), result[4].f) < distance) {
+            if (vu0_distXZ(*(float **)(*(char **)(work + 0x407C) + 0x134), result[4].f) < distance) {
                 setAttainmentPos(work, &result[4]);
                 return;
             }
@@ -282,7 +248,7 @@ int SCRConditionNargaStruggleStart(void *obj, float dist)
     char buf[0x50];
     void *grp;
 
-    quatFrontAxis(&v, *(void **)(l + 0x13C));
+    vu0_axisZ(&v, *(void **)(l + 0x13C));
     v.y = 0.0f;
     vu0_normalize3(&v, &v);
     vu0_scale3(&v, &v, dist);
