@@ -24,6 +24,17 @@ typedef struct {
     char pad31[0xF];
 } DistantLight;
 
+/* A light picked for one lit object. */
+typedef struct {
+    LightVec pos;
+    LightVec dir;
+    LightVec color;
+    int flags;
+    int id;
+    float impact;
+    float range;
+} WorkLight;
+
 /* GlobalLightWork.flags */
 #define GLOBAL_LIGHT_SPHERE 1
 #define GLOBAL_LIGHT_BOX 2
@@ -90,12 +101,20 @@ typedef struct {
     GlobalLightWork ambient; /* the stage's default light */
     GlobalLightWork out;     /* the blended result */
     DistantLight saved[3];   /* ambient's distant lights, restored afterwards */
-    char pad450[0xC0];
+    WorkLight work[3];
     int count;
-    char pad514[0x2C];
+    char pad514[0x1C];
+    int workNum; /* 0x530 */
+    WorkLight *activeWork[3];
     GlobalLightWork *selected[0x21];
     GlobalLightWork *list[1];
 } GlobalLightContext;
+
+/* A light's definition in an animation. */
+typedef struct {
+    char pad0[0x24];
+    int id;
+} GlobalLightDef;
 
 typedef struct {
     s128 pos;
@@ -118,5 +137,15 @@ void UpdateGlobalLightInRange(GlobalLightWork *w, void *update);
 void UpdateGlobalLightOutRange(GlobalLightWork *w, void *update);
 void UpdateGlobalLightAmbient(GlobalLightWork *w, void *update);
 void UpdateGlobalLightDistant(GlobalLightWork *w, void *update);
+int IsEnvelopeDistantLightType(GlobalLightWork *w, GlobalLightDef *def);
+int globalLightCalcLightNum(GlobalLightWork *w, int type);
+void CalcColorParamDistantLight(DistantLight *light);
+void CalcColorParamAmbientLight(GlobalLightWork *w);
+void SetWorkFromGlobalLight(GlobalLightContext *gl);
+
+/* src/xff/MANAGER/worklight.c */
+WorkLight *GetNextWorkLightClass(GlobalLightContext *gl);
+WorkLight *GetImpactWorstWorkLightClass(GlobalLightContext *gl);
+void GetDirColorFromWorkLight(s128 *dir, void *color, WorkLight *light);
 
 #endif /* MANAGER_GLOBALLIGHT_H */
