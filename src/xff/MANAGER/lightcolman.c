@@ -16,6 +16,10 @@ extern void isysGroupForExit(int, int);
 extern int *isysGroupForFirst(int, int);
 extern int *isysGroupForNext(int *, int);
 extern void isysInitGroup(char *);
+extern void *_isysCreateObj(void *, int, int, int, void *, int);
+extern void deleteGlobalLightObj(void);
+extern void deleteGameLightObj(void);
+extern void isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void *memset(void *, int, unsigned int);
 extern int ExecGlobalLightMan(void *, void *);
 extern void SetWorkFromGlobalLight(void *);
@@ -35,6 +39,32 @@ extern char RO_0013F840[];
 /* Per-frame light list refresh on the scratchpad (0x70000000): copies the light
    manager state in, deletes lights flagged for removal, then rebuilds the global and game light
    pointer lists. */
+/* Creates the free global and game light objects. */
+void CreateLightColMan(void *heap)
+{
+    char *manager = D_00136C00;
+    int i;
+
+    for (i = 0; i < 128; i++) {
+        void *object = _isysCreateObj(heap, 0x19, 0x170, 0x170, deleteGlobalLightObj, 16);
+        if (object != 0) {
+            void *light = GetGlobalLightClass((int)object);
+            if (light != 0)
+                memset(light, 0, 0x150);
+            isysAddGroupWithLinkParam(object, manager + 0x514, 0, 0);
+        }
+    }
+    for (i = 0; i < 256; i++) {
+        void *object = _isysCreateObj(heap, 0x1A, 0x80, 0x80, deleteGameLightObj, 16);
+        if (object != 0) {
+            void *light = GetGameLightClass((int)object);
+            if (light != 0)
+                memset(light, 0, 0x60);
+            isysAddGroupWithLinkParam(object, manager + 0x524, 0, 0);
+        }
+    }
+}
+
 void LoopExecPreLightColMan(void)
 {
     int n = 0;
