@@ -3,6 +3,8 @@
 #include "kernel/gspacket.h"
 
 extern GsPacket *D_00040BF4;
+extern int D_00040BF8; /* draw sprites in strips of 64 pixels */
+extern Tail48 D_00040C00;
 extern u64 *iosGetPacketPtrPath1(void);
 extern void iosSetPacketPtrPath1(u64 *);
 extern void iosDlChainTailCurrent(void *);
@@ -243,4 +245,186 @@ void gsBoxLine(float *rect, int *color, int w)
     GSREG(4, XYZ(v.i[0] - w, v.i[1]));
     GSREG(0x47, 0x5164D);
     gsRegEnd();
+}
+
+#define SPRITE_XYZ(x, y, z) (((x) + 0x8000) | ((u64)((y) + 0x8000) << 16) | ((u64)(z) << 32))
+
+#define SCISSOR(x0, x1, y0, y1) ((u64)(x0) | ((u64)(x1) << 16) | ((u64)(y0) << 32) | ((u64)(y1) << 48))
+
+#define UV(u, v) (((u) + 8) | ((u64)((v) + 8) << 16))
+
+void spriteNoTexFast(int x, int y, int w, int h, unsigned int z, int *rgba, int abe)
+{
+    int pw, ph, n, i, stripWidth, partialStrip;
+
+    if (D_00040BF8 == 0) {
+        GSREG(0, (abe << 6) | 6);
+        GSREG(1, RGBAQ(rgba));
+        GSREG(4, SPRITE_XYZ(x, y, z));
+        GSREG(4, SPRITE_XYZ(x + w, y + h, z));
+    } else {
+        stripWidth = 64;
+        pw = w >> 4;
+        ph = h >> 4;
+        partialStrip = (pw % stripWidth) != 0;
+        GSREG(1, RGBAQ(rgba));
+        GSREG(0, (abe << 6) | 6);
+        n = (w >> 10) + partialStrip;
+        for (i = 0; i < n; i++) {
+            GSREG(0x40, SCISSOR(i * stripWidth, (i + 1) * stripWidth - 1, 0, ph - 1));
+            GSREG(4, SPRITE_XYZ(x, y, z));
+            GSREG(4, SPRITE_XYZ(x + w, y + h, z));
+        }
+        GSREG(0x40, SCISSOR(0, pw - 1, 0, ph - 1));
+    }
+}
+
+/* The single-sprite block is written twice, for D_00040BF8 == 0 and for a sprite no
+   wider than one strip; gcc cross-jumps the copies into one after register
+   allocation, and the extra copy shapes the register priorities like the Original. */
+void spriteTexFast(int x, int y, int w, int h, unsigned int z, SpriteUV *uv, int *rgba, int abe)
+{
+    int pw, ph, i, partialStrip, stripWidth;
+    if (D_00040BF8 == 0) {
+        GSREG(0, (abe << 6) | 0x116);
+        GSREG(1, RGBAQ(rgba));
+        GSREG(3, UV(uv->rect.u, uv->rect.v));
+        GSREG(4, SPRITE_XYZ(x, y, z));
+        GSREG(3, UV(uv->rect.u + uv->rect.w, uv->rect.v + uv->rect.h));
+        GSREG(4, SPRITE_XYZ(x + w, y + h, z));
+    } else {
+        stripWidth = 64;
+        pw = w >> 4;
+        ph = h >> 4;
+        partialStrip = (pw % stripWidth) != 0;
+        if (pw <= stripWidth) {
+            GSREG(0, (abe << 6) | 0x116);
+            GSREG(1, RGBAQ(rgba));
+            GSREG(3, UV(uv->rect.u, uv->rect.v));
+            GSREG(4, SPRITE_XYZ(x, y, z));
+            GSREG(3, UV(uv->rect.u + uv->rect.w, uv->rect.v + uv->rect.h));
+            GSREG(4, SPRITE_XYZ(x + w, y + h, z));
+        } else {
+            GSREG(1, RGBAQ(rgba));
+            GSREG(0, (abe << 6) | 0x116);
+            for (i = 0; i < (w >> 10) + partialStrip; i++) {
+                GSREG(0x40, SCISSOR(i * stripWidth, (i + 1) * stripWidth - 1, 0, ph - 1));
+                GSREG(3, UV(uv->rect.u, uv->rect.v));
+                GSREG(4, SPRITE_XYZ(x, y, z));
+                GSREG(3, UV(uv->rect.u + uv->rect.w, uv->rect.v + uv->rect.h));
+                GSREG(4, SPRITE_XYZ(x + w, y + h, z));
+            }
+            GSREG(0x40, SCISSOR(0, pw - 1, 0, ph - 1));
+        }
+    }
+}
+
+/* Appends a GS register write in A+D form (data, then register address). */
+void gsReg(long reg, long data)
+{
+    GSREG(reg, data);
+}
+
+void *getSpriteDrawFirst(void)
+{
+    return &D_00040BF8;
+}
+
+void gsReglist(void)
+{
+}
+
+void iosTransTex(void *src, int dbp, int w, int h, int psm)
+{
+    u64 *p;
+    char *q;
+    int qwc;
+    u64 n;
+
+    q = (char *)iosGetPacketPtrPath1();
+    if (q == 0) {
+        return;
+    }
+    p = (u64 *)q;
+    ((GifTagQ *)&p[2])->q = 0;
+    ((GifTagQ *)&p[2])->b.EOP = 1;
+    ((GifTagQ *)&p[2])->b.NREG = 1;
+    ((GifTagQ *)&p[2])->b.NLOOP = 4;
+    ((GifTagQ *)&p[2])->b.REGS0 = 0xE;
+    p[4] = ((u64)dbp << 32) | ((u64)(w >> 6) << 48) | ((u64)psm << 56);
+    p[5] = 0x50;
+    p[6] = 0;
+    p[7] = 0x51;
+    p[8] = (u64)w | ((u64)h << 32);
+    p[9] = 0x52;
+    p[10] = 0;
+    p[11] = 0x53;
+    n = ((GifTagQ *)&p[2])->b.NLOOP;
+    p[0] = (n + 1) | 0x10000000;
+    ((int *)p)[2] = 0;
+    ((int *)p)[3] = ((int)n + 1) | 0x50000000;
+    q += 0x60;
+
+    switch (psm) {
+    case 0:
+        qwc = w * h * 4;
+        break;
+    case 1:
+        qwc = w * h * 3;
+        break;
+    case 2:
+    case 10:
+        qwc = w * h * 2;
+        break;
+    case 0x13:
+    case 0x1B:
+        qwc = w * h;
+        break;
+    case 0x14:
+    case 0x24:
+    case 0x2C:
+        qwc = (w * h) >> 1;
+        break;
+    default:
+        qwc = -1;
+        break;
+    }
+    qwc >>= 4;
+
+    *(u64 *)q = 0x10000001;
+    q += 8;
+    *(unsigned int *)q = 0x11000000;
+    q += 4;
+    *(unsigned int *)q = 0x50000001;
+    q += 4;
+    *(u64 *)q = (u64)qwc | 0x8000 | ((u64)2 << 58);
+    q += 8;
+    *(u64 *)q = 0;
+    q += 8;
+    *(u64 *)q = (qwc | 0x30000000) | ((u64)(unsigned int)src << 32);
+    q += 8;
+    *(unsigned int *)q = 0;
+    q += 4;
+    *(unsigned int *)q = qwc | 0x50000000;
+    q += 4;
+    *(Tail48 *)q = D_00040C00;
+    iosSetPacketPtrPath1((u64 *)(q + 0x30));
+    iosDlChainTailCurrent(p);
+}
+
+int getTWH(int n)
+{
+    int r = -1;
+    int i;
+
+    for (i = 0; i < 11; i++) {
+        if (n <= 1 << i) {
+            r = i;
+            break;
+        }
+    }
+    if (r <= 0) {
+        r = 1;
+    }
+    return r;
 }

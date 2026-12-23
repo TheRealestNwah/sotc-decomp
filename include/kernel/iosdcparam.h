@@ -113,5 +113,8 @@ void iosSetCurrentDC(void);
 void iosResetDC(char *dc);
 void iosInitDC(void);
 void *iosGetDCGroup(void);
+void iosSetDCWithClear(DC *dc, int clear);
+void _iosPushDC(DC *dc, int clear);
+void iosPushDCWithClear(DC *dc);
 
 #endif /* KERNEL_IOSDCPARAM_H */

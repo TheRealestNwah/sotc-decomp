@@ -436,3 +436,43 @@ void InitDL(int size, int n) {
     ready = &D_00040AF0;
     *ready = 1;
 }
+
+int iosDlCheckAdrs(unsigned int adrs)
+{
+    return adrs < B_00065018.bufs[B_00065018.cur] + D_00040AFC * 16 - 0x1000;
+}
+
+/* The state as the functions below read it: every access goes to memory. */
+#define vdl ((volatile DlState *)&B_00065018)
+
+int iosDlCheckSize(void)
+{
+    int end = vdl->bufs[vdl->cur] + D_00040AFC * 16 - 0x1000;
+
+    if (vdl->ptr & 0xF)
+        vdl->ptr = vdl->ptr - (vdl->ptr & 0xF) + 16;
+    __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(vdl->ptr));
+    return end - vdl->ptr;
+}
+
+int iosDlGetCreateAdrs(void)
+{
+    volatile DlState *state = vdl;
+
+    return state->adrs[state->cur == 0];
+}
+
+int iosAllocPacketPtrPath1UnCachedA(int size)
+{
+    int packet = vdl->ptr;
+
+    vdl->ptr += size;
+    return packet | 0x30000000;
+}
+
+void iosDlTransNow(void)
+{
+    WaitSema(B_00065010);
+    iosDmaSendSChainPath1(vdl->adrs[vdl->cur == 0]);
+    SignalSema(B_00065010);
+}

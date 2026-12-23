@@ -239,3 +239,36 @@ void *iosGetDCGroup(void) { return B_00065008; }
 static void func_00012AD0(void) {}
 
 static void func_00012AD8(void) {}
+
+void iosSetDCWithClear(DC *dc, int clear)
+{
+    iosDlChainTailCurrent(dc);
+    if ((*(int *)&dc->flags & 1) && clear)
+        iosDlChainTailCurrent(&dc->cdmatag);
+}
+
+void _iosPushDC(DC *dc, int clear)
+{
+    int *p = &D_00040AE8;
+    int n = *p;
+
+    B_00064C04[n + 1] = dc;
+    *p = n + 1;
+    iosDlChainTailCurrent(dc);
+    if ((*(int *)&dc->flags & 1) && clear)
+        iosDlChainTailCurrent(&dc->cdmatag);
+    D_00040AE0 = dc;
+}
+
+void iosPushDCWithClear(DC *dc)
+{
+    int *p = &D_00040AE8;
+    int n = *p;
+
+    B_00064C04[n + 1] = dc;
+    *p = n + 1;
+    iosDlChainTailCurrent(dc);
+    if (*(int *)&dc->flags & 1)
+        iosDlChainTailCurrent(&dc->cdmatag);
+    D_00040AE0 = dc;
+}
