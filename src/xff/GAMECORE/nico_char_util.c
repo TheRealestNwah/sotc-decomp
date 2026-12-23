@@ -1,5 +1,6 @@
 /* Script helpers on the game character objects: mail sending, surface attribute checks, time slow and root
  * rotation. */
+#include "damage_class.h"
 #include "motion_class.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -9,7 +10,7 @@ extern float XUnitVector[];
 
 extern MotionState *GetAnimationClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
-extern char *GetDamageClass(void *);
+extern DamageClass *GetDamageClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int ResetCharacterClassFallDownInfo(void *);
 extern void ForceUnparentLayoutObj(void *);
@@ -76,15 +77,15 @@ void nico_SendPlayerBoundDamageMail(void *actor)
 
 int nico_GetCharacterAttackedFlag(void *actor)
 {
-    return *(int *)GetDamageClass(actor) == 3;
+    return GetDamageClass(actor)->state == 3;
 }
 
 long nico_GetCharacterAttackedGPAttr(void *actor, long mask)
 {
-    char *damage = GetDamageClass(actor);
+    DamageClass *damage = GetDamageClass(actor);
 
-    if (*(int *)damage == 3)
-        return GetGeometryPointerCharColAttr(damage + 0x10) & mask;
+    if (damage->state == 3)
+        return GetGeometryPointerCharColAttr(damage->hit) & mask;
     return 0;
 }
 

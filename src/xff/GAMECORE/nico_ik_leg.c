@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "game_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -28,7 +29,7 @@ typedef struct {
 
 extern int CharIkTypeDef_PINATTACKIK[];
 extern int ScrIntrDef_DEAD_BOSS;
-extern char *GameObject_PROTO_WALL;
+extern GameObject *GameObject_PROTO_WALL;
 extern Vec4 IdentityQuaternion;
 extern Vec4 XUnitVector;
 extern Vec4 YUnitVector;
@@ -286,7 +287,7 @@ static void func_00036190(void *boss)
 
 static void T_000361D0(void *character)
 {
-    _SCRStartLWS(*(int *)(GameObject_PROTO_WALL + 8), -1, 6, 0);
+    _SCRStartLWS((int)GameObject_PROTO_WALL->obj, -1, 6, 0);
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)

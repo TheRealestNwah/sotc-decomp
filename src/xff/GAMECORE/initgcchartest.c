@@ -1,3 +1,4 @@
+#include "game_object.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/initgcchartest.h"
@@ -11,7 +12,7 @@ extern char RO_0017C910[];
 extern char padManagerData[];
 extern s128 ZeroVector;
 extern void *DldSysUndefSymbol;
-extern char *GameObject_LAKE_ENV;
+extern GameObject *GameObject_LAKE_ENV;
 extern int SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA;
 
 extern long iosGetTCountExtension(void);
@@ -465,9 +466,9 @@ static int func_0000B5E0(void)
 
     if (DldSysUndefSymbol != &GameObject_LAKE_ENV &&
         DldSysUndefSymbol != &SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA &&
-        *(int *)(GameObject_LAKE_ENV + 8) != 0) {
+        GameObject_LAKE_ENV->obj != 0) {
         char *cls = GetLayoutClass(GAMEUTIL_get_player_obj());
-        outside = CheckPositionInsideOfJudgeVolumeObjectByLabel(buf, *(int *)(GameObject_LAKE_ENV + 8),
+        outside = CheckPositionInsideOfJudgeVolumeObjectByLabel(buf, (int)GameObject_LAKE_ENV->obj,
                                                                SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA,
                                                                *(int *)(cls + 0x134)) != 1;
     }

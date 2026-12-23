@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "game_object.h"
 #include "motion_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -45,8 +46,8 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 }
 
 extern char rootPtn[];
-extern char *GameObject_SHAMAN_P;
-extern char *GameObject_DORMIN_P;
+extern GameObject *GameObject_SHAMAN_P;
+extern GameObject *GameObject_DORMIN_P;
 extern int MotionKind_SHAMAN_WALK;
 extern int MotionKind_SHAMAN_RUN;
 extern int MotionKind_SHAMAN_SPELL_START;
@@ -114,9 +115,9 @@ extern void T_00056860(void *character);
 
 void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, float yaw, float scale)
 {
-    void *sh = *(void **)(GameObject_SHAMAN_P + 8);
+    void *sh = GameObject_SHAMAN_P->obj;
     ObjLayout *ls = GetLayoutClass(sh);
-    ObjLayout *ld = GetLayoutClass(*(void **)(GameObject_DORMIN_P + 8));
+    ObjLayout *ld = GetLayoutClass(GameObject_DORMIN_P->obj);
     ObjLayout *lo = GetLayoutClass(obj);
     VecQ d;
     Vec4 rm[4];
@@ -271,13 +272,13 @@ static void func_000562C8(GuardWork *w)
 
     while (1) {
         void *t = isysGetThisSubThread();
-        void *obj = *(void **)(GameObject_DORMIN_P + 8);
+        void *obj = GameObject_DORMIN_P->obj;
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateUserPathWork(t, w->path);
         updateHumanCtrlWork(t, hc, w->path);
         updateGazeIKWork(GetCharacterClass(t), (void *)GetLayoutClass(obj)->worldPos);
         guardDamageMain(th, ScriptCtrlDef_SCRGuardADamageFront, ScriptCtrlDef_SCRGuardADamageBack);
-        if (*(int *)(GameObject_SHAMAN_P + 8) != 0 && *(int *)(GameObject_DORMIN_P + 8) != 0)
+        if (GameObject_SHAMAN_P->obj != 0 && GameObject_DORMIN_P->obj != 0)
             guardMainCommon(th, &state, pw, hc, (char *)ScriptCtrlDef_SCRGuardAssume, 0.0f, 1.5f);
         isysGetThisSubThread();
         scrRunM(1);

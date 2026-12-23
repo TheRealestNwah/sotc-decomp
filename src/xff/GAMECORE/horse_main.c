@@ -1,3 +1,4 @@
+#include "user_path.h"
 #include "control_class.h"
 #include "gc_global.h"
 #include "gamecore/horse_work.h"
@@ -98,27 +99,27 @@ static void func_00056C60(HorseWork *w)
     } else {
         w->deathAreaTime = 0;
     }
-    if (on == 0 && found != 0 && *(int *)(w->script.path + 0x3A0) == 0 && *(int *)(w->script.path + 0x380) != 0) {
-        if (*(int *)(getPassageWork(w->script.path, 0) + 0x10) != 0 &&
-            getPointDataByAreaIdx(w->script.path, *(short *)(getPassageWork(w->script.path, 0) + 0x14),
-                    *(int *)(getPassageWork(w->script.path, 0) + 0x1C)) == 0) {
+    if (on == 0 && found != 0 && ((PathWork *)w->script.path)->mode == 0 && ((PathWork *)w->script.path)->count != 0) {
+        if (((Passage *)getPassageWork(w->script.path, 0))->last != 0 &&
+            getPointDataByAreaIdx(w->script.path, ((Passage *)getPassageWork(w->script.path, 0))->point,
+                    ((Passage *)getPassageWork(w->script.path, 0))->area) == 0) {
             deletePassageWork(w->script.path, 0);
-            if (*(int *)(w->script.path + 0x380) != 0) {
+            if (((PathWork *)w->script.path)->count != 0) {
                 do {
                     pw = getPassageWork(w->script.path, 0);
-                    if (*(int *)(pw + 0x10) == 0)
+                    if (((Passage *)pw)->last == 0)
                         break;
-                    if (getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
+                    if (getPointDataByAreaIdx(w->script.path, ((Passage *)pw)->point, ((Passage *)pw)->area) != 0) {
                         SetObjectGeoAndUnparent(obj, (int)((ObjLayout *)GetLayoutClass(obj))->worldQuat,
-                                            getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14),
-                                                    *(int *)(pw + 0x1C)));
+                                            getPointDataByAreaIdx(w->script.path, ((Passage *)pw)->point,
+                                                    ((Passage *)pw)->area));
                         break;
                     }
                     deletePassageWork(w->script.path, 0);
-                } while (*(int *)(w->script.path + 0x380) != 0);
+                } while (((PathWork *)w->script.path)->count != 0);
             }
         }
-        if (*(int *)(w->script.path + 0x380) != 0 && *(int *)(getPassageWork(w->script.path, 0) + 0x10) == 0 &&
+        if (((PathWork *)w->script.path)->count != 0 && ((Passage *)getPassageWork(w->script.path, 0))->last == 0 &&
             getPathDataAddr(w->script.path, GetStageAreaNumberByPos(getPassageWork(w->script.path, 0))) == 0)
             setFreezeHorseCtrlWork(w->script.moveCtrl, 1);
     }
@@ -619,7 +620,7 @@ static void func_00058000(int obj, char *d)
                 char *pw = getPassageWork(w->script.path, 0);
 
                 if (pw != 0) {
-                    char *ln = getLineDataByAreaIdx(w->script.path, *(short *)(pw + 0x16), *(int *)(pw + 0x1C));
+                    char *ln = getLineDataByAreaIdx(w->script.path, ((Passage *)pw)->line, ((Passage *)pw)->area);
 
                     if (ln != 0) {
                         if (*(short *)(ln + 0x10) == 1 || *(short *)(ln + 0x12) == 1) {

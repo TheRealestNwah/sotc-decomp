@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "game_object.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -20,10 +21,10 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-extern int *GameObject_KNIGHT_ARM_PARTS;
-extern int *GameObject_KNIGHT_ARM_BREAK;
-extern int *GameObject_KNIGHT_NECK_PARTS;
-extern int *GameObject_KNIGHT_NECK_BREAK;
+extern GameObject *GameObject_KNIGHT_ARM_PARTS;
+extern GameObject *GameObject_KNIGHT_ARM_BREAK;
+extern GameObject *GameObject_KNIGHT_NECK_PARTS;
+extern GameObject *GameObject_KNIGHT_NECK_BREAK;
 extern int _gameFlagChk(int);
 extern void _SCRStartLWS(int, int, int, int *);
 extern GameObj *SkelFocusDef_KNIGHT_UDE_R;
@@ -77,12 +78,12 @@ void nico_KnightBossStart(void)
     w->walkTimer = 0.0f;
     w->shakeTimer = 0.0f;
     if (_gameFlagChk(0x10A)) {
-        _SCRStartLWS(GameObject_KNIGHT_ARM_PARTS[2], -1, 1, 0);
-        _SCRStartLWS(GameObject_KNIGHT_ARM_BREAK[2], -1, 1, 0);
+        _SCRStartLWS((int)GameObject_KNIGHT_ARM_PARTS->obj, -1, 1, 0);
+        _SCRStartLWS((int)GameObject_KNIGHT_ARM_BREAK->obj, -1, 1, 0);
     }
     if (_gameFlagChk(0x10B)) {
-        _SCRStartLWS(GameObject_KNIGHT_NECK_PARTS[2], -1, 1, 0);
-        _SCRStartLWS(GameObject_KNIGHT_NECK_BREAK[2], -1, 1, 0);
+        _SCRStartLWS((int)GameObject_KNIGHT_NECK_PARTS->obj, -1, 1, 0);
+        _SCRStartLWS((int)GameObject_KNIGHT_NECK_BREAK->obj, -1, 1, 0);
     }
     isysJumpSubThread(func_00063820, w);
 }

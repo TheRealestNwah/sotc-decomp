@@ -1,3 +1,4 @@
+#include "damage_class.h"
 #include "script_class.h"
 
 extern char rootPtn[];
@@ -15,7 +16,7 @@ extern float getPlayerMaxGrip(void);
 extern void setPlayerGrip(float);
 extern void createArrowThrustWork(void *, void *, void *);
 extern void scrRunM(int);
-extern int *GetDamageClass(void *);
+extern DamageClass *GetDamageClass(void *);
 extern void addPlayerHp(float);
 extern float getPlayerHp(void);
 extern void updateArrowThrustWork(void *, void *);
@@ -48,7 +49,7 @@ static void func_0004B8E0(char *arg)
 
     for (;;) {
         CharaCtrlResetAllScriptCtrlStatus(th);
-        if (*GetDamageClass(th) == 3) {
+        if (GetDamageClass(th)->state == 3) {
             addPlayerHp(-1.0f);
             if (getPlayerHp() < 0.0f)
                 setPlayerHp(1.0f);
