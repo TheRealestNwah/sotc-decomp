@@ -1,3 +1,4 @@
+#include "boss_status.h"
 #include "object_class.h"
 #include "gamecore/gstat.h"
 #include "omake_stat.h"
@@ -49,7 +50,7 @@ extern void *SCRGetFirstObj(void *);
 extern void gameflowSetJumpSekiban(int);
 extern int getGameHardMode(void);
 extern void SetDamageClassDamageTableType(int);
-extern char *bossStatGetActiveBoss(void);
+extern BossStatus *bossStatGetActiveBoss(void);
 extern void stagemanager_loadstagecore(void *, int, int, int);
 extern void stagemanager_unloadstagecore(int);
 extern void stagemanager_restartstagecore(void *, int, int, int);
@@ -193,7 +194,7 @@ static inline void setCore(int *slot, int id)
 
 void gStatLoadPlayerAccessories(void)
 {
-    char *boss = bossStatGetActiveBoss();
+    BossStatus *boss = bossStatGetActiveBoss();
     Accessory *a;
     Accessory *b;
     Accessory *sel;
@@ -209,7 +210,7 @@ void gStatLoadPlayerAccessories(void)
         }
     }
     if (boss != 0)
-        b->id = *(int *)(boss + 0xB0);
+        b->id = boss->accessories[2];
     else
         b->id = 0xB9;
     sel = b;
@@ -219,8 +220,8 @@ found:
     changeCore(D_0017A290 != 0 ? D_0017A290->id : 0, b->id);
     B_00188540 = *sel;
     D_0017A290 = &B_00188540;
-    setCore(&D_0017A284, boss != 0 ? *(int *)(boss + 0xA8) : 0xB8);
-    setCore(&D_0017A288, boss != 0 ? *(int *)(boss + 0xAC) : 0xB7);
+    setCore(&D_0017A284, boss != 0 ? boss->accessories[0] : 0xB8);
+    setCore(&D_0017A288, boss != 0 ? boss->accessories[1] : 0xB7);
     nico_hydePlayerByMagireManteau(SCRGetFirstObj(gcGlobalVar + 0x2B0), _omakeSelectFlagChk(7) != 0);
 }
 

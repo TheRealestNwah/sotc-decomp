@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "boss_status.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
@@ -360,14 +361,14 @@ static inline void updateBoss(void)
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
 
     if (obj != 0 && bossStatBootChk() > 0) {
-        char *boss = bossStatGetActiveBoss();
+        BossStatus *boss = bossStatGetActiveBoss();
 
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossExist[1]);
         if (boss != 0) {
             ObjLayout *me = GetLayoutClass(th);
             ObjLayout *it = GetLayoutClass(obj);
 
-            if (vu0_distXZ(me->worldPos, it->worldPos) <= *(float *)(boss + 0xDC))
+            if (vu0_distXZ(me->worldPos, it->worldPos) <= boss->nearDist)
                 CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossNear[1]);
         }
     }
@@ -885,13 +886,13 @@ void physicalOp(void)
 static int func_00075BA0(void *obj)
 {
     char work[0x60];
-    char *boss = bossStatGetActiveBoss();
+    BossStatus *boss = bossStatGetActiveBoss();
 
-    if (boss != 0 && dldObj((int *)(boss + 0xE0)) != 0) {
-        int *vol = dldObj((int *)(boss + 0xE0));
+    if (boss != 0 && dldObj(&boss->battleArea) != 0) {
+        int *vol = dldObj(&boss->battleArea);
 
-        if (vol[2] != 0 && dldResolve((unsigned int *)(boss + 0xE4)) != 0)
-            return CheckPositionInsideOfJudgeVolumeObject(work, (void *)vol[2], boss + 0xE4,
+        if (vol[2] != 0 && dldResolve(&boss->battleAreaPart) != 0)
+            return CheckPositionInsideOfJudgeVolumeObject(work, (void *)vol[2], &boss->battleAreaPart,
                                                           ((ObjLayout *)GetLayoutClass(obj))->worldPos);
     }
     return 0;

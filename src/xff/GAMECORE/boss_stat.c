@@ -11,7 +11,7 @@ extern int SH_BossStatusDEFAULT[];
 extern int SH_GameObjectStatusDEFAULT[];
 extern char gcGlobalVar[];
 extern int D_00179F90;
-extern char *D_00179F94;
+extern BossStatus *D_00179F94;
 extern BossStatus *D_00179F98;
 extern BossStatus *B_00183DA8;
 extern int B_00183E0C;
@@ -95,7 +95,7 @@ static inline int *bossTable(void)
 }
 
 /* bossStatGetActiveBoss, inlined. */
-static inline char *getBossStatus(void)
+static inline BossStatus *getBossStatus(void)
 {
     int w = _gameWorkChk(8);
 
@@ -109,25 +109,25 @@ static inline char *getBossStatus(void)
     {
         int *sh = DldSysUndefSymbol == SH_BossStatusDEFAULT ? 0 : SH_BossStatusDEFAULT;
 
-        D_00179F94 = (char *)((BossStatus *)sh[4] + w);
+        D_00179F94 = (BossStatus *)sh[4] + w;
     }
     return D_00179F94;
 }
 
-void bossStatSetActiveBoss(char *boss)
+void bossStatSetActiveBoss(BossStatus *boss)
 {
     int *sh = bossSheet();
-    char *e = (char *)sh[4];
+    BossStatus *e = (BossStatus *)sh[4];
     int i;
 
     for (i = 0; i < sh[3]; i++) {
-        int flag = *(int *)(dldResolve((unsigned int *)(e + 0x24)) + 0xC);
+        int flag = *(int *)(dldResolve(&e->layout) + 0xC);
 
         if (boss == e)
             _gameFlagCls(flag);
         else
             _gameFlagSet(flag);
-        e += 0xEC;
+        e++;
     }
     if (boss == 0) {
         _gameWorkSet(8, -1);
@@ -135,42 +135,42 @@ void bossStatSetActiveBoss(char *boss)
         return;
     }
     {
-        int n = (unsigned int)(boss - (char *)bossSheet()[4]) / 0xEC;
+        int n = (unsigned int)((char *)boss - (char *)bossSheet()[4]) / sizeof(BossStatus);
 
         _gameWorkSet(8, n);
         setBossClearCnt(n);
     }
-    _gameFlagSet(*(int *)(boss + 0x18));
+    _gameFlagSet(boss->flag);
     {
         int *s = DldSysUndefSymbol == SH_BossStatusDEFAULT ? 0 : SH_BossStatusDEFAULT;
-        char *p = (char *)s[4];
+        BossStatus *p = (BossStatus *)s[4];
         int n = s[3];
         int j;
 
         for (j = 0; j < n; j++) {
-            if (*(int *)(p + 0x20) != 0)
-                _gameFlagCls(*(int *)(p + 0x20));
-            p += 0xEC;
+            if (p->clearFlag != 0)
+                _gameFlagCls(p->clearFlag);
+            p++;
         }
     }
 }
 
-/* Finds the boss status entry whose icon (either of two dld references at +0x28 / +0x2C) is icon, or failing that the first boss of the player's current stage area (byArea set). idx receives the entry index, -1 when none. */
-char *bossStatGetFromIconGObj(char *icon, int *idx, int *byArea)
+/* Finds the boss status entry whose icon is icon, or failing that the first boss of the player's current stage area (byArea set). idx receives the entry index, -1 when none. */
+BossStatus *bossStatGetFromIconGObj(char *icon, int *idx, int *byArea)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *e = (char *)sh[4];
+    BossStatus *e = (BossStatus *)sh[4];
     int area = GetStageAreaNumberByPos(*(int *)(GetLayoutClass(SCRGetFirstObj(gcGlobalVar + 0x2B0)) + 0x134));
 
     int n = sh[3];
 
     *byArea = 0;
-    for (*idx = 0; *idx < n; (*idx)++, e += 0xEC) {
+    for (*idx = 0; *idx < n; (*idx)++, e++) {
         if (icon != 0) {
-            if (dldResolve((unsigned int *)(e + 0x28)) == icon || dldResolve((unsigned int *)(e + 0x2C)) == icon)
+            if (dldResolve(&e->icon) == icon || dldResolve(&e->icon2) == icon)
                 return e;
         }
-        if (area == *(unsigned char *)(e + 0x51)) {
+        if (area == e->area) {
             *byArea = 1;
             return e;
         }
@@ -190,7 +190,7 @@ static void func_0000FA50(void)
         Vec d;
         Vec e;
     } L __attribute__((aligned(16)));
-    char *s = getBossStatus();
+    BossStatus *s = getBossStatus();
     float z;
 
     if (s == 0) {
@@ -198,24 +198,24 @@ static void func_0000FA50(void)
         return;
     }
     memset(&L.b, 0, 0x10);
-    L.b.x = -*(float *)(s + 0x54);
-    L.b.y = *(float *)(s + 0x58);
-    L.b.z = -*(float *)(s + 0x5C);
+    L.b.x = -s->playerPos[0];
+    L.b.y = s->playerPos[1];
+    L.b.z = -s->playerPos[2];
     L.a = L.b;
     L.c.a = 0.0f;
-    L.c.b = *(float *)(s + 0x60);
+    L.c.b = s->playerYaw;
     L.c.c = 0.0f;
     *(Vec3 *)&L.b = L.c;
     memset(&L.e, 0, 0x10);
-    L.e.x = -*(float *)(s + 0x64);
-    L.e.y = *(float *)(s + 0x68);
-    L.e.z = -*(float *)(s + 0x6C);
+    L.e.x = -s->horsePos[0];
+    L.e.y = s->horsePos[1];
+    L.e.z = -s->horsePos[2];
     L.d = L.e;
     L.e.x = 0.0f;
-    L.e.y = *(float *)(s + 0x70);
+    L.e.y = s->horseYaw;
     L.e.z = 0.0f;
     L.c = *(Vec3 *)&L.e;
-    YattsukeGetSeamlessAreaCenter(&L.center, *(unsigned char *)(s + 0x51));
+    YattsukeGetSeamlessAreaCenter(&L.center, s->area);
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
@@ -231,34 +231,34 @@ static void func_0000FA50(void)
                          : "r"(&L.center), "r"(&L.d)
                          : "memory");
     _gameFlagSet(0x1D);
-    gStatChekcPointSaveHookPlayerHorsePos(&L.a, &L.b, &L.d, &L.c, *(unsigned char *)(s + 0x52));
+    gStatChekcPointSaveHookPlayerHorsePos(&L.a, &L.b, &L.d, &L.c, s->variation);
     _gameFlagCls(0x1D);
 }
 
 /* Boss demo start: a VU0 vadd.xyz of the seamless-area centre onto the negated boss offset (one asm run). The 16-byte copy of the offset vector uses a union with a two-long view so gcc emits ld/sd, not ldl/ldr; the y component is pinned to $f1 for the Original register choice. */
 void bossStatStartDemo(void)
 {
-    char *s = getBossStatus();
+    BossStatus *s = getBossStatus();
     Vec center;
     Vec v;
     Vec tmp;
     void *obj;
 
     gameflowBootBossWait = 0;
-    if (*(unsigned int *)(s + 0x50) & 1) {
+    if (s->moveHorse) {
         gameflowSetJumpSekiban(1);
         obj = SCRGetFirstObj(gcGlobalVar + 0x2B4);
         if (obj != 0) {
-            tmp.x = -*(float *)(s + 0x64);
+            tmp.x = -s->horsePos[0];
             {
-                register float y __asm__("$f1") = *(float *)(s + 0x68);
+                register float y __asm__("$f1") = s->horsePos[1];
 
                 tmp.y = y;
             }
-            tmp.z = -*(float *)(s + 0x6C);
+            tmp.z = -s->horsePos[2];
             tmp.w = 1.0f;
             v = tmp;
-            YattsukeGetSeamlessAreaCenter(&center, *(unsigned char *)(s + 0x51));
+            YattsukeGetSeamlessAreaCenter(&center, s->area);
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "lqc2 vf6, 0x0(%1)\n"
                                  "vadd.xyz vf5, vf5, vf6\n"
@@ -266,10 +266,10 @@ void bossStatStartDemo(void)
                                  :
                                  : "r"(&center), "r"(&v)
                                  : "memory");
-            gameflowSetPos(obj, -v.x, v.y, -v.z, 0.0f, *(float *)(s + 0x70), 0.0f);
+            gameflowSetPos(obj, -v.x, v.y, -v.z, 0.0f, s->horseYaw, 0.0f);
         }
     }
-    if ((*(unsigned int *)(s + 0x50) >> 2) & 1)
+    if (s->startCloud)
         bossCloudStart();
     func_0000FA50();
     if (gstatTimeAttackMode != 0)
@@ -279,22 +279,22 @@ void bossStatStartDemo(void)
 void bossStatInitCloudLayout(void)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *e = (char *)sh[4];
+    BossStatus *e = (BossStatus *)sh[4];
     int n = sh[3];
     int i;
 
     for (i = 0; i < n; i++) {
-        char *l = dldElem((unsigned int *)(e + 0x10));
+        char *l = dldElem(&e->cloudLayout);
 
         if (l != 0) {
             char *c = dldElem((unsigned int *)(l + 4));
 
-            if (_gameFlagChk(*(int *)(e + 0x18)))
+            if (_gameFlagChk(e->flag))
                 SCRSetDispFlag(*(int *)(c + 8), 0);
             else
                 SCRSetDispFlag(*(int *)(c + 8), 1);
         }
-        e += 0xEC;
+        e++;
     }
 }
 
@@ -312,8 +312,8 @@ static void func_0000FF60(int *sh)
             char *c = dldElem(e);
 
             if (e[1] == 0x303) {
-                *(unsigned int **)(c + 0xE8) = e;
-                _gameFlagSet(*(int *)(c + 0x18));
+                ((BossStatus *)c)->gameObject = e;
+                _gameFlagSet(((BossStatus *)c)->flag);
             }
         }
     }
@@ -322,15 +322,15 @@ static void func_0000FF60(int *sh)
 void bossStatInit(void)
 {
     int *sh;
-    char *e;
+    BossStatus *e;
     int i;
 
     func_0000FF60(DldSysUndefSymbol != SH_GameObjectStatusDEFAULT ? SH_GameObjectStatusDEFAULT : 0);
     _gameWorkSet(8, -1);
     sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    e = (char *)sh[4];
+    e = (BossStatus *)sh[4];
     for (i = 0; i < sh[3]; i++) {
-        char *c = dldElem((unsigned int *)(e + 0x24));
+        char *c = dldElem(&e->layout);
 
         int flag = *(int *)(c + 0xC);
 
@@ -338,7 +338,7 @@ void bossStatInit(void)
             _gameFlagCls(flag);
         else
             _gameFlagSet(flag);
-        e += 0xEC;
+        e++;
     }
     setBossClearCnt(0);
 }
@@ -373,7 +373,7 @@ static void func_000101D0(void)
     }
     base += B_00183E0C;
     B_00183DA8 = base;
-    bossStatSetActiveBoss((char *)base);
+    bossStatSetActiveBoss(base);
 }
 
 /* Unused: takes the max HP and grip of every living boss off the player and adds those of the first B_00183E0C bosses. */
@@ -398,15 +398,15 @@ static void func_000103A8(void)
     }
 }
 
-int bossStatLayoutChk(char *b)
+int bossStatLayoutChk(BossStatus *b)
 {
-    return _gameFlagChk(*(int *)(dldResolve((unsigned int *)(b + 0x24)) + 0xC)) == 0;
+    return _gameFlagChk(*(int *)(dldResolve(&b->layout) + 0xC)) == 0;
 }
 
-void bossStatSetDeadBoss(void *arg0)
+void bossStatSetDeadBoss(BossStatus *boss)
 {
-    D_00179F98 = arg0;
-    _gameFlagCls((*(int *)((char *)(arg0) + 0x18)));
+    D_00179F98 = boss;
+    _gameFlagCls(boss->flag);
 }
 
 BossStatus *bossStatGetDeadBoss(void)
@@ -414,37 +414,37 @@ BossStatus *bossStatGetDeadBoss(void)
     return D_00179F98;
 }
 
-int bossStatChkDeadBoss(void *arg0)
+int bossStatChkDeadBoss(BossStatus *boss)
 {
-    return _gameFlagChk((*(int *)((char *)(arg0) + 0x18))) == 0;
+    return _gameFlagChk(boss->flag) == 0;
 }
 
 int bossStatGetDeadBossNum(void)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *e = (char *)sh[4];
+    BossStatus *e = (BossStatus *)sh[4];
     int n = 0;
     int i;
 
     for (i = 0; i < sh[3]; i++) {
-        if (!_gameFlagChk(*(int *)(e + 0x18)))
+        if (!_gameFlagChk(e->flag))
             n++;
-        e += 0xEC;
+        e++;
     }
     return n;
 }
 
 int bossStatBootChk(void)
 {
-    char *boss = bossStatGetActiveBoss();
+    BossStatus *boss = bossStatGetActiveBoss();
 
-    if (boss != 0 && *(void **)(boss + 0xE8) != 0 &&
-        gStatGetGObjAdrs(*(void **)(boss + 0xE8)) != 0)
-        return _gameFlagChk(*(int *)(boss + 0x1C)) != 0;
+    if (boss != 0 && boss->gameObject != 0 &&
+        gStatGetGObjAdrs(boss->gameObject) != 0)
+        return _gameFlagChk(boss->bootFlag) != 0;
     return -1;
 }
 
-char *bossStatGetActiveBoss(void)
+BossStatus *bossStatGetActiveBoss(void)
 {
     int n = _gameWorkChk(8);
     int *sh;
@@ -457,35 +457,35 @@ char *bossStatGetActiveBoss(void)
         return 0;
     }
     sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    D_00179F94 = (char *)sh[4] + n * 0xEC;
+    D_00179F94 = (BossStatus *)sh[4] + n;
     return D_00179F94;
 }
 
-char *bossStatSrhSheetAliveBoss(void)
+BossStatus *bossStatSrhSheetAliveBoss(void)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
-    char *e = (char *)sh[4];
+    BossStatus *e = (BossStatus *)sh[4];
     int i;
 
     for (i = 0; i < sh[3]; i++) {
-        if (_gameFlagChk(*(int *)(e + 0x18)))
+        if (_gameFlagChk(e->flag))
             return e;
-        e += 0xEC;
+        e++;
     }
     return 0;
 }
 
-void bossStatSekibanJumpSetHorsePos(char *boss)
+void bossStatSekibanJumpSetHorsePos(BossStatus *boss)
 {
     float center[4] __attribute__((aligned(16)));
     Vector pos __attribute__((aligned(16)));
     void *horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
 
     if (horse != 0) {
-        pos = (Vector){ -*(float *)(boss + 0x64), *(float *)(boss + 0x68), -*(float *)(boss + 0x6C), 1.0f };
-        YattsukeGetSeamlessAreaCenter(center, *(unsigned char *)(boss + 0x51));
+        pos = (Vector){ -boss->horsePos[0], boss->horsePos[1], -boss->horsePos[2], 1.0f };
+        YattsukeGetSeamlessAreaCenter(center, boss->area);
         vu0_add3(&pos, center, &pos);
-        gameflowSetPos(horse, -pos.x, pos.y, -pos.z, 0.0f, *(float *)(boss + 0x70), 0.0f);
+        gameflowSetPos(horse, -pos.x, pos.y, -pos.z, 0.0f, boss->horseYaw, 0.0f);
     }
 }
 
@@ -503,10 +503,10 @@ void bossStatTimeAttackJumpSekiban(int n)
     B_00183E0C = n;
     func_000101D0();
     if (gstatKaisouMode == 0) {
-        char *s = getBossStatus();
+        BossStatus *s = getBossStatus();
 
-        setPlayerMaxHp(*(float *)(s + 0xBC));
-        setPlayerMaxGrip(*(float *)(s + 0xC0));
+        setPlayerMaxHp(s->maxHp);
+        setPlayerMaxGrip(s->maxGrip);
     }
     scriptIntrSignal(ScrIntrDef_JUMP_SEKIBAN);
 }

@@ -1,17 +1,12 @@
 /* Time attack: finding the boss statue the player faces, the best times, and starting and ending a run. */
 
+#include "boss_status.h"
 #include "object_class.h"
 
 typedef struct {
     unsigned int h;
     char unk4[0x10];
 } GObjStatus;
-
-typedef struct {
-    char unk0[0xCC];
-    int flag;
-    char unkD0[0x1C];
-} BossEnt;
 
 extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
@@ -166,9 +161,9 @@ int time_attack_get_clear_num(void)
     int n = 0;
     int i;
     int cnt = *(int *)(t + 0xC);
-    BossEnt *e = *(BossEnt **)(t + 0x10);
+    BossStatus *e = *(BossStatus **)(t + 0x10);
     for (i = 0; i < cnt; i++) {
-        int f = e->flag;
+        int f = e->timeAttackFlag;
         e++;
         if (_gameFlagChk(f))
             n++;
