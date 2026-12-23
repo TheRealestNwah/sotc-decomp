@@ -2,6 +2,7 @@
    (ADR 0004): the small lizard tail's script setup, main loop and state handlers, in
    Original address order. No Original file name is known. */
 
+#include "vu0.h"
 #include "gamecore/small_lizard_tail.h"
 
 extern char gcGlobalVar[];
@@ -114,11 +115,7 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(push), "r"(diff), "f"(len) : "$2", "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(p), "r"(push), "r"(tgt) : "memory");
+    vu0_add3(tgt, p, push);
     ok = clipTarget(p, tgt, out, plane);
     if (ok != 0) {
         AI_GetNegaVector(push, diff);
