@@ -8,6 +8,7 @@
  * Original in both SCRFuncStartEventDemo and SCRFuncStartEventDemoGameModeCheck.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/scr_func_event.h"
@@ -23,7 +24,7 @@ extern int *ScriptCtrlDef_SCRStopL;
 extern int *ScriptCtrlDef_SCRStop;
 extern int gstatTimeAttackMode;
 
-extern char *getSCRDataCtrlWork();
+extern SCRDataCtrlWork *getSCRDataCtrlWork();
 extern ObjLayout *GetLayoutClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetScriptClass(void *);
@@ -228,20 +229,20 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
 
 void SCRFuncResetVolumeTime0(void *actor)
 {
-    (*(int *)((char *)(getSCRDataCtrlWork(actor)) + 0x40AC)) = 0;
+    *(int *)&getSCRDataCtrlWork(actor)->volumeTime0 = 0;
 }
 
 void SCRFuncVolumeTime0Main(void *a, int b, int c, int d, int e, int f, unsigned int *h)
 {
     char buf[0x60];
-    char *w = getSCRDataCtrlWork(a);
-    s128 pos = **(s128 **)(*(char **)(w + 0x407C) + 0x134);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
+    s128 pos = *(s128 *)w->playerLayout->worldPos;
     char *p = dldResolve(h);
 
     if (p != 0 && CheckPositionInsideOfJudgeVolumeObject(buf, a, h, &pos))
-        *(float *)(w + 0x40AC) += *(float *)(gcGlobalVar + 0x190);
+        w->volumeTime0 += *(float *)(gcGlobalVar + 0x190);
     else
-        *(int *)(w + 0x40AC) = 0;
+        *(int *)&w->volumeTime0 = 0;
 }
 
 void SCRFuncConditionSendKey(void *a, int b, int c, int d, int e, int f, int cond, int i, unsigned int *h)
@@ -305,7 +306,7 @@ void SCRFuncSetGpCalcDist(void *actor, float r)
 
 void SCRFuncInputRotateMotionKey(void *obj, float deg)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     ObjCharacter *c = GetCharacterClass(obj);
     Vec4 m[4];
@@ -315,7 +316,7 @@ void SCRFuncInputRotateMotionKey(void *obj, float deg)
 
     quatPosToMatrix(m[0], (float *)(c->motionQuat), l->worldPos);
     vu0_invert(m[0], m[0]);
-    vu0_apply(d.f, m[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
+    vu0_apply(d.f, m[0], w->playerLayout->worldPos);
     d.f[1] = 0;
     vu0_normalize3(d.f, d.f);
     a = iosGetATan2fExact(d.f[0], d.f[2]);
@@ -328,7 +329,7 @@ void SCRFuncInputRotateMotionKey(void *obj, float deg)
 
 void SCRFuncInputRotateMotionKeyToNextPoint(void *obj, float deg)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     float *p = getPassageWork(w, 0);
     Vec4 m[4];
@@ -454,16 +455,16 @@ void SCRFuncSetMyselfMotionSpeedRatio(void *actor, float speed)
 int SCRFuncSetAttakIKPosForMotionCheck(void *a, int b, int c, int d, int e, int f, unsigned int *h)
 {
     char *m = (char *)GetCharacterClass(a) + 0x1C0;
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     char *p = dldResolve(h);
 
     if (p == *(char **)m)
-        updateAttackWaistIKWork(a, *(void **)(*(char **)(w + 0x407C) + 0x134));
+        updateAttackWaistIKWork(a, w->playerLayout->worldPos);
 }
 
 void SCRFuncParentRelateInit(void *actor)
 {
-    int *w = (int *)(((char *)getSCRDataCtrlWork(actor)) + 0x40D8);
+    int *w = (int *)(getSCRDataCtrlWork(actor)->parentRelate);
 
     w[0] = 0;
     w[1] = 0;
@@ -471,8 +472,8 @@ void SCRFuncParentRelateInit(void *actor)
 
 void SCRFuncParentRelateMain(void *obj, int a1, int a2, int a3, int a4, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(obj);
-    RelState *st = (RelState *)(w + 0x40D8);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
+    RelState *st = (RelState *)(w->parentRelate);
     RelEntry *e;
     RelEntry *found;
     int count;
@@ -489,7 +490,7 @@ void SCRFuncParentRelateMain(void *obj, int a1, int a2, int a3, int a4, unsigned
             found = e;
             break;
         }
-        if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), e->m, e->v)) {
+        if (ColCont2_IsColStatus(getPlayerColCont2((int)w->player), e->m, e->v)) {
             found = e;
             break;
         }
@@ -571,12 +572,12 @@ void SCRFuncCheckColAndSendKey(void *obj, int n, int u, long long mask, long lon
 
 void SCRFuncSetAttainForPreParallelTrans(void *obj, float d1, float d2)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     char buf[0x50];
     Quad n, pos, tgt, dir;
 
-    if (ClipCollisionDirect(buf, (void *)l->worldPos, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
+    if (ClipCollisionDirect(buf, (void *)l->worldPos, w->playerLayout->worldPos, gcGlobalVar + 0x238)) {
         n.q = *GetGeometryPointerSurfacePlane(buf);
         n.f[1] = 0.0f;
         vu0_normalize3(n.f, n.f);
@@ -603,19 +604,19 @@ void SCRFuncSetAttainForPreParallelTrans(void *obj, float d1, float d2)
 
 void SCRFuncSetAttainForParallelTrans(void *obj, float d1, float d2)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     char buf[0x50];
     Quad n, pos, tgt, dir;
 
-    if (ClipCollisionDirect(buf, (void *)l->worldPos, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
+    if (ClipCollisionDirect(buf, (void *)l->worldPos, w->playerLayout->worldPos, gcGlobalVar + 0x238)) {
         n.q = *GetGeometryPointerSurfacePlane(buf);
         n.f[1] = 0.0f;
         vu0_normalize3(n.f, n.f);
         vu0_scale3(tgt.f, n.f, d1);
-        vu0_add3(tgt.f, tgt.f, *(float **)(*(char **)(w + 0x407C) + 0x134));
+        vu0_add3(tgt.f, tgt.f, w->playerLayout->worldPos);
         tgt.f[3] = 1.0f;
-        if (ClipCollisionDirect(buf, &tgt, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
+        if (ClipCollisionDirect(buf, &tgt, w->playerLayout->worldPos, gcGlobalVar + 0x238)) {
             vu0_scale3(pos.f, n.f, d2);
             vu0_add3(pos.f, pos.f, (float *)(buf + 0x40));
             pos.f[3] = 1.0f;
@@ -636,27 +637,27 @@ void SCRFuncSetAttainForParallelTrans(void *obj, float d1, float d2)
 void SCRFuncSetAttainHitPosByWayCollision(void *a, float r)
 {
     Quad p;
-    char *w = getSCRDataCtrlWork(a);
-    if (getHitPosWayCollision(w, &p, *(int *)(*(char **)(w + 0x407C) + 0x134), r))
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
+    if (getHitPosWayCollision(w, &p, (int)w->playerLayout->worldPos, r))
         setAttainmentPos(w, &p);
 }
 
 void SCRFuncSetAttainPointPosForEventID(void *a, int id)
 {
     Quad p;
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     if (getPointPosFromEvent(w, id, &p))
         setAttainmentPos(w, &p);
 }
 
 void SCRFuncSetAngryValue(void *actor, float fparg0)
 {
-    (*(float *)((char *)(getSCRDataCtrlWork(actor)) + 0x40F8)) = fparg0;
+    *(float *)((char *)getSCRDataCtrlWork(actor) + 0x40F8) = fparg0;
 }
 
 void SCRFuncAddAngryValue(void *actor, float fparg0)
 {
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
     temp_v0 = getSCRDataCtrlWork(actor);
     (*(float *)((char *)(temp_v0) + 0x40F8)) = (float) ((*(float *)((char *)(temp_v0) + 0x40F8)) + fparg0);
@@ -664,10 +665,10 @@ void SCRFuncAddAngryValue(void *actor, float fparg0)
 
 void SCRFuncSetOrientCheckWork(void *actor, int a1, int a2, int a3, int t0, int t1, unsigned int *h2, int t3, unsigned int *h1)
 {
-    char *w = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
 
-    *(int *)(w + 0x40B8) = (int)dldResolve(h1);
-    *(int *)(w + 0x40BC) = (int)dldResolve(h2);
+    *(int *)&w->orientCheckKey = (int)dldResolve(h1);
+    *(int *)&w->orientCheckMotion = (int)dldResolve(h2);
 }
 
 void SCRFuncSetAutoBossGazePos(void)
@@ -677,46 +678,46 @@ void SCRFuncSetAutoBossGazePos(void)
 
 void SCRFuncForceSetPerceptionWork(void *actor)
 {
-    forceSetPerceptionWork(actor, (char *)getSCRDataCtrlWork(actor) + 16432);
+    forceSetPerceptionWork(actor, getSCRDataCtrlWork(actor)->perception);
 }
 
 void SCRFuncForceRenewLastPos(void *actor)
 {
-    forceRenewLastPosPerceptionWork(actor, (char *)getSCRDataCtrlWork(actor) + 16432);
+    forceRenewLastPosPerceptionWork(actor, getSCRDataCtrlWork(actor)->perception);
 }
 
 void SCRFuncResetWormCtrlParam(int arg0)
 {
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
     temp_v0 = getSCRDataCtrlWork((void *)arg0);
-    if ((*(int *)((char *)(temp_v0) + 0x4090)) == 3) {
-        resetVelocityWormCtrlWork(arg0, temp_v0 + 0x3D10);
+    if ((temp_v0->moveType) == 3) {
+        resetVelocityWormCtrlWork(arg0, temp_v0->moveCtrl);
     }
 }
 
 void SCRFuncSetRotColCheckWormCtrlParam(void *actor, int v)
 {
-    char *w = getSCRDataCtrlWork(actor);
-    if (*(int *)(w + 0x4090) == 3)
-        setRotColCheckWormCtrlWork(w + 0x3D10, v);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
+    if (w->moveType == 3)
+        setRotColCheckWormCtrlWork(w->moveCtrl, v);
 }
 
 void SCRFuncSetMiddleTargetWormCtrlParam(void *actor, int v)
 {
-    char *w = getSCRDataCtrlWork(actor);
-    if (*(int *)(w + 0x4090) == 3)
-        setMiddleTargetWormCtrlWork(w + 0x3D10, v);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
+    if (w->moveType == 3)
+        setMiddleTargetWormCtrlWork(w->moveCtrl, v);
 }
 
 void SCRFuncSetAcceleParamWormCtrlParam(void *actor, float speed, float first, float second)
 {
-    void *data;
+    SCRDataCtrlWork *data;
     void *work;
 
     data = getSCRDataCtrlWork(actor);
-    if (*(int *)((char *)data + 0x4090) == 3) {
-        work = (char *)data + 0x3D10;
+    if (data->moveType == 3) {
+        work = data->moveCtrl;
         setAttainSpeedWormCtrlWork(work, speed);
         setAcceleParamWormCtrlWork(work, first, second);
     }
@@ -724,13 +725,13 @@ void SCRFuncSetAcceleParamWormCtrlParam(void *actor, float speed, float first, f
 
 void SCRFuncResetAcceleParamWormCtrlParam(void *actor)
 {
-    void *data;
+    SCRDataCtrlWork *data;
     void *work;
     char *param;
 
     data = getSCRDataCtrlWork(actor);
-    if (*(int *)((char *)data + 0x4090) == 3) {
-        work = (char *)data + 0x3D10;
+    if (data->moveType == 3) {
+        work = data->moveCtrl;
         param = (char *)dldBase(*(unsigned int **)(GetScriptClass(actor) + 0x44));
         setAcceleParamWormCtrlWork(work, *(float *)(param + 0xC), *(float *)(param + 0x10));
     }
@@ -750,14 +751,14 @@ int SCRFuncSetSpeedByHorseForWormCtrl(void *actor, float minSpeed, float defSpee
                                        int a1, int a2, int a3, int t0, int t1, int cond)
 {
     float speed;
-    char *data;
+    SCRDataCtrlWork *data;
     void *work;
 
     speed = getHorseInterpSpeed(SCRGetFirstObj(gcGlobalVar + 0x2B4));
     data = getSCRDataCtrlWork(actor);
 
-    if (*(int *)(data + 0x4090) == 3) {
-        work = data + 0x3D10;
+    if (data->moveType == 3) {
+        work = data->moveCtrl;
         if (execCondition(actor, cond) && minSpeed <= speed)
             setAttainSpeedWormCtrlWork(work, speed * scale);
         else
@@ -767,19 +768,19 @@ int SCRFuncSetSpeedByHorseForWormCtrl(void *actor, float minSpeed, float defSpee
 
 void SCRFuncSetObstacleWormCtrl(void *actor, int v)
 {
-    char *w = getSCRDataCtrlWork(actor);
-    if (*(int *)(w + 0x4090) == 3)
-        setObstacleWormCtrlWork(w + 0x3D10, v);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
+    if (w->moveType == 3)
+        setObstacleWormCtrlWork(w->moveCtrl, v);
 }
 
 void SCRFuncSetWorkIKAttainVector(void *obj)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     void *p = getPassageWork(w, 0);
     Vec4 v;
     Vec4 q;
 
-    if (*(int *)(w + 0x4090) != 3 || p == 0)
+    if (w->moveType != 3 || p == 0)
         return;
     {
         ObjLayout *l = GetLayoutClass(obj);
@@ -797,14 +798,14 @@ int SCRFuncSetDistByHorseForWormCtrl(void *obj, int b, int c, int d, int e, int 
                                       float speed, float dist)
 {
     float hs = getHorseInterpSpeed(SCRGetFirstObj(gcGlobalVar + 0x2B4));
-    char *w = getSCRDataCtrlWork(obj);
-    char *worm = w + 0x3D10;
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
+    char *worm = w->moveCtrl;
     float diff;
     float s;
 
-    if (*(int *)(w + 0x4090) == 3) {
+    if (w->moveType == 3) {
         if (execCondition(obj, cond) && minSpeed <= hs) {
-            diff = vu0_distXZ(GetLayoutClass(obj)->worldPos, *(float **)(*(char **)(w + 0x407C) + 0x134)) - dist;
+            diff = vu0_distXZ(GetLayoutClass(obj)->worldPos, w->playerLayout->worldPos) - dist;
             s = hs;
             if (__builtin_fabsf(diff) > 1.0f) {
                 if (diff > 0.0f) {
@@ -828,7 +829,7 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
     Vec4 best;
     Vec4 tmp;
     int hasPlayer;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
     PathInfo *path;
     float bestDist;
     register float c __asm__("$f20");
@@ -839,11 +840,11 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
     ctrl = getSCRDataCtrlWork();
     hasPlayer = 0;
     path = getPathInfo(ctrl);
-    vu0_axisZ(dir, *(void **)(*(char **)(ctrl + 0x407C) + 0x13C));
+    vu0_axisZ(dir, ctrl->playerLayout->worldQuat);
     if (SCRGetFirstObj(gcGlobalVar + 0x2B8) != 0) {
         hasPlayer = 1;
         vu0_sub4(toPlayer, (void *)GetLayoutClass(SCRGetFirstObj(gcGlobalVar + 0x2B8))->worldPos,
-                 *(void **)(*(char **)(ctrl + 0x407C) + 0x134));
+                 ctrl->playerLayout->worldPos);
         vu0_normalize3(toPlayer, toPlayer);
         toPlayer[3] = 1.0f;
     }
@@ -857,7 +858,7 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
             for (j = 0; j < *cnt; j++) {
                 s128 *pt = getPointDataByAreaIdx(ctrl, j, area);
 
-                vu0_sub4(tmp, pt, *(void **)(*(char **)(ctrl + 0x407C) + 0x134));
+                vu0_sub4(tmp, pt, ctrl->playerLayout->worldPos);
                 d = vu0_length3(tmp);
                 tmp[1] = 0.0f;
                 vu0_normalize3(tmp, tmp);
@@ -894,9 +895,9 @@ void SCRFuncSegmentLoadWait(void *actor, int a, int b, int c, int d, int e, char
 
 void SCRFuncSetPerceptionParam(void *a, int b, int c, int d, int e, int f, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
 
-    setPerceptionParam(w + 0x4030, dldResolve(h));
+    setPerceptionParam(w->perception, dldResolve(h));
 }
 
 void SCRFuncChangeSegmentVariation(void *actor, int v)
@@ -907,9 +908,9 @@ void SCRFuncChangeSegmentVariation(void *actor, int v)
 
 void SCRFuncSetGripDamage(int actor, float d)
 {
-    char *w = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
 
-    player_SetGripDamage(*(int *)(w + 0x4078), d * *(float *)(gcGlobalVar + 0x180));
+    player_SetGripDamage((int)w->player, d * *(float *)(gcGlobalVar + 0x180));
 }
 
 void SCRFuncSetPassageRangeData(void *actor, float fparg0, float fparg1) {
@@ -949,11 +950,11 @@ void SCRFuncChangedColDamageOff(void *a, int b, int c, int d, int e, int f, unsi
 void SCRFuncSetPlayerAttainDir(int arg0)
 {
     void *temp_s1;
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
     temp_s1 = GetLayoutClass((void *)arg0);
     temp_v0 = getSCRDataCtrlWork(arg0);
-    setAttainmentPosAndDirPos(temp_v0, (*(int *)((char *)(temp_s1) + 0x134)), (*(int *)((char *)((*(void **)((char *)(temp_v0) + 0x407C))) + 0x134)));
+    setAttainmentPosAndDirPos(temp_v0, (*(int *)((char *)(temp_s1) + 0x134)), (*(int *)((char *)(((char *)temp_v0->playerLayout)) + 0x134)));
 }
 
 void SCRFuncSetCreateTempAttain(void *actor, int enabled)
