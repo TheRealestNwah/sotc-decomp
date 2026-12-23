@@ -1,6 +1,8 @@
 #ifndef GAMECORE_CAMERA_ETC_CONDITION_H
 #define GAMECORE_CAMERA_ETC_CONDITION_H
 
+#include "camera_work.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union {
@@ -32,7 +34,7 @@ typedef struct {
     char pad[0x50];
 } __attribute__((aligned(16))) WaterHit;
 
-void doit_camera_etc_condition(EtcCond *st, char *cam, void *coll, float dt);
+void doit_camera_etc_condition(EtcCond *st, GameCamera *cam, void *coll, float dt);
 void constructor_camera_etc_condition(EtcCond *st);
 int is_pass_camera_etc_condition(unsigned int cond, CameraEtcFlags *f);
 void set_post_boss_dead_playable_flag_camera_etc_condition(void *object, int flag);
