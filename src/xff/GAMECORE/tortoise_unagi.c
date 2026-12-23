@@ -1,5 +1,6 @@
 /* GAMECORE tortoise and unagi boss scripts Source group (nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine), in Original address order. */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/tortoise_unagi.h"
@@ -115,7 +116,7 @@ static void func_000C9DA0(int obj, int unused, int node)
         vu0_add3(&pos, &pos, &dir);
         pos.v.w = 1.0f;
     } else {
-        pos.q = **(s128 **)(*(char **)(getSCRDataCtrlWork((void *)obj) + 0x407C) + 0x134);
+        pos.q = *(s128 *)getSCRDataCtrlWork((void *)obj)->playerLayout->worldPos;
     }
     SCRGetCharNodePos(&np, (void *)obj, node);
     dirNormalize(&dz, &pos, &np);
@@ -174,7 +175,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     V4P tp;
     V4P tt;
     KameWork *ai = GetSCRCharaAIWorkPtr(obj);
-    char *work = getSCRDataCtrlWork((void *)obj);
+    SCRDataCtrlWork *work = getSCRDataCtrlWork((void *)obj);
     char *r = resourceData(ref);
     char *def;
     int tries = 0;
@@ -185,9 +186,9 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     if (ai->x41C8 < limit && r) {
         def = resourceData((unsigned int *)(r + 4));
         if (def) {
-            if (ColCont2_IsColStatus((getPlayerColCont2((void *)*(int *)(work + 0x4078))), 0x1E00000, 0x200000)) {
+            if (ColCont2_IsColStatus((getPlayerColCont2((void *)(int)work->player)), 0x1E00000, 0x200000)) {
                 off = base + 1;
-                *(s128 *)hit = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
+                *(s128 *)hit = *(s128 *)work->playerLayout->worldPos;
                 *(s128 *)pos = *(s128 *)hit;
             } else {
                 off = base + 5;
@@ -289,29 +290,29 @@ static inline int *dldObj(int *h)
 
 int SCRConditionKameBattleAreaEscape(void *a, int b, int c, int d, int e, int f, int g, int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     int *o = dldObj(h);
     int ok;
 
     if (o != 0) {
         ok = 0;
-        if (ColCont2_IsParentObj(getPlayerColCont2((void *)*(int *)(w + 0x4078)), o))
+        if (ColCont2_IsParentObj(getPlayerColCont2((void *)(int)w->player), o))
             ok = 1;
     } else {
         ok = dldTable(h) == 0;
     }
     if (ok) {
-        if (ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x1800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x2800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x3800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0x4800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0xA800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x3F800000000000L, 0xB000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)*(int *)(w + 0x4078)), 0x1E00000L, 0x200000L) == 0)
+        if (ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x1000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x1800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x2000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x2800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x3000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x3800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x4000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x4800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0xA800000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0xB000000000000L) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x1E00000L, 0x200000L) == 0)
             return 1;
         return 0;
     }
@@ -503,15 +504,15 @@ void SCRFuncKameSetTemporaryTarget(void *obj, float a, float b)
     char *pb40;
     float one;
     KameWork *work;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
 
     work = GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
     *(LL2 *)&L.p50 = *(LL2 *)RO_00180AD0;
     __asm__ __volatile__("" : : : "memory");
-    *(s128 *)&L.v60 = **(s128 **)(*(char **)(ctrl + 0x407C) + 0x134);
+    *(s128 *)&L.v60 = *(s128 *)ctrl->playerLayout->worldPos;
     __asm__ __volatile__("" : : : "memory");
-    if (ColCont2_IsColStatus(getPlayerColCont2(*(void **)(ctrl + 0x4078)), 0xFE00LL << 38, 0xB000LL << 36) != 0) {
+    if (ColCont2_IsColStatus(getPlayerColCont2(ctrl->player), 0xFE00LL << 38, 0xB000LL << 36) != 0) {
         L.p50.x = 818.0f;
         L.p50.y = 21.0f;
         L.p50.z = -1045.0f;
@@ -553,7 +554,7 @@ loop:
 
 int SCRConditionKameNextTime(void *actor, int n)
 {
-    return (int)*(float *)(getSCRDataCtrlWork(actor) + 0x40A4) % n < 1;
+    return (int)getSCRDataCtrlWork(actor)->modeTime % n < 1;
 }
 
 int SCRConditionKameWallCaseFlagChack(void *actor)
@@ -982,7 +983,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     int n0;
     int n1;
     UnagiAIWork *ai;
-    char *ctl;
+    SCRDataCtrlWork *ctl;
     ObjLayout *lay;
     char *s;
     int i;
@@ -994,7 +995,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     vu0_apply(&dir, m, &ZDirVector);
     /* Through a union with an int member, so the store may alias the 0x407C load below and stays ahead of it. */
     ((QI *)(ai->x5B20))->q = *(s128 *)&dir;
-    ptsU.q[2] = **(s128 **)(*(char **)(ctl + 0x407C) + 0x134);
+    ptsU.q[2] = *(s128 *)ctl->playerLayout->worldPos;
     pts.p[2].y = 22.5f;
     vu0_scale4(&pts.p[0], &dir, -ai->x5AB0);
     vu0_add3(&pts.p[0], &pts.p[0], &pts.p[2]);
@@ -1037,8 +1038,8 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
         if (widePathCollisionDirect(ai->x010, &pts.p[i], &pts.p[i + 1], ai->x3C4C, ai->x3C50, 1, 1) != 0)
             return 0;
     }
-    execPointListSort(ctl, ctl + 0x2038, &pts);
-    if (getNearPoint(ctl, 0, &n0, &n1, ctl + 0x2038, &pts, 1, 1) == 0)
+    execPointListSort(ctl, (char *)ctl + 0x2038, &pts);
+    if (getNearPoint(ctl, 0, &n0, &n1, (char *)ctl + 0x2038, &pts, 1, 1) == 0)
         return 0;
     if (select != 0)
         return 1;
@@ -1181,11 +1182,11 @@ int SCRConditionUnagiCheckAttackLine(void *actor, int a, int b, int c,
     int d, int e, int f, int g)
 {
     UnagiAIWork *ai = GetSCRCharaAIWorkPtr(actor);
-    char *control = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *control = getSCRDataCtrlWork(actor);
     char *layout;
     float distance;
     if (T_000CBF88(actor, 0, g) == 0) {
-            layout = *(char **)(control + 0x407C);
+            layout = (char *)control->playerLayout;
         distance = vu0_distXZ((float *)(ai->x5AF0), *(float **)(layout + 0x134));
         if (distance < 7.0f) return 1;
         return 0;

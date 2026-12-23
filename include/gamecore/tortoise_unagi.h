@@ -1,7 +1,7 @@
 #ifndef GAMECORE_TORTOISE_UNAGI_H
 #define GAMECORE_TORTOISE_UNAGI_H
 
-typedef int s128 __attribute__((mode(TI)));
+#include "script_ctrl_work.h"
 
 typedef struct {
     int pad0;
@@ -30,8 +30,6 @@ typedef struct {
 } __attribute__((aligned(16))) Vec4;
 
 typedef struct { long long a, b; } LL2;
-
-typedef int u128 __attribute__((mode(TI)));
 
 typedef union { s128 q; float f[4]; } U;
 
@@ -216,7 +214,7 @@ extern char *_SCRMallocAlign(char *, int, int);
 extern void bootTexAlphaAnim(void *, void *, float, float);
 extern float getBossPartsLifeRatio(void *, int);
 extern void *getPlayerColCont2(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void initScriptDataSystem(void *, int);
 extern void *isysGetThisSubThread(void);
 extern int loadObj(char *, void *, void *, void *, int, int);
