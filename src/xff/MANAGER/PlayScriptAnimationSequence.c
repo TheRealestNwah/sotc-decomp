@@ -1,141 +1,201 @@
-/* Parked: 44 diffs, same size (was 58; 20 aligned). Starts script animation sequence `seq` in `mode` on
-   an animation object: sets the start/end frames from the sequence table, resets the frame table,
-   restarts every enabled sub-object animation (switching lights on for light kinds), then runs the
-   immediate update and, for mode 3, the resource's play callback. Mode 1 stops the animation instead.
-   Storing the plain && expression in cls[0x368] gives the Original's bnel. Remaining: the mode 7 path
-   reloads the spilled header, and the second animClass needs the opaque copy of obj, or gcc keeps
-   obj + 0x20 in a saved register. */
-#ifdef NONMATCHING
+extern int SetLayoutObjAccessSwitchThisObjOnly(void *, int);
+extern void SetFogColAvailableFlag(void *, int);
+
+static inline char *GetObjWork(unsigned char *obj, int type)
+{
+    if (obj[8] == type) {
+        return (char *)obj + 0x20;
+    }
+    return 0;
+}
+
+static void func_00088258(unsigned char *obj)
+{
+    char *anim = GetObjWork(obj, 0xD);
+    char *a2;
+    int *list;
+    int i;
+    char *info;
+
+    anim[0x364] = 1;
+    anim[0x366] = -1;
+    if (SetLayoutObjAccessSwitchThisObjOnly(obj, 0) == 0)
+        return;
+    a2 = GetObjWork(obj, 0xD);
+    list = *(int **)(a2 + 0x328);
+    for (i = 0; i < **(int **)(a2 + 0x328); i++) {
+        if (((void **)(*(char **)(a2 + 0x338) + i * 8))[0] != 0) {
+            SetLayoutObjAccessSwitchThisObjOnly(((void **)(*(char **)(a2 + 0x338) + i * 8))[0], 0);
+        } else {
+            info = *(char **)(list + 6) + i * 0xC;
+            if (*(int *)info == 0x11) {
+                if (((void **)(*(char **)(a2 + 0x338) + i * 8))[1] != 0)
+                    SetFogColAvailableFlag(((void **)(*(char **)(a2 + 0x338) + i * 8))[1], 0);
+            }
+        }
+    }
+}
+
+/* A reference into another resource module: an encoded offset to the module and an index. */
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; char padC[4]; char *data; } DldTable;
-typedef struct { int type; int arg; signed char enabled; char pad9[3]; } AnimKind;
-typedef struct { int id; void *obj; } AnimEnt;
-typedef struct { char pad0[0x64]; void (*onPlay)(char *); } AnimFuncs;
+
+typedef struct { short version; short x2; short frameCount; } ObjectAnimation;
+typedef struct { int type; int param; signed char enabled; } SubDef;
+typedef struct { int id; void *sub; } SubObj;
+typedef struct { char pad0[0x64]; void (*onPlay)(unsigned char *); } AnimCallbacks;
+typedef struct { char pad0[0xC]; int frameTable; } AnimDef;
+
 typedef struct {
     int n;
-    int pad4;
-    int nseq;
-    float *seqs;
-    int pad10;
-    AnimFuncs *funcs;
-    AnimKind *kinds;
-} AnimHdr;
+    int x4;
+    int sequenceCount;
+    float *sequences;
+    float *start;
+    AnimCallbacks *callbacks;
+    SubDef *subs;
+} AnimHeader;
+
+typedef struct {
+    char pad0[8];
+    float frame;
+    float lastFrame;
+    char pad10[0x20];
+    char table[0x18]; /* 0x30 */
+} AnimClass;
+
+typedef struct {
+    char pad0[0x2E0];
+    AnimClass anim;
+    AnimHeader *header; /* 0x328 */
+    AnimDef *def;
+    void *holder;
+    ObjectAnimation *animation;
+    SubObj *subs; /* 0x338 */
+    char pad33C[0x24];
+    int x360;
+    char playMode; /* 0x364 */
+    char x365;
+    char sequence;
+    char x367;
+    char still; /* 0x368: no parent and fewer than three frames */
+    char x369;
+} ScriptAnimClass;
 
 extern int DldSysUndefSymbol;
-extern char *GetLayoutClass(char *);
-extern void func_00087E40(char *);
-extern void func_00088258(char *);
-extern void func_00088678(char *, int);
-extern void func_00088858(char *, float);
-extern void func_00090EC0(char *, int, char *, float, float);
-extern void ResetAnimeFrameTableInfo(void *, char *, int);
-extern int GetObjectAnimationFloatFrame(void *, int, int, float, float);
-extern void *StartAnimationSubObjInfinitePart(int, int, int, char *, int, int, void *, int);
+extern char *GetLayoutClass(unsigned char *);
+extern void ResetAnimeFrameTableInfo(void *, void *, int);
+extern int GetObjectAnimationFloatFrame(void *, ObjectAnimation *, int, float, float);
+extern void *StartAnimationSubObjInfinitePart(int, int, int, unsigned char *, int, int, void *, int);
 extern void SetGlobalLightAvailable(void *, int);
 extern void SetGameLightAvailable(void *, int);
+extern void func_00087E40(unsigned char *);
+extern void func_00088678(unsigned char *, int);
+extern void func_00088858(ScriptAnimClass *, float);
+extern void func_00090EC0(unsigned char *, int, ScriptAnimClass *, float, float);
 
-static inline char *dldElement(int *h)
+static inline void *dldElement(int *h)
 {
     int off = *h & 0x3FFFF;
     DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size : 0;
+
+    return (t != 0 && t != (DldTable *)DldSysUndefSymbol)
+               ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size
+               : 0;
 }
 
-static inline char *animClass2(char *obj)
+static inline float sequenceStart(AnimHeader *hdr, int seq)
 {
-    char *o = obj;
-    __asm__("" : "+r"(o));
-    return (unsigned char)o[8] == 0xD ? o + 0x20 : 0;
+    if (seq >= hdr->sequenceCount)
+        return -1.0f;
+    return hdr->sequences[seq];
 }
 
-static inline char *animClass(char *obj)
+/* Starts every enabled sub-object animation at frame 0 and switches the lights on. */
+static inline void startSubObjs(unsigned char *obj, int arg)
 {
-    return (unsigned char)obj[8] == 0xD ? obj + 0x20 : 0;
+    char frame[0x60];
+    ScriptAnimClass *cls = (ScriptAnimClass *)GetObjWork(obj, 0xD);
+    ObjectAnimation *animation = cls->animation;
+    AnimHeader *hdr = cls->header;
+    SubObj *sub = cls->subs;
+    SubDef *def = hdr->subs;
+    int n = hdr->n;
+    int i = 0;
+
+    while (n-- != 0) {
+        if (def->enabled != 0) {
+            int id = sub->id;
+            int param = def->param;
+
+            GetObjectAnimationFloatFrame(frame, animation, i, 0.0f, 0.0f);
+            sub->sub = StartAnimationSubObjInfinitePart(cls->x360, id, arg, obj, 0, def->type, frame, param);
+        }
+        switch (def->type) {
+        case 0x18:
+            if (sub->sub != 0)
+                SetGlobalLightAvailable(sub->sub, 1);
+            break;
+        case 0x1B:
+        case 0x1C:
+        case 0x21:
+        case 0x22:
+        case 0x23:
+            if (sub->sub != 0)
+                SetGameLightAvailable(sub->sub, 1);
+            break;
+        }
+        i++;
+        def++;
+        sub++;
+    }
 }
 
-int PlayScriptAnimationSequence(char *obj, int arg1, int seq, int mode)
+/* Starts sequence seq (-1: the whole animation) of a script animation object. Mode 1 stops it instead, mode 7
+ * starts at the sequence's end (for playing backwards) and mode 3 also runs the definition's play callback.
+ * func_00088258 has to be defined in this file: it decides a delay slot here. */
+int PlayScriptAnimationSequence(unsigned char *obj, int arg, int seq, int mode)
 {
-    char buf[0x60];
-    char *cls;
-    AnimHdr *hdr;
-    short *anim;
-    float *fp;
+    ScriptAnimClass *cls;
+    AnimHeader *hdr;
+    ObjectAnimation *animation;
 
     func_00087E40(obj);
-    cls = animClass(obj);
-    hdr = *(AnimHdr **)(cls + 0x328);
-    anim = *(short **)(cls + 0x334);
-    cls[0x368] = *(int *)(GetLayoutClass(obj) + 0x124) == 0 && anim[2] < 3;
-    cls[0x369] = 0;
+    cls = (ScriptAnimClass *)GetObjWork(obj, 0xD);
+    hdr = cls->header;
+    animation = cls->animation;
+    cls->still = *(int *)(GetLayoutClass(obj) + 0x124) == 0 && animation->frameCount < 3;
+    cls->x369 = 0;
     if (mode != 1) {
-    func_00088678(obj, 1);
-    fp = (float *)(cls + 0x2E0);
-    cls[0x366] = seq;
-    cls[0x364] = mode;
-    if (mode == 7) {
-        if (seq < 0)
-            fp[2] = anim[2] - 1;
-        else {
-            int next = seq + 1;
-            float f = -1.0f;
-            if (next < hdr->nseq)
-                f = hdr->seqs[next];
-            fp[2] = f;
-        }
-        fp[3] = fp[2];
-    } else {
-        if (seq < 0) {
-            fp[3] = fp[2] = 0.0f;
+        AnimClass *anim;
+
+        func_00088678(obj, 1);
+        cls->playMode = mode;
+        cls->sequence = seq;
+        anim = &cls->anim;
+        if (mode == 7) {
+            if (seq < 0)
+                anim->frame = animation->frameCount - 1;
+            else
+                anim->frame = sequenceStart(hdr, seq + 1);
+            anim->lastFrame = anim->frame;
+        } else if (seq < 0) {
+            anim->lastFrame = anim->frame = 0.0f;
         } else {
-            if (seq >= hdr->nseq)
+            if (seq >= hdr->sequenceCount)
                 return -2;
-            fp[3] = fp[2] = hdr->seqs[*(signed char *)(cls + 0x366)];
+            anim->lastFrame = anim->frame = hdr->sequences[cls->sequence];
         }
-    }
-    ResetAnimeFrameTableInfo(fp + 0xC, dldElement((int *)(*(char **)(cls + 0x32C) + 0xC)), 0);
-    {
-        char *c = animClass2(obj);
-        int i = 0;
-        int anim2 = *(int *)(c + 0x334);
-        AnimHdr *h = *(AnimHdr **)(c + 0x328);
-        AnimEnt *e = *(AnimEnt **)(c + 0x338);
-        AnimKind *k = h->kinds;
-        int n = h->n;
-        while (n-- != 0) {
-            if (k->enabled != 0) {
-                int id = e->id;
-                int arg = k->arg;
-                GetObjectAnimationFloatFrame(buf, anim2, i, 0.0f, 0.0f);
-                e->obj = StartAnimationSubObjInfinitePart(*(int *)(c + 0x360), id, arg1, obj, 0, k->type, buf, arg);
-            }
-            switch (k->type) {
-            case 0x18:
-                if (e->obj != 0)
-                    SetGlobalLightAvailable(e->obj, 1);
-                break;
-            case 0x1B:
-            case 0x1C:
-            case 0x21:
-            case 0x22:
-            case 0x23:
-                if (e->obj != 0)
-                    SetGameLightAvailable(e->obj, 1);
-                break;
-            }
-            i++;
-            k++;
-            e++;
+        ResetAnimeFrameTableInfo(anim->table, dldElement(&cls->def->frameTable), 0);
+        startSubObjs(obj, arg);
+        if (cls->x365 != 0) {
+            func_00088858(cls, 1.0f);
+            func_00090EC0(obj, arg, cls, 0.0f, 1.0f);
         }
-    }
-    if (cls[0x365] != 0) {
-        func_00088858(cls, 1.0f);
-        func_00090EC0(obj, arg1, cls, 0.0f, 1.0f);
-    }
-    if (mode == 3 && hdr->funcs->onPlay != 0)
-        hdr->funcs->onPlay(obj);
-    return 0;
+        if (mode == 3 && hdr->callbacks->onPlay != 0)
+            hdr->callbacks->onPlay(obj);
+        return 0;
     }
     func_00088258(obj);
     return -1;
 }
-#endif

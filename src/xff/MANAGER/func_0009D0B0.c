@@ -1,13 +1,6 @@
-/* Parked attempt: 7 diffs (was 17), same size, 218 words.
- * Clip callback for IsWaterSurfaceExistAround: for one water surface
- * triangle near the probe, drops a ray from the probe's surface point and
- * records the triangle's height when it is the closest one found so far.
- * The squared-distance asms hardcode $2 and their own mtc1 like the
- * Original, the centroid and radius loops count up (gcc reverses them), and
- * the surface id lookup is an inline.
- * Remaining: the order in which the clip call's arguments and the judge's
- * id list are loaded before the call. */
-#ifdef NONMATCHING
+/* Clip callback for IsWaterSurfaceExistAround: for one water surface triangle near the probe, drops a ray from the
+ * triangle's centre and records the triangle's height when it is the closest one found so far. The squared-distance
+ * asms hardcode $2 and their own mtc1 like the Original. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union Vec4 {
@@ -66,7 +59,6 @@ extern void *GetGeometryPointerCollisionDB(void *);
 extern int func_000AE060(void *);
 extern int func_000AE020();
 extern void *memset(void *, int, unsigned int);
-extern const float RO_0011A534;
 
 static inline void applyM(float *dst, float *m, float *src)
 {
@@ -142,8 +134,37 @@ static inline int surfaceId(char *hit)
     return func_000AE060(GetGeometryPointerCollisionDB(hit));
 }
 
-/* An opaque copy of the hit buffer address, so it isn't kept in a saved register. */
-#define hitp() ({ char *hp_ = hit; __asm__("" : "+r"(hp_)); hp_; })
+
+/* Drops a ray from top onto obj's surfaces. Unless it meets this water within res->hi, the water at height y is
+ * recorded. */
+static inline void recordWater(void *obj, Vec4 *top, float y, WaterRes *res)
+{
+    char hit[0x50];
+    Vec4 end;
+    WaterJudge *judge = GetLayoutClass(obj)->work->judge;
+    unsigned short *ids = judge->ids;
+    float h;
+    int ok;
+
+    end.q = top->q;
+    end.v.y += -1000.0f;
+    h = 3.40282347e+38f;
+    if (ClipCollisionDirectCallBackOneObj(hit, top, &end, obj, 0, 0, func_000AE020, 0)) {
+        int id = surfaceId(hit);
+
+        if (!(judge->version < 4 ? id == ids[0] : judge->remap[id] == ids[1]))
+            goto miss;
+        ok = 1;
+        h = top->v.y - *(float *)(hit + 0x44);
+    } else {
+    miss:
+        ok = 0;
+    }
+    if (ok == 0 || res->hi <= h) {
+        res->dist = y;
+        res->found = 1;
+    }
+}
 
 static int func_0009D0B0(void *obj, WaterTri *tri, WaterRes *res)
 {
@@ -153,8 +174,6 @@ static int func_0009D0B0(void *obj, WaterTri *tri, WaterRes *res)
     Vec4 e[3];
     Vec4 q;
     Vec4 top;
-    char hit[0x50];
-    Vec4 end;
     float y;
     float r;
     float d;
@@ -186,36 +205,11 @@ static int func_0009D0B0(void *obj, WaterTri *tri, WaterRes *res)
         r *= r;
         applyM(&q.v.x, layout->m164, &res->pos.v.x);
         if (dist2xz(&q, (Vec4 *)&c) <= r) {
-            WaterJudge *judge;
-            unsigned short *ids;
-            float h;
-            int ok;
-
             top.q = *(s128 *)&c;
             top.v.y = tri->y;
             applyM(&top.v.x, layout->m158, &top.v.x);
-            judge = GetLayoutClass(obj)->work->judge;
-            ids = judge->ids;
-            end.q = top.q;
-            end.v.y += -1000.0f;
-            h = RO_0011A534;
-            if (ClipCollisionDirectCallBackOneObj(hitp(), &top, &end, obj, 0, 0, func_000AE020, 0)) {
-                int id = surfaceId(hit);
-
-                if (!(judge->version < 4 ? id == ids[0] : judge->remap[id] == ids[1]))
-                    goto miss;
-                ok = 1;
-                h = top.v.y - *(float *)(hit + 0x44);
-            } else {
-miss:
-                ok = 0;
-            }
-            if (ok == 0 || res->hi <= h) {
-                res->dist = y;
-                res->found = 1;
-            }
+            recordWater(obj, &top, y, res);
         }
     }
     return 0;
 }
-#endif
