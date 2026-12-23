@@ -1,3 +1,4 @@
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/yamori_script.h"
@@ -99,7 +100,7 @@ extern void initScriptDataSystem(void *, int);
 extern void *GetSCRCharaAIWorkPtr(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern int equipmentInvisibilityCloak(void);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, s128 *);
 extern void GetVolumeClippedTargetPos(s128 *, void *, void *, s128 *);
 extern float SCRGetXZAngle(float *);
@@ -612,7 +613,7 @@ static void func_000D15F8(void *obj)
     if (!equipmentInvisibilityCloak()) {
         focusClipped(obj, ai, p, work);
     } else {
-        focusClipped(obj, ai, (s128 *)(getSCRDataCtrlWork(obj) + 0x4030), work);
+        focusClipped(obj, ai, (s128 *)(getSCRDataCtrlWork(obj)->perception), work);
     }
 }
 
@@ -665,7 +666,7 @@ static void func_000D1A80(void *obj, float *out, int useMap, int ev)
     VecQ d;
     Vec4 rot[4];
     YamoriAIWork *ai;
-    char *w;
+    SCRDataCtrlWork *w;
     float ang, lo, hi, a;
     float step, base;
     int sec, band, j;
@@ -680,9 +681,9 @@ static void func_000D1A80(void *obj, float *out, int useMap, int ev)
     quatPosToMatrix(m[0], IdentityQuaternion, &org.x);
     vu0_invert(m[0], m[0]);
     if (ev != 0)
-        vu0_apply(p.f, m[0], (float *)(w + 0x4030));
+        vu0_apply(p.f, m[0], (float *)(w->perception));
     else
-        vu0_apply(p.f, m[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
+        vu0_apply(p.f, m[0], w->playerLayout->worldPos);
     d.q = p.q;
     d.f[1] = 0;
     vu0_normalize3(d.f, d.f);
@@ -762,7 +763,7 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
     Vec4 quat;
     float len;
     YamoriAIWork *ai;
-    char *w;
+    SCRDataCtrlWork *w;
     char *anim;
     ObjLayout *lay;
 
@@ -776,13 +777,13 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
         { float *mi = matInverseRet(m[0], m[0]);
         vu0_apply(dir.f, mi, (float *)(ai->x41F0)); }
         ((int *)dir.f)[1] = 0;
-        setAttainMotScaleSlowLegCtrlWork(w + 0x3D10, (vu0_length3b(dir.f) - off) / len);
-        _sendProgramRotInput(obj, w + 0x3D10, ai->x41F0, deg * 0.017453293f);
+        setAttainMotScaleSlowLegCtrlWork(w->moveCtrl, (vu0_length3b(dir.f) - off) / len);
+        _sendProgramRotInput(obj, w->moveCtrl, ai->x41F0, deg * 0.017453293f);
     }
     if (equipmentInvisibilityCloak() == 0) {
         GetMotionNodeQuaternionPos(quat, pos, obj, *(int *)(SkelFocusDef_BOSS_OPT_ATTACK + 8), 1);
-        if (ClipCollisionDirectCallBack(hit, pos, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x230, 0, 0, 0, arrowFilter, 0) == 0)
-            updateAimIKWork(obj, *(void **)(*(char **)(w + 0x407C) + 0x134));
+        if (ClipCollisionDirectCallBack(hit, pos, w->playerLayout->worldPos, gcGlobalVar + 0x230, 0, 0, 0, arrowFilter, 0) == 0)
+            updateAimIKWork(obj, w->playerLayout->worldPos);
     }
 }
 
@@ -1030,7 +1031,7 @@ void SCRFuncYamoriBSetAttainPointForAttack(void *actor, int a1, int point)
 {
     s128 pos;
     char *ai;
-    char *work;
+    SCRDataCtrlWork *work;
 
     ai = GetSCRCharaAIWorkPtr(actor);
     work = getSCRDataCtrlWork(actor);
@@ -1239,7 +1240,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
         Vec4s dir;
     } L;
     char *ai;
-    char *data;
+    SCRDataCtrlWork *data;
     ObjCharacter *chr;
     char *r;
     float f1;
@@ -1250,7 +1251,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
     chr = GetCharacterClass(obj);
     L.center = RO_00180DD0;
     func_000D1A80(obj, (float *)&L.pos, a1, a2);
-    vu0_sub4(&L.dir, &L.center, *(char **)(*(char **)(data + 0x407C) + 0x134));
+    vu0_sub4(&L.dir, &L.center, (char *)data->playerLayout->worldPos);
     L.dir.y = 0.0f;
     vu0_unit3(&L.dir);
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(f20));
@@ -1274,18 +1275,18 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
                          "sqc2 vf5, 0x0(%0)
 "
                          :
-                         : "r"(&L.dir), "r"(*(char **)(*(char **)(data + 0x407C) + 0x134))
+                         : "r"(&L.dir), "r"((char *)data->playerLayout->worldPos)
                          : "memory");
     L.dir.y += f21;
     L.dir.w = 1.0f;
     if (ClipCollisionDirectCallBack(L.hit, (char *)GetLayoutClass(obj)->worldPos, &L.dir, gcGlobalVar + 0x230, 0, 0, 0, arrowFilter, 0) != 0) {
-        setPosGazeCtrlWork(data + 0x3CC0, &L.pos);
+        setPosGazeCtrlWork(data->gaze, &L.pos);
         *(int *)(ai + 0x41D4) = 0;
     } else {
-        setPosGazeCtrlWork(data + 0x3CC0, &L.dir);
+        setPosGazeCtrlWork(data->gaze, &L.dir);
         *(int *)(ai + 0x41D4) = 1;
     }
-    if (*(int *)(data + 0x3D10) != 0) {
+    if (*(int *)data->moveCtrl != 0) {
         f1 = *(float *)(ai + 0x41C0);
         if (f1 <= 0.0f) {
             r = dldResolveInt(key);
@@ -1334,7 +1335,7 @@ int SCRConditionYamoriBBellyDamageCheck(void *actor, int damage)
 
 void SCRFuncYamoriBSetAttainPos(void *obj, int b, int ev)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     Vec4s center = RO_00180DE0;
     Vec4s pos;
     Vec4s dir;
@@ -1349,15 +1350,15 @@ void SCRFuncYamoriBSetAttainPos(void *obj, int b, int ev)
 
 void SCRFuncYamoriBSetAttainPosForGroundAttack(void *obj)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     Vec4s pos = RO_00180DF0;
     Vec4s dir;
 
-    vu0_sub4(&dir, w + 0x4030, &pos);
+    vu0_sub4(&dir, w->perception, &pos);
     dir.y = 0.0f;
     vu0_unit3(&dir);
     dir.w = 1.0f;
-    setPosGazeCtrlWork(w + 0x3CC0, w + 0x4030);
+    setPosGazeCtrlWork(w->gaze, w->perception);
     setAttainmentPosAndDirAndLock(w, &pos.x, &dir.x);
 }
 
