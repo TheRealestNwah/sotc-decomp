@@ -5,6 +5,9 @@
 
 #include <string.h>
 
+#include <math.h>
+#include <string.h>
+
 typedef float Vec[4];
 typedef float Mat[4][4];
 

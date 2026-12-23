@@ -3,6 +3,9 @@
 #include "vu0_ext.h"
 #include "vu0_regs.h"
 
+#include <math.h>
+#include <string.h>
+
 #define X VU0_X
 #define Y VU0_Y
 #define Z VU0_Z
