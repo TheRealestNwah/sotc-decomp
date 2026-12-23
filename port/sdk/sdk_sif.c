@@ -7,7 +7,6 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdio.h>
 
 struct sdk_sif_server {
     int used;
@@ -120,7 +119,6 @@ int sceSifCallRpc(sceSifClientData *client, int fno, unsigned int mode, void *se
     if (ssize)
         memcpy(s->recv, send, (size_t)ssize);
     reply = s->func(s->user, fno, s->recv, ssize);
-    { extern unsigned long long ee_kernel_time(void); static int n; if (n++ < 40 || n % 500 == 0) fprintf(stderr, "DBG rpc %llu fno %x ssize %d\n", ee_kernel_time() / 16683, fno, ssize); }
     if (reply && receive && rsize > 0)
         memcpy(receive, reply, (size_t)rsize);
     /* On the PS2 the end function runs in the SIF interrupt. */
