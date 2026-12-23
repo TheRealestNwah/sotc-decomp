@@ -24,7 +24,7 @@ def test_asm_labels_are_aliased_to_the_c_name():
 
 
 def test_stubs_declare_each_name_once_and_resolve_it():
-    c = stubs(["stub"], ["B_1"], ["B_1", "D_2", "real", "stub"], {"B_1", "D_2"})
+    c = stubs(["stub"], ["B_1"], ["B_1", "D_2", "real", "stub"], {"B_1", "D_2"}, ["real"])
     assert 'port_unimplemented("stub")' in c
     assert "unsigned char B_1[16];" in c
     assert "extern unsigned char D_2[];" in c

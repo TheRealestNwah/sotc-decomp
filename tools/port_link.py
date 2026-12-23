@@ -14,7 +14,9 @@ The output holds names from the owner's copy: it stays in the build folder.
 """
 
 import argparse
+import os
 import re
+import struct
 import subprocess
 from pathlib import Path
 
@@ -26,8 +28,12 @@ except ImportError:  # run as a script
     from xff2 import parse
 
 MODULES = ("KERNEL", "MANAGER", "GAMECORE")
+FUNC_NAME = re.compile(r"func_([0-9A-F]{8})$")
 # The compiler's own helpers. Other names with two underscores are the game's.
-COMPILER = re.compile(r"__(?:real@|chkstk|fltused|all|aull|ftol|dtou?l|u?ltod|imp_|builtin_)")
+COMPILER = re.compile(
+    r"_{1,2}(?:real@|chkstk|fltused|all(?:div|mul|rem|shl|shr|dvrm)|aull(?:div|rem|shr|dvrm)"
+    r"|ftol|dtou?l|u?ltod|imp_|builtin_)"
+)
 # What Game code calls that the host's C runtime provides.
 LIBC = frozenset(
     "abort abs acosf asinf atan atan2 atan2f atanf atof atoi atol bsearch calloc ceil ceilf "
@@ -78,7 +84,77 @@ def data_symbols(xff: bytes) -> set[str]:
     return names
 
 
-def stubs(functions: list[str], variables: list[str], table: list[str], data: set[str]) -> str:
+IMAGE_SYM_CLASS_EXTERNAL, IMAGE_SYM_CLASS_STATIC = 2, 3
+
+
+def coff_statics(data: bytes) -> dict[str, int]:
+    """Name -> offset of its record, for the static functions a COFF object
+    defines."""
+    table, count = struct.unpack_from("<II", data, 8)
+    strings = table + 18 * count
+    found: dict[str, int] = {}
+    i = 0
+    while i < count:
+        at = table + 18 * i
+        name = data[at : at + 8]
+        section, kind, storage, extra = struct.unpack_from("<hHBB", data, at + 12)
+        if storage == IMAGE_SYM_CLASS_STATIC and section > 0 and kind == 0x20:
+            if name[:4] == bytes(4):
+                start = strings + struct.unpack_from("<I", name, 4)[0]
+                name = data[start : data.index(0, start)]
+            found[name.rstrip(b"\0").decode("latin-1")] = at
+        i += 1 + extra
+    return found
+
+
+def externalize(path: Path, names: set[str]) -> None:
+    """Make the object's statics `names` visible to the link, keeping its time
+    stamp so the build doesn't see it as changed."""
+    data = bytearray(path.read_bytes())
+    statics = coff_statics(data)
+    for name in names:
+        data[statics[name] + 16] = IMAGE_SYM_CLASS_EXTERNAL
+    times = path.stat()
+    path.write_bytes(data)
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+
+
+def same_address(name: str, available: set[str]) -> str | None:
+    """The name of the symbol `name` stands for: itself, or for an address
+    name, another kind of address name for that address (D_0000C5A0 is the
+    function T_0000C5A0)."""
+    if name in available:
+        return name
+    match = module_data.PLACEHOLDER.match(name) or FUNC_NAME.match(name)
+    if match:
+        for kind in ("func", "T", "D"):
+            if f"{kind}_{match[1]}" in available:
+                return f"{kind}_{match[1]}"
+    return None
+
+
+def exports(xff: bytes) -> tuple[set[str], set[str]]:
+    """(functions, variables): the global names the module defines, which the
+    data files the game loads refer to (the Original's loader registered them)."""
+    module = parse(xff)
+    functions: set[str] = set()
+    variables: set[str] = set()
+    for i in range(1, module.num_symbols):
+        _, _, _, info, _, shndx = module.symbol(i)
+        name = module.symbol_name(i)
+        if info >> 4 and 0 < shndx < len(module.sections) and name.isidentifier():
+            if name not in LIBC and not name.startswith("__"):
+                (functions if module.section_name(shndx) == ".text" else variables).add(name)
+    return functions, variables
+
+
+def stubs(
+    functions: list[str],
+    variables: list[str],
+    table: list[str],
+    data: set[str],
+    exported: list[str],
+) -> str:
     """The C for the stubs and the resolver. `table` is every name the data
     points at, `data` the ones among them that are variables."""
     lines = [
@@ -105,6 +181,14 @@ def stubs(functions: list[str], variables: list[str], table: list[str], data: se
         "    const void *address;",
         "} symbols[] = {",
         *[f'    {{"{n}", (const void *){n}}},' for n in table],
+        "    {0, 0},",
+        "};",
+        "",
+        "const struct {",
+        "    const char *name;",
+        "    const void *address;",
+        "} port_exports[] = {",
+        *[f'    {{"{n}", (const void *){n}}},' for n in exported],
         "    {0, 0},",
         "};",
         "",
@@ -154,6 +238,7 @@ def main() -> int:
     libs = nm([f for f in files if f.endswith((".lib", ".a"))])[0]
     defined_symbols, wanted = nm([f for f in files if not f.endswith((".lib", ".a"))])
     symbols = (defined_symbols | libs, wanted)
+    libs_c = {s[len(args.symbol_prefix) :] for s in libs if s.startswith(args.symbol_prefix)}
     if args.symbol_prefix:
         defined, labelled_defs = c_names(symbols[0], args.symbol_prefix)
         undefined, labelled_uses = c_names(symbols[1], args.symbol_prefix)
@@ -162,11 +247,31 @@ def main() -> int:
     defined |= labelled_defs
     undefined = (undefined | labelled_uses) - defined
 
+    # Statics that another file or the data needs by name: made visible. One
+    # several files define can't be told apart and stays a stub.
+    statics: dict[str, list[tuple[Path, str]]] = {}
+    for f in files:
+        if f.endswith((".obj", ".o")):
+            for symbol in coff_statics(Path(f).read_bytes()):
+                if symbol.startswith(args.symbol_prefix):
+                    name = symbol[len(args.symbol_prefix) :]
+                    statics.setdefault(name, []).append((Path(f), symbol))
+    unique = {name: where[0] for name, where in statics.items() if len(where) == 1}
     xffs = {name: (args.xff / f"{name}.XFF").read_bytes() for name in MODULES}
+    exported_functions: set[str] = set()
+    exported_variables: set[str] = set()
+    for xff in xffs.values():
+        functions_, variables_ = exports(xff)
+        exported_functions |= functions_
+        exported_variables |= variables_
     sources = [p for name in MODULES for p in (module_data.ROOT / "src" / "xff" / name).glob("*.c")]
     used = (
-        module_data.c_identifiers([*sources, *(module_data.ROOT / "include").rglob("*.h")])
+        (
+            module_data.c_identifiers([*sources, *(module_data.ROOT / "include").rglob("*.h")])
+            | exported_variables
+        )
         - defined
+        - set(statics)
     )
     in_data: set[str] = set()
     bound: set[str] = set()
@@ -185,20 +290,51 @@ def main() -> int:
         pointed |= {line.strip().strip('",') for line in table.splitlines() if '"' in line}
         in_data |= data_symbols(xff)
 
+    pointed |= exported_functions
     missing = (
         (undefined | pointed) - defined - bound - LIBC - {"port_unimplemented", "port_link_resolve"}
     )
     missing = {n for n in missing if not COMPILER.match(n)}
+    available = set(unique) | {n for n in defined if n.startswith(("func_", "T_"))}
+    renamed: dict[str, str] = {}
+    exported: dict[Path, set[str]] = {}
+    for name in sorted(missing):
+        # The SDK kernel calls are ee_ prefixed in the port's runtime.
+        target = f"ee_{name}" if f"ee_{name}" in libs_c else same_address(name, available)
+        if target is None:
+            continue
+        renamed[name] = target
+        if target in unique:
+            path, symbol = unique[target]
+            exported.setdefault(path, set()).add(symbol)
+    for path, symbols_ in exported.items():
+        externalize(path, symbols_)
+    missing -= set(renamed)
+    defined |= set(renamed.values()) | set(renamed)
+
     variables = sorted(n for n in missing if n in in_data or module_data.PLACEHOLDER.match(n))
     functions = sorted(missing - set(variables))
     table = sorted(
         n for n in pointed if n.isidentifier() and (n in defined or n in bound or n in missing)
     )
+    exported = sorted(
+        n
+        for n in exported_functions | exported_variables
+        if n in defined or n in bound or n in missing
+    )
+    table = sorted(set(table) | set(exported))
     data = bound | set(variables)
-    text = stubs(functions, variables, table, data)
+    # A renamed name is declared (and resolved) as the name it stands for.
+    text = stubs(functions, variables, table, data, exported)
     if args.symbol_prefix:
         # An alias is only used when the name it stands for is otherwise missing.
         text += "\n".join(aliases(labelled_uses, labelled_defs, args.symbol_prefix)) + "\n"
+        p = args.symbol_prefix
+        text += "".join(
+            f'#pragma comment(linker, "/alternatename:{p}{a}={p}{b}")\n'
+            for a, b in renamed.items()
+            if a != b
+        )
     (args.out / "stubs.c").write_text(text, newline="\n")
     print(f"port_link: {len(functions)} function stubs, {len(variables)} blank variables")
     return 0

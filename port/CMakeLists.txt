@@ -206,9 +206,9 @@ set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
   -fno-strict-aliasing -ffp-contract=off)
 
-# All Game code linked whole, with stubs for what's missing and the modules' data
-# bound (tools/port_link.py). Needs the owner's XFFs in iso/; build it with
-# `cmake --build <dir> --target game_link`, run it with the Disc image.
+# The port itself: all Game code linked whole, with stubs for what's missing and
+# the modules' data bound (tools/port_link.py). Needs the owner's XFFs in iso/;
+# build it with `cmake --build <dir> --target sotc`, run it with the Disc image.
 set(SOTC_ISO "${PROJECT_SOURCE_DIR}/../iso")
 if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XFF" AND EXISTS "${SOTC_ISO}/MANAGER.XFF")
   enable_language(ASM)
@@ -220,14 +220,37 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_compile_definitions(sotc_linked_game PRIVATE TARGET_PC)
   target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0)
   set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
-  target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
+  target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>
+    -g -Dqsort=game_qsort) # the CRT has its own, which the adapters use
+  # Keep statics that only the data points at, for tools/port_link.py. Not in
+  # files with system headers, whose inline functions would be emitted too.
+  foreach(source ${SOTC_LINKED_SOURCES})
+    file(STRINGS "${source}" system_includes REGEX "^#include <")
+    if(NOT system_includes)
+      set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_OPTIONS -Xclang -femit-all-decls)
+    endif()
+  endforeach()
 
   set(SOTC_LINK_DIR "${CMAKE_CURRENT_BINARY_DIR}/game_link")
   set(SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/stubs.c")
   foreach(module KERNEL MANAGER GAMECORE)
     list(APPEND SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/${module}_data.s" "${SOTC_LINK_DIR}/${module}_map.c")
   endforeach()
-  set(SOTC_LINK_LIBS sotc_vu0 sotc_disc sotc_runtime)
+  add_library(sotc_loader STATIC EXCLUDE_FROM_ALL game/loader.c)
+  target_link_libraries(sotc_loader PRIVATE sotc_sdk)
+  target_compile_options(sotc_loader PRIVATE ${SOTC_PORT_WARNINGS})
+  # The Loader's matched C that Game code calls: relocating the XFF data files.
+  set(SOTC_RELOC_SOURCES)
+  foreach(name RelocateElfInfoHeader DecodeSection ResolveRelocation RelocateCode RelocateSelfSymbol
+      DisposeRelocationElement FreeDecodedSection LoaderSysRelocateOnlineElfInfo)
+    list(APPEND SOTC_RELOC_SOURCES "${PROJECT_SOURCE_DIR}/../src/loader/${name}.c")
+  endforeach()
+  add_library(sotc_reloc STATIC EXCLUDE_FROM_ALL ${SOTC_RELOC_SOURCES})
+  set_target_properties(sotc_reloc PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
+  target_compile_definitions(sotc_reloc PRIVATE TARGET_PC)
+  target_include_directories(sotc_reloc PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+  target_compile_options(sotc_reloc PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
+  set(SOTC_LINK_LIBS sotc_reloc sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform)
   set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_linked_game>")
   foreach(lib ${SOTC_LINK_LIBS})
     list(APPEND SOTC_LINK_INPUTS "$<TARGET_FILE:${lib}>")
@@ -239,12 +262,13 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     DEPENDS ${SOTC_LINK_INPUTS} "${PROJECT_SOURCE_DIR}/../tools/port_link.py"
       "${PROJECT_SOURCE_DIR}/../tools/module_data.py"
     COMMAND_EXPAND_LISTS VERBATIM)
-  add_executable(game_link EXCLUDE_FROM_ALL tools/game_link.c ${SOTC_LINK_GENERATED}
+  add_executable(sotc EXCLUDE_FROM_ALL game/main.c ${SOTC_LINK_GENERATED}
     $<TARGET_OBJECTS:sotc_linked_game>)
-  target_link_libraries(game_link PRIVATE ${SOTC_LINK_LIBS})
+  target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
   # The stubs declare every function as void(void).
   set_source_files_properties("${SOTC_LINK_DIR}/stubs.c" PROPERTIES COMPILE_OPTIONS -w)
-  sotc_low_memory(game_link)
+  target_link_options(sotc PRIVATE -g)
+  sotc_low_memory(sotc)
 endif()
 
 include(CTest)
