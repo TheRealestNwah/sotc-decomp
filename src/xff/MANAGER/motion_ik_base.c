@@ -1,4 +1,4 @@
-/* The MANAGER motion ik base Source group (update_node_by_rotXYZ_motion_ik_base .. convert_from_rotXYZ_to_quater_direct_motion_ik_base). */
+/* The MANAGER motion ik base Source group (constructor_motion_ik_base .. convert_from_rotXYZ_to_quater_direct_motion_ik_base). */
 
 #include "manager/motion_ik_base.h"
 
@@ -68,6 +68,27 @@ extern void GetEulerYXZFromQuaternion(void *, void *);
 extern void GetEulerZXYFromQuaternion(void *, void *);
 extern void GetQuaternionByEulerYXZ(float *, float, float, float);
 extern void GetQuaternionByEulerZXY(float *, float, float, float);
+
+void constructor_motion_ik_base(int *base)
+{
+    *base = 0;
+}
+
+void init_motion_ik_base(int *base)
+{
+    *base = 0;
+}
+
+void doit_motion_ik_base(int *base, int work)
+{
+    *base = work;
+}
+
+/* The parameters of the segment's type, behind its header. */
+char *get_type_parameter_segment_motion_ik_base(MotWork **pw)
+{
+    return dldResolve((*pw)->ref) + 0xC;
+}
 
 void update_node_by_rotXYZ_motion_ik_base(MotWork **pw, void *rot)
 {
