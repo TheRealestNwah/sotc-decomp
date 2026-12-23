@@ -1,8 +1,10 @@
-/* Parked: 22 differing words, same size (246 words). Needs -fno-strict-aliasing. Remaining: the element-loop index and offset
-   registers (a2/a3) swap, the 1 and 0x2200 constants swap s4/s5 (the Original masks with andi and compares with s5), and the
-   flag-clear masks schedule differently around the 1.0f load. The barrier before z4C came from tools/sweep.py. */
-#ifdef NONMATCHING
-typedef struct { unsigned long a : 9; unsigned int cnt : 15; unsigned long b : 40; } LF;
+/* Sets up a model's display class: the two light/matrix packet blocks, the flags gathered from the
+ * model's elements, the draw layers they use and the cleared draw state. */
+typedef struct {
+    unsigned long a : 9;
+    unsigned int cnt : 15;
+    unsigned long b : 40;
+} LF;
 typedef struct {
     unsigned long tag;
     int t8, tC;
@@ -28,14 +30,35 @@ typedef struct {
     unsigned long k : 3;
     int l;
     int pad5c;
-    union { unsigned long x; struct { unsigned long f0 : 1; unsigned char f1 : 1, f2 : 1; unsigned long f3 : 1, f4 : 1, f5 : 1, f6 : 1, f7 : 1, f8 : 1, f9 : 1, f10 : 1; } s; } fl;
+    union {
+        unsigned long x;
+        struct {
+            unsigned long f0 : 1;
+            unsigned char f1 : 1, f2 : 1;
+            unsigned long f3 : 1, f4 : 1, f5 : 1, f6 : 1, f7 : 1, f8 : 1, f9 : 1, f10 : 1;
+        } s;
+    } fl;
     int pad268[2];
     unsigned int q[4] __attribute__((aligned(16)));
 } Disp;
 typedef unsigned int u128 __attribute__((mode(TI)));
 typedef struct {
     char pad[0x18];
-    union { unsigned long x; struct { unsigned long l4 : 4; unsigned char b4 : 1; unsigned long l5 : 7; unsigned char b12 : 1; } s; } u;
+    union {
+        unsigned long x;
+        struct {
+            unsigned long l0 : 4;
+            unsigned char b4 : 1;
+            unsigned long l5 : 4;
+            unsigned long b9 : 1;
+            unsigned long l10 : 2;
+            unsigned char b12 : 1;
+            unsigned long b13 : 1;
+            unsigned long l14 : 11;
+            unsigned long b25 : 1;
+        } s;
+    } u;
+    char pad20[0x120 - 0x20];
 } Elem;
 typedef struct {
     char pad[0x14];
@@ -43,7 +66,7 @@ typedef struct {
     LF lf;
     u128 w20;
     char pad30[0x20];
-    char *e;
+    Elem *e;
     unsigned int n;
 } Model;
 
@@ -52,11 +75,14 @@ extern void iosUnitMatrix(void *);
 extern float *getSpecularity(void);
 extern int modelGetDlLayer(Model *, char *, int);
 
+static inline unsigned long elemFlags(Elem *e, unsigned long m) { return e->u.x & m; }
+
 void modelInitDispModelClass(int unused, Disp *d, int a2, Model *m, int c)
 {
     Blk *b0, *b1;
     float s, one;
-    unsigned int i, i1;
+    unsigned int i;
+    int i1;
     int j;
     int k8, kC, kg;
     unsigned long kt;
@@ -113,18 +139,18 @@ void modelInitDispModelClass(int unused, Disp *d, int a2, Model *m, int c)
     d->fl.s.f2 = 0;
     d->fl.s.f3 = 0;
     for (i1 = 0; i1 < m->n; i1++) {
-        Elem *e = (Elem *)(m->e + i1 * 0x120);
+        Elem *e = &m->e[i1];
         d->fl.s.f1 = d->fl.s.f1 | e->u.s.b4;
         d->fl.s.f2 = d->fl.s.f2 | e->u.s.b12;
     }
     d->l = 0;
     for (i = 0; i < m->n; i++) {
-        Elem *e = (Elem *)(m->e + i * 0x120);
+        Elem *e = &m->e[i];
         for (j = 0; j < 2; j++)
             d->l |= 1 << modelGetDlLayer(m, (char *)e, j);
         if ((int)(e->u.x >> 25) & 1)
             d->l |= 0x4000;
-        else if ((e->u.x & 0x2200) == 0x2200)
+        else if (elemFlags(e, 0x2200) == 0x2200)
             d->l |= 0x8200;
     }
     d->c = c;
@@ -139,10 +165,8 @@ void modelInitDispModelClass(int unused, Disp *d, int a2, Model *m, int c)
     d->f = 1.0f;
     d->z44 = 0;
     d->z48 = 0;
-    __asm__ volatile("");
     d->z4C = 0;
-    for (j = 2; j >= 0; j--)
-        d->z[j] = 0;
+    for (i1 = 0; i1 < 3; i1++)
+        d->z[i1] = 0;
     *(u128 *)d->q = m->w20;
 }
-#endif
