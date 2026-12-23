@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/pause_map.h"
 
 typedef struct {
@@ -360,15 +361,6 @@ static inline void drawMarker(int data, float x, float z, float scale, char *obj
                          0.0f, F(obj, 0x14), tex, -1);
         spriteDeleteObject(sprite);
     }
-}
-
-static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 static inline void drawArrow(char *menu, int ptn, int pri, float x, float y, float ang)
@@ -743,7 +735,7 @@ static void func_000CE620(char *map)
                     *(V4h *)&pos = t;
                 }
                 YattsukeGetSeamlessAreaCenter(&area, p[0]);
-                addXYZ(&pos, &pos, &area);
+                vu0_add3(&pos, &pos, &area);
                 getPosOnMap(&pos, &mx, &my);
                 scale = *(float *)(map + 0x18);
                 tex = *(int *)(map + 0x58) - 0x18;
@@ -1192,7 +1184,7 @@ static void func_000CFFA0(void *menu, float alpha)
                 t.w = 1.0f;
                 *(V4h *)&pos = t;
                 YattsukeGetSeamlessAreaCenter(&area, p[0]);
-                addXYZ(&pos, &pos, &area);
+                vu0_add3(&pos, &pos, &area);
                 __asm__(""); /* one more instruction, or gcc moves rootPtn's address out of the loop */
                 getPosOnMap(&pos, &mx, &my);
                 mx = (D_0017B398 + mx * 512.0f * 0.1f) * D_0017B3A8;
