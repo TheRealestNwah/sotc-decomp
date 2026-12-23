@@ -34,8 +34,11 @@ int main(void)
     if (!ram)
         return check_finish("test_lowmem");
     CHECK_EQ(lowmem_init(), ram);
-    /* Room for the game: at least three quarters of the PS2's RAM. */
+#if !__has_feature(address_sanitizer)
+    /* Room for the game: at least three quarters of the PS2's RAM. ASan's
+     * own globals sit below the array, so it isn't checked there. */
     CHECK(ram <= LOWMEM_EE_RAM_END / 4);
+#endif
 
     at = (volatile unsigned char *)(uintptr_t)ram;
     CHECK_EQ(at[0], 0);

@@ -101,6 +101,10 @@ function(sotc_low_memory target)
   if(NOT SOTC_PORT_LOW_MEMORY)
     return()
   endif()
+  if(SOTC_PORT_SANITIZE)
+    # ASan's use-after-return check moves locals to a heap above 2 GB.
+    target_compile_options(${target} PRIVATE -fsanitize-address-use-after-return=never)
+  endif()
   if(WIN32)
     target_link_options(${target} PRIVATE "LINKER:/LARGEADDRESSAWARE:NO" "LINKER:/BASE:0x400000"
       "LINKER:/DYNAMICBASE:NO" "LINKER:/HIGHENTROPYVA:NO")
