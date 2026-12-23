@@ -79,12 +79,7 @@ static int canDash(FastLegTmp *p, int flag);
 static int chkRunCollision(FastLegTmp *p, int arg, float a, float b);
 static int isNotJumpWall(void *);
 
-#define F(p, o) (*(float *)((char *)(p) + (o)))
-#define I(p, o) (*(int *)((char *)(p) + (o)))
-#define U(p, o) (*(unsigned int *)((char *)(p) + (o)))
-#define P(p, o) (*(char **)((char *)(p) + (o)))
-#define Q(p, o) (*(s128 *)((char *)(p) + (o)))
-#define H(o) ((unsigned int *)(s + (o)))
+#define H(o) ((unsigned int *)((char *)s + (o)))
 #define ABS __builtin_fabsf
 #define DEG 0.017453293f
 
@@ -210,13 +205,13 @@ static inline void setStatus(FastLegTmp *w, ScriptCtrlDef *d)
 static inline float restTime(FastLegTmp *w)
 {
     char *m = ((char *)w->x1C);
-    float t = F(m, 8);
-    float n = GetMotionResourceFrames(P(m, 0) + 0x50);
+    float t = *(float *)((char *)m + 8);
+    float n = GetMotionResourceFrames(*(char **)((char *)m + 0) + 0x50);
     float d;
 
     m = ((char *)w->x1C);
-    d = I(P(m, 0), 0x5C);
-    return (n - t) * F(m, 0x2C) / d;
+    d = *(int *)((char *)(*(char **)((char *)m + 0)) + 0x5C);
+    return (n - t) * *(float *)((char *)m + 0x2C) / d;
 }
 
 /* Builds the fast-leg control work from its DLD definition. */
@@ -231,30 +226,30 @@ void createFastLegCtrlWork(int obj, FastLegCtrl *w, unsigned int *def, void *pat
 
     setAttainRadPathWork(path, 0.087266460f);
     initFastLegCtrlWork(obj, w);
-    w->x7C = F(e0, 0x0);
-    w->x80 = F(e1, 0xC);
-    w->x84 = F(e0, 0x8);
-    w->x74 = F(s, 0x0) * DEG;
-    w->x78 = F(s, 0x4) * DEG;
-    w->x88 = F(s, 0x10);
-    w->x9C = F(s, 0x28) * DEG;
-    U(w, 0xA0) = (unsigned int)dldElem(H(0x2C));
-    U(w, 0xA4) = (unsigned int)dldElem(H(0x30));
-    U(w, 0xAC) = (unsigned int)dldElem(H(0x34));
-    U(w, 0xB0) = (unsigned int)dldElem(H(0x38));
-    U(w, 0xB4) = (unsigned int)dldElem(H(0x3C));
-    U(w, 0xB8) = (unsigned int)dldElem(H(0x40));
-    U(w, 0xBC) = (unsigned int)dldElem(H(0x64));
-    w->xC0 = F(s, 0x68);
-    if (U(w, 0xAC) != 0)
-        analyzeMotionProperty(obj, (char *)U(w, 0xAC), 0, 0, (float *)&w->xA8, 1.0f, 0.0f);
+    w->x7C = *(float *)((char *)e0 + 0x0);
+    w->x80 = *(float *)((char *)e1 + 0xC);
+    w->x84 = *(float *)((char *)e0 + 0x8);
+    w->x74 = *(float *)((char *)s + 0x0) * DEG;
+    w->x78 = *(float *)((char *)s + 0x4) * DEG;
+    w->x88 = *(float *)((char *)s + 0x10);
+    w->x9C = *(float *)((char *)s + 0x28) * DEG;
+    *(unsigned int *)((char *)w + 0xA0) = (unsigned int)dldElem(H(0x2C));
+    *(unsigned int *)((char *)w + 0xA4) = (unsigned int)dldElem(H(0x30));
+    *(unsigned int *)((char *)w + 0xAC) = (unsigned int)dldElem(H(0x34));
+    *(unsigned int *)((char *)w + 0xB0) = (unsigned int)dldElem(H(0x38));
+    *(unsigned int *)((char *)w + 0xB4) = (unsigned int)dldElem(H(0x3C));
+    *(unsigned int *)((char *)w + 0xB8) = (unsigned int)dldElem(H(0x40));
+    *(unsigned int *)((char *)w + 0xBC) = (unsigned int)dldElem(H(0x64));
+    w->xC0 = *(float *)((char *)s + 0x68);
+    if (*(unsigned int *)((char *)w + 0xAC) != 0)
+        analyzeMotionProperty(obj, (char *)*(unsigned int *)((char *)w + 0xAC), 0, 0, (float *)&w->xA8, 1.0f, 0.0f);
     else
         w->xA8 = 0;
     _setStopCtrlModeBaseMoveWork(w, dldElem(H(0x14)));
-    U(w, 0x8C) = (unsigned int)dldElem(H(0x18));
-    U(w, 0x90) = (unsigned int)dldElem(H(0x1C));
-    U(w, 0x94) = (unsigned int)dldElem(H(0x24));
-    U(w, 0x98) = (unsigned int)dldElem(H(0x20));
+    *(unsigned int *)((char *)w + 0x8C) = (unsigned int)dldElem(H(0x18));
+    *(unsigned int *)((char *)w + 0x90) = (unsigned int)dldElem(H(0x1C));
+    *(unsigned int *)((char *)w + 0x94) = (unsigned int)dldElem(H(0x24));
+    *(unsigned int *)((char *)w + 0x98) = (unsigned int)dldElem(H(0x20));
     if (dldElem(H(0x44)) != 0) {
         analyzeMotionProperty(obj, dldElem(H(0x44)), &sp[0], &sp[1], 0, 1.0f, 0.0f);
         w->xC4 = sp[0] / sp[1];
@@ -263,10 +258,10 @@ void createFastLegCtrlWork(int obj, FastLegCtrl *w, unsigned int *def, void *pat
         analyzeMotionProperty(obj, dldElem(H(0x48)), &sp[2], &sp[3], 0, 1.0f, 0.0f);
         w->xC8 = sp[2] / sp[3];
     }
-    w->xCC = F(s, 0x4C);
-    w->xD0 = F(s, 0x50) * DEG;
-    w->xD4 = F(s, 0x54);
-    w->xD8 = F(s, 0x58) * DEG;
+    w->xCC = *(float *)((char *)s + 0x4C);
+    w->xD0 = *(float *)((char *)s + 0x50) * DEG;
+    w->xD4 = *(float *)((char *)s + 0x54);
+    w->xD8 = *(float *)((char *)s + 0x58) * DEG;
     a = dldElem(H(0x5C));
     b = dldElem(H(0x60));
     if (a != 0)
@@ -315,7 +310,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
     setupAttainRange((char *)p);
     if (p->x148 != 0) {
         float len = xzlen(&p->x100, &p->x110);
-        float lim = F(lay, 0x3F4) + F(lay, 0x3E8);
+        float lim = *(float *)((char *)lay + 0x3F4) + *(float *)((char *)lay + 0x3E8);
         if (p->target == 0 || p->x10 != 0 || !(__builtin_fabsf(p->x130) <= 1.5707963f) || !(len < lim)) {
             iosUnitMatrix(u.m);
             u.m[2][2] = -1.0f;
@@ -325,7 +320,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
             p->x144 = 1;
         }
     }
-    F(p->chr, 0x5E4) = 1.0f;
+    *(float *)((char *)(p->chr) + 0x5E4) = 1.0f;
     SCRCharaTurnDirectInput(th, 0.0f);
     if (isTurnMotion(p) != 0) {
         float s = ctrl->x110;
@@ -344,7 +339,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
         ctrl->xF0 = 0;
     }
     if (_compPassagePos(p) != 0) {
-        ctrl->x10.q = Q(p->target, 0);
+        ctrl->x10.q = *(s128 *)((char *)(p->target) + 0);
         resetAttainTarget(ctrl);
     }
     if (ctrl->x70 == RO_00181480)
@@ -373,16 +368,16 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
         predictTurnedPos(&a, p);
         ok = 1;
         vu0_apply(&b, p->inv, &a);
-        if (ClipCollisionDirectCallBackDoubleSide(&col, P(p->obj, 0x134), &b, gcGlobalVar.x238, 1, 0, 0, 0, 0, 0)) {
+        if (ClipCollisionDirectCallBackDoubleSide(&col, *(char **)((char *)(p->obj) + 0x134), &b, gcGlobalVar.x238, 1, 0, 0, 0, 0, 0)) {
             float len;
 
             vu0_apply(&a, p->mat, &col.at);
             cp = &c;
             CalcFootVec(cp, &a, &p->x100, dir = &p->xD0);
             len = vu0_length3b(cp);
-            if (F(p->chr, 0x3E4) <= len) {
+            if (*(float *)((char *)(p->chr) + 0x3E4) <= len) {
                 vu0_normalize3(cp, cp);
-                vu0_scale3(cp, cp, len - F(p->chr, 0x3E4));
+                vu0_scale3(cp, cp, len - *(float *)((char *)(p->chr) + 0x3E4));
                 vu0_add4(&a, &a, cp);
                 a.v.w = 1.0f;
             } else {
@@ -394,7 +389,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
             cp = &c;
             dir = &p->xD0;
         }
-        if (I(p->chr, 0x750) == ctrl->x94)
+        if (*(int *)((char *)(p->chr) + 0x750) == ctrl->x94)
             ok = 0;
         if (ok) {
             if (ctrl->xF4 == 0) {
@@ -409,7 +404,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
                     }
                     if (ctrl->xE0.f[1] < p->xAC)
                         ctrl->xE0.f[1] = p->xAC;
-                    I(ctrl, 0xEC) = 0;
+                    *(int *)((char *)ctrl + 0xEC) = 0;
                 } else {
                     float f5 = ctrl->xE0.f[2];
                     if (f5 == RO_00181484) {
@@ -427,7 +422,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
                             float f4 = ctrl->x114;
                             float f1 = ctrl->xE0.f[3];
                             float lim = f4 * f1 + (f5 - f4) / f1 * 0.5f * f1 * f1;
-                            if (vu0_dist3b(&b, P(p->obj, 0x134)) < lim * 1.05f) {
+                            if (vu0_dist3b(&b, *(char **)((char *)(p->obj) + 0x134)) < lim * 1.05f) {
                                 if (ctrl->xE0.f[1] < p->xAC * 1.05f || f5 * 1.25f < f4)
                                     flag = 1;
                             }
@@ -445,7 +440,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
         vu0_scale3(cp, cp, 1.0f / xl);
         dt = vu0_dot3(cp, dir);
         end = ctrl->xF4;
-        if (end != 0 || xl < F(lay, 0x3CC) || dt <= 0.0f || xl < ctrl->x114 * 0.16666666f || !ok) {
+        if (end != 0 || xl < *(float *)((char *)lay + 0x3CC) || dt <= 0.0f || xl < ctrl->x114 * 0.16666666f || !ok) {
             if (ok) {
                 ctrl->xF4 = 1;
                 end = 1;
@@ -459,12 +454,12 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
         }
     } else if (arrived == 0) {
         int r = chkAttainExecLayout(lay, p->target, p->obj, p->chr);
-        if (I(lay, 0xE0) == 0)
+        if (*(int *)((char *)lay + 0xE0) == 0)
             setLockPassageWork(lay, 1);
         else if (ctrl->xB4 != ctrl->xF0 && ctrl->xB8 != ctrl->xF0)
             setLockPassageWork(lay, 0);
-        if (I(p->chr, 0x750) == ctrl->x20 && isTurnMotion(p) == 0 && r == 1
-            && (I(lay, 0xA8) == 0 || I(lay, 0xE0) != 0 || __builtin_fabsf(p->x170) < 0.08726646f)) {
+        if (*(int *)((char *)(p->chr) + 0x750) == ctrl->x20 && isTurnMotion(p) == 0 && r == 1
+            && (*(int *)((char *)lay + 0xA8) == 0 || *(int *)((char *)lay + 0xE0) != 0 || __builtin_fabsf(p->x170) < 0.08726646f)) {
             setLockPassageWork(lay, 0);
             _setAttainFlagBaseMoveWork(ctrl, 1);
         } else {
@@ -500,13 +495,13 @@ static void setupAttainRange(FastLegTmp *w)
     FVec4 d0, d1, d2, d3, p, q;
     char buf[0x60];
     int idx;
-    char *own;
+    FastLegCtrl *own;
     float a;
 
     w->x144 = 0;
     w->x148 = 0;
     w->x14C = 0;
-    own = ((char *)w->ctrl);
+    own = w->ctrl;
     vu0_clear((char *)&w->x150);
     w->x1A0 = 0;
     *(Blk *)((char *)w + 0x180) = *(Blk *)(w->x4 + 0x3E0);
@@ -562,9 +557,9 @@ static void setupAttainRange(FastLegTmp *w)
     w->x160.f[1] = 0.0f;
     vu0_normalize3((char *)&w->x160, (char *)&w->x160);
     w->x170 = iosGetATan2fExact(w->x160.f[0], w->x160.f[2]);
-    if (*(int *)(own + 0x38) != 0
-        || (*(void **)(own + 0x24) != 0 && dldElemReread(*(unsigned int **)(own + 0x24)) != 0
-            && CheckPositionInsideOfJudgeVolumeObject(buf, w->x8, *(void **)(own + 0x24), &w->x120))) {
+    if (own->x38 != 0
+        || (own->x24 != 0 && dldElemReread(((unsigned int *)own->x24)) != 0
+            && CheckPositionInsideOfJudgeVolumeObject(buf, w->x8, own->x24, &w->x120))) {
         w->x148 = 1;
     }
 }
@@ -587,7 +582,7 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
     float r1;
     float r2;
     char *lay = w->x4;
-    char *c = ((char *)w->ctrl);
+    FastLegCtrl *c = w->ctrl;
     float ang0 = iosGetATan2fExact(dir->v.x, dir->v.z);
     int run = 0;
     int fast = 0;
@@ -596,12 +591,12 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
     int jump;
     float k1, k2, dist0, time0, q, dist, ang, time, turn;
 
-    if (F(c, 0x80) == F(w->chr, 0x5C4) && I(c, 0x40) != 0 && stop != 0 && I(lay, 0xE0) == 0)
+    if (c->x80 == *(float *)((char *)(w->chr) + 0x5C4) && c->x40 != 0 && stop != 0 && *(int *)((char *)lay + 0xE0) == 0)
         avoid = w->x14C == 0;
     vu0_sub4(&d, pos, (char *)&w->x110);
     d.v.y = 0.0f;
     dist0 = vu0_length3b(&d);
-    time0 = dist0 / F(c, 0x114);
+    time0 = dist0 / c->x114;
     vu0_normalize3(&d, &d);
     k1 = vu0_dot3(&d, dir);
     vu0_add4(&e, &d, dir);
@@ -614,13 +609,13 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
         float s;
         for (s = 0.2f; s <= 0.8f; s += 0.1f) {
             float len = q * s;
-            float tm = len / F(c, 0x114);
+            float tm = len / c->x114;
             if (tm < 1.0f || time0 - tm < 1.0f || dist0 - len < 1.0f)
                 continue;
             vu0_scale3(&p, &foot, s);
             vu0_add4(&p, &p, pos);
             vu0_apply(&pl, (char *)w + 0x60, &p);
-            if (ClipCollisionDirectCallBack(&hit, P(w->obj, 0x134), &pl, gcGlobalVar.x238, 0, 0, 0, isNotJumpWall, 0))
+            if (ClipCollisionDirectCallBack(&hit, *(char **)((char *)(w->obj) + 0x134), &pl, gcGlobalVar.x238, 0, 0, 0, isNotJumpWall, 0))
                 continue;
             vu0_sub4(&pd, &p, (char *)&w->x110);
             pd.v.y = 0.0f;
@@ -637,41 +632,41 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
     dist = vu0_length3b(&dv);
     vu0_normalize3(&dv, &dv);
     ang = iosGetATan2fExact(dv.v.x, dv.v.z);
-    if (I(c, 0x48) != 0)
+    if (c->x48 != 0)
         ang = adjustCurveAngleForCollision(w, ang, 1.5707962f, 2.0f);
-    vu0_apply(c + 0x60, (char *)w + 0x60, &local);
-    time = dist / F(c, 0x114);
-    F(c, 0x70) = ang;
+    vu0_apply((char *)&c->x60, (char *)w + 0x60, &local);
+    time = dist / c->x114;
+    c->x70 = ang;
     if (calcTurnTime2(ang, w) <= time) {
-        if (F(c, 0x74) == w->xA4) {
-            if (!(ABS(ang) <= F(c, 0x78) * 0.5f) || !(ABS(ang) <= time * F(c, 0x78)))
+        if (c->x74 == w->xA4) {
+            if (!(ABS(ang) <= c->x78 * 0.5f) || !(ABS(ang) <= time * c->x78))
                 fast = 1;
         } else if (w->xA4 <= ABS(ang)) {
-            if (F(c, 0x80) == F(w->chr, 0x5C4) || I(c, 0x44) != 0)
+            if (c->x80 == *(float *)((char *)(w->chr) + 0x5C4) || c->x44 != 0)
                 fast = 1;
         }
         if (ABS(ang) <= w->xA4 * 0.5f * time)
             run = 1;
     } else if (!(time < chkTime2Int * 10.0f) || !(ABS(ang) <= w->xA4 * time)) {
-        if (F(c, 0x80) == F(w->chr, 0x5C4) || (I(c, 0x44) != 0 && 1.0471975f <= ABS(ang)))
+        if (c->x80 == *(float *)((char *)(w->chr) + 0x5C4) || (c->x44 != 0 && 1.0471975f <= ABS(ang)))
             fast = 1;
     }
-    if (fast && F(c, 0x80) != F(w->chr, 0x5C4) && canDash(w, stop) != 0 && I(c, 0x44) == 0) {
+    if (fast && c->x80 != *(float *)((char *)(w->chr) + 0x5C4) && canDash(w, stop) != 0 && c->x44 == 0) {
         fast = 0;
         run = 0;
     }
-    if (F(c, 0x50) < w->xAC)
+    if (c->x50 < w->xAC)
         run = 0;
     if (stop != 0) {
-        if (I(lay, 0xE0) == 0) {
+        if (*(int *)((char *)lay + 0xE0) == 0) {
             int key, m, a;
             r0 = 0.0f;
             r1 = 0.0f;
             key = ScriptCtrlDef_SCRStop->status;
-            if (F(c, 0x80) == F(w->chr, 0x5C4) && I(c, 0x40) != 0 && w->x14C != 0) {
-                if (F(c, 0x4C) < ang0)
+            if (c->x80 == *(float *)((char *)(w->chr) + 0x5C4) && c->x40 != 0 && w->x14C != 0) {
+                if (c->x4C < ang0)
                     key = ScriptCtrlDef_SCRStopR->status;
-                else if (ang0 < -F(c, 0x4C))
+                else if (ang0 < -c->x4C)
                     key = ScriptCtrlDef_SCRStopL->status;
             }
             m = analyzeMotionPropertyFromKey2(w, key, &r0, &r1, 0);
@@ -681,40 +676,40 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
                 if (a == 1 || a == 5)
                     done = 1;
                 if (done) {
-                    I(c, 0xF0) = m;
+                    c->xF0 = m;
                     if (ScriptCtrlDef_SCRStop->status != key) {
-                        F(c, 0x110) = RO_00181488;
+                        c->x110 = RO_00181488;
                         setLockPassageWork(lay, 1);
                     }
                     CharaCtrlSetScriptCtrlStatus(w->x8, key);
-                } else if (I(c, 0xF0) == m) {
+                } else if (c->xF0 == m) {
                     done = 1;
                 }
-            } else if (I(((char *)w->x1C), 0) == m) {
+            } else if (*(int *)((char *)(((char *)w->x1C)) + 0) == m) {
                 done = 1;
             }
-        } else if (I(lay, 0xE0) == 1) {
-            if (F(c, 0x80) == F(w->chr, 0x5C4) && I(c, 0x40) != 0) {
-                if (F(c, 0x4C) < ang)
+        } else if (*(int *)((char *)lay + 0xE0) == 1) {
+            if (c->x80 == *(float *)((char *)(w->chr) + 0x5C4) && c->x40 != 0) {
+                if (c->x4C < ang)
                     setStatus(w, ScriptCtrlDef_SCRStopR);
-                else if (ang < -F(c, 0x4C))
+                else if (ang < -c->x4C)
                     setStatus(w, ScriptCtrlDef_SCRStopL);
             }
         }
     }
     jump = 0;
-    if (F(c, 0xC0) == 0.0f) {
-        if (ClipCollisionDirect(&hit, P(w->obj, 0x134), &w->x120, gcGlobalVar.x238)) {
+    if (c->xC0 == 0.0f) {
+        if (ClipCollisionDirect(&hit, *(char **)((char *)(w->obj) + 0x134), &w->x120, gcGlobalVar.x238)) {
             jump = 1;
             if ((nico_GetGeometryPointerAttr(&hit) & 0x7C000000) != 0x34000000)
                 jump = 0;
         }
-        if (!jump && stop != 0 && ClipCollisionDirect(&hit, P(w->obj, 0x134), w->target, gcGlobalVar.x238)
+        if (!jump && stop != 0 && ClipCollisionDirect(&hit, *(char **)((char *)(w->obj) + 0x134), w->target, gcGlobalVar.x238)
             && (nico_GetGeometryPointerAttr(&hit) & 0x7C000000) == 0x34000000)
             jump = 1;
-    } else if (ClipCollisionDirect(&hit, P(w->obj, 0x134), w->target, gcGlobalVar.x238)) {
+    } else if (ClipCollisionDirect(&hit, *(char **)((char *)(w->obj) + 0x134), w->target, gcGlobalVar.x238)) {
         long at = nico_GetGeometryPointerAttr(&hit) & 0x7C000000;
-        if (at == 0x34000000 && xzlen(&hit.hit.at, P(w->obj, 0x134)) <= F(c, 0xC0)) {
+        if (at == 0x34000000 && xzlen(&hit.hit.at, *(char **)((char *)(w->obj) + 0x134)) <= c->xC0) {
             vu0_sub4(&t, w->target, &hit.hit.at);
             t.v.y = 0.0f;
             vu0_normalize3(&t, &t);
@@ -729,11 +724,11 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
         }
     }
     if (jump) {
-        *(s128 *)(c + 0x120) = GetGeometryPointerSurfacePlane(&hit)->q;
-        F(c, 0x124) = 0.0f;
-        vu0_normalize3(c + 0x120, c + 0x120);
-        vu0_scale3(c + 0x120, c + 0x120, -1.0f);
-        vu0_apply(&hit2.v, (char *)w + 0x20, c + 0x120);
+        c->x120.q = GetGeometryPointerSurfacePlane(&hit)->q;
+        c->x120.f[1] = 0.0f;
+        vu0_normalize3((char *)&c->x120, (char *)&c->x120);
+        vu0_scale3((char *)&c->x120, (char *)&c->x120, -1.0f);
+        vu0_apply(&hit2.v, (char *)w + 0x20, (char *)&c->x120);
         if (!(ABS(iosGetATan2fExact(hit2.v.v.x, hit2.v.v.z)) < 1.3962634f))
             setStatus(w, ScriptCtrlDef_SCRStop);
         else
@@ -741,69 +736,69 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
     } else {
         r2 = 0.0f;
         if (analyzeMotionPropertyFromKey2(w, ScriptCtrlDef_SCRStop->status, &r2, 0, 0) != 0) {
-            switch (chkRunCollision(w, stop, r2 * 1.3f, F(c, 0xD0))) {
+            switch (chkRunCollision(w, stop, r2 * 1.3f, c->xD0)) {
             case 1:
                 done = 1;
                 setStatus(w, ScriptCtrlDef_SCRStop);
                 break;
             case 2:
             case 3:
-                if (chkRunCollision(w, stop, r2 * 0.5f, F(c, 0xD0)) != 0) {
+                if (chkRunCollision(w, stop, r2 * 0.5f, c->xD0) != 0) {
                     done = 1;
                     setStatus(w, ScriptCtrlDef_SCRStop);
                 }
                 break;
             }
-        } else if (chkRunCollision(w, stop, F(c, 0xD4) * F(c, 0x114), F(c, 0xD8)) != 0) {
+        } else if (chkRunCollision(w, stop, c->xD4 * c->x114, c->xD8) != 0) {
             run = 0;
         }
     }
     if (!done) {
         turn = calcTurnTime2(ang, w);
-        if (w->x148 == 0 && I(w->chr, 0x750) == I(c, 0x94)) {
+        if (w->x148 == 0 && *(int *)((char *)(w->chr) + 0x750) == c->x94) {
             setGoStatus((FastLegTmp *)w, stop);
         } else if (flag != 0 || run == 0) {
             char *chr = w->chr;
             float ratio = 1.0f;
-            float acc = (F(chr, 0x5C8) - F(chr, 0x5C4)) / F(chr, 0x5D0);
-            if (F(c, 0x80) == F(chr, 0x5C4) && F(chr, 0x5DC) < w->xAC
-                && w->xAC - F(chr, 0x5DC) <= -(acc * w->xA0) && canDash(w, stop) != 0) {
-                ratio = calcDownSpeedRatio(w->xAC - F(w->chr, 0x5DC), acc, w->xA0);
-            } else if (F(c, 0x7C) < F(((char *)w->x1C), 0x1C) + acc * w->xA0) {
-                if (F(c, 0x7C) != F(w->chr, 0x5C8)) {
-                    float dif = F(w->chr, 0x5DC) - F(((char *)w->x1C), 0x1C);
+            float acc = (*(float *)((char *)chr + 0x5C8) - *(float *)((char *)chr + 0x5C4)) / *(float *)((char *)chr + 0x5D0);
+            if (c->x80 == *(float *)((char *)chr + 0x5C4) && *(float *)((char *)chr + 0x5DC) < w->xAC
+                && w->xAC - *(float *)((char *)chr + 0x5DC) <= -(acc * w->xA0) && canDash(w, stop) != 0) {
+                ratio = calcDownSpeedRatio(w->xAC - *(float *)((char *)(w->chr) + 0x5DC), acc, w->xA0);
+            } else if (c->x7C < *(float *)((char *)(((char *)w->x1C)) + 0x1C) + acc * w->xA0) {
+                if (c->x7C != *(float *)((char *)(w->chr) + 0x5C8)) {
+                    float dif = *(float *)((char *)(w->chr) + 0x5DC) - *(float *)((char *)(((char *)w->x1C)) + 0x1C);
                     float qq = dif / acc;
                     if (dif < 0.0f && qq + 0.25f < turn) {
                         ratio = dif / restTime(w) / acc;
                         if (ratio < 1.0f)
                             ratio = 1.0f;
                     }
-                } else if (F(w->chr, 0x5C8) < w->xAC && w->xAC - F(w->chr, 0x5C8) <= -(acc * w->xA0)) {
-                    ratio = calcDownSpeedRatio(w->xAC - F(w->chr, 0x5C8), acc, w->xA0);
+                } else if (*(float *)((char *)(w->chr) + 0x5C8) < w->xAC && w->xAC - *(float *)((char *)(w->chr) + 0x5C8) <= -(acc * w->xA0)) {
+                    ratio = calcDownSpeedRatio(w->xAC - *(float *)((char *)(w->chr) + 0x5C8), acc, w->xA0);
                 } else {
                     ratio = 0.0f;
                 }
             }
             if (0.0f < ratio) {
-                F(w->chr, 0x5E4) = ratio;
+                *(float *)((char *)(w->chr) + 0x5E4) = ratio;
                 setStatus(w, ScriptCtrlDef_SCRSlowDown);
             }
-        } else if (end == 0 && F(c, 0x50) >= w->xAC) {
-            if (F(c, 0x80) != F(w->chr, 0x5C4)) {
-                float acc = (F(w->chr, 0x5C4) - F(w->chr, 0x5C8)) / F(w->chr, 0x5CC);
-                float dif = F(w->chr, 0x5D8) - F(((char *)w->x1C), 0x1C);
+        } else if (end == 0 && c->x50 >= w->xAC) {
+            if (c->x80 != *(float *)((char *)(w->chr) + 0x5C4)) {
+                float acc = (*(float *)((char *)(w->chr) + 0x5C4) - *(float *)((char *)(w->chr) + 0x5C8)) / *(float *)((char *)(w->chr) + 0x5CC);
+                float dif = *(float *)((char *)(w->chr) + 0x5D8) - *(float *)((char *)(((char *)w->x1C)) + 0x1C);
                 float qq = dif / acc;
                 if (0.0f < dif && qq + 2.0f < time - turn) {
                     float ratio = dif / restTime(w) / acc;
                     if (1.0f < ratio)
-                        F(w->chr, 0x5E4) = ratio;
+                        *(float *)((char *)(w->chr) + 0x5E4) = ratio;
                 }
             }
             setGoStatus((FastLegTmp *)w, stop);
             {
-                float cur = F(c, 0xEC);
+                float cur = c->xE0.f[3];
                 if (cur != RO_0018148C)
-                    F(c, 0xEC) = cur + F(w->chr, 0x5D0) * gcGlobalVar.x190;
+                    c->xE0.f[3] = cur + *(float *)((char *)(w->chr) + 0x5D0) * gcGlobalVar.x190;
             }
         }
     } else {
@@ -812,15 +807,15 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
     {
         float a = ang;
         float rot;
-        if (I(lay, 0xE0) == 0 && r == 1 && w->x14C != 0)
+        if (*(int *)((char *)lay + 0xE0) == 0 && r == 1 && w->x14C != 0)
             a = ang0;
-        if (I(c, 0xBC) == I(((char *)w->x1C), 0)) {
-            vu0_apply(&hit.v, (char *)w + 0x20, c + 0x120);
+        if (c->xBC == *(int *)((char *)(((char *)w->x1C)) + 0)) {
+            vu0_apply(&hit.v, (char *)w + 0x20, (char *)&c->x120);
             a = iosGetATan2fExact(hit.v.v.x, hit.v.v.z);
         }
         rot = calcProgRotRatioForMove2(w, a);
         if (rot != 0.0f) {
-            if (I(w->chr, 0x750) == I(c, 0x94) && w->x144 != 0)
+            if (*(int *)((char *)(w->chr) + 0x750) == c->x94 && w->x144 != 0)
                 rot = -rot;
             if (0.052359875f < a) {
                 setStatus(w, ScriptCtrlDef_SCRGoR);
@@ -839,10 +834,10 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
 
 static inline int isTurnMotInline(FastLegTmp *w)
 {
-    char *q = ((char *)w->ctrl);
+    FastLegCtrl *q = w->ctrl;
     int m = *w->x1C;
-    if (*(int *)(q + 0xA0) == m || *(int *)(q + 0xA4) == m || *(int *)(q + 0xAC) == m || *(int *)(q + 0xB0) == m
-        || *(int *)(q + 0xB4) == m || *(int *)(q + 0xB8) == m)
+    if (q->xA0 == m || q->xA4 == m || q->xAC == m || q->xB0 == m
+        || q->xB4 == m || q->xB8 == m)
         return 1;
     return 0;
 }
@@ -851,7 +846,7 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
 {
     FVec4 d;
     FVec4 d2;
-    char *p;
+    FastLegCtrl *p;
     char *lay;
     int *cp;
     int ok;
@@ -862,9 +857,9 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
     register float sel asm("$f0");
     float ang, dang, lim;
 
-    p = ((char *)w->ctrl);
+    p = w->ctrl;
     lay = w->x4;
-    vu0_sub4(d, p + 0x60, *(void **)(w->obj + 0x134));
+    vu0_sub4(d, (char *)&p->x60, *(void **)(w->obj + 0x134));
     d[3] = 1.0f;
     vu0_apply(d, (char *)w + 0x20, d);
     d[1] = 0.0f;
@@ -874,19 +869,19 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
         ang = w->x170;
     else
         ang = iosGetATan2fExact(d[0], d[2]);
-    if (*(int *)(p + 0x48) != 0)
+    if (p->x48 != 0)
         ang = adjustCurveAngleForCollision(w, ang, 1.5707962f, 2.0f);
-    dang = (ang - *(float *)(p + 0x70)) / *(float *)((char *)&gcGlobalVar + 0x190);
+    dang = (ang - p->x70) / *(float *)((char *)&gcGlobalVar + 0x190);
     dang *= w->xA0;
 
-    if (*(float *)(p + 0x84) > *(float *)(p + 0x50))
-        sel = *(float *)(p + 0xC8);
+    if (p->x84 > p->x50)
+        sel = p->xC8;
     else
-        sel = *(float *)(p + 0xC4);
+        sel = p->xC4;
     ratio = len / (sel / w->xB0);
 
     __asm__("" ::: "memory");
-    *(float *)(p + 0x70) = ang;
+    p->x70 = ang;
     in = isTurnMotInline(w);
     cp = w->x1C;
     if (in == 0) {
@@ -896,37 +891,37 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
             return;
         }
         if (flag == 0)
-            lim = *(float *)(p + 0x78) * 0.5f;
+            lim = p->x78 * 0.5f;
         if (canDash(w, flag))
-            sel = *(float *)(p + 0xE0);
+            sel = p->xE0.f[0];
         else
-            sel = *(float *)(p + 0xDC);
-        r = chkRunCollision(w, flag, sel * 1.3f, *(float *)(p + 0xD0));
+            sel = *(float *)&p->xDC;
+        r = chkRunCollision(w, flag, sel * 1.3f, p->xD0);
         ok = r == 0;
-        if (__builtin_fabsf(ang) / *(float *)(p + 0x78) < ratio && (flag == 0 || *(float *)(lay + 0x3F4) < len)
-            && *(int *)(w->chr + 0x750) == *(int *)(p + 0x20) && ok) {
+        if (__builtin_fabsf(ang) / p->x78 < ratio && (flag == 0 || *(float *)(lay + 0x3F4) < len)
+            && *(int *)(w->chr + 0x750) == p->x20 && ok) {
             setGoStatus((FastLegTmp *)w, flag);
             return;
         }
-        if (*(int *)(p + 0x3C) == 0) {
-            if (*(float *)(p + 0x9C) < ang) {
-                *(float *)(p + 0x110) = RO_00181490;
+        if (p->x3C == 0) {
+            if (p->x9C < ang) {
+                p->x110 = RO_00181490;
                 CharaCtrlSetScriptCtrlStatus(w->x8, ScriptCtrlDef_SCRFastR->status);
                 return;
             }
-            if (ang < -*(float *)(p + 0x9C)) {
-                *(float *)(p + 0x110) = RO_00181490;
+            if (ang < -p->x9C) {
+                p->x110 = RO_00181490;
                 CharaCtrlSetScriptCtrlStatus(w->x8, ScriptCtrlDef_SCRFastL->status);
                 return;
             }
         }
-        if (*(int *)(w->chr + 0x750) == *(int *)(p + 0x20) && lim < ang && ang < *(float *)(p + 0xA8)) {
-            *(float *)(p + 0x110) = RO_00181490;
+        if (*(int *)(w->chr + 0x750) == p->x20 && lim < ang && ang < *(float *)&p->xA8) {
+            p->x110 = RO_00181490;
             CharaCtrlSetScriptCtrlStatus(w->x8, ScriptCtrlDef_SCRStopR->status);
             return;
         }
-        if (*(int *)(w->chr + 0x750) == *(int *)(p + 0x20) && ang < -lim && -*(float *)(p + 0xA8) < ang) {
-            *(float *)(p + 0x110) = RO_00181490;
+        if (*(int *)(w->chr + 0x750) == p->x20 && ang < -lim && -*(float *)&p->xA8 < ang) {
+            p->x110 = RO_00181490;
             CharaCtrlSetScriptCtrlStatus(w->x8, ScriptCtrlDef_SCRStopL->status);
             return;
         }
@@ -946,12 +941,12 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
             setStopCommandStatus((FastLegTmp *)w, mode, ang);
             return;
         }
-        if (*(int *)(w->chr + 0x750) == *(int *)(p + 0x20)
-            || *(int *)(w->chr + 0x750) == *(int *)(p + 0x98))
+        if (*(int *)(w->chr + 0x750) == p->x20
+            || *(int *)(w->chr + 0x750) == p->x98)
             setGoStatus((FastLegTmp *)w, 0);
     } else {
-        if (*(float *)(p + 0x110) == RO_00181490) {
-            if (*(int *)(p + 0xF0) == *cp) {
+        if (p->x110 == RO_00181490) {
+            if (p->xF0 == *cp) {
                 register char *v asm("$2") = lay + 0xB0;
                 register void *dst asm("$3") = d2;
 
@@ -962,9 +957,9 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
                 vu0_normalize3(d2, d2);
                 ang = iosGetATan2fExact(d2[0], d2[2]);
             }
-            *(float *)(p + 0x110) = calcNextMotRatio(w->x8, ((void *)w->x1C), ang, w->xB4);
+            p->x110 = calcNextMotRatio(w->x8, ((void *)w->x1C), ang, w->xB4);
         }
-        SCRSetCharaRootTurnScaleRatio(w->x8, *(float *)(p + 0x110));
+        SCRSetCharaRootTurnScaleRatio(w->x8, p->x110);
     }
 }
 
@@ -1221,19 +1216,19 @@ static void predictTurnedPos(Vec *out, FastLegTmp *p)
 /* Whether the angles to the target still allow dashing. */
 static int canDash(FastLegTmp *p, int flag)
 {
-    char *c = ((char *)p->ctrl);
+    FastLegCtrl *c = p->ctrl;
 
-    if (*(int *)(c + 0x34) != 0) {
-        if (p->xC4 != 0 && *(float *)(c + 0x78) * 0.5f < ABS(p->x130))
+    if (c->x34 != 0) {
+        if (p->xC4 != 0 && c->x78 * 0.5f < ABS(p->x130))
             return 0;
-        if (p->xC8 != 0 && p->x13C / *(float *)(c + 0xC4) < 1.0f
-            && *(float *)(c + 0x78) * 0.5f < ABS(p->x134))
+        if (p->xC8 != 0 && p->x13C / c->xC4 < 1.0f
+            && c->x78 * 0.5f < ABS(p->x134))
             return 0;
         if (flag == 0)
             return 1;
-        if (*(int *)(c + 0x30) == 0)
+        if (c->x30 == 0)
             return 1;
-        if (p->x13C / *(float *)(c + 0xC4) > ABS(p->x130) / *(float *)(c + 0x78))
+        if (p->x13C / c->xC4 > ABS(p->x130) / c->x78)
             return 1;
     }
     return 0;
@@ -1243,11 +1238,11 @@ static int canDash(FastLegTmp *p, int flag)
 static int chkRunCollision(FastLegTmp *p, int arg, float a, float b)
 {
     int id = *(int *)(p->chr + 0x750);
-    char *c = ((char *)p->ctrl);
+    FastLegCtrl *c = p->ctrl;
 
-    if (id != *(int *)(c + 0x8C) && id != *(int *)(c + 0x90))
+    if (id != c->x8C && id != c->x90)
         return 0;
-    return chkEstimatCollisionCore(p, arg, &p->x120, a, b, *(float *)(c + 0xCC));
+    return chkEstimatCollisionCore(p, arg, &p->x120, a, b, c->xCC);
 }
 
 /* Clip filter: skip surfaces of the jumpable attribute. */
