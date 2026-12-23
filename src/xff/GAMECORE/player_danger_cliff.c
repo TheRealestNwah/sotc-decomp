@@ -1,5 +1,6 @@
 /* Edges and cliffs the player can catch when about to fall. */
 
+#include "vu0.h"
 #include "gamecore/player_operation.h"
 
 #define VSUB(out, a, b) \
@@ -60,24 +61,6 @@ static int func_0007DCB8(s128 *out, void *normal, void *a, void *b, void *surfac
 static int func_0007E608(void *geom, Collision *col, Vec4 *a, Vec4 *b);
 
 static Vec4 D_0017AE90 = {f: {0.0f, 0.0f, 0.0f, 1.0f}};
-
-static inline void quatMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
 
 static inline void vsub(void *out, void *a, void *b)
 {
@@ -200,78 +183,6 @@ static inline void transformPoint(void *out, void *q, void *t, void *v)
                          : : "r"(out) : "memory");
 }
 
-static inline void vscale(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(s) : "memory");
-}
-
-static inline void vadd3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vsub3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vsub4(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void quatDir(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline float dot3(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
 static inline int detect(int *col, void *out, void *normal, void *a, void *b)
 {
     int n;
@@ -295,35 +206,6 @@ static inline int detect(int *col, void *out, void *normal, void *a, void *b)
     return 0;
 }
 
-static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void crossXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 static inline void normalize(Vec4 *out, Vec4 *v)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -336,19 +218,6 @@ static inline void normalize(Vec4 *out, Vec4 *v)
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%1)\n"
                          : : "r"(v), "r"(out), "r"(out) : "memory");
-}
-
-static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %2\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%3)\n"
-                         : : "r"(a), "r"(b), "f"(t), "r"(out) : "$8", "memory");
 }
 
 static inline float distXZ2(Vec4 *a, Vec4 *b)
@@ -364,14 +233,6 @@ static inline float distXZ2(Vec4 *a, Vec4 *b)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
-}
-
-static inline float squareRoot(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline void bary(Vec4 *a, Vec4 *b, Vec4 *p, float *s, float *t)
@@ -446,15 +307,15 @@ static inline int hitFaceEdge(Vec4 **vp, FaceSurface *p, int i, Vec4 *hit, Vec4 
 
     GetCollisionDBEdgeVertexPoint(vp, p, i);
     v0.q = vp[0]->q;
-    subXYZ(&e, vp[1], &v0);
-    crossXYZ(&plane, &e, &(*(Vec4 *)YUnitVector));
-    addXYZ(&e2, &e, &(*(Vec4 *)RO_0017E260));
+    vu0_sub3(&e, vp[1], &v0);
+    vu0_cross(&plane, &e, &(*(Vec4 *)YUnitVector));
+    vu0_add3(&e2, &e, &(*(Vec4 *)RO_0017E260));
     CompletePlaneD(&plane, &v0);
     if (GetPointDistanceFromPlane(&plane, b) > 0.0f) {
         if (GetPlaneCrossPos(&cross, &plane, b, last) || (a != 0 && GetPlaneCrossPos(&cross, &plane, b, a))) {
             int r;
 
-            subXYZ(&d, &cross, &v0);
+            vu0_sub3(&d, &cross, &v0);
             bary(&e, &e2, &d, &s, &t);
             r = inside(&s, &t);
             if (!r) {
@@ -468,22 +329,6 @@ static inline int hitFaceEdge(Vec4 **vp, FaceSurface *p, int i, Vec4 *hit, Vec4 
         }
     }
     return 0;
-}
-
-static inline float distanceSquare(float *a, float *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 /* Looks for an edge of the neighbouring surfaces crossed between two points. */
@@ -549,7 +394,7 @@ void player_HellDangerDetect(int obj, char *work)
     if (kind == 0)
         return;
     /* Permuter find: the redundant branch shifts register allocation. */
-    vscale(&neg, &normal, -1.0f);
+    vu0_scale3(&neg, &normal, -1.0f);
     if (kind == 2) {
         d = GetTurnYAngleFromGlobalDir(*(void **)(chr + 0x13C), &neg);
         r = &rq;
@@ -561,20 +406,20 @@ void player_HellDangerDetect(int obj, char *work)
             __asm__("" : "+r"(pd) : "r"(yv));
             SetQuaternionByAxisRotateVWithNoRegularize(pd, -a, yv);
         }
-        quatMul(r, q, &dir);
+        vu0_quatMul(r, q, &dir);
         SetLayoutClassRootQuaternion(chr, r);
         GetPlaneFittingPoint(&hit, &normal, *(void **)(chr + 0x134));
-        vscale(&tmp, &normal, D_0017AE90.f[2]);
-        vadd3(&hit, &hit, &tmp);
+        vu0_scale3(&tmp, &normal, D_0017AE90.f[2]);
+        vu0_add3(&hit, &hit, &tmp);
     } else {
-        quatDir(&dir, *(void **)(chr + 0x13C));
-        d = dot3(&neg, &dir);
+        vu0_axisZ(&dir, *(void **)(chr + 0x13C));
+        d = vu0_dot3(&neg, &dir);
         if (d < 0.0f ? -0.4f < d : d < 0.4f) {
-            vscale(&tmp, &normal, 0.1f);
-            vadd3(&hit, &hit, &tmp);
+            vu0_scale3(&tmp, &normal, 0.1f);
+            vu0_add3(&hit, &hit, &tmp);
         }
-        vsub4(&tmp, &end, *(void **)(chr + 0x134));
-        vsub3(&hit, &hit, &tmp);
+        vu0_sub4(&tmp, &end, *(void **)(chr + 0x134));
+        vu0_sub3(&hit, &hit, &tmp);
     }
     cp.q = hit.q;
     tmp.q = hit.q;
@@ -626,15 +471,15 @@ static int func_0007E608(void *geom, Collision *col, Vec4 *a, Vec4 *b)
                             char clip[0x50] __attribute__((aligned(16)));
                             Vec4 *p0 = vp[0];
                             Vec4 *p1 = vp[1];
-                            float f = 1.0f - squareRoot(distXZ2(&hit, p0) / distXZ2(p1, p0));
+                            float f = 1.0f - vu0_sqrt(distXZ2(&hit, p0) / distXZ2(p1, p0));
 
                             if (GetCollisionEdgePointerOtherSideCollisionEdge(&other, e)) {
                                 Vec4 *plane = GetCollisionDBPlane(p);
                                 Vec4 *side = GetCollisionDBPlane(&other);
 
-                                subXYZ(&dir, p1, p0);
+                                vu0_sub3(&dir, p1, p0);
                                 normalize(&dir, &dir);
-                                lerpXYZ(&hit, p0, p1, f);
+                                vu0_lerp3(&hit, p0, p1, f);
                                 charrootdyn_getEdgeEffectivityCheckRayPosition(&r0, &r1, &r2, plane, side, &hit, &dir,
                                                                                0.1f);
                                 if (ClipCollisionFinder(clip, &r1, &r0, col))
@@ -736,7 +581,7 @@ void player_AvoidDangerCliff(void *chara, int work)
     }
     pos = *(s128 **)(GetLayoutClass(chara) + 0x134);
     last = (s128 *)(work + 0x50);
-    if (0.009999997913837433f < distanceSquare((float *)last, (float *)pos)) {
+    if (0.009999997913837433f < vu0_distSq((float *)last, (float *)pos)) {
         *last = *pos;
     }
 }

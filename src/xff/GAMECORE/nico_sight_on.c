@@ -6,6 +6,7 @@
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "vu0.h"
 #include "gamecore/nico_sight_on.h"
 
 extern s128 ZeroVector;
@@ -127,28 +128,6 @@ static void func_000708C0(void *);
 static void func_000708E0(SightActor *, int, int);
 static void func_00070978(void);
 
-static inline void vecScale(float *out, float *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in), "r"(s)
-                         : "memory");
-}
-
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
 #define I(o) (*(int *)(w + (o)))
 #define F(o) (*(float *)(w + (o)))
 #define Q(o) (*(s128 *)(w + (o)))
@@ -220,10 +199,10 @@ static void func_0006ED88(Snipe *s, int noClip, float len)
     CAM_get_camera_space_axisXY(ax.f, ay.f, dir.f, 0.0f);
     GAMEUTIL_get_offset_position_by_option_space(s->start.f, pos.f, param.f, 1, ax.f, ay.f, dir.f);
     func_0006EF28(fwd.f, (char *)s, ax.f, ay.f, dir.f);
-    vecScale(tmp.f, fwd.f, -param.f[2]);
-    vecAdd(s->start.f, s->start.f, tmp.f);
-    vecScale(tmp.f, fwd.f, len);
-    vecAdd(s->end.f, s->start.f, tmp.f);
+    vu0_scale3(tmp.f, fwd.f, -param.f[2]);
+    vu0_add3(s->start.f, s->start.f, tmp.f);
+    vu0_scale3(tmp.f, fwd.f, len);
+    vu0_add3(s->end.f, s->start.f, tmp.f);
     s->hit = 0;
     if (noClip == 0) {
         int r = ClipCollisionDirectCallBack(&clip, s->start.f, s->end.f, s->col,
@@ -286,21 +265,9 @@ static void func_0006EF28(float *dst, char *w, float *p2, float *p3, float *p4)
 
             L.p.q = *(s128 *)*(char **)(GetLayoutClass(*(void **)(w + 4)) + 0x134);
             layout = GetLayoutClass((void *)horse);
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyz vf5, vf5, vf6\n"
-                                 "sqc2 vf5, 0x0(%0)\n"
-                                 :
-                                 : "r"(&L.d), "r"(&L.p), "r"(*(char **)(layout + 0x134))
-                                 : "memory");
+            vu0_sub3(&L.d, &L.p, *(char **)(layout + 0x134));
             if (*(int *)(w + 0x1A4) == 1) {
-                __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                     "lqc2 vf6, 0x0(%2)\n"
-                                     "vsub.xyz vf5, vf5, vf6\n"
-                                     "sqc2 vf5, 0x0(%0)\n"
-                                     :
-                                     : "r"(&L.q), "r"(&L.d), "r"(w + 0x1B0)
-                                     : "memory");
+                vu0_sub3(&L.q, &L.d, w + 0x1B0);
                 GAMEUTIL_get_divide_vector_value(&L.yaw, &L.pitch, 0, &L.q, p2, p3, p4);
                 yp = &f20;
                 f20 = L.yaw * f20;
@@ -373,13 +340,7 @@ static void func_0006F230(char *w, float a, float b, int mode)
     memset(&v, 0, 0x10);
     dir.q = **(s128 **)(GetLayoutClass((void *)I(4)) + 0x134);
     dir.v.y += F(0x29C);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(n), "r"(w + 0x1D0), "r"(&dir)
-                         : "memory");
+    vu0_sub3(n, w + 0x1D0, &dir);
     GAMEUTIL_check_and_get_normalize_vector(n, 0, n);
     GAMEUTIL_get_yaw_pitch_by_direction(w + 0x200, w + 0x204, n);
     F(0x208) = GAMEUTIL_increase_yaw(0, F(0x200),
@@ -668,13 +629,7 @@ static void func_0006FC58(char *o, float f0, float f1)
             c = get_boss_interest_position_game_camera(&v.boss, cam);
             if (c == b) {
                 get_look_at_position_game_camera(&v.look, cam);
-                __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                     "lqc2 vf6, 0x0(%1)\n"
-                                     "vsub.xyz vf5, vf5, vf6\n"
-                                     "sqc2 vf5, 0x0(%2)\n"
-                                     :
-                                     : "r"(&v.boss), "r"(&v.look), "r"(&v.dir)
-                                     : "memory");
+                vu0_sub3(&v.dir, &v.boss, &v.look);
                 d = GAMEUTIL_check_and_get_normalize_vector(&v.dir, 0, &v.dir);
                 if (d == c && GAMEUTIL_get_yaw_pitch_by_direction(o + 0x150, o + 0x154, &v.dir) == d) {
                     *(float *)(o + 0x150) =

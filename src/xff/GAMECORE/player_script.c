@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "vu0.h"
 #include "gamecore/player_operation.h"
 
 extern void func_00078C58(void *o);
@@ -55,19 +56,6 @@ static inline int checkThroughObject(void *a, char *o)
     return 0;
 }
 
-static inline float distanceXYZ(float *a, float *b)
-{
-    float distance;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n" "lqc2 vf6, 0(%2)\n"
-        "vsub.xyzw vf7, vf5, vf6\n" "vmul.xyz vf7, vf7, vf7\n"
-        "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n" "vsqrt Q, vf7w\n"
-        "vwaitq\n" "cfc2 $2, $vi22\n" "mtc1 $2, %0\n"
-        : "=f"(distance) : "r"(a), "r"(b) : "$2");
-    return distance;
-}
-
 static inline int isAttr(void *g, int mask)
 {
     return (nico_GetGeometryPointerAttr(g) & mask) != 0;
@@ -107,15 +95,6 @@ static inline void *get_horse(void *obj)
     if (horse != obj && *(short *)(GetCharacterClass(horse) + 0x370) == 3)
         return horse;
     return 0;
-}
-
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
 }
 
 static inline void vadd(void *out, void *a, void *b)
@@ -653,7 +632,7 @@ int isWeaponTargetReady(void *object)
     if (target == 0) goto fail;
     targetLayout = GetLayoutClass(target);
     layout = GetLayoutClass(object);
-    distance = distanceXYZ(*(float **)(targetLayout + 0x134), *(float **)(layout + 0x134));
+    distance = vu0_dist3(*(float **)(targetLayout + 0x134), *(float **)(layout + 0x134));
     if (distance < GetWeaponRange()) goto success;
     if (!(*(unsigned long *)(GetCharacterClass(object) + 0x690) & 1UL)) goto fail;
 success:
