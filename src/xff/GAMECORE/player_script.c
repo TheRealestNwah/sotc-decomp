@@ -120,9 +120,9 @@ void SCRPlayerGetWeapon(int weapon)
     while (*(int *)(GetScriptCharacterClass(obj) + 0x1200) == 0)
         scrRun();
     w = GetSCRCharaAIWorkPtr(obj);
-    old = w->weapon;
+    old = w->held.weapon;
     r = setIsWeapon(weapon, 1);
-    w->weapon = r;
+    w->held.weapon = r;
     w->nextWeapon = r;
     func_0007A8F0(obj, old);
 }
@@ -138,9 +138,9 @@ void SCRPlayerLostWeapon(int weapon)
     if (obj == 0)
         return;
     w = GetSCRCharaAIWorkPtr(obj);
-    old = w->weapon;
+    old = w->held.weapon;
     r = setIsWeapon(weapon, 0);
-    w->weapon = r;
+    w->held.weapon = r;
     if (r == weapon || r == -1)
         return;
     func_0007A8F0(obj, old);
@@ -245,10 +245,10 @@ void nico_playerEndHoistSword(void *actor)
 int torchExtinguished(void *a)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(a);
-    if (w->torchAnim != 0) {
-        _SCRStartLWS(*(int *)&w->torchAnim, -1, 3, &w->torchState);
-        w->torchOwned = 1;
-        w->torchElapsed = 0.0f;
+    if (w->torch.anim != 0) {
+        _SCRStartLWS(*(int *)&w->torch.anim, -1, 3, &w->torch.animDone);
+        w->torch.out = 1;
+        w->torch.time = 0.0f;
     }
 }
 
@@ -260,8 +260,8 @@ int getTorchInfo(void *actor)
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
     var_a1 = 0;
-    if (temp_v0->weapon == 9) {
-        var_a1 = temp_v0->torchLit != 0;
+    if (temp_v0->held.weapon == 9) {
+        var_a1 = temp_v0->torch.lit != 0;
     }
     return var_a1;
 }
@@ -269,7 +269,7 @@ int getTorchInfo(void *actor)
 /* The current weapon. */
 int getCurWeapon(void *actor)
 {
-    return GetSCRCharaAIWorkPtr(actor)->weapon;
+    return GetSCRCharaAIWorkPtr(actor)->held.weapon;
 }
 
 /* The player's movement history work. */
@@ -373,7 +373,7 @@ void getArrowInfo(void *arg0, int arg1)
 /* The current weapon. */
 int player_getWeaponType(void *actor)
 {
-    return GetSCRCharaAIWorkPtr(actor)->weapon;
+    return GetSCRCharaAIWorkPtr(actor)->held.weapon;
 }
 
 /* Sets the flag that turns off automatic horse control. */
@@ -590,7 +590,7 @@ int player_IsHorseCtrlOff(void)
 /* The bound damage level from the player's parameters. */
 float player_GetBoundDamageLevel(void *actor)
 {
-    return GetSCRCharaAIWorkPtr(actor)->param[0x54 / 4];
+    return GetSCRCharaAIWorkPtr(actor)->param->boundDamageLevel;
 }
 
 /* Collision filter for the sword ray. */
@@ -966,10 +966,10 @@ void torchAttached(void *actor, float fparg0)
     PlayerWork *temp_v0;
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    if (temp_v0->weapon == 9) {
-        temp_v0->torchTime = fparg0;
-        temp_v0->torchOwned = 0;
-        temp_v0->torchElapsed = (float) (*(float *)((char *)(((unsigned char *)gcGlobalVar)) + 0x180));
+    if (temp_v0->held.weapon == 9) {
+        temp_v0->torch.limit = fparg0;
+        temp_v0->torch.out = 0;
+        temp_v0->torch.time = (float) (*(float *)((char *)(((unsigned char *)gcGlobalVar)) + 0x180));
     }
 }
 

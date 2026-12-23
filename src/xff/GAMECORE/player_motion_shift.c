@@ -7,7 +7,7 @@
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
-extern void func_00076698(AccessWork *w);
+extern void func_00076698(PlayerWork *w);
 extern void func_00079220(void *ctx, PlayerWork *c);
 extern void func_0007A8F0(void *obj, int old);
 static void func_0007D588(void *obj);
@@ -215,7 +215,7 @@ static void T_0007D6A8(void *obj)
 static void T_0007D708(void *obj)
 {
   PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-  HarpoonLws *h;
+  HeldWeapons *h;
   float v[4];
   float *pos;
   void *new_var;
@@ -223,45 +223,45 @@ static void T_0007D708(void *obj)
   { register float *p __asm__("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
     __asm__("" : "+r"(p));
     vecSubNormalize(v, p, tgt); }
-  h = (HarpoonLws *)&w->arrow;
-  pos = h->b;
+  h = &w->held;
+  pos = h->bow;
   if (pos != 0)
   {
-    if (h->b_own == 0)
+    if (h->bowOwned == 0)
     {
-      if (h->b_kept == 0)
+      if (h->bowDone == 0)
       {
-        isysRequestDeleteObj(h->b);
+        isysRequestDeleteObj(h->bow);
       }
     }
     else
     {
-      isysRequestDeleteObj(h->b);
+      isysRequestDeleteObj(h->bow);
     }
-    h->b = 0;
-    h->b_kept = 1;
-    h->b_own = 0;
+    h->bow = 0;
+    h->bowDone = 1;
+    h->bowOwned = 0;
   }
-  new_var = h->a;
-  if (h->a != 0)
+  new_var = h->arrow;
+  if (h->arrow != 0)
   {
-    if (h->a_own == 0)
+    if (h->arrowOwned == 0)
     {
-      if (h->a_kept == 0)
+      if (h->arrowDone == 0)
       {
-        isysRequestDeleteObj(h->a);
+        isysRequestDeleteObj(h->arrow);
       }
     }
     else
     {
       isysRequestDeleteObj(new_var);
     }
-    h->a = 0;
-    h->a_kept = 1;
-    h->a_own = 0;
+    h->arrow = 0;
+    h->arrowDone = 1;
+    h->arrowOwned = 0;
   }
   func_00076698(w);
-  SCRSetupArrow1ByPlayer2(obj, w->weapon, v, tgt);
+  SCRSetupArrow1ByPlayer2(obj, w->held.weapon, v, tgt);
 }
 
 /* Motion shift callback: starts sending damage. */
@@ -330,15 +330,15 @@ static void T_0007D9D8(void *p)
 static void T_0007DA20(void *obj)
 {
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
-    char *w;
+    HeldWeapons *w;
     char *wl;
 
-    if (ai->weaponObj == 0)
+    if (ai->held.weaponObj == 0)
         return;
-    w = (char *)&ai->arrow;
-    if (*(void **)(w + 0x18) != 0) {
-        isysRequestDeleteObj(*(void **)(w + 0x18));
-        *(void **)(w + 0x18) = 0;
+    w = &ai->held;
+    if (w->weaponObj != 0) {
+        isysRequestDeleteObj(w->weaponObj);
+        w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
     *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolveChar((unsigned int *)(wl + 0x14));
@@ -363,9 +363,9 @@ static void T_0007DB80(void)
 static void T_0007DBA0(void *obj)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    int old = w->weapon;
+    int old = w->held.weapon;
     w->nextWeapon = 1;
-    w->weapon = 1;
+    w->held.weapon = 1;
     setSelectWeapon(1);
     func_0007A8F0(obj, old);
 }
@@ -374,9 +374,9 @@ static void T_0007DBA0(void *obj)
 static void T_0007DBF0(void *obj)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    int old = w->weapon;
+    int old = w->held.weapon;
     w->nextWeapon = 8;
-    w->weapon = 8;
+    w->held.weapon = 8;
     setSelectWeapon(8);
     func_0007A8F0(obj, old);
 }

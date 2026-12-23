@@ -35,13 +35,13 @@
                          : : "r"(dst_), "r"(vec_), "r"(mat_) : "memory")
 
 static int func_00075BA0(void *obj);
-static void func_00075D08(FaintWork *w);
-static void func_00075EF0(char *o);
+static void func_00075D08(PlayerWork *w);
+static void func_00075EF0(PlayerWork *o);
 static void func_00076180(PlayerWork *w);
-static void func_00076338(char *obj);
-static void func_000764B0(char *self);
-static void func_00076698(AccessWork *w);
-static void func_000767D0(TorchWork *w);
+static void func_00076338(PlayerWork *obj);
+static void func_000764B0(PlayerWork *self);
+static void func_00076698(PlayerWork *w);
+static void func_000767D0(PlayerWork *w);
 static void func_00076A80(void *p, PlayerWork *work);
 static int func_00076CE8(void *obj, int *p);
 static void T_00077088(void *obj);
@@ -278,7 +278,7 @@ static inline void updatePickUp(PlayerWork *w)
         void *obj = SearchNearestObjByGroup(gcGlobalVar + 0x290, ((ObjLayout *)GetLayoutClass(th))->worldPos, &index, &dist);
 
         if (obj != 0) {
-            float range = *(float *)(*(char**)&w->param + 0x74);
+            float range = w->param->pickUpRange;
 
             register void *self __asm__("$4") = th;
 
@@ -341,9 +341,9 @@ static inline void updateAvoid(PlayerWork *w)
 static inline void updateJump(PlayerWork *w)
 {
     void *th = isysGetThisSubThread();
-    float *prm = w->param;
+    PlayerParam *prm = w->param;
 
-    if (updatePowerWork(th, prm[6], prm[7], prm[8])) {
+    if (updatePowerWork(th, prm->heapPower, prm->heapPower2, prm->jumpPower)) {
         if (getAttackPowerRatio() < 0.33f)
             CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerJumpLow[1]);
         else if (getAttackPowerRatio() < 0.66f)
@@ -396,21 +396,21 @@ static inline void updateWhistle(void *th)
     }
 }
 
-static inline void setAccess(AccessWork *w, int on)
+static inline void setAccess(PlayerWork *w, int on)
 {
-    if (w->obj0 != 0) {
-        if (!w->force0) {
-            if (w->lock0 == 0)
-                SetScriptAnimationObjAccessSwitch(w->obj0, on);
+    if (w->held.arrow != 0) {
+        if (!w->held.arrowOwned) {
+            if (w->held.arrowDone == 0)
+                SetScriptAnimationObjAccessSwitch(w->held.arrow, on);
         } else
-            SetScriptAnimationObjAccessSwitch(w->obj0, on);
+            SetScriptAnimationObjAccessSwitch(w->held.arrow, on);
     }
-    if (w->obj1 != 0) {
-        if (!w->force1) {
-            if (w->lock1 == 0)
-                SetScriptAnimationObjAccessSwitch(w->obj1, on);
+    if (w->held.bow != 0) {
+        if (!w->held.bowOwned) {
+            if (w->held.bowDone == 0)
+                SetScriptAnimationObjAccessSwitch(w->held.bow, on);
         } else
-            SetScriptAnimationObjAccessSwitch(w->obj1, on);
+            SetScriptAnimationObjAccessSwitch(w->held.bow, on);
     }
 }
 
@@ -420,11 +420,11 @@ static inline void torchReset(Torch *t)
     t->time = 0.0f;
     t->limit = 0.0f;
     t->out = 0;
-    if (t->lws != 0) {
-        isysRequestDeleteObj(t->lws);
-        t->lws = 0;
+    if (t->anim != 0) {
+        isysRequestDeleteObj(t->anim);
+        t->anim = 0;
     }
-    t->pending = 0;
+    t->animDone = 0;
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -897,7 +897,7 @@ static int func_00075BA0(void *obj)
 }
 
 /* Fainted player: counts left stick reversals. */
-static void func_00075D08(FaintWork *w)
+static void func_00075D08(PlayerWork *w)
 {
     float x, y;
     int *faint = &ControlMode_PLAYER_FAINT;
@@ -906,33 +906,33 @@ static void func_00075D08(FaintWork *w)
 
     GAMEUTIL_get_1p_left_analog_input(&x, &y);
     if (*faint == ((CharaClass *)GetCharacterClass(thread))->controlMode) {
-        if (w->lastX * x <= 0.0f && __builtin_fabsf(x) > 0.7f) {
-            w->lastX = x;
-            w->count++;
-            w->lastY = y;
+        if (w->faintLastX * x <= 0.0f && __builtin_fabsf(x) > 0.7f) {
+            w->faintLastX = x;
+            w->faintShakes++;
+            w->faintLastY = y;
         }
-        if (w->lastY * y <= 0.0f && __builtin_fabsf(y) > 0.7f) {
-            w->lastX = x;
-            w->lastY = y;
-            w->count++;
+        if (w->faintLastY * y <= 0.0f && __builtin_fabsf(y) > 0.7f) {
+            w->faintLastX = x;
+            w->faintLastY = y;
+            w->faintShakes++;
         }
         pad = &padManagerData;
         if (pad->trig & 0x40)
-            w->count++;
+            w->faintShakes++;
         if (pad->trig & 0x10)
-            w->count++;
+            w->faintShakes++;
         if (pad->trig & 0x80)
-            w->count++;
+            w->faintShakes++;
         if (pad->trig & 0x20)
-            w->count++;
-        w->time += *(float *)(gcGlobalVar + 0x180);
-        if (!(w->param->limit < w->time + (float)w->count * w->param->rate))
+            w->faintShakes++;
+        w->faintElapsed += *(float *)(gcGlobalVar + 0x180);
+        if (!(w->param->faintTime < w->faintElapsed + (float)w->faintShakes * w->param->faintShakeRate))
             CharaCtrlSetScriptCtrlStatus(thread, ScriptCtrlDef_SCRPlayerFaintLoop->status);
     } else {
-        w->lastX = x;
-        w->lastY = y;
-        w->time = 0.0f;
-        w->count = 0;
+        w->faintLastX = x;
+        w->faintLastY = y;
+        w->faintElapsed = 0.0f;
+        w->faintShakes = 0;
     }
 }
 
@@ -941,7 +941,7 @@ static void func_00075D08(FaintWork *w)
    `for (; g; g = next(g)) { cur = *g; ... }` (the exit loads the last cur for isysGroupForExit); the pointers are
    pinned to s0/s1. The distance is one VU0 asm (early-clobber output, mtc1 inside it so c.lt.s follows right
    after), in two copies with operands pinned to a0/v1 and v1/a0. */
-static void func_00075EF0(char *o)
+static void func_00075EF0(PlayerWork *o)
 {
     int cur = 0;
     int best = 0;
@@ -974,7 +974,7 @@ static void func_00075EF0(char *o)
     if (cur != 0)
         isysGroupForExit(cur, 0);
     if (best != 0) {
-        *(int *)(o + 0x148) = best;
+        *(int *)&o->foundItem = best;
         CharaCtrlSetScriptCtrlStatus(self, ScriptCtrlDef_SCRPlayerItemPickUp->status);
         return;
     }
@@ -997,7 +997,7 @@ static void func_00075EF0(char *o)
     if (cur != 0)
         isysGroupForExit(cur, 0);
     if (best != 0) {
-        *(int *)(o + 0x148) = best;
+        *(int *)&o->foundItem = best;
         CharaCtrlSetScriptCtrlStatus(self, ScriptCtrlDef_SCRPlayerFruitPickUp->status);
     }
 }
@@ -1052,15 +1052,15 @@ static void func_00076180(PlayerWork *w)
             return;
         if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0)
             return;
-        old = w->weapon;
-        w->weapon = w->nextWeapon;
+        old = w->held.weapon;
+        w->held.weapon = w->nextWeapon;
         func_0007A8F0(t, old);
         return;
     }
 }
 
 /* While the player jumps or falls, probes the collision around the current position. */
-static void func_00076338(char *obj)
+static void func_00076338(PlayerWork *obj)
 {
     float v[4] __attribute__((aligned(16)));
     struct {
@@ -1078,14 +1078,14 @@ static void func_00076338(char *obj)
     th = isysGetThisSubThread();
     mode = ((ObjCharacter *)GetCharacterClass(th))->controlMode;
     if (mode == ControlMode_PLAYER_JUMP || mode == ControlMode_PLAYER_RUN_FALL) {
-        vu0_scale3(v, YUnitVector, -*(float *)(*(char **)(obj + 0x184) + 0x34));
+        vu0_scale3(v, YUnitVector, -obj->param->diveProbeDepth);
         vu0_add4(v, v, ((ObjLayout *)GetLayoutClass(th))->worldPos);
         v[3] = 1.0f;
         if (CheckUnderVariableXZSurface(&hit, ((ObjLayout *)GetLayoutClass(th))->worldPos, v, gcGlobalVar + 0x230)) {
             pos = hit.pos;
             vu0_sub4(d, pos, ((ObjLayout *)GetLayoutClass(th))->worldPos);
             len = vu0_length3b(d);
-            r = *(float *)(*(char **)(obj + 0x184) + 0x38);
+            r = obj->param->diveHeight;
             if (r * r < len) {
                 if (SCRGetCollision(col, ((ObjLayout *)GetLayoutClass(th))->worldPos, hit.pos, gcGlobalVar + 0x230) == 0)
                     CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerDive[1]);
@@ -1095,14 +1095,14 @@ static void func_00076338(char *obj)
 }
 
 /* Sets the player's horse-near control status from the distance to the horse. */
-static void func_000764B0(char *self)
+static void func_000764B0(PlayerWork *self)
 {
     int th = isysGetThisSubThread();
     int horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
     ObjLayout *l1;
     ObjLayout *l2;
     float dist;
-    char *cfg;
+    PlayerParam *cfg;
 
     if (horse != 0) {
     l1 = GetLayoutClass(th);
@@ -1117,10 +1117,10 @@ static void func_000764B0(char *self)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(dist) : "r"((char *)l2->worldPos), "r"((char *)l1->worldPos) : "$2", "memory");
-    cfg = *(char **)(self + 0x184);
-    if (dist <= *(float *)(cfg + 0x50)) {
+    cfg = self->param;
+    if (dist <= cfg->horseNearDist) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseNear->status);
-    } else if (dist <= *(float *)(cfg + 0x4C)) {
+    } else if (dist <= cfg->horseMiddleDist) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseMiddleDistance->status);
     } else {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseFar->status);
@@ -1138,7 +1138,7 @@ static void func_000764B0(char *self)
 }
 
 /* Turns script-animation access off (when omake select flag 7 is set) or on for both linked objects. */
-static void func_00076698(AccessWork *w)
+static void func_00076698(PlayerWork *w)
 {
     isysGetThisSubThread();
     if (_omakeSelectFlagChk(7))
@@ -1148,7 +1148,7 @@ static void func_00076698(AccessWork *w)
 }
 
 /* Per-frame torch update: burn time, lighting and going out. */
-static void func_000767D0(TorchWork *w)
+static void func_000767D0(PlayerWork *w)
 {
     s128 buf[4];
     s128 geo2[1];
@@ -1157,20 +1157,20 @@ static void func_000767D0(TorchWork *w)
     s128 quat[1];
     void *th = isysGetThisSubThread();
 
-    if (w->torch.out != 0 && w->torch.pending != 0) {
+    if (w->torch.out != 0 && w->torch.animDone != 0) {
         w->torch.lit = 0;
         w->torch.time = 0.0f;
         w->torch.out = 0;
-        w->torch.lws = 0;
+        w->torch.anim = 0;
     }
     if (0.0f < w->torch.time) {
         w->torch.time += *(float *)(gcGlobalVar + 0x180);
     }
     if (w->torch.lit == 0) {
-        if (0.0f < w->torch.time && w->type == 9) {
-            w->torch.lws = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_TORCH_LOOP, th,
+        if (0.0f < w->torch.time && w->held.weapon == 9) {
+            w->torch.anim = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_TORCH_LOOP, th,
                                                             (int)((int *)SkelFocusDef_PLAYER_SWORD));
-            _SCRStartLWS(w->torch.lws, -1, 5, 0);
+            _SCRStartLWS(w->torch.anim, -1, 5, 0);
             w->torch.lit = 1;
         }
     }
@@ -1178,13 +1178,13 @@ static void func_000767D0(TorchWork *w)
         return;
     }
     if (w->torch.out == 0) {
-        if (w->torch.limit - *(float *)(w->obj + 0x70) <= w->torch.time || GAMEUTIL_is_swimming_now(th)) {
+        if (w->torch.limit - w->param->torchFadeTime <= w->torch.time || GAMEUTIL_is_swimming_now(th)) {
             torchExtinguished(th);
         } else {
-            if (w->layout == 0) {
+            if (w->torchObj == 0) {
                 GetMotionNodeQuaternionPos(quat, pos, th, ((int *)SkelFocusDef_PLAYER_SWORDTOP)[2], 1);
             } else {
-                pos[0] = *(s128 *)((ObjLayout *)GetLayoutClass(w->layout))->worldPos;
+                pos[0] = *(s128 *)((ObjLayout *)GetLayoutClass(w->torchObj))->worldPos;
             }
             top.q = pos[0];
             top.f[1] += 20.0f;
@@ -1193,17 +1193,17 @@ static void func_000767D0(TorchWork *w)
             }
         }
     }
-    if (w->torch.lws != 0) {
-        if (w->layout != 0) {
-            SetGeometryPointerNodePosState(buf, w->layout, 0, ((char *)IdentityQuaternion), ((char *)ZeroPoint));
-            SCRSetLWSGeometry(w->torch.lws, buf, ((char *)ZeroPoint), ((char *)IdentityQuaternion));
-        } else if (w->type != 9) {
+    if (w->torch.anim != 0) {
+        if (w->torchObj != 0) {
+            SetGeometryPointerNodePosState(buf, w->torchObj, 0, ((char *)IdentityQuaternion), ((char *)ZeroPoint));
+            SCRSetLWSGeometry(w->torch.anim, buf, ((char *)ZeroPoint), ((char *)IdentityQuaternion));
+        } else if (w->held.weapon != 9) {
             torchReset(&w->torch);
         } else {
             s128 *g = geo2;
             SetGeometryPointerNodePosState(g, th, ((int *)SkelFocusDef_PLAYER_SWORD)[2], ((char *)IdentityQuaternion),
                                            ((char *)ZeroPoint));
-            SCRSetLWSGeometry(w->torch.lws, g, ((char *)ZeroPoint), ((char *)IdentityQuaternion));
+            SCRSetLWSGeometry(w->torch.anim, g, ((char *)ZeroPoint), ((char *)IdentityQuaternion));
         }
     }
 }
@@ -1323,12 +1323,12 @@ static void T_00077088(void *obj)
     case 2:
         if (I(damage, 0x60) == -3) {
             float height = F(damage, 0x5C);
-            char *param = *(char**)&work->param;
+            PlayerParam *param = work->param;
 
-            if (F(param, 0x30) <= height)
+            if (param->deadlyFall <= height)
                 setPlayerHp(0.0f);
-            else if (F(param, 0x2C) < height)
-                addPlayerHp(-(height - F(param, 0x2C)) * 100.0f / (F(param, 0x30) - F(param, 0x2C)));
+            else if (param->hurtFall < height)
+                addPlayerHp(-(height - param->hurtFall) * 100.0f / (param->deadlyFall - param->hurtFall));
         } else if (I(damage, 0x60) == -4)
             addPlayerHp(-F(damage, 0x5C));
         break;
@@ -1338,7 +1338,7 @@ static void T_00077088(void *obj)
         GetGeometryPointerPosition(&pos, damage + 0x10);
         vu0_sub4(&a, CP(layout, 0x134), &pos);
         vu0_normalize3(&b, &a);
-        vu0_scale3(&a, &b, F(damage, 0x64) * F(*(char**)&work->param, 0x3C) + 1.0f);
+        vu0_scale3(&a, &b, F(damage, 0x64) * work->param->knockBack + 1.0f);
         if (GetDamagerClassDamageSheetType(damage) == 2)
             setPlayerHp(0.0f);
         else if (CP(damage, 0x50) != 0 && 0.0f < F(damage, 0x64)) {
@@ -1390,7 +1390,7 @@ static void T_00077088(void *obj)
                     break;
                 }
         }
-        ((void (*)(void *, char *, float))func_00076CE8)(obj, damage, F(*(char**)&work->param, 0x40));
+        ((void (*)(void *, char *, float))func_00076CE8)(obj, damage, work->param->pushBack);
         break;
     }
     }
@@ -1409,26 +1409,26 @@ static void T_00077088(void *obj)
         else
             work->hpWait += (*(GcGlobal *)gcGlobalVar).dt;
         if (0.0f < MOTION_RATE(obj, 0xB4)) {
-            if (F(*(char**)&work->param, 0x5C) < work->hpWait)
-                addPlayerHp(MOTION_RATE(obj, 0xB4) * F(*(char**)&work->param, 0x58) * (*(GcGlobal *)gcGlobalVar).dt);
+            if (work->param->hpWaitTime < work->hpWait)
+                addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpGainRate * (*(GcGlobal *)gcGlobalVar).dt);
         } else if (MOTION_RATE(obj, 0xB4) < 0.0f)
-            addPlayerHp(MOTION_RATE(obj, 0xB4) * F(*(char**)&work->param, 0x60) * (*(GcGlobal *)gcGlobalVar).dt);
+            addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpUseRate * (*(GcGlobal *)gcGlobalVar).dt);
     }
-    if (getPlayerHpRatio() <= F(*(char**)&work->param, 0xC) && nico_GetPlayerCharacterRidingHorseObject(obj) == 0) {
+    if (getPlayerHpRatio() <= work->param->breathlessHpRatio && nico_GetPlayerCharacterRidingHorseObject(obj) == 0) {
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathless[1]);
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathlessEndStop[1]);
     }
     resting = 0;
     if (work->gripDamage < 0.0f) {
-        addPlayerGrip(work->gripDamage * F(*(char**)&work->param, 0));
+        addPlayerGrip(work->gripDamage * work->param->gripUseRate);
         if (getPlayerGrip() == 0.0f)
-            work->gripWait = F(*(char**)&work->param, 8);
+            work->gripWait = work->param->gripWaitTime;
     }
     if (*(signed char *)(GetCharacterClass(obj) + 0x362) != 0) {
         float height;
 
         SCRGetCharNodePos(&pos, obj, SkelFocusDef_PLAYER_HEAD);
-        vu0_scale4(&a, &(*(FVec4 *)YUnitVector), F(*(char**)&work->param, 0x24));
+        vu0_scale4(&a, &(*(FVec4 *)YUnitVector), work->param->headAbove);
         vu0_add3(&a, &a, &pos);
         a.f[3] = 1.0f;
         height = 3.0f;
@@ -1440,14 +1440,14 @@ static void T_00077088(void *obj)
                 addPlayerGrip(MOTION_RATE(obj, 0xB8) * (*(GcGlobal *)gcGlobalVar).dt);
             }
         } else {
-            vu0_scale4(&b, &(*(FVec4 *)YUnitVector), F(*(char**)&work->param, 0x28));
+            vu0_scale4(&b, &(*(FVec4 *)YUnitVector), work->param->headBelow);
             vu0_add3(&b, &b, &pos);
             b.f[3] = 1.0f;
             if (checkUnder(&a, &b) != 0 ||
                 height <= F(GetCharacterClass(obj), 0x10CC)) {
                 resting = 1;
                 work->underwater = resting;
-                addPlayerGrip(-FABS(F(*(char**)&work->param, 0x10)) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(-FABS(work->param->underwaterGripUse) * (*(GcGlobal *)gcGlobalVar).dt);
             }
         }
     }
@@ -1458,17 +1458,17 @@ static void T_00077088(void *obj)
     }
     if (resting == 0) {
         if (MOTION_RATE(obj, 0xB0) < 0.0f) {
-            addPlayerGrip((*(GcGlobal *)gcGlobalVar).dt * MOTION_RATE(obj, 0xB0) * F(*(char**)&work->param, 0));
+            addPlayerGrip((*(GcGlobal *)gcGlobalVar).dt * MOTION_RATE(obj, 0xB0) * work->param->gripUseRate);
             if (getPlayerGrip() == 0.0f)
-                work->gripWait = F(*(char**)&work->param, 8);
+                work->gripWait = work->param->gripWaitTime;
         } else if (getPlayerGrip() <= getPlayerMaxGrip()) {
             if (work->underwater != 0) {
-                addPlayerGrip(FABS(F(*(char**)&work->param, 0x14)) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(FABS(work->param->surfaceGripGain) * (*(GcGlobal *)gcGlobalVar).dt);
                 work->gripWait = 0.0f;
                 if (getPlayerGrip() == getPlayerMaxGrip())
                     work->underwater = 0;
             } else if (0.0f < MOTION_RATE(obj, 0xB0) && 0.0f <= work->gripDamage)
-                addPlayerGrip(MOTION_RATE(obj, 0xB0) * F(*(char**)&work->param, 4) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(MOTION_RATE(obj, 0xB0) * work->param->gripGainRate * (*(GcGlobal *)gcGlobalVar).dt);
         }
     }
     work->gripDamage = 0.0f;
@@ -1554,18 +1554,18 @@ static void func_00078168(PlayerWork *w)
   setPlayerGrip(getPlayerMaxGrip());
   w->arrowInfo = 0;
   {
-    char *p = (char *)&w->arrow;
-    *((int *) (p + 0xC)) = 1;
-    *((int *) (p + 0x8)) = 1;
-    p[0x15] = 0;
-    *((int *) (p + 0x0)) = 0;
-    *((int *) (p + 0x4)) = 0;
-    p[0x14] = 0;
+    HeldWeapons *p = &w->held;
+    p->bowDone = 1;
+    p->arrowDone = 1;
+    p->bowOwned = 0;
+    *(int *)&p->arrow = 0;
+    *(int *)&p->bow = 0;
+    p->arrowOwned = 0;
   }
-  w->weapon = 1;
+  w->held.weapon = 1;
   w->nextWeapon = 1;
   w->weaponIconMax = 0;
-  *(int *)&w->weaponObj = SCRSetupWeaponPlayer(th, 1);
+  *(int *)&w->held.weaponObj = SCRSetupWeaponPlayer(th, 1);
   SetCharacterObjParentPointXZFitGpChangeJudgeFunc(th, func_0007BE98, 2);
   SetCharacterObjParentPlaneDiscontinuousJudgeFunc(th, D_0007C180);
   c = GetCharacterClass(th);
@@ -1585,8 +1585,8 @@ static void func_00078168(PlayerWork *w)
   w->gameOver = 0;
   playerEnableDeath = 1;
   dispCompleteAlertHard = dispCompleteAlertNormal = 0;
-  w->arrowState = 0;
-  w->bowState = 0;
+  w->held.arrowDone = 0;
+  w->held.bowDone = 0;
   initWeapon();
   SCRPlayerGetWeapon(1);
   *(int *)&w->param = getEditWorkInitData(*((int *) (GetScriptClass(th) + 0x40)));
@@ -1611,17 +1611,17 @@ static void func_00078168(PlayerWork *w)
   w->horseAutoControlled = 0;
   *((int *) ((char *)w + 0xD94)) = 0;
   {
-    char *v = (char *)&w->torchTime;
+    Torch *v = &w->torch;
     char *v1 = (char *)&w->aimPos;
     v1[0x20] = 0;
     v1[0x21] = 0;
     w->sendDamage = 0;
-    v[0x10] = 0;
-    *((int *) (v + 0x4)) = 0;
-    *((int *) (v + 0x0)) = 0;
-    v[0x11] = 0;
-    *((int *) (v + 0x8)) = 0;
-    *((int *) (v + 0xC)) = 0;
+    v->lit = 0;
+    *(int *)&v->time = 0;
+    *(int *)&v->limit = 0;
+    v->out = 0;
+    *(int *)&v->anim = 0;
+    v->animDone = 0;
   }
   D_0017AE8C = 0;
   initPowerWork();
@@ -1688,35 +1688,36 @@ void SCRPlayerLandingRotateBounding(void *obj)
 static void func_00078C58(void *o)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(o);
-    char *e = (char *)&w->arrow;
+    HeldWeapons *e = &w->held;
+    char *sight;
 
-    if (*(void **)(e + 0x4) != 0) {
-        if (*(unsigned char *)(e + 0x15) == 0) {
-            if (*(int *)(e + 0xC) == 0)
-                isysRequestDeleteObj(*(void **)(e + 0x4));
+    if (e->bow != 0) {
+        if (e->bowOwned == 0) {
+            if (e->bowDone == 0)
+                isysRequestDeleteObj(e->bow);
         } else {
-            isysRequestDeleteObj(*(void **)(e + 0x4));
+            isysRequestDeleteObj(e->bow);
         }
-        *(void **)(e + 0x4) = 0;
-        *(int *)(e + 0xC) = 1;
-        *(unsigned char *)(e + 0x15) = 0;
+        e->bow = 0;
+        e->bowDone = 1;
+        e->bowOwned = 0;
     }
-    if (*(void **)(e + 0x0) != 0) {
-        if (*(unsigned char *)(e + 0x14) == 0) {
-            if (*(int *)(e + 0x8) == 0)
-                isysRequestDeleteObj(*(void **)(e + 0x0));
+    if (e->arrow != 0) {
+        if (e->arrowOwned == 0) {
+            if (e->arrowDone == 0)
+                isysRequestDeleteObj(e->arrow);
         } else {
-            isysRequestDeleteObj(*(void **)(e + 0x0));
+            isysRequestDeleteObj(e->arrow);
         }
-        *(void **)(e + 0x0) = 0;
-        *(int *)(e + 0x8) = 1;
-        *(unsigned char *)(e + 0x14) = 0;
+        e->arrow = 0;
+        e->arrowDone = 1;
+        e->arrowOwned = 0;
     }
-    if (*(int *)(GetCharacterClass(o) + 0x111C) != ScrParam_player_weapon_none && *(int *)(e + 0x18) == 0)
-        *(int *)(e + 0x18) = SCRSetupWeaponPlayer(o, *(int *)(e + 0x10));
-    e = w->sightOn;
-    if (is_doing_nico_sight_on(e) == 1)
-        end_nico_sight_on(e);
+    if (*(int *)(GetCharacterClass(o) + 0x111C) != ScrParam_player_weapon_none && *(int *)&e->weaponObj == 0)
+        *(int *)&e->weaponObj = SCRSetupWeaponPlayer(o, e->weapon);
+    sight = w->sightOn;
+    if (is_doing_nico_sight_on(sight) == 1)
+        end_nico_sight_on(sight);
 }
 
 /* Motion shift callback: applies the eaten item's maximum health and grip bonuses. */
@@ -1831,10 +1832,10 @@ static void func_00079060(Vec4 *out, PlayerWork *w, void *th)
 /* Fills the sight-on parameters from the player's expression settings. */
 static void func_00079220(void *ctx, PlayerWork *c)
 {
-    float *P = c->param;
+    PlayerParam *P = c->param;
     float f12 = 0.0f;
-    float h = P[0x80 / 4] * 0.5f;
-    float v = P[0xB4 / 4] * 0.5f;
+    float h = P->sightYawRange * 0.5f;
+    float v = P->sightPitchRange * 0.5f;
     int a = 0;
     int b = 0;
     int d = 0;
@@ -1876,39 +1877,39 @@ static void func_00079220(void *ctx, PlayerWork *c)
         f9,
         f10,
         f11,
-        c->param[0x78 / 4],
-        c->param[0x7C / 4],
+        c->param->sightBossSpring[0],
+        c->param->sightBossSpring[1],
         f12,
         h,
         -h,
-        c->param[0x84 / 4],
-        c->param[0x88 / 4],
-        c->param[0x8C / 4],
-        c->param[0x90 / 4],
-        c->param[0x94 / 4],
-        c->param[0x98 / 4],
-        c->param[0x9C / 4],
-        c->param[0xA0 / 4],
-        c->param[0xA4 / 4],
-        c->param[0xA8 / 4],
-        c->param[0xAC / 4],
-        c->param[0xB0 / 4],
+        c->param->sightOffsetYaw[0],
+        c->param->sightOffsetYaw[1],
+        c->param->sightOffsetYaw[2],
+        c->param->sightOffsetYaw[3],
+        c->param->sightOffsetYaw[4],
+        c->param->sightOffsetYaw[5],
+        c->param->sightBaseYaw[0],
+        c->param->sightBaseYaw[1],
+        c->param->sightBaseYaw[2],
+        c->param->sightBaseYaw[3],
+        c->param->sightBaseYaw[4],
+        c->param->sightBaseYaw[5],
         v,
         -v,
-        c->param[0xB8 / 4],
-        c->param[0xBC / 4],
-        c->param[0xC0 / 4],
-        c->param[0xC4 / 4],
-        c->param[0xC8 / 4],
-        c->param[0xCC / 4],
+        c->param->sightOffsetPitch[0],
+        c->param->sightOffsetPitch[1],
+        c->param->sightOffsetPitch[2],
+        c->param->sightOffsetPitch[3],
+        c->param->sightOffsetPitch[4],
+        c->param->sightOffsetPitch[5],
         1,
         1,
-        c->param[0xD0 / 4],
-        c->param[0xD4 / 4],
-        c->param[0xD8 / 4],
-        c->param[0xDC / 4],
-        c->param[0xE0 / 4],
-        c->param[0xE4 / 4]);
+        c->param->sightBasePitch[0],
+        c->param->sightBasePitch[1],
+        c->param->sightBasePitch[2],
+        c->param->sightBasePitch[3],
+        c->param->sightBasePitch[4],
+        c->param->sightBasePitch[5]);
     lr = GAMEUTIL_get_sight_on_reverse_cntrlLR_bool();
     ud = GAMEUTIL_get_sight_on_reverse_cntrlUD_bool();
     set_option_parameter_nico_sight_on(c->sightOn, lr, ud, GAMEUTIL_get_sight_on_angle_vel_ratio_float());
@@ -1918,48 +1919,48 @@ static void func_00079220(void *ctx, PlayerWork *c)
 static void func_000794E0(void *obj)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    HarpoonLws *h = (HarpoonLws *)&w->arrow;
+    HeldWeapons *h = &w->held;
 
-    if (h->c != 0) {
-        isysRequestDeleteObj(h->c);
-        h->c = 0;
+    if (h->weaponObj != 0) {
+        isysRequestDeleteObj(h->weaponObj);
+        h->weaponObj = 0;
     }
-    if (h->b != 0) {
-        if (h->b_own == 0) {
-            if (h->b_kept == 0)
-                isysRequestDeleteObj(h->b);
+    if (h->bow != 0) {
+        if (h->bowOwned == 0) {
+            if (h->bowDone == 0)
+                isysRequestDeleteObj(h->bow);
         } else {
-            isysRequestDeleteObj(h->b);
+            isysRequestDeleteObj(h->bow);
         }
-        h->b = 0;
-        h->b_kept = 1;
-        h->b_own = 0;
+        h->bow = 0;
+        h->bowDone = 1;
+        h->bowOwned = 0;
     }
-    if (h->a != 0) {
-        if (h->a_own == 0) {
-            if (h->a_kept == 0)
-                isysRequestDeleteObj(h->a);
+    if (h->arrow != 0) {
+        if (h->arrowOwned == 0) {
+            if (h->arrowDone == 0)
+                isysRequestDeleteObj(h->arrow);
         } else {
-            isysRequestDeleteObj(h->a);
+            isysRequestDeleteObj(h->arrow);
         }
-        h->a = 0;
-        h->a_kept = 1;
-        h->a_own = 0;
+        h->arrow = 0;
+        h->arrowDone = 1;
+        h->arrowOwned = 0;
     }
-    if (w->weapon == 4)
-        w->arrow =
+    if (w->held.weapon == 4)
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_START, obj, SkelFocusDef_PLAYER_HAND_A_R);
-    else if (w->weapon == 6)
-        w->arrow =
+    else if (w->held.weapon == 6)
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_SOUND_START, obj,
                                              SkelFocusDef_PLAYER_HAND_A_R);
     else
-        w->arrow =
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_EXP_START, obj, SkelFocusDef_PLAYER_HAND_A_R);
-    w->bow =
+    w->held.bow =
         _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_BOW_START, obj, SkelFocusDef_PLAYER_HAND_A_L);
-    _SCRStartLWS(w->arrow, -1, 3, &w->arrowState);
-    _SCRStartLWS(w->bow, -1, 3, &w->bowState);
+    _SCRStartLWS(w->held.arrow, -1, 3, &w->held.arrowDone);
+    _SCRStartLWS(w->held.bow, -1, 3, &w->held.bowDone);
     func_00076698(w);
 }
 
@@ -1967,49 +1968,49 @@ static void func_000794E0(void *obj)
 static void T_00079668(void *obj)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    HarpoonLws *h = (HarpoonLws *)&w->arrow;
+    HeldWeapons *h = &w->held;
 
-    if (h->c != 0) {
-        isysRequestDeleteObj(h->c);
-        h->c = 0;
+    if (h->weaponObj != 0) {
+        isysRequestDeleteObj(h->weaponObj);
+        h->weaponObj = 0;
     }
-    if (h->b != 0) {
-        if (h->b_own == 0) {
-            if (h->b_kept == 0)
-                isysRequestDeleteObj(h->b);
+    if (h->bow != 0) {
+        if (h->bowOwned == 0) {
+            if (h->bowDone == 0)
+                isysRequestDeleteObj(h->bow);
         } else {
-            isysRequestDeleteObj(h->b);
+            isysRequestDeleteObj(h->bow);
         }
-        h->b = 0;
-        h->b_kept = 1;
-        h->b_own = 0;
+        h->bow = 0;
+        h->bowDone = 1;
+        h->bowOwned = 0;
     }
-    if (h->a != 0) {
-        if (h->a_own == 0) {
-            if (h->a_kept == 0)
-                isysRequestDeleteObj(h->a);
+    if (h->arrow != 0) {
+        if (h->arrowOwned == 0) {
+            if (h->arrowDone == 0)
+                isysRequestDeleteObj(h->arrow);
         } else {
-            isysRequestDeleteObj(h->a);
+            isysRequestDeleteObj(h->arrow);
         }
-        h->a = 0;
-        h->a_kept = 1;
-        h->a_own = 0;
+        h->arrow = 0;
+        h->arrowDone = 1;
+        h->arrowOwned = 0;
     }
-    if (w->weapon == 4)
-        w->arrow =
+    if (w->held.weapon == 4)
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_LOOP, obj, SkelFocusDef_PLAYER_HAND_A_R);
-    else if (w->weapon == 6)
-        w->arrow =
+    else if (w->held.weapon == 6)
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_SOUND_LOOP, obj, SkelFocusDef_PLAYER_HAND_A_R);
     else
-        w->arrow =
+        w->held.arrow =
             _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_EXP_LOOP, obj, SkelFocusDef_PLAYER_HAND_A_R);
-    w->bow =
+    w->held.bow =
         _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_BOW_LOOP, obj, SkelFocusDef_PLAYER_HAND_A_L);
-    _SCRStartLWS(w->arrow, -1, 5, &w->arrowState);
-    _SCRStartLWS(w->bow, -1, 5, &w->bowState);
-    w->arrowOwned = 1;
-    w->bowOwned = 1;
+    _SCRStartLWS(w->held.arrow, -1, 5, &w->held.arrowDone);
+    _SCRStartLWS(w->held.bow, -1, 5, &w->held.bowDone);
+    w->held.arrowOwned = 1;
+    w->held.bowOwned = 1;
     func_00076698(w);
 }
 
@@ -2017,7 +2018,7 @@ static void T_00079668(void *obj)
 static void T_00079800(void *obj)
 {
   PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-  HarpoonLws *h;
+  HeldWeapons *h;
   float v[4];
   float *pos;
   void *new_var;
@@ -2025,87 +2026,87 @@ static void T_00079800(void *obj)
   { register float *p __asm__("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
     __asm__("" : "+r"(p));
     vecSubNormalize(v, p, tgt); }
-  h = (HarpoonLws *)&w->arrow;
-  pos = h->b;
+  h = &w->held;
+  pos = h->bow;
   if (pos != 0)
   {
-    if (h->b_own == 0)
+    if (h->bowOwned == 0)
     {
-      if (h->b_kept == 0)
+      if (h->bowDone == 0)
       {
-        isysRequestDeleteObj(h->b);
+        isysRequestDeleteObj(h->bow);
       }
     }
     else
     {
-      isysRequestDeleteObj(h->b);
+      isysRequestDeleteObj(h->bow);
     }
-    h->b = 0;
-    h->b_kept = 1;
-    h->b_own = 0;
+    h->bow = 0;
+    h->bowDone = 1;
+    h->bowOwned = 0;
   }
-  new_var = h->a;
-  if (h->a != 0)
+  new_var = h->arrow;
+  if (h->arrow != 0)
   {
-    if (h->a_own == 0)
+    if (h->arrowOwned == 0)
     {
-      if (h->a_kept == 0)
+      if (h->arrowDone == 0)
       {
-        isysRequestDeleteObj(h->a);
+        isysRequestDeleteObj(h->arrow);
       }
     }
     else
     {
       isysRequestDeleteObj(new_var);
     }
-    h->a = 0;
-    h->a_kept = 1;
-    h->a_own = 0;
+    h->arrow = 0;
+    h->arrowDone = 1;
+    h->arrowOwned = 0;
   }
-  w->bow =
+  w->held.bow =
       _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_BOW_END, obj, SkelFocusDef_PLAYER_HAND_A_L);
-  _SCRStartLWS(w->bow, -1, 4, &w->bowState);
-  w->bowOwned = 1;
+  _SCRStartLWS(w->held.bow, -1, 4, &w->held.bowDone);
+  w->held.bowOwned = 1;
   func_00076698(w);
-  SCRSetupArrow1ByPlayer2(obj, w->weapon, v, tgt);
+  SCRSetupArrow1ByPlayer2(obj, w->held.weapon, v, tgt);
 }
 
 /* Motion shift callback: as T_00079668, for the harpoon loop. */
 static void T_00079AA8(void *obj)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    HarpoonLws *h = (HarpoonLws *)&w->arrow;
+    HeldWeapons *h = &w->held;
 
-    if (h->c != 0) {
-        isysRequestDeleteObj(h->c);
-        h->c = 0;
+    if (h->weaponObj != 0) {
+        isysRequestDeleteObj(h->weaponObj);
+        h->weaponObj = 0;
     }
-    if (h->b != 0) {
-        if (h->b_own == 0) {
-            if (h->b_kept == 0)
-                isysRequestDeleteObj(h->b);
+    if (h->bow != 0) {
+        if (h->bowOwned == 0) {
+            if (h->bowDone == 0)
+                isysRequestDeleteObj(h->bow);
         } else {
-            isysRequestDeleteObj(h->b);
+            isysRequestDeleteObj(h->bow);
         }
-        h->b = 0;
-        h->b_kept = 1;
-        h->b_own = 0;
+        h->bow = 0;
+        h->bowDone = 1;
+        h->bowOwned = 0;
     }
-    if (h->a != 0) {
-        if (h->a_own == 0) {
-            if (h->a_kept == 0)
-                isysRequestDeleteObj(h->a);
+    if (h->arrow != 0) {
+        if (h->arrowOwned == 0) {
+            if (h->arrowDone == 0)
+                isysRequestDeleteObj(h->arrow);
         } else {
-            isysRequestDeleteObj(h->a);
+            isysRequestDeleteObj(h->arrow);
         }
-        h->a = 0;
-        h->a_kept = 1;
-        h->a_own = 0;
+        h->arrow = 0;
+        h->arrowDone = 1;
+        h->arrowOwned = 0;
     }
-    w->arrow =
+    w->held.arrow =
         _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_HARPOON_LOOP, obj, SkelFocusDef_PLAYER_HAND_A_R);
-    _SCRStartLWS(w->arrow, -1, 5, &w->arrowState);
-    w->arrowOwned = 1;
+    _SCRStartLWS(w->held.arrow, -1, 5, &w->held.arrowDone);
+    w->held.arrowOwned = 1;
     func_00076698(w);
 }
 
@@ -2152,9 +2153,9 @@ static void T_00079D68(void *o)
     CopyGeometryPointer(g, w->deathBlow);
     w->keepHitAttr = 1;
     w->hitAttr = nico_GetGeometryPointerAttr(g);
-    if (w->weapon == 9) {
+    if (w->held.weapon == 9) {
         ExecEff(ScriptRequestEffectDef_COM_TORCHHIT, 0, o, 0, g);
-    } else if (w->weapon == 3) {
+    } else if (w->held.weapon == 3) {
         if (DldSysUndefSymbol != SH_ScriptRequestEffectDefPOSEIDON_HIT) {
             ExecEff(ScriptRequestEffectDef_POSE_ICOSWORDHIT, 0, o, 0, g);
         } else {
@@ -2177,9 +2178,9 @@ static void T_00079ED8(void *o)
 
     w->keepHitAttr = 1;
     w->hitAttr = nico_GetGeometryPointerAttr(g);
-    if (w->weapon == 9) {
+    if (w->held.weapon == 9) {
         ExecEff(ScriptRequestEffectDef_COM_TORCHHIT, 0, o, 0, g);
-    } else if (w->weapon == 3) {
+    } else if (w->held.weapon == 3) {
         if (DldSysUndefSymbol != SH_ScriptRequestEffectDefPOSEIDON_HIT) {
             ExecEff(ScriptRequestEffectDef_POSE_ICOSWORDHIT, 0, o, 0, g);
         } else {
@@ -2202,9 +2203,9 @@ static void T_0007A038(void *o)
 
     w->keepHitAttr = 1;
     w->hitAttr = nico_GetGeometryPointerAttr(g);
-    if (w->weapon == 9) {
+    if (w->held.weapon == 9) {
         ExecEff(ScriptRequestEffectDef_COM_TORCHHIT, 0, o, 0, g);
-    } else if (w->weapon == 3) {
+    } else if (w->held.weapon == 3) {
         if (DldSysUndefSymbol != SH_ScriptRequestEffectDefPOSEIDON_HIT) {
             ExecEff(ScriptRequestEffectDef_POSE_ICOSWORDHIT_M, 0, o, 0, g);
         } else {
@@ -2227,9 +2228,9 @@ static void T_0007A198(void *o)
 
     w->keepHitAttr = 1;
     w->hitAttr = nico_GetGeometryPointerAttr(g);
-    if (w->weapon == 9) {
+    if (w->held.weapon == 9) {
         ExecEff(ScriptRequestEffectDef_COM_TORCHHIT, 0, o, 0, g);
-    } else if (w->weapon == 3) {
+    } else if (w->held.weapon == 3) {
         if (DldSysUndefSymbol != SH_ScriptRequestEffectDefPOSEIDON_HIT) {
             ExecEff(ScriptRequestEffectDef_POSE_ICOSWORDHIT_L, 0, o, 0, g);
         } else {
@@ -2249,7 +2250,7 @@ static void T_0007A2F8(void *o)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(o);
 
-    if (w->weapon == 3) {
+    if (w->held.weapon == 3) {
         if (DldSysUndefSymbol != SH_ScriptRequestEffectDefPOSEIDON_HIT) {
             ExecEff(ScriptRequestEffectDef_POSE_ICOSWORDHIT_DIVE, 0, o, 0, w->hit);
         } else {
@@ -2368,40 +2369,40 @@ static void func_0007A670(int obj)
 static void func_0007A8F0(void *obj, int old)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
-    WeaponSlots *s = (WeaponSlots *)&w->arrow;
+    HeldWeapons *s = &w->held;
     void *weapon;
 
-    if (s->obj1 != 0) {
-        if (s->own1 == 0) {
-            if (s->kept1 == 0)
-                isysRequestDeleteObj(s->obj1);
+    if (s->bow != 0) {
+        if (s->bowOwned == 0) {
+            if (s->bowDone == 0)
+                isysRequestDeleteObj(s->bow);
         } else {
-            isysRequestDeleteObj(s->obj1);
+            isysRequestDeleteObj(s->bow);
         }
-        s->obj1 = 0;
-        s->kept1 = 1;
-        s->own1 = 0;
+        s->bow = 0;
+        s->bowDone = 1;
+        s->bowOwned = 0;
     }
-    if (s->obj0 != 0) {
-        if (s->own0 == 0) {
-            if (s->kept0 == 0)
-                isysRequestDeleteObj(s->obj0);
+    if (s->arrow != 0) {
+        if (s->arrowOwned == 0) {
+            if (s->arrowDone == 0)
+                isysRequestDeleteObj(s->arrow);
         } else {
-            isysRequestDeleteObj(s->obj0);
+            isysRequestDeleteObj(s->arrow);
         }
-        s->obj0 = 0;
-        s->kept0 = 1;
-        s->own0 = 0;
+        s->arrow = 0;
+        s->arrowDone = 1;
+        s->arrowOwned = 0;
     }
-    weapon = s->weapon;
+    weapon = s->weaponObj;
     if (weapon != 0) {
         isysRequestDeleteObj(weapon);
-        s->weapon = 0;
+        s->weaponObj = 0;
         weapon = 0;
     }
     __asm__("" : "+r"(weapon));
     if (weapon == 0)
-        s->weapon = SCRSetupWeaponPlayer(obj, s->type);
+        s->weaponObj = SCRSetupWeaponPlayer(obj, s->weapon);
     if (old == 9) {
         SCRPlayerLostWeapon(9);
         _omakeGetFlagCls(16);
@@ -2409,25 +2410,25 @@ static void func_0007A8F0(void *obj, int old)
         if (w->torchObj == 0)
             func_0007A670(obj);
     }
-    checkChangeWeaponTypeSwordToOther(old, w->weapon);
+    checkChangeWeaponTypeSwordToOther(old, w->held.weapon);
 }
 
 /* Motion shift callback: drops the torch and takes up the empty hand. */
 static void T_0007AA48(void *obj)
 {
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
-    char *w;
+    HeldWeapons *w;
     char *wl;
 
-    if (ai->weapon != 9)
+    if (ai->held.weapon != 9)
         return;
     func_0007A670(obj);
-    if (ai->weaponObj == 0)
+    if (ai->held.weaponObj == 0)
         return;
-    w = (char *)&ai->arrow;
-    if (*(void **)(w + 0x18) != 0) {
-        isysRequestDeleteObj(*(void **)(w + 0x18));
-        *(void **)(w + 0x18) = 0;
+    w = &ai->held;
+    if (w->weaponObj != 0) {
+        isysRequestDeleteObj(w->weaponObj);
+        w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
     *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolveChar((unsigned int *)(wl + 0x14));
