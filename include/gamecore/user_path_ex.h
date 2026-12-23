@@ -29,7 +29,7 @@ typedef struct {
 } SubPoint;
 
 typedef struct UserPathWork {
-    char pad0000[0x3C60];
+    char pad000[0x3C60];
     int path[6];
     int field3C78;
     int field3C7C;
@@ -37,7 +37,8 @@ typedef struct UserPathWork {
     int field3C84;
     int link[3];
     int field3C94;
-    char pad3C98[8];
+    int x3C98;
+    int x3C9C;
     int field3CA0;
     int field3CA4;
     int field3CA8;
@@ -52,20 +53,20 @@ typedef struct {
     int f3CAC;
 } PathEx;
 
-void updateUserPathWorkEx(int owner, char *w, int target);
+void updateUserPathWorkEx(int owner, UserPathWork *w, int target);
 void createUserPathWorkEx(int owner, UserPathWork *work, float arg3, float arg4, int arg2);
 void deleteUserPathWorkEx(char *path);
 void setUserPathExMode(void *arg0, int arg1);
-void setUserPathGroupID(char *p, int a1, int a2);
+void setUserPathGroupID(UserPathWork *p, int a1, int a2);
 int getUserPathExMode(void *arg0);
 int getPathExFinish(PathEx *p, int kind);
-int getPPointPasasgeNum(char *p);
+int getPPointPasasgeNum(UserPathWork *p);
 void setGPSelectMode(void *arg0, int arg1);
 void setForceInitPathEx(void *arg0, int arg1);
 void setGpReferencePathEx(void *arg0, int arg1);
-int changedGPIndex(void *a, char *w, void *c);
-int changedAPIndex(void *actor, char *work);
-int changedDPGroupID(int a, char *p, int g, int h);
+int changedGPIndex(void *a, UserPathWork *w, void *c);
+int changedAPIndex(void *actor, UserPathWork *work);
+int changedDPGroupID(int a, UserPathWork *p, int g, int h);
 void setGpCalcDist(void *arg0, float fparg0);
 int getConnectPPointIdx(char *context, int point, int area);
 

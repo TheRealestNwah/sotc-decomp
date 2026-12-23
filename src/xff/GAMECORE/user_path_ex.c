@@ -36,18 +36,18 @@ extern void createAttackWork(int);
 extern void deleteUserPathWork(char *);
 
 static int func_000FB928(char *w, char *lay, int area, int cur, int stage);
-static int func_000FBDF8(char *, char *, int, int, char *);
-static int func_000FBF38(char *, char *, int, int);
-static int func_000FC070(char *w);
-static void func_000FC0C0(char *p);
+static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *lay2);
+static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx);
+static int func_000FC070(UserPathWork *w);
+static void func_000FC0C0(UserPathWork *p);
 static void func_000FC0D0(char *w, char *layout);
-static void func_000FC1A0(char *w, char *lay);
+static void func_000FC1A0(UserPathWork *w, char *lay);
 static void func_000FC310(char *w, char *a, char *b);
 static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2);
 
 #define W(type, o) (*(type *)(w + (o)))
 
-void updateUserPathWorkEx(int owner, char *w, int target)
+void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
 {
     int done = 0;
     char *lay = GetLayoutClass(owner);
@@ -60,16 +60,16 @@ void updateUserPathWorkEx(int owner, char *w, int target)
     float *sp;
     int n;
 
-    W(int, 0x3CA4) = 0;
-    W(int, 0x3CA8) = 0;
-    W(int, 0x3CAC) = 0;
-    if (W(long, 0x3C68) != W(long, 0x3C70) || W(int, 0x3C7C) != 0) {
-        W(int, 0x3C88) = getRootPointIdxForGroupID(w, W(int, 0x3C68), W(int, 0x3C6C), &W(int, 0x3C8C));
+    w->field3CA4 = 0;
+    w->field3CA8 = 0;
+    w->field3CAC = 0;
+    if ((*(long *)((char *)w + 0x3C68)) != (*(long *)((char *)w + 0x3C70)) || w->field3C7C != 0) {
+        w->link[0] = getRootPointIdxForGroupID(w, w->path[2], w->path[3], &w->link[1]);
         changed = 1;
     }
-    if (W(int, 0x3C60) != W(int, 0x3C64) || changed) {
+    if (w->path[0] != w->path[1] || changed) {
         resetAttackWork(owner);
-        switch (W(int, 0x3C60)) {
+        switch (w->path[0]) {
         case -1:
             func_000FC0C0(w);
             setUserPathMode(w, -1);
@@ -91,15 +91,15 @@ void updateUserPathWorkEx(int owner, char *w, int target)
         case 5:
         case 8:
             func_000FC310(w, lay, tlay);
-            goal = getGoalPointDataByAreaIdx(w, W(int, 0x3C90), W(int, 0x3C8C));
-            sp = getSubPointDataByAreaIdx(w, W(int, 0x3C98), W(int, 0x3C8C));
+            goal = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
+            sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
             if (goal == 0)
                 break;
-            if (sp == 0 && W(int, 0x3C60) == 8) {
+            if (sp == 0 && w->path[0] == 8) {
                 func_000FC1A0(w, lay);
-                sp = getSubPointDataByAreaIdx(w, W(int, 0x3C98), W(int, 0x3C8C));
+                sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
             }
-            if (sp != 0 && W(int, 0x3C90) == *(short *)((char *)sp + 0x18)) {
+            if (sp != 0 && w->link[2] == *(short *)((char *)sp + 0x18)) {
                 vu0_sub4(b.f, goal, sp);
                 b.f[1] = 0.0f;
                 vu0_unit3(b.f);
@@ -107,7 +107,7 @@ void updateUserPathWorkEx(int owner, char *w, int target)
                     c.q = a.q;
                 else
                     c.q = *(u_long128 *)goal;
-                if (W(int, 0x3C60) == 5)
+                if (w->path[0] == 5)
                     setAttainmentPos(w, c.f);
                 else
                     setAttainmentPosAndDir(w, c.f, b.f);
@@ -118,13 +118,13 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             break;
         case 6:
             func_000FC310(w, lay, tlay);
-            sp = getGoalPointDataByAreaIdx(w, W(int, 0x3C90), W(int, 0x3C8C));
+            sp = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
             if (sp == 0)
                 break;
             vu0_sub4(b.f, *(float **)(GetLayoutClass(owner) + 0x134), sp);
             b.f[1] = 0.0f;
             vu0_unit3(b.f);
-            vu0_scale3(a.f, b.f, W(float, 0x3C84));
+            vu0_scale3(a.f, b.f, *(float *)&w->field3C84);
             vu0_add4(a.f, a.f, sp);
             a.f[3] = 1.0f;
             vu0_scale3(b.f, b.f, -1.0f);
@@ -137,9 +137,9 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             func_000FC0D0(w, tlay);
             break;
         case 9:
-            W(int, 0x3CB0) = 0;
+            w->field3CB0 = 0;
             func_000FC310(w, lay, tlay);
-            W(int, 0x3C9C) = func_000FB928(w, lay, W(int, 0x3C90), -1, W(int, 0x3C8C));
+            w->x3C9C = func_000FB928(w, lay, w->link[2], -1, w->link[1]);
             func_000FC070(w);
             break;
         case 10:
@@ -151,7 +151,7 @@ void updateUserPathWorkEx(int owner, char *w, int target)
         done = 1;
     }
     if (!done) {
-        switch (W(int, 0x3C60)) {
+        switch (w->path[0]) {
         case -1:
         case 0:
         case 1:
@@ -161,12 +161,12 @@ void updateUserPathWorkEx(int owner, char *w, int target)
         case 3:
         case 4:
             updateAttackWork2(owner, target);
-            if (W(int, 0x3C98) == -1)
+            if (w->x3C98 == -1)
                 break;
-            sp = getSubPointDataByAreaIdx(w, W(int, 0x3C98), W(int, 0x3C8C));
-            goal = getGoalPointDataByAreaIdx(w, W(int, 0x3C90), W(int, 0x3C8C));
+            sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
+            goal = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
             if (getWayFinish(w)) {
-                W(int, 0x3CA8) = 1;
+                w->field3CA8 = 1;
                 break;
             }
             n = getPassageNum(w);
@@ -176,50 +176,50 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             vu0_sub4(b.f, goal, sp);
             vu0_unit3(a.f);
             vu0_unit3(b.f);
-            if (W(int, 0x3C60) == 2) {
+            if (w->path[0] == 2) {
                 if (iosGetCosf(sp[5] * 0.017453292519943295f) < vu0_dot3(a.f, b.f)) {
-                    W(int, 0x3CA0) = n;
+                    w->field3CA0 = n;
                     setAttainmentPosAndDirPos(w, sp, goal);
                 } else {
-                    W(int, 0x3CA0) = 0;
+                    w->field3CA0 = 0;
                     setAttainmentPos(w, sp);
                 }
-            } else if (W(int, 0x3C60) == 3) {
+            } else if (w->path[0] == 3) {
                 setAttainmentPosAndDirPos(w, sp, goal);
             } else {
                 setAttainmentPosAndDirPos(w, sp, goal);
                 if (iosGetCosf(sp[5] * 0.017453292519943295f) < vu0_dot3(a.f, b.f))
-                    W(int, 0x3CA0) = n;
+                    w->field3CA0 = n;
                 else
-                    W(int, 0x3CA0) = 0;
+                    w->field3CA0 = 0;
             }
             break;
         case 5:
         case 6:
         case 8:
             updateAttackWork2(owner, target);
-            if (W(int, 0x3C90) == -1)
+            if (w->link[2] == -1)
                 break;
             if (getWayFinish(w))
-                W(int, 0x3CA4) = 1;
+                w->field3CA4 = 1;
             break;
         case 7:
             updateAttackWork2(owner, target);
-            if (W(int, 0x3C90) == -1)
+            if (w->link[2] == -1)
                 break;
             if (getWayFinish(w))
-                W(int, 0x3CA4) = 1;
+                w->field3CA4 = 1;
             func_000FC0D0(w, tlay);
             break;
         case 9:
             updateAttackWork2(owner, target);
-            if (W(int, 0x3C9C) == -1)
+            if (w->x3C9C == -1)
                 break;
             if (getWayFinish(w)) {
-                W(int, 0x3C9C) = func_000FB928(w, lay, W(int, 0x3C90), W(int, 0x3C9C), W(int, 0x3C8C));
+                w->x3C9C = func_000FB928(w, lay, w->link[2], w->x3C9C, w->link[1]);
                 func_000FC070(w);
-                W(int, 0x3CAC) = 1;
-                W(int, 0x3CB0)++;
+                w->field3CAC = 1;
+                w->field3CB0++;
             }
             break;
         case 10:
@@ -227,10 +227,10 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             break;
         }
     }
-    W(int, 0x3C64) = W(int, 0x3C60);
-    W(int, 0x3C70) = W(int, 0x3C68);
-    W(int, 0x3C74) = W(int, 0x3C6C);
-    W(int, 0x3C7C) = 0;
+    w->path[1] = w->path[0];
+    w->path[4] = w->path[2];
+    w->path[5] = w->path[3];
+    w->field3C7C = 0;
     updateUserPathWork(owner, w);
 }
 
@@ -296,10 +296,10 @@ void setUserPathExMode(void *arg0, int arg1)
     (*(int *)((char *)(arg0) + 0x3C60)) = arg1;
 }
 
-void setUserPathGroupID(char *p, int a1, int a2)
+void setUserPathGroupID(UserPathWork *p, int a1, int a2)
 {
-    *(int *)(p + 0x3C68) = a1;
-    *(int *)(p + 0x3C6C) = a2;
+    p->path[2] = a1;
+    p->path[3] = a2;
 }
 
 int getUserPathExMode(void *arg0)
@@ -325,12 +325,12 @@ int getPathExFinish(PathEx *p, int kind)
     return 0;
 }
 
-int getPPointPasasgeNum(char *p)
+int getPPointPasasgeNum(UserPathWork *p)
 {
-    if (*(int *)(p + 0x3C60) != 9) {
+    if (p->path[0] != 9) {
         return 0;
     }
-    return *(int *)(p + 0x3CB0);
+    return p->field3CB0;
 }
 
 void setGPSelectMode(void *arg0, int arg1)
@@ -348,25 +348,25 @@ void setGpReferencePathEx(void *arg0, int arg1)
     (*(int *)((char *)(arg0) + 0x3C80)) = arg1;
 }
 
-int changedGPIndex(void *a, char *w, void *c)
+int changedGPIndex(void *a, UserPathWork *w, void *c)
 {
     char *l1 = GetLayoutClass(a);
     char *l2 = GetLayoutClass(c);
-    int r = func_000FBDF8(w, l1, *(int *)(w + 0x3C88), *(int *)(w + 0x3C8C), l2);
-    return func_000FC4B8(w, l1, l2, *(int *)(w + 0x3C90), r);
+    int r = func_000FBDF8(w, l1, w->link[0], w->link[1], l2);
+    return func_000FC4B8(w, l1, l2, w->link[2], r);
 }
 
-int changedAPIndex(void *actor, char *work)
+int changedAPIndex(void *actor, UserPathWork *work)
 {
-    return *(int *)(work + 0x3C98) != func_000FBF38(work, GetLayoutClass(actor), *(int *)(work + 0x3C90), *(int *)(work + 0x3C8C));
+    return work->x3C98 != func_000FBF38(work, GetLayoutClass(actor), work->link[2], work->link[1]);
 }
 
-int changedDPGroupID(int a, char *p, int g, int h)
+int changedDPGroupID(int a, UserPathWork *p, int g, int h)
 {
     int r = 0;
 
-    if (g == *(int *)(p + 0x3C68)) {
-        if (h != *(int *)(p + 0x3C6C)) {
+    if (g == p->path[2]) {
+        if (h != p->path[3]) {
             r = 1;
         }
     } else {
@@ -405,7 +405,7 @@ int getConnectPPointIdx(char *context, int point, int area)
 
 static const int RO_00181390 = 0x7FFFFFFF;
 
-static int func_000FBDF8(char *w, char *lay, int area, int idx, char *lay2)
+static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *lay2)
 {
     RootPoint *root = getRootPointDataByAreaIdx(w, area, idx);
     short *child = getChildGoalPointIdxArrayByAreaIdx(w, area, idx);
@@ -416,7 +416,7 @@ static int func_000FBDF8(char *w, char *lay, int area, int idx, char *lay2)
 
     if (root == 0 || child == 0)
         return -1;
-    if (*(int *)(w + 0x3C78) == 0)
+    if (w->field3C78 == 0)
         pos.q = **(s128 **)(lay + 0x134);
     else
         pos.q = **(s128 **)(lay2 + 0x134);
@@ -433,7 +433,7 @@ static int func_000FBDF8(char *w, char *lay, int area, int idx, char *lay2)
 
 static const int RO_00181394 = 0x7FFFFFFF;
 
-static int func_000FBF38(char *w, char *lay, int area, int idx)
+static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx)
 {
     GoalPoint *goal = getGoalPointDataByAreaIdx(w, area, idx);
     short *child = getChildSubPointIdxArrayByAreaIdx(w, area, idx);
@@ -455,9 +455,9 @@ static int func_000FBF38(char *w, char *lay, int area, int idx)
     return sel;
 }
 
-static int func_000FC070(char *w)
+static int func_000FC070(UserPathWork *w)
 {
-    void *sp = getSubPointDataByAreaIdx(w, *(int *)(w + 0x3C9C), *(int *)(w + 0x3C8C));
+    void *sp = getSubPointDataByAreaIdx(w, w->x3C9C, w->link[1]);
 
     if (sp != 0) {
         setAttainmentPos(w, sp);
@@ -465,10 +465,10 @@ static int func_000FC070(char *w)
     }
 }
 
-static void func_000FC0C0(char *p)
+static void func_000FC0C0(UserPathWork *p)
 {
-    *(int *)(p + 0x3C98) = -1;
-    *(int *)(p + 0x3C9C) = -1;
+    p->x3C98 = -1;
+    p->x3C9C = -1;
 }
 
 static void func_000FC0D0(char *w, char *layout)
@@ -494,10 +494,10 @@ static const int RO_00181398 = 0x7FFFFFFF;
 
 static const int RO_0018139C = 0x7FFFFFFF;
 
-static inline int findNearestSubPoint(char *w, char *lay)
+static inline int findNearestSubPoint(UserPathWork *w, char *lay)
 {
-    int area = *(int *)(w + 0x3C90);
-    int idx = *(int *)(w + 0x3C8C);
+    int area = w->link[2];
+    int idx = w->link[1];
     GoalPoint *goal = getGoalPointDataByAreaIdx(w, area, idx);
     short *child = getChildSubPointIdxArrayByAreaIdx(w, area, idx);
     float best = *(const float *)&RO_00181398;
@@ -518,16 +518,16 @@ static inline int findNearestSubPoint(char *w, char *lay)
     return sel;
 }
 
-static void func_000FC1A0(char *w, char *lay)
+static void func_000FC1A0(UserPathWork *w, char *lay)
 {
     SubPoint *sp;
 
-    *(int *)(w + 0x3C98) = findNearestSubPoint(w, lay);
-    sp = getSubPointDataByAreaIdx(w, *(int *)(w + 0x3C98), *(int *)(w + 0x3C8C));
+    w->x3C98 = findNearestSubPoint(w, lay);
+    sp = getSubPointDataByAreaIdx(w, w->x3C98, w->link[1]);
     if (sp != 0) {
         setAttainmentPos(w, sp);
         setUserPathMode(w, 0);
-        *(int *)(w + 0x3CA0) = 0;
+        w->field3CA0 = 0;
     }
 }
 
