@@ -1,4 +1,4 @@
-/* Camera motion blur. */
+/* Camera motion blur, and its parameters. */
 #include "manager/camera_blur.h"
 
 extern int getDrawScreenWidth(void);
@@ -22,6 +22,9 @@ extern float iosGetATan2fExact(float, float);
 extern BlurCamera B_001473D0;
 extern BlurVec B_00147A70;
 extern float B_00147A80[8];
+extern int D_00130420;
+extern int D_00130430[3];
+extern int D_00130440;
 extern int D_00130444;
 extern int D_00130448;
 extern int D_0013044C;
@@ -331,4 +334,104 @@ void cameraBlur(int force, float speed)
     k = avg * D_00130468;
     screenBlur(D_00130448 ? 0x17 : 4, size, size, D_00130450, (int)((float)dx * k),
                (int)((float)dy * k), D_00130454, ang * k, (zoom - 1.0f) * k + 1.0f);
+}
+
+void skipBlur(int skip)
+{
+    D_00130420 = skip;
+}
+
+void setFadeColor(int color)
+{
+    if (color != 0) {
+        if (color == 1) {
+            D_00130430[0] = 200;
+            D_00130430[1] = 200;
+            D_00130430[2] = 200;
+        }
+    } else {
+        D_00130430[0] = 0;
+        D_00130430[1] = 0;
+        D_00130430[2] = 0;
+    }
+}
+
+void setFadeLayer(int layer)
+{
+    D_00130440 = layer;
+}
+
+void cameraBlurClearIntensityArray(void)
+{
+    int i;
+    BlurVec p;
+
+    for (i = 7; i >= 0; i--)
+        B_00147A80[i] = 0.0f;
+    gluGetLookAtPosition(&p, D_00130458);
+    B_00147A70.q = p.q;
+}
+
+void *getCameraBlurSw(void)
+{
+    return &D_00130444;
+}
+
+void *getBlurAlsoChara(void)
+{
+    return &D_00130448;
+}
+
+void *getBlurWorkSize(void)
+{
+    return &D_0013044C;
+}
+
+void *getNBlurPlanes(void)
+{
+    return &D_00130450;
+}
+
+void *getBlurIntensity(void)
+{
+    return &D_00130454;
+}
+
+void *getBlurZBase(void)
+{
+    return &D_0013045C;
+}
+
+void *getBlurMinThreshold(void)
+{
+    return &D_00130460;
+}
+
+void *getBlurMaxThreshold(void)
+{
+    return &D_00130464;
+}
+
+void *getBlurShutterSpeed(void)
+{
+    return &D_00130468;
+}
+
+void *getBlurXYZRatio(void)
+{
+    return &D_0013046C;
+}
+
+void *getBlurCamMoveThreshold(void)
+{
+    return &D_00130470;
+}
+
+/* The angle of a direction in the camera's view, from straight up. */
+float getBankAngle(char *camera, float *v)
+{
+    BlurVec r;
+
+    vu0ApplyMatrix(v, &r, camera + 0x1A0);
+    return iosGetATan2fExact(r.f[1], r.f[0]) - 1.5707963f;
 }
