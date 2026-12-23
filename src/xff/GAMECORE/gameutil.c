@@ -207,7 +207,7 @@ static inline void vscale(void *out, void *a, float s)
                          : : "r"(out), "r"(a), "f"(s) : "$2", "memory");
 }
 
-float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void *mtx, void *target, void *axis,
+float GAMEUTIL_doit_look_at_vs_offset_vec(LookAtOffset *s, void *unused, void *dir, void *mtx, void *target, void *axis,
                                           float unused_f, float speed)
 {
     s128 v[4];
@@ -226,21 +226,22 @@ float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void
     if (ok == 1 && GAMEUTIL_check_and_get_normalize_vector(&v[1], 0, &v[1]) == ok) {
         prev = s->angle;
         diff = iosGetACosfExact(vdot(&v[0], &v[1]));
-        if (diff <= s->f40) {
-            res = s->f48;
-        } else if (s->f44 <= diff) {
-            res = s->f4C;
+        if (diff <= s->diffMin) {
+            res = s->angleAtMin;
+        } else if (s->diffMax <= diff) {
+            res = s->angleAtMax;
         } else {
-            res = GAMEUTIL_get_interp_value(s->f4C, s->f48, (diff - s->f40) / (s->f44 - s->f40));
+            res = GAMEUTIL_get_interp_value(s->angleAtMax, s->angleAtMin,
+                                            (diff - s->diffMin) / (s->diffMax - s->diffMin));
         }
-        if (diff <= s->f50 || prev == 0.0f) {
-            float lim = s->f3C;
+        if (diff <= s->changeSide || prev == 0.0f) {
+            float lim = s->keepSide;
             vu0_cross(&v[2], &v[0], &v[1]);
             if (vdot(&v[2], axis) < 0.0f) {
                 res = -res;
             }
             if (prev * res < 0.0f && diff < lim) {
-                res = s->f48;
+                res = s->angleAtMin;
                 if (prev < 0.0f) {
                     res = -res;
                 }
@@ -253,12 +254,12 @@ float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void
             s->near = 0;
         }
     }
-    if (s->mode == 1) {
-        GAMEUTIL_doit_interp_ratio_cntrl(s->cntrl, speed);
+    if (s->needDirRatio == 1) {
+        GAMEUTIL_doit_interp_ratio_cntrl(s->dirRatio, speed);
     } else {
-        GAMEUTIL_doit_interp_ratio_cntrl(s->cntrl, -speed);
+        GAMEUTIL_doit_interp_ratio_cntrl(s->dirRatio, -speed);
     }
-    if (0.0f < GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(s->cntrl) && mtx != 0) {
+    if (0.0f < GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(s->dirRatio) && mtx != 0) {
         GAMEUTIL_get_local_directionZ(&v[2], mtx);
         vscale(&v[3], axis, vdot(&v[2], axis));
         vu0_sub3(&v[2], &v[2], &v[3]);
@@ -272,7 +273,8 @@ float GAMEUTIL_doit_look_at_vs_offset_vec(Look *s, void *unused, void *dir, void
             a = iosGetACosfExact(a);
             s->ratio = (1.5707963f - a) / 1.5707963f;
             s->ratio = GAMEUTIL_get_dist_ratio(s->ratio, 0.099999996f, 0.79999995231628418f);
-            s->ratio = GAMEUTIL_get_interp_value(s->ratio, 1.0f, GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(s->cntrl));
+            s->ratio = GAMEUTIL_get_interp_value(s->ratio, 1.0f,
+                                                 GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(s->dirRatio));
         }
     } else {
         s->ratio = 1.0f;
@@ -310,46 +312,48 @@ void GAMEUTIL_set_col_plane_info(ColPlaneInfo *cp, char *obj)
             int kind = cc != 0 ? *(short *)(cc + 0x370) : -1000000;
             src = kind == 3 ? parent : obj;
         }
-        attr = GAMEUTIL_get_parent_collision_attribute(&cp->parent, src);
-        cp->attr = attr;
+        attr = GAMEUTIL_get_parent_collision_attribute(&cp->attribute, src);
+        cp->contact = attr;
         if (attr == 1) {
             cp->geom = GetLayoutClass(src) + 0xC0;
             cp->normal = *GetGeometryPointerSurfacePlane(cp->geom);
             GetGeometryPointerPosition(&cp->pos, cp->geom);
-            cp->q40 = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
+            cp->objPos = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
         } else {
-            cp->attr = 0;
-            cp->parent = 0;
+            cp->contact = 0;
+            cp->attribute = 0;
             cp->normal = ((U128 *)&YUnitVector)->q;
             cp->pos = ((U128 *)&ZeroPoint)->q;
-            cp->q40 = ((U128 *)&ZeroPoint)->q;
+            cp->objPos = ((U128 *)&ZeroPoint)->q;
             cp->geom = 0;
         }
         cp->valid = 1;
     } else {
         cp->obj = 0;
         cp->valid = 0;
-        cp->attr = 0;
-        cp->parent = 0;
+        cp->contact = 0;
+        cp->attribute = 0;
         cp->normal = ((U128 *)&YUnitVector)->q;
         cp->pos = ((U128 *)&ZeroPoint)->q;
-        cp->q40 = ((U128 *)&ZeroPoint)->q;
+        cp->objPos = ((U128 *)&ZeroPoint)->q;
         cp->geom = 0;
     }
 }
 
-float GAMEUTIL_disp_col_plane_info_debug(char *plane, float x, float y, float dy)
+float GAMEUTIL_disp_col_plane_info_debug(ColPlaneInfo *plane, float x, float y, float dy)
 {
 
     kColor(0, 0.6f, 1.0f, 0.6f, 1.0f);
-    if (*(int *)(plane + 8) == 1) {
+    if (plane->contact == 1) {
         kPrintf((int)x, (int)y, RO_0017C728);
         y += dy;
-        kPrintf((int)x, (int)y, RO_0017C738, *(float *)(plane + 0x20), *(float *)(plane + 0x24), *(float *)(plane + 0x28));
+        kPrintf((int)x, (int)y, RO_0017C738, ((float *)&plane->normal)[0],
+                ((float *)&plane->normal)[1], ((float *)&plane->normal)[2]);
         y += dy;
-        kPrintf((int)x, (int)y, RO_0017C750, *(float *)(plane + 0x30), *(float *)(plane + 0x34), *(float *)(plane + 0x38));
+        kPrintf((int)x, (int)y, RO_0017C750, ((float *)&plane->pos)[0],
+                ((float *)&plane->pos)[1], ((float *)&plane->pos)[2]);
         y += dy;
-        if (*(int *)(plane + 0x50) != 0)
+        if (plane->geom != 0)
             kPrintf((int)x, (int)y, RO_0017C768);
         else
             kPrintf((int)x, (int)y, RO_0017C778);
@@ -369,63 +373,63 @@ float GAMEUTIL_disp_col_plane_info_debug(char *plane, float x, float y, float dy
 
 #define P(p, o) (*(char **)((p) + (o)))
 
-void GAMEUTIL_doit_col_plane_info_filter(char *f, char *in, float add)
+void GAMEUTIL_doit_col_plane_info_filter(ColPlaneInfoFilter *f, ColPlaneInfo *in, float add)
 {
     char *target;
     float d;
     int type;
 
-    I(f, 0x60) = 0;
-    I(f, 0x64) = 0;
-    type = I(in, 4);
+    f->changed = 0;
+    f->moveSq = 0.0f;
+    type = in->valid;
     if (type == 1) {
         target = 0;
-        if (P(in, 0) != 0) {
-            target = P(GetCharacterClass(P(in, 0)), 0x578);
+        if (in->obj != 0) {
+            target = P(GetCharacterClass(in->obj), 0x578);
             if (target != 0 && ((U(target, 0x6C) >> 8) & 1) == type)
-                P(f, 0x68) = target;
+                f->motion = target;
         }
-        if (I(in, 8) != 0) {
-            if (I(f, 8) != 0 && !(F(f, 0x70) <= 0.0f)) {
-                d = vu0_distSq(f + 0x30, in + 0x30);
-                F(f, 0x64) = d;
-                if (!(F(f, 0x70) * F(f, 0x70) <= d)) {
-                    if (P(f, 0x68) == 0 || P(f, 0x68) == target)
+        if (in->contact != 0) {
+            if (f->info.contact != 0 && !(f->minMove <= 0.0f)) {
+                d = vu0_distSq(&f->info.pos, &in->pos);
+                f->moveSq = d;
+                if (!(f->minMove * f->minMove <= d)) {
+                    if (f->motion == 0 || f->motion == target)
                         goto keep;
                 }
             }
-            *(long *)(f + 0x10) = *(long *)(in + 0x10);
-            *(s128 *)(f + 0x20) = *(s128 *)(in + 0x20);
-            *(s128 *)(f + 0x30) = *(s128 *)(in + 0x30);
-            *(s128 *)(f + 0x40) = *(s128 *)(in + 0x40);
-            I(f, 0x60) = 1;
-            I(f, 0x68) = 0;
+            f->info.attribute = in->attribute;
+            f->info.normal = in->normal;
+            f->info.pos = in->pos;
+            f->info.objPos = in->objPos;
+            f->changed = 1;
+            f->motion = 0;
         keep:
-            I(f, 0x6C) = 0;
-            I(f, 8) = 1;
-            I(f, 0x50) = I(in, 0x50);
+            f->lostTime = 0.0f;
+            f->info.contact = 1;
+            f->info.geom = in->geom;
         } else {
-            F(f, 0x6C) += add;
-            if (F(f, 0x74) <= F(f, 0x6C))
-                I(f, 8) = 0;
-            I(f, 0x50) = 0;
+            f->lostTime += add;
+            if (f->keepTime <= f->lostTime)
+                f->info.contact = 0;
+            f->info.geom = 0;
         }
         return;
     }
     {
-        float p0 = F(f, 0x70), p1 = F(f, 0x74);
-    I(f, 0) = 0;
-    I(f, 4) = 0;
-    I(f, 8) = 0;
-    *(long *)(f + 0x10) = 0;
-    *(s128 *)(f + 0x20) = YUnitVector;
-    *(s128 *)(f + 0x30) = ZeroPoint;
-    *(s128 *)(f + 0x40) = ZeroPoint;
-    I(f, 0x50) = 0;
-    I(f, 0x60) = 0;
-    I(f, 0x64) = 0;
-    I(f, 0x68) = 0;
-    I(f, 0x6C) = 0;
+        float p0 = f->minMove, p1 = f->keepTime;
+    f->info.obj = 0;
+    f->info.valid = 0;
+    f->info.contact = 0;
+    f->info.attribute = 0;
+    f->info.normal = YUnitVector;
+    f->info.pos = ZeroPoint;
+    f->info.objPos = ZeroPoint;
+    f->info.geom = 0;
+    f->changed = 0;
+    f->moveSq = 0.0f;
+    f->motion = 0;
+    f->lostTime = 0.0f;
         GAMEUTIL_set_parameter_col_plane_info_filter(f, p0, p1);
     }
 }
@@ -1069,9 +1073,9 @@ int GAMEUTIL_is_boss_battle_area(void *pos)
     return 0;
 }
 
-void GAMEUTIL_constructor_move_angle(void *work)
+void GAMEUTIL_constructor_move_angle(MoveAngle *work)
 {
-    GAMEUTIL_reset_move_angle((int *)work);
+    GAMEUTIL_reset_move_angle(work);
     {
         float limit = 1.0471975f;
         float weight = 0.8f;
@@ -1080,37 +1084,37 @@ void GAMEUTIL_constructor_move_angle(void *work)
         float angle = 0.87266463f;
 
         /* These stores retain the original order under ee-gcc 2.96. */
-        *(volatile float *)((char *)work + 8) = limit;
-        *(float *)((char *)work + 0x18) = step;
-        *(volatile float *)((char *)work + 0xC) = angle;
-        *(float *)((char *)work + 0x10) = weight;
-        *(float *)((char *)work + 0x14) = speed;
-        *(volatile float *)((char *)work + 4) = angle;
+        *(volatile float *)&work->brake = limit;
+        work->minVelocity = step;
+        *(volatile float *)&work->slowAngle = angle;
+        work->slowPower = weight;
+        work->maxVelocity = speed;
+        *(volatile float *)&work->accel = angle;
     }
 }
 
-void GAMEUTIL_reset_move_angle(int *arg0)
+void GAMEUTIL_reset_move_angle(MoveAngle *m)
 {
-    *arg0 = 0;
+    m->velocity = 0.0f;
 }
 
-void GAMEUTIL_set_parameter_move_angle(float *p, float a, float b, float c, float d, float e, float f)
+void GAMEUTIL_set_parameter_move_angle(MoveAngle *p, float a, float b, float c, float d, float e, float f)
 {
     float k = 0.0174532925f;
-    p[1] = a * k;
-    p[2] = b * k;
-    p[3] = c * k;
-    p[4] = d;
-    p[5] = e * k;
-    p[6] = f * k;
+    p->accel = a * k;
+    p->brake = b * k;
+    p->slowAngle = c * k;
+    p->slowPower = d;
+    p->maxVelocity = e * k;
+    p->minVelocity = f * k;
 }
 
-void GAMEUTIL_begin_move_angle(int *arg0)
+void GAMEUTIL_begin_move_angle(MoveAngle *m)
 {
-    *arg0 = 0;
+    m->velocity = 0.0f;
 }
 
-float GAMEUTIL_update_and_get_move_angle(float *m, float diff, float rate)
+float GAMEUTIL_update_and_get_move_angle(MoveAngle *m, float diff, float rate)
 {
     float dist;
     float maxv;
@@ -1121,15 +1125,15 @@ float GAMEUTIL_update_and_get_move_angle(float *m, float diff, float rate)
     if (diff < 0.0f) {
         dist = -diff;
     }
-    maxv = m[5];
-    if (dist < m[3]) {
-        maxv = GAMEUTIL_get_interp_value_ratio_pow(maxv, m[6], dist / m[3], m[4]);
+    maxv = m->maxVelocity;
+    if (dist < m->slowAngle) {
+        maxv = GAMEUTIL_get_interp_value_ratio_pow(maxv, m->minVelocity, dist / m->slowAngle, m->slowPower);
     }
-    v = GAMEUTIL_get_new_velocity(m[0], m[1], m[2], maxv, rate);
-    m[0] = v;
+    v = GAMEUTIL_get_new_velocity(m->velocity, m->accel, m->brake, maxv, rate);
+    m->velocity = v;
     step = v * rate;
     if (dist <= step) {
-        m[0] = GAMEUTIL_get_velocity_by_diff_move(1, v, 0.0f, dist, rate);
+        m->velocity = GAMEUTIL_get_velocity_by_diff_move(1, v, 0.0f, dist, rate);
         return diff;
     }
     if (diff >= 0.0f) {
@@ -1138,43 +1142,44 @@ float GAMEUTIL_update_and_get_move_angle(float *m, float diff, float rate)
     return -step;
 }
 
-float GAMEUTIL_get_cur_velocity_move_angle(float *arg0)
+float GAMEUTIL_get_cur_velocity_move_angle(MoveAngle *m)
 {
-    return *arg0;
+    return m->velocity;
 }
 
-void GAMEUTIL_constructor_look_at_vs_offset(char *o)
+void GAMEUTIL_constructor_look_at_vs_offset(LookAtOffset *o)
 {
-    *(int *)(o + 0x18) = 0;
-    GAMEUTIL_constructor_interp_ratio_cntrl(o + 0x1C);
-    GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(o + 0x1C, 1);
-    *(float *)(o + 0x3C) = 0.17453293f;
-    *(float *)(o + 0x40) = 0.17453293f;
-    *(float *)(o + 0x44) = 0.69813170f;
-    *(float *)(o + 0x48) = 0.8f;
-    *(float *)(o + 0x4C) = 1.45f;
-    *(float *)(o + 0x50) = 0.61086523f;
-    *(int *)(o + 0x0) = 0;
+    o->needDirRatio = 0;
+    GAMEUTIL_constructor_interp_ratio_cntrl(o->dirRatio);
+    GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(o->dirRatio, 1);
+    o->keepSide = 0.17453293f;
+    o->diffMin = 0.17453293f;
+    o->diffMax = 0.69813170f;
+    o->angleAtMin = 0.8f;
+    o->angleAtMax = 1.45f;
+    o->changeSide = 0.61086523f;
+    o->angle = 0.0f;
     GAMEUTIL_reset_look_at_vs_offset(o);
 }
 
-void GAMEUTIL_set_parameter_look_at_vs_offset(char *p, float yaw, float pitch, float roll, float dist, float height)
+void GAMEUTIL_set_parameter_look_at_vs_offset(LookAtOffset *p, float keepSide, float diffMin, float diffMax,
+                                              float angleAtMin, float angleAtMax)
 {
-    *(float *)(p + 0x3C) = yaw * 0.017453293f;
-    *(float *)(p + 0x40) = pitch * 0.017453293f;
-    *(float *)(p + 0x44) = roll * 0.017453293f;
-    *(float *)(p + 0x48) = dist;
-    *(float *)(p + 0x4C) = height;
+    p->keepSide = keepSide * 0.017453293f;
+    p->diffMin = diffMin * 0.017453293f;
+    p->diffMax = diffMax * 0.017453293f;
+    p->angleAtMin = angleAtMin;
+    p->angleAtMax = angleAtMax;
 }
 
-void GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(void *arg0, int arg1)
+void GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(LookAtOffset *offset, int on)
 {
-    (*(int *)((char *)(arg0) + 0x18)) = arg1;
+    offset->needDirRatio = on;
 }
 
-void GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(void *arg0, float fparg0)
+void GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(LookAtOffset *offset, float angle)
 {
-    (*(float *)((char *)(arg0) + 0x50)) = fparg0;
+    offset->changeSide = angle;
 }
 
 static inline int crossedZero(float oldValue, float newValue)
@@ -1186,22 +1191,22 @@ static inline int crossedZero(float oldValue, float newValue)
 
 static inline void setOffset(LookAtOffset *offset, float value)
 {
-    if (crossedZero(offset->current, value))
-        offset->changedSide = 1;
+    if (crossedZero(offset->angle, value))
+        offset->crossed = 1;
     else
-        offset->changedSide = 0;
-    offset->current = value;
+        offset->crossed = 0;
+    offset->angle = value;
 }
 
 void GAMEUTIL_reset_look_at_vs_offset(LookAtOffset *offset)
 {
     setOffset(offset, 0.0f);
     offset->ratio = 1.0f;
-    offset->target = 0.0f;
-    offset->velocity = 0.0f;
-    offset->active = 0;
-    GAMEUTIL_reset_interp_ratio_cntrl(offset->interpolation);
-    GAMEUTIL_set_param_interp_ratio_cntrl(offset->interpolation, 0.0f, 1.0f);
+    offset->len = 0.0f;
+    offset->diff = 0.0f;
+    offset->near = 0;
+    GAMEUTIL_reset_interp_ratio_cntrl(offset->dirRatio);
+    GAMEUTIL_set_param_interp_ratio_cntrl(offset->dirRatio, 0.0f, 1.0f);
 }
 
 #define VU_SUB_XYZ(dst, a, b) \
@@ -1222,16 +1227,16 @@ void GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, i
 
 #undef VU_SUB_XYZ
 
-void GAMEUTIL_constructor_col_plane_info(ColPlane *p)
+void GAMEUTIL_constructor_col_plane_info(ColPlaneInfo *p)
 {
-    p->a = 0;
-    p->b = 0;
-    p->c = 0;
-    p->d = 0;
-    p->n.q = ((Vec4 *)&YUnitVector)->q;
-    p->p0.q = ((Vec4 *)&ZeroPoint)->q;
-    p->p1.q = ((Vec4 *)&ZeroPoint)->q;
-    p->e = 0;
+    p->obj = 0;
+    p->valid = 0;
+    p->contact = 0;
+    p->attribute = 0;
+    p->normal = ((Vec4 *)&YUnitVector)->q;
+    p->pos = ((Vec4 *)&ZeroPoint)->q;
+    p->objPos = ((Vec4 *)&ZeroPoint)->q;
+    p->geom = 0;
 }
 
 void GAMEUTIL_constructor_col_plane_info_filter(char *filter)
@@ -1239,35 +1244,35 @@ void GAMEUTIL_constructor_col_plane_info_filter(char *filter)
     GAMEUTIL_init_col_plane_info_filter(filter, 0.0f, 0.0f);
 }
 
-void GAMEUTIL_init_col_plane_info_filter(char *f, float first, float second)
+void GAMEUTIL_init_col_plane_info_filter(ColPlaneInfoFilter *f, float first, float second)
 {
-    *(int *)(f + 0) = 0;
-    *(int *)(f + 4) = 0;
-    *(int *)(f + 8) = 0;
-    *(long *)(f + 0x10) = 0;
-    *(s128 *)(f + 0x20) = YUnitVector;
-    *(s128 *)(f + 0x30) = ZeroPoint;
-    *(s128 *)(f + 0x40) = ZeroPoint;
-    *(int *)(f + 0x50) = 0;
-    *(int *)(f + 0x60) = 0;
-    *(int *)(f + 0x64) = 0;
-    *(int *)(f + 0x68) = 0;
-    *(int *)(f + 0x6C) = 0;
+    f->info.obj = 0;
+    f->info.valid = 0;
+    f->info.contact = 0;
+    f->info.attribute = 0;
+    f->info.normal = YUnitVector;
+    f->info.pos = ZeroPoint;
+    f->info.objPos = ZeroPoint;
+    f->info.geom = 0;
+    f->changed = 0;
+    f->moveSq = 0.0f;
+    f->motion = 0;
+    f->lostTime = 0.0f;
     GAMEUTIL_set_parameter_col_plane_info_filter(f, first, second);
 }
 
-void GAMEUTIL_set_parameter_col_plane_info_filter(char *p, float f1, float f2)
+void GAMEUTIL_set_parameter_col_plane_info_filter(ColPlaneInfoFilter *p, float f1, float f2)
 {
-    *(float *)(p + 0x70) = f1;
-    *(float *)(p + 0x74) = f2;
+    p->minMove = f1;
+    p->keepTime = f2;
 }
 
-float GAMEUTIL_disp_col_plane_info_filter_debug(char *plane, float x, float y0, float dy)
+float GAMEUTIL_disp_col_plane_info_filter_debug(ColPlaneInfoFilter *plane, float x, float y0, float dy)
 {
-    float y = GAMEUTIL_disp_col_plane_info_debug(plane, x, y0, dy);
-    kPrintf((int)x, (int)y, RO_0017C798, *(float *)(plane + 0x6C), *(float *)(plane + 0x74));
+    float y = GAMEUTIL_disp_col_plane_info_debug(&plane->info, x, y0, dy);
+    kPrintf((int)x, (int)y, RO_0017C798, plane->lostTime, plane->keepTime);
     y += dy;
-    kPrintf((int)x, (int)y, RO_0017C7B8, vu0_sqrt(*(float *)(plane + 0x64)), *(float *)(plane + 0x70));
+    kPrintf((int)x, (int)y, RO_0017C7B8, vu0_sqrt(plane->moveSq), plane->minMove);
     y += dy;
     return y + dy;
 }
@@ -1284,9 +1289,9 @@ void GAMEUTIL_reset_position_filter(PositionFilter *filter, u_long128 *position)
     filter->fields.count = 1;
 }
 
-void GAMEUTIL_set_parameter_position_filter(void *arg0, float fparg0)
+void GAMEUTIL_set_parameter_position_filter(PositionFilterState *filter, float threshold)
 {
-    (*(float *)((char *)(arg0) + 0x24)) = fparg0;
+    filter->threshold = threshold;
 }
 
 int GAMEUTIL_doit_position_filter(PositionFilterState *filter, Vec4 *position, int mode)
@@ -1301,12 +1306,12 @@ int GAMEUTIL_doit_position_filter(PositionFilterState *filter, Vec4 *position, i
     return filter->updated;
 }
 
-void GAMEUTIL_reset_collision_info(void *arg0)
+void GAMEUTIL_reset_collision_info(CollisionInfo *info)
 {
-    (*(int *)((char *)(arg0) + 0)) = 0;
-    ConstructorCollisionDynamics(arg0 + 0x10);
-    (*(s128 *)((char *)(arg0) + 0x40)) = (s128) ZeroPoint;
-    (*(s128 *)((char *)(arg0) + 0x50)) = (s128) ZeroVector;
+    info->contact = 0;
+    ConstructorCollisionDynamics(info->dynamics);
+    info->point = (s128) ZeroPoint;
+    info->offset = (s128) ZeroVector;
 }
 
 void GAMEUTIL_set_data_by_point_collision_info(void *out, void *point)
@@ -1316,88 +1321,87 @@ void GAMEUTIL_set_data_by_point_collision_info(void *out, void *point)
     GAMEUTIL_set_data_by_dynamics_collision_info(out, dynamics, 0);
 }
 
-void GAMEUTIL_set_data_by_dynamics_collision_info(char *o, void *src, int filter)
+void GAMEUTIL_set_data_by_dynamics_collision_info(CollisionInfo *o, void *src, int filter)
 {
     if (filter == 1)
-        FilterCopyCollisionDynamics(o + 0x10, src);
+        FilterCopyCollisionDynamics(o->dynamics, src);
     else
-        CopyCollisionDynamics(o + 0x10, src);
-    GetCollisionDBCurrentPointOnLastPlane(o + 0x40, o + 0x30, o + 0x10);
-    vu0_sub3(o + 0x50, o + 0x10, o + 0x40);
-    if (GAMEUTIL_is_nearly_equal_zero3D(o + 0x50, 0.001f) == 1)
-        *(int *)o = 1;
+        CopyCollisionDynamics(o->dynamics, src);
+    GetCollisionDBCurrentPointOnLastPlane(&o->point, o->plane, o->dynamics);
+    vu0_sub3(&o->offset, o->dynamics, &o->point);
+    if (GAMEUTIL_is_nearly_equal_zero3D(&o->offset, 0.001f) == 1)
+        o->contact = 1;
     else
-        *(int *)o = 2;
+        o->contact = 2;
 }
 
-void GAMEUTIL_constructor_record_info(char *p)
+void GAMEUTIL_constructor_record_info(RecordInfo *p)
 {
-    *(int *)(p + 0x0) = 0;
-    *(int *)(p + 0x4) = 0;
-    *(int *)(p + 0x8) = 0;
-    *(int *)(p + 0xC) = 0;
+    p->size = 0;
+    p->max = 0;
+    p->buf = 0;
+    p->count = 0;
 }
 
 void GAMEUTIL_destructor_record_info(RecordInfo *r)
 {
     if (r->buf != 0)
         iosFree(r->buf);
-    r->a = 0;
-    r->b = 0;
+    r->size = 0;
+    r->max = 0;
     r->buf = 0;
-    r->c = 0;
+    r->count = 0;
 }
 
-void GAMEUTIL_init_record_info(int *r, int a, int b, void *heap, int reset)
+void GAMEUTIL_init_record_info(RecordInfo *r, int size, int max, void *heap, int reset)
 {
     if (reset == 1) {
-        if (r[2] != 0)
-            iosFree((void *)r[2]);
-        r[2] = 0;
-        r[3] = 0;
-        r[0] = 0;
-        r[1] = 0;
+        if (r->buf != 0)
+            iosFree(r->buf);
+        r->buf = 0;
+        r->count = 0;
+        r->size = 0;
+        r->max = 0;
     }
-    r[0] = a;
-    r[1] = b;
-    r[2] = (int)iosMallocAlign(heap, a * b, 16);
-    r[3] = 0;
+    r->size = size;
+    r->max = max;
+    r->buf = iosMallocAlign(heap, size * max, 16);
+    r->count = 0;
 }
 
-void GAMEUTIL_reset_record_info(void *arg0)
+void GAMEUTIL_reset_record_info(RecordInfo *r)
 {
-    (*(int *)((char *)(arg0) + 0xC)) = 0;
+    r->count = 0;
 }
 
-void GAMEUTIL_add_data_record_info(DataRecord *r, void *data)
+void GAMEUTIL_add_data_record_info(RecordInfo *r, void *data)
 {
     int size = r->size;
     char *buf = r->buf;
     int i;
 
-    if (r->n < r->max)
-        r->n++;
+    if (r->count < r->max)
+        r->count++;
     else
-        r->n = r->max;
-    for (i = r->n - 1; i > 0; i--)
+        r->count = r->max;
+    for (i = r->count - 1; i > 0; i--)
         memcpy(buf + i * size, buf + (i - 1) * size, size);
     memcpy(buf, data, size);
 }
 
-int GAMEUTIL_get_data_record_info(void *arg0, int arg1)
+int GAMEUTIL_get_data_record_info(RecordInfo *r, int index)
 {
-    if ((arg1 >= 0) && (arg1 < (*(int *)((char *)(arg0) + 0xC)))) {
-        return (*(int *)((char *)(arg0) + 8)) + (arg1 * (*(int *)((char *)(arg0) + 0)));
-    }
+    if (index >= 0 && index < r->count)
+        return (int)r->buf + index * r->size;
     return 0;
 }
 
-void GAMEUTIL_reset_status_manager(char *p, int a1)
+void GAMEUTIL_reset_status_manager(StatusManager *p, int status)
 {
-    *(int *)(p + 0xC) = 0;
-    *(int *)(p + 0x8) = a1;
-    *(int *)(p + 0x4) = a1;
-    *(int *)(p + 0x0) = a1;
+    p->time = 0.0f;
+    p->last_changed = status;
+    p->prev = status;
+    p->cur = status;
 }
 
 void GAMEUTIL_doit_status_manager(StatusManager *s, int state, int reset, float dt)
@@ -1422,40 +1426,34 @@ void GAMEUTIL_doit_status_manager(StatusManager *s, int state, int reset, float 
     s->cur = state;
 }
 
-void GAMEUTIL_reset_status_continue_time_status_manager(void *arg0)
+void GAMEUTIL_reset_status_continue_time_status_manager(StatusManager *s)
 {
-    (*(int *)((char *)(arg0) + 0xC)) = 0;
+    s->time = 0.0f;
 }
 
-int GAMEUTIL_is_status_change_status_manager(void *arg0)
+int GAMEUTIL_is_status_change_status_manager(StatusManager *s)
 {
-    int var_v0;
-
-    var_v0 = 1;
-    if (!((*(float *)((char *)(arg0) + 0xC)) <= 0.0f)) {
-        var_v0 = 0;
-    }
-    return var_v0;
+    return s->time <= 0.0f;
 }
 
-float GAMEUTIL_get_status_continue_time_status_manager(void *arg0)
+float GAMEUTIL_get_status_continue_time_status_manager(StatusManager *s)
 {
-    return (*(float *)((char *)(arg0) + 0xC));
+    return s->time;
 }
 
-int GAMEUTIL_get_cur_status_status_manager(int *arg0)
+int GAMEUTIL_get_cur_status_status_manager(StatusManager *s)
 {
-    return *arg0;
+    return s->cur;
 }
 
-int GAMEUTIL_get_pre_status_status_manager(void *arg0)
+int GAMEUTIL_get_pre_status_status_manager(StatusManager *s)
 {
-    return (*(int *)((char *)(arg0) + 4));
+    return s->prev;
 }
 
-int GAMEUTIL_get_pre_changed_status_status_manager(void *arg0)
+int GAMEUTIL_get_pre_changed_status_status_manager(StatusManager *s)
 {
-    return (*(int *)((char *)(arg0) + 8));
+    return s->last_changed;
 }
 
 void *getSightOnRevCntrlLR(void)
