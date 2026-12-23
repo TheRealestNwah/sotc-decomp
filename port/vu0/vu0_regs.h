@@ -13,9 +13,9 @@
 #ifndef VU0_REGS_H
 #define VU0_REGS_H
 
+/* Builtins rather than <math.h> and <string.h>: some Game files declare
+ * memcpy, strlen and others with their own types. */
 #include <float.h>
-#include <math.h>
-#include <string.h>
 
 typedef struct {
     float f[4];
@@ -88,24 +88,24 @@ static inline void vu0_mr32(Vu0Reg *d, int mask, Vu0Reg s)
 /* vsqrt Q, t */
 static inline void vu0_sqrtq(float t)
 {
-    vu0_q = sqrtf(fabsf(t));
+    vu0_q = __builtin_sqrtf(__builtin_fabsf(t));
 }
 
 /* vrsqrt Q, s, t */
 static inline void vu0_rsqrtq(float s, float t)
 {
-    vu0_q = t == 0.0f ? copysignf(FLT_MAX, s) : s / sqrtf(fabsf(t));
+    vu0_q = t == 0.0f ? __builtin_copysignf(FLT_MAX, s) : s / __builtin_sqrtf(__builtin_fabsf(t));
 }
 
 /* lqc2 and sqc2 */
 static inline void vu0_load(int n, const void *p)
 {
-    memcpy(&vu0_vf[n], p, 16);
+    __builtin_memcpy(&vu0_vf[n], p, 16);
 }
 
 static inline void vu0_store(void *p, int n)
 {
-    memcpy(p, &vu0_vf[n], 16);
+    __builtin_memcpy(p, &vu0_vf[n], 16);
 }
 
 /* qmtc2 of one float: the upper fields are never read, so they are zeroed. */
@@ -119,7 +119,7 @@ static inline void vu0_mtc(int n, float x)
 static inline Vu0Reg vu0_bits(const void *p, unsigned size)
 {
     Vu0Reg r = {{0.0f, 0.0f, 0.0f, 0.0f}};
-    memcpy(&r, p, size < 16 ? size : 16);
+    __builtin_memcpy(&r, p, size < 16 ? size : 16);
     return r;
 }
 
@@ -136,7 +136,7 @@ VU0_OP(vu0_mini, s.f[i] < t.f[i] ? s.f[i] : t.f[i])
 /* vdiv Q, s, t */
 static inline void vu0_divq(float s, float t)
 {
-    vu0_q = t == 0.0f ? (signbit(s) != signbit(t) ? -FLT_MAX : FLT_MAX) : s / t;
+    vu0_q = t == 0.0f ? (__builtin_signbit(s) != __builtin_signbit(t) ? -FLT_MAX : FLT_MAX) : s / t;
 }
 
 /* vftoi0/4/12/15: to fixed point, rounding toward zero and saturating. */
@@ -146,7 +146,7 @@ static inline void vu0_ftoi(Vu0Reg *d, int mask, Vu0Reg s, int frac)
         if (mask & (1 << i)) {
             float x = s.f[i] * (float)(1 << frac);
             int v = x >= 2147483648.0f ? 0x7FFFFFFF : x > -2147483648.0f ? (int)x : -0x7FFFFFFF - 1;
-            memcpy(&d->f[i], &v, 4);
+            __builtin_memcpy(&d->f[i], &v, 4);
         }
 }
 
@@ -156,7 +156,7 @@ static inline void vu0_itof(Vu0Reg *d, int mask, Vu0Reg s, int frac)
     for (int i = 0; i < 4; i++)
         if (mask & (1 << i)) {
             int v;
-            memcpy(&v, &s.f[i], 4);
+            __builtin_memcpy(&v, &s.f[i], 4);
             d->f[i] = (float)v / (float)(1 << frac);
         }
 }
@@ -164,7 +164,7 @@ static inline void vu0_itof(Vu0Reg *d, int mask, Vu0Reg s, int frac)
 /* vclipw.xyz s, t: shifts in x > |w|, x < -|w|, then y and z. */
 static inline void vu0_clipw(Vu0Reg s, Vu0Reg t)
 {
-    float w = fabsf(t.f[3]);
+    float w = __builtin_fabsf(t.f[3]);
     int flags = 0;
     for (int i = 0; i < 3; i++)
         flags |= ((s.f[i] > w) | (s.f[i] < -w) << 1) << (2 * i);
@@ -178,7 +178,7 @@ static inline void vu0_rnext(Vu0Reg *d, int mask)
     vu0_r = (((vu0_r << 1) ^ bit) & 0x7FFFFF) | 0x3F800000;
     for (int i = 0; i < 4; i++)
         if (mask & (1 << i))
-            memcpy(&d->f[i], &vu0_r, 4);
+            __builtin_memcpy(&d->f[i], &vu0_r, 4);
 }
 
 #endif
