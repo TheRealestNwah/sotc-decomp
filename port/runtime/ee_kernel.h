@@ -40,6 +40,8 @@
 extern "C" {
 #endif
 
+struct Fiber;
+
 #define EE_MAX_THREADS 256
 #define EE_MAX_SEMAS 256
 #define EE_MAX_PRIORITY 127
@@ -187,6 +189,12 @@ int ee_EIntr(void);
 /* Raises an interrupt cause from the host or Platform layer code: runs its
  * handlers now, or holds it while interrupts are disabled. */
 void ee_kernel_raise_intc(int cause);
+
+/* Coroutines on a thread (KERNEL's subthreads): the calling thread runs `to`
+ * in its place until something switches back to the fiber that was current.
+ * Kernel calls made on `to` block the thread as usual. */
+struct Fiber *ee_kernel_current_fiber(void);
+void ee_kernel_switch_fiber(struct Fiber *to);
 
 #ifdef __cplusplus
 }

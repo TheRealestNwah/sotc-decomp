@@ -116,6 +116,8 @@ struct gs_translator *sdk_gs_translator(void);
 const uint8_t *sdk_gs_privregs(void);
 /* Number of vsyncs since sdk_gs_init. */
 uint64_t sdk_gs_frames(void);
+/* Writes a privileged register, for Game code that does so itself. */
+void sdk_gs_write_priv(uint32_t offset, uint64_t value);
 
 /* libgraph */
 

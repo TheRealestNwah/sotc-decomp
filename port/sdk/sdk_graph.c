@@ -83,6 +83,12 @@ uint64_t sdk_gs_frames(void)
 
 /* GIF data */
 
+void sdk_gs_write_priv(uint32_t offset, uint64_t value)
+{
+    if (offset <= GS_PRIV_SIZE - 8)
+        priv_write(offset, value);
+}
+
 static void gif_tag(sceGifTag *tag, uint32_t nloop, int eop, int flg, int nreg, uint64_t regs)
 {
     tag->tag[0] = (uint64_t)(nloop & GIF_NLOOP_MAX) | (uint64_t)(eop != 0) << 15 | (uint64_t)flg << 58 |

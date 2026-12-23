@@ -1,5 +1,7 @@
 #include "sdk_cdvd.h"
 
+#include "ee_kernel.h"
+
 #include "sdk_iop.h"
 
 #include <string.h>
@@ -151,7 +153,11 @@ int sceCdReadIOPm(uint32_t lsn, uint32_t sectors, uint32_t iop_addr, const sceCd
 
 int sceCdSync(int mode)
 {
-    (void)mode;
+    /* The reads are done, but the drive's time still passes: a blocking wait
+     * takes one field, so the frame threads run while the game loads. Outside a
+     * thread this does nothing. */
+    if (mode == 0)
+        ee_DelayThread(16683);
     return 0;
 }
 

@@ -1029,6 +1029,10 @@ ModObj_isysCreateModuleObjExisted *isysCreateModuleObjExisted(ModInfo_isysCreate
     return obj;
 }
 
+#ifdef TARGET_PC
+extern void port_resolve_imports(void);
+#endif
+
 static inline int resolve_module(char *object) {
     int pending;
     iosResetCpuRapCounter(2);
@@ -1043,6 +1047,9 @@ static inline int resolve_module(char *object) {
         *(int *)(object + 0x2C) |= 0x20000000;
     }
     iosGetCpuRapCountPar1Int();
+#ifdef TARGET_PC
+    port_resolve_imports();
+#endif
     return pending;
 }
 
@@ -1387,6 +1394,7 @@ void InitDld(void) {
     func_00008CE0(B_00054330 + 0x20, (void *)*(int *)(B_00054330 + 0x64), rootPtn);
 #else
     port_register_exports(B_00054398);
+    port_resolve_imports();
 #endif
     isysCreateExceptionThread();
 }
@@ -1524,6 +1532,9 @@ int isysResolveAllProgramModule(void) {
     if (object != 0) {
         isysGroupForExit(object, 0);
     }
+#ifdef TARGET_PC
+    port_resolve_imports(); /* MANAGER and GAMECORE are not in the group */
+#endif
     return 1;
 }
 

@@ -18,6 +18,14 @@ extern int isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void isysInitGroup(void *);
 extern unsigned char *_isysCreateObj(void *heap, int type, int a, int size, void *del, int b);
 extern void isysSleepSubThread();
+#ifdef TARGET_PC
+/* The port runs subthreads on fibers (port/game/subthread.c). */
+extern void port_subthread_reset(const void *owner, unsigned int arg);
+extern void port_subthread_delete(const void *owner);
+extern int port_subthread_wakeup(const void *owner, void (*entry)(unsigned int));
+extern void port_subthread_sleep(void);
+extern void port_subthread_jump(void (*fn)(unsigned int), unsigned int arg);
+#endif
 
 void InitSubThread(void)
 {
@@ -62,6 +70,9 @@ void isysInitSubThreadExecEnv(unsigned char *o, int stack)
     e->sp = stack;
     e->base = stack;
     e->end = e->start + e->size;
+#ifdef TARGET_PC
+    port_subthread_reset(o, 0);
+#endif
 }
 
 /* The quadword stores go through a union so the Original's reload of e->end happens,
@@ -94,6 +105,13 @@ int isysStartSubThread(unsigned char *o, unsigned int arg) {
         e = 0;
         break;
     }
+#ifdef TARGET_PC
+    /* No frame to build on the game's stack: the port keeps the context. */
+    (void)sp;
+    e->x1C = 0;
+    port_subthread_reset(o, arg);
+    return isysWakeupSubThread(o);
+#endif
     sp = e->end;
     e->end = sp - 0x2C0;
     {
@@ -134,6 +152,9 @@ void isysDeleteSubThread(unsigned char *o) {
         e = 0;
         break;
     }
+#ifdef TARGET_PC
+    port_subthread_delete(o);
+#endif
     if (e->alloc != 0)
         iosFree(e->start);
 }
@@ -183,12 +204,18 @@ void isysDumpSubThreadStatus(unsigned char *o) {
 #ifdef TARGET_PC
 int isysWakeupSubThread(unsigned char *o)
 {
-    PORT_UNIMPLEMENTED();
+    int *w = (int *)(o + 0x20);
+
+    if (w[7] != 0)
+        return 1;
+    D_00040FA0 = o;
+    w[7] = port_subthread_wakeup(o, (void (*)(unsigned int))w[1]);
+    return w[7];
 }
 /* Defined inside the Original's asm. */
 void isysSleepSubThread(void)
 {
-    PORT_UNIMPLEMENTED();
+    port_subthread_sleep();
 }
 #else
 int isysWakeupSubThread(unsigned char *o) {
@@ -784,7 +811,7 @@ void isysSleepSubThreadM(int arg0) {
 #ifdef TARGET_PC
 void isysJumpSubThread(void *fn, int arg)
 {
-    PORT_UNIMPLEMENTED();
+    port_subthread_jump((void (*)(unsigned int))fn, arg);
 }
 #else
 void isysJumpSubThread(void *fn, int arg) {

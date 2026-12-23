@@ -4,6 +4,7 @@
  * only what Game code asks of it at run time.
  */
 #include "lowmem.h"
+#include "module_data.h"
 #include "sdk_fileio.h"
 #include "sdk_sif.h"
 
@@ -11,6 +12,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <windows.h>
 
 struct PortExport {
     const char *name;
@@ -137,6 +140,9 @@ char D_00136288[] = "loader: %s zeroed at %x (%x bytes, %s)\n";
 const char *D_00131CC0[] = {"in place", "allocated", "allocated high"};
 int D_00131CB8[1] = {0x32666678}; /* "xff2" */
 
+/* The Loader's two pads (struct PadSys). */
+char D_0013D840[2][0x140];
+
 /* The modules' exported names, which the data files the game loads refer to by
  * hash. The Original's module loader added them to its symbol table `hash`. */
 void port_register_exports(void *hash)
@@ -169,3 +175,123 @@ void port_register_exports(void *hash)
         AddStrHashKey(hash, &keys[i]);
     }
 }
+
+/* Imports the data files define (tools/port_link.py). The Original's code holds
+ * DldSysUndefSymbol until a file defines the name, then its module loader
+ * patches the code. So does the port: it records every place that holds an
+ * import's stand-in address, and writes the value there. */
+#define IMPORT_SLOT 0x1000u
+
+extern unsigned char port_imports[];
+extern const char *const port_import_names[];
+extern int DldSysUndefSymbol;
+extern int isysSearchSymbol(int *out, int hash);
+
+struct ImportSite {
+    uint32_t *at;
+    uint32_t import;
+    int32_t addend;
+};
+
+static struct ImportSite *sites;
+static size_t site_count, site_max, import_count;
+static uint32_t *import_values;
+
+static void add_site(uint32_t *at)
+{
+    uint32_t offset;
+
+    memcpy(&offset, at, 4);
+    offset -= (uint32_t)(uintptr_t)port_imports;
+    if (offset >= import_count * IMPORT_SLOT)
+        return;
+    if (site_count == site_max) {
+        site_max = site_max ? site_max * 2 : 4096;
+        sites = realloc(sites, site_max * sizeof(*sites));
+        if (!sites) {
+            fputs("port: out of memory\n", stderr);
+            exit(1);
+        }
+    }
+    sites[site_count].at = at;
+    sites[site_count].import = offset / IMPORT_SLOT;
+    sites[site_count].addend = (int32_t)(offset % IMPORT_SLOT) - (int32_t)(IMPORT_SLOT / 2);
+    site_count++;
+}
+
+/* The sites in the program itself, from its base relocations, and in the
+ * modules' data, from their maps. Call once, after loading the data. */
+void port_find_import_sites(const ModuleData *const *modules, int count)
+{
+    unsigned char *base = (unsigned char *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    IMAGE_DATA_DIRECTORY dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+    unsigned char *p = base + dir.VirtualAddress, *end = p + dir.Size;
+    IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(nt);
+    DWORD old;
+
+    while (port_import_names[import_count])
+        import_count++;
+    if (!dir.Size) {
+        fputs("port: the program has no relocations to find its imports with\n", stderr);
+        exit(1);
+    }
+    while (p < end) {
+        IMAGE_BASE_RELOCATION *block = (IMAGE_BASE_RELOCATION *)p;
+        WORD *entry = (WORD *)(block + 1);
+
+        for (; (unsigned char *)entry < p + block->SizeOfBlock; entry++)
+            if (*entry >> 12 == IMAGE_REL_BASED_HIGHLOW)
+                add_site((uint32_t *)(base + block->VirtualAddress + (*entry & 0xFFF)));
+        p += block->SizeOfBlock;
+    }
+    for (int m = 0; m < count; m++)
+        for (uint32_t i = 0; i < modules[m]->reloc_count; i++) {
+            const ModuleReloc *r = &modules[m]->relocs[i];
+            if (r->target == MODULE_FUNCTION)
+                add_site((uint32_t *)(modules[m]->sections[r->section].block + r->offset));
+        }
+    /* shortcut: code stays writable, rather than unprotected around each patch */
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        if (section[i].Characteristics & IMAGE_SCN_MEM_EXECUTE)
+            VirtualProtect(base + section[i].VirtualAddress, section[i].Misc.VirtualSize, PAGE_EXECUTE_READWRITE, &old);
+    import_values = calloc(import_count + 1, sizeof(*import_values));
+}
+
+/* Called where the Original resolves a module's imports. */
+void port_resolve_imports(void)
+{
+    static int started;
+    int changed = !started;
+
+    for (size_t i = 0; i < import_count; i++) {
+        int value;
+        if (!isysSearchSymbol(&value, MakeStrHashValue(port_import_names[i])))
+            value = DldSysUndefSymbol;
+        if (import_values[i] != (uint32_t)value) {
+            import_values[i] = (uint32_t)value;
+            changed = 1;
+        }
+    }
+    if (!changed)
+        return;
+    started = 1;
+    for (size_t i = 0; i < site_count; i++) {
+        uint32_t value = import_values[sites[i].import] + (uint32_t)sites[i].addend;
+        memcpy(sites[i].at, &value, 4);
+    }
+}
+
+/* The Loader's in-memory log, printed straight out. */
+int memprintf(const char *format, ...)
+{
+    va_list ap;
+    int n;
+
+    va_start(ap, format);
+    n = vprintf(format, ap);
+    va_end(ap);
+    return n;
+}
+
+void initmemprintf(void) {}

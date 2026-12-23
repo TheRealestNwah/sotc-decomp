@@ -196,7 +196,7 @@ endif()
 file(GLOB SOTC_GAME_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/*/*.c")
 add_library(sotc_game OBJECT EXCLUDE_FROM_ALL ${SOTC_GAME_SOURCES})
 target_compile_definitions(sotc_game PRIVATE TARGET_PC)
-target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" sdk runtime)
 # VU0: the helpers of include/vu0.h, and port/vu0/vu0_regs.h for a file's own asm.
 target_link_libraries(sotc_game PRIVATE sotc_vu0)
 # The C dialect gcc 2.96 took. Warnings are off: pointer and int conversions
@@ -218,7 +218,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     "${PROJECT_SOURCE_DIR}/../src/xff/MANAGER/*.c" "${PROJECT_SOURCE_DIR}/../src/xff/GAMECORE/*.c")
   add_library(sotc_linked_game OBJECT EXCLUDE_FROM_ALL ${SOTC_LINKED_SOURCES})
   target_compile_definitions(sotc_linked_game PRIVATE TARGET_PC)
-  target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0)
+  target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0 sdk runtime)
   set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
   target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>
     -g -Dqsort=game_qsort) # the CRT has its own, which the adapters use
@@ -232,25 +232,27 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   endforeach()
 
   set(SOTC_LINK_DIR "${CMAKE_CURRENT_BINARY_DIR}/game_link")
-  set(SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/stubs.c")
+  set(SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/stubs.c" "${SOTC_LINK_DIR}/imports.s")
   foreach(module KERNEL MANAGER GAMECORE)
     list(APPEND SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/${module}_data.s" "${SOTC_LINK_DIR}/${module}_map.c")
   endforeach()
-  add_library(sotc_loader STATIC EXCLUDE_FROM_ALL game/loader.c)
+  add_library(sotc_loader STATIC EXCLUDE_FROM_ALL game/loader.c game/subthread.c)
   target_link_libraries(sotc_loader PRIVATE sotc_sdk)
   target_compile_options(sotc_loader PRIVATE ${SOTC_PORT_WARNINGS})
-  # The Loader's matched C that Game code calls: relocating the XFF data files.
-  set(SOTC_RELOC_SOURCES)
+  # The Loader's matched C that Game code calls: relocating the XFF data files
+  # and reading the pads.
+  set(SOTC_LOADER_C_SOURCES)
   foreach(name RelocateElfInfoHeader DecodeSection ResolveRelocation RelocateCode RelocateSelfSymbol
-      DisposeRelocationElement FreeDecodedSection LoaderSysRelocateOnlineElfInfo)
-    list(APPEND SOTC_RELOC_SOURCES "${PROJECT_SOURCE_DIR}/../src/loader/${name}.c")
+      DisposeRelocationElement FreeDecodedSection LoaderSysRelocateOnlineElfInfo
+      padsysInit padSysTickProc padSysGet padSysVibSetAcrParam)
+    list(APPEND SOTC_LOADER_C_SOURCES "${PROJECT_SOURCE_DIR}/../src/loader/${name}.c")
   endforeach()
-  add_library(sotc_reloc STATIC EXCLUDE_FROM_ALL ${SOTC_RELOC_SOURCES})
-  set_target_properties(sotc_reloc PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
-  target_compile_definitions(sotc_reloc PRIVATE TARGET_PC)
-  target_include_directories(sotc_reloc PRIVATE "${PROJECT_SOURCE_DIR}/../include")
-  target_compile_options(sotc_reloc PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
-  set(SOTC_LINK_LIBS sotc_reloc sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform)
+  add_library(sotc_loader_c STATIC EXCLUDE_FROM_ALL ${SOTC_LOADER_C_SOURCES})
+  set_target_properties(sotc_loader_c PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
+  target_compile_definitions(sotc_loader_c PRIVATE TARGET_PC)
+  target_include_directories(sotc_loader_c PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+  target_compile_options(sotc_loader_c PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
+  set(SOTC_LINK_LIBS sotc_loader_c sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform)
   set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_linked_game>")
   foreach(lib ${SOTC_LINK_LIBS})
     list(APPEND SOTC_LINK_INPUTS "$<TARGET_FILE:${lib}>")
@@ -267,7 +269,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
   # The stubs declare every function as void(void).
   set_source_files_properties("${SOTC_LINK_DIR}/stubs.c" PROPERTIES COMPILE_OPTIONS -w)
-  target_link_options(sotc PRIVATE -g)
+  target_link_options(sotc PRIVATE -g "LINKER:/FIXED:NO") # keep the relocations: they name the import sites
   sotc_low_memory(sotc)
 endif()
 
