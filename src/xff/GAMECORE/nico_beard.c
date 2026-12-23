@@ -6,6 +6,7 @@
    nico_BeardNext's Original keeps the int store to D_0017B8C0 ahead of the float
    parameter loads, which gcc only does when the two may alias. */
 
+#include "vu0.h"
 #include "gamecore/nico_beard.h"
 
 extern GlobalVar gcGlobalVar;
@@ -42,181 +43,7 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
-static inline void vsub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vsub3(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vadd3(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vmul3(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline void scale3(void *d, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(s) : "memory");
-}
-
-static inline void vzero(void *d)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(d) : "memory");
-}
-
-static inline void normalize3(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline float length3(void *v)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(v) : "$2");
-    return d;
-}
-
-static inline void normalize4(void *v)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void quatDirY(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
-static inline void quatDirZ(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
-static inline void quatMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
 #define BONE_SCALE(arg) ((float *)(*(char **)((arg)->unk10 + 8) + (arg)->index * 0x40 + 0x10))
-
-static inline void vecSubXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecScaleXYZ(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline void vecZero(float *dst)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(dst) : "memory");
-}
 
 /* Updates the beard chain's root node. */
 void nico_BeardTop(BeardArg *arg)
@@ -226,10 +53,10 @@ void nico_BeardTop(BeardArg *arg)
 
     D_0017B8BC = 0;
     if (beard->initialized) {
-        vecSubXYZ(beard->vel.f, (float *)(arg->matrices + arg->index * 0x40 + 0x30), pos);
-        vecScaleXYZ(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
+        vu0_sub3(beard->vel.f, (float *)(arg->matrices + arg->index * 0x40 + 0x30), pos);
+        vu0_scale3(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
     } else {
-        vecZero(beard->vel.f);
+        vu0_clear(beard->vel.f);
         beard->initialized = 1;
     }
     beard->pos.q = ((Vec4 *)(arg->matrices + arg->index * 0x40 + 0x30))->q;
@@ -286,21 +113,21 @@ void nico_BeardNext(BeardArg *arg)
     s8 = prm->unk8;
     limit = prm->unkC;
     if (bw->initialized) {
-        vsub3(&bw->vel, arg->matrices + arg->index * 0x40 + 0x30, &bw->pos);
-        scale3(&bw->vel, &bw->vel, gcGlobalVar.unk194);
+        vu0_sub3(&bw->vel, arg->matrices + arg->index * 0x40 + 0x30, &bw->pos);
+        vu0_scale3(&bw->vel, &bw->vel, gcGlobalVar.unk194);
         bw->vel.f[3] = 1.0f;
         bw->pos.q = ((Vec4 *)(arg->matrices + arg->index * 0x40 + 0x30))->q;
-        vsub(&L.a30, &bw->pos, &next->pos);
-        normalize3(&L.a30);
-        scale3(&L.a30, &L.a30, s4);
-        scale3(&L.a40, &L.ro, s4);
-        vadd3(&L.a50, &L.a30, &L.a40);
-        scale3(&L.a60, &next->vel, s8);
-        vadd3(&L.a50, &L.a50, &L.a60);
-        scale3(&L.a50, &L.a50, gcGlobalVar.unk190);
+        vu0_sub4(&L.a30, &bw->pos, &next->pos);
+        vu0_unit3(&L.a30);
+        vu0_scale3(&L.a30, &L.a30, s4);
+        vu0_scale3(&L.a40, &L.ro, s4);
+        vu0_add3(&L.a50, &L.a30, &L.a40);
+        vu0_scale3(&L.a60, &next->vel, s8);
+        vu0_add3(&L.a50, &L.a50, &L.a60);
+        vu0_scale3(&L.a50, &L.a50, gcGlobalVar.unk190);
         if (D_0017B8C0)
-            vadd3(&L.a50, &L.a50, &B_001A5B40);
-        vadd3(&L.tgt, &L.a50, &next->pos);
+            vu0_add3(&L.a50, &L.a50, &B_001A5B40);
+        vu0_add3(&L.tgt, &L.a50, &next->pos);
         D_0017B8C0 = 0;
         dir = &L.dir;
         r = prm->unk10;
@@ -308,18 +135,18 @@ void nico_BeardNext(BeardArg *arg)
             float d = 3.0f;
 
             hit = 0;
-            vsub(dir, &L.tgt, &bw->pos);
-            normalize3(dir);
-            scale3(&L.tgt, dir, length3(BONE_SCALE(arg)));
-            vmul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
-            len = length3(&L.tgt);
-            vadd3(&L.tgt, &L.tgt, &bw->pos);
-            quatDirY(&L.aC0, &bw->unk10);
-            scale3(&L.aC0, &L.aC0, -1.0f);
-            scale3(&L.aA0, &L.aC0, d);
-            vadd3(&L.aA0, &L.aA0, &L.tgt);
-            scale3(&L.aB0, &L.aC0, -r);
-            vadd3(&L.aB0, &L.aB0, &L.tgt);
+            vu0_sub4(dir, &L.tgt, &bw->pos);
+            vu0_unit3(dir);
+            vu0_scale3(&L.tgt, dir, vu0_length3(BONE_SCALE(arg)));
+            vu0_mul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
+            len = vu0_length3(&L.tgt);
+            vu0_add3(&L.tgt, &L.tgt, &bw->pos);
+            vu0_axisY(&L.aC0, &bw->unk10);
+            vu0_scale3(&L.aC0, &L.aC0, -1.0f);
+            vu0_scale3(&L.aA0, &L.aC0, d);
+            vu0_add3(&L.aA0, &L.aA0, &L.tgt);
+            vu0_scale3(&L.aB0, &L.aC0, -r);
+            vu0_add3(&L.aB0, &L.aB0, &L.tgt);
             L.aA0.f[3] = 1.0f;
             L.aB0.f[3] = 1.0f;
             if (GetLayoutParentObj(GetLayoutClass(chara)))
@@ -344,60 +171,60 @@ void nico_BeardNext(BeardArg *arg)
                 if (!(((*(unsigned int *)(an + 0x68)) >> 8) & 1))
                     cb = func_00125278;
             }
-            vsub(dir, &L.tgt, &bw->pos);
-            normalize3(dir);
-            scale3(&L.tgt, dir, length3(BONE_SCALE(arg)));
-            vmul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
-            len2 = length3(&L.tgt);
-            vadd3(&L.tgt, &L.tgt, &bw->pos);
-            quatDirY(&L.aF0, &bw->unk10);
-            scale3(&L.aD0, &L.aF0, d);
-            vadd3(&L.aD0, &L.aD0, &L.tgt);
-            scale3(&L.aE0, &L.aF0, -rb);
-            vadd3(&L.aE0, &L.aE0, &L.tgt);
+            vu0_sub4(dir, &L.tgt, &bw->pos);
+            vu0_unit3(dir);
+            vu0_scale3(&L.tgt, dir, vu0_length3(BONE_SCALE(arg)));
+            vu0_mul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
+            len2 = vu0_length3(&L.tgt);
+            vu0_add3(&L.tgt, &L.tgt, &bw->pos);
+            vu0_axisY(&L.aF0, &bw->unk10);
+            vu0_scale3(&L.aD0, &L.aF0, d);
+            vu0_add3(&L.aD0, &L.aD0, &L.tgt);
+            vu0_scale3(&L.aE0, &L.aF0, -rb);
+            vu0_add3(&L.aE0, &L.aE0, &L.tgt);
             L.aD0.f[3] = 1.0f;
             L.aE0.f[3] = 1.0f;
             if (ClipCollisionDirectCallBack(L.hit, &L.aD0, &L.aE0, gcGlobalVar.unk238, 0, 0, 0, cb, 0))
                 func_00125128(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &L.aD0, &L.aE0);
 
-            vsub(dir, &L.tgt, &bw->pos);
-            normalize3(dir);
-            scale3(&L.tgt, dir, length3(BONE_SCALE(arg)));
-            vmul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
-            len2 = length3(&L.tgt);
-            vadd3(&L.tgt, &L.tgt, &bw->pos);
-            scale3(&L.aE0, dir, r2);
-            vadd3(&L.aE0, &L.aE0, &L.tgt);
+            vu0_sub4(dir, &L.tgt, &bw->pos);
+            vu0_unit3(dir);
+            vu0_scale3(&L.tgt, dir, vu0_length3(BONE_SCALE(arg)));
+            vu0_mul3(&L.tgt, &L.tgt, GetLayoutClass(chara) + 0x90);
+            len2 = vu0_length3(&L.tgt);
+            vu0_add3(&L.tgt, &L.tgt, &bw->pos);
+            vu0_scale3(&L.aE0, dir, r2);
+            vu0_add3(&L.aE0, &L.aE0, &L.tgt);
             L.aE0.f[3] = 1.0f;
             if (ClipCollisionDirectCallBack(L.hit, bw, &L.aE0, gcGlobalVar.unk238, 0, 0, 0, cb, 0))
                 func_00125128(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &bw->pos, &L.aE0);
         }
 
-        vsub(dir, &L.tgt, &bw->pos);
-        normalize3(dir);
-        scale3(dir, dir, -1.0f);
+        vu0_sub4(dir, &L.tgt, &bw->pos);
+        vu0_unit3(dir);
+        vu0_scale3(dir, dir, -1.0f);
         L.dir.f[3] = 1.0f;
-        quatDirY(&L.a80, &prev->unk10);
+        vu0_axisY(&L.a80, &prev->unk10);
         GetQuaternionByAxisDirZY(&L.a90, dir, &L.a80);
         DivQuaternion(&arg->unk4[arg->index], &L.a90, &prev->unk10);
-        normalize4(&arg->unk4[arg->index]);
+        vu0_normalize4(&arg->unk4[arg->index]);
         SetQuaternionByAxisRotateV(&arg->unk4[arg->index], (int)(adjustAnglePI(iosGetACosfExact(arg->unk4[arg->index].f[3]) * 2.0f) * 32768.0f / 3.1415926f), &arg->unk4[arg->index]);
-        normalize4(&arg->unk4[arg->index]);
+        vu0_normalize4(&arg->unk4[arg->index]);
         DivQuaternion(&L.a100, &arg->unk4[arg->index], &bw->unk20);
-        normalize4(&L.a100);
+        vu0_normalize4(&L.a100);
         SetQuaternionByAxisRotateV(&L.a100, (int)(adjustAnglePI(iosGetACosfExact(L.a100.f[3]) * 2.0f) * 32768.0f / 3.1415926f), &L.a100);
-        normalize4(&arg->unk4[arg->index]);
+        vu0_normalize4(&arg->unk4[arg->index]);
         GetLimitationQuaternion(&L.a100, &L.a100, limit * 0.017453293f * 2.0f * gcGlobalVar.unk190);
-        quatMul(&arg->unk4[arg->index], &bw->unk20, &L.a100);
-        normalize4(&arg->unk4[arg->index]);
+        vu0_quatMul(&arg->unk4[arg->index], &bw->unk20, &L.a100);
+        vu0_normalize4(&arg->unk4[arg->index]);
         if (GetLimitationQuaternion(&arg->unk4[arg->index], &arg->unk4[arg->index], prm->unk0 * 0.017453293f * 2.0f))
-            vzero(&bw->unk30);
-        normalize4(&arg->unk4[arg->index]);
+            vu0_clear(&bw->unk30);
+        vu0_normalize4(&arg->unk4[arg->index]);
         GetMotionMatrix(arg->matrices, arg->unkC, arg->unk10, arg->unk4, arg->unkB4, arg->unkB8);
     } else {
-        vzero(&bw->vel);
+        vu0_clear(&bw->vel);
         bw->pos.q = ((Vec4 *)(arg->matrices + arg->index * 0x40 + 0x30))->q;
-        vzero(&bw->unk30);
+        vu0_clear(&bw->unk30);
         bw->initialized = 1;
     }
     bw->unk10.q = arg->unkC[arg->index].q;
@@ -416,50 +243,19 @@ void nico_BeardLast(BeardArg *arg)
     nico_BeardNext(arg);
     beard += D_0017B8BC;
     GetMotionNodeQuaternionPos(q.f, pos.f, chara, arg->index, 1);
-    quatDirZ(t.f, q.f);
-    scale3(t.f, t.f, length3(BONE_SCALE(arg)));
-    vmul3(t.f, t.f, GetLayoutClass(chara) + 0x90);
-    vadd3(t.f, t.f, pos.f);
+    vu0_axisZ(t.f, q.f);
+    vu0_scale3(t.f, t.f, vu0_length3(BONE_SCALE(arg)));
+    vu0_mul3(t.f, t.f, GetLayoutClass(chara) + 0x90);
+    vu0_add3(t.f, t.f, pos.f);
     if (beard->initialized) {
-        vsub3(beard->vel.f, t.f, beard->pos.f);
-        scale3(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
+        vu0_sub3(beard->vel.f, t.f, beard->pos.f);
+        vu0_scale3(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
         beard->vel.f[3] = 1.0f;
     } else {
-        vzero(beard->vel.f);
+        vu0_clear(beard->vel.f);
         beard->initialized = 1;
     }
     beard->pos.q = t.q;
-}
-
-static inline float vecDot(float *a, float *b)
-{
-    float dot;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-
-static inline void normalizeTo(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
 }
 
 /* Moves the node out of the surface it hit (normal n) and back to its distance from the node before. */
@@ -471,17 +267,17 @@ static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *
     float dot;
 
     D_0017B8C0 = 1;
-    vsub3(&B_001A5B40, p, next);
-    normalizeTo(nd.f, B_001A5B40.f);
-    dot = vecDot(nd.f, n->f);
-    scale3(&B_001A5B40, n, length3(&B_001A5B40) * -__builtin_fabsf(dot));
+    vu0_sub3(&B_001A5B40, p, next);
+    vu0_normalize3(nd.f, B_001A5B40.f);
+    dot = vu0_dot3(nd.f, n->f);
+    vu0_scale3(&B_001A5B40, n, vu0_length3(&B_001A5B40) * -__builtin_fabsf(dot));
     B_001A5B40.f[3] = 1.0f;
-    scale3(&tmp, n, radius);
-    vadd3((char *)hit + 0x40, (char *)hit + 0x40, &tmp);
-    vsub3(p, (char *)hit + 0x40, bw);
-    normalizeTo(p->f, p->f);
-    scale3(p, p, len);
-    vadd3(p, p, bw);
+    vu0_scale3(&tmp, n, radius);
+    vu0_add3((char *)hit + 0x40, (char *)hit + 0x40, &tmp);
+    vu0_sub3(p, (char *)hit + 0x40, bw);
+    vu0_normalize3(p->f, p->f);
+    vu0_scale3(p, p, len);
+    vu0_add3(p, p, bw);
     p->f[3] = 1.0f;
 }
 
