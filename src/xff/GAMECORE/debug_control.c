@@ -336,26 +336,26 @@ static void func_00000218(int obj, int unused)
 {
     s128 *sp;
     register int f358 __asm__("$3");
-    char *c = ((char *(*)())GetCharacterClass)();
+    ObjCharacter *c = ((char *(*)())GetCharacterClass)();
     int dmg = GetDamageClass(obj);
     char *db;
-    int *q = (int *)(c + 0x1C0);
+    int *q = (int *)(c->anim);
     struct { char res[0x40]; s128 hit; s128 end; char mtx[0x40]; s128 slide; s128 pad; char dbg[0x60]; } L;
 
     FlushCollisionWork(obj);
-    f358 = *(int *)(c + 0x358);
+    f358 = (int)c->skeleton;
     if (f358) {
-        char *pos = c + 0x4C0;
-        db = c + 0xE20;
-        charrootdyn_getRegularColFinderPosition(pos, c, P(c, 0x13C), P(c, 0x134));
-        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)(c + 0x370) * 4, obj, pos, (int)(c + 0x4D0), *q, F(c, 0xE34));
+        char *pos = c->finderPos;
+        db = c->finder;
+        charrootdyn_getRegularColFinderPosition(pos, c, c->worldQuat, c->worldPos);
+        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)((char *)c + 0x370) * 4, obj, pos, (int)(c->finderLastPos), *q, c->finderRadius);
     } else {
-        db = c + 0xE20;
-        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)(c + 0x370) * 4, obj, P(c, 0x134), I(c, 0x138), *q, F(c, 0xE34));
+        db = c->finder;
+        charrootdyn_getCollisionDB(db, (char *)I(c, 0xE38) + *(short *)((char *)c + 0x370) * 4, obj, c->worldPos, (int)c->lastWorldPos, *q, c->finderRadius);
     }
-    L.end = *(s128 *)P(c, 0x134);
-    ((float *)&L.end)[1] -= F(c, 0xE34);
-    if (ClipCollisionFinder(L.res, P(c, 0x134), &L.end, db) != 0) {
+    L.end = *(s128 *)c->worldPos;
+    ((float *)&L.end)[1] -= c->finderRadius;
+    if (ClipCollisionFinder(L.res, c->worldPos, &L.end, db) != 0) {
         L.end = L.hit;
         glEnable(7);
         RADIUS_IF(&L.hit, 1, 0.05f);
@@ -371,15 +371,15 @@ static void func_00000218(int obj, int unused)
     glLoadMatrixf(UnitMatrix);
     iosDlPushLayer(0x17);
     glBegin(1);
-    glVertex3fv(P(c, 0x134));
+    glVertex3fv(c->worldPos);
     glVertex3fv(&L.end);
     glEnd();
     iosDlPopLayer();
     ForceUnparentLayoutObj(obj);
-    StabilizeToYRotQuaternion(I(c, 0x13C));
-    ForceAcceptMotion(c, I(c, 0x2AC), 0.0f);
-    ForceAcceptMotionControlChange(c, I(c, 0x2B0));
-    *(s128 *)(c + 0x1150) = *(s128 *)P(c, 0x134);
+    StabilizeToYRotQuaternion((int)c->worldQuat);
+    ForceAcceptMotion(c, (int)c->defaultMotion, 0.0f);
+    ForceAcceptMotionControlChange(c, (int)c->orients);
+    *(s128 *)((char *)c + 0x1150) = *(s128 *)c->worldPos;
     F(c, 0x1154) = F(c, 0x1154) - F(c, 0x394);
     ResetCharacterClassSyncMode(c);
     ResetCharacterClassMotInterpInfo(c);
@@ -396,10 +396,10 @@ static void func_00000218(int obj, int unused)
     ResetCharacterObjGeoDynamics(obj);
     ResetDamageClass(dmg);
     CallLayoutObjDebugResetFunc(obj);
-    *(char *)(c + 0x9C4) = 1;
+    *(char *)((char *)c + 0x9C4) = 1;
     sp = &L.slide;
-    if (SlideCollisionFinder4D(sp, I(c, 0x138), P(c, 0x134), db, 0, F(c, 0xE0C), 0.01f) != 0) {
-        *(s128 *)P(c, 0x134) = *sp;
+    if (SlideCollisionFinder4D(sp, (int)c->lastWorldPos, c->worldPos, db, 0, c->finderSphere[3], 0.01f) != 0) {
+        *(s128 *)c->worldPos = *sp;
         RADIUS_IF(sp, 1, 0.1f);
         DebugDispCollisionDB(L.dbg, 0);
     }
@@ -589,7 +589,7 @@ static void func_00000F38(void *obj)
 {
     KPrintfContext ctx;
     float eul[4] __attribute__((aligned(16)));
-    char *lc = GetLayoutClass(obj);
+    ObjLayout *lc = GetLayoutClass(obj);
     float x;
     float y;
     float dy;
@@ -603,16 +603,16 @@ static void func_00000F38(void *obj)
     iosDlPushLayer(0x1D);
     iosInitKPrintfContext(&ctx, 0, 1, x, y, 0.5f, 1.0f, 0.5f, 1.0f);
     iosSetKPrintfLocateContext(&ctx, x, y);
-    if (lc[0x150] != 0)
+    if (((char *)lc)[0x150] != 0)
         kprintfContext(&ctx, "\245\307\245\320\245\303\245\260\260\334\306\260\245\342\241\274\245\311");
     else
         kprintfContext(&ctx, "\304\314\276\357\260\334\306\260\245\342\241\274\245\311");
     y += dy;
     iosSetKPrintfLocateContext(&ctx, x, y);
-    p = *(float **)(lc + 0x134);
+    p = lc->worldPos;
     y += dy;
     kprintfContext(&ctx, "\260\314\303\326 %.2f %.2f %.2f", -p[0], p[1], -p[2]);
-    GetEulerYXZFromQuaternion(eul, *(void **)(lc + 0x13C));
+    GetEulerYXZFromQuaternion(eul, lc->worldQuat);
     iosSetKPrintfLocateContext(&ctx, x, y);
     kprintfContext(&ctx, "\262\363\305\276 %.2f %.2f %.2f", eul[0] * 57.29578f, -(eul[1] * 57.29578f), eul[2] * 57.29578f);
     iosDlPopLayer();
@@ -645,7 +645,7 @@ static void func_00001170(void *obj)
 {
     char ctx[0x40] __attribute__((aligned(16)));
     ObjCharacter *c;
-    char *who;
+    ObjCharacter *who;
     void *horse;
     int n;
     char *db;
@@ -670,7 +670,7 @@ static void func_00001170(void *obj)
     if (horse != 0)
         who = GetCharacterClass(horse);
     if (D_001798CC == 7) {
-        Finder *f7 = (Finder *)(who + 0xE20);
+        Finder *f7 = (Finder *)(who->finder);
 
         n = f7->count;
         if (f7->max < n)
@@ -698,7 +698,7 @@ static void func_00001170(void *obj)
             }
         }
     } else if (D_001798CC == 6) {
-        Finder *f = (Finder *)(who + 0xE20);
+        Finder *f = (Finder *)(who->finder);
 
         n = f->count;
         if (f->max < n)
@@ -713,7 +713,7 @@ static void func_00001170(void *obj)
         }
         DebugDispCollisionFinder(f, 2, 0);
     } else if (D_001798CC == 3) {
-        DebugDispCollisionFinderKeep(who + 0xE20, F(c, 0xE0C));
+        DebugDispCollisionFinderKeep(who->finder, F(c, 0xE0C));
     } else {
         int mode = 0;
 
@@ -721,7 +721,7 @@ static void func_00001170(void *obj)
             mode = 1;
         else if (D_001798CC == 4)
             mode = 2;
-        DebugDispCollisionFinder(who + 0xE20, mode, 0);
+        DebugDispCollisionFinder(who->finder, mode, 0);
         if (mode < 2 && I(c, 0x124) != 0 && (unsigned int)(I(c, 0xF0) - 2) < 3)
             DebugDispCollisionDBShine(GetGeometryPointerCollisionDB(c->parentPoint), 0.18f);
         if (D_001798CC == 5) {
@@ -730,7 +730,7 @@ static void func_00001170(void *obj)
             int nodes[0x300];
 
             InitializeCollisionFinder(finder, entries, nodes, 0x100, -1);
-            GetCollisionDBCallBack(finder, I(who, 0xE38) + S(who, 0x370) * 4, P(who, 0x134), P(who, 0x138), 0, 0, 0, func_00007988, 0, F(who, 0xE34));
+            GetCollisionDBCallBack(finder, I(who, 0xE38) + S(who, 0x370) * 4, who->worldPos, who->lastWorldPos, 0, 0, 0, func_00007988, 0, who->finderRadius);
             DebugDispCollisionFinder(finder, 0, 0);
             FlushCollisionFinder(finder);
         }
@@ -899,7 +899,7 @@ static inline void quatMulInto(void *d, void *a, void *b)
 /* Draws the rotation of every bone of a character, one ring per Euler axis. Nothing calls it. */
 static void func_00001620(void *obj)
 {
-    char *c = GetCharacterClass(obj);
+    ObjCharacter *c = GetCharacterClass(obj);
     ObjLayout *lay;
     char *joint;
     char *quat;
@@ -907,9 +907,9 @@ static void func_00001620(void *obj)
     int i;
     int ztest;
 
-    if (D_001798B8 == 0 || c == 0 || P(c, 0x358) == 0)
+    if (D_001798B8 == 0 || c == 0 || c->skeleton == 0)
         return;
-    joint = P(P(c, 0x358), 8);
+    joint = P(c->skeleton, 8);
     lay = GetLayoutClass(obj);
     i = lay->nodeCount;
     mtx = P(lay, 0x158);
@@ -946,7 +946,7 @@ static void func_00001620(void *obj)
     iosDlPopLayer();
 }
 
-static void func_00001D18(char *o)
+static void func_00001D18(ObjLayout *o)
 {
     float ctx[16];
     int n = 15;
@@ -954,11 +954,11 @@ static void func_00001D18(char *o)
     float dy;
     float y = 128.0f;
     float *flag;
-    float v = *(float *)(*(char **)(o + 0x19C) + 0x88);
+    float v = *(float *)(o->dynamics + 0x88);
     char *gv;
 
     while (1) {
-        if (iosInitKPrintfContext3D(ctx, *(int *)(o + 0x134), 1, 0,
+        if (iosInitKPrintfContext3D(ctx, (int)o->worldPos, 1, 0,
                                     v < 0.0f ? 0.2f : 1.0f,
                                     v < 0.0f ? 0.5f : 0.2f,
                                     v < 0.0f ? 1.0f : 0.2f, 1.0f)) {
@@ -988,7 +988,7 @@ int DebugGetGlobalDiffWith2ndController(V4u *out)
     V4u a;
     V4u pad;
     V4u b;
-    char *cls;
+    ObjLayout *cls;
     int r = 0;
 
     cls = GetLayoutClass(get_main_cameraman_camera_obj());
@@ -1013,7 +1013,7 @@ int DebugGetGlobalDiffWith2ndController(V4u *out)
     }
     b.f[1] = b.f[1] < 0.0f ? b.f[1] * -b.f[1] : b.f[1] * b.f[1];
     a.f[0] = -a.f[0];
-    GetMoveVectorOnWV(out, &a, &b, *(int *)(cls + 0x164), 1.0f);
+    GetMoveVectorOnWV(out, &a, &b, (int)cls->inverseMatrices, 1.0f);
     return r;
 }
 
@@ -1023,7 +1023,7 @@ int DebugGlobalMoveWith1stController(V4u *out, V4u *in)
     V4u pad;
     V4u b;
     V4u mv;
-    char *cls;
+    ObjLayout *cls;
 
     cls = GetLayoutClass(get_main_cameraman_camera_obj());
     memset(&a, 0, 0x10);
@@ -1044,7 +1044,7 @@ int DebugGlobalMoveWith1stController(V4u *out, V4u *in)
     }
     b.f[1] = b.f[1] < 0.0f ? b.f[1] * -b.f[1] : b.f[1] * b.f[1];
     a.f[0] = -a.f[0];
-    GetMoveVectorOnWV(&mv, &a, &b, *(int *)(cls + 0x164), gcGlobalVar.dt * 30.0f);
+    GetMoveVectorOnWV(&mv, &a, &b, (int)cls->inverseMatrices, gcGlobalVar.dt * 30.0f);
     vu0_add3(out, in, &mv);
     return 0;
 }
@@ -1309,18 +1309,18 @@ static inline float clampAngle(float s, float lim)
 }
 
 /* Debug overlay: draws the angle arcs for o and prints them. */
-static void func_00002DB8(char *o, void *ctx)
+static void func_00002DB8(ObjCharacter *o, void *ctx)
 {
     float mtx[16] __attribute__((aligned(16)));
     typedef struct { float f[4]; } __attribute__((aligned(16))) Col;
-    char **sub = (char **)(o + 0x1C0);
+    char **sub = (char **)(o->anim);
     float t, a, r;
 
     if (*GetGlDebugSw() != 0) {
     {
     register float *m asm("$2") = mtx;
-    register void *q asm("$3") = *(void **)(o + 0x13C);
-    register void *p asm("$4") = *(void **)(o + 0x134);
+    register void *q asm("$3") = o->worldQuat;
+    register void *p asm("$4") = o->worldPos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1366,37 +1366,37 @@ static void func_00002DB8(char *o, void *ctx)
     CL(r, a, 3.1415926f);
     {
     Col c0 = { { 0.099999996f, 0.29999999f, 0.19999999f, 0.099999996f } };
-    disphalfarc(&c0, r, *(float *)(o + 0xE34));
-    disphalfarc(&c0, -r, *(float *)(o + 0xE34));
+    disphalfarc(&c0, r, o->finderRadius);
+    disphalfarc(&c0, -r, o->finderRadius);
     }
 
     a = t < 0.0f ? 3.1415926f : t * 0.0174532933f / 30.0f;
     CL(r, a, 3.1415926f);
     {
     Col c1 = { { 0.099999996f, 0.59999998f, 0.19999999f, 0.29999999f } };
-    disphalfarc(&c1, r, *(float *)(o + 0xE34));
-    disphalfarc(&c1, -r, *(float *)(o + 0xE34));
+    disphalfarc(&c1, r, o->finderRadius);
+    disphalfarc(&c1, -r, o->finderRadius);
     }
 
-    a = -(*(float *)(o + 0x72C) * 0.0174532933f);
+    a = -(o->turnRate * 0.0174532933f);
     r = clampAngle(a, 6.2831852f);
     {
     Col c2 = { { 0.099999996f, 0.29999999f, 0.5f, 0.39999999f } };
-    disphalfarc(&c2, r, *(float *)(o + 0xE34) * 0.7f);
+    disphalfarc(&c2, r, o->finderRadius * 0.7f);
     }
 
-    a = -(*(float *)(o + 0x72C) * 0.0174532933f) / 30.0f;
+    a = -(o->turnRate * 0.0174532933f) / 30.0f;
     r = clampAngle(a, 6.2831852f);
     {
     Col c3 = { { 0.099999996f, 0.19999999f, 0.29999999f, 0.59999998f } };
-    disphalfarc(&c3, r, *(float *)(o + 0xE34) * 0.7f);
+    disphalfarc(&c3, r, o->finderRadius * 0.7f);
     }
 
     if (t < 0.0f)
         kprintfContextCentering(ctx, "\xb2\xf3\xc5\xbe\xa5\xea\xa5\xdf\xa5\xc3\xa5\xc8: \xa1\xe7/ \xc9\xc3\n");
     else
         kprintfContextCentering(ctx, "\xb2\xf3\xc5\xbe\xa5\xea\xa5\xdf\xa5\xc3\xa5\xc8: %.2f\xa1\xeb/\xc9\xc3(%.2f)\n", t,
-                                *(float *)(o + 0x72C));
+                                o->turnRate);
     }
     }
 }
@@ -1632,7 +1632,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
     char name[16];
     V4f pos;
     char *lay;
-    char *chara;
+    ObjCharacter *chara;
     char *horse;
     char *sub;
     int i;
@@ -1670,11 +1670,11 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
         WHITE(ctx);
         kprintfContext(ctx, RO_0017C218);
         BLUE(ctx);
-        kprintfContext(ctx, RO_0017C228, I(chara, 0xE20), I(chara, 0xE3C));
+        kprintfContext(ctx, RO_0017C228, *(int *)chara->finder, I(chara, 0xE3C));
         WHITE(ctx);
         kprintfContext(ctx, RO_0017C230);
         BLUE(ctx);
-        kprintfContext(ctx, RO_0017C240, F(chara, 0xE34));
+        kprintfContext(ctx, RO_0017C240, chara->finderRadius);
         GetCharacterClass(obj);
     }
     if (mode == 10)
@@ -1698,12 +1698,12 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
     if (chara != 0) {
         glColor4f(0.3f, 0.1f, 0.0f, 1.0f);
         glDisable(8);
-        DebugSetTurnFront(P(lay, 0x134), F(chara, 0xE34));
-        DebugDispArc((float)I(chara, 0xE20) / (float)I(chara, 0xE3C), 0.0f, 0.02f, 0.8f, 0.95f);
+        DebugSetTurnFront(P(lay, 0x134), chara->finderRadius);
+        DebugDispArc((float)*(int *)chara->finder / (float)I(chara, 0xE3C), 0.0f, 0.02f, 0.8f, 0.95f);
     }
-    sub = chara + 0x200;
+    sub = chara->damage;
     {
-        char *mot = chara + 0x1C0;
+        char *mot = chara->anim;
 
         if (chara != 0 && mot != 0) {
             char *res = P(mot, 0) ? P(mot, 0) + 0x50 : 0;
@@ -1716,17 +1716,17 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
             else
                 anb = RO_0017C278;
             glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-            DebugDispRadiusIndicator(P(lay, 0x134), F(chara, 0xE34), 1);
+            DebugDispRadiusIndicator(P(lay, 0x134), chara->finderRadius, 1);
             if (mode != 0) {
-                kprintfContextCentering(ctx, RO_0017C108, P(chara, 0x750) ? P(P(chara, 0x750), 8) : RO_0017C280);
-                kprintfContextCentering(ctx, RO_0017C288, B(chara, 0xC40) ? P(P(chara, 0xC44), 8) : RO_0017C280);
+                kprintfContextCentering(ctx, RO_0017C108, *(char**)&chara->controlMode ? P(*(char**)&chara->controlMode, 8) : RO_0017C280);
+                kprintfContextCentering(ctx, RO_0017C288, chara->requestCount ? P(*(char* *)chara->request, 8) : RO_0017C280);
                 COLOR(ctx, 0.5f, 0.8f, 1.0f, 1.0f, 0);
                 kprintfContextCentering(ctx, RO_0017C108, P(mot, 0) ? P(P(mot, 0), 0) : RO_0017C278);
                 kprintfContextCentering(ctx, RO_0017C108, anb);
                 WHITE(ctx);
                 kprintfContextCentering(ctx, RO_0017C2A0, F(mot, 8), frames, frames + 1, F(mot, 0x18));
                 WHITE(ctx);
-                if (B(chara, 0x5E2) != 0) {
+                if (chara->shiftable != 0) {
                     COLOR(ctx, 0.0f, 1.0f, 1.0f, 1.0f, 0);
                     kprintfContextCentering(ctx, RO_0017C2C0, F(mot, 0x1C), F(chara, 0x5D0));
                 } else {
@@ -1740,15 +1740,15 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                     kprintfContextCentering(ctx, RO_0017C308, F(chara, 0x574));
                 }
                 WHITE(ctx);
-                if (F(chara, 0x724) < 0.0f || F(chara, 0x724) >= 1.0f) {
+                if (chara->interpRatio < 0.0f || chara->interpRatio >= 1.0f) {
                     kprintfContextCentering(ctx, RO_0017C320);
                 } else {
                     float len;
                     float cur;
 
                     COLOR(ctx, 1.0f, 1.0f, 0.0f, 1.0f, 0);
-                    len = F(chara, 0x720);
-                    cur = len * F(chara, 0x724);
+                    len = chara->interpLength;
+                    cur = len * chara->interpRatio;
                     if (P(mot, 0) != 0)
                         cur *= F(mot, 0x2C);
                     kprintfContextCentering(ctx, RO_0017C330, cur, len);
@@ -1783,35 +1783,35 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 GetCharacterClassControlFrontDirection(&front, chara);
                 TO_RADIUS(&front)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &front, F(chara, 0xE34) * 0.2f, 0);
+                DebugDispArrow(P(lay, 0x134), &front, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.07f, 0.07f, 0.0f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &front, F(chara, 0xE34) * 0.2f, 1);
-                quat = chara + 0x470;
+                DebugDispArrow(P(lay, 0x134), &front, chara->finderRadius * 0.2f, 1);
+                quat = chara->motionQuat;
                 axisZ(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, F(chara, 0xE34) * 0.2f, 0);
+                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.0f, 0.07f, 0.07f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, F(chara, 0xE34) * 0.2f, 1);
+                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 1);
                 axisY(&axis, quat);
                 TO_RADIUS(&axis)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, F(chara, 0xE34) * 0.2f, 0);
+                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.0f, 0.07f, 0.07f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &axis, F(chara, 0xE34) * 0.2f, 1);
+                DebugDispArrow(P(lay, 0x134), &axis, chara->finderRadius * 0.2f, 1);
                 GetCharacterClassMotionFrontDirection(&motion, chara);
                 TO_RADIUS(&motion)
                 glColor4f(0.4f, 0.4f, 0.4f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &motion, F(chara, 0xE34) * 0.2f, 0);
+                DebugDispArrow(P(lay, 0x134), &motion, chara->finderRadius * 0.2f, 0);
                 glColor4f(0.15f, 0.03f, 0.0f, 1.0f);
-                DebugDispArrow(P(lay, 0x134), &motion, F(chara, 0xE34) * 0.2f, 1);
+                DebugDispArrow(P(lay, 0x134), &motion, chara->finderRadius * 0.2f, 1);
 
                 if (I(chara, 0xF3C) != 0)
                     {
-                        gpinfo(RO_0017C440, chara + 0xEF0, 0.0f, 1.0f, 1.0f);
+                        gpinfo(RO_0017C440, (char *)chara + 0xEF0, 0.0f, 1.0f, 1.0f);
                     }
                 if (I(chara, 0xE70) != 0) {
-                    gpinfo(RO_0017C448, chara + 0xE90, 1.0f, 0.7f, 1.0f);
+                    gpinfo(RO_0017C448, (char *)chara + 0xE90, 1.0f, 0.7f, 1.0f);
                     if (mode != 0) {
                         if (I(chara, 0xED0) != 0) {
                             kprintfContextCentering(ctx, RO_0017C450);
@@ -1822,7 +1822,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                             kprintfContextCentering(ctx, RO_0017C478, F(chara, 0xE88), F(chara, 0xF48), F(chara, 0xEE8));
                             kprintfContextCentering(ctx, RO_0017C500, F(chara, 0xF4C), F(chara, 0xE84));
                         }
-                        DebugDispCollisionEdge(chara + 0xE74, 1);
+                        DebugDispCollisionEdge((char *)chara + 0xE74, 1);
                     }
                 } else if (I(chara, 0xF3C) != 0) {
                     if (mode != 0)
@@ -1831,17 +1831,17 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 if (I(chara, 0xFBC) != 0) {
                     V4f fp;
 
-                    GetGeometryPointerPosition(&fp, chara + 0xF70);
+                    GetGeometryPointerPosition(&fp, chara->parentInfo);
                     TEXT3P(&fp, RO_0017C538, 1.0f, 1.0f, 0.0f)
-                    geomMark(chara + 0xF70);
+                    geomMark(chara->parentInfo);
                     if (mode != 0)
                         kprintfContextCentering(ctx, RO_0017C540);
                 }
-                if (I(chara, 0xFD0) != 0) {
-                    char *g = chara + 0xFD0;
+                if (*(int *)chara->interpInfo != 0) {
+                    char *g = chara->interpInfo;
 
-                    TEXT3P(chara + 0xFE0, RO_0017C550, 0.0f, 1.0f, 0.0f)
-                    MARK(chara + 0xFE0)
+                    TEXT3P((char *)chara + 0xFE0, RO_0017C550, 0.0f, 1.0f, 0.0f)
+                    MARK((char *)chara + 0xFE0)
                     if (mode != 0)
                         kprintfContextCentering(ctx, RO_0017C558, fsqrtInPlace(F(g, 4)), F(g, 8));
                 }
@@ -2238,7 +2238,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
     int *node;
     int cur;
     ObjLayout *lay;
-    char *chr;
+    ObjCharacter *chr;
     float k;
     char *iq;
     s128 *zv;
@@ -2281,7 +2281,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                     ((void (*)(char *, float))UpdateCharacterClassGeometry)(chr, k);
                     r2 = *(int *)((char *)lay + 0x13C);
                     r3 = *(int *)((char *)lay + 0x134);
-                    charrootdyn_getRegularColFinderPosition(chr + 0x4C0, chr, r2, r3);
+                    charrootdyn_getRegularColFinderPosition(chr->finderPos, chr, r2, r3);
                     UpdateCharacterClassPastGeometry(chr);
                     SetCharacterObjDemoCutFinishFlag(cur, 1);
                 } else {
@@ -2500,7 +2500,7 @@ static void func_00005B68(void)
         char *man = get_main_cameraman();
 
         if (man != 0 && D_00179A58 != 0) {
-            char *lay = get_camera_obj_layout_class(get_main_cameraman_camera_obj());
+            ObjLayout *lay = get_camera_obj_layout_class(get_main_cameraman_camera_obj());
             char *target = get_cur_camera_target(man);
 
             if (target != 0) {
@@ -2518,11 +2518,11 @@ static void func_00005B68(void)
                 V4 m[4];
                 int i;
 
-                matMul(full, P(lay, 0x158), P(lay, 0x168));
-                vu0_apply(&dir, P(lay, 0x158), &ZUnitVector);
-                vu0_apply(&up, P(lay, 0x158), &YUnitVector);
+                matMul(full, lay->matrices, lay->lastMatrices);
+                vu0_apply(&dir, lay->matrices, &ZUnitVector);
+                vu0_apply(&up, lay->matrices, &YUnitVector);
                 GetQuaternionByAxisDirZY(&q1, &dir, &up);
-                matInverse((float *)inv, (float *)P(lay, 0x168));
+                matInverse((float *)inv, (float *)lay->lastMatrices);
                 vu0_apply(&dir2, inv, &ZUnitVector);
                 vu0_apply(&up2, inv, &YUnitVector);
                 GetQuaternionByAxisDirZY(&q2, &dir2, &up2);
@@ -2532,10 +2532,10 @@ static void func_00005B68(void)
 
                     quatInterp(&q, &q1, &q2, t);
                     norm4(&q, &q);
-                    lerp3(&pos, P(lay, 0x158) + 0x30, &inv[3], u);
+                    lerp3(&pos, lay->matrices + 0x30, &inv[3], u);
                     quatToMatrix(m, &q, &pos);
                     matInverse((float *)m, (float *)m);
-                    matMul(mats[i], P(lay, 0x158), m);
+                    matMul(mats[i], lay->matrices, m);
                 }
                 {
                     V4 base;
@@ -2742,9 +2742,9 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     float dy;
     float dist = 5.0f;
     float len;
-    char *chara;
+    ObjCharacter *chara;
     ObjLayout *lay;
-    char *base;
+    ObjLayout *base;
     char *target;
 
     iosInitKPrintfContext(ctx, 0, 1, 100.0f, 0.0f, 0.5f, 1.0f, 0.5f, 1.0f);
@@ -2816,23 +2816,23 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
                 target = o;
                 base = chara;
             }
-            if (P(base, 0x124) != 0) {
+            if (*(char**)&base->hasParent != 0) {
                 V4 *p = &pos;
 
-                GetGeometryPointerPosition(p, base + 0xC0);
+                GetGeometryPointerPosition(p, base->parentPoint);
                 if (chara != 0) {
                     if (I(chara, 0x438) == MotRootDyn_XZ) {
                         memset(&w, 0, 0x10);
-                        w.y = F(P(chara, 0x358), 0x14);
+                        w.y = F(chara->skeleton, 0x14);
                         v = w;
-                        rotate(&v, P(base, 0x13C));
+                        rotate(&v, base->worldQuat);
                         vu0_add3(p, p, &v);
                     } else {
                         Q(&pos) = Q(P(lay, 0x134));
                     }
                 }
             } else {
-                Q(&pos) = Q(P(base, 0x134));
+                Q(&pos) = Q(base->worldPos);
             }
         } else {
             Q(&pos) = Q(P(lay, 0x134));
@@ -2911,7 +2911,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     }
     if (chara != 0) {
         /* The hit buffer covers v, w, d, scr and view; the hit position lands in view. */
-        if (ClipCollisionDirectCallBack(&v, at, &tmp, I(chara, 0xE38) + *(short *)(chara + 0x370) * 4, 0, 0, 0, func_00007E78, 0))
+        if (ClipCollisionDirectCallBack(&v, at, &tmp, I(chara, 0xE38) + *(short *)((char *)chara + 0x370) * 4, 0, 0, 0, func_00007E78, 0))
             Q(&tmp) = Q(&view);
         Q(&D_00179A90) = Q(&pos);
         Q(&D_00179AA0) = Q(&tmp);
@@ -3232,9 +3232,9 @@ void *getDebugSnapShotSizeX(void)
     return &D_0017991C;
 }
 
-void DebugDispMotionTurnRequest(char *obj)
+void DebugDispMotionTurnRequest(ObjCharacter *obj)
 {
-    int idx = *(int *)(obj + 0xC54);
+    int idx = obj->directionMode;
     int ok = 1;
     short k;
 
@@ -3245,10 +3245,10 @@ void DebugDispMotionTurnRequest(char *obj)
     ok = 0;
 done:
     if ((unsigned)(D_001798B8 - 1) < 2 && ok) {
-        D_00179930[idx].font.i = *(int *)(obj + 0x134);
-        k = *(short *)(obj + 0x370);
+        D_00179930[idx].font.i = (int)obj->worldPos;
+        k = *(short *)((char *)obj + 0x370);
         if (k == 2 || k == 4 || k == 3) {
-            createScriptObj(func_00004E50, &D_00179930[*(int *)(obj + 0xC54)], rootPtn, 0x1000, 0, 1, 0, 0);
+            createScriptObj(func_00004E50, &D_00179930[obj->directionMode], rootPtn, 0x1000, 0, 1, 0, 0);
         }
     }
 }
