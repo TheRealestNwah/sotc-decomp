@@ -12,5 +12,9 @@ typedef struct {
 } __attribute__((aligned(16))) DofPosition;
 
 void depthOfField(void);
+int *getDepthOfFieldSw(void);
+int *getDepthOfFieldLevel(void);
+int *getDepthOfFieldPlanes(void);
+int *getDepthOfFieldNearZ(void);
 
 #endif /* MANAGER_DEPTH_OF_FIELD_H */

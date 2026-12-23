@@ -1,5 +1,5 @@
 /* Downsample the frame buffer through three scratch surfaces, then blend it
- * back D_001303C8 times. Each pass uses the projected focus depth shifted
+ * back dofPlanes times. Each pass uses the projected focus depth shifted
  * right by the pass index. The nested scopes let the surface table and
  * copy temporaries reuse stack slots in the same order as bgEnd. */
 #include "manager/depth_of_field.h"
@@ -19,10 +19,16 @@ extern void gsReg(long reg, long data);
 extern void gsRegEnd(void);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
 extern int FBOfs[4];
-extern int D_001303C0;
-extern int D_001303C4;
-extern int D_001303C8;
-extern int D_001303CC;
+
+/* The effect's settings, set through the accessors below. */
+#define dofSw D_001303C0
+#define dofLevel D_001303C4 /* Halvings: 1 or 2. */
+#define dofPlanes D_001303C8
+#define dofNearZ D_001303CC
+extern int dofSw;
+extern int dofLevel;
+extern int dofPlanes;
+extern int dofNearZ;
 extern int D_001303D0[4];
 
 static inline void dofCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *rgba)
@@ -95,10 +101,10 @@ void depthOfField(void)
         s.s[3].height = 0x40;
         t = s;
     }
-    if (D_001303C0 != 0) {
+    if (dofSw != 0) {
         DofPosition pos;
 
-        pos = (DofPosition){ { 0.0f, 0.0f, (float)D_001303CC, 1.0f } };
+        pos = (DofPosition){ { 0.0f, 0.0f, (float)dofNearZ, 1.0f } };
         {
             char *m = iosgluGetCameraContext() + 0x4A0;
             __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
@@ -124,9 +130,9 @@ void depthOfField(void)
         gsReg(0x47, 0x31001);
         gsReg(8, 5);
         dofCopy(&t.s[1], &t.s[0], FBOfs[0], FBOfs[1], D_001303D0);
-        if (D_001303C4 > 0) {
+        if (dofLevel > 0) {
             dofDownsample(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001303D0);
-            if (D_001303C4 >= 2) {
+            if (dofLevel >= 2) {
                 dofDownsample(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001303D0);
                 {
                     /* Read the return offsets in X, Y order and keep X in $t0. */
@@ -167,10 +173,10 @@ void depthOfField(void)
                 gsReg(0x40, ((unsigned long)(t.s[0].width - 1) << 16) | ((unsigned long)(t.s[0].height - 1) << 48));
                 gsReg(6, (unsigned long)t.s[1].tbp | ((unsigned long)(t.s[1].width >> 6) << 14) | ((unsigned long)1 << 20)
                              | ((unsigned long)t.s[1].tw << 26) | ((unsigned long)t.s[1].th << 30) | ((unsigned long)1 << 34));
-                for (i = 0; i < D_001303C8; i++) {
+                for (i = 0; i < dofPlanes; i++) {
                     BgVec color;
 
-                    color.v[3] = (0x80 / D_001303C8) * (i + 1);
+                    color.v[3] = (0x80 / dofPlanes) * (i + 1);
                     color.v[0] = 0x80;
                     color.v[1] = 0x80;
                     color.v[2] = 0x80;
@@ -183,4 +189,24 @@ void depthOfField(void)
         iosSetRootDC();
         iosDlPopLayer();
     }
+}
+
+int *getDepthOfFieldSw(void)
+{
+    return &dofSw;
+}
+
+int *getDepthOfFieldLevel(void)
+{
+    return &dofLevel;
+}
+
+int *getDepthOfFieldPlanes(void)
+{
+    return &dofPlanes;
+}
+
+int *getDepthOfFieldNearZ(void)
+{
+    return &dofNearZ;
 }
