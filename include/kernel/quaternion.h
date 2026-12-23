@@ -64,5 +64,7 @@ void GetQuaternionByEulerXYZExact(float *q, float x, float y, float z);
 int GetLimitationQuaternion(float *out, float *q, float limit);
 void GetZDirFromQuaternion(float *dir, float *quat);
 void GetQuaternionByDegEulerYXZ(float *q, float x, float y, float z);
+float GetQuaternionAxisRotInfo(float *axis, float *q);
+void SetQuaternionByCosineAxisRotateV(float *q, float *axis, float c);
 
 #endif /* KERNEL_QUATERNION_H */
