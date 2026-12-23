@@ -49,9 +49,17 @@ extern void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(void *, void *, void
 extern void charrootdyn_getLocalOffsetFromParentGP(void *, void *, void *, void *);
 extern void charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
 extern int charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(void *, void *, void *, void *, float, float, void *, void *);
+#ifdef TARGET_PC
+#define charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, int, int, float, float))charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit)(a0, a1, a2, a3, a6, a7, a4, a5)
+#endif
 extern int charrootdyn_clipNoStopCollisionFinder(void *, void *, void *, void *);
 extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void *);
 extern int charrootdyn_getCollisionDB(void *, void *, void *, void *, void *, float, void *);
+#ifdef TARGET_PC
+#define charrootdyn_getCollisionDB(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))charrootdyn_getCollisionDB)(a0, a1, a2, a3, a4, a6, a5)
+#endif
 extern int **GetAnimationClass(void);
 extern int ClipCollisionFinderWithKeep_VWallOnly(void *, void *, void *, void *, float);
 extern int charrootdyn_getCyclicCollisionDetectZY(void *, void *, void *, int, void *, float);
@@ -76,6 +84,10 @@ extern void charrootdyn_setVColFindFlag(char *, void *, float);
 extern void charrootdyn_getOffsetGlobalPos(void *, char *, float, float);
 extern int charrootdyn_checkIYplane4D(void *, char *, float, float);
 extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *, float, float, void *);
+#ifdef TARGET_PC
+#define charrootdyn_detectCharClimbableWall(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float, float))charrootdyn_detectCharClimbableWall)(a0, a3, a4, a5, a6, a9, a1, a2, a7, a8)
+#endif
 extern void charrootdyn_getUpperEdgeEffectiveHeight(void *, char *, void *, float, float);
 extern int ClipCollisionFinderWithKeep(void *, void *, void *, void *, float);
 extern int charrootdyn_getLandingSurface(void *, void *, void *, void *, float);
@@ -506,7 +518,11 @@ void motrootdyn_parent_from_falldown(void *m, char *cls)
     vu0_cross(&v, &dx, plane);
     vu0_normalize3(&v, &v);
     vu0_axisZ(&dz, *(VecF **)(cls + 0x13C));
+#ifdef TARGET_PC
+    ((void (*)(void *, void *, void *, void *))GetDifferencialQuaternionWithNoRegularize)(&q, &v, &dz, &dx);
+#else
     GetDifferencialQuaternionWithNoRegularize(&q, &v, &dz);
+#endif
     vu0_quatMul(&q, &q, *(VecF **)(cls + 0x13C));
     dirYQ(&dy, &q);
     flip(&q, &q, innerProductQ(&dy, plane));
@@ -1634,7 +1650,11 @@ void motrootdyn_startxzfit_common(void *motion, char *c)
 
 void motrootdyn_startxzfit_from_falldown(int arg0, int arg1, int arg2)
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int))motrootdyn_parent_from_falldown)(arg0, arg1);
+#else
     ((void (*)())motrootdyn_parent_from_falldown)();
+#endif
     ((void (*)(int, int, int))motrootdyn_startxzfit)(arg0, arg1, arg2);
 }
 
@@ -1665,7 +1685,11 @@ void motrootdyn_startxzfit_from_pendulum(void *m, char *c, void *p)
 
 void xzfit(int a, int b, float f0, int c, float f1, float f2, int d, float f3, int e)
 {
+#ifdef TARGET_PC
+    unsigned int *h = (unsigned int *)(*((int **(*)(int))GetAnimationClass)(a) + 3);
+#else
     unsigned int *h = (unsigned int *)(*GetAnimationClass() + 3);
+#endif
     int off = *h & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     char *dyn = (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;

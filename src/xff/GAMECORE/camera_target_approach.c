@@ -28,7 +28,7 @@ extern float CAM_doit_aim_angle_rot(void *, int, float, float, float, float, flo
 typedef float Vec4_act_approach_judge_ray_check_camera_target_approach[4] __attribute__((aligned(16)));
 extern void GAMEUTIL_get_direction_by_yaw(float *, float);
 extern int CAM_get_target_riding_obj(void *);
-extern void CAM_act_ray_check_for_camera(void *, float *, float *, int, int, int);
+extern PS2_VOID(int) CAM_act_ray_check_for_camera(void *, float *, float *, int, int, int);
 extern void GAMEUTIL_doit_status_manager(int, int, int, float);
 #ifdef TARGET_PC
 #define SUB3(out, a, b) { EeReg o0 = EE_REG(out); \
@@ -154,7 +154,7 @@ float act_pitch_rot_camera_target_approach(char *c, float pitch, float aim, floa
     return CAM_doit_aim_angle_rot(c + 0x44, on, pitch, aim, 0.0f, 0.0f, 100.0f, 1.0f, 40.0f, 0.8f, dt);
 }
 
-void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, float *look, char *st, CameraWork *cam, int t1)
+PS2_VOID(int) act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, float *look, char *st, CameraWork *cam, int t1)
 {
     Vec4_act_approach_judge_ray_check_camera_target_approach dir;
     Vec4_act_approach_judge_ray_check_camera_target_approach tmp;
@@ -171,7 +171,7 @@ void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, f
     pos[1] += 0.6f;
     vu0_scale3(tmp, dir, ((float (*)(void *, int))getApproachScale)(c, GAMEUTIL_get_cur_status_status_manager(st)));
     vu0_add3(look, pos, tmp);
-    CAM_act_ray_check_for_camera(a0, pos, look, t1, 0, CAM_get_target_riding_obj(c));
+    PS2_IMPLICIT(return) CAM_act_ray_check_for_camera(a0, pos, look, t1, 0, CAM_get_target_riding_obj(c));
 }
 
 int get_status_camera_target_approach(char *work)
@@ -208,7 +208,7 @@ static float getApproachScale(void *cam, int mode)
 {
     float r = 1.0f;
 
-    if (GAMEUTIL_get_riding_horse_object(((void * (*)(void))CAM_get_target_obj)()))
+    if (GAMEUTIL_get_riding_horse_object(((void * (*)(PS2_VOID()))CAM_get_target_obj)(PS2_IMPLICIT(cam))))
         r = 2.0f;
     if (mode == 1)
         r += 0.5f;

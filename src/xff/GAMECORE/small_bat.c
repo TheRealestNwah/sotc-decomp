@@ -8,6 +8,10 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_bat.h"
+#ifdef TARGET_PC
+#define SetQuaternionByCosineAxisRotateVWithNoRegularize(a0, a1, a2) \
+    ((void (*)(int, int, float))SetQuaternionByCosineAxisRotateVWithNoRegularize)(a0, a2, a1)
+#endif
 
 static void batDelete();
 static inline void normalizeXYZ(float *output, const float *input)

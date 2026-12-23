@@ -7,6 +7,38 @@
 #include "vu0.h"
 #include "gamecore/pause_map.h"
 
+#ifdef TARGET_PC
+#define PORT_spriteDrawSprite_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, float, float, float, float, float, float, int, int))spriteDrawSprite)(a0, a2, a1, a3, a4, a5, a6, a7, a8, a9)
+#else
+#define PORT_spriteDrawSprite_1 \
+    ((void (*)(void *, float, int, float, float, float, float, float, int, int))spriteDrawSprite)
+#endif
+#ifdef TARGET_PC
+#define PORT_spriteDrawSprite_2(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, float, float, float, float, float, float, int, int))spriteDrawSprite)(a0, a1, a4, a5, a6, a7, a8, a9, a2, a3)
+#else
+#define PORT_spriteDrawSprite_2 \
+    ((void (*)(void *, int, int, int, float, float, float, float, float, float))spriteDrawSprite)
+#endif
+#ifdef TARGET_PC
+#define PORT_spriteDrawSprite_3(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, float, float, float, float, float, float, int, int))spriteDrawSprite)(a0, a3, a1, a2, a4, a5, a6, a7, a8, a9)
+#else
+#define PORT_spriteDrawSprite_3 \
+    ((void (*)(void *, float, float, int, float, float, float, float, int, int))spriteDrawSprite)
+#endif
+#ifdef TARGET_PC
+#define PORT_texAnimationOne_4(a0, a1, a2) ((float (*)(int, float, float))texAnimationOne)(a0, a1, a2)
+#else
+#define PORT_texAnimationOne_4 ((void (*)(int, float, float))texAnimationOne)
+#endif
+#ifdef TARGET_PC
+#define PORT_pauseMapDrawBossIcons_5(a0, a1, a2, a3) ((void (*)(int, float))pauseMapDrawBossIcons)(a0, a3)
+#else
+#define PORT_pauseMapDrawBossIcons_5 ((void (*)(int, void *, void *, float))pauseMapDrawBossIcons)
+#endif
+
 typedef struct {
     char pad[0x168];
     float time;
@@ -178,6 +210,9 @@ extern EE_LONG iosDlPopLayer(void);
 extern void texTransRequest(int, int, int);
 extern void gsRegBegin(void);
 extern void gsReg(int, int);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern void glDisable(int);
 extern void glEnable(int);
@@ -225,7 +260,7 @@ extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void *SCRGetFirstObj(void *);
 extern ObjLayout *GetLayoutClass(void *);
-extern int SpriteMenuGetPadEvent(void);
+extern int SpriteMenuGetPadEvent(PS2_VOID());
 extern void PauseMenuStart(int *, int *);
 extern int SpriteMenuIsFadeCheckSelectLayer(void *);
 extern void SpriteMenuSetDispFlagAll(void *, int);
@@ -234,7 +269,7 @@ extern void *gcCreateScriptObj(void *, int *, void *, int, int, int, const char 
 extern int getCurWeapon(void *);
 extern int chkPossessWeapon(int);
 extern void SCRPlayerGetWeapon(int);
-extern SpriteMenuClass *GetSpriteMenuClass(void);
+extern SpriteMenuClass *GetSpriteMenuClass(PS2_VOID());
 extern void fsEffectCreateSetScript(int, void *, int);
 extern void *get_main_cameraman(void);
 extern void *get_game_camera(void *);
@@ -247,14 +282,27 @@ extern void SetLayoutDisplayFlag(int);
 extern void *_SCRSetupLWSIgnorePauseSetStackSize(int, int, void *, void *, void *, int);
 extern void _SCRStartLWSIgnorePause(void *, int, int, int);
 extern void request_end_pause_rise_game_camera(void *, void *);
+#ifdef TARGET_PC
+#define request_end_pause_rise_game_camera(a, b) ((int (*)())request_end_pause_rise_game_camera)(a, b, 0, 0)
+#endif
 extern int is_end_pause_rise_game_camera(void *, void *);
 extern void scriptIntrSignal(int);
 extern int SpriteMenuGetLayerNoByHash(void *, int);
 extern float SpriteMenuGetFadeByLayer(void *, int);
 extern void screenBlur(int, int, int, int, float, float, int, int, int);
+#ifdef TARGET_PC
+#define screenBlur(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, int, int, int, int, float, float))screenBlur)(a0, a1, a2, a3, a6, a7, a8, a4, a5)
+#endif
 extern int gStatSaveDataGameFlagChk(int);
 extern void fadeOut(int, float, int);
+#ifdef TARGET_PC
+#define fadeOut(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a0, a2, a1)
+#endif
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern int SpriteMenuIsFadeCheckAllLayer(int);
 extern int SpriteMenuGetLayerStatus(int *, int);
 extern void SpriteMenuSetDispFlagByHash(int *, int, int);
@@ -295,12 +343,12 @@ static void map_log_thread(void);
 #define G(type, o) (*(type *)((char *)&gcGlobalVar + (o)))
 /* spriteDrawSprite with its first float moved before the int argument: EABI passes it in $f12 either way, and this
    argument order loads layer +0x1C ahead of +0x24 like the Original. */
-#define spriteDrawSpriteXFirst ((void (*)(void *, float, int, float, float, float, float, float, int, int))spriteDrawSprite)
+#define spriteDrawSpriteXFirst PORT_spriteDrawSprite_1
 #define U(p, o) (*(unsigned int *)((p) + (o)))
 /* spriteDrawSprite with its ints before its floats: EABI passes them the same, and the order
  * sets the argument registers up like the Original. */
-#define spriteDrawSpriteIntsFirst ((void (*)(void *, int, int, int, float, float, float, float, float, float))spriteDrawSprite)
-#define spriteDrawSpriteXYFirst ((void (*)(void *, float, float, int, float, float, float, float, int, int))spriteDrawSprite)
+#define spriteDrawSpriteIntsFirst PORT_spriteDrawSprite_2
+#define spriteDrawSpriteXYFirst PORT_spriteDrawSprite_3
 
 static inline void itof(V4 *out, V4 *in)
 {
@@ -584,7 +632,7 @@ static void draw_map_log(Menu *menu, int flag, float r, float g, float b, float 
         glEnd();
     }
     iosDlPopLayer();
-    ((void (*)(int, float, float))texAnimationOne)(tex, menu->anim, gcGlobalVar.frameTime);
+    PORT_texAnimationOne_4(tex, menu->anim, gcGlobalVar.frameTime);
 }
 
 static void add_map_log_point(float *pos, int arg1)
@@ -1051,7 +1099,7 @@ static void update_map_scroll(void *menu, int unused, char *w)
 static int pauseMapStep(void *menu, void *unused, PauseWork *w)
 {
     int ret = 0;
-    int pad = SpriteMenuGetPadEvent();
+    int pad = SpriteMenuGetPadEvent(PS2_IMPLICIT(menu));
 
     switch (w->state) {
     case 0:
@@ -1102,7 +1150,7 @@ static void run_pause_map(int *menu)
     float start, t;
     void *cam, *gcam, *cam0;
 
-    cls = (char *)GetSpriteMenuClass();
+    cls = (char *)GetSpriteMenuClass(PS2_IMPLICIT(menu));
     start = gcGlobalVar.time;
     fsEffectCreateSetScript(menu[0], menu, FsEffect_PAUSE_BLUR);
     cam0 = get_main_cameraman();
@@ -1310,13 +1358,13 @@ static void pauseMapDraw(int arg0, void *arg1, Obj2 *arg2, int arg3)
     float fade;
     int n;
 
-    ((void (*)(void))pauseMapUpdateSprites)();
+    ((void (*)(PS2_VOID()))pauseMapUpdateSprites)(PS2_IMPLICIT(arg0));
     (*(void (**)(int, int, int, int, float))((char *)arg1 + 0x28))(arg0, 0, 0, 0, gcGlobalVar.frameTime);
     ((void (*)(int, void *, void *))pauseMapDrawParts)(arg0, arg1, arg2);
     iosDlPushLayer(0x1A);
     t = (1.1f - D_0017B3A8) * 10.0f;
     if (t > zero) {
-        ((void (*)(int, void *, void *, float))pauseMapDrawBossIcons)(arg0, arg1, arg2, t);
+        PORT_pauseMapDrawBossIcons_5(arg0, arg1, arg2, t);
     }
     iosDlPopLayer();
     D_0017B3A8 += D_0017B3A8 * arg2->f20 * 30.0f * gcGlobalVar.frameTime;
@@ -1375,7 +1423,7 @@ static void pauseMapThread(int *menu, PauseParam *prm)
     SpriteMenuClass *cls;
     PauseCtx ctx;
 
-    cls = GetSpriteMenuClass();
+    cls = GetSpriteMenuClass(PS2_IMPLICIT(menu));
     fsEffectCreateSetScript(*menu, menu, FsEffect_PAUSE_BLUR);
     {
         register int one REGPIN("$3") = 1;

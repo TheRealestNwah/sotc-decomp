@@ -1,6 +1,7 @@
 #ifndef GAMECORE_KITE_PATH_H
 #define GAMECORE_KITE_PATH_H
 
+#include "port.h"
 #include "common.h"
 
 /* GAMECORE kite path work (src/xff/GAMECORE/kite_path.c): path points for
@@ -112,6 +113,6 @@ int Kite_CmpPathPoint(char *a, char *b);
 void Kite_InitKitePathPoint(KitePathPoint *p);
 void AI_UpdateLeaderPathWork(void *path, char *w);
 void AI_UpdateChildPathWork(char *work);
-void Kite_InitKiteAdvertisePathWork(void *arg0);
+void Kite_InitKiteAdvertisePathWork(void *arg0 PS2_IMPLICIT(, void *obj, float x, float y));
 
 #endif /* GAMECORE_KITE_PATH_H */

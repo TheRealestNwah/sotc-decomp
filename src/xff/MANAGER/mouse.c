@@ -6,8 +6,14 @@
 extern Mouse B_0014DBB8;
 extern float D_00137724; /* time of the last mouse report */
 extern float iosGetSecondFromTCount(int);
+#ifdef TARGET_PC
+#define iosGetSecondFromTCount(a0) ((float (*)(long long))iosGetSecondFromTCount)(a0)
+#endif
 extern int iosGetTCountExtension(void);
 extern void gsReg(int, EE_LONG);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void spriteDraw(int, int, int, int, int, int, int, int, int, int, int, int, int);

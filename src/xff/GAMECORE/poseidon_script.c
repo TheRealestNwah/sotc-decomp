@@ -42,6 +42,9 @@ extern void setAttainmentPosAndDirPos(char *, void *, void *);
 extern char gcGlobalVar[];
 extern char ZDirVector[];
 extern int setAttainmentPosAndDirAndLock(void *, float *, float *);
+#ifdef TARGET_PC
+#define setAttainmentPosAndDirAndLock(...) (((void (*)())setAttainmentPosAndDirAndLock)(__VA_ARGS__), 0)
+#endif
 static const unsigned int RO_NoLimit = 0xFFFFFFFF;
 extern void SCRGetCharNodePos(float *, void *, int);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);

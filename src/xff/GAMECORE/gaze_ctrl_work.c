@@ -35,6 +35,9 @@ extern void setGazeModeGazeIKWork(char *, int);
 extern void setGazeDirGazeIKWork(char *, void *);
 extern void updateGazeIKWork(char *, void *);
 extern int equipmentInvisibilityCloak(char *);
+#ifdef TARGET_PC
+#define equipmentInvisibilityCloak(...) ((int (*)())equipmentInvisibilityCloak)(0, 0, 0, 0)
+#endif
 extern int perceptionExec(int, char *, void *, void *);
 extern int DeleteTwoWayLink(Link *);
 extern void InitTwoWayLink(void *, int *);

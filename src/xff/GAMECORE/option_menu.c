@@ -1,6 +1,7 @@
 /* Option menu (GAMECORE): loads and applies the saved options, and runs the option menu script with its pages
    (top, screen position, progressive-scan test, button config). */
 
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/option_menu.h"
 
@@ -529,7 +530,7 @@ static void optionSliderPad(void *menu, int *x, unsigned flags, int mode, int va
         return;
     if (!(flags & 0x30))
         return;
-    if (SpriteMenuGetSelectLayer() != LAYER(menu, "OPTION_TOP"))
+    if (SpriteMenuGetSelectLayer(PS2_IMPLICIT(menu)) != LAYER(menu, "OPTION_TOP"))
         return;
     switch (mode) {
     case 0:

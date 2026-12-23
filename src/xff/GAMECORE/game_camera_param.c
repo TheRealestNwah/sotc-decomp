@@ -6,6 +6,31 @@
 #include "vu0.h"
 #include "gamecore/game_camera_param.h"
 
+#ifdef TARGET_PC
+#define PORT_blendCamParam_1(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, float, float))blendCamParam)(a0, a2, a4, a5, a6, a1, a3)
+#else
+#define PORT_blendCamParam_1 ((void (*)(int *, float, int *, float, int *, int, int))blendCamParam)
+#endif
+#ifdef TARGET_PC
+#define PORT_getBlendStep_2(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, int, int, int, float))getBlendStep)(a0, a1, a2, a3, a5, a6, a7, a4)
+#else
+#define PORT_getBlendStep_2 ((void (*)(float *, int *, float *, int *, float, int, char *, int *))getBlendStep)
+#endif
+#ifdef TARGET_PC
+#define PORT_blendCamParam_3(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, float, float))blendCamParam)(a0, a2, a4, a5, a6, a1, a3)
+#else
+#define PORT_blendCamParam_3 ((void (*)(char *, float, int, float, int, int, int))blendCamParam)
+#endif
+#ifdef TARGET_PC
+#define PORT_blendYawPitch_4(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, float, float))blendYawPitch)(a0, a2, a4, a1, a3)
+#else
+#define PORT_blendYawPitch_4 ((void (*)(char *, float, char *, float, char *))blendYawPitch)
+#endif
+
 /* Camera parameters: selects the parameter blocks that apply each frame and blends them. A call through a cast
    keeps the argument or return types the Original's call was compiled with. */
 
@@ -126,7 +151,7 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     inv = 1.0f - r;
     if (*(int *)(m - -0x10) != 0) sel = (int *)(m + 0x10);
     copyCamParam((int *)(m + 0xCB8), cp);
-    ((void (*)(int *, float, int *, float, int *, int, int))blendCamParam)((int *)(m + 0xCB8), inv, sel, r, cp,
+    PORT_blendCamParam_1((int *)(m + 0xCB8), inv, sel, r, cp,
         isSameSegmentKind(cp, sel), a3);
     setEffectParamSheet(m);
     freeCandidates(a1);
@@ -276,9 +301,9 @@ static void blendCamParamList(char *p, int sel, CamParamList *l, int a3)
             all[i] = l->items + i * 0x65C;
         }
         for (i = 0; i < l->n - 1; i++) {
-            ((void (*)(float *, int *, float *, int *, float, int, char *, int *))getBlendStep)(&w, &i1, &w2, &i2,
+            PORT_getBlendStep_2(&w, &i1, &w2, &i2,
                 1.0f, i, p, all);
-            ((void (*)(char *, float, int, float, int, int, int))blendCamParam)(p, w, i1, w2, i2, 0, a3);
+            PORT_blendCamParam_3(p, w, i1, w2, i2, 0, a3);
         }
         for (i = 0; i < l->n; i++) {
             char *e = (char *)(l->items + i * 0x65C);
@@ -312,7 +337,7 @@ static void blendCamParam(char *out, char *a, char *b, int mode, int flags, floa
     blendMode5Param(out + 0x4E4, wa, a + 0x4E4, wb, b + 0x4E4, b + 0x4C, flags);
     blendMode6Param(out + 0x5C8, a + 0x5C8, b + 0x5C8, wa, wb);
     if (mode == 1)
-        ((void (*)(char *, float, char *, float, char *))blendYawPitch)(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
+        PORT_blendYawPitch_4(out + 0x4C, wa, a + 0x4C, wb, b + 0x4C);
 }
 
 #define F(p, o) (*(float *)((p) + (o)))
@@ -1000,7 +1025,7 @@ void get_game_camera_mode_local_parameter(ModeParam *d, GameCamera *g)
         d->f[6] = cm->x060;
         d->f[14] = cm->x160;
         d->f[15] = cm->x164;
-        if (((int (*)(int))is_boss_interest_mode_game_camera)(g->lastMode) == 1) {
+        if (((int (*)(int PS2_IMPLICIT(, void *)))is_boss_interest_mode_game_camera)(g->lastMode PS2_IMPLICIT(, g)) == 1) {
             CameraModeParam *p = (CameraModeParam *)P(g, 0x2ED0);
             d->f[7] = p->x0C0;
             d->f[8] = p->x0C4;

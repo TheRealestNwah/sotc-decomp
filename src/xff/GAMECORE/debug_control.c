@@ -13,6 +13,42 @@
 #include "vu0_ext.h"
 #include "kernel/sincos_pair.h"
 
+#ifdef TARGET_PC
+#define PORT_iosSetKPrintfColorContext_1(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, float, float, float, float))iosSetKPrintfColorContext)(a0, a5, a1, a2, a3, a4)
+#else
+#define PORT_iosSetKPrintfColorContext_1 \
+    ((void (*)(void *, float, float, float, float, int))iosSetKPrintfColorContext)
+#endif
+#ifdef TARGET_PC
+#define PORT_iosInitKPrintfContext_2(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, float, float, float, float, float, float))iosInitKPrintfContext)(a0, a7, a8, a1, a2, a3, a4, a5, a6)
+#else
+#define PORT_iosInitKPrintfContext_2 \
+    ((void (*)(void *, float, float, float, float, float, float, int, int))iosInitKPrintfContext)
+#endif
+#ifdef TARGET_PC
+#define PORT_iosInitKPrintfContext3D_3(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, float, float, float, float))iosInitKPrintfContext3D)(a0, a1, a6, a7, a2, a3, a4, a5)
+#else
+#define PORT_iosInitKPrintfContext3D_3 \
+    ((int (*)(void *, void *, float, float, float, float, int, int))iosInitKPrintfContext3D)
+#endif
+#ifdef TARGET_PC
+#define PORT_iosInitKPrintfContext_4(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, float, float, float, float, float, float))iosInitKPrintfContext)(a0, a1, a8, a2, a3, a4, a5, a6, a7)
+#else
+#define PORT_iosInitKPrintfContext_4 \
+    ((void(*)(void *, int, float, float, float, float, float, float, int))iosInitKPrintfContext)
+#endif
+#ifdef TARGET_PC
+#define PORT_iosInitKPrintfContext3D_5(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, float, float, float, float))iosInitKPrintfContext3D)(a3, a4, a5, a6, a0, a1, a2, a7)
+#else
+#define PORT_iosInitKPrintfContext3D_5 \
+    ((int (*)(float, float, float, KPrintfContext *, V4f *, int, int, float))iosInitKPrintfContext3D)
+#endif
+
 extern char UnitMatrix[];
 extern char iosDefaultPadData[];
 extern float ZeroPoint[];
@@ -64,9 +100,9 @@ extern void iosSetKPrintfColorContext(void *, int, float, float, float, float);
 extern void iosSetKPrintfLocateContext(void *, float, float);
 extern void iosSetKPrintfLocateContextRelativePosition(void *, float, float);
 /* Some functions were built against prototypes with another argument order. */
-#define COLOR ((void (*)(void *, float, float, float, float, int))iosSetKPrintfColorContext)
-#define INIT2D ((void (*)(void *, float, float, float, float, float, float, int, int))iosInitKPrintfContext)
-#define INIT3D ((int (*)(void *, void *, float, float, float, float, int, int))iosInitKPrintfContext3D)
+#define COLOR PORT_iosSetKPrintfColorContext_1
+#define INIT2D PORT_iosInitKPrintfContext_2
+#define INIT3D PORT_iosInitKPrintfContext3D_3
 extern void kprintfContext(void *, const char *, ...);
 extern void kprintfContextCentering(void *, const char *, ...);
 
@@ -145,6 +181,10 @@ extern int *getDebugCameraBlurSw(void);
 extern void SnapShotDebug(char *, int, int, int, int);
 extern void SnapShotHigh(int, int, int, int);
 extern void GetRayVolumeUncollisionPointForCamera(void *, void *, void *, void *, void *, void *, float);
+#ifdef TARGET_PC
+#define GetRayVolumeUncollisionPointForCamera(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, float, int, int))GetRayVolumeUncollisionPointForCamera)(a0, a1, a2, a3, a6, a4, a5)
+#endif
 
 extern void DebugSetTurnFront(void *, float);
 extern void DebugDispArc(float, float, float, float, float);
@@ -156,8 +196,16 @@ extern void DebugDispCollisionDB(void *, int);
 extern void DEBUG_get_2d_font_disp_position(float *, float *, float, float);
 extern float DEBUG_get_2d_font_default_height_offset(void);
 extern void DEBUG_disp_object_info(int, void *, float, float, float);
+#ifdef TARGET_PC
+#define DEBUG_disp_object_info(a0, a1, a2, a3, a4) \
+    ((float (*)(int, int, float, float, float))DEBUG_disp_object_info)(a0, a1, a2, a3, a4)
+#endif
 extern float DEBUG_disp_collision_name(int, void *, float, float, float);
 extern void DEBUG_disp_collision_attribute_info_extend(void *, void *, float, float, float);
+#ifdef TARGET_PC
+#define DEBUG_disp_collision_attribute_info_extend(a0, a1, a2, a3, a4) \
+    ((float (*)(int, int, float, float, float))DEBUG_disp_collision_attribute_info_extend)(a0, a1, a2, a3, a4)
+#endif
 extern void DEBUG_set_update_position_method_pointer(void *);
 
 extern void FlushCollisionWork(int);
@@ -194,6 +242,10 @@ extern void SetCharacterObjDemoCutFinishFlag(void *, int);
 extern void UpdateLayoutClassSimpleGeometry(char *, float);
 extern void UpdateLayoutClassPastSimpleGeometry(char *);
 extern void GetClothDynamics(void *, float, int, int, float);
+#ifdef TARGET_PC
+#define GetClothDynamics(a0, a1, a2, a3, a4) \
+    ((int (*)(int, float, float, int, int))GetClothDynamics)(a0, a1, a4, a2, a3)
+#endif
 extern void SetLayoutClassRootQuaternion(char *, void *);
 extern void DEBUG_update_position(void *, void *);
 extern int DEBUG_is_locking_debug_camera(void);
@@ -321,13 +373,17 @@ void ResetCharacterObj(void *obj)
 
 /* A pin on $3 for the 0x358 test (the Original loads it into v1), a local struct for the frame layout, a float third arg for ForceAcceptMotion, an extra int arg for SlideCollisionFinder4D. */
 
+#ifdef TARGET_PC
+#define RADIUS_IF(a, b, c) DebugDispRadiusIndicator(a, c, b)
+#else
 #define RADIUS_IF ((void (*)(void *, int, float))DebugDispRadiusIndicator)
+#endif
 
 static void func_00000218(int obj, int unused)
 {
     s128 *sp;
     register int f358 REGPIN("$3");
-    ObjCharacter *c = ((char *(*)())GetCharacterClass)();
+    ObjCharacter *c = ((char *(*)())GetCharacterClass)(PS2_IMPLICIT(obj));
     int dmg = GetDamageClass(obj);
     char *db;
     int *q = (int *)(c->anim);
@@ -2099,7 +2155,7 @@ static void *debugSelectBoss(void)
     void **lk2;
 
     if (*GetGlDebugSw() != 0) {
-        ((void(*)(void *, int, float, float, float, float, float, float, int))iosInitKPrintfContext)(ctx, 0, 100.0f, -120.0f, 1.0f, 0.5f, 0.0f, 1.0f, 0);
+        PORT_iosInitKPrintfContext_4(ctx, 0, 100.0f, -120.0f, 1.0f, 0.5f, 0.0f, 1.0f, 0);
         kprintfContext(ctx, RO_0017C648);
     }
     obj = 0;
@@ -3010,7 +3066,7 @@ void DebugDispPosition(void *pos, float r)
 void DebugDispPositionColor(void *pos, float *color, float radius)
 {
     glColor4f(color[0], color[1], color[2], color[3]);
-    ((void (*)(void *, int, float))DebugDispRadiusIndicator)(pos, 1, radius);
+    RADIUS_IF(pos, 1, radius);
 }
 
 void DebugDispTargetStatusForce(void *a, void *t)
@@ -3233,7 +3289,7 @@ void dispgpinfo(char *name, void *gp, float r, float g, float b)
     V4f p;
 
     GetGeometryPointerPosition(&pos, gp);
-    if (((int (*)(float, float, float, KPrintfContext *, V4f *, int, int, float))iosInitKPrintfContext3D)(r, g, b, &ctx, &pos, 0, 1, 1.0f)) {
+    if (PORT_iosInitKPrintfContext3D_5(r, g, b, &ctx, &pos, 0, 1, 1.0f)) {
         kprintfContextCentering(&ctx, RO_0017C108, name);
     }
     glColor4f(r, g, b, 1.0f);

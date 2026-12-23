@@ -15,6 +15,27 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
+#ifdef TARGET_PC
+#define is_hit_leave_plane_game_camera(a, ...) ((int (*)())is_hit_leave_plane_game_camera)(a, 0, 0, 0)
+#endif
+#ifdef TARGET_PC
+#define set_parameter_nico_sight_on(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, a28, a29, a30, a31, a32, a33, a34, a35, a36, a37, a38, a39, a40, a41, a42, a43, a44, a45, a46, a47, a48, a49, a50, a51) \
+    ((void (*)(int, int, int, int, int, int, int, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, float, int, float, float, float, float, float, float, float, float, float, float, float, float, float, float, int, float, float, float, float, float, float))set_parameter_nico_sight_on)(a0, a1, a2, a3, a11, a12, a13, a4, a5, a6, a7, a8, a9, a10, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, a28, a29, a44, a30, a31, a32, a33, a34, a35, a36, a37, a38, a39, a40, a41, a42, a43, a45, a46, a47, a48, a49, a50, a51)
+#endif
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a1, a2, a3)
+#endif
+#ifdef TARGET_PC
+#define SCRGetBossPartsDamageFromColAttr(a0, a1) ((int (*)(int, int))SCRGetBossPartsDamageFromColAttr)(a0, a1)
+#endif
+#ifdef TARGET_PC
+#define SCRGetBackStageBossPartsDamageFromColAttr(a0, a1) \
+    ((int (*)(int, int))SCRGetBackStageBossPartsDamageFromColAttr)(a0, a1)
+#endif
 
 #define F(p, o) (*(float *)((char *)(p) + (o)))
 #define I(p, o) (*(int *)((char *)(p) + (o)))
@@ -2092,7 +2113,7 @@ static void T_00079AA8(void *obj)
 /* Motion shift callback: sword hit test, then sends the attack message to what was hit. */
 static void T_00079BD8(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0xA0;
+    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p)) + 0xA0;
     void *g;
 
     _SCRGetCollisionTwoBoneRay(w, SkelFocusDef_PLAYER_SWORD->node, SkelFocusDef_PLAYER_SWORDTOP->node,
@@ -2109,7 +2130,7 @@ static void T_00079BD8(void *p)
 /* Motion shift callback: sword hit test for the dive attack. */
 static void T_00079CA0(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0xA0;
+    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p)) + 0xA0;
     void *g;
 
     _SCRGetCollisionTwoBoneRay(w, SkelFocusDef_PLAYER_SWORD->node, SkelFocusDef_PLAYER_SWORDTOP->node,

@@ -44,6 +44,13 @@
 #include "vu0_regs.h"
 #endif
 
+#ifdef TARGET_PC
+#define PORT_func_0007F5A0_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, int, int, float, float, int, int, int, int))func_0007F5A0)(a0, a1, a2, a3, a5, a6, a4, a7, a8, a9)
+#else
+#define PORT_func_0007F5A0_1 ((UpdateGeoFn)func_0007F5A0)
+#endif
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -100,6 +107,10 @@ extern void GetMotionIntFrame(Vec4 *, int *, int, int);
 extern void resourceRot(void *, void *, void *, int, int);
 extern void GetMotionNS_RootInfo(void *, void *, AnimRes *, int, float, float, float);
 extern void GetMotionNS_RootShiftInfo(void *, float, float, float, float, float, void *, AnimRes *, AnimRes *, int);
+#ifdef TARGET_PC
+#define GetMotionNS_RootShiftInfo(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, int, int, int, float, float, float, float, float))GetMotionNS_RootShiftInfo)(a0, a6, a7, a8, a9, a1, a2, a3, a4, a5)
+#endif
 extern void GetMotionNS_RootDirInfo(void *, AnimRes *, int, float);
 extern void getMotionFloatFrame(Vec4 *, AnimRes *, int, float);
 extern void DivQuaternion(Vec4 *, Vec4 *, Vec4 *);
@@ -524,6 +535,10 @@ typedef struct {
 } GeoOwner;
 
 extern void updateObjectGeo(int, int, int, GeoHeader *, int, int, int, float);
+#ifdef TARGET_PC
+#define updateObjectGeo(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, int, int, float, int))updateObjectGeo)(a0, a1, a2, a3, a4, a5, a7, a6)
+#endif
 extern void updateDamageGeo(int, int, int, GeoHeader *, int, int, float);
 extern void updateWindGeo(int, int, int, GeoHeader *, int, int, float);
 extern void updateWindBoxGeo(int, int, int, GeoHeader *, int, int, float);
@@ -825,7 +840,7 @@ static inline void transform(void *out, void *quat, void *pos, void *v)
 /* func_0007FD80 calls func_0007F5A0 with its floats after the fifth argument (EABI passes them in
    $f12/$f13 wherever they sit), which places the float moves where the Original has them. */
 typedef void (*UpdateGeoFn)(int, int, void *, void *, void *, float, float, void *, int, int);
-#define UPDATE_GEO ((UpdateGeoFn)func_0007F5A0)
+#define UPDATE_GEO PORT_func_0007F5A0_1
 
 static void func_0007FD80(int obj, float f1, float f2, void *a1)
 {
@@ -1453,7 +1468,11 @@ int ExecScriptLwsOrientClass(int obj, void *a1, float *pos, float f1, float f2)
     char *q;
     int i;
 
+#ifdef TARGET_PC
+    if (((int **(*)(int))GetAnimationClass)(obj)[9] != 0) {
+#else
     if (GetAnimationClass()[9] != 0) {
+#endif
         return 0;
     }
     if (*(signed char *)((char *)GetCharacterClass(obj) + 0x2B4) != 0) {

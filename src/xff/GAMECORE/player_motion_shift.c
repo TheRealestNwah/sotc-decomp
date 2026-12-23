@@ -23,8 +23,8 @@ static void T_0007D630(void);
 static void T_0007D648(void *obj);
 static void T_0007D6A8(void *obj);
 static void T_0007D708(void *obj);
-static void T_0007D848(void);
-static void T_0007D870(void);
+static void T_0007D848(PS2_VOID(void *self));
+static void T_0007D870(PS2_VOID(void *self));
 static void T_0007D890(void *p);
 static void T_0007D900(void *p);
 static void T_0007D998(void);
@@ -216,7 +216,7 @@ static void func_0007D588(void *obj)
 /* Motion shift callback: takes the pending omake item and grants it. */
 static void T_0007D5B0(void *p)
 {
-    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)();
+    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p));
     int v = *(int *)&w->foundItem;
 
     *(int *)&w->foundItem = 0;
@@ -227,7 +227,7 @@ static void T_0007D5B0(void *p)
 /* Motion shift callback: uses the held omake item. */
 static void T_0007D5E8(void *p)
 {
-    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)();
+    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p));
 
     nico_getOmakeItem(*(int *)&w->heldItem, p);
     *(int *)&w->foundItem = 0;
@@ -314,21 +314,21 @@ static void T_0007D708(void *obj)
 }
 
 /* Motion shift callback: starts sending damage. */
-static void T_0007D848(void)
+static void T_0007D848(PS2_VOID(void *self))
 {
-    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->sendDamage = 1;
+    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(self))->sendDamage = 1;
 }
 
 /* Motion shift callback: stops sending damage. */
-static void T_0007D870(void)
+static void T_0007D870(PS2_VOID(void *self))
 {
-    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->sendDamage = 0;
+    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(self))->sendDamage = 0;
 }
 
 /* Motion shift callback: sends one attack message. */
 static void T_0007D890(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0xA0;
+    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p)) + 0xA0;
     void *g;
 
     *(int *)(w + 0x40) = 1;
@@ -340,7 +340,7 @@ static void T_0007D890(void *p)
 /* Motion shift callback: sends the attack that kills the boss. */
 static void T_0007D900(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)();
+    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p));
     char *b = w + 0xF0;
     void *g;
 
@@ -369,7 +369,7 @@ static void T_0007D9B0(void)
 /* Motion shift callback: sets up the weapon object. */
 static void T_0007D9D8(void *p)
 {
-    HeldWeapons *w = &((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->held;
+    HeldWeapons *w = &((PlayerWork *(*)())GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(p))->held;
 
     if (w->weaponObj == 0)
         *(int *)&w->weaponObj = SCRSetupWeaponPlayer(p, w->weapon);

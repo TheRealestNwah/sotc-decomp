@@ -333,6 +333,6 @@ void CAM_doit_base_look_at(void *a, void *b, void *cam, void *d, float t);
 void CAM_constructor_look_at_spring(char *c);
 void CAM_doit_look_at_spring(void *a, int *b, void *c, float f);
 void CAM_reset_mode_ratio_follow_rot(FollowRot *control, int mode, FollowRotationParams *parameters);
-void CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t);
+PS2_VOID(int) CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t);
 
 #endif /* GAMECORE_CAMERA_COMMON_H */

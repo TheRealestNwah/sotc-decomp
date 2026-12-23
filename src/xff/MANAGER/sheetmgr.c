@@ -43,6 +43,9 @@ extern StageSegDef _StageSegDef;
 
 extern EE_LONG iosGetTCount(void);
 extern void iosGetSecondFromTCount(EE_LONG);
+#ifdef TARGET_PC
+#define iosGetSecondFromTCount(a0) ((float (*)(long long))iosGetSecondFromTCount)(a0)
+#endif
 extern int iosCreateSema(int, int, int);
 extern int iosCreateThread(void *, void *, int, int, int);
 extern void iosStartThread(int, int);
@@ -614,7 +617,11 @@ static void func_000E2FD8(int seg)
     StageDef *def;
     int r;
 
+#ifdef TARGET_PC
+    def = ((StageDef *(*)(int))sheetFsGetStageTexSegTexSegDef)(seg);
+#else
     def = sheetFsGetStageTexSegTexSegDef();
+#endif
     B_0015184C = 0;
     B_00151848 = 0;
     B_00151850 = 0;

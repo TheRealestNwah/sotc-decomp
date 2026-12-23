@@ -11,6 +11,10 @@ extern DamageCharacter *GetCharacterClass(void *);
 extern DamageScriptLayout *GetScriptLayoutClass(void *);
 extern DamageScriptAnimation *GetScriptAnimationClass(void *);
 extern int CheckPositionInsideOfJudgeVolumeInfo(DamageJudgeVolume, void *);
+#ifdef TARGET_PC
+#define CheckPositionInsideOfJudgeVolumeInfo(info, p) \
+    ((int (*)(void *, void *))CheckPositionInsideOfJudgeVolumeInfo)(&(info), p)
+#endif
 extern int CheckCylinderVolume(void *, void *, void *);
 extern int CheckCubeVolume(void *, void *, void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);

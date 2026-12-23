@@ -75,6 +75,9 @@ extern int getDrawBufferAddressFBP(void);
 extern int getZBufferAddressFBP(void);
 extern int gsRegBegin(void);
 extern void gsReg(int, u64);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern void texTransRequest(void *, int, int);
 extern void texGetSize(Texture *, int *, int *);

@@ -1,6 +1,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "gamecore/small_manager.h"
+#ifdef TARGET_PC
+#define stagemanager_loadstage_nowait_norefcount(a, ...) ((int (*)())stagemanager_loadstage_nowait_norefcount)(a, 0, 0, 0)
+#endif
 
 #define MGR B_0019B870
 

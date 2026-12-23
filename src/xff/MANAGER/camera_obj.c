@@ -158,7 +158,12 @@ void *get_transform_matrix_set(CameraObj *cam)
 
 int create_original_view_matrix(char *a, char *b, char *c, char *d)
 {
+#ifdef TARGET_PC
+    ((void (*)(void *, void *, void *, void *))iosSetCameraMatrix)(a, b, c, d);
+    return 0;
+#else
     return iosSetCameraMatrix(a, b, c, d);
+#endif
 }
 
 static int func_000E7CA8(CamWork *w)

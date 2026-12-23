@@ -237,9 +237,17 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
         if (tick < 0)
             d.l = dpadd(d.l, 0x41F0000000000000);
         ASM_BARRIER_VOLATILE("");
+#ifdef TARGET_PC
+        r.d = dpdiv(t.d, d.d);
+#else
         r.l = ((EE_LONG (*)(EE_LONG, EE_LONG))dpdiv)(t.l, d.l);
+#endif
         s->d40 = r.d;
+#ifdef TARGET_PC
+        m.d = dpmul(r.d, s->d78.d);
+#else
         m.l = ((EE_LONG (*)(EE_LONG, EE_LONG))dpmul)(r.l, s->d78.l);
+#endif
         s->d40 = m.d / 100.0;
         break;
     case 0x400:

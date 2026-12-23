@@ -9,6 +9,64 @@
 #include "gamecore/camera_common.h"
 #include "vu0.h"
 
+#ifdef TARGET_PC
+#define PORT_CAM_is_inside_of_region_aim_angle_rot_1(a0, a1, a2, a3, a4, a5) \
+    ((int (*)(int, int, int, float, float, float))CAM_is_inside_of_region_aim_angle_rot)(a0, a1, a5, a2, a3, a4)
+#else
+#define PORT_CAM_is_inside_of_region_aim_angle_rot_1 \
+    ((int (*)(float *, float *, float, float, float, void *))CAM_is_inside_of_region_aim_angle_rot)
+#endif
+#ifdef TARGET_PC
+#define PORT_getNearerAngle_2(a0, a1, a2, a3) ((float (*)(int, float, float, float))getNearerAngle)(a3, a0, a1, a2)
+#else
+#define PORT_getNearerAngle_2 ((float (*)(float, float, float, void *))getNearerAngle)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_inc_or_dec_for_near_to_aim_pitch_3(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, float, float, float, float, float))GAMEUTIL_inc_or_dec_for_near_to_aim_pitch)(a5, a6, a0, a1, a2, a3, a4)
+#else
+#define PORT_GAMEUTIL_inc_or_dec_for_near_to_aim_pitch_3 \
+    ((int (*)(float, float, float, float, float, float *, int)) GAMEUTIL_inc_or_dec_for_near_to_aim_pitch)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl_4(a0, a1) \
+    ((void (*)(int))GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl)(a1)
+#else
+#define PORT_GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl_4 \
+    ((void (*)(float, void *))GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl)
+#endif
+#ifdef TARGET_PC
+#define PORT_calcTargetOffset_5(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11) \
+    ((void (*)(int, int, int, int, float, float, int, int, int, int, int, int))calcTargetOffset)(a0, a1, a2, a3, a4, a8, a5, a6, a7, a9, a10, a11)
+#else
+#define PORT_calcTargetOffset_5 \
+    ((void (*)(void *, void *, void *, void *, float, void *, int, void *, float, void *, void *, int)) calcTargetOffset)
+#endif
+#ifdef TARGET_PC
+#define PORT_addAvoidOffset_6(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, int, int, int, int, float, float))addAvoidOffset)(a0, a1, a2, a4, a5, a6, a7, a3, a8)
+#else
+#define PORT_addAvoidOffset_6 \
+    ((void (*)(void *, void *, void *, float, void *, void *, int, int, float))addAvoidOffset)
+#endif
+#ifdef TARGET_PC
+#define PORT_iosRotMatrixAxis_7(a0, a1, a2, a3) ((void (*)(int, int, int, float))iosRotMatrixAxis)(a0, a1, a3, a2)
+#else
+#define PORT_iosRotMatrixAxis_7 ((void (*)(void *, void *, float, int))iosRotMatrixAxis)
+#endif
+#ifdef TARGET_PC
+#define PORT_returnLookAtSpring_8(a0, a1, a2, a3, a4) \
+    ((void (*)(int, float, int, int, int))returnLookAtSpring)(a0, a4, a1, a2, a3)
+#else
+#define PORT_returnLookAtSpring_8 ((void (*)(void *, int *, int, int, float))returnLookAtSpring)
+#endif
+#ifdef TARGET_PC
+#define PORT_doit_double_spring_interp_cntrl_9(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a2, a1, a3)
+#else
+#define PORT_doit_double_spring_interp_cntrl_9 ((float (*)(char *, float, int, float))doit_double_spring_interp_cntrl)
+#endif
+
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 typedef float FVec4[4] __attribute__((aligned(16)));
 
@@ -94,12 +152,15 @@ extern float iosGetCosf(float);
 extern float iosGetTanf(float);
 extern void iosRotMatrixY(float *, float);
 extern void iosRotMatrixAxis(float *, float, float *, int);
+#ifdef TARGET_PC
+#define iosRotMatrixAxis(a0, a1, a2, a3) ((void (*)(int, int, int, float))iosRotMatrixAxis)(a0, a2, a3, a1)
+#endif
 extern void iosApplyRotMatrix(void *, void *, void *);
 extern void iosTransposeMatrix(float *, float *);
 extern void create_original_view_matrix(float *, float *, float *, float *);
 
 extern char *get_game_camera(int);
-extern int get_game_camera_cur_mode(void);
+extern int get_game_camera_cur_mode(PS2_VOID());
 extern int get_main_cameraman(void);
 extern void *get_camera_obj(void *);
 extern void *get_cur_camera_target(void *);
@@ -139,6 +200,10 @@ extern int GAMEUTIL_inc_or_dec_for_near_to_aim_yaw(float *, float, float, float)
 extern int GAMEUTIL_inc_or_dec_for_near_to_aim_pitch(float *, int, float, float, float, float, float);
 extern int GAMEUTIL_is_reach_aim_yaw_angle(float *, float, float, float);
 extern int GAMEUTIL_is_reach_aim_pitch_angle(float *, float, float, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_is_reach_aim_pitch_angle(a0, a1, a2, a3) \
+    ((int (*)(float, float, float, int))GAMEUTIL_is_reach_aim_pitch_angle)(a1, a2, a3, a0)
+#endif
 extern int GAMEUTIL_is_inside_of_region_yaw(float *, float *, float, float, float);
 extern int GAMEUTIL_is_inside_of_region_pitch(float *, float *, float, float, float);
 extern float GAMEUTIL_is_inside_of_region_ratio(int, float *, float *, float *, float, float, float, float, float,
@@ -171,6 +236,9 @@ extern float GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(void *);
 extern float GAMEUTIL_get_interp_timer_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_reset_interp_value_cntrl(char *, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_reset_interp_value_cntrl(a0, a1) ((float (*)(int, float))GAMEUTIL_reset_interp_value_cntrl)(a0, a1)
+#endif
 extern float GAMEUTIL_get_hope_value_interp_value_cntrl(void *);
 extern float GAMEUTIL_get_interp_value_interp_value_cntrl(void *);
 extern float GAMEUTIL_doit_interp_value_cntrl(void *, void *, float);
@@ -198,18 +266,38 @@ extern int GAMEUTIL_get_horse_move_status(int *, void *);
 extern int GAMEUTIL_is_floating_now(void *);
 extern void GAMEUTIL_constructor_look_at_vs_offset(void *);
 extern void GAMEUTIL_set_parameter_look_at_vs_offset(float, void *, float, float, float, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_set_parameter_look_at_vs_offset(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, float, float, float, float, float))GAMEUTIL_set_parameter_look_at_vs_offset)(a1, a0, a2, a3, a4, a5)
+#endif
 extern void GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(void *, int);
 extern void GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(void *, float);
 extern float GAMEUTIL_doit_look_at_vs_offset(void *, void *, void *, float, void *, int, void *, void *, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_doit_look_at_vs_offset(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((float (*)(int, int, int, int, int, int, int, float, float))GAMEUTIL_doit_look_at_vs_offset)(a0, a1, a2, a4, a5, a6, a7, a3, a8)
+#endif
 extern float GAMEUTIL_doit_look_at_vs_offset_vec(void *, void *, float, void *, int, void *, void *, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_doit_look_at_vs_offset_vec(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((float (*)(int, int, int, int, int, int, float, float))GAMEUTIL_doit_look_at_vs_offset_vec)(a0, a1, a3, a4, a5, a6, a2, a7)
+#endif
 
 extern int camera_collision_check_direct(void *, void *, void *, void *, int, int, void *, int);
 extern int camera_collision_check_with_keep(void *, void *, void *, void *, void *, int);
 extern void ConvertFromCollisionPointToDynamics(void *, void *);
 extern void CopyCollisionDynamics(void *, void *);
 extern int check_camera_position_float_by_collision(s128 *, void *, void *, s128 *, float, float, void *, void *, int);
+#ifdef TARGET_PC
+#define check_camera_position_float_by_collision(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, float, float))check_camera_position_float_by_collision)(a0, a1, a2, a3, a6, a7, a8, a4, a5)
+#endif
 extern void get_camera_position_float_by_hit_collision(void *, void *, void *, float, float, void *, void *, void *,
                                                        int);
+#ifdef TARGET_PC
+#define get_camera_position_float_by_hit_collision(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, float, float))get_camera_position_float_by_hit_collision)(a0, a1, a2, a5, a6, a7, a8, a3, a4)
+#endif
 extern void update_by_cam_and_look_at_posi_mode_common_camera_data(void *);
 extern void update_by_yaw_pitch_mode_common_camera_data(void *);
 extern int is_reset_or_lws_movie_game_camera(void *);
@@ -230,12 +318,23 @@ extern void constructor_double_spring_interp_cntrl3D(void *, float, float);
 extern void constructor_double_spring_interp_cntrl(void *, float);
 extern void reset_double_spring_interp_cntrl3D(void *, void *);
 extern void reset_double_spring_interp_cntrl(void *, float);
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
 extern void set_param_double_spring_interp_common(void *, float, float, float, float);
 extern float doit_double_spring_interp_cntrl(void *, int, float, float);
 extern void *doit_double_spring_interp_cntrl3D(void *, void *, int, float);
 extern int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float *, float *, int, char *, float, char *);
+#ifdef TARGET_PC
+#define GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(a0, a1, a2, a3, a4, a5) \
+    ((int (*)(float, int, int, int, int, int))GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor)(a4, a0, a1, a2, a3, a5)
+#endif
 extern void constructor_aim_angle_interp_cntrl(void *, int);
 extern void doit_aim_angle_interp_cntrl(void *, float, float, int, float);
+#ifdef TARGET_PC
+#define doit_aim_angle_interp_cntrl(a0, a1, a2, a3, a4) \
+    ((float (*)(int, int, float, float, float))doit_aim_angle_interp_cntrl)(a0, a3, a1, a2, a4)
+#endif
 extern int GAMEUTIL_divide_yaw_pitch_dir(void *, void *, void *);
 extern float GAMEUTIL_increase_yaw_region(float, float, float, float, int *, int);
 extern float GAMEUTIL_get_yaw_by_direction(void *);
@@ -1056,7 +1155,7 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
     } else {
         w->done = 0;
         hp = &half;
-        ret = ((int (*)(float *, float *, float, float, float, void *))CAM_is_inside_of_region_aim_angle_rot)(&rs, &re,
+        ret = PORT_CAM_is_inside_of_region_aim_angle_rot_1(&rs, &re,
             cur, center, W, w);
         if (ret == 1) {
             w->done = ret;
@@ -1065,7 +1164,7 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
             r = GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(w->ratio);
             VA = r * VA;
             VB = r * VB;
-            target = ((float (*)(float, float, float, void *))getNearerAngle)(rs, re, cur, w);
+            target = PORT_getNearerAngle_2(rs, re, cur, w);
             if (w->pitch == 0) {
                 half = range * 0.5f * 0.017453292519943295f;
                 lo = VB * 0.017453292519943295f;
@@ -1146,8 +1245,7 @@ static int stepAimRotValue(float *out, AimRot *s, float from, float step, float 
         }
         return GAMEUTIL_is_reach_aim_yaw_angle(out, from, *out, aim);
     }
-    ((int (*)(float, float, float, float, float, float *, int))
-     GAMEUTIL_inc_or_dec_for_near_to_aim_pitch)(from, step, aim, s->high, s->low, out, s->clip);
+    PORT_GAMEUTIL_inc_or_dec_for_near_to_aim_pitch_3(from, step, aim, s->high, s->low, out, s->clip);
     return GAMEUTIL_is_reach_aim_pitch_angle(out, from, *out, aim);
 }
 
@@ -1391,7 +1489,7 @@ static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, i
             return;
         }
     }
-    ((void (*)(float, void *))GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl)(timerDt, st + 0x110);
+    PORT_GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl_4(timerDt, st + 0x110);
 }
 
 void CAM_reset_target_offset(TargetOffset *p)
@@ -1447,9 +1545,8 @@ void CAM_doit_target_offset(TargetOffset *ctl, CameraWork *cam, int a2, int a3, 
         ((void (*)(void *, void *, void *, int))makeTargetDesc)(&dyn, own, cam, a2);
         ratio = GAMEUTIL_get_dist_ratio(cam->targetDist, 0.5f, dyn.x14);
         ctl->x80.q = ZeroVector.q;
-        ((void (*)(void *, void *, void *, void *, float, void *, int, void *, float, void *, void *, int))
-         calcTargetOffset)(&ctl->x80, ctl, &dyn, &ctl->x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
-        ((void (*)(void *, void *, void *, float, void *, void *, int, int, float))addAvoidOffset)(&ctl->x80, ctl,
+        PORT_calcTargetOffset_5(&ctl->x80, ctl, &dyn, &ctl->x80, ratio, cam, a2, &outA, f, &outB, &ax->z, forced);
+        PORT_addAvoidOffset_6(&ctl->x80, ctl,
             &ctl->x80, ratio, &dyn, cam, a2, forced, f);
     } while (0);
 }
@@ -1680,7 +1777,7 @@ static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, i
     own = *(int *)((char *)cam + 0x23C);
     memset(ps, 0, 0x10);
     side.f[1] = 1.0f;
-    ((void (*)(void *, void *, float, int))iosRotMatrixAxis)(m, up, *(float *)((char *)cam + 0x1C0), 1);
+    PORT_iosRotMatrixAxis_7(m, up, *(float *)((char *)cam + 0x1C0), 1);
     sc = 0.0f;
     vu0_cross(&fwd, &YUnitVector, up);
     vu0_normalize3(&fwd, &fwd);
@@ -2870,7 +2967,7 @@ void CAM_reset_obstacle_avoid_cntrl(ObstacleWork *pa0)
 
 int CAM_is_need_obstacle_avoid_ofst(GameCamera *p)
 {
-    int mode = get_game_camera_cur_mode();
+    int mode = get_game_camera_cur_mode(PS2_IMPLICIT(p));
     if (mode == 1 && *(int *)(*(char **)((char *)p + 0x2C44) + 0xA8) == mode &&
         *(int *)((char *)p + 0x2AC8) == *(int *)(*(char **)((char *)p + 0x2C44) + 0xA8))
         return 1;
@@ -2930,7 +3027,7 @@ void CAM_constructor_look_at_spring(char *c)
 void CAM_doit_look_at_spring(void *a, int *b, void *c, float f)
 {
     int r = is_reset_or_lws_movie_or_cutout_game_camera(c);
-    ((void (*)(void *, int *, int, int, float))returnLookAtSpring)(a, b, *b, r, f);
+    PORT_returnLookAtSpring_8(a, b, *b, r, f);
     stepLookAtSpring(a, b, r, f);
 }
 
@@ -2972,14 +3069,14 @@ apply:
     }
 }
 
-void CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t)
+PS2_VOID(int) CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t)
 {
     c->x1A0 = updateHiddenRatio(c, b, t);
     c->x1A4 = updateMode1Ratio(c, d, t);
     c->x1A8 = updateContactRatio(c, b, t);
     c->x1AC = getContactDistRatio(b, d);
     updateFollowAxisWeights(c, b, t);
-    turnTowardLookAt(c, b, d, t);
+    PS2_IMPLICIT(return) turnTowardLookAt(c, b, d, t);
 }
 
 static float getLimitRatio(float value, float limit)
@@ -3085,7 +3182,7 @@ static void addAvoidOffset(u_long128 *out, TargetOffset *w, u_long128 *src, int 
         v = rate * *(float *)((char *)a + 0x175C) * *(float *)(*(char **)((char *)cam + 0x2C44) + 0xAC);
     *out = *src;
     set_param_double_spring_interp_common(sp, 5.0f, -1.0f, 2.5f, -1.0f);
-    ((float *)out)[1] += ((float (*)(char *, float, int, float))doit_double_spring_interp_cntrl)(sp, v, c, dt);
+    ((float *)out)[1] += PORT_doit_double_spring_interp_cntrl_9(sp, v, c, dt);
 }
 
 /* The double branch on one float flag and the dead return 0 come from an ABS macro compared against zero. */

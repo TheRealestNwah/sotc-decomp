@@ -130,6 +130,10 @@ typedef struct { char pad0[0x38]; float f38; char pad3C[0x1C]; float f58; float 
 typedef struct { char pad0[8]; int h; char padC[8]; Chara *c; char pad18[4]; Mot *m; char pad20[0xAC]; Prm *p; char padD0[0x74]; float f144; float f148; char pad14C[0x14]; float r; } Obj;
 typedef struct { char pad0[0x190]; float f190; } GV;
 extern void analyzeMotionProperty2(int, char *, float, float, float, float *, float *, float *);
+#ifdef TARGET_PC
+#define analyzeMotionProperty2(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, int, float, float, float))analyzeMotionProperty2)(a0, a1, a5, a6, a7, a2, a3, a4)
+#endif
 extern float getValueInterp(float, float, float, float);
 extern void SCRSetRootScaleRatio(int, float);
 extern void SCRSetCharaRootTurnScaleRatio(int, float);

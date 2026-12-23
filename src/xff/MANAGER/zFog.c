@@ -31,6 +31,9 @@ extern void iosSetRootDC(void);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int, u64);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern char *iosgluGetCameraContext(void);
 extern void iosCopyMatrix(void *, void *);
 extern void spriteNoTexFast(int, int, int, int, unsigned int, void *, int);

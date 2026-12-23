@@ -83,10 +83,17 @@ extern void glSetLightVector(void *);
 
 extern void gsRegBegin(void);
 extern void gsReg(int reg, unsigned EE_LONG value);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
+#ifdef TARGET_PC
+extern int getFrameBufferSizeFBP(void);
+#else
 extern unsigned EE_LONG getFrameBufferSizeFBP(void);
+#endif
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);

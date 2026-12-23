@@ -28,6 +28,9 @@ extern void PauseGame(int);
 extern void ReleaseGame(int);
 extern void fadeOut(int, int, float);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern int SetCharacterObjDemoMotionMode(int, int, int, float);
 extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void isysRequestDeleteObj(int);

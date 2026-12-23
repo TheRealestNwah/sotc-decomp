@@ -162,6 +162,10 @@ extern void iosGetStabXZVector(Vec4 *, Vec4 *);
 extern float iosGetATan2fExact(float, float);
 extern void *getAnimObjResource(void *);
 extern void GetMotionFloatFrameWithLimitCaribration(Vec4 *, void *, float, Skeleton *);
+#ifdef TARGET_PC
+#define GetMotionFloatFrameWithLimitCaribration(a0, a1, a2, a3) \
+    ((void (*)(int, int, int, float))GetMotionFloatFrameWithLimitCaribration)(a0, a1, a3, a2)
+#endif
 extern void getMotionFloatFrameWithLimitCaribration(Vec4 *, void *, int, float);
 extern void GetMotionFloatFrame(Vec4 *, void *, Skeleton *, float);
 extern void getMotionFloatFrame(Vec4 *, void *, int, float);
@@ -2150,7 +2154,12 @@ static inline void request(MotionPrediction *req, CharacterClass *c, CharAnim *w
                     req->orient = b;
                 }
                 p++;
+#ifdef TARGET_PC
+                r = ((int (*)(MotionPrediction *, CharacterClass *, CharAnim *, Motion *, void *))func_00053F80)(req, c, w, cur,
+            req->request);
+#else
                 r = ((PredictKindInRegister)func_00053F80)(req, c, w, cur);
+#endif
                 if (r < 0)
                     return;
                 if (r)
@@ -2692,7 +2701,12 @@ void PredictMotionChangeState(MotionPrediction *res, void *object, void *kind)
         res->orient = 0;
         ASM_BARRIER("" : : "r"(one), "r"(s));
         pr.flag = 0;
+#ifdef TARGET_PC
+        r = ((int (*)(MotionPrediction *, CharacterClass *, CharAnim *, Motion *, void *))func_00053F80)(a0, a1, a2, a3,
+            res->request);
+#else
         r = ((PredictKindInRegister)func_00053F80)(a0, a1, a2, a3);
+#endif
     }
     if (r < 0)
         return;

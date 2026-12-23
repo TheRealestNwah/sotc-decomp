@@ -1770,9 +1770,9 @@ void RestartSeamlessStage(void)
     }
 }
 
-void initStageAlignParam(void)
+void initStageAlignParam(PS2_VOID(StageArg *arg))
 {
-    ((void (*)(void))InitSeamlessStageLoad)();
+    ((void (*)(PS2_VOID()))InitSeamlessStageLoad)(PS2_IMPLICIT(arg));
 }
 
 void deleteStageAlignParam(void)

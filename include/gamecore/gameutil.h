@@ -196,7 +196,7 @@ void GAMEUTIL_set_parameter_look_at_vs_offset(LookAtOffset *p, float keepSide, f
 void GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(LookAtOffset *offset, int on);
 void GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(LookAtOffset *offset, float angle);
 void GAMEUTIL_reset_look_at_vs_offset(LookAtOffset *offset);
-void GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, int d, float *p1, int e, float unused_f, float speed);
+PS2_VOID(float) GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, int d, float *p1, int e, float unused_f, float speed);
 void GAMEUTIL_constructor_col_plane_info(ColPlaneInfo *p);
 void GAMEUTIL_constructor_col_plane_info_filter(char *filter);
 void GAMEUTIL_init_col_plane_info_filter(ColPlaneInfoFilter *f, float first, float second);

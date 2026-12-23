@@ -48,6 +48,9 @@ extern BossStatus *bossStatGetActiveBoss(void);
 extern void *isysGetThisSubThread(void);
 extern void scrInit(int);
 extern void scriptIntrAllDeleteJump(int);
+#ifdef TARGET_PC
+#define scriptIntrAllDeleteJump(a, ...) ((int (*)())scriptIntrAllDeleteJump)(a, 0, 0, 0)
+#endif
 extern void gameflowBossEyeCameraDisable(int);
 extern void setSmallManagerSystemLock(int);
 extern char *SCRGetFirstObj(void *);

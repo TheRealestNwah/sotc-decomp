@@ -50,8 +50,16 @@ extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(void *, void *, void *,
                                                                        float, float, float, void *,
                                                                        void *, void *, void *);
+#ifdef TARGET_PC
+#define charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float))charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X)(a0, a1, a2, a6, a7, a8, a3, a4, a5)
+#endif
 extern int charrootdyn_getCyclicCollisionDetectZYOneWayComplexCB(void *, void *, void *, float,
                                                                  float, int, void *, int, int);
+#ifdef TARGET_PC
+#define charrootdyn_getCyclicCollisionDetectZYOneWayComplexCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, float, float))charrootdyn_getCyclicCollisionDetectZYOneWayComplexCB)(a0, a1, a2, a5, a6, a3, a4)
+#endif
 extern void CompletePlaneD(void *, void *);
 extern void iosGetStabXZVector(void *, void *);
 extern void GetYRotQuaternionFromDir(void *, void *);
@@ -76,6 +84,10 @@ extern void charrootdyn_getLocalOffsetFromParentGP(void *, void *, void *, void 
 extern void charrootdyn_getGPPlaneInfoWithVPlane(char *, void *, void *);
 extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *,
                                                float, float, void *);
+#ifdef TARGET_PC
+#define charrootdyn_detectCharClimbableWall(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float, float))charrootdyn_detectCharClimbableWall)(a0, a3, a4, a5, a6, a9, a1, a2, a7, a8)
+#endif
 extern float iosGetACosfExact(float);
 extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void GetCollisionDBSurfBoundary(void *, void *);

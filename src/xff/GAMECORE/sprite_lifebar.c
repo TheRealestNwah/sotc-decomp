@@ -826,6 +826,12 @@ static void updateWeaponIcons(SprList *spr)
 #ifndef TARGET_PC
 #include "gamecore/weapon_icon.inc.h"
 #endif
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 
     cur = D_0017B044 + 1;
     list = (DldSysUndefSymbol != (int)&SH_WeaponListDEFAULT ? &SH_WeaponListDEFAULT : 0)->list;

@@ -57,6 +57,9 @@ extern void *initScriptLwsorientObj(void *, void *, void *, void *, void *, void
 extern void *GetScriptPriorityGroup(void *);
 extern void _isysDeleteGroup(void *, void *, int);
 extern void AddDefaultAIGroup(void *);
+#ifdef TARGET_PC
+#define AddDefaultAIGroup(a, ...) ((int (*)())AddDefaultAIGroup)(a, 0, 0, 0)
+#endif
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void nico_defaultAI();
 extern void st_motionsyncanimation();
@@ -96,6 +99,9 @@ extern int GetStageNumberNumber(void);
 extern void setLightParamDefault(void);
 extern void setFogParamDefault(void);
 extern void fadeIn(int, float, int);
+#ifdef TARGET_PC
+#define fadeIn(a0, a1, a2) ((void (*)(int, int, float))fadeIn)(a0, a2, a1)
+#endif
 extern EE_LONG iosGetTCountExtension(void);
 extern void FlushCollisionWork(int);
 extern void UpdateAliasLayoutObjClothGeometry(int);

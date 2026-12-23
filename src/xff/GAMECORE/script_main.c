@@ -4,6 +4,12 @@
 #include "port.h"
 #include "gamecore/script_main.h"
 
+#ifdef TARGET_PC
+#define PORT_ViewIntervalClip_1(a0, a1, a2) ((float (*)(int, int, float))ViewIntervalClip)(a0, a1, a2)
+#else
+#define PORT_ViewIntervalClip_1 ((void (*)(void *, int, float))ViewIntervalClip)
+#endif
+
 extern int ScriptSpriteMenuObjDef_SPRITE_BOOT_PROGRESSIVE_ALERT;
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 typedef struct {
@@ -217,7 +223,7 @@ static void execScriptObj(unsigned char *obj)
         isysSleepSubThread();
         while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             FlushRequestViewIntervalClip(obj);
-            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(),
+            PORT_ViewIntervalClip_1(obj, get_main_cameraman_camera_obj(),
                                                              (*(GcGlobal_execScriptObj *)&gcGlobalVar).clipDist);
             isysSleepSubThread();
         }
@@ -248,7 +254,7 @@ static void execScriptObj(unsigned char *obj)
         isysSleepSubThread();
         while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             FlushRequestViewIntervalClip(obj);
-            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(),
+            PORT_ViewIntervalClip_1(obj, get_main_cameraman_camera_obj(),
                                                              (*(GcGlobal_execScriptObj *)&gcGlobalVar).clipDist);
             isysSleepSubThread();
         }

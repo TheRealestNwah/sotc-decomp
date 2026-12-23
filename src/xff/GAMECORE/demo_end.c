@@ -45,6 +45,9 @@ extern void end_stream_lws_movie_playing_game_camera(int);
 extern void endingflowDemoEnd(void);
 extern void endingflowEndAdpcmSeq(int);
 extern void fadeWhiteOut(float, int, int);
+#ifdef TARGET_PC
+#define fadeWhiteOut(a0, a1, a2) ((void (*)(int, int, float))fadeWhiteOut)(a1, a2, a0)
+#endif
 extern int get_game_camera(int);
 extern int get_main_cameraman(void);
 extern void isysRequestDeleteObj(int);

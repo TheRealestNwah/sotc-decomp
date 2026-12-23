@@ -559,6 +559,9 @@ static int fadeWeakPointEmitters(WeakPointEffect *e)
 #define walk walkDeath
 #include "gamecore/weakpoint_death_walk.inc.h"
 #endif
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 
 /* Finds the vertex of the skinned model nearest to pos, within 50 units, and starts the boss death effect on it with
  * the two numbers packed in its group data. Returns whether there was one. walk() (func_0004D440) is a nested
@@ -576,6 +579,17 @@ static int startDeathEffectOnModel(Layout *layout, Model *m, void *pos, int a3, 
 #ifndef TARGET_PC
     auto unsigned int *walk(int *out, unsigned int *p, Mat *h) __asm__("func_0004D440");
 #include "gamecore/weakpoint_death_walk.inc.h"
+#endif
+
+#ifdef TARGET_PC
+#define PORT_fadeIn_1(a0, a1, a2) ((void (*)(int, int, float))fadeIn)(a1, a2, a0)
+#else
+#define PORT_fadeIn_1 ((void (*)(float, int, int))fadeIn)
+#endif
+#ifdef TARGET_PC
+#define PORT_fadeOut_2(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a1, a2, a0)
+#else
+#define PORT_fadeOut_2 ((void (*)(float, int, int))fadeOut)
 #endif
     int bone[4] __attribute__((aligned(16)));
     float frac[4] __attribute__((aligned(16)));
@@ -712,7 +726,7 @@ static void filmBurnThread(void *arg)
         scrRun();
     }
     scrRunM(0x5A);
-    ((void (*)(float, int, int))fadeIn)(0.39999998f, 1, 0);
+    PORT_fadeIn_1(0.39999998f, 1, 0);
     ReleaseGame(1);
 }
 
@@ -1130,7 +1144,7 @@ static void demoEndFinish(int unused, int *a)
 {
     endingflowEndAdpcmSeq(a[3]);
     PauseGame(1);
-    ((void (*)(float, int, int))fadeOut)(0.4f, 1, 0);
+    PORT_fadeOut_2(0.4f, 1, 0);
     setNowLoadingMessageDisplayFlag(1);
     ReleaseGame(1);
     STOP(GameObject_GIRL_END, 0);
