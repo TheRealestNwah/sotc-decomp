@@ -1,4 +1,20 @@
-/* Parked: CB variant of SlideCollisionFinder4D (same inlined collision-attribute decode); see that file for notes. */
+/* Like SlideCollisionFinder4D, with an optional filter callback: clips a segment against the finder, keeps the first
+ * hit whose collision attribute has bit 0 set, then continues in func_000A43F8. bestSlot and keepHit take the address
+ * of a pointer variable: gcc then no longer knows that the result can't overlap the stack, so it keeps the order of
+ * the Original's loads and stores. Needs -fno-strict-aliasing. The position of the float parameters in the
+ * prototypes only sets the argument setup order (the EABI registers are the same). */
+typedef int s128 __attribute__((mode(TI)));
+typedef union { s128 q; float f[4]; } Vec4;
+typedef struct { void *object; unsigned int packed; } CollisionReference;
+typedef struct { Vec4 position; Vec4 auxiliary; CollisionReference geometry; } KeepResult;
+typedef struct { KeepResult hit; int have; } HitSlot;
+typedef struct {
+    KeepResult hit;
+    HitSlot best;
+    int lowest;
+    int highest;
+} SlideResult;
+
 typedef struct { char pad0[0x30]; int attribute; } FullCollisionShape;
 typedef struct { unsigned short attribute; char pad2[0x12]; } PackedCollisionShape;
 typedef struct { char pad0[0x3C]; int attribute; } CollisionPlane;
@@ -17,8 +33,8 @@ typedef struct {
     char pad1C[0x18]; char *attributes;
 } CollisionResource;
 typedef struct { char pad0[0x20]; CollisionResource *resource; } CollisionFile;
-typedef struct { char pad0[0x184]; CollisionFile *collision; } LayoutClass;
-typedef struct { void *object; unsigned int packed; } CollisionReference;
+typedef struct { char pad0[0x20]; int level; } LayoutLevel;
+typedef struct { char pad0[0x174]; LayoutLevel *level; char pad178[0xC]; CollisionFile *collision; } LayoutClass;
 extern LayoutClass *GetLayoutClass(void *);
 static inline int collisionAttributeIndex(CollisionReference *reference)
 {
@@ -36,69 +52,69 @@ static inline int collisionAttributeIndex(CollisionReference *reference)
     }
     return resource->planes[resource->nodes[nodeIndex].planeIndices[shapeIndex]].attribute;
 }
-static inline void *attributeAddress(CollisionReference *reference)
+static inline void *attributeAddress(void *obj, CollisionReference *reference)
 {
-    CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
+    CollisionResource *resource = GetLayoutClass(obj)->collision->resource;
     int index = collisionAttributeIndex(reference);
     return resource->attributes + index * 16;
 }
-typedef int s128 __attribute__((mode(TI)));
-typedef struct { char pad0[0x20]; CollisionReference ref; char tail[0x28]; } CollisionHit;
-typedef struct { long long b[6]; } Blk30;
-typedef struct { char b[0x30]; int have; } HitCopy;
-typedef struct { char pad0[0x30]; CollisionHit best; int have; } Finder;
-extern int ClipCollisionFinderWithKeep4DSlopeLimit(CollisionHit *, void *, void *, int, int, float, float);
-extern int ClipCollisionFinderWithKeep4DSlopeLimitCB(CollisionHit *, void *, void *, int, int, void *, void *, void *, float, float);
-extern int func_000A43F8(void *, void *, void *, int, int, float, float, void *, void *);
 
-#ifdef NONMATCHING
-/* Parked: 2 words differ with -fno-strict-aliasing (set for this file in config/ee_cflags.json; was 64). Written like the matched SlideCollisionFinder4D, with the two vector copies and a3/t0 in one stack struct. Left: the Original stores t0 before the second vector, ours after. */
-int SlideCollisionFinder4DCB(char *finder_, s128 *p, s128 *q, int a3, int t0, void *filter, void *user, float f12, float f13)
+static inline HitSlot *bestSlot(SlideResult **result)
 {
-    register char *finder asm("$21") = finder_;
-    CollisionHit hit;
-    struct { s128 pc; s128 qc; int a3; int t0; } L;
-    HitCopy *keep = (HitCopy *)(finder + 0x30);
-    CollisionReference *ref;
-    CollisionHit *h;
-    s128 *qq;
+    return &(*result)->best;
+}
+
+static inline void keepHit(HitSlot **slot, KeepResult *hit)
+{
+    HitSlot *best = *slot;
+    if (best->have == 0) {
+        CollisionReference *ref = &hit->geometry;
+        if ((int)(*(unsigned long *)attributeAddress(ref->object, ref) & 1) != 0) {
+            /* Copied in doublewords, the second before the first. */
+            unsigned long *d = (unsigned long *)best, *s = (unsigned long *)hit;
+            unsigned long x1 = s[1], x0 = s[0];
+            d[1] = x1;
+            d[0] = x0;
+            d[2] = s[2];
+            d[3] = s[3];
+            d[4] = s[4];
+            d[5] = s[5];
+            best->have = 1;
+        }
+    }
+}
+
+extern int ClipCollisionFinderWithKeep4DSlopeLimit(void *, void *, void *, float, float, int, int);
+extern int ClipCollisionFinderWithKeep4DSlopeLimitCB(void *, void *, void *, int, int, float, float, void *, void *,
+                                                    void *);
+extern int func_000A43F8(void *, void *, void *, float, float, int, int, void *, void *);
+
+int SlideCollisionFinder4DCB(SlideResult *out, Vec4 *p, Vec4 *q, float slope, float push, int group, int judge,
+                             void *filter, void *user)
+{
+    KeepResult hit;
+    Vec4 spare[2]; /* unused, but in the Original's stack frame */
+    Vec4 from;
+    Vec4 to;
+    HitSlot *best = bestSlot(&out);
+    void *end;
     int ok;
     int r;
 
-    L.pc = *p;
-    { s128 t = *q; L.a3 = a3; L.t0 = t0; L.qc = t; }
-    keep->have = 0;
+    from.q = p->q;
+    to.q = q->q;
+    best->have = 0;
     if (filter != 0) {
-        qq = &L.qc;
-        ok = ClipCollisionFinderWithKeep4DSlopeLimitCB(&hit, &L.pc, qq, a3, t0, filter, 0, user, f12, f13);
+        end = &to;
+        ok = ClipCollisionFinderWithKeep4DSlopeLimitCB(&hit, &from, end, group, judge, slope, push, filter, 0, user);
     } else {
-        qq = &L.qc;
-        ok = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &L.pc, qq, a3, t0, f12, f13);
+        end = &to;
+        ok = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, &from, end, slope, push, group, judge);
     }
     if (ok != 0) {
-        h = &hit;
-        if (keep->have == 0) {
-            ref = &h->ref;
-            if ((int)(*(unsigned long *)attributeAddress(ref) & 1) != 0) {
-                {
-                    unsigned long *d = (unsigned long *)keep, *s = (unsigned long *)h;
-                    unsigned long x1 = s[1], x0 = s[0];
-                    d[1] = x1;
-                    d[0] = x0;
-                    d[2] = s[2];
-                    d[3] = s[3];
-                    d[4] = s[4];
-                    d[5] = s[5];
-                }
-                keep->have = 1;
-            }
-        }
-        r = func_000A43F8(finder, &hit, qq, L.a3, L.t0, f12, f13, filter, user);
-    } else {
-        r = 0;
+        keepHit(&best, &hit);
+        r = func_000A43F8(out, &hit, end, slope, push, group, judge, filter, user);
+        return r;
     }
-    return r;
+    return 0;
 }
-#else
-extern int SlideCollisionFinder4DCB(char *, s128 *, s128 *, int, int, void *, void *, float, float);
-#endif
