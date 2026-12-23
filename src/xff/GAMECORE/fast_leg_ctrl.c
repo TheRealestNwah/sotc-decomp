@@ -233,23 +233,23 @@ void createFastLegCtrlWork(int obj, FastLegCtrl *w, unsigned int *def, void *pat
     w->x78 = *(float *)((char *)s + 0x4) * DEG;
     w->x88 = *(float *)((char *)s + 0x10);
     w->x9C = *(float *)((char *)s + 0x28) * DEG;
-    *(unsigned int *)((char *)w + 0xA0) = (unsigned int)dldElem(H(0x2C));
-    *(unsigned int *)((char *)w + 0xA4) = (unsigned int)dldElem(H(0x30));
-    *(unsigned int *)((char *)w + 0xAC) = (unsigned int)dldElem(H(0x34));
-    *(unsigned int *)((char *)w + 0xB0) = (unsigned int)dldElem(H(0x38));
-    *(unsigned int *)((char *)w + 0xB4) = (unsigned int)dldElem(H(0x3C));
-    *(unsigned int *)((char *)w + 0xB8) = (unsigned int)dldElem(H(0x40));
-    *(unsigned int *)((char *)w + 0xBC) = (unsigned int)dldElem(H(0x64));
+    *(unsigned int *)&w->xA0 = (unsigned int)dldElem(H(0x2C));
+    *(unsigned int *)&w->xA4 = (unsigned int)dldElem(H(0x30));
+    *(unsigned int *)&w->xAC = (unsigned int)dldElem(H(0x34));
+    *(unsigned int *)&w->xB0 = (unsigned int)dldElem(H(0x38));
+    *(unsigned int *)&w->xB4 = (unsigned int)dldElem(H(0x3C));
+    *(unsigned int *)&w->xB8 = (unsigned int)dldElem(H(0x40));
+    *(unsigned int *)&w->xBC = (unsigned int)dldElem(H(0x64));
     w->xC0 = *(float *)((char *)s + 0x68);
-    if (*(unsigned int *)((char *)w + 0xAC) != 0)
-        analyzeMotionProperty(obj, (char *)*(unsigned int *)((char *)w + 0xAC), 0, 0, (float *)&w->xA8, 1.0f, 0.0f);
+    if (*(unsigned int *)&w->xAC != 0)
+        analyzeMotionProperty(obj, (char *)*(unsigned int *)&w->xAC, 0, 0, (float *)&w->xA8, 1.0f, 0.0f);
     else
         w->xA8 = 0;
     _setStopCtrlModeBaseMoveWork(w, dldElem(H(0x14)));
-    *(unsigned int *)((char *)w + 0x8C) = (unsigned int)dldElem(H(0x18));
-    *(unsigned int *)((char *)w + 0x90) = (unsigned int)dldElem(H(0x1C));
-    *(unsigned int *)((char *)w + 0x94) = (unsigned int)dldElem(H(0x24));
-    *(unsigned int *)((char *)w + 0x98) = (unsigned int)dldElem(H(0x20));
+    *(unsigned int *)&w->x8C = (unsigned int)dldElem(H(0x18));
+    *(unsigned int *)&w->x90 = (unsigned int)dldElem(H(0x1C));
+    *(unsigned int *)&w->x94 = (unsigned int)dldElem(H(0x24));
+    *(unsigned int *)&w->x98 = (unsigned int)dldElem(H(0x20));
     if (dldElem(H(0x44)) != 0) {
         analyzeMotionProperty(obj, dldElem(H(0x44)), &sp[0], &sp[1], 0, 1.0f, 0.0f);
         w->xC4 = sp[0] / sp[1];
@@ -271,7 +271,7 @@ void createFastLegCtrlWork(int obj, FastLegCtrl *w, unsigned int *def, void *pat
     if (b != 0)
         analyzeMotionProperty(obj, b, w->xE0.f, 0, 0, 1.0f, 0.0f);
     else
-        *(int *)((char *)w + 0xE0) = 0;
+        *(int *)&w->xE0 = 0;
 }
 
 /* Nothing to free. */
@@ -404,7 +404,7 @@ void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay)
                     }
                     if (ctrl->xE0.f[1] < p->xAC)
                         ctrl->xE0.f[1] = p->xAC;
-                    *(int *)((char *)ctrl + 0xEC) = 0;
+                    *(int *)&ctrl->xE0.f[3] = 0;
                 } else {
                     float f5 = ctrl->xE0.f[2];
                     if (f5 == RO_00181484) {
