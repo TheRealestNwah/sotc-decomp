@@ -3,6 +3,42 @@
 
 #include "script_ctrl_work.h"
 
+/* How the horse treats a wall ahead, by gait. Distances from the horse, angles in degrees. */
+typedef struct {
+    float avoidDist; /* 0x0: turns away */
+    float touchDist; /* 0x4 */
+    float stopDist; /* 0x8 */
+    float stopAngle; /* 0xC: stops only when it faces the wall this closely */
+} HorseWallParam;
+
+/* The horse's settings in the edit data. */
+typedef struct {
+    float yawDeadZone; /* 0x0: yaw input that counts as steering */
+    float wallAngle; /* 0x4: kept from the line along a wall */
+    float halfWidth; /* 0x8: of the rays that look for walls */
+    float slopeAngle; /* 0xC: a slope met more squarely than this is no wall while running */
+    float yawFilter; /* 0x10 */
+    float slowDownWait; /* 0x14: without input, before slowing down */
+    HorseWallParam runWall; /* 0x18 */
+    HorseWallParam trotWall; /* 0x28 */
+    HorseWallParam walkWall; /* 0x38 */
+    float wallStopDist; /* 0x48: always stops when nearer */
+    HorseWallParam runSlipWall; /* 0x4C: walls with two special surface kinds */
+    HorseWallParam trotSlipWall; /* 0x5C */
+    HorseWallParam walkSlipWall; /* 0x6C */
+    float slipWallStopDist; /* 0x7C */
+    float groundMaxSpeed[3]; /* 0x80: by the attribute of the ground */
+    float standWallDist; /* 0x8C */
+    float dashWallDist; /* 0x90 */
+    float dashWallAngle; /* 0x94 */
+    float touchAngle; /* 0x98 */
+    float cancelDist; /* 0x9C: a wall nearer and squarer than this cancels the speed up */
+    float cancelAngle; /* 0xA0 */
+    float accelWindow; /* 0xA4: for three accelerations to count as repeated */
+    float overSpeedRate; /* 0xA8 */
+    float repeatAccelTime; /* 0xAC */
+} HorseParam;
+
 /* The horse's AI work, which GetSCRCharaAIWorkPtr returns for the horse object. Padding is unnamed, not always
  * unused. */
 typedef struct {
@@ -10,7 +46,7 @@ typedef struct {
     SCRDataCtrlWork script; /* 0x10 */
     char interest[0x10]; /* 0x41B0 */
     int lastStepValid; /* 0x41C0: stepValid of the last frame */
-    float *param; /* 0x41C4: settings from the edit data */
+    HorseParam *param; /* 0x41C4: settings from the edit data */
     float runTime; /* 0x41C8: time spent running */
     char pad41CC[0x4];
     u_long128 runStartPos; /* 0x41D0 */
