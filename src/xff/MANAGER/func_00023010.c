@@ -1,6 +1,5 @@
 #include "common.h"
 
-#ifdef NONMATCHING
 typedef struct {
     s32 psm;
     s32 fbp;
@@ -22,7 +21,6 @@ extern void iosSetRootDC(void);
 extern unsigned long *gsRegBegin(void);
 extern void gsReg(long reg, long data);
 extern void gsRegEnd(void);
-extern void texResetVRAMRequest(int);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
 extern int FBOfs[4];
@@ -68,19 +66,12 @@ static inline void clearSurface(BgSurface *dst, int *rgba, u32 z)
                         rgba, 0);
 }
 
-static inline void setTexture(BgSurface *src)
+/* The width is read from the surface; the rest of TEX0 is passed by value (the hash order of the colour addresses in
+ * gcc's gcse, and through it which of them is kept in $fp, depends on that). */
+static inline void setTexture(BgSurface *src, int tbp, int psm, int tw, int th)
 {
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) |
-                 ((unsigned long)src->psm << 20) | ((unsigned long)src->tw << 26) |
-                 ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
-}
-
-/* The same for a surface read as 24-bit, whatever its own format. */
-static inline void setTexture24(BgSurface *src)
-{
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) |
-                 ((unsigned long)1 << 20) | ((unsigned long)src->tw << 26) |
-                 ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned long)tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)psm << 20) |
+                 ((unsigned long)tw << 26) | ((unsigned long)th << 30) | ((unsigned long)1 << 34));
 }
 
 /* Copies one surface over another, scaled, clearing the target first when asked. */
@@ -91,7 +82,7 @@ static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int
         (EffectVec){x - dst->width * 8, y - dst->height * 8, dst->width << 4, dst->height << 4};
 
     clearSurface(dst, clear, 0xFFFFFF);
-    setTexture(src);
+    setTexture(src, src->tbp, src->psm, src->tw, src->th);
     spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, rgba, 0);
 }
 
@@ -111,6 +102,7 @@ static inline int approach(int value, int target)
     return value;
 }
 
+/* Adds a texture four times, moved by distance to each side. */
 static inline void spread(EffectVec *rect, EffectVec *uv, int distance, int *rgba)
 {
     spriteTexFast(rect->x - distance, rect->y, rect->w, rect->h, 0xFFFFFF, &uv->x, rgba, 1);
@@ -121,12 +113,7 @@ static inline void spread(EffectVec *rect, EffectVec *uv, int distance, int *rgb
 
 /* The solar flare's screen pass: eases the flare's colour and levels towards their targets, copies
  * the bright parts of the screen down through smaller surfaces, spreads them out twice and draws
- * the result back over the screen.
- *
- * 30 of 1,548 words differ. In both passes the Original forms the address of D_001361F0 one call
- * earlier; in the second it also forms D_001361E0 and D_00136200 before the copy's texture
- * register is written. The two empty asm statements give those addresses the Original's registers;
- * with the sprites written out instead of spread() they aren't needed, but 58 words differ. */
+ * the result back over the screen. */
 static void func_00023010(void)
 {
     BdeSurfaces t = {
@@ -172,47 +159,45 @@ static void func_00023010(void)
     copySurface(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
     copySurface(&t.s[4], &t.s[3], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
     {
-        EffectVec uvA;
+        EffectVec uv;
 
         if (D_00136210[3] != 0) {
-            uvA = (EffectVec){0, 0, t.s[5].width << 4, t.s[5].height << 4};
+            uv = (EffectVec){0, 0, t.s[5].width << 4, t.s[5].height << 4};
             {
-                EffectVec rect = (EffectVec){-(t.s[4].width * 8), -(t.s[4].height * 8),
-                                             t.s[4].width << 4, t.s[4].height << 4};
+                EffectVec rect = (EffectVec){-(t.s[4].width * 8), -(t.s[4].height * 8), t.s[4].width << 4,
+                                             t.s[4].height << 4};
 
-                gsReg(0x4C, (unsigned long)t.s[4].fbp |
-                                ((unsigned long)((t.s[4].width >> 6) & 0x3F) << 16));
+                gsReg(0x4C, (unsigned long)t.s[4].fbp | ((unsigned long)((t.s[4].width >> 6) & 0x3F) << 16));
                 gsReg(0x18, (unsigned long)((0x800 - t.s[4].width / 2) << 4) |
                                 ((unsigned long)((0x800 - t.s[4].height / 2) << 4) << 32));
-                gsReg(0x40, ((unsigned long)(t.s[4].width - 1) << 16) |
-                                ((unsigned long)(t.s[4].height - 1) << 48));
-                setTexture24(&t.s[5]);
-                spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uvA.x, D_00136210, 1);
+                gsReg(0x40, ((unsigned long)(t.s[4].width - 1) << 16) | ((unsigned long)(t.s[4].height - 1) << 48));
+                setTexture(&t.s[5], t.s[5].tbp, 1, t.s[5].tw, t.s[5].th);
+                spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, D_00136210, 1);
                 copySurface(&t.s[5], &t.s[4], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
-                spread(&rect, &uvA, 0x10, D_001361E0);
-                spread(&rect, &uvA, 0x20, D_001361F0);
-                spread(&rect, &uvA, 0x30, D_00136200);
+                spread(&rect, &uv, 0x10, D_001361E0);
+                spread(&rect, &uv, 0x20, D_001361F0);
+                spread(&rect, &uv, 0x30, D_00136200);
             }
         }
         {
-            EffectVec uvB;
-            EffectVec *uvs;
+            BgSurface *src = &t.s[4];
+            EffectVec uv;
 
+            uv = (EffectVec){0, 0, src->width << 4, src->height << 4};
             {
-                uvB = (EffectVec){0, 0, t.s[4].width << 4, t.s[4].height << 4};
-                {
-                    EffectVec rect = (EffectVec){-(t.s[3].width * 8), -(t.s[3].height * 8),
-                                                 t.s[3].width << 4, t.s[3].height << 4};
+                EffectVec rect = (EffectVec){-(t.s[3].width * 8), -(t.s[3].height * 8), t.s[3].width << 4,
+                                             t.s[3].height << 4};
 
-                    copySurface(&t.s[3], &t.s[4], FBOfs[2], FBOfs[3], D_001361D0, D_001361B0);
-                    uvs = &uvB;
-                    __asm__("" : "+r"(uvs) : "m"(D_001361E0[0]));
-                    __asm__("" : "+r"(uvs) : "m"(D_00136200[0]));
+                copySurface(&t.s[3], src, FBOfs[2], FBOfs[3], D_001361D0, D_001361B0);
+                {
+                    EffectVec *uvs = &uv;
+
                     spread(&rect, uvs, 0x10, D_001361E0);
                     spread(&rect, uvs, 0x20, D_001361F0);
                     spread(&rect, uvs, 0x30, D_00136200);
                 }
             }
+            /* The block frees the copy's stack slots for the vectors below. */
             {
                 copySurface(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_001361D0, D_001361B0);
             }
@@ -221,12 +206,12 @@ static void func_00023010(void)
             gsRegBegin();
             {
                 EffectVec uv = (EffectVec){0, 0, t.s[2].width << 4, t.s[2].height << 4};
-                EffectVec rect = (EffectVec){-(t.s[0].width * 8), -(t.s[0].height * 8),
-                                             t.s[0].width << 4, t.s[0].height << 4};
+                EffectVec rect = (EffectVec){-(t.s[0].width * 8), -(t.s[0].height * 8), t.s[0].width << 4,
+                                             t.s[0].height << 4};
 
                 gsReg(0x47, 0x31001);
                 gsReg(0x42, 0x48);
-                setTexture24(&t.s[2]);
+                setTexture(&t.s[2], t.s[2].tbp, 1, t.s[2].tw, t.s[2].th);
                 spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, D_00136230, 1);
             }
         }
@@ -235,4 +220,3 @@ static void func_00023010(void)
     gsRegEnd();
     iosDlPopLayer();
 }
-#endif
