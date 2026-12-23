@@ -4,6 +4,7 @@
 #include "port.h"
 #include "manager/motion.h"
 #include "vu0.h"
+#include "kernel/sincos_pair.h"
 #ifdef TARGET_PC
 #include "vu0_regs.h"
 #endif
@@ -554,7 +555,7 @@ static int func_00031438(Vec4 *o, int type, void *data, int idx)
         break;
     }
     case 2: {
-        float sc[2];
+        float sc[SINCOS_PAIR];
         o->q = ((Vec4 *)data)->q;
         iosGetSinCosf(sc, ((AxisAngleTrack *)data)->angles[idx]);
         vu0_mulBy3(o, sc[1]);
@@ -563,7 +564,7 @@ static int func_00031438(Vec4 *o, int type, void *data, int idx)
     }
     case 13: {
         AxisTrack *d = data;
-        float sc[2];
+        float sc[SINCOS_PAIR];
         iosGetSinCosf(sc, ((float)d->keys[idx] * d->scale * KS + d->base) * 0.5f);
         o->f[0] = d->x8;
         o->f[1] = d->xC;
