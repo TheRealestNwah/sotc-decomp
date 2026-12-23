@@ -112,7 +112,7 @@ static int func_000E7D48(float *pos, char *layout, CameraRegion *region, CameraR
     return inside;
 }
 
-void disp_camera_region(CameraRegion *region, void *mode, int count, float alpha)
+void disp_camera_region(CameraRegion *region, float alpha, void *mode, int count)
 {
     if (is_have_region_camera_region(region) == 1) {
         Vec4 *rot = &region->region;

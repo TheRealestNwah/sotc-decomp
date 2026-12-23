@@ -18,12 +18,6 @@ typedef struct ClipScreen {
     int scissorH[2];
     ClipMatrix scissorClip[2];
 } ClipScreen;
-typedef struct ClipScreenEntry {
-    char pad0[0x8];
-    unsigned long key;
-    int unk10;
-    int unk14;
-} ClipScreenEntry;
 
 ClipScreen *create_clip_screen(int heap, int width, int height, float angle);
 void check_free_clip_screen(ClipScreen **pp);

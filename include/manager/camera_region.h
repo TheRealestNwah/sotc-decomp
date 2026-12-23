@@ -35,7 +35,7 @@ typedef struct {
 } CameraRegion;
 
 int get_view_matrix(int arg0);
-void disp_camera_region(CameraRegion *region, void *mode, int count, float alpha);
+void disp_camera_region(CameraRegion *region, float alpha, void *mode, int count);
 void constructor_camera_region(CameraRegion *r);
 CameraRegion *create_and_init_camera_region(int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata, void *heap);
 void check_free_camera_region(void **arg0);
