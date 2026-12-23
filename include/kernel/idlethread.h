@@ -14,5 +14,6 @@ struct tm { int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_y
 int iosCreateIdleThread(void);
 void iosGetClock(long *arg0);
 long iosGetClockSecond(unsigned char *c);
+int iosWaitIdleThread(void);
 
 #endif /* KERNEL_IDLETHREAD_H */

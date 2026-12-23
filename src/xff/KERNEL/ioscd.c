@@ -1,11 +1,18 @@
-/* The KERNEL CD driver Source group (_iosAssert .. iosCdStRead). */
+/* The KERNEL CD driver Source group (_iosAssert .. iosCdInit). */
 
 #include "kernel/ioscd.h"
 
-extern void iosJumpRecoverPoint(void *, int, int, int);
-extern unsigned char RO_00041E80[];
-extern int B_0004654C;
-extern int B_00046550;
+extern void iosJumpRecoverPoint(const char *, ...);
+extern int strncmp(const char *, const char *, unsigned int);
+extern char *strcpy(char *, const char *);
+extern int LoaderSysFOpen(char *, int, int);
+extern char RO_00041E80[];
+extern char RO_00041EB0[];
+extern char RO_00041EB8[];
+extern CdState B_00046540;
+extern CdState B_00046548;
+extern CdState *B_0004654C;
+extern CdState *B_00046550;
 extern int B_00046554;
 extern int B_00046558;
 extern int B_0004655C;
@@ -16,8 +23,10 @@ extern long B_0004E590;
 extern char B_0004E598[];
 extern void (*D_00040590)(void);
 extern void (*D_00040594)(void);
-extern int sceCdRead(unsigned int, int, void *, int);
-extern int sceCdReadIOPm(unsigned int, int, int, int);
+extern int sceCdInit(int mode);
+extern int sceCdMmode(int mode);
+extern int sceCdRead(unsigned int, int, void *, CdState *);
+extern int sceCdReadIOPm(unsigned int, int, int, CdState *);
 extern int sceCdDiskReady(int);
 extern int sceCdStatus(void);
 extern int sceCdSearchFile(CdFile *, char *);
@@ -150,7 +159,6 @@ void iosCdStStart(int lsn)
 
 void iosCdStStop(void)
 {
-
 }
 
 void iosCdStRead(char *dst, int size)
@@ -167,4 +175,63 @@ void iosCdStRead(char *dst, int size)
             func_00000068(B_0004E590 / 2048);
         }
     }
+}
+
+void iosCdStSkip(long arg0)
+{
+    B_0004E590 += (unsigned long) (arg0 << 0x20) >> 0x20;
+}
+
+void iosCdStSectorAlignSkip(void)
+{
+    int r = B_0004E590 % 2048;
+    if (r != 0)
+        B_0004E590 += (unsigned int)(2048 - r);
+}
+
+void iosCdSetErrorCallback(void (*arg0)(void), void (*arg1)(void))
+{
+    D_00040590 = arg0;
+    D_00040594 = arg1;
+}
+
+void iosCdSetMode(int mode)
+{
+    CdState **target = &B_00046550;
+    CdState *state;
+    if (mode == 1)
+        state = &B_00046540;
+    else
+        state = &B_00046548;
+    *target = state;
+}
+
+void iosCdStInit(char *name)
+{
+    CdFile f;
+
+    B_00046558 = strncmp(RO_00041EB0, name, 6) == 0;
+    B_0004E590 = B_0004E580 = B_0004E588 = -1;
+    if (B_00046558 == 0) {
+        if (!sceCdSearchFile(&f, name))
+            __asm__ volatile("break 0");
+        B_00046554 = f.lsn;
+        strcpy(B_0004E598, name);
+    } else {
+        B_0004655C = LoaderSysFOpen(name, 1, 0x1FF);
+        if (B_0004655C < 0)
+            iosJumpRecoverPoint(RO_00041EB8, name);
+    }
+}
+
+void iosCdInit(void)
+{
+    sceCdInit(0);
+    sceCdMmode(2);
+    B_00046540.a = 0;
+    B_00046540.b = 1;
+    B_00046540.c = 0;
+    B_00046548.a = 0;
+    B_00046548.c = 0;
+    B_0004654C = B_00046550 = &B_00046540;
 }
