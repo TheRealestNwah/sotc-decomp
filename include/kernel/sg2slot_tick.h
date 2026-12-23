@@ -139,5 +139,6 @@ typedef struct {
 
 void Sg2SlotTickProc(void);
 int Sg2SlotInit(void);
+void Sg2SlotTbl(int n, char *buf);
 
 #endif /* KERNEL_SG2SLOT_TICK_H */

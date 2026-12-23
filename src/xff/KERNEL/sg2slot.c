@@ -1,5 +1,5 @@
-/* KERNEL Sg2 sound slot setters and getters (Sg2SlotSetBasicParam ..
- * Sg2SlotSetNoiseOffBit), in Original order. Some functions reach a slot
+/* KERNEL Sg2 sound slot setters and getters (Sg2SlotBlock ..
+ * Sg2SlotGetVolShiftDownParam), in Original order. Some functions reach a slot
  * field through a label at its offset (B_000DE3D0 is B_000DE370 + 0x60):
  * the Original folds the field offset into the address there. */
 #include "kernel/sg2slot.h"
@@ -18,6 +18,8 @@ typedef struct {
 } SlotAdsrView;
 
 extern int B_000DE330[];
+extern int B_000DE368;
+extern int B_000DE36C;
 extern int B_000DE338[2];
 extern int B_000DE340[];
 extern int B_000DE350[];
@@ -33,6 +35,158 @@ extern int EIntr(void);
 
 void Sg2SlotSetReverbOffBit(int hi, int bit);
 void Sg2SlotSetNoiseOffBit(int hi, int bit);
+
+void Sg2SlotBlock(int owner, int slot)
+{
+    int seq = B_000DE360;
+
+    B_000DE370[slot].flags = 0;
+    B_000DE370[slot].alloc = owner;
+    B_000DE370[slot].slotClass = B_000DE370[slot].ch = B_000DE370[slot].x18 = -1;
+    B_000DE370[slot].serial = seq;
+    B_000DE360 = seq + 1;
+}
+
+void Sg2SlotFree(int s)
+{
+    if (B_000DE370[s].alloc > 0)
+        B_000DE370[s].alloc = 0;
+}
+
+int Sg2SlotCheckSlotClass(int cls)
+{
+    int r = 0;
+    int i;
+    Sg2Slot *s = B_000DE370;
+    for (i = 0; i < 48; i++, s++) {
+        if ((s->flags & 1) && s->slotClass == cls) {
+            r = 1;
+            break;
+        }
+    }
+    return r;
+}
+
+int Sg2SlotFindLoop(int *out)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if (B_000DE370[i].flags & 4) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindVab(int *out, int v)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].vab == v) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindVabCh(int *out, int vab, int ch)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].vab == vab && B_000DE370[i].ch == ch) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindVabChNote(int *out, int cls, int ch, int note)
+{
+    int n = 0;
+    int i;
+    Sg2Slot *s = B_000DE370;
+    for (i = 0; i < 48; i++, s++) {
+        if ((s->flags & 1) && s->vab == cls && s->ch == ch && s->note == note) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindVabChSsaBaseNote(int *out, int x, int ch, int ssa, int note)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].vab == x && B_000DE370[i].ch == ch &&
+            B_000DE370[i].ssa == ssa && B_000DE370[i].baseNote == note) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindSlotClass(int *out, int v)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].slotClass == v) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindSlotClassCh(int *out, int cls, int ch)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].slotClass == cls && B_000DE370[i].ch == ch) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindSlotClassChNote(int *out, int cls, int ch, int note)
+{
+    int n = 0;
+    int i;
+    Sg2Slot *s = B_000DE370;
+    for (i = 0; i < 48; i++, s++) {
+        if ((s->flags & 1) && s->slotClass == cls && s->ch == ch && s->note == note) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
+
+int Sg2SlotFindSlotClassChSsaBaseNote(int *out, int x, int ch, int ssa, int note)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < 48; i++) {
+        if ((B_000DE370[i].flags & 1) && B_000DE370[i].slotClass == x && B_000DE370[i].ch == ch &&
+            B_000DE370[i].ssa == ssa && B_000DE370[i].baseNote == note) {
+            *out++ = i;
+            n++;
+        }
+    }
+    return n;
+}
 
 void Sg2SlotSetBasicParam(int a, int i, int b, int c, int d, int e)
 {
@@ -449,4 +603,25 @@ void Sg2SlotSetNoiseOffBit(int i, int bits)
     B_000DE340[i] &= ~bits;
     if (s)
         EIntr();
+}
+
+int Sg2SlotSetOutputMode(int mode)
+{
+    int old = B_000DE368;
+
+    B_000DE368 = mode;
+    return old;
+}
+
+int Sg2SlotSetVolShiftDownParam(int shift)
+{
+    int old = B_000DE36C;
+
+    B_000DE36C = shift;
+    return old;
+}
+
+int Sg2SlotGetVolShiftDownParam(void)
+{
+    return B_000DE36C;
 }
