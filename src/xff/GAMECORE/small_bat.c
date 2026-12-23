@@ -34,7 +34,7 @@ void AI_GetYRotQuaternionFromVector(float *quaternion, Vec4 *vector)
     else
         SetQuaternionByCosineAxisRotateVWithNoRegularize(quaternion, cosine, &YUnitVectorInv);
 }
-static int func_0009BC48(char *c)
+static int func_0009BC48(SmallBat *c)
 {
     int ok;
     int last;
@@ -46,8 +46,8 @@ static int func_0009BC48(char *c)
     register int a1 __asm__("$5");
     char *o;
 
-    if (*(int *)(c + 0x2C) != 0) {
-        if (*(float *)(c + 0x1C4) < *(float *)(c + 0x1C0))
+    if (c->x02C != 0) {
+        if (c->x1C0.f[1] < c->x1C0.f[0])
             return 0;
         ok = 1;
         last = 0;
@@ -57,12 +57,12 @@ static int func_0009BC48(char *c)
             if (o != 0 && *(int *)o == 4) {
                 int id = *(int *)(o + 8);
 
-                if (id == *(int *)(c + 8) && id != -1) {
+                if (id == c->x008 && id != -1) {
                     int a3 = *(int *)(o + 0x500);
 
-                    if (*(int *)(c + 0x540) != a3 && *(int *)(c + 0x560) != a3) {
-                        int x = *(int *)(c + 0x1AC) ^ *(int *)(o + 0x1AC);
-                        int y = *(int *)(c + 0x500) ^ a3;
+                    if (c->x540 != a3 && c->x560 != a3) {
+                        int x = c->x1AC ^ *(int *)(o + 0x1AC);
+                        int y = c->x500 ^ a3;
                     if (x != 0)
                         ok = 0;
                     if (y != 0)
@@ -77,9 +77,9 @@ static int func_0009BC48(char *c)
 
     }
     a1 = 0;
-    if (*(int *)(c + 0x28) != 0 && (t = *(char **)(c + 0x30)) != 0) {
-        if (*(int *)(c + 0x1A0) != 4 && *(int *)(c + 0x19C) != 4) {
-            a0 = *(int *)(c + 0x500);
+    if (c->x028 != 0 && (t = c->x030) != 0) {
+        if (c->x1A0 != 4 && c->x19C != 4) {
+            a0 = c->x500;
             a1 = 1;
             if (*(int *)(t + 0x580) != a0) {
                 a1 = 0;
@@ -93,14 +93,14 @@ static int func_0009BC48(char *c)
     }
     return a1 != 0;
 }
-static inline int near28(char *c)
+static inline int near28(SmallBat *c)
 {
-    float r = *(float *)(*(char **)(c + 0x20) + 0x28);
+    float r = *(float *)(c->x020 + 0x28);
 
-    return vu0_distSq(c + 0x40, c + 0x4F0) <= r * r;
+    return vu0_distSq(&c->x040, &c->x4F0) <= r * r;
 }
 
-static int func_0009BDC8(char *c)
+static int func_0009BDC8(SmallBat *c)
 {
     int ok;
     int last;
@@ -113,7 +113,7 @@ static int func_0009BDC8(char *c)
     register int v1 __asm__("$3");
     char *o;
 
-    if (*(int *)(c + 0x2C) != 0) {
+    if (c->x02C != 0) {
         v1 = near28(c);
         v0 = 0;
         if (v1 != 0) {
@@ -126,12 +126,12 @@ static int func_0009BDC8(char *c)
                     if (o != 0 && *(int *)o == 4) {
                         int id = *(int *)(o + 8);
 
-                        if (id == *(int *)(c + 8) && id != -1) {
+                        if (id == c->x008 && id != -1) {
                             int a3 = *(int *)(o + 0x500);
 
-                            if (*(int *)(c + 0x540) != a3 && *(int *)(c + 0x560) != a3) {
-                                int x = *(int *)(c + 0x1AC) ^ *(int *)(o + 0x1AC);
-                                int y = *(int *)(c + 0x500) ^ a3;
+                            if (c->x540 != a3 && c->x560 != a3) {
+                                int x = c->x1AC ^ *(int *)(o + 0x1AC);
+                                int y = c->x500 ^ a3;
 
                                 if (x != 0)
                                     ok = 0;
@@ -149,9 +149,9 @@ static int func_0009BDC8(char *c)
         return v0;
     }
     a1 = 0;
-    if (*(int *)(c + 0x28) != 0 && (t = *(char **)(c + 0x30)) != 0) {
-        if (*(int *)(c + 0x1A0) != 4 && *(int *)(c + 0x19C) != 4) {
-            a0 = *(int *)(c + 0x500);
+    if (c->x028 != 0 && (t = c->x030) != 0) {
+        if (c->x1A0 != 4 && c->x19C != 4) {
+            a0 = c->x500;
             a1 = 1;
             if (*(int *)(t + 0x580) != a0) {
                 a1 = 0;
@@ -164,15 +164,15 @@ static int func_0009BDC8(char *c)
     }
     return a1 != 0;
 }
-static inline int near30(char *c)
+static inline int near30(SmallBat *c)
 {
-    float r = *(float *)(*(char **)(c + 0x20) + 0x30);
+    float r = *(float *)(c->x020 + 0x30);
 
-    return vu0_distSq(c + 0x40, c + 0x4F0) <= r * r;
+    return vu0_distSq(&c->x040, &c->x4F0) <= r * r;
 }
 
 /* The shared `ret0` label keeps gcc from folding both result tails into sltu/sltiu: the Original branches to separate li 1 / li 0 blocks. */
-static int func_0009BFA0(char *c)
+static int func_0009BFA0(SmallBat *c)
 {
     int ok;
     int last;
@@ -184,7 +184,7 @@ static int func_0009BFA0(char *c)
     int nr;
     char *o;
 
-    if (*(int *)(c + 0x2C) != 0) {
+    if (c->x02C != 0) {
         ok = 1;
         last = 0;
         for (node = isysGroupForFirst((char *)&gcGlobalVar + 0x2BC, 0); node != 0; node = isysGroupForNext(node, 0)) {
@@ -193,12 +193,12 @@ static int func_0009BFA0(char *c)
             if (o != 0 && *(int *)o == 4) {
                 int id = *(int *)(o + 8);
 
-                if (id == *(int *)(c + 8) && id != -1) {
+                if (id == c->x008 && id != -1) {
                     int a3 = *(int *)(o + 0x500);
 
-                    if (*(int *)(c + 0x540) != a3 && *(int *)(c + 0x560) != a3) {
-                        int xx = *(int *)(c + 0x1AC) ^ *(int *)(o + 0x1AC);
-                        int y = *(int *)(c + 0x500) ^ a3;
+                    if (c->x540 != a3 && c->x560 != a3) {
+                        int xx = c->x1AC ^ *(int *)(o + 0x1AC);
+                        int y = c->x500 ^ a3;
 
                         if (xx != 0)
                             ok = 0;
@@ -212,16 +212,16 @@ static int func_0009BFA0(char *c)
             isysGroupForExit(last, 0);
         if (ok == 0)
             return 0;
-        if (*(int *)(c + 0x270) == 0)
+        if (c->x270 == 0)
             goto ret0;
         if (near30(c) != 0)
             goto ret0;
         return 1;
     }
     a1 = 0;
-    if (*(int *)(c + 0x28) != 0 && (t = *(char **)(c + 0x30)) != 0) {
-        if (*(int *)(c + 0x1A0) != 4 && *(int *)(c + 0x19C) != 4) {
-            a0 = *(int *)(c + 0x500);
+    if (c->x028 != 0 && (t = c->x030) != 0) {
+        if (c->x1A0 != 4 && c->x19C != 4) {
+            a0 = c->x500;
             a1 = 1;
             if (*(int *)(t + 0x580) != a0) {
                 a1 = 0;
@@ -338,66 +338,66 @@ static void func_0009C2F0(BatStep *s)
         break;
     }
 }
-static void func_0009C4D8(char *s)
+static void func_0009C4D8(SmallBat *s)
 {
     int th = (int)isysGetThisSubThread();
     int st;
     int m;
 
-    *(int *)(s + 0x1B0) = 0;
-    st = *(int *)(s + 0x1A0);
+    s->x1B0 = 0;
+    st = s->x1A0;
     switch (st) {
     case 0:
-        if (*(int *)(s + 0x190) == 0xC) {
-            *(int *)(s + 0x1B0) = 1;
-            *(int *)(s + 0x19C) = 0;
+        if (s->x190 == 0xC) {
+            s->x1B0 = 1;
+            s->x19C = 0;
         }
         break;
     case 1:
-        if (*(int *)(s + 0x190) == 0xD) {
-            *(int *)(s + 0x19C) = 1;
-            *(int *)(s + 0x1B0) = 1;
+        if (s->x190 == 0xD) {
+            s->x19C = 1;
+            s->x1B0 = 1;
         }
         break;
     case 2:
-        if (*(int *)(s + 0x190) == 0xD) {
-            *(int *)(s + 0x19C) = st;
-            *(int *)(s + 0x1B0) = 1;
+        if (s->x190 == 0xD) {
+            s->x19C = st;
+            s->x1B0 = 1;
         }
         break;
     case 3:
-        if (*(int *)(s + 0x190) == 0xD) {
-            *(int *)(s + 0x19C) = st;
-            *(int *)(s + 0x1B0) = 1;
+        if (s->x190 == 0xD) {
+            s->x19C = st;
+            s->x1B0 = 1;
         }
         break;
     }
-    m = *(int *)(s + 0x1A4);
+    m = s->x1A4;
     if (m == 4 || m == 6) {
-        *(int *)(s + 0x19C) = m;
-        *(int *)(s + 0x1B0) = 1;
+        s->x19C = m;
+        s->x1B0 = 1;
     }
-    if (*(int *)(s + 0x19C) < 5) {
+    if (s->x19C < 5) {
         if (AI_CheckDamage_Bow(0, th) || AI_CheckDamage_Sword(0, th) || AI_CheckDamage_SoundBow(0, th)
-            || (*(int *)(s + 0x274) != 0 && AI_CheckDamage_Impact(0, th))) {
-            *(int *)(s + 0x19C) = 5;
-            *(int *)(s + 0x1B0) = 1;
+            || (s->x274 != 0 && AI_CheckDamage_Impact(0, th))) {
+            s->x19C = 5;
+            s->x1B0 = 1;
         }
     }
 }
-static void func_0009C638(char *o, float *v, float t)
+static void func_0009C638(SmallBat *o, float *v, float t)
 {
     float ab[4] __attribute__((aligned(16)));
     float d;
     float b;
     int idx;
 
-    d = vu0_dot3(v, o + 0x160);
+    d = vu0_dot3(v, o->x160);
     if (d >= 0.99f) {
-        *(float *)(o + 0x260) = 0.0f;
+        o->x260 = 0.0f;
     } else if (d <= -0.99f) {
-        iosAbsVector(ab, o + 0x160);
-        *(float *)(o + 0x260) = 3.1415927f;
+        iosAbsVector(ab, o->x160);
+        o->x260 = 3.1415927f;
         if (!(ab[0] > ab[1]) || !(ab[0] > ab[2])) {
             if (!(ab[1] > ab[2]))
                 idx = 2;
@@ -406,18 +406,18 @@ static void func_0009C638(char *o, float *v, float t)
         } else
             idx = 0;
         switch (idx) {
-        case 0: *(s128 *)(o + 0x250) = YUnitVector.q; break;
-        case 1: *(s128 *)(o + 0x250) = ZUnitVector.q; break;
-        case 2: *(s128 *)(o + 0x250) = XUnitVector.q; break;
+        case 0: o->x250.q = YUnitVector.q; break;
+        case 1: o->x250.q = ZUnitVector.q; break;
+        case 2: o->x250.q = XUnitVector.q; break;
         }
     } else {
-        *(float *)(o + 0x260) = iosGetACosfExact(d);
-        vu0_cross(o + 0x250, v, o + 0x160);
+        o->x260 = iosGetACosfExact(d);
+        vu0_cross((char *)&o->x250, v, o->x160);
     }
-    vu0_unit3(o + 0x250);
-    b = AI_GetAccelB(0.0f, 0.0f, *(float *)(o + 0x260), t);
-    *(float *)(o + 0x268) = b;
-    *(float *)(o + 0x264) = AI_GetAccelA(0.0f, 0.0f, t, b);
+    vu0_unit3((char *)&o->x250);
+    b = AI_GetAccelB(0.0f, 0.0f, o->x260, t);
+    o->x268 = b;
+    o->x264 = AI_GetAccelA(0.0f, 0.0f, t, b);
 }
 /* t2 is pinned to $s2 so case 2 gets the Original register assignment. The
    0x1F0 offset through new_var2 (from the permuter) fixes the copy's load base. */
@@ -937,7 +937,7 @@ static void func_0009D6C8(BatObj *o)
 #define P(p, o) (*(char **)((char *)(p) + (o)))
 #define BB(p, o) (*(Pass *)((char *)(p) + (o)))
 
-static void func_0009D788(char *w)
+static void func_0009D788(SmallBat *w)
 {
     int self = (int)isysGetThisSubThread();
     register int had __asm__("$20");
@@ -946,16 +946,16 @@ static void func_0009D788(char *w)
     char *s;
     char *c;
 
-    had = I(w, 0x2C);
+    had = w->x02C;
     found = (int)isysGetThisSubThread();
 
-    if (I(w, 8) != -1) {
+    if (w->x008 != -1) {
         int cur = 0;
         int *it;
         for (it = isysGroupForFirst((char *)&gcGlobalVar + 0x2BC, 0); it != 0; it = isysGroupForNext(it, 0)) {
             cur = *it;
             k = P(GetScriptCharacterClass(cur), 0x1200);
-            if (k != 0 && I(k, 0) == 4 && I(k, 8) == I(w, 8) && I(k, 4) == I(w, 4) && I(k, 0x34) != 2
+            if (k != 0 && I(k, 0) == 4 && I(k, 8) == w->x008 && I(k, 4) == w->x004 && I(k, 0x34) != 2
                 && I(k, 0x19C) < 5) {
                 found = cur;
                 break;
@@ -964,81 +964,81 @@ static void func_0009D788(char *w)
         if (cur != 0)
             isysGroupForExit(cur, 0);
     }
-    I(w, 0x28) = found;
+    w->x028 = found;
     c = P(GetScriptCharacterClass(found), 0x1200);
-    P(w, 0x30) = c;
-    if (I(w, 0x19C) < 5) {
-        if (I(w, 0x28) == self || I(w, 0x28) == 0 || c == 0) {
-            I(w, 0x34) = 0;
-            I(w, 0x2C) = 1;
-            I(w, 0x494) = 1;
+    w->x030 = c;
+    if (w->x19C < 5) {
+        if (w->x028 == self || w->x028 == 0 || c == 0) {
+            w->x034 = 0;
+            w->x02C = 1;
+            w->x494 = 1;
             if (!had)
                 func_0009D6C8(w);
             goto tail;
         }
     }
-    I(w, 0x2C) = 0;
-    I(w, 0x34) = 1;
-    if (had && I(w, 0x284) >= 0 && P(w, 0x278) != 0) {
-        iosFree(P(w, 0x278));
-        P(w, 0x278) = 0;
+    w->x02C = 0;
+    w->x034 = 1;
+    if (had && w->x284 >= 0 && w->x278 != 0) {
+        iosFree(w->x278);
+        w->x278 = 0;
     }
 tail:
-    if (I(w, 0x494) == 0 && (s = P(w, 0x30)) != 0) {
+    if (w->x494 == 0 && (s = w->x030) != 0) {
         BB(w, 0x570) = BB(s, 0x570);
         BB(w, 0x4F0) = BB(s, 0x4F0);
         BB(w, 0x530) = BB(s, 0x530);
         BB(w, 0x510) = BB(s, 0x510);
         BB(w, 0x550) = BB(s, 0x550);
-        I(w, 0x1AC) = I(s, 0x1AC);
-        Kite_SucceedKitePathWork(w + 0x280, s + 0x280);
+        w->x1AC = I(s, 0x1AC);
+        Kite_SucceedKitePathWork(w->x280, s + 0x280);
     }
 }
 #undef I
 #undef P
 #undef BB
-static inline int near2C(char *c)
+static inline int near2C(SmallBat *c)
 {
-    float r = *(float *)(*(char **)(c + 0x20) + 0x2C);
+    float r = *(float *)(c->x020 + 0x2C);
 
-    if (vu0_distSq(c + 0x40, c + 0x4F0) <= r * r)
+    if (vu0_distSq(&c->x040, &c->x4F0) <= r * r)
         return 1;
     return 0;
 }
 
 /* In case 3 the copy is pinned to v1 and the empty asm keeps both flag stores
  * ahead of the sq, which fills the branch delay slot as in the Original. */
-static void func_0009DA40(char *c, char *out0)
+static void func_0009DA40(SmallBat *c, char *out0)
 {
     register char *out __asm__("$7") = out0;
     float r;
     float off;
 
-    switch (*(int *)(c + 0x1AC)) {
+    switch (c->x1AC) {
     case 1:
     case 2:
-        *(s128 *)out = *(s128 *)(c + 0x4F0);
+        *(s128 *)out = c->x4F0.q;
         return;
     case 3:
         if (near2C(c)) {
-            { register s128 t __asm__("$3") = *(s128 *)(c + 0x40);
-            *(int *)(c + 0x270) = 1;
-            *(int *)(c + 0x26C) = 1;
+            { register s128 t __asm__("$3") = c->x040.q;
+            c->x270 = 1;
+            c->x26C = 1;
             __asm__ __volatile__("");
             *(s128 *)out = t; }
             off = 0.5f;
             goto add;
         }
-        *(int *)(c + 0x26C) = 0;
-        *(s128 *)out = *(s128 *)(c + 0x4F0);
+        c->x26C = 0;
+        *(s128 *)out = c->x4F0.q;
         return;
     case 4:
     case 5:
         break;
     case 6:
         if (near2C(c)) {
-            *(int *)(c + 0x270) = 1;
-            *(s128 *)out = *(s128 *)(c + 0x40);
+            c->x270 = 1;
+            *(s128 *)out = c->x040.q;
             __asm__ __volatile__("" : : : "memory");
             off = 1.0f;
         add:
@@ -1047,21 +1047,21 @@ static void func_0009DA40(char *c, char *out0)
         }
         break;
     }
-    *(s128 *)out = *(s128 *)(c + 0x4A0);
+    *(s128 *)out = c->x4A0.q;
 }
 /* Small bat AI step: picks the control mode, updates the bat's axes, and every time the old target is reached (or the character asks for it) picks a new random target around the player layout. */
-inline static void randomTarget(char *o, Vec4 *t, char *base, char *layout, Vec4 *inv0, Vec4 *ta)
+inline static void randomTarget(SmallBat *o, Vec4 *t, char *base, char *layout, Vec4 *inv0, Vec4 *ta)
 {
 
     register Vec4 *inv asm("$2");
   float r;
   float a;
-  r = iosGetRandom() * (*((float **) (o + 0x20)))[1];
+  r = iosGetRandom() * (*((float **) ((char *)&o->x020)))[1];
   a = iosGetRandom() * 3.1415926f;
   a = a + a;
   t->f[0] = r * iosGetSinf(a);
   t->f[1] = r * iosGetCosf(a);
-  t->f[2] = (*((float **) (o + 0x20)))[2];
+  t->f[2] = (*((float **) ((char *)&o->x020)))[2];
   if ((*((float *) (base + 0x40))) < t->f[2])
     t->f[2] = *((float *) (base + 0x40));
   t->f[3] = 1.0f;
@@ -1140,25 +1140,25 @@ __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
 __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-inline static void newTarget(char *o, char *b)
+inline static void newTarget(SmallBat *o, char *b)
 {
   Vec4 q;
   Vec4 inv;
   char *l;
   Vec4 *t;
   Vec4 *ta;
-  *((s128 *) (o + 0x200)) = *((s128 *) (o + 0x1F0));
-  t = (Vec4 *) (o + 0x1F0);
+  *((s128 *) (o->x200)) = *((s128 *) (o->x1F0));
+  t = (Vec4 *) (o->x1F0);
   ta = t;
   __asm__("" : "+r"(ta));
   l = GetLayoutClass(isysGetThisSubThread());
-  GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, o + 0xC0, &YUnitVector);
+  GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, o->x0C0, &YUnitVector);
   vu0_quatConj(&inv, &q);
   randomTarget(o, t, b, l, &inv, ta);
-  *((int *) (o + 0x1D0)) = 0;
-  *((int *) (o + 0x230)) = 1;
+  *((int *) (o->x1D0)) = 0;
+  *((int *) (o->x230)) = 1;
 }
-static void func_0009DB78(char *o)
+static void func_0009DB78(SmallBat *o)
 {
   Vec4 sp;
   void *th;
@@ -1169,7 +1169,7 @@ static void func_0009DB78(char *o)
   int mode;
   char *b;
   th = isysGetThisSubThread();
-  myl = GetLayoutClass(*((void **) (o + 0x24)));
+  myl = GetLayoutClass(*((void **) (o->x024)));
   selfl = GetLayoutClass(th);
   cc = GetCharacterClass(th);
   ctl = *((int *) (((char *) GetCharacterClass(isysGetThisSubThread())) + 0x750));
@@ -1191,44 +1191,44 @@ static void func_0009DB78(char *o)
   {
     mode = 0xC;
   }
-  *((int *) (o + 0x190)) = mode;
-  quatRotateVector((Vec4 *) (o + 0x170), *((Vec4 **) (selfl + 0x13C)), &ZUnitVector);
-  quatRotateVector((Vec4 *) (o + 0x160), *((Vec4 **) (selfl + 0x13C)), &YUnitVector);
-  ((Vec4 *) (o + 0x180))->q = ((Vec4 *) (o + 0x170))->q;
-  ((Vec4 *) (o + 0x180))->f[1] = 0.0f;
-  vu0_normalize3((float *) (o + 0x180), (float *) (o + 0x180));
-  vu0_quatConj((Vec4 *) (o + 0x1E0), *((Vec4 **) (selfl + 0x13C)));
+  *((int *) ((char *)&o->x190)) = mode;
+  quatRotateVector((Vec4 *) (o->x170), *((Vec4 **) (selfl + 0x13C)), &ZUnitVector);
+  quatRotateVector((Vec4 *) (o->x160), *((Vec4 **) (selfl + 0x13C)), &YUnitVector);
+  ((Vec4 *) (o->x180))->q = ((Vec4 *) (o->x170))->q;
+  ((Vec4 *) (o->x180))->f[1] = 0.0f;
+  vu0_normalize3((float *) (o->x180), (float *) (o->x180));
+  vu0_quatConj((Vec4 *) (o->x1E0), *((Vec4 **) (selfl + 0x13C)));
   func_0009D3C8(o);
-  vu0_add3((Vec4 *) (o + 0x4A0), (Vec4 *) (o + 0x4F0), (Vec4 *) (o + 0x4D0));
-  vu0_add3((Vec4 *) (o + 0x4B0), (Vec4 *) (o + 0x570), (Vec4 *) (o + 0x4D0));
-  vu0_add3((Vec4 *) (o + 0x4C0), (Vec4 *) (o + 0x530), (Vec4 *) (o + 0x4D0));
+  vu0_add3((Vec4 *) ((char *)&o->x4A0), (Vec4 *) ((char *)&o->x4F0), (Vec4 *) ((char *)&o->x4D0));
+  vu0_add3((Vec4 *) (o->x4B0), (Vec4 *) (o->x570), (Vec4 *) ((char *)&o->x4D0));
+  vu0_add3((Vec4 *) (o->x4C0), (Vec4 *) (o->x530), (Vec4 *) ((char *)&o->x4D0));
   func_0009DA40(o, &sp);
-  b = o + 0xA0;
-  AI_GetSmallAnimalAIParam(b, &sp, *((void **) (selfl + 0x134)), o + 0x1E0, o + 0x170, o + 0x180);
-  if (((*((int *) (o + 0x230))) == 0) || ((*((int *) (cc + 0xFF0))) != 0))
+  b = o->x0A0;
+  AI_GetSmallAnimalAIParam(b, &sp, *((void **) (selfl + 0x134)), o->x1E0, o->x170, o->x180);
+  if (((*((int *) (o->x230))) == 0) || ((*((int *) (cc + 0xFF0))) != 0))
     newTarget(o, b);
-  if ((*((float *) (o + 0x140))) <= 0.09999999404f)
+  if ((*((float *) (o->x140))) <= 0.09999999404f)
   {
-    *((int *) (o + 0x230)) = 0;
+    *((int *) (o->x230)) = 0;
   }
   else
-    if ((*((float **) (o + 0x20)))[3] < (*((float *) (o + 0x1D0))))
+    if ((*((float **) ((char *)&o->x020)))[3] < (*((float *) (o->x1D0))))
   {
-    *((int *) (o + 0x230)) = 0;
+    *((int *) (o->x230)) = 0;
   }
   else
   {
-    *((int *) (o + 0x230)) = 1;
+    *((int *) (o->x230)) = 1;
   }
-  AI_GetSmallAnimalAIParam(o + 0x40, *((void **) (myl + 0x134)), *((void **) (selfl + 0x134)), o + 0x1E0, o + 0x170, o + 0x180);
-  AI_GetSmallAnimalAIParam(o + 0x100, o + 0x1F0, *((void **) (selfl + 0x134)), o + 0x1E0, o + 0x170, o + 0x180);
-  vu0_scale3((Vec4 *) (o + 0x210), (Vec4 *) (o + 0x120), (*((float **) (o + 0x20)))[0]);
+  AI_GetSmallAnimalAIParam(&o->x040, *((void **) (myl + 0x134)), *((void **) (selfl + 0x134)), o->x1E0, o->x170, o->x180);
+  AI_GetSmallAnimalAIParam(o->x100, o->x1F0, *((void **) (selfl + 0x134)), o->x1E0, o->x170, o->x180);
+  vu0_scale3((Vec4 *) (o->x210), (Vec4 *) (o->x120), (*((float **) ((char *)&o->x020)))[0]);
 }
 #define I(x) (*(int *)(o + (x)))
 #define F(x) (*(float *)(o + (x)))
 #define DT (gcGlobalVar.dt)
 
-static void func_0009E060(char *o0)
+static void func_0009E060(SmallBat *o0)
 {
     register char *o asm("$17") = o0;
     Vec4 q;
@@ -1393,24 +1393,24 @@ static void func_0009E060(char *o0)
 #undef I
 #undef F
 #undef DT
-static void func_0009E6C0(char *o)
+static void func_0009E6C0(SmallBat *o)
 {
     void *t = isysGetThisSubThread();
     SObjNode *n = getSObjNode(t);
 
     if (n != 0) {
         if (SH_SmallAnimalTypeDEFAULT.types != 0) {
-            *(int *)(o + 0x274) = SH_SmallAnimalTypeDEFAULT.types[n->type].layout;
+            o->x274 = SH_SmallAnimalTypeDEFAULT.types[n->type].layout;
         }
-        Kite_SetAnimalLayout(o + 0x380, n->pos, n->f30, n->f40, *(float *)(*(char **)(o + 0x20) + 0x14));
-        ((IS *)(o + 0x8))->i = n->s52;
-        *(int *)(o + 0x4) = n->s50;
+        Kite_SetAnimalLayout(o->x380, n->pos, n->f30, n->f40, *(float *)(o->x020 + 0x14));
+        ((IS *)&o->x008)->i = n->s52;
+        o->x004 = n->s50;
     } else {
         char *l = GetLayoutClass(t);
 
-        Kite_SetAnimalLayout(o + 0x380, *(void **)(l + 0x134), 10.0f, 3.0f, *(float *)(*(char **)(o + 0x20) + 0x14));
-        *(int *)(o + 0x8) = 0;
-        *(int *)(o + 0x4) = -1;
+        Kite_SetAnimalLayout(o->x380, *(void **)(l + 0x134), 10.0f, 3.0f, *(float *)(o->x020 + 0x14));
+        o->x008 = 0;
+        o->x004 = -1;
     }
 }
 void nico_SmallBatStart(void)
@@ -1490,8 +1490,8 @@ void nico_SmallBatStart(void)
     isysJumpSubThread((void (*)(void))func_0009E060, w);
 }
 
-static void func_0009EA40(void *unused, char *work)
+static void func_0009EA40(void *unused, SmallBat *work)
 {
-    if (work && *(void **)(work + 0x278))
-        iosFree(*(void **)(work + 0x278));
+    if (work && work->x278)
+        iosFree(work->x278);
 }
