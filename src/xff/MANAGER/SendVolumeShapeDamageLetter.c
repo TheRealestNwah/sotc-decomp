@@ -1,8 +1,4 @@
-/* SendVolumeShapeDamageLetter: Parked: 2 diffs. Pinning pos[0] to $f2 (as
- * SendDamageBoxLetter pins its pos loads) fixes the float register numbering.
- * Remaining: the Original stores target (0x40) before b (0x78); every order of
- * the target/a/b assignments tried still schedules b first. */
-#ifdef NONMATCHING
+/* Pinning pos[0] to $f2 (as SendDamageBoxLetter pins its pos loads) fixes the float register numbering. */
 typedef struct { int type; int pad[3]; int target; int a; int pad18[2]; char geom[0x40]; } DamageMsg;
 typedef struct { int target; float p[3]; float q[4]; float s[3]; float r[2]; int a; int b; } VolHead;
 typedef struct { void (*func)(void); int pad[3]; char data[1]; } LetterHead;
@@ -45,6 +41,8 @@ void SendVolumeShapeDamageLetter(int target, int dest, int a, int b, float *pos,
     u.r[1] = range[0];
     u.a = a;
     u.b = b;
+    /* Makes the store to target go first, as in the Original. */
+    __asm__("" : "+m"(u.target));
     hd = u;
     msg.type = 0;
     memset(&msg.target, 0, 0x50);
@@ -56,4 +54,3 @@ void SendVolumeShapeDamageLetter(int target, int dest, int a, int b, float *pos,
     init_letter(letter, &head, &body);
     send_letter(&letter);
 }
-#endif
