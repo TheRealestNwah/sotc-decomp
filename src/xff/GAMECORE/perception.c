@@ -1,10 +1,11 @@
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "common.h"
 #include "gamecore/perception.h"
 
 extern struct { char pad[0x190]; float dt; } gcGlobalVar;
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int getSoundBowPos(PercWork *, void *);
 static inline float distXZ(void *a, void *b)
@@ -151,7 +152,7 @@ void updatePerceptionWork(void *obj)
     ObjLayout *lay;
     char *t;
 
-    w = (PercWork *)(getSCRDataCtrlWork(obj) + 0x4030);
+    w = (PercWork *)(getSCRDataCtrlWork(obj)->perception);
     p = w->param;
     lay = GetLayoutClass(obj);
     t = w->targetLay;
@@ -269,7 +270,7 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
 
 void createPerceptionWork(void *a, int b)
 {
-    char *w = getSCRDataCtrlWork(a) + 0x4030;
+    char *w = getSCRDataCtrlWork(a)->perception;
     while ((*(void **)(w + 0x48) = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     *(char **)(w + 0x4C) = GetLayoutClass(*(void **)(w + 0x48));
