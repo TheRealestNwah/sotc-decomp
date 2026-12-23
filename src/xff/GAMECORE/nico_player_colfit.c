@@ -2,6 +2,7 @@
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
  * it through func_00091CE0, which leaves its angle in B_0018B800 and B_0018B804. */
 
+#include "vu0.h"
 #include "gamecore/nico_player_colfit.h"
 
 extern char B_0018B7B0[], B_0018B7C0[], B_0018B7D0[], B_0018B7E0[], B_0018B7F0[];
@@ -84,49 +85,11 @@ static inline int quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-static inline float sqrts(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-static inline float lenSq3(void *v)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(v) : "$2");
-    return r;
-}
-
-static inline void quatMul(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 static inline void rotMul(float *dst, void *src, short ang, void *axis)
 {
     float t[4] __attribute__((aligned(16)));
     SetQuaternionByAxisRotateVWithNoRegularize(t, ang, axis);
-    quatMul(dst, src, t);
+    vu0_quatMul(dst, src, t);
 }
 
 static inline int dldResolve(unsigned int *h)
@@ -138,160 +101,18 @@ static inline int dldResolve(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static inline void axisZ(void *dst, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q) : "memory");
-}
-
-static inline void axisY(void *dst, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q) : "memory");
-}
-
-static inline void axisX(void *dst, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubz.x vf6, vf7, vf7z\n"
-                         "vaddx.y vf6, vf0, vf6x\n"
-                         "vsuby.x vf6, vf0, vf5y\n"
-                         "vsubz.x vf6, vf6, vf5z\n"
-                         "vaddw.z vf6, vf8, vf8w\n"
-                         "vsub.w vf6, vf6, vf6\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.x vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dst), "r"(q) : "memory");
-}
-
-static inline void scale(void *dst, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(s) : "memory");
-}
-
-static inline void add(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void sub(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float dot(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline void normalize(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
-static inline void matVec(void *dst, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(dst), "r"(m), "r"(v) : "memory");
-}
-
 static inline void intersect(void *out, void *plane, float *p0, float *p1, Vec4f *d)
 {
     float t;
 
-    sub(d, p1, p0);
-    t = dot(plane, d);
+    vu0_sub3(d, p1, p0);
+    t = vu0_dot3(plane, d);
     if (t < 0.0f ? t < -0.00099999994f : 0.00099999994f < t) {
-        scale(d, d, -GetPointDistanceFromPlane(plane, p0) / t);
-        add(out, p0, d);
+        vu0_scale3(d, d, -GetPointDistanceFromPlane(plane, p0) / t);
+        vu0_add3(out, p0, d);
     } else {
         GetPlaneFittingPoint(out, plane, p1);
     }
-}
-
-static inline void subXYZW(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
 }
 
 static inline float lengthXYZ(void *v)
@@ -347,15 +168,6 @@ static inline void quatPosTransform(void *dst, void *v, void *pos, void *q)
                          : : "r"(dst), "r"(v), "r"(pos), "r"(q) : "memory");
 }
 
-static inline void vecMul3(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 static inline void setHangGeometry(char *character, char *geometry)
 {
     float zero = 0.0f;
@@ -396,17 +208,13 @@ static float func_00091CE0(char *o, s128 *tgt, char *unused, char *a, char *b, i
 
     { register int ix __asm__("$3") = *(int *)(o + 0x14); register char *bs __asm__("$2") = *(char **)(o + 8); ix <<= 6; ix += (int)bs; pos = (char *)ix + 0x30; }
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&d), "r"(tgt), "r"(pos) : "memory");
-    la = lenSq3(a);
-    sa = sqrts(la);
-    lb = lenSq3(b);
-    sb = sqrts(lb);
-    ld = lenSq3(&d);
-    sd = sqrts(ld);
+    vu0_sub3(&d, tgt, pos);
+    la = vu0_lengthSq3(a);
+    sa = vu0_sqrt(la);
+    lb = vu0_lengthSq3(b);
+    sb = vu0_sqrt(lb);
+    ld = vu0_lengthSq3(&d);
+    sd = vu0_sqrt(ld);
     ang1 = 0.0f;
     ang2 = ang1;
     if (sd < sa + sb) {
@@ -424,28 +232,15 @@ static float func_00091CE0(char *o, s128 *tgt, char *unused, char *a, char *b, i
             ang1 = -ang1;
         }
     }
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%1)\n"
-                         : : "r"(&d), "r"(&n) : "memory");
+    vu0_normalize3(&n, &d);
     {
     register char *ap __asm__("$2") = (char *)(*(int *)(o + 0x14) << 4);
     ap += (int)*(char **)(o + 0xC);
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(&c), "r"(ap) : "memory");
+    vu0_quatConj(&c, ap);
     }
     quatRotateVector(&r, (float *)&c, &n);
     GetDifferencialQuaternionWithNoRegularize(q, (float *)&r, ZUnitVectorInv, o + 0x20);
-    quatMul(&(*(E16 **)(o + 4))[*(int *)(o + 0x14)], &(*(E16 **)(o + 4))[*(int *)(o + 0x14)], q);
+    vu0_quatMul(&(*(E16 **)(o + 4))[*(int *)(o + 0x14)], &(*(E16 **)(o + 4))[*(int *)(o + 0x14)], q);
     RotQuaternionXExact((float *)((*(int *)(o + 0x14) << 4) + *(char **)(o + 4)),
                         (float *)((*(int *)(o + 0x14) << 4) + *(char **)(o + 4)), ang2);
     return ang1;
@@ -466,42 +261,14 @@ void nico_player_colfit_SetLower(char *c)
         float q4[4] __attribute__((aligned(16)));
         float q5[4] __attribute__((aligned(16)));
         float q6[4] __attribute__((aligned(16)));
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%1)\n"
-                         : : "r"(B_0018B7E0), "r"(q3) : "memory");
+    vu0_normalize3(q3, B_0018B7E0);
     GetDifferencialQuaternionWithNoRegularize(q2, (float *)ZUnitVectorInv, q3, YUnitVector);
-    quatMul(q0, q0, q2);
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(q5), "r"(bone) : "memory");
-    quatMul(q5, q5, q0);
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(q6), "r"(q5) : "memory");
+    vu0_quatMul(q0, q0, q2);
+    vu0_quatConj(q5, bone);
+    vu0_quatMul(q5, q5, q0);
+    vu0_axisZ(q6, q5);
     GetDifferencialQuaternionWithNoRegularize(q4, q6, ZUnitVector, YUnitVector);
-    quatMul(*(Vec4 **)(c + 4) + *(int *)(c + 0x14), bone, q4);
+    vu0_quatMul(*(Vec4 **)(c + 4) + *(int *)(c + 0x14), bone, q4);
     }
 }
 
@@ -536,14 +303,14 @@ void nico_player_edgecolfit_Shoulder(int *obj)
         h = *(char **)(cc + 0x1C4);
         if (h == 0 || (r = dldResolve((unsigned int *)(h + 8)), !(*(float *)(cc + 0x724) < 1.0f)) || r == MotRootDyn_EDGEXZ || r == MotRootDyn_EDGEPOINT) {
             if (*(int *)(gp + 0x30) == 4) {
-                axisZ(&a, *(void **)(cc + 0x13C));
-                axisY(&b, *(void **)(cc + 0x13C));
-                scale(&a, &a, 0.19999999f);
-                scale(&b, &b, 0.19999999f);
+                vu0_axisZ(&a, *(void **)(cc + 0x13C));
+                vu0_axisY(&b, *(void **)(cc + 0x13C));
+                vu0_scale3(&a, &a, 0.19999999f);
+                vu0_scale3(&b, &b, 0.19999999f);
                 GetGeometryPointerPosition(&g, gp);
-                sub(&g, &g, &a);
-                add(&g, &g, &b);
-                axisX(&c, *(void **)(cc + 0x13C));
+                vu0_sub3(&g, &g, &a);
+                vu0_add3(&g, &g, &b);
+                vu0_axisX(&c, *(void **)(cc + 0x13C));
                 zero = 0.0f;
                 if (((int (*)(void *, int, int, void *, void *, float, float, float, float, void *))charrootdyn_detectCharClimbableWall)(&res, GetGeometryPointerCollisionDB(gp), 1, B_0018B7B0, &g, 0.29999999f, 0.5f, 0.5f, zero, cc + 0xE20)) {
                     p = &res.pos;
@@ -580,26 +347,26 @@ void nico_player_edgecolfit_Shoulder(int *obj)
                         CompletePlaneD(&c, B_0018B7B0);
                         intersect(&pos, &c, ev.p0, ev.p1, &pl);
                     }
-                    sub(&pl, ev.p0, ev.p1);
+                    vu0_sub3(&pl, ev.p0, ev.p1);
                     CompletePlaneD(&pl, *(void **)(cc + 0x134));
                     intersect(&hp, &pl, ev.p0, ev.p1, &e);
                     cc2 = GetCharacterClass((void *)actor);
-                    axisY(&k, *(void **)(cc + 0x13C));
-                    scale(&k, &k, 0.01f);
-                    add(&m, &hp, &k);
-                    add(&n, &pos, &k);
+                    vu0_axisY(&k, *(void **)(cc + 0x13C));
+                    vu0_scale3(&k, &k, 0.01f);
+                    vu0_add3(&m, &hp, &k);
+                    vu0_add3(&n, &pos, &k);
                     if (ClipCollisionFinderCallBack(&res2, &m, &n, cc2 + 0xE20, character_ikcolattrfilter, 0)) {
-                        sub(&pos, &res2.pos, &k);
-                        sub(&k, &m, &n);
-                        normalize(&k, &k);
-                        scale(&k, &k, 0.034999997f);
-                        add(&pos, &pos, &k);
+                        vu0_sub3(&pos, &res2.pos, &k);
+                        vu0_sub3(&k, &m, &n);
+                        vu0_normalize3(&k, &k);
+                        vu0_scale3(&k, &k, 0.034999997f);
+                        vu0_add3(&pos, &pos, &k);
                     }
                 }
-                matVec(&res.v, (char *)obj + 0x70, B_0018B7C0);
+                vu0_apply(&res.v, (char *)obj + 0x70, B_0018B7C0);
                 { float z = 0.0f; res.v.w = z; res.v.x = z; }
-                matVec(&res.v, (char *)obj + 0x30, &res.v);
-                add(&pos, &pos, &res.v);
+                vu0_apply(&res.v, (char *)obj + 0x30, &res.v);
+                vu0_add3(&pos, &pos, &res.v);
                 B_0018B800 = func_00091CE0((char *)obj, (s128 *)&pos, B_0018B7B0, B_0018B7F0, B_0018B7E0, 0);
                 B_0018B804 = 1;
             }
@@ -639,33 +406,33 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     cc = GetCharacterClass((void *)actor);
     GetMotionNodeQuaternionPosToolCoord(&q, &v40, (void *)actor, obj[5], 1);
     m = (char *)obj + 0x70;
-    matVec(&v20, m, &v40);
-    matVec(&v30, m, B_0018B7B0);
-    matVec(&v10, m, cc + 0x40);
+    vu0_apply(&v20, m, &v40);
+    vu0_apply(&v30, m, B_0018B7B0);
+    vu0_apply(&v10, m, cc + 0x40);
     zero = 0.0f;
     v60.x = v30.x;
     v60.z = v10.z;
     v60.y = v10.y * zero;
     v60.w = 1.0f;
     v50 = v60;
-    matVec(&v60, (char *)obj + 0x30, &v50);
-    sub(&vC0, &v30, &v10);
+    vu0_apply(&v60, (char *)obj + 0x30, &v50);
+    vu0_sub3(&vC0, &v30, &v10);
     vC0.x = zero;
     vC0.y = zero;
     __asm__ __volatile__(""); /* bare asm flushes cse before lengthXYZ */
-    len = lengthXYZ(&vC0);
+    len = vu0_length3(&vC0);
     pd = &qD0;
     rq = *(void **)(cc + 0x13C);
     { void *pa = &qE0; __asm__("" : "+r"(pa)); SetQuaternionByAxisRotateVWithNoRegularize(pa, -0x8000, ZUnitVector); }
-    quatMul(pd, rq, &qE0);
+    vu0_quatMul(pd, rq, &qE0);
     { void *pb = &qF0; __asm__ __volatile__("" : "+r"(pb)); SetQuaternionByAxisRotateVWithNoRegularize(pb, -0x2000, XUnitVector); }
-    quatMul(pd, pd, &qF0);
+    vu0_quatMul(pd, pd, &qF0);
     if (charrootdyn_getCyclicCollisionDetectZYOneWayCB(&res, &v60, pd, 4, 1, cc + 0xE20, len, character_ikcolattrfilter, 0) ) {
-    matVec(&qE0, m, &res.pos);
-    subXYZW(&v100, &qE0, &v50);
-    normalize(&qF0, &v100);
-    subXYZW(&v110, &v30, &v50);
-    normalize(&v110, &v110);
+    vu0_apply(&qE0, m, &res.pos);
+    vu0_sub4(&v100, &qE0, &v50);
+    vu0_normalize3(&qF0, &v100);
+    vu0_sub4(&v110, &v30, &v50);
+    vu0_normalize3(&v110, &v110);
     if (qF0.y > v110.y) {
         *out = res.pos;
         return 1;
@@ -675,7 +442,7 @@ static int func_00092958(s128 *out, int *obj0, char *target)
         void *p120 = &q120;
         rq = *(void **)(cc + 0x13C);
         { void *pc = &q130; SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); __asm__("" : "+r"(pc)); }
-        quatMul(p120, rq, &q130);
+        vu0_quatMul(p120, rq, &q130);
         v100.w = 1.0f;
         quatPosTransform(out, &v100, &v60, p120);
         return 1;
@@ -708,7 +475,7 @@ void nico_player_edgecolfit_HandEffector(PendObj *obj)
     node = obj->node & ~0x10000;
     skel = obj->skel;
     lc = GetLayoutClass(actor);
-    vecMul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
 }
 
 void nico_player_colfit_HandEffector(PendObj *obj)
@@ -724,7 +491,7 @@ void nico_player_colfit_HandEffector(PendObj *obj)
     node = obj->node & ~0x10000;
     skel = obj->skel;
     lc = GetLayoutClass(actor);
-    vecMul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
 }
 
 void nico_player_colfit_Shoulder(void *o)
@@ -742,27 +509,13 @@ void nico_player_pendulum_HandEffector(int *p)
     void *obj = (void *)p[0];
     char *v = B_0018B7B0;
     GetMotionNodeQuaternionPosToolCoord(q, v, obj, p[5], 1);
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(&q[1]), "r"(p + 0x1C), "r"(v) : "memory");
+    vu0_apply(&q[1], p + 0x1C, v);
     if (*(int *)(GetLayoutClass(obj) + 0x124) != 0) {
         int idx = p[5] & 0xFFFEFFFF;
         char *m = (char *)p[4];
         char *lc = GetLayoutClass(obj);
         char *s = (char *)((idx << 6) + *(int *)(m + 0x24)) + 0x10;
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vmul.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(B_0018B7D0), "r"(s), "r"(lc + 0x90) : "memory");
+        vu0_mul3(B_0018B7D0, s, lc + 0x90);
         B_0018B804 = 1;
     } else {
         B_0018B804 = 0;
@@ -791,14 +544,14 @@ void nico_player_pendulum_FootEffector(PendObj *obj)
     char *lc;
 
     lc = GetLayoutClass(actor);
-    vecMul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
     memset(tmp, 0, 0x10);
     tmp[2] = -0.15f;
     lc = GetLayoutClass(actor);
-    matVec(tmp, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, tmp);
-    add(B_0018B7D0, B_0018B7D0, tmp);
+    vu0_apply(tmp, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, tmp);
+    vu0_add3(B_0018B7D0, B_0018B7D0, tmp);
     lc = GetLayoutClass(actor);
-    matVec(B_0018B7B0, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, B_0018B7D0);
+    vu0_apply(B_0018B7B0, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, B_0018B7D0);
 }
 
 void nico_player_pendulum_Leg(void *object)
@@ -807,11 +560,7 @@ void nico_player_pendulum_Leg(void *object)
     Vec4 start;
     int found;
     char *character = GetCharacterClass(*(void **)object);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&start), "r"(B_0018B7B0), "r"((char *)object + 0x20) : "memory");
+    vu0_add3(&start, B_0018B7B0, (char *)object + 0x20);
     found = ClipCollisionFinderCallBack((char *)&hit, start.f, B_0018B7B0,
         (int *)(character + 0xE20), character_ikcolattrfilter, 0);
     B_0018B804 = found;
