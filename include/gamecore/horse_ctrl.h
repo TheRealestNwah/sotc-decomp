@@ -46,6 +46,42 @@ typedef struct {
 
 struct HorseLayout;
 
+/* The per-update scratch work built from HorseCtrl. xNNN fields are not understood yet. */
+typedef struct HorseCtrlTmp {
+    char pad000[0x4];
+    char *x004;
+    void *x008;
+    void *x00C;
+    void *x010;
+    char *x014;
+    char *x018;
+    char *x01C;
+    char x020[0x40];
+    char x060[0x40];
+    float x0A0;
+    float x0A4;
+    char pad0A8[0x4];
+    float x0AC;
+    char pad0B0[0x1C];
+    char *x0CC;
+    Vec x0D0;
+    Vec x0E0;
+    Vec x0F0;
+    char x100[0x10];
+    char x110[0x10];
+    char x120[0x10];
+    float x130;
+    float x134;
+    float x138;
+    float x13C;
+    float x140;
+    int x144;
+    char pad148[0x8];
+    char x150[0x10];
+    float x160;
+    char pad164[0x4C];
+} HorseCtrlTmp;
+
 void createHorseCtrlWork(void *w, HorseCtrl *ctrl, unsigned int *h, void *path);
 void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, struct HorseLayout *lay);
 void deleteHorseCtrlWork(void);
