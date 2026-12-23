@@ -2,6 +2,7 @@
  * fixed position, a motion node, a collision surface or edge, cloth), and
  * the queries that resolve it to a position, quaternion or plane. */
 
+#include "vu0.h"
 #include "manager/geometry_pointer.h"
 
 /* A GeometryPointer as ConvertGeometryPointerZNormalMode copies it, in
@@ -37,46 +38,6 @@ extern void *GetLayoutObjCollisionDBWithTargetAttributeJudgeFunc(void *, void *,
 extern void MakeGeometryPointerCollisionInfo(void *, float *, void *, float, float);
 extern void iosJumpRecoverPoint(const char *, ...);
 
-static inline void quatToMatrix(Vec4 *m, Vec4 *q)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(m), "r"(q) : "memory");
-}
-
-static inline void setTrans(Vec4 *m, Vec4 *t)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(t) : "memory");
-}
-
 static inline void setTransA1(Vec4 *m, Vec4 *t)
 {
     /* Pinning t to $a1 for case 7 only gives the Original's registers there. */
@@ -85,39 +46,6 @@ static inline void setTransA1(Vec4 *m, Vec4 *t)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(tt) : "memory");
-}
-
-static inline void applyMatrix(Vec4 *out, Vec4 *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
-static inline void quatMul(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 static inline void *collisionDB(GeometryPointer *g)
@@ -148,9 +76,9 @@ void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g)
         Vec4 m[4];
         Vec4 *q = g->p0;
         Vec4 *t = g->p4;
-        quatToMatrix(m, q);
-        setTrans(m, t);
-        applyMatrix(out, m, &g->v20);
+        vu0_quatToRotation(m, q);
+        vu0_setTrans(m, t);
+        vu0_apply(out, m, &g->v20);
         break;
     }
     case 7: {
@@ -158,10 +86,10 @@ void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g)
         Vec4 *mm = m;
         Vec4 *q = g->p0;
         Vec4 *t = g->p4;
-        quatToMatrix(mm, q);
-        setTrans(m, t);
+        vu0_quatToRotation(mm, q);
+        vu0_setTrans(m, t);
         __asm__ __volatile__("" : : );
-        applyMatrix(out, m, &g->v10);
+        vu0_apply(out, m, &g->v10);
         break;
     }
     case 9:
@@ -179,7 +107,7 @@ void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g)
         Vec4 m[4];
         GetMotionNodeQuaternionPosToolCoord(&qp.quat, &qp.pos, g->p0, g->p4, 1);
         GetMatrixFromQuatPos(m, &qp);
-        applyMatrix(out, m, &g->v20);
+        vu0_apply(out, m, &g->v20);
         break;
     }
     case 8: {
@@ -187,7 +115,7 @@ void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g)
         Vec4 m[4];
         GetMotionNodeQuaternionPosToolCoord(&qp.quat, &qp.pos, g->p0, g->p4, 1);
         GetMatrixFromQuatPos(m, &qp);
-        applyMatrix(out, m, &g->v20);
+        vu0_apply(out, m, &g->v20);
         break;
     }
     case 4: {
@@ -219,7 +147,7 @@ void GetGeometryPointerQuaternion(Vec4 *out, GeometryPointer *g)
         break;
     case 6:
         out->q = **(s128 **)geometry;
-        quatMul(out, out, (Vec4 *)(geometry + 0x10));
+        vu0_quatMul(out, out, (Vec4 *)(geometry + 0x10));
         break;
     case 7:
         out->q = *(s128 *)(geometry + 0x20);
@@ -231,7 +159,7 @@ void GetGeometryPointerQuaternion(Vec4 *out, GeometryPointer *g)
         GetMotionNodeQuaternionPosToolCoord(&coordinate.quaternion, &coordinate.position,
                                             *(void **)geometry,
                                             *(void **)(geometry + 4), 1);
-        quatMul(out, &coordinate.quaternion, (Vec4 *)(geometry + 0x10));
+        vu0_quatMul(out, &coordinate.quaternion, (Vec4 *)(geometry + 0x10));
         break;
     case 8:
         out->q = *(s128 *)(geometry + 0x10);
@@ -242,9 +170,9 @@ void GetGeometryPointerQuaternion(Vec4 *out, GeometryPointer *g)
         GetCollisionDBQuaternion(out, g);
         break;
     case 10:
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(out) : "memory");
+        vu0_clear(out);
         SetQuaternionByAxisRotateVWithNoRegularize(&rotation, 0x4000, YUnitVector.f);
-        quatMul(out, out, (Vec4 *)&rotation);
+        vu0_quatMul(out, out, (Vec4 *)&rotation);
         break;
     }
 }
@@ -265,11 +193,11 @@ void GetGeometryPointerQuatPos(QuatPos *out, GeometryPointer *g)
         Vec4 *p = &out->pos;
         Vec4 *q = g->p0;
         Vec4 *t = g->p4;
-        quatToMatrix(m, q);
-        setTrans(m, t);
-        applyMatrix(p, m, &g->v20);
+        vu0_quatToRotation(m, q);
+        vu0_setTrans(m, t);
+        vu0_apply(p, m, &g->v20);
         out->quat.q = ((Vec4 *)g->p0)->q;
-        quatMul(&out->quat, &out->quat, &g->v10);
+        vu0_quatMul(&out->quat, &out->quat, &g->v10);
         break;
     }
     case 7: {
@@ -280,10 +208,10 @@ void GetGeometryPointerQuatPos(QuatPos *out, GeometryPointer *g)
         Vec4 *mm = m;
         q = g->p0;
         t = g->p4;
-        quatToMatrix(mm, q);
+        vu0_quatToRotation(mm, q);
         setTransA1(m, t);
         __asm__ __volatile__("" : : );
-        applyMatrix(p, m, &g->v10);
+        vu0_apply(p, m, &g->v10);
         out->quat.q = g->v20.q;
         break;
     }
@@ -292,8 +220,8 @@ void GetGeometryPointerQuatPos(QuatPos *out, GeometryPointer *g)
         Vec4 m[4];
         GetMotionNodeQuaternionPosToolCoord(&qp.quat, &qp.pos, g->p0, g->p4, 1);
         GetMatrixFromQuatPos(m, &qp);
-        applyMatrix(&out->pos, m, &g->v20);
-        quatMul(&out->quat, &qp.quat, &g->v10);
+        vu0_apply(&out->pos, m, &g->v20);
+        vu0_quatMul(&out->quat, &qp.quat, &g->v10);
         break;
     }
     case 2:
@@ -352,21 +280,7 @@ int GetGeometryPointerVirtualSurfacePlane(Vec4 *plane, GeometryPointer *g)
         GetGeometryPointerPosition(&pos, g);
         GetClothQuaternion(&q, g->p0, g->p4, g->f8, 0);
         __asm__ __volatile__("" : : );
-        __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                             "vmul.xyzw vf5, vf4, vf4\n"
-                             "vmr32.xyzw vf6, vf4\n"
-                             "vmul.xyzw vf7, vf6, vf4\n"
-                             "vaddy.z vf6, vf0, vf7y\n"
-                             "vsubw.z vf6, vf6, vf7w\n"
-                             "vsubx.y vf6, vf0, vf5x\n"
-                             "vsubz.y vf6, vf6, vf5z\n"
-                             "vaddz.x vf6, vf7, vf7z\n"
-                             "vsub.w vf6, vf0, vf0\n"
-                             "vadd.w vf5, vf0, vf0\n"
-                             "vmulw.xyz vf6, vf6, vf5w\n"
-                             "vaddw.y vf6, vf6, vf0w\n"
-                             "sqc2 vf6, 0x0(%0)\n"
-                             : : "r"(plane), "r"(&q) : "memory");
+        vu0_axisY(plane, &q);
         CompletePlaneD(plane, &pos);
         break;
     }
@@ -633,13 +547,7 @@ void GetGeometryPointerSurfaceYTopZMinusPlaneCoordQuaternion(void *out, char *g)
 
     GetPlaneTopDir(top, plane);
     scale = -1.0f;
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(minus), "r"(plane), "r"(scale) : "memory");
+    vu0_scale3(minus, plane, scale);
     GetQuaternionByAxisDirZY(out, minus, top);
 }
 

@@ -3,6 +3,7 @@
  * before the surface itself is tested. Per object, the nodes are tested in turn; a node's own surfaces are listed, or
  * put in a tree for a big object, and the surfaces skinned to several nodes get their boundary worked out on demand.
  * Every hit shortens the segment, so the nearest one is left in out. */
+#include "vu0.h"
 #include "manager/clip_collision_direct.h"
 
 extern float GetArbitraryDirectionInverseMatrix(Vec4 *, Vec4 *, Vec4 *, Vec4 *);
@@ -49,63 +50,6 @@ static inline void xform(Vec4 *out, Vec4 *m, Vec4 *v)
                          : : "r"(out), "r"(m), "r"(v) : "memory");
 }
 
-static inline void mulMatrix(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void sub4(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void lerp(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
 static inline int inCylinder(Vec4 *v, float r, float h)
 {
     int in = 0;
@@ -130,14 +74,14 @@ static inline int inSphere(Vec4 *c, Vec4 *segmentInv, float r, float length)
 {
     Vec4 loc;
 
-    xform(&loc, segmentInv, c);
+    vu0_apply(&loc, segmentInv, c);
     return inCylinder(&loc, r, length);
 }
 
 /* xform with its arguments the other way round, as the leaf tests take them. */
 static inline void localize(Vec4 *v, Vec4 *m, Vec4 *out)
 {
-    xform(out, m, v);
+    vu0_apply(out, m, v);
 }
 
 /* Clips the segment, in the object's space, against the surfaces of one leaf. TEST is the clip itself and TEMP the
@@ -232,11 +176,11 @@ static inline int visitWideHigh(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree 
             if (in1) {
                 hit = func_000AFA40(out, p0, p1, tree, &((WideNode *)tree->nodes)[child], walk);
             } else {
-                lerp(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
+                vu0_lerp3(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
                 hit = func_000AFA40(out, p0, &q1, tree, &((WideNode *)tree->nodes)[child], walk);
             }
         } else {
-            lerp(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
+            vu0_lerp3(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
             hit = func_000AFA40(out, &q0, p1, tree, &((WideNode *)tree->nodes)[child], walk);
         }
     }
@@ -262,11 +206,11 @@ static inline int visitWideLow(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree *
             if (in1) {
                 hit = func_000AFA40(out, p0, p1, tree, &((WideNode *)tree->nodes)[child], walk);
             } else {
-                lerp(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
+                vu0_lerp3(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
                 hit = func_000AFA40(out, p0, &q1, tree, &((WideNode *)tree->nodes)[child], walk);
             }
         } else {
-            lerp(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
+            vu0_lerp3(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
             hit = func_000AFA40(out, &q0, p1, tree, &((WideNode *)tree->nodes)[child], walk);
         }
     }
@@ -327,11 +271,11 @@ static inline int visitShortHigh(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree
             if (in1) {
                 hit = func_000B0600(out, p0, p1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
             } else {
-                lerp(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
+                vu0_lerp3(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
                 hit = func_000B0600(out, p0, &q1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
             }
         } else {
-            lerp(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
+            vu0_lerp3(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
             hit = func_000B0600(out, &q0, p1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
         }
     }
@@ -356,11 +300,11 @@ static inline int visitShortLow(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree 
             if (in1) {
                 hit = func_000B0600(out, p0, p1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
             } else {
-                lerp(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
+                vu0_lerp3(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
                 hit = func_000B0600(out, p0, &q1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
             }
         } else {
-            lerp(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
+            vu0_lerp3(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
             hit = func_000B0600(out, &q0, p1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
         }
     }
@@ -422,11 +366,11 @@ static int func_000B1208(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree *tree, 
             if (in1) {
                 hit = func_000B69F0(out, p0, p1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
             } else {
-                lerp(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
+                vu0_lerp3(&q1, p1, p0, (s - a) / (b - a) + 0.0f);
                 hit = func_000B69F0(out, p0, &q1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
             }
         } else {
-            lerp(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
+            vu0_lerp3(&q0, p0, p1, (s - b) / (a - b) + 0.0f);
             hit = func_000B69F0(out, &q0, p1, tree, &((PackedNode *)tree->nodes)[LOW_CHILD(flags)], walk);
         }
     }
@@ -453,11 +397,11 @@ static int func_000B1380(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree *tree, 
             if (in1) {
                 hit = func_000B69F0(out, p0, p1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
             } else {
-                lerp(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
+                vu0_lerp3(&q1, p0, p1, (s - b) / (a - b) - 0.0f);
                 hit = func_000B69F0(out, p0, &q1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
             }
         } else {
-            lerp(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
+            vu0_lerp3(&q0, p1, p0, (s - a) / (b - a) - 0.0f);
             hit = func_000B69F0(out, &q0, p1, tree, &((PackedNode *)tree->nodes)[HIGH_CHILD(flags)], walk);
         }
     }
@@ -498,15 +442,6 @@ static inline int func_000B6AE0(void *obj, void *except)
     "vmaddz.x vf10, vf10, vf11z\n" \
     "qmfc2.ni $2, vf10\n" \
     "mtc1 $2, " FPR "\n"
-
-static inline void sub3(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 
 /* Whether pos is over (or under) one of the triangles of obj's first node, seen from above. If so, *attribute gets the
  * triangle's attribute. */
@@ -550,9 +485,9 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
                 key.obj = (int)obj;
                 key.id = i | 0x80000000;
                 GetCollisionDBVertexPoint(vertices, &key);
-                sub3(e1, vertices[1], vertices[0]);
-                sub3(e2, vertices[2], vertices[0]);
-                sub3(d, pos, vertices[0]);
+                vu0_sub3(e1, vertices[1], vertices[0]);
+                vu0_sub3(e2, vertices[2], vertices[0]);
+                vu0_sub3(d, pos, vertices[0]);
                 edge1.f[1] = edge2.f[1] = offset.f[1] = 0.0f;
                 /* offset = s * edge1 + t * edge2. The divisions are in the asm because gcc puts two nops before its
                  * own, which the Original doesn't have. */
@@ -612,11 +547,11 @@ static inline int walkTree(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, Collisio
     walk.surfaceFilter = surfaceFilter;
     walk.user = user;
     tree = res->tree;
-    xform(&q0, inverse, p0);
-    xform(&q1, inverse, p1);
+    vu0_apply(&q0, inverse, p0);
+    vu0_apply(&q1, inverse, p1);
     /* The Original works these out and never uses them. */
     save.q = q0.q;
-    sub4(&d, &q1, &q0);
+    vu0_sub4(&d, &q1, &q0);
     iosAbsVector(&abs, &d);
     if (tree->wide != 0) {
         return func_000AFA40(out, &q0, &q1, tree, (WideNode *)tree->nodes + tree->root, &walk);
@@ -650,7 +585,7 @@ static inline int scanIndep(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, Collisi
         pbound->q = b->q;
         pbound->f[3] = 1.0f;
         r = b->f[3];
-        xform(&local, rows, pbound);
+        vu0_apply(&local, rows, pbound);
         if (inCylinder(&local, r, length)) {
             if (boundaryFilter != 0 && !boundaryFilter(&bound, segmentInv, user))
                 continue;
@@ -708,7 +643,7 @@ static inline int scanDep(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutCla
             rest.q = bounds->q;
             rest.f[3] = 1.0f;
             r = bounds->f[3] * scale;
-            xform(&bound, toSegment, &rest);
+            vu0_apply(&bound, toSegment, &rest);
             if (!inCylinder(&bound, r, length))
                 continue;
             _CalcCollisionMultiDepSurfBoundary(entry, cache, geometry, nodes, matrices, allNodes, vertices, plane);
@@ -719,7 +654,7 @@ static inline int scanDep(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutCla
         {
             float radius = entry->f[3];
 
-            xform(&inSegment, rows, &bound);
+            vu0_apply(&inSegment, rows, &bound);
             if (inCapsule(&inSegment, radius, length)) {
                 if (boundaryFilter != 0 && !boundaryFilter(entry, 0, user))
                     continue;
@@ -775,7 +710,7 @@ static inline int clipNodes(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutC
         if (node->indepCount != 0) {
             float r = node->indepRadius * scale;
 
-            xform(&center, matrix, &node->indepCenter);
+            vu0_apply(&center, matrix, &node->indepCenter);
             if (inSphere(&center, rows, r, length)
                 && (nodeFilter == 0 || nodeFilter(&center, r, segment, segmentInv, user))) {
                 if (res->tree != 0) {
@@ -792,7 +727,7 @@ static inline int clipNodes(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutC
             Vec4 depCenter;
             float r = node->depRadius * scale;
 
-            xform(&depCenter, matrix, &node->depCenter);
+            vu0_apply(&depCenter, matrix, &node->depCenter);
             if (inSphere(&depCenter, rows, r, length)
                 && (nodeFilter == 0 || nodeFilter(&depCenter, r, segment, segmentInv, user))) {
                 Vec4 toSegment[4];
@@ -800,7 +735,7 @@ static inline int clipNodes(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutC
                 if (nodeFilter != 0) {
                     NODE_LOOP_PADDING();
                 }
-                mulMatrix(toSegment, rows, matrix);
+                vu0_mulMatrix(toSegment, rows, matrix);
                 if (scanDep(out, p0, &end, obj, layout, res, node, i, nodes, geometry, layout->nodeMatrices, toSegment,
                         segmentInv, rows, length, scale, boundaryFilter, surfaceFilter, user, mode))
                     nodeHit = 1;
@@ -838,7 +773,7 @@ static inline int clipObj(ClipHit *out, Vec4 *p0, Vec4 *p1, void *obj, Vec4 *seg
     if (res->radius != 0.0f) {
         float r = res->radius * scale;
 
-        xform(center, segmentInv, layout->center);
+        vu0_apply(center, segmentInv, layout->center);
         if (!inCylinder(&local, r, length))
             goto miss;
     }
@@ -909,7 +844,7 @@ static inline int clipGroup(ClipHit *out, Vec4 *p0, Vec4 *p1, void *group, Vec4 
         if (res->radius != 0.0f) {
             float r = res->radius * scale;
 
-            xform(center, segmentInv, layout->center);
+            vu0_apply(center, segmentInv, layout->center);
             if (!inCylinder(&local, r, length))
                 goto miss;
         }
@@ -1043,7 +978,7 @@ static inline int clipGroupHeld(ClipHit *out, Vec4 *p0, Vec4 *p1, void *group, V
         if (res->radius != 0.0f) {
             float r = res->radius * scale;
 
-            xform(center, rows, layout->center);
+            vu0_apply(center, rows, layout->center);
             if (!inCylinder(&local, r, length))
                 goto miss;
         }

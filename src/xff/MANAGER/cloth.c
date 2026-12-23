@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "manager/cloth.h"
 
 /* MANAGER cloths: simulation, drawing and the layout objects a chain moves. The whole file needs
@@ -296,37 +297,6 @@ static inline void scaleAdd(Vec4 *out, Vec4 *base, Vec4 *dir, float k)
                          : : "r"(out), "r"(base), "r"(dir), "f"(k), "r"(out) : "$8", "memory");
 }
 
-static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float dot3(Vec4 *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
-static inline void scaleXYZW(Vec4 *out, Vec4 *src, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(src), "r"(k) : "memory");
-}
-
 static inline void addXYZ(Vec4 *out, Vec4 *a)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -334,13 +304,6 @@ static inline void addXYZ(Vec4 *out, Vec4 *a)
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a) : "memory");
-}
-
-static inline float sqrtF(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline void limitLen(Vec4 *out, Vec4 *base, float len, float lim)
@@ -380,13 +343,13 @@ static void func_000BC1B8(Cloth *cloth, void *work)
             if (j < h->n - 1) {
                 Vec4 e;
                 float l2;
-                subXYZ(&e, p + 2, &tmp);
-                l2 = dot3(&e);
+                vu0_sub3(&e, p + 2, &tmp);
+                l2 = vu0_lengthSq3(&e);
                 if (len2 < l2) {
                     Vec4 f;
-                    float l = sqrtF(l2);
+                    float l = vu0_sqrt(l2);
                     float k = 1.0f - (l - len) / l;
-                    scaleXYZW(&f, &e, 1.0f - k * k);
+                    vu0_scale4(&f, &e, 1.0f - k * k);
                     addXYZ(&tmp, &f);
                     limitLen(&tmp, p, len, lim);
                 }
@@ -396,32 +359,6 @@ static void func_000BC1B8(Cloth *cloth, void *work)
         }
         s++;
     }
-}
-
-/* Takes the velocities from the move, then turns a chain's layout objects along its segments. */
-static inline void scaleXYZ(Vec4 *out, Vec4 *src, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(src), "r"(k) : "memory");
-}
-
-static inline float length(Vec4 *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
 }
 
 static inline void normalize(Vec4 *a)
@@ -452,8 +389,8 @@ static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
         int k = m;
         while (k-- != 0) {
             Vec4 tmp;
-            subXYZ(&tmp, a, b);
-            scaleXYZ(dst, &tmp, t1);
+            vu0_sub3(&tmp, a, b);
+            vu0_scale3(dst, &tmp, t1);
             dst->f[3] = 0.0f;
             a++;
             b++;
@@ -475,9 +412,9 @@ static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
             char *lc;
             last = *node;
             lc = GetLayoutClass((void *)last);
-            subXYZ(&d, p, next);
+            vu0_sub3(&d, p, next);
             if (first) {
-                float l = length(&d);
+                float l = vu0_length3(&d);
                 first = 0;
                 *(float *)(lc + 0x98) = l / h->param[1];
             }
@@ -672,21 +609,6 @@ static void func_000BCA98(Cloth *cloth)
     iosDlPopLayer();
 }
 
-/* Computes the points' normals from their neighbours, writes the mesh and draws it on the model's layer. */
-static inline void normalizeTo(void *dst, Vec4 *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
 static void func_000BCCE8(Cloth *c)
 {
     ClothDef *h = c->def;
@@ -726,7 +648,7 @@ static void func_000BCCE8(Cloth *c)
     for (i = 0; i < h->count; i++) {
         for (j = 0; j < h->n; j++) {
             VERT(GetMeshClass(c->mesh)->cur, i, j)->pos = s[i].pts[j].q;
-            normalizeTo(&VERT(GetMeshClass(c->mesh)->cur, i, j)->nrm, &s[i].nrm[j]);
+            vu0_normalize3(&VERT(GetMeshClass(c->mesh)->cur, i, j)->nrm, &s[i].nrm[j]);
         }
     }
     {
@@ -986,31 +908,13 @@ int CheckClothChainDetect(void *point, void *obj, float *pos, float r)
             float z;
             float d;
 
-            __asm__ __volatile__("mfc1 $8, %0\n"
-                                 "qmtc2.ni $8, vf7\n"
-                                 "lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsubx.w vf8, vf0, vf7x\n"
-                                 "vmulax.xyz ACC, vf5, vf7x\n"
-                                 "vmaddw.xyz vf5, vf6, vf8w\n"
-                                 "sqc2 vf5, 0x0(%3)\n"
-                                 : : "f"(half), "r"(p), "r"(q), "r"(mid.f) : "$8", "memory");
+            vu0_lerp3(mid.f, p, q, half);
             if (!(GetDistanceSquare(pos, mid.f) < lim))
                 continue;
             seg = GetArbitraryDirectionInverseMatrix(m.f, m2.f, p, q);
             if (seg < 0.0f)
                 continue;
-            __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                                 "lqc2 vf14, 0x0(%2)\n"
-                                 "lqc2 vf15, 0x10(%2)\n"
-                                 "lqc2 vf16, 0x20(%2)\n"
-                                 "lqc2 vf17, 0x30(%2)\n"
-                                 "vmulax.xyzw ACC, vf14, vf8x\n"
-                                 "vmadday.xyzw ACC, vf15, vf8y\n"
-                                 "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                                 "vmaddw.xyzw vf10, vf17, vf8w\n"
-                                 "sqc2 vf10, 0x0(%0)\n"
-                                 : : "r"(l.f), "r"(pos), "r"(m.f) : "memory");
+            vu0_apply(l.f, m.f, pos);
             z = l.f[2];
             if (z < -r)
                 continue;
@@ -1076,68 +980,8 @@ static inline void calcClothFrame(ClothFrame *f, ClothDef *def, int vertex, floa
 
 static inline void subNormalize(Vec4 *out, Vec4 *a, Vec4 *b)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(out) : "memory");
-}
-
-static inline void localDirY(Vec4 *out, Vec4 *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void scaleDir(Vec4 *out, Vec4 *a, float factor)
-{
-    __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(factor) : "memory");
-}
-
-static inline void mulQuat(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
+    vu0_sub3(out, a, b);
+    vu0_normalize3(out, out);
 }
 
 void GetClothQuaternion(Vec4 *out, void *obj, int cloth, int vertex, float time)
@@ -1158,12 +1002,12 @@ void GetClothQuaternion(Vec4 *out, void *obj, int cloth, int vertex, float time)
     track += vertex;
     positions = track->pts;
     subNormalize(dir, &positions[f.next], &positions[f.frame]);
-    localDirY(up, *(Vec4 **)(lc + 0x13C));
-    scaleDir(up, up, -1.0f);
+    vu0_axisZ(up, *(Vec4 **)(lc + 0x13C));
+    vu0_scale3(up, up, -1.0f);
     GetQuaternionByAxisDirZY(out, dir, up);
     q = *(Vec4 **)(lc + 0x13C);
     SetQuaternionByAxisRotateVWithNoRegularize((Vec4 *)&rot, 0x4000, &XUnitVector);
-    mulQuat(out, q, (Vec4 *)&rot);
+    vu0_quatMul(out, q, (Vec4 *)&rot);
 }
 
 int GetClothWorkSize(ClothDef *def)
@@ -1329,21 +1173,6 @@ void SetClothWorkDispFlag(ClothWork *work, int index, int enabled)
     applyClothDisplay(instance, active);
 }
 
-static inline void lerpVec(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "mfc1 $8, %0\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%3)\n"
-                         ".set reorder\n"
-                         : : "f"(t), "r"(a), "r"(b), "r"(out) : "memory", "$8");
-}
-
 void GetClothPosition(Vec4 *out, void *obj, int cloth, int vertex, float time)
 {
     ClothFrame f;
@@ -1361,7 +1190,7 @@ void GetClothPosition(Vec4 *out, void *obj, int cloth, int vertex, float time)
     if (f.rate == 0.0f) {
         out->q = cur->q;
     } else {
-        lerpVec(out, &positions[f.next], cur, f.rate);
+        vu0_lerp3(out, &positions[f.next], cur, f.rate);
     }
     out->f[3] = 1.0f;
 }

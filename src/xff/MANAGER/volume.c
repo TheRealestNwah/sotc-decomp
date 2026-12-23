@@ -282,22 +282,6 @@ int CheckCubeVolume(void *matrix, float *point, float *bounds)
     return result;
 }
 
-static inline float squareLength(float *v)
-{
-    float r;
-
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         ".set reorder\n"
-                         : "=f"(r) : "r"(v) : "$2");
-    return r;
-}
-
 int CheckEllipticalSphereVolumeWithInverseMatrix(float *inv, float *point, float *radius)
 {
     float local[4] __attribute__((aligned(16)));
@@ -310,9 +294,9 @@ int CheckEllipticalSphereVolumeWithInverseMatrix(float *inv, float *point, float
     {
         float *p = local;
         vu0_apply(p, inv, point);
-        mulXYZ(p, p, &scale);
+        vu0_mul3(p, p, &scale);
     }
-    return squareLength(local) <= 1.0f;
+    return vu0_lengthSq3(local) <= 1.0f;
 }
 
 static inline VecXYZW makeVec(float x, float y, float z, float w)
@@ -340,9 +324,9 @@ int CheckEllipticalSphereVolume(float *matrix, float *point, float *radius)
     {
         float *p = local;
         vu0_apply(p, inv, point);
-        mulXYZ(p, p, &scale);
+        vu0_mul3(p, p, &scale);
     }
-    return squareLength(local) <= 1.0f;
+    return vu0_lengthSq3(local) <= 1.0f;
 }
 
 static inline int inCone(float *s, float *p, float angle)
@@ -370,9 +354,9 @@ int CheckEllipticalSphereVolumeShapeWithInverseMatrix(float *inv, float *point, 
         float *p = local;
         vu0_apply(p, inv, point);
         s = (float *)&scale;
-        mulXYZ(p, p, s);
+        vu0_mul3(p, p, s);
     }
-    sq = squareLength(local);
+    sq = vu0_lengthSq3(local);
     result = 0;
     cone = shape[1];
     one = 1.0f;
@@ -381,21 +365,6 @@ int CheckEllipticalSphereVolumeShapeWithInverseMatrix(float *inv, float *point, 
             result = inCone(s, local, shape[0]) != 0;
     }
     return result;
-}
-
-inline static float squareLength2(float *v)
-{
-  float r;
-__asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         ".set reorder\n"
-                         : "=f"(r) : "r"(v) : "$2");
-  return r;
 }
 
 inline static int inCone2(float *s, float *p, float angle)
@@ -433,9 +402,9 @@ int CheckEllipticalSphereVolumeShape(void *mat, float *point, float *radius, flo
     float *p = local;
     vu0_apply(p, inv, point);
     s = (float *) (&scale);
-    mulXYZ(p, p, s);
+    vu0_mul3(p, p, s);
   }
-  sq = squareLength2(local);
+  sq = vu0_lengthSq3(local);
   result = 0;
   new_var2 = shape[1];
   new_var = 1.0f;
@@ -474,7 +443,7 @@ int CheckEllipticalCylinderVolumeShapeWithInverseMatrix(float *inv, float *point
     {
         float *p = local;
         vu0_apply(p, inv, point);
-        mulXYZ(p, p, (float *)&scale);
+        vu0_mul3(p, p, (float *)&scale);
     }
     sq = squareLengthXZ(local);
     result = 0;
@@ -527,7 +496,7 @@ int CheckEllipticalCylinderVolumeShape(void *mat, float *point, float *radius, f
   {
     vu0_apply(lp, inv, point);
     s = (float *) (&scale);
-    mulXYZ(lp, lp, s);
+    vu0_mul3(lp, lp, s);
   }
   sq = squareLengthXZ(lp);
     result = 0;
