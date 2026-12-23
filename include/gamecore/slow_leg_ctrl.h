@@ -61,13 +61,34 @@ typedef struct {
 } SlowLegTmp;
 
 typedef struct {
-    char pad0[4];
+    char pad000[0x4];
     int x4;
-    char pad8[8];
+    char pad008[0x8];
     s128 x10;
     int x20;
-    char pad24[0x40 - 0x24];
+    char pad024[0xC];
+    int x30;
+    int x34;
+    char pad038[0x4];
+    int x3C;
     float x40;
+    float x44;
+    float x48;
+    char pad04C[0x4];
+    LegVec x50;
+    char pad060[0x4];
+    int x64;
+    int x68;
+    int x6C;
+    int x70;
+    int x74;
+    int x78;
+    int x7C;
+    LegVec x80;
+    LegVec x90;
+    float xA0;
+    char *xA4;
+    char pad0A8[0x38];
 } SlowLegCtrl;
 
 typedef struct {
