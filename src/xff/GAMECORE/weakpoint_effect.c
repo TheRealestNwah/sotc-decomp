@@ -7,11 +7,11 @@
 
 /* Blood, weak-point glow and boss death effects, the film burn and the end of the ending demo. */
 
-static void func_0004E888(char *p);
-static void func_0004E8B8(EffectSlot *slot);
-static void func_0004E960(WeakPointEffect *w);
-static void func_0004EAB0(WeakPointEffect *e);
-static void func_0004EB18(int unused, int *a);
+static void weakPointLightCallBack(char *p);
+static void weakPointEmitterEnd(EffectSlot *slot);
+static void weakPointGlowThread(WeakPointEffect *w);
+static void contactEmitterEnd(WeakPointEffect *e);
+static void demoEndFinish(int unused, int *a);
 
 static const int RO_0017D230[] = { 32, 16, 8, 5 };
 
@@ -209,7 +209,8 @@ void dynamicstest(void)
 /* Skins every vertex of the hit character's model and spawns a blood drop at each one within range of the hit. The
  * mesh data is walked straight from its VIF packets by walk() (func_0004C4D8), a GCC nested function: the Original
  * reaches the parent's locals through the static chain in $v0. */
-static int func_0004C940(BloodWork *work, Layout *layout, Model *m, void *pos, int a4, int a5, float range, float speed)
+static int spawnBloodOnModel(BloodWork *work, Layout *layout, Model *m, void *pos, int a4, int a5, float range,
+                             float speed)
 {
     unsigned int *col;
     Weight *wgt;
@@ -309,7 +310,7 @@ static int func_0004C940(BloodWork *work, Layout *layout, Model *m, void *pos, i
 }
 
 /* Clears every emitter slot and resets the effects that end up with none. */
-static void func_0004CD68(void)
+static void clearWeakPointEmitters(void)
 {
     int i, j;
 
@@ -328,7 +329,7 @@ static void func_0004CD68(void)
 }
 
 /* Sets up the weak-point light animation and boots the emitters that are not running yet. */
-static void func_0004CE30(WeakPointEffect *e, void *param)
+static void bootWeakPointEmitters(WeakPointEffect *e, void *param)
 {
     int sheets[2][4] = {
         { SParticleSheetData_S_WEAKNESS_BASE, SParticleSheetData_S_WEAKNESS_PARTICLE,
@@ -357,7 +358,7 @@ static void func_0004CE30(WeakPointEffect *e, void *param)
                     int *l = cls->objects[j].light;
                     if (l != 0) {
                         SetGameLightUserParam(l, e);
-                        SetGameLightUserFunc(l, func_0004E888);
+                        SetGameLightUserFunc(l, weakPointLightCallBack);
                     }
                     break;
                 }
@@ -377,14 +378,15 @@ static void func_0004CE30(WeakPointEffect *e, void *param)
             miss = !chkBossTrigTexExist(e->index);
         if (i == 0 && miss == 0)
             continue;
-        em->id = boot_particle_emitter(get_particle_effect_id_from_sheet(sheets[e->kind][i]), param, func_0004E8B8, em);
+        em->id = boot_particle_emitter(get_particle_effect_id_from_sheet(sheets[e->kind][i]), param,
+                                       weakPointEmitterEnd, em);
         em->emitter = get_particle_emitter_from_emitter_id(em->id);
         em->state = 1;
     }
 }
 
 /* Ends the four emitters; flag detaches them from their geometry pointers first. */
-static void func_0004D0C8(WeakPointEffect *e, int flag)
+static void endWeakPointEmitters(WeakPointEffect *e, int flag)
 {
     int sheets[2][4] = {
         { SParticleSheetData_S_WEAKNESS_BASE, SParticleSheetData_S_WEAKNESS_PARTICLE,
@@ -412,7 +414,7 @@ static void func_0004D0C8(WeakPointEffect *e, int flag)
 
 /* Eases level toward target, feeds 1 - level to the live emitters and returns 1 once there. The level store goes
  * through a union so it may alias the slot loads that follow. */
-static int func_0004D260(WeakPointEffect *e)
+static int fadeWeakPointEmitters(WeakPointEffect *e)
 {
     int sheets[2][4] = {
         { SParticleSheetData_S_WEAKNESS_BASE, SParticleSheetData_S_WEAKNESS_PARTICLE,
@@ -448,7 +450,7 @@ static int func_0004D260(WeakPointEffect *e)
  * the two numbers packed in its group data. Returns whether there was one. walk() (func_0004D440) is a nested
  * function handing its results over in these locals. The empty asm delays the loads through m, so hit is cleared
  * first. */
-static int func_0004D8B0(Layout *layout, Model *m, void *pos, int a3, int a4)
+static int startDeathEffectOnModel(Layout *layout, Model *m, void *pos, int a3, int a4)
 {
     Weight *wgt;
     void *b;
@@ -586,7 +588,7 @@ void effectSetDamageWork(void *obj, float v)
 
 /* Script thread: scrolls the film burn palette over a paused game, then fades back in. speed is read into a
  * local so it loads before the store to p. The fadeIn cast keeps the Original's argument setup order. */
-static void func_0004DD98(void *arg)
+static void filmBurnThread(void *arg)
 {
     void *obj = _SCRSetupLWSIgnorePause(ScriptAnimationObjDef_FILM_BURN_TEST, 0, ZeroPoint, IdentityQuaternion, arg);
     float t = 0.0f;
@@ -698,7 +700,8 @@ void effect_blood_set(void *obj, void *target, float scale)
 
         GetGeometryPointerPosition(pos, B_0018A970);
         m = (int **)c->model;
-        func_0004C940(target, (Layout *)c, (Model *)*(int *)((char *)m[0] + 0x20), pos, *(int *)((char *)m[3] + 0x104),
+        spawnBloodOnModel(target, (Layout *)c, (Model *)*(int *)((char *)m[0] + 0x20), pos,
+                          *(int *)((char *)m[3] + 0x104),
                    c->nodeCount, D_0017A9D0, scale);
     }
 }
@@ -745,8 +748,8 @@ void boot_weakpoint_effect(WeakHit *hit, float a, float b, float c)
         e->kind = hit->kind;
         e->active = 1;
         e->index = hit->slot;
-        func_0004CE30(e, hit->param);
-        gcCreateScriptObj(func_0004E960, e, rootPtn, 0x1000, 0, 8, RO_0017D2C8);
+        bootWeakPointEmitters(e, hit->param);
+        gcCreateScriptObj(weakPointGlowThread, e, rootPtn, 0x1000, 0, 8, RO_0017D2C8);
         e->time = gcGlobalVar.gameTime;
         e->target = a;
         e->b = b;
@@ -778,7 +781,7 @@ void boot_weakpoint_hit_effect(WeakHit *hit)
     sheets = init;
     if (em->id == 0) {
         em->id = boot_particle_emitter(get_particle_effect_id_from_sheet(sheets.values[kind]), param,
-                                       func_0004EAB0, e);
+                                       contactEmitterEnd, e);
         em->emitter = get_particle_emitter_from_emitter_id(em->id);
         em->state = 1;
     }
@@ -791,10 +794,10 @@ void init_weakpoint_effect(void)
     int i;
 
     for (i = 7; i >= 0; i--, e++) {
-        func_0004D0C8(e, 1);
+        endWeakPointEmitters(e, 1);
         stopEffect(e);
     }
-    func_0004CD68();
+    clearWeakPointEmitters();
     D_0017ABB0 = 1;
 }
 
@@ -833,7 +836,7 @@ void end_weakpoint_effect(void)
     if (D_0017ABB0 != 0) {
         for (i = 0; i < 8; i++) {
             e = &B_0018A9B0[i];
-            func_0004D0C8(e, 1);
+            endWeakPointEmitters(e, 1);
             stopEffect(e);
         }
         D_0017ABB0 = 0;
@@ -848,7 +851,7 @@ void effect_death(void *o)
     ObjLayout *l = GetLayoutClass(o);
     GetGeometryPointerPosition(&pos, B_0018A970);
     m = l->model;
-    if (func_0004D8B0((Layout *)l, (Model *)*(int *)(*(char **)m + 0x20), &pos, *(int *)(*(char **)(m + 0xC) +
+    if (startDeathEffectOnModel((Layout *)l, (Model *)*(int *)(*(char **)m + 0x20), &pos, *(int *)(*(char **)(m + 0xC) +
         0x104), l->nodeCount)) {
         fsEffectCreateSetScriptSheetSeg(rootPtn, o, bossStatGetActiveBoss() + 0x40);
         o = 0;
@@ -920,7 +923,7 @@ void *getTrigGlowTime(void)
 }
 
 /* Game light callback: scales the light by the effect's level. */
-static void func_0004E888(char *p)
+static void weakPointLightCallBack(char *p)
 {
     WeakPointEffect *e = *(WeakPointEffect **)(p + 0x50);
     *(float *)(p + 0x28) *= e->b;
@@ -928,7 +931,7 @@ static void func_0004E888(char *p)
 }
 
 /* Emitter end callback: frees the slot and, once all four are free, the light and the effect. */
-static void func_0004E8B8(EffectSlot *slot)
+static void weakPointEmitterEnd(EffectSlot *slot)
 {
     WeakPointEffect *w = (WeakPointEffect *)slot->self;
     int keep;
@@ -958,7 +961,7 @@ static void func_0004E8B8(EffectSlot *slot)
 
 /* Script thread of one glow: fade in, hold for the kind's glow time, fade out. The do/while(0) holds the setup
  * in order. */
-static void func_0004E960(WeakPointEffect *w)
+static void weakPointGlowThread(WeakPointEffect *w)
 {
     float limit;
 
@@ -973,21 +976,21 @@ static void func_0004E960(WeakPointEffect *w)
     while (w->active) {
         switch (w->state) {
         case 0:
-            if (func_0004D260(w)) {
+            if (fadeWeakPointEmitters(w)) {
                 w->time = gcGlobalVar.gameTime;
                 w->state = 1;
             }
             break;
         case 1:
-            func_0004D260(w);
+            fadeWeakPointEmitters(w);
             if (limit < gcGlobalVar.gameTime - w->time) {
                 w->target = 0.0f;
                 w->state = 2;
             }
             break;
         case 2:
-            if (func_0004D260(w)) {
-                func_0004D0C8(w, 0);
+            if (fadeWeakPointEmitters(w)) {
+                endWeakPointEmitters(w, 0);
                 w->state = 3;
             }
             break;
@@ -997,7 +1000,7 @@ static void func_0004E960(WeakPointEffect *w)
 }
 
 /* Contact emitter end callback: frees the slot. */
-static void func_0004EAB0(WeakPointEffect *e)
+static void contactEmitterEnd(WeakPointEffect *e)
 {
     EffectSlot *s = &e->contact;
 
@@ -1011,11 +1014,11 @@ static void func_0004EAB0(WeakPointEffect *e)
 /* Starts the film burn thread. */
 void *StartFilmBurn(void)
 {
-    return gcCreateScriptObj(func_0004DD98, 0, rootPtn, 0x2000, 0, 8, RO_0017D300);
+    return gcCreateScriptObj(filmBurnThread, 0, rootPtn, 0x2000, 0, 8, RO_0017D300);
 }
 
 /* Delete callback of demo_end: fades out, releases the demo's characters and ends the ending demo. */
-static void func_0004EB18(int unused, int *a)
+static void demoEndFinish(int unused, int *a)
 {
     endingflowEndAdpcmSeq(a[3]);
     PauseGame(1);
@@ -1120,7 +1123,7 @@ void demo_end(void)
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO_LWS + 4,
                                   (int)GetLayoutClass((void *)th)->worldPos, th);
     demoManStart((int)GameObject_DEMO_END_STARTER->obj, m[0]);
-    SetScriptObjDeleteCallBackFunc(th, func_0004EB18, m);
+    SetScriptObjDeleteCallBackFunc(th, demoEndFinish, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
         m[3] = demoscrCheckDemoFinish();
         if (m[3])
@@ -1130,6 +1133,6 @@ void demo_end(void)
         endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         scrRun();
     }
-    func_0004EB18(th, m);
+    demoEndFinish(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }

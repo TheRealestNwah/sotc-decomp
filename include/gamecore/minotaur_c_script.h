@@ -12,7 +12,7 @@ typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec4s;
 
-/* T_0006CF58's vectors. */
+/* missileThread's vectors. */
 typedef union { s128 q; float f[4]; } Vec4u;
 
 typedef struct { char pad0[0x20]; void *res; } ColInfo;

@@ -222,11 +222,11 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs);
 int DebugGetGlobalDiffWith2ndController(V4u *out);
 int DebugGlobalMoveWith2ndController(float *out, float *in);
 void disphalfarc(void *color, float angle, float radius);
-static int func_00007988();
-static void func_00005B68(void);
-static void func_00008050(void);
-static int func_00007E78(void *surface);
-static void func_00007CC8(void *obj, void *col, float x, float y, float z);
+static int debugWaterColJudge();
+static void debugGridThread(void);
+static void debugTask(void);
+static int debugCameraColJudge(void *surface);
+static void debugDispColAttribute(void *obj, void *col, float x, float y, float z);
 
 static const char RO_0017C078[];
 static const char RO_0017C080[];
@@ -716,7 +716,8 @@ static void func_00001170(void *obj)
             int nodes[0x300];
 
             InitializeCollisionFinder(finder, entries, nodes, 0x100, -1);
-            GetCollisionDBCallBack(finder, (int)who->finderGroups + who->type * 4, who->worldPos, who->lastWorldPos, 0, 0, 0, func_00007988, 0, who->finderRadius);
+            GetCollisionDBCallBack(finder, (int)who->finderGroups + who->type * 4, who->worldPos, who->lastWorldPos,
+                                   0, 0, 0, debugWaterColJudge, 0, who->finderRadius);
             DebugDispCollisionFinder(finder, 0, 0);
             FlushCollisionFinder(finder);
         }
@@ -1285,7 +1286,7 @@ static inline float clampAngle(float s, float lim)
 }
 
 /* Debug overlay: draws the angle arcs for o and prints them. */
-static void func_00002DB8(ObjCharacter *o, void *ctx)
+static void debugDispAngles(ObjCharacter *o, void *ctx)
 {
     float mtx[16] __attribute__((aligned(16)));
     typedef struct { float f[4]; } __attribute__((aligned(16))) Col;
@@ -1565,7 +1566,7 @@ static inline int resFrames(char *mot, char *res)
     return frames;
 }
 
-static void func_000032A0(void *ctx, char *obj, int mode, float time, float frame)
+static void debugDispCharaInfo(void *ctx, char *obj, int mode, float time, float frame)
 {
     V4f center;
     char name[16];
@@ -1794,7 +1795,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                     kprintfContextCentering(ctx, RO_0017C580, ((DamageClass *)sub)->lockTime);
                 if (chara->underwater != 0)
                     kprintfContextCentering(ctx, RO_0017C598, chara->waterDepth, chara->waterAboveHead);
-                func_00002DB8(chara, ctx);
+                debugDispAngles(chara, ctx);
             }
         }
     }
@@ -1925,7 +1926,7 @@ void DebugSnapShot(void)
 static const char RO_0017C638[] = " L2\xa4\xc7%s\xa4\xd8\n";
 static const char RO_0017C648[] = "\xb6\xaf\xc0\xa9\xb0\xdc\xc6\xb0\xa5\xbf\xa1\xbc\xa5\xb2\xa5\xc3\xa5\xc8:\n";
 
-static void func_00004E50(Message *src)
+static void debugMessageThread(Message *src)
 {
     Message m = *src;
     float y = 128.0f;
@@ -1968,7 +1969,7 @@ static inline void disp(char *ctx, int hit, LayoutClass *cls)
         kprintfContext(ctx, RO_0017C638, cls->name);
     }
 }
-static void *func_00004F78(void)
+static void *debugSelectBoss(void)
 {
     char ctx[0x40];
     int count = 0;
@@ -2049,7 +2050,7 @@ static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
     SetLayoutClassRootQuaternion(l, quat);
 }
 
-static void func_00005138(void *obj, void *id)
+static void debugMoveToObj(void *obj, void *id)
 {
     ObjLayout *lc = GetLayoutClass(id);
     V4u pos;
@@ -2063,7 +2064,7 @@ static void func_00005138(void *obj, void *id)
     }
 }
 
-static void func_000052B0(void)
+static void debugDispTargetInfo(void)
 {
     char ctx[0x40];
     char ctx2[0x40];
@@ -2102,22 +2103,22 @@ static void func_000052B0(void)
         case 1:
             DEBUG_get_2d_font_disp_position(&px, &py, 0.025f, 0.39f);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 1, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
+            debugDispCharaInfo(ctx2, target, 1, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 2:
             DEBUG_get_2d_font_disp_position(&px, &py, 0.025f, 0.39f);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 0, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
+            debugDispCharaInfo(ctx2, target, 0, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 3:
             COLOR(ctx2, 0.6f, 1.0f, 0.6f, 1.0f, 0);
             DEBUG_get_2d_font_disp_position(&px, &py, 0.635f, 0.05f);
-            func_00007CC8(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
+            debugDispColAttribute(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
             px = 69.12f;
             py = 13.44f;
             COLOR(ctx2, 1.0f, 1.0f, 1.0f, 1.0f, 0);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 10, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
+            debugDispCharaInfo(ctx2, target, 10, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 4:
             COLOR(ctx2, 0.6f, 1.0f, 0.6f, 1.0f, 0);
@@ -2129,7 +2130,7 @@ static void func_000052B0(void)
             DEBUG_get_2d_font_disp_position(&px, &py, 0.057f, 0.05f);
             DEBUG_disp_object_info(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
             DEBUG_get_2d_font_disp_position(&px, &py, 0.635f, 0.05f);
-            func_00007CC8(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
+            debugDispColAttribute(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
             break;
         case 6:
             COLOR(ctx2, 0.6f, 1.0f, 0.6f, 1.0f, 0);
@@ -2157,9 +2158,9 @@ static void func_000052B0(void)
             isysGroupForExit((void *)obj, 0);
     }
     if (padManagerData.trg & 2) {
-        sel = func_00004F78();
+        sel = debugSelectBoss();
         if ((padManagerData.f8 & 1) && sel != 0)
-            func_00005138(target, sel);
+            debugMoveToObj(target, sel);
     }
     iosDlPopLayer();
 }
@@ -2347,7 +2348,7 @@ static inline void quatInterp(void *d, void *a, void *b, float t)
 }
 
 /* Debug thread: while D_00179A58 is set, draws a grid of D_00179A5C-sized cells around the camera target, each point as a line strip from its place in the world through two interpolated camera frames to the camera's own frame. The two draws and the two blend factors have their own variables, as the register use of the Original shows. */
-static void func_00005B68(void)
+static void debugGridThread(void)
 {
     for (;;) {
         char *man = get_main_cameraman();
@@ -2552,7 +2553,7 @@ static inline float absf(float x)
     return x;
 }
 
-static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
+static void debugMoveCamera(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
 {
     V4 tmp;
     char ctx[0x40] __attribute__((aligned(16)));
@@ -2736,7 +2737,8 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     }
     if (chara != 0) {
         /* The hit buffer covers v, w, d, scr and view; the hit position lands in view. */
-        if (ClipCollisionDirectCallBack(&v, at, &tmp, (int)chara->finderGroups + chara->type * 4, 0, 0, 0, func_00007E78, 0))
+        if (ClipCollisionDirectCallBack(&v, at, &tmp, (int)chara->finderGroups + chara->type * 4, 0, 0, 0,
+                                        debugCameraColJudge, 0))
             Q(&tmp) = Q(&view);
         Q(&D_00179A90) = Q(&pos);
         Q(&D_00179AA0) = Q(&tmp);
@@ -3001,7 +3003,7 @@ void *getGripCalcCancelMode(void)
     return &D_001798DC;
 }
 
-static int func_00007988(void *col)
+static int debugWaterColJudge(void *col)
 {
     unsigned long attr = *GetCollisionDBAttributeAdr(col) & (0xF800UL << 20);
 
@@ -3072,7 +3074,7 @@ done:
         D_00179930[idx].font.i = (int)obj->worldPos;
         k = obj->type;
         if (k == 2 || k == 4 || k == 3) {
-            createScriptObj(func_00004E50, &D_00179930[obj->directionMode], rootPtn, 0x1000, 0, 1, 0, 0);
+            createScriptObj(debugMessageThread, &D_00179930[obj->directionMode], rootPtn, 0x1000, 0, 1, 0, 0);
         }
     }
 }
@@ -3095,7 +3097,7 @@ void setFreezeBossFlag(void)
         isysGroupForExit(o, 0);
 }
 
-static void func_00007CC8(void *obj, void *col, float x, float y, float z)
+static void debugDispColAttribute(void *obj, void *col, float x, float y, float z)
 {
     void *horse = GAMEUTIL_get_riding_horse_object(obj);
 
@@ -3108,7 +3110,7 @@ void camdebug_for_new_camera(void)
 {
     char *g = (char *)&gcGlobalVar;
     *(long *)(g + 0xD0) = iosGetTCountExtension();
-    func_000052B0();
+    debugDispTargetInfo();
     *(long *)(g + 0xD8) = iosGetTCountExtension();
 }
 
@@ -3133,12 +3135,12 @@ void *getGpsGridWidth(void)
 
 void createDebugSubThreads(void)
 {
-    gcCreateScriptObj(func_00005B68, 0, rootPtn, 0x2000, 0, 8, RO_0017C6C0);
-    gcCreateScriptObj(func_00008050, 0, rootPtn, 0x1000, 0, 8, RO_0017C6D0);
+    gcCreateScriptObj(debugGridThread, 0, rootPtn, 0x2000, 0, 8, RO_0017C6C0);
+    gcCreateScriptObj(debugTask, 0, rootPtn, 0x1000, 0, 8, RO_0017C6D0);
     DEBUG_set_update_position_method_pointer(DebugGlobalMoveWith2ndController);
 }
 
-static int func_00007E78(void *surface)
+static int debugCameraColJudge(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long flags = attribute & (0xF800UL << 20);
@@ -3156,7 +3158,7 @@ void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
     if (GetCharacterClass(obj) != 0) {
         long t = iosGetTCountExtension();
 
-        func_000064B0(pos, tgt, obj, a3, t0);
+        debugMoveCamera(pos, tgt, obj, a3, t0);
         if (D_00179AC8++ > 10) {
             D_00179AC8 = 0;
             D_00179ACC = 0.0f;
@@ -3171,7 +3173,7 @@ void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
     }
 }
 
-static void func_00008050(void)
+static void debugTask(void)
 {
     initVuColiDispWork(&gcGlobalVar.collisionGroups[0]);
     for (;;) {

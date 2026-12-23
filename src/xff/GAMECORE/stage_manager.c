@@ -14,37 +14,37 @@ typedef struct {
     StageData *list;
 } StageDataList;
 
-static void func_0002D090(int idx);
-static void func_0002D198(int idx);
-static void func_0002D260(int id);
-static void func_0002D388(int id);
-static void func_0002D458(int handle);
-static void func_0002D480(int handle);
-static void func_0002D4F8(int handle);
-static void func_0002D570(int packed);
-static void func_0002D680(int stage);
-static void func_00026AB8(int id);
-static void func_00026CA8(int id);
-static void func_00026E38(int id);
-static void func_00027070(int id);
-static void func_000272A8(int id);
-static void func_00027418(int id);
-static void func_00027588(int id);
-static void func_00027778(int id);
-static void func_00027968(int id);
-static void func_00027B70(int id);
+static void preloadStageThread(int idx);
+static void unloadPreloadedStageThread(int idx);
+static void loadPartStageThread(int id);
+static void unloadPartStageThread(int id);
+static void reloadPartSegmentsThread(int handle);
+static void loadPart(int handle);
+static void unloadPart(int handle);
+static void loadStageCoreThread(int packed);
+static void unloadStageCoreThread(int stage);
+static void loadPartThread(int id);
+static void releasePartThread(int id);
+static void loadPartSegments(int id);
+static void unloadPartSegments(int id);
+static void loadAreaStages(int id);
+static void unloadAreaStages(int id);
+static void preloadPartStages(int id);
+static void unloadPreloadedPartStages(int id);
+static void loadPartStages(int id);
+static void unloadPartStages(int id);
 static int func_00027D78(int id);
-static void func_00027EB8(int id);
-static int func_00028058(void *unused, int x, int z);
-static int func_000281F0(int key, unsigned int *ref);
-static void func_000283D8(int *req, int *cur);
-static void func_0002ABB0(int *cur, int *req, void (*load)(int), void (*unload)(int), int first);
-static void func_0002AEA8(int *req, int *cur);
-static void func_0002B2B0(void);
-static void func_0002B838(void);
-static void func_0002BAB8();
+static void changeStageContext(int id);
+static int getPartIdAtCell(void *unused, int x, int z);
+static int isPartLinked(int key, unsigned int *ref);
+static void requestPartsAtCamera(int *req, int *cur);
+static void updatePartList(int *cur, int *req, void (*load)(int), void (*unload)(int), int first);
+static void requestPreloadAtCamera(int *req, int *cur);
+static void stageManagerThread(void);
+static void unloadAllParts(void);
+static void setupWorldLayout();
 
-/* dldResolve with the handle word already loaded: func_00027070 reads it through the
+/* dldResolve with the handle word already loaded: unloadPartSegments reads it through the
    segment pointer and passes the handle's own address separately. */
 static inline char *dldResolveV(unsigned int v, unsigned int *h)
 {
@@ -124,7 +124,7 @@ static inline StageData *stageData(int n)
     return sh != 0 ? (StageData *)sh[4] + n : 0;
 }
 
-/* Nonzero while part id (area and index packed as in func_00027778) is still busy. */
+/* Nonzero while part id (area and index packed as in unloadPreloadedPartStages) is still busy. */
 static inline int partBusy(int id)
 {
     StageArea *sl = D_0017A86C + ((id >> 5) & 0x3FF);
@@ -201,7 +201,7 @@ static inline void unloadUnused(int *cur, int *req, void (*unload)(int))
 /* Whether the area at grid cell (x, y) is in the list. */
 static inline int hasArea(int *list, int x, int y)
 {
-    int id = func_00028058(list, x, y);
+    int id = getPartIdAtCell(list, x, y);
 
     if (id >= 0) {
         if (listHas(list, id))
@@ -214,10 +214,10 @@ static inline int hasArea(int *list, int x, int y)
  * marked as pending. */
 static inline int addArea(int *req, int n, unsigned int *links, int x, int y)
 {
-    int id = func_00028058(req, x, y);
+    int id = getPartIdAtCell(req, x, y);
 
     if (id >= 0) {
-        if (links == 0 || !func_000281F0(id, links)) {
+        if (links == 0 || !isPartLinked(id, links)) {
             req[n] = id;
             return 1;
         }
@@ -238,7 +238,7 @@ static inline int isPending(int *list, int n, int id)
 
 static inline int setReq(int *req, int x, int y)
 {
-    int r = func_00028058(req, x, y);
+    int r = getPartIdAtCell(req, x, y);
 
     if (r >= 0) {
         *req = r;
@@ -349,7 +349,7 @@ void initlayout(int a0, int *h, int idx, int unused, int arg4, int flag)
 
 /* Loads the stage data of part id (area and index packed), starts its stage and marks the part ready. The stage
    data is counted, so only the first part that uses it loads it. */
-static void func_00026AB8(int id)
+static void loadPartThread(int id)
 {
     StageArea *sl = &D_0017A86C[(id >> 5) & 0x3FF];
     char *part = dldResolve(&sl->slot[0]) + ((id << 27) >> 27) * 0x3C;
@@ -376,7 +376,7 @@ static void func_00026AB8(int id)
 
 /* Releases one stage part: clears its busy flags and drops the stage data segment reference, unloading it when the
    count reaches zero. */
-static void func_00026CA8(int id)
+static void releasePartThread(int id)
 {
     StageArea *sl = &D_0017A86C[(id >> 5) & 0x3FF];
     char *part = dldResolve(&sl->slot[0]) + ((id << 27) >> 27) * 0x3C;
@@ -398,8 +398,8 @@ static void func_00026CA8(int id)
 }
 
 /* Clears the loaded flag of the four segment references of part id in the current stage slot, then starts
-   func_0002D260 and sets the flag for each one whose segment is loaded. */
-static void func_00026E38(int id)
+   loadPartStageThread and sets the flag for each one whose segment is loaded. */
+static void loadPartSegments(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -411,28 +411,28 @@ static void func_00026E38(int id)
     int i;
 
     /* Indexing e[i] through a per-iteration pointer, not walking e, sets the loop counter after the
-       func_0002D260 and B_00188730 addresses like the Original. */
+       loadPartStageThread and B_00188730 addresses like the Original. */
     for (i = 0; i < 4; i++) {
         SegRef *f = &e[i];
         int n = stageIndex((StageData *)dldResolve(&f->ref));
         f->flags &= ~1;
         if (n >= 0 && backStageCheckLoadSeg(&f->ref)) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(loadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
             f->flags |= 1;
         }
     }
 }
 
-/* Clears the loaded flag of the four segment references of part id, starting func_0002D388 for
+/* Clears the loaded flag of the four segment references of part id, starting unloadPartStageThread for
    each that had it set and resolves to stage data. The segments are {pad, ref, flags} words
    from part + 0x10 (stride 8): the handle address r advances as its own pointer while the
    words are read through h[i * 2], giving the Original's two loop registers (+0x14, +0x10).
    The flag clear reads through a pointer to the flag word, so gcc reloads it like the
    Original instead of reusing the tested value (found by the permuter), and the empty asm
    keeps r's setup ahead of the segment base. */
-static void func_00027070(int id)
+static void unloadPartSegments(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -452,7 +452,7 @@ static void func_00027070(int id)
         int n = stageIndex((StageData *)dldResolveV(e[1], r));
         if (n >= 0 && (e[2] & 1)) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(unloadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
         f = &e[2];
@@ -460,8 +460,8 @@ static void func_00027070(int id)
     }
 }
 
-/* Starts func_0002D260 for both stage data references of area (id >> 5) & 0x3FF. */
-static void func_000272A8(int id)
+/* Starts loadPartStageThread for both stage data references of area (id >> 5) & 0x3FF. */
+static void loadAreaStages(int id)
 {
     int area = (id >> 5) & 0x3FF;
     char *g;
@@ -478,14 +478,14 @@ static void func_000272A8(int id)
             area = 0;
             z = area;
             gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(loadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
     }
 }
 
-/* Starts func_0002D388 for both stage data references of area (id >> 5) & 0x3FF. */
-static void func_00027418(int id)
+/* Starts unloadPartStageThread for both stage data references of area (id >> 5) & 0x3FF. */
+static void unloadAreaStages(int id)
 {
     int area = (id >> 5) & 0x3FF;
     char *g;
@@ -502,14 +502,14 @@ static void func_00027418(int id)
             area = 0;
             z = area;
             gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(unloadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
     }
 }
 
-/* Starts func_0002D090 for each of the three stage data references of part id in the current stage slot. */
-static void func_00027588(int id)
+/* Starts preloadStageThread for the stage part id links to, in the current stage slot. */
+static void preloadPartStages(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -525,13 +525,14 @@ static void func_00027588(int id)
         __asm__("" : "+r"(n));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D090, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0, z);
+            isysAddGroupWithLinkParam(createScriptObj(preloadStageThread, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0,
+                                      z);
         }
     }
 }
 
-/* Starts func_0002D198 for each of the three stage data references of part id in the current stage slot. */
-static void func_00027778(int id)
+/* Starts unloadPreloadedStageThread for the stage part id links to, in the current stage slot. */
+static void unloadPreloadedPartStages(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -547,13 +548,14 @@ static void func_00027778(int id)
         __asm__("" : "+r"(n));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D198, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0, z);
+            isysAddGroupWithLinkParam(createScriptObj(unloadPreloadedStageThread, n, *gv, 0x1000, z, 1, z, z),
+                                      B_00188730, 0, z);
         }
     }
 }
 
-/* Starts func_0002D260 for each of the three stage data references of part id in the current stage slot. */
-static void func_00027968(int id)
+/* Starts loadPartStageThread for each of the three stage data references of part id in the current stage slot. */
+static void loadPartStages(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -568,14 +570,14 @@ static void func_00027968(int id)
         int n = stageIndex((StageData *)dldResolve(&h[i]));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(loadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
     }
 }
 
-/* Starts func_0002D388 for each of the three stage data references of part id in the current stage slot. */
-static void func_00027B70(int id)
+/* Starts unloadPartStageThread for each of the three stage data references of part id in the current stage slot. */
+static void unloadPartStages(int id)
 {
     int s = D_0017A874;
     int area = (id >> 5) & 0x3FF;
@@ -590,7 +592,7 @@ static void func_00027B70(int id)
         int n = stageIndex((StageData *)dldResolve(&h[i]));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
-            isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
+            isysAddGroupWithLinkParam(createScriptObj(unloadPartStageThread, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
     }
@@ -611,12 +613,12 @@ static int func_00027D78(int id)
     return 1;
 }
 
-/* func_00027EB8 calls func_00027B70 and func_00027070, both defined above. With them in the same
+/* changeStageContext calls unloadPartStages and unloadPartSegments, both defined above. With them in the same
    file, gcc fills the third loop's empty-list exit with a plain bltz like the Original (bltzl when
    they are only declared). */
 /* Waits for the stage lock, then reruns every area and part list under stage context id before restoring the
    previous context. */
-static void func_00027EB8(int id)
+static void changeStageContext(int id)
 {
     int i;
     int save;
@@ -629,27 +631,27 @@ static void func_00027EB8(int id)
     D_0017A874 = id;
     for (i = 0; B_00188668[i] >= 0; i++) {
         int v = B_00188668[i];
-        func_00026E38(v);
-        func_00027968(v);
+        loadPartSegments(v);
+        loadPartStages(v);
     }
     for (i = 0; B_00188650[i] >= 0; i++)
-        func_00027588(B_00188650[i]);
+        preloadPartStages(B_00188650[i]);
     scrRun();
     D_0017A874 = save;
     for (i = 0; B_00188668[i] >= 0; i++) {
         int v = B_00188668[i];
-        func_00027B70(v);
-        func_00027070(v);
+        unloadPartStages(v);
+        unloadPartSegments(v);
     }
     for (i = 0; B_00188650[i] >= 0; i++)
-        func_00027778(B_00188650[i]);
+        unloadPreloadedPartStages(B_00188650[i]);
     scrRun();
     D_0017A874 = id;
     D_0017A878 = 0;
     D_0017A870 = 1;
 }
 
-static int func_00028058(void *unused, int x, int z)
+static int getPartIdAtCell(void *unused, int x, int z)
 {
     StageGrid *s = D_0017A868;
     int nx, nz, area, part;
@@ -679,7 +681,7 @@ static int func_00028058(void *unused, int x, int z)
     return -1;
 }
 
-static int func_000281F0(int key, unsigned int *ref)
+static int isPartLinked(int key, unsigned int *ref)
 {
     unsigned int *it;
     char *base;
@@ -718,7 +720,7 @@ static int func_000281F0(int key, unsigned int *ref)
  * request stays as it is. The areas they link to are added to the pending list.
  * The $6 pin puts the second test's row in place before its branch, and the $2 clobber keeps the first branch on ry
  * from being a likely one, both like the Original. */
-static void func_000283D8(int *req, int *cur)
+static void requestPartsAtCamera(int *req, int *cur)
 {
     float *cam = (float *)(gcGlobalVar.cameraPos);
     int x = (int)(D_0017A868->width * (float)D_0017A868->columns * 0.5f - cam[0]);
@@ -727,7 +729,7 @@ static void func_000283D8(int *req, int *cur)
     int ch = (int)(D_0017A868->depth / (float)D_0017A868->subRows);
     int cx = x / cw, rx = x % cw;
     int cy = y / ch, ry = y % ch;
-    int id = func_00028058(0, cx, cy);
+    int id = getPartIdAtCell(0, cx, cy);
     unsigned int *links;
     int n;
     int i, j;
@@ -900,7 +902,7 @@ static void func_000283D8(int *req, int *cur)
         ref = &PART_IN(req[i], D_0017A874)->links;
         if (dldResolve(ref) != 0) {
             for (; req[j] >= 0; j++) {
-                if (i != j && func_000281F0(req[j], ref) && !isPending(B_00188738, D_0017A880, req[j]))
+                if (i != j && isPartLinked(req[j], ref) && !isPending(B_00188738, D_0017A880, req[j]))
                     ADD_PENDING(req[j])
             }
         }
@@ -908,7 +910,7 @@ static void func_000283D8(int *req, int *cur)
     B_00188738[D_0017A880] = -1;
 }
 
-static void func_0002ABB0(int *cur, int *req, void (*load)(int), void (*unload)(int), int first)
+static void updatePartList(int *cur, int *req, void (*load)(int), void (*unload)(int), int first)
 {
     int tmp[8];
     int n;
@@ -949,7 +951,7 @@ static void func_0002ABB0(int *cur, int *req, void (*load)(int), void (*unload)(
         cur[i] = req[i];
 }
 
-static void func_0002AEA8(int *req, int *cur)
+static void requestPreloadAtCamera(int *req, int *cur)
 {
     float *cam = (float *)(gcGlobalVar.cameraPos);
     float w = D_0017A868->width * (float)D_0017A868->columns;
@@ -1016,7 +1018,7 @@ static void func_0002AEA8(int *req, int *cur)
     req[n] = -1;
 }
 
-static void func_0002B2B0(void)
+static void stageManagerThread(void)
 {
     LoadReq req;
     LoadReq req2;
@@ -1042,13 +1044,13 @@ static void func_0002B2B0(void)
                     isysGroupForExit(task, 0);
                 if (n <= 0)
                     break;
-                func_000283D8((int *)&req, B_00188668);
+                requestPartsAtCamera((int *)&req, B_00188668);
                 scrRun();
             }
-            func_000283D8((int *)&req, B_00188668);
-            func_0002ABB0(B_00188668, (int *)&req, func_0002D480, func_0002D4F8, 1);
-            func_0002AEA8((int *)&req2, B_00188650);
-            func_0002ABB0(B_00188650, (int *)&req2, func_00027588, func_00027778, 0);
+            requestPartsAtCamera((int *)&req, B_00188668);
+            updatePartList(B_00188668, (int *)&req, loadPart, unloadPart, 1);
+            requestPreloadAtCamera((int *)&req2, B_00188650);
+            updatePartList(B_00188650, (int *)&req2, preloadPartStages, unloadPreloadedPartStages, 0);
         }
         scrRun();
     }
@@ -1128,24 +1130,24 @@ one:
 
 /* Restarts every part in the B_00188668 list (waiting for each to settle), starts the
    B_00188650 parts, then clears all three lists. It shares this file with its callee
-   func_00027778: with the callee defined earlier in the same file, gcc fills the
-   empty-list exit before the func_00027778 loop with a plain bltz like the Original,
+   unloadPreloadedPartStages: with the callee defined earlier in the same file, gcc fills the
+   empty-list exit before the unloadPreloadedPartStages loop with a plain bltz like the Original,
    instead of bltzl. */
-static void func_0002B838(void)
+static void unloadAllParts(void)
 {
     int i;
     int id;
 
     for (i = 0; B_00188668[i] >= 0; i++) {
         id = B_00188668[i];
-        func_00027B70(id);
-        func_00027070(id);
+        unloadPartStages(id);
+        unloadPartSegments(id);
         {
             GcGlobalVar *g = &gcGlobalVar;
             void *p = g->ptn;
-            isysAddGroupWithLinkParam(createScriptObj(func_00026CA8, id, p, 0x1000, 0, 1, 0, 0), B_00188730, 0, 0);
+            isysAddGroupWithLinkParam(createScriptObj(releasePartThread, id, p, 0x1000, 0, 1, 0, 0), B_00188730, 0, 0);
         }
-        func_00027418(id);
+        unloadAreaStages(id);
         while (partBusy(B_00188668[i]))
             scrRun();
     }
@@ -1157,7 +1159,7 @@ static void func_0002B838(void)
             *q++ = -1;
     }
     for (i = 0; B_00188650[i] >= 0; i++)
-        func_00027778(B_00188650[i]);
+        unloadPreloadedPartStages(B_00188650[i]);
     {
         int *q;
         int n;
@@ -1174,7 +1176,7 @@ static void func_0002B838(void)
     }
 }
 
-static void func_0002BAB8(int idx, int arg)
+static void setupWorldLayout(int idx, int arg)
 {
     int status;
     char *stages;
@@ -1188,7 +1190,7 @@ static void func_0002BAB8(int idx, int arg)
     D_0017A870 = 0;
     ResetCamFinalizer();
     if (*stage != 0)
-        func_0002B838();
+        unloadAllParts();
     *stage = 0;
     D_0017A86C = 0;
     if (idx >= 0) {
@@ -1231,7 +1233,7 @@ long stagemanager_loadstageByStrptrWithTargetObjectAreaCenter(unsigned int *refe
     *(char **)(context + 4) = layout;
     GetStageContext((StageContext *)context);
     area = D_0017A868 && D_0017A86C ? *(int *)(context + 0x20) : -1;
-    return (int)createScriptObj(func_0002D570, (stage << 16) | area,
+    return (int)createScriptObj(loadStageCoreThread, (stage << 16) | area,
         (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
@@ -1276,18 +1278,18 @@ void *CreateStageManager(int arg)
     fillNeg(B_00188650, -1);
     fillNeg(B_00188738, -1);
     isysInitGroup(B_00188730);
-    func_0002BAB8(-1, 0);
-    return gcCreateScriptObj((void *)func_0002B2B0, 0, rootPtn, 0x1800, 0, arg, RO_0017CE30);
+    setupWorldLayout(-1, 0);
+    return gcCreateScriptObj((void *)stageManagerThread, 0, rootPtn, 0x1800, 0, arg, RO_0017CE30);
 }
 
 void SetupStageManager(int a)
 {
-    func_0002BAB8(a, 0);
+    setupWorldLayout(a, 0);
 }
 
 void SetupStageManagerWithVariationId(int idx, int arg)
 {
-    func_0002BAB8(idx, arg);
+    setupWorldLayout(idx, arg);
 }
 
 int CheckStageManagerLoadArea(int x, int z, int k)
@@ -1406,13 +1408,13 @@ void *stagemanager_createsubthread(void *a, void *b, int link)
 
 void stagemanager_loadstage(int a, int b)
 {
-    void *o = createScriptObj(func_0002D570, (a << 16) | b, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    void *o = createScriptObj(loadStageCoreThread, (a << 16) | b, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     o = 0;
 }
 
 void stagemanager_unloadstage(int s)
 {
-    void *o = createScriptObj(func_0002D680, s, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    void *o = createScriptObj(unloadStageCoreThread, s, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     o = 0;
 }
 
@@ -1487,7 +1489,7 @@ void stagemanager_refleshCurrentArea(void)
            saved register instead of folding 0x308 into the load. */
         GcGlobalVar *g = &gcGlobalVar;
         isysAddGroupWithLinkParam(
-            createScriptObj(func_0002D458, B_00188668[i], (int)g->ptn, 0x1000, 0, 1, 0, 0),
+            createScriptObj(reloadPartSegmentsThread, B_00188668[i], (int)g->ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
     }
 }
@@ -1544,7 +1546,7 @@ int stagemanager_checkstageAlreadyLoadedByStageData(StageData *s)
 
 long stagemanager_unloadstageByStrptr(unsigned int *h)
 {
-    return (int)createScriptObj(func_0002D680, stageNum(h), (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    return (int)createScriptObj(unloadStageCoreThread, stageNum(h), (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 void stagemanager_changeSegmentVariation(int stage)
@@ -1552,7 +1554,7 @@ void stagemanager_changeSegmentVariation(int stage)
     int *cur = &D_0017A87C;
 
     if (*cur != stage) {
-        isysAddGroupWithLinkParam(createScriptObj(func_00027EB8, stage,
+        isysAddGroupWithLinkParam(createScriptObj(changeStageContext, stage,
             (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
         *cur = stage;
@@ -1569,7 +1571,7 @@ void FlushStageManager(int stage)
     int *cur = &D_0017A87C;
 
     if (*cur != stage) {
-        isysAddGroupWithLinkParam(createScriptObj(func_00027EB8, stage,
+        isysAddGroupWithLinkParam(createScriptObj(changeStageContext, stage,
             (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
         *cur = stage;
@@ -1676,60 +1678,60 @@ static inline void unloadStage(int idx)
     }
 }
 
-static void func_0002D090(int idx)
+static void preloadStageThread(int idx)
 {
     loadStage(idx, -1, -1);
 }
 
-static void func_0002D198(int idx)
+static void unloadPreloadedStageThread(int idx)
 {
     unloadStage(idx);
 }
 
-static void func_0002D260(int id)
+static void loadPartStageThread(int id)
 {
     loadStage((id >> 15) & 0x3FFF, (id >> 5) & 0x3FF, (id << 27) >> 27);
 }
 
-static void func_0002D388(int id)
+static void unloadPartStageThread(int id)
 {
     unloadStage((id >> 15) & 0x3FFF);
 }
 
-static void func_0002D458(int handle)
+static void reloadPartSegmentsThread(int handle)
 {
-    func_00027070(handle);
-    func_00026E38(handle);
+    unloadPartSegments(handle);
+    loadPartSegments(handle);
 }
 
-static void func_0002D480(int handle)
-{
-    void *object;
-
-    func_000272A8(handle);
-    object = createScriptObj(func_00026AB8, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
-    isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
-    func_00026E38(handle);
-    func_00027968(handle);
-}
-
-static void func_0002D4F8(int handle)
+static void loadPart(int handle)
 {
     void *object;
 
-    func_00027B70(handle);
-    func_00027070(handle);
-    object = createScriptObj(func_00026CA8, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    loadAreaStages(handle);
+    object = createScriptObj(loadPartThread, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
-    func_00027418(handle);
+    loadPartSegments(handle);
+    loadPartStages(handle);
 }
 
-static void func_0002D570(int packed)
+static void unloadPart(int handle)
+{
+    void *object;
+
+    unloadPartStages(handle);
+    unloadPartSegments(handle);
+    object = createScriptObj(releasePartThread, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
+    unloadAreaStages(handle);
+}
+
+static void loadStageCoreThread(int packed)
 {
     loadStage(packed >> 16, packed & 0xFFFF, -1);
 }
 
-static void func_0002D680(int stage)
+static void unloadStageCoreThread(int stage)
 {
     unloadStage(stage);
 }

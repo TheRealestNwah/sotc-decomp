@@ -39,7 +39,7 @@ extern int sePlaySystemSound(int);
 extern int MakeStrHashValue(const char *);
 extern int SpriteMenuGetLayerNoByHash(void *, int);
 extern char *SpriteMenuGetLayerByHash(void *, int);
-extern int SpriteMenuGetSelectLayer(); /* unprototyped: func_00073D20's call passes no argument */
+extern int SpriteMenuGetSelectLayer(); /* unprototyped: optionSliderPad's call passes no argument */
 extern int SpriteMenuGetSelectMenuMode(void *);
 extern int SpriteMenuGetSelectSubMenuId(void *);
 extern int SpriteMenuGetPadEvent(void *);
@@ -131,7 +131,7 @@ void optionMenuParamSetLoadData(void)
 }
 
 /* Snapshots the current options into B_0018B6A8. */
-static void func_00072618(void)
+static void optionSnapshotSave(void)
 {
     B_0018B6A8.unk0[0] = D_0017AD70[0]();
     B_0018B6A8.unk0[1] = D_0017AD70[1]();
@@ -152,7 +152,7 @@ static void func_00072618(void)
 }
 
 /* Reapplies the options snapshot. */
-static void func_00072758(void)
+static void optionSnapshotApply(void)
 {
     OptionSave *s = &B_0018B6A8;
     void (**f)(int) = D_0017ADA8;
@@ -196,11 +196,11 @@ static inline void closeOption(void *menu, int *work)
     SpriteMenuSetDispFlag(menu, LAYER(menu, "OPTION_TOP"), 0);
     SpriteMenuSetDispFlag(menu, LAYER(menu, "OPTION_BG"), 0);
     work[3] = 3;
-    func_00072758();
+    optionSnapshotApply();
 }
 
 /* Option menu callback: opens the screen-position or button-config page, or closes the menu on cancel. */
-static void func_00072928(void *menu, int *work, unsigned int flags, unsigned int sel)
+static void optionTopPad(void *menu, int *work, unsigned int flags, unsigned int sel)
 {
     unsigned int i, j;
 
@@ -258,7 +258,7 @@ static void func_00072928(void *menu, int *work, unsigned int flags, unsigned in
 }
 
 /* Screen-position page callback. */
-static void func_00072CD0(void *menu, int *p, unsigned flags)
+static void optionScreenPosPad(void *menu, int *p, unsigned flags)
 {
     if (flags & 1) {
         sePlaySystemSound(SeList_decide);
@@ -291,7 +291,7 @@ static void func_00072CD0(void *menu, int *p, unsigned flags)
 }
 
 /* Progressive-scan prompt page callback. */
-static void func_00072EE8(void *menu, int *x, unsigned flags, int mode)
+static void optionProgressiveAlertPad(void *menu, int *x, unsigned flags, int mode)
 {
     if (flags & 1) {
         switch (mode) {
@@ -343,7 +343,7 @@ static void func_00072EE8(void *menu, int *x, unsigned flags, int mode)
 }
 
 /* Progressive-scan test page callback. */
-static void func_00073180(void *menu, int *x, unsigned flags, int mode)
+static void optionProgressiveTestPad(void *menu, int *x, unsigned flags, int mode)
 {
     if (flags & 1) {
         if (mode != 0) {
@@ -414,7 +414,7 @@ static inline void readKeys(void *menu)
 }
 
 /* Button-config page callback: confirms a row, restores the defaults or applies the edited keys. */
-static void func_000733D8(void *menu, unsigned int flags, unsigned int sel)
+static void optionButtonConfigPad(void *menu, unsigned int flags, unsigned int sel)
 {
     unsigned int i;
 
@@ -468,7 +468,7 @@ static void func_000733D8(void *menu, unsigned int flags, unsigned int sel)
 }
 
 /* Button-select window callback: swaps the chosen button with the row that already used it. */
-static void func_00073908(void *menu, int val)
+static void optionButtonSelectPad(void *menu, int val)
 {
     int *f;
     char **p;
@@ -491,26 +491,26 @@ static void func_00073908(void *menu, int val)
 }
 
 /* Dispatches a menu event to the callback of the selected page. */
-static void T_00073A30(void *menu, int *a1, unsigned a2, int a3)
+static void optionMenuPad(void *menu, int *a1, unsigned a2, int a3)
 {
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "OPTION_TOP")) {
-        func_00072928(menu, a1, a2, a3);
+        optionTopPad(menu, a1, a2, a3);
         return;
     }
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "SCR_POS_CURSOR")) {
-        func_00072CD0(menu, a1, a2);
+        optionScreenPosPad(menu, a1, a2);
         return;
     }
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "PROGRESSIVE_ALERT")) {
-        func_00072EE8(menu, a1, a2, a3);
+        optionProgressiveAlertPad(menu, a1, a2, a3);
         return;
     }
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "PROGRESSIVE_TEST")) {
-        func_00073180(menu, a1, a2, a3);
+        optionProgressiveTestPad(menu, a1, a2, a3);
         return;
     }
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "BUTTON_CONFIG")) {
-        func_000733D8(menu, a2, a3);
+        optionButtonConfigPad(menu, a2, a3);
         return;
     }
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "BUTTON_SELECT_WINDOW")) {
@@ -518,12 +518,12 @@ static void T_00073A30(void *menu, int *a1, unsigned a2, int a3)
         SpriteMenuSetDispFlag(menu, LAYER(menu, "BUTTON_SELECT_WINDOW"), 0);
         SpriteMenuSetDispFlag(menu, LAYER(menu, "BUTTON_CONFIG"), 1);
         SpriteMenuSetLayer(menu, LAYER(menu, "BUTTON_CONFIG"));
-        func_00073908(menu, a3);
+        optionButtonSelectPad(menu, a3);
         return;
     }
 }
 
-static void func_00073D20(void *menu, int *x, unsigned flags, int mode, int value)
+static void optionSliderPad(void *menu, int *x, unsigned flags, int mode, int value)
 {
     if (flags & 1)
         return;
@@ -536,7 +536,7 @@ static void func_00073D20(void *menu, int *x, unsigned flags, int mode, int valu
     case 8:
         if (D_0017ADE0[mode] != 0)
             *D_0017ADE0[mode] = value;
-        func_00072758();
+        optionSnapshotApply();
         return;
     case 3:
     {
@@ -570,7 +570,7 @@ static void func_00073D20(void *menu, int *x, unsigned flags, int mode, int valu
 
 /* Option menu update: dims unselected values on the top page, moves the screen offset on the position page (clamped
    to +-10) and closes the progressive-scan test after 15 seconds. */
-static void func_00073F70(void *menu, MenuInfo *info, int *work)
+static void optionMenuUpdate(void *menu, MenuInfo *info, int *work)
 {
     if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "OPTION_TOP")) {
         MenuGroup *g = &info->groups[info->cur];
@@ -633,13 +633,13 @@ static void func_00073F70(void *menu, MenuInfo *info, int *work)
     }
 }
 
-static int func_000743B8(void *menu, void *arg, OptionMenu *w)
+static int optionMenuStep(void *menu, void *arg, OptionMenu *w)
 {
     int ret = 0;
 
     switch (w->state) {
     case 1:
-        SpriteSubMenuSetPadEventCallback(menu, LAYER(menu, "OPTION_TOP"), func_00073D20);
+        SpriteSubMenuSetPadEventCallback(menu, LAYER(menu, "OPTION_TOP"), optionSliderPad);
         SpriteMenuSetLayerPriorityAllLayer(menu, 4);
         SpriteMenuSetLayerPriority(menu, LAYER(menu, "OPTION_BG"), 3);
         SpriteMenuSetSliderValueByHashStr(menu, "OPTION_TOP", "OPTIONS_SLIDER_BRIGHTNESS", *D_0017ADE0[0]);
@@ -650,7 +650,7 @@ static int func_000743B8(void *menu, void *arg, OptionMenu *w)
         w->state = 2;
         break;
     case 2:
-        func_00073F70(menu, arg, (int *)w);
+        optionMenuUpdate(menu, arg, (int *)w);
         break;
     case 3:
         if (!SpriteMenuIsFadeCheckSelectLayer(menu)) {
@@ -689,14 +689,14 @@ void optionMenuScript(SpriteParam *parameters)
     if (local.result != 0) {
         *local.result = 0;
     }
-    func_00072618();
+    optionSnapshotSave();
     mop = texSearchMopByName("menu_sandstorm");
     while (1) {
         ready = 3.0f <= gcGlobalVar.realTime - om.start;
-        if (func_000743B8(thread, menu, &om)) {
+        if (optionMenuStep(thread, menu, &om)) {
             break;
         }
-        menu->exec(thread, gcGlobalVar.realDelta, ready | om.unk10, T_00073A30, &om);
+        menu->exec(thread, gcGlobalVar.realDelta, ready | om.unk10, optionMenuPad, &om);
         menu->draw(thread);
         anim = texAnimationOne(mop, anim, gcGlobalVar.realDelta);
         scrRun();

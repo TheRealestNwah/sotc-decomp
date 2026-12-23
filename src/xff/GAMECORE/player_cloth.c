@@ -21,20 +21,20 @@
             clampLength(point, point, prev, length, limit);          \
         }                                                            \
     }
-static void func_0007EF98(Cloth *cloth, ObjLayout *layout, ClothParam *param);
-static void func_000800B8(Cloth *c, ObjLayout *lc);
-static void func_00080960(Cloth *c, ObjLayout *lay);
-static int func_00080AF8(float *pos);
-static int func_00080C98(float *pos, Collider *c);
-static int func_00080E68(float *pos, Collider *c);
-static int func_00081248(float *pos);
-static int func_000813E8(Item *it);
-static int func_00081450(float *p, int layout);
-static int func_00081640(float *v);
-static int func_00081670(void *out, int layout);
-static int func_00081800(float *p, int layout);
-static int func_00081B68(float *pos, void *obj);
-static int func_00081E60(void *out, int layout);
+static void mantleClothCallBack(Cloth *cloth, ObjLayout *layout, ClothParam *param);
+static void bodyChainClothCallBack(Cloth *c, ObjLayout *lc);
+static void headChainClothCallBack(Cloth *c, ObjLayout *lay);
+static int demoClothColFloorTable(float *pos);
+static int demoClothColRightArm(float *pos, Collider *c);
+static int demoClothColRightHandSword(float *pos, Collider *c);
+static int demoClothColFloorTable2(float *pos);
+static int demoClothColHomeBaseFloor(Item *it);
+static int demoClothColRightFoot(float *p, int layout);
+static int demoClothColEvisFloor(float *v);
+static int demoClothColRightHand(void *out, int layout);
+static int demoClothColRightHandY(float *p, int layout);
+static int demoClothColHand(float *pos, void *obj);
+static int demoClothColLeftHandY(void *out, int layout);
 
 static inline void quatToMatrix(void *m, void *q)
 {
@@ -204,7 +204,7 @@ static inline void execMantleCloth(Cloth *cloth, ObjLayout *lay, float x, float 
     param->fC = fC;
     param->s12 = s12;
     param->s14 = s14;
-    getClothDynamics(cloth, lay, x, y, arg, func_0007EF98, param);
+    getClothDynamics(cloth, lay, x, y, arg, mantleClothCallBack, param);
 }
 
 static inline float diffRsqrt(float *out, float *a, float *b)
@@ -277,7 +277,7 @@ static inline float sqrtF(float x)
 
 /* Mantle cloth callback: keeps neighbouring points together, then pushes them out of the cylinders around the
    player's two legs and the one between them. */
-static void func_0007EF98(Cloth *cloth, ObjLayout *layout, ClothParam *param)
+static void mantleClothCallBack(Cloth *cloth, ObjLayout *layout, ClothParam *param)
 {
     {
         ClothDef *desc = cloth->def;
@@ -487,7 +487,7 @@ static void func_0007EF98(Cloth *cloth, ObjLayout *layout, ClothParam *param)
 }
 
 /* Cloth callback: keeps the chain's segments at length and out of the body. */
-static void func_000800B8(Cloth *c, ObjLayout *lc)
+static void bodyChainClothCallBack(Cloth *c, ObjLayout *lc)
 {
     float tmp[4] __attribute__((aligned(16)));
     float tmp2[4] __attribute__((aligned(16)));
@@ -577,34 +577,34 @@ void nico_execPlayerFringe(void *obj, int arg, float x, float y)
         D_0017AEC0 = (void *)(D_0017AEC4 = 0);
     if (D_0017AEC0 != 0) {
         for (i = 0; i < n; i++) {
-            getClothDynamics(p, lay, x, y, arg, func_000800B8, 0);
+            getClothDynamics(p, lay, x, y, arg, bodyChainClothCallBack, 0);
             p++;
         }
     } else {
         for (i = 0; i < n; i++) {
-            getClothDynamics(p, lay, x, y, arg, func_00080960, 0);
+            getClothDynamics(p, lay, x, y, arg, headChainClothCallBack, 0);
             p++;
         }
     }
 }
 
-/* Demo cloth collision: selects func_00080AF8. */
+/* Demo cloth collision: selects demoClothColFloorTable. */
 void nico_setPlayerDemoAdditionClothCollisionFloorTable1(void)
 {
-    D_0017AEA0 = &func_00080AF8;
+    D_0017AEA0 = &demoClothColFloorTable;
     D_0017AEA4 = 0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
-    D_0017AEC0 = &func_00080AF8;
+    D_0017AEC0 = &demoClothColFloorTable;
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00080C98. */
+/* Demo cloth collision: selects demoClothColRightArm. */
 void nico_setPlayerDemoAdditionClothCollisionRightArm(int arg0)
 {
     *(int *)B_0018B740 = arg0;
     *(float *)(B_0018B740 + 4) = 0.1f;
-    D_0017AEA0 = &func_00080C98;
+    D_0017AEA0 = &demoClothColRightArm;
     D_0017AEA4 = &B_0018B740;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -612,12 +612,12 @@ void nico_setPlayerDemoAdditionClothCollisionRightArm(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00080E68. */
+/* Demo cloth collision: selects demoClothColRightHandSword. */
 void nico_setPlayerDemoAdditionClothCollisionRightHandAndSwordDeep(int arg0)
 {
     *(int *)B_0018B740 = arg0;
     *(float *)(B_0018B740 + 4) = 0.07f;
-    D_0017AEA0 = &func_00080E68;
+    D_0017AEA0 = &demoClothColRightHandSword;
     D_0017AEA4 = &B_0018B740;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -625,12 +625,12 @@ void nico_setPlayerDemoAdditionClothCollisionRightHandAndSwordDeep(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00080E68. */
+/* Demo cloth collision: selects demoClothColRightHandSword. */
 void nico_setPlayerDemoAdditionClothCollisionRightHandAndSword(int arg0)
 {
     *(int *)B_0018B740 = arg0;
     *(float *)(B_0018B740 + 4) = 0.03f;
-    D_0017AEA0 = &func_00080E68;
+    D_0017AEA0 = &demoClothColRightHandSword;
     D_0017AEA4 = &B_0018B740;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -638,54 +638,54 @@ void nico_setPlayerDemoAdditionClothCollisionRightHandAndSword(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081248. */
+/* Demo cloth collision: selects demoClothColFloorTable2. */
 void nico_setPlayerDemoAdditionClothCollisionFloorTable(void)
 {
-    D_0017AEA0 = &func_00081248;
+    D_0017AEA0 = &demoClothColFloorTable2;
     D_0017AEA4 = 0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
-    D_0017AEC0 = &func_00081248;
+    D_0017AEC0 = &demoClothColFloorTable2;
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_000813E8. */
+/* Demo cloth collision: selects demoClothColHomeBaseFloor. */
 void nico_setPlayerDemoAdditionClothCollisionHomeBaseFloor(void)
 {
-    D_0017AEA0 = &func_000813E8;
+    D_0017AEA0 = &demoClothColHomeBaseFloor;
     D_0017AEA4 = 0;
-    D_0017AEA8 = &func_000813E8;
+    D_0017AEA8 = &demoClothColHomeBaseFloor;
     D_0017AEAC = 0;
-    D_0017AEC0 = &func_000813E8;
+    D_0017AEC0 = &demoClothColHomeBaseFloor;
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081450. */
+/* Demo cloth collision: selects demoClothColRightFoot. */
 void nico_setPlayerDemoAdditionClothCollisionRightFootAndHomeBaseFloor(int arg0)
 {
-    D_0017AEA0 = &func_00081450;
+    D_0017AEA0 = &demoClothColRightFoot;
     D_0017AEA4 = arg0;
-    D_0017AEA8 = &func_000813E8;
+    D_0017AEA8 = &demoClothColHomeBaseFloor;
     D_0017AEAC = 0;
-    D_0017AEC0 = &func_000813E8;
+    D_0017AEC0 = &demoClothColHomeBaseFloor;
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081640. */
+/* Demo cloth collision: selects demoClothColEvisFloor. */
 void nico_setPlayerDemoAdditionClothCollisionEvisFloor(void)
 {
-    D_0017AEA0 = &func_00081640;
+    D_0017AEA0 = &demoClothColEvisFloor;
     D_0017AEA4 = 0;
-    D_0017AEA8 = &func_00081640;
+    D_0017AEA8 = &demoClothColEvisFloor;
     D_0017AEAC = 0;
-    D_0017AEC0 = &func_00081640;
+    D_0017AEC0 = &demoClothColEvisFloor;
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081670. */
+/* Demo cloth collision: selects demoClothColRightHand. */
 void nico_setPlayerDemoAdditionClothCollisionRightHand(int arg0)
 {
-    D_0017AEA0 = &func_00081670;
+    D_0017AEA0 = &demoClothColRightHand;
     D_0017AEA4 = arg0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -693,10 +693,10 @@ void nico_setPlayerDemoAdditionClothCollisionRightHand(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081800. */
+/* Demo cloth collision: selects demoClothColRightHandY. */
 void nico_setPlayerDemoAdditionClothCollisionRightHandY(int arg0)
 {
-    D_0017AEA0 = &func_00081800;
+    D_0017AEA0 = &demoClothColRightHandY;
     D_0017AEA4 = arg0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -704,10 +704,10 @@ void nico_setPlayerDemoAdditionClothCollisionRightHandY(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081B68. */
+/* Demo cloth collision: selects demoClothColHand. */
 void nico_setPlayerDemoAdditionClothCollisionHand(int arg0)
 {
-    D_0017AEA0 = &func_00081B68;
+    D_0017AEA0 = &demoClothColHand;
     D_0017AEA4 = arg0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -715,10 +715,10 @@ void nico_setPlayerDemoAdditionClothCollisionHand(int arg0)
     D_0017AEC4 = 0;
 }
 
-/* Demo cloth collision: selects func_00081E60. */
+/* Demo cloth collision: selects demoClothColLeftHandY. */
 void nico_setPlayerDemoAdditionClothCollisionLeftHandY(int arg0)
 {
-    D_0017AEA0 = &func_00081E60;
+    D_0017AEA0 = &demoClothColLeftHandY;
     D_0017AEA4 = arg0;
     D_0017AEA8 = 0;
     D_0017AEAC = 0;
@@ -735,7 +735,7 @@ void nico_resetPlayerDemoAdditionClothCollision(void)
 }
 
 /* Cloth callback: keeps the chain at length and out of the head. */
-static void func_00080960(Cloth *c, ObjLayout *lay)
+static void headChainClothCallBack(Cloth *c, ObjLayout *lay)
 {
     Quad t[3];
     float *p0, *p1;
@@ -762,7 +762,7 @@ static void func_00080960(Cloth *c, ObjLayout *lay)
 }
 
 /* Demo cloth collision: the floor table. */
-static int func_00080AF8(float *pos)
+static int demoClothColFloorTable(float *pos)
 {
     Quad inv[4];
     Quad m[4];
@@ -785,7 +785,7 @@ static int func_00080AF8(float *pos)
 }
 
 /* Demo cloth collision: the right arm. */
-static int func_00080C98(float *pos, Collider *c)
+static int demoClothColRightArm(float *pos, Collider *c)
 {
     Quad inv[4];
     Quad m[4];
@@ -815,7 +815,7 @@ static int func_00080C98(float *pos, Collider *c)
 }
 
 /* Demo cloth collision: the right hand and sword. */
-static int func_00080E68(float *pos, Collider *c)
+static int demoClothColRightHandSword(float *pos, Collider *c)
 {
     Quad inv[4];
     Quad m[4];
@@ -870,7 +870,7 @@ static int func_00080E68(float *pos, Collider *c)
 }
 
 /* Demo cloth collision: the second floor table. */
-static int func_00081248(float *pos)
+static int demoClothColFloorTable2(float *pos)
 {
     Quad inv[4];
     Quad m[4];
@@ -893,7 +893,7 @@ static int func_00081248(float *pos)
 }
 
 /* Demo cloth collision: the home base floor. */
-static int func_000813E8(Item *it)
+static int demoClothColHomeBaseFloor(Item *it)
 {
     int r = 0;
 
@@ -905,7 +905,7 @@ static int func_000813E8(Item *it)
 }
 
 /* Demo cloth collision: the right foot. */
-static int func_00081450(float *p, int layout)
+static int demoClothColRightFoot(float *p, int layout)
 {
     register double k __asm__("$5");
     float *q;
@@ -959,7 +959,7 @@ static int func_00081450(float *p, int layout)
 }
 
 /* Demo cloth collision: the Evis floor. */
-static int func_00081640(float *v)
+static int demoClothColEvisFloor(float *v)
 {
     int ret;
 
@@ -972,7 +972,7 @@ static int func_00081640(float *v)
 }
 
 /* Demo cloth collision: the right hand. */
-static int func_00081670(void *out, int layout)
+static int demoClothColRightHand(void *out, int layout)
 {
     char inv[0x40] __attribute__((aligned(16)));
     char mtx0[0x40] __attribute__((aligned(16)));
@@ -1062,7 +1062,7 @@ static int func_00081670(void *out, int layout)
 }
 
 /* Demo cloth collision: the right hand, Y variant. */
-static int func_00081800(float *p, int layout)
+static int demoClothColRightHandY(float *p, int layout)
 {
     register double k __asm__("$5");
     float *q;
@@ -1147,7 +1147,7 @@ static int func_00081800(float *p, int layout)
 }
 
 /* Demo cloth collision: the hand. */
-static int func_00081B68(float *pos, void *obj)
+static int demoClothColHand(float *pos, void *obj)
 {
     Quad inv[4];
     Quad m[4];
@@ -1180,7 +1180,7 @@ static int func_00081B68(float *pos, void *obj)
 }
 
 /* Demo cloth collision: the left hand, Y variant. */
-static int func_00081E60(void *out, int layout)
+static int demoClothColLeftHandY(void *out, int layout)
 {
     char inv[0x40] __attribute__((aligned(16)));
     char mtx0[0x40] __attribute__((aligned(16)));
