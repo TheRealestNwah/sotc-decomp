@@ -37,6 +37,8 @@
    GetMotKToMotP                a motion's animation resource, or 0.
    ExecScriptLwsOrientClass     runs func_0007FD80 and, within the distance limit, the anime
                                 table infos, then the child group manager. */
+#include "vu0.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -123,15 +125,6 @@ static inline int resolve(unsigned int *h)
     return t != 0 && t != (int *)DldSysUndefSymbol ? t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static inline void scale3(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
 static inline void scale4(void *out, void *in, float s)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -188,65 +181,6 @@ typedef struct {
     float fC;
 } FrameInfo;
 
-static inline void vsub4(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vadd3(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void lerp3(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline float dot4(Vec4 *a, Vec4 *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void lerp4(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
 static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, AnimObj *obj, AnimObj *sub,
                           Vec4 *trans, Vec4 *root, Vec4 *out, int n, int idx, float t, float rs, float bt)
 {
@@ -286,21 +220,21 @@ static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, An
             }
             getMotionFloatFrame(nxt, res, n, fi->f8);
             resourceRot(nxt, &rpos, &rrot, obj->rot, 0);
-            vsub4(&diff, &rpos, &base);
+            vu0_sub4(&diff, &rpos, &base);
             for (i = 0; i < n; i++) {
                 DivQuaternion(&nxt[i], &cur[i], &nxt[i]);
             }
             if (bt < 1.0f && D_00136C08) {
-                lerp3(trans, &diff, trans, bt);
+                vu0_lerp3(trans, &diff, trans, bt);
                 diff.q = trans->q;
                 for (i = 0; i < n; i++) {
                     union { float f; int i; } d;
                     q.q = out[i].q;
-                    d.f = dot4(&nxt[i], &q);
+                    d.f = vu0_dot4(&nxt[i], &q);
                     if (d.i < 0) {
-                        scale4(&q, &q, -1.0f);
+                        vu0_scale4(&q, &q, -1.0f);
                     }
-                    lerp4(&out[i], &nxt[i], &q, bt);
+                    vu0_lerp4(&out[i], &nxt[i], &q, bt);
                     normalize4(&out[i], &out[i]);
                     nxt[i].q = out[i].q;
                 }
@@ -312,31 +246,31 @@ static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, An
             }
             root->q = rrot.q;
             if (rs < 1.0f) {
-                scale3(&diff, trans, rs);
-                scale3(&rrot, root, rs);
+                vu0_scale3(&diff, trans, rs);
+                vu0_scale3(&rrot, root, rs);
                 for (i = 0; i < n; i++) {
                     union { float f; int i; } d;
                     Vec4 *po;
                     Vec4 *pn = (Vec4 *)((i << 4) + (int)nxt);
                     po = (Vec4 *)((i << 4) + (int)out);
                     q.q = IdentityQuaternion.q;
-                    d.f = dot4(po, &q);
+                    d.f = vu0_dot4(po, &q);
                     if (d.i < 0) {
-                        scale4(&q, &q, -1.0f);
+                        vu0_scale4(&q, &q, -1.0f);
                     }
-                    lerp4(pn, po, &q, rs);
+                    vu0_lerp4(pn, po, &q, rs);
                     normalize4(pn, pn);
                 }
             }
             if (pos) {
-                vadd3(pos, pos, &diff);
+                vu0_add3(pos, pos, &diff);
             }
             if (rotOut) {
-                vadd3(rotOut, rotOut, &rrot);
+                vu0_add3(rotOut, rotOut, &rrot);
             }
             if (rots) {
                 for (i = 0; i < n; i++) {
-                    quatMul(&rots[i], &rots[i], &nxt[i]);
+                    vu0_quatMul(&rots[i], &rots[i], &nxt[i]);
                 }
             }
         }
@@ -418,24 +352,6 @@ static inline void *dldElement(int *h)
     int off = *h & 0x3FFFF;
     DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
     return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + (((unsigned int)*h >> 18) & 0xFFF) * t->type->size : 0;
-}
-
-static inline void quatMulF(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b));
 }
 
 static inline void quatRot(void *out, void *quat, void *vec)
@@ -542,7 +458,7 @@ static void func_0007F138(char *obj, Root *r, char *a2)
     } else if (dyn == (void *)MotRootDyn_NOROOTDYNAMICS_VEL_XZSTAB) {
         mulRotF(&q, &q, t10, rx, XUnitVector);
         mulRotF(&q, &q, t20, rz, ZUnitVector);
-        quatMul(&r->unk80, r->unk13C, &q);
+        vu0_quatMul(&r->unk80, r->unk13C, &q);
     } else {
         mulRotF(&q, &q, t10, rz, ZUnitVector);
         r->unk80 = *r->unk13C;
@@ -766,15 +682,6 @@ static inline AnimRes *motRes(int h)
     return r;
 }
 
-static inline void vmul3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 static inline void transform(void *out, void *quat, void *pos, void *v)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%3)\n"
@@ -810,11 +717,6 @@ static inline void transform(void *out, void *quat, void *pos, void *v)
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(quat), "r"(pos), "r"(v) : "memory");
-}
-
-static inline void setUnit(void *p)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(p) : "memory");
 }
 
 /* func_0007FD80 calls func_0007F5A0 with its floats after the fifth argument (EABI passes them in
@@ -913,14 +815,14 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                     GetMotionNS_RootInfo(&pos, &rot, res, idx, mi->f8, mi->fC, f2);
                 }
             } else {
-                setUnit(&pos);
+                vu0_clear(&pos);
                 __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(&rot) : "memory");
             }
             resourceRot(*(void **)(cc + 0x2D0), &pos, &rot, *(int *)(lws + 0x34), 0);
-            vmul3(&pos, &pos, cc + 0x90);
-            vmul3(&rot, &rot, cc + 0x90);
-            scale3(&rot, &rot, *(float *)(cc + 0x570));
-            scale4(cc + 0x9E0, &rot, f1);
+            vu0_mul3(&pos, &pos, cc + 0x90);
+            vu0_mul3(&rot, &rot, cc + 0x90);
+            vu0_scale3(&rot, &rot, *(float *)(cc + 0x570));
+            vu0_scale4(cc + 0x9E0, &rot, f1);
             if (!((*(unsigned int *)(lws + 0x68) >> 26) & 1)) {
                 if (*(int *)(cc + 0x438) != 0) {
                     unsigned int fl = *(unsigned int *)(lws + 0x68);
@@ -950,7 +852,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                     int k;
 
                     for (i = 0; i < *(int *)(*(char **)(sc + 0x11F8) + 0x30); i++, m++) {
-                        setUnit(m);
+                        vu0_clear(m);
                     }
                     k = *(int *)(*(char **)(sc + 0x11F8) + 0x30);
                     func_0007EF00((int)(cc + 0x40), (int)&v80, (int)*(Vec4 **)(cc + 0x2DC), (W *)cc,
@@ -960,9 +862,9 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
             ((Vec4 *)(cc + 0x470))->q = (*(Vec4 **)(cc + 0x13C))->q;
             if (*(int *)(*(char **)(sc + 0x11F8) + 0x34) != 0) {
                 GetMotionNS_RootDirInfo(&v80, res, idx, mi->f8);
-                quatMul(cc + 0x470, cc + 0x470, &v80);
+                vu0_quatMul(cc + 0x470, cc + 0x470, &v80);
             }
-            scale3(&v80, &pos, -1.0f);
+            vu0_scale3(&v80, &pos, -1.0f);
             transform(cc + 0x460, *(void **)(cc + 0x13C), *(void **)(cc + 0x134), &v80);
             __asm__ __volatile__("");
             if (!((*(unsigned int *)(lws + 0x68) >> 26) & 1)) {
@@ -1008,7 +910,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
                         case 11:
                         case 38:
                         case 45:
-                            quatMul(a + 0x20, a + 0x20, mat);
+                            vu0_quatMul(a + 0x20, a + 0x20, mat);
                             lay = w->layout;
                             break;
                         }
@@ -1316,9 +1218,9 @@ int InitLwsOrientObj(unsigned char *obj, int *def)
     DEF->extra = def[76];
     DEF->scale.f = ((FI *)&def[75])->f;
     ((FI *)(cls + 0x1218))->f = 1.0f;
-    __asm__ __volatile__("sqc2 $vf0, 0(%0)" : : "r"(DEF->q[0]) : "memory");
-    __asm__ __volatile__("sqc2 $vf0, 0(%0)" : : "r"(DEF->q[1]) : "memory");
-    __asm__ __volatile__("sqc2 $vf0, 0(%0)" : : "r"(DEF->q[2]) : "memory");
+    vu0_clear(DEF->q[0]);
+    vu0_clear(DEF->q[1]);
+    vu0_clear(DEF->q[2]);
     {
         int cnt;
         LwsDef *d = DEF;
@@ -1438,15 +1340,7 @@ int ExecScriptLwsOrientClass(int obj, void *a1, float *pos, float f1, float f2)
         float d;
         float lim2 = lim * lim;
 
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vsub.xyzw vf7, vf5, vf6\n"
-                             "vmul.xyz vf7, vf7, vf7\n"
-                             "vaddy.x vf7, vf7, vf7y\n"
-                             "vaddz.x vf7, vf7, vf7z\n"
-                             "qmfc2.ni $2, vf7\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(d) : "r"(pos), "r"(*(float **)(c1 + 0x134)) : "$2", "memory");
+        d = vu0_distSq(pos, *(float **)(c1 + 0x134));
         if (d < lim2) {
             chr = GetCharacterClass(obj);
             q = chr + 0x1C0;

@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "manager/lightcolman.h"
 
 /* Light collection manager: the light lists and work area shared by the global and game
@@ -143,15 +144,6 @@ void LoopExecPreLightColMan(void)
     SPR_FLAGS = *(unsigned int *)(spr + 0x52C) & ~0xFU;
 }
 
-static inline void scaleVec(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
 /* Builds the object's light color and direction matrices from the current work area. */
 static int func_0007ACD0(char *w, char *obj, char *w2)
 {
@@ -163,7 +155,7 @@ static int func_0007ACD0(char *w, char *obj, char *w2)
     char *dc = w + 0x80;
     char *col = w + 0x50;
 
-    scaleVec(&amb, w + 0x340, 1.0f / 255.0f);
+    vu0_scale4(&amb, w + 0x340, 1.0f / 255.0f);
     amb.f[3] = 1.0f;
     i = 0;
     if (*(int *)(w2 + 0x18) != 0) {
@@ -179,9 +171,9 @@ static int func_0007ACD0(char *w, char *obj, char *w2)
         } else {
             ((Vec4 *)(obj + 0x40))->q = ((Vec4 *)l)->q;
             *(float *)(obj + 0x4C) = *(float *)(l + 0x3C);
-            scaleVec(col, l + 0x20, 1.0f / 255.0f);
-            __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(col + 0x10) : "memory");
-            __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(col + 0x20) : "memory");
+            vu0_scale4(col, l + 0x20, 1.0f / 255.0f);
+            vu0_clear(col + 0x10);
+            vu0_clear(col + 0x20);
             iosMakeLightColorMatrix(obj + 0x80, col, col + 0x10, col + 0x20, &amb);
             *(long *)(obj + 0xC0) |= 2;
         }
@@ -192,16 +184,7 @@ static int func_0007ACD0(char *w, char *obj, char *w2)
         *(int *)(dc + 0x1C) = 0;
         *(int *)(dc + 0x2C) = 0;
         dir.q = ((Vec4 *)(dc))->q;
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "vmul.xyz vf7, vf5, vf5\n"
-                             "vmulax.w ACC, vf0, vf7x\n"
-                             "vmadday.w ACC, vf0, vf7y\n"
-                             "vmaddz.w vf7, vf0, vf7z\n"
-                             "vrsqrt Q, vf0w, vf7w\n"
-                             "vwaitq\n"
-                             "vmulq.xyz vf5, vf5, Q\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(dir.f) : "memory");
+        vu0_unit3(dir.f);
         if (dir.f[1] > -0.70710677f)
             dir.f[1] = -0.70710677f;
         iosMakeNormalLightMatrix(obj + 0x40, dc, dc + 0x10, dc + 0x20, &dir);
@@ -220,11 +203,7 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     float t0;
     float t1;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(L.v0.f), "r"(col), "r"(255.0f) : "memory");
+    vu0_scale3(L.v0.f, col, 255.0f);
     L.v10.q = *q;
     t0 = L.v10.f[1];
     t1 = L.v10.f[0];

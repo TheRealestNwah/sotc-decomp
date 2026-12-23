@@ -107,171 +107,6 @@ static void func_0007A930(unsigned int vif1Stat);
 /* Where node i's camera-space matrix goes. */
 #define NODE(o, i) (&o->model->cur->nodes[0][i * 4 + ((i + 1) >> 6)])
 
-static inline void matrixMul(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecMul3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void matInverse(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         :
-                         : "r"(dst), "r"(src)
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline float squareRoot(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-static inline void lerp3(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
-static inline float innerProduct(void *a, void *b)
-{
-    float dot;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0x0(%1)\n"
-        "lqc2 vf6, 0x0(%2)\n"
-        "vaddw.x vf7, vf0, vf0w\n"
-        "vmul.xyz vf6, vf5, vf6\n"
-        "vaddax.x ACC, vf0, vf6x\n"
-        "vmadday.x ACC, vf7, vf6y\n"
-        "vmaddz.x vf6, vf7, vf6z\n"
-        "qmfc2.ni $2, vf6\n"
-        "mtc1 $2, %0\n"
-        : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-
-static inline void localDirZ(DispVec *out, DispVec *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void localDirY(DispVec *out, DispVec *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-/* Sets a vector to (0, 0, 0, 1). */
-static inline void vecZeroW(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
-}
-
 /* m times the xyz of in, plus the translation. */
 static inline void applyPoint(void *out, void *m, void *in)
 {
@@ -365,7 +200,7 @@ static void func_00078778(void *unused, LayoutClass *o, char *chr)
         cam = (DispVec *)(iosgluGetCameraContext() + 0x1A0);
         src = o->nodes[0];
         for (i = 0; i < n; i++) {
-            matrixMul(NODE(o, i), cam, src);
+            vu0_mulMatrix(NODE(o, i), cam, src);
             src += 4;
         }
         info = o->model->data->shape->scaleInfo;
@@ -379,7 +214,7 @@ static void func_00078778(void *unused, LayoutClass *o, char *chr)
             i = 0;
             if (i < n2) {
             loop:
-                matrixMul(NODE(o, i), NODE(o, i), sm);
+                vu0_mulMatrix(NODE(o, i), NODE(o, i), sm);
                 i++;
                 if (i >= n2)
                     goto out;
@@ -423,7 +258,7 @@ static void func_00078A60(void *unused, LayoutClass *o, char *chr)
         cam = (DispVec *)(iosgluGetCameraContext() + 0x1A0);
         src = o->nodes2[0];
         for (i = 0; i < n; i++) {
-            matrixMul(NODE(o, i), cam, src);
+            vu0_mulMatrix(NODE(o, i), cam, src);
             src += 4;
         }
     } else {
@@ -526,12 +361,12 @@ static void func_00078C28(LayoutClass *camera, char *chr, LayoutClass *layout)
         DispVec *end;
         DispVec *screen;
 
-        vecMul3(&old, &local, scale);
-        vecMul3(&old2, &local2, scale);
-        matInverse(inverse, previousNodes[node]);
+        vu0_mul3(&old, &local, scale);
+        vu0_mul3(&old2, &local2, scale);
+        vu0_invert(inverse, previousNodes[node]);
         vu0_apply(&old, inverse, &old);
         vu0_apply(&old, view, &old);
-        matInverse(inverse2, previousNodes[node2]);
+        vu0_invert(inverse2, previousNodes[node2]);
         vu0_apply(&old2, inverse2, &old2);
         vu0_apply(&old2, view, &old2);
         vu0_apply(&now, nodes[node], &local);
@@ -551,12 +386,12 @@ static void func_00078C28(LayoutClass *camera, char *chr, LayoutClass *layout)
         if (projectToTexture(&uv2, &now2))
             continue;
         inverseAmount = 1.0f / amount;
-        alpha = squareRoot(ratio) * inverseAmount;
-        alpha2 = squareRoot(ratio2) * inverseAmount;
-        lerp3(&middle, start, &old, amount);
-        lerp3(&middle2, end, &old2, amount);
-        lerp3(&half, start, &middle, 0.5f);
-        lerp3(&half2, end, &middle2, 0.5f);
+        alpha = vu0_sqrt(ratio) * inverseAmount;
+        alpha2 = vu0_sqrt(ratio2) * inverseAmount;
+        vu0_lerp3(&middle, start, &old, amount);
+        vu0_lerp3(&middle2, end, &old2, amount);
+        vu0_lerp3(&half, start, &middle, 0.5f);
+        vu0_lerp3(&half2, end, &middle2, 0.5f);
         __asm__("");
         __asm__("");
         __asm__("");
@@ -638,7 +473,7 @@ static void func_00079788(void *obj, LayoutModel *unused)
             c->model->cur->lightDir[0][1] = v.y;
             c->model->cur->lightDir[0][2] = v.z;
         } else {
-            vecZeroW(c->model->cur->lightColor);
+            vu0_clear(c->model->cur->lightColor);
             *(int *)&c->model->cur->lightDir[0][3] = 0;
         }
     } else {
@@ -654,7 +489,7 @@ static void func_00079788(void *obj, LayoutModel *unused)
         cam = iosgluGetCameraContext();
         spec = getSpecularity();
         c->model->cur->specular = *spec * iosCalcFColorToBrightness(c->geo->lightColor[3]);
-        dot = innerProduct(cam + 0x150, &v);
+        dot = vu0_dot3(cam + 0x150, &v);
         c->model->cur->specularDir = c->model->cur->specular * ((dot + one) * 0.25f + 0.5f);
         {
             char *ch = GetCharacterClass(obj);
@@ -665,9 +500,9 @@ static void func_00079788(void *obj, LayoutModel *unused)
             }
         }
         iosCopyMatrix(m, iosgluGetCameraContext() + 0x1A0);
-        vecZeroW(m[3]);
+        vu0_clear(m[3]);
         iosTransposeMatrix(m, m);
-        matrixMul(c->model->cur->lightDir, c->model->cur->lightDir, m);
+        vu0_mulMatrix(c->model->cur->lightDir, c->model->cur->lightDir, m);
         c->model->cur->lightDir[0][3] *= -c->model->x288 * c->model->x28C;
         c->model->cur->lightDir[1][3] *= -c->model->x288 * c->model->x28C;
         c->model->cur->lightDir[2][3] *= -c->model->x288 * c->model->x28C;
@@ -837,8 +672,8 @@ void DispDispObjGroupModel(void *camera)
             vis = 1;
             upd = 0;
             if (lc->upd) {
-                localDirZ(&dirZ, parent->quat);
-                localDirY(&dirY, parent->quat);
+                vu0_axisZ(&dirZ, parent->quat);
+                vu0_axisY(&dirY, parent->quat);
                 GetQuaternionByAxisDirZY(lc->quat, &dirZ, &dirY);
                 vu0_quatMul(lc->quat, lc->quat, &lc->rot);
                 upd = 1;

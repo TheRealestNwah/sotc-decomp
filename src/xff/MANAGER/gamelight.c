@@ -1,6 +1,7 @@
 /* Game lights (point and spot lights in the stage), and the setup of global lights by type
  * (func_0007C670, AddGlLightMan). The Original file name is unknown. */
 
+#include "vu0.h"
 #include "manager/gamelight.h"
 
 extern int D_00136C04;
@@ -72,24 +73,6 @@ static inline void setBaseParam(GameLight *light, GameLightParam *p)
     light->range = p->range;
 }
 
-static inline float distSq(s128 *a, s128 *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return d;
-}
-
 static inline void quatToDir(s128 *dir, s128 *q)
 {
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
@@ -139,25 +122,6 @@ static inline void normalize(s128 *d, s128 *a)
                          : "memory");
 }
 
-static inline float dot3(s128 *a, s128 *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return d;
-}
-
 static inline void scale3(s128 *d, s128 *a, float s)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -167,14 +131,6 @@ static inline void scale3(s128 *d, s128 *a, float s)
                          :
                          : "r"(d), "r"(a), "r"(s)
                          : "memory");
-}
-
-static inline float sqrtDistance(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline float calcImpact(GameLight *l, float distance)
@@ -326,11 +282,11 @@ static int func_0007B8D0(WorkLight *out, GameLight *l, LightHit *hit)
             out->flags |= 0x100;
         }
         if (l->flags & GAME_LIGHT_SPOT_MASK) {
-            quatToDir(&dir.q, &l->rot.q);
+            vu0_axisZ(&dir.q, &l->rot.q);
         }
-        vecSub4(&toObj.q, &hit->pos.q, &l->pos.q);
+        vu0_sub4(&toObj.q, &hit->pos.q, &l->pos.q);
         toObj.i[3] = 0;
-        normalize(&toObj.q, &toObj.q);
+        vu0_normalize3(&toObj.q, &toObj.q);
         if (l->flags & GAME_LIGHT_USES_DIR) {
             out->dir.q = dir.q;
         } else {
@@ -338,10 +294,10 @@ static int func_0007B8D0(WorkLight *out, GameLight *l, LightHit *hit)
         }
         out->id = l->id;
         iosIColToFvec(&out->color, l->savedColor);
-        scale3(&out->color.q, &out->color.q, l->power * (1.0f - hit->distance / l->range));
+        vu0_scale3(&out->color.q, &out->color.q, l->power * (1.0f - hit->distance / l->range));
         out->impact = hit->impact;
         if (hit->cosine < l->cosInner) {
-            scale3(&out->color.q, &out->color.q, hit->fade);
+            vu0_scale3(&out->color.q, &out->color.q, hit->fade);
         }
         return 1;
     }
@@ -401,7 +357,7 @@ void ExecGameLight(LitObject *obj, int isSide, GameLightContext *work)
         if (l->available == 0) {
             continue;
         }
-        hit->distance = distSq(&l->pos.q, &obj->pos.q) - obj->radius;
+        hit->distance = vu0_distSq(&l->pos.q, &obj->pos.q) - obj->radius;
         if (hit->distance < 0.0f) {
             hit->distance = 0.0f;
         }
@@ -409,11 +365,11 @@ void ExecGameLight(LitObject *obj, int isSide, GameLightContext *work)
             hit->pos.q = obj->pos.q;
             if (l->flags & GAME_LIGHT_SPOT_MASK) {
                 if (hit->distance >= l->nearLimit) {
-                    quatToDir(&dir.q, &l->rot.q);
-                    vecSub4(&toObj.q, &obj->pos.q, &l->pos.q);
+                    vu0_axisZ(&dir.q, &l->rot.q);
+                    vu0_sub4(&toObj.q, &obj->pos.q, &l->pos.q);
                     toObj.f[3] = 0.0f;
-                    normalize(&toObj.q, &toObj.q);
-                    hit->cosine = dot3(&dir.q, &toObj.q);
+                    vu0_normalize3(&toObj.q, &toObj.q);
+                    hit->cosine = vu0_dot3(&dir.q, &toObj.q);
                     if (hit->cosine >= l->cosOuter) {
                         WorkLight *out;
 
@@ -423,7 +379,7 @@ void ExecGameLight(LitObject *obj, int isSide, GameLightContext *work)
                         } else {
                             hit->fade = 1.0f;
                         }
-                        hit->distance = sqrtDistance(hit->distance);
+                        hit->distance = vu0_sqrt(hit->distance);
                         hit->impact = calcImpact(l, hit->distance) * hit->fade;
                         if (hit->isSide != 0) {
                             out = &work->side;
@@ -442,7 +398,7 @@ void ExecGameLight(LitObject *obj, int isSide, GameLightContext *work)
                 LightVec toLight;
                 LightVec *p = &toLight;
 
-                hit->distance = sqrtDistance(hit->distance);
+                hit->distance = vu0_sqrt(hit->distance);
                 hit->impact = calcImpact(l, hit->distance);
                 if (hit->isSide != 0) {
                     WorkLight *out = &work->side;
@@ -711,15 +667,6 @@ static inline void CalcColorParamAmbientLight(void *arg0)
     (*(float *)((char *)(arg0) + 0x130)) = var_f0;
 }
 
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
 static inline float vecLengthSq(float *v)
 {
     float d;
@@ -732,32 +679,16 @@ static inline float vecLengthSq(float *v)
     return d;
 }
 
-static inline void vecSub(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline void setPointLight(char *w, int type, char *src)
 {
     switch (type) {
     case 0x16:
         *(unsigned int *)(w + 0x110) |= 0x401;
-        vecScale((float *)(w + 0xE0), (float *)(src + 0x30), 0.5f);
+        vu0_scale4((float *)(w + 0xE0), (float *)(src + 0x30), 0.5f);
         break;
     case 0x17:
         *(unsigned int *)(w + 0x110) |= 0x402;
-        vecScale((float *)(w + 0xE0), (float *)(src + 0x30), 0.5f);
+        vu0_scale4((float *)(w + 0xE0), (float *)(src + 0x30), 0.5f);
         break;
     }
 }
@@ -775,7 +706,7 @@ static inline void setSpotLight(char *w, char *src)
     *(unsigned int *)(w + 0x110) |= 0x200;
     *(s128 *)(w + 0xC0) = *(s128 *)s;
     *(s128 *)(w + 0xD0) = *(s128 *)(s + 0x10);
-    vecScale(p, (float *)(src + 0x30), 0.5f);
+    vu0_scale4(p, (float *)(src + 0x30), 0.5f);
     m = p[0];
     if (m < *(float *)(w + 0xF4))
         m = *(float *)(w + 0xF4);
@@ -785,10 +716,10 @@ static inline void setSpotLight(char *w, char *src)
     v[1] = m;
     v[2] = m;
     r = vecLengthSq(v);
-{ float *d = t; float *e; __asm__ __volatile__(""); e = (float*)(w+0xE0); vecSub(d, p, e); }
-    vecSub(v, v, t);
+{ float *d = t; float *e; __asm__ __volatile__(""); e = (float*)(w+0xE0); vu0_sub3(d, p, e); }
+    vu0_sub3(v, v, t);
     __asm__ __volatile__("");
-    len = fsqrt(vecLengthSq(p));
+    len = vu0_sqrt(vecLengthSq(p));
     *(float *)(w + 0x134) = len;
     *(float *)(w + 0x118) = r;
     *(float *)(w + 0x13C) = *(float *)(s + 0x30);

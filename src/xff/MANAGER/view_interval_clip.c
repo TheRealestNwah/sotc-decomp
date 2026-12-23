@@ -1,4 +1,6 @@
 /* Runs a character less often the smaller it is on the screen. */
+#include "vu0.h"
+
 typedef float Vector[4] __attribute__((aligned(16)));
 
 extern int DldSysUndefSymbol;
@@ -33,26 +35,6 @@ static inline void vecSub(float *out, float *a, float *b)
                          "vsub.xyzw vf6, vf4, vf5\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void directionZ(float *out, float *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
 }
 
 static inline float lengthSq(float *a)
@@ -131,7 +113,7 @@ float ViewIntervalClip(void *actor, void *target, float time)
             float r;
 
             vecSub(diff, *(float **)(a + 0x134), *(float **)(b + 0x134));
-            directionZ(dir, *(float **)(b + 0x13C));
+            vu0_axisZ(dir, *(float **)(b + 0x13C));
             d = dot(dir, diff);
             r = fsqrt(d / lengthSq(diff));
             if (d < 0.0f) {
