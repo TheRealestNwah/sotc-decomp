@@ -5,6 +5,7 @@
  * get_camera_collision_data's signature is load-bearing: the float parameters in the middle and
  * the const stack-passed mode order the parameter copies and the mode load (see its comment). */
 
+#include "vu0.h"
 #include "gamecore/camera_collision.h"
 
 #define ADD_OBJ(d, o) ((d)->obj[(d)->n] = (int)(o), (d)->n++)
@@ -44,23 +45,7 @@ extern int GAMEUTIL_is_boss_obj(void *, int);
 typedef float Vec[4] __attribute__((aligned(16)));
 extern void CAM_add_plane_offset_in_position(float *, float *, float *, float);
 
-static inline float sqrtf_(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 extern int GetCrossPositionPlaneLine(float *, float *, float *, float *);
-
-static inline void vecSub(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 
 static float func_000D5FD0(float *a, float *b, int i);
 static float func_000D5FF0(float *a, float *b, float *c, int i);
@@ -74,75 +59,6 @@ static int func_000D5CF0(char *obj, char *w, float *base, int a3, int t0, float 
 static int func_000D5E80(int *hit, float *out, char *plane, float *start, float *end);
 
 static int func_000D4DA0(Vec4 *, Vec4 *, Vec4 *, Vec4 *, float);
-
-static inline void vecScale(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void vecAdd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float distSq(Vec4 *a, Vec4 *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline void subtract3(Vector out, Vector a, Vector b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0(%1)\n" "lqc2 vf6, 0(%2)\n"
-        "vsub.xyz vf5, vf5, vf6\n" "sqc2 vf5, 0(%0)\n"
-        : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float length3(Vector a)
-{
-    float result;
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n" "vmul.xyz vf7, vf7, vf7\n"
-        "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" "vsqrt Q, vf7w\n" "vwaitq\n" "cfc2 $2, $vi22\n" "mtc1 $2, %0\n"
-        : "=f"(result) : "r"(a) : "$2");
-    return result;
-}
-
-static inline void scale3(Vector out, Vector a, float t)
-{
-    __asm__ __volatile__("lqc2 vf5, 0(%1)\n" "qmtc2 %2, vf6\n"
-        "vmulx.xyz vf5, vf5, vf6x\n" "sqc2 vf5, 0(%0)\n"
-        : : "r"(out), "r"(a), "r"(t) : "memory");
-}
 
 typedef struct {
     char pad0[0x40];
@@ -230,8 +146,8 @@ int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db,
             r2 = 0;
             for (i = 0; i < 2; i++) {
                 hit = 0;
-                vecScale(&ofs, &res->col.n, 0.01f);
-                vecAdd(&p, &res->col.pos, &ofs);
+                vu0_scale3(&ofs, &res->col.n, 0.01f);
+                vu0_add3(&p, &res->col.pos, &ofs);
                 if (func_000D5E80(&hit, (float *)&q, (char *)&res->col, t2, (float *)&cur) == 0 || (i != 0 && res->leave != hit)) {
                     func_000D5CF0((char *)res, cam, t2, t3, arg9, dist, 0.1f, 0.4f);
                     ok = 0;
@@ -255,8 +171,8 @@ int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db,
             }
             if (ok == 1) {
                 if (r2 == 1) {
-                    vecScale(&ofs, &res->col.n, 0.01f);
-                    vecAdd(&s, &res->col.pos, &ofs);
+                    vu0_scale3(&ofs, &res->col.n, 0.01f);
+                    vu0_add3(&s, &res->col.pos, &ofs);
                 } else {
                     s.q = res->col.pos.q;
                 }
@@ -289,9 +205,9 @@ static int func_000D4DA0(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float r)
         r = r2;
     }
     r2 = r * r;
-    if (r2 <= distSq(c, a)) {
+    if (r2 <= vu0_distSq(c, a)) {
         out->q = a->q;
-    } else if (distSq(c, b) <= r2) {
+    } else if (vu0_distSq(c, b) <= r2) {
         out->q = b->q;
         hit = 1;
     } else {
@@ -312,7 +228,7 @@ static int func_000D4DA0(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float r)
             t = ans[1];
         }
         if (func_000D6040(t) == 1) {
-            lerpXYZ(out, a, b, t);
+            vu0_lerp3(out, a, b, t);
             hit = 1;
         } else {
             out->q = a->q;
@@ -400,10 +316,10 @@ int is_hit_cam_opt_leave_collision_attribute(Vector out, Vector from, Vector to,
     Vector result[5];
     Vector start, end, delta;
     int hit;
-    subtract3(delta, to, from);
-    scale3(delta, delta, 0.5f / length3(delta));
-    subtract3(start, from, delta);
-    vecAdd(end, to, delta);
+    vu0_sub3(delta, to, from);
+    vu0_scale3(delta, delta, 0.5f / vu0_length3(delta));
+    vu0_sub3(start, from, delta);
+    vu0_add3(end, to, delta);
     hit = ClipCollisionDirectCallBack(result, start, end,
         get_player_collision_group_cameraman(camera), (int (*)())func_000D5C88, 0, 0,
         CollisionPlaneJudgeCallbackCameraLeave, 0);
@@ -531,21 +447,8 @@ int get_camera_position_float_by_hit_collision(s128 *out, s128 *to, s128 *from, 
     group = get_camera_move_collision_group(player);
     fl[0] = f0;
     fl[1] = f1;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(to), "r"(from), "r"(seg) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(seg) : "$2", "memory");
+    vu0_sub3(seg, to, from);
+    len = vu0_length3b(seg);
     r = 0.01f / len;
     __asm__ __volatile__("mfc1 $2, %1\n"
                          "lqc2 vf5, 0x0(%0)\n"
@@ -554,11 +457,7 @@ int get_camera_position_float_by_hit_collision(s128 *out, s128 *to, s128 *from, 
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(seg), "f"(r) : "$2", "memory");
     p = pt;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(from), "r"(seg), "r"(p) : "memory");
+    vu0_add3(p, from, seg);
     d = &data;
     ConstructorCollisionObjectJudgeCallbackData(d);
     if (except != 0)
@@ -628,30 +527,12 @@ static int func_000D5CF0(char *obj, char *w, float *base, int a3, int t0, float 
     else
         off = f13;
     CAM_add_plane_offset_in_position(pos, (float *)(obj + 0x10), (float *)(obj + 0x20), -off * 1.001f);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(pos), "r"(base), "r"(d) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len2) : "r"(d) : "$2");
+    vu0_sub3(d, pos, base);
+    len2 = vu0_lengthSq3(d);
     if (dist * dist < len2) {
-        float s = dist / sqrtf_(len2);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "qmtc2.ni %1, vf6\n"
-                             "vmulx.xyz vf5, vf5, vf6x\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(d), "r"(s) : "memory");
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             : : "r"(base), "r"(d), "r"(pos) : "memory");
+        float s = dist / vu0_sqrt(len2);
+        vu0_mulBy3(d, s);
+        vu0_add3(pos, base, d);
     }
     {
                 CAM_get_warp_position((float *)(obj + 0x10), (float *)(obj + 0x10), pos, base, a3, t0, f13, f14, CAM_get_target_riding_obj(w + 0x23C), w + 0x1814, 1);
@@ -677,12 +558,12 @@ static int func_000D5E80(int *hit, float *out, char *plane, float *start, float 
         *hit = 1;
         ret = 1;
     } else {
-        vecScale(d.f, n.f, 10000.0f);
-        vecAdd(d.f, end, d.f);
+        vu0_scale3(d.f, n.f, 10000.0f);
+        vu0_add3(d.f, end, d.f);
         r = GetCrossPositionPlaneLine(cross.f, n.f, end, d.f);
         if (r == 1) {
-            vecSub(d.f, cross.f, end);
-            vecAdd(far.f, cross.f, d.f);
+            vu0_sub3(d.f, cross.f, end);
+            vu0_add3(far.f, cross.f, d.f);
             ret = GetCrossPositionPlaneLine(out, n.f, start, far.f) == r;
         }
     }
