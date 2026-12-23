@@ -41,5 +41,11 @@ int isysInitSubThreadObj(unsigned char *o, int func, int arg, int size);
 unsigned char *isysCreateSubThreadS(int stack, void *heap, int size);
 void isysSleepSubThreadM(int arg0);
 void isysJumpSubThread(void *fn, int arg);
+void InitSubThread(void);
+void isysInitSubThreadExecEnv(unsigned char *o, int stack);
+int isysGetSubThreadWorkSize(int size);
+float isysGetSubThreadStackUse(unsigned char *o);
+int isysGetSubThreadStackSize(unsigned char *o);
+void isysDumpSubThreadPC(void);
 
 #endif /* KERNEL_ISYSSUBTHREAD_H */

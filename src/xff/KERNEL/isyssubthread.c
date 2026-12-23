@@ -14,8 +14,54 @@ extern int iosMallocAlign(int, int, int);
 extern void iosFree(int);
 extern int isysSearchModuleFuncNameByAddr(char *, char *, int);
 extern int isysAddGroupWithLinkParam(void *, void *, int, int);
+extern void isysInitGroup(void *);
 extern unsigned char *_isysCreateObj(void *heap, int type, int a, int size, void *del, int b);
 extern void isysSleepSubThread();
+
+void InitSubThread(void)
+{
+    isysInitGroup(subThreadGroup);
+}
+
+static inline Env6 *subThreadEnv(unsigned char *o)
+{
+    Env6 *e;
+
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env6 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    return e;
+}
+
+void isysInitSubThreadExecEnv(unsigned char *o, int stack)
+{
+    Env6 *e = subThreadEnv(o);
+
+    e->sp = stack;
+    e->base = stack;
+    e->end = e->start + e->size;
+}
 
 /* The quadword stores go through a union so the Original's reload of e->end happens,
    with each value widened through a u64 first; sp is pinned to $a2 because sched1
@@ -762,4 +808,63 @@ void isysJumpSubThread(void *fn, int arg) {
                          "j isysWakeupSubThread+0x3CC\n"
                          "nop\n"
                          ".set reorder\n");
+}
+
+int isysGetSubThreadWorkSize(int size)
+{
+    return size + 0x33;
+}
+
+/* Bytes of the stack that still hold the fill value. */
+static inline int countUnusedStack(Env6 *e)
+{
+    int i;
+
+    for (i = 0; i < e->size; i++) {
+        if (((unsigned char *)e->start)[i] != 0xFE)
+            return i;
+    }
+    return e->size;
+}
+
+float isysGetSubThreadStackUse(unsigned char *o)
+{
+    Env6 *e;
+    int i;
+
+    switch (o[8]) {
+    case 6:
+    case 9:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 22:
+    case 29:
+    case 33:
+        e = (Env6 *)(o + 0x20);
+        break;
+    case 7:
+    case 8:
+    case 10:
+    case 15 ... 21:
+    case 23 ... 28:
+    case 30 ... 32:
+        e = 0;
+        break;
+    default:
+        e = 0;
+        break;
+    }
+    i = countUnusedStack(e);
+    return 1.0f - (float)i / (float)e->size;
+}
+
+int isysGetSubThreadStackSize(unsigned char *o)
+{
+    return subThreadEnv(o)->size;
+}
+
+void isysDumpSubThreadPC(void)
+{
 }

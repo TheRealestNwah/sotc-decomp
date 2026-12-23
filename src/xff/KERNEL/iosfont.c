@@ -247,3 +247,20 @@ int iosGetFontIDWithJIS(int arg0) { return font_id(arg0); }
 int iosGetFontIDWithSJIS(int code) { return font_id(sjis_to_jis(code)); }
 
 int iosGetFontIDWithEUC(int code) { return font_id(sjis_to_jis(func_0001C238(code))); }
+
+int iosEntryLocaleFontNoLoad(int id, FontData *font)
+{
+    B_000C27B8[0] = *font;
+    *(int *)(B_000C27B8[0].d + 8) = id;
+    return id;
+}
+
+void iosGetFontInfo(FontData *info, int no)
+{
+    *info = B_000C27B8[no];
+}
+
+int iosGet2ByteCharCode(unsigned char *s)
+{
+    return (s[1] << 8) | s[0];
+}

@@ -17,5 +17,8 @@ char *iosGetFontDataWithEUC(FontData *out, int code, int font);
 int iosGetFontIDWithJIS(int arg0);
 int iosGetFontIDWithSJIS(int code);
 int iosGetFontIDWithEUC(int code);
+int iosEntryLocaleFontNoLoad(int id, FontData *font);
+void iosGetFontInfo(FontData *info, int no);
+int iosGet2ByteCharCode(unsigned char *s);
 
 #endif /* KERNEL_IOSFONT_H */
