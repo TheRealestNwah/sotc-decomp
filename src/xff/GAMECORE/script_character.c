@@ -1,3 +1,4 @@
+#include "control_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -524,25 +525,28 @@ float SCRGetYZAngle(float *v)
     return iosGetATan2fExact(v[1], v[2]);
 }
 
+/* The control input of a character. A pointer to it held in a variable compiles differently. */
+#define CONTROL(chr) ((CharaControl *)((ObjCharacter *)(chr))->control)
+
 void SCRCharaTurn(void *o, float t)
 {
-    float v = *(float *)((char *)GetCharacterClass(o) + 0x7E8) * 0.9f;
+    float v = CONTROL(GetCharacterClass(o))->prev.x * 0.9f;
     t = t * 0.1f;
-    *(float *)((char *)GetCharacterClass(o) + 0x7E8) = v + t;
+    CONTROL(GetCharacterClass(o))->prev.x = v + t;
 }
 
 void SCRCharaTurnDirectInput(void *actor, float fparg0)
 {
-    (*(float *)((char *)(GetCharacterClass(actor)) + 0x7E8)) = fparg0;
+    CONTROL(GetCharacterClass(actor))->prev.x = fparg0;
 }
 
 void SCRPlayableCharaTurnDirectInput(void *actor, float fparg0)
 {
-    void *temp_v0;
+    void *character;
 
-    temp_v0 = GetCharacterClass(actor);
-    (*(float *)((char *)(temp_v0) + 0x768)) = fparg0;
-    (*(long *)((char *)(temp_v0) + 0x7D8)) = (long) ((*(long *)((char *)(temp_v0) + 0x7D8)) | 0x40000);
+    character = GetCharacterClass(actor);
+    CONTROL(character)->now.x = fparg0;
+    CONTROL(character)->now.flags = CONTROL(character)->now.flags | 0x40000;
 }
 
 void SCRCharaAccel(void *actor, int control, float delta)
@@ -550,28 +554,28 @@ void SCRCharaAccel(void *actor, int control, float delta)
     void *character;
 
     character = GetCharacterClass(actor);
-    if (*(int *)((char *)character + 0x818) != 0) {
-        *(float *)((char *)character + 0x81C) += delta;
-        if (*(int *)((char *)character + 0x814) != 0) {
-            *(int *)((char *)character + 0x814) = 0;
+    if (CONTROL(character)->prev.on38 != 0) {
+        CONTROL(character)->prev.hold3C += delta;
+        if (CONTROL(character)->prev.trigger34 != 0) {
+            CONTROL(character)->prev.trigger34 = 0;
         }
     } else {
-        *(volatile int *)((char *)character + 0x814) = 1;
-        *(volatile float *)((char *)character + 0x81C) = 0.0f;
-        *(volatile int *)((char *)character + 0x818) = 1;
+        *(volatile int *)&CONTROL(character)->prev.trigger34 = 1;
+        *(volatile float *)&CONTROL(character)->prev.hold3C = 0.0f;
+        *(volatile int *)&CONTROL(character)->prev.on38 = 1;
     }
-    *(int *)((char *)character + 0x7EC) = control;
+    CONTROL(character)->prev.mode = control;
     if ((float)control == 0.0f) {
-        *(float *)((char *)character + 0x7E4) = -1.0f;
+        CONTROL(character)->prev.y = -1.0f;
     }
 }
 
 void SCRCharaDead(void *actor)
 {
-    void *temp_v0;
+    void *character;
 
-    temp_v0 = GetCharacterClass(actor);
-    (*(long *)((char *)(temp_v0) + 0x858)) = (long) ((*(long *)((char *)(temp_v0) + 0x858)) | 0x200);
+    character = GetCharacterClass(actor);
+    CONTROL(character)->prev.flags = CONTROL(character)->prev.flags | 0x200;
 }
 
 void SCRCharaStand(void *actor)
@@ -579,11 +583,11 @@ void SCRCharaStand(void *actor)
     char *cls;
 
     cls = GetCharacterClass(actor);
-    *(int *)(cls + 0x7E4) = 0;
-    *(int *)(cls + 0x7EC) = 0;
-    *(int *)(cls + 0x81C) = 0;
-    *(int *)(cls + 0x818) = 0;
-    *(int *)(cls + 0x814) = 0;
+    *(int *)&CONTROL(cls)->prev.y = 0;
+    CONTROL(cls)->prev.mode = 0;
+    *(int *)&CONTROL(cls)->prev.hold3C = 0;
+    CONTROL(cls)->prev.on38 = 0;
+    CONTROL(cls)->prev.trigger34 = 0;
 }
 
 void SCRGetCharNodePos(void *c, void *pos, int *node)
@@ -599,7 +603,7 @@ void SCRGetRoot(s128 *out, unsigned char *object)
 
 void SCRGetDir(float *out, void *o)
 {
-    char *q = (char *)GetCharacterClass(o) + 0x470;
+    char *q = (char *)((ObjCharacter *)GetCharacterClass(o))->motionQuat;
     vu0_axisZ(out, q);
 }
 
@@ -912,7 +916,7 @@ int _SCRGetCollisionTwoBoneRay3D(void *out, int nodeB, int nodeA, void *cb, int 
         if (ray3D(out, &L.u.R, &L.curB, &L.curA, cb, f1, f2))
             chr = 1;
     } else {
-        void *k = cc + 0xE20;
+        void *k = ((ObjCharacter *)cc)->finder;
 
         if (f1) {
             if (ClipCollisionFinderCallBack(L.u.res, &L.curB, &L.curA, k, f1, f2))
@@ -942,7 +946,7 @@ static inline int charaCollision(int a, int ch, float *p0, float *p1)
 
 static inline void charaMatrix(float *m, char *c)
 {
-    quatPosToMatrix(m, *(float **)(c + 0x13C), *(float **)(c + 0x134));
+    quatPosToMatrix(m, ((ObjLayout *)c)->worldQuat, ((ObjLayout *)c)->worldPos);
 }
 
 int _SCRGetCharaCollision(int a, int ch, float *p0, float *p1)
@@ -1241,14 +1245,14 @@ void nico_weaponUpdateGeometry(char *c)
     UpdateLayoutClassPastSimpleGeometry(c);
     UpdateLayoutClassParentGeometry(c, 0, 0);
     {
-        register float *rq __asm__("$3") = *(float **)(c + 0x13C);
+        register float *rq __asm__("$3") = ((ObjLayout *)c)->worldQuat;
         VU_QUAT_NORMALIZE(rq);
     }
-    if (*(int *)(c + 0x124) != 0) {
-        GetGeometryPointerScale(c + 0x90, c + 0xC0);
+    if (((ObjLayout *)c)->hasParent != 0) {
+        GetGeometryPointerScale(((ObjLayout *)c)->scale, ((ObjLayout *)c)->parentPoint);
     } else {
         one = &All1Vector;
-        *(s128 *)(c + 0x90) = *one;
+        *(s128 *)((ObjLayout *)c)->scale = *one;
     }
     UpdateLayoutClassSimpleGeometry(c, gcGlobalVar.gameRate);
 }
@@ -1275,8 +1279,8 @@ void SCRSetScriptKeyToWallObject(void *a, unsigned int *h)
 {
     char *cls = GetCharacterClass(a);
 
-    if (*(int *)(cls + 0xF3C) != 0) {
-        void *o = GetGeometryPointerObject(cls + 0xEF0);
+    if (((ClimbInfo *)((ObjCharacter *)cls)->edgeInfo)->wall != 0) {
+        void *o = GetGeometryPointerObject(((ClimbInfo *)((ObjCharacter *)cls)->edgeInfo)->wallPoint);
 
         if (o != 0) {
             unsigned int v = *h;
