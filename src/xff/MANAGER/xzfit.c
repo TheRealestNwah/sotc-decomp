@@ -66,6 +66,7 @@ extern void charrootdyn_getOffsetGlobalPos(void *, char *, float, float);
 extern int charrootdyn_checkIYplane4D(void *, char *, float, float);
 extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *, float, float, void *);
 extern void charrootdyn_getUpperEdgeEffectiveHeight(void *, char *, void *, float, float);
+extern int ClipCollisionFinderWithKeep(void *, void *, void *, void *, float);
 extern int charrootdyn_getLandingSurface(void *, void *, void *, void *, float);
 extern void charrootdyn_setHColFindStatus(char *, void *, float);
 extern void charrootdyn_getNipPlaneStatus(void *, char *, void *);
@@ -1179,6 +1180,244 @@ static inline void pickLimitMode(void *mode, char *c, unsigned int *opt, void *g
             charrootdyn_getForceNoLimitMode(mode, c);
         }
     }
+}
+
+/* Scratch vectors of the parented root update's steps. */
+typedef union {
+    Hit probe;
+    struct {
+        VecF from;
+        VecF to;
+        VecF v;
+        VecF foot;
+        VecF at;
+        Hit hit;
+        VecF gp;
+    } step;
+    struct {
+        Hit hit;
+        VecF p;
+        VecF at;
+        VecF o;
+    } wall;
+    struct {
+        VecF pad[5];
+        VecF v;
+        VecF to;
+        VecF clip;
+    } land;
+} ParentedWork;
+
+/* Root update of a character that follows its parent surface: fits it to the surface, applies the
+ * motion and the slide, checks walls and ledges and parents it to the surface under its feet. */
+static void func_0006E7C0(void *obj, float *move, float rate, float *vel, float dt, float dt2,
+                          int collide, float unused, int wind)
+{
+    char *c = GetCharacterClass(obj);
+    char *def = *(char **)(c + 0x1C0);
+    VecF *pos = *(VecF **)(c + 0x134);
+    float *off = (float *)(c + 0x6D0);
+    void *q = *(void **)(c + 0x13C);
+    void *finder = c + 0xE20;
+    char *gp = c + 0xC0;
+    void *prev = *(void **)(c + 0x138);
+    void *col = c + 0x4C0;
+    float radius = *(float *)(c + 0xE34);
+    void *edge = *(void **)(c + 0xE40);
+    float limit = *(float *)(c + 0x40C);
+    unsigned int *opt = dldElem((unsigned int *)(def + 0xC));
+    F4 start;
+    F4 rel;
+    Vector mode;
+    Vector plane;
+    VecF newpos;
+    Matrix m;
+    VecF oldpos;
+    SlideResult r;
+    ParentedWork u;
+
+    if (*(int *)(c + 0x124) != 0) {
+        int windy = 0;
+        int hit;
+        int slide;
+        float low = *(float *)(c + 0x3E4) + 0.01f;
+
+        memset(&rel, 0, sizeof(rel));
+        rel.y = low < off[1] ? off[1] : low;
+        start = rel;
+        charrootdyn_updateCharacterClassParentGeometry(c, &ZeroPoint, &start);
+        quatNormalize(q, q);
+        pickLimitMode(&mode, c, opt, gp);
+        charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(&plane, &rel, gp, finder, limit,
+                                                                    limit, c + 0x470, &mode);
+        {
+            newpos.q = *(s128 *)q;
+            charrootdyn_getCompleteFittingYQFromYDir(q, &plane, q);
+            quatConjugate(&newpos, &newpos);
+            quatMul(&newpos, &newpos, q);
+            quatConjugate(&newpos, &newpos);
+            rotatePointFree(off, off, &newpos);
+        }
+        charrootdyn_getGPRelativePositionWithQ(pos, gp, q, &start);
+        addXYZ(pos, pos, &rel);
+        if (wind != 0) {
+            windy = charrootdyn_addWindDynamicsToRoot(c, *(float *)(c + 0x3EC), dt);
+        }
+        hit = 0;
+        slide = 0;
+        {
+            quatToRows(&m, q);
+            clearVec(&m.row[3]);
+            newpos.q = pos->q;
+            oldpos.q = pos->q;
+            if (*(signed char *)(c + 0xC96) != 2) {
+                u.step.to.f[0] = vel[0] * dt;
+                u.step.to.f[1] = 0.0f;
+                u.step.to.f[2] = vel[2] * dt;
+                u.step.to.f[3] = 0.0f;
+                *(F4 *)&u.step.from = *(F4 *)&u.step.to;
+                matApply(&u.step.to, &m, &u.step.from);
+                addXYZ(&newpos, &newpos, &u.step.to);
+            }
+            if ((*(unsigned int *)(def + 0x68) >> 21) & 1) {
+                slide = charrootdyn_addSlideElement(c + 0xAB0, &newpos, c + 0xAB0, &newpos, c,
+                                                    *(float *)(def + 0x84), *(float *)(def + 0x88),
+                                                    0.7f, dt);
+            }
+            charrootdyn_getRegularColFinderPosition(col, c, q, &newpos);
+            charrootdyn_getCollisionDB(finder, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4,
+                                       obj, col, c + 0x4D0, radius, def);
+            if (collide != 0) {
+                int grab = 0;
+
+                rotatePointFree(&u.step.v, c + 0xE00, q);
+                addXYZ(&u.step.from, prev, &u.step.v);
+                addXYZ(&u.step.to, &newpos, &u.step.v);
+                if (edge != 0) {
+                    if (*(signed char *)(c + 0xB10) != 0 && (opt == 0 || !((*opt >> 3) & 1))) {
+                        if (*(signed char *)(c + 0xB11) != 0) {
+                            quatAxisY(&u.step.foot, q);
+                            SetCollisionEdgeLinkDBFinderVWallDirectionStatus(edge, &u.step.foot);
+                            grab = 0;
+                            if (opt != 0 && ((opt[5] >> 1) & 1))
+                                grab = 1;
+                        }
+                        GetCollisionEdgeLinkDBVWallFinder(edge, finder);
+                    } else {
+                        FlushCollisionEdgeLinkDBVWallFinder(edge);
+                    }
+                }
+                hit =
+                    charrootdyn_slidecollision(&r, &u.step.from, &u.step.to, &ZeroVector, finder,
+                                               grab ? 0 : edge, def, *(float *)(c + 0xE0C), 0.01f);
+                if (hit != 0) {
+                    charrootdyn_setkeepcolhitstatus(c, &r.q20, &r, &r.q30, &r.q40,
+                                                    *(float *)(c + 0x3E4));
+                    subXYZ(prev, &r.q10, &u.step.v);
+                    subXYZ(&newpos, &r, &u.step.v);
+                    if (*(int *)(*(char **)(GetLayoutClass(*GetGeometryPointerCollisionDB(gp)) +
+                                            0x174) +
+                                 0x20) < r.x80) {
+                        pos->q = newpos.q;
+                        ForceUnparentLayoutObj(obj);
+                        goto unparent;
+                    }
+                }
+                if (grab != 0) {
+                    func_0006E2E8(&newpos, q, &newpos, &oldpos, (VecF *)(c + 0xB40),
+                                  (float *)(c + 0xB50), opt, c + 0xAC0, *(float *)(c + 0x6D4), dt,
+                                  edge, finder, *(void **)(c + 0xC30));
+                }
+            }
+            charrootdyn_restoreposition(&newpos, obj, q, &newpos, c + 0x700,
+                                        *(int *)(c + 0x124) != 0 && hit == 0 && slide == 0 &&
+                                            windy == 0);
+            memset(&u.step.foot, 0, 0x10);
+            u.step.foot.f[1] = -(*(float *)(c + 0x3D8) + start.y);
+            u.step.from.q = newpos.q;
+            *(F4 *)&u.step.v = *(F4 *)&u.step.foot;
+            matApply(&u.step.foot, &m, &u.step.v);
+            addXYZ(&u.step.to, &u.step.from, &u.step.foot);
+            GetGeometryPointerPosition(&u.step.gp, gp);
+            if (charrootdyn_clipNoStopCollisionFinder(&u.step.hit, &u.step.from, &u.step.to,
+                                                      finder) != 0 &&
+                charrootdyn_checkSlopeLimit(&u.step.hit, q, &u.step.gp, &mode) != 0) {
+                GetGeometryPointerPosition(&u.step.at, &u.step.hit);
+                ParentLayoutObj(obj, &u.step.hit);
+            } else {
+                u.step.at.q = u.step.gp.q;
+                if (*(int *)mode != 0) {
+                    *(char *)(c + 0x35C) = 1;
+                }
+            }
+            charrootdyn_getGPPlaneInfo(c, gp);
+            matApply(&u.land.v, &m, off);
+            addXYZ(&u.land.to, &u.step.at, &u.land.v);
+            if (ClipCollisionFinderWithKeep(&u.land.clip, pos, &u.land.to, finder,
+                                            *(float *)(c + 0xE0C) <= off[1] ? *(float *)(c + 0xE0C)
+                                                                            : off[1]) != 0) {
+                pos->q = u.land.clip.q;
+                charrootdyn_getLocalOffsetFromParentGP(off, *(void **)(c + 0x13C),
+                                                       *(void **)(c + 0x134), gp);
+            } else {
+                pos->q = u.land.to.q;
+            }
+            if ((*(unsigned int *)(def + 0x68) >> 22) & 1) {
+                charrootdyn_setVColFindFlag(c, gp, off[1]);
+            }
+            if ((*(unsigned int *)(def + 0x68) >> 23) & 1) {
+                int found = 0;
+
+                charrootdyn_getOffsetGlobalPos(&u.wall.o, c, 0.3f, 0.0f);
+                addXYZ(&u.wall.p, pos, &u.wall.o);
+                if (charrootdyn_checkIYplane4D(&u.wall.hit, c, 0.3f, 0.0f) != 0) {
+                    u.wall.at.q = u.wall.hit.pos.q;
+                    found = charrootdyn_detectCharClimbableWall(c + 0xE50, 100.0f, radius,
+                                                                &u.wall.hit, 2, &u.wall.p, pos,
+                                                                0.5f, 0.0f, finder) != 0;
+                }
+                if (found) {
+                    if (0.1f < *(float *)(c + 0xE88)) {
+                        charrootdyn_getUpperEdgeEffectiveHeight(
+                            c + 0xE50, c, c + 0xE60, *(float *)(c + 0x3E4), radius + radius);
+                    } else {
+                        *(float *)(c + 0xEE8) = 0.0f;
+                    }
+                    *(float *)(c + 0xE88) += 0.3f;
+                    charrootdyn_setVColFindFlag(c, c + 0xE90, *(float *)(c + 0xE8C));
+                }
+            }
+            if (((*(unsigned int *)(def + 0x68) >> 22) & 1) && collide != 0) {
+                if (charrootdyn_getLandingSurface(&u.probe, finder, &r, &r,
+                                                  -*(float *)(c + 0x394) - *(float *)(c + 0x3D8)) ==
+                    0) {
+                    *(char *)(c + 0x35C) = 1;
+                }
+            }
+        }
+    } else {
+    unparent:
+        *(char *)(c + 0x531) = 1;
+    }
+    {
+        memset(&m, 0, 0x10);
+        m.row[0].f[1] = move[1];
+        *(F4 *)&newpos = *(F4 *)&m;
+        charrootdyn_getInterpVector(off, &newpos, off, rate);
+        charrootdyn_getInterpVector(c + 0x6E0, &ZeroVector, c + 0x6E0, rate);
+        if ((*(unsigned int *)(def + 0x68) >> 22) & 1) {
+            if (charrootdyn_getLandingSurface(&m, finder, pos, pos,
+                                              -move[1] - *(float *)(c + 0x3E4)) != 0) {
+                charrootdyn_setHColFindStatus(c, &m, 0.0f);
+                charrootdyn_getNipPlaneStatus(c + 0xFD0, c, &m);
+            }
+        }
+        if ((*(unsigned int *)(def + 0x68) >> 24) & 1) {
+            charrootdyn_getWaterStatus(c, &m, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4,
+                                       finder, pos, -*(float *)(c + 0x3DC));
+        }
+    }
+    charrootdyn_getvelocity(c + 0x30, pos, prev, dt2);
 }
 
 /* Root update of a character standing or walking on a surface. */
