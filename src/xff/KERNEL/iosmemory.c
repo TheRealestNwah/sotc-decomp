@@ -23,7 +23,7 @@ extern int iosCreateSema(int, int, int);
 extern void LoaderSysPrintf(const char *, ...);
 extern void LoaderSysFWrite(int, const char *, int);
 extern void iosJumpRecoverPoint(void *, ...);
-extern void func_00003D68(void);
+static void func_00003D68(void);
 extern void *memset(void *, int, unsigned int);
 extern void *memcpy(void *, const void *, unsigned int);
 extern void *memmove(void *, const void *, unsigned int);
@@ -1118,3 +1118,19 @@ static void func_00003D28(void *partition, int flags) { func_00003028(partition,
 void addMemoryDebugCallback(int arg0) { D_00040648 = arg0; }
 
 void *getMemorySafetyLockFlag(void) { return D_0004064C; }
+
+/* Sync, then wait on the coprocessor-0 condition with the original pipeline spacing. */
+static void func_00003D68(void) {
+    __asm__ __volatile__(".set noreorder\n"
+                         "sync\n"
+                         "1:\n"
+                         "nop\n"
+                         "nop\n"
+                         "nop\n"
+                         "nop\n"
+                         "nop\n"
+                         "bc0f 1b\n"
+                         "nop\n"
+                         "nop\n"
+                         ".set reorder\n");
+}

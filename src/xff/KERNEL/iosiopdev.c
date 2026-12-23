@@ -21,9 +21,9 @@ extern int iSignalSema();
 extern int sceSifCallRpc(void *, int, int, void *, int, void *, int, void *, void *);
 extern void sceSifInitRpc(int mode);
 extern void waitVscheduler(void);
-extern void func_0001F338();
 
 static int func_0001EFE8(void);
+static int func_0001F338(void);
 
 void InitIopDev(void) { B_000C3950 = iosCreateSema(1, 1, 0); }
 
@@ -194,3 +194,5 @@ int iosMouseSetCallBackFunc(int f) {
     D_00040FC8 = (void (*)(MouseEvent))f;
     return 1;
 }
+
+static int func_0001F338(void) { return iSignalSema(B_000C4A60); }

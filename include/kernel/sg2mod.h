@@ -64,67 +64,94 @@ typedef struct {
     int len;
 } MidiIn;
 
+/* VAB program chunk and its 16-byte split records. In a split, x0/x1 are the note range
+ * for BGM programs; SE programs use them as key-off group and priority. */
 typedef struct {
-    int owner;
-    int unk4;
-    int unk8;
+    unsigned char count; /* 0xFF: one split per note; bit 7: splits can layer */
+    unsigned char vol;
+    unsigned char x2[2];
+    unsigned char bendRange;
+    unsigned char lfo;
+    unsigned char baseNote;
+} ModProg;
+
+typedef struct {
+    unsigned char x0;
+    unsigned char x1;
+    unsigned char baseNote;
+    signed char fine;
+    unsigned short ssa;
+    unsigned short adsr1;
+    unsigned short adsr2;
+    unsigned char xA;
+    unsigned char vol;
+    unsigned char pan;
+    unsigned char bendRange;
+    unsigned char lfo;
+    unsigned char flags;
+} ModSplit;
+
+/* One MIDI channel of a module player. */
+typedef struct {
+    int owner; /* module index */
+    int x4;
+    int program;
     int pan;
     int mute;
     int vol;
-    char pad18[8];
-    int unk20;
+    int velo;
+    int note;
+    int expr;
     int reverb;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
+    int drum;
+    int tuneOn; /* apply the module's note shift */
+    int dumper;
+    int bend;
+    int porta;
+    float portaTime;
+    int seProg;
     short phase[2];
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    short unk5C;
-    short unk5E;
-    short unk60;
-    short unk62;
-    char unk64;
-    char unk65;
-    char unk66;
-    char unk67;
-    int on;
-    int unk6C;
+    int x48;
+    int lfoPitchSpeed;
+    int lfoPitchDepth;
+    int lfoVolSpeed;
+    int lfoVolDepth;
+    unsigned short ar;
+    unsigned short dr;
+    unsigned short sr;
+    unsigned short rr;
+    signed char nrpn[3];
+    char x67;
+    ModProg *progchunk;
+    ModSplit *splitchunk;
 } ModCh;
 
 typedef struct {
     int vab;
     int slotClass;
-    char info8[4];
-    int infoC;
+    int ssaShift;
+    int ssaBase;
     int active;
-    int type;
-    int x18;
+    int type; /* 1 BGM, 2 SE, 3 ADPCM stream */
+    int searchClass; /* class passed to the slot allocator */
     int tgt0;
     int tgt1;
     int step0;
     int step1;
     int fading;
     int x30;
-    int cur0;
-    int cur1;
-    int x3C;
-    int x40;
-    int x44;
+    int masVolL;
+    int masVolR;
+    int masPan;
+    int noteShift;
+    int masTune;
     char pad48[4];
-    int unk4C;
-    int unk50;
-    int unk54;
-    void *unk58;
-    void *unk5C;
-    int unk60;
+    int velSize;
+    unsigned char *velTbl;
+    int lfoCount;
+    int lfoBase;
+    unsigned short *lfoTbl;
+    int x60;
     MidiIn in;
     ModCh ch[16];
 } Mod;

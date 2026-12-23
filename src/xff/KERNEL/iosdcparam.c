@@ -235,3 +235,7 @@ void iosResetDC(char *dc) {
 void iosInitDC(void) { isysInitGroup(B_00065008); }
 
 void *iosGetDCGroup(void) { return B_00065008; }
+
+static void func_00012AD0(void) {}
+
+static void func_00012AD8(void) {}
