@@ -3,6 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "camera_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -29,7 +30,7 @@ extern void _gameFlagSet(int);
 extern int SCRGetFirstObj(void *);
 extern void *GetScriptAnimationObjChildObjWithName(void *, const char *);
 extern void ChangeCollisionResourceAttribute(void *, int, int, int, int, int, int);
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void glLoadMatrixf(float *);
 extern void glEnable(int);
@@ -533,7 +534,7 @@ static void func_0006BFB0(void *layout)
     ObjLayout *lc;
 
     lc = GetLayoutClass(layout);
-    vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
+    vu0_invert(inv[0], (float *)iosgluGetCameraContext()->view);
     vu0_sub3(dir, inv[3], lc->worldPos);
     vu0_normalize3(dir, dir);
     vu0_sub4(axis, lc->worldPos, lc->lastWorldPos);

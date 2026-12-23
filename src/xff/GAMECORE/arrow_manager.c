@@ -1,6 +1,7 @@
 /* The in-game demo playback thread, the last-battle demo callbacks, and the arrow manager: setup, the thread that
    runs every arrow in flight, water and sticking effects, and the queries other files make about arrows. */
 
+#include "camera_class.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -46,7 +47,7 @@ extern float iosGetRandom(void);
 extern float iosGetACosfExact(float);
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern void modelResetSurface(int);
 extern void glLoadMatrixf(float *);
 extern void glEnable(int);
@@ -217,7 +218,8 @@ void st_activedemo(void **d)
   }
 
   i = 0;
-  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), th, B_00188984, B_00188998);
+  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, GetLayoutClass(th)->worldPos, th,
+                              B_00188984, B_00188998);
   begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
   for (; i < B_00188994; i++)
   {
@@ -233,11 +235,11 @@ void st_activedemo(void **d)
       obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
     GetScriptCharacterClass(obj)->demo = 1;
-    SetCharacterObjDemoMotionMode(obj, &e->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), 0.0f);
+    SetCharacterObjDemoMotionMode(obj, &e->b, GetLayoutClass(th)->worldPos, 0.0f);
     isysAddGroupWithLinkParam(obj, d[0], 0, 0);
   }
 
-  d[1] = _SCRStartLwsDemoOrient(d[0], &B_0018898C->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), th);
+  d[1] = _SCRStartLwsDemoOrient(d[0], &B_0018898C->b, GetLayoutClass(th)->worldPos, th);
   demoManStart(B_00188984, d[0]);
   SetScriptObjDeleteCallBackFunc(th, activeDemoDeleteCallBack, d);
   while (CheckDemoCameraOrientFinished(d[0]) == 0)
@@ -1118,14 +1120,14 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
     modelResetSurface(0x12);
     if (arg->kind != 5) {
         *(s128 *)p0 = *(s128 *)lc->worldPos;
-        *(s128 *)p1 = *(s128 *)((UQ *)((char *)lc + 0x138))->p[0];
+        *(s128 *)p1 = *(s128 *)((UQ *)&lc->lastWorldPos)->p[0];
     } else {
         vu0_axisZ(tmp, lc->worldQuat);
         vu0_scale3(tmp, tmp, -0.65f);
         vu0_add3(p0, lc->worldPos, tmp);
         vu0_add3(p1, lc->lastWorldPos, tmp);
     }
-    vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
+    vu0_invert(inv[0], (float *)iosgluGetCameraContext()->view);
     vu0_sub3(dir, inv[3], p0);
     vu0_normalize3(dir, dir);
     vu0_sub4(axis, p0, p1);
@@ -1220,7 +1222,7 @@ static inline void updateVelocity(char *c)
 {
     UpdateLayoutClassGeometry(c);
     if (gcGlobalVar.gameDelta != 0.0f) {
-        vu0_sub4(c + 0x30, *(float **)(c + 0x134), *(float **)(c + 0x138));
+        vu0_sub4(c + 0x30, ((ObjLayout *)c)->worldPos, ((ObjLayout *)c)->lastWorldPos);
         vu0_scale3(c + 0x30, c + 0x30, gcGlobalVar.gameRate);
     } else
         *(s128 *)(c + 0x30) = ZeroVector.q;
@@ -1246,7 +1248,7 @@ static void arrowStickUpdate(Arrow *o)
                 c_ = GetLayoutClass(o->obj);
                 GetGeometryPointerQuaternion(((ObjLayout *)c_)->worldQuat, o->geom);
                 o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
-                GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
+                GetGeometryPointerPosition(((UQ *)&((ObjLayout *)c_)->worldPos)->p[0], o->geom);
                 vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
                 quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
                 vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);
@@ -1270,7 +1272,7 @@ static void arrowStickUpdate(Arrow *o)
             c_ = GetLayoutClass(o->obj);
             GetGeometryPointerQuaternion(((ObjLayout *)c_)->worldQuat, o->geom);
             o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
-            GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
+            GetGeometryPointerPosition(((UQ *)&((ObjLayout *)c_)->worldPos)->p[0], o->geom);
             vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
             quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
             vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);

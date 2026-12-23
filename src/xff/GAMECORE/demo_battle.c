@@ -1,5 +1,7 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
 
+#include "demo_object.h"
+#include "object_class.h"
 #include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -63,7 +65,7 @@ extern float B_0018AF7C;
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
 extern ScriptLayout *GetScriptLayoutClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern int *_SCRMallocAlign(int, int, int);
 extern void jumphokoraGetDemoInfo(int *, int *);
@@ -164,7 +166,7 @@ void demo_battle(void)
         scrRun();
 
     m[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), B_0018AF68 + 4,
-                                *(int *)(GetLayoutClass(th) + 0x134), th, B_0018AF64, B_0018AF7C);
+                                (int)GetLayoutClass(th)->worldPos, th, B_0018AF64, B_0018AF7C);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     for (i = 0; i < B_0018AF74; i++) {
         ent = B_0018AF70 + i;
@@ -174,11 +176,11 @@ void demo_battle(void)
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         GetScriptCharacterClass(obj)->demo = 1;
-        SetCharacterObjDemoMotionMode(obj, (int)&ent->b, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+        SetCharacterObjDemoMotionMode(obj, (int)&ent->b, (int)GetLayoutClass(th)->worldPos, 0.0f);
         isysAddGroupWithLinkParam(obj, m[0], 0, 0);
     }
 
-    m[1] = _SCRStartLwsDemoOrient(m[0], B_0018AF6C + 4, *(int *)(GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], B_0018AF6C + 4, (int)GetLayoutClass(th)->worldPos, th);
     demoManStart(B_0018AF64, m[0]);
     SetScriptObjDeleteCallBackFunc(th, func_00060F78, m);
     while (!CheckDemoCameraOrientFinished(m[0]) && !(B_0018AF78 = demoscrCheckDemoFinish())) {

@@ -1,5 +1,7 @@
 /* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
 
+#include "demo_object.h"
+#include "object_class.h"
 #include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -47,7 +49,7 @@ extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
 extern ScriptLayout *GetScriptLayoutClass(int);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void SetScriptLayoutObjLetterProcMode(int, int);
 extern int *_SCRMallocAlign(void *, int, int);
 extern void endingflowStartAdpcmSeq(SeqEnt *);
@@ -74,7 +76,7 @@ extern int demoManChkLoadFinish(int);
 extern void demoManSkip(int, int);
 #define SETUP(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
-    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
+    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass(th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 /* The empty asm keeps the GameObject pointer in its own register, as the Original does (lui $v1, lw $v0). */
 #define SETUPG(g, d)            \
@@ -142,7 +144,7 @@ void demo_op2(void)
     ScriptLayout *lc;
     int *m;
     int cam;
-    char *lay;
+    ObjLayout *lay;
     float f;
     int o;
     int r;
@@ -164,7 +166,7 @@ void demo_op2(void)
         f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data) + 0x10);
     else
         f = 1.0f;
-    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
+    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO2_CAMERA + 4, (int)lay->worldPos, th,
                                 GameObject_DEMO_OP2_STARTER->obj, f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     o = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
@@ -185,7 +187,8 @@ void demo_op2(void)
     SETUPG(GameObject_BIRD_B3_DEMO, SDemoStationedMotOriData_OPDEMO2_BIRD_B3);
     SETUPG(GameObject_BIRD_B4_DEMO, SDemoStationedMotOriData_OPDEMO2_BIRD_B4);
     SETUPG(GameObject_BIRD_B5_DEMO, SDemoStationedMotOriData_OPDEMO2_BIRD_B5);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO2_LWS + 4, *(int *)(GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO2_LWS + 4, (int)GetLayoutClass(th)->worldPos,
+                                  th);
     SCRSetDispFlag(StageLayout_HOME_STOP_LWS->disp, 0);
     SCRSetDispFlag(StageLayout_HOME_EFF_LWS->disp, 0);
     demoManStart(GameObject_DEMO_OP2_STARTER->obj, m[0]);
@@ -202,7 +205,7 @@ void demo_op2(void)
             break;
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_OP2_STARTER->obj))
             demoManSkip(GameObject_DEMO_OP2_STARTER->obj, m[0]);
-        endingflowTickAdpcmSeq(*(int *)(m[0] + 0x40));
+        endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         scrRun();
     }
     func_000715A0(th, (Arg *)m);

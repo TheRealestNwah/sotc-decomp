@@ -1,10 +1,12 @@
 #ifndef MANAGER_CAMERA_CONTEXT_H
 #define MANAGER_CAMERA_CONTEXT_H
 
+#include "camera_class.h"
+
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) Vec4;
 typedef float Mtx[4][4];
 typedef int s128 __attribute__((mode(TI)));
-typedef float AMtx[4][4] __attribute__((aligned(16)));
+typedef CameraMatrix AMtx;
 typedef float Vector[4] __attribute__((aligned(16)));
 typedef struct {
     char pad0[0x10];
@@ -23,46 +25,7 @@ typedef struct {
     Mtx mC0;
     Mtx m100;
 } VS;
-typedef struct {
-    int width;
-    int height;
-    float aspect;
-    float dist;
-    char pad10[0x24 - 0x10];
-    float zmin;
-    float zmax;
-    float nearz;
-    float farz;
-    char pad34[0x40 - 0x34];
-    AMtx m40;
-    AMtx m80;
-    AMtx mC0;
-    AMtx m100;
-    s128 pos;
-    s128 dir;
-    s128 up;
-    s128 oldPos;
-    s128 oldDir;
-    s128 oldUp;
-    AMtx view;
-    AMtx clip;
-    AMtx scissor0;
-    AMtx scissor1;
-    AMtx clip128;
-    char pad2E0[0x360 - 0x2E0];
-    AMtx clip256;
-    char pad3A0[0x420 - 0x3A0];
-    AMtx fovignore;
-    AMtx screen;
-    AMtx screenClip;
-    AMtx screenClip128;
-    AMtx screenClip256;
-    AMtx screenFov;
-    AMtx clipView;
-    AMtx scissorView;
-    AMtx m620;
-    AMtx screenClipView;
-} CamCtx;
+typedef CameraContext CamCtx;
 typedef struct {
     char pad0[8];
     float far;

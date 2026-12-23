@@ -1,3 +1,4 @@
+#include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -186,7 +187,7 @@ static inline void stopEffect(WeakPointEffect *e)
 
 #define SETUP(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
-    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass((void *)th) + 0x134), 0.0f); \
+    SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass((void *)th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 
 #define SETUPG(g, d)            \
@@ -590,16 +591,16 @@ static void func_0004DD98(void *arg)
     void *obj = _SCRSetupLWSIgnorePause(ScriptAnimationObjDef_FILM_BURN_TEST, 0, ZeroPoint, IdentityQuaternion, arg);
     float t = 0.0f;
     char *mop = texSearchMopByName(RO_0017D2F0);
-    char *tex = *(char **)(mop + 0x20);
-    char *clut = *(char **)(tex + 0xC);
-    char *p = tex + 0x20;
+    FilmTex *tex = *(FilmTex **)(mop + 0x20);
+    FilmTexWork *work = tex->work;
+    FilmTexParam *p = &tex->param;
 
-    *(int *)(p + 0x44) = 0xFF;
-    *(int *)(p + 0x48) = 1;
-    *(int *)(p + 0x50) = 1;
-    *(int *)(p + 0x40) = 0;
-    *(short *)(clut + 8) = 0;
-    *(short *)(clut + 0xA) = 0;
+    p->end = 0xFF;
+    p->period = 1;
+    p->interpolate = 1;
+    p->start = 0;
+    work->clutScroll = 0;
+    work->clutTimer = 0;
     texClutReset(mop);
     PauseGame(1);
     sePlaySystemSound(SeList_film_burn);
@@ -609,15 +610,15 @@ static void func_0004DD98(void *arg)
         fsEffectSetParam(FsEffect_FILM_BURN);
         a = (int)(t * 30.0f);
         speed = gcGlobalVar.realDelta;
-        *(int *)(p + 0x4C) = 0x10;
+        p->step = 0x10;
         t += speed;
         b = (int)(t * 30.0f);
-        if (texClutScrollOne(mop, tex, p, clut, (int)(b - a), 1)) {
-            *(int *)(p + 0x4C) = 0;
+        if (texClutScrollOne(mop, tex, p, work, (int)(b - a), 1)) {
+            p->step = 0;
             fadeOut(0, 0, 1.0f);
             break;
         }
-        *(int *)(p + 0x4C) = 0;
+        p->step = 0;
         scrRun();
     }
     while (fadeCheck()) {
@@ -864,7 +865,7 @@ void effectClearDamageWork(void)
 int effectGetDamageWork(void **out)
 {
     *out = &B_0018A6C0;
-    return *(int *)((char *)&B_0018A6C0 + 0x2A8);
+    return B_0018A6C0.count;
 }
 
 /* Addresses of the blood and glow parameters. */
@@ -921,9 +922,9 @@ void *getTrigGlowTime(void)
 /* Game light callback: scales the light by the effect's level. */
 static void func_0004E888(char *p)
 {
-    char *q = *(char **)(p + 0x50);
-    *(float *)(p + 0x28) *= *(float *)(q + 0x70);
-    *(float *)(p + 0x24) *= *(float *)(q + 0x74) * *(float *)(q + 0x14);
+    WeakPointEffect *e = *(WeakPointEffect **)(p + 0x50);
+    *(float *)(p + 0x28) *= e->b;
+    *(float *)(p + 0x24) *= e->c * e->level;
 }
 
 /* Emitter end callback: frees the slot and, once all four are free, the light and the effect. */
@@ -1116,8 +1117,8 @@ void demo_end(void)
     SGG(HORSE_E, HORSE_E);
     SGG(HORSE_F, HORSE_F);
     SGG(HORSE_G, HORSE_G);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO_LWS + 4, *(int *)(GetLayoutClass((void *)th)
-        + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO_LWS + 4,
+                                  (int)GetLayoutClass((void *)th)->worldPos, th);
     demoManStart(GameObject_DEMO_END_STARTER[2], m[0]);
     SetScriptObjDeleteCallBackFunc(th, func_0004EB18, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
@@ -1126,7 +1127,7 @@ void demo_end(void)
             break;
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_END_STARTER[2]))
             demoManSkip(GameObject_DEMO_END_STARTER[2], m[0]);
-        endingflowTickAdpcmSeq(*(int *)(m[0] + 0x40));
+        endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         scrRun();
     }
     func_0004EB18(th, m);

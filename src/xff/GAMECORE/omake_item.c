@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -134,7 +135,7 @@ void demo_op1(void)
     ScriptLayout *lc;
     void **m;
     void *cam;
-    char *lay;
+    ObjLayout *lay;
     float f;
     char *g;
     void *o;
@@ -159,29 +160,36 @@ void demo_op1(void)
     else
         f = 1.0f;
     g = &gcGlobalVar.objGroups[OBJ_PLAYER];
-    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO1_CAMERA + 4, *(int *)(lay + 0x134), th, *(void **)(GameObject_DEMO_OP1_STARTER + 8), f);
+    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO1_CAMERA + 4, (int)lay->worldPos, th,
+                                *(void **)(GameObject_DEMO_OP1_STARTER + 8), f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     { void *t = SCRGetFirstObj(g); o = t; }
     GetScriptCharacterClass(o)->demo = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_PLAYER + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_PLAYER + 4, (int)GetLayoutClass(th)->worldPos,
+                                  0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     o = SCRGetFirstObj(g + 4);
     GetScriptCharacterClass(o)->demo = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, (int)GetLayoutClass(th)->worldPos,
+                                  0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     GetScriptCharacterClass(o)->demo = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, (int)GetLayoutClass(th)->worldPos,
+                                  0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     GetScriptCharacterClass(o)->demo = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, (int)GetLayoutClass(th)->worldPos,
+                                  0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     GetScriptCharacterClass(o)->demo = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, (int)GetLayoutClass(th)->worldPos,
+                                  0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, (int)GetLayoutClass(th)->worldPos,
+                                  th);
     demoManStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8), m[0]);
     while (demoManChkStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) != 0)
         scrRun();
@@ -189,7 +197,7 @@ void demo_op1(void)
     { register float one __asm__("$f12"); one = 1.0f; fadeIn(0, 0, one); }
     SetScriptObjDeleteCallBackFunc(th, 0, m);
     while (!CheckDemoCameraOrientFinished(m[0]) && !(D_0017AD48 = demoscrCheckDemoFinish())) {
-        opflowSetDemoFrame(*(float *)((char *)m[0] + 0x3C));
+        opflowSetDemoFrame(((DemoCamObj *)m[0])->time);
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(*(void **)(GameObject_DEMO_OP1_STARTER + 8)))
             demoManSkip(*(void **)(GameObject_DEMO_OP1_STARTER + 8), m[0]);
         scrRun();

@@ -1,5 +1,6 @@
 /* Keep the caption functions in their own translation unit. The camera code
  * calls DisplayCaptionTableChild by name and uses -fno-strict-aliasing. */
+#include "camera_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_camera.h"
 
@@ -7,7 +8,7 @@ extern s128 ZeroPoint;
 extern CamFinBase D_00179FB0;
 extern int D_00179FA0;
 extern int D_00179FE0;
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern char InitialGeometryPointer[];
 extern int GetMotionResourceFrames(void *);
 extern int end_camera_lws_animation(int);
@@ -87,7 +88,7 @@ void st_camfinalizer(void)
             *(s128 *)gcGlobalVar.cameraPos = *(s128 *)(a + 0x140);
             *(s128 *)gcGlobalVar.cameraDir = *(s128 *)(b + 0x150);
         }
-        *(s128 *)gcGlobalVar.viewPos = *(s128 *)(iosgluGetCameraContext() + 0x140);
+        *(s128 *)gcGlobalVar.viewPos = iosgluGetCameraContext()->pos;
         scrRun();
     }
 }

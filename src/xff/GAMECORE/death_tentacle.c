@@ -1,5 +1,6 @@
 /* GAMECORE Source group is_LwsOrientObj .. AI_GetBaseWorkSize (no Original file name known): the path-following
  * AI, its ribbon trails and the death tentacle. Built with -fno-strict-aliasing. */
+#include "camera_class.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "common.h"
@@ -38,7 +39,7 @@ extern void AI_GetPosition3XYZ(void *, void *, void *, void *, void *, void *, f
 extern void AI_GetVelocity3XYZ(void *, void *, void *, void *, void *, float);
 extern int AI_UpdateVelocity(void *, float, float);
 extern float AI_GetRandomRange(float, float);
-extern char *iosgluGetCameraContext(void);
+extern CameraContext *iosgluGetCameraContext(void);
 extern void iosCopyMatrix(void *, void *);
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
@@ -1731,7 +1732,7 @@ static void func_00048558(Strand *o, StripVec *out)
     float depth;
     int i;
 
-    iosCopyMatrix(m, iosgluGetCameraContext() + 0x1A0);
+    iosCopyMatrix(m, (float *)iosgluGetCameraContext()->view);
     cur.q = pts[0].q;
     cur.f.w = 1.0f;
     vu0_apply(&a, m, &cur);
@@ -1794,7 +1795,7 @@ static void func_000487E0(Strand *o, char *v)
     else
         s = 0;
     if (n < o->outCount) {
-        vu0_invert(m, (float *)(iosgluGetCameraContext() + 0x1A0));
+        vu0_invert(m, (float *)iosgluGetCameraContext()->view);
         iosDlPushLayer(0x17);
         i = s;
         texTransRequest(texSearchMopByName(sBossWorm), 0, 0);
@@ -1867,7 +1868,7 @@ static void func_00048A78(Strand *o, int mesh, int prev, int next, int start)
     float full = 128.0f;
     int j;
 
-    iosCopyMatrix(m, iosgluGetCameraContext() + 0x1A0);
+    iosCopyMatrix(m, (float *)iosgluGetCameraContext()->view);
     if (prev != 0)
     prevMesh = GetMeshClass(prev);
     if (next != 0)
