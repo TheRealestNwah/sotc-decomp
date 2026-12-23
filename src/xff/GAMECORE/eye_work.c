@@ -1,4 +1,6 @@
 /* The eye work: steps through eye colour conditions and blends the colours. */
+#include "script_ctrl_work.h"
+
 typedef struct {
     float x, y, z, w;
 } V4 __attribute__((aligned(8)));
@@ -30,7 +32,7 @@ typedef struct {
     float dt;
 } GcGlobal;
 
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int execCondition(void *, void *);
 extern void texScaleClut(int, V4 *);
 extern int DldSysUndefSymbol;
@@ -83,7 +85,7 @@ static inline void vecAdd(V4 *out, V4 *a, V4 *b)
 
 void updateEyeWork(void *obj)
 {
-    EyeWork *e = (EyeWork *)(getSCRDataCtrlWork(obj) + 0x4100);
+    EyeWork *e = (EyeWork *)(getSCRDataCtrlWork(obj)->eye);
     EyeCond *c;
     EyeCol *l;
     EyeCol *k;
@@ -156,7 +158,7 @@ void updateEyeWork(void *obj)
 
 void createEyeWork(void *o, unsigned int *h)
 {
-    int *w = (int *)(getSCRDataCtrlWork(o) + 0x4100);
+    int *w = (int *)(getSCRDataCtrlWork(o)->eye);
     char *p = dldResolve(h);
     char *q;
     int i;
