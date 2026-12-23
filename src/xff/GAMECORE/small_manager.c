@@ -573,23 +573,23 @@ static void func_000B5548(Mgr *m, char *layout)
                     unsigned int *tbl = (unsigned int *)dldBase((unsigned int *)(cls + 4));
 
                     if (tbl != 0 && dldBase(tbl) != 0) {
-                        char *e = dldBase(tbl);
+                        StageLayout *e = (StageLayout *)dldBase(tbl);
                         int cnt = dldCount(tbl);
                         int ok = 1;
 
                         if (cnt >= 3) {
                             cnt = 2;
                         }
-                        for (i = 0; i < cnt; i++, e += 0x4C) {
-                            if (dldResolve((unsigned int *)(e + 4)) == 0) {
+                        for (i = 0; i < cnt; i++, e++) {
+                            if (dldResolve(&e->object) == 0) {
                                 ok = 0;
                                 break;
                             }
                         }
                         if (ok) {
-                            e = dldBase(tbl);
-                            for (i = 0; i < cnt; i++, e += 0x4C) {
-                                char *model = dldResolve((unsigned int *)(e + 4));
+                            e = (StageLayout *)dldBase(tbl);
+                            for (i = 0; i < cnt; i++, e++) {
+                                char *model = dldResolve(&e->object);
                                 void *geo = 0;
                                 int loadedObj;
                                 int h;
@@ -599,7 +599,7 @@ static void func_000B5548(Mgr *m, char *layout)
                                 vu0_clear(&quat);
                                 if (loadedObj != 0) {
                                     geo = buf;
-                                    getStageLayoutGeometryPointer(buf, loadedObj, e + 0x10);
+                                    getStageLayoutGeometryPointer(buf, loadedObj, &e->node);
                                 } else {
                                     if (types[pt->type].geo != 0) {
                                         geo = types[pt->type].geo(&pos, &quat, buf, pt, loaded);
@@ -610,38 +610,38 @@ static void func_000B5548(Mgr *m, char *layout)
                                     }
                                 }
                                 {
-                                    float v = *(float *)(e + 0x30);
+                                    float v = e->scale[0];
 
                                     sc[0] = v;
                                     {
-                                        register float y asm("$f1") = *(float *)(e + 0x34);
+                                        register float y asm("$f1") = e->scale[1];
 
                                         sc[1] = y;
                                     }
-                                    v = *(float *)(e + 0x38);
+                                    v = e->scale[2];
                                     sc[2] = v;
                                 }
                                 sc[3] = 1.0f;
                                 *(Quad *)scale = *(Quad *)sc;
-                                posv[0] = -*(float *)(e + 0x18);
-                                posv[1] = *(float *)(e + 0x1C);
-                                posv[2] = -*(float *)(e + 0x20);
+                                posv[0] = -e->position[0];
+                                posv[1] = e->position[1];
+                                posv[2] = -e->position[2];
                                 posv[3] = 1.0f;
-                                GetQuaternionByDegEulerYXZ(rotq, *(float *)(e + 0x24), -*(float *)(e + 0x28),
-                                                           *(float *)(e + 0x2C));
+                                GetQuaternionByDegEulerYXZ(rotq, e->euler[0], -e->euler[1],
+                                                           e->euler[2]);
                                 args.a = 0;
                                 args.pos = posv;
                                 args.rot = rotq;
                                 args.scale = scale;
                                 args.geo = geo;
-                                args.x8 = *(int *)(e + 8);
-                                args.model = dldResolve((unsigned int *)(e + 0x3C));
-                                args.x40 = *(float *)(e + 0x40);
-                                args.x44 = *(int *)(e + 0x44);
+                                args.x8 = e->unk8;
+                                args.model = dldResolve(&e->resource);
+                                args.x40 = e->unk40;
+                                args.x44 = e->unk44;
                                 args.z0 = 0;
                                 args.z1 = 0;
                                 args.one = 1;
-                                args.x14 = *(int *)(e + 0x14);
+                                args.x14 = e->unk14;
                                 args.z2 = 0;
                                 args.z3 = 0;
                                 if (i == 0) {
