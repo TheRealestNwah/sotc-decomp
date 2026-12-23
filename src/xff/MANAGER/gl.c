@@ -1905,6 +1905,16 @@ float gluGetBrightness(void *color)
     return c[0] * 0.299f + c[1] * 0.587f + c[2] * 0.114f;
 }
 
+void printGifTag(void)
+{
+}
+
+void printPrimReg(void)
+{
+}
+
+int glGetZWrite(void) { return D_00130480.zWrite; }
+
 int glGetLineSmooth(void) { return D_00130480.lineSmooth; }
 
 /* Appends a vertex of src to dst. */

@@ -15,7 +15,9 @@ extern void gsReg(long reg, long data);
 extern void gsRegEnd(void);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
+extern void texResetVRAMRequest(int);
 extern int FBOfs[4];
+extern int D_00130348;
 
 static inline int bgLog2(int n)
 {
@@ -111,4 +113,47 @@ void bgEnd(void)
     gsReg(0x47, 0x5100D);
     gsRegEnd();
     iosDlPopLayer();
+}
+
+/* Not BgVec: sharing that type with bgEnd's union changes the order of the stores. */
+typedef struct {
+    int v[4];
+} __attribute__((aligned(16))) Vec4i;
+
+void bgDraw(void)
+{
+    int w = getDrawScreenWidth();
+    int h = getDrawScreenHeight();
+    int rect[4] = {(-w / 2) << 4, (-h / 2) << 4, w << 4, h << 4};
+    Vec4i color = {{0x80, 0x80, 0x80, 0x80}};
+    Vec4i uv = {{0, 0, 0x1000, 0x1000}};
+
+    iosSetRootDC();
+    gsRegBegin();
+    gsReg(6, getFrameBufferSizeTBP() | 0x20110000 | ((unsigned long)0x8000 << 18));
+    gsReg(0x14, ((unsigned long)-0x32 << 32) | 0x360);
+    gsReg(0x47, 0x31001);
+    gsReg(0x42, ((unsigned long)0x80 << 32) | 0x54);
+    spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv.v, color.v, 1);
+    gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
+    gsReg(0x47, 0x5100D);
+    gsRegEnd();
+    texResetVRAMRequest(0);
+}
+
+void bgBegin(void)
+{
+    iosDlPushLayer(1);
+    texResetVRAMRequest(0x400);
+    iosSetRootDC();
+    iosDlPopLayer();
+}
+
+void *getBgAntiLevel(void)
+{
+    return &D_00130348;
+}
+
+void bgInit(void)
+{
 }
