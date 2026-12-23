@@ -1,16 +1,12 @@
-/* Parked attempt: 5 differing words, try_compilers -O2 -G0 -fno-strict-aliasing (53 without).
- * Static ADPCM stream position lookup: maps base + a1 against the current segment's end.
+/* Static ADPCM stream position lookup: maps base + a1 against the current segment's end.
  * When a seek callback exists and the position crosses the boundary, it asks the callback
  * to prefetch, advances the 5-bit cur bitfield to the next non-empty slot (12 slots at
  * 0xC) and resolves its entry in SH_AdpcmFileDEFAULT. Otherwise it computes the position
  * inside the current segment.
- * The word at 0x3C is unsigned int bitfields in an 8-byte aligned struct, so gcc accesses
- * them with ld/sd 0x38 as the Original does. The slot search breaks out of a while (1)
- * loop so the mask and address loads hoist out of it. cur stays an address-taken local
- * passed to the callback. (108 -> 5)
- * Left: the ld of 0x38 before the loop lands in v1 where the Original uses v0.
+ * Built with -fno-strict-aliasing (config/ee_cflags.json). The word at 0x3C is unsigned int
+ * bitfields in an 8-byte aligned struct, so gcc accesses them with ld/sd 0x38. The seek
+ * callback returns void: an int result puts that ld in the wrong register.
  */
-#ifdef NONMATCHING
 extern int DldSysUndefSymbol;
 extern char B_0014E898[];
 
@@ -33,7 +29,7 @@ typedef struct File {
 
 extern File SH_AdpcmFileDEFAULT;
 
-typedef int (*SeekFn)(unsigned int, int, void *, int *, int);
+typedef void (*SeekFn)(unsigned int, int, void *, int *, int);
 
 typedef struct Adpcm {
     int active;
@@ -112,4 +108,3 @@ static void func_000DB530(Adpcm *o, int a1, int *out1, int *out2, int *out3)
         }
     }
 }
-#endif
