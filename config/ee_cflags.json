@@ -169,7 +169,7 @@
   "src/xff/MANAGER/sheetfile.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetfs.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sheetmgr.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/shock.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/solar_flare.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sort_list.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sprite.c": ["-fno-strict-aliasing"],
