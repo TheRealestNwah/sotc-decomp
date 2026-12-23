@@ -4,6 +4,17 @@
 
 #include "gamecore/sprite_lifebar.h"
 
+extern float getPlayerMaxGripRatio(void);
+extern void iosDlPushLayer(int);
+extern void iosDlPopLayer(void);
+extern void *texSearchMopByName(char *);
+extern void *texTransRequest(void *, int, int);
+extern void gsRegBegin(void);
+extern void gsRegEnd(void);
+extern char RO_00180240[];
+extern char *GetSpriteClass(void *);
+extern float B_0019CD40_f __asm__("B_0019CD40"); /* gauge pulse phase */
+
 static void func_000BC988(int sel);
 static void func_000BCA80(float dt);
 static void func_000BCCF0(int *in, int *out, float t);
@@ -12,6 +23,7 @@ static void func_000BD7A0(int *buf);
 static void func_000BDA78(int *in, int *out);
 static void func_000BE108(char *obj, int *in, int *out);
 static void func_000BE550(float *o, int *p);
+static void func_000BE838(float dt);
 static void func_000BEB28(float dt);
 static void func_000BED28(Layout *self, float t);
 static void func_000BFAE0(SprList *spr);
@@ -431,6 +443,68 @@ static inline float lifebarWaveCalc(LifebarWave *w)
     return out;
 }
 
+/* Grip gauge: updates the grip and stamina fade levels from the max grip ratio, pulses the
+   gauge while stamina is low, and draws the gauge and the active roll-ups. */
+static void func_000BE838(float dt)
+{
+    int buf[0xB0];
+    int buf2[0xB0];
+    float g;
+    float t;
+    float x;
+    register float s asm("$f20"); /* the Original keeps the gauge scale in $f20 */
+
+    s = 1.0f;
+    g = getPlayerMaxGripRatio();
+    D_0017AFF0 = g;
+    if (7.0f <= g) {
+        D_0017AFFC = 0.0f;
+    } else if (g <= s) {
+        D_0017AFFC = s;
+    } else {
+        D_0017AFFC = -(g - s) / 6.0f + s;
+    }
+    t = D_0017B008.f8 * D_0017AFF0;
+    if (7.0f <= t) {
+        D_0017B000 = 0.0f;
+    } else if (t <= 1.0f) {
+        D_0017B000 = 1.0f;
+    } else {
+        D_0017B000 = -(t - 1.0f) / 6.0f + 1.0f;
+    }
+    x = (0.5f - D_0017B008.f8) * 2.0f;
+    if (x <= 0.0f) {
+        s = 1.0f;
+    } else {
+        s = 1.0f;
+        x = dt * 3.1415926f * 30.0f / ((1.0f - x) * 10.0f + x * 3.0f);
+        B_0019CD40_f += x;
+        s += (iosGetSinf(B_0019CD40_f) + s) * 0.5f * 1.5f;
+    }
+    iosDlPushLayer(0x19);
+    texTransRequest(texSearchMopByName(RO_00180240), 0, 0);
+    gsRegBegin();
+    gsReg(0x47, 0x31001);
+    gsReg(0x42, (0x80L << 32) | 0x44);
+    func_000BCCF0(buf, buf2, s);
+    func_000BD348(buf);
+    func_000BDA78(buf, buf2);
+    func_000BD7A0(buf);
+    gsRegEnd();
+    if (0.0f < B_0019CD10_v11.out || 0.0f < B_0019CD28.out) {
+        gsRegBegin();
+        gsReg(8, 0);
+        if (0.0f < B_0019CD10_v11.out) {
+            func_000BE108((char *)&B_0019CD10_v11, buf, buf2);
+        }
+        if (0.0f < B_0019CD28.out) {
+            func_000BE550((float *)&B_0019CD28, buf);
+        }
+        gsRegEnd();
+    }
+    iosDlPopLayer();
+}
+
 static void func_000BEB28(float dt)
 {
     B_0019CD10_v11.out = lifebarWaveCalc(&B_0019CD10_v11);
@@ -694,6 +768,25 @@ static void func_000BED28(Layout *self, float t)
 static const float RO_001803B4; /* defined after its users so gcc loads it instead of folding it */
 
 #define GC_TIME (((struct { char pad[0x178]; float f; } *)gcGlobalVar_v1)->f)
+
+static inline void setWeaponState(int i, int state)
+{
+    B_0019CD48[i].active = state;
+    B_0019CD48[i].alpha = GC_TIME;
+}
+
+void setWeaponSpriteStatus(int cur, int next)
+{
+    int c = cur - 1;
+
+    D_0017B044 = c;
+    D_0017B048 = next - 1;
+    if (B_0019CD48[c].active != 2)
+        setWeaponState(c, 1);
+    if (D_0017B048 != D_0017B044 && B_0019CD48[D_0017B048].active != 0)
+        setWeaponState(D_0017B048, 3);
+    func_000BC988(2);
+}
 
 static inline int *dldTable(int *h)
 {
@@ -1051,6 +1144,23 @@ static inline void start_effect(float a, float b)
     B_0019CD10_v29.a = a;
 }
 
+void SetPlayerStatusDispSw(int on)
+{
+    int i;
+
+    if (on != 0) {
+        func_000BC988(4);
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        if (B_0019CCD0[i].state != 3) {
+            B_0019CCD0[i].state = 3;
+            B_0019CCD0[i].rate = -0.05f;
+            B_0019CCD0[i].timer = 5.0f;
+        }
+    }
+}
+
 void startGaugeMaxAddEffect(void) { start_effect(8.0f, 0.5f); }
 
 void startAttackEffect(float power)
@@ -1111,6 +1221,24 @@ void player_life_anim(int *o)
     if ((((unsigned int *)o[1])[2] >> 27) & 0xF) {
         func_000BC988(4);
         o = 0;
+    }
+}
+
+void spriteselweapon(void *arg)
+{
+    SpriteParam p;
+    void *t = isysGetThisSubThread();
+    char *spr = GetSpriteClass(t);
+
+    ScrSpriteParamSetup(&p, arg);
+    while (*p.active != 0) {
+        func_000BFAE0((SprList *)spr);
+        *(float *)(spr + 0x30) = B_0019CCD0[2].alpha;
+        if (((getDemoBarFade() == 1.0f && getFadeValue() == 0.0f) || D_0017AFEC != 0) && D_0017AFE8 != 0) {
+            *(float *)(spr + 0x18) = -((0x1C0 - getDrawScreenHeight()) >> 1);
+            (*(void (**)(void *))(spr + 0x54))(t);
+        }
+        scrRun();
     }
 }
 

@@ -36,5 +36,6 @@ int change_to_player_camera_target(int *p);
 void set_camera_parameter_cameraman(void **manager, void *position, void *direction, void *up, float angle);
 void set_camera_parameter_and_update_cameraman(void **manager, void *position, void *direction, void *up, float angle);
 void check_free_cameraman(void **slot);
+char *create_cameraman(void *ptn, void *a, void *b, void *c, void *d, void *e, void *f, float g);
 
 #endif /* GAMECORE_CAMERAMAN_H */

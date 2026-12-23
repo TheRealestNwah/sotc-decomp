@@ -10,6 +10,9 @@
 #define ADD_OBJ(d, o) ((d)->obj[(d)->n] = (int)(o), (d)->n++)
 
 extern void ConstructorCollisionDynamics(void *);
+extern int GetWaterSurfacePositionY(float *, float *, int, float, float);
+extern void ConstructorCollisionPoint(void *);
+extern void CopyCollisionPoint(void *, void *);
 extern void FilterCopyCollisionDynamics(void *, void *);
 extern void CopyCollisionDynamics(void *, void *);
 extern void ConstructorCollisionObjectJudgeCallbackData(void *);
@@ -47,7 +50,6 @@ static inline float sqrtf_(float x)
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
 }
-
 
 extern int GetCrossPositionPlaneLine(float *, float *, float *, float *);
 
@@ -140,6 +142,53 @@ static inline void scale3(Vector out, Vector a, float t)
     __asm__ __volatile__("lqc2 vf5, 0(%1)\n" "qmtc2 %2, vf6\n"
         "vmulx.xyz vf5, vf5, vf6x\n" "sqc2 vf5, 0(%0)\n"
         : : "r"(out), "r"(a), "r"(t) : "memory");
+}
+
+typedef struct {
+    char pad0[0x40];
+    float pos[4] __attribute__((aligned(16)));
+} CollisionPoint;
+
+int player_collision_check_direct_water_surface_plus(void *out, float *start, float *end, void *player, void *except,
+                                                     int useTarget)
+{
+    CollisionPoint hit;
+    CollisionPoint water;
+    JudgeData data;
+    float waterY;
+    JudgeData *d = &data;
+    void *o;
+    int hitRes;
+    int waterRes;
+
+    ConstructorCollisionObjectJudgeCallbackData(d);
+    if (except != 0)
+        ADD_OBJ(d, except);
+    if (useTarget == 1) {
+        o = get_cur_camera_target(player);
+        if (o != 0)
+            ADD_OBJ(d, o);
+    }
+    hitRes = ClipCollisionDirectCallBack(&hit, start, end, get_player_collision_group_cameraman(player),
+                                         CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
+                                         playerPlaneJudgeFuncCameraFilter, d);
+    waterRes = GetWaterSurfacePositionY(&waterY, start, get_player_collision_group_cameraman(player), start[1], end[1]);
+    if (waterRes == 1) {
+        ConstructorCollisionPoint(&water);
+        *(s128 *)water.pos = *(s128 *)start;
+        water.pos[1] = waterY;
+    }
+    if (hitRes == 1) {
+        if (waterRes == 1 && !(hit.pos[1] >= water.pos[1]))
+            CopyCollisionPoint(out, &water);
+        else
+            CopyCollisionPoint(out, &hit);
+    } else if (waterRes == 1) {
+        CopyCollisionPoint(out, &water);
+    }
+    if (hitRes == 1 || waterRes == 1)
+        return 1;
+    return 0;
 }
 
 int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db, void *t1, float r, float *t2, float dist, int t3, int a8, const int mode, int arg9)

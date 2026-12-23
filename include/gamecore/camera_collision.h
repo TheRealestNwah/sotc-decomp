@@ -29,5 +29,6 @@ int check_camera_position_float_by_collision(s128 *out, void *dyn, void *db, s12
 int get_camera_position_float_by_hit_collision(s128 *out, s128 *to, s128 *from, void *db, void *player, void *except, int useTarget, float f0, float f1);
 void constructor_camera_collision_data(Res *arg0);
 void reset_camera_collision_data_except_slide_move_ratio(Res *p);
+int player_collision_check_direct_water_surface_plus(void *out, float *start, float *end, void *player, void *except, int useTarget);
 
 #endif /* GAMECORE_CAMERA_COLLISION_H */
