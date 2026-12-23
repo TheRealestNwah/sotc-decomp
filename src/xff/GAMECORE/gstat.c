@@ -1,15 +1,14 @@
+#include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
 #include "gamecore/gstat.h"
 #include "omake_stat.h"
-
 
 extern int __gameMode;
 extern int gstatTimeAttackMode;
 extern int vschedGameTime;
 extern int DldSysUndefSymbol;
 extern char rootPtn[];
-extern char gcGlobalVar[];
 extern int SH_HorseTypeDEFAULT[];
 extern SavePointList SH_SavePointDEFAULT;
 extern signed char B_00184890[];
@@ -104,8 +103,6 @@ void gameModeCls(unsigned int mask)
     }
 }
 
-
-
 void gameModeInit(void)
 {
     __gameMode = 0;
@@ -161,7 +158,7 @@ int gStatCheckPointLoad(void)
         memcpy(st, status, getSprLogStatusSize());
     }
     if (_gameFlagChk(0x1C)) {
-        if (SCRGetFirstObj(gcGlobalVar + 0x2B4) != 0)
+        if (SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]) != 0)
             gStatUnloadHorseChara();
     } else if (_gameFlagChk(0x1E)) {
         gameflowSetJumpSekiban(1);
@@ -222,7 +219,7 @@ found:
     D_0017A290 = &B_00188540;
     setCore(&D_0017A284, boss != 0 ? boss->accessories[0] : 0xB8);
     setCore(&D_0017A288, boss != 0 ? boss->accessories[1] : 0xB7);
-    nico_hydePlayerByMagireManteau(SCRGetFirstObj(gcGlobalVar + 0x2B0), _omakeSelectFlagChk(7) != 0);
+    nico_hydePlayerByMagireManteau(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), _omakeSelectFlagChk(7) != 0);
 }
 
 void gStatRestartPlayerChara(void)
@@ -240,7 +237,7 @@ void gStatRestartPlayerChara(void)
     if (D_0017A290->id != 0)
         stagemanager_restartstagecore(rootPtn, D_0017A290->id, -1, 0);
     if (D_0017A280 != 0) {
-        p = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+        p = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
         nico_hydePlayerByMagireManteau(p, _omakeSelectFlagChk(7) != 0);
     }
 }
@@ -289,15 +286,15 @@ void gStatCheckPointSave(void)
     void *horse;
 
     variation = stagemanager_getSegmentVariation();
-    horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+    horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     SaveLayoutObjGroupAllGeo();
     func_00018E00(variation, horse != 0);
 }
 
 void gStatChekcPointSaveHookPlayerHorsePos(void *ppos, void *pdir, void *hpos, void *hdir, int arg)
 {
-    void *player = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-    void *horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+    void *player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
+    void *horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
 
     SaveLayoutObjGroupAllGeo();
     backStageGobjSaveWithPos(GetLayoutClass(player)->releaseArg, ppos, pdir);

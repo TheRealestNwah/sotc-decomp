@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_hang.h"
@@ -34,7 +35,6 @@ extern HangScriptDef *ScriptCtrlDef_SCRPlayerUpDirectionHang;
 extern char **GetAnimationClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
-extern char gcGlobalVar[];
 extern const float RO_0017F670;
 extern float iosGetTableCos(short);
 extern float iosGetTableSin(short);
@@ -432,7 +432,7 @@ static int func_00090560(HangDef *cfg0, void *geoA, void *geoB, int flags, void 
     h = hit;
     ret = flags;
     if (GetCharacterClassMotionInterpNodePosition(pos, cc, cfg->end) != 0 &&
-        _SCRGetCollisionTwoBoneRay3D(h, cfg->start, cfg->end, gcGlobalVar + 0x230, obj, func_00091AB8, 0) != 0) {
+        _SCRGetCollisionTwoBoneRay3D(h, cfg->start, cfg->end, &gcGlobalVar.collisionGroups[OBJ_PLAYER], obj, func_00091AB8, 0) != 0) {
         flags = func_00090408(h, cc, cfg->checkWall);
         if (flags & 4) {
             if (cfg->grip >= 0)
@@ -479,7 +479,7 @@ static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *
     flag = *limObj;
     if (flag)
         GetGeometryPointerPosition(&limPos, limObj + 4);
-    grp = gcGlobalVar + 0x230;
+    grp = &gcGlobalVar.collisionGroups[OBJ_PLAYER];
     pos = *(Vec4 **)(work + 0x134);
     p = list;
     e = isysGroupForFirst(grp, 0);
@@ -582,7 +582,7 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
     }
     vu0_scale3(ofs.f, dir, 1.3f);
     vu0_add3(end.f, hand.f, ofs.f);
-    if (!SCRGetCollisionCallBack(geo, hand.f, end.f, gcGlobalVar + 0x230, func_00091AB8, 0))
+    if (!SCRGetCollisionCallBack(geo, hand.f, end.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], func_00091AB8, 0))
         return;
     switch (func_00090408(geo, ch, 1)) {
     case 4:
@@ -640,7 +640,7 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
         v[1] = v[2];
         vu0_apply(&a, m, &v[0]);
         vu0_apply(&b, m, &v[1]);
-        if (SCRGetCollisionCallBack(col, a.f, b.f, gcGlobalVar + 0x230, func_00091AB8, 0)) {
+        if (SCRGetCollisionCallBack(col, a.f, b.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], func_00091AB8, 0)) {
             unsigned int *h = (unsigned int *)(item + 0x18);
             unsigned int v = *h;
             int off = v & 0x3FFFF;

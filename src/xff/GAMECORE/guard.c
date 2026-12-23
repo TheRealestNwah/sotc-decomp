@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/guard.h"
@@ -58,7 +59,6 @@ extern int ScriptCtrlDef_SCRGuardBDamageFront;
 extern int ScriptCtrlDef_SCRGuardBDamageBack;
 extern int ScriptCtrlDef_SCRGuardDDamageFront;
 extern int ScriptCtrlDef_SCRGuardDDamageBack;
-extern char gcGlobalVar[];
 
 extern void *isysGetThisSubThread(void);
 extern void isysJumpSubThread(void (*)(void), void *);
@@ -201,7 +201,7 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
                 CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ctrl + 4));
         } else {
             an = *(char **)GetAnimationClass(obj);
-            t = calcProgRotRatio(a, *(int *)(an + 0x74) * 0.017453293f, *(float *)(gcGlobalVar + 0x190),
+            t = calcProgRotRatio(a, *(int *)(an + 0x74) * 0.017453293f, gcGlobalVar.animeDelta,
                                  GetCharacterClass(obj)->turnRate * 0.017453293f, *(float *)(an + 0x78));
             if (a > 0.0f) {
                 CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRGoR + 4));

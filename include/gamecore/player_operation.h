@@ -3,6 +3,7 @@
 #ifndef GAMECORE_PLAYER_OPERATION_H
 #define GAMECORE_PLAYER_OPERATION_H
 
+#include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
 #include "gamecore/player_work.h"
@@ -69,7 +70,6 @@ typedef float Quad[4] __attribute__((aligned(16)));
 typedef struct { float x, y, z, w; } V4 __attribute__((aligned(16)));
 typedef struct { float f[4]; } FVec4;
 typedef struct { FVec4 row[4]; } FMatrix;
-typedef struct { char pad0[0x180]; float dt; char pad184[0xAC]; char collision[4]; } GcGlobal;
 typedef union { float f[4]; long long l[2]; } VU __attribute__((aligned(16)));
 typedef struct {
     int w0;
@@ -158,7 +158,6 @@ typedef struct {
     float val;
 } Item;
 
-extern char gcGlobalVar[];
 extern Vec4 ZUnitVector;
 extern float YUnitVector[];
 extern ScrParam *ScrParam_maxSpeed;

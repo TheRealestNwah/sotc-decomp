@@ -1,10 +1,10 @@
 /* The GAMECORE Canossa wall script Source group (SCRCanossaWallBreakEnd .. SCRCanossaWallDelete). */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "gamecore/canossa_wall.h"
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
-extern char gcGlobalVar[];
 extern void *SCRGetFirstObj(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern GameObject *GameObject_CANOSSA_WALL11;
@@ -27,7 +27,7 @@ void SCRCanossaWallDelete(void *character)
 
 static void func_0006AA40(void)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     MinotaurBWork *work;
 
     if (obj != 0) {

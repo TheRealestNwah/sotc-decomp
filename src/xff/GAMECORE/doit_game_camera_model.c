@@ -1,14 +1,9 @@
+#include "gc_global.h"
 #include "object_class.h"
 
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; void *p[4]; } Vec4;
 
-typedef struct {
-    char pad0[0x180];
-    float unk180;
-} GlobalVar;
-
-extern GlobalVar gcGlobalVar;
 extern void *isysGetThisSubThread(void);
 extern ObjLayout *GetLayoutClass(void *);
 extern void *get_main_cameraman(void);
@@ -39,7 +34,7 @@ void doit_game_camera_model(void)
         ((Vec4 *)layout->worldPos)->q = ((Vec4 *)&matrix[12])->q;
         GetQuaternionFromMatrix(layout->worldQuat, matrix);
         UpdateLayoutClassPastSimpleGeometry(layout);
-        UpdateLayoutClassSimpleGeometry(layout, gcGlobalVar.unk180);
+        UpdateLayoutClassSimpleGeometry(layout, gcGlobalVar.gameDelta);
         scrRun();
     }
 }

@@ -1,6 +1,7 @@
 #ifndef GAMECORE_DEBUG_CONTROL_H
 #define GAMECORE_DEBUG_CONTROL_H
 
+#include "gc_global.h"
 #include "common.h"
 
 /* Quadword vector views; which one a function uses changes its code. */
@@ -29,23 +30,6 @@ typedef struct {
 } __attribute__((aligned(8))) Message;
 
 typedef struct {
-    char pad000[0xD0];
-    long startTime;
-    long endTime;
-    char pad0E0[0x168 - 0xE0];
-    float time;
-    char pad16C[0x170 - 0x16C];
-    float dt; /* also the game speed */
-    char pad174[0x180 - 0x174];
-    float frame;
-    char pad184[0x22C - 0x184];
-    int x22C;
-    char pad230[0x2B8 - 0x230];
-    char group[0x54];
-    int stage;
-} GcGlobal;
-
-typedef struct {
     unsigned int trg;
     int f4;
     int f8;
@@ -63,7 +47,6 @@ typedef struct {
     unsigned char ry2;
 } PadData;
 
-extern GcGlobal gcGlobalVar;
 extern PadData padManagerData;
 extern char rootPtn[];
 

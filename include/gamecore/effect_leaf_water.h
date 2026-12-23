@@ -189,13 +189,6 @@ typedef struct {
     int needsPlace;
 } ArrowWater;
 
-typedef struct {
-    char pad0[0x190];
-    float dt;
-    char pad194[0x9C];
-    char waterFinder[4];
-} GcGlobal;
-
 void SCRRockFall(void *character);
 void SCRRockReset(void *character);
 void fallenLeafInit(LeafObject *obj);

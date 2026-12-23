@@ -1,5 +1,6 @@
 /* The GAMECORE main fade Source group (initgcmaingp .. getDemoBarFade). */
 
+#include "gc_global.h"
 #include "gamecore/gcmain_fade.h"
 
 extern char rootPtn[];
@@ -19,7 +20,6 @@ extern void RestoreDefaultGameAnimeTimeScaleRatio(float);
 extern float GetGameAnimeTimeScaleRatio(void);
 extern void ChangeGameAnimeTimeScaleRatio(float, float);
 extern float D_00179F28;
-extern char gcGlobalVar[];
 extern long iosGetTCountExtension(void);
 extern void graphFrameInit(float);
 extern void InitLayoutObjMatrix(int);
@@ -98,13 +98,13 @@ float getDemoBarFade(void)
 
 static void func_0000C4E8(void)
 {
-    char *g = gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
 
     for (;;) {
-        *(long *)(g + 0x80) = iosGetTCountExtension();
-        graphFrameInit(*(float *)(g + 0x180));
-        InitLayoutObjMatrix(*(int *)(g + 0x1AC));
-        *(long *)(g + 0x88) = iosGetTCountExtension();
+        g->ticks[7].start = iosGetTCountExtension();
+        graphFrameInit(g->gameDelta);
+        InitLayoutObjMatrix(g->pause);
+        g->ticks[7].end = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -127,13 +127,13 @@ static void T_0000C538(void)
 
 static void T_0000C5A0(void)
 {
-    char *g = gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
     long e = 0;
     long s = 0;
 
     for (;;) {
-        *(long *)(g + 0xE8) = e;
-        *(long *)(g + 0xE0) = s;
+        g->ticks[13].end = e;
+        g->ticks[13].start = s;
         s = iosGetTCountExtension();
         windowDraw();
         e = iosGetTCountExtension();

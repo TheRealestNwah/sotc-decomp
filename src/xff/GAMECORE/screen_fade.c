@@ -1,12 +1,7 @@
 /* Screen fades: the fade parameter blocks, the fade state machine and the script commands that start fades. */
+#include "gc_global.h"
 #include "gamecore/gcmain_fade.h"
 
-typedef struct {
-    char unk0[0x168];
-    float time;
-} GcGlobalVar;
-
-extern GcGlobalVar gcGlobalVar;
 extern int ScrIntrDef_SCREEN_FADEIN;
 extern int ScrIntrDef_SCREEN_FADEOUT;
 extern float D_0017A01C; /* fade time */
@@ -55,8 +50,8 @@ void initFadeParam(FadeParam *fade, float time)
 {
     GcGlobalVar *g = &gcGlobalVar;
 
-    fade->s.start = g->time;
-    fade->s.end = g->time;
+    fade->s.start = g->realTime;
+    fade->s.end = g->realTime;
     fade->s.from = time;
     fade->s.cur = time;
     fade->s.to = time;
@@ -64,8 +59,8 @@ void initFadeParam(FadeParam *fade, float time)
 
 void setFadeParam(FadeParam *fade, int kind, float to, float time)
 {
-    fade->s.start = gcGlobalVar.time;
-    fade->s.end = gcGlobalVar.time + time;
+    fade->s.start = gcGlobalVar.realTime;
+    fade->s.end = gcGlobalVar.realTime + time;
     fade->s.from = fade->s.cur;
     fade->s.to = to;
     fade->s.kind = kind;
@@ -73,7 +68,7 @@ void setFadeParam(FadeParam *fade, int kind, float to, float time)
 
 void calcFadeParam(FadeParam *f)
 {
-    float time = gcGlobalVar.time;
+    float time = gcGlobalVar.realTime;
     float endTime = f->s.end;
 
     if (time <= endTime) {
@@ -90,7 +85,7 @@ void calcFadeParam(FadeParam *f)
 
 int checkFadeParam(FadeParam *f)
 {
-    if (gcGlobalVar.time <= f->s.end)
+    if (gcGlobalVar.realTime <= f->s.end)
         return 1;
     return 0;
 }

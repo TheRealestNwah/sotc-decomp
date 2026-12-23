@@ -1,6 +1,7 @@
 #ifndef GAMECORE_SEAMLESS_STAGE_H
 #define GAMECORE_SEAMLESS_STAGE_H
 
+#include "gc_global.h"
 #include "common.h"
 
 /* One loaded stage object (a chip's model) in the doubly linked list at D_0017A3D4. */
@@ -102,17 +103,6 @@ typedef struct {
     char pad0[0x10];
     StageHdr *hdr;
 } StageArg;
-
-typedef struct {
-    char pad0[0x40];
-    long updateTime;
-    long sleepTime;
-    char pad50[0x1CC - 0x50];
-    char group[0x308 - 0x1CC];
-    int scriptPriority;
-    char pad30C[0x340 - 0x30C];
-    float cameraPos[4];
-} GlobalVar;
 
 /* The char member lets the id stores alias the position and offset floats, as in the original. */
 typedef union {
@@ -260,7 +250,6 @@ extern char D_0017A3D8[];
 extern float B_0018860C;
 extern const char RO_0017CCB8[];
 extern const char RO_0017CCD0[];
-extern GlobalVar gcGlobalVar;
 extern char rootPtn[];
 extern int schedGarbageDisableFlag;
 extern int *DldSysUndefSymbol;

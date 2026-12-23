@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/omake_item.h"
 
@@ -10,7 +11,6 @@ extern char *GameObject_BIRD_B_DEMO;
 extern char *GameObject_GIRL_B;
 extern char *GameObject_OP1_LEAF;
 extern char *GameObject_DEMO_OP1_STARTER;
-extern char gcGlobalVar[];
 extern int D_0017AD48;
 extern int SetCharacterObjDemoMotionMode(void *, int, int, float);
 extern char *GetScriptCharacterClass(void *);
@@ -119,7 +119,7 @@ void nico_getOmakeItem(int obj, int arg)
             res = dldResolve(&item[1]);
         else
             res = dldResolve(&item[3]);
-        D_0017AD3C = nico_CreatePlayerGetItemObject((int)SCRGetFirstObj(gcGlobalVar + 0x2B0), res);
+        D_0017AD3C = nico_CreatePlayerGetItemObject((int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), res);
     }
     _SCRStartLWS(_SCRSetupLWS(
         ScriptAnimationObjDef_HOME_ITEM_LIGHTNING_END, 0, lay->worldPos, IdentityQuaternion, arg), -1, 3, 0);
@@ -141,10 +141,10 @@ static void func_00070E48(void *unused, void **demo)
     SetCharacterObjDemoMotionMode(*(void **)(GameObject_OP1_LEAF + 8), 0, 0, 0.0f);
     *(int *)(GetScriptCharacterClass(*(void **)(GameObject_OP1_LEAF + 8)) + 0x1204) = 0;
     if (D_0017AD48 != 0) {
-        SetCharacterObjDemoMotionMode(SCRGetFirstObj(gcGlobalVar + 0x2B0), 0, 0, 10.0f);
-        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(gcGlobalVar + 0x2B0)) + 0x1204) = 0;
-        SetCharacterObjDemoMotionMode(SCRGetFirstObj(gcGlobalVar + 0x2B4), 0, 0, 10.0f);
-        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(gcGlobalVar + 0x2B4)) + 0x1204) = 0;
+        SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0, 0, 10.0f);
+        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER])) + 0x1204) = 0;
+        SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]), 0, 0, 10.0f);
+        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE])) + 0x1204) = 0;
     }
     isysRequestDeleteObj(demo[1]);
     FinishDemoCameraOrient(demo[0]);
@@ -174,7 +174,7 @@ void demo_op1(void)
     demoManBootRequest(obj);
     while (demoManBootChk(obj) != 1)
         scrRun();
-    while (((volatile struct { char pad[0x1AC]; int x; } *)gcGlobalVar)->x != 0)
+    while (((volatile struct { char pad[0x1AC]; int x; } *)((char *)&gcGlobalVar))->x != 0)
         scrRun();
     opflowSetDemoFrame(0.0f);
     cam = get_main_cameraman_camera_obj();
@@ -183,7 +183,7 @@ void demo_op1(void)
         f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) + 0x2DC)) + 0x10);
     else
         f = 1.0f;
-    g = gcGlobalVar + 0x2B0;
+    g = &gcGlobalVar.objGroups[OBJ_PLAYER];
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO1_CAMERA + 4, *(int *)(lay + 0x134), th, *(void **)(GameObject_DEMO_OP1_STARTER + 8), f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     { void *t = SCRGetFirstObj(g); o = t; }

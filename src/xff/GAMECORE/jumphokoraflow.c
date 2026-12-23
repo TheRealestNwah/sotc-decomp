@@ -1,10 +1,10 @@
 /* Hokora jump flow Source group: parseHydeObject, the stage-core load/unload helper
  * func_0001A418 and st_jumphokoraflow. */
 
+#include "gc_global.h"
 #include "boss_status.h"
 #include "gamecore/jumphokoraflow.h"
 
-extern char gcGlobalVar[];
 extern int jumphokoraFlag[2];
 /* parseHydeObject sets the hide flags of layout object id (and, recursively, its linked
  * children) when it is in the handle table tbl. -fno-strict-aliasing: the Original reloads
@@ -89,7 +89,6 @@ void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask
         parseHydeObject(GetTwoWayLinkData(lay), tbl, n, on, mask);
 }
 
-#define GCG (*(GcGlobal *)gcGlobalVar)
 #define JFLAG ((unsigned int *)jumphokoraFlag)
 extern int B_001885C0;
 extern int B_001885C4;
@@ -116,7 +115,7 @@ static void func_0001A418(int stage, int bgm, int standby, int a3, int cont, int
     int h;
     float t0;
 
-    GCG.flag = 1;
+    gcGlobalVar.pause = 1;
     gameflowSheetMgrAllReqWait();
     memset(JFLAG, 0, 8);
     B_001885C0 = stage;
@@ -137,14 +136,14 @@ static void func_0001A418(int stage, int bgm, int standby, int a3, int cont, int
     }
     if (save != 0) {
         bootMemoryCardSaveScript(SavePoint_SAVE_F4);
-        t0 = GCG.time;
-        while (GCG.time - t0 < 2.0f)
+        t0 = gcGlobalVar.realTime;
+        while (gcGlobalVar.realTime - t0 < 2.0f)
             scrRun();
     }
     gameflowSheetMgrAllReqWait();
     if (handle != 0)
         bgmPlay(handle, 100.0f);
-    GCG.flag = 0;
+    gcGlobalVar.pause = 0;
     JFLAG[0] |= 1;
     fadeIn(0, 0, 3.0f);
     while (((JFLAG[0] >> 1) & 1) == 0)
@@ -232,7 +231,7 @@ void st_jumphokoraflow(void)
     gameModeSet(1);
     PauseCamFinalizer(1);
     {
-        int pl = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+        int pl = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
         ResetObject(pl);
         CharaCtrlResetPlayableCtrlStatus(pl);
     }
@@ -263,7 +262,7 @@ void st_jumphokoraflow(void)
     setDefaultFsEffect();
     end_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     if (jumphokoraFlag[1] != 0) {
-        char *g = gcGlobalVar + 0x2B0;
+        char *g = &gcGlobalVar.objGroups[OBJ_PLAYER];
         int pl = SCRGetFirstObj(g);
         int horse = SCRGetFirstObj(g + 4);
         gameflowSetPos(pl, boss->shrinePos[0], boss->shrinePos[1], boss->shrinePos[2], 0.0f, boss->shrineYaw, 0.0f);

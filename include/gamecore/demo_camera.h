@@ -1,24 +1,12 @@
 #ifndef GAMECORE_DEMO_CAMERA_H
 #define GAMECORE_DEMO_CAMERA_H
 
+#include "gc_global.h"
 #include "common.h"
 
 typedef struct {
     long v[6];
 } CamFinBase;
-
-typedef struct {
-    char pad0[0x180];
-    float dt;
-    char pad184[0x1AC - 0x184];
-    int demoSync;
-    char pad1B0[0x340 - 0x1B0];
-    union {
-        CamFinBase base;
-        s128 vectors[3];
-    } camera;
-    s128 current;
-} DemoGlobals;
 
 typedef union {
     float f[3];
@@ -109,7 +97,6 @@ typedef struct CaptionCtx {
     struct CaptionCtx *next;
 } CaptionCtx;
 
-extern DemoGlobals gcGlobalVar;
 extern int rootPtn;
 extern void *iosMallocAlign(void *, int, int);
 extern int *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, void *, int);

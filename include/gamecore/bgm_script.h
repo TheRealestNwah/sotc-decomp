@@ -1,6 +1,7 @@
 #ifndef GAMECORE_BGM_SCRIPT_H
 #define GAMECORE_BGM_SCRIPT_H
 
+#include "gc_global.h"
 #include "script_ctrl_work.h"
 
 /* GAMECORE BGM script / ADPCM package group (src/xff/GAMECORE/bgm_script.c):
@@ -80,7 +81,6 @@ typedef struct VolCtrl {
 } VolCtrl;
 
 extern int *DldSysUndefSymbol;
-extern char gcGlobalVar[];
 extern int gstatKaisouMode;
 extern int ScrIntrDef_TIMEATTACK_MENU_START;
 

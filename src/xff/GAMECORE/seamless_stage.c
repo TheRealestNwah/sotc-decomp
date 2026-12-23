@@ -1,6 +1,7 @@
 /* Seamless stage: splits the stage into chips and loads and unloads each chip's models and map data around the
  * camera (original offsets 0x1EA58-0x24C30).
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/seamless_stage.h"
 
@@ -105,7 +106,7 @@ static inline void createChip(int x, int y)
 
     arg->x = x;
     arg->y = -y;
-    createScriptObj((void *)func_00024638, arg, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)func_00024638, arg, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 /* Starts a texture load script (func_00024638) for each cell of a line: mode 0 along x, mode 1 along y. */
@@ -234,7 +235,7 @@ static void func_0001F838(int x, int z)
 
     req[0] = bx;
     req[1] = -bz;
-    createScriptObj((void *)T_000246C0, req, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)T_000246C0, req, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 static void T_0001F8E8(int *req)
@@ -269,7 +270,7 @@ static void func_0001FA68(int layer, int x, int y)
     p[2] = 0;
     p[3] = getChipState(chip, layer) == 6;
     D_0017A340.chips[chip].flags[layer].lo = 4;
-    createScriptObj((void *)T_0001F8E8, p, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)T_0001F8E8, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     func_0001F838(x, y);
 }
 
@@ -333,7 +334,7 @@ static inline void requestLoad(Run *run)
     request->x = x;
     request->y = y;
     request->count = count;
-    createScriptObj((void *)func_0001F560, request, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)func_0001F560, request, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 /* Groups the visible cells into straight runs of chips and starts loading each run. */
@@ -925,9 +926,9 @@ static void func_000220C0(void)
         int cx;
         int cz;
 
-        gcGlobalVar.sleepTime = iosGetTCountExtension();
+        gcGlobalVar.ticks[3].end = iosGetTCountExtension();
         isysSleepSubThread();
-        gcGlobalVar.updateTime = iosGetTCountExtension();
+        gcGlobalVar.ticks[3].start = iosGetTCountExtension();
         if (D_0017A340.state == 0)
             continue;
         getStageChipID(gcGlobalVar.cameraPos, (ChipID *)&idX, (ChipID *)&idZ);
@@ -1252,7 +1253,7 @@ static inline int loadModule(int file, int size, void *ptn)
     if (mod != 0) {
         isysResolveOneModuleObj(mod);
         isysAddGroupWithLinkParam(mod, D_0017A3AC, 0, 0);
-        isysAddGroupWithLinkParam(mod, gcGlobalVar.group, 0, 0);
+        isysAddGroupWithLinkParam(mod, &gcGlobalVar.resourceInfo[4], 0, 0);
     }
     return mod;
 }
@@ -1270,7 +1271,7 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
         p[0] = z;
         p[1] = chip;
         ROW(chip).flags[z].lo = 4;
-        createScriptObj((void *)T_0001F8E8, p, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+        createScriptObj((void *)T_0001F8E8, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
         func_0001F838(x, y);
         return 0;
     }
@@ -1286,7 +1287,7 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
         p[5] = y;
         p[6] = z;
         schedGarbageDisableFlag += 1;
-        createScriptObj((void *)func_00023450, p, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+        createScriptObj((void *)func_00023450, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     } else {
         int chip = chipNo(x, y);
         int *p = iosMallocAlign(rootPtn, 0x1C, 0x10);
@@ -1600,7 +1601,7 @@ void UnloadAllSeamlessStageObject(int arg)
         return;
     req[1] = arg;
     req[0] = 1;
-    createScriptObj((void *)func_00024A78, req, gcGlobalVar.scriptPriority, 0x4000, 0, 1, 0, 0);
+    createScriptObj((void *)func_00024A78, req, (int)gcGlobalVar.ptn, 0x4000, 0, 1, 0, 0);
     for (;;) {
         int *g;
         int n = 0;
@@ -1724,7 +1725,7 @@ void unloadCdSeamlessStageFile(int group, int layer)
     void *obj = getChipObjectUnlessLoading(layer, group, &count);
 
     if (obj != 0)
-        createScriptObj((void *)func_00024BA8, obj, gcGlobalVar.scriptPriority, 0x1000, 0, 1, 0, 0);
+        createScriptObj((void *)func_00024BA8, obj, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 void WaitUnloadSeamlessStageObject(int keep)

@@ -3,13 +3,13 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
+#include "gc_global.h"
 #include "vu0.h"
 #include "gamecore/boss_stat.h"
 
 extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
 extern int SH_GameObjectStatusDEFAULT[];
-extern char gcGlobalVar[];
 extern int D_00179F90;
 extern BossStatus *D_00179F94;
 extern BossStatus *D_00179F98;
@@ -160,7 +160,7 @@ BossStatus *bossStatGetFromIconGObj(char *icon, int *idx, int *byArea)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     BossStatus *e = (BossStatus *)sh[4];
-    int area = GetStageAreaNumberByPos(*(int *)(GetLayoutClass(SCRGetFirstObj(gcGlobalVar + 0x2B0)) + 0x134));
+    int area = GetStageAreaNumberByPos(*(int *)(GetLayoutClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER])) + 0x134));
 
     int n = sh[3];
 
@@ -247,7 +247,7 @@ void bossStatStartDemo(void)
     gameflowBootBossWait = 0;
     if (s->moveHorse) {
         gameflowSetJumpSekiban(1);
-        obj = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+        obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         if (obj != 0) {
             tmp.x = -s->horsePos[0];
             {
@@ -479,7 +479,7 @@ void bossStatSekibanJumpSetHorsePos(BossStatus *boss)
 {
     float center[4] __attribute__((aligned(16)));
     Vector pos __attribute__((aligned(16)));
-    void *horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+    void *horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
 
     if (horse != 0) {
         pos = (Vector){ -boss->horsePos[0], boss->horsePos[1], -boss->horsePos[2], 1.0f };

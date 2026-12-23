@@ -1,8 +1,8 @@
+#include "gc_global.h"
 #include "gamecore/back_stage_gobj_load.h"
 
 extern void *DldSysUndefSymbol;
 extern char _GameObject[];
-extern char gcGlobalVar[];
 extern char backStageGobjSave[];
 extern int gStatGObjDispChk(char *);
 extern int gStatGobjDispGflagChk(char *);
@@ -150,7 +150,7 @@ static int func_00026238(int arg0, StageLayout *r, float *off, int flag, int fla
     gf = 0;
     if (res)
         gf = gStatGobjDispGflagChk(res);
-    r->obj = loadObj(ref, req, (void *)arg0, flag2 ? gcGlobalVar + 0x280 : 0, gf, 4);
+    r->obj = loadObj(ref, req, (void *)arg0, flag2 ? &gcGlobalVar.grp280 : 0, gf, 4);
     if (*(short *)(obj + 0xC) >= 0)
         resetTreeId(*(short *)(obj + 0xC));
 ret0:

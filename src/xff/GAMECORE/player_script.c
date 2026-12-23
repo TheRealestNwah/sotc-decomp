@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
@@ -110,7 +111,7 @@ static inline void vadd(void *out, void *a, void *b)
 /* Gives the player a weapon and switches to it. */
 void SCRPlayerGetWeapon(int weapon)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     PlayerWork *w;
     int old;
     int r;
@@ -130,7 +131,7 @@ void SCRPlayerGetWeapon(int weapon)
 /* Takes a weapon away, switching if it was in hand. */
 void SCRPlayerLostWeapon(int weapon)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     PlayerWork *w;
     int old;
     int r;
@@ -230,7 +231,7 @@ void nico_playerBeginHoistSword(void *a)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(a);
     func_00079220(a, w);
-    begin_nico_sight_on(w->sightOn, a, gcGlobalVar + 0x230, GetWeaponRange());
+    begin_nico_sight_on(w->sightOn, a, &gcGlobalVar.collisionGroups[OBJ_PLAYER], GetWeaponRange());
 }
 
 /* Stops aiming with the raised sword. */
@@ -503,7 +504,7 @@ void playerWeaponChangeIconMax(void)
 {
     void *temp_v0;
 
-    temp_v0 = SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B0);
+    temp_v0 = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     if (temp_v0 != 0) {
         GetSCRCharaAIWorkPtr(temp_v0)->weaponIconMax = 1;
     }
@@ -534,7 +535,7 @@ void player_setWeaponScriptSwitch(void *actor, WeaponScriptDefinition *weapon)
 /* Whether the given object's geometry passes through the player. */
 int nico_CheckPlayerThroughObject(char *o)
 {
-    void *p = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+    void *p = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     if (p == 0) return 0;
     return checkThroughObject(p, o);
 }
@@ -578,7 +579,7 @@ void nico_CreatePlayerGetItemObject(void *node, void *parent)
     req.f[0] = 0;
     req.f[1] = 0;
     req.f[2] = 0;
-    loadObj(parent, &req, rootPtn, gcGlobalVar + 0x280, 0, 4);
+    loadObj(parent, &req, rootPtn, &gcGlobalVar.grp280, 0, 4);
 }
 
 /* The flag that turns off automatic horse control. */
@@ -626,7 +627,7 @@ unsigned char isWeaponTargetMarker(void *actor)
 /* Whether the weapon target is within reach of the object. */
 int isWeaponTargetReady(void *object)
 {
-    void *target = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+    void *target = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     ObjLayout *targetLayout;
     ObjLayout *layout;
     float distance;
@@ -764,7 +765,7 @@ void SCRPlayerCallHorse(void *actor)
 
     GetSCRCharaAIWorkPtr(actor)->horseCalled = 1;
     temp_s0 = get_game_camera(get_main_cameraman());
-    temp_v0 = SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B4);
+    temp_v0 = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     if (temp_v0 != 0) {
         begin_object_interest_game_camera(temp_s0, temp_v0);
     }
@@ -969,7 +970,7 @@ void torchAttached(void *actor, float fparg0)
     if (temp_v0->held.weapon == 9) {
         temp_v0->torch.limit = fparg0;
         temp_v0->torch.out = 0;
-        temp_v0->torch.time = (float) (*(float *)((char *)(((unsigned char *)gcGlobalVar)) + 0x180));
+        temp_v0->torch.time = (float) gcGlobalVar.gameDelta;
     }
 }
 
@@ -1115,7 +1116,7 @@ void nico_playerIK_attention_head(void **arg)
         request_end_motion_ik_interest(w->headInterest);
         v = (*(s128 *)ZeroPoint);
     }
-    doit_motion_ik_interest(w->headInterest, arg, &v, *(float *)(gcGlobalVar + 0x180));
+    doit_motion_ik_interest(w->headInterest, arg, &v, gcGlobalVar.gameDelta);
 }
 
 /* Turns the chest toward the point of interest. */
@@ -1131,7 +1132,7 @@ void nico_playerIK_attention_chest(void **arg)
         request_end_motion_ik_interest(w->chestInterest);
         v = (*(s128 *)ZeroPoint);
     }
-    doit_motion_ik_interest(w->chestInterest, arg, &v, *(float *)(gcGlobalVar + 0x180));
+    doit_motion_ik_interest(w->chestInterest, arg, &v, gcGlobalVar.gameDelta);
 }
 
 /* Requests func_0007DCB0 at the motion shift. */
@@ -1252,7 +1253,7 @@ void nico_ForceChangePlayerHorseRidingControl(unsigned char *actor)
     char geometry[0x40];
     void *horse;
 
-    horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+    horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     if (horse != 0) {
         PlayerWork *work;
         void *parent;

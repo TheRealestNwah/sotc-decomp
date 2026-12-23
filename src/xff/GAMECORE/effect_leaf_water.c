@@ -1,8 +1,8 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/effect_leaf_water.h"
 
-extern GcGlobal gcGlobalVar;
 extern int DldSysUndefSymbol;
 extern s128 All1Vector;
 extern float ZUnitVector[];
@@ -479,12 +479,12 @@ static void move_leaf(Leaf *a)
         SCALE_F(src, &L.v, o->response);
     }
     __asm__ __volatile__("" ::: "$3");
-    SCALE_F(&L.v, &L.t0, gcGlobalVar.dt);
+    SCALE_F(&L.v, &L.t0, gcGlobalVar.animeDelta);
     vu0_add3(a->vel.f, a->vel.f, &L.t0);
-    SCALE_F(a->vel.f, &L.t1, gcGlobalVar.dt);
+    SCALE_F(a->vel.f, &L.t1, gcGlobalVar.animeDelta);
     vu0_add3(a->pos.f, a->pos.f, &L.t1);
     a->speed = vlenBits(a->vel.f);
-    a->moved = a->moved + a->speed * gcGlobalVar.dt;
+    a->moved = a->moved + a->speed * gcGlobalVar.animeDelta;
     d = vdistBits(a->pos.f, a->home.f);
     if (lim < d) {
         vu0_sub3(&L.t3, a->pos.f, a->home.f);
@@ -495,7 +495,7 @@ static void move_leaf(Leaf *a)
     p = a->work;
     if (p->settings->turns != 0) {
         L.dirA.q = p->force.q;
-        f20 = gcGlobalVar.dt;
+        f20 = gcGlobalVar.animeDelta;
         L.dirA.y = 0.0f;
         vu0_unit3(&L.dirA);
         vu0_normalize3(&L.dirB, a->vel.f);
@@ -580,7 +580,7 @@ static void update_leaf(Leaf *a)
         if (q->emitInterval < a->moved * (f4 * q->emitBySpeed + 1.0f) && q->emitMinSpeed < f4)
             spawn_particles(a);
     }
-    a->gust.age = a->gust.age + gcGlobalVar.dt;
+    a->gust.age = a->gust.age + gcGlobalVar.animeDelta;
 }
 
 /* Ages one particle: fades its level in and out, moves it, and returns it to the free list. */
@@ -624,9 +624,9 @@ static void update_particle(ParticleList *list, Particle *p)
         }
         if (p->active) {
             AI_UpdateVelocity(&p->growSpeed, owner->work->settings->growAccel, owner->work->settings->growSpeedMax);
-            p->size += p->growSpeed * gcGlobalVar.dt;
+            p->size += p->growSpeed * gcGlobalVar.animeDelta;
         }
-        p->time += gcGlobalVar.dt;
+        p->time += gcGlobalVar.animeDelta;
     }
 }
 
@@ -702,7 +702,7 @@ static void collect_motion_nodes(LeafObject *obj, EffectWork *work, Leaf *scale)
 
             idx = e->list;
             __asm__ __volatile__("" : "+r"(idx));
-            objs = (char *)&gcGlobalVar + 0x2A8;
+            objs = &gcGlobalVar.objGroups[0];
             __asm__ __volatile__("" : "+r"(objs));
             { register int a0 asm("$4") = idx * 4; first = SCRGetFirstObj((char *)(a0 + (int)objs)); }
 
@@ -1137,7 +1137,7 @@ static int find_ripple_surface(Leaf *p, int i)
     vu0_add3(pos, p->pos.f, ofs);
     d = 0.1f;
     y = p->pos.f[1];
-    return GetWaterSurfacePositionY(out, pos, gcGlobalVar.waterFinder, y + d, y - d);
+    return GetWaterSurfacePositionY(out, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER], y + d, y - d);
 }
 
 /* Builds the arrow water effect: 25 leaf-like ripple entries, the particle entries and the B_0018AD70 slots.
@@ -1310,7 +1310,7 @@ void arrowWaterMain(LeafObject *obj)
         for (k = 0; k < 25; k++) {
             B_0018AD70[k].prev = B_0018AD70[k].on;
             if (B_0018AD70[k].on != 0)
-                B_0018AD70[k].t += gcGlobalVar.dt;
+                B_0018AD70[k].t += gcGlobalVar.animeDelta;
         }
     }
 }

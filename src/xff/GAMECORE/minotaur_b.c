@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -20,7 +21,6 @@ extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void setRealColJudgeFunc(void *, void (*)(void));
-extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
@@ -116,7 +116,7 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     held.x = ex;
     held.y = ey;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
-        char *grp = gcGlobalVar + 0x238;
+        char *grp = &gcGlobalVar.collisionGroups[OBJ_BOSS];
         if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006A9C0, &held) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
@@ -128,7 +128,7 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006A9C0, &held) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0, T_0006A9C0, &held) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);

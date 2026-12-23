@@ -1,4 +1,5 @@
 /* The discharge special effect: a ring of electric arcs around a point. */
+#include "gc_global.h"
 #include "common.h"
 #include "vu0.h"
 
@@ -44,12 +45,6 @@ typedef struct {
     Vec4 uv;
 } PtclVtx;
 
-typedef struct {
-    char unk0[0x190];
-    float delta;
-} GcGlobalVar;
-
-extern GcGlobalVar gcGlobalVar;
 extern int DldSysUndefSymbol;
 extern int ScriptAnimationObjDef_EEL_THUNDER_CIRCLE;
 extern char ZeroPoint[];
@@ -195,7 +190,7 @@ void dischargeMain(char *obj)
             PtclVtx *v = ptclDisplayListGet(2);
             PtclVtx *p = v;
 
-            if (gcGlobalVar.delta != 0.0f) {
+            if (gcGlobalVar.animeDelta != 0.0f) {
                 iosGetSinCosf(&arc->a, iosGetRandom() * 6.28318548f);
                 iosGetSinCosf(&arc->b, iosGetRandom() * 6.28318548f);
             }

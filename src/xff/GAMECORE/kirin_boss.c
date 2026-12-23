@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "stage_layout.h"
@@ -43,7 +44,7 @@ extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_L;
 extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_R;
 extern KirinNodeDef *SkelFocusDef_BOSS_TAIL_A;
 
-extern char gcGlobalVar[], ZeroPoint[];
+extern char ZeroPoint[];
 extern void *DldSysUndefSymbol;
 extern ObjLayout *GetLayoutClass(void *);
 extern void GetStageCenter(void *, void *);
@@ -290,9 +291,9 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
                     c[3] = 1.0f;
                     req[1] = (int)p;
                     req[2] = (int)c;
-                    o = loadObj(d, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
+                    o = loadObj(d, req, rootPtn, &gcGlobalVar.grp280, 1, 4);
                     if (o) {
-                        isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
+                        isysAddGroupWithLinkParam(o, &gcGlobalVar.grp304, 0, 0);
                         fp->rockCount++;
                     }
                 }
@@ -436,9 +437,9 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                 c[2] = 0.0f;
                 req[1] = (int)p;
                 req[2] = (int)c;
-                o = loadObj(d, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
+                o = loadObj(d, req, rootPtn, &gcGlobalVar.grp280, 1, 4);
                 if (o) {
-                    isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
+                    isysAddGroupWithLinkParam(o, &gcGlobalVar.grp304, 0, 0);
                     fp->rockCount++;
                 }
                 i++;
@@ -471,7 +472,7 @@ static void T_00062CE8(void)
 {
     int *obj = 0;
     int **e;
-    for (e = isysGroupForFirst(gcGlobalVar + 0x304, 0); e != 0; e = isysGroupForNext(e, 0)) {
+    for (e = isysGroupForFirst(&gcGlobalVar.grp304, 0); e != 0; e = isysGroupForNext(e, 0)) {
         obj = *e;
         unloadObj(obj);
     }

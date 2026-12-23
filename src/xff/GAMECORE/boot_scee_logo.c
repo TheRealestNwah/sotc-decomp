@@ -1,9 +1,9 @@
 /* The boot logo sprite menu: fades the logo in, holds it and fades it out. */
 
+#include "gc_global.h"
+
 typedef struct { int a; int *run; int mode; int c; } SpriteParam;
 
-typedef struct { char pad[0x168]; float time; int pad2; float dt; } GV;
-extern GV gcGlobalVar;
 extern int D_0017A998;
 extern void *isysGetThisSubThread(void);
 extern char *GetSpriteMenuClass(void *);
@@ -40,11 +40,11 @@ void bootscelogo(void *arg)
         case 1:
             if (!SpriteMenuIsFadeCheckLayer(t, layer)) {
                 D_0017A998 = 2;
-                start = gcGlobalVar.time;
+                start = gcGlobalVar.realTime;
             }
             break;
         case 2:
-            if (*p.run == 0 && gcGlobalVar.time - start > 3.0f) {
+            if (*p.run == 0 && gcGlobalVar.realTime - start > 3.0f) {
                 SpriteMenuSetDispFlag(t, layer, 0);
                 D_0017A998 = 3;
             }
@@ -59,7 +59,7 @@ void bootscelogo(void *arg)
             cont = 0;
             break;
         }
-        (*(void (**)(void *, int, int, int, float))(m + 0x28))(t, 1, 0, 0, gcGlobalVar.dt);
+        (*(void (**)(void *, int, int, int, float))(m + 0x28))(t, 1, 0, 0, gcGlobalVar.realDelta);
         (*(void (**)(void *))(m + 0x2C))(t);
         scrRun();
     } while (cont);

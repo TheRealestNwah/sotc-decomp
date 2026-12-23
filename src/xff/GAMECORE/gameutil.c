@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -14,7 +15,6 @@
 
 extern s128 YUnitVector;
 extern s128 ZeroPoint;
-extern char gcGlobalVar[];
 extern int D_00179AE8;
 extern s128 D_00179AF0;
 extern int *isysGroupForFirst(void *, int);
@@ -125,7 +125,7 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
     int type;
 
     obj = 0;
-    for (it = isysGroupForFirst(((GcGlobalVar *)gcGlobalVar)->bossGroup, 0); it != 0; it = isysGroupForNext(it, 0)) {
+    for (it = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); it != 0; it = isysGroupForNext(it, 0)) {
         obj = *it;
         boss = obj;
         break;
@@ -134,7 +134,7 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
         isysGroupForExit(obj, 0);
     obj = 0;
     player = 0;
-    for (it = isysGroupForFirst(((GcGlobalVar *)gcGlobalVar)->playerGroup, 0); it != 0; it = isysGroupForNext(it, 0)) {
+    for (it = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_PLAYER], 0); it != 0; it = isysGroupForNext(it, 0)) {
         obj = *it;
         player = obj;
         break;
@@ -790,7 +790,7 @@ void *GAMEUTIL_get_player_obj(void)
     void *o = 0;
     int *g;
 
-    for (g = isysGroupForFirst(gcGlobalVar + 0x2B0, 0); g != 0; g = isysGroupForNext(g, 0)) {
+    for (g = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_PLAYER], 0); g != 0; g = isysGroupForNext(g, 0)) {
         o = (void *)*g;
         found = o;
         break;
@@ -882,7 +882,7 @@ void *GAMEUTIL_get_horse_obj(void)
     void *o = 0;
     int *g;
 
-    for (g = isysGroupForFirst(gcGlobalVar + 0x2B4, 0); g != 0; g = isysGroupForNext(g, 0)) {
+    for (g = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_HORSE], 0); g != 0; g = isysGroupForNext(g, 0)) {
         o = (void *)*g;
         found = o;
         break;
@@ -980,7 +980,7 @@ void *GAMEUTIL_get_boss_obj(void)
     void *o = 0;
     int *g;
 
-    for (g = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); g != 0; g = isysGroupForNext(g, 0)) {
+    for (g = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); g != 0; g = isysGroupForNext(g, 0)) {
         o = (void *)*g;
         found = o;
         break;
@@ -1494,7 +1494,7 @@ static int func_0000A898(s128 *out)
     int ok;
     int st;
 
-    for (it = isysGroupForFirst(gcGlobalVar + 0x2B8, 0); it != 0; it = isysGroupForNext(it, 0)) {
+    for (it = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); it != 0; it = isysGroupForNext(it, 0)) {
         obj = (void *)*it;
         boss = obj;
         break;

@@ -1,4 +1,5 @@
 /* Physics tests (a rolling ball and a pendulum) and the accessors of their parameters. */
+#include "gc_global.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -35,15 +36,7 @@ extern void glEnd(void);
 extern void glBlendFunc(int, int);
 extern void glVertex3fv(void *);
 extern void scrRun(void);
-typedef struct {
-    char unk0[0x180];
-    float dt;
-    float rate; /* 1 / dt */
-    char unk188[0xA8];
-    char col[1];
-} GcGlobalVar;
 
-extern GcGlobalVar gcGlobalVar;
 extern char UnitMatrix[];
 extern char XUnitVector[];
 extern char YUnitVector[];
@@ -217,13 +210,13 @@ void nico_balltest(void)
     while (--i != -1) {
         float dt;
 
-        dt = gcGlobalVar.dt;
+        dt = gcGlobalVar.gameDelta;
         UpdateLayoutClassPastSimpleGeometry(lc);
         lc->vel[1] += D_0017A9B8 * -14.6999989f * dt;
         vu0_scale3(&step, lc->vel, dt);
         vu0_add3((char *)lc->worldPos, (char *)lc->worldPos, &step);
         ((Vec4 *)lc->worldPos)->f[1] += D_0017A9B8 * -14.6999989f * 0.5f * dt * dt;
-        GetCollisionDB(finder, gcGlobalVar.col, th, lc->worldPos, lc->lastWorldPos, 0.5f);
+        GetCollisionDB(finder, &gcGlobalVar.collisionGroups[OBJ_PLAYER], th, lc->worldPos, lc->lastWorldPos, 0.5f);
         if (SlideCollisionFinder4D(res, lc->lastWorldPos, lc->worldPos, 0.5f, finder, 0, 0.001f) != 0) {
             Vec4 diff;
             Vec4 q;
@@ -238,15 +231,15 @@ void nico_balltest(void)
             SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(len * 32768.0f / 3.14159262f), &rot);
             vu0_quatMul((char *)lc->worldQuat, &q, (char *)lc->worldQuat);
             up.q = rot.q;
-            spin = len * gcGlobalVar.rate;
+            spin = len * gcGlobalVar.gameRate;
         } else {
-            SetQuaternionByAxisRotateVWithNoRegularize(&rot, (int)(spin * gcGlobalVar.dt * 32768.0f / 3.14159262f),
+            SetQuaternionByAxisRotateVWithNoRegularize(&rot, (int)(spin * gcGlobalVar.gameDelta * 32768.0f / 3.14159262f),
                                                       &up);
             vu0_quatMul((char *)lc->worldQuat, &rot, (char *)lc->worldQuat);
         }
         vu0_normalize4((char *)lc->worldQuat);
-        charrootdyn_getvelocity(lc->vel, lc->worldPos, lc->lastWorldPos, gcGlobalVar.rate);
-        UpdateLayoutClassSimpleGeometry(lc, gcGlobalVar.rate);
+        charrootdyn_getvelocity(lc->vel, lc->worldPos, lc->lastWorldPos, gcGlobalVar.gameRate);
+        UpdateLayoutClassSimpleGeometry(lc, gcGlobalVar.gameRate);
         iosTransMatrixF(lc->matrices, lc->matrices, 0.0f, 0.5f, 0.0f);
         UpdateLayoutClassGeometry(lc);
         scrRun();
@@ -279,7 +272,7 @@ void nico_pendulumtest(void)
     UpdateLayoutClassParentSimpleGeometry(lc);
     InitCollisionFinder(finder, *th, 0x80);
     geo = (char *)lc + 0xC0;
-    GetCollisionDB(finder, gcGlobalVar.col, th, lc->worldPos, lc->worldPos, 1.6499999f);
+    GetCollisionDB(finder, &gcGlobalVar.collisionGroups[OBJ_PLAYER], th, lc->worldPos, lc->worldPos, 1.6499999f);
     memset(&vel, 0, 16);
     plane = GetGeometryPointerSurfacePlane(geo);
     memset(&arm, 0, 16);
@@ -290,10 +283,10 @@ void nico_pendulumtest(void)
         float s;
 
         prev.q = pos.q;
-        dt = gcGlobalVar.dt;
+        dt = gcGlobalVar.gameDelta;
         UpdateLayoutClassPastSimpleGeometry(lc);
         UpdateLayoutClassParentSimpleGeometry(lc);
-        UpdateLayoutClassSimpleGeometry(lc, gcGlobalVar.rate);
+        UpdateLayoutClassSimpleGeometry(lc, gcGlobalVar.gameRate);
         vel.f[1] += D_0017A9B8 * -14.6999989f * dt;
         vu0_add3(&pos, &pos, scale3r(&step, &vel, dt));
         pos.f[1] += D_0017A9B8 * -14.6999989f * 0.5f * dt * dt;
@@ -321,7 +314,7 @@ void nico_pendulumtest(void)
             vu0_sub3(&arm, &pos, base);
         }
         vu0_sub3(&vel, &pos, &prev);
-        vu0_scale3(&vel, &vel, gcGlobalVar.rate);
+        vu0_scale3(&vel, &vel, gcGlobalVar.gameRate);
         if (hit == 0) {
             float f = length3(&vel) * D_0017A9BC;
             f = (1.0f < f) ? 1.0f : f;

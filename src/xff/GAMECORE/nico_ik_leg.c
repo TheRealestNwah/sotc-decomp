@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/nico_ik_leg.h"
 #include "vu0.h"
@@ -26,7 +27,6 @@ typedef struct {
 
 extern int *DldSysUndefSymbol;
 extern int CharIkTypeDef_PINATTACKIK[];
-extern char gcGlobalVar[];
 extern int ScrIntrDef_DEAD_BOSS;
 extern char *GameObject_PROTO_WALL;
 extern Vec4 IdentityQuaternion;
@@ -919,9 +919,9 @@ static inline void turnTo(float *out, float *from, float *to, float rate, float 
 
 static inline float deltaTime(void)
 {
-    char *g = gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
 
-    return *(float *)(g + 0x180);
+    return g->gameDelta;
 }
 
 static inline float minF(float a, float b)
@@ -1349,7 +1349,7 @@ static void func_000396F0(float *quat, float *pos, IkLegWork *f)
 
                 left = remainingTime(chr);
                 {
-                    char *g = gcGlobalVar;
+                    char *g = (char *)&gcGlobalVar;
 
                     dt = *(float *)(g + 0x190);
                 }
@@ -1368,7 +1368,7 @@ static void func_000396F0(float *quat, float *pos, IkLegWork *f)
                 dir[2] += acc[2];
                 dir[3] = 0.0f;
                 {
-                    char *g = gcGlobalVar;
+                    char *g = (char *)&gcGlobalVar;
 
                     vu0_scale4(next, dir, *(float *)(g + 0x190));
                 }
@@ -1418,7 +1418,7 @@ void nico_IK_footPosCalc(IkLegWork *f)
             float *weight = &ik->weight;
             float t = *time;
             if (t >= 0.0f && *weight > 0.0f) {
-                t -= *(float *)(gcGlobalVar + 0x180);
+                t -= gcGlobalVar.gameDelta;
                 *time = t;
                 if (t > 0.0f) {
                     float s = t / *weight;
@@ -1477,7 +1477,7 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
         float *weight = &ik->weight;
         float t = *time;
         if (t >= 0.0f && *weight > 0.0f) {
-            t -= *(float *)(gcGlobalVar + 0x180);
+            t -= gcGlobalVar.gameDelta;
             *time = t;
             if (t > 0.0f) {
                 float s = t / *weight;

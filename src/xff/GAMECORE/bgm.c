@@ -1,7 +1,7 @@
+#include "gc_global.h"
 #include "gamecore/bgm.h"
 
 extern BgmRequest B_001888E8[3];
-extern char gcGlobalVar[];
 extern void *adpcmScriptTickProc;
 extern void *memset(void *, int, unsigned int);
 extern void adpcmDeleteAdpcmSeq(int);
@@ -82,7 +82,7 @@ static void func_000306C0(void)
             if (!((r->flags >> 2) & 1)) {
                 if (!(r->attr & 0x100))
                     break;
-                if (SCRGetFirstObj(gcGlobalVar + 0x2B8))
+                if (SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]))
                     break;
             }
             r->state = 7;
@@ -92,7 +92,7 @@ static void func_000306C0(void)
             r->state = 5;
             break;
         case 5:
-            if ((r->attr & 0x100) && !SCRGetFirstObj(gcGlobalVar + 0x2B8)) {
+            if ((r->attr & 0x100) && !SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS])) {
                 r->fade = 0.2f;
                 r->flags |= 4;
             }

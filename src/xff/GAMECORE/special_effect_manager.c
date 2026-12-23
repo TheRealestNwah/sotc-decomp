@@ -1,5 +1,7 @@
 /* Creates and updates the special effect objects. */
 
+#include "gc_global.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef union { void *p; int i; } UPtr;
@@ -10,8 +12,6 @@ typedef struct EffDef {
     void (*update)(void *);
     int (*size)(struct EffDef *);
 } EffDef;
-
-extern char gcGlobalVar[];
 
 extern char *_isysCreateObj(void *, int, int, int, int, int);
 extern void *iosMallocAlign(int, int, int);
@@ -51,7 +51,7 @@ char *createSpecialEffectObj(void *grp, EffDef *def, Vec4 **pp)
 void updateSpecialEffectManager(void)
 {
     void *last = 0;
-    void **entry = isysGroupForFirst(gcGlobalVar + 0x300, 0);
+    void **entry = isysGroupForFirst(&gcGlobalVar.grp300, 0);
 
     while (entry != 0) {
         last = *entry;

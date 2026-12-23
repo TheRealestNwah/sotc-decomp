@@ -1,5 +1,6 @@
 /* Edges and cliffs the player can catch when about to fall. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"

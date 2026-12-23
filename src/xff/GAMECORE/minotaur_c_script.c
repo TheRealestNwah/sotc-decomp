@@ -3,12 +3,12 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
 
-extern GcGlobal gcGlobalVar;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
@@ -638,7 +638,7 @@ static void func_0006C328(int *arg0)
                 }
             }
         }
-        vu0_scale3(L.v20, vel, gcGlobalVar.frameTime);
+        vu0_scale3(L.v20, vel, gcGlobalVar.gameDelta);
         vu0_add3(V(s4, 0x134), V(s4, 0x138), L.v20);
         hitPlayer = 0;
         hit = 0;
@@ -765,7 +765,7 @@ static void func_0006C328(int *arg0)
             GetQuaternionByAxisDirZY(V(me, 0x13C), L.v20, YUnitVector);
         }
         UpdateLayoutClassGeometry(s4);
-        t += gcGlobalVar.frameTime;
+        t += gcGlobalVar.gameDelta;
         if (t > 20.0f)
             isysRequestDeleteObj(self);
         scrRunM(1);
@@ -875,7 +875,7 @@ static void func_0006D2E8(void)
 
     isysGetThisSubThread();
     do {
-        t += gcGlobalVar.frameTime;
+        t += gcGlobalVar.gameDelta;
         scrRunM(1);
     } while (t < 5.0f);
 }

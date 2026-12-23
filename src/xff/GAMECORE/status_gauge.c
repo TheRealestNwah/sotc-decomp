@@ -1,4 +1,5 @@
 /* The status gauge bar: drawing, its palette and its displayed value. */
+#include "gc_global.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -21,15 +22,8 @@ typedef struct {
 } Bar;
 
 typedef struct {
-    char unk0[0x180];
-    float dt;
-} GcGlobalVar;
-
-typedef struct {
     float f[4];
 } __attribute__((aligned(16))) Float4;
-
-extern GcGlobalVar gcGlobalVar;
 
 extern void *memset(void *, int, unsigned int);
 extern int texGetCSM1Idx(int);
@@ -66,7 +60,7 @@ void drawbar(Bar *p, float alpha)
     cur = p->cur;
     hl.f[3] = 0.3f;
     if (value < cur) {
-        float n = cur - p->speed * gcGlobalVar.dt * 30.0f;
+        float n = cur - p->speed * gcGlobalVar.gameDelta * 30.0f;
         p->cur = n;
         if (n <= value) {
             p->cur = value;

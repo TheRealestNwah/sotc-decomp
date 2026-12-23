@@ -2,17 +2,6 @@
 #define GAMECORE_GAMEFLOW_H
 
 typedef struct {
-    char pad0[0x178];
-    float time;
-    char pad17C[0x1AC - 0x17C];
-    int menuOpen;
-    char pad1B0[0x280 - 0x1B0];
-    char group[0x2B0 - 0x280];
-    char objList[4];
-    char horseList[4];
-} GcGlobal;
-
-typedef struct {
     int pad0;
     int status;
 } ScriptCtrlDef;

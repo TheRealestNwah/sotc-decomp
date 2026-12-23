@@ -1,5 +1,6 @@
 /* The GAMECORE Buddha missile Source group (nico_buddhaStart .. SCRFuncBuddhaMissileMain2): start-up and missiles. */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -31,7 +32,6 @@ extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *
 extern void *GetSCRCharaAIWorkPtr(void *);
 extern float RO_0017D12C;
 extern int *DldSysUndefSymbol;
-extern char gcGlobalVar[];
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
@@ -144,7 +144,7 @@ void SCRFuncBuddhaMissileMain(void *actor, int a1, int a2, int a3, int a4, int a
             ai->shotKind = 2;
         }
     }
-    ai->missileTimer += *(float *)(gcGlobalVar + 0x180);
+    ai->missileTimer += gcGlobalVar.gameDelta;
 }
 
 void SCRFuncBuddhaMissileInit2(void *actor)
@@ -184,11 +184,11 @@ void SCRFuncBuddhaMissileMain2(void *actor, int aim, int count, int a3, int a4, 
                 ai->shotCount = 0;
             }
         }
-        ai->burstWait -= *(float *)(gcGlobalVar + 0x180);
+        ai->burstWait -= gcGlobalVar.gameDelta;
     } else {
         if (wait <= ai->missileTimer)
             ai->bursting = 1;
-        ai->missileTimer += *(float *)(gcGlobalVar + 0x180);
+        ai->missileTimer += gcGlobalVar.gameDelta;
     }
 }
 

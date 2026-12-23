@@ -1,14 +1,6 @@
 #ifndef GAMECORE_PLAYER_EXPRESSION_H
 #define GAMECORE_PLAYER_EXPRESSION_H
 
-/* GAMECORE player expression (src/xff/GAMECORE/player_expression.c). Names of fields and types are descriptive; a field
- * named rateNN is at offset 0xNN. */
-
-typedef struct {
-    char pad0[0x180];
-    float dt;
-} GcGlobal;
-
 /* One expression type's parameters, set by func_00081FF0; angles in degrees. */
 typedef struct {
     float speed;

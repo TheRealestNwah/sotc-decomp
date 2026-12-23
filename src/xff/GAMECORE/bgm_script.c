@@ -3,6 +3,7 @@
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
    package tables and the BGM script signal bits. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/bgm_script.h"
 
@@ -121,7 +122,7 @@ static inline void *firstObj(void)
 {
     if (D_0017A960 == 0) {
         D_0017A960 = 1;
-        D_0017A968 = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+        D_0017A968 = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     }
     return D_0017A968;
 }
@@ -130,12 +131,12 @@ static inline void *secondObj(void)
 {
     if (D_0017A964 == 0) {
         D_0017A964 = 1;
-        D_0017A96C = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+        D_0017A96C = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
     return D_0017A96C;
 }
 
-#define NOW (*(float *)(gcGlobalVar + 0x178))
+#define NOW gcGlobalVar.gameTime
 
 #define FINISH_UNLESS_FADING()                                         \
     do {                                                               \
@@ -221,8 +222,8 @@ static void func_0002E510(Entry *e, int n, int prio, Play *skip, Play **pp, void
                 break;
             if (execCondition(ctx, &e->handle) == 0) {
                 {
-                    char *g = gcGlobalVar;
-                    cur->tmr28.t += *(float *)(g + 0x180);
+                    GcGlobalVar *g = &gcGlobalVar;
+                    cur->tmr28.t += g->gameDelta;
                 }
                 if (!(e->limit < cur->tmr28.t))
                     break;
@@ -271,7 +272,7 @@ static void func_0002E7A8(Entry *e, int n, int prio, Play **cur, Play **last, vo
                 if (e->keep != 0)
                     break;
                 if (execCondition(ctx, &e->cond) == 0) {
-                    { char *g = gcGlobalVar; p->tmr2C.t += *(float *)(g + 0x180); }
+                    { GcGlobalVar *g = &gcGlobalVar; p->tmr2C.t += g->gameDelta; }
                     if (!(e->limit2 < p->tmr2C.t))
                         break;
                     stopPlayIfOpen(p);
@@ -369,7 +370,7 @@ static void func_0002EBE0(void)
             int cnt = 0;
             int area;
             int odd = rev & 1;
-            void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+            void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
             if (obj != 0)
                 area = GetStageAreaNumberByPos(((ObjLayout *)GetLayoutClass(obj))->worldPos);
             else
@@ -433,8 +434,8 @@ static void func_0002EBE0(void)
             }
         } else if (kind != D_0017A970->mode && any == 0) {
             if (D_0017A970->state == 4) {
-                char *g = gcGlobalVar;
-                if (*(float *)(g + 0x178) - D_0017A970->start > 1.0f) {
+                GcGlobalVar *g = &gcGlobalVar;
+                if (g->gameTime - D_0017A970->start > 1.0f) {
                     void *p = getPlayerLastParentObj();
                     if (p != 0 && p != firstObj() && p != secondObj())
                         FINISH_UNLESS_FADING();

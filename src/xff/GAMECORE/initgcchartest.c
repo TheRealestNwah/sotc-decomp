@@ -1,8 +1,8 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/initgcchartest.h"
 #include "gamecore/script_main.h"
 
-extern GcTaskGlobals gcGlobalVar;
 extern int rootPtn;
 extern int D_00179E90;
 extern int D_00179E94;
@@ -111,8 +111,8 @@ static void func_0000A990(int arg)
 {
     int w = getDrawScreenWidth();
     int h = getDrawScreenHeight();
-    void *cm = create_cameraman(&rootPtn, 45.0f, gcGlobalVar.v274, gcGlobalVar.v22C, gcGlobalVar.v230,
-                                gcGlobalVar.v230, w, h);
+    void *cm = create_cameraman(&rootPtn, 45.0f, &gcGlobalVar.grp274, &gcGlobalVar.collisionGroups[1], &gcGlobalVar.collisionGroups[OBJ_PLAYER],
+                                &gcGlobalVar.collisionGroups[OBJ_PLAYER], w, h);
     void *clip;
 
     gcCreateScriptObj(func_0000B390, 0, &rootPtn, 0x3000, 0, arg, "cameraman_manager_task");
@@ -194,9 +194,9 @@ static void func_0000AA90(void *group)
 static void func_0000ACF8(void)
 {
     void *info[11] = {
-        gcGlobalVar.v228, gcGlobalVar.v280, gcGlobalVar.v284, gcGlobalVar.v278,
-        gcGlobalVar.v27C, gcGlobalVar.v270, st_playObjAnim, (void *)4,
-        gcGlobalVar.v2AC, setScriptAnimationObjChildStatus, gcGlobalVar.v288,
+        &gcGlobalVar.collisionGroups[0], &gcGlobalVar.grp280, &gcGlobalVar.grp284, &gcGlobalVar.grp278,
+        &gcGlobalVar.grp27C, &gcGlobalVar.grp270, st_playObjAnim, (void *)4,
+        &gcGlobalVar.objGroups[1], setScriptAnimationObjChildStatus, gcGlobalVar.grp288,
     };
 
     SetScriptAnimationGlobalBaseInfo(info);
@@ -220,8 +220,8 @@ static void func_0000ACF8(void)
     CreateBgmThread(&rootPtn);
     gcCreateScriptObj(T_0000B438, 0, &rootPtn, 0x1000, 0, 1, "common_task");
     scrDemoInit();
-    setBossPathColiGroup(gcGlobalVar.v244);
-    setHorsePathColiGroup(gcGlobalVar.v244 + 0x18);
+    setBossPathColiGroup(&gcGlobalVar.collisionGroups[7]);
+    setHorsePathColiGroup(&gcGlobalVar.collisionGroups[13]);
     gcCreateScriptObj(st_reloadtask, 0, &rootPtn, 0x2000, 0, 1, "st_reloadtask");
 }
 
@@ -280,11 +280,11 @@ void nico_kimurateststart(void)
 static void func_0000B130(void)
 {
     for (;;) {
-        gcGlobalVar.t30 = iosGetTCountExtension();
+        gcGlobalVar.ticks[2].start = iosGetTCountExtension();
         if (getFadeValue() != 1.0f) {
             DispDispObjGroupModel(get_main_cameraman_camera_obj());
         }
-        gcGlobalVar.t38 = iosGetTCountExtension();
+        gcGlobalVar.ticks[2].end = iosGetTCountExtension();
         while (__gameMode & 0x10) {
             scrRun();
         }
@@ -296,16 +296,16 @@ void nico_clothdrive(void)
 {
     void *th = isysGetThisSubThread();
     ObjLayout *c = GetLayoutClass(th);
-    GcTaskGlobals *g = &gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
 
     for (;;) {
         if (c->hasParent != 0) {
             UpdateLayoutClassPastSimpleGeometry(c);
             UpdateLayoutClassParentGeometry(c, 0, 0);
-            UpdateLayoutClassSimpleGeometry(c, g->scale);
+            UpdateLayoutClassSimpleGeometry(c, g->gameRate);
         }
         GetLayoutClassWindGeometry(c, c->vel);
-        GetClothDynamics(th, 1, 0, g->dt, g->scale);
+        GetClothDynamics(th, 1, 0, g->gameDelta, g->gameRate);
         scrRun();
     }
 }
@@ -322,9 +322,9 @@ int nico_individualClothOverSurfDetectFunc(char *p, void *pos)
 static void func_0000B298(void)
 {
     for (;;) {
-        gcGlobalVar.tA0 = iosGetTCountExtension();
-        doit_wind_manager(gcGlobalVar.dt);
-        gcGlobalVar.tA8 = iosGetTCountExtension();
+        gcGlobalVar.ticks[9].start = iosGetTCountExtension();
+        doit_wind_manager(gcGlobalVar.gameDelta);
+        gcGlobalVar.ticks[9].end = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -336,12 +336,12 @@ static void T_0000B2E0(void)
 
     for (;;) {
         ptclmanFrameInit();
-        gcGlobalVar.t50 = iosGetTCountExtension();
+        gcGlobalVar.ticks[4].start = iosGetTCountExtension();
         player = GAMEUTIL_get_player_obj();
-        doit_particle_manager(gcGlobalVar.v230, gcGlobalVar.v240, player, func_0000B5E0(), gcGlobalVar.dt,
-                              gcGlobalVar.f170);
+        doit_particle_manager(&gcGlobalVar.collisionGroups[OBJ_PLAYER], &gcGlobalVar.collisionGroups[6], player, func_0000B5E0(), gcGlobalVar.gameDelta,
+                              gcGlobalVar.realDelta);
         disp_particle_manager();
-        gcGlobalVar.t58 = iosGetTCountExtension();
+        gcGlobalVar.ticks[4].end = iosGetTCountExtension();
         updateSpecialEffectManager();
         scrRun();
     }
@@ -369,14 +369,14 @@ static void func_0000B390(void)
     void *clip;
 
     for (;;) {
-        gcGlobalVar.t60 = iosGetTCountExtension();
-        f = gcGlobalVar.dt;
+        gcGlobalVar.ticks[5].start = iosGetTCountExtension();
+        f = gcGlobalVar.gameDelta;
         clip = get_clip_screen(get_camera_obj(get_main_cameraman()));
         set_scissor_screen_size(clip, 0, D_00179E90, D_00179E90);
         set_scissor_screen_size(clip, 1, D_00179E94, D_00179E94);
         update_clip_screen(clip);
         doit_cameraman_manager(f);
-        gcGlobalVar.t68 = iosGetTCountExtension();
+        gcGlobalVar.ticks[5].end = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -427,7 +427,7 @@ static void func_0000B4E0(void)
     for (;;) {
         func_0000AA90(group);
         updatePathInfo();
-        gcGlobalVar.t70 = iosGetTCountExtension();
+        gcGlobalVar.ticks[6].start = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -436,7 +436,7 @@ static void func_0000B4E0(void)
 static void T_0000B530(void)
 {
     for (;;) {
-        gcGlobalVar.t78 = iosGetTCountExtension();
+        gcGlobalVar.ticks[6].end = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -454,7 +454,7 @@ static void T_0000B560(void)
 
 void *initgcchartest(void)
 {
-    return gcCreateScriptObj(func_0000ACF8, 0, gcGlobalVar.ptn308, 0x10000, 0, 1, RO_0017C910);
+    return gcCreateScriptObj(func_0000ACF8, 0, gcGlobalVar.ptn, 0x10000, 0, 1, RO_0017C910);
 }
 
 /* Returns 0 when the player is inside the lake's whistle area. */

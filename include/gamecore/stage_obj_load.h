@@ -4,29 +4,6 @@
 #include "common.h"
 #include "stage_layout.h"
 
-/* GAMECORE stage object loading and the stage reload task (src/xff/GAMECORE/stage_obj_load.c). */
-
-typedef struct {
-    char pad0[0x88];
-    long tcount;
-    char pad90[0x180 - 0x90];
-    float delta;
-    float time;
-    char pad188[0x270 - 0x188];
-    char x270[4];
-    char x274[4];
-    char x278[4];
-    char x27C[4];
-    char x280[4];
-    char x284[4];
-    int x288[8];
-    int x2A8[0x11];
-    int x2EC[4];
-    char x2FC[4];
-    char x300[0xC];
-    int stage;
-} GcGlobal;
-
 typedef struct { char pad0[0xC]; int size; } DldType;
 typedef struct { char pad0[8]; DldType *type; int count; char *data; } DldTable;
 

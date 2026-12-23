@@ -1,4 +1,5 @@
 /* Values that move to a target: over a fixed time (float and vector) or at a speed. */
+#include "gc_global.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -27,8 +28,6 @@ typedef struct {
     float speed;
 } TimeFloatSpeed;
 
-extern char gcGlobalVar[];
-
 void Init_TimeFloatInter(TimeFloatInter *t, float to, float from, float total, float rest)
 {
     t->total = total;
@@ -44,7 +43,7 @@ void Update_TimeFloatInter(TimeFloatInter *t)
 
     if (rest > 0.0f) {
         float total = t->total;
-        float n = rest - *(float *)(gcGlobalVar + 0x180);
+        float n = rest - gcGlobalVar.gameDelta;
         float to = t->to;
         float r;
 
@@ -70,7 +69,7 @@ void Update_TimeFVECTORInter(TimeFVectorInter *t)
     float r;
 
     if (0.0f < t->rest) {
-        t->rest = t->rest - *(float *)(gcGlobalVar + 0x180);
+        t->rest = t->rest - gcGlobalVar.gameDelta;
         r = (t->total - t->rest) / t->total;
         vu0_lerp3(&t->cur, &t->to, &t->from, r);
         if (t->rest <= 0.0f)
@@ -94,7 +93,7 @@ void Update_TimeFloatSpeed(TimeFloatSpeed *t)
     if (target < t->start) {
         dir = -1.0f;
     }
-    t->value += t->speed * dir * *(float *)(gcGlobalVar + 0x180);
+    t->value += t->speed * dir * gcGlobalVar.gameDelta;
     if (dir > 0.0f) {
         if (target < t->value) {
             t->value = target;

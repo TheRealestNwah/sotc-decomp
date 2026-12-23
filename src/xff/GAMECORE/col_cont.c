@@ -1,5 +1,6 @@
 /* Collision attribute tracking: the attributes of what a character stands on. */
 
+#include "gc_global.h"
 #include "object_class.h"
 
 typedef struct {
@@ -16,13 +17,6 @@ typedef struct {
     float timer;
 } ColCont2;
 
-typedef struct {
-    char unk0[0x180];
-    float dt;
-} GcGlobalVar;
-
-extern GcGlobalVar gcGlobalVar;
-
 extern ObjLayout *GetLayoutClass(int);
 extern ObjCharacter *GetCharacterClass(int);
 extern void InitTwoWayLink(void *, void *);
@@ -38,11 +32,11 @@ void ColCont_Reset(ColCont *c)
 void ColCont_Update(ColCont *c, int obj, int keep)
 {
     if (GetLayoutClass(obj)->hasParent == 0) {
-        float dt = gcGlobalVar.dt;
+        float dt = gcGlobalVar.gameDelta;
 
         c->timer += dt;
         if (keep == 0) {
-            c->timer += gcGlobalVar.dt;
+            c->timer += gcGlobalVar.gameDelta;
             if (0.5f < c->timer) {
                 *(int *)&c->timer = 0;
                 c->status = 0;

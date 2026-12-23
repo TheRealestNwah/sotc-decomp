@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
 #include "gamecore/horse_work.h"
@@ -39,15 +40,6 @@ typedef struct ScriptCtrlDef {
     int pad0;
     int status; /* bit number in the control word */
 } ScriptCtrlDef;
-
-typedef struct GlobalVar {
-    char pad0[0x180];
-    float delta; /* 0x180 */
-    char pad184[0xC];
-    float dt; /* 0x190 */
-    char pad194[0x314 - 0x194];
-    int key[10]; /* 0x314: game button bit numbers */
-} GlobalVar;
 
 typedef struct {
     char pad0[8];
@@ -112,7 +104,6 @@ typedef struct {
     Quad q;
 } Geo;
 
-extern GlobalVar gcGlobalVar;
 extern Pad padManagerData;
 extern Vec4 YUnitVector;
 extern char rootPtn[];

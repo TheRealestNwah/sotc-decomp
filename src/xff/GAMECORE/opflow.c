@@ -13,10 +13,10 @@
  * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
  * setDefaultFsEffect()'s delay slot. */
 
+#include "gc_global.h"
 #include "gamecore/opflow.h"
 
 extern char rootPtn[];
-extern char gcGlobalVar[];
 extern unsigned int opFlag;
 extern float B_001885F8;
 extern int B_001885F0, B_001885F4;
@@ -125,7 +125,6 @@ extern void *buttonBgmPlay;
 extern void scriptIntrEntryJump(int, int, void *);
 extern int ScrIntrDef_GAME_NEWSTART, ScrIntrDef_GAME_LOADSTART;
 extern char D_0017A2E8[], D_0017A2F0[];
-
 
 static inline void opAdd(Vec *c, Vec *v)
 {
@@ -244,8 +243,8 @@ void st_opflow(void (*arg0)(void), int *result)
                 }
                 gStatReloadHorseChara();
                 {
-                    int player = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-                    int horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+                    int player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
+                    int horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
                     Vec center;
                     Vec ppos = (Vec){{-sp->ppos[0], sp->ppos[1], -sp->ppos[2]}};
                     Vec3 prot = (Vec3){0.0f, sp->prot, 0.0f};
@@ -277,7 +276,7 @@ void st_opflow(void (*arg0)(void), int *result)
                     scrRun();
                 ReleaseGame(1);
                 reset_game_camera(get_game_camera(get_main_cameraman()));
-                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar + 0x2B0), ScriptCtrlDef_SCRPlayerSleepStart[1]);
+                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), ScriptCtrlDef_SCRPlayerSleepStart[1]);
                 setHorseAIStopFlag(0);
                 setNowLoadingMessageDisplayFlag(0);
                 fadeIn(0.39999998f, 0, 0);

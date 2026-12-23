@@ -1,6 +1,7 @@
 /* Script functions shared by the bosses: start-up and the home and walk AI. */
 
-extern char gcGlobalVar[];
+#include "gc_global.h"
+
 extern char rootPtn[];
 
 extern void *isysGetThisSubThread(void);
@@ -28,10 +29,10 @@ void nico_bossAIWalk(void **a)
 {
     void *t = isysGetThisSubThread();
     void *o = *a;
-    char *g = gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
     for (;;) {
         SCRCharaTurn(t, 1.0f);
-        SCRCharaAccel(t, *(float *)(g + 0x180), 10);
+        SCRCharaAccel(t, g->gameDelta, 10);
         SCRExecBossPostProcess(o);
         isysGetThisSubThread();
         scrRunM(1);

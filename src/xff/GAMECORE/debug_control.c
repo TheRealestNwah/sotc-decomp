@@ -1,5 +1,6 @@
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/debug_control.h"
 #include "vu0.h"
@@ -329,7 +330,6 @@ void ResetCharacterObj(void *obj)
 
 /* A pin on $3 for the 0x358 test (the Original loads it into v1), a local struct for the frame layout, a float third arg for ForceAcceptMotion, an extra int arg for SlideCollisionFinder4D. */
 
-
 #define RADIUS_IF ((void (*)(void *, int, float))DebugDispRadiusIndicator)
 
 static void func_00000218(int obj, int unused)
@@ -497,7 +497,7 @@ static void func_00000568(void *obj, void *camera, float dt)
     DEADZONE(b.y, 1.0f, 0.39999998f)
     size = lenSqXZ(&a);
     if (size > 0.63999988f || (b.y < 0.0f ? b.y < -0.8f : 0.8f < b.y))
-        D_001798C4 += gcGlobalVar.dt;
+        D_001798C4 += gcGlobalVar.realDelta;
     else
         D_001798C4 = 1.0f;
     if (cam != 0)
@@ -582,7 +582,7 @@ static void func_00000B18(void *obj, float dt)
     iosInverseMatrix(m, m);
     GetQuaternionFromMatrix(lay->worldQuat, m);
     UpdateLayoutClassPastSimpleGeometry(lay);
-    UpdateLayoutClassSimpleGeometry(lay, gcGlobalVar.frame);
+    UpdateLayoutClassSimpleGeometry(lay, gcGlobalVar.gameDelta);
 }
 
 static void func_00000F38(void *obj)
@@ -654,10 +654,10 @@ static void func_00001170(void *obj)
     if (c == 0)
         return;
     if ((padManagerData.fA0 & 0x80) != 0) {
-        D_001798E0[0] = gcGlobalVar.time;
+        D_001798E0[0] = gcGlobalVar.realTime;
         D_001798CC = (D_001798CC + 1) % 8;
     }
-    if (gcGlobalVar.time - D_001798E0[0] < 3.0f) {
+    if (gcGlobalVar.realTime - D_001798E0[0] < 3.0f) {
         iosDlPushLayer(0x1E);
         iosInitKPrintfContext(ctx, 0, 1, 0.0f, -getDrawScreenHeight() * 0.5f + 8.0f, 1.0f, 1.0f, 1.0f, 1.0f);
         kprintfContext(ctx, RO_0017C0E0, D_001798E8[D_001798CC]);
@@ -1044,7 +1044,7 @@ int DebugGlobalMoveWith1stController(V4u *out, V4u *in)
     }
     b.f[1] = b.f[1] < 0.0f ? b.f[1] * -b.f[1] : b.f[1] * b.f[1];
     a.f[0] = -a.f[0];
-    GetMoveVectorOnWV(&mv, &a, &b, (int)cls->inverseMatrices, gcGlobalVar.dt * 30.0f);
+    GetMoveVectorOnWV(&mv, &a, &b, (int)cls->inverseMatrices, gcGlobalVar.realDelta * 30.0f);
     vu0_add3(out, in, &mv);
     return 0;
 }
@@ -1161,7 +1161,6 @@ void disphalfarc(void *color, float angle, float radius)
 }
 
 /* Draws a half-arc pillar (or a wedge when in is 0) from angle 0 to ang: top and bottom faces in one colour, then the walls in the other. Each loop has its own t: with one shared variable gcc compares t instead of from at the loop entries. */
-
 
 #define FAN(v, r, y) v[0] = sc[1] * (r); v[1] = (y); v[2] = sc[0] * (r); glVertex3fv(v)
 #define WALL(v, r) v[0] = sc[1] * (r); v[2] = sc[0] * (r); glVertex3f(v[0], h, v[2]); glVertex3f(v[0], -h, v[2])
@@ -1916,16 +1915,16 @@ void DebugSnapShot(void)
         return 0;
     }
 
-    if (0.0f < D_00179920 && 0.29999998211860657f <= gcGlobalVar.time - D_00179920) {
+    if (0.0f < D_00179920 && 0.29999998211860657f <= gcGlobalVar.realTime - D_00179920) {
         D_00179920 = 0.0f;
         return;
     }
     if (padManagerData.f8 & 0x400) {
         if (!(0.0f < D_00179920)) {
-            D_00179920 = gcGlobalVar.time;
+            D_00179920 = gcGlobalVar.realTime;
             return;
         }
-        if (gcGlobalVar.time - D_00179920 < 0.29999998211860657f) {
+        if (gcGlobalVar.realTime - D_00179920 < 0.29999998211860657f) {
             if (getDemoCutName() != 0) {
                 user = username();
                 iosGetClock((unsigned char *)&clk);
@@ -1987,7 +1986,7 @@ static void func_00004E50(Message *src)
     KPrintfContext3D ctx;
 
     for (;;) {
-        if (gcGlobalVar.frame != 0.0f) {
+        if (gcGlobalVar.gameDelta != 0.0f) {
             m.alpha -= 0.1f;
             y -= 16.0f;
         }
@@ -2007,7 +2006,6 @@ typedef struct {
     char pad0[0x130];
     char *name;
 } LayoutClass;
-
 
 /* Lists every layout object with kprintf and returns the one at the selected index D_00179A54 (reset to 0 when
    past the end). The first iosInitKPrintfContext goes through a cast prototype with the second int last (EABI
@@ -2040,7 +2038,7 @@ static void *func_00004F78(void)
         kprintfContext(ctx, RO_0017C648);
     }
     obj = 0;
-    for (link = isysGroupForFirst(gcGlobalVar.group, 0); link != 0; link = isysGroupForNext(link, 0)) {
+    for (link = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); link != 0; link = isysGroupForNext(link, 0)) {
         obj = *link;
         count++;
     }
@@ -2052,7 +2050,7 @@ static void *func_00004F78(void)
     }
     count = 0;
     ob2 = 0;
-    for (lk2 = isysGroupForFirst(gcGlobalVar.group, 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
+    for (lk2 = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
         ob2 = *lk2;
         { int d = D_00179A54; int h; h = count == d; cls = GetLayoutClass(ob2); __asm__("" : "+r"(h)); disp(ctx, h, cls); }
         if (count == D_00179A54) {
@@ -2073,7 +2071,6 @@ static const char RO_0017C678[] = "aterada";
 static const char RO_0017C680[] = "nicotest005";
 
 /* Inlined copy of DebugSetObjectGeometry, which is defined further down. */
-
 
 static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 {
@@ -2159,12 +2156,12 @@ static void func_000052B0(void)
         case 1:
             DEBUG_get_2d_font_disp_position(&px, &py, 0.025f, 0.39f);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 1, gcGlobalVar.time, gcGlobalVar.frame);
+            func_000032A0(ctx2, target, 1, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 2:
             DEBUG_get_2d_font_disp_position(&px, &py, 0.025f, 0.39f);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 0, gcGlobalVar.time, gcGlobalVar.frame);
+            func_000032A0(ctx2, target, 0, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 3:
             COLOR(ctx2, 0.6f, 1.0f, 0.6f, 1.0f, 0);
@@ -2174,7 +2171,7 @@ static void func_000052B0(void)
             py = 13.44f;
             COLOR(ctx2, 1.0f, 1.0f, 1.0f, 1.0f, 0);
             iosSetKPrintfLocateContext(ctx2, px, py);
-            func_000032A0(ctx2, target, 10, gcGlobalVar.time, gcGlobalVar.frame);
+            func_000032A0(ctx2, target, 10, gcGlobalVar.realTime, gcGlobalVar.gameDelta);
             break;
         case 4:
             COLOR(ctx2, 0.6f, 1.0f, 0.6f, 1.0f, 0);
@@ -2206,7 +2203,7 @@ static void func_000052B0(void)
         void **link;
         int obj = 0;
         D_00179A50 = (D_00179A50 + 1) % 3;
-        for (link = isysGroupForFirst(gcGlobalVar.group, 0); link != 0; link = isysGroupForNext(link, 0)) {
+        for (link = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); link != 0; link = isysGroupForNext(link, 0)) {
             obj = *(int *)link;
             ((char *)GetCharacterClass(obj))[0x2B4] = D_00179A50;
         }
@@ -2231,7 +2228,6 @@ static const char RO_0017C718[] = "TGT\xb0\xdc\xc6\xb0\xc3\xe6:%.2f\n";
 
 /* Horse reposition debug: VU0 vadd.xyz of the root position and the target offset (one asm run), then per group object reset + position copy + geometry update. Tricks: a real do-while loop (its loop note gives the Original's alignment nop before the loop head), pos stored to both the root and +0x40 with the root pointer pinned to $a1 (it is GetCharacterClass's second argument) and the first pos copy pinned to $v1, and the charrootdyn/GetClothDynamics arguments set up through register pins (the Original sets them up last argument first). */
 
-
 void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
 {
     s128 pos;
@@ -2252,7 +2248,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                          : "r"((s128 *)lay->worldPos), "r"(ofs), "r"(&pos)
                          : "memory");
     cur = 0;
-    node = isysGroupForFirst((char *)&gcGlobalVar + 0x2B4, 0);
+    node = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_HORSE], 0);
     if (node != 0) {
         iq = IdentityQuaternion;
         zv = &ZeroVector;
@@ -2851,7 +2847,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             D_00179AC0 = 1.0f;
             Q(&D_00179A70) = Q(&pos);
         }
-        vu0_scale3(&w, &D_00179A60, gcGlobalVar.frame);
+        vu0_scale3(&w, &D_00179A60, gcGlobalVar.gameDelta);
         vu0_add3(&v, &D_00179A70, &w);
         vu0_sub3(&d, &v, &pos);
         l = vlen(&d);
@@ -2879,11 +2875,11 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             kprintfContext(ctx, RO_0017C718, fsqrt(speed));
         iosDlPopLayer();
         if (out || moving) {
-            D_00179AC0 += gcGlobalVar.frame;
+            D_00179AC0 += gcGlobalVar.gameDelta;
             if (D_00179AC0 > 1.0f)
                 D_00179AC0 = 1.0f;
         } else {
-            D_00179AC0 -= gcGlobalVar.frame;
+            D_00179AC0 -= gcGlobalVar.gameDelta;
             if (D_00179AC0 < 0.0f)
                 D_00179AC0 = 0.0f;
         }
@@ -2896,12 +2892,12 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             vu0_scale3(&v, &v, -dist);
             vu0_add3(&D_00179AA0, at, &v);
         }
-        GetRayVolumeUncollisionPointForCamera(&w, &D_00179AA0, &pos, &D_00179A90, &gcGlobalVar.x22C, target, 0.2f);
+        GetRayVolumeUncollisionPointForCamera(&w, &D_00179AA0, &pos, &D_00179A90, &gcGlobalVar.collisionGroups[1], target, 0.2f);
         vu0_sub3(&d, at, &w);
         *yaw = iosGetATan2fExact2(d.x, d.z);
         *pitch = iosGetATan2fExact2(d.y, fsqrt(d.x * d.x + d.z * d.z));
-        *yaw += dy * gcGlobalVar.dt;
-        *pitch += dx * gcGlobalVar.dt;
+        *yaw += dy * gcGlobalVar.realDelta;
+        *pitch += dx * gcGlobalVar.realDelta;
         if (FABS(*pitch) >= 1.5550882f)
             *pitch = *pitch < 0.0f ? -1.5550882f : 1.5550882f;
         GAMEUTIL_get_direction_by_yaw_pitch(&d, *yaw, *pitch);
@@ -2939,7 +2935,7 @@ int DebugGlobalMoveWith2ndController(float *out, float *in)
     int r;
 
     r = DebugGetGlobalDiffWith2ndController(d);
-    s = *(float *)((char *)&gcGlobalVar + 0x170) * 30.0f;
+    s = gcGlobalVar.realDelta * 30.0f;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -3139,7 +3135,6 @@ void *getPrintfPerfWarning(void)
 
 typedef struct LayoutObj LayoutObj;
 
-
 void ResetObject(LayoutObj *obj)
 {
     ForceUnparentLayoutObj(obj);
@@ -3263,7 +3258,7 @@ void setFreezeBossFlag(void)
     int o = 0;
     int *g;
 
-    for (g = isysGroupForFirst(gcGlobalVar.group, 0); g != 0; g = isysGroupForNext(g, 0)) {
+    for (g = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); g != 0; g = isysGroupForNext(g, 0)) {
         o = *g;
         *((char *)GetCharacterClass(o) + 0x2B4) = *(unsigned char *)&D_00179A50;
     }
@@ -3349,14 +3344,14 @@ void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
 
 static void func_00008050(void)
 {
-    initVuColiDispWork(&gcGlobalVar.pad184[0x228 - 0x184]);
+    initVuColiDispWork(&gcGlobalVar.collisionGroups[0]);
     for (;;) {
         iosDlPushLayer(0x18);
-        doit_debug_utility(gcGlobalVar.dt);
+        doit_debug_utility(gcGlobalVar.realDelta);
         disp_debug_utility();
         updateVuColiDispWork();
         dispVuColiDispWork();
-        drawGazeTool(gcGlobalVar.time);
+        drawGazeTool(gcGlobalVar.realTime);
         iosDlPopLayer();
         scrRun();
     }

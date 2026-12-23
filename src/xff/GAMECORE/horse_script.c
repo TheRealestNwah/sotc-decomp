@@ -1,4 +1,5 @@
 /* The script conditions and functions of the player's horse. */
+#include "gc_global.h"
 #include "script_ctrl_work.h"
 #include "gamecore/horse_work.h"
 #include "object_class.h"
@@ -14,16 +15,6 @@ typedef union {
     float f[4];
 } VecQ;
 
-typedef struct {
-    char unk0[0x180];
-    float dt;
-    char unk184[0x12C];
-    char player[4];
-    char unk2B4[4];
-    char boss[4];
-} GcGlobalVar;
-
-extern GcGlobalVar gcGlobalVar;
 extern int DldSysUndefSymbol;
 
 extern HorseWork *GetSCRCharaAIWorkPtr(void *);
@@ -72,7 +63,7 @@ void SCRFuncHorseEscapeCounterMain(void *actor)
     float t = ai->escapeTime;
 
     if (t > 0.0f)
-        ai->escapeTime = t - gcGlobalVar.dt;
+        ai->escapeTime = t - gcGlobalVar.gameDelta;
 }
 
 int SCRConditionHorseEscapeCounterChack(void *actor)
@@ -92,7 +83,7 @@ int SCRConditionHorseNeighPermission(void *actor, float period)
 
 int SRCConditionHorseBossChackAll(void)
 {
-    return SCRGetFirstObj(gcGlobalVar.boss) != 0;
+    return SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]) != 0;
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -105,7 +96,7 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 void SRCFuncHorseAngleFromPlayerToHorse(void *obj)
 {
     HorseWork *ai = GetSCRCharaAIWorkPtr(obj);
-    void *pl = SCRGetFirstObj(gcGlobalVar.player);
+    void *pl = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     float m[4][4] __attribute__((aligned(16)));
     VecQ d;
 
@@ -170,7 +161,7 @@ void SRCFuncHorseRayHitColAttr(void *obj, float fwd, float side)
     }
     vu0_scale3(&tmp, &front, fwd);
     vu0_add3(&end, &base, &tmp);
-    if (ClipCollisionDirect(buf, &base, &end, (char *)&gcGlobalVar + 0x234) == 1) {
+    if (ClipCollisionDirect(buf, &base, &end, &gcGlobalVar.collisionGroups[OBJ_HORSE]) == 1) {
         ai->hitAttr = GetGeometryPointerCharColAttr(buf);
     } else {
         ai->hitAttr = 0;
@@ -209,11 +200,11 @@ static inline char *dldResolve(unsigned int *h)
 void SCRFuncFromHorceToPlayerSendKey(void *obj, int a1, int a2, int a3, int a4, int a5, int a6, int a7, unsigned int *h)
 {
     HorseWork *work = GetSCRCharaAIWorkPtr(obj);
-    void *player = SCRGetFirstObj(gcGlobalVar.player);
+    void *player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     char *key = dldResolve(h);
 
     if (0.0f < work->stillTime) {
-        work->stillTime -= gcGlobalVar.dt;
+        work->stillTime -= gcGlobalVar.gameDelta;
         if (work->stillTime < 0.0f)
             work->stillTime = 0.0f;
     }
@@ -244,7 +235,7 @@ int SCRFuncSetPlayerAttainForHorse(void *a, int b, int c, int d, int e)
 
 void SCRFuncHorseEscapeFromBoss(void *obj, float dist)
 {
-    void *boss = SCRGetFirstObj(gcGlobalVar.boss);
+    void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     VecQ v;
 
     if (boss != 0) {
