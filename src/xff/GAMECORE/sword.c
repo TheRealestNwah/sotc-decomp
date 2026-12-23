@@ -3,6 +3,7 @@
  * Inferred file boundaries and the source name are in docs/findings.md. The
  * statics below are the file's whole .data block, in the original order. */
 
+#include "vu0.h"
 #include "gamecore/sword.h"
 
 extern SpriteMenuObjDef *ScriptSpriteMenuObjDef_SPRITE_BOSS_LIFE_LAYOUT;
@@ -271,21 +272,21 @@ static void func_000C11E8(int boss)
 
 /* Quaternion product, as inlined in the original game code. */
 #define VU_QUAT_MUL(dst, a, b) \
-    __asm__ __volatile__( \
-        "lqc2 vf11, 0(%0)\n" \
-        "lqc2 vf12, 0(%1)\n" \
-        "vmul.xyzw vf13, vf11, vf12\n" \
-        "vaddy.x vf13, vf13, vf13y\n" \
-        "vaddz.x vf13, vf13, vf13z\n" \
-        "vsubx.w vf13, vf13, vf13x\n" \
-        "vmulw.xyz vf14, vf12, vf11w\n" \
-        "vmulw.xyz vf15, vf11, vf12w\n" \
-        "vopmula.xyz ACC, vf12, vf11\n" \
-        "vopmsub.xyz vf16, vf11, vf12\n" \
-        "vadd.xyz vf13, vf14, vf15\n" \
-        "vadd.xyz vf13, vf13, vf16\n" \
-        "sqc2 vf13, 0(%2)\n" \
-        : : "r"(a), "r"(b), "r"(dst) : "memory")
+    __asm__ __volatile__(\
+                         "lqc2 vf11, 0(%0)\n" \
+                         "lqc2 vf12, 0(%1)\n" \
+                         "vmul.xyzw vf13, vf11, vf12\n" \
+                         "vaddy.x vf13, vf13, vf13y\n" \
+                         "vaddz.x vf13, vf13, vf13z\n" \
+                         "vsubx.w vf13, vf13, vf13x\n" \
+                         "vmulw.xyz vf14, vf12, vf11w\n" \
+                         "vmulw.xyz vf15, vf11, vf12w\n" \
+                         "vopmula.xyz ACC, vf12, vf11\n" \
+                         "vopmsub.xyz vf16, vf11, vf12\n" \
+                         "vadd.xyz vf13, vf14, vf15\n" \
+                         "vadd.xyz vf13, vf13, vf16\n" \
+                         "sqc2 vf13, 0(%2)\n" \
+                         : : "r"(a), "r"(b), "r"(dst) : "memory")
 
 extern int get_main_particle_effect_lod_from_sheet(int sheet);
 extern int get_sub_particle_effect_lod_from_sheet(int sheet);
@@ -387,18 +388,6 @@ static void func_000C1998(int boss)
     D_0017B080[0] = 1;
 }
 
-/* libvu0's sceVu0Normalize, inlined: dst = normalized xyz of src. */
-#define VU0_NORMALIZE(dst, src)                             __asm__ __volatile__("lqc2 vf05, 0x0(%1)
-"                                  "vmul.xyz vf07, vf05, vf05
-"                           "vmulax.w ACC, vf00, vf07
-"                            "vmadday.w ACC, vf00, vf07
-"                           "vmaddz.w vf07, vf00, vf07
-"                           "vrsqrt Q, vf00w, vf07w
-"                              "vwaitq
-"                                              "vmulq.xyz vf05, vf05, Q
-"                             "sqc2 vf05, 0x0(%0)
-"                                  :                                                       : "r"(dst), "r"(src)                                    : "memory")
-
 static inline float ratio01(float x, float lo, float hi)
 {
     float r = (x - lo) / (hi - lo);
@@ -422,7 +411,7 @@ static void func_000C1BA8(SwordMatrix *m, float power, float ambient)
     float scale;
 
     if (bossStatGetActiveBoss()) {
-        VU0_NORMALIZE(dir, m->dir);
+        vu0_normalize3(dir, m->dir);
         GetQuaternionByAxisDirZY(rot, dir, D_0017B090);
         scale = ambient;
         ambientRatio = ratio01(ambient, minAmbientWeak, maxAmbientWeak);
@@ -447,13 +436,6 @@ extern void boot_weakpoint_hit_effect(void *target, float power);
 extern int ShockList_digi2;
 extern void shockRequest(int shock);
 
-#define VU_SUB_XYZ(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n" \
-                         "lqc2 vf06, 0(%2)\n" \
-                         "vsub.xyz vf05, vf05, vf06\n" \
-                         "sqc2 vf05, 0(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
-
 extern int CheckSCRCharaAIWorkPtr(GameObj *obj);
 extern unsigned long *GetCollisionDBAttributeAdr(void *geom);
 extern int getGameHardMode(void);
@@ -470,21 +452,6 @@ extern void GetGeometryPointerWithCollisionDBDataGlobalPoint(void *dst, void *ge
 #define ATTR_HARD_ONLY (0x8000UL << 41)
 #define ATTR_WEAK_POINT (0xC000UL << 40)
 #define ATTR_TRIGGER (0xF800UL << 20)
-
-/* Distance between the xyz of two vectors. */
-#define VU_DISTANCE(ret, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vsub.xyzw vf07, vf05, vf06\n" \
-                         "vmul.xyz vf07, vf07, vf07\n" \
-                         "vmulax.w ACC, vf00, vf07x\n" \
-                         "vmadday.w ACC, vf00, vf07y\n" \
-                         "vmaddz.w vf07, vf00, vf07z\n" \
-                         "vsqrt Q, vf07w\n" \
-                         "vwaitq\n" \
-                         "cfc2 $2, $vi22\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(a), "r"(b) : "$2")
 
 /* The helpers' debug strings are the file's first .rodata, so they stay with
    the callbacks. getWeakIndexWeak is unused, but its string is still emitted. */
@@ -553,40 +520,6 @@ static inline int isIgnoredSurface(unsigned long attr)
     return 0;
 }
 
-/* Inlined dot product of two vectors' xyz. */
-#define VU_INNER_PRODUCT(ret, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vaddw.x vf07, vf00, vf00w\n" \
-                         "vmul.xyz vf06, vf05, vf06\n" \
-                         "vaddax.x ACC, vf00, vf06x\n" \
-                         "vmadday.x ACC, vf07, vf06y\n" \
-                         "vmaddz.x vf06, vf07, vf06z\n" \
-                         "qmfc2 $2, vf06\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(a), "r"(b) : "$2")
-/* Squared length of a vector's xyz. */
-#define VU_SQUARE_LENGTH(ret, v) \
-    __asm__ __volatile__("lqc2 vf07, 0x0(%1)\n" \
-                         "vmul.xyz vf07, vf07, vf07\n" \
-                         "vaddy.x vf07, vf07, vf07y\n" \
-                         "vaddz.x vf07, vf07, vf07z\n" \
-                         "qmfc2 $2, vf07\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(v) : "$2")
-#define VU_SCALE_XYZW(dst, src, scale) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "qmtc2 %2, vf06\n" \
-                         "vmulx.xyzw vf05, vf05, vf06x\n" \
-                         "sqc2 vf05, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(src), "r"(scale) : "memory")
-#define VU_ADD_XYZW(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vadd.xyzw vf07, vf05, vf06\n" \
-                         "sqc2 vf07, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
-
 extern float SCRGetBossWeakPointAngleFromIndex(GameObj *boss, int part);
 extern float iosGetCosf(float x);
 extern int ClipCollisionDBDoubleSide(void *dst, void *start, void *end, void *geom);
@@ -650,9 +583,9 @@ static void T_000C1D80(void *geom, SwordBeamQuery *q)
     }
     angle = SCRGetBossWeakPointAngleFromIndex(boss, part);
     GetCollisionDBSurfBoundary(boundary, geom);
-    VU_SUB_XYZ(toHit, boundary, &q->pos);
-    VU0_NORMALIZE(dir, toHit);
-    VU_INNER_PRODUCT(dot, dir, q->dir);
+    vu0_sub3(toHit, boundary, &q->pos);
+    vu0_normalize3(dir, toHit);
+    dot = vu0_dot3(dir, q->dir);
     width = CLAMP01(dot);
     width = width - swordLineChangeThreshold;
     width = CLAMP01(width);
@@ -666,9 +599,9 @@ static void T_000C1D80(void *geom, SwordBeamQuery *q)
         return;
     }
     q->bestDot = dot;
-    VU_SCALE_XYZW(end, q->dir, q->dist);
-    VU_ADD_XYZW(end, &q->pos, end);
-    VU_DISTANCE(dist, boundary, &q->pos);
+    vu0_scale4(end, q->dir, q->dist);
+    vu0_add4(end, &q->pos, end);
+    dist = vu0_dist3(boundary, &q->pos);
     if (q->dist < dist) {
         return;
     }
@@ -676,8 +609,8 @@ static void T_000C1D80(void *geom, SwordBeamQuery *q)
         return;
     }
     plane = GetCollisionDBPlane(geom);
-    VU_SQUARE_LENGTH(hitDist, toHit);
-    VU_INNER_PRODUCT(planeDot, plane, q->dir);
+    hitDist = vu0_lengthSq3(toHit);
+    planeDot = vu0_dot3(plane, q->dir);
     q->hit = 1;
     q->dist = hitDist;
     q->planeDot = planeDot;
@@ -725,7 +658,7 @@ static void func_000C2318(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
     if (brightness < 0.0f) {
         brightness = 0.0f;
     }
-    VU_SUB_XYZ(query.dir, marker, pos);
+    vu0_sub3(query.dir, marker, pos);
     power = (brightness - minAmbientLineWeak) / (maxAmbientLineWeak - minAmbientLineWeak);
     query.dir[3] = 1.0f;
     power = CLAMP01(power);
@@ -737,7 +670,7 @@ static void func_000C2318(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
     query.dist = subEffect[0x24 / 4] * subEffect[0x3C / 4]
         + (mainEffect[0x24 / 4] * mainEffect[0x3C / 4]
            - subEffect[0x24 / 4] * subEffect[0x3C / 4]) * power;
-    VU0_NORMALIZE(query.dir, query.dir);
+    vu0_normalize3(query.dir, query.dir);
     GetCollisionDBGroupCallBack(gcGlobalVar.colGroup, T_000C1D80, &query);
     if (query.hit) {
         GetCollisionDBSurfBoundary((float *)(query.geometry + 0x40), query.surface);
@@ -813,7 +746,7 @@ static void T_000C2620(void *geom, SwordGlowQuery *q)
     }
     GetCollisionDBSurfBoundary(boundary, geom);
     boundary[3] = 1.0f;
-    VU_DISTANCE(dist, boundary, &q->pos);
+    dist = vu0_dist3(boundary, &q->pos);
     if (dist < q->dist) {
         int index;
 
@@ -968,19 +901,6 @@ static int T_000C5570(int a, int b);
 static void func_000C5568(int *done);
 static int T_000C5580(void *surface);
 
-#define VU_SCALE_XYZ(dst, src, scale) \
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n" \
-                         "qmtc2 %2, vf06\n" \
-                         "vmulx.xyz vf05, vf05, vf06x\n" \
-                         "sqc2 vf05, 0(%0)\n" \
-                         : : "r"(dst), "r"(src), "r"(scale) : "memory")
-#define VU_ADD_XYZ(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n" \
-                         "lqc2 vf06, 0(%2)\n" \
-                         "vadd.xyz vf05, vf05, vf06\n" \
-                         "sqc2 vf05, 0(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
-
 /* Keep emitter initialization in a semantic inline helper. The union view
    retains the original target-word store ordering with this compiler, and the
    sheet pointer (incremented before the index) the original loop scheduling. */
@@ -1036,9 +956,9 @@ static void func_000C2EB0(sceVu0FVECTOR pos, u_long128 *dir, float power)
     range = subEffect[9] * subEffect[15]
         + (mainEffect[9] * mainEffect[15] - subEffect[9] * subEffect[15]) * power;
     *(u_long128 *)end = *dir;
-    VU0_NORMALIZE(&end, &end);
-    VU_SCALE_XYZ(&end, &end, range);
-    VU_ADD_XYZ(&end, &end, pos);
+    vu0_normalize3(&end, &end);
+    vu0_scale3(&end, &end, range);
+    vu0_add3(&end, &end, pos);
     ((float *)&end)[3] = 1.0f;
     boss = SCRGetFirstObj(gcGlobalVar.playerList + 4);
     geometry = B_0019CEE0;
@@ -1049,8 +969,8 @@ static void func_000C2EB0(sceVu0FVECTOR pos, u_long128 *dir, float power)
     }
     swordFlareHitPlaneAttribute = charrootdyn_getCollisionAttribute(geometry);
     *(u_long128 *)normal = *GetGeometryPointerSurfacePlane(geometry);
-    VU_SCALE_XYZ(offset, &normal, collisionPosOffset);
-    VU_ADD_XYZ(geometry + 0x40, geometry + 0x40, offset);
+    vu0_scale3(offset, &normal, collisionPosOffset);
+    vu0_add3(geometry + 0x40, geometry + 0x40, offset);
     GetQuaternionByAxisDirZY(rotation, (float *)&normal, D_0017B090);
     reaction = (SwordReaction *)(geometry - 0x10);
     SetGeometryPointerGlobalState(geometry, rotation, (float *)(geometry + 0x40));
@@ -1063,19 +983,6 @@ static void func_000C2EB0(sceVu0FVECTOR pos, u_long128 *dir, float power)
         ((union { int i; float f; } *)&reaction->target)->f = 1.0f;
     }
 }
-
-/* Inlined dot product of two vectors' xyz. */
-#define VU_INNER_PRODUCT(ret, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vaddw.x vf07, vf00, vf00w\n" \
-                         "vmul.xyz vf06, vf05, vf06\n" \
-                         "vaddax.x ACC, vf00, vf06x\n" \
-                         "vmadday.x ACC, vf07, vf06y\n" \
-                         "vmaddz.x vf06, vf07, vf06z\n" \
-                         "qmfc2 $2, vf06\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(a), "r"(b) : "$2")
 
 extern void bossStatGetBossCloudPos(sceVu0FVECTOR pos, int boss);
 
@@ -1112,14 +1019,14 @@ static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
         brightness = 0.0f;
     }
     bossStatGetBossCloudPos(cloud, boss);
-    VU_SUB_XYZ(cloud, cloud, pos);
-    VU0_NORMALIZE(cloud, cloud);
+    vu0_sub3(cloud, cloud, pos);
+    vu0_normalize3(cloud, cloud);
     sprWeaponGetMarkerPos(marker);
-    VU_SUB_XYZ(dir, marker, pos);
-    VU0_NORMALIZE(dir, dir);
+    vu0_sub3(dir, marker, pos);
+    vu0_normalize3(dir, dir);
     GetQuaternionByAxisDirZY(rot, dir, D_0017B090);
-    VU_INNER_PRODUCT(dot, dir, cloud);
-    VU_INNER_PRODUCT(power, dir, cloud);
+    dot = vu0_dot3(dir, cloud);
+    power = vu0_dot3(dir, cloud);
     {
         float one = 1.0f;
         float angle = 3.1415926f;
@@ -1167,20 +1074,6 @@ static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
 
 extern void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *dir);
 
-/* libvu0's sceVu0ApplyMatrix, inlined: dst = m * v. */
-#define VU_APPLY_MATRIX(dst, m, v) \
-    __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n" \
-                         "lqc2 vf14, 0x0(%1)\n" \
-                         "lqc2 vf15, 0x10(%1)\n" \
-                         "lqc2 vf16, 0x20(%1)\n" \
-                         "lqc2 vf17, 0x30(%1)\n" \
-                         "vmulax.xyzw ACC, vf14, vf08x\n" \
-                         "vmadday.xyzw ACC, vf15, vf08y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf08z\n" \
-                         "vmaddw.xyzw vf10, vf17, vf08w\n" \
-                         "sqc2 vf10, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(m), "r"(v) : "memory")
-
 extern void *isysGetThisSubThread(void);
 /* The script and display paths use different views of the returned layout. */
 extern void *GetLayoutClass(GameObj *obj);
@@ -1204,12 +1097,12 @@ extern void SetLayoutObjAccessSwitch(GameObj *obj, int on);
 
 static inline void applyMatrix(void *dst, void *m, void *v)
 {
-    VU_APPLY_MATRIX(dst, m, v);
+    vu0_apply(dst, m, v);
 }
 
 static inline void quatMul(void *dst, void *a, void *b)
 {
-    VU_QUAT_MUL(dst, a, b);
+    vu0_quatMul(dst, a, b);
 }
 
 static inline void rotQuat(void *q, int angle, void *axis)
@@ -1262,8 +1155,8 @@ void nico_swordstart(void)
                 b.q = gcGlobalVar.cameraDir;
                 a.v.z += a.v.y;
                 b.v.z += b.v.y;
-                VU0_NORMALIZE(&a, &a);
-                VU0_NORMALIZE(&b, &b);
+                vu0_normalize3(&a, &a);
+                vu0_normalize3(&b, &b);
                 t = angleCos(a.v.z, a.v.x);
                 u = iosGetSinf(iosGetATan2fExact(-b.v.z, b.v.x));
                 t += 1.0f;
@@ -1414,102 +1307,6 @@ static void func_000C3CF8(void)
     gsRegEnd();
 }
 
-/* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
-#define VU_INVERSE_MATRIX(dst, src) \
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n" \
-                         "vsubw.x vf25, vf00, vf00w\n" \
-                         "vmulx.xyz vf28, vf24, vf25x\n" \
-                         "vsub.w vf28, vf28, vf28\n" \
-                         "lq $8, 0x0(%1)\n" \
-                         "lq $9, 0x10(%1)\n" \
-                         "lq $10, 0x20(%1)\n" \
-                         "qmfc2 $11, vf00\n" \
-                         "pextlw $12, $9, $8\n" \
-                         "pextuw $13, $9, $8\n" \
-                         "pextlw $14, $11, $10\n" \
-                         "pextuw $15, $11, $10\n" \
-                         "pcpyld $8, $14, $12\n" \
-                         "pcpyud $9, $12, $14\n" \
-                         "pcpyld $10, $15, $13\n" \
-                         "pcpyud $11, $13, $15\n" \
-                         "qmtc2 $8, vf24\n" \
-                         "qmtc2 $9, vf25\n" \
-                         "qmtc2 $10, vf26\n" \
-                         "vmulax.xyzw ACC, vf24, vf28x\n" \
-                         "vmadday.xyzw ACC, vf25, vf28y\n" \
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n" \
-                         "vmaddw.xyzw vf29, vf00, vf28w\n" \
-                         "vsub.w vf29, vf29, vf29\n" \
-                         "vadd.w vf29, vf29, vf00\n" \
-                         "sqc2 vf24, 0x0(%0)\n" \
-                         "sqc2 vf25, 0x10(%0)\n" \
-                         "sqc2 vf26, 0x20(%0)\n" \
-                         "sqc2 vf29, 0x30(%0)\n" \
-                         : : "r"(dst), "r"(src) \
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory")
-/* dst = a * b */
-#define VU_MUL_MATRIX(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n" \
-                         "lqc2 vf15, 0x10(%1)\n" \
-                         "lqc2 vf16, 0x20(%1)\n" \
-                         "lqc2 vf17, 0x30(%1)\n" \
-                         "lqc2 vf24, 0x0(%2)\n" \
-                         "lqc2 vf25, 0x10(%2)\n" \
-                         "lqc2 vf26, 0x20(%2)\n" \
-                         "lqc2 vf27, 0x30(%2)\n" \
-                         "vmulax.xyzw ACC, vf14, vf24x\n" \
-                         "vmadday.xyzw ACC, vf15, vf24y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n" \
-                         "vmaddw.xyzw vf24, vf17, vf24w\n" \
-                         "vmulax.xyzw ACC, vf14, vf25x\n" \
-                         "vmadday.xyzw ACC, vf15, vf25y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n" \
-                         "vmaddw.xyzw vf25, vf17, vf25w\n" \
-                         "vmulax.xyzw ACC, vf14, vf26x\n" \
-                         "vmadday.xyzw ACC, vf15, vf26y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n" \
-                         "vmaddw.xyzw vf26, vf17, vf26w\n" \
-                         "vmulax.xyzw ACC, vf14, vf27x\n" \
-                         "vmadday.xyzw ACC, vf15, vf27y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n" \
-                         "vmaddw.xyzw vf27, vf17, vf27w\n" \
-                         "sqc2 vf24, 0x0(%0)\n" \
-                         "sqc2 vf25, 0x10(%0)\n" \
-                         "sqc2 vf26, 0x20(%0)\n" \
-                         "sqc2 vf27, 0x30(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
-/* Inlined dot product of two vectors' xyz. */
-#define VU_INNER_PRODUCT(ret, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vaddw.x vf07, vf00, vf00w\n" \
-                         "vmul.xyz vf06, vf05, vf06\n" \
-                         "vaddax.x ACC, vf00, vf06x\n" \
-                         "vmadday.x ACC, vf07, vf06y\n" \
-                         "vmaddz.x vf06, vf07, vf06z\n" \
-                         "qmfc2 $2, vf06\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(a), "r"(b) : "$2")
-/* dst = a x b (xyz), w cleared. */
-#define VU_OUTER_PRODUCT(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vopmula.xyz ACC, vf05, vf06\n" \
-                         "vopmsub.xyz vf07, vf06, vf05\n" \
-                         "vsub.w vf07, vf07, vf07\n" \
-                         "sqc2 vf07, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
-/* dst = a * t + b * (1 - t) (xyz). */
-#define VU_INTER_VECTOR(dst, a, b, t) \
-    __asm__ __volatile__("mfc1 $8, %3\n" \
-                         "qmtc2 $8, vf07\n" \
-                         "lqc2 vf05, 0x0(%1)\n" \
-                         "lqc2 vf06, 0x0(%2)\n" \
-                         "vsubx.w vf08, vf00, vf07x\n" \
-                         "vmulax.xyz ACC, vf05, vf07x\n" \
-                         "vmaddw.xyz vf05, vf06, vf08w\n" \
-                         "sqc2 vf05, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b), "f"(t) : "$8", "memory")
 /* dst = rotation of quaternion q applied to v, plus the translation t. */
 #define VU_QUAT_ROT_TRANS(dst, q, v, t) \
     __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n" \
@@ -1545,13 +1342,6 @@ static void func_000C3CF8(void)
                          "vmaddw.xyzw vf10, vf18, vf08w\n" \
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst), "r"(q), "r"(v), "r"(t) : "memory")
-#define VU_SCALE_XYZW(dst, src, scale) \
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n" \
-                         "qmtc2 %2, vf06\n" \
-                         "vmulx.xyzw vf05, vf05, vf06x\n" \
-                         "sqc2 vf05, 0x0(%0)\n" \
-                         : : "r"(dst), "r"(src), "r"(scale) : "memory")
-
 extern void DispLayoutObjModel(void);
 extern int GetResetCameraFlagForDisplay(void);
 extern void glEnable(int cap);
@@ -1575,30 +1365,30 @@ extern void glVertex3fv(float *v);
 
 static inline void inverseMatrix(void *dst, void *src)
 {
-    VU_INVERSE_MATRIX(dst, src);
+    vu0_invert(dst, src);
 }
 
 static inline void mulMatrix(void *dst, void *a, void *b)
 {
-    VU_MUL_MATRIX(dst, a, b);
+    vu0_mulMatrix(dst, a, b);
 }
 
 static inline float innerProduct(void *a, void *b)
 {
     float r;
 
-    VU_INNER_PRODUCT(r, a, b);
+    r = vu0_dot3(a, b);
     return r;
 }
 
 static inline void outerProduct(void *dst, void *a, void *b)
 {
-    VU_OUTER_PRODUCT(dst, a, b);
+    vu0_cross(dst, a, b);
 }
 
 static inline void interVector(void *dst, void *a, void *b, float t)
 {
-    VU_INTER_VECTOR(dst, a, b, t);
+    vu0_lerp3(dst, a, b, t);
 }
 
 static inline void quatRotTrans(void *dst, void *q, void *v, void *t)
@@ -1608,22 +1398,22 @@ static inline void quatRotTrans(void *dst, void *q, void *v, void *t)
 
 static inline void scaleVector(void *dst, void *src, float scale)
 {
-    VU_SCALE_XYZW(dst, src, scale);
+    vu0_scale4(dst, src, scale);
 }
 
 static inline void subVector(void *dst, void *a, void *b)
 {
-    VU_SUB_XYZ(dst, a, b);
+    vu0_sub3(dst, a, b);
 }
 
 static inline void addVector(void *dst, void *a, void *b)
 {
-    VU_ADD_XYZ(dst, a, b);
+    vu0_add3(dst, a, b);
 }
 
 static inline void normalize(void *dst, void *src)
 {
-    VU0_NORMALIZE(dst, src);
+    vu0_normalize3(dst, src);
 }
 
 static inline float minFloat(float a, float b)
