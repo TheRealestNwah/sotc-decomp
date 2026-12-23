@@ -303,17 +303,9 @@ static const float RO_00181420[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f
 static const union { unsigned int i[2]; float f[2]; } RO_00181440 = { { 0x7FFFFFFF, 0x7FFFFFFF } };
 
 #define NORM_Pt(d) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nvmul.xyz vf7, vf5, vf5\nvmulax.w ACC, vf0, vf7x\nvmadday.w ACC, vf0, vf7y\nvmaddz.w vf7, vf0, vf7z\nvrsqrt Q, vf0w, vf7w\nvwaitq\nvmulq.xyz vf5, vf5, Q\nsqc2 vf5, 0x0(%0)\n" : : "r"(d) : "memory")
-#define F(p, o) (*(float *)((char *)(p) + (o)))
-#define I(p, o) (*(int *)((char *)(p) + (o)))
-#define P(p, o) (*(char **)((char *)(p) + (o)))
 #define V(p, o) ((Vec *)((char *)(p) + (o)))
 #define Q(p) (*(s128 *)(p))
-#define CF(o) (*(float *)(c + (o)))
-#define SETSTATUS(def) CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), (def)->x4)
-#define WF(o) (*(float *)(wk + (o)))
-#define WI(o) (*(int *)(wk + (o)))
-#define OF(o) (*(float *)(obj + (o)))
-#define S(p, o) (*(short *)((char *)(p) + (o)))
+#define SETSTATUS(def) CharaCtrlSetScriptCtrlStatus(*(void **)((char *)obj + 8), (def)->x4)
 
 static inline ResourceTable *resourceTable(ResourceRef *reference)
 {
@@ -1118,14 +1110,14 @@ int getCalcAttackPassagePoint2(void *out, Tmp *o)
     float zero;
     float len;
 
-    vu0_sub4(&dir, pos, P(((char *)o->obj), 0x134));
+    vu0_sub4(&dir, pos, *(char **)((char *)(((char *)o->obj)) + 0x134));
     dir.v.y = 0.0f;
     vu0_unit3(&dir);
     len = vu0_lengthSq3(&dir);
     zero = 0.0f;
     __asm__("" : "+f"(zero));
     if (len == zero) {
-        vu0_sub4(&dir, pos, P(((char *)o->obj), 0x138));
+        vu0_sub4(&dir, pos, *(char **)((char *)(((char *)o->obj)) + 0x138));
         dir.v.y = zero;
         vu0_unit3(&dir);
     }
@@ -1134,7 +1126,7 @@ int getCalcAttackPassagePoint2(void *out, Tmp *o)
     vu0_unit3(&perp);
     switch (w->x154) {
     case 3: {
-        vu0_sub4(&a, (char *)&w->x160, P(((char *)o->obj), 0x134));
+        vu0_sub4(&a, (char *)&w->x160, *(char **)((char *)(((char *)o->obj)) + 0x134));
         vu0_sub4(&b, (char *)&w->x160, (char *)&w->x170);
         a.v.y = zero;
         b.v.y = zero;
@@ -1158,22 +1150,22 @@ int getCalcAttackPassagePoint2(void *out, Tmp *o)
         break;
     }
     case 2: {
-        if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((char *)o->obj), ((char *)o->chr)) == 1 || vu0_distXZ(pos, P(((char *)o->obj), 0x134)) < w->x194) {
+        if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((char *)o->obj), ((char *)o->chr)) == 1 || vu0_distXZ(pos, *(char **)((char *)(((char *)o->obj)) + 0x134)) < w->x194) {
             w->x154 = 3;
             Q((char *)&w->x160) = Q(pos);
-            Q((char *)&w->x170) = Q(P(((char *)o->obj), 0x134));
+            Q((char *)&w->x170) = Q(*(char **)((char *)(((char *)o->obj)) + 0x134));
             {
-                s128 rot = Q(P(((char *)o->obj), 0x13C));
+                s128 rot = Q(*(char **)((char *)(((char *)o->obj)) + 0x13C));
 
                 w->x190 = zero;
                 Q((char *)&w->x180) = rot;
             }
-        } else if (ClipCollisionDirect(&hit, P(((char *)o->obj), 0x134), pos, getPathColiGroup(o->x4)) != 0) {
+        } else if (ClipCollisionDirect(&hit, *(char **)((char *)(((char *)o->obj)) + 0x134), pos, getPathColiGroup(o->x4)) != 0) {
             w->x154 = 3;
             Q((char *)&w->x160) = Q(pos);
-            Q((char *)&w->x170) = Q(P(((char *)o->obj), 0x134));
+            Q((char *)&w->x170) = Q(*(char **)((char *)(((char *)o->obj)) + 0x134));
             {
-                s128 rot = Q(P(((char *)o->obj), 0x13C));
+                s128 rot = Q(*(char **)((char *)(((char *)o->obj)) + 0x13C));
 
                 w->x190 = zero;
                 Q((char *)&w->x180) = rot;
@@ -1200,7 +1192,7 @@ static void func_00100A48(Tmp *o, float *dir, float *v, Vec4 *out)
     Vec4 rot;
     char clip[0x50];
     char mtx[0x40] __attribute__((aligned(16)));
-    char *c;
+    Ctrl *c;
     float d;
     float r;
     int i;
@@ -1209,15 +1201,15 @@ static void func_00100A48(Tmp *o, float *dir, float *v, Vec4 *out)
     c = o->owner;
     d = vu0_dot3(dir, v);
     if (0.0f <= d) {
-        if (CF(0x194) + CF(0x19C) <= vu0_distXZ(c + 0x160, *(void **)(((char *)o->obj) + 0x134)) && 0.8660254f <= d) {
-            *(int *)(c + 0x154) = 2;
+        if (c->x194 + c->x19C <= vu0_distXZ(&c->x160, *(void **)(((char *)o->obj) + 0x134)) && 0.8660254f <= d) {
+            c->x154 = 2;
             func_00103860(o, dir, out);
             goto search;
         }
-        vu0_scale3(tmp.f, dir, CF(0x194) + CF(0x19C));
+        vu0_scale3(tmp.f, dir, c->x194 + c->x19C);
     } else {
-        r = CF(0x194) + CF(0x19C);
-        if (r <= vu0_distXZ(c + 0x160, *(void **)(((char *)o->obj) + 0x134)))
+        r = c->x194 + c->x19C;
+        if (r <= vu0_distXZ(&c->x160, *(void **)(((char *)o->obj) + 0x134)))
             vu0_scale3(tmp.f, dir, -r);
         else
             vu0_scale3(tmp.f, dir, r);
@@ -1227,7 +1219,7 @@ search:
     for (i = 0; i < 8; i++) {
         iosRotMatrixY(mtx, *ang * 0.017453293f);
         vu0_apply(rot.f, mtx, tmp.f);
-        rot.f[1] += CF(0x198) / CF(0x194) * (CF(0x194) + CF(0x19C));
+        rot.f[1] += c->x198 / c->x194 * (c->x194 + c->x19C);
         vu0_add3(out->f, o->x130.f, rot.f);
         out->f[3] = 1.0f;
         ang++;
@@ -1237,12 +1229,12 @@ search:
             break;
     }
     if (i == 8) {
-        tmp.f[1] += CF(0x198) / CF(0x194) * (CF(0x194) + CF(0x19C));
+        tmp.f[1] += c->x198 / c->x194 * (c->x194 + c->x19C);
         vu0_add3(out->f, o->x130.f, tmp.f);
         out->f[3] = 1.0f;
     }
-    *(int *)(c + 0x154) = 1;
-    ((Vec4 *)(c + 0x160))->q = out->q;
+    c->x154 = 1;
+    ((Vec4 *)&c->x160)->q = out->q;
     if (addPassageInsertPos(o->x4, out))
         setRayCutPassageWork(o->x4, 0, 0);
 }
@@ -1340,7 +1332,7 @@ static inline void slerpTo(float *dst, float *q, float t)
     lerpNorm(dst, q, c, t);
 }
 
-static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int arg4, char *obj)
+static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int arg4, Tmp *obj)
 {
     Vec4f p;
     Vec4f d;
@@ -1348,7 +1340,7 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
     Vec4f mq;
     Vec4f z;
     float turn, pitch, turn2, pitch2;
-    char *wk;
+    Ctrl *wk;
     char *pw;
     int go;
     int near;
@@ -1359,35 +1351,35 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
     {
         u_long128 start = *pos;
 
-        __asm__ __volatile__("" : "=r"(wk) : "0"(*(char **)(obj + 0xCC)));
+        __asm__ __volatile__("" : "=r"(wk) : "0"(((char *)obj->owner)));
         *(u_long128 *)p = start;
     }
-    pw = *(char **)(obj + 4);
-    if (WI(0x30) != 0) {
+    pw = *(char **)&obj->x4;
+    if (wk->x30 != 0) {
         getCalcAttackPassagePoint2(p, obj);
         arg4 = 1;
-    } else if (WI(0x3C) == 1) {
+    } else if (wk->x3C == 1) {
         arg4 = 1;
     }
     if (arg4 == 0) {
-        if (getPassageNum(pw) == 2 && WI(0x154) == 1) {
+        if (getPassageNum(pw) == 2 && wk->x154 == 1) {
             arg2 = 0;
             arg3 = 0;
-            *(u_long128 *)p = *(u_long128 *)(obj + 0x110);
+            *(u_long128 *)p = *(u_long128 *)((char *)obj + 0x110);
             __asm__ __volatile__("" ::: "memory");
-            WI(0x40) = 1;
+            wk->x40 = 1;
         } else {
             func_00100D78(p, pos, dir, obj);
         }
     } else if (*(int *)(pw + 0xE0) == 2) {
         func_00100198(p, obj);
     }
-    vu0_sub4(d, p, obj + 0x120);
+    vu0_sub4(d, p, (char *)&obj->x120);
     len = vu0_length3(d);
     vu0_normalize3(d, d);
     getTurnAndPitchFromDir(d, &turn, &pitch);
     {
-        float a = OF(0x184);
+        float a = obj->x184;
         float s = pitch + a;
         if (__builtin_fabsf(s) >= 1.0471975f) {
             if (s >= 0.0f)
@@ -1397,41 +1389,41 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
         }
     }
     if (arg4 != 0) {
-        if (WI(0x3C) == 1) {
-            if (**(int **)(obj + 0x1C) == WI(0xD0)) {
+        if (wk->x3C == 1) {
+            if (*((int *)obj->x1C) == *(int *)&wk->xD0) {
                 go = 0;
                 SETSTATUS(ScriptCtrlDef_SCRBirdHoveringAttack);
-            } else if (len < WF(0xD8)) {
+            } else if (len < wk->xD8) {
                 go = 0;
-                if (WF(0xDC) > WF(0x224))
-                    WF(0x22C) = OF(0x15C);
-                if (len < WF(0xD8))
+                if (wk->xDC > wk->x224)
+                    wk->x22C = obj->x15C;
+                if (len < wk->xD8)
                     SETSTATUS(ScriptCtrlDef_SCRBirdHoveringAttack);
                 else
                     SETSTATUS(ScriptCtrlDef_SCRGlide);
             }
         } else if (*(int *)(pw + 0xE0) == 0) {
-            if (**(int **)(obj + 0x1C) == WI(0xC0)) {
+            if (*((int *)obj->x1C) == *(int *)&wk->xC0) {
                 go = 0;
                 SETSTATUS(ScriptCtrlDef_SCRStop);
-            } else if (len < WF(0x104)) {
+            } else if (len < wk->x104) {
                 go = 0;
-                if (WF(0xCC) > WF(0x224))
-                    WF(0x22C) = OF(0x15C);
-                if (len < WF(0xC8))
+                if (wk->xCC > wk->x224)
+                    wk->x22C = obj->x15C;
+                if (len < wk->xC8)
                     SETSTATUS(ScriptCtrlDef_SCRStop);
                 else
                     SETSTATUS(ScriptCtrlDef_SCRGlide);
             }
-        } else if (WI(0x154) >= 2) {
+        } else if (wk->x154 >= 2) {
             go = 0;
-            if (WI(0x154) == 3 && WF(0x1A0) <= WF(0x190))
+            if (wk->x154 == 3 && wk->x1A0 <= wk->x190)
                 SETSTATUS(ScriptCtrlDef_SCRAttack0);
-            if (WF(0x1A4) > WF(0x224)) {
-                WF(0x22C) = OF(0x15C);
-                if ((unsigned int)(WI(0x154) - 2) < 2)
+            if (wk->x1A4 > wk->x224) {
+                wk->x22C = obj->x15C;
+                if ((unsigned int)(wk->x154 - 2) < 2)
                     SETSTATUS(ScriptCtrlDef_SCRGlide);
-                else if (WI(0x34) != 0)
+                else if (wk->x34 != 0)
                     SETSTATUS(ScriptCtrlDef_SCRFlapWing);
             } else {
                 SETSTATUS(ScriptCtrlDef_SCRGlide);
@@ -1442,75 +1434,75 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
         float tt, ta, tb;
         near = 0;
         ok = 0;
-        tt = len / WF(0x224);
-        ta = calcAngleTime(turn, OF(0x148), *(float *)(*(char **)(obj + 0xCC) + 0x9C),
-                           *(float *)(*(char **)(obj + 0xCC) + 0xA8));
-        tb = calcAngleTime(pitch, OF(0x14C), *(float *)(*(char **)(obj + 0xCC) + 0x98),
-                           *(float *)(*(char **)(obj + 0xCC) + 0xA8));
+        tt = len / wk->x224;
+        ta = calcAngleTime(turn, obj->x148, *(float *)(((char *)obj->owner) + 0x9C),
+                           *(float *)(((char *)obj->owner) + 0xA8));
+        tb = calcAngleTime(pitch, obj->x14C, *(float *)(((char *)obj->owner) + 0x98),
+                           *(float *)(((char *)obj->owner) + 0xA8));
         if (ta * 1.05f <= tt && tb * 1.05f <= tt) {
-            float lim = WF(0x9C);
-            if (lim * 0.5f > __builtin_fabsf(turn) && WF(0x98) * 0.5f > __builtin_fabsf(pitch)) {
-                float f = OF(0x1A0);
+            float lim = wk->x9C;
+            if (lim * 0.5f > __builtin_fabsf(turn) && wk->x98 * 0.5f > __builtin_fabsf(pitch)) {
+                float f = obj->x1A0;
                 near = 1;
-                if (f == 0.0f || WF(0x78) <= f)
+                if (f == 0.0f || wk->x78 <= f)
                     ok = 1;
-            } else if (!(__builtin_fabsf(turn) < lim && __builtin_fabsf(pitch) < WF(0x98))) {
+            } else if (!(__builtin_fabsf(turn) < lim && __builtin_fabsf(pitch) < wk->x98)) {
                 arg2 = 1;
             }
         } else {
             arg2 = 1;
         }
-        if (WF(0x94) > WF(0x224)) {
-            WF(0x22C) = OF(0x15C);
-            if (OF(0x15C) > -0.099999996f) {
+        if (wk->x94 > wk->x224) {
+            wk->x22C = obj->x15C;
+            if (obj->x15C > -0.099999996f) {
                 if (ok != 0) {
-                    if (WI(0x34) != 0)
+                    if (wk->x34 != 0)
                         SETSTATUS(ScriptCtrlDef_SCRFlapWing);
                 } else if (func_001038C8(obj) != 0) {
                     SETSTATUS(ScriptCtrlDef_SCRGlide);
                 }
-            } else if (WI(0x38) != 0) {
+            } else if (wk->x38 != 0) {
                 SETSTATUS(ScriptCtrlDef_SCRHovering);
             }
         } else if (near != 0 && arg3 == 0) {
-            if (WF(0x224) < WF(0x90)) {
-                WF(0x22C) = OF(0x15C);
-                if (OF(0x15C) > -0.099999996f && ok != 0 && WI(0x34) != 0)
+            if (wk->x224 < wk->x90) {
+                wk->x22C = obj->x15C;
+                if (obj->x15C > -0.099999996f && ok != 0 && wk->x34 != 0)
                     SETSTATUS(ScriptCtrlDef_SCRFlapWing);
             }
         } else if (arg2 != 0) {
-            float v = OF(0x160);
-            if (v >= 0.0f && WI(0x38) != 0)
+            float v = obj->x160;
+            if (v >= 0.0f && wk->x38 != 0)
                 SETSTATUS(ScriptCtrlDef_SCRHovering);
             else
-                WF(0x22C) = v;
+                wk->x22C = v;
         } else {
-            float v = OF(0x15C);
+            float v = obj->x15C;
             if (0.0f < v)
-                WF(0x22C) = 0.0f;
+                wk->x22C = 0.0f;
             else
-                WF(0x22C) = v;
+                wk->x22C = v;
         }
     }
-    if (WI(0x154) != 3 && **(int **)(obj + 0x1C) != WI(0xC0) && **(int **)(obj + 0x1C) != WI(0xD0)) {
+    if (wk->x154 != 3 && *((int *)obj->x1C) != *(int *)&wk->xC0 && *((int *)obj->x1C) != *(int *)&wk->xD0) {
         int lock = 0;
         float pp = pitch;
         float tu = turn;
-        float h = OF(0x1A0);
-        if (0.0f < h && 0.0f <= OF(0x184)) {
-            float r = WF(0x6C);
+        float h = obj->x1A0;
+        if (0.0f < h && 0.0f <= obj->x184) {
+            float r = wk->x6C;
             if (0.0f < r && h < r) {
-                if (__builtin_fabsf(iosGetASinfExact(h / r)) < pp + OF(0x184))
+                if (__builtin_fabsf(iosGetASinfExact(h / r)) < pp + obj->x184)
                     lock = 1;
             }
         }
-        calcMoveQuaternion(mq, IdentityQuaternion.f, (float *)(wk + 0x240), WF(0xA8));
+        calcMoveQuaternion(mq, IdentityQuaternion.f, wk->x240.f, wk->xA8);
         vu0_axisZ(z, mq);
         getTurnAndPitchFromDir(z, &turn2, &pitch2);
         if (chkMoveAngle(turn2 * 1.05f, tu) != 0) {
             tu = 0.0f;
         } else {
-            float l = WF(0x9C);
+            float l = wk->x9C;
             float r = __builtin_fabsf(tu) / l;
             if (1.0f < r)
                 r = 1.0f;
@@ -1519,31 +1511,31 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
             tu = r * l;
         }
         if (lock != 0) {
-            pp = -WF(0x98);
+            pp = -wk->x98;
         } else {
-            float a = OF(0x184);
+            float a = obj->x184;
             if (a >= 0.52359874f && pp < 0.0f) {
-                pp = -WF(0x98);
+                pp = -wk->x98;
             } else if (a >= 0.0f && pp < 0.0f && pp - a > -0.52359874f) {
-                pp = -WF(0x98);
-            } else if (a * (OF(0x184) + pp) < 0.0f && 0.6981317f < pp) {
-                pp = WF(0x98);
-            } else if (OF(0x184) * (OF(0x184) + pp) < 0.0f && pp < -0.6981317f) {
-                pp = -WF(0x98);
+                pp = -wk->x98;
+            } else if (a * (obj->x184 + pp) < 0.0f && 0.6981317f < pp) {
+                pp = wk->x98;
+            } else if (obj->x184 * (obj->x184 + pp) < 0.0f && pp < -0.6981317f) {
+                pp = -wk->x98;
             } else if (chkMoveAngle(pitch2 * 1.05f, pp) != 0) {
                 pp = 0.0f;
             } else if (__builtin_fabsf(turn) >= 1.0471975f) {
-                float a2 = OF(0x184);
+                float a2 = obj->x184;
                 float s = a2 + pp;
                 if (s >= 0.0f) {
                     if (0.26179937f < s)
                         pp = 0.26179937f - a2;
-                    pp = adjustAngleForLimit(adjustAngleForLimit(pp, 0.26179937f), WF(0x98));
+                    pp = adjustAngleForLimit(adjustAngleForLimit(pp, 0.26179937f), wk->x98);
                 } else {
-                    pp = adjustAngleForLimit(pp / (turn / WF(0x9C)), WF(0x98) * 0.5f);
+                    pp = adjustAngleForLimit(pp / (turn / wk->x9C), wk->x98 * 0.5f);
                 }
             } else {
-                float l = WF(0x98);
+                float l = wk->x98;
                 float r = __builtin_fabsf(pp) / l;
                 if (1.0f < r)
                     r = 1.0f;
@@ -1553,8 +1545,8 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
             }
         }
         GetQuaternionByEulerYXZ(q, pp, tu, 0.0f);
-        slerpTo((float *)(wk + 0x240), q, OF(0x150));
-        GetQuaternionByEulerYXZ((float *)(wk + 0x260), pitch, turn, 0.0f);
+        slerpTo(wk->x240.f, q, obj->x150);
+        GetQuaternionByEulerYXZ(wk->x260.f, pitch, turn, 0.0f);
     }
 }
 
@@ -2064,46 +2056,46 @@ static void func_00103030(Tmp *p)
 {
     Ctrl *c = p->owner;
 
-    if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == I(((char *)p->chr), 0x510)) {
-    if (I(((char *)p->x1C), 0) == c->x1C0) {
+    if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == *(int *)((char *)(((char *)p->chr)) + 0x510)) {
+    if (*(int *)((char *)(((char *)p->x1C)) + 0) == c->x1C0) {
         Vec quat;
         float m[4][4] __attribute__((aligned(16)));
         Vec mv;
         Vec to;
         float ratio = 1.0f;
 
-        to.q = Q(P(((char *)p->obj), 0x134));
+        to.q = Q(*(char **)((char *)(((char *)p->obj)) + 0x134));
         to.v.y -= c->x1D4 * 2.0f;
         {
             Hit hit;
 
-            if (ClipCollisionDirect(&hit, P(((char *)p->obj), 0x134), &to, gcGlobalVar.x238) != 0) {
+            if (ClipCollisionDirect(&hit, *(char **)((char *)(((char *)p->obj)) + 0x134), &to, gcGlobalVar.x238) != 0) {
                 Vec pot;
                 Vec d;
-                float h = F(P(((char *)p->obj), 0x134), 4) - (hit.pos.v.y + c->x1E4);
+                float h = *(float *)((char *)(*(char **)((char *)(((char *)p->obj)) + 0x134)) + 4) - (hit.pos.v.y + c->x1E4);
 
-                PredictMotionGeometryPotentialWithScaleElem(d.f, pot.f, *(char **)&p->x8, P(((char *)p->x1C), 0), F(((char *)p->x1C), 0xC), -1.0f);
+                PredictMotionGeometryPotentialWithScaleElem(d.f, pot.f, *(char **)&p->x8, *(char **)((char *)(((char *)p->x1C)) + 0), *(float *)((char *)(((char *)p->x1C)) + 0xC), -1.0f);
                 ratio = __builtin_fabsf(h / pot.v.y);
             }
         }
-        GetStabYRotQuaternion(&quat, P(((char *)p->obj), 0x13C));
+        GetStabYRotQuaternion(&quat, *(char **)((char *)(((char *)p->obj)) + 0x13C));
         quatToMatrix(m[0], quat.f);
         unitRow_Move(m[3]);
         mv.q = Q(((char *)p->chr) + 0x9E0);
         mv.v.y *= ratio;
         vu0_apply(&mv, m, &mv);
-        vu0_add3(P(((char *)p->obj), 0x134), P(((char *)p->obj), 0x134), &mv);
+        vu0_add3(*(char **)((char *)(((char *)p->obj)) + 0x134), *(char **)((char *)(((char *)p->obj)) + 0x134), &mv);
         {
             Vec baseQ;
             Vec ea;
             Vec eb;
-            s128 buf[S(((char *)p->obj), 0x1B4)];
+            s128 buf[*(short *)((char *)(((char *)p->obj)) + 0x1B4)];
 
-            GetMotionIntFrame(buf, P(((char *)p->x1C), 0) + 0x50, (int)F(((char *)p->x1C), 8), S(((char *)p->obj), 0x1B4));
+            GetMotionIntFrame(buf, *(char **)((char *)(((char *)p->x1C)) + 0) + 0x50, (int)*(float *)((char *)(((char *)p->x1C)) + 8), *(short *)((char *)(((char *)p->obj)) + 0x1B4));
             GetCharacterClassBaseQ(&baseQ, buf, ((char *)p->chr));
             GetEulerYXZFromQuaternion(&ea, &quat);
             GetEulerYXZFromQuaternion(&eb, &baseQ);
-            GetQuaternionByEulerYXZ(P(((char *)p->obj), 0x13C), eb.v.x, ea.v.y, 0.0f);
+            GetQuaternionByEulerYXZ(*(char **)((char *)(((char *)p->obj)) + 0x13C), eb.v.x, ea.v.y, 0.0f);
         }
     } else {
         Vec to;
@@ -2114,9 +2106,9 @@ static void func_00103030(Tmp *p)
         Vec t;
         float m[4][4] __attribute__((aligned(16)));
 
-        to.q = Q(P(((char *)p->obj), 0x134));
+        to.q = Q(*(char **)((char *)(((char *)p->obj)) + 0x134));
         to.v.y -= c->x1D4;
-        if (ClipCollisionDirect(&hit, P(((char *)p->obj), 0x134), &to, gcGlobalVar.x238) != 0) {
+        if (ClipCollisionDirect(&hit, *(char **)((char *)(((char *)p->obj)) + 0x134), &to, gcGlobalVar.x238) != 0) {
             CharaCtrlSetScriptCtrlStatus(p->x8, ScriptCtrlDef_SCRStop->x4);
         } else {
             {
@@ -2150,11 +2142,11 @@ static void func_00103030(Tmp *p)
                 vu0_lerp4(o, from, to2, r);
                 vu0_normalize4(o);
             }
-            vu0_quatMul(P(((char *)p->obj), 0x13C), (char *)&p->xD0, &out);
+            vu0_quatMul(*(char **)((char *)(((char *)p->obj)) + 0x13C), (char *)&p->xD0, &out);
             c->x230 = getValueInterp(c->x230, 0.0f, c->xA8, gcGlobalVar.x190);
             GetQuaternionByEulerYXZ(&qb, 0.0f, 0.0f, -c->x230);
-            vu0_quatMul(P(((char *)p->obj), 0x13C), P(((char *)p->obj), 0x13C), &qb);
-            Q((char *)&c->x250) = Q(P(((char *)p->obj), 0x13C));
+            vu0_quatMul(*(char **)((char *)(((char *)p->obj)) + 0x13C), *(char **)((char *)(((char *)p->obj)) + 0x13C), &qb);
+            Q((char *)&c->x250) = Q(*(char **)((char *)(((char *)p->obj)) + 0x13C));
         }
         if (p->x184 >= 0.0f) {
             c->x224 += (-iosGetSinf(p->x184) * c->x1F4 - p->x158) * gcGlobalVar.x190;
@@ -2167,7 +2159,7 @@ static void func_00103030(Tmp *p)
         unitRow_Move(m[3]);
         vu0_scale3(&t, &ZUnitVector, c->x224 * gcGlobalVar.x190);
         vu0_apply(&t, m, &t);
-        vu0_add3(P(((char *)p->obj), 0x134), P(((char *)p->obj), 0x134), &t);
+        vu0_add3(*(char **)((char *)(((char *)p->obj)) + 0x134), *(char **)((char *)(((char *)p->obj)) + 0x134), &t);
     }
     } else {
         c->x224 = vu0_length3b(((char *)p->obj) + 0x30);
