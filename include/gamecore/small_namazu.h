@@ -41,7 +41,9 @@ typedef struct {
     float x88;
     char pad08C[0x24];
     float xB0;
-    char pad0B4[0x1C];
+    char pad0B4[0x8];
+    float xBC;
+    char pad0C0[0x10];
     char xD0[0x18];
     float xE8;
     char pad0EC[0x28];
@@ -60,10 +62,10 @@ typedef struct {
     int x168;
     int x16C;
     int x170;
-    char pad174[0x4];
+    int x174;
     int x178;
     int x17C;
-    char pad180[0x4];
+    float x180;
     float x184;
     float x188;
     float x18C;
@@ -91,7 +93,7 @@ typedef struct {
     float x234;
     float x238;
     float x23C;
-    char pad240[0x4];
+    int x240;
     int x244;
     int x248;
     float x24C;
