@@ -1,6 +1,7 @@
 /* Camera context: the stack of view contexts and the matrices each one
  * caches from its camera and clip screen. */
 
+#include "vu0.h"
 #include "manager/camera_context.h"
 
 extern int getDrawScreenWidth(void);
@@ -36,56 +37,6 @@ extern char B_0015D530[];
 extern void *B_0015D4B0[];
 extern int D_00139F3C;
 
-static inline void mulMatrix(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void transform(Vector out, void *matrix, Vector v)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%0)\n"
-                         "lqc2 vf15, 0x10(%0)\n"
-                         "lqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf17, 0x30(%0)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%1)\n"
-                         ".set reorder\n"
-                         : : "r"(matrix), "r"(out), "r"(v)
-                         : "memory");
-}
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 
 static inline void setDefaultViewContext(ViewContext *v, int width, int height)
@@ -131,7 +82,7 @@ static void func_000E4F38(VS *vs)
     t[3][1] = vs->f20;
     t[2][2] = tz;
     t[3][2] = tw;
-    mulMatrix(vs->mC0, t, vs->mC0);
+    vu0_mulMatrix(vs->mC0, t, vs->mC0);
 
     sx = vs->f2C * half.x / vs->f10;
     sy = vs->f2C * half.y / vs->f10;
@@ -181,15 +132,15 @@ void update_camera_context(CamCtx *c, void *cam)
     iosCopyMatrix(c->clip256, get_clip_matrix256(scr));
     iosCopyMatrix(c->fovignore, get_clip_matrix_fovignore(scr));
     iosCopyMatrix(c->screen, get_screen_matrix(scr));
-    mulMatrix(c->screenClip, c->screen, c->clip);
-    mulMatrix(c->screenClip128, get_screen_matrix128(scr), c->clip);
-    mulMatrix(c->screenClip256, get_screen_matrix256(scr), c->clip);
-    mulMatrix(c->screenFov, get_screen_matrix(scr), c->fovignore);
-    mulMatrix(c->clipView, c->clip, c->view);
-    mulMatrix(c->screenClipView, c->screen, c->clipView);
+    vu0_mulMatrix(c->screenClip, c->screen, c->clip);
+    vu0_mulMatrix(c->screenClip128, get_screen_matrix128(scr), c->clip);
+    vu0_mulMatrix(c->screenClip256, get_screen_matrix256(scr), c->clip);
+    vu0_mulMatrix(c->screenFov, get_screen_matrix(scr), c->fovignore);
+    vu0_mulMatrix(c->clipView, c->clip, c->view);
+    vu0_mulMatrix(c->screenClipView, c->screen, c->clipView);
     iosCopyMatrix(c->scissor0, get_scissor_clip_matrix(scr, 0));
     iosCopyMatrix(c->scissor1, get_scissor_clip_matrix(scr, 1));
-    mulMatrix(c->scissorView, c->scissor0, c->view);
+    vu0_mulMatrix(c->scissorView, c->scissor0, c->view);
     iosCopyMatrix(c->m40, c->clip);
     iosCopyMatrix(c->m100, c->scissor0);
     iosCopyMatrix(c->m80, c->screen);
@@ -215,7 +166,7 @@ static inline float cameraZ(char *camera, Vector position)
 {
     Vector unused;
     Vector out;
-    transform(out, camera + 0x1A0, position);
+    vu0_apply(out, camera + 0x1A0, position);
     return out[2];
 }
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
@@ -224,7 +175,7 @@ float GetScreenRadius(char *camera, Vector position, float radius)
     float depth = ABS(cameraZ(camera, position));
     Vector out;
     Vector v = {radius, 0.0f, depth, 1.0f};
-    transform(out, camera + 0xC0, v);
+    vu0_apply(out, camera + 0xC0, v);
     return out[0] / out[3] - 2048.0f;
 }
 
@@ -287,20 +238,7 @@ float GetScreenRadiusParticle(void *camera, float z, float x)
     float out[4] __attribute__((aligned(16)));
     float v[4] __attribute__((aligned(16))) = { x, 0.0f, z, 1.0f };
 
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%0)\n"
-                         "lqc2 vf15, 0x10(%0)\n"
-                         "lqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf17, 0x30(%0)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%1)\n"
-                         ".set reorder\n"
-                         : : "r"((char *)camera + 0xC0), "r"(out), "r"(v)
-                         : "memory");
+    vu0_apply(out, (char *)camera + 0xC0, v);
     return out[0] / out[3] - 2048.0f;
 }
 

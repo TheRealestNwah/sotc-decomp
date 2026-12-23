@@ -1,58 +1,8 @@
 /* Camera regions: layout regions that switch the camera when the player is
  * inside them, with their metadata getters and debug display. */
 
+#include "vu0.h"
 #include "manager/camera_region.h"
-
-static inline void vecAddXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecSubXYZ(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecDot(float *a, float *b)
-{
-    float dot;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-
-#define VU_QUAT_MUL(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n" \
-                         "lqc2 vf12, 0x0(%1)\n" \
-                         "vmul.xyzw vf13, vf11, vf12\n" \
-                         "vaddy.x vf13, vf13, vf13y\n" \
-                         "vaddz.x vf13, vf13, vf13z\n" \
-                         "vsubx.w vf13, vf13, vf13x\n" \
-                         "vmulw.xyz vf14, vf12, vf11w\n" \
-                         "vmulw.xyz vf15, vf11, vf12w\n" \
-                         "vopmula.xyz ACC, vf12, vf11\n" \
-                         "vopmsub.xyz vf16, vf11, vf12\n" \
-                         "vadd.xyz vf13, vf14, vf15\n" \
-                         "vadd.xyz vf13, vf13, vf16\n" \
-                         "sqc2 vf13, 0x0(%2)\n" \
-                         : : "r"(a), "r"(b), "r"(dst) : "memory")
 
 extern char *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
@@ -90,7 +40,7 @@ static int func_000E7D48(float *pos, char *layout, CameraRegion *region, CameraR
             tmp.v[2] = meta->hitOffset;
             tmp.v[3] = 0.0f;
             offset = tmp;
-            vecAddXYZ(&center, (Vec4 *)(layout + 0x90), &offset);
+            vu0_add3(&center, (Vec4 *)(layout + 0x90), &offset);
         } else {
             *(s128 *)&center = *(s128 *)(layout + 0x90);
         }
@@ -122,22 +72,7 @@ void disp_camera_region(CameraRegion *region, float alpha, void *mode, int count
         int i;
 
         layout = GetLayoutClass(region->object);
-        __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                             "vmul.xyzw vf5, vf4, vf4\n"
-                             "vmr32.xyzw vf6, vf4\n"
-                             "vmul.xyzw vf7, vf6, vf4\n"
-                             "vmr32.xyzw vf6, vf6\n"
-                             "vmul.xyzw vf8, vf6, vf4\n"
-                             "vsubx.z vf6, vf0, vf5x\n"
-                             "vsuby.z vf6, vf6, vf5y\n"
-                             "vaddw.y vf6, vf7, vf7w\n"
-                             "vsuby.x vf6, vf8, vf8y\n"
-                             "vsub.w vf6, vf0, vf0\n"
-                             "vadd.w vf5, vf0, vf0\n"
-                             "vmulw.xyz vf6, vf6, vf5w\n"
-                             "vaddw.z vf6, vf6, vf0w\n"
-                             "sqc2 vf6, 0x0(%0)\n"
-                             : : "r"(&dir), "r"(rot) : "memory");
+        vu0_axisZ(&dir, rot);
         if (count > 2)
             count = 2;
         for (i = 0; i < count; i++) {
@@ -158,7 +93,7 @@ void disp_camera_region(CameraRegion *region, float alpha, void *mode, int count
                 tmp.v[2] = meta->hitOffset;
                 tmp.v[3] = 0.0f;
                 offset = tmp;
-                vecAddXYZ(&center, (Vec4 *)(layout + 0x90), &offset);
+                vu0_add3(&center, (Vec4 *)(layout + 0x90), &offset);
             }
             switch (region->shape) {
             case 0x27:
@@ -189,10 +124,7 @@ void constructor_camera_region(CameraRegion *r)
     r->unk8 = 0;
     r->object = 0;
     r->metadata = 0;
-    __asm__ __volatile__(".set noreorder\n"
-                         "sqc2 vf0, 0x0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(&r->region) : "memory");
+    vu0_clear(&r->region);
 }
 
 CameraRegion *create_and_init_camera_region(int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata, void *heap)
@@ -225,7 +157,7 @@ void doit_camera_region(CameraRegion *r, void *obj, float t)
         if (((CameraRegionMetadata *)*(int *)&r->metadata)->parentKind == 2) {
             Vec4 q;
             DivQuaternion(&q, &r->region, *(Vec4 **)(parent + 0x13C));
-            VU_QUAT_MUL(&r->region, GetCharacterClass(obj) + 0x470, &q);
+            vu0_quatMul(&r->region, GetCharacterClass(obj) + 0x470, &q);
         }
     }
 }
@@ -245,8 +177,8 @@ int is_clear_camera_region_condition(float *pos, CameraRegion *region, void *arg
             } else if (kind == 10001) {
                 parent = GetLayoutParentObj(layout);
                 if (parent != 0) {
-                    vecSubXYZ(diff, *(float **)(GetLayoutClass(parent) + 0x134), pos);
-                    if (vecDot(diff, get_camera_direction(camera)) <= 0.0f)
+                    vu0_sub3(diff, *(float **)(GetLayoutClass(parent) + 0x134), pos);
+                    if (vu0_dot3(diff, get_camera_direction(camera)) <= 0.0f)
                         clear = 1;
                 }
             }

@@ -1,3 +1,5 @@
+#include "vu0.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -44,18 +46,8 @@ void sound3DCalc(Sound3D *s, Vec4 *pos, Vec4 *cam, void *mtx)
     p = (SeParam *)(getEditWorkInitData(EditWorkDefaultFile_seParam->file) + idx * 12);
     if (cam == 0)
         return;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&d), "r"(pos), "r"(cam) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2 $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dist2) : "r"(&d) : "$2");
+    vu0_sub3(&d, pos, cam);
+    dist2 = vu0_lengthSq3(&d);
     iosInverseMatrix(mtx, mtx);
     iosApplyRotMatrix(&dir, mtx, &d);
     iosGetStabXZVector(&dir, &dir);
