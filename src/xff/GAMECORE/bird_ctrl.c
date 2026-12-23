@@ -282,7 +282,7 @@ extern void setLockPassageWork();
 extern void setRayCutPassageWork(int, int, int);
 extern int setRouteLockPathWork(int, int);
 
-int getCalcAttackPassagePoint2(void *out, char *o);
+int getCalcAttackPassagePoint2(void *out, Tmp *o);
 static void func_000FFB80();
 static int func_000FFE48();
 static int func_00100198();
@@ -887,7 +887,7 @@ static inline void matApplyA2(float *out, float *m, float *v)
                          : : "r"(v), "r"(m), "r"(o_) : "memory");
 }
 
-static void func_000FFB80(char *o)
+static void func_000FFB80(Tmp *o)
 {
     struct {
         Vec t;
@@ -899,23 +899,23 @@ static void func_000FFB80(char *o)
     char *lay;
     char *m;
 
-    a = *(char **)(o + 0xC);
+    a = ((char *)o->target);
     if (a == 0) {
-        *(int *)(*(char **)(o + 0xCC) + 0x154) = 0;
+        o->owner->x154 = 0;
         return;
     }
-    b = *(char **)(o + 0x10);
+    b = *(char **)&o->x10;
     if (b != 0) {
-        vu0_sub4(&L.t, a, *(char **)(o + 4) + 0x30);
-        vu0_sub4(&L.u, *(char **)(o + 0x10), *(char **)(o + 0xC));
-        *(s128 *)(o + 0x130) = **(s128 **)(o + 0xC);
+        vu0_sub4(&L.t, a, *(char **)&o->x4 + 0x30);
+        vu0_sub4(&L.u, *(char **)&o->x10, ((char *)o->target));
+        o->x130.q = *o->target;
     } else {
-        lay = *(char **)(o + 0x18);
+        lay = ((char *)o->obj);
         vu0_sub4(&L.t, a, *(char **)(lay + 0x134));
         L.u.q = L.t.q;
-        ((Vec *)(o + 0x130))->q = (*(Vec **)(o + 0xC))->q;
-        if (*(int *)(*(char **)(o + 4) + 0xE0) == 0)
-            *(float *)(o + 0x134) = *(float *)(o + 0x134) + *(float *)(*(char **)(o + 0xCC) + 0xF4);
+        (&o->x130)->q = (((Vec *)o->target))->q;
+        if (*(int *)(*(char **)&o->x4 + 0xE0) == 0)
+            o->x130.f[1] = o->x130.f[1] + o->owner->xF4;
     }
     L.t.v.w = 1.0f;
     L.u.v.w = 1.0f;
@@ -924,16 +924,16 @@ static void func_000FFB80(char *o)
     vu0_add4(&L.v, &L.t, &L.u);
     L.v.v.w = 1.0f;
     vu0_unit3(&L.v);
-    m = o + 0x20;
-    matApplyA3((float *)(o + 0xF0), (float *)m, (float *)&L.v);
-    vu0_apply((float *)(o + 0xE0), (float *)m, (float *)&L.t);
-    matApplyA2((float *)(o + 0x100), (float *)m, (float *)&L.u);
-    vu0_apply((float *)(o + 0x110), (float *)m, (float *)(o + 0x130));
-    vu0_apply((float *)(o + 0x120), (float *)m, *(float **)(*(char **)(o + 0x18) + 0x134));
-    vu0_unit3(o + 0xF0);
-    vu0_unit3(o + 0xE0);
-    vu0_unit3(o + 0x100);
-    getTurnAndPitchFromDir(o + 0xE0, o + 0x140, o + 0x144);
+    m = (char *)o + 0x20;
+    matApplyA3(o->xF0.f, (float *)m, (float *)&L.v);
+    vu0_apply(o->xE0.f, (float *)m, (float *)&L.t);
+    matApplyA2(o->x100.f, (float *)m, (float *)&L.u);
+    vu0_apply(o->x110.f, (float *)m, o->x130.f);
+    vu0_apply(o->x120.f, (float *)m, *(float **)(((char *)o->obj) + 0x134));
+    vu0_unit3((char *)&o->xF0);
+    vu0_unit3((char *)&o->xE0);
+    vu0_unit3((char *)&o->x100);
+    getTurnAndPitchFromDir(&o->xE0, o->x140, o->x144);
 }
 
 static int func_000FFE48(Vec4 *out, PathMove *p)
@@ -1002,7 +1002,7 @@ static inline void vscale(void *out, void *a, float s){
 ""vmulx.xyz vf5, vf5, vf6x
 ""sqc2 vf5, 0x0(%0)
 " : : "r"(out), "r"(a), "f"(s) : "$3", "memory");}
-static int func_00100198(void *out, char *o)
+static int func_00100198(void *out, Tmp *o)
 {
     Vec dir;
     Vec perp;
@@ -1011,26 +1011,26 @@ static int func_00100198(void *out, char *o)
     Vec b;
     Vec s;
     char hit[0x50];
-    char *w = *(char **)(o + 0xCC);
-    char *pos = o + 0x130;
+    Ctrl *w = o->owner;
+    char *pos = (char *)&o->x130;
 
-    vu0_sub4(&dir, pos, *(void **)(*(char **)(o + 0x18) + 0x134));
+    vu0_sub4(&dir, pos, *(void **)(((char *)o->obj) + 0x134));
     dir.v.y = 0.0f;
     NORM_Pt(&dir);
     if (vu0_lengthSq3(&dir) == 0.0f) {
-        vu0_sub4(&dir, pos, *(void **)(*(char **)(o + 0x18) + 0x138));
+        vu0_sub4(&dir, pos, *(void **)(((char *)o->obj) + 0x138));
         dir.v.y = 0.0f;
         NORM_Pt(&dir);
     }
-    vu0_axisZ(&perp, o + 0xD0);
+    vu0_axisZ(&perp, (char *)&o->xD0);
     perp.v.y = 0.0f;
     NORM_Pt(&perp);
-    switch (*(int *)(w + 0x154)) {
+    switch (w->x154) {
     case 3:
         {
         register Vec *ap __asm__("$4") = &a;
-        vu0_sub4(ap, w + 0x160, *(void **)(*(char **)(o + 0x18) + 0x134));
-        vu0_sub4(&b, w + 0x160, w + 0x170);
+        vu0_sub4(ap, (char *)&w->x160, *(void **)(((char *)o->obj) + 0x134));
+        vu0_sub4(&b, (char *)&w->x160, (char *)&w->x170);
         a.v.y = 0.0f;
         b.v.y = 0.0f;
         NORM_Pt(ap);
@@ -1044,36 +1044,36 @@ static int func_00100198(void *out, char *o)
         func_00100A48(o, &dir, &perp, &np);
         break;
     case 1:
-        if (chkAttainExecLayout(*(int *)(o + 4), w + 0x160, *(void **)(o + 0x18), *(void **)(o + 0x14)) == 1) {
-            vscale(&s, &dir, -*(float *)(w + 0x194));
-            s.v.y += *(float *)(w + 0x198);
+        if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((void *)o->obj), ((void *)o->chr)) == 1) {
+            vscale(&s, &dir, -w->x194);
+            s.v.y += w->x198;
             vu0_add3(&np, pos, &s);
             np.v.w = 1.0f;
-            *(int *)(w + 0x154) = 2;
-            ((Vec *)(w + 0x160))->q = np.q;
+            w->x154 = 2;
+            (&w->x160)->q = np.q;
         }
         break;
     case 2:
-        if (chkAttainExecLayout(*(int *)(o + 4), w + 0x160, *(void **)(o + 0x18), *(void **)(o + 0x14)) == 1) {
-            *(int *)(w + 0x154) = 3;
-            ((Vec *)(w + 0x160))->q = ((Vec *)pos)->q;
-            ((Vec *)(w + 0x170))->q = (*(Vec **)(*(char **)(o + 0x18) + 0x134))->q;
-            ((Vec *)(w + 0x180))->q = (*(Vec **)(*(char **)(o + 0x18) + 0x13C))->q;
-            *(float *)(w + 0x190) = 0.0f;
-        } else if (vu0_distXZ(pos, *(void **)(*(char **)(o + 0x18) + 0x134)) < *(float *)(w + 0x194)
-                   || ClipCollisionDirect(hit, *(void **)(*(char **)(o + 0x18) + 0x134), pos,
-                                          getPathColiGroup(*(int *)(o + 4))) != 0) {
+        if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((void *)o->obj), ((void *)o->chr)) == 1) {
+            w->x154 = 3;
+            (&w->x160)->q = ((Vec *)pos)->q;
+            (&w->x170)->q = (*(Vec **)(((char *)o->obj) + 0x134))->q;
+            (&w->x180)->q = (*(Vec **)(((char *)o->obj) + 0x13C))->q;
+            w->x190 = 0.0f;
+        } else if (vu0_distXZ(pos, *(void **)(((char *)o->obj) + 0x134)) < w->x194
+                   || ClipCollisionDirect(hit, *(void **)(((char *)o->obj) + 0x134), pos,
+                                          getPathColiGroup(o->x4)) != 0) {
             func_00100A48(o, &dir, &perp, &np);
         } else {
-            vscale(&s, &dir, -*(float *)(w + 0x194));
-            s.v.y += *(float *)(w + 0x198);
+            vscale(&s, &dir, -w->x194);
+            s.v.y += w->x198;
             vu0_add3(&np, pos, &s);
             np.v.w = 1.0f;
-            ((Vec *)(w + 0x160))->q = np.q;
+            (&w->x160)->q = np.q;
         }
         break;
     }
-    vu0_apply(out, o + 0x20, w + 0x160);
+    vu0_apply(out, (char *)o + 0x20, (char *)&w->x160);
     return 1;
 }
 
@@ -1101,7 +1101,7 @@ static inline void quatAxis(void *d, void *q)
 
 /* Works out the next passage point of a bird's attack and writes it to out in the controller's space.
    The stop block in case 2 is written twice: the compiler merges the copies, and one copy doesn't match. */
-int getCalcAttackPassagePoint2(void *out, char *o)
+int getCalcAttackPassagePoint2(void *out, Tmp *o)
 {
     Vec dir;
     Vec perp;
@@ -1111,89 +1111,89 @@ int getCalcAttackPassagePoint2(void *out, char *o)
     Vec s;
     Hit hit;
     Vec s2;
-    char *w = P(o, 0xCC);
-    int path = I(o, 4);
-    char *pos = o + 0x130;
+    Ctrl *w = o->owner;
+    int path = o->x4;
+    char *pos = (char *)&o->x130;
     float zero;
     float len;
 
-    vu0_sub4(&dir, pos, P(P(o, 0x18), 0x134));
+    vu0_sub4(&dir, pos, P(((char *)o->obj), 0x134));
     dir.v.y = 0.0f;
     vu0_unit3(&dir);
     len = vu0_lengthSq3(&dir);
     zero = 0.0f;
     __asm__("" : "+f"(zero));
     if (len == zero) {
-        vu0_sub4(&dir, pos, P(P(o, 0x18), 0x138));
+        vu0_sub4(&dir, pos, P(((char *)o->obj), 0x138));
         dir.v.y = zero;
         vu0_unit3(&dir);
     }
-    quatAxis(&perp, o + 0xD0);
+    quatAxis(&perp, &o->xD0);
     perp.v.y = zero;
     vu0_unit3(&perp);
-    switch (I(w, 0x154)) {
+    switch (w->x154) {
     case 3: {
-        vu0_sub4(&a, w + 0x160, P(P(o, 0x18), 0x134));
-        vu0_sub4(&b, w + 0x160, w + 0x170);
+        vu0_sub4(&a, (char *)&w->x160, P(((char *)o->obj), 0x134));
+        vu0_sub4(&b, (char *)&w->x160, (char *)&w->x170);
         a.v.y = zero;
         b.v.y = zero;
         vu0_unit3(&a);
         vu0_unit3(&b);
         if (vu0_dot3(&a, &b) < 0.049999998f) {
-            I(w, 0x30) = 0;
-            I(w, 0x154) = 0;
+            w->x30 = 0;
+            w->x154 = 0;
             setRouteLockPathWork(path, 0);
         }
         break;
     }
     case 1: {
-        vu0_scale3(&s, &dir, -F(w, 0x194));
-        s.v.y += F(w, 0x198);
+        vu0_scale3(&s, &dir, -w->x194);
+        s.v.y += w->x198;
         vu0_add3(&np, pos, &s);
         np.v.w = 1.0f;
-        I(w, 0x154) = 2;
-        Q(w + 0x160) = np.q;
+        w->x154 = 2;
+        Q((char *)&w->x160) = np.q;
         setRouteLockPathWork(path, 1);
         break;
     }
     case 2: {
-        if (chkAttainExecLayout(I(o, 4), w + 0x160, P(o, 0x18), P(o, 0x14)) == 1 || vu0_distXZ(pos, P(P(o, 0x18), 0x134)) < F(w, 0x194)) {
-            I(w, 0x154) = 3;
-            Q(w + 0x160) = Q(pos);
-            Q(w + 0x170) = Q(P(P(o, 0x18), 0x134));
+        if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((char *)o->obj), ((char *)o->chr)) == 1 || vu0_distXZ(pos, P(((char *)o->obj), 0x134)) < w->x194) {
+            w->x154 = 3;
+            Q((char *)&w->x160) = Q(pos);
+            Q((char *)&w->x170) = Q(P(((char *)o->obj), 0x134));
             {
-                s128 rot = Q(P(P(o, 0x18), 0x13C));
+                s128 rot = Q(P(((char *)o->obj), 0x13C));
 
-                F(w, 0x190) = zero;
-                Q(w + 0x180) = rot;
+                w->x190 = zero;
+                Q((char *)&w->x180) = rot;
             }
-        } else if (ClipCollisionDirect(&hit, P(P(o, 0x18), 0x134), pos, getPathColiGroup(I(o, 4))) != 0) {
-            I(w, 0x154) = 3;
-            Q(w + 0x160) = Q(pos);
-            Q(w + 0x170) = Q(P(P(o, 0x18), 0x134));
+        } else if (ClipCollisionDirect(&hit, P(((char *)o->obj), 0x134), pos, getPathColiGroup(o->x4)) != 0) {
+            w->x154 = 3;
+            Q((char *)&w->x160) = Q(pos);
+            Q((char *)&w->x170) = Q(P(((char *)o->obj), 0x134));
             {
-                s128 rot = Q(P(P(o, 0x18), 0x13C));
+                s128 rot = Q(P(((char *)o->obj), 0x13C));
 
-                F(w, 0x190) = zero;
-                Q(w + 0x180) = rot;
+                w->x190 = zero;
+                Q((char *)&w->x180) = rot;
             }
         } else {
-            vu0_scale3(&s2, &dir, -F(w, 0x194));
-            s2.v.y += F(w, 0x198);
+            vu0_scale3(&s2, &dir, -w->x194);
+            s2.v.y += w->x198;
             vu0_add3(&np, pos, &s2);
             np.v.w = 1.0f;
-            Q(w + 0x160) = np.q;
+            Q((char *)&w->x160) = np.q;
         }
         break;
     }
     case 0:
         break;
     }
-    vu0_apply(out, o + 0x20, w + 0x160);
+    vu0_apply(out, (char *)o + 0x20, (char *)&w->x160);
     return 1;
 }
 
-static void func_00100A48(char *o, float *dir, float *v, Vec4 *out)
+static void func_00100A48(Tmp *o, float *dir, float *v, Vec4 *out)
 {
     Vec4 tmp;
     Vec4 rot;
@@ -1205,10 +1205,10 @@ static void func_00100A48(char *o, float *dir, float *v, Vec4 *out)
     int i;
     const float *ang;
 
-    c = *(char **)(o + 0xCC);
+    c = o->owner;
     d = vu0_dot3(dir, v);
     if (0.0f <= d) {
-        if (CF(0x194) + CF(0x19C) <= vu0_distXZ(c + 0x160, *(void **)(*(char **)(o + 0x18) + 0x134)) && 0.8660254f <= d) {
+        if (CF(0x194) + CF(0x19C) <= vu0_distXZ(c + 0x160, *(void **)(((char *)o->obj) + 0x134)) && 0.8660254f <= d) {
             *(int *)(c + 0x154) = 2;
             func_00103860(o, dir, out);
             goto search;
@@ -1216,7 +1216,7 @@ static void func_00100A48(char *o, float *dir, float *v, Vec4 *out)
         vu0_scale3(tmp.f, dir, CF(0x194) + CF(0x19C));
     } else {
         r = CF(0x194) + CF(0x19C);
-        if (r <= vu0_distXZ(c + 0x160, *(void **)(*(char **)(o + 0x18) + 0x134)))
+        if (r <= vu0_distXZ(c + 0x160, *(void **)(((char *)o->obj) + 0x134)))
             vu0_scale3(tmp.f, dir, -r);
         else
             vu0_scale3(tmp.f, dir, r);
@@ -1227,26 +1227,26 @@ search:
         iosRotMatrixY(mtx, *ang * 0.017453293f);
         vu0_apply(rot.f, mtx, tmp.f);
         rot.f[1] += CF(0x198) / CF(0x194) * (CF(0x194) + CF(0x19C));
-        vu0_add3(out->f, (float *)(o + 0x130), rot.f);
+        vu0_add3(out->f, o->x130.f, rot.f);
         out->f[3] = 1.0f;
         ang++;
-        if (ClipCollisionDirect(clip, *(void **)(*(char **)(o + 0x18) + 0x134), out, getPathColiGroup(*(int *)(o + 4))) != 0)
+        if (ClipCollisionDirect(clip, *(void **)(((char *)o->obj) + 0x134), out, getPathColiGroup(o->x4)) != 0)
             continue;
-        if (ClipCollisionDirect(clip, out, o + 0x130, getPathColiGroup(*(int *)(o + 4))) == 0)
+        if (ClipCollisionDirect(clip, out, &o->x130, getPathColiGroup(o->x4)) == 0)
             break;
     }
     if (i == 8) {
         tmp.f[1] += CF(0x198) / CF(0x194) * (CF(0x194) + CF(0x19C));
-        vu0_add3(out->f, (float *)(o + 0x130), tmp.f);
+        vu0_add3(out->f, o->x130.f, tmp.f);
         out->f[3] = 1.0f;
     }
     *(int *)(c + 0x154) = 1;
     ((Vec4 *)(c + 0x160))->q = out->q;
-    if (addPassageInsertPos(*(int *)(o + 4), out))
-        setRayCutPassageWork(*(int *)(o + 4), 0, 0);
+    if (addPassageInsertPos(o->x4, out))
+        setRayCutPassageWork(o->x4, 0, 0);
 }
 
-static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, char *obj)
+static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, Tmp *obj)
 {
     Vec4f d;
     Vec4f ofs;
@@ -1256,14 +1256,14 @@ static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, char *obj)
     Vec4f w;
     char col[0x50] __attribute__((aligned(16)));
     float turn0, pitch0, turn1, pitch1;
-    char *wk;
+    Ctrl *wk;
     char *base;
     float len, total, dist, t, a, b, f, ta, tb;
 
-    wk = *(char **)(obj + 0xCC);
-    vu0_sub4(d, pos, obj + 0x120);
+    wk = obj->owner;
+    vu0_sub4(d, pos, (char *)&obj->x120);
     len = vu0_length3(d);
-    total = len / *(float *)(wk + 0x224);
+    total = len / wk->x224;
     vu0_normalize3(d, d);
     a = vu0_dot3(d, dir);
     vu0_add4(h, d, dir);
@@ -1273,11 +1273,11 @@ static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, char *obj)
     vu0_scale3(ofs, h, -dist);
     *out = *pos;
     dist = __builtin_fabsf(dist);
-    base = obj + 0x120;
+    base = (char *)&obj->x120;
     f = 0.19999999f;
     getTurnAndPitchFromDir(dir, &turn0, &pitch0);
     do {
-        t = dist * f / *(float *)(wk + 0x224);
+        t = dist * f / wk->x224;
         if (t < 2.0f || total - t < 2.0f)
             continue;
         vu0_scale3(p, ofs, f);
@@ -1285,14 +1285,14 @@ static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, char *obj)
         vu0_sub4(q, p, base);
         vu0_normalize3(q, q);
         getTurnAndPitchFromDir(q, &turn1, &pitch1);
-        ta = calcAngleTime(turn1 - turn0, *(float *)(obj + 0x148), *(float *)(*(char **)(obj + 0xCC) + 0x9C),
-                          *(float *)(*(char **)(obj + 0xCC) + 0xA8));
-        tb = calcAngleTime(pitch1 - pitch0, *(float *)(obj + 0x14C), *(float *)(*(char **)(obj + 0xCC) + 0x98),
-                          *(float *)(*(char **)(obj + 0xCC) + 0xA8));
+        ta = calcAngleTime(turn1 - turn0, obj->x148, obj->owner->x9C,
+                          obj->owner->xA8);
+        tb = calcAngleTime(pitch1 - pitch0, obj->x14C, obj->owner->x98,
+                          obj->owner->xA8);
         if (ta < t && tb < t) {
             p[3] = 1.0f;
-            vu0_apply(w, obj + 0x60, p);
-            if (ClipCollisionDirect(col, *(void **)(*(char **)(obj + 0x18) + 0x134), w, gcGlobalVar.x238) == 0) {
+            vu0_apply(w, (char *)obj + 0x60, p);
+            if (ClipCollisionDirect(col, *(void **)(((char *)obj->obj) + 0x134), w, gcGlobalVar.x238) == 0) {
                 *out = *(u_long128 *)p;
                 return;
             }
@@ -2059,50 +2059,50 @@ inline static void blend4_Move(Vec *out, Vec *b, Vec *a, float t)
 }
 
 /* Moves the bird for one frame: hovering follows the motion's own root, gliding falls and rolls. */
-static void func_00103030(char *p)
+static void func_00103030(Tmp *p)
 {
-    char *c = P(p, 0xCC);
+    Ctrl *c = p->owner;
 
-    if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == I(P(p, 0x14), 0x510)) {
-    if (I(P(p, 0x1C), 0) == I(c, 0x1C0)) {
+    if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == I(((char *)p->chr), 0x510)) {
+    if (I(((char *)p->x1C), 0) == c->x1C0) {
         Vec quat;
         float m[4][4] __attribute__((aligned(16)));
         Vec mv;
         Vec to;
         float ratio = 1.0f;
 
-        to.q = Q(P(P(p, 0x18), 0x134));
-        to.v.y -= F(c, 0x1D4) * 2.0f;
+        to.q = Q(P(((char *)p->obj), 0x134));
+        to.v.y -= c->x1D4 * 2.0f;
         {
             Hit hit;
 
-            if (ClipCollisionDirect(&hit, P(P(p, 0x18), 0x134), &to, gcGlobalVar.x238) != 0) {
+            if (ClipCollisionDirect(&hit, P(((char *)p->obj), 0x134), &to, gcGlobalVar.x238) != 0) {
                 Vec pot;
                 Vec d;
-                float h = F(P(P(p, 0x18), 0x134), 4) - (hit.pos.v.y + F(c, 0x1E4));
+                float h = F(P(((char *)p->obj), 0x134), 4) - (hit.pos.v.y + c->x1E4);
 
-                PredictMotionGeometryPotentialWithScaleElem(d.f, pot.f, P(p, 8), P(P(p, 0x1C), 0), F(P(p, 0x1C), 0xC), -1.0f);
+                PredictMotionGeometryPotentialWithScaleElem(d.f, pot.f, *(char **)&p->x8, P(((char *)p->x1C), 0), F(((char *)p->x1C), 0xC), -1.0f);
                 ratio = __builtin_fabsf(h / pot.v.y);
             }
         }
-        GetStabYRotQuaternion(&quat, P(P(p, 0x18), 0x13C));
+        GetStabYRotQuaternion(&quat, P(((char *)p->obj), 0x13C));
         quatToMatrix(m[0], quat.f);
         unitRow_Move(m[3]);
-        mv.q = Q(P(p, 0x14) + 0x9E0);
+        mv.q = Q(((char *)p->chr) + 0x9E0);
         mv.v.y *= ratio;
         vu0_apply(&mv, m, &mv);
-        vu0_add3(P(P(p, 0x18), 0x134), P(P(p, 0x18), 0x134), &mv);
+        vu0_add3(P(((char *)p->obj), 0x134), P(((char *)p->obj), 0x134), &mv);
         {
             Vec baseQ;
             Vec ea;
             Vec eb;
-            s128 buf[S(P(p, 0x18), 0x1B4)];
+            s128 buf[S(((char *)p->obj), 0x1B4)];
 
-            GetMotionIntFrame(buf, P(P(p, 0x1C), 0) + 0x50, (int)F(P(p, 0x1C), 8), S(P(p, 0x18), 0x1B4));
-            GetCharacterClassBaseQ(&baseQ, buf, P(p, 0x14));
+            GetMotionIntFrame(buf, P(((char *)p->x1C), 0) + 0x50, (int)F(((char *)p->x1C), 8), S(((char *)p->obj), 0x1B4));
+            GetCharacterClassBaseQ(&baseQ, buf, ((char *)p->chr));
             GetEulerYXZFromQuaternion(&ea, &quat);
             GetEulerYXZFromQuaternion(&eb, &baseQ);
-            GetQuaternionByEulerYXZ(P(P(p, 0x18), 0x13C), eb.v.x, ea.v.y, 0.0f);
+            GetQuaternionByEulerYXZ(P(((char *)p->obj), 0x13C), eb.v.x, ea.v.y, 0.0f);
         }
     } else {
         Vec to;
@@ -2113,23 +2113,23 @@ static void func_00103030(char *p)
         Vec t;
         float m[4][4] __attribute__((aligned(16)));
 
-        to.q = Q(P(P(p, 0x18), 0x134));
-        to.v.y -= F(c, 0x1D4);
-        if (ClipCollisionDirect(&hit, P(P(p, 0x18), 0x134), &to, gcGlobalVar.x238) != 0) {
-            CharaCtrlSetScriptCtrlStatus(I(p, 8), ScriptCtrlDef_SCRStop->x4);
+        to.q = Q(P(((char *)p->obj), 0x134));
+        to.v.y -= c->x1D4;
+        if (ClipCollisionDirect(&hit, P(((char *)p->obj), 0x134), &to, gcGlobalVar.x238) != 0) {
+            CharaCtrlSetScriptCtrlStatus(p->x8, ScriptCtrlDef_SCRStop->x4);
         } else {
             {
                 float pitch = 0.0f;
 
-                if (F(p, 0x184) < __builtin_fabsf(F(c, 0x1F0)))
-                    pitch = F(c, 0x1F8);
+                if (p->x184 < __builtin_fabsf(c->x1F0))
+                    pitch = c->x1F8;
                 GetQuaternionByEulerYXZ(&qa, pitch, 0.0f, 0.0f);
             }
             {
                 Vec *o = V(c, 0x240);
 
                 qb.q = o->q;
-                blend4_Move(o, &qb, &qa, F(p, 0x150));
+                blend4_Move(o, &qb, &qa, p->x150);
                 vu0_normalize4(o);
             }
             {
@@ -2149,27 +2149,27 @@ static void func_00103030(char *p)
                 vu0_lerp4(o, from, to2, r);
                 vu0_normalize4(o);
             }
-            vu0_quatMul(P(P(p, 0x18), 0x13C), p + 0xD0, &out);
-            F(c, 0x230) = getValueInterp(F(c, 0x230), 0.0f, F(c, 0xA8), gcGlobalVar.x190);
-            GetQuaternionByEulerYXZ(&qb, 0.0f, 0.0f, -F(c, 0x230));
-            vu0_quatMul(P(P(p, 0x18), 0x13C), P(P(p, 0x18), 0x13C), &qb);
-            Q(c + 0x250) = Q(P(P(p, 0x18), 0x13C));
+            vu0_quatMul(P(((char *)p->obj), 0x13C), (char *)&p->xD0, &out);
+            c->x230 = getValueInterp(c->x230, 0.0f, c->xA8, gcGlobalVar.x190);
+            GetQuaternionByEulerYXZ(&qb, 0.0f, 0.0f, -c->x230);
+            vu0_quatMul(P(((char *)p->obj), 0x13C), P(((char *)p->obj), 0x13C), &qb);
+            Q((char *)&c->x250) = Q(P(((char *)p->obj), 0x13C));
         }
-        if (F(p, 0x184) >= 0.0f) {
-            F(c, 0x224) += (-iosGetSinf(F(p, 0x184)) * F(c, 0x1F4) - F(p, 0x158)) * gcGlobalVar.x190;
-            if (F(c, 0x224) < 0.0f)
-                F(c, 0x224) = 0.0f;
-            else if (F(c, 0x1FC) < F(c, 0x224))
-                F(c, 0x224) = F(c, 0x1FC);
+        if (p->x184 >= 0.0f) {
+            c->x224 += (-iosGetSinf(p->x184) * c->x1F4 - p->x158) * gcGlobalVar.x190;
+            if (c->x224 < 0.0f)
+                c->x224 = 0.0f;
+            else if (c->x1FC < c->x224)
+                c->x224 = c->x1FC;
         }
-        quatToMatrixPinned(m[0], (float *)(c + 0x250));
+        quatToMatrixPinned(m[0], c->x250.f);
         unitRow_Move(m[3]);
-        vu0_scale3(&t, &ZUnitVector, F(c, 0x224) * gcGlobalVar.x190);
+        vu0_scale3(&t, &ZUnitVector, c->x224 * gcGlobalVar.x190);
         vu0_apply(&t, m, &t);
-        vu0_add3(P(P(p, 0x18), 0x134), P(P(p, 0x18), 0x134), &t);
+        vu0_add3(P(((char *)p->obj), 0x134), P(((char *)p->obj), 0x134), &t);
     }
     } else {
-        F(c, 0x224) = vu0_length3b(P(p, 0x18) + 0x30);
+        c->x224 = vu0_length3b(((char *)p->obj) + 0x30);
     }
 }
 
@@ -2178,9 +2178,9 @@ void deleteBirdCtrlWork(void)
 
 }
 
-void getLandMotionOffset(char *p, s128 *out)
+void getLandMotionOffset(Tmp *p, s128 *out)
 {
-    *out = *(s128 *)(p + 0xF0);
+    *out = p->xF0.q;
 }
 
 void setParamBirdCtrlWork(BirdCtrlWork *w, float a, float b, float c, float d, float e, float f, float g, float h, float i, float j)
@@ -2197,16 +2197,16 @@ void setParamBirdCtrlWork(BirdCtrlWork *w, float a, float b, float c, float d, f
     w->unkA8 = j;
 }
 
-void setRouteAttackBirdCtrlWork(char *p)
+void setRouteAttackBirdCtrlWork(Ctrl *p)
 {
-    *(int *)(p + 0x30) = 1;
-    *(int *)(p + 0x154) = 1;
+    p->x30 = 1;
+    p->x154 = 1;
 }
 
-void resetRouteAttackBirdCtrlWork(char *p)
+void resetRouteAttackBirdCtrlWork(Ctrl *p)
 {
-    *(int *)(p + 0x30) = 0;
-    *(int *)(p + 0x154) = 0;
+    p->x30 = 0;
+    p->x154 = 0;
 }
 
 void setFlapWingBirdCtrlWork(void *arg0, int arg1)
@@ -2224,17 +2224,17 @@ void setHoverAttackBirdCtrlWork(void *arg0, int arg1)
     (*(int *)((char *)(arg0) + 0x3C)) = arg1;
 }
 
-static void func_001037C0(int obj, char *w)
+static void func_001037C0(int obj, Ctrl *w)
 {
     char *c = GetCharacterClass(obj);
     s128 v = (*(Vec4 **)(c + 0x13C))->q;
 
-    *(int *)(w + 0x34) = 1;
-    ((Vec4 *)(w + 0x250))->q = v;
-    *(int *)(w + 0x38) = 1;
-    *(int *)(w + 0x3C) = 0;
-    *(int *)(w + 0x30) = 0;
-    *(int *)(w + 0x154) = 0;
+    w->x34 = 1;
+    ((Vec4 *)&w->x250)->q = v;
+    w->x38 = 1;
+    w->x3C = 0;
+    w->x30 = 0;
+    w->x154 = 0;
     _resetBaseMoveWork(obj, w);
     func_001038E8(w);
     func_00103830(w);
@@ -2255,16 +2255,16 @@ static void func_00103830(W *p)
     p->unk50 = f;
 }
 
-static void func_00103860(char *o, float *dir, Vec4 *out)
+static void func_00103860(Tmp *o, float *dir, Vec4 *out)
 {
-    char *c = *(char **)(o + 0xCC);
+    Ctrl *c = o->owner;
     Vec4 tmp;
 
-    vu0_scale3(tmp.f, dir, -*(float *)(c + 0x194));
-    tmp.f[1] += *(float *)(c + 0x198);
-    vu0_add3(out->f, (float *)(o + 0x130), tmp.f);
+    vu0_scale3(tmp.f, dir, -c->x194);
+    tmp.f[1] += c->x198;
+    vu0_add3(out->f, o->x130.f, tmp.f);
     out->f[3] = 1.0f;
-    ((Vec4 *)(c + 0x160))->q = out->q;
+    ((Vec4 *)&c->x160)->q = out->q;
 }
 
 static int func_001038C8(Obj_Mot *o)
@@ -2275,13 +2275,13 @@ static int func_001038C8(Obj_Mot *o)
     return k->id == t->id;
 }
 
-static void func_001038E8(char *p)
+static void func_001038E8(Ctrl *p)
 {
-    *(int *)(p + 0x224) = 0;
-    *(int *)(p + 0x22C) = 0;
-    *(int *)(p + 0x228) = 0;
-    *(int *)(p + 0x230) = 0;
-    *(int *)(p + 0x234) = 0;
-    vu0_clear(p + 0x240);
-    vu0_clear(p + 0x260);
+    *(int *)&p->x224 = 0;
+    *(int *)&p->x22C = 0;
+    *(int *)&p->x228 = 0;
+    *(int *)&p->x230 = 0;
+    *(int *)&p->x234 = 0;
+    vu0_clear((char *)&p->x240);
+    vu0_clear((char *)&p->x260);
 }
