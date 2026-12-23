@@ -2,7 +2,7 @@
  * libdma and libpkt for the Native port (ADR 0011; contracts in
  * docs/sdk-adapters.md).
  *
- * sceDmaSend walks a source chain in the arena (ADR 0015) as the DMA
+ * sceDmaSend walks a source chain in game memory (ADR 0022) as the DMA
  * controller would and hands its data to the Render translator the libgraph
  * adapter has attached (sdk_gs_init): the GIF channel's data goes to PATH 3,
  * and the VIF1 channel's data through a VIF1 decoder whose DIRECT payloads
@@ -45,7 +45,7 @@ typedef struct sceDmaChan {
 /* What the transfers did, for tests and diagnostics. */
 struct sdk_dma_stats {
     uint64_t sends, tags, qwords;
-    uint64_t errors;      /* a chain that left the arena, or ran too long */
+    uint64_t errors;      /* a chain that left game memory, or ran too long */
     uint64_t vif_direct;  /* qwords sent to PATH 2 */
     uint64_t vif_ignored; /* VIF codes the port doesn't model (UNPACK, MPG, MSCAL...) */
 };

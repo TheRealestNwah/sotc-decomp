@@ -7,7 +7,7 @@
  * commands. This is that memory: 2 MB, addressed like the IOP's RAM, with
  * the kseg mirrors folded (an address is masked to its low 29 bits).
  *
- * There is one IOP memory per process, as there is one arena.
+ * There is one IOP memory per process, as there is one game memory.
  */
 #ifndef SOTC_PORT_SDK_IOP_H
 #define SOTC_PORT_SDK_IOP_H

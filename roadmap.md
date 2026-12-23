@@ -21,7 +21,7 @@ work, not a release-date or feature commitment.
 
 ## The road to 1.0
 
-1.0 is a playable Native port on Windows x64: a new game through all 16
+1.0 is a playable Native port on Windows: a new game through all 16
 colossi to the credits, with audio, saves and controller input, 16:9 and a locked
 60 FPS, agreeing with the gating Reference runs ([ADR 0019](docs/adr/0019-one-point-zero-is-a-playable-port.md)).
 Two tracks run side by side: matching and Source cleanup (the default for
@@ -97,6 +97,9 @@ byte-for-byte `ninja check`.
 - [x] Prototype loading one module's data from the Disc image and binding the C
   `extern`s to it ([ADR 0021](docs/adr/0021-module-data-from-the-owners-disc.md)).
 
+- [x] Make the port 32-bit ([ADR 0022](docs/adr/0022-port-is-32-bit.md)), so Game
+  code's structures keep their PS2 layout.
+
 **Phase B: everything compiles and links** (up to three workers, one per module)
 
 - [ ] VU0 inline assembly rewritten as C helpers with tests.
@@ -139,11 +142,10 @@ The original timing and picture stay selectable, so Reference runs still compare
 ## Native port
 
 Decisions are recorded in [ADRs 0005 to 0019](docs/adr/). In short: one source
-tree with a build macro, Windows x64 first, SDL3 and SDL_GPU, CMake and Clang,
+tree with a build macro, a 32-bit Windows program first, SDL3 and SDL_GPU, CMake and Clang,
 SDK routines replaced by a Platform layer, a Render translator for the game's
 GS packets and VU1 microprograms, the game's own Sound driver ported to C, saves
-as memory card folders, EE threads as fibers, a 4 GB arena with 32-bit offset
-pointers, native floats compared with tolerances, and Reference runs against
+as memory card folders, EE threads as fibers, game memory at its PS2 addresses with 4-byte pointers, native floats compared with tolerances, and Reference runs against
 PCSX2 as the main check. Assets come from the owner's own Disc image; no
 Original game binaries or assets are distributed. Scope is NTSC-U only for now,
 and network and `host0` debug code is compiled out of the port.
@@ -225,7 +227,7 @@ now, so it fits them without rework:
 
 - **Portable build.**
   - Ship one zip per system, with the system and processor in the file name
-    (`<name>-v1.0.0-Windows-x64.zip`).
+    (`<name>-v1.0.0-Windows-x86.zip`).
   - No installer, no administrator rights, and no self-updater.
   - One program starts the game.
 - **One data folder.** Saves, settings and caches all go under a single data

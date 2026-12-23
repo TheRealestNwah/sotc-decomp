@@ -1,6 +1,20 @@
 # Native port (ADR 0010): CMake and Clang, separate from the matching build.
 cmake_minimum_required(VERSION 3.20)
+# The port is a 32-bit program, so Game code's pointers are 4 bytes (ADR 0022).
+if(CMAKE_HOST_WIN32 AND NOT CMAKE_C_COMPILER_TARGET)
+  set(CMAKE_C_COMPILER_TARGET i686-pc-windows-msvc)
+  set(CMAKE_CXX_COMPILER_TARGET i686-pc-windows-msvc) # SDL has C++ files
+  set(CMAKE_ASM_COMPILER_TARGET i686-pc-windows-msvc)
+elseif(CMAKE_HOST_UNIX AND NOT CMAKE_HOST_APPLE)
+  set(CMAKE_C_FLAGS_INIT -m32)
+  set(CMAKE_CXX_FLAGS_INIT -m32)
+  set(CMAKE_ASM_FLAGS_INIT -m32)
+endif()
+
 project(sotc_port LANGUAGES C)
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(FATAL_ERROR "The Native port is 32-bit (ADR 0022). Delete the build folder if it was configured for 64-bit.")
+endif()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -85,32 +99,21 @@ add_library(sotc_sound STATIC sound/sg2drv.c sound/spu2.c sound/sd_spu2.c sound/
 target_include_directories(sotc_sound PUBLIC sound)
 target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
-# Runtime core: the 4 GB memory arena (ADR 0015) and EE threads as fibers (ADR 0014).
-add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
+# Runtime core: game memory (ADR 0022) and EE threads as fibers (ADR 0014).
+add_library(sotc_runtime STATIC runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
   runtime/module_data.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
-# Links a program below 2 GB (ADR 0020), so runtime/lowmem.h works and game
-# code's 4-byte pointers hold its addresses. Windows' AddressSanitizer needs
-# the large address space, so sanitized Windows builds can't have it.
-set(SOTC_PORT_LOW_MEMORY ON)
-if(WIN32 AND SOTC_PORT_SANITIZE)
-  set(SOTC_PORT_LOW_MEMORY OFF)
-endif()
+# Links a program at a low, fixed base, so runtime/lowmem.h works: RAM sits
+# inside the image at its PS2 addresses. Large address awareness stays off (the
+# 32-bit default), so every address is below 2 GB.
 function(sotc_low_memory target)
-  if(NOT SOTC_PORT_LOW_MEMORY)
-    return()
-  endif()
-  if(SOTC_PORT_SANITIZE)
-    # ASan's use-after-return check moves locals to a heap above 2 GB.
-    target_compile_options(${target} PRIVATE -fsanitize-address-use-after-return=never)
-  endif()
   if(WIN32)
-    target_link_options(${target} PRIVATE "LINKER:/LARGEADDRESSAWARE:NO" "LINKER:/BASE:0x400000"
-      "LINKER:/DYNAMICBASE:NO" "LINKER:/HIGHENTROPYVA:NO")
+    target_link_options(${target} PRIVATE "LINKER:/BASE:0x400000" "LINKER:/DYNAMICBASE:NO")
   else()
-    target_link_options(${target} PRIVATE -no-pie)
+    # GNU ld puts a 32-bit program at 0x08048000, above PS2 RAM.
+    target_link_options(${target} PRIVATE -no-pie "LINKER:-Ttext-segment=0x400000")
   endif()
 endfunction()
 
@@ -186,10 +189,10 @@ target_compile_definitions(sotc_game PRIVATE TARGET_PC)
 target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include")
 # The C dialect gcc 2.96 took. Warnings are off: pointer and int conversions
 # are what the low address space is for (ADR 0020). An implicit declaration
-# stays an error, since it would pass the wrong registers on x64.
+# stays an error, since a float result would be read as an int.
 set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
-  -fno-strict-aliasing -ffp-contract=off -fms-extensions)
+  -fno-strict-aliasing -ffp-contract=off)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -256,7 +259,7 @@ if(BUILD_TESTING)
   add_test(NAME test_sd_spu2 COMMAND test_sd_spu2 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_sg2drv COMMAND test_sg2drv "${SOTC_PORT_DISC_IMAGE}" WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
-  foreach(test test_arena test_fiber test_ee_kernel)
+  foreach(test test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)
     target_link_libraries(${test} PRIVATE sotc_runtime)
     target_include_directories(${test} PRIVATE tests)
@@ -264,29 +267,26 @@ if(BUILD_TESTING)
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
-  if(SOTC_PORT_LOW_MEMORY)
-    # The macros Game code takes from include/port.h; PTR32 needs the low link.
-    add_executable(test_port_h tests/test_port_h.c)
-    target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")
-    target_compile_definitions(test_port_h PRIVATE TARGET_PC)
-    target_compile_options(test_port_h PRIVATE -fms-extensions)
-    sotc_low_memory(test_port_h)
-    add_test(NAME test_port_h COMMAND test_port_h)
+  # The macros Game code takes from include/port.h.
+  add_executable(test_port_h tests/test_port_h.c)
+  target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")
+  target_compile_definitions(test_port_h PRIVATE TARGET_PC)
+  sotc_low_memory(test_port_h)
+  add_test(NAME test_port_h COMMAND test_port_h)
 
-    add_executable(test_module_data tests/test_module_data.c)
-    target_link_libraries(test_module_data PRIVATE sotc_runtime)
-    target_include_directories(test_module_data PRIVATE tests)
-    target_compile_options(test_module_data PRIVATE ${SOTC_PORT_WARNINGS})
-    sotc_low_memory(test_module_data)
-    add_test(NAME test_module_data COMMAND test_module_data)
+  add_executable(test_module_data tests/test_module_data.c)
+  target_link_libraries(test_module_data PRIVATE sotc_runtime)
+  target_include_directories(test_module_data PRIVATE tests)
+  target_compile_options(test_module_data PRIVATE ${SOTC_PORT_WARNINGS})
+  sotc_low_memory(test_module_data)
+  add_test(NAME test_module_data COMMAND test_module_data)
 
-    add_executable(test_lowmem tests/test_lowmem.c)
-    target_link_libraries(test_lowmem PRIVATE sotc_runtime)
-    target_include_directories(test_lowmem PRIVATE tests)
-    target_compile_options(test_lowmem PRIVATE ${SOTC_PORT_WARNINGS})
-    sotc_low_memory(test_lowmem)
-    add_test(NAME test_lowmem COMMAND test_lowmem WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-  endif()
+  add_executable(test_lowmem tests/test_lowmem.c)
+  target_link_libraries(test_lowmem PRIVATE sotc_runtime)
+  target_include_directories(test_lowmem PRIVATE tests)
+  target_compile_options(test_lowmem PRIVATE ${SOTC_PORT_WARNINGS})
+  sotc_low_memory(test_lowmem)
+  add_test(NAME test_lowmem COMMAND test_lowmem WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
   foreach(test test_sdk_cdvd test_sdk_sif test_sdk_kernel test_sdk_pad test_sdk_graph test_sdk_dma
     test_sdk_hostfs test_sdk_mc2)
@@ -294,6 +294,7 @@ if(BUILD_TESTING)
     target_link_libraries(${test} PRIVATE sotc_sdk sotc_synthetic)
     target_include_directories(${test} PRIVATE tests)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
+    sotc_low_memory(${test})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
@@ -339,14 +340,18 @@ if(BUILD_TESTING)
   # which needs Python with requirements.txt).
   set(SOTC_PORT_KERNEL_XFF "${PROJECT_SOURCE_DIR}/../iso/KERNEL.XFF" CACHE FILEPATH
       "The owner's KERNEL.XFF, for the local-only module data test")
-  if(SOTC_PORT_LOW_MEMORY AND EXISTS "${SOTC_PORT_KERNEL_XFF}")
+  if(EXISTS "${SOTC_PORT_KERNEL_XFF}")
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     enable_language(ASM)
+    set(module_prefix "") # what the C compiler puts before a symbol's name
+    if(WIN32)
+      set(module_prefix "_")
+    endif()
     set(module_dir "${CMAKE_CURRENT_BINARY_DIR}/module")
     file(GLOB module_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/KERNEL/*.c")
     add_custom_command(OUTPUT "${module_dir}/KERNEL_data.s" "${module_dir}/KERNEL_map.c"
       COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/../tools/module_data.py"
-        "${SOTC_PORT_KERNEL_XFF}" "${module_dir}"
+        "${SOTC_PORT_KERNEL_XFF}" "${module_dir}" "--symbol-prefix=${module_prefix}"
       DEPENDS "${PROJECT_SOURCE_DIR}/../tools/module_data.py" "${PROJECT_SOURCE_DIR}/../tools/xff2.py"
         "${SOTC_PORT_KERNEL_XFF}" ${module_sources}
       VERBATIM)

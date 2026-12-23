@@ -18,9 +18,6 @@
 #define ASM_COPY_F(dst, src) ((dst) = (src))
 /* ASM_COPY that also keeps other values live. */
 #define ASM_COPY_LIVE(dst, src, ...) ((dst) = (src))
-/* A pointer field stored in 4 bytes, as in asset data (ADR 0020). Needs
- * -fms-extensions. */
-#define PTR32(type) type *__ptr32 __uptr
 
 #else
 
@@ -31,7 +28,6 @@
 #define ASM_COPY(dst, src) __asm__("" : "=r"(dst) : "0"(src))
 #define ASM_COPY_F(dst, src) __asm__("" : "=f"(dst) : "0"(src))
 #define ASM_COPY_LIVE(dst, src, ...) __asm__("" : "=r"(dst) : "0"(src), __VA_ARGS__)
-#define PTR32(type) type *
 
 #endif
 

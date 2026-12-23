@@ -7,7 +7,7 @@
  * exception handler, COP0) and the EE heap: malloc, memalign and free on
  * the PS2 are newlib's, over EE RAM, and the buffers they return end up in
  * game structures as 32-bit pointers, so the port allocates them in the
- * arena (ADR 0015) rather than from the host's heap.
+ * game memory (ADR 0022) rather than from the host's heap.
  *
  * Game code compiled for the port includes this header to reach the ee_
  * functions under their SDK names (CreateThread and the rest, which would
@@ -34,10 +34,9 @@ void ee_iFlushCache(int operation);
 void *ee_SetDebugHandler(int cause, void (*handler)(void));
 uint32_t ee_iGetCop0(int reg);
 
-/* The EE heap, in the arena's host region. The arena must be initialized
- * first; ee_heap_init commits `size` bytes (0 for EE_HEAP_DEFAULT_SIZE). */
-#define EE_HEAP_BASE 0x02000000u
-#define EE_HEAP_DEFAULT_SIZE 0x04000000u
+/* The EE heap, in game RAM (lowmem.h), so only in programs linked with
+ * sotc_low_memory(). ee_heap_init takes `size` bytes from the start of RAM
+ * (0 for all of it); -1 if RAM is unavailable or already taken. */
 #define EE_HEAP_MAX_BLOCKS 4096
 int ee_heap_init(uint32_t size);
 void ee_heap_shutdown(void);

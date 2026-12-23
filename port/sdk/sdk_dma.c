@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-#include "arena.h"
 #include "gs_translate.h"
+#include "lowmem.h"
 
 /* DMA tag IDs. */
 enum { TAG_REFE, TAG_CNT, TAG_NEXT, TAG_REF, TAG_REFS, TAG_CALL, TAG_RET, TAG_END };
@@ -47,27 +47,23 @@ int sceDmaSync(sceDmaChan *chan, int mode, int timeout)
     return 0;
 }
 
-/* A DMA address (bit 31: scratchpad, else physical) as a host pointer to
- * qwords committed qwords, or NULL. */
+/* A DMA address (bit 31: scratchpad, else physical) as a pointer to qwords
+ * quadwords of game memory, or NULL. */
 static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords)
 {
-    uint32_t size = qwords * 16, offset;
+    uint32_t size = qwords * 16, ram = lowmem_init();
 
-    if (!arena_base_ptr)
+    if (!ram || addr & 15)
         return NULL;
     if (addr & DMA_SPR) {
         uint32_t spr = addr & ~DMA_SPR;
-        if (spr > ARENA_SCRATCHPAD_SIZE || size > ARENA_SCRATCHPAD_SIZE - spr)
+        if (spr > LOWMEM_SCRATCHPAD_SIZE || size > LOWMEM_SCRATCHPAD_SIZE - spr)
             return NULL;
-        offset = ARENA_SCRATCHPAD_BASE + spr;
-    } else {
-        offset = addr;
-        if (offset >= ARENA_HOST_BASE + ARENA_HOST_SIZE || size > ARENA_HOST_BASE + ARENA_HOST_SIZE - offset)
-            return NULL;
-    }
-    if (offset & 15 || (size && !arena_is_committed(offset, size)))
+        addr = LOWMEM_SCRATCHPAD_BASE + spr;
+    } else if (addr < ram || addr >= LOWMEM_EE_RAM_END || size > LOWMEM_EE_RAM_END - addr) {
         return NULL;
-    return arena_base_ptr + offset;
+    }
+    return (const uint8_t *)(uintptr_t)addr;
 }
 
 static void vif_code(struct vif *v, uint32_t w, int *align)

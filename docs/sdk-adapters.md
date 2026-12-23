@@ -56,8 +56,8 @@ host's. `sdk_kernel.h` maps the SDK names onto them for Game code. Library
 routines (`sceCdRead`, `scePad2Read`) keep their SDK names, which no host
 library uses.
 
-Pointers: Game code compiled for the port passes host pointers into the arena
-([ADR 0015](adr/0015-game-memory-in-a-4gb-arena.md)), and the adapters take
+Pointers: Game code compiled for the port passes pointers into game memory,
+at PS2 addresses ([ADR 0022](adr/0022-port-is-32-bit.md)), and the adapters take
 host pointers. IOP addresses (IOP heap blocks, `sceCdReadIOPm` and SIF DMA
 destinations) stay 32-bit numbers into the port's IOP memory.
 
@@ -286,7 +286,7 @@ destinations) stay 32-bit numbers into the port's IOP memory.
 | `qsort` | MANAGER 1, GAMECORE 1 | Matched C (MANAGER): newlib's order for equal keys, not the host's |
 | `mktime` | KERNEL 1 | Matched C (KERNEL), with its static `func_00030460` |
 | `difftime` | GAMECORE 1 | Matched C (GAMECORE) |
-| `malloc` | LOADER 1, KERNEL 2 | New: `ee_malloc`, an allocator in the arena's host region (ADR 0015), not host `malloc` |
+| `malloc` | LOADER 1, KERNEL 2 | New: `ee_malloc`, an allocator in game RAM (ADR 0022), not host `malloc` |
 | `memalign` | LOADER 1 | New: `ee_memalign` |
 | `free` | LOADER 2, KERNEL 2 | New: `ee_free` |
 
@@ -551,7 +551,7 @@ usage doesn't pin them down:
 
 `sceDmaSend(chan, addr)` takes the DMA address the game computes (bit 31 for
 the scratchpad, as `PutFont`'s `(pBase & 0x3FF0) | 0x80000000`) and walks the
-source chain in the arena, refusing data that isn't committed, a call stack
+source chain in game RAM or the scratchpad, refusing data outside them, a call stack
 deeper than the hardware's two, and chains of over 2^20 tags. On the VIF1
 channel (with `CHCR.TTE`, which the Loader sets, each tag's upper half too)
 a VIF1 decoder passes DIRECT and DIRECTHL data to PATH 2 and skips every
@@ -656,9 +656,8 @@ Deviations from a real card, all invisible to the game's use:
   the host C library. `atol` returns a 32-bit `long` on the EE; Game code that
   stores its result in an `int` is unaffected.
 - `malloc`, `memalign` and `free` (the Loader's module loader and KERNEL's PCM
-  output buffers) must return arena memory, because those buffers end up in
-  game structures as 32-bit pointers (ADR 0015). The port gives them an
-  allocator over the arena's host region.
+  output buffers) must return game memory, because those buffers end up in
+  game structures (ADR 0022). The port gives them an allocator over game RAM.
 - Library code linked into the Game modules is already Matched C and is
   compiled like Game code. That matters for `rand` (newlib's sequence, which
   Reference runs depend on) and `qsort` (the order of equal keys is
@@ -667,7 +666,7 @@ Deviations from a real card, all invisible to the game's use:
 - libgcc's soft-double helpers become native `double` arithmetic. A few
   matched functions call them by name (`dpdiv(litodp(x))` in `sg2remote.c`,
   written that way to match), and their declarations disagree: some pass the
-  doubles as `long` bit patterns, others as `double`. On x64 those go in
+  doubles as `long` bit patterns, others as `double`. On x64 those went in
   different registers, so no single stand-in can serve both; that C needs
   plain arithmetic under the build macro instead (open question 3).
 
@@ -686,7 +685,7 @@ Boot to title first; saves last.
    `sdk_sg2_sdl.c` puts that server on SDL audio (`test_sdk_sg2_sdl`).
 4. **The remaining kernel calls**: `DelayThread` on a virtual clock,
    `DIntr`/`EIntr`, the interrupt handler table, `FlushCache`, `sdk_kernel.h`
-   with the SDK names, and the arena heap (`malloc`). Done: in `ee_kernel.c`
+   with the SDK names, and the EE heap (`malloc`). Done: in `ee_kernel.c`
    and `sdk_kernel.c` (with `sdk_alloc.c`, the range allocator the IOP heap
    now shares), tested by `test_sdk_kernel`.
 5. **libpad2 and libvib** over `pad.c`. Done: `sdk_pad.c`, tested by

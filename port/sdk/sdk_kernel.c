@@ -1,6 +1,6 @@
 #include "sdk_kernel.h"
 
-#include "arena.h"
+#include "lowmem.h"
 #include "sdk_alloc.h"
 
 #include <string.h>
@@ -41,13 +41,15 @@ static struct {
 
 int ee_heap_init(uint32_t size)
 {
-    if (heap.ready || !arena_base_ptr)
+    uint32_t ram = lowmem_init();
+
+    if (heap.ready || !ram)
         return -1;
     if (size == 0)
-        size = EE_HEAP_DEFAULT_SIZE;
-    if (size > ARENA_HOST_SIZE || arena_commit(EE_HEAP_BASE, size) != ARENA_OK)
+        size = LOWMEM_EE_RAM_END - ram;
+    if (size > LOWMEM_EE_RAM_END - ram)
         return -1;
-    sdk_alloc_init(&heap.alloc, EE_HEAP_BASE, EE_HEAP_BASE + size, HEAP_GRANULE, heap.blocks, EE_HEAP_MAX_BLOCKS);
+    sdk_alloc_init(&heap.alloc, ram, ram + size, HEAP_GRANULE, heap.blocks, EE_HEAP_MAX_BLOCKS);
     heap.size = size;
     heap.ready = 1;
     return 0;
@@ -55,8 +57,6 @@ int ee_heap_init(uint32_t size)
 
 void ee_heap_shutdown(void)
 {
-    if (heap.ready && arena_base_ptr)
-        arena_decommit(EE_HEAP_BASE, heap.size);
     memset(&heap, 0, sizeof(heap));
 }
 
@@ -69,7 +69,7 @@ void *ee_memalign(size_t align, size_t size)
     if (align < HEAP_GRANULE)
         align = HEAP_GRANULE;
     at = sdk_alloc(&heap.alloc, size ? (uint32_t)size : 1u, (uint32_t)align, 0);
-    return at ? arena_ptr(at) : NULL;
+    return at ? (void *)(uintptr_t)at : NULL;
 }
 
 void *ee_malloc(size_t size)
@@ -81,7 +81,7 @@ void ee_free(void *p)
 {
     if (!p || !heap.ready)
         return;
-    sdk_free(&heap.alloc, arena_offset(p));
+    sdk_free(&heap.alloc, (uint32_t)(uintptr_t)p);
 }
 
 uint32_t ee_heap_free_total(void)

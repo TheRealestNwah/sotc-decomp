@@ -1,6 +1,6 @@
 # 1.0 is a playable Native port, reached through six milestones
 
-1.0 is a full playthrough on Windows x64: a new game through all 16 colossi to the credits, with audio, saves as memory card folders ([ADR 0013](0013-saves-as-memory-card-folders.md)) and controller input. It's accepted when the port agrees with a fixed set of Reference runs, with floats compared as [ADR 0018](0018-native-floats-compared-with-tolerances.md) describes:
+1.0 is a full playthrough on Windows (a 32-bit program, [ADR 0022](0022-port-is-32-bit.md)): a new game through all 16 colossi to the credits, with audio, saves as memory card folders ([ADR 0013](0013-saves-as-memory-card-folders.md)) and controller input. It's accepted when the port agrees with a fixed set of Reference runs, with floats compared as [ADR 0018](0018-native-floats-compared-with-tolerances.md) describes:
 
 - boot to the title screen;
 - a new game through the intro to the first colossus;

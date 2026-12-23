@@ -1,6 +1,6 @@
 /* DelayThread, interrupts, the EE heap and the SDK names (sdk_kernel.h). */
 #define SOTC_SDK_NAMES
-#include "arena.h"
+#include "lowmem.h"
 #include "check.h"
 #include "sdk_alloc.h"
 #include "sdk_kernel.h"
@@ -279,11 +279,6 @@ static void test_heap(void)
     uint32_t total;
 
     CHECK(ee_malloc(16) == NULL); /* no heap yet */
-    CHECK_EQ(ee_heap_init(0x10000), -1); /* no arena yet */
-    if (arena_init() != ARENA_OK) {
-        fprintf(stderr, "test_sdk_kernel: arena unavailable, heap checks skipped\n");
-        return;
-    }
     CHECK_EQ(ee_heap_init(0x10000), 0);
     CHECK_EQ(ee_heap_init(0x10000), -1);
     total = ee_heap_free_total();
@@ -292,10 +287,9 @@ static void test_heap(void)
     p = ee_malloc(100);
     q = ee_memalign(64, 10);
     CHECK(p != NULL && q != NULL);
-    CHECK(arena_contains(p));
-    CHECK_EQ(arena_offset(p), EE_HEAP_BASE);
-    CHECK_EQ(arena_offset(q) % 64, 0u);
-    CHECK(arena_offset(q) >= EE_HEAP_BASE + 112);
+    CHECK_EQ((uintptr_t)p, lowmem_init());
+    CHECK_EQ((uintptr_t)q % 64, 0u);
+    CHECK((uintptr_t)q >= lowmem_init() + 112);
     memset(p, 0xAB, 100);
     memset(q, 0xCD, 10);
     CHECK_EQ(p[99], 0xAB);
@@ -310,7 +304,6 @@ static void test_heap(void)
     CHECK(ee_heap_free_total() < total); /* the malloc(0) block */
     ee_heap_shutdown();
     CHECK(ee_malloc(1) == NULL);
-    arena_shutdown();
 }
 
 static void test_misc(void)
