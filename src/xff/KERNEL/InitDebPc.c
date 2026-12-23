@@ -1,4 +1,0 @@
-void InitDebPc(void)
-{
-
-}

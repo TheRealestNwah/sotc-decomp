@@ -1,4 +1,6 @@
-typedef struct { int data; int addr; int size; int mode; } SifDma;
+/* KERNEL DMA transfers from the EE to the IOP. */
+#include "kernel/iosee2iop.h"
+
 extern void FlushCache(int);
 extern void iosWaitIopSema(void);
 extern void iosSignalIopSema(void);
@@ -20,4 +22,9 @@ void iosEE2IopRequest(int data, int addr, int size)
         ;
     iosSignalIopSema();
     FlushCache(0);
+}
+
+int iosEE2IopEndChk(void)
+{
+    return 1;
 }

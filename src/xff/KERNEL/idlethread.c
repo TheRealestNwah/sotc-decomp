@@ -1,4 +1,4 @@
-/* The KERNEL idle thread and clock Source group (iosCreateIdleThread .. iosGetClockSecond). */
+/* The KERNEL idle thread and clock Source group (iosCreateIdleThread .. iosWaitIdleThread). */
 
 #include "kernel/idlethread.h"
 
@@ -8,6 +8,7 @@ extern int *B_0004F5D0;
 extern long B_0004F5D8;
 extern int D_00040598;
 extern void iosCreateMsgQueue(MsgQueue *, void *, int);
+extern int iosSendMsg(MsgQueue *, int, int);
 extern int *iosCreateThread(void *, void *, int, int, int);
 extern int iosStartThread(int *, void *);
 extern int iosRecvMsg(MsgQueue *, int *, int);
@@ -56,4 +57,9 @@ static void func_00000910(void)
             B_0004F5D8 = value.raw;
         D_00040598 = 1000000;
     }
+}
+
+int iosWaitIdleThread(void)
+{
+    return iosSendMsg(&B_0004E5B0, 0, 1);
 }
