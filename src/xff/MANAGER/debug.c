@@ -41,39 +41,8 @@
  *   shares "%s" and "-----"). D_0012FDE0..D_0012FDEC stay extern until those join the file.
  */
 
+#include "vu0.h"
 #include "manager/debug.h"
-
-/* dst = a * b */
-#define VU_MUL_MATRIX(dst, a, b) \
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n" \
-                         "lqc2 vf15, 0x10(%1)\n" \
-                         "lqc2 vf16, 0x20(%1)\n" \
-                         "lqc2 vf17, 0x30(%1)\n" \
-                         "lqc2 vf24, 0x0(%2)\n" \
-                         "lqc2 vf25, 0x10(%2)\n" \
-                         "lqc2 vf26, 0x20(%2)\n" \
-                         "lqc2 vf27, 0x30(%2)\n" \
-                         "vmulax.xyzw ACC, vf14, vf24x\n" \
-                         "vmadday.xyzw ACC, vf15, vf24y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n" \
-                         "vmaddw.xyzw vf24, vf17, vf24w\n" \
-                         "vmulax.xyzw ACC, vf14, vf25x\n" \
-                         "vmadday.xyzw ACC, vf15, vf25y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n" \
-                         "vmaddw.xyzw vf25, vf17, vf25w\n" \
-                         "vmulax.xyzw ACC, vf14, vf26x\n" \
-                         "vmadday.xyzw ACC, vf15, vf26y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n" \
-                         "vmaddw.xyzw vf26, vf17, vf26w\n" \
-                         "vmulax.xyzw ACC, vf14, vf27x\n" \
-                         "vmadday.xyzw ACC, vf15, vf27y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n" \
-                         "vmaddw.xyzw vf27, vf17, vf27w\n" \
-                         "sqc2 vf24, 0x0(%0)\n" \
-                         "sqc2 vf25, 0x10(%0)\n" \
-                         "sqc2 vf26, 0x20(%0)\n" \
-                         "sqc2 vf27, 0x30(%0)\n" \
-                         : : "r"(dst), "r"(a), "r"(b) : "memory")
 
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
@@ -196,14 +165,6 @@ static void func_00000038(void)
     }
 }
 
-/* Debug camera direction update from the pad sticks: dead-zoned, squared and scaled stick values rotate the camera. */
-static inline float sqrtF(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 #define deadzone(v, an, d) ((v < 0.0f ? -1.0f : 1.0f) * (((v < 0.0f ? -v : v) - d) * (an / (an - d))))
 
 int DEBUG_update_direction(s128 *out, s128 *in, int pad2)
@@ -248,7 +209,7 @@ int DEBUG_update_direction(s128 *out, s128 *in, int pad2)
         x = 0.0f;
         y = x;
     } else {
-        mag = sqrtF(y * y + x * x);
+        mag = vu0_sqrt(y * y + x * x);
         inv = 1.0f / mag;
         tx = x * inv;
         ty = y * inv;
@@ -274,113 +235,13 @@ int DEBUG_update_direction(s128 *out, s128 *in, int pad2)
     x = x * scale;
     y = ys * scale;}
     cam = iosgluGetCameraContext() + 0x150;
-    __asm__ __volatile__("lqc2 vf05, 0(%1)
-"
-                         "lqc2 vf06, 0(%2)
-"
-                         "vopmula.xyz ACC, vf05, vf06
-"
-                         "vopmsub.xyz vf07, vf06, vf05
-"
-                         "vsub.w vf07, vf07, vf07
-"
-                         "sqc2 vf07, 0(%0)
-"
-                         : : "r"(axis0), "r"(cam), "r"(YUnitVector) : "memory");
+    vu0_cross(axis0, cam, YUnitVector);
     cam = iosgluGetCameraContext() + 0x150;
-    __asm__ __volatile__("lqc2 vf05, 0(%1)
-"
-                         "lqc2 vf06, 0(%2)
-"
-                         "vopmula.xyz ACC, vf05, vf06
-"
-                         "vopmsub.xyz vf07, vf06, vf05
-"
-                         "vsub.w vf07, vf07, vf07
-"
-                         "sqc2 vf07, 0(%0)
-"
-                         : : "r"(axis1), "r"(cam), "r"(axis0) : "memory");
+    vu0_cross(axis1, cam, axis0);
     iosRotMatrixAxis(rot1, axis1, 0, y);
     iosRotMatrixAxis(rot2, axis0p, 0, x);
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)
-"
-                         "lqc2 vf15, 0x10(%1)
-"
-                         "lqc2 vf16, 0x20(%1)
-"
-                         "lqc2 vf17, 0x30(%1)
-"
-                         "lqc2 vf24, 0x0(%2)
-"
-                         "lqc2 vf25, 0x10(%2)
-"
-                         "lqc2 vf26, 0x20(%2)
-"
-                         "lqc2 vf27, 0x30(%2)
-"
-                         "vmulax.xyzw ACC, vf14, vf24x
-"
-                         "vmadday.xyzw ACC, vf15, vf24y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf24z
-"
-                         "vmaddw.xyzw vf24, vf17, vf24w
-"
-                         "vmulax.xyzw ACC, vf14, vf25x
-"
-                         "vmadday.xyzw ACC, vf15, vf25y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf25z
-"
-                         "vmaddw.xyzw vf25, vf17, vf25w
-"
-                         "vmulax.xyzw ACC, vf14, vf26x
-"
-                         "vmadday.xyzw ACC, vf15, vf26y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf26z
-"
-                         "vmaddw.xyzw vf26, vf17, vf26w
-"
-                         "vmulax.xyzw ACC, vf14, vf27x
-"
-                         "vmadday.xyzw ACC, vf15, vf27y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf27z
-"
-                         "vmaddw.xyzw vf27, vf17, vf27w
-"
-                         "sqc2 vf24, 0x0(%0)
-"
-                         "sqc2 vf25, 0x10(%0)
-"
-                         "sqc2 vf26, 0x20(%0)
-"
-                         "sqc2 vf27, 0x30(%0)
-"
-                         : : "r"(mat), "r"(rot2), "r"(rot1) : "memory");
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)
-"
-                         "lqc2 vf14, 0x0(%1)
-"
-                         "lqc2 vf15, 0x10(%1)
-"
-                         "lqc2 vf16, 0x20(%1)
-"
-                         "lqc2 vf17, 0x30(%1)
-"
-                         "vmulax.xyzw ACC, vf14, vf8x
-"
-                         "vmadday.xyzw ACC, vf15, vf8y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf8z
-"
-                         "vmaddw.xyzw vf10, vf17, vf8w
-"
-                         "sqc2 vf10, 0x0(%0)
-"
-                         : : "r"(out), "r"(mat), "r"(in) : "memory");
+    vu0_mulMatrix(mat, rot2, rot1);
+    vu0_apply(out, mat, in);
     return 1;
     }
     return 0;
@@ -536,13 +397,10 @@ void DEBUG_disp_cylinder_object(float *pos, float *quat, void *color, void *mode
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
-    VU_MUL_MATRIX(matrix, scale, offset);
-    VU_MUL_MATRIX(matrix, rotation, matrix);
-    VU_MUL_MATRIX(matrix, placement, matrix);
+    vu0_setTrans(out, pos);
+    vu0_mulMatrix(matrix, scale, offset);
+    vu0_mulMatrix(matrix, rotation, matrix);
+    vu0_mulMatrix(matrix, placement, matrix);
     glDrawGLUObj(D_0012FDF4, matrix[0].f, color, mode);
 }
 
@@ -1119,11 +977,8 @@ void DEBUG_disp_sphere_object(float *pos, float *quat, void *color, void *mode, 
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
-    VU_MUL_MATRIX(matrix, matrix, scale);
+    vu0_setTrans(out, pos);
+    vu0_mulMatrix(matrix, matrix, scale);
     glDrawGLUObj(D_0012FDF0, matrix[0].f, color, mode);
 }
 
@@ -1131,40 +986,8 @@ void DEBUG_disp_box_object(float *pos, float *quat, float *size, float *color)
 {
     Vec4 matrix[4];
     float *out = matrix[0].f;
-    __asm__ __volatile__(".set noreorder\n"
-        "vaddw.xyz vf12, vf0, vf0w\n"
-        "lqc2 vf11, 0x0(%0)\n"
-        "vmr32.w vf14, vf0\n"
-        "vmr32.w vf15, vf0\n"
-        "vmr32.w vf16, vf0\n"
-        "vopmula.xyz ACC, vf11, vf12\n"
-        "vmadd.xyz vf11, vf0, vf0\n"
-        "vmadd.xyz vf10, vf11, vf12\n"
-        "vmul.xyz vf13, vf11, vf10\n"
-        "vopmula.xyz ACC, vf11, vf10\n"
-        "vmaddw.xyz vf15, vf10, vf11w\n"
-        "vmsubw.xyz vf16, vf10, vf11w\n"
-        "vopmula.xyz ACC, vf13, vf12\n"
-        "vmadd.xyz vf17, vf13, vf12\n"
-        "vopmula.xyz ACC, vf15, vf12\n"
-        "vmadd.xyz vf15, vf0, vf0\n"
-        "vsub.xyz vf14, vf12, vf17\n"
-        "vmove.yz vf17, vf14\n"
-        "vmove.y vf14, vf16\n"
-        "vmove.y vf16, vf15\n"
-        "vmove.y vf15, vf17\n"
-        "vmove.z vf14, vf15\n"
-        "vmove.z vf15, vf16\n"
-        "vmove.z vf16, vf17\n"
-        "sqc2 vf14, 0x0(%1)\n"
-        "sqc2 vf15, 0x10(%1)\n"
-        "sqc2 vf16, 0x20(%1)\n"
-        ".set reorder\n"
-        : : "r"(quat), "r"(out));
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
+    vu0_quatToRotation(out, quat);
+    vu0_setTrans(out, pos);
     glDrawBox(matrix[0].f, size, color);
 }
 

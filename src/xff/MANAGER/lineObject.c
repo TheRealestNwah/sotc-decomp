@@ -2,6 +2,7 @@
  * and without antialiasing); line objects and the debugLineObject calls chain them with their own
  * colour, matrix and scale. The builders' q++ steps over the header reproduce the Original's loop
  * size, which decides what gcc hoists out of the outer loop. */
+#include "vu0.h"
 #include "manager/lineObject.h"
 
 #define LINE_SHAPES 26
@@ -42,41 +43,6 @@ static LinePacket D_00135CA0 = {{0x60000003, 0x68048000, 0, 0, 0, 0, 0, 0x150000
 
 static int B_00148730[LINE_SHAPES]; /* the shapes' DrawPacketSets */
 static char B_00148798[0x10];       /* the group of live line objects */
-
-/* dst = a * b */
-static inline void mtxMul(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "lqc2 vf15, 0x10(%0)\n"
-                         "lqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf17, 0x30(%0)\n"
-                         "lqc2 vf24, 0x0(%1)\n"
-                         "lqc2 vf25, 0x10(%1)\n"
-                         "lqc2 vf26, 0x20(%1)\n"
-                         "lqc2 vf27, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%2)\n"
-                         "sqc2 vf25, 0x10(%2)\n"
-                         "sqc2 vf26, 0x20(%2)\n"
-                         "sqc2 vf27, 0x30(%2)\n"
-                         :
-                         : "r"(a), "r"(b), "r"(dst));
-}
 
 #define COLOUR_BITS(r, g, b, a)                                                                \
     ((u64)(unsigned int)(r) | ((u64)(unsigned int)(g) << 8) | ((u64)(unsigned int)(b) << 16) | \
@@ -174,7 +140,7 @@ static inline LineObj *createLine(int type, int r, int g, int b, int a, int prim
         p->tag = 0x60000005;
         p->w8 = 0;
         p->wC = 0x6C048000;
-        mtxMul(&p->m, iosgluGetCameraContext() + 0x1A0, &l->mtx);
+        vu0_mulMatrix(&p->m, iosgluGetCameraContext() + 0x1A0, &l->mtx);
         p->w50 = 0x14000010;
         p->w54 = 0;
         p->w58 = 0;
@@ -207,12 +173,12 @@ void lineObjectDispImmediate(int type, Mtx *mtx, int r, int g, int b, int a, int
     obj->l.billboard = billboard;
     iosCopyMatrix(&cam, iosgluGetCameraContext() + 0x1A0);
     if (l->billboard) {
-        mtxMul(&l->buf[l->set->cur].m, &cam, &l->mtx);
+        vu0_mulMatrix(&l->buf[l->set->cur].m, &cam, &l->mtx);
         iosUnitRotation(&l->buf[l->set->cur].m);
         iosScaleMatrixV(&l->buf[l->set->cur].m, &l->buf[l->set->cur].m, &obj->l.scale);
     } else {
         iosScaleMatrixV(&l->buf[l->set->cur].m, &l->mtx, &obj->l.scale);
-        mtxMul(&l->buf[l->set->cur].m, &cam, &l->buf[l->set->cur].m);
+        vu0_mulMatrix(&l->buf[l->set->cur].m, &cam, &l->buf[l->set->cur].m);
     }
     transMicroCode(0xB);
     iosDlLockObj(obj);
@@ -936,12 +902,12 @@ void lineObjectFlip(void)
                 continue;
             }
             if (l->billboard) {
-                mtxMul(&l->buf[l->set->cur].m, cp, &obj->l.mtx);
+                vu0_mulMatrix(&l->buf[l->set->cur].m, cp, &obj->l.mtx);
                 iosUnitRotation(&l->buf[l->set->cur].m);
                 iosScaleMatrixV(&l->buf[l->set->cur].m, &l->buf[l->set->cur].m, &obj->l.scale);
             } else {
                 iosScaleMatrixV(&l->buf[l->set->cur].m, &obj->l.mtx, &obj->l.scale);
-                mtxMul(&l->buf[l->set->cur].m, cp, &l->buf[l->set->cur].m);
+                vu0_mulMatrix(&l->buf[l->set->cur].m, cp, &l->buf[l->set->cur].m);
             }
             iosDlLockObj(obj);
             iosDlChainTailCurrent(l);
@@ -980,7 +946,7 @@ void debugLineObjectSetMatrix(float *matrix)
     int i, j;
 
     *pkt = D_00135C60;
-    mtxMul(m, iosgluGetCameraContext() + 0x1A0, matrix);
+    vu0_mulMatrix(m, iosgluGetCameraContext() + 0x1A0, matrix);
     p = (float *)pkt + 3;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 3; j++) {
@@ -999,7 +965,7 @@ void debugLineObjectSetBillboardMatrix(float *matrix, float sx, float sy, float 
     int i, j;
 
     *pkt = D_00135CA0;
-    mtxMul(m, iosgluGetCameraContext() + 0x1A0, matrix);
+    vu0_mulMatrix(m, iosgluGetCameraContext() + 0x1A0, matrix);
     iosUnitRotation(&m[0][0]);
     iosScaleMatrixV(&m[0][0], &m[0][0], scale);
     i = 0;
@@ -1035,12 +1001,12 @@ void lineObjectDispImmediatef(int type, Mtx *mtx, int prim, int iip, float sx, f
     obj->l.billboard = billboard;
     iosCopyMatrix(&cam, iosgluGetCameraContext() + 0x1A0);
     if (l->billboard) {
-        mtxMul(&l->buf[l->set->cur].m, &cam, &obj->l.mtx);
+        vu0_mulMatrix(&l->buf[l->set->cur].m, &cam, &obj->l.mtx);
         iosUnitRotation(&l->buf[l->set->cur].m);
         iosScaleMatrixV(&l->buf[l->set->cur].m, &l->buf[l->set->cur].m, &obj->l.scale);
     } else {
         iosScaleMatrixV(&l->buf[l->set->cur].m, &obj->l.mtx, &obj->l.scale);
-        mtxMul(&l->buf[l->set->cur].m, &cam, &l->buf[l->set->cur].m);
+        vu0_mulMatrix(&l->buf[l->set->cur].m, &cam, &l->buf[l->set->cur].m);
     }
     transMicroCode(0xB);
     iosDlLockObj(obj);

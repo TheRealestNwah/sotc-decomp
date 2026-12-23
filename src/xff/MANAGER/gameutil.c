@@ -701,11 +701,11 @@ static inline int is_sandwich(Vec4s *xa, Vec4s *xc, Vec4s *xb)
     Vec4 t3;
     register int r __asm__("$3");
 
-    OUTER_PRODUCT(&t1, xb, xa);
-    OUTER_PRODUCT(&t2, xb, xc);
+    vu0_cross(&t1, xb, xa);
+    vu0_cross(&t2, xb, xc);
     r = 0;
     if (t1.f[1] * t2.f[1] > 0.0f) {
-        OUTER_PRODUCT(&t3, xa, xc);
+        vu0_cross(&t3, xa, xc);
         r = (t2.f[1] * t3.f[1]) > 0.0f;
     }
     return r;
@@ -849,20 +849,13 @@ int GAMEUTIL_is_diff_nearly_equal_zero3D(Vec4 *a, Vec4 *b, float eps)
     return 0;
 }
 
-static inline float sqrtF(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 int GAMEUTIL_get_answer_of_2jihouteishiki(float *x1, float *x2, float a, float b, float c)
 {
     float d = b * b - a * 4.0f * c;
     int ok = 1;
     float t;
     if (d < 0.0f) ok = 0;
-    d = sqrtF(d);
+    d = vu0_sqrt(d);
     *x1 = (d - b) / (a + a);
     *x2 = (-b - d) / (a + a);
     t = *x1;
@@ -903,7 +896,7 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
     if (d < 0.0f) {
         ok = 0;
     }
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(d) : "f"(d)); s = d;
+    d = vu0_sqrt(d); s = d;
     c = a;
     *t0 = (s - b) / (c + c);
     *t1 = (-b - s) / (c + c);
@@ -1051,26 +1044,7 @@ void GAMEUTIL_get_local_directionX(Vec4 *out, void *object) {
         quat = GetLayoutClass(object)->quat->q;
     }
     quaternion = quat;
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vmr32.xyzw vf6, vf6\n"
-        "vmul.xyzw vf8, vf6, vf4\n"
-        "vsubz.x vf6, vf7, vf7z\n"
-        "vaddx.y vf6, vf0, vf6x\n"
-        "vsuby.x vf6, vf0, vf5y\n"
-        "vsubz.x vf6, vf6, vf5z\n"
-        "vaddw.z vf6, vf8, vf8w\n"
-        "vsub.w vf6, vf6, vf6\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.x vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(out), "r"(&quaternion) : "memory");
+    vu0_axisX(out, &quaternion);
 }
 
 void GAMEUTIL_get_local_directionY(Vec4 *out, void *object) { 
@@ -1085,23 +1059,7 @@ void GAMEUTIL_get_local_directionY(Vec4 *out, void *object) {
         quat = GetLayoutClass(object)->quat->q;
     }
     quaternion = quat;
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vaddy.z vf6, vf0, vf7y\n"
-        "vsubw.z vf6, vf6, vf7w\n"
-        "vsubx.y vf6, vf0, vf5x\n"
-        "vsubz.y vf6, vf6, vf5z\n"
-        "vaddz.x vf6, vf7, vf7z\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.y vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(out), "r"(&quaternion) : "memory");
+    vu0_axisY(out, &quaternion);
 }
 
 void GAMEUTIL_get_local_directionZ(Vec4 *out, void *object) { 
@@ -1116,24 +1074,7 @@ void GAMEUTIL_get_local_directionZ(Vec4 *out, void *object) {
         quat = GetLayoutClass(object)->quat->q;
     }
     quaternion = quat;
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vmr32.xyzw vf6, vf6\n"
-        "vmul.xyzw vf8, vf6, vf4\n"
-        "vsubx.z vf6, vf0, vf5x\n"
-        "vsuby.z vf6, vf6, vf5y\n"
-        "vaddw.y vf6, vf7, vf7w\n"
-        "vsuby.x vf6, vf8, vf8y\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.z vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(out), "r"(&quaternion) : "memory");
+    vu0_axisZ(out, &quaternion);
 }
 
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
@@ -1188,57 +1129,11 @@ void GAMEUTIL_add_local_offset_root_position(Vec4 *out, void *obj, float x, floa
     else
         L.q.q = GetLayoutClass(obj)->quat->q;
     p2 = &L.ax;
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubz.x vf6, vf7, vf7z\n"
-                         "vaddx.y vf6, vf0, vf6x\n"
-                         "vsuby.x vf6, vf0, vf5y\n"
-                         "vsubz.x vf6, vf6, vf5z\n"
-                         "vaddw.z vf6, vf8, vf8w\n"
-                         "vsub.w vf6, vf6, vf6\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.x vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(p2), "r"(&L.q) : "memory");
+    vu0_axisX(p2, &L.q);
     p1 = &L.ay;
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(p1), "r"(&L.q) : "memory");
+    vu0_axisY(p1, &L.q);
     p0 = &L.az;
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(p0), "r"(&L.q) : "memory");
+    vu0_axisZ(p0, &L.q);
     GAMEUTIL_get_offset_position_by_option_space(out, GetLayoutClass(obj)->pos, L.off, 1, p2, p1, p0);
 }
 
@@ -1295,25 +1190,6 @@ int GAMEUTIL_get_node_quaternion_posi_by_id_extend(Vec4 *quat, Vec4 *pos, void *
     return 1;
 }
 
-static inline float distanceXYZ(Vec4 *to, Vec4 *from)
-{
-    float length;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n"
-        "lqc2 vf6, 0(%2)\n"
-        "vsub.xyzw vf7, vf5, vf6\n"
-        "vmul.xyz vf7, vf7, vf7\n"
-        "vmulax.w ACC, vf0, vf7x\n"
-        "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n"
-        "vsqrt Q, vf7w\n"
-        "vwaitq\n"
-        "cfc2 $2, $vi22\n"
-        "mtc1 $2, %0\n"
-        : "=f"(length) : "r"(to), "r"(from) : "$2");
-    return length;
-}
-
 static inline void quatPosToMatrix(Vec4 *m, Vec4 *qp, Vec4 *pos)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -1356,7 +1232,7 @@ float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4
     Vec4 m[4];
 
     if (type == 0) {
-        r = 1.0f - GAMEUTIL_get_dist_ratio(distanceXYZ(pos, center), x0, x1);
+        r = 1.0f - GAMEUTIL_get_dist_ratio(vu0_dist3(pos, center), x0, x1);
     } else {
         register Vec4 *mp __asm__("$2") = m;
         __asm__ volatile("");
@@ -1433,7 +1309,7 @@ float GAMEUTIL_get_velocity_by_diff_move3D(Vec4 *to, Vec4 *from,
 {
     if (time == 0.0f)
         return fallback;
-    return distanceXYZ(to, from) / time;
+    return vu0_dist3(to, from) / time;
 }
 
 void GAMEUTIL_get_vector_velocity_by_diff_move3D(Vec4 *out, Vec4 *fallback,
@@ -1484,19 +1360,6 @@ move:
     return cur - step;
 }
 
-static inline float lengthSquareXYZ(Vec4 *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2 $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 int GAMEUTIL_get_move_limit_position3D(Vec4 *out, float *ratio, Vec4 *cur, Vec4 *target, float speed, float dt)
 {
     Vec4 from;
@@ -1508,18 +1371,18 @@ int GAMEUTIL_get_move_limit_position3D(Vec4 *out, float *ratio, Vec4 *cur, Vec4 
     from.q = cur->q;
     limit = speed * dt;
     vu0_sub3(&diff, target, &from);
-    lengthSquare = lengthSquareXYZ(&diff);
+    lengthSquare = vu0_lengthSq3(&diff);
     if (lengthSquare <= limit * limit) {
         out->q = target->q;
         if (ratio != 0) {
             if (dt != 0.0f) {
-                speed = distanceXYZ(&from, out) / dt;
+                speed = vu0_dist3(&from, out) / dt;
             }
             *ratio = speed;
         }
         return 0;
     }
-    vu0_scale3(&step, &diff, limit / sqrtF(lengthSquare));
+    vu0_scale3(&step, &diff, limit / vu0_sqrt(lengthSquare));
     vu0_add3(out, &from, &step);
     if (ratio != 0) {
         *ratio = speed;
@@ -2080,37 +1943,8 @@ void GAMEUTIL_get_pitch_matrix(Matrix *out, Vec4 *dir, float pitch)
     Vec4 rotation;
     vu0_cross(&axis, &YUnitVector, dir);
     SetQuaternionByAxisRotateVWithNoRegularize(&rotation, (int)(pitch * 32768.0f / 3.1415926f), &axis);
-    __asm__ __volatile__(".set noreorder\n"
-        "vaddw.xyz vf12, vf0, vf0w\n"
-        "lqc2 vf11, 0x0(%0)\n"
-        "vmr32.w vf14, vf0\n"
-        "vmr32.w vf15, vf0\n"
-        "vmr32.w vf16, vf0\n"
-        "vopmula.xyz ACC, vf11, vf12\n"
-        "vmadd.xyz vf11, vf0, vf0\n"
-        "vmadd.xyz vf10, vf11, vf12\n"
-        "vmul.xyz vf13, vf11, vf10\n"
-        "vopmula.xyz ACC, vf11, vf10\n"
-        "vmaddw.xyz vf15, vf10, vf11w\n"
-        "vmsubw.xyz vf16, vf10, vf11w\n"
-        "vopmula.xyz ACC, vf13, vf12\n"
-        "vmadd.xyz vf17, vf13, vf12\n"
-        "vopmula.xyz ACC, vf15, vf12\n"
-        "vmadd.xyz vf15, vf0, vf0\n"
-        "vsub.xyz vf14, vf12, vf17\n"
-        "vmove.yz vf17, vf14\n"
-        "vmove.y vf14, vf16\n"
-        "vmove.y vf16, vf15\n"
-        "vmove.y vf15, vf17\n"
-        "vmove.z vf14, vf15\n"
-        "vmove.z vf15, vf16\n"
-        "vmove.z vf16, vf17\n"
-        "sqc2 vf14, 0x0(%1)\n"
-        "sqc2 vf15, 0x10(%1)\n"
-        "sqc2 vf16, 0x20(%1)\n"
-        ".set reorder\n"
-        : : "r"(rotation.f), "r"(out) );
-    __asm__ __volatile__("sqc2 vf0, 0(%0)\n" : : "r"(&out->v[3]) : "memory");
+    vu0_quatToRotation(out, rotation.f);
+    vu0_clear(&out->v[3]);
 }
 
 void GAMEUTIL_get_direction_by_yaw(Vec4 *out, float yaw)
@@ -2151,7 +1985,7 @@ static inline void quatToMatrix(Vec4 *m, Vec4 *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(m) : "memory");
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m + 3) : "memory");
+    vu0_clear(m + 3);
 }
 
 static inline void rotateYaw(Vec4 *out, float yaw)
@@ -2353,35 +2187,8 @@ typedef float Mtx4[4][4] __attribute__((aligned(16)));
 
 static inline void quatToMatrixM0(float (*m)[4], Vec4 *q, float (*m0)[4])
 {
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(m), "r"(q) : "memory");
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m0[3]) : "memory");
+    vu0_quatToRotation(m, q);
+    vu0_clear(m0[3]);
 }
 
 void GAMEUTIL_get_yaw_pitch_merge_dir(Vec4 *out, Vec4 *dir, Vec4 *pitch_dir)

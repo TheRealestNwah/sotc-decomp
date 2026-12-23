@@ -1,6 +1,7 @@
 /* MANAGER model.c: the model resource. modelInitialize prepares a loaded model,
  * modelInitDispModelClass sets up an instance, modelClipSolid and modelClipSkin pick its level of
  * detail, and modelDisp sends its packets to the draw layers. */
+#include "vu0.h"
 #include "manager/model.h"
 
 #define BIT(f, n) ((int)((f) >> (n)) & 1)
@@ -461,43 +462,6 @@ static inline int func_0001E778(ClipNode *tree, ClipNode *node, int clip, int de
     return 0;
 }
 
-static inline void mulMatrix(Matrix *d, void *m, Matrix *src)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf14, 0x0(%0)\n"
-                         "lqc2 vf15, 0x10(%0)\n"
-                         "lqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf17, 0x30(%0)\n"
-                         "lqc2 vf24, 0x0(%1)\n"
-                         "lqc2 vf25, 0x10(%1)\n"
-                         "lqc2 vf26, 0x20(%1)\n"
-                         "lqc2 vf27, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%2)\n"
-                         "sqc2 vf25, 0x10(%2)\n"
-                         "sqc2 vf26, 0x20(%2)\n"
-                         "sqc2 vf27, 0x30(%2)\n"
-                         ".set reorder\n"
-                         :
-                         : "r"(m), "r"(src), "r"(d)
-                         : "memory");
-}
-
 static inline void loadClipMatrix(Matrix *mvp)
 {
     __asm__ __volatile__("di\n"
@@ -514,7 +478,7 @@ static inline int isOutside(Model *m, int lod, ModelCamera *camera, Matrix *worl
 {
     Matrix mvp;
 
-    mulMatrix(&mvp, camera->m5A0, world);
+    vu0_mulMatrix(&mvp, camera->m5A0, world);
     if (m->nodes[lod] != 0) {
         loadClipMatrix(&mvp);
         if (func_0001E778(m->nodes[lod], m->nodes[lod], 0, 0)) {
@@ -699,52 +663,6 @@ void modelDisp(DispModel *d, Matrix *world)
     }
 }
 
-static inline void applyMatrix(Vec4 *o, float *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         :
-                         : "r"(o), "r"(m), "r"(v)
-                         : "memory");
-}
-
-static inline void subXYZ(Vec4 *out, Vec4 *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline float length(Vec4 *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a)
-                         : "$2");
-    return r;
-}
-
 static inline float dist(void *a, void *b)
 {
     float r;
@@ -758,24 +676,6 @@ static inline float dist(void *a, void *b)
                          ".word 0x4BA703BD\n"
                          "vwaitq\n"
                          "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
-}
-
-static inline float dot3(Vec4 *a, float *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r)
                          : "r"(a), "r"(b)
@@ -806,21 +706,21 @@ static float func_0001CCF8(Model *vis, DispModel *obj, void *mtx, float lod)
     case 2:
         pos.q = vis->sphere.q;
         pos.f[3] = 1.0f;
-        applyMatrix(&pos, m, &pos);
-        subXYZ(&pos, &pos, iosgluGetCameraContext()->pos.f);
+        vu0_apply(&pos, m, &pos);
+        vu0_sub3(&pos, &pos, iosgluGetCameraContext()->pos.f);
         pos.f[1] = 0.0f;
-        d = length(&pos);
+        d = vu0_length3b(&pos);
         break;
     case 3:
         pos.q = vis->sphere.q;
         pos.f[3] = 1.0f;
-        applyMatrix(&pos, m, &pos);
-        d = dist(&pos, iosgluGetCameraContext()->pos.f);
+        vu0_apply(&pos, m, &pos);
+        d = vu0_dist3b(&pos, iosgluGetCameraContext()->pos.f);
         break;
     case 4:
         pos.q = vis->sphere.q;
         pos.f[3] = 1.0f;
-        applyMatrix(&pos, m, &pos);
+        vu0_apply(&pos, m, &pos);
         if (pos.f[0] - iosgluGetCameraContext()->pos.f[0] < 0.0f)
             d = -(pos.f[0] - iosgluGetCameraContext()->pos.f[0]);
         else
@@ -829,7 +729,7 @@ static float func_0001CCF8(Model *vis, DispModel *obj, void *mtx, float lod)
     case 5:
         pos.q = vis->sphere.q;
         pos.f[3] = 1.0f;
-        applyMatrix(&pos, m, &pos);
+        vu0_apply(&pos, m, &pos);
         if (pos.f[1] - iosgluGetCameraContext()->pos.f[1] < 0.0f)
             d = -(pos.f[1] - iosgluGetCameraContext()->pos.f[1]);
         else
@@ -838,7 +738,7 @@ static float func_0001CCF8(Model *vis, DispModel *obj, void *mtx, float lod)
     case 6:
         pos.q = vis->sphere.q;
         pos.f[3] = 1.0f;
-        applyMatrix(&pos, m, &pos);
+        vu0_apply(&pos, m, &pos);
         if (pos.f[2] - iosgluGetCameraContext()->pos.f[2] < 0.0f)
             d = -(pos.f[2] - iosgluGetCameraContext()->pos.f[2]);
         else
@@ -852,7 +752,7 @@ static float func_0001CCF8(Model *vis, DispModel *obj, void *mtx, float lod)
         memset(&dir, 0, 16);
         dir.f[2] = -1.0f;
         iosApplyRotMatrix(&dir, mtx, &dir);
-        if (dot3(&dir, iosgluGetCameraContext()->dir.f) < 0.0f)
+        if (vu0_dot3(&dir, iosgluGetCameraContext()->dir.f) < 0.0f)
             return -3.0f;
     }
     if (d < t[0])
@@ -906,7 +806,7 @@ float modelClipSkin(DispModel *obj, void *matrix)
     }
     if (!((int)((vis->u18.l << 8) >> 32) & 1)) {
         if (D_001360C4 != 0 && 0.0f < (f = info->nearClip) &&
-            dist(((Matrix *)matrix)->m[3], &cam->pos.q) < f) {
+            vu0_dist3b(((Matrix *)matrix)->m[3], &cam->pos.q) < f) {
             return -2.0f;
         }
     } else {
@@ -938,12 +838,12 @@ float modelClipSkin(DispModel *obj, void *matrix)
         tmp.q = iosgluGetCameraContext()->pos.q;
         p->f[1] = 0.0f;
         tmp.f[1] = 0.0f;
-        d = dist(p, &tmp);
+        d = vu0_dist3b(p, &tmp);
         info = vis->work;
         n = vis->u18.w.lods;
         break;
     case 4:
-        d = dist(p, &iosgluGetCameraContext()->pos.q);
+        d = vu0_dist3b(p, &iosgluGetCameraContext()->pos.q);
         info = vis->work;
         n = vis->u18.w.lods;
         break;
@@ -1015,7 +915,7 @@ float modelClipSolid(DispModel *obj, void *matrix)
     vis = obj->obj->model;
     if (!((int)((vis->u18.l << 8) >> 32) & 1)) {
         if (D_001360C4 != 0 && 0.0f < (f = vis->work->nearClip) &&
-            dist(((Matrix *)matrix)->m[3], &cam->pos.q) < f) {
+            vu0_dist3b(((Matrix *)matrix)->m[3], &cam->pos.q) < f) {
             return -2.0f;
         }
     } else {
@@ -1040,11 +940,11 @@ float modelClipSolid(DispModel *obj, void *matrix)
         tmp.q = iosgluGetCameraContext()->pos.q;
         p->f[1] = 0.0f;
         tmp.f[1] = 0.0f;
-        d = dist(p, &tmp);
+        d = vu0_dist3b(p, &tmp);
         info = vis->work;
         break;
     case 4:
-        d = dist(p, &iosgluGetCameraContext()->pos.q);
+        d = vu0_dist3b(p, &iosgluGetCameraContext()->pos.q);
         info = vis->work;
         break;
     default:
@@ -1098,7 +998,7 @@ check:
     }
     if (0.0f <= r && vis->nodes != 0) {
         ClipNode *box = vis->nodes[(int)res];
-        mulMatrix(&mvp, cam->m5A0, matrix);
+        vu0_mulMatrix(&mvp, cam->m5A0, matrix);
         if (clipByMinMaxCube(box->min, box->max, &mvp) != 0) {
             return -2.0f;
         }

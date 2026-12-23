@@ -1,5 +1,6 @@
 /* GAMEUTIL interpolation helpers: spring and ratio interpolation, the interp ratio and value controllers, the double spring controllers (1D and 3D) and the aim angle controller, in Original address order. */
 
+#include "vu0.h"
 #include "manager/gameutil_interp.h"
 
 extern int GAMEUTIL_is_nearly_equal_zero(float, float);
@@ -63,49 +64,6 @@ static inline float limit_speed(float v, float max, float dt)
         }
     }
     return v;
-}
-
-static inline void vsub3(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vadd3(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vlen3(float *v)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(v) : "$2");
-    return d;
-}
-
-static inline void vscale3(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
 }
 
 static inline void resetRatio(int *p)
@@ -188,13 +146,6 @@ static inline float reset_double_spring_interp_cntrl_inline(char *p, float v)
     return *a;
 }
 
-static inline float sqrtF(float x)
-{
-    float result;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(result) : "f"(x));
-    return result;
-}
-
 static inline float resetValue(InterpValueCntrl *cntrl, float value)
 {
     cntrl->start = value;
@@ -245,8 +196,8 @@ void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, floa
     d[3] = 0.0f;
     pv = vel;
     pd = d;
-    vsub3(diff, pd, (float *)&ZeroVector);
-    len = vlen3(diff);
+    vu0_sub3(diff, pd, (float *)&ZeroVector);
+    len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
         register float w __asm__("$f0") = 0.0f;
         register float x __asm__("$f1") = w - len;
@@ -267,7 +218,7 @@ void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, floa
             res += spring_step(e, k, dt);
         }
         res = limit_speed(res, max_speed, dt);
-        vscale3(pv, diff, res / len);
+        vu0_scale3(pv, diff, res / len);
         pv[3] = 0.0f;
     } else {
         *(s128 *)vel = ZeroVector;
@@ -344,7 +295,7 @@ float GAMEUTIL_get_dist_ratio_by_dist_squ(float distanceSquared, float minimum, 
         return 0.0f;
     if (maximum * maximum <= distanceSquared)
         return 1.0f;
-    return (sqrtF(distanceSquared) - minimum) / (maximum - minimum);
+    return (vu0_sqrt(distanceSquared) - minimum) / (maximum - minimum);
 }
 
 float GAMEUTIL_get_cos_ratio(float power, float value, float low, float high)
@@ -389,17 +340,7 @@ void GAMEUTIL_get_interp_value3D(Vector *out, Vector *a, Vector *b, float t)
         out->quad = a->quad;
         return;
     }
-    __asm__ __volatile__(".set noreorder\n"
-                         "mfc1 $8, %0\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%3)\n"
-                         ".set reorder\n"
-                         : : "f"(t), "r"(a), "r"(b), "r"(out) : "memory", "$8");
+    vu0_lerp3(out, a, b, t);
 }
 
 float GAMEUTIL_get_interp_value_ratio_pow(float a, float b, float t, float power)
@@ -501,8 +442,8 @@ void GAMEUTIL_get_spring_interpolate_offset3D(float *out, float *cur, float *tar
     float diff[4] __attribute__((aligned(16)));
     float len;
 
-    vsub3(diff, target, cur);
-    len = vlen3(diff);
+    vu0_sub3(diff, target, cur);
+    len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
         register float w __asm__("$f0") = 0.0f;
         float x = w - len;
@@ -515,7 +456,7 @@ void GAMEUTIL_get_spring_interpolate_offset3D(float *out, float *cur, float *tar
             res += spring_step(e, k, dt);
         }
         res = limit_speed(res, max_speed, dt);
-        vscale3(out, diff, res / len);
+        vu0_scale3(out, diff, res / len);
         out[3] = 0.0f;
     } else {
         *(s128 *)out = ZeroVector;
@@ -534,8 +475,8 @@ void GAMEUTIL_get_spring_interpolate_value3D(float *out, float *cur, float *targ
     float len;
     float *pv = vel;
 
-    vsub3(diff, target, cur);
-    len = vlen3(diff);
+    vu0_sub3(diff, target, cur);
+    len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
         register float w __asm__("$f0") = 0.0f;
         float x = w - len;
@@ -548,12 +489,12 @@ void GAMEUTIL_get_spring_interpolate_value3D(float *out, float *cur, float *targ
             res += spring_step(e, k, dt);
         }
         res = limit_speed(res, max_speed, dt);
-        vscale3(pv, diff, res / len);
+        vu0_scale3(pv, diff, res / len);
         pv[3] = 0.0f;
     } else {
         *(s128 *)vel = ZeroVector;
     }
-    vadd3(out, cur, vel);
+    vu0_add3(out, cur, vel);
 }
 
 void GAMEUTIL_constructor_interp_ratio_cntrl(InterpRatio *p)

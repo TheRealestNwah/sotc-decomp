@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "motion_ik.h"
 
 extern void *DldSysUndefSymbol;
@@ -35,24 +36,6 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-static inline void quatMul(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                         "lqc2 vf12, 0x0(%1)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(dst) : "memory");
-}
-
 void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
 {
     FVEC tmp;
@@ -66,16 +49,12 @@ void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
 
     if (*(int *)(params + 0x10) == 0) {
         idx = work->index;
-        __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                             "vsubw.x vf5, vf0, vf0w\n"
-                             "vmulx.xyz vf11, vf11, vf5x\n"
-                             "sqc2 vf11, 0x0(%1)\n"
-                             : : "r"(idx * 16u + work->quats), "r"(tmp) : "memory");
-        quatMul(out->q, (float *)(idx * 16u + work->rotations), tmp);
+        vu0_quatConj(tmp, idx * 16u + work->quats);
+        vu0_quatMul(out->q, (float *)(idx * 16u + work->rotations), tmp);
         /* Keep the index live through the node offset calculation. */
         nodeOffset = idx * 64u;
         __asm__("" : "+r"(nodeOffset) : "r"(idx));
-        quatMul(out->q, out->q, (float *)(nodeOffset + work->base->nodes + 0x20));
+        vu0_quatMul(out->q, out->q, (float *)(nodeOffset + work->base->nodes + 0x20));
         offsets = work->offsets;
     } else {
         register unsigned int base asm("$4");
