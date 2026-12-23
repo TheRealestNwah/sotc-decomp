@@ -24,10 +24,15 @@ typedef struct {
     char pad008[0x8];
     Vec x10;
     int x20;
-    char pad024[0xC];
+    void *x24;
+    char pad028[0x8];
     int x30;
     int x34;
-    char pad038[0x14];
+    int x38;
+    int x3C;
+    int x40;
+    int x44;
+    int x48;
     float x4C;
     float x50;
     char pad054[0xC];
@@ -39,9 +44,10 @@ typedef struct {
     float x80;
     float x84;
     float x88;
-    char pad08C[0x8];
+    int x8C;
+    int x90;
     int x94;
-    char pad098[0x4];
+    int x98;
     float x9C;
     int xA0;
     int xA4;
@@ -50,7 +56,7 @@ typedef struct {
     int xB0;
     int xB4;
     int xB8;
-    char pad0BC[0x4];
+    int xBC;
     float xC0;
     float xC4;
     float xC8;
@@ -66,6 +72,8 @@ typedef struct {
     Vec x100;
     float x110;
     float x114;
+    char pad118[0x8];
+    Vec x120;
 } FastLegCtrl;
 
 /* The per-update scratch work built from FastLegCtrl. */
