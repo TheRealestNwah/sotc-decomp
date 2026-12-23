@@ -6,6 +6,7 @@
  * limits and scaling. */
 #include "vu0.h"
 #include "common.h"
+#include "kernel/sincos_pair.h"
 
 typedef union {
     s128 q;
@@ -720,7 +721,7 @@ static inline void quatAxis(float *out, float *q, float *sc)
 
 void GetAdjustQuaternion(float *out, float *q, float s)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, iosGetACosfExact(q[3]) * 2.0f < 0.0f ? -s * 0.5f : s * 0.5f);
     quatAxis(out, q, sc);
@@ -728,7 +729,7 @@ void GetAdjustQuaternion(float *out, float *q, float s)
 
 void GetScaleQuaternion(float *out, float *q, float s)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     s = s * (iosGetACosfExact(q[3]) * 2.0f);
     iosGetSinCosf(sc, s * 0.5f);

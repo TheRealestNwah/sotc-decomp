@@ -1,5 +1,6 @@
 /* Sprites: setup, drawing with or without rotation, and setters. */
 #include "manager/sprite.h"
+#include "kernel/sincos_pair.h"
 
 typedef struct {
     float x, y, z;
@@ -153,7 +154,7 @@ static inline void setRotation(float *m, float angle, Vec3 *offset)
         m[3] = 0.0f;
         m[4] = 1.0f;
     } else {
-        float sincos[2];
+        float sincos[SINCOS_PAIR];
 
         iosGetSinCosf(angle, sincos);
         m[0] = sincos[0];

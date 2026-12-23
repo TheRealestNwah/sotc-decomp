@@ -11,6 +11,7 @@
 #include "motion_class.h"
 #include "gamecore/debug_control.h"
 #include "vu0_ext.h"
+#include "kernel/sincos_pair.h"
 
 extern char UnitMatrix[];
 extern char iosDefaultPadData[];
@@ -1257,7 +1258,7 @@ void disphalfarcpillar(float ang, float out, float in, float h, float *line, flo
 {
     V4arr a;
     V4arr b;
-    float sc[2];
+    float sc[SINCOS_PAIR];
     float from = ang <= 0.0f ? ang : 0.0f;
     float to = 0.0f <= ang ? ang : 0.0f;
 
