@@ -123,11 +123,11 @@ float act_pitch_rot_camera_target_approach(char *c, float pitch, float aim, floa
     return CAM_doit_aim_angle_rot(c + 0x44, on, pitch, aim, 0.0f, 0.0f, 100.0f, 1.0f, 40.0f, 0.8f, dt);
 }
 
-void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, float *look, char *st, char *cam, int t1)
+void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, float *look, char *st, CameraWork *cam, int t1)
 {
     Vec4_act_approach_judge_ray_check_camera_target_approach dir;
     Vec4_act_approach_judge_ray_check_camera_target_approach tmp;
-    char *c = cam + 0x23C;
+    char *c = cam->target;
     float *base = (float *)(st + 0x10);
     float d;
 
