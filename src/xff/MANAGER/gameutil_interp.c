@@ -130,10 +130,10 @@ static inline float value_extend(float k, float max_speed, float cur, int flag, 
     return GAMEUTIL_get_increase_value_ffi(cur, res, flag);
 }
 
-static inline float reset_double_spring_interp_cntrl_inline(char *p, float v)
+static inline float reset_double_spring_interp_cntrl_inline(DoubleSpring *p, float v)
 {
-    float *b = (float *)(p + 0x18);
-    float *a = (float *)(p + 0x1C);
+    float *b = &p->middle;
+    float *a = &p->value;
     float t[1];
     int i;
 
@@ -162,10 +162,10 @@ static inline float interpolate(float a, float b, float t)
     return (t * a) + ((1.0f - t) * b);
 }
 
-static inline float *reset_double_spring_interp_cntrl3D_inline(char *p, float *v)
+static inline float *reset_double_spring_interp_cntrl3D_inline(DoubleSpring3D *p, float *v)
 {
-    float *b = (float *)(p + 0x20);
-    float *a = (float *)(p + 0x30);
+    float *b = p->middle;
+    float *a = p->value;
     int i;
     for (i = 0; i < 3; i++) {
         float f = v[i];
@@ -258,7 +258,7 @@ float GAMEUTIL_doit_interp_ratio_cntrl(void *input, float delta)
  * Loading the second spring's k from 0x8 before an empty asm and the 0x18
  * store gives the Original's order. */
 
-float doit_double_spring_interp_cntrl(char *p, int reset, float target, float dt)
+float doit_double_spring_interp_cntrl(DoubleSpring *p, int reset, float target, float dt)
 {
     float k2;
     float v;
@@ -266,12 +266,12 @@ float doit_double_spring_interp_cntrl(char *p, int reset, float target, float dt
     if (reset == 1) {
         return reset_double_spring_interp_cntrl_inline(p, target);
     }
-    v = value_extend(*(float *)(p + 0x0), *(float *)(p + 0x4), *(float *)(p + 0x18), *(int *)(p + 0x14), target, *(float *)(p + 0x10), dt);
-    k2 = *(float *)(p + 0x8);
+    v = value_extend(p->stiffness1, p->maxSpeed1, p->middle, p->isAngle, target, p->epsilon, dt);
+    k2 = p->stiffness2;
     __asm__ volatile("");
-    *(float *)(p + 0x18) = v;
-    v = value_extend(k2, *(float *)(p + 0xC), *(float *)(p + 0x1C), *(int *)(p + 0x14), v, *(float *)(p + 0x10), dt);
-    *(float *)(p + 0x1C) = v;
+    p->middle = v;
+    v = value_extend(k2, p->maxSpeed2, p->value, p->isAngle, v, p->epsilon, dt);
+    p->value = v;
     return v;
 }
 
@@ -625,20 +625,20 @@ float GAMEUTIL_get_hope_value_interp_value_cntrl(void *arg0)
     return (*(float *)((char *)(arg0) + 8));
 }
 
-void set_param_double_spring_interp_common(char *p, float f1, float f2, float f3, float f4)
+void set_param_double_spring_interp_common(DoubleSpring *p, float f1, float f2, float f3, float f4)
 {
-    *(float *)(p + 0x0) = f1;
-    *(float *)(p + 0x4) = f2;
-    *(float *)(p + 0x8) = f3;
-    *(float *)(p + 0xC) = f4;
+    p->stiffness1 = f1;
+    p->maxSpeed1 = f2;
+    p->stiffness2 = f3;
+    p->maxSpeed2 = f4;
 }
 
-void constructor_double_spring_interp_cntrl(signed char *arg0, float fparg0) {
-    (*(int *)((char *)(arg0) + 0x14)) = 0;
-    (*(int *)((char *)(arg0) + 0x1C)) = 0;
-    (*(int *)((char *)(arg0) + 0x18)) = 0;
+void constructor_double_spring_interp_cntrl(DoubleSpring *arg0, float fparg0) {
+    (arg0->isAngle) = 0;
+    (*(int *)&arg0->value) = 0;
+    (*(int *)&arg0->middle) = 0;
     set_param_double_spring_interp_common(arg0, 2.0f, -1.0f, 1.0f, -1.0f);
-    (*(float *)((char *)(arg0) + 0x10)) = fparg0;
+    (arg0->epsilon) = fparg0;
 }
 
 void set_rot_radi_value_flag_double_spring_interp_cntrl(void *arg0, int arg1)
@@ -646,10 +646,10 @@ void set_rot_radi_value_flag_double_spring_interp_cntrl(void *arg0, int arg1)
     (*(int *)((char *)(arg0) + 0x14)) = arg1;
 }
 
-float reset_double_spring_interp_cntrl(char *p, float v)
+float reset_double_spring_interp_cntrl(DoubleSpring *p, float v)
 {
-    float *b = (float *)(p + 0x18);
-    float *a = (float *)(p + 0x1C);
+    float *b = &p->middle;
+    float *a = &p->value;
     float t[1];
     int i;
 
@@ -670,11 +670,11 @@ int is_reach_src_value_double_spring_interp_cntrl(void *control, float target)
         *(float *)((char *)control + 0x10) * 3.0f);
 }
 
-void constructor_double_spring_interp_cntrl3D(char *p, float a, float b)
+void constructor_double_spring_interp_cntrl3D(DoubleSpring3D *p, float a, float b)
 {
-    float *x = (float *)(p + 0x14);
-    float *y = (float *)(p + 0x20);
-    int *z = (int *)(p + 0x30);
+    float *x = (float *)&p->isAngleX;
+    float *y = p->middle;
+    int *z = (int *)(p->value);
     int i;
 
     for (i = 0; i < 3; i++) {
@@ -683,22 +683,22 @@ void constructor_double_spring_interp_cntrl3D(char *p, float a, float b)
         z[i] = 0;
     }
     set_param_double_spring_interp_common(p, 2.0f, -1.0f, 1.0f, -1.0f);
-    *(float *)(p + 0x10) = a;
-    *(float *)(p + 0x3C) = b;
-    *(float *)(p + 0x2C) = b;
+    p->epsilon = a;
+    p->value[3] = b;
+    p->middle[3] = b;
 }
 
-void set_rot_radi_value_flag_double_spring_interp_cntrl3D(char *p, int a1, int a2, int a3)
+void set_rot_radi_value_flag_double_spring_interp_cntrl3D(DoubleSpring3D *p, int a1, int a2, int a3)
 {
-    *(int *)(p + 0x14) = a1;
-    *(int *)(p + 0x18) = a2;
-    *(int *)(p + 0x1C) = a3;
+    p->isAngleX = a1;
+    p->isAngleY = a2;
+    p->isAngleZ = a3;
 }
 
-float *reset_double_spring_interp_cntrl3D(char *p, float *v)
+float *reset_double_spring_interp_cntrl3D(DoubleSpring3D *p, float *v)
 {
-    float *b = (float *)(p + 0x20);
-    float *a = (float *)(p + 0x30);
+    float *b = p->middle;
+    float *a = p->value;
     int i;
     for (i = 0; i < 3; i++) {
         float f = v[i];
@@ -708,7 +708,7 @@ float *reset_double_spring_interp_cntrl3D(char *p, float *v)
     return a;
 }
 
-float *doit_double_spring_interp_cntrl3D(char *p, float *target, int reset, float rate)
+float *doit_double_spring_interp_cntrl3D(DoubleSpring3D *p, float *target, int reset, float rate)
 {
     float *mid;
     float *vel;
@@ -717,11 +717,11 @@ float *doit_double_spring_interp_cntrl3D(char *p, float *target, int reset, floa
     if (reset == 1) {
         return reset_double_spring_interp_cntrl3D_inline(p, target);
     }
-    mid = (float *)(p + 0x20);
-    vel = (float *)(p + 0x14);
-    out = (float *)(p + 0x30);
-    GAMEUTIL_get_spring_interpolate_value3D_extend_ffi(*(float *)(p + 0x0), *(float *)(p + 0x4), *(float *)(p + 0x10), mid, mid, target, vel, rate);
-    GAMEUTIL_get_spring_interpolate_value3D_extend_ffi(*(float *)(p + 0x8), *(float *)(p + 0xC), *(float *)(p + 0x10), out, out, mid, vel, rate);
+    mid = p->middle;
+    vel = (float *)&p->isAngleX;
+    out = p->value;
+    GAMEUTIL_get_spring_interpolate_value3D_extend_ffi(p->stiffness1, p->maxSpeed1, p->epsilon, mid, mid, target, vel, rate);
+    GAMEUTIL_get_spring_interpolate_value3D_extend_ffi(p->stiffness2, p->maxSpeed2, p->epsilon, out, out, mid, vel, rate);
     return out;
 }
 

@@ -23,6 +23,32 @@ typedef struct {
     float value;
     float hope;
 } InterpValueCntrl;
+/* Two chained springs: middle follows the target and value follows middle. A negative speed is no limit. */
+typedef struct DoubleSpring {
+    float stiffness1;
+    float maxSpeed1;
+    float stiffness2;
+    float maxSpeed2;
+    float epsilon;
+    int isAngle;
+    float middle;
+    float value;
+} DoubleSpring;
+
+/* The same for three components. */
+typedef struct DoubleSpring3D {
+    float stiffness1;
+    float maxSpeed1;
+    float stiffness2;
+    float maxSpeed2;
+    float epsilon;
+    int isAngleX;
+    int isAngleY;
+    int isAngleZ;
+    float middle[4];
+    float value[4];
+} DoubleSpring3D;
+
 typedef struct {
     int mode;
     float rate, maximum, current;
@@ -31,7 +57,7 @@ typedef struct {
 void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, float *target, int *flag, float k, float max_speed,
                                                     float eps, float dt);
 float GAMEUTIL_doit_interp_ratio_cntrl(void *input, float delta);
-float doit_double_spring_interp_cntrl(char *p, int reset, float target, float dt);
+float doit_double_spring_interp_cntrl(DoubleSpring *p, int reset, float target, float dt);
 float GAMEUTIL_get_dist_ratio(float fparg0, float fparg1, float fparg2);
 float GAMEUTIL_get_dist_ratio_by_dist_squ(float distanceSquared, float minimum, float maximum);
 float GAMEUTIL_get_cos_ratio(float power, float value, float low, float high);
@@ -58,15 +84,15 @@ float GAMEUTIL_reset_interp_value_cntrl(InterpValueCntrl *cntrl, float value);
 float GAMEUTIL_doit_interp_value_cntrl(void *input, void *ratioInput, float target);
 float GAMEUTIL_get_interp_value_interp_value_cntrl(void *arg0);
 float GAMEUTIL_get_hope_value_interp_value_cntrl(void *arg0);
-void set_param_double_spring_interp_common(char *p, float f1, float f2, float f3, float f4);
-void constructor_double_spring_interp_cntrl(signed char *arg0, float fparg0);
+void set_param_double_spring_interp_common(DoubleSpring *p, float f1, float f2, float f3, float f4);
+void constructor_double_spring_interp_cntrl(DoubleSpring *arg0, float fparg0);
 void set_rot_radi_value_flag_double_spring_interp_cntrl(void *arg0, int arg1);
-float reset_double_spring_interp_cntrl(char *p, float v);
+float reset_double_spring_interp_cntrl(DoubleSpring *p, float v);
 int is_reach_src_value_double_spring_interp_cntrl(void *control, float target);
-void constructor_double_spring_interp_cntrl3D(char *p, float a, float b);
-void set_rot_radi_value_flag_double_spring_interp_cntrl3D(char *p, int a1, int a2, int a3);
-float *reset_double_spring_interp_cntrl3D(char *p, float *v);
-float *doit_double_spring_interp_cntrl3D(char *p, float *target, int reset, float rate);
+void constructor_double_spring_interp_cntrl3D(DoubleSpring3D *p, float a, float b);
+void set_rot_radi_value_flag_double_spring_interp_cntrl3D(DoubleSpring3D *p, int a1, int a2, int a3);
+float *reset_double_spring_interp_cntrl3D(DoubleSpring3D *p, float *v);
+float *doit_double_spring_interp_cntrl3D(DoubleSpring3D *p, float *target, int reset, float rate);
 int is_reach_src_value_double_spring_interp_cntrl3D(void *control, float *target);
 void constructor_aim_angle_interp_cntrl(void *arg0, int arg1);
 float reset_aim_angle_interp_cntrl(char *p, float f);
