@@ -1,4 +1,5 @@
 /* Global lights: the stage lights a character stands in, and their blend. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/globallight.h"
 
@@ -400,8 +401,7 @@ int ExecGlobalLightMan(LitObject *obj, GlobalLightContext *gl)
         gl->out = gl->ambient;
     } else {
         int k;
-        register int one asm(
-            "$3"); /* the n == 1 test's constant, kept apart from k so it stays in $v1 */
+        register int one REGPIN("$3"); /* the n == 1 test's constant, kept apart from k so it stays in $v1 */
 
         memset(&gl->out, 0, sizeof(gl->out));
         one = 1;

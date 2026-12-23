@@ -1,4 +1,5 @@
 /* KERNEL Sg2 streamed ADPCM: requests to the Sound driver. id is a mask of the 48 voices. */
+#include "port.h"
 #include "kernel/sg2stadpcm.h"
 
 extern int Sg2RemoteSend(int, int, int, int);
@@ -25,7 +26,7 @@ int Sg2StAdpcmClose(int a)
     return 0;
 }
 
-int Sg2StAdpcmSetVolume(unsigned long id, unsigned int l, int r)
+int Sg2StAdpcmSetVolume(unsigned EE_LONG id, unsigned int l, int r)
 {
     if (l < 0x4000 && r >= 0 && r < 0x4000 && id != 0) {
         Sg2RemoteSend(0x1A, id & 0xFFFFFF, (id >> 24) & 0xFFFFFF, (l << 16) | r);
@@ -34,7 +35,7 @@ int Sg2StAdpcmSetVolume(unsigned long id, unsigned int l, int r)
     return -1;
 }
 
-int Sg2StAdpcmSetPitch(unsigned long id, unsigned int pitch)
+int Sg2StAdpcmSetPitch(unsigned EE_LONG id, unsigned int pitch)
 {
     if (pitch <= 0x2EE00 && id != 0) {
         Sg2RemoteSend(0x1B, id & 0xFFFFFF, (id >> 24) & 0xFFFFFF, pitch);
@@ -43,14 +44,14 @@ int Sg2StAdpcmSetPitch(unsigned long id, unsigned int pitch)
     return -1;
 }
 
-int Sg2StAdpcmPlay(unsigned long id)
+int Sg2StAdpcmPlay(unsigned EE_LONG id)
 {
     if (id != 0)
         Sg2RemoteSend(0x1C, id & 0xFFFFFF, (id >> 24) & 0xFFFFFF, 0);
     return 0;
 }
 
-int Sg2StAdpcmStop(unsigned long id)
+int Sg2StAdpcmStop(unsigned EE_LONG id)
 {
     if (id != 0)
         Sg2RemoteSend(0x1D, id & 0xFFFFFF, (id >> 24) & 0xFFFFFF, 0);

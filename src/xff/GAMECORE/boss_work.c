@@ -2,6 +2,7 @@
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo ..
  * effectLeaveWaterThread).
  */
+#include "port.h"
 #include "damage_class.h"
 #include "motion_class.h"
 #include "dld.h"
@@ -218,12 +219,12 @@ static void effectLeaveWaterThread(int def);
 static inline char *dldResolveMask(u32 *h)
 {
     u32 v;
-    register u32 mask asm("$3");
+    register u32 mask REGPIN("$3");
     int off;
     int *t;
 
     mask = 0x3FFFF;
-    __asm__ __volatile__("" : "+r"(mask));
+    ASM_BARRIER_VOLATILE("" : "+r"(mask));
     v = *h;
     off = v & mask;
     t = off != 0 ? *(int **)((char *)h - off) : 0;
@@ -350,29 +351,29 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
     int i;
 
     /* hard and entry occupy separate stack slots across the calls below. */
-    __asm__("" : : "m"(hard));
-    __asm__ __volatile__("");
+    ASM_BARRIER("" : : "m"(hard));
+    ASM_BARRIER_VOLATILE("");
     *w = B_0018A570;
     MotSpdCtrl_Init(B_0018A660, 0);
     w->save = backStageGetBossSaveArea();
     {
-        register int mode asm("$8") = hard;
-        __asm__("" : "+r"(mode));
+        register int mode REGPIN("$8") = hard;
+        ASM_BARRIER("" : "+r"(mode));
         hi = mode != 0;
     }
     entry = backStageGobjCheckEntry(GetLayoutClass(obj)->entry, 1);
     {
         char *ch = GetCharacterClass(obj);
-        register u32 *ptr asm("$4");
+        register u32 *ptr REGPIN("$4");
 
-        __asm__("" : : "m"(entry));
+        ASM_BARRIER("" : : "m"(entry));
         ptr = ((ObjCharacter *)ch)->params;
-        __asm__ __volatile__("" : "+r"(ptr));
+        ASM_BARRIER_VOLATILE("" : "+r"(ptr));
         r = dldResolveMask(ptr);
     }
     w->def = (BossDef *)r;
     /* Keep the resolved definition in a2, separate from the t0 mode reload. */
-    __asm__("" : : "r"(r) : "$8");
+    ASM_BARRIER("" : : "r"(r) : "$8");
     w->effects = (BossEffect *)dldResolve((u32 *)(r + 8));
     w->effectNum = dldCount((u32 *)(r + 8));
     w->param = (BossParam *)dldResolve((u32 *)(r + 0xC));
@@ -396,8 +397,8 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
         }
     }
     {
-        register int h asm("$5") = hard;
-        register int e asm("$6");
+        register int h REGPIN("$5") = hard;
+        register int e REGPIN("$6");
         off = h ? 4 : 0;
         w->lifeMax = *(float *)((char *)w->param + off);
         e = entry;
@@ -410,17 +411,17 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
         } else
             w->life = w->lifeMax;
         /* Keep both reloads live through the life calculation. */
-        __asm__("" : : "r"(h), "r"(e));
+        ASM_BARRIER("" : : "r"(h), "r"(e));
         initFadeParam(w->fade, 1.0f);
     }
     {
         /* Keep the six float loads in argument order after the count load. */
-        register float b0 asm("$f12") = w->param->blood[0];
-        register float b1 asm("$f13") = w->param->blood[1];
-        register float b2 asm("$f14") = w->param->blood[2];
-        register float b3 asm("$f15") = w->param->blood[3];
-        register float b4 asm("$f16") = w->param->blood[4];
-        register float b5 asm("$f17") = w->param->blood[5];
+        register float b0 REGPIN("$f12") = w->param->blood[0];
+        register float b1 REGPIN("$f13") = w->param->blood[1];
+        register float b2 REGPIN("$f14") = w->param->blood[2];
+        register float b3 REGPIN("$f15") = w->param->blood[3];
+        register float b4 REGPIN("$f16") = w->param->blood[4];
+        register float b5 REGPIN("$f17") = w->param->blood[5];
 
         w->blood = effect_blood_init((void *)part, w->param->bloodNum, b0, b1, b2, b3, b4, b5);
     }
@@ -633,7 +634,7 @@ static float applyBossDamage(void *obj, BossWork *w, BossPart *part, BossDamage 
             resetAttackPower();
         d->now = dmg;
         d->total = d->total + dmg;
-        __asm__ __volatile__(""); /* keeps the absoluteDeath load after the stores */
+        ASM_BARRIER_VOLATILE(""); /* keeps the absoluteDeath load after the stores */
         if (w->absoluteDeath != 0 && (type == 5 || type == 0)) {
             float t = part->life - d->total;
             if (0.0f < t) {
@@ -713,7 +714,7 @@ void SCRExecBossPreProcess(BossWork *w)
             int m;
             int kind;
             u64 hit;
-            register float dmg asm("$f21");
+            register float dmg REGPIN("$f21");
 
             GetGeometryPointerSurfaceAttribute(attr2, GetDamageClass(obj)->hit);
             m = w->partNum;
@@ -731,7 +732,7 @@ void SCRExecBossPreProcess(BossWork *w)
                     float rest = w->life;
                     applyBossDamage(obj, w, pp, tp);
                     {
-                        register float now asm("$f1") = w->life;
+                        register float now REGPIN("$f1") = w->life;
 
                         if (now < rest && kind != 1)
                             MotSpdCtrl_Start(B_0018A660, obj);
@@ -745,11 +746,11 @@ void SCRExecBossPreProcess(BossWork *w)
                 dmg = w->save->damage[j].now;
                 if (GetDamageClass(obj)->directPower != 3) {
                     if (dmg > 0.0f) {
-                        register float t asm("$f20") = w->parts[j].life;
+                        register float t REGPIN("$f20") = w->parts[j].life;
 
                         effectSetDamageWork(dmg, obj);
                         t = dmg / t;
-                        __asm__("" : "+f"(t));
+                        ASM_BARRIER("" : "+f"(t));
                         effect_blood_set(obj, w->blood, t);
                         GetGeometryPointerPosition(pos, GetDamageClass(obj)->hit);
                         if (BossStatus_EEL == bossStatGetActiveBoss()) {
@@ -882,7 +883,7 @@ typedef struct { long long x, y; } Pair;
 
 static inline void mkMat(float *mat, float *q)
 {
-    register float *m __asm__("$4") = mat;
+    register float *m REGPIN("$4") = mat;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                              "lqc2 vf11, 0x0(%1)\n"
                              "vmr32.w vf14, vf0\n"
@@ -915,8 +916,8 @@ static inline void mkMat(float *mat, float *q)
 
 static inline void xformPos(float *mat, float *v)
 {
-    register float *w __asm__("$2") = v;
-    register float *m __asm__("$3") = mat;
+    register float *w REGPIN("$2") = v;
+    register float *m REGPIN("$3") = mat;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                              "lqc2 vf14, 0x0(%0)\n"
                              "lqc2 vf15, 0x10(%0)\n"
@@ -966,7 +967,7 @@ static inline int jumpNearest(void *obj, int point)
         ((Pair *)L.vd0)->x = L.ve0.p.x;
         mkMat((float *)L.mat, L.q);
         {
-            register float *m3 __asm__("$3") = L.mat[3];
+            register float *m3 REGPIN("$3") = L.mat[3];
             __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m3) : "memory");
         }
         xformPos((float *)L.mat, L.vd0);
@@ -1109,11 +1110,11 @@ void SCRReleaseBossWork(BossWork *w)
     BossSprStatusEnd();
 }
 
-long SCRGetBossCollisionAttribute(void *obj)
+EE_LONG SCRGetBossCollisionAttribute(void *obj)
 {
     union {
         s128 q;
-        long l[2];
+        EE_LONG l[2];
     } attr;
 
     GetGeometryPointerSurfaceAttribute(&attr, GetDamageClass(obj)->hit);
@@ -1144,7 +1145,7 @@ int chkBossWeakTexExist(int n)
         return 0;
     w = GetSCRCharaAIWorkPtr(boss)->boss;
     for (i = 0; i < w->partNum; i++) {
-        if (w->parts[i].weak == (long)(n + 1) << 54)
+        if (w->parts[i].weak == (EE_LONG)(n + 1) << 54)
             return dldData(&w->parts[i].tex[0]) != 0;
     }
     return 0;
@@ -1154,7 +1155,7 @@ int chkBossWeakTexExist(int n)
 int chkBossTrigTexExist(int n)
 {
     void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
-    long key = ((long)n + 0x1B) << 31;
+    EE_LONG key = ((EE_LONG)n + 0x1B) << 31;
     BossWork *w;
     int i;
 
@@ -1172,7 +1173,7 @@ int chkBossTrigTexExist(int n)
 int chkBossTrigTurnOff(int n)
 {
     void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
-    long key = ((long)n + 0x1B) << 31;
+    EE_LONG key = ((EE_LONG)n + 0x1B) << 31;
     BossWork *w;
     int i;
 

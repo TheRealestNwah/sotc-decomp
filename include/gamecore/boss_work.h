@@ -1,6 +1,7 @@
 #ifndef GAMECORE_BOSS_WORK_H
 #define GAMECORE_BOSS_WORK_H
 
+#include "port.h"
 #include "common.h"
 
 /* One part of a boss that can be hit, from the boss's definition. */
@@ -109,7 +110,7 @@ float getBossPartsLifeRatio(void *obj, int attr);
 float getBossWeakLifeRatio(void *obj, u64 weak);
 void SCRSetCharaMotionPlaySpeedRatio(void *obj, float speed);
 void SCRReleaseBossWork(BossWork *w);
-long SCRGetBossCollisionAttribute(void *obj);
+EE_LONG SCRGetBossCollisionAttribute(void *obj);
 float SCRGetBossPartsDamage(BossWork *w, int attr);
 int chkBossWeakTexExist(int n);
 int chkBossTrigTexExist(int n);

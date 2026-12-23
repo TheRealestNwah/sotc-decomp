@@ -1,5 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
 #include "dld.h"
@@ -52,7 +53,7 @@ static inline float distXZ2(float *a, float *b)
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
     return d;
 }
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void *GetCollisionDBPlane(void *);
 extern float GetPlaneSlopeDegree(void *);
 extern void SCRExecBossPreProcess(int);
@@ -183,7 +184,7 @@ static int nargaRealColJudge(void *collision)
 
 static int nargaColOffsetJudge(void *col)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(col) & 0x7C000000;
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(col) & 0x7C000000;
 
     if (70.0f < __builtin_fabsf(GetPlaneSlopeDegree(GetCollisionDBPlane(col))))
         return 0;

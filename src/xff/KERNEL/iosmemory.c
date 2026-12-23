@@ -1,5 +1,6 @@
 /* The KERNEL memory manager Source group (iosCreateIopMgr .. getMemorySafetyLockFlag). */
 
+#include "port.h"
 #include "kernel/iosmemory.h"
 
 extern unsigned char rootPtn[];
@@ -95,7 +96,7 @@ static inline int getClass1260(int sz) {
     }
     {
         int c;
-        register int s asm("$4") = sz;
+        register int s REGPIN("$4") = sz;
         int v = s >> 10;
         if (!(v & 0xFF00)) {
             c = 0xC;
@@ -219,8 +220,8 @@ static void *func_00001460(Ptn *ptn, unsigned int size, int align, void *ra) {
     if (size < 4)
         size = 4;
     {
-        register unsigned int t asm("$5") = size + 3;
-        register int m asm("$3") = ~3;
+        register unsigned int t REGPIN("$5") = size + 3;
+        register int m REGPIN("$3") = ~3;
         size = t & m;
     }
 
@@ -299,7 +300,7 @@ static inline int getClass1910(void *ptn, int sz) {
     int t;
     int c;
 
-    asm("" : "+r"(sz));
+    ASM_BARRIER("" : "+r"(sz));
     t = sz;
     if (ptn == rootPtn) {
         if (sz <= 0x400) {
@@ -321,7 +322,7 @@ static inline int getClass1910(void *ptn, int sz) {
         }
     } else {
         c = 1;
-        asm("" : "=r"(sz) : "r"(t));
+        ASM_BARRIER("" : "=r"(sz) : "r"(t));
         sz = (unsigned int)t >> 11;
         while (sz != 0) {
             sz >>= 1;
@@ -649,7 +650,7 @@ static void *func_000024E0(char *ptr, char *p, int n) {
 }
 
 static void *func_00002868(void *ptn, void *ptr, int size, int align) {
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     void *t = ra;
     Hdr2868 *h;
     Hdr2868 *nh;
@@ -778,7 +779,7 @@ static void func_00002CF8(Ptn2AB8 *ptn, char *start, char *end, int garbageSize)
     unsigned int l;
     Ptn2AB8 *r;
     char *p;
-    register int ra __asm__("$31");
+    register int ra REGPIN("$31");
     int t;
 
     start = (char *)(((int)start + 3) & ~3);
@@ -901,7 +902,7 @@ static void func_00003330(Block *head, Block *parent, int *count) {
     start = p;
     while (p != 0) {
         if (p < start || (Block *)0x2000000 < p) {
-            register int z __asm__("$5") = 0;
+            register int z REGPIN("$5") = 0;
             if (parent != 0) {
                 func_00003028(parent, z, 0, -1);
                 LoaderSysPrintf(
@@ -958,7 +959,7 @@ void iosMallocGarbageTickProc(int (*fn)(void *), void *arg) {
 
     WaitSema(B_0004F5F8);
     {
-        register GarbageNode *g __asm__("$3") = (GarbageNode *)gbPtn;
+        register GarbageNode *g REGPIN("$3") = (GarbageNode *)gbPtn;
         n = (GarbageNode *)((g->next & 0xFFFFFF) << 2);
     }
     while (n != 0 && fn(arg)) {
@@ -981,7 +982,7 @@ void iosMallocGarbageTickProc(int (*fn)(void *), void *arg) {
 
 void *iosMallocAlign(int ptn, int size, int align) {
     void *r;
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     void *t = ra;
     WaitSema(B_0004F5F8);
     r = func_00001460(ptn, size, align, t);
@@ -1003,7 +1004,7 @@ void *iosMallocAlign(int ptn, int size, int align) {
 
 void *iosMallocAlignNoCheck(int a, int b, int c) {
     void *r;
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     void *t = ra;
     WaitSema(B_0004F5F8);
     r = func_00001460(a, b, c, t);
@@ -1013,7 +1014,7 @@ void *iosMallocAlignNoCheck(int a, int b, int c) {
 
 void *iosMallocInGarbagePtn(int size, int align) {
     void *r;
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     void *t = ra;
     WaitSema(B_0004F5F8);
     r = func_00001460((Ptn *)gbPtn, size, align < 16 ? 16 : align, t);
@@ -1059,7 +1060,7 @@ int iosFreeParts(int arg0, int arg1, int arg2) {
 
 void *iosCreatePartition(void *a, int size) {
     void *r;
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     void *t = ra;
     WaitSema(B_0004F5F8);
     r = func_00002AB8(a, size, t);

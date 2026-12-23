@@ -1,6 +1,7 @@
 #ifndef GAMECORE_GAME_CAMERA_H
 #define GAMECORE_GAME_CAMERA_H
 
+#include "port.h"
 #include "common.h"
 #include "vu0.h"
 #include "camera_work.h"
@@ -13,7 +14,7 @@ typedef struct CamSeg {
     int padC;
     int layout;
     int pad14;
-    long f18;
+    EE_LONG f18;
     char pad20[4];
     int type;
     int pad28;
@@ -36,7 +37,7 @@ typedef struct CamCond {
 } CamCond;
 
 typedef struct CamPlaceEnt {
-    long mask;
+    EE_LONG mask;
     float w;
     int padC;
 } CamPlaceEnt;

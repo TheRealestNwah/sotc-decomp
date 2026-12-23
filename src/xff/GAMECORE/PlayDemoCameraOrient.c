@@ -1,5 +1,6 @@
 /* Keep the caption functions in their own translation unit. The camera code
  * calls DisplayCaptionTableChild by name and uses -fno-strict-aliasing. */
+#include "port.h"
 #include "camera_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_camera.h"
@@ -197,7 +198,7 @@ static void demoCameraThread(DemoCamObj *self)
         on = 1;
         rate = 30.0f;
         /* Keep the callback argument load in the first range test's delay slot. */
-        __asm__("" : "+f"(rate));
+        ASM_BARRIER("" : "+f"(rate));
         arg = cb->arg;
         if (t - start < zero || frames - arg * rate < t - start)
             fireCut(cb, arg, on);

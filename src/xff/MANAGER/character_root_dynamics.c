@@ -1,5 +1,6 @@
 /* Character root dynamics. Functions are in the Original's address order; func_XXXXXXXX are its statics. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/character_root_dynamics.h"
 
@@ -46,9 +47,9 @@
         s = (int)obj->quaternion;                                                  \
         iosGetStabXZVector(&stab, &v);                                  \
         GetStabYRotQuaternion(&quat, s);                                \
-        __asm__ __volatile__("" : : "f"(scale));                        \
+        ASM_BARRIER_VOLATILE("" : : "f"(scale));                        \
         { Vec4 *mp = mat; quatPosToMatrix(mp, &quat, 0); }             \
-        __asm__ __volatile__("" : : : "memory");                        \
+        ASM_BARRIER_VOLATILE("" : : : "memory");                        \
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&mat[3])); \
         VU_INVERSE_MATRIX(inv, mat);                                    \
         vu0_scale3(stab.f, stab.f, lim[0] * scale);                       \
@@ -57,7 +58,7 @@
         vu0_apply(out, mat, &res);                                       \
     } while (0)
 
-#define KIND(n) ((unsigned long)(n) << 31)
+#define KIND(n) ((unsigned EE_LONG)(n) << 31)
 
 #define SUB(n) ((n) << 26)
 
@@ -216,9 +217,9 @@ static inline int collectEdges(EdgePointer *edges, void *surface)
 
 static inline int isEdgeSurface(void *surface)
 {
-    unsigned long a = *GetCollisionDBAttributeAdr(surface);
-    unsigned long kind = a & 0x7C000000;
-    unsigned long edge = a & 0x003F800000000000;
+    unsigned EE_LONG a = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG kind = a & 0x7C000000;
+    unsigned EE_LONG edge = a & 0x003F800000000000;
 
     return kind != 0x18000000 && edge != 0x0027800000000000;
 }
@@ -326,8 +327,8 @@ static inline void quatPosToMatrixPinned(Vec4 *m, Vec4 *qp, Vec4 *pos)
 {
     /* The quaternion is pinned to $v1, as in the Original. */
     Vec4 *mm = m;
-    register Vec4 *q asm("$3") = qp;
-    register Vec4 *pp asm("$5") = pos;
+    register Vec4 *q REGPIN("$3") = qp;
+    register Vec4 *pp REGPIN("$5") = pos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -502,7 +503,7 @@ static inline int checkZplane(void *hit, char *c, float height)
 
     quatPosToMatrixPinned(m, ((Character *)c)->quaternion, ((Character *)c)->position);
     {
-        register Vec4 *zero __asm__("$3") = &ZeroPoint;
+        register Vec4 *zero REGPIN("$3") = &ZeroPoint;
 
         v.q = zero->q;
     }
@@ -657,7 +658,7 @@ static inline float SQRT(float x)
 
 static inline void quatToMatrix(Vec4 *m, Vec4 *quat)
 {
-    register Vec4 *o __asm__("$3") = m;
+    register Vec4 *o REGPIN("$3") = m;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -962,14 +963,14 @@ static inline int getWaterStatus(char *c, Vec4 *out, void *group, void *finder, 
         finish2.f[1] += height + height;
         if (ClipCollisionFinderCallBack(&obstacle2, out, &finish2, finder,
                                         charrootdyn_slideExceptionJudgeCB, 0)) {
-            register float y __asm__("$f0") = out->f[1];
+            register float y REGPIN("$f0") = out->f[1];
 
             below = y - obstacle2.point.f[1];
         } else {
             below = -height * 2.0f;
         }
         *(float *)(c + 0x10C4) = below;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         *(char *)(c + 0x362) = 1;
         *(float *)(c + 0x10C8) = out->f[1];
         *(float *)(c + 0x10CC) = out->f[1] - (point->f[1] + height);
@@ -1031,7 +1032,7 @@ static inline void gpPos(float *d, void *g)
 /* quatPosToMatrixSplitCopy with the matrix pinned to $v1. */
 static inline void quatPosToMatrixSplitV1(float *out0, float *quat, float *pos)
 {
-    register float *out __asm__("$3") = out0;
+    register float *out REGPIN("$3") = out0;
     float *pp = pos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1089,7 +1090,7 @@ static inline void localOffset(Vec4 *local, Vec4 *global, float *q, Vec4 *offset
 
     v.q = offset->q;
     GetGeometryPointerPosition(&pos, gp);
-    { float *mp = m[0].f; register Vec4 *pp __asm__("$4") = &pos;
+    { float *mp = m[0].f; register Vec4 *pp REGPIN("$4") = &pos;
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -1202,7 +1203,7 @@ static inline int slideByDef(void *out, void *from, void *to, void *delta, void 
                              float radius, Flags *flags)
 {
     if (def != 0) {
-        register Flags *p __asm__("$3") = flags;
+        register Flags *p REGPIN("$3") = flags;
         Flags *f = p;
 
         p->a = (*(unsigned int *)(def + 0x68) >> 11) & 1;
@@ -1747,10 +1748,10 @@ static inline void quatPosToMatrixClobber(void *m, void *quat, void *pos)
                          : : "r"(m), "r"(quat), "r"(pos) : "memory");
 }
 
-static inline int isHit(unsigned long material)
+static inline int isHit(unsigned EE_LONG material)
 {
     int r = 0;
-    if (material == 0x34000000UL || material == 0x64000000UL || material == 0x68000000UL)
+    if (material == 0x34000000ULL || material == 0x64000000ULL || material == 0x68000000ULL)
         r = 1;
     return r;
 }
@@ -1758,7 +1759,7 @@ static inline int isHit(unsigned long material)
 /* Matrix from the quaternion qp[1], translation qp[0]. */
 static inline void quatToMatrixNext(Vec4 *m_, Vec4 *qp)
 {
-    register Vec4 *m __asm__("$2") = m_;
+    register Vec4 *m REGPIN("$2") = m_;
     Vec4 *q1 = qp + 1;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -1917,9 +1918,9 @@ void charrootdyn_acceptMotionRootOffset(Vec4 *out, Character *obj, float scale)
 /* Collision callback that filters a surface by its attribute bits and plane. */
 static int func_00058F50(void *col, CollFilter *f)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(col);
-    unsigned long t = attr & KIND(0x1F);
-    unsigned long k;
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(col);
+    unsigned EE_LONG t = attr & KIND(0x1F);
+    unsigned EE_LONG k;
 
     if (t == KIND(6) || t == KIND(10) || t == KIND(5)) {
         return 0;
@@ -1959,7 +1960,7 @@ static int func_00058F50(void *col, CollFilter *f)
     if (k == SUB(15) && !f->f20) {
         return 0;
     }
-    return (attr & ((unsigned long)0xF << 42)) != ((unsigned long)2 << 42);
+    return (attr & ((unsigned EE_LONG)0xF << 42)) != ((unsigned EE_LONG)2 << 42);
 }
 
 /* Collision query with a filter built from the motion's collision attributes. */
@@ -2064,7 +2065,7 @@ void charrootdyn_getParentedEdgeInfo(char *obj, float *plane)
             ang = 90.0f - deg;
         *(float *)(obj + 0x624) = ang;
         one = 1;
-        __asm__ __volatile__("" : "+r"(one));
+        ASM_BARRIER_VOLATILE("" : "+r"(one));
         pl = plane;
         *(int *)(obj + 0x610) = one;
         if (pl == 0)
@@ -2352,7 +2353,7 @@ static int func_0005A078(char *obj, void *edge, void *db, Vec4 *pos, int arg4, v
 void charrootdyn_updateParentPointGPInfo(char *o)
 {
     Vec4 hit[5]; Vec4 v; Vec4 from; Vec4 to; Vec4 off; Vec4 matrix[4];
-    Vec4 gpPos; Vec4 q; Vec4 dir; Vec4 pos; long attr;
+    Vec4 gpPos; Vec4 q; Vec4 dir; Vec4 pos; EE_LONG attr;
     char *gp = o + 0xC0;
     Vec4 *hp = hit;
     Vec4 *plane;
@@ -2363,7 +2364,7 @@ void charrootdyn_updateParentPointGPInfo(char *o)
     Vec4 *rot = ((Character *)o)->quaternion;
     Vec4 *mp = matrix;
     quatPosToMatrixPosFirst(mp, rot, cur);
-    { register Vec4 *dp __asm__("$2") = &D_00136B20;
+    { register Vec4 *dp REGPIN("$2") = &D_00136B20;
     dp->f[0] = 0.0f;
     dp->f[2] = 0.0f;
     vu0_apply(&off, matrix, dp); }
@@ -2502,14 +2503,14 @@ int GetCharaVCollisionStatus(char *c)
         if (found != 0) {
             float dist = distanceXZ(&hit.point, pos);
             float slope;
-            long attr;
+            EE_LONG attr;
             char *self;
             Vec4 q;
             Vec4 dir;
 
             setFindFlag(c, &hit);
             GetGeometryPointerSurfaceAttribute(&attr, &hit);
-            *(long *)(c + 0xF40) = attr;
+            *(EE_LONG *)(c + 0xF40) = attr;
             slope = GetGeometryPointerSurfaceSlopeDegree(&hit, &(*(Vec4 *)&ZeroVector));
             *(float *)(c + 0xF48) = dist;
             *(float *)(c + 0xF4C) = slope;
@@ -2685,13 +2686,13 @@ void charrootdyn_setkeepcolhitstatus(char *self, int *a1, float *a2, float *a3, 
 
     if (*(int *)(self + 0xFF0) != 0) {
         link = self + 0x1010;
-        __asm__("" :: "r"(link));
+        ASM_BARRIER("" :: "r"(link));
         *(int *)(self + 0xFF0) = 0;
         DeleteTwoWayLink(link);
         *(int *)(self + 0xFF4) = 0;
     } else {
         link = self + 0x1010;
-        __asm__("" :: "r"(link));
+        ASM_BARRIER("" :: "r"(link));
         *(int *)(self + 0xFF4) = 0;
     }
     *(int *)(self + 0xFF4) = *(int *)(obj + 0x30);
@@ -2787,17 +2788,17 @@ int charrootdyn_slidecollisionCB(SlideHits *out, Vec4 *pos, Vec4 *pos2, Vec4 *de
                     long long *s = (long long *)&res.sub;
                     long long x, y;
                     x = s[1]; y = s[0]; d[1] = x; d[0] = y;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     x = s[2]; d[2] = x;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     y = s[3]; d[3] = y;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     x = s[4]; d[4] = x;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     y = s[5]; d[5] = y;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     x = s[6]; d[6] = x;
-                    __asm__ __volatile__("" ::: "memory");
+                    ASM_BARRIER_VOLATILE("" ::: "memory");
                     y = s[7]; d[7] = y;
                 }
             return r;
@@ -2848,10 +2849,10 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
         int j0 = (i + 6) & 7;
         int j1 = (i + 7) & 7;
         {
-            register float s0 __asm__("$f3");
-            register float c0 __asm__("$f2");
-            register float s1 __asm__("$f1");
-            register float c1 __asm__("$f0");
+            register float s0 REGPIN("$f3");
+            register float c0 REGPIN("$f2");
+            register float s1 REGPIN("$f1");
+            register float c1 REGPIN("$f0");
             float zz0, zz1;
             c0 = cosT[j0];
             s0 = sinT[j0];
@@ -2863,7 +2864,7 @@ static int func_0005BF30(char *obj, float *out, int arg, int flags, void *mtx, f
             v0.y = -s1 * y;
             zz0 = c1 * sz;
             v0.z = zz0;
-            __asm__("" : "+m"(v0.z) : "f"(zz0));
+            ASM_BARRIER("" : "+m"(v0.z) : "f"(zz0));
             v1.x = c0 * sx;
             v1.y = -s0 * y;
             zz1 = c0 * sz;
@@ -3030,10 +3031,10 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
     vu0_apply(t, (float *)m, D_00136B60);
     vu0_add3(p[0], base, t);
     vu0_sub3(p[1], base, t);
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     {
         float *o = (float *)m;
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         vu0_quatToRotation(o, q);
         vu0_setTrans(o, pos);
     }
@@ -3056,7 +3057,7 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
     vu0_axisY(up, q);
     vu0_axisZ(az2, q);
     GetDifferencialQuaternionWithNoRegularize(d, ax, up, az2);
-    __asm__ __volatile__("" : :);
+    ASM_BARRIER_VOLATILE("" : :);
     vu0_quatMul(out, d, q);
     qnorm(out, out);
     vu0_axisY(up, out);
@@ -3077,7 +3078,7 @@ static void func_0005CD18(void *motion, char *c)
 
     {
         Vec4s *rp = &rel;
-        __asm__("" : "=r"(rp) : "0"(rp));
+        ASM_COPY(rp, rp);
         rotate(rp, c + 0xE00, q);
     }
     vu0_add3(&p0, prev, &rel);
@@ -3499,12 +3500,12 @@ void norootdynamics(void *obj, void *a1, float f0, void *a2, float dt, float f2,
                 (*(unsigned char *)(c + 0xA25) == 2 && p->f[1] >= from.f[1])) {
                 hit = charrootdyn_HslidecollisionCB(&r, &from, &to, &(*(Vec4 *)&ZeroVector), r0, 0.01f, finder,
                                                     0, 0, 0, 0);
-                __asm__("" : "+r"(hit));
+                ASM_BARRIER("" : "+r"(hit));
             } else {
                 hit = slideByDef(&r, &from, &to, &(*(Vec4 *)&ZeroVector), finder, def, r0, (Flags *)&at);
             }
             /* Raises the callback address's allocation priority so it takes $s5. */
-            __asm__("" : "+r"(hit) : "m"(*(int *)charrootdyn_slideExceptionJudgeCB));
+            ASM_BARRIER("" : "+r"(hit) : "m"(*(int *)charrootdyn_slideExceptionJudgeCB));
             if (hit != 0) {
                 charrootdyn_setkeepcolhitstatus(c, &r.plane, &to, &r.normal, &r.entry, r0);
                 if (*(signed char *)(c + 0xB20) == 0) {
@@ -3777,7 +3778,7 @@ int ReparentCharacterObj(void *obj)
     } else if (mode == MotRootDyn_EDGEPOINT || mode == MotRootDyn_EDGEXZ) {
         ForceUnparentLayoutObj(obj);
         /* The Original keeps three separate unparent exits; the asm stops cross-jumping. */
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         return 0;
     } else if (mode == MotRootDyn_PARENTPOINTXZFIT) {
         s128 pos;
@@ -3809,7 +3810,7 @@ int ReparentCharacterObj(void *obj)
     ForceUnparentLayoutObj(obj);
     {
         int r = 0;
-        __asm__("" : "+r"(r));
+        ASM_BARRIER("" : "+r"(r));
         return r;
     }
 }
@@ -4056,9 +4057,9 @@ void charrootdyn_getUpperEdgeEffectiveHeight(void *arg0)
 
 int charrootdyn_checkHangableEdgeWall(void *db)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(db);
-    unsigned long type = attr & 0x7C000000;
-    unsigned long edge = attr & 0x003F800000000000;
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(db);
+    unsigned EE_LONG type = attr & 0x7C000000;
+    unsigned EE_LONG edge = attr & 0x003F800000000000;
     int r = 0;
     if (type != 0x18000000) {
         r = 1;
@@ -4115,7 +4116,7 @@ int charrootdyn_checkZplane(int arg, char *obj, float height)
     quatPosToMatrixPinned(matrix, quat, pos);
     {
         /* The Original addresses ZeroPoint through $v1 and copies it through $v0. */
-        register Vec4 *zp asm("$3") = &ZeroPoint;
+        register Vec4 *zp REGPIN("$3") = &ZeroPoint;
         v.q = zp->q;
     }
     v.f[2] = ((Character *)obj)->nipLength;
@@ -4150,15 +4151,15 @@ int charrootdyn_getLandingSurface(void *f, void *a, void *b, Vec4 *pos, float y)
  * inside its branch. */
 int charrootdyn_slideExceptionJudgeCB(void *gp, int *p)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(gp);
-    unsigned long lo = attr & 0x7C000000;
-    unsigned long hi = attr & 0xF80000000;
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(gp);
+    unsigned EE_LONG lo = attr & 0x7C000000;
+    unsigned EE_LONG hi = attr & 0xF80000000;
     if (p != 0) {
         if (p[1] == 0) {  if (hi == 0x480000000) return 0; }
         if (p[0] == 0) goto lot;
     } else {  if (hi == 0x480000000) goto zero;
 lot:
-        if (lo == 0x14000000) { __asm__ __volatile__("");
+        if (lo == 0x14000000) { ASM_BARRIER_VOLATILE("");
 zero:
             return 0; }
     }
@@ -4244,7 +4245,7 @@ char charrootdyn_getWaterStatus(char *chr, Vec4 *out, void *unused, int *finder,
       below = (-height) * 2.0f;
     }
     *((float *) (chr + 0x10C4)) = below;
-    __asm__ volatile("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     *((char *) (chr + 0x362)) = 1;
     *((float *) (chr + 0x10C8)) = out->f[1];
     *((float *) (chr + 0x10CC)) = out->f[1] - (point->f[1] + height);
@@ -4488,9 +4489,9 @@ int charrootdyn_checkIYplane4D(int arg, char *obj, float z, float x)
     Vec4 *fp = *(Vec4 **)(obj + 0x138);
     Vec4 *pos = ((Character *)obj)->position;
     Vec4 *mp = matrix;
-    __asm__("" : "+r"(mp));
+    ASM_BARRIER("" : "+r"(mp));
     quatPosToMatrixPosFirst(mp, ((Character *)obj)->quaternion, pos);
-    { register Vec4 *gp __asm__("$2") = &D_00136B20;
+    { register Vec4 *gp REGPIN("$2") = &D_00136B20;
     gp->f[0] = x;
     gp->f[2] = z;
     vu0_apply(&off, matrix, gp); }
@@ -4508,7 +4509,7 @@ int charrootdyn_checkIYplane3D(int arg, char *obj, float z, float x)
     Vec4 *pos = ((Character *)obj)->position;
     Vec4 *mp = matrix;
     quatPosToMatrixPosFirst(mp, ((Character *)obj)->quaternion, pos);
-    { register Vec4 *gp __asm__("$2") = &D_00136B20;
+    { register Vec4 *gp REGPIN("$2") = &D_00136B20;
     gp->f[0] = x;
     gp->f[2] = z;
     vu0_apply(&off, matrix, gp); }
@@ -4525,7 +4526,7 @@ int charrootdyn_checkIYPlane3DWithPos(int arg, char *obj, Vec4 *pos, float z, fl
     Vec4 v; Vec4 from; Vec4 to; Vec4 off; Vec4 matrix[4];
     Vec4 *mp = matrix;
     quatPosToMatrixPosFirst(mp, ((Character *)obj)->quaternion, pos);
-    { register Vec4 *gp __asm__("$2") = &D_00136B20;
+    { register Vec4 *gp REGPIN("$2") = &D_00136B20;
     gp->f[0] = x;
     gp->f[2] = z;
     vu0_apply(&off, matrix, gp); }
@@ -4546,15 +4547,15 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(float *out, void *g
 
     GetGeometryPointerPosition(L.pos, gp);
     plane = GetGeometryPointerSurfacePlane(gp);
-    __asm__ __volatile__("" : : );
+    ASM_BARRIER_VOLATILE("" : : );
     {
         float *qq = q;
-        register float ff __asm__("$f12");
+        register float ff REGPIN("$f12");
         void *dd;
-        __asm__ __volatile__("" : "+r"(qq));
+        ASM_BARRIER_VOLATILE("" : "+r"(qq));
         ff = lim0;
         dd = L.dir;
-        __asm__ __volatile__("" : "+r"(dd));
+        ASM_BARRIER_VOLATILE("" : "+r"(dd));
         r = ((int (*)(void *, float, void *, void *, void *, float, float, int, int, void *))getAverageNormal)(dd,
             ff, L.n[0], qq, L.pos, ff, lim1, p2, p4, plane);
     }
@@ -4646,7 +4647,7 @@ void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(Vec4 *local, Vec4 *global, 
     Vec4 m[4];
     Vec4 inv[4];
     Vec4 *pp = &pos;
-    register float *qq __asm__("$17") = q;
+    register float *qq REGPIN("$17") = q;
 
     v.q = offset->q;
     GetGeometryPointerPosition(pp, gp);
@@ -4685,12 +4686,12 @@ void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(Vec4 *local, Vec4 *global, 
         ".set reorder\n"
         : : "r"(qq), "r"(mp), "r"(pp));
     }
-    { register Vec4 *ip __asm__("$3") = inv; VU_INVERSE_MATRIX(ip, m); }
+    { register Vec4 *ip REGPIN("$3") = inv; VU_INVERSE_MATRIX(ip, m); }
     vu0_apply(local, inv, &v);
     {
         float z = 0.0f;
         v.q = local->q;
-        __asm__ __volatile__("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         local->f[3] = z;
         local->f[2] = z;
         local->f[0] = z;
@@ -4726,7 +4727,7 @@ void charrootdyn_resetEdgeUpperPlaneInfoFlag(void *arg0)
 /* Records a vertical collision hit and links the character to the object hit. */
 void charrootdyn_setVColFindFlag(char *p, void *gp, float f)
 {
-    long attr;
+    EE_LONG attr;
     float slope;
 
     if (*(int *)(p + 0xF3C) != 0) {
@@ -4737,7 +4738,7 @@ void charrootdyn_setVColFindFlag(char *p, void *gp, float f)
     CopyGeometryPointer(p + 0xEF0, gp);
     *(int *)(p + 0xF3C) = 1;
     GetGeometryPointerSurfaceAttribute(&attr, gp);
-    *(long *)(p + 0xF40) = attr;
+    *(EE_LONG *)(p + 0xF40) = attr;
     slope = GetGeometryPointerSurfaceSlopeDegree(gp, &ZeroVector);
     *(float *)(p + 0xF48) = f;
     *(float *)(p + 0xF4C) = slope;
@@ -4863,7 +4864,7 @@ void charrootdyn_getRegularColFinderPosition(void *dst, char *a1, void *q, void 
     vu0_apply(dst, m, a1 + 0x3C0);
 }
 
-long charrootdyn_getCollisionAttribute(void *geometry)
+EE_LONG charrootdyn_getCollisionAttribute(void *geometry)
 {
     GeometryAttribute attribute;
 
@@ -5122,10 +5123,10 @@ void EnableCharacterObjMotionRootRotDynamics(void *actor)
     temp_v0 = GetCharacterClass(actor);
     temp_a1 = (*(void **)((char *)(temp_v0) + 0x19C));
     (*(unsigned char *)((char *)(temp_v0) + 0x529)) = (unsigned char) (*(unsigned char *)((char *)(temp_v0) + 0xA26));
-    (*(long *)((char *)(temp_a1) + 0x40)) = (long) (*(long *)((char *)(temp_v0) + 0xA30));
-    (*(long *)((char *)(temp_a1) + 0x48)) = (long) (*(long *)((char *)(temp_v0) + 0xA38));
-    (*(long *)((char *)(temp_a1) + 0x50)) = (long) (*(long *)((char *)(temp_v0) + 0xA40));
-    (*(long *)((char *)(temp_a1) + 0x58)) = (long) (*(long *)((char *)(temp_v0) + 0xA48));
+    (*(EE_LONG *)((char *)(temp_a1) + 0x40)) = (EE_LONG) (*(EE_LONG *)((char *)(temp_v0) + 0xA30));
+    (*(EE_LONG *)((char *)(temp_a1) + 0x48)) = (EE_LONG) (*(EE_LONG *)((char *)(temp_v0) + 0xA38));
+    (*(EE_LONG *)((char *)(temp_a1) + 0x50)) = (EE_LONG) (*(EE_LONG *)((char *)(temp_v0) + 0xA40));
+    (*(EE_LONG *)((char *)(temp_a1) + 0x58)) = (EE_LONG) (*(EE_LONG *)((char *)(temp_v0) + 0xA48));
 }
 
 int charrootdyn_detectCharEdge(EdgeObj *obj, void *db, void *a2, void *a3, void *t0, void *t1, float r)
@@ -5166,12 +5167,12 @@ void charrootdyn_getGPPlaneInfoByCollisionDBData(char *ch, void *db)
     Vec4 quat;
     Vec4 dir;
     Vec4 *plane;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     void *rot;
 
     plane = ((Vec4 * (*)(void *))GetCollisionDBPlane)(db);
     attr = *GetCollisionDBAttributeAdr(db);
-    *(unsigned long *)(ch + 0x698) = *(unsigned long *)(ch + 0x690) = attr;
+    *(unsigned EE_LONG *)(ch + 0x698) = *(unsigned EE_LONG *)(ch + 0x690) = attr;
     ((Character *)ch)->slope = GetPlaneSlopeDegree(plane);
     rot = *(void **)&((Character *)ch)->quaternion;
     ((Character *)ch)->plane.q = plane->q;
@@ -5193,11 +5194,11 @@ int charrootdyn_updateCharacterClassParentGeometry(char *c)
     {
         float *p = *(float **)(c + 0x134);
         float *q = *(float **)(c + 0x13C);
-        __asm__("" : "+r"(q));
+        ASM_BARRIER("" : "+r"(q));
         quatPosToMatrixClobber(&m, q, p);
     }
     v = (float *)(c + 0x3C0);
-    __asm__("" : "+r"(v));
+    ASM_BARRIER("" : "+r"(v));
     vu0_apply(out, &m, v);
     return 1;
 }
@@ -5403,17 +5404,17 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
     char *c = ((char * (*)(void))GetCharacterClass)();
     char **pm = (char **)(c + 0x1C0);
 
-    __asm__("" : "+r"(r));
+    ASM_BARRIER("" : "+r"(r));
     ofs = 0x700;
     charrootdyn_getInterpPoint((float *)(c + 0x700), v, (float *)(c + ofs), t);
     parent = *pm;
-    __asm__("");
+    ASM_BARRIER("");
     if ((*(unsigned int *)(parent + 0x68) >> 25) & 1) {
         if (*(int *)(c + 0x106C) == 0 && t >= 1.0f) {
             float negOne = -1.0f;
             float *out = res;
 
-            __asm__("" : "+r"(out));
+            ASM_BARRIER("" : "+r"(out));
             __asm__ __volatile__(
                 "lqc2 vf5, 0x0(%0)\n"
                              "qmtc2.ni %1, vf6\n"
@@ -5453,7 +5454,7 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
                              "sqc2 vf10, 0x0(%5)\n"
                 : : "r"(v), "r"(negOne), "r"(neg), "r"(pos), "r"(q), "r"(out));
             r = 1;
-            __asm__("");
+            ASM_BARRIER("");
             if (((Character *)c)->parent != 0 && (unsigned int)(*(int *)(c + 0xF0) - 2) < 2u) {
                 relink(c + 0x1020, c + 0xC0, res);
             } else {
@@ -5530,20 +5531,20 @@ void motrootdyn_startfreefall_from_pendulum(void *motion, char *chara)
 
 static int func_000649C8(void *surface, signed char *opt)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long material = attribute & 0x7C000000UL;
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
     int hit;
 
-    if (opt[0] != 0 && material == 0x14000000UL)
+    if (opt[0] != 0 && material == 0x14000000ULL)
         return 0;
-    if (opt[1] == 0 && (attribute & (0xF800UL << 20)) == (0x9000UL << 19))
+    if (opt[1] == 0 && (attribute & (0xF800ULL << 20)) == (0x9000ULL << 19))
         return 0;
     opt[4] = isHit(material);
     hit = opt[4];
     if (opt[2] != 0) {
         if (hit == 0)
             return 1;
-        if ((attribute & (0x8000UL << 47)) == 0)
+        if ((attribute & (0x8000ULL << 47)) == 0)
             return 0;
     }
     return 1;
@@ -5562,7 +5563,7 @@ static void func_00064A88(void *unused, int value, signed char *p)
 
 static int func_00064AB8(void *a, void *b)
 {
-    unsigned long t;
+    unsigned EE_LONG t;
     int r;
 
     t = *GetCollisionDBAttributeAdr(a) & 0x7C000000;
@@ -5646,7 +5647,7 @@ static int func_00064D80(int v, IdPair40 *p)
 
 void motrootdyn_startcharnodeparent(void *unused, char *obj_)
 {
-    register char *obj __asm__("$16") = obj_;
+    register char *obj REGPIN("$16") = obj_;
     Vec4 matrix[4];
     Vec4 quatPos[2];
 
@@ -5721,13 +5722,13 @@ void directplay(int obj, float *vec, float t, float pad, float scale)
     s128 qq;
     void *a0r;
     void *a1r;
-    register void *a2r __asm__("$6");
+    register void *a2r REGPIN("$6");
     void *a3r;
-    register int tb __asm__("$8");
+    register int tb REGPIN("$8");
     float *pb2;
     float onef;
     float *pv30;
-    register float *pb1 __asm__("$5");
+    register float *pb1 REGPIN("$5");
     float *pva;
     union { float f; int i; } si;
 
@@ -5787,11 +5788,11 @@ void directplay(int obj, float *vec, float t, float pad, float scale)
     v1[3] = 0;
     a2r = p13c;
     a3r = p134;
-    __asm__ __volatile__("" : "+r"(a3r));
+    ASM_BARRIER_VOLATILE("" : "+r"(a3r));
     a0r = (char *)c + 0x4C0;
     __asm__ __volatile__("lq %0, 0x0(%1)" : "=r"(qq) : "r"(p134));
     a1r = c;
-    __asm__ __volatile__("" : "+r"(a1r) : : "memory");
+    ASM_BARRIER_VOLATILE("" : "+r"(a1r) : : "memory");
     *(s128 *)p138 = qq;
     charrootdyn_getRegularColFinderPosition(a0r, a1r, a2r, a3r);
     if (*(char **)((char *)c + 0x19C))

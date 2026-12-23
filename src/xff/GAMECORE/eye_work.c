@@ -1,4 +1,5 @@
 /* The eye work: steps through eye colour conditions and blends the colours. */
+#include "port.h"
 #include "vu0.h"
 #include "script_ctrl_work.h"
 
@@ -106,7 +107,7 @@ void updateEyeWork(void *obj)
             i = 0;
             while (dldBase(&l->tex) != 0) {
                 clut = *(int *)(dldBase(&l->tex) + 0xC);
-                { register float f0; register float f1 __asm__("$f1"); /* f1 is pinned to match */
+                { register float f0; register float f1 REGPIN("$f1"); /* f1 is pinned to match */
                 f0 = l->x; tmp.x = f0;
                 f1 = l->y; tmp.y = f1;
                 f0 = l->z; tmp.z = f0;

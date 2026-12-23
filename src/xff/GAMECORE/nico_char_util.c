@@ -1,5 +1,6 @@
 /* Script helpers on the game character objects: mail sending, surface attribute checks, time slow and root
  * rotation. */
+#include "port.h"
 #include "damage_class.h"
 #include "motion_class.h"
 #include "object_class.h"
@@ -18,7 +19,7 @@ extern int getCurWeapon(void *);
 extern int getSelectWeapon(void);
 extern void ConvertGeometryPointerZNormalMode(void *, char *);
 extern void *GetGeometryPointerObject(void *);
-extern long GetGeometryPointerCharColAttr(void *);
+extern EE_LONG GetGeometryPointerCharColAttr(void *);
 extern void SendCharaAttackMsg(void *, void *, void *, int, float);
 extern float player_GetBoundDamageLevel(void *);
 extern float GetCurrentGameAnimeTimeScaleRatio(void);
@@ -80,7 +81,7 @@ int nico_GetCharacterAttackedFlag(void *actor)
     return GetDamageClass(actor)->state == 3;
 }
 
-long nico_GetCharacterAttackedGPAttr(void *actor, long mask)
+EE_LONG nico_GetCharacterAttackedGPAttr(void *actor, EE_LONG mask)
 {
     DamageClass *damage = GetDamageClass(actor);
 
@@ -89,7 +90,7 @@ long nico_GetCharacterAttackedGPAttr(void *actor, long mask)
     return 0;
 }
 
-long nico_GetCharacterParentGPAttr(void *actor, long mask)
+EE_LONG nico_GetCharacterParentGPAttr(void *actor, EE_LONG mask)
 {
     ObjCharacter *c = GetCharacterClass(actor);
 
@@ -113,7 +114,7 @@ void nico_InitScriptCharObjDefaultValue(void)
 {
 }
 
-int nico_CheckCharacterVColPlaneAttribute(void *actor, long mask, long val)
+int nico_CheckCharacterVColPlaneAttribute(void *actor, EE_LONG mask, EE_LONG val)
 {
     ObjCharacter *c = GetCharacterClass(actor);
     int ret = 0;
@@ -126,7 +127,7 @@ int nico_CheckCharacterVColPlaneAttribute(void *actor, long mask, long val)
     return ret;
 }
 
-int nico_CheckCharacterGPColPlaneAttribute(void *actor, long mask, long val)
+int nico_CheckCharacterGPColPlaneAttribute(void *actor, EE_LONG mask, EE_LONG val)
 {
     ObjCharacter *c = GetCharacterClass(actor);
     int ret = 0;
@@ -139,7 +140,7 @@ int nico_CheckCharacterGPColPlaneAttribute(void *actor, long mask, long val)
     return ret;
 }
 
-long nico_GetGeometryPointerAttr(void *geometry)
+EE_LONG nico_GetGeometryPointerAttr(void *geometry)
 {
     return GetGeometryPointerCharColAttr(geometry);
 }

@@ -1,5 +1,6 @@
 /* GAMECORE tortoise and unagi boss scripts Source group (nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine), in Original address order. */
 
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -302,17 +303,17 @@ int SCRConditionKameBattleAreaEscape(void *a, int b, int c, int d, int e, int f,
         ok = dldTable(h) == 0;
     }
     if (ok) {
-        if (ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x1000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x1800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x2000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x2800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x3000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x3800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x4000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0x4800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0xA800000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000L, 0xB000000000000L) == 0
-            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x1E00000L, 0x200000L) == 0)
+        if (ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x1000000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x1800000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x2000000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x2800000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x3000000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x3800000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x4000000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0x4800000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0xA800000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x3F800000000000LL, 0xB000000000000LL) == 0
+            && ColCont2_IsColStatus(getPlayerColCont2((void *)(int)w->player), 0x1E00000LL, 0x200000LL) == 0)
             return 1;
         return 0;
     }
@@ -380,9 +381,9 @@ int SCRConditionTortoiseGeyserDamaged(void *actor)
     return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x41B0));
 }
 
-int SCRConditionTortoiseGeyserHitColAttr(void *actor, int a, int b, int c, long mask, long value)
+int SCRConditionTortoiseGeyserHitColAttr(void *actor, int a, int b, int c, EE_LONG mask, EE_LONG value)
 {
-    return value == (mask & *(long *)(GetSCRCharaAIWorkPtr(actor) + 0x41B8));
+    return value == (mask & *(EE_LONG *)(GetSCRCharaAIWorkPtr(actor) + 0x41B8));
 }
 
 void SCRFuncKameFallPatienceCunterInit(void *a, float base, float add)
@@ -463,7 +464,7 @@ void SCRSetCrackAnimTimer(void)
         return;
     }
     work = GetSCRCharaAIWorkPtr(boss);
-    if ((*(long *)(GetCharacterClass((void *)boss) + 0x690) & 0x01E00000) == 0x200000) {
+    if ((*(EE_LONG *)(GetCharacterClass((void *)boss) + 0x690) & 0x01E00000) == 0x200000) {
         work->x41CC += 0.5f;
     } else {
         work->x41CC = 0.0f;
@@ -509,9 +510,9 @@ void SCRFuncKameSetTemporaryTarget(void *obj, float a, float b)
     work = GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
     *(LL2 *)&L.p50 = *(LL2 *)RO_00180AD0;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     *(s128 *)&L.v60 = *(s128 *)ctrl->playerLayout->worldPos;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     if (ColCont2_IsColStatus(getPlayerColCont2(ctrl->player), 0xFE00LL << 38, 0xB000LL << 36) != 0) {
         L.p50.x = 818.0f;
         L.p50.y = 21.0f;
@@ -643,7 +644,7 @@ static void checkPillarHit(void *obj, char *out)
     u.v.y += 50.0f;
     if (ClipCollisionDirectCallBackOneObj(buf, (void *)l->worldPos, &u,
                                           *(void **)(GetCharacterClass(th) + 0x5B4), 0, 0, kameShotColJudge, 0)) {
-        *(long *)(out + 0x41B8) = nico_GetGeometryPointerAttr(buf);
+        *(EE_LONG *)(out + 0x41B8) = nico_GetGeometryPointerAttr(buf);
         *(int *)(out + 0x41B0) = 1;
     }
 }

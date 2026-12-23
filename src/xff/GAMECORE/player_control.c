@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "port.h"
 #include "script_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -18,7 +19,7 @@
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 #define ALIGNED __attribute__((aligned(16)))
 #define CP(p, o) (*(char **)((char *)(p) + (o)))
-#define L(p, o) (*(long *)((char *)(p) + (o)))
+#define L(p, o) (*(EE_LONG *)((char *)(p) + (o)))
 #define FABS(x) __builtin_fabsf(x)
 /* A rate of the motion now playing, or 0 without one. */
 #define MOTION_RATE(o, field)                                                                                          \
@@ -135,8 +136,8 @@ static inline void turnQuat(void *out, void *q, float angle)
 
 static inline float distSq1(float *a, float *b)
 {
-    register float *pa_ __asm__("$4") = a;
-    register float *pb_ __asm__("$3") = b;
+    register float *pa_ REGPIN("$4") = a;
+    register float *pb_ REGPIN("$3") = b;
     int bits;
     float f;
 
@@ -156,8 +157,8 @@ static inline float distSq1(float *a, float *b)
 
 static inline float distSq2(float *a, float *b)
 {
-    register float *pa_ __asm__("$3") = a;
-    register float *pb_ __asm__("$4") = b;
+    register float *pa_ REGPIN("$3") = a;
+    register float *pb_ REGPIN("$4") = b;
     int bits;
     float f;
 
@@ -202,7 +203,7 @@ static inline void updateCollision(void *self, PlayerWork *w, char *hist)
         jump = mode == ControlMode_PLAYER_JUMP_WATER;
     ColCont_Update(w->colCont, th, jump);
     ColCont2_Update(w->colCont2, th);
-    D_0017AE80 = *(long *)w->colCont2;
+    D_0017AE80 = *(EE_LONG *)w->colCont2;
     D_0017AE88 = *(int *)((char *)w + 0xDE0);
 }
 
@@ -237,7 +238,7 @@ static inline void updatePickUp(PlayerWork *w)
         if (obj != 0) {
             float range = w->param->pickUpRange;
 
-            register void *self __asm__("$4") = th;
+            register void *self REGPIN("$4") = th;
 
             if (dist < range * range) {
                 w->pickUp = obj;
@@ -426,7 +427,7 @@ static inline void matInverseAny(void *dst, void *src)
 
 static inline void placementMatrix(void *m, void *q, void *position)
 {
-    register void *place __asm__("$5") = position;
+    register void *place REGPIN("$5") = position;
 
     quatToMatrix(m, q);
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
@@ -505,7 +506,7 @@ static inline void scale3Vec(Vec4 *out, Vec4 *a, float s)
 
 static inline void lerp3(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
-    register int ti __asm__("$8");
+    register int ti REGPIN("$8");
     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -624,7 +625,7 @@ void physicalOp(void)
                     speed = 0.0f;
             }
             quatPosMatrix(&m, layout->worldQuat, &pos);
-            __asm__("");
+            ASM_BARRIER("");
             vu0_scale4(&step, &ZUnitVector, speed * gcGlobalVar.gameDelta);
             step.f[3] = 0.0f;
             vu0_apply(&step, &m, &step);
@@ -716,13 +717,13 @@ static void findNearestPickUp(PlayerWork *o)
     int best = 0;
     int self;
     float bd;
-    register int *g __asm__("$17");
-    register Layout *l __asm__("$16");
+    register int *g REGPIN("$17");
+    register Layout *l REGPIN("$16");
     float d;
     float *pa;
     float *pb;
-    register int *g2 __asm__("$16");
-    register Layout *l2 __asm__("$17");
+    register int *g2 REGPIN("$16");
+    register Layout *l2 REGPIN("$17");
 
     self = isysGetThisSubThread();
     bd = RO_0017E224;
@@ -981,7 +982,7 @@ static void updateTorch(PlayerWork *w)
 static void checkSwordHit(void *p, PlayerWork *work)
 {
     char *w = work->hit;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     void *obj;
     int dmg;
     int dmg2;
@@ -997,7 +998,7 @@ static void checkSwordHit(void *p, PlayerWork *work)
         return;
     attr = GetGeometryPointerCharColAttr(w);
     if ((attr & 8) || (attr & 0x7C00) == 0x2000 || (attr & 0x7C00) == 0x3800 ||
-        (attr & (0xFE00UL << 38)) == (0x9000UL << 38)) {
+        (attr & (0xFE00ULL << 38)) == (0x9000ULL << 38)) {
         if (*(int *)(w + 0x40) == 1) {
             obj = GetGeometryPointerObject(w);
             SendCharaAttackMsg(p, obj, w, 0, (float)getSelectWeapon());
@@ -1015,7 +1016,7 @@ static void checkSwordHit(void *p, PlayerWork *work)
         }
         return;
     }
-    if ((attr & 0xF80000008UL) == (0xE000UL << 19))
+    if ((attr & 0xF80000008ULL) == (0xE000ULL << 19))
         CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerAttackFail2->status);
     CharaCtrlSetScriptCtrlStatus(p, ScriptCtrlDef_SCRPlayerAttackFail->status);
 }
@@ -1041,7 +1042,7 @@ static int pushBackByDamage(void *obj, int *p)
     GetGeometryPointerQuatPos(qp[0], p + 4);
     {
         float *mp = m[0];
-        __asm__("" : "=r"(mp) : "0"(mp));
+        ASM_COPY(mp, mp);
         quatPosToMatrix(mp, qp[0], qp[1]);
     }
     vu0_invert(inv[0], m[0]);
@@ -1138,7 +1139,7 @@ static void playerControlCallBack(void *obj)
                     FVec4 dir ALIGNED;
                     FMatrix m ALIGNED;
                     FVec4 at[2] ALIGNED;
-                    register FVec4 *world __asm__("$4");
+                    register FVec4 *world REGPIN("$4");
 
                     do {
                         geometryPlacement(at, damage->hit);
@@ -1282,7 +1283,7 @@ void nico_createPlayerParachute(int chara)
     nico_ResetCharacterObjFallDownInfo(chara);
     lay = StageLayout_PLAYER_PARACHUTE;
     getStageLayoutGeometryPointer(L.geo, chara, &lay->node);
-    { register float x __asm__("$f1") = lay->scale[0]; L.vb0.f[0] = x; }
+    { register float x REGPIN("$f1") = lay->scale[0]; L.vb0.f[0] = x; }
     L.vb0.f[1] = lay->scale[1];
     L.vb0.f[2] = lay->scale[2];
     L.vb0.f[3] = 1.0f;
@@ -1573,7 +1574,7 @@ static void getAimPosition(Vec4 *out, PlayerWork *w, void *th)
     float yaw;
     float r;
     char *sight = w->sightOn;
-    register Vec4 *pos __asm__("$4");
+    register Vec4 *pos REGPIN("$4");
 
     yaw = 0.0f;
     r = 1.0f;
@@ -1794,8 +1795,8 @@ static void T_00079800(void *obj)
   float *pos;
   void *new_var;
   float *tgt = (float *)&w->nodePos;
-  { register float *p __asm__("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
-    __asm__("" : "+r"(p));
+  { register float *p REGPIN("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
+    ASM_BARRIER("" : "+r"(p));
     vecSubNormalize(v, p, tgt); }
   h = &w->held;
   pos = h->bow;
@@ -2171,7 +2172,7 @@ static void func_0007A8F0(void *obj, int old)
         s->weaponObj = 0;
         weapon = 0;
     }
-    __asm__("" : "+r"(weapon));
+    ASM_BARRIER("" : "+r"(weapon));
     if (weapon == 0)
         s->weaponObj = SCRSetupWeaponPlayer(obj, s->weapon);
     if (old == 9) {

@@ -1,6 +1,7 @@
 #ifndef GAMECORE_EFFECT_LEAF_WATER_H
 #define GAMECORE_EFFECT_LEAF_WATER_H
 
+#include "port.h"
 #include "common.h"
 
 /* GAMECORE rock script, fallen-leaf effect and arrow water ripples (src/xff/GAMECORE/effect_leaf_water.c). */
@@ -14,7 +15,7 @@ typedef union {
     s128 q;
 } Vec;
 
-typedef struct { long a[2]; } L2;
+typedef struct { EE_LONG a[2]; } L2;
 
 typedef union { char *c; float f; } PU;
 
@@ -25,8 +26,8 @@ typedef struct {
 } V4h __attribute__((aligned(8)));
 
 typedef struct {
-    long lo;
-    long hi;
+    EE_LONG lo;
+    EE_LONG hi;
 } Pair;
 
 typedef struct { float x; int y; float z; int w; } __attribute__((aligned(8))) Ofs;

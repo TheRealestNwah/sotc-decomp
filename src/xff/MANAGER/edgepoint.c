@@ -1,5 +1,6 @@
 /* Characters standing on a point of an edge: edgepoint is the per-frame root update, the rest puts
  * a character onto an edge and finds its rotation there. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/edgepoint.h"
 
@@ -73,7 +74,7 @@ extern void charrootdyn_getGPPlaneInfoWithVPlane(char *, void *, void *);
 extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *,
                                                float, float, void *);
 extern float iosGetACosfExact(float);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void GetCollisionDBSurfBoundary(void *, void *);
 extern void GetPlaneFittingPoint(void *, void *, void *);
 extern float GetPointDistanceFromPlane(void *, void *);
@@ -294,7 +295,7 @@ static void func_00067068(void *quat, s128 *plane, void *a2, void *a3, char *c, 
 
     hv = GetCollisionEdgePointerHVPlane(0, 0, 0, 0, edge);
     charrootdyn_getNoLimitMode(&limit, c);
-    __asm__("" : "+r"(c)); /* so that c + 0xC0 is computed again below, as in the Original */
+    ASM_BARRIER("" : "+r"(c)); /* so that c + 0xC0 is computed again below, as in the Original */
     GetGeometryPointerPosition(&pos, edge);
     GetCollisionEdgePointerVertexPoint(pts, edge);
     vu0_sub3(&dir.q, pts[1], pts[0]);
@@ -458,7 +459,7 @@ void edgepoint(void *id, float *vel, float t, float unused, float dt)
     char *db;
     s128 *prev;
     char *geom;
-    register char *gp asm("$22");
+    register char *gp REGPIN("$22");
     char *c2;
     char *wall;
 
@@ -508,7 +509,7 @@ void edgepoint(void *id, float *vel, float t, float unused, float dt)
                 void *pl = GetCollisionDBPlane(c + 0x674);
 
                 *ang = iosGetACosfExact(vu0_dot3(&L.r, pl)) * 57.29578f;
-                *(unsigned long *)(wall + 0x90) = *GetCollisionDBAttributeAdr(c + 0x674);
+                *(unsigned EE_LONG *)(wall + 0x90) = *GetCollisionDBAttributeAdr(c + 0x674);
                 GetCollisionDBSurfBoundary(&L.r.q20, GetGeometryPointerCollisionDB(gp));
                 GetPlaneFittingPoint(&L.r.q20, &L.r, &L.r.q20);
                 if (0.0f <= GetPointDistanceFromPlane(pl, &L.r.q20))
@@ -541,7 +542,7 @@ int charrootdyn_edgepointstab(void *q, s128 *plane, void *a2, void *a3, char *ob
     Vector dir;
     s128 *pts[2];
     s128 **pp;
-    register int ue __asm__("$19") = useEdge;
+    register int ue REGPIN("$19") = useEdge;
     char *edge = obj + 0xC0;
 
     if (*(int *)(edge + 0x30) != 4)

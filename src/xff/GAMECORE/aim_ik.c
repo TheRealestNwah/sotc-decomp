@@ -1,4 +1,5 @@
 /* Aim IK and its work. */
+#include "port.h"
 #include "vu0.h"
 #include "common.h"
 
@@ -93,7 +94,7 @@ static inline void quatConj(void *v)
 
 static inline void quatToMatrix(void *out_, void *quat)
 {
-    register void *out __asm__("$3") = out_; /* pinned to match */
+    register void *out REGPIN("$3") = out_; /* pinned to match */
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -278,7 +279,7 @@ void nico_aimIK(AimIK *ik)
         w->time = prm->time;
     }
     if (w->rate > 0.0f) {
-        register float tm asm("$f2") = w->time; /* pinned to match */
+        register float tm REGPIN("$f2") = w->time; /* pinned to match */
         if (tm > 0.0f)
             w->rate = w->rate - *(float *)(gcGlobalVar + 0x190) / tm;
         else
@@ -291,7 +292,7 @@ void nico_aimIK(AimIK *ik)
                 r2 = 0.0f;
             w->rate = r2;
             t = r2;
-            __asm__("" : : "f"(r2));
+            ASM_BARRIER("" : : "f"(r2));
             if (t > 0.0f) {
                 *(s128 *)&tmp = IdentityQuaternion.q;
                 slerpQb(&w->q, &w->q, &tmp, &tmp, t);

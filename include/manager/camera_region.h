@@ -1,6 +1,8 @@
 #ifndef MANAGER_CAMERA_REGION_H
 #define MANAGER_CAMERA_REGION_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef struct {
     float v[4];
@@ -27,7 +29,7 @@ typedef struct {
 typedef struct {
     int type;
     int shape;
-    long unk8;
+    EE_LONG unk8;
     void *object;
     CameraRegionMetadata *metadata;
     char pad18[8];
@@ -37,7 +39,7 @@ typedef struct {
 int get_view_matrix(int arg0);
 void disp_camera_region(CameraRegion *region, float alpha, void *mode, int count);
 void constructor_camera_region(CameraRegion *r);
-CameraRegion *create_and_init_camera_region(int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata, void *heap);
+CameraRegion *create_and_init_camera_region(int type, int shape, EE_LONG unk8, void *object, CameraRegionMetadata *metadata, void *heap);
 void check_free_camera_region(void **arg0);
 void doit_camera_region(CameraRegion *r, void *obj, float t);
 int is_clear_camera_region_condition(float *pos, CameraRegion *region, void *arg, void *camera, int boss);

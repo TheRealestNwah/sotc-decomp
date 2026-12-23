@@ -1,6 +1,7 @@
 #ifndef MANAGER_LAYOUTOBJ_DISP_H
 #define MANAGER_LAYOUTOBJ_DISP_H
 
+#include "port.h"
 #include "common.h"
 
 /* MANAGER layout object display (src/xff/MANAGER/layoutobj_disp.c). Names of fields and types are descriptive; a field
@@ -51,7 +52,7 @@ typedef struct {
 typedef struct {
     unsigned short pad0 : 9;
     unsigned short side : 1;
-    unsigned long rest : 54;
+    unsigned EE_LONG rest : 54;
 } ModelSide;
 
 typedef struct {
@@ -68,8 +69,8 @@ typedef struct {
     union {
         float f;
         struct {
-            long pad : 40;
-            long clip : 3;
+            EE_LONG pad : 40;
+            EE_LONG clip : 3;
         } b;
     } radius;
     char pad258[8];

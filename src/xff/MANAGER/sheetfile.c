@@ -1,5 +1,6 @@
 /* Sheet file loading. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "port.h"
 #include "manager/sheetfile.h"
 
 extern StageSegDef _StageSegDef;
@@ -314,7 +315,7 @@ static void T_000E1870(void *fs)
                 s = sheetMgrSheetHeaderSearchSheetDataObj(_TexSegDef.header, id);
                 if (s != 0)
                     texture = s->header;
-                __asm__("" : : "r"(data)); /* keeps the array address in its own register, as in the Original */
+                ASM_BARRIER("" : : "r"(data)); /* keeps the array address in its own register, as in the Original */
                 sheetFsDataRead(fs, data, dataSize);
                 sheetFsDataRead(fs, &size, 4);
                 file.fs = fs;
@@ -337,7 +338,7 @@ static void T_000E1870(void *fs)
             }
         }
         if (i + 1 < n) {
-            __asm__(""); /* lengthens the loop constant's life by one, for the Original's register choice */
+            ASM_BARRIER(""); /* lengthens the loop constant's life by one, for the Original's register choice */
             sheetFsSectorAlignSkip(fs);
         }
     }
@@ -366,17 +367,17 @@ static void T_000E1AD0(void *fs)
     sheetFsDataRead(fs, p, size1);
     sheetFsDataRead(fs, &count, 4);
     {
-        register BootDataFunc first __asm__("$7") = bootFirst;
+        register BootDataFunc first REGPIN("$7") = bootFirst;
 
         first(p0, 0, count);
     }
     {
-        register BootDataFunc second __asm__("$2") = bootSecond;
+        register BootDataFunc second REGPIN("$2") = bootSecond;
 
         second(p, size1, 0);
     }
     {
-        register int c __asm__("$3") = count;
+        register int c REGPIN("$3") = count;
 
         if (c <= 0)
             return;

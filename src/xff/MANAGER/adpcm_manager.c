@@ -1,4 +1,5 @@
 /* MANAGER ADPCM stream manager (func_000DB530 .. func_000DCCA8); its strings call it adpcmMgr. */
+#include "port.h"
 #include "manager/adpcm_manager.h"
 
 /* A menu drawn by createMenu, createParamMenu or createSheetMenu. */
@@ -358,7 +359,7 @@ static void func_000DBC88(void)
             r = v;
             if (0.0f < pan) {
                 /* Keeps v in $f1 so left scales it rather than its copy in r. */
-                __asm__("" : "+f"(v));
+                ASM_BARRIER("" : "+f"(v));
                 l = v * (1.0f - pan);
             }
             if (pan < 0.0f) {

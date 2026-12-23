@@ -3,6 +3,7 @@
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
    package tables and the BGM script signal bits. */
 
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -316,9 +317,9 @@ static void updateBossBgm(void *obj)
 /* BGM environment tick: with the mask set it finishes the current slot; with no slot it collects up to 64 matching entries from the area's packages and starts a random one; otherwise it updates the current slot's volume, pan and pitch and finishes it once the attribute or reverb mode changes and no slot is fading. */
 static void updateEnvBgm(void)
 {
-    long attr = getPlayerLastAttrStatus();
-    long kind = attr & (0xC000L << 43);
-    long any = attr & (0xD000L << 20);
+    EE_LONG attr = getPlayerLastAttrStatus();
+    EE_LONG kind = attr & (0xC000LL << 43);
+    EE_LONG any = attr & (0xD000LL << 20);
     int rev = soundGetRevMode();
     int mute = rev & 2;
     union {
@@ -344,7 +345,7 @@ static void updateEnvBgm(void)
                 area = GetStageAreaNumberByPos(((ObjLayout *)GetLayoutClass(obj))->worldPos);
             else
                 area = 0;
-            __asm__("" : : "r"(obj));
+            ASM_BARRIER("" : : "r"(obj));
             if (obj != 0) {
                 int i;
                 for (i = 0; i < 4; i++) {
@@ -371,14 +372,14 @@ static void updateEnvBgm(void)
             }
             if (cnt != 0) {
                 Entry *e = u.list[rand() % cnt];
-                float vol = ((unsigned char *)((int)((attr & (0xC000L << 45)) >> B_001887C8) + (int)e))[0x45];
+                float vol = ((unsigned char *)((int)((attr & (0xC000LL << 45)) >> B_001887C8) + (int)e))[0x45];
                 if (e->busy == 0)
                     D_0017A970 = startScriptBgm(e, 1, 0, 0, 0, envBgmEnd, vol);
             }
         }
     } else {
         Entry *o = D_0017A970->owner;
-        float vol = ((unsigned char *)((int)((attr & (0xC000L << 45)) >> B_001887C8) + (int)o))[0x45];
+        float vol = ((unsigned char *)((int)((attr & (0xC000LL << 45)) >> B_001887C8) + (int)o))[0x45];
         void *obj = getPlayerLastParentObj();
 
         if (D_0017A970->vol != vol && obj != firstObj() && obj != secondObj()) {
@@ -737,7 +738,7 @@ void bgmEnvTickProckMask(int arg0)
 
 void initBgmScript(void)
 {
-    long mask = 0x1800000000000000;
+    EE_LONG mask = 0x1800000000000000;
 
     B_001887C8 = 0;
     do {

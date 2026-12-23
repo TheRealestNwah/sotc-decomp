@@ -1,5 +1,6 @@
 /* Full-screen effects: feedback blur, brightness, front fog, fades, and the camera's motion blur.
  */
+#include "port.h"
 #include "vu0.h"
 #include "manager/camera_blur.h"
 
@@ -20,7 +21,7 @@ extern void iosDlPopLayer(void);
 /* Declared volatile: drawDemoBar's constants are only scheduled right that way. */
 extern volatile int gsRegBegin(void);
 extern void gsRegEnd(void);
-extern void gsReg(long, long);
+extern void gsReg(EE_LONG, EE_LONG);
 extern int getFrameBufferSizeFBP(void);
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
@@ -60,10 +61,10 @@ extern void spriteSetTextureCoordinateST(void *s, float u, float v, float w, flo
 extern GraphEnv genv;
 
 #define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                 \
-    ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20) |          \
-     ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34) |    \
-     ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37) | ((unsigned long)(cpsm) << 51) | \
-     ((unsigned long)(csm) << 55) | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
+    ((unsigned EE_LONG)(tbp) | ((unsigned EE_LONG)(tbw) << 14) | ((unsigned EE_LONG)(psm) << 20) |          \
+     ((unsigned EE_LONG)(tw) << 26) | ((unsigned EE_LONG)(th) << 30) | ((unsigned EE_LONG)(tcc) << 34) |    \
+     ((unsigned EE_LONG)(tfx) << 35) | ((unsigned EE_LONG)(cbp) << 37) | ((unsigned EE_LONG)(cpsm) << 51) | \
+     ((unsigned EE_LONG)(csm) << 55) | ((unsigned EE_LONG)(csa) << 56) | ((unsigned EE_LONG)(cld) << 61))
 
 static inline int add(int a, int b)
 {
@@ -86,34 +87,34 @@ void feedbackBlur(int alpha)
         return;
     }
     if (alpha != 0) {
-        long m;
+        EE_LONG m;
         int tbp;
         int twl;
         int twh;
 
-        m = -1L;
+        m = -1LL;
         m = m << 0x20;
         iosDlPushLayer(0x1D);
         gsRegBegin();
         {
-            register long t __asm__("$3") = ((long)alpha) << 0x20;
+            register EE_LONG t REGPIN("$3") = ((EE_LONG)alpha) << 0x20;
             gsReg(0x42, t | 0x64);
         }
         gsReg(0x47, 0x31001);
         gsReg(0x49, 0);
-        gsReg(0x3B, (0x80L << 0x20) | 0x80);
+        gsReg(0x3B, (0x80LL << 0x20) | 0x80);
         gsReg(0x14, 0x20);
         tbp = getDispBufferAddressTBP();
         twl = getTWH(dispH);
         twh = getTWH(dispW);
-        gsReg(6, (long)tbp | ((long)(dispW / 64) << 14) | ((long)twh << 26) | ((long)twl << 30));
+        gsReg(6, (EE_LONG)tbp | ((EE_LONG)(dispW / 64) << 14) | ((EE_LONG)twh << 26) | ((EE_LONG)twl << 30));
         gsReg(0, 0x156);
-        gsReg(1, (((0x3F800000L << 0x10) | 0x8080) << 0x10) | 0x8080);
+        gsReg(1, (((0x3F800000LL << 0x10) | 0x8080) << 0x10) | 0x8080);
         gsReg(3, 0x80008);
-        gsReg(4, (((0x800 - hw) * 0x10) | (((long)((0x800 - hh) * 0x10)) << 0x10)) | m);
-        gsReg(3, (dispW * 0x10 + 8) | (((long)(dispH * 0x10 + 8)) << 0x10));
-        gsReg(4, (add(hw, 0x800) * 0x10) | (((long)(add(hh, 0x800) * 0x10)) << 0x10) | m);
-        gsReg(0x42, (0x80L << 0x20) | 0x44);
+        gsReg(4, (((0x800 - hw) * 0x10) | (((EE_LONG)((0x800 - hh) * 0x10)) << 0x10)) | m);
+        gsReg(3, (dispW * 0x10 + 8) | (((EE_LONG)(dispH * 0x10 + 8)) << 0x10));
+        gsReg(4, (add(hw, 0x800) * 0x10) | (((EE_LONG)(add(hh, 0x800) * 0x10)) << 0x10) | m);
+        gsReg(0x42, (0x80LL << 0x20) | 0x44);
         gsReg(0x47, 0x5178D);
         gsReg(0x49, 1);
         gsRegEnd();
@@ -131,7 +132,7 @@ void feedbackBlur2(int alpha)
     int drawH = getDrawScreenHeight();
     int hw = drawW >> 1;
     int hh = drawH >> 1;
-    long m;
+    EE_LONG m;
 
     if (D_00130420 > 0) {
         D_00130420--;
@@ -140,7 +141,7 @@ void feedbackBlur2(int alpha)
     if (alpha == 0) {
         return;
     }
-    m = -1L;
+    m = -1LL;
     m = m << 0x20;
     iosDlPushLayer(0x1D);
     sprite[14] = drawW;
@@ -148,21 +149,21 @@ void feedbackBlur2(int alpha)
     spriteSetTextureCoordinateST(sprite, 0.0f, 0.0f, 1.0f, dispH * 0.001953125f);
     gsRegBegin();
     gsReg(0x49, 0);
-    gsReg(0x3B, (0x80L << 0x20) | 0x80);
+    gsReg(0x3B, (0x80LL << 0x20) | 0x80);
     gsReg(0x14, 0x60);
     gsReg(6, SCE_GS_SET_TEX0(getDispBufferAddressTBP(), dispW / 64, 0, getTWH(dispW), getTWH(dispH),
                              0, 0, 0, 0, 0, 0, 0));
     gsRegEnd();
     gsRegBegin();
     gsReg(0, 0x156);
-    gsReg(1, ((long)alpha << 24) | (((0x3F800000L << 0x10) | 0x80) << 0x10) | 0x8080);
+    gsReg(1, ((EE_LONG)alpha << 24) | (((0x3F800000LL << 0x10) | 0x80) << 0x10) | 0x8080);
     gsReg(3, 0);
-    gsReg(4, (((0x800 - hw) * 0x10 - 8) | (((long)((0x800 - hh) * 0x10 - 0x18)) << 0x10)) | m);
-    gsReg(3, (dispW * 0x10) | (((long)(dispH * 0x10)) << 0x10));
-    gsReg(4, ((hw + 0x800) * 0x10 - 8) | (((long)((hh + 0x800) * 0x10 - 0x18)) << 0x10) | m);
+    gsReg(4, (((0x800 - hw) * 0x10 - 8) | (((EE_LONG)((0x800 - hh) * 0x10 - 0x18)) << 0x10)) | m);
+    gsReg(3, (dispW * 0x10) | (((EE_LONG)(dispH * 0x10)) << 0x10));
+    gsReg(4, ((hw + 0x800) * 0x10 - 8) | (((EE_LONG)((hh + 0x800) * 0x10 - 0x18)) << 0x10) | m);
     gsRegEnd();
     gsRegBegin();
-    gsReg(0x42, (0x80L << 0x20) | 0x44);
+    gsReg(0x42, (0x80LL << 0x20) | 0x44);
     gsReg(0x47, 0x5178D);
     gsReg(0x49, 1);
     gsRegEnd();
@@ -183,19 +184,19 @@ void screenBrightness(int level)
         iosDlPushLayer(0x1E);
         gsRegBegin();
         gsReg(0x47, 0x31001);
-        gsReg(0x3B, ((unsigned long)0x80 << 32) | 0x80);
-        gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
+        gsReg(0x3B, ((unsigned EE_LONG)0x80 << 32) | 0x80);
+        gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x44);
         gsReg(0x49, 0);
         if (level < 0) {
-            gsReg(1, ((unsigned long)(-level * 4) << 24) | ((unsigned long)0x3F800000 << 32));
+            gsReg(1, ((unsigned EE_LONG)(-level * 4) << 24) | ((unsigned EE_LONG)0x3F800000 << 32));
         } else {
-            gsReg(1, ((unsigned long)level << 24) | ((unsigned long)0x3F800000 << 32) | 0xFFFFFF);
+            gsReg(1, ((unsigned EE_LONG)level << 24) | ((unsigned EE_LONG)0x3F800000 << 32) | 0xFFFFFF);
         }
         gsReg(0, 0x146);
-        gsReg(4, (unsigned long)((0x800 - hw) << 4) | ((unsigned long)((0x800 - hh) << 4) << 16) |
-                     ((unsigned long)0xFFFFFFFF << 32));
-        gsReg(4, (unsigned long)((hw + 0x800) << 4) | ((unsigned long)((hh + 0x800) << 4) << 16) |
-                     ((unsigned long)0xFFFFFFFF << 32));
+        gsReg(4, (unsigned EE_LONG)((0x800 - hw) << 4) | ((unsigned EE_LONG)((0x800 - hh) << 4) << 16) |
+                     ((unsigned EE_LONG)0xFFFFFFFF << 32));
+        gsReg(4, (unsigned EE_LONG)((hw + 0x800) << 4) | ((unsigned EE_LONG)((hh + 0x800) << 4) << 16) |
+                     ((unsigned EE_LONG)0xFFFFFFFF << 32));
         gsReg(0x47, 0x5178D);
         gsReg(0x49, 1);
         gsRegEnd();
@@ -211,17 +212,17 @@ void drawFrontFog(void)
     if (genv.a != 0) {
         iosDlPushLayer(0x14);
         gsRegBegin();
-        gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
+        gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x44);
         gsReg(0x47, 0x31001);
         gsReg(0x49, 0);
         gsReg(0, 0x4E);
-        gsReg(1, (unsigned long)genv.r | ((unsigned long)genv.g << 8) |
-                     ((unsigned long)genv.b << 16) | ((unsigned long)genv.a << 24) |
-                     ((unsigned long)0x3F800000 << 32));
-        gsReg(4, (unsigned long)((0x800 - hw) << 4) | ((unsigned long)((0x800 - hh) << 4) << 16) |
-                     ((unsigned long)0xFFFFFFFF << 32));
-        gsReg(4, (unsigned long)((hw + 0x800) << 4) | ((unsigned long)((hh + 0x800) << 4) << 16) |
-                     ((unsigned long)0xFFFFFFFF << 32));
+        gsReg(1, (unsigned EE_LONG)genv.r | ((unsigned EE_LONG)genv.g << 8) |
+                     ((unsigned EE_LONG)genv.b << 16) | ((unsigned EE_LONG)genv.a << 24) |
+                     ((unsigned EE_LONG)0x3F800000 << 32));
+        gsReg(4, (unsigned EE_LONG)((0x800 - hw) << 4) | ((unsigned EE_LONG)((0x800 - hh) << 4) << 16) |
+                     ((unsigned EE_LONG)0xFFFFFFFF << 32));
+        gsReg(4, (unsigned EE_LONG)((hw + 0x800) << 4) | ((unsigned EE_LONG)((hh + 0x800) << 4) << 16) |
+                     ((unsigned EE_LONG)0xFFFFFFFF << 32));
         gsReg(0x47, 0x5178D);
         gsReg(0x49, 1);
         gsRegEnd();
@@ -231,7 +232,7 @@ void drawFrontFog(void)
 
 void fadeScreen(float alpha)
 {
-    unsigned long a = (unsigned long)(int)(alpha * 128.0f) << 32;
+    unsigned EE_LONG a = (unsigned EE_LONG)(int)(alpha * 128.0f) << 32;
     int w = getDrawScreenWidth();
     int h = getDrawScreenHeight() >> 1;
 
@@ -241,14 +242,14 @@ void fadeScreen(float alpha)
     gsReg(0x47, 0x31001);
     gsReg(0x49, 0);
     gsReg(0, 0x146);
-    gsReg(1, (unsigned long)D_00130430[0] | ((unsigned long)D_00130430[1] << 8) |
-                 ((unsigned long)D_00130430[2] << 16) | ((unsigned long)0x80 << 24) |
-                 ((unsigned long)0x3F800000 << 32));
-    gsReg(4, (unsigned long)((0x800 - (w >> 1)) << 4) | ((unsigned long)((0x800 - h) << 4) << 16) |
-                 ((unsigned long)0xFFFFFFFF << 32));
-    gsReg(4, (unsigned long)((0x800 + (w >> 1)) << 4) | ((unsigned long)((0x800 + h) << 4) << 16) |
-                 ((unsigned long)0xFFFFFFFF << 32));
-    gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
+    gsReg(1, (unsigned EE_LONG)D_00130430[0] | ((unsigned EE_LONG)D_00130430[1] << 8) |
+                 ((unsigned EE_LONG)D_00130430[2] << 16) | ((unsigned EE_LONG)0x80 << 24) |
+                 ((unsigned EE_LONG)0x3F800000 << 32));
+    gsReg(4, (unsigned EE_LONG)((0x800 - (w >> 1)) << 4) | ((unsigned EE_LONG)((0x800 - h) << 4) << 16) |
+                 ((unsigned EE_LONG)0xFFFFFFFF << 32));
+    gsReg(4, (unsigned EE_LONG)((0x800 + (w >> 1)) << 4) | ((unsigned EE_LONG)((0x800 + h) << 4) << 16) |
+                 ((unsigned EE_LONG)0xFFFFFFFF << 32));
+    gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x44);
     gsReg(0x47, 0x5178D);
     gsReg(0x49, 1);
     gsRegEnd();
@@ -262,28 +263,28 @@ void drawDemoBar(int arg0, int arg1, float alpha)
     int a = (int)(alpha * 128.0f);
     int hw = w >> 1;
     if (a != 0) {
-        long m;
+        EE_LONG m;
         int x0;
         int x1;
         iosDlPushLayer(arg0);
         gsRegBegin();
-        gsReg(0x42, (((long)a) << 0x20) | 0x64);
+        gsReg(0x42, (((EE_LONG)a) << 0x20) | 0x64);
         gsReg(0x47, 0x31001);
-        m = -1L;
+        m = -1LL;
         m = m << 0x20;
         gsReg(0x49, 0);
         gsReg(0, 0x146);
-        gsReg(1, ((0x3F800000L << 0x10) | 0x8000) << 0x10);
+        gsReg(1, ((0x3F800000LL << 0x10) | 0x8000) << 0x10);
         x0 = (0x800 - hw) * 0x10;
-        gsReg(4, (x0 | (((long)((0x800 - h) * 0x10)) << 0x10)) | m);
+        gsReg(4, (x0 | (((EE_LONG)((0x800 - h) * 0x10)) << 0x10)) | m);
         x1 = add(hw, 0x800) * 0x10;
-        gsReg(4, (x1 | (((long)(add(arg1 - h, 0x800) * 0x10)) << 0x10)) | m);
-        gsReg(4, (x0 | (((long)(add(h - arg1, 0x800) * 0x10)) << 0x10)) | m);
-        gsReg(4, (x1 | (((long)(add(h, 0x800) * 0x10)) << 0x10)) | m);
-        gsReg(0x42, (0x80L << 0x20) | 0x44);
+        gsReg(4, (x1 | (((EE_LONG)(add(arg1 - h, 0x800) * 0x10)) << 0x10)) | m);
+        gsReg(4, (x0 | (((EE_LONG)(add(h - arg1, 0x800) * 0x10)) << 0x10)) | m);
+        gsReg(4, (x1 | (((EE_LONG)(add(h, 0x800) * 0x10)) << 0x10)) | m);
+        gsReg(0x42, (0x80LL << 0x20) | 0x44);
         gsReg(0x47, 0x5100D);
         gsReg(0x49, 1);
-        gsReg(1, (((0x3F800000L << 0x10) | 0x80FF) << 0x10) | 0xFFFF);
+        gsReg(1, (((0x3F800000LL << 0x10) | 0x80FF) << 0x10) | 0xFFFF);
         gsRegEnd();
         iosDlPopLayer();
     }
@@ -342,7 +343,7 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     int xy[4];
     int i;
     float scale;
-    long tex0;
+    EE_LONG tex0;
     int sw;
     int sh;
     int div;
@@ -350,14 +351,14 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
 
     sw = getDrawScreenWidth();
     sh = getDrawScreenHeight();
-    tex0 = 0xCC82L << 19;
+    tex0 = 0xCC82LL << 19;
     iosDlPushLayer(layer);
     gsRegBegin();
-    gsReg(0x4C, getFrameBufferSizeFBP() | ((unsigned long)((w >> 6) & 0x3F) << 16) | 0x1000000);
-    gsReg(0x18, ((0x800 - w / 2) << 4) | ((unsigned long)((0x800 - h / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(w - 1) << 16) | ((unsigned long)(h - 1) << 48));
+    gsReg(0x4C, getFrameBufferSizeFBP() | ((unsigned EE_LONG)((w >> 6) & 0x3F) << 16) | 0x1000000);
+    gsReg(0x18, ((0x800 - w / 2) << 4) | ((unsigned EE_LONG)((0x800 - h / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(w - 1) << 16) | ((unsigned EE_LONG)(h - 1) << 48));
     gsReg(0x4A, 0);
-    gsReg(0x3B, (0x80L << 32) | 0x80);
+    gsReg(0x3B, (0x80LL << 32) | 0x80);
     gsReg(0x47, 0x31001);
     gsReg(0x42, 0x44);
     gsReg(0x3F, 0);
@@ -366,18 +367,18 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
     col = (BlurRect){(-w / 2) << 4, (-h / 2) << 4, w << 4, h << 4};
     rgba = (BlurRect){0x80, 0x80, 0x80, 0x80};
     uv = (BlurRect){4, 4, sw << 4, sh << 4};
-    gsReg(6, getDrawBufferAddressTBP() | ((unsigned long)(sw / 64) << 14) | tex0);
+    gsReg(6, getDrawBufferAddressTBP() | ((unsigned EE_LONG)(sw / 64) << 14) | tex0);
     spriteTexFast(col.x, col.y, col.w, col.h, 0xFFFFFF, &uv.x, &rgba.x, 0);
     gsReg(0x47, 0x31001);
     gsReg(0x3F, 0);
     if (w == 0x100)
-        gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | (0xC402L << 19));
+        gsReg(6, getFrameBufferSizeTBP() | ((unsigned EE_LONG)(w / 64) << 14) | (0xC402LL << 19));
     else
-        gsReg(6, getFrameBufferSizeTBP() | ((unsigned long)(w / 64) << 14) | tex0);
-    gsReg(0x4C, getDrawBufferAddressFBP() | ((unsigned long)((sw >> 6) & 0x3F) << 16));
+        gsReg(6, getFrameBufferSizeTBP() | ((unsigned EE_LONG)(w / 64) << 14) | tex0);
+    gsReg(0x4C, getDrawBufferAddressFBP() | ((unsigned EE_LONG)((sw >> 6) & 0x3F) << 16));
     div = 1;
-    gsReg(0x18, ((0x800 - sw / 2) << 4) | ((unsigned long)((0x800 - sh / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(sw - 1) << 16) | ((unsigned long)(sh - 1) << 48));
+    gsReg(0x18, ((0x800 - sw / 2) << 4) | ((unsigned EE_LONG)((0x800 - sh / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(sw - 1) << 16) | ((unsigned EE_LONG)(sh - 1) << 48));
     gsReg(0x42, 0x44);
     col.x = 0x80;
     col.y = 0x80;
@@ -395,8 +396,8 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
         col.h = 0x80 / div;
         if (col.h <= 0)
             continue;
-        gsReg(1, col.x | ((unsigned long)col.y << 8) | ((unsigned long)col.w << 16) |
-                     ((unsigned long)col.h << 24) | (0x3F800000L << 32));
+        gsReg(1, col.x | ((unsigned EE_LONG)col.y << 8) | ((unsigned EE_LONG)col.w << 16) |
+                     ((unsigned EE_LONG)col.h << 24) | (0x3F800000LL << 32));
         if (ABS(angle) < 0.015707961f) {
             float fw = (float)sw * scale;
             float fh = (float)sh * scale;
@@ -408,10 +409,10 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             xy[1] = TOFIX(r[1]);
             xy[2] = TOFIX(r[2]);
             xy[3] = TOFIX(r[3]);
-            gsReg(3, ((uvs[0][0] << 4) + 8) | ((unsigned long)((uvs[0][1] << 4) + 8) << 16));
-            gsReg(4, xy[0] | ((unsigned long)xy[1] << 16) | (-1L << 32));
-            gsReg(3, ((uvs[1][0] << 4) + 8) | ((unsigned long)((uvs[1][1] << 4) + 8) << 16));
-            gsReg(4, xy[2] | ((unsigned long)xy[3] << 16) | (-1L << 32));
+            gsReg(3, ((uvs[0][0] << 4) + 8) | ((unsigned EE_LONG)((uvs[0][1] << 4) + 8) << 16));
+            gsReg(4, xy[0] | ((unsigned EE_LONG)xy[1] << 16) | (-1LL << 32));
+            gsReg(3, ((uvs[1][0] << 4) + 8) | ((unsigned EE_LONG)((uvs[1][1] << 4) + 8) << 16));
+            gsReg(4, xy[2] | ((unsigned EE_LONG)xy[3] << 16) | (-1LL << 32));
         } else {
             float ang = -angle * (float)(count - i) / (float)count;
             float mat[16] __attribute__((aligned(16)));
@@ -432,10 +433,10 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
                 v[k][0] += ox;
                 v[k][1] += oy;
                 gsReg(3, ((uvs[k % 2][0] << 4) + 8) |
-                             ((unsigned long)((uvs[k / 2][1] << 4) + 8) << 16));
+                             ((unsigned EE_LONG)((uvs[k / 2][1] << 4) + 8) << 16));
                 xy[0] = TOFIX(v[k][0]);
                 xy[1] = TOFIX(v[k][1]);
-                gsReg(4, xy[0] | ((unsigned long)xy[1] << 16) | (-1L << 32));
+                gsReg(4, xy[0] | ((unsigned EE_LONG)xy[1] << 16) | (-1LL << 32));
             }
         }
     }

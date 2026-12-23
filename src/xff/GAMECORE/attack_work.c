@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "gamecore/attack_work.h"
@@ -55,7 +56,7 @@ static inline void setCtrl(void *obj, char *e2)
     e2 += 0x38;
     /* Keep the first result live and leave v1 and a0 free for the
        second handle lookup. The entry cursor then stays in a1. */
-    __asm__("" : "+r"(a) : : "$3", "$4");
+    ASM_BARRIER("" : "+r"(a) : : "$3", "$4");
     b = (int *)dldResolve((unsigned int *)e2);
     if (a != 0)
         CharaCtrlSetScriptCtrlStatus(obj, a[1]);
@@ -191,7 +192,7 @@ void updateAttackWork(void *obj, void *arg)
         }
         ExchangeLWQuaternion(buf + 0x30, buf + 0x30);
         {
-            register s128 *m __asm__("$3") = mtx;
+            register s128 *m REGPIN("$3") = mtx;
             __asm__ __volatile__(".set noreorder\n"
                 "vaddw.xyz vf12, vf0, vf0w\n"
                 "lqc2 vf11, 0x0(%0)\n"
@@ -386,7 +387,7 @@ void resetAttackWork(void *obj)
 
     /* Load the callback count before clearing the mixed pointer and
        timer fields, as in the original word-wise reset. */
-    __asm__("" : "+r"(w) : "r"(n));
+    ASM_BARRIER("" : "+r"(w) : "r"(n));
     w->active = 0;
     w->shifts = 0;
     w->motionTime = 0.0f;

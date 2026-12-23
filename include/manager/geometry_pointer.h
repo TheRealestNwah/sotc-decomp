@@ -1,6 +1,8 @@
 #ifndef MANAGER_GEOMETRY_POINTER_H
 #define MANAGER_GEOMETRY_POINTER_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -22,10 +24,10 @@ typedef struct {
     Vec4 pos;
 } QuatPos;
 typedef struct {
-    long pad0[6];
+    EE_LONG pad0[6];
     int type;
     int pad34;
-    long pad38;
+    EE_LONG pad38;
 } GeometryPointerWords;
 
 void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g);

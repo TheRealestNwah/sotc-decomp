@@ -1,6 +1,7 @@
 #ifndef GAMECORE_INITGCCHARTEST_H
 #define GAMECORE_INITGCCHARTEST_H
 
+#include "port.h"
 #include "common.h"
 
 /* GAMECORE game task setup (src/xff/GAMECORE/initgcchartest.c): initgcchartest
@@ -12,18 +13,18 @@
  * times (iosGetTCountExtension) in the t* fields. */
 typedef struct {
     char pad0[0x30];
-    long t30;
-    long t38;
+    EE_LONG t30;
+    EE_LONG t38;
     char pad40[0x10];
-    long t50;
-    long t58;
-    long t60;
-    long t68;
-    long t70;
-    long t78;
+    EE_LONG t50;
+    EE_LONG t58;
+    EE_LONG t60;
+    EE_LONG t68;
+    EE_LONG t70;
+    EE_LONG t78;
     char pad80[0x20];
-    long tA0;
-    long tA8;
+    EE_LONG tA0;
+    EE_LONG tA8;
     char padB0[0x170 - 0xB0];
     float f170;
     char pad174[4];

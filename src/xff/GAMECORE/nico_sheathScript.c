@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -269,7 +270,7 @@ void nico_sheathScript(void)
 
             held = nico_GetPlayerCharacterRidingHorseObject(parent);
             quatToMatrix(mtx, POS, QUAT);
-            __asm__("" : : "r"(held), "r"(held)); /* ranks held first for a saved register */
+            ASM_BARRIER("" : : "r"(held), "r"(held)); /* ranks held first for a saved register */
             matInverse(inv[0], mtx[0]);
             vu0_apply(loc, inv, prev);
             dir = RO_0017F900;
@@ -330,7 +331,7 @@ void nico_sheathScript(void)
                 normalize3(rope);
                 vu0_scale3(rope, rope, 0.4f);
                 vu0_add3(tgt, rope, POS);
-                __asm__("" : : "r"(tgt)); /* keeps one saved copy of the address */
+                ASM_BARRIER("" : : "r"(tgt)); /* keeps one saved copy of the address */
                 tgt[3] = 1.0f;
                 pl = GetLayoutClass(parent);
                 GetMotionNodeQuaternionPos(legQuat, legPos, parent, SkelFocusDef_PLAYER_SUNE_L->x8, 1);

@@ -1,6 +1,8 @@
 #ifndef GAMECORE_MEMORY_CARD_SCRIPT_H
 #define GAMECORE_MEMORY_CARD_SCRIPT_H
 
+#include "port.h"
+
 /* One save slot of the card's main data. The long members keep it 8-byte aligned. */
 typedef struct {
     char pad00[0xC];
@@ -13,7 +15,7 @@ typedef struct {
     int loop;
     int pad38;
     int rate;
-    long time[11];
+    EE_LONG time[11];
 } Slot;
 
 /* The work area of the save and load menus, shared with the card access thread. */

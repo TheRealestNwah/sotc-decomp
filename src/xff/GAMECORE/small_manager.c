@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "gamecore/small_manager.h"
 
@@ -23,8 +24,8 @@ static Node *findFreeNodeById(Mgr *o, int a, int b);
 void updateSmallManager(void *obj)
 {
     void *layout;
-    long now;
-    long t;
+    EE_LONG now;
+    EE_LONG t;
     int hi, lo;
     char clk[16];
 
@@ -47,7 +48,7 @@ void updateSmallManager(void *obj)
     lo = _gameWorkChk(10);
     iosGetClock(clk);
     now = iosGetClockSecond(clk);
-    t = ((unsigned long)hi << 32) | (unsigned int)lo;
+    t = ((unsigned EE_LONG)hi << 32) | (unsigned int)lo;
     if (now != 0 && t != 0 && difftime(t, now) > 86400.0) {
         tailsFlagsAllClr();
         _gameWorkSet(9, 0);
@@ -127,7 +128,7 @@ static void initAnimalPool(char *c, int a1, int a2)
     *(int *)(c + 0x9D4) = a2;
     *(int *)(c + 0x9D0) = a1;
     if (a1 > 0) {
-        {register int m1 __asm__("$4") = -1;
+        {register int m1 REGPIN("$4") = -1;
         s = (Slot *)(c + 0x250);
         k = a1;
         do {
@@ -301,7 +302,7 @@ static void updateAnimalPool(Mgr *m, char *layout)
     obj = 0;
     for (it = isysGroupForFirst((char *)&gcGlobalVar + 0x2F4, 0); it != 0; it = isysGroupForNext(it, 0)) {
         unsigned int idx;
-        register unsigned int *pd asm("$3");
+        register unsigned int *pd REGPIN("$3");
 
         obj = *it;
         pd = *(unsigned int **)(obj + 0x58);
@@ -357,12 +358,12 @@ static void updateAnimalPool(Mgr *m, char *layout)
     }
 
     /* Keeps gcse from reusing t: the Original computes m + 0x11C a second time. */
-    __asm__("" : "+r"(m));
+    ASM_BARRIER("" : "+r"(m));
     {
         int count = m->old.count;
 
         cur = &m->cur;
-        __asm__("");
+        ASM_BARRIER("");
         k = 0;
         if (count > 0) {
             do {
@@ -614,7 +615,7 @@ static void updateAnimalPool(Mgr *m, char *layout)
 
                                     sc[0] = v;
                                     {
-                                        register float y asm("$f1") = e->scale[1];
+                                        register float y REGPIN("$f1") = e->scale[1];
 
                                         sc[1] = y;
                                     }
@@ -832,7 +833,7 @@ int deleteRequestSObjNode(int id)
 void setTailCutTime(void)
 {
     char clk[16] __attribute__((aligned(16)));
-    long t;
+    EE_LONG t;
     int hi, lo;
     iosGetClock(clk);
     t = iosGetClockSecond(clk);

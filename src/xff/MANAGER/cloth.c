@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/cloth.h"
@@ -446,7 +447,7 @@ static void func_000BC5C8(Cloth *cloth, void *work, int unused)
         float len = h->param[1];
         ClothStrand *s = cloth->strands;
         float lim = h->param[2];
-        register int m asm("$4") = h->n - 1;
+        register int m REGPIN("$4") = h->n - 1;
         int n = h->count;
 
         while (n--) {
@@ -880,12 +881,12 @@ int CheckClothChainDetect(void *point, void *obj, float *pos, float r)
     for (i = 0; i < n; i++, c++) {
         ClothDef *s = c->def;
         float *p;
-        register float len __asm__("$f26");
-        register float bestT __asm__("$f21");
-        register float bestD __asm__("$f20");
+        register float len REGPIN("$f26");
+        register float bestT REGPIN("$f21");
+        register float bestD REGPIN("$f20");
         int best;
         int j;
-        register float half __asm__("$f23");
+        register float half REGPIN("$f23");
         float lim;
 
         if (s->type != 1)

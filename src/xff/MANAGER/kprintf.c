@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/kprintf.h"
 
 typedef struct {
@@ -112,11 +113,11 @@ static void func_00014CD0(float *pos, unsigned char *str, FontInfo *font)
     v[2] = maxx + 1.5f;
     v[3] = maxy + 1.5f;
     iosFTOI4Vector(i4, v);
-    gsReg(0x42, 0x8000000044UL);
+    gsReg(0x42, 0x8000000044ULL);
     gsReg(0, 0x4E);
-    gsReg(1, 0x3F80000060000000UL);
-    gsReg(4, (i4[0] + 0x8000) | ((u64)(i4[1] + 0x8000) << 16) | 0xFFFFFFFF00000000UL);
-    gsReg(4, (i4[2] + 0x8000) | ((u64)(i4[3] + 0x8000) << 16) | 0xFFFFFFFF00000000UL);
+    gsReg(1, 0x3F80000060000000ULL);
+    gsReg(4, (i4[0] + 0x8000) | ((u64)(i4[1] + 0x8000) << 16) | 0xFFFFFFFF00000000ULL);
+    gsReg(4, (i4[2] + 0x8000) | ((u64)(i4[3] + 0x8000) << 16) | 0xFFFFFFFF00000000ULL);
     gsRegEnd();
 }
 
@@ -139,7 +140,7 @@ static int func_00014F18(PKT **pkt, float *r, unsigned int (*fn)(int), int arg, 
     unsigned int t;
     unsigned int hi8;
     int tbp;
-    register int c asm("$4");
+    register int c REGPIN("$4");
     int hi;
     float u0, v0, u1, v1;
     FontInfoIF *fi = &info;
@@ -226,9 +227,9 @@ static void func_00015310(float *r, unsigned char *s, unsigned int (*fn)(int))
     gsRegEnd();
     top = iosGetPacketPtrPath1();
     {
-        register PKT *t __asm__("$7") = top + 4;
+        register PKT *t REGPIN("$7") = top + 4;
 
-        __asm__("" : "+r"(t));
+        ASM_BARRIER("" : "+r"(t));
         pkt = t;
     }
     while (*s) {

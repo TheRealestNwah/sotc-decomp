@@ -1,9 +1,10 @@
 /* KERNEL sequences: requests, volume, pan, pause and stop. */
+#include "port.h"
 #include "kernel/snd_sep.h"
 
 #define NB_SEP 32
-#define FLAG_STOP 0x100000000L
-#define FLAG_PAUSE 0x200000000L
+#define FLAG_STOP 0x100000000LL
+#define FLAG_PAUSE 0x200000000LL
 
 extern int D_00040FAC; /* all sequences are paused */
 extern const char RO_00044900[];
@@ -147,13 +148,13 @@ void sndSepCont(SepEntry *e)
 /* Sets the stop bit on every active sequence of the given type. */
 void sndSepStopTypeAll(int type)
 {
-    unsigned long stop;
+    unsigned EE_LONG stop;
     SepEntry *e = B_000C2910;
     int i;
 
     stop = FLAG_STOP;
     for (i = NB_SEP - 1; i >= 0; i--, e++) {
-        if (e->active != 0 && ((int)((unsigned long)e->flags.d >> 34) & 7) == type)
+        if (e->active != 0 && ((int)((unsigned EE_LONG)e->flags.d >> 34) & 7) == type)
             e->flags.d |= stop;
     }
 }

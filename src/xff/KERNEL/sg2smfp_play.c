@@ -2,12 +2,13 @@
  * and continuing playback, its status, and setting its parameters (volume, pan,
  * tempo and the other module controls). */
 
+#include "port.h"
 #include "kernel/sg2smfp.h"
 
 extern void (*B_000E11C8)(int, int, int);
 extern unsigned char B_000E19E0[];
 extern int B_000E21E0;
-extern int dptoli(long);
+extern int dptoli(EE_LONG);
 extern int vab_check_alive(int);
 extern void Sg2ModClose(int);
 extern int Sg2ModSetParam(int, int, int, int);
@@ -15,8 +16,8 @@ extern int Sg2ModCheckSndOn(int);
 extern unsigned int Sg2CtrlGetTickMode(void);
 extern double dpmul(double, double);
 extern double dpdiv(double, double);
-extern long litodp(long);
-extern long dpadd(long, long);
+extern EE_LONG litodp(EE_LONG);
+extern EE_LONG dpadd(EE_LONG, EE_LONG);
 
 int Sg2SmfpStopSndOff(int i);
 int Sg2SmfpPause(int handle, int pause);
@@ -54,7 +55,7 @@ int Sg2SmfpPlay(int i)
 {
     Smfp *s;
     double t;
-    unsigned long v;
+    unsigned EE_LONG v;
 
     if (i >= 0) {
         if (i & 0x10000) {
@@ -166,7 +167,7 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
     Smfp *s;
     int a, b;
     int x;
-    register int y asm("$16");
+    register int y REGPIN("$16");
     SmfpTime t, d, r, m;
     int tick;
 
@@ -200,7 +201,7 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
         y = value;
         if (a < b) {
             y = value * a;
-            { register int t asm("$2") = y / b; __asm__("" : "+r"(t)); y = t; }
+            { register int t REGPIN("$2") = y / b; ASM_BARRIER("" : "+r"(t)); y = t; }
         } else if (b < a) {
             x = value * b;
             x = x / a;
@@ -228,10 +229,10 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
         d.l = litodp(tick);
         if (tick < 0)
             d.l = dpadd(d.l, 0x41F0000000000000);
-        __asm__ __volatile__("");
-        r.l = ((long (*)(long, long))dpdiv)(t.l, d.l);
+        ASM_BARRIER_VOLATILE("");
+        r.l = ((EE_LONG (*)(EE_LONG, EE_LONG))dpdiv)(t.l, d.l);
         s->d40 = r.d;
-        m.l = ((long (*)(long, long))dpmul)(r.l, s->d78.l);
+        m.l = ((EE_LONG (*)(EE_LONG, EE_LONG))dpmul)(r.l, s->d78.l);
         s->d40 = m.d / 100.0;
         break;
     case 0x400:
@@ -271,7 +272,7 @@ int Sg2SmfpGetParam(int id, int param)
             result = B_000E0DC0[id].x1C;
             break;
         case 0x200:
-            result = dptoli(*(long *)&B_000E0DC0[id].tempo);
+            result = dptoli(*(EE_LONG *)&B_000E0DC0[id].tempo);
             break;
         }
     } else {

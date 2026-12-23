@@ -2,6 +2,7 @@
  * fixed position, a motion node, a collision surface or edge, cloth), and
  * the queries that resolve it to a position, quaternion or plane. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/geometry_pointer.h"
 
@@ -41,7 +42,7 @@ extern void iosJumpRecoverPoint(const char *, ...);
 static inline void setTransA1(Vec4 *m, Vec4 *t)
 {
     /* Pinning t to $a1 for case 7 only gives the Original's registers there. */
-    register Vec4 *tt __asm__("$5") = t;
+    register Vec4 *tt REGPIN("$5") = t;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
@@ -88,7 +89,7 @@ void GetGeometryPointerPosition(Vec4 *out, GeometryPointer *g)
         Vec4 *t = g->p4;
         vu0_quatToRotation(mm, q);
         vu0_setTrans(m, t);
-        __asm__ __volatile__("" : : );
+        ASM_BARRIER_VOLATILE("" : : );
         vu0_apply(out, m, &g->v10);
         break;
     }
@@ -210,7 +211,7 @@ void GetGeometryPointerQuatPos(QuatPos *out, GeometryPointer *g)
         t = g->p4;
         vu0_quatToRotation(mm, q);
         setTransA1(m, t);
-        __asm__ __volatile__("" : : );
+        ASM_BARRIER_VOLATILE("" : : );
         vu0_apply(p, m, &g->v10);
         out->quat.q = g->v20.q;
         break;
@@ -279,7 +280,7 @@ int GetGeometryPointerVirtualSurfacePlane(Vec4 *plane, GeometryPointer *g)
     case 9: {
         GetGeometryPointerPosition(&pos, g);
         GetClothQuaternion(&q, g->p0, g->p4, g->f8, 0);
-        __asm__ __volatile__("" : : );
+        ASM_BARRIER_VOLATILE("" : : );
         vu0_axisY(plane, &q);
         CompletePlaneD(plane, &pos);
         break;
@@ -296,14 +297,14 @@ int GetGeometryPointerVirtualSurfacePlane(Vec4 *plane, GeometryPointer *g)
 
 void CopyGeometryPointer(void *arg0, void *arg1)
 {
-    (*(long *)((char *)(arg0) + 0)) = (long) (*(long *)((char *)(arg1) + 0));
-    (*(long *)((char *)(arg0) + 8)) = (long) (*(long *)((char *)(arg1) + 8));
-    (*(long *)((char *)(arg0) + 0x10)) = (long) (*(long *)((char *)(arg1) + 0x10));
-    (*(long *)((char *)(arg0) + 0x18)) = (long) (*(long *)((char *)(arg1) + 0x18));
-    (*(long *)((char *)(arg0) + 0x20)) = (long) (*(long *)((char *)(arg1) + 0x20));
-    (*(long *)((char *)(arg0) + 0x28)) = (long) (*(long *)((char *)(arg1) + 0x28));
-    (*(long *)((char *)(arg0) + 0x30)) = (long) (*(long *)((char *)(arg1) + 0x30));
-    (*(long *)((char *)(arg0) + 0x38)) = (long) (*(long *)((char *)(arg1) + 0x38));
+    (*(EE_LONG *)((char *)(arg0) + 0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0));
+    (*(EE_LONG *)((char *)(arg0) + 8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 8));
+    (*(EE_LONG *)((char *)(arg0) + 0x10)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x10));
+    (*(EE_LONG *)((char *)(arg0) + 0x18)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x18));
+    (*(EE_LONG *)((char *)(arg0) + 0x20)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x20));
+    (*(EE_LONG *)((char *)(arg0) + 0x28)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x28));
+    (*(EE_LONG *)((char *)(arg0) + 0x30)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x30));
+    (*(EE_LONG *)((char *)(arg0) + 0x38)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x38));
 }
 
 float GetGeometryPointerSurfaceSlopeDegree(GeometryPointer *g)
@@ -364,14 +365,14 @@ float *GetGeometryPointerSurfacePlane(GeometryPointer *g)
 
 void InitGeometryPointer(void *arg0)
 {
-    (*(long *)((char *)(arg0) + 0)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0));
-    (*(long *)((char *)(arg0) + 8)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 8));
-    (*(long *)((char *)(arg0) + 0x10)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x10));
-    (*(long *)((char *)(arg0) + 0x18)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x18));
-    (*(long *)((char *)(arg0) + 0x20)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x20));
-    (*(long *)((char *)(arg0) + 0x28)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x28));
-    (*(long *)((char *)(arg0) + 0x30)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x30));
-    (*(long *)((char *)(arg0) + 0x38)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x38));
+    (*(EE_LONG *)((char *)(arg0) + 0)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0));
+    (*(EE_LONG *)((char *)(arg0) + 8)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 8));
+    (*(EE_LONG *)((char *)(arg0) + 0x10)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x10));
+    (*(EE_LONG *)((char *)(arg0) + 0x18)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x18));
+    (*(EE_LONG *)((char *)(arg0) + 0x20)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x20));
+    (*(EE_LONG *)((char *)(arg0) + 0x28)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x28));
+    (*(EE_LONG *)((char *)(arg0) + 0x30)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x30));
+    (*(EE_LONG *)((char *)(arg0) + 0x38)) = (EE_LONG) (*(EE_LONG *)((char *)(InitialGeometryPointer) + 0x38));
 }
 
 void SetGeometryPointerGlobalState(GeometryPointer *pa0, char *pa1, char *pa2)

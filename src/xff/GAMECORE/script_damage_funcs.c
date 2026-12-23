@@ -1,4 +1,5 @@
 /* Script functions for programmed rotation input and sending damage. */
+#include "port.h"
 #include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
@@ -35,9 +36,9 @@ extern void glColor4f(float, float, float, float);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, int, int);
 extern void SendDamageLetter(int, int, char *, void *);
 extern int nico_GetPlayerCharacterRidingHorseObject(int);
-extern long GetGeometryPointerCharColAttr(void *);
+extern EE_LONG GetGeometryPointerCharColAttr(void *);
 extern void GetGeometryPointerPosition(VecD *, void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int DldSysUndefSymbol;
 extern int *ScriptCtrlDef_SCRGoR;
 extern int *ScriptCtrlDef_SCRGoL;
@@ -272,22 +273,22 @@ void SCRFuncCheckBoneColAndSendDamage(void *actor, int b, int c, int d, int e, u
     }
 }
 
-static inline int getTargetPos(int obj, VecD *pos, long mask, long val)
+static inline int getTargetPos(int obj, VecD *pos, EE_LONG mask, EE_LONG val)
 {
     char *l = GetLayoutClass((void *)obj);
     char *c = GetCharacterClass((void *)obj);
 
     if (*(int *)(l + 0x124) != 0) {
-        long attr = GetGeometryPointerCharColAttr(l + 0xC0);
-        long m;
+        EE_LONG attr = GetGeometryPointerCharColAttr(l + 0xC0);
+        EE_LONG m;
         if ((int)(attr & 1) != 0 && CHECK_ATTR(attr, mask, val, m)) {
             GetGeometryPointerPosition(pos, l + 0xC0);
             return 1;
         }
     }
     if (*(int *)(c + 0xFF0) != 0 && *(int *)(c + 0xFF4) != 0) {
-        long attr = *GetCollisionDBAttributeAdr(c + 0xFF8);
-        long m;
+        EE_LONG attr = *GetCollisionDBAttributeAdr(c + 0xFF8);
+        EE_LONG m;
         if (CHECK_ATTR(attr, mask, val, m)) {
             *(s128 *)pos = *(s128 *)(c + 0x1000);
             return 1;
@@ -296,7 +297,7 @@ static inline int getTargetPos(int obj, VecD *pos, long mask, long val)
     return 0;
 }
 
-void SCRFuncDamageSendFunc(void *obj, int u1, int u2, long mask, long val, int u5, unsigned int *tbl)
+void SCRFuncDamageSendFunc(void *obj, int u1, int u2, EE_LONG mask, EE_LONG val, int u5, unsigned int *tbl)
 {
     VecD pos;
     char *info;

@@ -1,5 +1,6 @@
 /* The KERNEL Sg2 module player and Ex ADPCM streams. */
 
+#include "port.h"
 #include "kernel/sg2mod.h"
 #include "kernel/sg2ctrl.h"
 #include "kernel/sg2remote.h"
@@ -24,10 +25,10 @@ extern EvEntry systemcommon_ev[];
 extern void (*control_change_ev[])(void);
 extern int sg2NicoReverbMode;
 
-extern int Sg2StAdpcmSetVolume(unsigned long id, unsigned int l, int r);
-extern int Sg2StAdpcmSetPitch(unsigned long, int);
-extern int Sg2StAdpcmPlay(long);
-extern int Sg2StAdpcmStop(unsigned long);
+extern int Sg2StAdpcmSetVolume(unsigned EE_LONG id, unsigned int l, int r);
+extern int Sg2StAdpcmSetPitch(unsigned EE_LONG, int);
+extern int Sg2StAdpcmPlay(EE_LONG);
+extern int Sg2StAdpcmStop(unsigned EE_LONG);
 extern int Sg2StAdpcmIopReadAdr(int);
 extern int Sg2StAdpcmClose(int);
 extern void Sg2SlotSetReverbOffBit(int, int);
@@ -104,11 +105,11 @@ extern void Sg2SlotSetTimeVolParam(int slot, float time, float target);
 extern void Sg2SlotSetTimePitchParam(int slot, float time, float target);
 extern int Sg2ModClose(int id);
 
-static inline unsigned long channelMask(int channel) { return 1UL << channel; }
+static inline unsigned EE_LONG channelMask(int channel) { return 1ULL << channel; }
 
-static inline int coreForChannel(unsigned long channel) { return !(channel < 24); }
+static inline int coreForChannel(unsigned EE_LONG channel) { return !(channel < 24); }
 
-static inline int bitForChannel(unsigned long channel) {
+static inline int bitForChannel(unsigned EE_LONG channel) {
     if (channel < 24)
         return 1 << (int)channel;
     return 1 << (int)(channel - 24);
@@ -137,11 +138,11 @@ static int func_000205D0(Stream *base, int channel, int index) {
             r /= 2;
         }
     }
-    return Sg2StAdpcmSetVolume(1UL << channel, l, r);
+    return Sg2StAdpcmSetVolume(1ULL << channel, l, r);
 }
 
 int Sg2ExStAdpcmVolumePercent(Stream *stream, int percent) {
-    unsigned long i;
+    unsigned EE_LONG i;
     int channel;
     int result = -1;
     VolumePercent *volume = stream->percent;
@@ -168,9 +169,9 @@ int Sg2ExStAdpcmVolumePercent(Stream *stream, int percent) {
    The two stores spell the v + trk * 8 address differently so gcc keeps the Original's
    copy and the 0x240/0x244 offsets. */
 int Sg2ExStAdpcmTrkVolumeDirect(Stream *st, int trk, int l, int r) {
-    unsigned long i;
+    unsigned EE_LONG i;
     int n;
-    long bit;
+    EE_LONG bit;
     float f;
     Sg2Max *m;
     int o;
@@ -188,7 +189,7 @@ int Sg2ExStAdpcmTrkVolumeDirect(Stream *st, int trk, int l, int r) {
         return -1;
     n = trk;
     for (i = 0; i < 0x30; i++) {
-        bit = 1L << i;
+        bit = 1LL << i;
         if (st->channels & bit) {
             if (--trk < 0) {
                 func_000205D0(st, i, n);
@@ -200,18 +201,18 @@ int Sg2ExStAdpcmTrkVolumeDirect(Stream *st, int trk, int l, int r) {
 }
 
 int Sg2ExStAdpcmTrkVolumePercent(Stream *stream0, int trk, int left, int right) {
-    register Stream *stream __asm__("$8") = stream0;
-    unsigned long i;
+    register Stream *stream REGPIN("$8") = stream0;
+    unsigned EE_LONG i;
     int n;
 
     {
-        register int off __asm__("$2") = trk * 8;
-        register char *base __asm__("$3") = (char *)stream + 0xC;
-        register char *q __asm__("$4") = (char *)(off + (int)base);
-        __asm__("" : "+r"(q));
+        register int off REGPIN("$2") = trk * 8;
+        register char *base REGPIN("$3") = (char *)stream + 0xC;
+        register char *q REGPIN("$4") = (char *)(off + (int)base);
+        ASM_BARRIER("" : "+r"(q));
         {
-            register char *g __asm__("$2") = q;
-            __asm__ volatile("" : "+r"(g));
+            register char *g REGPIN("$2") = q;
+            ASM_BARRIER_VOLATILE("" : "+r"(g));
             ((Sg2VolTab *)g)->vol[0].left = left;
         }
         ((Sg2VolTab *)q)->vol[0].right = right;
@@ -219,7 +220,7 @@ int Sg2ExStAdpcmTrkVolumePercent(Stream *stream0, int trk, int left, int right) 
     if (stream->state < 16)
         return -1;
     n = trk;
-    __asm__("" : "+r"(trk));
+    ASM_BARRIER("" : "+r"(trk));
     for (i = 0; i < 48; ++i) {
         if (stream->channels & channelMask((int)i)) {
             if (--trk < 0) {
@@ -232,8 +233,8 @@ int Sg2ExStAdpcmTrkVolumePercent(Stream *stream0, int trk, int left, int right) 
 }
 
 int Sg2ExStAdpcmTrkDspSw(Stream *stream, int track, int enabled) {
-    unsigned long channels;
-    unsigned long channel;
+    unsigned EE_LONG channels;
+    unsigned EE_LONG channel;
     if (stream->state < 16)
         return -1;
     channels = stream->channels;
@@ -258,7 +259,7 @@ int Sg2ExStAdpcmTrkDspSw(Stream *stream, int track, int enabled) {
 }
 
 static void ____VolReflection(Stream *stream) {
-    unsigned long i;
+    unsigned EE_LONG i;
     int channel;
 
     if (stream->state < 16)
@@ -327,7 +328,7 @@ int Sg2ExStAdpcmCont(Stream *p) {
 
 int Sg2ExStAdpcmStop(Stream *stream) {
 
-    unsigned long channel;
+    unsigned EE_LONG channel;
     int *available;
 
     if (!B_000C5B3C) {
@@ -346,8 +347,8 @@ int Sg2ExStAdpcmStop(Stream *stream) {
 }
 
 int Sg2ExStAdpcmIopReadAdr(Stream *stream, int track) {
-    unsigned long channel;
-    unsigned long channels = stream->channels;
+    unsigned EE_LONG channel;
+    unsigned EE_LONG channels = stream->channels;
     for (channel = 0; channel < 48; ++channel) {
         if (channels & channelMask((int)channel)) {
             if (--track < 0)
@@ -463,7 +464,7 @@ static void func_00020FD0(Stream *stream) {
                     break;
                 }
                 {
-                    register Stream *s __asm__("$4") = stream;
+                    register Stream *s REGPIN("$4") = stream;
                     if (paused) {
                         unsigned int st = stream->state & ~0x8000;
                         ____VolPerBackup(s, 0);
@@ -537,7 +538,7 @@ int Sg2ExStAdpcmPreLoad(Stream *stream) {
 
 int Sg2ExStAdpcmClose(Stream *stream) {
     int result = -1;
-    unsigned long channel;
+    unsigned EE_LONG channel;
     int *available;
     if (stream->state >= 16)
         Sg2ExStAdpcmStop(stream);
@@ -571,8 +572,8 @@ static void func_00021488(int n) {
     volatile Mod *p = &B_000C5C18[n];
     ModCh *c;
     int i;
-    register int one asm("$5");
-    register int two asm("$6");
+    register int one REGPIN("$5");
+    register int two REGPIN("$6");
     int k;
 
     p->in.buf[0] = -0x80;
@@ -594,7 +595,7 @@ static void func_00021488(int n) {
     p->vab = two = -1;
     one = 1;
     two = 1;
-    asm("" : "+r"(two) : "r"(k));
+    ASM_BARRIER("" : "+r"(two) : "r"(k));
     c = (ModCh *)p->ch;
     for (i = 0; i < 16; i++) {
         int drum;
@@ -840,7 +841,7 @@ void Sg2ModTickProc(void) {
             Mod *f = B_000C5C10;
             int s0 = f->step0;
             int d = (f->step1 < 0 ? -f->step1 : f->step1) < (s0 < 0 ? -s0 : s0) ? f->step0 : f->step1;
-            register int c0 __asm__("$6") = f->masVolL;
+            register int c0 REGPIN("$6") = f->masVolL;
             int c1 = f->masVolR;
             f->masVolL = c0 + f->step0;
             f->masVolR = c1 + f->step1;
@@ -1243,8 +1244,8 @@ static void T_00023200(void) {
             ModSplit *sp;
             int start, n, multi, note, tune, i, slot, lfo, v;
             unsigned short a1, a2;
-            long lv;
-            unsigned long ul;
+            EE_LONG lv;
+            unsigned EE_LONG ul;
 
             if (m->x30 != 0)
                 return;
@@ -1312,7 +1313,7 @@ static void T_00023200(void) {
                         Sg2SlotSetBendRange(slot, sp->bendRange);
                     Sg2SlotSetBendValue(slot, c->bend);
                     {
-                        register int f __asm__("$3") = sp->flags & 0x20;
+                        register int f REGPIN("$3") = sp->flags & 0x20;
                         if (f || c->lfoPitchSpeed + c->lfoPitchDepth != 0) {
                             Sg2SlotSetLfoPitchSpeed(slot, c->lfoPitchSpeed);
                             Sg2SlotSetLfoPitchDepth(slot, c->lfoPitchDepth);
@@ -1381,8 +1382,8 @@ static void T_00023200(void) {
             ModSplit *sp;
             int start, n2, multi2, note2, tune2, i, slot, lfo, v;
             unsigned short a1, a2;
-            long lv2;
-            unsigned long ul;
+            EE_LONG lv2;
+            unsigned EE_LONG ul;
 
             Mod *m2 = B_000C5C10;
             c = &m2->ch[ch];
@@ -1460,7 +1461,7 @@ static void T_00023200(void) {
                         Sg2SlotSetBendRange(slot, sp->bendRange);
                     Sg2SlotSetBendValue(slot, c->bend);
                     {
-                        register int f __asm__("$3") = sp->flags & 0x20;
+                        register int f REGPIN("$3") = sp->flags & 0x20;
                         if (f || c->lfoPitchSpeed + c->lfoPitchDepth != 0) {
                             Sg2SlotSetLfoPitchSpeed(slot, c->lfoPitchSpeed);
                             Sg2SlotSetLfoPitchDepth(slot, c->lfoPitchDepth);
@@ -1499,7 +1500,7 @@ static void T_00023200(void) {
                     ul *= sp->vol;
                     Sg2SlotSetBaseVol(slot, ul / 0x1F417F);
                     {
-                        long vv;
+                        EE_LONG vv;
                         if (B_000C5C18[c->owner].velSize == 0)
                             vv = c->velo;
                         else
@@ -1546,8 +1547,8 @@ static void func_00023DD0(void)
     int lfo;
     unsigned short a1, a2;
     int v;
-    long lv;
-    unsigned long ul;
+    EE_LONG lv;
+    unsigned EE_LONG ul;
 
     if (ev[2] != 0) {
         ModCh *c0 = &B_000C5C10->ch[ch];
@@ -1628,9 +1629,9 @@ static void func_00023DD0(void)
         if (c->rr != 0)
             a2 = c->rr | (a2 & 0xFFE0);
         Sg2SlotSetAdsr(slot, a1, a2);
-        { register Mod *ms __asm__("$2") = B_000C5C10; Sg2SlotSetMasTune(slot, ms->masTune); }
+        { register Mod *ms REGPIN("$2") = B_000C5C10; Sg2SlotSetMasTune(slot, ms->masTune); }
         {
-            register Mod *ms __asm__("$3") = B_000C5C10;
+            register Mod *ms REGPIN("$3") = B_000C5C10;
             Sg2SlotSetPitch(slot, c->note, ms->noteShift, sp->baseNote, sp->fine, c->x48);
         }
         Sg2SlotSetMasPan(slot, B_000C5C10->masPan);
@@ -1655,19 +1656,19 @@ static void func_00023DD0(void)
         Sg2SlotSetBaseVol(slot, ul / 0x1F417F);
         Sg2SlotSetSeMasVol(slot, vab_get_semastervol(B_000C5C10->vab));
         {
-            register Mod *tb __asm__("$4");
-            register int mi __asm__("$5");
+            register Mod *tb REGPIN("$4");
+            register int mi REGPIN("$5");
             int x;
             tb = B_000C5C18;
             mi = c->owner;
             x = tb[mi].velSize;
-            __asm__("" : "+r"(tb));
+            ASM_BARRIER("" : "+r"(tb));
             if (x == 0)
                 lv = c->velo;
             else {
                 Mod *e = (Mod *)(mi * sizeof(Mod) + (int)tb);
-                __asm__("" : : "r"(tb));
-                __asm__("" : "+m"(e->velTbl));
+                ASM_BARRIER("" : : "r"(tb));
+                ASM_BARRIER("" : "+m"(e->velTbl));
                 lv = e->velTbl[c->velo];
             }
         }
@@ -1920,14 +1921,14 @@ static void func_00024C58(void)
         v[0] = 1;
     }
     {
-        register char *base __asm__("$3") = (char *)B_000C5C10;
-        register int off __asm__("$2") = ch * sizeof(ModCh);
-        register char *q __asm__("$4") = (char *)(off + (int)base);
-        __asm__("" : "+r"(q));
+        register char *base REGPIN("$3") = (char *)B_000C5C10;
+        register int off REGPIN("$2") = ch * sizeof(ModCh);
+        register char *q REGPIN("$4") = (char *)(off + (int)base);
+        ASM_BARRIER("" : "+r"(q));
         ((Mod *)q)->ch[0].phase[0] = v[0];
         {
-            register char *g __asm__("$2") = q;
-            __asm__ volatile ("" : "+r"(g));
+            register char *g REGPIN("$2") = q;
+            ASM_BARRIER_VOLATILE("" : "+r"(g));
             ((Mod *)g)->ch[0].phase[1] = v[1];
         }
     }

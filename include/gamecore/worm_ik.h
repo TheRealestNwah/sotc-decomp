@@ -1,6 +1,7 @@
 #ifndef GAMECORE_WORM_IK_H
 #define GAMECORE_WORM_IK_H
 
+#include "port.h"
 #include "common.h"
 
 typedef union {
@@ -110,7 +111,7 @@ extern Vec4 ZUnitVector;
 extern GcGlobal gcGlobalVar;
 
 extern void *memset(void *, int, unsigned int);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern float iosFloatModulo(float, float);
 extern char *GetSCRCharaAIWorkPtr(int);
 extern char *GetCharacterClass(int);

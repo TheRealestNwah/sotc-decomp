@@ -1,4 +1,5 @@
 /* The player's weapon: the sight sprite, set up, selection and cycling, the sight marker and the weapon range. */
+#include "port.h"
 #include "vu0.h"
 #include "common.h"
 
@@ -205,7 +206,7 @@ static inline void changeWeapon(int x)
 int setIsWeapon(int w, int force)
 {
     int i;
-    register char *l __asm__("$2") = (char *)&SH_WeaponListDEFAULT;
+    register char *l REGPIN("$2") = (char *)&SH_WeaponListDEFAULT;
     char *tbl;
     if (l == (char *)DldSysUndefSymbol)
         l = 0;
@@ -243,7 +244,7 @@ void nico_weaponstart(void)
     for (;;) {
         char *pc = *(int *)(c + 0x124) != 0 ? GetLayoutClass(GetGeometryPointerObject(c + 0xC0)) : 0;
 
-        if ((pc != 0 && (*(long *)(*(char **)(pc + 0x144) + 0x260) & 0x30)) || _omakeSelectFlagChk(7))
+        if ((pc != 0 && (*(EE_LONG *)(*(char **)(pc + 0x144) + 0x260) & 0x30)) || _omakeSelectFlagChk(7))
             SetLayoutObjAccessSwitch(th, 0);
         else
             SetLayoutObjAccessSwitch(th, 1);

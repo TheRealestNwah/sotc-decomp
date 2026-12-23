@@ -1,6 +1,7 @@
 #ifndef GAMECORE_INITGC_H
 #define GAMECORE_INITGC_H
 
+#include "port.h"
 #include "gc_global.h"
 
 /* The game core's frame timing, time scales and object groups: the GAMECORE
@@ -36,7 +37,7 @@ void *getGameAnimeTimeScaleRatio(void);
 void RestoreDefaultGameAnimeTimeScaleRatio(void);
 void SetDefaultGameAnimeTimeScaleRatio(float ratio);
 void setGameAnimeTimeScaleRatio(void);
-long getDummyCount(void);
+EE_LONG getDummyCount(void);
 void *getFrameRateMode(void);
 void setFrameRateMode(void);
 void setDefaultPlayerControlButton(ControlOwner *owner);

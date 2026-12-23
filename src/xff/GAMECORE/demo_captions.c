@@ -1,3 +1,4 @@
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/demo_camera.h"
@@ -12,7 +13,7 @@ extern int getDrawScreenHeight(void);
 extern void iosSetRootDC(void);
 extern void texTransRequest(int, int, int);
 extern void gsRegBegin(void);
-extern void gsReg(long, long);
+extern void gsReg(EE_LONG, EE_LONG);
 extern void gsRegEnd(void);
 extern int D_00179FEC;
 extern int sheetFsLanguageCode;
@@ -42,7 +43,7 @@ static void captionTableThread(CaptionJob *arg)
     CaptionJob job = *arg;
     CaptionJob *j = &job;
     int run = 1;
-    long z;
+    EE_LONG z;
     int w;
     int h;
     CaptionRect r;
@@ -83,7 +84,7 @@ static void captionTableThread(CaptionJob *arg)
                 run = 0;
                 break;
             }
-            z = (long)0xFFFFFF << 32;
+            z = (EE_LONG)0xFFFFFF << 32;
             iosDlPushLayer(j->layer);
             w = getDrawScreenWidth();
             h = getDrawScreenHeight();
@@ -96,17 +97,17 @@ static void captionTableThread(CaptionJob *arg)
             texTransRequest(j->tex, 0, 0);
             gsRegBegin();
             gsReg(0x4A, 0);
-            gsReg(0x3B, ((long)0x80 << 32) | 0x80);
+            gsReg(0x3B, ((EE_LONG)0x80 << 32) | 0x80);
             gsReg(0x47, 0x31001);
             gsReg(0x42, 0x44);
             gsReg(0x14, 0);
             gsReg(0x08, 5);
             gsReg(0, 0x156);
-            gsReg(1, (long)v.x | ((long)v.y << 8) | ((long)v.w << 16) | ((long)v.h << 24) | ((long)0x3F800000 << 32));
-            gsReg(3, (r.x + 8) | ((long)(r.y + 8) << 16));
-            { int p = j->pos; int k = 0x8000; gsReg(4, (k - ((w >> 1) << 4)) | ((long)((((h >> 1) - p - 0x40) << 4) + k) << 16) | z); __asm__("" : "+r"(k)); }
-            gsReg(3, (r.x + r.w + 8) | ((long)(r.y + r.h + 8) << 16));
-            gsReg(4, (0xA000 - ((w >> 1) << 4)) | ((long)((((h >> 1) - j->pos) << 4) + 0x8000) << 16) | z);
+            gsReg(1, (EE_LONG)v.x | ((EE_LONG)v.y << 8) | ((EE_LONG)v.w << 16) | ((EE_LONG)v.h << 24) | ((EE_LONG)0x3F800000 << 32));
+            gsReg(3, (r.x + 8) | ((EE_LONG)(r.y + 8) << 16));
+            { int p = j->pos; int k = 0x8000; gsReg(4, (k - ((w >> 1) << 4)) | ((EE_LONG)((((h >> 1) - p - 0x40) << 4) + k) << 16) | z); ASM_BARRIER("" : "+r"(k)); }
+            gsReg(3, (r.x + r.w + 8) | ((EE_LONG)(r.y + r.h + 8) << 16));
+            gsReg(4, (0xA000 - ((w >> 1) << 4)) | ((EE_LONG)((((h >> 1) - j->pos) << 4) + 0x8000) << 16) | z);
             gsReg(0x47, 0x50000);
             gsRegEnd();
             iosDlPopLayer();

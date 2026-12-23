@@ -15,6 +15,7 @@
  * and normalizes it. Register-pinned temps (the tgt copy in v1, the dot4 result in v0)
  * give the Original's allocation. */
 
+#include "port.h"
 #include "dld.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -36,9 +37,9 @@ extern void GetTargetLookAtQuaternionOnBase(int, int, Vec4 *, char *, Vec4 *, Ve
 
 static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
 {
-    register Mat *m_ __asm__("$2") = m;
-    register Vec4 *q_ __asm__("$3") = q;
-    register Vec4 *p_ __asm__("$4") = p;
+    register Mat *m_ REGPIN("$2") = m;
+    register Vec4 *q_ REGPIN("$3") = q;
+    register Vec4 *p_ REGPIN("$4") = p;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -141,8 +142,8 @@ static void clampIkAngles(void *out, char *ik, void *q)
 
 static inline float dot4(void *a, void *b)
 {
-    register float r __asm__("$f0");
-    register int ri __asm__("$2");
+    register float r REGPIN("$f0");
+    register int ri REGPIN("$2");
 
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
@@ -169,7 +170,7 @@ static inline void negate4(void *v)
 
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
-    register void *o __asm__("$6") = out;
+    register void *o REGPIN("$6") = out;
 
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
@@ -214,7 +215,7 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
     src = (Vec4 *)((idx << 4) + (int)((ObjCharacter *)cc)->ikBlendQuats);
     t = *w;
     {
-        register s128 tq __asm__("$3") = cur->q;
+        register s128 tq REGPIN("$3") = cur->q;
         tgt.q = tq;
     }
     d.f = dot4(src, &tgt);

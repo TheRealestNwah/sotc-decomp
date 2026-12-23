@@ -1,8 +1,9 @@
 #ifndef GAMECORE_SCRIPT_DATA_H
 #define GAMECORE_SCRIPT_DATA_H
+#include "port.h"
 #include "script_ctrl_work.h"
 
-typedef int (*CondFunc)(void *, int, int, int, float, float, float, long, long, long, void *, void *, void *);
+typedef int (*CondFunc)(void *, int, int, int, float, float, float, EE_LONG, EE_LONG, EE_LONG, void *, void *, void *);
 
 typedef struct {
     int mode;
@@ -15,9 +16,9 @@ typedef struct {
     float f1;
     float f2;
     int pad24;
-    long l0;
-    long l1;
-    long l2;
+    EE_LONG l0;
+    EE_LONG l1;
+    EE_LONG l2;
     int p40;
     int p44;
     int p48;
@@ -43,7 +44,7 @@ typedef struct {
     int p3C;
 } AIInitEnt;
 
-typedef void (*SCRBaseFunc)(void *, int, int, float, float, float, float, long, long, int *, int *, int *, int *);
+typedef void (*SCRBaseFunc)(void *, int, int, float, float, float, float, EE_LONG, EE_LONG, int *, int *, int *, int *);
 
 typedef struct {
     SCRBaseFunc func;
@@ -54,8 +55,8 @@ typedef struct {
     float f2;
     float f3;
     int pad;
-    long l0;
-    long l1;
+    EE_LONG l0;
+    EE_LONG l1;
     int p0;
     int p1;
     int p2;

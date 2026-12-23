@@ -1,10 +1,11 @@
 /* Refraction, of the whole frame and seen from under water. */
+#include "sce.h"
+#include "port.h"
 #include "manager/refraction.h"
 
-typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
 
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long value);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG value);
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -37,17 +38,17 @@ extern float D_00136144;
 extern RefractionVertex *D_00136148;
 
 #define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk)                                            \
-    ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24) | \
-     ((unsigned long)(fbmsk) << 32))
+    ((unsigned EE_LONG)(fbp) | ((unsigned EE_LONG)(fbw) << 16) | ((unsigned EE_LONG)(psm) << 24) | \
+     ((unsigned EE_LONG)(fbmsk) << 32))
 #define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                 \
-    ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20) |          \
-     ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34) |    \
-     ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37) | ((unsigned long)(cpsm) << 51) | \
-     ((unsigned long)(csm) << 55) | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
-#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned long)(ofx) | ((unsigned long)(ofy) << 32))
+    ((unsigned EE_LONG)(tbp) | ((unsigned EE_LONG)(tbw) << 14) | ((unsigned EE_LONG)(psm) << 20) |          \
+     ((unsigned EE_LONG)(tw) << 26) | ((unsigned EE_LONG)(th) << 30) | ((unsigned EE_LONG)(tcc) << 34) |    \
+     ((unsigned EE_LONG)(tfx) << 35) | ((unsigned EE_LONG)(cbp) << 37) | ((unsigned EE_LONG)(cpsm) << 51) | \
+     ((unsigned EE_LONG)(csm) << 55) | ((unsigned EE_LONG)(csa) << 56) | ((unsigned EE_LONG)(cld) << 61))
+#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned EE_LONG)(ofx) | ((unsigned EE_LONG)(ofy) << 32))
 #define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1)                                          \
-    ((unsigned long)(scax0) | ((unsigned long)(scax1) << 16) | ((unsigned long)(scay0) << 32) | \
-     ((unsigned long)(scay1) << 48))
+    ((unsigned EE_LONG)(scax0) | ((unsigned EE_LONG)(scax1) << 16) | ((unsigned EE_LONG)(scay0) << 32) | \
+     ((unsigned EE_LONG)(scay1) << 48))
 
 void refractionBegin(float brightness)
 {
@@ -63,7 +64,7 @@ void refractionBegin(float brightness)
     gsRegBegin();
     {
         int fbp = getFrameBufferSizeFBP();
-        unsigned long frameWidth = 4UL << 16;
+        unsigned EE_LONG frameWidth = 4ULL << 16;
         gsReg(0x4C, fbp | frameWidth);
     }
     gsReg(0x18, 0x0000780000007800);
@@ -94,12 +95,12 @@ void refractionBegin(float brightness)
 
 void waterRefractionBegin(float brightness)
 {
-    unsigned long frameWidth = 4UL << 16;
+    unsigned EE_LONG frameWidth = 4ULL << 16;
     int width;
     int height;
     int center = 0x800;
-    unsigned long tcc = 1UL << 34;
-    long texOfs = 4;
+    unsigned EE_LONG tcc = 1ULL << 34;
+    EE_LONG texOfs = 4;
     int size = 0x1000;
     int neg = -0x800;
 
@@ -120,7 +121,7 @@ void waterRefractionBegin(float brightness)
         sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
         sceVu0IVECTOR uv = {texOfs, texOfs, width << 4, height << 4};
 
-        gsReg(0x4C, (unsigned long)getFrameBufferSizeFBP() | frameWidth);
+        gsReg(0x4C, (unsigned EE_LONG)getFrameBufferSizeFBP() | frameWidth);
         gsReg(0x18, 0x0000780000007800);
         gsReg(0x40, 0x00FF000000FF0000);
         gsReg(6,
@@ -133,16 +134,16 @@ void waterRefractionBegin(float brightness)
         sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
         sceVu0IVECTOR uv = {texOfs, texOfs, size, size};
 
-        gsReg(0x4C, (unsigned long)(getFrameBufferSizeFBP() + 0x20) | 0x20000);
+        gsReg(0x4C, (unsigned EE_LONG)(getFrameBufferSizeFBP() + 0x20) | 0x20000);
         gsReg(0x18, 0x00007C0000007C00);
         gsReg(0x40, 0x007F0000007F0000);
         {
             int tbp = getFrameBufferSizeTBP();
             int tw = getTWH(0x100);
             int th = getTWH(0x100);
-            unsigned long addr = (unsigned long)tbp | tcc;
-            unsigned long x = ((unsigned long)tw << 26 | (1UL << 20));
-            unsigned long y = ((unsigned long)th << 30 | (4UL << 14));
+            unsigned EE_LONG addr = (unsigned EE_LONG)tbp | tcc;
+            unsigned EE_LONG x = ((unsigned EE_LONG)tw << 26 | (1ULL << 20));
+            unsigned EE_LONG y = ((unsigned EE_LONG)th << 30 | (4ULL << 14));
             gsReg(6, addr | x | y);
         }
         spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv, color, 0);
@@ -153,16 +154,16 @@ void waterRefractionBegin(float brightness)
         sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
         sceVu0IVECTOR uv = {texOfs, texOfs, center, center};
 
-        gsReg(0x4C, (unsigned long)getFrameBufferSizeFBP() | frameWidth);
+        gsReg(0x4C, (unsigned EE_LONG)getFrameBufferSizeFBP() | frameWidth);
         gsReg(0x18, 0x0000780000007800);
         gsReg(0x40, 0x00FF000000FF0000);
         {
             int tbp = getFrameBufferSizeTBP();
             int tw = getTWH(0x80);
             int th = getTWH(0x80);
-            unsigned long addr = (unsigned long)(tbp + 0x400) | tcc;
-            unsigned long x = ((unsigned long)tw << 26 | (2UL << 14));
-            unsigned long y = (unsigned long)th << 30;
+            unsigned EE_LONG addr = (unsigned EE_LONG)(tbp + 0x400) | tcc;
+            unsigned EE_LONG x = ((unsigned EE_LONG)tw << 26 | (2ULL << 14));
+            unsigned EE_LONG y = (unsigned EE_LONG)th << 30;
             gsReg(6, addr | x | y);
         }
         spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv, color, 0);
@@ -173,9 +174,9 @@ void waterRefractionBegin(float brightness)
         int tbp = getFrameBufferSizeTBP();
         int tw = getTWH(0x100);
         int th = getTWH(0x100);
-        unsigned long addr = (unsigned long)tbp | tcc;
-        unsigned long x = ((unsigned long)tw << 26 | (1UL << 20));
-        unsigned long y = ((unsigned long)th << 30 | (4UL << 14));
+        unsigned EE_LONG addr = (unsigned EE_LONG)tbp | tcc;
+        unsigned EE_LONG x = ((unsigned EE_LONG)tw << 26 | (1ULL << 20));
+        unsigned EE_LONG y = ((unsigned EE_LONG)th << 30 | (4ULL << 14));
         gsReg(6, addr | x | y);
     }
     gsReg(0x4C, SCE_GS_SET_FRAME(getDrawBufferAddressFBP(), (width >> 6) & 0x3F, 0, 0));
@@ -214,9 +215,9 @@ static void func_00021320(void)
     gsReg(0x47, 0x51001);
     gsReg(0x42, 0x44);
     gsReg(8, 5);
-    gsReg(1, (unsigned long)D_00136140 | ((unsigned long)D_00136140 << 8) |
-                 ((unsigned long)D_00136140 << 16) | ((unsigned long)D_STR_0013613C << 24) |
-                 ((unsigned long)0x3F800000 << 32));
+    gsReg(1, (unsigned EE_LONG)D_00136140 | ((unsigned EE_LONG)D_00136140 << 8) |
+                 ((unsigned EE_LONG)D_00136140 << 16) | ((unsigned EE_LONG)D_STR_0013613C << 24) |
+                 ((unsigned EE_LONG)0x3F800000 << 32));
     for (i = 0; i < GRID_COLS; i++) {
         gsReg(0, 0x54);
         for (j = 0; j < GRID_ROWS + 1; j++) {
@@ -227,8 +228,8 @@ static void func_00021320(void)
             int ty;
             int tx;
 
-            gsReg(2, (unsigned long)*(unsigned int *)&VERTEX(i, j).s |
-                         ((unsigned long)*(unsigned int *)&VERTEX(i, j).t << 32));
+            gsReg(2, (unsigned EE_LONG)*(unsigned int *)&VERTEX(i, j).s |
+                         ((unsigned EE_LONG)*(unsigned int *)&VERTEX(i, j).t << 32));
             x = (float)(i * 64) - (float)(w >> 1) + 2048.0f;
             y = (float)(j * 32) - (float)(h >> 1) + 2048.0f;
             ty = (int)y;
@@ -237,16 +238,16 @@ static void func_00021320(void)
             x -= (float)tx;
             ty = (ty << 4) + (int)(y * 16.0f);
             tx = (tx << 4) + (int)(x * 16.0f);
-            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) |
-                         ((unsigned long)0xFFFFFFFF << 32));
-            gsReg(2, (unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].s |
-                         ((unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].t << 32));
+            gsReg(4, (unsigned EE_LONG)tx | ((unsigned EE_LONG)ty << 16) |
+                         ((unsigned EE_LONG)0xFFFFFFFF << 32));
+            gsReg(2, (unsigned EE_LONG)*(unsigned int *)&(&VERTEX(i, j))[1].s |
+                         ((unsigned EE_LONG)*(unsigned int *)&(&VERTEX(i, j))[1].t << 32));
             x2 = (float)(i * 64 + 64) - (float)(w >> 1) + 2048.0f;
             tx = (int)x2;
             x2 -= (float)tx;
             tx = (tx << 4) + (int)(x2 * 16.0f);
-            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) |
-                         ((unsigned long)0xFFFFFFFF << 32));
+            gsReg(4, (unsigned EE_LONG)tx | ((unsigned EE_LONG)ty << 16) |
+                         ((unsigned EE_LONG)0xFFFFFFFF << 32));
         }
     }
     gsReg(0x47, 0x5100D);

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "common.h"
 #include "manager/windmanager.h"
 #include "vu0.h"
@@ -103,9 +104,9 @@ static void func_000CC018(WindEmitterJudgeVolume *e, int force, float dt);
 /* The matrix of quaternion q0 and position pos0. */
 static inline void quatPosMatrix(void *m0, void *q0, void *pos0)
 {
-    register void *m asm("$2") = m0;
-    register void *q asm("$3") = q0;
-    register void *pos asm("$4") = pos0;
+    register void *m REGPIN("$2") = m0;
+    register void *q REGPIN("$3") = q0;
+    register void *pos REGPIN("$4") = pos0;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -505,10 +506,10 @@ static void func_000CAA40(float *left, float *right, float blend)
  * asms keep the Original's registers. */
 static void func_000CAA98(WindEmitterBox *e, int force, float dt)
 {
-    register WindEffectData *data asm("$3");
+    register WindEffectData *data REGPIN("$3");
     Layout *layout;
     int active;
-    register int one asm("$5");
+    register int one REGPIN("$5");
     WindParam *p;
 
     if (e->base.active == 1 && 0.0f < e->base.data->life) {
@@ -522,35 +523,35 @@ static void func_000CAA98(WindEmitterBox *e, int force, float dt)
         return;
     p = &e->base.param;
     if (e->base.hasGeometry == 1) {
-        register void *g asm("$5") = e->base.geometry;
+        register void *g REGPIN("$5") = e->base.geometry;
 
-        __asm__ __volatile__("" : : "r"(g));
+        ASM_BARRIER_VOLATILE("" : : "r"(g));
         GetScriptAnimationWindParam(p, g);
         data = e->base.data;
     } else {
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         data = e->base.data;
     }
     if (data->followPos == active || force == active)
         e->base.pos.q = p->pos.q;
     vu0_axisZ(&e->base.dir, &p->rot);
     {
-        register float power asm("$f0") = data->power;
+        register float power REGPIN("$f0") = data->power;
 
         e->base.power = p->power * power;
     }
     data = e->base.data;
-    __asm__("");
+    ASM_BARRIER("");
     one = 1;
     if (data->type == WIND_AMBIENT)
         vu0_scale3(&e->base.wind, &e->base.dir, e->base.power);
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     if (e->base.hasGeometry == one) {
         layout = GetLayoutClass(GetGeometryPointerObject(e->base.geometry2));
         quatPosMatrix(e->inverse, &e->base.param.rot, &e->base.pos);
         iosInverseMatrix(e->inverse, e->inverse);
         {
-            register void *nearSize asm("$4") = &e->nearSize;
+            register void *nearSize REGPIN("$4") = &e->nearSize;
 
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "qmtc2.ni %2, vf6\n"
@@ -559,9 +560,9 @@ static void func_000CAA98(WindEmitterBox *e, int force, float dt)
                                  : : "r"(nearSize), "r"(&layout->size), "r"(e->base.param.radius) : "memory");
         }
         {
-            register void *farSize asm("$3") = &e->farSize;
-            register float range asm("$f0") = e->base.param.range;
-            register void *nearSize asm("$4") = &e->nearSize;
+            register void *farSize REGPIN("$3") = &e->farSize;
+            register float range REGPIN("$f0") = e->base.param.range;
+            register void *nearSize REGPIN("$4") = &e->nearSize;
 
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "qmtc2.ni %2, vf6\n"
@@ -571,7 +572,7 @@ static void func_000CAA98(WindEmitterBox *e, int force, float dt)
             {
                 float l = lengthSqReg(farSize);
 
-                __asm__("" : : "f"(range));
+                ASM_BARRIER("" : : "f"(range));
                 e->rangeSq = l;
             }
         }
@@ -719,7 +720,7 @@ int boot_wind_emitter(WindEffectData *data, void *geometry, void (*callback)(voi
 {
     WindEmitterSphere *e;
     /* func_000CBEC0's dt: the Original passes none, so time is what is left in $f12. */
-    register float t asm("$f12");
+    register float t REGPIN("$f12");
     int slot;
 
     if (data != 0) {
@@ -822,7 +823,7 @@ int boot_wind_emitter_by_judge_volume(WindEffectData *data, void *volume,
             e->base.dir.q = ZUnitVector.q;
             {
                 /* Passed on as func_000CC018's dt. */
-                register float t asm("$f12");
+                register float t REGPIN("$f12");
 
                 t = e->base.time;
                 e->base.power = t;
@@ -987,7 +988,7 @@ static void func_000CBB18(s128 *out, WindEmitter *e, float *diff, float rate, fl
 {
     int type = e->data->type;
     /* The Original keeps the 1 for the type test in a3, loaded early. */
-    register int directional asm("$7") = WIND_DIRECTIONAL;
+    register int directional REGPIN("$7") = WIND_DIRECTIONAL;
 
     if (type == WIND_AMBIENT) {
         *out = e->wind.q;
@@ -1083,20 +1084,20 @@ static float func_000CBD28(float *distSq, float *diff, float *point, WindEmitter
  * empty asms keep the Original's saved registers. */
 static float func_000CBDE0(float *distSq, void *diff_, void *point_, WindEmitterJudgeVolume *e)
 {
-    register void *point asm("$18") = point_;
-    register void *diff asm("$16") = diff_;
+    register void *point REGPIN("$18") = point_;
+    register void *diff REGPIN("$16") = diff_;
     int type;
     int one;
     float d;
 
     if (e->volume == 0)
         goto outside;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     if (e->base.data->type == WIND_AMBIENT)
         return 1.0f;
     one = 1;
-    __asm__ volatile("");
-    __asm__ __volatile__("" : "+r"(one));
+    ASM_BARRIER_VOLATILE("");
+    ASM_BARRIER_VOLATILE("" : "+r"(one));
     if (ScriptAnimationObjCheckPositionInsideOfJudgeVolumeObject(0, e->volume, point) != one)
         goto outside;
     type = e->base.data->type;

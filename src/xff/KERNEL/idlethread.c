@@ -1,11 +1,12 @@
 /* The KERNEL idle thread and clock Source group (iosCreateIdleThread .. iosWaitIdleThread). */
 
+#include "port.h"
 #include "kernel/idlethread.h"
 
 extern MsgQueue B_0004E5B0;
 extern char B_0004E5D0[];
 extern int *B_0004F5D0;
-extern long B_0004F5D8;
+extern EE_LONG B_0004F5D8;
 extern int D_00040598;
 extern void iosCreateMsgQueue(MsgQueue *, void *, int);
 extern int iosSendMsg(MsgQueue *, int, int);
@@ -13,7 +14,7 @@ extern int *iosCreateThread(void *, void *, int, int, int);
 extern int iosStartThread(int *, void *);
 extern int iosRecvMsg(MsgQueue *, int *, int);
 extern int sceCdReadClock(sceCdCLOCK *);
-extern long mktime(struct tm *);
+extern EE_LONG mktime(struct tm *);
 
 static void func_00000910(void);
 
@@ -24,12 +25,12 @@ int iosCreateIdleThread(void)
     return iosStartThread(B_0004F5D0, 0);
 }
 
-void iosGetClock(long *arg0)
+void iosGetClock(EE_LONG *arg0)
 {
     *arg0 = B_0004F5D8;
 }
 
-long iosGetClockSecond(unsigned char *c)
+EE_LONG iosGetClockSecond(unsigned char *c)
 {
     struct tm t;
     if (c[0] != 0)

@@ -1,5 +1,6 @@
 /* The GL-style immediate mode layer: state, the matrix stack, vertices collected between glBegin
  * and glEnd, clipping of the primitives that need it, and the GS packets for all of it. */
+#include "port.h"
 #include "manager/gl.h"
 #include "vu0.h"
 
@@ -14,8 +15,8 @@ extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
 extern int iosDlGetLayer(void);
 extern void iosDlChainTailCurrent(void *);
-extern unsigned long *iosGetPacketPtrPath1(void);
-extern void iosSetPacketPtrPath1(unsigned long *);
+extern unsigned EE_LONG *iosGetPacketPtrPath1(void);
+extern void iosSetPacketPtrPath1(unsigned EE_LONG *);
 extern void iosFTOI4Vector(int *, void *);
 extern void iosApplyRotMatrix(void *, void *, void *);
 extern void iosCopyMatrix(void *, void *);
@@ -44,7 +45,7 @@ static void func_000145C8(GlPrim *dst, GlPrim *src, int i);
 static const int RO_0013C9E0[8] = {1, 2, 2, 3, 3, 2, 2, 0};
 static const int RO_0013CA00[8] = {0, 1, 2, 3, 3, 4, 5, 6};
 
-static inline void pktAdd(GlState *g, unsigned long data, unsigned long reg)
+static inline void pktAdd(GlState *g, unsigned EE_LONG data, unsigned EE_LONG reg)
 {
     *g->pkt++ = data;
     *g->pkt++ = reg;
@@ -54,11 +55,11 @@ static inline void pktAdd(GlState *g, unsigned long data, unsigned long reg)
  * register word through the global, so gcc reloads the packet pointer between them. */
 #define GL_XYZF(g, reg)                                                                        \
     {                                                                                          \
-        unsigned long **pp = &(g)->pkt;                                                        \
-        unsigned long *p = *pp;                                                                \
-        *p++ = (unsigned long)xyz[0] | (unsigned long)xyz[1] << 16 |                           \
-               (unsigned long)(unsigned int)((float)(xyz[2] >> 4) * D_00130480.zScale) << 32 | \
-               (unsigned long)D_00130480.fog << 56;                                            \
+        unsigned EE_LONG **pp = &(g)->pkt;                                                        \
+        unsigned EE_LONG *p = *pp;                                                                \
+        *p++ = (unsigned EE_LONG)xyz[0] | (unsigned EE_LONG)xyz[1] << 16 |                           \
+               (unsigned EE_LONG)(unsigned int)((float)(xyz[2] >> 4) * D_00130480.zScale) << 32 | \
+               (unsigned EE_LONG)D_00130480.fog << 56;                                            \
         *pp = p;                                                                               \
         *D_00130480.pkt++ = reg;                                                               \
     }
@@ -66,18 +67,18 @@ static inline void pktAdd(GlState *g, unsigned long data, unsigned long reg)
 /* The same for positions already in screen space, at the nearest depth. */
 #define GL_XYZF2(g, reg)                                                            \
     {                                                                               \
-        unsigned long **pp = &(g)->pkt;                                             \
-        unsigned long *p = *pp;                                                     \
+        unsigned EE_LONG **pp = &(g)->pkt;                                             \
+        unsigned EE_LONG *p = *pp;                                                     \
                                                                                     \
-        *p++ = (unsigned long)xyz[0] | (unsigned long)xyz[1] << 16 |                \
-               (unsigned long)0xFFFFFF << 32 | (unsigned long)D_00130480.fog << 56; \
+        *p++ = (unsigned EE_LONG)xyz[0] | (unsigned EE_LONG)xyz[1] << 16 |                \
+               (unsigned EE_LONG)0xFFFFFF << 32 | (unsigned EE_LONG)D_00130480.fog << 56; \
         *pp = p;                                                                    \
         *D_00130480.pkt++ = reg;                                                    \
     }
 
 #define GS_SET_ALPHA(a, b, c, d, fix)                                             \
-    ((unsigned long)(a) | ((unsigned long)(b) << 2) | ((unsigned long)(c) << 4) | \
-     ((unsigned long)(d) << 6) | ((unsigned long)(fix) << 32))
+    ((unsigned EE_LONG)(a) | ((unsigned EE_LONG)(b) << 2) | ((unsigned EE_LONG)(c) << 4) | \
+     ((unsigned EE_LONG)(d) << 6) | ((unsigned EE_LONG)(fix) << 32))
 
 inline static void Lerp(void *dst, void *a, void *b, float t)
 {
@@ -217,28 +218,28 @@ int glBeginWithDlLayerNo(int mode, int layer)
     gl->flags.w.kick = RO_0013C9E0[prim] - 1;
     gl->flags.bits.fanClipped = 0;
     if (gl->zWrite != 0) {
-        unsigned long **pp = &gl->pkt;
-        unsigned long *q = *pp;
-        *q = ((unsigned long)(gl->zTest + 1) << 17) | 0x1164A;
+        unsigned EE_LONG **pp = &gl->pkt;
+        unsigned EE_LONG *q = *pp;
+        *q = ((unsigned EE_LONG)(gl->zTest + 1) << 17) | 0x1164A;
         q++;
         *pp = q + 1;
         *q = gl->context2 ? 0x48 : 0x47;
     } else {
-        unsigned long **pp = &gl->pkt;
-        unsigned long *q = *pp;
-        *q = ((unsigned long)(gl->zTest + 1) << 17) | 0x11001;
+        unsigned EE_LONG **pp = &gl->pkt;
+        unsigned EE_LONG *q = *pp;
+        *q = ((unsigned EE_LONG)(gl->zTest + 1) << 17) | 0x11001;
         q++;
         *pp = q + 1;
         *q = gl->context2 ? 0x48 : 0x47;
     }
     {
         GlState *g = &D_00130480;
-        unsigned long **pp = &g->pkt;
-        unsigned long *q = *pp;
-        *q++ = (unsigned long)g->prim | ((unsigned long)g->gouraud << 3) |
-               ((unsigned long)g->texture << 4) | ((unsigned long)g->fogEnable << 5) |
-               ((unsigned long)g->blend << 6) | ((unsigned long)aa1 << 7) |
-               ((unsigned long)g->uv << 8) | ((unsigned long)g->context2 << 9);
+        unsigned EE_LONG **pp = &g->pkt;
+        unsigned EE_LONG *q = *pp;
+        *q++ = (unsigned EE_LONG)g->prim | ((unsigned EE_LONG)g->gouraud << 3) |
+               ((unsigned EE_LONG)g->texture << 4) | ((unsigned EE_LONG)g->fogEnable << 5) |
+               ((unsigned EE_LONG)g->blend << 6) | ((unsigned EE_LONG)aa1 << 7) |
+               ((unsigned EE_LONG)g->uv << 8) | ((unsigned EE_LONG)g->context2 << 9);
         *pp = q;
         *q = 0;
         *pp = q + 1;
@@ -335,20 +336,20 @@ static void func_00010B10(GlPrim *pr)
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
             case 0: {
-                unsigned long **pp = &D_00130480.pkt;
-                unsigned long *p = *pp;
+                unsigned EE_LONG **pp = &D_00130480.pkt;
+                unsigned EE_LONG *p = *pp;
 
-                *p++ = (unsigned int)st[0] | (unsigned long)(unsigned int)st[1] << 32;
+                *p++ = (unsigned int)st[0] | (unsigned EE_LONG)(unsigned int)st[1] << 32;
                 *pp = p;
                 *D_00130480.pkt++ = 2;
             } break;
             case 1:
                 iosFTOI4Vector(st, &pr->st[i]);
                 {
-                    unsigned long **pp = &D_00130480.pkt;
-                    unsigned long *p = *pp;
+                    unsigned EE_LONG **pp = &D_00130480.pkt;
+                    unsigned EE_LONG *p = *pp;
 
-                    *p++ = (unsigned int)st[0] | (unsigned long)(unsigned int)st[1] << 16;
+                    *p++ = (unsigned int)st[0] | (unsigned EE_LONG)(unsigned int)st[1] << 16;
                     *pp = p;
                     *D_00130480.pkt++ = 3;
                 }
@@ -357,24 +358,24 @@ static void func_00010B10(GlPrim *pr)
         }
         if (D_00130480.persp)
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)*(unsigned int *)&q << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)*(unsigned int *)&q << 32,
                    1);
         else
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)0x3F800000 << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)0x3F800000 << 32,
                    1);
         {
             GlState *g = &D_00130480;
-            unsigned long **pp = &g->pkt;
-            unsigned long *p = *pp;
+            unsigned EE_LONG **pp = &g->pkt;
+            unsigned EE_LONG *p = *pp;
 
-            *p++ = (unsigned long)xyz[0] | (unsigned long)xyz[1] << 16 |
-                   (unsigned long)(unsigned int)((float)(xyz[2] >> 4) * g->zScale) << 32 |
-                   (unsigned long)g->fog << 56;
+            *p++ = (unsigned EE_LONG)xyz[0] | (unsigned EE_LONG)xyz[1] << 16 |
+                   (unsigned EE_LONG)(unsigned int)((float)(xyz[2] >> 4) * g->zScale) << 32 |
+                   (unsigned EE_LONG)g->fog << 56;
             *pp = p;
             *D_00130480.pkt++ = 4;
         }
@@ -474,7 +475,7 @@ static void func_00011348(GlPrim *pr)
 
     glBeginWithDlLayerNo(1, iosDlGetLayer());
     {
-        register char *m asm("$3") = D_00130480.camera + 0x660;
+        register char *m REGPIN("$3") = D_00130480.camera + 0x660;
         __asm__ __volatile__("lqc2 vf19, 0x0(%0)\n"
                              "lqc2 vf20, 0x10(%0)\n"
                              "lqc2 vf21, 0x20(%0)\n"
@@ -552,20 +553,20 @@ static void func_00011348(GlPrim *pr)
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
             case 0: {
-                unsigned long **pp = &D_00130480.pkt;
-                unsigned long *p = *pp;
+                unsigned EE_LONG **pp = &D_00130480.pkt;
+                unsigned EE_LONG *p = *pp;
 
-                *p++ = (unsigned int)st[0] | (unsigned long)(unsigned int)st[1] << 32;
+                *p++ = (unsigned int)st[0] | (unsigned EE_LONG)(unsigned int)st[1] << 32;
                 *pp = p;
                 *D_00130480.pkt++ = 2;
             } break;
             case 1:
                 iosFTOI4Vector(st, &pr->st[i]);
                 {
-                    unsigned long **pp = &D_00130480.pkt;
-                    unsigned long *p = *pp;
+                    unsigned EE_LONG **pp = &D_00130480.pkt;
+                    unsigned EE_LONG *p = *pp;
 
-                    *p++ = (unsigned int)st[0] | (unsigned long)(unsigned int)st[1] << 16;
+                    *p++ = (unsigned int)st[0] | (unsigned EE_LONG)(unsigned int)st[1] << 16;
                     *pp = p;
                     *D_00130480.pkt++ = 3;
                 }
@@ -574,24 +575,24 @@ static void func_00011348(GlPrim *pr)
         }
         if (D_00130480.persp)
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)*(unsigned int *)&q << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)*(unsigned int *)&q << 32,
                    1);
         else
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)0x3F800000 << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)0x3F800000 << 32,
                    1);
         {
             GlState *g = &D_00130480;
-            unsigned long **pp = &g->pkt;
-            unsigned long *p = *pp;
+            unsigned EE_LONG **pp = &g->pkt;
+            unsigned EE_LONG *p = *pp;
 
-            *p++ = (unsigned long)xyz[0] | (unsigned long)xyz[1] << 16 |
-                   (unsigned long)(unsigned int)((float)(xyz[2] >> 4) * g->zScale) << 32 |
-                   (unsigned long)g->fog << 56;
+            *p++ = (unsigned EE_LONG)xyz[0] | (unsigned EE_LONG)xyz[1] << 16 |
+                   (unsigned EE_LONG)(unsigned int)((float)(xyz[2] >> 4) * g->zScale) << 32 |
+                   (unsigned EE_LONG)g->fog << 56;
             *pp = p;
             *D_00130480.pkt++ = 4;
         }
@@ -714,7 +715,7 @@ static void func_00011AF0(void)
                 int c;
                 j = i - 1;
                 c = 2;
-                __asm__ volatile("");
+                ASM_BARRIER_VOLATILE("");
                 o = &D_00130480.work[0];
                 o1 = &D_00130480.work[1];
                 for (k = 0; j <= i; j++, k++) {
@@ -740,7 +741,7 @@ static void func_00011AF0(void)
                 int c;
                 j = i - 2;
                 c = 3;
-                __asm__ volatile("");
+                ASM_BARRIER_VOLATILE("");
                 o = &D_00130480.work[0];
                 o1 = &D_00130480.work[1];
                 for (k = 0; j <= i; j++, k++) {
@@ -890,7 +891,7 @@ static void func_000120C8(int transform)
         s128 *color = &g->color.q;
         float *normal = g->normal;
         float *m0 = g->lightVector.m[0];
-        register s128 *vtx __asm__("$7") = &g->v[0].q.color;
+        register s128 *vtx REGPIN("$7") = &g->v[0].q.color;
         s128 *dst = &vtx[g->n * 4];
 
         __asm__ __volatile__("lqc2 vf24, 0x0(%0)\n"
@@ -903,8 +904,8 @@ static void func_000120C8(int transform)
                              : "r"(color), "r"(normal), "r"(m0));
         {
             /* 255.0f is loaded into f1 and moved to a3 for the qmtc2. */
-            register float kf_ __asm__("$f1") = 255.0f;
-            register int k_ __asm__("$7");
+            register float kf_ REGPIN("$f1") = 255.0f;
+            register int k_ REGPIN("$7");
 
             __asm__("mfc1 %0, %1" : "=r"(k_) : "f"(kf_));
 
@@ -979,22 +980,22 @@ static void func_000124A0(int n)
         xyz[0] += 0x8000;
         xyz[1] += 0x8000;
         pktAdd(&D_00130480,
-               (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 | (unsigned long)rgba[2] << 16 |
-                   (unsigned long)rgba[3] << 24 | (unsigned long)0x3F800000 << 32,
+               (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 | (unsigned EE_LONG)rgba[2] << 16 |
+                   (unsigned EE_LONG)rgba[3] << 24 | (unsigned EE_LONG)0x3F800000 << 32,
                1);
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
             case 0:
                 pktAdd(&D_00130480,
-                       (unsigned int)stq[0] | (unsigned long)(unsigned int)stq[1] << 32, 2);
+                       (unsigned int)stq[0] | (unsigned EE_LONG)(unsigned int)stq[1] << 32, 2);
                 break;
             case 1:
                 iosFTOI4Vector(stq, st);
                 {
-                    unsigned long **pp = &D_00130480.pkt;
-                    unsigned long *p = *pp;
+                    unsigned EE_LONG **pp = &D_00130480.pkt;
+                    unsigned EE_LONG *p = *pp;
 
-                    *p++ = (unsigned int)stq[0] | (unsigned long)(unsigned int)stq[1] << 16;
+                    *p++ = (unsigned int)stq[0] | (unsigned EE_LONG)(unsigned int)stq[1] << 16;
                     *pp = p;
                     *D_00130480.pkt++ = 3;
                 }
@@ -1142,15 +1143,15 @@ static void func_000124A0(int n)
             switch (D_00130480.uv) {
             case 0:
                 pktAdd(&D_00130480,
-                       (unsigned int)stq[0] | (unsigned long)(unsigned int)stq[1] << 32, 2);
+                       (unsigned int)stq[0] | (unsigned EE_LONG)(unsigned int)stq[1] << 32, 2);
                 break;
             case 1:
                 iosFTOI4Vector(stq, st);
                 {
-                    unsigned long **pp = &D_00130480.pkt;
-                    unsigned long *p = *pp;
+                    unsigned EE_LONG **pp = &D_00130480.pkt;
+                    unsigned EE_LONG *p = *pp;
 
-                    *p++ = (unsigned int)stq[0] | (unsigned long)(unsigned int)stq[1] << 16;
+                    *p++ = (unsigned int)stq[0] | (unsigned EE_LONG)(unsigned int)stq[1] << 16;
                     *pp = p;
                     *D_00130480.pkt++ = 3;
                 }
@@ -1159,15 +1160,15 @@ static void func_000124A0(int n)
         }
         if (D_00130480.persp)
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)xyz[3] << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)xyz[3] << 32,
                    1);
         else
             pktAdd(&D_00130480,
-                   (unsigned long)rgba[0] | (unsigned long)rgba[1] << 8 |
-                       (unsigned long)rgba[2] << 16 | (unsigned long)rgba[3] << 24 |
-                       (unsigned long)0x3F800000 << 32,
+                   (unsigned EE_LONG)rgba[0] | (unsigned EE_LONG)rgba[1] << 8 |
+                       (unsigned EE_LONG)rgba[2] << 16 | (unsigned EE_LONG)rgba[3] << 24 |
+                       (unsigned EE_LONG)0x3F800000 << 32,
                    1);
         switch (D_00130480.prim) {
         case 0:
@@ -1747,7 +1748,7 @@ void glRotatez(float angle)
 
 void glZOffset(float offset) { D_00130480.zScale = offset; }
 
-void glSetReg(long reg, long data)
+void glSetReg(EE_LONG reg, EE_LONG data)
 {
     GlState *gl = &D_00130480;
 
@@ -1772,7 +1773,7 @@ void glSetLightColor(void *m) { iosCopyMatrix(&D_00130480.lightColor, m); }
 
 void gluSetWrapMode(int wrapS, int wrapT)
 {
-    unsigned long flags;
+    unsigned EE_LONG flags;
 
     glBeginWithDlLayerNo(8, iosDlGetLayer());
     flags = (unsigned int)(wrapS == 0);

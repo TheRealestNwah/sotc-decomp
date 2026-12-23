@@ -1,5 +1,6 @@
 /* The KERNEL integer color scaling Source group (iosMulMvec .. iosSwClip255Mvec). */
 
+#include "port.h"
 #include "kernel/iosIColScale.h"
 
 /* component-wise integer-vector multiplication. */
@@ -111,7 +112,7 @@ void iosIColAddVec(Col *out, int a, int b)
 /* clamps each word of $v0 to 0..255 and stores it. */
 static void iosSwClip255Mvec(IVector *dst)
 {
-    register s128 r __asm__("$2");
+    register s128 r REGPIN("$2");
 
     __asm__ __volatile__(
         "pceqw $8, $0, $0\n"

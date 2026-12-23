@@ -224,7 +224,7 @@ static inline void drawCorners(Sprite *s, Vec3 *vertices, unsigned int z, float 
     case 2:
         gsReg(0x47, 0x39001);
         gsReg(0x4A, 0);
-        gsReg(0x42, 0x8000000044UL);
+        gsReg(0x42, 0x8000000044ULL);
         gsReg(0, 0x54);
         gsReg(1, (u64)0x3F800000 << 32);
         gsReg(4, xyzf(&vertices[0].x, (u64)z << 32));
@@ -244,18 +244,18 @@ static inline void drawCorners(Sprite *s, Vec3 *vertices, unsigned int z, float 
         blend = 0;
         break;
     case 1:
-        gsReg(0x42, 0x8000000044UL);
+        gsReg(0x42, 0x8000000044ULL);
         break;
     case 2:
-        gsReg(0x42, 0x8000000048UL);
+        gsReg(0x42, 0x8000000048ULL);
         break;
     case 3:
-        gsReg(0x42, 0x8000000042UL);
+        gsReg(0x42, 0x8000000042ULL);
         break;
     case 4:
     case 5:
     case 6:
-        gsReg(0x42, 0x8000000054UL);
+        gsReg(0x42, 0x8000000054ULL);
         break;
     default:
         blend = 0;
@@ -421,18 +421,18 @@ static int func_00028E90(Sprite *s, float *v)
         ret = 0;
         break;
     case 1:
-        gsReg(0x42, 0x8000000044UL);
+        gsReg(0x42, 0x8000000044ULL);
         break;
     case 2:
-        gsReg(0x42, 0x8000000048UL);
+        gsReg(0x42, 0x8000000048ULL);
         break;
     case 3:
-        gsReg(0x42, 0x8000000042UL);
+        gsReg(0x42, 0x8000000042ULL);
         break;
     case 4:
     case 5:
     case 6:
-        gsReg(0x42, 0x8000000054UL);
+        gsReg(0x42, 0x8000000054ULL);
         break;
     default:
         ret = 0;

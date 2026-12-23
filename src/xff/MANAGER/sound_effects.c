@@ -7,6 +7,8 @@
  * branch layout. sound3DCalc stays in sound3DCalc.c: the Original calls it by
  * name, so it is another source file. */
 
+#include "port.h"
+
 typedef struct Partition Partition;
 
 typedef struct {
@@ -19,9 +21,9 @@ typedef struct {
 
 typedef struct {
     char unknown00[8];
-    unsigned long unknown08_0 : 37;
+    unsigned EE_LONG unknown08_0 : 37;
     unsigned int followGeometry : 1;
-    unsigned long unknown08_38 : 26;
+    unsigned EE_LONG unknown08_38 : 26;
     char unknown10[8];
     float volume;
     float currentVolume;
@@ -124,7 +126,7 @@ typedef struct SndSep {
 } SndSep;
 
 typedef struct {
-    long words[8];
+    EE_LONG words[8];
 } Block64;
 
 typedef struct {
@@ -158,8 +160,8 @@ typedef struct {
 
 typedef struct {
     char pad[8];
-    unsigned long pad0 : 37;
-    unsigned long playing : 1;
+    unsigned EE_LONG pad0 : 37;
+    unsigned EE_LONG playing : 1;
     char pad10[0x30];
     int state;
     SeInfo *info;
@@ -282,12 +284,12 @@ static void *func_000DCEF0(char *hd, SoundDefinition *bd, int size, void *flag, 
         {
             /* The Original forms &B_001502DC, then sets $a0, loads $a2 and sets $t0 in that order. */
             void *fn = flag != 0 ? (void *)func_000DD6C0 : (void *)T_000DD730;
-            register char *s __asm__("$4") = snd;
-            register void *bb __asm__("$6");
-            register int tt __asm__("$8");
-            __asm__ __volatile__("" : "+r"(s) : "r"(&B_001502DC));
+            register char *s REGPIN("$4") = snd;
+            register void *bb REGPIN("$6");
+            register int tt REGPIN("$8");
+            ASM_BARRIER_VOLATILE("" : "+r"(s) : "r"(&B_001502DC));
             bb = B_001502DC;
-            __asm__ __volatile__("" : "+r"(bb));
+            ASM_BARRIER_VOLATILE("" : "+r"(bb));
             tt = t1;
             sndBDOpen(s, fn, bb, 0x10000, tt);
         }
@@ -446,7 +448,7 @@ int seLoadHDFile(int file, int unused, int size)
 static int func_000DD6C0(void)
 {
     int n;
-    register int ret __asm__("$2") = 0;
+    register int ret REGPIN("$2") = 0;
 
     n = B_001502C8 > 0x10000 ? 0x10000 : B_001502C8;
     if (B_001502C8 > 0) {

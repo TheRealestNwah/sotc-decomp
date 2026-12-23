@@ -1,6 +1,7 @@
 /* MANAGER game utilities (0x1CD0 to 0x7A48): yaw/pitch arithmetic, direction regions, motion limits and
  * object queries. */
 
+#include "port.h"
 #include "manager/gameutil.h"
 
 #include "vu0.h"
@@ -35,7 +36,7 @@ extern void *GetLayoutParentObj(void *);
 
 extern float *GetGeometryPointerSurfacePlane(char *);
 
-extern int GetParentCharColAttr(long *, char *);
+extern int GetParentCharColAttr(EE_LONG *, char *);
 
 extern void SetCharacterClassRootQuaternionWithInterpolationGeometry(void *, void *);
 
@@ -699,7 +700,7 @@ static inline int is_sandwich(Vec4s *xa, Vec4s *xc, Vec4s *xb)
     Vec4 t1;
     Vec4 t2;
     Vec4 t3;
-    register int r __asm__("$3");
+    register int r REGPIN("$3");
 
     vu0_cross(&t1, xb, xa);
     vu0_cross(&t2, xb, xc);
@@ -741,15 +742,15 @@ int GAMEUTIL_near_to_aim_pitch_dir(Vec4 *out, int *rot, Vec4 *cur, Vec4 *aim, in
             Vec4s *pb = &xb;
             Vec4s *pc = &xc;
             int s = is_sandwich(pa, pc, pb);
-            register int one asm("$2") = 1;
+            register int one REGPIN("$2") = 1;
 
             if (s == one) {
                 if (out == 0)
                     return one;
                 {
-                    register s128 q asm("$2") = aim->q;
+                    register s128 q REGPIN("$2") = aim->q;
                     out->q = q;
-                    __asm__("" : : "r"(q));
+                    ASM_BARRIER("" : : "r"(q));
                 }
                 return 1;
             }
@@ -881,8 +882,8 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
 
     i = a = 0.0f;
     b = i;
-    __asm__("" : "+f"(b));
-    __asm__("" : "=f"(c) : "0"(a));
+    ASM_BARRIER("" : "+f"(b));
+    ASM_COPY_F(c, a);
     for (i = 0; i < 3; i++) {
         float u = r[i] - q[i];
         float v = q[i] - p[i];
@@ -993,7 +994,7 @@ no:
     return 0;
 }
 
-int GAMEUTIL_get_parent_collision_attribute(long *out, char *object)
+int GAMEUTIL_get_parent_collision_attribute(EE_LONG *out, char *object)
 {
     return GetParentCharColAttr(out, object);
 }
@@ -1234,9 +1235,9 @@ float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4
     if (type == 0) {
         r = 1.0f - GAMEUTIL_get_dist_ratio(vu0_dist3(pos, center), x0, x1);
     } else {
-        register Vec4 *mp __asm__("$2") = m;
-        __asm__ volatile("");
-        __asm__("" : "+r"(mp));
+        register Vec4 *mp REGPIN("$2") = m;
+        ASM_BARRIER_VOLATILE("");
+        ASM_BARRIER("" : "+r"(mp));
         quatPosToMatrix(mp, quat, center);
         if (type == 1) {
             Vec4 ein = {.f = {x0, y0, z0, 1.0f}};
@@ -1833,7 +1834,7 @@ int GAMEUTIL_is_inside_of_region_yaw(float *lo, float *hi, float yaw, float cent
     if (hi != 0)
         *hi = b;
     d = a - b;
-    wrap = is_over_pi(d); __asm__("" : "+r"(wrap));
+    wrap = is_over_pi(d); ASM_BARRIER("" : "+r"(wrap));
     if ((a <= yaw && yaw <= b) || (b <= yaw && yaw <= a))
         return wrap == 0;
     return wrap != 0;
@@ -2209,7 +2210,7 @@ void GAMEUTIL_get_yaw_pitch_merge_dir(Vec4 *out, Vec4 *dir, Vec4 *pitch_dir)
         ang = -1.48352981f;
     }
     SetQuaternionByAxisRotateVWithNoRegularize(&q, (short)(int)(ang * 32768.0f / 3.14159255f), &axis);
-    { float (*mm)[4] = m; __asm__("" : "+r"(mm) : : "$2"); quatToMatrixM0(mm, &q, m); }
+    { float (*mm)[4] = m; ASM_BARRIER("" : "+r"(mm) : : "$2"); quatToMatrixM0(mm, &q, m); }
     iosApplyRotMatrix(out, m, dir);
 }
 
@@ -2252,14 +2253,14 @@ int GAMEUTIL_is_pitch_dir_sandwich(Vec4 *pa, Vec4 *pb, Vec4 *pc)
     V4 b = (V4){pb->f[1], 0.0f, pb->f[2], 0.0f};
     V4 c = (V4){pc->f[1], 0.0f, pc->f[2], 0.0f};
     V4 t[3];
-    register V4 *qa __asm__("$9") = &a;
-    register V4 *qc __asm__("$8") = &c;
-    __asm__("" : "+r"(qa), "+r"(qc));
+    register V4 *qa REGPIN("$9") = &a;
+    register V4 *qc REGPIN("$8") = &c;
+    ASM_BARRIER("" : "+r"(qa), "+r"(qc));
     vu0_cross(&t[0], &b, qa);
     vu0_cross(&t[1], &b, qc);
     if (t[0].y * t[1].y > 0.0f) {
         V4 *qc2;
-        __asm__("" : "+r"(qa));
+        ASM_BARRIER("" : "+r"(qa));
         qc2 = qc;
         vu0_cross(&t[2], qa, qc2);
         if (t[1].y * t[2].y > 0.0f) return 1;
@@ -2309,10 +2310,10 @@ int GAMEUTIL_is_pitch_dir_inside_of_region(Vec4 *out0, Vec4 *out1, Vec4 *dir, Ve
         V4 c = (V4){hi.f[1], 0.0f, hi.f[2], 0.0f};
         V4 t[3];
         /* Pinned so the address setups land in the Original's registers. */
-        register V4 *pa __asm__("$7") = &a;
-        register V4 *pb __asm__("$4") = &b;
-        register V4 *pc __asm__("$6") = &c;
-        register V4 *pt __asm__("$5") = t;
+        register V4 *pa REGPIN("$7") = &a;
+        register V4 *pb REGPIN("$4") = &b;
+        register V4 *pc REGPIN("$6") = &c;
+        register V4 *pt REGPIN("$5") = t;
         vu0_cross(pt, pb, pa);
         vu0_cross(&t[1], &b, &c);
         if (t[0].y * t[1].y > 0.0f) {
@@ -2452,12 +2453,12 @@ static inline int is_yaw_dir_sandwich_r3(Vec4 *a, Vec4 *b, Vec4 *c)
     Vec4 t1;
     Vec4 t2;
     Vec4 t3;
-    register int r asm("$3");
+    register int r REGPIN("$3");
     OUTER_PRODUCT(&t1, b, a);
     OUTER_PRODUCT(&t2, b, c);
     r = 0;
     if (t1.f[1] * t2.f[1] > 0.0f) {
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         OUTER_PRODUCT(&t3, a, c);
         r = t2.f[1] * t3.f[1] > 0.0f;
     }
@@ -2476,11 +2477,11 @@ int GAMEUTIL_near_to_aim_yaw_dir(Vec4 *out, int *rot, Vec4 *cur, float speed, Ve
     }
     {
         int s = is_yaw_dir_sandwich_r3(aim, &v, out);
-        register int one asm("$2") = 1;
+        register int one REGPIN("$2") = 1;
         if (s == one) {
             if (out == 0)
                 return one;
-            { register s128 t asm("$2") = aim->q; out->q = t; }
+            { register s128 t REGPIN("$2") = aim->q; out->q = t; }
             return 1;
         }
         return 0;

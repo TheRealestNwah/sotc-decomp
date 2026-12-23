@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "manager/lightcolman.h"
 
@@ -167,7 +168,7 @@ static int func_0007ACD0(char *w, char *obj, char *w2)
             }
         }
         if (idx == -1) {
-            *(long *)(obj + 0xC0) &= ~2;
+            *(EE_LONG *)(obj + 0xC0) &= ~2;
         } else {
             ((Vec4 *)(obj + 0x40))->q = ((Vec4 *)l)->q;
             *(float *)(obj + 0x4C) = *(float *)(l + 0x3C);
@@ -175,7 +176,7 @@ static int func_0007ACD0(char *w, char *obj, char *w2)
             vu0_clear(col + 0x10);
             vu0_clear(col + 0x20);
             iosMakeLightColorMatrix(obj + 0x80, col, col + 0x10, col + 0x20, &amb);
-            *(long *)(obj + 0xC0) |= 2;
+            *(EE_LONG *)(obj + 0xC0) |= 2;
         }
     } else {
         for (; i < 3; i++)
@@ -214,13 +215,13 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     case 0:
         globalLightCalcLightNum(s0, 0x1A);
         {
-            register int f __asm__("$3") = *(int *)(s0 + 0x110);
+            register int f REGPIN("$3") = *(int *)(s0 + 0x110);
 
             f |= 0x40;
-            __asm__("" : "+r"(f));
+            ASM_BARRIER("" : "+r"(f));
             *(int *)(s0 + 0x110) = f;
         }
-        { register s128 qv __asm__("$2") = L.v0.q; *(s128 *)(s0 + 0x10) = qv; }
+        { register s128 qv REGPIN("$2") = L.v0.q; *(s128 *)(s0 + 0x10) = qv; }
         *(float *)(s0 + 0x24) = 1.0f;
         CalcColorParamDistantLight(s0);
         GetQuaternionByDegEulerYXZ(s0, L.v10.f[0], L.v10.f[1], L.v10.f[2]);
@@ -230,8 +231,8 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     case 1:
         globalLightCalcLightNum(s0, 0x1A);
         other = base + 0x130;
-        { register int fl __asm__("$3") = *(int *)(s0 + 0x110); fl |= 0x80; *(int *)(s0 + 0x110) = fl; __asm__("" : "+r"(fl)); }
-        { register s128 qv __asm__("$2") = L.v0.q; *(s128 *)(other + 0x10) = qv; }
+        { register int fl REGPIN("$3") = *(int *)(s0 + 0x110); fl |= 0x80; *(int *)(s0 + 0x110) = fl; ASM_BARRIER("" : "+r"(fl)); }
+        { register s128 qv REGPIN("$2") = L.v0.q; *(s128 *)(other + 0x10) = qv; }
         *(float *)(other + 0x24) = 1.0f;
         CalcColorParamDistantLight(other);
         GetQuaternionByDegEulerYXZ(other, L.v10.f[0], L.v10.f[1], L.v10.f[2]);
@@ -240,8 +241,8 @@ void InitStageLightColMan(s128 *q, float *col, int type)
     case 2:
         globalLightCalcLightNum(s0, 0x1A);
         other = base + 0x170;
-        { register int fl __asm__("$3") = *(int *)(s0 + 0x110); fl |= 0x100; *(int *)(s0 + 0x110) = fl; __asm__("" : "+r"(fl)); }
-        { register s128 qv __asm__("$2") = L.v0.q; *(s128 *)(other + 0x10) = qv; }
+        { register int fl REGPIN("$3") = *(int *)(s0 + 0x110); fl |= 0x100; *(int *)(s0 + 0x110) = fl; ASM_BARRIER("" : "+r"(fl)); }
+        { register s128 qv REGPIN("$2") = L.v0.q; *(s128 *)(other + 0x10) = qv; }
         *(float *)(other + 0x24) = 1.0f;
         CalcColorParamDistantLight(other);
         GetQuaternionByDegEulerYXZ(other, L.v10.f[0], L.v10.f[1], L.v10.f[2]);
@@ -252,7 +253,7 @@ void InitStageLightColMan(s128 *q, float *col, int type)
         *(float *)(s0 + 0x11C) = 1.0f;
         *(int *)(s0 + 0x110) |= 0x40000;
         globalLightCalcLightNum(s0, 0x19);
-        { register s128 qv __asm__("$2") = L.v0.q; *(s128 *)(s0 + 0x100) = qv; }
+        { register s128 qv REGPIN("$2") = L.v0.q; *(s128 *)(s0 + 0x100) = qv; }
         *(float *)(s0 + 0x12C) = 1.0f;
         CalcColorParamAmbientLight(s0);
         break;

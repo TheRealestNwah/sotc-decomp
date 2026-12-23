@@ -41,6 +41,7 @@
  *   shares "%s" and "-----"). D_0012FDE0..D_0012FDEC stay extern until those join the file.
  */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/debug.h"
@@ -59,7 +60,7 @@ extern void kprintfContextCentering(void *, const char *, ...);
 extern int GetCharacterClassCurAnimationTotalFrame(char *);
 extern float GetCharacterClassCurAnimationCurFrame(char *);
 extern const char *DebugGetAnimObjName(char *);
-extern int DebugGetParentCharColAttr(long *, void *);
+extern int DebugGetParentCharColAttr(EE_LONG *, void *);
 extern void glDrawLineStrip(s128 *, int, void *, float *, int);
 extern void glDrawNull(float, s128 *, float *, int);
 extern void *iosgluCreateObject(void *);
@@ -162,7 +163,7 @@ static void func_00000038(void)
     }
     kColor(0, 1.0f, 0.4f, 0.4f, 1.0f);
     kPrintf(x, y, "%s", buf);
-    { register float r __asm__("$f12") = 1.0f; register float g __asm__("$f13") = r; register float b __asm__("$f14") = r; register float a __asm__("$f15") = r; kColor(0, r, g, b, a); }
+    { register float r REGPIN("$f12") = 1.0f; register float g REGPIN("$f13") = r; register float b REGPIN("$f14") = r; register float a REGPIN("$f15") = r; kColor(0, r, g, b, a); }
     }
 }
 
@@ -227,7 +228,7 @@ int DEBUG_update_direction(s128 *out, s128 *in, int pad2)
         }
     }
     {float ys = y < 0.0f ? y * -y : y * y;
-    register float xs __asm__("$f12"); if (x < 0.0f) { register float n __asm__("$f0") = -x; xs = x * n; } else xs = x * x;
+    register float xs REGPIN("$f12"); if (x < 0.0f) { register float n REGPIN("$f0") = -x; xs = x * n; } else xs = x * x;
     x = xs;
     if (ys == 0.0f && x == 0.0f) {
         return 0;
@@ -758,7 +759,7 @@ static char *D_00130140[128] = {
     "SPL_NOT_USE126",
 };
 
-float DEBUG_disp_collision_attribute_info(unsigned long a, void *ctx, float x, float y, float h)
+float DEBUG_disp_collision_attribute_info(unsigned EE_LONG a, void *ctx, float x, float y, float h)
 {
     iosSetKPrintfLocateContext(ctx, x, y);
     kprintfContext(ctx, "BOSS   : %d  SLIP   : %d", a & 1, (a & 2) >> 1);
@@ -770,7 +771,7 @@ float DEBUG_disp_collision_attribute_info(unsigned long a, void *ctx, float x, f
     kprintfContext(ctx, "CAMERA : %d  EVENT  : %d", (a >> 15) & 0x3F, (a >> 21) & 0xF);
     y += h;
     iosSetKPrintfLocateContext(ctx, x, y);
-    kprintfContext(ctx, "PATH   : %d", (a & 0x2000000000000000UL) >> 61);
+    kprintfContext(ctx, "PATH   : %d", (a & 0x2000000000000000ULL) >> 61);
     y += h;
     y += h * 0.3f;
     iosSetKPrintfLocateContext(ctx, x, y);
@@ -783,13 +784,13 @@ float DEBUG_disp_collision_attribute_info(unsigned long a, void *ctx, float x, f
     kprintfContext(ctx, "ACTION : %s", D_0012FF68[(int)((a >> 26) & 0x1F)]);
     y += h;
     iosSetKPrintfLocateContext(ctx, x, y);
-    kprintfContext(ctx, "ETC    : %s", D_001300C0[(int)((a & 0xF80000000UL) >> 31)]);
+    kprintfContext(ctx, "ETC    : %s", D_001300C0[(int)((a & 0xF80000000ULL) >> 31)]);
     y += h;
     iosSetKPrintfLocateContext(ctx, x, y);
-    kprintfContext(ctx, "CAM_PLACE : %s", D_0012FFE8[(int)((a & 0x3F000000000UL) >> 36)]);
+    kprintfContext(ctx, "CAM_PLACE : %s", D_0012FFE8[(int)((a & 0x3F000000000ULL) >> 36)]);
     y += h;
     iosSetKPrintfLocateContext(ctx, x, y);
-    kprintfContext(ctx, "CAM_OPT   : %s", D_00130090[(int)((a & 0x3C0000000000UL) >> 42)]);
+    kprintfContext(ctx, "CAM_OPT   : %s", D_00130090[(int)((a & 0x3C0000000000ULL) >> 42)]);
     y += h;
     iosSetKPrintfLocateContext(ctx, x, y);
     kprintfContext(ctx, "DP        : %s", D_00130140[(int)((a >> 47) & 0x7F)]);
@@ -809,15 +810,15 @@ static inline const char *parent_layout_name_or_dashes(void *obj)
     return parent_layout_name(obj, "-----");
 }
 
-void DEBUG_disp_center_collision_attribute_info(unsigned long a, void *ctx)
+void DEBUG_disp_center_collision_attribute_info(unsigned EE_LONG a, void *ctx)
 {
     kprintfContextCentering(ctx, "BOSS:%d SLIP:%d GRIP:%d EVENT:%d DAMAGE %d PATH:%d \n", a & 1, (a & 2) >> 1, (a & 4) >> 2, (a >> 21) & 0xF, (a & 8) >> 3,
-                            (a & 0x2000000000000000UL) >> 61);
+                            (a & 0x2000000000000000ULL) >> 61);
     kprintfContextCentering(ctx, "PARTS:%s MATERIAL:%s ACTION:%s ETC:%s DP:%s \n", D_0012FDF8[(int)((a & 0x3F0) >> 4)], D_0012FEE8[(int)((a & 0x7C00) >> 10)],
-                            D_0012FF68[(int)((a >> 26) & 0x1F)], D_001300C0[(int)((a & 0xF80000000UL) >> 31)],
+                            D_0012FF68[(int)((a >> 26) & 0x1F)], D_001300C0[(int)((a & 0xF80000000ULL) >> 31)],
                             D_00130140[(int)((a >> 47) & 0x7F)]);
-    kprintfContextCentering(ctx, "CAMERA %d CAM_PLACE:%s CAM_OPT:%s\n", (a >> 15) & 0x3F, D_0012FFE8[(int)((a & 0x3F000000000UL) >> 36)],
-                            D_00130090[(int)((a & 0x3C0000000000UL) >> 42)]);
+    kprintfContextCentering(ctx, "CAMERA %d CAM_PLACE:%s CAM_OPT:%s\n", (a >> 15) & 0x3F, D_0012FFE8[(int)((a & 0x3F000000000ULL) >> 36)],
+                            D_00130090[(int)((a & 0x3C0000000000ULL) >> 42)]);
 }
 
 void doit_debug_utility(float fparg0)
@@ -994,7 +995,7 @@ void DEBUG_disp_box_object(float *pos, float *quat, float *size, float *color)
 
 float DEBUG_disp_collision_attribute_info_extend(void *obj, void *ctx, float x, float y, float lineHeight)
 {
-    long attr = 0;
+    EE_LONG attr = 0;
 
     if (DebugGetParentCharColAttr(&attr, obj) == 1) {
         iosSetKPrintfLocateContext(ctx, x, y);
@@ -1006,7 +1007,7 @@ float DEBUG_disp_collision_attribute_info_extend(void *obj, void *ctx, float x, 
 
 float DEBUG_disp_collision_name(void *obj, void *ctx, float x, float y, float lineHeight)
 {
-    long attr = 0;
+    EE_LONG attr = 0;
 
     if (DebugGetParentCharColAttr(&attr, obj) == 1) {
         iosSetKPrintfLocateContext(ctx, x, y);

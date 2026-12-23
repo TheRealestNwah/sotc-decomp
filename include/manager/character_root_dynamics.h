@@ -5,6 +5,7 @@
  * against the collision, and the queries around it. Structs are padded views: only the fields the file reads are
  * named. */
 
+#include "port.h"
 #include "common.h"
 
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
@@ -71,8 +72,8 @@ typedef struct Character {
     char pad1C4[0x53C - 0x1C4];
     char noChain;                       /* 0x53C */
     char pad53D[0x690 - 0x53D];
-    long attribute;                     /* 0x690 */
-    long attributeCopy;                 /* 0x698 */
+    EE_LONG attribute;                     /* 0x690 */
+    EE_LONG attributeCopy;                 /* 0x698 */
     Vec4 plane;                         /* 0x6A0 */
     char pad6B0[0x6B4 - 0x6B0];
     float slope;                        /* 0x6B4 */
@@ -289,7 +290,7 @@ typedef struct {
 
 typedef union {
     s128 vector;
-    long words[2];
+    EE_LONG words[2];
 } GeometryAttribute;
 
 typedef struct { Vec4 geometry[4]; Vec4 position; } CollisionPoint;
@@ -352,7 +353,7 @@ extern int FlushCollisionWork(void *);
 extern void ForceUnparentLayoutObj(void *);
 extern void getBossDBInfo(void *, void *);
 extern void * GetCharacterClass(void *);
-extern unsigned long * GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG * GetCollisionDBAttributeAdr(void *);
 extern int GetCollisionDBCallBack(void *, void *, void *, void *, void *, int, int, int (*)(), void *);
 extern void GetCollisionDBCurrentPointOnLastPlane(void *, void *, void *);
 extern int GetCollisionDBEdgeInfoNext3(void *, void *);
@@ -537,7 +538,7 @@ void charrootdyn_resetkeepcolhitstatus(void *arg0);
 void charrootdyn_restoreposition(float *out, int id, float *quat, float *pos, float *vec, int flag);
 float charrootdyn_getCharaFront_PlaneTopDifferenceXZAngle(Vec4 *q, void *x);
 void charrootdyn_getRegularColFinderPosition(void *dst, char *a1, void *q, void *pos);
-long charrootdyn_getCollisionAttribute(void *geometry);
+EE_LONG charrootdyn_getCollisionAttribute(void *geometry);
 void charrootdyn_getOffsetGlobalPos(Vec4 *out, char *chara, float z, float x);
 void charrootdyn_getForceLimitMode(char *pa0, char *pa1);
 void charrootdyn_getNoLimitMode(void *arg0, void *arg1);

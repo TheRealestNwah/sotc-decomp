@@ -1,5 +1,6 @@
 /* A character's motion changes and animation: applies requested and predicted motion changes, steps the
  * playing motion, turns the root and keeps the addition animations running. */
+#include "port.h"
 #include "manager/character_motion.h"
 #include "vu0.h"
 
@@ -817,9 +818,9 @@ static void func_00052EA8(void *object, CharacterClass *cls, Shift *shift, float
  * the Original. The empty asm after the prologue loads schedules the vidx/vcls spills like the Original, a
  * block-local float for the blend frames gives the Original's float registers, and an empty asm after the
  * motion reference lookup closes the last diffs. */
-static long func_00053058(void *object, int idx, Shift *info_, Motion *res, float frames)
+static EE_LONG func_00053058(void *object, int idx, Shift *info_, Motion *res, float frames)
 {
-    register Shift *info __asm__("$23") = info_;
+    register Shift *info REGPIN("$23") = info_;
     volatile int vidx;
     CharacterClass *volatile vcls;
     volatile int ret;
@@ -832,7 +833,7 @@ static long func_00053058(void *object, int idx, Shift *info_, Motion *res, floa
     DldTable *table;
     Motion *cur;
     void (*func)(void *);
-    register CharacterClass *chr __asm__("$22");
+    register CharacterClass *chr REGPIN("$22");
     Motion *motion;
     int i;
     int n;
@@ -848,7 +849,7 @@ static long func_00053058(void *object, int idx, Shift *info_, Motion *res, floa
     vcls = cls;
     reference = &info->ref;
     i = vidx;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     tab = cls->additions;
     encoded = *reference;
     offset = encoded & 0x3FFFF;
@@ -857,7 +858,7 @@ static long func_00053058(void *object, int idx, Shift *info_, Motion *res, floa
         table = *(DldTable **)((char *)reference - offset);
     else
         table = 0;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     cur = 0;
     if (table != 0 && (char *)table != DldSysUndefSymbol)
         cur = (Motion *)(table->data + ((encoded >> 18) & 0xFFF) * table->type->size);
@@ -959,7 +960,7 @@ static void func_000532C8(void *object, void *target, float frames)
         void *kind = dldEntry(&s->kind);
 
         if (kind != always &&
-            ({ void *e = dldEntry(&s->target); register void *vt __asm__("$3") = vtarget; e == vt; })) {
+            ({ void *e = dldEntry(&s->target); register void *vt REGPIN("$3") = vtarget; e == vt; })) {
             int j = findPlaying(cls, kind);
 
             if (j >= 0) {
@@ -969,13 +970,13 @@ static void func_000532C8(void *object, void *target, float frames)
             }
         }
     }
-    if (({ register int fv __asm__("$3") = found; fv; }) == 0) {
+    if (({ register int fv REGPIN("$3") = found; fv; }) == 0) {
         s = tab;
         if (n > 0) {
             i = n;
             do {
                 if (dldEntry(&s->kind) == always &&
-                    ({ void *e = dldEntry(&s->target); register void *vt __asm__("$3") = vtarget; e == vt; }))
+                    ({ void *e = dldEntry(&s->target); register void *vt REGPIN("$3") = vtarget; e == vt; }))
                     func_00052EA8(object, cls, s, frames);
                 i--;
                 s++;
@@ -996,7 +997,7 @@ static inline void scaleXZ(Vec4 *out, Vec4 *a, float factor)
 
 static inline void quatApply(Vec4 *out, Vec4 *q, Vec4 *v)
 {
-    __asm__("" : "+r"(out));
+    ASM_BARRIER("" : "+r"(out));
     __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0(%1)\n"
@@ -1109,9 +1110,9 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
         }
     } else if (in != 0) {
         {
-            register Vec4 *o __asm__("$3") = &vel;
+            register Vec4 *o REGPIN("$3") = &vel;
 
-            __asm__ __volatile__("" : "+r"(o));
+            ASM_BARRIER_VOLATILE("" : "+r"(o));
             quatApply(o, cc->rootQuat, in);
         }
     } else {
@@ -1496,9 +1497,9 @@ static void func_00055610(void *object, unsigned int *reference)
 
                 scale = (1.0f - t) + rate * t;
             }
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             env->x50 *= scale;
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
         }
     }
     {
@@ -1603,7 +1604,7 @@ static inline void rotateInto(Vec4 *out, Vec4 *q, Vec4 *v)
 {
     Vec4 *o = out;
 
-    __asm__("" : "+r"(o));
+    ASM_BARRIER("" : "+r"(o));
     rotateVector(o, q, v);
 }
 
@@ -1632,7 +1633,7 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
                 if (c->interpRatio < 1.0f || motion == 0) {
                     GetCharacterClassMotionFrontDirection(&from, c);
                     vu0_quatConj(&a, c->rootQuat);
-                    __asm__ __volatile__("");
+                    ASM_BARRIER_VOLATILE("");
                     rotateInto(&from, &a, &from);
                 } else {
                     if (skeleton != 0) {
@@ -1935,15 +1936,15 @@ static inline void request(MotionPrediction *req, CharacterClass *c, CharAnim *w
     MotionRequest *p;
     Motion *cur;
     int n, hit;
-    register int i asm("$20");
+    register int i REGPIN("$20");
 
     n = c->requestCount != 0;
     {
-        register void *a asm("$4") = c->request[0].kind;
-        register void *b asm("$3") = c->request[0].orient;
+        register void *a REGPIN("$4") = c->request[0].kind;
+        register void *b REGPIN("$3") = c->request[0].orient;
         void *f = n ? a : 0;
 
-        __asm__("" : "+r"(a) : "r"(f));
+        ASM_BARRIER("" : "+r"(a) : "r"(f));
         req->request = f;
         list[0].orient = b;
         list[0].kind = a;
@@ -1962,7 +1963,7 @@ static inline void request(MotionPrediction *req, CharacterClass *c, CharAnim *w
                 int r;
 
                 {
-                    register void *a asm("$8") = p->kind;
+                    register void *a REGPIN("$8") = p->kind;
                     void *b = p->orient;
 
                     req->request = a;
@@ -2088,7 +2089,7 @@ static int func_00056C50(void *object, float dt)
                 i++;
                 *(int *)((char *)da + o) = *(int *)((char *)sa + o);
                 *(int *)((char *)db + o) = *(int *)((char *)sb + o);
-                __asm__("" : "+r"(i));
+                ASM_BARRIER("" : "+r"(i));
             } while (i <= 0);
         }
         break;
@@ -2203,7 +2204,7 @@ static int func_00056F60(void *object, float dt)
         advance = 1;
     }
     /* Keeps gcc from sharing one load of the motion between the paths below. */
-    __asm__("" : : : "memory");
+    ASM_BARRIER("" : : : "memory");
     if (advance) {
         Motion *old = anim->motion;
 
@@ -2487,10 +2488,10 @@ void PredictMotionChangeState(MotionPrediction *res, void *object, void *kind)
     } pr;
     int r;
     Motion *key;
-    register int one asm("$2") = 1;
-    register void *s asm("$8");
+    register int one REGPIN("$2") = 1;
+    register void *s REGPIN("$8");
 
-    __asm__ volatile("" : "+r"(one));
+    ASM_BARRIER_VOLATILE("" : "+r"(one));
     pr.anim = cls->anim;
     {
         MotionPrediction *a0;
@@ -2509,7 +2510,7 @@ void PredictMotionChangeState(MotionPrediction *res, void *object, void *kind)
         res->valid = 0;
         res->request = s;
         res->orient = 0;
-        __asm__("" : : "r"(one), "r"(s));
+        ASM_BARRIER("" : : "r"(one), "r"(s));
         pr.flag = 0;
         r = ((PredictKindInRegister)func_00053F80)(a0, a1, a2, a3);
     }

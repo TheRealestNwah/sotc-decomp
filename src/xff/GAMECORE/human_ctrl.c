@@ -4,6 +4,7 @@
    quaternion and its inverse, the target direction in character space and the turn
    target positions. */
 
+#include "port.h"
 #include "vu0.h"
 #include "gamecore/human_ctrl.h"
 
@@ -95,7 +96,7 @@ void updateHumanCtrlWork(int obj, HumanCtrl *st, char *path)
 
     _initBaseMoveTmpWork(obj, p, st, path);
     {
-        register float *m __asm__("$3") = (float *)w.mtx;
+        register float *m REGPIN("$3") = (float *)w.mtx;
         quatToMatrix(m, (float *)(w.chr + 0x470));
         m += 12;
         vu0_clear(m);
@@ -173,7 +174,7 @@ static void humanCalcDirections(HumanWork *w)
         } else {
             *(u128 *)((char *)w + 0x120) = **(u128 **)((char *)w + 0xC);
             *(u128 *)((char *)w + 0x150) = *(u128 *)(w->path + 0xB0);
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             w->f144 = *(int *)(w->path + 0xA8);
         }
         vu0_sub4(&d0, w->x120, *(void **)(*(char **)&w->layout + 0x134));

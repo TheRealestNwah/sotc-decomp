@@ -1,5 +1,6 @@
 /* The KERNEL GS packet builder Source group (gsRegBegin .. gsBoxLine). */
 
+#include "port.h"
 #include "kernel/gspacket.h"
 
 extern GsPacket *D_00040BF4;
@@ -11,15 +12,15 @@ extern void iosDlChainTailCurrent(void *);
 extern void iosFTOI4Vector(int *out, float *in);
 /* Original reloads D_00040BF4 after every store: needs -fno-strict-aliasing (config/ee_cflags.json) */
 
-static __inline__ void GSREG(long reg, long data)
+static __inline__ void GSREG(EE_LONG reg, EE_LONG data)
 {
     if (D_00040BF4->err == 0) {
         *D_00040BF4->cur++ = data;
         *D_00040BF4->cur++ = reg;
     }
 }
-#define RGBAQ(c) ((long)(c)[0] | ((long)(c)[1] << 8) | ((long)(c)[2] << 16) | ((long)(c)[3] << 24) | ((long)0x3F800000 << 32))
-#define XYZ(x, y) (((x) + 0x8000) | ((long)((y) + 0x8000) << 16) | ((long)-1 << 32))
+#define RGBAQ(c) ((EE_LONG)(c)[0] | ((EE_LONG)(c)[1] << 8) | ((EE_LONG)(c)[2] << 16) | ((EE_LONG)(c)[3] << 24) | ((EE_LONG)0x3F800000 << 32))
+#define XYZ(x, y) (((x) + 0x8000) | ((EE_LONG)((y) + 0x8000) << 16) | ((EE_LONG)-1 << 32))
 
 u64 *gsRegBegin(void)
 {
@@ -168,7 +169,7 @@ void gsReglistEnd(int prim)
 
 void gsBox(float *rect, int *fill, int *line)
 {
-    union { int i[4]; long l[2]; } v;
+    union { int i[4]; EE_LONG l[2]; } v;
 
     gsRegBegin();
     iosFTOI4Vector(v.i, rect);
@@ -188,7 +189,7 @@ void gsBox(float *rect, int *fill, int *line)
 
 void gsBox2(float *rect, int *fill, int *line, int w)
 {
-    union { int i[4]; long l[2]; } v;
+    union { int i[4]; EE_LONG l[2]; } v;
 
     gsRegBegin();
     iosFTOI4Vector(v.i, rect);
@@ -211,18 +212,18 @@ void gsBox2(float *rect, int *fill, int *line, int w)
 
 void gsBoxLine(float *rect, int *color, int w)
 {
-    union { int i[4]; long l[2]; } v;
-    long prim, p2;
-    register GsPacket *c __asm__("$5");
+    union { int i[4]; EE_LONG l[2]; } v;
+    EE_LONG prim, p2;
+    register GsPacket *c REGPIN("$5");
 
     gsRegBegin();
     iosFTOI4Vector(v.i, rect);
     c = D_00040BF4;
     if (c->err == 0) {
-        do { *c->cur++ = ((long)0x80 << 32) | 0x44; } while (0);
+        do { *c->cur++ = ((EE_LONG)0x80 << 32) | 0x44; } while (0);
         {
-            long r = 0x42;
-            __asm__("" : "+r"(r));
+            EE_LONG r = 0x42;
+            ASM_BARRIER("" : "+r"(r));
             *D_00040BF4->cur++ = r;
         }
         GSREG(0x47, 0x31001);
@@ -320,7 +321,7 @@ void spriteTexFast(int x, int y, int w, int h, unsigned int z, SpriteUV *uv, int
 }
 
 /* Appends a GS register write in A+D form (data, then register address). */
-void gsReg(long reg, long data)
+void gsReg(EE_LONG reg, EE_LONG data)
 {
     GSREG(reg, data);
 }

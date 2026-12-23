@@ -1,3 +1,4 @@
+#include "port.h"
 #include "skeleton.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -223,7 +224,7 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
             }
             rankByValue(rank, 3, 8, dist);
             {
-                register float x asm("$f1") = entry->scale[0];
+                register float x REGPIN("$f1") = entry->scale[0];
                 scale.v[0] = x;
             }
             scale.v[1] = entry->scale[1];

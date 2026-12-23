@@ -1,3 +1,4 @@
+#include "port.h"
 #include "kernel/sg2smfp.h"
 
 extern unsigned char B_000E11C0;
@@ -118,7 +119,7 @@ static void func_0002CE90(Smfp *p)
     B_000E11D0[B_000E19D0++] = a;
 }
 
-static inline void copySysEx(Smfp *p, unsigned long len)
+static inline void copySysEx(Smfp *p, unsigned EE_LONG len)
 {
     unsigned char *src = p->p60;
     unsigned int n = len;
@@ -127,13 +128,13 @@ static inline void copySysEx(Smfp *p, unsigned long len)
         B_000E11D0[B_000E19D0++] = *src++;
     }
     /* Keep the full length live so GCC truncates it again after the copy. */
-    __asm__("" : "+r"(len));
+    ASM_BARRIER("" : "+r"(len));
     p->p60 += (int)len;
 }
 
 static void func_0002CF10(Smfp *p)
 {
-    unsigned long len;
+    unsigned EE_LONG len;
     unsigned char type;
     unsigned char size;
     unsigned int tempo;

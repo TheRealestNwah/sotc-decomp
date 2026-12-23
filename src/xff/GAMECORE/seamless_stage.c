@@ -1,6 +1,7 @@
 /* Seamless stage: splits the stage into chips and loads and unloads each chip's models and map data around the
  * camera (original offsets 0x1EA58-0x24C30).
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/seamless_stage.h"
@@ -52,7 +53,7 @@ void getStageChipID(float *pos, ChipID *x, ChipID *z)
 int getStageAreaIndexByPos(float *pos)
 {
     int row, col;
-    long r0;
+    EE_LONG r0;
     float fx = -pos[0] - D_0017A340.offsetX;
     float fz = -pos[2] - D_0017A340.offsetZ;
     col = (int)(fx / D_0017A340.chipW);
@@ -64,7 +65,7 @@ int getStageAreaIndexByPos(float *pos)
         col = -1;
     if (r0 < 0 || r0 > D_0017A340.areaH - 1)
         row = -1;
-    __asm__("" : "+r"(row));
+    ASM_BARRIER("" : "+r"(row));
     return areaIndex(col, row);
 }
 
@@ -905,7 +906,7 @@ static inline void setRange(int near, int extra)
 /* The empty asm keeps the last compared distance live up to the call, as the Original's branches need. */
 static inline void loadNear(int idX, int idZ, int cx, int cz, float dist)
 {
-    __asm__("" : "+r"(idZ) : "f"(dist));
+    ASM_BARRIER("" : "+r"(idZ) : "f"(dist));
     unloadFarChips(idX, idZ, cx, cz);
 }
 
@@ -1813,8 +1814,8 @@ static void deleteChipObjThread(void *obj)
     char *s = *(char **)l->model;
 
     _isysDeleteGroup(s, D_0017A3AC, 0);
-    *(long *)(l->model + 0x260) |= 0x10;
-    iosMallocSetExecGarbageCallback(*(long *)(s + 0x1C), (void *)-1, 0);
+    *(EE_LONG *)(l->model + 0x260) |= 0x10;
+    iosMallocSetExecGarbageCallback(*(EE_LONG *)(s + 0x1C), (void *)-1, 0);
     isysRequestDeleteObj(s);
     isysRequestDeleteObj(obj);
 }

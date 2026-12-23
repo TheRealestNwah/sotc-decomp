@@ -1,5 +1,6 @@
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
+#include "port.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -85,9 +86,9 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
   float d1[4];
   int work = GetSCRCharaAIWorkPtr() + 0x10;
   char *lay = GetLayoutClass(obj);
-  register PathInfo *info __asm__("$19") = getPathInfo(work);
-  register int i __asm__("$21");
-  register int *pp __asm__("$20");
+  register PathInfo *info REGPIN("$19") = getPathInfo(work);
+  register int i REGPIN("$21");
+  register int *pp REGPIN("$20");
   pts[0] = getPointDataFromEvent(work, ev0, &ids[0]);
   pts[1] = getPointDataFromEvent(work, ev1, &ids[1]);
   if (pts[0] == 0)
@@ -117,10 +118,10 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
       next = line[1];
     }
     p = getPointData(info->pts, next);
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     {
-    register float *pa __asm__("$4") = (float *) *pp;
-    register float *lp __asm__("$2") = *((float **) (lay + 0x134));
+    register float *pa REGPIN("$4") = (float *) *pp;
+    register float *lp REGPIN("$2") = *((float **) (lay + 0x134));
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                          "lqc2 vf6, 0x0(%2)

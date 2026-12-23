@@ -1,5 +1,8 @@
 /* Lists of MANAGER objects sorted by depth, spread over 2^n buckets. mode 0 goes from the smallest z up and
  * mode 1 from the largest z down. */
+
+#include "port.h"
+
 typedef struct SortObj {
     void *object;
     float z;
@@ -82,17 +85,17 @@ void AddSortObj(SortList *l, SortObj *o)
 /* The object after cur, or the first one when cur is 0. */
 SortObj *GetNextSortObj(SortList *l, SortObj *cur)
 {
-    register SortObj *next asm("$3");
+    register SortObj *next REGPIN("$3");
     SortObj *o;
     int n;
 
     if (cur == 0) {
         int i = 0;
-        register int limit asm("$3") = l->count;
+        register int limit REGPIN("$3") = l->count;
         int count;
 
         /* Keep the initial load separate from the loop bound copy. */
-        __asm__("" : "+r"(limit));
+        ASM_BARRIER("" : "+r"(limit));
         count = limit;
         for (; i < count; i++) {
             l->current = i;

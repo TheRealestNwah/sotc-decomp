@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
@@ -41,7 +42,7 @@ extern char *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void *getPlayerColCont2(int);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightMoveStop;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackHead;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackBody;
@@ -136,7 +137,7 @@ int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float m
             t = u;
         }
         if (stopTime <= t) {
-            register int *p asm("$3") = ScriptCtrlDef_SCRKnightMoveStop; /* pins the pointer to $v1 like the Original */
+            register int *p REGPIN("$3") = ScriptCtrlDef_SCRKnightMoveStop; /* pins the pointer to $v1 like the Original */
 
             CharaCtrlSetScriptCtrlStatus(chara, p[1]);
             flag = ai->flags;
@@ -153,7 +154,7 @@ int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float m
     }
     if (flag & 4) {
         ai->shakeTimer += DT;
-        __asm__ volatile("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         if (COL(0x10) || COL(0x20)) {
             ai->shakeTimer += DT;
         }

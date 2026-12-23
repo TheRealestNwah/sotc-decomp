@@ -1,5 +1,6 @@
 /* IOP device init and the keyboard and mouse polling (sceSifCallRpc to the IOP). */
 
+#include "port.h"
 #include "kernel/iosiopdev.h"
 
 extern int B_000C3950;
@@ -160,7 +161,7 @@ static void func_0001F070(void) {
                     b0 = ev[1];
                     /* Not a barrier (it has an output): makes the port and pad stores wait
                      * for the first load, so sched1 keeps them after the b[] stores. */
-                    asm("" : "=m"(t.port) : "m"(e.port), "m"(e.pad), "r"(b0));
+                    ASM_BARRIER("" : "=m"(t.port) : "m"(e.port), "m"(e.pad), "r"(b0));
                     e.b[0] = b0;
                     e.b[1] = ev[2];
                     e.b[2] = ev[3];

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/animal_ai.h"
@@ -41,7 +42,7 @@ extern int GetMotionResourceFrames(void *);
 extern int GetGeometryPointerObject(void *);
 extern int *GetDamageClass(void *);
 extern int GetDamagerClassDamageSheetType(int *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern void *get_main_cameraman_camera_obj(void);
 extern void *get_transform_matrix_set(void *obj);
 extern float *get_WVC_matrix(void *set);
@@ -50,7 +51,7 @@ extern float *get_WVC_matrix(void *set);
 
 static inline AIVector *quatRotate(AIVector *vec0, AIVector *quat)
 {
-    register AIVector *vec __asm__("$2") = vec0;
+    register AIVector *vec REGPIN("$2") = vec0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -208,7 +209,7 @@ one:
 
 static inline void rotateToTemp(AIVector *dest, float *quat, AIVector *vec)
 {
-    register AIVector *out asm("$2") = dest;
+    register AIVector *out REGPIN("$2") = dest;
     ROTATE_VECTOR(out, vec, quat);
 }
 
@@ -241,7 +242,7 @@ static inline void quatMul(void *a, void *o)
 
 int AI_GetQuaternionNodeDirTarget(AIVector *out0, AIVector *pos, AIVector *offset, AIVector *direction, AIVector *target)
 {
-    register AIVector *outq asm("$19") = out0;
+    register AIVector *outq REGPIN("$19") = out0;
     AIVector projected;
     AIVector delta;
     AIVector axis;
@@ -260,14 +261,14 @@ int AI_GetQuaternionNodeDirTarget(AIVector *out0, AIVector *pos, AIVector *offse
 
     nodeSubtract(&delta, target, pos);
     if (AI_CheckNoAngleVec(offset->f, direction->f) != 0) {
-        register int result asm("$2");
+        register int result REGPIN("$2");
         float angleBetween, remainingSq, distance;
-        register float offsetSq asm("$f12");
-        register float distanceSq asm("$f3");
-        register float offsetLength asm("$f0");
+        register float offsetSq REGPIN("$f12");
+        register float distanceSq REGPIN("$f3");
+        register float offsetLength REGPIN("$f0");
         {
-            register AIVector *first asm("$4") = &q1;
-            register AIVector *forward asm("$5") = &ZUnitVector;
+            register AIVector *first REGPIN("$4") = &q1;
+            register AIVector *forward REGPIN("$5") = &ZUnitVector;
 
             GetDifferencialQuaternionWithNoRegularize(first, forward, direction, &YUnitVector);
         }
@@ -282,7 +283,7 @@ int AI_GetQuaternionNodeDirTarget(AIVector *out0, AIVector *pos, AIVector *offse
         distanceSq = vu0_lengthSq3(&delta);
         /* The length difference fills the failure branch delay slot. */
         result = 0;
-        __asm__("" : "+f"(offsetSq), "+f"(distanceSq), "+r"(result));
+        ASM_BARRIER("" : "+f"(offsetSq), "+f"(distanceSq), "+r"(result));
         remainingSq = distanceSq - offsetSq;
         if (distanceSq < offsetSq)
             return result;
@@ -293,13 +294,13 @@ int AI_GetQuaternionNodeDirTarget(AIVector *out0, AIVector *pos, AIVector *offse
             AIVector *second = &q2;
             SetQuaternionByAxisRotateVWithNoRegularizeRadian(second, &axis, angle);
             /* The next rotation forms a fresh address for q2. */
-            __asm__("" : "+r"(second) : : "memory");
+            ASM_BARRIER("" : "+r"(second) : : "memory");
             rotateToTemp(&projected, second->f, &projected);
         }
         {
-            register AIVector *vec asm("$3") = &ZUnitVector;
-            register AIVector *out asm("$4") = &forwardAxis;
-            register float *quat asm("$2") = q2.f;
+            register AIVector *vec REGPIN("$3") = &ZUnitVector;
+            register AIVector *out REGPIN("$4") = &forwardAxis;
+            register float *quat REGPIN("$2") = q2.f;
             ROTATE_VECTOR(out, vec, quat);
         }
         {
@@ -354,18 +355,18 @@ int AI_CheckSightOn(void *obj, float rad)
     int o = SCRGetFirstObj(gcGlobalVar.objects);
     int sight = nico_playerGetSightOn(o);
     ObjLayout *lc;
-    register char *dir __asm__("$18");
-    register char *v40 __asm__("$17");
-    register char *p0 __asm__("$4");
-    register char *p10 __asm__("$5");
-    register char *p50 __asm__("$3");
+    register char *dir REGPIN("$18");
+    register char *v40 REGPIN("$17");
+    register char *p0 REGPIN("$4");
+    register char *p10 REGPIN("$5");
+    register char *p50 REGPIN("$3");
     float dd;
     float a;
     float b;
     float c;
     float len;
-    register float dot __asm__("$f0");
-    register float dot2 __asm__("$f1");
+    register float dot REGPIN("$f0");
+    register float dot2 REGPIN("$f1");
 
     if (o == 0)
         return 0;
@@ -455,7 +456,7 @@ int AI_CheckSightOn(void *obj, float rad)
     return 1;
 zero:
     /* Keep this exit distinct so the final distance branch uses a normal delay slot. */
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     return 0;
 }
 
@@ -1215,15 +1216,15 @@ int AI_JudgeNotCharaObjFunc(void *actor)
 
 int AI_JudgeColAttrFunc(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long mode = attribute & (0xF000UL << 30);
-    unsigned long kind = attribute & 0x7C00UL;
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
+    unsigned EE_LONG kind = attribute & 0x7C00ULL;
 
-    if (flags == (0x8000UL << 18) || flags == (0xC000UL << 18) || flags == (0xA000UL << 19) ||
-        flags == (0xB800UL << 20) || flags == (0xE000UL << 18) || kind == 0x3C00 || kind == 0x4000 ||
+    if (flags == (0x8000ULL << 18) || flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) ||
+        flags == (0xB800ULL << 20) || flags == (0xE000ULL << 18) || kind == 0x3C00 || kind == 0x4000 ||
         kind == 0x4400 || kind == 0x4C00 || kind == 0x5400 || kind == 0x5C00 || kind == 0x6400 ||
-        kind == 0x6C00 || kind == 0x7400 || kind == 0x7C00 || mode == (0x8000UL << 28))
+        kind == 0x6C00 || kind == 0x7400 || kind == 0x7C00 || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }
@@ -1245,9 +1246,9 @@ int AI_CheckViewInCameraClipVolume(AIVector *out, AIVector *pos)
 
 static inline void rotateDirection(AIVector *out0, float *quat0, AIVector *vec0)
 {
-    register AIVector *vec __asm__("$2") = vec0;
-    register AIVector *out __asm__("$4") = out0;
-    register float *quat __asm__("$3") = quat0;
+    register AIVector *vec REGPIN("$2") = vec0;
+    register AIVector *out REGPIN("$4") = out0;
+    register float *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1284,8 +1285,8 @@ static inline void rotateDirection(AIVector *out0, float *quat0, AIVector *vec0)
 static inline void rotateTarget(AIVector *out0, float *quat0, AIVector *vec0)
 {
     AIVector *vec = vec0;
-    register AIVector *out __asm__("$3") = out0;
-    register float *quat __asm__("$2") = quat0;
+    register AIVector *out REGPIN("$3") = out0;
+    register float *quat REGPIN("$2") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1321,24 +1322,24 @@ static inline void rotateTarget(AIVector *out0, float *quat0, AIVector *vec0)
 
 int AI_GetQuaternionNodeDirTargetExt(AIVector *outq0, AIVector *pos0, AIVector *offset, AIVector *direction, AIVector *target)
 {
-    register AIVector *pos __asm__("$16") = pos0;
-    register AIVector *outq __asm__("$17") = outq0;
-    register char *dv __asm__("$18");
-    register AIVector *a2 __asm__("$19") = offset;
-    register AIVector *a3 __asm__("$20") = direction;
+    register AIVector *pos REGPIN("$16") = pos0;
+    register AIVector *outq REGPIN("$17") = outq0;
+    register char *dv REGPIN("$18");
+    register AIVector *a2 REGPIN("$19") = offset;
+    register AIVector *a3 REGPIN("$20") = direction;
     char sp[0x50] __attribute__((aligned(16)));
     float d;
     int r;
-    register char *p40 __asm__("$4");
+    register char *p40 REGPIN("$4");
 
-    __asm__("" : "+r"(pos), "+r"(outq));
-    __asm__("" : "+r"(a2), "+r"(a3));
+    ASM_BARRIER("" : "+r"(pos), "+r"(outq));
+    ASM_BARRIER("" : "+r"(a2), "+r"(a3));
     dv = sp + 0x20;
 
     vu0_sub3(dv, target, pos);
     p40 = sp + 0x40;
     *(s128 *)(sp + 0x40) = *(s128 *)(sp + 0x20);
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     *(int *)(sp + 0x44) = 0;
     vu0_unit3(p40);
     d = vu0_dot3(sp + 0x40, &ZUnitVector);

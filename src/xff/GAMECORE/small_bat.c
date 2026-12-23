@@ -1,6 +1,7 @@
 /* Small bat AI Source group: AI_GetYRotQuaternionFromVector, the bat's state checks and steps (batIsFlockInStep to
    batSetLayout) and nico_SmallBatStart. */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_bat.h"
@@ -44,8 +45,8 @@ static int batIsFlockInStep(SmallBat *c)
     char *t;
     int v0;
     int a0;
-    register int x __asm__("$2");
-    register int a1 __asm__("$5");
+    register int x REGPIN("$2");
+    register int a1 REGPIN("$5");
     char *o;
 
     if (c->x02C != 0) {
@@ -107,12 +108,12 @@ static int batIsFlockInStepNear(SmallBat *c)
     int ok;
     int last;
     int *node;
-    register char *t __asm__("$5");
-    register int v0 __asm__("$2");
+    register char *t REGPIN("$5");
+    register int v0 REGPIN("$2");
     int a0;
-    register int a1 __asm__("$4");
-    register int x __asm__("$2");
-    register int v1 __asm__("$3");
+    register int a1 REGPIN("$4");
+    register int x REGPIN("$2");
+    register int v1 REGPIN("$3");
     char *o;
 
     if (c->x02C != 0) {
@@ -179,10 +180,10 @@ static int batIsFlockInStepFar(SmallBat *c)
     int ok;
     int last;
     int *node;
-    register char *t __asm__("$5");
+    register char *t REGPIN("$5");
     int a0;
-    register int a1 __asm__("$4");
-    register int x __asm__("$2");
+    register int a1 REGPIN("$4");
+    register int x REGPIN("$2");
     int nr;
     char *o;
 
@@ -426,7 +427,7 @@ static void batTurnToDirection(SmallBat *o, float *v, float t)
 inline static void randomTargetOld(SmallBat *o, Vec4 *t, char *base, char *layout, Vec4 *inv0)
 {
 
-    register Vec4 *inv asm("$2");
+    register Vec4 *inv REGPIN("$2");
   float r;
   float a;
   r = iosGetRandom() * (*(float **)&o->x020)[1];
@@ -477,7 +478,7 @@ sqc2 vf5, 0x0(%1)" : : "r"(*(Vec4 **)(layout + 0x134)), "r"(t) : "memory");
 
 static void batEnterAction(SmallBat *o, int unused)
 {
-  unsigned long new_var2;
+  unsigned EE_LONG new_var2;
   Vec4 q;
   char *new_var;
   Vec4 inv;
@@ -517,7 +518,7 @@ static void batEnterAction(SmallBat *o, int unused)
 
     case 2:
     {
-      register Vec4 *t2 asm("$18");
+      register Vec4 *t2 REGPIN("$18");
       char *b2;
       char *l2;
       Vec4 *i2;
@@ -747,7 +748,7 @@ static void batEnterPathState(char *c)
         ((union { int i; s128 q; float f; } *)(c + 0x270))->i = 0;
         *(s128 *)(c + 0x4D0) = z;
         }
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         *(int *)(c + 0x26C) = 0;
         break;
     case 2:
@@ -758,7 +759,7 @@ static void batEnterPathState(char *c)
         ((union { int i; s128 q; float f; } *)(c + 0x270))->i = 0;
         *(s128 *)(c + 0x4D0) = z;
         }
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         *(int *)(c + 0x26C) = 0;
         break;
     case 4:
@@ -771,7 +772,7 @@ static void batEnterPathState(char *c)
     case 6:
         *(int *)(c + 0x270) = 0;
         *(int *)(c + 0x1C0) = 0;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         *(int *)(c + 0x26C) = 0;
         break;
     case 8:
@@ -796,7 +797,7 @@ static void batEnterPathState(char *c)
                                  : : "r"(c), "f"(two) : "$2", "memory");
         }
         {
-        register char *one __asm__("$2") = (char *)All1Vector;
+        register char *one REGPIN("$2") = (char *)All1Vector;
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "lqc2 vf6, 0x0(%1)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
@@ -837,7 +838,7 @@ static inline void vecScaleW(float *dst, float *v, float s)
 
 static inline void vecSubXYZ(float *out, float *a, float *b)
 {
-    register float *bb asm("$2") = b;
+    register float *bb REGPIN("$2") = b;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
@@ -931,7 +932,7 @@ static void batInitPath(BatObj *o)
 static void batBindCharacter(SmallBat *w)
 {
     int self = (int)isysGetThisSubThread();
-    register int had __asm__("$20");
+    register int had REGPIN("$20");
     int found;
     char *k;
     char *s;
@@ -998,7 +999,7 @@ static inline int near2C(SmallBat *c)
  * ahead of the sq, which fills the branch delay slot as in the Original. */
 static void batGetPathTarget(SmallBat *c, char *out0)
 {
-    register char *out __asm__("$7") = out0;
+    register char *out REGPIN("$7") = out0;
     float r;
     float off;
 
@@ -1009,10 +1010,10 @@ static void batGetPathTarget(SmallBat *c, char *out0)
         return;
     case 3:
         if (near2C(c)) {
-            { register s128 t __asm__("$3") = c->x040.q;
+            { register s128 t REGPIN("$3") = c->x040.q;
             c->x270 = 1;
             c->x26C = 1;
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             *(s128 *)out = t; }
             off = 0.5f;
             goto add;
@@ -1027,7 +1028,7 @@ static void batGetPathTarget(SmallBat *c, char *out0)
         if (near2C(c)) {
             c->x270 = 1;
             *(s128 *)out = c->x040.q;
-            __asm__ __volatile__("" : : : "memory");
+            ASM_BARRIER_VOLATILE("" : : : "memory");
             off = 1.0f;
         add:
             *(float *)(out + 4) = *(float *)(out + 4) + off;
@@ -1041,7 +1042,7 @@ static void batGetPathTarget(SmallBat *c, char *out0)
 inline static void randomTarget(SmallBat *o, Vec4 *t, char *base, char *layout, Vec4 *inv0, Vec4 *ta)
 {
 
-    register Vec4 *inv asm("$2");
+    register Vec4 *inv REGPIN("$2");
   float r;
   float a;
   r = iosGetRandom() * (*(float **)&o->x020)[1];
@@ -1093,8 +1094,8 @@ sqc2 vf5, 0x0(%1)" : : "r"(*(Vec4 **)(layout + 0x134)), "r"(ta) : "memory");
 inline static void quatRotateVector(Vec4 *out, Vec4 *quat0, Vec4 *vec0)
 {
 
-    register Vec4 *quat asm("$3") = quat0;
-    register Vec4 *vec asm("$2") = vec0;
+    register Vec4 *quat REGPIN("$3") = quat0;
+    register Vec4 *vec REGPIN("$2") = vec0;
 __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1138,7 +1139,7 @@ inline static void newTarget(SmallBat *o, char *b)
   *((s128 *) (o->x200)) = *((s128 *) (o->x1F0));
   t = (Vec4 *) (o->x1F0);
   ta = t;
-  __asm__("" : "+r"(ta));
+  ASM_BARRIER("" : "+r"(ta));
   l = GetLayoutClass(isysGetThisSubThread());
   GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, o->xC0, &YUnitVector);
   vu0_quatConj(&inv, &q);
@@ -1216,7 +1217,7 @@ static void batSense(SmallBat *o)
 
 static void batMain(SmallBat *o0)
 {
-    register SmallBat *o asm("$17") = o0;
+    register SmallBat *o REGPIN("$17") = o0;
     Vec4 q;
     Vec4 a;
     Vec4 b;

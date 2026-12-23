@@ -1,4 +1,5 @@
 /* The camera offset control tables (up to ten): register, free, find the nearest control point, draw. */
+#include "port.h"
 #include "common.h"
 
 typedef union { s128 q; float f[4]; } Vec4;
@@ -39,7 +40,7 @@ static inline float distSq(Vec4 *a, Vec4 *b)
 int get_nearest_camera_vs_ofst_cntrl_position(Vec4 *out, Vec4 *pos, int mode, Vec4 *ref)
 {
     Vec4 r __attribute__((aligned(16)));
-    register float best __asm__("$f24") = RO_00180F60; /* pinned to match */
+    register float best REGPIN("$f24") = RO_00180F60; /* pinned to match */
     int found = 0;
     int t;
 
@@ -56,7 +57,7 @@ int get_nearest_camera_vs_ofst_cntrl_position(Vec4 *out, Vec4 *pos, int mode, Ve
 
                 *(V4f *)&cand = (V4f){ p[0], p[1], p[2], 1.0f };
                 d = distSq(pos, &cand);
-                __asm__(""); /* keeps the &cand argument ahead of the 0.001f load */
+                ASM_BARRIER(""); /* keeps the &cand argument ahead of the 0.001f load */
                 if (mode == 1) {
                     if (GAMEUTIL_is_diff_nearly_equal_zero3D(&cand, &r, 0.001f) == mode) {
                         d -= 64.0f;

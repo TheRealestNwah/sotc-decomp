@@ -1,6 +1,7 @@
 #ifndef GAMECORE_NICO_SIGHT_ON_H
 #define GAMECORE_NICO_SIGHT_ON_H
 
+#include "port.h"
 #include "common.h"
 #include "gamecore/nico_yaw_pitch_cntrl.h"
 
@@ -23,7 +24,7 @@ typedef struct {
 
 typedef union {
     float f[4];
-    long l[2];
+    EE_LONG l[2];
 } Vec4f;
 
 typedef struct {

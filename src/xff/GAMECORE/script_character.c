@@ -1,3 +1,4 @@
+#include "port.h"
 #include "skeleton.h"
 #include "control_class.h"
 #include "dld.h"
@@ -384,22 +385,22 @@ void SCRGetTargetPosXZDirOnMyCtrlGeo(float *out, int obj, float *target)
         s128 pad[2];
     } L __attribute__((aligned(16)));
     ObjCharacter *c;
-    register float q __asm__("$f0");
+    register float q REGPIN("$f0");
     float inv;
 
     c = GetCharacterClass((void *)obj);
     vu0_sub4(out, target, c->worldPos);
     L.quat = *(s128 *)c->motionQuat;
     {
-        register s128 *m0 __asm__("$2") = &L.m[0];
+        register s128 *m0 REGPIN("$2") = &L.m[0];
     vu0_quatToRotation(m0, &L.quat);
     }
     {
-        register s128 *m3 __asm__("$3") = &L.m[3];
+        register s128 *m3 REGPIN("$3") = &L.m[3];
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m3));
     }
     {
-        register s128 *m0 __asm__("$2") = &L.m[0];
+        register s128 *m0 REGPIN("$2") = &L.m[0];
     __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -451,7 +452,7 @@ void SCRGetTargetPosXZDirOnMyCtrlGeo(float *out, int obj, float *target)
 
 static inline float vecLength(float *v)
 {
-    register float length asm("$f0");
+    register float length REGPIN("$f0");
 
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
@@ -1033,8 +1034,8 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
     struct { ScriptVec4 a; ScriptVec4 neg; ScriptVec4 c; ScriptVec4 r1; ScriptVec4 r2; ScriptVec4 r3; } L;
     float *cur = (float *)(base + idx * 16);
     char *node;
-    __asm__("" : "+r"(cur));
-    { char *nb = (char *)((Skeleton *)obj)->nodes; __asm__("" : "+r"(nb)); node = nb + idx * 64; }
+    ASM_BARRIER("" : "+r"(cur));
+    { char *nb = (char *)((Skeleton *)obj)->nodes; ASM_BARRIER("" : "+r"(nb)); node = nb + idx * 64; }
 
     if (((SkeletonNode *)node)->parent >= 0) {
         q = IdentityQuaternion;
@@ -1048,7 +1049,7 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
         float *p1;
         p1 = L.r1;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a1, YUnitVector);
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         vu0_quatMul(cur, cur, L.r1);
     }
     {
@@ -1056,7 +1057,7 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
         float *p1;
         p1 = L.r2;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a2, XUnitVector);
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         vu0_quatMul(cur, cur, L.r2);
     }
     {
@@ -1064,7 +1065,7 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
         float *p1;
         p1 = L.r3;
         SetQuaternionByAxisRotateVWithNoRegularize(p1, -a3, ZUnitVector);
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         vu0_quatMul(cur, cur, L.r3);
     }
     vu0_quatMul(cur, cur, L.c);
@@ -1094,7 +1095,7 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, 
     vu0_quatConj(L.neg, qq);
     vu0_quatMul(rr, L.neg, cur);
     out = cur;
-    __asm__("");
+    ASM_BARRIER("");
     if (halfPi)
         GetEulerYXZFromQuaternionZHalfPI(L.e, rr);
     else
@@ -1148,7 +1149,7 @@ static inline void quatRotateVector(float *out, float *quat, float *vec)
    so all four stores stay stack-relative. */
 void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, float x, float y0, float z, float h, float p, float b)
 {
-    register float y asm("$f25") = y0;
+    register float y REGPIN("$f25") = y0;
     ScriptVec4 neg, c;
     s128 r1, r2, r3;
     s128 *src;
@@ -1246,7 +1247,7 @@ void nico_weaponUpdateGeometry(char *c)
     UpdateLayoutClassPastSimpleGeometry(c);
     UpdateLayoutClassParentGeometry(c, 0, 0);
     {
-        register float *rq __asm__("$3") = ((ObjLayout *)c)->worldQuat;
+        register float *rq REGPIN("$3") = ((ObjLayout *)c)->worldQuat;
         VU_QUAT_NORMALIZE(rq);
     }
     if (((ObjLayout *)c)->hasParent != 0) {
@@ -1305,7 +1306,7 @@ void nico_optBoneParentScaleUpdateScript(void)
         UpdateLayoutClassPastSimpleGeometry(c);
         UpdateLayoutClassParentGeometry(c, 0, 0);
         {
-            register float *rq __asm__("$3") = c->worldQuat;
+            register float *rq REGPIN("$3") = c->worldQuat;
             VU_QUAT_NORMALIZE(rq);
         }
         if (c->hasParent != 0) {

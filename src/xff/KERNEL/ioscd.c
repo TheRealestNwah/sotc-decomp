@@ -1,5 +1,6 @@
 /* The KERNEL CD driver Source group (_iosAssert .. iosCdInit). */
 
+#include "port.h"
 #include "kernel/ioscd.h"
 
 extern void iosJumpRecoverPoint(const char *, ...);
@@ -17,9 +18,9 @@ extern int B_00046554;
 extern int B_00046558;
 extern int B_0004655C;
 extern char B_00046580[];
-extern long B_0004E580;
-extern long B_0004E588;
-extern long B_0004E590;
+extern EE_LONG B_0004E580;
+extern EE_LONG B_0004E588;
+extern EE_LONG B_0004E590;
 extern char B_0004E598[];
 extern void (*D_00040590)(void);
 extern void (*D_00040594)(void);
@@ -33,7 +34,7 @@ extern int sceCdSearchFile(CdFile *, char *);
 extern int sceCdSync(int);
 extern int sceCdGetError(void);
 extern void DelayThread(int);
-extern void LoaderSysFSeek64(int, unsigned long, int);
+extern void LoaderSysFSeek64(int, unsigned EE_LONG, int);
 extern void LoaderSysFRead(int, void *, int);
 extern void iosEE2IopRequest(void *, int, int, int *);
 extern int iosEE2IopEndChk(int);
@@ -74,7 +75,7 @@ void _iosAssert(int arg0, int arg1, int arg2)
 
 static void func_00000068(int lsn)
 {
-    B_0004E580 = (long)lsn << 11;
+    B_0004E580 = (EE_LONG)lsn << 11;
     if (B_00046558 == 0) {
     retry:
         while (sceCdRead(lsn, 0x10, B_00046580, B_0004654C) != 1) {
@@ -86,10 +87,10 @@ static void func_00000068(int lsn)
             goto retry;
         }
     } else {
-        LoaderSysFSeek64(B_0004655C, (long)lsn << 11, 0);
+        LoaderSysFSeek64(B_0004655C, (EE_LONG)lsn << 11, 0);
         LoaderSysFRead(B_0004655C, B_00046580, 0x8000);
     }
-    B_0004E588 = (long)(lsn + 0x10) << 11;
+    B_0004E588 = (EE_LONG)(lsn + 0x10) << 11;
 }
 
 void iosIopRead(unsigned int lsn, int sectors, int buf)
@@ -138,7 +139,7 @@ retry:
         }
     } else {
         left = sectors << 11;
-        LoaderSysFSeek64(B_0004655C, (unsigned long)lsn << 11, 0);
+        LoaderSysFSeek64(B_0004655C, (unsigned EE_LONG)lsn << 11, 0);
         while (left > 0) {
             n = left < 0x2001 ? left : 0x2000;
             LoaderSysFRead(B_0004655C, tmp, n);
@@ -154,7 +155,7 @@ retry:
 void iosCdStStart(int lsn)
 {
     B_0004654C = B_00046550;
-    B_0004E590 = (long)(lsn + B_00046554) << 11;
+    B_0004E590 = (EE_LONG)(lsn + B_00046554) << 11;
 }
 
 void iosCdStStop(void)
@@ -177,9 +178,9 @@ void iosCdStRead(char *dst, int size)
     }
 }
 
-void iosCdStSkip(long arg0)
+void iosCdStSkip(EE_LONG arg0)
 {
-    B_0004E590 += (unsigned long) (arg0 << 0x20) >> 0x20;
+    B_0004E590 += (unsigned EE_LONG) (arg0 << 0x20) >> 0x20;
 }
 
 void iosCdStSectorAlignSkip(void)

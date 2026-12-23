@@ -1,5 +1,6 @@
 /* Fits a character's root and feet to the ground it stands on: probes the ground under the feet,
  * moves the root through the suspension and turns the bones to match. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/rootfitting.h"
 
@@ -117,7 +118,7 @@ static inline int dldCountFlush(unsigned int *h)
 {
     DldSym *t = dldSym(h);
 
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     if (t != 0 && t != DldSysUndefSymbol) {
         return t->count;
     }
@@ -247,7 +248,7 @@ static void func_000652C8(Vec4 *out, void *object, Vec4 *plane, FitDef *def, flo
     char *self = c;
     float *scale = (float *)(c + 0x90);
 
-    __asm__("" : "+r"(self));
+    ASM_BARRIER("" : "+r"(self));
     quatPosToMatrixProbe(&m, *(void **)(c + 0x13C), c + 0x40);
     vu0_invert(&inverse, &m);
     start.q = *(s128 *)(c + 0x40);
@@ -306,7 +307,7 @@ static void func_000652C8(Vec4 *out, void *object, Vec4 *plane, FitDef *def, flo
             Vec4 goal;
             Vec4 local;
 
-            __asm__("");
+            ASM_BARRIER("");
             low += def->offset;
             vu0_scale3(&offset, plane, low);
             vu0_add3(&goal, c + 0x40, &offset);
@@ -467,7 +468,7 @@ static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
     while (count--) {
         basePos(out, motion, (Vec4 *)(cls + 0x40), &IdentityQuaternion, cls,
                 GetSkeletonFocusNode((char *)dldElem(&list->ref) + 4) & 0xFFFEFFFF);
-        __asm__("");
+        ASM_BARRIER("");
         out++;
         list++;
     }
@@ -658,13 +659,13 @@ static void func_00066578(void *object, char *motion, void *unused, float a, flo
     int n = *(int *)(c + 0x420);
     Vec4 heights[n];
     FitDef *def;
-    register FitDef *found asm("$4");
+    register FitDef *found REGPIN("$4");
     void (*callback)(void *);
 
     {
         Vec4 *up = &plane;
 
-        __asm__("" : "+r"(up));
+        ASM_BARRIER("" : "+r"(up));
         vu0_axisY(up, c + 0x80);
         vu0_scale3(&offset, up, -*(float *)(c + 0x6D4));
     }
@@ -700,7 +701,7 @@ static void func_00066578(void *object, char *motion, void *unused, float a, flo
         *(int *)(c + 0x1134) = 0;
     }
     quatToRows(&rot, *(void **)(c + 0x13C));
-    __asm__("");
+    ASM_BARRIER("");
     vu0_clear((char *)&rot + 0x30);
     vu0_apply(&root, &rot, c + 0x6D0);
     vu0_sub3(c + 0x1150, &pos, &root);

@@ -4,6 +4,7 @@
  * (config/ee_cflags.json).
  */
 
+#include "port.h"
 #include "kernel/isys_object.h"
 
 extern int GetThreadId(void);
@@ -470,7 +471,7 @@ int isysGroupGetObjNumForce(GroupHead *head)
 void *_isysCreateObj(void *heap, int type, int size, int extra, int entry, int alignment)
 {
     /* Preserve the caller PC used to tag the allocation. */
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     int pc = (int)ra;
     int partition = iosCreatePartitionWithPc((int)heap, size + extra + 0x24, pc);
     Object *object;
@@ -519,7 +520,7 @@ static inline void lockObjects(void)
 void isysRequestDeleteObj(Object *object)
 {
     /* Preserve the caller PC used to tag the deletion request. */
-    register void *ra __asm__("$31");
+    register void *ra REGPIN("$31");
     int pc = (int)ra;
     if (object->immediateDelete) {
         object->immediateDelete(object);

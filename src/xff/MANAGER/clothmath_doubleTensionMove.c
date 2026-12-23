@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -12,7 +13,7 @@ static inline float tensionDir(float *out, float *a, float *b)
 }
 static inline void pullTo(float *out, float *anchor, float *dir, float k)
 {
-    union { float f; int i; } ku; register int kp asm("$8");
+    union { float f; int i; } ku; register int kp REGPIN("$8");
     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\nlqc2 vf5, 0x0(%1)\n" : : "r"(anchor), "r"(dir) : "memory");
     ku.f = k; kp = ku.i;
     __asm__ __volatile__("qmtc2.ni %0, vf6\nvmulx.xyz vf5, vf5, vf6x\nvadd.xyz vf7, vf7, vf5\nsqc2 vf7, 0x0(%1)\n"

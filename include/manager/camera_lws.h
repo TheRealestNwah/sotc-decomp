@@ -1,6 +1,8 @@
 #ifndef MANAGER_CAMERA_LWS_H
 #define MANAGER_CAMERA_LWS_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef struct { s128 q; } Vector;
 typedef Vector Vec4;
@@ -102,7 +104,7 @@ typedef struct Ctx {
     char data[0x40];
 } Ctx;
 typedef union PairW {
-    long l;
+    EE_LONG l;
     float f[2];
 } PairW;
 typedef struct Pair {

@@ -2,6 +2,7 @@
  * back dofPlanes times. Each pass uses the projected focus depth shifted
  * right by the pass index. The nested scopes let the surface table and
  * copy temporaries reuse stack slots in the same order as bgEnd. */
+#include "port.h"
 #include "manager/depth_of_field.h"
 
 extern int getDrawScreenWidth(void);
@@ -14,8 +15,8 @@ extern char *iosgluGetCameraContext(void);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
 extern void iosSetRootDC(void);
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
 extern int FBOfs[4];
@@ -42,22 +43,22 @@ static inline void dofCopy(BgSurface *dst, BgSurface *src, int ox, int oy, int *
     rect.v[3] = src->height << 4;
     uv = rect;
     rect = (BgVec){ { ox - dst->width * 8, oy - dst->height * 8, dst->width << 4, dst->height << 4 } };
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16)
-                    | ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4)
-                | ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)src->psm << 20)
-                 | ((unsigned long)src->tw << 26) | ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    gsReg(0x4C, (unsigned EE_LONG)dst->fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16)
+                    | ((unsigned EE_LONG)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4)
+                | ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
+    gsReg(6, (unsigned EE_LONG)src->tbp | ((unsigned EE_LONG)(src->width >> 6) << 14) | ((unsigned EE_LONG)src->psm << 20)
+                 | ((unsigned EE_LONG)src->tw << 26) | ((unsigned EE_LONG)src->th << 30) | ((unsigned EE_LONG)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, rgba, 0);
 }
 
 /* The two smaller downsampling passes keep X in $t1 and Y in $t0. */
 static inline void dofDownsample(BgSurface *dst, BgSurface *src, int ox0, int oy0, int *rgba)
 {
-    register int ox asm("$9") = ox0;
-    register int oy asm("$8") = oy0;
-    __asm__("" : "+r"(ox), "+r"(oy));
+    register int ox REGPIN("$9") = ox0;
+    register int oy REGPIN("$8") = oy0;
+    ASM_BARRIER("" : "+r"(ox), "+r"(oy));
 
     dofCopy(dst, src, ox, oy, rgba);
 }
@@ -124,7 +125,7 @@ void depthOfField(void)
         gsRegBegin();
         gsReg(0x42, 0x44);
         gsReg(0x4A, 0);
-        gsReg(0x3B, ((unsigned long)0x80 << 32) | 0x80);
+        gsReg(0x3B, ((unsigned EE_LONG)0x80 << 32) | 0x80);
         gsReg(0x14, 0x60);
         gsReg(0x49, 0);
         gsReg(0x47, 0x31001);
@@ -137,7 +138,7 @@ void depthOfField(void)
                 {
                     /* Read the return offsets in X, Y order and keep X in $t0. */
                     const volatile int *offsets = FBOfs;
-                    register int x asm("$8") = offsets[2];
+                    register int x REGPIN("$8") = offsets[2];
                     int y = offsets[3];
 
                     dofCopy(&t.s[2], &t.s[3], x, y, D_001303D0);
@@ -154,11 +155,11 @@ void depthOfField(void)
 
                 {
                     BgVec coords;
-                    register int alphaReg asm("$4") = 0x42;
+                    register int alphaReg REGPIN("$4") = 0x42;
 
                     /* Keep the GS register argument in $a0 across the UV copy.
                      * The rectangle must be copied before loading surface 1. */
-                    __asm__("" : "+r"(alphaReg) : : "memory");
+                    ASM_BARRIER("" : "+r"(alphaReg) : : "memory");
                     coords.v[0] = 0;
                     coords.v[1] = 0;
                     coords.v[3] = t.s[1].height << 4;
@@ -167,12 +168,12 @@ void depthOfField(void)
                     gsReg(alphaReg, 0x44);
                 }
                 gsReg(0x47, 0x51001);
-                gsReg(0x4C, (unsigned long)t.s[0].fbp | ((unsigned long)((t.s[0].width >> 6) & 0x3F) << 16));
-                gsReg(0x18, (unsigned long)((0x800 - t.s[0].width / 2) << 4)
-                            | ((unsigned long)((0x800 - t.s[0].height / 2) << 4) << 32));
-                gsReg(0x40, ((unsigned long)(t.s[0].width - 1) << 16) | ((unsigned long)(t.s[0].height - 1) << 48));
-                gsReg(6, (unsigned long)t.s[1].tbp | ((unsigned long)(t.s[1].width >> 6) << 14) | ((unsigned long)1 << 20)
-                             | ((unsigned long)t.s[1].tw << 26) | ((unsigned long)t.s[1].th << 30) | ((unsigned long)1 << 34));
+                gsReg(0x4C, (unsigned EE_LONG)t.s[0].fbp | ((unsigned EE_LONG)((t.s[0].width >> 6) & 0x3F) << 16));
+                gsReg(0x18, (unsigned EE_LONG)((0x800 - t.s[0].width / 2) << 4)
+                            | ((unsigned EE_LONG)((0x800 - t.s[0].height / 2) << 4) << 32));
+                gsReg(0x40, ((unsigned EE_LONG)(t.s[0].width - 1) << 16) | ((unsigned EE_LONG)(t.s[0].height - 1) << 48));
+                gsReg(6, (unsigned EE_LONG)t.s[1].tbp | ((unsigned EE_LONG)(t.s[1].width >> 6) << 14) | ((unsigned EE_LONG)1 << 20)
+                             | ((unsigned EE_LONG)t.s[1].tw << 26) | ((unsigned EE_LONG)t.s[1].th << 30) | ((unsigned EE_LONG)1 << 34));
                 for (i = 0; i < dofPlanes; i++) {
                     BgVec color;
 

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/dsys.h"
 #include "manager/nicosysd.h"
 
@@ -368,7 +369,7 @@ static int CloseCsvModChkTempFile(DsysFile **pfile, char *input, char *name, cha
 /* Builds a temp file from root's segment and its children's, then checks it. */
 int CreateCsvModChkTempFileIppatu(char *name, char *output_, int n, CsvMember *m, CsvNode *root, int stride)
 {
-    register char *output __asm__("$23") = output_; /* $s7; $s6 takes the hoisted address */
+    register char *output REGPIN("$23") = output_; /* $s7; $s6 takes the hoisted address */
     DsysFile *file;
     CsvNode *node;
 

@@ -1,13 +1,15 @@
 #ifndef KERNEL_SG2SEP_H
 #define KERNEL_SG2SEP_H
 
+#include "port.h"
+
 /* KERNEL Sg2 sequences (src/xff/KERNEL/sg2sep.c): the 32
  * sequence entries in B_000DD700, 0x50 bytes each. xNN fields are not
  * understood yet. */
 
 /* Soft-float double, also read as its raw 64-bit pattern. */
 typedef union {
-    long l;
+    EE_LONG l;
     double d;
 } SepTime;
 

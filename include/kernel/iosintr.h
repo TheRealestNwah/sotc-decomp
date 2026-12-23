@@ -1,6 +1,8 @@
 #ifndef KERNEL_IOSINTR_H
 #define KERNEL_IOSINTR_H
 
+#include "port.h"
+
 typedef struct {
     int id;
     int intc;
@@ -15,9 +17,9 @@ void iosAddIntcHandler(int id, int (*handler)(int));
 int iosCreateSema(int init, int max, int unused);
 int iosDeleteSema(int sema);
 void iosInitIntrSystem(void);
-long iosGetTCount(void);
-long iosGetTCountExtension(void);
-float iosGetSecondFromTCount(unsigned long ticks);
+EE_LONG iosGetTCount(void);
+EE_LONG iosGetTCountExtension(void);
+float iosGetSecondFromTCount(unsigned EE_LONG ticks);
 void iosResetCpuRapCounter(int mode);
 float iosGetCpuRapCountPar1Int(void);
 void iosDI(void);

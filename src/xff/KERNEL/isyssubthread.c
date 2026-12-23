@@ -1,5 +1,6 @@
 /* The KERNEL sub thread Source group (isysStartSubThread .. isysJumpSubThread). */
 
+#include "port.h"
 #include "kernel/isyssubthread.h"
 
 extern void *D_00040FA0;
@@ -68,7 +69,7 @@ void isysInitSubThreadExecEnv(unsigned char *o, int stack)
    otherwise moves the 64-bit extension of arg above the e->end load. */
 int isysStartSubThread(unsigned char *o, unsigned int arg) {
     Env8 *e;
-    register int sp asm("$6");
+    register int sp REGPIN("$6");
     switch (o[8]) {
     case 6:
     case 9:
@@ -180,7 +181,7 @@ void isysDumpSubThreadStatus(unsigned char *o) {
  * after the asm. $3 is left out of the clobbers: the asm writes it only on the path that
  * jumps to SubThreadTerminateRestorePoint, and nothing after the asm reads it. */
 int isysWakeupSubThread(unsigned char *o) {
-    register int ra __asm__("$31");
+    register int ra REGPIN("$31");
     int *w;
 
     switch (o[8]) {
@@ -204,8 +205,8 @@ int isysWakeupSubThread(unsigned char *o) {
         return 1;
     }
     {
-        register int *q2900 asm("$6") = &B_000C2900;
-        register int *q28FC asm("$5") = &B_000C28FC;
+        register int *q2900 REGPIN("$6") = &B_000C2900;
+        register int *q28FC REGPIN("$5") = &B_000C28FC;
         D_00040FA0 = o;
         B_000C28F8 = 0;
         *q2900 = 0;

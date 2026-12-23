@@ -21,7 +21,7 @@ typedef union {
 #define FLT_UWORD_IS_FINITE(x) 1
 #define FLT_UWORD_IS_NAN(x) 0
 #define FLT_UWORD_IS_INFINITE(x) 0
-#define FLT_UWORD_IS_ZERO(x) ((x) < 0x00800000L)
+#define FLT_UWORD_IS_ZERO(x) ((x) < 0x00800000LL)
 #define FLT_UWORD_IS_SUBNORMAL(x) 0
 #define FLT_UWORD_EXP_MAX 0x43010000
 #define FLT_UWORD_EXP_MIN 0x42fc0000

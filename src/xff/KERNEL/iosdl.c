@@ -1,4 +1,7 @@
 /* Display list (DL) management: layers, packet pointer and chain nodes. */
+
+#include "port.h"
+
 typedef unsigned long long u64;
 typedef unsigned int u128 __attribute__((mode(TI)));
 
@@ -262,7 +265,7 @@ void iosDlChainTail(int layer, int tag) {
     *(volatile int *)(node + 8) = 0;
     {
         int a = (*(Node *volatile *)&base->tail)->u.next.addr;
-        __asm__("" : "+r"(a));
+        ASM_BARRIER("" : "+r"(a));
         *(volatile u64 *)(node + 0x10) = ((u64)a << 32) | 0x20000000;
     }
     (*(Node *volatile *)&base->tail)->u.next.addr = (int)node;
@@ -303,7 +306,7 @@ void iosDlChainTailCurrent(int tag) {
     *(volatile int *)(node + 8) = 0;
     {
         int a = (*(Node *volatile *)&base->tail)->u.next.addr;
-        __asm__("" : "+r"(a));
+        ASM_BARRIER("" : "+r"(a));
         *(volatile u64 *)(node + 0x10) = ((u64)a << 32) | 0x20000000;
     }
     (*(Node *volatile *)&base->tail)->u.next.addr = (int)node;
@@ -395,7 +398,7 @@ void iosDlPushLayer(int layer) {
     int v;
 
     /* Separate copy: the printf below takes layer from $a0, the rest uses $s0. */
-    __asm__("" : "=r"(l) : "0"(layer));
+    ASM_COPY(l, layer);
     i = D_00040B00;
     v = B_00065018.layer;
     B_00065048[i] = v;

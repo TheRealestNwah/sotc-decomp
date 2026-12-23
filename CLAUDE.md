@@ -131,6 +131,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 - `pytest` covers the Python tools in `tools/` and `configure.py`'s helpers
 - `ruff check .` and `ruff format --check .` (fix with `ruff format .`)
 - CI (`.github/workflows/ci.yml`) runs both on every PR. CI has no game files and no PS2 toolchain, so it can't run the matching build.
+- `python tools/port_compile.py` builds all of `src/xff/` for the port (the `sotc_game` CMake target, `TARGET_PC`, not in the default build) and reports how many files compile; `--errors` lists the rest.
 - `port/` (Native port) builds with CMake and Clang, and its tests use synthetic data only:
   `cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON`, then `cmake --build build/port` and `ctest --test-dir build/port`.
   CI also runs them with `-DSOTC_PORT_SANITIZE=ON` (ASan and UBSan).
@@ -155,6 +156,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `ee_asm.py`: prepares compiler assembly for the Original assembler, on Windows or in WSL
   - `functions.py`: reads a function's words and relocations from an Original Game module or compiled C, and holds the one rule for whether two functions match (`compare`), used by try_compilers, the permuter and xff_splice
   - `xff_splice.py`: splices compiled C functions into a Game module's asm, verifying they match
+  - `port_compile.py`: counts the Game code files that compile for the port
   - `loader_splice.py`: the same for the Loader's asm (`src/loader/`)
   - `try_compilers.py`: compiles C with candidate compilers/flags and diffs against the original functions
   - `progress.py`: refreshes the README progress table from each Game module's symbol table, relocations and the current spliced assembly (run `ninja check` first)
@@ -170,6 +172,9 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 - `asm/xff/<MODULE>/`: generated Game module assembly (gitignored like all asm)
 - `include/xff_macro.inc`: label macros for Game module asm. Labels are local by default; `.globl` comes from the original symbol table.
 - `include/`: `macro.inc`, `labels.inc`, `include_asm.h` (splat helpers) and, later, headers
+  - `port.h`: what Game code writes so the Native port can build it: `REGPIN("$n")` for register pins, `ASM_BARRIER`/`ASM_BARRIER_VOLATILE` for empty asm, `ASM_COPY`/`ASM_COPY_F`/`ASM_COPY_LIVE` for copies through asm, `EE_LONG` for the EE's 64-bit `long` (never write `long`), `PTR32(type)` for 4-byte pointer fields. Each expands to exactly the original tokens on the Matching build
+  - `vu0.h`: the shared VU0 helpers, inline asm on the PS2 and declarations on the port (`TARGET_PC`)
+  - `sce.h`: SDK types Game code shares
 - `src/xff/<MODULE>/`: Matched functions for the Game modules, one file per function for now
 - `src/loader/`: Matched functions for the Loader's Game code
 - `experiments/`: C used to identify the compiler (not part of the build)

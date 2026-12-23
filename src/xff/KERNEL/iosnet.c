@@ -1,5 +1,6 @@
 /* The KERNEL network Source group (iosSendMsg .. iosNetOpen). */
 
+#include "port.h"
 #include "kernel/iosnet.h"
 
 extern int iosSystemSema;
@@ -184,7 +185,7 @@ static int func_00004A20(const char *host) {
     unsigned int **buffer;
     NetConn *base;
     char *client;
-    register unsigned int **buf __asm__("$16");
+    register unsigned int **buf REGPIN("$16");
 
     for (i = 0; i < 10; i++) {
         if (B_000508B0[i].cid == -1) {
@@ -402,9 +403,9 @@ int iosNetRecvMsgWithStateCallback(int sock, char *buf, int len, int timeout, vo
             WaitSema(B_000508A8);
             sceSifCallRpc(&B_00050880, 2, 0, &B_0004F880_s, 8, &B_0004F880_s, rs, 0, 0);
             SignalSema(B_000508A8);
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
             n = B_0004F880_s;
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
             memcpy(buf, &B_0004F880_s + 1, size);
         }
         if (n < 0) {

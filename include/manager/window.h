@@ -1,10 +1,12 @@
 #ifndef MANAGER_WINDOW_H
 #define MANAGER_WINDOW_H
 
+#include "port.h"
+
 /* MANAGER debug windows (src/xff/MANAGER/window.c). Structs are padded views: only the fields the file reads are
  * named. window_dialog.h has the dialogs' own view of the same window. */
 
-typedef unsigned long u64;
+typedef unsigned EE_LONG u64;
 typedef unsigned int u32;
 typedef int s128 __attribute__((mode(TI)));
 

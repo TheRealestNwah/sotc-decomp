@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/camera_pause_place.h"
@@ -57,7 +58,7 @@ extern void GAMEUTIL_set_parameter_col_plane_info_filter(char *, float, float);
 extern void GAMEUTIL_doit_col_plane_info_filter(char *, char *, float);
 extern void *get_camera_obj(void *);
 extern int GAMEUTIL_is_boss_booting(void);
-extern void *get_apply_camera_region(void *, int, unsigned long, void *, void *, int);
+extern void *get_apply_camera_region(void *, int, unsigned EE_LONG, void *, void *, int);
 extern int get_priority_camera_region(void *);
 extern float get_change_grace_time_camera_region(void *);
 extern int get_manage_object_id_camera_region(void *);
@@ -104,12 +105,12 @@ static inline int dldCount(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? t[3] : 0;
 }
 
-static inline int get_attr_kind(CamRegion *r, long *kind)
+static inline int get_attr_kind(CamRegion *r, EE_LONG *kind)
 {
     CamPlaceStatus *p = &r->placeStatus;
     *kind = p->colAttr;
     if (p->status == 1) {
-        *kind &= 0xF000L << 30;
+        *kind &= 0xF000LL << 30;
         return 1;
     }
     return 0;
@@ -150,7 +151,7 @@ void doit_camera_pause_rise(PauseRise *s, int *g, void *arg)
     {
         Vec4 *out = m;
 
-        __asm__("" : "+r"(out)); /* keeps the matrix address out of a saved register, as in the Original */
+        ASM_BARRIER("" : "+r"(out)); /* keeps the matrix address out of a saved register, as in the Original */
         vu0_quatToRotation(out, quat);
         setUnitW(m[3]);
     }
@@ -285,7 +286,7 @@ static void update_hit_region_camera_place_status(CameraPlaceStatus *c, GameCame
 
         change = 1;
 
-        reg = get_apply_camera_region(tgt, *(int *)(f + 8), *(unsigned long *)(f + 0x10), c->x00C, co, GAMEUTIL_is_boss_booting());
+        reg = get_apply_camera_region(tgt, *(int *)(f + 8), *(unsigned EE_LONG *)(f + 0x10), c->x00C, co, GAMEUTIL_is_boss_booting());
     }
     if (c->x00C != 0 && c->x00C != reg) {
         if (get_priority_camera_region(c->x00C) >= get_priority_camera_region(reg)) {
@@ -310,16 +311,16 @@ static void update_hit_region_camera_place_status(CameraPlaceStatus *c, GameCame
 static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, GameCamera *arg1, float dt)
 {
     char *f = c->x150;
-    register long best __asm__("$19");
+    register EE_LONG best REGPIN("$19");
     float bestw;
-    register int found __asm__("$20") = 0;
+    register int found REGPIN("$20") = 0;
     int st;
     int obj;
 
     GAMEUTIL_set_parameter_col_plane_info_filter(f, 0.0f, 2.0f);
     GAMEUTIL_doit_col_plane_info_filter(f, (char *)arg1 + 0x27B0, dt);
     st = *(int *)(f + 8);
-    if (st == 1 && (*(long *)(f + 0x10) & 1L) == 1) {
+    if (st == 1 && (*(EE_LONG *)(f + 0x10) & 1LL) == 1) {
         obj = (int)GAMEUTIL_get_boss_obj();
         c->x018 = obj;
         if (obj != 0) {
@@ -338,11 +339,11 @@ static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, Ga
                 p = (float *)(c->x020);
                 n = c->x01C;
                 if (found < n) {
-                    __asm__("" : : "r"(found));
+                    ASM_BARRIER("" : : "r"(found));
                     { float *q = p; i = n;
                     do {
                     if (bestw < q[2]) {
-                        best = *(long *)q;
+                        best = *(EE_LONG *)q;
                         bestw = q[2];
                     }
                     q += 4;
@@ -532,16 +533,16 @@ int get_on_boss_camera_col_attr_camera_place_status(CamColAttr *attr, OnBossCame
 
 int is_approach_rise_ok_camera_place_status(CamRegion *r)
 {
-    long k;
-    if (get_attr_kind(r, &k) == 1 && (k == (0xC000L << 28) || k == (0xC000L << 29))) return 0;
+    EE_LONG k;
+    if (get_attr_kind(r, &k) == 1 && (k == (0xC000LL << 28) || k == (0xC000LL << 29))) return 0;
     return 1;
 }
 
 int is_cliff_rise_ok_camera_place_status(CamRegion *r, char **o)
 {
-    long k;
+    EE_LONG k;
     if (*(int *)(*o + 0xFC) == 1) {
-        if (get_attr_kind(r, &k) == 1 && (k == (0x8000L << 29) || k == (0xC000L << 29))) return 0;
+        if (get_attr_kind(r, &k) == 1 && (k == (0x8000LL << 29) || k == (0xC000LL << 29))) return 0;
         return 1;
     }
     return 0;
@@ -549,30 +550,30 @@ int is_cliff_rise_ok_camera_place_status(CamRegion *r, char **o)
 
 int is_cliff_rise_delay_camera_place_status(CamRegion *r)
 {
-    long k;
-    if (get_attr_kind(r, &k) == 1 && k == (0xA000L << 30)) return 1;
+    EE_LONG k;
+    if (get_attr_kind(r, &k) == 1 && k == (0xA000LL << 30)) return 1;
     return 0;
 }
 
 int act_local_vs_ofst_camera_place_status(CamRegion *r, char **o)
 {
-    long k;
+    EE_LONG k;
     if (*(int *)(*o + 0x30) == 1) return 1;
-    if (get_attr_kind(r, &k) == 1 && k == (0xA000L << 29)) return 1;
+    if (get_attr_kind(r, &k) == 1 && k == (0xA000LL << 29)) return 1;
     return 0;
 }
 
 int act_horse_look_at_ofst_decrease_camera_place_status(CamRegion *r)
 {
-    long k;
-    if (get_attr_kind(r, &k) == 1 && k == (0x9000L << 30)) return 1;
+    EE_LONG k;
+    if (get_attr_kind(r, &k) == 1 && k == (0x9000LL << 30)) return 1;
     return 0;
 }
 
 int act_look_at_ofst_cut_camera_place_status(CamRegion *r)
 {
-    long k;
-    if (get_attr_kind(r, &k) == 1 && k == (0xB000L << 30)) return 1;
+    EE_LONG k;
+    if (get_attr_kind(r, &k) == 1 && k == (0xB000LL << 30)) return 1;
     return 0;
 }
 

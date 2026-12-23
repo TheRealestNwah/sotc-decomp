@@ -1,3 +1,4 @@
+#include "port.h"
 #include "common.h"
 #include "vu0.h"
 #include "manager/anime_table_info.h"
@@ -251,7 +252,7 @@ static int func_000ECCF8(EffKindDef *def, void *ctx)
 {
     GeometryPointer geo;
     char *cond;
-    register unsigned long ok asm("$3");
+    register unsigned EE_LONG ok REGPIN("$3");
     int zero;
 
     if (dldEntry(&def->target) != 0) {
@@ -263,7 +264,7 @@ static int func_000ECCF8(EffKindDef *def, void *ctx)
                 if (underWater(&geo)) {
                     ok = 1;
                 } else {
-                    __asm__("");
+                    ASM_BARRIER("");
                     ok = 0;
                 }
             } else {
@@ -290,7 +291,7 @@ static int func_000ECCF8(EffKindDef *def, void *ctx)
         return zero;
     }
     zero = 0;
-    __asm__("" :: "r"(zero));
+    ASM_BARRIER("" :: "r"(zero));
     return zero;
 }
 
@@ -406,9 +407,9 @@ static inline char *dldEntry2(DldRef *ref)
     else
         table = 0;
     if (table != 0) {
-        __asm__("");
+        ASM_BARRIER("");
         if (table != DldSysUndefSymbol) {
-            __asm__("");
+            ASM_BARRIER("");
             entry = table->data + ((v >> 18) & 0xFFF) * table->definition->size;
             goto out;
         }
@@ -464,7 +465,7 @@ static int func_000ED618(DldRef *ref, void *ctx)
         return 0;
     }
     if (dldTable(ref)->definition == _EffCondKind) {
-        __asm__("" : : : "$2");
+        ASM_BARRIER("" : : : "$2");
         return func_000ED618(func_000ED160(ref), ctx);
     }
     if (dldTable(ref)->definition == _ShockList) {

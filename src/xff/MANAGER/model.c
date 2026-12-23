@@ -1,6 +1,7 @@
 /* MANAGER model.c: the model resource. modelInitialize prepares a loaded model,
  * modelInitDispModelClass sets up an instance, modelClipSolid and modelClipSkin pick its level of
  * detail, and modelDisp sends its packets to the draw layers. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/model.h"
 
@@ -25,7 +26,7 @@ extern void transMicroCode(int);
 extern void texTransRequest(void *, int, int);
 extern void texTransRequestMulti(void *, void *, int);
 extern volatile int gsRegBegin(void);
-extern void gsReg(int, unsigned long);
+extern void gsReg(int, unsigned EE_LONG);
 extern void gsRegEnd(void);
 extern void setLight(void *, void *);
 extern float *getSpecularity(void);
@@ -49,12 +50,12 @@ static EnvironmentPacket **D_001360BC = 0; /* per draw layer: its environment pa
 static int D_001360C0 = 0;                 /* the number of draw layers */
 static int D_001360C4 = 1;                 /* near clipping on */
 
-#define F(n, m) ((int)((long)surface->flags.d >> (n)) & (m))
+#define F(n, m) ((int)((EE_LONG)surface->flags.d >> (n)) & (m))
 
 /* The VU1 microprogram address that draws a surface. */
 static int func_0001B340(Model *model, ModelSurface *surface)
 {
-    register unsigned int t __asm__("$5");
+    register unsigned int t REGPIN("$5");
     if (F(12, 1)) {
         t = surface->flags.w[1];
         if (t == 1) {
@@ -132,17 +133,17 @@ void modelCreatePacketTransPacket(void *heap, Model *model)
     for (i = 0; i < model->surfaceCount; i++) {
         ModelSurface *surface = &model->surfaces[i];
         SurfacePacket *p = &packetSet->surfaces[i];
-        unsigned long f;
+        unsigned EE_LONG f;
 
         p->w8 = 0;
         p->wC = 0;
-        p->tag0.d = ((unsigned long)(int)surface->packet << 32) | 0x50000000;
+        p->tag0.d = ((unsigned EE_LONG)(int)surface->packet << 32) | 0x50000000;
         p->end0.d = 0x60000000;
         p->w18 = 0;
         p->w1C = 0;
         f = surface->flags.d;
         if (((int)(f >> 25) & 1) || (f & 0x2200) == 0x2200) {
-            p->tag1.d = ((unsigned long)(int)surface->packet2 << 32) | 0x50000000;
+            p->tag1.d = ((unsigned EE_LONG)(int)surface->packet2 << 32) | 0x50000000;
             p->w28 = 0;
             p->w2C = 0;
             p->end1.d = 0x60000000;
@@ -159,8 +160,8 @@ void modelCreatePacketTransPacket(void *heap, Model *model)
 
         draw->w8 = 0;
         draw->wC = 0;
-        draw->tag.d = ((unsigned long)(int)surface->packet << 32) | 0x50000000;
-        draw->dma.d = (unsigned int)((d->addr >> 4) | 0x30000000) | ((unsigned long)d->size << 32);
+        draw->tag.d = ((unsigned EE_LONG)(int)surface->packet << 32) | 0x50000000;
+        draw->dma.d = (unsigned int)((d->addr >> 4) | 0x30000000) | ((unsigned EE_LONG)d->size << 32);
         draw->direct.w[0] = func_0001B340(model, surface) | 0x14000000;
         draw->direct.w[1] = 0;
         draw->end.d = 0x60000000;
@@ -175,7 +176,7 @@ void modelCreatePacketTransPacket(void *heap, Model *model)
 int modelGetDlLayer(Model *model, ModelSurface *surface, int alpha)
 {
     int mode = model->work != 0 ? model->work->layerMode : 0;
-    unsigned long f = surface->flags.d;
+    unsigned EE_LONG f = surface->flags.d;
 
     if (f & 0x01020000) {
         return 8;
@@ -208,7 +209,7 @@ int modelGetDlLayer(Model *model, ModelSurface *surface, int alpha)
 }
 
 /* A surface's flags under a mask. */
-static inline unsigned long surfaceFlags(ModelSurface *s, unsigned long mask)
+static inline unsigned EE_LONG surfaceFlags(ModelSurface *s, unsigned EE_LONG mask)
 {
     return s->flags.d & mask;
 }
@@ -221,7 +222,7 @@ void modelInitDispModelClass(int unused, DispModel *d, ModelObj *obj, Model *m, 
     int i1;
     int j;
     int k8, kC, kg;
-    unsigned long kt;
+    unsigned EE_LONG kt;
 
     int *p = (int *)m->packetSet;
     d->obj = obj;
@@ -238,7 +239,7 @@ void modelInitDispModelClass(int unused, DispModel *d, ModelObj *obj, Model *m, 
     kC = 0x6C0E03D8;
     b0 = &d->packets[0];
     d->packet = b0;
-    b0->tag = ((unsigned long)d->packets[0].blocks << 32) | kt;
+    b0->tag = ((unsigned EE_LONG)d->packets[0].blocks << 32) | kt;
     b0->w8 = k8;
     b0->wC = kC;
     setLight(b0->light2, b0->light);
@@ -256,7 +257,7 @@ void modelInitDispModelClass(int unused, DispModel *d, ModelObj *obj, Model *m, 
     b0->wF8 = 0;
     b0->wFC = 0;
     b1 = &d->packets[1];
-    b1->tag = ((unsigned long)d->packets[1].blocks << 32) | kt;
+    b1->tag = ((unsigned EE_LONG)d->packets[1].blocks << 32) | kt;
     b1->w8 = k8;
     b1->wC = kC;
     setLight(b1->light2, b1->light);
@@ -317,20 +318,20 @@ int modelReInitialize(void *heap, Model *model)
     for (i = 0; i < model->surfaceCount; i++) {
         ModelSurface *surface = &model->surfaces[i];
         SurfacePacket *p = &packetSet->surfaces[i];
-        unsigned long f;
+        unsigned EE_LONG f;
 
-        p->tag0.d = ((unsigned long)(int)surface->packet << 32) | 0x50000000;
+        p->tag0.d = ((unsigned EE_LONG)(int)surface->packet << 32) | 0x50000000;
         f = surface->flags.d;
         if (((int)(f >> 25) & 1) || (f & 0x2200) == 0x2200) {
-            p->tag1.d = ((unsigned long)(int)surface->packet2 << 32) | 0x50000000;
+            p->tag1.d = ((unsigned EE_LONG)(int)surface->packet2 << 32) | 0x50000000;
         }
     }
     d = model->elements;
     for (i = 0; i < model->elementCount; i++) {
         ModelSurface *surface = &model->surfaces[d->surface];
 
-        draw->tag.d = ((unsigned long)(int)surface->packet << 32) | 0x50000000;
-        draw->dma.d = (unsigned int)((d->addr >> 4) | 0x30000000) | ((unsigned long)d->size << 32);
+        draw->tag.d = ((unsigned EE_LONG)(int)surface->packet << 32) | 0x50000000;
+        draw->dma.d = (unsigned int)((d->addr >> 4) | 0x30000000) | ((unsigned EE_LONG)d->size << 32);
         draw->direct.w[0] = func_0001B340(model, surface) | 0x14000000;
         d->packet = draw;
         d++;
@@ -516,18 +517,18 @@ static inline void sendPacket(DispModel *d, int program)
 /* Draws one element: its surface's texture and packet, then the extra passes some surfaces have. */
 static inline void drawElement(DispModel *d, Model *m, ModelElement *e, ModelSurface *s)
 {
-    register ModelSurface *surface __asm__("$5");
+    register ModelSurface *surface REGPIN("$5");
     int alpha = d->fade > 0.0f;
     ModelPacketSet *packets = m->packetSet;
     int layer = modelGetDlLayer(m, (surface = s), alpha);
     int skip = 0;
-    unsigned long f;
-    unsigned long g;
+    unsigned EE_LONG f;
+    unsigned EE_LONG g;
 
     iosDlPushLayer(layer);
     f = s->flags.d;
     /* Keeps gcse from reusing this read of the flags for the test of bit 26, as in the Original. */
-    __asm__("" : : : "memory");
+    ASM_BARRIER("" : : : "memory");
     if (BIT(f, 17)) {
         if (!(getNowBossEffect() & 1)) {
             skip = 1;
@@ -648,7 +649,7 @@ void modelDisp(DispModel *d, Matrix *world)
             if (e->node == -1) {
                 /* Shows the delay slot pass that $2 is free here, so the branch above stays plain.
                  */
-                __asm__("" : : : "$2");
+                ASM_BARRIER("" : : : "$2");
                 drawElement(d, m, e, s);
             } else {
                 int c = m->nodes[e->lod][e->node].clip;
@@ -747,7 +748,7 @@ static float func_0001CCF8(Model *vis, DispModel *obj, void *mtx, float lod)
     }
     /* Keeps gcc from stealing the next dsll into a beql likely slot on the
        switch range check; the Original fills the slot from the jump table. */
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     if ((int)((vis->u18.l << 26) >> 32) & 1) {
         memset(&dir, 0, 16);
         dir.f[2] = -1.0f;
@@ -802,7 +803,7 @@ float modelClipSkin(DispModel *obj, void *matrix)
         if (ic != 0) {
             scale = ic->radiusScale;
         }
-        __asm__ __volatile__("" : : "r"(ii));
+        ASM_BARRIER_VOLATILE("" : : "r"(ii));
     }
     if (!((int)((vis->u18.l << 8) >> 32) & 1)) {
         if (D_001360C4 != 0 && 0.0f < (f = info->nearClip) &&
@@ -1147,11 +1148,11 @@ void modelSetMatrixTransTag(void *unused, DmaTag *p, int count, int usetops)
         n = 0x3F;
     rest = count - n;
     if (usetops) {
-        q->tag = (blocks + (unsigned long)count * 4) | 0x60000000;
+        q->tag = (blocks + (unsigned EE_LONG)count * 4) | 0x60000000;
         q->stcycl = 0x01000101;
         q->unpack = (n << 18) | 0x6C000000;
     } else {
-        q->tag = (blocks + (unsigned long)count * 4) | 0x60000000;
+        q->tag = (blocks + (unsigned EE_LONG)count * 4) | 0x60000000;
         q->stcycl = 0x01000101;
         q->unpack = (n << 18) | 0x6C008000;
     }
@@ -1213,7 +1214,7 @@ int modelInitialize(void *heap, Model *model, ModelWork *work)
     }
     model->u18.d &= ~0x180;
     for (i = 0; i < model->surfaceCount; i++) {
-        model->surfaces[i].flags.d &= ~0xC0000000UL;
+        model->surfaces[i].flags.d &= ~0xC0000000ULL;
     }
     return 1;
 }

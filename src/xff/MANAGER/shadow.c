@@ -1,5 +1,6 @@
 /* Screen-space shadows: the mask buffer, the models' shadow packets and the pass that darkens the
    screen. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/bg_end.h"
 #include "manager/camera_context.h"
@@ -45,8 +46,8 @@ extern void iosDlChainTailCurrent(void *);
 extern void iosSetRootDC(void);
 extern void *iosMallocAlign(void *, int, int);
 extern void transMicroCode(int);
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
@@ -69,16 +70,16 @@ static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int
     ShadowVec uv = {x, y, src->width << 4, src->height << 4};
     ShadowVec rect = {x - dst->width * 8, y - dst->height * 8, dst->width << 4, dst->height << 4};
 
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16) |
-                    ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4) |
-                    ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)dst->fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16) |
+                    ((unsigned EE_LONG)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4) |
+                    ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
     spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4, 0xFFFFFF,
                     clear, 0);
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) |
-                 ((unsigned long)src->psm << 20) | ((unsigned long)src->tw << 26) |
-                 ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned EE_LONG)src->tbp | ((unsigned EE_LONG)(src->width >> 6) << 14) |
+                 ((unsigned EE_LONG)src->psm << 20) | ((unsigned EE_LONG)src->tw << 26) |
+                 ((unsigned EE_LONG)src->th << 30) | ((unsigned EE_LONG)1 << 34));
     spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, rgba, 1);
 }
 
@@ -89,16 +90,16 @@ static inline void drawVolume(void *chain, ShadowModel *model, int setup, int dr
     iosDlChainTailCurrent(chain);
     if (D_00136178 != 0) {
         gsRegBegin();
-        gsReg(0x42, 0x4000000064L);
+        gsReg(0x42, 0x4000000064LL);
         gsReg(0x47, 0x51001);
-        gsReg(0x43, 0x4000000064L);
+        gsReg(0x43, 0x4000000064LL);
         gsReg(0x48, 0x51001);
         gsRegEnd();
     }
     transMicroCode(draw);
     iosDlChainTailCurrent(model->packet);
     iosDlPopLayer();
-    __asm__ __volatile__(""); /* keeps the two arms from being merged */
+    ASM_BARRIER_VOLATILE(""); /* keeps the two arms from being merged */
 }
 
 void shadowReset(void)
@@ -122,21 +123,21 @@ void shadowReset(void)
 
             rect[2] = w * 16;
             rect[3] = h * 16;
-            __asm__("" : "+r"(y));
+            ASM_BARRIER("" : "+r"(y));
             rect[0] = x;
             rect[1] = y * 16;
         }
         memset(col, 0, 0x10);
         col[3] = 0x80;
         gsReg(0x4A, 0);
-        gsReg(0x3B, 0x8000000080UL);
+        gsReg(0x3B, 0x8000000080ULL);
         gsReg(0x47, 0x31001);
-        gsReg(0x42, 0x8000000064UL);
+        gsReg(0x42, 0x8000000064ULL);
         gsReg(0x46, 1);
         gsReg(0x49, 0);
         spriteNoTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, col, 0);
         gsReg(0x47, 0x51001);
-        gsReg(0x42, 0x8000000068UL);
+        gsReg(0x42, 0x8000000068ULL);
         gsReg(0x46, 0);
         gsRegEnd();
         iosDlPopLayer();
@@ -179,23 +180,23 @@ void shadowDraw(void)
                 ShadowSurfaces t;
 
                 uv = (BgVec){{0, 0, width << 4, height << 4}};
-                gsReg(0x4C, (unsigned long)getDrawBufferAddressFBP() |
-                                ((unsigned long)((width >> 6) & 0x3F) << 16));
-                gsReg(0x18, (unsigned long)((0x800 - width / 2) << 4) |
-                                ((unsigned long)((0x800 - height / 2) << 4) << 32));
+                gsReg(0x4C, (unsigned EE_LONG)getDrawBufferAddressFBP() |
+                                ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16));
+                gsReg(0x18, (unsigned EE_LONG)((0x800 - width / 2) << 4) |
+                                ((unsigned EE_LONG)((0x800 - height / 2) << 4) << 32));
                 gsReg(0x40,
-                      ((unsigned long)(width - 1) << 16) | ((unsigned long)(height - 1) << 48));
+                      ((unsigned EE_LONG)(width - 1) << 16) | ((unsigned EE_LONG)(height - 1) << 48));
                 gsReg(0x14, 0x60);
-                gsReg(6, (unsigned long)((getFrameBufferSize() + 0x14000) >> 6) |
-                             ((unsigned long)(width / 64) << 14) | ((unsigned long)0xCC82 << 19));
+                gsReg(6, (unsigned EE_LONG)((getFrameBufferSize() + 0x14000) >> 6) |
+                             ((unsigned EE_LONG)(width / 64) << 14) | ((unsigned EE_LONG)0xCC82 << 19));
                 gsReg(0x42, 0x48);
                 spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, shade.v,
                               1);
                 gsReg(0x4C, (getFrameBufferSize() >> 11) | (4 << 16));
                 gsReg(0x18, 0x0000780000007800);
                 gsReg(0x40, 0x00FF000000FF0000);
-                gsReg(6, (unsigned long)getDrawBufferAddressTBP() |
-                             ((unsigned long)(width / 64) << 14) | ((unsigned long)0xCC80 << 19));
+                gsReg(6, (unsigned EE_LONG)getDrawBufferAddressTBP() |
+                             ((unsigned EE_LONG)(width / 64) << 14) | ((unsigned EE_LONG)0xCC80 << 19));
                 gsReg(0x42, 0x44);
                 rect = (BgVec){{-0x800, -0x800, 0x1000, 0x1000}};
                 black = (BgVec){{0, 0, 0, 0x80}};
@@ -248,8 +249,8 @@ void shadowDraw(void)
                     int i;
 
                     gsReg(0x49, 0);
-                    gsReg(6, (unsigned long)(getFrameBufferSize() >> 6) | 0x20010000 |
-                                 ((unsigned long)0xC000 << 19));
+                    gsReg(6, (unsigned EE_LONG)(getFrameBufferSize() >> 6) | 0x20010000 |
+                                 ((unsigned EE_LONG)0xC000 << 19));
                     {
                         BgVec black = {{0, 0, 0, 0x80}};
 
@@ -320,7 +321,7 @@ void shadowModelInit(void *ptn, ShadowModel *model, float length)
 {
     ShadowPacket *p = iosMallocAlign(ptn, 0x20, 0x10);
 
-    p->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned long)model->data << 32);
+    p->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned EE_LONG)model->data << 32);
     p->s.reg = 0x60000000;
     p->s.pad8 = 0;
     p->s.padC = 0;
@@ -333,7 +334,7 @@ void shadowModelInit(void *ptn, ShadowModel *model, float length)
 /* Points the tag at the data again, after the model has moved. */
 void shadowModelReInit(ShadowModel *model)
 {
-    model->packet->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned long)model->data << 32);
+    model->packet->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned EE_LONG)model->data << 32);
 }
 
 void shadowReInit(void)

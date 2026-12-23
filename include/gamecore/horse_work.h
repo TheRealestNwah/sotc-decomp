@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_WORK_H
 #define GAMECORE_HORSE_WORK_H
 
+#include "port.h"
 #include "script_ctrl_work.h"
 
 /* How the horse treats a wall ahead, by gait. Distances from the horse, angles in degrees. */
@@ -60,7 +61,7 @@ typedef struct {
     int walkShiftUp; /* 0x41FC: the same while walking */
     int avoiding; /* 0x4200: a wall ahead overrides the yaw input */
     int advertise; /* 0x4204 */
-    long forcedKeys; /* 0x4208: script control bits set for one frame */
+    EE_LONG forcedKeys; /* 0x4208: script control bits set for one frame */
     float accelTimes[3]; /* 0x4210: since the last accelerations, or negative */
     float repeatAccelTime; /* 0x421C */
     float life; /* 0x4220: 0 to 100 */
@@ -69,7 +70,7 @@ typedef struct {
     float escapeTime; /* 0x422C */
     char pad4230[0x4];
     float angleFromPlayer; /* 0x4234: or -1 without a player */
-    long hitAttr; /* 0x4238: collision attribute of the last ray */
+    EE_LONG hitAttr; /* 0x4238: collision attribute of the last ray */
     float stillTime; /* 0x4240 */
     int standMotion; /* 0x4244: SCRHorseStand1 to 5, from 0 */
     void *bridle; /* 0x4248 */

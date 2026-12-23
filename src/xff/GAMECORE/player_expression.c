@@ -3,6 +3,7 @@
  * direction they look in. nico_playerExpression picks the pose function for the motion's expression type; each one
  * sets the joint angles from the look direction's yaw and pitch.
  */
+#include "port.h"
 #include "motion_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -919,7 +920,7 @@ void get_sight_on_cntrl_param_player_expression(int *p0, int *p1, int *p2, float
         *f3 = 0.5f;
     else
         *f3 = 0.29999999f;
-    if (s0 < 0x1B && !({ __asm__(""); s0 < 0x19; })) {
+    if (s0 < 0x1B && !({ ASM_BARRIER(""); s0 < 0x19; })) {
         *f4 = 10.0f;
         *f5 = -10.0f;
         *f6 = 80.0f;

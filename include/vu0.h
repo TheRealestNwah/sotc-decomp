@@ -13,6 +13,86 @@
 #ifndef VU0_H
 #define VU0_H
 
+#ifdef TARGET_PC
+
+/* The port's interface: the same helpers as C functions (M3 Phase B
+ * implements them). */
+
+/* d.xyz = a.xyz + b.xyz */
+void vu0_add3(void *d, void *a, void *b);
+/* d.xyz = a.xyz - b.xyz */
+void vu0_sub3(void *d, void *a, void *b);
+/* d = a + b (all four lanes) */
+void vu0_add4(void *d, void *a, void *b);
+/* d = a - b (all four lanes) */
+void vu0_sub4(void *d, void *a, void *b);
+/* d.xyz = a.xyz * s */
+void vu0_scale3(void *d, void *a, float s);
+/* d = a * s (all four lanes) */
+void vu0_scale4(void *d, void *a, float s);
+/* d.xyz = normalize(a.xyz), w kept */
+void vu0_normalize3(void *d, void *a);
+/* v = normalize(v) over all four lanes (quaternions) */
+void vu0_normalize4(void *v);
+/* d = m * v (column-major 4x4 matrix times a 4-vector) */
+void vu0_apply(void *d, void *m, void *v);
+/* d.xyz = a.xyz x b.xyz, d.w = 0 */
+void vu0_cross(void *d, void *a, void *b);
+/* d = a * b (quaternion product) */
+void vu0_quatMul(void *d, void *a, void *b);
+/* a.xyz . b.xyz */
+float vu0_dot3(void *a, void *b);
+/* |a.xyz - b.xyz|^2 */
+float vu0_distSq(void *a, void *b);
+/* |a.xyz| */
+float vu0_length3(void *a);
+/* v.xyz = normalize(v.xyz), w kept */
+void vu0_unit3(void *v);
+/* v.xyz *= s */
+void vu0_mulBy3(void *v, float s);
+/* v *= s (all four lanes) */
+void vu0_mulBy4(void *v, float s);
+/* d = b + (a - b) * t (all four lanes) */
+void vu0_lerp4(void *d, void *a, void *b, float t);
+/* a . b (all four lanes) */
+float vu0_dot4(void *a, void *b);
+/* |a.xyz - b.xyz| */
+float vu0_dist3(void *a, void *b);
+/* |a.xz - b.xz| */
+float vu0_distXZ(void *a, void *b);
+/* vu0_length3, vu0_dist3 and vu0_distXZ with another encoding of vsqrt, which some Original files use */
+float vu0_length3b(void *a);
+float vu0_dist3b(void *a, void *b);
+float vu0_distXZb(void *a, void *b);
+/* d = the X axis of the rotation q */
+void vu0_axisX(void *d, void *q);
+/* d = the Y axis of the rotation q */
+void vu0_axisY(void *d, void *q);
+/* d = the Z axis of the rotation q */
+void vu0_axisZ(void *d, void *q);
+/* d = the inverse of the rotation q */
+void vu0_quatConj(void *d, void *q);
+/* The position row of a matrix: m[3] = p, 1 */
+void vu0_setTrans(void *m, void *p);
+/* sqrt(x) */
+float vu0_sqrt(float x);
+/* d = 0, 0, 0, 1 */
+void vu0_clear(void *v);
+/* |v.xyz|^2 */
+float vu0_lengthSq3(void *v);
+/* d.xyz = a.xyz * b.xyz */
+void vu0_mul3(void *out, void *a, void *b);
+/* d.xyz = b.xyz + (a.xyz - b.xyz) * t */
+void vu0_lerp3(void *out, void *a, void *b, float t);
+/* d = the inverse of a rigid transform: transposed rotation, rotated negated translation */
+void vu0_invert(void *dst, void *src);
+/* The rotation rows of a matrix */
+void vu0_quatToRotation(void *m, void *q);
+/* d = a * b */
+void vu0_mulMatrix(void *out, void *a, void *b);
+
+#else
+
 /* d.xyz = a.xyz + b.xyz */
 static inline void vu0_add3(void *d, void *a, void *b)
 {
@@ -589,5 +669,7 @@ static inline void vu0_mulMatrix(void *out, void *a, void *b)
                          "sqc2 vf27, 0x30(%0)\n"
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
+
+#endif /* TARGET_PC */
 
 #endif

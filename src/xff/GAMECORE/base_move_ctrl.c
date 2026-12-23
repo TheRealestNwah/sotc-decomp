@@ -1,6 +1,7 @@
 /* Base move work shared by the character move controls: the reachable-position search, wall and curve
  * collision probes, stop/speed helpers and the wall judge callback. Needs -fno-strict-aliasing
  * (config/ee_cflags.json). */
+#include "port.h"
 #include "object_class.h"
 #include "gamecore/base_move_ctrl.h"
 #include "vu0.h"
@@ -255,7 +256,7 @@ void calcAttainRangeData(char *out, char *in, int flag)
         float dist;
         float half;
         float one = 1.0f;
-        register float lo __asm__("$f3") = *(float *)(out + 0x10);
+        register float lo REGPIN("$f3") = *(float *)(out + 0x10);
         float hi = *(float *)(out + 0x14);
 
         ((int *)L.p)[0] = 0;
@@ -299,7 +300,7 @@ void calcAttainRangeData(char *out, char *in, int flag)
         }
         *(float *)(out + 0x10) = b * s;
         *(float *)(out + 0x14) = a * s;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
     }
     *(int *)(out + 0x0) = 0;
     *(int *)(out + 0x8) = 0;
@@ -398,7 +399,7 @@ int chkCurveCollision(BaseMoveWork *o, float f12)
                          : "r"(&L.B), "r"(bits)
                          : "memory");
     k = *(float *)(((char *)o->chr) + 0x3E4);
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(k));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
@@ -615,9 +616,9 @@ int analyzeMotionPropertyFromKey2(char *obj, int a1, int a2, int a3, int t0)
     int new_var;
     MotionPredict p;
     int r = PredictMotionOrientByScriptCtrl(*(int *)(obj + 8));
-    register int v __asm__("$6") = r; /* the Original copies the result into $a2 before the branch */
+    register int v REGPIN("$6") = r; /* the Original copies the result into $a2 before the branch */
 
-    __asm__ __volatile__("" : : "r"(v));
+    ASM_BARRIER_VOLATILE("" : : "r"(v));
     do {
         if (r != 0) {
             p.x0 = 0;
@@ -742,7 +743,7 @@ int moveCtrlClipCollisionDirect(void *a, void *b, void *c, char *w, char *l)
     p.lim = *(float *)(w + 0x400) * 57.29578f;
     {
         float *mp = m[0];
-        __asm__("" : "=r"(mp) : "0"(mp));
+        ASM_COPY(mp, mp);
         quatToMatrix(mp, *(float **)(l + 0x13C), *(float **)(l + 0x134));
     }
     vu0_invert(p.m, m[0]);

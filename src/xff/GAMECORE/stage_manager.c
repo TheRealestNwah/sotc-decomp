@@ -1,3 +1,4 @@
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/stage_manager.h"
@@ -446,7 +447,7 @@ static void unloadPartSegments(int id)
     unsigned int *f;
 
     r = &h[1];
-    __asm__("" : "+r"(r));
+    ASM_BARRIER("" : "+r"(r));
     for (i = 0; i < 4; i++, r += 2) {
         unsigned int *e = &h[i * 2];
         int n = stageIndex((StageData *)dldResolveV(e[1], r));
@@ -471,7 +472,7 @@ static void loadAreaStages(int id)
     int key = area << 5;
     int i;
 
-    __asm__("" : "+r"(h));
+    ASM_BARRIER("" : "+r"(h));
     for (i = 1; i >= 0; i--, h++) {
         int n = stageIndex((StageData *)dldResolve(h));
         if (n >= 0) {
@@ -495,7 +496,7 @@ static void unloadAreaStages(int id)
     int key = area << 5;
     int i;
 
-    __asm__("" : "+r"(h));
+    ASM_BARRIER("" : "+r"(h));
     for (i = 1; i >= 0; i--, h++) {
         int n = stageIndex((StageData *)dldResolve(h));
         if (n >= 0) {
@@ -521,8 +522,8 @@ static void preloadPartStages(int id)
 
     for (i = 0; i < 1; i++) {
         int n = stageIndex((StageData *)dldResolve(&h[i]));
-        __asm__("" : "+r"(n));
-        __asm__("" : "+r"(n));
+        ASM_BARRIER("" : "+r"(n));
+        ASM_BARRIER("" : "+r"(n));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(preloadStageThread, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0,
@@ -544,8 +545,8 @@ static void unloadPreloadedPartStages(int id)
 
     for (i = 0; i < 1; i++) {
         int n = stageIndex((StageData *)dldResolve(&h[i]));
-        __asm__("" : "+r"(n));
-        __asm__("" : "+r"(n));
+        ASM_BARRIER("" : "+r"(n));
+        ASM_BARRIER("" : "+r"(n));
         if (n >= 0) {
             area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(unloadPreloadedStageThread, n, *gv, 0x1000, z, 1, z, z),
@@ -692,7 +693,7 @@ static int isPartLinked(int key, unsigned int *ref)
     int off;
     int col;
 
-    { register unsigned int *r __asm__("$2") = (unsigned int *)dldField(ref, 0x10); it = r; }
+    { register unsigned int *r REGPIN("$2") = (unsigned int *)dldField(ref, 0x10); it = r; }
     if (it != 0) {
         off = 0xC;
         n = dldField(ref, off);
@@ -755,7 +756,7 @@ static void requestPartsAtCamera(int *req, int *cur)
         if (addArea(req, n, links, sx, cy))
             n++;
         if (ry < (ch >> 1) - (ch >> 6)) {
-            __asm__("" : : : "$2");
+            ASM_BARRIER("" : : : "$2");
             if (addArea(req, n, links, cx, cy - 1))
                 n++;
             if (addArea(req, n, links, sx, cy - 1))
@@ -770,7 +771,7 @@ static void requestPartsAtCamera(int *req, int *cur)
                 if (addArea(req, n, links, cx, cy - 1))
                     n++;
             } else {
-                register int row __asm__("$6");
+                register int row REGPIN("$6");
                 int below = cy + 1;
                 int found = hasArea(cur, cx, below);
 
@@ -800,7 +801,7 @@ static void requestPartsAtCamera(int *req, int *cur)
         if (addArea(req, n, links, sx, cy))
             n++;
         if (ry < (ch >> 1) - (ch >> 6)) {
-            __asm__("" : : : "$2");
+            ASM_BARRIER("" : : : "$2");
             if (addArea(req, n, links, cx, cy - 1))
                 n++;
             if (addArea(req, n, links, sx, cy - 1))
@@ -815,7 +816,7 @@ static void requestPartsAtCamera(int *req, int *cur)
                 if (addArea(req, n, links, cx, cy - 1))
                     n++;
             } else {
-                register int row __asm__("$6");
+                register int row REGPIN("$6");
                 int below = cy + 1;
                 int found = hasArea(cur, cx, below);
 
@@ -854,7 +855,7 @@ static void requestPartsAtCamera(int *req, int *cur)
                 n++;
         }
         if (ry < (ch >> 1) - (ch >> 6)) {
-            __asm__("" : : : "$2");
+            ASM_BARRIER("" : : : "$2");
             if (addArea(req, n, links, cx, cy - 1))
                 n++;
             if (addArea(req, n, links, cx + side, cy - 1))
@@ -869,7 +870,7 @@ static void requestPartsAtCamera(int *req, int *cur)
                 if (addArea(req, n, links, cx, cy - 1))
                     n++;
             } else {
-                register int row __asm__("$6");
+                register int row REGPIN("$6");
                 int below = cy + 1;
                 int found = hasArea(cur, cx, below);
 
@@ -986,10 +987,10 @@ static void requestPreloadAtCamera(int *req, int *cur)
         if (setReq(req, cx, cy))
             n = 1;
     } else {
-        register int nx1 __asm__("$2");
-        register int b __asm__("$5");
+        register int nx1 REGPIN("$2");
+        register int b REGPIN("$5");
 
-        __asm__("" : : "r"(req), "r"(req));
+        ASM_BARRIER("" : : "r"(req), "r"(req));
         v = *req;
         a = (v >> 5) & 0x3FF;
         b = (v << 27) >> 27;
@@ -1224,7 +1225,7 @@ int stagemanager_checkstageAlreadyLoadRequestedByStrptr(unsigned int *h)
     return stageData(stageNum(h))->cnt;
 }
 
-long stagemanager_loadstageByStrptrWithTargetObjectAreaCenter(unsigned int *reference, void *target)
+EE_LONG stagemanager_loadstageByStrptrWithTargetObjectAreaCenter(unsigned int *reference, void *target)
 {
     char context[0x40] __attribute__((aligned(16)));
     char *layout = GetLayoutClass(target);
@@ -1530,7 +1531,7 @@ int stagemanager_checkstageAlreadyLoaded(int a, int b, int c, int d)
     return sheetMgrChkStageIndexResolve(a);
 }
 
-long stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *h)
+EE_LONG stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *h)
 {
     return sheetMgrChkStageIndexResolve(stageNum(h));
 }
@@ -1544,7 +1545,7 @@ int stagemanager_checkstageAlreadyLoadedByStageData(StageData *s)
     return r;
 }
 
-long stagemanager_unloadstageByStrptr(unsigned int *h)
+EE_LONG stagemanager_unloadstageByStrptr(unsigned int *h)
 {
     return (int)createScriptObj(unloadStageCoreThread, stageNum(h), (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -12,7 +13,7 @@ extern char gcGlobalVar[];
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern int *DldSysUndefSymbol;
 extern void (*D_0017B8B0)(int);
 extern int D_0017B8B4;
@@ -260,7 +261,7 @@ int SCRConditionAtkChackThreeRayParallel(void *obj, float a, float b, float c)
     float fb;
     char *cc;
     Vec4 *pa;
-    register s128 *pd __asm__("$19");
+    register s128 *pd REGPIN("$19");
 
     if (c <= 0.0f)
         c = 0.1f;
@@ -343,7 +344,7 @@ static void demoLoadThread(DemoSlot *s)
 {
     int st[2];
     char *sh = SH_StageDataDEFAULT;
-    register char *e __asm__("$16");
+    register char *e REGPIN("$16");
 
     sheetMgrLoadSegmentIndex(sh, s->p8, &st[0]);
     while (!(st[0] == 0xDEAF || st[0] == 0xDEB0))

@@ -1,6 +1,8 @@
 #ifndef KERNEL_IOSCD_H
 #define KERNEL_IOSCD_H
 
+#include "port.h"
+
 typedef struct {
     unsigned int lsn;
     unsigned int size;
@@ -22,7 +24,7 @@ void iosIopRead(unsigned int lsn, int sectors, int buf);
 void iosCdStStart(int lsn);
 void iosCdStStop(void);
 void iosCdStRead(char *dst, int size);
-void iosCdStSkip(long arg0);
+void iosCdStSkip(EE_LONG arg0);
 void iosCdStSectorAlignSkip(void);
 void iosCdSetErrorCallback(void (*arg0)(void), void (*arg1)(void));
 void iosCdSetMode(int mode);

@@ -1,5 +1,6 @@
 /* GAMECORE Source group BatInitFunc .. nico_SmallKiteMinoStart (no Original file name known): the small kites,
  * their spawning, flight states, path following and script entries. Built with -fno-strict-aliasing. */
+#include "port.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -398,8 +399,8 @@ static int kiteIsTargetFar(Creature *c)
         goto compare;
     }
     if (c->type == 6) {
-        register float r __asm__("$f1") = c->range218;
-        register float s __asm__("$f2") = c->scale588;
+        register float r REGPIN("$f1") = c->range218;
+        register float s REGPIN("$f2") = c->scale588;
         limit = r * s;
         q = c->param;
     compare:
@@ -488,7 +489,7 @@ static inline int sightCheck(SmallKite *o)
                 isysGroupForExit(ent, 0);
             if (found)
                 return 1;
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
             return 0;
         }
     return 0;
@@ -500,7 +501,7 @@ static int kiteSensesDanger(SmallKite *o)
     char buf[16] __attribute__((aligned(16)));
     char *pos;
     float f1, dist;
-    register int sight_result asm("$2");
+    register int sight_result REGPIN("$2");
 
     if (o->x288 != 0)
         return 1;
@@ -534,7 +535,7 @@ static int kiteSensesDanger(SmallKite *o)
     }
     /* Keep the inlined 0/1 result materialized for the second test. */
     sight_result = sightCheck(o);
-    __asm__("" : "+r"(sight_result));
+    ASM_BARRIER("" : "+r"(sight_result));
     if (sight_result == 0)
         goto zero;
     return 1;
@@ -542,7 +543,7 @@ tail:
     if (*(int *)(o->x02C + 0x288))
         return 1;
 zero:
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     return 0;
 }
 
@@ -562,7 +563,7 @@ static int kiteReactsToPartner(SmallKite *c)
     if (st != 2 && st != 4 && st != 8 && st != 6)
         return 1;
     {
-        register int t __asm__("$2") = c->x038;
+        register int t REGPIN("$2") = c->x038;
         if (t != 0)
             return 0;
     }
@@ -579,10 +580,10 @@ static int kiteReactsToPartner(SmallKite *c)
         if (st == 8 && c->x798 == 0)
             a0 = c->x090 < 50.0f;
     }
-    __asm__("" : "+r"(a0));
+    ASM_BARRIER("" : "+r"(a0));
     if (a0 != 0)
         return 1;
-    __asm__("");
+    ASM_BARRIER("");
     return 0;
 }
 
@@ -791,7 +792,7 @@ static inline int probe(Geo *g, void *from, void *to, s128 *res)
 {
     if (ClipCollisionDirectCallBack(g, from, to, ((char *)&gcGlobalVar) + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)) {
         float *pl = GetCollisionDBPlane(GetGeometryPointerCollisionDB(g));
-        register float y __asm__("$f1") = pl[1];
+        register float y REGPIN("$f1") = pl[1];
         if (0.70710665f < y) {
             *res = g->pos;
             return 1;
@@ -948,9 +949,9 @@ static int kiteHasLostHorseTarget(SmallKite *ai, char *target)
 
 static inline void quatRotateVector(Vec4 *out0, float *quat0, char *vec0)
 {
-    register char *vec __asm__("$4") = vec0;
-    register Vec4 *out __asm__("$2") = out0;
-    register float *quat __asm__("$3") = quat0;
+    register char *vec REGPIN("$4") = vec0;
+    register Vec4 *out REGPIN("$2") = out0;
+    register float *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1017,11 +1018,11 @@ static float kiteGetAttackHeading(SmallKite *a, char *b)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(&v), "r"((char *)&a->x240) : "$2");
-    { register float z0 __asm__("$f2") = 0.0f; register float x0 __asm__("$f12"); char *p; __asm__ __volatile__("" : "+f"(z0)); p = (char *)&a->x2E0; __asm__("" : : "r"(p));
+    { register float z0 REGPIN("$f2") = 0.0f; register float x0 REGPIN("$f12"); char *p; ASM_BARRIER_VOLATILE("" : "+f"(z0)); p = (char *)&a->x2E0; ASM_BARRIER("" : : "r"(p));
     if (d > z0) {
         float len;
         len = vu0_length3b(p);
-        { register float t __asm__("$f0") = *(float *)(b + 0x1C) - len; x0 = d * t; }
+        { register float t REGPIN("$f0") = *(float *)(b + 0x1C) - len; x0 = d * t; }
     } else x0 = z0;
     z = 0.0f;
     r1 = AI_GetInterRatioOutCut(x0, z, 2.0f, z, 1.0f);
@@ -1122,7 +1123,7 @@ static void kiteUpdateAttackState(SmallKite *obj, int *w)
         break;
     case 2:
         if (atPoint(w) == 0) {
-            __asm__("" ::: "$2");
+            ASM_BARRIER("" ::: "$2");
             if (kiteIsHorseTargetAhead(obj, (char *)w)) {
                 w[0] = 5;
                 break;
@@ -1507,7 +1508,7 @@ static inline void quatRotateMem(void *out, void *quat, void *vec)
 
 static inline void quatRotateVectorV1(Vec4 *out, Vec4 *quat0, Vec4 *vec)
 {
-    register Vec4 *quat __asm__("$3") = quat0;
+    register Vec4 *quat REGPIN("$3") = quat0;
 
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
@@ -1570,7 +1571,7 @@ static void kiteAimAtTarget(SmallKite *obj, Vec4 *out, Vec4 *add, float h)
         float z = 0.0f;
 
         /* the Original sets up the 0.0f before loading b.f[2] */
-        __asm__ __volatile__("" : "+f"(z));
+        ASM_BARRIER_VOLATILE("" : "+f"(z));
         tmp.q = add->q;
         if (z < b.f[2])
             tmp.f[2] += b.f[2] + h;
@@ -1588,7 +1589,7 @@ static void kiteAimAtTarget(SmallKite *obj, Vec4 *out, Vec4 *add, float h)
 static inline void quatRotatePinned(void *out, void *quat0, void *vec0)
 {
     Vec4 *vec = vec0;
-    register Vec4 *quat asm("$2") = quat0;
+    register Vec4 *quat REGPIN("$2") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1651,7 +1652,7 @@ static void kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
     z = &ZeroVector;
     one = 1.0f;
     /* the Original loads 1.0f before the ZeroVector copies */
-    __asm__ __volatile__("" : "+f"(one));
+    ASM_BARRIER_VOLATILE("" : "+f"(one));
     w->acc.q = z->q;
     w->from.q = l->pos->q;
     w->to.q = tgt->pos.q;
@@ -1665,8 +1666,8 @@ static void kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
 
 static inline void quatRotateBothPinned(Vec4 *out, Vec4 *quat0, Vec4 *vec0)
 {
-    register Vec4 *vec asm("$2") = vec0;
-    register Vec4 *quat asm("$3") = quat0;
+    register Vec4 *vec REGPIN("$2") = vec0;
+    register Vec4 *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1791,7 +1792,7 @@ static inline int isWalk(SmallKite *w)
 static inline int isNear(SmallKite *w, int *p)
 {
     ObjLayout *lc = GetLayoutClass(isysGetThisSubThread());
-    register int k __asm__("$2") = 7;
+    register int k REGPIN("$2") = 7;
 
     if (w->x274 != k)
         return 0;
@@ -1907,7 +1908,7 @@ static void kiteSelectState(SmallKite *w)
             if (isFree(w->x274, (int *)(w->x7D0)))
                 w->x27C = 6;
         } else {
-            register int now __asm__("$2") = w->x274;
+            register int now REGPIN("$2") = w->x274;
 
             if (now != 1 || kiteIsTargetNear(w)) {
                 w->x27C = 4;
@@ -2298,9 +2299,9 @@ static float kiteSteerToPathPoint(SmallKite *w, float max)
         quatRotateMem(&b, q.f, &b);
         {
             /* The zero is pinned to $f2 and set before the loads, as in the Original. */
-            register float z __asm__("$f2");
+            register float z REGPIN("$f2");
             z = 0.0f;
-            __asm__ __volatile__("" : "+f"(z) : : "memory");
+            ASM_BARRIER_VOLATILE("" : "+f"(z) : : "memory");
             dist = b.f[2] - a.f[2];
             sign = dist < z ? -1 : 1;
         }
@@ -2390,8 +2391,8 @@ static inline void scale4to(float *dst, float *v, float s)
 /* Target velocity around a hit position, r away. */
 static void kiteGetEvadeVelocity(float r, SmallKite *o, float *out0, char *obj0, int sign)
 {
-    register float *out __asm__("$19") = out0;
-    register char *obj __asm__("$20") = obj0;
+    register float *out REGPIN("$19") = out0;
+    register char *obj REGPIN("$20") = obj0;
     float a[4] __attribute__((aligned(16)));
     float b[4] __attribute__((aligned(16)));
     float c[4] __attribute__((aligned(16)));
@@ -2416,7 +2417,7 @@ static void kiteGetEvadeVelocity(float r, SmallKite *o, float *out0, char *obj0,
             AI_GetHitPosPerpendicular(c, e, f, g, 0);
             t = vu0_distSq(c, e);
             {
-                register float kk __asm__("$f0") = r * r - t;
+                register float kk REGPIN("$f0") = r * r - t;
                 kk = vu0_sqrt(kk);
                 scale4to(d, (float *)q, kk);
             }
@@ -2460,7 +2461,7 @@ static void kiteGetEvadeVelocity(float r, SmallKite *o, float *out0, char *obj0,
         s = -s;
     t = AI_GetAreaDistScale2(k, s);
     {
-        register int ti __asm__("$8");
+        register int ti REGPIN("$8");
         __asm__ __volatile__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
         __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                              "lqc2 vf5, 0x0(%1)\n"
@@ -2532,10 +2533,10 @@ static void kiteFlyRandom(SmallKite *w, char *p)
         pitch = -1.5707963f;
     w->x300 = pitch;
     {
-        register float c __asm__("$f15");
-        register float d __asm__("$f14");
-        register float b __asm__("$f13");
-        register float a __asm__("$f12");
+        register float c REGPIN("$f15");
+        register float d REGPIN("$f14");
+        register float b REGPIN("$f13");
+        register float a REGPIN("$f12");
         a = w->x2F8;
         b = *yaw;
         d = 3.0f;
@@ -2564,7 +2565,7 @@ static void kiteFlyRandom(SmallKite *w, char *p)
     r = w->param->x060;
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
     {
-        register float lim __asm__("$f1") = w->x7E8;
+        register float lim REGPIN("$f1") = w->x7E8;
         spd = spd / (w->param->x028 * lim);
     }
     AI_UpdateVelocity_Viff(&w->x318, base * (spd * spd) * r, 2.0f);
@@ -2629,10 +2630,10 @@ static void kiteFlyCircling(SmallKite *w, char *p)
         pitch = -1.5707963f;
     w->x300 = pitch;
     {
-        register float c __asm__("$f15");
-        register float d __asm__("$f14");
-        register float b __asm__("$f13");
-        register float a __asm__("$f12");
+        register float c REGPIN("$f15");
+        register float d REGPIN("$f14");
+        register float b REGPIN("$f13");
+        register float a REGPIN("$f12");
         a = w->x2F8;
         b = *yaw;
         d = 3.0f;
@@ -2661,7 +2662,7 @@ static void kiteFlyCircling(SmallKite *w, char *p)
     r = w->param->x040.f[0];
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
     {
-        register float lim __asm__("$f1") = w->x7E8;
+        register float lim REGPIN("$f1") = w->x7E8;
         spd = spd / (w->param->x028 * lim);
     }
     AI_UpdateVelocity_Viff(&w->x318, base * (spd * spd) * r, 2.0f);
@@ -2726,10 +2727,10 @@ static void kiteFlyChasing(SmallKite *w, char *p)
         pitch = -1.5707963f;
     w->x300 = pitch;
     {
-        register float c __asm__("$f15");
-        register float d __asm__("$f14");
-        register float b __asm__("$f13");
-        register float a __asm__("$f12");
+        register float c REGPIN("$f15");
+        register float d REGPIN("$f14");
+        register float b REGPIN("$f13");
+        register float a REGPIN("$f12");
         a = w->x2F8;
         b = *yaw;
         d = 3.0f;
@@ -2757,7 +2758,7 @@ static void kiteFlyChasing(SmallKite *w, char *p)
     r = w->param->x050.f[0];
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
     {
-        register float lim __asm__("$f1") = w->x7E8;
+        register float lim REGPIN("$f1") = w->x7E8;
         spd = spd / (w->param->x028 * lim);
     }
     AI_UpdateVelocity_Viff(&w->x318, base * (spd * spd) * r, 2.0f);
@@ -2854,7 +2855,7 @@ static void kiteFlyPlan(SmallKite *p)
     Vec4 vel, pos, dir, nv;
     float d, ang, side_f;
     float t, one, z2;
-    register float zero __asm__("$f21");
+    register float zero REGPIN("$f21");
     ObjLayout *obj;
 
     {
@@ -2865,7 +2866,7 @@ static void kiteFlyPlan(SmallKite *p)
     lim = p->x740;
     zero = 0.0f;
     z2 = zero;
-    __asm__("" : "+f"(zero) : "r"(obj));
+    ASM_BARRIER("" : "+f"(zero) : "r"(obj));
     one = 1.0f;
     p->x30C = one;
     if (t <= lim) {
@@ -2918,7 +2919,7 @@ static void kiteFlyPlan(SmallKite *p)
 /* Flies along the second kind of accelerated plan. */
 static void kiteFlyPlanWithDirection(SmallKite *p_)
 {
-    register char *p __asm__("$18") = p_;
+    register char *p REGPIN("$18") = p_;
     float vel[4] __attribute__((aligned(16)));
     float pos[4] __attribute__((aligned(16)));
     float dir[4] __attribute__((aligned(16)));
@@ -2939,7 +2940,7 @@ static void kiteFlyPlanWithDirection(SmallKite *p_)
     {
         s128 *dst = (s128 *)obj->worldPos;
         /* Form the direction pointer before copying position and velocity. */
-        __asm__ volatile("" : : "r"(dir) : "memory");
+        ASM_BARRIER_VOLATILE("" : : "r"(dir) : "memory");
         *dst = *(s128 *)pos;
         *(s128 *)dir = *(s128 *)vel;
     }
@@ -3029,14 +3030,14 @@ static inline int hasArrived(SmallKite *k)
 {
     if (k->x038) {
         if (!Kite_CmpPathPoint(&k->x600, &k->x620)) {
-            __asm__("");
+            ASM_BARRIER("");
             return 1;
         }
         return 0;
     }
     if (k->x45C)
         return 1;
-    __asm__("");
+    ASM_BARRIER("");
     return 0;
 }
 
@@ -3248,7 +3249,7 @@ static inline int findGround(Vec4 *hit, Vec4 *pos, HoverWork *w)
     to.f[1] -= w->def->f0F8;
     if (ClipCollisionDirectCallBack(&res, &from, &to, gcGlobalVar.collision, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0) {
         Vec4 *plane = GetCollisionDBPlane(GetGeometryPointerCollisionDB(&res));
-        register float y __asm__("$f1") = plane->f[1];
+        register float y REGPIN("$f1") = plane->f[1];
 
         if (y > 0.70710665f) {
             hit->q = res.pos.q;
@@ -3328,7 +3329,7 @@ static void kiteUpdateHover(HoverWork *w)
             f = -f;
         next.y = f;
         span = 0.20000005f;
-        __asm__("" : "+f"(span) : "m"(next.y));
+        ASM_BARRIER("" : "+f"(span) : "m"(next.y));
         roll = next.x * ((f < 0.0f ? 1.0f - -f / range : 1.0f - f / range) * span + lo);
         d = roll - w->roll;
         if (d < 0.0f)
@@ -3492,12 +3493,12 @@ static void kiteEnterPathState(StateWork *w)
 
         {
             /* y is the height and then the zero it is compared with; the empty asm keep the loads in order. */
-            register float y __asm__("$f1");
+            register float y REGPIN("$f1");
             float h;
 
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             h = w->f600.f[1];
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             y = lc->pos->f[1];
             h -= y;
             y = 0.0f;
@@ -3518,9 +3519,9 @@ static void kiteEnterPathState(StateWork *w)
         b.f[1] += lim;
         {
             Vec4 *mp = m;
-            register float fa __asm__("$f12") = ang;
+            register float fa REGPIN("$f12") = ang;
 
-            __asm__("" : "+r"(mp) : "f"(fa));
+            ASM_BARRIER("" : "+r"(mp) : "f"(fa));
             iosRotMatrixY(mp, fa);
         }
         vu0_apply(&b, m, &b);
@@ -3584,7 +3585,7 @@ static void kiteFall(SmallKite *w)
         break;
     case 9:
         if (w->x038 != 0) {
-            register float *d2p __asm__("$16");
+            register float *d2p REGPIN("$16");
             vu0_sub4(L.d1, (char *)&w->x590, (char *)&w->x5A0);
             d2p = L.d2;
             vu0_sub4(d2p, (char *)&w->x5B0, (char *)&w->x590);
@@ -3649,7 +3650,7 @@ static void kiteUpdatePath(SmallKite *o)
     } else {
         t1 = o->x02C;
         kind = *(int *)(t1 + 0x360);
-        { register long long t __asm__("$2") = *(long long *)(t1 + 0x600); o->x400 = t; }
+        { register long long t REGPIN("$2") = *(long long *)(t1 + 0x600); o->x400 = t; }
         o->x408 = *(long long *)(t1 + 0x608);
         o->x410 = *(long long *)(t1 + 0x610);
         o->x418 = *(long long *)(t1 + 0x618);
@@ -3661,13 +3662,13 @@ static void kiteUpdatePath(SmallKite *o)
     if (*(int *)(a0 + 0x10) != -1)
         *(P32 *)&o->x660 = *(P32 *)a0;
     if (*(int *)(a1 + 0x10) != -1) {
-        register char *arg __asm__("$4") = o;
-        { register int one __asm__("$3") = 1; o->x580 = one; }
-        __asm__ __volatile__("" : : "r"(arg) : "memory");
-        { register long long t __asm__("$2") = *(long long *)(a1 + 0x0); *(long long *)&o->x620 = t; }
-        { register long long t __asm__("$3") = *(long long *)(a1 + 0x8); *(long long *)&o->x620.f[2] = t; }
-        { register long long t __asm__("$2") = *(long long *)(a1 + 0x10); o->x630 = t; }
-        { register long long t __asm__("$3") = *(long long *)(a1 + 0x18); o->x638 = t; }
+        register char *arg REGPIN("$4") = o;
+        { register int one REGPIN("$3") = 1; o->x580 = one; }
+        ASM_BARRIER_VOLATILE("" : : "r"(arg) : "memory");
+        { register long long t REGPIN("$2") = *(long long *)(a1 + 0x0); *(long long *)&o->x620 = t; }
+        { register long long t REGPIN("$3") = *(long long *)(a1 + 0x8); *(long long *)&o->x620.f[2] = t; }
+        { register long long t REGPIN("$2") = *(long long *)(a1 + 0x10); o->x630 = t; }
+        { register long long t REGPIN("$3") = *(long long *)(a1 + 0x18); o->x638 = t; }
         kiteSelectPathState(arg);
         func_000A6260(o);
         kiteEnterPathState(o);
@@ -3729,7 +3730,7 @@ static void kiteBindCharacter(SmallKite *a0)
 {
     int type;
     int self = isysGetThisSubThread();
-    register int prev __asm__("$20") = a0->x038;
+    register int prev REGPIN("$20") = a0->x038;
     int target;
     char *cls;
 
@@ -3903,8 +3904,8 @@ static inline char conjugateChar(Vec4 *out, Vec4 *q)
 
 static inline void quatRotateSelf(Vec4 *vec0, Vec4 *quat0)
 {
-    register Vec4 *vec __asm__("$3") = vec0;
-    register Vec4 *quat __asm__("$2") = quat0;
+    register Vec4 *vec REGPIN("$3") = vec0;
+    register Vec4 *quat REGPIN("$2") = quat0;
 
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
@@ -4978,7 +4979,7 @@ void nico_SmallKiteSpecialStart(void)
     int i = 0;
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x943);
-    register char *c __asm__("$18");
+    register char *c REGPIN("$18");
     SmallKite *w;
     char *path;
 
@@ -5355,8 +5356,8 @@ static void minoKiteSteerByHeight(MinoKite *w)
 {
     Vec4 v;
     float t, f;
-    register float d __asm__("$f6");
-    register float cury __asm__("$f1");
+    register float d REGPIN("$f6");
+    register float cury REGPIN("$f1");
     SteerParam *p;
 
     if (w->x02C != 0) {
@@ -5372,7 +5373,7 @@ static void minoKiteSteerByHeight(MinoKite *w)
         cur = w->x2C0.f[3];
         t = cur <= mid ? lerpf(cur, p->x28, mid, p->x40, p->x44) : lerpf(cur, mid, p->x2C, p->x44, p->x48);
         /* keeps gcse from moving the KiteParam loads across the clamps */
-        __asm__ volatile("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         if (t < p->x40) t = p->x40;
         if (p->x48 < t) t = p->x48;
         w->x2D8 = t;
@@ -5383,7 +5384,7 @@ static void minoKiteSteerByHeight(MinoKite *w)
         v.f[1] = 0.0f;
         vu0_normalize3(v.f, v.f);
         quatRotateMem(&v, (float *)(w->x2B0), &v);
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         t = 1.0f - (v.f[2] + (cur = 1.0f)) * 0.5f; /* 1.0f through cur (permuter find) */
         if (v.f[0] > 0.0f) t = -t;
         w->x2C0.f[0] = t * f;
@@ -5422,15 +5423,15 @@ static void minoKiteUpdateWander(MinoKite *o, char *a3)
     AI_UpdateVelocity_Viff(o->x2E0.f, PP[0x54 / 4], PP[0x50 / 4]);
     AI_UpdateVelocity_Viff(nv, o->x340, o->x2E0.f[0]);
     {
-        register float *q __asm__("$3") = PP;
+        register float *q REGPIN("$3") = PP;
         float n = o->x2F0.f[2];
         float dd = q[0xC / 4];
         *(int *)&o->x2F0 = 0;
-        __asm__ __volatile__("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         o->x2C0.f[3] = n / dd;
     }
     {
-        register float k __asm__("$f3") = 1.0f;
+        register float k REGPIN("$f3") = 1.0f;
         f = k - (*(float *)(a3 + 0x50) + k) * 0.5f;
     }
     if (o->x2F0.f[0] < *(float *)(a3 + 0x10))
@@ -5439,7 +5440,7 @@ static void minoKiteUpdateWander(MinoKite *o, char *a3)
     AI_UpdateVelocity_Viff(&o->x2DC, 0.5f, 0.5f);
     AI_UpdateVelocity_Viff((float *)&o->x2F0.f[1], 1.5f, o->x2DC);
     {
-        register float *q __asm__("$3") = PP;
+        register float *q REGPIN("$3") = PP;
         t = *(float *)(a3 + 0x48) - q[0] < -q[1];
     }
     if (t) {
@@ -5487,7 +5488,7 @@ static void minoKiteUpdateRun(Runner *r, RunInput *in)
     AI_UpdateVelocity(&r->leanVel, -0.1f, r->lean);
     r->roll.i = 0;
     {
-        register float t __asm__("$f1") = r->roll.f;
+        register float t REGPIN("$f1") = r->roll.f;
         s = 1.0f - (in->dot + 1.0f) * 0.5f;
         r->side = (t < in->dir ? -s : s) * 0.8f;
         AI_UpdateVelocity(&r->sideVel, t, 0.1f);

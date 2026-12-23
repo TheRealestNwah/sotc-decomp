@@ -1,4 +1,5 @@
 /* GAMECORE script conditions: the SCRCondition* tests (and two volume checks) a layout script branches on. */
+#include "port.h"
 #include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
@@ -36,7 +37,7 @@ typedef struct {
 } PathWork;
 
 typedef struct {
-    long w[4];
+    EE_LONG w[4];
 } AttainRange;
 
 extern int execCondition();
@@ -59,7 +60,7 @@ extern char *GetLayoutClass(void *);
 extern float iosGetATan2fExact(float, float);
 extern void *getPlayerColCont2(void *);
 extern int ColCont2_IsParentObj(void *, void *);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern int equipmentInvisibilityCloak(void);
 extern int nico_GetPlayerCharacterRidingHorseObject(int);
 extern char *GetCharacterClass(void *);
@@ -85,7 +86,7 @@ extern void *SCRGetBossWork(void *);
 extern float getBossPartsLifeRatio(void *, int);
 extern float getBossWeakLifeRatio(void *, int);
 extern float getBossPartsCurDamage(void *, int);
-extern float getBossWeakCurDamage(void *, long);
+extern float getBossWeakCurDamage(void *, EE_LONG);
 extern float getPlayerHpRatio();
 extern float getPlayerGrip();
 extern float getHorseInterpSpeed(void *);
@@ -94,7 +95,7 @@ extern float *getGoalPointDataByAreaIdx(char *, int, int);
 extern int GetSwordFlareHitPlaneAttribute(void *);
 extern int CheckUnderVariableXZSurface(int, float *, float *, void *);
 extern int getConnectPPointIdx(void *, int, int);
-extern long stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *);
+extern EE_LONG stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *);
 extern int get_main_cameraman(void);
 extern int is_playing_lws_movie_now_game_camera(int);
 extern int CheckSCRCharaAIWorkPtr(void *);
@@ -190,7 +191,7 @@ int SCRConditionDamagedWeaponType(char *object, int type)
     return 0;
 }
 
-int SCRConditionDamagedColType(void *actor, int a1, int a2, int a3, int index, long type)
+int SCRConditionDamagedColType(void *actor, int a1, int a2, int a3, int index, EE_LONG type)
 {
     int attr;
 
@@ -402,15 +403,15 @@ int SCRConditionPlayerParentColAttr(void *a, int b, int c, int d, int e, int f, 
     return r;
 }
 
-int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, long type, long from, long to)
+int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, EE_LONG type, EE_LONG from, EE_LONG to)
 {
     SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
-    long step = 0x200000;
-    long x;
+    EE_LONG step = 0x200000;
+    EE_LONG x;
 
     if (type != 0x1E00000) {
-        step = 0x800000000000L;
-        if (type != 0x3F800000000000L)
+        step = 0x800000000000LL;
+        if (type != 0x3F800000000000LL)
             return 0;
     }
     for (x = from; x <= to; x += step) {
@@ -420,7 +421,7 @@ int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, lo
     return 0;
 }
 
-int SCRConditionPlayerParentColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, long type, long val,
+int SCRConditionPlayerParentColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, EE_LONG type, EE_LONG val,
                                                      int a6, unsigned int *h)
 {
     SCRDataCtrlWork *w;
@@ -445,12 +446,12 @@ int SCRConditionPlayerParentColAttrAndEquipmentCheck(void *actor, int a1, int a2
     return ColCont2_IsColStatus(getPlayerColCont2((int)w->player), type, val) != 0;
 }
 
-int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, long type,
-        long from, long to)
+int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, EE_LONG type,
+        EE_LONG from, EE_LONG to)
 {
     SCRDataCtrlWork *w;
-    long step;
-    long x;
+    EE_LONG step;
+    EE_LONG x;
 
     if (equipmentInvisibilityCloak())
         return 0;
@@ -458,8 +459,8 @@ int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, i
     step = 0x200000;
 
     if (type != 0x1E00000) {
-        step = 0x800000000000L;
-        if (type != 0x3F800000000000L)
+        step = 0x800000000000LL;
+        if (type != 0x3F800000000000LL)
             return 0;
     }
     for (x = from; x <= to; x += step) {
@@ -510,7 +511,7 @@ int SCRConditionPlayerDamagedType(void *a, int b, int c, int d, int e, int f, in
     return 0;
 }
 
-int SCRConditionMyselfParentColAttr(void *actor, int a1, int a2, int a3, long mask, int attr)
+int SCRConditionMyselfParentColAttr(void *actor, int a1, int a2, int a3, EE_LONG mask, int attr)
 {
     char *cls;
 
@@ -519,11 +520,11 @@ int SCRConditionMyselfParentColAttr(void *actor, int a1, int a2, int a3, long ma
     }
     cls = GetCharacterClass(actor);
     if (attr != -1)
-        return attr == (*(long *)(cls + 0x690) & mask);
-    return (*(long *)(cls + 0x690) & mask) != 0;
+        return attr == (*(EE_LONG *)(cls + 0x690) & mask);
+    return (*(EE_LONG *)(cls + 0x690) & mask) != 0;
 }
 
-int SCRConditionGameObjParentColAttr(void *a, int b, int c, int d, long mask, int attr, int g, int *h)
+int SCRConditionGameObjParentColAttr(void *a, int b, int c, int d, EE_LONG mask, int attr, int g, int *h)
 {
     int ooff = *h & 0x3FFFF;
     int *ot = ooff != 0 ? *(int **)((char *)h - ooff) : 0;
@@ -535,15 +536,15 @@ int SCRConditionGameObjParentColAttr(void *a, int b, int c, int d, long mask, in
             if (*(int *)(GetLayoutClass((void *)o[2]) + 0x124) != 0) {
                 cls = GetCharacterClass((void *)o[2]);
                 if (attr != -1)
-                    return attr == (*(long *)(cls + 0x690) & mask);
-                return (*(long *)(cls + 0x690) & mask) != 0;
+                    return attr == (*(EE_LONG *)(cls + 0x690) & mask);
+                return (*(EE_LONG *)(cls + 0x690) & mask) != 0;
             }
         }
     }
     return 0;
 }
 
-int SCRConditionHorseParentColAttr(void *actor, int a1, int a2, int a3, long mask, int attr)
+int SCRConditionHorseParentColAttr(void *actor, int a1, int a2, int a3, EE_LONG mask, int attr)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B4);
     char *cls;
@@ -552,8 +553,8 @@ int SCRConditionHorseParentColAttr(void *actor, int a1, int a2, int a3, long mas
         if (*(int *)(GetLayoutClass(obj) + 0x124) != 0) {
             cls = GetCharacterClass(obj);
             if (attr != -1)
-                return attr == (*(long *)(cls + 0x690) & mask);
-            return (*(long *)(cls + 0x690) & mask) != 0;
+                return attr == (*(EE_LONG *)(cls + 0x690) & mask);
+            return (*(EE_LONG *)(cls + 0x690) & mask) != 0;
         }
     }
     return 0;
@@ -808,7 +809,7 @@ int SCRConditionPlayerInLost(void *actor)
 
 int SCRConditionInstantaneousPlayerInSight(void *actor)
 {
-    return *(long *)((char *)getSCRDataCtrlWork(actor) + 0x4060) != 0;
+    return *(EE_LONG *)((char *)getSCRDataCtrlWork(actor) + 0x4060) != 0;
 }
 
 int SCRConditionOverDistanceToPlayerWorldXZ(void *actor, float fparg0)
@@ -1233,7 +1234,7 @@ int SCRConditionMyselfPartsDamaged(void *actor, int a1, int a2, int a3, int t0, 
     return getBossPartsCurDamage(actor, index) != 0.0f;
 }
 
-int SCRConditionMyselfWeakDamaged(void *actor, int a1, int a2, int a3, int t0, long key)
+int SCRConditionMyselfWeakDamaged(void *actor, int a1, int a2, int a3, int t0, EE_LONG key)
 {
     return getBossWeakCurDamage(actor, key) != 0.0f;
 }
@@ -1462,7 +1463,7 @@ int SCRConditionPPCheck(void *actor)
             (*(int *)((char *)(temp_v0) + 0x3C8C))) >= 2;
 }
 
-long SCRConditionSegmentLoad(int a, int b, int c, int d, int e, int f, int g, int h, unsigned int *reference)
+EE_LONG SCRConditionSegmentLoad(int a, int b, int c, int d, int e, int f, int g, int h, unsigned int *reference)
 {
     return stagemanager_checkstageAlreadyLoadedByStrptr(reference);
 }
@@ -1580,7 +1581,7 @@ int SCRConditionChkDisplayOmakeCompleteAlert(void *actor, int hard)
     return hard ? dispCompleteAlertHard : dispCompleteAlertNormal;
 }
 
-int SCRConditionTargetAttrOfInside(void *actor, int a, int b, int c, long mask, long value)
+int SCRConditionTargetAttrOfInside(void *actor, int a, int b, int c, EE_LONG mask, EE_LONG value)
 {
     return value == (getSCRDataCtrlWork(actor)->insideAttr & mask);
 }

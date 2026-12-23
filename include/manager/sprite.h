@@ -1,6 +1,7 @@
 #ifndef MANAGER_SPRITE_H
 #define MANAGER_SPRITE_H
 
+#include "port.h"
 #include "common.h"
 
 /* Texture description, as far as the sprite code reads it. */
@@ -23,14 +24,14 @@ typedef struct {
 
 /* The flags share their word pair with the rotation, which is the lower word. */
 typedef struct {
-    unsigned long lower : 40;
-    unsigned long mode : 4;
-    unsigned long source : 2;
-    unsigned long destination : 2;
-    unsigned long uvMode : 1;
-    unsigned long wrapS : 2;
-    unsigned long wrapT : 2;
-    unsigned long upper : 11;
+    unsigned EE_LONG lower : 40;
+    unsigned EE_LONG mode : 4;
+    unsigned EE_LONG source : 2;
+    unsigned EE_LONG destination : 2;
+    unsigned EE_LONG uvMode : 1;
+    unsigned EE_LONG wrapS : 2;
+    unsigned EE_LONG wrapT : 2;
+    unsigned EE_LONG upper : 11;
 } SpriteFlags;
 
 typedef struct {
@@ -48,7 +49,7 @@ typedef struct {
     union {
         f32 rotation;
         SpriteFlags flags;
-        unsigned long bits;
+        unsigned EE_LONG bits;
         struct {
             f32 rotation;
             s8 priority;

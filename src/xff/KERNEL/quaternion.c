@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "kernel/quaternion.h"
 
@@ -53,8 +54,8 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
         vu0_normalize3(L.t0, up);
         /* Keep the axis copy ahead of the half-angle square roots. */
         {
-            register float *axis asm("$2") = L.t0;
-            asm volatile("" : "+r"(axis) : "f"(0.0f));
+            register float *axis REGPIN("$2") = L.t0;
+            ASM_BARRIER_VOLATILE("" : "+r"(axis) : "f"(0.0f));
             w = vu0_sqrt(0.0f);
             s = vu0_sqrt(1.0f);
             scaleQ(out, axis, s);
@@ -71,16 +72,16 @@ void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, f
         float m;
         m = vu0_lengthSq3(p0);
         if (m == 0.0f) {
-            register float w asm("$f1");
-            register float s asm("$f0");
+            register float w REGPIN("$f1");
+            register float s REGPIN("$f0");
             vu0_normalize3(p1, up);
             {
-                register float *axis asm("$2") = p1;
-                asm volatile("" : "+r"(axis));
+                register float *axis REGPIN("$2") = p1;
+                ASM_BARRIER_VOLATILE("" : "+r"(axis));
                 w = vu0_sqrt(0.0f);
                 s = vu0_sqrt(1.0f);
                 /* This path keeps the scalar component in $f1. */
-                asm("" : "+f"(w), "+f"(s));
+                ASM_BARRIER("" : "+f"(w), "+f"(s));
                 scaleQ(out, axis, s);
             }
             out[3] = w;
@@ -184,10 +185,10 @@ void GetEulerYXZFromQuaternion(float *out, float *q)
     }
     if (x != zero) {
         p1 = L.t1;
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         { short a1 = (short)(x * 32768.0f / 3.14159274f); SetQuaternionByAxisRotateVWithNoRegularize(p1, -a1, XUnitVector); }
         p2 = L.t1;
-        __asm__("" : "+r"(p2));
+        ASM_BARRIER("" : "+r"(p2));
         quatMul(L.r, p2);
         changed = 1;
     }
@@ -199,15 +200,15 @@ void GetEulerYXZFromQuaternion(float *out, float *q)
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
-    { register float *m1p asm("$3");
-    float *tt = L.mat[0]; __asm__("" : "+r"(tt)); m1p = tt;
-    __asm__("" : "+r"(m1p));
+    { register float *m1p REGPIN("$3");
+    float *tt = L.mat[0]; ASM_BARRIER("" : "+r"(tt)); m1p = tt;
+    ASM_BARRIER("" : "+r"(m1p));
     vu0_quatToRotation(m1p, L.r); }
-    { register float *m3 asm("$2") = L.mat[3];
+    { register float *m3 REGPIN("$2") = L.mat[3];
     vu0_clear(m3); }
-    { register float *m2p asm("$3");
-    float *t2 = L.mat[0]; __asm__("" : "+r"(t2)); m2p = t2;
-    __asm__("" : "+r"(m2p)); m2 = m2p; }
+    { register float *m2p REGPIN("$3");
+    float *t2 = L.mat[0]; ASM_BARRIER("" : "+r"(t2)); m2p = t2;
+    ASM_BARRIER("" : "+r"(m2p)); m2 = m2p; }
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -252,10 +253,10 @@ void GetEulerZXYFromQuaternion(float *out, float *q)
     }
     if (y != zero) {
         p1 = L.t1;
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         { short a1 = (short)(y * 32768.0f / 3.14159274f); SetQuaternionByAxisRotateVWithNoRegularize(p1, -a1, XUnitVector); }
         p2 = L.t1;
-        __asm__("" : "+r"(p2));
+        ASM_BARRIER("" : "+r"(p2));
         quatMul(L.r, p2);
         changed = 1;
     }
@@ -268,11 +269,11 @@ void GetEulerZXYFromQuaternion(float *out, float *q)
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
     m1 = L.mat[0];
-    __asm__("" : "+r"(m1));
+    ASM_BARRIER("" : "+r"(m1));
     vu0_quatToRotation(m1, L.r);
     vu0_clear(L.mat[3]);
     m2 = L.mat[0];
-    __asm__("" : "+r"(m2));
+    ASM_BARRIER("" : "+r"(m2));
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -317,10 +318,10 @@ void GetEulerXYZFromQuaternion(float *out, float *q)
     }
     if (y != zero) {
         p1 = L.t1;
-        __asm__("" : "+r"(p1));
+        ASM_BARRIER("" : "+r"(p1));
         { short a1 = (short)(y * 32768.0f / 3.14159274f); SetQuaternionByAxisRotateVWithNoRegularize(p1, -a1, YUnitVector); }
         p2 = L.t1;
-        __asm__("" : "+r"(p2));
+        ASM_BARRIER("" : "+r"(p2));
         quatMul(L.r, p2);
         changed = 1;
     }
@@ -333,11 +334,11 @@ void GetEulerXYZFromQuaternion(float *out, float *q)
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
     m1 = L.mat[0];
-    __asm__("" : "+r"(m1));
+    ASM_BARRIER("" : "+r"(m1));
     vu0_quatToRotation(m1, L.r);
     vu0_clear(L.mat[3]);
     m2 = L.mat[0];
-    __asm__("" : "+r"(m2));
+    ASM_BARRIER("" : "+r"(m2));
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -355,7 +356,7 @@ void GetEulerXYZFromQuaternion(float *out, float *q)
 
 int GetRotLimitationQuaternion(float *out_, float *q, float *lim)
 {
-    register float *out asm("$16") = out_;
+    register float *out REGPIN("$16") = out_;
     struct { Vec4 e; Vec4 t0; Vec4 t1; Vec4 t2; } L;
     int changed = 0;
     int used;
@@ -388,19 +389,19 @@ int GetRotLimitationQuaternion(float *out_, float *q, float *lim)
     }
     if (x != 0.0f) {
         short a = (short)(x * 32768.0f / 3.14159274f);
-        register float *axis asm("$6") = XUnitVector;
+        register float *axis REGPIN("$6") = XUnitVector;
         float *dst = L.t1;
         /* Keep the call destination separate from the subsequent multiply operand. */
-        asm("" : "+r"(dst) : "r"(axis));
+        ASM_BARRIER("" : "+r"(dst) : "r"(axis));
         SetQuaternionByAxisRotateVWithNoRegularize(dst, -a, axis);
         quatMul(out, L.t1);
         used = 1;
     }
     if (z != 0.0f) {
         short a = (short)(z * 32768.0f / 3.14159274f);
-        register float *axis asm("$6") = ZUnitVector;
+        register float *axis REGPIN("$6") = ZUnitVector;
         float *dst = L.t2;
-        asm("" : "+r"(dst) : "r"(axis));
+        ASM_BARRIER("" : "+r"(dst) : "r"(axis));
         SetQuaternionByAxisRotateVWithNoRegularize(dst, -a, axis);
         quatMul(out, L.t2);
         used = 1;
@@ -415,7 +416,7 @@ int GetRotLimitationQuaternion(float *out_, float *q, float *lim)
 
 static inline void fullMatFromQuat(float *mat_, float *q)
 {
-    register float *mat __asm__("$2") = mat_;
+    register float *mat REGPIN("$2") = mat_;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -477,7 +478,7 @@ void GetLimitationQuaternionWithBaseAxis(float *out, float *q, float *axis, floa
     p1 = L.r;
     vu0_quatMul(p1, L.neg, q);
     p0 = p1;
-    __asm__("" : "+r"(p0));
+    ASM_BARRIER("" : "+r"(p0));
     p2 = p1;
     a = iosGetACosfExact(L.r[3]);
     tw = a + a;
@@ -808,10 +809,10 @@ void GetQuaternionByAxisDirZY(float *out, float *dir, float *v)
 
     GetDifferencialQuaternionWithNoRegularize(out, dir, ZUnitVector, YUnitVector);
     n = L.neg;
-    __asm__("" : "+r"(n));
+    ASM_BARRIER("" : "+r"(n));
     vu0_quatConj(n, out);
     m = L.mat[0];
-    __asm__("" : "+r"(m));
+    ASM_BARRIER("" : "+r"(m));
     vu0_quatToRotation(m, n);
     vu0_clear((char *)m + 0x30);
     vu0_apply(L.t, L.mat, v);
@@ -819,13 +820,13 @@ void GetQuaternionByAxisDirZY(float *out, float *dir, float *v)
     vu0_unit3(L.t);
     ang = (short)(iosGetATan2fExact(L.t[0], L.t[1]) * 32768.0f / 3.14159274f);
     {
-        register float *zv __asm__("$6") = ZUnitVector2;
+        register float *zv REGPIN("$6") = ZUnitVector2;
         r1 = L.rot;
-        __asm__("" : "+r"(r1) : "r"(zv));
+        ASM_BARRIER("" : "+r"(r1) : "r"(zv));
         SetQuaternionByAxisRotateVWithNoRegularize(r1, ang, zv);
     }
     r2 = L.rot;
-    __asm__("" : "+r"(r2));
+    ASM_BARRIER("" : "+r"(r2));
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -846,16 +847,16 @@ void GetQuaternionByAxisDirZYExact(float *out, float *dir, float *v)
 {
     struct { Vec4 mat[4]; Vec4 t; Vec4 neg; Vec4 rot; Vec4 sc; } L;
     float *m, *n, *r2;
-    register float *zp __asm__("$18");
-    register float *r1 __asm__("$17");
+    register float *zp REGPIN("$18");
+    register float *r1 REGPIN("$17");
 
     GetDifferencialQuaternionWithNoRegularize(out, dir, ZUnitVector2, YUnitVector);
     vu0_normalize4(out);
     n = L.neg;
-    __asm__("" : "+r"(n));
+    ASM_BARRIER("" : "+r"(n));
     vu0_quatConj(n, out);
     m = L.mat[0];
-    __asm__("" : "+r"(m));
+    ASM_BARRIER("" : "+r"(m));
     vu0_quatToRotation(m, n);
     vu0_clear((char *)m + 0x30);
     vu0_apply(L.t, L.mat, v);
@@ -899,10 +900,10 @@ void GetQuaternionByAxisDirZX(float *out, float *dir, float *v)
 
     GetDifferencialQuaternionWithNoRegularize(out, dir, ZUnitVector, XUnitVector);
     n = L.neg;
-    __asm__("" : "+r"(n));
+    ASM_BARRIER("" : "+r"(n));
     vu0_quatConj(n, out);
     m = L.mat[0];
-    __asm__("" : "+r"(m));
+    ASM_BARRIER("" : "+r"(m));
     vu0_quatToRotation(m, n);
     vu0_clear((char *)m + 0x30);
     vu0_apply(L.t, L.mat, v);
@@ -910,13 +911,13 @@ void GetQuaternionByAxisDirZX(float *out, float *dir, float *v)
     vu0_unit3(L.t);
     ang = (short)(iosGetATan2fExact(L.t[1], L.t[0]) * 32768.0f / 3.14159274f);
     {
-        register float *zv __asm__("$6") = ZUnitVector2;
+        register float *zv REGPIN("$6") = ZUnitVector2;
         r1 = L.rot;
-        __asm__("" : "+r"(r1) : "r"(zv));
+        ASM_BARRIER("" : "+r"(r1) : "r"(zv));
         SetQuaternionByAxisRotateVWithNoRegularize(r1, -ang, zv);
     }
     r2 = L.rot;
-    __asm__("" : "+r"(r2));
+    ASM_BARRIER("" : "+r"(r2));
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -976,7 +977,7 @@ void GetStabYRotQuaternion(float *out, float *q)
     Vec4 diff;
     Vec4 axis;
 
-    __asm__ __volatile__("" : : "r"(out));
+    ASM_BARRIER_VOLATILE("" : : "r"(out));
 
     vu0_axisY(axis, q);
     GetDifferencialQuaternionWithNoRegularize(diff, YUnitVector, axis, ZUnitVector);
@@ -1009,7 +1010,7 @@ void GetQuaternionByEulerYXZ(float *q, float x, float y, float z)
             float *a = t[0];
             sy = (short)(y * 32768.0f / 3.14159274f);
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sy, YUnitVector);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
         }
         quatMul(q, t[0]);
         changed = 1;
@@ -1018,7 +1019,7 @@ void GetQuaternionByEulerYXZ(float *q, float x, float y, float z)
         {
             float *a = t[1];
             sx = (short)(x * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sx, XUnitVector);
         }
         quatMul(q, t[1]);
@@ -1028,7 +1029,7 @@ void GetQuaternionByEulerYXZ(float *q, float x, float y, float z)
         {
             float *a = t[2];
             sz = (short)(z * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sz, ZUnitVector);
         }
         quatMul(q, t[2]);
@@ -1121,7 +1122,7 @@ void GetQuaternionByEulerZXY(float *q, float x, float y, float z)
             float *a = t[0];
             sz = (short)(z * 32768.0f / 3.14159274f);
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sz, ZUnitVector);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
         }
         quatMul(q, t[0]);
         changed = 1;
@@ -1130,7 +1131,7 @@ void GetQuaternionByEulerZXY(float *q, float x, float y, float z)
         {
             float *a = t[1];
             sx = (short)(x * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sx, XUnitVector);
         }
         quatMul(q, t[1]);
@@ -1140,7 +1141,7 @@ void GetQuaternionByEulerZXY(float *q, float x, float y, float z)
         {
             float *a = t[2];
             sy = (short)(y * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sy, YUnitVector);
         }
         quatMul(q, t[2]);
@@ -1187,7 +1188,7 @@ void GetQuaternionByEulerXYZ(float *q, float x, float y, float z)
             float *a = t[0];
             sx = (short)(x * 32768.0f / 3.14159274f);
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sx, XUnitVector);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
         }
         quatMul(q, t[0]);
         changed = 1;
@@ -1196,7 +1197,7 @@ void GetQuaternionByEulerXYZ(float *q, float x, float y, float z)
         {
             float *a = t[1];
             sy = (short)(y * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sy, YUnitVector);
         }
         quatMul(q, t[1]);
@@ -1206,7 +1207,7 @@ void GetQuaternionByEulerXYZ(float *q, float x, float y, float z)
         {
             float *a = t[2];
             sz = (short)(z * 32768.0f / 3.14159274f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sz, ZUnitVector);
         }
         quatMul(q, t[2]);
@@ -1319,7 +1320,7 @@ void GetQuaternionByDegEulerYXZ(float *q, float x, float y, float z)
             float *a = t[0];
             sy = (short)(y * 32768.0f / 180.0f);
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sy, YUnitVector);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
         }
         quatMul(q, t[0]);
         changed = 1;
@@ -1328,7 +1329,7 @@ void GetQuaternionByDegEulerYXZ(float *q, float x, float y, float z)
         {
             float *a = t[1];
             sx = (short)(x * 32768.0f / 180.0f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sx, XUnitVector);
         }
         quatMul(q, t[1]);
@@ -1338,7 +1339,7 @@ void GetQuaternionByDegEulerYXZ(float *q, float x, float y, float z)
         {
             float *a = t[2];
             sz = (short)(z * 32768.0f / 180.0f);
-            __asm__("" : "+r"(a));
+            ASM_BARRIER("" : "+r"(a));
             SetQuaternionByAxisRotateVWithNoRegularize(a, -sz, ZUnitVector);
         }
         quatMul(q, t[2]);

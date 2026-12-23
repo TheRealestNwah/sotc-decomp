@@ -1,5 +1,6 @@
 /* The GAMECORE Poseidon script Source group (SCRGetPlayerTiredParam .. SCRFuncPoseidonModifyGP2AttainPos). */
 
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -69,7 +70,7 @@ extern char D_0017AEC8[];
 extern void bootTexAlphaAnim(void *, void *, float, float);
 extern char D_0017AEE0[];
 extern char D_0017AEF8[];
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 #define NULL ((void *)0)
 extern void *getRootPointDataByAreaIdx(void *, int, int);
 extern unsigned char RO_0017F688[];
@@ -289,13 +290,13 @@ static int poseidonSnapToGoalAngle(void *unused, float *lim)
     e8 = (char *)lim + 8;
     for (i = 0; i < 3; i++) {
         float nl = *(const float *)&RO_NoLimit;
-        register int off __asm__("$3") = i * 8;
+        register int off REGPIN("$3") = i * 8;
         float a;
         a = *(float *)(e8 + off);
-        __asm__("" : "+r"(off));
+        ASM_BARRIER("" : "+r"(off));
         if (a != nl) {
         lo = a * 0.017453293f;
-        { register char *hp __asm__("$2") = (char *)lim + off; hi = *(float *)(hp + 0xC) * 0.017453293f; }
+        { register char *hp REGPIN("$2") = (char *)lim + off; hi = *(float *)(hp + 0xC) * 0.017453293f; }
         if (lo <= hi) {
             h = (hi - lo) * 0.5f; mid = lo + h;
             if (lo <= cur && cur <= mid) {

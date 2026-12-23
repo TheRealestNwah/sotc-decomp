@@ -1,6 +1,8 @@
 #ifndef GAMECORE_SCR_FUNC_EVENT_H
 #define GAMECORE_SCR_FUNC_EVENT_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -12,8 +14,8 @@ typedef struct { long long x, y; } Pair;
 typedef struct {
     int pad0;
     int pad4;
-    long m;
-    long v;
+    EE_LONG m;
+    EE_LONG v;
     char gaze[4];
     float time;
 } RelEntry;
@@ -36,11 +38,11 @@ typedef struct {
 } PathInfo;
 
 typedef struct {
-    unsigned long mask;
-    unsigned long value;
+    unsigned EE_LONG mask;
+    unsigned EE_LONG value;
 } AttrRange;
 
-void SCRFuncAttackCancelForTwoBoneRay(void *actor, int a1, int a2, long p0, long p1, int a5, unsigned int *from, unsigned int *to, unsigned int *h);
+void SCRFuncAttackCancelForTwoBoneRay(void *actor, int a1, int a2, EE_LONG p0, EE_LONG p1, int a5, unsigned int *from, unsigned int *to, unsigned int *h);
 void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask, long long ex, int u3, unsigned int *bone, int u4, unsigned int *key, float limit, float x, float y, float z);
 void SCRFuncResetVolumeTime0(void *actor);
 void SCRFuncVolumeTime0Main(void *a, int b, int c, int d, int e, int f, unsigned int *h);
@@ -57,8 +59,8 @@ void SCRFuncInputRotateMotionKeyToNextPoint(void *obj, float deg);
 void SCRFuncStartStageLayoutLWS(void *a, int mode, int flag, int d, int e, int f, unsigned int *h);
 void SCRFuncStartGameObjectLWS(void *a, int lws, int flag, int d, int e, unsigned int *h);
 int SCRFuncStartGameObjectLWSCheckStatus(void *a, int mode, int flag, int d, int e, unsigned int *h);
-void SCRFuncStartEventDemo(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, int cond, int p6, float f0, float f1, float f2, float f3);
-void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, float f0, int cond, float f1, float f2, float f3);
+void SCRFuncStartEventDemo(int a0, int flag, int a2, EE_LONG a3, int unused, unsigned int *ref1, unsigned int *ref2, int cond, int p6, float f0, float f1, float f2, float f3);
+void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, EE_LONG a3, int unused, unsigned int *ref1, unsigned int *ref2, float f0, int cond, float f1, float f2, float f3);
 int SCRFuncBootBoss(int a, int b, int c, int d);
 void SCRFuncSetGameFlagByGameObj(void *a, int b, int c, int d, int e, unsigned int *h);
 void SCRFuncSetGameFlag(void *context, int flag);

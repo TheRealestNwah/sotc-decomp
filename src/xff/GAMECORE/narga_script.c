@@ -1,4 +1,5 @@
 /* Script functions and conditions of the Narga boss: the wall checks, attain targets and the way volume. */
+#include "port.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "common.h"
@@ -23,7 +24,7 @@ extern float iosGetCosf(float);
 extern void *getColiGroupByUserPathWork(void *);
 extern void *getRealColJudgeFunc(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern void setAttainmentPos(void *, void *);
 extern void setAttainmentPosAndLock(char *, void *);
 extern void setOffsetParamWormCtrlWork(void *, void *, int, float, float);
@@ -92,7 +93,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                                             getRealColJudgeFunc(data), 0) != 0) {
                 int r;
                 /* the pin keeps the hit position's register */
-                register char *hp __asm__("$3") = L.hit + 0x40;
+                register char *hp REGPIN("$3") = L.hit + 0x40;
 
                 __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                                      "lqc2 vf6, 0x0(%1)\n"
@@ -121,10 +122,10 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                 int t = 3;
 
                 *(s128 *)ai->wallPos = *(s128 *)&L.v30;
-                __asm__ __volatile__(""); /* keeps the two store tails apart */
+                ASM_BARRIER_VOLATILE(""); /* keeps the two store tails apart */
                 ai->wallState = t;
                 {
-                    register s128 q __asm__("$3") = *(s128 *)&L.v10; /* the pin keeps the quad's register */
+                    register s128 q REGPIN("$3") = *(s128 *)&L.v10; /* the pin keeps the quad's register */
 
                     *(s128 *)ai->wallDir = q;
                 }
@@ -237,7 +238,7 @@ void SCRFuncNargaWayVolumeMain(void *a, int b, int c, int d, int e, int *h)
         CheckCollisionInsideOfSurfaceXZ(&ai->wayAttr, g, (void *)GetLayoutClass(a)->worldPos);
 }
 
-int SCRConditionNargaWallNear(void *actor, int a, int b, int c, long mask, long value)
+int SCRConditionNargaWallNear(void *actor, int a, int b, int c, EE_LONG mask, EE_LONG value)
 {
     return value == (((NargaWork *)GetSCRCharaAIWorkPtr(actor))->wayAttr & mask);
 }

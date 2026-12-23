@@ -1,5 +1,6 @@
 /* The KERNEL Sg2 external stream ADPCM open Source group (Sg2ExStAdpcmWorkClear .. Sg2ExStAdpcmOpen). */
 
+#include "port.h"
 #include "kernel/sg2exstadpcm_open.h"
 
 extern void *memset(void *, int, unsigned int);
@@ -20,10 +21,10 @@ extern void Sg2SlotSetReverbOffBit(int, int);
 static int func_000200F0(ExSt *st)
 {
     ExStRevHdr *hdr = (ExStRevHdr *)&st->hdr;
-    unsigned long on[2];
-    unsigned long off[2];
-    unsigned long *p;
-    unsigned long slot;
+    unsigned EE_LONG on[2];
+    unsigned EE_LONG off[2];
+    unsigned EE_LONG *p;
+    unsigned EE_LONG slot;
     int chunk;
     int n;
     int i;
@@ -67,7 +68,7 @@ static int func_000200F0(ExSt *st)
         else
             off[slot / 24] |= 1 << (slot % 24);
         Sg2StAdpcmOpen(&st->voice);
-        st->channels |= (unsigned long)1 << (int)slot;
+        st->channels |= (unsigned EE_LONG)1 << (int)slot;
     }
     for (i = 0; i < 2; i++) {
         if (on[i] != 0)

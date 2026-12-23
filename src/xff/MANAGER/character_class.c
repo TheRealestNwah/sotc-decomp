@@ -1,6 +1,7 @@
 /* The MANAGER character class (CalcNodeInterp .. ReleaseCharacterClassAddMotSyncAnimAll): creates and
  * releases character objects, moves their nodes to the motion's current frame every frame, and
  * reads and sets their state. Functions in Original order. */
+#include "port.h"
 #include "manager/character_class.h"
 #include "vu0.h"
 
@@ -59,7 +60,7 @@ extern void GetCharaRootDynamics(void *, void *, int, int, void *, void *, float
 extern void GetCharaRootDynamicsAfter(void *, void *, float, float);
 extern void GetCharacterClassGazeAddMotions(void *, void *);
 extern void GetClothDynamics(void *, float, float, int, void *);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int GetCollisionEdgeLinkDBWorkSize(int);
 extern int GetCollisionFinderWorkSize(int, int, int);
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
@@ -687,7 +688,7 @@ static inline void quatRotF(void *out, void *quat, void *vec)
         void *o_ = (OUT);                                           \
         void *a_ = (A);                                             \
         SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); \
-        __asm__ __volatile__("" : : "r"(a_));                       \
+        ASM_BARRIER_VOLATILE("" : : "r"(a_));                       \
         quatMul(o_, a_, &T);                                        \
     }
 #define mulRot(OUT, A, T, ANG, AX)                                  \
@@ -790,11 +791,11 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
                     back = -back;
                 {
                     /* Shifted by hand, so both halves of the conversion to short stay together. */
-                    register int unwind __asm__("$2") = back;
+                    register int unwind REGPIN("$2") = back;
 
-                    __asm__("" : "+r"(unwind));
+                    ASM_BARRIER("" : "+r"(unwind));
                     unwind <<= 16;
-                    __asm__("" : "+r"(unwind));
+                    ASM_BARRIER("" : "+r"(unwind));
                     SetQuaternionByAxisRotateVWithNoRegularize(&turn, unwind >> 16, axis);
                 }
                 vu0_quatMul(mid, &turn, mid);
@@ -806,7 +807,7 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
         }
         normalize4(out, out);
         /* An extra use of out, which gives it the Original's register. */
-        __asm__("" : : "r"(out));
+        ASM_BARRIER("" : : "r"(out));
     }
     result = 1;
 done:
@@ -943,19 +944,19 @@ void CalcNodeQuaternionWithIK(void *object, Motion *motion, Vec4 *direction, int
             context.position = position;
             context.direction = direction;
             {
-                register Vec4 *up __asm__("$5") = &context.up;
+                register Vec4 *up REGPIN("$5") = &context.up;
 
-                __asm__("" : "+r"(up));
+                ASM_BARRIER("" : "+r"(up));
                 vu0_axisY(up, c->rootQuat);
             }
             {
                 Matrix *world = &context.world;
-                register Vec4 *origin __asm__("$3");
+                register Vec4 *origin REGPIN("$3");
 
-                __asm__("" : "+r"(world));
+                ASM_BARRIER("" : "+r"(world));
                 vu0_scale3(&opposite, direction, -1.0f);
                 origin = position;
-                __asm__("" : "+r"(origin));
+                ASM_BARRIER("" : "+r"(origin));
                 setGeometryMatrix(world, &c->motionQuat, origin);
                 vu0_apply(&world->r[3], world, &opposite);
                 vu0_invert(&context.inverse, world);
@@ -1109,7 +1110,7 @@ static void func_00041068(CharacterClass *c)
  * and set up in the Original's order behind empty asms. */
 static void func_00041260(CharacterClass *c_)
 {
-    register CharacterClass *c asm("$17") = c_;
+    register CharacterClass *c REGPIN("$17") = c_;
     s128 buf[1];
     int count = 0;
     volatile char *v90;
@@ -1122,8 +1123,8 @@ static void func_00041260(CharacterClass *c_)
     char *s4;
     char *s6;
     char *s0;
-    register char * s3 asm("$19");
-    register int id asm("$2");
+    register char * s3 REGPIN("$19");
+    register int id REGPIN("$2");
     int flag;
 
     if (opt)
@@ -1141,8 +1142,8 @@ static void func_00041260(CharacterClass *c_)
             do {
 first:
             {
-                register char *base asm("$3") = *(char **)(opt + 0x24);
-                register int off asm("$2") = i * 64;
+                register char *base REGPIN("$3") = *(char **)(opt + 0x24);
+                register int off REGPIN("$2") = i * 64;
                 s3 = base + off;
             }
             s0 = *(char **)s6;
@@ -1155,15 +1156,15 @@ first:
             }
             if (id >= 0) {
                 {
-                    register char *a2 asm("$6") = bp;
-                    register char *a3 asm("$7");
-                    register int t asm("$8");
-                    register float f asm("$f12");
+                    register char *a2 REGPIN("$6") = bp;
+                    register char *a3 REGPIN("$7");
+                    register int t REGPIN("$8");
+                    register float f REGPIN("$f12");
 
                     f = *(float *)(s6 + 8);
-                    __asm__("" :: "r"(a2), "f"(f));
+                    ASM_BARRIER("" :: "r"(a2), "f"(f));
                     a3 = s0 + 0x50;
-                    __asm__("" :: "r"(a3));
+                    ASM_BARRIER("" :: "r"(a3));
                     t = id;
                     GetMotionOptionNodeFloatFrame(s5, s2, a2, a3, t, f);
                 }
@@ -1262,7 +1263,7 @@ static void func_00041488(CharacterClass *c)
     Vec4 ppos;
     Vec4 pquat;
     volatile int n;
-    register int *opt asm("$20");
+    register int *opt REGPIN("$20");
     int i;
     int p;
 
@@ -1270,7 +1271,7 @@ static void func_00041488(CharacterClass *c)
     opt = (int *)c->skeleton;
     if (opt)
         n = opt[8];
-    for (i = 0; ({ register int nv asm("$3") = n; register int lt asm("$2") = i < nv; lt; }); i++) {
+    for (i = 0; ({ register int nv REGPIN("$3") = n; register int lt REGPIN("$2") = i < nv; lt; }); i++) {
         if (GetMotionOptionNodeParentId(opt, i) < 0)
             continue;
         p = GetMotionOptionNodeParentId(opt, i);
@@ -1602,9 +1603,9 @@ static inline void applyGeometry(void *out, void *rot, void *pos, void *v)
  * matrices are built on first use. */
 static inline Vec4 *getSkeletonNode(Matrix **matrix, CharacterClass *c, int node, int base)
 {
-    register Vec4 *rot __asm__("$3");
+    register Vec4 *rot REGPIN("$3");
     Vec4 *result;
-    register Matrix **out __asm__("$16") = matrix;
+    register Matrix **out REGPIN("$16") = matrix;
 
     if (base) {
         rot = c->nodeQuats;
@@ -1657,7 +1658,7 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
             applyGeometry(pos, &c->rotation, &c->position,
                           &c->optionWorld[node]);
             {
-                register Vec4 *rest __asm__("$4") = c->x2E4;
+                register Vec4 *rest REGPIN("$4") = c->x2E4;
                 rot->q = rest[node].q;
             }
         } else {
@@ -1673,13 +1674,13 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
             Vec4 *rr = &r;
             Vec4 *pp = &p;
 
-            __asm__("" : "+r"(rr));
+            ASM_BARRIER("" : "+r"(rr));
 
             GetCharacterClassOptionNodeGeo(rr, pp, scale, c, parent & ~0x10000, base);
             applyGeometry(pos, rr, pp, &localPos);
             {
-                register Vec4 *qr __asm__("$2") = &r;
-                __asm__("" : "+r"(qr));
+                register Vec4 *qr REGPIN("$2") = &r;
+                ASM_BARRIER("" : "+r"(qr));
                 vu0_quatMul(rot, qr, &localRot);
             }
         } else {
@@ -1690,8 +1691,8 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
             Vec4 *parentRot = getSkeletonNode(&s.m, c, parent, base);
 
             {
-                register Matrix *m __asm__("$3") = s.m;
-                __asm__ __volatile__("" : "+r"(m));
+                register Matrix *m REGPIN("$3") = s.m;
+                ASM_BARRIER_VOLATILE("" : "+r"(m));
                 vu0_apply(pos, m, &localPos);
             }
             vu0_quatMul(rot, parentRot, &localRot);
@@ -2515,7 +2516,7 @@ static inline void updateSphere(void *object, CharacterClass *c, CharAnim *playi
 
     if (!getFittingSphere(&sphere, dynamics, motion)) {
         int found = GetMotionColSphereInfo(&sphere, resource, playing->frame);
-        register void *none __asm__("$4") = 0;
+        register void *none REGPIN("$4") = 0;
 
         if (found) {
             resourceRot(none, &sphere, 0, motion->x34, 0);
@@ -2531,13 +2532,13 @@ static inline void updateSphere(void *object, CharacterClass *c, CharAnim *playi
     if (c->sphereFunc != 0) {
         int kept =
             c->sphereFunc(out, object, smooth, step, c->sphereArgument);
-        register void *self __asm__("$4") = object;
+        register void *self REGPIN("$4") = object;
 
         if (kept == 0)
             SetCharacterObjColSphereOverrideFunc(self, 0, 0);
     } else {
         /* Makes gcc form the address again instead of using out. */
-        __asm__ __volatile__("" : : "r"(smooth));
+        ASM_BARRIER_VOLATILE("" : : "r"(smooth));
         c->finderSphere.q = smooth->q;
     }
 }
@@ -3238,11 +3239,11 @@ void SetCharacterObjCollisionProcFlag(void *object, int flag)
     c->collisionEnabled = flag;
 }
 
-long GetGeometryPointerCharColAttr(void *geometry)
+EE_LONG GetGeometryPointerCharColAttr(void *geometry)
 {
     union {
         s128 q;
-        long l[2];
+        EE_LONG l[2];
     } attribute;
 
     GetGeometryPointerSurfaceAttribute(&attribute, geometry);
@@ -3250,7 +3251,7 @@ long GetGeometryPointerCharColAttr(void *geometry)
 }
 
 /* The surface attribute of what the object stands on. Returns whether it stands on something. */
-int GetParentCharColAttr(long *out, void *object)
+int GetParentCharColAttr(EE_LONG *out, void *object)
 {
     CharacterClass *layout = (CharacterClass *)GetLayoutClass(object);
     CharacterClass *c;
@@ -3266,7 +3267,7 @@ int GetParentCharColAttr(long *out, void *object)
     return 0;
 }
 
-int DebugGetParentCharColAttr(long *out, void *object)
+int DebugGetParentCharColAttr(EE_LONG *out, void *object)
 {
     CharacterClass *c = characterClass(object);
 
@@ -3287,7 +3288,7 @@ int DebugGetParentCharColAttr(long *out, void *object)
 /* How far a motion moves and turns between two frames; an end below 0 is the last frame. */
 void PredictMotionGeometryPotential(Vec4 *rot, Vec4 *trans, Motion *motion_, float start, float end)
 {
-    register Vec4 *r __asm__("$19") = rot;
+    register Vec4 *r REGPIN("$19") = rot;
     Vec4 p0;
     Vec4 p1;
     Vec4 q0;
@@ -3328,14 +3329,14 @@ zero:
  * order p0, p1, q0, q1. */
 Vec4 *PredictMotionGeometryPotentialWithScaleElem(Vec4 *quat, Vec4 *vel_, void *object, Motion *motion, float t0, float t1)
 {
-    register Vec4 *vel __asm__("$16") = vel_;
+    register Vec4 *vel REGPIN("$16") = vel_;
     s128 p0;
     s128 p1;
     s128 q0;
     s128 q1;
     void *m;
     int frames;
-    register float end __asm__("$f22");
+    register float end REGPIN("$f22");
     Vec4 *scale;
 
     m = motion->resource;
@@ -3346,7 +3347,7 @@ Vec4 *PredictMotionGeometryPotentialWithScaleElem(Vec4 *quat, Vec4 *vel_, void *
     } else if (frames < t0) {
         goto zero;
     }
-    __asm__ __volatile__("" : : "X"(&p0), "X"(&p1));
+    ASM_BARRIER_VOLATILE("" : : "X"(&p0), "X"(&p1));
     GetMotionRootFloatFrame(&p0, m, t0);
     if (GetMotionRootDirInfo(&q0, m, t0) == 0) {
         void *q = &q0;

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
 
@@ -55,14 +56,14 @@ void ColCont2_Update(ColCont2 *c, int obj0)
             if (c->linked) {
                 AddTwoWayLinkNext((char *)GetLayoutClass(c->linked) + 0x118, c->link);
                 {
-                    register int one __asm__("$3") = 1;
+                    register int one REGPIN("$3") = 1;
                     c->hasLink = one;
                 }
             }
         }
     } else {
         if (chr[0x362] != 0) {
-            register V128 *ro __asm__("$2") = &RO_0017D530;
+            register V128 *ro REGPIN("$2") = &RO_0017D530;
             __asm__ __volatile__("ld $3, 0x8(%0)
 "
                                  "ld $4, 0x0(%0)

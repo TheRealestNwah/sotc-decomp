@@ -10,6 +10,7 @@
    declared in the Original's spill-slot order. charrootdyn_slidecollision and
    charrootdyn_detectCharEdge are declared with their float parameters where the Original
    passes them. */
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -88,7 +89,7 @@ static inline void *dldElement(int *h)
 
 static inline void rotatePoint(void *out, void *point0, void *quaternion)
 {
-    register void *point __asm__("$2") = point0;
+    register void *point REGPIN("$2") = point0;
     __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n"
                          QUAT_MATRIX_BODY
                          "vmulax.xyzw ACC, vf14, vf08x\n"
@@ -101,7 +102,7 @@ static inline void rotatePoint(void *out, void *point0, void *quaternion)
 
 static inline void rotatePointV1(void *out, void *point, void *quaternion)
 {
-    register void *oo __asm__("$3") = out;
+    register void *oo REGPIN("$3") = out;
 
     __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n"
                          QUAT_MATRIX_BODY
@@ -128,7 +129,7 @@ static inline void quatPosMatrix(Vec4 *out, void *q, void *pos)
 
 static inline void scaleXYZW(void *v, float s0)
 {
-    register float s __asm__("$4") = s0;
+    register float s REGPIN("$4") = s0;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
@@ -240,7 +241,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
     }
     if (*(signed char *)(cls + 0xC96) != 2) {
         {
-            register s128 tq __asm__("$3") = *vel;
+            register s128 tq REGPIN("$3") = *vel;
             *(s128 *)(cls + 0x6F0) = tq;
         }
         rotatePoint(&L.mv, cls + 0x6F0, quat);
@@ -353,7 +354,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
     }
     *(float *)(cls + 0x6B8) = *(float *)(cls + 0x6B4);
     *(float *)(cls + 0x6C0) = *(float *)(cls + 0x6BC);
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     if ((*(unsigned int *)(parent + 0x68) >> 23) & 1) {
         GetGeometryPointerPosition(&L.u.l.k, gp);
         quatPosMatrix(L.u.m.mat, *(void **)(cls + 0x13C), *(void **)(cls + 0x134));

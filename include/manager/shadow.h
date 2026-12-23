@@ -3,16 +3,17 @@
 
 /* MANAGER shadow.c: screen-space shadows drawn from a model's shadow volume packet. */
 
+#include "port.h"
 #include "common.h"
 
 /* The DMA tag calling a shadow model's vertex data. The char member lets the packet stores alias
    the model fields, so the model stores stay after them, as in the original. */
 typedef union {
     struct {
-        unsigned long tag;
+        unsigned EE_LONG tag;
         f32 pad8;
         f32 padC;
-        unsigned long reg;
+        unsigned EE_LONG reg;
         s32 pad18;
         s32 pad1C;
     } s;

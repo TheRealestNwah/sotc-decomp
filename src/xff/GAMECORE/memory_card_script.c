@@ -2,6 +2,7 @@
  * accesses the card for them. Needs -fno-strict-aliasing (config/ee_cflags.json).
  * saveMenuStep and loadMenuStep need mcGetSelectableSlot defined earlier in this file: their delay slots
  * depend on it. */
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "gc_global.h"
 #include "gamecore/memory_card_script.h"
@@ -66,7 +67,7 @@ extern void _gameFlagCls(int);
 extern int getClearGameHotStartFlag(void);
 extern SavePoint *gStatPlaceIdToSavePoint(int);
 extern void gStatCheckPointSave(void);
-extern long *gStatGetOmakeStatAdrs(void);
+extern EE_LONG *gStatGetOmakeStatAdrs(void);
 extern void gstatBootMcCurSetLastSaveOmakeStat(void);
 extern int getSavedPlaceId(void);
 extern void setSavedPlaceId(int);
@@ -378,7 +379,7 @@ static inline int copyOf(int v)
 {
     int r;
 
-    __asm__("" : "=r"(r) : "0"(v));
+    ASM_COPY(r, v);
     return r;
 }
 
@@ -506,22 +507,22 @@ static void setSaveFilePartsAll(void *menu, SpriteMenu *sheet, McWork *w, const 
  * The Original keeps idx * 19 in $s6 and shifts it by 3 again for child3 instead of sharing idx * 152, with a pointer copy before the 0x13C load. No plain struct or inline-accessor form reproduced that (gcc shares idx * 152 every time), so the register pins and empty asm statements below steer it. */
 static void setSaveFileParts(void *menu_, SpriteMenu *sprite, McWork *w, int idx)
 {
-    register void *menu asm("$19") = menu_;
-    register char *base asm("$21") = (char *)w;
+    register void *menu REGPIN("$19") = menu_;
+    register char *base REGPIN("$21") = (char *)w;
     int n = sprite->current;
-    register char *parts asm("$4") = (char *)sprite->layer;
-    register int poff asm("$3") = n * 0x44;
-    register char *part asm("$20") = parts + poff;
+    register char *parts REGPIN("$4") = (char *)sprite->layer;
+    register int poff REGPIN("$3") = n * 0x44;
+    register char *part REGPIN("$20") = parts + poff;
     char *slot;
     int j = 0;
-    register int off asm("$23");
+    register int off REGPIN("$23");
     int k;
 
     if (((*(unsigned int *)(part + 8) >> 4) & 0x3FF) == 0)
         return;
     k = idx * 19;
     slot = (char *)(k * 8 + (unsigned)(base + 0x110));
-    asm("" : "+r"(k)); /* stops k * 8 being shared with the loop */
+    ASM_BARRIER("" : "+r"(k)); /* stops k * 8 being shared with the loop */
     off = 0;
     do {
         char *e = *(char **)(part + 4) + off;
@@ -529,18 +530,18 @@ static void setSaveFileParts(void *menu_, SpriteMenu *sprite, McWork *w, int idx
 
         if (*(unsigned int *)((char *)o + 0x10) & 0x40) {
             if (o[1] == MakeStrHashValue("SP_FILE_NAME_child3")) {
-                register int i asm("$4");
-                register char *b asm("$3");
-                register int val asm("$2");
+                register int i REGPIN("$4");
+                register char *b REGPIN("$3");
+                register int val REGPIN("$2");
 
                 i = k * 8;
                 b = (char *)(i + (unsigned)base);
-                asm("" : : "r"(b), "r"(i));
+                ASM_BARRIER("" : : "r"(b), "r"(i));
                 val = *(int *)(b + 0x11C) ^ 1;
-                asm("" : "+r"(val) : "r"(i));
+                ASM_BARRIER("" : "+r"(val) : "r"(i));
                 if (val == 0) {
                     val = (int)b;
-                    asm("" : "+r"(val));
+                    ASM_BARRIER("" : "+r"(val));
                     val = *(int *)(val + 0x13C);
                 } else
                     val = -1;

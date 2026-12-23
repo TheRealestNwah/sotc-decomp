@@ -1,6 +1,7 @@
 /* Matches only with -fno-strict-aliasing (config/ee_cflags.json), for
    iosCreateThread. */
 
+#include "port.h"
 #include "kernel/iosthread.h"
 
 extern void *memcpy(void *, const void *, unsigned int);
@@ -68,7 +69,7 @@ static inline void list_push(Thread **head, Thread *t)
 
 static inline Thread *iosAllocThread(void)
 {
-    register Thread **head __asm__("$3") = &B_00051AE0;
+    register Thread **head REGPIN("$3") = &B_00051AE0;
     Thread *t = *head;
     Thread *next;
 

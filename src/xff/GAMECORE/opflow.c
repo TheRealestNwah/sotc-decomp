@@ -13,6 +13,7 @@
  * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
  * setDefaultFsEffect()'s delay slot. */
 
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
 #include "gc_global.h"
@@ -93,7 +94,7 @@ extern void fadeIn(float, int, int);
 extern void fadeOut(float, int, int);
 extern void setSmallManagerSystemLock(int);
 extern int SeamlessStageLoadComplete(void);
-extern long *gStatGetOmakeStatAdrs(void);
+extern EE_LONG *gStatGetOmakeStatAdrs(void);
 extern int gStatCheckPointLoad(void);
 extern void gameflowChangeHorse(void);
 extern float getPlayerMaxHp(void);

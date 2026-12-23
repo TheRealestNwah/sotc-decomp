@@ -1,6 +1,7 @@
 /* Matches only with -fno-strict-aliasing (config/ee_cflags.json), for
    iosAddIntcHandler. */
 
+#include "port.h"
 #include "kernel/iosintr.h"
 
 extern IntcEntry D_000405A0[];
@@ -14,7 +15,7 @@ extern char RO_00041F80[];
 extern char RO_00041F98[];
 extern char RO_00041FC8[];
 extern char RO_00041FE0[];
-extern volatile long B_0004F5E0;
+extern volatile EE_LONG B_0004F5E0;
 extern int B_0004F5E8, B_0004F5EC;
 extern ResetCallback B_0004F5F0[];
 extern int iosSystemSema;
@@ -95,20 +96,20 @@ void iosInitIntrSystem(void)
     B_0004F5EC = 0;
 }
 
-long iosGetTCount(void)
+EE_LONG iosGetTCount(void)
 {
     return B_0004F5E0;
 }
 
-long iosGetTCountExtension(void)
+EE_LONG iosGetTCountExtension(void)
 {
     return B_0004F5E0 | (unsigned int)*(volatile int *)0x10000000;
 }
 
-float iosGetSecondFromTCount(unsigned long ticks)
+float iosGetSecondFromTCount(unsigned EE_LONG ticks)
 {
-    unsigned long seconds = ticks / 150000000UL;
-    ticks -= seconds * 150000000UL;
+    unsigned EE_LONG seconds = ticks / 150000000ULL;
+    ticks -= seconds * 150000000ULL;
     return (float)seconds + (float)ticks * (1.0f / 150000000.0f);
 }
 

@@ -1,11 +1,13 @@
 #ifndef GAMECORE_STAGEBOUNDARY_H
 #define GAMECORE_STAGEBOUNDARY_H
 
+#include "port.h"
+
 typedef struct {
-    long a[4];
+    EE_LONG a[4];
     int id;
     int pad;
-    long b[3];
+    EE_LONG b[3];
 } StageContext;
 
 typedef void (*BoundaryCB)(StageContext *, StageContext *);

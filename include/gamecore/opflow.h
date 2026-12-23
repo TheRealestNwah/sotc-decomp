@@ -1,11 +1,13 @@
 #ifndef GAMECORE_OPFLOW_H
 #define GAMECORE_OPFLOW_H
 
+#include "port.h"
+
 typedef union {
     struct {
         float x, y, z, w;
     };
-    long l[2];
+    EE_LONG l[2];
 } Vec;
 
 typedef struct {

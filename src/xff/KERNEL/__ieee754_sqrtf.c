@@ -19,7 +19,7 @@ typedef union {
     } while (0)
 
 #define FLT_UWORD_IS_FINITE(x) 1
-#define FLT_UWORD_IS_ZERO(x) ((x) < 0x00800000L)
+#define FLT_UWORD_IS_ZERO(x) ((x) < 0x00800000LL)
 #define FLT_UWORD_IS_SUBNORMAL(x) 0
 
 #define one (1.0f)
@@ -45,13 +45,13 @@ float __ieee754_sqrtf(float x)
 
     m = (ix >> 23);
     if (FLT_UWORD_IS_SUBNORMAL(hx)) {
-        for (i = 0; (ix & 0x00800000L) == 0; i++) {
+        for (i = 0; (ix & 0x00800000LL) == 0; i++) {
             ix <<= 1;
         }
         m -= i - 1;
     }
     m -= 127;
-    ix = (ix & 0x007fffffL) | 0x00800000L;
+    ix = (ix & 0x007fffffLL) | 0x00800000LL;
     if (m & 1) {
         ix += ix;
     }
@@ -59,7 +59,7 @@ float __ieee754_sqrtf(float x)
 
     ix += ix;
     q = s = 0;
-    r = 0x01000000L;
+    r = 0x01000000LL;
 
     while (r != 0) {
         t = s + r;
@@ -83,7 +83,7 @@ float __ieee754_sqrtf(float x)
             }
         }
     }
-    ix = (q >> 1) + 0x3f000000L;
+    ix = (q >> 1) + 0x3f000000LL;
     ix += (m << 23);
     SET_FLOAT_WORD(z, ix);
     return z;

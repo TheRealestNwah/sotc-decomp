@@ -1,6 +1,7 @@
 #ifndef SCRIPT_CTRL_WORK_H
 #define SCRIPT_CTRL_WORK_H
 
+#include "port.h"
 #include "common.h"
 #include "object_class.h"
 
@@ -43,7 +44,7 @@ typedef struct {
     unsigned int *releaseStages; /* 0x417C: stages unloaded when the character is released */
     char *motionList; /* 0x4180: motions loaded for a fight already started */
     char arrowThrust[0xC]; /* 0x4184 */
-    long insideAttr; /* 0x4190: attribute of the target surface the player is on */
+    EE_LONG insideAttr; /* 0x4190: attribute of the target surface the player is on */
     int startedByFlag; /* 0x4198: fight already started when the object was made */
     char pad419C[0x4];
 } SCRDataCtrlWork;

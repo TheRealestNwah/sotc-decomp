@@ -2,6 +2,7 @@
    the horse bridle and horse cloth updates, the Minotaur A/C and Guard A cloth updates, and the static
    getClothDynamics callbacks that keep their cloth points clear of the collision volumes. */
 
+#include "port.h"
 #include "cloth_class.h"
 #include "gamecore/horse_work.h"
 #include "object_class.h"
@@ -173,7 +174,7 @@ static void bridleClothCallBack(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
     float *inv = bp->inv;
     /* Only inv is taken from the parameter itself; every other access goes
        through this copy, so inv is computed from the incoming $a2. */
-    register BridleParam *b asm("$20") = bp;
+    register BridleParam *b REGPIN("$20") = bp;
     float *tp;
 
     tbuf = tmp; /* taking tmp's address before the loop (permuter find) */
@@ -752,7 +753,7 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
 {
     ClothDef *desc = cloth->def;
     ClothStrand *strand = cloth->strands;
-    register int r __asm__("$11") = desc->count;
+    register int r REGPIN("$11") = desc->count;
     float *params = desc->param;
     int cols = desc->n;
     float f3 = params[1];
@@ -762,7 +763,7 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
     float d2[4] __attribute__((aligned(16)));
 
     while (r-- != 0) {
-        register float *prev __asm__("$9") = strand->pts->f;
+        register float *prev REGPIN("$9") = strand->pts->f;
 
         c = cols - 1;
         while (c-- != 0) {
@@ -844,13 +845,13 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
 {
     ClothColliders L __attribute__((aligned(16)));
     ObjLayout *lay;
-    register ObjLayout *g __asm__("$17");
+    register ObjLayout *g REGPIN("$17");
     float f20;
     float f21;
     ClothWork *cl;
     char *m;
     float h;
-    register Cloth *p __asm__("$17");
+    register Cloth *p REGPIN("$17");
     int n;
 
     lay = GetLayoutClass();

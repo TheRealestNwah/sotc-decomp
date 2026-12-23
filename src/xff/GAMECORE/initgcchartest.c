@@ -1,3 +1,4 @@
+#include "port.h"
 #include "game_object.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -15,7 +16,7 @@ extern void *DldSysUndefSymbol;
 extern GameObject *GameObject_LAKE_ENV;
 extern int SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA;
 
-extern long iosGetTCountExtension(void);
+extern EE_LONG iosGetTCountExtension(void);
 extern void *isysGetThisSubThread(void);
 extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
 extern ObjLayout *GetLayoutClass(void *);

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "dld.h"
 #include "object_class.h"
 #include "gamecore/back_stage_gobj_load.h"
@@ -23,7 +24,7 @@ static inline void saveCp(float *cp, unsigned char *o, float *eul)
 {
     ObjLayout *lc;
     float e0, e1, e2, m0, m1, m2;
-    __asm__("" : "+r"(cp));
+    ASM_BARRIER("" : "+r"(cp));
     *(int *)cp++ = *(unsigned short *)(o + 0xE);
     lc = GetLayoutClass(*(void **)(o + 8));
     GetEulerYXZFromQuaternion(eul, lc->worldQuat);
@@ -68,8 +69,8 @@ void backStageGobjSave(unsigned char *o)
 /* The same with a given position and rotation; the boss record is left alone. */
 void backStageGobjSaveWithPos(unsigned char *o0, float *pos0, float *rot)
 {
-    register unsigned char *o __asm__("$19") = o0;
-    register float *pos __asm__("$18") = pos0;
+    register unsigned char *o REGPIN("$19") = o0;
+    register float *pos REGPIN("$18") = pos0;
     char *s1;
     int t;
     int *cp;
@@ -128,7 +129,7 @@ int backStageGobjCheckEntry(unsigned char *o, int flag)
             if (*p != -1) {
                 int k = -0x24;
 
-                __asm__ volatile("" ::: "memory");
+                ASM_BARRIER_VOLATILE("" ::: "memory");
                 return (((int)p - 0x24) ^ k) != 0;
             }
         }
@@ -160,14 +161,14 @@ int backStageGobjLoad(StageLayout *dst, BackStageObject *obj, StageLayout *src)
     /* Constrain the resolved pointer briefly so dst stays in $s0
      * without rescheduling the alignment check for the record copy. */
     {
-        register char *resolved __asm__("$18") = resource;
-        __asm__("" : "+r"(resolved));
+        register char *resolved REGPIN("$18") = resource;
+        ASM_BARRIER("" : "+r"(resolved));
         resource = resolved;
     }
     if (resource != 0) {
         int kind = *(int *)(resource + 4);
         if (kind == 0x303) {
-            register char *boss __asm__("$17") = dldResolve((unsigned int *)resource);
+            register char *boss REGPIN("$17") = dldResolve((unsigned int *)resource);
             if (boss != bossStatGetActiveBoss()) {
                 type = 0;
                 goto copyLayout;
@@ -187,7 +188,7 @@ copyLayout:
     case 0x203: {
         BackStageSavedPose *cp = B_00183B7C.pose.id != -1 ? &B_00183B7C.pose : 0;
         /* Keep the case tails separate while leaving the move in the delay slot. */
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         rec = cp;
         break;
     }

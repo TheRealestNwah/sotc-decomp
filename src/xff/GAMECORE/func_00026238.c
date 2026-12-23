@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/back_stage_gobj_load.h"
 
@@ -82,7 +83,7 @@ static int func_00026238(int arg0, StageLayout *r, float *off, int flag, int fla
     int disp;
     int gf;
 
-    { register char *t asm("$3") = *(char **)(dldBase(ref) + 8); register char *go asm("$2") = _GameObject;
+    { register char *t REGPIN("$3") = *(char **)(dldBase(ref) + 8); register char *go REGPIN("$2") = _GameObject;
     if (t != go)
         return 0; }
     obj = dldData(ref);
@@ -93,7 +94,7 @@ static int func_00026238(int arg0, StageLayout *r, float *off, int flag, int fla
     r->obj = 0;
     if (v1 && lay == 0)
         return 1;
-    { register int has asm("$2") = v1 != 0;
+    { register int has REGPIN("$2") = v1 != 0;
     if (flag == 0) {
         int t = has ^ 1;
         if (!t)

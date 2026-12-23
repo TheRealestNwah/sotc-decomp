@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "manager/neck_turn.h"
 
@@ -48,7 +49,7 @@ static inline void *resourceModuleData(unsigned int *reference)
 
 static inline float vecDot(float *a, float *b)
 {
-    register float r __asm__("$2");
+    register float r REGPIN("$2");
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"

@@ -6,6 +6,7 @@
    nico_BeardNext's Original keeps the int store to D_0017B8C0 ahead of the float
    parameter loads, which gcc only does when the two may alias. */
 
+#include "port.h"
 #include "vu0.h"
 #include "gamecore/nico_beard.h"
 
@@ -24,7 +25,7 @@ extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int,
 static void pushBeardNodeOut(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len,
                              Vec4 *from,
                              Vec4 *to);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 static int beardColJudge();
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void DivQuaternion(void *, void *, void *);
@@ -156,7 +157,7 @@ void nico_BeardNext(BeardArg *arg)
             if (hit)
                 pushBeardNodeOut(&L.tgt, &L.aD0, r, &L.aC0, bw, next, len, &L.aA0, &L.aB0);
             else
-                __asm__ __volatile__("");
+                ASM_BARRIER_VOLATILE("");
         }
 
         rb = prm->unk14;

@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
+#include "port.h"
 #include "skeleton.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -104,7 +105,7 @@ extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern void scrRunM(int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void isysRequestDeleteObj(int);
 extern void GetMotionNodeQuaternionPos(Vec4 *, Vec4 *, void *, int, int);
 extern void StabilizeToYRotQuaternion(Vec4 *);

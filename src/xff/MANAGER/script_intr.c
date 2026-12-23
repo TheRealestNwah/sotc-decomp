@@ -2,8 +2,11 @@
    segment owns. */
 
 /* flags bit 32: jumps is set up; bit 33: threads is set up. */
+
+#include "port.h"
+
 typedef struct {
-    unsigned long flags;
+    unsigned EE_LONG flags;
     char jumps[8];
     char threads[8];
 } IntrSeg;
@@ -67,7 +70,7 @@ void scriptIntrSignal(IntrSeg *sig)
     ScriptClass *cls;
     IntrDef *d;
 
-    if ((int)((long)sig->flags >> 32) & 1) {
+    if ((int)((EE_LONG)sig->flags >> 32) & 1) {
         last = 0;
         for (node = isysGroupForFirst(sig->jumps, 0); node != 0; node = isysGroupForNext(node, 0)) {
             last = node->unk0;
@@ -102,7 +105,7 @@ void scriptIntrEntryJump(IntrSeg *seg, void *thread, void *link)
 
     if (!((int)(seg->flags >> 32) & 1)) {
         isysInitGroup(group);
-        seg->flags |= 1UL << 32;
+        seg->flags |= 1ULL << 32;
     }
     isysAddGroupWithLinkParam(thread, group, 0, link);
 }
@@ -124,7 +127,7 @@ void scriptIntrEntryChildThread(IntrSeg *seg, void *thread, char *link, void *pa
 
     if (!((int)(seg->flags >> 33) & 1)) {
         isysInitGroup(group);
-        seg->flags |= 1UL << 33;
+        seg->flags |= 1ULL << 33;
     }
     *(void **)(link + 8) = parameter;
     *(void **)(link + 0x10) = thread;

@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "port.h"
 #include "game_object.h"
 #include "demo_object.h"
 #include "dld.h"
@@ -174,17 +175,17 @@ void demo_op1(void)
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { GameObject *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = gg->obj; }
+    { GameObject *gg = GameObject_BIRD_B_DEMO; ASM_BARRIER("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { GameObject *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = gg->obj; }
+    { GameObject *gg = GameObject_GIRL_B; ASM_BARRIER("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { GameObject *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = gg->obj; }
+    { GameObject *gg = GameObject_OP1_LEAF; ASM_BARRIER("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
@@ -195,7 +196,7 @@ void demo_op1(void)
     while (demoManChkStart(GameObject_DEMO_OP1_STARTER->obj) != 0)
         scrRun();
     setNowLoadingMessageDisplayFlag(0);
-    { register float one __asm__("$f12"); one = 1.0f; fadeIn(0, 0, one); }
+    { register float one REGPIN("$f12"); one = 1.0f; fadeIn(0, 0, one); }
     SetScriptObjDeleteCallBackFunc(th, 0, m);
     while (!CheckDemoCameraOrientFinished(m[0]) && !(D_0017AD48 = demoscrCheckDemoFinish())) {
         opflowSetDemoFrame(((DemoCamObj *)m[0])->time);

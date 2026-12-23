@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "boss_status.h"
 #include "vu0.h"
@@ -203,12 +204,12 @@ static inline char *lastPoint(char *pw)
 
 void st_boss_dead(int arg)
 {
-    register BossStatus *boss asm("$18") = bossStatGetActiveBoss();
+    register BossStatus *boss REGPIN("$18") = bossStatGetActiveBoss();
     int thr = (int)isysGetThisSubThread();
     char *obj, *s3p, *p;
     int *anim;
     int bgm, cam;
-    register int next asm("$18");
+    register int next REGPIN("$18");
 
     scrInit(thr);
     scriptIntrAllDeleteJump(thr);
@@ -421,7 +422,7 @@ static void shaman_thread(char *w)
                 if (vu0_distXZ(dl->worldPos, ml->worldPos) <= edit[0])
                     goto turn;
             } else {
-                __asm__(""); /* keeps the Original's jump over this arm */
+                ASM_BARRIER(""); /* keeps the Original's jump over this arm */
             }
             if (vu0_distXZ(dl->worldPos, GetLayoutClass(GameObject_GUARD_C_P[2])->worldPos) <= edit[3])
                 goto turn;

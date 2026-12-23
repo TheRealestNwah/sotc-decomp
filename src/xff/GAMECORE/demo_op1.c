@@ -1,5 +1,6 @@
 /* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
 
+#include "port.h"
 #include "skeleton.h"
 #include "game_object.h"
 #include "demo_object.h"
@@ -85,7 +86,7 @@ extern void demoManSkip(int, int);
     {                           \
         GameObject *gg = (g);         \
         int o;                  \
-        __asm__("" : "+r"(gg)); \
+        ASM_BARRIER("" : "+r"(gg)); \
         o = (int)gg->obj;            \
         SETUP(o, d);            \
     }

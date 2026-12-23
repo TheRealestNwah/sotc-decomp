@@ -1,4 +1,5 @@
 /* The interest work: picks which entry to take an interest in. */
+#include "port.h"
 #include "common.h"
 
 typedef struct {
@@ -86,7 +87,7 @@ void updateInterestWork(void *obj, InterestWork *iw, unsigned int *h)
     int id;
     int kind;
     char *w;
-    register float pri asm("$f21"); /* pinned to match */
+    register float pri REGPIN("$f21"); /* pinned to match */
     int i;
 
     tbl = dldBase(h);
@@ -100,7 +101,7 @@ void updateInterestWork(void *obj, InterestWork *iw, unsigned int *h)
     id = -1;
     path = getPathInfo(w);
     pri = RO_00181714.f;
-    __asm__ __volatile__(""); /* keeps kind = 0 below getPathInfo */
+    ASM_BARRIER_VOLATILE(""); /* keeps kind = 0 below getPathInfo */
     kind = 0;
     if (iw->cur != 0) {
         pri = iw->cur->pri;

@@ -27,6 +27,7 @@
 
    Needs -fno-strict-aliasing (config/ee_cflags.json), from InitLwsDemoOrientManagerObj. */
 
+#include "port.h"
 #include "manager/lwsdemo_orient.h"
 
 /* A demo orient list entry; f4 < -2.0f selects mode 5. */
@@ -164,7 +165,7 @@ advance:
         if (changed != 0) {
             void *last;
             void **e;
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             e = isysGroupForFirst(sub, 0);
             last = 0;
             if (e != 0) {

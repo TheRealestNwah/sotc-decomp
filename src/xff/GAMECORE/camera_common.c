@@ -1,6 +1,7 @@
 /* GAMECORE camera common code, 0xDBE98 to 0xE28E8: target offset, base look-at, follow rotation, aim angle
  * rotation, target, target visibility, warp, view cut avoidance and obstacle avoidance controls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "port.h"
 #include "object_class.h"
 #include "gamecore/camera_common.h"
 #include "vu0.h"
@@ -16,9 +17,9 @@ typedef struct {
 
 typedef struct {
     char pad0[0x260];
-    unsigned long x260_0 : 10;
-    unsigned long hide : 1;
-    unsigned long x260_11 : 53;
+    unsigned EE_LONG x260_0 : 10;
+    unsigned EE_LONG hide : 1;
+    unsigned EE_LONG x260_11 : 53;
 } LayoutFlags;
 
 typedef struct {
@@ -324,7 +325,7 @@ static inline int toDyn(void *dyn, char *res, void *from, s128 *to, void *cam, v
 
 static inline void lerp3(CameraVec *out, CameraVec *a, CameraVec *b, float t)
 {
-    register int ti __asm__("$8");
+    register int ti REGPIN("$8");
     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -338,7 +339,7 @@ static inline void lerp3(CameraVec *out, CameraVec *a, CameraVec *b, float t)
 
 static inline void scaleAdd(CameraVec *out, CameraVec *base, CameraVec *dir, float s, CameraVec *tmp)
 {
-    register CameraVec *tp __asm__("$2") = tmp;
+    register CameraVec *tp REGPIN("$2") = tmp;
     __asm__ __volatile__("mfc1 $3, %4\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "qmtc2.ni $3, vf6\n"
@@ -365,7 +366,7 @@ static inline int checkHitRiding(void *dyn, void *tgt, void *to, void *col, char
 
 static inline int anyRecord(char *rec)
 {
-    register int n __asm__("$19") = 2;
+    register int n REGPIN("$19") = 2;
     int i;
 
     if (*(int *)(rec + 0xC) < n)
@@ -438,7 +439,7 @@ static inline void cross2(CameraVec *out, CameraVec *a, CameraVec *b)
 
 static inline float dot3F0(void *a, void *b)
 {
-    register float r asm("$f0");
+    register float r REGPIN("$f0");
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -481,7 +482,7 @@ static inline int checkHitFlag(void *dyn, char *hit, void *from, void *to, void 
 static inline void resetit(TargetOffset *ctl)
 {
         reset_double_spring_interp_cntrl(ctl->spring160, 1.0f);
-        { register float o asm("$f1") = 1.0f; ctl->x180 = o; }
+        { register float o REGPIN("$f1") = 1.0f; ctl->x180 = o; }
         GAMEUTIL_reset_status_manager(ctl->x184, 0);
         ctl->x1A0.q = ZeroPoint.q;
         ctl->x1B0.q = ZUnitVector.q;
@@ -734,7 +735,7 @@ int CAM_get_warp_position(s128 *out, void *dynOut, s128 *pos, void *a3, void *a4
         char res90[0x50];
     } L;
     char *fp;
-    register int ok asm("$18");
+    register int ok REGPIN("$18");
 
     fp = get_game_camera((int)a5) + 0x10;
     ok = 0;
@@ -757,19 +758,19 @@ int CAM_get_warp_position(s128 *out, void *dynOut, s128 *pos, void *a3, void *a4
             CopyCollisionDynamics(dynOut, L.dyn);
         else
             goto after;
-    } else if (({ register int m asm("$4") = mode; __asm__ ("" : "+r"(m)); m; }) == 1) {
+    } else if (({ register int m REGPIN("$4") = mode; ASM_BARRIER("" : "+r"(m)); m; }) == 1) {
         ok = check_camera_position_float_by_collision(out, dynOut, a7, &L.p30, f0, f1, a5, a6, 1);
     }
 after:
     if (*(int *)(fp + 4) == 1) {
         {
-            register s128 *o asm("$4") = out;
-            __asm__ __volatile__("" : "+r"(o));
+            register s128 *o REGPIN("$4") = out;
+            ASM_BARRIER_VOLATILE("" : "+r"(o));
             ok = 1;
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             *o = *(s128 *)(fp + 0x20);
         }
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         *(int *)(fp + 0x30) = 1;
     }
     return ok;
@@ -892,10 +893,10 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                     best = i;
         }
         {
-            register char *lp asm("$4") = (char *)&L;
-            __asm__("" : "+r"(lp));
+            register char *lp REGPIN("$4") = (char *)&L;
+            ASM_BARRIER("" : "+r"(lp));
             {
-                register s128 t asm("$3") = ((s128 *)(lp + 0x50))[best];
+                register s128 t REGPIN("$3") = ((s128 *)(lp + 0x50))[best];
                 L.pos = t;
             }
         }
@@ -913,9 +914,9 @@ float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float
                              float velA, float velB, float range, float expo, float dt)
 {
     float *hp;
-    register float W __asm__("$f20") = width;
-    register float VB __asm__("$f22") = velB;
-    register float VA __asm__("$f21") = velA;
+    register float W REGPIN("$f20") = width;
+    register float VB REGPIN("$f22") = velB;
+    register float VA REGPIN("$f21") = velA;
     float rs, re;
     float out;
     float r, vA, vB, target, vel, lo, hi, half, d;
@@ -1080,7 +1081,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
                 if (GAMEUTIL_is_nearly_equal_zero(t - 1.0f, 0.001f) == r) {
                     v.q = *(s128 *)p60;
                 } else {
-                    register int ti asm("$8");
+                    register int ti REGPIN("$8");
                     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
                     __asm__ __volatile__("qmtc2.ni %0, vf7\n"
                                          "lqc2 vf5, 0x0(%1)\n"
@@ -1118,8 +1119,8 @@ static int stepCameraRewind(int owner, int a1, CameraWork *camera, CameraVec *fr
     struct { float dist; int owner; } ctl;
     char *rew = camera->distToLookAt;
     int still = 1;
-    register int moved asm("$22") = 0;
-    register char *sub asm("$23") = camera->target;
+    register int moved REGPIN("$22") = 0;
+    register char *sub REGPIN("$23") = camera->target;
     int none;
     char *rew2;
     float limit;
@@ -1160,23 +1161,23 @@ static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, i
 {
     s128 *out = (s128 *)outAddr;
     char *cam = (char *)camAddr;
-    register char *st __asm__("$16") = (char *)st0;
-    register char *pos __asm__("$20") = pos0;
+    register char *st REGPIN("$16") = (char *)st0;
+    register char *pos REGPIN("$20") = pos0;
     char res[0x30] __attribute__((aligned(16)));
     char tmp[0x50] __attribute__((aligned(16)));
     char *prev;
     float dpos;
     float dprev;
-    register int ok asm("$18");
+    register int ok REGPIN("$18");
     int one;
-    register s128 v __asm__("$2");
-    register float timerDt __asm__("$f12") = dt;
+    register s128 v REGPIN("$2");
+    register float timerDt REGPIN("$f12") = dt;
 
     one = 1;
     if (move == one) {
         if (*(int *)(st + 0x44) == 0) {
             prev = co + 0x60;
-            __asm__("" : "+r"(pos));
+            ASM_BARRIER("" : "+r"(pos));
             DIST_SQ(dpos, st, pos);
             DIST_SQ(dprev, st, prev);
             if (dprev < dpos) {
@@ -1185,7 +1186,7 @@ static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, i
                     v = *(s128 *)pos;
                 } else {
                     conv(res, tmp);
-                    __asm__("" : "+r"(ok));
+                    ASM_BARRIER("" : "+r"(ok));
                     if (ok)
                         v = *(s128 *)pos;
                     else
@@ -1218,12 +1219,12 @@ static void updateReturnPosition(int outAddr, TargetVisibility *st0, char *co, i
                 char *p = co + 0x60;
                 float from;
                 float cur;
-                register float t __asm__("$f14");
+                register float t REGPIN("$f14");
                 s128 old = *out;
 
                 from = *(float *)(p + 0x30);
                 t = r;
-                __asm__("" : : "f"(t));
+                ASM_BARRIER("" : : "f"(t));
                 cur = *(float *)((char *)out + 0x30);
                 *(s128 *)tmp = old;
                 *(float *)((char *)out + 0x30) = GAMEUTIL_get_interp_yaw(from, cur, t);
@@ -1286,10 +1287,10 @@ void CAM_doit_target_offset(TargetOffset *ctl, CameraWork *cam, int a2, int a3, 
     }
     ((void (*)(void *, void *, int))updateLookAtBlocked)(ctl, cam, a3);
     getSideUp(&outA, &outB, cam);
-    __asm__("" : : "r"(ctl), "r"(cam));
+    ASM_BARRIER("" : : "r"(ctl), "r"(cam));
     /* The loop note stops gcc from reusing addresses worked out before it. */
     do {
-        register void *own asm("$5") = ctl; /* set before the other arguments, as in the Original */
+        register void *own REGPIN("$5") = ctl; /* set before the other arguments, as in the Original */
 
         ((void (*)(void *, void *, void *, int))makeTargetDesc)(&dyn, own, cam, a2);
         ratio = GAMEUTIL_get_dist_ratio(cam->targetDist, 0.5f, dyn.x14);
@@ -1372,7 +1373,7 @@ static void makeTargetDesc(TargetDesc *out, char *cam, char *ctl, GameCamera *ba
     out->x0[2] = *(float *)(s2 + 0x24);
     out->x0[3] = *(float *)(s2 + 0x28);
     out->x14 = *(float *)(ctl + 0x30);
-    __asm__("" : "+m"(out->x10));
+    ASM_BARRIER("" : "+m"(out->x10));
     if (mode == 4) {
         out->kind = 3;
         src = base->x2ED0 + 0x10;
@@ -1497,7 +1498,7 @@ static void calcTargetOffset(void *out, TargetOffset *obj, float *prm, void *add
 
 static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, int forced, float dt)
 {
-    register int *prm asm("$18") = prm0;
+    register int *prm REGPIN("$18") = prm0;
     CameraVec la;
     CameraVec side;
     CameraVec m[4];
@@ -1510,14 +1511,14 @@ static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, i
     CameraVec *py;
     CameraVec *pd;
     CameraVec *pf;
-    long tmp[11];
+    EE_LONG tmp[11];
     float yaw, pitch;
     int r;
     float ang;
     float res = 1.0f;
     float sc;
     int own;
-    long *lo;
+    EE_LONG *lo;
     char *sub;
     CameraVec *up;
 
@@ -1534,7 +1535,7 @@ static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, i
     py = &v70;
     cross2(py, up, &fwd);
     iosApplyRotMatrix(ps, m, py);
-    lo = (long *)(obj->lookD0);
+    lo = (EE_LONG *)(obj->lookD0);
     GAMEUTIL_get_camera_target_look_at_position(&la, own);
     GAMEUTIL_set_parameter_look_at_vs_offset(*(float *)&prm[7], lo, *(float *)&prm[8], *(float *)&prm[9],
                                              *(float *)&prm[10], 1.0f);
@@ -1570,9 +1571,9 @@ static float calcLookAtVsOffset(TargetOffset *obj, int *prm0, CameraWork *cam, i
                 pf = &diff;
                 vu0_sub3(pf, &la, sub);
                 GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(lo, 0);
-                __asm__("" : : "r"(lo));
+                ASM_BARRIER("" : : "r"(lo));
                 if (isViewHeightInLimit((CameraHeightView *)cam, 2.0f) == r) {
-                    long *src = (long *)(obj->lookD0);
+                    EE_LONG *src = (EE_LONG *)(obj->lookD0);
                     float f;
 
                     __builtin_memcpy(tmp, src, 0x54);
@@ -1603,9 +1604,9 @@ void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, Camer
     char *sub;
     int one;
     int r;
-    register int riding __asm__("$23");
+    register int riding REGPIN("$23");
     int obj;
-    register int blocked __asm__("$22");
+    register int blocked REGPIN("$22");
     float ratio;
     int miss;
     int st;
@@ -1617,7 +1618,7 @@ void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, Camer
 
     r = is_reset_or_lws_movie_or_cutout_game_camera((void *)a2);
     one = 1;
-    __asm__("" : "+r"(one));
+    ASM_BARRIER("" : "+r"(one));
     if (r == one) {
         resetit(ctl);
         return;
@@ -1689,7 +1690,7 @@ void CAM_doit_view_cut_avoid_cntrl(int *w, CameraWork *ctx, char **pp, float dt)
     char *c = ctx->visibility;
     char *p = *pp;
     float *wf = (float *)w;
-    register int st asm("$4");
+    register int st REGPIN("$4");
     int s;
 
     if (flag == 1) {
@@ -1709,7 +1710,7 @@ void CAM_doit_view_cut_avoid_cntrl(int *w, CameraWork *ctx, char **pp, float dt)
         GAMEUTIL_set_act_max_zero_clip_flag_interp_ratio_cntrl(w + 0x1D, 1);
         s1[0] = 1;
         resetAimRot((AimRot *)s1);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
     } else {
         st = w[0];
         s = st;
@@ -1775,8 +1776,8 @@ void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void 
                 hit[j] = 1;
                 found = 1;
                 /* Two empty asms lengthen i's life, so it gets $s5 as in the Original. */
-                __asm__("");
-                __asm__("");
+                ASM_BARRIER("");
+                ASM_BARRIER("");
                 break;
             }
         }
@@ -1799,7 +1800,7 @@ void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void 
     }
     w->max = 0.0f;
     growing = &w->growing;
-    __asm__("" : "+r"(growing)); /* keeps the flag's address in its own register */
+    ASM_BARRIER("" : "+r"(growing)); /* keeps the flag's address in its own register */
     max = w->max;
     old = max;
     if (max < w->slot[0].dist) {
@@ -1807,7 +1808,7 @@ void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void 
         max = w->max;
     }
     if (old < max) {
-        __asm__("" : : "r"(growing)); /* stops the 1 from being loaded before the branch */
+        ASM_BARRIER("" : : "r"(growing)); /* stops the 1 from being loaded before the branch */
         *growing = 1;
     } else {
         *growing = 0;
@@ -2289,12 +2290,12 @@ void CAM_get_mul_ratio_offset_per_axis(float *out, float *v, float *x, float *y,
 
 void CAM_copy_camera_base_data(void *arg0, void *arg1)
 {
-    (*(long *)((char *)(arg0) + 0)) = (long) (*(long *)((char *)(arg1) + 0));
-    (*(long *)((char *)(arg0) + 8)) = (long) (*(long *)((char *)(arg1) + 8));
-    (*(long *)((char *)(arg0) + 0x10)) = (long) (*(long *)((char *)(arg1) + 0x10));
-    (*(long *)((char *)(arg0) + 0x18)) = (long) (*(long *)((char *)(arg1) + 0x18));
-    (*(long *)((char *)(arg0) + 0x20)) = (long) (*(long *)((char *)(arg1) + 0x20));
-    (*(long *)((char *)(arg0) + 0x28)) = (long) (*(long *)((char *)(arg1) + 0x28));
+    (*(EE_LONG *)((char *)(arg0) + 0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0));
+    (*(EE_LONG *)((char *)(arg0) + 8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 8));
+    (*(EE_LONG *)((char *)(arg0) + 0x10)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x10));
+    (*(EE_LONG *)((char *)(arg0) + 0x18)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x18));
+    (*(EE_LONG *)((char *)(arg0) + 0x20)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x20));
+    (*(EE_LONG *)((char *)(arg0) + 0x28)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x28));
 }
 
 void CAM_set_all_camera_base_data(CameraBaseData *d, CameraVec *pos, CameraVec *target, float x20, float x24, float x28)
@@ -2478,9 +2479,9 @@ int CAM_motion_kind_is_mode_lock_target(CameraTarget *arg0)
     return ((unsigned int) (arg0->out.x6C) >> 5) & 1;
 }
 
-long CAM_motion_kind_get_interest_dir_reset_attr_target(MotionCam *cam)
+EE_LONG CAM_motion_kind_get_interest_dir_reset_attr_target(MotionCam *cam)
 {
-    long attr = cam->reset;
+    EE_LONG attr = cam->reset;
 
     if (attr != 0) {
         return attr;
@@ -3116,7 +3117,7 @@ static void calcViewHalfExtents(char *a, char *b, void *cam)
     aspect = get_aspect_ratio(clip);
     vu0_sub3(d, (float *)(a + 0x10), (float *)(b + 0xA0));
     dist = vu0_dot3((float *)(b + 0xC0), d);
-    __asm__ volatile(""); /* moves the dot product to $f22 right away, as in the Original */
+    ASM_BARRIER_VOLATILE(""); /* moves the dot product to $f22 right away, as in the Original */
     h = iosGetTanf(fov * 0.5f * 0.0174532924f) * dist;
     *(float *)(a + 0x44) = h;
     *(float *)(a + 0x40) = aspect * h;
@@ -3264,13 +3265,13 @@ static void calcFollowRatios(float *a, float *b, float *v, char **pp, float fa, 
     char *p = *pp;
     float xz;
     float y;
-    register float zero __asm__("$f1") = 0.0f;
+    register float zero REGPIN("$f1") = 0.0f;
 
     if (*(float *)(p + 0x68) > zero && *(float *)(p + 0x80) > zero) {
         float z = zero;
         do {
             {
-                register float zz __asm__("$f1") = v[2] * v[2];
+                register float zz REGPIN("$f1") = v[2] * v[2];
                 xz = v[0] * v[0] + zz;
             }
             y = v[1] * v[1];

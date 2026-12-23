@@ -1,5 +1,6 @@
 /* MANAGER character sub geometries: option node and addition motions posed onto a character, their skeleton
  * passes, and the gaze additions. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/character_subgeometry.h"
 
@@ -903,7 +904,7 @@ static void func_0004AFA8(Vec4 *pose, Skeleton *node, Gaze *gaze)
 
     full = angle < 0.0f ? angle + 6.2831853f : angle + 0.0f;
     {
-        register float len __asm__("$f0");
+        register float len REGPIN("$f0");
 
         len = vu0_sqrt(y * y + x * x);
         turn = full * 8.0f / 6.2831853f;

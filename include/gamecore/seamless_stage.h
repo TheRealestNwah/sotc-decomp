@@ -1,6 +1,7 @@
 #ifndef GAMECORE_SEAMLESS_STAGE_H
 #define GAMECORE_SEAMLESS_STAGE_H
 
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "common.h"
@@ -267,7 +268,7 @@ extern void garbageNmoCallBack(void);
 extern void gcCreateScriptObj(void *, int, void *, int, int, int, const char *);
 extern int getModuleSize(int);
 extern void iosFree(void *);
-extern long iosGetTCountExtension(void);
+extern EE_LONG iosGetTCountExtension(void);
 extern void *iosMallocAlign(void *, int, int);
 extern int iosMallocInGarbagePtn(int, int);
 extern void iosMallocSetExecGarbageCallback(int, void *, int);
@@ -315,8 +316,8 @@ static inline int chipNo(int x, int y)
 /* The pins keep the row product and the chip number in the Original's registers. */
 static inline ChipRow *getChip(int x, int y)
 {
-    register int no __asm__("$4");
-    register int row __asm__("$5");
+    register int no REGPIN("$4");
+    register int row REGPIN("$5");
 
     if (x < 0 || x >= D_0017A340.columns || (row = y * D_0017A340.columns, y < 0) || y >= D_0017A340.rows)
         no = -1;
@@ -329,8 +330,8 @@ static inline ChipRow *getChip(int x, int y)
 /* chipNo with the width pinned and the row tested through a long copy (getStageAreaIndexByPos). */
 static inline int areaIndex(int x, int y)
 {
-    register int w asm("$3");
-    long yy = y;
+    register int w REGPIN("$3");
+    EE_LONG yy = y;
     if (x < 0 || x >= (w = D_0017A340.columns) || yy < 0 || yy >= D_0017A340.rows)
         return -1;
     return y * w + x;

@@ -1,4 +1,5 @@
 /* MANAGER judge volumes: point tests, clipping and the per-object volume groups. */
+#include "port.h"
 #include "common.h"
 #include "vu0.h"
 #include "manager/judge_volume.h"
@@ -51,8 +52,8 @@ static void func_00072B58(JudgeVec *out, JudgeVolume *volume, JudgeVec *in);
 /* vu0_quatToRotation + vu0_setTrans with pinned operands: the box case needs them. */
 static inline void quatMatrix2(void *dst0, void *q0, void *t)
 {
-    register void *dst asm("$3") = dst0;
-    register void *q asm("$2") = q0;
+    register void *dst REGPIN("$3") = dst0;
+    register void *q REGPIN("$2") = q0;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -96,11 +97,11 @@ static inline int inCylinder(JudgeVolume *info, void *p)
     s128 m[4];
     VolumeShape t;
     VolumeShape s;
-    register VolumeShape *a3 __asm__("$7");
-    register s128 *a0 __asm__("$4");
-    register float x __asm__("$f2");
-    register float y __asm__("$f0");
-    register float one __asm__("$f1");
+    register VolumeShape *a3 REGPIN("$7");
+    register s128 *a0 REGPIN("$4");
+    register float x REGPIN("$f2");
+    register float y REGPIN("$f0");
+    register float one REGPIN("$f1");
     float *sc = info->scale.f;
     float d = vu0_distSq(info, p);
     float r = sc[2] <= sc[0] ? sc[0] : sc[2];
@@ -113,7 +114,7 @@ static inline int inCylinder(JudgeVolume *info, void *p)
     a3 = &t;
     x = info->ratio;
     a0 = m;
-    __asm__ __volatile__("" : : "f"(x), "f"(y), "r"(a0), "r"(a3));
+    ASM_BARRIER_VOLATILE("" : : "f"(x), "f"(y), "r"(a0), "r"(a3));
     one = 1.0f;
     s.a = y;
     s.b = x;
@@ -128,11 +129,11 @@ static inline int inSphere(JudgeVolume *info, void *p)
     s128 m[4];
     VolumeShape t;
     VolumeShape s;
-    register VolumeShape *a3 __asm__("$7");
-    register s128 *a0 __asm__("$4");
-    register float x __asm__("$f2");
-    register float y __asm__("$f0");
-    register float one __asm__("$f1");
+    register VolumeShape *a3 REGPIN("$7");
+    register s128 *a0 REGPIN("$4");
+    register float x REGPIN("$f2");
+    register float y REGPIN("$f0");
+    register float one REGPIN("$f1");
     float *sc = info->scale.f;
     float d = vu0_distSq(info, p);
     float r = sc[0] > sc[1] ? (sc[2] < sc[0] ? sc[0] : sc[2]) : (sc[2] < sc[1] ? sc[1] : sc[2]);
@@ -142,7 +143,7 @@ static inline int inSphere(JudgeVolume *info, void *p)
     vu0_quatToRotation(m, &info->quat);
     vu0_setTrans(m, &info->pos);
     one = 1.0f;
-    __asm__ __volatile__("" : : "f"(one));
+    ASM_BARRIER_VOLATILE("" : : "f"(one));
     y = info->angle;
     a3 = &t;
     x = info->ratio;
@@ -255,9 +256,9 @@ static inline void normalize(void *v)
 
 static inline void quatRotateVector(JudgeVec *out0, void *quat0, void *vec0)
 {
-    register void *vec __asm__("$2") = vec0;
-    register JudgeVec *out __asm__("$3") = out0;
-    register void *quat __asm__("$4") = quat0;
+    register void *vec REGPIN("$2") = vec0;
+    register JudgeVec *out REGPIN("$3") = out0;
+    register void *quat REGPIN("$4") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -405,7 +406,7 @@ static inline void clampBox(float *p, void *size)
        know. iosAbsVector returns nothing; the cast and the empty asm only keep $v0 live. */
     live = ((int (*)(void *, void *))iosAbsVector)(&s, size);
     i = 0;
-    __asm__("" : "=r"(zero) : "0"(ZeroVector), "r"(live), "r"(i));
+    ASM_COPY_LIVE(zero, ZeroVector, "r"(live), "r"(i));
     for (; i < 3; i++) {
         float v = p[i];
         float e = s.f[i];

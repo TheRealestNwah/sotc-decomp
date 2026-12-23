@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/window_dialog.h"
 
 /* MANAGER debug window dialogs. The strings, key tables and colours stay in the
@@ -72,14 +73,14 @@ extern void mouseInit();
 extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
 extern void iosSPrintf(char *, const char *, ...);
-extern long iosGetTCountExtension(void);
-extern float iosGetSecondFromTCount(long);
+extern EE_LONG iosGetTCountExtension(void);
+extern float iosGetSecondFromTCount(EE_LONG);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void *memset(void *, int, unsigned int);
 extern unsigned int strlen(const char *);
 extern char *strcat(char *, const char *);
-extern long atol(const char *);
+extern EE_LONG atol(const char *);
 extern double atof(const char *);
 extern WindowHandle *windowCreate(WindowDesc *, int, int);
 extern Control *windowAddControl(WindowHandle *, ControlDesc *);
@@ -307,7 +308,7 @@ static void func_000D0D78(Control *w)
             {
                 float *pp = pos;
 
-                __asm__("" : "+r"(pp));
+                ASM_BARRIER("" : "+r"(pp));
                 windowGetCursorPosOnWindow(o->id, pp);
             }
             pos[0] += 56.0f;
@@ -489,7 +490,7 @@ static void func_000D1478(int a0, Window *w)
             if (list->count - c.scroll->rows < c.scroll->top)
                 c.scroll->top = list->count - c.scroll->rows;
         }
-        __asm__ __volatile__("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         if (!(padManagerData.held & 8)) {
             if (padManagerData.rep & 0x1000) {
                 if (c.y > 16.0f) {
@@ -619,7 +620,7 @@ static void func_000D1478(int a0, Window *w)
             if (*p < items[c.scroll->cur].min)
                 *p = items[c.scroll->cur].max;
             {
-                register void (*f)(Window *, ParamItem *, WindowScroll *) __asm__("$3");
+                register void (*f)(Window *, ParamItem *, WindowScroll *) REGPIN("$3");
 
                 f = items[c.scroll->cur].changed;
                 if (f != 0)
@@ -630,7 +631,7 @@ static void func_000D1478(int a0, Window *w)
             if (items[c.scroll->cur].max < *p)
                 *p = items[c.scroll->cur].min;
             {
-                register void (*f)(Window *, ParamItem *, WindowScroll *) __asm__("$3");
+                register void (*f)(Window *, ParamItem *, WindowScroll *) REGPIN("$3");
 
                 f = items[c.scroll->cur].changed;
                 if (f != 0)
@@ -1153,7 +1154,7 @@ void cursorLockParamMenu(ParamMenu *menu, int lock)
     if (menu != 0 && menu->handle != 0) {
         Window *w = menu->handle->window;
 
-        w->flags = (long)((w->flags & ~0x80) | ((lock & 1) << 7));
+        w->flags = (EE_LONG)((w->flags & ~0x80) | ((lock & 1) << 7));
     }
 }
 
@@ -1235,7 +1236,7 @@ static void func_000D44A8(Control *item)
 
     if (action->onDraw != 0)
         action->onDraw(w, item, action);
-    if ((int)((long)w->flags >> 2) & 1) {
+    if ((int)((EE_LONG)w->flags >> 2) & 1) {
         if (action->submenu != 0)
             windowSpriteMenuArrow(w, w->viewW, action->row << 4);
     }

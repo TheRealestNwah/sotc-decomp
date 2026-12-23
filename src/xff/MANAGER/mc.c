@@ -1,6 +1,7 @@
 /* The memory card manager: a thread that serves one request at a time, and the calls that send it requests.
    Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "port.h"
 #include "manager/mc.h"
 
 extern char rootPtn[];
@@ -37,7 +38,7 @@ extern int getVIntrCnt(void);
 extern void waitVscheduler(void);
 
 static float mcProgress = 0;
-static long *mcCurrentId = 0;
+static EE_LONG *mcCurrentId = 0;
 static int mcGameClear = 0;
 static int mcTimeAttackNormal = 0;
 static int mcTimeAttackHard = 0;
@@ -53,7 +54,7 @@ static McStep *mcSystemSteps;
 static McStep *mcSlotSteps;
 static McFileEntry *mcFiles;
 static int mcFileCount;
-static long mcLoadedId;
+static EE_LONG mcLoadedId;
 static McReq mcReq[2];
 static float mcProgressTime;
 static McWaitFunction mcWait;
@@ -411,7 +412,7 @@ static void func_000CD2B8(McReq *w)
 /* Memory card load request: runs each load step on the save slot's data. */
 static void func_000CDAA8(McReq *w_)
 {
-    register McReq *w asm("$19") = w_;
+    register McReq *w REGPIN("$19") = w_;
     McStep *s = mcSlotSteps;
     int port = w->port;
     int slot = w->slot;

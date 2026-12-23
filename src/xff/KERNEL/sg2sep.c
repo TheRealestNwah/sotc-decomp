@@ -1,4 +1,5 @@
 /* KERNEL Sg2 sequences: MIDI output, the tick that plays them and their events. */
+#include "port.h"
 #include "kernel/sg2sep.h"
 
 extern int B_000DE100;
@@ -11,11 +12,11 @@ extern int D_00041470;
 extern int D_00041474;
 extern int D_00041478;
 extern void (*D_00041430[])(Sep *);
-extern long dpadd(long, long);
-extern int dpcmp(long, long);
+extern EE_LONG dpadd(EE_LONG, EE_LONG);
+extern int dpcmp(EE_LONG, EE_LONG);
 /* The soft-double libcalls are called with 64-bit integer types: gcc 2.96 never puts a
    DFmode argument move in a call delay slot, and the Original fills them. */
-extern long __floatdidf(long);
+extern EE_LONG __floatdidf(EE_LONG);
 extern int DIntr(void);
 extern int EIntr(void);
 extern int Sg2ModCheckSndOn(int);
@@ -78,10 +79,10 @@ int Sg2SepMasterVol(int vab, int volume)
    B_000DE110 luis ahead of the loop counter, with mod pinned to $21 and kept live. */
 void Sg2SepTickProc(void)
 {
-    long t;
-    register int *mod __asm__("$21");
+    EE_LONG t;
+    register int *mod REGPIN("$21");
     int i;
-    unsigned long v;
+    unsigned EE_LONG v;
     int enabled;
     int j;
     Sep *sep;
@@ -97,17 +98,17 @@ void Sg2SepTickProc(void)
     B_000DE320 = 0;
     sep = B_000DD700;
     mod = &sep->mod;
-    __asm__("" : "=m"(B_000DE214) : "r"(mod));
-    __asm__("" : "=m"(B_000DE110[0]));
+    ASM_BARRIER("" : "=m"(B_000DE214) : "r"(mod));
+    ASM_BARRIER("" : "=m"(B_000DE110[0]));
     for (i = 31; i >= 0; i--, mod += 0x14, sep++) {
         if (sep->status != 1)
             continue;
         B_000DE214 = 0;
         B_000DE210 = 0;
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         do {
             sep->time.l = dpadd(sep->time.l, sep->tick.l);
-            __asm__("" : "+m"(sep->time.l));
+            ASM_BARRIER("" : "+m"(sep->time.l));
             while (dpcmp(sep->time.l, sep->count.l) >= 0) {
                 if ((signed char)*sep->ptr < 0)
                     sep->cmd = *sep->ptr++;
@@ -119,7 +120,7 @@ void Sg2SepTickProc(void)
                     do {
                         v = (v << 7) + (*sep->ptr & 0x7F);
                     } while (*sep->ptr++ & 0x80);
-                    if ((long)v >= 0) {
+                    if ((EE_LONG)v >= 0) {
                         t = __floatdidf(v);
                     } else {
                         t = __floatdidf((v & 1) | (v >> 1));
@@ -139,7 +140,7 @@ void Sg2SepTickProc(void)
     if (B_000DE320 != 0) {
         for (j = 0; j < B_000DE320; j += B_000DE220[j + 1] + 2)
             Sg2ModMidiout(B_000DE220[j], B_000DE220[j + 1], &B_000DE220[j + 2]);
-        __asm__("" : : "r"(mod));
+        ASM_BARRIER("" : : "r"(mod));
         B_000DE320 = 0;
     }
     if (enabled)
@@ -150,9 +151,9 @@ int Sg2SepInit(void)
 {
     char *base = (char *)B_000DD700;
     int *p = (int *)(base + 0x10);
-    register int n __asm__("$17");
-    register int off __asm__("$18") = 0;
-    register int m1 __asm__("$19") = -1;
+    register int n REGPIN("$17");
+    register int off REGPIN("$18") = 0;
+    register int m1 REGPIN("$19") = -1;
 
     for (n = 31; n >= 0; n--) {
         memset((char *)(off + (int)base), 0, sizeof(Sep));
@@ -214,7 +215,7 @@ static void func_00026AC8(void)
 
 static void func_00026AD0(Sep *sep)
 {
-    register int *pp __asm__("$5") = (int *)&sep->ptr;
+    register int *pp REGPIN("$5") = (int *)&sep->ptr;
     int *cur;
     int old;
     unsigned char st, a, b, c;
@@ -254,7 +255,7 @@ static void func_00026AD0(Sep *sep)
 static void func_00026B80(Sep *s) {
     int type;
     unsigned int a, b, c, d;
-    unsigned long v;
+    unsigned EE_LONG v;
 
     type = *s->ptr++;
     a = *s->ptr++;

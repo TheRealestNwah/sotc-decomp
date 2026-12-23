@@ -1,11 +1,12 @@
 #ifndef GAMECORE_SWORD_H
 #define GAMECORE_SWORD_H
 
+#include "sce.h"
+#include "port.h"
+
 typedef struct GameObj GameObj;
 
-typedef float sceVu0FVECTOR[4] __attribute__((aligned(16)));
 
-typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
 
 /* The sword's transform: position, then its direction at 0xB0. */
 typedef struct {
@@ -38,7 +39,7 @@ typedef struct {
     int hit;
     int pad18;
     float power;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     int part;
     char pad2C[4];
     /* Passed on as a vector: trigger flag and weak-point index as ints,
@@ -81,7 +82,7 @@ typedef struct {
     int hit;
     float planeDot;
     float power;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     int part;
     char pad2C[4];
     /* Trigger flag and weak-point index as ints, then two damage values. */
@@ -126,7 +127,7 @@ typedef struct {
     char pad0[0x144];
     struct {
         char pad0[0x260];
-        unsigned long flags;
+        unsigned EE_LONG flags;
     } *info;
 } SwordHitLayout;
 
@@ -138,7 +139,6 @@ typedef struct {
     sceVu0FVECTOR *matrix;
 } SwordLayout;
 
-typedef sceVu0FVECTOR sceVu0FMATRIX[4];
 
 typedef struct {
     char pad0[0x90];
@@ -157,7 +157,7 @@ void CancelSwordEffect(void);
 void DispWithSwordBlur(GameObj *weapon, GameObj *holder);
 void DispWithTorchBlur(GameObj *weapon, GameObj *holder);
 int CheckSwordIndicateAimPoint(GameObj *obj);
-long GetSwordFlareHitPlaneAttribute(void);
+EE_LONG GetSwordFlareHitPlaneAttribute(void);
 float *getMinAmbient(void);
 float *getMaxAmbient(void);
 float *getMinAmbientLine(void);

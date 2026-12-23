@@ -1,5 +1,6 @@
 /* MANAGER root dynamics following a parent point: the fit that slides a character along the geometry it is
  * parented to (func_00069300 on entry, parentpointxzfit per frame) and the state transitions into it. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/parentpoint_xzfit.h"
 
@@ -242,8 +243,8 @@ static void charrootdyn_parentpointxzfitstab(FitCharacter *cls, ParentNode *node
 
 static inline void rotatePointPinned(void *point, void *quaternion, void *out)
 {
-    register void *po __asm__("$5") = out;
-    register void *pp __asm__("$4") = point;
+    register void *po REGPIN("$5") = out;
+    register void *pp REGPIN("$4") = point;
     __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf00, vf00w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -371,7 +372,7 @@ static void func_00069300(void *id, Vec4 *target, void *keep)
 static inline void rotatePoint(void *point, void *quaternion, void *out)
 {
     /* Pinning the output pointer to $v1 gives the Original's register allocation. */
-    register void *oo __asm__("$3") = out;
+    register void *oo REGPIN("$3") = out;
 
     __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf00, vf00w\n"
@@ -450,7 +451,7 @@ void parentpointxzfit(int id, float *vel, float t, float unused, float dt)
             s128 *aa = &L.a;
             po = &L.off;
             /* Forms &L.a before &L.off, as the Original does. */
-            __asm__ __volatile__("" : "+r"(po) : "r"(aa));
+            ASM_BARRIER_VOLATILE("" : "+r"(po) : "r"(aa));
             vu0_add3(aa, prev, po);
         }
         vu0_add3(&L.b, pos, po);

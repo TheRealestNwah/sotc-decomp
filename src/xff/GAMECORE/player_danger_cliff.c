@@ -1,5 +1,6 @@
 /* Edges and cliffs the player can catch when about to fall. */
 
+#include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -91,10 +92,10 @@ static inline int hitEdge(void *surface, int index, s128 *out, void *normal, voi
     if (GetPointDistanceFromPlane(plane, a) > 0.0f) {
         if (GetPlaneCrossPos(cross, plane, a, b)) {
             {
-                register void *dp __asm__("$5") = d;
-                register float *ps __asm__("$3");
+                register void *dp REGPIN("$5") = d;
+                register float *ps REGPIN("$3");
                 {
-                    register void *cp __asm__("$3") = cross;
+                    register void *cp REGPIN("$3") = cross;
                     VSUB(dp, cp, v0);
                 }
                 ps = &s;
@@ -264,7 +265,7 @@ static inline int inside(float *s, float *t)
 {
     float m = -0.00002f;
 
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     return *s > m && *t > m && *s + *t - 1.0f < 0.00002f;
 }
 
@@ -316,7 +317,7 @@ static int findNeighbourEdge(s128 *out, void *normal, void *a, void *b, void *su
         for (i = 0; i < 3; i++, item += 2) {
             if (item[0] == 0)
                 continue;
-            if ((*GetCollisionDBAttributeAdr(item) & (0xF800UL << 20)) == (0xA800UL << 20))
+            if ((*GetCollisionDBAttributeAdr(item) & (0xF800ULL << 20)) == (0xA800ULL << 20))
                 continue;
             if (!(GetCollisionDBPlane(item)[1] >= 0.0f))
                 continue;
@@ -339,7 +340,7 @@ void player_HellDangerDetect(int obj, char *work)
     Vec4 tmp;
     Vec4 cp;
     char clip[0x50];
-    register char *chr asm("$19");
+    register char *chr REGPIN("$19");
     int *col;
     int m;
     int kind;
@@ -375,9 +376,9 @@ void player_HellDangerDetect(int obj, char *work)
         a = (int)(d * 32768.0f / 180.0f);
         q = (void *)((ObjCharacter *)chr)->worldQuat;
         {
-            register void *yv asm("$6") = &(*(Vec4 *)YUnitVector);
+            register void *yv REGPIN("$6") = &(*(Vec4 *)YUnitVector);
             void *pd = &dir;
-            __asm__("" : "+r"(pd) : "r"(yv));
+            ASM_BARRIER("" : "+r"(pd) : "r"(yv));
             SetQuaternionByAxisRotateVWithNoRegularize(pd, -a, yv);
         }
         vu0_quatMul(r, q, &dir);
@@ -424,18 +425,18 @@ static int findCrossedEdge(void *geom, Collision *col, Vec4 *a, Vec4 *b)
     if (n != 0) {
         for (p = col->surface; n-- != 0; p++) {
             /* The empty asm rank n and e for the saved registers, like the repeated operands above. */
-            __asm__("" : : "r"(n));
+            ASM_BARRIER("" : : "r"(n));
             if (p->id != 0) {
-                unsigned long attr = *GetCollisionDBAttributeAdr(p);
-                unsigned long m1 = attr & (0xF800UL << 20);
-                unsigned long m2 = attr & (0xFE00UL << 38);
+                unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(p);
+                unsigned EE_LONG m1 = attr & (0xF800ULL << 20);
+                unsigned EE_LONG m2 = attr & (0xFE00ULL << 38);
 
-                if (m1 == (0xA000UL << 20) || m2 == (0x8C00UL << 38)) {
+                if (m1 == (0xA000ULL << 20) || m2 == (0x8C00ULL << 38)) {
                     e = edge;
                     GetCollisionDBLastPointOnCurrentPlane(&last, p, a);
                     GetCollisionDBEdgeInfo(edge, p);
                     for (i = 0; i < 3; i++, e++) {
-                        __asm__("" : : "r"(e));
+                        ASM_BARRIER("" : : "r"(e));
                         if (e->valid != 0 && hitFaceEdge(vp, p, i, &hit, &last, a, b) != 0) {
                             Vec4 other;
                             Vec4 dir;

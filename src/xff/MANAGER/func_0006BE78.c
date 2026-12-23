@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "common.h"
 
@@ -112,8 +113,8 @@ static int func_0006BE78(Vec4 *out, char *c, void *finder, float width, float de
     GetGeometryPointerPosition(&m[3], gp);
     quatPosToMatrix(m, *(void **)(c + 0x13C), &m[3]);
     /* The first asm makes gcc rebuild the matrix address, the second shifts the issue slots. */
-    __asm__ __volatile__("" : : "r"(gp));
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("" : : "r"(gp));
+    ASM_BARRIER_VOLATILE("");
     PROBE(hit[0], pt[0], width, RO_0013ECBC, finder)
     PROBE(hit[1], pt[1], -width, RO_0013ECBC, finder)
     PROBE(hit[2], pt[2], 0.0f, depth, finder)

@@ -1,5 +1,6 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler demoBattleFinish and demo_battle. */
 
+#include "port.h"
 #include "game_object.h"
 #include "demo_object.h"
 #include "object_class.h"
@@ -146,7 +147,7 @@ void demo_battle(void)
         unsigned int encoded = *handle;
         int offset = encoded & 0x3FFFF;
         char *module = offset ? *(char **)((char *)handle - offset) : 0;
-        asm("" : "+r"(tab));
+        ASM_BARRIER("" : "+r"(tab));
         d = module && module != (char *)DldSysUndefSymbol
             ? *(char **)(module + 0x10) + ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC) : 0;
     }

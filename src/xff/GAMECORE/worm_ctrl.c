@@ -1,4 +1,5 @@
 /* GAMECORE worm control (createWormCtrlWork .. wormOffsetFromGround): steers a worm-bodied boss along its path. */
+#include "port.h"
 #include "gamecore/worm_ctrl.h"
 #include "vu0.h"
 
@@ -88,7 +89,7 @@ extern void calcMoveQuaternion(void *, void *, void *, float);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, int, int, int, int, int);
 extern WormVec *GetGeometryPointerSurfacePlane(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int coliJudgeNotWater();
 extern int widePathCollisionDirect(void *, void *, void *, float, int, int, int);
 
@@ -171,7 +172,7 @@ static inline void quatToMatrix(void *out, void *quat)
 
 static inline float dot4(WormVec *a, WormVec *b)
 {
-    register float r __asm__("$f0");
+    register float r REGPIN("$f0");
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -342,7 +343,7 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
     p->ctrl = ctrl;
     do {
         {
-            register float *m __asm__("$3") = w.inv[0].f;
+            register float *m REGPIN("$3") = w.inv[0].f;
             quatToMatrix(m, w.layout->quat->f);
             m += 12;
             vu0_clear(m);
@@ -360,7 +361,7 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
         p->falling = 0;
     } while (0);
     ctrl->grounded = 0;
-    if (({ int c80 = ctrl->fallMotion[0]; __asm__ __volatile__(""); p->chr->motion == c80; })
+    if (({ int c80 = ctrl->fallMotion[0]; ASM_BARRIER_VOLATILE(""); p->chr->motion == c80; })
         || p->chr->motion == ctrl->fallMotion[1]) {
         vu0_scale4(&u.a.v, &YUnitVector, 100.0f);
         vu0_add4(&u.a.v, &u.a.v, p->layout->pos);
@@ -478,9 +479,9 @@ static void wormCalcTargetAngles(WormMove *w)
         layout = w->layout;
         if (vu0_distXZ(a, layout->pos) < ctrl->attackRange) {
             *(s128 *)a = w->target->q;
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             {
-                register void *pp __asm__("$3") = layout->pos;
+                register void *pp REGPIN("$3") = layout->pos;
 
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "lqc2 vf6, 0x0(%2)\n"
@@ -489,7 +490,7 @@ static void wormCalcTargetAngles(WormMove *w)
                                  : : "r"(d0), "r"(a), "r"(pp) : "memory");
             }
             {
-                register int one __asm__("$2") = 1;
+                register int one REGPIN("$2") = 1;
 
                 w->inRange = one;
             }
@@ -669,9 +670,9 @@ static inline void clipRays(int *res, WormVec *from, WormVec *to, void *buf, Wor
         *(float *)(pt + woff) = 1.0f;
         grp = getColiGroupByUserPathWork(w->path);
         judge = getRealColJudgeFunc(w->path);
-        __asm__("" : "+r"(grp) : "r"(out));
+        ASM_BARRIER("" : "+r"(grp) : "r"(out));
         hit = ClipCollisionDirectCallBack(out, pf + off, pt + off, grp, 0, 0, 0, judge, 0);
-        __asm__("" : "+r"(hit));
+        ASM_BARRIER("" : "+r"(hit));
         res[i] = hit;
     }
 }
@@ -810,7 +811,7 @@ static void wormSteer(WormVec *pos, WormVec *dir, int n, WormMove *w)
         {
             vu0_apply(&L.v60, toWorld, &L.p);
             p70 = &L.v70;
-            __asm__("" : "+r"(p70) : "r"(p70), "r"(p70), "r"(p70), "r"(p70));
+            ASM_BARRIER("" : "+r"(p70) : "r"(p70), "r"(p70), "r"(p70), "r"(p70));
             vu0_apply(p70, toWorld, &L.d);
             vu0_sub4(&L.c[2], &L.v60, w->layout->pos);
             vu0_normalize3(&L.c[2], &L.c[2]);
@@ -1042,7 +1043,7 @@ static void wormSteer(WormVec *pos, WormVec *dir, int n, WormMove *w)
                 vu0_scale4(tmp, tmp, -1.0f);
             vu0_lerp4(out, from, tmp, t);
             vu0_normalize4(out);
-            __asm__("" : : "r"(out));
+            ASM_BARRIER("" : : "r"(out));
         }
     }
 }

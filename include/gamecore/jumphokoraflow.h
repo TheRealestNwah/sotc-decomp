@@ -1,15 +1,17 @@
 #ifndef GAMECORE_JUMPHOKORAFLOW_H
 #define GAMECORE_JUMPHOKORAFLOW_H
 
+#include "port.h"
+
 typedef struct {
-    unsigned long pad : 4;
-    unsigned long b4 : 1;
-    unsigned long b5 : 1;
-    unsigned long b6 : 1;
-    unsigned long b7 : 1;
+    unsigned EE_LONG pad : 4;
+    unsigned EE_LONG b4 : 1;
+    unsigned EE_LONG b5 : 1;
+    unsigned EE_LONG b6 : 1;
+    unsigned EE_LONG b7 : 1;
 } HydeFlags;
 
-typedef struct { char pad[0x260]; union { HydeFlags f; unsigned long w; } u; } Model;
+typedef struct { char pad[0x260]; union { HydeFlags f; unsigned EE_LONG w; } u; } Model;
 
 typedef struct {
     char pad[0x10C];

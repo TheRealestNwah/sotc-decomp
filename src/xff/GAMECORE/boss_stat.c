@@ -3,6 +3,7 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
+#include "port.h"
 #include "object_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -214,7 +215,7 @@ void bossStatStartDemo(void)
         if (obj != 0) {
             tmp.x = -s->horsePos[0];
             {
-                register float y __asm__("$f1") = s->horsePos[1];
+                register float y REGPIN("$f1") = s->horsePos[1];
 
                 tmp.y = y;
             }

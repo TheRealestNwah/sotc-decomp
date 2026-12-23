@@ -1,6 +1,7 @@
 #ifndef GAMECORE_WEAKPOINT_EFFECT_H
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
+#include "port.h"
 #include "dld.h"
 #include "damage_class.h"
 #include "game_object.h"
@@ -26,7 +27,7 @@ typedef struct {
 typedef struct {
     char pad0[0x18];
     union {
-        long flags;
+        EE_LONG flags;
         struct {
             int lo;
             unsigned int n;

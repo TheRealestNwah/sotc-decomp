@@ -1,4 +1,5 @@
 /* Rotations and positions: look-at and turn limits, conversions and offsets. */
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -113,28 +114,28 @@ void GetTargetLookAtQuaternionOnBase(float *out, float *target, float *base, flo
     b *= s;
     /* Keep each VU operand in its register only until its last use. */
     {
-        register float *offset asm("$3") = off;
-        __asm__("" : "+r"(offset));
+        register float *offset REGPIN("$3") = off;
+        ASM_BARRIER("" : "+r"(offset));
         vu0_scale3(offset, dir, b);
         vu0_add3(hit, origin, offset);
     }
     {
-        register float *direction asm("$4") = look;
-        __asm__("" : "+r"(direction));
+        register float *direction REGPIN("$4") = look;
+        ASM_BARRIER("" : "+r"(direction));
         vu0_scale3(direction, hit, rinv);
     }
     {
-        register float *inverse asm("$3") = inv;
-        __asm__("" : "+r"(inverse));
+        register float *inverse REGPIN("$3") = inv;
+        ASM_BARRIER("" : "+r"(inverse));
         vu0_quatConj(inverse, base);
         {
-            register float *matrix asm("$4") = m[0];
-            __asm__("" : "+r"(matrix));
+            register float *matrix REGPIN("$4") = m[0];
+            ASM_BARRIER("" : "+r"(matrix));
             vu0_quatToRotation(matrix, inverse);
         }
         {
-            register float *row asm("$2") = m[3];
-            __asm__("" : "+r"(row));
+            register float *row REGPIN("$2") = m[3];
+            ASM_BARRIER("" : "+r"(row));
             zeroRow(row);
         }
     }
@@ -154,8 +155,8 @@ void GetTargetLookAtQuaternionOnBase(float *out, float *target, float *base, flo
             vu0_quatConj(inv2, base);
             vu0_quatToRotation(m3[0], inv2);
             {
-                register float *row asm("$2") = m3[3];
-                __asm__("" : "+r"(row));
+                register float *row REGPIN("$2") = m3[3];
+                ASM_BARRIER("" : "+r"(row));
                 zeroRow(row);
             }
             vu0_apply(roll, m3, rollGlobal);
@@ -165,18 +166,18 @@ void GetTargetLookAtQuaternionOnBase(float *out, float *target, float *base, flo
         GetQuaternionByAxisDirZY(zq, from, roll);
         vu0_quatConj(zinv, zq);
         {
-            register float *matrix asm("$4") = m4[0];
-            __asm__("" : "+r"(matrix));
+            register float *matrix REGPIN("$4") = m4[0];
+            ASM_BARRIER("" : "+r"(matrix));
             vu0_quatToRotation(matrix, zinv);
         }
         {
-            register float *row asm("$3") = m4[3];
-            __asm__("" : "+r"(row));
+            register float *row REGPIN("$3") = m4[3];
+            ASM_BARRIER("" : "+r"(row));
             zeroRow(row);
         }
         {
-            register float *direction asm("$2") = dirv;
-            __asm__("" : "+r"(direction));
+            register float *direction REGPIN("$2") = dirv;
+            ASM_BARRIER("" : "+r"(direction));
             vu0_apply(direction, m4, up);
             dirv[2] = 0.0f;
             vu0_unit3(direction);
@@ -268,7 +269,7 @@ float GetTurnYLimitAngleFromGlobalDir(float *res, float *q, float *dir, float li
         float *nv = rot.f;
 
         SetQuaternionByAxisRotateVWithNoRegularize(nv, -s, yv);
-        __asm__("" : "+r"(nv));
+        ASM_BARRIER("" : "+r"(nv));
     }
     vu0_quatMul(res, iq, rot.f);
     return ang;

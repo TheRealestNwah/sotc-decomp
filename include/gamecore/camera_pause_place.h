@@ -1,6 +1,7 @@
 #ifndef GAMECORE_CAMERA_PAUSE_PLACE_H
 #define GAMECORE_CAMERA_PAUSE_PLACE_H
 
+#include "port.h"
 #include "common.h"
 #include "camera_work.h"
 
@@ -89,7 +90,7 @@ typedef struct {
     char pad0[8];
     int status;
     char padC[4];
-    long colAttr;
+    EE_LONG colAttr;
 } CamPlaceStatus;
 
 typedef struct {
@@ -116,7 +117,7 @@ typedef struct CameraPlaceStatus {
     int x018;
     int x01C;
     char x020[0xA0];
-    long x0C0;
+    EE_LONG x0C0;
     char pad0C8[0x8];
     char x0D0[0x80];
     char x150[0x60];

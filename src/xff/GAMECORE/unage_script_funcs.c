@@ -1,12 +1,14 @@
 /* The Unage boss's script functions: its attack position and the time the boss has not been parented. */
 
+#include "port.h"
+
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void *getSCRDataCtrlWork(void *);
 extern void setAttainmentPosAndDir(void *, float *, float *);
 extern void setAttainmentPosAndDirPosAndLock(void *, float *, float *);
 extern void setAttainmentPos(void *, float *);
 extern void *getPlayerColCont2(int);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern char gcGlobalVar[];
 
 void SCRFuncUnageSetAttackPos(void *actor, int idx)

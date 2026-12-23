@@ -9,6 +9,7 @@
  * addresses are named as locals before the ternary: that stops loop.c from
  * hoisting their lui halves, so they are built straight into a0/v0. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/fogcoll.h"
 
@@ -40,8 +41,8 @@ static inline float getOutSide(FogCol *p)
     v.f[1] = m;
     v.f[2] = m;
     {
-    register Vec4 *pv asm("$3") = &v;
-    __asm__ __volatile__ ("" : "+r"(pv));
+    register Vec4 *pv REGPIN("$3") = &v;
+    ASM_BARRIER_VOLATILE("" : "+r"(pv));
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
@@ -95,9 +96,9 @@ int NewCreateFogColClass(char *obj, int flags, int arg)
         {
         float o = getOutSide(fog);
         fog->name = arg;
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         ret = 1;
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         fog->outerRadius = o;
         }
     }
@@ -106,11 +107,11 @@ int NewCreateFogColClass(char *obj, int flags, int arg)
 
 static int func_00071738(FogCol *w, char *a, char *b, int pass)
 {
-    register int kind __asm__("$7") = *(int *)a;
+    register int kind REGPIN("$7") = *(int *)a;
     int ret = 0;
     int flags;
     int nf;
-    register float *p __asm__("$4");
+    register float *p REGPIN("$4");
 
     switch (kind) {
     case 15:
@@ -126,7 +127,7 @@ static int func_00071738(FogCol *w, char *a, char *b, int pass)
         flags = w->flags;
     common:
         p = 0;
-        __asm__("" : "+r"(kind));
+        ASM_BARRIER("" : "+r"(kind));
         { switch (kind) {
         case 15:
             p = (float *)(b + 0x10);
@@ -173,7 +174,7 @@ static int func_00071738(FogCol *w, char *a, char *b, int pass)
             nf = flags | 0x1A; w->flags = nf; flags = nf;
             break;
         } }
-        __asm__("" : : "r"(kind));
+        ASM_BARRIER("" : : "r"(kind));
         if (flags & 8) {
             w->red2 = (unsigned int)p[0];
             w->green2 = (unsigned int)p[1];
@@ -194,7 +195,7 @@ static int func_00071738(FogCol *w, char *a, char *b, int pass)
         w->flags |= 0x80;
         vu0_scale4((char *)&w->outerExtent, b + 0x30, 0.5f);
         break;
-    case 17: { int f, nf; unsigned char *o; register s128 *q __asm__("$5"); float k;
+    case 17: { int f, nf; unsigned char *o; register s128 *q REGPIN("$5"); float k;
         f = w->flags;
         if (f & 0x40)
             return 0;
@@ -205,10 +206,10 @@ static int func_00071738(FogCol *w, char *a, char *b, int pass)
         q = (s128 *)(b + 0x10);
         k = 0.5f;
         b += 0x30;
-        __asm__("" : "+r"(o), "+r"(q), "+f"(k), "+r"(b));
-            { register s128 x __asm__("$2") = q[0];
+        ASM_BARRIER("" : "+r"(o), "+r"(q), "+f"(k), "+r"(b));
+            { register s128 x REGPIN("$2") = q[0];
             *(s128 *)w = x; }
-            { register s128 y __asm__("$3") = q[1];
+            { register s128 y REGPIN("$3") = q[1];
             w->quat.q = y; }
         vu0_scale4(o, b, k); }
         break;

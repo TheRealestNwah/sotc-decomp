@@ -12,6 +12,9 @@
    func_000C9B70 .. func_000C9BF8: set an entry's or the LOD's default ranges and flags.
    func_000C9C00: copies the header (at most 0x140 bytes) and every entry (at most 0x1BC bytes
    each) after recreating the effect array. */
+
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { int i; float f; } W;
 typedef struct { W w[0x1BC / 4]; } Entry;
@@ -118,7 +121,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE22) {
         if (!func_000C9C00(lod, data, 0x34, 0x128, flag)) return 0;
@@ -184,7 +187,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE23) {
         if (!func_000C9C00(lod, data, 0x3C, 0x12C, flag)) return 0;
@@ -247,7 +250,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE24) {
         if (!func_000C9C00(lod, data, 0x44, 0x134, flag)) return 0;
@@ -308,7 +311,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE25) {
         if (!func_000C9C00(lod, data, 0x50, 0x134, flag)) return 0;
@@ -366,7 +369,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE26) {
         if (!func_000C9C00(lod, data, 0x58, 0x134, flag)) return 0;
@@ -424,7 +427,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE27) {
         if (!func_000C9C00(lod, data, 0x58, 0x140, flag)) return 0;
@@ -479,7 +482,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE28) {
         if (!func_000C9C00(lod, data, 0x58, 0x144, flag)) return 0;
@@ -533,7 +536,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE29) {
         if (!func_000C9C00(lod, data, 0x100, 0x148, flag)) return 0;
@@ -582,7 +585,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2A) {
         if (!func_000C9C00(lod, data, 0x100, 0x160, flag)) return 0;
@@ -625,7 +628,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2B) {
         if (!func_000C9C00(lod, data, 0x100, 0x168, flag)) return 0;
@@ -664,7 +667,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2C) {
         if (!func_000C9C00(lod, data, 0x110, 0x168, flag)) return 0;
@@ -702,7 +705,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2D) {
         if (!func_000C9C00(lod, data, 0x110, 0x168, flag)) return 0;
@@ -738,7 +741,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2E) {
         if (!func_000C9C00(lod, data, 0x110, 0x170, flag)) return 0;
@@ -772,7 +775,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE2F) {
         if (!func_000C9C00(lod, data, 0x110, 0x170, flag)) return 0;
@@ -806,7 +809,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE30) {
         if (!func_000C9C00(lod, data, 0x110, 0x174, flag)) return 0;
@@ -839,7 +842,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE31) {
         if (!func_000C9C00(lod, data, 0x110, 0x180, flag)) return 0;
@@ -869,7 +872,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE32) {
         if (!func_000C9C00(lod, data, 0x110, 0x184, flag)) return 0;
@@ -895,7 +898,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE33) {
         if (!func_000C9C00(lod, data, 0x110, 0x188, flag)) return 0;
@@ -920,7 +923,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE34) {
         if (!func_000C9C00(lod, data, 0x120, 0x188, flag)) return 0;
@@ -944,7 +947,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE35) {
         if (!func_000C9C00(lod, data, 0x120, 0x190, flag)) return 0;
@@ -966,7 +969,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE36) {
         if (!func_000C9C00(lod, data, 0x120, 0x194, flag)) return 0;
@@ -987,7 +990,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE37) {
         if (!func_000C9C00(lod, data, 0xD0, 0x194, flag)) return 0;
@@ -1008,7 +1011,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE38) {
         if (!func_000C9C00(lod, data, 0x110, 0x194, flag)) return 0;
@@ -1020,7 +1023,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE39) {
         if (!func_000C9C00(lod, data, 0x120, 0x1B8, flag)) return 0;
@@ -1030,7 +1033,7 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         LI(0xAC) = 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE3A) {
         if (!func_000C9C00(lod, data, 0x120, 0x1B8, flag)) return 0;
@@ -1039,18 +1042,18 @@ int set_npe_file_data_to_particle_effect_lod(Lod *lod, char *data, int flag)
         }
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE3B) {
         if (!func_000C9C00(lod, data, 0x120, 0x1BC, flag)) return 0;
         func_000C9BC8(lod);
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE3C) {
         if (!func_000C9C00(lod, data, 0x130, 0x1BC, flag)) return 0;
         func_000C9BE0(lod);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         goto common;
     } else if (version == 0x7BBE3D) {
         if (!func_000C9C00(lod, data, 0x140, 0x1BC, flag)) return 0;

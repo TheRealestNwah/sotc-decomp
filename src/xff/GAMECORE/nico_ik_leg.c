@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "port.h"
 #include "motion_class.h"
 #include "game_object.h"
 #include "dld.h"
@@ -65,7 +66,7 @@ extern void GetGeometryPointerQuaternion(void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern void SetGeometryPointerGlobalState(void *, void *, void *);
 extern void SetGeometryPointerNodePosState(void *, int, int, float *, float *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern int ClipCollisionFinderCallBack(void *, void *, void *, void *, void *, int);
 extern void *GetJudgeVolumeClassObjectGroupById(void *, int);
@@ -103,7 +104,7 @@ static int B_0018A560; /* foot node */
 
 static void deadBossShiftCallBack(void *boss);
 static void protoWallShiftCallBack(void *character);
-static unsigned long footGroundColJudge(void *surface);
+static unsigned EE_LONG footGroundColJudge(void *surface);
 
 #define CP(d, s) (*(s128 *)(d) = *(s128 *)(s))
 #define NODE(f, node) ((OptionNode *)((char *)(f)->skeleton->options + (node)))
@@ -398,7 +399,7 @@ static void playFootHitEffect(int character, char *geo, float *rot, float *dir, 
         vu0_invert(m[0], m[0]);
         vu0_axisZ(z, rot);
         GetQuaternionByAxisDirZY(qa, dir, z);
-        __asm__ __volatile__(""); /* keeps the original argument order */
+        ASM_BARRIER_VOLATILE(""); /* keeps the original argument order */
         axisRotate(qb, -0x4000, XUnitVector);
         vu0_quatMul(qa, qa, qb);
         ofs[0] = -prm->effectOffset[0];
@@ -414,7 +415,7 @@ static void playFootHitEffect(int character, char *geo, float *rot, float *dir, 
                 quatPosApplyD(wp, ofs, qa, base);
             } while (0);
         }
-        __asm__ __volatile__(""); /* lets lp reuse the register of qa */
+        ASM_BARRIER_VOLATILE(""); /* lets lp reuse the register of qa */
         vu0_apply(lp, m[0], wp);
         DivQuaternion(qd, q, qa);
         SetGeometryPointerNodePosState(st, obj, node, qd, lp);
@@ -437,7 +438,7 @@ static inline void quatRotateZ(float *q, float *base, float angle)
 
     SetQuaternionByAxisRotateVWithNoRegularize(r, -a, ZUnitVector);
     vu0_quatMul(q, base, r);
-    __asm__ __volatile__(""); /* keeps the next address in its original register */
+    ASM_BARRIER_VOLATILE(""); /* keeps the next address in its original register */
 }
 
 static inline int clipArc(void *out, float *v, float sign, float start, float end, float *mtx, void *db, int direct)
@@ -464,12 +465,12 @@ static inline int clipArc(void *out, float *v, float sign, float start, float en
 static inline void quatRotateZLast(float *q, float *base, float angle)
 {
     Vec4 r;
-    register float d __asm__("$f1") = 180.0f;
+    register float d REGPIN("$f1") = 180.0f;
     short a = angle * 32768.0f / d;
 
     SetQuaternionByAxisRotateVWithNoRegularize(r, -a, ZUnitVector);
     vu0_quatMul(q, base, r);
-    __asm__ __volatile__(""); /* keeps the next address in its original register */
+    ASM_BARRIER_VOLATILE(""); /* keeps the next address in its original register */
 }
 
 static inline int clipArcLast(void *out, float *v, float sign, float start, float end, float *mtx, void *db, int direct)
@@ -603,7 +604,7 @@ static float getFootSwitchTime(float *out, IkLegWork *f, float *opt)
         if (wraps && next) {
             mot2 = next + 0x50;
             res = GetAnimObjResource(mot2);
-            __asm__("" : "+r"(res));
+            ASM_BARRIER("" : "+r"(res));
             frame = GetMotionOptionNodeNextSwitchFrameDirectResource(frame, f->skeleton, res, node, 1);
         } else {
             mot2 = mot;
@@ -639,14 +640,14 @@ static float getFootSwitchTime(float *out, IkLegWork *f, float *opt)
             {
                 float *mtx = L.m2[0].f;
 
-                __asm__("" : : "r"(mtx)); /* the matrix address is worked out again for each use */
+                ASM_BARRIER("" : : "r"(mtx)); /* the matrix address is worked out again for each use */
                 vu0_quatToRotation(mtx, L.d80.f);
             }
             vu0_clear(L.m2[3].f);
             {
                 float *mtx = L.m2[0].f;
 
-                __asm__("" : : "r"(mtx));
+                ASM_BARRIER("" : : "r"(mtx));
                 vu0_apply(out, mtx, out);
             }
         } else {
@@ -661,12 +662,12 @@ static float getFootSwitchTime(float *out, IkLegWork *f, float *opt)
             vu0_quatMul(L.d70.f, quat2, L.d70.f);
             {
                 float *o = L.d80.f;
-                register float *q __asm__("$2") = L.d70.f; /* pinned: the copies are in this order in the Original */
+                register float *q REGPIN("$2") = L.d70.f; /* pinned: the copies are in this order in the Original */
 
-                __asm__("" : : "r"(o), "r"(q));
+                ASM_BARRIER("" : : "r"(o), "r"(q));
                 quatPosApply(o, opt, q, L.pos.f);
             }
-            __asm__("");
+            ASM_BARRIER("");
             vu0_sub4(out, out, L.d80.f);
             scaleXZ(out, out, scale);
             vu0_add3(out, L.d80.f, out);
@@ -848,11 +849,11 @@ static int findFreeArcEnds(VecQ *outA, VecQ *outB, VecQ *a, VecQ *b, VecQ *dir, 
     diff.f[3] = 1.0f;
     SetQuaternionByAxisRotateV(&arm, -angA, &axis);
     {
-        register VecQ *turn __asm__("$2");
+        register VecQ *turn REGPIN("$2");
 
-        __asm__("");
+        ASM_BARRIER("");
         turn = &arm;
-        __asm__("" : "+r"(turn));
+        ASM_BARRIER("" : "+r"(turn));
         rotateAdd(outA, &diff, turn, a);
     }
     vu0_scale3(&hinge, &diff, -1.0f);
@@ -1390,7 +1391,7 @@ void nico_IK_footPosCalc(IkLegWork *f)
     int once;
     char *data;
     float *from;
-    register int noHit __asm__("$9");
+    register int noHit REGPIN("$9");
     int fl;
     int z;
 
@@ -1419,7 +1420,7 @@ void nico_IK_footPosCalc(IkLegWork *f)
                     vu0_lerp3(&ik->pos, &ik->pos, from, s);
                     ik->pos.f[3] = 1.0f;
                     noHit = 0;
-                    __asm__("" : : "f"(s));
+                    ASM_BARRIER("" : : "f"(s));
                     *(s128 *)pos = ik->pos.q;
                 }
             }
@@ -1448,7 +1449,7 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
     int once;
     char *data;
     float *from;
-    register int noHit __asm__("$9");
+    register int noHit REGPIN("$9");
     int fl;
     int z;
 
@@ -1479,7 +1480,7 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
                 ik->pos.f[3] = 1.0f;
                 noHit = 0;
                 *(s128 *)pos = ik->pos.q;
-                __asm__("" : : "f"(s));
+                ASM_BARRIER("" : : "f"(s));
             }
         }
         if (noHit) {
@@ -1558,8 +1559,8 @@ void nico_IK_legGetLower(IkLegWork *leg)
 
 static inline void quatRotate(float *out, float *quat, float *v)
 {
-    register float *o __asm__("$2") = out;
-    register float *vv __asm__("$5") = v;
+    register float *o REGPIN("$2") = out;
+    register float *vv REGPIN("$5") = v;
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1740,19 +1741,19 @@ void nico_neckFitToParentInvDirIK(IkLegWork *w)
 
 int character_ikcolattrfilter(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
 
     attribute = *GetCollisionDBAttributeAdr(surface);
     kind = attribute & 0x7C000000;
-    flags = attribute & (0xF800UL << 20);
-    mode = attribute & (0xF000UL << 30);
+    flags = attribute & (0xF800ULL << 20);
+    mode = attribute & (0xF000ULL << 30);
     if (kind == 0x30000000 || kind == 0x04000000 || kind == 0x64000000 || kind == 0x68000000 ||
         kind == 0x6C000000)
         return 0;
-    if (kind == 0x24000000 || flags == (0x8000UL << 20) || flags == (0x8000UL << 18) ||
-        flags == (0xB800UL << 20) || flags == (0xC000UL << 18) || flags == (0xA000UL << 19) ||
-        flags == (0xE000UL << 18) || flags == (0xA000UL << 18) || mode == (0x8000UL << 28))
+    if (kind == 0x24000000 || flags == (0x8000ULL << 20) || flags == (0x8000ULL << 18) ||
+        flags == (0xB800ULL << 20) || flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) ||
+        flags == (0xE000ULL << 18) || flags == (0xA000ULL << 18) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }
@@ -1795,7 +1796,7 @@ void SCRSetCharacterObjPinAttackIKTargetInfo(void *object, int index, const VecQ
     }
 }
 
-static unsigned long footGroundColJudge(void *surface)
+static unsigned EE_LONG footGroundColJudge(void *surface)
 {
     return (*GetCollisionDBAttributeAdr(surface) >> 46) & 1;
 }

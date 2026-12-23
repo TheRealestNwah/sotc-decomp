@@ -1,4 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "motion_class.h"
 #include "gamecore/boss_ai_work.h"
@@ -46,7 +47,7 @@ void SCRFuncBirdInitRotMode(void *actor)
 
 static inline void quatPosMatrix(void *m0, void *q, void *p)
 {
-    register void *m __asm__("$2") = m0; /* the pin gives the matrix address its register */
+    register void *m REGPIN("$2") = m0; /* the pin gives the matrix address its register */
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -143,7 +144,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
             ai->rotateMode = 2;
     }
     {
-    register int one __asm__("$3") = 1; /* pinned: keeps the store's register */
+    register int one REGPIN("$3") = 1; /* pinned: keeps the store's register */
     ai->rotateMode = one;
     }
     quatPosMatrix(mtx, cc->motionQuat, layout->worldPos);

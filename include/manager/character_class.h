@@ -3,6 +3,7 @@
 
 /* A MANAGER character object and what it is made of (src/xff/MANAGER/character_class.c). */
 
+#include "port.h"
 #include "manager/rootfitting.h"
 
 typedef struct {
@@ -239,20 +240,20 @@ typedef struct SecureParentInfo {
 } SecureParentInfo;
 
 typedef struct {
-    long w[34];
+    EE_LONG w[34];
 } EdgeInfo;
 
 typedef struct {
-    long w[12];
+    EE_LONG w[12];
 } ParentInfo;
 
 typedef struct {
-    long w[4];
+    EE_LONG w[4];
 } InterpInfo;
 
 /* A turn left over from a motion change: its axis and angle. */
 typedef union {
-    long w[4];
+    EE_LONG w[4];
     struct {
         float axis[4];
         float angle;
@@ -551,8 +552,8 @@ typedef struct CharacterClass {
     char x5E3;
     float x5E4;
     char pad5E8[0xA8];
-    long x690;
-    long x698;
+    EE_LONG x690;
+    EE_LONG x698;
     Vec4 x6A0;
     float x6B0;
     int x6B4;
@@ -787,9 +788,9 @@ void SetCharacterObjControlBypassFunc(void *object, int func);
 void ChangeCharacterObjCollisionEnableFlag(void *object, int flag);
 void ChangeCharacterObjCollisionResourceAttribute(void *object, int a, int b, int c, int d, int e, int f);
 void SetCharacterObjCollisionProcFlag(void *object, int flag);
-long GetGeometryPointerCharColAttr(void *geometry);
-int GetParentCharColAttr(long *out, void *object);
-int DebugGetParentCharColAttr(long *out, void *object);
+EE_LONG GetGeometryPointerCharColAttr(void *geometry);
+int GetParentCharColAttr(EE_LONG *out, void *object);
+int DebugGetParentCharColAttr(EE_LONG *out, void *object);
 void PredictMotionGeometryPotential(Vec4 *rot, Vec4 *trans, Motion *motion_, float start, float end);
 Vec4 *PredictMotionGeometryPotentialWithScaleElem(Vec4 *quat, Vec4 *vel_, void *object, Motion *motion, float t0, float t1);
 int GetCharacterClassMotionInterpNodePosition(Vec4 *out, CharacterClass *c, int node);

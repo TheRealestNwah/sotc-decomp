@@ -188,7 +188,7 @@ target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include")
 # stays an error, since it would pass the wrong registers on x64.
 set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
-  -fno-strict-aliasing -ffp-contract=off)
+  -fno-strict-aliasing -ffp-contract=off -fms-extensions)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -264,6 +264,14 @@ if(BUILD_TESTING)
   endforeach()
 
   if(SOTC_PORT_LOW_MEMORY)
+    # The macros Game code takes from include/port.h; PTR32 needs the low link.
+    add_executable(test_port_h tests/test_port_h.c)
+    target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")
+    target_compile_definitions(test_port_h PRIVATE TARGET_PC)
+    target_compile_options(test_port_h PRIVATE -fms-extensions)
+    sotc_low_memory(test_port_h)
+    add_test(NAME test_port_h COMMAND test_port_h)
+
     add_executable(test_lowmem tests/test_lowmem.c)
     target_link_libraries(test_lowmem PRIVATE sotc_runtime)
     target_include_directories(test_lowmem PRIVATE tests)

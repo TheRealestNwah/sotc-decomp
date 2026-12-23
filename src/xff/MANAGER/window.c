@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/window.h"
 
 /* MANAGER debug windows: printing, frames, controls, the mouse cursor and the window list. The colours and the state
@@ -73,8 +74,8 @@ extern void texGetSize(Texture *, int *, int *);
 extern void spriteDrawNoTex(int x, int y, int w, int h, int z, int r, int g, int b, int a);
 extern void spriteDrawUVSensitive(int x, int y, int w, int h, int z, int u0, int v0, int u1, int v1, int r, int g,
                                   int b, int a);
-extern long iosGetTCountExtension(void);
-extern float iosGetSecondFromTCount(long);
+extern EE_LONG iosGetTCountExtension(void);
+extern float iosGetSecondFromTCount(EE_LONG);
 extern float iosGetSinf(float);
 extern void iosGetSinCosf(float *, float);
 extern float rintf(float);
@@ -118,7 +119,7 @@ static inline int isInsideRect(float *rect, float *pos)
  * body is skipped. fmt is pinned to $s1, which also leaves x and y in $f21 and $f22. */
 void windowPrintf(Window *w, const char *fmt_, float x, float y, ...)
 {
-    register const char *fmt __asm__("$17") = fmt_;
+    register const char *fmt REGPIN("$17") = fmt_;
     char buf[0x100];
     va_list ap;
     float fade;
@@ -158,7 +159,7 @@ void windowPrintf(Window *w, const char *fmt_, float x, float y, ...)
 /* The same with a scale. */
 void windowPrintfScale(Window *w, const char *fmt_, float x, float y, float scale, ...)
 {
-    register const char *fmt __asm__("$17") = fmt_;
+    register const char *fmt REGPIN("$17") = fmt_;
     char buf[0x100];
     va_list ap;
     float fade;
@@ -198,7 +199,7 @@ void windowPrintfScale(Window *w, const char *fmt_, float x, float y, float scal
 /* windowPrintf on a board in the inverse colour. */
 void windowPrintfBackBoard(Window *w, const char *fmt_, float x, float y, ...)
 {
-    register const char *fmt __asm__("$17") = fmt_;
+    register const char *fmt REGPIN("$17") = fmt_;
     char buf[0x100];
     va_list ap;
     float fade;
@@ -247,7 +248,7 @@ void windowSpriteMenuArrow(Window *w, int x, int y)
     float t;
     float ofs;
     float fx, fy;
-    long z;
+    EE_LONG z;
     int ix;
 
     t = iosGetSecondFromTCount(iosGetTCountExtension());
@@ -256,18 +257,18 @@ void windowSpriteMenuArrow(Window *w, int x, int y)
     iosDlPushLayer(0x1E);
     if (D_00139B80.tex != 0)
         texTransRequest(D_00139B80.tex, 3, 0);
-    z = 0xFFFE524FL << 32;
+    z = 0xFFFE524FLL << 32;
     gsRegBegin();
     fx = (float)x + w->ofs.x - w->r[WINDOW_BODY].w * 0.5f;
     fy = (float)y + w->ofs.y - w->r[WINDOW_BODY].h * 0.5f;
     gsReg(0x47, 0x30000);
     fx += ofs;
     gsReg(0, 0x4D);
-    gsReg(1, 0x3F800000700080C0L);
+    gsReg(1, 0x3F800000700080C0LL);
     ix = (int)((fx + 8.0f + 2048.0f) * 16.0f);
-    gsReg(4, ix | ((long)(int)((fy + 3.0f + 2048.0f) * 16.0f) << 16) | z);
-    gsReg(4, (int)((fx + 11.0f + 2048.0f) * 16.0f) | ((long)(int)((fy + 7.5f + 2048.0f) * 16.0f) << 16) | z);
-    gsReg(4, ix | ((long)(int)((fy + 12.0f + 2048.0f) * 16.0f) << 16) | z);
+    gsReg(4, ix | ((EE_LONG)(int)((fy + 3.0f + 2048.0f) * 16.0f) << 16) | z);
+    gsReg(4, (int)((fx + 11.0f + 2048.0f) * 16.0f) | ((EE_LONG)(int)((fy + 7.5f + 2048.0f) * 16.0f) << 16) | z);
+    gsReg(4, ix | ((EE_LONG)(int)((fy + 12.0f + 2048.0f) * 16.0f) << 16) | z);
     gsReg(0x47, 0x5140B);
     gsRegEnd();
     iosDlPopLayer();
@@ -322,10 +323,10 @@ static void func_000D5A90(Window *w)
         board = getFontBoard();
         saved = *board;
         *board = 0;
-        __asm__ volatile("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         {
             float y = ((float *)&w->r[WINDOW_BODY])[9];
-            __asm__ __volatile__("" : "+f"(y));
+            ASM_BARRIER_VOLATILE("" : "+f"(y));
             printAt(((float *)&w->r[WINDOW_BODY])[0], y, buf);
         }
         *board = saved;
@@ -418,10 +419,10 @@ static void func_000D5F00(Window *w, int z)
 
     now = iosGetSecondFromTCount(iosGetTCountExtension());
     gsRegBegin();
-    gsReg(0x14, 0L);
-    gsReg(0x47, 0x30000L);
-    gsReg(8, 5L);
-    gsReg(0x42, 0x8000000044L);
+    gsReg(0x14, 0LL);
+    gsReg(0x47, 0x30000LL);
+    gsReg(8, 5LL);
+    gsReg(0x42, 0x8000000044LL);
     gsRegEnd();
         setVec(radius, &(VecInit){ 8.0f, 11.0f, 0.0f, 0.0f });
     setVec(inset, &(VecInit){ 3.0f, 5.0f, 0.0f, 0.0f });
@@ -581,8 +582,8 @@ static void func_000D5F00(Window *w, int z)
     if (rec->open > 0.99f)
         rec->open = 0.99f;
     gsRegBegin();
-    gsReg(0x47, 0x5140BL);
-    gsReg(8, 0L);
+    gsReg(0x47, 0x5140BLL);
+    gsReg(8, 0LL);
     gsRegEnd();
 }
 
@@ -673,10 +674,10 @@ Control *windowAddControl(WindowRec *rec, ControlDesc *desc)
         ctl->window = rec->win;
         iosSPrintf(ctl->name, "%s", desc->name);
         {
-        register Control *r __asm__("$2");
-        { register int t __asm__("$4") = desc->id; ctl->id = t; }
+        register Control *r REGPIN("$2");
+        { register int t REGPIN("$4") = desc->id; ctl->id = t; }
         r = ctl;
-        __asm__("" : "+r"(r));
+        ASM_BARRIER("" : "+r"(r));
         ctl->type = desc->type;
         ctl->rect = desc->rect;
         ctl->col[0] = desc->back;

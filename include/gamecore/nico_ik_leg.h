@@ -1,6 +1,7 @@
 #ifndef GAMECORE_NICO_IK_LEG_H
 #define GAMECORE_NICO_IK_LEG_H
 
+#include "port.h"
 #include "common.h"
 #include "skeleton.h"
 
@@ -115,7 +116,7 @@ typedef struct {
 } HitGeo;
 
 typedef struct {
-    long b[0xC];
+    EE_LONG b[0xC];
 } VolInfo;
 
 void SCRBossDebugDeath(void *character);

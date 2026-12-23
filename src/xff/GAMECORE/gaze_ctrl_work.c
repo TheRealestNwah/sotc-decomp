@@ -1,4 +1,5 @@
 /* The gaze control work: its update, set-up and setters. */
+#include "port.h"
 #include "vu0.h"
 #include "script_ctrl_work.h"
 #include "common.h"
@@ -39,7 +40,7 @@ extern s128 IdentityQuaternion;
 
 static inline void quatMul(void *d, void *a, void *bb)
 {
-    register void *b __asm__("$3") = bb; /* the pin keeps the Original's register */
+    register void *b REGPIN("$3") = bb; /* the pin keeps the Original's register */
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gamecore/horse_ctrl.h"
 #include "vu0.h"
 
@@ -145,7 +146,7 @@ extern void GetQuaternionByAxisDirZY(Vec *, Vec *, Vec *);
 extern void SetObjectGeoAndUnparent(void *, Vec *, Vec *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, int (*)(), void *);
 extern Vec *GetGeometryPointerSurfacePlane(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void CalcFootVec(void *, void *, void *, void *);
 extern float CalcDistancePointAndLine(void *, void *, void *);
 extern void iosCopyMatrix(void *, void *);
@@ -245,7 +246,7 @@ static inline void quatToMatrix(float *out, float *quat)
 /* scale3 with the float pinned to $2, for the first call in updateHorseCtrlWork */
 static inline void scale3r2(void *d, void *a, float s)
 {
-    register float t __asm__("$2") = s;
+    register float t REGPIN("$2") = s;
     vu0_scale3(d, a, t);
 }
 
@@ -267,8 +268,8 @@ static inline float dot4(Vec *a, Vec *b)
 static inline void negate4b(Vec *v)
 {
     float m0 = -1.0f;
-    register float m __asm__("$3");
-    __asm__("" : "+f"(m0));
+    register float m REGPIN("$3");
+    ASM_BARRIER("" : "+f"(m0));
     m = m0;
     vu0_mulBy4(v, m);
 }
@@ -277,9 +278,9 @@ static inline void negate4b(Vec *v)
 static inline void blend4x(Vec *out, Vec *q, Vec *b, Vec *a, float t)
 {
     float dsign;
-    { register Vec *qq __asm__("$2") = q; b->q = qq->q; }
+    { register Vec *qq REGPIN("$2") = q; b->q = qq->q; }
     dsign = dot4(a, b);
-    __asm__("" : "+m"(dsign));
+    ASM_BARRIER("" : "+m"(dsign));
     if (*(int *)&dsign < 0)
         negate4b(b);
     vu0_lerp4(out, a, b, t);
@@ -364,7 +365,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
 
     _initBaseMoveTmpWork(th, p, ctrl, lay);
     {
-        register float *m __asm__("$2") = w.inv[0];
+        register float *m REGPIN("$2") = w.inv[0];
         quatToMatrix(m, w.chr->quat);
         m += 12;
         vu0_clear(m);
@@ -410,7 +411,7 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
         obj = p->obj;
         t = getRatioFromInterp(1.0f, gcGlobalVar.x190);
         blend4x(&c, obj->quat, &e, &c, t);
-        { register float h __asm__("$f0") = ctrl->x88; scale3r2(&a, &a, h * gcGlobalVar.x190); }
+        { register float h REGPIN("$f0") = ctrl->x88; scale3r2(&a, &a, h * gcGlobalVar.x190); }
         vu0_add3(&b, &a, p->obj->pos);
         b.v.w = 1.0f;
         SetObjectGeoAndUnparent(p->x8, &c, &b);
@@ -587,7 +588,7 @@ static void calcPassageDirs(HorseCtrlTmp *w)
         } else {
             *(u128 *)(w->x120) = *((u128 *)w->x00C);
             *(u128 *)(w->x150) = *(u128 *)(w->x004 + 0xB0);
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             w->x144 = *(int *)(w->x004 + 0xA8);
         }
         vu0_sub4(d0, w->x120, *(void **)(w->x018 + 0x134));

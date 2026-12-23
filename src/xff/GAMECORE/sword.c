@@ -3,6 +3,7 @@
  * Inferred file boundaries and the source name are in docs/findings.md. The
  * statics below are the file's whole .data block, in the original order. */
 
+#include "port.h"
 #include "vu0.h"
 #include "gamecore/sword.h"
 
@@ -34,20 +35,20 @@ extern int bossStatGetActiveBoss(void);
 extern void GetQuaternionByAxisDirZY(sceVu0FVECTOR q, sceVu0FVECTOR dir, sceVu0FVECTOR up);
 
 extern void gsRegBegin(void);
-extern void gsReg(int reg, unsigned long value);
+extern void gsReg(int reg, unsigned EE_LONG value);
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
-extern unsigned long getFrameBufferSizeFBP(void);
+extern unsigned EE_LONG getFrameBufferSizeFBP(void);
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
 
 /* libgraph's register macros (sce/libgraph.h). */
-#define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk)     ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24)      | ((unsigned long)(fbmsk) << 32))
-#define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20)           | ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34)      | ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37)                                | ((unsigned long)(cpsm) << 51) | ((unsigned long)(csm) << 55)                               | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
-#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned long)(ofx) | ((unsigned long)(ofy) << 32))
-#define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1)                                        ((unsigned long)(scax0) | ((unsigned long)(scax1) << 16) | ((unsigned long)(scay0) << 32)      | ((unsigned long)(scay1) << 48))
+#define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk)     ((unsigned EE_LONG)(fbp) | ((unsigned EE_LONG)(fbw) << 16) | ((unsigned EE_LONG)(psm) << 24)      | ((unsigned EE_LONG)(fbmsk) << 32))
+#define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                ((unsigned EE_LONG)(tbp) | ((unsigned EE_LONG)(tbw) << 14) | ((unsigned EE_LONG)(psm) << 20)           | ((unsigned EE_LONG)(tw) << 26) | ((unsigned EE_LONG)(th) << 30) | ((unsigned EE_LONG)(tcc) << 34)      | ((unsigned EE_LONG)(tfx) << 35) | ((unsigned EE_LONG)(cbp) << 37)                                | ((unsigned EE_LONG)(cpsm) << 51) | ((unsigned EE_LONG)(csm) << 55)                               | ((unsigned EE_LONG)(csa) << 56) | ((unsigned EE_LONG)(cld) << 61))
+#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned EE_LONG)(ofx) | ((unsigned EE_LONG)(ofy) << 32))
+#define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1)                                        ((unsigned EE_LONG)(scax0) | ((unsigned EE_LONG)(scax1) << 16) | ((unsigned EE_LONG)(scay0) << 32)      | ((unsigned EE_LONG)(scay1) << 48))
 
 extern void spriteTexFast(int x0, int y0, int x1, int y1, int rgb, int *uv, int *color, int a7);
 
@@ -122,7 +123,7 @@ static float D_0017B128 = 0.0f;
 static float D_0017B12C = 0.2f;
 static float D_0017B130 = 0.0f;
 static float D_0017B134 = 0.2f;
-static long swordFlareHitPlaneAttribute = 0;
+static EE_LONG swordFlareHitPlaneAttribute = 0;
 static int D_0017B140[4] = { 0, 0, 0, 0 };
 static int D_0017B150 = 0;
 static int D_0017B154 = 0;
@@ -439,9 +440,9 @@ extern int ShockList_digi2;
 extern void shockRequest(int shock);
 
 extern int CheckSCRCharaAIWorkPtr(GameObj *obj);
-extern unsigned long *GetCollisionDBAttributeAdr(void *geom);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *geom);
 extern int getGameHardMode(void);
-extern int SCRGetBossWeakPointIndexFromColAttr(unsigned long attr, GameObj *boss);
+extern int SCRGetBossWeakPointIndexFromColAttr(unsigned EE_LONG attr, GameObj *boss);
 extern void *SCRGetBossWork(GameObj *boss);
 extern float GetBossPartsDamagePerParts(void *work, int part);
 extern int chkBossTrigTurnOff(int trigger);
@@ -451,49 +452,49 @@ extern void GetGeometryPointerWithCollisionDBDataGlobalPoint(void *dst, void *ge
                                                              sceVu0FVECTOR point);
 
 /* Collision attribute bits. */
-#define ATTR_HARD_ONLY (0x8000UL << 41)
-#define ATTR_WEAK_POINT (0xC000UL << 40)
-#define ATTR_TRIGGER (0xF800UL << 20)
+#define ATTR_HARD_ONLY (0x8000ULL << 41)
+#define ATTR_WEAK_POINT (0xC000ULL << 40)
+#define ATTR_TRIGGER (0xF800ULL << 20)
 
 /* The helpers' debug strings are the file's first .rodata, so they stay with
    the callbacks. getWeakIndexWeak is unused, but its string is still emitted. */
-static inline int getWeakIndexWeak(unsigned long weak)
+static inline int getWeakIndexWeak(unsigned EE_LONG weak)
 {
-    if (weak == (0x4000UL << 40)) {
+    if (weak == (0x4000ULL << 40)) {
         return 0;
     }
-    if (weak == (0x8000UL << 40)) {
+    if (weak == (0x8000ULL << 40)) {
         return 1;
     }
-    if (weak == (0xC000UL << 40)) {
+    if (weak == (0xC000ULL << 40)) {
         return 2;
     }
     iosLocalPrintf("break at function getWeakIndexWeak(basescript/src/sword.c:%d)\n", 666);
     return -1;
 }
 
-static inline int getWeakIndexTrigger(unsigned long trigger)
+static inline int getWeakIndexTrigger(unsigned EE_LONG trigger)
 {
-    if (trigger == (0xD800UL << 20)) {
+    if (trigger == (0xD800ULL << 20)) {
         return 0;
     }
-    if (trigger == (0xE000UL << 20)) {
+    if (trigger == (0xE000ULL << 20)) {
         return 1;
     }
-    if (trigger == (0xE800UL << 20)) {
+    if (trigger == (0xE800ULL << 20)) {
         return 2;
     }
-    if (trigger == (0xF000UL << 20)) {
+    if (trigger == (0xF000ULL << 20)) {
         return 3;
     }
-    if (trigger == (0xF800UL << 20)) {
+    if (trigger == (0xF800ULL << 20)) {
         return 4;
     }
     iosLocalPrintf("break at function getWeakIndexTrigger(basescript/src/sword.c:%d)\n", 684);
     return -1;
 }
 
-static inline int getWeakIndex(unsigned long attr)
+static inline int getWeakIndex(unsigned EE_LONG attr)
 {
     int index = -1;
 
@@ -508,7 +509,7 @@ static inline int getWeakIndex(unsigned long attr)
 }
 
 /* Surfaces marked hard-only light up only in hard mode, the rest only outside it. */
-static inline int isIgnoredSurface(unsigned long attr)
+static inline int isIgnoredSurface(unsigned EE_LONG attr)
 {
     if (getGameHardMode()) {
         if (!(attr & ATTR_HARD_ONLY)) {
@@ -537,7 +538,7 @@ static void beamQueryCallBack(void *geom, SwordBeamQuery *q)
     char clip[0x50];
     sceVu0FVECTOR end;
     GameObj *boss;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     int part;
     float power;
     float angle;
@@ -706,7 +707,7 @@ static void glowQueryCallBack(void *geom, SwordGlowQuery *q)
 {
     sceVu0FVECTOR boundary;
     GameObj *boss;
-    unsigned long attr;
+    unsigned EE_LONG attr;
     int part;
     float power;
     float dist;
@@ -892,7 +893,7 @@ static void reactionThread(SwordReaction *r)
 extern SwordCharacterCollision *GetCharacterClass(GameObj *obj);
 extern int ClipCollisionDirectCallBack(void *geometry, void *start, void *end,
     int *attributes, int (*filter)(int, int), int a5, int a6, int (*hit)(void *), GameObj *boss);
-extern long charrootdyn_getCollisionAttribute(void *geometry);
+extern EE_LONG charrootdyn_getCollisionAttribute(void *geometry);
 extern u_long128 *GetGeometryPointerSurfacePlane(void *geometry);
 extern char B_0019CEE0[];
 extern char rootPtn[];
@@ -1494,7 +1495,7 @@ static inline void dispWeaponBlur(GameObj *holder, GameObj *weapon, float tipOff
         base[1] = 0.0f;
         base[2] = z0;
         base[3] = 1.0f;
-        __asm__("" : "+m"(base)); /* keeps the two groups of stores apart */
+        ASM_BARRIER("" : "+m"(base)); /* keeps the two groups of stores apart */
         tip[0] = 0.0f;
         tip[1] = 0.0f;
         tip[2] = z1;
@@ -1536,7 +1537,7 @@ static inline void dispWeaponBlur(GameObj *holder, GameObj *weapon, float tipOff
                 void *q = quat;
 
                 quatRotTrans(cur0, q, rel0, center);
-                __asm__("" : : "r"(q));
+                ASM_BARRIER("" : : "r"(q));
                 do {
                     quatRotTrans(cur1, quat, rel1, center);
                 } while (0);
@@ -1594,7 +1595,7 @@ int CheckSwordIndicateAimPoint(GameObj *obj)
     return 0;
 }
 
-long GetSwordFlareHitPlaneAttribute(void)
+EE_LONG GetSwordFlareHitPlaneAttribute(void)
 {
     return swordFlareHitPlaneAttribute;
 }
@@ -1660,28 +1661,28 @@ static int isOtherObject(int a, int b)
     return a != b;
 }
 
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 
 /* Filter collision surfaces by the packed material and reaction flags. */
 static int swordSurfaceJudge(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long material = attribute & 0x7C000000UL;
-    unsigned long mode = attribute & (0xF000UL << 30);
-    unsigned long blocked = attribute & (0x8E00UL << 38);
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
+    unsigned EE_LONG blocked = attribute & (0x8E00ULL << 38);
 
     if (blocked != 0) {
         return 1;
     }
-    if (material == 0x04000000UL || material == 0x64000000UL
-        || material == 0x68000000UL || material == 0x6C000000UL || material == 0x24000000UL) {
+    if (material == 0x04000000ULL || material == 0x64000000ULL
+        || material == 0x68000000ULL || material == 0x6C000000ULL || material == 0x24000000ULL) {
         return 0;
     }
-    if (flags == (0xE000UL << 18) || flags == (0x8000UL << 18)
-        || flags == (0xB800UL << 20) || flags == (0xC000UL << 18)
-        || flags == (0xA000UL << 19) || flags == (0xA000UL << 18)
-        || mode == (0x8000UL << 28)) {
+    if (flags == (0xE000ULL << 18) || flags == (0x8000ULL << 18)
+        || flags == (0xB800ULL << 20) || flags == (0xC000ULL << 18)
+        || flags == (0xA000ULL << 19) || flags == (0xA000ULL << 18)
+        || mode == (0x8000ULL << 28)) {
         return 0;
     }
     return 1;

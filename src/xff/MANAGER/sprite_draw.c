@@ -1,5 +1,8 @@
 /* Draws screen rectangles straight through GS registers, one pixel per unit. */
-typedef unsigned long u64;
+
+#include "port.h"
+
+typedef unsigned EE_LONG u64;
 
 #define SPRITE 6
 #define TEXTURED (1 << 4)

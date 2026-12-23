@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "motion_ik.h"
 
@@ -41,11 +42,11 @@ void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
     FVEC tmp;
     IkWork *work = ik->work;
     char *params = resourceData(work->ref);
-    register int idx asm("$5");
+    register int idx REGPIN("$5");
     unsigned int nodeOffset;
     float *pos;
-    register float w asm("$f3");
-    register unsigned int offsets asm("$3");
+    register float w REGPIN("$f3");
+    register unsigned int offsets REGPIN("$3");
 
     if (*(int *)(params + 0x10) == 0) {
         idx = work->index;
@@ -53,16 +54,16 @@ void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
         vu0_quatMul(out->q, (float *)(idx * 16u + work->rotations), tmp);
         /* Keep the index live through the node offset calculation. */
         nodeOffset = idx * 64u;
-        __asm__("" : "+r"(nodeOffset) : "r"(idx));
+        ASM_BARRIER("" : "+r"(nodeOffset) : "r"(idx));
         vu0_quatMul(out->q, out->q, (float *)(nodeOffset + work->base->nodes + 0x20));
         offsets = work->offsets;
     } else {
-        register unsigned int base asm("$4");
+        register unsigned int base REGPIN("$4");
 
         base = work->rotations;
         idx = work->index;
         nodeOffset = idx * 64u;
-        __asm__("" : "+r"(nodeOffset) : "r"(idx));
+        ASM_BARRIER("" : "+r"(nodeOffset) : "r"(idx));
         *(s128 *)out->q = *(s128 *)(idx * 16u + base);
 
         offsets = work->offsets;
@@ -71,7 +72,7 @@ void get_temp_parameter_motion_ik_base(IkTemp *out, IkInterest *ik)
     /* Prepare the conversion argument and homogeneous coordinate before the copy. */
     pos = out->pos;
     w = 1.0f;
-    __asm__("" : "+r"(pos), "+f"(w), "+r"(offsets));
+    ASM_BARRIER("" : "+r"(pos), "+f"(w), "+r"(offsets));
     *(s128 *)out->ofs = *(s128 *)(nodeOffset + offsets + 0x30);
     out->pos[0] = *(float *)(params + 0x18);
     out->pos[1] = *(float *)(params + 0x1C);

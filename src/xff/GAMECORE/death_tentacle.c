@@ -1,5 +1,6 @@
 /* GAMECORE Source group is_LwsOrientObj .. AI_GetBaseWorkSize (no Original file name known): the path-following
  * AI, its ribbon trails and the death tentacle. Built with -fno-strict-aliasing. */
+#include "port.h"
 #include "game_object.h"
 #include "camera_class.h"
 #include "gc_global.h"
@@ -51,7 +52,7 @@ extern void glDisable(int);
 extern void glBegin(int);
 extern void glEnd(void);
 extern char *iosGetCurrentDC(void);
-extern void glSetReg(int, long);
+extern void glSetReg(int, EE_LONG);
 extern void glBlendFunc(int, int);
 extern void glZOffset(float);
 extern void glLoadMatrixf(void *);
@@ -63,7 +64,7 @@ extern char UnitMatrix[];
 extern Mesh *GetMeshClass(int);
 extern void modelResetSurface(int);
 extern void gsRegBegin(void);
-extern void gsReg(long, long);
+extern void gsReg(EE_LONG, EE_LONG);
 extern void gsRegEnd(void);
 extern void transMicroCode(int);
 extern void meshDisp(void *);
@@ -165,7 +166,7 @@ static void initStrandMotion(Motion *set)
 
 static inline void rotate(void *v0_, void *in, void *q)
 {
-    register void *v __asm__("$3") = v0_;
+    register void *v REGPIN("$3") = v0_;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -245,7 +246,7 @@ static inline void qconj(void *out, void *q)
 
 static inline void vadd3(void *out, void *a, void *b0)
 {
-    register void *b __asm__("$2") = b0;
+    register void *b REGPIN("$2") = b0;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                          "lqc2 vf6, 0x0(%2)
@@ -296,7 +297,7 @@ static inline void place(Strand *o, char *dir, char *base, char *out, char *offs
         ap = &XUnitVector;
     else
         ap = &YUnitVector;
-    { register s128 t __asm__("$3") = ap->q; axis.q = t; } __asm__ __volatile__("");
+    { register s128 t REGPIN("$3") = ap->q; axis.q = t; } ASM_BARRIER_VOLATILE("");
     GetDifferencialQuaternionWithNoRegularize(&q, &n, o->normal.f, &axis);
     qmul(&q, &q, o->quat.f);
     qconj(&qi, &q);
@@ -317,8 +318,8 @@ static void updateStrandHead(Strand *o, Motion *w)
 
 static inline void rotate_450B8(void *v, void *in, void *q)
 {
-    register void *axis asm("$4") = in;
-    register void *quat asm("$5") = q;
+    register void *axis REGPIN("$4") = in;
+    register void *quat REGPIN("$5") = q;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -389,12 +390,12 @@ static void updateStrandState(Strand *o)
                 pos.q = *pp;
                 rotate_450B8(fp, &ZUnitVector, lc->worldQuat);
             }
-            __asm__ __volatile__("" : "+r"(fp));
+            ASM_BARRIER_VOLATILE("" : "+r"(fp));
             dir.q = o->motion.path.vel.q;
             vu0_unit3(&dir);
             {
-                register Vec4 *f2 asm("$4") = &fwd;
-                __asm__("" : "+r"(f2));
+                register Vec4 *f2 REGPIN("$4") = &fwd;
+                ASM_BARRIER("" : "+r"(f2));
                 fp = f2;
             }
             if (-0.98480770f < vu0_dot3(&dir, fp))
@@ -525,9 +526,9 @@ static void startStrandPath(Strand *o, Swarm *src, int n)
 
 static inline void quatRotA(Vec4 *out0, Vec4 *quat0, Vec4 *vec0)
 {
-    register Vec4 *out __asm__("$2") = out0;
+    register Vec4 *out REGPIN("$2") = out0;
     Vec4 *vec = vec0;
-    register Vec4 *quat __asm__("$3") = quat0;
+    register Vec4 *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -563,7 +564,7 @@ static inline void quatRotA(Vec4 *out0, Vec4 *quat0, Vec4 *vec0)
 
 static inline void quatRotB(Vec4 *out, Vec4 *quat0, Vec4 *vec)
 {
-    register Vec4 *quat __asm__("$2") = quat0;
+    register Vec4 *quat REGPIN("$2") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -602,7 +603,7 @@ static inline void quatRotB(Vec4 *out, Vec4 *quat0, Vec4 *vec)
  * stops gcc keeping 0.5f in $f20 across the acos call. */
 static void getStrandTurnTarget(Strand *o, Vec4 *out0, Vec4 *dir)
 {
-    register Vec4 *out __asm__("$16") = out0;
+    register Vec4 *out REGPIN("$16") = out0;
     Vec4 q;
     Vec4 d;
     Vec4 axis;
@@ -613,8 +614,8 @@ static void getStrandTurnTarget(Strand *o, Vec4 *out0, Vec4 *dir)
     float half;
     float acs;
     Vec4 *pos = (Vec4 *)(o->origin.f);
-    register Vec4 *fwd __asm__("$18");
-    register Vec4 *ax __asm__("$17");
+    register Vec4 *fwd REGPIN("$18");
+    register Vec4 *ax REGPIN("$17");
 
     vu0_sub4(&d, o->above.f, pos);
     len = vu0_length3(&d);
@@ -645,7 +646,7 @@ static void getStrandTurnTarget(Strand *o, Vec4 *out0, Vec4 *dir)
     half = 0.5f;
     {
         float ang = acs * half * 32768.0f;
-        __asm__("" : "+f"(half), "+f"(acs));
+        ASM_BARRIER("" : "+f"(half), "+f"(acs));
         SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(ang / 3.14159251f), ax);
     }
     quatRotB(out, &q, fwd);
@@ -727,12 +728,12 @@ static float setTangentPath(Strand *o, Spline *w, Vec4 *tgt, float r, float spd)
     if (t < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-    register char *p20 __asm__("$17") = w->c.f;
-    register char *p50 __asm__("$16");
-    __asm__ __volatile__("" : : "r"(p20));
+    register char *p20 REGPIN("$17") = w->c.f;
+    register char *p50 REGPIN("$16");
+    ASM_BARRIER_VOLATILE("" : : "r"(p20));
     p50 = w->startPos.f;
     {
-    register char *a5 __asm__("$9") = w->endAccel.f;
+    register char *a5 REGPIN("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(p20, w->startVel.f, w->endVel.f, p50, w->endPos.f, a5, w->duration);
     }
     AI_GetAccelA3XYZ(w, w->startVel.f, p50, w->endPos.f, w->endAccel.f, p20, w->duration);
@@ -866,12 +867,12 @@ static void setWanderPath(Strand *o, Spline *w)
     w->endVel.f[1] = 0.0f;
     vu0_unit3(w->endVel.f);
     {
-    register int sb __asm__("$8");
+    register int sb REGPIN("$8");
     float k = 0.79999997f;
     __asm__("mfc1 %0, %1" : "=r"(sb) : "f"(k));
     vblend(w->endVel.f, &a, sb);
     }
-    { register float c __asm__("$f1") = 0.1f; w->endVel.f[1] = c; }
+    { register float c REGPIN("$f1") = 0.1f; w->endVel.f[1] = c; }
     vu0_scale4(w->endVel.f, w->endVel.f, two / vu0_length3b(w->endVel.f));
     vu0_clear(w->endAccel.f);
     t = o->stateTime;
@@ -880,7 +881,7 @@ static void setWanderPath(Strand *o, Spline *w)
     if (t < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-    register char *a5 __asm__("$9") = w->endAccel.f;
+    register char *a5 REGPIN("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
     AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
@@ -897,7 +898,7 @@ static inline s128 *layoutPos(char *obj)
  * through a pointer give the Original's copy order. */
 static void setApproachPath(char *o_in, Spline *w)
 {
-    register Strand *o __asm__("$19") = o_in;
+    register Strand *o REGPIN("$19") = o_in;
     Vec4 dir;
     int new_var;
     Vec4 t;
@@ -909,7 +910,7 @@ static void setApproachPath(char *o_in, Spline *w)
     float f;
     float lo;
     s128 *pd;
-    register char *p70 __asm__("$22");
+    register char *p70 REGPIN("$22");
 
     w->startPos.q = w->pos.q;
     ((Vec4 *)(w->endPos.f))->q = *layoutPos(o);
@@ -951,7 +952,7 @@ static void setApproachPath(char *o_in, Spline *w)
         if (w->duration < gcGlobalVar.animeDelta * o->speed)
             w->duration = gcGlobalVar.animeDelta * o->speed;
         {
-        register char *a5 __asm__("$9") = p70;
+        register char *a5 REGPIN("$9") = p70;
         AI_GetAccelC3XYZ(w->c.f, w->startVel.f, (char *)w + new_var, w->startPos.f, w->endPos.f, a5, w->duration);
         }
         AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, p70, w->c.f, w->duration);
@@ -1035,7 +1036,7 @@ static void setSwingPastPath(Strand *o, Spline *w)
     {
         Vec4 *z = &ZUnitVector;
 
-        __asm__("" : "+r"(z));
+        ASM_BARRIER("" : "+r"(z));
         rotateTo(pd, z, lc->worldQuat);
     }
     vu0_unit3(&dir);
@@ -1070,7 +1071,7 @@ static void setSwingPastPath(Strand *o, Spline *w)
     if (w->duration < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-        register char *a5 __asm__("$9") = w->endAccel.f;
+        register char *a5 REGPIN("$9") = w->endAccel.f;
 
         AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
@@ -1088,7 +1089,7 @@ static void setAttackPath(Strand *o, Spline *w)
     Vec4 pos;
     Vec4 dir;
     Vec4 *pd = &dir;
-    register Vec4 *pp __asm__("$17") = &pos;
+    register Vec4 *pp REGPIN("$17") = &pos;
     ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float t;
@@ -1096,23 +1097,23 @@ static void setAttackPath(Strand *o, Spline *w)
     float lim;
     void *po = &off;
 
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     pos.q = *(s128 *)lc->worldPos;
     rotate_nm(po, lc->worldQuat);
-    { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
+    { register void *pa REGPIN("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
     rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     vu0_scale4(w->startVel.f, w->vel.f, o->lastSpeed / o->speed);
     vu0_scale4(w->endVel.f, &dir, o->pathSpeed);
-    { register s128 a __asm__("$2") = pos.q;
+    { register s128 a REGPIN("$2") = pos.q;
       w->endPos.q = a; }
     w->startPos.q = w->pos.q;
     w40 = w->endVel.f;
     w->endAccel.q = ZeroVector.q;
     {
-        register char *r3 __asm__("$7") = w40;
+        register char *r3 REGPIN("$7") = w40;
         t = getTime_46580(w->pos.f, w->startVel.f, w->endPos.f, r3, o->pathSpeed + o->pathSpeed);
     }
     w->duration = t;
@@ -1123,7 +1124,7 @@ static void setAttackPath(Strand *o, Spline *w)
     if (w->duration < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-    register char *a5 __asm__("$9") = w->endAccel.f;
+    register char *a5 REGPIN("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w40, w->startPos.f, w->endPos.f, a5, w->duration);
     }
     AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
@@ -1137,22 +1138,22 @@ static void setAttackPathAtSpeed(Strand *o, Spline *w)
     Vec4 dir;
     Vec4 pos;
     Vec4 *pd = &dir;
-    register Vec4 *pp __asm__("$17") = &pos;
+    register Vec4 *pp REGPIN("$17") = &pos;
     ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float len;
     float a;
     void *po = &off;
 
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     pos.q = *(s128 *)lc->worldPos;
     rotate_nm(po, lc->worldQuat);
-    { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
+    { register void *pa REGPIN("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
     rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
-    { register s128 a __asm__("$2") = pos.q;
+    { register s128 a REGPIN("$2") = pos.q;
       w->endPos.q = a; }
     w->startPos.q = w->pos.q;
     vu0_sub4(&tmp, w->endPos.f, w->startPos.f);
@@ -1167,7 +1168,7 @@ static void setAttackPathAtSpeed(Strand *o, Spline *w)
     if (a < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-    register char *a5 __asm__("$9") = w->endAccel.f;
+    register char *a5 REGPIN("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
     AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
@@ -1181,21 +1182,21 @@ static void setAttackPathMinTime(Strand *o, Spline *w)
     Vec4 pos;
     Vec4 dir;
     Vec4 *pd = &dir;
-    register Vec4 *pp __asm__("$17") = &pos;
+    register Vec4 *pp REGPIN("$17") = &pos;
     ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float len;
     void *po = &off;
 
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     pos.q = *(s128 *)lc->worldPos;
     rotate_nm(po, lc->worldQuat);
-    { register void *pa __asm__("$4") = &off; VADD3(pp, pp, pa); }
+    { register void *pa REGPIN("$4") = &off; VADD3(pp, pp, pa); }
     dir.q = ZUnitVectorInv.q;
     rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
-    { register s128 a __asm__("$2") = pos.q;
+    { register s128 a REGPIN("$2") = pos.q;
       w->endPos.q = a; }
     vu0_sub4(&tmp, w->endPos.f, w->startPos.f);
     len = vu0_length3b(&tmp);
@@ -1205,7 +1206,7 @@ static void setAttackPathMinTime(Strand *o, Spline *w)
     if (w->duration < gcGlobalVar.animeDelta * o->speed)
         w->duration = gcGlobalVar.animeDelta * o->speed;
     {
-    register char *a5 __asm__("$9") = w->endAccel.f;
+    register char *a5 REGPIN("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
     AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
@@ -1284,7 +1285,7 @@ static void enterStrandState(Strand *o)
       w->path.duration = gcGlobalVar.animeDelta * o->speed;
     }
       {
-        register char *a5 __asm__("$9") = o->motion.path.endAccel.f;
+        register char *a5 REGPIN("$9") = o->motion.path.endAccel.f;
       AI_GetAccelC3XYZ(o->motion.path.c.f, o->motion.path.startVel.f, o->motion.path.endVel.f,
           o->motion.path.startPos.f, o->motion.path.endPos.f, a5, w->path.duration);
       }
@@ -1453,7 +1454,7 @@ static void resteerPath(Strand *o, Spline *p, float f21, float f22, float f20)
         s4 = p->startPos.f;
         s0 = p->endPos.f;
         s1 = p->endVel.f;
-        { register char *t1 asm("$9") = s7; AI_GetAccelC3XYZ(s6, s3, s1, s4, s0, t1, p->duration); }
+        { register char *t1 REGPIN("$9") = s7; AI_GetAccelC3XYZ(s6, s3, s1, s4, s0, t1, p->duration); }
         AI_GetAccelA3XYZ(p, s3, s4, s0, s7, s6, p->duration);
         s5 = p->b.f;
         AI_GetAccelB3XYZ(s5, s3, s1, s4, s0, s6, p->duration);
@@ -1541,7 +1542,7 @@ static void stepOffsetPath(Strand *o)
             return;
         q50 = w->startPos.f;
         do { gv = (char *)&gcGlobalVar; } while (0);
-        qc = q50; __asm__("" : "+r"(qc));
+        qc = q50; ASM_BARRIER("" : "+r"(qc));
         p60 = w->endPos.f;
         do {
             w->startPos.q = *(s128 *)((cur << 4) + (int)o->points);
@@ -1770,7 +1771,7 @@ static void drawStrandStrip(Strand *o, char *v)
     int k;
     float *al;
     float *ap;
-    register float one __asm__("$f20");
+    register float one REGPIN("$f20");
     char *p;
     float *t;
     char *q;
@@ -1788,7 +1789,7 @@ static void drawStrandStrip(Strand *o, char *v)
         texTransRequest(texSearchMopByName(sBossWorm), 0, 0);
         glEnable(3);
         glBegin(8);
-        glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000L);
+        glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000LL);
         glBlendFunc(5, 6);
         glDisable(4);
         glEnd();
@@ -1886,7 +1887,7 @@ static void buildStrandMesh(Strand *o, int mesh, int prev, int next, int start)
             float none = 0.0f;
 
             for (j = 0; j < 2; j++) {
-                __asm__("" : "+f"(none)); /* keeps 0.0f in a register */
+                ASM_BARRIER("" : "+f"(none)); /* keeps 0.0f in a register */
                 if (start < o->motion.reached - 2) {
                     F(cell(mesh, j, 0), 0xEC) = none;
                 } else if (start <= o->outCount) {
@@ -1901,7 +1902,7 @@ static void buildStrandMesh(Strand *o, int mesh, int prev, int next, int start)
             float none = 0.0f;
 
             for (j = 0; j < 2; j++) {
-                __asm__("" : "+f"(none));
+                ASM_BARRIER("" : "+f"(none));
                 if (start + i < o->motion.reached - 2) {
                     F(cell2(mesh, j, i), 0xEC) = none;
                 } else if (start + i <= o->outCount) {
@@ -2094,7 +2095,7 @@ static void moveStrandPoints(Strand *o, int count)
             if (n > 0)
                 pts[i].q = o->lastPoints[i - n].q;
         } else if (n > 0) {
-            register int next __asm__("$2"); /* i + 1, kept apart from the loop's own i + 1 */
+            register int next REGPIN("$2"); /* i + 1, kept apart from the loop's own i + 1 */
             float t;
             Spline *a = &o->motion.path;
             Spline *off = &o->motion.offset;
@@ -2277,51 +2278,51 @@ static void emergeStrandPoints(Strand *p)
     float s;
     float u[4] __attribute__((aligned(16)));
     int idx = findStrandExitPoint(p, u, p->outCount);
-    register char *base __asm__("$6");
+    register char *base REGPIN("$6");
     int i;
 
     p->outCount = idx;
     if (idx < p->pointCount && idx > 0 && p->emerging) {
-        register float *pd __asm__("$2") = d;
+        register float *pd REGPIN("$2") = d;
         base = p->points;
         {
-            register float *cur __asm__("$3") = (float *)(base + idx * 16);
-            register float *prv __asm__("$4") = cur - 4;
+            register float *cur REGPIN("$3") = (float *)(base + idx * 16);
+            register float *prv REGPIN("$4") = cur - 4;
             VSUB4(pd, prv, cur);
         }
         vu0_unit3(pd);
         {
-            register int si __asm__("$3");
+            register int si REGPIN("$3");
             __asm__ __volatile__("mfc1 %0, %1" : "=r"(si) : "f"(u[0]));
             VSCALE4(pd, si);
         }
         {
-            register float *pq __asm__("$5") = q;
-            register float *cur __asm__("$3") = (float *)((p->outCount << 4) + (int)base);
+            register float *pq REGPIN("$5") = q;
+            register float *cur REGPIN("$3") = (float *)((p->outCount << 4) + (int)base);
             vu0_add4(pq, cur, pd);
             {
-                register float *src __asm__("$4") = (float *)(p->origin.f);
+                register float *src REGPIN("$4") = (float *)(p->origin.f);
                 VSUB4(t, src, pq);
             }
         }
         {
-            register float *a __asm__("$2") = (float *)(p->motion.path.startPos.f);
+            register float *a REGPIN("$2") = (float *)(p->motion.path.startPos.f);
             VADD3_49FF8(a, t);
         }
         {
-            register float *a __asm__("$3") = (float *)(p->motion.path.pos.f);
+            register float *a REGPIN("$3") = (float *)(p->motion.path.pos.f);
             VADD3_49FF8(a, t);
         }
         {
-            register float *a __asm__("$2") = (float *)(p->motion.head.f);
+            register float *a REGPIN("$2") = (float *)(p->motion.head.f);
             VADD3_49FF8(a, t);
         }
         {
             float *c = (float *)base;
             i = 0;
             {
-                register int n __asm__("$3") = p->pointCount;
-                __asm__("" : "+r"(n));
+                register int n REGPIN("$3") = p->pointCount;
+                ASM_BARRIER("" : "+r"(n));
                 if (i >= n)
                     goto out;
             }
@@ -2420,7 +2421,7 @@ static int updateStrand(Strand *o)
     }
     if (o->state == 7)
         return 1;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     return 0;
 }
 
@@ -2555,7 +2556,7 @@ static void initStrand(Strand *o, int heap, Swarm *d, int lev)
             i = 1;
             goto check;
             loop:
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             P = A - 1;
             vu0_add4(A, P, &step);
             A->f[3] = h;

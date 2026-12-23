@@ -1,3 +1,4 @@
+#include "port.h"
 #include "common.h"
 #include "manager/sheetmgr.h"
 
@@ -37,8 +38,8 @@ extern unsigned char *B_0015D4A8;
 extern int B_0015D4AC;
 extern StageSegDef _StageSegDef;
 
-extern long iosGetTCount(void);
-extern void iosGetSecondFromTCount(long);
+extern EE_LONG iosGetTCount(void);
+extern void iosGetSecondFromTCount(EE_LONG);
 extern int iosCreateSema(int, int, int);
 extern int iosCreateThread(void *, void *, int, int, int);
 extern void iosStartThread(int, int);
@@ -119,7 +120,7 @@ void sheetMgrResolve(int all)
             Sheet *next = s->next;
             SheetXffHeader *t = s->hdr;
             SheetImport *entries = t->imp;
-            long start = iosGetTCount();
+            EE_LONG start = iosGetTCount();
 
             for (i = 0; i < t->nimp; i++) {
                 SheetImport *e = &entries[i];
@@ -692,7 +693,7 @@ static inline int cancelPair(SheetReq *req, int op0)
     SheetReq *e = B_00155478;
 
     if (e != 0) {
-        register int op asm("$6") = op0;
+        register int op REGPIN("$6") = op0;
 
         do {
             if (e->flags & 1) {
@@ -725,8 +726,8 @@ static void T_000E3230(void)
     SheetReq *req;
     int code;
     int *st;
-    register int idx asm("$17");
-    register int op asm("$5");
+    register int idx REGPIN("$17");
+    register int op REGPIN("$5");
 
     iosAddISchedulerTaskList(T_000E3150, 0);
     D_00139F2C = 1;
@@ -838,7 +839,7 @@ done:
     }
     WaitSema(B_00151860);
     push(&B_00155468, req);
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     if (D_00139F20 != 0 && ischedExecSubThread == 0
         && (D_00139F24->op == 1 || D_00139F24->op == 3 || D_00139F24->op == 5 || D_00139F24->op == 6)) {
         D_00139F24 = popAny();
@@ -1226,7 +1227,7 @@ void sheetMgrAdpcmIntLoad(int a, int b, int c, int d, int e, int f, int *result)
     SheetReqQueue *q;
     unsigned fl;
 
-    register int aa asm("$18") = a;
+    register int aa REGPIN("$18") = a;
     WaitSema(B_00151860);
     r = getSheetMgrReqEmpty();
     fl = r->flags;
@@ -1259,7 +1260,7 @@ void sheetMgrDirectFileLoad(int a, int b, int c, int d, int *result)
     SheetReqQueue *q;
     unsigned fl;
 
-    register int aa asm("$18") = a;
+    register int aa REGPIN("$18") = a;
     WaitSema(B_00151860);
     r = getSheetMgrReqEmpty();
     fl = r->flags;
@@ -1457,8 +1458,8 @@ static Sheet *func_000E4A90(void *xff, int arg, int index)
         o->xff = 0;
     isysResolveAllModuleObjHasUndefSymbol();
     {
-        register unsigned int u asm("$4") = o->flags;
-        register Sheet **g asm("$5");
+        register unsigned int u REGPIN("$4") = o->flags;
+        register Sheet **g REGPIN("$5");
 
         u |= 0x80000;
         g = &B_00151844;

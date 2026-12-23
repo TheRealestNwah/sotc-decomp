@@ -1,4 +1,5 @@
 /* Planes (normal in xyz, distance in w): distances, fitting points, crossings, slopes and conversions. */
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -397,8 +398,8 @@ static inline void project(float *out, float *plane, float *p)
  * and p to $v1 as in the Original. Listing p twice in the dot asm puts p0/p1 in the Original's registers. */
 int GetPlaneCrossPos(float *out, float *plane, float *p0, float *p1_)
 {
-    register float *p1 asm("$6") = p1_;
-    register float *p asm("$3");
+    register float *p1 REGPIN("$6") = p1_;
+    register float *p REGPIN("$3");
     float d0 = planeDistance(plane, p0);
     float d1 = planeDistance(plane, p1);
 

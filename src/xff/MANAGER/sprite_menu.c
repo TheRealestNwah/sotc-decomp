@@ -1,6 +1,7 @@
 /* MANAGER sprite menus: layers of parts with fades, cursor handling, the draw pass and the script-facing API.
  * Needs -fno-strict-aliasing. */
 
+#include "port.h"
 #include "manager/sprite_menu.h"
 
 extern void *DldSysUndefSymbol;
@@ -117,7 +118,7 @@ static float func_00093138(SpriteMenuAnim *c, SpriteMenuKey *k, int n, int unuse
         nm1 = n - 1;
         p = k;
         ct = c->t;
-        __asm__ ("" : "+f"(ct) : "r"(nm1));
+        ASM_BARRIER("" : "+f"(ct) : "r"(nm1));
         i = 0;
         if (i < n) {
             pt = p->t;
@@ -631,8 +632,8 @@ static void func_000943F8(SpriteMenuObj *o)
     SpriteMenu *c = o->type == SPRITE_MENU ? &o->script.menu : 0;
     SpriteMenuLayer *e;
     SpriteMenuCursor *sub;
-    register SpriteMenuPart *l asm("$17");
-    register SpriteMenuPartDef *info asm("$20");
+    register SpriteMenuPart *l REGPIN("$17");
+    register SpriteMenuPartDef *info REGPIN("$20");
     int flags;
     int old;
     int n;
@@ -1000,12 +1001,12 @@ static void func_00095218(Sprite *out, SpriteMenuLayer *dp, SpriteMenuPartDef *o
             continue;
         }
         {
-            register Sprite *o4 __asm__("$4");
+            register Sprite *o4 REGPIN("$4");
             SpriteTexture *v = ((TexRef *)symValueAgain(&p->ref))->tex;
 
             o4 = out;
             out->tex = v;
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             spriteSetPosition(o4, obj->x + p->x, obj->y + p->y);
         }
         spriteSetScale(out, p->scaleX, p->scaleY);
@@ -1048,7 +1049,7 @@ static void func_00095458(Sprite *spr, SpriteMenuLayer *layout, SpriteMenuPartDe
     if (width > 0 && glyphs != 0) {
         table = *(Table11 *)"0123456789";
         iosSPrintf(buf, "%d", text->value);
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         x = 0.0f;
         y = x;
         if (strlen(buf) < (unsigned int)width) {
@@ -1247,11 +1248,11 @@ static void func_00095C08(SpriteMenuObj *unused, SpriteMenuLayer *m, float scale
             SpriteMenuSetSpriteObjectParam(spr, ent);
             s = (float)o->value * 0.01f;
             {
-                register float h __asm__("$f15");
-                register float w __asm__("$f14") = o->w;
+                register float h REGPIN("$f15");
+                register float w REGPIN("$f14") = o->w;
 
                 h = o->h;
-                __asm__("" : "+r"(o) : "f"(h)); /* the UV loads come last, as in the Original */
+                ASM_BARRIER("" : "+r"(o) : "f"(h)); /* the UV loads come last, as in the Original */
                 spriteSetTextureCoordinateUV(spr, o->u, o->v, w * s, h);
             }
             spriteSetScale(spr, o->scaleX * s, o->scaleY);
@@ -1579,12 +1580,12 @@ static inline int getLayerNo(SpriteMenuObj *o, int type, int hash)
 
 static inline void setDispFlag(SpriteMenuObj *o, int type, int i, int disp)
 {
-    register int ne __asm__("$3") = type ^ SPRITE_MENU;
+    register int ne REGPIN("$3") = type ^ SPRITE_MENU;
     SpriteMenu *c;
-    register int state __asm__("$5");
+    register int state REGPIN("$5");
     SpriteMenuLayer *e;
 
-    __asm__("" : "+r"(ne));
+    ASM_BARRIER("" : "+r"(ne));
     c = ne ? 0 : &o->script.menu;
     e = &c->layers[i];
     if (disp) {
@@ -1610,18 +1611,18 @@ static inline void setDispFlag(SpriteMenuObj *o, int type, int i, int disp)
             break;
         }
     }
-    __asm__("" : : "r"(state));
+    ASM_BARRIER("" : : "r"(state));
 }
 
 /* SpriteMenuSetDispFlag on the layer SpriteMenuGetLayerNoByHash finds, both inlined. The object type is read once and
  * shared; the empty asm keeps gcc from also sharing the menu address, which the Original computes again. */
 void SpriteMenuSetDispFlagByHash(SpriteMenuObj *o_, int hash, int disp)
 {
-    register SpriteMenuObj *o __asm__("$4") = o_;
+    register SpriteMenuObj *o REGPIN("$4") = o_;
     int type = o->type;
     int no = getLayerNo(o, type, hash);
 
-    __asm__("" : "+r"(o));
+    ASM_BARRIER("" : "+r"(o));
     setDispFlag(o, type, no, disp);
 }
 

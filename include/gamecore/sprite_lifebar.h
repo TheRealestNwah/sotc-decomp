@@ -1,6 +1,8 @@
 #ifndef GAMECORE_SPRITE_LIFEBAR_H
 #define GAMECORE_SPRITE_LIFEBAR_H
 
+#include "port.h"
+
 /* Pad-hint slots (B_0019CCD0): showGauge selects a slot, updateGaugeFade ages and fades them each frame.
    One file: with showGauge defined here, reorg fills the gameMode branch like the Original. */
 typedef struct {
@@ -97,10 +99,10 @@ typedef struct {
    into the variables, which keeps the Original's mov.s copies. */
 typedef struct {
     float f[18];
-    unsigned long pad : 49;
-    unsigned long a : 2;
-    unsigned long b : 2;
-    unsigned long rest : 11;
+    unsigned EE_LONG pad : 49;
+    unsigned EE_LONG a : 2;
+    unsigned EE_LONG b : 2;
+    unsigned EE_LONG rest : 11;
 } Spr;
 
 typedef struct {
@@ -231,7 +233,7 @@ extern float iosGetCosf(float);
 extern float iosGetSinf(float);
 extern int getDrawScreenHeight(void);
 extern void iosFTOI4Vector(int *, float *);
-extern void gsReg(int, long);
+extern void gsReg(int, EE_LONG);
 extern float D_0017B000;
 extern struct { float f0; float f4; float f8; } D_0017B008;
 #define B_0019CCD0_v3 (*(struct { int pad0; float f4; } *)&B_0019CCD0)

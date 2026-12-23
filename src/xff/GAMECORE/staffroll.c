@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gamecore/staffroll.h"
 
 extern void *DldSysUndefSymbol;
@@ -10,7 +11,7 @@ extern void drawDemoBar(int, int, float);
 extern void fadeOut(int, int, float);
 extern int getDrawScreenHeight(void);
 extern int getDrawScreenWidth(void);
-extern void gsReg(long, long);
+extern void gsReg(EE_LONG, EE_LONG);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void iosDlPopLayer(void);
@@ -72,11 +73,11 @@ static int staffRollDrawChar(int x, int y, unsigned int c)
 
     /* '!' to 'z' */
     if (((c + 0xDF) & 0xFF) < 0x5A) {
-        gsReg(8, ((long)s0 << 4) | 0xA | ((long)s1 << 14) | ((long)t0 << 24) | ((long)t1 << 34));
-        gsReg(3, (long)u0 | ((long)v0 << 16));
-        gsReg(4, (long)x0 | ((long)y0 << 16) | 0xFFFE524F00000000L);
-        gsReg(3, (long)u1 | ((long)v1 << 16));
-        gsReg(4, (long)x1 | ((long)y1 << 16) | 0xFFFE524F00000000L);
+        gsReg(8, ((EE_LONG)s0 << 4) | 0xA | ((EE_LONG)s1 << 14) | ((EE_LONG)t0 << 24) | ((EE_LONG)t1 << 34));
+        gsReg(3, (EE_LONG)u0 | ((EE_LONG)v0 << 16));
+        gsReg(4, (EE_LONG)x0 | ((EE_LONG)y0 << 16) | 0xFFFE524F00000000LL);
+        gsReg(3, (EE_LONG)u1 | ((EE_LONG)v1 << 16));
+        gsReg(4, (EE_LONG)x1 | ((EE_LONG)y1 << 16) | 0xFFFE524F00000000LL);
     }
     return x + (charW << 4);
 }
@@ -127,7 +128,7 @@ static void staffRollDrawLine(int y, unsigned char *str, int mode)
     }
     alpha = alpha < 0 ? 0 : (alpha > 0x80 ? 0x80 : alpha);
     {
-        register int hy __asm__("$3");
+        register int hy REGPIN("$3");
         int hx;
         hy = (sh >> 1) << 4;
         hx = (sw >> 1) << 4;
@@ -135,17 +136,17 @@ static void staffRollDrawLine(int y, unsigned char *str, int mode)
         x -= hx;
     }
     gsRegBegin();
-    gsReg(1, (long)B_00188640[0] | ((long)B_00188640[1] << 8) | ((long)B_00188640[2] << 16) | ((long)alpha << 24) | 0x3F80000000000000L);
+    gsReg(1, (EE_LONG)B_00188640[0] | ((EE_LONG)B_00188640[1] << 8) | ((EE_LONG)B_00188640[2] << 16) | ((EE_LONG)alpha << 24) | 0x3F80000000000000LL);
     if (D_0017A848 != 0) {
         int yy;
         px = x + D_0017A840;
         yy = y + D_0017A844;
         s = str;
-        gsReg(0x42, 0x8000000042L);
+        gsReg(0x42, 0x8000000042LL);
         for (; *s != 0; s++)
             px = staffRollDrawChar(px, yy, *s);
     }
-    gsReg(0x42, 0x8000000044L);
+    gsReg(0x42, 0x8000000044LL);
     px = x;
     for (s = str; *s != 0; s++)
         px = staffRollDrawChar(px, y, *s);
@@ -189,7 +190,7 @@ static int staffRollDrawPage(void *tex)
     gsRegBegin();
     gsReg(0x14, 0x60);
     gsReg(0x47, 0x31001);
-    gsReg(0x42, (0x80L << 32) | 0x44);
+    gsReg(0x42, (0x80LL << 32) | 0x44);
     gsReg(0, 0x156);
     gsRegEnd();
     for (i = 0; i < count; i++, e++) {
@@ -252,7 +253,7 @@ static int staffRollDrawPage(void *tex)
                         *p = D_0017A858[k].c;
                         do {
                             p++;
-                            __asm__("");
+                            ASM_BARRIER("");
                             *p = p[strlen(D_0017A858[k].name) - 1];
                         } while (*p != 0);
                     }
@@ -274,7 +275,7 @@ static int staffRollDrawPage(void *tex)
     gsRegBegin();
     gsReg(8, 0);
     gsReg(0x47, 0x5100D);
-    gsReg(0x42, (0x80L << 32) | 0x44);
+    gsReg(0x42, (0x80LL << 32) | 0x44);
     gsRegEnd();
     iosDlPopLayer();
     iosFree(buf);
