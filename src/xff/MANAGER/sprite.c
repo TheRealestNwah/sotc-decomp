@@ -1,4 +1,4 @@
-/* Sprites: setup, and drawing with or without rotation. */
+/* Sprites: setup, drawing with or without rotation, and setters. */
 #include "manager/sprite.h"
 
 typedef struct {
@@ -13,6 +13,7 @@ extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void iosGetSinCosf(float angle, float *sincos);
 extern void *iosMallocAlign(void *, int, int);
+extern void iosFree(void *);
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
 extern void texTransRequest(int, int, int);
@@ -20,6 +21,7 @@ extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int, u64);
 
+extern u8 D_00136240[];
 extern float D_00136248[];
 extern float D_00136258[];
 
@@ -663,4 +665,91 @@ void *spriteCreateObject(void *heap, SpriteTexture *tex)
     Sprite *s = iosMallocAlign(heap, 0x50, 0x10);
     spriteInitObject(s, tex);
     return s;
+}
+
+void spriteDeleteObject(Sprite *s)
+{
+    iosFree(s);
+}
+
+void spriteSetPosition(Sprite *s, float x, float y)
+{
+    s->x = x;
+    s->y = y;
+}
+
+void spriteSetTextureCoordinateST(Sprite *s, float u, float v, float w, float h)
+{
+    s->u48.flags.uvMode = 1;
+    s->s0 = u;
+    s->t0 = v;
+    s->s1 = u + w;
+    s->t1 = v + h;
+}
+
+void spriteSetTextureCoordinateSTFromUV(Sprite *s, float u, float v, float w, float h)
+{
+    SpriteTexInfo *info = s->tex->info;
+    float invWidth = 1.0f / (1 << info->size.tw);
+    float invHeight = 1.0f / (1 << info->size.th);
+
+    s->u48.flags.uvMode = 1;
+    u += 0.5f;
+    v += 0.5f;
+    s->s0 = u * invWidth;
+    s->s1 = (u + w) * invWidth;
+    s->t0 = v * invHeight;
+    s->t1 = (v + h) * invHeight;
+}
+
+void spriteSetTextureCoordinateUV(Sprite *s, float u, float v, float w, float h)
+{
+    s->u0 = (int)u;
+    s->v0 = (int)v;
+    s->u1 = (int)(u + w);
+    s->v1 = (int)(v + h);
+    s->u48.flags.uvMode = 0;
+    s->w = w;
+    s->h = h;
+}
+
+void spriteSetColor(Sprite *s, int r, int g, int b, int a)
+{
+    s->r = r;
+    s->g = g;
+    s->b = b;
+    s->a = a;
+}
+
+void spriteSetScale(Sprite *s, float x, float y)
+{
+    s->scaleX = x;
+    s->scaleY = y;
+}
+
+void spriteSetRotation(Sprite *s, float rotation)
+{
+    s->u48.rotation = rotation;
+}
+
+void spriteSetBlendMode(Sprite *s, unsigned int mode, unsigned int source, unsigned int destination)
+{
+    s->u48.flags.mode = mode;
+    s->u48.flags.source = source;
+    s->u48.flags.destination = destination;
+}
+
+void spriteSetFade(Sprite *s, float fade)
+{
+    s->fade = fade;
+}
+
+void spriteSetPriority(Sprite *s, signed char priority)
+{
+    s->u48.order.priority = priority;
+}
+
+void *getSpriteDispFlag(void)
+{
+    return D_00136240;
 }
