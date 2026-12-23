@@ -1,4 +1,5 @@
 /* GAMECORE script conditions: the SCRCondition* tests (and two volume checks) a layout script branches on. */
+#include "script_ctrl_work.h"
 #include "common.h"
 
 typedef union { s128 q; float f[4]; int i[4]; } VecU;
@@ -44,7 +45,7 @@ extern int GetDamagerClassDamageSheetType(int *);
 extern int nico_GetCharacterAttackedGPAttr(void *, int);
 extern void GetGeometryPointerPosition(VecU *, void *);
 extern void SCRGetTargetPosXZDirOnMyCtrlGeo(VecU *, void *, VecU *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int getLastPassagePointIdx(char *);
 extern int getLastPassageAreaIdx(char *);
 extern char *getPointDataByAreaIdx(char *, int, int);
@@ -217,7 +218,7 @@ int SCRConditionDamagedPosRight(void *a)
 /* Way points and the passage path. */
 int SCRConditionLastPassagePointEventID(void *o, int id)
 {
-    char *w = getSCRDataCtrlWork(o);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(o);
     int pi = getLastPassagePointIdx(w);
     char *p = getPointDataByAreaIdx(w, pi, getLastPassageAreaIdx(w));
     if (p != 0 && id == *(short *)(p + 0x1C))
@@ -228,7 +229,7 @@ int SCRConditionLastPassagePointEventID(void *o, int id)
 int SCRConditionNextPointEventID(void *a, int id)
 {
     char *pt;
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     char *p = getPassageWork(w, 0);
     if (p != 0) {
         pt = getPointDataByAreaIdx(w, *(short *)(p + 0x14), *(int *)(p + 0x1C));
@@ -240,7 +241,7 @@ int SCRConditionNextPointEventID(void *a, int id)
 
 int SCRConditionNowPassagePointEventID(void *o, int id)
 {
-    char *w = getSCRDataCtrlWork(o);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(o);
     int pi = getNowPassagePointIdx(w);
     char *p = getPointDataByAreaIdx(w, pi, getNowPassageAreaIdx(w));
     if (p != 0 && id == *(short *)(p + 0x1C))
@@ -250,7 +251,7 @@ int SCRConditionNowPassagePointEventID(void *o, int id)
 
 int SCRConditionNowPassagePointEventIDRange(void *actor, int lo, int hi)
 {
-    char *work = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(actor);
     int point = getNowPassagePointIdx(work);
     char *data = getPointDataByAreaIdx(work, point, getNowPassageAreaIdx(work));
     int id;
@@ -267,10 +268,10 @@ int SCRConditionNowPassagePointEventIDRange(void *actor, int lo, int hi)
 int SCRConditionCheckWayOrientAttainPlayer(void *a)
 {
     int i, j;
-    char *w = getSCRDataCtrlWork(a);
-    char *l = w + 0x2038;
-    execPointListSort(w, l, *(int *)(*(char **)(w + 0x407C) + 0x134));
-    return getNearPoint(w, 0, &i, &j, l, *(int *)(*(char **)(w + 0x407C) + 0x134), 1, 1);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
+    char *l = (char *)w + 0x2038;
+    execPointListSort(w, l, (int)w->playerLayout->worldPos);
+    return getNearPoint(w, 0, &i, &j, l, (int)w->playerLayout->worldPos, 1, 1);
 }
 
 static inline void vecNormalize(float *dst, float *src)
@@ -374,7 +375,7 @@ static inline void matApply(float *out, float *m, float *v)
 
 int SCRConditionCheckAngleToNextPoint(void *obj, float deg)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     char *l = GetLayoutClass(obj);
     float *p = ((float *)getPassageWork(w, 0));
     Vec4 m[4];
@@ -411,27 +412,27 @@ static inline int *dldObj(void *h)
 /* Collision attribute of what the player, the object or the horse stands on. */
 int SCRConditionPlayerParentColAttr(void *a, int b, int c, int d, int e, int f, int g, int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     int *o = dldObj(h);
     int ok;
     int r;
 
     if (o != 0 && o[2] != 0) {
         ok = 0;
-        if (ColCont2_IsParentObj(getPlayerColCont2(*(int *)(w + 0x4078)), o))
+        if (ColCont2_IsParentObj(getPlayerColCont2((int)w->player), o))
             ok = 1;
     } else {
         ok = dldTable(h) == 0;
     }
     r = 0;
     if (ok)
-        r = ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), e, f) != 0;
+        r = ColCont2_IsColStatus(getPlayerColCont2((int)w->player), e, f) != 0;
     return r;
 }
 
 int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, long type, long from, long to)
 {
-    char *w = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
     long step = 0x200000;
     long x;
 
@@ -441,7 +442,7 @@ int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, lo
             return 0;
     }
     for (x = from; x <= to; x += step) {
-        if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), type, x))
+        if (ColCont2_IsColStatus(getPlayerColCont2((int)w->player), type, x))
             return 1;
     }
     return 0;
@@ -450,7 +451,7 @@ int SCRConditionPlayerParentRangeColAttr(void *actor, int a1, int a2, int a3, lo
 int SCRConditionPlayerParentColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, long type, long val,
                                                      int a6, unsigned int *h)
 {
-    char *w;
+    SCRDataCtrlWork *w;
     int *t;
     int *o;
     int ok;
@@ -462,20 +463,20 @@ int SCRConditionPlayerParentColAttrAndEquipmentCheck(void *actor, int a1, int a2
     o = (t != 0 && t != DldSysUndefSymbol) ? (int *)t[4] : 0;
     if (o != 0 && o[2] != 0) {
         ok = 0;
-        if (ColCont2_IsParentObj(getPlayerColCont2(*(int *)(w + 0x4078)), o))
+        if (ColCont2_IsParentObj(getPlayerColCont2((int)w->player), o))
             ok = 1;
     } else {
         ok = dldTable(h) == 0;
     }
     if (!ok)
         return 0;
-    return ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), type, val) != 0;
+    return ColCont2_IsColStatus(getPlayerColCont2((int)w->player), type, val) != 0;
 }
 
 int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, int a2, int a3, long type,
         long from, long to)
 {
-    char *w;
+    SCRDataCtrlWork *w;
     long step;
     long x;
 
@@ -490,7 +491,7 @@ int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, i
             return 0;
     }
     for (x = from; x <= to; x += step) {
-        if (ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), type, x))
+        if (ColCont2_IsColStatus(getPlayerColCont2((int)w->player), type, x))
             return 1;
     }
     return 0;
@@ -498,19 +499,18 @@ int SCRConditionPlayerParentRangeColAttrAndEquipmentCheck(void *actor, int a1, i
 
 int SCRConditionPlayerRidingHorse(void *actor)
 {
-    return nico_GetPlayerCharacterRidingHorseObject((*(int *)((char *)(((void *)getSCRDataCtrlWork(actor))) +
-            0x4078))) != 0;
+    return nico_GetPlayerCharacterRidingHorseObject(((int)getSCRDataCtrlWork(actor)->player)) != 0;
 }
 
 signed char SCRConditionPlayerWaterIn(void *actor)
 {
     int temp_v0_2;
     int var_a0;
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
-    temp_v0 = ((void *)getSCRDataCtrlWork(actor));
-    temp_v0_2 = nico_GetPlayerCharacterRidingHorseObject((*(int *)((char *)(temp_v0) + 0x4078)));
-    var_a0 = (*(int *)((char *)(temp_v0) + 0x4078));
+    temp_v0 = getSCRDataCtrlWork(actor);
+    temp_v0_2 = nico_GetPlayerCharacterRidingHorseObject(((int)temp_v0->player));
+    var_a0 = ((int)temp_v0->player);
     if (temp_v0_2 != 0) {
         var_a0 = temp_v0_2;
     }
@@ -519,12 +519,12 @@ signed char SCRConditionPlayerWaterIn(void *actor)
 
 int SCRConditionDamagedPlayer(void *actor)
 {
-    return *GetDamageClass((*(int *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4078))) != 0;
+    return *GetDamageClass((int)getSCRDataCtrlWork(actor)->player) != 0;
 }
 
 int SCRConditionPlayerDamagedType(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    int *dmg = GetDamageClass(*(void **)(getSCRDataCtrlWork(a) + 0x4078));
+    int *dmg = GetDamageClass(getSCRDataCtrlWork(a)->player);
 
     if (*dmg == 1) {
         unsigned int v = *h;
@@ -661,7 +661,7 @@ int SCRConditionMyselfControlModeCheck(void *a, int b, int c, int d, int e, int 
 
 int SCRConditionPlayerMotionCheck(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = GetCharacterClass(*(void **)(getSCRDataCtrlWork(a) + 0x4078)) + 0x1C0;
+    char *w = GetCharacterClass(getSCRDataCtrlWork(a)->player) + 0x1C0;
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
@@ -672,8 +672,8 @@ int SCRConditionPlayerMotionCheck(void *a, int b, int c, int d, int e, int f, in
 
 int SCRConditionPlayerMotionShiftCheck(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
-    char *m = GetCharacterClass(*(void **)(w + 0x4078)) + 0x1C0;
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
+    char *m = GetCharacterClass(w->player) + 0x1C0;
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     int ret = 0;
@@ -681,14 +681,14 @@ int SCRConditionPlayerMotionShiftCheck(void *a, int b, int c, int d, int e, int 
     char *p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
     if (p == *(char **)(m))
-        ret = *(signed char *)(GetCharacterClass(*(void **)(w + 0x4078)) + 0x360) != 0;
+        ret = *(signed char *)(GetCharacterClass(w->player) + 0x360) != 0;
     return ret;
 }
 
 int SCRConditionPlayerLastMotionShiftCheck(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
-    char *m = GetCharacterClass(*(void **)(w + 0x4078)) + 0x1C0;
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
+    char *m = GetCharacterClass(w->player) + 0x1C0;
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     int ret = 0;
@@ -696,19 +696,19 @@ int SCRConditionPlayerLastMotionShiftCheck(void *a, int b, int c, int d, int e, 
     char *p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
     if (p == *(char **)(m + 4))
-        ret = *(signed char *)(GetCharacterClass(*(void **)(w + 0x4078)) + 0x360) != 0;
+        ret = *(signed char *)(GetCharacterClass(w->player) + 0x360) != 0;
     return ret;
 }
 
 int SCRConditionPlayerControlModeCheck(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     char *p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-    return p == *(char **)(GetCharacterClass(*(void **)(w + 0x4078)) + 0x750);
+    return p == *(char **)(GetCharacterClass(w->player) + 0x750);
 }
 
 /* Height, hit and path progress. */
@@ -739,8 +739,7 @@ int SCRConditionPlayerLessGlobalY(void *actor, float fparg0)
     int var_a0;
 
     var_a0 = 1;
-    if (!((*(float *)((char *)((*(void **)((char *)((*(void **)((char *)(((void *)getSCRDataCtrlWork(actor))) +
-            0x407C))) + 0x134))) + 4)) <= fparg0)) {
+    if (!((*(float *)((char *)((*(void **)((char *)(((char *)getSCRDataCtrlWork(actor)->playerLayout)) + 0x134))) + 4)) <= fparg0)) {
         var_a0 = 0;
     }
     return var_a0;
@@ -753,22 +752,22 @@ int SCRConditionMyselfKeepHit(void *actor)
 
 int SCRConditionPlayerTorch(void *actor)
 {
-    return getTorchInfo(*(void **)(((char *)((void *)getSCRDataCtrlWork(actor))) + 0x4078));
+    return getTorchInfo(getSCRDataCtrlWork(actor)->player);
 }
 
 int SCRConditionAPFinish(void *actor)
 {
-    return getPathExFinish(((void *)getSCRDataCtrlWork(actor)), 2);
+    return getPathExFinish(getSCRDataCtrlWork(actor), 2);
 }
 
 int SCRConditionGPFinish(void *actor)
 {
-    return getPathExFinish(((void *)getSCRDataCtrlWork(actor)), 5);
+    return getPathExFinish(getSCRDataCtrlWork(actor), 5);
 }
 
 int SCRConditionPPFinish(void *actor)
 {
-    return getPathExFinish(((void *)getSCRDataCtrlWork(actor)), 9);
+    return getPathExFinish(getSCRDataCtrlWork(actor), 9);
 }
 
 int SCRConditionPPPassageNum(int a, int n)
@@ -778,40 +777,40 @@ int SCRConditionPPPassageNum(int a, int n)
 
 int SCRConditionGPChanged(void *actor)
 {
-    char *work = ((void *)getSCRDataCtrlWork(actor));
-    return changedGPIndex(actor, work, *(void **)(work + 0x4078));
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(actor);
+    return changedGPIndex(actor, work, work->player);
 }
 
 int SCRConditionAPChanged(void *actor)
 {
-    return changedAPIndex(actor, ((void *)getSCRDataCtrlWork(actor)));
+    return changedAPIndex(actor, getSCRDataCtrlWork(actor));
 }
 
 int SCRConditionDPGroupIDChanged(void *a, int b, int c, int d, int e, int f, int g, int name)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     return changedDPGroupID(a, w, getDPGroupID(a, name), -1);
 }
 
 int SCRConditionGPOrDPGroupIDChanged(void *a, int b, int c, int d, int e, int f, int g, int group)
 {
     int ret = 0;
-    char *w = ((void *)getSCRDataCtrlWork(a));
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     int id = getDPGroupID(a, group);
 
-    if (changedGPIndex(a, w, *(void **)(w + 0x4078)) || changedDPGroupID(a, w, id, -1))
+    if (changedGPIndex(a, w, w->player) || changedDPGroupID(a, w, id, -1))
         ret = 1;
     return ret;
 }
 
 int SCRConditionWayFinish(void *actor)
 {
-    return getWayFinish(((void *)getSCRDataCtrlWork(actor)));
+    return getWayFinish(getSCRDataCtrlWork(actor));
 }
 
 int SCRConditionPathStatus(void *actor)
 {
-    return getPathStatus(((void *)getSCRDataCtrlWork(actor)));
+    return getPathStatus(getSCRDataCtrlWork(actor));
 }
 
 int SCRConditionPathPassageNum(int a, int n)
@@ -827,17 +826,17 @@ int SCRConditionPathPassageNumOver(int a, int n)
 /* Sight, distance and angle to the player or the boss. */
 int SCRConditionPlayerInSight(void *actor)
 {
-    return (*(int *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x405C));
+    return *(int *)((char *)getSCRDataCtrlWork(actor) + 0x405C);
 }
 
 int SCRConditionPlayerInLost(void *actor)
 {
-    return (*(int *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x405C)) == 0;
+    return *(int *)((char *)getSCRDataCtrlWork(actor) + 0x405C) == 0;
 }
 
 int SCRConditionInstantaneousPlayerInSight(void *actor)
 {
-    return (*(long *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4060)) != 0;
+    return *(long *)((char *)getSCRDataCtrlWork(actor) + 0x4060) != 0;
 }
 
 int SCRConditionOverDistanceToPlayerWorldXZ(void *actor, float fparg0)
@@ -845,7 +844,7 @@ int SCRConditionOverDistanceToPlayerWorldXZ(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4080)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->playerDistXZ)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -856,7 +855,7 @@ int SCRConditionLessDistanceToPlayerWorldXZ(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!((*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4080)) <= fparg0)) {
+    if (!(getSCRDataCtrlWork(actor)->playerDistXZ <= fparg0)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -867,7 +866,7 @@ int SCRConditionOverDistanceToPlayerWorld(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4084)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->playerDist)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -878,7 +877,7 @@ int SCRConditionLessDistanceToPlayerWorld(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!((*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4084)) <= fparg0)) {
+    if (!(getSCRDataCtrlWork(actor)->playerDist <= fparg0)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -889,7 +888,7 @@ int SCRConditionAnglePlayerWorldXZ(void *actor, float limit)
     int result;
 
     result = 1;
-    if (!(fabsf(*(float *)((char *)((void *)getSCRDataCtrlWork(actor)) + 0x4068))
+    if (!(fabsf(*(float *)((char *)getSCRDataCtrlWork(actor) + 0x4068))
           <= limit * 0.0174532925f)) {
         result = 0;
     }
@@ -947,7 +946,7 @@ static inline void matApplyRev(float *out, float *m, float *v)
 
 int SCRConditionRootAnglePlayerWorldXZ(void *obj, float min, float max)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     char *l = GetLayoutClass(obj);
     char *ch = GetCharacterClass(obj);
     Vec4 m[4];
@@ -956,7 +955,7 @@ int SCRConditionRootAnglePlayerWorldXZ(void *obj, float min, float max)
 
     quatPosToMatrix(m[0], (float *)(ch + 0x470), *(float **)(l + 0x134));
     matInverseSync(m[0], m[0]);
-    matApplyRev(d.f, m[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
+    matApplyRev(d.f, m[0], w->playerLayout->worldPos);
     d.f[1] = 0;
     vecNormalize(d.f, d.f);
     a = iosGetATan2fExact(d.f[0], d.f[2]);
@@ -1019,7 +1018,7 @@ int SCRConditionModeLapsedTime(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40A4)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->modeTime)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1030,7 +1029,7 @@ int SCRConditionOrientLapsedTime(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40A8)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->orientTime)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1041,7 +1040,7 @@ int SCRConditionVolumeTime0(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40AC)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->volumeTime0)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1050,7 +1049,7 @@ int SCRConditionVolumeTime0(void *actor, float fparg0)
 int SCRConditionVolumeCheckForPlayerPos(void *a, int b, int c, int d, int e, int f, int g, int h, int vol)
 {
     char buf[0x60] __attribute__((aligned(16)));
-    char *p = *(char **)(getSCRDataCtrlWork(a) + 0x407C);
+    char *p = (char *)getSCRDataCtrlWork(a)->playerLayout;
     if (equipmentInvisibilityCloak())
         return 0;
     return CheckPositionInsideOfJudgeVolumeObject(buf, a, vol, *(int *)(p + 0x134));
@@ -1071,12 +1070,12 @@ int SCRFuncVolumeCheckByGameObj(void *actor, int a1, int a2, int a3, int a4, int
 {
     char work[0x60];
     s128 pos;
-    char *w = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
     int *o = dldObj(h);
 
     if (equipmentInvisibilityCloak())
         return 0;
-    pos = **(s128 **)(*(char **)(w + 0x407C) + 0x134);
+    pos = *(s128 *)w->playerLayout->worldPos;
     if (o != 0) {
         void *vol = (void *)o[2];
 
@@ -1253,7 +1252,7 @@ int SCRConditionAttackPassageTime(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40D0)))) {
+    if (!(fparg0 <= *(float *)((char *)getSCRDataCtrlWork(actor) + 0x40D0))) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1318,15 +1317,15 @@ int SCRConditionMyselfWeakDamaged(void *actor, int a1, int a2, int a3, int t0, l
 
 int SCRConditionExecGazeToPlayer(void *obj)
 {
-    char *w = getSCRDataCtrlWork(obj);
-    char *p = w + 0x3CC0;
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
+    char *p = w->gaze;
     char *x = *(char **)(GetCharacterClass(obj) + 0x110C);
 
     if (*(int *)(p + 0x14) != 0) {
-        if (*(int *)(p + 0x30) == *(int *)(w + 0x4078))
+        if (*(int *)(p + 0x30) == (int)w->player)
             return *(int *)(x + 0x68);
-    } else if (getPassageNum(w) < 2 && *(int *)(w + 0x3A0) == 0) {
-        if (*(int *)(w + 0x94) == *(int *)(w + 0x4078))
+    } else if (getPassageNum(w) < 2 && *(int *)((char *)w + 0x3A0) == 0) {
+        if (*(int *)((char *)w + 0x94) == (int)w->player)
             return *(int *)(x + 0x68);
     }
     return 0;
@@ -1397,7 +1396,7 @@ int SCRConditionOverRandomVal(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40B4)))) {
+    if (!(fparg0 <= getSCRDataCtrlWork(actor)->random)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1408,7 +1407,7 @@ int SCRConditionLessRandomVal(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!((*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x40B4)) <= fparg0)) {
+    if (!(getSCRDataCtrlWork(actor)->random <= fparg0)) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1442,8 +1441,8 @@ int SCRConditionCheckGameObjLwsPlayMode(void *a, int mode, int c, int d, int e, 
 
 int SCRConditionOverLengthXZPlayerFromGp(void *actor, float dist)
 {
-    char *w = getSCRDataCtrlWork(actor);
-    float *g = getGoalPointDataByAreaIdx(w, *(int *)(w + 0x3C90), *(int *)(w + 0x3C8C));
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
+    float *g = getGoalPointDataByAreaIdx(w, *(int *)((char *)w + 0x3C90), *(int *)((char *)w + 0x3C8C));
     float d;
 
     if (g == 0)
@@ -1465,8 +1464,8 @@ int SCRConditionOverLengthXZPlayerFromGp(void *actor, float dist)
 
 int SCRConditionLessLengthXZPlayerFromGp(void *actor, float dist)
 {
-    char *w = getSCRDataCtrlWork(actor);
-    float *g = getGoalPointDataByAreaIdx(w, *(int *)(w + 0x3C90), *(int *)(w + 0x3C8C));
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(actor);
+    float *g = getGoalPointDataByAreaIdx(w, *(int *)((char *)w + 0x3C90), *(int *)((char *)w + 0x3C8C));
     float d;
 
     if (g == 0)
@@ -1551,9 +1550,9 @@ int SCRConditionUnderWaterByBoneForHorse(void *actor, int a1, int a2, int a3, in
 
 int SCRConditionPPCheck(void *actor)
 {
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
-    temp_v0 = ((void *)getSCRDataCtrlWork(actor));
+    temp_v0 = getSCRDataCtrlWork(actor);
     return getConnectPPointIdx(temp_v0, (*(int *)((char *)(temp_v0) + 0x3C90)),
             (*(int *)((char *)(temp_v0) + 0x3C8C))) >= 2;
 }
@@ -1573,7 +1572,7 @@ int SCRConditionEyeModeLapsedTime(void *actor, float fparg0)
     int var_v0;
 
     var_v0 = 1;
-    if (!(fparg0 <= (*(float *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4108)))) {
+    if (!(fparg0 <= *(float *)((char *)getSCRDataCtrlWork(actor) + 0x4108))) {
         var_v0 = 0;
     }
     return var_v0;
@@ -1583,7 +1582,7 @@ int SCRConditionModeStatusByGameObj(void *a, int b, int c, int d, int e, int f, 
 {
     int none;
     int *o = dldObj(h1);
-    char *w;
+    SCRDataCtrlWork *w;
 
     if (o == 0 || o[2] == 0)
         return 0;
@@ -1591,7 +1590,7 @@ int SCRConditionModeStatusByGameObj(void *a, int b, int c, int d, int e, int f, 
     if (none)
         return 0;
     w = getSCRDataCtrlWork((void *)o[2]);
-    return dldResolve(h2) == *(char **)(w + 0x409C);
+    return dldResolve(h2) == w->mode;
 }
 
 int SCRConditionExistSoundBow(int a, int b, int c, int d)
@@ -1601,41 +1600,41 @@ int SCRConditionExistSoundBow(int a, int b, int c, int d)
 
 int SCRConditionModeStatusByMySelf(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     char *p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-    return p == *(char **)(w + 0x409C);
+    return p == w->mode;
 }
 
 int SCRConditionOldModeStatusByMySelf(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     char *p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
             *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-    return p == *(char **)(w + 0x4098);
+    return p == w->oldMode;
 }
 
 int SCRConditionSpecifiedModeByMySelf(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     unsigned int v;
     int off;
     char *t;
     char *p;
 
-    if (*(int *)(w + 0x4094) != 0) {
+    if (w->modeShifted != 0) {
         v = *h;
         off = v & 0x3FFFF;
         t = off != 0 ? *(char **)((char *)h - off) : 0;
         p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
                 *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-        if (p == *(char **)(w + 0x4098))
+        if (p == w->oldMode)
             return 1;
     }
     return 0;
@@ -1643,19 +1642,19 @@ int SCRConditionSpecifiedModeByMySelf(void *a, int b, int c, int d, int e, int f
 
 int SCRConditionModeShiftByMySelf(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     unsigned int v;
     int off;
     char *t;
     char *p;
 
-    if (*(int *)(w + 0x4094) != 0) {
+    if (w->modeShifted != 0) {
         v = *h;
         off = v & 0x3FFFF;
         t = off != 0 ? *(char **)((char *)h - off) : 0;
         p = (t != 0 && t != (char *)DldSysUndefSymbol) ?
                 *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-        if (p == *(char **)(w + 0x409C))
+        if (p == w->mode)
             return 1;
     }
     return 0;
@@ -1678,7 +1677,7 @@ int SCRConditionChkDisplayOmakeCompleteAlert(void *actor, int hard)
 
 int SCRConditionTargetAttrOfInside(void *actor, int a, int b, int c, long mask, long value)
 {
-    return value == (*(long *)(getSCRDataCtrlWork(actor) + 0x4190) & mask);
+    return value == (getSCRDataCtrlWork(actor)->insideAttr & mask);
 }
 
 int SCRConditionCheckGameClearCnt(int a, int n)
@@ -1704,41 +1703,40 @@ int SCRConditionArrowParentOverNum(int a, int n)
 int SCRConditionWeaponHitAttr(void *a, int b, int c, int d, int mask, int val)
 {
     if (val != -1)
-        return val == (getPlayerWeaponHitAttr(*(int *)(getSCRDataCtrlWork(a) + 0x4078)) & mask);
-    return (getPlayerWeaponHitAttr(*(int *)(getSCRDataCtrlWork(a) + 0x4078)) & mask) != 0;
+        return val == (getPlayerWeaponHitAttr((int)getSCRDataCtrlWork(a)->player) & mask);
+    return (getPlayerWeaponHitAttr((int)getSCRDataCtrlWork(a)->player) & mask) != 0;
 }
 
 int SCRConditionReturnStartMyself(void *actor)
 {
-    return (*(int *)((char *)(((void *)getSCRDataCtrlWork(actor))) + 0x4198));
+    return getSCRDataCtrlWork(actor)->startedByFlag;
 }
 
 int SCRConditionPlayerBossParentOverTime(void *actor, float time)
 {
-    return time <= *(float *)((char *)getPlayerColCont2(*(void **)(((char *)((void *)getSCRDataCtrlWork(actor))) +
-            0x4078)) + 0x24);
+    return time <= *(float *)((char *)getPlayerColCont2(getSCRDataCtrlWork(actor)->player) + 0x24);
 }
 
 int SCRConditionCheckBuryingWormCtrl(void *actor)
 {
-    char *work;
+    SCRDataCtrlWork *work;
 
-    work = ((void *)getSCRDataCtrlWork(actor));
-    if (*(int *)(work + 0x4090) == 3) {
-        return getBuryingWormCtrlWork(work + 0x3D10);
+    work = getSCRDataCtrlWork(actor);
+    if (work->moveType == 3) {
+        return getBuryingWormCtrlWork(work->moveCtrl);
     }
     return 0;
 }
 
 int SCRConditionAttainRange(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *range)
 {
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     AttainRange save;
     int r;
 
-    save = *(AttainRange *)(w + 0x3E0);
+    save = *(AttainRange *)((char *)w + 0x3E0);
     setSCRAttainRange(w, range);
-    r = chkAttainExecLayout(w, w + 0x60, GetLayoutClass(a), GetCharacterClass(a));
+    r = chkAttainExecLayout(w, (char *)w + 0x60, GetLayoutClass(a), GetCharacterClass(a));
     setAttainRangeStruct(w, &save);
     return r == 1;
 }
@@ -1765,7 +1763,7 @@ int SCRConditionBossDeathStartMotion(void)
 {
     int none;
     void *obj;
-    char *work;
+    SCRDataCtrlWork *work;
 
     obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
     if (obj != 0) {
@@ -1774,8 +1772,8 @@ int SCRConditionBossDeathStartMotion(void)
             return 0;
         }
         work = getSCRDataCtrlWork(obj);
-        if (*(int *)(GetCharacterClass(obj) + 0x750) == *(int *)(work + 0x4170)) {
-            if (*((int *)GetAnimationClass(obj)) != *(int *)(work + 0x4160)) {
+        if (*(int *)(GetCharacterClass(obj) + 0x750) == work->deathControlMode) {
+            if (*((int *)GetAnimationClass(obj)) != work->tentacleMotion) {
                 return 1;
             }
         }
@@ -1787,7 +1785,7 @@ int SCRConditionBossDeathLoopMotion(void)
 {
     int none;
     void *obj;
-    char *work;
+    SCRDataCtrlWork *work;
 
     obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
     if (obj != 0) {
@@ -1796,7 +1794,7 @@ int SCRConditionBossDeathLoopMotion(void)
             return 0;
         }
         work = getSCRDataCtrlWork(obj);
-        if (*((int *)GetAnimationClass(obj)) == *(int *)(work + 0x4160)) {
+        if (*((int *)GetAnimationClass(obj)) == work->tentacleMotion) {
             return 1;
         }
     }
