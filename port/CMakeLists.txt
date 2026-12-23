@@ -206,7 +206,7 @@ set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
   -fno-strict-aliasing -ffp-contract=off)
 
-# KERNEL and GAMECORE linked whole, with stubs for what's missing and the modules' data
+# All Game code linked whole, with stubs for what's missing and the modules' data
 # bound (tools/port_link.py). Needs the owner's XFFs in iso/; build it with
 # `cmake --build <dir> --target game_link`, run it with the Disc image.
 set(SOTC_ISO "${PROJECT_SOURCE_DIR}/../iso")
@@ -215,7 +215,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   find_program(SOTC_LLVM_NM llvm-nm HINTS "C:/Program Files/LLVM/bin" REQUIRED)
   file(GLOB SOTC_LINKED_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/KERNEL/*.c"
-    "${PROJECT_SOURCE_DIR}/../src/xff/GAMECORE/*.c")
+    "${PROJECT_SOURCE_DIR}/../src/xff/MANAGER/*.c" "${PROJECT_SOURCE_DIR}/../src/xff/GAMECORE/*.c")
   add_library(sotc_linked_game OBJECT EXCLUDE_FROM_ALL ${SOTC_LINKED_SOURCES})
   target_compile_definitions(sotc_linked_game PRIVATE TARGET_PC)
   target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0)
