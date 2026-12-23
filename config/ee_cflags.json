@@ -1,7 +1,4 @@
 {
-  "src/xff/GAMECORE/CAM_doit_obstacle_avoid_cntrl.c": ["-fno-strict-aliasing"],
-  "src/xff/GAMECORE/CAM_doit_target_offset.c": ["-fno-strict-aliasing"],
-  "src/xff/GAMECORE/CAM_doit_view_cut_avoid_cntrl.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/EndMessageScript.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/PlayDemoCameraOrient.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/T_00077088.c": ["-fno-strict-aliasing"],
@@ -10,6 +7,7 @@
   "src/xff/GAMECORE/bgm_script.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/bird_ctrl.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/boss_work.c": ["-fno-strict-aliasing"],
+  "src/xff/GAMECORE/camera_common.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_default_angle.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_dist_to_look_at.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/camera_etc_condition.c": ["-fno-strict-aliasing"],
@@ -25,7 +23,6 @@
   "src/xff/GAMECORE/func_00026238.c": ["-fno-gcse", "-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_00079220.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_0007EF98.c": ["-fno-strict-aliasing"],
-  "src/xff/GAMECORE/func_000DDAC0.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_000E6140.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_000E70B8.c": ["-fno-strict-aliasing"],
   "src/xff/GAMECORE/func_000E7C38.c": ["-fno-strict-aliasing"],
