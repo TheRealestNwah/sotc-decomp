@@ -26,10 +26,10 @@ struct sdk_vif_stats {
 /* The registers, as after a reset of the channel. */
 void sdk_vif_reset(void);
 
-/* Takes `words` 32-bit words of a VIF1 stream, read from where they are in
- * memory (DIRECT data aligns to it); codes and data may be split between
- * calls. */
-void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words);
+/* Takes `words` 32-bit words of a VIF1 stream, the first of which is word
+ * `at` of its quadword (DIRECT data aligns to one); codes and data may be
+ * split between calls. */
+void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words, uint32_t at);
 
 /* Whether the stream is inside DIRECT data. */
 int sdk_vif_in_direct(void);

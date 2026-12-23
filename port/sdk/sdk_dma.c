@@ -50,11 +50,11 @@ int sceDmaSync(sceDmaChan *chan, int mode, int timeout)
 
 /* A DMA address (bit 31: scratchpad, else physical) as a pointer to qwords
  * quadwords of game memory, or NULL. */
-static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords)
+static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords, uint32_t align)
 {
     uint32_t size = qwords * 16, ram = lowmem_init();
 
-    if (!ram || addr & 15)
+    if (!ram || addr % align)
         return NULL;
     if (addr & DMA_SPR) {
         uint32_t spr = addr & ~DMA_SPR;
@@ -74,13 +74,13 @@ static void emit(sceDmaChan *chan, const uint8_t *data, uint32_t qwords)
         if (sdk_gs_translator())
             gs_translator_gif(sdk_gs_translator(), 3, data, (size_t)qwords * 16);
     } else if (chan == &chans[SCE_DMA_VIF1]) {
-        sdk_vif_feed(sdk_gs_translator(), data, qwords * 4);
+        sdk_vif_feed(sdk_gs_translator(), data, qwords * 4, 0);
     }
 }
 
 int sceDmaSendN(sceDmaChan *chan, uint32_t addr, uint32_t qwc)
 {
-    const uint8_t *data = dma_ptr(addr, qwc);
+    const uint8_t *data = dma_ptr(addr, qwc, 16);
 
     if (!data || (chan != &chans[SCE_DMA_VIF1] && chan != &chans[SCE_DMA_GIF])) {
         stats.errors++;
@@ -102,7 +102,7 @@ int sceDmaSend(sceDmaChan *chan, uint32_t addr)
         return -1;
     stats.sends++;
     for (uint32_t n = 0; n < MAX_TAGS; n++) {
-        const uint8_t *tag = dma_ptr(addr, 1), *data;
+        const uint8_t *tag = dma_ptr(addr, 1, 16), *data;
         uint32_t lo, hi, qwc, id, next = 0, data_addr;
         int done = 0;
 
@@ -116,7 +116,7 @@ int sceDmaSend(sceDmaChan *chan, uint32_t addr)
         /* With TTE a VIF channel sends the tag's upper half first; outside
          * DIRECT data, where it would be two VIF codes. */
         if (chan == &chans[SCE_DMA_VIF1] && (chan->chcr & SDK_DMA_CHCR_TTE) && !sdk_vif_in_direct())
-            sdk_vif_feed(sdk_gs_translator(), tag + 8, 2);
+            sdk_vif_feed(sdk_gs_translator(), tag + 8, 2, 2);
         data_addr = addr + 16;
         switch (id) {
         case TAG_REFE:
@@ -150,7 +150,9 @@ int sceDmaSend(sceDmaChan *chan, uint32_t addr)
             done = 1;
             break;
         }
-        data = dma_ptr(data_addr, qwc);
+        /* Data the Original's compiler aligned to a quadword, as the hardware
+         * needs, the port's may not have: it can read from anywhere. */
+        data = dma_ptr(data_addr, qwc, 4);
         if (!data)
             break;
         emit(chan, data, qwc);

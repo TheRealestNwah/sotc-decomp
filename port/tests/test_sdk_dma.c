@@ -285,7 +285,7 @@ static void test_vif_unpack(void)
     uint32_t v[4];
 
     sdk_vif_reset();
-    sdk_vif_feed(NULL, (const uint8_t *)w, sizeof(w) / 4);
+    sdk_vif_feed(NULL, (const uint8_t *)w, sizeof(w) / 4, 0);
     vu = sdk_vif_vu1();
     memcpy(v, vu->mem + 0x12 * 16, 16); /* TOPS is BASE until a call */
     CHECK_EQ(v[0], 1u);
@@ -304,7 +304,7 @@ static void test_vif_unpack(void)
     CHECK_EQ(sdk_vif_stats()->ignored, 0u);
     CHECK_EQ(vu->top, 0x10u);
     /* The next data goes to the other buffer. */
-    sdk_vif_feed(NULL, (const uint8_t *)w + 2 * 4, 5);
+    sdk_vif_feed(NULL, (const uint8_t *)w + 2 * 4, 5, 2);
     memcpy(v, vu->mem + 0x32 * 16, 16);
     CHECK_EQ(v[0], 1u);
 }
