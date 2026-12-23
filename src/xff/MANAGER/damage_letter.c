@@ -830,10 +830,22 @@ static int func_000EBC78(void *db)
     return 1;
 }
 
+/* Letter type callback: calls the function a header holds on the data behind it. */
+static void func_000EBD60(void *arg, DamageLetterHead *head)
+{
+    ((void (*)(void *, void *))head->func)(arg, head->data);
+}
+
 void _SetMultiCastLetterReceiverInfo(DamageLetterHead *head, int func, void *src, unsigned int n)
 {
     head->func = (void (*)(void))func;
     memcpy(head->data, src, n);
+}
+
+/* Letter type callback: fills a 0x80-byte block with 0x7E. */
+static void func_000EBDD0(void *p)
+{
+    memset(p, 0x7E, 0x80);
 }
 
 void _SetLetterKindVariable(void *dst, const void *src, unsigned int n)
