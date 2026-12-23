@@ -127,29 +127,7 @@ typedef struct {
     int f8;
     FaceSurface *surface;
 } Collision;
-typedef struct { float length0, length, limit; } ClothLength;
-typedef struct { int unk0; int rows; int cols; char padC[0x1C]; void *lengths; } ClothDesc;
-typedef struct { int unk0[4]; FVec4 *points; int unk14; } ClothRow;
-typedef struct { ClothDesc *desc; int unk4; int unk8; ClothRow *rows; } Cloth;
 typedef struct { float f0, f4, f8, fC; short s10, s12, s14; } ClothParam;
-typedef struct {
-    char pad0[4];
-    float scale;
-    float limit;
-} ChainParam;
-typedef struct {
-    char pad0[0x28];
-    ChainParam *param;
-} ChainDef;
-typedef struct {
-    char pad0[0x10];
-    Quad *pos;
-} ChainNode;
-typedef struct {
-    ChainDef *def;
-    char pad4[0xC - 4];
-    ChainNode *node;
-} Chain;
 typedef struct {
     void *obj;
     float radius;

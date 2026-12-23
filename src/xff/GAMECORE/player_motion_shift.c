@@ -65,12 +65,12 @@ static inline char *dldResolveChar(unsigned int *h)
                : 0;
 }
 
-static inline int checkClothSurface(char *characterClass, float limit)
+static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
 {
     int result = 1;
 
-    if (*(signed char *)(characterClass + 0x362)) {
-        if (*(float *)(characterClass + 0x10C4) > limit) {
+    if (characterClass->underwater) {
+        if (characterClass->waterDepth > limit) {
             return 0;
         }
         return result;

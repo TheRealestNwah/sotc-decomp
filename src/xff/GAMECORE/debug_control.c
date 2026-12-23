@@ -1847,7 +1847,7 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 if (I(sub, 0x54) >= 0)
                     kprintfContextCentering(ctx, RO_0017C580, F(sub, 0x58));
                 if (chara->underwater != 0)
-                    kprintfContextCentering(ctx, RO_0017C598, F(chara, 0x10C4), F(chara, 0x10CC));
+                    kprintfContextCentering(ctx, RO_0017C598, chara->waterDepth, chara->waterAboveHead);
                 func_00002DB8(chara, ctx);
             }
         }
