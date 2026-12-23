@@ -131,7 +131,17 @@ BRANCH_LABEL_LINE_RE = re.compile(r"^\s*\.L[0-9A-F]{8}:\s*$")
 STACK_FRAME_RE = re.compile(r"^addiu\s+\$sp,\s*\$sp,\s*-")
 
 
-def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
+# Function starts label_inner_functions can't tell by itself, found by reading
+# the code (issue #5824). Each follows a return.
+NAMED_STARTS = {
+    "KERNEL": {0x2D720},  # no reference, no stack frame
+    "GAMECORE": {0x794E0, 0xDF200},  # the split cuts their bodies in two
+}
+
+
+def label_inner_functions(
+    sec: SectionAsm, named: frozenset[int] | set[int] = frozenset()
+) -> tuple[list[str], list[str]]:
     """Add an `alabel func_XXXXXXXX` where a function starts inside one that
     spimdisasm ran on into it (an unreferenced static has no symbol, so the
     disassembly continues the previous function through it).
@@ -143,6 +153,9 @@ def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
       has no jump-table `jr`, which could reach anything after it;
     - something says it's an entry: a `j`/`jal` relocation targets it, or a
       stack frame is set up (`addiu $sp, $sp, -N`) before its first branch.
+    An address in `named` (NAMED_STARTS) only has to follow a return.
+    A `jlabel` is no function label: spimdisasm also puts one on a function it
+    only knows from a table in .rodata.
     Returns the new lines and the names added."""
     entries = {
         sec.base + r.addend
@@ -153,17 +166,21 @@ def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
     insns: list[tuple[int, int, str, str]] = []
     starts: set[int] = set()  # indexes into insns where spimdisasm starts a function
     labelled: set[int] = set()  # addresses with a symbol label
-    pending = False
+    tables: set[int] = set()  # starts with only a jlabel
+    pending = ""
     for i, text in enumerate(sec.lines):
-        if re.match(r"\s*(?:glabel|alabel|jlabel|ehlabel|dlabel)\s", text):
-            pending = True
+        if m := re.match(r"\s*(glabel|alabel|jlabel|ehlabel|dlabel)\s", text):
+            pending = m.group(1)
             continue
         if m := LINE_RE.match(text):
             address = int(m.group(2), 16)
             if pending:
                 starts.add(len(insns))
-                labelled.add(address)
-                pending = False
+                if pending == "jlabel":
+                    tables.add(len(insns))
+                else:
+                    labelled.add(address)
+                pending = ""
             insns.append((i, address, m.group(5), m.group(6).strip()))
 
     bounds = sorted(starts | {0, len(insns)})
@@ -175,23 +192,25 @@ def label_inner_functions(sec: SectionAsm) -> tuple[list[str], list[str]]:
             if mnemonic.startswith("b") or mnemonic == "j":
                 if m := BRANCH_TARGET_RE.search(operands):
                     branches.append((address, int(m.group(1), 16)))
-        for k in range(2, len(body)):
+        for k in range(0 if lo in tables else 2, len(body)):
             _, address, mnemonic, operands = body[k]
-            if mnemonic == "nop":
+            if mnemonic == "nop" or lo + k < 2:
                 continue
-            j = k - 1
-            while j >= 2 and body[j][2] == "nop":
+            j = lo + k - 1
+            # Back over the alignment, but not over a delay slot's nop.
+            while j >= 2 and insns[j][2] == "nop" and insns[j - 1][2] not in ("j", "jr"):
                 j -= 1
-            stop_mnemonic, stop_operands = body[j - 1][2], body[j - 1][3]
+            stop_mnemonic, stop_operands = insns[j - 1][2], insns[j - 1][3]
             if not (stop_mnemonic == "j" or (stop_mnemonic == "jr" and stop_operands == "$ra")):
                 continue
             if address in labelled:
                 continue
-            if any(m == "jr" and o != "$ra" for _, _, m, o in body[:k]):
+            entry = address in named
+            if not entry and any(m == "jr" and o != "$ra" for _, _, m, o in body[:k]):
                 continue
-            if any((s < address) != (t < address) for s, t in branches):
+            if not entry and any((s < address) != (t < address) for s, t in branches):
                 continue
-            entry = address in entries
+            entry = entry or address in entries
             if not entry:
                 for _, _, m, o in body[k:]:
                     if m.startswith("b") or m.startswith("j"):
@@ -429,7 +448,7 @@ def split(xff: Path, out_dir: Path, obj_dir: Path) -> tuple[Path, Fixups, list[s
 
     for sec in sections:
         if sec.name == ".text":
-            sec.lines, _ = label_inner_functions(sec)
+            sec.lines, _ = label_inner_functions(sec, NAMED_STARTS.get(module_name, set()))
 
     order = {".text": 0, ".vutext": 1, ".data": 2, ".vudata": 3, ".rodata": 4, ".bss": 5}
     sections.sort(key=lambda s: order.get(s.name, 9))
