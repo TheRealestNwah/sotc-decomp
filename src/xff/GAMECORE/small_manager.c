@@ -1,141 +1,175 @@
-#include "common.h"
+#include "gamecore/small_manager.h"
 
-typedef union {
-    s128 q;
-    float f[4];
-} Vec4;
-
-typedef struct {
-    s128 pos;
-    char pad10[4];
-    short type;
-    short max;
-    short nflags;
-    short flagBase;
-    char pad1C[8];
-    float radius;
-    char pad28[8];
-} Point;
-
-typedef struct {
-    long a;
-    long b;
-} Quad;
-
-typedef struct Node {
-    int obj;
-    int obj2;
-    int loaded;
-    int fp;
-    int tails;
-    char pad14[0xC];
-    Point data;
-    short id;
-    short idx;
-    int busy;
-    struct Node *next;
-} Node;
-
-typedef struct {
-    int n;
-    Node *head;
-    Node *tail;
-} List;
-
-typedef struct {
-    int id;
-    int idx;
-    float dist;
-    Point *point;
-    List list;
-} Rec;
-
-typedef struct {
-    int count;
-    Rec rec[10];
-} Table;
-
-typedef struct {
-    Table old;
-    Table cur;
-    List free;
-    List pool;
-    char pad250[0x9D0 - 0x250];
-    int max;
-    int group;
-    int full;
-} Mgr;
-
-typedef struct {
-    char pad0[0xC];
-    int flagged;
-    int group;
-    char pad14[4];
-    void *(*geo)(s128 *, s128 *, void *, Point *, int);
-    int needGeo;
-    int boss;
-    char pad24[0xC];
-    int refs;
-} AnimalType;
-
-typedef struct {
-    void *a;
-    void *pos;
-    void *rot;
-    void *scale;
-    int x8;
-    void *model;
-    float x40;
-    int x44;
-    void *geo;
-    int z0;
-    int z1;
-    int one;
-    int x14;
-    int z2;
-    int z3;
-} LoadArgs;
-
-typedef struct {
-    char a[0x9E0];
-    char b[0x13C0 - 0x9E0];
-    int f13C0;
-    int f13C4;
-    int f13C8;
-    int f13CC;
-    int f13D0;
-} SmallMgr;
-
-extern char SH_SmallAnimalTypeDEFAULT[];
-extern char gcGlobalVar[];
-extern char rootPtn[];
-extern char ZeroPoint[];
-extern int *DldSysUndefSymbol;
-extern const float RO_001800A4;
-extern SmallMgr B_0019B870;
 #define MGR B_0019B870
 
-extern void **isysGroupForFirst(void *, int);
-extern void **isysGroupForNext(void **, int);
-extern void isysGroupForExit(void *, int);
-extern char *getLayoutPointData(void *, int);
-extern int gexsFlagChk(int, int);
-extern int tailsFlagChk(int, int);
-extern int bossStatGetDeadBossNum(void);
-extern unsigned int iosGetMallocRootPtnRemainSize(void);
-extern int stagemanager_checkstageAlreadyLoadedByStrptr(void *);
-extern int stagemanager_getStageNumberWithStageDataStrptr(void *);
-extern void stagemanager_loadstage_nowait_norefcount(int);
-extern void getStageLayoutGeometryPointer(void *, int, void *);
-extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
-extern int loadObj(void *, LoadArgs *, void *, void *, int, int);
-extern int func_000B6A58(Mgr *, List *, int, int);
-extern unsigned int *func_000B7460(Node *);
-extern int func_000B74C0(Rec *, int);
-extern int func_000B7500(Rec *);
-extern int func_000B7540(Table *);
-extern Node *func_000B75B0(Mgr *, int);
-extern Node *func_000B7600(Mgr *, int, int);
+static void func_000B5318(Node *a);
+static void func_000B53E0(char *c, int a1, int a2);
+static void func_000B5548(Mgr *m, char *layout);
+static int func_000B6A58(char *w, List *list, int a2, int a3);
+static int func_000B7220(char *w, List *list, Node *n, int group);
+static void func_000B7318(char *a);
+static void func_000B7360(char *p);
+static void func_000B7388(GroupTable *table, int key);
+static int *func_000B7460(char *p);
+static int func_000B74C0(char *p, int key);
+static int func_000B7500(char *p);
+static int func_000B7540(Table *table);
+static Node *func_000B75B0(Mgr *o, int id);
+static Node *func_000B7600(Mgr *o, int a, int b);
+
+/* Per-frame update for the given layout owner; with obj == 0 it shuts the manager down. Clears the tail flags once
+   the saved clock is more than a day old, fills both pools and frees nodes when memory is low. */
+void updateSmallManager(void *obj)
+{
+    void *layout;
+    long now;
+    long t;
+    int hi, lo;
+    char clk[16];
+
+    if (obj == 0) {
+        if (B_0019B870.f13CC != 0) {
+            terminateSmallManager();
+            func_000B53E0(B_0019B870.a, 10, 0);
+            func_000B53E0(B_0019B870.b, 20, 1);
+            B_0019B870.f13CC = 0;
+            B_0019B870.f13D0 = 1;
+        }
+        return;
+    }
+    layout = GetLayoutClass(obj);
+    B_0019B870.f13CC = 1;
+    B_0019B870.f13C0 = 0;
+    B_0019B870.f13C4 = 0;
+    B_0019B870.f13C8 = 0;
+    hi = _gameWorkChk(9);
+    lo = _gameWorkChk(10);
+    iosGetClock(clk);
+    now = iosGetClockSecond(clk);
+    t = ((unsigned long)hi << 32) | (unsigned int)lo;
+    if (now != 0 && t != 0 && difftime(t, now) > 86400.0) {
+        tailsFlagsAllClr();
+        _gameWorkSet(9, 0);
+        _gameWorkSet(10, 0);
+    }
+    func_000B5548(B_0019B870.a, layout);
+    func_000B5548(B_0019B870.b, layout);
+    if (iosGetMallocRootPtnRemainSize() < 0x100000) {
+        func_000B7388(B_0019B870.b, 0);
+        func_000B7388(B_0019B870.a, 0);
+        func_000B7388(B_0019B870.b, 1);
+        func_000B7388(B_0019B870.a, 1);
+    }
+}
+
+/* Unloads a node's objects and drops its type's stage reference, unloading the stage with the last one. */
+static void func_000B5318(Node *a)
+{
+    AnimalType *types;
+
+    if (a->obj2)
+        unloadObj(a->obj2);
+    if (a->obj)
+        unloadObj(a->obj);
+    if (!a->loaded)
+        return;
+    types = SH_SmallAnimalTypeDEFAULT.types;
+    types[a->data.type].refs--;
+    if (types[a->data.type].refs != 0)
+        return;
+    stagemanager_unloadstageByStrptr_nowait_norefcount(func_000B7460(a));
+}
+
+/* Once gcc has seen func_000B5318's body it fills a delay slot in the list removal from the fall-through; the two
+   callers that inline that removal call it through this second declaration instead. */
+extern void unloadNode(Node *a) __asm__("func_000B5318");
+/* Empties one pool of max nodes. The -1 for the first fill loop is set up between the c + 4 and c + 8 bases, so it
+   is declared there; the RO_001800A0 load schedules above the header stores because the read-only static is const. */
+static void func_000B53E0(char *c, int a1, int a2)
+{
+    SlotList *list = (SlotList *)(c + 0x244);
+    int *b = (int *)(c + 0x238);
+    int off;
+    int n;
+    int *p;
+    Slot *s;
+    int i;
+    int k;
+    float f;
+    char *b4 = c + 4;
+    int m = -1;
+    char *b8 = c + 8, *bC = c + 0xC, *b10 = c + 0x10;
+
+    *(int *)list = 0;
+    list->last = 0;
+    list->count = 0;
+    *(int *)(c + 0x238) = 0;
+    b[1] = 0;
+    b[2] = 0;
+    *(int *)c = 0;
+    p = (int *)(c + 0x14);
+    off = 0;
+    n = 9;
+    f = RO_001800A0;
+    do {
+        *(int *)(b4 + off) = m;
+        *(int *)(b8 + off) = m;
+        *(float *)(bC + off) = f;
+        *(int *)(b10 + off) = 0;
+        n--;
+        off += 0x1C;
+        p[0] = 0;
+        p[1] = 0;
+        p[2] = 0;
+        p += 7;
+    } while (n >= 0);
+    *(int *)(c + 0x9D4) = a2;
+    *(int *)(c + 0x9D0) = a1;
+    if (a1 > 0) {
+        {register int m1 __asm__("$4") = -1;
+        s = (Slot *)(c + 0x250);
+        k = a1;
+        do {
+            if (s != 0) {
+                Slot *t = (Slot *)list->count;
+
+                if (t != 0)
+                    t->next = s;
+                else
+                    list->last = s;
+                s->next = 0;
+                list->count = (int)s;
+                *(int *)list = *(int *)list + 1;
+            }
+            k--;
+            s->i0 = 0;
+            s->i4 = 0;
+            s->i8 = 0;
+            s->iC = m1;
+            s->i10 = 0;
+            s->i54 = 0;
+            s->s50 = m1;
+            s->s52 = m1;
+            s++;
+        } while (k != 0);}
+    }
+    i = a1;
+    if (i < 0x14) {
+        Slot *s2 = (Slot *)((char *)(i * 0x60 + (int)c) + 0x250);
+        do {
+            i++;
+            s2->i0 = 0;
+            s2->i4 = 0;
+            s2->i8 = 0;
+            s2->iC = -1;
+            s2->i10 = 0;
+            s2->i54 = 0;
+            s2->s50 = -1;
+            s2->s52 = -1;
+            s2++;
+        } while (i < 0x14);
+    }
+}
 
 static inline float distSq(void *a, void *b)
 {
@@ -234,8 +268,8 @@ static inline Node *takeFromPool(Mgr *m, List *l)
     return 0;
 }
 
-/* Keeps the ten nearest small-animal spawn points in m->cur, hands their nodes over from the last frame's
-   table, trims and refills each point's list, and loads at most one animal per call. */
+/* Keeps the ten nearest small-animal spawn points in m->cur, hands their nodes over from the last frame's table,
+   trims and refills each point's list, and loads at most one animal per call. */
 static void func_000B5548(Mgr *m, char *layout)
 {
     char buf[0x40];
@@ -259,7 +293,7 @@ static void func_000B5548(Mgr *m, char *layout)
     int total;
 
     t = &m->cur;
-    types = *(AnimalType **)(SH_SmallAnimalTypeDEFAULT + 0x10);
+    types = *(AnimalType **)((char *)&SH_SmallAnimalTypeDEFAULT + 0x10);
     m->full = 0;
     t->count = 0;
     {
@@ -279,7 +313,7 @@ static void func_000B5548(Mgr *m, char *layout)
     }
 
     obj = 0;
-    for (it = isysGroupForFirst(gcGlobalVar + 0x2F4, 0); it != 0; it = isysGroupForNext(it, 0)) {
+    for (it = isysGroupForFirst((char *)&gcGlobalVar + 0x2F4, 0); it != 0; it = isysGroupForNext(it, 0)) {
         unsigned int idx;
         register unsigned int *pd asm("$3");
 
@@ -544,7 +578,8 @@ static void func_000B5548(Mgr *m, char *layout)
             for (; p != 0; p = p->next) {
                 int fail = 0;
 
-                if (MGR.f13C4 != 0 || p->obj != 0 || stagemanager_checkstageAlreadyLoadedByStrptr(func_000B7460(p)) == 0) {
+                if (MGR.f13C4 != 0 || p->obj != 0 ||
+                    stagemanager_checkstageAlreadyLoadedByStrptr(func_000B7460(p)) == 0) {
                     continue;
                 }
                 if ((float)iosGetMallocRootPtnRemainSize() > 1258291.2f) {
@@ -628,7 +663,7 @@ static void func_000B5548(Mgr *m, char *layout)
                                     args.pos = &pos;
                                     args.rot = &quat;
                                 }
-                                h = loadObj(model, &args, rootPtn, gcGlobalVar + 0x280, 0, 4);
+                                h = loadObj(model, &args, rootPtn, (char *)&gcGlobalVar + 0x280, 0, 4);
                                 if (i == 0) {
                                     p->obj = h;
                                     if (h == 0)
@@ -652,3 +687,337 @@ static void func_000B5548(Mgr *m, char *layout)
     m->old = *cur;
 }
 
+static inline int moveNode(char *w, List *list, Node *n)
+{
+    if (n && listRemove(list, n)) {
+        unloadNode(n);
+        listAppend((List *)(w + 0x244), n);
+        func_000B7360(n);
+        return 1;
+    }
+    return 0;
+}
+
+/* Frees one node of the list: a loaded one that is not locked, then (a3) any loaded one, then (without a2) the head. */
+static int func_000B6A58(char *w, List *list, int a2, int a3)
+{
+    Node *n;
+    Node *first;
+
+    for (n = list->head; n; n = n->next) {
+        if (n->obj && !n->busy) {
+            moveNode(w, list, n);
+            return 1;
+        }
+    }
+    if (a3) {
+        for (n = list->head; n; n = n->next) {
+            if (n->obj) {
+                moveNode(w, list, n);
+                return 1;
+            }
+        }
+    }
+    if (a2)
+        return 0;
+    n = list->head;
+    first = n;
+    if (first) {
+        moveNode(w, list, first);
+        return 1;
+    }
+    return 0;
+}
+
+/* Calls func for each flagged spawn point that still has an unset flag. */
+void getSmallAnimalSaveTypePos(void (*func)(char *, void *), void *arg)
+{
+    char *types = *(char **)((char *)&SH_SmallAnimalTypeDEFAULT + 0x10);
+    char *o = 0;
+    int *g;
+
+    for (g = isysGroupForFirst((char *)&gcGlobalVar + 0x2F4, 0); g != 0; g = isysGroupForNext(g, 0)) {
+        unsigned int i;
+        unsigned int **points;
+
+        o = (char *)*g;
+        points = (unsigned int **)(o + 0x58);
+        if (*points == 0)
+            continue;
+        for (i = 0; i < **(unsigned int **)(o + 0x58); i++) {
+            char *pd = getLayoutPointData(*(unsigned int **)(o + 0x58), i);
+            int j;
+
+            if (*(int *)(types + *(short *)(pd + 0x14) * 52 + 0xC) == 0)
+                continue;
+            for (j = 0; j < *(short *)(pd + 0x18); j++) {
+                int k = *(short *)(pd + 0x1A) + j;
+
+                if (k < 0x40 && gexsFlagChk(*(int *)(*(char **)(o + 0x38) + 0x1C), k) == 0) {
+                    func(pd, arg);
+                    break;
+                }
+            }
+        }
+    }
+    if (o != 0)
+        isysGroupForExit(o, 0);
+}
+
+/* Empties both pools. */
+void initSmallManager(void)
+{
+    char *m = (char *)&B_0019B870;
+    func_000B53E0(m, 10, 0);
+    func_000B53E0(m + 0x9E0, 20, 1);
+    *(int *)(m + 0x13CC) = 0;
+    *(int *)(m + 0x13D0) = 1;
+}
+
+/* Unloads every node of both pools. */
+void terminateSmallManager(void)
+{
+    func_000B7318((char *)&B_0019B870);
+    func_000B7318((char *)&B_0019B870 + 0x9E0);
+}
+
+/* The node with the given id, in either pool. */
+SObjNode *getSObjNode(int id)
+{
+    int j, i;
+    for (j = 0; j < 2; j++) {
+        SObjSet *s = j == 0 ? (SObjSet *)&B_0019B870 : &B_0019C250;
+        for (i = 0; i < s->n; i++) {
+            if (id == s->node[i].id)
+                return &s->node[i];
+        }
+    }
+    return 0;
+}
+
+/* The node with the given second object id, in either pool. */
+SObjNode *getSObjNodeBySubObj(int id)
+{
+    int j, i;
+    for (j = 0; j < 2; j++) {
+        SObjSet *s = j == 0 ? (SObjSet *)&B_0019B870 : &B_0019C250;
+        for (i = 0; i < s->n; i++) {
+            if (id == s->node[i].sub)
+                return &s->node[i];
+        }
+    }
+    return 0;
+}
+
+/* Sets the node's lock (busy) word. */
+void setSObjNodeLock(void *arg0, int arg1)
+{
+    (*(int *)((char *)(arg0) + 0x54)) = arg1;
+}
+
+/* Finds the node with the given id and returns it to the free list. */
+int deleteRequestSObjNode(int id)
+{
+    SReqSet *s = (SReqSet *)&B_0019C250;
+    SNode *p;
+    int i, j;
+
+    for (i = 0; i < s->n; i++) {
+        for (j = 0; j < s->n; j++) {
+            SGroup *g = &s->grp[j];
+            for (p = g->list.head; p != 0; p = p->next) {
+                if (id == p->id) {
+                    func_000B7220(s, &g->list, p, j);
+                    return 1;
+                }
+            }
+        }
+    }
+    for (p = s->list.head; p != 0; p = p->next) {
+        if (id == p->id) {
+            func_000B7220(s, &s->list, p, j);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Saves the current clock in game work 9 (high word) and 10 (low word). */
+void setTailCutTime(void)
+{
+    char clk[16] __attribute__((aligned(16)));
+    long t;
+    int hi, lo;
+    iosGetClock(clk);
+    t = iosGetClockSecond(clk);
+    lo = t & 0xFFFFFFFF;
+    hi = t >> 32;
+    _gameWorkSet(9, hi);
+    _gameWorkSet(10, lo);
+    t = 0;
+}
+
+/* Sets the manager's system lock word. */
+void setSmallManagerSystemLock(int arg0)
+{
+    B_0019CC40 = arg0;
+}
+
+/* The first animal the perception test accepts. */
+char *getNearInterestSmallAnimal(void *a, void *b)
+{
+    float buf[4];
+    AnimalTable *t = (AnimalTable *)&B_0019B870;
+    int i;
+    char *o;
+
+    for (i = 0; i < t->num; i++) {
+        o = t->ent[i].obj;
+        if (o != 0 && perceptionExec(a, b, buf, o + 0x20))
+            return o;
+    }
+    return 0;
+}
+
+/* Moves a node from list to the free list. */
+static int func_000B7220(char *w, List *list, Node *n, int group)
+{
+    if (n && listRemove(list, n)) {
+        unloadNode(n);
+        listAppend((List *)(w + 0x244), n);
+        func_000B7360(n);
+        return 1;
+    }
+    return 0;
+}
+
+/* Unloads a pool's twenty nodes. */
+static void func_000B7318(char *a)
+{
+    int i;
+    char *p = a + 0x250;
+
+    for (i = 0x13; i >= 0; i--) {
+        func_000B5318(p);
+        p += 0x60;
+    }
+}
+
+/* Resets a node. */
+static void func_000B7360(char *p)
+{
+    *(int *)(p + 0x0) = 0;
+    *(int *)(p + 0x4) = 0;
+    *(int *)(p + 0x8) = 0;
+    *(int *)(p + 0xC) = -1;
+    *(int *)(p + 0x10) = 0;
+    *(int *)(p + 0x54) = 0;
+    *(short *)(p + 0x50) = -1;
+    *(short *)(p + 0x52) = -1;
+}
+
+/* Frees one node, from the extra list first, unless one was already freed this frame. */
+static void func_000B7388(GroupTable *table, int key)
+{
+    int i;
+
+    if (B_0019B870.f13C8)
+        return;
+    if ((B_0019B870.f13C8 = func_000B6A58(table, &table->extra, 1, key)))
+        return;
+    for (i = table->count - 1; i >= 0; i--) {
+        if (func_000B6A58(table, &table->groups[i].count, 1, key)) {
+            B_0019B870.f13C8 = 1;
+            return;
+        }
+    }
+}
+
+/* The stage data name of the node's type (the flagged one if its tail is cut). */
+static int *func_000B7460(char *p)
+{
+    AnimalType *t = *(AnimalType **)((char *)&SH_SmallAnimalTypeDEFAULT + 0x10);
+    if (*(int *)(p + 0x10) != 0)
+        return &t[*(short *)(p + 0x34)].flaggedStage;
+    return &t[*(short *)(p + 0x34)].stage;
+}
+
+/* Whether a node of the record already has this flag. */
+static int func_000B74C0(char *p, int key)
+{
+    char *node = *(char **)(p + 0x14);
+    while (node != 0) {
+        if (key == *(int *)(node + 0xC)) {
+            return 1;
+        }
+        node = *(char **)(node + 0x58);
+    }
+    return 0;
+}
+
+/* Number of locked nodes in the record. */
+static int func_000B7500(char *p)
+{
+    int n = 0;
+    int count = *(int *)(p + 0x10);
+    char *node = *(char **)(p + 0x14);
+    int i;
+
+    if (count > 0) {
+        i = count;
+        do {
+            if (*(int *)(node + 0x54) != 0) {
+                n++;
+            }
+            node = *(char **)(node + 0x58);
+        } while (--i != 0);
+    }
+    return n;
+}
+
+/* Number of locked nodes in the whole table. */
+static int func_000B7540(Table *table)
+{
+    int n = 0;
+    int i;
+    int j;
+    Node *node;
+
+    for (i = 0; i < table->count; i++) {
+        node = table->rec[i].list.head;
+        for (j = 0; j < table->rec[i].list.n; j++) {
+            if (node->busy)
+                n++;
+            node = node->next;
+        }
+    }
+    return n;
+}
+
+/* The free node that had this flag. */
+static Node *func_000B75B0(Mgr *o, int id)
+{
+    Node *n;
+    if (id != -1) {
+        for (n = o->free.head; n != 0; n = n->next) {
+            if (id == n->fp) return n;
+        }
+    }
+    return 0;
+}
+/* The free node that had this index and id, preferring a loaded one. */
+static Node *func_000B7600(Mgr *o, int a, int b)
+{
+    Node *n;
+    Node *head;
+    if (a != -1 && b != -1) {
+        head = o->free.head;
+        for (n = head; n != 0; n = n->next) {
+            if (n->obj != 0 && a == n->idx && b == n->id) return n;
+        }
+        for (n = head; n != 0; n = n->next) {
+            if (a == n->idx && b == n->id) return n;
+        }
+    }
+    return 0;
+}
