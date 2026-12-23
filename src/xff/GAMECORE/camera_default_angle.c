@@ -93,74 +93,6 @@ static void func_000D7138(CameraDefaultAngle *c, Camera *cam, void *coll, int mo
 
 #define DEG 0.0174532924f
 
-static inline void quatAxisZ(CameraVec *out, CameraVec *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void quatAxisY(CameraVec *out, CameraVec *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void vecLerp(float *out, float *a, float *b, float t)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "mfc1 $8, %0\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%3)\n"
-                         ".set reorder\n"
-                         : : "f"(t), "r"(a), "r"(b), "r"(out) : "memory", "$8");
-}
-
-static inline void vecNormalize(float *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 void constructor_camera_default_angle(CameraDefaultAngle *c)
 {
     GAMEUTIL_reset_status_manager(c, 0);
@@ -359,7 +291,7 @@ int get_base_default_direction(CameraVec *out, int *flag, void *a2, void *a3, in
         void *obj = func_000D6FF0(id, cam);
 
         if (GAMEUTIL_get_node_quaternion_posi_by_id_extend(&q, &y, obj, GetSkeletonFocusNode((int *)skel), 1, 1) == 1) {
-            quatAxisZ(out, &q);
+            vu0_axisZ(out, &q);
             ret = 1;
         }
     } else if (mode == 3) {
@@ -399,9 +331,9 @@ int get_base_default_direction(CameraVec *out, int *flag, void *a2, void *a3, in
                 break;
             case 8:
                 GAMEUTIL_get_local_quaternion(&q, obj);
-                quatAxisY(&y, &q);
+                vu0_axisY(&y, &q);
                 iosGetInverseVectorXYZ(&y, &y);
-                quatAxisZ(&z, &q);
+                vu0_axisZ(&z, &q);
                 GAMEUTIL_get_yaw_pitch_by_direction(&yaw, &pitch, &y);
                 steep = pitch;
                 if (steep < 0.0f)
@@ -531,8 +463,8 @@ static void func_000D6D18(CameraVec *out, CameraDefaultAngle *c, Camera *cam)
             out->q = ZUnitVectorInv.q;
     }
     if (!GAMEUTIL_is_yaw_pitch_get_direction(out)) {
-        vecLerp(tmp.f, out->f, prev->f, 0.5f);
-        vecNormalize(tmp.f);
+        vu0_lerp3(tmp.f, out->f, prev->f, 0.5f);
+        vu0_unit3(tmp.f);
         if (GAMEUTIL_is_yaw_pitch_get_direction(tmp.f) == 1)
             out->q = tmp.q;
         else
