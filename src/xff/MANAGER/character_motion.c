@@ -117,7 +117,6 @@ extern unsigned char D_00136AE8[];
 extern void (*D_00136AF0)(void *, int);
 extern int D_00136AF4;
 
-extern CharacterClass *GetCharacterClass(void *);
 extern void InitAnimationClass(void *, Motion *);
 extern void ResetAnimeFrameTableInfo(void *, void *, void *);
 extern int GetAnimationClassCurrentInfo(CharAnim *, void *, float, float);
@@ -125,8 +124,6 @@ extern int GetMotionResourceFrames(void *);
 extern int GetMotionResourceOriginalFrames(void *);
 extern float GetMotionStretchRatio(void *);
 extern int GetMotionFrame(float *, float *, void *, float, float);
-extern int CallMotShiftCallBackElemEntryFunc(void *, Motion *, void *);
-extern int CallMotShiftCallBackElemLeaveFunc(void *, Motion *, void *);
 extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern int CreateScriptAnimationSequence(void *);
 extern void SetScariptAnimationObjMotSyncSlotId(int, int);
@@ -138,11 +135,7 @@ extern void isysAddGroupWithLinkParam(int, void *, int, int);
 extern int *isysGroupForFirst(void *, int);
 extern int *isysGroupForNext(void *, int);
 extern void isysGroupForExit(int, int);
-extern void ReleaseCharacterClassAddMotSyncAnim(AdditionSlot *);
-extern void ReleaseCharacterClassMotSyncAnim(void *);
-extern void ReleaseCharacterClassMotSyncAnimForceDeleteGroupWithMotChange(void *);
 extern void ForceAcceptMotionControlChange(CharacterClass *, void *);
-extern void ChangeCharacterObjCollisionEnableFlag(void *, int);
 extern void SetLayoutClassRootQuaternion(CharacterClass *, Vec4 *);
 extern void SetQuaternionByAxisRotate(Vec4 *, short, float, float, float);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(Vec4 *, short, void *);
@@ -164,13 +157,10 @@ extern void iosGetRotYVector(void *, void *, float);
 extern void iosGetStabXZVector(Vec4 *, Vec4 *);
 extern float iosGetATan2fExact(float, float);
 extern void *getAnimObjResource(void *);
-extern void GetCharacterClassMotionFrontDirection(Vec4 *, CharacterClass *);
-extern void GetMotionFloatFrameWithLimitCaribration(Vec4 *, void *, float, int *);
+extern void GetMotionFloatFrameWithLimitCaribration(Vec4 *, void *, float, Skeleton *);
 extern void getMotionFloatFrameWithLimitCaribration(Vec4 *, void *, int, float);
-extern void GetMotionFloatFrame(Vec4 *, void *, int *, float);
+extern void GetMotionFloatFrame(Vec4 *, void *, Skeleton *, float);
 extern void getMotionFloatFrame(Vec4 *, void *, int, float);
-extern int GetScalableTurnQuaternionArray(Vec4 *, Vec4 *, void *, void *, float, float);
-extern void GetCharacterClassBaseQ(Vec4 *, Vec4 *, CharacterClass *);
 
 static void func_00051A60(void *object, CharacterClass *cls, int slot, Motion *motion, float frames);
 static int func_00053F80(MotionPrediction *out, CharacterClass *c, CharAnim *anim, Motion *motion, void *kind);
@@ -265,8 +255,8 @@ static void func_00051A60(void *object, CharacterClass *cls, int idx, Motion *mo
             (*callback)(object);
         callback++;
     }
-    CallMotShiftCallBackElemEntryFunc(cls->callbacks, motion, object);
-    CallMotShiftCallBackElemEntryFunc(cls->callbacks, motion, object);
+    CallMotShiftCallBackElemEntryFunc(&cls->callbacks, motion, object);
+    CallMotShiftCallBackElemEntryFunc(&cls->callbacks, motion, object);
     reference = motion->sync;
     for (n = 1; n != -1; n--) {
         data = dldEntry(reference);
@@ -309,8 +299,8 @@ static inline void finishAddition(void *object, AdditionSlot *slot)
         if (motion->leave[i] != 0)
             motion->leave[i](object);
     }
-    CallMotShiftCallBackElemLeaveFunc(c->callbacks, motion, object);
-    CallMotShiftCallBackElemLeaveFunc(c->callbacks, motion, object);
+    CallMotShiftCallBackElemLeaveFunc(&c->callbacks, motion, object);
+    CallMotShiftCallBackElemLeaveFunc(&c->callbacks, motion, object);
     ReleaseCharacterClassAddMotSyncAnim(slot);
 }
 
@@ -895,9 +885,9 @@ static long func_00053058(void *object, int idx, Shift *info_, Motion *res, floa
                     (*(MotionCallback *)p)(object);
                 p += 4;
             }
-            p = chr->callbacks;
-            CallMotShiftCallBackElemLeaveFunc(p, motion, object);
-            CallMotShiftCallBackElemLeaveFunc(p, motion, object);
+            p = (char *)&chr->callbacks;
+            CallMotShiftCallBackElemLeaveFunc((MotionCallbackList *)p, motion, object);
+            CallMotShiftCallBackElemLeaveFunc((MotionCallbackList *)p, motion, object);
             ReleaseCharacterClassAddMotSyncAnim(slot);
             func_00051A60(object, vcls, vidx, cur, frames);
         } else {
@@ -1247,7 +1237,7 @@ static void func_00053D10(void *object, unsigned int *reference)
                                                        &env->x40);
             vu0_quatMul(&buf[0], &buf[3], &buf[0]);
         }
-        cls->xA26 = GetRootRotStatus(cls->rootRot, buf, 30.0f);
+        cls->xA26 = GetRootRotStatus(&cls->rootRot, buf, 30.0f);
         EnableCharacterObjMotionRootRotDynamics(object);
     }
 }
@@ -1690,8 +1680,8 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
                 Vec4 from;
                 Vec4 to;
                 Vec4 a;
-                int *node = c->x358;
-                int bones = node != 0 ? node[1] : ((AnimObjResource *)getAnimObjResource(motion))->frames;
+                Skeleton *skeleton = c->skeleton;
+                int bones = skeleton != 0 ? skeleton->nodeCount : ((AnimObjResource *)getAnimObjResource(motion))->frames;
                 Vec4 frames[bones];
 
                 if (c->interpRatio < 1.0f || motion == 0) {
@@ -1700,9 +1690,9 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
                     __asm__ __volatile__("");
                     rotateInto(&from, &a, &from);
                 } else {
-                    if (node != 0) {
-                        GetMotionFloatFrameWithLimitCaribration(frames, motion, frame, node);
-                        GetScalableTurnQuaternionArray(&a, frames, motion, node, frame, c->x574);
+                    if (skeleton != 0) {
+                        GetMotionFloatFrameWithLimitCaribration(frames, motion, frame, skeleton);
+                        GetScalableTurnQuaternionArray(&a, frames, motion, skeleton, frame, c->x574);
                     } else {
                         AnimObjResource *r = getAnimObjResource(motion);
 
@@ -1711,11 +1701,11 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
                     frontOf(&from, frames, c);
                 }
                 iosGetStabXZVector(&from, &from);
-                if (node != 0) {
+                if (skeleton != 0) {
                     Vec4 turn;
 
-                    GetMotionFloatFrame(frames, next, node, anim->prevFrame);
-                    GetScalableTurnQuaternionArray(&turn, frames, next, node, anim->prevFrame, c->x574);
+                    GetMotionFloatFrame(frames, next, skeleton, anim->prevFrame);
+                    GetScalableTurnQuaternionArray(&turn, frames, next, skeleton, anim->prevFrame, c->x574);
                 } else {
                     AnimObjResource *r = getAnimObjResource(next);
 
@@ -1853,7 +1843,7 @@ static int func_00055E70(MotionPrediction *change, void *object, float dt)
     if (!same) {
         currentDynamics = &current->rootDyn;
         callAll(current->leave, 1, object);
-        CallMotShiftCallBackElemLeaveFunc(c->callbacks, current, object);
+        CallMotShiftCallBackElemLeaveFunc(&c->callbacks, current, object);
     } else {
         currentDynamics = &current->rootDyn;
     }
@@ -1961,7 +1951,7 @@ static int func_00055E70(MotionPrediction *change, void *object, float dt)
     c->x52D = (next->flags >> 13) & 1;
     if (!same) {
         callAll(next->enter, 4, object);
-        CallMotShiftCallBackElemEntryFunc(c->callbacks, next, object);
+        CallMotShiftCallBackElemEntryFunc(&c->callbacks, next, object);
     }
     if (!same)
         entrySyncAnimation(&c->syncGroup, object, next, -1, dt);
@@ -2274,7 +2264,7 @@ static int func_00056F60(void *object, float dt)
 
         if (old != 0) {
             callAll(old->leave, 1, object);
-            CallMotShiftCallBackElemLeaveFunc(c->callbacks, old, object);
+            CallMotShiftCallBackElemLeaveFunc(&c->callbacks, old, object);
         }
         ReleaseCharacterClassMotSyncAnim(object);
         if (next != 0) {
@@ -2283,7 +2273,7 @@ static int func_00056F60(void *object, float dt)
             anim->ended = 0;
             if (entry != 0) {
                 callAll(entry->enter, 4, object);
-                CallMotShiftCallBackElemEntryFunc(c->callbacks, entry, object);
+                CallMotShiftCallBackElemEntryFunc(&c->callbacks, entry, object);
                 c->x52A = 5;
                 entrySyncAnimation(&c->syncGroup, object, entry, -1, 0.0f);
             }
@@ -2505,7 +2495,7 @@ int DebugCallCharacterObjMotionLeaveFunc(void *object)
         if (leave)
             leave(object);
     } while (--remaining >= 0);
-    return CallMotShiftCallBackElemLeaveFunc(c->callbacks, motion, object);
+    return CallMotShiftCallBackElemLeaveFunc(&c->callbacks, motion, object);
 }
 
 void SetCharacterObjDemoCutFinishFlag(void *object, int flag)
@@ -2617,7 +2607,7 @@ int callEntryFunc(CharacterClass *c, void *object, Motion *motion)
         if (*f != 0)
             (*f)(object);
     }
-    return CallMotShiftCallBackElemEntryFunc(c->callbacks, motion, object);
+    return CallMotShiftCallBackElemEntryFunc(&c->callbacks, motion, object);
 }
 
 void entrySyncAnim(void *group, void *object, Motion *motion, int slot, float speed)
