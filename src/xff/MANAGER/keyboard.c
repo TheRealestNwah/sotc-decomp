@@ -1,4 +1,4 @@
-/* MANAGER USB keyboard (func_000CCAE8, kbInit): keeps the keys' state from the IOP's reports. */
+/* MANAGER USB keyboard (kbGetStatus .. kbInit): keeps the keys' state from the IOP's reports. */
 
 typedef struct {
     unsigned int on : 1;
@@ -20,6 +20,24 @@ typedef struct {
 
 extern KeyboardWork B_0014A6C0;
 extern void usbdevAddCallbackFunc(void *, int);
+
+/* Returns the keys of the last frame, with the ones that went down or up in it, and starts the next frame. */
+void kbGetStatus(KeyState *out, int *modifiers)
+{
+    int i;
+
+    *modifiers = B_0014A6C0.frameModifiers;
+    for (i = 0; i < 256; i++) {
+        out[i].on = B_0014A6C0.frame[B_0014A6C0.filling][i].on;
+        out[i].press = B_0014A6C0.frame[!B_0014A6C0.filling][i].on ? 0 : B_0014A6C0.frame[B_0014A6C0.filling][i].on;
+        out[i].release = B_0014A6C0.frame[B_0014A6C0.filling][i].on ? 0 : B_0014A6C0.frame[!B_0014A6C0.filling][i].on;
+    }
+    B_0014A6C0.filling ^= 1;
+    for (i = 0; i < 256; i++) {
+        B_0014A6C0.frame[B_0014A6C0.filling][i].on = B_0014A6C0.now[i].on;
+    }
+    B_0014A6C0.frameModifiers = B_0014A6C0.modifiers;
+}
 
 /* Callback for the IOP's key reports. */
 static int func_000CCAE8(unsigned char *msg)
