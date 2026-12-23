@@ -1,6 +1,31 @@
-/* The GAMECORE ending demo Source group (demo_PlayerDeathEffectEnd .. demo_end3). */
+/* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
 #include "gamecore/demo_end.h"
+
+extern int *GameObject_HORSE_B;
+extern int *GameObject_HORSE_C;
+extern int *GameObject_HORSE_D;
+extern int *GameObject_HORSE_E;
+extern int *GameObject_HORSE_F;
+extern int *GameObject_HORSE_G;
+extern int *SkelFocusDef_Guard_A_LeftHand;
+extern int *SkelFocusDef_Guard_A_RightHand;
+extern int *SkelFocusDef_Guard_B_LeftHand;
+extern int *SkelFocusDef_Guard_B_RightHand;
+extern int *SkelFocusDef_Guard_C_LeftHand;
+extern int *SkelFocusDef_Guard_C_RightHand;
+extern int *SkelFocusDef_Guard_D_LeftHand;
+extern int *SkelFocusDef_Guard_D_RightHand;
+extern int *SkelFocusDef_Guard_E_LeftHand;
+extern int *SkelFocusDef_Guard_E_RightHand;
+extern int *SkelFocusDef_Sharman_A_LeftHand;
+extern int *SkelFocusDef_Sharman_A_RightHand;
+extern float RO_0017D310[], RO_0017D320[], RO_0017D330[], RO_0017D340[], RO_0017D350[], RO_0017D360[];
+extern float RO_0017D370[], RO_0017D380[], RO_0017D390[], RO_0017D3A0[], RO_0017D3B0[], RO_0017D3C0[];
+extern void nico_setHorseRidingStatusForHorseIndep(void *, void *, int, float *, int, float *);
+extern void nico_resetHorseRidingStatusForHorse(void *);
+extern void setBossDeathEffect(int, int, float);
+extern void StartEndTelop(float);
 
 extern void endBossDeathEffect(void);
 extern void FinishDemoCameraOrient(int);
@@ -68,6 +93,37 @@ extern int demoManChkLoadFinish(int);
 extern void demoManSkip(int, int);
 extern void SetCharacterObjScriptKeyEnableFlagOnDemoOrient(int, int);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(int, int);
+void demo_end_setHorseBridle(void)
+{
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_B[2], (void *)GameObject_SHARMAN[2],
+        SkelFocusDef_Sharman_A_LeftHand[2], RO_0017D310, SkelFocusDef_Sharman_A_RightHand[2], RO_0017D320);
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_C[2], (void *)GameObject_GUARD_A[2],
+        SkelFocusDef_Guard_A_LeftHand[2], RO_0017D330, SkelFocusDef_Guard_A_RightHand[2], RO_0017D340);
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_D[2], (void *)GameObject_GUARD_B[2],
+        SkelFocusDef_Guard_B_LeftHand[2], RO_0017D350, SkelFocusDef_Guard_B_RightHand[2], RO_0017D360);
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_E[2], (void *)GameObject_GUARD_C[2],
+        SkelFocusDef_Guard_C_LeftHand[2], RO_0017D370, SkelFocusDef_Guard_C_RightHand[2], RO_0017D380);
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_F[2], (void *)GameObject_GUARD_D[2],
+        SkelFocusDef_Guard_D_LeftHand[2], RO_0017D390, SkelFocusDef_Guard_D_RightHand[2], RO_0017D3A0);
+    nico_setHorseRidingStatusForHorseIndep((void *)GameObject_HORSE_G[2], (void *)GameObject_GUARD_E[2],
+        SkelFocusDef_Guard_E_LeftHand[2], RO_0017D3B0, SkelFocusDef_Guard_E_RightHand[2], RO_0017D3C0);
+}
+
+void demo_end_resetHorseBridle(void)
+{
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_B[2]);
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_C[2]);
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_D[2]);
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_E[2]);
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_F[2]);
+    nico_resetHorseRidingStatusForHorse((void *)GameObject_HORSE_G[2]);
+}
+
+void demo_PlayerDeathEffectStart(void)
+{
+    setBossDeathEffect(0x800, 0x800, 0.023239433765411377f);
+}
+
 static inline char *resourceData(unsigned int *reference)
 {
     unsigned int encoded = *reference;
@@ -380,4 +436,9 @@ void demo_end3(void)
     }
     func_00050678(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
+}
+
+void demo_EndTitleStart(void)
+{
+    StartEndTelop(30.0f);
 }

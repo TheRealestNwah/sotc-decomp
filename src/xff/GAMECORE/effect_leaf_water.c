@@ -1494,3 +1494,29 @@ void EnableArrowWater(int arg)
         }
     }
 }
+
+void EndArrowWater(int arg)
+{
+    int i;
+    for (i = 0; i < 25; i++) {
+        if (B_0018AD70[i].layout == arg) {
+            B_0018AD70[i].on = 0;
+            B_0018AD70[i].layout = 0;
+            B_0018AD70[i].t = 0;
+            B_0018AD70[i].needsPlace = 1;
+            return;
+        }
+    }
+}
+
+int getArrowWaterSize(char *a)
+{
+    unsigned int *h = (unsigned int *)(a + 0x1C);
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
+    char *p = (t != 0 && t != (char *)DldSysUndefSymbol)
+                  ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
+                  : 0;
+    return (*(int *)(p + 8) << 6) + 0xDF0;
+}

@@ -17,6 +17,10 @@ extern void adpcmCloseReq(int, int *);
 extern int adpcmCloseChkComplete(int);
 extern void bgmMinPriorityForceClose(int);
 
+void initAdpcmOrient(void)
+{
+}
+
 static inline void clearScriptFlags(AdpcmScriptWork *script)
 {
     script->flags &= ~2;

@@ -115,9 +115,10 @@ extern void scriptIntrEntryChildThread(int, void *, void *, void *);
 extern void fadeTickProc(void);
 extern void setPlayerStatusSwitch(int);
 extern void seStop(int);
-extern void func_00018B08(void);
-extern void func_00018B38(void);
-extern void func_00018A58(void);
+extern void bootmccheckscript(int, int);
+static void func_00018B08(void);
+static void func_00018B38(void);
+static void func_00018A58(void);
 extern int D_0017A074;
 extern int padManagerData[];
 extern void sheetMgrSpecialFsStart(char *, int, int *);
@@ -187,9 +188,9 @@ extern char RO_0017CB80[];
 extern void st_boss_status(void *);
 extern void st_mcBootChk(void *);
 extern void arrowManagerInit(void *);
-extern void func_00018BC0(void *);
+static void func_00018BC0(int *state);
 extern void rootscripttest(void *);
-extern void func_00018C98(void *);
+static void func_00018C98(void);
 extern void controllerAlertDisable(int);
 extern void *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, char *, void *);
 extern void sheetMgrLoadSegmentIndex(char *, int, int *);
@@ -729,7 +730,7 @@ outer:
             stagemanager_unloadstagecore(0x8F);
         } else {
             bossStatInitCloudLayout();
-            st_opflow(func_00018C98, &opResult);
+            st_opflow((void (*)(void *))func_00018C98, &opResult);
             if (opResult) {
                 func_000160E0(0, 0);
                 saved = 1;
@@ -1357,4 +1358,60 @@ void gameflowJumpOp2DemoNoSkip(void)
 static void func_00018A48(void)
 {
     B_00184870 = 8;
+}
+
+static void func_00018A58(void)
+{
+    int underwater = *(int *)getFogUnderWater();
+    if (D_0017A1E4 == 0) {
+        if (underwater && (void *)SeList_in_water_muddy1 != DldSysUndefSymbol)
+            D_0017A1E4 = sePlay(SeList_in_water_muddy1);
+    } else if (!underwater) {
+        seStop((int)D_0017A1E4);
+        D_0017A1E4 = 0;
+    }
+    if (underwater)
+        soundSetRevMode(0, 2);
+    else
+        soundSetRevMode(1, 2);
+}
+
+static void func_00018B08(void)
+{
+    D_0017A05C = sePlaySystemSound(SeList_hp_alert);
+}
+
+static void func_00018B38(void)
+{
+    D_0017A064 = sePlaySystemSound(SeList_grip_alert);
+    SetGeometryPointerNodePosState(B_001847F0, (int)SCRGetFirstObj(gcGlobalVar.objList),
+        0, IdentityQuaternion, ZeroPoint);
+    D_0017A068 = sePlay3D(SeList_grip_alert_vo, B_001847F0, 0, 0);
+}
+
+static void func_00018BC0(int *state)
+{
+    set_nowloadingflag(0);
+    bootmccheckscript((int)state, (int)(state + 1));
+    while (state[0] == 0)
+        scrRun();
+    if (_optionWorkChk(6)) {
+        bootprogressivecheck((int)(state + 2));
+        while (state[2] == 0)
+            scrRun();
+    }
+    scrRunM(30);
+    bootscelogoscript((int)(state + 4), (int)(state + 3));
+    while (state[3] == 0)
+        scrRun();
+}
+
+static void func_00018C98(void)
+{
+    while (!gcCheckStageLoadFinish())
+        scrRun();
+    B_00184878.run = 0;
+    while (!B_00184878.end)
+        scrRun();
+    stagemanager_unloadstagecore(0x8f);
 }
