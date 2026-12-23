@@ -190,11 +190,11 @@ void constructor_game_camera(GameCamera *g, void *arg)
 {
     g->x000 = 0;
     g->x004 = 0;
-    constructor_camera_etc_condition(g->x010);
-    constructor_game_camera_param_manager(g->x050);
-    g->x1360 = -1;
-    g->x1364 = -1;
-    func_000E6140((char *)&g->x1370, arg);
+    constructor_camera_etc_condition(g->etcCondition);
+    constructor_game_camera_param_manager(g->paramManager);
+    g->mode = -1;
+    g->lastMode = -1;
+    func_000E6140((char *)&g->work, arg);
     func_000EB978((char *)&g->x2C40);
     func_000EB980(g->x2C44, 1);
     func_000EB9D8(g->x2D20);
@@ -204,14 +204,14 @@ void constructor_game_camera(GameCamera *g, void *arg)
     func_000EBC40(g->x3120);
     func_000EBC60(g->x3270);
     func_000EBC78(g->x34E0);
-    constructor_camera_pause_rise(g->x3750);
-    func_000EBC90(g, get_interp_game_camera_param_game_camera_param_manager(g->x050));
+    constructor_camera_pause_rise(g->pauseRise);
+    func_000EBC90(g, get_interp_game_camera_param_game_camera_param_manager(g->paramManager));
 }
 
 /* One frame of the running camera: picks the mode, updates the shared controls and the mode, outputs the result. */
 static void func_000E4C48(GameCamera *g, void *arg)
 {
-    CameraWork *cm = &g->x1370;
+    CameraWork *cm = &g->work;
     int r = func_000EBD08(arg);
     int flag;
     int mode;
@@ -220,27 +220,27 @@ static void func_000E4C48(GameCamera *g, void *arg)
     if (r == 1) {
         g->x004 = r;
         func_000EBD48(g, arg);
-        GAMEUTIL_get_1p_right_analog_input((float *)(g->x1370.x00C), (float *)(((char *)&g->x1370 + 0x10)));
-        g->x1360 = func_000E4EC0(g, arg);
-        CAM_doit_target(g->x1370.x23C, get_cur_camera_target(arg), cm, g, arg, D_0017B720);
-        CAM_doit_objective_target_visibility(g->x1370.x520, g->x1370.x060, cm, g, arg);
+        GAMEUTIL_get_1p_right_analog_input((float *)(g->work.stick), (float *)(((char *)&g->work + 0x10)));
+        g->mode = func_000E4EC0(g, arg);
+        CAM_doit_target(g->work.target, get_cur_camera_target(arg), cm, g, arg, D_0017B720);
+        CAM_doit_objective_target_visibility(g->work.visibility, (char *)&g->work.cur, cm, g, arg);
         func_000EBD88(cm, g);
-        doit_camera_place_status(g->x1370.x1270, g, arg, D_0017B720);
+        doit_camera_place_status(g->work.placeStatus, g, arg, D_0017B720);
         func_000EBDF8(cm, g, arg);
         func_000E5D58(g, arg);
-        if (g->x1360 == 7)
+        if (g->mode == 7)
             func_000EBE88(g->x3270, cm, arg);
-        else if (g->x1360 == 8)
+        else if (g->mode == 8)
             func_000EBEA0(g->x34E0, cm, arg);
         func_000E6408(cm, g, arg);
         func_000E6070(g, arg);
         flag = func_000EBEF0(g);
         func_000EBF58(cm, g, flag);
-        doit_camera_view_angle_cntrl(cm->x1C8, g, flag, D_0017B720);
+        doit_camera_view_angle_cntrl(cm->viewAngle, g, flag, D_0017B720);
         func_000EC040(cm, g, flag);
-        doit_camera_final_update(cm->x1760, cm, g, arg, D_0017B720);
+        doit_camera_final_update(cm->finalUpdate, cm, g, arg, D_0017B720);
         func_000EC148(arg, cm);
-        mode = g->x1360;
+        mode = g->mode;
         if (mode == 7)
             p = g->x3270;
         else if (mode == 8)
@@ -248,16 +248,16 @@ static void func_000E4C48(GameCamera *g, void *arg)
         else
             p = 0;
         if (cm->x1838 == 1 || mode == 0 || (p != 0 && *(int *)(p + 0x98) == 1)
-            || act_camera_cutout_game_camera_param_manager(g->x050, g) == 1)
+            || act_camera_cutout_game_camera_param_manager(g->paramManager, g) == 1)
             SetCameraResetSw(1);
         else
             SetCameraResetSw(0);
         func_000E6CA0(cm, g, arg);
     } else {
-        GAMEUTIL_constructor_col_plane_info(g->x1370.x1440);
+        GAMEUTIL_constructor_col_plane_info(g->work.colPlane);
         func_000EC148(arg, cm);
     }
-    g->x1364 = g->x1360;
+    g->lastMode = g->mode;
 }
 
 static inline int isHeld(GameCamera *g)
@@ -295,14 +295,14 @@ static inline int isPushInterestButton(GameCamera *g)
 
 static inline int isBossInterest(int mode, GameCamera *g)
 {
-    CameraWork *cam = &g->x1370;
+    CameraWork *cam = &g->work;
     float pos[4];
 
     if (cam->x004 == 1 && !func_000EB958(cam) && !D_0017B730 && isPushInterestButton(g) == 1) {
         if (mode == 4)
             return 1;
         if (GAMEUTIL_get_boss_interest_position(pos, 0) == 1
-            || CheckSwordIndicateAimPoint(CAM_get_target_obj(cam->x23C)) > 0)
+            || CheckSwordIndicateAimPoint(CAM_get_target_obj(cam->target)) > 0)
             return 1;
     }
     return 0;
@@ -317,7 +317,7 @@ static inline int isPushObjectButton(GameCamera *g)
 
 static inline int isObjectInterest(GameCamera *g, void *arg)
 {
-    CameraWork *cam = &g->x1370;
+    CameraWork *cam = &g->work;
     void *target = get_cur_camera_target(arg);
 
     if (cam->x004 == 1 && !func_000EB958(cam) && GAMEUTIL_get_horse_obj() != 0
@@ -340,10 +340,10 @@ static inline int isReset(GameCamera *g)
             *(int *)(dir + 0x94) = 1;
             *(int *)(dir + 0x98) = 3;
             r = 1;
-        } else if (CAM_motion_kind_get_interest_dir_reset_attr_target(g->x1370.x23C) != 0) {
+        } else if (CAM_motion_kind_get_interest_dir_reset_attr_target(g->work.target) != 0) {
             *(int *)(dir + 0x94) = 1;
             if (*(int *)(dir + 0x98) == 0)
-                *(int *)(dir + 0x98) = CAM_motion_kind_get_interest_dir_reset_attr_target(g->x1370.x23C);
+                *(int *)(dir + 0x98) = CAM_motion_kind_get_interest_dir_reset_attr_target(g->work.target);
             r = 1;
         }
     }
@@ -362,14 +362,14 @@ static inline int isReset(GameCamera *g)
 
 static inline int resetOrMovieOrCutout(GameCamera *camera)
 {
-    int mode = camera->x1360;
+    int mode = camera->mode;
     int reset;
 
     if (mode == 0 || mode == 8)
         reset = 1;
     else
         reset = 0;
-    if (reset == 1 || act_camera_cutout_game_camera_param_manager((int *)(camera->x050), camera) == 1)
+    if (reset == 1 || act_camera_cutout_game_camera_param_manager((int *)(camera->paramManager), camera) == 1)
         return 1;
     return 0;
 }
@@ -377,7 +377,7 @@ static inline int resetOrMovieOrCutout(GameCamera *camera)
 /* Picks the camera mode for this frame. */
 static int func_000E4EC0(GameCamera *g, void *arg)
 {
-    CameraWork *cam = &g->x1370;
+    CameraWork *cam = &g->work;
     int mode;
 
     if (GAMEUTIL_is_push_or_down_1p_button(0, D_0017B72C) == 0)
@@ -389,11 +389,11 @@ static int func_000E4EC0(GameCamera *g, void *arg)
         mode = 7;
     else if (isMainLws(g->x34E0) == 1)
         mode = 8;
-    else if (CAM_motion_kind_is_look_around_motion_target(g->x1370.x23C) == 1)
+    else if (CAM_motion_kind_is_look_around_motion_target(g->work.target) == 1)
         mode = 3;
     else if (isStickMoved(cam) == 1)
         mode = 6;
-    else if (isBossInterest(g->x1364, g) == 1)
+    else if (isBossInterest(g->lastMode, g) == 1)
         mode = 4;
     else if (isObjectInterest(g, arg) == 1)
         mode = 5;
@@ -426,7 +426,7 @@ static int func_000E5268(void *mgr, char *a1, GameCamera *g, void *a3, void *t0)
     char *ps;
     int st;
     int i;
-    int mode = g->x1360;
+    int mode = g->mode;
 
     if (mode == 7)
         p = g->x3270;
@@ -436,7 +436,7 @@ static int func_000E5268(void *mgr, char *a1, GameCamera *g, void *a3, void *t0)
         p = 0;
     ps = a1 + 0x1270;
     st = get_manage_obj_status_camera_place_status(ps);
-    doit_camera_etc_condition(g->x010, g, t0, D_0017B720);
+    doit_camera_etc_condition(g->etcCondition, g, t0, D_0017B720);
     if (p != 0 && *(int *)(p + 0x90) != 0) {
         char *q = dldResolve((unsigned int *)(get_camera_lws_animation_param(*(int *)(p + 0x90)) + 0x80));
         if (q != 0) {
@@ -606,10 +606,10 @@ static int func_000E5A10(void *mgr, char *cam, void *data, int place, int sub, c
 static void func_000E5D58(GameCamera *p, int mgr)
 {
     char *cam = get_game_camera(mgr);
-    CameraWork *s = &p->x1370;
+    CameraWork *s = &p->work;
 
     if (*(int *)(cam + 0x1360) != *(int *)(cam + 0x1364)) {
-    switch (p->x1364) {
+    switch (p->lastMode) {
     case 0: func_000EC420(s, p, mgr); break;
     case 1: func_000EC428(s, p->x2C44, mgr); break;
     case 2: func_000EC470(s, p->x2D20, mgr); break;
@@ -620,12 +620,12 @@ static void func_000E5D58(GameCamera *p, int mgr)
     case 7: func_000EC540(s, p->x3270, mgr); break;
     case 8: func_000EC5E8(s, p->x34E0, mgr); break;
     }
-    CAM_reset_mode_ratio_follow_rot(s->x14A0, p->x1364, p);
+    CAM_reset_mode_ratio_follow_rot(s->followRot, p->lastMode, p);
     s->x228 = 0;
-    s->x22C = s->x234;
-    s->x230 = s->x238;
+    s->x22C = s->yawSpeed;
+    s->x230 = s->pitchSpeed;
     __asm__ __volatile__("" ::: "memory");
-    switch (p->x1360) {
+    switch (p->mode) {
     case 0: func_000EC690(s, p, mgr); return;
     case 1: func_000EC740(s, p->x2C44, mgr); return;
     case 2: func_000EC7B0(s, p->x2D20, mgr); return;
@@ -644,9 +644,9 @@ static void func_000E5D58(GameCamera *p, int mgr)
 /* Runs the current mode's per-frame step. */
 static void func_000E6070(GameCamera *g, void *arg)
 {
-    char *cam = (char *)&g->x1370;
+    char *cam = (char *)&g->work;
 
-    switch (*(unsigned int *)&g->x1360) {
+    switch (*(unsigned int *)&g->mode) {
     case 0:
         func_000E6EC0(cam, (int *)&g->x2C40, arg);
         return;
@@ -755,18 +755,18 @@ static void func_000E6140(char *p, void *a1)
 /* Runs the shared controls (target lost, approach, look at, distance, obstacle and view cut avoidance). */
 static void func_000E6408(CameraWork *cam, char *ctx, void *coll)
 {
-    char *vc = cam->x16B0;
+    char *vc = cam->viewCut;
     char *p;
     int m;
 
     func_000ECBD8(cam, ctx, coll);
-    doit_camera_target_lost_angle(cam->x660, cam, ctx, coll, D_0017B720);
-    doit_camera_target_approach(cam->x6A0, cam, ctx, coll, D_0017B720);
-    CAM_doit_base_look_at(cam->xFC0, cam, ctx, coll, D_0017B720);
-    doit_camera_dist_to_look_at(cam->x11F0, cam, ctx, coll, D_0017B720);
-    CAM_doit_look_at_spring(cam->xF40, cam, ctx, coll, D_0017B720);
-    CAM_doit_obstacle_avoid_cntrl(cam->x174C, cam, ctx, coll, D_0017B720);
-    doit_camera_default_angle(cam->x730, cam, ctx, coll, D_0017B720);
+    doit_camera_target_lost_angle(cam->lostAngle, cam, ctx, coll, D_0017B720);
+    doit_camera_target_approach(cam->approach, cam, ctx, coll, D_0017B720);
+    CAM_doit_base_look_at(cam->baseLookAt, cam, ctx, coll, D_0017B720);
+    doit_camera_dist_to_look_at(cam->distToLookAt, cam, ctx, coll, D_0017B720);
+    CAM_doit_look_at_spring(cam->lookAtSpring, cam, ctx, coll, D_0017B720);
+    CAM_doit_obstacle_avoid_cntrl(cam->obstacleAvoid, cam, ctx, coll, D_0017B720);
+    doit_camera_default_angle(cam->defaultAngle, cam, ctx, coll, D_0017B720);
     GAMEUTIL_get_direction_by_yaw_pitch(cam->xF20, cam->x770, cam->x774);
     cam->xF30 = cam->x770;
     cam->xF34 = cam->x774;
@@ -832,8 +832,8 @@ static void func_000E65E8(CameraWork *a, char *b, int arg)
     int c;
     int r;
 
-    cd = (char *)&a->x0A0;
-    base = a->xFC0;
+    cd = (char *)&a->base.pos;
+    base = a->baseLookAt;
     flag = 0;
     tgt[0] = Q(base, 0x10);
     if (isNoFollow(b) == 1) {
@@ -843,7 +843,7 @@ static void func_000E65E8(CameraWork *a, char *b, int arg)
     } else {
         az[0] = Q(cd, 0x20);
         CAM_get_camera_space_axisXY(ax, ay, az, FP(a, 0x1C0));
-        p = a->xF40;
+        p = a->lookAtSpring;
         e[0] = vu0_dot3(base + 0x20, ax);
         e[1] = vu0_dot3(base + 0x20, ay);
         e[2] = vu0_dot3(base + 0x20, az);
@@ -862,14 +862,14 @@ static void func_000E65E8(CameraWork *a, char *b, int arg)
         GAMEUTIL_get_offset_position_by_option_space(((char *)&a->x1010), ((char *)&a->x1010), offs, 1, ax, ay, az);
     }
     FP(a, 0x1020) = vu0_dist3b(((char *)&a->x1010), cd);
-    CAM_doit_target_offset(a->x1030, a, b, arg, D_0017B720);
+    CAM_doit_target_offset(a->targetOffset, a, b, arg, D_0017B720);
     vu0_add3(sum, ((char *)&a->x1010), a->x10B0);
     q = cd + 0x10;
     if (GAMEUTIL_is_diff_nearly_equal_zero3D(q, sum, 0.001f) == 0) {
         flag = 1;
         Q(q, 0) = sum[0];
     }
-    if (CAM_doit_follow_rot(a->x14A0, a, b, D_0017B720) == 1)
+    if (CAM_doit_follow_rot(a->followRot, a, b, D_0017B720) == 1)
         flag = 1;
     if (flag == 1)
         CAM_get_camera_position_by_look_at(cd, cd + 0x20, q, FP(cd, 0x38));
@@ -1025,26 +1025,26 @@ static inline void updateNewBase(CameraWork *s, char *out, void *arg)
 {
     char *game = get_game_camera(arg);
 
-    CAM_doit_subjective_target_visibility_and_update_cam_data(s->x520, out, s, out, &s->x0F0, arg,
+    CAM_doit_subjective_target_visibility_and_update_cam_data(s->visibility, out, s, out, &s->next.lookAt, arg,
                                                               *(float *)(out + 0x38), D_0017B720);
-    CAM_doit_post_update_new_camera_data_target_offset(s->x1030, s, game, arg, D_0017B720);
+    CAM_doit_post_update_new_camera_data_target_offset(s->targetOffset, s, game, arg, D_0017B720);
     setCollisionResult(s);
 }
 
 static inline void placeCamera(CameraWork *s, char *g, void *arg, char *out, void *cam, void *look)
 {
-    CAM_get_safety_cam_and_look_at_posi(out, &s->x0F0, cam, look, s, arg, 0);
-    vu0_sub3(s->x100, (char *)&s->x0F0, out);
-    *(float *)(out + 0x38) = vu0_length3(s->x100);
-    vu0_scale3(s->x100, s->x100, 1.0f / *(float *)(out + 0x38));
-    GAMEUTIL_get_yaw_pitch_by_direction((float *)(s->x110), (float *)(s->x114), s->x100);
+    CAM_get_safety_cam_and_look_at_posi(out, &s->next.lookAt, cam, look, s, arg, 0);
+    vu0_sub3(&s->next.dir, &s->next.lookAt, out);
+    *(float *)(out + 0x38) = vu0_length3(&s->next.dir);
+    vu0_scale3(&s->next.dir, &s->next.dir, 1.0f / *(float *)(out + 0x38));
+    GAMEUTIL_get_yaw_pitch_by_direction((float *)&s->next.yaw, (float *)&s->next.pitch, (char *)&s->next.dir);
     updateNewBase(s, out, arg);
     CAM_init_aim_angle_rot(g + 4, 0);
     CAM_init_aim_angle_rot(g + 0x48, 1);
     CAM_init_aim_angle_rot(g + 0x8C, 1);
     *(int *)(g + 0xD0) = 0;
-    CAM_init_camera_warp_cntrl(s->x1840, 2, 3, 1);
-    reset_pitch_rot_cntrl_camera_target_approach(s->x6A0);
+    CAM_init_camera_warp_cntrl(s->warp, 2, 3, 1);
+    reset_pitch_rot_cntrl_camera_target_approach(s->approach);
 }
 
 static inline void getRegion(void *region, float *radius, void *from, void *to, float r)
@@ -1161,14 +1161,14 @@ static void func_000E7758(CameraWork *c, char *p, char *mgr)
     int v;
 
     force = 0;
-    look = (char *)&c->x0A0;
+    look = (char *)&c->base.pos;
     prm = *(char **)p;
     yawA = FP(c, 0xF30);
     pitchA = FP(c, 0xF34);
     yaw = FP(look, 0x30);
     pitch = FP(look, 0x34);
-    if (CAM_is_visible_now_target_visibility(c->x520) == 0 ||
-        is_safety_camera_default_angle(c->x730) == 1 ||
+    if (CAM_is_visible_now_target_visibility(c->visibility) == 0 ||
+        is_safety_camera_default_angle(c->defaultAngle) == 1 ||
         is_must_reach_normal_default_angle(c, get_game_camera(mgr)) == 0 ||
         I2(*(char **)c, 4) == 2)
         force = 1;
@@ -1177,10 +1177,10 @@ static void func_000E7758(CameraWork *c, char *p, char *mgr)
     if (force == 1) {
         if (I2(prm, 0x20) == 0) {
             v = I2(prm, 0x24);
-            if (v == 1 || (v == 2 && CAM_motion_kind_is_accept_auto_rot_motion_target(c->x23C) == 1))
+            if (v == 1 || (v == 2 && CAM_motion_kind_is_accept_auto_rot_motion_target(c->target) == 1))
                 flag = 1;
         } else if (I2(prm, 0x20) == 1) {
-            flag = CAM_motion_kind_act_auto_yaw_rot_target(c->x23C) == force;
+            flag = CAM_motion_kind_act_auto_yaw_rot_target(c->target) == force;
         }
     }
     if (flag == 1 && I2(get_game_camera(mgr), 0x50) != 0 && 0.0f < FP(prm, 0x28))
@@ -1188,7 +1188,7 @@ static void func_000E7758(CameraWork *c, char *p, char *mgr)
     CAM_set_interp_param_extend_aim_rot_common(p + 4, FP(prm, 0x28), FP(prm, 0x2C), 0.29999998211860657f);
     vals[0] = CAM_doit_aim_angle_rot(p + 4, flag, yaw, yawA, FP(prm, 0x30) * DEG, FP(prm, 0x34) * DEG,
                                      FP(prm, 0x38), FP(prm, 0x3C), FP(prm, 0x40), FP(prm, 0x44), D_0017B720);
-    vals[1] = CAM_get_update_yaw_by_view_cut_avoid_cntrl(c->x16B0, c, p, yaw, yawA, D_0017B720);
+    vals[1] = CAM_get_update_yaw_by_view_cut_avoid_cntrl(c->viewCut, c, p, yaw, yawA, D_0017B720);
     flag = 0;
     keys[0] = GAMEUTIL_get_difference_yaw_and_yaw(yaw, vals[0]);
     keys[1] = GAMEUTIL_get_difference_yaw_and_yaw(yaw, vals[1]);
@@ -1196,7 +1196,7 @@ static void func_000E7758(CameraWork *c, char *p, char *mgr)
     func_000ECDB0(keys, vals, 4, pitch);
     if (force == 1) {
         v = I2(prm, 0x48);
-        if (v == 1 || (v == 2 && CAM_motion_kind_is_accept_auto_rot_motion_target(c->x23C) == 1))
+        if (v == 1 || (v == 2 && CAM_motion_kind_is_accept_auto_rot_motion_target(c->target) == 1))
             flag = 1;
     }
     if (flag == 1 && I2(get_game_camera(mgr), 0x50) != 0 && 0.0f < FP(prm, 0x4C))
@@ -1205,20 +1205,20 @@ static void func_000E7758(CameraWork *c, char *p, char *mgr)
     vals[0] = CAM_doit_aim_angle_rot(p + 0x48, flag, pitch, pitchA, FP(prm, 0x54) * DEG, FP(prm, 0x58) * DEG,
                                      FP(prm, 0x5C), FP(prm, 0x60), FP(prm, 0x64), FP(prm, 0x68), D_0017B720);
     vals[1] = ((float (*)(char *, char *, char *, float, float,
-        float))CAM_get_update_pitch_by_view_cut_avoid_cntrl)(c->x16B0, c, p, pitch, pitchA, D_0017B720);
+        float))CAM_get_update_pitch_by_view_cut_avoid_cntrl)(c->viewCut, c, p, pitch, pitchA, D_0017B720);
     I2(p, 0xD0) = CAM_act_avoid_rot_obstacle_avoid_cntrl(c, p);
     CAM_set_interp_param_aim_rot_common(p + 0x8C, 0.0f, 0.79999995231628418f);
     vals[2] = CAM_doit_aim_angle_rot(p + 0x8C, I2(p, 0xD0), pitch, pitchA, FP(prm, 0xB4) * DEG, FP(prm, 0xB8) * DEG,
                                      FP(prm, 0xBC), FP(prm, 0xC0), FP(prm, 0xC4), FP(prm, 0xC8), D_0017B720);
-    vals[3] = act_pitch_rot_camera_target_approach(c->x6A0, pitch, pitchA, D_0017B720);
+    vals[3] = act_pitch_rot_camera_target_approach(c->approach, pitch, pitchA, D_0017B720);
     keys[0] = GAMEUTIL_get_difference_pitch_and_pitch(pitch, vals[0]);
     keys[1] = GAMEUTIL_get_difference_pitch_and_pitch(pitch, vals[1]);
     keys[2] = GAMEUTIL_get_difference_pitch_and_pitch(pitch, vals[2]);
     keys[3] = GAMEUTIL_get_difference_pitch_and_pitch(pitch, vals[3]);
     r2 = func_000ECE28((float *)(look + 0x34), 4, keys, vals, pitch);
     if (r1 == 1 || r2 == 1) {
-        GAMEUTIL_get_direction_by_yaw_pitch(c->x0C0, FP(look, 0x30), FP(look, 0x34));
-        CAM_get_camera_position_by_look_at(look, c->x0C0, &c->x0B0, FP(look, 0x38));
+        GAMEUTIL_get_direction_by_yaw_pitch((char *)&c->base.dir, FP(look, 0x30), FP(look, 0x34));
+        CAM_get_camera_position_by_look_at(look, (char *)&c->base.dir, &c->base.lookAt, FP(look, 0x38));
         I2(c, 0xF38) = r1;
         I2(c, 0xF3C) = r2;
     }
@@ -1801,7 +1801,7 @@ static void func_000E8F08(CameraWork *cam, char *work, int mode)
         FB(p, 0x78), FB(p, 0x7C));
     set_max_min_pitch_parameter_nico_yaw_pitch_cntrl(ctrl, FB(p, 0x80), FB(p, 0x84));
     begin_nico_yaw_pitch_cntrl(ctrl, yaw, pitch);
-    CAM_init_camera_warp_cntrl(cam->x1840, 2, 0, 0);
+    CAM_init_camera_warp_cntrl(cam->warp, 2, 0, 0);
 }
 
 #define QS(o) (*(s128 *)(s + (o)))
@@ -2411,42 +2411,42 @@ static void func_000EA788(CameraWork *self, char *src, void *arg)
     cam = get_game_camera(arg);
     ps = src + 0x230;
     func_000ED440(src, *(int *)(cam + 0x1360) != *(int *)(cam + 0x1364));
-    self->x0A0.q = *(s128 *)ps;
-    pa = (char *)&self->x0A0;
-    pb = (char *)&self->x0B0;
+    self->base.pos.q = *(s128 *)ps;
+    pa = (char *)&self->base.pos;
+    pb = (char *)&self->base.lookAt;
     vu0_sub3(tmp, pb, pa);
     if (GAMEUTIL_check_and_get_normalize_vector((float *)tmp, 0, (float *)tmp) == 0 ||
         GAMEUTIL_is_yaw_pitch_get_direction((float *)tmp) == 0)
-        CAM_get_camera_position_by_look_at(pa, self->x080, pb, self->x098);
-    updateDir((char *)&self->x0A0);
+        CAM_get_camera_position_by_look_at(pa, (char *)&self->cur.dir, pb, self->cur.dist);
+    updateDir((char *)&self->base.pos);
     mode = *(int *)(src + 0xB8);
     if (mode == 1) {
         ps = *(char **)(src + 0xCC);
-        pe = (char *)&self->x0E0;
+        pe = (char *)&self->next.pos;
         if (func_000ED530(&hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
             __asm__("" : : "m"(h1), "m"(h2), "m"(h3), "m"(h4));
             ConvertFromCollisionPointToDynamics(&dyn, &hit);
             { register s128 *d2 asm("$6") = &dyn;
-            get_camera_position_float_by_hit_collision(pe, pb, d2, self->x1814, arg, ps, 0,
+            get_camera_position_float_by_hit_collision(pe, pb, d2, self->finder1, arg, ps, 0,
                                                        *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             }
             *(int *)(src + 0x260) = mode;
         } else {
-            int r = check_camera_position_float_by_collision(pe, 0, self->x1814, pa, arg, ps, 0,
+            int r = check_camera_position_float_by_collision(pe, 0, self->finder1, pa, arg, ps, 0,
                                                              *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             if (r == mode)
                 *(int *)(src + 0x260) = r;
         }
     } else {
-        self->x0E0.q = self->x0A0.q;
-        pe = (char *)&self->x0E0;
+        self->next.pos.q = self->base.pos.q;
+        pe = (char *)&self->next.pos;
     }
-    self->x0F0.q = self->x0B0.q;
-    updateDir((char *)&self->x0E0);
+    self->next.lookAt.q = self->base.lookAt.q;
+    updateDir((char *)&self->next.pos);
     cam2 = get_game_camera(arg);
-    CAM_doit_subjective_target_visibility_and_update_cam_data(self->x520, pe, self, pe, &self->x0F0, arg,
+    CAM_doit_subjective_target_visibility_and_update_cam_data(self->visibility, pe, self, pe, &self->next.lookAt, arg,
                                                          *(float *)(pe + 0x38), D_0017B720);
-    CAM_doit_post_update_new_camera_data_target_offset(self->x1030, self, cam2, arg, D_0017B720);
+    CAM_doit_post_update_new_camera_data_target_offset(self->targetOffset, self, cam2, arg, D_0017B720);
     flag = self->x17B0;
     self->x1830 = flag;
     if (flag == 1 && self->x17BC != 1 && self->x17B8 == 0)
@@ -2454,7 +2454,7 @@ static void func_000EA788(CameraWork *self, char *src, void *arg)
     else
         self->x1834 = 1;
     self->x1838 = self->x17BC;
-    CAM_doit_camera_warp_cntrl(self->x1840, self, -1.0f, -1.0f, -1.0f, D_0017B720);
+    CAM_doit_camera_warp_cntrl(self->warp, self, -1.0f, -1.0f, -1.0f, D_0017B720);
     __asm__("" : : "m"(padA), "m"(padB));
 }
 
@@ -2479,38 +2479,38 @@ static void func_000EAAC0(CameraWork *self, char *src_, void *arg)
     cam = get_game_camera(arg);
     ps = src + 0x230;
     func_000ED440(src, *(int *)(cam + 0x1360) != *(int *)(cam + 0x1364));
-    self->x0B0.q = ((s128 *)ps)[1];
-    self->x0A0.q = ((s128 *)ps)[0];
-    pa = (char *)&self->x0A0;
-    pb = (char *)&self->x0B0;
+    self->base.lookAt.q = ((s128 *)ps)[1];
+    self->base.pos.q = ((s128 *)ps)[0];
+    pa = (char *)&self->base.pos;
+    pb = (char *)&self->base.lookAt;
     updateDir(pa);
     mode = *(int *)(src + 0xB8);
     if (mode == 1) {
         ps = *(char **)(src + 0xCC);
-        pe = (char *)&self->x0E0;
+        pe = (char *)&self->next.pos;
         if (func_000ED530(hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
             ConvertFromCollisionPointToDynamics(&dyn, hit);
             { register s128 *d2 asm("$6") = &dyn;
-            get_camera_position_float_by_hit_collision(pe, pb, d2, self->x1814, arg, ps, 0,
+            get_camera_position_float_by_hit_collision(pe, pb, d2, self->finder1, arg, ps, 0,
                                                        *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             }
             *(int *)(src + 0x260) = mode;
         } else {
-            int r = check_camera_position_float_by_collision(pe, 0, self->x1814, pa, arg, ps, 0,
+            int r = check_camera_position_float_by_collision(pe, 0, self->finder1, pa, arg, ps, 0,
                                                              *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             if (r == mode)
                 *(int *)(src + 0x260) = r;
         }
     } else {
-        self->x0E0.q = self->x0A0.q;
-        pe = (char *)&self->x0E0;
+        self->next.pos.q = self->base.pos.q;
+        pe = (char *)&self->next.pos;
     }
-    self->x0F0.q = self->x0B0.q;
-    updateDir((char *)&self->x0E0);
+    self->next.lookAt.q = self->base.lookAt.q;
+    updateDir((char *)&self->next.pos);
     cam2 = get_game_camera(arg);
-    CAM_doit_subjective_target_visibility_and_update_cam_data(self->x520, pe, self, pe, &self->x0F0, arg,
+    CAM_doit_subjective_target_visibility_and_update_cam_data(self->visibility, pe, self, pe, &self->next.lookAt, arg,
                                                          *(float *)(pe + 0x38), D_0017B720);
-    CAM_doit_post_update_new_camera_data_target_offset(self->x1030, self, cam2, arg, D_0017B720);
+    CAM_doit_post_update_new_camera_data_target_offset(self->targetOffset, self, cam2, arg, D_0017B720);
     flag = self->x17B0;
     self->x1830 = flag;
     if (flag == 1 && self->x17BC != 1 && self->x17B8 == 0)
@@ -2518,7 +2518,7 @@ static void func_000EAAC0(CameraWork *self, char *src_, void *arg)
     else
         self->x1834 = 1;
     self->x1838 = self->x17BC;
-    CAM_doit_camera_warp_cntrl(self->x1840, self, -1.0f, -1.0f, -1.0f, D_0017B720);
+    CAM_doit_camera_warp_cntrl(self->warp, self, -1.0f, -1.0f, -1.0f, D_0017B720);
     __asm__("" : : "m"(padA), "m"(padB));
 }
 
@@ -2643,7 +2643,7 @@ int is_reset_or_lws_fixed_point_or_lws_movie_or_cutout_game_camera(void *object)
 /* Work block of the LWS mode in use, or 0. */
 char *get_cur_using_lws_anime_mode_base_class(GameCamera *cam)
 {
-    int mode = cam->x1360;
+    int mode = cam->mode;
 
     if (mode == 7)
         return cam->x3270;
@@ -2655,7 +2655,7 @@ char *get_cur_using_lws_anime_mode_base_class(GameCamera *cam)
 /* Copies the look-at position. */
 void get_look_at_position_game_camera(char *dst, GameCamera *src)
 {
-    *(s128 *)(dst + 0x0) = (*(Vec4 *)((char *)&src->x1370 + 0x70)).q;
+    *(s128 *)(dst + 0x0) = (*(Vec4 *)((char *)&src->work + 0x70)).q;
 }
 
 /* Takes the camera over from the game. */
@@ -2689,7 +2689,7 @@ void request_end_pause_rise_game_camera(int a, int b, int c, int d)
 /* The pause rise camera has finished. */
 int is_end_pause_rise_game_camera(GameCamera *work)
 {
-    return is_end_camera_pause_rise((int *)(work->x3750));
+    return is_end_camera_pause_rise((int *)(work->pauseRise));
 }
 
 /* Standby flag. */
@@ -3193,9 +3193,9 @@ static void func_000EBC90(char *dst, char *src)
 /* Releases the target and collision finders. */
 static void func_000EBCD0(CameraWork *cam)
 {
-    CAM_destructor_target(cam->x23C);
-    ReleaseCollisionFinder(cam->x1800);
-    ReleaseCollisionFinder(cam->x1814);
+    CAM_destructor_target(cam->target);
+    ReleaseCollisionFinder(cam->finder0);
+    ReleaseCollisionFinder(cam->finder1);
 }
 
 /* The camera has a target with a character class. */
@@ -3265,7 +3265,7 @@ static int func_000EBEA0(void *a, void *b, void *c)
 static int func_000EBEF0(GameCamera *c)
 {
     char *s = c->x3270;
-    int m = c->x1360;
+    int m = c->mode;
 
     if (m != 7)
         s = m == 8 ? c->x34E0 : 0;
@@ -3279,7 +3279,7 @@ static void func_000EBF58(char *o, GameCamera *c, int flag)
 {
     char *s = c->x3270;
     char *sp = o + 0x1A4;
-    int m = c->x1360;
+    int m = c->mode;
     float t;
 
     if (m != 7)
@@ -3304,7 +3304,7 @@ static void func_000EBF58(char *o, GameCamera *c, int flag)
 static void func_000EC040(char **o, GameCamera *c, int flag)
 {
     char *s = c->x3270;
-    int m = c->x1360;
+    int m = c->mode;
     float t;
 
     if (m != 7)
@@ -3345,11 +3345,11 @@ static void func_000EC1B8(CameraWork *cam)
     float v;
     int fast;
 
-    if (get_status_camera_target_approach(cam->x6A0) == 1) {
+    if (get_status_camera_target_approach(cam->approach) == 1) {
         fast = 0;
-        if (CAM_is_target_fast_moving(cam->x23C) == 1) {
-            GAMEUTIL_get_local_directionZ(&dir.x, CAM_get_target_obj(cam->x23C));
-            d = vu0_dot3(&dir.x, (float *)(cam->x080));
+        if (CAM_is_target_fast_moving(cam->target) == 1) {
+            GAMEUTIL_get_local_directionZ(&dir.x, CAM_get_target_obj(cam->target));
+            d = vu0_dot3(&dir.x, cam->cur.dir.f);
             if (d <= iosGetCosf((120.0f * 0.0174532925f))) {
                 fast = 1;
             }
@@ -3506,7 +3506,7 @@ static void func_000EC690(CameraWork *self, char *c, int mgr)
     func_000EC488(self, c + 0x2ED0, mgr);
     func_000EC490(self, c + 0x2FF0, mgr);
     func_000EC538(self, c + 0x3120, mgr);
-    CAM_init_camera_warp_cntrl(self->x1840, 0, 0, 0);
+    CAM_init_camera_warp_cntrl(self->warp, 0, 0, 0);
 }
 
 /* Mode 1 start. */
@@ -3516,8 +3516,8 @@ static void func_000EC740(CameraWork *self, char *c, int mode)
     CAM_init_aim_angle_rot(c + 0x48, 1);
     CAM_init_aim_angle_rot(c + 0x8C, 1);
     *(int *)(c + 0xD0) = 0;
-    CAM_init_camera_warp_cntrl(self->x1840, 2, 3, 1);
-    reset_pitch_rot_cntrl_camera_target_approach(self->x6A0);
+    CAM_init_camera_warp_cntrl(self->warp, 2, 3, 1);
+    reset_pitch_rot_cntrl_camera_target_approach(self->approach);
 }
 
 /* Mode 2 start. */
@@ -3529,21 +3529,21 @@ static void func_000EC7B0(CameraWork *self, char *c, int mode)
     CAM_init_aim_angle_rot(c + 0x48, 1);
     *(int *)(a + 0x88) = 0;
     *(int *)(a + 0x8C) = 0;
-    CAM_init_camera_warp_cntrl(self->x1840, 2, 3, 0);
+    CAM_init_camera_warp_cntrl(self->warp, 2, 3, 0);
     *(int *)(c + 0x94) = 1;
 }
 
 /* Mode 3 start. */
 static void func_000EC828(CameraWork *self, char *c, int mode)
 {
-    VecXYIW t = { self->x0D0, self->x0D4, 0, 0.0f };
+    VecXYIW t = { self->base.yaw, self->base.pitch, 0, 0.0f };
     char *a = c + 0x4;
 
     CAM_init_aim_angle_rot(a, 0);
     CAM_init_aim_angle_rot(c + 0x48, 1);
     *(int *)(a + 0x88) = 0;
     *(int *)(a + 0x8C) = 0;
-    CAM_init_camera_warp_cntrl(self->x1840, 2, 3, 0);
+    CAM_init_camera_warp_cntrl(self->warp, 2, 3, 0);
     reset_double_spring_interp_cntrl3D(c + 0xA0, t);
 }
 
@@ -3572,7 +3572,7 @@ static void func_000EC8C8(CameraWork *self, char *c, int mode)
   CAM_init_aim_angle_rot(c + 0xD4, 1);
   *((int *) (b + 0x88)) = 0;
   *((int *) (b + 0x8C)) = 0;
-  CAM_init_camera_warp_cntrl(self->x1840, 2, 3, 0);
+  CAM_init_camera_warp_cntrl(self->warp, 2, 3, 0);
 }
 
 /* Mode 5 start. */
@@ -3598,7 +3598,7 @@ static void func_000EC9E0(CameraWork *self, char *c, int mode)
   CAM_init_aim_angle_rot(c + 0xD4, 1);
   *((int *) (b + 0x88)) = 0;
   *((int *) (b + 0x8C)) = 0;
-  CAM_init_camera_warp_cntrl(self->x1840, 2, 3, 0);
+  CAM_init_camera_warp_cntrl(self->warp, 2, 3, 0);
 }
 
 /* Mode 7 start. */
@@ -3607,7 +3607,7 @@ static void func_000ECAE8(CameraWork *self, char *other, int mode)
     *(int *)(other + 0x80) = 0;
     *(int *)(other + 0x260) = 0;
     ((void (*)(char *, char *))func_000E97A0)(other, self);
-    CAM_init_camera_warp_cntrl(self->x1840, 0, 0, 0);
+    CAM_init_camera_warp_cntrl(self->warp, 0, 0, 0);
 }
 
 /* Same body as func_000ECAE8. */
@@ -3616,7 +3616,7 @@ static void func_000ECB30(CameraWork *self, char *other, int mode)
     *(int *)(other + 0x80) = 0;
     *(int *)(other + 0x260) = 0;
     ((void (*)(char *, char *))func_000E97A0)(other, self);
-    CAM_init_camera_warp_cntrl(self->x1840, 0, 0, 0);
+    CAM_init_camera_warp_cntrl(self->warp, 0, 0, 0);
 }
 
 /* Creates a collision finder. */
@@ -3632,7 +3632,7 @@ static void func_000ECBA0(CameraWork *cam)
     cam->x1830 = 0;
     cam->x1834 = 0;
     cam->x1838 = 0;
-    CAM_init_camera_warp_cntrl(cam->x1840, 0, 0, 0);
+    CAM_init_camera_warp_cntrl(cam->warp, 0, 0, 0);
 }
 
 /* Clears the collision results. */
