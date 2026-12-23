@@ -1,4 +1,4 @@
-/* The MANAGER fog param Source group (setFogImmediate .. changeFogParam). */
+/* The MANAGER fog param Source group (setFogImmediate .. getFogFactor1). */
 
 #include "manager/fog_param.h"
 
@@ -8,7 +8,9 @@ extern float B_001473C0;
 extern float B_001473C4;
 extern float B_001473C8;
 extern float D_00130414;
+extern int D_00130410; /* frames left of the change to the target */
 extern int D_0013041C;
+extern FogState D_001303E8;
 extern void graphSetFogParam(int, int, int, int, float, float);
 extern void iosSetBGColor(int, int, int);
 extern int B_001473B4;
@@ -123,4 +125,62 @@ void *getFogColorB(void)
 void changeFogParam(void)
 {
     setFogImmediate();
+}
+
+void SetAndLockBgColor(int r, int g, int b)
+{
+    D_0013041C = 1;
+    B_001473C0 = r;
+    B_001473C4 = g;
+    B_001473C8 = b;
+    iosSetBGColor(B_001473C0, B_001473C4, B_001473C8);
+}
+
+void UnlockBgColor(void)
+{
+    D_0013041C = 0;
+}
+
+/* Starts a two-second change to a world layout's fog. */
+void SeemlessInitFogTargetParamWorldLayout(WorldLayoutFog *src)
+{
+    FogState *fog = &B_00147370;
+    float d;
+
+    fog->near = src->near;
+    fog->far = src->far;
+    fog->c = src->c;
+    d = src->d;
+    fog->e = 1.0f;
+    fog->d = d;
+    fog->f = src->f;
+    fog->r = src->r;
+    fog->g = src->g;
+    fog->b = src->b;
+    D_00130410 = 120;
+}
+
+void setFogParamDefault(void)
+{
+    B_00147398 = D_001303E8;
+    B_00147370 = B_00147398;
+}
+
+void fogSetFogColorMulRatio(float ratio)
+{
+    D_00130414 = ratio;
+}
+
+float getFogFactor0(void)
+{
+    return (B_00147398.far * B_00147398.near * (B_00147398.c - B_00147398.d)) /
+           (B_00147398.far - B_00147398.near);
+}
+
+float getFogFactor1(void)
+{
+    return (((B_00147398.d - B_00147398.c) * (B_00147398.far + B_00147398.near) /
+             (B_00147398.far - B_00147398.near)) +
+            (B_00147398.d + B_00147398.c)) *
+           B_00147398.e;
 }
