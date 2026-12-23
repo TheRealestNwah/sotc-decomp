@@ -139,11 +139,11 @@ extern void bootTexAlphaAnim(void *, void *, float, float);
 extern s128 *getAimIKWork(void *);
 
 static void yamori_boss_thread(YamoriAIWork *w);
-static void func_000D15F8(void *obj);
-static void func_000D1A80(void *obj, float *out, int useMap, int ev);
+static void yamoriFocusShiftCallBack(void *obj);
+static void yamoriGetWallPoint(void *obj, float *out, int useMap, int ev);
 static void launch_missile_from_node(void *obj, VecQ *tgt, int node);
-static void func_000D3CA8(void);
-static void func_000D3CB0(void *obj);
+static void yamoriNopShiftCallBack(void);
+static void yamoriShotShiftCallBack(void *obj);
 
 #define GetSCRCharaAIWorkPtrNoArg ((void *(*)(void))GetSCRCharaAIWorkPtr)
 #define GetLayoutClassNoArg ((char *(*)(void))GetLayoutClass)
@@ -599,7 +599,7 @@ void nico_yamori2Start(void)
     isysJumpSubThread(yamori_boss_thread, w);
 }
 
-static void func_000D15F8(void *obj)
+static void yamoriFocusShiftCallBack(void *obj)
 {
     CharaAIWork *ai = GetSCRCharaAIWorkPtr(obj);
     char work[0x70] __attribute__((aligned(16)));
@@ -652,7 +652,7 @@ void SCRFuncYamoriBSendFallKey(int obj)
     }
 }
 
-static void func_000D1A80(void *obj, float *out, int useMap, int ev)
+static void yamoriGetWallPoint(void *obj, float *out, int useMap, int ev)
 {
     V4s org;
     VecQ p;
@@ -874,17 +874,17 @@ void SCRFuncYamoriAdjustment(void *obj, float f, int a1, int a2, int a3, int t0,
 
 void SCRYamori2BeginStand(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_000D3CA8);
+    RequestCharacterMotionShiftFunc(character, &yamoriNopShiftCallBack);
 }
 
 void SCRYamoriBReadyToBreeze(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_000D15F8);
+    RequestCharacterMotionShiftFunc(character, &yamoriFocusShiftCallBack);
 }
 
 void SCRYamoriBReadyToBreeze2(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_000D3CB0);
+    RequestCharacterMotionShiftFunc(character, &yamoriShotShiftCallBack);
 }
 
 void SCRFuncYamoriBDamageCheckInit(void *actor)
@@ -1030,7 +1030,7 @@ void SCRFuncYamoriBSetAttainPointForAttack(void *actor, int a1, int point)
 
     ai = GetSCRCharaAIWorkPtr(actor);
     work = getSCRDataCtrlWork(actor);
-    func_000D1A80(actor, &pos, 1, point);
+    yamoriGetWallPoint(actor, &pos, 1, point);
     setAttainmentPos(work, &pos);
     *(s128 *)(ai + 0x41F0) = pos;
     *(int *)(ai + 0x41C8) = 0;
@@ -1167,7 +1167,7 @@ int SCRConditionYamoriBChangeAttainPointForAttack(void *actor, int a1, int point
     char *work;
 
     work = GetSCRCharaAIWorkPtr(actor);
-    func_000D1A80(actor, pos, 1, point);
+    yamoriGetWallPoint(actor, pos, 1, point);
     return memcmp(pos, work + 0x41F0, 16) != 0;
 }
 
@@ -1245,7 +1245,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
     data = getSCRDataCtrlWork(obj);
     chr = GetCharacterClass(obj);
     L.center = RO_00180DD0;
-    func_000D1A80(obj, (float *)&L.pos, a1, a2);
+    yamoriGetWallPoint(obj, (float *)&L.pos, a1, a2);
     vu0_sub4(&L.dir, &L.center, (char *)data->playerLayout->worldPos);
     L.dir.y = 0.0f;
     vu0_unit3(&L.dir);
@@ -1335,7 +1335,7 @@ void SCRFuncYamoriBSetAttainPos(void *obj, int b, int ev)
     Vec4s pos;
     Vec4s dir;
 
-    func_000D1A80(obj, &pos, 1, ev);
+    yamoriGetWallPoint(obj, &pos, 1, ev);
     vu0_sub4(&dir, &pos, &center);
     dir.y = 0.0f;
     vu0_unit3(&dir);
@@ -1432,11 +1432,11 @@ void nico_yamoriAllTexStart(void)
     bootTexAlphaAnim(th, D_0017B608, 1.0f, 0.05f);
 }
 
-static void func_000D3CA8(void)
+static void yamoriNopShiftCallBack(void)
 {
 }
 
-static void func_000D3CB0(void *obj)
+static void yamoriShotShiftCallBack(void *obj)
 {
     CharaAIWork *ai = GetSCRCharaAIWorkPtr(obj);
     char work[0x60];

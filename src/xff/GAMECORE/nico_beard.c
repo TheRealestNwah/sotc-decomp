@@ -1,6 +1,6 @@
 /* nico_beard: the beard chain update. nico_BeardNext steps one node: it resolves the
    beard parameters, moves the node toward its rest direction under gravity and wind,
-   casts the collision rays (func_00125128 with the func_00125278 callback) and stores
+   casts the collision rays (pushBeardNodeOut with the beardColJudge callback) and stores
    the corrected node quaternion. nico_BeardLast runs it for the last node, then moves
    the chain's tip work to the end of that node's bone. Built with -fno-strict-aliasing:
    nico_BeardNext's Original keeps the int store to D_0017B8C0 ahead of the float
@@ -21,10 +21,11 @@ extern int GetLayoutParentObj(char *);
 extern char **GetAnimationClass(int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, int, int, int, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
-static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len, Vec4 *from,
-                          Vec4 *to);
+static void pushBeardNodeOut(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len,
+                             Vec4 *from,
+                             Vec4 *to);
 extern long *GetCollisionDBAttributeAdr(void *);
-static int func_00125278();
+static int beardColJudge();
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void DivQuaternion(void *, void *, void *);
 extern float iosGetACosfExact(float);
@@ -153,7 +154,7 @@ void nico_BeardNext(BeardArg *arg)
                 hit = ClipCollisionDirectCallBackOneObj(&L.aD0, &L.aA0, &L.aB0,
                     GetCharacterClass(GetLayoutParentObj(GetLayoutClass(chara)))->unk5B4, 0, 0, 0, 0);
             if (hit)
-                func_00125128(&L.tgt, &L.aD0, r, &L.aC0, bw, next, len, &L.aA0, &L.aB0);
+                pushBeardNodeOut(&L.tgt, &L.aD0, r, &L.aC0, bw, next, len, &L.aA0, &L.aB0);
             else
                 __asm__ __volatile__("");
         }
@@ -169,7 +170,7 @@ void nico_BeardNext(BeardArg *arg)
                 an = *GetAnimationClass(chara);
                 cb = 0;
                 if (!(((*(unsigned int *)(an + 0x68)) >> 8) & 1))
-                    cb = func_00125278;
+                    cb = beardColJudge;
             }
             vu0_sub4(dir, &L.tgt, &bw->pos);
             vu0_unit3(dir);
@@ -185,7 +186,7 @@ void nico_BeardNext(BeardArg *arg)
             L.aD0.f[3] = 1.0f;
             L.aE0.f[3] = 1.0f;
             if (ClipCollisionDirectCallBack(L.hit, &L.aD0, &L.aE0, gcGlobalVar.unk238, 0, 0, 0, cb, 0))
-                func_00125128(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &L.aD0, &L.aE0);
+                pushBeardNodeOut(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &L.aD0, &L.aE0);
 
             vu0_sub4(dir, &L.tgt, &bw->pos);
             vu0_unit3(dir);
@@ -197,7 +198,7 @@ void nico_BeardNext(BeardArg *arg)
             vu0_add3(&L.aE0, &L.aE0, &L.tgt);
             L.aE0.f[3] = 1.0f;
             if (ClipCollisionDirectCallBack(L.hit, bw, &L.aE0, gcGlobalVar.unk238, 0, 0, 0, cb, 0))
-                func_00125128(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &bw->pos, &L.aE0);
+                pushBeardNodeOut(&L.tgt, L.hit, rb, &L.aF0, bw, next, len2, &bw->pos, &L.aE0);
         }
 
         vu0_sub4(dir, &L.tgt, &bw->pos);
@@ -259,8 +260,9 @@ void nico_BeardLast(BeardArg *arg)
 }
 
 /* Moves the node out of the surface it hit (normal n) and back to its distance from the node before. */
-static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len, Vec4 *from,
-                          Vec4 *to)
+static void pushBeardNodeOut(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *bw, BeardWork *next, float len,
+                             Vec4 *from,
+                             Vec4 *to)
 {
     Vec4 tmp;
     Vec4 nd;
@@ -281,7 +283,7 @@ static void func_00125128(Vec4 *p, void *hit, float radius, Vec4 *n, BeardWork *
     p->f[3] = 1.0f;
 }
 
-static int func_00125278(void *collision)
+static int beardColJudge(void *collision)
 {
     return (*GetCollisionDBAttributeAdr(collision) & 0x7C000000) != 0x64000000;
 }

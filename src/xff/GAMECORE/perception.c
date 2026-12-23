@@ -142,7 +142,7 @@ union PerceptionVector {
 extern int _omakeSelectFlagChk(int);
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 
-static int func_00122CB8(void *surface);
+static int sightSurfaceJudge(void *surface);
 
 void updatePerceptionWork(void *obj)
 {
@@ -260,7 +260,7 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
     if (__builtin_fabsf(((float *)res)[2] * 57.29578f) <= prm[3]) {
         v = ((float *)res)[3] * 57.29578f;
         if (v <= prm[4] && prm[5] <= v && vu0_length3b(lp.f) <= prm[2]
-            && SCRGetCollisionCallBack(out, pos.f, target, (char *)&gcGlobalVar + 0x250, func_00122CB8, 0) == 0)
+            && SCRGetCollisionCallBack(out, pos.f, target, (char *)&gcGlobalVar + 0x250, sightSurfaceJudge, 0) == 0)
             res[0] = 1;
     }
     if (res[1] != 0 || res[0] != 0)
@@ -305,7 +305,7 @@ int perceptionExec2(void *obj, char *w, void *target)
     {
         char out[0x40];
 
-        return SCRGetCollisionCallBack(out, &pos, target, (char *)&gcGlobalVar + 0x250, func_00122CB8, 0) == 0;
+        return SCRGetCollisionCallBack(out, &pos, target, (char *)&gcGlobalVar + 0x250, sightSurfaceJudge, 0) == 0;
     }
 }
 
@@ -339,7 +339,7 @@ int equipmentInvisibilityCloak(int a, int b, int c, int d)
     return _omakeSelectFlagChk(7);
 }
 
-static int func_00122CB8(void *surface)
+static int sightSurfaceJudge(void *surface)
 {
     unsigned long attribute;
     unsigned long kind, mode, flags;

@@ -157,7 +157,7 @@ extern int AI_CheckViewInCameraClipVolume(void *, void *);
 extern int iosgluGetCameraContext(void);
 extern float GetScreenRadius(int, void *, float);
 
-static void func_000AABE8(void *obj, SmallKite *work);
+static void kiteDelete(void *obj, SmallKite *work);
 
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 #define CLIP(geo, from, to) ClipCollisionDirectCallBack(geo, from, to, gcGlobalVar.collision, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)
@@ -271,7 +271,7 @@ static inline int childActive(SmallKite *w)
 
 /* Per frame path following for a flock: resets the script control and updates the leader or a child on its
  * path. */
-static void func_0009EB78(SmallKite *w)
+static void kiteFollowFlockPath(SmallKite *w)
 {
     void *thread = isysGetThisSubThread();
     ObjLayout *layout;
@@ -300,7 +300,7 @@ static void func_0009EB78(SmallKite *w)
 }
 
 /* Builds an orientation from a yaw and two tilt angles (degrees in a and c, radians in b). */
-static int func_0009ED08(float a, float c, float b)
+static int kiteSetRotation(float a, float c, float b)
 {
     float q0[4] __attribute__((aligned(16)));
     float q1[4] __attribute__((aligned(16)));
@@ -329,7 +329,7 @@ static int func_0009ED08(float a, float c, float b)
 }
 
 /* Decides whether a creature is close enough, by its state, height and distance thresholds. */
-static int func_0009EF98(SmallKite *c)
+static int kiteIsTargetNear(SmallKite *c)
 {
     float f0;
     float f4;
@@ -385,7 +385,7 @@ zero:
 /* Decides whether a creature is out of reach, by its state, height and distance thresholds. The type 8/6
  * compare leaves through the shared `return 0` (goto zero); a `return 0` of its own would be hoisted above
  * the branch. */
-static int func_0009F170(Creature *c)
+static int kiteIsTargetFar(Creature *c)
 {
     float limit;
     float *p;
@@ -439,7 +439,7 @@ static inline char *dldResolve(unsigned int *h)
 }
 
 /* 1 when the motion named by the script data sheet is the current one. */
-static int func_0009F308(void)
+static int kiteIsSheetMotion(void)
 {
     int th = isysGetThisSubThread();
     unsigned int *a = *(unsigned int **)(GetScriptClass(th) + 0x48);
@@ -495,7 +495,7 @@ static inline int sightCheck(SmallKite *o)
 }
 
 /* Damage and arrow checks against the creature, then its partners in sight. */
-static int func_0009F470(SmallKite *o)
+static int kiteSensesDanger(SmallKite *o)
 {
     char buf[16] __attribute__((aligned(16)));
     char *pos;
@@ -548,7 +548,7 @@ zero:
 
 /* Tests the creature state against its partner. The if/return with barriers keeps the Original bnez/li 1/li
  * 0 form. */
-static int func_0009F6E8(SmallKite *c)
+static int kiteReactsToPartner(SmallKite *c)
 {
     float f1;
     float dist;
@@ -587,7 +587,7 @@ static int func_0009F6E8(SmallKite *c)
 }
 
 /* Compares the flight direction and the other group members to choose a side to turn to. */
-static int func_0009F830(SmallKite *w)
+static int kiteChooseTurnSide(SmallKite *w)
 {
     FVec dir, side, up;
     int th = isysGetThisSubThread();
@@ -709,7 +709,7 @@ static inline int partnerSees(SmallKite *w)
 }
 
 /* Looks through the other group members for a partner to react to. */
-static int func_0009FB88(SmallKite *w)
+static int kiteFindPartner(SmallKite *w)
 {
     int *g;
     int id;
@@ -801,7 +801,7 @@ static inline int probe(Geo *g, void *from, void *to, s128 *res)
 }
 
 /* Probes the ground under the actor, updates w+0x7A0 and returns whether it is above ground. */
-static int func_000A0058(SmallKite *w)
+static int kiteCheckGround(SmallKite *w)
 {
     ObjLayout *l0;
     ObjLayout *l1;
@@ -841,7 +841,7 @@ static int func_000A0058(SmallKite *w)
 }
 
 /* Tests whether the animal can attack the target from the layout it is in. */
-static int func_000A01D0(Animal *a, Target *t)
+static int kiteCanAttackFromLayout(Animal *a, Target *t)
 {
     float r;
     ObjLayout *lay;
@@ -888,7 +888,7 @@ static int func_000A01D0(Animal *a, Target *t)
 }
 
 /* Tests the horse parent and the target position along the dominant axis. */
-static int func_000A0390(SmallKite *w, char *t)
+static int kiteIsHorseTargetAhead(SmallKite *w, char *t)
 {
     ObjLayout *layout;
     char *chara;
@@ -918,7 +918,7 @@ static int func_000A0390(SmallKite *w, char *t)
 }
 
 /* Variant of the previous test for a second kind of target. */
-static int func_000A04C8(SmallKite *ai, char *target)
+static int kiteHasLostHorseTarget(SmallKite *ai, char *target)
 {
     int side = AI_CheckHorseParent(*(void **)&ai->x024);
     ObjLayout *layout;
@@ -986,7 +986,7 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, char *vec0)
 
 /* Heading of b relative to a. x is a zero pinned to $f2 behind an empty asm so the later z zero is built
  * fresh. */
-static float func_000A0600(SmallKite *a, char *b)
+static float kiteGetAttackHeading(SmallKite *a, char *b)
 {
     Vec4 v __attribute__((aligned(16)));
     float z, dist, d, x, r1, r2, r3;
@@ -1077,7 +1077,7 @@ static inline int atPoint(int *w)
 }
 
 /* Approach state machine: switches on w[0] and moves between waiting, attacking and following. */
-static void func_000A0888(SmallKite *obj, int *w)
+static void kiteUpdateAttackState(SmallKite *obj, int *w)
 {
     char *s1;
     ObjLayout *lay;
@@ -1089,11 +1089,11 @@ static void func_000A0888(SmallKite *obj, int *w)
 
     switch (w[0]) {
     case 1:
-        if (func_000A01D0(obj, (char *)w)) {
+        if (kiteCanAttackFromLayout(obj, (char *)w)) {
             w[0] = 2;
             break;
         }
-        if (func_000A0390(obj, (char *)w)) {
+        if (kiteIsHorseTargetAhead(obj, (char *)w)) {
             w[0] = 5;
             break;
         }
@@ -1123,7 +1123,7 @@ static void func_000A0888(SmallKite *obj, int *w)
     case 2:
         if (atPoint(w) == 0) {
             __asm__("" ::: "$2");
-            if (func_000A0390(obj, (char *)w)) {
+            if (kiteIsHorseTargetAhead(obj, (char *)w)) {
                 w[0] = 5;
                 break;
             }
@@ -1143,13 +1143,13 @@ static void func_000A0888(SmallKite *obj, int *w)
         w[0] = 6;
         break;
     case 5:
-        r = func_000A04C8(obj, (char *)w);
+        r = kiteHasLostHorseTarget(obj, (char *)w);
         if (r == 0)
             break;
         w[0] = 6;
         break;
     case 6:
-        if (func_000A0390(obj, (char *)w)) {
+        if (kiteIsHorseTargetAhead(obj, (char *)w)) {
             w[0] = 5;
             break;
         }
@@ -1231,7 +1231,7 @@ static inline void randomDir(Vec4 *dir)
 }
 
 /* Sets up the flight when its state (0x4 of the flight work) changes. */
-static void func_000A0B40(SmallKite *w, char *s)
+static void kiteEnterAttackState(SmallKite *w, char *s)
 {
     int me = isysGetThisSubThread();
 
@@ -1363,11 +1363,11 @@ static inline void stepBack(Vec4 *back, void *start, void *goal)
 }
 
 /* Runs one frame of the flight state. */
-static void func_000A1080(SmallKite *w, char *s)
+static void kiteExecAttackState(SmallKite *w, char *s)
 {
     int me = isysGetThisSubThread();
 
-    *(float *)((char *)s + 0x18) = func_000A0600(w, s);
+    *(float *)((char *)s + 0x18) = kiteGetAttackHeading(w, s);
     switch (*(int *)((char *)s + 0)) {
     case 0:
         *(int *)((char *)s + 8) = 1;
@@ -1441,7 +1441,7 @@ static inline float distXZSq(float *a, float *b)
 }
 
 /* Tests whether the kite has reached its next path point. */
-static int func_000A1950(SmallKite *k)
+static int kiteReachedPathPoint(SmallKite *k)
 {
     if (k->x038 != 0) {
         if (!Kite_CmpPathPoint(&k->x600, &k->x620)) {
@@ -1543,7 +1543,7 @@ static inline void quatRotateVectorV1(Vec4 *out, Vec4 *quat0, Vec4 *vec)
 }
 
 /* Aims the animal along the direction to its target, h above it. */
-static void func_000A1AC0(SmallKite *obj, Vec4 *out, Vec4 *add, float h)
+static void kiteAimAtTarget(SmallKite *obj, Vec4 *out, Vec4 *add, float h)
 {
     Vec4 b;
     Vec4 a;
@@ -1639,7 +1639,7 @@ static inline float calcTime(Work *w, float a)
 }
 
 /* Plans an accelerated flight to the target and stores its duration. */
-static void func_000A1DD0(Obj *obj, PlanTarget *tgt, Work *w)
+static void kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
 {
     Vec4 q;
     Layout *l = GetLayoutClass(isysGetThisSubThread());
@@ -1717,7 +1717,7 @@ static inline float calcTimeDir(PlanWorkDir *w, float a)
 }
 
 /* Plans an accelerated flight that also arrives along a given direction. */
-static void func_000A21B0(PlanObjDir *obj, PlanTargetDir *tgt, PlanWorkDir *w)
+static void kitePlanFlightWithDirection(PlanObjDir *obj, PlanTargetDir *tgt, PlanWorkDir *w)
 {
     Vec4 q;
     Vec4 d;
@@ -1744,7 +1744,7 @@ static void func_000A21B0(PlanObjDir *obj, PlanTargetDir *tgt, PlanWorkDir *w)
 }
 
 /* Steps the planned flight: position, velocity and acceleration. */
-static void func_000A2678(void *u, char *w)
+static void kiteStepPlannedFlight(void *u, char *w)
 {
     float zero = 0.0f;
 
@@ -1824,7 +1824,7 @@ static inline int canDive(SmallKite *w, char *q)
         return 0;
     if (10.0f < w->x290)
         return 1;
-    if (w->x31C < ((float (*)(char *, char *, char *))func_000A1DD0)(w, q, w->x6B0))
+    if (w->x31C < ((float (*)(char *, char *, char *))kitePlanFlight)(w, q, w->x6B0))
         return 0;
     return 1;
 }
@@ -1856,7 +1856,7 @@ static inline int canLand(SmallKite *w)
 /* Picks a flying creature's next state (0x27C) from the current one (0x268), its height, its speed and the
  * player's position. The checks it calls are defined above: gcc only emits the Original branches when it
  * has seen their bodies. */
-static void func_000A27C8(SmallKite *w)
+static void kiteSelectState(SmallKite *w)
 {
     int *p;
     int st;
@@ -1865,8 +1865,8 @@ static void func_000A27C8(SmallKite *w)
     switch (w->x268) {
     case 0:
         if (w->x288 == 0)
-            w->x288 = func_0009F470(w);
-        if (((int (*)(char *, char *))func_0009F6E8)(w, w->x0B0))
+            w->x288 = kiteSensesDanger(w);
+        if (((int (*)(char *, char *))kiteReactsToPartner)(w, w->x0B0))
             w->x27C = 2;
         break;
     case 4:
@@ -1877,7 +1877,7 @@ static void func_000A27C8(SmallKite *w)
             w->x27C = 5;
         } else if (isNear(w, p)) {
             w->x27C = 7;
-        } else if (func_0009F170((Creature *)w)) {
+        } else if (kiteIsTargetFar((Creature *)w)) {
             w->x27C = 6;
         } else if (w->x274 == 1 && 5.0f < w->x290) {
             w->x27C = 5;
@@ -1892,7 +1892,7 @@ static void func_000A27C8(SmallKite *w)
             w->x27C = 5;
         } else if (isNear(w, p)) {
             w->x27C = 7;
-        } else if (func_0009EF98(w)) {
+        } else if (kiteIsTargetNear(w)) {
             w->x27C = 4;
         } else if (w->x274 == 1 && w->x298 < 5.0f) {
             w->x27C = 5;
@@ -1909,9 +1909,9 @@ static void func_000A27C8(SmallKite *w)
         } else {
             register int now __asm__("$2") = w->x274;
 
-            if (now != 1 || func_0009EF98(w)) {
+            if (now != 1 || kiteIsTargetNear(w)) {
                 w->x27C = 4;
-            } else if (func_0009F170((Creature *)w)) {
+            } else if (kiteIsTargetFar((Creature *)w)) {
                 if (w->x274 != 1 || 5.0f < w->x298)
                     w->x27C = 6;
             }
@@ -1935,7 +1935,7 @@ static void func_000A27C8(SmallKite *w)
             w->x27C = 16;
         break;
     case 18:
-        if (((int (*)(char *))func_0009F308)(w))
+        if (((int (*)(char *))kiteIsSheetMotion)(w))
             w->x27C = 19;
         break;
     case 20:
@@ -1957,7 +1957,7 @@ static inline void setMode(Kite *k, int mode)
 }
 
 /* Reacts to damage from the bow, the sword or an impact by switching mode. */
-static void func_000A2D50(Kite *k)
+static void kiteReactToDamage(Kite *k)
 {
     void *th = isysGetThisSubThread();
 
@@ -2030,7 +2030,7 @@ static inline void randomAround(void *out, void *center, float rmin, float rmax)
 }
 
 /* Sets up the state being entered: its event list, target point and flight plan. */
-static void func_000A2F48(SmallKite *w)
+static void kiteEnterState(SmallKite *w)
 {
     int i;
     int t;
@@ -2131,13 +2131,13 @@ static void func_000A2F48(SmallKite *w)
         }
         break;
     case 0xE:
-        func_000A1DD0(w, w->x0B0, w->x6B0);
-        func_000A2678(w, w->x6B0);
+        kitePlanFlight(w, w->x0B0, w->x6B0);
+        kiteStepPlannedFlight(w, w->x6B0);
         w->x28C = w->x740;
         break;
     case 0xF:
-        func_000A21B0(w, w->x0B0, w->x6B0);
-        func_000A2678(w, w->x6B0);
+        kitePlanFlightWithDirection(w, w->x0B0, w->x6B0);
+        kiteStepPlannedFlight(w, w->x6B0);
         break;
     case 0x10:
         len = vu0_length3b(&w->x730);
@@ -2200,7 +2200,7 @@ static inline float updateLift(SmallKite *w, char *spec, float *p, float speed, 
 }
 
 /* One step of the flight: heading, pitch, speed and lift. */
-static void func_000A33F8(SmallKite *w, char *from, char *to, float *p, Vec4 *blow)
+static void kiteFly(SmallKite *w, char *from, char *to, float *p, Vec4 *blow)
 {
     Vec4 wind;
     Vec4 dir;
@@ -2267,7 +2267,7 @@ static void func_000A33F8(SmallKite *w, char *from, char *to, float *p, Vec4 *bl
 }
 
 /* Steers towards the current path point; returns the interpolation ratio. */
-static float func_000A3AA0(SmallKite *w, float max)
+static float kiteSteerToPathPoint(SmallKite *w, float max)
 {
     Vec4 d, q, a, b;
     ObjLayout *me;
@@ -2315,7 +2315,7 @@ static float func_000A3AA0(SmallKite *w, float max)
 }
 
 /* Ratio of the distance to the path point, limited by max. */
-static float func_000A3E08(SmallKite *k, float max)
+static float kiteGetPathDistRatio(SmallKite *k, float max)
 {
     ObjLayout *pl;
     ObjLayout *tg;
@@ -2346,10 +2346,10 @@ static float func_000A3E08(SmallKite *k, float max)
 }
 
 /* Steers along the path and flies one step. */
-static void func_000A3FA8(ObjA3FA8 *obj)
+static void kiteFlyAlongPath(ObjA3FA8 *obj)
 {
     MoveParamA3FA8 param;
-    float t = func_000A3AA0(obj, obj->def->f8C);
+    float t = kiteSteerToPathPoint(obj, obj->def->f8C);
     DefA3FA8 *def;
 
     if (t != 0.0f) {
@@ -2373,7 +2373,7 @@ static void func_000A3FA8(ObjA3FA8 *obj)
         param.f20 = 0.0f;
         param.f1C = 1.0f;
     }
-    func_000A33F8(obj, obj->pos, obj->rot, &param, def->sub40);
+    kiteFly(obj, obj->pos, obj->rot, &param, def->sub40);
 }
 
 static inline void scale4to(float *dst, float *v, float s)
@@ -2388,7 +2388,7 @@ static inline void scale4to(float *dst, float *v, float s)
 }
 
 /* Target velocity around a hit position, r away. */
-static void func_000A40D0(float r, SmallKite *o, float *out0, char *obj0, int sign)
+static void kiteGetEvadeVelocity(float r, SmallKite *o, float *out0, char *obj0, int sign)
 {
     register float *out __asm__("$19") = out0;
     register char *obj __asm__("$20") = obj0;
@@ -2478,7 +2478,7 @@ static void func_000A40D0(float r, SmallKite *o, float *out0, char *obj0, int si
 }
 
 /* Flight step with a random velocity and banking. */
-static void func_000A4370(SmallKite *w, char *p)
+static void kiteFlyRandom(SmallKite *w, char *p)
 {
     float dir[4] __attribute__((aligned(16)));
     Vec4 v;
@@ -2499,7 +2499,7 @@ static void func_000A4370(SmallKite *w, char *p)
         hi = w->param->x130;
         AI_GetRandomVelocity(&w->x2D0, w->x2B0, w->x2C0, lo - hi, lo + hi, 1.0f, 5.0f);
     }
-    func_000A40D0(w->x2D0.f[0], w, dir, p, w->x794);
+    kiteGetEvadeVelocity(w->x2D0.f[0], w, dir, p, w->x794);
     k1 = w->param;
     a = k1->x0AC;
     s = k1->x0B0;
@@ -2559,7 +2559,7 @@ static void func_000A4370(SmallKite *w, char *p)
     spd = len;
     w->x2E0.f[1] = spd * iosGetTableSin((short)(int)(w->x304 * 32768.0f / 3.14159265f));
     w->x2E0.f[2] = spd * iosGetTableCos((short)(int)(w->x304 * 32768.0f / 3.14159265f));
-    u = func_000A3E08(w, w->param->x0A0) + 1.0f;
+    u = kiteGetPathDistRatio(w, w->param->x0A0) + 1.0f;
     w->x310 = 1.0f;
     r = w->param->x060;
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
@@ -2572,7 +2572,7 @@ static void func_000A4370(SmallKite *w, char *p)
 }
 
 /* Variant of the flight step used while circling. */
-static void func_000A4858(SmallKite *w, char *p)
+static void kiteFlyCircling(SmallKite *w, char *p)
 {
     float dir[4] __attribute__((aligned(16)));
     Vec4 v;
@@ -2594,7 +2594,7 @@ static void func_000A4858(SmallKite *w, char *p)
         hi = w->param->x130;
         AI_GetRandomVelocity(&w->x2D0, w->x2B0, w->x2C0, lo - hi, lo + hi, 1.0f, 5.0f);
     }
-    func_000A40D0(w->x2D0.f[0], w, dir, p, w->x794);
+    kiteGetEvadeVelocity(w->x2D0.f[0], w, dir, p, w->x794);
     k1 = w->param;
     a = k1->x0AC;
     s = k1->x0B0;
@@ -2656,7 +2656,7 @@ static void func_000A4858(SmallKite *w, char *p)
     spd = len;
     w->x2E0.f[1] = spd * iosGetTableSin((short)(int)(w->x304 * 32768.0f / 3.14159265f));
     w->x2E0.f[2] = spd * iosGetTableCos((short)(int)(w->x304 * 32768.0f / 3.14159265f));
-    u = func_000A3E08(w, w->param->x0A0) + 1.0f;
+    u = kiteGetPathDistRatio(w, w->param->x0A0) + 1.0f;
     w->x310 = 1.0f;
     r = w->param->x040.f[0];
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
@@ -2669,7 +2669,7 @@ static void func_000A4858(SmallKite *w, char *p)
 }
 
 /* Variant of the flight step used while chasing. */
-static void func_000A4D58(SmallKite *w, char *p)
+static void kiteFlyChasing(SmallKite *w, char *p)
 {
     float dir[4] __attribute__((aligned(16)));
     Vec4 v;
@@ -2691,7 +2691,7 @@ static void func_000A4D58(SmallKite *w, char *p)
         hi = w->param->x130;
         AI_GetRandomVelocity(&w->x2D0, w->x2B0, w->x2C0, lo - hi, lo + hi, 1.0f, 5.0f);
     }
-    func_000A40D0(w->x2D0.f[0], w, dir, p, w->x794);
+    kiteGetEvadeVelocity(w->x2D0.f[0], w, dir, p, w->x794);
     k1 = w->param;
     a = k1->x0AC;
     s = k1->x0B0;
@@ -2753,7 +2753,7 @@ static void func_000A4D58(SmallKite *w, char *p)
     spd = len;
     w->x2E0.f[1] = spd * iosGetTableSin((short)(int)(w->x304 * 32768.0f / 3.14159265f));
     w->x2E0.f[2] = spd * iosGetTableCos((short)(int)(w->x304 * 32768.0f / 3.14159265f));
-    u = func_000A3E08(w, w->param->x0A0) + 1.0f;
+    u = kiteGetPathDistRatio(w, w->param->x0A0) + 1.0f;
     r = w->param->x050.f[0];
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
     {
@@ -2772,7 +2772,7 @@ static inline float rotv(float a, float b, float c, float d)
 
 /* Flies towards a target point. The second AI_GetRotVelocity call goes through an inline wrapper so 0.1f is
  * rebuilt like the Original. */
-static void func_000A5260(SmallKite *p, char *trg)
+static void kiteFlyToTarget(SmallKite *p, char *trg)
 {
     float dir[4];
     float rot, d, ang, a, len, v, spd, r, k, sn;
@@ -2849,7 +2849,7 @@ static inline void normalize3to(float *o, float *v)
 
 /* Flies along the accelerated plan. The thread lookup comes first, t is read before GetLayoutClass and lim
  * after it. */
-static void func_000A5660(SmallKite *p)
+static void kiteFlyPlan(SmallKite *p)
 {
     Vec4 vel, pos, dir, nv;
     float d, ang, side_f;
@@ -2916,7 +2916,7 @@ static void func_000A5660(SmallKite *p)
 }
 
 /* Flies along the second kind of accelerated plan. */
-static void func_000A5900(SmallKite *p_)
+static void kiteFlyPlanWithDirection(SmallKite *p_)
 {
     register char *p __asm__("$18") = p_;
     float vel[4] __attribute__((aligned(16)));
@@ -3085,11 +3085,11 @@ static inline int isOutOfReach(SmallKite *k)
 }
 
 /* Moves on to the next flight state (0x274) once the current one is done. */
-static void func_000A5B80(SmallKite *k)
+static void kiteSelectPathState(SmallKite *k)
 {
     int me = isysGetThisSubThread();
 
-    if (func_000A0058(k))
+    if (kiteCheckGround(k))
         setState(k, 12, 12);
     else if (isGripped(k))
         setState(k, 13, 12);
@@ -3132,7 +3132,7 @@ static void func_000A5B80(SmallKite *k)
             enter(k, k->x614);
         break;
     case 7:
-        if (func_000A1950(k))
+        if (kiteReachedPathPoint(k))
             enter(k, k->x614);
         break;
     case 9:
@@ -3173,7 +3173,7 @@ static void func_000A6260(PathKite *k)
         return;
     switch (k->state) {
     case 1:
-        if (func_0009F830(k))
+        if (kiteChooseTurnSide(k))
             endCheck(k);
         break;
     case 0:
@@ -3203,7 +3203,7 @@ static void func_000A6260(PathKite *k)
             endCheck(k);
         break;
     case 8:
-        if (func_0009FB88(k))
+        if (kiteFindPartner(k))
             endCheck(k);
         break;
     case 12:
@@ -3260,7 +3260,7 @@ static inline int findGround(Vec4 *hit, Vec4 *pos, HoverWork *w)
 
 /* Swings a hovering actor around its path: in state 11 it picks random side and height speeds and rises
  * near the ground, then a spring pulls it back. */
-static void func_000A6450(HoverWork *w)
+static void kiteUpdateHover(HoverWork *w)
 {
     Vec4 hit;
     Vec4 pos;
@@ -3385,7 +3385,7 @@ static inline void clearAll(int *n, Pair *p)
 }
 
 /* Sets up the state about to be entered (f274): timer, target angle, target point or path. */
-static void func_000A6A68(StateWork *w)
+static void kiteEnterPathState(StateWork *w)
 {
     Vec4 a;
     Vec4 b;
@@ -3545,7 +3545,7 @@ static void func_000A6A68(StateWork *w)
 }
 
 /* Falls after being hit: random velocity, orientation and the landing check. */
-static void func_000A70A0(SmallKite *w)
+static void kiteFall(SmallKite *w)
 {
     struct {
         float d1[4];
@@ -3607,7 +3607,7 @@ static void func_000A70A0(SmallKite *w)
         break;
     }
     if (w->type == 6)
-        func_000A6450(w);
+        kiteUpdateHover(w);
     cc = GetCharacterClass(isysGetThisSubThread());
     if ((unsigned int)(w->x274 - 0xC) >= 2 && *(float *)&w->x7B4 < 1.0f)
         goto one;
@@ -3620,7 +3620,7 @@ one:
 
 /* Path update: refreshes the path offsets, the special layout for state 8 and the passage work, then copies
  * the next path points. The pinned registers keep the 32 byte copies alternating $v0/$v1. */
-static void func_000A7360(SmallKite *o)
+static void kiteUpdatePath(SmallKite *o)
 {
     Vec4 sp;
     char *s1;
@@ -3668,10 +3668,10 @@ static void func_000A7360(SmallKite *o)
         { register long long t __asm__("$3") = *(long long *)(a1 + 0x8); *(long long *)&o->x620.f[2] = t; }
         { register long long t __asm__("$2") = *(long long *)(a1 + 0x10); o->x630 = t; }
         { register long long t __asm__("$3") = *(long long *)(a1 + 0x18); o->x638 = t; }
-        func_000A5B80(arg);
+        kiteSelectPathState(arg);
         func_000A6260(o);
-        func_000A6A68(o);
-        func_000A70A0(o);
+        kiteEnterPathState(o);
+        kiteFall(o);
         st = o->x274;
         if (st == 9 || st == 12 || st == 13) {
             p1 = (char *)&o->x600;
@@ -3706,7 +3706,7 @@ static void func_000A7360(SmallKite *o)
 }
 
 /* Allocates and initialises the path work of one kite. */
-static void func_000A7630(PathOwner *o)
+static void kiteInitPath(PathOwner *o)
 {
     void *kite = o->kite;
     void *th = isysGetThisSubThread();
@@ -3725,7 +3725,7 @@ static void func_000A7630(PathOwner *o)
 
 /* Binds the kite to a character: the current thread for types 6 and 8, otherwise a matching live group
  * member; then activates or drops it. */
-static void func_000A76F0(SmallKite *a0)
+static void kiteBindCharacter(SmallKite *a0)
 {
     int type;
     int self = isysGetThisSubThread();
@@ -3771,7 +3771,7 @@ static void func_000A76F0(SmallKite *a0)
             a0->x038 = 1;
             a0->x584 = 1;
             if (prev == 0) {
-                func_000A7630(a0);
+                kiteInitPath(a0);
             }
         } else {
             goto drop;
@@ -3791,7 +3791,7 @@ drop:
 }
 
 /* Attaches to or detaches from the node or partner the kite is perched on. */
-static void func_000A7908(SmallKite *o)
+static void kiteUpdatePerch(SmallKite *o)
 {
     static const float farthest __asm__("noHeight") = 3.4028234663852886e+38f; /* FLT_MAX */
     extern float noHeight; /* the same word; gcc folds loads through the static */
@@ -3813,7 +3813,7 @@ static void func_000A7908(SmallKite *o)
             if (node)
                 setSObjNodeLock(node, 1);
             if (*(long long *)&o->x038 == (0x8C00LL << 22))
-                func_000A7630((PathOwner *)o);
+                kiteInitPath((PathOwner *)o);
             o->x03C = 0x24;
             o->x7A0 = *(float *)((char *)lay->worldPos + 4) - o->param->x0F4;
             o->x79C = *(float *)((char *)lay->worldPos + 4);
@@ -3940,7 +3940,7 @@ static inline void quatRotateSelf(Vec4 *vec0, Vec4 *quat0)
 }
 
 /* Turns the body so that point follows the target around origin. */
-static int func_000A7C90(Vec4 *out, Vec4 *last, Vec4 *target, Vec4 *origin, Vec4 *point)
+static int kiteTurnBodyToTarget(Vec4 *out, Vec4 *last, Vec4 *target, Vec4 *origin, Vec4 *point)
 {
     Vec4 p;
     Vec4 a;
@@ -4071,7 +4071,7 @@ static inline void projectOnLine(Vec4 *out, Vec4 *pos, Vec4 *a, Vec4 *b, float y
 }
 
 /* Main movement of the large state machine: velocity, orientation, ground and path handling. */
-static void func_000A8018(MoveKite *w)
+static void kiteExecPathState(MoveKite *w)
 {
     static const float farthest __asm__("farthestHeight") = 3.4028234663852886e+38f; /* FLT_MAX */
     extern const float farthestHeight; /* the same word; gcc folds loads through the static */
@@ -4124,16 +4124,16 @@ static void func_000A8018(MoveKite *w)
         vu0_clear(&w->x340);
         w->x324 = 0.0f;
     }
-    func_000A7360(w);
+    kiteUpdatePath(w);
     if (w->x274 == 7) {
         Vec4 *a = &w->x590;
         Vec4 *b = &w->x5A0;
         Vec4 *c = &w->x5B0;
 
         AI_UpdateVelocity(&w->x7EC, w->x324, 5.0f);
-        func_000A0888(w, &w->x7D0);
-        func_000A0B40(w, &w->x7D0);
-        func_000A1080(w, &w->x7D0);
+        kiteUpdateAttackState(w, &w->x7D0);
+        kiteEnterAttackState(w, &w->x7D0);
+        kiteExecAttackState(w, &w->x7D0);
         a->q = w->x840.q;
         b->q = w->x850.q;
         c->q = w->x860.q;
@@ -4156,7 +4156,7 @@ static void func_000A8018(MoveKite *w)
             vu0_scale4(&w->x5D0, &w->x5D0, w->x20->x14);
             w->x5D0.f[3] = iosGetRandom();
             b->q = ((LayoutPose *)GetLayoutClass(self))->pos->q;
-            func_000A1AC0(w, a, &w->x5D0, r);
+            kiteAimAtTarget(w, a, &w->x5D0, r);
             vu0_add3(c, &w->x640, &w->x5D0);
             w->x2A0 = 0;
             w->x29C = 3.0f;
@@ -4170,7 +4170,8 @@ static void func_000A8018(MoveKite *w)
 
         range *= range;
         if (!(vu0_distSq(&w->x590, obj->pos) <= range))
-            ((void (*)(Vec4 *, Vec4 *, void *, Vec4 *, Vec4 *))func_000A7C90)(&w->x590, &w->x5A0, &w->x780, &w->x590, &w->x5B0);
+            ((void (*)(Vec4 *, Vec4 *, void *, Vec4 *, Vec4 *))kiteTurnBodyToTarget)(&w->x590, &w->x5A0, &w->x780,
+                                                                                     &w->x590, &w->x5B0);
         }
     } else if (w->x274 == 12) {
         float minSlope = 0.70710665f;
@@ -4278,7 +4279,7 @@ static void func_000A8018(MoveKite *w)
 
 /* Picks and runs the flight step of the current state. Defined after its callees so the I580 test gets the
  * Original beqz; the flag at 0x40 is read through a union. */
-static void func_000A8C48(SmallKite *w)
+static void kiteExecState(SmallKite *w)
 {
     void *th = isysGetThisSubThread();
     MoveParam p;
@@ -4303,17 +4304,17 @@ static void func_000A8C48(SmallKite *w)
         else
             p.f1C = 1.0f;
         p.f20 = 0.0f;
-        func_000A33F8(w, w->x110, w->x1D0, &p, w->param->x030);
+        kiteFly(w, w->x110, w->x1D0, &p, w->param->x030);
         w->x30C = 1.0f;
         w->x284 = 0x17;
         break;
     case 4:
         if (w->x274 == 1)
-            func_000A4858(w, w->x170);
+            kiteFlyCircling(w, w->x170);
         else if (w->x580)
-            func_000A3FA8((ObjA3FA8 *)w);
+            kiteFlyAlongPath((ObjA3FA8 *)w);
         else
-            func_000A4858(w, w->x170);
+            kiteFlyCircling(w, w->x170);
         v = w->x27C;
         if (v == 6)
             w->x284 = 0x19;
@@ -4326,11 +4327,11 @@ static void func_000A8C48(SmallKite *w)
         break;
     case 6:
         if (w->x274 == 1)
-            func_000A4858(w, w->x170);
+            kiteFlyCircling(w, w->x170);
         else if (w->x580) {
             w->x310 = 1.0f;
             p.f04 = w->param->x094;
-            p.f08 = w->x310 + func_000A3AA0(w, w->param->x09C);
+            p.f08 = w->x310 + kiteSteerToPathPoint(w, w->param->x09C);
             p.f0C = 0.5f;
             p.f10 = w->param->x098;
             if (IU(w, 0x40)) {
@@ -4342,9 +4343,9 @@ static void func_000A8C48(SmallKite *w)
                 p.f1C = 1.0f;
                 p.f20 = 0.0f;
             }
-            func_000A33F8(w, w->x110, w->x1D0, &p, &w->param->x050);
+            kiteFly(w, w->x110, w->x1D0, &p, &w->param->x050);
         } else
-            func_000A4D58(w, w->x170);
+            kiteFlyChasing(w, w->x170);
         v = w->x27C;
         if (v == 4)
             w->x284 = 0x18;
@@ -4358,7 +4359,7 @@ static void func_000A8C48(SmallKite *w)
     case 7:
         w->x310 = 1.0f;
         p.f04 = 1.0f;
-        p.f08 = w->x310 + func_000A3AA0(w, w->param->x09C);
+        p.f08 = w->x310 + kiteSteerToPathPoint(w, w->param->x09C);
         p.f0C = 2.0f;
         p.f10 = w->param->x088;
         if (IU(w, 0x40)) {
@@ -4370,12 +4371,12 @@ static void func_000A8C48(SmallKite *w)
             p.angle = 0.0f;
             p.f20 = 0.0f;
         }
-        func_000A33F8(w, w->x110, w->x1D0, &p, &w->param->x040);
+        kiteFly(w, w->x110, w->x1D0, &p, &w->param->x040);
         if (w->x27C == 4)
             w->x284 = 0x18;
         break;
     case 5:
-        func_000A4370(w, w->x170);
+        kiteFlyRandom(w, w->x170);
         v = w->x27C;
         if (v == 4)
             w->x284 = 0x18;
@@ -4387,7 +4388,7 @@ static void func_000A8C48(SmallKite *w)
             w->x284 = 0x19;
         break;
     case 9:
-        func_000A5260(w, w->x0B0);
+        kiteFlyToTarget(w, w->x0B0);
         v = w->x27C;
         if (v == 10)
             w->x284 = 0x19;
@@ -4405,7 +4406,7 @@ static void func_000A8C48(SmallKite *w)
             w->x284 = 0x19;
         break;
     case 13:
-        func_000A3FA8((ObjA3FA8 *)w);
+        kiteFlyAlongPath((ObjA3FA8 *)w);
         v = w->x27C;
         if (v == 4)
             w->x284 = 0x18;
@@ -4417,14 +4418,14 @@ static void func_000A8C48(SmallKite *w)
             w->x284 = 0x18;
         break;
     case 14:
-        ((void (*)(char *, char *))func_000A5660)(w, w->x0B0);
+        ((void (*)(char *, char *))kiteFlyPlan)(w, w->x0B0);
         if (w->x27C == 0)
             w->x284 = 0x15;
         else
             w->x284 = 0x1A;
         break;
     case 15:
-        ((void (*)(char *, char *))func_000A5900)(w, w->x0B0);
+        ((void (*)(char *, char *))kiteFlyPlanWithDirection)(w, w->x0B0);
         if (w->x27C == 16)
             w->x284 = 0x19;
         else
@@ -4445,7 +4446,7 @@ static void func_000A8C48(SmallKite *w)
             p.angle = 0.1745329252f;
             p.f20 = 0.0f;
         }
-        func_000A33F8(w, w->x110, w->x1D0, &p, &w->param->x040);
+        kiteFly(w, w->x110, w->x1D0, &p, &w->param->x040);
         if (w->x27C == 4)
             w->x284 = 0x18;
         else
@@ -4570,7 +4571,7 @@ static inline float withRoom(float limit, float bank, SmallKite *w)
 }
 
 /* Moves the animal for one frame. */
-static void func_000A92A0(SmallKite *w)
+static void kiteMove(SmallKite *w)
 {
     Vec4 motion;
     int me = isysGetThisSubThread();
@@ -4589,9 +4590,9 @@ static void func_000A92A0(SmallKite *w)
     bank = withRoom(1.0995573f, w->x308, w);
     if (w->type == 6) {
         w->x8D4 += (bank - w->x8D4) * 3.0f * gcGlobalVar.dt;
-        ((void (*)(char *, float, float, float))func_0009ED08)(w, w->x2F4, *(float *)&w->x2FC, w->x8D4);
+        ((void (*)(char *, float, float, float))kiteSetRotation)(w, w->x2F4, *(float *)&w->x2FC, w->x8D4);
     } else
-        ((void (*)(char *, float, float, float))func_0009ED08)(w, w->x2F4, *(float *)&w->x2FC, bank);
+        ((void (*)(char *, float, float, float))kiteSetRotation)(w, w->x2F4, *(float *)&w->x2FC, bank);
     layout = GetLayoutClass(me);
     motionStep(&motion, rate);
     if ((unsigned int)(w->x26C - 14) < 2) {
@@ -4609,7 +4610,7 @@ static void func_000A92A0(SmallKite *w)
 }
 
 /* Main loop of the kite actor. */
-static void func_000A9A10(KiteWork *w)
+static void kiteMain(KiteWork *w)
 {
     Timer7D0 *t = &w->t7D0;
     Timer890 *u = &w->t890;
@@ -4633,20 +4634,20 @@ static void func_000A9A10(KiteWork *w)
         while (g->dt >= 1.0f || g->dt == 0.0f) {
             scrRunM(1);
         }
-        func_0009EB78(w);
-        func_000A76F0(w);
-        func_000A7908(w);
-        func_000A8018(w);
-        func_000A27C8(w);
-        func_000A2D50(w);
-        ((void (*)(KiteWork *, int))func_000A2F48)(w, 0);
+        kiteFollowFlockPath(w);
+        kiteBindCharacter(w);
+        kiteUpdatePerch(w);
+        kiteExecPathState(w);
+        kiteSelectState(w);
+        kiteReactToDamage(w);
+        ((void (*)(KiteWork *, int))kiteEnterState)(w, 0);
         st = w->x26C;
         if ((st == 4 || st == 6 || st == 5) && w->x260 == 0x1C) {
             w->x26C = 0;
             w->x27C = 2;
         }
-        func_000A8C48(w);
-        func_000A92A0(w);
+        kiteExecState(w);
+        kiteMove(w);
         th = isysGetThisSubThread();
         cls = GetCharacterClass(th);
         AI_OptFloatFrameSample(th, w->frame);
@@ -4697,7 +4698,7 @@ static void func_000A9A10(KiteWork *w)
 }
 
 /* Applies the script data sheet: surprised area, animal layout for type 8 and the motion speed ratio. */
-static int func_000A9D40(SheetKiteWork *w)
+static int kiteApplySheet(SheetKiteWork *w)
 {
     int th = isysGetThisSubThread();
     unsigned int *h = ((ScriptClass *)GetScriptClass(th))->sheet;
@@ -4742,7 +4743,7 @@ static int func_000A9D40(SheetKiteWork *w)
 }
 
 /* Places the kite in its animal layout. */
-static void func_000A9FA8(SmallKite *o)
+static void kitePlaceInLayout(SmallKite *o)
 {
     VecQ p;
     VecQ p2;
@@ -4815,7 +4816,7 @@ static inline void initLayout(char *q, s128 *pos)
 }
 
 /* Initialises the kite work: script object, optimisation, path points and events. */
-static void func_000AA150(SmallKite *p)
+static void kiteInit(SmallKite *p)
 {
     void *th;
     ObjLayout *lay;
@@ -4962,13 +4963,13 @@ void nico_SmallKiteStart(void)
     CharaCtrlResetCtrlStatus(th);
     w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
     AI_InitAnimalWork(w, 1);
-    func_000AA150(w);
+    kiteInit(w);
     Kite_InitKitePathWork(path, th, w->param->x0E8, w->param->x0E4);
     Kite_SetAnimalID_KitePathWork(path, 1);
-    ((void (*)(void *))func_000A9D40)(w);
-    func_000A9FA8(w);
-    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_000AABE8, w);
-    isysJumpSubThread(func_000A9A10, w);
+    ((void (*)(void *))kiteApplySheet)(w);
+    kitePlaceInLayout(w);
+    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), kiteDelete, w);
+    isysJumpSubThread(kiteMain, w);
 }
 
 /* Script entry for a special kite with its own event list. */
@@ -4992,17 +4993,17 @@ void nico_SmallKiteSpecialStart(void)
     CharaCtrlResetCtrlStatus(th);
     w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
     AI_InitAnimalWork(w, 8);
-    func_000AA150(w);
+    kiteInit(w);
     Kite_InitKitePathWork(path, isysGetThisSubThread(), w->param->x0E8, w->param->x0E4);
 
     Kite_SetAnimalID_KitePathWork(path, 8);
-    ((void (*)(void *))func_000A9D40)(w);
+    ((void (*)(void *))kiteApplySheet)(w);
     *(int *)&w->x360 = 0;
-    func_000A9FA8(w);
+    kitePlaceInLayout(w);
     for (i = 0; i < 10; i++)
         Kite_SetEventIDList(c, 7, i);
-    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_000AABE8, w);
-    isysJumpSubThread(func_000A9A10, w);
+    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), kiteDelete, w);
+    isysJumpSubThread(kiteMain, w);
 }
 
 /* Script entry for the kite of the attract demo. */
@@ -5025,10 +5026,10 @@ void nico_SmallKiteAdvertiseStart(void)
     CharaCtrlResetCtrlStatus(th);
     w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
     AI_InitAnimalWork(w, 6);
-    func_000AA150(w);
+    kiteInit(w);
     Kite_InitKiteAdvertisePathWork(path, th, w->param->x0E8, w->param->x0E4);
     Kite_SetAnimalID_KitePathWork(path, 6);
-    ((void (*)(void *))func_000A9D40)(w);
+    ((void (*)(void *))kiteApplySheet)(w);
     SetCharacterObjCollisionProcFlag(th, 0);
     p = iosMallocAlign(rootPtn, 0x3C60, 0x10);
     w->x360 = p;
@@ -5039,9 +5040,9 @@ void nico_SmallKiteAdvertiseStart(void)
     setRouteColCheckPathWork(w->x360, 0);
     setSearchRouteMaxAngle(w->x360, 3.14159274f);
     setRouteMinAngle(w->x360, 0.34906587f);
-    func_000A9FA8(w);
-    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_000AABE8, w);
-    isysJumpSubThread(func_000A9A10, w);
+    kitePlaceInLayout(w);
+    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), kiteDelete, w);
+    isysJumpSubThread(kiteMain, w);
 }
 
 /* Spawns a small animal on the ground geometry with a random yaw. */
@@ -5101,7 +5102,7 @@ int KiteInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
 }
 
 /* Delete callback: frees the kite work. */
-static void func_000AABE8(void *obj, SmallKite *work)
+static void kiteDelete(void *obj, SmallKite *work)
 {
     if (work != 0 && work->x360 != 0) {
         iosFree(work->x360);
@@ -5109,7 +5110,7 @@ static void func_000AABE8(void *obj, SmallKite *work)
 }
 
 /* Builds an orientation from a yaw and two tilt angles, for the special kite. */
-static int func_000AAC20(SmallKite *w, float a, float c, float b)
+static int minoKiteSetRotation(SmallKite *w, float a, float c, float b)
 {
     float q0[4] __attribute__((aligned(16)));
     float q1[4] __attribute__((aligned(16)));
@@ -5185,7 +5186,7 @@ static inline int isTargetLow(MinoKite *o)
 
 /* Picks the next AI state (+0x264) from the current one (+0x258): target range, expired timer or a dying
  * boss. */
-static void func_000AAF70(MinoKite *o)
+static void minoKiteSelectState(MinoKite *o)
 {
     isysGetThisSubThread();
     switch (o->x258) {
@@ -5237,7 +5238,7 @@ static void func_000AAF70(MinoKite *o)
 }
 
 /* Chooses the motion of the current AI state. */
-static void func_000AB220(MotionWork *w)
+static void minoKiteSelectMotion(MotionWork *w)
 {
     isysGetThisSubThread();
     w->ready = 0;
@@ -5288,7 +5289,7 @@ static void func_000AB220(MotionWork *w)
 }
 
 /* Sets up the timers and flags of the state being entered. */
-static void func_000AB330(EnterWork *w)
+static void minoKiteEnterState(EnterWork *w)
 {
     float r;
 
@@ -5350,7 +5351,7 @@ static inline float lerpf(float x, float x0, float x1, float y0, float y1)
 }
 
 /* Steering offset from the height above the target, faded out below it. */
-static void func_000AB478(MinoKite *w)
+static void minoKiteSteerByHeight(MinoKite *w)
 {
     Vec4 v;
     float t, f;
@@ -5395,7 +5396,7 @@ static void func_000AB478(MinoKite *w)
 }
 
 /* Updates the wander speed fields: velocity, remapped ratios, motion velocity and the turn sign. */
-static void func_000AB7C8(MinoKite *o, char *a3)
+static void minoKiteUpdateWander(MinoKite *o, char *a3)
 {
     Vec4 vel;
     char *cc;
@@ -5455,7 +5456,7 @@ static void func_000AB7C8(MinoKite *o, char *a3)
 }
 
 /* Run update with the first turn parameters. The roll is cleared as an int and reread as a float. */
-static void func_000ABA50(Runner *r, RunInput *in)
+static void minoKiteUpdateRun(Runner *r, RunInput *in)
 {
     char *ch = GetCharacterClass(isysGetThisSubThread());
     Vec4 vel;
@@ -5494,7 +5495,7 @@ static void func_000ABA50(Runner *r, RunInput *in)
 }
 
 /* Run update with the second turn parameters. */
-static void func_000ABC40(Runner2 *r, RunInput *in)
+static void minoKiteUpdateRun2(Runner2 *r, RunInput *in)
 {
     char *ch = GetCharacterClass(isysGetThisSubThread());
     Vec4 vel;
@@ -5530,7 +5531,7 @@ static void func_000ABC40(Runner2 *r, RunInput *in)
 }
 
 /* Finds the player or a group member and aims at it. */
-static void func_000ABE28(AimWork *w)
+static void minoKiteFindTarget(AimWork *w)
 {
     void *obj = 0;
     void *self = isysGetThisSubThread();
@@ -5665,7 +5666,8 @@ static inline void applyMove(MinoKite *w, int me, void *velocity, void *drift)
     char *motion;
     char *layout;
 
-    ((void (*)(char *, float, float, float))func_000AAC20)(w, (w->x310.f[0] + w->x2C0.f[0]) * w->x2D4, w->x310.f[2], 2.0f);
+    ((void (*)(char *, float, float, float))minoKiteSetRotation)(w, (w->x310.f[0] + w->x2C0.f[0]) * w->x2D4,
+                                                                 w->x310.f[2], 2.0f);
     motion = (char *)GetCharacterClass(me) + 0x9E0;
     layout = GetLayoutClass(isysGetThisSubThread());
     rotateTo(&v, drift, w->x2B0);
@@ -5687,7 +5689,7 @@ static inline void applyMove(MinoKite *w, int me, void *velocity, void *drift)
 }
 
 /* Main loop of the special kite. */
-static void func_000AC1C0(MinoKite *w)
+static void minoKiteMain(MinoKite *w)
 {
     int me = isysGetThisSubThread();
 
@@ -5700,10 +5702,10 @@ static void func_000AC1C0(MinoKite *w)
             CharaCtrlResetAllScriptCtrlStatus(th);
             SCRCharaTurnDirectInput(th, 0.0f);
         }
-        func_000ABE28(w);
-        func_000AAF70(w);
-        func_000AB220(w);
-        ((void (*)(char *, int))func_000AB330)(w, 0);
+        minoKiteFindTarget(w);
+        minoKiteSelectState(w);
+        minoKiteSelectMotion(w);
+        ((void (*)(char *, int))minoKiteEnterState)(w, 0);
         switch (w->x25C) {
         case 0:
             if (w->x264 == 1)
@@ -5713,9 +5715,9 @@ static void func_000AC1C0(MinoKite *w)
             takeOff(w);
             break;
         case 2:
-            func_000AB7C8(w, w->x220);
+            minoKiteUpdateWander(w, w->x220);
             AI_UpdateVelocity(&w->x310, w->x310.f[1], 0.5f);
-            ((void (*)(char *, void *))func_000AB478)(w, w->x160);
+            ((void (*)(char *, void *))minoKiteSteerByHeight)(w, w->x160);
             if (w->x264 == 3)
                 w->x26C = 11;
             else if (w->x264 == 4)
@@ -5726,9 +5728,9 @@ static void func_000AC1C0(MinoKite *w)
                 w->x26C = 10;
             break;
         case 3:
-            func_000ABA50(w, w->x220);
+            minoKiteUpdateRun(w, w->x220);
             AI_UpdateVelocity(&w->x310, w->x310.f[1], 0.5f);
-            ((void (*)(char *, void *))func_000AB478)(w, w->x160);
+            ((void (*)(char *, void *))minoKiteSteerByHeight)(w, w->x160);
             if (w->x264 == 2)
                 w->x26C = 10;
             else if (w->x264 == 4)
@@ -5739,9 +5741,9 @@ static void func_000AC1C0(MinoKite *w)
                 w->x26C = 11;
             break;
         case 4:
-            func_000ABC40(w, w->x220);
+            minoKiteUpdateRun2(w, w->x220);
             AI_UpdateVelocity(&w->x310, w->x310.f[1], 0.5f);
-            ((void (*)(char *, void *))func_000AB478)(w, w->x160);
+            ((void (*)(char *, void *))minoKiteSteerByHeight)(w, w->x160);
             if (w->x264 == 2)
                 w->x26C = 10;
             else if (w->x264 == 5)
@@ -5751,7 +5753,7 @@ static void func_000AC1C0(MinoKite *w)
             break;
         case 5:
         case 6:
-            func_000AB7C8(w, w->x220);
+            minoKiteUpdateWander(w, w->x220);
             AI_UpdateVelocity(&w->x310, w->x310.f[1], 0.5f);
             w->x26C = 10;
             break;
@@ -5890,5 +5892,5 @@ void nico_SmallKiteMinoStart(void)
     (&w->x2F0)->q = ZeroVector.q;
     *(volatile float *)&w->x2F0.f[2] = *(float *)(w->x034 + 0xC);
     ((Vec4 *)(w->x2A0))->q = IdentityQuaternion.q;
-    isysJumpSubThread(func_000AC1C0, w);
+    isysJumpSubThread(minoKiteMain, w);
 }

@@ -29,11 +29,11 @@ extern void setAttainRadPathWork(void *, float);
 extern void _setStopCtrlModeBaseMoveWork(void *, void *);
 extern void _resetBaseMoveWork(void *, char *);
 
-static void func_0010AE08(HumanWork *w);
-static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w);
-static void func_0010B680(void *a, HumanCtrl *p);
-static void func_0010B6B0(char *p);
-static void func_0010B6B8(HumanWork *w, int check);
+static void humanCalcDirections(HumanWork *w);
+static void humanSteer(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w);
+static void humanInitWork(void *a, HumanCtrl *p);
+static void humanClearWork(char *p);
+static void humanSetAccel(HumanWork *w, int check);
 
 /* The quatToMatrix/unitRow/matInverse inlines are shared with updateSlowLegCtrlWork in
    slow_leg_ctrl.c. */
@@ -103,16 +103,16 @@ void updateHumanCtrlWork(int obj, HumanCtrl *st, char *path)
     vu0_invert((float *)q->mtx, (float *)q->mtx);
     iosInverseMatrix(q->inv, q->mtx);
     p->st = st;
-    func_0010AE08((char *)p);
+    humanCalcDirections((char *)p);
     SCRCharaTurnDirectInput(obj, 0.0f);
     _initMovePathWork(p, st->x034, p->mp);
     if (_compPassagePos(p)) {
         *(u128 *)((char *)st + 0x10) = *(u128 *)q->w0;
-        func_0010B6B0(st);
+        humanClearWork(st);
     }
     if (st->x004 == 0) {
         *(u128 *)((char *)st + 0x10) = *(u128 *)&fltMaxVector;
-        func_0010B6B0(st);
+        humanClearWork(st);
         return;
     }
     if (q->w0 == 0)
@@ -125,9 +125,9 @@ void updateHumanCtrlWork(int obj, HumanCtrl *st, char *path)
         vu0_scale3(&tmp, &tmp, 1.0f / len);
         vu0_dot3(&tmp, &p->fD0);
         if (p->fC8 == 0)
-            func_0010B200(&p->f100, &p->fE0, 0, 0, p);
+            humanSteer(&p->f100, &p->fE0, 0, 0, p);
         else
-            func_0010B200(&p->f100, &p->fF0, 0, 0, p);
+            humanSteer(&p->f100, &p->fF0, 0, 0, p);
         return;
     }
     save = *(Save *)(path + 0x3E0);
@@ -141,15 +141,15 @@ void updateHumanCtrlWork(int obj, HumanCtrl *st, char *path)
         vu0_apply(&tmp, q->mtx, &p->f150);
         tmp.y = 0.0f;
         vu0_unit3(&tmp);
-        func_0010B200(&p->f100, &tmp, 0, 1, p);
+        humanSteer(&p->f100, &tmp, 0, 1, p);
     } else {
-        func_0010B200(&p->f100, &p->fD0, 0, 1, p);
+        humanSteer(&p->f100, &p->fD0, 0, 1, p);
     }
     if (*(int *)(path + 0xE0) == 0)
         *(Save *)(path + 0x3E0) = save;
 }
 
-static void func_0010AE08(HumanWork *w)
+static void humanCalcDirections(HumanWork *w)
 {
     Vec4 d0, d1, d2, t, p, q, r;
     float a;
@@ -204,7 +204,7 @@ static void func_0010AE08(HumanWork *w)
     w->x13C = vu0_distXZ(&w->f110, &w->f100);
 }
 
-static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w)
+static void humanSteer(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork *w)
 {
     Vec4 p;
     Vec4 d3;
@@ -237,7 +237,7 @@ static void func_0010B200(Vec4 *pos, Vec4 *dir, int noTurn, int check, HumanWork
         stop = 1;
     }
     if (!stop && !noTurn)
-        func_0010B6B8(w, check);
+        humanSetAccel(w, check);
     a = ang;
     if (a > 2.7925268173217774f && *(float *)(w->chr + 0x72C) > 0.0f)
         a = -3.141592597961426f;
@@ -260,7 +260,7 @@ void createHumanCtrlWork(void *w, HumanCtrl *ctrl, unsigned int *h, void *path)
     float *o = (float *)dldData(h);
 
     setAttainRadPathWork(path, 3.1415926f);
-    func_0010B680(w, ctrl);
+    humanInitWork(w, ctrl);
     _setStopCtrlModeBaseMoveWork(ctrl, dldResolveRe((unsigned int *)o));
     ctrl->x034 = o[1];
 }
@@ -274,18 +274,18 @@ void setDashHumanCtrlWork(void *st, int dash)
     *(int *)((char *)st + 0x30) = dash;
 }
 
-static void func_0010B680(void *a, HumanCtrl *p)
+static void humanInitWork(void *a, HumanCtrl *p)
 {
     _resetBaseMoveWork(a, p);
     p->x030 = 0;
-    func_0010B6B0(p);
+    humanClearWork(p);
 }
 
-static void func_0010B6B0(char *p)
+static void humanClearWork(char *p)
 {
 }
 
-static void func_0010B6B8(HumanWork *w, int check)
+static void humanSetAccel(HumanWork *w, int check)
 {
     CharaCtrlSetScriptCtrlStatus(w->obj, ScriptCtrlDef_SCRAccel->ctrl);
     if (*(int *)(w->st + 0x30))

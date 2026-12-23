@@ -16,33 +16,33 @@
     FAT(o, 0x230) = FAT(u, 0x14) * f
 #define timeUp(w) (F(0x18C) > F(0x188))
 
-static int func_000B76A8(SmallWork *w, float a, float b);
-static void func_000B78C8(SmallWork *w);
-static int func_000B7B08(SmallWork *w, SmallWork *o);
-static void func_000B7C58(SmallWork *w);
-static void func_000B8510(SmallWork *w);
-static void func_000B8728(SmallWork *o);
-static float func_000B8850(SmallWork *w);
-static void func_000B8AF8(SmallWork *w, int unused);
-static void func_000B91C0(SmallWork *w, float acc, float target);
-static void func_000B93F0(SmallWork *o, int a, int b);
-static void func_000B9548(char *o, float a, float *p, float b);
-static void func_000B9798(SmallWork *o);
-static void func_000B9948(SmallWork *o);
-static void func_000B9A38(SmallWork *o);
-static void func_000B9B00(SmallWork *o);
-static int func_000B9C98(SmallWork *o);
-static int func_000B9E08(SmallWork *o);
-static void func_000B9F18(SmallWork *o);
-static void func_000BA098(SmallWork *o);
-static void func_000BA170(SmallWork *o);
-static void func_000BA290(SmallWork *w);
-static void func_000BA520(SmallWork *w);
-static void func_000BA980(SmallWork *w);
-static void func_000BB520(SmallWork *w);
+static int namazuTurn(SmallWork *w, float a, float b);
+static void namazuLand(SmallWork *w);
+static int namazuIsBesideTarget(SmallWork *w, SmallWork *o);
+static void namazuSelectState(SmallWork *w);
+static void namazuSelectAction(SmallWork *w);
+static void namazuCarryVelocity(SmallWork *o);
+static float namazuCalcMotionAccel(SmallWork *w);
+static void namazuEnterAction(SmallWork *w, int unused);
+static void namazuUpdateTurnSpeed(SmallWork *w, float acc, float target);
+static void namazuSetForwardVelocity(SmallWork *o, int a, int b);
+static void namazuUpdateWalkSpeed(char *o, float a, float *p, float b);
+static void namazuUpdateSpeedCurve(SmallWork *o);
+static void namazuUpdateStand(SmallWork *o);
+static void namazuUpdateWalk(SmallWork *o);
+static void namazuPickWalkTurn(SmallWork *o);
+static int namazuPickFarTurn(SmallWork *o);
+static int namazuPickNearTurn(SmallWork *o);
+static void namazuPickQuickTurn(SmallWork *o);
+static void namazuUpdateStop(SmallWork *o);
+static void namazuUpdateDead(SmallWork *o);
+static void namazuSense(SmallWork *w);
+static void namazuMove(SmallWork *w);
+static void namazuExecAction(SmallWork *w);
+static void namazuMain(SmallWork *w);
 
 /* Turns the creature: applies the roll b and the yaw a to its model rotation. */
-static int func_000B76A8(SmallWork *w, float a, float b)
+static int namazuTurn(SmallWork *w, float a, float b)
 {
     Vec4 ry;
     Vec4 tmp;
@@ -99,7 +99,7 @@ static inline void quatRotateVector(void *out, void *quat, Vec4 *vec)
 }
 
 /* Handles the creature reaching the ground: aligns it to the ground plane. */
-static void func_000B78C8(SmallWork *w)
+static void namazuLand(SmallWork *w)
 {
     void *th;
     char *cc;
@@ -179,7 +179,7 @@ static inline int isPos(SmallWork *w, SmallWork *o)
 }
 
 /* Whether either of the two side tests (isNeg, isPos) passes. */
-static int func_000B7B08(SmallWork *w, SmallWork *o)
+static int namazuIsBesideTarget(SmallWork *w, SmallWork *o)
 {
     if (isNeg(w, o) || isPos(w, o))
         return 1;
@@ -243,7 +243,7 @@ static inline int inRange(SmallWork *w)
 }
 
 /* Chooses the next AI state from the current action and what the creature senses. */
-static void func_000B7C58(SmallWork *w)
+static void namazuSelectState(SmallWork *w)
 {
     isysGetThisSubThread();
     switch (w->x158) {
@@ -277,7 +277,7 @@ static void func_000B7C58(SmallWork *w)
                     w->x164 = 8;
                 else if (w->param->xC != 0)
                     w->x164 = 0xA;
-            } else if (w->param->xC != 0 && func_000B7B08(w, w->xD0)) {
+            } else if (w->param->xC != 0 && namazuIsBesideTarget(w, w->xD0)) {
                 w->x164 = 0xA;
             } else if (w->x188 < w->x18C && isNear(w)) {
                 if (w->x180 < w->x184 && w->x2F4 == 0)
@@ -350,7 +350,7 @@ static void func_000B7C58(SmallWork *w)
 }
 
 /* Turns the state request into the next action, if the control mode allows it. */
-static void func_000B8510(SmallWork *w)
+static void namazuSelectAction(SmallWork *w)
 {
     int th = isysGetThisSubThread();
 
@@ -406,7 +406,7 @@ static void func_000B8510(SmallWork *w)
 }
 
 /* Carries the velocity over when the motion changes between turning and straight ones. */
-static void func_000B8728(SmallWork *o)
+static void namazuCarryVelocity(SmallWork *o)
 {
     int m;
     float a;
@@ -465,7 +465,7 @@ static inline void calcAccelPair(float *pa, float *pb, float v0, float v1, float
    parameters (w+0x64), and returns the motion's time. Motions 0x1E and 0x1F use one pair of accelerations (+0x2B0),
    the others split the motion and get a second pair for its end (+0x2C0). Each distance lies between the one at
    constant final speed and the one under constant acceleration. */
-static float func_000B8850(SmallWork *w)
+static float namazuCalcMotionAccel(SmallWork *w)
 {
     AIParam *param;
     float t;
@@ -609,7 +609,7 @@ static inline int isBehind(SmallWork *w)
 
 /* Starts the action x15C when it changes: clears the timers, then sets the duration, turn angle, direction and
    acceleration of the new action. */
-static void func_000B8AF8(SmallWork *w, int unused)
+static void namazuEnterAction(SmallWork *w, int unused)
 {
     int thread;
     ObjLayout *layout;
@@ -654,7 +654,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
         w->x240 = 0;
         w->x174 = 0x10;
         w->x188 = w->param->x4C * iosGetRandom();
-        func_000B8728(w);
+        namazuCarryVelocity(w);
         back = isNear(w) ? 0 : isBehind(w);
         if (back)
             w->x188 = w->x188 / (w->x114 * 0.099999998f);
@@ -663,25 +663,25 @@ static void func_000B8AF8(SmallWork *w, int unused)
         w->x240 = 0;
         w->x174 = 0x10;
         *(int *)&w->x23C = 0;
-        w->x188 = func_000B8850(w);
+        w->x188 = namazuCalcMotionAccel(w);
         break;
     case 6:
         w->x240 = 0;
         w->x174 = 0x10;
         *(int *)&w->x23C = 0;
-        w->x188 = func_000B8850(w);
+        w->x188 = namazuCalcMotionAccel(w);
         break;
     case 7:
         w->x240 = 0;
         w->x174 = 0x10;
-        func_000B8728(w);
+        namazuCarryVelocity(w);
         break;
     case 8:
     case 9:
         w->x240 = 1;
         w->x174 = 0x10;
         *(int *)&w->x23C = 0;
-        w->x188 = func_000B8850(w);
+        w->x188 = namazuCalcMotionAccel(w);
         break;
     case 10: {
         float v;
@@ -726,7 +726,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
                 r = w->x2A0;
         }
         v = 0.0f;
-        w->x188 = func_000B8850(w) - 0.3f;
+        w->x188 = namazuCalcMotionAccel(w) - 0.3f;
         w->x2AC = w->x26C;
         w->x2A8 = AI_GetAccelB(v, v, r, w->x188);
         w->x2A4 = AI_GetAccelA(v, v, w->x188, w->x2A8);
@@ -735,7 +735,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
     case 12:
         w->x240 = 0;
         w->x188 = w->param->x64 + (w->param->x60 - w->param->x64) * iosGetRandom();
-        func_000B8728(w);
+        namazuCarryVelocity(w);
         break;
     case 11: {
         float v;
@@ -747,8 +747,8 @@ static void func_000B8AF8(SmallWork *w, int unused)
         else
             w->x170 = 0x12;
         v = 0.0f;
-        func_000B8850(w);
-        t = func_000B8850(w);
+        namazuCalcMotionAccel(w);
+        t = namazuCalcMotionAccel(w);
         w->x188 = t - 0.3f;
         w->x2AC = w->x26C;
         calcAccel(w, v, v, -w->x26C, t);
@@ -766,7 +766,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
             w->x174 = 0x14;
         else
             w->x174 = 0x13;
-        func_000B8850(w);
+        namazuCalcMotionAccel(w);
         break;
     case 14:
         w->x188 = AI_GetTimeOfCurrMotion(GetCharacterClass(thread), 1.0f);
@@ -782,7 +782,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
 }
 
 /* Moves the turn speed towards +target or -target according to the turn direction. */
-static void func_000B91C0(SmallWork *w, float acc, float target)
+static void namazuUpdateTurnSpeed(SmallWork *w, float acc, float target)
 {
     switch (w->x170) {
     case 0x10:
@@ -826,7 +826,7 @@ static inline void move(SmallWork *o, float speed)
 }
 
 /* Forward velocity for actions 0x13 and 0x14, signed by the direction b (0x11 or 0x12). */
-static void func_000B93F0(SmallWork *o, int a, int b)
+static void namazuSetForwardVelocity(SmallWork *o, int a, int b)
 {
     float speed = o->x2A0;
 
@@ -858,7 +858,7 @@ static inline float turn(char *t, float x, float b)
 /* Speeds up, slows down or holds the walk towards the wanted speed at o + 0x230, with extra acceleration for the
    turn b, then updates the forward (p[0]) and sideways (p[2]) velocities. The two pins keep the copied parameter
    pointer and the sum in the Original's registers. */
-static void func_000B9548(char *o, float a, float *p, float b)
+static void namazuUpdateWalkSpeed(char *o, float a, float *p, float b)
 {
     register char *t __asm__("$2");
     register float y __asm__("$f12");
@@ -910,7 +910,7 @@ static void func_000B9548(char *o, float a, float *p, float b)
 }
 
 /* Speed update that follows quadratic curves of the time in the current state. */
-static void func_000B9798(SmallWork *o)
+static void namazuUpdateSpeedCurve(SmallWork *o)
 {
     float *v = &o->x238;
     int th = isysGetThisSubThread();
@@ -944,7 +944,7 @@ static void func_000B9798(SmallWork *o)
 }
 
 /* Motion update while standing. */
-static void func_000B9948(SmallWork *o)
+static void namazuUpdateStand(SmallWork *o)
 {
     float t;
 
@@ -964,7 +964,7 @@ static void func_000B9948(SmallWork *o)
 }
 
 /* Motion update while walking. */
-static void func_000B9A38(SmallWork *o)
+static void namazuUpdateWalk(SmallWork *o)
 {
     float f;
 
@@ -979,7 +979,7 @@ static void func_000B9A38(SmallWork *o)
 }
 
 /* Picks a turn direction while walking. */
-static void func_000B9B00(SmallWork *o)
+static void namazuPickWalkTurn(SmallWork *o)
 {
     float v;
     float a;
@@ -1017,9 +1017,9 @@ static void func_000B9B00(SmallWork *o)
         o->x190 = r1;
         o->x194 = 0.0f;
     }
-    func_000B91C0(o, (o->param)->x44, 1.0f);
+    namazuUpdateTurnSpeed(o, (o->param)->x44, 1.0f);
     AI_GetRandomVelocity(&o->x260, (char *)&o->x198, (char *)&o->x19C, (o->param)->x18, (o->param)->x1C, 1.0f, (o->param)->x48);
-    func_000B9548(o, o->x260, &o->x210, o->x23C);
+    namazuUpdateWalkSpeed(o, o->x260, &o->x210, o->x23C);
 }
 
 static inline int isWithin(SmallWork *o)
@@ -1028,7 +1028,7 @@ static inline int isWithin(SmallWork *o)
 }
 
 /* Picks the turn action for a threat that is far or behind. */
-static int func_000B9C98(SmallWork *o)
+static int namazuPickFarTurn(SmallWork *o)
 {
     int behind;
     int dir;
@@ -1061,7 +1061,7 @@ static int func_000B9C98(SmallWork *o)
 }
 
 /* Picks the turn action towards or away from the threat. */
-static int func_000B9E08(SmallWork *o)
+static int namazuPickNearTurn(SmallWork *o)
 {
     int near;
     int wide;
@@ -1090,14 +1090,14 @@ static int func_000B9E08(SmallWork *o)
     } else {
         wide = 0.70710665f <= o->x120;
         if (!wide) {
-            return func_000B9C98(o);
+            return namazuPickFarTurn(o);
         }
     }
     return 0x1A;
 }
 
 /* Picks one of the turn actions 0x1C-0x1F and its motion from the threat direction. */
-static void func_000B9F18(SmallWork *o)
+static void namazuPickQuickTurn(SmallWork *o)
 {
     int r;
     int k;
@@ -1127,7 +1127,7 @@ static void func_000B9F18(SmallWork *o)
         o->x170 = 0x17;
     else if (k == 0x1F)
         o->x170 = 0x18;
-    func_000B9798(o);
+    namazuUpdateSpeedCurve(o);
     AI_UpdateVelocity(&o->x26C, 0.0f, o->param->x5C);
 }
 
@@ -1142,7 +1142,7 @@ static inline void decay(float *v)
 }
 
 /* Motion update that brings the creature to a stop. */
-static void func_000BA098(SmallWork *o)
+static void namazuUpdateStop(SmallWork *o)
 {
     o->x230 = 0.0f;
     o->x260 = 1.0f;
@@ -1157,7 +1157,7 @@ static void func_000BA098(SmallWork *o)
 }
 
 /* Motion update after death; turns collision off after 60. */
-static void func_000BA170(SmallWork *o)
+static void namazuUpdateDead(SmallWork *o)
 {
     o->x230 = 0.0f;
     o->x260 = 1.0f;
@@ -1179,7 +1179,7 @@ static void func_000BA170(SmallWork *o)
 }
 
 /* Reads the parent flag, the control mode and the target creature into the work area. */
-static void func_000BA290(SmallWork *w)
+static void namazuSense(SmallWork *w)
 {
     register char *a0 __asm__("$4");
     int th = isysGetThisSubThread();
@@ -1240,11 +1240,11 @@ static void func_000BA290(SmallWork *w)
     if (b != 0) {
         w->x24C = *(float *)(cc + 0x10C8);
     }
-    func_000B78C8(a0);
+    namazuLand(a0);
 }
 
 /* Moves and turns the model for this frame. */
-static void func_000BA520(SmallWork *w)
+static void namazuMove(SmallWork *w)
 {
     int th = isysGetThisSubThread();
     float r = w->x264;
@@ -1267,7 +1267,7 @@ static void func_000BA520(SmallWork *w)
     if (r < 0.1f)
         r = 0.1f;
     SCRSetCharaMotionPlaySpeedRatioDirect(th, r);
-    func_000B76A8(w, w->x23C, w->x26C);
+    namazuTurn(w, w->x23C, w->x26C);
     k = w->x60;
     lc = GetLayoutClass(th);
     AI_GetMotionBasicVelocity((char *)&w->x200, GetCharacterClass(th) + 0x9E0, w->x264);
@@ -1365,13 +1365,13 @@ static inline int sideDir(SmallWork *w)
 static inline int pickDir(SmallWork *w)
 {
     isysGetThisSubThread();
-    return func_000B9E08(w);
+    return namazuPickNearTurn(w);
 }
 
 /* Runs the current action and picks its script control. The empty asm clobbering $2 makes v0 dead before the calls
    whose result is stored at 0x16C, so the compare's delay slot holds a plain bne. The barriers in cases 2 and 11 keep
    the 0.0f argument separate and order the argument setup; the memory barrier in case 7 keeps the 2.0f load late. */
-static void func_000BA980(SmallWork *w)
+static void namazuExecAction(SmallWork *w)
 {
     int t = isysGetThisSubThread();
     int s;
@@ -1381,7 +1381,7 @@ static void func_000BA980(SmallWork *w)
 
     switch (w->x15C) {
     case 3:
-        func_000B9948(w);
+        namazuUpdateStand(w);
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
@@ -1389,7 +1389,7 @@ static void func_000BA980(SmallWork *w)
             w->x16C = 0x1A;
         break;
     case 4:
-        func_000B9A38(w);
+        namazuUpdateWalk(w);
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
@@ -1399,14 +1399,14 @@ static void func_000BA980(SmallWork *w)
             w->x16C = 0x1B;
         break;
     case 1:
-        func_000B9B00(w);
+        namazuPickWalkTurn(w);
         s = w->x164;
         if (s == 2)
-            { __asm__("" ::: "$2"); w->x16C = func_000B9C98(w); }
+            { __asm__("" ::: "$2"); w->x16C = namazuPickFarTurn(w); }
         else if (s == 4)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = func_000B9E08(w); }
+            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 7)
             w->x16C = 0x1A;
         else if (s == 8)
@@ -1419,14 +1419,14 @@ static void func_000BA980(SmallWork *w)
             w->x16C = 0x1A;
         break;
     case 2:
-        func_000B9798(w);
+        namazuUpdateSpeedCurve(w);
         { char *nv; AIParam *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z), "+r"(d));
           nv = (char *)&w->x26C; __asm__("" : "+r"(nv), "+r"(d)); AI_UpdateVelocity(nv, z, d->x5C); }
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = func_000B9E08(w); }
+            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 7)
             w->x16C = 0x1A;
         else if (s == 8)
@@ -1443,7 +1443,7 @@ static void func_000BA980(SmallWork *w)
             w->x170 = 0x17;
         else if (r == 0x1F)
             w->x170 = 0x18;
-        func_000B9798(w);
+        namazuUpdateSpeedCurve(w);
         AI_UpdateVelocity(&w->x26C, 0.0f, w->param->x5C);
         s = w->x164;
         if (s == 1)
@@ -1464,15 +1464,15 @@ static void func_000BA980(SmallWork *w)
         } else {
             if (0.0f <= w->x88) w->x170 = 0x12; else w->x170 = 0x11;
         }
-        func_000B91C0(w, w->param->x44, 1.0f);
+        namazuUpdateTurnSpeed(w, w->param->x44, 1.0f);
         v = w->param->x1C;
         w->x260 = v;
-        func_000B9548(w, v, &w->x210, w->x23C);
+        namazuUpdateWalkSpeed(w, v, &w->x210, w->x23C);
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = func_000B9E08(w); }
+            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 8)
             w->x16C = sideDir(w);
         else if (s == 9)
@@ -1481,18 +1481,18 @@ static void func_000BA980(SmallWork *w)
             w->x16C = 0x1C;
         break;
     case 8:
-        func_000B9F18(w);
+        namazuPickQuickTurn(w);
         if (w->x164 == 1)
             w->x16C = 0x1A;
         break;
     case 9:
-        func_000B9F18(w);
+        namazuPickQuickTurn(w);
         if (w->x164 == 1)
             w->x16C = 0x1A;
         break;
     case 10:
-        func_000B9798(w);
-        func_000B93F0(w, w->x174, w->x170);
+        namazuUpdateSpeedCurve(w);
+        namazuSetForwardVelocity(w, w->x174, w->x170);
         if (w->x164 == 12)
             w->x16C = 0x1A;
         break;
@@ -1500,7 +1500,7 @@ static void func_000BA980(SmallWork *w)
         AIParam *d = ((char *)w->param);
         AI_GetRandomVelocity(&w->x260, (char *)&w->x198, &w->x19C,
                              d->x18, d->x1C, 1.0f, d->x48);
-        func_000B9548(w, w->x260, &w->x210, w->x23C);
+        namazuUpdateWalkSpeed(w, w->x260, &w->x210, w->x23C);
         s = w->x164;
         if (s == 11)
             w->x16C = 0x1C;
@@ -1511,7 +1511,7 @@ static void func_000BA980(SmallWork *w)
     case 11: {
         float tt;
         float *p;
-        func_000B9798(w);
+        namazuUpdateSpeedCurve(w);
         tt = w->x18C;
         p = &w->x26C;
         if (tt <= w->x188)
@@ -1523,16 +1523,16 @@ static void func_000BA980(SmallWork *w)
         break;
     }
     case 13:
-        func_000B9798(w);
+        namazuUpdateSpeedCurve(w);
         if (w->x164 == 12)
             w->x16C = 0x1A;
         break;
     case 14:
-        func_000BA098(w);
+        namazuUpdateStop(w);
         w->x16C = 0x20;
         break;
     case 15:
-        func_000BA170(w);
+        namazuUpdateDead(w);
         w->x16C = 0x20;
         break;
     }
@@ -1563,7 +1563,7 @@ static void func_000BA980(SmallWork *w)
 }
 
 /* The creature's AI thread. A volatile char return on AI_OptFloatFrameSample keeps the Original's copy scheduling. */
-static void func_000BB520(SmallWork *w)
+static void namazuMain(SmallWork *w)
 {
     int th;
 
@@ -1573,12 +1573,12 @@ static void func_000BB520(SmallWork *w)
         th = isysGetThisSubThread();
         CharaCtrlResetAllScriptCtrlStatus(th);
         SCRCharaTurnDirectInput(th, 0.0f);
-        func_000BA290(w);
-        func_000B7C58(w);
-        func_000B8510(w);
-        func_000B8AF8(w, 0);
-        func_000BA980(w);
-        func_000BA520(w);
+        namazuSense(w);
+        namazuSelectState(w);
+        namazuSelectAction(w);
+        namazuEnterAction(w, 0);
+        namazuExecAction(w);
+        namazuMove(w);
         AI_OptFloatFrameSample(isysGetThisSubThread(), w->x14);
         w->x158 = w->x15C;
         w->x160 = w->x164;
@@ -1726,5 +1726,5 @@ void nico_SmallNamazuStart(void)
     v = dldData(*(unsigned int **)(GetScriptClass(isysGetThisSubThread()) + 0x48));
     if (v)
         *(float *)(o + 0x18) = *(float *)(v + 4);
-    isysJumpSubThread(func_000BB520, (int)o);
+    isysJumpSubThread(namazuMain, (int)o);
 }

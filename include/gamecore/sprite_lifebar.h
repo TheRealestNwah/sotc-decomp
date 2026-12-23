@@ -1,8 +1,8 @@
 #ifndef GAMECORE_SPRITE_LIFEBAR_H
 #define GAMECORE_SPRITE_LIFEBAR_H
 
-/* Pad-hint slots (B_0019CCD0): func_000BC988 selects a slot, func_000BCA80 ages and fades them each frame.
-   One file: with func_000BC988 defined here, reorg fills the gameMode branch like the Original. */
+/* Pad-hint slots (B_0019CCD0): showGauge selects a slot, updateGaugeFade ages and fades them each frame.
+   One file: with showGauge defined here, reorg fills the gameMode branch like the Original. */
 typedef struct {
     float timer;
     float alpha;
@@ -76,19 +76,19 @@ typedef struct {
     float alpha;
 } WeaponSprite;
 
-/* Matched: func_000BED28 (536 words), func_000BF880 (152), func_000BFAE0 (166)
-   and func_000BFD78 (493), in Original order; one file so the tables, the
+/* Matched: drawWeaponSprites (536 words), func_000BF880 (152), updateWeaponIcons (166)
+   and drawWeaponSpritesB (493), in Original order; one file so the tables, the
    0.0f constant and the two jump tables land where the Original has them.
    Needs -fno-strict-aliasing.
 
-   func_000BED28 and func_000BFD78 draw the player and boss life bars: 11
+   drawWeaponSprites and drawWeaponSpritesB draw the player and boss life bars: 11
    table-driven sprites each. The two index lists and the vertex buffer share
    one stack slot (union u). The second sign of the final compare is laid out
    with gotos, and the empty asm keeps gcc from turning it into a conditional
-   move. In func_000BED28 the table address goes through `base` early, which
+   move. In drawWeaponSprites the table address goes through `base` early, which
    is what puts rate in $f22.
 
-   func_000BF880 is a GNU C nested function of func_000BFAE0: each call passes
+   func_000BF880 is a GNU C nested function of updateWeaponIcons: each call passes
    the static chain (sp) in v0, func_000BF880 stores it at sp+0, and gcc emits
    it before its parent as in the Original. In the nested body the three store
    blocks (animating, full, hidden) are the same statements in the same order,

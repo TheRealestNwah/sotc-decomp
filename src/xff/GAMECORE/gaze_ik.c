@@ -4,8 +4,8 @@
 
 /* Gaze IK (and the buries IK work setup): turns a creature's head towards a target. */
 
-static int func_00127A48(int n, char *a);
-static void func_00127AC8(float *__restrict out, void *base, float *q, int idx, char *w);
+static int getGazeAncestor(int n, char *a);
+static void toGazeLocalQuaternion(float *__restrict out, void *base, float *q, int idx, char *w);
 
 #define RAD 57.29578f
 
@@ -214,16 +214,16 @@ void initBuriesIKWork(void *obj, void *param, BuriesIKWork *w)
 }
 
 /* Position and rotation of the parent of the head's `id`th ancestor; 0 if the chain ends first. */
-static int func_00125C38(float *out, float *out2, int id, char *w)
+static int getGazeParentPose(float *out, float *out2, int id, char *w)
 {
     float tmp[4] __attribute__((aligned(16)));
     int chr = *(int *)w;
-    int s1 = func_00127A48(id, w);
+    int s1 = getGazeAncestor(id, w);
     float *o = out;
 
     if (s1 == -1) {
         s1 = id - 1;
-        if (func_00127A48(s1, w) < 0 || s1 < 0)
+        if (getGazeAncestor(s1, w) < 0 || s1 < 0)
             return 0;
         *(s128 *)o = *(s128 *)(GetCharacterClass(chr) + 0x480);
         *(s128 *)out2 = *(s128 *)((ObjLayout *)GetLayoutClass(chr))->worldPos;
@@ -233,7 +233,7 @@ static int func_00125C38(float *out, float *out2, int id, char *w)
         vu0_quatMul(o, GetCharacterClass(chr) + 0x480, (char *)&((char (*)[64])*(char **)(*(char **)(w + 0x10) +
                 8))[s1][0x20]);
         vu0_normalize4(o);
-        func_00127AC8(out2, (void *)((ObjLayout *)GetLayoutClass(chr))->worldPos, out, s1, w);
+        toGazeLocalQuaternion(out2, (void *)((ObjLayout *)GetLayoutClass(chr))->worldPos, out, s1, w);
         return 1;
     }
     if (s1 < 0 || (s1 > 0 && (s1 & 0x10000)))
@@ -269,7 +269,7 @@ static int func_00125C38(float *out, float *out2, int id, char *w)
 }
 
 /* Plays the gaze addition animation for a yaw and pitch, scaled by the layout's limits. */
-static void func_00125EA8(char *chr, char *arg, int flag, float x, float y)
+static void setGazeAnimation(char *chr, char *arg, int flag, float x, float y)
 {
     char *w = *(char **)(chr + 0x110C);
     unsigned int *ch = (unsigned int *)dldResolve(*(unsigned int **)(arg + 0x18));
@@ -403,7 +403,7 @@ void nico_gazeHeadIK4(GazeIK *w)
     q590 = (Vec4 *)((char *)chr + 0x590);
     vu0_axisY(up, q590);
     cur = q50;
-    if (!func_00125C38(q50, pos, *(int *)(ch + 4), (char *)w))
+    if (!getGazeParentPose(q50, pos, *(int *)(ch + 4), (char *)w))
         return;
     for (n = *(int *)(ch + 4) - 1; n >= 0; n--) {
         int node = parentN(n, w);
@@ -624,7 +624,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         vu0_normalize4(&g->q80);
         vu0_axisZ(&u.v.b, &g->q80);
         getTurnAndPitchFromDir(&u.v.b, &turn, &pitch);
-        func_00125EA8(chr, (char *)w, upright, turn, pitch);
+        setGazeAnimation(chr, (char *)w, upright, turn, pitch);
         g->active = 1;
     } else {
         vu0_clear(&g->q20);
@@ -683,7 +683,7 @@ void nico_gazeHeadIK4(GazeIK *w)
     set:
         vu0_axisZ(&u.v.c, &g->q80);
         getTurnAndPitchFromDir(&u.v.c, &turn2, &pitch2);
-        func_00125EA8(chr, (char *)w, upright, turn2, pitch2);
+        setGazeAnimation(chr, (char *)w, upright, turn2, pitch2);
         g->active = 0;
     }
     g->prevAll = allOk;
@@ -775,7 +775,7 @@ void updateGazeIKWork(char *p, s128 *target)
     }
 }
 
-static int func_00127A48(int n, char *a)
+static int getGazeAncestor(int n, char *a)
 {
     int i;
     int v = *(int *)(a + 0x14);
@@ -792,7 +792,7 @@ static int func_00127A48(int n, char *a)
 }
 
 /* __restrict on out lets the epilogue's first ld move above the final w store, as in the Original. */
-static void func_00127AC8(float *__restrict out, void *base, float *q, int idx, char *w)
+static void toGazeLocalQuaternion(float *__restrict out, void *base, float *q, int idx, char *w)
 {
     float m[4] __attribute__((aligned(16)));
     float v[4] __attribute__((aligned(16)));

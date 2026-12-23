@@ -74,9 +74,9 @@ extern long *GetCollisionDBAttributeAdr(void *);
 extern void *getRootPointDataByAreaIdx(void *, int, int);
 extern unsigned char RO_0017F688[];
 
-static void func_00094340(void *obj, float *tgt, int node);
-static void func_000943E8(int *boss);
-static int func_000946A8(void *collision);
+static void poseidonShootAt(void *obj, float *tgt, int node);
+static void poseidonMain(int *boss);
+static int poseidonWaterJudge(void *collision);
 
 float SCRGetPlayerTiredParam(void *actor)
 {
@@ -111,7 +111,7 @@ float SCRGetPlayerTiredParam(void *actor)
   return 0.0f;
 }
 
-static void func_000939A0(void *obj)
+static void poseidonShotShiftCallBack(void *obj)
 {
     char *ai = GetSCRCharaAIWorkPtr(obj);
     Vec4 ofs;
@@ -136,7 +136,7 @@ static void func_000939A0(void *obj)
     iosRotMatrixY(rot, iosGetRandom() * 3.14159265f * 2.0f);
     vu0_apply(ofs.f, rot[0].f, ofs.f);
     vu0_add3(ofs.f, ofs.f, p->f);
-    ((void (*)(void *, Vec4 *, char *))func_00094340)(obj, &ofs, SkelFocusDef_BOSS_OPT_ATTACK);
+    ((void (*)(void *, Vec4 *, char *))poseidonShootAt)(obj, &ofs, SkelFocusDef_BOSS_OPT_ATTACK);
 }
 
 void nico_poseidonStart(void)
@@ -169,7 +169,7 @@ void nico_poseidonStart(void)
     w[0x41D8 / 4] = 0;
     w[0x41DC / 4] = 0;
     ((char *)GetCharacterClass(th))[0x538] = 1;
-    isysJumpSubThread(func_000943E8, w);
+    isysJumpSubThread(poseidonMain, w);
 }
 
 void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, float radius, float step)
@@ -249,7 +249,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     vu0_scale3(&dir, &dir, step);
     vu0_add3(&tgt, &pos, &dir);
     tgt.f[3] = 1.0f;
-    if (ClipCollisionDirectCallBack(col, &from, &tgt, gcGlobalVar + 0x238, 0, 0, 0, func_000946A8, 0) != 0) {
+    if (ClipCollisionDirectCallBack(col, &from, &tgt, gcGlobalVar + 0x238, 0, 0, 0, poseidonWaterJudge, 0) != 0) {
         nrm.q = *GetGeometryPointerSurfacePlane(col);
         nrm.f[1] = 0.0f;
         vu0_normalize3(&nrm, &nrm);
@@ -271,7 +271,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     setAttainmentPosAndDirPos(scr, &pos, goal);
 }
 
-static int func_000940A0(void *unused, float *lim)
+static int poseidonSnapToGoalAngle(void *unused, float *lim)
 {
     float v[4] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
@@ -338,11 +338,11 @@ static int func_000940A0(void *unused, float *lim)
     return setAttainmentPosAndDirAndLock(w, p, v);
 }
 
-static void func_00094340(void *obj, float *tgt, int node)
+static void poseidonShootAt(void *obj, float *tgt, int node)
 {
-    Vec4_func_00094340 q;
-    Vec4_func_00094340 pos;
-    Vec4_func_00094340 dir;
+    Vec4_poseidonShootAt q;
+    Vec4_poseidonShootAt pos;
+    Vec4_poseidonShootAt dir;
 
     SCRGetCharNodePos(pos, obj, node);
     vecDirection(dir, tgt, pos);
@@ -350,7 +350,7 @@ static void func_00094340(void *obj, float *tgt, int node)
     SCRSetupMissile1(obj, pos, q, 1);
 }
 
-static void func_000943E8(int *boss)
+static void poseidonMain(int *boss)
 {
     isysGetThisSubThread();
     for (;;) {
@@ -367,7 +367,7 @@ static void func_000943E8(int *boss)
 
 void SCRPoseidonShoot(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_000939A0);
+    RequestCharacterMotionShiftFunc(character, &poseidonShotShiftCallBack);
 }
 
 void nico_poseidonToothFTexAnimStrat(void)
@@ -413,7 +413,7 @@ void nico_poseidonToothTexAnimInit(void)
     bootTexAlphaAnim(th, D_0017AEC8, 0.0f, -0.05f);
 }
 
-static int func_000946A8(void *collision)
+static int poseidonWaterJudge(void *collision)
 {
     return (*GetCollisionDBAttributeAdr(collision) & 0xF80000000) == 0x780000000;
 }
@@ -454,7 +454,7 @@ void SCRFuncPoseidonModifyGP2AttainPos(void *arg0) {
                     }
                 } else {
 block_9:
-                    ((void (*)(void *, void *))func_000940A0)(arg0, var_s0);
+                    ((void (*)(void *, void *))poseidonSnapToGoalAngle)(arg0, var_s0);
                 }
                 var_s1 -= 1;
                 var_s0 += 0x20;

@@ -16,13 +16,18 @@ static inline char *dldResolve(unsigned int *h)
 #define R(o) ((int)dldResolve((unsigned int *)((char *)s + (o))))
 typedef union { float f; unsigned int u; } U;
 #define F(o) (((U *)((char *)w + (o)))->f)
-/* Per-frame update of the slow-leg move controller: builds a base-move work block on the stack, turns the character quaternion into a matrix and its inverse, steers by direct input, then either keeps the passage target, clears it (no target), or checks whether the layout target is reached; when not reached it re-checks from the work position with the layout block temporarily swapped, picks the motion with func_0010E5A8 and applies scale. The matrix pointer is pinned to v1 so the quaternion pointer takes v0 like the Original. The x1C4 store goes through a union with long so it aliases the layout block's ld/sd copy and stays before the restore. */
+/* Per-frame update of the slow-leg move controller: builds a base-move work block on the stack, turns the character
+   quaternion into a matrix and its inverse, steers by direct input, then either keeps the passage target, clears it
+   (no target), or checks whether the layout target is reached; when not reached it re-checks from the work position
+   with the layout block temporarily swapped, picks the motion with slowLegSelectMode and applies scale. The matrix
+   pointer is pinned to v1 so the quaternion pointer takes v0 like the Original. The x1C4 store goes through a union
+   with long so it aliases the layout block's ld/sd copy and stays before the restore. */
 extern s128 fltMaxVector;
 extern void _initBaseMoveTmpWork(void *, SlowLegTmp *, SlowLegCtrl *, Lay *);
 extern void iosInverseMatrix(void *, void *);
 extern void SCRCharaTurnDirectInput(void *, float);
 extern int _compPassagePos(SlowLegTmp *);
-static int func_0010E5A8(SlowLegTmp *, int, int);
+static int slowLegSelectMode(SlowLegTmp *, int, int);
 extern int setLockPassageWork(Lay *, int);
 extern int chkAttainExecLayout(Lay *, s128 *, int, char *);
 extern void _setAttainFlagBaseMoveWork(SlowLegCtrl *, int);
@@ -61,7 +66,7 @@ typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int u128 __attribute__((mode(TI)));
 typedef struct {
     int x[8];
-} __attribute__((aligned(8))) Blk_func_0010DF90;
+} __attribute__((aligned(8))) Blk_slowLegCalcDirections;
 typedef union {
     u128 q;
     int i[4];
@@ -108,19 +113,19 @@ typedef unsigned int u_long128 __attribute__((mode(TI)));
 typedef union {
     u_long128 q;
     float f[4];
-} Vec4_func_0010FA90;
+} Vec4_slowLegSetTarget;
 extern float calcAngleTime(float, float, float, float);
 extern void PredictMotionGeometryPotentialWithScaleElem(void *, float *, int, int, float, float);
 
-static void func_0010DF90(SlowLegTmp *w);
-static void func_0010FB98(SlowLegTmp *o, float *r, float f);
-static float func_0010FB70(SlowLegTmp *a, float x);
-static void func_0010F110(SlowLegTmp *c, int mode, float ang);
-static void func_0010F338(Obj *o);
-static void func_0010F710(SlowLegTmp *c, int mode);
-static void func_0010FA18(int obj, SlowLegCtrl *w);
-static void func_0010FA88(SlowLegCtrl *p);
-static void func_0010FA90(SlowLegTmp *p, u_long128 *target);
+static void slowLegCalcDirections(SlowLegTmp *w);
+static void slowLegPredictRootScale(SlowLegTmp *o, float *r, float f);
+static float slowLegGetTurnTime(SlowLegTmp *a, float x);
+static void slowLegUpdateTurn(SlowLegTmp *c, int mode, float ang);
+static void slowLegUpdateRootScale(Obj *o);
+static void slowLegSetControl(SlowLegTmp *c, int mode);
+static void slowLegInitWork(int obj, SlowLegCtrl *w);
+static void slowLegClearStop(SlowLegCtrl *p);
+static void slowLegSetTarget(SlowLegTmp *p, u_long128 *target);
 
 void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
 {
@@ -133,7 +138,7 @@ void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
     off = v & 0x3FFFF;
     t = off != 0 ? *(int **)((char *)h - off) : 0;
     s = (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
-    ((void (*)(int, char *, int *))func_0010FA18)(mot, w, t);
+    ((void (*)(int, char *, int *))slowLegInitWork)(mot, w, t);
     analyzeMotionProperty(mot, R(8), &w->x44, &w->x48, 0, 1.0f, 0.0f);
     if (R(0x10) != 0) {
         analyzeMotionProperty(mot, R(0x10), &w->x50, &w->x54, 0, 1.0f, 0.0f);
@@ -203,29 +208,29 @@ void updateSlowLegCtrlWork(void *th, SlowLegCtrl *ctrl, Lay *lay, int arg3)
     }
     vu0_invert(b->mat[0], b->mat[0]);
     iosInverseMatrix(b->inv, b->mat);
-    ((void (*)(SlowLegTmp *))func_0010DF90)(p);
+    ((void (*)(SlowLegTmp *))slowLegCalcDirections)(p);
     SCRCharaTurnDirectInput(th, 0.0f);
     if (_compPassagePos(p) != 0) {
         ctrl->x10 = *b->target;
-        ((void (*)(SlowLegCtrl *))func_0010FA88)(ctrl);
+        ((void (*)(SlowLegCtrl *))slowLegClearStop)(ctrl);
     }
     if (ctrl->x4 == 0) {
         ctrl->x10 = fltMaxVector;
-        ((void (*)(SlowLegCtrl *))func_0010FA88)(ctrl);
+        ((void (*)(SlowLegCtrl *))slowLegClearStop)(ctrl);
         p->x160 = ctrl->x40;
         ctrl->x40 = 1.0f;
     } else if (b->target != 0) {
         if (b->x10 != 0) {
-            ((void (*)(SlowLegTmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
+            ((void (*)(SlowLegTmp *, s128 *, int))slowLegSetTarget)(p, &p->pos, 0);
             {
-                int m = func_0010E5A8(p, 0, 0);
+                int m = slowLegSelectMode(p, 0, 0);
                 if (0.0f < b->a4)
-                    ((void (*)(SlowLegTmp *, int, float))func_0010F110)(p, m, p->x158);
-                ((void (*)(SlowLegTmp *, int))func_0010F710)(p, m);
+                    ((void (*)(SlowLegTmp *, int, float))slowLegUpdateTurn)(p, m, p->x158);
+                ((void (*)(SlowLegTmp *, int))slowLegSetControl)(p, m);
             }
         } else {
             Blk *bp;
-            ((void (*)(SlowLegTmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
+            ((void (*)(SlowLegTmp *, s128 *, int))slowLegSetTarget)(p, &p->pos, 0);
             setLockPassageWork(lay, 1);
             bp = &lay->blk;
             r = chkAttainExecLayout(lay, b->target, b->x18, b->chr);
@@ -244,20 +249,20 @@ void updateSlowLegCtrlWork(void *th, SlowLegCtrl *ctrl, Lay *lay, int arg3)
                     p->x1C4 = *(float *)((char *)bp + 0x14);
                 }
                 {
-                    int m = func_0010E5A8(p, 1, r);
-                    ((void (*)(SlowLegTmp *, int))func_0010F710)(p, m);
+                    int m = slowLegSelectMode(p, 1, r);
+                    ((void (*)(SlowLegTmp *, int))slowLegSetControl)(p, m);
                     if (0.0f < b->a4)
-                        ((void (*)(SlowLegTmp *, int, float))func_0010F110)(p, m, p->x158);
+                        ((void (*)(SlowLegTmp *, int, float))slowLegUpdateTurn)(p, m, p->x158);
                 }
             }
         }
     } else {
         p->x160 = 1.0f;
     }
-    ((void (*)(SlowLegTmp *))func_0010F338)(p);
+    ((void (*)(SlowLegTmp *))slowLegUpdateRootScale)(p);
 }
 
-static void func_0010DF90(SlowLegTmp *w)
+static void slowLegCalcDirections(SlowLegTmp *w)
 {
     Vec4 d0, d1, d2, d3, p, q, e, pos, rot, end;
     int idx;
@@ -268,7 +273,7 @@ static void func_0010DF90(SlowLegTmp *w)
     own = w->owner;
     vu0_clear(w->x170);
     w->x1C0 = 0;
-    *(Blk_func_0010DF90 *)((char *)w + 0x1A0) = *(Blk_func_0010DF90 *)(w->x4 + 0x3E0);
+    *(Blk_slowLegCalcDirections *)((char *)w + 0x1A0) = *(Blk_slowLegCalcDirections *)(w->x4 + 0x3E0);
     if (((void *)w->target) == 0)
         return;
     if (*(void **)&w->x10 != 0) {
@@ -391,7 +396,7 @@ static inline int smallTurn(float ang, float lim)
 /* Picks the slow-leg motion mode (0 accelerate, 1 fast turn, 2 stop and turn, 3 keep, 4 back, 5, 6 transition) and the
  * root scale ratio (0x160) from the passage and judge-volume state. The empty asm keeps the branch to the shared
  * return like the Original's. */
-static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
+static int slowLegSelectMode(SlowLegTmp *tw, int arg1, int arg2)
 {
     char *w = (char *)tw;
     char buf[0x60];
@@ -416,7 +421,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
         if (arg2 == 1) {
             if (X(0xA4) > 0.0f) {
                 if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x70)) {
-                    func_0010FB98(w, (float *)(w + 0x130), base);
+                    slowLegPredictRootScale(w, (float *)(w + 0x130), base);
                     return 3;
                 }
                 if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x64)) {
@@ -459,7 +464,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
     }
     if (*(int *)(cfg + 0x34) == 1) {
         if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x70))
-            func_0010FB98(w, (float *)(w + 0x130), base);
+            slowLegPredictRootScale(w, (float *)(w + 0x130), base);
         else
             X(0x160) = *(float *)(cfg + 0x58);
         return 6;
@@ -495,7 +500,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
             X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, -X(0x158), X(0xB4));
     } else if (mode == 6) {
         if (MODE == *(int *)(cfg + 0x70))
-            func_0010FB98(w, (float *)(w + 0x130), base);
+            slowLegPredictRootScale(w, (float *)(w + 0x130), base);
         else
             X(0x160) = *(float *)(cfg + 0x58);
     } else if (X(0xA4) > 0.0f) {
@@ -509,7 +514,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
             X(0x160) = dist / base;
             if (arg1) {
                 mode = 2;
-                if (func_0010FB70(w, X(0x158)) <= angle) {
+                if (slowLegGetTurnTime(w, X(0x158)) <= angle) {
                     __asm__("");
                     mode = 3;
                 }
@@ -517,7 +522,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                 mode = 2;
             } else {
                 mode = 2;
-                if (func_0010FB70(w, X(0x158)) <= angle)
+                if (slowLegGetTurnTime(w, X(0x158)) <= angle)
                     mode = 0;
             }
         } else {
@@ -530,7 +535,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                     float lim = angle + step;
 
                     mode = 0;
-                    if (func_0010FB70(w, X(0x158)) <= lim) {
+                    if (slowLegGetTurnTime(w, X(0x158)) <= lim) {
                         X(0x160) = X(0x154) / far;
                     } else {
                         mode = 2;
@@ -633,7 +638,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
 #undef MODE
 #undef MOT
 
-static void func_0010F110(SlowLegTmp *c, int mode, float ang)
+static void slowLegUpdateTurn(SlowLegTmp *c, int mode, float ang)
 {
     float v[4] __attribute__((aligned(16)));
     SlowLegCtrl *a = c->owner;
@@ -678,7 +683,7 @@ static void func_0010F110(SlowLegTmp *c, int mode, float ang)
     }
 }
 
-static void func_0010F338(Obj *o)
+static void slowLegUpdateRootScale(Obj *o)
 {
     float v[3];
     Prm *p = o->p;
@@ -753,7 +758,7 @@ static void func_0010F338(Obj *o)
     SCRSetCharaRootTurnScaleRatio(o->h, o->r);
 }
 
-static void func_0010F710(SlowLegTmp *c, int mode)
+static void slowLegSetControl(SlowLegTmp *c, int mode)
 {
     SlowLegCtrl *s = c->owner;
     float a;
@@ -840,7 +845,7 @@ void deleteSlowLegCtrlWork(void)
 
 }
 
-static void func_0010FA18(int obj, SlowLegCtrl *w)
+static void slowLegInitWork(int obj, SlowLegCtrl *w)
 {
     _resetBaseMoveWork(obj, w);
     w->x30 = 0;
@@ -850,18 +855,18 @@ static void func_0010FA18(int obj, SlowLegCtrl *w)
     w->x74 = 0;
     w->x78 = 0;
     w->x3C = 0;
-    func_0010FA88(w);
+    slowLegClearStop(w);
     w->x98 = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
 }
 
-static void func_0010FA88(SlowLegCtrl *p)
+static void slowLegClearStop(SlowLegCtrl *p)
 {
     p->x94 = 0;
 }
 
-static void func_0010FA90(SlowLegTmp *p, u_long128 *target)
+static void slowLegSetTarget(SlowLegTmp *p, u_long128 *target)
 {
-    Vec4_func_0010FA90 d;
+    Vec4_slowLegSetTarget d;
 
     *(u_long128 *)(p->x120) = *target;
     vu0_apply((char *)&p->x130, (char *)p + 0x20, target);
@@ -874,13 +879,13 @@ static void func_0010FA90(SlowLegTmp *p, u_long128 *target)
     p->x158 = iosGetATan2fExact(d.f[0], d.f[2]);
 }
 
-static float func_0010FB70(SlowLegTmp *a, float x)
+static float slowLegGetTurnTime(SlowLegTmp *a, float x)
 {
     return calcAngleTime(x, a->xA8, a->a4,
                          *(float *)(*((char **)a->x1C) + 0x78));
 }
 
-static void func_0010FB98(SlowLegTmp *o, float *r, float f)
+static void slowLegPredictRootScale(SlowLegTmp *o, float *r, float f)
 {
     struct {
         float out;

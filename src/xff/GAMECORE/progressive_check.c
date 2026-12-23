@@ -1,4 +1,4 @@
-/* The GAMECORE progressive check Source group (func_00094FE0, progressive_check_script). */
+/* The GAMECORE progressive check Source group (progressiveCheckPad, progressive_check_script). */
 
 #include "gamecore/progressive_check.h"
 
@@ -17,7 +17,7 @@ extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
 extern void ScrSpriteParamSetup(SpriteParam *, SpriteParam *);
 extern void ScrSpriteParamEnd(SpriteParam *, int);
 
-static void func_00094FE0(void *menu, int *w, int flag, int act)
+static void progressiveCheckPad(void *menu, int *w, int flag, int act)
 {
     if (!(flag & 1))
         return;
@@ -109,7 +109,7 @@ void progressive_check_script(SpriteParam *parameters)
             st.mode = 0;
             st.start = (*(GcGlobal *)&gcGlobalVar).time - 3.0f + 1.0f;
         }
-        menu->exec(thread, (*(GcGlobal *)&gcGlobalVar).speed, ready | 4, func_00094FE0, &st);
+        menu->exec(thread, (*(GcGlobal *)&gcGlobalVar).speed, ready | 4, progressiveCheckPad, &st);
         menu->draw(thread);
         scrRun();
     }

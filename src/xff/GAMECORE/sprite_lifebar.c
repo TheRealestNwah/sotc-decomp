@@ -1,5 +1,5 @@
 /* GAMECORE sprite menu, weapon sprite and life bar Source group (spritemenudisplaytriggerpad_group ..
- * boss_life_anim), in Original address order. Four functions (func_000BE838, setWeaponSpriteStatus,
+ * boss_life_anim), in Original address order. Four functions (drawGripGauge, setWeaponSpriteStatus,
  * SetPlayerStatusDispSw, spriteselweapon) stay in their own files. */
 
 #include "gamecore/sprite_lifebar.h"
@@ -15,19 +15,19 @@ extern char RO_00180240[];
 extern char *GetSpriteClass(void *);
 extern float B_0019CD40_f __asm__("B_0019CD40"); /* gauge pulse phase */
 
-static void func_000BC988(int sel);
-static void func_000BCA80(float dt);
-static void func_000BCCF0(int *in, int *out, float t);
-static void func_000BD348(int *buf);
-static void func_000BD7A0(int *buf);
-static void func_000BDA78(int *in, int *out);
-static void func_000BE108(char *obj, int *in, int *out);
-static void func_000BE550(float *o, int *p);
-static void func_000BE838(float dt);
-static void func_000BEB28(float dt);
-static void func_000BED28(Layout *self, float t);
-static void func_000BFAE0(SprList *spr);
-static void func_000BFD78(Layout *self, float t);
+static void showGauge(int sel);
+static void updateGaugeFade(float dt);
+static void drawGripGaugeBase(int *in, int *out, float t);
+static void drawGripGaugeFill(int *buf);
+static void drawGripGaugeMask(int *buf);
+static void drawGripGaugeTrail(int *in, int *out);
+static void drawGripGaugeWave(char *obj, int *in, int *out);
+static void drawGripGaugeFlash(float *o, int *p);
+static void drawGripGauge(float dt);
+static void updateGripGauge(float dt);
+static void drawWeaponSprites(Layout *self, float t);
+static void updateWeaponIcons(SprList *spr);
+static void drawWeaponSpritesB(Layout *self, float t);
 
 void spritemenudisplaytriggerpad_group(void)
 {
@@ -37,7 +37,7 @@ void spritemenudisplaytriggerpad_group(void)
         scrRun();
 }
 
-static void func_000BC988(int sel)
+static void showGauge(int sel)
 {
     int i;
 
@@ -58,7 +58,7 @@ static void func_000BC988(int sel)
     }
 }
 
-static void func_000BCA80(float dt)
+static void updateGaugeFade(float dt)
 {
     int aged = 0;
     Slot *s;
@@ -66,7 +66,7 @@ static void func_000BCA80(float dt)
 
     if (((padManagerData.buttons & (1 << gcGlobalVar.padA)) || (padManagerData.buttons & (1 << gcGlobalVar.padB))) &&
         !(__gameMode & 1)) {
-        func_000BC988(4);
+        showGauge(4);
     }
     s = B_0019CCD0;
     for (i = 0; i < 4; i++, s++) {
@@ -116,7 +116,7 @@ void setrollup(float v)
       float c1 = 0.6f;
       float c2 = 0.5f;
       __asm__("" ::: "$31");
-      func_000BC988(4);
+      showGauge(4);
  do { B_0019CD10.flag = 1; B_0019CD10.c = *((float *) (gcGlobalVar_v1 + 0x178)); B_0019CD10.a = c1; } while (0);
       B_0019CD10.b = c2;
     }
@@ -153,7 +153,7 @@ static inline float fadeAlpha(void)
 
 #define XYZ(x, y) ((long)(x) | ((long)(y) << 16) | ((long)0xFFFE524F << 32))
 
-static void func_000BCCF0(int *in, int *out, float t)
+static void drawGripGaugeBase(int *in, int *out, float t)
 {
     int r = (int)(t * 35.0f);
     int g = (int)(t * 42.0f);
@@ -209,7 +209,7 @@ static inline void makeRing_h4(int *p, float radius)
     }
 }
 
-static void func_000BD348(int *buf)
+static void drawGripGaugeFill(int *buf)
 {
     float new_var;
     int i;
@@ -254,7 +254,7 @@ static void func_000BD348(int *buf)
     gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
 }
 
-static void func_000BD7A0(int *buf)
+static void drawGripGaugeMask(int *buf)
 {
     int i;
 
@@ -266,7 +266,7 @@ static void func_000BD7A0(int *buf)
     gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
 }
 
-static void func_000BDA78(int *in, int *out)
+static void drawGripGaugeTrail(int *in, int *out)
 {
     int i;
     long z;
@@ -353,7 +353,7 @@ static inline void makeRing_h8(int *p, float radius, float phase)
     }
 }
 
-static void func_000BE108(char *obj, int *in, int *out)
+static void drawGripGaugeWave(char *obj, int *in, int *out)
 {
     UV uv = RO_00180230;
     int i;
@@ -400,7 +400,7 @@ static inline void makeRing_h10(int *p, float radius, float phase)
     }
 }
 
-static void func_000BE550(float *o, int *p)
+static void drawGripGaugeFlash(float *o, int *p)
 {
     float alpha = B_0019CCD0_v3.f4 * D_0017AFFC;
     int inner = (int)(o[5] * 0.0f * alpha);
@@ -431,7 +431,7 @@ static inline float lifebarWaveCalc(LifebarWave *w)
         if (w->period <= t) {
             w->active = 0;
         } else {
-            func_000BC988(4);
+            showGauge(4);
             {
                 float a = t * 3.14159265f;
 
@@ -445,7 +445,7 @@ static inline float lifebarWaveCalc(LifebarWave *w)
 
 /* Grip gauge: updates the grip and stamina fade levels from the max grip ratio, pulses the
    gauge while stamina is low, and draws the gauge and the active roll-ups. */
-static void func_000BE838(float dt)
+static void drawGripGauge(float dt)
 {
     int buf[0xB0];
     int buf2[0xB0];
@@ -486,30 +486,30 @@ static void func_000BE838(float dt)
     gsRegBegin();
     gsReg(0x47, 0x31001);
     gsReg(0x42, (0x80L << 32) | 0x44);
-    func_000BCCF0(buf, buf2, s);
-    func_000BD348(buf);
-    func_000BDA78(buf, buf2);
-    func_000BD7A0(buf);
+    drawGripGaugeBase(buf, buf2, s);
+    drawGripGaugeFill(buf);
+    drawGripGaugeTrail(buf, buf2);
+    drawGripGaugeMask(buf);
     gsRegEnd();
     if (0.0f < B_0019CD10_v11.out || 0.0f < B_0019CD28.out) {
         gsRegBegin();
         gsReg(8, 0);
         if (0.0f < B_0019CD10_v11.out) {
-            func_000BE108((char *)&B_0019CD10_v11, buf, buf2);
+            drawGripGaugeWave((char *)&B_0019CD10_v11, buf, buf2);
         }
         if (0.0f < B_0019CD28.out) {
-            func_000BE550((float *)&B_0019CD28, buf);
+            drawGripGaugeFlash((float *)&B_0019CD28, buf);
         }
         gsRegEnd();
     }
     iosDlPopLayer();
 }
 
-static void func_000BEB28(float dt)
+static void updateGripGauge(float dt)
 {
     B_0019CD10_v11.out = lifebarWaveCalc(&B_0019CD10_v11);
     B_0019CD28.out = lifebarWaveCalc(&B_0019CD28);
-    func_000BE838(dt);
+    drawGripGauge(dt);
 }
 
 void playerlifebar_sethp(float hp)
@@ -518,7 +518,7 @@ void playerlifebar_sethp(float hp)
         return;
     D_0017B030.prev = D_0017B030.target;
     if (hp < D_0017B030.cur) {
-        func_000BC988(4);
+        showGauge(4);
         D_0017B030.cur = hp;
         D_0017B040 |= 1;
     } else {
@@ -526,7 +526,7 @@ void playerlifebar_sethp(float hp)
         D_0017B030.target = hp;
     }
     D_0017B030.speed = 0.1f;
-    func_000BC988(1);
+    showGauge(1);
 }
 
 void playerlifebar_script(SpriteParam *parameters)
@@ -561,12 +561,12 @@ void playerlifebar_script(SpriteParam *parameters)
         }
         g = &gcGlobalVar_v37;
         SpriteMenuSetDispFlag(thread, 0, D_0017AFE8);
-        func_000BCA80(g->dt);
+        updateGaugeFade(g->dt);
         menu->exec(thread, g->dt, 1, 0, 0);
         D_0017B040 = 0;
         if (D_0017AFE8 != 0) {
-            func_000BED28(layout, g->dt);
-            func_000BEB28(g->dt);
+            drawWeaponSprites(layout, g->dt);
+            updateGripGauge(g->dt);
         }
         scrRun();
     }
@@ -622,7 +622,7 @@ static const L3 RO_00180388 = { { 7, 0, 10 } };
 
 static const L2 RO_00180398 = { { 3, 4 } };
 
-static void func_000BED28(Layout *self, float t)
+static void drawWeaponSprites(Layout *self, float t)
 {
     Tbl t_ = RO_00180250;
     float ox;
@@ -785,7 +785,7 @@ void setWeaponSpriteStatus(int cur, int next)
         setWeaponState(c, 1);
     if (D_0017B048 != D_0017B044 && B_0019CD48[D_0017B048].active != 0)
         setWeaponState(D_0017B048, 3);
-    func_000BC988(2);
+    showGauge(2);
 }
 
 static inline int *dldTable(int *h)
@@ -808,7 +808,7 @@ static inline void setRGBA(unsigned char *o, int r, int g, int b, int a)
     o[7] = a;
 }
 
-static void func_000BFAE0(SprList *spr)
+static void updateWeaponIcons(SprList *spr)
 {
     int idx;
     Weapon *list;
@@ -958,7 +958,7 @@ static const L3 RO_001804F0 = { { 7, 2, 10 } };
 
 static const L2 RO_00180500 = { { 4, 3 } };
 
-static void func_000BFD78(Layout *self, float t)
+static void drawWeaponSpritesB(Layout *self, float t)
 {
     Tbl t_ = RO_001803B8;
     float rate;
@@ -1119,7 +1119,7 @@ void bosslifebar_script(SpriteParam *parameters)
         menu->exec(thread, g->dt, 0, 0, 0);
         D_0017B060 = 0;
         if (bossStatBootChk() == 1 && D_0017AFE8 != 0) {
-            func_000BFD78(layout, g->dt);
+            drawWeaponSpritesB(layout, g->dt);
         }
         scrRun();
     }
@@ -1137,7 +1137,7 @@ void setPlayerStatusDisableFadeCompareSwitch(int arg0)
 
 static inline void start_effect(float a, float b)
 {
-    do { func_000BC988(4); } while (0);
+    do { showGauge(4); } while (0);
     B_0019CD10_v29.mode = 1;
     B_0019CD10_v29.time = *(float *)(gcGlobalVar_v1 + 0x178);
     B_0019CD10_v29.b = b;
@@ -1149,7 +1149,7 @@ void SetPlayerStatusDispSw(int on)
     int i;
 
     if (on != 0) {
-        func_000BC988(4);
+        showGauge(4);
         return;
     }
     for (i = 0; i < 4; i++) {
@@ -1187,7 +1187,7 @@ void setgrip(float g)
         D_0017B008_v33.prev = D_0017B008_v33.target;
         D_0017B008_v33.cur = g;
         D_0017B008_v33.target = g;
-        func_000BC988(0);
+        showGauge(0);
     } else {
         D_0017B008_v33.prev = D_0017B008_v33.target;
         D_0017AFF4 = 0;
@@ -1197,7 +1197,7 @@ void setgrip(float g)
 void playerlifebar_effect(int type)
 {
     do {
-        func_000BC988(4);
+        showGauge(4);
     } while (0);
     switch (type) {
     case 0:
@@ -1219,7 +1219,7 @@ void player_life_anim(int *o)
             SpriteMenuSetAnimParam(o[1], 4, 0, 1, 0.0f);
     }
     if ((((unsigned int *)o[1])[2] >> 27) & 0xF) {
-        func_000BC988(4);
+        showGauge(4);
         o = 0;
     }
 }
@@ -1232,7 +1232,7 @@ void spriteselweapon(void *arg)
 
     ScrSpriteParamSetup(&p, arg);
     while (*p.active != 0) {
-        func_000BFAE0((SprList *)spr);
+        updateWeaponIcons((SprList *)spr);
         *(float *)(spr + 0x30) = B_0019CCD0[2].alpha;
         if (((getDemoBarFade() == 1.0f && getFadeValue() == 0.0f) || D_0017AFEC != 0) && D_0017AFE8 != 0) {
             *(float *)(spr + 0x18) = -((0x1C0 - getDrawScreenHeight()) >> 1);
@@ -1275,7 +1275,7 @@ void bosslifebar_sethp(float hp)
     b->prev = b->last;
     b->cur = hp;
     b->step = 0.1f;
-    func_000BC988(3);
+    showGauge(3);
 }
 
 /* Boss life bar animation. */

@@ -183,7 +183,7 @@ typedef struct {
     Group extra;
 } GroupTable;
 
-/* The fill view of one pool, used by func_000B53E0. */
+/* The fill view of one pool, used by initAnimalPool. */
 typedef struct Slot {
     int i0;
     int i4;

@@ -7,12 +7,12 @@ typedef struct {
     float clipDist;
     char pad18C[0x1AC - 0x18C];
     int busy;
-} GcGlobal_func_00095428;
+} GcGlobal_execScriptObj;
 extern int B_0018B850[4];
-static void func_00095E70(void);
-static void func_00096010(void);
-static void func_00095DB0(void);
-static void func_00095F50(void);
+static void execLwsOrient(void);
+static void execDemoOrientManager(void);
+static void execCharacterGeometry(void);
+static void execObjectAnimation(void);
 extern void isysLetterObjDiscardLetterAll(void *);
 extern void isysSleepSubThread(void);
 extern void FlushRequestViewIntervalClip(void *);
@@ -98,7 +98,7 @@ static inline void setScriptSwitch(unsigned char *obj, int on)
     SetScriptAnimationObjAccessSwitch(obj, on);
 }
 extern void *GetScriptCharacterClass(void *);
-static void func_00096168(void);
+static void execSimpleCharaGeometry(void);
 extern int D_0017AF54;
 struct OrientationGlobalsView {
  char pad00[0x188];
@@ -106,7 +106,7 @@ struct OrientationGlobalsView {
  char pad18C[0x1E4];
  char context[0];
 };
-static void func_000960C0(void);
+static void execMotionSyncAnimation(void);
 typedef struct { char pad[0x178]; float f178; char pad2[0xC]; float f188; char pad3[0x1E4]; char geo[1]; } G;
 static inline int isLegalParent(char *l)
 {
@@ -168,14 +168,14 @@ extern void initlayout(int a0, void *a1, int a2, int a3, int t0, int t1);
                          :                                                                         \
                          : "r"(*(volatile int *)B_0019B860)                                        \
                          : "$2", "memory")
-static void func_00096610(void);
+static void execNonTaskObjects(void);
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 
-static void func_000956B0(void);
-static void func_000965E8(void);
-static void func_00096688(void);
+static void execCharacterObj(void);
+static void scriptMainThread(void);
+static void execNonTaskObjectGroup(void);
 static void simpleExecCharaGeometry(int a0);
 
 void bootprogressivecheck(int a)
@@ -183,16 +183,17 @@ void bootprogressivecheck(int a)
     _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_BOOT_PROGRESSIVE_ALERT, 0, 0, a, 0, 0);
 }
 
-static void func_00095428(unsigned char *obj)
+static void execScriptObj(unsigned char *obj)
 {
     switch (obj[8]) {
     case 22:
-        func_00095E70();
+        execLwsOrient();
         isysLetterObjDiscardLetterAll(obj);
         isysSleepSubThread();
-        while ((*(GcGlobal_func_00095428 *)&gcGlobalVar).busy) {
+        while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             FlushRequestViewIntervalClip(obj);
-            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(), (*(GcGlobal_func_00095428 *)&gcGlobalVar).clipDist);
+            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(),
+                                                             (*(GcGlobal_execScriptObj *)&gcGlobalVar).clipDist);
             isysSleepSubThread();
         }
         break;
@@ -203,8 +204,8 @@ static void func_00095428(unsigned char *obj)
     case 29:
         isysLetterObjDiscardLetterAll(obj);
         isysSleepSubThread();
-        func_00096010();
-        while ((*(GcGlobal_func_00095428 *)&gcGlobalVar).busy) {
+        execDemoOrientManager();
+        while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             isysLetterObjDiscardLetterAll(obj);
             isysSleepSubThread();
         }
@@ -216,19 +217,20 @@ static void func_00095428(unsigned char *obj)
         return;
     case 9:
         if (GetCharacterClass(obj)[0xCEC])
-            func_00095DB0();
+            execCharacterGeometry();
         ExecCharaGeometryPostprocess(obj);
         isysLetterObjDiscardLetterAll(obj);
         isysSleepSubThread();
-        while ((*(GcGlobal_func_00095428 *)&gcGlobalVar).busy) {
+        while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             FlushRequestViewIntervalClip(obj);
-            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(), (*(GcGlobal_func_00095428 *)&gcGlobalVar).clipDist);
+            ((void (*)(void *, int, float))ViewIntervalClip)(obj, get_main_cameraman_camera_obj(),
+                                                             (*(GcGlobal_execScriptObj *)&gcGlobalVar).clipDist);
             isysSleepSubThread();
         }
-        func_000956B0();
+        execCharacterObj();
         return;
     case 13:
-        func_00095F50();
+        execObjectAnimation();
         if (B_0018B850[0]) {
             for (;;) {
                 isysLetterObjDiscardLetterAll(obj);
@@ -237,7 +239,7 @@ static void func_00095428(unsigned char *obj)
         }
         isysLetterObjDiscardLetterAll(obj);
         isysSleepSubThread();
-        while ((*(GcGlobal_func_00095428 *)&gcGlobalVar).busy) {
+        while ((*(GcGlobal_execScriptObj *)&gcGlobalVar).busy) {
             isysLetterObjDiscardLetterAll(obj);
             isysSleepSubThread();
         }
@@ -249,7 +251,7 @@ static void func_00095428(unsigned char *obj)
     }
 }
 
-static void func_000956B0(void)
+static void execCharacterObj(void)
 {
     void *thread;
     ScrCharClass *cc;
@@ -313,7 +315,7 @@ void execObjectWithNonTaskSwitch(ScrObj *obj)
 
 void scrRun(void)
 {
-    ((void (*)(void *thread))func_00095428)(isysGetThisSubThread());
+    ((void (*)(void *thread))execScriptObj)(isysGetThisSubThread());
 }
 
 void scrRunM(int n)
@@ -321,7 +323,7 @@ void scrRunM(int n)
     void *t = isysGetThisSubThread();
     int i;
     for (i = 0; i < n; i++)
-        ((void (*)(void *))func_00095428)(t);
+        ((void (*)(void *))execScriptObj)(t);
 }
 
 void st_playObjAnim(void)
@@ -376,7 +378,7 @@ int CheckSCRCharaAIWorkPtr(int arg0)
 void SCRSimpleExecCharaGeometry(int arg0)
 {
     D_0017AF54 = arg0;
-    func_00096168();
+    execSimpleCharaGeometry();
     D_0017AF54 = 0;
 }
 
@@ -408,7 +410,7 @@ typedef struct {
 #define SCR_STACK_ENTER_00095DB0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_00095DB0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_00095DB0(void)
+static void execCharacterGeometry(void)
 {
     void *thread;
     ScrCharClass_DB0 *cc;
@@ -426,19 +428,21 @@ typedef struct {
     float clipDist;
     char pad18C[0x370 - 0x18C];
     char lwsCtx[1];
-} GcGlobal_func_00095E70;
+} GcGlobal_execLwsOrient;
 #define SCR_STACK_ENTER_00095E70()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_00095E70()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_00095E70(void)
+static void execLwsOrient(void)
 {
     void *thread;
     float clip;
 
     SCR_STACK_ENTER_00095E70();
     thread = isysGetThisSubThread();
-    clip = ViewIntervalClip(thread, (void *)get_main_cameraman_camera_obj(), (*(GcGlobal_func_00095E70 *)&gcGlobalVar).clipDist);
-    ExecScriptLwsOrientClass(thread, (void *)get_main_cameraman_camera_obj(), (*(GcGlobal_func_00095E70 *)&gcGlobalVar).lwsCtx, clip, 1.0f / clip);
+    clip = ViewIntervalClip(thread, (void *)get_main_cameraman_camera_obj(),
+                            (*(GcGlobal_execLwsOrient *)&gcGlobalVar).clipDist);
+    ExecScriptLwsOrientClass(thread, (void *)get_main_cameraman_camera_obj(),
+                             (*(GcGlobal_execLwsOrient *)&gcGlobalVar).lwsCtx, clip, 1.0f / clip);
     SCR_STACK_LEAVE_00095E70();
 }
 
@@ -446,18 +450,20 @@ typedef struct {
     char pad0[0x190];
     float animStart;
     float animEnd;
-} GcGlobal_func_00095F50;
+} GcGlobal_execObjectAnimation;
 #define SCR_STACK_ENTER_00095F50()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_00095F50()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_00095F50(void)
+static void execObjectAnimation(void)
 {
     void *thread;
     int done;
 
     SCR_STACK_ENTER_00095F50();
     thread = isysGetThisSubThread();
-    done = ExecObjectAnimation(thread, (void *)get_main_cameraman_camera_obj(), (*(GcGlobal_func_00095F50 *)&gcGlobalVar).animStart, (*(GcGlobal_func_00095F50 *)&gcGlobalVar).animEnd);
+    done = ExecObjectAnimation(thread, (void *)get_main_cameraman_camera_obj(),
+                               (*(GcGlobal_execObjectAnimation *)&gcGlobalVar).animStart,
+                               (*(GcGlobal_execObjectAnimation *)&gcGlobalVar).animEnd);
     B_0018B850[0] = done;
     if (done != 0)
         isysRequestDeleteObj(thread);
@@ -469,21 +475,22 @@ typedef struct {
     float demoStart;
     char pad17C[0x180 - 0x17C];
     float demoEnd;
-} GcGlobal_func_00096010;
+} GcGlobal_execDemoOrientManager;
 #define SCR_STACK_ENTER_00096010()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_00096010()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_00096010(void)
+static void execDemoOrientManager(void)
 {
     SCR_STACK_ENTER_00096010();
-    ExecLwsDemoOrientManagerObj(isysGetThisSubThread(), (*(GcGlobal_func_00096010 *)&gcGlobalVar).demoStart, (*(GcGlobal_func_00096010 *)&gcGlobalVar).demoEnd);
+    ExecLwsDemoOrientManagerObj(isysGetThisSubThread(), (*(GcGlobal_execDemoOrientManager *)&gcGlobalVar).demoStart,
+                                (*(GcGlobal_execDemoOrientManager *)&gcGlobalVar).demoEnd);
     SCR_STACK_LEAVE_00096010();
 }
 
 void st_motionsyncanimation(void)
 {
 loop_1:
-    func_000960C0();
+    execMotionSyncAnimation();
     ((void (*)())isysSleepSubThread)();
     goto loop_1;
 }
@@ -492,24 +499,26 @@ typedef struct {
     char pad0[0x190];
     float animStart;
     float animEnd;
-} GcGlobal_func_000960C0;
+} GcGlobal_execMotionSyncAnimation;
 #define SCR_STACK_ENTER_000960C0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_000960C0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_000960C0(void)
+static void execMotionSyncAnimation(void)
 {
     void *thread;
 
     SCR_STACK_ENTER_000960C0();
     thread = isysGetThisSubThread();
-    ExecMotionSyncAnimation(thread, (void *)get_main_cameraman_camera_obj(), (*(GcGlobal_func_000960C0 *)&gcGlobalVar).animStart, (*(GcGlobal_func_000960C0 *)&gcGlobalVar).animEnd);
+    ExecMotionSyncAnimation(thread, (void *)get_main_cameraman_camera_obj(),
+                            (*(GcGlobal_execMotionSyncAnimation *)&gcGlobalVar).animStart,
+                            (*(GcGlobal_execMotionSyncAnimation *)&gcGlobalVar).animEnd);
     SCR_STACK_LEAVE_000960C0();
 }
 
 #define SCR_STACK_ENTER_00096168()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
 #define SCR_STACK_LEAVE_00096168()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
 
-static void func_00096168(void)
+static void execSimpleCharaGeometry(void)
 {
     SCR_STACK_ENTER_00096168();
     simpleExecCharaGeometry(D_0017AF54);
@@ -547,7 +556,7 @@ int AddDefaultAIGroup(int a, int b, int c, int d)
 void *initdefaultaitask(void)
 {
     isysInitGroup(B_0019B868);
-    return gcCreateScriptObj(func_000965E8, 0, rootPtn, 0x1000, 0, 4, RO_0017F8D8);
+    return gcCreateScriptObj(scriptMainThread, 0, rootPtn, 0x1000, 0, 4, RO_0017F8D8);
 }
 
 void _initstage(void)
@@ -590,28 +599,28 @@ void initstage(int a0, int a1, int a2, int a3, int t0, int t1)
     SCR_STACK_LEAVE();
 }
 
-static void func_000965E8(void)
+static void scriptMainThread(void)
 {
     for (;;) {
-        func_00096610();
-        ((void (*)(void *))func_00095428)(isysGetThisSubThread());
+        execNonTaskObjects();
+        ((void (*)(void *))execScriptObj)(isysGetThisSubThread());
     }
 }
 
 #define SCR_STACK_ENTER_00096610()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(_scr_in) : "$2", "$5", "memory")
 #define SCR_STACK_LEAVE_00096610()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(*(volatile int *)B_0019B860) : "$2", "memory")
 
-static void func_00096610(void)
+static void execNonTaskObjects(void)
 {
     {
         register int _scr_in asm("$4") = *(volatile int *)B_0019B860;
         SCR_STACK_ENTER_00096610();
     }
-    func_00096688();
+    execNonTaskObjectGroup();
     SCR_STACK_LEAVE_00096610();
 }
 
-static void func_00096688(void)
+static void execNonTaskObjectGroup(void)
 {
     void **it;
     void *obj = 0;

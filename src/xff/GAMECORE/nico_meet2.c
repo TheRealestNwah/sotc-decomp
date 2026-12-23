@@ -1,14 +1,14 @@
-/* Meet2 head IK Source group: nico_Meet2Main and its collision callback func_00125B30, in
+/* Meet2 head IK Source group: nico_Meet2Main and its collision callback meet2ColJudge, in
    Original order.
 
    nico_Meet2Main: meeting-event head IK step. Blends the head toward the target over the
-   parameter's interpolation, casts a collision ray with the func_00125B30 callback, and on a
+   parameter's interpolation, casts a collision ray with the meet2ColJudge callback, and on a
    hit builds the corrected orientation from the hit normal and clamps its euler angles. The
    second ray passes a70 through a pointer assigned in the argument list (a70p), the parent
    index is read twice instead of kept in a local, and cond is masked in a separate statement;
    together these give the Original's hit = 0 placement and flags register.
 
-   func_00125B30: accepts every collision surface whose attribute class is not 0x30000000. */
+   meet2ColJudge: accepts every collision surface whose attribute class is not 0x30000000. */
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -57,7 +57,7 @@ extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
 extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, int (*)(void *), int);
 extern long *GetCollisionDBAttributeAdr(void *);
-static int func_00125B30(void *);
+static int meet2ColJudge(void *);
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
 
 #define GV(o) (*(float *)(gcGlobalVar + (o)))
@@ -223,9 +223,11 @@ void nico_Meet2Main(MeetWork *w)
         L.a70.f[3] = 1.0f;
         L.a80.f[3] = 1.0f;
         if (P->flag14 != 0)
-            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, &L.a70, gcGlobalVar + 0x264, 1, 0, 0, 0, func_00125B30, 0);
+            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, &L.a70, gcGlobalVar + 0x264, 1, 0, 0, 0,
+                                                      meet2ColJudge, 0);
         else
-            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, a70p = &L.a70, gcGlobalVar + 0x238, 1, 0, 0, 0, func_00125B30, 0);
+            r = ClipCollisionDirectCallBackDoubleSide(&L.col, &L.a80, a70p = &L.a70, gcGlobalVar + 0x238, 1, 0, 0, 0,
+                                                      meet2ColJudge, 0);
         if (r) {
             hit = 1;
             vu0_scale3(&L.dq, &L.dirY, P->dist);
@@ -317,7 +319,7 @@ end:
     GetEulerYXZFromQuaternion(E, (Vec *)((char *)w->quats + o16));
 }
 
-static int func_00125B30(void *collision)
+static int meet2ColJudge(void *collision)
 {
     return (*GetCollisionDBAttributeAdr(collision) & 0x7C000000) != 0x30000000;
 }

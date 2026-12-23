@@ -54,7 +54,7 @@ extern int SCRModeStatus_SNAKE_ROUTE_PATROL_TAKE_OFF;
 extern ObjLayout *GetLayoutClass(void);
 extern SCRWork *getSCRDataCtrlWork(void *);
 
-static void func_000BBED8(void *obj);
+static void namazuBossSetCamera(void *obj);
 
 int NamazuInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
 {
@@ -84,7 +84,7 @@ int NamazuInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
     return ret;
 }
 
-static void func_000BBB50(char *boss)
+static void namazuBossMain(char *boss)
 {
     int self = isysGetThisSubThread();
 
@@ -143,7 +143,7 @@ static void func_000BBB50(char *boss)
             part += 0x80;
         }
         *(int *)(boss + 0x5A8C) = 0;
-        func_000BBED8(self);
+        namazuBossSetCamera(self);
         isysGetThisSubThread();
         SCRExecBossPostProcess(*(int *)boss);
         scrRunM(1);
@@ -175,10 +175,10 @@ void nico_snakeCBossStart(void)
     w[0x5A88 / 4] = 0;
     w[0x5A8C / 4] = 0;
     w[0x5A90 / 4] = 0;
-    isysJumpSubThread(func_000BBB50, w);
+    isysJumpSubThread(namazuBossMain, w);
 }
 
-static void func_000BBED8(void *obj)
+static void namazuBossSetCamera(void *obj)
 {
     LayoutClass *l = GetLayoutClass();
     SCRWork *w = getSCRDataCtrlWork(obj);

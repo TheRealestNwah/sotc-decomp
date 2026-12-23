@@ -178,7 +178,7 @@ static inline int dldCount(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? t[3] : 0;
 }
 
-static int func_000ADF90(SmallLizard *o)
+static int lizardIsNoticeableMotion(SmallLizard *o)
 {
     unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(o->x20C + 0x18));
     char *cur = AI_GetCurMotionKind(*(void **)&o->x044);
@@ -194,7 +194,7 @@ static int func_000ADF90(SmallLizard *o)
     return 1;
 }
 
-static int func_000AE118(SmallLizard *obj)
+static int lizardIsNoticeableMode(SmallLizard *obj)
 {
     unsigned int *list = (unsigned int *)dldResolve((unsigned int *)(obj->x20C + 0x1C));
     char *mode = AI_GetCurControlMode(*(void **)&obj->x044);
@@ -218,7 +218,7 @@ static inline char *dldResolveReread(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static int func_000AE2A0(SmallLizard *a)
+static int lizardIsPlayerInArea(SmallLizard *a)
 {
     void *th = isysGetThisSubThread();
     unsigned int *h = (unsigned int *)(a->x20C + 0x20);
@@ -251,15 +251,15 @@ static int func_000AE2A0(SmallLizard *a)
     return 0;
 }
 
-static int func_000AE498(HorseAIWork *w)
+static int lizardNoticesPlayer(HorseAIWork *w)
 {
     if (20.0f < w->dist)
         return 0;
-    if (w->dist < 3.0f && func_000AE2A0(w))
+    if (w->dist < 3.0f && lizardIsPlayerInArea(w))
         return 1;
-    if (!func_000ADF90(w))
+    if (!lizardIsNoticeableMotion(w))
         return 0;
-    if (!func_000AE118(w))
+    if (!lizardIsNoticeableMode(w))
         return 0;
     if (AI_CheckHorseParent(w->parent)) {
         if (w->dist < w->range * 4.0f)
@@ -287,7 +287,7 @@ static inline char *dldBase(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] : 0;
 }
 
-static int func_000AE5E8(char *unused)
+static int lizardIsSheetMotionA(char *unused)
 {
     void *thread = isysGetThisSubThread();
     char *base = dldBase(*(unsigned int **)(GetScriptClass(thread) + 0x48));
@@ -306,7 +306,7 @@ static int func_000AE5E8(char *unused)
     } while (0);
 }
 
-static int func_000AE758(char *unused)
+static int lizardIsSheetMotionB(char *unused)
 {
     void *thread = isysGetThisSubThread();
     char *base = dldBase(*(unsigned int **)(GetScriptClass(thread) + 0x48));
@@ -331,7 +331,7 @@ static inline char *dldEntry(unsigned int *h)
     return base != 0 ? dldResolve((unsigned int *)base) : 0;
 }
 
-static int func_000AE8C0(char *unused)
+static int lizardIsSheetMotionC(char *unused)
 {
     void *thread = isysGetThisSubThread();
     char *entry = dldEntry(*(unsigned int **)(GetScriptClass(thread) + 0x48));
@@ -539,7 +539,7 @@ static inline int onLand(int me)
 }
 
 /* Chooses the animal's next action (0x194) from the current one (0x190). */
-static void func_000AEAD0(SmallLizard *s)
+static void lizardSelectAction(SmallLizard *s)
 {
     if (!s->x1AC && isDead(s)) {
         NEXT(28);
@@ -563,13 +563,13 @@ static void func_000AEAD0(SmallLizard *s)
     switch (s->x190) {
     case 1:
         if (s->x128 < *(float *)((char *)(s->x040) + 4)) {
-            if (func_000AE498(s)) {
+            if (lizardNoticesPlayer(s)) {
                 if (inView(s))
                     NEXT(4);
                 else
                     NEXT(16);
             }
-        } else if (func_000AE5E8(s))
+        } else if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (atWall(s))
             NEXT(21);
@@ -579,7 +579,7 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(18);
         else if (inWater(isysGetThisSubThread()))
             NEXT(17);
-        else if (func_000AE498(s)) {
+        else if (lizardNoticesPlayer(s)) {
             if (inView(s))
                 NEXT(4);
             else
@@ -590,7 +590,7 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(2);
         break;
     case 4:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (atWall(s))
             NEXT(21);
@@ -603,17 +603,17 @@ static void func_000AEAD0(SmallLizard *s)
                 NEXT(14);
         } else if (isAway(s, minf(6.0f, s->x030 * 0.5f)))
             NEXT(1);
-        else if (s->x128 > s->x124 && !func_000AE498(s))
+        else if (s->x128 > s->x124 && !lizardNoticesPlayer(s))
             NEXT(1);
         break;
     case 2:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (atWall(s))
             NEXT(21);
         else if (inWater(isysGetThisSubThread()))
             NEXT(17);
-        else if (func_000AE498(s)) {
+        else if (lizardNoticesPlayer(s)) {
             if (!inView(s))
                 NEXT(16);
             else
@@ -627,9 +627,9 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(1);
         break;
     case 14:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
-        else if (func_000AE498(s)) {
+        else if (lizardNoticesPlayer(s)) {
             if (!inView(s))
                 NEXT(16);
             else
@@ -642,13 +642,13 @@ static void func_000AEAD0(SmallLizard *s)
         }
         break;
     case 15:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (hasStopped(s))
             NEXT(2);
         break;
     case 16:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (atWall(s))
             NEXT(21);
@@ -658,19 +658,19 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(17);
         else if (isLost(s))
             NEXT(18);
-        else if (inView(s) && func_000AE498(s))
+        else if (inView(s) && lizardNoticesPlayer(s))
             NEXT(4);
-        else if (func_000AE498(s))
+        else if (lizardNoticesPlayer(s))
             NEXT(16);
         else if (isAway(s, minf(6.0f, s->x030 * 0.5f)))
             NEXT(1);
         break;
     case 20:
-        if (func_000AE5E8(s))
+        if (lizardIsSheetMotionA(s))
             NEXT(10);
         else if (atWall(s))
             NEXT(21);
-        else if (func_000AE498(s))
+        else if (lizardNoticesPlayer(s))
             NEXT(16);
         else if (isFar(s))
             NEXT(19);
@@ -701,7 +701,7 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(17);
         else if (canSee(s))
             NEXT(2);
-        else if (func_000AE498(s))
+        else if (lizardNoticesPlayer(s))
             NEXT(16);
         else if (s->x128 > s->x124)
             NEXT(1);
@@ -725,7 +725,7 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(11);
         break;
     case 11:
-        if (func_000AE758(s))
+        if (lizardIsSheetMotionB(s))
             NEXT(1);
         break;
     case 23:
@@ -743,7 +743,7 @@ static void func_000AEAD0(SmallLizard *s)
         NEXT(4);
         break;
     case 28:
-        if (func_000AE8C0(s))
+        if (lizardIsSheetMotionC(s))
             NEXT(29);
         break;
     case 29:
@@ -772,7 +772,7 @@ static inline int isReFall(int m)
     return m == ControlMode_GEX_RE_FALL_CUT_TAIL;
 }
 
-static void func_000AFCE8(GexWork *w)
+static void lizardEnterAction(GexWork *w)
 {
     Vec4 t;
     Vec4 n;
@@ -911,7 +911,7 @@ static inline void quatRotate(float *out, float *q, float *v)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-static void func_000B0160(Actor *a, float *pos, int mode, float k)
+static void lizardTurnToward(Actor *a, float *pos, int mode, float k)
 {
     void *th = isysGetThisSubThread();
     Vec4 d;
@@ -986,7 +986,7 @@ static inline void rotateTo(void *out, void *v, void *q)
 }
 
 /* Steers a rider's mount away from its target: decides on a turn from the distance, the direction and the horse. */
-static void func_000B0350(SmallLizard *s)
+static void lizardFlee(SmallLizard *s)
 {
     Vec4 d;
     Vec4 from;
@@ -1032,26 +1032,26 @@ static void func_000B0350(SmallLizard *s)
     if (AI_CheckHorseParent(s->x044) && s->x140 > 3.0f) {
         if (s->x09C > -0.5f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, 1.0f);
+            lizardTurnToward(s, &d, 13, 1.0f);
         } else {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, (dot + 1.0f) * 0.5f);
+            lizardTurnToward(s, &d, 13, (dot + 1.0f) * 0.5f);
         }
     } else if (s->x090 < 5.0f) {
         if (dot > 0.5f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, 1.0f);
+            lizardTurnToward(s, &d, 13, 1.0f);
         } else if (dot > -0.5f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, 1.0f);
+            lizardTurnToward(s, &d, 13, 1.0f);
         } else {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, (dot + 1.0f) * 0.5f);
+            lizardTurnToward(s, &d, 13, (dot + 1.0f) * 0.5f);
         }
     } else if (s->x090 < 10.0f) {
         if (dot >= 0.0f) {
             chooseTurn(s, 0.0f, 0.5f, 1.0f);
-            func_000B0160(s, &d, 13, 1.0f);
+            lizardTurnToward(s, &d, 13, 1.0f);
         } else {
             s->x19C = 5;
             s->x204 = 0.0f;
@@ -1079,7 +1079,7 @@ static void func_000B0350(SmallLizard *s)
     }
 }
 
-static void func_000B0A90(SmallLizard *o)
+static void lizardWatchPlayer(SmallLizard *o)
 {
     void *th = isysGetThisSubThread();
 
@@ -1097,7 +1097,7 @@ static void func_000B0A90(SmallLizard *o)
             *(int *)&o->x130 = 0;
         }
         if ((unsigned)(o->x19C - 6) < 2)
-            func_000B0160(o, o->x0D0, 12, 0.25f);
+            lizardTurnToward(o, o->x0D0, 12, 0.25f);
     } else {
         float t, r;
 
@@ -1130,7 +1130,7 @@ static void func_000B0A90(SmallLizard *o)
 }
 
 /* Pins 1.0f to $f20 like the original so 3.0f loads straight into $f13. */
-static void func_000B0D08(SmallLizard *c)
+static void lizardTurnFromEdge(SmallLizard *c)
 {
     Vec4 v;
     float ratio;
@@ -1157,7 +1157,7 @@ static void func_000B0D08(SmallLizard *c)
         vu0_unit3(&v);
         f12 = (v.f[2] + 1.0f) * 0.5f;
     }
-    func_000B0160(c, c->x0D0, 0xC, f12);
+    lizardTurnToward(c, c->x0D0, 0xC, f12);
 }
 
 static inline void turnLeft(Actor *a, void *th)
@@ -1174,7 +1174,7 @@ static inline void turnRight(Actor *a, void *th)
     SCRCharaTurnDirectInput(th, a->speed);
 }
 
-static void func_000B0E28(Actor *a)
+static void lizardWander(Actor *a)
 {
     void *th = isysGetThisSubThread();
     float t = iosGetRandom() + 1.0f;
@@ -1204,7 +1204,7 @@ static void func_000B0E28(Actor *a)
     }
 }
 
-static void func_000B0F90(Actor *a)
+static void lizardCheckHit(Actor *a)
 {
     void *th = isysGetThisSubThread();
     CharWork *ch = GetCharacterClass(th);
@@ -1275,7 +1275,7 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 }
 
 /* The copy into m+0x170 comes before ndir's address so the sq keeps the m+0x170 form; len and g are pinned to $f1 as in the Original. */
-static void func_000B1128(SmallLizard *m)
+static void lizardSense(SmallLizard *m)
 {
     char sp[0x10] __attribute__((aligned(16)));
     int th = isysGetThisSubThread();
@@ -1289,7 +1289,7 @@ static void func_000B1128(SmallLizard *m)
     register float len __asm__("$f1");
     char *gp;
 
-    func_000B0F90(m);
+    lizardCheckHit(m);
     m->x1D8 = 0;
     m->x1A0 = 0x27;
     quatRotateVector(&m->x160, (float *)(char *)lc->worldQuat, &ZUnitVectorInv);
@@ -1394,7 +1394,7 @@ static inline void goHome(SmallLizard *s)
         }
     } else
         ratio = 0.0f;
-    func_000B0160(s, s->x0D0, 12, ratio);
+    lizardTurnToward(s, s->x0D0, 12, ratio);
 }
 
 /* Walks towards the target point, stopping when it is right behind. "live" keeps $a0 in use across the test, which
@@ -1425,20 +1425,20 @@ static inline void approach(SmallLizard *s)
             ratio = 1.0f;
     } else
         ratio = 0.0f;
-    func_000B0160(s, &d, 12, ratio);
+    lizardTurnToward(s, &d, 12, ratio);
 }
 
 /* Runs one frame of the animal's action (0x194): chooses its movement (0x1A0) and starts the matching script. */
-static void func_000B1378(SmallLizard *s)
+static void lizardExecAction(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
 
     switch (s->x194) {
     case 4:
-        func_000B0350(s);
+        lizardFlee(s);
         break;
     case 2:
-        func_000B0A90(s);
+        lizardWatchPlayer(s);
         break;
     case 1:
         idle(s);
@@ -1466,7 +1466,7 @@ static void func_000B1378(SmallLizard *s)
         s->x204 = 0.0f;
         break;
     case 16:
-        func_000B0D08(s);
+        lizardTurnFromEdge(s);
         break;
     case 20:
         {
@@ -1480,7 +1480,7 @@ static void func_000B1378(SmallLizard *s)
         break;
     case 18:
     case 19:
-        func_000B0E28(s);
+        lizardWander(s);
         break;
     case 21:
         s->x1A0 = 0x2A;
@@ -1613,7 +1613,7 @@ static inline int onAttr(void)
     return 0;
 }
 
-static void func_000B1BC8(SmallLizard *a)
+static void lizardUpdateGround(SmallLizard *a)
 {
     ObjLayout *l2 = GetLayoutClass(*(void **)&a->x044);
     ObjLayout *l1 = GetLayoutClass(isysGetThisSubThread());
@@ -1717,7 +1717,7 @@ static inline void updateFloatFrame(int frameArg)
 
 /* Main script loop of a creature on the stage: resets the script control every frame, checks that its stage
  * area exists, and drops it onto the surface below when it comes back into the area. */
-static void func_000B1D88(int self)
+static void lizardMain(int self)
 {
     int inArea = 1;
     int thread = isysGetThisSubThread();
@@ -1732,12 +1732,12 @@ static void func_000B1D88(int self)
                 reenter();
             }
             if (0.0f < gcGlobalVar.dt) {
-                func_000B1128(self);
-                func_000AEAD0(self);
-                func_000AFCE8(self);
-                func_000B1378(self);
+                lizardSense(self);
+                lizardSelectAction(self);
+                lizardEnterAction(self);
+                lizardExecAction(self);
                 updateFloatFrame(frameArg);
-                func_000B1BC8(self);
+                lizardUpdateGround(self);
             }
             inArea = 1;
         } else {
@@ -1751,7 +1751,7 @@ static void func_000B1D88(int self)
 /* AI setup from the script data block: resets the surprise scale, copies the character speed, and when the script
  * entry resolves, stores the entry pointer, its first float and its surprised area. Reading the first float through a
  * pointer/float union keeps the load after the pointer store. */
-static void func_000B1FE0(SmallLizard *a)
+static void lizardApplySheet(SmallLizard *a)
 {
     void *obj = isysGetThisSubThread();
     char *chr = GetCharacterClass(obj);
@@ -1962,7 +1962,7 @@ void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag,
 }
 
 /* Initialises the work area of a small animal from its stage object and type. */
-static void func_000B2890(SmallLizard *a)
+static void lizardInit(SmallLizard *a)
 {
     ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
     void *th;
@@ -2000,7 +2000,7 @@ static void func_000B2890(SmallLizard *a)
     *(int *)&a->x20C = 0;
     AI_InitGexCommonWork(&a->x1C0);
     AI_SetAnimalWorkParam(a, &a->x1C0);
-    func_000B1FE0(a);
+    lizardApplySheet(a);
     th = isysGetThisSubThread();
     n = getSObjNode(th);
     if (n != 0) {
@@ -2036,8 +2036,8 @@ void nico_SmallKameStart(void)
     while ((*(void **)&w->x044 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     AI_InitAnimalWork(w, 7);
-    func_000B2890(w);
-    isysJumpSubThread(func_000B1D88, w);
+    lizardInit(w);
+    isysJumpSubThread(lizardMain, w);
 }
 
 void nico_SmallLizardStart(void)
@@ -2058,8 +2058,8 @@ void nico_SmallLizardStart(void)
     while ((*(void **)&w->x044 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     AI_InitAnimalWork(w, 2);
-    func_000B2890(w);
-    isysJumpSubThread(func_000B1D88, w);
+    lizardInit(w);
+    isysJumpSubThread(lizardMain, w);
 }
 
 void GexCutTail(void *actor) {
@@ -2168,7 +2168,7 @@ static inline void legFrame(Vec4 *side, Vec4 *up, Vec4 *dir, Vec4 *root, Vec4 *j
 
 /* Reads the three joints of a lizard's leg and looks for the ground or wall under its foot. Returns 0 for none, 1 when the
  * leg itself hits, 2 when a ray past the foot does. */
-static int func_000B2FC0(LegCtrl *c, Vec4 *pos, Vec4 *normal, LegWork *w)
+static int lizardFindFootGround(LegCtrl *c, Vec4 *pos, Vec4 *normal, LegWork *w)
 {
     Geometry geo;
     char *layout = GetLayoutClass(c->object);
@@ -2367,7 +2367,7 @@ static inline void rotateBy(Vec4 *out, Vec4 *q, Vec4 *v)
 
 /* Places a lizard's leg on the ground or wall it touches: finds where the foot goes, then turns both leg bones to reach it.
  * `ratio` is how far the foot may be pulled in. Returns 1 when the leg was moved. */
-static int func_000B3698(LegCtrl *c, float ratio)
+static int lizardPlaceLeg(LegCtrl *c, float ratio)
 {
     LegWork w;
     Vec4 pos;
@@ -2405,7 +2405,7 @@ static int func_000B3698(LegCtrl *c, float ratio)
     root.q = c->matrices[parent].pos;
     joint.q = c->matrices[c->node].pos;
     foot.q = c->matrices[child].pos;
-    if (!func_000B2FC0(c, &pos, &normal, &w))
+    if (!lizardFindFootGround(c, &pos, &normal, &w))
         return 0;
     vu0_cross(&slide, &normal, &w.side);
     vu0_unit3(&slide);
@@ -2509,7 +2509,7 @@ void lizard_head(void)
 /* Places the leg at rate 0.7; obj is passed straight through. */
 void lizard_chest(void *obj)
 {
-    func_000B3698(obj, 0.7f);
+    lizardPlaceLeg(obj, 0.7f);
 }
 
 void lizard_waist(void)
@@ -2519,5 +2519,5 @@ void lizard_waist(void)
 
 void lizard_tail(void *obj)
 {
-    func_000B3698(obj, 0.5f);
+    lizardPlaceLeg(obj, 0.5f);
 }

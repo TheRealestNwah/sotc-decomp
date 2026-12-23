@@ -66,7 +66,7 @@ extern int SeList_sword_weak_test;
 extern sceVu0FVECTOR B_0019CE70; /* in sword.c's .bss */
 extern sceVu0FVECTOR B_0019CEB0;
 extern sceVu0FVECTOR B_0019CEC0;
-static void T_000C2620();
+static void glowQueryCallBack();
 extern int SParticleSheetData_S_GLOW_CLEAR;
 extern void GetCollisionDBGroupCallBack(void *group, void (*func)(), void *query);
 extern void SetGeometryPointerGlobalState(void *geom, sceVu0FVECTOR a, sceVu0FVECTOR b);
@@ -75,10 +75,11 @@ extern void boot_weakpoint_effect(sceVu0FVECTOR pos, float power, float a, float
 
 extern GcGlobalVar gcGlobalVar;
 
-static void func_000C5468(int *done);
+static void swordEmitterEnd(int *done);
 
 /* Not decompiled yet; named after their labels in the assembly. */
-static void func_000C1440(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle, float ambient, float ambientLine, int boss);
+static void setSwordEmitterParams(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle, float ambient,
+                                  float ambientLine, int boss);
 
 static int bossSprStatus[4] = { 0, 0, 0, 0 };
 static int D_0017B080[4] = { 0, 0, 0, 0 };
@@ -180,7 +181,7 @@ void BossSprStatusEnd(void)
     }
 
 /* Starts the sword's sounds at `pos`, silent; bossSe/weakSe 0 stops that one. */
-static void func_000C0D48(int bossSe, int weakSe, void *pos)
+static void startSwordSounds(int bossSe, int weakSe, void *pos)
 {
     int handle;
 
@@ -222,7 +223,7 @@ static void func_000C0D48(int bossSe, int weakSe, void *pos)
 #define SWORD_SHEETS(boss)                                                                        {                                                                                                 SParticleSheetData_S_GLOW, SParticleSheetData_S_AURA, SParticleSheetData_S_FLARE,                 SWORD_LINE(boss), SWORD_LINE(boss), SWORD_LINE(boss), SWORD_LINE(boss),                       SWORD_LINE(boss), SWORD_LINE(boss), SWORD_LINE(boss), SWORD_LINE(boss)                }
 
 /* Sets the sword sound volumes from the glow power (0..1) and `scale`. */
-static void func_000C0EB0(float power, float scale)
+static void setSwordSoundVolume(float power, float scale)
 {
     if (D_0017B080[0] != 0) {
         return;
@@ -250,7 +251,7 @@ static void func_000C0EB0(float power, float scale)
 }
 
 /* Boots the sword's particle emitters that aren't running. */
-static void func_000C11E8(int boss)
+static void bootSwordEmitters(int boss)
 {
     int sheets[11] = SWORD_SHEETS(boss);
     ParticleParam param;
@@ -262,7 +263,7 @@ static void func_000C11E8(int boss)
     for (i = 0; i < 11; i++) {
         if (swordEmitters[i].id == 0) {
             swordEmitters[i].id = boot_particle_emitter(
-                get_particle_effect_id_from_sheet(sheets[i]), &param, func_000C5468,
+                get_particle_effect_id_from_sheet(sheets[i]), &param, swordEmitterEnd,
                 &swordEmitters[i].id);
             swordEmitterCount++;
             swordEmitters[i].emitter = get_particle_emitter_from_emitter_id(swordEmitters[i].id);
@@ -297,7 +298,8 @@ extern sceVu0FVECTOR ZUnitVector;
 extern sceVu0FVECTOR YUnitVector;
 extern void fogSetFogColorMulRatio(float ratio);
 
-static void func_000C1440(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle, float ambient, float ambientLine, int boss)
+static void setSwordEmitterParams(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle, float ambient,
+                                  float ambientLine, int boss)
 {
     SwordSheets sheetList;
     SwordScratch scratch;
@@ -373,7 +375,7 @@ static void func_000C1440(sceVu0FVECTOR rot, sceVu0FVECTOR pos, float lineAngle,
 }
 
 /* Ends the sword's looping particle emitters. */
-static void func_000C1998(int boss)
+static void endSwordEmitters(int boss)
 {
     int sheets[11] = SWORD_SHEETS(boss);
     int i;
@@ -401,7 +403,7 @@ static inline float ratio01InPlace(float *x, float lo, float hi)
     return CLAMP01(*x);
 }
 
-static void func_000C1BA8(SwordMatrix *m, float power, float ambient)
+static void updateSwordGlow(SwordMatrix *m, float power, float ambient)
 {
     sceVu0FVECTOR dir;
     sceVu0FVECTOR rot;
@@ -417,14 +419,14 @@ static void func_000C1BA8(SwordMatrix *m, float power, float ambient)
         ambientRatio = ratio01(ambient, minAmbientWeak, maxAmbientWeak);
         ambient = ratio01InPlace(&ambient, minAmbientLineWeak, maxAmbientLineWeak);
         /* Sounds use raw brightness; the emitters use the clamped ratios. */
-        func_000C0EB0((power - D_0017B128) / (D_0017B12C - D_0017B128), scale);
-        func_000C1440(rot, m->pos, power * maxLineAngleWeak, ambientRatio, ambient, 1);
+        setSwordSoundVolume((power - D_0017B128) / (D_0017B12C - D_0017B128), scale);
+        setSwordEmitterParams(rot, m->pos, power * maxLineAngleWeak, ambientRatio, ambient, 1);
     } else {
         memset(zero, 0, sizeof(zero));
         zero[3] = 1.0f;
         memset(identity, 0, sizeof(identity));
         identity[3] = 1.0f;
-        func_000C1440(identity, zero, 0.0f, 0.0f, 0.0f, 1);
+        setSwordEmitterParams(identity, zero, 0.0f, 0.0f, 0.0f, 1);
     }
 }
 
@@ -527,7 +529,7 @@ extern float *GetCollisionDBPlane(void *geom);
 
 /* Collision callback for the boss query: keeps the weak point or trigger
    surface the beam points at most directly, within its cone. */
-static void T_000C1D80(void *geom, SwordBeamQuery *q)
+static void beamQueryCallBack(void *geom, SwordBeamQuery *q)
 {
     sceVu0FVECTOR boundary;
     sceVu0FVECTOR toHit;
@@ -637,7 +639,7 @@ static void T_000C1D80(void *geom, SwordBeamQuery *q)
 
 static const SwordBeamQuery RO_00180600 = { .bestDot = -1.1f };
 
-static void func_000C2318(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
+static void updateWeakPointBeam(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
 {
     SwordBeamQuery query = RO_00180600;
     sceVu0FVECTOR marker;
@@ -671,7 +673,7 @@ static void func_000C2318(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
         + (mainEffect[0x24 / 4] * mainEffect[0x3C / 4]
            - subEffect[0x24 / 4] * subEffect[0x3C / 4]) * power;
     vu0_normalize3(query.dir, query.dir);
-    GetCollisionDBGroupCallBack(gcGlobalVar.colGroup, T_000C1D80, &query);
+    GetCollisionDBGroupCallBack(gcGlobalVar.colGroup, beamQueryCallBack, &query);
     if (query.hit) {
         GetCollisionDBSurfBoundary((float *)(query.geometry + 0x40), query.surface);
         ConvertGeometryPointerZNormalMode(query.geometry, query.geometry);
@@ -694,13 +696,13 @@ static void func_000C2318(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
 
         /* Map the best dot product to an angle, normalized to [lo, hi]. */
         dot = one - (dot + one) * 0.5f;
-        func_000C1BA8((SwordMatrix *)&query, (angle * dot - lo) / (hi - lo), brightness);
+        updateSwordGlow((SwordMatrix *)&query, (angle * dot - lo) / (hi - lo), brightness);
     }
 }
 
 /* Collision callback for the glow query: keeps the nearest weak point or
    trigger surface that can currently light up. */
-static void T_000C2620(void *geom, SwordGlowQuery *q)
+static void glowQueryCallBack(void *geom, SwordGlowQuery *q)
 {
     sceVu0FVECTOR boundary;
     GameObj *boss;
@@ -792,7 +794,7 @@ static void T_000C2620(void *geom, SwordGlowQuery *q)
     }
 
 /* Lights the weak point the sword points at, and fades the glow-clear emitter. */
-static void func_000C29B0(u_long128 *pos)
+static void lightWeakPoint(u_long128 *pos)
 {
     SwordGlowQuery q;
     SwordGlowQuery init;
@@ -802,7 +804,7 @@ static void func_000C29B0(u_long128 *pos)
     init.dist = swordGlowDistMax;
     q = init;
     q.pos = *pos;
-    GetCollisionDBGroupCallBack(gcGlobalVar.colGroup, T_000C2620, &q);
+    GetCollisionDBGroupCallBack(gcGlobalVar.colGroup, glowQueryCallBack, &q);
     if (q.hit) {
         GLOW_POWER(power, q.dist, q.power);
         UPDATE_GLOW_CLEAR(power);
@@ -816,7 +818,7 @@ static void func_000C29B0(u_long128 *pos)
 
 /* Moves the reaction's value towards its target and updates its two emitters.
    Returns 1 once the value has arrived. */
-static int func_000C2BE0(SwordReaction *r)
+static int updateReactionValue(SwordReaction *r)
 {
     int sheets[2] = { SParticleSheetData_S_REACTION_SUB, SParticleSheetData_S_REACTION };
     int done = 0;
@@ -847,14 +849,14 @@ static inline void resetReactionEmitter(int *slot)
 
 /* Script thread for a glow reaction: runs until it has faded out, then ends
    its emitters and resets it. */
-static void func_000C2D20(SwordReaction *r)
+static void reactionThread(SwordReaction *r)
 {
     int i;
     int j;
 
     r->time = gcGlobalVar.time;
     while (r->active != 0) {
-        if (func_000C2BE0(r)) {
+        if (updateReactionValue(r)) {
             if (r->target == 0.0f) {
                 r->active = 0;
             } else if (gcGlobalVar.time - r->time > collisionGlowTime) {
@@ -897,9 +899,9 @@ extern char rootPtn[];
 static const char RO_001806D0[] = "boss_search_collision_effect";
 extern void gcCreateScriptObj(void (*script)(SwordReaction *), SwordReaction *param,
     void *parent, int stackSize, int a4, int priority, const char *name);
-static int T_000C5570(int a, int b);
-static void func_000C5568(int *done);
-static int T_000C5580(void *surface);
+static int isOtherObject(int a, int b);
+static void reactionEmitterEnd(int *done);
+static int swordSurfaceJudge(void *surface);
 
 /* Keep emitter initialization in a semantic inline helper. The union view
    retains the original target-word store ordering with this compiler, and the
@@ -916,16 +918,16 @@ static inline void startSwordReaction(SwordReaction *reaction)
         if (reaction->emitters[i].id == 0) {
             reaction->emitters[i].id = boot_particle_emitter(
                 get_particle_effect_id_from_sheet(*sheet), reaction->geometry,
-                func_000C5568, &reaction->active);
+                reactionEmitterEnd, &reaction->active);
             reaction->emitters[i].emitter = get_particle_emitter_from_emitter_id(
                 reaction->emitters[i].id);
         }
     }
-    gcCreateScriptObj(func_000C2D20, reaction, rootPtn, 0x2000, 0, 8, RO_001806D0);
+    gcCreateScriptObj(reactionThread, reaction, rootPtn, 0x2000, 0, 8, RO_001806D0);
 }
 
 /* Cast the sword ray and start or refresh its collision glow reaction. */
-static void func_000C2EB0(sceVu0FVECTOR pos, u_long128 *dir, float power)
+static void castReactionRay(sceVu0FVECTOR pos, u_long128 *dir, float power)
 {
     sceVu0FVECTOR end;
     sceVu0FVECTOR normal;
@@ -963,8 +965,8 @@ static void func_000C2EB0(sceVu0FVECTOR pos, u_long128 *dir, float power)
     boss = SCRGetFirstObj(gcGlobalVar.playerList + 4);
     geometry = B_0019CEE0;
     if (!ClipCollisionDirectCallBack(geometry, pos, &end,
-        character->attributes + character->collisionIndex, T_000C5570, 0, 0,
-        T_000C5580, boss)) {
+        character->attributes + character->collisionIndex, isOtherObject, 0, 0,
+        swordSurfaceJudge, boss)) {
         return;
     }
     swordFlareHitPlaneAttribute = charrootdyn_getCollisionAttribute(geometry);
@@ -990,7 +992,7 @@ extern void bossStatGetBossCloudPos(sceVu0FVECTOR pos, int boss);
    sequences. Keeping the integer flag last reproduces call scheduling. */
 /* Aims the sword beam at the active boss's cloud: sets the beam angle, line
    width and sounds, and starts a collision reaction once it's on target. */
-static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
+static void aimBeamAtBossCloud(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
 {
     sceVu0FVECTOR dir;
     sceVu0FVECTOR cloud;
@@ -1050,10 +1052,10 @@ static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
     width = width / (1.0f - swordLineChangeThreshold);
     width = CLAMP01(width);
     D_0017B104 = swordLineWidthMax * width;
-    func_000C0EB0((power - D_0017B130) / (D_0017B134 - D_0017B130), lineRatio);
-    func_000C1440(rot, pos, power * maxLineAngle, ambientRatio, lineRatio, 0);
+    setSwordSoundVolume((power - D_0017B130) / (D_0017B134 - D_0017B130), lineRatio);
+    setSwordEmitterParams(rot, pos, power * maxLineAngle, ambientRatio, lineRatio, 0);
     if (power < 0.01f) {
-        func_000C2EB0(pos, dir, lineRatio);
+        castReactionRay(pos, dir, lineRatio);
         if (D_0017B1E8 >= 0.01f && D_0017B0F4 < lineRatio) {
             int shocks[2] = { ShockList_digi2, ShockList_digi2 };
             /* These pointers give the original's register assignment. */
@@ -1072,7 +1074,7 @@ static void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *unusedDir)
     }
 }
 
-extern void func_000C3198(GameObj *obj, u_long128 *pos, u_long128 *dir);
+extern void aimBeamAtBossCloud(GameObj *obj, u_long128 *pos, u_long128 *dir);
 
 extern void *isysGetThisSubThread(void);
 /* The script and display paths use different views of the returned layout. */
@@ -1173,17 +1175,17 @@ void nico_swordstart(void)
             applyMatrix(pos, layout->matrix, origin);
             iosApplyRotMatrix(dir, layout->matrix, dirLocal);
             if (D_0017B154 != 0) {
-                func_000C3198(obj, (u_long128 *)pos, (u_long128 *)dir);
+                aimBeamAtBossCloud(obj, (u_long128 *)pos, (u_long128 *)dir);
             } else if (D_0017B150 != 0) {
                 if (isWeaponTargetMarker(SCRGetFirstObj(gcGlobalVar.playerList))) {
-                    func_000C2318(obj, (u_long128 *)pos, (u_long128 *)dir);
+                    updateWeakPointBeam(obj, (u_long128 *)pos, (u_long128 *)dir);
                 }
             } else {
                 D_0017B104 = 0.0f;
                 D_0017B100 = 0.0f;
             }
             if (CheckSCRCharaAIWorkPtr(SCRGetFirstObj(gcGlobalVar.playerList + 8))) {
-                func_000C29B0((u_long128 *)pos);
+                lightWeakPoint((u_long128 *)pos);
             } else if (glowClearEmitter.id != 0) {
                 set_npe_blend_ratio_particle_emitter(SParticleSheetData_S_GLOW_CLEAR,
                                                      glowClearEmitter.id, 1.0f);
@@ -1222,10 +1224,10 @@ void CancelSwordEffect(void)
         return;
     }
     if (D_0017B150 != 0) {
-        func_000C1998(1);
+        endSwordEmitters(1);
         STOP_SWORD_SE();
     } else if (D_0017B154 != 0) {
-        func_000C1998(0);
+        endSwordEmitters(0);
         STOP_SWORD_SE();
     }
     nico_playerEndHoistSword(SCRGetFirstObj(gcGlobalVar.playerList));
@@ -1233,7 +1235,7 @@ void CancelSwordEffect(void)
 }
 
 /* Motion callback: raises the sword and starts its effects if a sword is selected. */
-static void func_000C3BA0(void)
+static void raiseSwordShiftCallBack(void)
 {
     int weapon = getSelectWeapon();
 
@@ -1249,19 +1251,19 @@ sword:
         if (D_0017B150 == 0 && D_0017B154 == 0) {
             if (bossStatBootChk() > 0) {
                 if (D_0017B150 == 0) {
-                    func_000C11E8(1);
+                    bootSwordEmitters(1);
                     D_0017B150 = 1;
-                    func_000C0D48(SeList_sword_boss_test, SeList_sword_weak_test,
-                                  B_0019CE70);
+                    startSwordSounds(SeList_sword_boss_test, SeList_sword_weak_test,
+                                     B_0019CE70);
                     D_0017B1D4 = 0;
                     D_0017B1D8 = 1.0f;
                     D_0017B1DC = 0;
                     D_0017B1E0 = 0;
                 }
             } else if (D_0017B154 == 0) {
-                func_000C11E8(0);
+                bootSwordEmitters(0);
                 D_0017B154 = 1;
-                func_000C0D48(SeList_sword_boss_test, 0, B_0019CE70);
+                startSwordSounds(SeList_sword_boss_test, 0, B_0019CE70);
             }
         }
         swordIndicateAimPoint = 0;
@@ -1272,7 +1274,7 @@ sword:
 
 /* Copies the frame buffer into a 256x256 texture area, then restores the
    drawing environment (GS registers set directly). */
-static void func_000C3CF8(void)
+static void copyFrameToTexture(void)
 {
     int width;
     int height;
@@ -1421,7 +1423,7 @@ static inline float minFloat(float a, float b)
     return a <= b ? a : b;
 }
 
-/* Texture coordinates of a point in the frame copy func_000C3CF8 made. */
+/* Texture coordinates of a point in the frame copy copyFrameToTexture made. */
 static inline void calcBlurUv(float *uv, float *pos)
 {
     iosgluGetViewCoordPosition(uv, pos);
@@ -1497,7 +1499,7 @@ static inline void dispWeaponBlur(GameObj *holder, GameObj *weapon, float tipOff
         tip[1] = 0.0f;
         tip[2] = z1;
         tip[3] = 1.0f;
-        func_000C3CF8();
+        copyFrameToTexture();
         glZOffset(1.05f);
         applyMatrix(p2, h->blurMatrix, base);
         applyMatrix(p3, h->blurMatrix, tip);
@@ -1618,7 +1620,7 @@ float *getSwordLineChangeSpeed(void) { return &swordLineChangeSpeed; }
 float *getSwordLlineChangeThreshold(void) { return &swordLineChangeThreshold; }
 float *getBossHPRatioBase(void) { return &bossHPRatioBase; }
 
-static void func_000C5468(int *done)
+static void swordEmitterEnd(int *done)
 {
     *done = 0;
     if (--swordEmitterCount > 0) {
@@ -1648,12 +1650,12 @@ float *getCollisionGlowSpeed(void) { return &collisionGlowSpeed; }
 float *getCollisionGlowTime(void) { return &collisionGlowTime; }
 float *getCollisionPosOffset(void) { return &collisionPosOffset; }
 
-static void func_000C5568(int *done)
+static void reactionEmitterEnd(int *done)
 {
     *done = 0;
 }
 
-static int T_000C5570(int a, int b)
+static int isOtherObject(int a, int b)
 {
     return a != b;
 }
@@ -1661,7 +1663,7 @@ static int T_000C5570(int a, int b)
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 
 /* Filter collision surfaces by the packed material and reaction flags. */
-static int T_000C5580(void *surface)
+static int swordSurfaceJudge(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long flags = attribute & (0xF800UL << 20);
@@ -1712,18 +1714,18 @@ void checkChangeWeaponTypeSwordToOther(int from, int to)
 
 void SCRDirectionalArrowBegin(GameObj *obj)
 {
-    RequestCharacterMotionShiftFunc(obj, func_000C3BA0);
+    RequestCharacterMotionShiftFunc(obj, raiseSwordShiftCallBack);
 }
 
-static void func_000C5718(void);
+static void putAwaySwordShiftCallBack(void);
 
 void SCRDirectionalArrowEnd(GameObj *obj)
 {
-    RequestCharacterMotionShiftFunc(obj, func_000C5718);
+    RequestCharacterMotionShiftFunc(obj, putAwaySwordShiftCallBack);
 }
 
 /* Motion callback that puts the sword away. */
-static void func_000C5718(void)
+static void putAwaySwordShiftCallBack(void)
 {
     CancelSwordEffect();
 }

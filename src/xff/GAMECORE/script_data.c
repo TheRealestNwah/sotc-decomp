@@ -150,7 +150,7 @@ extern void setValidPosGazeCtrlWork(void *, int);
 extern void setObjGazeCtrlWork(void *, int);
 extern void setBirdModeGazeCtrlWork(void *, int);
 
-static void func_0011BDF8(void *chr);
+static void releaseScriptData(void *chr);
 
 static inline int *dldTable(unsigned int *h)
 {
@@ -376,7 +376,7 @@ void initScriptDataSystem(void *obj, unsigned int *h)
     createAngryWork(obj, d + 0x38);
     createArrowThrustWork(obj, ai->arrowThrust, dldBase((unsigned int *)(d + 0x50)));
     SETP(ai->bossBgm, R(d + 0x44));
-    SetScriptObjDeleteCallBackFunc2(obj, func_0011BDF8, 0);
+    SetScriptObjDeleteCallBackFunc2(obj, releaseScriptData, 0);
     scrRunM(1);
 }
 
@@ -875,7 +875,7 @@ static inline int dldRef(unsigned int *h)
     return off != 0 ? *(int *)((char *)h - off) : 0;
 }
 
-static void func_0011BDF8(void *chr)
+static void releaseScriptData(void *chr)
 {
     SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)GetSCRCharaAIWorkPtr(chr) + 0x13) & ~0xF);
     AIInitEnt *e = (AIInitEnt *)dldA(w->releaseFuncs);
