@@ -1,6 +1,7 @@
 #ifndef MANAGER_SCRIPT_ANIMATION_H
 #define MANAGER_SCRIPT_ANIMATION_H
 
+#include "port.h"
 #include "common.h"
 #include "manager/layoutobj.h"
 #include "manager/motion.h"
@@ -121,7 +122,7 @@ typedef struct {
 
 /* The same as a block to copy. */
 typedef struct {
-    long d[10];
+    EE_LONG d[10];
 } ScriptWindGeometryCopy;
 
 /* What CreateScriptAnimationSequence takes. */
@@ -237,7 +238,7 @@ typedef struct {
 
 typedef union {
     float values[4];
-    long words[2];
+    EE_LONG words[2];
 } ScriptDebugColor;
 
 #ifdef __clang__ /* the syntax check's pointers are 8 bytes */
@@ -292,7 +293,7 @@ int ExecMotionSyncAnimation(unsigned char *obj, int arg, float t, float dt);
 void SetScriptAnimationGlobalBaseInfo(ScriptAnimationGlobalBaseInfo *source);
 void *GetScriptAnimationGlobalBaseInfo(void);
 int GetScriptAnimationWindParam(WindParam *out, ScriptWindGeometry *source);
-void CopyScriptAnimationWindParam(long *dst, long *src);
+void CopyScriptAnimationWindParam(EE_LONG *dst, EE_LONG *src);
 void CopyScriptAnimationWindGeometryPointer(ScriptWindGeometryCopy *dst, ScriptWindGeometryCopy *src);
 void *getLWSDebugMode(void);
 void *getLWSDebugMode2(void);

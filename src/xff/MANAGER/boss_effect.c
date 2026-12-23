@@ -1,8 +1,9 @@
 /* The boss death effect: a tinted glow made from the frame buffer, shrunk through a chain of
  * scratch surfaces and blended back over the screen. */
+#include "port.h"
 #include "manager/bg_end.h"
 
-typedef unsigned long ulong64;
+typedef unsigned EE_LONG ulong64;
 
 typedef struct {
     BgSurface fb[6];
@@ -66,18 +67,18 @@ void setBossEffectTexture(void)
         gsRegBegin();
         gsReg(0x3F, 1);
         gsReg(0x47, 0x51003);
-        gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
-        gsReg(6, (unsigned long)(getFrameBufferSizeTBP() +
+        gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x44);
+        gsReg(6, (unsigned EE_LONG)(getFrameBufferSizeTBP() +
                                  ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6)) |
-                     0x10000 | ((unsigned long)log2i(0x100) << 26) |
-                     ((unsigned long)log2i(0x100) << 30) | ((unsigned long)0x8000 << 19));
+                     0x10000 | ((unsigned EE_LONG)log2i(0x100) << 26) |
+                     ((unsigned EE_LONG)log2i(0x100) << 30) | ((unsigned EE_LONG)0x8000 << 19));
         gsReg(0x14, 0x60);
         gsReg(0x48, 0x51003);
-        gsReg(0x43, ((unsigned long)0x80 << 32) | 0x44);
-        gsReg(7, (unsigned long)(getFrameBufferSizeTBP() +
+        gsReg(0x43, ((unsigned EE_LONG)0x80 << 32) | 0x44);
+        gsReg(7, (unsigned EE_LONG)(getFrameBufferSizeTBP() +
                                  ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6)) |
-                     0x10000 | ((unsigned long)log2i(0x100) << 26) |
-                     ((unsigned long)log2i(0x100) << 30) | ((unsigned long)0x8000 << 19));
+                     0x10000 | ((unsigned EE_LONG)log2i(0x100) << 26) |
+                     ((unsigned EE_LONG)log2i(0x100) << 30) | ((unsigned EE_LONG)0x8000 << 19));
         gsReg(0x15, 0x60);
         gsRegEnd();
     }
@@ -262,17 +263,17 @@ static inline void bdeCopy(BgSurface *dst, BgSurface *src, int x, int y, int *cl
     EffectVec uv = {x, y, src->width << 4, src->height << 4};
     EffectVec rect = {x - dst->width * 8, y - dst->height * 8, dst->width << 4, dst->height << 4};
 
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16) |
-                    ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4) |
-                    ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)dst->fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16) |
+                    ((unsigned EE_LONG)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4) |
+                    ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
     if (clear)
         spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4,
                         0xFFFFFF, clear, 0);
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) |
-                 ((unsigned long)src->psm << 20) | ((unsigned long)src->tw << 26) |
-                 ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned EE_LONG)src->tbp | ((unsigned EE_LONG)(src->width >> 6) << 14) |
+                 ((unsigned EE_LONG)src->psm << 20) | ((unsigned EE_LONG)src->tw << 26) |
+                 ((unsigned EE_LONG)src->th << 30) | ((unsigned EE_LONG)1 << 34));
     spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, rgba, 0);
 }
 
@@ -284,9 +285,9 @@ static inline void bdeCopy(BgSurface *dst, BgSurface *src, int x, int y, int *cl
                           (dst)->width << 4, (dst)->height << 4};                          \
         EffectVec color = {D_001303A0[0], D_001303A0[1], D_001303A0[2], alpha};            \
                                                                                            \
-        gsReg(6, (unsigned long)(src)->tbp | ((unsigned long)((src)->width >> 6) << 14) |  \
-                     ((unsigned long)(src)->tw << 26) | ((unsigned long)(src)->th << 30) | \
-                     ((unsigned long)1 << 34));                                            \
+        gsReg(6, (unsigned EE_LONG)(src)->tbp | ((unsigned EE_LONG)((src)->width >> 6) << 14) |  \
+                     ((unsigned EE_LONG)(src)->tw << 26) | ((unsigned EE_LONG)(src)->th << 30) | \
+                     ((unsigned EE_LONG)1 << 34));                                            \
         spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, &color.x, 1);       \
     }
 
@@ -357,7 +358,7 @@ void bossDeathEffectEnd(void)
         iosDlPushLayer(8);
         gsRegBegin();
         gsReg(0x47, 0x31001);
-        gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
+        gsReg(0x42, 0x44 | ((unsigned EE_LONG)0x80 << 32));
         gsReg(0x14, 0x60);
         gsReg(8, 5);
         bdeCopy(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_00130360, D_00130350);
@@ -375,12 +376,12 @@ void bossDeathEffectEnd(void)
             }
             bdeCopy(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_00130360, D_00130350);
         }
-        gsReg(0x4C, (unsigned long)getDrawBufferAddressFBP() |
-                        ((unsigned long)((t.s[0].width >> 6) & 0x3F) << 16));
-        gsReg(0x18, (unsigned long)((0x800 - t.s[0].width / 2) << 4) |
-                        ((unsigned long)((0x800 - t.s[0].height / 2) << 4) << 32));
-        gsReg(0x40, ((unsigned long)(t.s[0].width - 1) << 16) |
-                        ((unsigned long)(t.s[0].height - 1) << 48));
+        gsReg(0x4C, (unsigned EE_LONG)getDrawBufferAddressFBP() |
+                        ((unsigned EE_LONG)((t.s[0].width >> 6) & 0x3F) << 16));
+        gsReg(0x18, (unsigned EE_LONG)((0x800 - t.s[0].width / 2) << 4) |
+                        ((unsigned EE_LONG)((0x800 - t.s[0].height / 2) << 4) << 32));
+        gsReg(0x40, ((unsigned EE_LONG)(t.s[0].width - 1) << 16) |
+                        ((unsigned EE_LONG)(t.s[0].height - 1) << 48));
         if (D_001303B4 != 0)
             BDE_BLEND(&t.s[0], &t.s[1], D_001303B4);
         if (D_001303B0 != 0)

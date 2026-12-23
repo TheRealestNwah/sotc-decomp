@@ -2,6 +2,7 @@
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
  * it through calcColfitTurn, which leaves its angle in B_0018B800 and B_0018B804. */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_player_colfit.h"
@@ -50,9 +51,9 @@ static inline void setGripGeometry(void *character, char *geometry)
 
 static inline int quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 {
-    register Vec4 *vec __asm__("$4") = vec0;
-    register Vec4 *out __asm__("$2") = out0;
-    register float *quat __asm__("$3") = quat0;
+    register Vec4 *vec REGPIN("$4") = vec0;
+    register Vec4 *out REGPIN("$2") = out0;
+    register float *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -181,17 +182,17 @@ static float calcColfitTurn(char *o, s128 *tgt, char *unused, char *a, char *b, 
     Vec4 r __attribute__((aligned(16)));
     Vec4 c __attribute__((aligned(16)));
     float q[4] __attribute__((aligned(16)));
-    register float la __asm__("$f23");
-    register float lb __asm__("$f24");
-    register float ld __asm__("$f22");
-    register float sa __asm__("$f26");
+    register float la REGPIN("$f23");
+    register float lb REGPIN("$f24");
+    register float ld REGPIN("$f22");
+    register float sa REGPIN("$f26");
     float sb;
-    register float sd __asm__("$f20");
-    register float ang1 __asm__("$f21");
-    register float ang2 __asm__("$f25");
-    register char *pos __asm__("$3");
+    register float sd REGPIN("$f20");
+    register float ang1 REGPIN("$f21");
+    register float ang2 REGPIN("$f25");
+    register char *pos REGPIN("$3");
 
-    { register int ix __asm__("$3") = *(int *)(o + 0x14); register char *bs __asm__("$2") = *(char **)(o + 8); ix <<= 6; ix += (int)bs; pos = (char *)ix + 0x30; }
+    { register int ix REGPIN("$3") = *(int *)(o + 0x14); register char *bs REGPIN("$2") = *(char **)(o + 8); ix <<= 6; ix += (int)bs; pos = (char *)ix + 0x30; }
 
     vu0_sub3(&d, tgt, pos);
     la = vu0_lengthSq3(a);
@@ -219,7 +220,7 @@ static float calcColfitTurn(char *o, s128 *tgt, char *unused, char *a, char *b, 
     }
     vu0_normalize3(&n, &d);
     {
-    register char *ap __asm__("$2") = (char *)(*(int *)(o + 0x14) << 4);
+    register char *ap REGPIN("$2") = (char *)(*(int *)(o + 0x14) << 4);
     ap += (int)*(char **)(o + 0xC);
     vu0_quatConj(&c, ap);
     }
@@ -309,8 +310,8 @@ void nico_player_edgecolfit_Shoulder(int *obj)
                     p = &res.pos;
                     if (!(zero <= p->w))
                         p->w = zero;
-                    __asm__ __volatile__("" : "+r"(p));
-                    { float w = p->w; __asm__ __volatile__(""); if (!(w <= 1.0f)) p->w = 1.0f; }
+                    ASM_BARRIER_VOLATILE("" : "+r"(p));
+                    { float w = p->w; ASM_BARRIER_VOLATILE(""); if (!(w <= 1.0f)) p->w = 1.0f; }
                     GetGeometryPointerPosition(&pos, p);
                 } else {
                     GetCollisionEdgePointerVertexPoint(&ev, gp);
@@ -412,13 +413,13 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     vu0_sub3(&vC0, &v30, &v10);
     vC0.x = zero;
     vC0.y = zero;
-    __asm__ __volatile__(""); /* bare asm flushes cse before lengthXYZ */
+    ASM_BARRIER_VOLATILE(""); /* bare asm flushes cse before lengthXYZ */
     len = vu0_length3(&vC0);
     pd = &qD0;
     rq = (void *)cc->worldQuat;
-    { void *pa = &qE0; __asm__("" : "+r"(pa)); SetQuaternionByAxisRotateVWithNoRegularize(pa, -0x8000, ZUnitVector); }
+    { void *pa = &qE0; ASM_BARRIER("" : "+r"(pa)); SetQuaternionByAxisRotateVWithNoRegularize(pa, -0x8000, ZUnitVector); }
     vu0_quatMul(pd, rq, &qE0);
-    { void *pb = &qF0; __asm__ __volatile__("" : "+r"(pb)); SetQuaternionByAxisRotateVWithNoRegularize(pb, -0x2000, XUnitVector); }
+    { void *pb = &qF0; ASM_BARRIER_VOLATILE("" : "+r"(pb)); SetQuaternionByAxisRotateVWithNoRegularize(pb, -0x2000, XUnitVector); }
     vu0_quatMul(pd, pd, &qF0);
     if (charrootdyn_getCyclicCollisionDetectZYOneWayCB(&res, &v60, pd, 4, 1, cc->finder, len, character_ikcolattrfilter, 0) ) {
     vu0_apply(&qE0, m, &res.pos);
@@ -434,7 +435,7 @@ static int func_00092958(s128 *out, int *obj0, char *target)
         short ang = (short)(int)(iosGetASinfExact(v110.y) * 32768.0f / 3.1415926f);
         void *p120 = &q120;
         rq = (void *)cc->worldQuat;
-        { void *pc = &q130; SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); __asm__("" : "+r"(pc)); }
+        { void *pc = &q130; SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); ASM_BARRIER("" : "+r"(pc)); }
         vu0_quatMul(p120, rq, &q130);
         v100.w = 1.0f;
         quatPosTransform(out, &v100, &v60, p120);

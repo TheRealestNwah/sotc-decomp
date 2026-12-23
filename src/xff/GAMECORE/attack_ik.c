@@ -1,4 +1,5 @@
 /* Attack IK (waist and optional bone) and its work. */
+#include "port.h"
 #include "vu0.h"
 #include "common.h"
 #define q0 (*q0_)
@@ -249,7 +250,7 @@ void nico_attackIK_waist(WaistIK *ik)
         w->time = prm->time;
     }
     if (w->rate > 0.0f) {
-        register float tm asm("$f2") = w->time; /* pinned to match */
+        register float tm REGPIN("$f2") = w->time; /* pinned to match */
         if (tm > 0.0f)
             w->rate -= *(float *)(gcGlobalVar + 0x190) / tm;
         else
@@ -262,7 +263,7 @@ void nico_attackIK_waist(WaistIK *ik)
                 r = 0.0f;
             w->rate = r;
             t = r;
-            __asm__("" : : "f"(r));
+            ASM_BARRIER("" : : "f"(r));
             if (t > 0.0f) {
                 tmp.q = IdentityQuaternion.q;
                 slerpQd(&w->q, &w->q, &tmp, &tmp, t);

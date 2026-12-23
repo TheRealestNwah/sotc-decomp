@@ -1,4 +1,5 @@
 /* The gecko tail: the quaternion update and the start and stop of its collision process. */
+#include "port.h"
 #include "common.h"
 
 typedef union { s128 q; float f[4]; } Vec4;
@@ -16,7 +17,7 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 {
     register Vec4 *vec = vec0;
     register Vec4 *out = out0;
-    register float *quat __asm__("$3") = quat0; /* pinned to match */
+    register float *quat REGPIN("$3") = quat0; /* pinned to match */
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"

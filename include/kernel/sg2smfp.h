@@ -1,12 +1,14 @@
 #ifndef KERNEL_SG2SMFP_H
 #define KERNEL_SG2SMFP_H
 
+#include "port.h"
+
 /* KERNEL Sg2 SMF player: the 8 player slots in B_000E0DC0, 0x80 bytes each.
  * xNN fields are not understood yet. */
 
 /* Soft-float double, also read as its raw 64-bit pattern. */
 typedef union {
-    long l;
+    EE_LONG l;
     double d;
 } SmfpTime;
 

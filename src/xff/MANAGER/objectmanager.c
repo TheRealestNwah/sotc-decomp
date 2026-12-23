@@ -1,5 +1,6 @@
 /* Object manager: creates layout, character, light, sprite and LWS orient objects from their
  * definitions in the resource modules, and loads and unloads the modules themselves. */
+#include "port.h"
 #include "object_class.h"
 #include "manager/objectmanager.h"
 
@@ -575,7 +576,7 @@ static void func_00081388(DldRef *ref, Skeleton *skel)
         resource = dldElement(&e->skeleton);
         p = &e->x1C;
         e->skeletonId = *(u16 *)(resource + 8);
-        __asm__("");
+        ASM_BARRIER("");
         resource = dldElement(p);
         if (resource != 0)
             e->x20 = *(u16 *)(resource + 8);
@@ -1485,7 +1486,7 @@ void *initScriptSpriteObj(void *parent, ScriptSpriteDesc *desc, int a2, int a3, 
     ScriptSpriteParam param;
     ScriptSpriteParam tmp;
 
-    register int aa __asm__("$14") = a2;
+    register int aa REGPIN("$14") = a2;
     tmp.unk0 = desc->unk0;
     desc->unk0++; /* no-op pair: forces desc reloads, fixes most of the a0/a1 swap */
     desc->unk0--;
@@ -1527,12 +1528,12 @@ static inline int symVal(int *h, int word)
 
 void *initScriptSpriteMenuObj(void *heap, int *src, int a2, int a3, int t0, int t1)
 {
-    register int w0 __asm__("$5") = src[0];
+    register int w0 REGPIN("$5") = src[0];
     int *lang = (int *)(sheetFsLanguageCode * 4 + (int)src);
     int word = *lang;
     SpriteMenuDef d;
 
-    __asm__("" : "+r"(w0) : "r"(word));
+    ASM_BARRIER("" : "+r"(w0) : "r"(word));
     d = (SpriteMenuDef){
         w0,
         symVal(lang, word),

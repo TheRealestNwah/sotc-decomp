@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "port.h"
 #include "stage_layout.h"
 #include "skeleton.h"
 #include "motion_class.h"
@@ -46,7 +47,7 @@ extern float GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_get_local_directionZ(void *, void *);
 extern float GAMEUTIL_get_dist_ratio(float, float, float);
 extern void *GAMEUTIL_get_parent_object(void *);
-extern int GAMEUTIL_get_parent_collision_attribute(long *, char *);
+extern int GAMEUTIL_get_parent_collision_attribute(EE_LONG *, char *);
 extern char *GetLayoutClass(void *);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void GetGeometryPointerPosition(void *, void *);
@@ -183,7 +184,7 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
 
 static inline float vdot(void *a, void *b)
 {
-    register float r asm("$2");
+    register float r REGPIN("$2");
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -622,7 +623,7 @@ void GAMEUTIL_get_object_scale(s128 *arg0, void *arg1) {
 
 int GAMEUTIL_is_push_or_down_1p_button(int kind, int bit)
 {
-    register int mask __asm__("$4"); register int v __asm__("$3");
+    register int mask REGPIN("$4"); register int v REGPIN("$3");
     if (kind == 1) { mask = 1 << bit; v = padManagerData.x8; }
     else if (kind == 2) { mask = 1 << bit; v = padManagerData.xC; }
     else if (kind == 3) { mask = 1 << bit; v = padManagerData.x10; }
@@ -636,13 +637,13 @@ dflt:
     v &= mask;
     if (!v) goto zero;
 one:
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     return 1;
 zero:
     {
-        register int r __asm__("$2");
+        register int r REGPIN("$2");
         r = 0;
-        __asm__ __volatile__("" : "+r"(r));
+        ASM_BARRIER_VOLATILE("" : "+r"(r));
         return r;
     }
 }
@@ -1016,14 +1017,14 @@ int GAMEUTIL_is_boss_obj(void *actor, int parents)
     return 0;
 }
 
-static inline long bossFlag(const long *attribute)
+static inline EE_LONG bossFlag(const EE_LONG *attribute)
 {
-    return *attribute & 1L;
+    return *attribute & 1LL;
 }
 
 int GAMEUTIL_is_parent_collision_attribute_boss(char *actor)
 {
-    long attr[2];
+    EE_LONG attr[2];
     int result = GAMEUTIL_get_parent_collision_attribute(attr, actor);
     if (result == 1) {
         if (bossFlag(attr)) {

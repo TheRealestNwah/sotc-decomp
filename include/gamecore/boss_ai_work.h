@@ -1,6 +1,7 @@
 #ifndef GAMECORE_BOSS_AI_WORK_H
 #define GAMECORE_BOSS_AI_WORK_H
 
+#include "port.h"
 #include "common.h"
 #include "script_ctrl_work.h"
 
@@ -99,7 +100,7 @@ typedef struct {
     float wallDir[4]; /* 0x5A90 */
     int wallState; /* 0x5AA0: 0 none, 1 in range, 2 too close, 3 no hit */
     int playerDamage; /* 0x5AA4 */
-    long wayAttr; /* 0x5AA8: attribute of the way volume the boss is in */
+    EE_LONG wayAttr; /* 0x5AA8: attribute of the way volume the boss is in */
     char pad5AB0[0x10];
 } NargaWork;
 

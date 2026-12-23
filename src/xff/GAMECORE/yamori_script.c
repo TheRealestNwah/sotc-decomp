@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -260,9 +261,9 @@ static inline char *dldResolve(unsigned int *h)
 
 static inline void quatPosToMatrixPinned(float *out, float *quat, float *pos)
 {
-    register float *o __asm__("$3") = out;
-    register float *q __asm__("$2") = quat;
-    register float *ps __asm__("$4") = pos;
+    register float *o REGPIN("$3") = out;
+    register float *q REGPIN("$2") = quat;
+    register float *ps REGPIN("$4") = pos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -299,7 +300,7 @@ static inline void quatPosToMatrixPinned(float *out, float *quat, float *pos)
 
 static inline float *matInverseRet(float *dst, float *src)
 {
-    register float *dp __asm__("$2") = dst;
+    register float *dp REGPIN("$2") = dst;
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -354,8 +355,8 @@ static inline void vecDirection(float *dst, float *a, float *b)
 
 static inline void vecSub(float *d, float *a, float *b)
 {
-    register float *dd __asm__("$2") = d;
-    register float *bb __asm__("$3") = b;
+    register float *dd REGPIN("$2") = d;
+    register float *bb REGPIN("$3") = b;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -371,8 +372,8 @@ static inline void vecZeroNC(float *v)
 
 static inline void quatToMatrix(float *out, float *quat)
 {
-    register float *o __asm__("$3") = out;
-    register float *qq __asm__("$2") = quat;
+    register float *o REGPIN("$3") = out;
+    register float *qq REGPIN("$2") = quat;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -418,9 +419,9 @@ static inline char *resolve(unsigned int *h)
 
 static inline void blk1(float *m_, float *pb_, float *pa_)
 {
-    register float *m __asm__("$6") = m_;
-    register float *pb __asm__("$3") = pb_;
-    register float *pa __asm__("$4") = pa_;
+    register float *m REGPIN("$6") = m_;
+    register float *pb REGPIN("$3") = pb_;
+    register float *pa REGPIN("$4") = pa_;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -453,8 +454,8 @@ static inline void blk1(float *m_, float *pb_, float *pa_)
 
 static inline void blk1b(float *m_, float *pa_)
 {
-    register float *m __asm__("$6") = m_;
-    register float *pa __asm__("$4") = pa_;
+    register float *m REGPIN("$6") = m_;
+    register float *pa REGPIN("$4") = pa_;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
@@ -463,7 +464,7 @@ static inline void blk1b(float *m_, float *pa_)
 
 static inline void blk2(float *m_)
 {
-    register float *m __asm__("$2") = m_;
+    register float *m REGPIN("$2") = m_;
     __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -498,8 +499,8 @@ static inline void blk2(float *m_)
 
 static inline void blk3(float *out_, float *v, float *m_)
 {
-    register float *out __asm__("$3") = out_;
-    register float *m __asm__("$2") = m_;
+    register float *out REGPIN("$3") = out_;
+    register float *m REGPIN("$2") = m_;
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%2)\n"
                          "lqc2 vf15, 0x10(%2)\n"
@@ -699,13 +700,13 @@ static void yamoriGetWallPoint(void *obj, float *out, int useMap, int ev)
     band = -1;
     if (a == RO_00180DC0.f)
         return;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     v.f[1] = RO_00180DC0.f;
     if (p.f[1] <= 0.0f) {
         v.f[1] = -6.1f;
     } else {
         /* The pin keeps the counter out of $v1, which the Original uses for the loop test. */
-        register int next asm("$2") = 0;
+        register int next REGPIN("$2") = 0;
 
     nextBand:
         band = next;
@@ -910,7 +911,7 @@ void SCRFuncYamoriBDamageCheckMain(void *obj, float limit)
         unsigned int attr = nico_GetCharacterAttackedGPAttr(obj, 0x3F0);
         char *dc = GetDamageClass(obj);
         char *cc = GetCharacterClass(obj);
-        if (!(*(unsigned long *)(cc + 0x690) & 0x1E00000)) {
+        if (!(*(unsigned EE_LONG *)(cc + 0x690) & 0x1E00000)) {
             for (i = 3; i >= 0; i--)
                 w->t[i] = -1.0f;
         }
@@ -985,17 +986,17 @@ void SCRFuncYamoriBSendKLeftStandUpLey(int obj, int a1, int a2, int a3, int a4, 
     float *pa;
     float *pb;
 
-    register float *m6 __asm__("$6") = m;
+    register float *m6 REGPIN("$6") = m;
 
     {
-    register long long l __asm__("$5") = RO_00180DA0.lo;
-    register long long h __asm__("$4") = RO_00180DA0.hi;
+    register long long l REGPIN("$5") = RO_00180DA0.lo;
+    register long long h REGPIN("$4") = RO_00180DA0.hi;
     ((V128 *)v)->hi = h;
     ((V128 *)v)->lo = l;
     }
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     v[1] = *(float *)(*(char **)(lay + 0x134) + 4);
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     pa = *(float **)(lay + 0x134);
     pb = *(float **)(lay + 0x13C);
     blk1(m6, pb, pa);
@@ -1051,10 +1052,10 @@ int SCRFuncYamoriBSetAttainPointForWindAttack(void *obj, float f)
     char *b;
     char *pos;
     int bits;
-    register int r0 __asm__("$2");
+    register int r0 REGPIN("$2");
     float lim;
     float d;
-    register char *p7 __asm__("$2");
+    register char *p7 REGPIN("$2");
 
     ai = GetSCRCharaAIWorkPtrNoArg();
     data = getSCRDataCtrlWork(obj);
@@ -1067,10 +1068,10 @@ int SCRFuncYamoriBSetAttainPointForWindAttack(void *obj, float f)
         b = getPassageWork(data, 1);
         if (ClipCollisionDirectCallBack(L.hit, a, b, getPathColiGroup(data), 0, 0, 0, pathJudgeFunc, 0) != 0) {
             float m1 = -1.0f;
-            register char *dp __asm__("$3") = (char *)&L.p60;
-            register char *yv __asm__("$2") = (char *)&YUnitVector;
+            register char *dp REGPIN("$3") = (char *)&L.p60;
+            register char *yv REGPIN("$2") = (char *)&YUnitVector;
 
-            __asm__("" : "+r"(dp));
+            ASM_BARRIER("" : "+r"(dp));
             __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(m1));
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "qmtc2.ni %1, vf6\n"
@@ -1084,8 +1085,8 @@ int SCRFuncYamoriBSetAttainPointForWindAttack(void *obj, float f)
         }
     }
     if (getPassageNum(data) == 1) {
-        register char *pp __asm__("$3") = (char *)GetLayoutClass(obj)->worldPos;
-        register char *q __asm__("$4") = ai + 0x41F0;
+        register char *pp REGPIN("$3") = (char *)GetLayoutClass(obj)->worldPos;
+        register char *q REGPIN("$4") = ai + 0x41F0;
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "lqc2 vf6, 0x0(%1)\n"
                              "vsub.xyzw vf7, vf5, vf6\n"
@@ -1115,7 +1116,7 @@ have:
         char *s3 = (char *)&L.p60;
         int r;
 
-        register int b3 __asm__("$3");
+        register int b3 REGPIN("$3");
 
         __asm__ __volatile__("mfc1 %0, %1" : "=r"(b3) : "f"(nf));
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -1140,7 +1141,7 @@ have:
         if (r != 0)
             return r;
         lim = f * 3.0f;
-        { register char *pq __asm__("$3") = (char *)GetLayoutClass(obj)->worldPos;
+        { register char *pq REGPIN("$3") = (char *)GetLayoutClass(obj)->worldPos;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyzw vf7, vf5, vf6\n"
@@ -1154,7 +1155,7 @@ have:
                              : "=&r"(bits)
                              : "r"(s0), "r"(pq)
                              : "memory"); }
-        { register int bb __asm__("$2") = bits; __asm__("mtc1 %1, %0" : "=f"(d) : "r"(bb)); }
+        { register int bb REGPIN("$2") = bits; __asm__("mtc1 %1, %0" : "=f"(d) : "r"(bb)); }
         if (d < lim)
             *(int *)(ai + 0x41C8) = 1;
         return setAttainmentPosAndDir(data, s1, s3);
@@ -1179,11 +1180,11 @@ void SCRFuncYamoriBSetBreathVolume(void *actor, int a, int b, int c, int d, int 
 void SCRFuncYamoriBGounrdAttackMain(void *a)
 {
     char *c, *p;
-    unsigned long m;
+    unsigned EE_LONG m;
     if (GetLayoutClass(a)->hasParent == 0)
         return;
     c = GetCharacterClass(a);
-    m = *(unsigned long *)(c + 0x690) & 0x1E00000;
+    m = *(unsigned EE_LONG *)(c + 0x690) & 0x1E00000;
     p = *(char **)(((ObjCharacter *)c)->extraWork);
     if (m == 0xC00000 || m == 0xA00000)
         *(float *)(p + 0x38) = 0.0f;

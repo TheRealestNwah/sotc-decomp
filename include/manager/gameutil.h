@@ -1,6 +1,7 @@
 #ifndef MANAGER_GAMEUTIL_H
 #define MANAGER_GAMEUTIL_H
 
+#include "port.h"
 #include "common.h"
 
 /* MANAGER game utilities: yaw/pitch arithmetic, direction regions, motion limits and object queries
@@ -87,7 +88,7 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
 void GAMEUTIL_get_xyz_axis_from_quaternion(Vec4 *a0, Vec4 *a1, Vec4 *a2, Vec4 *a3);
 void *GAMEUTIL_get_segment_num_and_data(int *count, int *handle);
 int GAMEUTIL_check_parent_flag(void *actor);
-int GAMEUTIL_get_parent_collision_attribute(long *out, char *object);
+int GAMEUTIL_get_parent_collision_attribute(EE_LONG *out, char *object);
 void *GAMEUTIL_get_parent_object(void *actor);
 float *GAMEUTIL_get_parent_plane(void *object, int characterPlane);
 void GAMEUTIL_get_local_quaternion(Vec4 *out, void *object);

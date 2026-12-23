@@ -3,6 +3,7 @@
 
 /* MANAGER model.c: the model resource and its display class. */
 
+#include "port.h"
 #include "common.h"
 
 typedef struct {
@@ -15,7 +16,7 @@ typedef union {
 } Vec4;
 
 typedef union {
-    unsigned long d;
+    unsigned EE_LONG d;
     unsigned int w[2];
 } Word64;
 
@@ -65,12 +66,12 @@ typedef struct {
 typedef struct {
     char pad0[0x18];
     union {
-        unsigned long d;
+        unsigned EE_LONG d;
         unsigned int w[2]; /* flags, texture count */
         struct {
-            unsigned long l0 : 4;
+            unsigned EE_LONG l0 : 4;
             unsigned char b4 : 1;
-            unsigned long l5 : 7;
+            unsigned EE_LONG l5 : 7;
             unsigned char b12 : 1;
         } b;
     } flags;
@@ -130,16 +131,16 @@ typedef struct {
     char pad10[0x4];
     ModelPacketSet *packetSet;
     union {
-        long l;
-        unsigned long d;
+        EE_LONG l;
+        unsigned EE_LONG d;
         struct {
             int flags;
             unsigned int lods;
         } w;
         struct {
-            unsigned long a : 9;
+            unsigned EE_LONG a : 9;
             unsigned int links : 15;
-            unsigned long b : 40;
+            unsigned EE_LONG b : 40;
         } b;
     } u18;
     Vec4 sphere;
@@ -163,7 +164,7 @@ typedef struct {
 
 /* The light and matrix packet sent before a model, one per work buffer. */
 typedef struct {
-    unsigned long tag;
+    unsigned EE_LONG tag;
     int w8, wC;
     char light[0x40];
     char light2[0x40];
@@ -190,21 +191,21 @@ typedef struct {
         struct {
             float scale;
             unsigned char unk254;
-            unsigned long lod : 3;
+            unsigned EE_LONG lod : 3;
         } s;
         struct {
-            long pad : 40;
-            long lod : 3;
+            EE_LONG pad : 40;
+            EE_LONG lod : 3;
         } b;
     } u250;
     unsigned int layers; /* the draw layers its surfaces use */
     char pad25C[0x4];
     union {
-        unsigned long d;
+        unsigned EE_LONG d;
         struct {
-            unsigned long f0 : 1;
+            unsigned EE_LONG f0 : 1;
             unsigned char f1 : 1, f2 : 1;
-            unsigned long f3 : 1, f4 : 1, f5 : 1, f6 : 1, f7 : 1, f8 : 1, f9 : 1, f10 : 1;
+            unsigned EE_LONG f3 : 1, f4 : 1, f5 : 1, f6 : 1, f7 : 1, f8 : 1, f9 : 1, f10 : 1;
         } b;
     } flags;
     int pad268[2];
@@ -248,14 +249,14 @@ typedef struct {
 } Environment;
 
 typedef struct {
-    unsigned long dma;
+    unsigned EE_LONG dma;
     unsigned int vif0;
     unsigned int vif1;
     Environment env;
 } EnvironmentPacket;
 
 typedef struct {
-    unsigned long tag;
+    unsigned EE_LONG tag;
     unsigned int stcycl;
     unsigned int unpack;
 } DmaTag;

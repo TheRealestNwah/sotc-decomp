@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
@@ -36,7 +37,7 @@ typedef union {
 } FU;
 
 typedef union {
-    long l;
+    EE_LONG l;
     int i;
     float f;
 } LI;
@@ -242,7 +243,7 @@ extern void CharaCtrlResetCtrlStatus(int);
 extern void CharaCtrlResetAllScriptCtrlStatus(int);
 extern void SetCharacterObjControlBypassFunc(int, void (*)(void));
 extern int CheckControlDef(int, char *, char *, char *);
-extern int checkScriptControlDef(unsigned long, char *, int, char *);
+extern int checkScriptControlDef(unsigned EE_LONG, char *, int, char *);
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, void *, float, float, float, float, float, float);
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
@@ -271,13 +272,13 @@ extern int ClipEdgeLinkDBFinder(void *, void *, void *, int, float);
 extern void ReconstructCollisionEdgeLinkDBVWallFinder(int, void *);
 extern void SetCollisionEdgeLinkDBFinderCollectStatus(void *, int, int, void *, void (*)(void), float);
 extern void MakeCollisionEdgePointer(char *, int *, int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void GetCollisionDBNext3Direct(int *, int *);
 extern void SetObjectGeoAndUnparent(int, int, void *);
 extern void DebugSetObjectGeometry(int, int, void *);
 extern int GetGeometryPointerObject(void *);
 extern int GetGeometryPointerCharColAttr(void *);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern float *GetGeometryPointerSurfacePlane(void *);
 extern void GetGeometryPointerSurfaceYTopZMinusPlaneCoordQuaternion(void *, void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
@@ -325,7 +326,7 @@ static inline float minf(float a, float b)
     return b <= a ? b : a;
 }
 
-static inline void maskFlags(unsigned long *f, unsigned long m)
+static inline void maskFlags(unsigned EE_LONG *f, unsigned EE_LONG m)
 {
     *f &= m;
 }
@@ -349,7 +350,7 @@ static inline int collectObjs(void *group, int *list, int max, void *center, flo
             n++;
         }
     }
-    __asm__("" : : "r"(list));
+    ASM_BARRIER("" : : "r"(list));
     if (o != 0)
         isysGroupForExit(o, 0);
     return over ? -1 : n;
@@ -538,8 +539,8 @@ static inline float vdist(float *a, float *b)
 
 static inline void vecNormalizePinned(float *dst_, float *src_)
 {
-    register float *dst __asm__("$2") = dst_;
-    register float *src __asm__("$2") = src_;
+    register float *dst REGPIN("$2") = dst_;
+    register float *src REGPIN("$2") = src_;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vmul.xyz vf7, vf5, vf5\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -554,8 +555,8 @@ static inline void vecNormalizePinned(float *dst_, float *src_)
 
 static inline void quatToMatrixPinned(float *out_, float *quat_)
 {
-    register float *out __asm__("$4") = out_;
-    register float *quat __asm__("$3") = quat_;
+    register float *out REGPIN("$4") = out_;
+    register float *quat REGPIN("$3") = quat_;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -588,8 +589,8 @@ static inline void quatToMatrixPinned(float *out_, float *quat_)
 
 static inline void matInversePinned(float *dst_, float *src_)
 {
-    register float *dst __asm__("$3") = dst_;
-    register float *src __asm__("$3") = src_;
+    register float *dst REGPIN("$3") = dst_;
+    register float *src REGPIN("$3") = src_;
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -624,9 +625,9 @@ static inline void matInversePinned(float *dst_, float *src_)
 
 static inline void matApplyPinned(float *out_, float *m_, float *v_)
 {
-    register float *out __asm__("$2") = out_;
-    register float *m __asm__("$3") = m_;
-    register float *v __asm__("$2") = v_;
+    register float *out REGPIN("$2") = out_;
+    register float *m REGPIN("$3") = m_;
+    register float *v REGPIN("$2") = v_;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"

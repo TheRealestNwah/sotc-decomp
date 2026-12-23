@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/bg_end.h"
 
 extern int getDrawScreenWidth(void);
@@ -10,8 +11,8 @@ extern void *memset(void *, int, unsigned int);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
 extern void iosSetRootDC(void);
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
@@ -44,8 +45,8 @@ void bgEnd(void)
     } scratch;
     BgVec uv;
     BgVec rect;
-    register int height __asm__("$2");
-    register int hx __asm__("$3");
+    register int height REGPIN("$2");
+    register int hx REGPIN("$3");
     int hy;
     int alpha;
     int w = getDrawScreenWidth();
@@ -69,11 +70,11 @@ void bgEnd(void)
     scratch.v.color = (BgVec){ { 0x80, 0x80, 0x80, 0x80 } };
     memset(&scratch.v.opaqueBlack, 0, sizeof(scratch.v.opaqueBlack));
     alpha = 0x80;
-    __asm__("" : "+r"(alpha));
+    ASM_BARRIER("" : "+r"(alpha));
     scratch.v.opaqueBlack.v[3] = alpha;
     iosDlPushLayer(1);
     gsRegBegin();
-    gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
+    gsReg(0x42, 0x44 | ((unsigned EE_LONG)0x80 << 32));
     gsReg(0x47, 0x31001);
     rect.v[0] = FBOfs[0];
     rect.v[1] = FBOfs[1];
@@ -84,15 +85,15 @@ void bgEnd(void)
     uv = rect;
     rect = (BgVec){ { FBOfs[0] - t.dst.width * 8, FBOfs[1] - t.dst.height * 8,
                      t.dst.width << 4, t.dst.height << 4 } };
-    gsReg(0x4C, (unsigned long)t.dst.fbp | ((unsigned long)((t.dst.width >> 6) & 0x3F) << 16)
-                    | ((unsigned long)(t.dst.psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - t.dst.width / 2) << 4)
-                | ((unsigned long)((0x800 - t.dst.height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(t.dst.width - 1) << 16) | ((unsigned long)(t.dst.height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)t.dst.fbp | ((unsigned EE_LONG)((t.dst.width >> 6) & 0x3F) << 16)
+                    | ((unsigned EE_LONG)(t.dst.psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - t.dst.width / 2) << 4)
+                | ((unsigned EE_LONG)((0x800 - t.dst.height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(t.dst.width - 1) << 16) | ((unsigned EE_LONG)(t.dst.height - 1) << 48));
     spriteNoTexFast(-t.dst.width * 8, -t.dst.height * 8, t.dst.width << 4, t.dst.height << 4,
                     0xFFFFFF, scratch.v.opaqueBlack.v, 0);
-    gsReg(6, (unsigned long)t.src.tbp | ((unsigned long)(t.src.width >> 6) << 14) | ((unsigned long)t.src.psm << 20)
-                 | ((unsigned long)t.src.tw << 26) | ((unsigned long)t.src.th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned EE_LONG)t.src.tbp | ((unsigned EE_LONG)(t.src.width >> 6) << 14) | ((unsigned EE_LONG)t.src.psm << 20)
+                 | ((unsigned EE_LONG)t.src.tw << 26) | ((unsigned EE_LONG)t.src.th << 30) | ((unsigned EE_LONG)1 << 34));
     spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], 0xFFFFFF, uv.v, scratch.v.color.v, 0);
     gsRegEnd();
     iosSetRootDC();
@@ -109,7 +110,7 @@ void bgEnd(void)
     spriteNoTexFast(scratch.v.screen.v[0], scratch.v.screen.v[1],
                     scratch.v.screen.v[2], scratch.v.screen.v[3],
                     1, scratch.v.black.v, 1);
-    gsReg(0x42, 0x44 | ((unsigned long)0x80 << 32));
+    gsReg(0x42, 0x44 | ((unsigned EE_LONG)0x80 << 32));
     gsReg(0x47, 0x5100D);
     gsRegEnd();
     iosDlPopLayer();
@@ -130,12 +131,12 @@ void bgDraw(void)
 
     iosSetRootDC();
     gsRegBegin();
-    gsReg(6, getFrameBufferSizeTBP() | 0x20110000 | ((unsigned long)0x8000 << 18));
-    gsReg(0x14, ((unsigned long)-0x32 << 32) | 0x360);
+    gsReg(6, getFrameBufferSizeTBP() | 0x20110000 | ((unsigned EE_LONG)0x8000 << 18));
+    gsReg(0x14, ((unsigned EE_LONG)-0x32 << 32) | 0x360);
     gsReg(0x47, 0x31001);
-    gsReg(0x42, ((unsigned long)0x80 << 32) | 0x54);
+    gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x54);
     spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv.v, color.v, 1);
-    gsReg(0x42, ((unsigned long)0x80 << 32) | 0x44);
+    gsReg(0x42, ((unsigned EE_LONG)0x80 << 32) | 0x44);
     gsReg(0x47, 0x5100D);
     gsRegEnd();
     texResetVRAMRequest(0);

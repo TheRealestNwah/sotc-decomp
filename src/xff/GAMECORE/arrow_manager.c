@@ -1,6 +1,7 @@
 /* The in-game demo playback thread, the last-battle demo callbacks, and the arrow manager: setup, the thread that
    runs every arrow in flight, water and sticking effects, and the queries other files make about arrows. */
 
+#include "port.h"
 #include "game_object.h"
 #include "skeleton.h"
 #include "camera_class.h"
@@ -113,9 +114,9 @@ extern void GetGeometryPointerQuaternion(void *, void *);
 extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern void ConvertGeometryPointerZNormalMode(void *, void *);
 extern void CopyGeometryPointer(void *, void *);
-extern unsigned long nico_GetGeometryPointerAttr(void *);
+extern unsigned EE_LONG nico_GetGeometryPointerAttr(void *);
 extern void *GetGeometryPointerObject(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int SCRGetCollisionCallBack(void *, void *, void *, void *, int (*)(void *), int);
 extern int ClipCollisionVariableXZSurface(void *, void *, void *, void *);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
@@ -500,7 +501,7 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
         lerpNorm(out_, from_, to_, t); \
     }
 
-static inline unsigned long flag(unsigned long b) { return b; }
+static inline unsigned EE_LONG flag(unsigned EE_LONG b) { return b; }
 
 static inline void setRot(void *q, short angle, void *axis)
 {
@@ -519,7 +520,7 @@ static inline void clearBubble(Arrow *a)
 static void arrowManagerThread(void)
 {
     Arrow *a;
-    unsigned long at;
+    unsigned EE_LONG at;
     Vec4 dir;
     union { char geom[0x40]; Vec4 v[4]; } u;
     Vec4 p;
@@ -590,7 +591,7 @@ static void arrowManagerThread(void)
                     if (attrHas(a->geom, 1)) {
                         if (a->inWater == 0) {
                             if (a->kind == 4 || a->kind == 6) {
-                                if ((at = nico_GetGeometryPointerAttr(a->geom) & flag(0xF800UL << 20)) != flag(0xB000UL << 19)) {
+                                if ((at = nico_GetGeometryPointerAttr(a->geom) & flag(0xF800ULL << 20)) != flag(0xB000ULL << 19)) {
                                     if (a->kind == 4)
                                         SendCharaAttackMsg(a->obj, GetGeometryPointerObject(a->geom), a->geom, 1, a->xA4);
                                     else
@@ -932,7 +933,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     GetQuaternionByAxisDirZY(&rot, &d, &YUnitVector);
     pool = &B_001889A0;
     *(s128 *)&p = *(s128 *)pos;
-    __asm__ __volatile__("" : : "r"(pool));
+    ASM_BARRIER_VOLATILE("" : : "r"(pool));
     n = arrowAlloc(pool);
     if (n == 0) {
         arrowRelease(B_001889A0.active.head);
@@ -1003,7 +1004,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     sp = 0.0f;
     n->x44 = sp;
     rg = sp;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     vu0_axisZ(q, (Vec *)lc->worldQuat);
     switch (n->kind) {
     case 4:
@@ -1169,9 +1170,9 @@ static void arrowEnterWater(Arrow *work, void *geometry)
 /* Kept apart from quatToMatrix and quatPosToMatrix: the Original loads pos, quat and out into $4, $2 and $3 here. */
 static inline void quatPosToRot(float *pos0, float *quat0, float *out0)
 {
-    register float *pos asm("$4") = pos0;
-    register float *quat asm("$2") = quat0;
-    register float *out asm("$3") = out0;
+    register float *pos REGPIN("$4") = pos0;
+    register float *quat REGPIN("$2") = quat0;
+    register float *out REGPIN("$3") = out0;
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1248,7 +1249,7 @@ static void arrowStickUpdate(Arrow *o)
                 vu0_add3(((ObjLayout *)c_)->worldPos, ((ObjLayout *)c_)->worldPos, tmp);
             } while (0);
             ParentLayoutObj(o->obj, o->geom);
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             quatPosToRot(lc->worldPos, lc->worldQuat, (float *)lc->matrices);
             updateVelocity(GetLayoutClass(o->obj));
             done = 1;
@@ -1283,17 +1284,17 @@ static void arrowStickUpdate(Arrow *o)
 
 int arrowFilter(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long material = attribute & 0x7C000000UL;
-    unsigned long mode = attribute & (0xF000UL << 30);
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
 
-    if (material == 0x04000000UL || material == 0x64000000UL || material == 0x68000000UL ||
-        material == 0x6C000000UL)
+    if (material == 0x04000000ULL || material == 0x64000000ULL || material == 0x68000000ULL ||
+        material == 0x6C000000ULL)
         return 0;
-    if (material == 0x24000000UL || flags == (0x8000UL << 18) || flags == (0xB800UL << 20) ||
-        flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xE000UL << 18) ||
-        flags == (0xA000UL << 18) || mode == (0x8000UL << 28))
+    if (material == 0x24000000ULL || flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) ||
+        flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xE000ULL << 18) ||
+        flags == (0xA000ULL << 18) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }

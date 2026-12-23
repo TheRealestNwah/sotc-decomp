@@ -1,12 +1,13 @@
 /* MANAGER camera region manager (init_col_attr_table_segment .. func_000E8FD0): the regions made from collision
  * attributes, the table of regions attached to objects, and the choice of the region that applies. */
+#include "port.h"
 #include "object_class.h"
 #include "manager/camera_region_manager.h"
 
 #define OBJECT_REGION_MAX 50
 
 typedef struct {
-    long id;
+    EE_LONG id;
     unsigned int ref;
     int pad;
 } ColAttrEntry;
@@ -31,7 +32,7 @@ extern void *iosMallocAlign(void *, int, int);
 extern ObjLayout *GetLayoutClass(void *);
 extern void *initLayoutObjVU0Secure(char *, void *, int, void *);
 
-static CameraRegion *func_000E8F50(int type, unsigned long key);
+static CameraRegion *func_000E8F50(int type, unsigned EE_LONG key);
 static CameraRegion *func_000E8FD0(CameraRegion *region);
 
 static inline void *resourceData(unsigned int *reference)
@@ -195,7 +196,7 @@ static inline float distanceSquare(float *a, float *b)
 }
 
 /* An empty asm after the distanceSquare call keeps the Original order. */
-void *get_apply_camera_region(void *obj, int type, unsigned long key, CameraRegion *current, void *camera, int boss)
+void *get_apply_camera_region(void *obj, int type, unsigned EE_LONG key, CameraRegion *current, void *camera, int boss)
 {
     float pos[4] __attribute__((aligned(16)));
     int i;
@@ -210,8 +211,8 @@ void *get_apply_camera_region(void *obj, int type, unsigned long key, CameraRegi
     for (i = 0x31; i >= 0; i--) {
         CameraRegion *region = B_0015E350[0x31 - i];
         CameraRegionMetadata *entry;
-        register char *layout __asm__("$3");
-        register int priority __asm__("$4");
+        register char *layout REGPIN("$3");
+        register int priority REGPIN("$4");
         float dist;
         if (!region)
             continue;
@@ -221,10 +222,10 @@ void *get_apply_camera_region(void *obj, int type, unsigned long key, CameraRegi
         if (priority < bestPriority)
             continue;
         {
-            register char *l2 __asm__("$3") = layout;
+            register char *l2 REGPIN("$3") = layout;
             __asm__("lw %0, 0x134(%0)" : "+r"(l2));
             dist = distanceSquare(pos, (float *)l2);
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
         }
         if (region == current) {
             dist -= 1.0f;
@@ -293,12 +294,12 @@ int *get_col_attr_cam_region_select_index(void)
 }
 
 /* The region for a collision attribute. */
-static CameraRegion *func_000E8F50(int type, unsigned long key)
+static CameraRegion *func_000E8F50(int type, unsigned EE_LONG key)
 {
     int i;
 
     if (type == 1) {
-        key &= 0x3F000000000UL;
+        key &= 0x3F000000000ULL;
         for (i = 0; i < D_00139F44; i++) {
             if (key == D_00139F48[i]->unk8) {
                 return func_000E8FD0(D_00139F48[i]);

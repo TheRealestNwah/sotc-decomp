@@ -61,6 +61,7 @@
    Needs -fno-strict-aliasing (config/ee_cflags.json), from get_blend_sub_camera_lws_animation,
    get_camera_lws_animation_data and get_interest_type_camera_lws_animation_data. */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/camera_lws.h"
@@ -221,8 +222,8 @@ static void func_000E5CF8(CameraLwsAnime *a, int layout, int unused, float time)
 
 static inline void quatToMatrix(float *m0, float *q, void *pos)
 {
-    register float *m __asm__("$6") = m0;
-    register void *pp __asm__("$3") = pos;
+    register float *m REGPIN("$6") = m0;
+    register void *pp REGPIN("$3") = pos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -302,8 +303,8 @@ static float func_000E5EA0(void *animation, const Vector *reference)
                 GetGeometryPointerQuaternion((float *)&q, (char *)anim + 0x50);
                 quatToMatrix(m, (float *)&q, (char *)anim + 0x90);
                 {
-                register int type __asm__("$4");
-                __asm__("" ::: "memory");
+                register int type REGPIN("$4");
+                ASM_BARRIER("" ::: "memory");
                 type = *(int *)(s + 0x64);
                 if (type == 2)
                     rate = GetRateInOutEllipticalSphereVolume(m, pos, &lo, &hi);
@@ -378,15 +379,15 @@ static inline void fill(CameraLwsAnimeData *out, int *anim, char *base, int a, i
     V t;
 
     {
-        register float x asm("$f0") = *(float *)(base + 0xBC);
+        register float x REGPIN("$f0") = *(float *)(base + 0xBC);
         t.x = x;
     }
     {
-        register float y asm("$f1") = *(float *)(base + 0xC0);
+        register float y REGPIN("$f1") = *(float *)(base + 0xC0);
         t.y = y;
     }
     {
-        register float z asm("$f0") = *(float *)(base + 0xC4);
+        register float z REGPIN("$f0") = *(float *)(base + 0xC4);
         t.z = z;
     }
     t.w = 0;
@@ -490,7 +491,7 @@ static inline char *debugResourceData(unsigned int *reference)
     unsigned int mask = 0x3FFFF;
     unsigned int offset;
     char *module;
-    __asm__ __volatile__("" : "+r"(mask));
+    ASM_BARRIER_VOLATILE("" : "+r"(mask));
     offset = encoded & mask;
     if (offset)
         module = *(char **)((char *)reference - offset);
@@ -517,7 +518,7 @@ void disp_camera_lws_animation_debug_info(void)
     y = (float)getDrawScreenHeight() * 0.32f;
     iosDlPushLayer(0x18);
     iosInitKPrintfContext(&ctx, 0, 1, x, y, 1.0f, 0.6f, 0.6f, 1.0f);
-    { register Ctx *c asm("$4"); int n = func_000E77A8(); c = &ctx; kprintfContext(c, RO_00141E00, n, 10); }
+    { register Ctx *c REGPIN("$4"); int n = func_000E77A8(); c = &ctx; kprintfContext(c, RO_00141E00, n, 10); }
     iosDlPopLayer();
     iosDlPushLayer(0x17);
     cp = &RO_00141DF0;
@@ -529,7 +530,7 @@ void disp_camera_lws_animation_debug_info(void)
         if ((o != 0) == 1 && debugResourceData(&o->ref) != 0) {
             float r = o->radius;
             float zz = 0.0f;
-            __asm__ __volatile__("" : "+f"(zz) : : "memory");
+            ASM_BARRIER_VOLATILE("" : "+f"(zz) : : "memory");
             if (r > zz) {
             color = *cp;
             /* The int mode comes first here, as the Original loads it. */
@@ -582,15 +583,15 @@ int get_camera_lws_animation_data(CameraLwsAnimeData *out, int *anim, int a, int
     if (base != 0) {
         one = 1;
         {
-            register float x asm("$f0") = *(float *)(base + 0xBC);
+            register float x REGPIN("$f0") = *(float *)(base + 0xBC);
             t.x = x;
         }
         {
-            register float y asm("$f1") = *(float *)(base + 0xC0);
+            register float y REGPIN("$f1") = *(float *)(base + 0xC0);
             t.y = y;
         }
         {
-            register float z asm("$f0") = *(float *)(base + 0xC4);
+            register float z REGPIN("$f0") = *(float *)(base + 0xC4);
             t.z = z;
         }
         t.w = 0;
@@ -922,12 +923,12 @@ static void func_000E74B8(char *out, int **anim, int a, int b)
     s128 quat;
 
     float scale;
-    register char *o10 __asm__("$17") = out + 0x10;
+    register char *o10 REGPIN("$17") = out + 0x10;
 
     {
         /* Pinned so the first call's argument copy fills the branch delay slot. */
-        register int arg __asm__("$5") = a;
-        register int t __asm__("$3") = (*anim)[0x17];
+        register int arg REGPIN("$5") = a;
+        register int t REGPIN("$3") = (*anim)[0x17];
 
         if (t == 0)
             scale = func_000E5EA0(anim, (const Vector *)arg);
@@ -943,9 +944,9 @@ static void func_000E74B8(char *out, int **anim, int a, int b)
         vu0_mulBy3(o10, scale);
         vu0_mulBy3(out + 0x30, scale);
     }
-    { register int w __asm__("$2") = *(int *)(buf + 0x48);
+    { register int w REGPIN("$2") = *(int *)(buf + 0x48);
     *(int *)(out + 0x80) = w; }
-    { register int one __asm__("$4") = 1; do { } while (0);
+    { register int one REGPIN("$4") = 1; do { } while (0);
     if (flagBit(*anim) == one) {
         *(float *)(out + 0x84) = *(float *)(buf + 0x30);
         *(float *)(out + 0x88) = *(float *)(buf + 0x34);

@@ -1,7 +1,9 @@
 #ifndef KERNEL_GSPACKET_H
 #define KERNEL_GSPACKET_H
 
-typedef unsigned long u64;
+#include "port.h"
+
+typedef unsigned EE_LONG u64;
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -47,7 +49,7 @@ typedef union {
     struct {
         int u, v, w, h;
     } rect;
-    long words[2];
+    EE_LONG words[2];
 } SpriteUV;
 
 typedef union {
@@ -69,7 +71,7 @@ void gsBox2(float *rect, int *fill, int *line, int w);
 void gsBoxLine(float *rect, int *color, int w);
 void spriteNoTexFast(int x, int y, int w, int h, unsigned int z, int *rgba, int abe);
 void spriteTexFast(int x, int y, int w, int h, unsigned int z, SpriteUV *uv, int *rgba, int abe);
-void gsReg(long reg, long data);
+void gsReg(EE_LONG reg, EE_LONG data);
 void *getSpriteDrawFirst(void);
 void gsReglist(void);
 void iosTransTex(void *src, int dbp, int w, int h, int psm);

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/slow_leg_ctrl.h"
@@ -201,7 +202,7 @@ void updateSlowLegCtrlWork(void *th, SlowLegCtrl *ctrl, Lay *lay, int arg3)
     p->x1D8 = arg3;
     p->owner = ctrl;
     {
-        register float *m __asm__("$3") = w.mat[0];
+        register float *m REGPIN("$3") = w.mat[0];
         quatToMatrix(m, (float *)(w.chr + 0x470));
         m += 12;
         vu0_clear(m);
@@ -243,7 +244,7 @@ void updateSlowLegCtrlWork(void *th, SlowLegCtrl *ctrl, Lay *lay, int arg3)
                     save = *bp;
                     *bp = p->blk;
                     r = chkAttainExecLayout(lay, &p->pos, b->x18, b->chr);
-                    ((union { float f; long l; } *)&p->x1C4)->f = *(float *)((char *)bp + 0x14);
+                    ((union { float f; EE_LONG l; } *)&p->x1C4)->f = *(float *)((char *)bp + 0x14);
                     *bp = save;
                 } else {
                     p->x1C4 = *(float *)((char *)bp + 0x14);
@@ -332,7 +333,7 @@ static void slowLegCalcDirections(SlowLegTmp *w)
     analyzeMotionPropertyFromKey2(w, *(int *)(ScriptCtrlDef_SCRStop + 4), &w->x14C, &w->x150, 0);
     {
         /* The Original loads w->0x1C into $v1 here. */
-        register int *q __asm__("$3") = ((int *)w->x1C);
+        register int *q REGPIN("$3") = ((int *)w->x1C);
 
         analyzeMotionProperty(w->x8, *q, 0, 0, &w->x148, 1.0f, 0.0f);
     }
@@ -515,7 +516,7 @@ static int slowLegSelectMode(SlowLegTmp *tw, int arg1, int arg2)
             if (arg1) {
                 mode = 2;
                 if (slowLegGetTurnTime(w, X(0x158)) <= angle) {
-                    __asm__("");
+                    ASM_BARRIER("");
                     mode = 3;
                 }
             } else if (*(int *)(w + 0x1E0) && 0.17453293f <= X(0x158)) {
@@ -751,9 +752,9 @@ static void slowLegUpdateRootScale(Obj *o)
         d = o->r - cur;
     }
     p->f74 = d;
-    __asm__ volatile("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     p->i98 = o->c->b363;
-    __asm__ volatile("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     SCRSetRootScaleRatio(o->h, o->r);
     SCRSetCharaRootTurnScaleRatio(o->h, o->r);
 }

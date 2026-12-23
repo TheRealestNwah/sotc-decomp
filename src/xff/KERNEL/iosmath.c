@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -113,7 +114,7 @@ static void func_0000B438(int n, float out[][4], float in[][4])
 /* Nonzero when the two 16-byte strings differ. */
 int CompareString16(s128 *a, s128 *b)
 {
-    long t[2] __attribute__((aligned(16)));
+    EE_LONG t[2] __attribute__((aligned(16)));
 
     __asm__ __volatile__("lq $8, 0x0(%1)\n"
                          "lq $9, 0x0(%2)\n"
@@ -766,7 +767,7 @@ void iosInverseCurrentMatrix(void)
 
 void iosPushVu0Registers(void)
 {
-    register s128 *p __asm__("$3");
+    register s128 *p REGPIN("$3");
 
     iosDI();
     p = &B_000543F0[32];
@@ -901,8 +902,8 @@ void iosPushVu0Registers(void)
 
 void iosPopVu0Registers(void)
 {
-    register s128 *p __asm__("$3");
-    register s128 *q __asm__("$2");
+    register s128 *p REGPIN("$3");
+    register s128 *q REGPIN("$2");
 
     iosDI();
     p = B_000545F0;

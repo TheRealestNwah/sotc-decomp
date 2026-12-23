@@ -2,6 +2,7 @@
  * boss_life_anim), in Original address order. Four functions (drawGripGauge, setWeaponSpriteStatus,
  * SetPlayerStatusDispSw, spriteselweapon) stay in their own files. */
 
+#include "port.h"
 #include "gamecore/sprite_lifebar.h"
 
 extern float getPlayerMaxGripRatio(void);
@@ -115,7 +116,7 @@ void setrollup(float v)
     {
       float c1 = 0.6f;
       float c2 = 0.5f;
-      __asm__("" ::: "$31");
+      ASM_BARRIER("" ::: "$31");
       showGauge(4);
  do { B_0019CD10.flag = 1; B_0019CD10.c = *((float *) (gcGlobalVar_v1 + 0x178)); B_0019CD10.a = c1; } while (0);
       B_0019CD10.b = c2;
@@ -149,9 +150,9 @@ static inline float fadeAlpha(void)
     return B_0019CCD0_v2.f4 * D_0017AFFC;
 }
 
-#define RGBAQ(r, g, b, a) ({ long q_ = (long)0x3F800000 << 32; (long)(r) | ((long)(g) << 8) | ((long)(b) << 16) | ((long)(a) << 24) | q_; })
+#define RGBAQ(r, g, b, a) ({ EE_LONG q_ = (EE_LONG)0x3F800000 << 32; (EE_LONG)(r) | ((EE_LONG)(g) << 8) | ((EE_LONG)(b) << 16) | ((EE_LONG)(a) << 24) | q_; })
 
-#define XYZ(x, y) ((long)(x) | ((long)(y) << 16) | ((long)0xFFFE524F << 32))
+#define XYZ(x, y) ((EE_LONG)(x) | ((EE_LONG)(y) << 16) | ((EE_LONG)0xFFFE524F << 32))
 
 static void drawGripGaugeBase(int *in, int *out, float t)
 {
@@ -163,7 +164,7 @@ static void drawGripGaugeBase(int *in, int *out, float t)
 
     makeRing(in, D_0017AFF0 * 20.0f, 0.0f);
     makeRing(out, D_0017AFF0 * 20.0f + 2.0f, 0.0f);
-    gsReg(0, (long)5 | ((long)1 << 3) | ((long)(fadeAlpha() != 1.0f) << 6) | ((long)(fadeAlpha() == 1.0f) << 7));
+    gsReg(0, (EE_LONG)5 | ((EE_LONG)1 << 3) | ((EE_LONG)(fadeAlpha() != 1.0f) << 6) | ((EE_LONG)(fadeAlpha() == 1.0f) << 7));
     gsReg(1, RGBAQ(r, g, b, (int)(fadeAlpha() * 64.0f)));
     gsReg(4, XYZ(0x8A00, (0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) << 4));
     for (i = 0; i < 0x2C; i++)
@@ -213,45 +214,45 @@ static void drawGripGaugeFill(int *buf)
 {
     float new_var;
     int i;
-    long mode;
+    EE_LONG mode;
     float t;
     int *q;
-    long z, z2;
+    EE_LONG z, z2;
     int *q2;
     int r, g, bb;
 
     new_var = 42.0f;
     makeRing_h4(buf, D_0017AFF0 * 20.0f * D_0017B008.f8);
     gsReg(0, 0x4D);
-    gsReg(1, ((long)(int)(B_0019CCD0_v3.f4 * D_0017B000 * 128.0f) << 0x18) | (((long)0x3F800000 << 0x10 | 0xA3) << 0x10 | 0x93B9));
-    gsReg(4, ((long)((0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) * 0x10) << 0x10) | ((long)0xFFFE524F << 0x20) | 0x8A00);
+    gsReg(1, ((EE_LONG)(int)(B_0019CCD0_v3.f4 * D_0017B000 * 128.0f) << 0x18) | (((EE_LONG)0x3F800000 << 0x10 | 0xA3) << 0x10 | 0x93B9));
+    gsReg(4, ((EE_LONG)((0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) * 0x10) << 0x10) | ((EE_LONG)0xFFFE524F << 0x20) | 0x8A00);
     t = 1.0f - D_0017B008.f8;
-    { register float bv asm("$f7") = B_0019CCD0_v3.f4; register float dv asm("$f8") = D_0017B000;
-    { register float gm asm("$f5") = t * 38.0f; register float bm asm("$f6") = t * new_var;
-    register float gf asm("$f4"); register float bf asm("$f2"); register float rf asm("$f3");
+    { register float bv REGPIN("$f7") = B_0019CCD0_v3.f4; register float dv REGPIN("$f8") = D_0017B000;
+    { register float gm REGPIN("$f5") = t * 38.0f; register float bm REGPIN("$f6") = t * new_var;
+    register float gf REGPIN("$f4"); register float bf REGPIN("$f2"); register float rf REGPIN("$f3");
     rf = t * 46.0f + 139.0f;
     gf = gm + 109.0f; bf = bm + 121.0f;
     r = rf; g = gf; bb = bf; }
-    gsReg(1, (long)r | ((long)g << 8) | ((long)bb << 0x10) |
-             ((long)(int)((t * 0.0f + 128.0f - 0.0f) * (bv * dv)) << 0x18) | ((long)0xFE00 << 0x2E)); }
-    z = (long)0xFFFE524F << 0x20;
+    gsReg(1, (EE_LONG)r | ((EE_LONG)g << 8) | ((EE_LONG)bb << 0x10) |
+             ((EE_LONG)(int)((t * 0.0f + 128.0f - 0.0f) * (bv * dv)) << 0x18) | ((EE_LONG)0xFE00 << 0x2E)); }
+    z = (EE_LONG)0xFFFE524F << 0x20;
     q = buf;
     for (i = 0; i < 0x2C; i++) {
-        gsReg(4, (long)q[0] | ((long)q[1] << 0x10) | z);
+        gsReg(4, (EE_LONG)q[0] | ((EE_LONG)q[1] << 0x10) | z);
         q += 4;
     }
-    gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+    gsReg(4, (EE_LONG)buf[0] | ((EE_LONG)buf[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
     mode = B_0019CCD0_v3.f4 * D_0017B000 != 1.0f ? 0x4A : 0xA;
     if (B_0019CCD0_v3.f4 * D_0017B000 == 1.0f)
         mode |= 0x80;
-    z2 = (long)0xFFFE524F << 0x20;
+    z2 = (EE_LONG)0xFFFE524F << 0x20;
     gsReg(0, mode);
     q2 = buf;
     for (i = 0; i < 0x2C; i++) {
-        gsReg(4, (long)q2[0] | ((long)q2[1] << 0x10) | z2);
+        gsReg(4, (EE_LONG)q2[0] | ((EE_LONG)q2[1] << 0x10) | z2);
         q2 += 4;
     }
-    gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+    gsReg(4, (EE_LONG)buf[0] | ((EE_LONG)buf[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
 }
 
 static void drawGripGaugeMask(int *buf)
@@ -259,17 +260,17 @@ static void drawGripGaugeMask(int *buf)
     int i;
 
     makeRing(buf, D_0017AFF0 * 20.0f, D_0017B010 * 4.0f * 3.1415927f);
-    gsReg(0, (long)2 | ((long)(fadeAlpha() != 1.0f) << 6) | ((long)(fadeAlpha() == 1.0f) << 7));
-    gsReg(1, ((long)(int)(fadeAlpha() * 128.0f) << 0x18) | (((long)0x3F800000 << 0x10 | 0xFF) << 0x10 | 0xFFFF));
+    gsReg(0, (EE_LONG)2 | ((EE_LONG)(fadeAlpha() != 1.0f) << 6) | ((EE_LONG)(fadeAlpha() == 1.0f) << 7));
+    gsReg(1, ((EE_LONG)(int)(fadeAlpha() * 128.0f) << 0x18) | (((EE_LONG)0x3F800000 << 0x10 | 0xFF) << 0x10 | 0xFFFF));
     for (i = 0; i < 0x2C; i++)
-        gsReg((i & 1) ? 0xC : 4, (long)buf[i * 4] | ((long)buf[i * 4 + 1] << 0x10) | ((long)0xFFFE524F << 0x20));
-    gsReg(4, (long)buf[0] | ((long)buf[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+        gsReg((i & 1) ? 0xC : 4, (EE_LONG)buf[i * 4] | ((EE_LONG)buf[i * 4 + 1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
+    gsReg(4, (EE_LONG)buf[0] | ((EE_LONG)buf[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
 }
 
 static void drawGripGaugeTrail(int *in, int *out)
 {
     int i;
-    long z;
+    EE_LONG z;
     float zero = 0.0f;
 
     if (D_0017B018_v7.f8 > zero) {
@@ -316,19 +317,19 @@ static void drawGripGaugeTrail(int *in, int *out)
         D_0017B004 = -(B_0019CC50[0].r - 1.0f) / 6.0f + 1.0f;
     if (B_0019CC50[0].a > 0.0f) {
         makeRing(out, B_0019CC50[D_0017B028 - 1].r * 20.0f, zero);
-        gsReg(0x42, ((long)0x80 << 0x20) | 0x48);
+        gsReg(0x42, ((EE_LONG)0x80 << 0x20) | 0x48);
         gsReg(0, 0x4C);
-        z = (long)0xFFFE524F << 0x20;
+        z = (EE_LONG)0xFFFE524F << 0x20;
         for (i = 0; i < 0x2C; i++) {
             gsReg(1, 0x3F80000000FFFFFFLL);
-            gsReg(4, (long)out[i * 4] | ((long)out[i * 4 + 1] << 0x10) | z);
-            gsReg(1, ((long)(int)(B_0019CCD0_v3.f4 * D_0017B004 * 64.0f * B_0019CC50[0].a) << 0x18) | 0x3F80000000FFFFFFLL);
-            gsReg(4, (long)in[i * 4] | ((long)in[i * 4 + 1] << 0x10) | z);
+            gsReg(4, (EE_LONG)out[i * 4] | ((EE_LONG)out[i * 4 + 1] << 0x10) | z);
+            gsReg(1, ((EE_LONG)(int)(B_0019CCD0_v3.f4 * D_0017B004 * 64.0f * B_0019CC50[0].a) << 0x18) | 0x3F80000000FFFFFFLL);
+            gsReg(4, (EE_LONG)in[i * 4] | ((EE_LONG)in[i * 4 + 1] << 0x10) | z);
         }
         gsReg(1, 0x3F80000000FFFFFFLL);
-        gsReg(4, (long)out[0] | ((long)out[1] << 0x10) | ((long)0xFFFE524F << 0x20));
-        gsReg(1, ((long)(int)(B_0019CCD0_v3.f4 * D_0017B004 * 64.0f * B_0019CC50[0].a) << 0x18) | 0x3F80000000FFFFFFLL);
-        gsReg(4, (long)in[0] | ((long)in[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+        gsReg(4, (EE_LONG)out[0] | ((EE_LONG)out[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
+        gsReg(1, ((EE_LONG)(int)(B_0019CCD0_v3.f4 * D_0017B004 * 64.0f * B_0019CC50[0].a) << 0x18) | 0x3F80000000FFFFFFLL);
+        gsReg(4, (EE_LONG)in[0] | ((EE_LONG)in[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
     }
 }
 
@@ -358,25 +359,25 @@ static void drawGripGaugeWave(char *obj, int *in, int *out)
     UV uv = RO_00180230;
     int i;
     int alpha;
-    long z;
+    EE_LONG z;
 
     alpha = (int)(*(float *)(obj + 0x14) * 128.0f * (B_0019CCD4 * D_0017AFFC));
     makeRing_h8(in, D_0017AFF0 * 20.0f, 0.0f);
     makeRing_h8(out, D_0017AFF0 * 20.0f + 8.0f, 0.0f);
-    gsReg(0x42, ((long)0x80 << 0x20) | 0x44);
+    gsReg(0x42, ((EE_LONG)0x80 << 0x20) | 0x44);
     gsReg(0, 0x54);
-    z = (long)0xFFFE524F << 0x20;
-    gsReg(1, ((long)alpha << 0x18) | 0x3F80000000808080LL);
+    z = (EE_LONG)0xFFFE524F << 0x20;
+    gsReg(1, ((EE_LONG)alpha << 0x18) | 0x3F80000000808080LL);
     for (i = 0; i < 0x2C; i++) {
-        gsReg(2, (long)uv.u0 | ((long)uv.v0 << 0x20));
-        gsReg(4, (long)in[i * 4] | ((long)in[i * 4 + 1] << 0x10) | z);
-        gsReg(2, (long)uv.u1 | ((long)uv.v1 << 0x20));
-        gsReg(4, (long)out[i * 4] | ((long)out[i * 4 + 1] << 0x10) | z);
+        gsReg(2, (EE_LONG)uv.u0 | ((EE_LONG)uv.v0 << 0x20));
+        gsReg(4, (EE_LONG)in[i * 4] | ((EE_LONG)in[i * 4 + 1] << 0x10) | z);
+        gsReg(2, (EE_LONG)uv.u1 | ((EE_LONG)uv.v1 << 0x20));
+        gsReg(4, (EE_LONG)out[i * 4] | ((EE_LONG)out[i * 4 + 1] << 0x10) | z);
     }
-    gsReg(2, (long)uv.u0 | ((long)uv.v0 << 0x20));
-    gsReg(4, (long)in[0] | ((long)in[1] << 0x10) | ((long)0xFFFE524F << 0x20));
-    gsReg(2, (long)uv.u1 | ((long)uv.v1 << 0x20));
-    gsReg(4, (long)out[0] | ((long)out[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+    gsReg(2, (EE_LONG)uv.u0 | ((EE_LONG)uv.v0 << 0x20));
+    gsReg(4, (EE_LONG)in[0] | ((EE_LONG)in[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
+    gsReg(2, (EE_LONG)uv.u1 | ((EE_LONG)uv.v1 << 0x20));
+    gsReg(4, (EE_LONG)out[0] | ((EE_LONG)out[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
 }
 
 static inline void makeRing_h10(int *p, float radius, float phase)
@@ -405,20 +406,20 @@ static void drawGripGaugeFlash(float *o, int *p)
     float alpha = B_0019CCD0_v3.f4 * D_0017AFFC;
     int inner = (int)(o[5] * 0.0f * alpha);
     int outer = (int)(o[5] * 128.0f * alpha);
-    long c;
+    EE_LONG c;
     int i;
 
     makeRing_h10(p, D_0017AFF0 * 20.0f * o[3], 0.0f);
-    gsReg(0x42, ((long)0x80 << 0x20) | 0x48);
+    gsReg(0x42, ((EE_LONG)0x80 << 0x20) | 0x48);
     gsReg(0, 0x4D);
     c = 0x3F80000000FFFFFFLL;
-    gsReg(1, ((long)outer << 0x18) | c);
-    gsReg(4, ((long)((0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) << 4) << 0x10) | ((long)0xFFFE524F << 0x20) | 0x8A00);
-    gsReg(1, ((long)inner << 0x18) | c);
+    gsReg(1, ((EE_LONG)outer << 0x18) | c);
+    gsReg(4, ((EE_LONG)((0x8A0 - ((0x1C0 - getDrawScreenHeight()) >> 1)) << 4) << 0x10) | ((EE_LONG)0xFFFE524F << 0x20) | 0x8A00);
+    gsReg(1, ((EE_LONG)inner << 0x18) | c);
     for (i = 0; i < 0x2C; i++) {
-        gsReg(4, (long)p[i * 4] | ((long)p[i * 4 + 1] << 0x10) | ((long)0xFFFE524F << 0x20));
+        gsReg(4, (EE_LONG)p[i * 4] | ((EE_LONG)p[i * 4 + 1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
     }
-    gsReg(4, (long)p[0] | ((long)p[1] << 0x10) | ((long)0xFFFE524F << 0x20));
+    gsReg(4, (EE_LONG)p[0] | ((EE_LONG)p[1] << 0x10) | ((EE_LONG)0xFFFE524F << 0x20));
 }
 
 static inline float lifebarWaveCalc(LifebarWave *w)
@@ -435,7 +436,7 @@ static inline float lifebarWaveCalc(LifebarWave *w)
             {
                 float a = t * 3.14159265f;
 
-                __asm__ __volatile__("" ::: "memory");
+                ASM_BARRIER_VOLATILE("" ::: "memory");
                 out = w->amp * iosGetSinf(a / w->period);
             }
         }
@@ -452,7 +453,7 @@ static void drawGripGauge(float dt)
     float g;
     float t;
     float x;
-    register float s asm("$f20"); /* the Original keeps the gauge scale in $f20 */
+    register float s REGPIN("$f20"); /* the Original keeps the gauge scale in $f20 */
 
     s = 1.0f;
     g = getPlayerMaxGripRatio();
@@ -485,7 +486,7 @@ static void drawGripGauge(float dt)
     texTransRequest(texSearchMopByName(RO_00180240), 0, 0);
     gsRegBegin();
     gsReg(0x47, 0x31001);
-    gsReg(0x42, (0x80L << 32) | 0x44);
+    gsReg(0x42, (0x80LL << 32) | 0x44);
     drawGripGaugeBase(buf, buf2, s);
     drawGripGaugeFill(buf);
     drawGripGaugeTrail(buf, buf2);
@@ -745,7 +746,7 @@ static void drawWeaponSprites(Layout *self, float t)
 
         if (d < 0.0f) {
             b = -1.0f;
-            __asm__("");
+            ASM_BARRIER("");
             goto cmp;
         }
         if (!(0.0f < d))
@@ -1061,7 +1062,7 @@ static void drawWeaponSpritesB(Layout *self, float t)
 
         if (d < 0.0f) {
             b = -1.0f;
-            __asm__("");
+            ASM_BARRIER("");
             goto cmp;
         }
         if (!(0.0f < d))

@@ -1,6 +1,8 @@
 #ifndef MANAGER_MESH_H
 #define MANAGER_MESH_H
 
+#include "port.h"
+
 typedef struct {
     char *buf[2]; /* the two packet buffers */
     int count;
@@ -12,7 +14,7 @@ typedef struct {
     char name[1];
 } MeshClass;
 typedef struct {
-    unsigned long dmaTag;
+    unsigned EE_LONG dmaTag;
     unsigned int vifCycle;
     unsigned int vifUnpack;
     float matrix[16];
@@ -20,7 +22,7 @@ typedef struct {
     unsigned int padding[3];
 } MatrixPacket;
 typedef struct {
-    unsigned long dmaTag;
+    unsigned EE_LONG dmaTag;
     unsigned int vifCycle;
     unsigned int vifUnpack;
     float matrix[2][16];

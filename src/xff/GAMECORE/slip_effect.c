@@ -1,4 +1,5 @@
 /* The player's slip effect. */
+#include "port.h"
 #include "common.h"
 
 typedef struct { char b[0x10]; } __attribute__((aligned(16))) Q;
@@ -6,7 +7,7 @@ typedef struct { char b[0x10]; } __attribute__((aligned(16))) Q;
 typedef union { s128 q; char *p; } QU;
 
 typedef union {
-    long l;
+    EE_LONG l;
     int i[2];
 } SlipVal;
 
@@ -17,7 +18,7 @@ typedef struct {
 
 extern char *GetCharacterClass(int);
 extern int GetGeometryPointerCollisionDB(void *);
-extern long *GetCollisionDBAttributeAdr(int);
+extern EE_LONG *GetCollisionDBAttributeAdr(int);
 extern void *GetGeometryPointerSurfacePlane(void *);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
@@ -37,8 +38,8 @@ extern int ScriptRequestEffectDef_PLA_SLIP;
 
 static inline void setPR(char *lc, Q *pos, Q *rot)
 {
-    register char *p __asm__("$6"); /* pinned to match */
-    register char *r __asm__("$5"); /* pinned to match */
+    register char *p REGPIN("$6"); /* pinned to match */
+    register char *r REGPIN("$5"); /* pinned to match */
     p = *(char **)(lc + 0x134);
     ((QU *)p)->q = *(s128 *)pos;
     r = *(char **)(lc + 0x13C);
@@ -53,7 +54,7 @@ static void player_updateSlipEffect(int a00, char *st)
     Q rot;
     Q tmp;
     char mat[0x40] __attribute__((aligned(16)));
-    register int gone __asm__("$19"); /* pinned to match */
+    register int gone REGPIN("$19"); /* pinned to match */
     char *cc;
     int mode;
     char *geo;
@@ -65,7 +66,7 @@ static void player_updateSlipEffect(int a00, char *st)
     if (*(int *)(cc + 0x124) != 0 && *(signed char *)(cc + 0x10A1) != 0 && mode == ControlMode_PLAYER_DEFAULT
         && (geo = cc + 0xC0, dbp = GetGeometryPointerCollisionDB(geo), dbp != 0)) {
         {
-            register long attr;
+            register EE_LONG attr;
             register Q *qp;
             int obj;
             char *plane;
@@ -95,7 +96,7 @@ static void player_updateSlipEffect(int a00, char *st)
             GetGeometryPointerPosition(&pos, geo);
             if (*(int *)st != 0) {
                 setPR(GetLayoutClass(*(int *)st), &pos, &rot);
-                if (*(long *)(st + 8) != attr) {
+                if (*(EE_LONG *)(st + 8) != attr) {
                     mk = 1;
                     isysRequestDeleteObj(*(int *)st);
                     *(int *)st = 0;
@@ -110,12 +111,12 @@ static void player_updateSlipEffect(int a00, char *st)
                 {
                     char *q = mat;
 
-                    __asm__("" : "+r"(q)); /* needed to match */
+                    ASM_BARRIER("" : "+r"(q)); /* needed to match */
                     SetGeometryPointerNodePosState(q, obj, 0, IdentityQuaternion, ZeroPoint);
                 }
                 ExecEff(ScriptRequestEffectDef_PLA_SLIP, a0, a0, 0, mat);
                 *(int *)st = obj;
-                *(long *)(st + 8) = attr;
+                *(EE_LONG *)(st + 8) = attr;
             }
         }
     } else {

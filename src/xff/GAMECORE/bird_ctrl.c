@@ -1,4 +1,5 @@
 /* The bird controller: flight steering, attack passage points and the bird's root motion. */
+#include "port.h"
 #include "object_class.h"
 #include "gamecore/bird_ctrl.h"
 #include "vu0.h"
@@ -527,7 +528,7 @@ inline static void blend4(Vec *out, Vec *b, Vec *a, float t)
   dsign.f = vu0_dot4(a, b);
   if (dsign.i < 0)
   {
-    register Vec *n __asm__("$3") = b;
+    register Vec *n REGPIN("$3") = b;
 
     negate4(n);
   }
@@ -563,7 +564,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   {
     float zero = 0.0f;
 
-    __asm__("" : "+f"(zero));
+    ASM_BARRIER("" : "+f"(zero));
     GetQuaternionByEulerYXZ(&a, zero, 0.0f, ctrl->x230);
   }
   vu0_quatMul(&p->xD0, w.obj->quat, &a);
@@ -581,7 +582,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
     {
       Vec *q = &p->xD0;
 
-      __asm__ __volatile__("" : "+r"(q));
+      ASM_BARRIER_VOLATILE("" : "+r"(q));
       e.q = q->q;
       blend4(q, &e, &d, t);
     }
@@ -589,19 +590,19 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   vu0_normalize4(&p->xD0);
   {
 
-        register float *m __asm__("$2") = w.mat[0];
+        register float *m REGPIN("$2") = w.mat[0];
     quatToMatrix(m, (float *) (&p->xD0));
     m += 12;
     vu0_clear(m);
   }
   inv = w.inv[0];
   mat = w.mat[0];
-  __asm__("" : "+r"(inv), "+r"(mat));
+  ASM_BARRIER("" : "+r"(inv), "+r"(mat));
   matInverse(inv, mat);
   {
     Vec *z = &ZUnitVector;
 
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     vu0_apply(&p->x170, mat, z);
   }
   getTurnAndPitchFromDir(&p->x170, &p->x180, &p->x184);
@@ -822,7 +823,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
 /* matApply with its destination pinned to a3. */
 static inline void matApplyA3(float *out, float *m, float *v)
 {
-    register float *o_ asm("$7") = out;
+    register float *o_ REGPIN("$7") = out;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -839,7 +840,7 @@ static inline void matApplyA3(float *out, float *m, float *v)
 /* matApply with its destination pinned to a2. */
 static inline void matApplyA2(float *out, float *m, float *v)
 {
-    register float *o_ asm("$6") = out;
+    register float *o_ REGPIN("$6") = out;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -994,7 +995,7 @@ static int birdGetPathPoint(void *out, Tmp *o)
     switch (w->x154) {
     case 3:
         {
-        register Vec *ap __asm__("$4") = &a;
+        register Vec *ap REGPIN("$4") = &a;
         vu0_sub4(ap, (char *)&w->x160, *(void **)(((char *)o->obj) + 0x134));
         vu0_sub4(&b, (char *)&w->x160, (char *)&w->x170);
         a.v.y = 0.0f;
@@ -1088,7 +1089,7 @@ int getCalcAttackPassagePoint2(void *out, Tmp *o)
     vu0_unit3(&dir);
     len = vu0_lengthSq3(&dir);
     zero = 0.0f;
-    __asm__("" : "+f"(zero));
+    ASM_BARRIER("" : "+f"(zero));
     if (len == zero) {
         vu0_sub4(&dir, pos, *(char **)((char *)(((char *)o->obj)) + 0x138));
         dir.v.y = zero;
@@ -1324,7 +1325,7 @@ static void birdFlyTowardPoint(u_long128 *pos, float *dir, int arg2, int arg3, i
     {
         u_long128 start = *pos;
 
-        __asm__ __volatile__("" : "=r"(wk) : "0"(((char *)obj->owner)));
+        ASM_COPY(wk, ((char *)obj->owner));
         *(u_long128 *)p = start;
     }
     pw = *(char **)&obj->x4;
@@ -1339,7 +1340,7 @@ static void birdFlyTowardPoint(u_long128 *pos, float *dir, int arg2, int arg3, i
             arg2 = 0;
             arg3 = 0;
             *(u_long128 *)p = *(u_long128 *)((char *)obj + 0x110);
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             wk->x40 = 1;
         } else {
             birdKeepPathHeight(p, pos, dir, obj);
@@ -1648,12 +1649,12 @@ static void birdUpdateFlight(Tmp *p)
         one = 1.0f;
         s20.v.w = one;
         {
-        register Vec *step __asm__("$4") = &s10;
+        register Vec *step REGPIN("$4") = &s10;
 
-        __asm__("" : "+r"(step));
+        ASM_BARRIER("" : "+r"(step));
         vu0_scale4(step, &s20, c->xF8);
-        __asm__ volatile("");
-        __asm__("" : : : "$2");
+        ASM_BARRIER_VOLATILE("");
+        ASM_BARRIER("" : : : "$2");
         vu0_add3(&s0, p->target, step);
         }
         s0.v.w = one;
@@ -1708,9 +1709,9 @@ static void birdUpdateFlight(Tmp *p)
           vu0_clear(s60.f);
           s60.v.z = p->chr->x9E0.v.z * d;
           quatToMatrix(s80.f, p->obj->quat->f);
-          __asm__("" : : : "$3");
+          ASM_BARRIER("" : : : "$3");
           vu0_clear(sB0.f);
-          __asm__ volatile("");
+          ASM_BARRIER_VOLATILE("");
           vu0_apply(&s60, &s80, &s60);
           vu0_add3(p->obj->pos, &s70, &s60);
         d2 = p->chr->x4E4;
@@ -1728,7 +1729,7 @@ static void birdUpdateFlight(Tmp *p)
         }
         c->x150 = d2;
         {
-          register Vec *pos __asm__("$3") = p->obj->pos;
+          register Vec *pos REGPIN("$3") = p->obj->pos;
 
           pos->v.y += c->x150;
         }
@@ -1820,7 +1821,7 @@ static void birdUpdateFlight(Tmp *p)
       s0.v.w = 1.0f;
       s0.v.z = 0;
       quatToMatrix(s10.f, p->obj->quat->f);
-      __asm__ volatile("");
+      ASM_BARRIER_VOLATILE("");
       vu0_clear(s40.f);
       vu0_apply(&s0, &s10, &s0);
       vu0_add3(p->obj->pos, p->obj->pos, &s0);
@@ -1845,9 +1846,9 @@ static void birdUpdateFlight(Tmp *p)
         blend4_Root(out, &s60, &s40, t);
       }
       {
-        register float *row __asm__("$3") = s0.f;
+        register float *row REGPIN("$3") = s0.f;
 
-        __asm__("" : "+r"(row));
+        ASM_BARRIER("" : "+r"(row));
         quatToMatrix(row, p->obj->quat->f);
         row += 12;
         vu0_clear(row);
@@ -1879,9 +1880,9 @@ static void birdUpdateFlight(Tmp *p)
       vu0_quatMul(p->obj->quat, &p->xD0, &s60);
       vu0_normalize4(p->obj->quat);
       {
-        register float *row __asm__("$3") = s0.f;
+        register float *row REGPIN("$3") = s0.f;
 
-        __asm__("" : "+r"(row));
+        ASM_BARRIER("" : "+r"(row));
         quatToMatrix(row, p->obj->quat->f);
         row += 12;
         vu0_clear(row);
@@ -1935,12 +1936,12 @@ static void birdUpdateFlight(Tmp *p)
   {
     GetStabYRotQuaternion(&s0, p->obj->quat);
     {
-      register float *rows __asm__("$3") = s10.f;
+      register float *rows REGPIN("$3") = s10.f;
 
-      __asm__("" : "+r"(rows));
+      ASM_BARRIER("" : "+r"(rows));
       quatToMatrix(rows, s0.f);
     }
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     vu0_clear(s40.f);
     vu0_apply(&s50, &s10, &p->chr->x9E0);
     vu0_add3(p->obj->pos, p->obj->pos, &s50);
@@ -1951,7 +1952,7 @@ static void birdUpdateFlight(Tmp *p)
     Pass *info = p->x1C;
     char *walk = c->xC0;
 
-    __asm__("" : : : "memory");
+    ASM_BARRIER("" : : : "memory");
     if (info->x4 == walk && chr->x360)
       p->obj->pos->q = c->x120.q;
     c->x224 = vu0_length3b(&p->chr->x9E0) * gcGlobalVar.x194;
@@ -1963,7 +1964,7 @@ end:
 
 inline static void quatToMatrixPinned(float *out, float *quat)
 {
-  register float *src __asm__("$2") = quat;
+  register float *src REGPIN("$2") = quat;
 
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"

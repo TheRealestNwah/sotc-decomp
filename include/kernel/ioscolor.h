@@ -1,13 +1,15 @@
 #ifndef KERNEL_IOSCOLOR_H
 #define KERNEL_IOSCOLOR_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
-    long lo, hi;
+    EE_LONG lo, hi;
 } Mvec;
 
-typedef union { long words[2]; int i[4]; s128 q; } IVector;
+typedef union { EE_LONG words[2]; int i[4]; s128 q; } IVector;
 
 void iosIColAddVecXYZ(int *out, int col, int r, int g, int b);
 void iosUcharColClampAdd(unsigned char *r, unsigned char *g, unsigned char *b, int ar, int ag, int ab);

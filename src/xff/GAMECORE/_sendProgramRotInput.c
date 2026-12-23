@@ -1,4 +1,5 @@
 /* Scripted turn input: when the character's turn setup (cc+0x1C0, int +0x74 degrees) is nonzero and the work struct's +4 flag is clear, builds the layout's matrix (quaternion +0x13C, position +0x134), inverts it in place, transforms the input vector, flattens y, normalises, takes atan2(x, z) and asks calcProgRotRatio for the turn rate; with a nonzero rate and |angle| above the threshold it switches to ScriptCtrlDef_SCRGoR / SCRGoL and feeds SCRCharaTurnDirectInput (+/- rate). The register pins give the Original's allocation (zero in $f1, layout in a1, position and quaternion loaded into a0 and v0, matrix in v1). */
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 
@@ -22,8 +23,8 @@ extern void SCRCharaTurnDirectInput(int, float);
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
-    register float *q asm("$2") = quat;
-    register float *o asm("$3") = out;
+    register float *q REGPIN("$2") = quat;
+    register float *o REGPIN("$3") = out;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -63,7 +64,7 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
     Vec4 m[4];
     Vec4 v;
     ObjCharacter *cc;
-    register char *lay asm("$5");
+    register char *lay REGPIN("$5");
     char *p;
     float ang;
     float r;
@@ -72,14 +73,14 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
     lay = GetLayoutClass(obj);
     p = *(char **)(cc->anim);
     {
-        register float z asm("$f1") = 0.0f;
+        register float z REGPIN("$f1") = 0.0f;
 
         if ((float)*(int *)(p + 0x74) == z)
             return 0;
     }
     if (*(int *)(w + 4) != 0)
         return 0;
-    { register float *pp asm("$4") = ((ObjLayout *)lay)->worldPos; register float *qq asm("$2") = ((ObjLayout *)lay)->worldQuat; quatPosToMatrix(m[0], qq, pp); }
+    { register float *pp REGPIN("$4") = ((ObjLayout *)lay)->worldPos; register float *qq REGPIN("$2") = ((ObjLayout *)lay)->worldQuat; quatPosToMatrix(m[0], qq, pp); }
     vu0_invert(m[0], m[0]);
     vu0_apply(v, m[0], vin);
     *(int *)&v[1] = 0;

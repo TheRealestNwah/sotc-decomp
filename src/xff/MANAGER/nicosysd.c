@@ -1,5 +1,6 @@
 /* MANAGER nicosysd link (func_000DEE30 .. nicosysdInit): exchanges packets with the NICOSYSD server on the
    development host. */
+#include "port.h"
 #include "manager/nicosysd.h"
 
 typedef struct {
@@ -83,7 +84,7 @@ static inline int recvAll(int fd, char *buf, int size)
 /* recvAll with a pin, as func_000DEE30's second receive loop needs. */
 static inline int recvAllPinned(int fd, char *buf, int size)
 {
-    register int got asm("$16");
+    register int got REGPIN("$16");
     int r;
 
     got = 0;
@@ -107,7 +108,7 @@ static int func_000DEE30(int fd, char *buf, int size)
 {
     int done = 0;
     int n;
-    register int rest asm("$6");
+    register int rest REGPIN("$6");
     int ac;
 
     if (B_001507B0 < size) {
@@ -132,11 +133,11 @@ static int func_000DEE30(int fd, char *buf, int size)
         if (rest != 0) {
             ac = B_001507AC;
             if (ac == 1) {
-                register int m asm("$16");
+                register int m REGPIN("$16");
                 int z;
 
                 m = rest;
-                __asm__("" : "+r"(m));
+                ASM_BARRIER("" : "+r"(m));
                 z = m;
                 if (m >= 2)
                     z = ac;

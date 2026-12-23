@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/game_camera_param.h"
@@ -178,7 +179,7 @@ char *get_best_mode_manager(char *list, char *a1, char *a2)
                 continue;
             {
                 float z = 0.0f;
-                __asm__("" : "+f"(z));
+                ASM_BARRIER("" : "+f"(z));
                 if (*(int *)(prm + 0xA8) == 1)
                     pitch = z;
             }
@@ -1208,20 +1209,20 @@ static void blendYawPitch(PoseAngles *out, PoseAngles *a, PoseAngles *b, float w
 {
     float fb = b->yaw;
     float fa = a->yaw;
-    register float x __asm__("$f1") = fb;
-    register float y __asm__("$f4") = fa;
-    register float d __asm__("$f2") = x - y;
+    register float x REGPIN("$f1") = fb;
+    register float y REGPIN("$f4") = fa;
+    register float d REGPIN("$f2") = x - y;
     float r;
 
     if (d < 0.0f ? d >= -180.0f : d <= 180.0f) {
         r = wa * fa + wb * fb;
     } else {
         if (fa < 0.0f) {
-            { register float k __asm__("$f0") = 360.0f; y = fa + k; }
+            { register float k REGPIN("$f0") = 360.0f; y = fa + k; }
         } else if (fb < 0.0f) {
-            { register float k __asm__("$f0") = 360.0f; x = fb + k; }
+            { register float k REGPIN("$f0") = 360.0f; x = fb + k; }
         }
-        { register float p __asm__("$f0") = wa * y; r = p + wb * x; }
+        { register float p REGPIN("$f0") = wa * y; r = p + wb * x; }
         if (r > 180.0f) {
             r = r - 360.0f;
         }

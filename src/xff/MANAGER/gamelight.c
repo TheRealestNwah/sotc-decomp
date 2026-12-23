@@ -1,6 +1,7 @@
 /* Game lights (point and spot lights in the stage), and the setup of global lights by type
  * (func_0007C670, AddGlLightMan). The Original file name is unknown. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/gamelight.h"
 
@@ -436,7 +437,7 @@ int NewCreateGameLightClass(int flags, int id)
     void **group;
 
     for (group = isysGroupForFirst(man + MAN_GROUP_FREE, 0); group != 0; ) {
-        register int zero asm("$6") = 0;
+        register int zero REGPIN("$6") = 0;
 
         obj = *group;
         light = getObjWork(obj, OBJ_GAME_LIGHT);
@@ -473,7 +474,7 @@ int NewCreateGameLightClass(int flags, int id)
         light->distanceLimit = 100.0f;
         light->id = id;
         light->cosInner = -1.0f;
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         light->nearLimit = 0.0f;
         light->cosOuter = -1.0f;
         light->userFunc = 0;
@@ -506,7 +507,7 @@ void *AddGaLightMan(GameLightDef *def, void *arg)
     char *man;
     GameLight *w = 0;
     int found;
-    register void **node asm("$16");
+    register void **node REGPIN("$16");
     unsigned char *last;
     char *lman;
     int match;
@@ -699,7 +700,7 @@ static inline void setSpotLight(char *w, char *src)
     float *p = (float *)(w + 0xF0);
     Vec4 v;
     Vec4 t;
-    register float m asm("$f1");
+    register float m REGPIN("$f1");
     float r;
     float len;
 
@@ -716,9 +717,9 @@ static inline void setSpotLight(char *w, char *src)
     v[1] = m;
     v[2] = m;
     r = vecLengthSq(v);
-{ float *d = t; float *e; __asm__ __volatile__(""); e = (float*)(w+0xE0); vu0_sub3(d, p, e); }
+{ float *d = t; float *e; ASM_BARRIER_VOLATILE(""); e = (float*)(w+0xE0); vu0_sub3(d, p, e); }
     vu0_sub3(v, v, t);
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     len = vu0_sqrt(vecLengthSq(p));
     *(float *)(w + 0x134) = len;
     *(float *)(w + 0x118) = r;

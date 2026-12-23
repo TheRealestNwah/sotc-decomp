@@ -1,6 +1,8 @@
 #ifndef GAMECORE_GAMEUTIL_H
 #define GAMECORE_GAMEUTIL_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -39,8 +41,8 @@ typedef struct {
     int valid; /* 0x4 */
     int contact; /* 0x8 */
     int pad0C;
-    long attribute; /* 0x10 */
-    long pad18;
+    EE_LONG attribute; /* 0x10 */
+    EE_LONG pad18;
     s128 normal; /* 0x20 */
     s128 pos; /* 0x30 */
     s128 objPos; /* 0x40 */

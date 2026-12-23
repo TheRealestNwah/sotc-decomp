@@ -9,6 +9,7 @@
    together these give the Original's hit = 0 placement and flags register.
 
    meet2ColJudge: accepts every collision surface whose attribute class is not 0x30000000. */
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -56,7 +57,7 @@ extern void GetMotionMatrixOfTargetFromParent(void *, void *, void *, void *, vo
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
 extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, int (*)(void *), int);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 static int meet2ColJudge(void *);
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
 
@@ -186,7 +187,7 @@ void nico_Meet2Main(MeetWork *w)
         x = E->rx * E->blend + L.pos.f[0] * (1.0f - E->blend);
         GetQuaternionByEulerYXZ((Vec *)((char *)w->quats + o16), x, L.pos.f[1], L.pos.f[2]);
     } else {
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
     }
     GetMotionMatrixOfTargetFromParent(w->p8, w->pC, w->skel, w->quats, w->pB4, w->pB8, node);
     GetMotionMatrixOfTargetFromParent(w->p8, w->pC, w->skel, w->quats, w->pB4, w->pB8, w->idx);
@@ -207,7 +208,7 @@ void nico_Meet2Main(MeetWork *w)
     vu0_add3(&L.tgt, &L.dirZ, &L.pos);
     L.tgt.f[3] = 1.0f;
     hit = 0;
-    __asm__("" : "+r"(hit));
+    ASM_BARRIER("" : "+r"(hit));
     GetMotionNodeQuaternionPosToolCoord(&L.toolq, &L.dirZ, obj, node, 0);
     flags = *(unsigned int *)(*anim + 0x68);
     cond = flags >> 3;

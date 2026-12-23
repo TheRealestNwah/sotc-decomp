@@ -1,16 +1,17 @@
 /* Collision attribute tracking: the attributes of what a character stands on. */
 
+#include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
 
 typedef struct {
-    long status;
+    EE_LONG status;
     float timer;
 } ColCont;
 
 typedef struct {
-    long status;
-    long eventStatus;
+    EE_LONG status;
+    EE_LONG eventStatus;
     int linked;
     char link[0xC];
     int hasLink;
@@ -47,7 +48,7 @@ void ColCont_Update(ColCont *c, int obj, int keep)
     }
 }
 
-int ColCont_IsColStatus(ColCont *c, long mask, long value)
+int ColCont_IsColStatus(ColCont *c, EE_LONG mask, EE_LONG value)
 {
     if (value != -1) {
         if ((c->status & mask) == value)
@@ -84,7 +85,7 @@ void ColCont2_EventAttrReset(ColCont2 *c)
     c->eventStatus = 0;
 }
 
-int ColCont2_IsColStatus(ColCont2 *c, long mask, long expected)
+int ColCont2_IsColStatus(ColCont2 *c, EE_LONG mask, EE_LONG expected)
 {
     if (expected == -1) {
         if (mask == expected)
@@ -100,7 +101,7 @@ fail:
     return 0;
 }
 
-int ColCont2_IsEventColStatus(ColCont2 *c, long mask, long expected)
+int ColCont2_IsEventColStatus(ColCont2 *c, EE_LONG mask, EE_LONG expected)
 {
     if (expected == -1) {
         if (mask == expected)

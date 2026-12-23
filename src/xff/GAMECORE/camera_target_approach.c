@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/camera_target_approach.h"
@@ -29,7 +30,7 @@ extern void GAMEUTIL_doit_status_manager(int, int, int, float);
 #define SUB3(out, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" "lqc2 vf6, 0x0(%2)\n" "vsub.xyz vf5, vf5, vf6\n" "sqc2 vf5, 0x0(%0)\n" : : "r"(out), "r"(a), "r"(b) : "memory")
 static inline float dot3(Vec4 *a, Vec4 *b)
 {
-    register float d __asm__("$2");
+    register float d REGPIN("$2");
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -156,14 +157,14 @@ static void updateApproachStatus(int arg0, char *arg1, int unused, int arg3, flo
     Vec4 *pd2init;
     Vec4 d1;
     Vec4 d2;
-    register int flag __asm__("$19") = 0;
+    register int flag REGPIN("$19") = 0;
     float z;
 
     pd2init = &d2;
     if (((int (*)(void *, void *, void *, int, char *, int))act_approach_judge_ray_check_camera_target_approach)(v0, &v30, &v40, arg0, arg1, arg3) == 0) {
         Vec4 *p = (Vec4 *)(arg1 + 0x60);
-        register Vec4 *pd1 __asm__("$4");
-        register Vec4 *pd2 __asm__("$3");
+        register Vec4 *pd1 REGPIN("$4");
+        register Vec4 *pd2 REGPIN("$3");
 
         if (((int (*)(int))GAMEUTIL_get_cur_status_status_manager)(arg0) == 1 || p->f[0x34 / 4] <= -0.6981317f ||
             (pd1 = &d1, ({ SUB3(pd1, p, &v30); }), pd2 = pd2init, ({ SUB3(pd2, p, &v40); }), z = 0.0f, d2.f[1] = z, d1.f[1] = z, dot3(pd1, pd2) <= z)) {

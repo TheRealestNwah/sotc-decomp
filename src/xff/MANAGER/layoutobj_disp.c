@@ -2,10 +2,11 @@
  * MANAGER layout object display (func_00078538 .. func_0007A930): clips, lights and draws a camera's
  * display objects.
  */
+#include "sce.h"
+#include "port.h"
 #include "manager/layoutobj_disp.h"
 #include "vu0.h"
 
-typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
 
 extern char *DldSysUndefSymbol;
 extern DispMatrix UnitMatrix;
@@ -78,11 +79,11 @@ extern void glSetLightColor(void *);
 extern void glSetLightVector(void *);
 
 extern void gsRegBegin(void);
-extern void gsReg(int reg, unsigned long value);
+extern void gsReg(int reg, unsigned EE_LONG value);
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
-extern unsigned long getFrameBufferSizeFBP(void);
+extern unsigned EE_LONG getFrameBufferSizeFBP(void);
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
@@ -93,16 +94,16 @@ static void func_00079D28(int list, void *camera, int group);
 static void func_0007A930(unsigned int vif1Stat);
 
 #define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk) \
-    ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24) | ((unsigned long)(fbmsk) << 32))
+    ((unsigned EE_LONG)(fbp) | ((unsigned EE_LONG)(fbw) << 16) | ((unsigned EE_LONG)(psm) << 24) | ((unsigned EE_LONG)(fbmsk) << 32))
 #define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld) \
-    ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20) \
-     | ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34) \
-     | ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37) | ((unsigned long)(cpsm) << 51) \
-     | ((unsigned long)(csm) << 55) | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
-#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned long)(ofx) | ((unsigned long)(ofy) << 32))
+    ((unsigned EE_LONG)(tbp) | ((unsigned EE_LONG)(tbw) << 14) | ((unsigned EE_LONG)(psm) << 20) \
+     | ((unsigned EE_LONG)(tw) << 26) | ((unsigned EE_LONG)(th) << 30) | ((unsigned EE_LONG)(tcc) << 34) \
+     | ((unsigned EE_LONG)(tfx) << 35) | ((unsigned EE_LONG)(cbp) << 37) | ((unsigned EE_LONG)(cpsm) << 51) \
+     | ((unsigned EE_LONG)(csm) << 55) | ((unsigned EE_LONG)(csa) << 56) | ((unsigned EE_LONG)(cld) << 61))
+#define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned EE_LONG)(ofx) | ((unsigned EE_LONG)(ofy) << 32))
 #define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1) \
-    ((unsigned long)(scax0) | ((unsigned long)(scax1) << 16) | ((unsigned long)(scay0) << 32) \
-     | ((unsigned long)(scay1) << 48))
+    ((unsigned EE_LONG)(scax0) | ((unsigned EE_LONG)(scax1) << 16) | ((unsigned EE_LONG)(scay0) << 32) \
+     | ((unsigned EE_LONG)(scay1) << 48))
 
 /* Where node i's camera-space matrix goes. */
 #define NODE(o, i) (&o->model->cur->nodes[0][i * 4 + ((i + 1) >> 6)])
@@ -392,9 +393,9 @@ static void func_00078C28(LayoutClass *camera, char *chr, LayoutClass *layout)
         vu0_lerp3(&middle2, end, &old2, amount);
         vu0_lerp3(&half, start, &middle, 0.5f);
         vu0_lerp3(&half2, end, &middle2, 0.5f);
-        __asm__("");
-        __asm__("");
-        __asm__("");
+        ASM_BARRIER("");
+        ASM_BARRIER("");
+        ASM_BARRIER("");
         alpha = alpha <= 1.0f ? alpha : 1.0f;
         alpha2 = alpha2 <= 1.0f ? alpha2 : 1.0f;
         glBegin(5);
@@ -564,8 +565,8 @@ void CalcLightLayoutObj(void *obj)
         SetGeoDispClassLightColMan(gd);
         {
             /* Pinned so that the second argument is set up last. */
-            register void *a0 asm("$4") = gm;
-            register char *a2 asm("$6") = (char *)&c->scale;
+            register void *a0 REGPIN("$4") = gm;
+            register char *a2 REGPIN("$6") = (char *)&c->scale;
 
             iosScaleNormalLightMatrix(a0, gm, a2);
         }

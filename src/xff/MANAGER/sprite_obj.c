@@ -1,5 +1,6 @@
 /* MANAGER sprite objects (func_00098A88 .. func_000991E8): an ISys object that draws a list of sprites, and its
    script version. */
+#include "port.h"
 #include "manager/sprite_obj.h"
 
 extern int sheetFsLanguageCode;
@@ -53,16 +54,16 @@ static void func_00098A88(void *heap, int unused, SpriteClass *list, SpriteDef *
             list->maxLayer = d->layer + 1;
         sp = spriteCreateObject(heap, tex);
         {
-            register char **b __asm__("$3") = list->sprites;
-            register int o __asm__("$2") = i << 2;
+            register char **b REGPIN("$3") = list->sprites;
+            register int o REGPIN("$2") = i << 2;
             void **slot = (void **)(o + (int)b);
-            __asm__ __volatile__("" : : "r"(slot));
+            ASM_BARRIER_VOLATILE("" : : "r"(slot));
             {
-                register void *a __asm__("$4") = sp;
-                __asm__ __volatile__("" : "+r"(a));
+                register void *a REGPIN("$4") = sp;
+                ASM_BARRIER_VOLATILE("" : "+r"(a));
                 *slot = sp;
                 d->sprite = sp;
-                __asm__ __volatile__("" : : );
+                ASM_BARRIER_VOLATILE("" : : );
                 spriteSetPosition(a, d->x, d->y);
             }
         }

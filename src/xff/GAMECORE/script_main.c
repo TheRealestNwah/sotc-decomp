@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gamecore/script_main.h"
 
 extern int ScriptSpriteMenuObjDef_SPRITE_BOOT_PROGRESSIVE_ALERT;
@@ -143,7 +144,7 @@ extern void initlayout(int a0, void *a1, int a2, int a3, int t0, int t1);
    A bare block, not do/while(0): the loop form shifts every saved register. */
 #define SCR_STACK_ENTER()                                                                          \
     {                                                                                              \
-        register int top __asm__("$4") = *(volatile int *)B_0019B860;                              \
+        register int top REGPIN("$4") = *(volatile int *)B_0019B860;                              \
         __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                          \
                              "nop\n"                                                               \
                              "addiu $2, $2, %%lo(B_0019B860)\n"                                    \
@@ -258,7 +259,7 @@ static void execCharacterObj(void)
     float clip;
 
     {
-        register int _scr_in asm("$4") = *(volatile int *)B_0019B860;
+        register int _scr_in REGPIN("$4") = *(volatile int *)B_0019B860;
         SCR_STACK_ENTER2();
     }
     thread = isysGetThisSubThread();
@@ -613,7 +614,7 @@ static void scriptMainThread(void)
 static void execNonTaskObjects(void)
 {
     {
-        register int _scr_in asm("$4") = *(volatile int *)B_0019B860;
+        register int _scr_in REGPIN("$4") = *(volatile int *)B_0019B860;
         SCR_STACK_ENTER_00096610();
     }
     execNonTaskObjectGroup();

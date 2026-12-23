@@ -1,6 +1,7 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -67,7 +68,7 @@ extern void SetGeometryPointerNodePosState(void *, void *, int, s128 *, s128 *);
 extern void *SCRGetFirstObj(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirect(void *, float *, float *, void *);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern void sheetMgrLoadSegmentIndex(void *, int, int *);
 extern char *gcGetStageData(int);
 extern int fadeChkStat(int);
@@ -92,7 +93,7 @@ extern int GetStageNumberNumber(void);
 extern void setLightParamDefault(void);
 extern void setFogParamDefault(void);
 extern void fadeIn(int, float, int);
-extern long iosGetTCountExtension(void);
+extern EE_LONG iosGetTCountExtension(void);
 extern void FlushCollisionWork(int);
 extern void UpdateAliasLayoutObjClothGeometry(int);
 extern void getClothGeometry(int, int, float, float);

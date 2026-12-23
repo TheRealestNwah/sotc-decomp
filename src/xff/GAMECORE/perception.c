@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -91,8 +92,8 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 /* quatPosToMatrix with its input pointers pinned to v1/a1. */
 static inline void quatPosToMatrixP(float *out, float *quat, float *pos)
 {
-    register float *q_ asm("$3") = quat;
-    register float *p_ asm("$5") = pos;
+    register float *q_ REGPIN("$3") = quat;
+    register float *p_ REGPIN("$5") = pos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -140,7 +141,7 @@ union PerceptionVector {
     void *pointers[4];
 };
 extern int _omakeSelectFlagChk(int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 
 static int sightSurfaceJudge(void *surface);
 
@@ -226,7 +227,7 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
     char out[0x40];
     ObjCharacter *ch = GetCharacterClass(obj);
     ObjLayout *lay = GetLayoutClass(obj);
-    register float *prm asm("$20") = *(float **)(w + 0x40);
+    register float *prm REGPIN("$20") = *(float **)(w + 0x40);
     char *bone;
     float v;
 
@@ -341,18 +342,18 @@ int equipmentInvisibilityCloak(int a, int b, int c, int d)
 
 static int sightSurfaceJudge(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
 
     attribute = *GetCollisionDBAttributeAdr(surface);
-    flags = attribute & (0xF800UL << 20);
+    flags = attribute & (0xF800ULL << 20);
     kind = attribute & 0x7C000000;
-    mode = attribute & (0xF000UL << 30);
-    if (flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || flags == (0xC000UL << 18) || flags == (0xA000UL << 19) ||
-        flags == (0xA000UL << 18) || kind == 0x04000000 || kind == 0x64000000 || kind == 0x68000000 ||
+    mode = attribute & (0xF000ULL << 30);
+    if (flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) ||
+        flags == (0xA000ULL << 18) || kind == 0x04000000 || kind == 0x64000000 || kind == 0x68000000 ||
         kind == 0x6C000000)
         return 0;
-    if (kind == 0x24000000 || flags == (0xE000UL << 18) || mode == (0x8000UL << 28))
+    if (kind == 0x24000000 || flags == (0xE000ULL << 18) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }

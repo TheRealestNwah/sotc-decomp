@@ -1,5 +1,6 @@
 /* The KERNEL Sg2 remote control Source group (Sg2RemoteSend .. Sg2SepSetParam). */
 
+#include "port.h"
 #include "kernel/sg2remote.h"
 
 extern int B_000D9240;
@@ -29,8 +30,8 @@ extern int sceSifBindRpc(SifClientData *, int, int);
 extern void Sg2CtrlEntryTickProcById(int, void (*)(void));
 /* The soft-double libcalls are called with 64-bit integer types: gcc 2.96 never puts a
    DFmode argument move in a call delay slot, and the Original fills the dpdiv slot. */
-extern long litodp(long);
-extern long dpdiv(long, long);
+extern EE_LONG litodp(EE_LONG);
+extern EE_LONG dpdiv(EE_LONG, EE_LONG);
 extern int vab_check_alive(int);
 extern int *vab_get_seseq(int, int, int);
 extern int Sg2ModOpenSe(int, int);
@@ -255,7 +256,7 @@ int Sg2SepPlaySelectCore(int vab, int seq, int flags, int limit, int mode)
     sep->time = 0;
     sep->count = 0;
     sep->data = (int)sep->head;
-    *(long *)&sep->tick = dpdiv(0x407E000000000000 /* 480.0 */, litodp(Sg2CtrlGetTickMode()));
+    *(EE_LONG *)&sep->tick = dpdiv(0x407E000000000000 /* 480.0 */, litodp(Sg2CtrlGetTickMode()));
     sep->unk38 = 0;
     sep->status = 1;
     sep->flags = flags;

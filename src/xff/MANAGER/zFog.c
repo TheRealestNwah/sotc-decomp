@@ -1,5 +1,8 @@
 /* Depth fog drawn as layered full-screen sprites, and its parameters. */
-typedef unsigned long u64;
+
+#include "port.h"
+
+typedef unsigned EE_LONG u64;
 typedef struct {
     float x, y, z, w;
 } V __attribute__((aligned(16)));

@@ -1,6 +1,7 @@
 #ifndef GAMECORE_GAME_CAMERA_PARAM_H
 #define GAMECORE_GAME_CAMERA_PARAM_H
 
+#include "sce.h"
 #include "common.h"
 #include "vu0.h"
 #include "camera_work.h"
@@ -179,7 +180,6 @@ typedef struct {
     float unk3C;
 } CameraModeLocal;
 
-typedef float sceVu0FMATRIX[4][4] __attribute__((aligned(16)));
 
 typedef struct {
     char pad0[0x150];

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "user_path.h"
 #include "control_class.h"
@@ -363,9 +364,9 @@ void nico_horseBodyExpression(int obj)
 #define PRM (w->param)
 #define DT gcGlobalVar.animeDelta
 #define MODE (cc->controlMode)
-#define SCRIPT_BITS(control) (*(unsigned long *)&((CharaControl *)(control))->scriptBits)
+#define SCRIPT_BITS(control) (*(unsigned EE_LONG *)&((CharaControl *)(control))->scriptBits)
 #define CTRL SCRIPT_BITS(d)
-#define BIT(s) (1L << (s)->status)
+#define BIT(s) (1LL << (s)->status)
 
 #define IS_RUN(m) (ControlMode_HORSE_RUN == (m) || ControlMode_HORSE_TURN_RUN == (m))
 #define ATTR(g) (nico_GetGeometryPointerAttr(g) & 0x7C000000)
@@ -393,7 +394,7 @@ static void horseControl(int obj, char *d)
     ObjCharacter *cc;
     char *ccw;
     int keep;
-    unsigned long flags;
+    unsigned EE_LONG flags;
     char *sel;
     int hitA;
     int hitB;
@@ -420,7 +421,7 @@ static void horseControl(int obj, char *d)
         ObjCharacter *rider;
         int i;
 
-        maskFlags((unsigned long *)&((CharaControl *)d)->scriptBits,
+        maskFlags((unsigned EE_LONG *)&((CharaControl *)d)->scriptBits,
                   BIT(ScriptCtrlDef_SCRPlayerBreakDown) | BIT(ScriptCtrlDef_SCRPlayerLifeEmpty) |
                   BIT(ScriptCtrlDef_SCRPlayerWeaponChangeExec));
         n = SH_HandleCutCtrlmodeListDEFAULT.n;
@@ -499,8 +500,8 @@ static void horseControl(int obj, char *d)
         w->slowDownTime = 0.0f;
     }
     {
-        unsigned long mask;
-        unsigned long f = *(unsigned long *)&w->forcedKeys;
+        unsigned EE_LONG mask;
+        unsigned EE_LONG f = *(unsigned EE_LONG *)&w->forcedKeys;
 
         if (f != 0) {
             keep = 1;
@@ -685,7 +686,7 @@ static void horseControl(int obj, char *d)
                 res = 0;
                 running = 0;
                 {
-                    register int m asm("$5") = MODE;
+                    register int m REGPIN("$5") = MODE;
 
                     if (IS_RUN(m))
                         running = 1;
@@ -776,8 +777,8 @@ static void horseControl(int obj, char *d)
                         int slip = 0;
                         int m;
 
-                        if (hitA != 0 && ((nico_GetGeometryPointerAttr(hit0) & 0xF80000000L) == 0x200000000L ||
-                                          (nico_GetGeometryPointerAttr(hit0) & 0xF80000000L) == 0xB80000000L)) {
+                        if (hitA != 0 && ((nico_GetGeometryPointerAttr(hit0) & 0xF80000000LL) == 0x200000000LL ||
+                                          (nico_GetGeometryPointerAttr(hit0) & 0xF80000000LL) == 0xB80000000LL)) {
                             slip = 1;
                         }
                         m = MODE;
@@ -908,7 +909,7 @@ static void horseControl(int obj, char *d)
                     }
                 }
                 if (res == 0) {
-                    register float yaw asm("$f3") = w->wallHeading;
+                    register float yaw REGPIN("$f3") = w->wallHeading;
 
                     if (yaw != RO_0017D4AC) {
                         if (PRM->yawDeadZone <= fabsf(cur = fp[2]) ||
@@ -982,12 +983,12 @@ static int horseSlowDownCheck(char *a, int *b, char *c, char *d, float f)
                 b[16] = 0;
                 b[17] = 0;
                 b[1] = 0;
-                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseShiftUp->status);
-                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseRepeateAccele->status);
-                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseKicked->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1LL << ScriptCtrlDef_SCRHorseShiftUp->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1LL << ScriptCtrlDef_SCRHorseRepeateAccele->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1LL << ScriptCtrlDef_SCRHorseKicked->status);
             }
         }
-        ((LI *)&((CharaControl *)d)->scriptBits)->l |= 1L << ScriptCtrlDef_SCRSlowDown->status;
+        ((LI *)&((CharaControl *)d)->scriptBits)->l |= 1LL << ScriptCtrlDef_SCRSlowDown->status;
         return 1;
     }
     return 0;
@@ -1128,7 +1129,7 @@ static int horseStopAtWall(int obj, char *geom, u_long128 *pos, int useGeom, int
     vecNormalizePinned(L.v, L.v);
     quatToMatrixPinned(L.m[0], (float *)(cc->motionQuat));
     {
-        register float *z __asm__("$2") = L.m[3];
+        register float *z REGPIN("$2") = L.m[3];
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(z));
     }
     matInversePinned(L.m[0], L.m[0]);
@@ -1174,11 +1175,11 @@ static int horseStopAtWall(int obj, char *geom, u_long128 *pos, int useGeom, int
         }
     }
     if (ai->turn == 1) {
-        SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRStopR->status;
-        SCRIPT_BITS(ctrl) &= ~(1L << ScriptCtrlDef_SCRStopL->status);
+        SCRIPT_BITS(ctrl) |= 1LL << ScriptCtrlDef_SCRStopR->status;
+        SCRIPT_BITS(ctrl) &= ~(1LL << ScriptCtrlDef_SCRStopL->status);
     } else {
-        SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRStopL->status;
-        SCRIPT_BITS(ctrl) &= ~(1L << ScriptCtrlDef_SCRStopR->status);
+        SCRIPT_BITS(ctrl) |= 1LL << ScriptCtrlDef_SCRStopL->status;
+        SCRIPT_BITS(ctrl) &= ~(1LL << ScriptCtrlDef_SCRStopR->status);
     }
     return 1;
 ret0:
@@ -1222,7 +1223,7 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
     *outAng = a;
     if (skip == 0) {
         if (dist < f16 || 0.29999999f <= ai->runTime) {
-            unsigned long d;
+            unsigned EE_LONG d;
             int right;
 
             d = SCRIPT_BITS(ctrl);
@@ -1246,18 +1247,18 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
             }
             if (right != 0) {
                 hit = 1;
-                SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
+                SCRIPT_BITS(ctrl) = d | (1LL << ScriptCtrlDef_SCRHorseWallStopR->status);
                 *out = hit;
             } else {
                 hit = 1;
-                SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+                SCRIPT_BITS(ctrl) = d | (1LL << ScriptCtrlDef_SCRHorseWallStopL->status);
                 *out = hit;
             }
         } else if (dist <= f14) {
             t = f15 * DEG;
             lo = t + -3.1415926f;
             if (ang <= lo || 3.1415926f - t <= ang) {
-                unsigned long d;
+                unsigned EE_LONG d;
                 int right;
 
                 d = SCRIPT_BITS(ctrl);
@@ -1276,11 +1277,11 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
                 }
                 if (right != 0) {
                     hit = 1;
-                    SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
+                    SCRIPT_BITS(ctrl) = d | (1LL << ScriptCtrlDef_SCRHorseWallStopR->status);
                     *out = hit;
                 } else {
                     hit = 1;
-                    SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+                    SCRIPT_BITS(ctrl) = d | (1LL << ScriptCtrlDef_SCRHorseWallStopL->status);
                     *out = hit;
                 }
             }
@@ -1292,10 +1293,10 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
             float u = ai->param->touchAngle * DEG;
 
             if (u < a) {
-                SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
+                SCRIPT_BITS(ctrl) |= 1LL << ScriptCtrlDef_SCRHorseTouchWallR->status;
                 *out = hit;
             } else if (a < -u) {
-                SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRHorseTouchWallL->status;
+                SCRIPT_BITS(ctrl) |= 1LL << ScriptCtrlDef_SCRHorseTouchWallL->status;
                 *out = hit;
             }
         }
@@ -1310,10 +1311,10 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
     }
     {
         /* Reading f again on the fall-through makes gcc annul the delay slot, as in the Original. */
-        register int f __asm__("$2") = flag;
+        register int f REGPIN("$2") = flag;
 
         if (f == 0) {
-            __asm__("" : : "r"(f));
+            ASM_BARRIER("" : : "r"(f));
             ai->wallHeading = RO_0017D4EC;
         }
     }
@@ -1396,7 +1397,7 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
     int *m;
     int st;
     int i;
-    register int res asm("$4");
+    register int res REGPIN("$4");
     float d, r, acc, sum, z;
 
     if (execCondition(obj, x)) {
@@ -1405,31 +1406,31 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
     if (w->standMotion == 0) {
         if (PHMotionKind_HORSE_STAND1 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
-                SEND |= 1L << ScriptCtrlDef_SCRHorseStand1->status;
+                SEND |= 1LL << ScriptCtrlDef_SCRHorseStand1->status;
             goto end;
         }
     } else if (w->standMotion == 1) {
         if (PHMotionKind_HORSE_STAND2 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
-                SEND |= 1L << ScriptCtrlDef_SCRHorseStand2->status;
+                SEND |= 1LL << ScriptCtrlDef_SCRHorseStand2->status;
             goto end;
         }
     } else if (w->standMotion == 2) {
         if (PHMotionKind_HORSE_STAND3 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
-                SEND |= 1L << ScriptCtrlDef_SCRHorseStand3->status;
+                SEND |= 1LL << ScriptCtrlDef_SCRHorseStand3->status;
             goto end;
         }
     } else if (w->standMotion == 3) {
         if (PHMotionKind_HORSE_STAND4 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
-                SEND |= 1L << ScriptCtrlDef_SCRHorseStand4->status;
+                SEND |= 1LL << ScriptCtrlDef_SCRHorseStand4->status;
             goto end;
         }
     } else if (w->standMotion == 4) {
         if (PHMotionKind_HORSE_STAND5 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
-                SEND |= 1L << ScriptCtrlDef_SCRHorseStand5->status;
+                SEND |= 1LL << ScriptCtrlDef_SCRHorseStand5->status;
             goto end;
         }
     }
@@ -1467,13 +1468,13 @@ end:;
 /* 1 unless the surface's attribute is one of the excluded materials or flags. */
 static int horseWallColJudge(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long material = attribute & 0x7C000000UL;
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long mode = attribute & (0xF000UL << 30);
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
 
-    if (flags == (0xA000UL << 18) || material == 0x64000000UL || material == 0x68000000UL ||
-        material == 0x6C000000UL || material == 0x24000000UL || mode == (0x8000UL << 28))
+    if (flags == (0xA000ULL << 18) || material == 0x64000000ULL || material == 0x68000000ULL ||
+        material == 0x6C000000ULL || material == 0x24000000ULL || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }
@@ -1481,14 +1482,14 @@ static int horseWallColJudge(void *surface)
 /* As horseWallColJudge, with two more excluded flag values. */
 static int horseWallColJudgeNoWater(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long material = attribute & 0x7C000000UL;
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long mode = attribute & (0xF000UL << 30);
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
 
-    if (flags == (0xA000UL << 18) || material == 0x64000000UL || material == 0x68000000UL ||
-        material == 0x6C000000UL || material == 0x24000000UL || mode == (0x8000UL << 28) || flags == (0xC000UL << 18) ||
-        flags == (0xA000UL << 19))
+    if (flags == (0xA000ULL << 18) || material == 0x64000000ULL || material == 0x68000000ULL ||
+        material == 0x6C000000ULL || material == 0x24000000ULL || mode == (0x8000ULL << 28) || flags == (0xC000ULL << 18) ||
+        flags == (0xA000ULL << 19))
         return 0;
     return 1;
 }
@@ -1503,16 +1504,16 @@ static int horseTurnFromNearestWall(void *ctx, Geo *g1, Quad *quad, Geo *g3, int
     int found = 0;
     Slot **sp;
     struct { Quad plane; State st; } L;
-    register float savedF __asm__("$f26");
+    register float savedF REGPIN("$f26");
     s64 saved;
 
     L.st.ctx = ctx;
     L.st.zero = 0;
     sp = &slot; /* reading slot through its address puts the load of f8 where the Original has it */
     savedF = (*sp)->f8;
-    __asm__("" : "+f"(savedF)); /* the two empty asm set the order of the loads and the store */
+    ASM_BARRIER("" : "+f"(savedF)); /* the two empty asm set the order of the loads and the store */
     saved = owner->d1C0;
-    __asm__("" : "+r"(saved) : "r"(s7), "r"(fp));
+    ASM_BARRIER("" : "+r"(saved) : "r"(s7), "r"(fp));
     L.st.saved = saved;
     if (hasB != 0) {
         L.plane = *quad;
@@ -1730,7 +1731,7 @@ void SCRFuncHorseForceScriptKey(void *a, int b, int c, int d, int e, int f, int 
         ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
         : 0;
     if (p != 0)
-        ai->forcedKeys |= 1L << *(int *)(p + 4);
+        ai->forcedKeys |= 1LL << *(int *)(p + 4);
 }
 
 /* Script call: sets the horse's advertise flag. */

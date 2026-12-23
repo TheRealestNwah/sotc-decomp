@@ -11,9 +11,10 @@
  *   iosSyncV .. iosGsInitDC                V-sync, field, CRTC and background colour
  *   InitGp .. iosGsChangeScreenOffset      GP init, coprocessor waits, CRTC offsets, VRAM clear
  */
+#include "port.h"
 #include "common.h"
 
-typedef unsigned long u_long;
+typedef unsigned EE_LONG u_long;
 
 /* A draw context, one per display buffer (0x190 bytes). */
 typedef struct {
@@ -87,30 +88,30 @@ typedef struct {
 } GsWork;
 
 typedef struct {
-    unsigned long NLOOP : 15;
-    unsigned long EOP : 1;
-    unsigned long pad16 : 16;
-    unsigned long id : 14;
-    unsigned long PRE : 1;
-    unsigned long PRIM : 11;
-    unsigned long FLG : 2;
-    unsigned long NREG : 4;
-    unsigned long REGS0 : 4;
-    unsigned long REGS1 : 4;
-    unsigned long REGS2 : 4;
-    unsigned long REGS3 : 4;
-    unsigned long REGS4 : 4;
-    unsigned long REGS5 : 4;
-    unsigned long REGS6 : 4;
-    unsigned long REGS7 : 4;
-    unsigned long REGS8 : 4;
-    unsigned long REGS9 : 4;
-    unsigned long REGS10 : 4;
-    unsigned long REGS11 : 4;
-    unsigned long REGS12 : 4;
-    unsigned long REGS13 : 4;
-    unsigned long REGS14 : 4;
-    unsigned long REGS15 : 4;
+    unsigned EE_LONG NLOOP : 15;
+    unsigned EE_LONG EOP : 1;
+    unsigned EE_LONG pad16 : 16;
+    unsigned EE_LONG id : 14;
+    unsigned EE_LONG PRE : 1;
+    unsigned EE_LONG PRIM : 11;
+    unsigned EE_LONG FLG : 2;
+    unsigned EE_LONG NREG : 4;
+    unsigned EE_LONG REGS0 : 4;
+    unsigned EE_LONG REGS1 : 4;
+    unsigned EE_LONG REGS2 : 4;
+    unsigned EE_LONG REGS3 : 4;
+    unsigned EE_LONG REGS4 : 4;
+    unsigned EE_LONG REGS5 : 4;
+    unsigned EE_LONG REGS6 : 4;
+    unsigned EE_LONG REGS7 : 4;
+    unsigned EE_LONG REGS8 : 4;
+    unsigned EE_LONG REGS9 : 4;
+    unsigned EE_LONG REGS10 : 4;
+    unsigned EE_LONG REGS11 : 4;
+    unsigned EE_LONG REGS12 : 4;
+    unsigned EE_LONG REGS13 : 4;
+    unsigned EE_LONG REGS14 : 4;
+    unsigned EE_LONG REGS15 : 4;
 } sceGifTag;
 
 typedef union {
@@ -320,7 +321,7 @@ int iosSyncPath(int mode, unsigned short timeout) {
     int cnt;
     int limit;
     int vu;
-    register char *msg __asm__("$4");
+    register char *msg REGPIN("$4");
 
     limit = timeout ? timeout : 0x2000000;
     cnt = 0;
@@ -527,7 +528,7 @@ void iosGsResizeRootDC(void) {
     }
 }
 
-static inline void send_path3(long addr, long qwc) {
+static inline void send_path3(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
     do {
@@ -545,7 +546,7 @@ void iosGsSetDrawContext(void) {
     PmodeView *c = (PmodeView *)gp->pad10;
     int i;
     DC *p;
-    long *tag;
+    EE_LONG *tag;
 
     for (i = 0; i < 2; i++, c++) {
         c->pmode = (c->pmode & ~1) | (gp->interlace & 1);
@@ -556,7 +557,7 @@ void iosGsSetDrawContext(void) {
     if (iosDlGetWorkBufId() == 0) {
         p++;
     }
-    tag = (long *)((char *)p + 0x10);
+    tag = (EE_LONG *)((char *)p + 0x10);
     send_path3((unsigned int)tag, (int)(*tag & 0x7FFF) + 1);
 }
 
@@ -730,14 +731,14 @@ void *getProgressiveMode(void) { return &B_00065550.progressive; }
 
 void iosResetGraph(short mode, short inter, short omode, short ffmode) {
     if (mode != 0) {
-        *(volatile unsigned long *)0x12001000 = 0x100;
+        *(volatile unsigned EE_LONG *)0x12001000 = 0x100;
         return;
     }
-    *(volatile unsigned long *)0x12001000 = 0x200;
+    *(volatile unsigned EE_LONG *)0x12001000 = 0x200;
     sceGsResetGraph(0, inter & 1, omode, ffmode & 1);
 }
 
-void iosDmaSendPath1(long addr, long qwc) {
+void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
     do {
@@ -750,7 +751,7 @@ void iosDmaSendPath1(long addr, long qwc) {
     *(volatile int *)0x10009000 = 0x101;
 }
 
-void iosDmaSendPath2(long addr, long qwc) {
+void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
     do {
@@ -763,7 +764,7 @@ void iosDmaSendPath2(long addr, long qwc) {
     *(volatile int *)0x10009000 = 0x101;
 }
 
-void iosDmaSendPath3(long addr, long qwc) {
+void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
     do {
@@ -817,10 +818,10 @@ void iosDmaSendSChainPath3(void *tag) {
 
 void iosResetPath(void) {
     /* The register pins reproduce the original's separate loads of the constant 1. */
-    register int v __asm__("$3") = 0;
+    register int v REGPIN("$3") = 0;
 
     {
-        register int one0 __asm__("$4") = 1;
+        register int one0 REGPIN("$4") = 1;
         *(volatile int *)0x10003C10 = one0;
     }
     __asm__ __volatile__("cfc2.ni %0, $vi28\n"
@@ -837,23 +838,23 @@ int iosSyncV(int n) {
     int i;
     for (i = 0; i < n + 1; i++)
         waitVscheduler();
-    return (*(volatile unsigned long *)0x12001000 >> 13) & 1;
+    return (*(volatile unsigned EE_LONG *)0x12001000 >> 13) & 1;
 }
 
-int iosGetField(void) { return (*(volatile unsigned long *)0x12001000 >> 13) & 1; }
+int iosGetField(void) { return (*(volatile unsigned EE_LONG *)0x12001000 >> 13) & 1; }
 
 void iosGsChangeMode(void) {
     short inter = D_00040B30;
     short mode = D_00040B34;
     short ffmd = D_00040B38;
-    *(volatile long *)0x12001000 = 0x200;
+    *(volatile EE_LONG *)0x12001000 = 0x200;
     sceGsResetGraph(0, inter & 1, mode, ffmd & 1);
     func_00014948();
 }
 
 void iosSetBGColor(int r, int g, int b) {
     DC *d;
-    unsigned long alpha;
+    unsigned EE_LONG alpha;
     int id = iosDlGetWorkBufId();
 
     d = &B_00065550.dc[id];
@@ -861,13 +862,13 @@ void iosSetBGColor(int r, int g, int b) {
     D_00040B40[1] = g;
     D_00040B40[2] = b;
     if (d->flags & 1) {
-        alpha = (unsigned long)0x80 << 24;
+        alpha = (unsigned EE_LONG)0x80 << 24;
         d->r = D_00040B40[0];
         d->g = D_00040B40[1];
         d->b = D_00040B40[2];
         d->a = 0x80;
-        d->clear = (unsigned long)d->r | ((unsigned long)d->g << 8) | ((unsigned long)d->b << 16) | alpha |
-                   ((unsigned long)0x3F800000 << 32);
+        d->clear = (unsigned EE_LONG)d->r | ((unsigned EE_LONG)d->g << 8) | ((unsigned EE_LONG)d->b << 16) | alpha |
+                   ((unsigned EE_LONG)0x3F800000 << 32);
     }
 }
 

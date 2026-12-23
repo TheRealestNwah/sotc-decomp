@@ -21,6 +21,7 @@
    func_0001FA70          the mesh class's (empty) immediate-delete function.
    CreateMeshObj          creates a bare mesh object of the given size. */
 
+#include "port.h"
 #include "manager/mesh.h"
 
 #include "common.h"
@@ -32,8 +33,8 @@
 /* The two light matrices uploaded to VU1. */
 
 #define GIF_TAG(nloop, eop, pre, prim, flg, nreg)                                                \
-    ((unsigned long)(nloop) | ((unsigned long)(eop) << 15) | ((unsigned long)(pre) << 46) |    \
-     ((unsigned long)(prim) << 47) | ((unsigned long)(flg) << 58) | ((unsigned long)(nreg) << 60))
+    ((unsigned EE_LONG)(nloop) | ((unsigned EE_LONG)(eop) << 15) | ((unsigned EE_LONG)(pre) << 46) |    \
+     ((unsigned EE_LONG)(prim) << 47) | ((unsigned EE_LONG)(flg) << 58) | ((unsigned EE_LONG)(nreg) << 60))
 
 extern unsigned char *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
@@ -84,8 +85,8 @@ unsigned char *meshCreate(void *heap, int count, int nodes, int flag, int mode)
     int j;
     int ns;
     int v;
-    unsigned long primBits;
-    unsigned long nregBits;
+    unsigned EE_LONG primBits;
+    unsigned EE_LONG nregBits;
 
     size = (nodes * 64 + 16) * count + 0xB0;
     ns = nodes << 18;
@@ -104,7 +105,7 @@ unsigned char *meshCreate(void *heap, int count, int nodes, int flag, int mode)
     for (i = 0; i < 2; i++) {
         char *p = MESH(obj)->buf[i];
 
-        *(unsigned long *)(p + 0x0) = m->qwc | 0x60000000;
+        *(unsigned EE_LONG *)(p + 0x0) = m->qwc | 0x60000000;
         *(int *)(p + 0x8) = 0x11000000;
         *(int *)(p + 0xC) = 0x01000101;
         *(int *)(p + 0x10) = 0x03000000;
@@ -112,11 +113,11 @@ unsigned char *meshCreate(void *heap, int count, int nodes, int flag, int mode)
         *(int *)(p + 0x18) = 0;
         *(int *)(p + 0x1C) = 0x6C0103A0;
         if (flag) {
-            *(unsigned long *)(p + 0x20) = GIF_TAG(0, 1, 1, 0x7D, 0, 3);
-            *(unsigned long *)(p + 0x28) = 0x412;
+            *(unsigned EE_LONG *)(p + 0x20) = GIF_TAG(0, 1, 1, 0x7D, 0, 3);
+            *(unsigned EE_LONG *)(p + 0x28) = 0x412;
         } else {
-            *(unsigned long *)(p + 0x20) = GIF_TAG(0, 1, 1, 0x6D, 0, 2);
-            *(unsigned long *)(p + 0x28) = 0x41;
+            *(unsigned EE_LONG *)(p + 0x20) = GIF_TAG(0, 1, 1, 0x6D, 0, 2);
+            *(unsigned EE_LONG *)(p + 0x28) = 0x41;
         }
         *(int *)(p + 0x30) = 0;
         *(int *)(p + 0x34) = 0;
@@ -128,15 +129,15 @@ unsigned char *meshCreate(void *heap, int count, int nodes, int flag, int mode)
         *(int *)(p + 0x88) = 0x10000000;
         *(int *)(p + 0x8C) = 0x6C010000;
         if (flag) {
-            primBits = (unsigned long)0x7C << 47;
-            nregBits = ((unsigned long)3 << 60) | ((unsigned long)1 << 46);
-            *(unsigned long *)(p + 0x90) = (unsigned long)m->nloop | 0x8000 | primBits | nregBits;
-            *(unsigned long *)(p + 0x98) = 0x412;
+            primBits = (unsigned EE_LONG)0x7C << 47;
+            nregBits = ((unsigned EE_LONG)3 << 60) | ((unsigned EE_LONG)1 << 46);
+            *(unsigned EE_LONG *)(p + 0x90) = (unsigned EE_LONG)m->nloop | 0x8000 | primBits | nregBits;
+            *(unsigned EE_LONG *)(p + 0x98) = 0x412;
         } else {
-            primBits = (unsigned long)0x6C << 47;
-            nregBits = ((unsigned long)2 << 60) | ((unsigned long)1 << 46);
-            *(unsigned long *)(p + 0x90) = (unsigned long)m->nloop | 0x8000 | primBits | nregBits;
-            *(unsigned long *)(p + 0x98) = 0x41;
+            primBits = (unsigned EE_LONG)0x6C << 47;
+            nregBits = ((unsigned EE_LONG)2 << 60) | ((unsigned EE_LONG)1 << 46);
+            *(unsigned EE_LONG *)(p + 0x90) = (unsigned EE_LONG)m->nloop | 0x8000 | primBits | nregBits;
+            *(unsigned EE_LONG *)(p + 0x98) = 0x41;
         }
         *(int *)(p + 0xA0) = 0x03000000;
         *(int *)(p + 0xA4) = 0x020001A6;

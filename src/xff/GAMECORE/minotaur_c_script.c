@@ -3,6 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "port.h"
 #include "game_object.h"
 #include "camera_class.h"
 #include "dld.h"
@@ -20,12 +21,12 @@ extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, void *, void *);
 extern float *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
-extern long GetGeometryPointerCharColAttr(void *);
+extern EE_LONG GetGeometryPointerCharColAttr(void *);
 extern GameObject *GameObject_PARTHENON_BRIDGE_1;
 extern GameObject *GameObject_PARTHENON_BRIDGE_2;
 extern ObjCharacter *GetCharacterClass(void *);
 extern void RequestCharacterMotionShiftFunc(void *, void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int _gameFlagChk(int);
 extern void _gameFlagSet(int);
 extern int SCRGetFirstObj(void *);
@@ -73,7 +74,7 @@ extern void ConvertGeometryPointerZNormalMode(void *, void *);
 extern void GetGeometryPointerQuaternion(void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern void DivQuaternion(void *, void *, void *);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern int getPlayerLastAttrStatus(void);
 extern int SCRGetCollisionCallBack(void *, void *, void *, void *, int (*)(), int);
 extern char *GetScriptAnimationGlobalBaseInfo(int);
@@ -90,7 +91,7 @@ extern ScriptLayout *GetScriptLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern char *_SCRMallocAlign(int, int, int);
 
-static int minotaurCAttrColJudge(void *, long *);
+static int minotaurCAttrColJudge(void *, EE_LONG *);
 static void minotaurCDropWeaponShiftCallBack(void *);
 static void minotaurCWeaponFlagShiftCallBack(void);
 static void minotaurCAddFlagSetShiftCallBack(void);
@@ -235,7 +236,7 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     char *r1;
     char *r2;
     char *chr;
-    register long long e0 __asm__("$18") = ex0;
+    register long long e0 REGPIN("$18") = ex0;
     
     
     
@@ -253,7 +254,7 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     L.held.y = ex1;
     {
     void *lp;
-    register float *pa __asm__("$18");
+    register float *pa REGPIN("$18");
 
     L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
@@ -310,7 +311,7 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     char *r1;
     char *r2;
     char *chr;
-    register long long e0 __asm__("$18") = ex0;
+    register long long e0 REGPIN("$18") = ex0;
     
     
     
@@ -328,7 +329,7 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     L.held.y = ex1;
     {
     void *lp;
-    register float *pa __asm__("$18");
+    register float *pa REGPIN("$18");
 
     L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
@@ -398,9 +399,9 @@ void SCRMinotourCSetFallWeaponFlag(void *character)
     RequestCharacterMotionShiftFunc(character, &minotaurCWeaponFlagShiftCallBack);
 }
 
-static int minotaurCAttrColJudge(void *collision, long *mask)
+static int minotaurCAttrColJudge(void *collision, EE_LONG *mask)
 {
-    return mask[1] == (*(long *)GetCollisionDBAttributeAdr(collision) & mask[0]);
+    return mask[1] == (*(EE_LONG *)GetCollisionDBAttributeAdr(collision) & mask[0]);
 }
 
 int SCRConditionMinoCTargetWallChangeChack(void *actor)
@@ -738,7 +739,7 @@ static void bossShotThread(int *arg0)
                         if (vu0_distSq(V(l0, 0x134), L.v80) <= 18.489996f
                             && SCRGetCollisionCallBack(L.col, L.vE0, V(l0, 0x134), GC + 0x230, missileSightColJudge,
                                                        0) == 0) {
-                            char *info; { register int a asm("$4") = lws; __asm__ __volatile__("" : : "r"(a)); info = GetScriptAnimationGlobalBaseInfo(a); }
+                            char *info; { register int a REGPIN("$4") = lws; ASM_BARRIER_VOLATILE("" : : "r"(a)); info = GetScriptAnimationGlobalBaseInfo(a); }
                             vu0_sub4(L.vF0, V(l1, 0x134), V(l0, 0x134));
                             L.vF0[1] = 0.0f;
                             vu0_normalize3(L.vF0, L.vF0);
@@ -845,17 +846,17 @@ static int missileObjJudge(int id)
 
 static int missileSightColJudge(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long material = attribute & 0x7C000000UL;
-    unsigned long mode = attribute & (0xF000UL << 30);
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG material = attribute & 0x7C000000ULL;
+    unsigned EE_LONG mode = attribute & (0xF000ULL << 30);
 
-    if (material == 0x04000000UL || material == 0x64000000UL || material == 0x68000000UL ||
-        material == 0x6C000000UL)
+    if (material == 0x04000000ULL || material == 0x64000000ULL || material == 0x68000000ULL ||
+        material == 0x6C000000ULL)
         return 0;
-    if (material == 0x24000000UL || flags == (0x8000UL << 18) || flags == (0xB800UL << 20) ||
-        flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xE000UL << 18) ||
-        flags == (0xA000UL << 18) || flags == (0x8000UL << 17) || mode == (0x8000UL << 28))
+    if (material == 0x24000000ULL || flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) ||
+        flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xE000ULL << 18) ||
+        flags == (0xA000ULL << 18) || flags == (0x8000ULL << 17) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }

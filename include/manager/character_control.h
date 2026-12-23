@@ -4,6 +4,7 @@
 /* MANAGER character control (src/xff/MANAGER/character_control.c): turns the pad, a script or the
  * AI into a character's control data, and runs the motion rules that read it. */
 
+#include "port.h"
 #include "common.h"
 #include "control_class.h"
 
@@ -112,11 +113,11 @@ typedef struct {
     int x670;
     char pad674[0x8];
     float x67C;
-    long x680;
+    EE_LONG x680;
     char pad688[0x4];
     int x68C;
-    long x690;
-    long x698;
+    EE_LONG x690;
+    EE_LONG x698;
     char pad6A0[0x14];
     float x6B4;
     float x6B8;
@@ -166,7 +167,7 @@ typedef struct {
     char xEF0[0x10];
     char padF00[0x3C];
     int xF3C;
-    long xF40;
+    EE_LONG xF40;
     float xF48;
     float xF4C;
     float xF50;
@@ -204,6 +205,6 @@ void CharaCtrlResetPlayableCtrlStatus(int obj);
 void CharaCtrlSetOutsideScriptCtrlStatus(int obj, int bit);
 int CheckParentCharOrLwsOrient(int self, int obj);
 void *IsParentCharOrLwsOrient(int obj);
-int checkScriptControlDef(long flags, void *def, int val);
+int checkScriptControlDef(EE_LONG flags, void *def, int val);
 
 #endif

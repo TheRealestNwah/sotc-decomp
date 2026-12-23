@@ -1,6 +1,7 @@
 /* Hokora jump flow Source group: parseHydeObject, the stage-core load/unload helper
  * jumpHokoraFlowCommon and st_jumphokoraflow. */
 
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
@@ -46,7 +47,7 @@ void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask
             lay->model->u.f.b4 = on;
             if (lay->hasCloth != 0) {
                 if (lay->model->u.w & 0x10) {
-                    asm("");
+                    ASM_BARRIER("");
                     SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);
                 } else if (!(lay->model->u.w & 0x80))
                     SetClothAccessSwitch_SystemSetting(lay->cloth, on == 0);

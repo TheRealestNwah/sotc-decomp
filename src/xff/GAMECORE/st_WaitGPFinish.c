@@ -1,9 +1,11 @@
-extern volatile long gpfinishctr;
+#include "port.h"
+
+extern volatile EE_LONG gpfinishctr;
 extern void scrRun(void);
 
 void st_WaitGPFinish(int n)
 {
-    long start = gpfinishctr;
+    EE_LONG start = gpfinishctr;
 
     if (gpfinishctr < start + n) {
         do {

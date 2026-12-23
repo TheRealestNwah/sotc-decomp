@@ -1,4 +1,5 @@
 /* Reflections: the frame mirrored through a chain of scratch surfaces. */
+#include "port.h"
 #include "manager/bg_end.h"
 
 typedef struct {
@@ -25,8 +26,8 @@ extern float iosGetSinf(float);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
 extern void iosSetRootDC(void);
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
@@ -44,39 +45,39 @@ static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int
     ReflectVec uv = {x, y, src->width << 4, src->height << 4};
     ReflectVec rect = {x - dst->width * 8, y - dst->height * 8, dst->width << 4, dst->height << 4};
 
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16) |
-                    ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4) |
-                    ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)dst->fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16) |
+                    ((unsigned EE_LONG)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4) |
+                    ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
     if (clear)
         spriteNoTexFast(-dst->width * 8, -dst->height * 8, dst->width << 4, dst->height << 4,
                         0xFFFFFF, clear, 0);
-    gsReg(6, (unsigned long)src->tbp | ((unsigned long)(src->width >> 6) << 14) |
-                 ((unsigned long)src->psm << 20) | ((unsigned long)src->tw << 26) |
-                 ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned EE_LONG)src->tbp | ((unsigned EE_LONG)(src->width >> 6) << 14) |
+                 ((unsigned EE_LONG)src->psm << 20) | ((unsigned EE_LONG)src->tw << 26) |
+                 ((unsigned EE_LONG)src->th << 30) | ((unsigned EE_LONG)1 << 34));
     spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, rgba, 0);
 }
 
-static inline unsigned long frame(int fbp, int width)
+static inline unsigned EE_LONG frame(int fbp, int width)
 {
-    return (unsigned long)fbp | ((unsigned long)((width >> 6) & 0x3F) << 16);
+    return (unsigned EE_LONG)fbp | ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16);
 }
 
-static inline unsigned long tex0(int tbp, int width, unsigned long rest)
+static inline unsigned EE_LONG tex0(int tbp, int width, unsigned EE_LONG rest)
 {
-    return (unsigned long)tbp | ((unsigned long)(width >> 6) << 14) | rest;
+    return (unsigned EE_LONG)tbp | ((unsigned EE_LONG)(width >> 6) << 14) | rest;
 }
 
-static inline unsigned long view(int width, int height)
+static inline unsigned EE_LONG view(int width, int height)
 {
-    return (unsigned long)((0x800 - width / 2) << 4) |
-           ((unsigned long)((0x800 - height / 2) << 4) << 32);
+    return (unsigned EE_LONG)((0x800 - width / 2) << 4) |
+           ((unsigned EE_LONG)((0x800 - height / 2) << 4) << 32);
 }
 
-static inline unsigned long scissor(int width, int height)
+static inline unsigned EE_LONG scissor(int width, int height)
 {
-    return ((unsigned long)(width - 1) << 16) | ((unsigned long)(height - 1) << 48);
+    return ((unsigned EE_LONG)(width - 1) << 16) | ((unsigned EE_LONG)(height - 1) << 48);
 }
 
 static inline int clampU(int u)
@@ -93,7 +94,7 @@ static inline void drawStrip(int x, int y, int size, int u, int v, int w, int h)
     BgVec color = {{0x80, 0x80, 0x80, 0x80}};
     ReflectVec uv;
 
-    __asm__("" : "+r"(arg)); /* Gives the call its own copy of left. */
+    ASM_BARRIER("" : "+r"(arg)); /* Gives the call its own copy of left. */
     uv.x = u;
     uv.w = w;
     uv.h = h;
@@ -102,8 +103,8 @@ static inline void drawStrip(int x, int y, int size, int u, int v, int w, int h)
 }
 
 #define RGBAQ(r, g, b, a, q)                                                       \
-    ((unsigned long)(r) | ((unsigned long)(g) << 8) | ((unsigned long)(b) << 16) | \
-     ((unsigned long)(a) << 24) | ((unsigned long)(q) << 32))
+    ((unsigned EE_LONG)(r) | ((unsigned EE_LONG)(g) << 8) | ((unsigned EE_LONG)(b) << 16) | \
+     ((unsigned EE_LONG)(a) << 24) | ((unsigned EE_LONG)(q) << 32))
 #define MAX(a, b) ((a) < (b) ? (b) : (a))
 
 /* Sets up the reflection buffer. It clears the buffer, then in the layer after the scene blurs it
@@ -151,21 +152,21 @@ void reflectionBegin(float speed)
         int cx = 0x800;
         int cy = 0x800;
 
-        gsReg(0x4C, (unsigned long)getDrawBufferAddressFBP() |
-                        ((unsigned long)((width >> 6) & 0x3F) << 16));
-        gsReg(0x18, ((unsigned long)((cx - width / 2) << 4) |
-                     ((unsigned long)((cy - height / 2) << 4) << 32)));
+        gsReg(0x4C, (unsigned EE_LONG)getDrawBufferAddressFBP() |
+                        ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16));
+        gsReg(0x18, ((unsigned EE_LONG)((cx - width / 2) << 4) |
+                     ((unsigned EE_LONG)((cy - height / 2) << 4) << 32)));
         gsReg(0x40, scissor(width, height));
         gsReg(0x4E, getZBufferAddressFBP() | 0x31000000);
-        gsReg(0x4D, (unsigned long)getDrawBufferAddressFBP() |
-                        ((unsigned long)((width >> 6) & 0x3F) << 16));
-        gsReg(0x19, ((unsigned long)((cx - width / 2) << 4) |
-                     ((unsigned long)((cy - height / 2) << 4) << 32)));
+        gsReg(0x4D, (unsigned EE_LONG)getDrawBufferAddressFBP() |
+                        ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16));
+        gsReg(0x19, ((unsigned EE_LONG)((cx - width / 2) << 4) |
+                     ((unsigned EE_LONG)((cy - height / 2) << 4) << 32)));
         gsReg(0x41, scissor(width, height));
         gsReg(0x4F, getZBufferAddressFBP() | 0x31000000);
     }
-    gsReg(6, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned long)0x8800 << 18));
-    gsReg(7, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned long)0x8800 << 18));
+    gsReg(6, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned EE_LONG)0x8800 << 18));
+    gsReg(7, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned EE_LONG)0x8800 << 18));
     gsReg(0x14, 0xFFFFFFCE00000360);
     gsReg(0x15, 0xFFFFFFCE00000360);
     gsReg(0x47, 0x51001);
@@ -237,7 +238,7 @@ void reflectionBegin(float speed)
     gsReg(0x18, 0x0000780000007800);
     gsReg(0x40, 0x00FF000000FF0000);
     gsReg(0x4E, getZBufferAddressFBP() | 0x31000000);
-    gsReg(6, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned long)0x8804 << 18));
+    gsReg(6, tex0(getFrameBufferSizeTBP(), 0x100, (unsigned EE_LONG)0x8804 << 18));
     gsReg(0x14, 0x60);
     gsReg(0x47, 0x31001);
     gsReg(0x42, 0x0000008000000044);
@@ -257,17 +258,17 @@ void reflectionBegin(float speed)
         }
     }
     gsReg(0x4C,
-          (unsigned long)getDrawBufferAddressFBP() | ((unsigned long)((width >> 6) & 0x3F) << 16));
+          (unsigned EE_LONG)getDrawBufferAddressFBP() | ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16));
     gsReg(0x18, view(width, height));
     gsReg(0x40, scissor(width, height));
     gsReg(0x4E, getZBufferAddressFBP() | 0x31000000);
     gsReg(0x4D,
-          (unsigned long)getDrawBufferAddressFBP() | ((unsigned long)((width >> 6) & 0x3F) << 16));
+          (unsigned EE_LONG)getDrawBufferAddressFBP() | ((unsigned EE_LONG)((width >> 6) & 0x3F) << 16));
     gsReg(0x19, view(width, height));
     gsReg(0x41, scissor(width, height));
     gsReg(0x4F, getZBufferAddressFBP() | 0x31000000);
-    gsReg(6, tex0(getFrameBufferSizeTBP() + 0x400, 0x100, (unsigned long)0x8804 << 18));
-    gsReg(7, tex0(getFrameBufferSizeTBP() + 0x400, 0x100, (unsigned long)0x8804 << 18));
+    gsReg(6, tex0(getFrameBufferSizeTBP() + 0x400, 0x100, (unsigned EE_LONG)0x8804 << 18));
+    gsReg(7, tex0(getFrameBufferSizeTBP() + 0x400, 0x100, (unsigned EE_LONG)0x8804 << 18));
     gsReg(0x14, 0xFFFFFFCE00000360);
     gsReg(0x15, 0xFFFFFFCE00000360);
     gsReg(0x47, 0x51001);

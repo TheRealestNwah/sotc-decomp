@@ -1,5 +1,6 @@
 /* The KERNEL Sg2 SMF player tick Source group (Sg2SmfpTickProc .. Sg2SmfpInit). */
 
+#include "port.h"
 #include "kernel/sg2smfp_tick.h"
 
 extern Smfp B_000E0DC0[];
@@ -29,7 +30,7 @@ void Sg2SmfpTickProc(void)
     int j;
     int beat[2];
     double t;
-    unsigned long v;
+    unsigned EE_LONG v;
 
     enabled = DIntr();
     s = B_000E0DC0;

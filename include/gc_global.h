@@ -1,6 +1,8 @@
 #ifndef GC_GLOBAL_H
 #define GC_GLOBAL_H
 
+#include "port.h"
+
 /* The game core's global state (gcGlobalVar, set up by GAMECORE initgc.c): clocks, object groups and shared
  * settings. Fields are named by offset where their use isn't known yet. */
 
@@ -10,29 +12,29 @@
 #define OBJ_BOSS 4
 
 typedef struct {
-    long start;
-    long end;
+    EE_LONG start;
+    EE_LONG end;
 } GcTickPair;
 
 /* Three clocks run side by side: real time, game time, which stops while the game is paused, and anime time, which
  * also runs at animeRatio. Ticks are TCount values, the floats are seconds. */
 typedef struct {
-    unsigned long count; /* 0x0: frame counter (TCount or the dummy count) */
-    long tick8; /* 0x8 */
+    unsigned EE_LONG count; /* 0x0: frame counter (TCount or the dummy count) */
+    EE_LONG tick8; /* 0x8 */
     GcTickPair ticks[15]; /* 0x10: task start/end times */
-    long tick100; /* 0x100 */
-    long realTicks; /* 0x108: since realStart */
-    long lastRealTicks; /* 0x110 */
-    long realStart; /* 0x118 */
-    long realBase; /* 0x120: ticks before realStart */
-    long gameTicks; /* 0x128: the same for game time */
-    long lastGameTicks; /* 0x130 */
-    unsigned long gameStart; /* 0x138 */
-    long gameBase; /* 0x140 */
-    long animeTicks; /* 0x148: the same for anime time */
-    long lastAnimeTicks; /* 0x150 */
-    unsigned long animeStart; /* 0x158 */
-    long animeBase; /* 0x160 */
+    EE_LONG tick100; /* 0x100 */
+    EE_LONG realTicks; /* 0x108: since realStart */
+    EE_LONG lastRealTicks; /* 0x110 */
+    EE_LONG realStart; /* 0x118 */
+    EE_LONG realBase; /* 0x120: ticks before realStart */
+    EE_LONG gameTicks; /* 0x128: the same for game time */
+    EE_LONG lastGameTicks; /* 0x130 */
+    unsigned EE_LONG gameStart; /* 0x138 */
+    EE_LONG gameBase; /* 0x140 */
+    EE_LONG animeTicks; /* 0x148: the same for anime time */
+    EE_LONG lastAnimeTicks; /* 0x150 */
+    unsigned EE_LONG animeStart; /* 0x158 */
+    EE_LONG animeBase; /* 0x160 */
     float realTime; /* 0x168 */
     float lastRealTime; /* 0x16C */
     float realDelta; /* 0x170: length of the frame */
@@ -51,7 +53,7 @@ typedef struct {
     float animeSpeed; /* 0x1A4: change per second toward animeTarget */
     float animeTarget; /* 0x1A8 */
     int pause; /* 0x1AC: PauseGame bits */
-    long frames; /* 0x1B0 */
+    EE_LONG frames; /* 0x1B0 */
     char pad1B8[0x8];
     float packetUsed; /* 0x1C0 */
     int particles; /* 0x1C4 */

@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
 #include "motion_class.h"
@@ -158,9 +159,9 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
             *flag = getWayFinish(path);
         if (*flag != 0) {
         {
-            register float *po __asm__("$4") = m[0];
-            register float *pq __asm__("$2") = lo->worldQuat;
-            register float *pp __asm__("$5") = lo->worldPos;
+            register float *po REGPIN("$4") = m[0];
+            register float *pq REGPIN("$2") = lo->worldQuat;
+            register float *pp REGPIN("$5") = lo->worldPos;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -195,7 +196,7 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
                          : : "r"(po), "r"(pq), "r"(pp));
         }
         {
-            register float *pi __asm__("$3") = m[0];
+            register float *pi REGPIN("$3") = m[0];
 
     vu0_invert(pi, pi);
             vu0_apply(r.f, pi, ld->worldPos);

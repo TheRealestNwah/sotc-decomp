@@ -1,6 +1,7 @@
 /* Leo boss Source group: the torch-grab loop leoTorch, the torch sub-thread
    (leoMain), nico_leoBossStart and its delete callback (leoDelete). */
 
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -11,7 +12,7 @@ static void leoDelete(void);
 
 static inline void qposmul(void *v0_, void *q, void *pos)
 {
-    register void *v __asm__("$2") = v0_;
+    register void *v REGPIN("$2") = v0_;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf18, 0x0(%2)\n"
                          "vmove.w vf18, vf0\n"
@@ -77,7 +78,7 @@ void leoTorch(void)
         if (vu0_dist3b(&p0, pp1) < 2.0f) {
             GetMotionNodeQuaternionPosToolCoord(pq, ppos, tg, 0x10000, 1);
             do {
-                { register int a1 asm("$5") = -0x8000; SetQuaternionByAxisRotateVWithNoRegularize((void *)&rq, a1, &YUnitVector); }
+                { register int a1 REGPIN("$5") = -0x8000; SetQuaternionByAxisRotateVWithNoRegularize((void *)&rq, a1, &YUnitVector); }
                 vu0_quatMul(pq, pq, prq);
                 vu0_scale3(pc, pz, 0.65f);
                 c.w = 1.0f;

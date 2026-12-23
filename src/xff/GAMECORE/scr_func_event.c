@@ -8,6 +8,7 @@
  * Original in both SCRFuncStartEventDemo and SCRFuncStartEventDemoGameModeCheck.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -35,10 +36,10 @@ extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern void SetLayoutObjAccessSwitch();
-extern int _SCRGetCollisionTwoBoneRay(void *, int, int, void *, void *, void (*)(void), long *);
+extern int _SCRGetCollisionTwoBoneRay(void *, int, int, void *, void *, void (*)(void), EE_LONG *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, void *);
 extern int ClipCollisionDirect(void *, void *, void *, void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, s128 *);
 extern float iosGetATan2fExact(float, float);
@@ -58,12 +59,12 @@ extern void gStatGobjDispGflagSet(void *);
 extern void SCRSetCharaMotionPlaySpeedRatio(void *, float);
 extern void updateAttackWaistIKWork(void *, void *);
 extern void *getPlayerColCont2(int);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern void setSCRGazeStatus(void *, void *, void *);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, void *);
 extern void SetObjectGeo(void *, float *, float *);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern void setAttainmentPosAndDir(void *, Quad *, Quad *);
 extern void setAttainmentPos(char *, Quad *);
 extern void setAttainmentPosAndDirPos(void *, int, int);
@@ -109,7 +110,7 @@ extern void *GetCollisionResource(void *);
 extern void ChangeCollisionResourceAttribute(void *, int, int, int, int, int, int);
 extern void setCreateTempAttain(void *work, int enabled);
 
-static int isSurfaceAttrEqual(void *surface, unsigned long *mask);
+static int isSurfaceAttrEqual(void *surface, unsigned EE_LONG *mask);
 static int isSurfaceAttrAtLeast(void *collision, AttrRange *range);
 
 /* Dld handle: low 18 bits are a backwards byte offset to the table, bits 18..29 an element index. */
@@ -145,12 +146,12 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
     vu0_setTrans(out, pos);
 }
 
-void SCRFuncAttackCancelForTwoBoneRay(void *actor, int a1, int a2, long p0, long p1, int a5, unsigned int *from, unsigned int *to,
+void SCRFuncAttackCancelForTwoBoneRay(void *actor, int a1, int a2, EE_LONG p0, EE_LONG p1, int a5, unsigned int *from, unsigned int *to,
                                       unsigned int *h)
 {
     char work[0x40];
     char *e;
-    long param[2] = { p0, p1 };
+    EE_LONG param[2] = { p0, p1 };
 
     if (_SCRGetCollisionTwoBoneRay(work, *(int *)(dldResolve(from) + 8), *(int *)(dldResolve(to) + 8), gcGlobalVar + 0x238, actor,
                                    (void (*)(void))isSurfaceAttrEqual, param)) {
@@ -179,7 +180,7 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
     node = dldResolve(bone);
     pq = L.q90;
     pp = L.p70;
-    __asm__("" : "+r"(pq));
+    ASM_BARRIER("" : "+r"(pq));
     GetMotionNodeQuaternionPos(pq, pp, obj, *(int *)(node + 8), 1);
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf18, 0x0(%0)\n"
@@ -389,10 +390,10 @@ int SCRFuncStartGameObjectLWSCheckStatus(void *a, int mode, int flag, int d, int
     }
 }
 
-void SCRFuncStartEventDemo(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, int cond, int p6, float f0, float f1, float f2, float f3)
+void SCRFuncStartEventDemo(int a0, int flag, int a2, EE_LONG a3, int unused, unsigned int *ref1, unsigned int *ref2, int cond, int p6, float f0, float f1, float f2, float f3)
 {
 
-    register int lp __asm__("$22") = p6;
+    register int lp REGPIN("$22") = p6;
     if (flag != 0 && _gameFlagChk(flag) != 0)
         return;
     if (execCondition((void *)a0, cond) == 0)
@@ -403,7 +404,7 @@ void SCRFuncStartEventDemo(int a0, int flag, int a2, long a3, int unused, unsign
 /* The float parameter f0 is declared before cond: param copies are emitted in declaration
  * order, so cond's live range starts one insn later and outranks a0 in global alloc (cond $s3, a0 $s4).
  * The do-nothing `if (ref1 || f0)` branch gives ref1 $s0 and flag $s1; pad[4] gives the 0x10 bytes of locals. */
-void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, long a3, int unused, unsigned int *ref1, unsigned int *ref2, float f0, int cond, float f1, float f2, float f3)
+void SCRFuncStartEventDemoGameModeCheck(int a0, int flag, int a2, EE_LONG a3, int unused, unsigned int *ref1, unsigned int *ref2, float f0, int cond, float f1, float f2, float f3)
 {
     int pad[4];
     if (getGameClearCnt() > 0)
@@ -834,7 +835,7 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
     SCRDataCtrlWork *ctrl;
     PathInfo *path;
     float bestDist;
-    register float c __asm__("$f20");
+    register float c REGPIN("$f20");
     float d;
     int i;
     unsigned j;
@@ -964,7 +965,7 @@ void SCRFuncSetCreateTempAttain(void *actor, int enabled)
     setCreateTempAttain(getSCRDataCtrlWork(actor), enabled);
 }
 
-static int isSurfaceAttrEqual(void *surface, unsigned long *mask)
+static int isSurfaceAttrEqual(void *surface, unsigned EE_LONG *mask)
 {
     return mask[1] == (*GetCollisionDBAttributeAdr(surface) & mask[0]);
 }

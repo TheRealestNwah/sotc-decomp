@@ -1,6 +1,8 @@
 #ifndef KERNEL_SND_SEP_H
 #define KERNEL_SND_SEP_H
 
+#include "port.h"
+
 typedef struct {
     int unk0;
     int player;
@@ -12,15 +14,15 @@ typedef struct SepEntry {
     int id;
     union {
         struct {
-            unsigned long lo : 32;
-            unsigned long stop : 1;
-            unsigned long pause : 1;
-            unsigned long type : 3;
-            unsigned long on : 1;
-            unsigned long rest : 26;
+            unsigned EE_LONG lo : 32;
+            unsigned EE_LONG stop : 1;
+            unsigned EE_LONG pause : 1;
+            unsigned EE_LONG type : 3;
+            unsigned EE_LONG on : 1;
+            unsigned EE_LONG rest : 26;
         } b;
         int mode;
-        long d;
+        EE_LONG d;
     } flags;
     SepData *data;
     short a;

@@ -1,9 +1,11 @@
 #ifndef KERNEL_IOSDCPARAM_H
 #define KERNEL_IOSDCPARAM_H
 
-typedef unsigned long u64;
+#include "port.h"
 
-typedef unsigned long u_long;
+typedef unsigned EE_LONG u64;
+
+typedef unsigned EE_LONG u_long;
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -66,14 +68,14 @@ typedef struct {
     unsigned char g;
     unsigned char b;
     unsigned char a;
-    long flags;
+    EE_LONG flags;
 } DC;
 
 typedef struct {
     char pad[0x170];
-    unsigned long first : 1;
-    unsigned long second : 1;
-    unsigned long rest : 62;
+    unsigned EE_LONG first : 1;
+    unsigned EE_LONG second : 1;
+    unsigned EE_LONG rest : 62;
     char pad178[0xC];
     int owner;
     char pad188[8];

@@ -37,6 +37,7 @@
    GetMotKToMotP                a motion's animation resource, or 0.
    ExecScriptLwsOrientClass     runs func_0007FD80 and, within the distance limit, the anime
                                 table infos, then the child group manager. */
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 
@@ -215,7 +216,7 @@ static void func_0007E9B8(Vec4 *pos, Vec4 *rotOut, Vec4 *rots, FrameInfo *fi, An
 
             /* res pinned to $a2 so its move is scheduled first, like the Original. */
             {
-                register AnimRes *r_ __asm__("$6") = res;
+                register AnimRes *r_ REGPIN("$6") = res;
 
                 GetMotionNS_RootInfo(&rpos, &rrot, r_, idx, fi->f8, fi->fC, t);
             }
@@ -425,7 +426,7 @@ static inline void quatRotF(void *out, void *quat, void *vec)
                          : : "r"(out), "r"(vec), "r"(quat));
 }
 
-#define mulRotF(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); __asm__ __volatile__("" : : "r"(a_)); quatMul(o_, a_, &T); }
+#define mulRotF(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); ASM_BARRIER_VOLATILE("" : : "r"(a_)); quatMul(o_, a_, &T); }
 #define mulRot(OUT, A, T, ANG, AX) { void *o_ = (OUT); void *a_ = (A); SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); quatMul(o_, a_, &T); }
 
 static void func_0007F138(char *obj, Root *r, char *a2)
@@ -735,7 +736,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
     Vec4 vA0;
     Vec4 vB0;
     char *sc;
-    register char *cc asm("$19");
+    register char *cc REGPIN("$19");
     MotInfo *mi;
     char *lws;
     AnimRes *res;
@@ -745,11 +746,11 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
     int n;
     int found;
     int set;
-    register int ext asm("$17");
+    register int ext REGPIN("$17");
     char *mat;
     int i;
-    register int lay asm("$6");
-    register float blend asm("$f21");
+    register int lay REGPIN("$6");
+    register float blend REGPIN("$f21");
 
     sc = GetScrLwsOriClass((void *)obj);
     {
@@ -796,7 +797,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
         }
         if (doit) {
             ext = resolve((unsigned int *)(lws + 8));
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             if (*(int *)(*(char **)(sc + 0x11F8) + 0x34) != 0) {
                 int h2 = mi->h2;
 
@@ -867,7 +868,7 @@ static void func_0007FD80(int obj, float f1, float f2, void *a1)
             }
             vu0_scale3(&v80, &pos, -1.0f);
             transform(((ObjCharacter *)cc)->baseRoot, (void *)((ObjCharacter *)cc)->worldQuat, (void *)((ObjCharacter *)cc)->worldPos, &v80);
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             if (!((*(unsigned int *)(lws + 0x68) >> 26) & 1)) {
                 GetCharaRootDynamicsAfter(cc, ext, f1, f2);
                 *(int *)(cc + 0x438) = ext;
@@ -1031,7 +1032,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
     SubDef *sd;
     SubWork *w;
     int i = 0;
-    register int *dp __asm__("$23");
+    register int *dp REGPIN("$23");
 
     SetGeometryPointerNodePosState(geo, obj, 0, &IdentityQuaternion, &ZeroPoint);
     dp = def;
@@ -1042,7 +1043,7 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
     param.link = def2[21];
     param.two = 2;
     /* Keeps the one/link/two stores in field order, like the Original. */
-    __asm__ volatile("" : : "m"(param));
+    ASM_BARRIER_VOLATILE("" : : "m"(param));
     param.pad0[0] = 0;
     param.pad0[1] = 0;
     param.pad0[2] = 0;
@@ -1056,9 +1057,9 @@ static void func_00080860(void *obj, int *def, char *cls, void *tail, char *info
     param.pad28[2] = 0;
     param.pad38 = 0;
     {
-        register s128 *src __asm__("$3") = (s128 *)lc->worldPos;
-        register s128 *dst __asm__("$4") = *(s128 **)(cls + 0x11F8);
-        register s128 t __asm__("$2");
+        register s128 *src REGPIN("$3") = (s128 *)lc->worldPos;
+        register s128 *dst REGPIN("$4") = *(s128 **)(cls + 0x11F8);
+        register s128 t REGPIN("$2");
 
         __asm__ volatile("lq %0, 0(%1)\n\tsq %0, 0(%2)" : "=&r"(t) : "r"(src), "r"(dst));
     }
@@ -1200,7 +1201,7 @@ int InitLwsOrientObj(unsigned char *obj, int *def)
     char *cls;
     char *cc;
     int *ref;
-    register LwsDef *info __asm__("$23");
+    register LwsDef *info REGPIN("$23");
     void *tail;
     int *w;
     int i;

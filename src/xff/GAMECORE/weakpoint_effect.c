@@ -1,3 +1,4 @@
+#include "port.h"
 #include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -194,7 +195,7 @@ static inline void stopEffect(WeakPointEffect *e)
     {                           \
         GameObject *gg = (g);         \
         int o;                  \
-        __asm__("" : "+r"(gg)); \
+        ASM_BARRIER("" : "+r"(gg)); \
         o = (int)gg->obj;            \
         SETUP(o, d);            \
     }
@@ -425,7 +426,7 @@ static int fadeWeakPointEmitters(WeakPointEffect *e)
     };
     EffectSlot *s = e->slot;
     int i;
-    register int done asm("$20") = 0;
+    register int done REGPIN("$20") = 0;
     float d;
     float dt;
 
@@ -504,7 +505,7 @@ static int startDeathEffectOnModel(Layout *layout, Model *m, void *pos, int a3, 
     float best;
     Mesh *mesh;
 
-    __asm__("" : "+r"(m));
+    ASM_BARRIER("" : "+r"(m));
     model = m;
     hit = 0;
     best = 50.0f;
@@ -1076,11 +1077,11 @@ void demo_end(void)
     while (demoManBootChk(starter) != 1)
         scrRun();
     {
-        register char *g __asm__("$2") = (char *)&gcGlobalVar;
-        __asm__("" : "+r"(g));
+        register char *g REGPIN("$2") = (char *)&gcGlobalVar;
+        ASM_BARRIER("" : "+r"(g));
         if (*(int *)(g + 0x1AC)) {
             char *h;
-            __asm__("" : "=r"(h) : "0"(g));
+            ASM_COPY(h, g);
             do
                 scrRun();
             while (*(int *)(h + 0x1AC));

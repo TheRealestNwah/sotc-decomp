@@ -1,5 +1,6 @@
 /* Show a sprite for a moment when the player stands on certain ground, until a game flag is set. */
 
+#include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
 
@@ -19,14 +20,14 @@ void r1_alert(void)
     ObjLayout *layout = GetLayoutClass(obj);
     ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
-    unsigned long st = 0x1400000;
-    unsigned long st2 = 0x1600000;
-    unsigned long mask = 0x1E00000;
+    unsigned EE_LONG st = 0x1400000;
+    unsigned EE_LONG st2 = 0x1600000;
+    unsigned EE_LONG mask = 0x1E00000;
     float start = 0.0f;
 
     while (!_gameFlagChk(0x109)) {
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
-            unsigned long m = (unsigned long)chara->parentAttr & mask;
+            unsigned EE_LONG m = (unsigned EE_LONG)chara->parentAttr & mask;
             if (m == st) {
                 start = gcGlobalVar.gameTime;
             } else if (m == st2) {
@@ -48,13 +49,13 @@ void checkpoint_alert(void)
     ObjLayout *layout = GetLayoutClass(obj);
     ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
-    unsigned long st = 0x200000;
-    unsigned long mask = 0x1E00000;
+    unsigned EE_LONG st = 0x200000;
+    unsigned EE_LONG mask = 0x1E00000;
     float start = 0.0f;
 
     while (!_gameFlagChk(0x108)) {
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
-            if (((unsigned long)chara->parentAttr & mask) == st) {
+            if (((unsigned EE_LONG)chara->parentAttr & mask) == st) {
                 start = gcGlobalVar.gameTime;
             }
             if (_gameFlagChk(0x47)) {

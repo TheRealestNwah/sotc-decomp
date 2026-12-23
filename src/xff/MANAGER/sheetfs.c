@@ -1,6 +1,7 @@
 /* Sheet file system: finds files on the disc through the segment, map and
  * special-file tables, or through an override sheet when one is set. */
 
+#include "port.h"
 #include "manager/sheetfs.h"
 
 extern int D_00139F04;
@@ -32,7 +33,7 @@ extern void iosCdStInit(int);
 extern void iosCdStRead(void *, int);
 extern void iosCdStStart(int);
 extern void iosCdStStop(void);
-extern void iosCdStSkip(long);
+extern void iosCdStSkip(EE_LONG);
 extern void iosCdStSectorAlignSkip(void);
 extern void iosCdSetMode(int mode);
 extern void iosIopRead(int, int, int);
@@ -180,7 +181,7 @@ void sheetFsDataRead(int unused, void *buffer, int size)
     iosCdStRead(buffer, size);
 }
 
-void sheetFsSkipRead(int context, long size)
+void sheetFsSkipRead(int context, EE_LONG size)
 {
     iosCdStSkip(size);
 }

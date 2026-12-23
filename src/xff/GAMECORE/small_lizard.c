@@ -1,5 +1,6 @@
 /* GAMECORE Source group Kite_SucceedKitePathWork .. lizard_tail (no Original file name known): the small lizards and
  * geckos on walls and ground, their movement, spawning and leg placement. Built with -fno-strict-aliasing. */
+#include "port.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -26,7 +27,7 @@ extern int ControlMode_GEX_RE_FALL_CUT_TAIL;
 extern ObjCharacter *GetCharacterClass(void *);
 extern int GetGeometryPointerObject(void *);
 extern Vec4 *GetCollisionDBPlane(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void *memset(void *, int, unsigned int);
 extern int AI_CheckDamage_Impact(int, int);
 extern int AI_CheckDamage_Sword(int, int);
@@ -134,30 +135,30 @@ extern float iosGetATan2fExact(float, float);
 
 void Kite_SucceedKitePathWork(void *arg0, void *arg1)
 {
-    (*(long *)((char *)(arg0) + 0x10)) = (long) (*(long *)((char *)(arg1) + 0x10));
-    (*(long *)((char *)(arg0) + 0x18)) = (long) (*(long *)((char *)(arg1) + 0x18));
-    (*(long *)((char *)(arg0) + 0x20)) = (long) (*(long *)((char *)(arg1) + 0x20));
-    (*(long *)((char *)(arg0) + 0x28)) = (long) (*(long *)((char *)(arg1) + 0x28));
-    (*(long *)((char *)(arg0) + 0x30)) = (long) (*(long *)((char *)(arg1) + 0x30));
-    (*(long *)((char *)(arg0) + 0x38)) = (long) (*(long *)((char *)(arg1) + 0x38));
-    (*(long *)((char *)(arg0) + 0x40)) = (long) (*(long *)((char *)(arg1) + 0x40));
-    (*(long *)((char *)(arg0) + 0x48)) = (long) (*(long *)((char *)(arg1) + 0x48));
-    (*(long *)((char *)(arg0) + 0x50)) = (long) (*(long *)((char *)(arg1) + 0x50));
-    (*(long *)((char *)(arg0) + 0x58)) = (long) (*(long *)((char *)(arg1) + 0x58));
-    (*(long *)((char *)(arg0) + 0x60)) = (long) (*(long *)((char *)(arg1) + 0x60));
-    (*(long *)((char *)(arg0) + 0x68)) = (long) (*(long *)((char *)(arg1) + 0x68));
-    (*(long *)((char *)(arg0) + 0x70)) = (long) (*(long *)((char *)(arg1) + 0x70));
-    (*(long *)((char *)(arg0) + 0x78)) = (long) (*(long *)((char *)(arg1) + 0x78));
-    (*(long *)((char *)(arg0) + 0x80)) = (long) (*(long *)((char *)(arg1) + 0x80));
-    (*(long *)((char *)(arg0) + 0x88)) = (long) (*(long *)((char *)(arg1) + 0x88));
-    (*(long *)((char *)(arg0) + 0x90)) = (long) (*(long *)((char *)(arg1) + 0x90));
-    (*(long *)((char *)(arg0) + 0x98)) = (long) (*(long *)((char *)(arg1) + 0x98));
-    (*(long *)((char *)(arg0) + 0xA0)) = (long) (*(long *)((char *)(arg1) + 0xA0));
-    (*(long *)((char *)(arg0) + 0xA8)) = (long) (*(long *)((char *)(arg1) + 0xA8));
-    (*(long *)((char *)(arg0) + 0xB0)) = (long) (*(long *)((char *)(arg1) + 0xB0));
-    (*(long *)((char *)(arg0) + 0xB8)) = (long) (*(long *)((char *)(arg1) + 0xB8));
-    (*(long *)((char *)(arg0) + 0xC0)) = (long) (*(long *)((char *)(arg1) + 0xC0));
-    (*(long *)((char *)(arg0) + 0xC8)) = (long) (*(long *)((char *)(arg1) + 0xC8));
+    (*(EE_LONG *)((char *)(arg0) + 0x10)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x10));
+    (*(EE_LONG *)((char *)(arg0) + 0x18)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x18));
+    (*(EE_LONG *)((char *)(arg0) + 0x20)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x20));
+    (*(EE_LONG *)((char *)(arg0) + 0x28)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x28));
+    (*(EE_LONG *)((char *)(arg0) + 0x30)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x30));
+    (*(EE_LONG *)((char *)(arg0) + 0x38)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x38));
+    (*(EE_LONG *)((char *)(arg0) + 0x40)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x40));
+    (*(EE_LONG *)((char *)(arg0) + 0x48)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x48));
+    (*(EE_LONG *)((char *)(arg0) + 0x50)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x50));
+    (*(EE_LONG *)((char *)(arg0) + 0x58)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x58));
+    (*(EE_LONG *)((char *)(arg0) + 0x60)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x60));
+    (*(EE_LONG *)((char *)(arg0) + 0x68)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x68));
+    (*(EE_LONG *)((char *)(arg0) + 0x70)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x70));
+    (*(EE_LONG *)((char *)(arg0) + 0x78)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x78));
+    (*(EE_LONG *)((char *)(arg0) + 0x80)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x80));
+    (*(EE_LONG *)((char *)(arg0) + 0x88)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x88));
+    (*(EE_LONG *)((char *)(arg0) + 0x90)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x90));
+    (*(EE_LONG *)((char *)(arg0) + 0x98)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x98));
+    (*(EE_LONG *)((char *)(arg0) + 0xA0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xA0));
+    (*(EE_LONG *)((char *)(arg0) + 0xA8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xA8));
+    (*(EE_LONG *)((char *)(arg0) + 0xB0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xB0));
+    (*(EE_LONG *)((char *)(arg0) + 0xB8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xB8));
+    (*(EE_LONG *)((char *)(arg0) + 0xC0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xC0));
+    (*(EE_LONG *)((char *)(arg0) + 0xC8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0xC8));
 }
 
 static inline char *dldResolve(unsigned int *h)
@@ -359,13 +360,13 @@ static inline int isFalling(int me)
     if (mode == ControlMode_GEX_RE_FALL)
         goto done;
     {
-        register int ref __asm__("$2") = ControlMode_GEX_RE_FALL_DEATH;
+        register int ref REGPIN("$2") = ControlMode_GEX_RE_FALL_DEATH;
 
         if (mode == ref)
             goto done;
     }
     {
-        register int ref __asm__("$2") = ControlMode_GEX_RE_CUT_TAIL;
+        register int ref REGPIN("$2") = ControlMode_GEX_RE_CUT_TAIL;
 
         if (mode == ref)
             goto done;
@@ -1135,7 +1136,7 @@ static void lizardTurnFromEdge(SmallLizard *c)
     Vec4 v;
     float ratio;
     float f12;
-    register float one __asm__("$f20") = 1.0f;
+    register float one REGPIN("$f20") = 1.0f;
     float three;
     int r;
 
@@ -1229,7 +1230,7 @@ static void lizardCheckHit(Actor *a)
         char *lay = GetLayoutClass(th);
 
         if (((ObjLayout *)lay)->hasParent != 0
-            && (*GetCollisionDBAttributeAdr(((ObjLayout *)lay)->parentPoint) & (0xF800UL << 20)) == (0xE000UL << 18)) {
+            && (*GetCollisionDBAttributeAdr(((ObjLayout *)lay)->parentPoint) & (0xF800ULL << 20)) == (0xE000ULL << 18)) {
             a->fallDir.q = ZUnitVectorInv.q;
             a->hit = 1;
         }
@@ -1238,9 +1239,9 @@ static void lizardCheckHit(Actor *a)
 
 static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 {
-    register Vec4 *vec __asm__("$2") = vec0;
-    register Vec4 *out __asm__("$4") = out0;
-    register float *quat __asm__("$3") = quat0;
+    register Vec4 *vec REGPIN("$2") = vec0;
+    register Vec4 *out REGPIN("$4") = out0;
+    register float *quat REGPIN("$3") = quat0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1285,8 +1286,8 @@ static void lizardSense(SmallLizard *m)
     char *ndir;
     char *conj;
     char *dirq;
-    register float g __asm__("$f1");
-    register float len __asm__("$f1");
+    register float g REGPIN("$f1");
+    register float len REGPIN("$f1");
     char *gp;
 
     lizardCheckHit(m);
@@ -1295,7 +1296,7 @@ static void lizardSense(SmallLizard *m)
     quatRotateVector(&m->x160, (float *)(char *)lc->worldQuat, &ZUnitVectorInv);
     m->x170.q = m->x160.q;
     ndir = (char *)&m->x170;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     *(int *)&m->x170.f[1] = 0;
     vu0_unit3(ndir);
     conj = m->x180;
@@ -1388,7 +1389,7 @@ static inline void goHome(SmallLizard *s)
     if (AI_CheckNormZero(&v)) {
         vu0_unit3(&v);
         {
-            register float one __asm__("$f1") = 1.0f;
+            register float one REGPIN("$f1") = 1.0f;
 
             ratio = (v.f[2] + one) * 0.5f;
         }
@@ -1407,7 +1408,7 @@ static inline void approach(SmallLizard *s)
     char *layout = GetLayoutClass(isysGetThisSubThread());
     float ratio;
     float limit;
-    register int live __asm__("$4");
+    register int live REGPIN("$4");
 
     vu0_sub3(&d, (char *)&s->x110, *(void **)((char *)layout + 0x134));
     vu0_quatConj(&inv, *(void **)((char *)layout + 0x13C));
@@ -1416,10 +1417,10 @@ static inline void approach(SmallLizard *s)
     local.f[1] = 0.0f;
     if (AI_CheckNormZero(&local)) {
         vu0_unit3(&local);
-        __asm__("" : "=r"(live));
+        ASM_BARRIER("" : "=r"(live));
         limit = -0.9f;
         if (local.f[2] < limit) {
-            __asm__("" : : "r"(live));
+            ASM_BARRIER("" : : "r"(live));
             ratio = 0.0f;
         } else
             ratio = 1.0f;
@@ -1608,7 +1609,7 @@ static inline int onAttr(void)
     ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
 
     if (lay->hasParent != 0
-        && (*GetCollisionDBAttributeAdr(lay->parentPoint) & (0xF800UL << 20)) == (0xC000UL << 17))
+        && (*GetCollisionDBAttributeAdr(lay->parentPoint) & (0xF800ULL << 20)) == (0xC000ULL << 17))
         return 1;
     return 0;
 }
@@ -1903,7 +1904,7 @@ static inline void setQuatFromGP(float *q, void *gp, Vec4 *plane, Vec4 *gq, Vec4
     {
         float *r = rq->f;
 
-        __asm__("" : "+r"(r));
+        ASM_BARRIER("" : "+r"(r));
         vu0_quatMul(q, q, r);
     }
     DivQuaternion(q, q, gq->f);
@@ -2281,7 +2282,7 @@ static inline float reachRatio(float cs, float ratio)
     float lo = -0.7071067f;
     float hi = 0.0f;
     float from = 1.0f;
-    register float r __asm__("$f21") = from;
+    register float r REGPIN("$f21") = from;
     float to;
 
     if (!(cs < lo)) {
@@ -2331,7 +2332,7 @@ static inline void solveLeg(Vec4 *upperQuat, Vec4 *lowerQuat, Vec4 *root, Vec4 *
         knee = -knee;
     angle = iosGetATan2fExact(-local.f[1], -local.f[2]) + bend;
     SetQuaternionByAxisRotateVWithNoRegularizeRadian(upperQuat, &XUnitVector, angle);
-    __asm__("" : "+r"(lowerQuat));
+    ASM_BARRIER("" : "+r"(lowerQuat));
     SetQuaternionByAxisRotateVWithNoRegularizeRadian(lowerQuat, &XUnitVector, angle + knee);
 }
 
@@ -2448,14 +2449,14 @@ static int lizardPlaceLeg(LegCtrl *c, float ratio)
         r = reachRatio(cs, ratio);
         {
             /* Pinned: the Original keeps the scale and its product with the distance in two registers. */
-            register float scale __asm__("$f15");
+            register float scale REGPIN("$f15");
             float pull;
-            register float length __asm__("$f0");
+            register float length REGPIN("$f0");
 
             pull = (1.0f - r) * AI_GetInterRatioOutCut(d, 0.0f, len0, 1.0f, ratio);
             scale = r + pull;
             length = s * scale;
-            __asm__("" : "+f"(length));
+            ASM_BARRIER("" : "+f"(length));
             vu0_scale4(&goal, &slide, length);
         }
         vu0_add3(&goal, &pos, &goal);

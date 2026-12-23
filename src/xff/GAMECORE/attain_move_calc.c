@@ -1,4 +1,5 @@
 /* Moving toward an attain position: the inverse point, the rotation, the next motion ratio and the position. */
+#include "port.h"
 #include "vu0.h"
 #include "common.h"
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -66,7 +67,7 @@ int getAttainInversePos(char *w, float *p, unsigned max, u_long128 *out)
 
 static inline float dot4(VecQ *a, VecQ *b)
 {
-    register float r __asm__("$f1"); /* pinned to match */
+    register float r REGPIN("$f1"); /* pinned to match */
 
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"

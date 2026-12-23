@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_namazu.h"
@@ -116,22 +117,22 @@ static void namazuLand(SmallWork *w)
         int one;
         quatRotateVector(&w->x1C0, w->x1B0, &YUnitVector);
         one = 1;
-        __asm__("" : "+r"(one) : : "memory");
+        ASM_BARRIER("" : "+r"(one) : : "memory");
         {
-            register s128 rotated __asm__("$2") = w->x1C0.q;
-            register Vec4 *inv __asm__("$3") = &YUnitVectorInv;
+            register s128 rotated REGPIN("$2") = w->x1C0.q;
+            register Vec4 *inv REGPIN("$3") = &YUnitVectorInv;
             w->x244 = one;
             w->x1D0.q = rotated;
             hh = w->x24C;
             w->x1F0.q = inv->q;
         }
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         {
-            register float *lp __asm__("$3") = lay->worldPos;
+            register float *lp REGPIN("$3") = lay->worldPos;
             w->x1E0.f[0] = lp[0];
         }
         w->x1E0.f[1] = hh;
-        __asm__ __volatile__("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         w->x1E0.f[2] = (lay->worldPos)[2];
         return;
     }
@@ -647,7 +648,7 @@ static void namazuEnterAction(SmallWork *w, int unused)
         break;
     case 4:
         w->x188 = 0.0f;
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         w->x240 = 0;
         break;
     case 1:
@@ -689,7 +690,7 @@ static void namazuEnterAction(SmallWork *w, int unused)
         w->x240 = 0;
         *(int *)&w->x23C = 0;
         y = w->x24C;
-        __asm__("");
+        ASM_BARRIER("");
         y -= *(float *)((char *)layout->worldPos + 4);
         if (y < w->x60) {
             w->x2A0 = w->param->x58 * 0.017453293f;
@@ -860,8 +861,8 @@ static inline float turn(char *t, float x, float b)
    pointer and the sum in the Original's registers. */
 static void namazuUpdateWalkSpeed(char *o, float a, float *p, float b)
 {
-    register char *t __asm__("$2");
-    register float y __asm__("$f12");
+    register char *t REGPIN("$2");
+    register float y REGPIN("$f12");
     char *u;
     float *v, *v2;
     float w, f;
@@ -1181,7 +1182,7 @@ static void namazuUpdateDead(SmallWork *o)
 /* Reads the parent flag, the control mode and the target creature into the work area. */
 static void namazuSense(SmallWork *w)
 {
-    register char *a0 __asm__("$4");
+    register char *a0 REGPIN("$4");
     int th = isysGetThisSubThread();
     ObjLayout *tl = GetLayoutClass(w->x40);
     ObjLayout *lc = GetLayoutClass(th);
@@ -1192,7 +1193,7 @@ static void namazuSense(SmallWork *w)
     int mode;
     int c;
     float len;
-    register int b __asm__("$3");
+    register int b REGPIN("$3");
 
     if (AI_PlayerParentFlag(th, w->x40) != 0) {
         AIParam *d = ((char *)w->param);
@@ -1219,7 +1220,7 @@ static void namazuSense(SmallWork *w)
     quatRotateVector(&w->x130, (float *)(char *)lc->worldQuat, (Vec4 *)XUnitVector);
     w->x140.q = w->x130.q;
     ndir = (char *)&w->x140;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     *(int *)&w->x140.f[1] = 0;
     vu0_unit3(ndir);
     conj = w->x1B0;
@@ -1229,13 +1230,13 @@ static void namazuSense(SmallWork *w)
     AI_GetSmallAnimalAIParam(w->xD0, (char *)&w->x20, (char *)lc->worldPos, conj, dirq, ndir);
     len = vu0_length3b(tl->vel);
     w->x1A0 = len;
-    __asm__ __volatile__("" : : : "memory");
+    ASM_BARRIER_VOLATILE("" : : : "memory");
     /* The call argument and the 0x362 byte are pinned to $a0 and $v1, as in the Original. */
     a0 = w;
-    __asm__ __volatile__("" : "+r"(a0) : : "memory");
+    ASM_BARRIER_VOLATILE("" : "+r"(a0) : : "memory");
     w->x244 = *(int *)(cc + 0xFF0);
     b = *(signed char *)(cc + 0x362);
-    __asm__("" : "+r"(b));
+    ASM_BARRIER("" : "+r"(b));
     w->x248 = b;
     if (b != 0) {
         w->x24C = *(float *)(cc + 0x10C8);
@@ -1254,7 +1255,7 @@ static void namazuMove(SmallWork *w)
     float dy;
     float dsq;
     int th2;
-    register char *lc asm("$18");
+    register char *lc REGPIN("$18");
     ObjLayout *lay0;
     ObjLayout *lay;
     ObjLayout *lay3;
@@ -1291,9 +1292,9 @@ static void namazuMove(SmallWork *w)
     h = w->x24C - w->x1A4 + *(float *)((char *)w->param + 8);
     if (h < ((float *)(char *)lay->worldPos)[1]) {
         char *cc = GetCharacterClass(th2);
-        register int f asm("$3");
+        register int f REGPIN("$3");
         ((float *)(char *)lay->worldPos)[1] = h;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         f = *(int *)(cc + 0xFF0);
         if (f != 0) {
             vu0_sub4(&d, cc + 0x1000, (char *)lay->worldPos);
@@ -1320,7 +1321,7 @@ static void namazuMove(SmallWork *w)
         float b = w->x20.f[1];
         if (dy < 0.0f) {
             float nl = -lim;
-            __asm__("" : "+f"(nl));
+            ASM_BARRIER("" : "+f"(nl));
             p[1] = b + nl;
         } else
             p[1] = b + lim;
@@ -1402,11 +1403,11 @@ static void namazuExecAction(SmallWork *w)
         namazuPickWalkTurn(w);
         s = w->x164;
         if (s == 2)
-            { __asm__("" ::: "$2"); w->x16C = namazuPickFarTurn(w); }
+            { ASM_BARRIER("" ::: "$2"); w->x16C = namazuPickFarTurn(w); }
         else if (s == 4)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
+            { ASM_BARRIER("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 7)
             w->x16C = 0x1A;
         else if (s == 8)
@@ -1420,13 +1421,13 @@ static void namazuExecAction(SmallWork *w)
         break;
     case 2:
         namazuUpdateSpeedCurve(w);
-        { char *nv; AIParam *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z), "+r"(d));
-          nv = (char *)&w->x26C; __asm__("" : "+r"(nv), "+r"(d)); AI_UpdateVelocity(nv, z, d->x5C); }
+        { char *nv; AIParam *d = ((char *)w->param); float z = 0.0f; ASM_BARRIER("" : "+f"(z), "+r"(d));
+          nv = (char *)&w->x26C; ASM_BARRIER("" : "+r"(nv), "+r"(d)); AI_UpdateVelocity(nv, z, d->x5C); }
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
+            { ASM_BARRIER("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 7)
             w->x16C = 0x1A;
         else if (s == 8)
@@ -1457,7 +1458,7 @@ static void namazuExecAction(SmallWork *w)
             isysGetThisSubThread();
             if (w->x190 < w->x194) {
                 if (rnd < 0.5f) w->x170 = 0x11; else if (rnd < 1.0f) w->x170 = 0x12; else w->x170 = 0x10;
-                __asm__("" ::: "memory");
+                ASM_BARRIER("" ::: "memory");
                 *(int *)&w->x194 = 0;
                 w->x190 = 2.0f;
             }
@@ -1472,7 +1473,7 @@ static void namazuExecAction(SmallWork *w)
         if (s == 1)
             w->x16C = 0x1A;
         else if (s == 6)
-            { __asm__("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
+            { ASM_BARRIER("" ::: "$2"); w->x16C = namazuPickNearTurn(w); }
         else if (s == 8)
             w->x16C = sideDir(w);
         else if (s == 9)
@@ -1517,7 +1518,7 @@ static void namazuExecAction(SmallWork *w)
         if (tt <= w->x188)
             *p = w->x2AC + w->x2A4 * 0x1.555554p-3f * tt * tt * tt + w->x2A8 * 0.5f * tt * tt;
         else
-            { AIParam *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z)); AI_UpdateVelocity(p, z, d->x5C); }
+            { AIParam *d = ((char *)w->param); float z = 0.0f; ASM_BARRIER("" : "+f"(z)); AI_UpdateVelocity(p, z, d->x5C); }
         if (w->x164 == 1)
             w->x16C = 0x1A;
         break;
@@ -1609,12 +1610,12 @@ static inline char *dldData(unsigned int *reference)
 /* Script entry: allocates and initialises the work area, then starts the AI thread. */
 void nico_SmallNamazuStart(void)
 {
-    register int thr asm("$16") = isysGetThisSubThread();
-    register char *s2 asm("$18");
-    register char *s1 asm("$17");
-    register char *o asm("$18");
+    register int thr REGPIN("$16") = isysGetThisSubThread();
+    register char *s2 REGPIN("$18");
+    register char *s1 REGPIN("$17");
+    register char *o REGPIN("$18");
     char *lay, *node, *tbl, *v;
-    register int thr2 asm("$17");
+    register int thr2 REGPIN("$17");
     int mode, c, st;
     float sc;
 
@@ -1646,14 +1647,14 @@ void nico_SmallNamazuStart(void)
     *(int *)(o + 0x184) = 0;
     {
         /* Load both values before building 1.0f and keep them live through the first store. */
-        register float defaultValue asm("$f2") = RO_001801CC;
-        register float initValue asm("$f0");
-        register float one asm("$f1");
-        asm("" : "+f"(defaultValue) : : "$f0", "$f1");
+        register float defaultValue REGPIN("$f2") = RO_001801CC;
+        register float initValue REGPIN("$f0");
+        register float one REGPIN("$f1");
+        ASM_BARRIER("" : "+f"(defaultValue) : : "$f0", "$f1");
         initValue = *(float *)(*(char **)(o + 0x64) + 0xB0);
-        asm("" : "+f"(initValue) : : "$f1");
+        ASM_BARRIER("" : "+f"(initValue) : : "$f1");
         one = 1.0f;
-        asm("" : "+f"(defaultValue) : "f"(one), "f"(initValue));
+        ASM_BARRIER("" : "+f"(defaultValue) : "f"(one), "f"(initValue));
         *(float *)(o + 0x180) = initValue;
         *(float *)(o + 0x260) = one;
         *(float *)(o + 0x264) = one;

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/texture.h"
 
 typedef struct GEnv {
@@ -979,7 +980,7 @@ static inline IColor scaleColor(Rgba *c, float *s)
 {
     IColor r;
     /* Pinning the source pointer to $a0 gives the Original's register allocation. */
-    register Rgba *cc __asm__("$4") = c;
+    register Rgba *cc REGPIN("$4") = c;
 
     r.r = cc->r * s[0];
     r.g = cc->g * s[1];

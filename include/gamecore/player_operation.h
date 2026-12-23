@@ -3,6 +3,7 @@
 #ifndef GAMECORE_PLAYER_OPERATION_H
 #define GAMECORE_PLAYER_OPERATION_H
 
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
@@ -184,7 +185,7 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerParachute;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerWhistle;
 extern void *ScriptRequestEffectDef_SWORDEXTRACT;
 extern MotList SH_SwordExtractMotListDEFAULT;
-extern long D_0017AE80;
+extern EE_LONG D_0017AE80;
 extern int D_0017AE88;
 extern MotionState *GetAnimationClass(void *);
 extern void *nico_GetPlayerCharacterRidingHorseObject(void *);
@@ -249,8 +250,8 @@ extern int GetGeometryPointerCharColAttr(void *);
 extern void *GetGeometryPointerObject(void *);
 extern int getSelectWeapon(void);
 extern void SendCharaAttackMsg(void *, void *, void *, int, float);
-extern int SCRGetBossPartsDamageFromColAttr(unsigned long, void *);
-extern int SCRGetBackStageBossPartsDamageFromColAttr(unsigned long, void *);
+extern int SCRGetBossPartsDamageFromColAttr(unsigned EE_LONG, void *);
+extern int SCRGetBackStageBossPartsDamageFromColAttr(unsigned EE_LONG, void *);
 extern void *SCRGetBossWork(void *);
 extern int IsBossDeathNextAttack(void *, void *, int, int, int);
 extern void CopyGeometryPointer(void *, void *);
@@ -369,7 +370,7 @@ extern int ScriptRequestEffectDef_POSE_ICOSWORDHIT;
 extern int ScriptRequestEffectDef_ICOSWORDHIT;
 extern int ScriptRequestEffectDef_POSE_SWORDHIT;
 extern int ScriptRequestEffectDef_SWORDHIT;
-extern long nico_GetGeometryPointerAttr(char *);
+extern EE_LONG nico_GetGeometryPointerAttr(char *);
 extern int ScriptRequestEffectDef_POSE_ICOSWORDHIT_M;
 extern int ScriptRequestEffectDef_ICOSWORDHIT_M;
 extern int ScriptRequestEffectDef_POSE_SWORDHIT_M;
@@ -424,7 +425,7 @@ extern int ControlMode_PLAYER_RIDING_HANG;
 extern int ControlMode_PLAYER_RIDING_HANG_DOWN_R;
 extern int ControlMode_PLAYER_RIDING_HANG_DOWN_L;
 extern int ControlMode_PLAYER_DUMMY;
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern HydeList SH_PlayerHydeObjListPlayerHydeList;
 extern void parseHydeObject(void *, int, int, int, int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, void *, int, int, int, int);
@@ -439,7 +440,7 @@ extern int ControlMode_PLAYER_GRIP2_Y_REVISE;
 extern void ColCont2_Release(void *);
 extern void player_resetHangPointWork(void *);
 extern void player_resetSlipEffect(void *, void *);
-extern long charrootdyn_getCollisionAttribute(void *geometry);
+extern EE_LONG charrootdyn_getCollisionAttribute(void *geometry);
 extern void _omakeGetFlagSet(int);
 extern void _omakeSelectFlagSet(int);
 extern void begin_object_interest_game_camera(int, int);
@@ -539,8 +540,8 @@ extern unsigned char B_0018B740[];
 extern float UnitMatrix[4][4];
 extern void iosMulRotMatrixYInt16(Quad *, Quad *, int);
 extern void iosMulRotMatrixZInt16(Quad *, void *, int);
-extern long fptodp(float);
-extern int dpcmp(long, double);
+extern EE_LONG fptodp(float);
+extern int dpcmp(EE_LONG, double);
 
 void physicalOp(void);
 void nico_createPlayerParachute(int chara);
@@ -576,13 +577,13 @@ int player_getWeaponType(void *actor);
 void player_AutoHorseCtrlOff(int arg0);
 void *getPlayerColCont(void *actor);
 void *getPlayerColCont2(void *actor);
-long getPlayerLastAttrStatus(void);
+EE_LONG getPlayerLastAttrStatus(void);
 int getPlayerLastParentObj(void);
 int playerPlaneJudgeFunc(void *surface);
 int playerPlaneJudgeFuncCameraFilter(void *surface);
 void torchObjRelease(void *actor);
 int getTorchObj(void *actor);
-long getPlayerWeaponHitAttr(void *actor);
+EE_LONG getPlayerWeaponHitAttr(void *actor);
 void player_SetGripDamage(void *actor, float damage);
 void nico_hydePlayerByMagireManteau(void *a, int b);
 int nico_hydePlayerByNearClip(void *a, int b);

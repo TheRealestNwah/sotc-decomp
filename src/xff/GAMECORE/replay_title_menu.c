@@ -3,6 +3,7 @@
    Second part of the GAMECORE Source group timeAttackTimeScriptEnd .. title_options; timeattack_menu.c holds the
    first part and explains the split. */
 
+#include "port.h"
 #include "object_class.h"
 
 typedef struct {
@@ -145,7 +146,7 @@ extern int getDrawScreenHeight(void);
 extern void iosDlPushLayer(int layer);
 extern void iosDlPopLayer(void);
 extern void gsRegBegin(void);
-extern void gsReg(int reg, unsigned long value);
+extern void gsReg(int reg, unsigned EE_LONG value);
 extern void gsRegEnd(void);
 extern void *iosMallocAlign(void *ptn, int size, int align);
 extern void iosFree(void *p);
@@ -1170,16 +1171,16 @@ static inline char *resourceData(unsigned int *reference)
 void demo_title(void)
 {
     int flag;
-    register int s2 asm("$18") = *(int *)(GameObject_DEMO_TITLE_STARTER + 8);
+    register int s2 REGPIN("$18") = *(int *)(GameObject_DEMO_TITLE_STARTER + 8);
     int s4 = (int)isysGetThisSubThread();
-    register char *s0 asm("$16");
-    register char *s1 asm("$17");
-    register char *lay asm("$18");
+    register char *s0 REGPIN("$16");
+    register char *s1 REGPIN("$17");
+    register char *lay REGPIN("$18");
     int *s5;
     float t, f21;
-    register int cam asm("$17");
+    register int cam REGPIN("$17");
     int p, q;
-    register int one asm("$19") = 1;
+    register int one REGPIN("$19") = 1;
 
     s0 = (char *)iosCreatePartition(rootPtn, 0x3B);
     *(char **)(GetScriptLayoutClass(s4) + 0x2D4) = s0;
@@ -1197,7 +1198,7 @@ void demo_title(void)
         char *gc = (char *)&gcGlobalVar;
         if (*(int *)(gc + 0x1AC)) {
             char *g2;
-            __asm__("" : "=r"(g2) : "0"(gc));
+            ASM_COPY(g2, gc);
             do
                 scrRun();
             while (*(int *)(g2 + 0x1AC));
@@ -1250,8 +1251,8 @@ end:
     SetScriptObjDeleteCallBackFunc(s4, 0, 0);
 }
 
-#define SET_XYZ(x, y, z) ((unsigned long)(x) | ((unsigned long)(y) << 16) | ((unsigned long)(z) << 32))
-#define SET_RGBAQ(r, g, b, a, q) ((unsigned long)(r) | ((unsigned long)(g) << 8) | ((unsigned long)(b) << 16) | ((unsigned long)(a) << 24) | ((unsigned long)(q) << 32))
+#define SET_XYZ(x, y, z) ((unsigned EE_LONG)(x) | ((unsigned EE_LONG)(y) << 16) | ((unsigned EE_LONG)(z) << 32))
+#define SET_RGBAQ(r, g, b, a, q) ((unsigned EE_LONG)(r) | ((unsigned EE_LONG)(g) << 8) | ((unsigned EE_LONG)(b) << 16) | ((unsigned EE_LONG)(a) << 24) | ((unsigned EE_LONG)(q) << 32))
 
 /* Darkens the top of the screen under the title menu. */
 static void drawTitleMenuShade(float alpha)

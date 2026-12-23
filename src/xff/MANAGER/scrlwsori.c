@@ -1,5 +1,6 @@
 /* MANAGER script LWS orient objects: InitAliasScriptLayoutObj ..
  * func_00092988, in Original address order. */
+#include "port.h"
 #include "manager/scrlwsori.h"
 
 extern int D_00136E74;
@@ -114,7 +115,7 @@ static inline void deleteNonISys(ScrLwsOriObj *o)
         r++;
         if (IsNonISysObjTypeRes(t)) {
             void *res = s->res;
-            __asm__("" : "+r"(res));
+            ASM_BARRIER("" : "+r"(res));
             if (res != 0)
                 SubCallDeleteFuncNonISysObjTypeRes(res, m->mot);
         }

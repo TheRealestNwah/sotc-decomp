@@ -1,6 +1,7 @@
 /* MANAGER particle manager (create_particle_texture_and_get_id .. func_000C73B8, one Original source file):
  * particle segments read from NPE files, emitters, their particles and their drawing. Built with
  * -fno-strict-aliasing. */
+#include "port.h"
 #include "manager/particle_manager.h"
 #include "vu0.h"
 
@@ -103,7 +104,7 @@ typedef struct {
     char pad0[0x10];
     Vec4 position;
     char pad20[0xA0];
-    unsigned long flags;
+    unsigned EE_LONG flags;
 } ParticleGeoLight;
 
 typedef struct {
@@ -198,7 +199,7 @@ extern void glEnd(void);
 extern void glLoadMatrixf(void *);
 extern float glSetFogFactor(s128 *);
 extern void glSetFogFactorDirect(int);
-extern void glSetReg(long reg, long data);
+extern void glSetReg(EE_LONG reg, EE_LONG data);
 extern void glTexCoord2fv(void *);
 extern void glVertex4fv(void *);
 extern float gluGetBrightness(void *);
@@ -511,7 +512,7 @@ static inline void resetTimer(ParticleTimer *t)
 void init_particle_manager(void)
 {
     int i;
-    register char **pool asm("$16") = &D_001370CC;
+    register char **pool REGPIN("$16") = &D_001370CC;
 
     *pool = malloc_from_root_partition(0x22600,
         "\xA5\xD1\xA1\xBC\xA5\xC6\xA5\xA3\xA5\xAF\xA5\xEB\xA5\xEF\xA1\xBC\xA5\xAF");
@@ -932,9 +933,9 @@ static void func_000BFC68(Emitter *e, PtclLod *a1, int a2)
 
 static inline void quatMatrix(void *dst0, void *q0, void *t0)
 {
-    register void *dst asm("$4") = dst0;
-    register void *q asm("$6") = q0;
-    register void *t asm("$5") = t0;
+    register void *dst REGPIN("$4") = dst0;
+    register void *q REGPIN("$6") = q0;
+    register void *t REGPIN("$5") = t0;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1032,7 +1033,7 @@ static int func_000BFF48(Emitter *e, PtclLod *shape)
 
 static void func_000C0178(Emitter *obj, PtclLod *prm, PtclItem *a2, Vec4 *v, float *m0)
 {
-    register float *m __asm__("$12") = m0;
+    register float *m REGPIN("$12") = m0;
     Col c;
     int f;
     float *p;
@@ -1271,8 +1272,8 @@ static int func_000C0698(Emitter *e, PtclLod *p, PtclItem *s, PtclItem *prm, int
     else
         e->x00.q = GetWindVector(0, &e->pos)->q;
     /* Lengthen e's live range by two instructions, which gives it $s1 as in the Original. */
-    __asm__("");
-    __asm__("");
+    ASM_BARRIER("");
+    ASM_BARRIER("");
     func_000C6170(e, s);
     if (e->ended == 1) {
         if (updateParticles(e, p, s, prm, &move))
@@ -1531,7 +1532,7 @@ static int func_000C17C8(GWork *p, Emitter *e, PtclLod *ctx, PtclItem *res, Ptcl
     p->age += D_001370D8->dt;
     if (p->life < p->age) {
         p->life = 0.0f;
-        __asm__("");
+        ASM_BARRIER("");
         if (p != 0 && particleGWorkRemove(&e->works, (GWork *)p))
             particleGWorkAppend(&B_001499B0, (GWork *)p);
         return 1;
@@ -1812,7 +1813,7 @@ void disp_particle_emitter(Emitter *e, PtclLod *b, void *c)
             } else {
                 int k = b->tiles < 2;
                 /* keeps k opaque so == 0 is sltiu, not xori */
-                __asm__("" : "+r"(k));
+                ASM_BARRIER("" : "+r"(k));
                 if ((k == 0) == type) {
                 get_world_matrixSR(m, &e->dir, b, (void *)1);
                 func_000C3438(e, p, b, m);
@@ -1840,7 +1841,7 @@ void disp_particle_emitter(Emitter *e, PtclLod *b, void *c)
         {
             float *bq = blend;
 
-            __asm__("" : "+r"(bq));
+            ASM_BARRIER("" : "+r"(bq));
             ((void (*)(float *, void *, void *, float, int))get_particle_parameter_blend_disp)(bq, b, c, e->blendRatio,
                                                                                                 e->lod);
         }
@@ -2160,7 +2161,7 @@ static void func_000C3438(Emitter *e, PtclItem *a1, PtclLod *a2, void *a3)
             p = (PtclVtx *)dl;
             do {
                 float t = src->life;
-                __asm__ __volatile__("");
+                ASM_BARRIER_VOLATILE("");
                 if (t != 0.0f) {
                     k = (float)(int)(src->frame * inv);
                     p->pos.q = src->pos.q;
@@ -2179,7 +2180,7 @@ static void func_000C3438(Emitter *e, PtclItem *a1, PtclLod *a2, void *a3)
                     p->x20.f[2] = (float)(int)(src->frame - k * a2->colsF) * a2->uStep;
                     p->x20.f[3] = k * a2->vStep;
                     p++;
-                    __asm__ __volatile__("");
+                    ASM_BARRIER_VOLATILE("");
                 }
                 src = src->next;
             } while (++i < (unsigned int)e->works.num);
@@ -2298,7 +2299,7 @@ static inline int calcPos(char *out, GWork *src)
         t = src->age - src->xA0;
     }
     if (0.0f < t) {
-        register float h asm("$f0") = 0.5f;
+        register float h REGPIN("$f0") = 0.5f;
         vecPos(o, &src->x20, &src->x30, src, src->age - t, t, t * h * t);
         return 1;
     }
@@ -2346,7 +2347,7 @@ static void func_000C39B0(Emitter *e, PtclItem *a1, PtclLod *a2)
             env = (Env){ c, 1.0f - c, 0.0f, a2->xB4 };
             if ((unsigned int)e->works.num != 0) {
                 p = (PtclVtx *)dl;
-                __asm__("" : "+r"(p));
+                ASM_BARRIER("" : "+r"(p));
                 q = dl + 0x20;
                 do {
                     if (src->life != 0.0f) {
@@ -2570,7 +2571,7 @@ void calc_light_particle_geodisp(unsigned char *obj)
 
     if (func_000C59F0(particle) == 1) {
         geo->position.q = particle->emitter.pos.q;
-        geo->flags &= ~1UL;
+        geo->flags &= ~1ULL;
         geo->position.f[3] = 1.0f;
         SetGeoDispClassLightColMan(geo);
     }
@@ -2870,7 +2871,7 @@ int is_emitter_need_disp(Emitter *e)
 {
     if (e != 0 && e->works.num > 0) {
         /* Keeps $v0 live on the fall-through, so the branch is "likely" as in the Original. */
-        __asm__("" : : "r"(e->works.num));
+        ASM_BARRIER("" : : "r"(e->works.num));
         if (((int (*)(void))func_000BFF48)() == 0 && e->alpha > 0.0f)
             return 1;
     }
@@ -3754,7 +3755,7 @@ static void func_000C6DF0(Emitter *a, PtclItem *b, PtclLod *c)
     glDisable(8);
     glEnable(4);
     glEnable(1);
-    glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000L);
+    glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000LL);
     glBlendFuncParticle(b->blendFunc);
     glEnd();
     gluSetWrapMode(1, 1);
@@ -3821,7 +3822,7 @@ static void func_000C6FA0(PtclItem *p)
     glDisable(8);
     glDisable(4);
     glEnable(1);
-    glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000UL);
+    glSetReg(0x4E, *(int *)(iosGetCurrentDC() + 0x164) | 0x31000000 | 0x100000000ULL);
     glBlendFuncParticle(p->blendFunc);
     glDisable(0x13);
     glEnd();

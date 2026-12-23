@@ -1,6 +1,7 @@
 #ifndef GAMECORE_PLAYER_WORK_H
 #define GAMECORE_PLAYER_WORK_H
 
+#include "port.h"
 #include "common.h"
 
 /* The player's settings in the edit data. */
@@ -103,7 +104,7 @@ typedef struct {
     int underwater; /* 0x16C */
     int keepHitAttr; /* 0x170: hitAttr was set this frame */
     char pad174[0x4];
-    long hitAttr; /* 0x178 */
+    EE_LONG hitAttr; /* 0x178 */
     int damageTurned; /* 0x180 */
     PlayerParam *param; /* 0x184: settings from the edit data */
     int lockFlyWeapon; /* 0x188 */
@@ -137,7 +138,7 @@ typedef struct {
     char slipEffect[0x10]; /* 0x1C68 */
     int lastHasParent; /* 0x1C78 */
     char pad1C7C[0x4];
-    long lastParentAttr; /* 0x1C80 */
+    EE_LONG lastParentAttr; /* 0x1C80 */
     char pad1C88[0x8];
 } PlayerWork; /* 0x1C90 bytes */
 

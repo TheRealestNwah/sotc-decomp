@@ -1,5 +1,6 @@
 /* GAMEUTIL interpolation helpers: spring and ratio interpolation, the interp ratio and value controllers, the double spring controllers (1D and 3D) and the aim angle controller, in Original address order. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/gameutil_interp.h"
 
@@ -31,8 +32,8 @@ static inline float dead_zone(float x, float min, float max)
 
 static inline float spring_step(float e, float k, float dt)
 {
-    register float step __asm__("$f12") = -e;
-    register float ne __asm__("$f2") = step;
+    register float step REGPIN("$f12") = -e;
+    register float ne REGPIN("$f2") = step;
     float as;
 
     if (0.0f <= k) {
@@ -44,7 +45,7 @@ static inline float spring_step(float e, float k, float dt)
         if (step != 0.0f) {
             float r = e / step;
             float t = step * (r < 0.0f ? -r : r);
-            __asm__("" : "+f"(t));
+            ASM_BARRIER("" : "+f"(t));
             step = t;
         }
     }
@@ -101,9 +102,9 @@ static inline float dead_zone2(float x, float min, float max)
 static inline float value_extend(float k, float max_speed, float cur, int flag, float target, float eps, float dt)
 {
     float d = GAMEUTIL_get_difference_value(flag, cur, target);
-    register float w __asm__("$f1") = 0.0f;
+    register float w REGPIN("$f1") = 0.0f;
     float x = w - d;
-    register float res __asm__("$f21") = w;
+    register float res REGPIN("$f21") = w;
     float e;
     w = -w;
     if (res < x) {
@@ -199,9 +200,9 @@ void GAMEUTIL_get_spring_interpolate_value3D_extend(float *out, float *cur, floa
     vu0_sub3(diff, pd, (float *)&ZeroVector);
     len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
-        register float w __asm__("$f0") = 0.0f;
-        register float x __asm__("$f1") = w - len;
-        register float res __asm__("$f21") = w;
+        register float w REGPIN("$f0") = 0.0f;
+        register float x REGPIN("$f1") = w - len;
+        register float res REGPIN("$f21") = w;
         float e;
 
         w = -w;
@@ -268,7 +269,7 @@ float doit_double_spring_interp_cntrl(DoubleSpring *p, int reset, float target, 
     }
     v = value_extend(p->stiffness1, p->maxSpeed1, p->middle, p->isAngle, target, p->epsilon, dt);
     k2 = p->stiffness2;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     p->middle = v;
     v = value_extend(k2, p->maxSpeed2, p->value, p->isAngle, v, p->epsilon, dt);
     p->value = v;
@@ -373,7 +374,7 @@ float GAMEUTIL_get_spring_damp_offset(float a0, float a1, float a2, float a3, fl
 {
     float d = a3 - a1;
     float half = a2 * 0.5f;
-    register float res __asm__("$f21") = 0.0f;
+    register float res REGPIN("$f21") = 0.0f;
     float low = -half;
     float e;
 
@@ -393,8 +394,8 @@ float GAMEUTIL_get_spring_damp_offset(float a0, float a1, float a2, float a3, fl
 
 float GAMEUTIL_get_spring_interpolate_offset(float k, float max_speed, float cur, float target, float eps, float dt)
 {
-    register float w __asm__("$f0") = 0.0f;
-    register float res __asm__("$f21") = w;
+    register float w REGPIN("$f0") = 0.0f;
+    register float res REGPIN("$f21") = w;
     float x = cur - target;
     float e;
     w = -w;
@@ -413,9 +414,9 @@ float GAMEUTIL_get_spring_interpolate_offset(float k, float max_speed, float cur
 float GAMEUTIL_get_spring_interpolate_value_extend(int flag, float k, float max_speed, float cur, float target, float eps, float dt)
 {
     float d = GAMEUTIL_get_difference_value(flag, cur, target);
-    register float w __asm__("$f1") = 0.0f;
+    register float w REGPIN("$f1") = 0.0f;
     float x = w - d;
-    register float res __asm__("$f21") = w;
+    register float res REGPIN("$f21") = w;
     float e;
     w = -w;
     if (res < x) {
@@ -445,9 +446,9 @@ void GAMEUTIL_get_spring_interpolate_offset3D(float *out, float *cur, float *tar
     vu0_sub3(diff, target, cur);
     len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
-        register float w __asm__("$f0") = 0.0f;
+        register float w REGPIN("$f0") = 0.0f;
         float x = w - len;
-        register float res __asm__("$f21") = w;
+        register float res REGPIN("$f21") = w;
         float e;
         w = -w;
         if (res < x) e = x - res; else if (x < w) e = x - w; else e = res;
@@ -478,9 +479,9 @@ void GAMEUTIL_get_spring_interpolate_value3D(float *out, float *cur, float *targ
     vu0_sub3(diff, target, cur);
     len = vu0_length3(diff);
     if (!GAMEUTIL_is_nearly_equal_zero(len, eps)) {
-        register float w __asm__("$f0") = 0.0f;
+        register float w REGPIN("$f0") = 0.0f;
         float x = w - len;
-        register float res __asm__("$f21") = w;
+        register float res REGPIN("$f21") = w;
         float e;
         w = -w;
         if (res < x) e = x - res; else if (x < w) e = x - w; else e = res;
@@ -789,11 +790,11 @@ float doit_aim_angle_interp_cntrl(AimAngleControl *state, int force,
 static float func_000097E0(int mode, float cur, float target, float delta, float rate, float maximum, float parameter)
 {
     float out = cur;
-    register float diff __asm__("$f20") = 0.0f;
-    register float v __asm__("$f21") = diff;
+    register float diff REGPIN("$f20") = 0.0f;
+    register float v REGPIN("$f21") = diff;
     float d, a, nd;
-    register float step __asm__("$f12");
-    register float cp __asm__("$f2");
+    register float step REGPIN("$f12");
+    register float cp REGPIN("$f2");
     d = 0.0f - GAMEUTIL_get_move_radi_from_yaw1_to_yaw2_extend(0, mode == 1, cur, target);
     nd = -diff;
     if (diff < d) diff = d - diff;
@@ -809,8 +810,8 @@ static float func_000097E0(int mode, float cur, float target, float delta, float
                 a = diff / step;
                 if (a < 0.0f) a = -a;
                 {
-                    register float t __asm__("$f0") = step * a;
-                    __asm__("" : "+f"(t));
+                    register float t REGPIN("$f0") = step * a;
+                    ASM_BARRIER("" : "+f"(t));
                     step = t;
                 }
             }
@@ -834,8 +835,8 @@ static float func_000099A0(float cur, float target, float delta, float rate, flo
 {
     float out = cur;
     float v, diff, d, a, nd;
-    register float step __asm__("$f12");
-    register float cp __asm__("$f2");
+    register float step REGPIN("$f12");
+    register float cp REGPIN("$f2");
     d = 0.0f - GAMEUTIL_get_difference_pitch_and_pitch(cur, target);
     { float z = 0.0f; nd = -z; v = z; }
     if (v < d) diff = d - v;
@@ -852,8 +853,8 @@ static float func_000099A0(float cur, float target, float delta, float rate, flo
                 a = diff / step;
                 if (a < 0.0f) a = -a;
                 {
-                    register float t __asm__("$f0") = step * a;
-                    __asm__("" : "+f"(t));
+                    register float t REGPIN("$f0") = step * a;
+                    ASM_BARRIER("" : "+f"(t));
                     step = t;
                 }
             }

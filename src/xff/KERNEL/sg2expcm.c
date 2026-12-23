@@ -3,6 +3,7 @@
  * func_0002DD90..func_0002ED18 that the tick runs.
  * One Original source file: the links inside are section-relative and none
  * cross to the VAB or IIR parts. */
+#include "port.h"
 #include "kernel/sg2expcm.h"
 
 extern void *memset(void *, int, unsigned int);
@@ -196,7 +197,7 @@ static void func_0002E1B0(Dsp *s, int n)
             void *l, *r;
             if (!(i ^ 1))
                 t = 0;
-            { register int mm __asm__("$6") = L.m; register int kk __asm__("$5") = mm >> 9; __asm__("" : "+r"(kk) : "r"(t)); k = kk; }
+            { register int mm REGPIN("$6") = L.m; register int kk REGPIN("$5") = mm >> 9; ASM_BARRIER("" : "+r"(kk) : "r"(t)); k = kk; }
             L.x = t;
             l = s->ch[i].iir0;
             r = s->ch[i].iir1;
@@ -277,7 +278,7 @@ static void func_0002E498(Output *o, int n)
 
 static void func_0002E5A0(Output *s, int n)
 {
-    register void (*f)(int, short *, short *, int) asm("$2") = B_000E2C68;
+    register void (*f)(int, short *, short *, int) REGPIN("$2") = B_000E2C68;
 
     f(0, s->dsp.buf + s->dsp.pos, s->buf2 + s->unk1AC, n * 2);
     s->dsp.pos += n;
@@ -382,9 +383,9 @@ static void func_0002E8D8(Node *node, int ch, int a2, int a3)
         }
     set:
     {
-    register Dsp *g __asm__("$3") = f;
-    register int dd __asm__("$2");
-    register int t0 __asm__("$4");
+    register Dsp *g REGPIN("$3") = f;
+    register int dd REGPIN("$2");
+    register int t0 REGPIN("$4");
         time = node->x4;
         g->ch[0].filter.b = a3;
         g->ch[0].filter.a = a2;
@@ -806,8 +807,8 @@ void Sg2ExPcmOutputAutoFilterInit(int a)
  */
 static inline void filterReset(Filter *f)
 {
-    register Filter *g __asm__("$4") = f;
-    __asm__("" : "+r"(g));
+    register Filter *g REGPIN("$4") = f;
+    ASM_BARRIER("" : "+r"(g));
     f->b = -1;
     g->node.p = 0;
 }
@@ -824,8 +825,8 @@ void Sg2ExPcmOutputSetAutoFilterDirect(int ch, int arg1, int arg2, float f0, flo
     int intr = DIntr();
 
     {
-        int t = ch * 3; int off; register int foff __asm__("$4"); register Filter *fp __asm__("$5");
-        __asm__("" : "+r"(base) : "r"(t)); off = ch * sizeof(Chan);
+        int t = ch * 3; int off; register int foff REGPIN("$4"); register Filter *fp REGPIN("$5");
+        ASM_BARRIER("" : "+r"(base) : "r"(t)); off = ch * sizeof(Chan);
         foff = off + 0x30;
         fp = (Filter *)((char *)base + foff);
         ((Chan *)(off + (int)base + 0x14))->filter.a = 0;

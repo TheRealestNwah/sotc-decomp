@@ -2,6 +2,7 @@
    (ADR 0004): the small lizard tail's script setup, main loop and state handlers, in
    Original address order. No Original file name is known. */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_lizard_tail.h"
@@ -59,10 +60,10 @@ void lizard_berry(void)
 static inline int clipTarget(void *p, void *tgt, s128 *out, s128 *plane)
 {
     char geom[0x50] __attribute__((aligned(16)));
-    register int r __asm__("$5");
+    register int r REGPIN("$5");
     int c = ClipCollisionDirectCallBack(geom, p, tgt, gcGlobalVar + 0x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0);
-    register char *g __asm__("$4") = geom;
-    __asm__("" : "+r"(g));
+    register char *g REGPIN("$4") = geom;
+    ASM_BARRIER("" : "+r"(g));
     r = 0;
     if (c != 0) {
         *plane = *(s128 *)GetCollisionDBPlane(GetGeometryPointerCollisionDB(g, 0));
@@ -80,7 +81,7 @@ static int tailMoveToHand(char *a, s128 *out, s128 *plane)
     char *p;
     int th = isysGetThisSubThread();
     ObjLayout *lc = GetLayoutClass(th);
-    register char *cc __asm__("$20") = GetCharacterClass(th);
+    register char *cc REGPIN("$20") = GetCharacterClass(th);
     float eps = 0.05f;
     float len;
     int ok;
@@ -136,13 +137,13 @@ static int tailMoveToHand(char *a, s128 *out, s128 *plane)
     if (*(int *)(cc + 0xFF0) != 0 && *(float *)(cc + 0x1004) < *(float *)((char *)lc->worldPos + 4)) {
         do {
             s128 *pl;
-            register float h __asm__("$f1");
+            register float h REGPIN("$f1");
             *out = *(s128 *)(cc + 0x1000);
             pl = (s128 *)GetCollisionDBPlane(cc + 0xFF8);
             h = 0.5f;
-            __asm__("" : "+f"(h));
+            ASM_BARRIER("" : "+f"(h));
             *plane = *pl;
-            __asm__ __volatile__("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             return h < *(float *)((char *)plane + 4);
         } while (0);
     }
@@ -250,7 +251,7 @@ static inline int isArmed(int owner)
             r = 1;
             if (*sub == 0) {
                 r = 0;
-                __asm__("");
+                ASM_BARRIER("");
             }
         }
     }
@@ -315,7 +316,7 @@ static void tailMain(char *p)
             {
             int o2 = *(int *)(p + 0x20);
             *(s128 *)(p + 0x60) = *(s128 *)layout->worldQuat;
-            __asm__ volatile("" ::: "memory");
+            ASM_BARRIER_VOLATILE("" ::: "memory");
             *(s128 *)(p + 0x70) = *(s128 *)layout->worldQuat;
             *(s128 *)(p + 0x50) = *(s128 *)GetLayoutClass(o2)->worldPos;}
             break;
@@ -330,11 +331,11 @@ static void tailMain(char *p)
             break;
         }
         AI_OptFloatFrameSample(self, frame);
-        { register int c __asm__("$3") = *(int *)(p + 0x28); *(int *)(p + 0x24) = c; }
+        { register int c REGPIN("$3") = *(int *)(p + 0x28); *(int *)(p + 0x24) = c; }
         t = isysGetThisSubThread();
         {
-        register float y __asm__("$f0") = *(float *)((char *)GetLayoutClass(t)->worldPos + 4);
-        register float k __asm__("$f1") = -1000.0f;
+        register float y REGPIN("$f0") = *(float *)((char *)GetLayoutClass(t)->worldPos + 4);
+        register float k REGPIN("$f1") = -1000.0f;
         if (!(y < k)) {
             scrRunM(1);
             continue;

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "motion_class.h"
@@ -58,16 +59,16 @@ extern int ControlMode_PLAYER_RUN_FALL;
 extern int ControlMode_PLAYER_TUMBLE_FALL;
 extern int DldSysUndefSymbol;
 extern int GetCharacterClassMotionInterpNodePosition(void *, void *, int);
-extern int IsGeoColStatus(void *, long, long);
+extern int IsGeoColStatus(void *, EE_LONG, EE_LONG);
 extern int MotRootDyn_EDGEXZ;
 extern int SCRGetCollision(void *, Vec4 *, Vec4 *, void *);
-extern int SCRGetCollisionCallBack(char *, float *, float *, void *, long (*)(void *), int);
-extern int _SCRGetCollisionTwoBoneRay3D(void *, int, int, void *, void *, long (*)(void *), void *);
+extern int SCRGetCollisionCallBack(char *, float *, float *, void *, EE_LONG (*)(void *), int);
+extern int _SCRGetCollisionTwoBoneRay3D(void *, int, int, void *, void *, EE_LONG (*)(void *), void *);
 /* EE passes floats in a separate register sequence. This argument order
    preserves the setup instructions for both the sweep and the wall probe. */
 extern int charrootdyn_detectCharClimbableWall(float, float, void *, void *, int, void *, void *, void *, float, float);
-extern long nico_GetGeometryPointerAttr(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern void *GetGeometryPointerObject(void *);
 extern void AddTwoWayLinkNext(void *, void *);
 extern void CharaCtrlResetScriptCtrlStatus(void *, int);
@@ -83,13 +84,13 @@ static int checkHangBoneRay(HangDef *cfg0, void *geoA, void *geoB, int flags, vo
 static int searchHang8Dir(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj);
 static void checkSubHandGrip(void *obj, GripWork *w, void *unused, float *dir);
 static int checkHangSegments(void *edge, void *hand, void *obj, char *item, int n);
-static long hangColJudge(void *surface);
+static EE_LONG hangColJudge(void *surface);
 
-static inline int isAttr4(void *geo) { long a = nico_GetGeometryPointerAttr(geo) & 4; return a != 0; }
+static inline int isAttr4(void *geo) { EE_LONG a = nico_GetGeometryPointerAttr(geo) & 4; return a != 0; }
 
 static inline int isAttr1(void *geo) { return nico_GetGeometryPointerAttr(geo) & 1; }
 
-static inline int notAttr2(void *geo) { long a = nico_GetGeometryPointerAttr(geo) & 2; return a == 0; }
+static inline int notAttr2(void *geo) { EE_LONG a = nico_GetGeometryPointerAttr(geo) & 2; return a == 0; }
 
 static inline int isClimb(void *geo)
 {
@@ -114,7 +115,7 @@ static inline int isClimbForFall(void *geo)
     if (isAttr4(geo) || (isAttr1(geo) && notAttr2(geo)))
         r = 1;
     /* Keep the result in s2 across the geometry attribute checks. */
-    __asm__("" : "+r"(r) : "r"(geo));
+    ASM_BARRIER("" : "+r"(r) : "r"(geo));
     return r;
 }
 
@@ -165,7 +166,7 @@ static inline float search(Vec4 *pos, float off, Vec4 *lim, int count, void *grp
             continue;
         dist = vu0_distSq(&geo.hit, &start);
         /* Keep the hit address in s1 across the climb check. */
-        __asm__("" : : "r"(&geo.hit));
+        ASM_BARRIER("" : : "r"(&geo.hit));
         ok = 0;
         if (best < 0.0f || dist < best)
             ok = 1;
@@ -202,14 +203,14 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
         int status = def->status;
 
         /* Keep the orientation pointer live through the status load. */
-        __asm__("" : : "r"(res));
+        ASM_BARRIER("" : : "r"(res));
         CharaCtrlSetScriptCtrlStatus(chara, status);
     }
 }
 
 static inline void quatMatrix(Vec4 *mm, Vec4 *quat, Vec4 *pos)
 {
-    register Vec4 *m __asm__("$2") = mm;
+    register Vec4 *m REGPIN("$2") = mm;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -401,8 +402,8 @@ static int hangSurfaceKind(void *geo, char *obj, int check)
         charrootdyn_detectCharClimbableWall(1.3f, 0.55f, &probe, geo, 1, pos,
                                            ((ObjCharacter *)obj)->worldPos,
                                            ((ObjCharacter *)obj)->finder, 0.5f, 0.0f) != 0) {
-        if (probe.h < 0.55f && IsGeoColStatus(hit, 0x7C000000L, 0x18000000L) == 0 &&
-            IsGeoColStatus(hit, 0xFE00L << 38, 0x9E00L << 38) == 0) {
+        if (probe.h < 0.55f && IsGeoColStatus(hit, 0x7C000000LL, 0x18000000LL) == 0 &&
+            IsGeoColStatus(hit, 0xFE00LL << 38, 0x9E00LL << 38) == 0) {
             CopyGeometryPointer(geo, hit);
             flag = 4;
         }
@@ -425,7 +426,7 @@ done:
 /* Reuse flags for the surface classification so ret gets a separate copy. */
 static int checkHangBoneRay(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj)
 {
-    register HangDef *cfg __asm__("$17") = cfg0;
+    register HangDef *cfg REGPIN("$17") = cfg0;
     char pos[0x10] __attribute__((aligned(16)));
     char hit[0x40] __attribute__((aligned(16)));
     char *cc;
@@ -519,7 +520,7 @@ static int searchHang8Dir(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int 
             Vec4 up;
             vu0_unit3(&dir);
             {
-                register char *input asm("$3") = work + 0x470;
+                register char *input REGPIN("$3") = work + 0x470;
 
                 __asm__ __volatile__("lqc2 vf11, 0(%1)\n"
                                      "vsubw.x vf5, vf0, vf0w\n"
@@ -559,7 +560,7 @@ static int searchHang8Dir(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int 
                                  "sqc2 vf10, 0(%0)"
                                  : : "r"(&res), "r"(&dir), "r"(&up) : "memory");
             {
-                register s128 direction asm("$2") = dir.q;
+                register s128 direction REGPIN("$2") = dir.q;
                 outDir->q = direction;
             }
             setStatus(chara, obj, pos, best.hit.f[1], &res);
@@ -619,29 +620,29 @@ static int checkHangSegments(void *edge, void *hand, void *obj, char *item, int 
     quatMatrix(m, (Vec4 *)ch->worldQuat, (Vec4 *)ch->worldPos);
     while (n-- != 0) {
         {
-            register float x asm("$f2") = ((float *)item)[0];
+            register float x REGPIN("$f2") = ((float *)item)[0];
             v[1].f[0] = x;
         }
         v[1].f[1] = ((float *)item)[1];
         v[1].f[2] = ((float *)item)[2];
         v[1].f[3] = 1.0f;
         {
-            long lo, hi;
+            EE_LONG lo, hi;
             float a, b, c;
-            lo = ((long *)&v[1])[0];
+            lo = ((EE_LONG *)&v[1])[0];
             a = ((float *)item)[3];
             b = ((float *)item)[4];
             c = ((float *)item)[5];
-            hi = ((long *)&v[1])[1];
+            hi = ((EE_LONG *)&v[1])[1];
             v[2].f[0] = a;
             v[2].f[1] = b;
             v[2].f[2] = c;
             v[2].f[3] = 1.0f;
-            __asm__ __volatile__("");
-            ((long *)&v[0])[0] = lo;
-            ((long *)&v[0])[1] = hi;
+            ASM_BARRIER_VOLATILE("");
+            ((EE_LONG *)&v[0])[0] = lo;
+            ((EE_LONG *)&v[0])[1] = hi;
         }
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         v[1] = v[2];
         vu0_apply(&a, m, &v[0]);
         vu0_apply(&b, m, &v[1]);
@@ -654,7 +655,7 @@ static int checkHangSegments(void *edge, void *hand, void *obj, char *item, int 
                 ? (int *)(*(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)) : 0;
 
             if (def != 0) {
-                if (IsGeoColStatus(col, 0x8000L << 31, 0x8000L << 31))
+                if (IsGeoColStatus(col, 0x8000LL << 31, 0x8000LL << 31))
                     CharaCtrlSetScriptCtrlStatus(obj, def[1]);
             } else {
                 int f = hangSurfaceKind(col, ch, 1);
@@ -728,7 +729,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
     }
     if (!done) {
         char *p70 = work->edge;
-        register int r2 asm("$2") = 0;
+        register int r2 REGPIN("$2") = 0;
         HangDef *q = B_0018B748;
         char *pB0 = work->hand;
         int k;
@@ -813,19 +814,19 @@ int checkdist(float *d, void *g)
     return 0;
 }
 
-static long hangColJudge(void *surface)
+static EE_LONG hangColJudge(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long kind;
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG kind;
 
-    if (flags == (0xC000UL << 18) || flags == (0xA000UL << 19))
+    if (flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19))
         return 0;
-    if (flags != (0xA000UL << 18)) {
+    if (flags != (0xA000ULL << 18)) {
         kind = attribute & 0x7C000000;
         if (kind != 0x30000000 && kind != 0x34000000 && kind != 0x6C000000 && kind != 0x24000000 &&
             kind != 0x04000000 && kind != 0x64000000) {
-            long r = (attribute & (0xF000UL << 30)) != (0x8000UL << 28);
+            EE_LONG r = (attribute & (0xF000ULL << 30)) != (0x8000ULL << 28);
             if (kind != 0x68000000)
                 return r;
         }

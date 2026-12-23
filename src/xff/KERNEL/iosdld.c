@@ -3,6 +3,7 @@
  * per-function views of the same module object and ELF info the Original's code reads, kept
  * separate (ModObj_<function>, ModInfo_<function>, ...) where their fields differ. */
 
+#include "port.h"
 #include "kernel/iosdld.h"
 
 extern void *D_000408F8;
@@ -39,7 +40,7 @@ extern void **isysGroupForNext(void *, int);
 extern void isysGroupForExit(void *, int);
 extern void iosResetCpuRapCounter(int);
 extern float iosGetCpuRapCountPar1Int(void);
-extern long iosGetTCount(void);
+extern EE_LONG iosGetTCount(void);
 extern char executableModuleGroup[];
 extern char *D_00040904;
 extern int strlen(const char *);
@@ -304,7 +305,7 @@ static ShockReq *func_000070F0(ShockPad *pad, int *pattern, ShockPattern p, int 
     unsigned char *pat = (unsigned char *)pattern;
     ShockSet *set;
     ShockNode_Shock_Request *n;
-    register char *a asm("$5");
+    register char *a REGPIN("$5");
     char *b;
     int v;
     int m;
@@ -431,7 +432,7 @@ void Init_Controler(char *p) {
 static inline ShockSet *getSet(unsigned int k) {
     ShockSet *r = 0;
     if (k < ((ShockTable *)D_000408F8)->count) {
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         r = ((ShockTable *)D_000408F8)->sets[k];
     }
     return r;
@@ -498,7 +499,7 @@ void Shock_SetMotor(unsigned char port, unsigned char level, ShockMotor *m) {
     int val = level;
     int cur = m->cur;
     int d = val - cur;
-    register int out __asm__("$7") = val;
+    register int out REGPIN("$7") = val;
     unsigned int a;
     unsigned int c;
 
@@ -517,7 +518,7 @@ void Shock_SetMotor(unsigned char port, unsigned char level, ShockMotor *m) {
                 d = d * 0xFF / 40;
             }
             {
-                register int up __asm__("$3") = cur < d;
+                register int up REGPIN("$3") = cur < d;
                 if (up)
                     out = d;
             }
@@ -674,20 +675,20 @@ static void func_00007968(ModObj_func_00007968 *obj, int heap) {
    not from source. */
 static void *func_00007B78(ModInfo_func_00007B78 *info, ModObj_func_00007B78 *obj, int heap, void *a3, void *a4,
                            int a5_, void *a6, int a7) {
-    register int a5 asm("$23") = a5_;
+    register int a5 REGPIN("$23") = a5_;
     int ok = 0;
     int total;
     int k;
     int nsym;
-    register int len asm("$21");
-    register int *res asm("$20");
+    register int len REGPIN("$21");
+    register int *res REGPIN("$20");
 
     if (a7 != 0) {
         info->x3C = (char *)info + info->x64;
         ok = info->x1C == 0;
     }
     /* Keeps the first use of a5 reading the $s7 copy. */
-    __asm__("" : "+r"(a5));
+    ASM_BARRIER("" : "+r"(a5));
     if (ok) {
         RelocateElfInfoHeader(info, a3, a4, a5);
         len = 0;
@@ -711,7 +712,7 @@ static void *func_00007B78(ModInfo_func_00007B78 *info, ModObj_func_00007B78 *ob
         }
         k = info->xC + 1;
         if (info->xC == 0) {
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             k = 2;
         }
         nsym = info->x24 - info->x1C - k;
@@ -1073,12 +1074,12 @@ static ModObj_isysCreateModuleObjExisted *func_00008770(void *name, int size, vo
     mod = iosMallocAlign(rootPtn, size, 0x10);
     func_0000A1A8(mod, name, size);
     {
-        register int f __asm__("$2");
+        register int f REGPIN("$2");
         f = mod->first;
         n = f + 1;
         if (f == 0) {
             n = 2;
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
         }
     }
     d = mod->unk24 - mod->unk1C - n;
@@ -1286,7 +1287,7 @@ static inline Module_IosCdvdManagerSimulation *readA(char *name, void *arg, CdFi
         if (fp->size >= 0)
             r = (Module_IosCdvdManagerSimulation *)func_00008BB0(name, fp->size, arg);
     } else {
-        register int n asm("$5") = iosLoaderGetFileSizeName(name);
+        register int n REGPIN("$5") = iosLoaderGetFileSizeName(name);
         r = 0;
         if (n >= 0)
             r = (Module_IosCdvdManagerSimulation *)func_00008BB0(name, n, arg);
@@ -1594,7 +1595,7 @@ int GetSymbolByIndex(char *obj, int index) {
    The register pin keeps the 0 argument in the beqz delay slot. */
 void isysRelocateModuleObj(char *object) {
     int flag = 0x20000000;
-    register int arg asm("$5") = 0;
+    register int arg REGPIN("$5") = 0;
     if (*(int *)(object + 0x2C) & flag) {
         func_00007810(object, arg);
         return;
@@ -1650,12 +1651,12 @@ int isysDisposeModuleObjRelocationElement(RelObj *obj) {
         info->rel[n + i].count = 0;
     }
     {
-        register int sz __asm__("$5") = info->size;
-        register RelElem *rl __asm__("$4") = info->rel;
-        register int off __asm__("$2") = n * 28;
-        register RelElem *e2 __asm__("$2") = (RelElem *)(off + (int)rl);
-        register char *dt __asm__("$3") = e2->data;
-        register int dd __asm__("$3") = dt - (char *)info;
+        register int sz REGPIN("$5") = info->size;
+        register RelElem *rl REGPIN("$4") = info->rel;
+        register int off REGPIN("$2") = n * 28;
+        register RelElem *e2 REGPIN("$2") = (RelElem *)(off + (int)rl);
+        register char *dt REGPIN("$3") = e2->data;
+        register int dd REGPIN("$3") = dt - (char *)info;
         return sz - dd;
     }
 }

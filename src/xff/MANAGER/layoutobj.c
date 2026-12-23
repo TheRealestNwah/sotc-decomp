@@ -1,5 +1,6 @@
 /* MANAGER layout object management: creation, initialization, parenting, per-frame geometry update and release of
  * layout objects. 0x73AC8 to 0x78520. */
+#include "port.h"
 #include "common.h"
 #include "vu0.h"
 #include "manager/layoutobj.h"
@@ -24,7 +25,7 @@ extern void *dynamic_cast_to_camera_obj(void *);
 extern char *get_camera_obj_layout_class(void *);
 extern char *GetLightClass(void *);
 
-extern long iosGetTCount(void);
+extern EE_LONG iosGetTCount(void);
 extern char *iosMallocAlign(void *, int, int);
 extern void iosCopyMatrix(void *, void *);
 extern void iosScaleMatrixV(void *, void *, void *);
@@ -317,9 +318,9 @@ geometry_end:                                                                   
 static inline void updateGeometryPinned(LayoutObjClass *l)
 {
     UPDATE_GEOMETRY(l, {
-        register float *svp asm("$5") = sv;
-        register float *ip asm("$3") = inv;
-        register LayoutVec *ap asm("$2") = &l->inverseScale;
+        register float *svp REGPIN("$5") = sv;
+        register float *ip REGPIN("$3") = inv;
+        register LayoutVec *ap REGPIN("$2") = &l->inverseScale;
 
         SCALE_BY_INVERSE(ip, ap, svp);
     });
@@ -330,9 +331,9 @@ void UpdateLayoutClassSimpleGeometry(LayoutObjClass *l, float dt)
     if (l->matrixFlags & 1)
         *l->nodeQuats = *l->quat;
     if (l->matrixFlags & 2) {
-        register LayoutMatrix *m asm("$2") = l->matrices;
-        register s128 *q asm("$3") = l->quat;
-        register LayoutVec *p asm("$4") = l->worldPos;
+        register LayoutMatrix *m REGPIN("$2") = l->matrices;
+        register s128 *q REGPIN("$3") = l->quat;
+        register LayoutVec *p REGPIN("$4") = l->worldPos;
 
         QUAT_POS_MATRIX(m, q, p);
     }
@@ -454,8 +455,8 @@ static inline int updateParentGeometry(LayoutObjClass *l, float *offset, float *
         if (local != 0) {
             quatRotate((float *)&tmp, (float *)l->quat, local);
             {
-                register LayoutVec *d asm("$2") = l->worldPos;
-                register s128 *t asm("$3") = &tmp;
+                register LayoutVec *d REGPIN("$2") = l->worldPos;
+                register s128 *t REGPIN("$3") = &tmp;
                 VU_ADD_XYZ(d, t);
             }
         }
@@ -507,7 +508,7 @@ static int func_00074270(LayoutDef *w)
     if (w->x78 != 0 || w->cloth != 0 || w->shadow != 0 || w->model != 0)
         hasExtra = 1;
     extra = 0x123;
-    __asm__("" : "+r"(extra));
+    ASM_BARRIER("" : "+r"(extra));
     flags = w->modelFlags;
     size = 0;
     if (flags & 2)
@@ -831,7 +832,7 @@ static inline int forceParent(unsigned char *object, void *geometry)
             return 0;
         DeleteTwoWayLink(&layout->parentLink);
     }
-    __asm__("" : : "r"(object)); /* Raises the allocation priority of object. */
+    ASM_BARRIER("" : : "r"(object)); /* Raises the allocation priority of object. */
     if (newParent != 0) {
         LayoutObjClass *parentLayout = GetLayoutClass(newParent);
 
@@ -1022,7 +1023,7 @@ int InitAliasLayoutObj(unsigned char *obj, LayoutDef *def, unsigned char *parent
 {
     LayoutObjClass *src;
     int new_var;
-    register int live __asm__("$2");
+    register int live REGPIN("$2");
     LayoutObjClass *dst;
 
     src = layoutClass(parent);
@@ -1057,11 +1058,11 @@ int InitAliasLayoutObj(unsigned char *obj, LayoutDef *def, unsigned char *parent
         isysAddGroupWithLinkParam(obj, GetLayoutDispObjGroup(), 0, 0);
     isysAddGroupWithLinkParam(obj, GetLayoutObjGroup(), 0, 0);
     new_var = (int)dst->model;
-    __asm__("" : "+r"(new_var), "=r"(live));
+    ASM_BARRIER("" : "+r"(new_var), "=r"(live));
     if (new_var != 0) {
         unsigned short n;
 
-        __asm__("" : : "r"(live));
+        ASM_BARRIER("" : : "r"(live));
         n = D_00136BE0++;
         ((unsigned short *)&dst->model->flags)[1] = n;
     }
@@ -1106,7 +1107,7 @@ void FlushLayoutObjImmediate(unsigned char *o)
 
     if (callRelease(l))
         l->release = 0;
-    __asm__ volatile("" : "+r"(o));
+    ASM_BARRIER_VOLATILE("" : "+r"(o));
     if (l->model != 0) {
         modelDeleteDispModelClass(l->model);
         _isysDeleteGroup(o, GetLayoutDispObjGroup(), 0);
@@ -1124,7 +1125,7 @@ void FlushLayoutObjImmediate(unsigned char *o)
     DeleteAllTwoWayLink(&layoutClass(o)->childLink, T_000783E0);
     DeleteAllTwoWayLink(&l->subLink, func_000783D8);
     {
-        register char *p __asm__("$2");
+        register char *p REGPIN("$2");
         l->deleted = 1;
         p = (char *)l->releaseArg;
         if (p)
@@ -1472,8 +1473,8 @@ void UpdateLayoutClassPastSimpleGeometry(LayoutObjClass *l)
 
 static inline void quatPosApply(float *out, float *quat, float *pos, float *v)
 {
-    register float *o asm("$3") = out;
-    register float *q asm("$2") = quat;
+    register float *o REGPIN("$3") = out;
+    register float *q REGPIN("$2") = quat;
     __asm__ __volatile__("lqc2 vf8, 0x0(%3)\n"
                          "lqc2 vf18, 0x0(%2)\n"
                          "vmove.w vf18, vf0\n"
@@ -1520,12 +1521,12 @@ int UpdateLayoutClassParentSimpleGeometry(LayoutObjClass *l)
         GetGeometryPointerQuatPos(&qp, l->geometryPointer);
         l->worldPos->q = qp.pos;
         {
-            register s128 *d asm("$4") = l->quat;
+            register s128 *d REGPIN("$4") = l->quat;
             *d = qp.quat;
         }
         quatPosApply((float *)l->worldPos, (float *)l->quat, (float *)l->worldPos, (float *)&l->localPos);
         {
-            register s128 *d asm("$4") = l->quat;
+            register s128 *d REGPIN("$4") = l->quat;
             VU_QUAT_MUL(d, &qp.quat, &l->rootQuat);
         }
         return followParentMovement(l);

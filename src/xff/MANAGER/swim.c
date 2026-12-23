@@ -1,5 +1,6 @@
 /* The MANAGER swim Source group (swim .. motrootdyn_startswim). */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/swim.h"
 
@@ -23,7 +24,7 @@ extern void GetCharaVCollisionStatus(char *);
 #define rotatePointR(o, p, q, S) do { register void *_o asm("a0") = (o); register void *_p asm("v0") = (p); S; __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n" "vaddw.xyz vf12, vf00, vf00w\n" "lqc2 vf11, 0x0(%2)\n" "vmr32.w vf14, vf00\n" "vmr32.w vf15, vf00\n" "vmr32.w vf16, vf00\n" "vopmula.xyz ACC, vf11, vf12\n" "vmadd.xyz vf11, vf00, vf00\n" "vmadd.xyz vf10, vf11, vf12\n" "vmul.xyz vf13, vf11, vf10\n" "vopmula.xyz ACC, vf11, vf10\n" "vmaddw.xyz vf15, vf10, vf11w\n" "vmsubw.xyz vf16, vf10, vf11w\n" "vopmula.xyz ACC, vf13, vf12\n" "vmadd.xyz vf17, vf13, vf12\n" "vopmula.xyz ACC, vf15, vf12\n" "vmadd.xyz vf15, vf00, vf00\n" "vsub.xyz vf14, vf12, vf17\n" "vmove.yz vf17, vf14\n" "vmove.y vf14, vf16\n" "vmove.y vf16, vf15\n" "vmove.y vf15, vf17\n" "vmove.z vf14, vf15\n" "vmove.z vf15, vf16\n" "vmove.z vf16, vf17\n" "vmulax.xyzw ACC, vf14, vf08x\n" "vmadday.xyzw ACC, vf15, vf08y\n" "vmaddaz.xyzw ACC, vf16, vf08z\n" "vmaddw.xyzw vf10, vf00, vf08w\n" "sqc2 vf10, 0x0(%0)\n" : : "r"(_o), "r"(_p), "r"(q)); } while (0)
 #define NEARZERO(x) ((x) < 0.0f ? -0.01f < (x) : (x) < 0.01f)
 extern void ForceUnparentLayoutObj(void *);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 
 static int func_0006BE30(void *collision);
 
@@ -78,7 +79,7 @@ void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float
     s128 *prev;
     s128 *quat;
     char *db;
-    register char *finder asm("$20");
+    register char *finder REGPIN("$20");
     int parent;
     float radius;
     float acc;
@@ -106,7 +107,7 @@ void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float
     still = 0;
     q = quat;
     { register s128 t asm("v1") = *vel; /* The laundered operand keeps the velocity store based on cls, not on $v0. */
-    rotatePointR(&L.mv, ({ char *pp = cls + 0x6F0; __asm__("" : "+r"(pp)); pp; }), q, *(s128 *)(cls + 0x6F0) = t); }
+    rotatePointR(&L.mv, ({ char *pp = cls + 0x6F0; ASM_BARRIER("" : "+r"(pp)); pp; }), q, *(s128 *)(cls + 0x6F0) = t); }
     vu0_mulBy4(&L.mv, dt);
     vu0_add3(pos, pos, &L.mv);
     if (wind != 0)
@@ -164,7 +165,7 @@ void motrootdyn_startswim(void *actor, char *m)
 
 static int func_0006BE30(void *collision)
 {
-    long attr = *GetCollisionDBAttributeAdr(collision);
+    EE_LONG attr = *GetCollisionDBAttributeAdr(collision);
 
     if ((attr & 0x7C00) == 0x3C00) {
         return 0;

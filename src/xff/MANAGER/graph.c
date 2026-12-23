@@ -1,4 +1,5 @@
 /* The graphics frame: setup, per-frame start and finish, and the full-screen effects' switches. */
+#include "port.h"
 #include "manager/bg_end.h"
 #include "manager/camera_blur.h"
 #include "manager/refraction.h"
@@ -20,7 +21,7 @@ typedef struct {
 /* A display list the start of each layer jumps to; one for each work buffer. */
 typedef struct {
     char pad0[0x90];
-    long fog;
+    EE_LONG fog;
     char pad98[0x18];
 } LayerContext;
 
@@ -162,7 +163,7 @@ void graphSetFogParam(int r, int g, int b, int mode, float near, float far)
     genv.g = g;
     genv.b = b;
     genv.r = r;
-    D_00135850[iosDlGetWorkBufId()].fog = r | ((long)g << 8) | ((long)b << 16);
+    D_00135850[iosDlGetWorkBufId()].fog = r | ((EE_LONG)g << 8) | ((EE_LONG)b << 16);
 }
 
 void *getMBlur(void)

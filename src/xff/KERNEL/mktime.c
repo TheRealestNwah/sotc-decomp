@@ -1,3 +1,5 @@
+#include "port.h"
+
 struct tm {
     int tm_sec;
     int tm_min;
@@ -10,11 +12,11 @@ struct tm {
     int tm_isdst;
 };
 
-typedef long time_t;
+typedef EE_LONG time_t;
 
 #define _SEC_IN_MINUTE 60
 #define _SEC_IN_HOUR 3600
-#define _SEC_IN_DAY 86400L
+#define _SEC_IN_DAY 86400LL
 
 extern void func_00030460(struct tm *tim_p);
 extern const int RO_00044DD8[12];
@@ -26,7 +28,7 @@ extern const int RO_00044DD8[12];
 time_t mktime(struct tm *tim_p)
 {
     time_t tim = 0;
-    long days = 0;
+    EE_LONG days = 0;
     int year;
 
     func_00030460(tim_p);

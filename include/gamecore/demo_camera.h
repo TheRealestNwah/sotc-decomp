@@ -1,13 +1,14 @@
 #ifndef GAMECORE_DEMO_CAMERA_H
 #define GAMECORE_DEMO_CAMERA_H
 
+#include "port.h"
 #include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "common.h"
 
 typedef struct {
-    long v[6];
+    EE_LONG v[6];
 } CamFinBase;
 
 typedef union {

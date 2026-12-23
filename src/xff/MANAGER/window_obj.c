@@ -1,6 +1,8 @@
 /* MANAGER window objects (func_000DB0B8 .. T_000DB500): an ISys object that holds a debug window and its script
    thread. */
 
+#include "port.h"
+
 #define WINDOW_OBJ 0xC /* ISys object type */
 
 typedef struct {
@@ -8,7 +10,7 @@ typedef struct {
 } Q16;
 
 typedef struct {
-    long a, b;
+    EE_LONG a, b;
 } D16;
 
 typedef struct {
@@ -26,18 +28,18 @@ typedef struct {
     char name[0x100];
     float f198, f19C, f1A0, f1A4;
     Q16 rect;
-    unsigned long pad0b : 2;
-    unsigned long b2 : 1;
-    unsigned long b3 : 1;
-    unsigned long b4 : 1;
-    unsigned long b5 : 1;
-    unsigned long b6 : 1;
-    unsigned long b7 : 1;
-    unsigned long b8 : 1;
-    unsigned long b9 : 1;
-    unsigned long b10 : 1;
-    unsigned long rest : 21;
-    unsigned long hi : 32;
+    unsigned EE_LONG pad0b : 2;
+    unsigned EE_LONG b2 : 1;
+    unsigned EE_LONG b3 : 1;
+    unsigned EE_LONG b4 : 1;
+    unsigned EE_LONG b5 : 1;
+    unsigned EE_LONG b6 : 1;
+    unsigned EE_LONG b7 : 1;
+    unsigned EE_LONG b8 : 1;
+    unsigned EE_LONG b9 : 1;
+    unsigned EE_LONG b10 : 1;
+    unsigned EE_LONG rest : 21;
+    unsigned EE_LONG hi : 32;
     int w1C0, w1C4, w1C8, w1CC, w1D0, w1D4;
     float f1D8, f1DC, f1E0;
     int pad1E4[3];

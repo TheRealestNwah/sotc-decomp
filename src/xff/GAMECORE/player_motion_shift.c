@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -202,8 +203,8 @@ static void T_0007D708(void *obj)
   float *pos;
   void *new_var;
   float *tgt = (float *)&w->nodePos;
-  { register float *p __asm__("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
-    __asm__("" : "+r"(p));
+  { register float *p REGPIN("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
+    ASM_BARRIER("" : "+r"(p));
     vecSubNormalize(v, p, tgt); }
   h = &w->held;
   pos = h->bow;

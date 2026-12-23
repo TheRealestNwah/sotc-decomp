@@ -1,5 +1,7 @@
+#include "port.h"
+
 extern volatile int gsRegBegin(void);
-extern void gsReg(int, long);
+extern void gsReg(int, EE_LONG);
 extern void gsRegEnd(void);
 
 typedef struct {
@@ -8,19 +10,19 @@ typedef struct {
     float z;
 } Vertex;
 
-static inline long xyz(float fx, float fy)
+static inline EE_LONG xyz(float fx, float fy)
 {
     int x = (int)fx;
     int y = (int)fy;
 
     x = (x << 4) + (int)((fx - x) * 16.0f);
     y = (y << 4) + (int)((fy - y) * 16.0f);
-    return x | ((long)y << 16);
+    return x | ((EE_LONG)y << 16);
 }
 
 static void func_00026838(Vertex *v)
 {
-    long z = 0xFFFFFFFF00000000;
+    EE_LONG z = 0xFFFFFFFF00000000;
 
     gsRegBegin();
     gsReg(0, 0x82);

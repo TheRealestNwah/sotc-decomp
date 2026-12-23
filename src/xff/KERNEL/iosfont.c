@@ -1,5 +1,6 @@
 /* The KERNEL font Source group (get_letter_type .. iosGetFontIDWithEUC). */
 
+#include "port.h"
 #include "kernel/iosfont.h"
 
 extern int strlen(const char *s);
@@ -12,19 +13,19 @@ extern int B_000C27B0;
 extern FontData B_000C27B8[];
 
 static inline int sjis_to_jis(int code) {
-    unsigned long high = (code >> 8) & 0xFF;
-    unsigned long low = code & 0xFF;
-    if (high - 0x81 < 0x1FUL) {
+    unsigned EE_LONG high = (code >> 8) & 0xFF;
+    unsigned EE_LONG low = code & 0xFF;
+    if (high - 0x81 < 0x1FULL) {
         high -= 0x81;
-    } else if (high - 0xE0 < 0x10UL) {
+    } else if (high - 0xE0 < 0x10ULL) {
         high -= 0xC1;
     }
     high *= 2;
-    if (low - 0x40 < 0x3FUL) {
+    if (low - 0x40 < 0x3FULL) {
         low -= 0x40;
-    } else if (low - 0x80 < 0x1FUL) {
+    } else if (low - 0x80 < 0x1FULL) {
         low -= 0x41;
-    } else if (low - 0x9F < 0x5EUL) {
+    } else if (low - 0x9F < 0x5EULL) {
         low -= 0x9F;
         high++;
     }

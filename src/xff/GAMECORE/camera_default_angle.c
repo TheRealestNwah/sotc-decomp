@@ -2,6 +2,7 @@
  * GAMECORE camera default angle (constructor_camera_default_angle .. updateDefaultVisibility): the yaw and pitch
  * the camera returns to by itself.
  */
+#include "port.h"
 #include "gamecore/camera_default_angle.h"
 #include "vu0.h"
 
@@ -190,7 +191,7 @@ static void calcDefaultAngles(CameraDefaultAngle *c, Camera *cam, CameraManagerV
 {
     CameraVec dir;
     float ang[4] __attribute__((aligned(16)));
-    register CameraParam *param __asm__("$3");
+    register CameraParam *param REGPIN("$3");
     int state = 0;
     float zero = 0.0f;
     float p;
@@ -207,7 +208,7 @@ static void calcDefaultAngles(CameraDefaultAngle *c, Camera *cam, CameraManagerV
     {
         float y = GAMEUTIL_increase_yaw(0, ang[0], ang[2]);
         float k = 0.017453293f;
-        register CameraParam *clip __asm__("$2");
+        register CameraParam *clip REGPIN("$2");
 
         c->yaw = y;
         clip = cam->param;
@@ -217,7 +218,7 @@ static void calcDefaultAngles(CameraDefaultAngle *c, Camera *cam, CameraManagerV
     p = get_upper_limit_clip_default_pitch_camera_target_approach(cam->approach, p);
     c->pitch = p;
     {
-        register float pitch __asm__("$f13") = p;
+        register float pitch REGPIN("$f13") = p;
 
         updateWantedAnglesAndVisibility(c, cam, mgr, coll, reset, c->yaw, pitch, dt);
     }
@@ -498,7 +499,7 @@ static void updateWantedAnglesAndVisibility(CameraDefaultAngle *c_, Camera *cam_
                                             char *coll_, int mode,
                                             float yaw, float pitch, float dt)
 {
-    register CameraDefaultAngle *c __asm__("$20") = c_;
+    register CameraDefaultAngle *c REGPIN("$20") = c_;
     void *cam = cam_;
     void *mgr = mgr_;
     void *coll = coll_;
@@ -506,11 +507,11 @@ static void updateWantedAnglesAndVisibility(CameraDefaultAngle *c_, Camera *cam_
     updateWantedAngles(c, mgr, mode, yaw, pitch, dt);
     updateDefaultVisibility(c, cam, coll, mode, dt);
     {
-        register char *p __asm__("$4") = c->visibleAngle;
-        register void *x __asm__("$5") = cam;
-        register void *y __asm__("$6") = mgr;
-        register void *z __asm__("$7") = coll;
-        register float r __asm__("$f12") = dt;
+        register char *p REGPIN("$4") = c->visibleAngle;
+        register void *x REGPIN("$5") = cam;
+        register void *y REGPIN("$6") = mgr;
+        register void *z REGPIN("$7") = coll;
+        register float r REGPIN("$f12") = dt;
 
         if (mode == 1) {
             reset_camera_target_visible_angle_manager(p, x, y, z, r);
@@ -573,13 +574,13 @@ static void updateWantedAngles(CameraDefaultAngle *c, void *unused, int reset, f
 static void updateDefaultVisibility(CameraDefaultAngle *c_, Camera *cam_, void *coll, int mode, float dt)
 {
     CameraVec dir;
-    register Camera *cam __asm__("$16") = cam_;
-    register CameraDefaultAngle *c __asm__("$17") = c_;
-    register char *sm __asm__("$18") = c->visibleStatus;
-    register CameraPosture *now __asm__("$19") = &cam->now;
-    register char *ride __asm__("$20") = cam->targetObj;
-    register CameraVec *pos __asm__("$22") = &c->checkPos;
-    register CameraVec *ray __asm__("$23") = &cam->vis.pos;
+    register Camera *cam REGPIN("$16") = cam_;
+    register CameraDefaultAngle *c REGPIN("$17") = c_;
+    register char *sm REGPIN("$18") = c->visibleStatus;
+    register CameraPosture *now REGPIN("$19") = &cam->now;
+    register char *ride REGPIN("$20") = cam->targetObj;
+    register CameraVec *pos REGPIN("$22") = &c->checkPos;
+    register CameraVec *ray REGPIN("$23") = &cam->vis.pos;
     int status;
 
     if (mode == 1) {
@@ -590,7 +591,7 @@ static void updateDefaultVisibility(CameraDefaultAngle *c_, Camera *cam_, void *
     GAMEUTIL_get_direction_by_yaw_pitch(&dir, c->wantYawAim.value, c->wantPitchAim.value);
     CAM_get_camera_position_by_look_at(pos, &dir, &cam->now.target, now->dist);
     status = CAM_act_ray_check_for_camera(0, ray, pos, coll, 0, CAM_get_target_riding_obj(ride));
-    __asm__("" : "+r"(status));
+    ASM_BARRIER("" : "+r"(status));
     GAMEUTIL_doit_status_manager(sm, status, 0, dt);
     if (GAMEUTIL_get_status_continue_time_status_manager(sm) >= 1.0f)
         c->visible = GAMEUTIL_get_cur_status_status_manager(sm);

@@ -7,6 +7,7 @@
  *   iosWaitGPFinish, func_00016E90         V-blank count and the GS interrupt handler
  *   iStart, iFinish, func_00016F78         interrupt hooks and the GP thread loop
  */
+#include "port.h"
 #include "common.h"
 
 typedef struct {
@@ -29,15 +30,15 @@ extern int sceGsGetIMR(void);
 extern int sceGsPutIMR(int imr);
 extern int isceGsPutIMR(int imr);
 extern void gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 
 extern char rootPtn[];
 extern void *iosMallocAlign(void *, int, int);
 extern float iosGetCosf(float);
 extern float iosGetSinf(float);
-extern long iosGetTCount(void);
-extern float iosGetSecondFromTCount(long);
+extern EE_LONG iosGetTCount(void);
+extern float iosGetSecondFromTCount(EE_LONG);
 extern void iosAddIntcHandler(int, int (*)(void));
 extern int iosCreateThread(void (*)(void), void *, int, int, int);
 extern void iosStartThread(int, int);
@@ -69,7 +70,7 @@ extern volatile int gpMainCallCounter;
 
 extern volatile int D_00040BA0;
 extern volatile int D_00040BA4;
-extern volatile long D_00040BA8;
+extern volatile EE_LONG D_00040BA8;
 extern volatile int D_00040BB0;
 extern void (*D_00040BB4)(void);
 extern void (*D_00040BB8)(void);
@@ -81,11 +82,11 @@ extern LoadElem *D_00040BCC;
 extern int D_00040BD0;
 extern int D_00040BD4;
 extern float D_00040BD8;
-extern long D_00040BE0;
+extern EE_LONG D_00040BE0;
 extern int D_00040BE8;
 extern int D_00040BEC;
 
-extern volatile long B_00065610;
+extern volatile EE_LONG B_00065610;
 extern int B_00065618;
 extern char B_00065620[];
 
@@ -147,12 +148,12 @@ static void func_00016380(void) {
     gsReg(0x4A, 0);
     gsReg(0, 0x49);
     for (i = 0; i < 16; i++) {
-        long c = D_00040BCC[i].unk10;
-        gsReg(1, c | c << 8 | c << 16 | (long)D_00040BD4 << 24 | 0x3F80000000000000);
-        gsReg(5, (D_00040BCC[i].x + 0x7FF0) | (long)(D_00040BCC[i].y + 0x8000) << 16 | 0xFFFFFF00000000);
-        gsReg(5, (D_00040BCC[i].x + 0x8010) | (long)(D_00040BCC[i].y + 0x8000) << 16 | 0xFFFFFF00000000);
-        gsReg(5, (D_00040BCC[i].x + 0x8000) | (long)(D_00040BCC[i].y + 0x7FF0) << 16 | 0xFFFFFF00000000);
-        gsReg(5, (D_00040BCC[i].x + 0x8000) | (long)(D_00040BCC[i].y + 0x8010) << 16 | 0xFFFFFF00000000);
+        EE_LONG c = D_00040BCC[i].unk10;
+        gsReg(1, c | c << 8 | c << 16 | (EE_LONG)D_00040BD4 << 24 | 0x3F80000000000000);
+        gsReg(5, (D_00040BCC[i].x + 0x7FF0) | (EE_LONG)(D_00040BCC[i].y + 0x8000) << 16 | 0xFFFFFF00000000);
+        gsReg(5, (D_00040BCC[i].x + 0x8010) | (EE_LONG)(D_00040BCC[i].y + 0x8000) << 16 | 0xFFFFFF00000000);
+        gsReg(5, (D_00040BCC[i].x + 0x8000) | (EE_LONG)(D_00040BCC[i].y + 0x7FF0) << 16 | 0xFFFFFF00000000);
+        gsReg(5, (D_00040BCC[i].x + 0x8000) | (EE_LONG)(D_00040BCC[i].y + 0x8010) << 16 | 0xFFFFFF00000000);
     }
     gsReg(0x47, 0x5164D);
     gsRegEnd();
@@ -235,7 +236,7 @@ void iosSyncGP(void) {
 void bootGPThread(void (*arg)(void)) {
     InitDL(0x7C80, 0x20);
     B_00065610 = iosGetTCount();
-    *(volatile long *)0x12001000 |= 2;
+    *(volatile EE_LONG *)0x12001000 |= 2;
     sceGsPutIMR(sceGsGetIMR() & ~0x200);
     iosAddIntcHandler(0, func_00016E90);
     iosSetScreenEnv();
@@ -289,7 +290,7 @@ void iosGPFrameInit(void) {
         iosDlTrans();
         if (D_00040BD0) {
             func_00016380();
-            __asm__ volatile(""); /* the original does not tail-call here */
+            ASM_BARRIER_VOLATILE(""); /* the original does not tail-call here */
         }
     }
 }
@@ -309,7 +310,7 @@ int iosSetIFinishFunc(void (*arg0)(void)) {
     return 1;
 }
 
-long getIntrGpCount(void) { return D_00040BA8; }
+EE_LONG getIntrGpCount(void) { return D_00040BA8; }
 
 int iosSetDlTransFunc(void (*arg0)(void)) {
     D_00040BC0 = arg0;
@@ -322,7 +323,7 @@ int iosSetVSchedulerFunc(void (*arg0)(void)) {
 }
 
 void iosWaitGPFinish(int unused, int frames) {
-    long start = D_00040BA8;
+    EE_LONG start = D_00040BA8;
 
     if (D_00040BA8 < start + frames) {
         do {
@@ -339,7 +340,7 @@ static int func_00016E90(void) {
     if (D_00040BBC != 0) {
         D_00040BBC();
     }
-    *(volatile long *)0x12001000 |= 2;
+    *(volatile EE_LONG *)0x12001000 |= 2;
     isceGsPutIMR(imr);
     __asm__ volatile("sync\n\tei");
     return 0;

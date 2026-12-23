@@ -1,12 +1,13 @@
 /* USB mouse: button and motion state filled by the usbdev callback, and the cursor drawn as a sprite. */
 
+#include "port.h"
 #include "manager/mouse.h"
 
 extern Mouse B_0014DBB8;
 extern float D_00137724; /* time of the last mouse report */
 extern float iosGetSecondFromTCount(int);
 extern int iosGetTCountExtension(void);
-extern void gsReg(int, long);
+extern void gsReg(int, EE_LONG);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void spriteDraw(int, int, int, int, int, int, int, int, int, int, int, int, int);
@@ -36,7 +37,7 @@ void mouseDrawCursor(int arg0, float x, float y)
         return;
     gsRegBegin();
     gsReg(8, 5);
-    gsReg(0x42, (0x80L << 0x20) | 0x44);
+    gsReg(0x42, (0x80LL << 0x20) | 0x44);
     gsReg(0x14, 0);
     gsReg(0x47, 0x30000);
     switch (arg0) {

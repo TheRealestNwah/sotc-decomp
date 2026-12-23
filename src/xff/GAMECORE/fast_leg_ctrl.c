@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/fast_leg_ctrl.h"
@@ -41,7 +42,7 @@ extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern int ClipCollisionDirect(void *, void *, void *, void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, int (*)(void *), void *);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, int, int);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern Vec *GetGeometryPointerSurfacePlane(void *);
 extern float calcDownSpeedRatio(float, float, float);
 extern int GetMotionResourceFrames(void *);
@@ -64,7 +65,7 @@ extern ObjCharacter *GetCharacterClass(void);
 extern void _resetBaseMoveWork(int a, char *p);
 extern void iosRotMatrixY(float *, float);
 extern int chkEstimatCollisionCore(void *, int, void *, float, float, float);
-extern long *GetCollisionDBAttributeAdr(void *);
+extern EE_LONG *GetCollisionDBAttributeAdr(void *);
 
 static void setupAttainRange(FastLegTmp *w);
 static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, int r, FastLegTmp *w);
@@ -156,8 +157,8 @@ static inline void quatToMatrix(float *out, float *quat)
 
 static inline void quatToMatrixPinned(float *out, float *quat)
 {
-    register float *o asm("$4") = out;
-    register float *q asm("$2") = quat;
+    register float *o REGPIN("$4") = out;
+    register float *q REGPIN("$2") = quat;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -699,7 +700,7 @@ static void stepToPassagePoint(Vec *pos, Vec *dir, int flag, int end, int stop, 
             && (nico_GetGeometryPointerAttr(&hit) & 0x7C000000) == 0x34000000)
             jump = 1;
     } else if (ClipCollisionDirect(&hit, *(char **)((char *)(w->obj) + 0x134), w->target, gcGlobalVar.x238)) {
-        long at = nico_GetGeometryPointerAttr(&hit) & 0x7C000000;
+        EE_LONG at = nico_GetGeometryPointerAttr(&hit) & 0x7C000000;
         if (at == 0x34000000 && xzlen(&hit.hit.at, *(char **)((char *)(w->obj) + 0x134)) <= c->xC0) {
             vu0_sub4(&t, w->target, &hit.hit.at);
             t.v.y = 0.0f;
@@ -843,9 +844,9 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
     int ok;
     int in;
     int r;
-    register float len asm("$f23");
-    register float ratio asm("$f24");
-    register float sel asm("$f0");
+    register float len REGPIN("$f23");
+    register float ratio REGPIN("$f24");
+    register float sel REGPIN("$f0");
     float ang, dang, lim;
 
     p = w->ctrl;
@@ -871,7 +872,7 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
         sel = p->xC4;
     ratio = len / (sel / w->xB0);
 
-    __asm__("" ::: "memory");
+    ASM_BARRIER("" ::: "memory");
     p->x70 = ang;
     in = isTurnMotInline(w);
     cp = w->x1C;
@@ -938,11 +939,11 @@ static void selectTurnStatus(FastLegTmp *w, int flag, int mode)
     } else {
         if (p->x110 == RO_00181490) {
             if (p->xF0 == *cp) {
-                register char *v asm("$2") = lay + 0xB0;
-                register void *dst asm("$3") = d2;
+                register char *v REGPIN("$2") = lay + 0xB0;
+                register void *dst REGPIN("$3") = d2;
 
                 /* Set up both vectors before recomputing the matrix address. */
-                __asm__("" : "+r"(w) : "r"(v), "r"(dst));
+                ASM_BARRIER("" : "+r"(w) : "r"(v), "r"(dst));
                 vu0_apply(dst, (char *)w + 0x20, v);
                 d2[1] = 0.0f;
                 vu0_normalize3(d2, d2);
@@ -1030,7 +1031,7 @@ static const int RO_001814B8 = -1;
 /* Stops towards target, turning left or right when it is more than thr radians off. */
 int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr)
 {
-    register char *w asm("$18") = w0;
+    register char *w REGPIN("$18") = w0;
     FVec4 v;
     FVec4 m[4];
     ObjCharacter *cc;
@@ -1045,9 +1046,9 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
     vu0_normalize3(v, v);
     v[3] = 1.0f;
     quatToMatrixPinned(m[0], (float *)(cc->motionQuat));
-    { register float *p3 asm("$3") = m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)
+    { register float *p3 REGPIN("$3") = m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)
 " : : "r"(p3)); }
-    { register float *mm asm("$2") = m[0]; __asm__("" : "+r"(mm)); vu0_invert(mm, mm); vu0_apply(v, mm, v); }
+    { register float *mm REGPIN("$2") = m[0]; ASM_BARRIER("" : "+r"(mm)); vu0_invert(mm, mm); vu0_apply(v, mm, v); }
     ang = iosGetATan2fExact(v[0], v[2]);
     if (cc->controlMode == *(int *)(w + 0x20)) {
         if (*(float *)(w + 0x110) == RO_F)
@@ -1056,8 +1057,8 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
     }
     CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRStop->status);
     {
-        register int a asm("$4");
-        register ScriptCtrlDef *s __asm__("$2");
+        register int a REGPIN("$4");
+        register ScriptCtrlDef *s REGPIN("$2");
 
         if (thr < ang) {
             a = obj;
@@ -1070,7 +1071,7 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
         CharaCtrlSetScriptCtrlStatus((void *)a, s->status);
     }
     *(float *)(w + 0x110) = RO_F;
-    __asm__ __volatile__("");
+    ASM_BARRIER_VOLATILE("");
     return 0;
 }
 

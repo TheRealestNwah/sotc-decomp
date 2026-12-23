@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/tail_ik.h"
@@ -180,7 +181,7 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
             limit = *lim;
             pos->q = a->unk8[a->unk14][3].q;
             one = 1.0f;
-            __asm__("" : "+f"(one)); /* the 1.0f below is built again */
+            ASM_BARRIER("" : "+f"(one)); /* the 1.0f below is built again */
             pos->f[3] = one;
             vu0_quatToRotation(m, prev);
             vu0_setTrans(m, pos);
@@ -253,7 +254,7 @@ void nico_calcTailGenealogicalNodeTail(int *obj)
     nodeIndex = &D_0017B8C4;
     vector = &L.v;
     /* Prepare the vector address before reloading the node index. */
-    __asm__("" : "+r"(nodeIndex) : "r"(vector));
+    ASM_BARRIER("" : "+r"(nodeIndex) : "r"(vector));
     vu0_apply((char *)((*nodeIndex << 4) + (int)ik) + 0x290, L.mat, vector);
     vu0_clear((char *)((*nodeIndex << 4) + (int)ik) + 0x10);
     nico_calcTailGenealogicalNodeNext((TailCtrl *)obj);

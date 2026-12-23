@@ -1,6 +1,7 @@
 /* MANAGER character control: one frame of a character's control. The pad, a script or the AI fills
  * the control data (Ctrl); the character's motion rules then check it through control definitions.
  */
+#include "port.h"
 #include "vu0.h"
 #include "manager/character_control.h"
 
@@ -21,8 +22,8 @@ typedef struct {
     float max;
     int pad10;
     unsigned int ref;
-    long mask;
-    long value;
+    EE_LONG mask;
+    EE_LONG value;
     int expect;
     int pad2C;
 } ControlDef;
@@ -123,7 +124,7 @@ typedef struct {
 typedef struct {
     int valid;
     float slope;
-    unsigned long attribute;
+    unsigned EE_LONG attribute;
 } SurfaceStatus;
 
 typedef struct {
@@ -329,7 +330,7 @@ static inline void quatToMatrix(void *m, void *q)
 
 static inline void quatMatrix(Matrix *m, void *q)
 {
-    __asm__(""); /* one more statement gives the pointers the Original's registers */
+    ASM_BARRIER(""); /* one more statement gives the pointers the Original's registers */
     quatToMatrix(m, q);
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&m->row[3]) : "memory");
 }
@@ -594,7 +595,7 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
 /* All bits of the mask given by value, or any of them when value is negative. */
 #define TEST_MASK(x)               \
     {                              \
-        long hit = (x) & mask;     \
+        EE_LONG hit = (x) & mask;     \
         if (value < 0) {           \
             if (hit)               \
                 result = 1;        \
@@ -695,16 +696,16 @@ static int func_0004C898(int chr, CtrlCharacter *c, Ctrl *ctrl, ControlDef *def)
     int noMinAngle = min < -180.0f;
     int noMaxSize = max < 0.0f;
     int noMinSize = min < 0.0f;
-    long mask = def->mask;
-    long value = def->value;
+    EE_LONG mask = def->mask;
+    EE_LONG value = def->value;
     void *ref = dldElem(&def->ref);
     int result = 0;
     int expect = def->expect;
     CtrlInput *input = &ctrl->prev;
-    long attr0[2] __attribute__((aligned(16)));
-    long attr1[2] __attribute__((aligned(16)));
-    long attr2[2] __attribute__((aligned(16)));
-    long attr3[2] __attribute__((aligned(16)));
+    EE_LONG attr0[2] __attribute__((aligned(16)));
+    EE_LONG attr1[2] __attribute__((aligned(16)));
+    EE_LONG attr2[2] __attribute__((aligned(16)));
+    EE_LONG attr3[2] __attribute__((aligned(16)));
     int invalid = 0;
 
     switch (def->type) {
@@ -717,13 +718,13 @@ static int func_0004C898(int chr, CtrlCharacter *c, Ctrl *ctrl, ControlDef *def)
             result = 1;
         break;
     case 0x38: {
-        long bit = 1L << ((MotCond *)ref)->bit;
+        EE_LONG bit = 1LL << ((MotCond *)ref)->bit;
 
         if (ctrl->scriptBits & bit)
             result = 1;
     } break;
     case 0x39: {
-        long bit = 1L << ((MotCond *)ref)->bit;
+        EE_LONG bit = 1LL << ((MotCond *)ref)->bit;
 
         if (ctrl->outsideBits & bit)
             result = 1;
@@ -847,7 +848,7 @@ static int func_0004C898(int chr, CtrlCharacter *c, Ctrl *ctrl, ControlDef *def)
         }
         break;
     case 0x5C: {
-        long kind = damage->kind;
+        EE_LONG kind = damage->kind;
 
         if (state->xA8) {
             if (mask == 0)
@@ -1320,17 +1321,17 @@ static int func_0004E5F8(ControlCheckStatus *status, ControlDef *def)
     int type = def->type;
     int r = 0;
     GroundStatus *ground = &status->ground;
-    long match = def->value;
+    EE_LONG match = def->value;
     float max = def->max;
     float min = def->min;
     int inv = def->expect;
-    unsigned long mask = def->mask;
+    unsigned EE_LONG mask = def->mask;
     int lo, hi;
 
     switch (type) {
     case 4:
         if (status->surface.valid != 0) {
-            unsigned long m = status->surface.attribute & mask;
+            unsigned EE_LONG m = status->surface.attribute & mask;
             if (match < 0) {
                 if (m != 0) {
                     r = 1;
@@ -1376,7 +1377,7 @@ void GetControlCheckStatusFromGP(ControlCheckStatus *status, char *gp)
     Vec4 position;
     ClipResult result;
     Vec4 end;
-    unsigned long attribute;
+    unsigned EE_LONG attribute;
     GroundStatus *ground = &status->ground;
 
     status->surface.valid = 0;
@@ -1442,8 +1443,8 @@ static void func_0004E880(int chr, CtrlCharacter *c, Ctrl *ctrl, int useCond)
     unsigned int *h = c->orients;
     int n;
     MotOri *e;
-    long bits;
-    register unsigned int mask __asm__("$19");
+    EE_LONG bits;
+    register unsigned int mask REGPIN("$19");
     int i;
 
     if (h == 0)
@@ -1468,13 +1469,13 @@ static void func_0004E880(int chr, CtrlCharacter *c, Ctrl *ctrl, int useCond)
     }
 }
 
-static inline int condMatch(MotCond *c, long bit)
+static inline int condMatch(MotCond *c, EE_LONG bit)
 {
-    long hit;
+    EE_LONG hit;
 
     if (c == 0)
         return 0;
-    hit = bit & ((long)1 << c->bit);
+    hit = bit & ((EE_LONG)1 << c->bit);
     switch (c->mode) {
     default:
     case 1:
@@ -1487,7 +1488,7 @@ static inline int condMatch(MotCond *c, long bit)
 static inline int findKind(MotOri *e, int n, int state)
 {
     int result = 0;
-    long bit = (long)1 << state;
+    EE_LONG bit = (EE_LONG)1 << state;
 
     while (n-- != 0) {
         MotCond *c = dldElem(&e->cond);
@@ -2078,9 +2079,9 @@ void CharaCtrlSetScriptCtrlStatus(int obj, int bit)
     CtrlCharacter *c = controlledClass(obj);
 
     if (c != 0) {
-        long *bits = &c->ctrl.scriptBits;
+        EE_LONG *bits = &c->ctrl.scriptBits;
 
-        *bits |= 1L << bit;
+        *bits |= 1LL << bit;
     }
 }
 
@@ -2089,9 +2090,9 @@ void CharaCtrlResetScriptCtrlStatus(int obj, int bit)
     CtrlCharacter *c = controlledClass(obj);
 
     if (c != 0) {
-        long *bits = &c->ctrl.scriptBits;
+        EE_LONG *bits = &c->ctrl.scriptBits;
 
-        *bits &= ~(1L << bit);
+        *bits &= ~(1LL << bit);
     }
 }
 
@@ -2108,9 +2109,9 @@ void CharaCtrlSetOutsideScriptCtrlStatus(int obj, int bit)
     CtrlCharacter *c = controlledClass(obj);
 
     if (c != 0) {
-        long *bits = &c->ctrl.outsideBits;
+        EE_LONG *bits = &c->ctrl.outsideBits;
 
-        *bits |= 1L << bit;
+        *bits |= 1LL << bit;
     }
 }
 
@@ -2181,15 +2182,15 @@ int GetPadControlFlag(void)
     return D_00136ADC != 0;
 }
 
-int checkScriptControlDef(long flags, void *def, int val)
+int checkScriptControlDef(EE_LONG flags, void *def, int val)
 {
     MotCond *cond = def;
-    long hit;
+    EE_LONG hit;
 
     if (cond == 0) {
         return val;
     }
-    hit = flags & (1L << cond->bit);
+    hit = flags & (1LL << cond->bit);
     switch (cond->mode) {
     case 1:
     default:

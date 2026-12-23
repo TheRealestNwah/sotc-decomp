@@ -1,9 +1,11 @@
 #ifndef KERNEL_IOSICOLSCALE_H
 #define KERNEL_IOSICOLSCALE_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
-typedef union { long words[2]; int i[4]; s128 q; } IVector;
+typedef union { EE_LONG words[2]; int i[4]; s128 q; } IVector;
 
 typedef struct { unsigned char r, g, b, a; } Col;
 

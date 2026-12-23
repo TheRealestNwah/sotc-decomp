@@ -90,9 +90,9 @@ byte-for-byte `ninja check`.
 - [x] Prototype the address space of
   [ADR 0020](docs/adr/0020-port-memory-below-2gb.md): low image base, EE RAM and
   scratchpad at PS2 addresses, fiber stacks below 2 GB. Accept or replace the ADR.
-- [ ] A CMake target that compiles all Game code with `TARGET_PC`, and reports
+- [x] A CMake target that compiles all Game code with `TARGET_PC`, and reports
   how many files compile.
-- [ ] Shared headers for what every module needs: SDK structures, register pins
+- [x] Shared headers for what every module needs: SDK structures, register pins
   and compiler barriers that vanish on the port, and the VU0 helper interface.
 - [ ] Prototype loading one module's data from the Disc image and binding the C
   `extern`s to it ([ADR 0021](docs/adr/0021-module-data-from-the-owners-disc.md)).

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "boss_status.h"
 #include "vu0.h"
@@ -42,8 +43,8 @@ typedef union {
 } Vec4;
 
 typedef struct {
-    long lo;
-    long hi;
+    EE_LONG lo;
+    EE_LONG hi;
 } Pair;
 
 typedef struct { float x, y, z, w; } V4h __attribute__((aligned(8)));
@@ -58,7 +59,7 @@ typedef struct {
     char *groups;
 } IconSet;
 
-typedef struct { float f[18]; unsigned long pad:49; unsigned long a:2; unsigned long b:2; unsigned long rest:11; } Spr;
+typedef struct { float f[18]; unsigned EE_LONG pad:49; unsigned EE_LONG a:2; unsigned EE_LONG b:2; unsigned EE_LONG rest:11; } Spr;
 
 /* The init block writes f18, state, button10, button, f14 in that order so
  * the stores schedule like the Original. */
@@ -170,7 +171,7 @@ extern int D_0017B3FC;
 extern const char RO_00180BF0[];
 extern int texSearchMopByName(const char *);
 extern void iosDlPushLayer(int);
-extern long iosDlPopLayer(void);
+extern EE_LONG iosDlPopLayer(void);
 extern void texTransRequest(int, int, int);
 extern void gsRegBegin(void);
 extern void gsReg(int, int);
@@ -495,7 +496,7 @@ static void draw_map_log(Menu *menu, int flag, float r, float g, float b, float 
     col[2] = b;
     col[3] = a;
     n = 0;
-    { register int bb asm("$5") = 6; register int aa asm("$4") = 5; glBlendFunc(aa, bb); }
+    { register int bb REGPIN("$5") = 6; register int aa REGPIN("$4") = 5; glBlendFunc(aa, bb); }
     pz = 0.0f;
     glColor4fv(col);
     if (D_0017B37C == 0) {
@@ -914,13 +915,13 @@ static void pauseMapInit(void *menu, int unused, char *w)
     WK(float, 0x40) = getDrawScreenWidth();
     {
         /* Keep the screen height in f6 while the map offset uses f5. */
-        register float height asm("$f6") = getDrawScreenHeight() - 12;
-        __asm__("" : "+f"(height));
+        register float height REGPIN("$f6") = getDrawScreenHeight() - 12;
+        ASM_BARRIER("" : "+f"(height));
         WK(float, 0x44) = height;
     }
     {
         /* The pin keeps the factor in the Original's register; the offset next to it takes $f5. */
-        register float scale asm("$f7");
+        register float scale REGPIN("$f7");
 
         WK(float, 0x14) = L(float, 0xC);
         WK(int, 0x58) = 0x19;
@@ -1187,7 +1188,7 @@ static void pauseMapDrawBossIcons(void *menu, float alpha)
                 *(V4h *)&pos = t;
                 YattsukeGetSeamlessAreaCenter(&area, p[0]);
                 vu0_add3(&pos, &pos, &area);
-                __asm__(""); /* one more instruction, or gcc moves rootPtn's address out of the loop */
+                ASM_BARRIER(""); /* one more instruction, or gcc moves rootPtn's address out of the loop */
                 getPosOnMap(&pos, &mx, &my);
                 mx = (D_0017B398 + mx * 512.0f * 0.1f) * D_0017B3A8;
                 my = (D_0017B39C - my * 512.0f * 0.1f) * D_0017B3A8 + 32.0f;
@@ -1352,7 +1353,7 @@ static void pauseMapThread(int *menu, PauseParam *prm)
     cls = GetSpriteMenuClass();
     fsEffectCreateSetScript(*menu, menu, FsEffect_PAUSE_BLUR);
     {
-        register int one asm("$3") = 1;
+        register int one REGPIN("$3") = 1;
 
         ctx.unk0 = one;
         ctx.unk18 = 2.25f;
@@ -1383,7 +1384,7 @@ static void pauseMapThread(int *menu, PauseParam *prm)
     }
     ctx.unk20 = 0.001f;
     ctx.unk24 = 1.003f;
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     if (*prm->mode == 0) {
         SetLayoutDisplayFlag(1);
         SpriteMenuSetDispFlagAll(menu, 0);

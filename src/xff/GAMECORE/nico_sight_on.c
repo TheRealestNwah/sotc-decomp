@@ -6,6 +6,7 @@
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "port.h"
 #include "motion_class.h"
 #include "dld.h"
 #include "object_class.h"
@@ -207,7 +208,7 @@ static void getSightDirection(float *dst, NicoSightOn *s, float *p2, float *p3, 
     int st;
     float f20;
     float f21;
-    register float f22 asm("$f22");
+    register float f22 REGPIN("$f22");
     float *yp;
     float yaw;
 
@@ -219,7 +220,7 @@ static void getSightDirection(float *dst, NicoSightOn *s, float *p2, float *p3, 
         L.one = 1;
         st = GAMEUTIL_get_horse_move_status(&L.one, horse);
         f22 = f20;
-        __asm__("" : "+f"(f22) : "f"(f20));
+        ASM_BARRIER("" : "+f"(f22) : "f"(f20));
         f21 = f22;
         if (GAMEUTIL_is_player_obj_standing_on_horse((int)s->owner) == 1) {
             f20 = 2.0f;
@@ -331,7 +332,7 @@ static void updateHopeAngles(NicoSightOn *s, float a, float b, int mode)
     if (s->freeMax == 0.0f && s->freeMin == 0.0f) {
         doit_double_spring_interp_cntrl(&s->offsetYaw, 0.0f, gcGlobalVar.dt, 0);
         {
-            register float t asm("$f1") = s->hopeYaw;
+            register float t REGPIN("$f1") = s->hopeYaw;
             v.v.x = t;
         }
         doit_double_spring_interp_cntrl3D(&s->base, &v, 0, gcGlobalVar.dt);
@@ -559,8 +560,8 @@ static void updateSightYawPitch(NicoSightOn *w, float a, float b)
         }
         {
             int o = (int)w->owner;
-            register float *dp __asm__("$4") = dir;
-            __asm__ __volatile__("" : : "r"(dp));
+            register float *dp REGPIN("$4") = dir;
+            ASM_BARRIER_VOLATILE("" : : "r"(dp));
             yaw = 0.0f;
             pitch = 0.0f;
             GAMEUTIL_get_local_directionZ(dp, (void *)o);
@@ -889,15 +890,15 @@ static void requestTurnRight(NicoSightOn *s)
 static void updateBaseSpring(NicoSightOn *s, int mode, int flag)
 {
     Vec4f v, src;
-    register int two __asm__("$6");
+    register int two REGPIN("$6");
     src.f[0] = get_base_yaw_nico_yaw_pitch_cntrl(&s->yawPitch);
     src.f[1] = get_base_pitch_nico_yaw_pitch_cntrl(&s->yawPitch);
     src.f[2] = 0;
     src.f[3] = 0;
     two = 2;
     {
-        register long a asm("$3") = src.l[0];
-        register long b asm("$2") = src.l[1];
+        register EE_LONG a REGPIN("$3") = src.l[0];
+        register EE_LONG b REGPIN("$2") = src.l[1];
         v.l[0] = a;
         v.l[1] = b;
     }

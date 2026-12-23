@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "port.h"
 #include "script_class.h"
 #include "game_object.h"
 #include "dld.h"
@@ -73,7 +74,7 @@ static inline int attrC(void *g)
     return !isAttr(g, 2);
 }
 
-static inline int isTrue(long v)
+static inline int isTrue(EE_LONG v)
 {
     return v != 0;
 }
@@ -382,7 +383,7 @@ void *getPlayerColCont2(void *actor)
 }
 
 /* The last attribute status. */
-long getPlayerLastAttrStatus(void)
+EE_LONG getPlayerLastAttrStatus(void)
 {
     return D_0017AE80;
 }
@@ -396,18 +397,18 @@ int getPlayerLastParentObj(void)
 /* Collision filter: whether the player collides with a surface of these attributes. */
 int playerPlaneJudgeFunc(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
 
     attribute = *GetCollisionDBAttributeAdr(surface);
     kind = attribute & 0x7C000000;
-    flags = attribute & (0xF800UL << 20);
-    mode = attribute & (0xF000UL << 30);
+    flags = attribute & (0xF800ULL << 20);
+    mode = attribute & (0xF000ULL << 30);
     if (kind == 0x34000000 || kind == 0x64000000 || kind == 0x68000000 || kind == 0x6C000000 ||
         kind == 0x24000000 || kind == 0x48000000 || kind == 0x30000000 || kind == 0x04000000 ||
-        flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || flags == (0x8000UL << 16) ||
-        flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xA000UL << 18) ||
-        mode == (0x8000UL << 28))
+        flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || flags == (0x8000ULL << 16) ||
+        flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xA000ULL << 18) ||
+        mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }
@@ -415,21 +416,21 @@ int playerPlaneJudgeFunc(void *surface)
 /* The same filter for the camera, which also accepts one more surface kind. */
 int playerPlaneJudgeFuncCameraFilter(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
     int r;
 
     if ((*GetCollisionDBAttributeAdr(surface) & 0x7C000000) == 0x24000000)
         return 1;
     attribute = *GetCollisionDBAttributeAdr(surface);
     kind = attribute & 0x7C000000;
-    flags = attribute & (0xF800UL << 20);
-    mode = attribute & (0xF000UL << 30);
+    flags = attribute & (0xF800ULL << 20);
+    mode = attribute & (0xF000ULL << 30);
     if (kind == 0x34000000 || kind == 0x64000000 || kind == 0x68000000 || kind == 0x6C000000 ||
         kind == 0x24000000 || kind == 0x48000000 || kind == 0x30000000 || kind == 0x04000000 ||
-        flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || flags == (0x8000UL << 16) ||
-        flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xA000UL << 18) ||
-        mode == (0x8000UL << 28))
+        flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || flags == (0x8000ULL << 16) ||
+        flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xA000ULL << 18) ||
+        mode == (0x8000ULL << 28))
         r = 0;
     else
         r = 1;
@@ -457,7 +458,7 @@ int getTorchObj(void *actor)
 }
 
 /* The collision attribute last hit by the weapon. */
-long getPlayerWeaponHitAttr(void *actor)
+EE_LONG getPlayerWeaponHitAttr(void *actor)
 {
     return GetSCRCharaAIWorkPtr(actor)->hitAttr;
 }
@@ -583,21 +584,21 @@ float player_GetBoundDamageLevel(void *actor)
 /* Collision filter for the sword ray. */
 static int func_0007BC80(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
     int r;
 
-    if ((*GetCollisionDBAttributeAdr(surface) & (0xFE00UL << 38)) == (0x9400UL << 38))
+    if ((*GetCollisionDBAttributeAdr(surface) & (0xFE00ULL << 38)) == (0x9400ULL << 38))
         return 0;
     attribute = *GetCollisionDBAttributeAdr(surface);
     kind = attribute & 0x7C000000;
-    flags = attribute & (0xF800UL << 20);
-    mode = attribute & (0xF000UL << 30);
+    flags = attribute & (0xF800ULL << 20);
+    mode = attribute & (0xF000ULL << 30);
     if (kind == 0x34000000 || kind == 0x64000000 || kind == 0x68000000 || kind == 0x6C000000 ||
         kind == 0x24000000 || kind == 0x48000000 || kind == 0x30000000 || kind == 0x04000000 ||
-        flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || flags == (0x8000UL << 16) ||
-        flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xA000UL << 18) ||
-        mode == (0x8000UL << 28))
+        flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || flags == (0x8000ULL << 16) ||
+        flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xA000ULL << 18) ||
+        mode == (0x8000ULL << 28))
         r = 0;
     else
         r = 1;
@@ -622,7 +623,7 @@ int isWeaponTargetReady(void *object)
     layout = GetLayoutClass(object);
     distance = vu0_dist3(targetLayout->worldPos, layout->worldPos);
     if (distance < GetWeaponRange()) goto success;
-    if (!((unsigned long)((ObjCharacter *)GetCharacterClass(object))->parentAttr & 1UL)) goto fail;
+    if (!((unsigned EE_LONG)((ObjCharacter *)GetCharacterClass(object))->parentAttr & 1ULL)) goto fail;
 success:
     return 1;
 fail:
@@ -698,7 +699,7 @@ static void func_0007C0D0(void *obj)
 /* Whether the geometry's collision attribute has one of the bridge bits. */
 static int T_0007C180(void *geometry)
 {
-    long attr = charrootdyn_getCollisionAttribute(geometry);
+    EE_LONG attr = charrootdyn_getCollisionAttribute(geometry);
     int r = 0;
     if ((attr & 3) == 1 || (attr & 4))
         r = 1;
@@ -1005,7 +1006,7 @@ static int func_0007C828(char *obj, int *db)
         n = capacity;
     n--;
     for (; n != -1; n--, surface++) {
-        unsigned long attr;
+        unsigned EE_LONG attr;
         Surface *p;
         int i;
         int left;
@@ -1018,13 +1019,13 @@ static int func_0007C828(char *obj, int *db)
         GetCollisionDBNext3Direct(next, surface);
         p = next;
         for (i = 0, left = 2; left != -1; left--, p++, i++) {
-            unsigned long flag;
+            unsigned EE_LONG flag;
 
             if (p->id == 0)
                 continue;
             attr = *GetCollisionDBAttributeAdr(p);
             flag = attr & 4;
-            __asm__("" : "+r"(flag)); /* both masks are worked out before the first test */
+            ASM_BARRIER("" : "+r"(flag)); /* both masks are worked out before the first test */
             attr &= 3;
             if (attr == 1)
                 continue;

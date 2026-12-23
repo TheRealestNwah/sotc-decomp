@@ -3,6 +3,7 @@
  * before the surface itself is tested. Per object, the nodes are tested in turn; a node's own surfaces are listed, or
  * put in a tree for a big object, and the surfaces skinned to several nodes get their boundary worked out on demand.
  * Every hit shortens the segment, so the nearest one is left in out. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/clip_collision_direct.h"
 
@@ -32,8 +33,8 @@ static inline int func_000B69F0(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree 
 /* With a node filter the Original's node loop has two more instructions than this C. They come to nothing in the end,
  * but gcc counts them when it decides what to hoist out of the loop. */
 #define NODE_LOOP_PADDING() \
-    __asm__(""); \
-    __asm__("")
+    ASM_BARRIER(""); \
+    ASM_BARRIER("")
 
 static inline void xform(Vec4 *out, Vec4 *m, Vec4 *v)
 {
@@ -96,7 +97,7 @@ static inline void localize(Vec4 *v, Vec4 *m, Vec4 *out)
     xform(&q1, walk->toWorld, p1); \
     KEEP_TEST; \
     if (n CMP 0) { \
-        __asm__(""); \
+        ASM_BARRIER(""); \
         i = n; \
         do { \
             Vec4 *b = getLayoutClassCollisionIndepSurfBoundary(walk->layout, 0, *idx); \
@@ -242,12 +243,12 @@ static int func_000AFFC0(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree *tree, 
     switch (walk->mode) {
     case CLIP_FORWARD:
     default:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=, ClipCollisionDB(out, &q0, &q1, &key), t0);
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=, ClipCollisionDB(out, &q0, &q1, &key), t0);
     case CLIP_BOTH:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=,
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=,
             ClipCollisionDB(out, &q0, &q1, &key) || ClipCollisionDB(out, &q1, &q0, &key), t1);
     case CLIP_BACKWARD:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=, ClipCollisionDB(out, &q1, &q0, &key), t2);
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=, ClipCollisionDB(out, &q1, &q0, &key), t2);
     }
     return found;
 }
@@ -336,12 +337,12 @@ static int func_000B0BC8(ClipHit *out, Vec4 *p0, Vec4 *p1, CollisionTree *tree, 
     switch (walk->mode) {
     case CLIP_FORWARD:
     default:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=, ClipCollisionDB(out, &q0, &q1, &key), t0);
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=, ClipCollisionDB(out, &q0, &q1, &key), t0);
     case CLIP_BOTH:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=,
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=,
             ClipCollisionDB(out, &q0, &q1, &key) || ClipCollisionDB(out, &q1, &q0, &key), t1);
     case CLIP_BACKWARD:
-        CLIP_LEAF(__asm__("" : "+r"(n)), !=, ClipCollisionDB(out, &q1, &q0, &key), t2);
+        CLIP_LEAF(ASM_BARRIER("" : "+r"(n)), !=, ClipCollisionDB(out, &q1, &q0, &key), t2);
     }
     return found;
 }
@@ -454,8 +455,8 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
     Vec4 offset;
     volatile float s_; /* Never read back, like t_: the Original stores both. */
     volatile float t_;
-    register float s __asm__("$f0");
-    register float t __asm__("$f1");
+    register float s REGPIN("$f0");
+    register float t REGPIN("$f1");
     float distance, radius;
     LayoutClass *layout;
     CollisionNode *node;

@@ -1,6 +1,8 @@
 #ifndef MANAGER_DEBUG_H
 #define MANAGER_DEBUG_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -9,8 +11,8 @@ char *DEBUG_get_cur_using_anb_file_name(void *chr, char *dflt);
 float DEBUG_disp_object_info(void *obj, void *ctx, float x, float y, float dy);
 void DEBUG_disp_ray(s128 *a, s128 *b, int mode, s128 *c, float alpha, int t0);
 void DEBUG_disp_cylinder_object(float *pos, float *quat, void *color, void *mode, float axis, float radius, float height);
-float DEBUG_disp_collision_attribute_info(unsigned long a, void *ctx, float x, float y, float h);
-void DEBUG_disp_center_collision_attribute_info(unsigned long a, void *ctx);
+float DEBUG_disp_collision_attribute_info(unsigned EE_LONG a, void *ctx, float x, float y, float h);
+void DEBUG_disp_center_collision_attribute_info(unsigned EE_LONG a, void *ctx);
 void doit_debug_utility(float fparg0);
 void disp_debug_utility(void);
 void DEBUG_set_update_position_method_pointer(int (*arg0)(s128 *, s128 *));

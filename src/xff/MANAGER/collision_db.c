@@ -3,6 +3,7 @@
  * Built with -fno-strict-aliasing: the frames of the inline helpers then share stack slots, as in the Original. Small
  * differences between helpers of one purpose (early return or single exit, one asm or several, an unused asm input)
  * decide registers and order, so some stay in two forms. */
+#include "port.h"
 #include "common.h"
 #include "manager/collision_db.h"
 #include "vu0.h"
@@ -573,7 +574,7 @@ static inline void searchWide(
         if (node->left < 0)
             callback(query, tree, (node->left << 1) >> 1);
         else {
-            __asm__("");
+            ASM_BARRIER("");
             func_000ADA50(bounds, tree, (node->left << 1) >> 1, callback, query);
         }
     }
@@ -822,7 +823,7 @@ static inline Vec4 *shapePlaneEarly(LayoutClass *layout, int node, int shape)
 
         func_000999E0(v, aux, layout, node, shape);
         computePlane(entry, v);
-        __asm__("" : : "r"(entry), "r"(entry));
+        ASM_BARRIER("" : : "r"(entry), "r"(entry));
         EntryModifiedManager(cache, shape);
     }
     return entry;
@@ -889,7 +890,7 @@ static inline void planeBounds(Vec4 *out, CollisionCaches *shared, CollisionCach
 
 static inline float squareRoot(float x)
 {
-    register float r __asm__("$f0");
+    register float r REGPIN("$f0");
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
 }
@@ -996,7 +997,7 @@ scaled:
                                     int packed = (i << 24) | j | 0x80000000;
 
                                     if (cbKey != 0) {
-                                        register void *u __asm__("$5") = user;
+                                        register void *u REGPIN("$5") = user;
                                         CollisionReference reference;
 
                                         reference.object = obj;
@@ -1067,7 +1068,7 @@ nextIndep:
                             continue;
                         packed = (i << 24) | k;
                         if (cbKey != 0) {
-                            register void *u __asm__("$5") = user;
+                            register void *u REGPIN("$5") = user;
                             CollisionReference reference;
 
                             reference.object = obj;
@@ -1180,7 +1181,7 @@ static int func_0009C0B0(Vec4 *out, Vec4 *a, Vec4 *b, void *obj, int strict, Wat
 
     vu0_apply(&pa, layout->runtime.inverses, a);
     vu0_apply(&pb, layout->runtime.inverses, b);
-    __asm__("" : : "r"(org), "r"(obj));
+    ASM_BARRIER("" : : "r"(org), "r"(obj));
     for (i = 0; i < judge->waterCount; i++, tri++) {
         float x0 = tri->x0;
         float z0 = tri->z0;
@@ -1221,7 +1222,7 @@ static int func_0009C0B0(Vec4 *out, Vec4 *a, Vec4 *b, void *obj, int strict, Wat
                 if (judge->version < 4) {
                     if (id != tri->ids[0])
                         goto miss;
-                    __asm__("");
+                    ASM_BARRIER("");
                 } else if (judge->waterIds[id] != tri->ids[1]) {
                     goto miss;
                 }
@@ -1300,7 +1301,7 @@ static int func_0009C508(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
             int ok;
             lerp3(&p, &pb, &pa, (y - pa.v.y) / (pb.v.y - pa.v.y));
             /* dz is pinned to $f0, so each subtraction overwrites its loaded value as in the Original. */
-            { float dx = p.v.x; register float dz asm("$f0") = p.v.z; dx -= x0; dz -= z0; pt->v.x = dx; pt->v.z = dz; }
+            { float dx = p.v.x; register float dz REGPIN("$f0") = p.v.z; dx -= x0; dz -= z0; pt->v.x = dx; pt->v.z = dz; }
             barycentric(&bary.s, &bary.t, e1, e2, pt);
             if (bary.s < -0.00002f || bary.t < -0.00002f || bary.s + bary.t - 1.0f > 0.00002f)
                 continue;
@@ -1334,7 +1335,7 @@ static int func_0009C8C8(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
     Vec4 end;
     float bary[2];
     LayoutClass *layout = GetLayoutClass(obj);
-    register CollisionResource *judge asm("$18") = layout->collision->resource;
+    register CollisionResource *judge REGPIN("$18") = layout->collision->resource;
     WaterTriangle *tri = judge->water;
     int i;
     Vec4 *org = &D_00136F10.origin;
@@ -1787,7 +1788,7 @@ static inline CollisionAttribute *surfaceAttribute(CollisionReference *reference
 int GetLayoutObjCollisionDBWithTargetAttributeJudgeFunc(CollisionReference *ref, void *obj0, int (*judge)(void *))
 {
     /* Pinned: gcc otherwise gives obj $s6 and the attribute resource $s5, the reverse of the Original. */
-    register void *obj asm("$21") = obj0;
+    register void *obj REGPIN("$21") = obj0;
     LayoutClass *lc;
     CollisionResource *res;
     CollisionNode *node;
@@ -1828,7 +1829,7 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
     CollisionCache *cache;
     Vec4 *out;
     CollisionNode *cn;
-    register Vec4 *src __asm__("$7");
+    register Vec4 *src REGPIN("$7");
     Vec4 dec;
     Vec4 tmp;
     float w;
@@ -1844,7 +1845,7 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
         cn = &layout->collision->resource->nodes[node];
         if (cn->packedVertices) {
             short *sh = ((short (*)[4])cn->shapeBounds)[idx];
-            __asm__("" : "+r"(idx));
+            ASM_BARRIER("" : "+r"(idx));
 
             dv.iv.x = sh[0];
             dv.iv.y = sh[1];
@@ -1857,7 +1858,7 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
             dequant(&dec, dq);
             src = &dec;
         } else {
-            { register Vec4 *sh __asm__("$2") = (Vec4 *)cn->shapeBounds; src = sh + idx; }
+            { register Vec4 *sh REGPIN("$2") = (Vec4 *)cn->shapeBounds; src = sh + idx; }
         }
         w = src->f[3] * layout->scale.v.w;
         { Vec4 (*mb)[4] = layout->runtime.matrices; int mo = node << 6;
@@ -2120,7 +2121,7 @@ static inline Vec4 *planePlane(LayoutClass *layout, int plane)
                       resource->sharedVertices, &resource->planes[plane]);
         computePlane(entry, v);
         /* Stand-in: one more use of entry gives it $s0 and the node index $s1, as in the Original. */
-        __asm__("" : : "r"(entry));
+        ASM_BARRIER("" : : "r"(entry));
         EntryModifiedManager(cache, plane);
     }
     return entry;
@@ -2138,7 +2139,7 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
 
         func_000999E0(v, aux, layout, node, shape);
         computePlane(entry, v);
-        __asm__("" : : "r"(entry), "r"(entry));
+        ASM_BARRIER("" : : "r"(entry), "r"(entry));
         EntryModifiedManager(cache, shape);
     }
     return entry;
@@ -2249,7 +2250,7 @@ int GetCollisionEdgePointerGlobalVerticalPlane(
         if (xz < 0.009999998f)
             return 0;
         if (31.36f < c.f[1] * c.f[1] / xz) {
-            __asm__("");
+            ASM_BARRIER("");
             return 0;
         }
     }
@@ -2515,7 +2516,7 @@ static inline int nextFullDirect(CollisionReference *next, void *object, FullEdg
     if (shape == -1)
         return 0;
     next->object = object;
-    { register unsigned int t asm("$8") = 0x80000000; __asm__("" : "+r"(t)); direct = t; }
+    { register unsigned int t REGPIN("$8") = 0x80000000; ASM_BARRIER("" : "+r"(t)); direct = t; }
     node = edge->node;
     if (node < 0)
         next->packed = ((node & 0x7FFFFFFF) << 24) | shape | direct;
@@ -2591,7 +2592,7 @@ int GetCollisionDBNext3(CollisionReference *out, CollisionReference *reference)
 int GetCollisionDBNext3Direct(CollisionReference *out, CollisionReference *reference)
 {
     unsigned char b = NODE_BYTE(reference);
-    register CollisionFile *file __asm__("$5") = GetLayoutClass(reference->object)->collision;
+    register CollisionFile *file REGPIN("$5") = GetLayoutClass(reference->object)->collision;
     CollisionNode *node = &file->resource->nodes[b & 0x7F];
 
     if (node->packedShapes != 0) {
@@ -2664,7 +2665,7 @@ int GetCollisionDBNext3Direct(CollisionReference *out, CollisionReference *refer
                 unsigned int direct;
 
                 next->object = object;
-                { register unsigned int t asm("$8") = 0x80000000; __asm__("" : "+r"(t)); direct = t; }
+                { register unsigned int t REGPIN("$8") = 0x80000000; ASM_BARRIER("" : "+r"(t)); direct = t; }
                 neighbour = edge->node;
                 if (neighbour < 0)
                     next->packed = ((neighbour & 0x7FFFFFFF) << 24) | shape | direct;
@@ -2687,7 +2688,7 @@ int GetCollisionDBNext3Direct(CollisionReference *out, CollisionReference *refer
 void GetCollisionDBEdgeInfo(CollisionEdge *out, CollisionReference *reference)
 {
     unsigned char b = NODE_BYTE(reference);
-    register CollisionFile *file __asm__("$5") = GetLayoutClass(reference->object)->collision;
+    register CollisionFile *file REGPIN("$5") = GetLayoutClass(reference->object)->collision;
     CollisionNode *node = &file->resource->nodes[b & 0x7F];
 
     if (node->packedShapes != 0) {
@@ -2804,7 +2805,7 @@ static inline int surfaceSTSplit(float *s, float *t, CollisionReference *referen
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     barycentric(s, t, &e1, pe2, &d);
     if (*s < -0.00002f)
         return 0;
@@ -3675,9 +3676,9 @@ static int func_000A3F00(CollisionPoint *out, Vec4 *plane, Vec4 *a, Vec4 *b, Col
     if (hit != 0) {
         Vec4 *r = surfacePlane(reference);
 
-        __asm__("" : "+r"(r));
+        ASM_BARRIER("" : "+r"(r));
         {
-            register s128 q __asm__("$2") = r->q;
+            register s128 q REGPIN("$2") = r->q;
 
             plane->q = q;
         }
@@ -4176,7 +4177,7 @@ static inline CollisionAttribute *cameraFallbackAttribute(CollisionReference *re
 {
     CollisionResource *resource = GetLayoutClass(reference->object)->collision->resource;
     int index = attributeIndex(reference);
-    { register int off __asm__("$4") = index * 16; return (CollisionAttribute *)((char *)resource->attributes + off); }
+    { register int off REGPIN("$4") = index * 16; return (CollisionAttribute *)((char *)resource->attributes + off); }
 }
 
 static inline int getCameraAttribute(CameraAttribute *out, CollisionReference *db)
@@ -4243,7 +4244,7 @@ static inline Vec4 *debugPlane(CollisionReference *reference)
         if (cache->flags[shapeIndex] == 0) {
             func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
             computePlane(entry, v);
-        __asm__("" : : "r"(entry));
+        ASM_BARRIER("" : : "r"(entry));
             EntryModifiedManager(cache, shapeIndex);
         }
         return entry;
@@ -4348,9 +4349,9 @@ static void func_000A6240(CollisionReference *reference, int highlight, float r1
         planeVertices(L.vertices, &layout->runtime, layout->collision->resource, nodeIndex, shapeIndex);
     }
     if (highlight) {
-        u64 etc = surfaceAttribute(reference)->bits & 0xF80000000UL;
+        u64 etc = surfaceAttribute(reference)->bits & 0xF80000000ULL;
         drawn = 1;
-        if (etc == 0x200000000UL || etc == 0xB80000000UL) {
+        if (etc == 0x200000000ULL || etc == 0xB80000000ULL) {
             DebugDispTriangleVectorPointerArray(L.vertices, 1.0f, 1.0f, 0.0f, a, 1);
         } else {
             drawn = 0;
@@ -4466,7 +4467,7 @@ void DebugDispCollisionDBEdgeAngle(CollisionReference *reference, int edge, floa
 static inline void dispSurface(void *db, int flags)
 {
     triangleDispSetup();
-    { register float m asm("$f12") = -1.0f; trianglePolyColor(1, m, m, m, m); }
+    { register float m REGPIN("$f12") = -1.0f; trianglePolyColor(1, m, m, m, m); }
     func_000A6240(db, flags, 0.6f, 0.8f, 1.0f, 1.0f, 0.7f, 0.5f, -1, 0.2f);
 }
 
@@ -4490,7 +4491,7 @@ void DebugDispCollisionEdge(CollisionEdge *entries, int count)
     trianglePolyColor(1, -1.0f, -1.0f, -1.0f, -1.0f);
     if (count > 0) {
         CollisionEdge *e = entries;
-        register int n asm("$19") = count;
+        register int n REGPIN("$19") = count;
 
         for (; n != 0; n--, e++) {
             if (e->object != 0)
@@ -4510,7 +4511,7 @@ void DebugDispCollisionEdge(CollisionEdge *entries, int count)
     glBlendFunc(5, 1);
     glEnd();
     if (count > 0) {
-        register int k asm("$19") = count;
+        register int k REGPIN("$19") = count;
 
         for (; k != 0; k--, entries++) {
             CollisionEdge *reference = entries;
@@ -7067,7 +7068,7 @@ int GetSTPositionOfCollisionDB(float *s, float *t, CollisionReference *reference
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     barycentric(s, t, &e1, pe2, &d);
     if (*s < -0.00002f)
         return 0;

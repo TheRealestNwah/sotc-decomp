@@ -1,5 +1,6 @@
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
+#include "port.h"
 #include "cloth_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -305,8 +306,8 @@ static void mantleClothCallBack(Cloth *cloth, ObjLayout *layout, ClothParam *par
 
                 clampLength(point, point, prev, length, limit);
                 /* These two weigh the point pointers and the loop counter as the Original does. */
-                __asm__("" : : "r"(cur));
-                __asm__("" : : "r"(cur));
+                ASM_BARRIER("" : : "r"(cur));
+                ASM_BARRIER("" : : "r"(cur));
                 clampLength(point2, point2, prev2, length2, limit2);
                 prev++;
                 cur++;
@@ -377,10 +378,10 @@ static void mantleClothCallBack(Cloth *cloth, ObjLayout *layout, ClothParam *par
                 FVec4 *offset;
 
                 offsetB.f[3] = 1.0f;
-                __asm__("");
+                ASM_BARRIER("");
                 offsetB.f[0] = 0.0f;
                 offset = &offsetB;
-                __asm__("" : "+f"(drop) : "m"(offsetB.f[0]), "r"(offset), "r"(cloth));
+                ASM_BARRIER("" : "+f"(drop) : "m"(offsetB.f[0]), "r"(offset), "r"(cloth));
                 offsetB.f[2] = 0.0f;
                 offsetB.f[1] = -drop;
                 vu0_apply(end, &b, offset);
@@ -443,7 +444,7 @@ static void mantleClothCallBack(Cloth *cloth, ObjLayout *layout, ClothParam *par
             } else {
                 ClothDef *desc = cloth->def;
                 ClothStrand *row = cloth->strands;
-                register int r __asm__("$13") = desc->count;
+                register int r REGPIN("$13") = desc->count;
                 int cols = desc->n;
                 ClothDefStrand *lengths = (ClothDefStrand *)desc->param;
                 float length = lengths->length;
@@ -514,7 +515,7 @@ static void bodyChainClothCallBack(Cloth *c, ObjLayout *lc)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(tmp2) : "$2");
     if (d < 0.0224999972f) {
-        register float sq __asm__("$f0");
+        register float sq REGPIN("$f0");
         sq = vu0_sqrt(d);
         d = 0.15f / sq;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -558,7 +559,7 @@ void nico_execPlayerMantle(void *obj, int arg, float x, float y)
             execMantleCloth(cloth, lay, x, y, arg, -0.08f, -0.1f, -0.03f, -0.05f, -1, 0, -0x1000, &first);
         } else if (i == 1) {
             execMantleCloth(cloth, lay, x, y, arg, 0.14f, 0.12f, 0.0f, -0.05f, 1, -0x800, 0xC00, &second);
-            __asm__("");
+            ASM_BARRIER("");
         }
     }
 }
@@ -846,11 +847,11 @@ static int demoClothColRightHandSword(float *pos, Collider *c)
         }
     }
     GetMotionNodeQuaternionPos(local, npos, c->obj, 0x10000, 1);
-    { float *mp = m2[0]; __asm__("" : "=r"(mp) : "0"(mp)); quatPosToMatrix(mp, local, npos); }
+    { float *mp = m2[0]; ASM_COPY(mp, mp); quatPosToMatrix(mp, local, npos); }
     {
         Quad *pm = m2;
         int a2 = 0x238E;
-        __asm__ __volatile__("" : "+r"(a2) : "r"(pm));
+        ASM_BARRIER_VOLATILE("" : "+r"(a2) : "r"(pm));
         top = 0.0f;
         iosMulRotMatrixZInt16(pm, pm, a2);
     }
@@ -907,7 +908,7 @@ static int demoClothColHomeBaseFloor(Item *it)
 /* Demo cloth collision: the right foot. */
 static int demoClothColRightFoot(float *p, int layout)
 {
-    register double k __asm__("$5");
+    register double k REGPIN("$5");
     float *q;
     float v[4] __attribute__((aligned(16)));
     float w[4] __attribute__((aligned(16)));
@@ -915,13 +916,13 @@ static int demoClothColRightFoot(float *p, int layout)
     int ok = 0;
     int ok2;
     float d;
-    register float sq __asm__("$f0");
-    register long dp __asm__("$4");
+    register float sq REGPIN("$f0");
+    register EE_LONG dp REGPIN("$4");
 
     vu0_apply(v, lc->inverseMatrices + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         vu0_apply(p, lc->matrices + 0x180, v);
         ok = 1;
     }
@@ -950,7 +951,7 @@ static int demoClothColRightFoot(float *p, int layout)
     ok2 = 0;
     dp = fptodp(p[1]);
     k = 9.01;
-    __asm__ __volatile__("" : "+r"(dp));
+    ASM_BARRIER_VOLATILE("" : "+r"(dp));
     if (dpcmp(dp, k) < 0) {
         p[1] = 9.01f;
         ok2 = 1;
@@ -977,13 +978,13 @@ static int demoClothColRightHand(void *out, int layout)
     char inv[0x40] __attribute__((aligned(16)));
     char mtx0[0x40] __attribute__((aligned(16)));
     char res[0x10] __attribute__((aligned(16)));
-    register char *mtx __asm__("$17");
-    register int ok __asm__("$18");
+    register char *mtx REGPIN("$17");
+    register int ok REGPIN("$18");
     float d2;
     float scale;
 
-    register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"),
-        t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
+    register int t0 REGPIN("$8"), t1 REGPIN("$9"), t2 REGPIN("$10"), t3 REGPIN("$11"), t4 REGPIN("$12"),
+        t5 REGPIN("$13"), t6 REGPIN("$14"), t7 REGPIN("$15");
 
     {
         ObjLayout *lc = GetLayoutClass(layout);
@@ -1064,7 +1065,7 @@ static int demoClothColRightHand(void *out, int layout)
 /* Demo cloth collision: the right hand, Y variant. */
 static int demoClothColRightHandY(float *p, int layout)
 {
-    register double k __asm__("$5");
+    register double k REGPIN("$5");
     float *q;
     float inv[16] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
@@ -1076,10 +1077,10 @@ static int demoClothColRightHandY(float *p, int layout)
     int ok;
     int ok2;
     float d;
-    register float sq __asm__("$f0");
-    register float sq1 __asm__("$f1");
-    register float e __asm__("$f0");
-    register long dp __asm__("$4");
+    register float sq REGPIN("$f0");
+    register float sq1 REGPIN("$f1");
+    register float e REGPIN("$f0");
+    register EE_LONG dp REGPIN("$4");
 
     iosTransMatrixF(m, ((ObjLayout *)GetLayoutClass(layout))->matrices + 0x600, 0.0f, 0.15f, 0.0f);
     vu0_invert(inv, m);
@@ -1108,7 +1109,7 @@ static int demoClothColRightHandY(float *p, int layout)
     vu0_apply(v, lc->inverseMatrices + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         vu0_apply(p, lc->matrices + 0x180, v);
         ok = 1;
     }
@@ -1137,7 +1138,7 @@ static int demoClothColRightHandY(float *p, int layout)
     ok2 = 0;
     dp = fptodp(p[1]);
     k = 9.01;
-    __asm__ __volatile__("" : "+r"(dp));
+    ASM_BARRIER_VOLATILE("" : "+r"(dp));
     if (dpcmp(dp, k) < 0) {
         p[1] = 9.01f;
         ok2 = 1;
@@ -1185,13 +1186,13 @@ static int demoClothColLeftHandY(void *out, int layout)
     char inv[0x40] __attribute__((aligned(16)));
     char mtx0[0x40] __attribute__((aligned(16)));
     char res[0x10] __attribute__((aligned(16)));
-    register char *mtx __asm__("$17");
-    register int ok __asm__("$18");
+    register char *mtx REGPIN("$17");
+    register int ok REGPIN("$18");
     float d2;
     float scale;
 
-    register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"),
-        t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
+    register int t0 REGPIN("$8"), t1 REGPIN("$9"), t2 REGPIN("$10"), t3 REGPIN("$11"), t4 REGPIN("$12"),
+        t5 REGPIN("$13"), t6 REGPIN("$14"), t7 REGPIN("$15");
 
     {
         ObjLayout *lc = GetLayoutClass(layout);

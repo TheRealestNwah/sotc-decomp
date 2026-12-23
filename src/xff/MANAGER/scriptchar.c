@@ -1,5 +1,6 @@
 /* The MANAGER scriptchar Source group (CreateScriptCharObj .. SetScriptCharacterObjReleaseCallBackFunc). */
 
+#include "port.h"
 #include "manager/scriptchar.h"
 
 extern int DldSysUndefSymbol;
@@ -9,8 +10,8 @@ extern int GetScriptObjWorkSize(int *);
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
 extern void isysInitISYSLetterObj(void *);
-extern long iosGetTCount(void);
-extern float iosGetSecondFromTCount(unsigned long);
+extern EE_LONG iosGetTCount(void);
+extern float iosGetSecondFromTCount(unsigned EE_LONG);
 extern int InitCharacterObj(unsigned char *, int *);
 extern void initScriptObj(void *, void *, int);
 extern void flushScriptObj(unsigned char *);
@@ -25,12 +26,12 @@ static void T_00091A60(char *o);
 
 static inline void InitScriptCharObjInline(unsigned char *obj, int *def)
 {
-    long start = iosGetTCount();
+    EE_LONG start = iosGetTCount();
     ScriptCharacterClass *cls;
     InitCharacterObj(obj, def);
-    iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
+    iosGetSecondFromTCount((unsigned EE_LONG)(iosGetTCount() - start));
     initScriptObj(obj, def + 71, *(int *)obj);
-    iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
+    iosGetSecondFromTCount((unsigned EE_LONG)(iosGetTCount() - start));
     cls = obj[8] != 9 ? 0 : (ScriptCharacterClass *)(obj + 0x20);
     cls->x11F0 = def[80];
     cls->x11F4 = def[81];
@@ -81,12 +82,12 @@ void FlushScriptCharObj(unsigned char *p)
 
 void InitScriptCharObj(unsigned char *obj, int *def)
 {
-    long start = iosGetTCount();
+    EE_LONG start = iosGetTCount();
     ScriptCharacterClass *cls;
     InitCharacterObj(obj, def);
-    iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
+    iosGetSecondFromTCount((unsigned EE_LONG)(iosGetTCount() - start));
     initScriptObj(obj, def + 71, *(int *)obj);
-    iosGetSecondFromTCount((unsigned long)(iosGetTCount() - start));
+    iosGetSecondFromTCount((unsigned EE_LONG)(iosGetTCount() - start));
     cls = obj[8] != 9 ? 0 : (ScriptCharacterClass *)(obj + 0x20);
     cls->x11F0 = def[80];
     cls->x11F4 = def[81];

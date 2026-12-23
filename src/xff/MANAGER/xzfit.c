@@ -2,6 +2,7 @@
  * motrootdyn_startxz / motrootdyn_startxzfit states, their transitions from
  * xz, falldown, edgepoint, parentpointxzfit and pendulum, and the xzfit
  * per-frame step. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/xzfit.h"
 
@@ -279,19 +280,19 @@ void motrootdyn_startxzfit(void *m, char *cls)
         { float y = o->y; if (!(y > 0.1f)) y = 0.1f; o->y = y; }
         }
         ParentLayoutObj(m, p);
-        __asm__("" : : "r"(p));
+        ASM_BARRIER("" : : "r"(p));
     } else {
         charrootdyn_getRegularColFinderPosition(cls + 0x4C0, cls, q, *(void **)(cls + 0x134));
         charrootdyn_getCollisionDB(db, (char *)*(int *)(cls + 0xE38) + *(short *)(cls + 0x370) * 4, m, cls + 0x4C0, cls + 0x4D0, *(float *)(cls + 0xE34), (void *)(*h));
         func_0006D2D0(m, cls);
     }
     startxzfitCommon(cls, &u);
-    __asm__("" : : "r"(m));
+    ASM_BARRIER("" : : "r"(m));
 }
 
 static inline void dirX(VecF *out, VecF *q)
 {
-    register VecF *o asm("$7") = out;
+    register VecF *o REGPIN("$7") = out;
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -428,7 +429,7 @@ void motrootdyn_parent_from_falldown(void *m, char *cls)
 
 static inline float innerProduct(void *a, void *b)
 {
-    register float r __asm__("$2");
+    register float r REGPIN("$2");
     __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
                          "lqc2 vf6, 0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -439,8 +440,8 @@ static inline float innerProduct(void *a, void *b)
                          "qmfc2.ni %0, vf6\n"
                          : "=r"(r) : "r"(a), "r"(b));
     {
-        register float f __asm__("$f0") = r;
-        __asm__ __volatile__("" : "+f"(f));
+        register float f REGPIN("$f0") = r;
+        ASM_BARRIER_VOLATILE("" : "+f"(f));
         return f;
     }
 }
@@ -513,9 +514,9 @@ void motrootdyn_startxzfit_from_xz(void *m, char *cls)
 
 static inline void quatPosToMatrix(Vec4 *m0, void *q0, void *p0)
 {
-    register Vec4 *m __asm__("$3") = m0;
-    register void *q __asm__("$2") = q0;
-    register void *p __asm__("$4") = p0;
+    register Vec4 *m REGPIN("$3") = m0;
+    register void *q REGPIN("$2") = q0;
+    register void *p REGPIN("$4") = p0;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -588,12 +589,12 @@ static void func_0006DFD0(void *motion, char *c, void *p, void *gp)
         vu0_add3(pp, pp, &off);
         vu0_apply(c + 0xB40, inv, pp);
     }
-    __asm__("" : "+r"(c));
+    ASM_BARRIER("" : "+r"(c));
     {
         char *s = c + 0xAC0;
 
         *(float *)(c + 0xB4C) = 0.05f;
-        __asm__ __volatile__("" : : : "memory");
+        ASM_BARRIER_VOLATILE("" : : : "memory");
         UnlinkSecureParentInfo(s);
         LinkSecureParentInfoByGP(s, gp);
     }
@@ -649,7 +650,7 @@ typedef struct {
 
 static inline void rotatePoint(void *out0, void *point0, void *quaternion)
 {
-    register void *out __asm__("$2") = out0;
+    register void *out REGPIN("$2") = out0;
     void *point = point0;
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n" QUAT_MATRIX_BODY "vmulax.xyzw ACC, vf14, vf8x\n"
                          "vmadday.xyzw ACC, vf15, vf8y\n"

@@ -3,6 +3,9 @@
  * "Engineering a Sort Function"). Copyright (c) 1992, 1993 The Regents of
  * the University of California; distributed under the BSD license.
  */
+
+#include "port.h"
+
 typedef unsigned int size_t;
 typedef int cmp_t(const void *, const void *);
 static inline char *med3(char *, char *, char *, cmp_t *);
@@ -11,7 +14,7 @@ static inline void swapfunc(char *, char *, int, int);
 #define min(a, b) (a) < (b) ? a : b
 
 #define swapcode(TYPE, parmi, parmj, n) { \
-    long i = (n) / sizeof(TYPE); \
+    EE_LONG i = (n) / sizeof(TYPE); \
     register TYPE *pi = (TYPE *)(parmi); \
     register TYPE *pj = (TYPE *)(parmj); \
     do { \
@@ -21,22 +24,22 @@ static inline void swapfunc(char *, char *, int, int);
     } while (--i > 0); \
 }
 
-#define SWAPINIT(a, es) swaptype = ((char *)a - (char *)0) % sizeof(long) || \
-    es % sizeof(long) ? 2 : es == sizeof(long) ? 0 : 1;
+#define SWAPINIT(a, es) swaptype = ((char *)a - (char *)0) % sizeof(EE_LONG) || \
+    es % sizeof(EE_LONG) ? 2 : es == sizeof(EE_LONG) ? 0 : 1;
 
 static inline void swapfunc(char *a, char *b, int n, int swaptype)
 {
     if (swaptype <= 1)
-        swapcode(long, a, b, n)
+        swapcode(EE_LONG, a, b, n)
     else
         swapcode(char, a, b, n)
 }
 
 #define swap(a, b) \
     if (swaptype == 0) { \
-        long t = *(long *)(a); \
-        *(long *)(a) = *(long *)(b); \
-        *(long *)(b) = t; \
+        EE_LONG t = *(EE_LONG *)(a); \
+        *(EE_LONG *)(a) = *(EE_LONG *)(b); \
+        *(EE_LONG *)(b) = t; \
     } else \
         swapfunc(a, b, es, swaptype)
 

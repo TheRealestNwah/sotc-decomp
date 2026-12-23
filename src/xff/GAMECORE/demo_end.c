@@ -1,5 +1,6 @@
 /* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "demo_object.h"
@@ -137,7 +138,7 @@ void demo_PlayerDeathEffectStart(void)
     {                           \
         int *gg = (g);         \
         int o;                  \
-        __asm__("" : "+r"(gg)); \
+        ASM_BARRIER("" : "+r"(gg)); \
         o = gg[2];            \
         SETUP_demoEnd2Finish(o, d);            \
     }
@@ -175,7 +176,7 @@ extern char *SDemoStationedMotOriData_ENDDEMO3_CAMERA, *SDemoStationedMotOriData
     {                           \
         int *gg = (g);          \
         int o;                  \
-        __asm__("" : "+r"(gg)); \
+        ASM_BARRIER("" : "+r"(gg)); \
         o = gg[2];              \
         SETUP_demoEnd3Finish(o, d);            \
     }
@@ -256,7 +257,7 @@ void demo_end2(void)
     m[2] = o;
     SETUP_demoEnd2Finish(o, SDemoStationedMotOriData_ENDDEMO2_HORSE);
     SETUPG_demoEnd2Finish(GameObject_GIRL_END, SDemoStationedMotOriData_ENDDEMO2_GIRL);
-    { register int *gg __asm__("$3") = GameObject_DORMIN; o = gg[2]; }
+    { register int *gg REGPIN("$3") = GameObject_DORMIN; o = gg[2]; }
     SETUP_demoEnd2Finish(o, SDemoStationedMotOriData_ENDDEMO2_DORMIN);
     SETUPG_demoEnd2Finish(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO2_SHARMAN);
     SETUPG_demoEnd2Finish(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO2_GUARD_A);
@@ -377,7 +378,7 @@ void demo_end3(void)
     o = gStatGetHorseDemoISYSObj();
     m[2] = o;
     SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_HORSE);
-    { register int *gg __asm__("$3") = GameObject_GIRL_END3; o = gg[2]; }
+    { register int *gg REGPIN("$3") = GameObject_GIRL_END3; o = gg[2]; }
     SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_GIRL);
     SETUPG_demoEnd3Finish(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO3_SHARMAN);
     SETUPG_demoEnd3Finish(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO3_GUARD_A);
@@ -391,7 +392,7 @@ void demo_end3(void)
     SETUPG_demoEnd3Finish(GameObject_HORSE_E, SDemoStationedMotOriData_ENDDEMO3_HORSE_E);
     SETUPG_demoEnd3Finish(GameObject_HORSE_F, SDemoStationedMotOriData_ENDDEMO3_HORSE_F);
     SETUPG_demoEnd3Finish(GameObject_HORSE_G, SDemoStationedMotOriData_ENDDEMO3_HORSE_G);
-    { register int *gg __asm__("$3") = GameObject_BABY; o = gg[2]; }
+    { register int *gg REGPIN("$3") = GameObject_BABY; o = gg[2]; }
     SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_BABY);
     SETUPG_demoEnd3Finish(GameObject_DEER, SDemoStationedMotOriData_ENDDEMO3_DEER);
     SETUPG_demoEnd3Finish(GameObject_SQUIRREL, SDemoStationedMotOriData_ENDDEMO3_SQUIRREL);

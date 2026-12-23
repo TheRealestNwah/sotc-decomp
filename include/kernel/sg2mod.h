@@ -1,6 +1,8 @@
 #ifndef KERNEL_SG2MOD_H
 #define KERNEL_SG2MOD_H
 
+#include "port.h"
+
 typedef struct {
     int command;
     int args[2];
@@ -23,7 +25,7 @@ typedef struct {
     int left[8];             /* 0x40 */
     int right[8];            /* 0x60 */
     int dsp[8];              /* 0x80 */
-    unsigned long channels;  /* 0xA0 */
+    unsigned EE_LONG channels;  /* 0xA0 */
     StreamCommand queue[32]; /* 0xA8 */
     int read;                /* 0x228 */
     int write;               /* 0x22C */

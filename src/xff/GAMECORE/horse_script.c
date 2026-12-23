@@ -1,4 +1,5 @@
 /* The script conditions and functions of the player's horse. */
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "script_ctrl_work.h"
@@ -23,13 +24,13 @@ extern void *SCRGetFirstObj(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirect(void *, Vec4 *, Vec4 *, void *);
-extern long GetGeometryPointerCharColAttr(void *);
+extern EE_LONG GetGeometryPointerCharColAttr(void *);
 extern float iosGetATan2fExact(float, float);
 extern void iosGetStabXZVector(float *, float *);
 extern int nico_playerCheckNippingWithHorseAndWall(int);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void *getPlayerColCont2(int);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern int getNearPointPosUserPathWork(char *, float *, int, int, int);
 extern void setAttainmentPos(void *, float *);
 extern void setAttainmentObj(char *, int);
@@ -168,7 +169,7 @@ void SRCFuncHorseRayHitColAttr(void *obj, float fwd, float side)
     }
 }
 
-int SRCConditionHorseHitColAttrChack(void *actor, int a, int b, int c, long mask, long value)
+int SRCConditionHorseHitColAttrChack(void *actor, int a, int b, int c, EE_LONG mask, EE_LONG value)
 {
     return value == (GetSCRCharaAIWorkPtr(actor)->hitAttr & mask);
 }
@@ -183,7 +184,7 @@ void setHorseForceScriptKey(void *actor, int *key)
     HorseWork *ai = GetSCRCharaAIWorkPtr(actor);
 
     if (key != 0)
-        ai->forcedKeys |= 1L << key[1];
+        ai->forcedKeys |= 1LL << key[1];
 }
 
 void SCRFuncFromHorceToPlayerSendKey(void *obj, int a1, int a2, int a3, int a4, int a5, int a6, int a7, unsigned int *h)
@@ -201,7 +202,7 @@ void SCRFuncFromHorceToPlayerSendKey(void *obj, int a1, int a2, int a3, int a4, 
         CharaCtrlSetOutsideScriptCtrlStatus(player, *(int *)(key + 4));
 }
 
-#define PLAYER_COL(w, v) ColCont2_IsColStatus(getPlayerColCont2((int)(w)->player), 0xFE00L << 38, (long)(v) << 38)
+#define PLAYER_COL(w, v) ColCont2_IsColStatus(getPlayerColCont2((int)(w)->player), 0xFE00LL << 38, (EE_LONG)(v) << 38)
 
 int SCRFuncSetPlayerAttainForHorse(void *a, int b, int c, int d, int e)
 {

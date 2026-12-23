@@ -1,3 +1,5 @@
+#include "port.h"
+
 extern float getRatioFromInterp(float, float);
 extern float fabsf(float);
 
@@ -83,14 +85,14 @@ static inline int isSmallAngle(float a)
 /* Returns the signed program rotation ratio for the angle left after coasting. */
 float calcProgRotRatio(float ang0, float speed, float scale, float rate, float t)
 {
-    register float ang asm("$f22") = ang0;
+    register float ang REGPIN("$f22") = ang0;
     float sum = calcMoveAngle(0, 0.0f, rate, t, RO_001815C0.f);
     float res;
     float prod = speed * scale;
 
     if (speed > 0.0f) {
         sum += ang;
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         if (isSmallAngle(sum))
             return 0.0f;
         res = fabsf(sum) / prod * 0.9f;

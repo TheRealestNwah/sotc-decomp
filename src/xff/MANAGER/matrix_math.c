@@ -1,5 +1,6 @@
 /* Matrix helpers of the MANAGER geometry code: inverses, copies, matrices from directions and the moves of a
  * character on a view plane (WV). */
+#include "port.h"
 #include "vu0.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -144,7 +145,7 @@ void GetMoveVectorOnWV(float *out, float *vec, float *v2, float *matrix, float s
     vx = v[0];
     __asm__ __volatile__("addiu %0, $29, 0x10" : "=r"(mp) : "f"(vx));
     vz = v[2];
-    __asm__("" : : "f"(vz), "f"(vx));
+    ASM_BARRIER("" : : "f"(vz), "f"(vx));
     m[0][2] = -vx;
     m[2][0] = vx;
     m[2][2] = vz;
@@ -302,10 +303,10 @@ void GetSpaceTransformMatrix(float *out, int a1, int a2, float *p1, int d0, int 
     float m0[16];
     float m1[16];
     float m2[16];
-    register float *pm0 __asm__("$2");
-    register float *pm1 __asm__("$3");
-    register float *pm1b __asm__("$2");
-    register float *pm2 __asm__("$4");
+    register float *pm0 REGPIN("$2");
+    register float *pm1 REGPIN("$3");
+    register float *pm1b REGPIN("$2");
+    register float *pm2 REGPIN("$4");
 
     GetQuaternionByAxisDirZY(q0, a2, a1);
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm0));
@@ -327,9 +328,9 @@ void GetSpaceTransformRotMatrix(float *out, int a1, int a2, int d0, int d1)
     float m0[16];
     float m1[16];
     float m2[16];
-    register float *pm0 __asm__("$2");
-    register float *pm1 __asm__("$3");
-    register float *pm2 __asm__("$4");
+    register float *pm0 REGPIN("$2");
+    register float *pm1 REGPIN("$3");
+    register float *pm2 REGPIN("$4");
 
     GetQuaternionByAxisDirZY(q0, a2, a1);
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm1));

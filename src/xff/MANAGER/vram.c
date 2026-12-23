@@ -1,3 +1,4 @@
+#include "port.h"
 #include "manager/vram.h"
 
 extern int D_00136540;
@@ -159,7 +160,7 @@ static inline void vramListRemoveKeepHead(VramBlockList *list, VramBlock *block)
     VramBlock *head = list->s.head;
 
     /* Keep the head in a separate register for the comparison. */
-    __asm__("" : "+r"(head));
+    ASM_BARRIER("" : "+r"(head));
     if (head == block) {
         list->s.head = block->next;
     }
@@ -182,7 +183,7 @@ static void func_000309B8(VramPool *pool)
     VramBlockList *available = &pool->free_list;
 
     /* Keep the info address available before removing the free block. */
-    __asm__("" : "+r"(b) : "r"(d));
+    ASM_BARRIER("" : "+r"(b) : "r"(d));
     vramListRemoveKeepHead(&D_00136548.free, b);
     state = 1;
     vramListPush(available, b);
@@ -273,7 +274,7 @@ void vramFree(VramBlock *v)
     if (v->span.info.state == 2) {
         if (!v->span.info.attr.b.flag) {
             func_00030710(v);
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
         }
     }
 }

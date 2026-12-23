@@ -1,5 +1,6 @@
 /* The GAMECORE main fade Source group (initgcmaingp .. getDemoBarFade). */
 
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/gcmain_fade.h"
 
@@ -20,7 +21,7 @@ extern void RestoreDefaultGameAnimeTimeScaleRatio(float);
 extern float GetGameAnimeTimeScaleRatio(void);
 extern void ChangeGameAnimeTimeScaleRatio(float, float);
 extern float D_00179F28;
-extern long iosGetTCountExtension(void);
+extern EE_LONG iosGetTCountExtension(void);
 extern void graphFrameInit(float);
 extern void InitLayoutObjMatrix(int);
 extern void scrRun(void);
@@ -128,8 +129,8 @@ static void T_0000C538(void)
 static void T_0000C5A0(void)
 {
     GcGlobalVar *g = &gcGlobalVar;
-    long e = 0;
-    long s = 0;
+    EE_LONG e = 0;
+    EE_LONG s = 0;
 
     for (;;) {
         g->ticks[13].end = e;

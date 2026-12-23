@@ -1,3 +1,4 @@
+#include "port.h"
 #include "skeleton.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -67,7 +68,7 @@ extern void SetCharacterObjParentPlaneDiscontinuousJudgeFunc(void *, int (*)(voi
 extern ObjLayout *GetLayoutClass(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, int, int);
-extern long nico_GetGeometryPointerAttr(void *);
+extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern void *GetGeometryPointerObject(void *);
 extern void SendCharaAttackMsg(void *, void *, void *, int, float);
 extern float iosGetCosf(float);
@@ -78,18 +79,18 @@ extern ObjCharacter *GetCharacterClass(); /* unprototyped: SCRConditionSendDamag
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
-extern long charrootdyn_getCollisionAttribute(void *geometry);
+extern EE_LONG charrootdyn_getCollisionAttribute(void *geometry);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern void scrRunM(int);
 extern void setEventLineAttr(void *, int, int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern void MakeGeometryPointerCollisionInfo(void *, void *, void *, float, float);
 extern void *getPlayerColCont2(void *);
 
-static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float angle, unsigned int *h);
+static int attack_hit_by_table(void *obj, Hit *geo, EE_LONG mask, EE_LONG match, float angle, unsigned int *h);
 static int judge_parent_plane(void *geometry);
 static void cerberus_thread(int *boss);
 static int clip_accept_other(int a, int b);
@@ -156,12 +157,12 @@ void nico_cerberusEye(void)
     EyeVec q;
     EyeVec m[4];
     EyeVec inv[4];
-    register float *mp asm("$22");
+    register float *mp REGPIN("$22");
     void *obj = isysGetThisSubThread();
     void *first = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     ObjLayout *lay = GetLayoutClass(obj);
     ObjLayout *tlay = GetLayoutClass(first);
-    register char *glay asm("$18");
+    register char *glay REGPIN("$18");
     void *geo;
     float curX = 0.0f;
     float curY = 0.0f;
@@ -173,7 +174,7 @@ void nico_cerberusEye(void)
     float limX = 60.0f;
     float limY = 60.0f;
     float spd = 60.0f;
-    register float scale asm("$f28");
+    register float scale REGPIN("$f28");
 
     do {
         geo = GetGeometryPointerObject(lay->parentPoint);
@@ -182,19 +183,19 @@ void nico_cerberusEye(void)
     glay = GetLayoutClass(geo);
     mp = m[0];
     scale = 32768.0f;
-    asm("" : "+f"(scale));
+    ASM_BARRIER("" : "+f"(scale));
 
     for (;;) {
         {
-            register void *dst asm("$2");
+            register void *dst REGPIN("$2");
             float *qq;
             float *pp;
 
             dst = mp;
-            asm("" : "+r"(dst));
+            ASM_BARRIER("" : "+r"(dst));
             pp = ((ObjLayout *)glay)->worldPos;
             qq = ((ObjLayout *)glay)->worldQuat;
-            asm("" : "+r"(qq));
+            ASM_BARRIER("" : "+r"(qq));
             quatPosMatrix(dst, qq, pp);
         }
         iosInverseMatrix(inv[0], m[0]);
@@ -280,9 +281,9 @@ static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
     return ClipCollisionDirectCallBack(hit, &a, &b, &gcGlobalVar.collisionGroups[OBJ_BOSS], clip_accept_other, 0, 0, 0, (int)getSCRDataCtrlWork(obj)->player);
 }
 
-static inline int attack(void *obj, Hit *hit, long mask, long match, float angle)
+static inline int attack(void *obj, Hit *hit, EE_LONG mask, EE_LONG match, float angle)
 {
-    long attr = nico_GetGeometryPointerAttr(hit);
+    EE_LONG attr = nico_GetGeometryPointerAttr(hit);
     int ok = 1;
     ObjLayout *layout;
     Vec up;
@@ -294,7 +295,7 @@ static inline int attack(void *obj, Hit *hit, long mask, long match, float angle
             ok = (match == (attr & mask));
         else
             ok = ((attr & mask) != 0);
-        __asm__("" : : "r"(attr)); /* keeps attr in $v1 */
+        ASM_BARRIER("" : : "r"(attr)); /* keeps attr in $v1 */
     }
     if (ok) {
         layout = GetLayoutClass(obj);
@@ -354,7 +355,7 @@ void nico_cerberusRStart(void)
 }
 
 /* Sends damage to the first object hit by one of three rays (ahead, right, left) whose attribute and direction pass the test. */
-int SCRConditionSendDamageToCollisionObject2(void *obj, int a1, int a2, int a3, float angle, float side, float far, long mask, long match)
+int SCRConditionSendDamageToCollisionObject2(void *obj, int a1, int a2, int a3, float angle, float side, float far, EE_LONG mask, EE_LONG match)
 {
     Hit hit __attribute__((aligned(16)));
     Vec4 p0 = { 0.0f, 0.0f, far, 1.0f };
@@ -377,10 +378,10 @@ int SCRConditionSendDamageToCollisionObject2(void *obj, int a1, int a2, int a3, 
 }
 
 /* Sends damage if the hit passes the attribute and angle tests and a table entry matches the two parts. */
-static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float angle, unsigned int *h)
+static int attack_hit_by_table(void *obj, Hit *geo, EE_LONG mask, EE_LONG match, float angle, unsigned int *h)
 {
     CerberusWork *aiw;
-    long attr;
+    EE_LONG attr;
     int ok;
     ObjLayout *lc;
     Vec4 up;
@@ -398,7 +399,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
     attr = nico_GetGeometryPointerAttr(geo);
     ok = 1;
     if (mask != -1) {
-        long m = attr & mask;
+        EE_LONG m = attr & mask;
         if (match != -1)
             ok = (match == m);
         else
@@ -441,7 +442,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
 }
 
 /* Like ...Object2, but filtered by the table of part pairs. */
-int SCRConditionSendDamageToCollisionObject3(void *obj, int a1, int a2, int a3, float angle, float side, float far, long mask, long match, int t2, int table)
+int SCRConditionSendDamageToCollisionObject3(void *obj, int a1, int a2, int a3, float angle, float side, float far, EE_LONG mask, EE_LONG match, int t2, int table)
 {
     Hit hit __attribute__((aligned(16)));
     Vec4 p0 = { 0.0f, 0.0f, far, 1.0f };
@@ -528,11 +529,11 @@ void SCRCerberusPollFalldown(void *character)
 }
 
 /* Sends damage to the object the character is touching if it is in front. */
-int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, long mask, long match, float angle)
+int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, EE_LONG mask, EE_LONG match, float angle)
 {
     char *cc = GetCharacterClass();
-    register char *coll asm("$18");
-    long attr;
+    register char *coll REGPIN("$18");
+    EE_LONG attr;
     int ok;
     ObjLayout *layout;
     Vec4 up;

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "manager/damage_letter.h"
 
@@ -10,7 +11,7 @@ extern int CheckPositionInsideOfJudgeVolumeInfo(DamageJudgeVolume, void *);
 extern int CheckCylinderVolume(void *, void *, void *);
 extern int CheckCubeVolume(void *, void *, void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int create_letter(void *, void *, int, int, int);
 extern void init_letter(int, void *, void *);
 extern void send_letter(int *);
@@ -70,9 +71,9 @@ static inline void quatMatrix(void *mat, void *quat, void *trans)
 /* quatMatrix with the Original's argument registers. */
 static inline void quatMatrixPinned(void *quat, void *mat, void *trans)
 {
-    register void *m asm("$4") = mat;
-    register void *q asm("$5") = quat;
-    register void *t asm("$6") = trans;
+    register void *m REGPIN("$4") = mat;
+    register void *q REGPIN("$5") = quat;
+    register void *t REGPIN("$6") = trans;
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
@@ -281,7 +282,7 @@ static int func_000EA218(DamageCylinderArea *w, DamageClass *dmg, DamageModel *t
     if (dist2xz(vp, q) < m * m) {
         {
             /* Pinned: quat[0] goes to $f2 ahead of quat[1] in the Original. */
-            register float qx asm("$f2") = w->quat[0];
+            register float qx REGPIN("$f2") = w->quat[0];
 
             tmp.f.x = qx;
             tmp.f.y = w->quat[1];
@@ -549,9 +550,9 @@ void SendDamageCylinderLetter(void *sender, int dest, DamageDef *def, float *pos
     u.sender = sender;
     {
         /* Pinned: the float register numbering of the pos loads. */
-        register float x __asm__("$f7");
-        register float yy __asm__("$f1");
-        register float zz __asm__("$f0");
+        register float x REGPIN("$f7");
+        register float yy REGPIN("$f1");
+        register float zz REGPIN("$f0");
 
         x = pos[0];
         yy = pos[1];
@@ -594,9 +595,9 @@ void SendDamageBoxLetter(void *sender, int dest, DamageDef *def, float *pos, flo
     u.sender = sender;
     {
         /* Pinned: the float register numbering of the pos loads. */
-        register float x __asm__("$f6");
-        register float yy __asm__("$f1");
-        register float zz __asm__("$f0");
+        register float x REGPIN("$f6");
+        register float yy REGPIN("$f1");
+        register float zz REGPIN("$f0");
 
         x = pos[0];
         yy = pos[1];
@@ -663,7 +664,7 @@ void SendVolumeShapeDamageLetter(void *sender, int dest, DamageDef *def, int typ
     u.sender = sender;
     {
         /* Pinned as in SendDamageBoxLetter, for the float register numbering. */
-        register float x __asm__("$f2") = pos[0];
+        register float x REGPIN("$f2") = pos[0];
 
         u.pos[0] = x;
     }
@@ -681,7 +682,7 @@ void SendVolumeShapeDamageLetter(void *sender, int dest, DamageDef *def, int typ
     u.def = def;
     u.type = type;
     /* Makes the store to sender go first, as in the Original. */
-    __asm__("" : "+m"(u.sender));
+    ASM_BARRIER("" : "+m"(u.sender));
     hd = u;
     msg.type = 0;
     memset(&msg.hit, 0, sizeof(msg.hit));
@@ -817,12 +818,12 @@ void InitDamageLetter(void)
 /* Collision filter of the line-of-sight test: 0 for the surfaces a hit passes through. */
 static int func_000EBC78(void *db)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(db);
-    unsigned long kind = attr & 0xF80000000UL;
-    unsigned long type = attr & 0x7C000000;
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(db);
+    unsigned EE_LONG kind = attr & 0xF80000000ULL;
+    unsigned EE_LONG type = attr & 0x7C000000;
 
-    if (kind == 0x300000000UL || kind == 0x500000000UL || kind == 0x280000000UL || kind == 0x200000000UL ||
-        kind == 0xB80000000UL || kind == 0x380000000UL || kind == 0x800000000UL || kind == 0x100000000UL)
+    if (kind == 0x300000000ULL || kind == 0x500000000ULL || kind == 0x280000000ULL || kind == 0x200000000ULL ||
+        kind == 0xB80000000ULL || kind == 0x380000000ULL || kind == 0x800000000ULL || kind == 0x100000000ULL)
         return 0;
     if (type == 0x30000000 || type == 0x34000000 || type == 0x6C000000 || type == 0x24000000 ||
         type == 0x64000000 || type == 0x68000000)

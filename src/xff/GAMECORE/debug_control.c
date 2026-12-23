@@ -1,5 +1,6 @@
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "port.h"
 #include "damage_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -39,8 +40,8 @@ extern int MotRootDyn_XZ;
 extern void *memset(void *, int, unsigned int);
 extern int strcmp(const char *, const char *);
 extern int vsprintf(char *, const char *, va_list);
-extern long iosGetTCountExtension(void);
-extern float iosGetSecondFromTCount(unsigned long);
+extern EE_LONG iosGetTCountExtension(void);
+extern float iosGetSecondFromTCount(unsigned EE_LONG);
 extern float iosGetATan2fExact2(float, float);
 extern void iosGetSinCosf(float *, float);
 extern void iosGetClock(unsigned char *);
@@ -105,7 +106,7 @@ extern char *GetLayoutClassObjectName(char *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern void *GetDamageClass(void *);
 extern void ResetDamageClass(void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int GAMEUTIL_is_player_obj(void *);
 extern void *GAMEUTIL_get_riding_horse_object(void *);
 extern void GAMEUTIL_get_direction_by_yaw_pitch(void *, float, float);
@@ -321,7 +322,7 @@ void ResetCharacterObj(void *obj)
 static void func_00000218(int obj, int unused)
 {
     s128 *sp;
-    register int f358 __asm__("$3");
+    register int f358 REGPIN("$3");
     ObjCharacter *c = ((char *(*)())GetCharacterClass)();
     int dmg = GetDamageClass(obj);
     char *db;
@@ -665,7 +666,7 @@ static void func_00001170(void *obj)
             db = f7->entries;
             while (n-- != 0) {
                 if (I(db, 0) != 0) {
-                    switch (*(long *)GetCollisionDBAttributeAdr(db) & 0x600000000000000) {
+                    switch (*(EE_LONG *)GetCollisionDBAttributeAdr(db) & 0x600000000000000) {
                     case 0:
                         DebugDispCollisionDBColor(db, 0.0f, 0.0f, 1.0f, 0.2f);
                         break;
@@ -692,7 +693,7 @@ static void func_00001170(void *obj)
         if (n != 0) {
             db = f->entries;
             while (n-- != 0) {
-                if (I(db, 0) != 0 && (*(long *)GetCollisionDBAttributeAdr(db) & 0xF80000000) == 0xA00000000)
+                if (I(db, 0) != 0 && (*(EE_LONG *)GetCollisionDBAttributeAdr(db) & 0xF80000000) == 0xA00000000)
                     DebugDispCollisionDB(db, 0);
                 db += 8;
             }
@@ -746,7 +747,7 @@ static inline void quatMulBy(void *q, void *b)
 /* quatPosToMatrix with pos listed twice, which puts it in $2 for the first ring. */
 static inline void quatPosToMatrixFirst(void *m, void *q, void *pos)
 {
-    __asm__("" : : "r"(m));
+    ASM_BARRIER("" : : "r"(m));
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -782,7 +783,7 @@ static inline void quatPosToMatrixFirst(void *m, void *q, void *pos)
 
 static inline void quatPosToMatrix(void *m, void *q, void *pos)
 {
-    __asm__("" : : "r"(m));
+    ASM_BARRIER("" : : "r"(m));
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -834,7 +835,7 @@ static inline void setAxis(void *rot, short angle, void *axis)
 /* quatMul with the source pointer in $2, as the first ring needs it. */
 static inline void quatMulFirst(void *d, void *a, void *b)
 {
-    register void *p __asm__("$2") = a;
+    register void *p REGPIN("$2") = a;
 
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
@@ -1056,7 +1057,7 @@ void disphalfarc(void *color, float angle, float radius)
 {
     float v[4] __attribute__((aligned(16)));
     float sc[4] __attribute__((aligned(16)));
-    register float start asm("$f24");
+    register float start REGPIN("$f24");
     float end;
     float cur;
 
@@ -1064,10 +1065,10 @@ void disphalfarc(void *color, float angle, float radius)
         float z = 0.0f;
         start = angle;
         if (!(angle <= z)) {
-            __asm__("" : "+f"(z) : "f"(start));
+            ASM_BARRIER("" : "+f"(z) : "f"(start));
             start = z;
             z = 0.0f;
-            __asm__("" : "+f"(z));
+            ASM_BARRIER("" : "+f"(z));
         }
         if (z <= angle)
             end = angle;
@@ -1087,7 +1088,7 @@ void disphalfarc(void *color, float angle, float radius)
     {
         float zero = 0.0f;
 
-        __asm__("" : "+f"(zero));
+        ASM_BARRIER("" : "+f"(zero));
         if (angle < zero ? -3.1415927f < angle : angle < 3.1415927f) {
             glVertex3fv(ZeroPoint);
             v[0] = sc[1] * radius;
@@ -1096,7 +1097,7 @@ void disphalfarc(void *color, float angle, float radius)
         }
     }
     cur = start;
-    __asm__("" : "+f"(cur));
+    ASM_BARRIER("" : "+f"(cur));
     glVertex3fv(ZeroPoint);
     v[0] = 0.0f;
     v[2] = radius;
@@ -1295,9 +1296,9 @@ static void debugDispAngles(ObjCharacter *o, void *ctx)
 
     if (*GetGlDebugSw() != 0) {
     {
-    register float *m asm("$2") = mtx;
-    register void *q asm("$3") = o->worldQuat;
-    register void *p asm("$4") = o->worldPos;
+    register float *m REGPIN("$2") = mtx;
+    register void *q REGPIN("$3") = o->worldQuat;
+    register void *p REGPIN("$4") = o->worldPos;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1650,7 +1651,7 @@ static void debugDispCharaInfo(void *ctx, char *obj, int mode, float time, float
             int frames = resFrames(mot, res);
             const char *anb;
 
-            __asm__("" : "+r"(res));
+            ASM_BARRIER("" : "+r"(res));
             if (res != 0)
                 anb = DEBUG_get_cur_using_anb_file_name(obj, RO_0017C260);
             else
@@ -1804,7 +1805,7 @@ static void debugDispCharaInfo(void *ctx, char *obj, int mode, float time, float
 void DebugSnapShot(void)
 {
     char buf[0x100];
-    unsigned long clk; /* clock bytes; an 8-byte scalar keeps the 16-byte frame slot shared with blur's spill */
+    unsigned EE_LONG clk; /* clock bytes; an 8-byte scalar keeps the 16-byte frame slot shared with blur's spill */
     int blur;
     char *user;
     int i;
@@ -1962,8 +1963,8 @@ typedef struct {
    branch, so a1 = 0 is set before a0 = ctx. */
 static inline void disp(char *ctx, int hit, LayoutClass *cls)
 {
-    register int z __asm__("$5") = 0;
-    register char *c __asm__("$4") = ctx;
+    register int z REGPIN("$5") = 0;
+    register char *c REGPIN("$4") = ctx;
     if (hit) {
         iosSetKPrintfColorContext(c, z, 1.0f, 1.0f, 1.0f, 1.0f);
         kprintfContext(ctx, RO_0017C638, cls->name);
@@ -1999,7 +2000,7 @@ static void *debugSelectBoss(void)
     ob2 = 0;
     for (lk2 = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_BOSS], 0); lk2 != 0; lk2 = isysGroupForNext(lk2, 0)) {
         ob2 = *lk2;
-        { int d = D_00179A54; int h; h = count == d; cls = GetLayoutClass(ob2); __asm__("" : "+r"(h)); disp(ctx, h, cls); }
+        { int d = D_00179A54; int h; h = count == d; cls = GetLayoutClass(ob2); ASM_BARRIER("" : "+r"(h)); disp(ctx, h, cls); }
         if (count == D_00179A54) {
             sel = ob2;
         }
@@ -2207,9 +2208,9 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
             lay = GetLayoutClass(cur);
             if (lay != 0) {
                 {
-                    register s128 *rp __asm__("$5") = (s128 *)lay->worldPos;
+                    register s128 *rp REGPIN("$5") = (s128 *)lay->worldPos;
                     {
-                        register s128 x __asm__("$3") = pos;
+                        register s128 x REGPIN("$3") = pos;
                         *rp = x;
                     }
                     *(s128 *)((ObjLayout *)lay)->x40 = pos;
@@ -2218,8 +2219,8 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                 }
                 k = 100.0f;
                 if (chr != 0) {
-                    register int r2 __asm__("$6");
-                    register int r3 __asm__("$7");
+                    register int r2 REGPIN("$6");
+                    register int r3 REGPIN("$7");
 
                     ((void (*)(char *, float))UpdateCharacterClassGeometry)(chr, k);
                     r2 = (int)lay->worldQuat;
@@ -2228,8 +2229,8 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                     UpdateCharacterClassPastGeometry(chr);
                     SetCharacterObjDemoCutFinishFlag(cur, 1);
                 } else {
-                    register int c1 __asm__("$4");
-                    register float c5 __asm__("$f13");
+                    register int c1 REGPIN("$4");
+                    register float c5 REGPIN("$f13");
 
                     UpdateLayoutClassSimpleGeometry(lay, k);
                     c1 = cur;
@@ -2473,7 +2474,7 @@ static void debugGridThread(void)
 
 static inline void rotate(void *v, void *q)
 {
-    register void *r __asm__("$3") = q;
+    register void *r REGPIN("$3") = q;
 
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
@@ -3005,9 +3006,9 @@ void *getGripCalcCancelMode(void)
 
 static int debugWaterColJudge(void *col)
 {
-    unsigned long attr = *GetCollisionDBAttributeAdr(col) & (0xF800UL << 20);
+    unsigned EE_LONG attr = *GetCollisionDBAttributeAdr(col) & (0xF800ULL << 20);
 
-    if (attr == (0xC000UL << 18) || attr == (0xA000UL << 19))
+    if (attr == (0xC000ULL << 18) || attr == (0xA000ULL << 19))
         return 1;
     return 0;
 }
@@ -3109,9 +3110,9 @@ static void debugDispColAttribute(void *obj, void *col, float x, float y, float 
 void camdebug_for_new_camera(void)
 {
     char *g = (char *)&gcGlobalVar;
-    *(long *)(g + 0xD0) = iosGetTCountExtension();
+    *(EE_LONG *)(g + 0xD0) = iosGetTCountExtension();
     debugDispTargetInfo();
-    *(long *)(g + 0xD8) = iosGetTCountExtension();
+    *(EE_LONG *)(g + 0xD8) = iosGetTCountExtension();
 }
 
 void camdebug_for_monitortest(void)
@@ -3142,12 +3143,12 @@ void createDebugSubThreads(void)
 
 static int debugCameraColJudge(void *surface)
 {
-    unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
-    unsigned long flags = attribute & (0xF800UL << 20);
-    unsigned long kind = attribute & 0x7C000000UL;
+    unsigned EE_LONG attribute = *GetCollisionDBAttributeAdr(surface);
+    unsigned EE_LONG flags = attribute & (0xF800ULL << 20);
+    unsigned EE_LONG kind = attribute & 0x7C000000ULL;
 
-    if (flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || flags == (0xC000UL << 18) ||
-        flags == (0xA000UL << 19) || flags == (0xE000UL << 18) || kind == 0x04000000 || kind == 0x34000000 ||
+    if (flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || flags == (0xC000ULL << 18) ||
+        flags == (0xA000ULL << 19) || flags == (0xE000ULL << 18) || kind == 0x04000000 || kind == 0x34000000 ||
         kind == 0x64000000 || kind == 0x6C000000 || kind == 0x24000000 || kind == 0x68000000)
         return 0;
     return 1;
@@ -3156,7 +3157,7 @@ static int debugCameraColJudge(void *surface)
 void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
 {
     if (GetCharacterClass(obj) != 0) {
-        long t = iosGetTCountExtension();
+        EE_LONG t = iosGetTCountExtension();
 
         debugMoveCamera(pos, tgt, obj, a3, t0);
         if (D_00179AC8++ > 10) {

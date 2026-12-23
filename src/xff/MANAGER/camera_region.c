@@ -1,6 +1,7 @@
 /* Camera regions: layout regions that switch the camera when the player is
  * inside them, with their metadata getters and debug display. */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/camera_region.h"
@@ -18,7 +19,7 @@ extern void DEBUG_disp_region_object(int, void *, Vec4 *, Vec4 *, void *, float,
 extern void glDrawNull(float, void *, Vec4 *, void *);
 extern void glDrawLineArrow(void *, Vec4 *, Vec4 *, void *, float, float);
 
-static void func_000E86C8(CameraRegion *p, int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata);
+static void func_000E86C8(CameraRegion *p, int type, int shape, EE_LONG unk8, void *object, CameraRegionMetadata *metadata);
 
 int get_view_matrix(int arg0)
 {
@@ -128,7 +129,7 @@ void constructor_camera_region(CameraRegion *r)
     vu0_clear(&r->region);
 }
 
-CameraRegion *create_and_init_camera_region(int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata, void *heap)
+CameraRegion *create_and_init_camera_region(int type, int shape, EE_LONG unk8, void *object, CameraRegionMetadata *metadata, void *heap)
 {
     CameraRegion *region = iosMallocAlign(heap, sizeof(CameraRegion), 0x10);
     func_000E86C8(region, type, shape, unk8, object, metadata);
@@ -275,7 +276,7 @@ int is_have_region_camera_region(CameraRegion *region)
     return 0;
 }
 
-static void func_000E86C8(CameraRegion *p, int type, int shape, long unk8, void *object, CameraRegionMetadata *metadata)
+static void func_000E86C8(CameraRegion *p, int type, int shape, EE_LONG unk8, void *object, CameraRegionMetadata *metadata)
 {
     p->type = type;
     p->shape = shape;

@@ -1,6 +1,7 @@
 /* Characters hanging from an edge: edgexz is the per-frame root update. The Original calls
  * charrootdyn_edgepointstab by name here, so this is a source file apart from edgepoint.c. */
 
+#include "port.h"
 #include "vu0.h"
 #include "manager/edgepoint.h"
 typedef union {
@@ -226,7 +227,7 @@ void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
         charrootdyn_updateCharacterClassParentGeometry(c, &ZeroPoint, geom);
         {
             /* $v1, as in the Original. */
-            register s128 tv __asm__("$3") = *vel;
+            register s128 tv REGPIN("$3") = *vel;
             L.v = tv;
         }
         *(int *)&L.v = 0;

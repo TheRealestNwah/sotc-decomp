@@ -1,6 +1,7 @@
 /* Motion resources and motion playback: DLD motion references, the key track samplers of
  * animation resources and object animations, node poses and the debug motion overlay. */
 
+#include "port.h"
 #include "manager/motion.h"
 #include "vu0.h"
 
@@ -924,7 +925,7 @@ int GetMotionColSphereInfoIntFrame(float *out, AnimResource *m, int frame)
             if (type != 2) {
             float *e;
 
-            __asm__("");
+            ASM_BARRIER("");
             e = d + frame * 3;
             out[0] = e[0];
             out[1] = e[1];
@@ -1037,7 +1038,7 @@ static void func_00032E98(VecU *q, VecU *v, VecU *s, MotionOption *opt, int fram
 {
     int i0;
     
-    register int i1 asm("$20");
+    register int i1 REGPIN("$20");
     float frac;
     if ((float)frames < frame) {
         if (frames == 1) {
@@ -1427,7 +1428,7 @@ static inline void interpRotFlags(FlagSample *out, KeyTrack *trk, int i0, int i1
     unsigned char b[16];
     Vec4 *o = &out->v1;
 
-    __asm__("" : "+r"(o));
+    ASM_BARRIER("" : "+r"(o));
     {
         int type = ((unsigned int)trk->types >> 8) & 0xF;
         void **data = &trk->data1;
@@ -1462,7 +1463,7 @@ static void func_00034B30(FlagSample *out, KeyTrack *trk, int n, float t, float 
     setFrameEnd(&i0, &i1, &frac, t, n, t2);
     if ((float)n < t2)
         m = 1;
-    __asm__ ("" : : "m"(frac));
+    ASM_BARRIER("" : : "m"(frac));
     func_00033868((VecU *)&out->v0, ((unsigned int)trk->types >> 12) & 0xF, trk->data0, i0, i1, frac);
     interpRotFlags(out, trk, i0, i1, frac, n, t, t2);
     out->f40 = ((unsigned char *)trk->data3)[(int)t] * (1.0f / 255.0f) * 2.0f + -1.0f;
@@ -1487,8 +1488,8 @@ static void func_00034B30(FlagSample *out, KeyTrack *trk, int n, float t, float 
  * null test past the second check. */
 static inline void interpRotPinned(Vec4 *out, int type_, void **data_, int i0, int i1, float frac)
 {
-    register void **data __asm__("$17") = data_;
-    register int type __asm__("$16") = type_;
+    register void **data REGPIN("$17") = data_;
+    register int type REGPIN("$16") = type_;
     Vec4 v[2];
 
     if (frac == 0.0f) {
@@ -1517,9 +1518,9 @@ static void func_00034E18(KeySample *out, KeyTrack *trk, int n, float t, float t
     float frac;
 
     setFrameEnd(&i0, &i1, &frac, t, n, t2);
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     {
-        register int nn __asm__("$21") = n;
+        register int nn REGPIN("$21") = n;
         func_00033868((VecU *)&out->v0, ((unsigned int)trk->types >> 12) & 0xF, trk->data0, i0, i1, frac);
         interpRotPinned(&out->v1, ((unsigned int)trk->types >> 8) & 0xF, &trk->data1, i0, i1, frac);
         interpScale(&out->v2, ((unsigned int)trk->types >> 4) & 0xF, trk->data2, i0, i1, frac);
@@ -1653,7 +1654,7 @@ static void func_00035A20(FlagSample *out, KeyTrack *trk, int n, float t, float 
     float frac;
 
     setFrameAliased(&i0, &i1, &frac, t, n, t2);
-    __asm__ ("" : : "m"(frac));
+    ASM_BARRIER("" : : "m"(frac));
     func_00033868((VecU *)&out->v0, ((unsigned int)trk->types >> 16) & 0xFF, trk->data0, i0, i1, frac);
     interpRot(&out->v1, ((unsigned int)trk->types >> 8) & 0xFF, &trk->data1, i0, i1, frac);
     interpBool16(out->flags, (unsigned int)trk->types & 0xFF, &trk->data2, n, t, t2);
@@ -1667,7 +1668,7 @@ static void func_00035C78(IdSample *out, KeyTrack *trk, int id, int n, float t, 
     float frac;
 
     setFrameEnd(&i0, &i1, &frac, t, n, t2);
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     func_00033868((VecU *)&out->v0, ((unsigned int)trk->types >> 12) & 0xF, trk->data0, i0, i1, frac);
     interpRotPinned(&out->v1, ((unsigned int)trk->types >> 8) & 0xF, &trk->data1, i0, i1, frac);
     interpScale(&out->v2, ((unsigned int)trk->types >> 4) & 0xF, trk->data2, i0, i1, frac);
@@ -1682,7 +1683,7 @@ static inline void interpVecHeld(Vec4 *out, int type, void *d, int i0, int i1, f
     Vec4 v[2];
 
     if (frac == 0.0f) {
-        __asm__(""); 
+        ASM_BARRIER(""); 
         if (d != 0) {
             func_00032B78(out->f, type, d, i0);
         }
@@ -2038,14 +2039,14 @@ static inline void func_0003D300(int idx, Matrix *out, Vec4 *qout, Skeleton *tre
 
     
     if (!__builtin_constant_p(idx))
-        __asm__("" : "+r"(qout) : "r"(q));
+        ASM_BARRIER("" : "+r"(qout) : "r"(q));
     PushQuaternion();
     iosPushCurrentMatrix();
     child = node->child;
     p = node->pos.f;
     
     if (!__builtin_constant_p(idx))
-        __asm__ __volatile__("" : "+r"(q) : "r"(child), "r"(p));
+        ASM_BARRIER_VOLATILE("" : "+r"(q) : "r"(child), "r"(p));
     MultiCurrentQuaternion(q);
     __asm__ __volatile__(
         "lqc2 vf14, 0x0(%0)\n"
@@ -2448,7 +2449,7 @@ int GetMotionDirectResourceNodeQuaternionPosFloatFrame(Vec4 *q, Vec4 *pos, Skele
     int k;
     Vec4 *pq;
     Vec4 pa;
-    register Vec4 *pp asm("$5");
+    register Vec4 *pp REGPIN("$5");
 
     if (node > 0 && (node & 0x10000)) {
         node &= ~0x10000;
@@ -2469,10 +2470,10 @@ int GetMotionDirectResourceNodeQuaternionPosFloatFrame(Vec4 *q, Vec4 *pos, Skele
                 pp = &pa;
                 for (; k != -1; k = cls->nodes[k].parent) {
                     quatRot(pp, (Vec4 *)((k << 4) + (int)arr));
-                    __asm__ volatile("");
+                    ASM_BARRIER_VOLATILE("");
                     vecAddXYZ(pp, &((SkelNode *)((k << 6) + (int)cls->nodes))->pos);
                 }
-                { register Vec4 *t asm("$2") = &qa; quatRotAdd(pos, t, pp); }
+                { register Vec4 *t REGPIN("$2") = &qa; quatRotAdd(pos, t, pp); }
                 quatMulInto(&qa, q);
                 return 1;
             }
@@ -2641,7 +2642,7 @@ static inline AnimHolder *animationDataReload(AnimDefinition *definition)
         iosJumpRecoverPoint(NO_RESOURCE_MESSAGE, definition->name);
         animation = definition->animation;
     }
-    __asm__("" : : : "$4");
+    ASM_BARRIER("" : : : "$4");
     return animation;
 }
 
@@ -2670,11 +2671,11 @@ static inline unsigned int *blendBaseMotion(unsigned int *reference)
 float GetMotionStretchRatio(unsigned int *h)
 {
     if (dldObject(h)->type == &_AnimObjDef) {
-        register AnimResource *motion __asm__("$3") = animationDataReload(resourceData(h))->resource;
+        register AnimResource *motion REGPIN("$3") = animationDataReload(resourceData(h))->resource;
         float r = 1.0f;
-        register unsigned int word __asm__("$4") = *(unsigned int *)&motion->frames;
+        register unsigned int word REGPIN("$4") = *(unsigned int *)&motion->frames;
         unsigned int s = word >> 20;
-        __asm__("" : "+r"(s));
+        ASM_BARRIER("" : "+r"(s));
         if (s != 0) {
             r = (float)s * (1.0f / 4096.0f);
         }
@@ -2708,7 +2709,7 @@ static inline void trsLoop(Vec4 *out, ObjectAnimation *src, int frame, int count
 void GetMotionIntFrame(Vec4 *out, unsigned int *ref, int frame, int count)
 {
     if (dldObject(ref)->type == &_AnimObjDef) {
-        register AnimResource *src __asm__("$19") = animResource(ref);
+        register AnimResource *src REGPIN("$19") = animResource(ref);
         int i;
 
         if (src->nodeTypes != 0) {
@@ -2720,7 +2721,7 @@ void GetMotionIntFrame(Vec4 *out, unsigned int *ref, int frame, int count)
             }
         } else {
             trsLoop(out, (ObjectAnimation *)src, frame, count);
-            __asm__ volatile("");
+            ASM_BARRIER_VOLATILE("");
         }
     }
 }
@@ -2755,9 +2756,9 @@ int GetMotionOptionNodeIntFrame(void *a0, float *out, void *a2, unsigned int *re
                 short *h = (short *)((QuantTrack3 *)p)->keys + frame * 3;
 
                 out[0] = (float)h[0] * p[1] * (1.0f / 32767.0f) + p[0];
-                __asm__ __volatile__("" ::: "memory");
+                ASM_BARRIER_VOLATILE("" ::: "memory");
                 out[1] = (float)h[1] * p[3] * (1.0f / 32767.0f) + p[2];
-                __asm__ __volatile__("" ::: "memory");
+                ASM_BARRIER_VOLATILE("" ::: "memory");
                 out[2] = (float)h[2] * p[5] * (1.0f / 32767.0f) + p[4];
                 }
             } else {
@@ -2792,7 +2793,7 @@ void GetMotionRootFloatFrame(Vec4 *out, unsigned int *h, float frame)
             func_00031DB8(out, res, i);
         } else {
             func_00031DB8(&v0, res, i);
-            { Vec4 *p = &v1; func_00031DB8(p, res, next); __asm__("" : "+r"(p)); }
+            { Vec4 *p = &v1; func_00031DB8(p, res, next); ASM_BARRIER("" : "+r"(p)); }
             vu0_lerp3(out, &v1, &v0, frame);
         }
         out->f[3] = 1.0f;
@@ -3277,13 +3278,13 @@ typedef union {
  * slots and saved registers; listing v1 twice in the first blend fixes its register. */
 void InterPOrObjectAnimation(ObjectFrame *obj, Vec4 *v1_, Vec4 *v2, Vec4 *v3, Vec4 *v4, float t)
 {
-    register Vec4 *v1 asm("$16") = v1_;
+    register Vec4 *v1 REGPIN("$16") = v1_;
     Vec4 ba, bb, bc, bd, be;
     DotVec bf;
     float dot;
-    register Vec4 *pbb asm("$17") = &bb;
-    register Vec4 *pbc asm("$20") = &bc;
-    register Vec4 *pbd asm("$21") = &bd;
+    register Vec4 *pbb REGPIN("$17") = &bb;
+    register Vec4 *pbc REGPIN("$20") = &bc;
+    register Vec4 *pbd REGPIN("$21") = &bd;
 
     GetTRS_Onake_From_ObjectAnimation(obj, &ba, &bb, &bc, &bd);
     __asm__ __volatile__("mfc1 $8, %0\n" "qmtc2.ni $8, vf7\n"
@@ -3549,7 +3550,7 @@ static inline void limitCaribration(Vec4 *output, AnimResource *motion, int *sel
         func_0003CF68(output, motion, limit, sel);
     } else {
         GetMotionFloatFrameNoCaribration(output, motion, frame, sel);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
     }
 }
 
@@ -3688,8 +3689,8 @@ void GetMotionRootShiftInfo(float *pos, float *delta, unsigned int *m0, unsigned
     float pos2[4] __attribute__((aligned(16)));
     float delta2[4] __attribute__((aligned(16)));
     
-    register unsigned int *mm asm("$17") = m0;
-    register float *pp asm("$18") = pos;
+    register unsigned int *mm REGPIN("$17") = m0;
+    register float *pp REGPIN("$18") = pos;
 
     GetMotionRootFloatFrame((Vec4 *)pos, m0, frame0);
     rootDelta(delta, pos, m0, frame0, prev0);
@@ -3776,14 +3777,14 @@ static inline void quatToRows(float *out, float *q)
 static inline void nodeStep(int idx, Vec4 *pos, Skeleton *tree, Vec4 *quats)
 {
     Vec4 matrix[4];
-    register int ix asm("$17") = idx;
+    register int ix REGPIN("$17") = idx;
     Vec4 *dst = pos;
     SkelNode *node = &tree->nodes[idx];
     int left = node->sibling;
     int right;
     float *out;
 
-    __asm__("" : "+r"(ix));
+    ASM_BARRIER("" : "+r"(ix));
     iosPushCurrentMatrix();
     right = node->child;
     iosTransCurrentMatrix(node->pos.f);
@@ -3960,7 +3961,7 @@ static inline void rootShift(VecU *dst, VecU *w, NsKeys *d, int n, float t, floa
 void GetMotionNS_RootShiftInfo(VecU *work, VecU *out0, NsMotion *m0, NsMotion *m1, int node,
                                float t0, float r0, float t1, float r1, float scale)
 {
-    register VecU *out asm("$16") = out0;
+    register VecU *out REGPIN("$16") = out0;
     VecU buf;
     VecU tmp;
     VecU *o2, *o3;
@@ -4182,11 +4183,11 @@ void GetMotionMatrixOfTargetFromRoot(Matrix *mtx, Vec4 *qout, Skeleton *mot, Vec
     SkelNode *node;
     Vec4 *g;
     int c;
-    register int ix __asm__("$18") = idx;
-    register Vec4 *sc __asm__("$17") = scale;
+    register int ix REGPIN("$18") = idx;
+    register Vec4 *sc REGPIN("$17") = scale;
 
     if (ix > 0) {
-        register int t asm("$2") = ix & 0x10000;
+        register int t REGPIN("$2") = ix & 0x10000;
         if (t != 0)
             return;
     }
@@ -4194,7 +4195,7 @@ void GetMotionMatrixOfTargetFromRoot(Matrix *mtx, Vec4 *qout, Skeleton *mot, Vec
     unitQuat(&q);
     iosUnitMatrix(&acc);
     nodes = mot->nodes;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     c = ix;
     if (ix != -1) {
         do {
@@ -4211,9 +4212,9 @@ void GetMotionMatrixOfTargetFromRoot(Matrix *mtx, Vec4 *qout, Skeleton *mot, Vec
     vu0_mulMatrix(&acc, (Matrix *)(g - 3), &acc);
     vu0_normalize4(&q);
     iosCopyMatrix(&mtx[ix], &acc);
-    __asm__ __volatile__("" : "+r"(ix));
+    ASM_BARRIER_VOLATILE("" : "+r"(ix));
     qout[ix].q = q.q;
-    __asm__ __volatile__("" : : "r"(ix));
+    ASM_BARRIER_VOLATILE("" : : "r"(ix));
 }
 
 /* Writing the parent matrix as p * 64 + mtx and the no-op pq++/pq-- pair keep the Original's
@@ -4227,7 +4228,7 @@ void GetMotionMatrixOfTargetFromParent(Matrix *mtx, Vec4 *qout, Skeleton *mot, V
     Vec4 *pq;
     Vec4 *q;
     Matrix *gm;
-    register Vec4 *g asm("$4");
+    register Vec4 *g REGPIN("$4");
     int p;
     Matrix *pp;
 
@@ -4241,7 +4242,7 @@ void GetMotionMatrixOfTargetFromParent(Matrix *mtx, Vec4 *qout, Skeleton *mot, V
     pq++; 
     pq--;
     quatPosScaleMatrix(&m, q, &node->pos, scale);
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     p = node->parent;
     g = &D_001365B0;
     gm = (Matrix *)(g - 3);
@@ -4448,8 +4449,8 @@ void GetBlendedMotion(Vec4 *out, Vec4 *a, Vec4 *b, int n, float t)
         if (d.i < 0) {
             vu0_scale4(&q, &q, -1.0f);
         }
-        { register Vec4 *qp __asm__("$29") = &q; 
-          __asm__("" : "+r"(qp));
+        { register Vec4 *qp REGPIN("$29") = &q; 
+          ASM_BARRIER("" : "+r"(qp));
           vu0_lerp4(po, pa, qp, t); }
     }
 }

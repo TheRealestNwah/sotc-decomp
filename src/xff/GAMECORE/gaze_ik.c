@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/gaze_ik.h"
@@ -47,7 +48,7 @@ static inline void quatMulIn(void *d, void *b)
 static inline float dot4p(void *a, void *b)
 {
     float r;
-    register int ri __asm__("$2");
+    register int ri REGPIN("$2");
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -78,7 +79,7 @@ static inline float dot4i(void *a, void *b)
 
 static inline float dot4m(void *a, void *b)
 {
-    register float r __asm__("$f0");
+    register float r REGPIN("$f0");
     int ri;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
@@ -239,9 +240,9 @@ static int getGazeParentPose(float *out, float *out2, int id, char *w)
     if (s1 < 0 || (s1 > 0 && (s1 & 0x10000)))
         return 0;
     {
-        register int o4 __asm__("$3") = s1 << 4;
-        register char *a __asm__("$2") = (char *)(o4 + *(int *)(w + 4));
-        register char *b __asm__("$4");
+        register int o4 REGPIN("$3") = s1 << 4;
+        register char *a REGPIN("$2") = (char *)(o4 + *(int *)(w + 4));
+        register char *b REGPIN("$4");
         __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                              "vsubw.x vf5, vf0, vf0w\n"
                              "vmulx.xyz vf11, vf11, vf5x\n"
@@ -249,15 +250,15 @@ static int getGazeParentPose(float *out, float *out2, int id, char *w)
                              : : "r"(tmp), "r"(a) : "memory");
         b = *(char **)(w + 0xC);
         {
-            register char *bb __asm__("$3") = (char *)(o4 + (int)b);
+            register char *bb REGPIN("$3") = (char *)(o4 + (int)b);
             b = bb;
         }
         vu0_quatMul(o, b, tmp);
         {
-            register int o6 __asm__("$5") = s1 << 6;
+            register int o6 REGPIN("$5") = s1 << 6;
             b = *(char **)(w + 0x10);
             {
-                register char *cc __asm__("$2") = (char *)(o6 + *(int *)(b + 8));
+                register char *cc REGPIN("$2") = (char *)(o6 + *(int *)(b + 8));
                 vu0_quatMul(o, o, cc + 0x20);
             }
             vu0_normalize4(o);
@@ -486,13 +487,13 @@ void nico_gazeHeadIK4(GazeIK *w)
         char *l = lay;
         Mat *um;
         Vec4 *q;
-        __asm__ __volatile__("" : "+r"(l));
+        ASM_BARRIER_VOLATILE("" : "+r"(l));
         um = &u.m;
-        __asm__ __volatile__("" : "+r"(um));
+        ASM_BARRIER_VOLATILE("" : "+r"(um));
         q = *(Vec4 **)(l + 0x13C);
-        __asm__ __volatile__("" : "+r"(q));
+        ASM_BARRIER_VOLATILE("" : "+r"(q));
         vu0_quatToRotation(um, q);
-        __asm__ __volatile__("");
+        ASM_BARRIER_VOLATILE("");
         vu0_clear(&u.m.r[3]);
     }
     matInverse1(&u.m);
@@ -611,7 +612,7 @@ void nico_gazeHeadIK4(GazeIK *w)
             lerpNorm(out, from, to, rate);
         }
         vu0_normalize4(&g->q20);
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         {
             char *G = gcGlobalVar;
 

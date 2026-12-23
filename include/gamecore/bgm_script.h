@@ -1,6 +1,7 @@
 #ifndef GAMECORE_BGM_SCRIPT_H
 #define GAMECORE_BGM_SCRIPT_H
 
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "script_ctrl_work.h"
@@ -120,7 +121,7 @@ extern char *GetLayoutClass(void *);
 extern int GetStageAreaNumberByPos(void *);
 extern void DisplayCaptionTableChild(unsigned int *, void *, int);
 extern SCRDataCtrlWork *getSCRDataCtrlWork();
-extern long getPlayerLastAttrStatus(void);
+extern EE_LONG getPlayerLastAttrStatus(void);
 extern int soundGetRevMode(void);
 extern void *getPlayerLastParentObj(void);
 extern int rand(void);

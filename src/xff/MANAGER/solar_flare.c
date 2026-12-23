@@ -1,4 +1,5 @@
 /* The solar flare: the glare of bright screen areas and of the sun itself. */
+#include "port.h"
 #include "manager/camera_context.h"
 #include "manager/solar_flare.h"
 #include "vu0.h"
@@ -11,8 +12,8 @@ extern int getFrameBufferSize(void);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
 extern void iosSetRootDC(void);
-extern unsigned long *gsRegBegin(void);
-extern void gsReg(long reg, long data);
+extern unsigned EE_LONG *gsRegBegin(void);
+extern void gsReg(EE_LONG reg, EE_LONG data);
 extern void gsRegEnd(void);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);
@@ -41,11 +42,11 @@ extern int D_00136230[4];
 
 static inline void setTarget(BgSurface *dst)
 {
-    gsReg(0x4C, (unsigned long)dst->fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16) |
-                    ((unsigned long)(dst->psm & 0xF) << 24));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4) |
-                    ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)dst->fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16) |
+                    ((unsigned EE_LONG)(dst->psm & 0xF) << 24));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4) |
+                    ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
 }
 
 static inline void clearSurface(BgSurface *dst, int *rgba, u32 z)
@@ -60,8 +61,8 @@ static inline void clearSurface(BgSurface *dst, int *rgba, u32 z)
  * gcc's gcse, and through it which of them is kept in $fp, depends on that). */
 static inline void setTexture(BgSurface *src, int tbp, int psm, int tw, int th)
 {
-    gsReg(6, (unsigned long)tbp | ((unsigned long)(src->width >> 6) << 14) | ((unsigned long)psm << 20) |
-                 ((unsigned long)tw << 26) | ((unsigned long)th << 30) | ((unsigned long)1 << 34));
+    gsReg(6, (unsigned EE_LONG)tbp | ((unsigned EE_LONG)(src->width >> 6) << 14) | ((unsigned EE_LONG)psm << 20) |
+                 ((unsigned EE_LONG)tw << 26) | ((unsigned EE_LONG)th << 30) | ((unsigned EE_LONG)1 << 34));
 }
 
 /* Copies one surface over another, scaled, clearing the target first when asked. */
@@ -137,7 +138,7 @@ static void func_00023010(void)
     gsRegBegin();
     gsReg(0x42, 0x44);
     gsReg(0x4A, 0);
-    gsReg(0x3B, ((unsigned long)0x80 << 32) | 0x80);
+    gsReg(0x3B, ((unsigned EE_LONG)0x80 << 32) | 0x80);
     gsReg(0x14, 0x60);
     gsReg(0x49, 0);
     gsReg(0x47, 0x31001);
@@ -157,10 +158,10 @@ static void func_00023010(void)
                 EffectVec rect = (EffectVec){-(t.s[4].width * 8), -(t.s[4].height * 8), t.s[4].width << 4,
                                              t.s[4].height << 4};
 
-                gsReg(0x4C, (unsigned long)t.s[4].fbp | ((unsigned long)((t.s[4].width >> 6) & 0x3F) << 16));
-                gsReg(0x18, (unsigned long)((0x800 - t.s[4].width / 2) << 4) |
-                                ((unsigned long)((0x800 - t.s[4].height / 2) << 4) << 32));
-                gsReg(0x40, ((unsigned long)(t.s[4].width - 1) << 16) | ((unsigned long)(t.s[4].height - 1) << 48));
+                gsReg(0x4C, (unsigned EE_LONG)t.s[4].fbp | ((unsigned EE_LONG)((t.s[4].width >> 6) & 0x3F) << 16));
+                gsReg(0x18, (unsigned EE_LONG)((0x800 - t.s[4].width / 2) << 4) |
+                                ((unsigned EE_LONG)((0x800 - t.s[4].height / 2) << 4) << 32));
+                gsReg(0x40, ((unsigned EE_LONG)(t.s[4].width - 1) << 16) | ((unsigned EE_LONG)(t.s[4].height - 1) << 48));
                 setTexture(&t.s[5], t.s[5].tbp, 1, t.s[5].tw, t.s[5].th);
                 spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, D_00136210, 1);
                 copySurface(&t.s[5], &t.s[4], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
@@ -224,24 +225,24 @@ static inline float squareRoot(float x)
 /* setTarget for a surface in the default format. */
 static inline void setTarget32(int fbp, BgSurface *dst)
 {
-    gsReg(0x4C, (unsigned long)fbp | ((unsigned long)((dst->width >> 6) & 0x3F) << 16));
-    gsReg(0x18, (unsigned long)((0x800 - dst->width / 2) << 4) |
-                    ((unsigned long)((0x800 - dst->height / 2) << 4) << 32));
-    gsReg(0x40, ((unsigned long)(dst->width - 1) << 16) | ((unsigned long)(dst->height - 1) << 48));
+    gsReg(0x4C, (unsigned EE_LONG)fbp | ((unsigned EE_LONG)((dst->width >> 6) & 0x3F) << 16));
+    gsReg(0x18, (unsigned EE_LONG)((0x800 - dst->width / 2) << 4) |
+                    ((unsigned EE_LONG)((0x800 - dst->height / 2) << 4) << 32));
+    gsReg(0x40, ((unsigned EE_LONG)(dst->width - 1) << 16) | ((unsigned EE_LONG)(dst->height - 1) << 48));
 }
 
 static inline void setColor(int *rgb, int a)
 {
     gsReg(1,
-          (((((unsigned long)rgb[0] | ((unsigned long)a << 24)) | ((unsigned long)rgb[2] << 16)) |
-            ((unsigned long)rgb[1] << 8)) |
-           ((unsigned long)0x3F800000 << 32)));
+          (((((unsigned EE_LONG)rgb[0] | ((unsigned EE_LONG)a << 24)) | ((unsigned EE_LONG)rgb[2] << 16)) |
+            ((unsigned EE_LONG)rgb[1] << 8)) |
+           ((unsigned EE_LONG)0x3F800000 << 32)));
 }
 
 static inline void setVertex(int *p, int z)
 {
-    gsReg(4, (unsigned long)p[0] | ((unsigned long)p[1] << 16) | ((unsigned long)z << 32) |
-                 ((unsigned long)0xFF << 56));
+    gsReg(4, (unsigned EE_LONG)p[0] | ((unsigned EE_LONG)p[1] << 16) | ((unsigned EE_LONG)z << 32) |
+                 ((unsigned EE_LONG)0xFF << 56));
 }
 
 /* The solar flare drawn for the sun itself. When the sun is on screen, draws five soft-edged discs
@@ -309,7 +310,7 @@ static void func_00024878(void)
                 else
                     setColor(D_00136230, 8);
                 setVertex(screen.i, z);
-                gsReg(1, (unsigned long)0x3F800000 << 32);
+                gsReg(1, (unsigned EE_LONG)0x3F800000 << 32);
                 for (j = 0; j < 33; j++) {
                     iosGetSinCosf(&proj, (float)j * 3.1415927f * 0.0625f);
                     vu0_scale3(&proj, &proj, ((float)i + 0.25f) * 96.0f);
@@ -348,9 +349,9 @@ static void func_00024878(void)
 
                 setTarget32(dst->fbp, dst);
                 setTexture(src, src->tbp, 1, src->tw, src->th);
-                gsReg(8, (unsigned long)2 | ((unsigned long)2 << 2) | ((unsigned long)2 << 4) |
-                             ((unsigned long)(src->width - 3) << 14) | ((unsigned long)2 << 24) |
-                             ((unsigned long)(src->height - 3) << 34));
+                gsReg(8, (unsigned EE_LONG)2 | ((unsigned EE_LONG)2 << 2) | ((unsigned EE_LONG)2 << 4) |
+                             ((unsigned EE_LONG)(src->width - 3) << 14) | ((unsigned EE_LONG)2 << 24) |
+                             ((unsigned EE_LONG)(src->height - 3) << 34));
                 for (j = 0; j < 4; j++) {
                     EffectVec uv;
                     EffectVec rect;

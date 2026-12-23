@@ -1,4 +1,5 @@
 /* The union store keeps the dt load after the prevTarget store (strict aliasing would hoist it); the pins give the Original's registers. */
+#include "port.h"
 #include "common.h"
 #include "gamecore/cameraman.h"
 typedef struct { char pad[0x170]; float dt; }
@@ -71,9 +72,9 @@ void doit_cameraman(Cameraman *c, float f)
     int *mode = &c->mode;
 
     {
-        register GcGlobal *g asm("$5") = &gcGlobalVar;
-        register int t asm("$3") = c->target;
-        register float tm asm("$f0") = c->timer;
+        register GcGlobal *g REGPIN("$5") = &gcGlobalVar;
+        register int t REGPIN("$3") = c->target;
+        register float tm REGPIN("$f0") = c->timer;
         ((IF *)&c->prevTarget)->i = t;
         c->timer = tm - g->dt;
     }

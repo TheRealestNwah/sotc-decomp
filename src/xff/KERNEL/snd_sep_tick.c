@@ -1,5 +1,6 @@
 /* The KERNEL sound SEP tick Source group (isysDebugSetSubThreadSleepProtection .. sndSepTickProc). */
 
+#include "port.h"
 #include "kernel/snd_sep_tick.h"
 
 extern int D_00040FA4;
@@ -25,7 +26,7 @@ static void func_0001DC58(SepVoice *v)
         vol = v->vol;
     } else {
         t = v->volTarget;
-        __asm__ __volatile__(""); /* keeps the vol load after the volTarget conversion */
+        ASM_BARRIER_VOLATILE(""); /* keeps the vol load after the volTarget conversion */
         vol = v->vol;
     }
     if (vol != t) {
@@ -113,7 +114,7 @@ void sndSepTickProc(void)
             } else if ((int)(e->flags >> 32) & 1) {
                 Sg2SepStop(e->handle);
                 e->tick = 0;
-            } else if ((int)((unsigned long)e->flags >> 33) & 1) {
+            } else if ((int)((unsigned EE_LONG)e->flags >> 33) & 1) {
                 Sg2SepStopSndOff(e->handle);
                 e->state = 3;
             } else if (e->tick) {
@@ -142,7 +143,7 @@ void sndSepTickProc(void)
             if ((int)(e->flags >> 32) & 1) {
                 e->tick = 0;
                 goto finish;
-            } else if (!((int)((unsigned long)e->flags >> 33) & 1)) {
+            } else if (!((int)((unsigned EE_LONG)e->flags >> 33) & 1)) {
                 e->state = 1;
             }
             break;

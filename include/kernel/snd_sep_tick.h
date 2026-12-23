@@ -1,7 +1,9 @@
 #ifndef KERNEL_SND_SEP_TICK_H
 #define KERNEL_SND_SEP_TICK_H
 
-typedef unsigned long u64;
+#include "port.h"
+
+typedef unsigned EE_LONG u64;
 
 typedef struct {
     short unk0;
@@ -32,7 +34,7 @@ typedef struct SepEntry SepEntry;
 struct SepEntry {
     int state;
     int handle;
-    long flags;
+    EE_LONG flags;
     SepData *data;
     short a;
     short b;

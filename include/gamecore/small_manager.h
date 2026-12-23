@@ -1,6 +1,7 @@
 #ifndef GAMECORE_SMALL_MANAGER_H
 #define GAMECORE_SMALL_MANAGER_H
 
+#include "port.h"
 #include "common.h"
 #include "stage_layout.h"
 
@@ -25,8 +26,8 @@ typedef struct {
 } Point;
 
 typedef struct {
-    long a;
-    long b;
+    EE_LONG a;
+    EE_LONG b;
 } Quad;
 
 typedef struct Node {
@@ -220,7 +221,7 @@ extern const float RO_001800A0;
 extern const float RO_001800A4;
 extern char *GetLayoutClass(void *);
 extern char *getLayoutPointData(void *, int);
-extern double difftime(long, long);
+extern double difftime(EE_LONG, EE_LONG);
 extern int _gameWorkChk(int);
 extern int bossStatGetDeadBossNum(void);
 extern int gexsFlagChk(int, int);
@@ -229,7 +230,7 @@ extern int perceptionExec(void *, void *, float *, void *);
 extern int stagemanager_checkstageAlreadyLoadedByStrptr(void *);
 extern int stagemanager_getStageNumberWithStageDataStrptr(void *);
 extern int tailsFlagChk(int, int);
-extern long iosGetClockSecond(void *);
+extern EE_LONG iosGetClockSecond(void *);
 extern unsigned int iosGetMallocRootPtnRemainSize(void);
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);

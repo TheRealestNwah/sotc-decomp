@@ -1,3 +1,4 @@
+#include "port.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
@@ -58,7 +59,7 @@ extern void nico_hydePlayerByMagireManteau(void *, int);
 extern void SaveLayoutObjGroupAllGeo(void);
 extern ObjLayout *GetLayoutClass(void *);
 extern void backStageGobjSaveWithPos(void *, void *, void *);
-extern void iosGetClock(long *);
+extern void iosGetClock(EE_LONG *);
 extern int getSavedPlaceId(void);
 extern int mcWrite(int, void *, int);
 extern int mcRead(int, void *, int);
@@ -322,13 +323,13 @@ SavePoint *gStatPlaceIdToSavePoint(int place)
 
 int gStatMcSave(int port)
 {
-    long clk;
+    EE_LONG clk;
     int t = vschedGameTime;
     int r;
 
     iosGetClock(&clk);
     B_001848B0[0x3C20] = getSavedPlaceId();
-    *(long *)(B_001848B0 + 0x3C48) = clk;
+    *(EE_LONG *)(B_001848B0 + 0x3C48) = clk;
     *(int *)(B_001848B0 + 0x3C34) = t;
     r = mcWrite(port, B_001848B0, 0x3C90);
     if (r == 0) {

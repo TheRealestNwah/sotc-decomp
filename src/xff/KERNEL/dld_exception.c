@@ -1,3 +1,4 @@
+#include "port.h"
 #include "kernel/dld_exception.h"
 
 extern Dld B_000543A8[];
@@ -195,7 +196,7 @@ void isysCreateExceptionThread(void)
 
 static void func_0000B200(void)
 {
-    register char *ra __asm__("$31");
+    register char *ra REGPIN("$31");
 
     func_0000AE38(ra - 8);
 }

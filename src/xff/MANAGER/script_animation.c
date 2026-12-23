@@ -1,6 +1,7 @@
 /* MANAGER script animation objects (0x87E40 to 0x91730): creating one from an animation definition, its nodes'
  * objects, lights, fog, wind, sounds and effects, playing its sequences frame by frame, and debug drawing of the
  * judge volumes. Needs -fno-strict-aliasing. */
+#include "port.h"
 #include "manager/script_animation.h"
 #include "vu0.h"
 
@@ -72,7 +73,7 @@ extern void ExchangeLWVector(void *, void *);
 extern int CheckUnderVariableXZSurface(void *, void *, void *, void *);
 extern int ClipCollisionVariableXZSurface(void *, void *, void *, void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, int (*)(), int);
-extern unsigned long *GetCollisionDBAttributeAdr(void *);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 
 extern char *GetCharacterClass(void *);
 extern char *GetAnimationClass(void *);
@@ -692,7 +693,7 @@ static inline void calcNodeCoordObject(LayoutVec *offv, LayoutVec *pos, s128 *ro
     }
     vu0_quatMul(rot, quat, offq);
     quatNormalize(rot, rot);
-    __asm__("");
+    ASM_BARRIER("");
     vu0_apply(pos, mtx, offv);
     vu0_mul3(&sc, &GetLayoutClass(target)->scale, g + 2);
     SetLayoutClassScaleElem(lc, &sc, 1);
@@ -705,13 +706,13 @@ static inline int isVisibleClipped(void *pos, int mode)
     int clip = ClipPoint(pos, iosgluGetCameraContext() + 0x5A0);
 
     if (mode == 2) {
-        __asm__("" : : : "$2");
+        ASM_BARRIER("" : : : "$2");
         if (clip != 0)
             vis = 0;
     } else {
         int below = mode < 3;
 
-        __asm__("" : : "r"(below));
+        ASM_BARRIER("" : : "r"(below));
         return 1;
     }
     return vis;
@@ -844,21 +845,21 @@ void updateParticleGeo(int childGroup, unsigned char *obj, unsigned char *chr, u
                 }
             }
         } else if (f[0] != 0) {
-            register LayoutVec *iq asm("$17");
-            register LayoutVec *zp asm("$18");
+            register LayoutVec *iq REGPIN("$17");
+            register LayoutVec *zp REGPIN("$18");
             register LayoutVec *qq;
             {
                 LayoutVec *t = &w[5];
 
-                __asm__("" : "+r"(t));
+                ASM_BARRIER("" : "+r"(t));
                 qq = &w[4];
                 SetQuaternionByAxisRotateVWithNoRegularize(t, -0x8000, &XUnitVector);
-                __asm__("");
+                ASM_BARRIER("");
             }
             iq = &IdentityQuaternion;
-            __asm__("" : "+r"(iq));
+            ASM_BARRIER("" : "+r"(iq));
             zp = &ZeroPoint;
-            __asm__("" : "+r"(zp));
+            ASM_BARRIER("" : "+r"(zp));
             vu0_quatMul(qq, iq, &w[5]);
             SetGeometryPointerNodePosState(&w[0], obj, 0, qq, zp);
             kickfn(id, chr, target, childGroup, &w[0]);
@@ -869,9 +870,9 @@ void updateParticleGeo(int childGroup, unsigned char *obj, unsigned char *chr, u
 
 static inline void quatMatrixNode(void *dst0, void *q, void *t)
 {
-    register void *dst asm("$2") = dst0;
+    register void *dst REGPIN("$2") = dst0;
     void *qq = q;
-    register void *tt asm("$3") = t;
+    register void *tt REGPIN("$3") = t;
 
     QUAT_MATRIX_ROWS(dst, qq);
     QUAT_MATRIX_TRANS(dst, tt);
@@ -879,9 +880,9 @@ static inline void quatMatrixNode(void *dst0, void *q, void *t)
 
 static inline void quatMatrixBox(void *dst0, void *q, void *t)
 {
-    register void *dst asm("$2") = dst0;
-    register void *qq asm("$3") = q;
-    register void *tt asm("$4") = t;
+    register void *dst REGPIN("$2") = dst0;
+    register void *qq REGPIN("$3") = q;
+    register void *tt REGPIN("$4") = t;
 
     QUAT_MATRIX_ROWS(dst, qq);
     QUAT_MATRIX_TRANS(dst, tt);
@@ -920,7 +921,7 @@ static inline void rotateX(LayoutVec *q)
  * target's scale, turns it half a revolution about X, rebuilds its matrix and stores its scale and state. */
 static void func_000895D8(unsigned char *obj, unsigned char *target, int node, ObjectFrame *frame, int state)
 {
-    register LayoutObjClass *lc asm("$17") = GetLayoutClass(obj);
+    register LayoutObjClass *lc REGPIN("$17") = GetLayoutClass(obj);
     LayoutVec *scale = &All1Vector;
     LayoutVec off;
     LayoutVec m[4];
@@ -1017,12 +1018,12 @@ static int func_00089910(int childGroup, int effect, unsigned char *chr, unsigne
                     void *xa = &XUnitVector;
                     int n = 0x4000;
 
-                    __asm__ ("" : "+r"(xa), "+r"(n));
+                    ASM_BARRIER("" : "+r"(xa), "+r"(n));
                     lc->worldPos->q = g4;
-                    __asm__ ("" ::: "memory");
+                    ASM_BARRIER("" ::: "memory");
                     iq = &IdentityQuaternion;
-                    __asm__ ("" : "+r"(iq) : "r"(n));
-                    __asm__ ("" : "+r"(t) : "r"(iq));
+                    ASM_BARRIER("" : "+r"(iq) : "r"(n));
+                    ASM_BARRIER("" : "+r"(t) : "r"(iq));
                     rot = lc->quat;
                     SetQuaternionByAxisRotateVWithNoRegularize(t, n, xa);
                     vu0_quatMul(rot, iq, &tq);
@@ -1057,9 +1058,9 @@ static int func_00089910(int childGroup, int effect, unsigned char *chr, unsigne
 
 static inline void quatMatrixPinQ(void *dst0, void *q, void *t)
 {
-    register void *dst asm("$3") = dst0;
-    register void *qq asm("$2") = q;
-    register void *tt asm("$4") = t;
+    register void *dst REGPIN("$3") = dst0;
+    register void *qq REGPIN("$2") = q;
+    register void *tt REGPIN("$4") = t;
 
     QUAT_MATRIX_ROWS(dst, qq);
     QUAT_MATRIX_TRANS(dst, tt);
@@ -1089,7 +1090,7 @@ static void updateWindGeo(unsigned char *obj, unsigned char *target, int node, O
 {
     LayoutVec v;
     LayoutVec w[6];
-    register LayoutObjClass *lc asm("$19") = GetLayoutClass(obj);
+    register LayoutObjClass *lc REGPIN("$19") = GetLayoutClass(obj);
     LayoutVec *scale = &All1Vector;
     LayoutVec *wp;
 
@@ -1101,22 +1102,22 @@ static void updateWindGeo(unsigned char *obj, unsigned char *target, int node, O
     }
     vu0_mul3(&v, &frame->v10, scale);
     {
-        register s128 *rot asm("$18");
+        register s128 *rot REGPIN("$18");
         LayoutVec *pos;
 
         rot = lc->quat;
-        __asm__("" : "+r"(rot));
+        ASM_BARRIER("" : "+r"(rot));
         pos = lc->worldPos;
         calcNodeCoordBuf(&v, pos, rot, target, node, &frame->v20, w);
         wp = w;
-        __asm__("" : "+r"(wp));
+        ASM_BARRIER("" : "+r"(wp));
     }
     {
-        register LayoutVec *axis __asm__("$6") = &XUnitVector;
-        register LayoutVec *arg __asm__("$4");
+        register LayoutVec *axis REGPIN("$6") = &XUnitVector;
+        register LayoutVec *arg REGPIN("$4");
         void *q;
 
-        __asm__("" : : "r"(axis));
+        ASM_BARRIER("" : : "r"(axis));
         arg = w;
         q = lc->quat;
         SetQuaternionByAxisRotateVWithNoRegularize(arg, -0x8000, axis);
@@ -1131,8 +1132,8 @@ static void updateWindGeo(unsigned char *obj, unsigned char *target, int node, O
 /* d.xyz = a.xyz * b.xyz, with d and a in $2 and $3. */
 static inline void vecMulPinned(void *dst0, void *a0, void *b)
 {
-    register void *dst asm("$2") = dst0;
-    register void *a asm("$3") = a0;
+    register void *dst REGPIN("$2") = dst0;
+    register void *a REGPIN("$3") = a0;
 
     vu0_mul3(dst, a, b);
 }
@@ -1159,7 +1160,7 @@ static void updateWindBoxGeo(unsigned char *obj, unsigned char *target, int node
     LayoutVec v;
     LayoutVec w[6];
     LayoutVec *g = (LayoutVec *)&frame->v10;
-    register LayoutObjClass *lc asm("$17") = GetLayoutClass(obj);
+    register LayoutObjClass *lc REGPIN("$17") = GetLayoutClass(obj);
     LayoutVec *scale = &All1Vector;
     LayoutVec *wp;
 
@@ -1171,26 +1172,26 @@ static void updateWindBoxGeo(unsigned char *obj, unsigned char *target, int node
     }
     vu0_mul3(&v, g, scale);
     {
-        register s128 *rot asm("$19");
+        register s128 *rot REGPIN("$19");
         LayoutVec *pos;
 
         rot = lc->quat;
-        __asm__("" : "+r"(rot));
+        ASM_BARRIER("" : "+r"(rot));
         pos = lc->worldPos;
         {
             void *oq = &frame->v20;
 
             calcNodeCoordBuf(&v, pos, rot, target, node, oq, w);
             wp = w;
-            __asm__("" : "+r"(wp));
+            ASM_BARRIER("" : "+r"(wp));
         }
     }
     {
-        register LayoutVec *axis __asm__("$6") = &XUnitVector;
-        register LayoutVec *arg __asm__("$4");
+        register LayoutVec *axis REGPIN("$6") = &XUnitVector;
+        register LayoutVec *arg REGPIN("$4");
         void *q;
 
-        __asm__("" : : "r"(axis));
+        ASM_BARRIER("" : : "r"(axis));
         arg = w;
         q = lc->quat;
         SetQuaternionByAxisRotateVWithNoRegularize(arg, -0x8000, axis);
@@ -1232,8 +1233,8 @@ static inline void calcNode(void *out, unsigned char *target, int node, LayoutVe
 static inline void quatMatrixPinP(void *dst0, void *q, void *t)
 {
     void *dst = dst0;
-    register void *qq asm("$3") = q;
-    register void *tt asm("$4") = t;
+    register void *qq REGPIN("$3") = q;
+    register void *tt REGPIN("$4") = t;
 
     QUAT_MATRIX_ROWS(dst0, qq);
     QUAT_MATRIX_TRANS(dst, tt);
@@ -1255,7 +1256,7 @@ void updateSEGeo(int childGroup, unsigned char *obj, unsigned char *chr, unsigne
                  LayoutVec *geo, int handle, int flag)
 {
     LayoutObjClass *lc = GetLayoutClass(obj);
-    register LayoutVec *o asm("$20") = lc->worldPos;
+    register LayoutVec *o REGPIN("$20") = lc->worldPos;
 
     /* The pins keep the Original register choice. */
     calcNode(o, target, node, geo);
@@ -1298,7 +1299,7 @@ static inline float stretchRatio(ObjectAnimation *animation)
     float ratio = 1.0f;
     unsigned int stretch = *(unsigned int *)&animation->frames >> 20;
 
-    __asm__("" : "+r"(stretch));
+    ASM_BARRIER("" : "+r"(stretch));
     if (stretch != 0)
         ratio = stretch * (1.0f / 4096.0f);
     return ratio;
@@ -1633,7 +1634,7 @@ unsigned char *CreateScriptAnimationObj(void *heap, int extra, ScriptAnimObjDef 
         if (d->flags.use.max != 0) {
             if (d->flags.use.max == d->flags.use.count) {
                 unsigned int newest = 0;
-                register int type __asm__("$22");
+                register int type REGPIN("$22");
                 void *oldest = 0;
                 void *last = 0;
                 void **g;
@@ -1822,11 +1823,11 @@ static void func_0008BE00(unsigned char *obj, float rate, float delta)
     ScriptAnimHeader *list = w->header;
     ObjectAnimation *res = w->animation;
     int cnt;
-    register float r asm("$f3") = rate;
-    register float d asm("$f2") = delta;
+    register float r REGPIN("$f3") = rate;
+    register float d REGPIN("$f2") = delta;
 
     /* The idx < 0 path passes the incoming rate and delta; the others pass the pinned copies. */
-    __asm__("" : "+f"(r), "+f"(d));
+    ASM_BARRIER("" : "+f"(r), "+f"(d));
     if (idx < 0) {
         GetAnimationClassCurrentInfoDirectResource(anim, res, rate, delta);
     } else {
@@ -1879,10 +1880,10 @@ static int func_0008BF90(unsigned char *obj, float delta, float unused)
             float t;
 
             if (m != 0) {
-                register float x asm("$f0") = (float)m->x5C;
+                register float x REGPIN("$f0") = (float)m->x5C;
                 t = x * cc->x374;
             } else {
-                register float x asm("$f0") = cc->x374;
+                register float x REGPIN("$f0") = cc->x374;
                 t = x * 30.0f;
             }
             rate = t * k * s;
@@ -1939,7 +1940,7 @@ static const ScriptDebugColor RO_00140360 = {{1.0f, 1.0f, 1.0f, 1.0f}};
 
 static inline void quatMatrixPin2(void *dst0, void *q, void *t)
 {
-    register void *tt __asm__("$2") = t;
+    register void *tt REGPIN("$2") = t;
     void *qq = q;
     void *dst = dst0;
 
@@ -1984,12 +1985,12 @@ int updateDamageGeo(unsigned char *self, unsigned char *obj, int node, ObjectFra
                 } else {
                     mtx = &m;
                     {
-                        register LayoutVec *bp __asm__("$4") = &b;
+                        register LayoutVec *bp REGPIN("$4") = &b;
 
-                        __asm__("" : "=r"(bp) : "0"(bp));
+                        ASM_COPY(bp, bp);
                         NODE_COORD(bp, &a, obj, node);
                     }
-                    __asm__ __volatile__("" : : "r"(mtx));
+                    ASM_BARRIER_VOLATILE("" : : "r"(mtx));
                     quatMatrix(mtx, &b, &a);
                 }
                 vu0_apply(out, mtx, pos);
@@ -2026,7 +2027,7 @@ int updateDamageGeo(unsigned char *self, unsigned char *obj, int node, ObjectFra
                 nq = &a.q;
                 NODE_COORD(nq, &b, obj, node);
                 mtx = &m;
-                __asm__ __volatile__("" : : "r"(mtx));
+                ASM_BARRIER_VOLATILE("" : : "r"(mtx));
                 quatMatrixPin2(mtx, nq, &b);
             }
             vu0_quatMul(oq, nq, gq);
@@ -2117,11 +2118,11 @@ static inline void vtxBand2(float *v, float ang, float r, float y)
     /* Sets $f12 before the jal, as the Original does. */
     float *p;
     float a2 = ang;
-    __asm__ __volatile__("" : "+f"(a2));
+    ASM_BARRIER_VOLATILE("" : "+f"(a2));
     iosGetSinCosf(v, a2);
     /* the scale goes through a hoisted copy; the call rebuilds &v */
     p = v;
-    __asm__("" : : "r"(p));
+    ASM_BARRIER("" : : "r"(p));
     vu0_mulBy3(p, r);
     glVertex3f(v[1], y, v[0]);
 }
@@ -2322,7 +2323,7 @@ static inline void calcNodeCoordShape(LayoutVec *offv, LayoutVec *pos, s128 *rot
     vu0_quatMul(rot, quat, offq);
     quatNormalize(rot, rot);
     vu0_apply(pos, mtx, offv);
-    __asm__("" : : "r"(pos));
+    ASM_BARRIER("" : : "r"(pos));
 }
 
 /* Places a volume shape from its geometry entry: turns it half a revolution about Y, scales it by the target, and
@@ -2344,14 +2345,14 @@ void updateVolumeShapePQSGeo(unsigned char *obj, unsigned char *target, int node
             scale = &l->scale;
     }
     {
-        register unsigned char *a asm("$4") = obj;
+        register unsigned char *a REGPIN("$4") = obj;
 
-        __asm__("" : "+r"(a));
+        ASM_BARRIER("" : "+r"(a));
         gq = &frame->v20;
         lc = GetLayoutClass(a);
     }
     SetQuaternionByAxisRotateVWithNoRegularize(&r, -0x8000, &YUnitVector);
-    __asm__("" : "+r"(frame));
+    ASM_BARRIER("" : "+r"(frame));
     g = (LayoutVec *)&frame->v10;
     vu0_quatMul(&lc->rootQuat, gq, &r);
     vu0_mul3(&v, g, scale);
@@ -2367,7 +2368,7 @@ void updateVolumeShapePQSGeo(unsigned char *obj, unsigned char *target, int node
     {
         void *size = &lc->scale;
 
-        __asm__("" : "+r"(size));
+        ASM_BARRIER("" : "+r"(size));
         vu0_mul3(size, g + 2, scale);
         vu0_scale3(size, size, 0.5f);
     }
@@ -2439,7 +2440,7 @@ static inline void findOnNode(LayoutVec *rot, LayoutVec *pos, unsigned char *tar
         quatMatrixTwice(mtx, quat, &p);
     }
     vu0_quatMul(rot, quat, offq);
-    __asm__("" : : "r"(quat)); /* gives quat the saved register the Original uses */
+    ASM_BARRIER("" : : "r"(quat)); /* gives quat the saved register the Original uses */
     quatNormalize(rot, rot);
     vu0_apply(pos, mtx, offv);
 }
@@ -2883,7 +2884,7 @@ int ExecMotionSyncAnimation(unsigned char *obj, int arg, float t, float dt)
         if (nodeId > 0) {
             GetMotionNodeQuaternionPos((Vec4 *)lay->quat, (Vec4 *)lay->worldPos, (int)geom, nodeId, 1);
             quatMatrixTwice(lay->matrices, lay->quat, lay->worldPos);
-            __asm__(""); /* one more instruction of live range, for the Original's registers */
+            ASM_BARRIER(""); /* one more instruction of live range, for the Original's registers */
             parent = obj;
             node = 0;
         }
@@ -2936,7 +2937,7 @@ int GetScriptAnimationWindParam(WindParam *out, ScriptWindGeometry *source)
     return out->unk0;
 }
 
-void CopyScriptAnimationWindParam(long *dst, long *src)
+void CopyScriptAnimationWindParam(EE_LONG *dst, EE_LONG *src)
 {
     dst[0] = src[0];
     dst[1] = src[1];
@@ -3062,7 +3063,7 @@ static inline void kickCamVib(unsigned char *obj, int handle)
 void updateCamVibGeo(unsigned char *obj, unsigned char *target, int node, LayoutVec *geo, int handle, int flag)
 {
     /* The pins keep the Original register choice. */
-    register LayoutObjClass *lc asm("$18") = GetLayoutClass(obj);
+    register LayoutObjClass *lc REGPIN("$18") = GetLayoutClass(obj);
 
     calcNode(lc->worldPos, target, node, geo);
     quatMatrixPinQ(lc->matrices, lc->quat, lc->worldPos);
@@ -3100,7 +3101,7 @@ void updateLWSTriggerGeo(int childGroup, unsigned char *obj, unsigned char *chr,
                          LayoutVec *geo, int def, int arg)
 {
     LayoutVec *g = geo;
-    register LayoutObjClass *lc asm("$18") = GetLayoutClass(obj);
+    register LayoutObjClass *lc REGPIN("$18") = GetLayoutClass(obj);
     s128 *rot = lc->quat;
     LayoutVec *pos = lc->worldPos;
 
@@ -3116,8 +3117,8 @@ void updateLWSTriggerGeo(int childGroup, unsigned char *obj, unsigned char *chr,
 
 static inline void quatMatrixPinLight(void *dst0, void *q, void *t)
 {
-    register void *dst __asm__("$3") = dst0;
-    register void *tt __asm__("$2") = t;
+    register void *dst REGPIN("$3") = dst0;
+    register void *tt REGPIN("$2") = t;
 
     QUAT_MATRIX_ROWS(dst0, q);
     QUAT_MATRIX_TRANS(dst, tt);
@@ -3648,7 +3649,7 @@ static int func_00091190(unsigned char *obj, LayoutVec *geo, void *effect, int f
 
     qp = &q;
     SetQuaternionByAxisRotateVWithNoRegularize(qp, -0x8000, &XUnitVector);
-    __asm__("" : "+r"(qp));
+    ASM_BARRIER("" : "+r"(qp));
     vu0_quatMul(rp, iq, &q);
     SetGeometryPointerNodePosState(m, obj, 0, rp, zp);
     p = kickParticle((int)effect, obj, 0, 0, m);

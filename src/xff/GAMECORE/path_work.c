@@ -1,5 +1,6 @@
 /* User path work: passage list building over the four path tables, node search, attainment setters and
  * event lines. */
+#include "port.h"
 #include "script_ctrl_work.h"
 #include "object_class.h"
 #include "gamecore/path_work.h"
@@ -61,7 +62,7 @@ extern float iosGetRandom(void);
 extern void StabilizeToYRotQuaternion(void *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, void *, void *, void *, int, int, int, int, void *, int);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, void *, int, int, int, int);
@@ -243,8 +244,8 @@ void updateUserPathWork(int owner, PathWork *w)
     }
     execPointListSort(w, (char *)&w->sortCount, w);
     {
-        register int oa asm("$19") = w->x41C;
-        register int ob asm("$18") = w->x420;
+        register int oa REGPIN("$19") = w->x41C;
+        register int ob REGPIN("$18") = w->x420;
         getNearPoint(w, 0, &w->x41C, &w->x420, (char *)&w->sortCount, w, w->x39C == 0, 0);
         if (oa != -1 && ob != -1 && w->x41C != oa && w->x420 != ob
             && isPathPointUsable(w, oa, ob, w, 0, 1, 0, 0)) {
@@ -284,7 +285,7 @@ void updateUserPathWork(int owner, PathWork *w)
     }
     if (w->mode == 0 && w->update != 0) {
         char *tgt = (char *)&w->goal;
-        register char *lst asm("$20") = (char *)&w->lastSortCount;
+        register char *lst REGPIN("$20") = (char *)&w->lastSortCount;
         int tries;
         char *cp;
         tries = 0;
@@ -425,30 +426,30 @@ typedef struct {
  * angle, 3 too near, 2 too far, 4 above or below. */
 int chkAttainExecOffsetData(PathWork *w0, float *pos0, char *cam0, float *off0, char *src0, float ext)
 {
-    register PathWork *w __asm__("$19") = w0;
-    register float *pos __asm__("$21") = pos0;
-    register char *cam __asm__("$18") = cam0;
-    register float *off __asm__("$16") = off0;
-    register char *src __asm__("$17") = src0;
+    register PathWork *w REGPIN("$19") = w0;
+    register float *pos REGPIN("$21") = pos0;
+    register char *cam REGPIN("$18") = cam0;
+    register float *off REGPIN("$16") = off0;
+    register char *src REGPIN("$17") = src0;
     Vec4 m[4];
     Vec4 unit[4];
     Vec4 d;
     Vec4 c;
     Vec4 q;
-    register Range *r __asm__("$20");
+    register Range *r REGPIN("$20");
     Vec4 *qp;
-    register float *cp __asm__("$2");
-    register int flag __asm__("$2");
-    register s128 tq __asm__("$3");
-    register float lo __asm__("$f1");
+    register float *cp REGPIN("$2");
+    register int flag REGPIN("$2");
+    register s128 tq REGPIN("$3");
+    register float lo REGPIN("$f1");
     float far, len, y, ang;
-    register Vec4 *mA __asm__("$2");
-    register float *pp __asm__("$3");
-    register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"), t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
+    register Vec4 *mA REGPIN("$2");
+    register float *pp REGPIN("$3");
+    register int t0 REGPIN("$8"), t1 REGPIN("$9"), t2 REGPIN("$10"), t3 REGPIN("$11"), t4 REGPIN("$12"), t5 REGPIN("$13"), t6 REGPIN("$14"), t7 REGPIN("$15");
 
     r = (Range *)&w->x3E0;
-    __asm__("" : "+r"(w), "+r"(pos), "+r"(cam), "+r"(off), "+r"(src));
-    __asm__("" : "+r"(r));
+    ASM_BARRIER("" : "+r"(w), "+r"(pos), "+r"(cam), "+r"(off), "+r"(src));
+    ASM_BARRIER("" : "+r"(r));
     lo = r->lo;
     far = lo + (r->hi - lo);
     iosUnitMatrix(unit);
@@ -799,7 +800,7 @@ static void extendWanderPath(PathWork *w)
         if (w->count >= 2)
             goto out;
         if (w->count == 1 && vu0_distXZ(&w->pass[0], w) >= 45.0f) {
-            __asm__("");
+            ASM_BARRIER("");
             goto out;
         }
     } else if (w->count >= 3) {
@@ -1025,7 +1026,7 @@ static int updatePassage(PathWork *w, int owner)
             goto redo;
         if (w->type == 1 && w->execRayChk != 0) {
             if (!isWayBlocked(w, w, &w->lastGoal)) {
-                __asm__("");
+                ASM_BARRIER("");
                 goto redo;
             }
         }
@@ -1060,7 +1061,7 @@ static int updatePassage(PathWork *w, int owner)
         if (memcmp(&w->lastGoal, (char *)w + 0x100, 0xC) == 0) {
             avoidWallAhead(w, owner);
         ret1:
-            __asm__("");
+            ASM_BARRIER("");
             return 1;
         }
         n = *(int *)&w->count;
@@ -1411,12 +1412,12 @@ static int searchAreaNodes(char *w, int startIdx, int startArea, int goalIdx, in
         for (i = 0; i < p->lineCount; i++) {
             Line *l = getLineDataByAreaIdx(w, link[i], area);
 
-            if ((*(long *)&l->flags & 5) == 1) {
+            if ((*(EE_LONG *)&l->flags & 5) == 1) {
                 int to = -1;
 
-                if (idx == l->from && !((int)*(long *)&l->flags & 0x40))
+                if (idx == l->from && !((int)*(EE_LONG *)&l->flags & 0x40))
                     to = l->to;
-                else if (idx == l->to && !((int)*(long *)&l->flags & 0x20))
+                else if (idx == l->to && !((int)*(EE_LONG *)&l->flags & 0x20))
                     to = l->from;
                 relaxPathNode(w, &work, id, to, area, link[i], l->cost);
             }
@@ -1444,7 +1445,7 @@ static int searchAreaNodes(char *w, int startIdx, int startArea, int goalIdx, in
         best->open = 0;
     } while (best->point != goalIdx || best->area != goalArea);
     } else {
-        __asm__("");
+        ASM_BARRIER("");
         return 0;
     }
     return nodes[goal].parent != -1;
@@ -1680,7 +1681,7 @@ static int arePathAreasLoaded(PathWork *a)
 static void relaxPathNode(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f)
 {
     int cnt;
-    register int sum __asm__("$11") = 0;
+    register int sum REGPIN("$11") = 0;
     int idx;
     Node *n;
     Node *head;
@@ -1734,7 +1735,7 @@ found:
         if (nodes[a2].parent != idx && g < n->cost) {
             n->line = t1;
             n->parent = a2;
-            __asm__("" ::: "memory");
+            ASM_BARRIER("" ::: "memory");
             n->cost = g;
         }
     }
@@ -1985,7 +1986,7 @@ static int checkPointReached(PathWork *w, char *chara, char *lay)
         if (w->hasDir == 0 || w->attainRad == 3.1415926f || w->attainMode != 0 || __builtin_fabsf(facesPoint(w, chara)) < w->attainRad)
             reached = 1;
         else
-                __asm__("");
+                ASM_BARRIER("");
     }
 done:
     if (reached != 0) {
@@ -2052,14 +2053,14 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
                     int ok;
 
                     /* These rank outQ above pass for the last saved register. */
-                    __asm__("");
-                    __asm__("");
-                    __asm__("");
+                    ASM_BARRIER("");
+                    ASM_BARRIER("");
+                    ASM_BARRIER("");
                     ok = 0;
                     if (pass != 2 || clipPathRay(tmp, (void *)cls->worldPos, pt, getPathColiGroupByType(g->type),
                                                  getPathObjJudge(g), pathJudgeFunc) == 0)
                         ok = 1;
-                    __asm__("" : : "f"(radius));
+                    ASM_BARRIER("" : : "f"(radius));
                     if (ok) {
                         found = pt;
                         best = d;
@@ -2072,8 +2073,8 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
             int k;
             int first;
 
-            __asm__("");
-            __asm__("");
+            ASM_BARRIER("");
+            ASM_BARRIER("");
             *outPos = *(s128 *)found;
             first = 0;
             *outQ = *(s128 *)cls->worldQuat;
@@ -2119,7 +2120,7 @@ static inline int blocked(char *hit, PathWork *o, Vec4 *from, Vec4 *to)
         r = ClipCollisionDirectCallBackOneObj(hit, from, to, (void *)o->selfCol, 0, 0, 0, 0);
     else
         r = 0;
-    __asm__("" : "+r"(r));
+    ASM_BARRIER("" : "+r"(r));
     return r;
 }
 
@@ -2130,7 +2131,7 @@ static int isPathStartUsable(PathWork *o)
 {
     char hitA[0x50] __attribute__((aligned(16)));
     char hitB[0x50] __attribute__((aligned(16)));
-    register int hit __asm__("$2");
+    register int hit REGPIN("$2");
     Vec4 *p0 = anchorAt(o, 0);
     Vec4 *p1 = anchorAt(o, 1);
 
@@ -2294,7 +2295,7 @@ static void avoidWallAhead(PathWork *g, int obj)
     rp = &r;
     if (hit) {
         Passage *w;
-        register int area __asm__("$6");
+        register int area REGPIN("$6");
         int idx;
 
         vu0_sub4(rp, g, &h);
@@ -2561,10 +2562,10 @@ void setAttainRangeData(PathWork *pa0, char *pa1, float f12, float f13, float f1
 
 void setAttainRangeStruct(void *arg0, void *arg1)
 {
-    (*(long *)((char *)(arg0) + 0x3E0)) = (long) (*(long *)((char *)(arg1) + 0));
-    (*(long *)((char *)(arg0) + 0x3E8)) = (long) (*(long *)((char *)(arg1) + 8));
-    (*(long *)((char *)(arg0) + 0x3F0)) = (long) (*(long *)((char *)(arg1) + 0x10));
-    (*(long *)((char *)(arg0) + 0x3F8)) = (long) (*(long *)((char *)(arg1) + 0x18));
+    (*(EE_LONG *)((char *)(arg0) + 0x3E0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0));
+    (*(EE_LONG *)((char *)(arg0) + 0x3E8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 8));
+    (*(EE_LONG *)((char *)(arg0) + 0x3F0)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x10));
+    (*(EE_LONG *)((char *)(arg0) + 0x3F8)) = (EE_LONG) (*(EE_LONG *)((char *)(arg1) + 0x18));
 }
 
 void setTmpBasePos(void *object, PathWork *base)
@@ -3058,28 +3059,28 @@ int chkAttainExecOffsetPos(int a, int b, int c, int d)
 
 static int chkAttainExecColumn(PathWork *w0, float *pos0, char *cam0, char *src)
 {
-    register PathWork *w __asm__("$17") = w0;
-    register float *pos __asm__("$16") = pos0;
-    register char *cam __asm__("$18") = cam0;
+    register PathWork *w REGPIN("$17") = w0;
+    register float *pos REGPIN("$16") = pos0;
+    register char *cam REGPIN("$18") = cam0;
     char q[0x10] __attribute__((aligned(16)));
     char mtx[0x40] __attribute__((aligned(16)));
     float res[4] __attribute__((aligned(16)));
-    register char *m __asm__("$3");
-    register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"), t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
-    register char *mA __asm__("$2");
-    register char *pp __asm__("$4");
+    register char *m REGPIN("$3");
+    register int t0 REGPIN("$8"), t1 REGPIN("$9"), t2 REGPIN("$10"), t3 REGPIN("$11"), t4 REGPIN("$12"), t5 REGPIN("$13"), t6 REGPIN("$14"), t7 REGPIN("$15");
+    register char *mA REGPIN("$2");
+    register char *pp REGPIN("$4");
     int flag;
     float dot;
     float y;
     float lim;
 
-    __asm__("" : "+r"(w), "+r"(pos), "+r"(cam));
+    ASM_BARRIER("" : "+r"(w), "+r"(pos), "+r"(cam));
     flag = w->stabilizeY;
     *(s128 *)q = *(s128 *)(src + 0x470);
     if (flag != 0)
         StabilizeToYRotQuaternion(q);
     pp = *(char **)(cam + 0x134);
-    __asm__("" : "+r"(pp));
+    ASM_BARRIER("" : "+r"(pp));
     mA = mtx;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -3272,21 +3273,21 @@ char *getConnectPointData(char *w, int area, int id, unsigned int *out)
 
 int pathJudgeFunc(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
 
     attribute = *GetCollisionDBAttributeAdr(surface);
-    flags = attribute & (0xF800UL << 20);
+    flags = attribute & (0xF800ULL << 20);
     kind = attribute & 0x7C000000;
-    mode = attribute & (0xF000UL << 30);
-    if (attribute & (0x8000UL << 46))
+    mode = attribute & (0xF000ULL << 30);
+    if (attribute & (0x8000ULL << 46))
         return 0;
-    if (flags == (0x8000UL << 18) || flags == (0xB800UL << 20) || kind == 0x7C000000)
+    if (flags == (0x8000ULL << 18) || flags == (0xB800ULL << 20) || kind == 0x7C000000)
         return 1;
     if (kind == 0x64000000 || kind == 0x68000000 || kind == 0x6C000000)
         return 0;
-    if (kind == 0x24000000 || flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0xA000UL << 18) ||
-        flags == (0xE000UL << 18) || mode == (0x8000UL << 28))
+    if (kind == 0x24000000 || flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0xA000ULL << 18) ||
+        flags == (0xE000ULL << 18) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }
@@ -3490,15 +3491,15 @@ void *getColiGroupByUserPathWork(PathWork *w)
 
 static int addGoalPassage(PathWork *obj0, int a1, int a2, s128 *src, int t0)
 {
-    register int ok __asm__("$2") = 0;
-    register char *obj __asm__("$10") = obj0;
-    register int n __asm__("$4") = *(int *)(obj + 0x380);
+    register int ok REGPIN("$2") = 0;
+    register char *obj REGPIN("$10") = obj0;
+    register int n REGPIN("$4") = *(int *)(obj + 0x380);
 
     if ((unsigned)n < 0x13) {
         Passage *e;
         if (n < 0x14) {
-            register int off __asm__("$2") = n << 5;
-            __asm__("" : "+r"(off));
+            register int off REGPIN("$2") = n << 5;
+            ASM_BARRIER("" : "+r"(off));
             e = (Passage *)(obj + off + 0x100);
         } else {
             e = 0;
@@ -3558,20 +3559,20 @@ static void resetPathTrail(PathWork *pa0)
 static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC,
                                  int *cnt0, int *flag0, char *vb0, char *va0, float *best0)
 {
-    register char *cam __asm__("$18") = cam0;
-    register int a1 __asm__("$20") = a10;
-    register int a2 __asm__("$30") = a20;
-    register int *cntA __asm__("$21") = cntA0;
-    register int *cntB __asm__("$23") = cntB0;
-    register int *cnt __asm__("$17") = cnt0;
-    register int *flag __asm__("$19") = flag0;
-    register char *vb __asm__("$16") = vb0;
+    register char *cam REGPIN("$18") = cam0;
+    register int a1 REGPIN("$20") = a10;
+    register int a2 REGPIN("$30") = a20;
+    register int *cntA REGPIN("$21") = cntA0;
+    register int *cntB REGPIN("$23") = cntB0;
+    register int *cnt REGPIN("$17") = cnt0;
+    register int *flag REGPIN("$19") = flag0;
+    register char *vb REGPIN("$16") = vb0;
     float d[4] __attribute__((aligned(16)));
     float e[4] __attribute__((aligned(16)));
     float dot;
     char *pd;
     char *va = va0;
-    register float *best __asm__("$22") = best0;
+    register float *best REGPIN("$22") = best0;
     volatile int sp20 = a3;
     int *volatile sp24 = cntC;
 
@@ -3599,16 +3600,16 @@ static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *
             *flag = 0;
         }
         cntA[*cnt] = a1;
-        { register int v __asm__("$3") = sp20; cntB[*cnt] = v; }
+        { register int v REGPIN("$3") = sp20; cntB[*cnt] = v; }
         sp24[*cnt] = a2;
         *cnt += 1;
         *flag = 0;
         *best = RO_001812F0;
     } else if (*cnt == 0 || (*flag != 0 && dot < *best)) {
-        { register int one __asm__("$4") = 1;
+        { register int one REGPIN("$4") = 1;
         *cnt = 0;
         cntA[0] = a1;
-        { register int v __asm__("$3") = sp20; cntB[*cnt] = v; }
+        { register int v REGPIN("$3") = sp20; cntB[*cnt] = v; }
         sp24[*cnt] = a2;
         *best = dot;
         *cnt += 1;
@@ -3786,21 +3787,21 @@ static int isBlockedBySelfCol(PathWork *p, void *a, void *b)
 
 static int pathGroundJudge(void *surface)
 {
-    unsigned long attribute;
-    unsigned long kind, mode, flags;
+    unsigned EE_LONG attribute;
+    unsigned EE_LONG kind, mode, flags;
 
     attribute = *GetCollisionDBAttributeAdr(surface);
-    flags = attribute & (0xF800UL << 20);
+    flags = attribute & (0xF800ULL << 20);
     kind = attribute & 0x7C000000;
-    mode = attribute & (0xF000UL << 30);
-    if (attribute & (0x8000UL << 46))
+    mode = attribute & (0xF000ULL << 30);
+    if (attribute & (0x8000ULL << 46))
         return 0;
-    if (flags == (0xB800UL << 20) || kind == 0x7C000000)
+    if (flags == (0xB800ULL << 20) || kind == 0x7C000000)
         return 1;
     if (kind == 0x64000000 || kind == 0x68000000 || kind == 0x6C000000)
         return 0;
-    if (kind == 0x24000000 || flags == (0xC000UL << 18) || flags == (0xA000UL << 19) || flags == (0x8000UL << 18) ||
-        flags == (0xA000UL << 18) || flags == (0xE000UL << 18) || mode == (0x8000UL << 28))
+    if (kind == 0x24000000 || flags == (0xC000ULL << 18) || flags == (0xA000ULL << 19) || flags == (0x8000ULL << 18) ||
+        flags == (0xA000ULL << 18) || flags == (0xE000ULL << 18) || mode == (0x8000ULL << 28))
         return 0;
     return 1;
 }

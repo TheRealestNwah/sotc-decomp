@@ -1,5 +1,6 @@
 /* The sound script's functions and conditions: active demos, sound playback and the player tests an event
  * script branches on. */
+#include "port.h"
 #include "common.h"
 
 extern int *getSScriptWork();
@@ -12,7 +13,7 @@ extern char *bgmAutoStart(void *, int, void *, int);
 extern void bgmStop(int, int, float);
 extern int bgmScriptRecvSoundSignal(int);
 extern int ColCont2_IsParentObj(void *, void *);
-extern int ColCont2_IsEventColStatus(void *, long, long);
+extern int ColCont2_IsEventColStatus(void *, EE_LONG, EE_LONG);
 extern void *nico_GetPlayerCharacterRidingHorseObject(int);
 extern char *GetLayoutClass(void *);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
@@ -87,7 +88,7 @@ int SCRConditionSoundSignal(int a, int b, int c, int d)
     return bgmScriptRecvSoundSignal(b);
 }
 
-int SCRSoundConditionPlayerParentColAttr(void *actor, int a1, int a2, int a3, long type, long val, int a6,
+int SCRSoundConditionPlayerParentColAttr(void *actor, int a1, int a2, int a3, EE_LONG type, EE_LONG val, int a6,
                                          unsigned int *h)
 {
     int *w = getSScriptWork(actor);

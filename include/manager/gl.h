@@ -1,6 +1,7 @@
 #ifndef MANAGER_GL_H
 #define MANAGER_GL_H
 
+#include "port.h"
 #include "common.h"
 
 /* The GL-style immediate mode layer of MANAGER (src/xff/MANAGER/gl.c). */
@@ -46,32 +47,32 @@ typedef struct {
 } GlPrim;
 
 typedef struct {
-    unsigned long nloop : 15;
-    unsigned long eop : 1;
-    unsigned long pad16 : 16;
-    unsigned long id : 14;
-    unsigned long pre : 1;
-    unsigned long prim : 11;
-    unsigned long flg : 2;
-    unsigned long nreg : 4;
-    unsigned long regs0 : 4;
-    unsigned long regs1 : 60;
+    unsigned EE_LONG nloop : 15;
+    unsigned EE_LONG eop : 1;
+    unsigned EE_LONG pad16 : 16;
+    unsigned EE_LONG id : 14;
+    unsigned EE_LONG pre : 1;
+    unsigned EE_LONG prim : 11;
+    unsigned EE_LONG flg : 2;
+    unsigned EE_LONG nreg : 4;
+    unsigned EE_LONG regs0 : 4;
+    unsigned EE_LONG regs1 : 60;
 } GifTag;
 
 typedef struct {
-    unsigned long dma;
+    unsigned EE_LONG dma;
     unsigned int vif0;
     unsigned int vif1;
     union {
         u128 q;
-        unsigned long raw;
+        unsigned EE_LONG raw;
         GifTag bits;
     } giftag;
 } GlTag;
 
 typedef struct {
     char *camera;       /* the current camera context */
-    unsigned long *pkt; /* write position in the GS packet, 0 outside glBegin/glEnd */
+    unsigned EE_LONG *pkt; /* write position in the GS packet, 0 outside glBegin/glEnd */
     GlTag *tag;         /* the packet's DMA tag and GIF tag */
     int mode;           /* glBegin mode */
     int prim;           /* GS primitive type */
@@ -99,13 +100,13 @@ typedef struct {
     Matrix lightVector;
     Matrix lightColor;
     union {
-        unsigned long all;
+        unsigned EE_LONG all;
         struct {
-            unsigned long normalSet : 1;
-            unsigned long lighting : 1;
-            unsigned long f2 : 1;
-            unsigned long transform : 1;
-            unsigned long fanClipped : 1;
+            unsigned EE_LONG normalSet : 1;
+            unsigned EE_LONG lighting : 1;
+            unsigned EE_LONG f2 : 1;
+            unsigned EE_LONG transform : 1;
+            unsigned EE_LONG fanClipped : 1;
         } bits;
         struct {
             int lo;
@@ -161,7 +162,7 @@ void glRotatex(float angle);
 void glRotatey(float angle);
 void glRotatez(float angle);
 void glZOffset(float offset);
-void glSetReg(long reg, long data);
+void glSetReg(EE_LONG reg, EE_LONG data);
 void glGetCurrentMatrix(void *m);
 void glLightVector(float *v, int light);
 void glSetLightVector(void *m);

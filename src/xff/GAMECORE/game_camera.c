@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/game_camera.h"
@@ -581,7 +582,7 @@ static int requestObjectParam(void *mgr, CameraWork *cam, void *data, int place,
         reset_game_camera_param_update_data_manager(mgr, m);
         for (k = 0; k < m; k++) {
             CamPlaceEnt *e = &((CamPlaceEnt *)(ps + 0x20))[k];
-            long mask = e->mask & 0x1F8000;
+            EE_LONG mask = e->mask & 0x1F8000;
             last = m - 1;
             for (i = 0; i < n; i++) {
                 if (seg[i].f18 != mask && seg[i].f18 != 0x1F8000)
@@ -624,7 +625,7 @@ static void changeCameraMode(GameCamera *p, int mgr)
     s->x228 = 0;
     s->x22C = s->yawSpeed;
     s->x230 = s->pitchSpeed;
-    __asm__ __volatile__("" ::: "memory");
+    ASM_BARRIER_VOLATILE("" ::: "memory");
     switch (p->mode) {
     case 0: exitAllModes(s, p, mgr); return;
     case 1: startMode1(s, p->x2C44, mgr); return;
@@ -1080,18 +1081,18 @@ static void stepDefaultMode(CameraWork *s, char *g, void *arg)
         char *to;
 
         {
-            register float a asm("$f12") = 0.83333337f;
-            register float b asm("$f13") = 0.099999998f;
-            register float c asm("$f14") = 0.39999998f;
+            register float a REGPIN("$f12") = 0.83333337f;
+            register float b REGPIN("$f13") = 0.099999998f;
+            register float c REGPIN("$f14") = 0.39999998f;
 
             getRegion(&region, &radius, pos, cam, get_camera_collision_data_base_filter_radius(a, b, c));
         }
         {
             void *grp = get_camera_move_collision_group(arg);
             void *rid = CAM_get_target_riding_obj(s->target);
-            register float a asm("$f12") = 0.83333337f;
-            register float b asm("$f13") = 0.099999998f;
-            register float c asm("$f14") = 0.39999998f;
+            register float a REGPIN("$f12") = 0.83333337f;
+            register float b REGPIN("$f13") = 0.099999998f;
+            register float c REGPIN("$f14") = 0.39999998f;
 
             create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
         }
@@ -1291,7 +1292,7 @@ static void stepYawPitchMode(CameraWork *s, char *g, char *prm, void *arg)
     if (CAM_is_visible_now_target_visibility(vis) == 0 && ({
             safe = is_safety_camera_default_angle(s->defaultAngle);
             one = 1;
-            __asm__("" : "+r"(one));
+            ASM_BARRIER("" : "+r"(one));
             safe == one;
         })) {
         avoid = one;
@@ -1328,18 +1329,18 @@ static void stepYawPitchMode(CameraWork *s, char *g, char *prm, void *arg)
     col = (char *)&s->x17B0;
     out = (char *)&s->next.pos;
     {
-        register float a asm("$f12") = 0.83333337f;
-        register float b asm("$f13") = 0.099999998f;
-        register float c asm("$f14") = 0.39999998f;
+        register float a REGPIN("$f12") = 0.83333337f;
+        register float b REGPIN("$f13") = 0.099999998f;
+        register float c REGPIN("$f14") = 0.39999998f;
 
         GetCollisionDBRegion(&region, &radius, pos, cam, get_camera_collision_data_base_filter_radius(a, b, c));
     }
     {
         void *grp = get_camera_move_collision_group(arg);
         void *rid = CAM_get_target_riding_obj(s->target);
-        register float a asm("$f12") = 0.83333337f;
-        register float b asm("$f13") = 0.099999998f;
-        register float c asm("$f14") = 0.39999998f;
+        register float a REGPIN("$f12") = 0.83333337f;
+        register float b REGPIN("$f13") = 0.099999998f;
+        register float c REGPIN("$f14") = 0.39999998f;
 
         create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
     }
@@ -1398,7 +1399,7 @@ static void stepMode2(CameraWork *cam, CameraMode2Work *g, void *arg)
     int done;
     char *c;
     char *vis;
-    register int one asm("$21");
+    register int one REGPIN("$21");
     int two;
     int one2;
     float *dirp;
@@ -1456,7 +1457,7 @@ static void stepMode2(CameraWork *cam, CameraMode2Work *g, void *arg)
     p.g.i = 0;
     p.h.i = 0;
     stepYawPitchMode(cam, g->x004, &p, arg);
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     cam->xF38 = p.g.i;
     cam->xF3C = p.h.i;
     if (g->x094 == two) {
@@ -1626,8 +1627,8 @@ static void stepMode4(CameraWork *cam, char *g, void *arg)
     }
     if (ok == 0 && GAMEUTIL_get_yaw_pitch_by_direction(py, pp, cam->xF20) == 1) {
         {
-            register float y asm("$f12") = *py;
-            register float z asm("$f13") = 0.0f;
+            register float y REGPIN("$f12") = *py;
+            register float z REGPIN("$f13") = 0.0f;
             *py = GAMEUTIL_increase_yaw(0, y, z);
         }
         *pp = GAMEUTIL_increase_pitch_limit_clip(0, 0, *pp, 0.0f, pmin * DEG2, pmax * DEG2);
@@ -1721,8 +1722,8 @@ static void stepMode5(CameraWork *cam, char *g, void *arg)
     }
     if (ok == 0 && GAMEUTIL_get_yaw_pitch_by_direction(py, pp, cam->xF20) == 1) {
         {
-            register float y asm("$f12") = *py;
-            register float z asm("$f13") = 0.0f;
+            register float y REGPIN("$f12") = *py;
+            register float z REGPIN("$f13") = 0.0f;
             *py = GAMEUTIL_increase_yaw(0, y, z);
         }
         *pp = GAMEUTIL_increase_pitch_limit_clip(0, 0, *pp, 0.0f, pmin * DEG2, pmax * DEG2);
@@ -1837,17 +1838,17 @@ static void stepMode6(CameraWork *s, char *g, void *arg)
         pitch = get_merge_pitch_nico_yaw_pitch_cntrl(nico);
         CAM_reset_view_cut_avoid_cntrl(s->viewCut, 0);
     } else if (is_safety_camera_default_angle(s->defaultAngle) == r) {
-        register char *vc asm("$17");
-        register char *gc asm("$18");
-        register float *dp asm("$16");
+        register char *vc REGPIN("$17");
+        register char *gc REGPIN("$18");
+        register float *dp REGPIN("$16");
         game = get_game_camera(arg);
         vc = s->viewCut;
         {
-            register float y asm("$f12") = yaw;
+            register float y REGPIN("$f12") = yaw;
             gc = game + 0x2C44;
             dp = &D_0017B720;
             {
-                register char *ss asm("$5") = s;
+                register char *ss REGPIN("$5") = s;
                 yaw = CAM_get_update_yaw_by_view_cut_avoid_cntrl(vc, ss, gc, y, s->xF30, *dp);
             }
         }
@@ -1882,17 +1883,17 @@ static void stepMode6(CameraWork *s, char *g, void *arg)
     col = (char *)&s->x17B0;
     out = (char *)&s->next.pos;
     {
-        register float a asm("$f12") = 0.83333337f;
-        register float b asm("$f13") = 0.099999998f;
-        register float c asm("$f14") = 0.39999998f;
+        register float a REGPIN("$f12") = 0.83333337f;
+        register float b REGPIN("$f13") = 0.099999998f;
+        register float c REGPIN("$f14") = 0.39999998f;
         GetCollisionDBRegion(region, &radius, pos, cam, get_camera_collision_data_base_filter_radius(a, b, c));
     }
     {
         void *grp = get_camera_move_collision_group(arg);
         void *rid = CAM_get_target_riding_obj(s->target);
-        register float a asm("$f12") = 0.83333337f;
-        register float b asm("$f13") = 0.099999998f;
-        register float c asm("$f14") = 0.39999998f;
+        register float a REGPIN("$f12") = 0.83333337f;
+        register float b REGPIN("$f13") = 0.099999998f;
+        register float c REGPIN("$f14") = 0.39999998f;
         create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
     }
     get_camera_collision_data(col, s, pos, cam, db, region, look,
@@ -2075,7 +2076,7 @@ static void advanceLwsMode(LwsMode *a, void *b, void *c, int force)
         if (a->x094 != 0 || a->x0FC != 0 || *(int *)((char *)a + 0xF8) != 0) {
             a->x08C = 3;
         } else if (a->x0D8 == 0) {
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             a->x08C = 4;
         } else {
                 if (a->x104 < 0.0f) {
@@ -2102,7 +2103,7 @@ static inline int isInvertZ(char *prm)
 static inline float getViewDist(char *data)
 {
     if (*(int *)((char *)data + 0x80) == 1) {
-        __asm__("");
+        ASM_BARRIER("");
         return *(float *)((char *)data + 0x84);
     }
     return -1.0f;
@@ -2111,7 +2112,7 @@ static inline float getViewDist(char *data)
 static inline float getLookLength(int kind, void *target, void *look, void *posi)
 {
     Vec4 v;
-    register float len __asm__("$f14");
+    register float len REGPIN("$f14");
 
     if (usesOwnLookAt(kind) == 1) {
         len = vu0_dist3(look, posi);
@@ -2135,7 +2136,7 @@ static inline void setLookLength(void *look, void *posi, float len)
         float ratio = len / vu0_length3(&v);
 
         vu0_scale3(&v, &v, ratio);
-        __asm__("" : "+m"(v) : "f"(len));
+        ASM_BARRIER("" : "+m"(v) : "f"(len));
     }
     vu0_add3(look, posi, &v);
 }
@@ -2219,7 +2220,7 @@ static void calcLwsCamera(LwsMode *m, CameraWork *cm, void *cam)
         }
     }
     if (*(int *)((char *)data + 0x80) == 1) {
-        __asm__("");
+        ASM_BARRIER("");
         m->x224 = *(float *)((char *)data + 0x84);
     } else {
         m->x224 = -1.0f;
@@ -2329,7 +2330,7 @@ static void getCameraDirection(float *dir, float *pos, LwsMode *mode, CameraWork
     } else if (t == 5) {
         {
             /* The Original loads 0xE0 into $f1 and 0xE4 into $f0. */
-            register float a __asm__("$f1") = mode->x0E0;
+            register float a REGPIN("$f1") = mode->x0E0;
             tmp.x = a;
             tmp.y = mode->x0E4;
             tmp.z = mode->x0E8;
@@ -2378,7 +2379,7 @@ static void stepLwsFixedMode(CameraWork *self, LwsMode *src, void *arg)
     char *pa;
     char *pb;
     char *pe;
-    register char *ps asm("$16");
+    register char *ps REGPIN("$16");
 
     cam = get_game_camera(arg);
     ps = src->x230;
@@ -2396,9 +2397,9 @@ static void stepLwsFixedMode(CameraWork *self, LwsMode *src, void *arg)
         ps = *(char **)&src->x0CC;
         pe = (char *)&self->next.pos;
         if (checkCollisionBothWays(&hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
-            __asm__("" : : "m"(h1), "m"(h2), "m"(h3), "m"(h4));
+            ASM_BARRIER("" : : "m"(h1), "m"(h2), "m"(h3), "m"(h4));
             ConvertFromCollisionPointToDynamics(&dyn, &hit);
-            { register s128 *d2 asm("$6") = &dyn;
+            { register s128 *d2 REGPIN("$6") = &dyn;
             get_camera_position_float_by_hit_collision(pe, pb, d2, self->finder1, arg, ps, 0,
                                                        src->x0BC, src->x0C0);
             }
@@ -2427,13 +2428,13 @@ static void stepLwsFixedMode(CameraWork *self, LwsMode *src, void *arg)
         self->x1834 = 1;
     self->x1838 = self->x17BC;
     CAM_doit_camera_warp_cntrl(self->warp, self, -1.0f, -1.0f, -1.0f, D_0017B720);
-    __asm__("" : : "m"(padA), "m"(padB));
+    ASM_BARRIER("" : : "m"(padA), "m"(padB));
 }
 
 /* LWS movie camera mode step. */
 static void stepLwsMovieMode(CameraWork *self, char *src_, void *arg)
 {
-    register char *src asm("$17") = src_;
+    register char *src REGPIN("$17") = src_;
     s128 hit[5];
     s128 dyn;
     s128 padA;
@@ -2462,7 +2463,7 @@ static void stepLwsMovieMode(CameraWork *self, char *src_, void *arg)
         pe = (char *)&self->next.pos;
         if (checkCollisionBothWays(hit, (s128 *)pa, (s128 *)pb, arg, ps) == mode) {
             ConvertFromCollisionPointToDynamics(&dyn, hit);
-            { register s128 *d2 asm("$6") = &dyn;
+            { register s128 *d2 REGPIN("$6") = &dyn;
             get_camera_position_float_by_hit_collision(pe, pb, d2, self->finder1, arg, ps, 0,
                                                        *(float *)(src + 0xBC), *(float *)(src + 0xC0));
             }
@@ -2491,7 +2492,7 @@ static void stepLwsMovieMode(CameraWork *self, char *src_, void *arg)
         self->x1834 = 1;
     self->x1838 = self->x17BC;
     CAM_doit_camera_warp_cntrl(self->warp, self, -1.0f, -1.0f, -1.0f, D_0017B720);
-    __asm__("" : : "m"(padA), "m"(padB));
+    ASM_BARRIER("" : : "m"(padA), "m"(padB));
 }
 
 /* Zero positions, Z up, default distance. */
@@ -2807,11 +2808,11 @@ void end_stream_lws_movie_playing_game_camera(void *arg0)
 int compel_end_lws_movie_mode_game_camera(int id)
 {
     char *base = get_game_camera(id) + 0x34E0;
-    register int hit __asm__("$3");
+    register int hit REGPIN("$3");
 
     {
         int type = *(int *)(get_game_camera(id) + 0x1360);
-        register int lws __asm__("$2");
+        register int lws REGPIN("$2");
 
         lws = 8;
         if (type == lws || get_main_type_camera_lws_animation() != 0)
@@ -2820,7 +2821,7 @@ int compel_end_lws_movie_mode_game_camera(int id)
             hit = 0;
     }
     {
-        register int one __asm__("$2") = 1;
+        register int one REGPIN("$2") = 1;
 
         if (hit == one) {
             int cur = *(int *)(base + 0x90);
@@ -3770,7 +3771,7 @@ static void updateFollowSpring(SpringPos *w, float *prm, int on, s128 *pos)
     one = 1;
     if (w->state == 0) {
         /* The Original compares against the $a3 it loaded for the doit call. */
-        register int k asm("$7") = 1;
+        register int k REGPIN("$7") = 1;
 
         if (on == k) {
             ((IntOrQuad *)&w->state)->i = on;

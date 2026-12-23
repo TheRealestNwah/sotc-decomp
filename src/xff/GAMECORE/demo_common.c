@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gamecore/demo_common.h"
 
 typedef struct {
@@ -180,7 +181,7 @@ void demo_common(void)
             w->seg = stagemanager_getStageNumberWithStageDataStrptr(w->res + 0x10);
             if (w->seg > 0) {
                 sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, w->seg, sp.i);
-                { register int one __asm__("$2") = 1; w->state = one; }
+                { register int one REGPIN("$2") = 1; w->state = one; }
             } else {
                 w->state = 6;
             }

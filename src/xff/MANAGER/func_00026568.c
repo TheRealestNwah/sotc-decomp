@@ -1,7 +1,9 @@
+#include "port.h"
+
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
 extern volatile int gsRegBegin(void);
-extern void gsReg(int, long);
+extern void gsReg(int, EE_LONG);
 extern void gsRegEnd(void);
 
 typedef struct {
@@ -11,20 +13,20 @@ typedef struct {
     float y1;
 } Rect;
 
-static inline long xyz(float fx, float fy, int off)
+static inline EE_LONG xyz(float fx, float fy, int off)
 {
     int x = (int)fx;
     int y = (int)fy;
 
     x = (x << 4) + (int)((fx - x) * 16.0f) + off;
     y = (y << 4) + (int)((fy - y) * 16.0f) + off;
-    return x | ((long)y << 16);
+    return x | ((EE_LONG)y << 16);
 }
 
 /* Draws the outline of a rectangle on the topmost layer. */
 static void func_00026568(Rect *r)
 {
-    long z = 0xFFFFFFFF00000000;
+    EE_LONG z = 0xFFFFFFFF00000000;
     int off = 0x8000;
 
     iosDlPushLayer(0x1A);

@@ -1,3 +1,4 @@
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/worm_ik.h"
@@ -21,7 +22,7 @@ static inline void hermite(float *w, float u)
 
 static inline void quatPosToMatrix(float *out0, float *quat, float *pos)
 {
-    register float *out __asm__("$2") = out0;
+    register float *out REGPIN("$2") = out0;
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -67,7 +68,7 @@ static inline float absf(float x)
 static inline void slerpTo(Vec4 *dst0, Vec4 *q, float t)
 {
     Vec4 c;
-    register Vec4 *p __asm__("$6") = &c;
+    register Vec4 *p REGPIN("$6") = &c;
     Vec4 *dst = dst0;
     float r;
     float dv;
@@ -105,13 +106,13 @@ static inline void slerpTo(Vec4 *dst0, Vec4 *q, float t)
 static inline void slerpTo2(Vec4 *dst0, Vec4 *q, float t)
 {
     Vec4 c;
-    register Vec4 *p __asm__("$5") = &c;
-    register Vec4 *dst __asm__("$4");
+    register Vec4 *p REGPIN("$5") = &c;
+    register Vec4 *dst REGPIN("$4");
     float r;
     float dv;
 
     dst = dst0;
-    __asm__("" : "+r"(dst));
+    ASM_BARRIER("" : "+r"(dst));
     c.q = dst->q;
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
@@ -197,7 +198,7 @@ static inline void quatPosToMatrixGap(float *out, float *quat, float *pos)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat) : "memory");
-    __asm__("");
+    ASM_BARRIER("");
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
@@ -350,11 +351,11 @@ void initWormIKWork(int obj, float k)
 {
     WormWork *w = (WormWork *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
     ObjCharacter *chr = GetCharacterClass(obj);
-    register char *s5 __asm__("$21") = (char *)chr->skeleton;
+    register char *s5 REGPIN("$21") = (char *)chr->skeleton;
     float sum = 0.0f;
     int i = 0x1F, cnt;
-    register int n __asm__("$3");
-    register int m __asm__("$5");
+    register int n REGPIN("$3");
+    register int m REGPIN("$5");
     char *q, *z;
     char *p;
 
@@ -381,9 +382,9 @@ void initWormIKWork(int obj, float k)
     } while (--cnt != 0);
     } else {
         m = n;
-        __asm__("");
+        ASM_BARRIER("");
     }
-    { register int d __asm__("$2") = m - 1; sum = sum / (float)d; }
+    { register int d REGPIN("$2") = m - 1; sum = sum / (float)d; }
     w->unk129B = 1;
     w->bounceRate = 10.0f;
     w->gravity = -7.3499999f;
@@ -450,7 +451,7 @@ static void turnWormJoint(void *out, WormCtrl *n, void *a, void *b, void *q, voi
         float *dst = dq;
         float *z = ZUnitVector.f;
         float *up = z;
-        __asm__("" : "+r"(up) : "r"(z), "r"(dst) : "$5");
+        ASM_BARRIER("" : "+r"(up) : "r"(z), "r"(dst) : "$5");
         GetDifferencialQuaternionWithNoRegularize(dst, dir, z, up);
     }
     if (opt != 0) {
@@ -463,7 +464,7 @@ static void turnWormJoint(void *out, WormCtrl *n, void *a, void *b, void *q, voi
         GetLimitationQuaternion(dq, dq, 2.0f * (deg * 0.0174532924f));
         do {
             *(s128 *)(char *)&((s128 *)(char *)n->rot)[n->idx] = *(s128 *)dq;
-            __asm__ __volatile__("" : : : "memory");
+            ASM_BARRIER_VOLATILE("" : : : "memory");
         } while (0);
     }
     GetMotionMatrixOfTargetFromParent(n->mtx, n->xC, n->motion, n->rot, n->xB4, n->xB8, n->idx);
@@ -485,7 +486,7 @@ void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
         vu0_unit3(&dir);
         if (0.0f <= wk->bankInterpSec) {
             Vec4 fwd;
-            register int *n __asm__("$20");
+            register int *n REGPIN("$20");
             ObjLayout *lay = GetLayoutClass(id);
             float t = wk->bankInterpSec;
             float len = vu0_length3b(lay->vel);
@@ -515,7 +516,7 @@ void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
                 t = getRatioFromInterp(t, gcGlobalVar.f190);
                 GetQuaternionByAxisDirZY(&q, &fwd, &YUnitVector);
                 {
-                    register char *b __asm__("$2") = (char *)((D_0017B8C8 << 4) + (int)wk);
+                    register char *b REGPIN("$2") = (char *)((D_0017B8C8 << 4) + (int)wk);
 
                     slerpTo2((Vec4 *)(b + 0xA20), &q, t);
                 }
@@ -531,7 +532,7 @@ void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
     {
         int *n = &D_0017B8C8;
 
-        __asm__("" : : "r"(n));
+        ASM_BARRIER("" : : "r"(n));
         wk->rot[*n].q = m->rot[m->idx].q;
         vu0_normalize4(&wk->rot[*n]);
     }
@@ -568,9 +569,9 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
     float len;
 
     if (*(signed char *)(wk + 0x1298) != 0) {
-        register char *b10 __asm__("$2") = *(char **)(m + 0x10);
-        register int ix __asm__("$3") = *(int *)(m + 0x14);
-        register char *src __asm__("$3");
+        register char *b10 REGPIN("$2") = *(char **)(m + 0x10);
+        register int ix REGPIN("$3") = *(int *)(m + 0x14);
+        register char *src REGPIN("$3");
         src = (char *)((ix << 6) + (int)*(char **)(b10 + 8)) + 0x10;
         len = vu0_length3b(src);
         lay = GetLayoutClass(s2);
@@ -581,7 +582,7 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, sp, sp + 0x10);
         } else {
-            { register char *e __asm__("$9") = wk + D_0017B8C8 * 0x50;
+            { register char *e REGPIN("$9") = wk + D_0017B8C8 * 0x50;
             ((NodeFallback)turnWormJoint)(*(float *)(e + 0x40), e + 0x10, ctrl, e - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, e + 0x60, 0); }
@@ -592,8 +593,8 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
     } else {
         *(s128 *)(wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)((char *)&((char (*)[0x40])*(char **)(m +
                 8))[*(int *)(m + 0x14)] + 0x30);
-        __asm__ __volatile__("" ::: "memory");
-        { register char *sp2 __asm__("$3") = (char *)((*(int *)(m + 0x14) << 4) + (int)*(char **)(m + 0xC));
+        ASM_BARRIER_VOLATILE("" ::: "memory");
+        { register char *sp2 REGPIN("$3") = (char *)((*(int *)(m + 0x14) << 4) + (int)*(char **)(m + 0xC));
           *(s128 *)(wk + D_0017B8C8 * 0x10 + 0xA20) = *(s128 *)sp2; }
     }
 }
@@ -601,7 +602,7 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
 /* Head of a worm that follows: records its trail, or restarts it from the model's pose. */
 void nico_calcWormGenealogicalNodeHead(WormCtrl *arg)
 {
-    register int scratch asm("$10");
+    register int scratch REGPIN("$10");
     WormWork *w;
     int i;
 
@@ -610,9 +611,9 @@ void nico_calcWormGenealogicalNodeHead(WormCtrl *arg)
     /* Reserve t2 across the test on the call path. That makes ee-gcc
        annul the counter address load in the delay slot on that path.
        The empty constraints emit no code and no C value depends on t2. */
-    __asm__ __volatile__("" : "=r"(scratch) : "r"(arg));
+    ASM_BARRIER_VOLATILE("" : "=r"(scratch) : "r"(arg));
     if (w->unk1298 != 0) {
-        __asm__ __volatile__("" : : "r"(scratch));
+        ASM_BARRIER_VOLATILE("" : : "r"(scratch));
         nico_calcWormGenealogicalNodeHeadBase(arg);
         recordTrail(&w->trail, &w->node[1].position, &B_001A5B50);
     } else {
@@ -843,14 +844,14 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
     vu0_axisY(sp, wk->rot);
     if (wk->unk129A == 0) {
         {
-        register char * pa1 __asm__("$5");
-        register int pa2 __asm__("$6");
-        register char * pa3 __asm__("$7");
-        register char * pt0 __asm__("$8");
+        register char * pa1 REGPIN("$5");
+        register int pa2 REGPIN("$6");
+        register char * pa3 REGPIN("$7");
+        register char * pt0 REGPIN("$8");
         cc = GetCharacterClass(s2);
         {
-        register int i0 __asm__("$2") = D_0017B8C8;
-        register char *e0 __asm__("$4");
+        register int i0 REGPIN("$2") = D_0017B8C8;
+        register char *e0 REGPIN("$4");
         pa1 = m; pa2 = s2;
         e0 = (char *)wk + i0 * 0x50;
         *(s128 *)((char *)wk + i0 * 0x10 + 0xC20) = *(s128 *)(e0 + 0x10);
@@ -868,15 +869,15 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
         GetQuaternionByAxisDirZY((char *)*(int *)(m + 4) + *(int *)(m + 0x14) * 0x10, sp + 0x10, sp);
         GetMotionMatrix(*(int *)(m + 8), *(int *)(m + 0xC), *(int *)(m + 0x10), *(int *)(m + 4), *(int *)(m + 0xB4),
                 *(int *)(m + 0xB8));
-        { int dd = D_0017B8C8; register int o2 __asm__("$2") = *(int *)(m + 0x14);
+        { int dd = D_0017B8C8; register int o2 REGPIN("$2") = *(int *)(m + 0x14);
         o2 = o2 * 0x10;
         o2 = o2 + *(int *)(m + 4);
         *(s128 *)((char *)wk + dd * 0x10 + 0xA20) = *(s128 *)o2; }
-        { register int i2 __asm__("$2") = D_0017B8C8;
+        { register int i2 REGPIN("$2") = D_0017B8C8;
         i2 = i2 * 0x10;
         e = (char *)(i2 + (int)wk) + 0xA20; }
         vu0_normalize4(e);
-        { register int n __asm__("$3") = D_0017B8C8; D_0017B8CC = 0; D_0017B8C8 = n + 1; }
+        { register int n REGPIN("$3") = D_0017B8C8; D_0017B8CC = 0; D_0017B8C8 = n + 1; }
         return;
     }
     nico_calcWormGenealogicalNodeHeadBase(ctrl);

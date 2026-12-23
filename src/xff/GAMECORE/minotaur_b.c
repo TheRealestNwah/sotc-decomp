@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "port.h"
 #include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
@@ -51,7 +52,7 @@ extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootR_Right;
 extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Front;
 extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Back;
 extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Left;
-extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
+extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
@@ -59,7 +60,7 @@ extern void scrRunM(int);
 
 static int minotaurBRealColJudge(void *surface);
 static void minotaurBMain(int *boss);
-static int minotaurBAttrColJudge(void *p, unsigned long *m);
+static int minotaurBAttrColJudge(void *p, unsigned EE_LONG *m);
 
 void nico_BossMinotaurStart(void)
 {
@@ -232,7 +233,7 @@ static void minotaurBMain(int *boss)
     }
 }
 
-static int minotaurBAttrColJudge(void *p, unsigned long *m)
+static int minotaurBAttrColJudge(void *p, unsigned EE_LONG *m)
 {
     return m[1] == (*GetCollisionDBAttributeAdr(p) & m[0]);
 }

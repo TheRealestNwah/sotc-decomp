@@ -1,9 +1,11 @@
 #ifndef KERNEL_IOSMVEC_H
 #define KERNEL_IOSMVEC_H
 
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
-typedef struct { long lo, hi; } Mvec;
+typedef struct { EE_LONG lo, hi; } Mvec;
 
 void iosMvecZero(s128 *v);
 void iosMvecAllOnes(s128 *v);

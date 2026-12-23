@@ -1,6 +1,8 @@
 #ifndef CONTROL_CLASS_H
 #define CONTROL_CLASS_H
 
+#include "port.h"
+
 /* What moves a character: the pad, a script or the AI (ObjCharacter's control). MANAGER character_control.c runs it,
  * GAMECORE scripts write to it. */
 
@@ -34,7 +36,7 @@ typedef struct {
     float last6C;
     int on70;
     float hold74;
-    unsigned long flags;
+    unsigned EE_LONG flags;
 } CtrlInput; /* 0x80 bytes */
 
 /* What the character is doing, in its own frame. */
@@ -75,8 +77,8 @@ typedef struct {
     CtrlInput now;
     CtrlInput prev;
     CtrlState state;
-    long scriptBits; /* 0x1C0: script controls that are on, one bit each */
-    long outsideBits; /* 0x1C8: the same, set by CharaCtrlSetOutsideScriptCtrlStatus */
+    EE_LONG scriptBits; /* 0x1C0: script controls that are on, one bit each */
+    EE_LONG outsideBits; /* 0x1C8: the same, set by CharaCtrlSetOutsideScriptCtrlStatus */
     ScriptControlButtonCallBack button;
     int x1EC;
 } CharaControl;

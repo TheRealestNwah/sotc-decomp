@@ -1,6 +1,8 @@
 #ifndef KERNEL_VSCHEDULER_H
 #define KERNEL_VSCHEDULER_H
 
+#include "port.h"
+
 typedef struct {
     void (*func)(int);
     int arg;
@@ -45,6 +47,6 @@ void iosSetISchedulerSubthreadTask(void (*arg0)(void));
 void iosSetIVSyncMode(int arg0);
 int iosGetIVSyncMode(void);
 void vschedSetNextFrameForceGarbage(void);
-long GetGarbageTime(void);
+EE_LONG GetGarbageTime(void);
 
 #endif /* KERNEL_VSCHEDULER_H */

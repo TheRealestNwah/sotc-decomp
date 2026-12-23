@@ -1,6 +1,7 @@
 #ifndef MANAGER_CAMERA_BLUR_H
 #define MANAGER_CAMERA_BLUR_H
 
+#include "port.h"
 #include "common.h"
 
 /* A screen rectangle in 1/16 pixels, or an RGBA colour. */
@@ -15,7 +16,7 @@ typedef union {
 } BlurVec;
 
 typedef struct {
-    long d[0x6A0 / 8];
+    EE_LONG d[0x6A0 / 8];
 } BlurCamera;
 
 void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, float angle,

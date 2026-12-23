@@ -5,6 +5,9 @@
    the stack, so gcc emits the table initializers into .rodata (RO_0017CB00,
    RO_0017CB10; the latter shared by omakeGetAndSelectCls and
    _omakeSelectFlagCls). */
+
+#include "port.h"
+
 typedef struct { int w[0x50 / 4]; } S50;
 typedef struct { int w[0x68 / 4]; } S68;
 typedef struct { int w[0x190 / 4]; } S190;
@@ -44,7 +47,7 @@ extern int B_00184790;
 extern int B_00184794;
 extern int B_00184798;
 extern int B_0018479C;
-extern long B_001847A0;
+extern EE_LONG B_001847A0;
 extern float B_001847A8[];
 
 typedef struct {
@@ -384,12 +387,12 @@ void setSavedGameTime(int arg0)
     B_0018478C = arg0;
 }
 
-void getSavedClock(long *arg0)
+void getSavedClock(EE_LONG *arg0)
 {
     *arg0 = B_001847A0;
 }
 
-void setSavedClock(long *arg0)
+void setSavedClock(EE_LONG *arg0)
 {
     B_001847A0 = *arg0;
 }
@@ -576,13 +579,13 @@ void omakeGetAndSelectSet(int i)
 /* Sets the clear-game hot start bit. */
 void setClearGameHotStartFlag(int arg0)
 {
-    *(long *)&B_00184778 = (*(long *)&B_00184778 & ~0x100) | ((arg0 & 1) << 8);
+    *(EE_LONG *)&B_00184778 = (*(EE_LONG *)&B_00184778 & ~0x100) | ((arg0 & 1) << 8);
 }
 
 /* Returns the clear-game hot start bit. */
 int getClearGameHotStartFlag(void)
 {
-    return (int)(*(long *)&B_00184778 >> 8) & 1;
+    return (int)(*(EE_LONG *)&B_00184778 >> 8) & 1;
 }
 
 /* Writes the 0x88-byte option block to the memory card file. */

@@ -2,6 +2,7 @@
  * and without antialiasing); line objects and the debugLineObject calls chain them with their own
  * colour, matrix and scale. The builders' q++ steps over the header reproduce the Original's loop
  * size, which decides what gcc hoists out of the outer loop. */
+#include "port.h"
 #include "vu0.h"
 #include "manager/lineObject.h"
 
@@ -233,14 +234,14 @@ static inline s64 gsPrim(int type, int aa)
             set->pkt[i][5] = 0;                                                                   \
             set->pkt[i][6] = 0x1000101;                                                           \
             set->pkt[i][7] = 0x6C0103A0;                                                          \
-            *(s64 *)(set->pkt[i] + 8) = (gsPrim(type, aa) << 47) | 0x1000400000008000L | first;   \
+            *(s64 *)(set->pkt[i] + 8) = (gsPrim(type, aa) << 47) | 0x1000400000008000LL | first;   \
             *(s64 *)(set->pkt[i] + 10) = 4;                                                       \
             set->pkt[i][12] = 0;                                                                  \
             set->pkt[i][13] = 0;                                                                  \
             set->pkt[i][14] = 0;                                                                  \
             set->pkt[i][15] = 0x6C018000 + (count << 16);                                         \
-            *(s64 *)(set->pkt[i] + 18) = 0xDF00000004L;                                           \
-            *(s64 *)(set->pkt[i] + 16) = (gsPrim(type2, aa) << 47) | 0x1000400000008000L | count; \
+            *(s64 *)(set->pkt[i] + 18) = 0xDF00000004LL;                                           \
+            *(s64 *)(set->pkt[i] + 16) = (gsPrim(type2, aa) << 47) | 0x1000400000008000LL | count; \
             q = set->pkt[i];                                                                      \
             STEP20(q);                                                                            \
             for (j = 0; j < count; j++) {                                                         \
@@ -294,16 +295,16 @@ static void *func_00018778(int aa)
         int cycle;
         int unpack;
         int nloop = 4;
-        s64 nregs = 0xDF00000000L;
+        s64 nregs = 0xDF00000000LL;
         Quad *p = (Quad *)set->pkt[k];
 
-        __asm__ volatile("");
+        ASM_BARRIER_VOLATILE("");
         cycle = 0x1000101;
-        __asm__ volatile("" : "+r"(cycle));
+        ASM_BARRIER_VOLATILE("" : "+r"(cycle));
         unpack = 0x6C0103A0;
-        __asm__ volatile("" : "+r"(unpack));
+        ASM_BARRIER_VOLATILE("" : "+r"(unpack));
         p[1].w[2] = cycle;
-        __asm__("" : "+m"(p[1].w[2]));
+        ASM_BARRIER("" : "+m"(p[1].w[2]));
         p[1].w[3] = unpack;
         p[0].l[0] = 0x60000026;
         p[0].w[2] = 0x10000000;
@@ -311,13 +312,13 @@ static void *func_00018778(int aa)
         p[1].w[0] = 0;
         p[1].w[1] = 0;
         prim = ((s64)aa << 7) | (aa == 0 ? 0x42 : 2);
-        p[2].l[0] = (prim << 47) | 0x1000400000008002L;
+        p[2].l[0] = (prim << 47) | 0x1000400000008002LL;
         p[2].l[1] = nloop;
         p[3].w[0] = 0x10000000;
         p[3].w[1] = 0;
         p[3].w[2] = 0;
         p[3].w[3] = 0x6C228000;
-        p[4].l[0] = (prim << 47) | 0x1000400000008021L;
+        p[4].l[0] = (prim << 47) | 0x1000400000008021LL;
         p[4].l[1] = nregs | nloop;
         q = (int *)(p + 5);
         for (i = 0; i < 33; i++) {
@@ -370,7 +371,7 @@ static void *func_000189B0(int aa)
     for (k = 0; k < 2; k++) {
         int i;
         int nloop = 4;
-        s64 nregs = 0xDF00000000L;
+        s64 nregs = 0xDF00000000LL;
         s64 tag;
         int *q;
         Quad *p = (Quad *)set->pkt[k];
@@ -382,7 +383,7 @@ static void *func_000189B0(int aa)
         p[1].w[1] = 0;
         p[1].w[2] = cycle.w;
         p[1].w[3] = 0x6C0103A0;
-        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         p[2].l[1] = nloop;
         p[3].w[0] = 0;
         p[3].w[1] = 0;
@@ -390,7 +391,7 @@ static void *func_000189B0(int aa)
         p[3].w[3] = 0x6C038000;
         q = (int *)p;
         STEP16(q);
-        tag = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        tag = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         for (i = 0; i < 12; i++) {
             *(s64 *)q = tag;
             q += 2;
@@ -431,7 +432,7 @@ static void *func_00018BC0(int aa)
         vif = 0x6000015C;
         p[1].w[2] = 0x1000101;
         p[1].w[3] = 0x6C0103A0;
-        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         p[3].w[3] = 0x6C0E8000;
         p[0].l[0] = vif;
         p[0].w[2] = 0x10000000;
@@ -452,7 +453,7 @@ static void *func_00018BC0(int aa)
                 float s = iosGetSinf(a);
                 float c = iosGetCosf(a);
 
-                *(s64 *)q = prim | 0x100040000000800DL;
+                *(s64 *)q = prim | 0x100040000000800DLL;
                 q += 2;
                 *(s64 *)q = (s64)regs << 32 | nloop;
                 q += 2;
@@ -478,7 +479,7 @@ static void *func_00018BC0(int aa)
                 float s = iosGetSinf(a);
                 float c = iosGetCosf(a);
 
-                *(s64 *)q = prim | 0x100040000000800DL;
+                *(s64 *)q = prim | 0x100040000000800DLL;
                 q++;
                 q++;
                 *(s64 *)q = (s64)regs << 32 | nloop;
@@ -535,7 +536,7 @@ static void *func_00019040(int aa)
         vif = 0x600000BB;
         p[1].w[2] = 0x1000101;
         p[1].w[3] = 0x6C0103A0;
-        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         p[3].w[3] = 0x6C0D8000;
         prim = gsPrim(2, aa) << 47;
         p[0].l[0] = vif;
@@ -553,7 +554,7 @@ static void *func_00019040(int aa)
             float y;
             unsigned long long last;
 
-            *(s64 *)q = 0x100040000000800CL;
+            *(s64 *)q = 0x100040000000800CLL;
             *(s64 *)q = prim | *(s64 *)q;
             q++;
             q++;
@@ -607,7 +608,7 @@ static void *func_00019040(int aa)
                     v.f[3] = 1.0f;
                     *(Quad *)&hi = *(Quad *)&v;
                 }
-                *(s64 *)q = prim | 0x1000400000008002L;
+                *(s64 *)q = prim | 0x1000400000008002LL;
                 q++;
                 q++;
                 *(s64 *)q = (s64)regs << 32 | nloop;
@@ -657,7 +658,7 @@ static void *func_000194B8(int aa)
         p[0].l[0] = vif;
         p[1].w[2] = 0x1000101;
         p[1].w[3] = 0x6C0103A0;
-        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        p[2].l[0] = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         p[3].w[3] = 0x6C0E8000;
         p[0].w[3] = 0;
         p[1].w[0] = 0;
@@ -677,7 +678,7 @@ static void *func_000194B8(int aa)
             for (i = 0; i < 11; i++) {
                 float r;
 
-                *(s64 *)q = prim | 0x100040000000800DL;
+                *(s64 *)q = prim | 0x100040000000800DLL;
                 q++;
                 q++;
                 *(s64 *)q = (s64)regs << 32 | nloop;
@@ -723,7 +724,7 @@ static void *func_000194B8(int aa)
                         v.f[3] = 1.0f;
                         *(Quad *)&hi = *(Quad *)&v;
                     }
-                    *(s64 *)q = prim | 0x1000400000008002L;
+                    *(s64 *)q = prim | 0x1000400000008002LL;
                     q += 2;
                     *(s64 *)q = (s64)regs << 32 | nloop;
                     q += 2;
@@ -771,14 +772,14 @@ static void *func_00019900(int aa)
         set->pkt[i][5] = 0;
         set->pkt[i][6] = 0x1000101;
         set->pkt[i][7] = 0x6C0103A0;
-        *(s64 *)(set->pkt[i] + 8) = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        *(s64 *)(set->pkt[i] + 8) = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         *(s64 *)(set->pkt[i] + 10) = 4;
         set->pkt[i][12] = 0;
         set->pkt[i][13] = 0;
         set->pkt[i][14] = 0;
         set->pkt[i][15] = 0x6C0B8000;
-        *(s64 *)(set->pkt[i] + 18) = 0xDF00000004L;
-        *(s64 *)(set->pkt[i] + 16) = (gsPrim(2, aa) << 47) | 0x100040000000800AL;
+        *(s64 *)(set->pkt[i] + 18) = 0xDF00000004LL;
+        *(s64 *)(set->pkt[i] + 16) = (gsPrim(2, aa) << 47) | 0x100040000000800ALL;
         q = set->pkt[i];
         STEP20(q);
         for (j = 0; j < 10; j++) {
@@ -821,14 +822,14 @@ static void *func_00019B78(int aa)
         set->pkt[i][5] = 0;
         set->pkt[i][6] = 0x1000101;
         set->pkt[i][7] = 0x6C0103A0;
-        *(s64 *)(set->pkt[i] + 8) = (gsPrim(2, aa) << 47) | 0x1000400000008002L;
+        *(s64 *)(set->pkt[i] + 8) = (gsPrim(2, aa) << 47) | 0x1000400000008002LL;
         *(s64 *)(set->pkt[i] + 10) = 4;
         set->pkt[i][12] = 0;
         set->pkt[i][13] = 0;
         set->pkt[i][14] = 0;
         set->pkt[i][15] = 0x6C098000;
-        *(s64 *)(set->pkt[i] + 18) = 0xDF00000004L;
-        *(s64 *)(set->pkt[i] + 16) = (gsPrim(2, aa) << 47) | 0x1000400000008008L;
+        *(s64 *)(set->pkt[i] + 18) = 0xDF00000004LL;
+        *(s64 *)(set->pkt[i] + 16) = (gsPrim(2, aa) << 47) | 0x1000400000008008LL;
         q = set->pkt[i];
         STEP20(q);
         for (j = 0; j < 8; j++) {

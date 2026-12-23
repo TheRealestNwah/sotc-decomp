@@ -1,5 +1,6 @@
 /* The KERNEL virtual scheduler Source group (isysObjSignalSema .. GetGarbageTime). */
 
+#include "port.h"
 #include "kernel/vscheduler.h"
 
 extern int D_00040D60;
@@ -9,8 +10,8 @@ extern void SignalSema(int);
 extern volatile int B_000BF6E0;
 extern char B_000BF6E8[];
 extern SchedSubFunc B_000C0730[3];
-extern long B_000BF6D8;
-extern unsigned long B_000BF6D0;
+extern EE_LONG B_000BF6D8;
+extern unsigned EE_LONG B_000BF6D0;
 extern int D_00040D88;
 extern int D_00040D6C;
 extern int D_00040D70;
@@ -33,7 +34,7 @@ extern void iFinish(void);
 extern void sndSepTickProc(void);
 extern void doit_letter_manager(void);
 extern int iosChkGpDlTransExec(void);
-extern unsigned long iosGetTCountExtension(void);
+extern unsigned EE_LONG iosGetTCountExtension(void);
 extern void iosMallocGarbageTickProc(int (*)(int), int);
 extern void iosWaitIdleThread(void);
 extern int iosSendMsg(void *, int, int);
@@ -76,7 +77,7 @@ static void func_0001B180(void)
     int i;
     int cnt;
     int r;
-    unsigned long t;
+    unsigned EE_LONG t;
 
     B_000BF6E0 = 0;
     iosCdSetErrorCallback(ischedStop, ischedRestart);
@@ -234,7 +235,7 @@ void vschedSetNextFrameForceGarbage(void)
     D_00040D6C = 1;
 }
 
-long GetGarbageTime(void)
+EE_LONG GetGarbageTime(void)
 {
     return B_000BF6D8;
 }

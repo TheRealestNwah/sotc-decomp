@@ -2,6 +2,7 @@
  * Sg2SlotGetVolShiftDownParam), in Original order. Some functions reach a slot
  * field through a label at its offset (B_000DE3D0 is B_000DE370 + 0x60):
  * the Original folds the field offset into the address there. */
+#include "port.h"
 #include "kernel/sg2slot.h"
 
 /* One word of a slot, seen through a field-offset label. */
@@ -192,7 +193,7 @@ void Sg2SlotSetBasicParam(int a, int i, int b, int c, int d, int e)
 {
     int serial = B_000DE360;
     B_000DE360 = serial + 1;
-    { register int *fp __asm__("$13") = &B_000DE370[i].flags; *fp = 1; }
+    { register int *fp REGPIN("$13") = &B_000DE370[i].flags; *fp = 1; }
     B_000DE370[i].alloc = a;
     B_000DE370[i].slotClass = b;
     B_000DE370[i].vab = c;

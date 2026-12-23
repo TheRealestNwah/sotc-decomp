@@ -1,6 +1,7 @@
 /* nico_yaw_pitch_cntrl: the yaw/pitch controller of the Nico camera target, with its
  * static helpers (yaw limit, yaw/pitch base move), in Original order. */
 
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/nico_yaw_pitch_cntrl.h"
 
@@ -318,7 +319,7 @@ void set_offset_pitch_parameter_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *p, float
         float m = GAMEUTIL_increase_pitch(0, 0, p->offsetPitchCenter, b * k, PITCH_MAX, -PITCH_MAX);
 
         /* Held so the store to max is scheduled after the offset reload. */
-        __asm__("" : "+f"(m));
+        ASM_BARRIER("" : "+f"(m));
         p->offsetPitchMax = m;
     }
     p->offsetPitchMin = GAMEUTIL_increase_pitch(0, 0, p->offsetPitchCenter, c * k, PITCH_MAX, -PITCH_MAX);

@@ -3,6 +3,7 @@
  * (movement controllers, gaze, hints, base functions), resolves conditions and
  * base function lists, and loads the motion lists the script names. */
 
+#include "port.h"
 #include "gamecore/script_data.h"
 
 extern int *DldSysUndefSymbol;
@@ -128,7 +129,7 @@ extern char *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
 extern void *getPlayerColCont2(int);
 extern int ColCont2_IsParentObj(void *, void *);
-extern int ColCont2_IsColStatus(void *, long, long);
+extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern int stagemanager_checkstageAlreadyLoadRequestedByStrptr(unsigned int *);
 extern int stagemanager_checkstageAlreadyLoadedByStrptr(unsigned int *);
 extern void stagemanager_loadstageByStrptrWithTargetObjectAreaCenter(unsigned int *, void *);
@@ -526,7 +527,7 @@ void updateScriptDataSystem(void *obj)
         }
         if (go) {
             char *prev;
-            register char *s asm("$16");
+            register char *s REGPIN("$16");
             s = RU(w->nextMode);
             setCreateTempAttain(w, I(s, 0xC));
             setGPSelectMode(w, I(s, 4));
@@ -808,8 +809,8 @@ int getDPGroupID(void *a0, int *h)
             o = (char *)t[4] + ((*(unsigned *)h2 >> 18) & 0xFFF) * ((int *)t[2])[3];
         else
             o = 0;
-        if (*(long *)(e + 8) != -1)
-            ok = ColCont2_IsColStatus(getPlayerColCont2((int)w->player), *(long *)(e + 8), *(long *)(e + 0x10));
+        if (*(EE_LONG *)(e + 8) != -1)
+            ok = ColCont2_IsColStatus(getPlayerColCont2((int)w->player), *(EE_LONG *)(e + 8), *(EE_LONG *)(e + 0x10));
         if (o != 0) {
             par = 0;
             if (ColCont2_IsParentObj(getPlayerColCont2((int)w->player), o))

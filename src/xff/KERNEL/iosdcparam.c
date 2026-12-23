@@ -1,6 +1,7 @@
 /* Display context (DC) functions: the GIF draw-environment packet builder, the DC object,
  * its viewport and clear parameters, and the DC stack. */
 
+#include "port.h"
 #include "kernel/iosdcparam.h"
 
 extern char B_00065008[];
@@ -130,7 +131,7 @@ void iosSetDCParam(char *dc, int a, int b, int c, int d) {
 }
 
 void iosSetDCClearParam(char *dc, int on, int r, int g, int b, int a) {
-    *(long *)(dc + 0x170) = (*(long *)(dc + 0x170) & ~1L) | (on & 1);
+    *(EE_LONG *)(dc + 0x170) = (*(EE_LONG *)(dc + 0x170) & ~1LL) | (on & 1);
     dc[0x16C] = r;
     dc[0x16D] = g;
     dc[0x16E] = b;

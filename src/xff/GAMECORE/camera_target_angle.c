@@ -1,3 +1,4 @@
+#include "port.h"
 #include "vu0.h"
 #include "gamecore/camera_target_angle.h"
 
@@ -303,7 +304,7 @@ static int getLostTargetAngles(float *yaw, float *pitch, LostTarget *t, CameraWo
         GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(&coef, &dist, look, target, *(float *)(c60 + 0x38), pos);
         /* Keep the midpoint address in v1 across the two VU operations. */
         do {
-            register int c8 __asm__("$8");
+            register int c8 REGPIN("$8");
             float *mp = mid;
 
             /* Pass the coefficient bits to VU0 through t0. */
@@ -312,11 +313,11 @@ static int getLostTargetAngles(float *yaw, float *pitch, LostTarget *t, CameraWo
             vu0_sub3(v, look, mid);
         } while (0);
         {
-            register float *v1 __asm__("$4") = v;
-            register float *v2 __asm__("$6") = v;
+            register float *v1 REGPIN("$4") = v;
+            register float *v2 REGPIN("$6") = v;
 
             /* Leave a1 for the call delay slot. */
-            __asm__ __volatile__("");
+            ASM_BARRIER_VOLATILE("");
             if (GAMEUTIL_check_and_get_normalize_vector(v1, 0, v2) == 1) {
                 GAMEUTIL_get_yaw_pitch_by_direction(&y, &p, v);
                 if (1.48352981f < p)
@@ -365,9 +366,9 @@ static void scanVisibleAngles(VisibleAngleManager *m, CameraWork *cam, void *col
         e->elapsed = 0;
         e->p0.q = *(s128 *)target;
         /* Copy the camera position through v1 after storing the target. */
-        __asm__ __volatile__("" ::: "memory");
+        ASM_BARRIER_VOLATILE("" ::: "memory");
         {
-            register s128 x __asm__("$3") = *(s128 *)pos;
+            register s128 x REGPIN("$3") = *(s128 *)pos;
             e->p1.q = x;
         }
     }
@@ -384,7 +385,7 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
     float **po;
     int prev;
     float ref;
-    register int cur asm("$17");
+    register int cur REGPIN("$17");
     int idx;
     int next;
 
@@ -401,7 +402,7 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
         if (n != 1) {
             /* Keep the unwrapped right neighbor separate so the compiler
                computes prev first without swapping the two registers. */
-            register int right asm("$18");
+            register int right REGPIN("$18");
 
             prev = idx - 1;
             right = idx + 1;
@@ -423,7 +424,7 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
                         float d1, d2;
 
                         /* Keep the center pointer in v0 for the first comparison. */
-                        __asm__("" : "+r"(center));
+                        ASM_BARRIER("" : "+r"(center));
                         d1 = GAMEUTIL_get_difference_yaw_and_yaw(previous->yaw, center->yaw);
                         d2 = GAMEUTIL_get_difference_yaw_and_yaw(list[next]->yaw, (*pc)->yaw);
                         if (!(d1 < d2))

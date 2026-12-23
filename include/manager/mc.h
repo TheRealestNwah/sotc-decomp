@@ -2,6 +2,8 @@
 #ifndef MANAGER_MC_H
 #define MANAGER_MC_H
 
+#include "port.h"
+
 /* A directory entry as iosMcGetDir returns it. */
 typedef struct {
     char created[8];
@@ -14,11 +16,11 @@ typedef struct {
 
 /* The game's own part of a save slot header. */
 typedef struct {
-    long flags; /* 0x200: game cleared, 0x400 and 0x800: time attacks completed */
+    EE_LONG flags; /* 0x200: game cleared, 0x400 and 0x800: time attacks completed */
     char pad8[0x14];
     int clearCount;
     char pad20[8];
-    long id; /* identifies the save that was loaded or written last */
+    EE_LONG id; /* identifies the save that was loaded or written last */
     char pad30[0x40];
 } McHeader;
 

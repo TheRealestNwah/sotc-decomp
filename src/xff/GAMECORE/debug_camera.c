@@ -6,6 +6,7 @@
    DebugGetCameraWithManual moves the free debug camera with the second controller's
    translation and the right stick's yaw/pitch (dead zone, squared response, pitch clamp). */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/debug_camera.h"
@@ -172,10 +173,10 @@ void doit_debug_camera(int arg)
                 quatPosToMatrix(m[0], qp[0], qp[1]);
                 {
                     float *v = D_0017B6B0;
-                    __asm__ __volatile__("" :: "r"(v));
+                    ASM_BARRIER_VOLATILE("" :: "r"(v));
                     vu0_apply(ref, m[0], v);
                 }
-                __asm__ __volatile__("");
+                ASM_BARRIER_VOLATILE("");
                 vu0_apply(up.f, m[0], D_0017B6C0);
             } else {
                 *(u_long128 *)ref = **(u_long128 **)(lay + 0x134);

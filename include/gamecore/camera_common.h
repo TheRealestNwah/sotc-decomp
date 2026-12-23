@@ -1,6 +1,7 @@
 #ifndef GAMECORE_CAMERA_COMMON_H
 #define GAMECORE_CAMERA_COMMON_H
 
+#include "port.h"
 #include "common.h"
 #include "gamecore/camera_default_angle.h"
 #include "camera_work.h"
@@ -154,8 +155,8 @@ typedef struct {
 
 typedef struct {
     char pad0[0x178];
-    unsigned long x178_0 : 6;
-    unsigned long reset : 2;
+    unsigned EE_LONG x178_0 : 6;
+    unsigned EE_LONG reset : 2;
     char pad2[0x14F];
     void *motion;
 } MotionCam;
@@ -300,7 +301,7 @@ int CAM_motion_kind_is_accept_auto_rot_motion_target(CameraTarget *arg0);
 unsigned int CAM_motion_kind_is_accept_follow_rot_motion_target(CameraTarget *arg0);
 int CAM_get_motion_kind_follow_rot_axis_attr_target(int *camera);
 int CAM_motion_kind_is_mode_lock_target(CameraTarget *arg0);
-long CAM_motion_kind_get_interest_dir_reset_attr_target(MotionCam *cam);
+EE_LONG CAM_motion_kind_get_interest_dir_reset_attr_target(MotionCam *cam);
 void CAM_set_target_display_flag(int *t, int on);
 int CAM_get_target_obj(int *arg0);
 int CAM_get_target_riding_obj(CameraTarget *arg0);

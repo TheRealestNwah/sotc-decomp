@@ -1,6 +1,8 @@
 #ifndef OBJECT_CLASS_H
 #define OBJECT_CLASS_H
 
+#include "port.h"
+
 /* What GetLayoutClass and GetCharacterClass return, as code outside their own files sees it. MANAGER's
  * manager/layoutobj.h and manager/character_class.h have the full types; the names here follow them. A field
  * named xNN is at offset 0xNN and its meaning is unknown. */
@@ -240,7 +242,7 @@ typedef struct {
     char pad674[0x8];
     float upperSurfaceSlope; /* 0x67C */
     char pad680[0x10];
-    long parentAttr; /* 0x690: attribute of the surface it stands on or holds */
+    EE_LONG parentAttr; /* 0x690: attribute of the surface it stands on or holds */
     char pad698[0x1C];
     float surfaceSlope; /* 0x6B4: of the surface it is on */
     float surfaceSlopeMean; /* 0x6B8 */
@@ -373,7 +375,7 @@ typedef struct {
     char wallPoint[0x40]; /* 0xA0: geometry pointer */
     char padE0[0xC];
     int wall; /* 0xEC: found a wall */
-    long wallAttr; /* 0xF0: its surface attribute */
+    EE_LONG wallAttr; /* 0xF0: its surface attribute */
     float wallDistance; /* 0xF8 */
     float wallSlope; /* 0xFC */
     char pad100[0x10];

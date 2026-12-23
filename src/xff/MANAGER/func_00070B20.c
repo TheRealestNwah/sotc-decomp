@@ -1,4 +1,7 @@
 /* Fog volume selection and colour blending. The blend is a local call in the Original. */
+
+#include "port.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 
@@ -72,7 +75,7 @@ extern void *memset(void *, int, unsigned int);
 
 static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
 {
-    register Vec4 *q asm("$4") = quat;
+    register Vec4 *q REGPIN("$4") = quat;
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -207,7 +210,7 @@ done:
             static const Vec4 vz = { .f = { 0.0f, 0.0f, 1.0f, 1.0f } };
             Vec4 v;
             float d, a;
-            { const unsigned long long *s = (const unsigned long long *)&vz; register unsigned long long t0 asm("$2") = s[0]; register unsigned long long t1 asm("$3") = s[1];
+            { const unsigned long long *s = (const unsigned long long *)&vz; register unsigned long long t0 REGPIN("$2") = s[0]; register unsigned long long t1 REGPIN("$3") = s[1];
               ((unsigned long long *)&v)[0] = t0; ((unsigned long long *)&v)[1] = t1; }
             quatRotateVector(&v, &w->rot, &v);
             d = dot3(dir, &v); a = d;
@@ -275,7 +278,7 @@ static inline int fogVolumeHit(float *mtx, Vec4 *pos, FogWork *w)
 
 void ExecFogColMan(int cam_)
 {
-    register int cam asm("$23") = cam_;
+    register int cam REGPIN("$23") = cam_;
     FogColMan *man = &B_00148A40;
     int n;
     int c = 0;
@@ -297,9 +300,9 @@ void ExecFogColMan(int cam_)
                     w = (FogWork *)&B_00148A40;
                     {
                         /* Keep the free group address in a1 before setting up the zero arguments. */
-                        register void *obj asm("$4") = last;
-                        register void *group asm("$5") = ((FogColMan *)w)->freeGroup;
-                        __asm__("" : : "r"(group));
+                        register void *obj REGPIN("$4") = last;
+                        register void *group REGPIN("$5") = ((FogColMan *)w)->freeGroup;
+                        ASM_BARRIER("" : : "r"(group));
                         isysAddGroupWithLinkParam(obj, group, 0, 0);
                     }
                     _isysDeleteGroup(last, ((FogColMan *)w)->activeGroup, 0);
@@ -336,7 +339,7 @@ void ExecFogColMan(int cam_)
         dir.q = get_camera_direction(cam)->q;
         it = isysGroupForFirst(w, 0);
         if (it != 0) {
-            register int type asm("$23");
+            register int type REGPIN("$23");
             /* Reuse the camera register for the object type once the list is nonempty. */
             p = man->list;
             type = OBJ_FOG;

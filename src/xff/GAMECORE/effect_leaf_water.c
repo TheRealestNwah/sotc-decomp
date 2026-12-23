@@ -1,3 +1,4 @@
+#include "port.h"
 #include "script_class.h"
 #include "camera_class.h"
 #include "dld.h"
@@ -152,11 +153,11 @@ static inline float vdistBits(void *a, void *b)
 static inline int dldRef(unsigned int *h)
 {
     unsigned int enc = *h;
-    register unsigned int m __asm__("$2");
+    register unsigned int m REGPIN("$2");
     unsigned int off;
     char *t;
 
-    __asm__ __volatile__("" : : "r"(enc));
+    ASM_BARRIER_VOLATILE("" : : "r"(enc));
     m = 0x3FFFF;
     off = enc & m;
     t = off != 0 ? *(char **)((char *)h - off) : 0;
@@ -169,9 +170,9 @@ static inline char *dldResolveB(unsigned int *h)
     unsigned int m;
     int off;
     char *t;
-    __asm__ __volatile__("" : "+r"(v));
+    ASM_BARRIER_VOLATILE("" : "+r"(v));
     m = 0x3FFFF;
-    __asm__ __volatile__("" : "+r"(m));
+    ASM_BARRIER_VOLATILE("" : "+r"(m));
     off = v & m;
     t = off != 0 ? *(char **)((char *)h - off) : 0;
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
@@ -286,8 +287,8 @@ static inline void quatRotateVector(float *out, float *quat, float *vec)
 /* quatRotateVector with vec and quat pinned to $3/$4. */
 static inline void quatRotateVectorP(float *out, float *quat0, float *vec0)
 {
-    register float *vec __asm__("$3") = vec0;
-    register float *quat __asm__("$4") = quat0;
+    register float *vec REGPIN("$3") = vec0;
+    register float *quat REGPIN("$4") = quat0;
 
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n" QUAT_MATRIX
                          "vmulax.xyzw ACC, vf14, vf8x\n"
@@ -445,12 +446,12 @@ static void move_leaf(Leaf *a)
     float f20;
 
     {
-        register EffectWork *o __asm__("$2") = a->work;
-        register char *src __asm__("$3") = o->force.f;
+        register EffectWork *o REGPIN("$2") = a->work;
+        register char *src REGPIN("$3") = o->force.f;
         lim = o->maxDist;
         SCALE_F(src, &L.v, o->response);
     }
-    __asm__ __volatile__("" ::: "$3");
+    ASM_BARRIER_VOLATILE("" ::: "$3");
     SCALE_F(&L.v, &L.t0, gcGlobalVar.animeDelta);
     vu0_add3(a->vel.f, a->vel.f, &L.t0);
     SCALE_F(a->vel.f, &L.t1, gcGlobalVar.animeDelta);
@@ -474,7 +475,7 @@ static void move_leaf(Leaf *a)
         f1 = (float)AI_GetSideSignalFromDirLev(&L.dirB, &L.dirA);
         len = vlenBits(&L.v);
         {
-            register EffectWork *oo __asm__("$3") = a->work;
+            register EffectWork *oo REGPIN("$3") = a->work;
             LeafSettings *t = oo->settings;
             f3 = a->turnSpeed;
             f3 = f3 + (-f3 * t->damping * f20 + f1 * t->turnRate * len * f20 / (a->size + 1.0f));
@@ -660,8 +661,8 @@ static void collect_motion_nodes(LeafObject *obj, EffectWork *work, Leaf *scale)
     if (list != 0)
         count = dldCount(&p->nodes);
     if (count > 0) {
-        __asm__("" : "+r"(n));
-        __asm__ volatile("");
+        ASM_BARRIER("" : "+r"(n));
+        ASM_BARRIER_VOLATILE("");
         out = (char *)(n * 0x20 + (unsigned int)base);
         e = list;
         for (i = count; i != 0; i--, e++) {
@@ -673,10 +674,10 @@ static void collect_motion_nodes(LeafObject *obj, EffectWork *work, Leaf *scale)
             int idx;
 
             idx = e->list;
-            __asm__ __volatile__("" : "+r"(idx));
+            ASM_BARRIER_VOLATILE("" : "+r"(idx));
             objs = &gcGlobalVar.objGroups[0];
-            __asm__ __volatile__("" : "+r"(objs));
-            { register int a0 asm("$4") = idx * 4; first = SCRGetFirstObj((char *)(a0 + (int)objs)); }
+            ASM_BARRIER_VOLATILE("" : "+r"(objs));
+            { register int a0 REGPIN("$4") = idx * 4; first = SCRGetFirstObj((char *)(a0 + (int)objs)); }
 
             if (first != 0 && node != 0 && n < 7) {
                 GetMotionNodeQuaternionPos(&pos[1], &pos[0], first, *(void **)(node + 8), 1);
@@ -684,7 +685,7 @@ static void collect_motion_nodes(LeafObject *obj, EffectWork *work, Leaf *scale)
                     float sc = scale->pos.f[1];
 
                     k = 0.05f;
-                    __asm__ __volatile__("" : "+f"(k) : "f"(((float *)pos)[1]));
+                    ASM_BARRIER_VOLATILE("" : "+f"(k) : "f"(((float *)pos)[1]));
                     if (!(((float *)pos)[1] <= sc + k))
                         continue;
                 }
@@ -957,7 +958,7 @@ void fallenLeafMain(LeafObject *obj)
     float *mn = (float *)&hi;
     int i;
     int clipped;
-    register char *cam asm("$6");
+    register char *cam REGPIN("$6");
 
     lo.a = obj->pos.q;
     s2++;
@@ -975,7 +976,7 @@ void fallenLeafMain(LeafObject *obj)
         mx[2] = mx[2] + (a2->sizeZ * 0.5f + p->maxDist + d->sizeMax);
     }
     cam = (char *)iosgluGetCameraContext()->clipView;
-    __asm__ volatile("");
+    ASM_BARRIER_VOLATILE("");
     clipped = clipByMinMaxCube(mn, mx, cam);
     s2->drawnLeaves = 0;
     s2->drawnParticles = 0;
@@ -1009,7 +1010,7 @@ static void place_ripple_layout(Leaf *o, int idx)
             Vec4 offset;
             V4h t;
             Vec4 *v;
-            long hi;
+            EE_LONG hi;
             float y;
 
             memset(&axis, 0, 0x10);
@@ -1022,17 +1023,17 @@ static void place_ripple_layout(Leaf *o, int idx)
             SetQuaternionByCosineAxisRotateVWithNoRegularize(&quat, &axis, o->rot.f[0]);
             /* The empty asms keep these stores ahead of the loads after them. */
             **(s128**)&layout->worldQuat = quat.q;
-            __asm__("" : "+m"(quat));
+            ASM_BARRIER("" : "+m"(quat));
             t.x = o->work->settings->rippleX;
             t.y = 0.0f;
             t.z = o->work->settings->rippleZ;
             t.w = 0.0f;
             ((Pair *)&offset)->lo = ((Pair *)&t)->lo;
             hi = ((Pair *)&t)->hi;
-            __asm__("" : "+r"(hi));
+            ASM_BARRIER("" : "+r"(hi));
             ((Pair *)&offset)->hi = hi;
             v = &offset;
-            __asm__("" : "+r"(v));
+            ASM_BARRIER("" : "+r"(v));
             rotate(v, layout->worldQuat);
             vu0_sub3(layout->worldPos, o->pos.f, &offset);
             quatPosToMatrix(layout->matrices, layout->worldQuat, layout->worldPos);
@@ -1182,7 +1183,7 @@ void arrowWaterInit(LeafObject *obj)
             p->size = 0.0f;
             p->home.q = t;
             hd = (int)w->work;
-            __asm__("");
+            ASM_BARRIER("");
             p->work = (EffectWork *)hd;
         }
         p->moved = iosGetRandom();
@@ -1291,12 +1292,12 @@ void arrowWaterMain(LeafObject *obj)
 int getFallenLeafSize(int *obj)
 {
     int *res = (int *)dldResolve((unsigned int *)&obj[7]);
-    register int base __asm__("$5");
+    register int base REGPIN("$5");
     int n;
     base = 0x170;
     n = obj[12] != 0 ? obj[15] : obj[10] * obj[11];
     base = (n << 7) + base;
-    __asm__ volatile("" : "+r"(base));
+    ASM_BARRIER_VOLATILE("" : "+r"(base));
     return base + (res[2] << 6);
 }
 

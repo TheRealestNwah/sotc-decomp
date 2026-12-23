@@ -1,9 +1,11 @@
 #ifndef KERNEL_ISYSSUBTHREAD_H
 #define KERNEL_ISYSSUBTHREAD_H
 
+#include "port.h"
+
 typedef unsigned int u128 __attribute__((mode(TI)));
 
-typedef unsigned long u64;
+typedef unsigned EE_LONG u64;
 
 typedef union {
     u128 q;

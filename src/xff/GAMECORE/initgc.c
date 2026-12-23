@@ -1,23 +1,24 @@
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/initgc.h"
 
 extern int D_00179EA0;
 extern float D_00179EA4;
 extern int D_00179EA8;
-extern unsigned long D_00179EB0;
+extern unsigned EE_LONG D_00179EB0;
 extern int D_00179EB8;
-extern long D_00179EC0;
+extern EE_LONG D_00179EC0;
 extern char D_00179EC8[];
 extern char D_00179ED8[];
 extern char D_00179EE8[];
-extern volatile long gpfinishctr;
+extern volatile EE_LONG gpfinishctr;
 extern char rootPtn[];
 extern int SH_StageDataDEFAULT[];
 extern char EntryPadHistory[];
 
-extern long iosGetTCount(void);
-extern long iosGetTCountExtension(void);
-extern float iosGetSecondFromTCount(long);
+extern EE_LONG iosGetTCount(void);
+extern EE_LONG iosGetTCountExtension(void);
+extern float iosGetSecondFromTCount(EE_LONG);
 extern void isysInitGroup(void *);
 extern void InitObjectManagerResourceInfo(void *);
 extern void iosInitRandom(float);
@@ -67,7 +68,7 @@ static void advanceFixedClock(void)
 
 static void gcUpdateTime(void)
 {
-    long t;
+    EE_LONG t;
 
     advanceFixedClock();
     if (D_00179EA8 == 0)
@@ -81,13 +82,13 @@ static void gcUpdateTime(void)
     gcGlobalVar.lastAnimeTicks = gcGlobalVar.animeTicks;
     gcGlobalVar.count = t;
     if (gcGlobalVar.pause != 0) {
-        gcGlobalVar.gameStart = ((unsigned long)(t << 8) >> 8);
+        gcGlobalVar.gameStart = ((unsigned EE_LONG)(t << 8) >> 8);
         gcGlobalVar.gameTicks = 0;
-        gcGlobalVar.animeStart = (((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8;
+        gcGlobalVar.animeStart = (((unsigned EE_LONG)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8;
         gcGlobalVar.animeTicks = 0;
     } else {
-        gcGlobalVar.gameTicks = ((unsigned long)(t << 8) >> 8) - gcGlobalVar.gameStart;
-        gcGlobalVar.animeTicks = ((((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8) - gcGlobalVar.animeStart;
+        gcGlobalVar.gameTicks = ((unsigned EE_LONG)(t << 8) >> 8) - gcGlobalVar.gameStart;
+        gcGlobalVar.animeTicks = ((((unsigned EE_LONG)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8) - gcGlobalVar.animeStart;
     }
     gcGlobalVar.realTicks = t - gcGlobalVar.realStart;
     gcGlobalVar.lastGameTime = gcGlobalVar.gameTime;
@@ -106,7 +107,7 @@ static void gcUpdateTime(void)
 
 static void gcResetTime(void)
 {
-    long t;
+    EE_LONG t;
     GcGlobalVar *g;
 
     advanceFixedClock();
@@ -177,11 +178,11 @@ static void gcUpdateAnimeRatio(void)
 static inline void advanceRatio(float ratio)
 {
     GcGlobalVar *g = &gcGlobalVar;
-    register float k __asm__("$f1") = 256.0f;
+    register float k REGPIN("$f1") = 256.0f;
 
     g->animeBase = g->animeTicks + g->animeBase;
     {
-        register float pr __asm__("$f0") = ratio * k;
+        register float pr REGPIN("$f0") = ratio * k;
         g->animeStart = ((g->count << 8 >> 8) * (int)pr) >> 8;
     }
     g->animeTicks = 0;
@@ -362,7 +363,7 @@ void setGameAnimeTimeScaleRatio(void)
     ChangeGameAnimeTimeScaleRatio(D_00179EA4, 0.0f);
 }
 
-long getDummyCount(void)
+EE_LONG getDummyCount(void)
 {
     return D_00179EB0;
 }
@@ -374,8 +375,8 @@ void *getFrameRateMode(void)
 
 void setFrameRateMode(void)
 {
-    long *p = (long *)&D_00179EB0;
-    long t = iosGetTCount();
+    EE_LONG *p = (EE_LONG *)&D_00179EB0;
+    EE_LONG t = iosGetTCount();
     *p = t;
     gcGlobalVar.count = t;
     gcRebaseAnimeTime();
@@ -408,7 +409,7 @@ static void gcGpFinish(void)
 {
     gcGlobalVar.ticks[1].start = D_00179EC0;
     gcGlobalVar.ticks[1].end = iosGetTCountExtension();
-    (*(long *)&gpfinishctr)++;
+    (*(EE_LONG *)&gpfinishctr)++;
 }
 
 /* The display list transfer task. */
@@ -425,10 +426,10 @@ void setDefaultPlayerControlButton(ControlOwner *owner)
 static void gcRebaseAnimeTime(void)
 {
     GcGlobalVar *g = &gcGlobalVar;
-    unsigned long r;
+    unsigned EE_LONG r;
     float f = g->animeRatio * 256.0f;
     g->animeBase = g->animeTicks + g->animeBase;
-    r = ((g->count << 8) >> 8) * (long)(int)f;
+    r = ((g->count << 8) >> 8) * (EE_LONG)(int)f;
     g->animeTicks = 0;
     g->animeStart = r >> 8;
 }

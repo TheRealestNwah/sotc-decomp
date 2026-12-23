@@ -1,4 +1,5 @@
 /* The discharge special effect: a ring of electric arcs around a point. */
+#include "port.h"
 #include "camera_class.h"
 #include "dld.h"
 #include "script_class.h"
@@ -139,13 +140,13 @@ void dischargeMain(char *obj)
     max.f[0] = w->ratio * w->scale;
     max.f[1] = 1.0f;
     {
-        register float s __asm__("$f0") = w->scale; /* the pin keeps the second scale load in $f0 */
+        register float s REGPIN("$f0") = w->scale; /* the pin keeps the second scale load in $f0 */
 
         max.f[2] = w->ratio * s;
     }
     max.f[3] = 1.0f;
     scl = *(F4 *)&max;
-    __asm__ __volatile__("" : : : "memory"); /* keeps the scale copy ahead of the call's argument setup */
+    ASM_BARRIER_VOLATILE("" : : : "memory"); /* keeps the scale copy ahead of the call's argument setup */
     SetLayoutClassScaleElem(GetLayoutClass(w->lws), &scl, 0);
     if (w->ratio == 0.0f) {
         if (GetScriptAnimationClass(w->lws)->state != 1)

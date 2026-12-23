@@ -1,6 +1,8 @@
 #ifndef KERNEL_SG2EXSTADPCM_OPEN_H
 #define KERNEL_SG2EXSTADPCM_OPEN_H
 
+#include "port.h"
+
 typedef struct {
     int magic;
     int info;
@@ -35,7 +37,7 @@ typedef struct {
     unsigned int openFlags; /* 0xC: flags takes this value when the stream opens */
     ExStVoice voice; /* 0x10 */
     ExStHdr hdr; /* 0x28 */
-    unsigned long channels; /* 0xA0: one bit a slot */
+    unsigned EE_LONG channels; /* 0xA0: one bit a slot */
     char queue[0x180]; /* 0xA8 */
     int read; /* 0x228 */
     int write; /* 0x22C */

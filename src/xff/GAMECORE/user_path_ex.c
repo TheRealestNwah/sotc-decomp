@@ -1,5 +1,6 @@
 /* The GAMECORE extended user path Source group (updateUserPathWorkEx .. getConnectPPointIdx). */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "common.h"
@@ -62,7 +63,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
     w->field3CA4 = 0;
     w->field3CA8 = 0;
     w->field3CAC = 0;
-    if ((*(long *)((char *)w + 0x3C68)) != (*(long *)((char *)w + 0x3C70)) || w->field3C7C != 0) {
+    if ((*(EE_LONG *)((char *)w + 0x3C68)) != (*(EE_LONG *)((char *)w + 0x3C70)) || w->field3C7C != 0) {
         w->link[0] = getRootPointIdxForGroupID(w, w->path[2], w->path[3], &w->link[1]);
         changed = 1;
     }
