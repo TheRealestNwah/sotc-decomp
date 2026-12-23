@@ -102,10 +102,10 @@ byte-for-byte `ninja check`.
 
 **Phase B: everything compiles and links** (up to three workers, one per module)
 
-- [ ] VU0 inline assembly rewritten as C helpers with tests.
-- [ ] Direct hardware register access behind the build macro.
-- [ ] Every Game code file compiles.
-- [ ] All three modules link, with stubs that stop loudly for anything missing.
+- [x] VU0 inline assembly rewritten as C helpers with tests.
+- [x] Direct hardware register access behind the build macro.
+- [x] Every Game code file compiles.
+- [x] All three modules link, with stubs that stop loudly for anything missing.
 
 **Phase C: boot to the title screen**
 
