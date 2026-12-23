@@ -49,6 +49,10 @@ static void func_00078C58(void *o);
 static void T_00078DA0(void *obj);
 static void func_00078F30(void *ctx, char *c);
 static void func_00079060(Vec4 *out, char *w, void *th);
+extern void *ScriptAnimationObjDef_ARROW_START;
+extern void *ScriptAnimationObjDef_ARROW_SOUND_START;
+extern void *ScriptAnimationObjDef_ARROW_EXP_START;
+extern void *ScriptAnimationObjDef_BOW_START;
 static void func_00079220(void *ctx, char *c);
 static void T_00079668(void *obj);
 static void T_00079800(void *obj);
@@ -2224,6 +2228,55 @@ static void func_00079220(void *ctx, char *c)
     lr = GAMEUTIL_get_sight_on_reverse_cntrlLR_bool();
     ud = GAMEUTIL_get_sight_on_reverse_cntrlUD_bool();
     set_option_parameter_nico_sight_on(c + 0x190, lr, ud, GAMEUTIL_get_sight_on_angle_vel_ratio_float());
+}
+
+/* Deletes the harpoon objects and starts the arrow and bow animations. */
+static void func_000794E0(void *obj)
+{
+    char *w = GetSCRCharaAIWorkPtr(obj);
+    HarpoonLws *h = (HarpoonLws *)(w + 0x60);
+
+    if (h->c != 0) {
+        isysRequestDeleteObj(h->c);
+        h->c = 0;
+    }
+    if (h->b != 0) {
+        if (h->b_own == 0) {
+            if (h->b_kept == 0)
+                isysRequestDeleteObj(h->b);
+        } else {
+            isysRequestDeleteObj(h->b);
+        }
+        h->b = 0;
+        h->b_kept = 1;
+        h->b_own = 0;
+    }
+    if (h->a != 0) {
+        if (h->a_own == 0) {
+            if (h->a_kept == 0)
+                isysRequestDeleteObj(h->a);
+        } else {
+            isysRequestDeleteObj(h->a);
+        }
+        h->a = 0;
+        h->a_kept = 1;
+        h->a_own = 0;
+    }
+    if (*(int *)(w + 0x70) == 4)
+        *(void **)(w + 0x60) =
+            _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_START, obj, SkelFocusDef_PLAYER_HAND_A_R);
+    else if (*(int *)(w + 0x70) == 6)
+        *(void **)(w + 0x60) =
+            _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_SOUND_START, obj,
+                                             SkelFocusDef_PLAYER_HAND_A_R);
+    else
+        *(void **)(w + 0x60) =
+            _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_ARROW_EXP_START, obj, SkelFocusDef_PLAYER_HAND_A_R);
+    *(void **)(w + 0x64) =
+        _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_BOW_START, obj, SkelFocusDef_PLAYER_HAND_A_L);
+    _SCRStartLWS(*(void **)(w + 0x60), -1, 3, w + 0x68);
+    _SCRStartLWS(*(void **)(w + 0x64), -1, 3, w + 0x6C);
+    func_00076698(w);
 }
 
 /* Motion shift callback: deletes the harpoon objects and their LWS handles. */

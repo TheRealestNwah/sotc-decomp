@@ -231,7 +231,11 @@ extern void *doit_double_spring_interp_cntrl3D(void *, void *, int, float);
 extern int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float *, float *, int, char *, float, char *);
 extern void constructor_aim_angle_interp_cntrl(void *, int);
 extern void doit_aim_angle_interp_cntrl(void *, float, float, int, float);
-extern void func_000DF200(char *, void *, void *, float);
+extern int GAMEUTIL_divide_yaw_pitch_dir(void *, void *, void *);
+extern float GAMEUTIL_increase_yaw_region(float, float, float, float, int *, int);
+extern float GAMEUTIL_get_yaw_by_direction(void *);
+extern float GAMEUTIL_get_pitch_radi(void *);
+extern float GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(float, float);
 
 typedef union {
     u_long128 q;
@@ -250,6 +254,7 @@ static void func_000DDD40(void *out, char *obj, float *prm, void *add, float rat
 static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt);
 static void func_000DED78(s128 *out, char *cam, int mode, float time);
 static void func_000DF090(FollowRot *c, char *b, float t);
+static int func_000DF200(FollowRot *c, char *b, char *mode, float t);
 static void func_000DF418(void *out, float *pos, float *base, char *lim, void *mtx);
 static void func_000DF598(float *dst, char *w, float *v, char **pp);
 static float func_000E15F8(float value, float limit);
@@ -285,7 +290,7 @@ static float func_000E2308(FollowRot *control, void *camera, float delta);
 static float func_000E2330(void *object, void *unused);
 static float func_000E2358(char *ratio, void *value, float target, float delta);
 static void func_000E23E8(FollowRot *obj, void *a, void *b, void *c, SpringParam **prm, char *mode, float t);
-static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, float t);
+static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t);
 static float func_000E2670(void *pos, void *neg, float t);
 static void func_000E26E8(float *a, float *b, float *v, char **pp, float fa, float fb);
 static float func_000E27F0(float *vec, ViewAngleWork *w);
@@ -1933,6 +1938,52 @@ static void func_000DF090(FollowRot *c, char *b, float t)
     func_000E2358(c->axis[5].ratio, c->axis[5].value, w, t);
 }
 
+/* Turns the camera towards the look-at points: yaw by the first, pitch by the second. Returns 1 if either changed. */
+static int func_000DF200(FollowRot *c, char *b, char *mode, float t)
+{
+    FVec4 yawDir;
+    FVec4 pitchDir;
+    FVec4 d;
+    int yawOn;
+    int pitchOn;
+    char *def = *(char **)b;
+    float *cur = (float *)(b + 0x60);
+    float *out = (float *)(b + 0xA0);
+    int moved;
+
+    func_000E23E8(c, b + 0xB0, b + 0x70, *(void **)(b + 0x23C), (SpringParam **)b, mode, t);
+    func_000E24B8(&yawOn, &pitchOn, c, (char **)b, mode, t);
+    moved = 0;
+    if (yawOn == 1) {
+        float yaw;
+
+        vu0_sub3(d, &c->x180, out);
+        vu0_normalize3(d, d);
+        GAMEUTIL_divide_yaw_pitch_dir(yawDir, 0, d);
+        moved = 1;
+        yaw = GAMEUTIL_get_yaw_by_direction(yawDir);
+        if (*(float *)(def + 0x7C) < 0.0f)
+            out[0x30 / 4] = yaw;
+        else
+            out[0x30 / 4] = GAMEUTIL_increase_yaw_region(
+                cur[0x30 / 4], GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(cur[0x30 / 4], yaw), *(float *)(b + 0xF30),
+                *(float *)(def + 0x7C) * 0.017453292519943295f, 0, 0);
+    }
+    if (pitchOn == 1) {
+        vu0_sub3(d, &c->x190, out);
+        vu0_normalize3(d, d);
+        GAMEUTIL_divide_yaw_pitch_dir(0, pitchDir, d);
+        moved = 1;
+        out[0x34 / 4] = GAMEUTIL_increase_pitch(
+            0, 0, cur[0x34 / 4],
+            GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(cur[0x34 / 4], GAMEUTIL_get_pitch_radi(pitchDir)),
+            *(float *)(def + 0x84) * 0.017453292519943295f, *(float *)(def + 0x88) * 0.017453292519943295f);
+    }
+    if (moved == 1)
+        GAMEUTIL_get_direction_by_yaw_pitch(out + 0x20 / 4, out[0x30 / 4], out[0x34 / 4]);
+    return moved;
+}
+
 static void func_000DF418(void *out, float *pos, float *base, char *lim, void *mtx)
 {
     FVec4 d;
@@ -2808,7 +2859,7 @@ void CAM_doit_follow_rot(FollowRot *c, void *b, void *d, float t)
     c->x1A8 = func_000E2308(c, b, t);
     c->x1AC = func_000E2330(b, d);
     func_000DF090(c, b, t);
-    func_000DF200((char *)c, b, d, t);
+    func_000DF200(c, b, d, t);
 }
 
 static float func_000E15F8(float value, float limit)
@@ -3202,7 +3253,8 @@ static void func_000E23E8(FollowRot *obj, void *a, void *b, void *c, SpringParam
     }
 }
 
-static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, float t)
+/* mode is unused, but the caller passes it. */
+static void func_000E24B8(int *outA, int *outB, FollowRot *w, char **p, char *mode, float t)
 {
     float v[4] __attribute__((aligned(16)));
     float dir[4] __attribute__((aligned(16)));
