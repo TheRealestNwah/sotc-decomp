@@ -73,13 +73,13 @@ extern float iosGetACosfExact(float);
 extern int player_collision_check_direct_water_surface_plus(void *, void *, void *, void *, void *, int);
 
 static void reset_cliff_rise_probe(void *p);
-static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt);
+static void probe_cliff_rise(char *p, CameraWork *cam, Vec *dir, void *c, float dt);
 static void update_slope_pitch(CamYaw *p, CamLimit **lp);
 static void update_cliff_rise_slope(SlopeCntrl *p, void *a, void *dir, void *c, float f);
 static void update_ground_slope(SlopeCntrl *a, Word *b, void *c);
 static float get_ground_slope_angle(void *p);
 static float get_slope_facing_ratio(void *a, void *b);
-static int check_probe_collision(void *a, void *b, void *c, char *cam, void *e);
+static int check_probe_collision(void *a, void *b, void *c, CameraWork *cam, void *e);
 static float get_scaled_excess_angle(float a, float b, float c);
 static float snap_angle_to_step(float ref, float val, float step);
 
@@ -130,20 +130,20 @@ static void reset_cliff_rise_probe(void *p)
     Q(0x270) = ZeroPoint;
 }
 
-void CAM_doit_slope_cntrl(SlopeCntrl *w, char *cam, int mode, float dt)
+void CAM_doit_slope_cntrl(SlopeCntrl *w, CameraWork *cam, int mode, float dt)
 {
     Vec4 dir;
     void *obj;
     char *p;
 
-    obj = CAM_get_target_obj(cam + 0x23C);
-    dir.q = *(s128 *)(cam + 0xC0);
+    obj = CAM_get_target_obj(cam->target);
+    dir.q = *(s128 *)((char *)cam + 0xC0);
     dir.f[1] = 0.0f;
     vu0_unit3(&dir);
     GAMEUTIL_set_parameter_col_plane_info_filter(w->x040, GAMEUTIL_get_object_move_noise(obj), 0.5f);
     GAMEUTIL_set_parameter_col_plane_info_filter(w->x0C0, GAMEUTIL_get_object_move_noise(obj), 0.5f);
-    GAMEUTIL_doit_col_plane_info_filter(w->x040, cam + 0x1440, dt);
-    GAMEUTIL_doit_col_plane_info_filter(w->x0C0, cam + 0x1440, dt);
+    GAMEUTIL_doit_col_plane_info_filter(w->x040, cam->colPlane, dt);
+    GAMEUTIL_doit_col_plane_info_filter(w->x0C0, cam->colPlane, dt);
     update_cliff_rise_slope(w, cam, dir.f, mode, dt);
     update_ground_slope(w, cam, dir.f);
     update_slope_pitch(w, cam);
@@ -159,7 +159,7 @@ void CAM_doit_slope_cntrl(SlopeCntrl *w, char *cam, int mode, float dt)
  * camera point and its weight; state 3 checks the step beyond it. States 4 and 5 publish the result to
  * p+0x160 and arm the hold timer at p+0x150. The step count at prm+0x114 is read through an int/float
  * union so gcc keeps it after the float copies, and LERP moves its factor through $t0 inside the asm. */
-static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
+static void probe_cliff_rise(char *p, CameraWork *cam, Vec *dir, void *c, float dt)
 {
     Hit hit;
     Vec b;
@@ -180,7 +180,7 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
     float lo;
     float k;
 
-    ok = is_cliff_rise_ok_camera_place_status(cam + 0x1270, cam);
+    ok = is_cliff_rise_ok_camera_place_status(cam->placeStatus, cam);
     if (ok == 1) {
         s = I(0x140);
         done = 0;
@@ -196,14 +196,14 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
                     F(0x1F4) = *(float *)(prm + 0x10C);
                     F(0x1F8) = *(float *)(prm + 0x110);
                     I(0x1FC) = ((union { int i; float f; } *)(prm + 0x114))->i;
-                    if (is_cliff_rise_delay_camera_place_status(cam + 0x1270) == 1) {
+                    if (is_cliff_rise_delay_camera_place_status(cam->placeStatus) == 1) {
                         F(0x1F4) = F(0x1F4) * 0.6f;
                         F(0x1F8) = F(0x1F8) * 0.6f;
                     }
                     V(0x180) = *(s128 *)(q + 0x40);
                     vu0_scale3(&t, dir, F(0x1F4));
                     vu0_add3(p + 0x190, p + 0x180, &t);
-                    if (player_collision_check_direct(&hit, p + 0x180, p + 0x190, c, CAM_get_target_riding_obj(cam + 0x23C), 1) == 1)
+                    if (player_collision_check_direct(&hit, p + 0x180, p + 0x190, c, CAM_get_target_riding_obj(cam->target), 1) == 1)
                         vu0_lerp3(p + 0x190, &hit.pos, p + 0x180, 0.95f);
                     I(0x140) = 1;
                     V(0x1A0) = *(s128 *)(q + 0x30);
@@ -264,7 +264,7 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
                 dd = vu0_distXZ(p + 0x1A0, p + 0x1B0);
                 a.y = F(0x1A4) - tn * dd - 0.1f;
             }
-            if (player_collision_check_direct(&hit, &a, &b, c, CAM_get_target_riding_obj(cam + 0x23C), 1) == 1) {
+            if (player_collision_check_direct(&hit, &a, &b, c, CAM_get_target_riding_obj(cam->target), 1) == 1) {
                 V(0x1D0) = hit.pos.q;
             } else {
                 vu0_sub3(&t, &b, &a);
@@ -297,7 +297,7 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
             }
             vu0_add3(&b, p + 0x1D0, &t);
             b.y = b.y - iosGetTanf(F(0x1E8)) * e;
-            r = player_collision_check_direct(&hit, p + 0x1D0, &b, c, CAM_get_target_riding_obj(cam + 0x23C), 1);
+            r = player_collision_check_direct(&hit, p + 0x1D0, &b, c, CAM_get_target_riding_obj(cam->target), 1);
             if (r == 1) {
                 I(0x140) = 5;
                 I(0x2A0) = r;
@@ -446,9 +446,9 @@ static float get_slope_facing_ratio(void *a, void *b)
     return (1.5707963f - iosGetACosfExact(dot)) / 1.5707963f;
 }
 
-static int check_probe_collision(void *a, void *b, void *c, char *cam, void *e)
+static int check_probe_collision(void *a, void *b, void *c, CameraWork *cam, void *e)
 {
-    return player_collision_check_direct_water_surface_plus(a, b, c, e, CAM_get_target_riding_obj(cam + 0x23C), 1);
+    return player_collision_check_direct_water_surface_plus(a, b, c, e, CAM_get_target_riding_obj(cam->target), 1);
 }
 
 static float get_scaled_excess_angle(float a, float b, float c)
