@@ -3,8 +3,19 @@
 
 #define debPcWinType D_00139F34
 #define debPcWinCategory D_00139F38
+extern int D_00139F30;
 extern int debPcWinType;
 extern int debPcWinCategory;
+
+int *getDebPcWinSw(void)
+{
+    return &D_00139F30;
+}
+
+int GetDebPcWinSw(void)
+{
+    return D_00139F30;
+}
 
 int *getDebPcWinType(void)
 {

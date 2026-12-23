@@ -1,3 +1,9 @@
+/* USB mouse and keyboard: the reports from the IOP and the functions called for each. */
+typedef struct {
+    int status;
+    int a, b;
+} Keybd;
+
 typedef struct UsbCallback {
     void *func;
     struct UsbCallback *next;
@@ -12,6 +18,23 @@ typedef struct {
 extern void *iosMallocAlign(void *, int, int);
 extern unsigned char rootPtn[];
 extern UsbDev B_0014DC10;
+extern unsigned char B_0014DC14[];
+extern Keybd B_0014DC70[];
+
+void *usbdevMouseGetStatus(void)
+{
+    return B_0014DC14;
+}
+
+int usbdevKeybdGetStatus(int i, int mask, int mod)
+{
+    int r = 0;
+    if (B_0014DC70[i].status & mask) {
+        int m = ((int *)B_0014DC70)[-1];
+        r = (m & mod) == m;
+    }
+    return r;
+}
 
 void usbdevAddCallbackFunc(void *func, int type)
 {
