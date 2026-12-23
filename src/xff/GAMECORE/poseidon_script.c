@@ -1,5 +1,6 @@
 /* The GAMECORE Poseidon script Source group (SCRGetPlayerTiredParam .. SCRFuncPoseidonModifyGP2AttainPos). */
 
+#include "vu0.h"
 #include "gamecore/poseidon_script.h"
 
 extern void *GetCharacterClass(void *);
@@ -10,57 +11,6 @@ extern void GetMotionNodeQuaternionPos(Vec4 *, Vec4 *, void *, int, int);
 extern char *GetLayoutClass(void *);
 extern float iosGetRandom(void);
 extern void iosRotMatrixY(Vec4 *, float);
-static inline void vecSub4(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-static inline void vecNormalize(float *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-static inline void vecAdd1(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-static inline void matApply(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
@@ -84,92 +34,9 @@ extern float iosGetATan2fExact(float, float);
 extern float adjustAnglePI(float);
 extern void setAttainmentPosAndDirPos(char *, void *, void *);
 extern char gcGlobalVar[];
-static inline void vecSub4_SCRFuncPoseidonParallelTrans(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-static inline void vecNormalize_SCRFuncPoseidonParallelTrans(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-static inline void matApply_SCRFuncPoseidonParallelTrans(void *d, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(d), "r"(m), "r"(v) : "memory");
-}
-static inline void vecScale_SCRFuncPoseidonParallelTrans(void *d, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(s) : "memory");
-}
-static inline void vecAddV(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-static inline void vecSub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
 extern char ZDirVector[];
 extern int setAttainmentPosAndDirAndLock(void *, float *, float *);
 static const unsigned int RO_NoLimit = 0xFFFFFFFF;
-static inline void vecScaleXYZ(float *out, float *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "qmtc2.ni %2, vf6
-"
-                         "vmulx.xyz vf5, vf5, vf6x
-"
-                         "sqc2 vf5, 0x0(%0)
-"
-                         : : "r"(out), "r"(a), "r"(s) : "memory");
-}
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "lqc2 vf6, 0x0(%2)
-"
-                         "vadd.xyzw vf7, vf5, vf6
-"
-                         "sqc2 vf7, 0x0(%0)
-"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 extern void SCRGetCharNodePos(float *, void *, int);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
 extern void SCRSetupMissile1(void *, float *, float *, int);
@@ -258,15 +125,15 @@ static void func_000939A0(void *obj)
     GetMotionNodeQuaternionPos(&npos, &quat, obj, *(int *)(SkelFocusDef_BOSS_OPT_ATTACK + 8), 1);
     lay = GetLayoutClass(obj);
     p = &pos;
-    vecSub4(p->f, *(float **)(lay + 0x134), *(float **)(*(char **)(ai + 0x408C) + 0x134));
+    vu0_sub4(p->f, *(float **)(lay + 0x134), *(float **)(*(char **)(ai + 0x408C) + 0x134));
     p->f[1] = 0.0f;
-    vecNormalize(p->f);
-    vecScale(p->f, p->f, 0.1f);
-    vecAdd1(p->f, p->f, *(float **)(*(char **)(ai + 0x408C) + 0x134));
+    vu0_unit3(p->f);
+    vu0_scale4(p->f, p->f, 0.1f);
+    vu0_add3(p->f, p->f, *(float **)(*(char **)(ai + 0x408C) + 0x134));
     ofs.f[2] = iosGetRandom() * 0.03f;
     iosRotMatrixY(rot, iosGetRandom() * 3.14159265f * 2.0f);
-    matApply(ofs.f, rot[0].f, ofs.f);
-    vecAdd1(ofs.f, ofs.f, p->f);
+    vu0_apply(ofs.f, rot[0].f, ofs.f);
+    vu0_add3(ofs.f, ofs.f, p->f);
     ((void (*)(void *, Vec4 *, char *))func_00094340)(obj, &ofs, SkelFocusDef_BOSS_OPT_ATTACK);
 }
 
@@ -344,12 +211,12 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     if (goal == 0) {
         return;
     }
-    vecSub4_SCRFuncPoseidonParallelTrans(&v80, *(void **)(GetLayoutClass(chara) + 0x134), goal);
-    vecSub4_SCRFuncPoseidonParallelTrans(&v90, *(void **)(*(char **)(scr + 0x407C) + 0x134), goal);
+    vu0_sub4(&v80, *(void **)(GetLayoutClass(chara) + 0x134), goal);
+    vu0_sub4(&v90, *(void **)(*(char **)(scr + 0x407C) + 0x134), goal);
     v80.f[1] = 0.0f;
     v90.f[1] = 0.0f;
-    vecNormalize_SCRFuncPoseidonParallelTrans(&v80, &v80);
-    vecNormalize_SCRFuncPoseidonParallelTrans(&v90, &v90);
+    vu0_normalize3(&v80, &v80);
+    vu0_normalize3(&v90, &v90);
     base = iosGetATan2fExact(v80.f[0], v80.f[2]);
     ang = adjustAnglePI(iosGetATan2fExact(v90.f[0], v90.f[2]) - base);
     st = *(int *)(ai + 0x41C8);
@@ -370,28 +237,28 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
         return;
     }
     v80.f[3] = 0.0f;
-    matApply_SCRFuncPoseidonParallelTrans(&pos, mat, &v80);
-    vecScale_SCRFuncPoseidonParallelTrans(&pos, &pos, radius);
-    vecAddV(&pos, &pos, goal);
+    vu0_apply(&pos, mat, &v80);
+    vu0_scale3(&pos, &pos, radius);
+    vu0_add3(&pos, &pos, goal);
     pos.f[3] = 1.0f;
-    vecSub(&dir, &pos, &from);
+    vu0_sub3(&dir, &pos, &from);
     dir.f[1] = 0.0f;
-    vecNormalize_SCRFuncPoseidonParallelTrans(&dir, &dir);
-    vecScale_SCRFuncPoseidonParallelTrans(&dir, &dir, step);
-    vecAddV(&tgt, &pos, &dir);
+    vu0_normalize3(&dir, &dir);
+    vu0_scale3(&dir, &dir, step);
+    vu0_add3(&tgt, &pos, &dir);
     tgt.f[3] = 1.0f;
     if (ClipCollisionDirectCallBack(col, &from, &tgt, gcGlobalVar + 0x238, 0, 0, 0, func_000946A8, 0) != 0) {
         nrm.q = *GetGeometryPointerSurfacePlane(col);
         nrm.f[1] = 0.0f;
-        vecNormalize_SCRFuncPoseidonParallelTrans(&nrm, &nrm);
-        vecScale_SCRFuncPoseidonParallelTrans(&nrm, &nrm, step);
-        vecAddV(&tmp, col + 0x40, &nrm);
+        vu0_normalize3(&nrm, &nrm);
+        vu0_scale3(&nrm, &nrm, step);
+        vu0_add3(&tmp, col + 0x40, &nrm);
         tmp.f[3] = 1.0f;
-        vecSub(&nrm, &tmp, goal);
+        vu0_sub3(&nrm, &tmp, goal);
         nrm.f[1] = 0.0f;
-        vecNormalize_SCRFuncPoseidonParallelTrans(&nrm, &nrm);
-        vecScale_SCRFuncPoseidonParallelTrans(&nrm, &nrm, radius);
-        vecAddV(&pos, goal, &nrm);
+        vu0_normalize3(&nrm, &nrm);
+        vu0_scale3(&nrm, &nrm, radius);
+        vu0_add3(&pos, goal, &nrm);
         st = *(int *)(ai + 0x41C8);
         if (st == 1) {
             *(int *)(ai + 0x41C8) = 2;
@@ -413,22 +280,9 @@ static int func_000940A0(void *unused, float *lim)
     int i, hit = 0;
     char *e8;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(v), "r"(w + 0x70), "r"(goal) : "memory");
+    vu0_sub4(v, w + 0x70, goal);
     v[1] = 0.0f;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
+    vu0_unit3(v);
     cur = iosGetATan2fExact(v[0], v[2]);
     e8 = (char *)lim + 8;
     for (i = 0; i < 3; i++) {
@@ -475,20 +329,10 @@ static int func_000940A0(void *unused, float *lim)
             break;
     }
     ((void (*)(float *, float))iosRotMatrixY)(m, cur);
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(v), "r"(ZDirVector), "r"(m) : "memory");
-    vecScaleXYZ(p, v, *(float *)(w + 0x3C84));
-    vecAdd(p, p, goal);
-    vecScaleXYZ(v, v, -1.0f);
+    vu0_apply(v, m, ZDirVector);
+    vu0_scale3(p, v, *(float *)(w + 0x3C84));
+    vu0_add4(p, p, goal);
+    vu0_scale3(v, v, -1.0f);
     return setAttainmentPosAndDirAndLock(w, p, v);
 }
 
