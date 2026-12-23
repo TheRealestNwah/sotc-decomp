@@ -71,7 +71,7 @@ typedef struct {
     signed char unk1299;
     signed char unk129A;
     signed char unk129B;
-    char pad129C[4];
+    char pad129C[0x4];
     Trail trail; /* 0x12A0 */
 } WormWork;
 
@@ -142,7 +142,7 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl);
 void nico_calcWormGenealogicalNodeDownNext(WormCtrl *arg);
 void *getWormIKWork(int actor);
 void setWormIKBoundDynamics(WormWork *w, float f1, float f2, float f3);
-void setWormIKNodeLimit(char *w, float limit);
+void setWormIKNodeLimit(WormWork *w, float limit);
 void setWormIKBankInterpSec(WormWork *w, float sec);
 void setWormIKAttainXVector(WormWork *w, Vec4 *v);
 int coliJudgeNotWater(void *collision);
