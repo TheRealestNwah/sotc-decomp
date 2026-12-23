@@ -1,3 +1,4 @@
+#include "motion_class.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -32,7 +33,7 @@ extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandSlip;
 extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandSlipEdge;
 extern HangScriptDef *ScriptCtrlDef_SCRPlayerRightDirectionHang;
 extern HangScriptDef *ScriptCtrlDef_SCRPlayerUpDirectionHang;
-extern char **GetAnimationClass(void *);
+extern MotionState *GetAnimationClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern const float RO_0017F670;
@@ -675,7 +676,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
     Vec4 a;
     Vec4 b;
     char *cc;
-    char *anim;
+    MotionDef *anim;
     ObjLayout *lc;
     int done;
     int i;
@@ -704,10 +705,10 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
         if (cc[0xA95] == 0)
             CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLHandSlipEdge->id);
     }
-    anim = *GetAnimationClass(obj);
+    anim = GetAnimationClass(obj)->motion;
     done = 0;
     if (anim != 0) {
-        unsigned int *h = (unsigned int *)(anim + 0x14);
+        unsigned int *h = &anim->hangPoints;
         unsigned int v = *h;
         char *res = dldResolve(h, v);
         if (res != 0) {

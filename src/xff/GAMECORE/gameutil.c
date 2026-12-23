@@ -7,6 +7,7 @@
  * only match without type-based alias analysis.
  */
 
+#include "motion_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
@@ -863,7 +864,7 @@ int GAMEUTIL_get_player_look_around_direction(float *out, void *obj)
     if (t == 0) {
         mk = GAMEUTIL_get_motion_kind(obj);
         if (mk != 0) {
-            flag = (*(unsigned int *)(mk + 0x68) >> 28) & 1;
+            flag = (((MotionDef *)mk)->flags68 >> 28) & 1;
             if (flag == isPlayer) {
                 r = GAMEUTIL_get_node_quaternion_posi_by_id(q, pos, obj, SkelFocusDef_PLAYER_HEAD[2]);
                 if (r == flag) {

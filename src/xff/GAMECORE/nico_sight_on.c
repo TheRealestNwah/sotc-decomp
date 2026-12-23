@@ -6,6 +6,7 @@
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "motion_class.h"
 #include "dld.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -51,7 +52,7 @@ extern void *GAMEUTIL_get_riding_horse_object(void *);
 extern int GAMEUTIL_get_horse_move_status(void *, int);
 extern int GAMEUTIL_is_player_obj_standing_on_horse(void *);
 extern int GAMEUTIL_is_player_obj(void *);
-extern char *GAMEUTIL_get_motion_kind(int);
+extern MotionDef *GAMEUTIL_get_motion_kind(int);
 extern void GAMEUTIL_get_local_directionZ(void *, void *);
 extern int GAMEUTIL_get_yaw_pitch_by_direction(void *, void *, void *);
 extern void GAMEUTIL_get_direction_by_yaw_pitch(void *, float, float);
@@ -518,7 +519,7 @@ static void func_0006F8E0(NicoSightOn *w, float a, float b)
             if (h == 0)
                 h = (int)w->owner;
             m = GAMEUTIL_get_motion_kind(h);
-            if (m != 0 && *(int *)(m + 0x74) != 0)
+            if (m != 0 && ((MotionDef *)m)->turnSpeed != 0)
                 still = 0;
             else
                 still = 1;

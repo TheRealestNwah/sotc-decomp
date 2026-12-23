@@ -10,13 +10,6 @@ typedef struct {
     int n;
     unsigned int *tab;
 } MotList;
-typedef struct {
-    int cur;
-    int next;
-    char pad[0x14];
-    float speed;
-} AnimClass;
-
 int updatePowerWork(int obj, float heap, float heap2, float jump);
 int chkMotionList(void *motion, char *list);
 float getPlayerHp(void);

@@ -177,7 +177,9 @@ typedef struct {
     float rootNodeQuat[4]; /* 0x380 */
     char pad390[0x20];
     float sphere[4]; /* 0x3B0 */
-    char pad3C0[0x3C];
+    char pad3C0[0x34];
+    unsigned int *params; /* 0x3F4: dld reference to the definition of a boss or the player */
+    char pad3F8[0x4];
     int additionCount; /* 0x3FC */
     float wallSlope; /* 0x400: a steeper surface is a wall, in radians */
     char pad404[0x18];
@@ -225,11 +227,28 @@ typedef struct {
     float savedRate; /* 0x5C0 */
     float rateMax; /* 0x5C4 */
     float rateMin; /* 0x5C8 */
-    char pad5CC[0x16];
+    char pad5CC[0x4];
+    float rateSlope; /* 0x5D0: slope that changes the motion rate */
+    char pad5D4[0xE];
     signed char shiftable; /* 0x5E2 */
-    char pad5E3[0xAD];
+    char pad5E3[0x2D];
+    int upperEdge; /* 0x610: the surface it is on has an edge above */
+    char pad614[0x10];
+    float upperEdgeSlope; /* 0x624: degrees, as are the slopes and angles below */
+    char pad628[0x48];
+    int upperSurface; /* 0x670: the surface it is on has another above */
+    char pad674[0x8];
+    float upperSurfaceSlope; /* 0x67C */
+    char pad680[0x10];
     long parentAttr; /* 0x690: attribute of the surface it stands on or holds */
-    char pad698[0x78];
+    char pad698[0x1C];
+    float surfaceSlope; /* 0x6B4: of the surface it is on */
+    float surfaceSlopeMean; /* 0x6B8 */
+    float uphillAngle; /* 0x6BC: between its front and the way up the slope */
+    float uphillAngleMean; /* 0x6C0 */
+    char pad6C4[0xC];
+    float parentOffset[4]; /* 0x6D0 */
+    char pad6E0[0x30];
     float gazeQuat[4]; /* 0x710 */
     float interpLength; /* 0x720 */
     float interpRatio; /* 0x724 */
@@ -303,10 +322,10 @@ typedef struct {
     int finderCount; /* 0xE3C */
     int edgeLinkDB; /* 0xE40 */
     char padE44[0xC];
-    char edgeInfo[0x110]; /* 0xE50 */
+    char edgeInfo[0x110]; /* 0xE50: ClimbInfo */
     char padF60[0x10];
-    char parentInfo[0x60]; /* 0xF70 */
-    char interpInfo[0x20]; /* 0xFD0 */
+    char parentInfo[0x60]; /* 0xF70: FloorInfo */
+    char interpInfo[0x20]; /* 0xFD0: PinchInfo */
     int touching; /* 0xFF0: another object */
     char padFF4[0x7C];
     int demoMode; /* 0x1070: 1 while a demo moves the character */
@@ -328,8 +347,51 @@ typedef struct {
     char pad10E8[0x14];
     void *extraPart[4]; /* 0x10FC */
     void *extraWork[4]; /* 0x110C */
-    char pad111C[0x24];
+    void *weaponParams[2]; /* 0x111C: ScrParam_player_weapon */
+    char pad1124[0x1C];
     char *tuning; /* 0x1140 */
+    char pad1144[0x2C];
+    int areaCheck; /* 0x1170: only runs while its stage area is loaded */
 } ObjCharacter;
+
+/* What a character finds around it each frame. The names are from the labels debug_control.c shows for them. */
+typedef struct {
+    char pad0[0x20];
+    int edge; /* 0x20: found a wall to climb */
+    char edgeLink[0x10]; /* 0x24: collision edge */
+    float edgeSlope; /* 0x34: degrees */
+    float edgeHeight; /* 0x38 */
+    char pad3C[0x4];
+    char edgePoint[0x40]; /* 0x40: geometry pointer */
+    int top; /* 0x80: there is a surface above the edge */
+    char pad84[0x8];
+    float topSlope; /* 0x8C */
+    char pad90[0x8];
+    float x98;
+    char pad9C[0x4];
+    char wallPoint[0x40]; /* 0xA0: geometry pointer */
+    char padE0[0xC];
+    int wall; /* 0xEC: found a wall */
+    long wallAttr; /* 0xF0: its surface attribute */
+    float wallDistance; /* 0xF8 */
+    float wallSlope; /* 0xFC */
+    char pad100[0x10];
+} ClimbInfo;
+
+typedef struct {
+    char point[0x40]; /* geometry pointer */
+    char pad40[0xC];
+    int found; /* 0x4C */
+    char pad50[0x10];
+} FloorInfo;
+
+/* Surfaces that squeeze it. */
+typedef struct {
+    int found;
+    float distanceSq;
+    float slope; /* degrees */
+    char padC[0x4];
+    float pos[4]; /* 0x10 */
+} PinchInfo;
 
 #endif /* OBJECT_CLASS_H */

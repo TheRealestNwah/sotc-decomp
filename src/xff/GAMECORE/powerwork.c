@@ -1,3 +1,4 @@
+#include "motion_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -8,7 +9,7 @@ extern MotList SH_JumpupMotListDEFAULT;
 extern MotList SH_HeapupMotListDEFAULT;
 extern MotList SH_HeapupMotList2DEFAULT;
 extern MotList SH_HeapSuccessMotListDEFAULT;
-extern AnimClass *GetAnimationClass(int);
+extern MotionState *GetAnimationClass(int);
 extern char *GetCharacterClass(int);
 extern void startAttackEffect(float);
 
@@ -47,27 +48,29 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
     short start = 0;
     short cont = 0;
     int mode = 0;
-    AnimClass *anim;
+    MotionState *anim;
     float add = 0.0f;
 
     anim = GetAnimationClass(obj);
-    jc = inMotList(&SH_JumpupMotListDEFAULT, anim->cur);
-    jn = inMotList(&SH_JumpupMotListDEFAULT, anim->next);
+    jc = inMotList(&SH_JumpupMotListDEFAULT, (int)anim->motion);
+    jn = inMotList(&SH_JumpupMotListDEFAULT, (int)anim->prevMotion);
     if (jc) {
         start = jc;
         cont = jn;
         mode = 1;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / jump);
-    } else if (inMotList(&SH_HeapupMotListDEFAULT, anim->cur) || inMotList(&SH_HeapupMotListDEFAULT, anim->next)) {
-        start = inMotList(&SH_HeapupMotListDEFAULT, anim->cur);
-        cont = inMotList(&SH_HeapupMotListDEFAULT, anim->next);
+        add = GetAnimationClass(obj)->rate * gcGlobalVar.gameDelta * (100.0f / jump);
+    } else if (inMotList(&SH_HeapupMotListDEFAULT, (int)anim->motion) ||
+               inMotList(&SH_HeapupMotListDEFAULT, (int)anim->prevMotion)) {
+        start = inMotList(&SH_HeapupMotListDEFAULT, (int)anim->motion);
+        cont = inMotList(&SH_HeapupMotListDEFAULT, (int)anim->prevMotion);
         mode = 2;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / heap);
-    } else if (inMotList(&SH_HeapupMotList2DEFAULT, anim->cur) || inMotList(&SH_HeapupMotList2DEFAULT, anim->next)) {
-        start = inMotList(&SH_HeapupMotList2DEFAULT, anim->cur);
-        cont = inMotList(&SH_HeapupMotList2DEFAULT, anim->next);
+        add = GetAnimationClass(obj)->rate * gcGlobalVar.gameDelta * (100.0f / heap);
+    } else if (inMotList(&SH_HeapupMotList2DEFAULT, (int)anim->motion) ||
+               inMotList(&SH_HeapupMotList2DEFAULT, (int)anim->prevMotion)) {
+        start = inMotList(&SH_HeapupMotList2DEFAULT, (int)anim->motion);
+        cont = inMotList(&SH_HeapupMotList2DEFAULT, (int)anim->prevMotion);
         mode = 3;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / heap2);
+        add = GetAnimationClass(obj)->rate * gcGlobalVar.gameDelta * (100.0f / heap2);
     }
     if (((ObjCharacter *)GetCharacterClass(obj))->motionChanged != 0) {
         if (jc) {
@@ -85,7 +88,7 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
         if (B_00188608 > 100.0f)
             B_00188608 = 100.0f;
         if (mode == 2) {
-            if (inMotList(&SH_HeapSuccessMotListDEFAULT, anim->cur))
+            if (inMotList(&SH_HeapSuccessMotListDEFAULT, (int)anim->motion))
                 startAttackEffect(getAttackPowerRatio());
             else
                 resetAttackPower();

@@ -1,4 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "motion_class.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -19,7 +20,7 @@ extern char *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern ObjLayout *GetLayoutClass(int);
 extern ObjCharacter *GetCharacterClass(int);
-extern int *GetAnimationClass(int);
+extern MotionState *GetAnimationClass(int);
 extern int getPointPosFromEvent(void *, int, Vec4 *);
 extern void setAttainmentPosAndDir(void *, Vec4 *, Vec4 *);
 extern void analyzeMotionProperty(int, int, float, float, int, int, float *);
@@ -135,7 +136,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     cc = GetCharacterClass(chara);
     if (cc->motionChanged != 0) {
         prop = 0.0f;
-        analyzeMotionProperty(chara, *GetAnimationClass(chara), 1.0f, 0.0f, 0, 0, &prop);
+        analyzeMotionProperty(chara, (int)GetAnimationClass(chara)->motion, 1.0f, 0.0f, 0, 0, &prop);
         if (prop > 0.0f)
             ai->rotateMode--;
         else if (prop < 0.0f)

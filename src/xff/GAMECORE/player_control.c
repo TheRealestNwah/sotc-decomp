@@ -20,8 +20,8 @@
 #define L(p, o) (*(long *)((char *)(p) + (o)))
 #define FABS(x) __builtin_fabsf(x)
 /* A rate of the motion now playing, or 0 without one. */
-#define MOTION_RATE(o, off)                                                                                            \
-    (*((char **(*)(void *))GetAnimationClass)(o) != 0 ? F(*((char **(*)(void *))GetAnimationClass)(o), off) : 0.0f)
+#define MOTION_RATE(o, field)                                                                                          \
+    (GetAnimationClass(o)->motion != 0 ? GetAnimationClass(o)->motion->field : 0.0f)
 /* The same block as mulMat4, as a macro, so a pinned pointer keeps its register. */
 #define XFORM(dst_, vec_, mat_) \
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n" \
@@ -199,7 +199,7 @@ static inline void updateHorseExist(void *th)
     int none = 0;
     void *horse = nico_GetPlayerCharacterRidingHorseObject(th);
 
-    if (horse == 0 || *(int *)(GetCharacterClass(horse) + 0x1170) == 0 ||
+    if (horse == 0 || ((ObjCharacter *)GetCharacterClass(horse))->areaCheck == 0 ||
         StageManagerCheckAreaExist(((ObjLayout *)GetLayoutClass(horse))->worldPos) != 0)
         none = 1;
     chr[0x534] = none;
@@ -267,14 +267,14 @@ static inline void updatePickUp(PlayerWork *w)
 static inline void updateSwordExtract(PlayerWork *w)
 {
     void *th = isysGetThisSubThread();
-    AnimationClass *anim = GetAnimationClass(th);
+    MotionState *anim = GetAnimationClass(th);
     int n = SH_SwordExtractMotListDEFAULT.count;
     MotListItem *item = SH_SwordExtractMotListDEFAULT.items;
     int i;
 
     for (i = 0; i < n; i++, item++) {
         if (anim->motion == dldResolve(&item->ref)) {
-            float rate = anim->rate;
+            float rate = anim->inverseStretch;
             float start = anim->prevFrame * rate;
             float end = anim->frame * rate;
 
@@ -612,9 +612,9 @@ __asm__ __volatile__(".set noreorder\n"
 
 static inline unsigned int motionAttr(void *obj)
 {
-    char *m = GAMEUTIL_get_motion_kind(obj);
+    MotionDef *m = GAMEUTIL_get_motion_kind(obj);
 
-    return m != 0 ? (*(unsigned int *)(m + 0x6C) >> 15) & 7 : 0;
+    return m != 0 ? (m->flags6C >> 15) & 7 : 0;
 }
 
 static inline void vsub(void *out, void *a, void *b)
@@ -849,10 +849,10 @@ static void func_00075EF0(PlayerWork *o)
 static void func_00076180(PlayerWork *w)
 {
     void *t = isysGetThisSubThread();
-    int *anim = (int *)GetAnimationClass(t);
+    MotionState *anim = GetAnimationClass(t);
     int played;
 
-    if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0) {
+    if (chkMotionList((int)anim->motion, SH_WeaponChangeMotList2DEFAULT) != 0) {
         int pad;
         int one;
         GcGlobalVar *g;
@@ -889,9 +889,9 @@ static void func_00076180(PlayerWork *w)
         w->weaponIconMax = 0;
         if (GetCharacterClass(t)[0x360] == 0)
             return;
-        if (chkMotionList(anim[1], SH_WeaponChangeMotList2DEFAULT) == 0)
+        if (chkMotionList((int)anim->prevMotion, SH_WeaponChangeMotList2DEFAULT) == 0)
             return;
-        if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0)
+        if (chkMotionList((int)anim->motion, SH_WeaponChangeMotList2DEFAULT) != 0)
             return;
         old = w->held.weapon;
         w->held.weapon = w->nextWeapon;
@@ -1245,15 +1245,15 @@ static void T_00077088(void *obj)
     if (getPlayerHp() <= 0.0f && playerEnableDeath != 0)
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerLifeEmpty[1]);
     if (0.0f < getPlayerHp()) {
-        if (MOTION_RATE(obj, 0xB4) < 0.0f || getPlayerHp() < hp)
+        if (MOTION_RATE(obj, hpRate) < 0.0f || getPlayerHp() < hp)
             work->hpWait = 0.0f;
         else
             work->hpWait += gcGlobalVar.gameDelta;
-        if (0.0f < MOTION_RATE(obj, 0xB4)) {
+        if (0.0f < MOTION_RATE(obj, hpRate)) {
             if (work->param->hpWaitTime < work->hpWait)
-                addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpGainRate * gcGlobalVar.gameDelta);
-        } else if (MOTION_RATE(obj, 0xB4) < 0.0f)
-            addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpUseRate * gcGlobalVar.gameDelta);
+                addPlayerHp(MOTION_RATE(obj, hpRate) * work->param->hpGainRate * gcGlobalVar.gameDelta);
+        } else if (MOTION_RATE(obj, hpRate) < 0.0f)
+            addPlayerHp(MOTION_RATE(obj, hpRate) * work->param->hpUseRate * gcGlobalVar.gameDelta);
     }
     if (getPlayerHpRatio() <= work->param->breathlessHpRatio && nico_GetPlayerCharacterRidingHorseObject(obj) == 0) {
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathless[1]);
@@ -1273,12 +1273,12 @@ static void T_00077088(void *obj)
         vu0_add3(&a, &a, &pos);
         a.f[3] = 1.0f;
         height = 3.0f;
-        if (MOTION_RATE(obj, 0xB8) < 0.0f) {
+        if (MOTION_RATE(obj, diveRate) < 0.0f) {
             if (ClipCollisionVariableXZSurface(0, &a, &pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) != 0 ||
                 height <= ((ObjCharacter *)GetCharacterClass(obj))->waterAboveHead) {
                 resting = 1;
                 work->underwater = resting;
-                addPlayerGrip(MOTION_RATE(obj, 0xB8) * gcGlobalVar.gameDelta);
+                addPlayerGrip(MOTION_RATE(obj, diveRate) * gcGlobalVar.gameDelta);
             }
         } else {
             vu0_scale4(&b, &(*(FVec4 *)YUnitVector), work->param->headBelow);
@@ -1298,8 +1298,8 @@ static void T_00077088(void *obj)
             work->gripWait = 0.0f;
     }
     if (resting == 0) {
-        if (MOTION_RATE(obj, 0xB0) < 0.0f) {
-            addPlayerGrip(gcGlobalVar.gameDelta * MOTION_RATE(obj, 0xB0) * work->param->gripUseRate);
+        if (MOTION_RATE(obj, gripRate) < 0.0f) {
+            addPlayerGrip(gcGlobalVar.gameDelta * MOTION_RATE(obj, gripRate) * work->param->gripUseRate);
             if (getPlayerGrip() == 0.0f)
                 work->gripWait = work->param->gripWaitTime;
         } else if (getPlayerGrip() <= getPlayerMaxGrip()) {
@@ -1308,8 +1308,8 @@ static void T_00077088(void *obj)
                 work->gripWait = 0.0f;
                 if (getPlayerGrip() == getPlayerMaxGrip())
                     work->underwater = 0;
-            } else if (0.0f < MOTION_RATE(obj, 0xB0) && 0.0f <= work->gripDamage)
-                addPlayerGrip(MOTION_RATE(obj, 0xB0) * work->param->gripGainRate * gcGlobalVar.gameDelta);
+            } else if (0.0f < MOTION_RATE(obj, gripRate) && 0.0f <= work->gripDamage)
+                addPlayerGrip(MOTION_RATE(obj, gripRate) * work->param->gripGainRate * gcGlobalVar.gameDelta);
         }
     }
     work->gripDamage = 0.0f;
@@ -1554,7 +1554,8 @@ static void func_00078C58(void *o)
         e->arrowDone = 1;
         e->arrowOwned = 0;
     }
-    if (*(int *)(GetCharacterClass(o) + 0x111C) != ScrParam_player_weapon_none && *(int *)&e->weaponObj == 0)
+    if ((int)((ObjCharacter *)GetCharacterClass(o))->weaponParams[0] != ScrParam_player_weapon_none &&
+        *(int *)&e->weaponObj == 0)
         *(int *)&e->weaponObj = SCRSetupWeaponPlayer(o, e->weapon);
     sight = w->sightOn;
     if (is_doing_nico_sight_on(sight) == 1)
@@ -2123,13 +2124,13 @@ void nico_playerstart(void)
     w = _SCRMallocAlign(part, sizeof(PlayerWork), 0x10);
     c->work = w;
     wp = WeaponList_SWORD;
-    *(char **)(GetCharacterClass(th) + 0x111C) = dldResolve((unsigned int *)(wp + 0x14));
-    *(char **)(GetCharacterClass(th) + 0x1120) = dldResolve((unsigned int *)(wp + 0x18));
+    ((ObjCharacter *)GetCharacterClass(th))->weaponParams[0] = dldResolve((unsigned int *)(wp + 0x14));
+    ((ObjCharacter *)GetCharacterClass(th))->weaponParams[1] = dldResolve((unsigned int *)(wp + 0x18));
     SetLayoutObjDebugResetFunc(th, func_0007C0D0);
     SetLayoutObjSubDispFunc(th, func_0007C700, 0);
     w->riding = 0;
     MVHIST_Init(w->moveHistory);
-    *(char **)w->pad0 = dldResolve(*(unsigned int **)(GetCharacterClass(th) + 0x3F4));
+    *(char **)w->pad0 = dldResolve(((ObjCharacter *)GetCharacterClass(th))->params);
     player_initHangPointWork(w->hangPoint);
     player_initAvoidDangerCliffWork(th, w->dangerCliff);
     player_initSlipEffect(th, w->slipEffect);
@@ -2272,8 +2273,8 @@ static void T_0007AA48(void *obj)
         w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
-    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolve((unsigned int *)(wl + 0x14));
-    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolve((unsigned int *)(wl + 0x18));
+    ((ObjCharacter *)GetCharacterClass(obj))->weaponParams[0] = dldResolve((unsigned int *)(wl + 0x14));
+    ((ObjCharacter *)GetCharacterClass(obj))->weaponParams[1] = dldResolve((unsigned int *)(wl + 0x18));
 }
 
 /* Picks the position the player looks at: the boss, or the game camera's interest target. */
