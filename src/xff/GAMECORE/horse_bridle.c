@@ -2,6 +2,8 @@
    the horse bridle and horse cloth updates, the Minotaur A/C and Guard A cloth updates, and the static
    getClothDynamics callbacks that keep their cloth points clear of the collision volumes. */
 
+#include "vu0.h"
+
 typedef struct {
     int unk0;
     int rows;
@@ -66,21 +68,6 @@ extern float IdentityQuaternion[4];
 
 static void func_0005D2C8(void *character);
 
-static inline void mulMat4(float *dst, float *vec, void *mat)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(dst), "r"(vec), "r"(mat) : "memory");
-}
-
 /* The same block as mulMat4, as a statement macro: func_0005E108 needs it written out in the loop body so that
    loop invariant motion hoists the delta buffer pointer as in the Original. */
 #define MUL_MAT4(dst, vec, mat)                \
@@ -138,47 +125,6 @@ static inline void scaleXY(float *v, float s)
                          "vmulx.xy vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
-}
-
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
 static inline int checkClothSurface(char *characterClass, float limit)
@@ -259,26 +205,26 @@ static void func_0005D2E0(ClothObj *cloth, char *lay, BridleParam *bp)
                 float off;
                 float d;
 
-                mulMat4(tp, p, inv);
+                vu0_apply(tp, inv, p);
                 if (tmp[0] * (float)isign < lim * (float)isign)
                     tmp[0] = lim;
                 off = ofs + tp[1];
                 tmp[2] = tmp[2] - off;
                 d = len2xz(tmp);
                 if (d < 0.1444f)
-                    scaleXZ(tp, fsqrt(0.1444f / d));
+                    scaleXZ(tp, vu0_sqrt(0.1444f / d));
                 tmp[2] = tmp[2] + off;
                 if (ofs < tmp[2]) {
                     if (0.0f < tmp[1]) {
                         tmp[0] = (float)isign * 0.38f;
-                        mulMat4(p, tp, b->mat);
+                        vu0_apply(p, b->mat, tp);
                     } else {
                         d = len2xy(tmp);
                         if (d < 0.1444f)
-                            scaleXY(tp, fsqrt(0.1444f / d));
+                            scaleXY(tp, vu0_sqrt(0.1444f / d));
                     }
                 }
-                mulMat4(p, tp, b->mat);
+                vu0_apply(p, b->mat, tp);
                 p += 4;
             } while (--j != -1);
         }
@@ -408,7 +354,7 @@ static void func_0005D888(ClothObj *cloth, char *lay)
 
     iosTransMatrixF(m, *(char **)(lay + 0x158), 0.0f, 0.0f, -0.43f);
     iosMulRotMatrixXInt16(m, m, -0x4800);
-    matInverse(im, m);
+    vu0_invert(im, m);
     desc = cloth->desc;
     row = cloth->rowTab;
     r = desc->rows;
@@ -423,11 +369,11 @@ static void func_0005D888(ClothObj *cloth, char *lay)
             float *p = prev + 4;
             float d;
 
-            mulMat4(tmp, p, im);
+            vu0_apply(tmp, im, p);
             d = len2xy(tmp);
             if (d < 0.25f) {
-                scaleXY(tmp, fsqrt(0.25f / d));
-                mulMat4(p, tmp, m);
+                scaleXY(tmp, vu0_sqrt(0.25f / d));
+                vu0_apply(p, m, tmp);
             }
             {
                 float q;
@@ -485,27 +431,27 @@ static void T_0005DAB8(ClothObj *cloth, int unused, char *world)
             float d;
             float lim;
 
-            mulMat4(tmp, p, world + 0x40);
+            vu0_apply(tmp, world + 0x40, p);
             if (tmp[2] < 0.0f) {
                 d = len2xy(tmp);
                 if (d < (lim = *(float *)(world + 0x180))) {
-                    scaleXY(tmp, fsqrt(lim / d));
-                    mulMat4(p, tmp, world);
+                    scaleXY(tmp, vu0_sqrt(lim / d));
+                    vu0_apply(p, world, tmp);
                 }
             } else {
-                mulMat4(tmp, p, world + 0xC0);
+                vu0_apply(tmp, world + 0xC0, p);
                 if (tmp[2] < 0.0f) {
                     d = len2xy(tmp);
                     if (d < (lim = *(float *)(world + 0x184))) {
-                        scaleXY(tmp, fsqrt(lim / d));
-                        mulMat4(p, tmp, world + 0x80);
+                        scaleXY(tmp, vu0_sqrt(lim / d));
+                        vu0_apply(p, world + 0x80, tmp);
                     }
                 } else {
-                    mulMat4(tmp, p, world + 0x140);
+                    vu0_apply(tmp, world + 0x140, p);
                     d = len2xy(tmp);
                     if (d < (lim = *(float *)(world + 0x188))) {
-                        scaleXY(tmp, fsqrt(lim / d));
-                        mulMat4(p, tmp, world + 0x100);
+                        scaleXY(tmp, vu0_sqrt(lim / d));
+                        vu0_apply(p, world + 0x100, tmp);
                     }
                 }
             }
@@ -565,15 +511,15 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
     lay = GetLayoutClass();
     iosTransMatrixF(L.m1, ((PU *)(lay + 0x158))->p + 0x5C0, 0.0f, 0x1.47ae1p-5f, 0x1.999998p-5f);
     iosMulRotMatrixXInt16(L.m1, L.m1, 0xB00);
-    matInverse(L.im1, L.m1);
+    vu0_invert(L.im1, L.m1);
     L.v[0] = 0x1.47ae1p-5f;
     iosTransMatrixF(L.m2, ((PU *)(lay + 0x158))->p + 0x580, 0.0f, -0x1.47ae1p-4f, 0.0f);
     iosMulRotMatrixXInt16(L.m2, L.m2, 0xF00);
-    matInverse(L.im2, L.m2);
+    vu0_invert(L.im2, L.m2);
     L.v[1] = 0x1.8c7e26p-5f;
     iosTransMatrixF(L.m3, ((PU *)(lay + 0x158))->p + 0x40, 0.0f, 0x1.d70a3cp-3f, 0.0f);
     iosMulRotMatrixXInt16(L.m3, L.m3, -0xC00);
-    matInverse(L.im3, L.m3);
+    vu0_invert(L.im3, L.m3);
     L.v[2] = 0x1.be0deap-4f;
     cl = ((PU *)(lay + 0x178))->p;
     n = *(short *)(cl + 4);
@@ -714,7 +660,7 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
     iosTransMatrixF(L.m1, ((PU *)(lay + 0x158))->p, f20 * nz, f20 * -1.1f, f20 * 3.0f);
     iosMulRotMatrixYInt16(L.m1, L.m1, 0);
     iosMulRotMatrixXInt16(L.m1, L.m1, 0);
-    matInverse(L.im1, (float *)m);
+    vu0_invert(L.im1, (float *)m);
     L.v80[1] = f20 * -5.0f;
     L.v80[0] = f20 * 36.0f * f20 * 0.25f;
     h = ((PU *)(lay + 0x90))->f;
@@ -722,7 +668,7 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
     iosTransMatrixF(L.m2, ((PU *)(lay + 0x158))->p + 0x280, h * nz, h * -1.67f, 2.0f * h);
     iosMulRotMatrixYInt16(L.m2, L.m2, 0);
     iosMulRotMatrixXInt16(L.m2, L.m2, 0xE38);
-    matInverse(L.im2, (float *)m);
+    vu0_invert(L.im2, (float *)m);
     L.v110[1] = h * -5.0f;
     L.v110[0] = h * 49.0f * h * 0.25f;
     cl = ((PU *)(lay + 0x178))->p;
@@ -772,7 +718,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
     iosTransMatrixF(L.m1, ((PU *)(lay + 0x158))->p + 0x240, f20 * nz, f20 * z, 2.0f * f20);
     iosMulRotMatrixYInt16(L.m1, L.m1, 0);
     iosMulRotMatrixXInt16(L.m1, L.m1, 0);
-    matInverse(L.im1, (float *)m);
+    vu0_invert(L.im1, (float *)m);
     L.v80[1] = f20 * -6.0f;
     L.v80[0] = f20 * 20.25f * f20 * 0.25f;
     h = ((PU *)(lay + 0x90))->f;
@@ -780,7 +726,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
     iosTransMatrixF(L.m2, ((PU *)(lay + 0x158))->p + 0x280, h * nz, h * -0.6f, h * 1.8f);
     iosMulRotMatrixYInt16(L.m2, L.m2, 0);
     iosMulRotMatrixXInt16(L.m2, L.m2, 0xE38);
-    matInverse(L.im2, (float *)m);
+    vu0_invert(L.im2, (float *)m);
     L.v110[1] = h * -6.0f;
     L.v110[0] = h * 31.36f * h * 0.25f;
     cl = ((PU *)(lay + 0x178))->p;
@@ -797,7 +743,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
 
 static inline void collide(float *p, char *col, float *tmp)
 {
-    mulMat4(tmp, p, col + 0x40);
+    vu0_apply(tmp, col + 0x40, p);
     if (*(float *)(col + 0x84) < tmp[2] && tmp[2] < 0.0f) {
         float d;
 
@@ -810,14 +756,14 @@ static inline void collide(float *p, char *col, float *tmp)
         if (d < *(float *)(col + 0x80)) {
             float s = *(float *)(col + 0x80) / d;
 
-            __asm__("sqrt.s %0, %1" : "=f"(s) : "f"(s));
+            s = vu0_sqrt(s);
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "mfc1 $8, %1\n"
                                  "qmtc2.ni $8, vf6\n"
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : : "r"(tmp), "f"(s) : "$8", "memory");
-            mulMat4(p, tmp, col);
+            vu0_apply(p, col, tmp);
         }
     }
 }
@@ -952,7 +898,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
             }
             iosMulRotMatrixYInt16(L.m1, L.m1, 0x4000);
             iosMulRotMatrixXInt16(L.m1, L.m1, 0);
-            matInverse(L.im1, (float *)m);
+            vu0_invert(L.im1, (float *)m);
             L.v80[1] = f20 * -0.29999998211860657f;
             L.v80[0] = f20 * 0.089999995f * f20 * 0.25f;
             h = ((PU *)(g + 0x90))->f;
@@ -961,7 +907,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
             iosTransMatrixF(L.m2, ((PU *)(g + 0x158))->p + 0x280, f21, h * 0.12f, h * -0.17999999225139618f);
             iosMulRotMatrixYInt16(L.m2, L.m2, 0x4000);
             iosMulRotMatrixXInt16(L.m2, L.m2, 0);
-            matInverse(L.im2, (float *)m);
+            vu0_invert(L.im2, (float *)m);
             L.v110[1] = h * -0.5f;
             L.v110[0] = f21 * h * 0.25f;
         }
@@ -1065,36 +1011,7 @@ void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
 
     iosTransMatrixF(w.mat, (void *)(*(int *)(lay + 0x158) + 0x40), 0.0f, 0.23f, 0.0f);
     iosMulRotMatrixXInt16(w.mat, w.mat, -0x800);
-    __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%0)\n"
-                         "lq $9, 0x10(%0)\n"
-                         "lq $10, 0x20(%0)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%1)\n"
-                         "sqc2 vf25, 0x10(%1)\n"
-                         "sqc2 vf26, 0x20(%1)\n"
-                         "sqc2 vf29, 0x30(%1)\n"
-                         : : "r"(w.mat), "r"(w.inv) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+    vu0_invert(w.inv, w.mat);
     list = *(ClothList **)(lay + 0x178);
     cloth = (char *)list->unk0;
     n = list->count;

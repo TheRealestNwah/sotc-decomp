@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/effect_leaf_water.h"
 
 extern GcGlobal gcGlobalVar;
@@ -96,20 +97,6 @@ static int find_ripple_surface(char *p, int i);
     "vmove.z vf15, vf16\n"                                      \
     "vmove.z vf16, vf17\n"
 
-#define NORM(v)                                                 \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                  \
-                         "vmul.xyz vf7, vf5, vf5\n"             \
-                         "vmulax.w ACC, vf0, vf7x\n"            \
-                         "vmadday.w ACC, vf0, vf7y\n"           \
-                         "vmaddz.w vf7, vf0, vf7z\n"            \
-                         "vrsqrt Q, vf0w, vf7w\n"               \
-                         "vwaitq\n"                             \
-                         "vmulq.xyz vf5, vf5, Q\n"              \
-                         "sqc2 vf5, 0x0(%0)\n"                  \
-                         :                                      \
-                         : "r"(v)                               \
-                         : "memory")
-
 #define SCALE_F(src, dst, f)                                      \
     __asm__ __volatile__("mfc1 $2, %1\n"                        \
                          "lqc2 vf5, 0x0(%0)\n"                  \
@@ -120,71 +107,7 @@ static int find_ripple_surface(char *p, int i);
                          : "r"(src), "f"(f), "r"(dst)           \
                          : "$2", "memory")
 
-#define ADD3(a, b, d)                                           \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                  \
-                         "lqc2 vf6, 0x0(%1)\n"                  \
-                         "vadd.xyz vf5, vf5, vf6\n"             \
-                         "sqc2 vf5, 0x0(%2)\n"                  \
-                         :                                      \
-                         : "r"(a), "r"(b), "r"(d)               \
-                         : "memory")
-
 typedef struct { int used; int a; int arg; int c; int d; } Arrow;
-
-/* v = 0 */
-static inline void vecClear(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
-}
-
-/* dst.xyz = a.xyz + b.xyz */
-static inline void vecAdd(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline float dist2(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
 
 static inline float vlenBits(void *v)
 {
@@ -225,22 +148,6 @@ static inline float vdistBits(void *a, void *b)
                          : "=&r"(bits), "=f"(f)
                          : "r"(a), "r"(b)
                          : "memory");
-    return f;
-}
-
-static inline float vlen(void *v)
-{
-    float f;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n" "vmul.xyz vf7, vf7, vf7\n" "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" ".word 0x4BA703BD\n" "vwaitq\n" "cfc2.ni $2, $vi22\n" "mtc1 $2, %0\n" : "=f"(f) : "r"(v) : "$2", "memory");
-    return f;
-}
-
-static inline float vdist(void *a, void *b)
-{
-    float f;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" "lqc2 vf6, 0x0(%2)\n" "vsub.xyzw vf7, vf5, vf6\n" "vmul.xyz vf7, vf7, vf7\n" "vmulax.w ACC, vf0, vf7x\n" "vmadday.w ACC, vf0, vf7y\n" "vmaddz.w vf7, vf0, vf7z\n" ".word 0x4BA703BD\n" "vwaitq\n" "cfc2.ni $2, $vi22\n" "mtc1 $2, %0\n" : "=f"(f) : "r"(a), "r"(b) : "$2", "memory");
     return f;
 }
 
@@ -321,9 +228,9 @@ static inline void initLeaf(char *leaf, int *w)
 
     F(leaf, 0x1C) = angle;
     iosGetSinCosf(leaf + 0x30, angle);
-    vecClear(leaf + 0x50);
+    vu0_clear(leaf + 0x50);
     motion = leaf + 0x60;
-    vecClear(motion);
+    vu0_clear(motion);
     I(motion, 0x10) = 0;
     I(motion, 0x14) = 0;
     I(motion, 0x18) = 1;
@@ -340,7 +247,7 @@ static inline void initLeaf(char *leaf, int *w)
 
 static inline void clearGroup(LeafGroup *g)
 {
-    vecClear(g);
+    vu0_clear(g);
     g->next = 0;
     g->x20 = 0;
     g->x24 = 0;
@@ -375,15 +282,6 @@ static inline void rotate(void *v, void *quat)
                          : : "r"(v), "r"(quat) : "memory");
 }
 
-static inline void subtract(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 static inline void quatPosToMatrix(void *m, void *quat, void *pos)
 {
     __asm__ __volatile__(QUAT_MATRIX
@@ -391,10 +289,7 @@ static inline void quatPosToMatrix(void *m, void *quat, void *pos)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(m), "r"(quat) : "memory");
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(pos));
+    vu0_setTrans(m, pos);
 }
 
 static inline void clearEntry(int id)
@@ -481,20 +376,20 @@ static void update_leaf_gust(Wander *w)
 
             w->time = r * AI_GetInterRatioOutCut(speed, 0.0f, 1.0f, 1.0f, 0.1f);
             w->limit = 0.0f;
-            vecClear(w->vel.f);
+            vu0_clear(w->vel.f);
             w->vel.f[0] = iosGetRandom() * 2.0f - 1.0f;
             w->vel.f[2] = iosGetRandom() * 2.0f - 1.0f;
-            vecNormalize(w->vel.f, w->vel.f);
-            vecScale(w->vel.f, w->vel.f, speed);
+            vu0_normalize3(w->vel.f, w->vel.f);
+            vu0_scale4(w->vel.f, w->vel.f, speed);
             w->moving = 1;
         }
     } else if (w->limit > w->time) {
         w->time = 0.1f;
         w->limit = 0.0f;
-        vecClear(w->vel.f);
+        vu0_clear(w->vel.f);
         w->moving = 0;
     }
-    vecAdd(w->body->pos.f, w->body->pos.f, w->vel.f);
+    vu0_add3(w->body->pos.f, w->body->pos.f, w->vel.f);
 }
 
 /* Particle spawner: takes particles off the emitter's free list while the camera is in range of the origin.
@@ -520,7 +415,7 @@ static void spawn_particles(Spawner *sp)
             c = iosgluGetCameraContext();
             r = sp->em->params->range;
             cam.q = *(s128 *)(c + 0x140);
-            if (r * r > dist2(&cam, &sp->origin)) {
+            if (r * r > vu0_distSq(&cam, &sp->origin)) {
                 float v = AI_GetInterRatio(sp->rate, f, 1.0f, sp->em->rA, sp->em->rB) + f;
 
                 l->head = p->next;
@@ -537,7 +432,7 @@ static void spawn_particles(Spawner *sp)
                     off[1] = f;
                     off[2] = (2.0f * iosGetRandom() - 1.0f) * sp->em->params->spread;
                     off[3] = f;
-                    vecAdd(p, &sp->origin, off);
+                    vu0_add3(p, &sp->origin, off);
                 }
                 iosGetSinCosf((char *)p + 0x10, iosGetRandom() * 6.2831853f);
             }
@@ -592,42 +487,25 @@ static void move_leaf(char *a)
     }
     __asm__ __volatile__("" ::: "$3");
     SCALE_F(&L.v, &L.t0, gcGlobalVar.dt);
-    ADD3(a + 0x50, &L.t0, a + 0x50);
+    vu0_add3(a + 0x50, a + 0x50, &L.t0);
     SCALE_F(a + 0x50, &L.t1, gcGlobalVar.dt);
-    ADD3(a + 0x20, &L.t1, a + 0x20);
+    vu0_add3(a + 0x20, a + 0x20, &L.t1);
     *(float *)(a + 0xC) = vlenBits(a + 0x50);
     *(float *)(a + 8) = *(float *)(a + 8) + *(float *)(a + 0xC) * gcGlobalVar.dt;
     d = vdistBits(a + 0x20, a + 0x40);
     if (lim < d) {
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vsub.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             :
-                             : "r"(a + 0x20), "r"(a + 0x40), "r"(&L.t3)
-                             : "memory");
+        vu0_sub3(&L.t3, a + 0x20, a + 0x40);
         d = lim / vlenBits(&L.t3);
         SCALE_F(&L.t3, &L.t3, d);
-        ADD3(a + 0x40, &L.t3, a + 0x20);
+        vu0_add3(a + 0x20, a + 0x40, &L.t3);
     }
     p = *(char **)a;
     if (*(int *)(*(char **)(p + 0x114) + 0x28) != 0) {
         L.dirA.q = *(s128 *)(p + 0x140);
         f20 = gcGlobalVar.dt;
         L.dirA.y = 0.0f;
-        NORM(&L.dirA);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "vmul.xyz vf7, vf5, vf5\n"
-                             "vmulax.w ACC, vf0, vf7x\n"
-                             "vmadday.w ACC, vf0, vf7y\n"
-                             "vmaddz.w vf7, vf0, vf7z\n"
-                             "vrsqrt Q, vf0w, vf7w\n"
-                             "vwaitq\n"
-                             "vmulq.xyz vf5, vf5, Q\n"
-                             "sqc2 vf5, 0x0(%1)\n"
-                             :
-                             : "r"(a + 0x50), "r"(&L.dirB)
-                             : "memory");
+        vu0_unit3(&L.dirA);
+        vu0_normalize3(&L.dirB, a + 0x50);
         f1 = (float)AI_GetSideSignalFromDirLev(&L.dirB, &L.dirA);
         len = vlenBits(&L.v);
         {
@@ -668,42 +546,30 @@ static void update_leaf(char *a)
     float w;
     Vec *d;
 
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(*(char **)a + 0x140) : "memory");
+    vu0_clear(*(char **)a + 0x140);
     update_leaf_gust((Wander *)a);
     n = *(int *)*(char **)a;
     p = *(char **)a + 0x10;
     for (i = 0; i < n; i++) {
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vsub.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             :
-                             : "r"(a + 0x20), "r"(p), "r"(&t0)
-                             : "memory");
-        len = vlen(&t0);
+        vu0_sub3(&t0, a + 0x20, p);
+        len = vu0_length3b(&t0);
         z = 0.0f;
         z = AI_GetInterRatioOutCut(len, z, *(float *)(p + 0x14), 1.0f, z);
         w = *(float *)(p + 0x10) * z / len;
         d = &t1;
         SCALE(&t0, d, w);
         t1.y = 0.0f;
-        ADD3(*(char **)a + 0x140, d, *(char **)a + 0x140);
+        vu0_add3(*(char **)a + 0x140, *(char **)a + 0x140, d);
         p += 0x20;
     }
     k = -*(float *)(*(char **)a + 0x108);
     SCALE(a + 0x50, &t2, k);
-    ADD3(*(char **)a + 0x140, &t2, *(char **)a + 0x140);
+    vu0_add3(*(char **)a + 0x140, *(char **)a + 0x140, &t2);
     rate = *(float *)(*(char **)a + 0x110);
     lim = rate * 0.1f;
-    vdist(a + 0x40, a + 0x20);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         :
-                         : "r"(a + 0x40), "r"(a + 0x20), "r"(&t3)
-                         : "memory");
-    len2 = vlen(&t3);
+    vu0_dist3b(a + 0x40, a + 0x20);
+    vu0_sub3(&t3, a + 0x40, a + 0x20);
+    len2 = vu0_length3b(&t3);
     if (0.0f < len2) {
         inv = 1.0f / len2;
         SCALE(&t3, &t3, inv);
@@ -712,7 +578,7 @@ static void update_leaf(char *a)
     ratio = ratio * ratio;
     SCALE(&t3, &t4, ratio);
     if (iosGetRandom() < lim)
-        ADD3(*(char **)a + 0x140, &t4, *(char **)a + 0x140);
+        vu0_add3(*(char **)a + 0x140, *(char **)a + 0x140, &t4);
     move_leaf(a);
     {
         char *q = *(char **)(*(char **)a + 0x114);
@@ -742,7 +608,7 @@ static void update_particle(WaveList *list, Wave *w)
         in = p->fadeIn * r;
         out = p->fadeOut * r;
         if (end < t) {
-            vecClear(w);
+            vu0_clear(w);
             w->next = 0;
             w->speed = 0.0f;
             w->active = 0;
@@ -786,8 +652,7 @@ static void init_effect_work(EditWork *w, char *obj)
     w->zero = 0;
     sp = (char *)w + 0x10;
     for (i = 6; i >= 0; i--) {
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(sp) : "memory");
+        vu0_clear(sp);
         *(int *)(sp + 0x10) = 0;
         *(int *)(sp + 0x14) = 0;
         sp += 0x20;
@@ -801,7 +666,7 @@ static void init_effect_work(EditWork *w, char *obj)
     w->f3 = 0.1f;
     w->f4 = 0.5f;
     w->f5 = 1.0f;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&w->tail) : "memory");
+    vu0_clear(&w->tail);
     w->r114 = r;
     zp = (int *)((char *)w + 0x120);
     zp[0] = 0;
@@ -1206,7 +1071,7 @@ static void place_ripple_layout(char *o, int idx)
             v = &offset;
             __asm__("" : "+r"(v));
             rotate(v, P(layout, 0x13C));
-            subtract(P(layout, 0x134), o + 0x20, &offset);
+            vu0_sub3(P(layout, 0x134), o + 0x20, &offset);
             quatPosToMatrix(P(layout, 0x158), P(layout, 0x13C), P(layout, 0x134));
             UpdateLayoutClassGeometry(layout);
         }
@@ -1228,9 +1093,9 @@ static void start_ripple(char *p, int i)
     Ofs t;
     char *pp;
 
-    vecClear(p + 0x50);
+    vu0_clear(p + 0x50);
     q = p + 0x60;
-    vecClear(q);
+    vu0_clear(q);
     *(int *)(q + 0x10) = 0;
     *(int *)(q + 0x14) = 0;
     pq = pp = p;
@@ -1247,7 +1112,7 @@ static void start_ripple(char *p, int i)
     t.w = 0;
     ofs = t;
     q = (char *)*(int *)(lay + 0x13C); quatRotateVector((float *)&ofs, (float *)q, (float *)&ofs);
-    vecAdd((float *)(p + 0x40), *(float **)(lay + 0x134), (float *)&ofs);
+    vu0_add3((float *)(p + 0x40), *(float **)(lay + 0x134), (float *)&ofs);
     *(s128 *)(pq + 0x20) = *(s128 *)(p + 0x40);
     quatRotateVectorP(dir, (float *)*(int *)(lay + 0x13C), ZUnitVector);
     *(float *)(p + 0x34) = -dir[0];
@@ -1277,7 +1142,7 @@ static int find_ripple_surface(char *p, int i)
     ofs[2] = randSign(*(float *)(((PU *)(*(char **)p + 0x114))->c + 0x74));
     *(int *)&ofs[3] = 0;
     quatRotateVector(ofs, *(float **)(lay + 0x13C), ofs);
-    vecAdd(pos, (float *)(p + 0x20), ofs);
+    vu0_add3(pos, (float *)(p + 0x20), ofs);
     d = 0.1f;
     y = *(float *)(p + 0x24);
     return GetWaterSurfacePositionY(out, pos, gcGlobalVar.waterFinder, y + d, y - d);
@@ -1333,9 +1198,9 @@ void arrowWaterInit(char *obj)
                              : "r"(&base), "r"(p + 0x20)
                              : "memory");
         iosGetSinCosf(p + 0x30, iosGetRandom() * 6.2831854f);
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(p + 0x50) : "memory");
+        vu0_clear(p + 0x50);
         q = p + 0x60;
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(q) : "memory");
+        vu0_clear(q);
         do {
             *(int *)(q + 0x18) = 1;
             n--;
@@ -1365,7 +1230,7 @@ void arrowWaterInit(char *obj)
     *(char **)(e + 4) = ent;
     if (*(int *)e > 0) {
         do {
-            __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(ent) : "memory");
+            vu0_clear(ent);
             *(int *)(ent + 0x38) = 0;
             *(int *)(ent + 0x20) = 0;
             *(int *)(ent + 0x24) = 0;

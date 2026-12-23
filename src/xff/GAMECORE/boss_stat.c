@@ -3,6 +3,7 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
+#include "vu0.h"
 #include "gamecore/boss_stat.h"
 
 extern int *DldSysUndefSymbol;
@@ -483,11 +484,7 @@ void bossStatSekibanJumpSetHorsePos(char *boss)
     if (horse != 0) {
         pos = (Vector){ -*(float *)(boss + 0x64), *(float *)(boss + 0x68), -*(float *)(boss + 0x6C), 1.0f };
         YattsukeGetSeamlessAreaCenter(center, *(unsigned char *)(boss + 0x51));
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             : : "r"(&pos), "r"(center), "r"(&pos) : "memory");
+        vu0_add3(&pos, center, &pos);
         gameflowSetPos(horse, -pos.x, pos.y, -pos.z, 0.0f, *(float *)(boss + 0x70), 0.0f);
     }
 }
