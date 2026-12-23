@@ -6,6 +6,13 @@
 #include "vu0.h"
 #include "manager/lineObject.h"
 
+/* The module's data points at the shape builders: the port resolves them by name (ADR 0021). */
+#ifdef TARGET_PC
+#define PTR_STATIC
+#else
+#define PTR_STATIC static
+#endif
+
 #define LINE_SHAPES 26
 
 extern char rootPtn[];
@@ -214,7 +221,7 @@ static inline s64 gsPrim(int type, int aa)
  * is the vertex loop's type. A macro rather than an inline function: gcc must see the constants
  * before its loop pass. */
 #define SHAPE_BUILDER(name, id_, type, first, type2, verts, count, kick, index)                   \
-    static void *name(int aa)                                                                     \
+    PTR_STATIC void *name(int aa)                                                                     \
     {                                                                                             \
         DrawPacketSet *set = iosMallocAlign(rootPtn, (count + 7) * 0x20, 0x10);                   \
         int i;                                                                                    \
@@ -279,7 +286,7 @@ static Vec D_00135D70[] = {
 
 SHAPE_BUILDER(func_000185B8, 4, 2, 2, 2, D_00135D70, 5, 0x14000012, int)
 
-static void *func_00018778(int aa)
+PTR_STATIC void *func_00018778(int aa)
 {
     DrawPacketSet *set = iosMallocAlign(rootPtn, 0x500, 0x10);
     int k;
@@ -356,7 +363,7 @@ static Vec D_00135DC0[] = {
     {{-1.0f, 1.0f, 1.0f, 1.0f}},   {{-1.0f, 1.0f, 1.0f, 1.0f}},   {{-1.0f, 1.0f, -1.0f, 1.0f}},
 };
 
-static void *func_000189B0(int aa)
+PTR_STATIC void *func_000189B0(int aa)
 {
     DrawPacketSet *set = iosMallocAlign(rootPtn, 0x6A0, 0x10);
     int k;
@@ -410,7 +417,7 @@ static void *func_000189B0(int aa)
     return set;
 }
 
-static void *func_00018BC0(int aa)
+PTR_STATIC void *func_00018BC0(int aa)
 {
     int k;
     DrawPacketSet *set = iosMallocAlign(rootPtn, 0x2BC0, 0x10);
@@ -511,7 +518,7 @@ static void *func_00018BC0(int aa)
     return set;
 }
 
-static void *func_00019040(int aa)
+PTR_STATIC void *func_00019040(int aa)
 {
     int k;
     DrawPacketSet *set = iosMallocAlign(rootPtn, 0x17A0, 0x10);
@@ -634,7 +641,7 @@ static void *func_00019040(int aa)
     return set;
 }
 
-static void *func_000194B8(int aa)
+PTR_STATIC void *func_000194B8(int aa)
 {
     int k;
     DrawPacketSet *set = iosMallocAlign(rootPtn, 0x1B40, 0x10);
@@ -745,7 +752,7 @@ static void *func_000194B8(int aa)
     return set;
 }
 
-static void *func_00019900(int aa)
+PTR_STATIC void *func_00019900(int aa)
 {
     DrawPacketSet *set;
     int i;
@@ -794,7 +801,7 @@ static void *func_00019900(int aa)
     return set;
 }
 
-static void *func_00019B78(int aa)
+PTR_STATIC void *func_00019B78(int aa)
 {
     DrawPacketSet *set;
     int i;
