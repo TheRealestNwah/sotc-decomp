@@ -1,3 +1,5 @@
+#include "manager/pendulum.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef union {
@@ -92,6 +94,8 @@ extern void charrootdyn_setHColFindStatus(void *, void *, float);
 extern int charrootdyn_getNipPlaneStatus(void *, void *, void *);
 extern char charrootdyn_getWaterStatus(void *, void *, void *, void *, void *, float);
 extern void charrootdyn_getvelocity(void *, void *, void *, float);
+extern int ParentLayoutObj(void *, char *);
+extern int motrootdyn_startparentpointxzfit(int, int, int);
 
 static inline DldSym *dldSym(unsigned int *h)
 {
@@ -626,6 +630,71 @@ static inline void pullToContact(SwingWork *w, char *c)
     }
 }
 
+static inline float sqrtF(float x)
+{
+    float r;
+    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
+    return r;
+}
+
+/* Puts the character's swing state in its start position, with the speed limited to 1. */
+static void func_00069B70(void *object, char *c, void *params)
+{
+    Vec4 pos;
+    Vec4 *vel = &FIELD(c, Vec4, 0x30);
+    Vec4 *b40 = &FIELD(c, Vec4, 0xB40);
+    Vec4 *b60 = &FIELD(c, Vec4, 0xB60);
+    Vec4 *b80 = &FIELD(c, Vec4, 0xB80);
+    Vec4 *b50 = &FIELD(c, Vec4, 0xB50);
+    float *o = dldElem((unsigned int *)(FIELD(c, char *, 0x1C0) + 0xC));
+    float lim;
+    float len2;
+
+    if (o == 0)
+        o = FIELD(c, float *, 0x408);
+    lim = o[2] < ((float *)params)[1] ? ((float *)params)[1] : o[2];
+    __asm__ __volatile__(".set noreorder\n"
+        "lqc2 vf4, 0x0(%1)\n"
+        "vmul.xyzw vf5, vf4, vf4\n"
+        "vmr32.xyzw vf6, vf4\n"
+        "vmul.xyzw vf7, vf6, vf4\n"
+        "vaddy.z vf6, vf0, vf7y\n"
+        "vsubw.z vf6, vf6, vf7w\n"
+        "vsubx.y vf6, vf0, vf5x\n"
+        "vsubz.y vf6, vf6, vf5z\n"
+        "vaddz.x vf6, vf7, vf7z\n"
+        "vsub.w vf6, vf0, vf0\n"
+        "vadd.w vf5, vf0, vf0\n"
+        "vmulw.xyz vf6, vf6, vf5w\n"
+        "vaddw.y vf6, vf6, vf0w\n"
+        "sqc2 vf6, 0x0(%0)\n"
+        ".set reorder\n"
+        : : "r"(c + 0xBA0), "r"(FIELD(c, Vec4 *, 0x13C)) : "memory");
+    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
+                         "vmul.xyz vf7, vf7, vf7\n"
+                         "vaddy.x vf7, vf7, vf7y\n"
+                         "vaddz.x vf7, vf7, vf7z\n"
+                         "qmfc2.ni $2, vf7\n"
+                         "mtc1 $2, %0\n"
+                         : "=f"(len2) : "r"(vel) : "$2");
+    if (1.0f < len2) {
+        float k = 1.0f / sqrtF(len2);
+
+        scaleSelf(vel, k);
+    }
+    b50->q = vel->q;
+    b40->q = FIELD(c, Vec4 *, 0x138)->q;
+    GetGeometryPointerPosition(&pos, c + 0xC0);
+    b80->q = vel->q;
+    b60->q = b40->q;
+    b80[1].q = vel->q;
+    lerpXYZ(b60 + 1, &pos, b40, 0.5f);
+    F(0xC20) = lim;
+    B(0xC28) = 1;
+    I(0xC24) = 0;
+    I(0xC00) = 0;
+}
+
 /* Root dynamics of a character hanging and swinging from its parent surface or edge. The grip point
  * swings on a rope of the character's length: gravity, wind and water move it, collisions stop it
  * and it remembers the wall it touches. A second point below follows the same way and gives the
@@ -987,4 +1056,37 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
     }
     charrootdyn_getvelocity(velOut, pos, prev, dt2);
     B(0xA24) = 1;
+}
+
+void motrootdyn_startpendulum_nochange_parent(void *object, char *character, void *params)
+{
+    func_00069B70(object, character, params);
+    FIELD(character, int, 0x6D0) = 0;
+}
+
+void motrootdyn_startpendulum(void *object, char *character, void *params)
+{
+    motrootdyn_startparentpointxzfit((int)object, (int)character, (int)params);
+    func_00069B70(object, character, params);
+}
+
+void motrootdyn_startchainhang(void *object, char *character, void *params)
+{
+    if (FIELD(character, int, 0xDEC) != 0) {
+        ParentLayoutObj(object, character + 0xDA0);
+        clearVec(character + 0x6D0);
+    }
+    func_00069B70(object, character, params);
+}
+
+void motrootdyn_startpendulum_with_VCOL(void *object, char *character, void *params)
+{
+    if (FIELD(character, int, 0xF3C) != 0) {
+        ParentLayoutObj(object, character + 0xEF0);
+        func_00069B70(object, character, params);
+        FIELD(character, int, 0x6D0) = 0;
+    } else {
+        motrootdyn_startparentpointxzfit((int)object, (int)character, (int)params);
+        func_00069B70(object, character, params);
+    }
 }
