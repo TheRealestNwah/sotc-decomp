@@ -1,12 +1,13 @@
 /* The GAMECORE Kirin falling rock Source group (SCRKirinFallRockEnd .. SCRConditionKirinIntervalOfMovement). */
 
+#include "script_ctrl_work.h"
 #include "gamecore/kirin_fallrock.h"
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(int);
 extern int SCRGetFirstObj(void *);
 extern unsigned char gcGlobalVar[];
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 
 static void func_00062FD8(void);
 
@@ -92,7 +93,7 @@ void SCRFuncKirinFallRockTimerSetFlagOff(void *actor)
 
 int SCRConditionKirinIntervalOfMovement(void *actor, int n, int lim)
 {
-    return (int)*(float *)(getSCRDataCtrlWork(actor) + 0x40A4) % n < lim;
+    return (int)getSCRDataCtrlWork(actor)->modeTime % n < lim;
 }
 
 static void func_00062FD8(void)

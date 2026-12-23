@@ -1,4 +1,5 @@
 /* Script functions and conditions of the Narga boss: the wall checks, attain targets and the way volume. */
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -15,7 +16,7 @@ typedef struct {
 extern int DldSysUndefSymbol;
 
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int getPassageNum(void *);
 extern float iosGetCosf(float);
@@ -40,7 +41,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
         char hit[0x50];
     } L;
     char *ai;
-    char *data;
+    SCRDataCtrlWork *data;
     ObjLayout *lay;
     float cs;
     float dot;
@@ -62,7 +63,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
         vu0_normalize3(s0, s0);
         s1 = (char *)&L.v10;
         new_var = &L.v30;
-        vu0_sub4(s1, *(char **)(*(char **)(data + 0x407C) + 0x134), (char *)lay->worldPos);
+        vu0_sub4(s1, (char *)data->playerLayout->worldPos, (char *)lay->worldPos);
         L.v10.y = 0.0f;
         vu0_normalize3(s1, s1);
         cs = iosGetCosf(f21 * 0.017453294f);
@@ -134,14 +135,14 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
 
 int SCRConditionNargaWallCheck2(void *obj, float dist)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     Vec4 v;
     char hit[0x50];
 
     if (getPassageNum(w) >= 2)
         return 0;
-    vu0_sub4(&v, w + 0x70, l->worldPos);
+    vu0_sub4(&v, w->path + 0x70, l->worldPos);
     v.y = 0.0f;
     vu0_normalize3(&v, &v);
     vu0_scale3(&v, &v, dist);
@@ -155,7 +156,7 @@ void SCRFuncNargaSetWallAttainPos(void *a, float s)
 {
     VecQ p;
     char *ai = GetSCRCharaAIWorkPtr(a);
-    char *w = getSCRDataCtrlWork(a);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(a);
     ObjLayout *l = GetLayoutClass(a);
     vu0_scale3(&p, ai + 0x5A90, s);
     vu0_add3(&p, &p, l->worldPos);
@@ -166,9 +167,9 @@ void SCRFuncNargaSetWallAttainPos(void *a, float s)
 void SCRFuncNargaSetWallAttainDir(void *actor)
 {
     char *ai = GetSCRCharaAIWorkPtr(actor);
-    char *work = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(actor);
     ObjLayout *layout = GetLayoutClass(actor);
-    char *target = *(char **)(work + 0x407C);
+    char *target = (char *)work->playerLayout;
     float *direction = (float *)(ai + 0x5A90);
     vu0_sub4(direction, *(float **)(target + 0x134), layout->worldPos);
     *(float *)(ai + 0x5A94) = 0.0f;
@@ -177,9 +178,9 @@ void SCRFuncNargaSetWallAttainDir(void *actor)
 
 void SCRFuncNargaFloatMain(void *obj, float speed, float start, float time)
 {
-    char *work = getSCRDataCtrlWork(obj);
-    float t = *(float *)(work + 0x40A4);
-    char *worm = work + 0x3D10;
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(obj);
+    float t = work->modeTime;
+    char *worm = work->moveCtrl;
     float v = speed;
 
     if (t < time)
@@ -195,7 +196,7 @@ void SCRFuncNargaSetPlayerDamage(void *actor, int value)
 void SCRFuncNargaSetPlayerAttainmentPos(void *actor, float distance)
 {
     VecQ result[5];
-    char *work = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(actor);
     ObjLayout *layout = GetLayoutClass(actor);
     void *group;
     void *callback;
@@ -203,15 +204,15 @@ void SCRFuncNargaSetPlayerAttainmentPos(void *actor, float distance)
         group = getColiGroupByUserPathWork(work);
         callback = getRealColJudgeFunc(work);
         if (ClipCollisionDirectCallBack(result, layout->worldPos,
-                *(void **)(*(char **)(work + 0x407C) + 0x134), group,
+                work->playerLayout->worldPos, group,
                 0, 0, 0, callback, 0)) {
-            if (vu0_distXZ(*(float **)(*(char **)(work + 0x407C) + 0x134), result[4].f) < distance) {
+            if (vu0_distXZ(work->playerLayout->worldPos, result[4].f) < distance) {
                 setAttainmentPos(work, &result[4]);
                 return;
             }
         }
     }
-    setAttainmentPos(work, *(void **)(*(char **)(work + 0x407C) + 0x134));
+    setAttainmentPos(work, work->playerLayout->worldPos);
 }
 
 int SCRConditionNargaWallCheck(void *actor, int wall)
@@ -243,7 +244,7 @@ int SCRConditionNargaWallNear(void *actor, int a, int b, int c, long mask, long 
 
 int SCRConditionNargaStruggleStart(void *obj, float dist)
 {
-    char *w = getSCRDataCtrlWork(obj);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
     ObjLayout *l = GetLayoutClass(obj);
     Vec4 v;
     char buf[0x50];

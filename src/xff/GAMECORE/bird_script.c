@@ -1,5 +1,6 @@
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/bird_script.h"
@@ -22,7 +23,7 @@ extern void setReductionCosUserPathWork(void *, float);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void scrRunM(int);
 static void func_00034C98();
 
@@ -161,7 +162,7 @@ static void func_00034C98(char *w)
         updateScriptDataSystem(t);
         *(float *)(w + 0x41D8) = *(float *)(w + 0x41D4);
         layout = GetLayoutClass((int)th);
-        other = *(char **)(getSCRDataCtrlWork(th) + 0x407C);
+        other = (char *)getSCRDataCtrlWork(th)->playerLayout;
         d = vu0_distXZ(layout->worldPos, *(float **)(other + 0x134));
         *(float *)(w + 0x41D4) = d;
         isysGetThisSubThread();

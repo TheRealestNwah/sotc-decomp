@@ -1,13 +1,13 @@
 #ifndef GAMECORE_HORSE_WORK_H
 #define GAMECORE_HORSE_WORK_H
 
-#include "common.h"
+#include "script_ctrl_work.h"
 
 /* The horse's AI work, which GetSCRCharaAIWorkPtr returns for the horse object. Padding is unnamed, not always
  * unused. */
 typedef struct {
     char pad0[0x10];
-    char scriptData[0x41A0]; /* 0x10: what getSCRDataCtrlWork returns */
+    SCRDataCtrlWork script; /* 0x10 */
     char interest[0x10]; /* 0x41B0 */
     int lastStepValid; /* 0x41C0: stepValid of the last frame */
     float *param; /* 0x41C4: settings from the edit data */

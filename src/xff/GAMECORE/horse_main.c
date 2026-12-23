@@ -71,7 +71,7 @@ static void func_00056C60(HorseWork *w)
         w->life = v;
     }
     if (on == 0) {
-        setExecRayChkPathWork(w->scriptData, 0);
+        setExecRayChkPathWork(w->script.path, 0);
     } else {
         if (w->lastStepValid == 0 && *(signed char *)(GetCharacterClass(obj) + 0x35C) != 0) {
             L.e.q = L.s.q = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
@@ -80,7 +80,7 @@ static void func_00056C60(HorseWork *w)
             if (ClipCollisionDirect(L.hit, &L.s, &L.e, (char *)&gcGlobalVar + 0x2B4) != 0)
                 SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit + 0x40);
         }
-        setExecRayChkPathWork(w->scriptData, 1);
+        setExecRayChkPathWork(w->script.path, 1);
     }
     found = 0;
     if (w->advertise == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
@@ -89,40 +89,40 @@ static void func_00056C60(HorseWork *w)
         int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
         if ((w->deathAreaTime += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
             ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&
-            getNearPointPosUserPathWork(w->scriptData, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
+            getNearPointPosUserPathWork(w->script.path, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
             found = 1;
             DebugSetObjectGeometry(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit);
         }
     } else {
         w->deathAreaTime = 0;
     }
-    if (on == 0 && found != 0 && *(int *)((char *)w + 0x3B0) == 0 && *(int *)((char *)w + 0x390) != 0) {
-        if (*(int *)(getPassageWork(w->scriptData, 0) + 0x10) != 0 &&
-            getPointDataByAreaIdx(w->scriptData, *(short *)(getPassageWork(w->scriptData, 0) + 0x14),
-                    *(int *)(getPassageWork(w->scriptData, 0) + 0x1C)) == 0) {
-            deletePassageWork(w->scriptData, 0);
-            if (*(int *)((char *)w + 0x390) != 0) {
+    if (on == 0 && found != 0 && *(int *)(w->script.path + 0x3A0) == 0 && *(int *)(w->script.path + 0x380) != 0) {
+        if (*(int *)(getPassageWork(w->script.path, 0) + 0x10) != 0 &&
+            getPointDataByAreaIdx(w->script.path, *(short *)(getPassageWork(w->script.path, 0) + 0x14),
+                    *(int *)(getPassageWork(w->script.path, 0) + 0x1C)) == 0) {
+            deletePassageWork(w->script.path, 0);
+            if (*(int *)(w->script.path + 0x380) != 0) {
                 do {
-                    pw = getPassageWork(w->scriptData, 0);
+                    pw = getPassageWork(w->script.path, 0);
                     if (*(int *)(pw + 0x10) == 0)
                         break;
-                    if (getPointDataByAreaIdx(w->scriptData, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
+                    if (getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
                         SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C),
-                                            getPointDataByAreaIdx(w->scriptData, *(short *)(pw + 0x14),
+                                            getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14),
                                                     *(int *)(pw + 0x1C)));
                         break;
                     }
-                    deletePassageWork(w->scriptData, 0);
-                } while (*(int *)((char *)w + 0x390) != 0);
+                    deletePassageWork(w->script.path, 0);
+                } while (*(int *)(w->script.path + 0x380) != 0);
             }
         }
-        if (*(int *)((char *)w + 0x390) != 0 && *(int *)(getPassageWork(w->scriptData, 0) + 0x10) == 0 &&
-            getPathDataAddr(w->scriptData, GetStageAreaNumberByPos(getPassageWork(w->scriptData, 0))) == 0)
-            setFreezeHorseCtrlWork((char *)w + 0x3D20, 1);
+        if (*(int *)(w->script.path + 0x380) != 0 && *(int *)(getPassageWork(w->script.path, 0) + 0x10) == 0 &&
+            getPathDataAddr(w->script.path, GetStageAreaNumberByPos(getPassageWork(w->script.path, 0))) == 0)
+            setFreezeHorseCtrlWork(w->script.moveCtrl, 1);
     }
     updateScriptDataSystem(obj);
     w->lastStepValid = on;
-    setFreezeHorseCtrlWork((char *)w + 0x3D20, 0);
+    setFreezeHorseCtrlWork(w->script.moveCtrl, 0);
 }
 
 /* Allocates and initialises the ridden horse's script work, then hands over to func_0005BFF0. */
@@ -152,7 +152,7 @@ void nico_horseRStart(void)
     }
     w->advertise = 0;
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    setSearchPointMax(w->scriptData, 0xF);
+    setSearchPointMax(w->script.path, 0xF);
     *(void (**)(void))(GetCharacterClass(th) + 0xCC0) = (void (*)(void))nico_hydeHorseByNearClip;
     D_0017ABC8 = 0;
     w->lastStepValid = 1;
@@ -193,7 +193,7 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
         Vec4 sc;
     } L;
     int e;
-    char *w;
+    SCRDataCtrlWork *w;
     ObjLayout *l;
     float rr;
     float s;
@@ -208,7 +208,7 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
     vzero(L.v);
     quatPosToMatrix(L.m[0], (float *)(((ObjCharacter *)GetCharacterClass(e))->motionQuat), l->worldPos);
     matInverse(L.inv[0], L.m[0]);
-    vu0_apply(L.rel, L.inv[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
+    vu0_apply(L.rel, L.inv[0], w->playerLayout->worldPos);
     s = l->scale[2];
     lo = lo * s;
     hi = hi * s;
@@ -224,9 +224,9 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
         L.v[2] = (lo + hi) * 0.5f;
     }
     vu0_apply(L.out, L.m[0], L.v);
-    /* The union store may alias the 0x407C load, keeping it after the store. */
+    /* The union store may alias the playerLayout load, keeping it after the store. */
     ((FU *)&L.out[1])->f += yofs;
-    setAttainmentPosAndDirPosAndLock(w, L.out, *(void **)(*(char **)(w + 0x407C) + 0x134));
+    setAttainmentPosAndDirPosAndLock(w, L.out, w->playerLayout->worldPos);
     if (GetDebugDispType() == 6) {
         half = (hi - lo) * 0.5f;
         L.sc[0] = r;
@@ -250,7 +250,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     Vec4 best;
     Vec4 tmp;
     int boss;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
     ObjLayout *lay;
     PathInfo *path;
     float bestDist;
@@ -264,7 +264,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     if (boss == 0)
         return;
     lay = GetLayoutClass(boss);
-    vu0_sub4(dir, *(void **)(*(char **)(ctrl + 0x407C) + 0x134), lay->worldPos);
+    vu0_sub4(dir, ctrl->playerLayout->worldPos, lay->worldPos);
     dir[1] = 0.0f;
     vu0_normalize3(dir, dir);
     dir[3] = 1.0f;
@@ -303,7 +303,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
         vu0_add3(best, dir, lay->worldPos);
         best[3] = 1.0f;
     }
-    setAttainmentPosAndDirPos(ctrl, (u_long128 *)best, *(void **)(*(char **)(ctrl + 0x407C) + 0x134));
+    setAttainmentPosAndDirPos(ctrl, (u_long128 *)best, ctrl->playerLayout->worldPos);
 }
 
 /* Tilts the horse's root and bones from the four leg expression points. _setNodeHPBIllegal takes its three
@@ -613,10 +613,10 @@ static void func_00058000(int obj, char *d)
             }
             pass = 0;
             if (w->advertise != 0) {
-                char *pw = getPassageWork(w->scriptData, 0);
+                char *pw = getPassageWork(w->script.path, 0);
 
                 if (pw != 0) {
-                    char *ln = getLineDataByAreaIdx(w->scriptData, *(short *)(pw + 0x16), *(int *)(pw + 0x1C));
+                    char *ln = getLineDataByAreaIdx(w->script.path, *(short *)(pw + 0x16), *(int *)(pw + 0x1C));
 
                     if (ln != 0) {
                         if (*(short *)(ln + 0x10) == 1 || *(short *)(ln + 0x12) == 1) {
@@ -1680,13 +1680,13 @@ int SCRConditionHorseInterestExec(void *actor)
 /* Script condition: the player called the horse; clears the call. */
 int SCRConditionHorseCalled(void *actor)
 {
-    return IsHorseCalled_withFlgOff(*(void **)(((char *)getSCRDataCtrlWork(actor)) + 0x4078));
+    return IsHorseCalled_withFlgOff(getSCRDataCtrlWork(actor)->player);
 }
 
 /* The horse's interpolated speed. */
 float getHorseInterpSpeed(void *actor)
 {
-    return (*(float *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x3E10));
+    return *(float *)(GetSCRCharaAIWorkPtr(actor)->script.moveCtrl + 0xF0);
 }
 
 /* Turns semi-automatic control on or off; the wall stop is off while it is on. */
@@ -1695,9 +1695,9 @@ void setHorseSemiAutomaticCtrl(void *actor, int on)
     HorseWork *w = GetSCRCharaAIWorkPtr(actor);
     w->semiAutomatic = on;
     if (on != 0)
-        setWallStopHorseCtrlWork((char *)w + 0x3D20, 0);
+        setWallStopHorseCtrlWork(w->script.moveCtrl, 0);
     else
-        setWallStopHorseCtrlWork((char *)w + 0x3D20, 1);
+        setWallStopHorseCtrlWork(w->script.moveCtrl, 1);
 }
 
 /* Script call: sets the bit of the given script key in the horse's forced keys. */

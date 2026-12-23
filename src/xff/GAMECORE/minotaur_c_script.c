@@ -3,13 +3,14 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
 
 extern GcGlobal gcGlobalVar;
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, void *, void *);
@@ -167,14 +168,14 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     struct { Vec4s v80; Vec4s nrm; Vec4s vA0; Vec4s vB0; } L;
     char *work;
     char *attain;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
     char *grp;
     float scale;
 
     work = GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
     attain = work + 0x10;
-    *(s128 *)&L.v80 = **(s128 **)(*(char **)(ctrl + 0x407C) + 0x134);
+    *(s128 *)&L.v80 = *(s128 *)ctrl->playerLayout->worldPos;
     held.x = ex;
     held.y = ey;
     getNearPointPosUserPathWork(attain, pt, &L.v80, 1, -1);
