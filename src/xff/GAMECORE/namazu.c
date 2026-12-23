@@ -1,17 +1,10 @@
 /* The GAMECORE Namazu boss Source group (NamazuInitFunc .. nico_snakeCBossStart). */
 
+#include "vu0.h"
 #include "gamecore/namazu.h"
 
 extern AnimalTypeTable SH_SmallAnimalTypeDEFAULT;
 extern void AI_GetRandomCylinderOfs(float *, float, float, float, float);
-static inline void vecAddXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
 /* Main script loop of the snake (bag) boss's body. Each frame it resets the script
    control, clears the front/centre/back flags at +0x5A80/84/88, then walks the character's parts
    (stride 0x80): a deflating motion (F/M/B_DEFLATE0/1) of a part starts the matching SCRSnakeFade
@@ -86,7 +79,7 @@ int NamazuInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
     }
     s = types[p->type].scale;
     AI_GetRandomCylinderOfs(ofs, rmin * s, rmin, rmax * s, rmax);
-    vecAddXYZ(pos, pos, ofs);
+    vu0_add3(pos, pos, ofs);
     return ret;
 }
 
