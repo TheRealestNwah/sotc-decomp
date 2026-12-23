@@ -1,4 +1,5 @@
 /* The lights picked for one lit object. */
+#include "vu0.h"
 #include "manager/globallight.h"
 
 /* The next free work light, or 0 when all three are taken. */
@@ -31,13 +32,5 @@ WorkLight *GetImpactWorstWorkLightClass(GlobalLightContext *gl)
 void GetDirColorFromWorkLight(s128 *dir, void *color, WorkLight *light)
 {
     *dir = light->dir.q;
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         ".set reorder\n"
-                         :
-                         : "r"(color), "r"(&light->color), "r"(1.0f / 255.0f)
-                         : "memory");
+    vu0_scale3(color, &light->color, 1.0f / 255.0f);
 }

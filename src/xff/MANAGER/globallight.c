@@ -1,4 +1,5 @@
 /* Global lights: the stage lights a character stands in, and their blend. */
+#include "vu0.h"
 #include "manager/globallight.h"
 
 extern char *GetLightColMan(void);
@@ -34,72 +35,6 @@ static inline GlobalLightWork *lightClass(u8 *obj)
     }
 }
 
-static inline void vecScale(s128 *d, s128 *s, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(s), "r"(k)
-                         : "memory");
-}
-
-static inline void vecScale3(s128 *d, s128 *s, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(s), "r"(k)
-                         : "memory");
-}
-
-static inline void vecAdd3(s128 *d, s128 *a, s128 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline float vecDot4(s128 *a, s128 *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
-}
-
-static inline void vecLerp(s128 *d, s128 *a, s128 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
 static inline int isNegative(float f)
 {
     union {
@@ -115,61 +50,9 @@ static inline void addAmbient(GlobalLightWork *out, GlobalLightWork *in, float w
 {
     LightVec tmp;
 
-    vecScale(&tmp.q, &in->ambient.q, w);
-    vecAdd3(&out->ambient.q, &out->ambient.q, &tmp.q);
+    vu0_scale4(&tmp.q, &in->ambient.q, w);
+    vu0_add3(&out->ambient.q, &out->ambient.q, &tmp.q);
     out->ambientPower += out->ambientPower * w;
-}
-
-static inline float squareLengthXYZ(float *a)
-{
-    float result;
-
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(result)
-                         : "r"(a)
-                         : "$2");
-    return result;
-}
-
-static inline float distanceSquared(s128 *a, s128 *b)
-{
-    float result;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(result)
-                         : "r"(a), "r"(b));
-    return result;
-}
-
-static inline void vecSub3(s128 *out, s128 *a, s128 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
-                         "lqc2 vf6, 0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline float sqrtF(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline void setAmbient(GlobalLightWork *w, GlobalLightAmbientParam *param)
@@ -222,10 +105,10 @@ static inline float calcOutSide(GlobalLightWork *w)
     v.f[0] = m;
     v.f[1] = m;
     v.f[2] = m;
-    m = squareLengthXYZ(v.f);
-    vecSub3(&d.q, &w->outRange.q, &w->inRange.q);
-    vecSub3(&v.q, &v.q, &d.q);
-    w->priority = sqrtF(squareLengthXYZ(w->outRange.f));
+    m = vu0_lengthSq3(v.f);
+    vu0_sub3(&d.q, &w->outRange.q, &w->inRange.q);
+    vu0_sub3(&v.q, &v.q, &d.q);
+    w->priority = vu0_sqrt(vu0_lengthSq3(w->outRange.f));
     w->distanceLimit = m;
     return m;
 }
@@ -338,7 +221,7 @@ static void func_0007D0D0(GlobalLightContext *gl, int n, s128 *pos)
     out->flags |= GLOBAL_LIGHT_KIND;
     for (i = 0; i < 3; i++) {
         d = &out->distant[i];
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&d->dir.q) : "memory");
+        vu0_clear(&d->dir.q);
     }
     for (j = 0; j < n; j++) {
         l = gl->selected[j];
@@ -385,8 +268,8 @@ static void func_0007D0D0(GlobalLightContext *gl, int n, s128 *pos)
             d = &out->distant[i];
             r = s->absBrightness * w / sum[i];
 
-            vecScale3(&col.q, &s->color.q, w);
-            vecAdd3(&d->color.q, &d->color.q, &col.q);
+            vu0_scale3(&col.q, &s->color.q, w);
+            vu0_add3(&d->color.q, &d->color.q, &col.q);
             d->brightness += s->brightness * w;
             d->power += s->power * w;
             d->absBrightness += s->absBrightness * w;
@@ -396,10 +279,10 @@ static void func_0007D0D0(GlobalLightContext *gl, int n, s128 *pos)
                     LightVec tmp;
 
                     tmp.q = s->dir.q;
-                    if (isNegative(vecDot4(&d->dir.q, &tmp.q))) {
-                        vecScale(&tmp.q, &tmp.q, -1.0f);
+                    if (isNegative(vu0_dot4(&d->dir.q, &tmp.q))) {
+                        vu0_scale4(&tmp.q, &tmp.q, -1.0f);
                     }
-                    vecLerp(&d->dir.q, &d->dir.q, &tmp.q, t);
+                    vu0_lerp4(&d->dir.q, &d->dir.q, &tmp.q, t);
                 }
             } else if (w != 0.0f) {
                 d->dir.q = s->dir.q;
@@ -448,7 +331,7 @@ int ExecGlobalLightMan(LitObject *obj, GlobalLightContext *gl)
             s *= 1.0f / 128.0f;
             p = (DistantLightPair *)gl;
             for (i = 2; i >= 0; i--) {
-                vecScale3(&p->light.color.q, &p->light.color.q, s);
+                vu0_scale3(&p->light.color.q, &p->light.color.q, s);
                 p->light.brightness *= s;
                 p->light.absBrightness *= s;
                 p = NEXT_PAIR(p);
@@ -481,7 +364,7 @@ int ExecGlobalLightMan(LitObject *obj, GlobalLightContext *gl)
                 if (l->available == 0) {
                     goto next;
                 }
-                d2 = distanceSquared(&l->pos.q, &v.pos);
+                d2 = vu0_distSq(&l->pos.q, &v.pos);
                 l->distance = d2;
                 if (!(d2 < l->distanceLimit)) {
                     goto next;
@@ -609,7 +492,7 @@ void SetColorParamAmbientLight(GlobalLightWork *w, GlobalLightAmbientParam *para
 
 void UpdateGlobalLightInRange(GlobalLightWork *w, void *update)
 {
-    vecScale(&w->inRange.q, &LIGHT_UPDATE_PARAM(GlobalLightRangeParam, update)->size.q, 0.5f);
+    vu0_scale4(&w->inRange.q, &LIGHT_UPDATE_PARAM(GlobalLightRangeParam, update)->size.q, 0.5f);
 }
 
 void UpdateGlobalLightOutRange(GlobalLightWork *w, void *update)
@@ -618,7 +501,7 @@ void UpdateGlobalLightOutRange(GlobalLightWork *w, void *update)
 
     w->pos.q = p->pos.q;
     w->rot.q = p->rot.q;
-    vecScale(&w->outRange.q, &p->size.q, 0.5f);
+    vu0_scale4(&w->outRange.q, &p->size.q, 0.5f);
     calcOutSide(w);
     w->strength = p->strength;
 }
@@ -726,35 +609,6 @@ void CalcColorParamAmbientLight(GlobalLightWork *w)
     w->ambientAbsBrightness = impact;
 }
 
-static inline void rotationToDirection(float *out, float *q)
-{
-    __asm__ __volatile__(
-        "lqc2 vf4, 0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vmr32.xyzw vf6, vf6\n"
-        "vmul.xyzw vf8, vf6, vf4\n"
-        "vsubx.z vf6, vf0, vf5x\n"
-        "vsuby.z vf6, vf6, vf5y\n"
-        "vaddw.y vf6, vf7, vf7w\n"
-        "vsuby.x vf6, vf8, vf8y\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.z vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0(%0)\n"
-        : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void scaleColor(float *out, float *a, float s)
-{
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n" "qmtc2.ni %2, vf6\n"
-        "vmulx.xyz vf5, vf5, vf6x\n" "sqc2 vf5, 0(%0)\n"
-        : : "r"(out), "r"(a), "r"(s) : "memory");
-}
-
 /* Adds the blended global lights to the object's work lights. */
 void SetWorkFromGlobalLight(GlobalLightContext *gl)
 {
@@ -769,9 +623,9 @@ void SetWorkFromGlobalLight(GlobalLightContext *gl)
             work->flags = 2;
             if (light->unk2C & 0x1000)
                 work->flags = 0x102;
-            rotationToDirection(work->dir.f, light->dir.f);
+            vu0_axisZ(work->dir.f, light->dir.f);
             work->id = 0;
-            scaleColor(work->color.f, light->color.f, light->power);
+            vu0_scale3(work->color.f, light->color.f, light->power);
             impact = light->absBrightness;
             if (impact < 0.0f)
                 impact = -impact;

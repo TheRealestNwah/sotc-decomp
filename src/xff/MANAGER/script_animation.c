@@ -260,16 +260,6 @@ static inline void quatMatrixTwice(void *dst0, void *q, void *t)
     QUAT_MATRIX_TRANS(dst, tt);
 }
 
-/* d.xyz = a.xyz * b.xyz */
-static inline void vecMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
 /* The work of a script animation object, 0 for any other object. */
 static inline ScriptAnimWork *scriptWork(unsigned char *obj)
 {
@@ -704,7 +694,7 @@ static inline void calcNodeCoordObject(LayoutVec *offv, LayoutVec *pos, s128 *ro
     quatNormalize(rot, rot);
     __asm__("");
     vu0_apply(pos, mtx, offv);
-    vecMul(&sc, &GetLayoutClass(target)->scale, g + 2);
+    vu0_mul3(&sc, &GetLayoutClass(target)->scale, g + 2);
     SetLayoutClassScaleElem(lc, &sc, 1);
 }
 
@@ -941,7 +931,7 @@ static void func_000895D8(unsigned char *obj, unsigned char *target, int node, O
         if (t != 0)
             scale = &t->scale;
     }
-    vecMul(&off, &frame->v10, scale);
+    vu0_mul3(&off, &frame->v10, scale);
     {
         s128 *rot = lc->quat;
         LayoutVec *pos = lc->worldPos;
@@ -956,7 +946,7 @@ static void func_000895D8(unsigned char *obj, unsigned char *target, int node, O
         vu0_quatMul(rot, rot, m);
     }
     quatMatrixBox(lc->matrices, lc->quat, lc->worldPos);
-    vecMul(&lc->scale, &frame->v30, scale);
+    vu0_mul3(&lc->scale, &frame->v30, scale);
     *(int *)lc->pastPos = 2;
     ((int *)lc->pastPos)[1] = state;
     ((LayoutVec *)&lc->x40)->f[0] = 1.0f;
@@ -1109,7 +1099,7 @@ static void updateWindGeo(unsigned char *obj, unsigned char *target, int node, O
         if (l != 0)
             scale = &l->scale;
     }
-    vecMul(&v, &frame->v10, scale);
+    vu0_mul3(&v, &frame->v10, scale);
     {
         register s128 *rot asm("$18");
         LayoutVec *pos;
@@ -1132,7 +1122,7 @@ static void updateWindGeo(unsigned char *obj, unsigned char *target, int node, O
         SetQuaternionByAxisRotateVWithNoRegularize(arg, -0x8000, axis);
         vu0_quatMul(q, q, wp);
     }
-    vecMul(&lc->x40, &frame->v30, scale);
+    vu0_mul3(&lc->x40, &frame->v30, scale);
     quatMatrixPinQ(lc->matrices, lc->quat, lc->worldPos);
     if (flag == 0 && *(char *)&frame->f40)
         kickWind(obj, handle, w);
@@ -1144,11 +1134,7 @@ static inline void vecMulPinned(void *dst0, void *a0, void *b)
     register void *dst asm("$2") = dst0;
     register void *a asm("$3") = a0;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
+    vu0_mul3(dst, a, b);
 }
 
 static inline void kickWindBox(unsigned char *obj, int handle, LayoutVec *w)
@@ -1183,7 +1169,7 @@ static void updateWindBoxGeo(unsigned char *obj, unsigned char *target, int node
         if (l != 0)
             scale = &l->scale;
     }
-    vecMul(&v, g, scale);
+    vu0_mul3(&v, g, scale);
     {
         register s128 *rot asm("$19");
         LayoutVec *pos;
@@ -1353,7 +1339,7 @@ static inline void placeLayoutNode(LayoutObjClass *layout, unsigned char *target
     vu0_quatMul(rot, nq, quat);
     vu0_normalize4(rot);
     vu0_apply(out, mtx, pos);
-    vecMul(&s, &GetLayoutClass(target)->scale, &frame->v30);
+    vu0_mul3(&s, &GetLayoutClass(target)->scale, &frame->v30);
     SetLayoutClassScaleElem(layout, &s, 1);
     UpdateLayoutClassSimpleGeometry(layout, dt);
 }
@@ -1385,7 +1371,6 @@ static inline void startEffect(void *heap, unsigned char *obj, int *effect, Scri
         fsEffectCreateSetScriptWithPlayMode(heap, obj, dldElement(effect), playMode);
     }
 }
-
 
 /* Sets up a script animation object: its class, its judge volumes and effect, and a layout object, light or fog
  * collision for each node of the object animation, then starts the first sequence. */
@@ -1739,26 +1724,6 @@ static inline void spinY(LayoutVec *out, LayoutVec *in, short angle)
     vu0_quatMul(out, in, &r);
 }
 
-/* A direction of rotation q: its local Z axis. */
-static inline void localDirZ(LayoutVec *out, LayoutVec *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 /* Starts the script animation ("LWS") a definition names on a geometry point: optionally spun at random about Y,
  * attached to the point's object or placed at the point facing along its surface, then in step with the character's
  * animation or added to a group. */
@@ -1805,7 +1770,7 @@ void *kickLWS(ScriptLwsDef *def, int unused, unsigned char *obj, int anim, void 
 
                     if (CheckLegalCollisionGP(g)) {
                         gp = g;
-                        localDirZ(&dir, (LayoutVec *)lc->quat);
+                        vu0_axisY(&dir, (LayoutVec *)lc->quat);
                         have = 1;
                     }
                 }
@@ -2007,7 +1972,7 @@ int updateDamageGeo(unsigned char *self, unsigned char *obj, int node, ObjectFra
         if (((float *)pos)[5] > 0.001f) {
             LayoutVec *out;
 
-            vecMul(&size, &frame->v20, scale);
+            vu0_mul3(&size, &frame->v20, scale);
             out = GetLayoutClass(self)->worldPos;
             sf = size.f;
             {
@@ -2044,7 +2009,7 @@ int updateDamageGeo(unsigned char *self, unsigned char *obj, int node, ObjectFra
             s128 *nq;
             LayoutVec *sz;
 
-            vecMul(&size, &frame->v30, scale);
+            vu0_mul3(&size, &frame->v30, scale);
             sz = &size;
             {
                 LayoutObjClass *la = GetLayoutClass(self);
@@ -2083,22 +2048,13 @@ static inline void sincosTo(LayoutVec *v, float a)
     iosGetSinCosf(v->f, a);
 }
 
-static inline void vscale(void *v, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s), "r"(a) : "memory");
-}
-
 /* One vertex of a circle of radius r about Y, at height y. */
 static inline void vtxArc(float ang, float r, float y)
 {
     LayoutVec v;
 
     iosGetSinCosf(v.f, ang);
-    vscale(&v, &v, r);
+    vu0_scale3(&v, &v, r);
     glVertex3f(v.f[1], y, v.f[0]);
 }
 
@@ -2123,7 +2079,7 @@ static void func_0008C5C0(int n, float range, float r, float step, float y)
         glBegin(2);
         for (t1 = -range; t1 < range; t1 += step) {
             sincosTo(&v, t1);
-            vscale(p, p, r);
+            vu0_scale3(p, p, r);
             glVertex3f(v.f[1], lo, v.f[0]);
         }
     }
@@ -2146,19 +2102,12 @@ static void func_0008C5C0(int n, float range, float r, float step, float y)
     glEnd();
 }
 
-#define VSCALE(v, s) \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n" \
-                         "qmtc2.ni %1, vf6\n" \
-                         "vmulx.xyz vf5, vf5, vf6x\n" \
-                         "sqc2 vf5, 0x0(%0)\n" \
-                         : : "r"(v), "r"(s) : "memory")
-
 static inline void vtxBand(float *v, float ang, float r, float y)
 {
     float *p;
     iosGetSinCosf(v, ang);
     p = v;
-    VSCALE(p, r);
+    vu0_mulBy3(p, r);
     glVertex3f(v[1], y, v[0]);
 }
 
@@ -2173,7 +2122,7 @@ static inline void vtxBand2(float *v, float ang, float r, float y)
     /* the scale goes through a hoisted copy; the call rebuilds &v */
     p = v;
     __asm__("" : : "r"(p));
-    VSCALE(p, r);
+    vu0_mulBy3(p, r);
     glVertex3f(v[1], y, v[0]);
 }
 
@@ -2242,11 +2191,11 @@ static void func_0008CDA0(float range, float scale, float step, int nlon, int nl
         glBegin(2);
         for (p = -range; p < range; p += step) {
             iosGetSinCosf(b, p);
-            VSCALE(b, scale);
+            vu0_mulBy3(b, scale);
             glVertex3f(a[1] * b[1], a[0] * b[1], b[0]);
         }
         iosGetSinCosf(b, range);
-        VSCALE(b, scale);
+        vu0_mulBy3(b, scale);
         glVertex3f(a[1] * b[1], a[0] * b[1], b[0]);
         glEnd();
     }
@@ -2256,14 +2205,14 @@ static void func_0008CDA0(float range, float scale, float step, int nlon, int nl
         float s;
         iosGetSinCosf(c, p);
         s = scale * b[1];
-        VSCALE(c, s);
+        vu0_mulBy3(c, s);
         glVertex3f(c[0], c[1], scale * b[0]);
     }
     glEnd();
     dt2 = 3.1415926f / (float)nlat;
     for (t = 0.0f; t < range; t += dt2) {
         iosGetSinCosf(d, t);
-        VSCALE(d, scale);
+        vu0_mulBy3(d, scale);
         glBegin(2);
         for (p = 0.0f; p <= 6.2831852f; p += step) {
             iosGetSinCosf(e, p);
@@ -2304,16 +2253,8 @@ static void func_0008D058(float *color, float step, float A, float B)
         iosGetSinCosf(sc, ang);
         sc2(step, a);
         glBegin(1);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "qmtc2.ni %2, vf6\n"
-                             "vmulx.xyz vf5, vf5, vf6x\n"
-                             "sqc2 vf5, 0x0(%1)\n"
-                             : : "r"(a), "r"(b), "r"(A) : "memory");
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "qmtc2.ni %2, vf6\n"
-                             "vmulx.xyz vf5, vf5, vf6x\n"
-                             "sqc2 vf5, 0x0(%1)\n"
-                             : : "r"(a), "r"(c), "r"(B) : "memory");
+        vu0_scale3(b, a, A);
+        vu0_scale3(c, a, B);
         ang += 1.5707963f;
         glVertex3f(sc[1] * c[1], sc[0] * c[1], c[0]);
         glVertex3f(sc[1] * b[1], sc[0] * b[1], b[0]);
@@ -2413,7 +2354,7 @@ void updateVolumeShapePQSGeo(unsigned char *obj, unsigned char *target, int node
     __asm__("" : "+r"(frame));
     g = (LayoutVec *)&frame->v10;
     vu0_quatMul(&lc->rootQuat, gq, &r);
-    vecMul(&v, g, scale);
+    vu0_mul3(&v, g, scale);
     ExchangeLWVector(&lc->localPos, &v);
     {
         void *offq = &lc->rootQuat;
@@ -2427,7 +2368,7 @@ void updateVolumeShapePQSGeo(unsigned char *obj, unsigned char *target, int node
         void *size = &lc->scale;
 
         __asm__("" : "+r"(size));
-        vecMul(size, g + 2, scale);
+        vu0_mul3(size, g + 2, scale);
         vu0_scale3(size, size, 0.5f);
     }
     lc->x40 = g[3].q;
@@ -2451,20 +2392,6 @@ static inline void quatTransform(void *out, void *q, void *t, void *v)
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out));
-}
-
-static inline float lengthSquared(void *v)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(v) : "$2");
-    return r;
 }
 
 /* Places something relative to a node of the target. */
@@ -2588,7 +2515,7 @@ static inline void updateNodeGeoC(int work, int res, int flag, unsigned char *ch
 
     findOnNode(&rot, &pos, target, node, geo + 1, geo);
     quatTransform(&tip, &rot, &pos, geo + 2);
-    size = lengthSquared(geo + 2);
+    size = vu0_lengthSq3(geo + 2);
     func_00089910(work, res, chr, obj, target, flag, &pos, &rot, &tip, size);
 }
 
@@ -2666,7 +2593,7 @@ static inline void updateScaledGeo(unsigned char *obj, unsigned char *target, in
     case 41:
     case 42:
         pos.q = frame->v10.q;
-        vecMul(&size, &frame->v30, &scale);
+        vu0_mul3(&size, &frame->v30, &scale);
         placeScaled(lc->quat, lc->worldPos, &lc->scale, target, node, &frame->v20, &pos, &size);
         break;
     }
@@ -3119,7 +3046,7 @@ void updateLayoutGeo(LayoutObjClass *lc, unsigned char *target, int node, Layout
     vu0_quatMul(outRot, geo, rot);
     quatNormalize(outRot, outRot);
     applyMatrixTwice(outPos, mtx, pos);
-    vecMul(&s, &GetLayoutClass(target)->scale, pos + 2);
+    vu0_mul3(&s, &GetLayoutClass(target)->scale, pos + 2);
     SetLayoutClassScaleElem(lc, &s, 1);
     UpdateLayoutClassSimpleGeometry(lc, dt);
 }
@@ -3284,7 +3211,7 @@ void update_camera_region_geometry(unsigned char *obj, unsigned char *target, in
     case 0x29:
     case 0x2A:
         v.q = frame->v10.q;
-        vecMul(&s, &frame->v30, &scale);
+        vu0_mul3(&s, &frame->v30, &scale);
         calcNodeCoordRegion(&v, lc->worldPos, lc->quat, target, node, &frame->v20, &lc->scale, &s);
         break;
     }
@@ -3571,25 +3498,6 @@ float GetScriptAnimationObjResourcePlayTime(unsigned char *obj)
     return (float)(res->frames - 1) * 0.033333331346511841f / scale;
 }
 
-/* d = a * b, with the output as the last operand. */
-static inline void quatMulOutLast(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
-                         "lqc2 vf12, 0x0(%1)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(d) : "memory");
-}
-
 static int func_00090C20(int (*cb)(), int handle, unsigned char *obj, unsigned char *a3, int childGroup,
                          unsigned char *node, int kind, void *rot, void *extra)
 {
@@ -3603,7 +3511,7 @@ static int func_00090C20(int (*cb)(), int handle, unsigned char *obj, unsigned c
     v2 = flip;
     SetQuaternionByAxisRotateVWithNoRegularize(v2, -0x8000, &XUnitVector);
     v2 = (void *)handle;
-    quatMulOutLast(q, rot, flip);
+    vu0_quatMul(q, rot, flip);
     SetGeometryPointerNodePosState(state, node, kind, pq, extra);
     v1 = childGroup;
     return cb(v2, obj, a3, v1, state);
