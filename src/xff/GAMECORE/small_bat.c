@@ -422,18 +422,18 @@ static void func_0009C638(SmallBat *o, float *v, float t)
 }
 /* t2 is pinned to $s2 so case 2 gets the Original register assignment. The
    0x1F0 offset through new_var2 (from the permuter) fixes the copy's load base. */
-inline static void randomTargetOld(char *o, Vec4 *t, char *base, char *layout, Vec4 *inv0)
+inline static void randomTargetOld(SmallBat *o, Vec4 *t, char *base, char *layout, Vec4 *inv0)
 {
 
     register Vec4 *inv asm("$2");
   float r;
   float a;
-  r = iosGetRandom() * (*((float **) (o + 0x20)))[1];
+  r = iosGetRandom() * (*((float **) ((char *)&o->x020)))[1];
   a = iosGetRandom() * 3.1415926f;
   a = a + a;
   t->f[0] = r * iosGetSinf(a);
   t->f[1] = r * iosGetCosf(a);
-  t->f[2] = (*((float **) (o + 0x20)))[2];
+  t->f[2] = (*((float **) ((char *)&o->x020)))[2];
   if ((*((float *) (base + 0x40))) < t->f[2])
     t->f[2] = *((float *) (base + 0x40));
   t->f[3] = 1.0f;
@@ -474,7 +474,7 @@ vadd.xyz vf5, vf5, vf6
 sqc2 vf5, 0x0(%1)" : : "r"(*(Vec4 **)(layout + 0x134)), "r"(t) : "memory");
 }
 
-static void func_0009C820(char *o, int unused)
+static void func_0009C820(SmallBat *o, int unused)
 {
   unsigned long new_var2;
   Vec4 q;
@@ -482,35 +482,35 @@ static void func_0009C820(char *o, int unused)
   Vec4 inv;
   void *th;
   th = isysGetThisSubThread();
-  if ((*((int *) (o + 0x198))) == (*((int *) (o + 0x19C))))
+  if ((*((int *) (o->x198))) == (*((int *) ((char *)&o->x19C))))
   {
     return;
   }
-  *((int *) (o + 0x1BC)) = 0;
-  *((int *) (o + 0x234)) = 0;
-  switch (*((int *) (o + 0x19C)))
+  *((int *) (o->x1BC)) = 0;
+  *((int *) (o->x234)) = 0;
+  switch (*((int *) ((char *)&o->x19C)))
   {
     case 0:
-      *((float *) (o + 0x1B8)) = 3.0f;
-      *((s128 *) (o + 0x220)) = ZeroVector.q;
+      *((float *) (o->x1B8)) = 3.0f;
+      *((s128 *) (o->x220)) = ZeroVector.q;
       break;
 
     case 1:
     {
-      char *b1 = o + 0xA0;
+      char *b1 = o->x0A0;
       Vec4 *t1;
       char *l1;
       Vec4 *i1;
-      *((float *) (o + 0x1B8)) = AI_GetTimeOfCurrMotion(GetCharacterClass(th), 1.0f) * 0.9f;
-      *((s128 *) (o + 0x220)) = ZeroVector.q;
-      *((s128 *) (o + 0x200)) = *((s128 *) (o + 0x1F0));
-      t1 = (Vec4 *) (o + 0x1F0);
+      *((float *) (o->x1B8)) = AI_GetTimeOfCurrMotion(GetCharacterClass(th), 1.0f) * 0.9f;
+      *((s128 *) (o->x220)) = ZeroVector.q;
+      *((s128 *) (o->x200)) = *((s128 *) (o->x1F0));
+      t1 = (Vec4 *) (o->x1F0);
       l1 = GetLayoutClass(isysGetThisSubThread());
-      GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, o + 0xC0, &YUnitVector);
+      GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, o->x0C0, &YUnitVector);
       i1 = &inv;
       vu0_quatConj(i1, &q);
       randomTargetOld(o, t1, b1, l1, i1);
-      *((int *) (o + 0x1D0)) = 0;
+      *((int *) (o->x1D0)) = 0;
       break;
     }
 
@@ -520,31 +520,31 @@ static void func_0009C820(char *o, int unused)
       char *b2;
       char *l2;
       Vec4 *i2;
-      *((int *) (o + 0x494)) = 1;
+      *((int *) ((char *)&o->x494)) = 1;
       new_var2 = 0x1F0;
-      *((float *) (o + 0x1B8)) = 1.0f;
-      new_var = o + new_var2;
+      *((float *) (o->x1B8)) = 1.0f;
+      new_var = (char *)o + new_var2;
       func_0009C638(o, &YUnitVector, 1.0f);
-      *((s128 *) (o + 0x200)) = *((s128 *) (o + 0x1F0));
+      *((s128 *) (o->x200)) = *((s128 *) (o->x1F0));
       t2 = (Vec4 *) new_var;
-      b2 = o + 0xA0;
+      b2 = o->x0A0;
       new_var = o;
       l2 = GetLayoutClass(isysGetThisSubThread());
       GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, new_var + 0xC0, &YUnitVector);
       i2 = &inv;
       vu0_quatConj(i2, &q);
       randomTargetOld(o, t2, b2, l2, i2);
-      *((int *) (o + 0x1D0)) = 0;
+      *((int *) (o->x1D0)) = 0;
       break;
     }
 
     case 3:
-      *((float *) (o + 0x1B8)) = 5.0f;
+      *((float *) (o->x1B8)) = 5.0f;
       break;
 
     case 4:
-      *((float *) (o + 0x1B8)) = 1.0f;
-      func_0009C638(o, o + 0x240, 1.0f);
+      *((float *) (o->x1B8)) = 1.0f;
+      func_0009C638(o, o->x240, 1.0f);
       break;
 
     case 5:
@@ -559,27 +559,26 @@ static void func_0009C820(char *o, int unused)
   }
 
 }
-#define W(type, o) (*(type *)(ai + (o)))
 
-static void func_0009CC50(char *ai)
+static void func_0009CC50(SmallBat *ai)
 {
     float q[4] __attribute__((aligned(16)));
     ObjLayout *layout;
     float v;
 
-    if (W(float, 0x1BC) <= W(float, 0x1B8)) {
+    if (*(float *)((char *)ai + 0x1BC) <= *(float *)((char *)ai + 0x1B8)) {
         layout = GetLayoutClass(isysGetThisSubThread());
-        v = AI_GetVelocity2(W(float, 0x264), W(float, 0x268), 0, W(float, 0x1BC));
+        v = AI_GetVelocity2(ai->x264, ai->x268, 0, *(float *)((char *)ai + 0x1BC));
         SetQuaternionByAxisRotateVWithNoRegularize(
-            q, (int)(v * *(float *)((char *)&gcGlobalVar + 0x190) * 32768.0f / 3.1415926f), ai + 0x250);
+            q, (int)(v * *(float *)((char *)&gcGlobalVar + 0x190) * 32768.0f / 3.1415926f), &ai->x250);
         vu0_quatMul(layout->worldQuat, q, layout->worldQuat);
     }
-    AI_UpdateVelocity((float *)(ai + 0x220), W(float, 0x210), *(float *)(W(char *, 0x20) + 0x10));
-    AI_UpdateVelocity((float *)(ai + 0x224), W(float, 0x214), *(float *)(W(char *, 0x20) + 0x10));
-    AI_UpdateVelocity((float *)(ai + 0x228), W(float, 0x218), *(float *)(W(char *, 0x20) + 0x10));
-    W(int, 0x234) = 0;
+    AI_UpdateVelocity((float *)(ai->x220), *(float *)((char *)ai + 0x210), *(float *)(ai->x020 + 0x10));
+    AI_UpdateVelocity((float *)(ai->x224), *(float *)((char *)ai + 0x214), *(float *)(ai->x020 + 0x10));
+    AI_UpdateVelocity((float *)(ai->x228), *(float *)((char *)ai + 0x218), *(float *)(ai->x020 + 0x10));
+    *(int *)((char *)ai + 0x234) = 0;
 }
-static void func_0009CD78(char *ai, char *dir)
+static void func_0009CD78(SmallBat *ai, char *dir)
 {
     float q[4] __attribute__((aligned(16)));
     ObjLayout *layout;
@@ -587,16 +586,16 @@ static void func_0009CD78(char *ai, char *dir)
     float v;
     float scale;
 
-    AI_UpdateVelocity((float *)(ai + 0x220), W(float, 0x210), *(float *)(W(char *, 0x20) + 0x10));
-    AI_UpdateVelocity((float *)(ai + 0x224), W(float, 0x214), *(float *)(W(char *, 0x20) + 0x10));
-    AI_UpdateVelocity((float *)(ai + 0x228), W(float, 0x218), *(float *)(W(char *, 0x20) + 0x10));
+    AI_UpdateVelocity((float *)(ai->x220), *(float *)((char *)ai + 0x210), *(float *)(ai->x020 + 0x10));
+    AI_UpdateVelocity((float *)(ai->x224), *(float *)((char *)ai + 0x214), *(float *)(ai->x020 + 0x10));
+    AI_UpdateVelocity((float *)(ai->x228), *(float *)((char *)ai + 0x218), *(float *)(ai->x020 + 0x10));
     scale = 32768.0f;
     a = iosGetACosfExact(*(float *)(dir + 0x50));
-    v = AI_GetRotVelocity(W(float, 0x234) * 90.0f * 3.1415926f / 180.0f,
-                          a * (float)AI_GetSideSignalFromDirLev(ai + 0x180, dir + 0x30), 3.0f, 0.099999997f);
+    v = AI_GetRotVelocity(*(float *)((char *)ai + 0x234) * 90.0f * 3.1415926f / 180.0f,
+                          a * (float)AI_GetSideSignalFromDirLev(ai->x180, dir + 0x30), 3.0f, 0.099999997f);
     v *= 180.0f;
     v /= 282.74333f;
-    W(float, 0x234) = v;
+    *(float *)((char *)ai + 0x234) = v;
     v *= 90.0f;
     layout = GetLayoutClass(isysGetThisSubThread());
     v *= *(float *)((char *)&gcGlobalVar + 0x190);
@@ -605,40 +604,40 @@ static void func_0009CD78(char *ai, char *dir)
     SetQuaternionByAxisRotateVWithNoRegularize(q, (int)(v * scale / 180.0f), &YUnitVector);
     vu0_quatMul(layout->worldQuat, q, layout->worldQuat);
 }
-static inline int canStartFirst(char *ai)
+static inline int canStartFirst(SmallBat *ai)
 {
-    if (W(int, 0x500) < 0)
+    if (ai->x500 < 0)
         return 0;
-    if (W(float, 0xE0) < *(float *)(W(char *, 0x20) + 0x48))
+    if (*(float *)((char *)ai + 0xE0) < *(float *)(ai->x020 + 0x48))
         return 1;
     return 0;
 }
 
-static inline int canStartKite(char *ai)
+static inline int canStartKite(SmallBat *ai)
 {
-    if (W(int, 0x2C)) {
-        if (W(int, 0x500) != W(int, 0x520))
+    if (ai->x02C) {
+        if (ai->x500 != ai->x520)
             return 1;
-    } else if (W(int, 0x36C))
+    } else if (ai->x36C)
         return 1;
     return 0;
 }
 
-static void func_0009CF80(char *ai)
+static void func_0009CF80(SmallBat *ai)
 {
     int event;
     int ok;
 
     isysGetThisSubThread();
-    if (W(int, 0x1AC) != 8)
+    if (ai->x1AC != 8)
         return;
-    event = W(int, 0x504);
+    event = ai->x504;
     switch (event) {
     case 0:
         ok = canStartFirst(ai);
         if (ok) {
-            W(int, 0x1AC) = event;
-            Kite_StartEventCheck(ai + 0x590, W(int, 0x500));
+            ai->x1AC = event;
+            Kite_StartEventCheck(ai->x590, ai->x500);
         }
         break;
     case 1:
@@ -649,76 +648,75 @@ static void func_0009CF80(char *ai)
     case 6:
         ok = canStartKite(ai);
         if (ok) {
-            W(int, 0x1AC) = event;
-            Kite_StartEventCheck(ai + 0x590, W(int, 0x500));
+            ai->x1AC = event;
+            Kite_StartEventCheck(ai->x590, ai->x500);
         }
         break;
     case 7:
         break;
     case 8:
-        W(int, 0x1AC) = W(int, 0x524);
+        ai->x1AC = ai->x524;
         break;
     }
 }
-static inline void startEvent(char *ai)
+static inline void startEvent(SmallBat *ai)
 {
-    Kite_StartEventCheck(ai + 0x590, W(int, 0x500));
+    Kite_StartEventCheck(ai->x590, ai->x500);
 }
 
-static void func_0009D088(char *ai)
+static void func_0009D088(SmallBat *ai)
 {
-    switch (W(int, 0x1A8)) {
+    switch (ai->x1A8) {
     case 0:
-        W(int, 0x1AC) = 8;
-        Kite_EndEventCheck(ai + 0x590);
+        ai->x1AC = 8;
+        Kite_EndEventCheck(ai->x590);
         break;
     case 1:
         if (func_0009BC48(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 2:
         if (func_0009BDC8(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 3:
         if (func_0009BFA0(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 4:
         if (func_0009BC48(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 5:
         if (func_0009BDC8(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 6:
         if (func_0009BFA0(ai)) {
-            W(int, 0x1AC) = 8;
-            Kite_EndEventCheck(ai + 0x590);
+            ai->x1AC = 8;
+            Kite_EndEventCheck(ai->x590);
         }
         break;
     case 7: {
-        int ok = W(int, 0x190) == 0xC;
+        int ok = ai->x190 == 0xC;
         if (ok) {
-            W(int, 0x1AC) = W(int, 0x504);
+            ai->x1AC = ai->x504;
             startEvent(ai);
         }
         break;
     }
     }
 }
-#undef W
 /* The 0x270/0x1C0 stores go through a union so gcc keeps them in the
    Original's order around the ZeroVector copy (strict aliasing would
    reorder them otherwise); All1Vector is pinned to $v0. */
@@ -825,9 +823,6 @@ static void func_0009D208(char *c)
     }
 }
 /* Copies the passage work for this frame, refreshes the target passages and, in states 4 to 6, picks a new random wander direction when its timer runs out. */
-#define W(o) (*(int *)(w + (o)))
-#define F(o) (*(float *)(w + (o)))
-#define P(o) (*(Pass *)(w + (o)))
 
 static inline void vecScaleW(float *dst, float *v, float s)
 {
@@ -849,40 +844,40 @@ static inline void vecSubXYZ(float *out, float *a, float *b)
                          : : "r"(out), "r"(a), "r"(bb) : "memory");
 }
 
-static void func_0009D3C8(char *w)
+static void func_0009D3C8(SmallBat *w)
 {
     void *th = isysGetThisSubThread();
     Pass *a, *b;
 
-    *(s128 *)(w + 0x350) = *(s128 *)(w + 0x4D0);
-    if (W(0x2C) != 0 || W(0x34) == 2) {
-        Kite_GetPassageWork(th, W(0x278), w + 0x280, w + 0x280, 1);
+    w->x350.q = w->x4D0.q;
+    if (w->x02C != 0 || w->x034 == 2) {
+        Kite_GetPassageWork(th, *(int *)&w->x278, w->x280, w->x280, 1);
     } else {
-        char *t = *(char **)(w + 0x30);
+        char *t = w->x030;
         int id = *(int *)(t + 0x278);
-        P(0x310) = *(Pass *)(t + 0x4F0);
-        P(0x330) = *(Pass *)(t + 0x530);
-        Kite_GetPassageWork(th, id, t + 0x280, w + 0x280, W(0x494) == 0);
+        *(Pass *)((char *)w + 0x310) = *(Pass *)(t + 0x4F0);
+        *(Pass *)((char *)w + 0x330) = *(Pass *)(t + 0x530);
+        Kite_GetPassageWork(th, id, t + 0x280, w->x280, w->x494 == 0);
     }
-    a = (Pass *)(w + 0x2B0);
-    b = (Pass *)(w + 0x290);
+    a = (Pass *)(w->x2B0);
+    b = (Pass *)(w->x290);
     if (a->i[4] != -1)
-        P(0x550) = *a;
+        *(Pass *)((char *)w + 0x550) = *a;
     if (b->i[4] != -1) {
-        W(0x490) = 1;
-        P(0x510) = *b;
+        w->x490 = 1;
+        *(Pass *)((char *)w + 0x510) = *b;
         func_0009CF80(w);
         func_0009D088(w);
         func_0009D208(w);
-    switch (W(0x1AC)) {
+    switch (w->x1AC) {
     case 4:
     case 5:
     case 6:
-        if (F(0x1CC) >= F(0x1C8)) {
-            float *v = (float *)(w + 0x4D0);
+        if (w->x1C0.f[3] >= w->x1C0.f[2]) {
+            float *v = w->x4D0.f;
             float len;
-            F(0x1C8) = *(float *)(*(char **)(w + 0x20) + 0x24) * iosGetRandom();
-            len = *(float *)(*(char **)(w + 0x20) + 0x20);
+            w->x1C0.f[2] = *(float *)(w->x020 + 0x24) * iosGetRandom();
+            len = *(float *)(w->x020 + 0x20);
             v[0] = iosGetRandom();
             v[1] = iosGetRandom();
             v[2] = iosGetRandom();
@@ -891,7 +886,7 @@ static void func_0009D3C8(char *w)
             vecSubXYZ(v, v, All1Vector);
             normalizeXYZ(v, v);
             vecScaleW(v, v, len);
-            F(0x1CC) = 0.0f;
+            w->x1C0.f[3] = 0.0f;
         }
         break;
     case 0:
@@ -902,22 +897,19 @@ static void func_0009D3C8(char *w)
     case 8:
         break;
     }
-    if (W(0x1AC) == 8) {
-        if (W(0x500) != W(0x520))
-            P(0x570) = P(0x4F0);
-        P(0x4F0) = P(0x510);
-        P(0x530) = P(0x550);
+    if (w->x1AC == 8) {
+        if (w->x500 != w->x520)
+            *(Pass *)((char *)w + 0x570) = *(Pass *)((char *)w + 0x4F0);
+        *(Pass *)((char *)w + 0x4F0) = *(Pass *)((char *)w + 0x510);
+        *(Pass *)((char *)w + 0x530) = *(Pass *)((char *)w + 0x550);
     }
-    if (W(0x500) == W(0x520) && W(0x540) != W(0x560))
-        P(0x530) = P(0x550);
+    if (w->x500 == w->x520 && w->x540 != w->x560)
+        *(Pass *)((char *)w + 0x530) = *(Pass *)((char *)w + 0x550);
     } else {
-        W(0x490) = 0;
-        W(0x504) = 0;
+        w->x490 = 0;
+        w->x504 = 0;
     }
 }
-#undef W
-#undef F
-#undef P
 static void func_0009D6C8(BatObj *o)
 {
     void *kite = o->kite;
@@ -934,9 +926,6 @@ static void func_0009D6C8(BatObj *o)
     Kite_InitKitePathWork(kite, th, o->pos->x, o->pos->z);
     Kite_SetAnimalID_KitePathWork(kite, 4);
 }
-#define I(p, o) (*(int *)((char *)(p) + (o)))
-#define P(p, o) (*(char **)((char *)(p) + (o)))
-#define BB(p, o) (*(Pass *)((char *)(p) + (o)))
 
 static void func_0009D788(SmallBat *w)
 {
@@ -955,9 +944,9 @@ static void func_0009D788(SmallBat *w)
         int *it;
         for (it = isysGroupForFirst((char *)&gcGlobalVar + 0x2BC, 0); it != 0; it = isysGroupForNext(it, 0)) {
             cur = *it;
-            k = P(GetScriptCharacterClass(cur), 0x1200);
-            if (k != 0 && I(k, 0) == 4 && I(k, 8) == w->x008 && I(k, 4) == w->x004 && I(k, 0x34) != 2
-                && I(k, 0x19C) < 5) {
+            k = *(char **)((char *)(GetScriptCharacterClass(cur)) + 0x1200);
+            if (k != 0 && *(int *)((char *)k + 0) == 4 && *(int *)((char *)k + 8) == w->x008 && *(int *)((char *)k + 4) == w->x004 && *(int *)((char *)k + 0x34) != 2
+                && *(int *)((char *)k + 0x19C) < 5) {
                 found = cur;
                 break;
             }
@@ -966,7 +955,7 @@ static void func_0009D788(SmallBat *w)
             isysGroupForExit(cur, 0);
     }
     w->x028 = found;
-    c = P(GetScriptCharacterClass(found), 0x1200);
+    c = *(char **)((char *)(GetScriptCharacterClass(found)) + 0x1200);
     w->x030 = c;
     if (w->x19C < 5) {
         if (w->x028 == self || w->x028 == 0 || c == 0) {
@@ -986,18 +975,15 @@ static void func_0009D788(SmallBat *w)
     }
 tail:
     if (w->x494 == 0 && (s = w->x030) != 0) {
-        BB(w, 0x570) = BB(s, 0x570);
-        BB(w, 0x4F0) = BB(s, 0x4F0);
-        BB(w, 0x530) = BB(s, 0x530);
-        BB(w, 0x510) = BB(s, 0x510);
-        BB(w, 0x550) = BB(s, 0x550);
-        w->x1AC = I(s, 0x1AC);
+        *(Pass *)((char *)w + 0x570) = *(Pass *)((char *)s + 0x570);
+        *(Pass *)((char *)w + 0x4F0) = *(Pass *)((char *)s + 0x4F0);
+        *(Pass *)((char *)w + 0x530) = *(Pass *)((char *)s + 0x530);
+        *(Pass *)((char *)w + 0x510) = *(Pass *)((char *)s + 0x510);
+        *(Pass *)((char *)w + 0x550) = *(Pass *)((char *)s + 0x550);
+        w->x1AC = *(int *)((char *)s + 0x1AC);
         Kite_SucceedKitePathWork(w->x280, s + 0x280);
     }
 }
-#undef I
-#undef P
-#undef BB
 static inline int near2C(SmallBat *c)
 {
     float r = *(float *)(c->x020 + 0x2C);
@@ -1225,13 +1211,11 @@ static void func_0009DB78(SmallBat *o)
   AI_GetSmallAnimalAIParam(o->x100, o->x1F0, *((void **) (selfl + 0x134)), o->x1E0, o->x170, o->x180);
   vu0_scale3((Vec4 *) (o->x210), (Vec4 *) (o->x120), (*((float **) ((char *)&o->x020)))[0]);
 }
-#define I(x) (*(int *)(o + (x)))
-#define F(x) (*(float *)(o + (x)))
 #define DT (gcGlobalVar.dt)
 
 static void func_0009E060(SmallBat *o0)
 {
-    register char *o asm("$17") = o0;
+    register SmallBat *o asm("$17") = o0;
     Vec4 q;
     Vec4 a;
     Vec4 b;
@@ -1249,10 +1233,10 @@ static void func_0009E060(SmallBat *o0)
     char *p228;
 
     th = isysGetThisSubThread();
-    p590 = o + 0x590;
-    p224 = o + 0x224;
-    p228 = o + 0x228;
-    pa0 = o + 0xA0;
+    p590 = o->x590;
+    p224 = o->x224;
+    p228 = o->x228;
+    pa0 = o->x0A0;
     for (;;) {
         while (1.0f <= gcGlobalVar.dt)
             scrRunM(1);
@@ -1267,19 +1251,19 @@ static void func_0009E060(SmallBat *o0)
         Kite_ResetEventFrameCheck(p590);
         {
         int f1 = 0;
-        if (I(0x2C) != 0 && (I(0x1AC) == 8 || I(0x500) == I(0x520)))
+        if (o->x02C != 0 && (o->x1AC == 8 || o->x500 == o->x520))
             f1 = 1;
         if (f1)
-            AI_UpdateLeaderPathWork(I(0x278), o + 0x280);
-        else if (I(0x278) != 0)
-            setDataHeaderFromAreaIdx(I(0x278));
+            AI_UpdateLeaderPathWork(*(int *)&o->x278, o->x280);
+        else if (o->x278 != 0)
+            setDataHeaderFromAreaIdx(*(int *)&o->x278);
         }
         {
         int f2 = 0;
-        if (I(0x2C) == 0 && (I(0x1AC) == 8 || I(0x500) == I(0x520)))
+        if (o->x02C == 0 && (o->x1AC == 8 || o->x500 == o->x520))
             f2 = 1;
         if (f2)
-            AI_UpdateChildPathWork(o + 0x280);
+            AI_UpdateChildPathWork(o->x280);
         }
         func_0009D788(o);
         func_0009DB78(o);
@@ -1289,64 +1273,64 @@ static void func_0009E060(SmallBat *o0)
         {
             void *t2 = isysGetThisSubThread();
             int k;
-            v = I(0x19C);
+            v = o->x19C;
             if (v == 4)
                 f = 1;
             else if (v == 5)
                 f = 1;
             else {
-                k = I(0x1AC);
+                k = o->x1AC;
                 if ((unsigned)(k - 1) < 3)
                     f = v != 0;
                 else if (k == 6)
-                    f = I(0x26C) != 0;
+                    f = o->x26C != 0;
                 else
                     f = 0;
             }
             SetCharacterObjCollisionProcFlag(t2, f);
         }
-        switch (I(0x19C)) {
+        switch (o->x19C) {
         case 0:
-            if (I(0x1A4) == 1)
-                I(0x1B4) = 9;
+            if (o->x1A4 == 1)
+                o->x1B4 = 9;
             break;
         case 1:
-            AI_UpdateVelocity((float *)(o + 0x220), F(0x210), *(float *)(*(char **)(o + 0x20) + 0x10));
-            AI_UpdateVelocity((float *)(p224), F(0x214), *(float *)(*(char **)(o + 0x20) + 0x10));
-            AI_UpdateVelocity((float *)(p228), F(0x218), *(float *)(*(char **)(o + 0x20) + 0x10));
-            if (I(0x1A4) == 2)
-                I(0x1B4) = 9;
+            AI_UpdateVelocity((float *)(o->x220), *(float *)((char *)o + 0x210), *(float *)(o->x020 + 0x10));
+            AI_UpdateVelocity((float *)(p224), *(float *)((char *)o + 0x214), *(float *)(o->x020 + 0x10));
+            AI_UpdateVelocity((float *)(p228), *(float *)((char *)o + 0x218), *(float *)(o->x020 + 0x10));
+            if (o->x1A4 == 2)
+                o->x1B4 = 9;
             break;
         case 2:
             func_0009CC50(o);
-            if (I(0x1A4) == 3)
-                I(0x1B4) = 9;
+            if (o->x1A4 == 3)
+                o->x1B4 = 9;
             break;
         case 3:
             func_0009CD78(o, pa0);
-            if (I(0x1A4) == 4)
-                I(0x1B4) = 9;
+            if (o->x1A4 == 4)
+                o->x1B4 = 9;
             break;
         case 4:
-            if (F(0x1BC) <= F(0x1B8)) {
+            if (*(float *)((char *)o + 0x1BC) <= *(float *)((char *)o + 0x1B8)) {
                 l = GetLayoutClass(isysGetThisSubThread());
-                s = AI_GetVelocity2(F(0x264), F(0x268), 0.0f, F(0x1BC));
-                SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(s * DT * 32768.0f / 3.1415926f), o + 0x250);
+                s = AI_GetVelocity2(o->x264, o->x268, 0.0f, *(float *)((char *)o + 0x1BC));
+                SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(s * DT * 32768.0f / 3.1415926f), &o->x250);
                 vu0_quatMul((Vec4 *)l->worldQuat, &q, (Vec4 *)l->worldQuat);
             }
-            I(0x234) = 0;
-            ((Vec4 *)(o + 0x220))->q = ZeroVector.q;
-            if (I(0x1A4) == 0)
-                I(0x1B4) = 10;
+            *(int *)((char *)o + 0x234) = 0;
+            ((Vec4 *)(o->x220))->q = ZeroVector.q;
+            if (o->x1A4 == 0)
+                o->x1B4 = 10;
             break;
         case 5:
-            I(0x1B4) = 11;
+            o->x1B4 = 11;
             break;
         case 6:
-            I(0x1B4) = 7;
+            o->x1B4 = 7;
             break;
         }
-        switch (I(0x1B4)) {
+        switch (o->x1B4) {
         case 8:
             break;
         case 9:
@@ -1359,11 +1343,11 @@ static void func_0009E060(SmallBat *o0)
             CharaCtrlSetScriptCtrlStatus(th, *(int *)(ScriptCtrlDef_SCRDeath + 4));
             break;
         }
-        if (I(0x19C) < 5) {
+        if (o->x19C < 5) {
             l = GetLayoutClass(th);
             {
             Vec4 *cv = (Vec4 *)(GetCharacterClass(th) + 0x9E0);
-            vu0_scale4(&a, (Vec4 *)(o + 0x220), DT);
+            vu0_scale4(&a, (Vec4 *)(o->x220), DT);
             quatRotateVector(&b, (Vec4 *)l->worldQuat, cv);
             }
             vu0_add3(&a, &a, &b);
@@ -1371,28 +1355,26 @@ static void func_0009E060(SmallBat *o0)
         }
         t = isysGetThisSubThread();
         c = GetCharacterClass(t);
-        AI_OptFloatFrameSample(t, o + 0x14);
-        if (I(0x19C) == 5) {
+        AI_OptFloatFrameSample(t, o->x14);
+        if (o->x19C == 5) {
             SetCharacterObjCollisionProcFlag(t, 1);
             c[0x53B] = 0;
         } else {
             SetCharacterObjCollisionProcFlag(t, 0);
             c[0x53B] = 1;
         }
-        I(0x198) = I(0x19C);
-        I(0x1A0) = I(0x1A4);
-        I(0x194) = I(0x190);
-        I(0x1A8) = I(0x1AC);
-        F(0x1BC) += DT;
-        F(0x1C4) += DT;
-        F(0x1CC) += DT;
-        F(0x1D0) += DT;
+        *(int *)((char *)o + 0x198) = o->x19C;
+        o->x1A0 = o->x1A4;
+        o->x194 = o->x190;
+        o->x1A8 = o->x1AC;
+        *(float *)((char *)o + 0x1BC) += DT;
+        o->x1C0.f[1] += DT;
+        o->x1C0.f[3] += DT;
+        *(float *)((char *)o + 0x1D0) += DT;
         isysGetThisSubThread();
         scrRunM(1);
     }
 }
-#undef I
-#undef F
 #undef DT
 static void func_0009E6C0(SmallBat *o)
 {
@@ -1419,7 +1401,7 @@ void nico_SmallBatStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x5D3);
     char *c;
-    char *w;
+    SmallBat *w;
     s128 v;
 
     *(int *)(GetScriptCharacterClass((int)th) + 0x11FC) = part;
@@ -1429,63 +1411,63 @@ void nico_SmallBatStart(void)
     w = _SCRMallocAlign(part, 0x5A0, 0x10);
     *(char **)(c + 0x1200) = w;
     CharaCtrlResetCtrlStatus(th);
-    *(char **)(w + 0x20) = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
-    while ((*(void **)(w + 0x24) = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
+    w->x020 = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    while ((*(void **)((char *)w + 0x24) = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
         scrRun();
     AI_InitAnimalWork(w, 4);
-    AI_InitAnimalOptimize(w + 0x14);
-    *(int *)(w + 0x34) = 1;
-    *(int *)(w + 0x198) = -1;
-    *(int *)(w + 0x1A8) = -1;
-    *(int *)(w + 0x1B4) = 7;
-    *(int *)(w + 0x1AC) = 8;
-    *(int *)(w + 0x19C) = 0;
-    *(int *)(w + 0x1A0) = 0;
-    *(int *)(w + 0x1A4) = 0;
-    *(int *)(w + 0x28) = 0;
-    *(int *)(w + 0x30) = 0;
-    *(int *)(w + 0x2C) = 0;
-    *(int *)(w + 0x234) = 0;
-    *(int *)(w + 0x1B8) = 0;
-    *(int *)(w + 0x1BC) = 0;
-    *(int *)(w + 0x1C0) = 0;
-    *(int *)(w + 0x1C4) = 0;
-    *(int *)(w + 0x1C8) = 0;
-    *(int *)(w + 0x1CC) = 0;
-    *(int *)(w + 0x1D0) = 0;
-    ((Vec4 *)(w + 0x170))->q = ZUnitVector.q;
-    ((Vec4 *)(w + 0x210))->q = ZeroVector.q;
-    ((Vec4 *)(w + 0x220))->q = ZeroVector.q;
-    ((Vec4 *)(w + 0x1F0))->q = ZeroVector.q;
-    ((Vec4 *)(w + 0x200))->q = ZeroVector.q;
-    *(int *)(w + 0x230) = 0;
-    Kite_InitKitePathPoint(w + 0x4F0);
-    Kite_InitKitePathPoint(w + 0x530);
-    Kite_InitKitePathPoint(w + 0x570);
-    Kite_InitKitePathPoint(w + 0x510);
-    Kite_InitKitePathPoint(w + 0x550);
-    Kite_InitEventCheck(w + 0x590);
-    *(int *)(w + 0x490) = 0;
-    *(int *)(w + 0x494) = 0;
-    vu0_clear(w + 0x4D0);
+    AI_InitAnimalOptimize(w->x14);
+    w->x034 = 1;
+    *(int *)((char *)w + 0x198) = -1;
+    w->x1A8 = -1;
+    w->x1B4 = 7;
+    w->x1AC = 8;
+    w->x19C = 0;
+    w->x1A0 = 0;
+    w->x1A4 = 0;
+    w->x028 = 0;
+    *(int *)&w->x030 = 0;
+    w->x02C = 0;
+    *(int *)((char *)w + 0x234) = 0;
+    *(int *)((char *)w + 0x1B8) = 0;
+    *(int *)((char *)w + 0x1BC) = 0;
+    *(int *)((char *)w + 0x1C0) = 0;
+    *(int *)((char *)w + 0x1C4) = 0;
+    *(int *)((char *)w + 0x1C8) = 0;
+    *(int *)((char *)w + 0x1CC) = 0;
+    *(int *)((char *)w + 0x1D0) = 0;
+    ((Vec4 *)(w->x170))->q = ZUnitVector.q;
+    ((Vec4 *)(w->x210))->q = ZeroVector.q;
+    ((Vec4 *)(w->x220))->q = ZeroVector.q;
+    ((Vec4 *)(w->x1F0))->q = ZeroVector.q;
+    ((Vec4 *)(w->x200))->q = ZeroVector.q;
+    *(int *)((char *)w + 0x230) = 0;
+    Kite_InitKitePathPoint(&w->x4F0);
+    Kite_InitKitePathPoint(w->x530);
+    Kite_InitKitePathPoint(w->x570);
+    Kite_InitKitePathPoint(w->x510);
+    Kite_InitKitePathPoint(w->x550);
+    Kite_InitEventCheck(w->x590);
+    w->x490 = 0;
+    w->x494 = 0;
+    vu0_clear((char *)&w->x4D0);
     v = *(s128 *)((ObjLayout *)GetLayoutClass(th))->worldPos;
-    ((Vec4 *)(w + 0x4E0))->q = v;
-    ((Vec4 *)(w + 0x4A0))->q = v;
-    ((Vec4 *)(w + 0x4C0))->q = v;
-    ((Vec4 *)(w + 0x4B0))->q = v;
-    ((Vec4 *)(w + 0x4F0))->q = v;
-    ((Vec4 *)(w + 0x570))->q = ((Vec4 *)(w + 0x4E0))->q;
-    *(int *)(w + 0x274) = 1;
-    *(int *)(w + 0x490) = 0;
-    *(int *)(w + 0x494) = 0;
-    *(int *)(w + 0x26C) = 0;
-    *(int *)(w + 0x270) = 0;
-    ((Vec4 *)(w + 0x250))->q = XUnitVector.q;
-    ((Vec4 *)(w + 0x160))->q = YUnitVector.q;
-    *(int *)(w + 0x260) = 0;
-    *(int *)(w + 0x278) = 0;
-    Kite_InitKitePathWork(w + 0x280, th, *(float *)(*(char **)(w + 0x20) + 0x48), *(float *)(*(char **)(w + 0x20) + 0x4C));
-    Kite_SetAnimalID_KitePathWork(w + 0x280, 4);
+    ((Vec4 *)(w->x4E0))->q = v;
+    (&w->x4A0)->q = v;
+    ((Vec4 *)(w->x4C0))->q = v;
+    ((Vec4 *)(w->x4B0))->q = v;
+    (&w->x4F0)->q = v;
+    ((Vec4 *)(w->x570))->q = ((Vec4 *)(w->x4E0))->q;
+    w->x274 = 1;
+    w->x490 = 0;
+    w->x494 = 0;
+    w->x26C = 0;
+    w->x270 = 0;
+    (&w->x250)->q = XUnitVector.q;
+    ((Vec4 *)(w->x160))->q = YUnitVector.q;
+    *(int *)&w->x260 = 0;
+    *(int *)&w->x278 = 0;
+    Kite_InitKitePathWork(w->x280, th, *(float *)(w->x020 + 0x48), *(float *)(w->x020 + 0x4C));
+    Kite_SetAnimalID_KitePathWork(w->x280, 4);
     func_0009E6C0(w);
     SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_0009EA40, w);
     isysJumpSubThread((void (*)(void))func_0009E060, w);
