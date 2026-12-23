@@ -1,4 +1,4 @@
-/* MANAGER window objects (windowSetTex .. T_000DB500): an ISys object that holds a debug window and its script
+/* MANAGER window objects (func_000DB0B8 .. T_000DB500): an ISys object that holds a debug window and its script
    thread. */
 
 #define WINDOW_OBJ 0xC /* ISys object type */
@@ -79,7 +79,6 @@ typedef struct {
     Window w;
 } WindowObj;
 
-extern int D_00139B80;
 
 extern void *_isysCreateObj(void *, int, int, int, void *, int);
 extern void isysSetObjImmediateDeleteFunc(void *, void *);
@@ -97,11 +96,6 @@ extern int iosSPrintf(char *, const char *, ...);
 static void func_000DB490(void);
 static void T_000DB4A8(void);
 static void T_000DB500(WindowObj *obj);
-
-void windowSetTex(int tex)
-{
-    D_00139B80 = tex;
-}
 
 /* Copies the definition's name, title, rect and parameters into the window object. The float stores end with
  * f1A4 = z, since gcc's scheduler moves the last z store to the front. */
