@@ -345,7 +345,7 @@ static int func_0009EF98(SmallKite *c)
         return 1;
     }
     if (mode == 6) {
-        f0 = *(float *)((char *)c + 0x58C);
+        f0 = c->x58C;
         if (f0 > 0.0f)
             f0 = 0.0f;
         if (c->x218 < c->param->x008 * (1.0f - f0))
@@ -354,7 +354,7 @@ static int func_0009EF98(SmallKite *c)
             goto zero;
         return 1;
     }
-    if (*(int *)((char *)c + 0x580) != 0) {
+    if (c->x580 != 0) {
         f4 = c->x1B0;
         if (f4 < 50.0f) {
             float d = vu0_dist3(&c->x5B0, &c->x590);
@@ -506,7 +506,7 @@ static int func_0009F470(SmallKite *o)
         return 1;
     if (o->x038 == 0)
         goto tail;
-    pos = o->x370 + 0x100;
+    pos = o->x470;
     f1 = o->x324;
     dist = vu0_dist3b(pos, &o->x050);
     if (50.0f < f1) {
@@ -1097,7 +1097,7 @@ static void func_000A0888(SmallKite *obj, int *w)
             w[0] = 5;
             break;
         }
-        s1 = obj->x370 + 0x1F0;
+        s1 = obj->x560;
         lay = GetLayoutClass(isysGetThisSubThread());
         {
             char *p = (char *)lay->worldPos;
@@ -1250,7 +1250,7 @@ static inline void setGoal(Vec4 *goal, Vec4 *dir, SmallKite *w, char *s, float d
     t = distXZ(goal, own);
     if (own[1] - goal->f[1] > t)
         goal->f[1] = own[1] - t;
-    dir->f[1] = goal->f[1] - *(float *)((char *)(*(char **)((char *)targetLayout + 0x134)) + 4);
+    dir->f[1] = goal->f[1] - *(float *)((char *)*(char **)((char *)targetLayout + 0x134) + 4);
 }
 
 static inline void randomDir(Vec4 *dir)
@@ -1306,7 +1306,7 @@ static void func_000A0B40(SmallKite *w, char *s)
         Vec4 point;
 
         *(s128 *)((char *)s + 0x80) = *(s128 *)((char *)s + 0x70);
-        KiteSpecial_SetNewPathPoint(&point, w->x370 + 0x1F0, w->x370, s + 0x80);
+        KiteSpecial_SetNewPathPoint(&point, w->x560, w->x370, s + 0x80);
         *(s128 *)((char *)s + 0x70) = point.q;
         break;
     }
@@ -1519,7 +1519,7 @@ static int func_000A1950(SmallKite *k)
         if (!Kite_CmpPathPoint(&k->x600, &k->x620)) {
             char *path = k->x7D0;
             ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
-            float *pos = (float *)(k->x370 + 0x1F0);
+            float *pos = (float *)(k->x560);
             float dPlayer = distXZSq(lay->worldPos, pos);
             float dTarget = distXZSq((float *)(k->x800), pos);
             float dist = distXZ(lay->worldPos, (float *)(k->x800));
@@ -2144,7 +2144,7 @@ static void func_000A2F48(SmallKite *w)
         w->x2E0.q = w->param->x0C0.q;
         break;
     case 4:
-        *(int *)((char *)w + 0x584) = 1;
+        w->x584 = 1;
         w->x28C = 0.0f;
         (*(int *)&w->x300) = 0;
         if (w->type == 8)
@@ -2633,7 +2633,7 @@ static void func_000A4370(SmallKite *w, char *p)
     w->x2E0.f[2] = spd * iosGetTableCos((short)(int)(w->x304 * 32768.0f / 3.14159265f));
     u = func_000A3E08(w, w->param->x0A0) + 1.0f;
     w->x310 = 1.0f;
-    r = w->param->x060.f[0];
+    r = w->param->x060;
     AI_UpdateVelocity_Viff(&w->x314, u + w->x300 / 1.5707963f, 2.0f);
     {
         register float lim __asm__("$f1") = w->x7E8;
@@ -2877,7 +2877,7 @@ static void func_000A5260(SmallKite *p, char *trg)
     *ry = *ry + p->x2F8 * gcGlobalVar.dt;
     AI_UpdateVelocity_Viff(rv, *ry, 0.1f);
     o = p->param;
-    s3 = o->x070.f;
+    s3 = &o->x070;
     len = vu0_length3b(&p->x2E0);
     v = -len * o->x020;
     if (p->x2E0.f[2] < 0.0f)
@@ -2887,7 +2887,7 @@ static void func_000A5260(SmallKite *p, char *trg)
     spd = len + ((s3[2] * (p->x314 - p->x318) + -o2->x024 * o2->x01C * sn * s3[1] + v) / o2->x01C) * gcGlobalVar.dt;
     p->x2E0.f[1] = spd * iosGetTableSin((short)(int)(p->x304 * 32768.0f / 3.1415926f));
     p->x2E0.f[2] = spd * iosGetTableCos((short)(int)(p->x304 * 32768.0f / 3.1415926f));
-    k2 = p->param->x070.f[0];
+    k2 = p->param->x070;
     u1 = &p->x314;
     u2 = &p->x318;
     AI_UpdateVelocity_Viff(u1, p->x300 / 1.5707963f + 1.0f, 1.0f);
@@ -3106,7 +3106,7 @@ static inline int hasArrived(SmallKite *k)
         }
         return 0;
     }
-    if (*(int *)((char *)k + 0x45C))
+    if (k->x45C)
         return 1;
     __asm__("");
     return 0;
@@ -3132,7 +3132,7 @@ static inline int canPass(SmallKite *k, char *way)
         return 0;
     if (k->x044)
         return 0;
-    if (*(int *)((char *)k + 0x580)) {
+    if (k->x580) {
         if (!((unsigned int)(k->x614 - 2) < 2 || k->x614 == 5 || k->x614 == 4 || k->x614 == 6))
             return 0;
         if (k->x038 && k->x610 == k->x7B8)
@@ -3714,30 +3714,30 @@ static void func_000A7360(SmallKite *o)
         sp.f[1] += 20.0f;
         Kite_SetSpecialPathLayout(s1, &sp, 80.0f, 5.0f);
         if (o->x274 == 7)
-            *(int *)((char *)o + 0x528) = 1;
+            o->x528 = 1;
     }
     if (o->x038 != 0 || o->x03C == 0x24) {
         Kite_GetPassageWork(thr, *(int *)&o->x360, s1, s1, 1);
     } else {
         t1 = o->x02C;
         kind = *(int *)(t1 + 0x360);
-        { register long long t __asm__("$2") = *(long long *)(t1 + 0x600); *(long long *)((char *)o + 0x400) = t; }
-        *(long long *)((char *)o + 0x408) = *(long long *)(t1 + 0x608);
-        *(long long *)((char *)o + 0x410) = *(long long *)(t1 + 0x610);
-        *(long long *)((char *)o + 0x418) = *(long long *)(t1 + 0x618);
-        *(P32 *)((char *)o + 0x420) = *(P32 *)(t1 + 0x640);
+        { register long long t __asm__("$2") = *(long long *)(t1 + 0x600); o->x400 = t; }
+        o->x408 = *(long long *)(t1 + 0x608);
+        o->x410 = *(long long *)(t1 + 0x610);
+        o->x418 = *(long long *)(t1 + 0x618);
+        *(P32 *)(o->x420) = *(P32 *)(t1 + 0x640);
         Kite_GetPassageWork(thr, kind, t1 + 0x370, s1, 0);
     }
-    a0 = o->x370 + 0x30;
-    a1 = o->x370 + 0x10;
+    a0 = o->x3A0;
+    a1 = o->x380;
     if (*(int *)(a0 + 0x10) != -1)
-        *(P32 *)((char *)o + 0x660) = *(P32 *)a0;
+        *(P32 *)&o->x660 = *(P32 *)a0;
     if (*(int *)(a1 + 0x10) != -1) {
         register char *arg __asm__("$4") = o;
-        { register int one __asm__("$3") = 1; *(int *)((char *)o + 0x580) = one; }
+        { register int one __asm__("$3") = 1; o->x580 = one; }
         __asm__ __volatile__("" : : "r"(arg) : "memory");
-        { register long long t __asm__("$2") = *(long long *)(a1 + 0x0); *(long long *)((char *)o + 0x620) = t; }
-        { register long long t __asm__("$3") = *(long long *)(a1 + 0x8); *(long long *)((char *)o + 0x628) = t; }
+        { register long long t __asm__("$2") = *(long long *)(a1 + 0x0); *(long long *)&o->x620 = t; }
+        { register long long t __asm__("$3") = *(long long *)(a1 + 0x8); *(long long *)&o->x620.f[2] = t; }
         { register long long t __asm__("$2") = *(long long *)(a1 + 0x10); o->x630 = t; }
         { register long long t __asm__("$3") = *(long long *)(a1 + 0x18); o->x638 = t; }
         func_000A5B80(arg);
@@ -3749,14 +3749,14 @@ static void func_000A7360(SmallKite *o)
             p1 = (char *)&o->x600;
             p2 = (char *)&o->x620;
             if (Kite_CmpPathPoint(p1, p2) == 0) {
-                *(P32 *)((char *)o + 0x680) = *(P32 *)((char *)o + 0x600);
+                *(P32 *)&o->x680 = *(P32 *)&o->x600;
                 o->x764 = 0;
             }
             *(long long *)p1 = *(long long *)p2;
-            *(long long *)((char *)o + 0x608) = *(long long *)((char *)o + 0x628);
-            *(long long *)((char *)o + 0x610) = o->x630;
+            *(long long *)&o->x600.f[2] = *(long long *)&o->x620.f[2];
+            *(long long *)&o->x610 = o->x630;
             o->x618 = o->x638;
-            *(P32 *)((char *)o + 0x640) = *(P32 *)((char *)o + 0x660);
+            *(P32 *)(o->x640) = *(P32 *)&o->x660;
         } else {
             p1 = (char *)&o->x600;
             p2 = (char *)&o->x620;
@@ -3766,13 +3766,13 @@ static void func_000A7360(SmallKite *o)
             p1 = (char *)&o->x660;
             if (Kite_CmpPathPoint(p2, p1) == 0) {
                 *(long long *)p2 = *(long long *)p1;
-                o->x648 = *(long long *)((char *)o + 0x668);
+                o->x648 = *(long long *)&o->x660.f[2];
                 o->x650 = o->x670;
                 o->x658 = o->x678;
             }
         }
     } else {
-        *(int *)((char *)o + 0x580) = 0;
+        o->x580 = 0;
         o->x614 = 0;
     }
 }
@@ -3841,7 +3841,7 @@ static void func_000A76F0(SmallKite *a0)
         } else if (a0->x028 == self || a0->x028 == 0 || cls == 0) {
             a0->x03C = 0x22;
             a0->x038 = 1;
-            *(int *)((char *)a0 + 0x584) = 1;
+            a0->x584 = 1;
             if (prev == 0) {
                 func_000A7630(a0);
             }
@@ -3852,7 +3852,7 @@ static void func_000A76F0(SmallKite *a0)
 drop:
         a0->x038 = 0;
         a0->x03C = 0x23;
-        if (prev != 0 && *(int *)((char *)a0 + 0x374) >= 0) {
+        if (prev != 0 && a0->x374 >= 0) {
             int h = *(int *)&a0->x360;
             if (h != 0) {
                 iosFree(h);
@@ -3884,7 +3884,7 @@ static void func_000A7908(SmallKite *o)
             node = getSObjNode(thr);
             if (node)
                 setSObjNodeLock(node, 1);
-            if (*(long long *)((char *)o + 0x38) == (0x8C00LL << 22))
+            if (*(long long *)&o->x038 == (0x8C00LL << 22))
                 func_000A7630((PathOwner *)o);
             o->x03C = 0x24;
             o->x7A0 = *(float *)((char *)lay->worldPos + 4) - o->param->x0F4;
@@ -3909,8 +3909,8 @@ static void func_000A7908(SmallKite *o)
         if (o->x03C == 0x24) {
             if (o->x028 != 0 && (a0 = o->x02C) != 0) {
                 if (Kite_CmpPathPoint(a0 + 0x600, &o->x600)) {
-                    *(P32 *)((char *)o + 0x620) = *(P32 *)(o->x02C + 0x620);
-                    *(P32 *)((char *)o + 0x660) = *(P32 *)(o->x02C + 0x660);
+                    *(P32 *)&o->x620 = *(P32 *)(o->x02C + 0x620);
+                    *(P32 *)&o->x660 = *(P32 *)(o->x02C + 0x660);
                     o->x03C = 0x23;
                     s4 = (int)isysGetThisSubThread();
                     if (o->x008 != -1) {
@@ -3943,7 +3943,7 @@ static void func_000A7908(SmallKite *o)
                         o->x02C = o;
                     } else {
                         Kite_SucceedKitePathWork(o->x370, o->x02C + 0x370);
-                        if (*(int *)((char *)o + 0x374) >= 0 && o->x360 != 0) {
+                        if (o->x374 >= 0 && o->x360 != 0) {
                             iosFree(*(int *)&o->x360);
                             *(int *)&o->x360 = 0;
                         }
@@ -3954,11 +3954,11 @@ static void func_000A7908(SmallKite *o)
             }
         }
     }
-    if (o->type != 8 && *(int *)((char *)o + 0x584) == 0) {
+    if (o->type != 8 && o->x584 == 0) {
         a2 = o->x02C;
         if (a2 != 0) {
-            *(P32 *)((char *)o + 0x620) = *(P32 *)(a2 + 0x620);
-            *(P32 *)((char *)o + 0x660) = *(P32 *)(a2 + 0x660);
+            *(P32 *)&o->x620 = *(P32 *)(a2 + 0x620);
+            *(P32 *)&o->x660 = *(P32 *)(a2 + 0x660);
             Kite_SucceedKitePathWork(o->x370, a2 + 0x370);
         }
     }
@@ -4382,7 +4382,7 @@ static void func_000A8C48(SmallKite *w)
     case 4:
         if (w->x274 == 1)
             func_000A4858(w, w->x170);
-        else if (*(int *)((char *)w + 0x580))
+        else if (w->x580)
             func_000A3FA8((ObjA3FA8 *)w);
         else
             func_000A4858(w, w->x170);
@@ -4399,7 +4399,7 @@ static void func_000A8C48(SmallKite *w)
     case 6:
         if (w->x274 == 1)
             func_000A4858(w, w->x170);
-        else if (*(int *)((char *)w + 0x580)) {
+        else if (w->x580) {
             w->x310 = 1.0f;
             p.f04 = w->param->x094;
             p.f08 = w->x310 + func_000A3AA0(w, w->param->x09C);
@@ -4629,8 +4629,8 @@ static inline void moveObject(char *layout, Vec4 *own, Vec4 *velocity, Vec4 *mot
     vu0_add3(&step, &step, &walk);
     vu0_add3(&step, &step, &fly);
     vu0_add3(*(char **)((char *)layout + 0x134), *(char **)((char *)layout + 0x134), &step);
-    if (*(float *)((char *)(*(char **)((char *)layout + 0x134)) + 4) >= top)
-        *(float *)((char *)(*(char **)((char *)layout + 0x134)) + 4) = top;
+    if (*(float *)((char *)*(char **)((char *)layout + 0x134) + 4) >= top)
+        *(float *)((char *)*(char **)((char *)layout + 0x134) + 4) = top;
 }
 
 /* Adds to the bank angle in proportion to the room left below the limit. */
@@ -4837,7 +4837,7 @@ static void func_000A9FA8(SmallKite *o)
             h = n->f40;
             p.q = n->pos;
         }
-        Kite_SetAnimalLayout(o->x370 + 0x100, &p, r, h, o->param->x014);
+        Kite_SetAnimalLayout(o->x470, &p, r, h, o->param->x014);
         ((IS *)&o->x008)->i = n->s52;
         ((IS *)&o->x004)->i = n->s50;
         ty = SH_SmallAnimalTypeDEFAULT.types;
@@ -4852,7 +4852,7 @@ static void func_000A9FA8(SmallKite *o)
 
         if (o->type != 8) {
             p2.q = *(s128 *)l->worldPos;
-            Kite_SetAnimalLayout(o->x370 + 0x100, &p2, 20.0f, 10.0f, o->param->x014);
+            Kite_SetAnimalLayout(o->x470, &p2, 20.0f, 10.0f, o->param->x014);
         }
         o->x008 = 0;
         o->x004 = -1;
@@ -4953,14 +4953,14 @@ static void func_000AA150(SmallKite *p)
     Kite_InitKitePathPoint(&p->x620);
     Kite_InitKitePathPoint(&p->x660);
     Kite_InitEventCheck(p->x6A0);
-    *(int *)((char *)p + 0x580) = 0;
+    p->x580 = 0;
     p->x794 = 1;
-    *(float *)((char *)p + 0x588) = 1.0f;
-    *(int *)((char *)p + 0x584) = 0;
+    p->x588 = 1.0f;
+    p->x584 = 0;
     p->x764 = 0;
     p->x790 = 0;
     *(int *)&p->x760 = 0;
-    *(int *)((char *)p + 0x58C) = 0;
+    *(int *)&p->x58C = 0;
     mode = *(int *)((char *)(GetCharacterClass(isysGetThisSubThread())) + 0x750);
     if (mode == ControlMode_KITE_DEFAULT)
         sel = 0x1C;
@@ -5496,7 +5496,7 @@ static void func_000AB7C8(MinoKite *o, char *a3)
         register float *q __asm__("$3") = PP;
         float n = o->x2F0.f[2];
         float dd = q[0xC / 4];
-        *(int *)((char *)o + 0x2F0) = 0;
+        *(int *)&o->x2F0 = 0;
         __asm__ __volatile__("" ::: "memory");
         o->x2C0.f[3] = n / dd;
     }
@@ -5932,35 +5932,35 @@ void nico_SmallKiteMinoStart(void)
         w->x260 = 2;
         w->x264 = 2;
     }
-    *(volatile int *)((char *)w + 0x26C) = 10;
-    *(volatile float *)((char *)w + 0x270) = 10.0f;
-    *(volatile float *)((char *)w + 0x2D8) = 1.0f;
+    *(volatile int *)&w->x26C = 10;
+    *(volatile float *)&w->x270 = 10.0f;
+    *(volatile float *)&w->x2D8 = 1.0f;
     *(char * volatile *)((char *)&w->x220) = w->x040;
-    *(volatile int *)((char *)w + 0x2DC) = 0;
-    *(volatile int *)((char *)w + 0x2E0) = 0;
-    *(volatile int *)((char *)w + 0x2C0) = 0;
-    *(volatile int *)((char *)w + 0x310) = 0;
-    *(volatile int *)((char *)w + 0x314) = 0;
-    *(volatile int *)((char *)w + 0x318) = 0;
-    *(volatile int *)((char *)w + 0x31C) = 0;
-    *(volatile float *)((char *)w + 0x2C4) = 1.0f;
-    *(volatile float *)((char *)w + 0x2C8) = 1.0f;
-    *(volatile float *)((char *)w + 0x2CC) = 1.0f;
-    *(volatile float *)((char *)w + 0x2D0) = 1.0f;
-    *(volatile float *)((char *)w + 0x2D4) = 1.0f;
-    *(volatile int *)((char *)w + 0x280) = 0;
-    *(volatile int *)((char *)w + 0x284) = 0;
-    *(volatile int *)((char *)w + 0x288) = 0;
-    *(volatile int *)((char *)w + 0x28C) = 0;
-    *(volatile int *)((char *)w + 0x290) = 0;
-    *(volatile int *)((char *)w + 0x274) = 0;
-    *(volatile int *)((char *)w + 0x278) = 0;
-    *(volatile int *)((char *)w + 0x27C) = 0;
-    *(volatile int *)((char *)w + 0x320) = 0;
+    *(volatile int *)&w->x2DC = 0;
+    *(volatile int *)&w->x2E0 = 0;
+    *(volatile int *)&w->x2C0 = 0;
+    *(volatile int *)&w->x310 = 0;
+    *(volatile int *)&w->x310.f[1] = 0;
+    *(volatile int *)&w->x310.f[2] = 0;
+    *(volatile int *)&w->x310.f[3] = 0;
+    *(volatile float *)&w->x2C0.f[1] = 1.0f;
+    *(volatile float *)&w->x2C0.f[2] = 1.0f;
+    *(volatile float *)&w->x2C0.f[3] = 1.0f;
+    *(volatile float *)&w->x2D0 = 1.0f;
+    *(volatile float *)&w->x2D4 = 1.0f;
+    *(volatile int *)&w->x280 = 0;
+    *(volatile int *)&w->x284 = 0;
+    *(volatile int *)&w->x288 = 0;
+    *(volatile int *)&w->x28C = 0;
+    *(volatile int *)&w->x290 = 0;
+    *(volatile int *)&w->x274 = 0;
+    *(volatile int *)&w->x278 = 0;
+    *(volatile int *)&w->x27C = 0;
+    *(volatile int *)&w->x320 = 0;
     ((Vec4 *)(w->x230))->q = ZUnitVector.q;
     (&w->x300)->q = ZeroVector.q;
     (&w->x2F0)->q = ZeroVector.q;
-    *(volatile float *)((char *)w + 0x2F8) = *(float *)(w->x034 + 0xC);
+    *(volatile float *)&w->x2F0.f[2] = *(float *)(w->x034 + 0xC);
     ((Vec4 *)(w->x2A0))->q = IdentityQuaternion.q;
     isysJumpSubThread(func_000AC1C0, w);
 }
