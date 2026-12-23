@@ -545,7 +545,7 @@ static void func_000AEAD0(SmallLizard *s)
         NEXT(28);
         return;
     }
-    if (s->x190 < 28 && *(int *)((char *)s + 0x1C4) == 1) {
+    if (s->x190 < 28 && s->x1C4 == 1) {
         if (onSteepGround(isysGetThisSubThread()))
             NEXT(24);
         else
@@ -729,11 +729,11 @@ static void func_000AEAD0(SmallLizard *s)
             NEXT(1);
         break;
     case 23:
-        if (*(int *)((char *)s + 0x1CC) && !isFalling(isysGetThisSubThread()))
+        if (s->x1CC && !isFalling(isysGetThisSubThread()))
             NEXT(4);
         break;
     case 24:
-        if (*(int *)((char *)s + 0x1CC) && !isFalling(isysGetThisSubThread()))
+        if (s->x1CC && !isFalling(isysGetThisSubThread()))
             NEXT(4);
         break;
     case 25:
@@ -1296,13 +1296,13 @@ static void func_000B1128(SmallLizard *m)
     m->x170.q = m->x160.q;
     ndir = (char *)&m->x170;
     __asm__ __volatile__("" : : : "memory");
-    *(int *)((char *)m + 0x174) = 0;
+    *(int *)&m->x170.f[1] = 0;
     vu0_unit3(ndir);
     conj = m->x180;
     vu0_quatConj(conj, (char *)lc->worldQuat);
     dirq = (char *)&m->x160;
     AI_GetSmallAnimalAIParam(m->x050, (char *)tl->worldPos, (char *)lc->worldPos, conj, dirq, ndir);
-    AI_GetSmallAnimalAIParam(m->x0B0, m->x020, (char *)lc->worldPos, conj, dirq, ndir);
+    AI_GetSmallAnimalAIParam(m->x0B0, (char *)&m->x20, (char *)lc->worldPos, conj, dirq, ndir);
     vu0_sub3(sp, (char *)&m->x150, (char *)tl->worldPos);
     gp = (char *)&gcGlobalVar;
     g = *(float *)(gp + 0x190);
@@ -1507,7 +1507,7 @@ static void func_000B1378(SmallLizard *s)
         if (isFalling(isysGetThisSubThread()))
             s->x1A0 = 0x36;
         s->x204 = 0.0f;
-        s->x1C0.f[1] = 0.0f;
+        *(float *)&s->x1C4 = 0.0f;
         break;
     case 24:
         {
@@ -1517,7 +1517,7 @@ static void func_000B1378(SmallLizard *s)
             s->x1A0 = 0x37;
         }
         s->x204 = 0.0f;
-        s->x1C0.f[1] = 0.0f;
+        *(float *)&s->x1C4 = 0.0f;
         break;
     case 25:
         {
@@ -1637,7 +1637,7 @@ static void func_000B1BC8(SmallLizard *a)
     a->x198 = a->x19C;
     a->x144 = a->x140;
     a->x13C = a->x090;
-    a->x208 = *(int *)((char *)a + 0x1CC);
+    a->x208 = a->x1CC;
     a->x150.q = *(s128 *)l2->worldPos;
     a->x120 = inView(a);
 }
@@ -1767,7 +1767,7 @@ static void func_000B1FE0(SmallLizard *a)
         a->x018 = *(float *)(d + 4);
         if (r != 0) {
             char *p = a->x1B4;
-            *(float **)((char *)a + 0x20C) = r;
+            *(float **)&a->x20C = r;
             a->x1A8 = ((UF *)r)->f;
             AI_SetSurprisedArea(p, r[3]);
         }
@@ -2008,13 +2008,13 @@ static void func_000B2890(SmallLizard *a)
             a->x1BC = SH_SmallAnimalTypeDEFAULT.types[n->type].layout;
         a->x034 = n->f40;
         a->x030 = n->f30;
-        *(s128 *)((char *)a + 0x20) = n->pos;
+        a->x20.q = n->pos;
         a->x008 = n->s52;
         a->x004 = n->s50;
     } else {
         a->x034 = 100.0f;
         a->x030 = 15.0f;
-        *(s128 *)((char *)a + 0x20) = *(s128 *)GetLayoutClass(th)->worldPos;
+        a->x20.q = *(s128 *)GetLayoutClass(th)->worldPos;
     }
 }
 
