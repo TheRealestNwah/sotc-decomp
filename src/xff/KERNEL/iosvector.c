@@ -83,16 +83,7 @@ void iosGetStabXZVector(int *out, int *v)
     typedef int qword __attribute__((mode(TI)));
     *(volatile qword *)out = *(qword *)v;
     ((volatile int *)out)[1] = 0;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out) : "memory");
+    vu0_unit3(out);
 }
 
 void iosInitRandom(float a0)
@@ -221,16 +212,7 @@ void iosGetStabXYVector(int *out, int *v)
     typedef int qword __attribute__((mode(TI)));
     *(volatile qword *)out = *(qword *)v;
     ((volatile int *)out)[2] = 0;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out) : "memory");
+    vu0_unit3(out);
 }
 
 void iosGetStabYZVector(int *out, int *v)
@@ -238,16 +220,7 @@ void iosGetStabYZVector(int *out, int *v)
     typedef int qword __attribute__((mode(TI)));
     *(volatile qword *)out = *(qword *)v;
     ((volatile int *)out)[0] = 0;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out) : "memory");
+    vu0_unit3(out);
 }
 
 float iosGetLengthPointToLine(float *out, float *start, float *end, float *point)
