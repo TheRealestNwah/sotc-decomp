@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/camera_final_update.h"
 
@@ -15,7 +16,7 @@ typedef struct {
 extern char *get_cur_using_lws_anime_mode_base_class(char *);
 extern void copy_mode_common_camera_data(void *, void *);
 extern void *CAM_get_target_obj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int get_blend_sub_camera_lws_animation(Blend *, void *, int, void *);
 extern int CAM_get_camera_space_axisXY(void *, void *, void *, float);
 extern int GAMEUTIL_get_offset_position_by_option_space(void *, void *, void *, int, void *, void *, void *);
@@ -199,11 +200,11 @@ void constructor_camera_final_update(char *c)
 
 static void func_000D8380(int *anim, char *cam, char *mgr)
 {
-    char *layout;
+    ObjLayout *layout;
     char *lws;
 
     layout = GetLayoutClass(CAM_get_target_obj(cam + 0x23C));
-    D_0017B670 = **(u_long128 **)(layout + 0x134);
+    D_0017B670 = *(u_long128 *)layout->worldPos;
     SetGeometryPointerGlobalStatePointer(D_0017B620, D_0017B660, &D_0017B670, IdentityQuaternion, ZeroPoint);
     if (is_base_mode_manager_update_game_camera_param_manager(mgr + 0x50) != 1)
         return;

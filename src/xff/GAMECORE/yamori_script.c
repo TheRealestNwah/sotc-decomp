@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/yamori_script.h"
 
@@ -96,7 +97,7 @@ extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void *GetSCRCharaAIWorkPtr(void *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern int equipmentInvisibilityCloak(void);
 extern char *getSCRDataCtrlWork(void *);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, s128 *);
@@ -108,7 +109,7 @@ extern void iosRotMatrixY(Vec4 *, float);
 extern int GetDebugDispType(void);
 extern void glColor4f(float, float, float, float);
 extern void DebugDispRadiusIndicator(float *, int, float);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void analyzeMotionProperty(void *, char *, float *, float *, int, float, float);
 extern void setAttainMotScaleSlowLegCtrlWork(char *, float);
 extern void _sendProgramRotInput(void *, char *, char *, float);
@@ -606,7 +607,7 @@ static void func_000D15F8(void *obj)
 {
     CharaAIWork *ai = GetSCRCharaAIWorkPtr(obj);
     char work[0x70] __attribute__((aligned(16)));
-    s128 *p = *(s128 **)(GetCharacterClass(obj) + 0x110C);
+    s128 *p = *(s128 **)(GetCharacterClass(obj)->extraWork);
 
     if (!equipmentInvisibilityCloak()) {
         focusClipped(obj, ai, p, work);
@@ -619,11 +620,11 @@ void SCRFuncYamoriBSendFallKey(int obj)
 {
     float v[4] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
-    char *cc = GetCharacterClass((void *)obj);
+    ObjCharacter *cc = GetCharacterClass((void *)obj);
     float a;
     int *def;
 
-    vu0_quatToRotation(m, (float *)(cc + 0x470));
+    vu0_quatToRotation(m, (float *)(cc->motionQuat));
     set_unit_w(&m[12]);
     inverse_matrix(m);
     vu0_apply(v, m, YUnitVector);
@@ -631,7 +632,7 @@ void SCRFuncYamoriBSendFallKey(int obj)
     vu0_unit3(v);
     a = SCRGetXZAngle(v) * 57.29578f;
     if (__builtin_fabsf(a) <= 22.5f) {
-        if ((*(long long *)(GetCharacterClass((void *)obj) + 0x690) & 0x1E00000) == 0x600000)
+        if ((*(long long *)((char *)GetCharacterClass((void *)obj) + 0x690) & 0x1E00000) == 0x600000)
             CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRYamori2FallUpwardLower[1]);
         else
             CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRYamori2FallUpward[1]);
@@ -648,7 +649,7 @@ void SCRFuncYamoriBSendFallKey(int obj)
     } else if (a <= -112.5f && -157.5f <= a) {
         CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRYamori2FallRightwardLower[1]);
     } else {
-        if ((*(long long *)(GetCharacterClass((void *)obj) + 0x690) & 0x1E00000) == 0x600000)
+        if ((*(long long *)((char *)GetCharacterClass((void *)obj) + 0x690) & 0x1E00000) == 0x600000)
             CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRYamori2FallDownwardLower[1]);
         else
             CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRYamori2FallDownward[1]);
@@ -763,15 +764,15 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
     YamoriAIWork *ai;
     char *w;
     char *anim;
-    char *lay;
+    ObjLayout *lay;
 
     ai = GetSCRCharaAIWorkPtrNoArg();
     w = getSCRDataCtrlWork(obj);
-    anim = GetCharacterClass(obj) + 0x1C0;
+    anim = (char *)GetCharacterClass(obj) + 0x1C0;
     lay = GetLayoutClass(obj);
     if (dldResolve(mot) == *(char **)anim) {
         analyzeMotionProperty(obj, *(char **)anim, &len, 0, 0, 1.0f, *(float *)(anim + 0xC));
-        quatPosToMatrixPinned(m[0], *(float **)(lay + 0x13C), *(float **)(lay + 0x134));
+        quatPosToMatrixPinned(m[0], lay->worldQuat, lay->worldPos);
         { float *mi = matInverseRet(m[0], m[0]);
         vu0_apply(dir.f, mi, (float *)(ai->x41F0)); }
         ((int *)dir.f)[1] = 0;
@@ -823,7 +824,7 @@ static void launch_missile_from_node(void *obj, VecQ *tgt, int node)
 void SCRFuncYamoriAdjustment(void *obj, float f, int a1, int a2, int a3, int t0, int t1, unsigned int *h)
 {
     V4 tgt = { -965.0f, -69.5f, 950.0f, 1.0f };
-    char *lay;
+    ObjLayout *lay;
     int *anim;
     VecQ to, A, B, dir, sel;
     Vec4 m[4];
@@ -833,10 +834,10 @@ void SCRFuncYamoriAdjustment(void *obj, float f, int a1, int a2, int a3, int t0,
     anim = GetAnimationClass(obj);
     if (*anim != (int)resolve(h))
         return;
-    vu0_axisZ(dir.f, *(float **)(lay + 0x13C));
+    vu0_axisZ(dir.f, lay->worldQuat);
     dir.f[1] = 0.0f;
     vu0_unit3(dir.f);
-    { float *p = *(float **)(lay + 0x134); vecSub(to.f, (float *)&tgt, p); }
+    { float *p = lay->worldPos; vecSub(to.f, (float *)&tgt, p); }
     to.f[1] = 0.0f;
     vu0_unit3(to.f);
     vecZero(A.f);
@@ -854,7 +855,7 @@ void SCRFuncYamoriAdjustment(void *obj, float f, int a1, int a2, int a3, int t0,
     len = ((f - b) * s) / (float)*(int *)(*(char **)anim + 0x5C);
     if (f < b)
         return;
-    quatToMatrix(m[0], *(float **)(lay + 0x13C));
+    quatToMatrix(m[0], lay->worldQuat);
     vecZeroNC(m[3]);
     vu0_invert(m[0], m[0]);
     vu0_apply(sel.f, m[0], sel.f);
@@ -1087,7 +1088,7 @@ int SCRFuncYamoriBSetAttainPointForWindAttack(void *obj, float f)
         }
     }
     if (getPassageNum(data) == 1) {
-        register char *pp __asm__("$3") = *(char **)(GetLayoutClass(obj) + 0x134);
+        register char *pp __asm__("$3") = (char *)GetLayoutClass(obj)->worldPos;
         register char *q __asm__("$4") = ai + 0x41F0;
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "lqc2 vf6, 0x0(%1)\n"
@@ -1143,7 +1144,7 @@ have:
         if (r != 0)
             return r;
         lim = f * 3.0f;
-        { register char *pq __asm__("$3") = *(char **)(GetLayoutClass(obj) + 0x134);
+        { register char *pq __asm__("$3") = (char *)GetLayoutClass(obj)->worldPos;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyzw vf7, vf5, vf6\n"
@@ -1183,11 +1184,11 @@ void SCRFuncYamoriBGounrdAttackMain(void *a)
 {
     char *c, *p;
     unsigned long m;
-    if (*(int *)(GetLayoutClass(a) + 0x124) == 0)
+    if (GetLayoutClass(a)->hasParent == 0)
         return;
     c = GetCharacterClass(a);
     m = *(unsigned long *)(c + 0x690) & 0x1E00000;
-    p = *(char **)(c + 0x110C);
+    p = *(char **)(((ObjCharacter *)c)->extraWork);
     if (m == 0xC00000 || m == 0xA00000)
         *(float *)(p + 0x38) = 0.0f;
     else
@@ -1239,7 +1240,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
     } L;
     char *ai;
     char *data;
-    char *chr;
+    ObjCharacter *chr;
     char *r;
     float f1;
     int bits;
@@ -1277,7 +1278,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
                          : "memory");
     L.dir.y += f21;
     L.dir.w = 1.0f;
-    if (ClipCollisionDirectCallBack(L.hit, *(char **)(GetLayoutClass(obj) + 0x134), &L.dir, gcGlobalVar + 0x230, 0, 0, 0, arrowFilter, 0) != 0) {
+    if (ClipCollisionDirectCallBack(L.hit, (char *)GetLayoutClass(obj)->worldPos, &L.dir, gcGlobalVar + 0x230, 0, 0, 0, arrowFilter, 0) != 0) {
         setPosGazeCtrlWork(data + 0x3CC0, &L.pos);
         *(int *)(ai + 0x41D4) = 0;
     } else {
@@ -1294,7 +1295,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
             f1 = f22;
         }
         *(float *)(ai + 0x41C0) = f1 - *(float *)(gcGlobalVar + 0x180);
-    } else if (ControlMode_YAMORI2_ATTACK != *(int *)(chr + 0x750)) {
+    } else if (ControlMode_YAMORI2_ATTACK != chr->controlMode) {
         *(int *)(ai + 0x41C0) = 0;
     }
 }

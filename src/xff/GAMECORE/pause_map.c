@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/pause_map.h"
 
@@ -200,7 +201,7 @@ extern void YattsukeGetSeamlessAreaCenter(Vec4 *, int);
 extern int _gameFlagChk(int);
 extern void getPosOnMap(void *, float *, float *);
 extern void *getSeamlessStageEnv(void);
-extern char *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern void GetCharacterClassControlFrontDirection(Vec4 *, void *);
 extern float iosGetATan2fExact(float, float);
 extern void SpriteMenuSetSpriteObjectParam(void *, void *);
@@ -218,7 +219,7 @@ extern int SpriteMenuGetProgressiveOffset(char *);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void *SCRGetFirstObj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int SpriteMenuGetPadEvent(void);
 extern void PauseMenuStart(int *, int *);
 extern int SpriteMenuIsFadeCheckSelectLayer(void *);
@@ -957,7 +958,7 @@ static void func_000CF140(void *menu, int unused, char *w)
 static void update_map_scroll(void *menu, int unused, char *w)
 {
     char *base = (char *)&gcGlobalVar + 0x2B0;
-    char *cls;
+    ObjLayout *cls;
     int obj;
     float s;
     float zoom, sx, sy, d;
@@ -969,8 +970,8 @@ static void update_map_scroll(void *menu, int unused, char *w)
     cls = GetLayoutClass((void *)obj);
     if (cls == 0)
         return;
-    getPosOnMap(*(void **)(cls + 0x134), &WK(float, 0x28), &WK(float, 0x30));
-    WK(float, 0x2C) = *(float *)(*(char **)(cls + 0x134) + 4);
+    getPosOnMap((void *)cls->worldPos, &WK(float, 0x28), &WK(float, 0x30));
+    WK(float, 0x2C) = *(float *)((char *)cls->worldPos + 4);
     if (WK(int, 0x1C) == 3) {
         if (s > 1.3f)
             s += (1.3f - s) * *(float *)(base - 0x140) * 30.0f * 0.3f;
@@ -1452,13 +1453,13 @@ void *getLogLineColorA(void)
 void mapLogReset(void)
 {
     void *o = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
-    char *l;
+    ObjLayout *l;
     if (o == 0)
         return;
     l = GetLayoutClass(o);
     if (l == 0)
         return;
-    add_map_log_point(*(void **)(l + 0x134), 1);
+    add_map_log_point((void *)l->worldPos, 1);
 }
 
 void createPauseMenuMap(void)
@@ -1541,14 +1542,14 @@ void LoadWaitScript(void)
 static void map_log_thread(void)
 {
     void *obj;
-    char *l;
+    ObjLayout *l;
 
     for (;;) {
         obj = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
         if (obj != 0) {
             l = GetLayoutClass(obj);
             if (l != 0) {
-                add_map_log_point(*(void **)(l + 0x134), 0);
+                add_map_log_point((void *)l->worldPos, 0);
             }
         }
         scrRun();

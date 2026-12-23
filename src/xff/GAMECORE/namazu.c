@@ -1,5 +1,6 @@
 /* The GAMECORE Namazu boss Source group (NamazuInitFunc .. nico_snakeCBossStart). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/namazu.h"
 
@@ -26,7 +27,7 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRSnakeFadeCenter;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRSnakeFadeFront;
 extern void CharaCtrlResetAllScriptCtrlStatus(int);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
-extern char *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern char *GetDamageClass(int);
 extern void SCRExecBossPostProcess(int);
 extern void SCRExecBossPreProcess(int);
@@ -50,7 +51,7 @@ extern void initScriptDataSystem(void *, int);
 extern void getWormIKWork(void *);
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_MIDDLE;
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_TAKE_OFF;
-extern LayoutClass *GetLayoutClass(void);
+extern ObjLayout *GetLayoutClass(void);
 extern SCRWork *getSCRDataCtrlWork(void *);
 
 static void func_000BBED8(void *obj);
@@ -96,12 +97,12 @@ static void func_000BBB50(char *boss)
         SCRExecBossPreProcess(*(int *)boss);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
-        part = (char *)*(int *)(GetCharacterClass(self) + 0x30C);
+        part = (char *)*(int *)((char *)GetCharacterClass(self) + 0x30C);
         *(int *)(boss + 0x5A80) = 0;
         *(int *)(boss + 0x5A84) = 0;
         *(int *)(boss + 0x5A88) = 0;
         damage = GetDamageClass(self);
-        while (i < *(int *)(GetCharacterClass(self) + 0x3FC)) {
+        while (i < GetCharacterClass(self)->additionCount) {
             if (*(int *)(part + 0x44) != -2) {
                 if (*(int *)(boss + 0x5A8C) == 0) {
                     if (MotionKind_SNAKE_C_F_DEFLATE0 == *(int *)(part + 4) || MotionKind_SNAKE_C_F_DEFLATE1 == *(int *)(part + 4)) {
