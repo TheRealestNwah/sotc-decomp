@@ -84,7 +84,7 @@ static inline void setTexture24(BgSurface *src)
 }
 
 /* Copies one surface over another, scaled, clearing the target first when asked. */
-static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int *clear, int *rgba)
+static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int *rgba, int *clear)
 {
     EffectVec uv = (EffectVec){x, y, src->width << 4, src->height << 4};
     EffectVec rect =
@@ -123,67 +123,33 @@ static inline void spread(EffectVec *rect, EffectVec *uv, int distance, int *rgb
  * the bright parts of the screen down through smaller surfaces, spreads them out twice and draws
  * the result back over the screen.
  *
- * 36 of 1,548 words differ. In the set-up of s[5], th and height are stored too early (6 words). In
- * the second pass, D_001361E0 and D_00136200 should both be formed before the copy's texture
- * register is written; here only the first is. The two empty asm statements give those addresses
- * the Original's registers. */
+ * 30 of 1,548 words differ. In both passes the Original forms the address of D_001361F0 one call
+ * earlier; in the second it also forms D_001361E0 and D_00136200 before the copy's texture
+ * register is written. The two empty asm statements give those addresses the Original's registers;
+ * with the sprites written out instead of spread() they aren't needed, but 58 words differ. */
 static void func_00023010(void)
 {
-    BdeSurfaces t;
-
-    {
-        BdeSurfaces s;
-
-        s.s[0].psm = 0;
-        s.s[0].fbp = getDrawBufferAddressFBP();
-        s.s[0].tbp = getDrawBufferAddressTBP();
-        s.s[0].tw = 9;
-        s.s[0].th = 9;
-        s.s[0].width = getDrawScreenWidth();
-        s.s[0].height = getDrawScreenHeight();
-        s.s[1].psm = 0;
-        s.s[1].fbp = getFrameBufferSize() >> 11;
-        s.s[1].tbp = getFrameBufferSize() >> 6;
-        s.s[1].tw = 9;
-        s.s[1].th = 9;
-        s.s[1].width = getDrawScreenWidth();
-        s.s[1].height = getDrawScreenHeight();
-        s.s[2].psm = 0;
-        s.s[2].fbp =
-            (getFrameBufferSize() >> 11) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11);
-        s.s[2].tbp =
-            (getFrameBufferSize() >> 6) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6);
-        s.s[2].tw = 8;
-        s.s[2].th = 8;
-        s.s[2].width = 0x100;
-        s.s[2].height = 0x100;
-        s.s[3].psm = 0;
-        s.s[3].fbp = (getFrameBufferSize() >> 11) +
-                     ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11) + 0x20;
-        s.s[3].tbp = (getFrameBufferSize() >> 6) +
-                     ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6) + 0x400;
-        s.s[3].tw = 7;
-        s.s[3].th = 7;
-        s.s[3].width = 0x80;
-        s.s[3].height = 0x80;
-        s.s[4].psm = 0;
-        s.s[4].fbp = (getFrameBufferSize() >> 11) +
-                     ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11) + 0x28;
-        s.s[4].tbp = (getFrameBufferSize() >> 6) +
-                     ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6) + 0x500;
-        s.s[4].tw = 6;
-        s.s[4].th = 6;
-        s.s[4].width = 0x40;
-        s.s[4].height = 0x40;
-        s.s[5].psm = 0;
-        s.s[5].tw = 6;
-        s.s[5].th = 6;
-        s.s[5].width = 0x40;
-        s.s[5].height = 0x40;
-        s.s[5].fbp = 0x1FE;
-        s.s[5].tbp = 0x3FC0;
-        t = s;
-    }
+    BdeSurfaces t = {
+        {{0, getDrawBufferAddressFBP(), getDrawBufferAddressTBP(), 9, 9, getDrawScreenWidth(),
+          getDrawScreenHeight()},
+         {0, getFrameBufferSize() >> 11, getFrameBufferSize() >> 6, 9, 9, getDrawScreenWidth(),
+          getDrawScreenHeight()},
+         {0, (getFrameBufferSize() >> 11) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11),
+          (getFrameBufferSize() >> 6) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6), 8, 8,
+          0x100, 0x100},
+         {0,
+          (getFrameBufferSize() >> 11) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11) +
+              0x20,
+          (getFrameBufferSize() >> 6) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6) +
+              0x400,
+          7, 7, 0x80, 0x80},
+         {0,
+          (getFrameBufferSize() >> 11) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 11) +
+              0x28,
+          (getFrameBufferSize() >> 6) + ((getDrawScreenWidth() * getDrawScreenHeight()) >> 6) +
+              0x500,
+          6, 6, 0x40, 0x40},
+         {0, 0x1FE, 0x3FC0, 6, 6, 0x40, 0x40}}};
     D_00136230[0] = approach(D_00136230[0], D_00136198);
     D_00136230[1] = approach(D_00136230[1], D_0013619C);
     D_00136230[2] = approach(D_00136230[2], D_001361A0);
@@ -202,9 +168,9 @@ static void func_00023010(void)
     gsReg(0x47, 0x51001);
     clearSurface(&t.s[1], D_001361C0, D_00136184 + 1);
     gsReg(0x47, 0x31001);
-    copySurface(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001361B0, D_001361D0);
-    copySurface(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001361B0, D_001361D0);
-    copySurface(&t.s[4], &t.s[3], FBOfs[0], FBOfs[1], D_001361B0, D_001361D0);
+    copySurface(&t.s[2], &t.s[1], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
+    copySurface(&t.s[3], &t.s[2], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
+    copySurface(&t.s[4], &t.s[3], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
     {
         EffectVec uvA;
 
@@ -222,7 +188,7 @@ static void func_00023010(void)
                                 ((unsigned long)(t.s[4].height - 1) << 48));
                 setTexture24(&t.s[5]);
                 spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uvA.x, D_00136210, 1);
-                copySurface(&t.s[5], &t.s[4], FBOfs[0], FBOfs[1], D_001361B0, D_001361D0);
+                copySurface(&t.s[5], &t.s[4], FBOfs[0], FBOfs[1], D_001361D0, D_001361B0);
                 spread(&rect, &uvA, 0x10, D_001361E0);
                 spread(&rect, &uvA, 0x20, D_001361F0);
                 spread(&rect, &uvA, 0x30, D_00136200);
@@ -238,7 +204,7 @@ static void func_00023010(void)
                     EffectVec rect = (EffectVec){-(t.s[3].width * 8), -(t.s[3].height * 8),
                                                  t.s[3].width << 4, t.s[3].height << 4};
 
-                    copySurface(&t.s[3], &t.s[4], FBOfs[2], FBOfs[3], D_001361B0, D_001361D0);
+                    copySurface(&t.s[3], &t.s[4], FBOfs[2], FBOfs[3], D_001361D0, D_001361B0);
                     uvs = &uvB;
                     __asm__("" : "+r"(uvs) : "m"(D_001361E0[0]));
                     __asm__("" : "+r"(uvs) : "m"(D_00136200[0]));
@@ -248,7 +214,7 @@ static void func_00023010(void)
                 }
             }
             {
-                copySurface(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_001361B0, D_001361D0);
+                copySurface(&t.s[2], &t.s[3], FBOfs[2], FBOfs[3], D_001361D0, D_001361B0);
             }
             gsRegEnd();
             iosSetRootDC();
