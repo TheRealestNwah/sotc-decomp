@@ -64,5 +64,16 @@ void kprintfContext(KPrintContext *ctx, const char *fmt, ...);
 void kprintfContextCentering(KPrintContext *ctx, const char *fmt, ...);
 void kprintfContextSJIS(KPrintContext *ctx, const char *fmt, ...);
 void kInit(void);
+void kSetTex(int tex);
+void kColor(int mode, float r, float g, float b, float a);
+void iosInitKPrintfContext(KPrintContext *ctx, int param0, int param1, float x, float y, float r, float g, float b,
+                           float a);
+int iosInitKPrintfContext3D(KPrintContext *ctx, float *pos, int param0, int param1, float r, float g, float b, float a);
+void iosSetKPrintfColorContext(KPrintContext *ctx, int param0, float r, float g, float b, float a);
+void iosSetKPrintfLocateContext(KPrintContext *ctx, float x, float y);
+void iosSetKPrintfLocateContextRelativePosition(KPrintContext *ctx, float x, float y);
+void iosSetKPrintfDynamicsContext(KPrintContext *ctx, int param1);
+void iosSetKPrintfDlContext(KPrintContext *ctx, int layer);
+void iosSetKPrintfScaleContext(KPrintContext *ctx, float scale);
 
 #endif
