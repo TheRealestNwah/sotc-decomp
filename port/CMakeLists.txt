@@ -101,7 +101,7 @@ target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Runtime core: game memory (ADR 0022) and EE threads as fibers (ADR 0014).
 add_library(sotc_runtime STATIC runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
-  runtime/module_data.c)
+  runtime/module_data.c runtime/port_stub.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
