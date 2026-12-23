@@ -55,7 +55,7 @@ extern void GAMEUTIL_get_answer_of_2jihouteishiki(float *, float *, float, float
 static int func_000D5C28(int obj, int *list);
 static int func_000D5C88(void *obj);
 static float func_000D5CA8(void *object, CameraKeepParameters *parameters);
-static int func_000D5CF0(char *obj, char *w, float *base, int a3, int t0, float dist, float f13, float f14);
+static int func_000D5CF0(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14);
 static int func_000D5E80(int *hit, float *out, char *plane, float *start, float *end);
 
 static int func_000D4DA0(Vec4 *, Vec4 *, Vec4 *, Vec4 *, float);
@@ -107,7 +107,7 @@ int player_collision_check_direct_water_surface_plus(void *out, float *start, fl
     return 0;
 }
 
-int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db, void *t1, float r, float *t2, float dist, int t3, int a8, const int mode, int arg9)
+int get_camera_collision_data(Res *res, CameraWork *cam, Vec4 *from, Vec4 *to, int db, void *t1, float r, float *t2, float dist, int t3, int a8, const int mode, int arg9)
 {
     float range[2];
     Vec4 start;
@@ -183,7 +183,7 @@ int get_camera_collision_data(Res *res, char *cam, Vec4 *from, Vec4 *to, int db,
             }
         }
     } else if (mode == 1) {
-        CAM_get_warp_position(&res->col, &res->col, &end, t2, t3, arg9, 0.1f, 0.4f, CAM_get_target_riding_obj(cam + 0x23C), cam + 0x1814, 1);
+        CAM_get_warp_position(&res->col, &res->col, &end, t2, t3, arg9, 0.1f, 0.4f, CAM_get_target_riding_obj(cam->target), cam->finder1, 1);
         res->result = 1;
         res->leave = 1;
         res->warp = 1;
@@ -362,12 +362,12 @@ float get_camera_collision_data_base_filter_radius(float r, float a, float b)
     return r;
 }
 
-int camera_collision_check_with_keep(void *out, char *cam, void *a2, void *a3, void *tgt, int keep4)
+int camera_collision_check_with_keep(void *out, CameraWork *cam, void *a2, void *a3, void *tgt, int keep4)
 {
     float range[2];
     JudgeData data;
     JudgeData *d;
-    char *db = cam + 0x1800;
+    char *db = cam->finder0;
     int group;
     void *ride;
     void *o;
@@ -377,7 +377,7 @@ int camera_collision_check_with_keep(void *out, char *cam, void *a2, void *a3, v
     rp[0] = 0.1f;
     rp[1] = 0.4f;
     group = get_camera_move_collision_group(tgt);
-    ride = CAM_get_target_riding_obj(cam + 0x23C);
+    ride = CAM_get_target_riding_obj(cam->target);
     d = &data;
     ConstructorCollisionObjectJudgeCallbackData(d);
     if (ride != 0)
@@ -515,7 +515,7 @@ static float func_000D5CA8(void *object, CameraKeepParameters *parameters)
     return GAMEUTIL_is_boss_obj(object, 1) == 1 ? boss : ordinary;
 }
 
-static int func_000D5CF0(char *obj, char *w, float *base, int a3, int t0, float dist, float f13, float f14)
+static int func_000D5CF0(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14)
 {
     Vec pos;
     Vec d;
@@ -535,7 +535,7 @@ static int func_000D5CF0(char *obj, char *w, float *base, int a3, int t0, float 
         vu0_add3(pos, base, d);
     }
     {
-                CAM_get_warp_position((float *)(obj + 0x10), (float *)(obj + 0x10), pos, base, a3, t0, f13, f14, CAM_get_target_riding_obj(w + 0x23C), w + 0x1814, 1);
+                CAM_get_warp_position((float *)(obj + 0x10), (float *)(obj + 0x10), pos, base, a3, t0, f13, f14, CAM_get_target_riding_obj(w->target), w->finder1, 1);
         { int *nv = (int *)(obj + 8); *nv = 1; }
         *(int *)(obj + 0xC) = 1;
     }
