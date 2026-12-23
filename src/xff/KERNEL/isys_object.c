@@ -13,11 +13,14 @@ extern void iosFree(int);
 extern void iosJumpRecoverPoint(char *, ...);
 extern int iosCreatePartitionWithPc(int, int, int);
 extern void *iosMallocAlign(void *, int, int);
+extern int iosCreateSema(int, int, int);
+extern void *memset(void *, int, unsigned int);
 
 extern int B_000BF6CC;
 extern SysGroup *B_000BF6C0;
 extern SysGroup *B_000BF6C4;
 extern Object *B_000BF6C8;
+extern int D_00040C30[];
 extern int D_00040D5C;
 extern int D_00040D60;
 extern SysGroup B_0006D640[];
@@ -25,6 +28,7 @@ extern char RO_00044320[];
 extern char RO_00044348[];
 extern char RO_00044378[];
 
+#define NB_LINKS 0x36B0
 #define IDX(p) ((p) ? (p) - B_0006D640 : 0)
 #define PTR(i) ((i) ? &B_0006D640[i] : 0)
 
@@ -538,4 +542,113 @@ void isysInitGroup(GroupHead *head)
 void isysAddGroupWithLinkParamNoWait(Object *object, GroupHead *group, int unused, int data)
 {
     isysAddGroupWithLinkParam(object, group, unused, data);
+}
+
+void isysObjDeleteLock(Object *object)
+{
+    unsigned int word = object->header.word;
+
+    object->header.word = (word & 0x1FFFF) | (((word >> 17) + 1) << 17);
+}
+
+void isysObjDeleteUnLock(Object *object)
+{
+    unsigned int word = object->header.word;
+
+    object->header.word = (word & 0x1FFFF) | (((word >> 17) - 1) << 17);
+}
+
+SysGroup *isysGroupForNext(SysGroup *group, int reserved)
+{
+    Object *old = group->obj;
+
+    do {
+        group = PTR(group->next);
+    } while (group != 0 && (group->removed != 0 || (group->obj->header.bytes.flags & 1)));
+    if (group != 0) {
+        old->header.bytes.refs--;
+        group->obj->header.bytes.refs++;
+    }
+    return group;
+}
+
+SysGroup *isysGroupForNextForce(SysGroup *group)
+{
+    Object *old = group->obj;
+
+    /* Single-pass do/while keeps the loop-end nop that isysGroupForNext's
+       filtering loop leaves behind. */
+    do {
+        group = PTR(group->next);
+    } while (0);
+    if (group != 0) {
+        old->header.bytes.refs--;
+        group->obj->header.bytes.refs++;
+    }
+    return group;
+}
+
+void isysGroupForExit(Object *object, int reserved)
+{
+    lockObjects();
+    object->header.bytes.refs--;
+    unlockObjects();
+}
+
+void isysInitObjSystem(void)
+{
+    SysGroup *p;
+    int i;
+    int off;
+
+    B_000BF6C8 = 0;
+    B_000BF6C4 = 0;
+    memset(B_0006D640, 0, 0x52080);
+    /* With the per-iteration byte offset, loop.c combines the induction variables onto off. */
+    for (i = 0; i < NB_LINKS - 1; i++) {
+        off = i * sizeof(SysGroup);
+        p = (SysGroup *)((char *)B_0006D640 + off);
+        p->next = IDX((SysGroup *)((char *)&B_0006D640[1] + off));
+    }
+    B_000BF6C0 = &B_0006D640[1];
+    B_000BF6CC = iosCreateSema(1, 1, 0);
+}
+
+static inline SysGroup *nextGroup(SysGroup *group)
+{
+    return PTR(group->next);
+}
+
+int isysGetLinkNum(void)
+{
+    SysGroup *group = B_000BF6C0;
+    int n = 0;
+
+    while (group != 0) {
+        n++;
+        group = nextGroup(group);
+    }
+    return NB_LINKS - n;
+}
+
+int isysGetLinkMax(void)
+{
+    return NB_LINKS;
+}
+
+int isysGetObjIdentifierByObj(Object *object)
+{
+    int type = object->header.bytes.type;
+
+    return type < 0x25 ? D_00040C30[type] : D_00040C30[0];
+}
+
+SysGroup *isysGetGroupSrhNext(SysGroup *group)
+{
+    return PTR(group->next);
+}
+
+void isysObjWaitSema(void)
+{
+    lockObjects();
 }
