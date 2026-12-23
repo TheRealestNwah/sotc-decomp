@@ -576,17 +576,17 @@ static void calcPassageDirs(HorseCtrlTmp *w)
     if (w->x00C == 0)
         return;
     if (w->x010 != 0) {
-        *(u128 *)((char *)w + 0x120) = *((u128 *)w->x00C);
+        *(u128 *)(w->x120) = *((u128 *)w->x00C);
         vu0_sub4(d0, w->x120, w->x004 + 0x30);
         vu0_sub4(d1, w->x010, w->x00C);
     } else {
         if (calcAttainPosForAttainRange(w, r, p, q, w->x00C, 0, 0)) {
             w->x144 = 1;
-            *(u128 *)((char *)w + 0x150) = *(u128 *)q;
-            *(u128 *)((char *)w + 0x120) = *(u128 *)p;
+            *(u128 *)(w->x150) = *(u128 *)q;
+            *(u128 *)(w->x120) = *(u128 *)p;
         } else {
-            *(u128 *)((char *)w + 0x120) = *((u128 *)w->x00C);
-            *(u128 *)((char *)w + 0x150) = *(u128 *)(w->x004 + 0xB0);
+            *(u128 *)(w->x120) = *((u128 *)w->x00C);
+            *(u128 *)(w->x150) = *(u128 *)(w->x004 + 0xB0);
             __asm__ __volatile__("" ::: "memory");
             w->x144 = *(int *)(w->x004 + 0xA8);
         }
