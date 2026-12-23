@@ -1,3 +1,5 @@
+#include "vu0.h"
+
 extern int *DldSysUndefSymbol;
 extern void analyzeMotionProperty(int, int, void *, void *, void *, float, float);
 extern void _setStopCtrlModeBaseMoveWork(char *, int);
@@ -104,43 +106,6 @@ static inline void quatToMatrix(float *out, float *quat)
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat));
 }
-static inline void unitRow(float *out)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out));
-}
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
 typedef float Vec4[4] __attribute__((aligned(16)));
 typedef int u128 __attribute__((mode(TI)));
 typedef struct {
@@ -159,80 +124,6 @@ extern void analyzeMotionPropertyFromKey2(char *, int, void *, void *, void *);
 extern char *GetLayoutClass(int);
 extern void GetMotionNodeQuaternionPos(float *, float *, int, int, int);
 extern int moveCtrlClipCollisionDirect(float *, float *, void *, int, int);
-static inline void vecSub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-static inline void vecAdd(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-static inline void vecNormalize(void *d, void *s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(s) : "memory");
-}
-static inline void applyMatrix(void *d, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(d), "r"(m), "r"(v) : "memory");
-}
-static inline void vecUnit(void *d)
-{
-    __asm__ __volatile__("sqc2 $vf0, 0x0(%0)\n" : : "r"(d) : "memory");
-}
-static inline void quatAxisZ(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-static inline void vecScale(void *d, void *s, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(s), "r"(k) : "memory");
-}
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
 extern float calcProgRotRatioForMove2(void *, float);
 extern char *ScriptCtrlDef_SCRGoL;
@@ -268,49 +159,6 @@ typedef union {
     float f[4];
 } Vec4_func_0010FA90;
 #define W(type, o) (*(type *)(p + (o)))
-static inline void matApply(void *dst, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf08x\n"
-                         "vmadday.xyzw ACC, vf15, vf08y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf08z\n"
-                         "vmaddw.xyzw vf10, vf17, vf08w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(dst), "r"(m), "r"(v) : "memory");
-}
-static inline float vecLen(void *v)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(v) : "$2");
-    return len;
-}
-static inline void vecNormalize1(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
 extern float calcAngleTime(float, float, float, float);
 extern void PredictMotionGeometryPotentialWithScaleElem(void *, float *, int, int, float, float);
 
@@ -401,9 +249,9 @@ void updateSlowLegCtrlWork(void *th, Ctrl *ctrl, Lay *lay, int arg3)
         register float *m __asm__("$3") = w.mat[0];
         quatToMatrix(m, (float *)(w.chr + 0x470));
         m += 12;
-        unitRow(m);
+        vu0_clear(m);
     }
-    matInverse(b->mat[0], b->mat[0]);
+    vu0_invert(b->mat[0], b->mat[0]);
     iosInverseMatrix(b->inv, b->mat);
     ((void (*)(Tmp *))func_0010DF90)(p);
     SCRCharaTurnDirectInput(th, 0.0f);
@@ -468,15 +316,15 @@ static void func_0010DF90(char *w)
 
     *(int *)(w + 0x164) = 0;
     own = *(char **)(w + 0xCC);
-    vecUnit(w + 0x170);
+    vu0_clear(w + 0x170);
     *(int *)(w + 0x1C0) = 0;
     *(Blk_func_0010DF90 *)(w + 0x1A0) = *(Blk_func_0010DF90 *)(*(char **)(w + 4) + 0x3E0);
     if (*(void **)(w + 0xC) == 0)
         return;
     if (*(void **)(w + 0x10) != 0) {
         (*(Q4 *)(w + 0x190)).q = (**(Q4 **)(w + 0xC)).q;
-        vecSub(d0, w + 0x190, *(char **)(w + 4) + 0x30);
-        vecSub(d1, *(void **)(w + 0x10), w + 0x190);
+        vu0_sub4(d0, w + 0x190, *(char **)(w + 4) + 0x30);
+        vu0_sub4(d1, *(void **)(w + 0x10), w + 0x190);
     } else {
         if (calcAttainPosForAttainRange(w, &idx, p, q, *(void **)(w + 0xC), *(int *)(own + 0x3C), 1)) {
             *(int *)(w + 0x164) = 1;
@@ -489,32 +337,32 @@ static void func_0010DF90(char *w)
             *(int *)(w + 0x164) = *(int *)(*(char **)(w + 4) + 0xA8);
             (*(Q4 *)(w + 0x170)).q = (*(Q4 *)(*(char **)(w + 4) + 0xB0)).q;
         }
-        vecSub(d0, w + 0x190, *(void **)(*(char **)(w + 0x18) + 0x134));
+        vu0_sub4(d0, w + 0x190, *(void **)(*(char **)(w + 0x18) + 0x134));
         (*(Q4 *)d1).q = (*(Q4 *)d0).q;
     }
     d0[3] = 1.0f;
     d1[3] = 1.0f;
-    vecNormalize(d0, d0);
-    vecNormalize(d1, d1);
-    vecAdd(d2, d0, d1);
+    vu0_normalize3(d0, d0);
+    vu0_normalize3(d1, d1);
+    vu0_add4(d2, d0, d1);
     d2[3] = 1.0f;
-    vecNormalize(d2, d2);
-    applyMatrix(w + 0xE0, w + 0x20, d2);
-    applyMatrix(w + 0xD0, w + 0x20, d0);
-    applyMatrix(w + 0xF0, w + 0x20, d1);
-    applyMatrix(w + 0x100, w + 0x20, w + 0x190);
-    applyMatrix(w + 0x110, w + 0x20, *(void **)(*(char **)(w + 0x18) + 0x134));
-    applyMatrix(d3, w + 0x20, *(char **)(w + 0x18) + 0x30);
+    vu0_normalize3(d2, d2);
+    vu0_apply(w + 0xE0, w + 0x20, d2);
+    vu0_apply(w + 0xD0, w + 0x20, d0);
+    vu0_apply(w + 0xF0, w + 0x20, d1);
+    vu0_apply(w + 0x100, w + 0x20, w + 0x190);
+    vu0_apply(w + 0x110, w + 0x20, *(void **)(*(char **)(w + 0x18) + 0x134));
+    vu0_apply(d3, w + 0x20, *(char **)(w + 0x18) + 0x30);
     *(float *)(w + 0xE4) = 0.0f;
     *(float *)(w + 0xD4) = 0.0f;
     *(float *)(w + 0xF4) = 0.0f;
-    vecNormalize(w + 0xE0, w + 0xE0);
-    vecNormalize(w + 0xD0, w + 0xD0);
-    vecNormalize(w + 0xF0, w + 0xF0);
+    vu0_normalize3(w + 0xE0, w + 0xE0);
+    vu0_normalize3(w + 0xD0, w + 0xD0);
+    vu0_normalize3(w + 0xF0, w + 0xF0);
     if (*(int *)(w + 0x164) != 0) {
-        applyMatrix(w + 0x180, w + 0x20, w + 0x170);
+        vu0_apply(w + 0x180, w + 0x20, w + 0x170);
         *(float *)(w + 0x184) = 0.0f;
-        vecNormalize(w + 0x180, w + 0x180);
+        vu0_normalize3(w + 0x180, w + 0x180);
         *(float *)(w + 0x15C) = iosGetATan2fExact(*(float *)(w + 0x180), *(float *)(w + 0x188));
     } else {
         *(float *)(w + 0x15C) = 0.0f;
@@ -546,19 +394,19 @@ static void func_0010DF90(char *w)
     }
     if (*(int *)(w + 0x1D8) != 0) {
         char *l = GetLayoutClass(*(int *)(w + 0x1D8));
-        vecSub(e, *(void **)(l + 0x134), *(void **)(*(char **)(w + 0x18) + 0x134));
+        vu0_sub4(e, *(void **)(l + 0x134), *(void **)(*(char **)(w + 0x18) + 0x134));
         e[1] = 0.0f;
-        vecNormalize(e, e);
-        applyMatrix(e, w + 0x20, e);
+        vu0_normalize3(e, e);
+        vu0_apply(e, w + 0x20, e);
         *(float *)(w + 0x1DC) = iosGetATan2fExact(e[0], e[2]);
     } else {
         *(float *)(w + 0x1DC) = 0.0f;
     }
     if (*(char **)(own + 0xA4) != 0) {
         GetMotionNodeQuaternionPos(rot, pos, *(int *)(w + 8), *(int *)(*(char **)(own + 0xA4) + 8), 1);
-        quatAxisZ(end, *(void **)(*(char **)(w + 0x18) + 0x13C));
-        vecScale(end, end, *(float *)(own + 0xA0));
-        vecAdd(end, end, pos);
+        vu0_axisZ(end, *(void **)(*(char **)(w + 0x18) + 0x13C));
+        vu0_scale4(end, end, *(float *)(own + 0xA0));
+        vu0_add4(end, end, pos);
         *(int *)(w + 0x1E0) = moveCtrlClipCollisionDirect(pos, end, gcGlobalVar + 0x238, *(int *)(w + 0x14), *(int *)(w + 0x18));
     } else {
         *(int *)(w + 0x1E0) = 0;
@@ -572,21 +420,6 @@ static inline char *dldElem(unsigned int *h)
     int off = *h & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
-static inline float vecDot(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
 }
 #define X(o) (((U *)(w + (o)))->f)
 #define XI(o) (*(int *)(w + (o)))
@@ -691,7 +524,7 @@ static int func_0010E5A8(Tmp *tw, int arg1, int arg2)
         }
     }
     if (mode == 4 && XI(0x164)) {
-        if (vecDot(w + 0xD0, w + 0x180) > 0.0f)
+        if (vu0_dot3(w + 0xD0, w + 0x180) > 0.0f)
             mode = 3;
     }
     if (mode != 4 && CI(0x70)) {
@@ -865,28 +698,9 @@ static void func_0010F110(char *c, int mode, float ang)
 
     if (*(int *)(b + 0x750) == *(int *)(a + 0x70)) {
         if (*(int *)(a + 0x34) == 1) {
-            __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                                 "lqc2 vf14, 0x0(%2)\n"
-                                 "lqc2 vf15, 0x10(%2)\n"
-                                 "lqc2 vf16, 0x20(%2)\n"
-                                 "lqc2 vf17, 0x30(%2)\n"
-                                 "vmulax.xyzw ACC, vf14, vf8x\n"
-                                 "vmadday.xyzw ACC, vf15, vf8y\n"
-                                 "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                                 "vmaddw.xyzw vf10, vf17, vf8w\n"
-                                 "sqc2 vf10, 0x0(%0)\n"
-                                 : : "r"(v), "r"(*(char **)(c + 4) + 0xB0), "r"(c + 0x20) : "memory");
+            vu0_apply(v, c + 0x20, *(char **)(c + 4) + 0xB0);
             v[1] = r;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "vmul.xyz vf7, vf5, vf5\n"
-                                 "vmulax.w ACC, vf0, vf7x\n"
-                                 "vmadday.w ACC, vf0, vf7y\n"
-                                 "vmaddz.w vf7, vf0, vf7z\n"
-                                 "vrsqrt Q, vf0w, vf7w\n"
-                                 "vwaitq\n"
-                                 "vmulq.xyz vf5, vf5, Q\n"
-                                 "sqc2 vf5, 0x0(%0)\n"
-                                 : : "r"(v) : "memory");
+            vu0_unit3(v);
             ang = iosGetATan2fExact(v[0], v[2]);
         } else if (mode != 3 || *(float *)(b + 0x570) != r) {
             if (ang >= r) {
@@ -1106,13 +920,13 @@ static void func_0010FA90(char *p, u_long128 *target)
     Vec4_func_0010FA90 d;
 
     W(u_long128, 0x120) = *target;
-    matApply(p + 0x130, p + 0x20, target);
-    vecSub(p + 0x130, p + 0x130, p + 0x110);
+    vu0_apply(p + 0x130, p + 0x20, target);
+    vu0_sub4(p + 0x130, p + 0x130, p + 0x110);
     d.q = W(u_long128, 0x130);
     d.f[3] = 1.0f;
     d.f[1] = 0;
-    W(float, 0x154) = vecLen(&d);
-    vecNormalize1(&d);
+    W(float, 0x154) = vu0_length3(&d);
+    vu0_unit3(&d);
     W(float, 0x158) = iosGetATan2fExact(d.f[0], d.f[2]);
 }
 
