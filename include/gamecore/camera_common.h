@@ -44,13 +44,15 @@ typedef struct {
 } ObstacleWork;
 
 typedef struct {
-    char pad0[0x60];
+    char pad000[0x30];
+    char x30[0x10];
+    char x40[0x20];
     CameraVec x60;
     CameraVec x70;
     CameraVec x80;
     char spring90[0x20];
     int xB0;
-    char padB4[0xC];
+    char pad0B4[0xC];
     CameraVec xC0;
     char lookD0[0x54];
     char aim124[0x10];
@@ -59,6 +61,12 @@ typedef struct {
     char pad148[0x8];
     CameraVec x150;
     char spring160[0x10];
+    char pad170[0xC];
+    float x17C;
+    float x180;
+    char x184[0x1C];
+    CameraVec x1A0;
+    CameraVec x1B0;
 } TargetOffset;
 
 /* What func_000DDAC0 fills in for the target offset. */
@@ -245,7 +253,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
                                                               int t1, float f12, float f13);
 void CAM_reset_target_offset(TargetOffset *p);
 void CAM_doit_target_offset(TargetOffset *ctl, char *cam, int a2, int a3, float f);
-void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, int a2, void *col, float f);
+void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, char *cam, int a2, void *col, float f);
 void CAM_doit_view_cut_avoid_cntrl(int *w, char *ctx, char **pp, float dt);
 void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void *coll, float dt);
 void CAM_constructor_follow_rot(FollowRot *c);
