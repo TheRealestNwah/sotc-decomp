@@ -13,33 +13,47 @@ typedef union {
 
 /* The horse's control work. */
 typedef struct {
-    char pad0[4];
+    char pad000[0x4];
     int x4;
-    char pad8[8];
+    char pad008[0x8];
     s128 x10;
     int x20;
-    char pad24[0x30 - 0x24];
+    char pad024[0xC];
     int x30; /* final attain walk */
     int x34; /* dash */
     int x38; /* wall stop */
     int x3C; /* freeze */
     float x40; /* allowed max speed */
     int x44; /* limit mode */
-    char pad48[8];
+    char pad048[0x8];
     s128 x50;
     float x60;
-    float x64, x68, x6C, x70, x74;
-    float *x78, *x7C, *x80;
-    float x84, x88, x8C;
-    int x90, x94, x98, x9C;
-    float xA0, xA4, xA8;
+    float x64;
+    float x68;
+    float x6C;
+    float x70;
+    float x74;
+    float *x78;
+    float *x7C;
+    float *x80;
+    float x84;
+    float x88;
+    float x8C;
+    int x90;
+    int x94;
+    int x98;
+    int x9C;
+    float xA0;
+    float xA4;
+    float xA8;
     int xAC;
-    int xB0, xB4;
-    char padB8[0xC0 - 0xB8];
+    int xB0;
+    int xB4;
+    char pad0B8[0x8];
     s128 xC0;
     int xD0;
     int xD4;
-    char padD8[8];
+    char pad0D8[0x8];
     s128 xE0;
     float xF0;
 } HorseCtrl;
