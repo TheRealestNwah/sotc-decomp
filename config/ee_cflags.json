@@ -99,6 +99,8 @@
   "src/xff/MANAGER/ClipCollisionDirect.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ClipCollisionDirectCallBack.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ClipCollisionDirectCallBackDoubleSide.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ClipCollisionDirectCallBackObjAry.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ClipCollisionDirectCallBackObjAryDoubleSide.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ClipCollisionDirectCallBackOneObj.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ClipCollisionDirectCallBackOneObjDoubleSide.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/CreateCsvModChkTempFileIppatu.c": ["-fno-strict-aliasing"],
