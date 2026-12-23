@@ -248,16 +248,16 @@ static void func_000DCE28(TargetVisibility *ctx, void *pos, char *cam, void *arg
 static int func_000DD1C8(int owner, int a1, char *camera, CameraVec *from, CameraVec *target, int t1);
 static void func_000DD3A8(int outAddr, TargetVisibility *st0, char *co, int a3, int move, void *pos0, int camAddr,
                           float dt);
-static void func_000DD928(char *w, char *cam, void *to);
+static void func_000DD928(TargetOffset *w, char *cam, void *to);
 static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, char *base);
-static void func_000DDD40(void *out, char *obj, float *prm, void *add, float ratio, float dt, char *cam, int forced,
+static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt, char *cam, int forced,
                           void *m1, void *m2, void *pos, int opt);
-static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt);
+static float func_000DE0A8(TargetOffset *obj, int *prm0, char *cam, int forced, float dt);
 static void func_000DED78(s128 *out, char *cam, int mode, float time);
 static void func_000DF090(FollowRot *c, char *b, float t);
 static int func_000DF200(FollowRot *c, char *b, char *mode, float t);
 static void func_000DF418(void *out, float *pos, float *base, char *lim, void *mtx);
-static void func_000DF598(float *dst, char *w, float *v, char **pp);
+static void func_000DF598(float *dst, FollowRot *w, float *v, char **pp);
 static float func_000E15F8(float value, float limit);
 static void func_000E1620(AimRot *object);
 static void func_000E1650(AimRot *object);
@@ -266,8 +266,8 @@ static float func_000E16F0(AimRot *object, float a, float b, float center);
 static void func_000E1788(AimRot *object, int force, float from, float aim);
 static void func_000E1820(CameraTarget *object);
 static void func_000E1890(MotionParam *output, char *camera, MotionParam *previous, MotionParam *current, float ratio);
-static void func_000E1970(char *self);
-static void func_000E19E0(u_long128 *out, char *w, u_long128 *src, int unused, char *a, char *cam, int c, float rate,
+static void func_000E1970(TargetOffset *self);
+static void func_000E19E0(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, char *a, char *cam, int c, float rate,
                           float dt);
 static int func_000E1AD0(float *a, int **b);
 static int func_000E1B48(int a);
@@ -474,13 +474,13 @@ static inline int checkHitFlag(void *dyn, char *hit, void *from, void *to, void 
     return miss;
 }
 
-static inline void resetit(char *ctl)
+static inline void resetit(TargetOffset *ctl)
 {
-        reset_double_spring_interp_cntrl(ctl + 0x160, 1.0f);
-        { register float o asm("$f1") = 1.0f; *(float *)(ctl + 0x180) = o; }
-        GAMEUTIL_reset_status_manager(ctl + 0x184, 0);
-        *(s128 *)(ctl + 0x1A0) = ZeroPoint.q;
-        *(s128 *)(ctl + 0x1B0) = ZUnitVector.q;
+        reset_double_spring_interp_cntrl(ctl->spring160, 1.0f);
+        { register float o asm("$f1") = 1.0f; ctl->x180 = o; }
+        GAMEUTIL_reset_status_manager(ctl->x184, 0);
+        ctl->x1A0.q = ZeroPoint.q;
+        ctl->x1B0.q = ZUnitVector.q;
         }
 
 static inline int getAxisXY(float *x, float *y, float *dir, float rot)
@@ -1296,7 +1296,7 @@ void CAM_doit_target_offset(TargetOffset *ctl, char *cam, int a2, int a3, float 
     } while (0);
 }
 
-static void func_000DD928(char *w, char *cam, void *to)
+static void func_000DD928(TargetOffset *w, char *cam, void *to)
 {
     float pos[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
@@ -1311,11 +1311,11 @@ static void func_000DD928(char *w, char *cam, void *to)
     if (0.0f <= sub->x44 || 0.0f <= sub->x48) {
         tgt = cam + 0x23C;
         lay = GetLayoutClass(*(void **)tgt);
-        if (*(int *)(w + 0x144) == 1) {
+        if (w->x144 == 1) {
             noise = GAMEUTIL_get_object_move_noise(*(void **)tgt);
-            d2 = vu0_distSq(lay->worldPos, (float *)(w + 0x150));
+            d2 = vu0_distSq(lay->worldPos, w->x150.f);
             if (noise * noise <= d2) {
-                *(int *)(w + 0x144) = 0;
+                w->x144 = 0;
             }
         }
         if (*(int *)(cam + 0x1834) != 0) {
@@ -1332,10 +1332,10 @@ static void func_000DD928(char *w, char *cam, void *to)
                                           1) == 0) {
             return;
         }
-        *(int *)(w + 0x144) = r;
-        *(s128 *)(w + 0x150) = *(s128 *)*(int *)((char *)lay + 0x134);
+        w->x144 = r;
+        w->x150.q = *(s128 *)*(int *)((char *)lay + 0x134);
     } else {
-        *(int *)(w + 0x144) = 0;
+        w->x144 = 0;
     }
 }
 
@@ -1421,7 +1421,7 @@ static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, char *base)
     }
 }
 
-static void func_000DDD40(void *out, char *obj, float *prm, void *add, float ratio, float dt,
+static void func_000DDD40(void *out, TargetOffset *obj, float *prm, void *add, float ratio, float dt,
                           char *cam, int forced, void *m1, void *m2, void *pos, int opt)
 {
     float v[4];
@@ -1452,7 +1452,7 @@ static void func_000DDD40(void *out, char *obj, float *prm, void *add, float rat
     v[0] = ofs * (p[1] + a * *(float *)(q + 0x40)) + (p[3] + b * *(float *)(q + 0x40));
     v[1] = p[5] + p[6] * *(float *)(q + 0x44);
     v[2] = v[3] = 0.0f;
-    if (*(int *)(obj + 0x144) == 1) {
+    if (obj->x144 == 1) {
         float l0, l1;
         char *c = *(char **)cam;
         l0 = *(float *)(c + 0x44);
@@ -1474,23 +1474,23 @@ static void func_000DDD40(void *out, char *obj, float *prm, void *add, float rat
             }
         }
     }
-    GAMEUTIL_get_offset_position_by_option_space(obj + 0x60, &ZeroPoint, v, 1, m1, m2, pos);
+    GAMEUTIL_get_offset_position_by_option_space(&obj->x60, &ZeroPoint, v, 1, m1, m2, pos);
     if (func_000E1AD0(p, (int **)cam) == 1) {
-        dst = obj + 0x70;
-        v[0] *= *(float *)(obj + 0x17C);
+        dst = (char *)&obj->x70;
+        v[0] *= obj->x17C;
         GAMEUTIL_get_offset_position_by_option_space(dst, &ZeroPoint, v, 1, m1, m2, pos);
-        w = GAMEUTIL_get_interp_value(1.0f, prm[3], *(float *)(obj + 0x17C));
+        w = GAMEUTIL_get_interp_value(1.0f, prm[3], obj->x17C);
     } else {
-        *(s128 *)(obj + 0x70) = *(s128 *)(obj + 0x60);
-        dst = obj + 0x70;
+        obj->x70.q = obj->x60.q;
+        dst = (char *)&obj->x70;
     }
-    s = doit_double_spring_interp_cntrl(obj + 0x90, 0, w, dt);
+    s = doit_double_spring_interp_cntrl(obj->spring90, 0, w, dt);
     set_param_double_spring_interp_common(obj, s * prm[0], s * prm[2], s * prm[1], -1.0f);
     r = doit_double_spring_interp_cntrl3D(obj, dst, opt, dt);
     vu0_add3(out, add, r);
 }
 
-static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt)
+static float func_000DE0A8(TargetOffset *obj, int *prm0, char *cam, int forced, float dt)
 {
     register int *prm asm("$18") = prm0;
     CameraVec la;
@@ -1529,7 +1529,7 @@ static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt
     py = &v70;
     cross2(py, up, &fwd);
     iosApplyRotMatrix(ps, m, py);
-    lo = (long *)(obj + 0xD0);
+    lo = (long *)(obj->lookD0);
     GAMEUTIL_get_camera_target_look_at_position(&la, own);
     GAMEUTIL_set_parameter_look_at_vs_offset(*(float *)&prm[7], lo, *(float *)&prm[8], *(float *)&prm[9],
                                              *(float *)&prm[10], 1.0f);
@@ -1541,14 +1541,14 @@ static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt
             GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(lo, sc);
             res = GAMEUTIL_doit_look_at_vs_offset(lo, sub, sub + 0x20, ang, &la, own, prm + 0xC, ps, dt);
         }
-        *(int *)(obj + 0xB0) = prm[6];
+        obj->xB0 = prm[6];
     } else if (func_000E1B58(prm[6]) == 1) {
         int ok = 1;
 
         if (prm[6] == 2) {
             ObjLayout *lay = GetLayoutClass((void *)own);
             pd = &dir;
-            vu0_sub3(pd, obj + 0xC0, (void *)lay->worldPos);
+            vu0_sub3(pd, (char *)&obj->xC0, (void *)lay->worldPos);
             ok = GAMEUTIL_check_and_get_normalize_vector(pd, 0, pd);
         } else {
             pd = &dir;
@@ -1557,17 +1557,17 @@ static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt
         if (ok == 1) {
             r = GAMEUTIL_get_yaw_pitch_by_direction(&yaw, &pitch, pd);
             if (r == ok) {
-                int chg = prm[6] != *(int *)(obj + 0xB0);
+                int chg = prm[6] != obj->xB0;
 
-                doit_aim_angle_interp_cntrl(obj + 0x124, yaw, 0.0f, chg, dt);
-                doit_aim_angle_interp_cntrl(obj + 0x134, pitch, 0.0f, chg, dt);
-                GAMEUTIL_get_direction_by_yaw_pitch(&dir2, *(float *)(obj + 0x130), *(float *)(obj + 0x140));
+                doit_aim_angle_interp_cntrl(obj->aim124, yaw, 0.0f, chg, dt);
+                doit_aim_angle_interp_cntrl(obj->aim134, pitch, 0.0f, chg, dt);
+                GAMEUTIL_get_direction_by_yaw_pitch(&dir2, *(float *)((char *)obj + 0x130), *(float *)((char *)obj + 0x140));
                 pf = &diff;
                 vu0_sub3(pf, &la, sub);
                 GAMEUTIL_set_need_dir_ratio_flag_look_at_vs_offset(lo, 0);
                 __asm__("" : : "r"(lo));
                 if (func_000E1C10((CameraHeightView *)cam, 2.0f) == r) {
-                    long *src = (long *)(obj + 0xD0);
+                    long *src = (long *)(obj->lookD0);
                     float f;
 
                     __builtin_memcpy(tmp, src, 0x54);
@@ -1579,19 +1579,19 @@ static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt
                 }
                 GAMEUTIL_set_enable_side_change_angle_look_at_vs_offset(lo, sc);
                 res = GAMEUTIL_doit_look_at_vs_offset_vec(lo, sub + 0x20, ang, pf, own, &dir2, ps, dt);
-                *(int *)(obj + 0xB0) = prm[6];
+                obj->xB0 = prm[6];
                 goto end;
             }
         }
-        if (prm[6] != *(int *)(obj + 0xB0))
-            *(int *)(obj + 0xB0) = 0;
+        if (prm[6] != obj->xB0)
+            obj->xB0 = 0;
     }
 end:
-    return res * *(float *)(obj + 0xDC);
+    return res * *(float *)((char *)obj + 0xDC);
 }
 
 /* riding and blocked are pinned to $s7/$s6; dot3F0 returns in $f0; the reset 1.0f store goes through $f1. */
-void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, int a2, void *col, float f)
+void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, char *cam, int a2, void *col, float f)
 {
     struct { s128 dyn[3]; s128 diff; s128 to; s128 from; s128 dir; char hit[0x50]; char hit2[0x50]; float len; } L;
     char *src;
@@ -1623,7 +1623,7 @@ void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, in
     riding = *(int *)(sub + 0x2C8);
     blocked = 0;
     ratio = 1.0f;
-    vu0_sub3(&L.diff, ctl + 0x60, ctl + 0x30);
+    vu0_sub3(&L.diff, (char *)&ctl->x60, ctl->x30);
     vu0_add3(&L.to, cam + 0xF0, &L.diff);
     vu0_add3(&L.from, src, &L.diff);
     L.dir = *(s128 *)(src + 0x20);
@@ -1645,34 +1645,34 @@ void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, in
     st = 1;
     one1 = 1.0f;
     if (ratio < one1) {
-        *(s128 *)(ctl + 0x1A0) = *(s128 *)GetLayoutClass((void *)obj)->worldPos;
-        *(s128 *)(ctl + 0x1B0) = *(s128 *)(src + 0x20);
-        if (ratio < *(float *)(ctl + 0x180))
-            *(float *)(ctl + 0x180) = ratio;
+        ctl->x1A0.q = *(s128 *)GetLayoutClass((void *)obj)->worldPos;
+        ctl->x1B0.q = *(s128 *)(src + 0x20);
+        if (ratio < ctl->x180)
+            ctl->x180 = ratio;
         force = 1;
-        sm = ctl + 0x184;
+        sm = ctl->x184;
     } else {
-        sm = ctl + 0x184;
+        sm = ctl->x184;
         if (GAMEUTIL_get_cur_status_status_manager(sm) == 0)
             goto reset;
         noise = GAMEUTIL_get_object_move_noise_square(obj);
         cosv = iosGetCosf(0.34906587f);
         if (GAMEUTIL_get_status_continue_time_status_manager(sm) > one1) {
-            if (vu0_distSq(ctl + 0x1A0, (void *)GetLayoutClass((void *)obj)->worldPos) > noise)
+            if (vu0_distSq(&ctl->x1A0, (void *)GetLayoutClass((void *)obj)->worldPos) > noise)
                 goto reset;
-            if (vu0_dot3(ctl + 0x1B0, src + 0x20) < cosv)
+            if (vu0_dot3(&ctl->x1B0, src + 0x20) < cosv)
                 goto reset;
         }
         force = 0;
         goto done;
     reset:
-        *(float *)(ctl + 0x180) = one1;
+        ctl->x180 = one1;
         st = 0;
         force = 0;
     }
 done:
     GAMEUTIL_doit_status_manager(sm, st, force, f);
-    doit_double_spring_interp_cntrl(ctl + 0x160, 0, *(float *)(ctl + 0x180), f);
+    doit_double_spring_interp_cntrl(ctl->spring160, 0, ctl->x180, f);
 }
 
 /* State machine on w[0] (0 idle, 1 active, 2 releasing) with timers w[1], w[2]; when ctx+0x1838 == 1 it initialises
@@ -1983,7 +1983,7 @@ static void func_000DF418(void *out, float *pos, float *base, char *lim, void *m
     GAMEUTIL_get_offset_position_by_option_space(out, &ZeroVector, loc, 1, dx, dy, dz);
 }
 
-static void func_000DF598(float *dst, char *w, float *v, char **pp)
+static void func_000DF598(float *dst, FollowRot *w, float *v, char **pp)
 {
     float d0[4] __attribute__((aligned(16)));
     float d1[4] __attribute__((aligned(16)));
@@ -2001,16 +2001,16 @@ static void func_000DF598(float *dst, char *w, float *v, char **pp)
     vu0_sub3(d1, lc->worldPos, (float *)((char *)pp + 0xA0));
     d1[1] = 0.0f;
     vu0_normalize3(d1, d1);
-    *(float *)(w + 0x1B0) = iosGetACosfExact(vu0_dot3(d0, d1));
+    w->x1B0 = iosGetACosfExact(vu0_dot3(d0, d1));
     if (a0 >= 0.0f && a1 >= 0.0f)
-        *(float *)(w + 0x1B4) = GAMEUTIL_get_dist_ratio(*(float *)(w + 0x1B0), a0, a1);
+        w->x1B4 = GAMEUTIL_get_dist_ratio(w->x1B0, a0, a1);
     else
-        *(float *)(w + 0x1B4) = 0.0f;
+        w->x1B4 = 0.0f;
     vu0_cross(c, d0, d1);
     if (c[1] < 0.0f)
-        *(float *)(w + 0x1B4) = -*(float *)(w + 0x1B4);
-    r = *(float *)(w + 0x1B4) * (*(float *)(*pp + 0x78) * 0.017453292519943295f);
-    *(float *)(w + 0x1B8) = r;
+        w->x1B4 = -w->x1B4;
+    r = w->x1B4 * (*(float *)(*pp + 0x78) * 0.017453292519943295f);
+    w->x1B8 = r;
     if (r != 0.0f) {
         iosRotMatrixY(m, r);
         vu0_apply(dst, m, v);
@@ -2905,20 +2905,20 @@ static void func_000E1890(MotionParam *output, char *camera,
     *output = *current;
 }
 
-static void func_000E1970(char *self)
+static void func_000E1970(TargetOffset *self)
 {
-    reset_double_spring_interp_cntrl(self + 0x160, 1.0f);
-    *(float *)(self + 0x180) = 1.0f;
-    GAMEUTIL_reset_status_manager(self + 0x184, 0);
-    *(s128 *)(self + 0x1A0) = ZeroPoint.q;
-    *(s128 *)(self + 0x1B0) = ZUnitVector.q;
+    reset_double_spring_interp_cntrl(self->spring160, 1.0f);
+    self->x180 = 1.0f;
+    GAMEUTIL_reset_status_manager(self->x184, 0);
+    self->x1A0.q = ZeroPoint.q;
+    self->x1B0.q = ZUnitVector.q;
 }
 
-static void func_000E19E0(u_long128 *out, char *w, u_long128 *src, int unused, char *a, char *cam, int c, float rate,
+static void func_000E19E0(u_long128 *out, TargetOffset *w, u_long128 *src, int unused, char *a, char *cam, int c, float rate,
                           float dt)
 {
     float v;
-    char *sp = w + 0x40;
+    char *sp = w->x40;
 
     v = 0.0f;
     if (CAM_is_need_obstacle_avoid_ofst(cam) == 1)
