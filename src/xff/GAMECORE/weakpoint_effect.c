@@ -719,9 +719,6 @@ int getEffectBloodWorkSize(int n)
     return (n * 0x30) + 0x33;
 }
 
-/* ee-as mis-encodes the lui of the next indexed lwc1 (#5935) unless the text is realigned here. */
-__asm__(".align 3");
-
 /* Glow level of weak point i. */
 float getWeakPointEffectIntensity(int i)
 {
