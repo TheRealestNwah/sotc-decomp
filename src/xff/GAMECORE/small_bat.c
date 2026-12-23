@@ -1,5 +1,6 @@
 /* Small bat AI Source group: AI_GetYRotQuaternionFromVector, the bat's state checks and steps (func_0009BC48 to func_0009E6C0) and nico_SmallBatStart. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_bat.h"
 
@@ -563,7 +564,7 @@ static void func_0009C820(char *o, int unused)
 static void func_0009CC50(char *ai)
 {
     float q[4] __attribute__((aligned(16)));
-    char *layout;
+    ObjLayout *layout;
     float v;
 
     if (W(float, 0x1BC) <= W(float, 0x1B8)) {
@@ -571,7 +572,7 @@ static void func_0009CC50(char *ai)
         v = AI_GetVelocity2(W(float, 0x264), W(float, 0x268), 0, W(float, 0x1BC));
         SetQuaternionByAxisRotateVWithNoRegularize(
             q, (int)(v * *(float *)((char *)&gcGlobalVar + 0x190) * 32768.0f / 3.1415926f), ai + 0x250);
-        vu0_quatMul(*(float **)(layout + 0x13C), q, *(float **)(layout + 0x13C));
+        vu0_quatMul(layout->worldQuat, q, layout->worldQuat);
     }
     AI_UpdateVelocity((float *)(ai + 0x220), W(float, 0x210), *(float *)(W(char *, 0x20) + 0x10));
     AI_UpdateVelocity((float *)(ai + 0x224), W(float, 0x214), *(float *)(W(char *, 0x20) + 0x10));
@@ -581,7 +582,7 @@ static void func_0009CC50(char *ai)
 static void func_0009CD78(char *ai, char *dir)
 {
     float q[4] __attribute__((aligned(16)));
-    char *layout;
+    ObjLayout *layout;
     float a;
     float v;
     float scale;
@@ -602,7 +603,7 @@ static void func_0009CD78(char *ai, char *dir)
     if (v < 0.0f ? v < -170.0f : 170.0f < v)
         v = v < 0.0f ? -170.0f : 170.0f;
     SetQuaternionByAxisRotateVWithNoRegularize(q, (int)(v * scale / 180.0f), &YUnitVector);
-    vu0_quatMul(*(float **)(layout + 0x13C), q, *(float **)(layout + 0x13C));
+    vu0_quatMul(layout->worldQuat, q, layout->worldQuat);
 }
 static inline int canStartFirst(char *ai)
 {
@@ -1236,7 +1237,7 @@ static void func_0009E060(SmallBat *o0)
     Vec4 b;
     void *th;
     void *t;
-    char *l;
+    ObjLayout *l;
     char *c;
     int f;
     int v;
@@ -1255,7 +1256,7 @@ static void func_0009E060(SmallBat *o0)
     for (;;) {
         while (1.0f <= gcGlobalVar.dt)
             scrRunM(1);
-        if ((*(float **)(GetLayoutClass(th) + 0x134))[1] < -1000.0f) {
+        if ((((ObjLayout *)GetLayoutClass(th))->worldPos)[1] < -1000.0f) {
             SetLayoutObjAccessSwitch(th, 0);
             for (;;)
                 scrRunM(1);
@@ -1331,7 +1332,7 @@ static void func_0009E060(SmallBat *o0)
                 l = GetLayoutClass(isysGetThisSubThread());
                 s = AI_GetVelocity2(F(0x264), F(0x268), 0.0f, F(0x1BC));
                 SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(s * DT * 32768.0f / 3.1415926f), o + 0x250);
-                vu0_quatMul(*(Vec4 **)(l + 0x13C), &q, *(Vec4 **)(l + 0x13C));
+                vu0_quatMul((Vec4 *)l->worldQuat, &q, (Vec4 *)l->worldQuat);
             }
             I(0x234) = 0;
             ((Vec4 *)(o + 0x220))->q = ZeroVector.q;
@@ -1363,10 +1364,10 @@ static void func_0009E060(SmallBat *o0)
             {
             Vec4 *cv = (Vec4 *)(GetCharacterClass(th) + 0x9E0);
             vu0_scale4(&a, (Vec4 *)(o + 0x220), DT);
-            quatRotateVector(&b, *(Vec4 **)(l + 0x13C), cv);
+            quatRotateVector(&b, (Vec4 *)l->worldQuat, cv);
             }
             vu0_add3(&a, &a, &b);
-            vu0_add3(*(Vec4 **)(l + 0x134), *(Vec4 **)(l + 0x134), &a);
+            vu0_add3((Vec4 *)l->worldPos, (Vec4 *)l->worldPos, &a);
         }
         t = isysGetThisSubThread();
         c = GetCharacterClass(t);
@@ -1406,9 +1407,9 @@ static void func_0009E6C0(SmallBat *o)
         ((IS *)&o->x008)->i = n->s52;
         o->x004 = n->s50;
     } else {
-        char *l = GetLayoutClass(t);
+        ObjLayout *l = GetLayoutClass(t);
 
-        Kite_SetAnimalLayout(o->x380, *(void **)(l + 0x134), 10.0f, 3.0f, *(float *)(o->x020 + 0x14));
+        Kite_SetAnimalLayout(o->x380, (void *)l->worldPos, 10.0f, 3.0f, *(float *)(o->x020 + 0x14));
         o->x008 = 0;
         o->x004 = -1;
     }
@@ -1467,7 +1468,7 @@ void nico_SmallBatStart(void)
     *(int *)(w + 0x490) = 0;
     *(int *)(w + 0x494) = 0;
     vu0_clear(w + 0x4D0);
-    v = **(s128 **)(GetLayoutClass(th) + 0x134);
+    v = *(s128 *)((ObjLayout *)GetLayoutClass(th))->worldPos;
     ((Vec4 *)(w + 0x4E0))->q = v;
     ((Vec4 *)(w + 0x4A0))->q = v;
     ((Vec4 *)(w + 0x4C0))->q = v;

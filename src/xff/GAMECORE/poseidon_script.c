@@ -1,14 +1,15 @@
 /* The GAMECORE Poseidon script Source group (SCRGetPlayerTiredParam .. SCRFuncPoseidonModifyGP2AttainPos). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/poseidon_script.h"
 
-extern void *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void *memset(void *, int, unsigned int);
 extern char *SkelFocusDef_BOSS_OPT_ATTACK;
 extern void GetMotionNodeQuaternionPos(Vec4 *, Vec4 *, void *, int, int);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern float iosGetRandom(void);
 extern void iosRotMatrixY(Vec4 *, float);
 extern char rootPtn[];
@@ -118,14 +119,14 @@ static void func_000939A0(void *obj)
     Vec4 rot[4];
     Vec4 npos;
     Vec4 *p;
-    char *lay;
+    ObjLayout *lay;
 
     memset(&ofs, 0, 0x10);
     ofs.f[3] = 1.0f;
     GetMotionNodeQuaternionPos(&npos, &quat, obj, *(int *)(SkelFocusDef_BOSS_OPT_ATTACK + 8), 1);
     lay = GetLayoutClass(obj);
     p = &pos;
-    vu0_sub4(p->f, *(float **)(lay + 0x134), *(float **)(*(char **)(ai + 0x408C) + 0x134));
+    vu0_sub4(p->f, lay->worldPos, *(float **)(*(char **)(ai + 0x408C) + 0x134));
     p->f[1] = 0.0f;
     vu0_unit3(p->f);
     vu0_scale4(p->f, p->f, 0.1f);
@@ -193,7 +194,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     ai = GetSCRCharaAIWorkPtr(chara);
     scr = getSCRDataCtrlWork(chara);
     goal = getGoalPointDataByAreaIdx(scr, *(int *)(scr + 0x3C90), *(int *)(scr + 0x3C8C));
-    from.q = **(u_long128 **)(GetLayoutClass(chara) + 0x134);
+    from.q = *(u_long128 *)GetLayoutClass(chara)->worldPos;
     if (high) {
         to.q = **(u_long128 **)(*(char **)(scr + 0x407C) + 0x134);
         from.f[1] = 19.0f;
@@ -211,7 +212,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     if (goal == 0) {
         return;
     }
-    vu0_sub4(&v80, *(void **)(GetLayoutClass(chara) + 0x134), goal);
+    vu0_sub4(&v80, (void *)GetLayoutClass(chara)->worldPos, goal);
     vu0_sub4(&v90, *(void **)(*(char **)(scr + 0x407C) + 0x134), goal);
     v80.f[1] = 0.0f;
     v90.f[1] = 0.0f;
@@ -423,7 +424,7 @@ int SCRConditoinPoseidonPlayerRayChack(void *actor, int interval)
 
     if ((int)*(float *)(work + 0x40A4) % interval > 0)
         return 0;
-    return ((int (*)(void *, float *, float *, void *))ClipCollisionDirect)(hit, *(float **)(GetLayoutClass(actor) + 0x134),
+    return ((int (*)(void *, float *, float *, void *))ClipCollisionDirect)(hit, GetLayoutClass(actor)->worldPos,
                                *(float **)(*(char **)(work + 0x407C) + 0x134), gcGlobalVar + 0x244) == 0;
 }
 

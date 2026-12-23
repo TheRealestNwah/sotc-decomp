@@ -2,6 +2,7 @@
    (ADR 0004): the small lizard tail's script setup, main loop and state handlers, in
    Original address order. No Original file name is known. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_lizard_tail.h"
 
@@ -19,8 +20,8 @@ extern void isysJumpSubThread(void (*)(void), void *);
 extern int iosCreatePartition(void *, int);
 extern char *_SCRMallocAlign(int, int, int);
 extern void scrRunM(int);
-extern char *GetLayoutClass(int);
-extern char *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern char *GetScriptCharacterClass(int);
 extern char *GetScriptClass(int);
 extern int GetGeometryPointerObject(char *);
@@ -78,7 +79,7 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
     float push[4] __attribute__((aligned(16)));
     char *p;
     int th = isysGetThisSubThread();
-    char *lc = GetLayoutClass(th);
+    ObjLayout *lc = GetLayoutClass(th);
     register char *cc __asm__("$20") = GetCharacterClass(th);
     float eps = 0.05f;
     float len;
@@ -107,7 +108,7 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%3)\n"
-                         : "=f"(len) : "r"(*(char **)(lc + 0x134)), "r"(p), "r"(diff) : "$2", "memory");
+                         : "=f"(len) : "r"((char *)lc->worldPos), "r"(p), "r"(diff) : "$2", "memory");
     len += eps;
     __asm__ __volatile__("mfc1 $2, %2\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -132,7 +133,7 @@ static int func_000B4690(char *a, s128 *out, s128 *plane)
                              : : "r"(out), "r"(push) : "memory");
         return 1;
     }
-    if (*(int *)(cc + 0xFF0) != 0 && *(float *)(cc + 0x1004) < *(float *)(*(char **)(lc + 0x134) + 4)) {
+    if (*(int *)(cc + 0xFF0) != 0 && *(float *)(cc + 0x1004) < *(float *)((char *)lc->worldPos + 4)) {
         do {
             s128 *pl;
             register float h __asm__("$f1");
@@ -211,7 +212,7 @@ static void func_000B48A8(PartState *p)
                 ResetCharacterClassSyncMode(GetCharacterClass(self));
             }
             t2 = isysGetThisSubThread();
-            rotateByQuat(&vel[1], *(Vec4 **)(GetLayoutClass(t2) + 0x13C), &YUnitVector);
+            rotateByQuat(&vel[1], (Vec4 *)GetLayoutClass(t2)->worldQuat, &YUnitVector);
             if (vel[1].f[1] >= 0.0f)
                 CharaCtrlSetScriptCtrlStatus(t2, ScriptCtrlDef_SCRTailDamage->ctrl);
             else
@@ -221,7 +222,7 @@ static void func_000B48A8(PartState *p)
         }
         case 3:
             if (p->flag != 0)
-                **(s128 **)(GetLayoutClass(thread) + 0x134) = p->value;
+                **(s128 **)((char *)GetLayoutClass(thread) + 0x134) = p->value;
             CharaCtrlSetScriptCtrlStatus(isysGetThisSubThread(), ScriptCtrlDef_SCRDeath->ctrl);
             break;
         }
@@ -258,7 +259,7 @@ static inline int isArmed(int owner)
 
 static inline int isDone(char *p, char *pos, char *aux)
 {
-    if (*(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750) == ControlMode_GEX_TAIL_DEATH)
+    if (GetCharacterClass(isysGetThisSubThread())->controlMode == ControlMode_GEX_TAIL_DEATH)
         return 1;
     return (*(int *)(p + 0x2C) = func_000B4690(p, (s128 *)pos, (s128 *)aux)) != 0;
 }
@@ -271,11 +272,11 @@ static void func_000B4A80(char *p)
     int frame = (int)(p + 0x14);
 
     for (;;) {
-        char *layout;
+        ObjLayout *layout;
         int next;
         int t;
 
-        *(int *)(p + 0x20) = GetGeometryPointerObject(GetLayoutClass(self) + 0xC0);
+        *(int *)(p + 0x20) = GetGeometryPointerObject(GetLayoutClass(self)->parentPoint);
         CharaCtrlResetAllScriptCtrlStatus(isysGetThisSubThread());
         switch (*(int *)(p + 0x24)) {
         case 1: {
@@ -313,26 +314,26 @@ static void func_000B4A80(char *p)
             }
             {
             int o2 = *(int *)(p + 0x20);
-            *(s128 *)(p + 0x60) = **(s128 **)(layout + 0x13C);
+            *(s128 *)(p + 0x60) = *(s128 *)layout->worldQuat;
             __asm__ volatile("" ::: "memory");
-            *(s128 *)(p + 0x70) = **(s128 **)(layout + 0x13C);
-            *(s128 *)(p + 0x50) = **(s128 **)(GetLayoutClass(o2) + 0x134);}
+            *(s128 *)(p + 0x70) = *(s128 *)layout->worldQuat;
+            *(s128 *)(p + 0x50) = *(s128 *)GetLayoutClass(o2)->worldPos;}
             break;
         }
         case 2:
-            *(s128 *)(p + 0x50) = **(s128 **)(layout + 0x134);
+            *(s128 *)(p + 0x50) = *(s128 *)layout->worldPos;
             break;
         case 3:
             if (*(int *)(p + 0x2C) != 0)
-                **(s128 **)(layout + 0x134) = *(s128 *)(p + 0x30);
-            **(s128 **)(layout + 0x13C) = *(s128 *)(p + 0x60);
+                **(s128 **)((char *)layout + 0x134) = *(s128 *)(p + 0x30);
+            **(s128 **)((char *)layout + 0x13C) = *(s128 *)(p + 0x60);
             break;
         }
         AI_OptFloatFrameSample(self, frame);
         { register int c __asm__("$3") = *(int *)(p + 0x28); *(int *)(p + 0x24) = c; }
         t = isysGetThisSubThread();
         {
-        register float y __asm__("$f0") = *(float *)(*(char **)(GetLayoutClass(t) + 0x134) + 4);
+        register float y __asm__("$f0") = *(float *)((char *)GetLayoutClass(t)->worldPos + 4);
         register float k __asm__("$f1") = -1000.0f;
         if (!(y < k)) {
             scrRunM(1);
@@ -359,7 +360,7 @@ void nico_SmallLizardTailStart(void)
     int part = iosCreatePartition(rootPtn, 0xB3);
     char *c;
     char *w;
-    char *l;
+    ObjLayout *l;
     char *cc;
     int g;
     char *d;
@@ -374,27 +375,27 @@ void nico_SmallLizardTailStart(void)
     l = GetLayoutClass(th);
     cc = GetCharacterClass(th);
     *(int *)(w + 0x24) = 0;
-    if (*(int *)(l + 0x124) != 0) {
-        g = GetGeometryPointerObject(l + 0xC0);
+    if (l->hasParent != 0) {
+        g = GetGeometryPointerObject(l->parentPoint);
         *(int *)(w + 0x20) = g;
         if (g != 0)
             SendCharaMotionSyncStartMsg(th, g);
         SCRSimpleExecCharaGeometry(th);
-        ((Vec4 *)(w + 0x50))->q = (*(Vec4 **)(GetLayoutClass(*(int *)(w + 0x20)) + 0x134))->q;
+        ((Vec4 *)(w + 0x50))->q = ((Vec4 *)GetLayoutClass(*(int *)(w + 0x20))->worldPos)->q;
         *(int *)(w + 0x28) = 1;
     } else {
         *(int *)(w + 0x20) = 0;
-        ((Vec4 *)(w + 0x50))->q = ((Vec4 *)*(int *)(l + 0x134))->q;
+        ((Vec4 *)(w + 0x50))->q = ((Vec4 *)*(int *)((char *)l + 0x134))->q;
         *(int *)(w + 0x28) = 0;
     }
     cc[0x536] = 0;
     AI_InitAnimalWork(w, 5);
     AI_InitAnimalOptimize(w + 0x14);
-    g = GetGeometryPointerObject(GetLayoutClass(isysGetThisSubThread()) + 0xC0);
+    g = GetGeometryPointerObject(GetLayoutClass(isysGetThisSubThread())->parentPoint);
     if (g != 0 && (d = dldBase(*(unsigned int **)(GetScriptClass(g) + 0x48))) != 0)
         *(float *)(w + 0x18) = *(float *)(d + 4);
     *(int *)(w + 0x2C) = 0;
-    ((Vec4 *)(w + 0x30))->q = ((Vec4 *)*(int *)(l + 0x134))->q;
+    ((Vec4 *)(w + 0x30))->q = ((Vec4 *)*(int *)((char *)l + 0x134))->q;
     ((Vec4 *)(w + 0x40))->q = YUnitVector.q;
     isysJumpSubThread((void (*)(void))func_000B4A80, w);
 }

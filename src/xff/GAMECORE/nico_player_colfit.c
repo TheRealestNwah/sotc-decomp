@@ -2,6 +2,7 @@
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
  * it through func_00091CE0, which leaves its angle in B_0018B800 and B_0018B804. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_player_colfit.h"
 
@@ -14,8 +15,8 @@ extern int *DldSysUndefSymbol;
 extern int MotRootDyn_EDGEXZ;
 extern int MotRootDyn_EDGEPOINT;
 
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void charrootdyn_setHColFindStatus(void *, int, float);
 extern void charrootdyn_setVColFindFlag(void *, void *, float);
 extern void charrootdyn_setFallDownLandingOffset(void *, void *);
@@ -284,8 +285,8 @@ void nico_player_edgecolfit_Shoulder(int *obj)
     ColResult2 res2;
     Vec4f k, m, n;
     int actor;
-    char *cc;
-    char *cc2;
+    ObjCharacter *cc;
+    ObjCharacter *cc2;
     register char *gp asm("s5");
     char *h;
     int r;
@@ -298,21 +299,21 @@ void nico_player_edgecolfit_Shoulder(int *obj)
     actor = obj[0];
     cc = GetCharacterClass((void *)actor);
     B_0018B804 = 0;
-    gp = cc + 0xC0;
-    if (*(int *)(cc + 0x124) != 0) {
-        h = *(char **)(cc + 0x1C4);
-        if (h == 0 || (r = dldResolve((unsigned int *)(h + 8)), !(*(float *)(cc + 0x724) < 1.0f)) || r == MotRootDyn_EDGEXZ || r == MotRootDyn_EDGEPOINT) {
+    gp = (char *)cc + 0xC0;
+    if (cc->hasParent != 0) {
+        h = *(char **)((char *)cc + 0x1C4);
+        if (h == 0 || (r = dldResolve((unsigned int *)(h + 8)), !(cc->interpRatio < 1.0f)) || r == MotRootDyn_EDGEXZ || r == MotRootDyn_EDGEPOINT) {
             if (*(int *)(gp + 0x30) == 4) {
-                vu0_axisZ(&a, *(void **)(cc + 0x13C));
-                vu0_axisY(&b, *(void **)(cc + 0x13C));
+                vu0_axisZ(&a, (void *)cc->worldQuat);
+                vu0_axisY(&b, (void *)cc->worldQuat);
                 vu0_scale3(&a, &a, 0.19999999f);
                 vu0_scale3(&b, &b, 0.19999999f);
                 GetGeometryPointerPosition(&g, gp);
                 vu0_sub3(&g, &g, &a);
                 vu0_add3(&g, &g, &b);
-                vu0_axisX(&c, *(void **)(cc + 0x13C));
+                vu0_axisX(&c, (void *)cc->worldQuat);
                 zero = 0.0f;
-                if (((int (*)(void *, int, int, void *, void *, float, float, float, float, void *))charrootdyn_detectCharClimbableWall)(&res, GetGeometryPointerCollisionDB(gp), 1, B_0018B7B0, &g, 0.29999999f, 0.5f, 0.5f, zero, cc + 0xE20)) {
+                if (((int (*)(void *, int, int, void *, void *, float, float, float, float, void *))charrootdyn_detectCharClimbableWall)(&res, GetGeometryPointerCollisionDB(gp), 1, B_0018B7B0, &g, 0.29999999f, 0.5f, 0.5f, zero, cc->finder)) {
                     p = &res.pos;
                     if (!(zero <= p->w))
                         p->w = zero;
@@ -348,14 +349,14 @@ void nico_player_edgecolfit_Shoulder(int *obj)
                         intersect(&pos, &c, ev.p0, ev.p1, &pl);
                     }
                     vu0_sub3(&pl, ev.p0, ev.p1);
-                    CompletePlaneD(&pl, *(void **)(cc + 0x134));
+                    CompletePlaneD(&pl, (void *)cc->worldPos);
                     intersect(&hp, &pl, ev.p0, ev.p1, &e);
                     cc2 = GetCharacterClass((void *)actor);
-                    vu0_axisY(&k, *(void **)(cc + 0x13C));
+                    vu0_axisY(&k, (void *)cc->worldQuat);
                     vu0_scale3(&k, &k, 0.01f);
                     vu0_add3(&m, &hp, &k);
                     vu0_add3(&n, &pos, &k);
-                    if (ClipCollisionFinderCallBack(&res2, &m, &n, cc2 + 0xE20, character_ikcolattrfilter, 0)) {
+                    if (ClipCollisionFinderCallBack(&res2, &m, &n, cc2->finder, character_ikcolattrfilter, 0)) {
                         vu0_sub3(&pos, &res2.pos, &k);
                         vu0_sub3(&k, &m, &n);
                         vu0_normalize3(&k, &k);
@@ -395,7 +396,7 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     Vec4d q120 __attribute__((aligned(16)));
     Vec4d q130 __attribute__((aligned(16)));
     int actor;
-    char *cc;
+    ObjCharacter *cc;
     float zero;
     float len;
     char *m;
@@ -408,7 +409,7 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     m = (char *)obj + 0x70;
     vu0_apply(&v20, m, &v40);
     vu0_apply(&v30, m, B_0018B7B0);
-    vu0_apply(&v10, m, cc + 0x40);
+    vu0_apply(&v10, m, cc->position);
     zero = 0.0f;
     v60.x = v30.x;
     v60.z = v10.z;
@@ -422,12 +423,12 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     __asm__ __volatile__(""); /* bare asm flushes cse before lengthXYZ */
     len = vu0_length3(&vC0);
     pd = &qD0;
-    rq = *(void **)(cc + 0x13C);
+    rq = (void *)cc->worldQuat;
     { void *pa = &qE0; __asm__("" : "+r"(pa)); SetQuaternionByAxisRotateVWithNoRegularize(pa, -0x8000, ZUnitVector); }
     vu0_quatMul(pd, rq, &qE0);
     { void *pb = &qF0; __asm__ __volatile__("" : "+r"(pb)); SetQuaternionByAxisRotateVWithNoRegularize(pb, -0x2000, XUnitVector); }
     vu0_quatMul(pd, pd, &qF0);
-    if (charrootdyn_getCyclicCollisionDetectZYOneWayCB(&res, &v60, pd, 4, 1, cc + 0xE20, len, character_ikcolattrfilter, 0) ) {
+    if (charrootdyn_getCyclicCollisionDetectZYOneWayCB(&res, &v60, pd, 4, 1, cc->finder, len, character_ikcolattrfilter, 0) ) {
     vu0_apply(&qE0, m, &res.pos);
     vu0_sub4(&v100, &qE0, &v50);
     vu0_normalize3(&qF0, &v100);
@@ -440,7 +441,7 @@ static int func_00092958(s128 *out, int *obj0, char *target)
     if (qF0.y <= zero) {
         short ang = (short)(int)(iosGetASinfExact(v110.y) * 32768.0f / 3.1415926f);
         void *p120 = &q120;
-        rq = *(void **)(cc + 0x13C);
+        rq = (void *)cc->worldQuat;
         { void *pc = &q130; SetQuaternionByAxisRotateVWithNoRegularize(pc, ang, XUnitVector); __asm__("" : "+r"(pc)); }
         vu0_quatMul(p120, rq, &q130);
         v100.w = 1.0f;
@@ -468,14 +469,14 @@ void nico_player_edgecolfit_HandEffector(PendObj *obj)
     void *actor = obj->actor;
     int node;
     char *skel;
-    char *lc;
+    ObjLayout *lc;
 
     GetMotionNodeQuaternionPosToolCoord(q, B_0018B7B0, actor, obj->node, 1);
     GetMotionNodeQuaternionPosToolCoord(q, B_0018B7C0, actor, obj->node, 0);
     node = obj->node & ~0x10000;
     skel = obj->skel;
     lc = GetLayoutClass(actor);
-    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc->scale);
 }
 
 void nico_player_colfit_HandEffector(PendObj *obj)
@@ -484,14 +485,14 @@ void nico_player_colfit_HandEffector(PendObj *obj)
     void *actor = obj->actor;
     int node;
     char *skel;
-    char *lc;
+    ObjLayout *lc;
 
     GetMotionNodeQuaternionPosToolCoord(q, B_0018B7C0, actor, obj->node, 0);
     GetMotionNodeQuaternionPosToolCoord(q, B_0018B7B0, actor, obj->node, 1);
     node = obj->node & ~0x10000;
     skel = obj->skel;
     lc = GetLayoutClass(actor);
-    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc->scale);
 }
 
 void nico_player_colfit_Shoulder(void *o)
@@ -510,12 +511,12 @@ void nico_player_pendulum_HandEffector(int *p)
     char *v = B_0018B7B0;
     GetMotionNodeQuaternionPosToolCoord(q, v, obj, p[5], 1);
     vu0_apply(&q[1], p + 0x1C, v);
-    if (*(int *)(GetLayoutClass(obj) + 0x124) != 0) {
+    if (GetLayoutClass(obj)->hasParent != 0) {
         int idx = p[5] & 0xFFFEFFFF;
         char *m = (char *)p[4];
-        char *lc = GetLayoutClass(obj);
+        ObjLayout *lc = GetLayoutClass(obj);
         char *s = (char *)((idx << 6) + *(int *)(m + 0x24)) + 0x10;
-        vu0_mul3(B_0018B7D0, s, lc + 0x90);
+        vu0_mul3(B_0018B7D0, s, lc->scale);
         B_0018B804 = 1;
     } else {
         B_0018B804 = 0;
@@ -528,7 +529,7 @@ void nico_player_pendulum_Shoulder(void *object)
     s128 position;
     void *actor = *(void **)object;
     if (B_0018B804 != 0) {
-        GetGeometryPointerPosition(&sampled, GetLayoutClass(actor) + 0xC0);
+        GetGeometryPointerPosition(&sampled, GetLayoutClass(actor)->parentPoint);
         position = sampled;
         B_0018B800 = func_00091CE0(object, &position, B_0018B7B0,
                                  B_0018B7F0, B_0018B7E0, 0);
@@ -541,17 +542,17 @@ void nico_player_pendulum_FootEffector(PendObj *obj)
     void *actor = obj->actor;
     char *skel = obj->skel;
     int node = obj->node & ~0x10000;
-    char *lc;
+    ObjLayout *lc;
 
     lc = GetLayoutClass(actor);
-    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc + 0x90);
+    vu0_mul3(B_0018B7D0, *(char **)(skel + 0x24) + node * 64 + 0x10, lc->scale);
     memset(tmp, 0, 0x10);
     tmp[2] = -0.15f;
     lc = GetLayoutClass(actor);
-    vu0_apply(tmp, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, tmp);
+    vu0_apply(tmp, lc->matrices + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, tmp);
     vu0_add3(B_0018B7D0, B_0018B7D0, tmp);
     lc = GetLayoutClass(actor);
-    vu0_apply(B_0018B7B0, *(char **)(lc + 0x158) + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, B_0018B7D0);
+    vu0_apply(B_0018B7B0, lc->matrices + *(int *)(*(char **)(obj->skel + 0x24) + node * 64 + 0x30) * 64, B_0018B7D0);
 }
 
 void nico_player_pendulum_Leg(void *object)
@@ -559,10 +560,10 @@ void nico_player_pendulum_Leg(void *object)
     CollisionPoint hit;
     Vec4 start;
     int found;
-    char *character = GetCharacterClass(*(void **)object);
+    ObjCharacter *character = GetCharacterClass(*(void **)object);
     vu0_add3(&start, B_0018B7B0, (char *)object + 0x20);
     found = ClipCollisionFinderCallBack((char *)&hit, start.f, B_0018B7B0,
-        (int *)(character + 0xE20), character_ikcolattrfilter, 0);
+        (int *)(character->finder), character_ikcolattrfilter, 0);
     B_0018B804 = found;
     if (found != 0)
         B_0018B800 = func_00091CE0(object, &hit.position.q, B_0018B7B0, B_0018B7F0, B_0018B7E0, 1);

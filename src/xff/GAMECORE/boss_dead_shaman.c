@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/boss_dead_shaman.h"
 
@@ -80,8 +81,8 @@ extern void isysJumpSubThread(void (*)(void), void *);
 extern int bossStatBootChk(void);
 extern char *gStatGetGObjAdrs(int);
 extern void scriptIntrEntryJump(int, int, void *);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void allResetLineAttr(char *);
 extern void setEventLinePrio(char *, int, int);
@@ -190,7 +191,7 @@ static inline void updateCtrl(char *w)
     CharaCtrlResetAllScriptCtrlStatus(th);
     updateUserPathWork(th, w + 0x10);
     updateHumanCtrlWork(th, w + 0x3C70, w + 0x10);
-    updateGazeIKWork(GetCharacterClass(th), *(void **)(GetLayoutClass(d) + 0x134));
+    updateGazeIKWork(GetCharacterClass(th), (void *)GetLayoutClass(d)->worldPos);
 }
 
 static inline char *lastPoint(char *pw)
@@ -372,8 +373,8 @@ static void shaman_thread(char *w)
     endingFlowShamanStat = 1;
     for (;;) {
         void *dormin = GameObject_DORMIN_P[2];
-        char *dl = GetLayoutClass(dormin);
-        char *ml = GetLayoutClass(th);
+        ObjLayout *dl = GetLayoutClass(dormin);
+        ObjLayout *ml = GetLayoutClass(th);
         int busy;
         void *gb;
         char *pa;
@@ -416,19 +417,19 @@ static void shaman_thread(char *w)
                 goto turn;
             edit = *(float **)(w + 0x3CBC);
             if (*(float *)(w + 0x3CB4) <= 0.0f) {
-                if (vu0_distXZ(*(float **)(dl + 0x134), *(float **)(ml + 0x134)) <= edit[0])
+                if (vu0_distXZ(dl->worldPos, ml->worldPos) <= edit[0])
                     goto turn;
             } else {
                 __asm__(""); /* keeps the Original's jump over this arm */
             }
-            if (vu0_distXZ(*(float **)(dl + 0x134), *(float **)(GetLayoutClass(GameObject_GUARD_C_P[2]) + 0x134)) <= edit[3])
+            if (vu0_distXZ(dl->worldPos, GetLayoutClass(GameObject_GUARD_C_P[2])->worldPos) <= edit[3])
                 goto turn;
             edit = *(float **)(w + 0x3CBC);
-            if (vu0_distXZ(*(float **)(dl + 0x134), *(float **)(GetLayoutClass(GameObject_GUARD_E_P[2]) + 0x134)) <= edit[3]) {
+            if (vu0_distXZ(dl->worldPos, GetLayoutClass(GameObject_GUARD_E_P[2])->worldPos) <= edit[3]) {
             turn:
-                quatPosToMatrix(m[0], *(float **)(ml + 0x13C), *(float **)(ml + 0x134));
+                quatPosToMatrix(m[0], ml->worldQuat, ml->worldPos);
                 vu0_invert(m[0], m[0]);
-                vu0_apply(d.f, m[0], *(float **)(dl + 0x134));
+                vu0_apply(d.f, m[0], dl->worldPos);
                 d.f[1] = 0;
                 vu0_normalize3(d.f, d.f);
                 a = iosGetATan2fExact(d.f[0], d.f[2]);
@@ -439,7 +440,7 @@ static void shaman_thread(char *w)
                 } else {
                     char *p = *(char **)GetAnimationClass(th);
                     r = calcProgRotRatio(a, (float)*(int *)(p + 0x74) * 0.017453294f, gcGlobalVar.dt,
-                                         *(float *)(GetCharacterClass(th) + 0x72C) * 0.017453294f, *(float *)(p + 0x78));
+                                         GetCharacterClass(th)->turnRate * 0.017453294f, *(float *)(p + 0x78));
                     if (a > 0.0f) {
                         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRGoR[1]);
                         SCRCharaTurnDirectInput(th, r);

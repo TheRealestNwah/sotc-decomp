@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/animal_ai.h"
 
@@ -14,8 +15,8 @@ extern AIVector XUnitVector;
 extern AIVector YUnitVector;
 extern AIVector YUnitVectorInv;
 extern AIVector ZUnitVector;
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern float iosGetRandom(void);
 extern void SetQuaternionByCosineAxisRotateVWithNoRegularize(void *, float, void *);
 extern int isysGetThisSubThread(void);
@@ -361,7 +362,7 @@ int AI_CheckSightOn(void *obj, float rad)
     char sp[0x60] __attribute__((aligned(16)));
     int o = SCRGetFirstObj(gcGlobalVar.objects);
     int sight = nico_playerGetSightOn(o);
-    char *lc;
+    ObjLayout *lc;
     register char *dir __asm__("$18");
     register char *v40 __asm__("$17");
     register char *p0 __asm__("$4");
@@ -398,7 +399,7 @@ int AI_CheckSightOn(void *obj, float rad)
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v40), "r"(*(char **)(lc + 0x134)), "r"(p0) : "memory");
+                         : : "r"(v40), "r"((char *)lc->worldPos), "r"(p0) : "memory");
     p50 = sp + 0x50;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -440,7 +441,7 @@ int AI_CheckSightOn(void *obj, float rad)
                          "vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%1)\n"
-                         : "=f"(len) : "r"(sp + 0x30), "r"(*(char **)(lc + 0x134)), "r"(sp) : "$2", "memory");
+                         : "=f"(len) : "r"(sp + 0x30), "r"((char *)lc->worldPos), "r"(sp) : "$2", "memory");
     if (!(dd <= rad * rad))
         return 0;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -937,7 +938,7 @@ int AI_GetCurMotionKind(void *actor)
 
 int AI_GetCurControlMode(void *actor)
 {
-    return (*(int *)((char *)(GetCharacterClass(actor)) + 0x750));
+    return (GetCharacterClass(actor)->controlMode);
 }
 
 float AI_GetInterRatio(float x, float start, float end, float low, float high)
@@ -1057,7 +1058,7 @@ void AI_GetTrgDir(float *output, float *state, float time)
 
 int AI_PlayerParentFlag(int parent, void *actor)
 {
-    return GetGeometryPointerObject(GetLayoutClass(actor) + 0xC0) == parent;
+    return GetGeometryPointerObject(GetLayoutClass(actor)->parentPoint) == parent;
 }
 
 int AI_CheckNormZero(float *v)

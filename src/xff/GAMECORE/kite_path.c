@@ -1,5 +1,6 @@
 /* Kite path work: the path points the small animals (kites) fly between,
  * picked at random inside their area, plus the leader/child path checks. */
+#include "object_class.h"
 #include "vu0.h"
 #include "common.h"
 #include "gamecore/kite_path.h"
@@ -52,7 +53,7 @@ extern float AI_GetInterRatio(float, float, float, float, float);
 extern char *getPassageWork(void *, int);
 extern char *getPointDataByAreaIdx(void *, int, int);
 extern void AI_InitAnimalLayout(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void updateUserPathWork(void *, void *);
 extern void *isysGetThisSubThread(void);
 
@@ -89,7 +90,7 @@ static inline float distanceSquareXZ(float *a, float *b)
 static inline int checkPathPoint(void *obj, float *pos, float r, float h)
 {
     float r2 = r * r;
-    char *c = GetLayoutClass(obj);
+    ObjLayout *c = GetLayoutClass(obj);
     float *p;
     float half;
     float d;
@@ -97,7 +98,7 @@ static inline int checkPathPoint(void *obj, float *pos, float r, float h)
     if (c == 0)
         return 0;
     half = h * 0.5f;
-    p = *(float **)(c + 0x134);
+    p = c->worldPos;
     if (p[1] < pos[1] - half)
         return 0;
     if (pos[1] + half < p[1])
@@ -414,7 +415,7 @@ void Kite_InitSpecialPathWork(void *layout)
 int AI_CheckPathPoint(void *obj, float *pos, float r, float h)
 {
     float r2 = r * r;
-    char *c = GetLayoutClass(obj);
+    ObjLayout *c = GetLayoutClass(obj);
     float *p;
     float half;
     float d;
@@ -422,7 +423,7 @@ int AI_CheckPathPoint(void *obj, float *pos, float r, float h)
     if (c == 0)
         return 0;
     half = h * 0.5f;
-    p = *(float **)(c + 0x134);
+    p = c->worldPos;
     if (p[1] < pos[1] - half)
         return 0;
     if (pos[1] + half < p[1])
