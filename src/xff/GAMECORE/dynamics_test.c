@@ -1,15 +1,11 @@
-/* Test of a pendulum: swings the layout class of this thread's object around its position, sliding along the collision
- * it hits, and draws the arm. Same Original source file as nico_balltest and getPendulum*Ratio. */
+/* Physics tests (a rolling ball and a pendulum) and the accessors of their parameters. */
+#include "common.h"
 #include "vu0.h"
 
-static inline void *scale3r(void *d, void *a, float s)
-{
-    vu0_scale3(d, a, s);
-    return d;
-}
-
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+typedef union {
+    u128 q;
+    float f[4];
+} Vec4;
 
 extern int *isysGetThisSubThread(void);
 extern char *GetLayoutClass(int *);
@@ -22,6 +18,8 @@ extern int SlideCollisionFinder4D(void *, void *, void *, float, void *, int, fl
 extern void SetQuaternionByAxisRotateVWithNoRegularize(void *, short, void *);
 extern void UpdateLayoutClassSimpleGeometry(char *, float);
 extern void UpdateLayoutClassGeometry(char *);
+extern void iosTransMatrixF(void *, void *, float, float, float);
+extern void charrootdyn_getvelocity(void *, void *, void *, float);
 extern void *GetGeometryPointerSurfacePlane(void *);
 extern float GetPointDistanceFromPlane(void *, void *);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
@@ -36,14 +34,27 @@ extern void glEnd(void);
 extern void glBlendFunc(int, int);
 extern void glVertex3fv(void *);
 extern void scrRun(void);
-typedef struct { char pad[0x180]; float dt; float rate; char pad2[0xA8]; char col[1]; } GlobalVar;
-extern GlobalVar gcGlobalVar;
+typedef struct {
+    char unk0[0x180];
+    float dt;
+    float rate; /* 1 / dt */
+    char unk188[0xA8];
+    char col[1];
+} GcGlobalVar;
+
+extern GcGlobalVar gcGlobalVar;
 extern char UnitMatrix[];
 extern char XUnitVector[];
 extern char YUnitVector[];
-extern float D_0017A9B8;
-extern float D_0017A9BC;
-extern float D_0017A9C0;
+extern int D_0017A9B4;   /* test type */
+extern float D_0017A9B8; /* gravity ratio */
+extern float D_0017A9BC; /* air resistance ratio */
+extern float D_0017A9C0; /* side friction */
+static inline void *scale3r(void *d, void *a, float s)
+{
+    vu0_scale3(d, a, s);
+    return d;
+}
 
 static inline float invDist(void *d, void *a, void *b)
 {
@@ -184,6 +195,64 @@ static inline void rotQuat(Vec4 *q, int angle, void *axis)
     vu0_quatMul(q, q, &r);
 }
 
+/* Drops the object as a ball that falls, slides and rolls. */
+void nico_balltest(void)
+{
+    char finder[0x20];
+    Vec4 up;
+    Vec4 step;
+    Vec4 res[8];
+    Vec4 rot;
+    float spin = 0.0f;
+    int *th = isysGetThisSubThread();
+    char *lc = GetLayoutClass(th);
+    int i;
+
+    memset(&up, 0, 16);
+    up.f[2] = 1.0f;
+    UpdateLayoutClassPastSimpleGeometry(lc);
+    InitCollisionFinder(finder, *th, 0x80);
+    i = 300;
+    while (--i != -1) {
+        float dt;
+
+        dt = gcGlobalVar.dt;
+        UpdateLayoutClassPastSimpleGeometry(lc);
+        *(float *)(lc + 0x34) += D_0017A9B8 * -14.6999989f * dt;
+        vu0_scale3(&step, lc + 0x30, dt);
+        vu0_add3(*(char **)(lc + 0x134), *(char **)(lc + 0x134), &step);
+        (*(Vec4 **)(lc + 0x134))->f[1] += D_0017A9B8 * -14.6999989f * 0.5f * dt * dt;
+        GetCollisionDB(finder, gcGlobalVar.col, th, *(void **)(lc + 0x134), *(void **)(lc + 0x138), 0.5f);
+        if (SlideCollisionFinder4D(res, *(void **)(lc + 0x138), *(void **)(lc + 0x134), 0.5f, finder, 0, 0.001f) != 0) {
+            Vec4 diff;
+            Vec4 q;
+            float len;
+
+            (*(Vec4 **)(lc + 0x134))->q = res[0].q;
+            vu0_sub4(&diff, *(char **)(lc + 0x134), *(char **)(lc + 0x138));
+            len = length3(&diff);
+            len += len;
+            vu0_normalize3(&diff, &diff);
+            vu0_cross(&rot, &diff, YUnitVector);
+            SetQuaternionByAxisRotateVWithNoRegularize(&q, (int)(len * 32768.0f / 3.14159262f), &rot);
+            vu0_quatMul(*(char **)(lc + 0x13C), &q, *(char **)(lc + 0x13C));
+            up.q = rot.q;
+            spin = len * gcGlobalVar.rate;
+        } else {
+            SetQuaternionByAxisRotateVWithNoRegularize(&rot, (int)(spin * gcGlobalVar.dt * 32768.0f / 3.14159262f),
+                                                      &up);
+            vu0_quatMul(*(char **)(lc + 0x13C), &rot, *(char **)(lc + 0x13C));
+        }
+        vu0_normalize4(*(char **)(lc + 0x13C));
+        charrootdyn_getvelocity(lc + 0x30, *(void **)(lc + 0x134), *(void **)(lc + 0x138), gcGlobalVar.rate);
+        UpdateLayoutClassSimpleGeometry(lc, gcGlobalVar.rate);
+        iosTransMatrixF(*(void **)(lc + 0x158), *(void **)(lc + 0x158), 0.0f, 0.5f, 0.0f);
+        UpdateLayoutClassGeometry(lc);
+        scrRun();
+    }
+}
+
+/* Swings the layout object on a pendulum around its position, sliding along what it hits, and draws the arm. */
 void nico_pendulumtest(void)
 {
     char finder[0x20];
@@ -294,4 +363,24 @@ void nico_pendulumtest(void)
         UpdateLayoutClassGeometry(lc);
         scrRun();
     }
+}
+
+int *getDynamicsTestType(void)
+{
+    return &D_0017A9B4;
+}
+
+float *getPendulumGravityRatio(void)
+{
+    return &D_0017A9B8;
+}
+
+float *getPendulumAirResistRatio(void)
+{
+    return &D_0017A9BC;
+}
+
+float *getPendulumSideFriction(void)
+{
+    return &D_0017A9C0;
 }

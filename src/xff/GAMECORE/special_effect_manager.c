@@ -1,16 +1,23 @@
+/* Creates and updates the special effect objects. */
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef union { void *p; int i; } UPtr;
 
 typedef struct EffDef {
-    char pad0[0xC];
+    char unk0[0xC];
     void (*init)(char *);
-    char pad10[4];
+    void (*update)(void *);
     int (*size)(struct EffDef *);
 } EffDef;
 
+extern char gcGlobalVar[];
+
 extern char *_isysCreateObj(void *, int, int, int, int, int);
 extern void *iosMallocAlign(int, int, int);
+extern void **isysGroupForFirst(void *, int);
+extern void **isysGroupForNext(void **, int);
+extern void isysGroupForExit(void *, int);
 
 char *createSpecialEffectObj(void *grp, EffDef *def, Vec4 **pp)
 {
@@ -39,4 +46,23 @@ char *createSpecialEffectObj(void *grp, EffDef *def, Vec4 **pp)
         init(o);
     }
     return o;
+}
+
+void updateSpecialEffectManager(void)
+{
+    void *last = 0;
+    void **entry = isysGroupForFirst(gcGlobalVar + 0x300, 0);
+
+    while (entry != 0) {
+        last = *entry;
+        (*(EffDef **)((char *)last + 0x1C))->update(last);
+        entry = isysGroupForNext(entry, 0);
+    }
+    if (last != 0)
+        isysGroupForExit(last, 0);
+}
+
+int getSpecialEffectObjWork(void *obj)
+{
+    return *(int *)((char *)obj + 0x30);
 }
