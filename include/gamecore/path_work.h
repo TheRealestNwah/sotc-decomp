@@ -48,6 +48,7 @@ typedef struct PathWork {
     Vec4 heading;              /* 0x020 */
     Vec4 x30;                  /* 0x030 */
     int x40;                   /* 0x040 */
+    char pad044[0xC];
     Vec4 x50;                  /* 0x050 */
     Vec4 goal;                 /* 0x060 */
     Vec4 lastGoal;             /* 0x070 */
@@ -70,6 +71,7 @@ typedef struct PathWork {
     int angleStabilizeY;       /* 0x0EC */
     int rayByRealCol;          /* 0x0F0 */
     int wideRay;               /* 0x0F4 */
+    char pad0F8[0x8];
     union {
         Passage pass[20];      /* 0x100 */
         Passage8 pass8[20];    /* the same, copied as doublewords */
@@ -81,28 +83,50 @@ typedef struct PathWork {
     int routeColCheck;         /* 0x390 */
     int routeLock;             /* 0x394 */
     int playerWayColCheck;     /* 0x398 */
-    char pad39C[0x3A0 - 0x39C];
+    int x39C;
     int mode;                  /* 0x3A0 */
-    char pad3A4[0x3BC - 0x3A4];
+    int x3A4;
+    int x3A8;
+    int x3AC;
+    char pad3B0[0x4];
+    char x3B4[0x4];
+    float x3B8;
     int searchPointMax;        /* 0x3BC */
-    char pad3C0[0x3C4 - 0x3C0];
+    float x3C0;
     int selfCol;               /* 0x3C4 */
     float reductionCos;        /* 0x3C8 */
-    char pad3CC[0x408 - 0x3CC];
+    float x3CC;
+    float x3D0;
+    char pad3D4[0xC];
+    Vec4 x3E0;
+    float x3F0;
+    float x3F4;
+    float x3F8;
+    float x3FC;
+    int x400;
+    int x404;
     int finish;                /* 0x408 */
-    char pad40C[0x410 - 0x40C];
+    int x40C;
     int useTemp;               /* 0x410 */
     int createTemp;            /* 0x414 */
     int appending;             /* 0x418 */
-    char pad41C[0x434 - 0x41C];
+    int x41C;
+    int x420;
+    int x424;
+    int x428;
+    int x42C;
+    int x430;
     int sortCount;             /* 0x434 */
-    char pad438[0x2038 - 0x438];
+    char pad438[0x1C00];
     int lastSortCount;         /* 0x2038 */
-    char pad203C[0x3C44 - 0x203C];
+    char pad203C[0x1C00];
+    float x3C3C;
+    int x3C40;
     int callBack;              /* 0x3C44 */
     int callBackArg;           /* 0x3C48 */
     int *coliGroup;            /* 0x3C4C */
     int type;                  /* 0x3C50 */
+    char x3C54[0x4];
 } PathWork;
 
 /* One of the four per-area path tables in a set. */
@@ -208,14 +232,14 @@ typedef struct {
 } PathGlobals;
 
 void createUserPathWork(int owner, PathWork *work, int idx, float x, float z);
-void updateUserPathWork(int owner, char *w);
+void updateUserPathWork(int owner, PathWork *w);
 int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char *src0, float ext);
-void execPointListSort(char *obj, int *out, Vec4 *pos);
-int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list, Vec4 *pos, int arg6, int arg7);
+void execPointListSort(PathWork *obj, int *out, Vec4 *pos);
+int getNearPoint(PathWork *w, int mode, int *outArea, int *outPoint, PointList *list, Vec4 *pos, int arg6, int arg7);
 void updatePathInfo(void);
-int widePathCollisionDirect(char *work, float *start, float *end, int n, int flag, int extra, float width);
-int getNearPointPosUserPathWork(char *w, u_long128 *out, u_long128 *pos, int flags, int area);
-int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int id, float radius);
+int widePathCollisionDirect(PathWork *work, float *start, float *end, int n, int flag, int extra, float width);
+int getNearPointPosUserPathWork(PathWork *w, u_long128 *out, u_long128 *pos, int flags, int area);
+int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, int id, float radius);
 void delISysPathObj(void);
 void setBossPathColiGroup(int arg0);
 void setHorsePathColiGroup(int arg0);
@@ -226,32 +250,32 @@ void *getPassageWork(void *arg0, int arg1);
 int getPassageNum(void *arg0);
 void deletePassageWork(PathWorkAlias *m, unsigned int index);
 int setDataHeaderFromAreaIdx(char *w);
-void resetUserPathWork(int obj, char *w);
+void resetUserPathWork(int obj, PathWork *w);
 void setRealColJudgeFunc(void *arg0, int arg1);
 int getRealColJudgeFunc(void *arg0);
-void setSelfColAndNearMinDist(char *p, int a1, float f1);
-int setLockPassageWork(char *work, int locked);
+void setSelfColAndNearMinDist(PathWork *p, int a1, float f1);
+int setLockPassageWork(PathWork *work, int locked);
 void setStabilizeYPathWork(void *arg0, int arg1);
 void setAngleStabilizeYPathWork(void *arg0, int arg1);
 void setRayByRealColPathWork(void *arg0, int arg1);
 void setPassageWideRayPathWork(void *arg0, int arg1);
 void setExecRayChkPathWork(void *arg0, int arg1);
-int setRayCutPassageWork(char *work, unsigned int index, int cut);
+int setRayCutPassageWork(PathWork *work, unsigned int index, int cut);
 void setForceRouteAttrPathWork(void *arg0, int arg1);
 void setRouteColCheckPathWork(void *arg0, int arg1);
 void setRouteLockPathWork(void *arg0, int arg1);
 void setPlayerWayColCheckPathWork(void *arg0, int arg1);
 void setFollowModePathWork(void *arg0, int arg1);
-void setPassageCallBack(char *p, int a1, int a2);
-void deleteUserPathWork(char *p);
+void setPassageCallBack(PathWork *p, int a1, int a2);
+void deleteUserPathWork(PathWork *p);
 void setUserPathMode(void *arg0, int arg1);
-void setPassageRangeData(char *p, float f1, float f2);
-void setAttainRangeData(char *pa0, char *pa1, float f12, float f13, float f14, float f15);
+void setPassageRangeData(PathWork *p, float f1, float f2);
+void setAttainRangeData(PathWork *pa0, char *pa1, float f12, float f13, float f14, float f15);
 void setAttainRangeStruct(void *arg0, void *arg1);
 void setTmpBasePos(void *object, PathWork *base);
 void setCreateTempAttain(void *arg0, int arg1);
 void setAttainmentPos(PathWork *a, Vec4 *pos);
-void setAttainmentObj(char *w, void *obj);
+void setAttainmentObj(PathWork *w, void *obj);
 void setAttainmentPosAndLock(PathWork *a, Vec4 *pos);
 void setAttainmentPosAndDirPos(PathWork *a, Vec4 *pos, Vec4 *target);
 void setAttainmentPosAndDirPosAndLock(PathWork *a, Vec4 *pos, Vec4 *target);
@@ -264,7 +288,7 @@ void setAttainRadPathWork(void *arg0, float fparg0);
 PathSet *getPathInfo(PathWork *owner);
 int getWayFinish(PathWork *way);
 int getPathStatus(PathWork *w);
-int useTempAttain(char *p);
+int useTempAttain(PathWork *p);
 int getWayForRoute(void *arg0);
 int getLastAttainUpdate(void *arg0);
 int getLastPassagePointIdx(void *arg0);
@@ -273,9 +297,9 @@ int getNowPassagePointIdx(void *arg0);
 int getNowPassageAreaIdx(void *arg0);
 void setRouteMinAngle(void *work, float angle);
 void setSearchRouteMaxAngle(void *work, float angle);
-void setSearchRadius(char *w, float radius);
+void setSearchRadius(PathWork *w, float radius);
 void setSearchPointMax(PathWork *way, int max);
-void setPathRayWideParam(char *p, int a1, float f1);
+void setPathRayWideParam(PathWork *p, int a1, float f1);
 void setReductionCosUserPathWork(void *work, float angle);
 void setEventLineAttr(char *w, int id, int attr);
 void unsetEventLineAttr(char *w, int id, int attr);
@@ -289,22 +313,22 @@ int chkAttainExecOffsetPos(int a, int b, int c, int d);
 void resetPassageWork(void *arg0);
 int pathDetectCollision(void *path, Vec4f *out, float *from, float *to, void *obj);
 int pathDetectCollision2(void *path, Vec4f *out, float *from, float *to, void *obj);
-PathE *getPathDataAddr(char *w, int id);
+PathE *getPathDataAddr(PathWork *w, int id);
 Line *getLineDataByAreaIdx(char *w, int b, int area);
 Point *getPointDataByAreaIdx(char *w, int b, int area);
 unsigned short *getConnectLineArrayByAreaIdx(char *w, int b, int area);
 char *getConnectPointData(char *w, int area, int id, unsigned int *out);
 int pathJudgeFunc(void *surface);
 int addPassageInsertPos(PathWork *work, void *pos);
-int forceSetWayFinish(char *p);
+int forceSetWayFinish(PathWork *p);
 int forceAddPassageWork(PathWork *manager, int id, int param, s128 *pos, int type, int index);
 char *getPointDataFromEvent(char *w, int id, int *idx);
 int getPointPosFromEvent(char *w, int id, s128 *out);
-int getRootPointIdxForGroupID(char *w, int id, int path, int *out);
+int getRootPointIdxForGroupID(PathWork *w, int id, int path, int *out);
 char *getRootPointDataByAreaIdx(char *w, int b, int area);
 void *getGoalPointDataByAreaIdx(char *w, int b, int area);
 void *getSubPointDataByAreaIdx(char *w, int b, int area);
 void *getChildGoalPointIdxArrayByAreaIdx(char *w, int b, int area);
 void *getChildSubPointIdxArrayByAreaIdx(char *w, int b, int area);
-void *getColiGroupByUserPathWork(char *w);
+void *getColiGroupByUserPathWork(PathWork *w);
 #endif
