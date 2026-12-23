@@ -1,12 +1,20 @@
-typedef int s128 __attribute__((mode(TI)));
+/* The player's slip effect. */
+#include "common.h"
 
-extern struct { int x; void *pos; void *rot; } B_0018B808;
-extern char RO_0017F678[];
-extern char rootPtn[];
-extern char IdentityQuaternion[];
-extern char ZeroPoint[];
-extern int ControlMode_PLAYER_DEFAULT;
-extern int ScriptRequestEffectDef_PLA_SLIP;
+typedef struct { char b[0x10]; } __attribute__((aligned(16))) Q;
+
+typedef union { s128 q; char *p; } QU;
+
+typedef union {
+    long l;
+    int i[2];
+} SlipVal;
+
+typedef struct {
+    int flag;
+    SlipVal val;
+} SlipWork;
+
 extern char *GetCharacterClass(int);
 extern int GetGeometryPointerCollisionDB(void *);
 extern long *GetCollisionDBAttributeAdr(int);
@@ -15,33 +23,37 @@ extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern char *GetLayoutClass(int);
 extern void UpdateLayoutClassSimpleGeometry(void *, void *, void *, float);
-extern void isysRequestDeleteObj(int);
+extern void isysRequestDeleteObj();
 extern int initLayoutObj(void *, void *, int, void *);
 extern void SetGeometryPointerNodePosState(void *, int, int, void *, void *);
 extern void ExecEff(int, int, int, int, void *);
+extern struct { int x; void *pos; void *rot; } B_0018B808;
+extern char RO_0017F678[];
+extern char rootPtn[];
+extern char IdentityQuaternion[];
+extern char ZeroPoint[];
+extern int ControlMode_PLAYER_DEFAULT;
+extern int ScriptRequestEffectDef_PLA_SLIP;
 
-
-typedef struct { char b[0x10]; } __attribute__((aligned(16))) Q;
-/* Quad stores through a union with a pointer member, so the 0x13C load stays after the first store. */
-typedef union { s128 q; char *p; } QU;
 static inline void setPR(char *lc, Q *pos, Q *rot)
 {
-    register char *p __asm__("$6");
-    register char *r __asm__("$5");
+    register char *p __asm__("$6"); /* pinned to match */
+    register char *r __asm__("$5"); /* pinned to match */
     p = *(char **)(lc + 0x134);
     ((QU *)p)->q = *(s128 *)pos;
     r = *(char **)(lc + 0x13C);
     ((QU *)r)->q = *(s128 *)rot;
     UpdateLayoutClassSimpleGeometry(lc, r, p, 0.0f);
 }
+
 static void player_updateSlipEffect(int a00, char *st)
 {
-    register int a0 __asm__("$22") = a00;
+    register int a0 = a00;
     Q pos;
     Q rot;
     Q tmp;
     char mat[0x40] __attribute__((aligned(16)));
-    register int gone __asm__("$19");
+    register int gone __asm__("$19"); /* pinned to match */
     char *cc;
     int mode;
     char *geo;
@@ -53,8 +65,8 @@ static void player_updateSlipEffect(int a00, char *st)
     if (*(int *)(cc + 0x124) != 0 && *(signed char *)(cc + 0x10A1) != 0 && mode == ControlMode_PLAYER_DEFAULT
         && (geo = cc + 0xC0, dbp = GetGeometryPointerCollisionDB(geo), dbp != 0)) {
         {
-            register long attr __asm__("$20");
-            register Q *qp __asm__("$21");
+            register long attr;
+            register Q *qp;
             int obj;
             char *plane;
             int mk;
@@ -95,8 +107,12 @@ static void player_updateSlipEffect(int a00, char *st)
                 B_0018B808.pos = &pos;
                 B_0018B808.rot = qp;
                 obj = initLayoutObj(RO_0017F678, rootPtn, 0, &B_0018B808);
-                /* The empty asm keeps &mat out of a saved register (recomputed for ExecEff). */
-                { char *q = mat; __asm__("" : "+r"(q)); SetGeometryPointerNodePosState(q, obj, 0, IdentityQuaternion, ZeroPoint); }
+                {
+                    char *q = mat;
+
+                    __asm__("" : "+r"(q)); /* needed to match */
+                    SetGeometryPointerNodePosState(q, obj, 0, IdentityQuaternion, ZeroPoint);
+                }
                 ExecEff(ScriptRequestEffectDef_PLA_SLIP, a0, a0, 0, mat);
                 *(int *)st = obj;
                 *(long *)(st + 8) = attr;
@@ -111,5 +127,34 @@ static void player_updateSlipEffect(int a00, char *st)
             isysRequestDeleteObj(o);
             *(int *)st = 0;
         }
+    }
+}
+
+void player_initSlipEffect(void *p, SlipWork *w)
+{
+    w->flag = 0;
+    w->val.l = 0;
+    ((int *)&B_0018B808)[0] = 0;
+    ((int *)&B_0018B808)[1] = 0;
+    ((int *)&B_0018B808)[2] = 0;
+    ((int *)&B_0018B808)[3] = 0;
+    ((int *)&B_0018B808)[8] = 0;
+    ((int *)&B_0018B808)[4] = 0;
+    ((int *)&B_0018B808)[5] = 0;
+    ((int *)&B_0018B808)[6] = 0;
+    ((int *)&B_0018B808)[9] = 0;
+    ((int *)&B_0018B808)[10] = 0;
+    ((int *)&B_0018B808)[11] = 0;
+    ((int *)&B_0018B808)[12] = 0;
+    ((int *)&B_0018B808)[7] = 1;
+    ((int *)&B_0018B808)[13] = 2;
+    ((int *)&B_0018B808)[14] = 0;
+}
+
+void player_resetSlipEffect(void *actor, void **effect)
+{
+    if (*effect != 0) {
+        isysRequestDeleteObj(*effect);
+        *effect = 0;
     }
 }

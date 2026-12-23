@@ -1,19 +1,22 @@
-typedef int s128 __attribute__((mode(TI)));
+/* The gecko tail: the quaternion update and the start and stop of its collision process. */
+#include "common.h"
+
 typedef union { s128 q; float f[4]; } Vec4;
 
-extern char XUnitVector[];
-extern char YUnitVector[];
 extern char *GetScriptCharacterClass(int);
 extern char *GetLayoutClass(int);
 extern char *GetCollisionDBPlane(char *);
 extern void AI_GetNegaVector(void *, void *);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
+extern void SetCharacterObjCollisionProcFlag(void *, int);
+extern char XUnitVector[];
+extern char YUnitVector[];
 
 static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
 {
-    register Vec4 *vec __asm__("$2") = vec0;
-    register Vec4 *out __asm__("$4") = out0;
-    register float *quat __asm__("$3") = quat0;
+    register Vec4 *vec = vec0;
+    register Vec4 *out = out0;
+    register float *quat __asm__("$3") = quat0; /* pinned to match */
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -47,9 +50,6 @@ static inline void quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-
-/* Matched via the permuter: the second rotate sits in a do { } while (0), which changes how gcc orders its
-   address setup (lui / lo-addiu / out / quat). */
 static void gextailUpdateQuat(int obj)
 {
     char sp[0x40] __attribute__((aligned(16)));
@@ -128,4 +128,14 @@ static void gextailUpdateQuat(int obj)
         AI_GetNegaVector(sp, sp);
     }
     GetQuaternionByAxisDirZY(s1 + 0x60, sp + 0x10, sp);
+}
+
+void gextailStopColProc(void *actor)
+{
+    SetCharacterObjCollisionProcFlag(actor, 0);
+}
+
+void gextailStartColProc(void *actor)
+{
+    SetCharacterObjCollisionProcFlag(actor, 1);
 }

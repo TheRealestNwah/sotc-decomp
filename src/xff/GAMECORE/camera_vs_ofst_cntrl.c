@@ -1,7 +1,6 @@
-/* Finds, among the control points of the ten camera-offset control tables in B_0019FCF8, the
-   one nearest to pos (VU0 squared distance); when mode == 1, points essentially coincident with
-   ref get a 64-unit bias. Writes the winner to out and returns whether any was found. */
-typedef int s128 __attribute__((mode(TI)));
+/* The camera offset control tables (up to ten): register, free, find the nearest control point, draw. */
+#include "common.h"
+
 typedef union { s128 q; float f[4]; } Vec4;
 
 typedef struct {
@@ -10,9 +9,18 @@ typedef struct {
     float *points;
 } CtrlTable;
 
+typedef struct { float x, y, z, w; } __attribute__((aligned(8))) V4f;
+
+extern void *memset(void *, int, unsigned int);
+extern int GAMEUTIL_is_diff_nearly_equal_zero3D(Vec4 *, Vec4 *, float);
+extern void glDrawNull(V4f *, float *, int, float);
 extern CtrlTable *B_0019FCF8[10];
 extern float RO_00180F60;
-extern int GAMEUTIL_is_diff_nearly_equal_zero3D(Vec4 *, Vec4 *, float);
+
+void reset_camera_vs_ofst_cntrl_param_segment_array(void)
+{
+    memset(B_0019FCF8, 0, 0x28);
+}
 
 static inline float distSq(Vec4 *a, Vec4 *b)
 {
@@ -28,12 +36,10 @@ static inline float distSq(Vec4 *a, Vec4 *b)
     return r;
 }
 
-typedef struct { float x, y, z, w; } __attribute__((aligned(8))) V4f;
-
 int get_nearest_camera_vs_ofst_cntrl_position(Vec4 *out, Vec4 *pos, int mode, Vec4 *ref)
 {
     Vec4 r __attribute__((aligned(16)));
-    register float best __asm__("$f24") = RO_00180F60;
+    register float best __asm__("$f24") = RO_00180F60; /* pinned to match */
     int found = 0;
     int t;
 
@@ -50,8 +56,7 @@ int get_nearest_camera_vs_ofst_cntrl_position(Vec4 *out, Vec4 *pos, int mode, Ve
 
                 *(V4f *)&cand = (V4f){ p[0], p[1], p[2], 1.0f };
                 d = distSq(pos, &cand);
-                /* Keeps the &cand argument ahead of the 0.001f load. */
-                __asm__("");
+                __asm__(""); /* keeps the &cand argument ahead of the 0.001f load */
                 if (mode == 1) {
                     if (GAMEUTIL_is_diff_nearly_equal_zero3D(&cand, &r, 0.001f) == mode) {
                         d -= 64.0f;
@@ -68,4 +73,58 @@ int get_nearest_camera_vs_ofst_cntrl_position(Vec4 *out, Vec4 *pos, int mode, Ve
         }
     }
     return found;
+}
+
+void disp_camera_vs_ofst_cntrl_position(int mtx, float alpha)
+{
+    float color[4];
+    V4f pos;
+    V4f t;
+    CtrlTable *s;
+    float (*p)[3];
+    int i;
+    int j;
+
+    color[0] = 1.0f;
+    color[1] = 0.5f;
+    color[2] = 0.5f;
+    color[3] = alpha;
+    for (i = 0; i < 10; i++) {
+        s = B_0019FCF8[i];
+        if (s == 0)
+            continue;
+        p = (float (*)[3])s->points;
+        for (j = 0; j < s->count; j++) {
+            t.x = p[j][0];
+            t.y = p[j][1];
+            t.z = p[j][2];
+            t.w = 1.0f;
+            pos = t;
+            glDrawNull(&pos, color, mtx, 2.0f);
+        }
+    }
+}
+
+void add_camera_vs_ofst_cntrl_param_segment(void *p)
+{
+    int i;
+    for (i = 0; i < 10; i++) {
+        if (B_0019FCF8[i] == 0) {
+            B_0019FCF8[i] = p;
+            return;
+        }
+    }
+    __asm__ __volatile__("break 0");
+}
+
+void free_camera_vs_ofst_cntrl_param_segment(void *p)
+{
+    int i;
+    for (i = 0; i < 10; i++) {
+        if (B_0019FCF8[i] == p) {
+            B_0019FCF8[i] = 0;
+            return;
+        }
+    }
+    __asm__ __volatile__("break 0");
 }
