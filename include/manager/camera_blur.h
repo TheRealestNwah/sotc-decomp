@@ -22,5 +22,21 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
                 float zoom);
 float GetBlurRadius(void *camera, float z, float x);
 void cameraBlur(int force, float speed);
+void skipBlur(int skip);
+void setFadeColor(int color);
+void setFadeLayer(int layer);
+void cameraBlurClearIntensityArray(void);
+void *getCameraBlurSw(void);
+void *getBlurAlsoChara(void);
+void *getBlurWorkSize(void);
+void *getNBlurPlanes(void);
+void *getBlurIntensity(void);
+void *getBlurZBase(void);
+void *getBlurMinThreshold(void);
+void *getBlurMaxThreshold(void);
+void *getBlurShutterSpeed(void);
+void *getBlurXYZRatio(void);
+void *getBlurCamMoveThreshold(void);
+float getBankAngle(char *camera, float *v);
 
 #endif /* MANAGER_CAMERA_BLUR_H */
