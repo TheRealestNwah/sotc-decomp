@@ -49,11 +49,11 @@ static int func_000B76A8(SmallWork *w, float a, float b)
     ObjLayout *lc = GetLayoutClass(isysGetThisSubThread());
     float ang;
 
-    ang = a * *(float *)(((char *)w->param) + 0x10) * gcGlobalVar.dt;
+    ang = a * w->param->x10 * gcGlobalVar.dt;
     if (ang < 0.0f ? ang < -170.0f : ang > 170.0f) {
         ang = ang < 0.0f ? -170.0f : 170.0f;
     }
-    SetQuaternionByAxisRotateVWithNoRegularize(w->x280, (int)(b * 32768.0f / 3.1415926f), w->x270);
+    SetQuaternionByAxisRotateVWithNoRegularize(w->x280, (int)(b * 32768.0f / 3.1415926f), (char *)&w->x270);
     SetQuaternionByAxisRotateVWithNoRegularize(&ry, (int)(ang * 32768.0f / 180.0f), &YUnitVector);
     tmp.q = *(s128 *)lc->worldQuat;
     vu0_quatMul(&tmp, w->x290, &tmp);
@@ -111,7 +111,7 @@ static void func_000B78C8(SmallWork *w)
     th = isysGetThisSubThread();
     cc = GetCharacterClass(th);
     lay = GetLayoutClass(th);
-    h = w->x24C - w->x1A4 - *(float *)((char *)w + 0x60) + *(float *)(((char *)w->param) + 8);
+    h = w->x24C - w->x1A4 - w->x60 + *(float *)((char *)w->param + 8);
     if (w->x248 != 0 && h <= (lay->worldPos)[1]) {
         int one;
         quatRotateVector(&w->x1C0, w->x1B0, &YUnitVector);
@@ -121,26 +121,26 @@ static void func_000B78C8(SmallWork *w)
             register s128 rotated __asm__("$2") = w->x1C0.q;
             register Vec4 *inv __asm__("$3") = &YUnitVectorInv;
             w->x244 = one;
-            *(s128 *)((char *)w + 0x1D0) = rotated;
+            w->x1D0.q = rotated;
             hh = w->x24C;
             w->x1F0.q = inv->q;
         }
         __asm__ __volatile__("");
         {
             register float *lp __asm__("$3") = lay->worldPos;
-            *(float *)((char *)w + 0x1E0) = lp[0];
+            w->x1E0.f[0] = lp[0];
         }
-        *(float *)((char *)w + 0x1E4) = hh;
+        w->x1E0.f[1] = hh;
         __asm__ __volatile__("" ::: "memory");
-        *(float *)((char *)w + 0x1E8) = (lay->worldPos)[2];
+        w->x1E0.f[2] = (lay->worldPos)[2];
         return;
     }
     if (w->x244 != 0) {
         vu0_sub4(&d, cc + 0x1000, (char *)lay->worldPos);
         quatRotateVector(&w->x1C0, w->x1B0, &d);
-        vu0_normalize3(w->x1D0, (char *)&w->x1C0);
+        vu0_normalize3((char *)&w->x1D0, (char *)&w->x1C0);
         w->x1F0.q = GetCollisionDBPlane(cc + 0xFF8)->q;
-        *(s128 *)((char *)w + 0x1E0) = *(s128 *)(cc + 0x1000);
+        w->x1E0.q = *(s128 *)(cc + 0x1000);
     }
 }
 
@@ -161,7 +161,7 @@ static inline int isNeg(SmallWork *w, SmallWork *o)
         else
             r = 0;
     } else
-        r = *(float *)((char *)o + 0x48) + *(float *)((char *)w + 0x34) <= 0.0f;
+        r = o->x48 + w->x34 <= 0.0f;
     return r;
 }
 
@@ -174,7 +174,7 @@ static inline int isPos(SmallWork *w, SmallWork *o)
         else
             r = 0;
     } else
-        r = 0.0f <= *(float *)((char *)o + 0x48) - *(float *)((char *)w + 0x34);
+        r = 0.0f <= o->x48 - w->x34;
     return r;
 }
 
@@ -188,7 +188,7 @@ static int func_000B7B08(SmallWork *w, SmallWork *o)
 
 static inline int isNear(SmallWork *w)
 {
-    return w->x114 <= *(float *)((char *)w + 0x30) * 0x1.999998p-1f;
+    return w->x114 <= w->x30 * 0x1.999998p-1f;
 }
 
 static inline int isFront(SmallWork *w)
@@ -209,7 +209,7 @@ static inline int isFar(SmallWork *w)
 }
 
 static inline int canSee(SmallWork *w)
-{ if (w->x244 != 0 && *(float *)((char *)w + 0x1D0) > 0.0f) return 1; return 0; }
+{ if (w->x244 != 0 && w->x1D0.f[0] > 0.0f) return 1; return 0; }
 
 static inline int isStraight(float x)
 { if (x < 0.0f) { if (!(x < -0x1.fae146p-1f)) goto one; }
@@ -222,9 +222,9 @@ static inline int isDiag(float x)
   return 1; zero: return 0; }
 
 static inline int dirL(SmallWork *w, char *d){ if (w->x244 != 0) { if (isDiag(w->x1F0.f[1])) return w->x1C0.f[1] < 0.0f; return 0; }
-  return *(float *)(d + 0x48) + *(float *)((char *)w + 0x34) <= 0.0f; }
+  return *(float *)(d + 0x48) + w->x34 <= 0.0f; }
 static inline int dirR(SmallWork *w, char *d){ if (w->x244 != 0) { if (isDiag(w->x1F0.f[1])) return w->x1C0.f[1] > 0.0f; return 0; }
-  return *(float *)(d + 0x48) - *(float *)((char *)w + 0x34) >= 0.0f; }
+  return *(float *)(d + 0x48) - w->x34 >= 0.0f; }
 static inline int canApproach(SmallWork *w)
 {
     int r;
@@ -238,7 +238,7 @@ static inline int inRange(SmallWork *w)
 {
     int r = 0;
     if (w->x264 <= w->x260)
-        r = w->x210 <= *(float *)(((char *)w->param) + 0x14) * w->x260;
+        r = w->x210 <= w->param->x14 * w->x260;
     return r;
 }
 
@@ -275,14 +275,14 @@ static void func_000B7C58(SmallWork *w)
             } else if (canSee(w)) {
                 if (isStraight(w->x1F0.f[1]))
                     w->x164 = 8;
-                else if (*(int *)(((char *)w->param) + 0xC) != 0)
+                else if (w->param->xC != 0)
                     w->x164 = 0xA;
-            } else if (*(int *)(((char *)w->param) + 0xC) != 0 && func_000B7B08(w, w->xD0)) {
+            } else if (w->param->xC != 0 && func_000B7B08(w, w->xD0)) {
                 w->x164 = 0xA;
             } else if (w->x188 < w->x18C && isNear(w)) {
                 if (w->x180 < w->x184 && w->x2F4 == 0)
                     w->x164 = 4;
-                else if (*(int *)(((char *)w->param) + 0xC) != 0)
+                else if (w->param->xC != 0)
                     w->x164 = 0xA;
             }
         } else {
@@ -304,14 +304,14 @@ static void func_000B7C58(SmallWork *w)
                 if (canSee(w)) {
                     if (isStraight(w->x1F0.f[1]))
                         w->x164 = 8;
-                    else if (*(int *)(((char *)w->param) + 0xC) != 0)
+                    else if (w->param->xC != 0)
                         w->x164 = 0xA;
                 } else
                     w->x164 = 1;
             } else if (canSee(w)) {
                 if (isStraight(w->x1F0.f[1]))
                     w->x164 = 9;
-                else if (*(int *)(((char *)w->param) + 0xC) != 0)
+                else if (w->param->xC != 0)
                     w->x164 = 0xA;
             } else if (canApproach(w)) {
                 w->x164 = 6;
@@ -467,59 +467,59 @@ static inline void calcAccelPair(float *pa, float *pb, float v0, float v1, float
    constant final speed and the one under constant acceleration. */
 static float func_000B8850(SmallWork *w)
 {
-    char *param;
+    AIParam *param;
     float t;
 
-    t = AI_GetTimeOfCurrMotion(GetCharacterClass(isysGetThisSubThread()), *(float *)((char *)(*(char **)((char *)w + 0x64)) + 0x68));
+    t = AI_GetTimeOfCurrMotion(GetCharacterClass(isysGetThisSubThread()), *(float *)((char *)((char *)w->param) + 0x68));
     if (t <= 0.0f) {
-        *(float *)((char *)w + 0x2B0) = 0.0f;
-        *(float *)((char *)w + 0x2B4) = 0.0f;
-        *(float *)((char *)w + 0x2C0) = 0.0f;
-        *(float *)((char *)w + 0x2C4) = 0.0f;
-        *(float *)((char *)w + 0x2BC) = 0.0f;
+        w->x2B0 = 0.0f;
+        w->x2B4 = 0.0f;
+        w->x2C0 = 0.0f;
+        w->x2C4 = 0.0f;
+        w->x2BC = 0.0f;
         return t;
     }
-    if ((unsigned)(*(int *)((char *)w + 0x178) - 0x1E) < 2) {
+    if ((unsigned)(w->x178 - 0x1E) < 2) {
         float v0, v1, lo, hi, dist;
 
-        param = *(char **)((char *)w + 0x64);
-        *(float *)((char *)w + 0x2BC) = t;
-        v0 = *(float *)((char *)w + 0x210);
-        v1 = v0 * *(float *)((char *)param + 0x74);
+        param = ((char *)w->param);
+        w->x2BC = t;
+        v0 = w->x210;
+        v1 = v0 * param->x74;
         lo = v1 * t;
         hi = (v0 + v1) * 0.5f * t;
-        dist = lo + (hi - lo) * *(float *)((char *)param + 0x70);
-        calcAccelPair(&*(float *)((char *)w + 0x2B0), &*(float *)((char *)w + 0x2B4), v0, v1, dist, t);
-        *(float *)((char *)w + 0x2C0) = 0.0f;
-        *(float *)((char *)w + 0x2C4) = 0.0f;
+        dist = lo + (hi - lo) * param->x70;
+        calcAccelPair(&w->x2B0, &w->x2B4, v0, v1, dist, t);
+        w->x2C0 = 0.0f;
+        w->x2C4 = 0.0f;
     } else {
         float v0, v1, part, lo, hi, dist, end;
 
-        param = *(char **)((char *)w + 0x64);
-        v0 = *(float *)((char *)w + 0x210);
-        *(float *)((char *)w + 0x2BC) = t * *(float *)((char *)param + 0x78);
-        *(float *)((char *)w + 0x2CC) = t * (1.0f - *(float *)((char *)param + 0x84));
-        v1 = v0 * *(float *)((char *)param + 0x80);
-        part = t * *(float *)((char *)param + 0x78);
+        param = ((char *)w->param);
+        v0 = w->x210;
+        w->x2BC = t * param->x78;
+        w->x2CC = t * (1.0f - param->x84);
+        v1 = v0 * param->x80;
+        part = t * param->x78;
         lo = v1 * part;
         hi = (v0 + v1) * 0.5f * part;
-        dist = lo + (hi - lo) * *(float *)((char *)param + 0x7C);
-        calcAccelPair(&*(float *)((char *)w + 0x2B0), &*(float *)((char *)w + 0x2B4), v0, v1, dist, part);
+        dist = lo + (hi - lo) * param->x7C;
+        calcAccelPair(&w->x2B0, &w->x2B4, v0, v1, dist, part);
 
-        param = *(char **)((char *)w + 0x64);
-        v1 = *(float *)((char *)param + 0x90) + *(float *)((char *)w + 0x210) * *(float *)((char *)param + 0x8C);
-        part = t * *(float *)((char *)param + 0x84);
-        end = *(float *)((char *)w + 0x218);
+        param = ((char *)w->param);
+        v1 = param->x90 + w->x210 * param->x8C;
+        part = t * param->x84;
+        end = w->x218;
         lo = end * part;
         hi = (v1 * 3.0f - end) * 0.5f * part;
-        dist = lo + (hi - lo) * *(float *)((char *)param + 0x88);
-        if (*(int *)((char *)w + 0x178) == 0x1C)
-            calcAccelPair(&*(float *)((char *)w + 0x2C0), &*(float *)((char *)w + 0x2C4), end, v1, dist, part);
+        dist = lo + (hi - lo) * param->x88;
+        if (w->x178 == 0x1C)
+            calcAccelPair(&w->x2C0, &w->x2C4, end, v1, dist, part);
         else
-            calcAccelPair(&*(float *)((char *)w + 0x2C0), &*(float *)((char *)w + 0x2C4), end, -v1, -dist, part);
+            calcAccelPair(&w->x2C0, &w->x2C4, end, -v1, -dist, part);
     }
-    *(float *)((char *)w + 0x2B8) = *(float *)((char *)w + 0x210);
-    *(float *)((char *)w + 0x2C8) = *(float *)((char *)w + 0x218);
+    w->x2B8 = w->x210;
+    w->x2C8 = w->x218;
     return t;
 }
 
@@ -553,7 +553,7 @@ static inline int isLeft(SmallWork *w, int side, char *p)
         }
         return 0;
     }
-    return *(float *)(p + 0x48) + *(float *)((char *)w + 0x34) <= 0.0f;
+    return *(float *)(p + 0x48) + w->x34 <= 0.0f;
 }
 
 static inline int isRight(SmallWork *w, int side, char *p)
@@ -564,7 +564,7 @@ static inline int isRight(SmallWork *w, int side, char *p)
         }
         return 0;
     }
-    return *(float *)(p + 0x48) - *(float *)((char *)w + 0x34) >= 0.0f;
+    return *(float *)(p + 0x48) - w->x34 >= 0.0f;
 }
 
 static inline void quatRotate(float *out, float *vec, float *quat)
@@ -632,17 +632,17 @@ static void func_000B8AF8(SmallWork *w, int unused)
     *(int *)&w->x234 = 0;
     *(int *)&w->x238 = 0;
     *(int *)&w->x19C = 0;
-    *(int *)((char *)w + 0x198) = 0;
-    *(s128 *)((char *)w + 0x200) = ZeroVector;
+    w->x198 = 0;
+    w->x200.q = ZeroVector;
     kind = w->x16C;
     w->x178 = kind;
     switch (mode) {
     case 3:
         w->x240 = 0;
-        w->x180 = *(float *)(((char *)w->param) + 0xB0) + *(float *)(((char *)w->param) + 0xB4) * iosGetRandom();
-        w->x188 = *(float *)(((char *)w->param) + 0xA4) + *(float *)(((char *)w->param) + 0xA8) + *(float *)(((char *)w->param) + 0xAC) * iosGetRandom();
-        w->x2E8 = AI_GetAccelA_at0(w->x210, 0.0f, *(float *)(((char *)w->param) + 0xA4));
-        w->x2EC = AI_GetAccelB_at0(w->x210, 0.0f, *(float *)(((char *)w->param) + 0xA4));
+        w->x180 = w->param->xB0 + w->param->xB4 * iosGetRandom();
+        w->x188 = w->param->xA4 + w->param->xA8 + w->param->xAC * iosGetRandom();
+        w->x2E8 = AI_GetAccelA_at0(w->x210, 0.0f, w->param->xA4);
+        w->x2EC = AI_GetAccelB_at0(w->x210, 0.0f, w->param->xA4);
         w->x2F0 = w->x210;
         break;
     case 4:
@@ -653,7 +653,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
     case 1:
         w->x240 = 0;
         w->x174 = 0x10;
-        w->x188 = *(float *)(((char *)w->param) + 0x4C) * iosGetRandom();
+        w->x188 = w->param->x4C * iosGetRandom();
         func_000B8728(w);
         back = isNear(w) ? 0 : isBehind(w);
         if (back)
@@ -691,10 +691,10 @@ static void func_000B8AF8(SmallWork *w, int unused)
         y = w->x24C;
         __asm__("");
         y -= *(float *)((char *)layout->worldPos + 4);
-        if (y < *(float *)((char *)w + 0x60)) {
-            w->x2A0 = *(float *)(((char *)w->param) + 0x58) * 0.017453293f;
+        if (y < w->x60) {
+            w->x2A0 = w->param->x58 * 0.017453293f;
         } else {
-            w->x2A0 = (*(float *)(((char *)w->param) + 0x58) + (*(float *)(((char *)w->param) + 0x54) - *(float *)(((char *)w->param) + 0x58)) * iosGetRandom()) * 0.017453293f;
+            w->x2A0 = (w->param->x58 + (w->param->x54 - w->param->x58) * iosGetRandom()) * 0.017453293f;
         }
         {
             char *p = w->xD0;
@@ -713,7 +713,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
             w->x170 = 0x11;
         else
             w->x170 = 0x12;
-        *(s128 *)((char *)w + 0x270) = w->x130.q;
+        w->x270.q = w->x130.q;
         if (w->x174 == 0x13) {
             if (w->x170 == 0x11)
                 r = w->x2A0;
@@ -734,7 +734,7 @@ static void func_000B8AF8(SmallWork *w, int unused)
     }
     case 12:
         w->x240 = 0;
-        w->x188 = *(float *)(((char *)w->param) + 0x64) + (*(float *)(((char *)w->param) + 0x60) - *(float *)(((char *)w->param) + 0x64)) * iosGetRandom();
+        w->x188 = w->param->x64 + (w->param->x60 - w->param->x64) * iosGetRandom();
         func_000B8728(w);
         break;
     case 11: {
@@ -822,7 +822,7 @@ static inline void move(SmallWork *o, float speed)
         *vel = o->x2AC + o->x2A4 * 0.16666666f * t * t * t +
                o->x2A8 * 0.5f * t * t;
     else
-        AI_UpdateVelocity(vel, speed, *(float *)(((char *)o->param) + 0x5C));
+        AI_UpdateVelocity(vel, speed, o->param->x5C);
 }
 
 /* Forward velocity for actions 0x13 and 0x14, signed by the direction b (0x11 or 0x12). */
@@ -919,24 +919,24 @@ static void func_000B9798(SmallWork *o)
     float d;
 
     s = *(float *)((char *)(((char *)o->param)) + 0x68);
-    *(float *)((char *)o + 0x260) = s;
+    o->x260 = s;
     AI_UpdateVelocity(&o->x264, s, *(float *)((char *)(((char *)o->param)) + 0x6C));
     if ((unsigned int)(o->x178 - 0x1E) < 2) {
-        t = *(float *)((char *)o + 0x18C);
-        *(float *)((char *)o + 0x210) = *(float *)((char *)o + 0x2B8) + *(float *)((char *)o + 0x2B0) * 0.5f * t * t + *(float *)((char *)o + 0x2B4) * t;
+        t = o->x18C;
+        o->x210 = o->x2B8 + o->x2B0 * 0.5f * t * t + o->x2B4 * t;
         AI_UpdateVelocity(v, *(float *)((char *)(((char *)o->param)) + 0x40), *(float *)((char *)(((char *)o->param)) + 0x3C));
         AI_UpdateVelocity(&o->x218, 0.0f, *v);
         return;
     }
-    t = *(float *)((char *)o + 0x18C);
-    if (t <= *(float *)((char *)o + 0x2BC))
-        *(float *)((char *)o + 0x210) = *(float *)((char *)o + 0x2B8) + *(float *)((char *)o + 0x2B0) * 0.5f * t * t + *(float *)((char *)o + 0x2B4) * t;
+    t = o->x18C;
+    if (t <= o->x2BC)
+        o->x210 = o->x2B8 + o->x2B0 * 0.5f * t * t + o->x2B4 * t;
     else
         AI_UpdateVelocity(&o->x210, 0.0f, 0.1f);
-    t = *(float *)((char *)o + 0x18C);
-    if (*(float *)((char *)o + 0x2CC) <= t) {
-        d = t - *(float *)((char *)o + 0x2CC);
-        *(float *)((char *)o + 0x218) = *(float *)((char *)o + 0x2C8) + *(float *)((char *)o + 0x2C0) * 0.5f * d * d + *(float *)((char *)o + 0x2C4) * d;
+    t = o->x18C;
+    if (o->x2CC <= t) {
+        d = t - o->x2CC;
+        o->x218 = o->x2C8 + o->x2C0 * 0.5f * d * d + o->x2C4 * d;
     }
     if (o->xC != 0)
         return;
@@ -1001,8 +1001,8 @@ static void func_000B9B00(SmallWork *o)
         }
         v = a * 0.5f;
     }
-    hi = v * (*(AIParam **)((char *)o + 0x64))->x50;
-    lo = (1.0f - v) * (*(AIParam **)((char *)o + 0x64))->x50;
+    hi = v * (o->param)->x50;
+    lo = (1.0f - v) * (o->param)->x50;
     r1 = iosGetRandom() * 5.0f;
     r = iosGetRandom();
     isysGetThisSubThread();
@@ -1017,14 +1017,14 @@ static void func_000B9B00(SmallWork *o)
         o->x190 = r1;
         o->x194 = 0.0f;
     }
-    func_000B91C0(o, (*(AIParam **)((char *)o + 0x64))->x44, 1.0f);
-    AI_GetRandomVelocity(&o->x260, (char *)o + 0x198, (char *)o + 0x19C, (*(AIParam **)((char *)o + 0x64))->x18, (*(AIParam **)((char *)o + 0x64))->x1C, 1.0f, (*(AIParam **)((char *)o + 0x64))->x48);
-    func_000B9548(o, o->x260, &o->x210, *(float *)((char *)o + 0x23C));
+    func_000B91C0(o, (o->param)->x44, 1.0f);
+    AI_GetRandomVelocity(&o->x260, (char *)&o->x198, (char *)&o->x19C, (o->param)->x18, (o->param)->x1C, 1.0f, (o->param)->x48);
+    func_000B9548(o, o->x260, &o->x210, o->x23C);
 }
 
 static inline int isWithin(SmallWork *o)
 {
-    return o->x114 <= *(float *)((char *)o + 0x30) * 0.8f;
+    return o->x114 <= o->x30 * 0.8f;
 }
 
 /* Picks the turn action for a threat that is far or behind. */
@@ -1068,7 +1068,7 @@ static int func_000B9E08(SmallWork *o)
     int dir;
 
     isysGetThisSubThread();
-    near = o->x114 <= *(float *)((char *)o + 0x30) * 0.8f;
+    near = o->x114 <= o->x30 * 0.8f;
     if (near) {
         if (o->xB0 < 8.0f) {
             dir = o->x88 >= 0.0f ? 0x16 : 0x15;
@@ -1128,7 +1128,7 @@ static void func_000B9F18(SmallWork *o)
     else if (k == 0x1F)
         o->x170 = 0x18;
     func_000B9798(o);
-    AI_UpdateVelocity(&o->x26C, 0.0f, *(float *)(((char *)o->param) + 0x5C));
+    AI_UpdateVelocity(&o->x26C, 0.0f, o->param->x5C);
 }
 
 static inline void decay(float *v)
@@ -1183,7 +1183,7 @@ static void func_000BA290(SmallWork *w)
 {
     register char *a0 __asm__("$4");
     int th = isysGetThisSubThread();
-    ObjLayout *tl = GetLayoutClass(*(int *)((char *)w + 0x40));
+    ObjLayout *tl = GetLayoutClass(w->x40);
     ObjLayout *lc = GetLayoutClass(th);
     char *cc = GetCharacterClass(th);
     char *ndir;
@@ -1194,12 +1194,12 @@ static void func_000BA290(SmallWork *w)
     float len;
     register int b __asm__("$3");
 
-    if (AI_PlayerParentFlag(th, *(int *)((char *)w + 0x40)) != 0) {
-        char *d = ((char *)w->param);
+    if (AI_PlayerParentFlag(th, w->x40) != 0) {
+        AIParam *d = ((char *)w->param);
         w->x2F4 = 1;
-        w->x2FC = *(float *)(d + 0xB8);
-        w->x2F8 = *(float *)(d + 0xBC);
-        w->x300 = *(float *)(d + 0xC0);
+        w->x2FC = d->xB8;
+        w->x2F8 = d->xBC;
+        w->x300 = d->xC0;
     } else {
         w->x2F4 = 0;
         w->x2FC = 0.0f;
@@ -1220,13 +1220,13 @@ static void func_000BA290(SmallWork *w)
     w->x140.q = w->x130.q;
     ndir = (char *)&w->x140;
     __asm__ __volatile__("" : : : "memory");
-    *(int *)((char *)w + 0x144) = 0;
+    *(int *)&w->x140.f[1] = 0;
     vu0_unit3(ndir);
     conj = w->x1B0;
     vu0_quatConj(conj, (char *)lc->worldQuat);
     dirq = (char *)&w->x130;
     AI_GetSmallAnimalAIParam(w->x70, (char *)tl->worldPos, (char *)lc->worldPos, conj, dirq, ndir);
-    AI_GetSmallAnimalAIParam(w->xD0, w->x14 + 0xC, (char *)lc->worldPos, conj, dirq, ndir);
+    AI_GetSmallAnimalAIParam(w->xD0, (char *)&w->x20, (char *)lc->worldPos, conj, dirq, ndir);
     len = vu0_length3b(tl->vel);
     w->x1A0 = len;
     __asm__ __volatile__("" : : : "memory");
@@ -1277,16 +1277,16 @@ static void func_000BA520(SmallWork *w)
         r = 0.1f;
     SCRSetCharaMotionPlaySpeedRatioDirect(th, r);
     func_000B76A8(w, w->x23C, w->x26C);
-    k = *(float *)((char *)w + 0x60);
+    k = w->x60;
     lc = GetLayoutClass(th);
-    AI_GetMotionBasicVelocity(w->x200, GetCharacterClass(th) + 0x9E0, w->x264);
+    AI_GetMotionBasicVelocity((char *)&w->x200, GetCharacterClass(th) + 0x9E0, w->x264);
     if ((unsigned int)(w->x15C - 0xE) < 2) {
-        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, (Vec4 *)(w->x200));
+        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, &w->x200);
         vu0_add3(&v, (char *)&w->x220, &v);
     } else {
-        vu0_add3(&v, (char *)&w->x210, w->x200);
+        vu0_add3(&v, (char *)&w->x210, (char *)&w->x200);
         quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, &v);
-        *(s128 *)((char *)w + 0x220) = v.q;
+        *(s128 *)&w->x220 = v.q;
     }
     if (w->x2F4 != 0)
         k *= 0.5f;
@@ -1297,7 +1297,7 @@ static void func_000BA520(SmallWork *w)
 
     th2 = isysGetThisSubThread();
     lay = GetLayoutClass(th2);
-    h = w->x24C - w->x1A4 + *(float *)(((char *)w->param) + 8);
+    h = w->x24C - w->x1A4 + *(float *)((char *)w->param + 8);
     if (h < ((float *)(char *)lay->worldPos)[1]) {
         char *cc = GetCharacterClass(th2);
         register int f asm("$3");
@@ -1315,18 +1315,18 @@ static void func_000BA520(SmallWork *w)
 
     lay3 = GetLayoutClass(isysGetThisSubThread());
     pos = (char *)lay3->worldPos;
-    dsq = vu0_distSq(pos, w->x14 + 0xC);
-    dy = ((float *)pos)[1] - *(float *)((char *)w + 0x24);
-    if (*(float *)((char *)w + 0x30) * *(float *)((char *)w + 0x30) < dsq) {
-        vu0_sub3(&e, pos, w->x14 + 0xC);
+    dsq = vu0_distSq(pos, (char *)&w->x20);
+    dy = ((float *)pos)[1] - w->x20.f[1];
+    if (w->x30 * w->x30 < dsq) {
+        vu0_sub3(&e, pos, (char *)&w->x20);
         vu0_normalize3(&e, &e);
-        vu0_scale4(&e, &e, *(float *)((char *)w + 0x30));
-        vu0_add3((char *)lay3->worldPos, w->x14 + 0xC, &e);
+        vu0_scale4(&e, &e, w->x30);
+        vu0_add3((char *)lay3->worldPos, (char *)&w->x20, &e);
     }
-    lim = *(float *)((char *)w + 0x34);
+    lim = w->x34;
     if (((dy < 0.0f) ? -dy : dy) > lim) {
         float *p = (float *)(char *)lay3->worldPos;
-        float b = *(float *)((char *)w + 0x24);
+        float b = w->x20.f[1];
         if (dy < 0.0f) {
             float nl = -lim;
             __asm__("" : "+f"(nl));
@@ -1429,8 +1429,8 @@ static void func_000BA980(SmallWork *w)
         break;
     case 2:
         func_000B9798(w);
-        { char *nv; char *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z), "+r"(d));
-          nv = (char *)&w->x26C; __asm__("" : "+r"(nv), "+r"(d)); AI_UpdateVelocity(nv, z, *(float *)(d + 0x5C)); }
+        { char *nv; AIParam *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z), "+r"(d));
+          nv = (char *)&w->x26C; __asm__("" : "+r"(nv), "+r"(d)); AI_UpdateVelocity(nv, z, d->x5C); }
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
@@ -1453,7 +1453,7 @@ static void func_000BA980(SmallWork *w)
         else if (r == 0x1F)
             w->x170 = 0x18;
         func_000B9798(w);
-        AI_UpdateVelocity(&w->x26C, 0.0f, *(float *)(((char *)w->param) + 0x5C));
+        AI_UpdateVelocity(&w->x26C, 0.0f, w->param->x5C);
         s = w->x164;
         if (s == 1)
             w->x16C = 0x1A;
@@ -1473,8 +1473,8 @@ static void func_000BA980(SmallWork *w)
         } else {
             if (0.0f <= w->x88) w->x170 = 0x12; else w->x170 = 0x11;
         }
-        func_000B91C0(w, *(float *)(((char *)w->param) + 0x44), 1.0f);
-        v = *(float *)(((char *)w->param) + 0x1C);
+        func_000B91C0(w, w->param->x44, 1.0f);
+        v = w->param->x1C;
         w->x260 = v;
         func_000B9548(w, v, &w->x210, w->x23C);
         s = w->x164;
@@ -1506,9 +1506,9 @@ static void func_000BA980(SmallWork *w)
             w->x16C = 0x1A;
         break;
     case 12: {
-        char *d = ((char *)w->param);
-        AI_GetRandomVelocity(&w->x260, w->x198, &w->x19C,
-                             *(float *)(d + 0x18), *(float *)(d + 0x1C), 1.0f, *(float *)(d + 0x48));
+        AIParam *d = ((char *)w->param);
+        AI_GetRandomVelocity(&w->x260, (char *)&w->x198, &w->x19C,
+                             d->x18, d->x1C, 1.0f, d->x48);
         func_000B9548(w, w->x260, &w->x210, w->x23C);
         s = w->x164;
         if (s == 11)
@@ -1526,7 +1526,7 @@ static void func_000BA980(SmallWork *w)
         if (tt <= w->x188)
             *p = w->x2AC + w->x2A4 * 0x1.555554p-3f * tt * tt * tt + w->x2A8 * 0.5f * tt * tt;
         else
-            { char *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z)); AI_UpdateVelocity(p, z, *(float *)(d + 0x5C)); }
+            { AIParam *d = ((char *)w->param); float z = 0.0f; __asm__("" : "+f"(z)); AI_UpdateVelocity(p, z, d->x5C); }
         if (w->x164 == 1)
             w->x16C = 0x1A;
         break;
