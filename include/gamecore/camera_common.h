@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "gamecore/camera_default_angle.h"
+#include "camera_work.h"
 
 /* GAMECORE camera common code (src/xff/GAMECORE/camera_common.c). Names of fields and types are descriptive; a field
  * named xNN is at offset 0xNN and its meaning is unknown. */
@@ -249,12 +250,11 @@ void CAM_get_interp_cam_and_look_at_posi(CameraVec *outCam, CameraVec *outLook, 
 void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 *src, char *cm, void *col, int mode);
 float CAM_doit_aim_angle_rot(AimRot *w, int mode, float cur, float center, float a2, float width, float velA,
                              float velB, float range, float expo, float dt);
-int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *c, int a1, char *p2, int a3, int t0,
-                                                              int t1, float f12, float f13);
+int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *c, int a1, char *p2, int a3, int t0, int t1, float f12, float f13);
 void CAM_reset_target_offset(TargetOffset *p);
-void CAM_doit_target_offset(TargetOffset *ctl, char *cam, int a2, int a3, float f);
-void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, char *cam, int a2, void *col, float f);
-void CAM_doit_view_cut_avoid_cntrl(int *w, char *ctx, char **pp, float dt);
+void CAM_doit_target_offset(TargetOffset *ctl, CameraWork *cam, int a2, int a3, float f);
+void CAM_doit_post_update_new_camera_data_target_offset(TargetOffset *ctl, CameraWork *cam, int a2, void *col, float f);
+void CAM_doit_view_cut_avoid_cntrl(int *w, CameraWork *ctx, char **pp, float dt);
 void CAM_doit_obstacle_avoid_cntrl(ObstacleWork *w, void *cam, void *game, void *coll, float dt);
 void CAM_constructor_follow_rot(FollowRot *c);
 void setAspect(int unusedMode);
@@ -308,7 +308,7 @@ int CAM_get_ground_contact_obj(int *p);
 int CAM_is_target_float(CameraTarget *camera, int count);
 int CAM_is_target_fast_moving(CameraTarget *camera);
 void CAM_constructor_target_visibility(TargetVisibility *c);
-void CAM_doit_objective_target_visibility(TargetVisibility *ctx, void *from, char *cam, void *arg, void *to);
+void CAM_doit_objective_target_visibility(TargetVisibility *ctx, void *from, CameraWork *cam, void *arg, void *to);
 int CAM_is_visible_now_target_visibility(TargetVisibility *arg0);
 int CAM_is_return_cam_posi_target_visibility(TargetVisibility *arg0);
 void CAM_init_camera_warp_cntrl(WarpCntrl *arg0, int arg1, int arg2, int arg3);
@@ -320,13 +320,12 @@ void CAM_act_warp_order_camera_warp_cntrl(WarpCntrl *arg0);
 void CAM_reset_view_cut_avoid_cntrl(ViewCut *p, int mode);
 float CAM_get_update_yaw_by_view_cut_avoid_cntrl(ViewCut *control, void *unused, char **parameters, float from,
                                                  float aim, float delta);
-float CAM_get_update_pitch_by_view_cut_avoid_cntrl(ViewCut *control, char *camera, char **parameters, float from,
-                                                   float aim, float delta);
+float CAM_get_update_pitch_by_view_cut_avoid_cntrl(ViewCut *control, CameraWork *camera, char **parameters, float from, float aim, float delta);
 int CAM_is_acting_view_cut_avoid_cntrl(int *arg0);
 void CAM_set_param_view_cut_avoid_cntrl(ViewCut *p, float f1, float f2);
 void CAM_reset_obstacle_avoid_cntrl(ObstacleWork *pa0);
-int CAM_is_need_obstacle_avoid_ofst(char *p);
-int CAM_act_avoid_rot_obstacle_avoid_cntrl(char *camera, CameraSettings **context);
+int CAM_is_need_obstacle_avoid_ofst(GameCamera *p);
+int CAM_act_avoid_rot_obstacle_avoid_cntrl(CameraWork *camera, CameraSettings **context);
 int CAM_is_use_obstacle_target_ofst_interp_coe(float fparg0, float fparg1);
 void CAM_constructor_base_look_at(BaseLookAt *p);
 void CAM_doit_base_look_at(void *a, void *b, void *cam, void *d, float t);
