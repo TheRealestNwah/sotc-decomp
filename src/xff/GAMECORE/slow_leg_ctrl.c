@@ -136,17 +136,17 @@ void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
     ((void (*)(int, char *, int *))func_0010FA18)(mot, w, t);
     analyzeMotionProperty(mot, R(8), &w->x44, &w->x48, 0, 1.0f, 0.0f);
     if (R(0x10) != 0) {
-        analyzeMotionProperty(mot, R(0x10), &w->x50, &w->x50.f[1], 0, 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0x10), &w->x50, &w->x54, 0, 1.0f, 0.0f);
     } else {
-        *(int *)((char *)w + 0x50) = 0;
-        *(int *)((char *)w + 0x54) = 0;
+        *(int *)&w->x50 = 0;
+        *(int *)&w->x54 = 0;
     }
     F(0x4C) = *(float *)(s + 0) * 0.0174532924f;
     F(0x58) = *(float *)(s + 0x18);
     F(0x38) = 1.0f;
     F(0x5C) = *(float *)(s + 0x1C);
     F(0x60) = *(float *)(s + 0x20);
-    analyzeMotionProperty(mot, R(4), 0, 0, &w->x80.f[2], 1.0f, 0.0f);
+    analyzeMotionProperty(mot, R(4), 0, 0, &w->x88, 1.0f, 0.0f);
     F(0x88) = __builtin_fabsf(F(0x88));
     _setStopCtrlModeBaseMoveWork(w, R(0x24));
     w->x64 = R(0x2C);
@@ -154,7 +154,7 @@ void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
     w->x70 = R(0x34);
     if (R(0xC) != 0) {
         w->x7C = 1;
-        analyzeMotionProperty(mot, R(0xC), &w->x80, 0, &w->x80.f[1], 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0xC), &w->x80, 0, &w->x84, 1.0f, 0.0f);
         F(0x80) = __builtin_fabsf(F(0x80));
         F(0x84) = __builtin_fabsf(F(0x84));
     } else {
@@ -163,10 +163,10 @@ void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
         F(0x84) = 0.0f;
     }
     if (R(0x14) != 0) {
-        analyzeMotionProperty(mot, R(0x14), &w->x80.f[3], 0, &w->x90, 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0x14), &w->x8C, 0, &w->x90, 1.0f, 0.0f);
         F(0x90) = __builtin_fabsf(F(0x90));
     } else {
-        *(int *)((char *)w + 0x8C) = 0;
+        *(int *)&w->x8C = 0;
         F(0x90) = 0.0f;
     }
     if (R(0x30) != 0) {
@@ -272,20 +272,20 @@ static void func_0010DF90(SlowLegTmp *w)
     if (((void *)w->target) == 0)
         return;
     if (*(void **)&w->x10 != 0) {
-        (*(Q4 *)((char *)w + 0x190)).q = (*((Q4 *)w->target)).q;
+        (*(Q4 *)&w->pos).q = (*((Q4 *)w->target)).q;
         vu0_sub4(d0, (char *)&w->pos, w->x4 + 0x30);
         vu0_sub4(d1, *(void **)&w->x10, (char *)&w->pos);
     } else {
         if (calcAttainPosForAttainRange(w, &idx, p, q, ((void *)w->target), own->x3C, 1)) {
             w->x164 = 1;
             w->x1C0 = 1;
-            (*(Q4 *)((char *)w + 0x170)).q = (*(Q4 *)q).q;
-            (*(Q4 *)((char *)w + 0x190)).q = (*(Q4 *)p).q;
+            (*(Q4 *)(w->x170)).q = (*(Q4 *)q).q;
+            (*(Q4 *)&w->pos).q = (*(Q4 *)p).q;
             calcAttainRangeData((char *)w + 0x1A0, w->x4 + 0x3E0, idx);
         } else {
-            (*(Q4 *)((char *)w + 0x190)).q = (*((Q4 *)w->target)).q;
+            (*(Q4 *)&w->pos).q = (*((Q4 *)w->target)).q;
             w->x164 = *(int *)(w->x4 + 0xA8);
-            (*(Q4 *)((char *)w + 0x170)).q = (*(Q4 *)(w->x4 + 0xB0)).q;
+            (*(Q4 *)(w->x170)).q = (*(Q4 *)(w->x4 + 0xB0)).q;
         }
         vu0_sub4(d0, (char *)&w->pos, *(void **)(*(char **)&w->x18 + 0x134));
         (*(Q4 *)d1).q = (*(Q4 *)d0).q;
@@ -318,29 +318,29 @@ static void func_0010DF90(SlowLegTmp *w)
         w->x15C = 0.0f;
     }
     m = w->x1C;
-    w->x140.f[0] = 0.0f;
-    w->x140.f[1] = 0.0f;
-    w->x140.f[2] = 0.0f;
-    w->x140.f[3] = 0.0f;
+    w->x140 = 0.0f;
+    w->x144 = 0.0f;
+    w->x148 = 0.0f;
+    w->x14C = 0.0f;
     w->x150 = 0.0f;
-    analyzeMotionProperty(w->x8, *(int *)m, &w->x140, &w->x140.f[1], 0, w->xB0, *(float *)(m + 0xC));
-    analyzeMotionPropertyFromKey2(w, *(int *)(ScriptCtrlDef_SCRStop + 4), &w->x140.f[3], &w->x150, 0);
+    analyzeMotionProperty(w->x8, *(int *)m, &w->x140, &w->x144, 0, w->xB0, *(float *)(m + 0xC));
+    analyzeMotionPropertyFromKey2(w, *(int *)(ScriptCtrlDef_SCRStop + 4), &w->x14C, &w->x150, 0);
     {
         /* The Original loads w->0x1C into $v1 here. */
         register int *q __asm__("$3") = ((int *)w->x1C);
 
-        analyzeMotionProperty(w->x8, *q, 0, 0, &w->x140.f[2], 1.0f, 0.0f);
+        analyzeMotionProperty(w->x8, *q, 0, 0, &w->x148, 1.0f, 0.0f);
     }
     if (own->x30 == 0) {
         w->x1C8 = own->x44;
         w->x1CC = own->x48;
-        w->x1D0 = own->x80.f[0];
-        w->x1D4 = own->x80.f[1];
+        w->x1D0 = own->x80;
+        w->x1D4 = own->x84;
     } else {
-        w->x1C8 = own->x50.f[0];
-        w->x1CC = own->x50.f[1];
-        w->x1D0 = own->x80.f[3];
-        w->x1D4 = own->x90.f[0];
+        w->x1C8 = own->x50;
+        w->x1CC = own->x54;
+        w->x1D0 = own->x8C;
+        w->x1D4 = own->x90;
     }
     if (w->x1D8 != 0) {
         ObjLayout *l = GetLayoutClass(w->x1D8);
@@ -772,7 +772,7 @@ static void func_0010F710(SlowLegTmp *c, int mode)
         a = c->x158;
         b = -a;
         d = adjustAnglePI(c->x1DC - a);
-        if (*(int *)((char *)s + 0x9C) != 0 && fabsf(c->x158) > 1.5707963f &&
+        if (s->x9C != 0 && fabsf(c->x158) > 1.5707963f &&
             fabsf(d - b) >= 3.1415927f)
             a = c->x1DC;
         if (0.0f <= a)
@@ -845,28 +845,28 @@ static void func_0010FA18(int obj, SlowLegCtrl *w)
     _resetBaseMoveWork(obj, w);
     w->x30 = 0;
     w->x40 = 1.0f;
-    *(int *)((char *)w + 0x9C) = 0;
+    w->x9C = 0;
     w->x34 = 0;
     w->x74 = 0;
     w->x78 = 0;
     w->x3C = 0;
     func_0010FA88(w);
-    *(int *)((char *)w + 0x98) = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
+    w->x98 = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
 }
 
 static void func_0010FA88(SlowLegCtrl *p)
 {
-    *(int *)((char *)p + 0x94) = 0;
+    p->x94 = 0;
 }
 
 static void func_0010FA90(SlowLegTmp *p, u_long128 *target)
 {
     Vec4_func_0010FA90 d;
 
-    *(u_long128 *)((char *)p + 0x120) = *target;
+    *(u_long128 *)(p->x120) = *target;
     vu0_apply((char *)&p->x130, (char *)p + 0x20, target);
     vu0_sub4((char *)&p->x130, (char *)&p->x130, p->x110);
-    d.q = *(u_long128 *)((char *)p + 0x130);
+    d.q = *(u_long128 *)&p->x130;
     d.f[3] = 1.0f;
     d.f[1] = 0;
     p->x154 = vu0_length3(&d);
@@ -893,6 +893,6 @@ static void func_0010FB98(SlowLegTmp *o, float *r, float f)
     if ((0.0f <= t.out && 0.0f <= *r) || (t.out <= 0.0f && *r <= 0.0f)) {
         o->x160 = o->x154 / f;
     } else {
-        o->x160 = c->x50.f[2];
+        o->x160 = c->x58;
     }
 }
