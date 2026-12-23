@@ -159,6 +159,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `xff_splice.py`: splices compiled C functions into a Game module's asm, verifying they match
   - `port_compile.py`: counts the Game code files that compile for the port
   - `module_data.py`: generates the port's binding of a Game module's data (blocks with its symbols, and a relocation map) from the owner's XFF; output stays in the build folder
+  - `port_link.py`: generates what linking Game code for the port needs: every module's data binding, stubs that stop loudly for what's missing, and the resolver for pointers in the data
   - `loader_splice.py`: the same for the Loader's asm (`src/loader/`)
   - `try_compilers.py`: compiles C with candidate compilers/flags and diffs against the original functions
   - `progress.py`: refreshes the README progress table from each Game module's symbol table, relocations and the current spliced assembly (run `ninja check` first)
@@ -193,6 +194,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `tools/padview.c`: opens the window and prints the pad state, to check the mapping by hand (`SOTC_PORT_SDL` only)
   - `tools/soundcheck.c`: plays a synthetic arpeggio through the Sound driver, libsd, the SPU2 model and SDL3 audio, to check the chain by ear (`SOTC_PORT_SDL` only)
   - `vu0/`: VU0 macro mode in C. `vu0.c` is the port's side of `include/vu0.h` and `include/vu0_ext.h`; `vu0_regs.h` holds the registers, ACC, Q and one function per operation (`docs/vu0.md`, "The port")
+    `vu0_gpr.h` holds the EE registers and MMI operations Game code's own asm also uses; `tools/game_link.c` links GAMECORE whole (`cmake --build build/port --target game_link`, needs the XFFs in `iso/`; run it with the Disc image)
   - `sound/`: the Sound driver port (`docs/sound-driver.md`). `sd.h` is the libsd interface the driver calls; `iop_cpu.c` (R3000 interpreter), `irx.c` (IRX loader) and `sg2_ref.c` (the owner's `SG2IOPM1.IRX` on the interpreter) are its test oracle; `sg2drv.c` is the driver in C; `spu2.c` is the SPU2 model (voices, reverb and core mixer) and `sd_spu2.c` the libsd routines over it; `sound_out.c` (SDL3 audio, `SOTC_PORT_SDL` only) plays the model's output. `test_sg2_ref` and `test_sg2drv` read the driver from the Disc image in `SOTC_PORT_DISC_IMAGE` (default: the first `iso/*.iso`); without one, `test_sg2_ref` passes and `test_sg2drv` runs only its hand-worked checks
   - `tests/`: CTest programs on synthetic data (images, archives, threads, input)
 - `docs/findings.md`: what we know about the binaries, the compiler and the SDK
