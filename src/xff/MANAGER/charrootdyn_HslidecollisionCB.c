@@ -1,7 +1,3 @@
-/* Parked: 1 of 554 words differs, with -fno-strict-aliasing. The copy of to into to4 is stored
- * through the held address ($v1) here and as 0x70($sp) in the Original. Without q that store is
- * right, but the load of from then comes one instruction late. */
-#ifdef NONMATCHING
 #define FIELD(p, type, offset) (*(type *)((char *)(p) + (offset)))
 
 typedef int s128 __attribute__((mode(TI)));
@@ -82,14 +78,16 @@ static inline void sub3(void *out, void *a, void *b)
                          : "memory");
 }
 
-static inline void sub4(void *out, void *a, void *b)
+/* Listing from as an unused input keeps it in use past the copies, which orders the
+ * parameter saves like the Original. */
+static inline void segmentDelta(void *out, void *a, void *b, void *from)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          :
-                         : "r"(out), "r"(a), "r"(b)
+                         : "r"(out), "r"(a), "r"(b), "r"(from)
                          : "memory");
 }
 
@@ -254,15 +252,13 @@ int charrootdyn_HslidecollisionCB(SlideResult *out, Vec4 *from, Vec4 *to, Vec4 *
     Vec4 target;
     Vec4 start;
     int found;
-    Vec4 *p;
-    Vec4 *q;
+    Vec4 *q = &to4;
     char *bossInfo = out->bossInfo;
 
     FIELD(bossInfo, int, 0x30) = 0;
-    q = &to4;
     QWORD(&start4) = QWORD(from);
-    QWORD(q) = QWORD(to);
-    sub4(&moved, &to4, &start4);
+    QWORD(&to4) = QWORD(to);
+    segmentDelta(&moved, q, &start4, from);
     add3(&end, &to4, delta);
     end.y = to4.y;
     if (callback != 0)
@@ -381,4 +377,3 @@ int charrootdyn_HslidecollisionCB(SlideResult *out, Vec4 *from, Vec4 *to, Vec4 *
     sub3(&out->moved, &out->position, &moved);
     return found;
 }
-#endif
