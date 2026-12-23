@@ -1,22 +1,53 @@
+/* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "vu0.h"
+
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(16))) Vec4;
+
 typedef struct ScriptCtrlDef {
-    int pad0;
+    int unk0;
     int status;
 } ScriptCtrlDef;
 
 extern ScriptCtrlDef *ScriptCtrlDef_SCRStopL;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRStopR;
-extern char *GetSCRCharaAIWorkPtr(void);
+
+extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(int);
 extern char *GetLayoutClass(int);
 extern char *GetCharacterClass(int);
 extern int *GetAnimationClass(int);
+extern int getPointPosFromEvent(void *, int, Vec4 *);
+extern void setAttainmentPosAndDir(void *, Vec4 *, Vec4 *);
 extern void analyzeMotionProperty(int, int, float, float, int, int, float *);
 extern float iosGetATan2fExact(float, float);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
 
+void SCRFuncBirdSetLandingPos(void *obj, int from, int to)
+{
+    char *w = GetSCRCharaAIWorkPtr(obj) + 0x10;
+    Vec4 p1;
+    Vec4 p2;
+    Vec4 dir;
+
+    if (getPointPosFromEvent(w, from, &p1) && getPointPosFromEvent(w, to, &p2)) {
+        vu0_sub4(&dir, &p1, &p2);
+        dir.y = 0.0f;
+        vu0_normalize3(&dir, &dir);
+        dir.w = 1.0f;
+        setAttainmentPosAndDir(w, &p1, &dir);
+    }
+}
+
+void SCRFuncBirdInitRotMode(void *actor)
+{
+    *(int *)(GetSCRCharaAIWorkPtr(actor) + 0x41D0) = 1;
+}
+
 static inline void quatPosMatrix(void *m0, void *q, void *p)
 {
-    register void *m __asm__("$2") = m0;
+    register void *m __asm__("$2") = m0; /* the pin gives the matrix address its register */
 
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -85,35 +116,6 @@ static inline void invMatrix(void *m)
                          : : "r"(m) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
-static inline void applyMatrix(void *v0, void *m, void *v1)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(v0), "r"(v1), "r"(m) : "memory");
-}
-
-static inline void normalize(void *v0, void *v1)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v0), "r"(v1) : "memory");
-}
-
 void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
 {
     float mtx[4][4] __attribute__((aligned(16)));
@@ -124,9 +126,8 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     char *layout;
     char *cc;
     float ang;
-    register void *mA __asm__("$2");
 
-    ai = GetSCRCharaAIWorkPtr();
+    ai = ((char *(*)(void))GetSCRCharaAIWorkPtr)();
     ctrl = getSCRDataCtrlWork(chara);
     layout = GetLayoutClass(chara);
     cc = GetCharacterClass(chara);
@@ -143,15 +144,14 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
             *(int *)(ai + 0x41D0) = 2;
     }
     {
-    register int one __asm__("$3") = 1;
-    mA = mtx;
+    register int one __asm__("$3") = 1; /* pinned: keeps the store's register */
     *(int *)(ai + 0x41D0) = one;
     }
-    quatPosMatrix(mA, cc + 0x470, *(void **)(layout + 0x134));
+    quatPosMatrix(mtx, cc + 0x470, *(void **)(layout + 0x134));
     invMatrix(mtx);
-    applyMatrix(dir, mtx, ctrl + 0x4030);
+    vu0_apply(dir, mtx, ctrl + 0x4030);
     dir[1] = 0.0f;
-    normalize(dir, dir);
+    vu0_normalize3(dir, dir);
     ang = iosGetATan2fExact(dir[0], dir[2]);
     if (ang > limit * 0.017453293f && *(int *)(ai + 0x41D0) != 0) {
         CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRStopR->status);

@@ -1,7 +1,16 @@
+/* The Minotaur's weapon object: creation and per-frame update. */
+#include "vu0.h"
+
 typedef struct Ptn Ptn;
 extern Ptn rootPtn;
 extern int ScriptLayoutObjDef_MINOTAUR_WEAPON;
 extern char gcGlobalVar[];
+extern void *isysGetThisSubThread(void);
+extern void *GetLayoutClass(void *);
+extern void UpdateLayoutClassPastSimpleGeometry(void *);
+extern void UpdateLayoutClassParentGeometry(void *, int, int);
+extern void UpdateLayoutClassSimpleGeometry(void *, float);
+extern void scrRun(void);
 extern char ZeroPoint[], IdentityQuaternion[], XUnitVector[];
 typedef struct { int a, b, c, d, e, f, g, h, i, j, k, l, m, n, o; } MParam;
 extern void *initScriptLayoutObj(Ptn *, int, MParam *, int, int, void *, int);
@@ -10,19 +19,12 @@ extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern void GetMotionNodeQuaternionPosToolCoord(float *, float *, void *, int, int);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, void *);
 
-#define VU_QUAT_MUL(dst, a, b)     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"                          "lqc2 vf12, 0x0(%1)\n"                          "vmul.xyzw vf13, vf11, vf12\n"                          "vaddy.x vf13, vf13, vf13y\n"                          "vaddz.x vf13, vf13, vf13z\n"                          "vsubx.w vf13, vf13, vf13x\n"                          "vmulw.xyz vf14, vf12, vf11w\n"                          "vmulw.xyz vf15, vf11, vf12w\n"                          "vopmula.xyz ACC, vf12, vf11\n"                          "vopmsub.xyz vf16, vf11, vf12\n"                          "vadd.xyz vf13, vf14, vf15\n"                          "vadd.xyz vf13, vf13, vf16\n"                          "sqc2 vf13, 0x0(%2)\n"                          : : "r"(a), "r"(b), "r"(dst) : "memory")
-
-static inline void quatMul(float *d, float *a, float *b)
-{
-    VU_QUAT_MUL(d, a, b);
-}
-
 static inline void rotQuatX(float *d, float *a)
 {
     float r[4] __attribute__((aligned(16)));
 
     SetQuaternionByAxisRotateVWithNoRegularize(r, -0x8000, XUnitVector);
-    quatMul(d, a, r);
+    vu0_quatMul(d, a, r);
 }
 
 void *SCRSetupWeaponMinotaur(void *obj)
@@ -58,4 +60,17 @@ void *SCRSetupWeaponMinotaur(void *obj)
     if (o != 0)
         isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280, 0, 0);
     return o;
+}
+
+void nico_minotaur_weaponstart(void)
+{
+    void *l = GetLayoutClass(isysGetThisSubThread());
+    char *g = gcGlobalVar;
+
+    for (;;) {
+        UpdateLayoutClassPastSimpleGeometry(l);
+        UpdateLayoutClassParentGeometry(l, 0, 0);
+        UpdateLayoutClassSimpleGeometry(l, *(float *)(g + 0x184));
+        scrRun();
+    }
 }
