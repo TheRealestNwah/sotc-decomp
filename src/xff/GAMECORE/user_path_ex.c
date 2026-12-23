@@ -1,5 +1,6 @@
 /* The GAMECORE extended user path Source group (updateUserPathWorkEx .. getConnectPPointIdx). */
 
+#include "vu0.h"
 #include "common.h"
 #include "gamecore/user_path_ex.h"
 
@@ -43,59 +44,6 @@ static void func_000FC0D0(char *w, char *layout);
 static void func_000FC1A0(char *w, char *lay);
 static void func_000FC310(char *w, char *a, char *b);
 static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2);
-
-static inline void vecSub(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-static inline void vecNormalize(float *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-static inline void vecAdd(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-static inline float vecDot(float *a, float *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
 
 #define W(type, o) (*(type *)(w + (o)))
 
@@ -152,9 +100,9 @@ void updateUserPathWorkEx(int owner, char *w, int target)
                 sp = getSubPointDataByAreaIdx(w, W(int, 0x3C98), W(int, 0x3C8C));
             }
             if (sp != 0 && W(int, 0x3C90) == *(short *)((char *)sp + 0x18)) {
-                vecSub(b.f, goal, sp);
+                vu0_sub4(b.f, goal, sp);
                 b.f[1] = 0.0f;
-                vecNormalize(b.f);
+                vu0_unit3(b.f);
                 if (pathDetectCollision2(w, a.f, sp, goal, getPathColiGroup(w)))
                     c.q = a.q;
                 else
@@ -173,13 +121,13 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             sp = getGoalPointDataByAreaIdx(w, W(int, 0x3C90), W(int, 0x3C8C));
             if (sp == 0)
                 break;
-            vecSub(b.f, *(float **)(GetLayoutClass(owner) + 0x134), sp);
+            vu0_sub4(b.f, *(float **)(GetLayoutClass(owner) + 0x134), sp);
             b.f[1] = 0.0f;
-            vecNormalize(b.f);
-            vecScale(a.f, b.f, W(float, 0x3C84));
-            vecAdd(a.f, a.f, sp);
+            vu0_unit3(b.f);
+            vu0_scale3(a.f, b.f, W(float, 0x3C84));
+            vu0_add4(a.f, a.f, sp);
             a.f[3] = 1.0f;
-            vecScale(b.f, b.f, -1.0f);
+            vu0_scale3(b.f, b.f, -1.0f);
             b.f[3] = 1.0f;
             setAttainmentPosAndDirAndLock(w, a.f, b.f);
             setUserPathMode(w, 0);
@@ -224,12 +172,12 @@ void updateUserPathWorkEx(int owner, char *w, int target)
             n = getPassageNum(w);
             if (n != 1)
                 break;
-            vecSub(a.f, sp, *(float **)(lay + 0x134));
-            vecSub(b.f, goal, sp);
-            vecNormalize(a.f);
-            vecNormalize(b.f);
+            vu0_sub4(a.f, sp, *(float **)(lay + 0x134));
+            vu0_sub4(b.f, goal, sp);
+            vu0_unit3(a.f);
+            vu0_unit3(b.f);
             if (W(int, 0x3C60) == 2) {
-                if (iosGetCosf(sp[5] * 0.017453292519943295f) < vecDot(a.f, b.f)) {
+                if (iosGetCosf(sp[5] * 0.017453292519943295f) < vu0_dot3(a.f, b.f)) {
                     W(int, 0x3CA0) = n;
                     setAttainmentPosAndDirPos(w, sp, goal);
                 } else {
@@ -240,7 +188,7 @@ void updateUserPathWorkEx(int owner, char *w, int target)
                 setAttainmentPosAndDirPos(w, sp, goal);
             } else {
                 setAttainmentPosAndDirPos(w, sp, goal);
-                if (iosGetCosf(sp[5] * 0.017453292519943295f) < vecDot(a.f, b.f))
+                if (iosGetCosf(sp[5] * 0.017453292519943295f) < vu0_dot3(a.f, b.f))
                     W(int, 0x3CA0) = n;
                 else
                     W(int, 0x3CA0) = 0;
@@ -457,24 +405,6 @@ int getConnectPPointIdx(char *context, int point, int area)
 
 static const int RO_00181390 = 0x7FFFFFFF;
 
-static inline float dist(float *a, float *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
 static int func_000FBDF8(char *w, char *lay, int area, int idx, char *lay2)
 {
     RootPoint *root = getRootPointDataByAreaIdx(w, area, idx);
@@ -491,7 +421,7 @@ static int func_000FBDF8(char *w, char *lay, int area, int idx, char *lay2)
     else
         pos.q = **(s128 **)(lay2 + 0x134);
     for (i = 0; i < root->count; i++) {
-        float d = dist(getGoalPointDataByAreaIdx(w, child[i], idx), pos.f);
+        float d = vu0_dist3(getGoalPointDataByAreaIdx(w, child[i], idx), pos.f);
 
         if (d < best) {
             sel = child[i];
@@ -515,7 +445,7 @@ static int func_000FBF38(char *w, char *lay, int area, int idx)
         return -1;
     for (i = 0; i < goal->count; i++) {
         SubPoint *sp = getSubPointDataByAreaIdx(w, child[i], idx);
-        float d = dist(sp->pos, *(float **)(lay + 0x134));
+        float d = vu0_dist3(sp->pos, *(float **)(lay + 0x134));
 
         if (d < best && (sp->flags & 1)) {
             sel = child[i];
@@ -549,11 +479,11 @@ static void func_000FC0D0(char *w, char *layout)
 
     if (goal == 0)
         return;
-    vecSub(dir, *(float **)(layout + 0x134), goal);
+    vu0_sub4(dir, *(float **)(layout + 0x134), goal);
     dir[1] = 0;
-    vecNormalize(dir);
-    vecScale(pos, dir, W(float, 0x3C84));
-    vecAdd(pos, pos, goal);
+    vu0_unit3(dir);
+    vu0_scale3(pos, dir, W(float, 0x3C84));
+    vu0_add4(pos, pos, goal);
     pos[3] = 1.0f;
     dir[3] = 1.0f;
     setAttainmentPosAndDir(w, pos, dir);
@@ -578,7 +508,7 @@ static inline int findNearestSubPoint(char *w, char *lay)
         return -1;
     for (i = 0; i < goal->count; i++) {
         SubPoint *sp = getSubPointDataByAreaIdx(w, child[i], idx);
-        float d = dist(sp->pos, *(float **)(lay + 0x134));
+        float d = vu0_dist3(sp->pos, *(float **)(lay + 0x134));
 
         if (d < best && (sp->flags & 1)) {
             sel = child[i];
@@ -599,25 +529,6 @@ static void func_000FC1A0(char *w, char *lay)
         setUserPathMode(w, 0);
         *(int *)(w + 0x3CA0) = 0;
     }
-}
-
-static inline float vecDist(float *a, float *b)
-{
-    float length;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(length) : "r"(a), "r"(b) : "$2");
-    return length;
 }
 
 static void func_000FC310(char *w, char *a, char *b)
@@ -649,7 +560,7 @@ static void func_000FC310(char *w, char *a, char *b)
         else
             pos.q = **(u_long128 **)(b + 0x134);
         for (i = 0; i < root->count; i++) {
-            d = vecDist(getGoalPointDataByAreaIdx(w, child[i], sub), pos.f);
+            d = vu0_dist3(getGoalPointDataByAreaIdx(w, child[i], sub), pos.f);
             if (d < best) {
                 sel = child[i];
                 best = d;
@@ -680,7 +591,7 @@ static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2)
         pos.q = **(s128 **)(lay + 0x134);
     else
         pos.q = **(s128 **)(lay2 + 0x134);
-    if (dist(pos.f, a) - dist(pos.f, b) > RO_00181304)
+    if (vu0_dist3(pos.f, a) - vu0_dist3(pos.f, b) > RO_00181304)
         return 1;
     return 0;
 }
