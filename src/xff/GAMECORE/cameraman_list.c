@@ -7,17 +7,17 @@ extern void *get_camera_obj(void *);
 extern CameraMen B_0019FD20;
 extern int B_0019FD24;
 
-static void func_000E36C0(void);
+static void checkCameramanNo(void);
 
 void *get_cameraman(int i)
 {
-    ((void (*)(int))func_000E36C0)(i);
+    ((void (*)(int))checkCameramanNo)(i);
     return B_0019FD28[i];
 }
 
 void *get_cameraman_camera_obj(int i)
 {
-    ((void (*)(int))func_000E36C0)(i);
+    ((void (*)(int))checkCameramanNo)(i);
     return get_camera_obj(B_0019FD28[i]);
 }
 
@@ -37,7 +37,7 @@ int employ_cameraman(void *m)
 
 void change_main_cameraman(int arg0)
 {
-    ((void (*)())func_000E36C0)();
+    ((void (*)())checkCameramanNo)();
     (*(int *)&B_0019FD20) = arg0;
 }
 
@@ -61,6 +61,6 @@ int get_max_cameraman(void)
     return 5;
 }
 
-static void func_000E36C0(void)
+static void checkCameramanNo(void)
 {
 }

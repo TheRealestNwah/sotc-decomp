@@ -1,6 +1,6 @@
 /*
- * GAMECORE camera distance to the look-at point (func_000D7260 .. func_000D78F8): a spring to the wanted distance, and
- * the rewind that pulls the camera in while its target is hidden.
+ * GAMECORE camera distance to the look-at point (updateDistRewind .. getWantedDist): a spring to the wanted
+ * distance, and the rewind that pulls the camera in while its target is hidden.
  */
 #include "gamecore/camera_dist_to_look_at.h"
 #include "vu0.h"
@@ -28,13 +28,13 @@ extern int is_reset_or_lws_movie_or_cutout_game_camera(void *);
 extern char *get_cur_using_lws_anime_mode_base_class(void *);
 extern int acted_camera_warp(int);
 
-static int func_000D76A0(int *state, Camera *cam, CameraManagerView *mgr, void *coll);
-static int func_000D77D8(DistRewind *r, Camera *cam, CameraManagerView *mgr, float dt);
-static void func_000D78D8(DistRewind *r, Camera *cam);
-static float func_000D78F8(DistToLookAt *d, Camera *cam, CameraManagerView *mgr, float dt);
+static int getTargetHiddenState(int *state, Camera *cam, CameraManagerView *mgr, void *coll);
+static int canEndRewind(DistRewind *r, Camera *cam, CameraManagerView *mgr, float dt);
+static void startRewind(DistRewind *r, Camera *cam);
+static float getWantedDist(DistToLookAt *d, Camera *cam, CameraManagerView *mgr, float dt);
 
-/* Updates the rewind: it begins when the target has been hidden too long and ends when func_000D77D8 lets it. */
-static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, void *coll, float dt)
+/* Updates the rewind: it begins when the target has been hidden too long and ends when canEndRewind lets it. */
+static void updateDistRewind(DistRewind *r, Camera *cam, CameraManagerView *mgr, void *coll, float dt)
 {
     int hidden;
     int begin;
@@ -50,7 +50,7 @@ static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, vo
         return;
     }
     if ((u32)r->state < 2U) {
-        hidden = func_000D76A0(&r->state, cam, mgr, coll);
+        hidden = getTargetHiddenState(&r->state, cam, mgr, coll);
         if (hidden != 0) {
             CameraVisibility *vis = &cam->vis;
 
@@ -62,7 +62,7 @@ static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, vo
             if (begin == 1) {
                 r->state = 2;
                 r->beginDist = vu0_dist3(&cam->now, vis);
-                func_000D78D8(r, cam);
+                startRewind(r, cam);
                 r->time = 0.0f;
                 return;
             }
@@ -72,11 +72,11 @@ static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, vo
         r->time = 0.0f;
         return;
     }
-    if (func_000D76A0(&r->state, cam, mgr, coll) != 0) {
-        func_000D78D8(r, cam);
+    if (getTargetHiddenState(&r->state, cam, mgr, coll) != 0) {
+        startRewind(r, cam);
         return;
     }
-    if (func_000D77D8(r, cam, mgr, dt) == 1)
+    if (canEndRewind(r, cam, mgr, dt) == 1)
         r->state = 0;
 }
 
@@ -104,8 +104,8 @@ void doit_camera_dist_to_look_at(DistToLookAt *d, Camera *cam, CameraManagerView
     CameraParam *param;
 
     d->dist = base->dist;
-    d->goal = func_000D78F8(d, cam, mgr, dt);
-    func_000D7260(&d->rewind, cam, mgr, coll, dt);
+    d->goal = getWantedDist(d, cam, mgr, dt);
+    updateDistRewind(&d->rewind, cam, mgr, coll, dt);
     if (is_leave_camera_dist_to_look_at(cam) == 1)
         d->goal = base->dist;
     else if (d->rewind.state == 2)
@@ -174,7 +174,7 @@ int is_leave_camera_dist_to_look_at(Camera *cam)
 }
 
 /* Whether the target is hidden: 0 no, 1 yes, 2 yes and the rewind should begin at once. */
-static int func_000D76A0(int *state, Camera *cam, CameraManagerView *mgr, void *coll)
+static int getTargetHiddenState(int *state, Camera *cam, CameraManagerView *mgr, void *coll)
 {
     char hit[0x50];
     CameraVisibility *vis = &cam->vis;
@@ -204,7 +204,7 @@ check:
 }
 
 /* Whether the rewind may end: the target has been visible for a while, or the look-at point has moved aside. */
-static int func_000D77D8(DistRewind *r, Camera *cam, CameraManagerView *mgr, float dt)
+static int canEndRewind(DistRewind *r, Camera *cam, CameraManagerView *mgr, float dt)
 {
     CameraVec v;
     int visible;
@@ -233,7 +233,7 @@ static int func_000D77D8(DistRewind *r, Camera *cam, CameraManagerView *mgr, flo
 }
 
 /* Remembers the look-at point and direction the rewind started from. */
-static void func_000D78D8(DistRewind *r, Camera *cam)
+static void startRewind(DistRewind *r, Camera *cam)
 {
     CameraPosture *now = &cam->now;
 
@@ -243,7 +243,7 @@ static void func_000D78D8(DistRewind *r, Camera *cam)
 }
 
 /* The wanted distance: that of the camera movie, or the timed blend to the camera's own. */
-static float func_000D78F8(DistToLookAt *d, Camera *cam, CameraManagerView *mgr, float dt)
+static float getWantedDist(DistToLookAt *d, Camera *cam, CameraManagerView *mgr, float dt)
 {
     char *movie;
     float r;

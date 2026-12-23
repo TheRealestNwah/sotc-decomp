@@ -41,11 +41,11 @@ extern void **isysGroupForNext(void **, int);
 extern void isysGroupForExit(void *, int);
 extern void doit_game_camera(void *, void *, float);
 
-static int func_000E32B0(char *p);
-static void func_000E3348(void);
-static void func_000E3350(void);
-static void func_000E3358(void **o, float f);
-static void func_000E33D0(void *p);
+static int isTargetInGroup(char *p);
+static void cameramanPreUpdate(void);
+static void cameramanPostUpdate(void);
+static void updateCameramanView(void **o, float f);
+static void cameramanDestruct(void *p);
 
 char *create_cameraman(void *ptn, void *a, void *b, void *c, void *d, void *e, void *f, float g)
 {
@@ -77,8 +77,8 @@ void doit_cameraman(Cameraman *c, float f)
         ((IF *)&c->prevTarget)->i = t;
         c->timer = tm - g->dt;
     }
-    ((void (*)(void *))func_000E3350)(c);
-    if (((int (*)(void *))func_000E32B0)(c) == 0) {
+    ((void (*)(void *))cameramanPostUpdate)(c);
+    if (((int (*)(void *))isTargetInGroup)(c) == 0) {
         c->target = DebugFindPlayer(c->owner);
         if (c->target == 0) {
             c->target = GAMEUTIL_get_first_obj(c->owner);
@@ -87,11 +87,11 @@ void doit_cameraman(Cameraman *c, float f)
             }
         }
     }
-    ((void (*)(void *))func_000E3348)(c);
+    ((void (*)(void *))cameramanPreUpdate)(c);
     SetSeamlessStageControlObject(c->target);
-    ((void (*)(void *, float))func_000E3358)(c, f);
+    ((void (*)(void *, float))updateCameramanView)(c, f);
     update_camera_obj(c->camObj);
-    func_000E33D0(c);
+    cameramanDestruct(c);
 }
 
 void *get_camera_obj(void *manager)
@@ -238,7 +238,7 @@ void check_free_cameraman(void **slot)
     }
 }
 
-static int func_000E32B0(char *p)
+static int isTargetInGroup(char *p)
 {
     int found = 0;
 
@@ -259,11 +259,11 @@ static int func_000E32B0(char *p)
     return found;
 }
 
-static void func_000E3348(void) {}
+static void cameramanPreUpdate(void) {}
 
-static void func_000E3350(void) {}
+static void cameramanPostUpdate(void) {}
 
-static void func_000E3358(void **o, float f)
+static void updateCameramanView(void **o, float f)
 {
     void *cam = *o;
     s128 v[3];
@@ -274,4 +274,4 @@ static void func_000E3358(void **o, float f)
     doit_game_camera(o + 8, o, f);
 }
 
-static void func_000E33D0(void *p) {}
+static void cameramanDestruct(void *p) {}

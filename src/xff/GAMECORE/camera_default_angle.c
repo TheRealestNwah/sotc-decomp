@@ -1,7 +1,6 @@
 /*
- * GAMECORE camera default angle (constructor_camera_default_angle .. func_000D7138): the yaw and pitch the camera
- * returns
- * to by itself.
+ * GAMECORE camera default angle (constructor_camera_default_angle .. updateDefaultVisibility): the yaw and pitch
+ * the camera returns to by itself.
  */
 #include "gamecore/camera_default_angle.h"
 #include "vu0.h"
@@ -78,18 +77,20 @@ extern void end_get_yaw_pitch_camera_target_visible_angle_manager(void *);
 extern void doit_camera_target_visible_angle_manager(void *, void *, void *, void *, float);
 extern void reset_camera_target_visible_angle_manager(void *, void *, void *, void *, float);
 
-static void func_000D6410(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll, int reset, float dt);
-static int func_000D6A98(CameraVec *out, int id, int *node, Camera *cam);
-static void func_000D6C60(CameraDefaultAngle *c);
-static void func_000D6C88(CameraDefaultAngle *c, Camera *cam);
-static void func_000D6D18(CameraVec *out, CameraDefaultAngle *c, Camera *cam);
-static void func_000D6E48(float *yaw, float *pitch, CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr,
-                          char *coll, float baseYaw, float basePitch);
-static void func_000D6F28(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll, int mode, float yaw,
-                          float pitch, float dt);
-static void *func_000D6FF0(int id, Camera *cam);
-static void func_000D70B8(CameraDefaultAngle *c, void *unused, int reset, float yaw, float pitch, float dt);
-static void func_000D7138(CameraDefaultAngle *c, Camera *cam, void *coll, int mode, float dt);
+static void calcDefaultAngles(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll, int reset,
+                              float dt);
+static int getNamedNodePosition(CameraVec *out, int id, int *node, Camera *cam);
+static void resetDefaultVisibility(CameraDefaultAngle *c);
+static void blendDefaultAngles(CameraDefaultAngle *c, Camera *cam);
+static void getDefaultDirection(CameraVec *out, CameraDefaultAngle *c, Camera *cam);
+static void getDefaultAngleOffset(float *yaw, float *pitch, CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr,
+                                  char *coll, float baseYaw, float basePitch);
+static void updateWantedAnglesAndVisibility(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll,
+                                            int mode, float yaw,
+                                            float pitch, float dt);
+static void *getNamedObject(int id, Camera *cam);
+static void updateWantedAngles(CameraDefaultAngle *c, void *unused, int reset, float yaw, float pitch, float dt);
+static void updateDefaultVisibility(CameraDefaultAngle *c, Camera *cam, void *coll, int mode, float dt);
 
 #define DEG 0.0174532924f
 
@@ -108,7 +109,7 @@ void constructor_camera_default_angle(CameraDefaultAngle *c)
     c->wantYaw = c->wantPitch = 0.0f;
     constructor_aim_angle_interp_cntrl(&c->wantYawAim, 0);
     constructor_aim_angle_interp_cntrl(&c->wantPitchAim, 2);
-    func_000D6C60(c);
+    resetDefaultVisibility(c);
     constructor_camera_target_visible_angle_manager(c->visibleAngle);
     c->baseFlag = 0;
     c->baseQuat.q = IdentityQuaternion.q;
@@ -134,7 +135,7 @@ void doit_camera_default_angle(CameraDefaultAngle *c, Camera *cam, CameraManager
         CAM_reset_slope_cntrl(c->slope);
     else
         CAM_doit_slope_cntrl(c->slope, cam, coll, dt);
-    func_000D6410(c, cam, mgr, coll, reset, dt);
+    calcDefaultAngles(c, cam, mgr, coll, reset, dt);
     if (reset == 1) {
         GAMEUTIL_set_act_interp_flag_interp_ratio_cntrl(c->ratio, 0);
         reset_aim_angle_interp_cntrl(&c->yawAim, c->yaw);
@@ -177,14 +178,15 @@ void doit_camera_default_angle(CameraDefaultAngle *c, Camera *cam, CameraManager
             GAMEUTIL_forward_timer_still_one_ratio_time_interp_ratio_cntrl(ratio);
         GAMEUTIL_doit_interp_ratio_cntrl(ratio, dt);
     }
-    func_000D6C88(c, cam);
+    blendDefaultAngles(c, cam);
 }
 
 /*
  * Works out the default yaw and pitch. The status is 2 while the target is lost, 3 while a visible angle is used, and 1
  * when the target is hidden at the default angles.
  */
-static void func_000D6410(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll, int reset, float dt)
+static void calcDefaultAngles(CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr, char *coll, int reset,
+                              float dt)
 {
     CameraVec dir;
     float ang[4] __attribute__((aligned(16)));
@@ -195,13 +197,13 @@ static void func_000D6410(CameraDefaultAngle *c, Camera *cam, CameraManagerView 
 
     ang[2] = zero;
     ang[3] = zero;
-    func_000D6D18(&dir, c, cam);
+    getDefaultDirection(&dir, c, cam);
     GAMEUTIL_get_yaw_pitch_by_direction(&ang[0], &ang[1], &dir);
     param = cam->param;
     if (param->flatPitch == 1) {
         ang[1] = zero;
     }
-    func_000D6E48(&ang[2], &ang[3], c, cam, mgr, coll, ang[0], ang[1]);
+    getDefaultAngleOffset(&ang[2], &ang[3], c, cam, mgr, coll, ang[0], ang[1]);
     {
         float y = GAMEUTIL_increase_yaw(0, ang[0], ang[2]);
         float k = 0.017453293f;
@@ -217,7 +219,7 @@ static void func_000D6410(CameraDefaultAngle *c, Camera *cam, CameraManagerView 
     {
         register float pitch __asm__("$f13") = p;
 
-        func_000D6F28(c, cam, mgr, coll, reset, c->yaw, pitch, dt);
+        updateWantedAnglesAndVisibility(c, cam, mgr, coll, reset, c->yaw, pitch, dt);
     }
     {
         int avoid = cam->param->avoidHidden;
@@ -288,20 +290,21 @@ int get_base_default_direction(CameraVec *out, int *flag, void *a2, void *a3, in
             ret = 1;
         }
     } else if (mode == 2) {
-        void *obj = func_000D6FF0(id, cam);
+        void *obj = getNamedObject(id, cam);
 
         if (GAMEUTIL_get_node_quaternion_posi_by_id_extend(&q, &y, obj, GetSkeletonFocusNode((int *)skel), 1, 1) == 1) {
             vu0_axisZ(out, &q);
             ret = 1;
         }
     } else if (mode == 3) {
-        if (func_000D6A98(&q, id, (int *)skel, cam) == 1 && func_000D6A98(&y, id2, (int *)skel2, cam) == 1) {
+        if (getNamedNodePosition(&q, id, (int *)skel, cam) == 1 &&
+            getNamedNodePosition(&y, id2, (int *)skel2, cam) == 1) {
             vu0_sub3(out, &y, &q);
             if (GAMEUTIL_check_and_get_normalize_vector(out, 0, out) == 1)
                 ret = 1;
         }
     } else {
-        void *obj = func_000D6FF0(id, cam);
+        void *obj = getNamedObject(id, cam);
 
         if (obj != 0) {
             void *chr;
@@ -364,8 +367,8 @@ int get_base_default_direction(CameraVec *out, int *flag, void *a2, void *a3, in
     return ret;
 }
 
-/* The position of a node of the object id names (see func_000D6FF0), or the look-at point. */
-static int func_000D6A98(CameraVec *out, int id, int *skel, Camera *cam)
+/* The position of a node of the object id names (see getNamedObject), or the look-at point. */
+static int getNamedNodePosition(CameraVec *out, int id, int *skel, Camera *cam)
 {
     char *place;
     void *obj;
@@ -420,14 +423,14 @@ int is_must_reach_normal_default_angle(Camera *cam, CameraManagerView *mgr)
     return 0;
 }
 
-static void func_000D6C60(CameraDefaultAngle *c)
+static void resetDefaultVisibility(CameraDefaultAngle *c)
 {
     c->visible = 1;
     GAMEUTIL_reset_status_manager(c->visibleStatus, 1);
 }
 
 /* Blends the angles from where the last change began to the aimed ones, or snaps them when no blend is running. */
-static void func_000D6C88(CameraDefaultAngle *c, Camera *cam)
+static void blendDefaultAngles(CameraDefaultAngle *c, Camera *cam)
 {
     float r;
     float yaw;
@@ -448,7 +451,7 @@ static void func_000D6C88(CameraDefaultAngle *c, Camera *cam)
 }
 
 /* The default direction; near the poles it is mixed with the last one, or replaced by it. */
-static void func_000D6D18(CameraVec *out, CameraDefaultAngle *c, Camera *cam)
+static void getDefaultDirection(CameraVec *out, CameraDefaultAngle *c, Camera *cam)
 {
     CameraVec *prev = &c->dir;
     CameraVec tmp;
@@ -474,9 +477,9 @@ static void func_000D6D18(CameraVec *out, CameraDefaultAngle *c, Camera *cam)
 }
 
 /* What the slope, the avoided obstacles and the parameters add to the default angles. */
-static void func_000D6E48(float *yaw, float *pitch, CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr,
-                          char *coll, float baseYaw,
-                          float basePitch)
+static void getDefaultAngleOffset(float *yaw, float *pitch, CameraDefaultAngle *c, Camera *cam, CameraManagerView *mgr,
+                                  char *coll, float baseYaw,
+                                  float basePitch)
 {
     *yaw = *pitch = 0.0f;
     *pitch += CAM_get_interp_slope_pitch_ofst(c->slope, cam);
@@ -491,16 +494,17 @@ static void func_000D6E48(float *yaw, float *pitch, CameraDefaultAngle *c, Camer
  * and
  * the arguments of the last call to their registers, set up ahead of the branch as in the Original.
  */
-static void func_000D6F28(CameraDefaultAngle *c_, Camera *cam_, CameraManagerView *mgr_, char *coll_, int mode,
-                          float yaw, float pitch, float dt)
+static void updateWantedAnglesAndVisibility(CameraDefaultAngle *c_, Camera *cam_, CameraManagerView *mgr_,
+                                            char *coll_, int mode,
+                                            float yaw, float pitch, float dt)
 {
     register CameraDefaultAngle *c __asm__("$20") = c_;
     void *cam = cam_;
     void *mgr = mgr_;
     void *coll = coll_;
 
-    func_000D70B8(c, mgr, mode, yaw, pitch, dt);
-    func_000D7138(c, cam, coll, mode, dt);
+    updateWantedAngles(c, mgr, mode, yaw, pitch, dt);
+    updateDefaultVisibility(c, cam, coll, mode, dt);
     {
         register char *p __asm__("$4") = c->visibleAngle;
         register void *x __asm__("$5") = cam;
@@ -521,7 +525,7 @@ static void func_000D6F28(CameraDefaultAngle *c_, Camera *cam_, CameraManagerVie
 }
 
 /* The object id names: 101 the target, 102 what it is on, 103 the object of the place, 104 the boss. */
-static void *func_000D6FF0(int id, Camera *cam)
+static void *getNamedObject(int id, Camera *cam)
 {
     void *r = 0;
     char *ps = cam->placeStatus;
@@ -551,7 +555,7 @@ static void *func_000D6FF0(int id, Camera *cam)
     return r;
 }
 
-static void func_000D70B8(CameraDefaultAngle *c, void *unused, int reset, float yaw, float pitch, float dt)
+static void updateWantedAngles(CameraDefaultAngle *c, void *unused, int reset, float yaw, float pitch, float dt)
 {
     c->wantYaw = yaw;
     c->wantPitch = pitch;
@@ -566,7 +570,7 @@ static void func_000D70B8(CameraDefaultAngle *c, void *unused, int reset, float 
  * result
  * from being scheduled together with the next call's arguments.
  */
-static void func_000D7138(CameraDefaultAngle *c_, Camera *cam_, void *coll, int mode, float dt)
+static void updateDefaultVisibility(CameraDefaultAngle *c_, Camera *cam_, void *coll, int mode, float dt)
 {
     CameraVec dir;
     register Camera *cam __asm__("$16") = cam_;

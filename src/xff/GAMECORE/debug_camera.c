@@ -95,9 +95,9 @@ extern float *get_camera_direction(int);
 extern char *get_camera_obj_layout_class(int);
 extern int get_cur_camera_mode(int);
 extern int get_cur_camera_target(int);
-static void func_000E41A0(VecU *, VecU *, int, float *, float *);
+static void debugRotateCamera(VecU *, VecU *, int, float *, float *);
 extern void DebugGetCameraWithPursue2(float *, float *, int, void *, void *);
-static int func_000E45D0(VecU *, VecU *, int, VecU *);
+static int debugPanCamera(VecU *, VecU *, int, VecU *);
 extern ObjLayout *GetLayoutClass(int);
 extern void CopyGeometryPointer(void *, void *);
 extern void GetGeometryPointerQuatPos(float *, void *);
@@ -147,7 +147,7 @@ void doit_debug_camera(int arg)
             if (mode == 6)
                 rot = 1.5707963f;
         } else if (mode == 3) {
-            func_000E41A0(pos.f, look, target, D_0017B690, D_0017B694);
+            debugRotateCamera(pos.f, look, target, D_0017B690, D_0017B694);
         } else if (mode == 4) {
             DebugGetCameraWithPursue2(pos.f, look, target, D_0017B690, D_0017B694);
             if (target != 0) {
@@ -180,7 +180,7 @@ void doit_debug_camera(int arg)
             } else {
                 *(u_long128 *)ref = **(u_long128 **)(lay + 0x134);
             }
-            if (func_000E45D0(pos.f, look, target, ref) != 0) {
+            if (debugPanCamera(pos.f, look, target, ref) != 0) {
                 storeRel(pos.f, up.f);
             }
         } else {
@@ -291,7 +291,7 @@ void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float
     vu0_add3(out, pos, &dir);
 }
 
-static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pitch)
+static void debugRotateCamera(VecU *out, VecU *focus, int obj, float *yaw, float *pitch)
 {
     VecU dir;
     VecU node;
@@ -351,7 +351,7 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
     vu0_add3(out, focus, &dir);
 }
 
-static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
+static int debugPanCamera(VecU *pos, VecU *focus, int obj, VecU *src)
 {
     VecU old;
     VecU move;

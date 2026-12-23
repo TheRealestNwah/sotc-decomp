@@ -80,40 +80,42 @@ extern void *getChildGoalPointIdxArray(void *, int);
 extern void *getChildSubPointIdxArray(void *, int);
 extern char *getDeadPointData(void *, int);
 
-static void func_000F4148(PathWork *w);
-static int func_000F46B8(PathWork *w);
-static int func_000F4AC0(PathWork *w, int owner);
-static int func_000F4F18(PathWork *g);
-static void func_000F5230(PathWork *g, int flag);
-static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int goalArea);
-static void func_000F5D30(PathWork *w);
-static int func_000F6228(PathWork *a);
-static void func_000F6418(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f);
-static int func_000F69B8(PathWork *w, char *chara, char *lay);
-static int func_000F7630(PathWork *o);
-static void func_000F7908(PathWork *g, int obj);
+static void extendWanderPath(PathWork *w);
+static int searchPath(PathWork *w);
+static int updatePassage(PathWork *w, int owner);
+static int buildPassageFromNodes(PathWork *g);
+static void shortenPathStart(PathWork *g, int flag);
+static int searchAreaNodes(char *w, int startIdx, int startArea, int goalIdx, int goalArea);
+static void startPathAtNearestPoint(PathWork *w);
+static int arePathAreasLoaded(PathWork *a);
+static void relaxPathNode(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f);
+static int checkPointReached(PathWork *w, char *chara, char *lay);
+static int isPathStartUsable(PathWork *o);
+static void avoidWallAhead(PathWork *g, int obj);
 static int chkAttainExecColumn(PathWork *w0, float *pos0, char *cam0, char *src);
-static int func_000FA168(PathWork *obj0, int a1, int a2, s128 *src, int t0);
-static void func_000FA1D0(PathWork *w, int a1, int a2, int a3);
-static void func_000FA2C0(PathWork *pa0);
-static void func_000FA2D8(PathWork *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va0, float *best0);
-static int func_000FA500(void *a, void *b, void *c, Line *p, void *d);
-static int func_000FA588(void *a, void *b, void *c, Line *p, void *d);
-static int func_000FA610(void *a, void *b, void *c, float max);
-static int func_000FA658(void *w, void *pos, int b, int area);
-static int func_000FA720(void *w, int x, int y, int a, int b);
-static int func_000FA7E0(PathWork *g, int base, int id);
-static int func_000FA870(PathWork *w, int point, int area, s128 *pos, int mode, int check, int back, int *tries);
-static int func_000FAC10(PathWork *w, void *from, void *to);
-static int func_000FACB0(void *a0, void *a1, void *a2, void *a3, void *t0, void *t1);
-static int func_000FACE0(PathWork *p, void *a, void *b);
-static int func_000FAD10(PathWork *w, void *from, void *to);
-static int func_000FAD88(PathWork *p, void *a, void *b);
-static int func_000FADD0(void *surface);
-static void *func_000FAEC8(PathWork *g);
-static int func_000FAF18(PathWork *g, int unused, int idx, int id, float maxDot, float *outDot, int *outIdx, int *outId);
-static int func_000FB160(PathWork *p);
-static int func_000FB190(int a);
+static int addGoalPassage(PathWork *obj0, int a1, int a2, s128 *src, int t0);
+static void addPointPassage(PathWork *w, int a1, int a2, int a3);
+static void resetPathTrail(PathWork *pa0);
+static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC,
+                                 int *cnt0, int *flag0, char *vb0, char *va0, float *best0);
+static int canSkipToNextLine(void *a, void *b, void *c, Line *p, void *d);
+static int canSkipFirstLine(void *a, void *b, void *c, Line *p, void *d);
+static int isPointNearLine(void *a, void *b, void *c, float max);
+static int isPointNearPathLine(void *w, void *pos, int b, int area);
+static int hasHighPriorityLine(void *w, int x, int y, int a, int b);
+static int getPathNodeNo(PathWork *g, int base, int id);
+static int isPathPointUsable(PathWork *w, int point, int area, s128 *pos, int mode, int check, int back, int *tries);
+static int isWayBlocked(PathWork *w, void *from, void *to);
+static int clipPathRay(void *a0, void *a1, void *a2, void *a3, void *t0, void *t1);
+static int isWideWayBlocked(PathWork *p, void *a, void *b);
+static int isRayBlocked(PathWork *w, void *from, void *to);
+static int isBlockedBySelfCol(PathWork *p, void *a, void *b);
+static int pathGroundJudge(void *surface);
+static void *getPathObjJudge(PathWork *g);
+static int isPointInDirection(PathWork *g, int unused, int idx, int id, float maxDot, float *outDot, int *outIdx,
+                              int *outId);
+static int hasWideRay(PathWork *p);
+static int isNotIgnoredPathObj(int a);
 /* The table of area id in the set of this work's type. */
 static inline PathE *findPathE(PathWork *w, int id)
 {
@@ -218,7 +220,7 @@ void updateUserPathWork(int owner, PathWork *w)
     w->x3AC = w->x3A8;
     w->x3A8 = GetStageAreaNumberByPos(w);
     setDataHeaderFromAreaIdx(w);
-    if (!func_000F6228(w)) {
+    if (!arePathAreasLoaded(w)) {
         w->goalPoint = -1;
         w->goalArea = -1;
         w->x41C = -1;
@@ -232,7 +234,7 @@ void updateUserPathWork(int owner, PathWork *w)
         switch (w->x3A4) {
         case 0:
             w->finish = 0;
-            func_000F46B8(w);
+            searchPath(w);
             break;
         case 1:
             resetPassageWork(w);
@@ -245,7 +247,7 @@ void updateUserPathWork(int owner, PathWork *w)
         register int ob asm("$18") = w->x420;
         getNearPoint(w, 0, &w->x41C, &w->x420, (char *)&w->sortCount, w, w->x39C == 0, 0);
         if (oa != -1 && ob != -1 && w->x41C != oa && w->x420 != ob
-            && func_000FA870(w, oa, ob, w, 0, 1, 0, 0)) {
+            && isPathPointUsable(w, oa, ob, w, 0, 1, 0, 0)) {
             void *p = getPointDataByAreaIdx(w, w->x41C, w->x420);
             void *q = getPointDataByAreaIdx(w, oa, ob);
             if (p != 0 && q != 0) {
@@ -259,7 +261,7 @@ void updateUserPathWork(int owner, PathWork *w)
     }
     if (w->lastExecRayChk != w->execRayChk) {
         w->finish = 0;
-        func_000F46B8(w);
+        searchPath(w);
     }
     if (w->target != 0) {
         int id = w->target;
@@ -296,7 +298,7 @@ void updateUserPathWork(int owner, PathWork *w)
                             int ok = 0;
                             char *ln = getLineDataByAreaIdx(w, *(short *)(cp + 0x16), *(int *)(cp + 0x1C));
                             if (*(int *)&w->count != 1 || ln == 0 || *(unsigned short *)(ln + 0xE) < 0x81
-                                || func_000FA658(w, tgt, *(short *)(cp + 0x16), *(int *)(cp + 0x1C)))
+                                || isPointNearPathLine(w, tgt, *(short *)(cp + 0x16), *(int *)(cp + 0x1C)))
                                 ok = 1;
                             if (memcmp(&w->prevDir, &w->dir, 0xC) != 0 && w->hasDir != 0)
                                 ok = 0;
@@ -315,7 +317,7 @@ void updateUserPathWork(int owner, PathWork *w)
                         char *q = getPassageWork(w, i);
                         if (*(int *)(q + 0x10) != 0 && pa == *(short *)(q + 0x14) && pb == *(int *)(q + 0x1C)) {
                             *(int *)&w->count = i + 1;
-                            func_000FA168(w, w->goalPoint, w->goalArea, tgt, -1);
+                            addGoalPassage(w, w->goalPoint, w->goalArea, tgt, -1);
                             w->update = 0;
                             break;
                         }
@@ -345,13 +347,13 @@ void updateUserPathWork(int owner, PathWork *w)
         switch (w->mode) {
         case 0:
             w->finish = 0;
-            func_000F46B8(w);
+            searchPath(w);
             break;
         case -1:
             w->finish = 0;
             break;
         case 1:
-            func_000F5D30(w);
+            startPathAtNearestPoint(w);
             break;
         }
     }
@@ -359,32 +361,32 @@ void updateUserPathWork(int owner, PathWork *w)
     case 0:
         if (w->update != 0) {
             w->finish = 0;
-            if (!func_000F46B8(w))
+            if (!searchPath(w))
                 break;
         }
         if (w->finish == 0)
-            func_000F4AC0(w, owner);
+            updatePassage(w, owner);
         break;
     case 1:
         if (w->x40C == 0) {
             if (*(int *)&w->count == 0)
-                func_000F5D30(w);
+                startPathAtNearestPoint(w);
             if (w->x40C == 0)
                 goto search;
         }
-        if (!func_000FAC10(w, w, &w->lastGoal)) {
+        if (!isWayBlocked(w, w, &w->lastGoal)) {
             w->x40C = 0;
             w->goalPoint = -1;
             w->goalArea = -1;
             resetPassageWork(w);
-            func_000FA1D0(w, w->startPoint, w->startArea, -1);
-            func_000FA2C0(w);
+            addPointPassage(w, w->startPoint, w->startArea, -1);
+            resetPathTrail(w);
         } else {
-            func_000F4AC0(w, owner);
+            updatePassage(w, owner);
         }
         if (w->x40C == 0)
         search:
-            func_000F4148(w);
+            extendWanderPath(w);
         break;
     }
     if (w->mode == 0)
@@ -392,7 +394,7 @@ void updateUserPathWork(int owner, PathWork *w)
     if (w->mode != -1) {
         char *pw = getPassageWork(w, 0);
         if (pw != 0) {
-            while (func_000F69B8(w, cls, cls))
+            while (checkPointReached(w, cls, cls))
                 ;
             if (w->mode == 1 && w->x40C != 0
                 && (*(int *)&w->count == 0 || w->goalPoint == *(short *)(pw + 0x14))) {
@@ -400,8 +402,8 @@ void updateUserPathWork(int owner, PathWork *w)
                 w->goalPoint = -1;
                 w->goalArea = -1;
                 resetPassageWork(w);
-                func_000FA1D0(w, *(short *)(pw + 0x14), *(int *)(pw + 0x1C), -1);
-                func_000FA2C0(w);
+                addPointPassage(w, *(short *)(pw + 0x14), *(int *)(pw + 0x1C), -1);
+                resetPathTrail(w);
             }
         }
     }
@@ -634,7 +636,7 @@ int getNearPoint(PathWork *w, int mode, int *outArea, int *outPoint, PointList *
       p = &e[i];
     {
       {
-        if (func_000FA870(w, p->point, p->area, pos, mode, arg6, arg7, &cnt) == 0)
+        if (isPathPointUsable(w, p->point, p->area, pos, mode, arg6, arg7, &cnt) == 0)
         {
           goto next;
         }
@@ -643,9 +645,10 @@ int getNearPoint(PathWork *w, int mode, int *outArea, int *outPoint, PointList *
         {
           goto found;
         }
-        if (func_000FAD88(w, pos, pt) == 0)
+        if (isBlockedBySelfCol(w, pos, pt) == 0)
         {
-          if ((mode == 1) && (((int (*)(char *, Vec4 *, int, int, float *, int *, int *, float))func_000FAF18)(w, pos, p->point, p->area, &dist, &area, &point, *((float *) (w->x3B4))) != 0))
+          if ((mode == 1) && (((int (*)(char *, Vec4 *, int, int, float *, int *, int *, float))isPointInDirection)(
+                  w, pos, p->point, p->area, &dist, &area, &point, *((float *) (w->x3B4))) != 0))
           {
             goto found;
           }
@@ -760,7 +763,7 @@ static inline int otherEnd(Line *line, int cur)
 }
 
 /* Extends the character's path by one step: from the last point it collects the reachable neighbours of the highest rank (chosen by turn angle), picks one of them at random and appends it. The candidate lists are variable-length arrays sized by a constant int, so the stack pointer moves; the loop is written with goto because the Original keeps its test at the bottom without a copy at the entry. */
-static void func_000F4148(PathWork *w)
+static void extendWanderPath(PathWork *w)
 {
     Vec4 from;
     char geom[0x50] __attribute__((aligned(16)));
@@ -787,8 +790,8 @@ static void func_000F4148(PathWork *w)
         Vec4 *to = (Vec4 *)passAt(w, 0);
         int group = getPathColiGroupByType(w->type);
 
-        if (func_000FACB0(geom, w, to, group, func_000FAEC8(w), pathJudgeFunc) != 0) {
-            func_000F5D30(w);
+        if (clipPathRay(geom, w, to, group, getPathObjJudge(w), pathJudgeFunc) != 0) {
+            startPathAtNearestPoint(w);
             goto out;
         }
     }
@@ -846,7 +849,7 @@ next:
             found = 0;
             flag = 0;
         }
-        func_000FA2D8(w, other, curArea, list[i], points, lines, areas, &found, &flag, pt, &from, &best);
+        scoreWanderCandidate(w, other, curArea, list[i], points, lines, areas, &found, &flag, pt, &from, &best);
     }
 skip:
     i++;
@@ -854,7 +857,7 @@ test:
     if (i < pt->lineCount)
         goto next;
     if (getConnectPointData(w, pt->linkArea, pt->linkId, &link) != 0)
-        func_000FA2D8(w, link, pt->linkArea, -1, points, lines, areas, &found, &flag, pt, &from, &best);
+        scoreWanderCandidate(w, link, pt->linkArea, -1, points, lines, areas, &found, &flag, pt, &from, &best);
     if (found != 0) {
         unsigned int k = (int)(iosGetRandom() * found);
         int point;
@@ -873,7 +876,7 @@ test:
             goto out;
         passAt(w, w->count - 1)->last = 1;
     } else if (w->count == 0) {
-        func_000F5D30(w);
+        startPathAtNearestPoint(w);
     }
 out:;
 }
@@ -902,7 +905,7 @@ static inline int addPassage(char *w, int a1, int a2, s128 *src, int t0)
     return ok;
 }
 
-static int func_000F46B8(PathWork *w)
+static int searchPath(PathWork *w)
 {
     int fresh = 0;
     int found = 0;
@@ -918,12 +921,12 @@ static int func_000F46B8(PathWork *w)
     w->x400 = 1;
     *(int *)&w->count = 0;
     if (w->execRayChk != 0)
-        fresh = func_000FAC10(w, w, &w->lastGoal) == 0;
+        fresh = isWayBlocked(w, w, &w->lastGoal) == 0;
     if (w->goalPoint != -1 && w->goalArea != -1) {
         p = (s128 *)getPointDataByAreaIdx(w, w->goalPoint, w->goalArea);
         if (w->type == 1)
             { unsigned int t = *(unsigned short *)((char *)p + 0x1E); flag = t & 1; }
-        miss = func_000FAC10(w, w, p) == 0;
+        miss = isWayBlocked(w, w, p) == 0;
         a = w->x41C;
         if (w->x41C != -1) {
             b = w->x420;
@@ -932,7 +935,7 @@ static int func_000F46B8(PathWork *w)
                 if (q != 0 && addPassage(w, a, b, q, -1))
                     passAt((PathWork *)w, *(int *)&w->count - 1)->last = 1;
                 tried = 1;
-                found = func_000F4F18((PathWork *)w) != 0;
+                found = buildPassageFromNodes((PathWork *)w) != 0;
             }
         }
     }
@@ -942,7 +945,7 @@ static int func_000F46B8(PathWork *w)
         return 0;
     }
     if (found)
-        moved = func_000FA720(w, w->x41C, w->x420, w->goalPoint, w->goalArea);
+        moved = hasHighPriorityLine(w, w->x41C, w->x420, w->goalPoint, w->goalArea);
     if (moved == 0) {
         if (fresh && !flag) {
             *(int *)&w->count = 0;
@@ -991,15 +994,17 @@ static inline void setPassage(Passage *e, s128 *q, int area, int line, int idx, 
     e->x1A = flag;
 }
 
-/* Path passage update: picks the next passage entry, restarting the search (func_000F46B8) when the current one is blocked. The empty asm before `goto redo` keeps the Original's separate jump; the one after func_000F7908 keeps its two calls from merging. */
-static int func_000F4AC0(PathWork *w, int owner)
+/* Path passage update: picks the next passage entry, restarting the search (searchPath) when the current one is
+   blocked. The empty asm before `goto redo` keeps the Original's separate jump; the one after avoidWallAhead keeps
+   its two calls from merging. */
+static int updatePassage(PathWork *w, int owner)
 {
     s128 pos;
     Passage *e;
     unsigned int n = *(int *)&w->count;
 
     if (n == 0) {
-        if (!func_000F46B8(w))
+        if (!searchPath(w))
             return 0;
         n = *(int *)&w->count;
         if (n == 0)
@@ -1016,19 +1021,19 @@ static int func_000F4AC0(PathWork *w, int owner)
         e = (unsigned)w->x400 < n ? (Passage *)((char *)w + 0x100) : 0;
         if (e == 0)
             return 0;
-        if ((e->last != 0 && func_000FAD10(w, w, e)) || func_000FACE0(w, w, e))
+        if ((e->last != 0 && isRayBlocked(w, w, e)) || isWideWayBlocked(w, w, e))
             goto redo;
         if (w->type == 1 && w->execRayChk != 0) {
-            if (!func_000FAC10(w, w, &w->lastGoal)) {
+            if (!isWayBlocked(w, w, &w->lastGoal)) {
                 __asm__("");
                 goto redo;
             }
         }
         if (w->x41C != -1 && e->point != -1 && w->x41C != e->point) {
-            if (func_000F56B8(w, w->x41C, w->x420, e->point, e->area)) {
+            if (searchAreaNodes(w, w->x41C, w->x420, e->point, e->area)) {
                 Node *tbl = B_001A03E8;
                 int found = 0;
-                int i = func_000FA7E0(w, e->point, e->area);
+                int i = getPathNodeNo(w, e->point, e->area);
 
                 while (i != tbl[i].parent) {
                     Line *l = getLineDataByAreaIdx(w, tbl[i].line, tbl[i].area);
@@ -1044,7 +1049,7 @@ static int func_000F4AC0(PathWork *w, int owner)
                 }
                 if (found) {
                 redo:
-                    if (!func_000F46B8(w))
+                    if (!searchPath(w))
                         return 0;
                 }
             }
@@ -1053,7 +1058,7 @@ static int func_000F4AC0(PathWork *w, int owner)
     }
     if (n == 1) {
         if (memcmp(&w->lastGoal, (char *)w + 0x100, 0xC) == 0) {
-            func_000F7908(w, owner);
+            avoidWallAhead(w, owner);
         ret1:
             __asm__("");
             return 1;
@@ -1063,15 +1068,15 @@ static int func_000F4AC0(PathWork *w, int owner)
     if (n == 0)
         goto ret0;
     if (memcmp(&w->lastGoal, (char *)w + (n << 5) + 0xE0, 0xC) != 0)
-        func_000F4F18((PathWork *)w);
-    func_000F5230(w, w->type == 1);
+        buildPassageFromNodes((PathWork *)w);
+    shortenPathStart(w, w->type == 1);
     if (w->type == 1) {
     if (w->mode == 0 && w->count < 4 && w->count >= 2) {
         Passage *a = passAt((PathWork *)w, w->mode);
         Passage *b = passAt((PathWork *)w, 1);
 
         if (pathDetectCollision2(w, &pos, a, b, getPathColiGroupByType(1))) {
-            if (!func_000FACE0(w, w, &pos)) {
+            if (!isWideWayBlocked(w, w, &pos)) {
                 Passage *d = (Passage *)((char *)w + 0x100);
                 setPassage(d, &pos, a->point, a->area, -1, 1);
                 *(int *)&w->count = 1;
@@ -1086,9 +1091,9 @@ static int func_000F4AC0(PathWork *w, int owner)
                 }
             }
         }
-        func_000F5230(w, 0);
+        shortenPathStart(w, 0);
     }
-    func_000F7908(w, owner);
+    avoidWallAhead(w, owner);
     }
 end1:
     return 1;
@@ -1121,7 +1126,7 @@ static inline int setWay(PathWork *g, int k, u128 *pos, int area, int idx, int l
  * to front from the chain, and appends the goal position itself when the last way is the goal point.
  * Without -fno-strict-aliasing the short and int stores in initWay are
  * ordered apart. */
-static int func_000F4F18(PathWork *g)
+static int buildPassageFromNodes(PathWork *g)
 {
     Node *nodes = B_001A03E8;
     PathSet *gr = &((PathSet *)((char *)B_001A03E8 + 0x5400))[g->type];
@@ -1143,12 +1148,12 @@ static int func_000F4F18(PathWork *g)
         return 0;
     if (g->count >= 20)
         return 0;
-    if (func_000F56B8(g, g->pass[g->count - 1].point, g->pass[g->count - 1].area, g->goalPoint, g->goalArea) == 0) {
+    if (searchAreaNodes(g, g->pass[g->count - 1].point, g->pass[g->count - 1].area, g->goalPoint, g->goalArea) == 0) {
         g->count = 0;
         return 0;
     }
     depth = 0;
-    no = func_000FA7E0(g, g->goalPoint, g->goalArea);
+    no = getPathNodeNo(g, g->goalPoint, g->goalArea);
     rem = 20 - g->count;
     while (no != nodes[no].parent) {
         depth++;
@@ -1160,7 +1165,7 @@ static int func_000F4F18(PathWork *g)
     cnt = depth;
     depth--;
     idx = g->goalArea;
-    no = func_000FA7E0(g, area, idx);
+    no = getPathNodeNo(g, area, idx);
     for (; depth >= 0; depth--) {
         if (depth < rem) {
             k = g->count + depth;
@@ -1219,9 +1224,9 @@ static inline void resetPos(PathWork *g)
 }
 
 /* Simplifies the start of a user path: while two or more ways remain, drops
- * the first way when a line test (func_000FA500 / func_000FA588) or the direct
+ * the first way when a line test (canSkipToNextLine / canSkipFirstLine) or the direct
  * reachability checks allow it, then resets the work position. */
-static void func_000F5230(PathWork *g, int flag)
+static void shortenPathStart(PathWork *g, int flag)
 {
     int cnt;
     Passage8 *a;
@@ -1253,18 +1258,18 @@ static void func_000F5230(PathWork *g, int flag)
                 return;
         }
         if (g->count == 2 && memcmp(&g->lastGoal, &g->pass[1], 12) == 0 && la != 0 && *(unsigned short *)(la + 0xE) > 0x80) {
-            if (!func_000FA500(g, a, b, la, g))
+            if (!canSkipToNextLine(g, a, b, la, g))
                 return;
-            if (!func_000F7630(g))
+            if (!isPathStartUsable(g))
                 return;
             ((SU *)&b->line)->s = a->line;
             popWay(g);
             resetPos(g);
             return;
         } else if (la == 0 && lb != 0 && *(unsigned short *)(lb + 0xE) > 0x80) {
-            if (!func_000FA588(g, a, b, lb, g))
+            if (!canSkipFirstLine(g, a, b, lb, g))
                 return;
-            if (!func_000F7630(g))
+            if (!isPathStartUsable(g))
                 return;
             popWay(g);
             resetPos(g);
@@ -1273,19 +1278,19 @@ static void func_000F5230(PathWork *g, int flag)
                 return;
             if (lb != 0 && *(unsigned short *)(lb + 0xE) > 0x80)
                 return;
-            if (func_000FACE0(g, g, b)) {
-                if (!func_000FB160(g))
+            if (isWideWayBlocked(g, g, b)) {
+                if (!hasWideRay(g))
                     return;
-                r = func_000FAD10(g, g, listAt8(g, 1));
+                r = isRayBlocked(g, g, listAt8(g, 1));
                 if (r)
                     return;
-                r2 = func_000FACE0(g, g, listAt8(g, r));
+                r2 = isWideWayBlocked(g, g, listAt8(g, r));
                 if (r2)
                     return;
-                if (!func_000FACE0(g, listAt8(g, r2), listAt8(g, 1)))
+                if (!isWideWayBlocked(g, listAt8(g, r2), listAt8(g, 1)))
                     return;
             }
-            if (!func_000F7630(g))
+            if (!isPathStartUsable(g))
                 return;
             popWay(g);
             resetPos(g);
@@ -1343,7 +1348,7 @@ static inline PathSet *getGrp(PathWork *w)
 }
 
 /* Best-first path search over the area nodes at B_001A03E8 (group table at +0x5400): resets the nodes, then repeatedly expands the newest closed node and moves the cheapest open one over, until the goal is reached. Returns whether the goal has a parent. getGrp being inline keeps the group address one constant; the empty asm keeps the first `return 0` in its own block. */
-static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int goalArea)
+static int searchAreaNodes(char *w, int startIdx, int startArea, int goalIdx, int goalArea)
 {
     NodeList open;
     NodeList work;
@@ -1383,8 +1388,8 @@ static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int 
             }
         }
     }
-    start = func_000FA7E0(w, startIdx, startArea);
-    goal = func_000FA7E0(w, goalIdx, goalArea);
+    start = getPathNodeNo(w, startIdx, startArea);
+    goal = getPathNodeNo(w, goalIdx, goalArea);
     {
         Node *n = (Node *)(start * (int)sizeof(Node) + (int)nodes);
 
@@ -1413,12 +1418,12 @@ static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int 
                     to = l->to;
                 else if (idx == l->to && !((int)*(long *)&l->flags & 0x20))
                     to = l->from;
-                func_000F6418(w, &work, id, to, area, link[i], l->cost);
+                relaxPathNode(w, &work, id, to, area, link[i], l->cost);
             }
         }
         q = getConnectPointData(w, p->linkArea, p->linkId, &other);
         if (q != 0)
-            func_000F6418(w, &work, id, other, p->linkArea, -1, vu0_dist3(p->pos.f, q->pos.f));
+            relaxPathNode(w, &work, id, other, p->linkArea, -1, vu0_dist3(p->pos.f, q->pos.f));
         if (work.count <= 0)
             return 0;
         {
@@ -1510,7 +1515,7 @@ void updatePathInfo(void)
     }
 }
 
-static void func_000F5D30(PathWork *w)
+static void startPathAtNearestPoint(PathWork *w)
 {
     int area = -1;
     int point = -1;
@@ -1556,7 +1561,8 @@ int widePathCollisionDirect(PathWork *work, float *start, float *end, int n, int
     r = getPathColiGroupByType(work->type);
     if (r == 0)
         return r;
-    if (ClipCollisionDirectCallBackDoubleSide(&res, start, end, getPathColiGroupByType(work->type), extra, func_000FAEC8(work), 0, 0, pathJudgeFunc, 0) != 0)
+    if (ClipCollisionDirectCallBackDoubleSide(&res, start, end, getPathColiGroupByType(work->type), extra,
+                                              getPathObjJudge(work), 0, 0, pathJudgeFunc, 0) != 0)
         return 1;
     r = 0;
     if (0.0f < width && n > 0) {
@@ -1590,7 +1596,8 @@ int widePathCollisionDirect(PathWork *work, float *start, float *end, int n, int
             vu0_add3(b, e0, off);
             a[3] = 1.0f;
             b[3] = 1.0f;
-            if (ClipCollisionDirectCallBackDoubleSide(&res, a, b, grp, extra, func_000FAEC8(work), 0, 0, judge, 0) != 0) {
+            if (ClipCollisionDirectCallBackDoubleSide(&res, a, b, grp, extra, getPathObjJudge(work), 0, 0, judge,
+                                                      0) != 0) {
                 if (i < n) {
                     hitL = 1;
                     dL = vu0_dist3(a, res.pos.f);
@@ -1636,7 +1643,7 @@ static inline char *passBytes(char *a, int i, unsigned n)
     return 0;
 }
 
-static int func_000F6228(PathWork *a)
+static int arePathAreasLoaded(PathWork *a)
 {
     unsigned n = *(unsigned *)((char *)a + 0x380);
     int i = 0;
@@ -1670,7 +1677,7 @@ static int func_000F6228(PathWork *a)
 }
 
 /* Static path-node relax: finds the node index for key t0 by summing sub-counts over the group entries (group table at B_001A03E8+0x5400, 152 bytes each), then relaxes node cost (stride 0x18) and links it into list a1. Needs -fno-strict-aliasing (list->head is reloaded after the cost store). The Original's loop guard tests sum < count while sum is still 0, then only i < count at the bottom: sum is pinned to $t3 so gcc cannot fold the guard, and the search is a do-while under that guard. Node address is offset-first; the first relax computes the new cost into its own local, and the second keeps the sum in a separate local with an empty memory asm before the cost store, matching the Original's store order. */
-static void func_000F6418(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f)
+static void relaxPathNode(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f)
 {
     int cnt;
     register int sum __asm__("$11") = 0;
@@ -1876,7 +1883,7 @@ static inline int clipWay(PathWork *w, void *from, void *to)
     char geom[0x50] __attribute__((aligned(16)));
     int group = getPathColiGroupByType(w->type);
 
-    return func_000FACB0(geom, from, to, group, func_000FAEC8(w), pathJudgeFunc);
+    return clipPathRay(geom, from, to, group, getPathObjJudge(w), pathJudgeFunc);
 }
 
 static inline int clipWideWay(PathWork *w, void *from, void *to)
@@ -1929,7 +1936,7 @@ static inline float facesPoint(PathWork *w, char *chara)
 }
 
 /* Has the character reached the current path point? If so, reports it through the callback and shifts the point off the front of the passage list. The test depends on the points left: passed or near the point, or the exact offset (and facing) for the last one. The empty asm in the last else keeps the Original's separate jump. */
-static int func_000F69B8(PathWork *w, char *chara, char *lay)
+static int checkPointReached(PathWork *w, char *chara, char *lay)
 {
     Passage8 *cur = passage8(w, 0);
     int reached = 0;
@@ -2049,8 +2056,8 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
                     __asm__("");
                     __asm__("");
                     ok = 0;
-                    if (pass != 2 || func_000FACB0(tmp, (void *)cls->worldPos, pt, getPathColiGroupByType(g->type),
-                                                   func_000FAEC8(g), pathJudgeFunc) == 0)
+                    if (pass != 2 || clipPathRay(tmp, (void *)cls->worldPos, pt, getPathColiGroupByType(g->type),
+                                                 getPathObjJudge(g), pathJudgeFunc) == 0)
                         ok = 1;
                     __asm__("" : : "f"(radius));
                     if (ok) {
@@ -2119,7 +2126,7 @@ static inline int blocked(char *hit, PathWork *o, Vec4 *from, Vec4 *to)
 /* Tests a reach along its first two anchor points: nothing may block the way to them, the second must
  * lie closer to the heading than the first (or within the limit), and the bend towards the third
  * anchor, or the rest direction, must stay within the limit. A limit of -1 accepts every direction. */
-static int func_000F7630(PathWork *o)
+static int isPathStartUsable(PathWork *o)
 {
     char hitA[0x50] __attribute__((aligned(16)));
     char hitB[0x50] __attribute__((aligned(16)));
@@ -2228,7 +2235,7 @@ static inline void quatToMatrixZeroPos(Vec4 *out, Vec4 *quat)
  * or the two side probes straddle it, moves the way to 0.1 short of the hit.
  * The way[0] stores are written x10 and x18 before pos, which is how the
  * Original schedules them. */
-static void func_000F7908(PathWork *g, int obj)
+static void avoidWallAhead(PathWork *g, int obj)
 {
     ClipHit h;
     Vec4 t;
@@ -3170,7 +3177,8 @@ int pathDetectCollision(void *path, Vec4f *out, float *from, float *to, void *ob
     if (obj == 0) {
         return 0;
     }
-    if (ClipCollisionDirectCallBackDoubleSide(&res, to, from, obj, 2, func_000FAEC8(path), 0, 0, pathJudgeFunc, 0) == 0) {
+    if (ClipCollisionDirectCallBackDoubleSide(&res, to, from, obj, 2, getPathObjJudge(path), 0, 0, pathJudgeFunc,
+                                              0) == 0) {
         return 0;
     }
     vu0_sub4(d, from, res.pos.f);
@@ -3190,7 +3198,7 @@ int pathDetectCollision2(void *path, Vec4f *out, float *from, float *to, void *o
     if (obj == 0) {
         return 0;
     }
-    if (ClipCollisionDirectCallBack(&res, from, to, obj, func_000FAEC8(path), 0, 0, pathJudgeFunc, 0) == 0) {
+    if (ClipCollisionDirectCallBack(&res, from, to, obj, getPathObjJudge(path), 0, 0, pathJudgeFunc, 0) == 0) {
         return 0;
     }
     vu0_sub4(d, from, res.pos.f);
@@ -3480,7 +3488,7 @@ void *getColiGroupByUserPathWork(PathWork *w)
     return 0;
 }
 
-static int func_000FA168(PathWork *obj0, int a1, int a2, s128 *src, int t0)
+static int addGoalPassage(PathWork *obj0, int a1, int a2, s128 *src, int t0)
 {
     register int ok __asm__("$2") = 0;
     register char *obj __asm__("$10") = obj0;
@@ -3526,7 +3534,7 @@ static inline int addEnt(PathWork *w, s128 *p, int a1, int a2, int a3)
     return 1;
 }
 
-static void func_000FA1D0(PathWork *w, int a1, int a2, int a3)
+static void addPointPassage(PathWork *w, int a1, int a2, int a3)
 {
     s128 *p = (s128 *)getPointDataByAreaIdx(w, a1, a2);
 
@@ -3536,7 +3544,7 @@ static void func_000FA1D0(PathWork *w, int a1, int a2, int a3)
         passAt(w, w->count - 1)->last = 1;
 }
 
-static void func_000FA2C0(PathWork *pa0)
+static void resetPathTrail(PathWork *pa0)
 {
     pa0->x40 = -1;
     pa0->x30.q = pa0->pos.q;
@@ -3547,7 +3555,8 @@ static void func_000FA2C0(PathWork *pa0)
    locals at sp+0x20/0x24, stored in the prologue and reloaded at each use as in the Original. RO_001812F0 is a const
    read-only static, so its load schedules ahead of the counter stores. The best pin is declared after the va local,
    which makes the prologue load va (sp+0x90) last like the Original. */
-static void func_000FA2D8(PathWork *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC, int *cnt0, int *flag0, char *vb0, char *va0, float *best0)
+static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *cntA0, int *cntB0, int *cntC,
+                                 int *cnt0, int *flag0, char *vb0, char *va0, float *best0)
 {
     register char *cam __asm__("$18") = cam0;
     register int a1 __asm__("$20") = a10;
@@ -3607,21 +3616,21 @@ static void func_000FA2D8(PathWork *cam0, int a10, int a20, int a3, int *cntA0, 
     }
 }
 
-static int func_000FA500(void *a, void *b, void *c, Line *p, void *d)
+static int canSkipToNextLine(void *a, void *b, void *c, Line *p, void *d)
 {
-    if (((int (*)())func_000FACE0)(d, a) == 0)
-        return func_000FA610(c, a, b, p->width);
+    if (((int (*)())isWideWayBlocked)(d, a) == 0)
+        return isPointNearLine(c, a, b, p->width);
     return 0;
 }
 
-static int func_000FA588(void *a, void *b, void *c, Line *p, void *d)
+static int canSkipFirstLine(void *a, void *b, void *c, Line *p, void *d)
 {
-    if (((int (*)())func_000FACE0)(d, a) == 0)
-        return func_000FA610(a, c, b, p->width);
+    if (((int (*)())isWideWayBlocked)(d, a) == 0)
+        return isPointNearLine(a, c, b, p->width);
     return 0;
 }
 
-static int func_000FA610(void *a, void *b, void *c, float max)
+static int isPointNearLine(void *a, void *b, void *c, float max)
 {
     float d = CalcDistancePointAnd2Point(a, b, c);
 
@@ -3630,7 +3639,7 @@ static int func_000FA610(void *a, void *b, void *c, float max)
     return 0;
 }
 
-static int func_000FA658(void *w, void *pos, int b, int area)
+static int isPointNearPathLine(void *w, void *pos, int b, int area)
 {
     Line *l = getLineDataByAreaIdx(w, b, area);
     void *p0;
@@ -3640,12 +3649,12 @@ static int func_000FA658(void *w, void *pos, int b, int area)
         p0 = getPointDataByAreaIdx(w, l->from, area);
         p1 = getPointDataByAreaIdx(w, l->to, area);
         if (p0 != 0 && p1 != 0)
-            return func_000FA610(pos, p0, p1, l->width);
+            return isPointNearLine(pos, p0, p1, l->width);
     }
     return 0;
 }
 
-static int func_000FA720(void *w, int x, int y, int a, int b)
+static int hasHighPriorityLine(void *w, int x, int y, int a, int b)
 {
     Node *tbl;
     int i;
@@ -3653,7 +3662,7 @@ static int func_000FA720(void *w, int x, int y, int a, int b)
 
     tbl = B_001A03E8;
 
-    i = func_000FA7E0(w, a, b);
+    i = getPathNodeNo(w, a, b);
     while (i != tbl[i].parent) {
         l = getLineDataByAreaIdx(w, tbl[i].line, tbl[i].area);
         if (l != 0 && l->prio > 0x80) {
@@ -3664,7 +3673,7 @@ static int func_000FA720(void *w, int x, int y, int a, int b)
     return 0;
 }
 
-static int func_000FA7E0(PathWork *g, int base, int id)
+static int getPathNodeNo(PathWork *g, int base, int id)
 {
     PathSet *t = &B_001A57E8[g->type];
     int sum = 0;
@@ -3679,7 +3688,7 @@ static int func_000FA7E0(PathWork *g, int base, int id)
 }
 
 /* Can the path point be used in this mode, and is it reachable from pos? mode 0 needs flag 1 on the point, mode 1 flag 2 (unless w+0x38C allows any); it must also have a usable line. With check set, the way between pos and the point is tested for collision, from the point when back is set. */
-static int func_000FA870(PathWork *w, int point, int area, s128 *pos, int mode, int check, int back, int *tries)
+static int isPathPointUsable(PathWork *w, int point, int area, s128 *pos, int mode, int check, int back, int *tries)
 {
     Point *p = ptByArea(w, point, area);
 
@@ -3720,9 +3729,9 @@ static int func_000FA870(PathWork *w, int point, int area, s128 *pos, int mode, 
                     to = *pos;
                 }
                 if (back != 0 && w->type == 1)
-                    judge = func_000FADD0;
+                    judge = pathGroundJudge;
                 group = getPathColiGroupByType(w->type);
-                if (func_000FACB0(geom, &from, &to, group, func_000FAEC8(w), judge) != 0)
+                if (clipPathRay(geom, &from, &to, group, getPathObjJudge(w), judge) != 0)
                     return 0;
             }
             return 1;
@@ -3731,19 +3740,19 @@ static int func_000FA870(PathWork *w, int point, int area, s128 *pos, int mode, 
     return 0;
 }
 
-static int func_000FAC10(PathWork *w, void *from, void *to)
+static int isWayBlocked(PathWork *w, void *from, void *to)
 {
     char buf[0x50];
 
     if (w->wideRay == 0) {
         int g = getPathColiGroupByType(w->type);
 
-        return func_000FACB0(buf, from, to, g, func_000FAEC8(w), pathJudgeFunc);
+        return clipPathRay(buf, from, to, g, getPathObjJudge(w), pathJudgeFunc);
     }
     return ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)(w, from, to, w->x3C3C, w->x3C40, w->rayByRealCol, 0) != 0;
 }
 
-static int func_000FACB0(void *a0, void *a1, void *a2, void *a3, void *t0, void *t1)
+static int clipPathRay(void *a0, void *a1, void *a2, void *a3, void *t0, void *t1)
 {
     int r = 0;
     if (a3)
@@ -3751,21 +3760,21 @@ static int func_000FACB0(void *a0, void *a1, void *a2, void *a3, void *t0, void 
     return r;
 }
 
-static int func_000FACE0(PathWork *p, void *a, void *b)
+static int isWideWayBlocked(PathWork *p, void *a, void *b)
 {
     return ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)(p, a, b, p->x3C3C, p->x3C40,
                                    p->rayByRealCol, 0) != 0;
 }
 
-static int func_000FAD10(PathWork *w, void *from, void *to)
+static int isRayBlocked(PathWork *w, void *from, void *to)
 {
     char buf[0x50];
     int g = getPathColiGroupByType(w->type);
 
-    return func_000FACB0(buf, from, to, g, func_000FAEC8(w), pathJudgeFunc);
+    return clipPathRay(buf, from, to, g, getPathObjJudge(w), pathJudgeFunc);
 }
 
-static int func_000FAD88(PathWork *p, void *a, void *b)
+static int isBlockedBySelfCol(PathWork *p, void *a, void *b)
 {
     char buf[0x50];
     void *obj = *(void **)&p->selfCol;
@@ -3775,7 +3784,7 @@ static int func_000FAD88(PathWork *p, void *a, void *b)
     return 0;
 }
 
-static int func_000FADD0(void *surface)
+static int pathGroundJudge(void *surface)
 {
     unsigned long attribute;
     unsigned long kind, mode, flags;
@@ -3796,11 +3805,11 @@ static int func_000FADD0(void *surface)
     return 1;
 }
 
-static void *func_000FAEC8(PathWork *g)
+static void *getPathObjJudge(PathWork *g)
 {
     if (g->type != 1) return 0;
     if (g->playerWayColCheck != 0 && B_001A5A4C != 0 && *(int *)(B_001A5A4C + 0x5B0) != 0) return 0;
-    return func_000FB190;
+    return isNotIgnoredPathObj;
 }
 
 static inline PathE *findAreaE(PathWork *g, int id)
@@ -3813,7 +3822,8 @@ static inline PathE *findAreaE(PathWork *g, int id)
     return 0;
 }
 
-static int func_000FAF18(PathWork *g, int unused, int idx, int id, float maxDot, float *outDot, int *outIdx, int *outId)
+static int isPointInDirection(PathWork *g, int unused, int idx, int id, float maxDot, float *outDot, int *outIdx,
+                              int *outId)
 {
     float v[4] __attribute__((aligned(16)));
     float a[4] __attribute__((aligned(16)));
@@ -3847,7 +3857,7 @@ static int func_000FAF18(PathWork *g, int unused, int idx, int id, float maxDot,
     return 1;
 }
 
-static int func_000FB160(PathWork *p)
+static int hasWideRay(PathWork *p)
 {
     if (0.0f < p->x3C3C && p->x3C40 > 0) {
         return 1;
@@ -3855,7 +3865,7 @@ static int func_000FB160(PathWork *p)
     return 0;
 }
 
-static int func_000FB190(int a)
+static int isNotIgnoredPathObj(int a)
 {
     return *(int *)(B_001A5A4C + 0x5B0) != a;
 }

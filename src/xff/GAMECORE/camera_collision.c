@@ -47,18 +47,18 @@ extern void CAM_add_plane_offset_in_position(float *, float *, float *, float);
 
 extern int GetCrossPositionPlaneLine(float *, float *, float *, float *);
 
-static float func_000D5FD0(float *a, float *b, int i);
-static float func_000D5FF0(float *a, float *b, float *c, int i);
-static float func_000D6020(float *a, float *b, int i);
-static int func_000D6040(float x);
+static float getQuadraticA(float *a, float *b, int i);
+static float getQuadraticB(float *a, float *b, float *c, int i);
+static float getQuadraticC(float *a, float *b, int i);
+static int isInUnitRange(float x);
 extern void GAMEUTIL_get_answer_of_2jihouteishiki(float *, float *, float, float, float);
-static int func_000D5C28(int obj, int *list);
-static int func_000D5C88(void *obj);
-static float func_000D5CA8(void *object, CameraKeepParameters *parameters);
-static int func_000D5CF0(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14);
-static int func_000D5E80(int *hit, float *out, char *plane, float *start, float *end);
+static int judgeHorseExceptList(int obj, int *list);
+static int judgeNotCharacter(void *obj);
+static float getKeepDistance(void *object, CameraKeepParameters *parameters);
+static int warpOffSurface(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14);
+static int crossCollisionPlane(int *hit, float *out, char *plane, float *start, float *end);
 
-static int func_000D4DA0(Vec4 *, Vec4 *, Vec4 *, Vec4 *, float);
+static int clipToSphere(Vec4 *, Vec4 *, Vec4 *, Vec4 *, float);
 
 typedef struct {
     char pad0[0x40];
@@ -133,13 +133,14 @@ int get_camera_collision_data(Res *res, CameraWork *cam, Vec4 *from, Vec4 *to, i
     rp[0] = 0.1f;
     rp[1] = 0.4f;
     ConstructorCollisionDynamics(&res->col);
-    res->result = ClipCollisionFinderWithVariableKeep4DCB(&res->col, &start, &end, (void *)db, (int (*)())func_000D5CA8, 0, 0, rp);
+    res->result = ClipCollisionFinderWithVariableKeep4DCB(&res->col, &start, &end, (void *)db,
+                                                          (int (*)())getKeepDistance, 0, 0, rp);
     if (res->result == 1) {
         FilterCopyCollisionDynamics(&res->col, &res->col);
         if (mode == 1) {
-            func_000D5CF0((char *)res, cam, t2, t3, arg9, dist, 0.1f, 0.4f);
+            warpOffSurface((char *)res, cam, t2, t3, arg9, dist, 0.1f, 0.4f);
         } else if (is_leave_camera_dist_to_look_at(cam) == 1) {
-            func_000D5E80(&res->leave, (float *)&ofs, (char *)&res->col, t2, (float *)&end);
+            crossCollisionPlane(&res->leave, (float *)&ofs, (char *)&res->col, t2, (float *)&end);
         } else {
             cur.q = end.q;
             ok = 1;
@@ -148,14 +149,16 @@ int get_camera_collision_data(Res *res, CameraWork *cam, Vec4 *from, Vec4 *to, i
                 hit = 0;
                 vu0_scale3(&ofs, &res->col.n, 0.01f);
                 vu0_add3(&p, &res->col.pos, &ofs);
-                if (func_000D5E80(&hit, (float *)&q, (char *)&res->col, t2, (float *)&cur) == 0 || (i != 0 && res->leave != hit)) {
-                    func_000D5CF0((char *)res, cam, t2, t3, arg9, dist, 0.1f, 0.4f);
+                if (crossCollisionPlane(&hit, (float *)&q, (char *)&res->col, t2, (float *)&cur) == 0 ||
+                    (i != 0 && res->leave != hit)) {
+                    warpOffSurface((char *)res, cam, t2, t3, arg9, dist, 0.1f, 0.4f);
                     ok = 0;
                     break;
                 }
                 res->leave = hit;
-                if (func_000D4DA0(&q, &p, &q, t1, r) == 1) {
-                    r2 = ClipCollisionFinderWithVariableKeepCB(&hitd, &p, &q, (void *)db, (int (*)())func_000D5CA8, 0, 0, range);
+                if (clipToSphere(&q, &p, &q, t1, r) == 1) {
+                    r2 = ClipCollisionFinderWithVariableKeepCB(&hitd, &p, &q, (void *)db, (int (*)())getKeepDistance,
+                                                               0, 0, range);
                     if (r2 == 1) {
                         FilterCopyCollisionDynamics(&res->col, &hitd);
                     } else {
@@ -176,7 +179,8 @@ int get_camera_collision_data(Res *res, CameraWork *cam, Vec4 *from, Vec4 *to, i
                 } else {
                     s.q = res->col.pos.q;
                 }
-                if (ClipCollisionFinderWithVariableKeepCB(&hitd, &s, &end, (void *)db, (int (*)())func_000D5CA8, 0, 0, range) == 1)
+                if (ClipCollisionFinderWithVariableKeepCB(&hitd, &s, &end, (void *)db, (int (*)())getKeepDistance, 0,
+                                                          0, range) == 1)
                     FilterCopyCollisionDynamics(&res->col, &hitd);
                 else
                     res->col.pos.q = end.q;
@@ -191,7 +195,7 @@ int get_camera_collision_data(Res *res, CameraWork *cam, Vec4 *from, Vec4 *to, i
     return res->result;
 }
 
-static int func_000D4DA0(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float r)
+static int clipToSphere(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float r)
 {
     int hit = 0;
     float r2;
@@ -212,22 +216,22 @@ static int func_000D4DA0(Vec4 *out, Vec4 *a, Vec4 *b, Vec4 *c, float r)
         hit = 1;
     } else {
         t = -1.0f;
-        a0 = func_000D5FD0((float *)a, (float *)b, 0);
-        b0 = func_000D5FF0((float *)a, (float *)b, (float *)c, 0);
-        c0 = func_000D6020((float *)b, (float *)c, 0);
-        a1 = func_000D5FD0((float *)a, (float *)b, 1);
-        b1 = func_000D5FF0((float *)a, (float *)b, (float *)c, 1);
-        c1 = func_000D6020((float *)b, (float *)c, 1);
-        a2 = func_000D5FD0((float *)a, (float *)b, 2);
-        b2 = func_000D5FF0((float *)a, (float *)b, (float *)c, 2);
-        c2 = func_000D6020((float *)b, (float *)c, 2);
+        a0 = getQuadraticA((float *)a, (float *)b, 0);
+        b0 = getQuadraticB((float *)a, (float *)b, (float *)c, 0);
+        c0 = getQuadraticC((float *)b, (float *)c, 0);
+        a1 = getQuadraticA((float *)a, (float *)b, 1);
+        b1 = getQuadraticB((float *)a, (float *)b, (float *)c, 1);
+        c1 = getQuadraticC((float *)b, (float *)c, 1);
+        a2 = getQuadraticA((float *)a, (float *)b, 2);
+        b2 = getQuadraticB((float *)a, (float *)b, (float *)c, 2);
+        c2 = getQuadraticC((float *)b, (float *)c, 2);
         GAMEUTIL_get_answer_of_2jihouteishiki(&ans[0], &ans[1], a0 + a1 + a2, b0 + b1 + b2, c0 + c1 + c2 - r2);
-        if (func_000D6040(ans[0])) {
+        if (isInUnitRange(ans[0])) {
             t = ans[0];
-        } else if (func_000D6040(ans[1])) {
+        } else if (isInUnitRange(ans[1])) {
             t = ans[1];
         }
-        if (func_000D6040(t) == 1) {
+        if (isInUnitRange(t) == 1) {
             vu0_lerp3(out, a, b, t);
             hit = 1;
         } else {
@@ -289,7 +293,7 @@ int camera_invisible_collision_check_direct_by_exception_obj(void *a0, void *a1,
             ADD_OBJ(d, o);
     }
     return ClipCollisionDirectCallBack(a0, a1, a2, get_camera_move_collision_group(player),
-                                       (int (*)())func_000D5C28, 0, 0, 0, d);
+                                       (int (*)())judgeHorseExceptList, 0, 0, 0, d);
 }
 
 int player_collision_check_direct(void *a0, void *a1, void *a2, void *player, void *except, int useTarget)
@@ -321,7 +325,7 @@ int is_hit_cam_opt_leave_collision_attribute(Vector out, Vector from, Vector to,
     vu0_sub3(start, from, delta);
     vu0_add3(end, to, delta);
     hit = ClipCollisionDirectCallBack(result, start, end,
-        get_player_collision_group_cameraman(camera), (int (*)())func_000D5C88, 0, 0,
+        get_player_collision_group_cameraman(camera), (int (*)())judgeNotCharacter, 0, 0,
         CollisionPlaneJudgeCallbackCameraLeave, 0);
     if (hit == 1) {
         *(s128 *)out = *(s128 *)result[4];
@@ -389,8 +393,8 @@ int camera_collision_check_with_keep(void *out, CameraWork *cam, void *a2, void 
     GetCollisionDBCallBack(db, group, a2, a3, r, CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
                            CollisionPlaneJudgeCallbackCameraMove, d);
     if (keep4 == 1)
-        return ClipCollisionFinderWithVariableKeep4DCB(out, a2, a3, db, (int (*)())func_000D5CA8, 0, 0, rp);
-    return ClipCollisionFinderWithVariableKeepCB(out, a2, a3, db, (int (*)())func_000D5CA8, 0, 0, rp);
+        return ClipCollisionFinderWithVariableKeep4DCB(out, a2, a3, db, (int (*)())getKeepDistance, 0, 0, rp);
+    return ClipCollisionFinderWithVariableKeepCB(out, a2, a3, db, (int (*)())getKeepDistance, 0, 0, rp);
 }
 
 int check_camera_position_float_by_collision(s128 *out, void *dyn, void *db, s128 *pos, void *player, void *except, int useTarget, float f0, float f1)
@@ -418,7 +422,7 @@ int check_camera_position_float_by_collision(s128 *out, void *dyn, void *db, s12
     r = get_camera_collision_data_base_filter_radius(0.1f, f0, f1);
     GetCollisionDBCallBack(db, group, pos, pos, r, CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
                            CollisionPlaneJudgeCallbackCameraMove, d);
-    if (ClipCollisionFinderWithVariableKeepCB(res, pos, pos, db, (int (*)())func_000D5CA8, 0, 0, fl) == 1) {
+    if (ClipCollisionFinderWithVariableKeepCB(res, pos, pos, db, (int (*)())getKeepDistance, 0, 0, fl) == 1) {
         *out = res[0];
         if (dyn != 0)
             CopyCollisionDynamics(dyn, res);
@@ -470,7 +474,7 @@ int get_camera_position_float_by_hit_collision(s128 *out, s128 *to, s128 *from, 
     r = get_camera_collision_data_base_filter_radius(0.1f, f0, f1);
     GetCollisionDBCallBack(db, group, p, p, r, CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
                            CollisionPlaneJudgeCallbackCameraMove, d);
-    if (ClipCollisionFinderWithVariableKeepCB(res, pt, pt, db, (int (*)())func_000D5CA8, 0, 0, fl) == 1) {
+    if (ClipCollisionFinderWithVariableKeepCB(res, pt, pt, db, (int (*)())getKeepDistance, 0, 0, fl) == 1) {
         *out = res[0];
         return 1;
     }
@@ -494,7 +498,7 @@ void reset_camera_collision_data_except_slide_move_ratio(Res *p)
     ConstructorCollisionDynamics(&p->col);
 }
 
-static int func_000D5C28(int obj, int *list)
+static int judgeHorseExceptList(int obj, int *list)
 {
     int horse = GAMEUTIL_is_horse_obj((void *)obj);
     if (horse == 1 && CollisionObjectJudgeCallbackExceptPluralObj(obj, list) == horse) {
@@ -503,19 +507,19 @@ static int func_000D5C28(int obj, int *list)
     return 0;
 }
 
-static int func_000D5C88(void *obj)
+static int judgeNotCharacter(void *obj)
 {
     return GetCharacterClass(obj) == 0;
 }
 
-static float func_000D5CA8(void *object, CameraKeepParameters *parameters)
+static float getKeepDistance(void *object, CameraKeepParameters *parameters)
 {
     float ordinary = parameters->ordinary;
     float boss = parameters->boss;
     return GAMEUTIL_is_boss_obj(object, 1) == 1 ? boss : ordinary;
 }
 
-static int func_000D5CF0(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14)
+static int warpOffSurface(char *obj, CameraWork *w, float *base, int a3, int t0, float dist, float f13, float f14)
 {
     Vec pos;
     Vec d;
@@ -542,7 +546,7 @@ static int func_000D5CF0(char *obj, CameraWork *w, float *base, int a3, int t0, 
     return 1;
 }
 
-static int func_000D5E80(int *hit, float *out, char *plane, float *start, float *end)
+static int crossCollisionPlane(int *hit, float *out, char *plane, float *start, float *end)
 {
     Vec4 n;
     Vec4 cross;
@@ -570,25 +574,25 @@ static int func_000D5E80(int *hit, float *out, char *plane, float *start, float 
     return ret;
 }
 
-static float func_000D5FD0(float *a, float *b, int i)
+static float getQuadraticA(float *a, float *b, int i)
 {
     float d = a[i] - b[i];
     return d * d;
 }
 
-static float func_000D5FF0(float *a, float *b, float *c, int i)
+static float getQuadraticB(float *a, float *b, float *c, int i)
 {
     float d = a[i] - b[i];
     return (d + d) * (b[i] - c[i]);
 }
 
-static float func_000D6020(float *a, float *b, int i)
+static float getQuadraticC(float *a, float *b, int i)
 {
     float d = a[i] - b[i];
     return d * d;
 }
 
-static int func_000D6040(float x)
+static int isInUnitRange(float x)
 {
     if (0.0f <= x && x < 1.0f)
         return 1;

@@ -21,9 +21,9 @@ extern int get_on_boss_camera_col_attr_camera_place_status(void *, void *);
 extern int player_collision_check_direct_water_surface_plus(void *, void *, void *, void *, void *, int);
 extern char *get_game_camera(void *);
 
-static void func_000D7CA0(EtcCond *st);
-static void func_000D7CC8(EtcCond *st);
-static void func_000D7CE8(EtcCond *st, void *target, void *cam, void *player);
+static void clearEtcCondition(EtcCond *st);
+static void clearGroundHit(EtcCond *st);
+static void checkTargetInWater(EtcCond *st, void *target, void *cam, void *player);
 
 void doit_camera_etc_condition(EtcCond *st, GameCamera *cam, void *coll, float dt)
 {
@@ -41,14 +41,14 @@ void doit_camera_etc_condition(EtcCond *st, GameCamera *cam, void *coll, float d
         st->inWater = 0;
         st->ground = 0;
         st->boss = 0;
-        func_000D7CC8(st);
+        clearGroundHit(st);
         return;
     }
     tc = (char *)cam + 0x15AC;
     sub = (char *)cam + 0x1370;
     tgt = CAM_get_target_obj(tc);
     lay = GetLayoutClass(tgt);
-    func_000D7CE8(st, tgt, tc, coll);
+    checkTargetInWater(st, tgt, tc, coll);
     if (is_hit_cam_opt_leave_collision_attribute(&pos, *(int *)(lay + 0x138), *(int *)(lay + 0x134), coll) == 1) {
         if (st->hit != 1) {
             st->hit = 1;
@@ -85,7 +85,7 @@ void doit_camera_etc_condition(EtcCond *st, GameCamera *cam, void *coll, float d
 
 void constructor_camera_etc_condition(EtcCond *st)
 {
-    func_000D7CA0(st);
+    clearEtcCondition(st);
     st->pad8 = 0;
 }
 
@@ -141,15 +141,15 @@ void set_post_boss_dead_playable_flag_camera_etc_condition(void *object, int fla
     *(int *)(get_game_camera(object) + 0x18) = flag;
 }
 
-static void func_000D7CA0(EtcCond *st)
+static void clearEtcCondition(EtcCond *st)
 {
     st->inWater = 0;
     st->ground = 0;
     st->boss = 0;
-    func_000D7CC8(st);
+    clearGroundHit(st);
 }
 
-static void func_000D7CC8(EtcCond *st)
+static void clearGroundHit(EtcCond *st)
 {
     st->hit = 0;
     st->pos = ZeroPoint;
@@ -158,7 +158,7 @@ static void func_000D7CC8(EtcCond *st)
 }
 
 /* Checks whether the camera's target stands in water deep enough to matter. */
-static void func_000D7CE8(EtcCond *st, void *target, void *cam, void *player)
+static void checkTargetInWater(EtcCond *st, void *target, void *cam, void *player)
 {
     WaterHit hit;
     VecQ start;
