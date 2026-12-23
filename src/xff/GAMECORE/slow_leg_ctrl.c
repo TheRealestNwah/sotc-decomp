@@ -13,11 +13,9 @@ static inline char *dldResolve(unsigned int *h)
 
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
-#define R(o) ((int)dldResolve((unsigned int *)(s + (o))))
+#define R(o) ((int)dldResolve((unsigned int *)((char *)s + (o))))
 typedef union { float f; unsigned int u; } U;
-#define F(o) (((U *)(w + (o)))->f)
-#define I(o) (*(int *)(w + (o)))
-#define SF(o) (*(float *)(s + (o)))
+#define F(o) (((U *)((char *)w + (o)))->f)
 /* Per-frame update of the slow-leg move controller: builds a base-move work block on the stack, turns the character quaternion into a matrix and its inverse, steers by direct input, then either keeps the passage target, clears it (no target), or checks whether the layout target is reached; when not reached it re-checks from the work position with the layout block temporarily swapped, picks the motion with func_0010E5A8 and applies scale. The matrix pointer is pinned to v1 so the quaternion pointer takes v0 like the Original. The x1C4 store goes through a union with long so it aliases the layout block's ld/sd copy and stays before the restore. */
 extern s128 fltMaxVector;
 extern void _initBaseMoveTmpWork(void *, SlowLegTmp *, SlowLegCtrl *, Lay *);
@@ -111,7 +109,6 @@ typedef union {
     u_long128 q;
     float f[4];
 } Vec4_func_0010FA90;
-#define W(type, o) (*(type *)(p + (o)))
 extern float calcAngleTime(float, float, float, float);
 extern void PredictMotionGeometryPotentialWithScaleElem(void *, float *, int, int, float, float);
 
@@ -121,11 +118,11 @@ static float func_0010FB70(SlowLegTmp *a, float x);
 static void func_0010F110(SlowLegTmp *c, int mode, float ang);
 static void func_0010F338(Obj *o);
 static void func_0010F710(SlowLegTmp *c, int mode);
-static void func_0010FA18(int obj, char *w);
-static void func_0010FA88(char *p);
-static void func_0010FA90(char *p, u_long128 *target);
+static void func_0010FA18(int obj, SlowLegCtrl *w);
+static void func_0010FA88(SlowLegCtrl *p);
+static void func_0010FA90(SlowLegTmp *p, u_long128 *target);
 
-void createSlowLegCtrlWork(int mot, char *w, unsigned int *h)
+void createSlowLegCtrlWork(int mot, SlowLegCtrl *w, unsigned int *h)
 {
     unsigned int v;
     int off;
@@ -137,53 +134,53 @@ void createSlowLegCtrlWork(int mot, char *w, unsigned int *h)
     t = off != 0 ? *(int **)((char *)h - off) : 0;
     s = (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
     ((void (*)(int, char *, int *))func_0010FA18)(mot, w, t);
-    analyzeMotionProperty(mot, R(8), w + 0x44, w + 0x48, 0, 1.0f, 0.0f);
+    analyzeMotionProperty(mot, R(8), &w->x44, &w->x48, 0, 1.0f, 0.0f);
     if (R(0x10) != 0) {
-        analyzeMotionProperty(mot, R(0x10), w + 0x50, w + 0x54, 0, 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0x10), &w->x50, &w->x50.f[1], 0, 1.0f, 0.0f);
     } else {
-        I(0x50) = 0;
-        I(0x54) = 0;
+        *(int *)((char *)w + 0x50) = 0;
+        *(int *)((char *)w + 0x54) = 0;
     }
-    F(0x4C) = SF(0) * 0.0174532924f;
-    F(0x58) = SF(0x18);
+    F(0x4C) = *(float *)(s + 0) * 0.0174532924f;
+    F(0x58) = *(float *)(s + 0x18);
     F(0x38) = 1.0f;
-    F(0x5C) = SF(0x1C);
-    F(0x60) = SF(0x20);
-    analyzeMotionProperty(mot, R(4), 0, 0, w + 0x88, 1.0f, 0.0f);
+    F(0x5C) = *(float *)(s + 0x1C);
+    F(0x60) = *(float *)(s + 0x20);
+    analyzeMotionProperty(mot, R(4), 0, 0, &w->x80.f[2], 1.0f, 0.0f);
     F(0x88) = __builtin_fabsf(F(0x88));
     _setStopCtrlModeBaseMoveWork(w, R(0x24));
-    I(0x64) = R(0x2C);
-    I(0x6C) = R(0x28);
-    I(0x70) = R(0x34);
+    w->x64 = R(0x2C);
+    w->x6C = R(0x28);
+    w->x70 = R(0x34);
     if (R(0xC) != 0) {
-        I(0x7C) = 1;
-        analyzeMotionProperty(mot, R(0xC), w + 0x80, 0, w + 0x84, 1.0f, 0.0f);
+        w->x7C = 1;
+        analyzeMotionProperty(mot, R(0xC), &w->x80, 0, &w->x80.f[1], 1.0f, 0.0f);
         F(0x80) = __builtin_fabsf(F(0x80));
         F(0x84) = __builtin_fabsf(F(0x84));
     } else {
-        I(0x7C) = 0;
+        w->x7C = 0;
         F(0x80) = 0.0f;
         F(0x84) = 0.0f;
     }
     if (R(0x14) != 0) {
-        analyzeMotionProperty(mot, R(0x14), w + 0x8C, 0, w + 0x90, 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0x14), &w->x80.f[3], 0, &w->x90, 1.0f, 0.0f);
         F(0x90) = __builtin_fabsf(F(0x90));
     } else {
-        I(0x8C) = 0;
+        *(int *)((char *)w + 0x8C) = 0;
         F(0x90) = 0.0f;
     }
     if (R(0x30) != 0) {
-        analyzeMotionProperty(mot, R(0x30), w + 0x68, 0, 0, 1.0f, 0.0f);
+        analyzeMotionProperty(mot, R(0x30), &w->x68, 0, 0, 1.0f, 0.0f);
     } else {
-        I(0x68) = 0;
+        w->x68 = 0;
     }
-    F(0xA0) = SF(0x3C);
+    F(0xA0) = *(float *)(s + 0x3C);
     {
         unsigned int *hh = (unsigned int *)(s + 0x38);
         unsigned int vv = *hh;
         int oo = vv & 0x3FFFF;
         t = oo != 0 ? *(int **)((char *)hh - oo) : 0;
-        I(0xA4) = (t != 0 && t != DldSysUndefSymbol) ? (int)((char *)t[4] + ((vv >> 18) & 0xFFF) * ((int *)t[2])[3]) : 0;
+        *(int *)&w->xA4 = (t != 0 && t != DldSysUndefSymbol) ? (int)((char *)t[4] + ((vv >> 18) & 0xFFF) * ((int *)t[2])[3]) : 0;
     }
 }
 
@@ -264,7 +261,7 @@ static void func_0010DF90(SlowLegTmp *w)
 {
     Vec4 d0, d1, d2, d3, p, q, e, pos, rot, end;
     int idx;
-    char *own;
+    SlowLegCtrl *own;
     char *m;
 
     w->x164 = 0;
@@ -279,7 +276,7 @@ static void func_0010DF90(SlowLegTmp *w)
         vu0_sub4(d0, (char *)&w->pos, w->x4 + 0x30);
         vu0_sub4(d1, *(void **)&w->x10, (char *)&w->pos);
     } else {
-        if (calcAttainPosForAttainRange(w, &idx, p, q, ((void *)w->target), *(int *)(own + 0x3C), 1)) {
+        if (calcAttainPosForAttainRange(w, &idx, p, q, ((void *)w->target), own->x3C, 1)) {
             w->x164 = 1;
             w->x1C0 = 1;
             (*(Q4 *)((char *)w + 0x170)).q = (*(Q4 *)q).q;
@@ -334,16 +331,16 @@ static void func_0010DF90(SlowLegTmp *w)
 
         analyzeMotionProperty(w->x8, *q, 0, 0, &w->x140.f[2], 1.0f, 0.0f);
     }
-    if (*(int *)(own + 0x30) == 0) {
-        w->x1C8 = *(float *)(own + 0x44);
-        w->x1CC = *(float *)(own + 0x48);
-        w->x1D0 = *(float *)(own + 0x80);
-        w->x1D4 = *(float *)(own + 0x84);
+    if (own->x30 == 0) {
+        w->x1C8 = own->x44;
+        w->x1CC = own->x48;
+        w->x1D0 = own->x80.f[0];
+        w->x1D4 = own->x80.f[1];
     } else {
-        w->x1C8 = *(float *)(own + 0x50);
-        w->x1CC = *(float *)(own + 0x54);
-        w->x1D0 = *(float *)(own + 0x8C);
-        w->x1D4 = *(float *)(own + 0x90);
+        w->x1C8 = own->x50.f[0];
+        w->x1CC = own->x50.f[1];
+        w->x1D0 = own->x80.f[3];
+        w->x1D4 = own->x90.f[0];
     }
     if (w->x1D8 != 0) {
         ObjLayout *l = GetLayoutClass(w->x1D8);
@@ -355,10 +352,10 @@ static void func_0010DF90(SlowLegTmp *w)
     } else {
         w->x1DC = 0.0f;
     }
-    if (*(char **)(own + 0xA4) != 0) {
-        GetMotionNodeQuaternionPos(rot, pos, w->x8, *(int *)(*(char **)(own + 0xA4) + 8), 1);
+    if (own->xA4 != 0) {
+        GetMotionNodeQuaternionPos(rot, pos, w->x8, *(int *)(own->xA4 + 8), 1);
         vu0_axisZ(end, *(void **)(*(char **)&w->x18 + 0x13C));
-        vu0_scale4(end, end, *(float *)(own + 0xA0));
+        vu0_scale4(end, end, own->xA0);
         vu0_add4(end, end, pos);
         w->x1E0 = moveCtrlClipCollisionDirect(pos, end, gcGlobalVar + 0x238, *(int *)&w->chr, w->x18);
     } else {
@@ -374,12 +371,9 @@ static inline char *dldElem(unsigned int *h)
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
-#define X(o) (((U *)(w + (o)))->f)
-#define XI(o) (*(int *)(w + (o)))
-#define CF(o) (*(float *)(cfg + (o)))
-#define CI(o) (*(int *)(cfg + (o)))
-#define MODE (*(int *)(*(char **)(w + 0x14) + 0x750))
-#define MOT (*(void **)(w + 0x1C))
+#define X(o) (((U *)((char *)w + (o)))->f)
+#define MODE (*(int *)(*(char **)((char *)w + 0x14) + 0x750))
+#define MOT (*(void **)((char *)w + 0x1C))
 static inline int turnMode(char *w, float dist, float need)
 {
     if (need <= dist && X(0x1D4) <= __builtin_fabsf(X(0x158)) && __builtin_fabsf(X(0x158)) <= 1.0471975f)
@@ -421,30 +415,30 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
         angle += X(0x150);
         if (arg2 == 1) {
             if (X(0xA4) > 0.0f) {
-                if (*(int *)(chr + 0x750) == CI(0x70)) {
+                if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x70)) {
                     func_0010FB98(w, (float *)(w + 0x130), base);
                     return 3;
                 }
-                if (*(int *)(chr + 0x750) == CI(0x64)) {
+                if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x64)) {
                     if (0.0f <= X(0x138))
-                        X(0x160) = CF(0x58);
+                        X(0x160) = *(float *)(cfg + 0x58);
                     else
                         X(0x160) = goal / base;
                 } else {
                     if (0.0f <= X(0x138))
                         X(0x160) = goal / base;
                     else
-                        X(0x160) = CF(0x58);
+                        X(0x160) = *(float *)(cfg + 0x58);
                 }
-                if (*(int *)(chr + 0x750) == CI(0x20)) {
+                if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x20)) {
                     if (*(float *)(chr + 0x570) == 0.0f || goal < X(0x1C4) * 0.5f)
                         X(0x158) = X(0x15C);
                 }
-            } else if (CI(0x7C) != 0 && *(int *)(chr + 0x750) != CI(0x6C) &&
+            } else if (*(int *)(cfg + 0x7C) != 0 && *(int *)(chr + 0x750) != *(int *)(cfg + 0x6C) &&
                        __builtin_fabsf(X(0x148)) > 0.087266467f) {
                 float q, r;
 
-                r = calcNextMotRatio(XI(8), mot, X(0x158), X(0xB4));
+                r = calcNextMotRatio(*(int *)(w + 8), mot, X(0x158), X(0xB4));
                 q = X(0x154) / X(0x140);
                 if (q < r)
                     X(0x160) = q;
@@ -452,66 +446,66 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                     X(0x160) = r;
             } else {
                 X(0x158) = X(0x15C);
-                X(0x160) = calcNextMotRatio(XI(8), mot, X(0x158), X(0xB4));
+                X(0x160) = calcNextMotRatio(*(int *)(w + 8), mot, X(0x158), X(0xB4));
             }
             if (*(float *)(lay + 0xE4) < __builtin_fabsf(X(0x15C)))
                 mode = 2;
-            else if (MODE == CI(0x64) && X(0x138) < 0.0f)
+            else if (MODE == *(int *)(cfg + 0x64) && X(0x138) < 0.0f)
                 mode = 5;
             else
                 mode = 3;
             return mode;
         }
     }
-    if (CI(0x34) == 1) {
-        if (*(int *)(chr + 0x750) == CI(0x70))
+    if (*(int *)(cfg + 0x34) == 1) {
+        if (*(int *)(chr + 0x750) == *(int *)(cfg + 0x70))
             func_0010FB98(w, (float *)(w + 0x130), base);
         else
-            X(0x160) = CF(0x58);
+            X(0x160) = *(float *)(cfg + 0x58);
         return 6;
     }
-    if (CI(0x64)) {
+    if (*(int *)(cfg + 0x64)) {
         if (*(unsigned int **)(cfg + 0x24) && dldElem(*(unsigned int **)(cfg + 0x24)) && X(0x138) < 0.0f) {
-            if (CheckPositionInsideOfJudgeVolumeObject(buf, XI(8), *(unsigned int **)(cfg + 0x24), w + 0x120))
+            if (CheckPositionInsideOfJudgeVolumeObject(buf, *(int *)(w + 8), *(unsigned int **)(cfg + 0x24), w + 0x120))
                 mode = 4;
         }
     }
-    if (mode == 4 && XI(0x164)) {
+    if (mode == 4 && *(int *)(w + 0x164)) {
         if (vu0_dot3(w + 0xD0, w + 0x180) > 0.0f)
             mode = 3;
     }
-    if (mode != 4 && CI(0x70)) {
-        if (*(unsigned int **)(cfg + 0x28) && dldElem(*(unsigned int **)(cfg + 0x28)) && MODE != CI(0x6C)) {
-            if (CheckPositionInsideOfJudgeVolumeObject(buf, XI(8), *(unsigned int **)(cfg + 0x28), w + 0x120))
+    if (mode != 4 && *(int *)(cfg + 0x70)) {
+        if (*(unsigned int **)(cfg + 0x28) && dldElem(*(unsigned int **)(cfg + 0x28)) && MODE != *(int *)(cfg + 0x6C)) {
+            if (CheckPositionInsideOfJudgeVolumeObject(buf, *(int *)(w + 8), *(unsigned int **)(cfg + 0x28), w + 0x120))
                 mode = 6;
-            if (mode == 6 && XI(0x164) && __builtin_fabsf(X(0x15C)) >= 0.52359875f)
+            if (mode == 6 && *(int *)(w + 0x164) && __builtin_fabsf(X(0x15C)) >= 0.52359875f)
                 mode = 3;
         }
     }
     if (mode == 4) {
         float sum = X(0x140) + X(0x14C);
 
-        if (MODE == CI(0x64))
+        if (MODE == *(int *)(cfg + 0x64))
             X(0x160) = X(0x154) / sum;
         else if (X(0xA4) > 0.0f)
-            X(0x160) = CF(0x58);
-        else if (CI(0x7C) != 0 && MODE != CI(0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f)
-            X(0x160) = CF(0x58);
+            X(0x160) = *(float *)(cfg + 0x58);
+        else if (*(int *)(cfg + 0x7C) != 0 && MODE != *(int *)(cfg + 0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f)
+            X(0x160) = *(float *)(cfg + 0x58);
         else
-            X(0x160) = calcNextMotRatio(XI(8), MOT, -X(0x158), X(0xB4));
+            X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, -X(0x158), X(0xB4));
     } else if (mode == 6) {
-        if (MODE == CI(0x70))
+        if (MODE == *(int *)(cfg + 0x70))
             func_0010FB98(w, (float *)(w + 0x130), base);
         else
-            X(0x160) = CF(0x58);
+            X(0x160) = *(float *)(cfg + 0x58);
     } else if (X(0xA4) > 0.0f) {
         float step = X(0x1CC) / X(0xB0), reach = X(0x1C8), maxRatio, dist;
 
         if (arg1)
             base += X(0x14C);
-        maxRatio = CF(0x38);
+        maxRatio = *(float *)(cfg + 0x38);
         dist = X(0x154);
-        if (dist <= maxRatio * 0.8f * base || MODE == CI(0x20)) {
+        if (dist <= maxRatio * 0.8f * base || MODE == *(int *)(cfg + 0x20)) {
             X(0x160) = dist / base;
             if (arg1) {
                 mode = 2;
@@ -519,7 +513,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                     __asm__("");
                     mode = 3;
                 }
-            } else if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+            } else if (*(int *)(w + 0x1E0) && 0.17453293f <= X(0x158)) {
                 mode = 2;
             } else {
                 mode = 2;
@@ -530,7 +524,7 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
             float far = base + reach;
 
             if (dist <= maxRatio * far) {
-                if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+                if (*(int *)(w + 0x1E0) && 0.17453293f <= X(0x158)) {
                     mode = 2;
                 } else {
                     float lim = angle + step;
@@ -540,16 +534,16 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                         X(0x160) = X(0x154) / far;
                     } else {
                         mode = 2;
-                        if (!arg1 && CI(0x7C) != 0) {
+                        if (!arg1 && *(int *)(cfg + 0x7C) != 0) {
                             if (!(X(0x154) < base + X(0x1C8)) && !(X(0x154) < base + X(0x1D0)))
                                 mode = turnMode(w, X(0x154), base + X(0x1D0));
                         }
                     }
                 }
-            } else if (XI(0x1E0) && 0.17453293f <= X(0x158)) {
+            } else if (*(int *)(w + 0x1E0) && 0.17453293f <= X(0x158)) {
                 mode = 2;
             } else {
-                if (CI(0x7C)) {
+                if (*(int *)(cfg + 0x7C)) {
                     if (arg1) {
                         a = __builtin_fabsf(X(0x158));
                         if (a < __builtin_fabsf(X(0x1D4)) * 0.8f) {
@@ -569,88 +563,85 @@ static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
                     }
                 } else {
                     a = __builtin_fabsf(X(0x158));
-                    if (a <= ratio * CF(0x4C)) {
+                    if (a <= ratio * *(float *)(cfg + 0x4C)) {
                         X(0x160) = maxRatio;
                         mode = 0;
                     } else {
                         mode = 2;
-                        if (a < __builtin_fabsf(CF(0x88)) * CF(0x58)) {
-                            X(0x160) = CF(0x58);
+                        if (a < __builtin_fabsf(*(float *)(cfg + 0x88)) * *(float *)(cfg + 0x58)) {
+                            X(0x160) = *(float *)(cfg + 0x58);
                             mode = 0;
                         }
                     }
                 }
             }
         }
-    } else if (CI(0x7C)) {
+    } else if (*(int *)(cfg + 0x7C)) {
         float q, r;
 
-        if (MODE != CI(0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f && XI(0x1E0) && 0.17453293f <= X(0x158)) {
+        if (MODE != *(int *)(cfg + 0x6C) && __builtin_fabsf(X(0x148)) > 0.087266467f && *(int *)(w + 0x1E0) && 0.17453293f <= X(0x158)) {
             mode = 2;
         } else if (arg1) {
             if (X(0x140) + (X(0x1D0) + X(0x1D0)) <= X(0x154) && X(0x1D4) <= __builtin_fabsf(X(0x158)) &&
                 __builtin_fabsf(X(0x158)) <= 1.0471975f)
                 mode = 1;
             else
-                mode = smallTurn(X(0x158), ratio * CF(0x4C) * 0.8f);
+                mode = smallTurn(X(0x158), ratio * *(float *)(cfg + 0x4C) * 0.8f);
         } else {
             if (X(0x140) + X(0x1D0) <= X(0x154) && X(0x1D4) <= __builtin_fabsf(X(0x158)) &&
                 __builtin_fabsf(X(0x158)) <= 1.0471975f)
                 mode = 1;
             else
-                mode = smallTurn(X(0x158), ratio * CF(0x4C));
+                mode = smallTurn(X(0x158), ratio * *(float *)(cfg + 0x4C));
         }
-        r = calcNextMotRatio(XI(8), MOT, X(0x158), X(0xB4));
+        r = calcNextMotRatio(*(int *)(w + 8), MOT, X(0x158), X(0xB4));
         q = X(0x154) / X(0x140);
         if (q < r)
             X(0x160) = q;
         else
             X(0x160) = r;
     } else if (arg1) {
-        if (__builtin_fabsf(CF(0x88)) <= __builtin_fabsf(X(0x158))) {
-            X(0x160) = CF(0x38);
+        if (__builtin_fabsf(*(float *)(cfg + 0x88)) <= __builtin_fabsf(X(0x158))) {
+            X(0x160) = *(float *)(cfg + 0x38);
             mode = 2;
         } else {
-            if (__builtin_fabsf(X(0x158)) <= ratio * CF(0x4C) * 0.5f || __builtin_fabsf(X(0x158)) < 0.104719755f) {
+            if (__builtin_fabsf(X(0x158)) <= ratio * *(float *)(cfg + 0x4C) * 0.5f || __builtin_fabsf(X(0x158)) < 0.104719755f) {
                 mode = 0;
-                X(0x160) = calcNextMotRatio(XI(8), MOT, X(0x158), X(0xB4));
+                X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, X(0x158), X(0xB4));
             } else {
                 mode = 2;
-                X(0x160) = calcNextMotRatio(XI(8), MOT, X(0x158), X(0xB4));
+                X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, X(0x158), X(0xB4));
             }
         }
     } else {
-        if (__builtin_fabsf(CF(0x88)) <= __builtin_fabsf(X(0x158))) {
-            X(0x160) = CF(0x38);
+        if (__builtin_fabsf(*(float *)(cfg + 0x88)) <= __builtin_fabsf(X(0x158))) {
+            X(0x160) = *(float *)(cfg + 0x38);
             mode = 2;
         } else {
-            if (__builtin_fabsf(X(0x158)) <= ratio * CF(0x4C) || __builtin_fabsf(X(0x158)) < 0.104719755f) {
+            if (__builtin_fabsf(X(0x158)) <= ratio * *(float *)(cfg + 0x4C) || __builtin_fabsf(X(0x158)) < 0.104719755f) {
                 mode = 0;
-                X(0x160) = calcNextMotRatio(XI(8), MOT, X(0x158), X(0xB4));
+                X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, X(0x158), X(0xB4));
             } else {
                 mode = 2;
-                X(0x160) = calcNextMotRatio(XI(8), MOT, X(0x158), X(0xB4));
+                X(0x160) = calcNextMotRatio(*(int *)(w + 8), MOT, X(0x158), X(0xB4));
             }
         }
     }
     return mode;
 }
 #undef X
-#undef XI
-#undef CF
-#undef CI
 #undef MODE
 #undef MOT
 
 static void func_0010F110(SlowLegTmp *c, int mode, float ang)
 {
     float v[4] __attribute__((aligned(16)));
-    char *a = c->owner;
+    SlowLegCtrl *a = c->owner;
     char *b = c->chr;
     float r = 0.0f;
 
-    if (*(int *)(b + 0x750) == *(int *)(a + 0x70)) {
-        if (*(int *)(a + 0x34) == 1) {
+    if (*(int *)(b + 0x750) == a->x70) {
+        if (a->x34 == 1) {
             vu0_apply(v, (char *)c + 0x20, c->x4 + 0xB0);
             v[1] = r;
             vu0_unit3(v);
@@ -764,24 +755,24 @@ static void func_0010F338(Obj *o)
 
 static void func_0010F710(SlowLegTmp *c, int mode)
 {
-    char *s = c->owner;
+    SlowLegCtrl *s = c->owner;
     float a;
     float b;
     float d;
 
     switch (mode) {
     case 0:
-        if (*(int *)(c->chr + 0x750) != *(int *)(s + 0x20))
+        if (*(int *)(c->chr + 0x750) != s->x20)
             return;
         CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRAccel->status);
-        if (*(int *)(s + 0x30) != 0)
+        if (s->x30 != 0)
             CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRDash->status);
         return;
     case 2:
         a = c->x158;
         b = -a;
         d = adjustAnglePI(c->x1DC - a);
-        if (*(int *)(s + 0x9C) != 0 && fabsf(c->x158) > 1.5707963f &&
+        if (*(int *)((char *)s + 0x9C) != 0 && fabsf(c->x158) > 1.5707963f &&
             fabsf(d - b) >= 3.1415927f)
             a = c->x1DC;
         if (0.0f <= a)
@@ -849,38 +840,38 @@ void deleteSlowLegCtrlWork(void)
 
 }
 
-static void func_0010FA18(int obj, char *w)
+static void func_0010FA18(int obj, SlowLegCtrl *w)
 {
     _resetBaseMoveWork(obj, w);
-    *(int *)(w + 0x30) = 0;
-    *(float *)(w + 0x40) = 1.0f;
-    *(int *)(w + 0x9C) = 0;
-    *(int *)(w + 0x34) = 0;
-    *(int *)(w + 0x74) = 0;
-    *(int *)(w + 0x78) = 0;
-    *(int *)(w + 0x3C) = 0;
+    w->x30 = 0;
+    w->x40 = 1.0f;
+    *(int *)((char *)w + 0x9C) = 0;
+    w->x34 = 0;
+    w->x74 = 0;
+    w->x78 = 0;
+    w->x3C = 0;
     func_0010FA88(w);
-    *(int *)(w + 0x98) = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
+    *(int *)((char *)w + 0x98) = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
 }
 
-static void func_0010FA88(char *p)
+static void func_0010FA88(SlowLegCtrl *p)
 {
-    *(int *)(p + 0x94) = 0;
+    *(int *)((char *)p + 0x94) = 0;
 }
 
-static void func_0010FA90(char *p, u_long128 *target)
+static void func_0010FA90(SlowLegTmp *p, u_long128 *target)
 {
     Vec4_func_0010FA90 d;
 
-    W(u_long128, 0x120) = *target;
-    vu0_apply(p + 0x130, p + 0x20, target);
-    vu0_sub4(p + 0x130, p + 0x130, p + 0x110);
-    d.q = W(u_long128, 0x130);
+    *(u_long128 *)((char *)p + 0x120) = *target;
+    vu0_apply((char *)&p->x130, (char *)p + 0x20, target);
+    vu0_sub4((char *)&p->x130, (char *)&p->x130, p->x110);
+    d.q = *(u_long128 *)((char *)p + 0x130);
     d.f[3] = 1.0f;
     d.f[1] = 0;
-    W(float, 0x154) = vu0_length3(&d);
+    p->x154 = vu0_length3(&d);
     vu0_unit3(&d);
-    W(float, 0x158) = iosGetATan2fExact(d.f[0], d.f[2]);
+    p->x158 = iosGetATan2fExact(d.f[0], d.f[2]);
 }
 
 static float func_0010FB70(SlowLegTmp *a, float x)
@@ -895,13 +886,13 @@ static void func_0010FB98(SlowLegTmp *o, float *r, float f)
         float out;
         s128 v;
     } t;
-    char *c = o->owner;
+    SlowLegCtrl *c = o->owner;
     char *m = o->x1C;
 
     PredictMotionGeometryPotentialWithScaleElem(&t.v, &t.out, o->x8, *(int *)m, *(float *)(m + 0xC), -1.0f);
     if ((0.0f <= t.out && 0.0f <= *r) || (t.out <= 0.0f && *r <= 0.0f)) {
         o->x160 = o->x154 / f;
     } else {
-        o->x160 = *(float *)(c + 0x58);
+        o->x160 = c->x50.f[2];
     }
 }
