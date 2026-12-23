@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/demo_camera.h"
 
@@ -116,24 +117,16 @@ static void T_00011498(CaptionJob *arg)
 
 /* Caption table script thread (created by DisplayCaptionTable): while captions are enabled (D_00179FE8) it advances its clock by gcGlobalVar.dt whenever it is the topmost caption context, and once the next 0x18-byte entry's start time has passed it resolves the entry's localized text (sheetFsLanguageCode), allocates a 0x34-byte caption job (text, style, position, length, fade-in/out defaulting to 0.25) and starts T_00011498 as a script object, a child of the context's parent when there is one, with func_000121C8 as delete callback. It stops when no captions are left or running and then sets *done. */
 
-static inline int *dldTable(unsigned int *h)
+static inline int dldCountLocal(unsigned int *h)
 {
-    unsigned int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return t;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    int *t = dldTable(h);
+    int *t = dldModule(h);
 
     return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
 }
 
-static inline int *dldData(unsigned int *h)
+static inline int *dldDataLocal(unsigned int *h)
 {
-    int *t = dldTable(h);
+    int *t = dldModule(h);
 
     return (t != 0 && t != DldSysUndefSymbol) ? (int *)t[4] : 0;
 }
@@ -158,7 +151,7 @@ static inline int notTop(CaptionCtx *c)
 static void func_000118C8(CaptionCtx *c)
 {
     CaptionEnt *e = (CaptionEnt *)dldResolve(c->table);
-    int n = dldCount(c->table);
+    int n = dldCountLocal(c->table);
     int count = 0;
     int parent = c->parent;
     int *done = c->done;
@@ -183,9 +176,9 @@ static void func_000118C8(CaptionCtx *c)
         if ((c->hidden = notTop(c)) == 0)
             t += gcGlobalVar.gameDelta;
         if (n > 0 && e->start < t) {
-            d = dldData(&e->h);
+            d = dldDataLocal(&e->h);
             if (d != 0) {
-                text = dldData((unsigned int *)d + sheetFsLanguageCode - 1)[3];
+                text = dldDataLocal((unsigned int *)d + sheetFsLanguageCode - 1)[3];
                 style = e->style;
                 pos = e->pos;
                 len = e->end - e->start;

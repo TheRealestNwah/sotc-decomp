@@ -1,6 +1,7 @@
 #ifndef GAMECORE_WEAKPOINT_EFFECT_H
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -128,7 +129,6 @@ typedef struct {
     int seq;
 } SeqEnt;
 
-extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern char ZeroPoint[];
 extern char IdentityQuaternion[];

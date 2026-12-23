@@ -1,6 +1,7 @@
 #ifndef GAMECORE_SEAMLESS_STAGE_H
 #define GAMECORE_SEAMLESS_STAGE_H
 
+#include "dld.h"
 #include "gc_global.h"
 #include "common.h"
 
@@ -252,7 +253,6 @@ extern const char RO_0017CCB8[];
 extern const char RO_0017CCD0[];
 extern char rootPtn[];
 extern int schedGarbageDisableFlag;
-extern int *DldSysUndefSymbol;
 
 extern void CalcLightLayoutObj(void);
 extern int CheckCamFinalizerReady(void);
@@ -381,29 +381,6 @@ static inline void clearChip(int x, int y, int v)
     m->chips[x].data[y] = 0;
     m->chips[x].flags[y].lo = v;
     m->chips[x].flags[y].hi = 0;
-}
-
-/* Sheet data is found through a back offset in the low 18 bits of the handle. */
-static inline int *dldSheet(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return t;
-}
-
-static inline char *dldData(unsigned int *h)
-{
-    int *t = dldSheet(h);
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    int *t = dldSheet(h);
-
-    return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
 }
 
 #endif /* GAMECORE_SEAMLESS_STAGE_H */

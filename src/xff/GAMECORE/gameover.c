@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 
 typedef struct { char c[16]; } SpriteParam;
@@ -32,19 +33,9 @@ extern void fadeOut(int, int, float);
 extern int fadeChkStat(int);
 extern void gameflowSelectGameoverMenu(int);
 extern void scrRun(void);
-extern int *DldSysUndefSymbol;
 extern int D_0017ABB8;
 static void func_00055308(void *a0, void *a1, int flags, int mode);
 static void func_00055350(void *a0, void *a1, int flags, int mode);
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 void gameover(void *parameters)
 {

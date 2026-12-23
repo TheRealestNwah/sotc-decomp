@@ -1,5 +1,6 @@
 /* The GAMECORE Buddha missile Source group (nico_buddhaStart .. SCRFuncBuddhaMissileMain2): start-up and missiles. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -32,7 +33,6 @@ static void func_0003F6C8(void **boss);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 extern void *GetSCRCharaAIWorkPtr(void *);
 extern float RO_0017D12C;
-extern int *DldSysUndefSymbol;
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
@@ -82,13 +82,6 @@ static void func_0003F6C8(void **boss)
     }
 }
 
-static inline char *dldElem(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
 extern float RO_0017D130;
 extern int SkelFocusDef_BUDDHA_OPT_ATTACK;
 extern void SCRGetCharNodePos(float *, void *, int);
@@ -138,7 +131,7 @@ void SCRFuncBuddhaMissileMain(void *actor, int a1, int a2, int a3, int a4, int a
     tbl = ai->missileRange;
     if (tbl[0] <= d && d <= tbl[1]) {
         if (tbl[2] + (tbl[3] - tbl[2]) * ((d - tbl[0]) / (tbl[1] - tbl[0])) <= ai->missileTimer) {
-            e = dldElem(h);
+            e = dldResolve(h);
             if (e != 0)
                 CharaCtrlSetScriptCtrlStatus(actor, *(int *)(e + 4));
             ai->missileTimer = 0;
@@ -168,7 +161,7 @@ void SCRFuncBuddhaMissileMain2(void *actor, int aim, int count, int a3, int a4, 
 
     if (ai->bursting != 0) {
         if (ai->burstWait <= 0.0f) {
-            e = dldElem(h);
+            e = dldResolve(h);
             if (e != 0)
                 CharaCtrlSetScriptCtrlStatus(actor, *(int *)(e + 4));
             if (aim == 0) {

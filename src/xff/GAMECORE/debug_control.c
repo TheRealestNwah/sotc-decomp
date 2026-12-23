@@ -1,11 +1,11 @@
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/debug_control.h"
 #include "vu0.h"
 
-extern int *DldSysUndefSymbol;
 extern char UnitMatrix[];
 extern char iosDefaultPadData[];
 extern float ZeroPoint[];
@@ -287,15 +287,6 @@ static int D_00179AC4 = 14;
 static int D_00179AC8 = 0;
 static float D_00179ACC = 0.0f;
 static char B_00183B20[0x10];
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 void ResetCharacterObj(void *obj)
 {

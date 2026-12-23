@@ -1,6 +1,7 @@
 /*
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
  */
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -75,7 +76,6 @@ typedef struct {
     int x28;
 } LWSSetup;
 
-extern int *DldSysUndefSymbol;
 extern char rootPtn[];
 extern V4 IdentityQuaternion;
 extern V4 ZeroPoint;
@@ -218,34 +218,6 @@ static char B_0018A660[0x20];       /* motion speed control of the boss */
 
 static int func_0003F278(void *lws, int def);
 static void func_0003F488(int def);
-
-/* What a dld reference points at: element n of the symbol's data, its size in elements, and the data itself. */
-static inline char *dldResolve(u32 *h)
-{
-    u32 v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-static inline int dldCount(u32 *h)
-{
-    u32 v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
-}
-
-static inline char *dldBase(u32 *h)
-{
-    u32 v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
-}
 
 /* dldResolve with its mask set up first and kept in $3. */
 static inline char *dldResolveMask(u32 *h)
@@ -422,7 +394,7 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
         if (p->weak == 0) {
             int k;
             for (k = 0; k < 4; k++) {
-                char *b = dldBase(&p->tex[k]);
+                char *b = dldData(&p->tex[k]);
                 if (b != 0)
                     texScaleClutAlpha(*(int *)(b + 0xC), 0.0f);
             }
@@ -863,7 +835,7 @@ void SCRExecBossPreProcess(BossWork *w)
                 p->timer += gcGlobalVar.gameDelta;
             }
             for (k = 0; k < 4; k++) {
-                char *b = dldBase(&p->tex[k]);
+                char *b = dldData(&p->tex[k]);
                 if (b != 0)
                     texScaleClutAlpha(*(int *)(b + 0xC), p->alpha);
             }
@@ -893,7 +865,7 @@ void SCRExecBossPreProcess(BossWork *w)
                 }
                 in = getTriggerPointEffectIntensity(kind);
                 for (tp = p->tex, k2 = 0; k2 < 4; k2++, tp++) {
-                    char *b = dldBase(tp);
+                    char *b = dldData(tp);
                     if (b != 0)
                         texScaleClutAlpha(*(int *)(b + 0xC), in);
                 }
@@ -1177,7 +1149,7 @@ int chkBossWeakTexExist(int n)
     w = GetSCRCharaAIWorkPtr(boss)->boss;
     for (i = 0; i < w->partNum; i++) {
         if (w->parts[i].weak == (long)(n + 1) << 54)
-            return dldBase(&w->parts[i].tex[0]) != 0;
+            return dldData(&w->parts[i].tex[0]) != 0;
     }
     return 0;
 }
@@ -1195,7 +1167,7 @@ int chkBossTrigTexExist(int n)
     w = GetSCRCharaAIWorkPtr(boss)->boss;
     for (i = 0; i < w->partNum; i++) {
         if (key == w->parts[i].weak)
-            return dldBase(&w->parts[i].tex[0]) != 0;
+            return dldData(&w->parts[i].tex[0]) != 0;
     }
     return 0;
 }

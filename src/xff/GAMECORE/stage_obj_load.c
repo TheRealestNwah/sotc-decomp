@@ -1,13 +1,13 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
 #include "vu0.h"
 #include "gamecore/stage_obj_load.h"
 
-extern int DldSysUndefSymbol;
 extern int _GameObject, _SpecialEffect, _SCREventData, _PathObject, _LayoutObjDef, _AliasLayoutObjDef, _ScriptLayoutObjDef, _ScriptCharObjDef, _ScriptAnimationObjDef, _LightObjDef, _AmbientTextureDef, _ScriptSpriteObjDef, _ScriptSpriteMenuObjDef, _ScriptLwsorientObjDef, _SCameraLwsAnimationParam, _SlowGroupNameDef, _SlowGroupDef, _AnimObjSegmentDef, _AdpcmPackage;
 extern int _SkelFocusDef;
 extern ScriptDef *ScriptCtrlDef_SCRGflagOnStart;
@@ -104,42 +104,12 @@ static void idleScript(void);
 
 struct Quad { s128 q; };
 
-static inline DldTable *dldTable(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-
-    return off != 0 ? *(DldTable **)((char *)h - off) : 0;
-}
-
 /* The reference's table, or 0 when it is undefined. */
-static inline DldTable *dldSym(unsigned int *h)
+static inline DldModule *dldSym(unsigned int *h)
 {
-    DldTable *t = dldTable(h);
+    DldModule *t = dldModule(h);
 
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t : 0;
-}
-
-static inline char *dldData(unsigned int *h)
-{
-    DldTable *t = dldTable(h);
-
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data : 0;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    DldTable *t = dldTable(h);
-
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->count : 0;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    DldTable *t = off != 0 ? *(DldTable **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (DldTable *)DldSysUndefSymbol) ? t->data + ((v >> 18) & 0xFFF) * t->type->size : 0;
+    return (t != 0 && t != DldSysUndefSymbol) ? t : 0;
 }
 
 void jumphokoraGetDemoInfo(int *arg0, int *arg1)
@@ -479,7 +449,7 @@ int commonDataLoad(int *out)
     while ((unsigned int)(st - 0xDEAF) >= 2) {
         scrRun();
     }
-    ok = dldTable((unsigned int *)(*(char **)(sh + 0x10) + 0x1C)) != 0;
+    ok = dldModule((unsigned int *)(*(char **)(sh + 0x10) + 0x1C)) != 0;
     ptn = rootPtn;
     p = dldResolve((unsigned int *)(gcGetStageData(0) + 4));
     if (p != 0) {

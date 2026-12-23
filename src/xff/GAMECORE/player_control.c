@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
@@ -149,23 +150,6 @@ static inline void turnQuat(void *out, void *q, float angle)
     quatMul(out, q, &turn);
 }
 
-static inline int *dldObj(int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (int *)t[4] : 0;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 static inline float distSq1(float *a, float *b)
 {
     register float *pa_ __asm__("$4") = a;
@@ -206,17 +190,6 @@ static inline float distSq2(float *a, float *b)
                          : "r"(pa_), "r"(pb_)
                          : "memory");
     return f;
-}
-
-static inline char *dldResolveIf(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
 }
 
 /* No horse, or one whose stage area isn't loaded */
@@ -300,7 +273,7 @@ static inline void updateSwordExtract(PlayerWork *w)
     int i;
 
     for (i = 0; i < n; i++, item++) {
-        if (anim->motion == dldResolveIf(&item->ref)) {
+        if (anim->motion == dldResolve(&item->ref)) {
             float rate = anim->rate;
             float start = anim->prevFrame * rate;
             float end = anim->frame * rate;
@@ -434,16 +407,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
     vu0_setTrans(out, pos);
 }
 
-static inline char *dldElem(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
-}
-
 static inline void mulMat4(void *dst, void *vec, void *mat)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
@@ -541,15 +504,6 @@ static inline float len2xz(void *v)
     return d;
 }
 
-static inline char *dldResolveTernary(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 /* Turns the layout's root to face against a world direction. */
 static inline void turnAgainst(char *layout, void *dir)
 {
@@ -586,35 +540,12 @@ static inline void updateGeoDynamics(void *obj)
     work->lastParentAttr = L(cc, 0x690);
 }
 
-static inline int dldsym(char *h)
-{
-    int res = 0;
-    int *t;
-    unsigned int v = *(unsigned int *)h;
-    int off = v & 0x3FFFF;
-    if (off != 0)
-        t = *(int **)(h - off);
-    else
-        t = 0;
-    if (t != 0 && t != DldSysUndefSymbol)
-        res = t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return res;
-}
-
 static inline void rotQuatZ(float *d, void *a, short ang)
 {
     float r[4] __attribute__((aligned(16)));
 
     SetQuaternionByAxisRotateVWithNoRegularize(r, ang, ((char *)&ZUnitVector));
     vu0_quatMul(d, a, r);
-}
-
-static inline char *dldBase(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] : 0;
 }
 
 static inline void scale3Vec(Vec4 *out, Vec4 *a, float s)
@@ -677,33 +608,6 @@ __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf5, 0x0(%0)\n"
         ".set reorder\n"
         : "+r"(out) : "r"(a), "r"(b) : "memory");
-}
-
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
-
-static inline char *dldResolveChar(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
 }
 
 static inline unsigned int motionAttr(void *obj)
@@ -823,8 +727,8 @@ static int func_00075BA0(void *obj)
     char work[0x60];
     BossStatus *boss = bossStatGetActiveBoss();
 
-    if (boss != 0 && dldObj(&boss->battleArea) != 0) {
-        int *vol = dldObj(&boss->battleArea);
+    if (boss != 0 && dldData(&boss->battleArea) != 0) {
+        int *vol = dldData(&boss->battleArea);
 
         if (vol[2] != 0 && dldResolve(&boss->battleAreaPart) != 0)
             return CheckPositionInsideOfJudgeVolumeObject(work, (void *)vol[2], &boss->battleAreaPart,
@@ -1201,7 +1105,7 @@ static int func_00076CE8(void *obj, int *p)
 
     if (p[0] != 1 || p[0x14] == 0)
         return -1;
-    e = dldElem((unsigned int *)(p[0x14] + 0x24));
+    e = dldResolve((unsigned int *)(p[0x14] + 0x24));
     if (e == 0)
         return 0;
     lc = GetLayoutClass(obj);
@@ -1283,7 +1187,7 @@ static void T_00077088(void *obj)
             int type;
 
             addPlayerHp(-F(damage, 0x64));
-            if (dldResolveTernary((unsigned int *)(CP(damage, 0x50) + 0x28)) != 0)
+            if (dldResolve((unsigned int *)(CP(damage, 0x50) + 0x28)) != 0)
                 ExecEff(CP(damage, 0x50) + 0x28, obj, obj, 0, 0);
             if (work->riding == 0 && I(cc, 0x750) != ControlMode_PLAYER_PRAY) {
                 FVec4 *axis;
@@ -1469,7 +1373,7 @@ void nico_createPlayerParachute(int chara)
     L.d.w14 = 0;
     L.d.f18 = lay->unk40;
     L.d.w1C = lay->unk44;
-    L.d.w24 = dldsym(h);
+    L.d.w24 = dldResolve(h);
     L.d.w2C = 1;
     L.d.w28 = 0;
     L.d.w30 = lay->unk14;
@@ -1661,7 +1565,7 @@ static void func_00078C58(void *o)
 static void T_00078DA0(void *obj)
 {
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
-    float *p = (float *)dldBase((unsigned int *)GetScriptClass(ai->heldItem)->scriptData);
+    float *p = (float *)dldData((unsigned int *)GetScriptClass(ai->heldItem)->scriptData);
     char *node;
     float d;
     int *mode;
@@ -2219,13 +2123,13 @@ void nico_playerstart(void)
     w = _SCRMallocAlign(part, sizeof(PlayerWork), 0x10);
     c->work = w;
     wp = WeaponList_SWORD;
-    *(char **)(GetCharacterClass(th) + 0x111C) = dldResolveIf((unsigned int *)(wp + 0x14));
-    *(char **)(GetCharacterClass(th) + 0x1120) = dldResolveIf((unsigned int *)(wp + 0x18));
+    *(char **)(GetCharacterClass(th) + 0x111C) = dldResolve((unsigned int *)(wp + 0x14));
+    *(char **)(GetCharacterClass(th) + 0x1120) = dldResolve((unsigned int *)(wp + 0x18));
     SetLayoutObjDebugResetFunc(th, func_0007C0D0);
     SetLayoutObjSubDispFunc(th, func_0007C700, 0);
     w->riding = 0;
     MVHIST_Init(w->moveHistory);
-    *(char **)w->pad0 = dldResolveIf(*(unsigned int **)(GetCharacterClass(th) + 0x3F4));
+    *(char **)w->pad0 = dldResolve(*(unsigned int **)(GetCharacterClass(th) + 0x3F4));
     player_initHangPointWork(w->hangPoint);
     player_initAvoidDangerCliffWork(th, w->dangerCliff);
     player_initSlipEffect(th, w->slipEffect);
@@ -2278,7 +2182,7 @@ static void func_0007A670(int obj)
     req[0] = 0;
     req[8] = 0;
     req[4] = StageLayout_TORCH_FALL_ANIM->unk8;
-    req[5] = (int)resourceData(&StageLayout_TORCH_FALL_ANIM->resource);
+    req[5] = (int)dldResolve(&StageLayout_TORCH_FALL_ANIM->resource);
     ((union { int i; float f; } *)&req[6])->f = StageLayout_TORCH_FALL_ANIM->unk40;
     req[7] = StageLayout_TORCH_FALL_ANIM->unk44;
     req[9] = 0;
@@ -2368,8 +2272,8 @@ static void T_0007AA48(void *obj)
         w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
-    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolveChar((unsigned int *)(wl + 0x14));
-    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolveChar((unsigned int *)(wl + 0x18));
+    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolve((unsigned int *)(wl + 0x14));
+    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolve((unsigned int *)(wl + 0x18));
 }
 
 /* Picks the position the player looks at: the boss, or the game camera's interest target. */

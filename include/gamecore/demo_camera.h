@@ -1,6 +1,7 @@
 #ifndef GAMECORE_DEMO_CAMERA_H
 #define GAMECORE_DEMO_CAMERA_H
 
+#include "dld.h"
 #include "gc_global.h"
 #include "common.h"
 
@@ -102,15 +103,6 @@ extern void *iosMallocAlign(void *, int, int);
 extern int *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, void *, int);
 extern void SetScriptObjDeleteCallBackFunc(void *, void *, void *);
 extern void scrRun(void);
-extern int *DldSysUndefSymbol;
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 void st_camfinalizer(void);
 DemoCamObj *PlayDemoCameraOrient(int a, int b, s128 *dir, void *parent, int e, float f);

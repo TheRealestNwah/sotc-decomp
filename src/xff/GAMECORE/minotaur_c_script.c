@@ -3,6 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -18,7 +19,6 @@ extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, i
 extern float *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
 extern long GetGeometryPointerCharColAttr(void *);
-extern int *DldSysUndefSymbol;
 extern char *GameObject_PARTHENON_BRIDGE_1;
 extern char *GameObject_PARTHENON_BRIDGE_2;
 extern ObjCharacter *GetCharacterClass(void *);
@@ -101,15 +101,6 @@ static void func_0006D2E8(void);
 
 #define GC ((char *)&gcGlobalVar)
 #define V(p, o) (*(char **)((char *)(p) + (o)))
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {

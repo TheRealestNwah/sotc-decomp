@@ -3,6 +3,7 @@
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
    package tables and the BGM script signal bits. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/bgm_script.h"
@@ -11,44 +12,9 @@ static void func_000304F8(Play *id);
 static void func_00030558(Play *slot);
 static void func_00030578(Play *slot);
 
-static inline int *dldBase(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    return off != 0 ? *(int **)((char *)h - off) : 0;
-}
-
-static inline void *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
-}
-
-/* Same lookup as dldResolve, written as a ternary: the compiler shapes it differently. */
-static inline void *dldResolveT(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    if (t != 0 && t != DldSysUndefSymbol)
-        return t[3];
-    return 0;
-}
-
 static inline int dldCountT(unsigned int *h)
 {
-    int *t = dldBase(h);
+    int *t = dldModule(h);
 
     return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
 }
@@ -211,9 +177,9 @@ static void func_0002E510(Entry *e, int n, int prio, Play *skip, Play **pp, void
     if (cur != 0 && (cur->state == 1 || prio < cur->prio))
         return;
     for (i = 0; i < n; i++, e++) {
-        if (dldBase(&e->handle) == 0)
+        if (dldModule(&e->handle) == 0)
             continue;
-        if (dldBase(&e->handle) == DldSysUndefSymbol)
+        if (dldModule(&e->handle) == DldSysUndefSymbol)
             continue;
         if (skip != 0 && skip == e->busy)
             continue;
@@ -464,7 +430,7 @@ void soundScriptTickProc(void *obj)
     for (i = 0; i < 5; i++) {
         if (B_001888B8[i] == 0)
             continue;
-        s = dldResolveT(&B_001888B8[i]->h[0]);
+        s = dldResolve(&B_001888B8[i]->h[0]);
         lvl = 8;
         if (s == 0)
             continue;
@@ -479,7 +445,7 @@ void soundScriptTickProc(void *obj)
 int bgmDemoPackagePreload(Pkg *pkg)
 {
     int n = dldCountT(pkg->h);
-    Entry *base = dldResolveT(pkg->h);
+    Entry *base = dldResolve(pkg->h);
     int ok = 1;
     Entry *e;
     int i;
@@ -575,7 +541,7 @@ static void func_0002F770(void)
                     m = 1.0f - (t - v->lo) / (v->hi - v->lo);
                 for (j = 0; j < 3; j++) {
                     Cond *c = &v->cond[j];
-                    if (dldBase(&c->h) != 0 && dldBase(&c->h) != DldSysUndefSymbol && execCondition(p->ctx, c))
+                    if (dldModule(&c->h) != 0 && dldModule(&c->h) != DldSysUndefSymbol && execCondition(p->ctx, c))
                         m *= c->mul;
                 }
                 bgmChangeVol(p->hnd, m * (float)v->vol, v->f8);
@@ -751,7 +717,7 @@ int bgmScriptRecvSoundSignal(int arg0)
 void bgmDemoPackagePlay(Pkg *package)
 {
     int count = dldCountT(package->h);
-    Entry *track = dldResolveT(package->h);
+    Entry *track = dldResolve(package->h);
     if (count > 0) {
         int remaining = count;
         do {

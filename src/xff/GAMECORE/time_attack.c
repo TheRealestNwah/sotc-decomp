@@ -1,5 +1,6 @@
 /* Time attack: finding the boss statue the player faces, the best times, and starting and ending a run. */
 
+#include "dld.h"
 #include "boss_status.h"
 #include "object_class.h"
 
@@ -8,7 +9,6 @@ typedef struct {
     char unk4[0x10];
 } GObjStatus;
 
-extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
 extern int SH_GameObjectStatusDEFAULT[];
 extern int SH_TimeAttackItemListDEFAULT[];
@@ -76,15 +76,6 @@ static inline int *dldTable(unsigned int *h)
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
 
     return (t != 0 && t != DldSysUndefSymbol) ? t : 0;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
 void time_attack_init_gstat_adrs(void)

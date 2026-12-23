@@ -1,4 +1,5 @@
 /* The discharge special effect: a ring of electric arcs around a point. */
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -46,7 +47,6 @@ typedef struct {
     Vec4 uv;
 } PtclVtx;
 
-extern int DldSysUndefSymbol;
 extern int ScriptAnimationObjDef_EEL_THUNDER_CIRCLE;
 extern char ZeroPoint[];
 extern char IdentityQuaternion[];
@@ -112,14 +112,6 @@ void dischargeInit(char *obj)
     _SCRStartLWS(w->lws, -1, 1, 0);
 }
 
-static inline char *dldResolve(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
-}
-
 /* out = in * s + add */
 static inline void scaleAdd(Vec4 *out, Vec4 *in, float s, Vec4 *add)
 {
@@ -178,7 +170,7 @@ void dischargeMain(char *obj)
         iosDlPushLayer(0xB);
     else
         iosDlPushLayer(0x16);
-    texTransRequest(*(int *)(dldResolve((unsigned int *)(*(char **)(obj + 0x1C) + 0x18)) + 0xC), 0, 0);
+    texTransRequest(*(int *)(dldData((unsigned int *)(*(char **)(obj + 0x1C) + 0x18)) + 0xC), 0, 0);
     transMicroCode(7);
     {
     F4 env = { 1.0f, 1.0f, 0.0f, 0.0f };

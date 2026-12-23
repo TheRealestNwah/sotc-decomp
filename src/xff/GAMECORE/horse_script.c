@@ -1,4 +1,5 @@
 /* The script conditions and functions of the player's horse. */
+#include "dld.h"
 #include "gc_global.h"
 #include "script_ctrl_work.h"
 #include "gamecore/horse_work.h"
@@ -15,7 +16,6 @@ typedef union {
     float f[4];
 } VecQ;
 
-extern int DldSysUndefSymbol;
 
 extern HorseWork *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
@@ -184,17 +184,6 @@ void setHorseForceScriptKey(void *actor, int *key)
 
     if (key != 0)
         ai->forcedKeys |= 1L << key[1];
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
 }
 
 void SCRFuncFromHorceToPlayerSendKey(void *obj, int a1, int a2, int a3, int a4, int a5, int a6, int a7, unsigned int *h)

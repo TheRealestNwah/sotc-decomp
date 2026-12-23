@@ -1,9 +1,9 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/effect_leaf_water.h"
 
-extern int DldSysUndefSymbol;
 extern s128 All1Vector;
 extern float ZUnitVector[];
 extern L2 RO_0017D3D0;
@@ -151,16 +151,6 @@ static inline void vscale(void *dst, void *src, float f)
 
 #define SCALE(s,d,f) vscale(d,s,f)
 
-static inline char *dldData(unsigned int *h)
-{
-    unsigned int enc = *h;
-    unsigned int off = enc & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    if (t != 0 && t != (char *)DldSysUndefSymbol)
-        return *(char **)(t + 0x10) + ((enc >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC);
-    return 0;
-}
-
 /* The .dld handle helpers: an encoded handle resolves to an entry of the table stored before it. */
 static inline int dldRef(unsigned int *h)
 {
@@ -174,21 +164,6 @@ static inline int dldRef(unsigned int *h)
     off = enc & m;
     t = off != 0 ? *(char **)((char *)h - off) : 0;
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(int *)(t + 0xC) : 0;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    unsigned int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(int *)(t + 0xC) : 0;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
 static inline char *dldResolveB(unsigned int *h)
@@ -634,7 +609,7 @@ static void update_particle(ParticleList *list, Particle *p)
 static void init_effect_work(EffectWork *w, LeafObject *obj)
 {
     LeafDef *p = obj->def;
-    LeafRes *res = (LeafRes *)dldData(&p->res);
+    LeafRes *res = (LeafRes *)dldResolve(&p->res);
     int i;
     int r;
     LeafDef *q;
@@ -1315,19 +1290,10 @@ void arrowWaterMain(LeafObject *obj)
     }
 }
 
-static inline char *dldResolveSize(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 /* Returns the work size of a fallen leaf effect. */
 int getFallenLeafSize(int *obj)
 {
-    int *res = (int *)dldResolveSize((unsigned int *)&obj[7]);
+    int *res = (int *)dldResolve((unsigned int *)&obj[7]);
     register int base __asm__("$5");
     int n;
     base = 0x170;

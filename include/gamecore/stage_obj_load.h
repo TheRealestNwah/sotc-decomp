@@ -4,9 +4,6 @@
 #include "common.h"
 #include "stage_layout.h"
 
-typedef struct { char pad0[0xC]; int size; } DldType;
-typedef struct { char pad0[8]; DldType *type; int count; char *data; } DldTable;
-
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { float x, y, z, w; } __attribute__((aligned(8))) Vec;
 

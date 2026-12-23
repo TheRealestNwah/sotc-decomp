@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -19,7 +20,6 @@ extern void *SCRGetFirstObj(void *);
 extern void FinishDemoCameraOrient(void *);
 extern void demoManEnd(void *);
 extern void ReleaseGame(int);
-extern int DldSysUndefSymbol;
 extern int SDemoStationedMotOriData_OPDEMO1_BIRD_B;
 extern int SDemoStationedMotOriData_OPDEMO1_CAMERA;
 extern int SDemoStationedMotOriData_OPDEMO1_GIRL_B;
@@ -70,46 +70,19 @@ extern void gStatGobjDispGflagSet(unsigned int *);
 extern int getGameHardMode(void);
 extern int nico_CreatePlayerGetItemObject(int, char *);
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-        ? *(char **)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-        : 0;
-}
-
 /* Gives the player the item of an omake object, starts its effect and deletes it. */
 void nico_getOmakeItem(int obj, int arg)
 {
     ObjLayout *lay = GetLayoutClass((void *)obj);
     ObjLayout *parent = GetLayoutClass((void *)SCRGetGetGeometryPointerLegalParentObj(lay->parentPoint));
-    unsigned int *gobj = (unsigned int *)dldResolve((unsigned int *)((char *)parent->releaseArg + 0x10));
+    unsigned int *gobj = (unsigned int *)dldResolveReload((unsigned int *)((char *)parent->releaseArg + 0x10));
     unsigned int *item;
     int hard;
     char *res;
     unsigned int v, *p;
 
     gStatGobjDispGflagSet(gobj);
-    item = (unsigned int *)dldResolve(gobj);
+    item = (unsigned int *)dldResolveReload(gobj);
     hard = getGameHardMode();
     if (hard != 0)
         v = item[2];
@@ -117,9 +90,9 @@ void nico_getOmakeItem(int obj, int arg)
         v = item[0];
     if (v != 0) {
         if (hard == 0)
-            res = dldResolve(&item[1]);
+            res = dldResolveReload(&item[1]);
         else
-            res = dldResolve(&item[3]);
+            res = dldResolveReload(&item[3]);
         D_0017AD3C = nico_CreatePlayerGetItemObject((int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), res);
     }
     _SCRStartLWS(_SCRSetupLWS(
@@ -181,7 +154,8 @@ void demo_op1(void)
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
     if (GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data != 0)
-        f = *(float *)(resourceData(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data) + 0x10);
+        f = *(float *)(dldResolveReload(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data) +
+                       0x10);
     else
         f = 1.0f;
     g = &gcGlobalVar.objGroups[OBJ_PLAYER];

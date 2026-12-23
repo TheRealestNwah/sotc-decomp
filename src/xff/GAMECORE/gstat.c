@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
@@ -7,7 +8,6 @@
 extern int __gameMode;
 extern int gstatTimeAttackMode;
 extern int vschedGameTime;
-extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern int SH_HorseTypeDEFAULT[];
 extern SavePointList SH_SavePointDEFAULT;
@@ -511,15 +511,6 @@ static inline HorseType *findHorse(void)
             return e;
     }
     return base;
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
 }
 
 int gStatGetHorseDemoStageIndex(void)

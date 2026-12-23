@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -38,7 +39,6 @@ extern int SkelFocusDef_LEO_CHEST;
 extern int SkelFocusDef_LEO_F_MOMO_L;
 extern int SkelFocusDef_LEO_F_MOMO_R;
 extern Vec ZeroPoint;
-extern int *DldSysUndefSymbol;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_FRONT_RIGHT;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_FRONT_LEFT;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_REAR_RIGHT;
@@ -391,28 +391,6 @@ static inline int attack(void *obj, Hit *hit, long mask, long match, float angle
     return 0;
 }
 
-static inline char *dldTable(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
-}
-
-static inline int dldCount(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
-}
-
-static inline char *dldPtr(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 /* Cerberus boss start script: sets up the boss work and the six armor pieces, then starts the boss thread. */
 void nico_cerberusRStart(void)
 {
@@ -521,12 +499,12 @@ static int attack_hit_by_table(void *obj, Hit *geo, long mask, long match, float
         if (!(c < d))
             return 0;
         go = GetGeometryPointerObject(geo);
-        e = (unsigned int *)dldTable(h);
+        e = (unsigned int *)dldData(h);
         if (e != 0) {
             cnt = dldCount(h);
             for (i = 0; i < cnt; i++, e += 3) {
-                a = dldPtr(&e[0]);
-                b = dldPtr(&e[1]);
+                a = dldResolve(&e[0]);
+                b = dldResolve(&e[1]);
                 if (a == 0 || b == 0)
                     continue;
                 if (GetLayoutClass(go) == 0 || (char *)GetLayoutClass(go)->releaseArg != b)

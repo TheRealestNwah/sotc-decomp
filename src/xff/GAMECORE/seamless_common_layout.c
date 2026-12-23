@@ -1,5 +1,7 @@
 /* The seamless stage's common layout: stage load/unload for its segments and the player's inspire level. */
 
+#include "dld.h"
+
 typedef struct {
     int unk0;
     int stage;
@@ -12,7 +14,6 @@ typedef struct Entry {
     int (*func)(struct Entry *);
 } Entry;
 
-extern int *DldSysUndefSymbol;
 extern unsigned int *SeamlessCommonLayout_player;
 extern char rootPtn[];
 extern int D_00179FFC;
@@ -59,17 +60,6 @@ void SetDefaultStageLoad(int stage)
 void *st_changePlayerInspireLevel(int level)
 {
     return stagemanager_createsubthread((void *)func_000128E0, (void *)level, 0);
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
 }
 
 /* Sub-thread: loads the player's stage for the level and unloads the previous one. */

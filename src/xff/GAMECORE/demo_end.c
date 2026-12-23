@@ -1,5 +1,6 @@
 /* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
+#include "dld.h"
 #include "script_class.h"
 #include "gamecore/demo_end.h"
 
@@ -66,7 +67,6 @@ extern CtrlDef *ScriptCtrlDef_SCRDemoCharaMaru, *ScriptCtrlDef_SCRDemoCharaBatsu
     *ScriptCtrlDef_SCRDemoCharaShikaku, *ScriptCtrlDef_SCRDemoCharaR1;
 extern int endingReady;
 extern Pad padManagerData;
-extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
@@ -125,22 +125,6 @@ void demo_PlayerDeathEffectStart(void)
     setBossDeathEffect(0x800, 0x800, 0.023239433765411377f);
 }
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
 #define SETUP_func_0004FC58(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
@@ -256,7 +240,7 @@ void demo_end2(void)
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
     if (GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data != 0)
-        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data) + 0x10);
+        f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
@@ -377,7 +361,7 @@ void demo_end3(void)
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
     if (GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data != 0)
-        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data) + 0x10);
+        f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO3_CAMERA + 4, *(int *)(lay + 0x134), th,

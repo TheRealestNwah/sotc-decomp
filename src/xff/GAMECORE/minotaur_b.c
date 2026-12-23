@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -29,7 +30,6 @@ extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
-extern int *DldSysUndefSymbol;
 extern ObjCharacter *GetCharacterClass(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
@@ -48,21 +48,6 @@ extern char *SkelFocusDef_MINO_B_Opt_FootR_Right;
 extern char *SkelFocusDef_MINO_B_Opt_FootL_Front;
 extern char *SkelFocusDef_MINO_B_Opt_FootL_Back;
 extern char *SkelFocusDef_MINO_B_Opt_FootL_Left;
-static inline char *dldData(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] : 0;
-}
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
