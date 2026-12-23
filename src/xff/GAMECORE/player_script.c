@@ -9,7 +9,7 @@
 
 extern void func_00078C58(void *o);
 extern void T_00078DA0(void *obj);
-extern void func_00079220(void *ctx, char *c);
+extern void func_00079220(void *ctx, PlayerWork *c);
 extern void T_00079668(void *obj);
 extern void T_00079800(void *obj);
 extern void T_00079AA8(void *obj);
@@ -22,7 +22,7 @@ extern void T_0007A198(void *o);
 extern void T_0007A2F8(void *o);
 extern void func_0007A8F0(void *obj, int old);
 extern void T_0007AA48(void *obj);
-extern int func_0007ABA0(s128 *out, char *w, void *obj);
+extern int func_0007ABA0(s128 *out, PlayerWork *w, void *obj);
 static int func_0007BC80(void *surface);
 static int func_0007BE98(void *self, void *g);
 static void func_0007BFD8(void *obj);
@@ -111,7 +111,7 @@ static inline void vadd(void *out, void *a, void *b)
 void SCRPlayerGetWeapon(int weapon)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-    char *w;
+    PlayerWork *w;
     int old;
     int r;
 
@@ -120,10 +120,10 @@ void SCRPlayerGetWeapon(int weapon)
     while (*(int *)(GetScriptCharacterClass(obj) + 0x1200) == 0)
         scrRun();
     w = GetSCRCharaAIWorkPtr(obj);
-    old = *(int *)(w + 0x70);
+    old = w->weapon;
     r = setIsWeapon(weapon, 1);
-    *(int *)(w + 0x70) = r;
-    *(int *)(w + 0x7C) = r;
+    w->weapon = r;
+    w->nextWeapon = r;
     func_0007A8F0(obj, old);
 }
 
@@ -131,16 +131,16 @@ void SCRPlayerGetWeapon(int weapon)
 void SCRPlayerLostWeapon(int weapon)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-    char *w;
+    PlayerWork *w;
     int old;
     int r;
 
     if (obj == 0)
         return;
     w = GetSCRCharaAIWorkPtr(obj);
-    old = *(int *)(w + 0x70);
+    old = w->weapon;
     r = setIsWeapon(weapon, 0);
-    *(int *)(w + 0x70) = r;
+    w->weapon = r;
     if (r == weapon || r == -1)
         return;
     func_0007A8F0(obj, old);
@@ -150,7 +150,7 @@ void SCRPlayerLostWeapon(int weapon)
 int nico_playerGetSightOn(int arg0)
 {
     if (GAMEUTIL_is_player_obj((void *)arg0) == 1) {
-        return GetSCRCharaAIWorkPtr(arg0) + 0x190;
+        return GetSCRCharaAIWorkPtr(arg0)->sightOn;
     }
     return 0;
 }
@@ -159,7 +159,7 @@ int nico_playerGetSightOn(int arg0)
 int nico_playerIsActingSightOn(int arg0)
 {
     if (GAMEUTIL_is_player_obj((void *)arg0) == 1) {
-        return is_doing_nico_sight_on(GetSCRCharaAIWorkPtr(arg0) + 0x190);
+        return is_doing_nico_sight_on(GetSCRCharaAIWorkPtr(arg0)->sightOn);
     }
     return 0;
 }
@@ -171,7 +171,7 @@ void nico_playerSightOnDirection(void *out, void *obj)
     char *w;
 
     if (p == 1) {
-        w = GetSCRCharaAIWorkPtr(obj) + 0x190;
+        w = GetSCRCharaAIWorkPtr(obj)->sightOn;
         if (is_doing_nico_sight_on(w) == 1) {
             get_hope_camera_direction_nico_sight_on(out, w);
             return;
@@ -186,7 +186,7 @@ void nico_playerSightOnDirection(void *out, void *obj)
 void nico_playerSetAttentionHeadActFlag(int arg0, int arg1)
 {
     if (GAMEUTIL_is_player_obj((void *)arg0) == 1) {
-        (*(int *)((char *)(GetSCRCharaAIWorkPtr(arg0)) + 0x4B0)) = arg1;
+        GetSCRCharaAIWorkPtr(arg0)->attentionHead = arg1;
     }
 }
 
@@ -205,13 +205,13 @@ int nico_playerIsSwimmingNow(void *o)
 /* The player's expression work. */
 void *nico_playerGetExpression(void *actor)
 {
-    return (char *)GetSCRCharaAIWorkPtr(actor) + 0x5E0;
+    return GetSCRCharaAIWorkPtr(actor)->expression;
 }
 
 /* The player's expression change work. */
 void *nico_playerGetExpressionChange(void *actor)
 {
-    return (char *)GetSCRCharaAIWorkPtr(actor) + 0xD10;
+    return GetSCRCharaAIWorkPtr(actor)->expressionChange;
 }
 
 /* Forces the player back to standing and cancels the sword effect. */
@@ -228,15 +228,15 @@ int nico_playerActForseStandReset(int arg0)
 /* Starts aiming with the raised sword. */
 void nico_playerBeginHoistSword(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr(a);
+    PlayerWork *w = GetSCRCharaAIWorkPtr(a);
     func_00079220(a, w);
-    begin_nico_sight_on(w + 0x190, a, gcGlobalVar + 0x230, GetWeaponRange());
+    begin_nico_sight_on(w->sightOn, a, gcGlobalVar + 0x230, GetWeaponRange());
 }
 
 /* Stops aiming with the raised sword. */
 void nico_playerEndHoistSword(void *actor)
 {
-    char *s = GetSCRCharaAIWorkPtr(actor) + 0x190;
+    char *s = GetSCRCharaAIWorkPtr(actor)->sightOn;
     if (is_doing_nico_sight_on(s) == 1)
         end_nico_sight_on(s);
 }
@@ -244,11 +244,11 @@ void nico_playerEndHoistSword(void *actor)
 /* Puts the torch out. */
 int torchExtinguished(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr(a);
-    if (*(int *)(w + 0x8C) != 0) {
-        _SCRStartLWS(*(int *)(w + 0x8C), -1, 3, w + 0x90);
-        w[0x95] = 1;
-        *(int *)(w + 0x88) = 0;
+    PlayerWork *w = GetSCRCharaAIWorkPtr(a);
+    if (w->torchAnim != 0) {
+        _SCRStartLWS(*(int *)&w->torchAnim, -1, 3, &w->torchState);
+        w->torchOwned = 1;
+        w->torchElapsed = 0.0f;
     }
 }
 
@@ -256,12 +256,12 @@ int torchExtinguished(void *a)
 int getTorchInfo(void *actor)
 {
     int var_a1;
-    void *temp_v0;
+    PlayerWork *temp_v0;
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
     var_a1 = 0;
-    if ((*(int *)((char *)(temp_v0) + 0x70)) == 9) {
-        var_a1 = (*(unsigned char *)((char *)(temp_v0) + 0x94)) != 0;
+    if (temp_v0->weapon == 9) {
+        var_a1 = temp_v0->torchLit != 0;
     }
     return var_a1;
 }
@@ -269,13 +269,13 @@ int getTorchInfo(void *actor)
 /* The current weapon. */
 int getCurWeapon(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x70));
+    return GetSCRCharaAIWorkPtr(actor)->weapon;
 }
 
 /* The player's movement history work. */
 void *getPlayerMVHIST(void *actor)
 {
-    return (char *)GetSCRCharaAIWorkPtr(actor) + 0xE00;
+    return GetSCRCharaAIWorkPtr(actor)->moveHistory;
 }
 
 /* Gets the player off the horse and restores both objects' control targets. */
@@ -289,26 +289,26 @@ void nico_ResetPlayerHorseRidingControl(void *arg0)
     ChangeCharacterObjControlTarget((int) temp_s0, (int) temp_s0);
     ChangeCharacterObjControlledTarget((int) arg0, (int) arg0, (int) InitialGeometryPointer, 0);
     ResetCharacterClassSyncMode(temp_s2);
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(temp_s0)) + 0xD98)) = 0;
+    GetSCRCharaAIWorkPtr(temp_s0)->riding = 0;
     nico_resetHorseRidingStatusForHorse((int) arg0);
 }
 
 /* The player's riding flag. */
 int nico_returnPlayerRidingFlag(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0xD98));
+    return GetSCRCharaAIWorkPtr(actor)->riding;
 }
 
 /* Whether the horse was called; clears the flag. */
 int IsHorseCalled_withFlgOff(void *actor)
 {
     unsigned char temp_v1;
-    void *temp_v0;
+    PlayerWork *temp_v0;
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    temp_v1 = (*(unsigned char *)((char *)(temp_v0) + 0xD9C));
+    temp_v1 = temp_v0->horseCalled;
     if (temp_v1 == 1) {
-        (*(unsigned char *)((char *)(temp_v0) + 0xD9C)) = 0U;
+        temp_v0->horseCalled = 0U;
     }
     return temp_v1;
 }
@@ -316,7 +316,7 @@ int IsHorseCalled_withFlgOff(void *actor)
 /* Whether the horse is under automatic control. */
 unsigned char IsHorseAutoControlled(void *actor)
 {
-    return (*(unsigned char *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0xD9D));
+    return GetSCRCharaAIWorkPtr(actor)->horseAutoControlled;
 }
 
 /* Whether the player is hanging from the horse. */
@@ -338,14 +338,14 @@ int player_IsSwiming(void *actor)
 /* Predicts the player's position a given time ahead. */
 void getPlayerPosAfterXSeconds(void *obj, float *out, float t)
 {
-    char *w = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
 
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "mfc1 $8, %2\n"
                          "qmtc2.ni $8, vf5\n"
                          "vmulx.xyzw vf6, vf4, vf5x\n"
                          "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(w + 0x1940), "f"(t) : "$8", "memory");
+                         : : "r"(out), "r"((char *)w + 0x1940), "f"(t) : "$8", "memory");
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "vadd.xyz vf6, vf4, vf5\n"
@@ -358,7 +358,7 @@ void getPlayerPosAfterXSeconds(void *obj, float *out, float t)
 void getArrowPos(void *arg0, s128 *arg1)
 {
     if ((arg0 != NULL) && ((*(int *)((char *)(GetScriptCharacterClass(arg0)) + 0x1200)) != 0)) {
-        (*(s128 *)((char *)(GetSCRCharaAIWorkPtr(arg0)) + 0x10)) = (s128) *arg1;
+        GetSCRCharaAIWorkPtr(arg0)->arrowPos = (s128) *arg1;
     }
 }
 
@@ -366,14 +366,14 @@ void getArrowPos(void *arg0, s128 *arg1)
 void getArrowInfo(void *arg0, int arg1)
 {
     if ((arg0 != 0) && ((*(void **)((char *)(GetScriptCharacterClass(arg0)) + 0x1200)) != 0)) {
-        (*(int *)((char *)(GetSCRCharaAIWorkPtr(arg0)) + 0x20)) = arg1;
+        GetSCRCharaAIWorkPtr(arg0)->arrowInfo = arg1;
     }
 }
 
 /* The current weapon. */
 int player_getWeaponType(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x70));
+    return GetSCRCharaAIWorkPtr(actor)->weapon;
 }
 
 /* Sets the flag that turns off automatic horse control. */
@@ -385,13 +385,13 @@ void player_AutoHorseCtrlOff(int arg0)
 /* The player's collision continuation work. */
 void *getPlayerColCont(void *actor)
 {
-    return (char *)GetSCRCharaAIWorkPtr(actor) + 0xDC0;
+    return GetSCRCharaAIWorkPtr(actor)->colCont;
 }
 
 /* The player's second collision continuation work. */
 void *getPlayerColCont2(void *actor)
 {
-    return (char *)GetSCRCharaAIWorkPtr(actor) + 0xDD0;
+    return GetSCRCharaAIWorkPtr(actor)->colCont2;
 }
 
 /* The last attribute status. */
@@ -453,32 +453,32 @@ int playerPlaneJudgeFuncCameraFilter(void *surface)
 void torchObjRelease(void *actor)
 {
     int temp_v0_2;
-    void *temp_v0;
+    PlayerWork *temp_v0;
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    temp_v0_2 = (*(int *)((char *)(temp_v0) + 0x150));
+    temp_v0_2 = (temp_v0->torchObj);
     if (temp_v0_2 != 0) {
         isysRequestDeleteObj(temp_v0_2);
     }
-    (*(int *)((char *)(temp_v0) + 0x150)) = 0;
+    (temp_v0->torchObj) = 0;
 }
 
 /* The torch object. */
 int getTorchObj(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x150));
+    return (int)GetSCRCharaAIWorkPtr(actor)->torchObj;
 }
 
 /* The collision attribute last hit by the weapon. */
 long getPlayerWeaponHitAttr(void *actor)
 {
-    return (*(long *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x178));
+    return GetSCRCharaAIWorkPtr(actor)->hitAttr;
 }
 
 /* Sets the pending grip damage. */
 void player_SetGripDamage(void *actor, float damage)
 {
-    *(float *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x138) = damage;
+    GetSCRCharaAIWorkPtr(actor)->gripDamage = damage;
 }
 
 /* Hides the listed player objects for the mantle of camouflage. */
@@ -505,7 +505,7 @@ void playerWeaponChangeIconMax(void)
 
     temp_v0 = SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B0);
     if (temp_v0 != 0) {
-        (*(int *)((char *)(GetSCRCharaAIWorkPtr(temp_v0)) + 0x80)) = 1;
+        GetSCRCharaAIWorkPtr(temp_v0)->weaponIconMax = 1;
     }
 }
 
@@ -590,7 +590,7 @@ int player_IsHorseCtrlOff(void)
 /* The bound damage level from the player's parameters. */
 float player_GetBoundDamageLevel(void *actor)
 {
-    return (*(float *)((char *)((*(void **)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x184))) + 0x54));
+    return GetSCRCharaAIWorkPtr(actor)->param[0x54 / 4];
 }
 
 /* Collision filter for the sword ray. */
@@ -620,7 +620,7 @@ static int func_0007BC80(void *surface)
 /* Whether the weapon marker is shown. */
 unsigned char isWeaponTargetMarker(void *actor)
 {
-    return (*(unsigned char *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x50));
+    return GetSCRCharaAIWorkPtr(actor)->aiming;
 }
 
 /* Whether the weapon target is within reach of the object. */
@@ -661,7 +661,7 @@ static int func_0007BE98(void *self, void *g)
 /* Unloads the parachute object. */
 void nico_deletePlayerParachute(void *actor)
 {
-    void **p = (void **)(GetSCRCharaAIWorkPtr(actor) + 0x1C60);
+    void **p = (void **)&GetSCRCharaAIWorkPtr(actor)->parachute;
     if (*p != 0) {
         unloadObj(*p);
         *p = 0;
@@ -672,18 +672,18 @@ void nico_deletePlayerParachute(void *actor)
 /* Releases the player's collision, hang point, cliff and parachute work. */
 static void func_0007BFD8(void *obj)
 {
-    char *work = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *work = GetSCRCharaAIWorkPtr(obj);
     void **child;
-    ColCont2_Release(work + 0xDD0);
-    player_resetHangPointWork(work + 0x1AC0);
-    player_resetAvoidDangerCliffWork(obj, work + 0x1BB0);
-    child = (void **)(GetSCRCharaAIWorkPtr(obj) + 0x1C60);
+    ColCont2_Release(work->colCont2);
+    player_resetHangPointWork(work->hangPoint);
+    player_resetAvoidDangerCliffWork(obj, work->dangerCliff);
+    child = (void **)&GetSCRCharaAIWorkPtr(obj)->parachute;
     if (*child) {
         unloadObj(*child);
         *child = 0;
     }
     nico_ResetCharacterObjFallDownInfo(obj);
-    player_resetSlipEffect(obj, work + 0x1C68);
+    player_resetSlipEffect(obj, work->slipEffect);
 }
 
 /* Resets the horse's riding status. */
@@ -697,15 +697,15 @@ void nico_resetPlayerHorseBridle(void *a)
 /* Releases the player's horse, collision and cliff work at the end of control. */
 static void func_0007C0D0(void *obj)
 {
-    char *work = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *work = GetSCRCharaAIWorkPtr(obj);
     void *horse = get_horse(obj);
     if (horse)
         nico_resetHorseRidingStatusForHorse(horse);
-    *(int *)(GetSCRCharaAIWorkPtr(obj) + 0xD98) = 0;
+    GetSCRCharaAIWorkPtr(obj)->riding = 0;
     ColCont2_Release(getPlayerColCont2(obj));
-    player_resetHangPointWork(work + 0x1AC0);
-    player_resetAvoidDangerCliffWork(obj, work + 0x1BB0);
-    player_resetSlipEffect(obj, work + 0x1C68);
+    player_resetHangPointWork(work->hangPoint);
+    player_resetAvoidDangerCliffWork(obj, work->dangerCliff);
+    player_resetSlipEffect(obj, work->slipEffect);
 }
 
 /* Whether the geometry's collision attribute has one of the bridge bits. */
@@ -742,17 +742,17 @@ void SCRPlayerRotateStop(void *actor)
 /* Picks up the item the player stands by and sets the omake flags. */
 void SCRPlayerPickUp(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr(a);
-    if (*(void **)(w + 0xD90) == 0)
+    PlayerWork *w = GetSCRCharaAIWorkPtr(a);
+    if (w->pickUp == 0)
         return;
     _omakeGetFlagSet(0x10);
     _omakeSelectFlagSet(0x10);
     SCRPlayerGetWeapon(9);
-    SetLayoutObjAccessSwitch(*(void **)(w + 0xD90), 0);
-    *(void **)(w + 0xD90) = 0;
-    if (*(void **)(w + 0x150) != 0) {
-        isysRequestDeleteObj(*(void **)(w + 0x150));
-        *(void **)(w + 0x150) = 0;
+    SetLayoutObjAccessSwitch(w->pickUp, 0);
+    w->pickUp = 0;
+    if (w->torchObj != 0) {
+        isysRequestDeleteObj(w->torchObj);
+        w->torchObj = 0;
     }
 }
 
@@ -762,7 +762,7 @@ void SCRPlayerCallHorse(void *actor)
     int temp_s0;
     int temp_v0;
 
-    (*(signed char *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0xD9C)) = 1;
+    GetSCRCharaAIWorkPtr(actor)->horseCalled = 1;
     temp_s0 = get_game_camera(get_main_cameraman());
     temp_v0 = SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B4);
     if (temp_v0 != 0) {
@@ -773,11 +773,11 @@ void SCRPlayerCallHorse(void *actor)
 /* Ends the camera's interest in the horse. */
 void SCRPlayerCallHorseEnd(void *actor)
 {
-    void *temp_s0;
+    PlayerWork *temp_s0;
 
     temp_s0 = GetSCRCharaAIWorkPtr(actor);
     end_object_interest_game_camera(get_game_camera(get_main_cameraman()));
-    (*(signed char *)((char *)(temp_s0) + 0xD9C)) = 0;
+    temp_s0->horseCalled = 0;
 }
 
 /* Does nothing. */
@@ -825,7 +825,7 @@ void SCRItemTakeDelete(void *character)
 /* Starts a charged attack and its camera vibration. */
 void SCRPlayerBeginAccumulateAttack(void *actor)
 {
-    *(int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0xD8C) = 1;
+    GetSCRCharaAIWorkPtr(actor)->accumulateAttack = 1;
     boot_camera_lws_animation_by_script(SCameraLwsAnimationParam_PLAYER_ACCUMULATE_ATTACK_CAM_VIB);
 }
 
@@ -963,26 +963,26 @@ static void func_0007C700(void)
 /* Lights the held torch for a given time. */
 void torchAttached(void *actor, float fparg0)
 {
-    void *temp_v0;
+    PlayerWork *temp_v0;
 
     temp_v0 = GetSCRCharaAIWorkPtr(actor);
-    if ((*(int *)((char *)(temp_v0) + 0x70)) == 9) {
-        (*(float *)((char *)(temp_v0) + 0x84)) = fparg0;
-        (*(signed char *)((char *)(temp_v0) + 0x95)) = 0;
-        (*(float *)((char *)(temp_v0) + 0x88)) = (float) (*(float *)((char *)(((unsigned char *)gcGlobalVar)) + 0x180));
+    if (temp_v0->weapon == 9) {
+        temp_v0->torchTime = fparg0;
+        temp_v0->torchOwned = 0;
+        temp_v0->torchElapsed = (float) (*(float *)((char *)(((unsigned char *)gcGlobalVar)) + 0x180));
     }
 }
 
 /* The recorded arrow position. */
 void sendArrowPos(s128 *out, void *a)
 {
-    *out = *(s128 *)(GetSCRCharaAIWorkPtr(a) + 0x10);
+    *out = GetSCRCharaAIWorkPtr(a)->arrowPos;
 }
 
 /* The recorded arrow state. */
 int sendArrowInfo(void *actor)
 {
-    return (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x20));
+    return GetSCRCharaAIWorkPtr(actor)->arrowInfo;
 }
 
 /* As nico_ResetPlayerHorseRidingControl, keeping the current motion speed. */
@@ -996,7 +996,7 @@ void nico_ResetPlayerHorseRidingControlAndContinueMotionCurrentSpeed(void *arg0)
     ChangeCharacterObjControlTarget((int) temp_s0, (int) temp_s0);
     ChangeCharacterObjControlledTarget((int) arg0, (int) arg0, (int) InitialGeometryPointer, 0);
     ResetCharacterClassSyncMode(temp_s2);
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(temp_s0)) + 0xD98)) = 0;
+    GetSCRCharaAIWorkPtr(temp_s0)->riding = 0;
     nico_resetHorseRidingStatusForHorse((int) arg0);
     ContinueMotionCurrentSpeed(arg0);
 }
@@ -1107,15 +1107,15 @@ void nico_playerIK_attention_head(void **arg)
 {
     void *obj = *arg;
     int mode = func_0007DC80(obj);
-    char *w = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
     s128 v;
     if (mode == 1 && func_0007ABA0(&v, w, obj) == 1) {
-        begin_motion_ik_interest(w + 0x4C0);
+        begin_motion_ik_interest(w->headInterest);
     } else {
-        request_end_motion_ik_interest(w + 0x4C0);
+        request_end_motion_ik_interest(w->headInterest);
         v = (*(s128 *)ZeroPoint);
     }
-    doit_motion_ik_interest(w + 0x4C0, arg, &v, *(float *)(gcGlobalVar + 0x180));
+    doit_motion_ik_interest(w->headInterest, arg, &v, *(float *)(gcGlobalVar + 0x180));
 }
 
 /* Turns the chest toward the point of interest. */
@@ -1123,15 +1123,15 @@ void nico_playerIK_attention_chest(void **arg)
 {
     void *obj = *arg;
     int mode = func_0007DC80(obj);
-    char *w = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
     s128 v;
     if (mode == 2 && func_0007ABA0(&v, w, obj) == 1) {
-        begin_motion_ik_interest(w + 0x550);
+        begin_motion_ik_interest(w->chestInterest);
     } else {
-        request_end_motion_ik_interest(w + 0x550);
+        request_end_motion_ik_interest(w->chestInterest);
         v = (*(s128 *)ZeroPoint);
     }
-    doit_motion_ik_interest(w + 0x550, arg, &v, *(float *)(gcGlobalVar + 0x180));
+    doit_motion_ik_interest(w->chestInterest, arg, &v, *(float *)(gcGlobalVar + 0x180));
 }
 
 /* Requests func_0007DCB0 at the motion shift. */
@@ -1143,13 +1143,13 @@ void nico_playeGripDamage(void *character)
 /* Sets the grip hold flag. */
 void nico_playeGripholdOn(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x130)) = 1;
+    GetSCRCharaAIWorkPtr(actor)->gripHold = 1;
 }
 
 /* Clears the grip hold flag. */
 void nico_playeGripholdOff(void *actor)
 {
-    (*(int *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x130)) = 0;
+    GetSCRCharaAIWorkPtr(actor)->gripHold = 0;
 }
 
 /* Starts holding the horse's bridle. */
@@ -1199,14 +1199,14 @@ void nico_ChangePlayerHorseRidingControlWithParentObj(unsigned char *actor)
 
     if (layout->hasParent != 0) {
         char *geometry = (char *)layout + 0xC0;
-        char *work = (char *)GetSCRCharaAIWorkPtr(actor);
+        PlayerWork *work = GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
         nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
-        *(int *)(work + 0xD98) = 1;
+        work->riding = 1;
     }
 }
 
@@ -1217,14 +1217,14 @@ void nico_ChangePlayerHorseRidingControlWithVCol(unsigned char *actor)
 
     if (*(int *)(character + 0xF3C) != 0) {
         char *geometry = character + 0xEF0;
-        char *work = (char *)GetSCRCharaAIWorkPtr(actor);
+        PlayerWork *work = GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
         nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
-        *(int *)(work + 0xD98) = 1;
+        work->riding = 1;
     }
 }
 
@@ -1235,14 +1235,14 @@ void nico_ChangePlayerHorseRidingControlWithHCol(unsigned char *actor)
 
     if (*(int *)(character + 0xFBC) != 0) {
         char *geometry = character + 0xF70;
-        char *work = (char *)GetSCRCharaAIWorkPtr(actor);
+        PlayerWork *work = GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
         nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
-        *(int *)(work + 0xD98) = 1;
+        work->riding = 1;
     }
 }
 
@@ -1254,18 +1254,18 @@ void nico_ForceChangePlayerHorseRidingControl(unsigned char *actor)
 
     horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
     if (horse != 0) {
-        char *work;
+        PlayerWork *work;
         void *parent;
 
         SetGeometryPointerNodePosState(geometry, horse, 0, IdentityQuaternion, ZeroPoint);
-        work = (char *)GetSCRCharaAIWorkPtr(actor);
+        work = GetSCRCharaAIWorkPtr(actor);
         parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
         nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
-        *(int *)(work + 0xD98) = 1;
+        work->riding = 1;
     }
 }
 
@@ -1282,32 +1282,32 @@ void nico_ChangePlayerHorseRidingParentWithVCol(void *o)
 /* Sets the edge hang point. */
 void nico_setPlayerEdgePoint(void *actor)
 {
-    player_setEdgeHangPointGeometry(actor, (char *)GetSCRCharaAIWorkPtr(actor) + 6848);
+    player_setEdgeHangPointGeometry(actor, GetSCRCharaAIWorkPtr(actor)->hangPoint);
 }
 
 /* Sets the grip hang point. */
 void nico_setPlayerGripPoint(int actor)
 {
     player_setGripHangPointGeometry((void *)actor,
-        (char *)GetSCRCharaAIWorkPtr((void *)actor) + 6848);
+        GetSCRCharaAIWorkPtr((void *)actor)->hangPoint);
 }
 
 /* Sets the hang point on the dangerous edge found. */
 void SetPlayerDangerEdgePoint(void *actor)
 {
-    player_setDangerEdgePoint(actor, (char *)GetSCRCharaAIWorkPtr(actor) + 7088);
+    player_setDangerEdgePoint(actor, GetSCRCharaAIWorkPtr(actor)->dangerCliff);
 }
 
 /* Sets the hang point on the other side of the edge. */
 void SetPlayerDangerEdgeOtherSidePlanePoint(void *actor)
 {
-    player_setDangerEdgeOtherSidePlanePoint(actor, (char *)GetSCRCharaAIWorkPtr(actor) + 7088);
+    player_setDangerEdgeOtherSidePlanePoint(actor, GetSCRCharaAIWorkPtr(actor)->dangerCliff);
 }
 
 /* The same, keeping the rotation by inertia. */
 void SetPlayerDangerEdgeOtherSidePlanePointWithInertiaRot(void *obj)
 {
-    player_setDangerEdgeOtherSidePlanePoint(obj, (char *)GetSCRCharaAIWorkPtr(obj) + 0x1BB0);
+    player_setDangerEdgeOtherSidePlanePoint(obj, GetSCRCharaAIWorkPtr(obj)->dangerCliff);
     SetInertiaRotInterpMode(obj);
 }
 
