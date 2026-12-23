@@ -12,6 +12,15 @@ typedef struct {
     StageData *list;
 } StageDataList;
 
+static void func_0002D090(int idx);
+static void func_0002D198(int idx);
+static void func_0002D260(int id);
+static void func_0002D388(int id);
+static void func_0002D458(int handle);
+static void func_0002D480(int handle);
+static void func_0002D4F8(int handle);
+static void func_0002D570(int packed);
+static void func_0002D680(int stage);
 static void func_00026AB8(int id);
 static void func_00026CA8(int id);
 static void func_00026E38(int id);
@@ -1681,4 +1690,92 @@ void deleteGameObject(char *g)
         if (p != 0)
             gStatSetGObjAdrs((int)p, 0);
     }
+}
+
+/* Counts one more use of a stage data segment; the first use loads it and sets up the stage. */
+static inline void loadStage(int idx, int area, int part)
+{
+    char *ptn = rootPtn;
+    StageData *s = stageData(idx);
+    int status;
+
+    if (++s->cnt == 1) {
+        sheetMgrLoadSegmentIndex(SH_StageDataDEFAULT, idx, &status);
+        sheetMgrNopSegmentIndex(0);
+        while ((unsigned int)(status - 0xDEAF) >= 2)
+            scrRun();
+        if (status != 0xDEB0)
+            initstage(ptn, idx, area, part, 1, 0);
+    }
+}
+
+/* Counts one use less; the last one unloads the segment. */
+static inline void unloadStage(int idx)
+{
+    int status;
+    StageData *s = stageData(idx);
+
+    if (--s->cnt == 0) {
+        sheetMgrUnloadSegmentIndex(SH_StageDataDEFAULT, idx, &status);
+        while ((unsigned int)(status - 0xDEAF) >= 2)
+            scrRun();
+    }
+}
+
+static void func_0002D090(int idx)
+{
+    loadStage(idx, -1, -1);
+}
+
+static void func_0002D198(int idx)
+{
+    unloadStage(idx);
+}
+
+static void func_0002D260(int id)
+{
+    loadStage((id >> 15) & 0x3FFF, (id >> 5) & 0x3FF, (id << 27) >> 27);
+}
+
+static void func_0002D388(int id)
+{
+    unloadStage((id >> 15) & 0x3FFF);
+}
+
+static void func_0002D458(int handle)
+{
+    func_00027070(handle);
+    func_00026E38(handle);
+}
+
+static void func_0002D480(int handle)
+{
+    void *object;
+
+    func_000272A8(handle);
+    object = createScriptObj(func_00026AB8, handle, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
+    func_00026E38(handle);
+    func_00027968(handle);
+}
+
+static void func_0002D4F8(int handle)
+{
+    void *object;
+
+    func_00027B70(handle);
+    func_00027070(handle);
+    object = createScriptObj(func_00026CA8, handle, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
+    func_00027418(handle);
+}
+
+static void func_0002D570(int packed)
+{
+    loadStage(packed >> 16, packed & 0xFFFF, -1);
+}
+
+static void func_0002D680(int stage)
+{
+    unloadStage(stage);
 }

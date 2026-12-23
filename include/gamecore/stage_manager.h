@@ -167,17 +167,6 @@ extern void sheetMgrUnloadSegmentIndex(void *, int, int *);
 extern char *strcpy(char *, const char *);
 extern void unloadObj(int);
 
-/* Script callbacks of other groups. */
-extern void func_0002D090(int);
-extern void func_0002D198(int);
-extern void func_0002D260(int);
-extern void func_0002D388(int);
-extern void func_0002D458(void);
-extern void func_0002D480(int);
-extern void func_0002D4F8(int);
-extern void func_0002D570(int);
-extern void func_0002D680(int);
-
 int getstagenumber(int id);
 /* In its own file: it needs -fno-gcse. */
 extern int func_00026238(int, char *, float *, int, int);
