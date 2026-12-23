@@ -199,7 +199,7 @@
   "src/xff/MANAGER/shockRequestCalcVol.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sprite.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/sprite_obj.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/texTransResolve.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/texture.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/updateObjectGeo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/updateVolumeShapePQSGeo.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/vram.c": ["-fno-strict-aliasing"],
