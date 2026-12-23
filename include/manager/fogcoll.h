@@ -23,6 +23,36 @@ typedef struct {
     char pad1C[0x44];
 } FsEntry;
 
+/* A fog volume. xNN fields are not understood yet. */
+typedef struct FogCol {
+    Vec4 position;
+    Vec4 quat;
+    Vec4 extent;
+    Vec4 outerExtent;
+    int flags;
+    int name;
+    float outerRadius;
+    char pad04C[0x2];
+    unsigned char red1;
+    unsigned char green1;
+    unsigned char blue1;
+    unsigned char red2;
+    unsigned char green2;
+    unsigned char blue2;
+    float x054;
+    float x058;
+    float x05C;
+    float x060;
+    float x064;
+    float x068;
+    float x06C;
+    char pad070[0x8];
+    int effect;
+    int x07C;
+    int x080;
+    char pad084[0xC];
+} FogCol;
+
 int NewCreateFogColClass(char *obj, int flags, int arg);
 void InitFogColMan(void);
 unsigned char *AddCollMan(void *a, void *b, void *c);
