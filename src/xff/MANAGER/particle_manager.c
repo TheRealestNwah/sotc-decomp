@@ -181,7 +181,6 @@ extern void SetGeometryPointerGlobalState(void *geom, void *quat, void *pos);
 extern int clipByMinMaxCube(void *a, void *b, void *m);
 extern int clipBySphere(void *sphere);
 extern void create_original_view_matrix(void *, void *, void *, void *);
-extern void func_000C6C18(void *a, void *b, void *c, void *d, void *e);
 extern int getDrawScreenHeight(void);
 extern int getDrawScreenWidth(void);
 extern int *getFogUnderWater(void);
@@ -307,6 +306,7 @@ static void func_000C68E0(GWork *e, Emitter *x, PtclLod *y, PtclItem *p);
 static void func_000C6A50(Vec4 *pos, Vec4 *plane, CollisionHit *g);
 static void func_000C6A90(Emitter *e, PtclItem *b, PtclLod *c, char *d);
 static int func_000C6BF0(PtclLod *d);
+static void func_000C6C18(void *out, void *mat, void *dir, PtclLod *c, int view);
 static float func_000C6DA0(GWork *p);
 static void func_000C6DF0(Emitter *a, PtclItem *b, PtclLod *c);
 static void func_000C6EB8(void);
@@ -3303,7 +3303,7 @@ void set_disp_particle_collisin_debug_flag(int arg0)
 
 void get_world_matrixSR(void *a, void *b, PtclLod *c, void *d)
 {
-    func_000C6C18(a, c->mat, b, c, d);
+    func_000C6C18(a, c->mat, b, c, (int)d);
 }
 
 int radiate_particle_collision_check_ray(void *c, Vec4 *out, Emitter *p, float t)
@@ -4054,6 +4054,24 @@ static int func_000C6BF0(PtclLod *d)
     if (d->x34 == 1 && d->scaled == 0)
         return 1;
     return 2;
+}
+
+/* The LOD's matrix, turned to the emitter's direction and, with view set, into the camera's space. */
+static void func_000C6C18(void *out, void *mat, void *dir, PtclLod *c, int view)
+{
+    iosCopyMatrix(out, mat);
+    if (c->x60 == 1) {
+        float rot[16] __attribute__((aligned(16)));
+
+        iosRotMatrixFromDirection(rot, &ZUnitVector, dir, 1);
+        mulMatrix(out, rot, out);
+    }
+    if (view == 1) {
+        if (c->x34 == 1)
+            mulMatrix(out, ((PtclCameraState *)B_00149A00)->view, out);
+        else if (c->x34 == 2)
+            mulMatrix(out, ((PtclCameraState *)B_00149A00)->m40, out);
+    }
 }
 
 static float func_000C6DA0(GWork *p)
