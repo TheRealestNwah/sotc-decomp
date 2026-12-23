@@ -75,8 +75,8 @@ extern int player_collision_check_direct_water_surface_plus(void *, void *, void
 static void reset_cliff_rise_probe(void *p);
 static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt);
 static void update_slope_pitch(CamYaw *p, CamLimit **lp);
-static void update_cliff_rise_slope(char *p, void *a, void *dir, void *c, float f);
-static void update_ground_slope(char *a, Word *b, void *c);
+static void update_cliff_rise_slope(SlopeCntrl *p, void *a, void *dir, void *c, float f);
+static void update_ground_slope(SlopeCntrl *a, Word *b, void *c);
 static float get_ground_slope_angle(void *p);
 static float get_slope_facing_ratio(void *a, void *b);
 static int check_probe_collision(void *a, void *b, void *c, char *cam, void *e);
@@ -130,7 +130,7 @@ static void reset_cliff_rise_probe(void *p)
     Q(0x270) = ZeroPoint;
 }
 
-void CAM_doit_slope_cntrl(char *w, char *cam, int mode, float dt)
+void CAM_doit_slope_cntrl(SlopeCntrl *w, char *cam, int mode, float dt)
 {
     Vec4 dir;
     void *obj;
@@ -140,16 +140,16 @@ void CAM_doit_slope_cntrl(char *w, char *cam, int mode, float dt)
     dir.q = *(s128 *)(cam + 0xC0);
     dir.f[1] = 0.0f;
     vu0_unit3(&dir);
-    GAMEUTIL_set_parameter_col_plane_info_filter(w + 0x40, GAMEUTIL_get_object_move_noise(obj), 0.5f);
-    GAMEUTIL_set_parameter_col_plane_info_filter(w + 0xC0, GAMEUTIL_get_object_move_noise(obj), 0.5f);
-    GAMEUTIL_doit_col_plane_info_filter(w + 0x40, cam + 0x1440, dt);
-    GAMEUTIL_doit_col_plane_info_filter(w + 0xC0, cam + 0x1440, dt);
+    GAMEUTIL_set_parameter_col_plane_info_filter(w->x040, GAMEUTIL_get_object_move_noise(obj), 0.5f);
+    GAMEUTIL_set_parameter_col_plane_info_filter(w->x0C0, GAMEUTIL_get_object_move_noise(obj), 0.5f);
+    GAMEUTIL_doit_col_plane_info_filter(w->x040, cam + 0x1440, dt);
+    GAMEUTIL_doit_col_plane_info_filter(w->x0C0, cam + 0x1440, dt);
     update_cliff_rise_slope(w, cam, dir.f, mode, dt);
     update_ground_slope(w, cam, dir.f);
     update_slope_pitch(w, cam);
     p = *(char **)cam;
     set_param_double_spring_interp_common(w, *(float *)(p + 0xD4), *(float *)(p + 0xDC), *(float *)(p + 0xD8), -1.0f);
-    doit_double_spring_interp_cntrl(w, 0, *(float *)(w + 0x38), dt);
+    doit_double_spring_interp_cntrl(w, 0, w->x038, dt);
 }
 
 /* Cliff-rise camera probe: a state machine on p+0x140. State 0 copies the cliff-rise parameters (angles
@@ -363,18 +363,18 @@ static void update_slope_pitch(CamYaw *p, CamLimit **lp)
         p->x38 = l->xE4 * k;
 }
 
-void CAM_reset_slope_cntrl(char *c)
+void CAM_reset_slope_cntrl(SlopeCntrl *c)
 {
     constructor_double_spring_interp_cntrl(c, 0.0001f);
-    *(int *)(c + 0x20) = 0;
-    *(int *)(c + 0x24) = 0;
-    *(int *)(c + 0x28) = 0;
-    *(int *)(c + 0x2C) = 0;
-    *(int *)(c + 0x30) = 0;
-    *(int *)(c + 0x34) = 0;
-    *(int *)(c + 0x38) = 0;
-    GAMEUTIL_constructor_col_plane_info_filter(c + 0x40);
-    GAMEUTIL_constructor_col_plane_info_filter(c + 0xC0);
+    *(int *)&c->x020 = 0;
+    c->x024 = 0;
+    *(int *)&c->x028 = 0;
+    c->x02C = 0;
+    c->x030 = 0;
+    c->x034 = 0;
+    *(int *)&c->x038 = 0;
+    GAMEUTIL_constructor_col_plane_info_filter(c->x040);
+    GAMEUTIL_constructor_col_plane_info_filter(c->x0C0);
     reset_cliff_rise_probe(c);
 }
 
@@ -383,42 +383,42 @@ float CAM_get_interp_slope_pitch_ofst(void *arg0)
     return -(*(float *)((char *)(arg0) + 0x1C));
 }
 
-static void update_cliff_rise_slope(char *p, void *a, void *dir, void *c, float f)
+static void update_cliff_rise_slope(SlopeCntrl *p, void *a, void *dir, void *c, float f)
 {
     float dirv[4] __attribute__((aligned(16)));
     float yaw = GAMEUTIL_get_yaw_by_direction(dir);
-    float cur = *(float *)(p + 0x148);
+    float cur = *(float *)((char *)p + 0x148);
 
     if (cur == RO_00181044 || GAMEUTIL_get_difference_yaw_and_yaw(cur, yaw) >= 0.0523598753f)
-        *(float *)(p + 0x148) = yaw;
-    GAMEUTIL_get_direction_by_yaw(dirv, *(float *)(p + 0x148));
-    *(int *)(p + 0x2C) = 0;
-    *(int *)(p + 0x34) = 0;
+        *(float *)((char *)p + 0x148) = yaw;
+    GAMEUTIL_get_direction_by_yaw(dirv, *(float *)((char *)p + 0x148));
+    p->x02C = 0;
+    p->x034 = 0;
     probe_cliff_rise(p, a, dir, c, f);
-    if (*(int *)(p + 0x14C) == 1) {
-        *(float *)(p + 0x2C) = *(float *)(p + 0x174);
-        *(float *)(p + 0x34) = *(float *)(p + 0x170);
+    if (*(int *)((char *)p + 0x14C) == 1) {
+        *(float *)&p->x02C = *(float *)((char *)p + 0x174);
+        *(float *)&p->x034 = *(float *)((char *)p + 0x170);
     }
 }
 
-static void update_ground_slope(char *a, Word *b, void *c)
+static void update_ground_slope(SlopeCntrl *a, Word *b, void *c)
 {
-    char *sm = a + 0x40;
+    char *sm = a->x040;
 
-    *(float *)(a + 0x20) = 0.0f;
-    *(float *)(a + 0x28) = 0.0f;
+    a->x020 = 0.0f;
+    a->x028 = 0.0f;
     if (*(int *)(b->p + 0xE8) == 1 && curStatus(sm) == 1) {
-        Vec4 *dir = (Vec4 *)(a + 0x60);
+        Vec4 *dir = (Vec4 *)(a->x060);
         float d = get_ground_slope_angle(dir);
 
-        *(float *)(a + 0x20) = d;
+        a->x020 = d;
         if (0.0f < d && d <= 1.39626348f) {
             Vec4 v;
 
             v.q = dir->q;
             v.f[1] = 0.0f;
             vu0_normalize3(v.f, v.f);
-            *(float *)(a + 0x28) = get_slope_facing_ratio(&v, c);
+            a->x028 = get_slope_facing_ratio(&v, c);
         }
     }
 }
