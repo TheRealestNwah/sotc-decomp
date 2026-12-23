@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Script functions and conditions of the Narga boss: the wall checks, attain targets and the way volume. */
 #include "port.h"
 #include "gamecore/boss_ai_work.h"
@@ -68,6 +71,22 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
         L.v10.y = 0.0f;
         vu0_normalize3(s1, s1);
         cs = iosGetCosf(f21 * 0.017453294f);
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(s0);
+            EeReg o2 = EE_REG(s1);
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            vu0_load(6, EE_ADDR(o2, 0x0));
+            vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+            vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+            vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+            vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+            vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+            o0 = vu0_qmfc2(6);
+            EE_OUT(bits, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vaddw.x vf7, vf0, vf0w\n"
@@ -77,15 +96,46 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                              "vmaddz.x vf6, vf7, vf6z\n"
                              "qmfc2.ni %0, vf6\n"
                              : "=&r"(bits) : "r"(s0), "r"(s1) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(bits);
+            o0 = o1;
+            EE_OUT(dot, o0);
+        }
+#else
         __asm__("mtc1 %1, %0" : "=f"(dot) : "r"(bits));
+#endif
         if (cs < dot) {
             s2 = (char *)new_var;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = {{0}};
+                EeReg o1 = EE_REG((float)(f20));
+                o0 = o1;
+                EE_OUT(bits, o0);
+            }
+#else
             __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(f20));
+#endif
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(s1);
+                EeReg o1 = EE_REG(bits);
+                EeReg o2 = EE_REG(s2);
+                vu0_load(5, EE_ADDR(o0, 0x0));
+                vu0_qmtc2(6, o1);
+                vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                vu0_store(EE_ADDR(o2, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "qmtc2.ni %1, vf6\n"
                                  "vmulx.xyz vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%2)\n"
                                  : : "r"(s1), "r"(bits), "r"(s2) : "memory");
+#endif
             vu0_add3(s2, s2, (char *)lay->worldPos);
             L.v30.w = 1.0f;
             grp = getColiGroupByUserPathWork(data);
@@ -95,6 +145,21 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                 /* the pin keeps the hit position's register */
                 register char *hp REGPIN("$3") = L.hit + 0x40;
 
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG((char *)lay->worldPos);
+                    EeReg o2 = EE_REG(hp);
+                    vu0_load(5, EE_ADDR(o2, 0x0));
+                    vu0_load(6, EE_ADDR(o1, 0x0));
+                    vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+                    vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                    vu0_sqrtq(VF(7).f[0]);
+                    o0 = vu0_cfc2q();
+                    EE_OUT(r, o0);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                                      "lqc2 vf6, 0x0(%1)\n"
                                      "vsub.xyzw vf7, vf5, vf6\n"
@@ -104,7 +169,17 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
                                      "vwaitq\n"
                                      "cfc2.ni %0, $vi22\n"
                                      : "=&r"(r) : "r"((char *)lay->worldPos), "r"(hp) : "memory");
+#endif
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(r);
+                    o0 = o1;
+                    EE_OUT(d, o0);
+                }
+#else
                 __asm__("mtc1 %1, %0" : "=f"(d) : "r"(r));
+#endif
                 if (d < f22) {
                     if (d < 20.0f) {
                         ai->wallState = 2;

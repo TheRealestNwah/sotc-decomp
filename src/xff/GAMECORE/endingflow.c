@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "script_ctrl_def.h"
 #include "gamecore/endingflow.h"
 
@@ -292,12 +295,38 @@ void st_endingflow(void)
 
             tgt = RO_0017CAF0;
             testGetCamPos(&cam, mtx);
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(&d);
+                EeReg o1 = EE_REG(&tgt);
+                EeReg o2 = EE_REG(&cam);
+                vu0_load(5, EE_ADDR(o1, 0));
+                vu0_load(6, EE_ADDR(o2, 0));
+                vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+                vu0_store(EE_ADDR(o0, 0), 5);
+            }
+#else
             asm volatile(
                 "lqc2 $vf5, 0(%1)\n"
                 "lqc2 $vf6, 0(%2)\n"
                 "vsub.xyz $vf5, $vf5, $vf6\n"
                 "sqc2 $vf5, 0(%0)"
                 : : "r"(&d), "r"(&tgt), "r"(&cam) : "memory");
+#endif
+#ifdef TARGET_PC
+            {
+                EeReg o0 = {{0}};
+                EeReg o1 = EE_REG(&d);
+                EeReg r2 = {{0}};
+                vu0_load(7, EE_ADDR(o1, 0));
+                vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+                vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                r2 = vu0_qmfc2(7);
+                o0 = r2;
+                EE_OUT(distSq, o0);
+            }
+#else
             asm volatile(
                 "lqc2 $vf7, 0(%1)\n"
                 "vmul.xyz $vf7, $vf7, $vf7\n"
@@ -306,6 +335,7 @@ void st_endingflow(void)
                 "qmfc2.ni $2, $vf7\n"
                 "mtc1 $2, %0"
                 : "=f"(distSq) : "r"(&d) : "$2", "memory");
+#endif
             if (distSq > 9000.0f)
                 vol = 0.0f;
             else if (distSq < 50.0f)

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Aim IK and its work. */
 #include "port.h"
 #include "vu0.h"
@@ -85,16 +88,59 @@ static inline char *dldResolve(unsigned int *h)
 
 static inline void quatConj(void *v)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 11);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(v) : "memory");
+#endif
 }
 
 static inline void quatToMatrix(void *out_, void *quat)
 {
     register void *out REGPIN("$3") = out_; /* pinned to match */
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(quat);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -123,11 +169,55 @@ static inline void quatToMatrix(void *out_, void *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat) : "memory");
+#endif
 }
 
 static inline void matInverse(void *dst_, void *src)
 {
     register void *dst = dst_;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(dst);
+        EeReg o1 = EE_REG(src);
+        EeReg r8 = {{0}};
+        EeReg r9 = {{0}};
+        EeReg r10 = {{0}};
+        EeReg r11 = {{0}};
+        EeReg r12 = {{0}};
+        EeReg r13 = {{0}};
+        EeReg r14 = {{0}};
+        EeReg r15 = {{0}};
+        vu0_load(24, EE_ADDR(o1, 0x30));
+        vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+        vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+        ee_load(&r8, EE_ADDR(o1, 0x0), 16);
+        ee_load(&r9, EE_ADDR(o1, 0x10), 16);
+        ee_load(&r10, EE_ADDR(o1, 0x20), 16);
+        r11 = vu0_qmfc2(0);
+        r12 = ee_pextlw(r9, r8);
+        r13 = ee_pextuw(r9, r8);
+        r14 = ee_pextlw(r11, r10);
+        r15 = ee_pextuw(r11, r10);
+        r8 = ee_pcpyld(r14, r12);
+        r9 = ee_pcpyud(r12, r14);
+        r10 = ee_pcpyld(r15, r13);
+        r11 = ee_pcpyud(r13, r15);
+        vu0_qmtc2(24, r8);
+        vu0_qmtc2(25, r9);
+        vu0_qmtc2(26, r10);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+        vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+        vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+        vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+        vu0_store(EE_ADDR(o0, 0x0), 24);
+        vu0_store(EE_ADDR(o0, 0x10), 25);
+        vu0_store(EE_ADDR(o0, 0x20), 26);
+        vu0_store(EE_ADDR(o0, 0x30), 29);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -158,6 +248,7 @@ static inline void matInverse(void *dst_, void *src)
                          "sqc2 vf26, 0x20(%0)\n"
                          "sqc2 vf29, 0x30(%0)\n"
                          : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
 }
 
 static inline void slerpQ(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
@@ -229,7 +320,16 @@ void nico_aimIK(AimIK *ik)
         dir.f[3] = 1.0f;
         GetQuaternionByAxisDirZY(&qz, &dirZ, &YUnitVector);
         quatToMatrix(m, &qz);
-        { void *pm = &m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(pm)); }
+        { void *pm = &m[3]; 
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(pm);
+            vu0_store(EE_ADDR(o0, 0x0), 0);
+        }
+#else
+        __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(pm));
+#endif
+ }
         {
             Vec4 *ip = inv;
 
@@ -324,8 +424,22 @@ int getSizeAimIKWork(void)
 
 void initAimIKWork(void *x, void *y, AimIKWork *w)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&w->a);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&w->a) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&w->b);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&w->b) : "memory");
+#endif
     w->c = 0;
     w->d = 0;
     w->e = 1.0f;

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The player's script calls and accessors: weapons, horse riding, motion shift requests and hang points.
  *
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
@@ -328,18 +331,45 @@ void getPlayerPosAfterXSeconds(void *obj, float *out, float t)
 {
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG((char *)w + 0x1940);
+        EeReg o2 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        r8 = o2;
+        vu0_qmtc2(5, r8);
+        vu0_mul(&VF(6), VU0_XYZW, VF(4), vu0_bc(VF(5), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "mfc1 $8, %2\n"
                          "qmtc2.ni $8, vf5\n"
                          "vmulx.xyzw vf6, vf4, vf5x\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(out), "r"((char *)w + 0x1940), "f"(t) : "$8", "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(out);
+        EeReg o2 = EE_REG(((ObjLayout *)GetLayoutClass(obj))->worldPos);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(6), VU0_XYZ, VF(4), VF(5));
+        vu0_move(&VF(6), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "vadd.xyz vf6, vf4, vf5\n"
                          "vmove.w vf6, vf0\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(out), "r"(out), "r"(((ObjLayout *)GetLayoutClass(obj))->worldPos) : "memory");
+#endif
 }
 
 /* Records the arrow's position. */

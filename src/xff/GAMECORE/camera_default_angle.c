@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /*
  * GAMECORE camera default angle (constructor_camera_default_angle .. updateDefaultVisibility): the yaw and pitch
  * the camera returns to by itself.
@@ -360,7 +363,13 @@ int get_base_default_direction(CameraVec *out, int *flag, void *a2, void *a3, in
                 GAMEUTIL_get_direction_by_yaw_pitch(out, yaw, pitch);
                 break;
             default:
+#ifdef TARGET_PC
+                {
+                    __builtin_trap();
+                }
+#else
                 __asm__ __volatile__("break 0");
+#endif
                 break;
             }
         }

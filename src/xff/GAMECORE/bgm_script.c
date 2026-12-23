@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Needs -fno-strict-aliasing (config/ee_cflags.json). BGM script / ADPCM package Source group:
    the time-attack menu signal, the script BGM slot allocator startScriptBgm and its entry
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
@@ -594,7 +597,13 @@ static inline void addPackage(Pkg **tbl, int n, Pkg *p)
             return;
         }
     }
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
 }
 
 void initAdpcmPackage(char *a)
@@ -627,7 +636,13 @@ static inline void removePackage(Pkg **tbl, int n, Pkg *p)
             return;
         }
     }
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
 }
 
 void deleteAdpcmPackage(char *a)

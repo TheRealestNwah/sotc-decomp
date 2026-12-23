@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -64,6 +67,25 @@ void ColCont2_Update(ColCont2 *c, int obj0)
     } else {
         if (chr[0x362] != 0) {
             register V128 *ro REGPIN("$2") = &RO_0017D530;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(ro);
+                EeReg o1 = EE_REG(pos);
+                EeReg o2 = EE_REG(lay);
+                EeReg r3 = {{0}};
+                EeReg r4 = {{0}};
+                ee_load(&r3, EE_ADDR(o0, 0x8), 8);
+                ee_load(&r4, EE_ADDR(o0, 0x0), 8);
+                ee_store(EE_ADDR(o1, 0x8), r3, 8);
+                ee_store(EE_ADDR(o1, 0x0), r4, 8);
+                ee_load(&o0, EE_ADDR(o2, 0x134), 4);
+                vu0_load(5, EE_ADDR(o1, 0x0));
+                vu0_load(6, EE_ADDR(o0, 0x0));
+                vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+                vu0_store(EE_ADDR(o1, 0x0), 5);
+                EE_OUT(ro, o0);
+            }
+#else
             __asm__ __volatile__("ld $3, 0x8(%0)
 "
                                  "ld $4, 0x0(%0)
@@ -83,6 +105,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
                                  "sqc2 vf5, 0x0(%1)
 "
                                  : "+r"(ro) : "r"(pos), "r"(lay) : "$3", "$4", "memory");
+#endif
             if (ClipCollisionDirect(hit, (char *)lay->worldPos, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) != 0)
                 c->attr = GetGeometryPointerCharColAttr(hit);
             else

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
 #include "port.h"
@@ -70,11 +73,23 @@ extern void setAttainmentPos(int, int);
 /* returns no value; a void return type moves the scheduling (3 more diffs) */
 static inline short sub4(float *d, float *a, float *b)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(d);
+    EeReg o1 = EE_REG(a);
+    EeReg o2 = EE_REG(b);
+    vu0_load(5, EE_ADDR(o1, 0x0));
+    vu0_load(6, EE_ADDR(o2, 0x0));
+    vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+    vu0_store(EE_ADDR(o0, 0x0), 7);
+}
+#else
 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b) : "memory");
+#endif
 }
 
 void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
@@ -122,6 +137,17 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
     {
     register float *pa REGPIN("$4") = (float *) *pp;
     register float *lp REGPIN("$2") = *((float **) (lay + 0x134));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(q0);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(lp);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                          "lqc2 vf6, 0x0(%2)
@@ -131,6 +157,7 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
                          "sqc2 vf7, 0x0(%0)
 "
                          : : "r"(q0), "r"(pa), "r"(lp) : "memory");
+#endif
     }
     sub4(q1, p, (float *) *pp);
     vu0_unit3(q0);

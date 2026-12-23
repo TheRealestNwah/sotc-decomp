@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /*
  * GAMEUTIL: gameplay utility functions (GAMECORE Source group
  * GAMEUTIL_get_boss_interest_position .. getFreeModeRevAngleVelRatio).
@@ -185,6 +188,22 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
 static inline float vdot(void *a, void *b)
 {
     register float r REGPIN("$2");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        o0 = vu0_qmfc2(6);
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -194,11 +213,25 @@ static inline float vdot(void *a, void *b)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni %0, vf6\n"
                          : "=r"(r) : "r"(a), "r"(b) : "memory");
+#endif
     return r;
 }
 
 static inline void vscale(void *out, void *a, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG((float)(s));
+        EeReg r2 = {{0}};
+        r2 = o2;
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, r2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $2, %2
 "
                          "lqc2 vf5, 0x0(%1)
@@ -210,6 +243,7 @@ static inline void vscale(void *out, void *a, float s)
                          "sqc2 vf5, 0x0(%0)
 "
                          : : "r"(out), "r"(a), "f"(s) : "$2", "memory");
+#endif
 }
 
 float GAMEUTIL_doit_look_at_vs_offset_vec(LookAtOffset *s, void *unused, void *dir, void *mtx, void *target, void *axis,
@@ -1198,12 +1232,23 @@ void GAMEUTIL_reset_look_at_vs_offset(LookAtOffset *offset)
     GAMEUTIL_set_param_interp_ratio_cntrl(offset->dirRatio, 0.0f, 1.0f);
 }
 
+#ifdef TARGET_PC
+#define VU_SUB_XYZ(dst, a, b) \
+    { EeReg o0 = EE_REG(dst); \
+        EeReg o1 = EE_REG(a); \
+        EeReg o2 = EE_REG(b); \
+        vu0_load(5, EE_ADDR(o1, 0)); \
+        vu0_load(6, EE_ADDR(o2, 0)); \
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store(EE_ADDR(o0, 0), 5); }
+#else
 #define VU_SUB_XYZ(dst, a, b) \
     __asm__ __volatile__("lqc2 vf05, 0(%1)\n" \
                          "lqc2 vf06, 0(%2)\n" \
                          "vsub.xyz vf05, vf05, vf06\n" \
                          "sqc2 vf05, 0(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(b) : "memory")
+#endif
 
 void GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, int d, float *p1, int e, float unused_f, float speed)
 {

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* GAMECORE camera common code, 0xDBE98 to 0xE28E8: target offset, base look-at, follow rotation, aim angle
  * rotation, target, target visibility, warp, view cut avoidance and obstacle avoidance controls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
@@ -304,6 +307,22 @@ static float getFollowYawRatio(float *vec, ViewAngleWork *w);
 #define ABS(x) (((x) < 0.0f) ? -(x) : (x))
 #define F(b, o) (*(float *)((char *)(b) + (o)))
 #define OBSTACLE_PARAM(layout) (*(char **)(*(char **)((layout) + 0x1A8) + 4))
+#ifdef TARGET_PC
+#define DIST_SQ(d, a, b) \
+    { EeReg o0 = {{0}}; \
+        EeReg o1 = EE_REG(a); \
+        EeReg o2 = EE_REG(b); \
+        EeReg r2 = {{0}}; \
+        vu0_load(5, EE_ADDR(o1, 0x0)); \
+        vu0_load(6, EE_ADDR(o2, 0x0)); \
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6)); \
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7)); \
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1)); \
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2)); \
+        r2 = vu0_qmfc2(7); \
+        o0 = r2; \
+        EE_OUT(d, o0); }
+#else
 #define DIST_SQ(d, a, b) \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" \
                          "lqc2 vf6, 0x0(%2)\n" \
@@ -314,6 +333,7 @@ static float getFollowYawRatio(float *vec, ViewAngleWork *w);
                          "qmfc2.ni $2, vf7\n" \
                          "mtc1 $2, %0\n" \
                          : "=f"(d) : "r"(a), "r"(b) : "$2")
+#endif
 
 static inline int toDyn(void *dyn, char *res, void *from, s128 *to, void *cam, void *a6)
 {
@@ -326,7 +346,31 @@ static inline int toDyn(void *dyn, char *res, void *from, s128 *to, void *cam, v
 static inline void lerp3(CameraVec *out, CameraVec *a, CameraVec *b, float t)
 {
     register int ti REGPIN("$8");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(t));
+        o0 = o1;
+        EE_OUT(ti, o0);
+    }
+#else
     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG(ti);
+        vu0_qmtc2(7, o3);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -335,11 +379,31 @@ static inline void lerp3(CameraVec *out, CameraVec *a, CameraVec *b, float t)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "r"(ti) : "memory");
+#endif
 }
 
 static inline void scaleAdd(CameraVec *out, CameraVec *base, CameraVec *dir, float s, CameraVec *tmp)
 {
     register CameraVec *tp REGPIN("$2") = tmp;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(base);
+        EeReg o2 = EE_REG(dir);
+        EeReg o3 = EE_REG(tp);
+        EeReg o4 = EE_REG((float)(s));
+        EeReg r3 = {{0}};
+        r3 = o4;
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_qmtc2(6, r3);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o3, 0x0), 5);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $3, %4\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "qmtc2.ni $3, vf6\n"
@@ -350,6 +414,7 @@ static inline void scaleAdd(CameraVec *out, CameraVec *base, CameraVec *dir, flo
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(base), "r"(dir), "r"(tp), "f"(s) : "$3", "memory");
+#endif
 }
 
 static inline int checkHitRiding(void *dyn, void *tgt, void *to, void *col, char *sub)
@@ -387,6 +452,23 @@ static inline void conv(void *a, void *b) { ConvertFromCollisionPointToDynamics(
 static inline float distSqMem(CameraVec *a, CameraVec *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -396,6 +478,7 @@ static inline float distSqMem(CameraVec *a, CameraVec *b)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
+#endif
     return r;
 }
 
@@ -428,6 +511,19 @@ static inline void getSideUp(CameraVec *a, CameraVec *b, CameraWork *cam)
 /* No "memory" clobber: the Original reloads constants and rebuilds addresses after it. */
 static inline void cross2(CameraVec *out, CameraVec *a, CameraVec *b)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(7), VF(6), VF(5));
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vopmula.xyz ACC, vf5, vf6\n"
@@ -435,11 +531,30 @@ static inline void cross2(CameraVec *out, CameraVec *a, CameraVec *b)
                          "vsub.w vf7, vf7, vf7\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b));
+#endif
 }
 
 static inline float dot3F0(void *a, void *b)
 {
     register float r REGPIN("$f0");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        r2 = vu0_qmfc2(6);
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -450,6 +565,7 @@ static inline float dot3F0(void *a, void *b)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
+#endif
     return r;
 }
 
@@ -828,6 +944,28 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
         s128 *op;
 
         best = -1;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(cam);
+            EeReg o2 = EE_REG(look);
+            EeReg o3 = EE_REG(&M.dir);
+            EeReg r2 = {{0}};
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            vu0_load(6, EE_ADDR(o2, 0x0));
+            vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+            vu0_store(EE_ADDR(o3, 0x0), 5);
+            vu0_load(7, EE_ADDR(o3, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(len, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
@@ -842,6 +980,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                              "cfc2.ni $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(len) : "r"(cam), "r"(look), "r"(&M.dir) : "$2", "memory");
+#endif
         {
             float inv = 1.0f / len;
             vu0_mulBy3(&M.dir, inv);
@@ -997,7 +1136,13 @@ static int stepAimRotValue(float *out, AimRot *s, float from, float step, float 
         } else if (st == 3) {
             *out = GAMEUTIL_increase_yaw(0, from, -step);
         } else {
+#ifdef TARGET_PC
+            {
+                __builtin_trap();
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
         return GAMEUTIL_is_reach_aim_yaw_angle(out, from, *out, aim);
     }
@@ -1064,7 +1209,31 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
                     v.q = *(s128 *)p60;
                 } else {
                     register int ti REGPIN("$8");
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = {{0}};
+                        EeReg o1 = EE_REG((float)(t));
+                        o0 = o1;
+                        EE_OUT(ti, o0);
+                    }
+#else
                     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
+#endif
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = EE_REG(ti);
+                        EeReg o1 = EE_REG(p60);
+                        EeReg o2 = EE_REG(dst);
+                        EeReg o3 = EE_REG(&v);
+                        vu0_qmtc2(7, o0);
+                        vu0_load(5, EE_ADDR(o1, 0x0));
+                        vu0_load(6, EE_ADDR(o2, 0x0));
+                        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+                        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+                        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+                        vu0_store(EE_ADDR(o3, 0x0), 5);
+                    }
+#else
                     __asm__ __volatile__("qmtc2.ni %0, vf7\n"
                                          "lqc2 vf5, 0x0(%1)\n"
                                          "lqc2 vf6, 0x0(%2)\n"
@@ -1075,6 +1244,7 @@ int CAM_doit_subjective_target_visibility_and_update_cam_data(TargetVisibility *
                                          :
                                          : "r"(ti), "r"(p60), "r"(dst), "r"(&v)
                                          : "memory");
+#endif
                 }
                 c->returning = 1;
             }

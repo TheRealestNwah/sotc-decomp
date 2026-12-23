@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* basescript/src/sword.c: the sword's light beam, glow and weak-point effects.
  *
  * Inferred file boundaries and the source name are in docs/findings.md. The
@@ -273,6 +276,25 @@ static void bootSwordEmitters(int boss)
 }
 
 /* Quaternion product, as inlined in the original game code. */
+#ifdef TARGET_PC
+#define VU_QUAT_MUL(dst, a, b) \
+    { EeReg o0 = EE_REG(a); \
+        EeReg o1 = EE_REG(b); \
+        EeReg o2 = EE_REG(dst); \
+        vu0_load(11, EE_ADDR(o0, 0)); \
+        vu0_load(12, EE_ADDR(o1, 0)); \
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12)); \
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1)); \
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2)); \
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0)); \
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3)); \
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3)); \
+        vu0_opmula(VF(12), VF(11)); \
+        vu0_opmsub(&VF(16), VF(11), VF(12)); \
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15)); \
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16)); \
+        vu0_store(EE_ADDR(o2, 0), 13); }
+#else
 #define VU_QUAT_MUL(dst, a, b) \
     __asm__ __volatile__(\
                          "lqc2 vf11, 0(%0)\n" \
@@ -289,6 +311,7 @@ static void bootSwordEmitters(int boss)
                          "vadd.xyz vf13, vf13, vf16\n" \
                          "sqc2 vf13, 0(%2)\n" \
                          : : "r"(a), "r"(b), "r"(dst) : "memory")
+#endif
 
 extern int get_main_particle_effect_lod_from_sheet(int sheet);
 extern int get_sub_particle_effect_lod_from_sheet(int sheet);
@@ -1311,6 +1334,45 @@ static void copyFrameToTexture(void)
 }
 
 /* dst = rotation of quaternion q applied to v, plus the translation t. */
+#ifdef TARGET_PC
+#define VU_QUAT_ROT_TRANS(dst, q, v, t) \
+    { EeReg o0 = EE_REG(dst); \
+        EeReg o1 = EE_REG(q); \
+        EeReg o2 = EE_REG(v); \
+        EeReg o3 = EE_REG(t); \
+        vu0_load(8, EE_ADDR(o2, 0x0)); \
+        vu0_load(18, EE_ADDR(o3, 0x0)); \
+        vu0_move(&VF(18), VU0_W, VF(0)); \
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3)); \
+        vu0_load(11, EE_ADDR(o1, 0x0)); \
+        vu0_mr32(&VF(14), VU0_W, VF(0)); \
+        vu0_mr32(&VF(15), VU0_W, VF(0)); \
+        vu0_mr32(&VF(16), VU0_W, VF(0)); \
+        vu0_opmula(VF(11), VF(12)); \
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0)); \
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12)); \
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10)); \
+        vu0_opmula(VF(11), VF(10)); \
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+        vu0_opmula(VF(13), VF(12)); \
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12)); \
+        vu0_opmula(VF(15), VF(12)); \
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0)); \
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17)); \
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14)); \
+        vu0_move(&VF(14), VU0_Y, VF(16)); \
+        vu0_move(&VF(16), VU0_Y, VF(15)); \
+        vu0_move(&VF(15), VU0_Y, VF(17)); \
+        vu0_move(&VF(14), VU0_Z, VF(15)); \
+        vu0_move(&VF(15), VU0_Z, VF(16)); \
+        vu0_move(&VF(16), VU0_Z, VF(17)); \
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2)); \
+        vu0_madd(&VF(10), VU0_XYZW, VF(18), vu0_bc(VF(8), 3)); \
+        vu0_store(EE_ADDR(o0, 0x0), 10); }
+#else
 #define VU_QUAT_ROT_TRANS(dst, q, v, t) \
     __asm__ __volatile__("lqc2 vf08, 0x0(%2)\n" \
                          "lqc2 vf18, 0x0(%3)\n" \
@@ -1345,6 +1407,7 @@ static void copyFrameToTexture(void)
                          "vmaddw.xyzw vf10, vf18, vf08w\n" \
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst), "r"(q), "r"(v), "r"(t) : "memory")
+#endif
 extern void DispLayoutObjModel(void);
 extern int GetResetCameraFlagForDisplay(void);
 extern void glEnable(int cap);

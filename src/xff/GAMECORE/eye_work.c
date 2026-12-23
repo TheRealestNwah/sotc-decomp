@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The eye work: steps through eye colour conditions and blends the colours. */
 #include "port.h"
 #include "vu0.h"
@@ -143,7 +146,14 @@ void createEyeWork(void *o, unsigned int *h)
     w[0] = (int)p;
     q = (char *)(w + 4);
     for (i = 0; i < 5; i++) {
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(q);
+            vu0_store(EE_ADDR(o0, 0x0), 0);
+        }
+#else
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(q) : "memory");
+#endif
         q += 0x10;
     }
 }

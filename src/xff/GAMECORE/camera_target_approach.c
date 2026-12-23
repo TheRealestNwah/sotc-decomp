@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -27,10 +30,36 @@ extern void GAMEUTIL_get_direction_by_yaw(float *, float);
 extern int CAM_get_target_riding_obj(void *);
 extern void CAM_act_ray_check_for_camera(void *, float *, float *, int, int, int);
 extern void GAMEUTIL_doit_status_manager(int, int, int, float);
+#ifdef TARGET_PC
+#define SUB3(out, a, b) { EeReg o0 = EE_REG(out); \
+        EeReg o1 = EE_REG(a); \
+        EeReg o2 = EE_REG(b); \
+        vu0_load(5, EE_ADDR(o1, 0x0)); \
+        vu0_load(6, EE_ADDR(o2, 0x0)); \
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store(EE_ADDR(o0, 0x0), 5); }
+#else
 #define SUB3(out, a, b) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" "lqc2 vf6, 0x0(%2)\n" "vsub.xyz vf5, vf5, vf6\n" "sqc2 vf5, 0x0(%0)\n" : : "r"(out), "r"(a), "r"(b) : "memory")
+#endif
 static inline float dot3(Vec4 *a, Vec4 *b)
 {
     register float d REGPIN("$2");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        o0 = vu0_qmfc2(6);
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -40,6 +69,7 @@ static inline float dot3(Vec4 *a, Vec4 *b)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni %0, vf6\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return d;
 }
 extern void *GAMEUTIL_get_riding_horse_object(void *);

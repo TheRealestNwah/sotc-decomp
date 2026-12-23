@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The sound script's functions and conditions: active demos, sound playback and the player tests an event
  * script branches on. */
 #include "port.h"
@@ -128,6 +131,23 @@ int SCREventConditionOverDistanceToPlayerWorldXZ(void *actor, int a1, int a2, in
 
     if (*w == 0 || o == 0)
         return 0;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(*(float **)(GetLayoutClass((void *)o[2]) + 0x134));
+        EeReg o2 = EE_REG(*(float **)(w[1] + 0x134));
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[0]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -140,6 +160,7 @@ int SCREventConditionOverDistanceToPlayerWorldXZ(void *actor, int a1, int a2, in
                          : "=f"(d)
                          : "r"(*(float **)(GetLayoutClass((void *)o[2]) + 0x134)), "r"(*(float **)(w[1] + 0x134))
                          : "$2");
+#endif
     return dist <= d;
 }
 
@@ -154,6 +175,23 @@ int SCREventConditionLessDistanceToPlayerWorldXZ(void *actor, int a1, int a2, in
 
     if (*w == 0 || o == 0 || o[2] == 0)
         return 0;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(*(float **)(GetLayoutClass((void *)o[2]) + 0x134));
+        EeReg o2 = EE_REG(*(float **)(w[1] + 0x134));
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[0]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -166,6 +204,7 @@ int SCREventConditionLessDistanceToPlayerWorldXZ(void *actor, int a1, int a2, in
                          : "=f"(d)
                          : "r"(*(float **)(GetLayoutClass((void *)o[2]) + 0x134)), "r"(*(float **)(w[1] + 0x134))
                          : "$2");
+#endif
     return d <= dist;
 }
 

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "vu0.h"
 #include "gamecore/camera_target_angle.h"
@@ -85,6 +88,21 @@ static inline int calcDir(Vec4 *out, float *outYaw, float *outPitch, float *dir,
 
 static inline void vecLerpI(float *out, float *a, float *b, int t)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG(t);
+        vu0_qmtc2(7, o3);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -93,6 +111,7 @@ static inline void vecLerpI(float *out, float *a, float *b, int t)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "r"(t) : "memory");
+#endif
 }
 
 static inline void clearEntry(VisibleAngleEntry *entry)
@@ -308,7 +327,16 @@ static int getLostTargetAngles(float *yaw, float *pitch, LostTarget *t, CameraWo
             float *mp = mid;
 
             /* Pass the coefficient bits to VU0 through t0. */
+#ifdef TARGET_PC
+            {
+                EeReg o0 = {{0}};
+                EeReg o1 = EE_REG((float)(coef));
+                o0 = o1;
+                EE_OUT(c8, o0);
+            }
+#else
             __asm__("mfc1 %0, %1" : "=r"(c8) : "f"(coef));
+#endif
             vecLerpI(mp, pos, target, c8);
             vu0_sub3(v, look, mid);
         } while (0);

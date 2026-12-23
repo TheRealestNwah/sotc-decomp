@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Physics tests (a rolling ball and a pendulum) and the accessors of their parameters. */
 #include "gc_global.h"
 #include "object_class.h"
@@ -53,6 +56,26 @@ static inline void *scale3r(void *d, void *a, float s)
 static inline float invDist(void *d, void *a, void *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG(d);
+        EeReg r2 = {{0}};
+        vu0_load(15, EE_ADDR(o1, 0x0));
+        vu0_load(16, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(18), VU0_XYZW, VF(15), VF(16));
+        vu0_mul(&VF(17), VU0_XYZ, VF(18), VF(18));
+        vu0_add(&VF(17), VU0_X, VF(17), vu0_bc(VF(17), 1));
+        vu0_add(&VF(17), VU0_X, VF(17), vu0_bc(VF(17), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(17).f[0]);
+        vu0_store(EE_ADDR(o3, 0x0), 18);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf15, 0x0(%1)\n"
                          "lqc2 vf16, 0x0(%2)\n"
                          "vsub.xyzw vf18, vf15, vf16\n"
@@ -65,11 +88,28 @@ static inline float invDist(void *d, void *a, void *b)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b), "r"(d) : "$2", "memory");
+#endif
     return r;
 }
 
 static inline void madd3(void *d, void *a, void *b, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(17, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x0));
+        r8 = o3;
+        vu0_qmtc2(16, r8);
+        vu0_mul(&VF(15), VU0_XYZ, VF(15), vu0_bc(VF(16), 0));
+        vu0_add(&VF(17), VU0_XYZ, VF(17), VF(15));
+        vu0_store(EE_ADDR(o0, 0x0), 17);
+    }
+#else
     __asm__ __volatile__("lqc2 vf17, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "mfc1 $8, %3\n"
@@ -78,10 +118,28 @@ static inline void madd3(void *d, void *a, void *b, float s)
                          "vadd.xyz vf17, vf17, vf15\n"
                          "sqc2 vf17, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline void *lerpXYZ(void *out, void *a, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        r8 = o3;
+        vu0_qmtc2(7, r8);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -91,6 +149,7 @@ static inline void *lerpXYZ(void *out, void *a, void *b, float t)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+#endif
     return out;
 }
 

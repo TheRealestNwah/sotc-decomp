@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "boss_status.h"
@@ -307,6 +310,16 @@ static inline void itof(V4 *out, V4 *in)
         in->w[1] |= 0xFFFF0000;
     if (in->w[2] & 0x8000)
         in->w[2] |= 0xFFFF0000;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(in);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_itof(&VF(6), VU0_X | VU0_Z, VF(5), 12);
+        vu0_itof(&VF(6), VU0_Y, VF(5), 4);
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
         "vitof12.xz vf6, vf5
@@ -316,6 +329,7 @@ static inline void itof(V4 *out, V4 *in)
         "sqc2 vf6, 0x0(%0)
 "
         : : "r"(out), "r"(in) : "memory");
+#endif
 }
 
 static inline unsigned short brk(Rec *r)
@@ -591,6 +605,16 @@ static void add_map_log_point(float *pos, int arg1)
     L.in.f[0] = -pos[0] * inv;
     L.in.f[1] = pos[1];
     L.in.f[2] = pos[2] * inv;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.out);
+        EeReg o1 = EE_REG(&L.in);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_ftoi(&VF(6), VU0_X | VU0_Z, VF(5), 12);
+        vu0_ftoi(&VF(6), VU0_Y, VF(5), 4);
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                          "vftoi12.xz vf6, vf5
@@ -600,6 +624,7 @@ static void add_map_log_point(float *pos, int arg1)
                          "sqc2 vf6, 0x0(%0)
 "
                          : : "r"(&L.out), "r"(&L.in) : "memory");
+#endif
     L.out.w[0] = (unsigned short)L.out.w[0];
     L.out.w[1] = (unsigned short)L.out.w[1];
     L.out.w[2] = (unsigned short)L.out.w[2];

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
 #include "port.h"
@@ -39,6 +42,39 @@ static int demoClothColLeftHandY(void *out, int layout);
 
 static inline void quatToMatrix(void *m, void *q)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(q);
+        EeReg o1 = EE_REG(m);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o1, 0x0), 14);
+        vu0_store(EE_ADDR(o1, 0x10), 15);
+        vu0_store(EE_ADDR(o1, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -68,6 +104,7 @@ static inline void quatToMatrix(void *m, void *q)
                          "sqc2 vf16, 0x20(%1)\n"
                          :
                          : "r"(q), "r"(m));
+#endif
 }
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
@@ -85,34 +122,71 @@ static inline int ok(float *s, float *t)
 static inline float len2xy(void *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2");
+#endif
     return d;
 }
 
 static inline void scaleXY(void *v, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        r8 = o1;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "mfc1 $8, %1\n"
                          "qmtc2.ni $8, vf6\n"
                          "vmulx.xy vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline void placementMatrixAny(void *m, void *q, void *position)
 {
     quatToMatrix(m, q);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(position);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(position)
                          : "memory");
+#endif
 }
 
 static inline float inverseLength(void *delta, void *a, void *b)
@@ -120,6 +194,24 @@ static inline float inverseLength(void *delta, void *a, void *b)
     float r;
     int bits;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG(delta);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+        vu0_store(EE_ADDR(o3, 0x0), 8);
+        o0 = vu0_cfc2q();
+        EE_OUT(bits, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -131,12 +223,38 @@ static inline float inverseLength(void *delta, void *a, void *b)
                          "vwaitq\n"
                          "cfc2.ni %0, $vi22\n"
                          : "=r"(bits) : "r"(a), "r"(b), "r"(delta) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(bits);
+        o0 = o1;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(bits));
+#endif
     return r;
 }
 
 static inline void addScaled(void *out, void *base, void *delta, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(base);
+        EeReg o1 = EE_REG(delta);
+        EeReg o2 = EE_REG((float)(s));
+        EeReg o3 = EE_REG(out);
+        EeReg r8 = {{0}};
+        vu0_load(7, EE_ADDR(o0, 0x0));
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        r8 = o2;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+        vu0_store(EE_ADDR(o3, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "mfc1 $8, %2\n"
@@ -145,6 +263,7 @@ static inline void addScaled(void *out, void *base, void *delta, float s)
                          "vadd.xyz vf7, vf7, vf5\n"
                          "sqc2 vf7, 0x0(%3)\n"
                          : : "r"(base), "r"(delta), "f"(s), "r"(out) : "$8", "memory");
+#endif
 }
 
 /* Pulls a cloth point back to its rest distance from the previous one when it has stretched. */
@@ -160,6 +279,26 @@ static inline void clampLength(FVec4 *out, FVec4 *p, FVec4 *prev, float length, 
 static inline float rsqrtDist(float *dst, float *a, float *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(dst);
+        EeReg o2 = EE_REG(a);
+        EeReg o3 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+        vu0_store(EE_ADDR(o1, 0x0), 8);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -172,11 +311,28 @@ static inline float rsqrtDist(float *dst, float *a, float *b)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(dst), "r"(a), "r"(b) : "$2", "memory");
+#endif
     return r;
 }
 
 static inline void pushOut(float *p0, float *p1, float *d, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(p0);
+        EeReg o1 = EE_REG(p1);
+        EeReg o2 = EE_REG(d);
+        EeReg o3 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        r8 = o3;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "mfc1 $8, %3\n"
@@ -185,6 +341,7 @@ static inline void pushOut(float *p0, float *p1, float *d, float s)
                          "vadd.xyz vf7, vf7, vf5\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(p0), "r"(p1), "r"(d), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline void execMantleCloth(Cloth *cloth, ObjLayout *lay, float x, float y, int arg, float f8, float fC,
@@ -204,6 +361,26 @@ static inline float diffRsqrt(float *out, float *a, float *b)
 {
     float r;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(out);
+        EeReg o2 = EE_REG(a);
+        EeReg o3 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+        vu0_store(EE_ADDR(o1, 0x0), 8);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -216,11 +393,28 @@ static inline float diffRsqrt(float *out, float *a, float *b)
                          "cfc2 $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(out), "r"(a), "r"(b) : "$2", "memory");
+#endif
     return r;
 }
 
 static inline void addScaledFloat(float *out, float *base, float *v, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(base);
+        EeReg o2 = EE_REG(v);
+        EeReg o3 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        r8 = o3;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "mfc1 $8, %3\n"
@@ -229,42 +423,87 @@ static inline void addScaledFloat(float *out, float *base, float *v, float s)
                          "vadd.xyz vf7, vf7, vf5\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(out), "r"(base), "r"(v), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline float lenSqXY(float *v)
 {
     float r;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "qmfc2 $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(v) : "$2");
+#endif
     return r;
 }
 
 static inline void scaleXYFloat(float *v, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        r8 = o1;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "mfc1 $8, %1\n"
                          "qmtc2 $8, vf6\n"
                          "vmulx.xy vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline float fsqrtc(float x)
 {
     float r;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(x));
+        o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o1.f[0]));
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x) : "$f12");
+#endif
     return r;
 }
 
 static inline float sqrtF(float x)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG((float)(x));
+        o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o0.f[0]));
+        EE_OUT(x, o0);
+    }
+#else
     __asm__ __volatile__("sqrt.s %0, %0" : "+f"(x));
+#endif
     return x;
 }
 
@@ -500,22 +739,49 @@ static void bodyChainClothCallBack(Cloth *c, ObjLayout *lc)
     if (r < lo)
         pushOut((float *)s0, (float *)s1, tmp, k * r);
     vu0_apply(tmp2, lc->inverseMatrices, s0);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(tmp2);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(tmp2) : "$2");
+#endif
     if (d < 0.0224999972f) {
         register float sq REGPIN("$f0");
         sq = vu0_sqrt(d);
         d = 0.15f / sq;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG((float)(d));
+            EeReg o1 = EE_REG(tmp2);
+            EeReg r8 = {{0}};
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            r8 = o0;
+            vu0_qmtc2(6, r8);
+            vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+            vu0_store(EE_ADDR(o1, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 $8, %0\n"
                              "qmtc2.ni $8, vf6\n"
                              "vmulx.xy vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%1)\n"
                              : : "f"(d), "r"(tmp2) : "$8", "memory");
+#endif
         vu0_apply(s0, lc->matrices, tmp2);
         ok = 1;
     }
@@ -921,21 +1187,48 @@ static int demoClothColRightFoot(float *p, int layout)
     q = w;
     vu0_apply(q, lc->inverseMatrices + 0x140, p);
     if (0.0f > w[2]) {
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(q);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+            r2 = vu0_qmfc2(7);
+            o0 = r2;
+            EE_OUT(d, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
                              "vaddy.x vf7, vf7, vf7y\n"
                              "qmfc2.ni $2, vf7\n"
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(q) : "$2");
+#endif
         if (d < 0.0048999987f) {
             sq = vu0_sqrt(d);
             d = 0.07f / sq;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG((float)(d));
+                EeReg o1 = EE_REG(q);
+                EeReg r8 = {{0}};
+                vu0_load(5, EE_ADDR(o1, 0x0));
+                r8 = o0;
+                vu0_qmtc2(6, r8);
+                vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+                vu0_store(EE_ADDR(o1, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "mfc1 $8, %0\n"
                                  "qmtc2.ni $8, vf6\n"
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
+#endif
             vu0_apply(p, lc->matrices + 0x140, q);
             ok |= 1;
         }
@@ -984,6 +1277,57 @@ static int demoClothColRightHand(void *out, int layout)
         mtx = mtx0;
         iosTransMatrixF(mtx, (int)lc->matrices + 0x600, 0.15f, 0.0f, 0.0f);
     }
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = {{0}};
+        EeReg o2 = {{0}};
+        EeReg o3 = {{0}};
+        EeReg o4 = {{0}};
+        EeReg o5 = {{0}};
+        EeReg o6 = {{0}};
+        EeReg o7 = {{0}};
+        EeReg o8 = EE_REG(mtx);
+        EeReg o9 = EE_REG(inv);
+        vu0_load(24, EE_ADDR(o8, 0x30));
+        vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+        vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+        ee_load(&o0, EE_ADDR(o8, 0x0), 16);
+        ee_load(&o1, EE_ADDR(o8, 0x10), 16);
+        ee_load(&o2, EE_ADDR(o8, 0x20), 16);
+        o3 = vu0_qmfc2(0);
+        o4 = ee_pextlw(o1, o0);
+        o5 = ee_pextuw(o1, o0);
+        o6 = ee_pextlw(o3, o2);
+        o7 = ee_pextuw(o3, o2);
+        o0 = ee_pcpyld(o6, o4);
+        o1 = ee_pcpyud(o4, o6);
+        o2 = ee_pcpyld(o7, o5);
+        o3 = ee_pcpyud(o5, o7);
+        vu0_qmtc2(24, o0);
+        vu0_qmtc2(25, o1);
+        vu0_qmtc2(26, o2);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+        vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+        vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+        vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+        vu0_store(EE_ADDR(o9, 0x0), 24);
+        vu0_store(EE_ADDR(o9, 0x10), 25);
+        vu0_store(EE_ADDR(o9, 0x20), 26);
+        vu0_store(EE_ADDR(o9, 0x30), 29);
+        EE_OUT(t0, o0);
+        EE_OUT(t1, o1);
+        EE_OUT(t2, o2);
+        EE_OUT(t3, o3);
+        EE_OUT(t4, o4);
+        EE_OUT(t5, o5);
+        EE_OUT(t6, o6);
+        EE_OUT(t7, o7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -1015,6 +1359,32 @@ static int demoClothColRightHand(void *out, int layout)
                          "sqc2 vf29, 0x30(%9)\n"
                          : "=&r"(t0), "=&r"(t1), "=&r"(t2), "=&r"(t3), "=&r"(t4), "=&r"(t5), "=&r"(t6), "=&r"(t7)
                          : "r"(mtx), "r"(inv) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(out);
+        EeReg o2 = EE_REG(inv);
+        EeReg o3 = EE_REG(res);
+        EeReg r2 = {{0}};
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_load(14, EE_ADDR(o2, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x10));
+        vu0_load(16, EE_ADDR(o2, 0x20));
+        vu0_load(17, EE_ADDR(o2, 0x30));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o3, 0x0), 10);
+        vu0_load(7, EE_ADDR(o3, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d2, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%2)\n"
                          "lqc2 vf15, 0x10(%2)\n"
@@ -1031,8 +1401,34 @@ static int demoClothColRightHand(void *out, int layout)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d2) : "r"(out), "r"(inv), "r"(res) : "$2", "memory");
+#endif
     if (d2 < 0.03239999f) {
         scale = 0.17999998f / sqrtF(d2);
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(res);
+            EeReg o2 = EE_REG(mtx);
+            EeReg o3 = EE_REG(out);
+            EeReg o4 = EE_REG((float)(scale));
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            o0 = o4;
+            vu0_qmtc2(6, o0);
+            vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+            vu0_store(EE_ADDR(o1, 0x0), 5);
+            vu0_load(8, EE_ADDR(o1, 0x0));
+            vu0_load(14, EE_ADDR(o2, 0x0));
+            vu0_load(15, EE_ADDR(o2, 0x10));
+            vu0_load(16, EE_ADDR(o2, 0x20));
+            vu0_load(17, EE_ADDR(o2, 0x30));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+            vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+            vu0_store(EE_ADDR(o3, 0x0), 10);
+            EE_OUT(t0, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 %0, %4\n"
                              "qmtc2.ni %0, vf6\n"
@@ -1049,6 +1445,7 @@ static int demoClothColRightHand(void *out, int layout)
                              "vmaddw.xyzw vf10, vf17, vf8w\n"
                              "sqc2 vf10, 0x0(%3)\n"
                              : "=&r"(t0) : "r"(res), "r"(mtx), "r"(out), "f"(scale) : "memory");
+#endif
         ok = 1;
     }
     return ok;
@@ -1078,21 +1475,48 @@ static int demoClothColRightHandY(float *p, int layout)
     vu0_invert(inv, m);
     q = u;
     vu0_apply(q, inv, p);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(q);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(q) : "$2");
+#endif
     if (d < 0.032399989664554596f) {
         sq1 = vu0_sqrt(d);
         e = 0.17999997735023499f / sq1;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG((float)(e));
+            EeReg o1 = EE_REG(q);
+            EeReg r8 = {{0}};
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            r8 = o0;
+            vu0_qmtc2(6, r8);
+            vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+            vu0_store(EE_ADDR(o1, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 $8, %0\n"
                              "qmtc2.ni $8, vf6\n"
                              "vmulx.xy vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%1)\n"
                              : : "f"(e), "r"(q) : "$8", "memory");
+#endif
         vu0_apply(p, m, q);
         ok3 = 1;
     }
@@ -1108,21 +1532,48 @@ static int demoClothColRightHandY(float *p, int layout)
     q = w;
     vu0_apply(q, lc->inverseMatrices + 0x140, p);
     if (0.0f > w[2]) {
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(q);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+            r2 = vu0_qmfc2(7);
+            o0 = r2;
+            EE_OUT(d, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
                              "vaddy.x vf7, vf7, vf7y\n"
                              "qmfc2.ni $2, vf7\n"
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(q) : "$2");
+#endif
         if (d < 0.0048999987f) {
             sq = vu0_sqrt(d);
             d = 0.07f / sq;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG((float)(d));
+                EeReg o1 = EE_REG(q);
+                EeReg r8 = {{0}};
+                vu0_load(5, EE_ADDR(o1, 0x0));
+                r8 = o0;
+                vu0_qmtc2(6, r8);
+                vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+                vu0_store(EE_ADDR(o1, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "mfc1 $8, %0\n"
                                  "qmtc2.ni $8, vf6\n"
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
+#endif
             vu0_apply(p, lc->matrices + 0x140, q);
             ok |= 1;
         }
@@ -1192,6 +1643,57 @@ static int demoClothColLeftHandY(void *out, int layout)
         mtx = mtx0;
         iosTransMatrixF(mtx, (int)lc->matrices + 0x400, -0.15f, 0.0f, 0.0f);
     }
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = {{0}};
+        EeReg o2 = {{0}};
+        EeReg o3 = {{0}};
+        EeReg o4 = {{0}};
+        EeReg o5 = {{0}};
+        EeReg o6 = {{0}};
+        EeReg o7 = {{0}};
+        EeReg o8 = EE_REG(mtx);
+        EeReg o9 = EE_REG(inv);
+        vu0_load(24, EE_ADDR(o8, 0x30));
+        vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+        vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+        ee_load(&o0, EE_ADDR(o8, 0x0), 16);
+        ee_load(&o1, EE_ADDR(o8, 0x10), 16);
+        ee_load(&o2, EE_ADDR(o8, 0x20), 16);
+        o3 = vu0_qmfc2(0);
+        o4 = ee_pextlw(o1, o0);
+        o5 = ee_pextuw(o1, o0);
+        o6 = ee_pextlw(o3, o2);
+        o7 = ee_pextuw(o3, o2);
+        o0 = ee_pcpyld(o6, o4);
+        o1 = ee_pcpyud(o4, o6);
+        o2 = ee_pcpyld(o7, o5);
+        o3 = ee_pcpyud(o5, o7);
+        vu0_qmtc2(24, o0);
+        vu0_qmtc2(25, o1);
+        vu0_qmtc2(26, o2);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+        vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+        vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+        vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+        vu0_store(EE_ADDR(o9, 0x0), 24);
+        vu0_store(EE_ADDR(o9, 0x10), 25);
+        vu0_store(EE_ADDR(o9, 0x20), 26);
+        vu0_store(EE_ADDR(o9, 0x30), 29);
+        EE_OUT(t0, o0);
+        EE_OUT(t1, o1);
+        EE_OUT(t2, o2);
+        EE_OUT(t3, o3);
+        EE_OUT(t4, o4);
+        EE_OUT(t5, o5);
+        EE_OUT(t6, o6);
+        EE_OUT(t7, o7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -1223,6 +1725,32 @@ static int demoClothColLeftHandY(void *out, int layout)
                          "sqc2 vf29, 0x30(%9)\n"
                          : "=&r"(t0), "=&r"(t1), "=&r"(t2), "=&r"(t3), "=&r"(t4), "=&r"(t5), "=&r"(t6), "=&r"(t7)
                          : "r"(mtx), "r"(inv) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(out);
+        EeReg o2 = EE_REG(inv);
+        EeReg o3 = EE_REG(res);
+        EeReg r2 = {{0}};
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_load(14, EE_ADDR(o2, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x10));
+        vu0_load(16, EE_ADDR(o2, 0x20));
+        vu0_load(17, EE_ADDR(o2, 0x30));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o3, 0x0), 10);
+        vu0_load(7, EE_ADDR(o3, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d2, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%2)\n"
                          "lqc2 vf15, 0x10(%2)\n"
@@ -1239,8 +1767,34 @@ static int demoClothColLeftHandY(void *out, int layout)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d2) : "r"(out), "r"(inv), "r"(res) : "$2", "memory");
+#endif
     if (d2 < 0.039999995f) {
         scale = 0.17999998f / sqrtF(d2);
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(res);
+            EeReg o2 = EE_REG(mtx);
+            EeReg o3 = EE_REG(out);
+            EeReg o4 = EE_REG((float)(scale));
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            o0 = o4;
+            vu0_qmtc2(6, o0);
+            vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+            vu0_store(EE_ADDR(o1, 0x0), 5);
+            vu0_load(8, EE_ADDR(o1, 0x0));
+            vu0_load(14, EE_ADDR(o2, 0x0));
+            vu0_load(15, EE_ADDR(o2, 0x10));
+            vu0_load(16, EE_ADDR(o2, 0x20));
+            vu0_load(17, EE_ADDR(o2, 0x30));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+            vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+            vu0_store(EE_ADDR(o3, 0x0), 10);
+            EE_OUT(t0, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 %0, %4\n"
                              "qmtc2.ni %0, vf6\n"
@@ -1257,6 +1811,7 @@ static int demoClothColLeftHandY(void *out, int layout)
                              "vmaddw.xyzw vf10, vf17, vf8w\n"
                              "sqc2 vf10, 0x0(%3)\n"
                              : "=&r"(t0) : "r"(res), "r"(mtx), "r"(out), "f"(scale) : "memory");
+#endif
         ok = 1;
     }
     return ok;

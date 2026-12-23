@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Attack IK (waist and optional bone) and its work. */
 #include "port.h"
 #include "vu0.h"
@@ -99,15 +102,62 @@ static inline char *dldResolve(unsigned int *h)
 
 static inline void quatConj(void *v)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 11);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(v) : "memory");
+#endif
 }
 
 static inline void quatRotate(void *out, void *v, void *q)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(v);
+        EeReg o2 = EE_REG(q);
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o2, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -139,6 +189,7 @@ static inline void quatRotate(void *out, void *v, void *q)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(v), "r"(q));
+#endif
 }
 
 static inline void slerpQ(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
@@ -290,8 +341,22 @@ int getSizeAttackIKWork(void)
 
 void initAttackWaistIKWork(void *x, void *y, AimIKWork *w)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&w->a);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&w->a) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&w->b);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&w->b) : "memory");
+#endif
     w->c = 0;
     w->d = 0;
     w->e = 1.0f;

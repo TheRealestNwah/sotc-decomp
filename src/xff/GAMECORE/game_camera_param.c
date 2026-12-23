@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -152,7 +155,13 @@ char *get_best_mode_manager(char *list, char *a1, char *a2)
     if (n >= 2)
         multi = 1;
     else if (n <= 0)
+#ifdef TARGET_PC
+        {
+            __builtin_trap();
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
 
     if (multi == 1) {
         *(u_long128 *)&ref = *(u_long128 *)(a2 + 0xC0);

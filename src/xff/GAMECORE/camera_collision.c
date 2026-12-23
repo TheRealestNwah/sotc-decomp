@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Camera collision queries (GAMECORE 0xD4920..0xD5BC0): the main camera/collision-DB sweep,
  * the "check direct" wrappers that build an exception list for ClipCollisionDirectCallBack,
  * and the CameraCollisionData reset/constructor.
@@ -454,12 +457,25 @@ int get_camera_position_float_by_hit_collision(s128 *out, s128 *to, s128 *from, 
     vu0_sub3(seg, to, from);
     len = vu0_length3b(seg);
     r = 0.01f / len;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(seg);
+        EeReg o1 = EE_REG((float)(r));
+        EeReg r2 = {{0}};
+        r2 = o1;
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, r2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $2, %1\n"
                          "lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni $2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(seg), "f"(r) : "$2", "memory");
+#endif
     p = pt;
     vu0_add3(p, from, seg);
     d = &data;

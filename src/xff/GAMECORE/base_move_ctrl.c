@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Base move work shared by the character move controls: the reachable-position search, wall and curve
  * collision probes, stop/speed helpers and the wall judge callback. Needs -fno-strict-aliasing
  * (config/ee_cflags.json). */
@@ -99,6 +102,35 @@ static int chkAttainWay(char *obj, float *out, float *rot, char *l, float r, flo
 
 static inline void quatToMatrix(void *out, void *quat, void *pos)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(quat);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -124,16 +156,34 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
                          : : "r"(quat));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out) : "memory");
+#endif
     vu0_setTrans(out, pos);
 }
 
 static inline float rootf(float x)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG((float)(x));
+        o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o0.f[0]));
+        EE_OUT(x, o0);
+    }
+#else
     __asm__ __volatile__("sqrt.s %0, %0" : "+f"(x));
+#endif
     return x;
 }
 
@@ -269,6 +319,25 @@ void calcAttainRangeData(char *out, char *in, int flag)
         L.d[2] = iosGetCosf(*(float *)(out + 0x18));
         L.d[3] = one;
         iosGetLengthPointToLine(L.q, ZeroPoint, L.d, L.p);
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(L.q);
+            EeReg o2 = EE_REG(L.p);
+            EeReg r2 = {{0}};
+            vu0_load(5, EE_ADDR(o1, 0x0));
+            vu0_load(6, EE_ADDR(o2, 0x0));
+            vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(dist, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyzw vf7, vf5, vf6\n"
@@ -281,6 +350,7 @@ void calcAttainRangeData(char *out, char *in, int flag)
                              "cfc2.ni $2, $22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(dist) : "r"(L.q), "r"(L.p) : "$2", "memory");
+#endif
         if (dist < half)
             half = dist;
         *(float *)(out + 0x14) = half;
@@ -372,6 +442,27 @@ int chkCurveCollision(BaseMoveWork *o, float f12)
     float k;
 
     vu0_axisZ(&L.A, *(char **)(*(char **)&o->layout + 0x13C));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.A);
+        EeReg o1 = EE_REG(&YUnitVector);
+        EeReg o2 = EE_REG(&L.B);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(7), VF(6), VF(5));
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7));
+        vu0_store(EE_ADDR(o2, 0x0), 7);
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+        vu0_store(EE_ADDR(o2, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vopmula.xyz ACC, vf5, vf6\n"
@@ -390,7 +481,27 @@ int chkCurveCollision(BaseMoveWork *o, float f12)
                          :
                          : "r"(&L.A), "r"(&YUnitVector), "r"(&L.B)
                          : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(f12));
+        o0 = o1;
+        EE_OUT(bits, o0);
+    }
+#else
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(f12));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.B);
+        EeReg o1 = EE_REG(bits);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, o1);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -398,9 +509,29 @@ int chkCurveCollision(BaseMoveWork *o, float f12)
                          :
                          : "r"(&L.B), "r"(bits)
                          : "memory");
+#endif
     k = *(float *)(((char *)o->chr) + 0x3E4);
     ASM_BARRIER_VOLATILE("");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(k));
+        o0 = o1;
+        EE_OUT(bits, o0);
+    }
+#else
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(k));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.A);
+        EeReg o1 = EE_REG(bits);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, o1);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -408,9 +539,20 @@ int chkCurveCollision(BaseMoveWork *o, float f12)
                          :
                          : "r"(&L.A), "r"(bits)
                          : "memory");
+#endif
     h0 = L.hitf;
     memset(h0, 0, 0x10);
+#ifdef TARGET_PC
+#define SUB(d, p0, q) { EeReg o0 = EE_REG(d); \
+        EeReg o1 = EE_REG(p0); \
+        EeReg o2 = EE_REG(q); \
+        vu0_load(5, EE_ADDR(o1, 0x0)); \
+        vu0_load(6, EE_ADDR(o2, 0x0)); \
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store(EE_ADDR(o0, 0x0), 5); }
+#else
 #define SUB(d, p0, q) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%0)\n" : : "r"(d), "r"(p0), "r"(q), "r"(q) : "memory")
+#endif
     vu0_add3(&L.p[0], *(char **)(*(char **)&o->layout + 0x134), &L.A);
     L.p[1].q = **(s128 **)(*(char **)&o->layout + 0x134);
     vu0_add3(&L.p[2], *(char **)(*(char **)&o->layout + 0x134), &L.A);

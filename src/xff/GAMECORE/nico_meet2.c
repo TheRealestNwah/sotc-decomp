@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Meet2 head IK Source group: nico_Meet2Main and its collision callback meet2ColJudge, in
    Original order.
 
@@ -67,6 +70,22 @@ static inline float vlen(void *v)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[3]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -77,6 +96,7 @@ static inline float vlen(void *v)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2");
+#endif
     return d;
 }
 
@@ -209,12 +229,44 @@ void nico_Meet2Main(MeetWork *w)
     if (hit) {
         {
             Vec *c = &L.col;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(c);
+                vu0_store(EE_ADDR(o0, 0x0), 0);
+            }
+#else
             __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(c) : "memory");
+#endif
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(c);
+                EeReg o1 = EE_REG(&L.tgt);
+                EeReg o2 = EE_REG(&L.pos);
+                vu0_load(5, EE_ADDR(o1, 0x0));
+                vu0_load(6, EE_ADDR(o2, 0x0));
+                vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+                vu0_store(EE_ADDR(o0, 0x0), 7);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "lqc2 vf6, 0x0(%2)\n"
                                  "vsub.xyzw vf7, vf5, vf6\n"
                                  "sqc2 vf7, 0x0(%0)\n"
                                  : : "r"(c), "r"(&L.tgt), "r"(&L.pos) : "memory");
+#endif
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(c);
+                vu0_load(5, EE_ADDR(o0, 0x0));
+                vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+                vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+                vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+                vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+                vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+                vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+                vu0_store(EE_ADDR(o0, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "vmul.xyz vf7, vf5, vf5\n"
                                  "vmulax.w ACC, vf0, vf7x\n"
@@ -225,10 +277,44 @@ void nico_Meet2Main(MeetWork *w)
                                  "vmulq.xyz vf5, vf5, Q\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : "+r"(c) : : "memory");
+#endif
         }
         L.col.f[3] = 1.0f;
         {
             Vec *out = L.m;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(out);
+                EeReg o1 = EE_REG(&L.toolq);
+                vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+                vu0_load(11, EE_ADDR(o1, 0x0));
+                vu0_mr32(&VF(14), VU0_W, VF(0));
+                vu0_mr32(&VF(15), VU0_W, VF(0));
+                vu0_mr32(&VF(16), VU0_W, VF(0));
+                vu0_opmula(VF(11), VF(12));
+                vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+                vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+                vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+                vu0_opmula(VF(11), VF(10));
+                vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+                vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+                vu0_opmula(VF(13), VF(12));
+                vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+                vu0_opmula(VF(15), VF(12));
+                vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+                vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+                vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+                vu0_move(&VF(14), VU0_Y, VF(16));
+                vu0_move(&VF(16), VU0_Y, VF(15));
+                vu0_move(&VF(15), VU0_Y, VF(17));
+                vu0_move(&VF(14), VU0_Z, VF(15));
+                vu0_move(&VF(15), VU0_Z, VF(16));
+                vu0_move(&VF(16), VU0_Z, VF(17));
+                vu0_store(EE_ADDR(o0, 0x0), 14);
+                vu0_store(EE_ADDR(o0, 0x10), 15);
+                vu0_store(EE_ADDR(o0, 0x20), 16);
+            }
+#else
             __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -257,6 +343,7 @@ void nico_Meet2Main(MeetWork *w)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : "+r"(out) : "r"(&L.toolq) : "memory");
+#endif
         }
         vu0_clear(&L.hit);
         vu0_invert(L.m, L.m);

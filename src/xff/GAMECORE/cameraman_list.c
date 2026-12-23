@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The GAMECORE cameraman list Source group (get_cameraman .. get_max_cameraman). */
 
 #include "gamecore/cameraman_list.h"
@@ -31,7 +34,13 @@ int employ_cameraman(void *m)
             return i;
         }
     }
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
     return -1;
 }
 

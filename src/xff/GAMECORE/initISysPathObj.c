@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 typedef struct {
     char pad0[0x20];
     float pos[4];
@@ -25,6 +28,17 @@ extern float *getLayoutPointData(unsigned int *, unsigned int);
 
 static inline void vecAddXYZ(float *d, float *a, float *b)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                          "lqc2 vf6, 0x0(%2)
@@ -34,6 +48,7 @@ static inline void vecAddXYZ(float *d, float *a, float *b)
                          "sqc2 vf5, 0x0(%0)
 "
                          : : "r"(d), "r"(a), "r"(b) : "memory");
+#endif
 }
 
 int initISysPathObj(ISysPathObj *obj, union { float *p; int i; } *ofs, char *data, int arg)

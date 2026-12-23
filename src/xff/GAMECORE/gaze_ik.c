@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -29,6 +32,25 @@ static inline char *dldB(unsigned int *h)
 
 static inline void quatMulIn(void *d, void *b)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(b);
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_load(12, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2));
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0));
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3));
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3));
+        vu0_opmula(VF(12), VF(11));
+        vu0_opmsub(&VF(16), VF(11), VF(12));
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15));
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16));
+        vu0_store(EE_ADDR(o0, 0x0), 13);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -43,12 +65,28 @@ static inline void quatMulIn(void *d, void *b)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(d), "r"(b) : "memory");
+#endif
 }
 
 static inline float dot4p(void *a, void *b)
 {
     float r;
     register int ri REGPIN("$2");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(15));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        o0 = vu0_qmfc2(15);
+        EE_OUT(ri, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -57,7 +95,17 @@ static inline float dot4p(void *a, void *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(ri) : "r"(a), "r"(b));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(ri);
+        o0 = o1;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
+#endif
     return r;
 }
 
@@ -65,6 +113,21 @@ static inline float dot4i(void *a, void *b)
 {
     float r;
     int ri;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(15));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        o0 = vu0_qmfc2(15);
+        EE_OUT(ri, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -73,7 +136,17 @@ static inline float dot4i(void *a, void *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(ri) : "r"(a), "r"(b));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(ri);
+        o0 = o1;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
+#endif
     return r;
 }
 
@@ -81,6 +154,21 @@ static inline float dot4m(void *a, void *b)
 {
     register float r REGPIN("$f0");
     int ri;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(15));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        o0 = vu0_qmfc2(15);
+        EE_OUT(ri, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -89,7 +177,17 @@ static inline float dot4m(void *a, void *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(ri) : "r"(a), "r"(b));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(ri);
+        o0 = o1;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
+#endif
     return r;
 }
 
@@ -114,6 +212,48 @@ static inline void slerpL(void *out, void *a, void *b, float t, void *tmp)
 
 static inline void matInverse1(Mat *dst)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(dst);
+        EeReg r8 = {{0}};
+        EeReg r9 = {{0}};
+        EeReg r10 = {{0}};
+        EeReg r11 = {{0}};
+        EeReg r12 = {{0}};
+        EeReg r13 = {{0}};
+        EeReg r14 = {{0}};
+        EeReg r15 = {{0}};
+        vu0_load(24, EE_ADDR(o0, 0x30));
+        vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+        vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+        ee_load(&r8, EE_ADDR(o0, 0x0), 16);
+        ee_load(&r9, EE_ADDR(o0, 0x10), 16);
+        ee_load(&r10, EE_ADDR(o0, 0x20), 16);
+        r11 = vu0_qmfc2(0);
+        r12 = ee_pextlw(r9, r8);
+        r13 = ee_pextuw(r9, r8);
+        r14 = ee_pextlw(r11, r10);
+        r15 = ee_pextuw(r11, r10);
+        r8 = ee_pcpyld(r14, r12);
+        r9 = ee_pcpyud(r12, r14);
+        r10 = ee_pcpyld(r15, r13);
+        r11 = ee_pcpyud(r13, r15);
+        vu0_qmtc2(24, r8);
+        vu0_qmtc2(25, r9);
+        vu0_qmtc2(26, r10);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+        vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+        vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+        vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+        vu0_store(EE_ADDR(o0, 0x0), 24);
+        vu0_store(EE_ADDR(o0, 0x10), 25);
+        vu0_store(EE_ADDR(o0, 0x20), 26);
+        vu0_store(EE_ADDR(o0, 0x30), 29);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -144,6 +284,7 @@ static inline void matInverse1(Mat *dst)
                          "sqc2 vf26, 0x20(%0)\n"
                          "sqc2 vf29, 0x30(%0)\n"
                          : : "r"(dst) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
 }
 
 static inline int parentN(int n, GazeIK *a)
@@ -180,6 +321,31 @@ static inline void slerpNorm(Vec4 *b, Vec4 *out, Vec4 *a, Vec4 *src, float t)
 
 static inline void lerpNorm(void *out, void *a, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        r8 = o3;
+        vu0_qmtc2(7, r8);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(9), VU0_XYZW, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 9);
+        vu0_load(14, EE_ADDR(o0, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(14));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        vu0_rsqrtq(VF(0).f[3], VF(15).f[0]);
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), vu0_qreg());
+        vu0_store(EE_ADDR(o0, 0x0), 15);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -198,6 +364,7 @@ static inline void lerpNorm(void *out, void *a, void *b, float t)
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t), "r"(a), "r"(b) : "$8", "memory");
+#endif
 }
 
 /* Places the node array after the header and clears each node. */
@@ -243,11 +410,22 @@ static int getGazeParentPose(float *out, float *out2, int id, char *w)
         register int o4 REGPIN("$3") = s1 << 4;
         register char *a REGPIN("$2") = (char *)(o4 + *(int *)(w + 4));
         register char *b REGPIN("$4");
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(tmp);
+            EeReg o1 = EE_REG(a);
+            vu0_load(11, EE_ADDR(o1, 0x0));
+            vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+            vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+            vu0_store(EE_ADDR(o0, 0x0), 11);
+        }
+#else
         __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                              "vsubw.x vf5, vf0, vf0w\n"
                              "vmulx.xyz vf11, vf11, vf5x\n"
                              "sqc2 vf11, 0x0(%0)\n"
                              : : "r"(tmp), "r"(a) : "memory");
+#endif
         b = *(char **)(w + 0xC);
         {
             register char *bb REGPIN("$3") = (char *)(o4 + (int)b);
@@ -501,7 +679,16 @@ void nico_gazeHeadIK4(GazeIK *w)
     {
         float z;
         upright = 1;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg zero = {{0}};
+            o0 = zero;
+            EE_OUT(z, o0);
+        }
+#else
         __asm__("mtc1 $0, %0" : "=f"(z) : "r"(upright));
+#endif
         if (!(z <= vF0[1]))
             upright = 0;
     }
@@ -512,7 +699,16 @@ void nico_gazeHeadIK4(GazeIK *w)
         float zero;
         if (allOk != 0) {
           float f70 = g->f70;
+#ifdef TARGET_PC
+          {
+              EeReg o0 = {{0}};
+              EeReg zero = {{0}};
+              o0 = zero;
+              EE_OUT(zero, o0);
+          }
+#else
           __asm__ __volatile__("mtc1 $0, %0" : "=f"(zero));
+#endif
           if (f70 == zero) {
             if (g->mode == 1) {
                 vu0_scale3(vF0, &g->dir50, -1.0f);

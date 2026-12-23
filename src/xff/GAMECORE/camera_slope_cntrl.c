@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "vu0.h"
 #include "gamecore/camera_slope_cntrl.h"
 
@@ -424,6 +427,22 @@ static float get_slope_facing_ratio(void *a, void *b)
 {
     float dot;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        o0 = vu0_qmfc2(6);
+        EE_OUT(dot, o0);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -435,6 +454,7 @@ static float get_slope_facing_ratio(void *a, void *b)
                          "qmfc2.ni %0, vf6\n"
                          ".set reorder\n"
                          : "=r"(dot) : "r"(a), "r"(b));
+#endif
     return (1.5707963f - iosGetACosfExact(dot)) / 1.5707963f;
 }
 

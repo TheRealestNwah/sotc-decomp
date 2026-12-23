@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Script helpers on the game character objects: mail sending, surface attribute checks, time slow and root
  * rotation. */
 #include "port.h"
@@ -169,7 +172,14 @@ void nico_StabCharacterRootRotationToXZ(void *obj)
     char *c = GetCharacterClass(obj);
 
     c[0x529] = 0;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(c + 0x4B0);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(c + 0x4B0) : "memory");
+#endif
     StabilizeToYRotQuaternion(((ObjCharacter *)c)->worldQuat);
     vu0_normalize4(((ObjCharacter *)c)->worldQuat);
     SetLayoutClassRootQuaternion(c, ((ObjCharacter *)c)->worldQuat);

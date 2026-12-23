@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Boss status: the BossStatus sheet (SH_BossStatusDEFAULT, 0xEC-byte entries),
  * which boss is active, dead bosses and their flags, the boss demo start with
  * its check-point save, the cloud layouts, and the time-attack jump to a
@@ -180,6 +183,16 @@ static void bossCheckPointSave(void)
     L.e.z = 0.0f;
     L.c = *(Vec3 *)&L.e;
     YattsukeGetSeamlessAreaCenter(&L.center, s->area);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.center);
+        EeReg o1 = EE_REG(&L.a);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o1, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
@@ -187,6 +200,17 @@ static void bossCheckPointSave(void)
                          :
                          : "r"(&L.center), "r"(&L.a)
                          : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&L.center);
+        EeReg o1 = EE_REG(&L.d);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o1, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
@@ -194,6 +218,7 @@ static void bossCheckPointSave(void)
                          :
                          : "r"(&L.center), "r"(&L.d)
                          : "memory");
+#endif
     _gameFlagSet(0x1D);
     gStatChekcPointSaveHookPlayerHorsePos(&L.a, &L.b, &L.d, &L.c, s->variation);
     _gameFlagCls(0x1D);
@@ -223,6 +248,16 @@ void bossStatStartDemo(void)
             tmp.w = 1.0f;
             v = tmp;
             YattsukeGetSeamlessAreaCenter(&center, s->area);
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(&center);
+                EeReg o1 = EE_REG(&v);
+                vu0_load(5, EE_ADDR(o0, 0x0));
+                vu0_load(6, EE_ADDR(o1, 0x0));
+                vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+                vu0_store(EE_ADDR(o1, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "lqc2 vf6, 0x0(%1)\n"
                                  "vadd.xyz vf5, vf5, vf6\n"
@@ -230,6 +265,7 @@ void bossStatStartDemo(void)
                                  :
                                  : "r"(&center), "r"(&v)
                                  : "memory");
+#endif
             gameflowSetPos(obj, -v.x, v.y, -v.z, 0.0f, s->horseYaw, 0.0f);
         }
     }
