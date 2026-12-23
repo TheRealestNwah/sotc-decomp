@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/game_camera.h"
 
 /* The in-game camera: mode selection, the camera modes and the public queries. A call through a cast keeps
@@ -794,58 +795,6 @@ static void func_000E6408(char *cam, char *ctx, void *coll)
 
 #define Q(p, o) (*(s128 *)((char *)(p) + (o)))
 
-static inline float dotVector(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void subVector(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void addVector(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float distVector(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 static inline int isFixMode(char *b)
 {
     int m = IP(b, 0x1360);
@@ -894,13 +843,13 @@ static void func_000E65E8(char *a, char *b, int arg)
         az[0] = Q(cd, 0x20);
         CAM_get_camera_space_axisXY(ax, ay, az, FP(a, 0x1C0));
         p = a + 0xF40;
-        e[0] = dotVector(base + 0x20, ax);
-        e[1] = dotVector(base + 0x20, ay);
-        e[2] = dotVector(base + 0x20, az);
-        subVector(diff, tgt, (a + 0x1010));
-        d[0] = dotVector(diff, ax);
-        d[1] = dotVector(diff, ay);
-        d[2] = dotVector(diff, az);
+        e[0] = vu0_dot3(base + 0x20, ax);
+        e[1] = vu0_dot3(base + 0x20, ay);
+        e[2] = vu0_dot3(base + 0x20, az);
+        vu0_sub3(diff, tgt, (a + 0x1010));
+        d[0] = vu0_dot3(diff, ax);
+        d[1] = vu0_dot3(diff, ay);
+        d[2] = vu0_dot3(diff, az);
         offs[0] = GAMEUTIL_get_spring_damp_offset(FP(p, 0x70), d[0], FP(p, 0x30), 0.0f, 0.0f, e[0], -1.0f, 0.001f,
             D_0017B720);
         offs[1] = GAMEUTIL_get_spring_damp_offset(FP(p, 0x74), d[1], FP(p, 0x34), 0.0f, 0.0f, e[1], -1.0f, 0.001f,
@@ -911,9 +860,9 @@ static void func_000E65E8(char *a, char *b, int arg)
             FP(cd, 0x38) += offs[2];
         GAMEUTIL_get_offset_position_by_option_space((a + 0x1010), (a + 0x1010), offs, 1, ax, ay, az);
     }
-    FP(a, 0x1020) = distVector((a + 0x1010), cd);
+    FP(a, 0x1020) = vu0_dist3b((a + 0x1010), cd);
     CAM_doit_target_offset(a + 0x1030, a, b, arg, D_0017B720);
-    addVector(sum, (a + 0x1010), a + 0x10B0);
+    vu0_add3(sum, (a + 0x1010), a + 0x10B0);
     q = cd + 0x10;
     if (GAMEUTIL_is_diff_nearly_equal_zero3D(q, sum, 0.001f) == 0) {
         flag = 1;
@@ -948,55 +897,6 @@ static void func_000E69E8(char *o)
     }
 }
 
-static inline void vecNormalize(void *d, void *s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(s) : "memory");
-}
-
-static inline float vecDot(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void quatDir(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
 /* Roll angle that follows the target's orientation, scaled by the mode parameter. */
 static float func_000E6B00(char **cam)
 {
@@ -1015,13 +915,13 @@ static float func_000E6B00(char **cam)
             float m[16] __attribute__((aligned(16)));
 
             *(s128 *)&q = *(s128 *)(lc + 0x80);
-            quatDir(&dir, &q);
+            vu0_axisY(&dir, &q);
             create_original_view_matrix(m, (char *)cam + 0xE0, (char *)cam + 0x100, &YUnitVector);
             iosApplyRotMatrix(&v, m, &dir);
             if (v.f[2] < 0.999f) {
                 v.f[2] = 0.0f;
-                vecNormalize(&v, &v);
-                ang = iosGetACosfExact(vecDot(&v, &YUnitVector));
+                vu0_normalize3(&v, &v);
+                ang = iosGetACosfExact(vu0_dot3(&v, &YUnitVector));
                 if (v.f[0] < 0.0f)
                     ang = -ang;
             }
@@ -1039,22 +939,6 @@ static inline void copyBlk(Blk *dst, Blk *src)
     dst->yaw = src->yaw;
     dst->pitch = src->pitch;
     dst->z = src->z;
-}
-
-static inline float distXZ(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         ".word 0x4A2703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 /* Stores this frame's camera data and how far yaw and pitch turned. */
@@ -1078,47 +962,13 @@ static void func_000E6CA0(char *self, char *cam, int arg)
     copyBlk(prev, cur);
     copyBlk(cur, next);
     copyBlk(base, cur);
-    *(float *)(self + 0x1A0) = distXZ(&cur->q1, &cur->q0);
+    *(float *)(self + 0x1A0) = vu0_distXZb(&cur->q1, &cur->q0);
     ((void (*)(void *, void *))drop_camera_cutout_flag_game_camera_param_manager)(cam + 0x50, &cur->q1);
     *(int *)(self + 4) = *(int *)(*(char **)self + 8);
     *(int *)(self + 8) = *(int *)(*(char **)self + 0xC);
 }
 
 #define IS(o) (*(int *)(s + (o)))
-
-static inline void vecSub(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecLength(float *v)
-{
-    float f;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(f) : "r"(v) : "$2");
-    return f;
-}
-
-static inline void vecScale(void *dst, void *src, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(k) : "memory");
-}
 
 /* Camera mode start: resets the collision data and the warp control, places the camera and
    look-at point safely, derives the view direction (0x100), distance (0x118) and yaw/pitch
@@ -1140,9 +990,9 @@ static void func_000E6EC0(char *s, int *pending, void *arg)
     CAM_init_camera_warp_cntrl(warp, 0, 0, 0);
     dir = (float *)(s + 0x100);
     CAM_get_safety_cam_and_look_at_posi(cam, look, s + 0xA0, s + 0xB0, s, arg, 0);
-    vecSub(dir, (float *)look, (float *)cam);
-    *(float *)(cam + 0x38) = vecLength(dir);
-    vecScale(dir, dir, 1.0f / *(float *)(cam + 0x38));
+    vu0_sub3(dir, (float *)look, (float *)cam);
+    *(float *)(cam + 0x38) = vu0_length3b(dir);
+    vu0_scale3(dir, dir, 1.0f / *(float *)(cam + 0x38));
     GAMEUTIL_get_yaw_pitch_by_direction((float *)(s + 0x110), (float *)(s + 0x114), dir);
     game = get_game_camera(arg);
     CAM_doit_subjective_target_visibility_and_update_cam_data(s + 0x520, cam, s, cam, look, arg,
@@ -2076,9 +1926,9 @@ static void func_000E9060(char *s, char *g, void *arg)
     if (*(int *)col == 1) {
         char *dirp;
         *(s128 *)out = *(s128 *)(col + 0x10);
-        vecSub(dir, (s + 0xF0), out);
-        *(float *)(out + 0x38) = vecLength(dir);
-        vecScale(dir, dir, 1.0f / *(float *)(out + 0x38));
+        vu0_sub3(dir, (s + 0xF0), out);
+        *(float *)(out + 0x38) = vu0_length3b(dir);
+        vu0_scale3(dir, dir, 1.0f / *(float *)(out + 0x38));
         dirp = s + 0x100;
         if (!GAMEUTIL_is_diff_nearly_equal_zero3D(dirp, dir, 0.0001f)) {
             *(s128 *)(out + 0x20) = *(s128 *)dir;
@@ -2285,55 +2135,16 @@ static inline float getViewDist(char *data)
     return -1.0f;
 }
 
-static inline float distance(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void quatDirection(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(d), "r"(q) : "memory");
-}
-
 static inline float getLookLength(int kind, void *target, void *look, void *posi)
 {
     Vec4 v;
     register float len __asm__("$f14");
 
     if (func_000ED400(kind) == 1) {
-        len = distance(look, posi);
+        len = vu0_dist3(look, posi);
     } else {
         GAMEUTIL_get_camera_target_look_at_position(&v, CAM_get_target_obj(target));
-        len = distance(&v, posi);
+        len = vu0_dist3(&v, posi);
     }
     if (len < 1.0f)
         len = 1.0f;
@@ -2429,7 +2240,7 @@ static void func_000E9CC8(char *m, char *cm, void *cam)
         GetEulerYXZFromQuaternion(&euler, &quat);
         FP(m, 0x220) = euler.f[2];
         if (isInvertZ(prm) == 1) {
-            quatDirection(&dir, &quat);
+            vu0_axisZ(&dir, &quat);
             vu0_scale3(&dir, &dir, 4.5f);
             vu0_add3(look, posi, &dir);
         }
@@ -2514,13 +2325,13 @@ static void func_000EA508(float *dir, float *pos, char *mode, char *cam)
     int t = *(int *)(mode + 0xDC);
 
     if (t == 1) {
-        vecSub(dir, pos, cam + 0x60);
+        vu0_sub3(dir, pos, cam + 0x60);
         if (GAMEUTIL_check_and_get_normalize_vector(dir, 0, dir) == 1)
             ok = 1;
     } else if (t == 2 || t == 3) {
         if (GAMEUTIL_get_boss_interest_position(&buf, 1) == 1) {
             yp = &yaw;
-            vecSub(dir, &buf, pos);
+            vu0_sub3(dir, &buf, pos);
             if (GAMEUTIL_check_and_get_normalize_vector(dir, 0, dir) == 1
                 && GAMEUTIL_get_yaw_pitch_by_direction(yp, &pitch, dir) == 1) {
                 if (*(int *)(mode + 0xDC) == 3)
@@ -2554,7 +2365,7 @@ static void func_000EA508(float *dir, float *pos, char *mode, char *cam)
         buf = tmp;
         GAMEUTIL_convert_from_lw_to_game_coord(bp = &buf);
         GAMEUTIL_get_add_cur_stage_ofst_position(bp, bp);
-        vecSub(dir, &buf, pos);
+        vu0_sub3(dir, &buf, pos);
         ok = GAMEUTIL_check_and_get_normalize_vector(dir, 0, dir) == 1;
     }
     if (ok == 1)
@@ -2568,27 +2379,10 @@ static inline void updateDir(char *data)
     float *dir = (float *)(data + 0x20);
     float len;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir), "r"(data + 0x10), "r"(data) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(dir) : "$2");
+    vu0_sub3(dir, data + 0x10, data);
+    len = vu0_length3(dir);
     *(float *)(data + 0x38) = len;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2 %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir), "r"(1.0f / len) : "memory");
+    vu0_mulBy3(dir, 1.0f / len);
     GAMEUTIL_get_yaw_pitch_by_direction((float *)(data + 0x30), (float *)(data + 0x34), dir);
 }
 
@@ -2619,11 +2413,7 @@ static void func_000EA788(char *self, char *src, void *arg)
     *(s128 *)(self + 0xA0) = *(s128 *)ps;
     pa = self + 0xA0;
     pb = self + 0xB0;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(tmp), "r"(pb), "r"(pa) : "memory");
+    vu0_sub3(tmp, pb, pa);
     if (GAMEUTIL_check_and_get_normalize_vector((float *)tmp, 0, (float *)tmp) == 0 ||
         GAMEUTIL_is_yaw_pitch_get_direction((float *)tmp) == 0)
         CAM_get_camera_position_by_look_at(pa, self + 0x80, pb, *(float *)(self + 0x98));
@@ -2769,27 +2559,10 @@ void update_by_cam_and_look_at_posi_mode_common_camera_data(char *data)
     float *dir = (float *)(data + 0x20);
     float len;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir), "r"(data + 0x10), "r"(data) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(dir) : "$2");
+    vu0_sub3(dir, data + 0x10, data);
+    len = vu0_length3(dir);
     *(float *)(data + 0x38) = len;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2 %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir), "r"(1.0f / len) : "memory");
+    vu0_mulBy3(dir, 1.0f / len);
     GAMEUTIL_get_yaw_pitch_by_direction((float *)(data + 0x30), (float *)(data + 0x34), dir);
 }
 
@@ -3575,7 +3348,7 @@ static void func_000EC1B8(char *cam)
         fast = 0;
         if (CAM_is_target_fast_moving(cam + 0x23C) == 1) {
             GAMEUTIL_get_local_directionZ(&dir.x, CAM_get_target_obj(cam + 0x23C));
-            d = vecDot(&dir.x, (float *)(cam + 0x80));
+            d = vu0_dot3(&dir.x, (float *)(cam + 0x80));
             if (d <= iosGetCosf((120.0f * 0.0174532925f))) {
                 fast = 1;
             }
@@ -4067,8 +3840,8 @@ static void func_000ED1F8(Seeker *s, float *range, char *g)
         if (!(range[3] * range[3] <= d))
             return;
     }
-    vecSub(dir.f, s->pos.f, pos.f);
-    vecNormalize(dir.f, dir.f);
+    vu0_sub3(dir.f, s->pos.f, pos.f);
+    vu0_normalize3(dir.f, dir.f);
     if (GAMEUTIL_is_yaw_pitch_get_direction(dir.f) == 1) {
         s->found = 1;
         s->dir.q = dir.q;
