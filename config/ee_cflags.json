@@ -66,7 +66,6 @@
   "src/xff/KERNEL/__ieee754_powf.c": ["-fno-builtin"],
   "src/xff/KERNEL/__ieee754_rem_pio2f.c": ["-fno-builtin"],
   "src/xff/KERNEL/atanf.c": ["-fno-builtin"],
-  "src/xff/KERNEL/debug_smfp_mod_config.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/gspacket.c": ["-fno-strict-aliasing"],
   "src/xff/KERNEL/iir.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/iosdl.c": ["-fno-strict-aliasing"],
