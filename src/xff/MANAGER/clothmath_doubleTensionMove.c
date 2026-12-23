@@ -1,10 +1,6 @@
+#include "vu0.h"
+
 typedef int s128 __attribute__((mode(TI)));
-static inline float eeSqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=&f"(r) : "f"(x));
-    return r;
-}
 static inline float tensionDir(float *out, float *a, float *b)
 {
     float r;
@@ -39,7 +35,7 @@ void clothmath_doubleTensionMove(s128 *p, float *q, float *anchor, float maxSq, 
                          : "=f"(len) : "r"(q), "r"(&L.sp0), "r"(L.d2) : "$2", "memory");
     if (maxSq < len) {
         float *s2;
-        float r = eeSqrt(len);
+        float r = vu0_sqrt(len);
         float one = 1.0f;
         float u = one - (r - k) / r;
         float t = one - u * u;

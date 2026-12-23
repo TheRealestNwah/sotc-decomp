@@ -100,27 +100,6 @@ static float func_000CBDE0(float *distSq, void *diff, void *point, WindEmitterJu
 static void func_000CBEC0(WindEmitterSphere *e, int force, float dt);
 static void func_000CC018(WindEmitterJudgeVolume *e, int force, float dt);
 
-/* The z axis (forward) of quaternion q. */
-static inline void quatAxisZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 /* The matrix of quaternion q0 and position pos0. */
 static inline void quatPosMatrix(void *m0, void *q0, void *pos0)
 {
@@ -160,21 +139,6 @@ static inline void quatPosMatrix(void *m0, void *q0, void *pos0)
                          : : "r"(m), "r"(q), "r"(pos));
 }
 
-/* Squared length of v.xyz, through $2. */
-static inline float lengthSq(void *v)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(v) : "$2");
-    return r;
-}
-
 /* The same, with the result in any register. */
 static inline float lengthSqReg(void *v)
 {
@@ -186,14 +150,6 @@ static inline float lengthSqReg(void *v)
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
                          : "=r"(r) : "r"(v));
-    return r;
-}
-
-static inline float sqrtF(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
 }
 
@@ -577,7 +533,7 @@ static void func_000CAA98(WindEmitterBox *e, int force, float dt)
     }
     if (data->followPos == active || force == active)
         e->base.pos.q = p->pos.q;
-    quatAxisZ(&e->base.dir, &p->rot);
+    vu0_axisZ(&e->base.dir, &p->rot);
     {
         register float power asm("$f0") = data->power;
 
@@ -1042,7 +998,7 @@ static void func_000CBB18(s128 *out, WindEmitter *e, float *diff, float rate, fl
         if (type == directional) {
             vu0_scale3(out, &e->dir, rate);
         } else if (type == WIND_RADIAL) {
-            vu0_scale3(out, diff, rate / sqrtF(distSq));
+            vu0_scale3(out, diff, rate / vu0_sqrt(distSq));
         } else {
             struct {
                 float x, y, z, w;
@@ -1061,7 +1017,7 @@ static float func_000CBC28(float *distSq, float *diff, float *point, WindEmitter
 
     if (e->base.data->type != WIND_AMBIENT) {
         vu0_sub3(diff, point, &e->base.pos);
-        *distSq = lengthSq(diff);
+        *distSq = vu0_lengthSq3(diff);
         r = -1.0f;
     }
     if (r < 0.0f) {
@@ -1179,7 +1135,7 @@ static void func_000CBEC0(WindEmitterSphere *e, int force, float dt)
     data = e->base.data;
     if (data->followPos == active || force == active)
         e->base.pos.q = p->pos.q;
-    quatAxisZ(&e->base.dir, &p->rot);
+    vu0_axisZ(&e->base.dir, &p->rot);
     e->base.power = p->power * data->power;
     if (((WindEffectDataU *)e->base.data)->s.type == WIND_AMBIENT)
         vu0_scale3(&e->base.wind, &e->base.dir, e->base.power);
@@ -1208,7 +1164,7 @@ static void func_000CC018(WindEmitterJudgeVolume *e, int force, float dt)
         data = e->base.data;
         if (data->followPos == 1 || force == 1)
             e->base.pos.q = p->pos.q;
-        quatAxisZ(&e->base.dir, &p->rot);
+        vu0_axisZ(&e->base.dir, &p->rot);
         e->base.power = p->power * data->power;
         if (((WindEffectDataU *)e->base.data)->s.type == WIND_AMBIENT)
             vu0_scale3(&e->base.wind, &e->base.dir, e->base.power);

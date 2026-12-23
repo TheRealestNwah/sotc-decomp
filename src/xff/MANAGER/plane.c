@@ -34,34 +34,6 @@ static inline float planeDistance(void *plane, void *p)
     return r;
 }
 
-/* out = b + (a - b) * t */
-static inline void lerpXYZ(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline float lengthSquareXYZ(const float *a)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline void completePlaneD2(float *plane, const float *p)
 {
     __asm__ __volatile__(".set noreorder\n"
@@ -124,12 +96,12 @@ int GetVirtualVerticalPlane(float *out, float *a, float *b, float *p, int flag)
     int r;
 
     vu0_cross(n.f, a, b);
-    if (lengthSquareXYZ(n.f) < 0.001f) {
+    if (vu0_lengthSq3(n.f) < 0.001f) {
         return 1;
     }
     vu0_normalize3(n.f, n.f);
     vu0_cross(c.f, n.f, YUnitVector);
-    if (flag == 0 || lengthSquareXYZ(c.f) < 0.001f) {
+    if (flag == 0 || vu0_lengthSq3(c.f) < 0.001f) {
         vu0_cross(out, n.f, a);
     } else {
         vu0_cross(out, c.f, n.f);
@@ -160,13 +132,7 @@ float GetPointDistanceSquareFromUnnormalizedPlane(float *plane, float *p)
     float l;
 
     d = planeDistance(plane, p);
-    __asm__ __volatile__("lqc2 vf07, 0x0(%1)\n"
-                         "vmul.xyz vf07, vf07, vf07\n"
-                         "vaddy.x vf07, vf07, vf07y\n"
-                         "vaddz.x vf07, vf07, vf07z\n"
-                         "qmfc2 $2, vf07\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(l) : "r"(plane) : "$2");
+    l = vu0_lengthSq3(plane);
     return d * d / l;
 }
 
@@ -293,15 +259,6 @@ void GetPlaneFittingPoint(float *out, float *plane, float *p)
     vu0_add3(out, p, &t);
 }
 
-#define VU_SQUARE_LENGTH(ret, v) \
-    __asm__ __volatile__("lqc2 vf07, 0x0(%1)\n" \
-                         "vmul.xyz vf07, vf07, vf07\n" \
-                         "vaddy.x vf07, vf07, vf07y\n" \
-                         "vaddz.x vf07, vf07, vf07z\n" \
-                         "qmfc2 $2, vf07\n" \
-                         "mtc1 $2, %0\n" \
-                         : "=f"(ret) : "r"(v) : "$2")
-
 void GetPlaneFittingPointForUnnormalizedPlane(float *out, float *plane, float *p)
 {
     Vec4 t;
@@ -309,7 +266,7 @@ void GetPlaneFittingPointForUnnormalizedPlane(float *out, float *plane, float *p
     float l;
 
     d = planeDistance(plane, p);
-    VU_SQUARE_LENGTH(l, plane);
+    l = vu0_lengthSq3(plane);
     vu0_scale3(&t, plane, -(d / l));
     vu0_add3(out, p, &t);
 }
@@ -472,7 +429,7 @@ int GetCrossPositionPlaneLine(float *out, float *plane, float *p0, float *p1)
         return 0;
     if (1.0f < t)
         return 0;
-    lerpXYZ(out, p1, p0, t);
+    vu0_lerp3(out, p1, p0, t);
     return 1;
 }
 
