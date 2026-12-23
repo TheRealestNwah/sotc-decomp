@@ -18,6 +18,9 @@
 #define ASM_COPY_F(dst, src) ((dst) = (src))
 /* ASM_COPY that also keeps other values live. */
 #define ASM_COPY_LIVE(dst, src, ...) ((dst) = (src))
+/* A loud stop for what the port doesn't do yet (port/runtime/port_stub.c). */
+__attribute__((noreturn)) void port_unimplemented(const char *name);
+#define PORT_UNIMPLEMENTED() port_unimplemented(__func__)
 
 #else
 
