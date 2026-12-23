@@ -308,7 +308,9 @@ typedef struct {
     char parentInfo[0x60]; /* 0xF70 */
     char interpInfo[0x20]; /* 0xFD0 */
     int touching; /* 0xFF0: another object */
-    char padFF4[0x8C];
+    char padFF4[0x7C];
+    int demoMode; /* 0x1070: 1 while a demo moves the character */
+    char pad1074[0xC];
     char demoOrient[0x14]; /* 0x1080 */
     void *demoStep; /* 0x1094 */
     char pad1098[0x8];
@@ -317,7 +319,10 @@ typedef struct {
     char fallDownLanding; /* 0x10A7 */
     char pad10A8[0x8];
     float fallDownPos[4]; /* 0x10B0 */
-    char pad10C0[0x10];
+    char pad10C0[0x4];
+    float waterDepth; /* 0x10C4: under water, from the surface to the ground */
+    float waterSurface; /* 0x10C8: its height */
+    float waterAboveHead; /* 0x10CC: from the head up to the surface */
     char messageQueue[0x14]; /* 0x10D0 */
     char relationGroup[4]; /* 0x10E4 */
     char pad10E8[0x14];

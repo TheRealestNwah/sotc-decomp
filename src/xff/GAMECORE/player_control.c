@@ -1371,7 +1371,7 @@ static void T_00077088(void *obj)
         height = 3.0f;
         if (MOTION_RATE(obj, 0xB8) < 0.0f) {
             if (ClipCollisionVariableXZSurface(0, &a, &pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) != 0 ||
-                height <= F(GetCharacterClass(obj), 0x10CC)) {
+                height <= ((ObjCharacter *)GetCharacterClass(obj))->waterAboveHead) {
                 resting = 1;
                 work->underwater = resting;
                 addPlayerGrip(MOTION_RATE(obj, 0xB8) * gcGlobalVar.gameDelta);
@@ -1381,7 +1381,7 @@ static void T_00077088(void *obj)
             vu0_add3(&b, &b, &pos);
             b.f[3] = 1.0f;
             if (checkUnder(&a, &b) != 0 ||
-                height <= F(GetCharacterClass(obj), 0x10CC)) {
+                height <= ((ObjCharacter *)GetCharacterClass(obj))->waterAboveHead) {
                 resting = 1;
                 work->underwater = resting;
                 addPlayerGrip(-FABS(work->param->underwaterGripUse) * gcGlobalVar.gameDelta);

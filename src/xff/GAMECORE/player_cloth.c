@@ -1,5 +1,6 @@
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
+#include "cloth_class.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -20,9 +21,9 @@
             clampLength(point, point, prev, length, limit);          \
         }                                                            \
     }
-static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param);
-static void func_000800B8(char *c, char *lc);
-static void func_00080960(Chain *c, char *lay);
+static void func_0007EF98(Cloth *cloth, ObjLayout *layout, ClothParam *param);
+static void func_000800B8(Cloth *c, ObjLayout *lc);
+static void func_00080960(Cloth *c, ObjLayout *lay);
 static int func_00080AF8(float *pos);
 static int func_00080C98(float *pos, Collider *c);
 static int func_00080E68(float *pos, Collider *c);
@@ -226,7 +227,7 @@ static inline void pushOut(float *p0, float *p1, float *d, float s)
                          : : "r"(p0), "r"(p1), "r"(d), "f"(s) : "$8", "memory");
 }
 
-static inline void execMantleCloth(char *cloth, char *lay, float x, float y, int arg, float f8, float fC,
+static inline void execMantleCloth(Cloth *cloth, ObjLayout *lay, float x, float y, int arg, float f8, float fC,
                                    float f0, float f4, short s10, short s12, short s14, ClothParam *param)
 {
     param->f0 = f0;
@@ -309,24 +310,24 @@ static inline float sqrtF(float x)
 
 /* Mantle cloth callback: keeps neighbouring points together, then pushes them out of the cylinders around the
    player's two legs and the one between them. */
-static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
+static void func_0007EF98(Cloth *cloth, ObjLayout *layout, ClothParam *param)
 {
     {
-        ClothDesc *desc = cloth->desc;
-        ClothRow *rows = cloth->rows;
-        int n = desc->rows;
-        int last = desc->cols - 1;
+        ClothDef *desc = cloth->def;
+        ClothStrand *rows = cloth->strands;
+        int n = desc->count;
+        int last = desc->n - 1;
         int i;
 
         for (i = 1; i < n; i++) {
             int j = i - 1;
             int k = n - 1 - i;
-            FVec4 *prev = rows[j].points + 1;
-            FVec4 *cur = rows[i].points + 1;
-            FVec4 *prev2 = rows[n - i].points + 1;
-            FVec4 *cur2 = rows[k].points + 1;
-            float *up = *(float **)((char *)desc->lengths + j * 0x24);
-            float *down = *(float **)((char *)desc->lengths + k * 0x24);
+            FVec4 *prev = (FVec4 *)rows[j].pts + 1;
+            FVec4 *cur = (FVec4 *)rows[i].pts + 1;
+            FVec4 *prev2 = (FVec4 *)rows[n - i].pts + 1;
+            FVec4 *cur2 = (FVec4 *)rows[k].pts + 1;
+            float *up = ((ClothDefStrand *)desc->param)[j].side;
+            float *down = ((ClothDefStrand *)desc->param)[k].side;
             float length = up[0], length2 = down[0];
             float limit = up[1], limit2 = down[1];
             int c = last;
@@ -363,8 +364,8 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
         w = param->s10 * 0.2f;
         heightA = param->f8;
         heightB = param->fC;
-        iosTransMatrixF(&a, *(char **)(layout + 0x158) + 0x280, dist, dist, param->f0);
-        iosTransMatrixF(&b, *(char **)(layout + 0x158), dist, dist, param->f4);
+        iosTransMatrixF(&a, layout->matrices + 0x280, dist, dist, param->f0);
+        iosTransMatrixF(&b, layout->matrices, dist, dist, param->f4);
         iosMulRotMatrixXInt16(&a, &a, param->s12);
         iosMulRotMatrixXInt16(&b, &b, param->s14);
         D_0017AEB0.f[1] = heightA;
@@ -431,16 +432,16 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
                 arg = D_0017AEAC;
             }
             if (callback != 0) {
-                ClothDesc *desc = cloth->desc;
-                ClothRow *row = cloth->rows;
-                int r = desc->rows;
-                int cols = desc->cols;
-                ClothLength *lengths = desc->lengths;
+                ClothDef *desc = cloth->def;
+                ClothStrand *row = cloth->strands;
+                int r = desc->count;
+                int cols = desc->n;
+                ClothDefStrand *lengths = (ClothDefStrand *)desc->param;
                 float length = lengths->length;
                 float limit = lengths->limit;
 
                 while (--r != -1) {
-                    FVec4 *prev = row->points;
+                    FVec4 *prev = (FVec4 *)row->pts;
                     int c = cols - 1;
 
                     while (--c != -1) {
@@ -473,16 +474,16 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
                     row++;
                 }
             } else {
-                ClothDesc *desc = cloth->desc;
-                ClothRow *row = cloth->rows;
-                register int r __asm__("$13") = desc->rows;
-                int cols = desc->cols;
-                ClothLength *lengths = desc->lengths;
+                ClothDef *desc = cloth->def;
+                ClothStrand *row = cloth->strands;
+                register int r __asm__("$13") = desc->count;
+                int cols = desc->n;
+                ClothDefStrand *lengths = (ClothDefStrand *)desc->param;
                 float length = lengths->length;
                 float limit = lengths->limit;
 
                 while (--r != -1) {
-                    FVec4 *prev = row->points;
+                    FVec4 *prev = (FVec4 *)row->pts;
                     int c = cols - 1;
 
                     while (--c != -1) {
@@ -519,26 +520,26 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
 }
 
 /* Cloth callback: keeps the chain's segments at length and out of the body. */
-static void func_000800B8(char *c, char *lc)
+static void func_000800B8(Cloth *c, ObjLayout *lc)
 {
     float tmp[4] __attribute__((aligned(16)));
     float tmp2[4] __attribute__((aligned(16)));
     float tmp3[4] __attribute__((aligned(16)));
     int ok = 0;
-    char *cb = *(char **)c;
-    char *ca = *(char **)(c + 0xC);
-    char *lim = *(char **)(cb + 0x28);
-    char *s1 = *(char **)(ca + 0x10);
+    ClothDef *def = c->def;
+    ClothStrand *strand = c->strands;
+    float *param = def->param;
+    char *s1 = (char *)strand->pts;
     char *s0 = s1 + 0x10;
-    float k = *(float *)(lim + 4);
-    float lo = *(float *)(lim + 8);
+    float k = param[1];
+    float lo = param[2];
     float r;
     float d;
 
     r = rsqrtDist(tmp, (float *)s0, (float *)s1);
     if (r < lo)
         pushOut((float *)s0, (float *)s1, tmp, k * r);
-    vu0_apply(tmp2, *(char **)(lc + 0x164), s0);
+    vu0_apply(tmp2, lc->inverseMatrices, s0);
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
@@ -555,7 +556,7 @@ static void func_000800B8(char *c, char *lc)
                              "vmulx.xy vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%1)\n"
                              : : "f"(d), "r"(tmp2) : "$8", "memory");
-        vu0_apply(s0, *(char **)(lc + 0x158), tmp2);
+        vu0_apply(s0, lc->matrices, tmp2);
         ok = 1;
     }
     ok |= ((int (*)(void *, int, void *))D_0017AEC0)(s0, D_0017AEC4, s1);
@@ -573,19 +574,19 @@ static void func_000800B8(char *c, char *lc)
 void nico_execPlayerMantle(void *obj, int arg, float x, float y)
 {
     ObjLayout *lay = GetLayoutClass(obj);
-    char *t = (char *)lay->clothWork;
-    char *cloth = *(char **)t;
-    int n = *(short *)(t + 4);
-    char *cc;
+    ClothWork *t = lay->clothWork;
+    Cloth *cloth = t->cloths;
+    int n = t->count;
+    ObjCharacter *cc;
     int i;
     ClothParam first;
     ClothParam second;
 
     if (lay->source != 0 && (cc = GetCharacterClass(lay->source)) != 0 &&
-        *(int *)(cc + 0x1070) != 1) {
+        cc->demoMode != 1) {
         D_0017AEA0 = D_0017AEA8 = 0;
     }
-    for (i = 0; i < n; i++, cloth += 0x90) {
+    for (i = 0; i < n; i++, cloth++) {
         if (i == 0) {
             execMantleCloth(cloth, lay, x, y, arg, -0.08f, -0.1f, -0.03f, -0.05f, -1, 0, -0x1000, &first);
         } else if (i == 1) {
@@ -599,23 +600,23 @@ void nico_execPlayerMantle(void *obj, int arg, float x, float y)
 void nico_execPlayerFringe(void *obj, int arg, float x, float y)
 {
     ObjLayout *lay = GetLayoutClass(obj);
-    char *t = (char *)lay->clothWork;
-    char *p = *(char **)t;
-    int n = *(short *)(t + 4);
-    char *cc = GetCharacterClass(obj);
+    ClothWork *t = lay->clothWork;
+    Cloth *p = t->cloths;
+    int n = t->count;
+    ObjCharacter *cc = GetCharacterClass(obj);
     int i;
 
-    if (cc != 0 && *(int *)(cc + 0x1070) != 1)
+    if (cc != 0 && cc->demoMode != 1)
         D_0017AEC0 = (void *)(D_0017AEC4 = 0);
     if (D_0017AEC0 != 0) {
         for (i = 0; i < n; i++) {
             getClothDynamics(p, lay, x, y, arg, func_000800B8, 0);
-            p += 0x90;
+            p++;
         }
     } else {
         for (i = 0; i < n; i++) {
             getClothDynamics(p, lay, x, y, arg, func_00080960, 0);
-            p += 0x90;
+            p++;
         }
     }
 }
@@ -767,26 +768,26 @@ void nico_resetPlayerDemoAdditionClothCollision(void)
 }
 
 /* Cloth callback: keeps the chain at length and out of the head. */
-static void func_00080960(Chain *c, char *lay)
+static void func_00080960(Cloth *c, ObjLayout *lay)
 {
     Quad t[3];
     float *p0, *p1;
     float limit, scale, d, inv;
-    ChainParam *prm;
+    ClothDefStrand *prm;
 
-    prm = c->def->param;
-    p0 = c->node->pos[0];
-    p1 = c->node->pos[1];
-    scale = prm->scale;
+    prm = (ClothDefStrand *)c->def->param;
+    p0 = c->strands->pts[0].f;
+    p1 = c->strands->pts[1].f;
+    scale = prm->length;
     limit = prm->limit;
     inv = diffRsqrt(t[0], p1, p0);
     if (inv < limit)
         addScaledFloat(p1, p0, t[0], scale * inv);
-    vu0_apply(t[1], *(float **)(lay + 0x164), p1);
+    vu0_apply(t[1], (float *)lay->inverseMatrices, p1);
     d = lenSqXY(t[1]);
     if (d < 0.15f * 0.15f) {
         scaleXYFloat(t[1], 0.15f / vu0_sqrt(d));
-        vu0_apply(p1, *(float **)(lay + 0x158), t[1]);
+        vu0_apply(p1, (float *)lay->matrices, t[1]);
         inv = diffRsqrt(t[2], p1, p0);
         if (inv < limit)
             addScaledFloat(p1, p0, t[2], scale * inv);
