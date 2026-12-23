@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/camera_slope_cntrl.h"
 
 typedef union {
@@ -90,101 +91,6 @@ static float snap_angle_to_step(float ref, float val, float step);
 
 #define V(o) (*(s128 *)(p + (o)))
 
-#define SUB(o, a, b)                                                                     \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                           \
-                         "lqc2 vf6, 0x0(%2)\n"                                           \
-                         "vsub.xyz vf5, vf5, vf6\n"                                      \
-                         "sqc2 vf5, 0x0(%0)\n"                                           \
-                         :                                                               \
-                         : "r"(o), "r"(a), "r"(b)                                        \
-                         : "memory")
-
-#define ADD(o, a, b)                                                                     \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                           \
-                         "lqc2 vf6, 0x0(%2)\n"                                           \
-                         "vadd.xyz vf5, vf5, vf6\n"                                      \
-                         "sqc2 vf5, 0x0(%0)\n"                                           \
-                         :                                                               \
-                         : "r"(o), "r"(a), "r"(b)                                        \
-                         : "memory")
-
-#define SCALE(o, a, s)                                                                   \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                           \
-                         "qmtc2 %2, vf6\n"                                               \
-                         "vmulx.xyz vf5, vf5, vf6x\n"                                    \
-                         "sqc2 vf5, 0x0(%0)\n"                                           \
-                         :                                                               \
-                         : "r"(o), "r"(a), "r"(s)                                        \
-                         : "memory")
-
-#define LERP(o, a, b, t)                                                                 \
-    __asm__ __volatile__("mfc1 $8, %3\n" "qmtc2 $8, vf7\n"                                               \
-                         "lqc2 vf5, 0x0(%1)\n"                                           \
-                         "lqc2 vf6, 0x0(%2)\n"                                           \
-                         "vsubx.w vf8, vf0, vf7x\n"                                      \
-                         "vmulax.xyz ACC, vf5, vf7x\n"                                   \
-                         "vmaddw.xyz vf5, vf6, vf8w\n"                                   \
-                         "sqc2 vf5, 0x0(%0)\n"                                           \
-                         :                                                               \
-                         : "r"(o), "r"(a), "r"(b), "f"(t)                                \
-                         : "$8", "memory")
-
-#define DISTXZ(r, a, b)                                                                  \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                           \
-                         "lqc2 vf6, 0x0(%2)\n"                                           \
-                         "vsub.xyzw vf7, vf5, vf6\n"                                     \
-                         "vmul.xz vf7, vf7, vf7\n"                                       \
-                         "vaddz.x vf7, vf7, vf7z\n"                                      \
-                         "vsqrt Q, vf7x\n"                                               \
-                         "vwaitq\n"                                                      \
-                         "cfc2 $2, $vi22\n"                                              \
-                         "mtc1 $2, %0\n"                                                 \
-                         : "=f"(r)                                                       \
-                         : "r"(a), "r"(b)                                                \
-                         : "$2")
-
-#define LENGTH(r, a)                                                                     \
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"                                           \
-                         "vmul.xyz vf7, vf7, vf7\n"                                      \
-                         "vmulax.w ACC, vf0, vf7x\n"                                     \
-                         "vmadday.w ACC, vf0, vf7y\n"                                    \
-                         "vmaddz.w vf7, vf0, vf7z\n"                                     \
-                         "vsqrt Q, vf7w\n"                                               \
-                         "vwaitq\n"                                                      \
-                         "cfc2 $2, $vi22\n"                                              \
-                         "mtc1 $2, %0\n"                                                 \
-                         : "=f"(r)                                                       \
-                         : "r"(a)                                                        \
-                         : "$2")
-
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void vecNormalizeTo(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
 static inline int curStatus(char *sm)
 {
     return *(int *)(sm + 8);
@@ -233,7 +139,7 @@ void CAM_doit_slope_cntrl(char *w, char *cam, int mode, float dt)
     obj = CAM_get_target_obj(cam + 0x23C);
     dir.q = *(s128 *)(cam + 0xC0);
     dir.f[1] = 0.0f;
-    vecNormalize(&dir);
+    vu0_unit3(&dir);
     GAMEUTIL_set_parameter_col_plane_info_filter(w + 0x40, GAMEUTIL_get_object_move_noise(obj), 0.5f);
     GAMEUTIL_set_parameter_col_plane_info_filter(w + 0xC0, GAMEUTIL_get_object_move_noise(obj), 0.5f);
     GAMEUTIL_doit_col_plane_info_filter(w + 0x40, cam + 0x1440, dt);
@@ -295,10 +201,10 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
                         F(0x1F8) = F(0x1F8) * 0.6f;
                     }
                     V(0x180) = *(s128 *)(q + 0x40);
-                    SCALE(&t, dir, F(0x1F4));
-                    ADD(p + 0x190, p + 0x180, &t);
+                    vu0_scale3(&t, dir, F(0x1F4));
+                    vu0_add3(p + 0x190, p + 0x180, &t);
                     if (player_collision_check_direct(&hit, p + 0x180, p + 0x190, c, CAM_get_target_riding_obj(cam + 0x23C), 1) == 1)
-                        LERP(p + 0x190, &hit.pos, p + 0x180, 0.95f);
+                        vu0_lerp3(p + 0x190, &hit.pos, p + 0x180, 0.95f);
                     I(0x140) = 1;
                     V(0x1A0) = *(s128 *)(q + 0x30);
                     I(0x144) = 0;
@@ -311,10 +217,10 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
             n = I(0x144);
             fail = 0;
             if (n < I(0x1FC)) {
-                SUB(&u, p + 0x190, p + 0x180);
-                SCALE(&u, &u, (float)(I(0x144) + 1) / (float)I(0x1FC));
-                ADD(&a, p + 0x180, &u);
-                DISTXZ(d, p + 0x180, &a);
+                vu0_sub3(&u, p + 0x190, p + 0x180);
+                vu0_scale3(&u, &u, (float)(I(0x144) + 1) / (float)I(0x1FC));
+                vu0_add3(&a, p + 0x180, &u);
+                d = vu0_distXZ(p + 0x180, &a);
                 k = iosGetTanf(1.04719755f);
                 b.q = a.q;
                 b.y = F(0x1A4) - d * k;
@@ -355,19 +261,19 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
             {
                 float tn = iosGetTanf(F(0x1E8));
                 float dd;
-                DISTXZ(dd, p + 0x1A0, p + 0x1B0);
+                dd = vu0_distXZ(p + 0x1A0, p + 0x1B0);
                 a.y = F(0x1A4) - tn * dd - 0.1f;
             }
             if (player_collision_check_direct(&hit, &a, &b, c, CAM_get_target_riding_obj(cam + 0x23C), 1) == 1) {
                 V(0x1D0) = hit.pos.q;
             } else {
-                SUB(&t, &b, &a);
-                SCALE(&t, &t, 0.99f);
-                ADD(p + 0x1D0, &a, &t);
+                vu0_sub3(&t, &b, &a);
+                vu0_scale3(&t, &t, 0.99f);
+                vu0_add3(p + 0x1D0, &a, &t);
             }
             {
                 float dd;
-                DISTXZ(dd, p + 0x1A0, p + 0x1D0);
+                dd = vu0_distXZ(p + 0x1A0, p + 0x1D0);
                 lo = F(0x1F8);
                 if (dd <= lo)
                     F(0x1E0) = 1.0f;
@@ -382,14 +288,14 @@ static void probe_cliff_rise(char *p, char *cam, Vec *dir, void *c, float dt)
             V(0x270) = V(0x1D0);
         } else if (s == 3) {
             e = F(0x1F4) / (float)I(0x1FC);
-            SUB(&t, p + 0x1B0, p + 0x1A0);
+            vu0_sub3(&t, p + 0x1B0, p + 0x1A0);
             t.y = 0.0f;
             {
                 float ln;
-                LENGTH(ln, &t);
-                SCALE(&t, &t, e / ln);
+                ln = vu0_length3(&t);
+                vu0_scale3(&t, &t, e / ln);
             }
-            ADD(&b, p + 0x1D0, &t);
+            vu0_add3(&b, p + 0x1D0, &t);
             b.y = b.y - iosGetTanf(F(0x1E8)) * e;
             r = player_collision_check_direct(&hit, p + 0x1D0, &b, c, CAM_get_target_riding_obj(cam + 0x23C), 1);
             if (r == 1) {
@@ -511,7 +417,7 @@ static void update_ground_slope(char *a, Word *b, void *c)
 
             v.q = dir->q;
             v.f[1] = 0.0f;
-            vecNormalizeTo(v.f, v.f);
+            vu0_normalize3(v.f, v.f);
             *(float *)(a + 0x28) = get_slope_facing_ratio(&v, c);
         }
     }
