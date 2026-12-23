@@ -1,6 +1,6 @@
 #include "port.h"
 #include "object_class.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "gamecore/animal_ai.h"
 
 typedef struct {
@@ -567,41 +567,6 @@ int AI_CheckNearArrow(int a, int b, float *c)
     return chkNearStickArrow(a, b, c, c[1]);
 }
 
-static inline void quatRotateVector(AIVector *out, float *quat, AIVector *vec)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(vec), "r"(quat));
-    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
-}
-
 void AI_GetSmallAnimalAIParam(float *p, AIVector *pos, float *trg, float *quat, float *dirA, float *dirB)
 {
     ((AIVector *)p)->q = pos->q;
@@ -615,7 +580,7 @@ void AI_GetSmallAnimalAIParam(float *p, AIVector *pos, float *trg, float *quat, 
     vu0_normalize3(p + 0x30 / 4, p + 0x30 / 4);
     p[0x4C / 4] = vu0_dot3(dirA, p + 0x20 / 4);
     p[0x50 / 4] = vu0_dot3(dirB, p + 0x30 / 4);
-    quatRotateVector((AIVector *)(p + 0x10 / 4), quat, (AIVector *)(p + 0x20 / 4));
+    vu0_quatRotate((AIVector *)(p + 0x10 / 4), quat, (AIVector *)(p + 0x20 / 4));
 }
 
 void AI_GetYRotQuaternion(float *quaternion, float *src)
@@ -623,7 +588,7 @@ void AI_GetYRotQuaternion(float *quaternion, float *src)
     AIVector dir;
     float cosine;
 
-    quatRotateVector(&dir, src, &ZUnitVector);
+    vu0_quatRotate(&dir, src, &ZUnitVector);
     dir.f[1] = 0.0f;
     vu0_normalize3(dir.f, dir.f);
     cosine = vu0_dot3(dir.f, ZUnitVector.f);

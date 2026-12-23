@@ -9,7 +9,7 @@
 #include "object_class.h"
 #include "script_class.h"
 #include "gamecore/arrow_manager.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 
 extern ArrowMgr B_001889A0;
 extern int DldSysUndefSymbol;
@@ -466,24 +466,10 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          : : "r"(pos), "r"(out) : "memory");
 }
 
-static inline void quatNormalize(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
 static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
     vu0_lerp4(out, a, b, t);
-    quatNormalize(out, out);
+    vu0_normalize4To(out, out);
 }
 
 /* out = normalize(lerp(b, a, t)) the short way round. TMP is a scratch copy of b, negated when it points away from a.
@@ -586,7 +572,7 @@ static void arrowManagerThread(void)
                     GetGeometryPointerQuaternion(&u.v[0], a->geom);
                     GetGeometryPointerPosition(&u.v[1], a->geom);
                     DivQuaternion(&a->hitRot, a, &u.v[0]);
-                    quatNormalize(&a->hitRot, &a->hitRot);
+                    vu0_normalize4To(&a->hitRot, &a->hitRot);
                     clearBubble(a);
                     if (attrHas(a->geom, 1)) {
                         if (a->inWater == 0) {
@@ -746,9 +732,9 @@ static void arrowManagerThread(void)
                         if (memcmp(&a->x20, &w, 0x10) != 0) {
                             a->turning = 1;
                             DivQuaternion(&a->x20, &w, &a->x20);
-                            quatNormalize(&a->x20, &a->x20);
+                            vu0_normalize4To(&a->x20, &a->x20);
                             GetScaleQuaternion(&a->x20, &a->x20, gcGlobalVar.gameRate);
-                            quatNormalize(&a->x20, &a->x20);
+                            vu0_normalize4To(&a->x20, &a->x20);
                             GetLimitationQuaternion(&a->x20, &a->x20, 0.52359876f);
                             if (__builtin_fabsf(iosGetACosfExact(a->x20.v.w) * 2.0f) < 0.26179937f)
                                 GetAdjustQuaternion(&a->x20, &a->x20, 0.26179937f);
@@ -789,7 +775,7 @@ static void arrowManagerThread(void)
                     vu0_axisZ(&u.v[2], l->rot);
                     GetDifferencialQuaternionWithNoRegularize(&u.v[1], &u.v[3], &u.v[2], &XUnitVector);
                     vu0_quatMul(&u.v[1], &u.v[1], l->rot);
-                    quatNormalize(&u.v[1], &u.v[1]);
+                    vu0_normalize4To(&u.v[1], &u.v[1]);
                     r = getRatioFromInterp(1.0f, gcGlobalVar.gameDelta);
                     BLEND(l->rot, &u.v[1], l->rot, r, c);
                 }
@@ -1046,41 +1032,6 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     }
 }
 
-static inline void quatPosToMatrix(float *out, float *quat, float *pos)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(out), "r"(quat));
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
-}
 /* A position pointer read as part of a quadword, so the load may alias a preceding quadword store. */
 typedef union {
     s128 q;
@@ -1122,7 +1073,7 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
     vu0_sub4(axis, p0, p1);
     vu0_scale4(axis, axis, 1.0f / vu0_length3(axis));
     GetQuaternionByAxisDirZY(quat, axis, dir);
-    quatPosToMatrix(m[0], quat, p1);
+    vu0_quatPosMatrix(m[0], quat, p1);
     glLoadMatrixf(m[0]);
     glEnable(3);
     glEnable(7);
@@ -1239,7 +1190,7 @@ static void arrowStickUpdate(Arrow *o)
                 o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
                 GetGeometryPointerPosition(((UQ *)&((ObjLayout *)c_)->worldPos)->p[0], o->geom);
                 vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
-                quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
+                vu0_normalize4To(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
                 vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);
                 if (o->kind != 5) {
                     vu0_scale3(tmp, tmp, -0.5f);
@@ -1263,7 +1214,7 @@ static void arrowStickUpdate(Arrow *o)
             o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
             GetGeometryPointerPosition(((UQ *)&((ObjLayout *)c_)->worldPos)->p[0], o->geom);
             vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
-            quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
+            vu0_normalize4To(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
             vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);
             if (o->kind != 5) {
                 vu0_scale3(tmp, tmp, -0.5f);
@@ -1434,7 +1385,7 @@ static void arrowSetMatrix(void *obj, Arrow *p)
 
     vu0_normalize3(dir, &p->vel);
     GetQuaternionByAxisDirZY(layout->worldQuat, dir, &YUnitVector);
-    quatPosToMatrix((float *)layout->matrices, layout->worldQuat, layout->worldPos);
+    vu0_quatPosMatrix((float *)layout->matrices, layout->worldQuat, layout->worldPos);
 }
 
 static void arrowUpdatePastGeometry(Arrow *a)

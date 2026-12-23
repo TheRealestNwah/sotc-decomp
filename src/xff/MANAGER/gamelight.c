@@ -96,44 +96,6 @@ static inline void quatToDir(s128 *dir, s128 *q)
                          : "memory");
 }
 
-static inline void vecSub4(s128 *d, s128 *a, s128 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void normalize(s128 *d, s128 *a)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a)
-                         : "memory");
-}
-
-static inline void scale3(s128 *d, s128 *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(s)
-                         : "memory");
-}
-
 static inline float calcImpact(GameLight *l, float distance)
 {
     float r;
@@ -327,9 +289,9 @@ static int func_0007B8D0(WorkLight *out, GameLight *l, LightHit *hit)
         if (l->flags & GAME_LIGHT_SPOT_MASK) { \
             quatToDir(&dir.q, &l->rot.q); \
         } \
-        vecSub4(&p->q, &hit->pos.q, &l->pos.q); \
+        vu0_sub4(&p->q, &hit->pos.q, &l->pos.q); \
         toLight.i[3] = 0; \
-        normalize(&p->q, &p->q); \
+        vu0_normalize3(&p->q, &p->q); \
         if (l->flags & GAME_LIGHT_USES_DIR) { \
             out->dir.q = dir.q; \
         } else { \
@@ -338,7 +300,7 @@ static int func_0007B8D0(WorkLight *out, GameLight *l, LightHit *hit)
         out->id = l->id; \
         v = &out->color.q; \
         iosIColToFvec(v, l->savedColor); \
-        scale3(v, v, l->power * (1.0f - hit->distance / l->range)); \
+        vu0_scale3(v, v, l->power * (1.0f - hit->distance / l->range)); \
         out->impact = hit->impact; \
     }
 

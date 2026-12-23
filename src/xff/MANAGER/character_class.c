@@ -3,7 +3,7 @@
  * reads and sets their state. Functions in Original order. */
 #include "port.h"
 #include "manager/character_class.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 
 typedef float Vector[4] __attribute__((aligned(16)));
 
@@ -185,71 +185,6 @@ static void func_00048360(void *object);
                          : "r"(out), "r"(a), "r"(b), "r"(c) \
                          : "memory")
 
-static inline void quatMul(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void scale4(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in), "r"(s)
-                         : "memory");
-}
-
-static inline void normalize4(void *out, void *in)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in)
-                         : "memory");
-}
-
-static inline float dot4(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
-}
-
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
     __asm__ __volatile__("mfc1 $8, %3\n"
@@ -359,9 +294,9 @@ static inline void mixQuaternions(void *out, void *a, void *b, float t)
     } dot;
 
     tmp.q = ((Vec4 *)b)->q;
-    dot.f = dot4(a, &tmp);
+    dot.f = vu0_dot4(a, &tmp);
     if (dot.i < 0)
-        scale4(&tmp, &tmp, -1.0f);
+        vu0_scale4(&tmp, &tmp, -1.0f);
     lerp4(out, a, &tmp, t);
 }
 
@@ -689,14 +624,14 @@ static inline void quatRotF(void *out, void *quat, void *vec)
         void *a_ = (A);                                             \
         SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); \
         ASM_BARRIER_VOLATILE("" : : "r"(a_));                       \
-        quatMul(o_, a_, &T);                                        \
+        vu0_quatMul(o_, a_, &T);                                        \
     }
 #define mulRot(OUT, A, T, ANG, AX)                                  \
     {                                                               \
         void *o_ = (OUT);                                           \
         void *a_ = (A);                                             \
         SetQuaternionByAxisRotateVWithNoRegularize(&T, -(ANG), AX); \
-        quatMul(o_, a_, &T);                                        \
+        vu0_quatMul(o_, a_, &T);                                        \
     }
 
 typedef struct {
@@ -805,7 +740,7 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
             mid->q = in->q;
             mixQuaternions(out, mid, out, ratio);
         }
-        normalize4(out, out);
+        vu0_normalize4To(out, out);
         /* An extra use of out, which gives it the Original's register. */
         ASM_BARRIER("" : : "r"(out));
     }
@@ -2482,7 +2417,7 @@ static inline void blendQuaternion(Vec4 *out, Vec4 *a, Vec4 *b, float t)
         if (dot.i < 0)
             vu0_scale4(&tmp, &tmp, -1.0f);
         vu0_lerp4(out, a, from, t);
-        normalize4(out, out);
+        vu0_normalize4To(out, out);
     }
 }
 
@@ -2710,7 +2645,7 @@ static inline void moveNodes(void *object, float step, float inverseStep)
         int n = c->nodeCount;
 
         while (n-- != 0) {
-            normalize4(quaternion, quaternion);
+            vu0_normalize4To(quaternion, quaternion);
             quaternion++;
         }
     }
@@ -2755,8 +2690,8 @@ static inline void moveNodes(void *object, float step, float inverseStep)
         smooth = &c->gazeQuat;
         if (c->x744 < 1.0f) {
             mixQuaternions(smooth, &look, smooth, c->x744);
-            normalize4(smooth, smooth);
-            normalize4(smooth, smooth);
+            vu0_normalize4To(smooth, smooth);
+            vu0_normalize4To(smooth, smooth);
         } else {
             smooth->q = look.q;
         }
@@ -3146,7 +3081,7 @@ float GetCharacterClassCurAnimationCurFrame(CharacterClass *c)
 void regularizeMatAry(Vec4 *m, int n)
 {
     while (n-- != 0) {
-        normalize4(m, m);
+        vu0_normalize4To(m, m);
         m++;
     }
 }

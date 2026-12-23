@@ -112,28 +112,6 @@ static inline void *dldElem(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? t->data + ((*h >> 18) & 0xFFF) * t->type[3] : 0;
 }
 
-static inline void addXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void scaleXYZ(void *d, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(s)
-                         : "memory");
-}
-
 static inline void clearVec(void *v)
 {
     __asm__ __volatile__("sq $0, 0x0(%0)\n" : : "r"(v) : "memory");
@@ -215,23 +193,6 @@ static inline void rotateAndMove(void *d, void *v, void *q, void *p)
                          : "r"(d), "r"(q));
 }
 
-static inline void transform(void *d, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(m), "r"(v)
-                         : "memory");
-}
-
 static inline void quatPosMatrix(void *m, void *q, void *p)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -268,80 +229,6 @@ static inline void quatPosMatrix(void *m, void *q, void *p)
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(p));
-}
-
-static inline void invert(void *d, void *a)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         :
-                         : "r"(d), "r"(a)
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline float length(void *v)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(v)
-                         : "$2");
-    return r;
-}
-
-static inline float dot(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
 }
 
 static inline float inverseDistance(void *d, void *a, void *b)
@@ -420,14 +307,14 @@ static inline int findContact(void *contact, void *local, void *point, float *pl
     Matrix m;
     Matrix inverse;
 
-    scaleXYZ(&back, plane, -depth);
-    addXYZ(&to, point, &back);
+    vu0_scale3(&back, plane, -depth);
+    vu0_add3(&to, point, &back);
     if (ClipCollisionFinder(&hit, point, &to, finder)) {
         CopyGeometryPointer(contact, &hit);
         GetGeometryPointerQuatPos(&at, contact);
         quatPosMatrix(&m, &at.q, &at.pos);
-        invert(&inverse, &m);
-        transform(local, &inverse, point);
+        vu0_invert(&inverse, &m);
+        vu0_apply(local, &inverse, point);
         return 1;
     }
     return 0;
@@ -512,10 +399,10 @@ static inline void pullToContact(SwingWork *w, char *c)
     GetGeometryPointerQuatPos(&at, c + 0xBC0);
     rotateAndMove(&w->n, c + 0xBB0, &at.q, &at.pos);
     plane = GetGeometryPointerSurfacePlane(c + 0xBC0);
-    d = dot(&w->motion, plane);
+    d = vu0_dot3(&w->motion, plane);
     if (0.0f < d) {
-        scaleXYZ(&v, plane, d);
-        addXYZ(&w->n, &w->n, &v);
+        vu0_scale3(&v, plane, d);
+        vu0_add3(&w->n, &w->n, &v);
     }
 }
 
@@ -592,7 +479,7 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
         prm = FIELD(c, float *, 0x408);
     max = vel[1];
     max = prm[2] < max ? max : prm[2];
-    len = length(vel);
+    len = vu0_length3(vel);
     old = (Vec4 *)(c + 0xB30);
     B(0xC29) = 0;
     B(0xC2A) = 0;
@@ -704,7 +591,7 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                     float *plane;
 
                     vu0_sub3(&w.s.d, tip, &w.s.from);
-                    dist = length(&w.s.d);
+                    dist = vu0_length3(&w.s.d);
                     vu0_mulBy3(&w.s.d, 0.3f / dist);
                     vu0_add3(&w.s.to, &base, &w.s.d);
                     plane = GetGeometryPointerSurfacePlane(&sl.u.hit);

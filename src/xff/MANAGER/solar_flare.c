@@ -214,14 +214,6 @@ static void func_00023010(void)
 
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 
-static inline float squareRoot(float x)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /* setTarget for a surface in the default format. */
 static inline void setTarget32(int fbp, BgSurface *dst)
 {
@@ -279,7 +271,7 @@ static void func_00024878(void)
         float w = getDrawScreenWidth();
         float h = getDrawScreenHeight();
 
-        dir.f[2] = squareRoot(1.0f - dir.f[0] * dir.f[0] - dir.f[1] * dir.f[1]);
+        dir.f[2] = vu0_sqrt(1.0f - dir.f[0] * dir.f[0] - dir.f[1] * dir.f[1]);
         vu0_scale3(&pos, &dir, 40000.0f);
         vu0_apply(&proj, iosgluGetCameraContext()->clipView, &pos);
         proj.f[0] /= proj.f[3];

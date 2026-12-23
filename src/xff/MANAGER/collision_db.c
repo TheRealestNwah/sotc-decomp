@@ -768,25 +768,6 @@ static Vec4 *func_0009B408(LayoutClass *layout, int plane)
     return out;
 }
 
-static inline float distance(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
     __asm__ __volatile__("mfc1 $8, %3\n"
@@ -964,7 +945,7 @@ scaled:
         vu0_apply(&q0, m164, p0);
         vu0_apply(&q1, m168, p1);
         lerp4(&mid, &q0, &q1, 0.5f);
-        d0 = distance(&mid, &q0);
+        d0 = vu0_dist3(&mid, &q0);
         vu0_apply(&midW, m158, &mid);
         rad = d0 + extra;
         if (cn->shapeCount != 0) {
@@ -1499,15 +1480,6 @@ static int func_0009CC10(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
     return 0;
 }
 
-static inline void scaleInPlace(void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
-}
-
 static inline float distSqXZ(void *a, void *b)
 {
     float r;
@@ -1585,7 +1557,7 @@ static int func_0009D0B0(void *obj, WaterCorners *tri, WaterSearch *res)
         vu0_add3(&e[2], &tri->origin, &tri->side2);
         for (i = 0; i < 3; i++)
             vu0_add3(&c, &c, &e[i]);
-        scaleInPlace(&c, 0.33333332f);
+        vu0_mulBy3(&c, 0.33333332f);
         for (i = 0; i < 3; i++) {
             d = vu0_distSq(&c, &e[i]);
             if (r < d)
@@ -1686,11 +1658,6 @@ void GetCollisionDB(CollisionFinder *finder, void *group, float margin, int unus
     addGroup(finder, group, a, b, margin, func_000AE170, 0, 0, 0, 0);
 }
 
-static inline void zeroPoint(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v) : "memory");
-}
-
 /* Moves pos with the collision plane entry names: straight by the node's matrix for a direct entry, else by how far
  * the plane's vertex nearest to pos moved (a vertex shared by several nodes is the sum of its parts). last picks
  * the runtime's first matrix set instead of the second. Returns the nearest vertex's number, or -1 for a direct
@@ -1747,7 +1714,7 @@ static int func_0009D8F8(Vec4 *out, CollisionReference *entry, Vec4 *pos, int la
             VertexRef *r = (VertexRef *)(list + 1);
             int n = list[0];
 
-            zeroPoint(&w.to);
+            vu0_clear(&w.to);
             while (n--) {
                 vn = r->node;
                 vu0_apply(&t, mats[vn], nodeVertex(nodes, cnodes, cur, vn, r->index));
@@ -2100,7 +2067,7 @@ void GetCollisionEdgeHangQuaternion(void *out, CollisionEdgeReference *reference
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(dir), "r"(&YUnitVector), "r"(cross) : "memory");
     if (flip != 0) {
-        scaleInPlace(cross, -1.0f);
+        vu0_mulBy3(cross, -1.0f);
     }
     vu0_normalize3(cross, cross);
     GetYRotQuaternionFromDir(out, cross, dir);
@@ -2761,15 +2728,6 @@ static inline void applyMatrix(void *o, void *m, void *v)
                          : : "r"(o), "r"(m), "r"(v), "r"(v) : "memory");
 }
 
-static inline void mul3(void *o, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(o), "r"(a), "r"(b) : "memory");
-}
-
 static inline int surfaceSTSplit(float *s, float *t, CollisionReference *reference, Vec4 *point)
 {
     Vec4 e1;
@@ -2832,7 +2790,7 @@ void GetGeometryPointerWithCollisionDBDataGlobalPoint(CollisionPoint *out, Colli
         LayoutClass *l = GetLayoutClass(edge->object);
         out->kind = 2;
         applyMatrix(&out->local, &l->runtime.inverses[0][((edge->packed >> 24) & 0x7F) * 4], point);
-        mul3(&out->local, &out->local, &l->inverseScale);
+        vu0_mul3(&out->local, &out->local, &l->inverseScale);
     } else {
         out->kind = 3;
     }
@@ -3002,7 +2960,7 @@ int ClipCollisionDB(CollisionPoint *out, Vec4 *a, Vec4 *b, CollisionReference *r
 
         out->kind = 2;
         vu0_apply(&out->local, layout->runtime.inverses[NODE_BYTE(reference) & 0x7F], pos);
-        mul3(&out->local, &out->local, &layout->inverseScale);
+        vu0_mul3(&out->local, &out->local, &layout->inverseScale);
     } else {
         out->kind = 3;
     }
@@ -3144,7 +3102,7 @@ static int func_000A0DE8(CollisionPoint *out, Vec4 *nrm, Vec4 *a, Vec4 *b, float
         vu0_apply(&out->local,
               layout->runtime.inverses[NODE_BYTE(reference) & 0x7F],
               pos);
-        mul3(&out->local, &out->local, &layout->inverseScale);
+        vu0_mul3(&out->local, &out->local, &layout->inverseScale);
     } else {
         out->kind = 3;
     }
@@ -3223,7 +3181,7 @@ static inline void setPoint(CollisionPoint *out, CollisionReference *reference, 
 
         out->kind = 2;
         vu0_apply(&out->local, layout->runtime.inverses[NODE_BYTE(reference) & 0x7F], position);
-        mul3(&out->local, &out->local, &layout->inverseScale);
+        vu0_mul3(&out->local, &out->local, &layout->inverseScale);
     } else {
         out->kind = 3;
     }
@@ -4611,7 +4569,7 @@ void DebugDispCollisionFinder(CollisionFinder *finder, int mode, int flags)
                         if ((finder->entries[i].packed & 0xFFFFFF) != (finder->entries[j].packed & 0xFFFFFF)
                             || finder->entries[i].object != finder->entries[j].object) {
                             shapeCenter(&other, &finder->entries[j]);
-                            if (distance(&center, &other) < 0.1f) {
+                            if (vu0_dist3(&center, &other) < 0.1f) {
                                 found = 1;
                                 func_000A6240(&finder->entries[i], flags, 0.5f, 0.0f, 1.0f, 1.0f, 0.0f, 0.5f,
                                     mode ? n : -1, 0.1f);
@@ -4831,7 +4789,7 @@ int GetRayVolumeUncollisionPoint(Vec4 *out, Vec4 *from, Vec4 *to, Vec4 *target, 
     iosGetArbitraryUpVectorElement(&up, &dir);
     GetQuaternionByAxisDirZY(&rot, &dir, &up);
     quatRotation(mtx, &rot);
-    zeroPoint(&mtx[3]);
+    vu0_clear(&mtx[3]);
     for (i = 0; i < 4; i++) {
         vu0_apply(&offset, mtx, (void *)&rayDirections[i]);
         vu0_scale3(&offset, &offset, radius);
@@ -4910,8 +4868,8 @@ int GetRayVolumeUncollisionPoint(Vec4 *out, Vec4 *from, Vec4 *to, Vec4 *target, 
                         if (!ClipCollisionDirectCallBack(
                                 &hit, &p1, &p0, group, objectFilter, nodeFilter, boundsFilter, surfaceFilter, user))
                             return found;
-                        d = distance(&hit.position, &p1);
-                        len = distance(&p0, &p1);
+                        d = vu0_dist3(&hit.position, &p1);
+                        len = vu0_dist3(&p0, &p1);
                         vu0_scale3(&center, &center, (d > 0.2f ? d - 0.2f : 0.0f) / len);
                         k++;
                         goto again;
@@ -4926,7 +4884,7 @@ int GetRayVolumeUncollisionPoint(Vec4 *out, Vec4 *from, Vec4 *to, Vec4 *target, 
             rotateAndMove(&result, &center, to, &p0);
         }
         vu0_sub3(&moved, &result, to);
-        vu0_scale3(&moved, &moved, distance(to, from) / vu0_length3(&moved));
+        vu0_scale3(&moved, &moved, vu0_dist3(to, from) / vu0_length3(&moved));
         vu0_add3(out, to, &moved);
     } else {
         out->q = from->q;
@@ -5233,40 +5191,6 @@ int Check_InVariableXZSurfJudgeFunc_LowerSurface(float *out, void *obj, Vec4 *po
     return 1;
 }
 
-static inline void matInverse(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2 $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2 $8, vf24\n"
-                         "qmtc2 $9, vf25\n"
-                         "qmtc2 $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 /* Finds the first group object whose variable XZ surface clips the segment, and reports the hit in object space. */
 int ClipCollisionVariableXZSurfaceCB(CollisionPoint *out, Vec4 *a, Vec4 *b, void *group, int strict,
     CollisionObjectFilter objectFilter, WaterFilter filter, WaterHitCallback callback, void *user)
@@ -5296,7 +5220,7 @@ int ClipCollisionVariableXZSurfaceCB(CollisionPoint *out, Vec4 *a, Vec4 *b, void
                     out->position.q = hit->q;
                     layout = GetLayoutClass(object);
                     out->object = object;
-                    matInverse(&water[1], layout->runtime.localToWorld);
+                    vu0_invert(&water[1], layout->runtime.localToWorld);
                     vu0_apply(&out->local, &water[1], water);
                     out->kind = 10;
                 }
@@ -6254,7 +6178,7 @@ int ClipCollisionVariableXZSurface(CollisionPoint *out, Vec4 *a, Vec4 *b, void *
                     out->position.q = water->q;
                     layout = GetLayoutClass(object);
                     out->object = object;
-                    matInverse(inverse, layout->runtime.localToWorld);
+                    vu0_invert(inverse, layout->runtime.localToWorld);
                     vu0_apply(&out->local, inverse, hit);
                     out->kind = 10;
                 }
@@ -6296,7 +6220,7 @@ int ClipCollisionVariableXZSurfaceNoBottomCheck(CollisionPoint *out, Vec4 *a, Ve
                     out->position.q = water->q;
                     layout = GetLayoutClass(object);
                     out->object = object;
-                    matInverse(inverse, layout->runtime.localToWorld);
+                    vu0_invert(inverse, layout->runtime.localToWorld);
                     vu0_apply(&out->local, inverse, hit);
                     out->kind = 10;
                 }
@@ -6338,7 +6262,7 @@ int CheckUnderVariableXZSurface(CollisionPoint *out, Vec4 *a, Vec4 *b, void *gro
                     out->position.q = water->q;
                     layout = GetLayoutClass(object);
                     out->object = object;
-                    matInverse(inverse, layout->runtime.localToWorld);
+                    vu0_invert(inverse, layout->runtime.localToWorld);
                     vu0_apply(&out->local, inverse, hit);
                     out->kind = 10;
                 }
@@ -6380,7 +6304,7 @@ static inline void setHit(CollisionPoint *out, void *object, Vec4 *water)
         out->position.q = q;
         layout = GetLayoutClass(o);
         out->object = object;
-        matInverse(&hit[1], layout->runtime.localToWorld);
+        vu0_invert(&hit[1], layout->runtime.localToWorld);
         vu0_apply(&out->local, &hit[1], hit);
         out->kind = 10;
     }
@@ -6589,7 +6513,7 @@ void MakeGeometryPointerCollisionInfo(CollisionPoint *out, Vec4 *point, Collisio
 
         out->kind = 2;
         vu0_apply(&out->local, layout->runtime.inverses[NODE_BYTE(reference) & 0x7F], point);
-        mul3(&out->local, &out->local, &layout->inverseScale);
+        vu0_mul3(&out->local, &out->local, &layout->inverseScale);
     } else {
         out->kind = 3;
     }
@@ -7019,7 +6943,7 @@ void MakeCollisionPointCollisionInfo(CollisionPoint *out, Vec4 *point, Collision
 
         out->kind = 2;
         vu0_apply(&out->local, layout->runtime.inverses[NODE_BYTE(reference) & 0x7F], point);
-        mul3(&out->local, &out->local, &layout->inverseScale);
+        vu0_mul3(&out->local, &out->local, &layout->inverseScale);
     } else {
         out->kind = 3;
     }

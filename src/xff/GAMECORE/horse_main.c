@@ -6,6 +6,7 @@
 #include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "gamecore/horse_main.h"
+#include "vu0.h"
 
 /* The ridden horse's script: setup, per-frame control, wall avoidance and boss fight movement. */
 
@@ -211,9 +212,9 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
         return;
     l = GetLayoutClass(e);
     rr = r * l->scale[2];
-    vzero(L.v);
+    vu0_clear(L.v);
     quatPosToMatrix(L.m[0], (float *)(((ObjCharacter *)GetCharacterClass(e))->motionQuat), l->worldPos);
-    matInverse(L.inv[0], L.m[0]);
+    vu0_invert(L.inv[0], L.m[0]);
     vu0_apply(L.rel, L.inv[0], w->playerLayout->worldPos);
     s = l->scale[2];
     lo = lo * s;
@@ -715,7 +716,7 @@ static void horseControl(int obj, char *d)
                 vu0_sub4(end[2], end[2], side);
                 {
                     float half = PRM->runWall.avoidDist * 0.5f;
-                    float r = fsqrt(PRM->halfWidth * PRM->halfWidth + half * half);
+                    float r = vu0_sqrt(PRM->halfWidth * PRM->halfWidth + half * half);
                     float rad;
                     void *cb;
                     void *cb3;
@@ -1341,7 +1342,7 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
         if (len < 0.15999997f) { \
             (y) = (x) = 0.0f; \
         } else { \
-            float m = fsqrt(len); \
+            float m = vu0_sqrt(len); \
             float s = 1.0f / m; \
             float nx, ny; \
  \
@@ -1561,8 +1562,8 @@ static void getWallDistAngle(void *obj, float *dist, float *angle, float *target
     d.f[1] = 0;
     vu0_normalize3(d.f, d.f);
     quatToMatrix(m[0], (float *)(chara->motionQuat));
-    vzero(m[3]);
-    matInverse(m[0], m[0]);
+    vu0_clear(m[3]);
+    vu0_invert(m[0], m[0]);
     vu0_apply(d.f, m[0], d.f);
     *angle = iosGetATan2fExact(d.f[0], d.f[2]);
 }

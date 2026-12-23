@@ -1,6 +1,6 @@
 #include "port.h"
 #include "object_class.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "gamecore/small_namazu.h"
 
 #define F(o) (*(float *)((char *)w + (o)))
@@ -64,41 +64,6 @@ static int namazuTurn(SmallWork *w, float a, float b)
     return 0;
 }
 
-static inline void quatRotateVector(void *out, void *quat, Vec4 *vec)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(vec), "r"(quat));
-    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
-}
-
 /* Handles the creature reaching the ground: aligns it to the ground plane. */
 static void namazuLand(SmallWork *w)
 {
@@ -115,7 +80,7 @@ static void namazuLand(SmallWork *w)
     h = w->x24C - w->x1A4 - w->x60 + *(float *)((char *)w->param + 8);
     if (w->x248 != 0 && h <= (lay->worldPos)[1]) {
         int one;
-        quatRotateVector(&w->x1C0, w->x1B0, &YUnitVector);
+        vu0_quatRotate(&w->x1C0, w->x1B0, &YUnitVector);
         one = 1;
         ASM_BARRIER("" : "+r"(one) : : "memory");
         {
@@ -138,7 +103,7 @@ static void namazuLand(SmallWork *w)
     }
     if (w->x244 != 0) {
         vu0_sub4(&d, cc + 0x1000, (char *)lay->worldPos);
-        quatRotateVector(&w->x1C0, w->x1B0, &d);
+        vu0_quatRotate(&w->x1C0, w->x1B0, &d);
         vu0_normalize3((char *)&w->x1D0, (char *)&w->x1C0);
         w->x1F0.q = GetCollisionDBPlane(cc + 0xFF8)->q;
         w->x1E0.q = *(s128 *)(cc + 0x1000);
@@ -1217,7 +1182,7 @@ static void namazuSense(SmallWork *w)
     else
         c = (mode == ControlMode_NAMAZU_DEATH) ? 0x25 : 0x21;
     w->x150 = c;
-    quatRotateVector(&w->x130, (float *)(char *)lc->worldQuat, (Vec4 *)XUnitVector);
+    vu0_quatRotate(&w->x130, (float *)(char *)lc->worldQuat, (Vec4 *)XUnitVector);
     w->x140.q = w->x130.q;
     ndir = (char *)&w->x140;
     ASM_BARRIER_VOLATILE("" : : : "memory");
@@ -1273,11 +1238,11 @@ static void namazuMove(SmallWork *w)
     lc = GetLayoutClass(th);
     AI_GetMotionBasicVelocity((char *)&w->x200, GetCharacterClass(th) + 0x9E0, w->x264);
     if ((unsigned int)(w->x15C - 0xE) < 2) {
-        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, &w->x200);
+        vu0_quatRotate(&v, ((ObjLayout *)lc)->worldQuat, &w->x200);
         vu0_add3(&v, (char *)&w->x220, &v);
     } else {
         vu0_add3(&v, (char *)&w->x210, (char *)&w->x200);
-        quatRotateVector(&v, ((ObjLayout *)lc)->worldQuat, &v);
+        vu0_quatRotate(&v, ((ObjLayout *)lc)->worldQuat, &v);
         *(s128 *)&w->x220 = v.q;
     }
     if (w->x2F4 != 0)

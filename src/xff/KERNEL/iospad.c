@@ -1,5 +1,6 @@
 /* KERNEL pads: button edges and repeat, stick input without its dead zone, vibration. */
 #include "kernel/iospad.h"
+#include "vu0.h"
 
 extern int ShockVoiceSetCommon;
 extern PadData iosDefaultPadData[];
@@ -23,13 +24,6 @@ extern void Init_Player(void *);
 /* A stick axis without its dead zone t, stretched so that it still reaches a. */
 #define AXIS(x, t, a) (ABS(x) < (t) ? 0.0f : SGN(x) * ((ABS(x) - (t)) * ((a) / ((a) - (t)))))
 #define AXIS_INDEP(x, th) (ABS(x) < (th) ? 0.0f : SGN(x) * ((ABS(x) - (th)) * (1.0f / (1.0f - (th)))))
-
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 void iosPadTickProc(void)
 {
@@ -94,7 +88,7 @@ void iosPadGetXZInputL(float *v, PadData *p)
         v[0] = v[1];
         return;
     }
-    len = fsqrt(x * x + z * z);
+    len = vu0_sqrt(x * x + z * z);
     inv = 1.0f / len;
     nz = z * inv;
     nx = x * inv;
@@ -124,7 +118,7 @@ void iosPadGetXZInputLwithThreshold(float *v, PadData *p, float th)
         v[0] = v[1];
         return;
     }
-    len = fsqrt(x * x + z * z);
+    len = vu0_sqrt(x * x + z * z);
     inv = 1.0f / len;
     nz = z * inv;
     nx = x * inv;
@@ -164,7 +158,7 @@ void iosPadGetXZInputR(float *v, PadData *p)
         v[0] = v[1];
         return;
     }
-    len = fsqrt(x * x + z * z);
+    len = vu0_sqrt(x * x + z * z);
     inv = 1.0f / len;
     nz = z * inv;
     nx = x * inv;

@@ -1,7 +1,7 @@
 /* Characters standing on a point of an edge: edgepoint is the per-frame root update, the rest puts
  * a character onto an edge and finds its rotation there. */
 #include "port.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "manager/edgepoint.h"
 
 typedef union {
@@ -89,30 +89,6 @@ extern void ExchangeGeometryPointerCollisionEdgeOtherSideInfo(void *, void *);
 extern int charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
 extern void ParentLayoutObj(void *, void *);
 
-static inline void subXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void cross(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
 /* A macro: as an inline function its parameter changes func_000677B8's registers. */
 #define NORMALIZE(v)                                  \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"        \
@@ -127,22 +103,6 @@ static inline void cross(void *d, void *a, void *b)
                          :                            \
                          : "r"(v), "r"(v)             \
                          : "memory")
-
-static inline void normalize4(void *d, void *a)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a)
-                         : "memory");
-}
 
 static inline void rotatePoint(void *out, void *point, void *quaternion)
 {
@@ -178,26 +138,6 @@ static inline void rotatePoint(void *out, void *point, void *quaternion)
                          "sqc2 vf10, 0x0(%0)\n"
                          :
                          : "r"(out), "r"(quaternion)
-                         : "memory");
-}
-
-static inline void quatMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
                          : "memory");
 }
 
@@ -244,7 +184,7 @@ static inline void quatLerp(void *d, void *a, void *b, float t)
         vu0_scale4(e, e, -1.0f);
     }
     vu0_lerp4(d, a, e, t);
-    normalize4(d, d);
+    vu0_normalize4To(d, d);
 }
 
 static inline void *dldElement(int *h)
@@ -403,8 +343,8 @@ static inline int edgepointstab(void *q, s128 *plane, void *a2, void *a3, char *
         *plane = *GetCollisionDBPlane(edge);
     if (useEdge != 0) {
         GetCollisionEdgePointerVertexPoint(pts, edge);
-        subXYZ(dir, pts[1], pts[0]);
-        cross(side, dir, &YUnitVector);
+        vu0_sub3(dir, pts[1], pts[0]);
+        vu0_cross(side, dir, &YUnitVector);
         NORMALIZE(side);
         GetQuaternionByAxisDirZY(q, side, &YUnitVector);
     } else {
@@ -412,7 +352,7 @@ static inline int edgepointstab(void *q, s128 *plane, void *a2, void *a3, char *
     }
     if (exchange != 0) {
         SetQuaternionByAxisRotateVWithNoRegularize(side, -0x8000, &YUnitVector);
-        quatMul(q, q, side);
+        vu0_quatMul(q, q, side);
     }
     return 1;
 }

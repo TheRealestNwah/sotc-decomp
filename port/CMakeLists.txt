@@ -105,6 +105,16 @@ add_library(sotc_runtime STATIC runtime/fiber.c runtime/ee_kernel.c runtime/lowm
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
+# Game code's VU0 helpers (include/vu0.h) in C. No FMA contraction: VU0's
+# vmadd rounds the product and the sum separately.
+add_library(sotc_vu0 STATIC vu0/vu0.c)
+target_include_directories(sotc_vu0 PUBLIC vu0 "${PROJECT_SOURCE_DIR}/../include")
+target_compile_definitions(sotc_vu0 PUBLIC TARGET_PC)
+target_compile_options(sotc_vu0 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
+if(UNIX)
+  target_link_libraries(sotc_vu0 PUBLIC m)
+endif()
+
 # Links a program at a low, fixed base, so runtime/lowmem.h works: RAM sits
 # inside the image at its PS2 addresses. Large address awareness stays off (the
 # 32-bit default), so every address is below 2 GB.
@@ -266,6 +276,12 @@ if(BUILD_TESTING)
     target_compile_options(${test} PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
+
+  add_executable(test_vu0 tests/test_vu0.c)
+  target_link_libraries(test_vu0 PRIVATE sotc_vu0)
+  target_include_directories(test_vu0 PRIVATE tests)
+  target_compile_options(test_vu0 PRIVATE ${SOTC_PORT_WARNINGS})
+  add_test(NAME test_vu0 COMMAND test_vu0)
 
   # The macros Game code takes from include/port.h.
   add_executable(test_port_h tests/test_port_h.c)

@@ -3,7 +3,7 @@
 #include "port.h"
 #include "object_class.h"
 #include "common.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "gamecore/small_lizard.h"
 
 #define F(p, o) (*(float *)((char *)(p) + (o)))
@@ -1643,41 +1643,6 @@ static void lizardUpdateGround(SmallLizard *a)
     a->x120 = inView(a);
 }
 
-static inline void rotateByQuat(Vec4 *out, Vec4 *q, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
-                         "vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf0, vf8w\n"
-                         : : "r"(v), "r"(q));
-    __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
-}
-
 static inline void reenter(void)
 {
     Vec4 hit[5];
@@ -1687,7 +1652,7 @@ static inline void reenter(void)
     int t2 = isysGetThisSubThread();
     ObjLayout *l2 = GetLayoutClass(t2);
 
-    rotateByQuat(&offset, (Vec4 *)l2->worldQuat, &YUnitVectorInv);
+    vu0_quatRotate(&offset, (Vec4 *)l2->worldQuat, &YUnitVectorInv);
     from.q = *(s128 *)l2->worldPos;
     vu0_add3(&end, &from, &offset);
     if (ClipCollisionDirectCallBack(hit, &from, &end, gcGlobalVar.x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0)
@@ -1807,7 +1772,7 @@ static inline GeoPtr *findSpot(GeoPtr *gp, KiteParam *p, AnimalType *types, int 
     r = scale * size;
     GetDifferencialQuaternionWithNoRegularize(q.f, dir, &YUnitVector, &XUnitVector);
     AI_GetRandomCircleOfsXZ(ofs.f, r, scale);
-    rotateByQuat(ofs.f, q.f, ofs.f);
+    vu0_quatRotate(ofs.f, q.f, ofs.f);
     vu0_add3(from.f, p->pos.f, ofs.f);
     to.q = from.q;
     vu0_scale4(fwd.f, dir, dist);

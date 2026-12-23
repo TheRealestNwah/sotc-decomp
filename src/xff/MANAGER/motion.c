@@ -238,36 +238,6 @@ static inline void quatLerp(void *out, void *a, void *b, float t)
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
-/* The same for x, y and z. */
-static inline void vecLerp(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline float quatDot(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 /* Splits a frame into the two keys around it and the fraction between them. */
 static inline void setFrame(int *i0, int *i1, float *frac, float t, int n)
 {
@@ -350,15 +320,6 @@ static void func_00031210(Vec4 *q, Vec4 *pos, Vec4 *opt, int id, int node, int e
     if (opt != 0 && cls != 0) {
         opt->q = cls->x90.q;
     }
-}
-
-static inline void scale3(Vec4 *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
 }
 
 static inline void sqrtStart(float x)
@@ -979,26 +940,12 @@ int GetMotionColSphereInfoIntFrame(float *out, AnimResource *m, int frame)
         }                                                                                       \
     } while (0)
 
-static inline void Normalize4(VecU *o)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-        "vmul.xyzw vf15, vf14, vf14\n"
-        "vaddy.x vf15, vf15, vf15y\n"
-        "vaddz.x vf15, vf15, vf15z\n"
-        "vaddw.x vf15, vf15, vf15w\n"
-        "vrsqrt Q, vf0w, vf15x\n"
-        "vwaitq\n"
-        "vmulq.xyzw vf15, vf14, Q\n"
-        "sqc2 vf15, 0x0(%0)\n"
-        : : "r"(o) : "memory");
-}
-
 static inline void QuatInter(VecU *o, VecU *a, VecU *b, float t)
 {
     VecU tmp;
     union { float f; int i; } dot;
     tmp.q = b->q;
-    dot.f = quatDot(a, &tmp);
+    dot.f = vu0_dot4(a, &tmp);
     if (dot.i < 0) {
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
             "qmtc2.ni %1, vf6\n"
@@ -1015,7 +962,7 @@ static inline void QuatInter(VecU *o, VecU *a, VecU *b, float t)
         "vmaddw.xyzw vf9, vf6, vf8w\n"
         "sqc2 vf9, 0x0(%0)\n"
         : : "r"(o), "r"(a), "r"(&tmp), "f"(t) : "$8", "memory");
-    Normalize4(o);
+    vu0_normalize4(o);
 }
 
 static inline void getOptionPos(VecU *o, MotionOption *opt, int i)
@@ -1057,8 +1004,8 @@ static void func_00032E98(VecU *q, VecU *v, VecU *s, MotionOption *opt, int fram
         getOptionKey(&qa[0], &va[0], &sa[0], opt, i0);
         getOptionKey(&qa[1], &va[1], &sa[1], opt, i1);
         QuatInter(q, &qa[1], &qa[0], frac);
-        vecLerp(v, &va[1], &va[0], frac);
-        vecLerp(s, &sa[1], &sa[0], frac);
+        vu0_lerp3(v, &va[1], &va[0], frac);
+        vu0_lerp3(s, &sa[1], &sa[0], frac);
     }
 }
 
@@ -2127,40 +2074,6 @@ void GetMotionMatrix(Matrix *out, Vec4 *qout, Skeleton *tree, Vec4 *quats, float
         func_0003D508(0, out, tree, quats, scale);
 }
 
-static inline void matInverse(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2 $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2 $8, vf24\n"
-                         "qmtc2 $9, vf25\n"
-                         "qmtc2 $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 static inline void func_0003D828(int idx, Matrix *out, Skeleton *tree)
 {
     Matrix cur;
@@ -2225,7 +2138,7 @@ static inline void func_0003D828(int idx, Matrix *out, Skeleton *tree)
     iosTransCurrentMatrix(trans.f);
     iosMulCurrentMatrixR(tmp.m[0]);
     iosGetCurrentMatrix(cur.m[0]);
-    matInverse(out[idx].m[0], cur.m[0]);
+    vu0_invert(out[idx].m[0], cur.m[0]);
     if (child != -1)
         func_0003D828(child, out, tree);
     iosPopCurrentMatrix();

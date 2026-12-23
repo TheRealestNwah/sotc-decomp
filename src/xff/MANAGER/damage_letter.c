@@ -1,5 +1,5 @@
 #include "port.h"
-#include "vu0.h"
+#include "vu0_ext.h"
 #include "manager/damage_letter.h"
 
 extern void *memset(void *, int, unsigned int);
@@ -106,21 +106,6 @@ static inline void quatMatrixPinned(void *quat, void *mat, void *trans)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%1)\n"
                          : : "r"(q), "r"(m), "r"(t));
-}
-
-/* |a.xz - b.xz|^2 */
-static inline float dist2xz(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
 }
 
 /* 0 if the definition asks for a line of sight and collision blocks it. */
@@ -279,7 +264,7 @@ static int func_000EA218(DamageCylinderArea *w, DamageClass *dmg, DamageModel *t
     else
         m = ey;
     vp = &vec;
-    if (dist2xz(vp, q) < m * m) {
+    if (vu0_distSqXZ(vp, q) < m * m) {
         {
             /* Pinned: quat[0] goes to $f2 ahead of quat[1] in the Original. */
             register float qx REGPIN("$f2") = w->quat[0];
@@ -439,7 +424,7 @@ static int func_000EAB40(DamageBoxArea *w, DamageClass *dmg, DamageModel *tgt, D
             m = ez;
     }
     vp = &vec;
-    if (dist2xz(vp, q) < m * m) {
+    if (vu0_distSqXZ(vp, q) < m * m) {
         tmp.f.x = w->quat[0];
         tmp.f.y = w->quat[1];
         tmp.f.z = w->quat[2];
