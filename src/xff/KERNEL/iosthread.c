@@ -5,13 +5,15 @@
 
 extern void *memcpy(void *, const void *, unsigned int);
 extern void *memset(void *, int, unsigned int);
-extern void WaitSema(int);
+extern int WaitSema(int);
 extern int SignalSema(int);
 extern int CreateThread(ThreadParam *);
 extern int StartThread(int, void *);
 extern int TerminateThread(int);
 extern int DeleteThread(int);
-extern void SleepThread(void);
+extern int SleepThread(void);
+extern int WakeupThread(int);
+extern int iWakeupThread();
 extern int GetThreadId(void);
 extern void LoaderSysEntryExternalThreadList(int);
 extern short LoaderSysDeleteExternalThreadList(int);
@@ -23,6 +25,7 @@ extern int iosSystemSema;
 extern int D_000408F4;
 extern char RO_000426C8[];
 extern char RO_000426F8[];
+extern char RO_00042730[];
 extern char RO_00042758[];
 extern char _gp[];
 extern ThreadParam B_00050B60[32];
@@ -196,4 +199,64 @@ Thread *iosCreateThreadS(void *entry, int unused, void *partition, int size, int
             iosFree(stack);
     }
     return thread;
+}
+
+int iosStartThread(Thread *t, void *arg)
+{
+    if (t == 0)
+        t = B_000516E0[GetThreadId()];
+    return StartThread(t->tid, arg);
+}
+
+int iosSleepThread(void)
+{
+    return SleepThread();
+}
+
+void iosWakeupThread(Thread *t)
+{
+    if (t == 0)
+        t = B_000516E0[GetThreadId()];
+    if (WakeupThread(t->tid) < 0)
+        iosJumpRecoverPoint(RO_00042730);
+}
+
+int iosiWakeupThread(Thread *t)
+{
+    return iWakeupThread(t->tid);
+}
+
+void iosChangeThreadPriority(Thread *thread, int priority)
+{
+    if (thread == 0)
+        thread = B_000516E0[GetThreadId()];
+    thread->prio = priority;
+}
+
+int iosGetThreadPriority(Thread *t)
+{
+    if (t == 0)
+        t = B_000516E0[GetThreadId()];
+    t->prio = 0;
+    return 0;
+}
+
+int iosDeleteThread(Thread *t)
+{
+    WaitSema(B_00053B04);
+    if (t == 0) {
+        t = B_000516E0[GetThreadId()];
+    }
+    B_00053B00 = 0;
+    B_00053AF4 = t;
+    return WakeupThread(B_00053AF0->tid);
+}
+
+int iosCallBackThreadMgr(void (*a)(int), int b)
+{
+    WaitSema(B_00053B04);
+    B_00053B00 = 1;
+    B_00053AF8 = a;
+    B_00053AFC = b;
+    return WakeupThread(B_00053AF0->tid);
 }
