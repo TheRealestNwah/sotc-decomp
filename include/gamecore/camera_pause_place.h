@@ -106,6 +106,22 @@ typedef struct {
     CamColAttrStatus placeStatus;
 } OnBossCamera;
 
+/* The camera place status work. xNNN fields are not understood yet. */
+typedef struct CameraPlaceStatus {
+    char pad000[0xC];
+    void *x00C;
+    int x010;
+    float x014;
+    int x018;
+    int x01C;
+    char x020[0xA0];
+    long x0C0;
+    char pad0C8[0x8];
+    char x0D0[0x80];
+    char x150[0x60];
+    int x1B0;
+} CameraPlaceStatus;
+
 void doit_camera_pause_rise(PauseRise *s, int *g, void *arg);
 void constructor_camera_pause_rise(void *work);
 void init_camera_pause_rise(PauseRiseSetup *work, char *camera);
