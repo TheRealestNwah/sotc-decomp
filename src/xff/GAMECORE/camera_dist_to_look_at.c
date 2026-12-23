@@ -33,41 +33,6 @@ static int func_000D77D8(DistRewind *r, Camera *cam, CameraManagerView *mgr, flo
 static void func_000D78D8(DistRewind *r, Camera *cam);
 static float func_000D78F8(DistToLookAt *d, Camera *cam, CameraManagerView *mgr, float dt);
 
-/* |a - b| */
-static inline float vecDist(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-/* |a|^2 */
-static inline float vecLen2(void *a)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a) : "$2");
-    return d;
-}
-
 /* Updates the rewind: it begins when the target has been hidden too long and ends when func_000D77D8 lets it. */
 static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, void *coll, float dt)
 {
@@ -96,7 +61,7 @@ static void func_000D7260(DistRewind *r, Camera *cam, CameraManagerView *mgr, vo
                 begin = 1;
             if (begin == 1) {
                 r->state = 2;
-                r->beginDist = vecDist(&cam->now, vis);
+                r->beginDist = vu0_dist3(&cam->now, vis);
                 func_000D78D8(r, cam);
                 r->time = 0.0f;
                 return;
@@ -262,7 +227,7 @@ static int func_000D77D8(DistRewind *r, Camera *cam, CameraManagerView *mgr, flo
         noise = noise * noise;
         vu0_sub3(&v, &r->target, now);
         iosGetExceptAxisVector(&v, &v, &r->dir);
-        return vecLen2(&v) >= noise;
+        return vu0_lengthSq3(&v) >= noise;
     }
     return 0;
 }
@@ -287,7 +252,7 @@ static float func_000D78F8(DistToLookAt *d, Camera *cam, CameraManagerView *mgr,
     if (is_reset_or_lws_movie_or_cutout_game_camera(mgr) == 1)
         reset_time_interp_param_camera_dist_to_look_at(d);
     if (movie) {
-        r = vecDist(movie + 0x230, movie + 0x240);
+        r = vu0_dist3(movie + 0x230, movie + 0x240);
     } else {
         d->interpElapsed += dt;
         r = GAMEUTIL_get_dist_ratio(d->interpElapsed, 0, d->interpTime);
