@@ -83,6 +83,9 @@ add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c render/vu1_mc_common.c 
             render/vu1_mc_solid_pointlight.c render/vu1_mc_solid_water.c render/vu1_mc_shadow_volume.c render/vu1_mc_line.c)
 target_include_directories(sotc_vu1 PUBLIC render)
 target_compile_options(sotc_vu1 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
+# shortcut: the interpreter runs most of what is drawn and is left unoptimized,
+# because at -O2 it stops agreeing with the MC_SKIN translation (test_vu1_mc_skin);
+# find out why before optimizing it or switching to the translations.
 if(UNIX)
   target_link_libraries(sotc_vu1 PUBLIC m)
 endif()
@@ -134,10 +137,10 @@ endfunction()
 # SDK adapters (docs/sdk-adapters.md): the Platform layer's stand-ins for the
 # SDK routines Game code calls.
 add_library(sotc_sdk STATIC sdk/sdk_alloc.c sdk/sdk_iop.c sdk/sdk_cdvd.c sdk/sdk_fileio.c sdk/sdk_sif.c sdk/sdk_sg2.c
-  sdk/sdk_kernel.c sdk/sdk_pad.c sdk/sdk_graph.c sdk/sdk_dma.c sdk/sdk_hostfs.c
+  sdk/sdk_kernel.c sdk/sdk_pad.c sdk/sdk_graph.c sdk/sdk_dma.c sdk/sdk_vif.c sdk/sdk_hostfs.c
   sdk/sdk_mc2.c)
 target_include_directories(sotc_sdk PUBLIC sdk)
-target_link_libraries(sotc_sdk PUBLIC sotc_disc sotc_runtime sotc_sound sotc_platform sotc_render)
+target_link_libraries(sotc_sdk PUBLIC sotc_disc sotc_runtime sotc_sound sotc_platform sotc_render sotc_vu1)
 target_compile_options(sotc_sdk PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Pad mapping from host gamepads and keyboards (ADR 0009); no SDL needed.
@@ -231,7 +234,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0 sdk runtime)
   set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
   target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>
-    -g -Dqsort=game_qsort) # the CRT has its own, which the adapters use
+    -g -Dqsort=game_qsort -Datanf=game_atanf -Dsinf=game_sinf) # the CRT has its own, which the adapters use
   # Keep statics that only the data points at, for tools/port_link.py. Not in
   # files with system headers, whose inline functions would be emitted too.
   foreach(source ${SOTC_LINKED_SOURCES})
@@ -262,7 +265,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_compile_definitions(sotc_loader_c PRIVATE TARGET_PC)
   target_include_directories(sotc_loader_c PRIVATE "${PROJECT_SOURCE_DIR}/../include")
   target_compile_options(sotc_loader_c PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
-  set(SOTC_LINK_LIBS sotc_loader_c sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform)
+  set(SOTC_LINK_LIBS sotc_loader_c sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform sotc_vu1)
   set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_linked_game>")
   foreach(lib ${SOTC_LINK_LIBS})
     list(APPEND SOTC_LINK_INPUTS "$<TARGET_FILE:${lib}>")

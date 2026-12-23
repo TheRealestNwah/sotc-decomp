@@ -1,4 +1,5 @@
 #include "sdk_dma.h"
+#include "sdk_vif.h"
 
 #include <string.h>
 
@@ -15,11 +16,6 @@ static sceDmaChan chans[SDK_DMA_CHANNELS];
 static struct sdk_dma_stats stats;
 
 /* The VIF1 decoder's state within one send. */
-struct vif {
-    struct gs_translator *t;
-    uint32_t direct; /* DIRECT qwords still to come */
-    uint32_t skip;   /* payload words of the last code still to skip */
-};
 
 const struct sdk_dma_stats *sdk_dma_stats(void)
 {
@@ -31,6 +27,7 @@ int sceDmaReset(int mode)
     (void)mode;
     memset(chans, 0, sizeof(chans));
     memset(&stats, 0, sizeof(stats));
+    sdk_vif_reset();
     return 0;
 }
 
@@ -70,87 +67,19 @@ static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords)
     return (const uint8_t *)(uintptr_t)addr;
 }
 
-static void vif_code(struct vif *v, uint32_t w, int *align)
-{
-    uint32_t cmd = (w >> 24) & 0x7F, num = (w >> 16) & 0xFF, imm = w & 0xFFFF;
-
-    switch (cmd) {
-    case 0x00: /* NOP */
-    case 0x01: /* STCYCL */
-    case 0x02: /* OFFSET */
-    case 0x03: /* BASE */
-    case 0x04: /* ITOP */
-    case 0x05: /* STMOD */
-    case 0x06: /* MSKPATH3 */
-    case 0x07: /* MARK */
-    case 0x10: /* FLUSHE */
-    case 0x11: /* FLUSH */
-    case 0x13: /* FLUSHA */
-        break;
-    case 0x20: /* STMASK */
-        v->skip = 1;
-        break;
-    case 0x30: /* STROW */
-    case 0x31: /* STCOL */
-        v->skip = 4;
-        break;
-    case 0x4A: /* MPG: num doublewords of microcode */
-        v->skip = (num ? num : 256) * 2;
-        stats.vif_ignored++;
-        break;
-    case 0x50: /* DIRECT */
-    case 0x51: /* DIRECTHL */
-        v->direct = imm ? imm : 0x10000;
-        *align = 1; /* its data starts at the next qword */
-        break;
-    default:
-        if (cmd >= 0x60) { /* UNPACK: num vectors of (vn + 1) elements, 32 >> vl bits each */
-            uint32_t vn = (cmd >> 2) & 3, vl = cmd & 3, n = num ? num : 256;
-            v->skip = (n * (vn + 1) * (32u >> vl) + 31) / 32;
-        }
-        stats.vif_ignored++;
-        break;
-    }
-}
-
-static void vif_feed(struct vif *v, const uint8_t *data, uint32_t qwords)
-{
-    for (uint32_t q = 0; q < qwords; q++, data += 16) {
-        int align = 0;
-
-        if (v->direct) {
-            if (v->t)
-                gs_translator_gif(v->t, 2, data, 16);
-            v->direct--;
-            stats.vif_direct++;
-            continue;
-        }
-        for (int i = 0; i < 4 && !align; i++) {
-            uint32_t w;
-            memcpy(&w, data + 4 * i, 4);
-            if (v->skip) {
-                v->skip--;
-                continue;
-            }
-            vif_code(v, w, &align);
-        }
-    }
-}
-
-static void emit(sceDmaChan *chan, struct vif *v, const uint8_t *data, uint32_t qwords)
+static void emit(sceDmaChan *chan, const uint8_t *data, uint32_t qwords)
 {
     stats.qwords += qwords;
     if (chan == &chans[SCE_DMA_GIF]) {
-        if (v->t)
-            gs_translator_gif(v->t, 3, data, (size_t)qwords * 16);
+        if (sdk_gs_translator())
+            gs_translator_gif(sdk_gs_translator(), 3, data, (size_t)qwords * 16);
     } else if (chan == &chans[SCE_DMA_VIF1]) {
-        vif_feed(v, data, qwords);
+        sdk_vif_feed(sdk_gs_translator(), data, qwords * 4);
     }
 }
 
 int sceDmaSendN(sceDmaChan *chan, uint32_t addr, uint32_t qwc)
 {
-    struct vif v = { sdk_gs_translator(), 0, 0 };
     const uint8_t *data = dma_ptr(addr, qwc);
 
     if (!data || (chan != &chans[SCE_DMA_VIF1] && chan != &chans[SCE_DMA_GIF])) {
@@ -158,13 +87,12 @@ int sceDmaSendN(sceDmaChan *chan, uint32_t addr, uint32_t qwc)
         return -1;
     }
     stats.sends++;
-    emit(chan, &v, data, qwc);
+    emit(chan, data, qwc);
     return 0;
 }
 
 int sceDmaSend(sceDmaChan *chan, uint32_t addr)
 {
-    struct vif v = { sdk_gs_translator(), 0, 0 };
     uint32_t stack[2];
     int sp = 0, known = 0;
 
@@ -187,11 +115,8 @@ int sceDmaSend(sceDmaChan *chan, uint32_t addr)
         stats.tags++;
         /* With TTE a VIF channel sends the tag's upper half first; outside
          * DIRECT data, where it would be two VIF codes. */
-        if (chan == &chans[SCE_DMA_VIF1] && (chan->chcr & SDK_DMA_CHCR_TTE) && !v.direct) {
-            uint8_t codes[16] = { 0 };
-            memcpy(codes + 8, tag + 8, 8);
-            vif_feed(&v, codes, 1);
-        }
+        if (chan == &chans[SCE_DMA_VIF1] && (chan->chcr & SDK_DMA_CHCR_TTE) && !sdk_vif_in_direct())
+            sdk_vif_feed(sdk_gs_translator(), tag + 8, 2);
         data_addr = addr + 16;
         switch (id) {
         case TAG_REFE:
@@ -228,7 +153,7 @@ int sceDmaSend(sceDmaChan *chan, uint32_t addr)
         data = dma_ptr(data_addr, qwc);
         if (!data)
             break;
-        emit(chan, &v, data, qwc);
+        emit(chan, data, qwc);
         chan->madr = data_addr + qwc * 16;
         chan->tadr = next;
         if (done)
