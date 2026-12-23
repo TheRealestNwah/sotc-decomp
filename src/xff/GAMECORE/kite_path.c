@@ -1,5 +1,6 @@
 /* Kite path work: the path points the small animals (kites) fly between,
  * picked at random inside their area, plus the leader/child path checks. */
+#include "vu0.h"
 #include "common.h"
 #include "gamecore/kite_path.h"
 
@@ -55,95 +56,12 @@ extern char *GetLayoutClass(void *);
 extern void updateUserPathWork(void *, void *);
 extern void *isysGetThisSubThread(void);
 
-
 static inline void initPoint(KitePathPoint *p)
 {
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(p) : "memory");
+    vu0_clear(p);
     p->a = -1;
     p->b = 0;
     p->c = -1;
-}
-
-static inline void vecAddXYZ(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecSubXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecDist(float *a, float *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline float vecLength(float *v)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(v) : "$2", "memory");
-    return d;
-}
-
-static inline void vecNormalize(float *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline void vecUnit(float *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
 }
 
 static inline int samePt(PassPt *a, PassPt *b)
@@ -197,15 +115,6 @@ static inline int checkPathPoint(void *obj, float *pos, float r, float h)
     return 1;
 }
 
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 void Kite_InitKitePathWork(KitePathWork *w, void *obj, float x, float y)
 {
     SObjNode *n = getSObjNode(obj);
@@ -222,7 +131,7 @@ void Kite_InitKitePathWork(KitePathWork *w, void *obj, float x, float y)
     initPoint(&w->pts[3]);
     initPoint(&w->pts[4]);
     initPoint(&w->pts[5]);
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&w->pos) : "memory");
+    vu0_clear(&w->pos);
     w->x = x;
     w->y = y;
     w->e8 = 0;
@@ -238,7 +147,7 @@ void Kite_InitKitePathWork(KitePathWork *w, void *obj, float x, float y)
     s->x = x;
     s->y = y;
     s->s98 = 0;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&s->pos) : "memory");
+    vu0_clear(&s->pos);
     for (i = 9; i >= 0; i--)
         s->list[i] = 0;
     Kite_InitSpecialPathWork(w->special);
@@ -283,28 +192,28 @@ static void func_000ACDF0(char *pt, float *area, char *kite)
         b[2] = -step * 0.5f;
     else
         b[2] = step * 0.5f;
-    vecAddXYZ(off.f, a, b);
+    vu0_add3(off.f, a, b);
     *(int *)(kite + 0x1E4) = sel;
     off.f[1] = (iosGetRandom() - 0.5f) * area[5] * 2.0f;
     {
         float dy;
         float d;
 
-        vecAddXYZ(u.c.np, area, off.f);
+        vu0_add3(u.c.np, area, off.f);
         u.c.o.q = save.q;
         dy = u.c.o.f[1] - u.c.np[1];
         if (dy < 0.0f)
             dy = -dy;
         u.c.np[1] = 0.0f;
         u.c.o.f[1] = 0.0f;
-        d = vecDist(u.c.o.f, u.c.np);
+        d = vu0_dist3(u.c.o.f, u.c.np);
         if (d < dy) {
             if (off.f[1] < 0.0f)
                 d = -d;
             off.f[1] = d;
         }
     }
-    vecAddXYZ((float *)pt, area, off.f);
+    vu0_add3((float *)pt, area, off.f);
     if (++*(int *)(pt + 0x10) > 0xFFFFFF)
         *(int *)(pt + 0x10) = 100;
     *(int *)(pt + 0x14) = *(int *)(kite + 0x1BC + (int)((iosGetRandom() - 0.0001f) * 10.0f) * 4);
@@ -320,12 +229,12 @@ void KiteSpecial_SetNewPathPoint(float *pt, int unused, char *kite, float *targe
     float h;
 
     func_000ACDF0((char *)pt, (float *)(kite + 0x1F0), kite);
-    vecSubXYZ(d, pt, area->center);
+    vu0_sub3(d, pt, area->center);
     dy = d[1];
     d[1] = 0;
     ((VecQ *)dir)->q = ((VecQ *)d)->q;
     {
-        float len = vecLength(d);
+        float len = vu0_length3(d);
         float r = area->radius;
 
         if (r < len) {
@@ -334,8 +243,8 @@ void KiteSpecial_SetNewPathPoint(float *pt, int unused, char *kite, float *targe
 
             lim = (d[1] < r - 50.0f) ? r - 50.0f : r * 0.5f;
             t = AI_GetInterRatio(iosGetRandom(), 0.0f, 1.0f, lim, r);
-            vecNormalize(dir);
-            vecScale(ofs, dir, t);
+            vu0_unit3(dir);
+            vu0_scale4(ofs, dir, t);
             pt[0] = area->center[0] + ofs[0];
             pt[2] = area->center[2] + ofs[2];
         }
@@ -345,11 +254,11 @@ void KiteSpecial_SetNewPathPoint(float *pt, int unused, char *kite, float *targe
         ofs[1] = h;
         pt[1] = area->center[1] + ofs[1];
     }
-    if (30.0f < vecDist(target, pt)) {
-        vecSubXYZ(ofs, pt, target);
-        vecNormalize(ofs);
-        vecScale(ofs, ofs, 30.0f);
-        vecAddXYZ(pt, target, ofs);
+    if (30.0f < vu0_dist3(target, pt)) {
+        vu0_sub3(ofs, pt, target);
+        vu0_unit3(ofs);
+        vu0_scale4(ofs, ofs, 30.0f);
+        vu0_add3(pt, target, ofs);
     }
 }
 
@@ -409,11 +318,11 @@ int Kite_GetPassageWork(int unused, void *owner, int *kite, PassWork *w, int fla
         pw0 = getPassageWork(owner, 0);
         pw1 = getPassageWork(owner, 1);
     }
-    vecUnit(a.pos);
+    vu0_clear(a.pos);
     a.area = -1;
     a.pt = 0;
     a.idx = -1;
-    vecUnit(b.pos);
+    vu0_clear(b.pos);
     b.area = -1;
     b.pt = 0;
     b.idx = -1;
@@ -558,7 +467,7 @@ void AI_UpdateLeaderPathWork(void *path, char *w)
         updateUserPathWork(*(void **)(w + 0xF0), path);
         return;
     }
-    vecAddXYZ(pos, (float *)pw, (float *)(w + 0x1A0));
+    vu0_add3(pos, (float *)pw, (float *)(w + 0x1A0));
     *(int *)(pw + 0x98) = checkPathPoint(*(void **)(pw + 0xC8), pos, *(float *)(pw + 0x90), *(float *)(pw + 0x94));
 }
 
@@ -576,7 +485,7 @@ void AI_UpdateChildPathWork(char *work)
     height = *(float *)(work + 0xE4);
     r2 = radius * radius;
     pos.q = *(s128 *)(work + 0x10);
-    vecAdd(pos.f, pos.f, (float *)(work + 0xD0));
+    vu0_add4(pos.f, pos.f, (float *)(work + 0xD0));
     *(int *)(work + 0xE8) = 0;
     *(int *)(work + 0xEC) = 0;
     half = height * 0.5f;
