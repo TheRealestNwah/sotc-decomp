@@ -1,10 +1,18 @@
+/* Depth fog drawn as layered full-screen sprites, and its parameters. */
 typedef unsigned long u64;
-typedef struct { float x, y, z, w; } V __attribute__((aligned(16)));
-typedef union { V v; int i[4]; } U;
+typedef struct {
+    float x, y, z, w;
+} V __attribute__((aligned(16)));
+typedef union {
+    V v;
+    int i[4];
+} U;
 
 extern int D_0013655C;
 extern float D_00136560;
 extern float D_00136564;
+extern unsigned char D_00136568[];
+extern unsigned char D_0013656C[];
 extern float D_00136570;
 
 extern int getDrawScreenWidth(void);
@@ -53,7 +61,8 @@ void zFog(void)
         memset(&pos, 0, sizeof(pos));
         pos.i[3] = (i << 7) / D_0013655C;
         col = pos;
-        pos.v = (V){0.0f, 0.0f, ((D_00136570 - D_00136564) - D_00136560) + D_00136560 * i / D_0013655C, 1.0f};
+        pos.v = (V){0.0f, 0.0f,
+                    ((D_00136570 - D_00136564) - D_00136560) + D_00136560 * i / D_0013655C, 1.0f};
         __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                              "lqc2 vf14, 0x0(%1)\n"
                              "lqc2 vf15, 0x10(%1)\n"
@@ -64,7 +73,9 @@ void zFog(void)
                              "vmaddaz.xyzw ACC, vf16, vf8z\n"
                              "vmaddw.xyzw vf10, vf17, vf8w\n"
                              "sqc2 vf10, 0x0(%0)\n"
-                             : : "r"(&pos), "r"(m) : "memory");
+                             :
+                             : "r"(&pos), "r"(m)
+                             : "memory");
         pos.v.z /= pos.v.w;
         spriteNoTexFast(rect[0], rect[1], rect[2], rect[3], (unsigned int)pos.v.z, &col, 1);
     }
@@ -72,4 +83,48 @@ void zFog(void)
     bgDraw();
     iosSetRootDC();
     iosDlPopLayer();
+}
+
+void *getZFogDivide(void)
+{
+    return &D_0013655C;
+}
+
+void *getZFogWidth(void)
+{
+    return &D_00136560;
+}
+
+void *getZFogFarMargin(void)
+{
+    return &D_00136564;
+}
+
+void *getZFogFar(void)
+{
+    return &D_00136570;
+}
+
+void *getZFogScissorMargin(void)
+{
+    return D_00136568;
+}
+
+void *getBgFogOffset(void)
+{
+    return D_0013656C;
+}
+
+void setZFogFar(float far)
+{
+    D_00136570 = far;
+}
+
+void zFogInit(void)
+{
+}
+
+float getZFogNear(void)
+{
+    return (D_00136570 - D_00136564) - D_00136560;
 }

@@ -49,6 +49,10 @@ typedef struct {
         f32 rotation;
         SpriteFlags flags;
         unsigned long bits;
+        struct {
+            f32 rotation;
+            s8 priority;
+        } order;
     } u48;
 } Sprite;
 
@@ -63,5 +67,17 @@ void spriteDrawSpriteST(Sprite *s, s32 mode, f32 scaleX, f32 scaleY, f32 alpha);
 void spriteDrawSpriteUV2(Sprite *s, f32 *v, f32 brightness, f32 alpha);
 void spriteDrawSpriteST2(Sprite *s, f32 *v, f32 brightness, f32 alpha);
 void *spriteCreateObject(void *heap, SpriteTexture *tex);
+void spriteDeleteObject(Sprite *s);
+void spriteSetPosition(Sprite *s, f32 x, f32 y);
+void spriteSetTextureCoordinateST(Sprite *s, f32 u, f32 v, f32 w, f32 h);
+void spriteSetTextureCoordinateSTFromUV(Sprite *s, f32 u, f32 v, f32 w, f32 h);
+void spriteSetTextureCoordinateUV(Sprite *s, f32 u, f32 v, f32 w, f32 h);
+void spriteSetColor(Sprite *s, s32 r, s32 g, s32 b, s32 a);
+void spriteSetScale(Sprite *s, f32 x, f32 y);
+void spriteSetRotation(Sprite *s, f32 rotation);
+void spriteSetBlendMode(Sprite *s, u32 mode, u32 source, u32 destination);
+void spriteSetFade(Sprite *s, f32 fade);
+void spriteSetPriority(Sprite *s, s8 priority);
+void *getSpriteDispFlag(void);
 
 #endif /* MANAGER_SPRITE_H */
