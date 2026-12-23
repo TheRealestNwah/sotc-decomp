@@ -204,7 +204,7 @@ typedef struct SmallLizard {
     char x014[0x4];
     float x018;
     char pad01C[0x4];
-    char x020[0x10];
+    Vec4 x20;
     float x030;
     float x034;
     char pad038[0x8];
@@ -252,7 +252,10 @@ typedef struct SmallLizard {
     float x1B0;
     char x1B4[0x8];
     int x1BC;
-    Vec4 x1C0;
+    float x1C0;
+    int x1C4;
+    char pad1C8[0x4];
+    int x1CC;
     float x1D0;
     int x1D4;
     int x1D8;
