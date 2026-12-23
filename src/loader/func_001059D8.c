@@ -1,19 +1,15 @@
-/* Parked attempt: 42 words differ. The Original keeps the space constant in
-   one register for the whole function ($t0, saved across PutFont), indexes
-   the first test by row*60 and the line start by row*15*4, and counts rows
-   in $fp; this draft hoists the constant per row and keeps the row in $t0.
-   Trailing-space scan as an entry test plus a do/while on a char pointer
-   gives the Original's loop shape and length. */
-#ifdef NONMATCHING
+/* Draws the 60 by 40 character screen, one dimmed character at a time, skipping spaces. A row longer than the screen is
+ * scrolled left by D_0013A168, which is pulled back when no row reaches that far any more. */
 struct Cell {
-    int attr;
+    int attr; /* Colour: r, g and b from the top byte down. */
     char c;
     char pad[3];
 };
 
 extern struct Cell D_0013ED90[][60];
 extern int D_0013A168;
-extern float D_00139D80;
+/* 0.8f in the Original's literal pool: the Loader splice doesn't take constants from C yet. */
+extern const float D_00139D80;
 extern int D_0013A150;
 extern int D_0013A154;
 extern int D_0013A158;
@@ -26,46 +22,36 @@ void func_001059D8(void)
     int max;
     int start;
     int col;
-    struct Cell *p;
-    float k;
 
     max = 60;
     for (row = 0; row < 40; row++) {
-        len = 59;
-        if (((struct Cell *)D_0013ED90)[row * 60 + len].c == ' ') {
-            char *q = &D_0013ED90[row][59].c;
-            do {
-                q -= 8;
-                len--;
-                if (*q != ' ')
-                    break;
-            } while (len >= 0);
-        }
+        for (len = 59; D_0013ED90[row][len].c == ' ' && len >= 0; len--)
+            ;
         len++;
-        if (len > max) {
+        if (len > max)
             max = len;
-        }
-        start = 0;
-        if (len >= 60) {
+        if (len < 60)
+            start = 0;
+        else if (len - D_0013A168 - 60 < 0)
             start = len - 60;
-            if (len - 60 - D_0013A168 >= 0) {
-                start = D_0013A168;
-            }
-        }
-        k = D_00139D80;
-        p = &D_0013ED90[row][start];
-        for (col = 0; col < 60; col++, p++) {
-            if (p->c != ' ') {
-                int a = *(volatile int *)&p->attr;
-                D_0013A154 = ((a >> 16) & 0xFF) * k;
-                D_0013A150 = (int)((unsigned int)a >> 24) * k;
-                D_0013A158 = ((a >> 8) & 0xFF) * k;
-                PutFont(p->c, col * 10 - 300, row * 10 - 200);
+        else
+            start = D_0013A168;
+        for (col = 0; col < 60; col++) {
+            struct Cell *cells = &D_0013ED90[row][start];
+
+            if (cells[col].c != ' ') {
+                int attr = cells[col].attr;
+
+                D_0013A150 = (attr >> 24) & 0xFF;
+                D_0013A154 = (attr >> 16) & 0xFF;
+                D_0013A158 = (attr >> 8) & 0xFF;
+                D_0013A150 *= D_00139D80;
+                D_0013A154 *= D_00139D80;
+                D_0013A158 *= D_00139D80;
+                PutFont(cells[col].c, col * 10 - 300, row * 10 - 200);
             }
         }
     }
-    if (max - D_0013A168 - 60 < 0) {
+    if (max - D_0013A168 - 60 < 0)
         D_0013A168 = max - 60;
-    }
 }
-#endif
