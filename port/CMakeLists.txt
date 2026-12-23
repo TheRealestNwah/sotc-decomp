@@ -101,7 +101,7 @@ target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Runtime core: game memory (ADR 0022) and EE threads as fibers (ADR 0014).
 add_library(sotc_runtime STATIC runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
-  runtime/module_data.c)
+  runtime/module_data.c runtime/port_stub.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
@@ -284,6 +284,12 @@ if(BUILD_TESTING)
   target_include_directories(test_vu0 PRIVATE tests)
   target_compile_options(test_vu0 PRIVATE ${SOTC_PORT_WARNINGS})
   add_test(NAME test_vu0 COMMAND test_vu0)
+
+  add_executable(test_vu0_gpr tests/test_vu0_gpr.c)
+  target_link_libraries(test_vu0_gpr PRIVATE sotc_vu0)
+  target_include_directories(test_vu0_gpr PRIVATE tests)
+  target_compile_options(test_vu0_gpr PRIVATE ${SOTC_PORT_WARNINGS})
+  add_test(NAME test_vu0_gpr COMMAND test_vu0_gpr)
 
   # The macros Game code takes from include/port.h.
   add_executable(test_port_h tests/test_port_h.c)
