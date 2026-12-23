@@ -105,7 +105,7 @@ target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Runtime core: game memory (ADR 0022) and EE threads as fibers (ADR 0014).
 add_library(sotc_runtime STATIC runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
-  runtime/module_data.c runtime/port_stub.c)
+  runtime/module_data.c runtime/port_stub.c runtime/ps2_call.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
@@ -348,6 +348,13 @@ if(BUILD_TESTING)
   add_test(NAME test_spu2 COMMAND test_spu2 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_sd_spu2 COMMAND test_sd_spu2 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME test_sg2drv COMMAND test_sg2drv "${SOTC_PORT_DISC_IMAGE}" WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+  add_executable(test_ps2_call tests/test_ps2_call.c)
+  target_link_libraries(test_ps2_call PRIVATE sotc_runtime)
+  target_include_directories(test_ps2_call PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+  target_compile_definitions(test_ps2_call PRIVATE TARGET_PC)
+  # No ${SOTC_PORT_WARNINGS}: PS2_KINDS uses _Generic on values of any type.
+  add_test(NAME test_ps2_call COMMAND test_ps2_call WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
   foreach(test test_fiber test_ee_kernel)
     add_executable(${test} tests/${test}.c)

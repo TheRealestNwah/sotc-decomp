@@ -2815,7 +2815,7 @@ static inline void updateSphere(void *object, CharacterClass *c, CharAnim *playi
     out = &c->finderSphere;
     if (c->sphereFunc != 0) {
         int kept =
-            c->sphereFunc(out, object, smooth, step, c->sphereArgument);
+            PS2_CALL(c->sphereFunc, out, object, smooth, step, c->sphereArgument);
         register void *self REGPIN("$4") = object;
 
         if (kept == 0)

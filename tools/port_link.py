@@ -14,6 +14,7 @@ The output holds names from the owner's copy: it stays in the build folder.
 """
 
 import argparse
+import concurrent.futures
 import os
 import re
 import struct
@@ -21,10 +22,11 @@ import subprocess
 from pathlib import Path
 
 try:
-    from tools import module_data
+    from tools import module_data, proto_check
     from tools.xff2 import parse
 except ImportError:  # run as a script
     import module_data
+    import proto_check
     from xff2 import parse
 
 MODULES = ("KERNEL", "MANAGER", "GAMECORE")
@@ -219,12 +221,54 @@ def exports(xff: bytes) -> tuple[set[str], set[str]]:
     return functions, variables
 
 
+SIGNATURE = {"void": "v", "int": "i", "float": "f", "double": "d", "int64": "l"}
+
+
+def signatures(irs: list[str]) -> tuple[dict[str, str], set[str]]:
+    """From the Game code's IR: each function's "r:params" for port_ps2_call,
+    and the statics whose address something takes."""
+    found: dict[str, str] = {}
+    statics: set[str] = set()
+    taken: set[str] = set()
+    for ir in irs:
+        local, _ = proto_check.parse_ir(ir)
+        for name, ((ret, params), internal) in local.items():
+            if internal:
+                statics.add(name)
+            # A struct argument or result: left to be called as written.
+            if (
+                ret in SIGNATURE
+                and all(p in SIGNATURE for p in params)
+                and not (
+                    internal and name in found  # an extern of the same name wins
+                )
+            ):
+                found[name] = f"{SIGNATURE[ret]}:{''.join(SIGNATURE[p] for p in params)}"
+        for line in ir.splitlines():
+            if not line.startswith(("define", "declare", "!")):
+                taken.update(re.findall(r'@(?:"\\01)?"?([\w.$]+)"?(?![\w.$"(])', line))
+    return found, statics & taken
+
+
+def compile_irs(sources: list[Path]) -> list[str]:
+    clang = proto_check.find_clang()
+    if clang is None:
+        raise SystemExit("port_link: clang not found")
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(lambda p: proto_check.compile_ir(clang, p), sources))
+    for path, (_, error) in zip(sources, results, strict=True):
+        if error:
+            raise SystemExit(f"port_link: {path}: {error.strip().splitlines()[0]}")
+    return [ir for ir, _ in results]
+
+
 def stubs(
     functions: list[str],
     variables: list[str],
     table: list[str],
     data: set[str],
     exported: list[str],
+    signatures: list[tuple[str, str]] = (),
 ) -> str:
     """The C for the stubs and the resolver. `table` is every name the data
     points at, `data` the ones among them that are variables."""
@@ -244,6 +288,19 @@ def stubs(
         f"extern unsigned char {n}[];" if n in data else f"extern void {n}(void);"
         for n in table
         if n not in local
+    ]
+    lines += [f"extern void {n}(void);" for n, _ in signatures if n not in local | set(table)]
+    lines += [
+        "",
+        "/* port/runtime/ps2_call.h */",
+        "struct PortSignature {",
+        "    void (*fn)(void);",
+        "    const char *signature;",
+        "} port_signatures[] = {",
+        *[f'    {{{n}, "{s}"}},' for n, s in signatures],
+        "    {0, 0},",
+        "};",
+        f"const int port_signature_count = {len(signatures)};",
     ]
     lines += [
         "",
@@ -397,6 +454,18 @@ def main() -> int:
     defined |= set(imports)
     (args.out / "imports.s").write_text(import_block(imports, args.symbol_prefix), newline="\n")
 
+    # Every Game function port_ps2_call may be handed, statics included.
+    found, taken = signatures(compile_irs(sources))
+    for name in sorted(taken & set(unique)):
+        path, symbol = unique[name]
+        if name not in defined:
+            externalize(path, {symbol})
+            defined.add(name)
+    ambiguous = sorted(taken & set(statics) - set(unique))
+    if ambiguous:
+        print(f"port_link: statics called as written, several share a name: {' '.join(ambiguous)}")
+    typed = sorted((n, s) for n, s in found.items() if n in defined and n not in LIBC)
+
     variables = sorted(n for n in missing if n in in_data or module_data.PLACEHOLDER.match(n))
     functions = sorted(missing - set(variables))
     table = sorted(
@@ -410,7 +479,7 @@ def main() -> int:
     table = sorted(set(table) | set(exported))
     data = bound | set(variables) | set(imports)
     # A renamed name is declared (and resolved) as the name it stands for.
-    text = stubs(functions, variables, table, data, exported)
+    text = stubs(functions, variables, table, data, exported, typed)
     text += "const char *const port_import_names[] = {\n"
     text += "".join(f'    "{n}",\n' for n in imports) + "    0,\n};\n"
     if args.symbol_prefix:

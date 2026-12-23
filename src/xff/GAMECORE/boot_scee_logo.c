@@ -1,5 +1,6 @@
 /* The boot logo sprite menu: fades the logo in, holds it and fades it out. */
 
+#include "port.h"
 #include "gc_global.h"
 
 typedef struct { int a; int *run; int mode; int c; } SpriteParam;
@@ -59,7 +60,7 @@ void bootscelogo(void *arg)
             cont = 0;
             break;
         }
-        (*(void (**)(void *, int, int, int, float))(m + 0x28))(t, 1, 0, 0, gcGlobalVar.realDelta);
+        PS2_CALL((*(void (**)(void *, int, int, int, float))(m + 0x28)), t, 1, 0, 0, gcGlobalVar.realDelta);
         (*(void (**)(void *))(m + 0x2C))(t);
         scrRun();
     } while (cont);

@@ -64,6 +64,18 @@ def test_mismatches(tmp_path):
     }
 
 
+def test_mixed_pointer_calls(tmp_path):
+    source = """
+    void mixed(void (*f)(int, float)) { f(1, 1.0f); }
+    void ints(void (*f)(int, int)) { f(1, 2); }
+    """
+    path = tmp_path / "a.c"
+    path.write_text(source)
+    ir, error = proto_check.compile_ir(proto_check.find_clang(), path)
+    assert error is None, error
+    assert proto_check.mixed_pointer_calls(ir) == ["mixed"]
+
+
 def test_ignored_results_are_fine():
     assert proto_check.problem(("void", ()), ("int", ()), read=False) is None
     assert proto_check.problem(("float", ()), ("void", ()), read=False) == "return type"

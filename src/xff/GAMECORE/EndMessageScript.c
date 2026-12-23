@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gc_global.h"
 
 typedef struct { int pad0[2]; float *time; int pad1; } SpriteParam;
@@ -43,13 +44,13 @@ void EndMessageScript(SpriteParam *parameters)
                 running = 0;
             }
         }
-        menu->exec(thread, gcGlobalVar.realDelta, time <= 0.0f, endMessagePad, &running);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, time <= 0.0f, endMessagePad, &running);
         menu->draw(thread);
         scrRun();
     }
     SpriteMenuSetDispFlagAll(thread, 0);
     while (SpriteMenuIsFadeCheckAllLayer(thread)) {
-        menu->exec(thread, gcGlobalVar.realDelta, 0, 0, 0);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, 0, 0, 0);
         menu->draw(thread);
         scrRun();
     }

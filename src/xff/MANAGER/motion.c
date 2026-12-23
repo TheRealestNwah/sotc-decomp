@@ -2449,13 +2449,13 @@ static inline void func_0003DB80(int idx, Skeleton *model, char *mats, MotionNod
     child = node->child;
     if (node->parent == -1)
         (*count)++;
-    else if (cb(ctx, a, 0, node->pos.f[2] * b) != 0)
+    else if (PS2_CALL(cb, ctx, a, 0, node->pos.f[2] * b) != 0)
         (*count)++;
     iosSetCurrentMatrix(mats + off);
     if (child != -1)
         func_0003DB80(child, model, mats, cb, a, ctx, count, b);
     else
-        cb(ctx, a, 1, node->pos.f[2] * b);
+        PS2_CALL(cb, ctx, a, 1, node->pos.f[2] * b);
     iosPopCurrentMatrix();
     if (sibling != -1)
         func_0003DB80(sibling, model, mats, cb, a, ctx, count, b);

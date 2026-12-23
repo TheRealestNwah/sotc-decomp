@@ -697,7 +697,7 @@ void optionMenuScript(SpriteParam *parameters)
         if (optionMenuStep(thread, menu, &om)) {
             break;
         }
-        menu->exec(thread, gcGlobalVar.realDelta, ready | om.unk10, optionMenuPad, &om);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, ready | om.unk10, optionMenuPad, &om);
         menu->draw(thread);
         anim = texAnimationOne(mop, anim, gcGlobalVar.realDelta);
         scrRun();
