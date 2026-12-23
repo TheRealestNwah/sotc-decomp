@@ -138,7 +138,7 @@ void nico_playerRootReverseByZRot(void *obj)
         Quad inv;
 
         vu0_quatConj(inv, q);
-        pos = (float *)(c + 0x6D0);
+        pos = ((ObjCharacter *)c)->parentOffset;
         quatRotate(pos, inv, pos);
     }
     vu0_quatMul(q, ((ObjLayout *)GetLayoutClass(obj))->worldQuat, q);
@@ -158,22 +158,22 @@ static void func_0007D588(void *obj)
 /* Motion shift callback: takes the pending omake item and grants it. */
 static void T_0007D5B0(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)();
-    int v = *(int *)(w + 0x148);
+    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)();
+    int v = *(int *)&w->foundItem;
 
-    *(int *)(w + 0x148) = 0;
-    *(int *)(w + 0x14C) = v;
+    *(int *)&w->foundItem = 0;
+    *(int *)&w->heldItem = v;
     nico_setOmakeItemFlag(v, p);
 }
 
 /* Motion shift callback: uses the held omake item. */
 static void T_0007D5E8(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)();
+    PlayerWork *w = ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)();
 
-    nico_getOmakeItem(*(int *)(w + 0x14C), p);
-    *(int *)(w + 0x148) = 0;
-    *(int *)(w + 0x14C) = 0;
+    nico_getOmakeItem(*(int *)&w->heldItem, p);
+    *(int *)&w->foundItem = 0;
+    *(int *)&w->heldItem = 0;
 }
 
 /* Motion shift callback: deletes the omake item. */
@@ -258,13 +258,13 @@ static void T_0007D708(void *obj)
 /* Motion shift callback: starts sending damage. */
 static void T_0007D848(void)
 {
-    *(int *)(((char *(*)())GetSCRCharaAIWorkPtr)() + 0xE0) = 1;
+    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->sendDamage = 1;
 }
 
 /* Motion shift callback: stops sending damage. */
 static void T_0007D870(void)
 {
-    *(int *)(((char *(*)())GetSCRCharaAIWorkPtr)() + 0xE0) = 0;
+    ((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->sendDamage = 0;
 }
 
 /* Motion shift callback: sends one attack message. */
@@ -311,10 +311,10 @@ static void T_0007D9B0(void)
 /* Motion shift callback: sets up the weapon object. */
 static void T_0007D9D8(void *p)
 {
-    char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0x60;
+    HeldWeapons *w = &((PlayerWork *(*)())GetSCRCharaAIWorkPtr)()->held;
 
-    if (*(int *)(w + 0x18) == 0)
-        *(int *)(w + 0x18) = SCRSetupWeaponPlayer(p, *(int *)(w + 0x10));
+    if (w->weaponObj == 0)
+        *(int *)&w->weaponObj = SCRSetupWeaponPlayer(p, w->weapon);
 }
 
 /* Motion shift callback: puts the weapon away for the empty hand. */
@@ -387,7 +387,7 @@ static unsigned int func_0007DC80(void *obj)
     if (m == 0) {
         return 0;
     }
-    return (*(unsigned int *)(m + 0x6C) >> 15) & 7;
+    return (((MotionDef *)m)->flags6C >> 15) & 7;
 }
 
 /* Does nothing. */

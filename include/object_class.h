@@ -259,7 +259,8 @@ typedef struct {
     float syncLength; /* 0x738 */
     char pad73C[0x14];
     int controlMode; /* 0x750 */
-    char pad754[0x1FC];
+    char pad754[0xC];
+    char control[0x1F0]; /* 0x760: CharaControl */
     void *controlTarget; /* 0x950 */
     char pad954[0xC];
     void *controlSource; /* 0x960 */

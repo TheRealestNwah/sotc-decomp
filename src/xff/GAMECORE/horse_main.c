@@ -1,3 +1,4 @@
+#include "control_class.h"
 #include "gc_global.h"
 #include "gamecore/horse_work.h"
 #include "object_class.h"
@@ -359,7 +360,8 @@ void nico_horseBodyExpression(int obj)
 #define PRM (w->param)
 #define DT gcGlobalVar.animeDelta
 #define MODE (cc->controlMode)
-#define CTRL (*(unsigned long *)(d + 0x1C0))
+#define SCRIPT_BITS(control) (*(unsigned long *)&((CharaControl *)(control))->scriptBits)
+#define CTRL SCRIPT_BITS(d)
 #define BIT(s) (1L << (s)->status)
 
 #define IS_RUN(m) (ControlMode_HORSE_RUN == (m) || ControlMode_HORSE_TURN_RUN == (m))
@@ -402,7 +404,7 @@ static void func_00058000(int obj, char *d)
     float cur;
 
     tick = 0;
-    fp = (float *)(d + 0x80);
+    fp = (float *)&((CharaControl *)d)->prev;
     self = obj;
     w = GetSCRCharaAIWorkPtr(self);
     lay = GetLayoutClass(self);
@@ -415,7 +417,7 @@ static void func_00058000(int obj, char *d)
         ObjCharacter *rider;
         int i;
 
-        maskFlags((unsigned long *)(d + 0x1C0),
+        maskFlags((unsigned long *)&((CharaControl *)d)->scriptBits,
                   BIT(ScriptCtrlDef_SCRPlayerBreakDown) | BIT(ScriptCtrlDef_SCRPlayerLifeEmpty) |
                   BIT(ScriptCtrlDef_SCRPlayerWeaponChangeExec));
         n = SH_HandleCutCtrlmodeListDEFAULT.n;
@@ -465,7 +467,7 @@ static void func_00058000(int obj, char *d)
             }
         }
     }
-    if (*(int *)(fp + 13) != 0) {
+    if (((CtrlInput *)fp)->trigger34 != 0) {
         {
             float *p = &w->accelTimes[2];
 
@@ -550,14 +552,14 @@ static void func_00058000(int obj, char *d)
         if (IS_RUN(MODE) && tick == 0) {
             float lim = cc->rateMax * PRM->overSpeedRate;
 
-            if (lim < *(float *)(ccw + 0x1C)) {
+            if (lim < ((MotionState *)ccw)->rate) {
                 CTRL |= BIT(ScriptCtrlDef_SCRSlowDown);
-            } else if (*(int *)(fp + 14) != 0 && lim - 0.01f < *(float *)(ccw + 0x1C)) {
-                *(int *)(fp + 13) = 0;
-                *(int *)(fp + 14) = 0;
-                *(int *)(fp + 15) = 0;
-                *(int *)(fp + 16) = 0;
-                *(int *)(fp + 17) = 0;
+            } else if (((CtrlInput *)fp)->on38 != 0 && lim - 0.01f < ((MotionState *)ccw)->rate) {
+                ((CtrlInput *)fp)->trigger34 = 0;
+                ((CtrlInput *)fp)->on38 = 0;
+                *(int *)&((CtrlInput *)fp)->hold3C = 0;
+                ((CtrlInput *)fp)->release40 = 0;
+                *(int *)&((CtrlInput *)fp)->last44 = 0;
                 *(int *)(fp + 1) = 0;
             }
         }
@@ -573,7 +575,7 @@ static void func_00058000(int obj, char *d)
             int i;
 
             sel = 0;
-            flags = CTRL | *(unsigned long *)(d + 0x1C8);
+            flags = CTRL | ((CharaControl *)d)->outsideBits;
             for (i = 0; i < n; i++, e += 0x10) {
                 int r = CheckControlDef(self, cc2, d, e);
 
@@ -634,7 +636,7 @@ static void func_00058000(int obj, char *d)
                 if (ATTR(g) == 0x08000000 || pass == 1) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
                         func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[0]);
-                        *(int *)(fp + 13) = 0;
+                        ((CtrlInput *)fp)->trigger34 = 0;
                         w->walkShiftUp = 0;
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseKicked);
@@ -648,7 +650,7 @@ static void func_00058000(int obj, char *d)
                         func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[1]);
                         if (ControlMode_HORSE_RUN_N == MODE || ControlMode_HORSE_TURN_RUN_N == MODE ||
                             ControlMode_HORSE_RUN == MODE || ControlMode_HORSE_TURN_RUN == MODE) {
-                            *(int *)(fp + 13) = 0;
+                            ((CtrlInput *)fp)->trigger34 = 0;
                             w->trotShiftUp = 0;
                             CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                             CTRL &= ~BIT(ScriptCtrlDef_SCRHorseKicked);
@@ -783,11 +785,11 @@ static void func_00058000(int obj, char *d)
                                  dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseSuperShiftUp)) {
                                 if (func_0005A750(self, (char *)hit0, (u_long128 *)edge, hitA, hitB, fp, d,
                                         (unsigned int *)sel, PRM->standWallDist, &dist, &ang) != 0) {
-                                    *(int *)(fp + 13) = 0;
-                                    *(int *)(fp + 14) = 0;
-                                    *(int *)(fp + 15) = 0;
-                                    *(int *)(fp + 16) = 0;
-                                    *(int *)(fp + 17) = 0;
+                                    ((CtrlInput *)fp)->trigger34 = 0;
+                                    ((CtrlInput *)fp)->on38 = 0;
+                                    *(int *)&((CtrlInput *)fp)->hold3C = 0;
+                                    ((CtrlInput *)fp)->release40 = 0;
+                                    *(int *)&((CtrlInput *)fp)->last44 = 0;
                                     res = 1;
                                     *(int *)(fp + 1) = 0;
                                     CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
@@ -813,11 +815,11 @@ static void func_00058000(int obj, char *d)
                                 dldResolve((unsigned int *)(sel + 4)) != (char *)ScriptCtrlDef_SCRHorseDash &&
                                 dldResolve((unsigned int *)(sel + 4)) != (char *)ScriptCtrlDef_SCRDash && res == 1 &&
                                 dist < PRM->cancelDist && PRM->cancelAngle < fabsf(ang * 57.29578f)) {
-                                *(int *)(fp + 13) = 0;
-                                *(int *)(fp + 14) = 0;
-                                *(int *)(fp + 15) = 0;
-                                *(int *)(fp + 16) = 0;
-                                *(int *)(fp + 17) = 0;
+                                ((CtrlInput *)fp)->trigger34 = 0;
+                                ((CtrlInput *)fp)->on38 = 0;
+                                *(int *)&((CtrlInput *)fp)->hold3C = 0;
+                                ((CtrlInput *)fp)->release40 = 0;
+                                *(int *)&((CtrlInput *)fp)->last44 = 0;
                                 *(int *)(fp + 1) = 0;
                                 CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                                 CTRL &= ~BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
@@ -971,12 +973,12 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
                 b[16] = 0;
                 b[17] = 0;
                 b[1] = 0;
-                ((LI *)(d + 0x1C0))->l &= ~(1L << ScriptCtrlDef_SCRHorseShiftUp->status);
-                ((LI *)(d + 0x1C0))->l &= ~(1L << ScriptCtrlDef_SCRHorseRepeateAccele->status);
-                ((LI *)(d + 0x1C0))->l &= ~(1L << ScriptCtrlDef_SCRHorseKicked->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseShiftUp->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseRepeateAccele->status);
+                ((LI *)&((CharaControl *)d)->scriptBits)->l &= ~(1L << ScriptCtrlDef_SCRHorseKicked->status);
             }
         }
-        ((LI *)(d + 0x1C0))->l |= 1L << ScriptCtrlDef_SCRSlowDown->status;
+        ((LI *)&((CharaControl *)d)->scriptBits)->l |= 1L << ScriptCtrlDef_SCRSlowDown->status;
         return 1;
     }
     return 0;
@@ -987,7 +989,7 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
    the gcGlobalVar float load. */
 #define WU(m) (((LI *)&w->m)->i)
 #define WFU(m) (((LI *)&w->m)->f)
-#define CTRLU (((LI *)(d + 0x1C0))->l)
+#define CTRLU (((LI *)&((CharaControl *)d)->scriptBits)->l)
 
 static int func_0005A320(int obj, float *in, char *d, float ang)
 {
@@ -1163,11 +1165,11 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
         }
     }
     if (ai->turn == 1) {
-        *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRStopR->status;
-        *(unsigned long *)(ctrl + 0x1C0) &= ~(1L << ScriptCtrlDef_SCRStopL->status);
+        SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRStopR->status;
+        SCRIPT_BITS(ctrl) &= ~(1L << ScriptCtrlDef_SCRStopL->status);
     } else {
-        *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRStopL->status;
-        *(unsigned long *)(ctrl + 0x1C0) &= ~(1L << ScriptCtrlDef_SCRStopR->status);
+        SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRStopL->status;
+        SCRIPT_BITS(ctrl) &= ~(1L << ScriptCtrlDef_SCRStopR->status);
     }
     return 1;
 ret0:
@@ -1214,7 +1216,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
             unsigned long d;
             int right;
 
-            d = *(unsigned long *)(ctrl + 0x1C0);
+            d = SCRIPT_BITS(ctrl);
             if (CTRLBIT(d, ScriptCtrlDef_SCRGoR))
                 right = 1;
             else if (CTRLBIT(d, ScriptCtrlDef_SCRGoL))
@@ -1235,11 +1237,11 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
             }
             if (right != 0) {
                 hit = 1;
-                *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
+                SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
                 *out = hit;
             } else {
                 hit = 1;
-                *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+                SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
                 *out = hit;
             }
         } else if (dist <= f14) {
@@ -1249,7 +1251,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                 unsigned long d;
                 int right;
 
-                d = *(unsigned long *)(ctrl + 0x1C0);
+                d = SCRIPT_BITS(ctrl);
                 right = 0;
                 if (CTRLBIT(d, ScriptCtrlDef_SCRGoR))
                     right = 1;
@@ -1265,11 +1267,11 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                 }
                 if (right != 0) {
                     hit = 1;
-                    *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
+                    SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopR->status);
                     *out = hit;
                 } else {
                     hit = 1;
-                    *(unsigned long *)(ctrl + 0x1C0) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
+                    SCRIPT_BITS(ctrl) = d | (1L << ScriptCtrlDef_SCRHorseWallStopL->status);
                     *out = hit;
                 }
             }
@@ -1281,10 +1283,10 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
             float u = ai->param->touchAngle * DEG;
 
             if (u < a) {
-                *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
+                SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
                 *out = hit;
             } else if (a < -u) {
-                *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallL->status;
+                SCRIPT_BITS(ctrl) |= 1L << ScriptCtrlDef_SCRHorseTouchWallL->status;
                 *out = hit;
             }
         }
