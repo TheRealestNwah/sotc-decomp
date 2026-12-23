@@ -37,6 +37,43 @@ extern void terminateSmallManager(void);
 
 static void func_000BC4D0(void);
 
+/* Fades out the snake's front belly texture. */
+void nico_snakeBellyFrontTexEnd(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AF88, 0.0f, -0.05f);
+}
+
+/* Fades in the snake's front belly texture. */
+void nico_snakeBellyFrontTexStart(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AF88, 1.0f, 0.05f);
+}
+
+/* Fades out the snake's center belly texture. */
+void nico_snakeBellyCenterTexEnd(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AFA0, 0.0f, -0.05f);
+}
+
+/* Fades in the snake's center belly texture. */
+void nico_snakeBellyCenterTexStart(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AFA0, 1.0f, 0.05f);
+}
+
+/* Fades out the snake's back belly texture. */
+void nico_snakeBellyBackTexEnd(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AFB8, 0.0f, -0.05f);
+}
+
+/* Fades in the snake's back belly texture. */
+void nico_snakeBellyBackTexStart(void)
+{
+    bootTexAlphaAnim(isysGetThisSubThread(), D_0017AFB8, 1.0f, 0.05f);
+}
+
+
 void nico_snakeAllTexEnd(void)
 {
     void *th = isysGetThisSubThread();

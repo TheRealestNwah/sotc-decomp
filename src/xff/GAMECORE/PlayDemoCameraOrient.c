@@ -34,6 +34,43 @@ extern void isysDeleteGroupAllObj(void *);
 
 static void func_00011448(void *, int *);
 
+extern int get_main_cameraman(void);
+extern int get_game_camera(int);
+extern void reset_game_camera_standby_flag(void *);
+
+/* Returns whether the camera finalizer is ready. */
+int CheckCamFinalizerReady(void)
+{
+    return D_00179FA0;
+}
+
+/* Marks the camera finalizer ready. */
+void SetCamFinalizerReady(int arg0)
+{
+    D_00179FA0 = arg0;
+}
+
+/* Resets the camera finalizer and the game camera standby state. */
+void ResetCamFinalizer(void)
+{
+    reset_game_camera_standby_flag((void *)get_game_camera(get_main_cameraman()));
+}
+
+/* Sets the camera finalizer's pause state. */
+void PauseCamFinalizer(int arg0)
+{
+    D_00179FE0 = arg0;
+}
+
+/* Copies the two camera geometry quadwords into the global work. */
+void SetCamFinalizerGeometry(s128 *a, s128 *b)
+{
+    s128 *dst = (s128 *)((char *)&gcGlobalVar + 0x340);
+    dst[0] = *a;
+    dst[2] = *b;
+}
+
+
 void st_camfinalizer(void)
 {
     char *a;

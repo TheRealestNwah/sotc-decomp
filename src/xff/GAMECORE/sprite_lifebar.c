@@ -1,4 +1,6 @@
-/* GAMECORE sprite menu, weapon sprite and life bar Source group (spritemenudisplaytriggerpad_group .. bosslifebar_sethp), in Original address order. Four functions (func_000BE838, setWeaponSpriteStatus, SetPlayerStatusDispSw, spriteselweapon) stay in their own files. */
+/* GAMECORE sprite menu, weapon sprite and life bar Source group (spritemenudisplaytriggerpad_group ..
+ * boss_life_anim), in Original address order. Four functions (func_000BE838, setWeaponSpriteStatus,
+ * SetPlayerStatusDispSw, spriteselweapon) stay in their own files. */
 
 #include "gamecore/sprite_lifebar.h"
 
@@ -1146,4 +1148,11 @@ void bosslifebar_sethp(float hp)
     b->cur = hp;
     b->step = 0.1f;
     func_000BC988(3);
+}
+
+/* Boss life bar animation. */
+void boss_life_anim(int *p)
+{
+    if (D_0017B060 != 0)
+        SpriteMenuSetAnimParam(p[1], 3, 0, 1, 0.0f);
 }

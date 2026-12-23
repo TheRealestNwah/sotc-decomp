@@ -16,7 +16,7 @@ extern int bgmStandby(int, int, int, int);
 extern void bgmStop(int, int, float);
 extern void active_demo_end(void);
 extern void scrRun(void);
-extern void memset(void *, int, unsigned int);
+extern void *memset(void *, int, unsigned int);
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
 extern void gameModeSet(int);
@@ -31,12 +31,83 @@ extern int ScrIntrDef_START_ACTIVE_DEMO;
 extern void bgmPlay(int, float);
 extern void scriptIntrSignal(int);
 
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(16))) Vec4f;
+extern void iosDlPushLayer(int);
+extern void iosDlPopLayer(void);
+extern char *ptclDisplayListGet(int);
+extern void ptclDisplayListPut(int);
+extern void dispVuCollisionDB(ColiEntry *, char *);
+extern void iosUnitMatrix(float *);
+extern void transMicroCode(int);
+extern void ptclmanBegin(void);
+extern void ptclmanBuildMatPacket(int, float, float);
+extern void ptclmanBuildEnvPacket(void *, float, int, void *, int, int);
+extern void ptclmanBuildVtxPacket(char *, int);
+extern void ptclmanEnd(void);
+
+/* Draws the collision entries found by the VU collision display finder. */
+void dispVuColiDispWork(void)
+{
+    CollisionFinder *f;
+    int n;
+    int cnt;
+    int i;
+    char *dl;
+    char *p;
+
+    if (B_00183B30.c == 0)
+        return;
+    iosDlPushLayer(0x17);
+    cnt = 0;
+    f = &B_00183B30.finder;
+    n = f->num;
+    if (f->max < n)
+        n = f->max;
+    for (i = 0; i < n; i++) {
+        if (B_00183B30.finder.list[i].entry != 0)
+            cnt++;
+    }
+    if (cnt > 0) {
+        dl = ptclDisplayListGet(cnt);
+        if (dl != 0) {
+            p = dl;
+            for (i = 0; i < n; i++) {
+                if (B_00183B30.finder.list[i].entry != 0) {
+                    dispVuCollisionDB(&B_00183B30.finder.list[i], p);
+                    p += 0x30;
+                }
+            }
+            {
+            float v[4] __attribute__((aligned(16)));
+            memset(v, 0, 0x10);
+            v[3] = 1.0f;
+            {
+            Vec4f col = {1.0f, 0.6f, 1.2f, 0.5f};
+            float mat[4][4] __attribute__((aligned(16)));
+            iosUnitMatrix(mat[0]);
+            ptclDisplayListPut(cnt);
+            transMicroCode(7);
+            ptclmanBegin();
+            ptclmanBuildMatPacket(2, 1.0f, 1.0f);
+            ptclmanBuildEnvPacket(&col, 1.0f, 8, mat, 0, 0);
+            ptclmanBuildVtxPacket(dl, cnt);
+            ptclmanEnd();
+            }
+            }
+        }
+    }
+    iosDlPopLayer();
+}
+
+
 void initVuColiDispWork(int a)
 {
     B_00183B30.a = a;
     B_00183B30.b = 2;
     B_00183B30.c = 0;
-    InitCollisionFinder(B_00183B30.finder, rootPtn, 0x400);
+    InitCollisionFinder(&B_00183B30.finder, rootPtn, 0x400);
 }
 
 static void func_0000E828(void)

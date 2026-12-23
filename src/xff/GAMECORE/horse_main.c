@@ -26,6 +26,12 @@ typedef int (*WallFunc)(void *, void *, void *, int, int, State *, void *, void 
                         int, int);
 #define WALL ((WallFunc)func_0005ABD8)
 
+extern void initInterestWork(int, char *);
+extern int updateInterestWork(void *, void *, int);
+extern int getInterestExec(int *);
+extern int IsHorseCalled_withFlgOff(void *);
+extern void setWallStopHorseCtrlWork(void *, int);
+
 /* Starts the script for this thread and plays the two stage ambiences. */
 void home_sound(void)
 {
@@ -1645,4 +1651,77 @@ void nico_blankHorseStart(void)
     D_0017ABC8 = 0;
     for (;;)
         scrRun();
+}
+
+/* Script condition: the object differs from the one its character class records at 0x960. */
+int SCRConditionHorseRiddenOn(int arg0)
+{
+    return arg0 != (*(int *)((char *)(GetCharacterClass((void *)arg0)) + 0x960));
+}
+
+/* Script call: initialises the horse's interest work. */
+void SCRFuncHorseInterestInit(void *actor)
+{
+    initInterestWork((int)actor, (char *)GetSCRCharaAIWorkPtr(actor) + 0x41B0);
+}
+
+/* Script call: updates the horse's interest work. */
+int SCRFuncHorseInterestMain(void *actor, int a, int b, int c, int d, int e)
+{
+    return updateInterestWork(actor, GetSCRCharaAIWorkPtr(actor) + 0x41B0, e);
+}
+
+/* Script condition: the horse's interest is running. */
+int SCRConditionHorseInterestExec(void *actor)
+{
+    return getInterestExec((int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x41B0));
+}
+
+/* Script condition: the player called the horse; clears the call. */
+int SCRConditionHorseCalled(void *actor)
+{
+    return IsHorseCalled_withFlgOff(*(void **)(((char *)getSCRDataCtrlWork(actor)) + 0x4078));
+}
+
+/* The horse's interpolated speed. */
+float getHorseInterpSpeed(void *actor)
+{
+    return (*(float *)((char *)(GetSCRCharaAIWorkPtr(actor)) + 0x3E10));
+}
+
+/* Turns semi-automatic control on or off; the wall stop is off while it is on. */
+void setHorseSemiAutomaticCtrl(void *actor, int on)
+{
+    char *w = GetSCRCharaAIWorkPtr(actor);
+    *(int *)(w + 0x41F4) = on;
+    if (on != 0)
+        setWallStopHorseCtrlWork(w + 0x3D20, 0);
+    else
+        setWallStopHorseCtrlWork(w + 0x3D20, 1);
+}
+
+/* Script call: sets the bit of the given script key in the horse's forced keys. */
+void SCRFuncHorseForceScriptKey(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
+{
+    char *ai = GetSCRCharaAIWorkPtr(a);
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
+    char *p = (t != 0 && t != (char *)DldSysUndefSymbol)
+        ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
+        : 0;
+    if (p != 0)
+        *(long *)(ai + 0x4208) |= 1L << *(int *)(p + 4);
+}
+
+/* Script call: sets the horse's advertise flag. */
+void SCRFuncHorseAdvertisFlag(void *actor, int flag)
+{
+    *(int *)((char *)GetSCRCharaAIWorkPtr(actor) + 0x4204) = flag;
+}
+
+/* Script call: sets the horse stand-by flag. */
+void SCRFuncHorseStandByFlag(int a, int b)
+{
+    D_0017ABC8 = b;
 }

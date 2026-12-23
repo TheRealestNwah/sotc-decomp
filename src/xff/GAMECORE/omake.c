@@ -47,6 +47,21 @@ extern int B_0018479C;
 extern long B_001847A0;
 extern float B_001847A8[];
 
+typedef struct {
+    char pad0[0x20];
+    int port;
+    int slot;
+    int reserved;
+    int offset;
+    int used;
+} McFile;
+extern int mcWrite(McFile *, void *, int);
+typedef struct { char b[0x88]; } OptionData;
+extern int mcRead(int, void *, int);
+extern void optionMenuParamSetLoadData(void);
+extern void optionMenuParamSetDefault(void);
+
+
 /* Clears every flag of the exclusive class holding i; the bit helpers take the
    array as a parameter so inlining substitutes the constant address into the
    indexed add, and each site gets its own indexed la. */
@@ -545,11 +560,60 @@ void _omakeSelectFlagCls(int n)
     }
 }
 
-/* _omakeSelectFlagChk stays in its own file: in this file's context ee-as mis-encodes the lui
-   of its indexed lbu (the #2343 bug, which tools/ee_asm.py works around only for lw/lhu). */
+/* Returns select flag bit n. */
+int _omakeSelectFlagChk(int n)
+{
+    return (B_00184782[n / 8] >> (n & 7)) & 1;
+}
+
 
 void omakeGetAndSelectSet(int i)
 {
     B_0018477A[i / 8] |= 1 << (i & 7);
     _omakeSelectFlagSet(i);
+}
+
+/* Sets the clear-game hot start bit. */
+void setClearGameHotStartFlag(int arg0)
+{
+    *(long *)&B_00184778 = (*(long *)&B_00184778 & ~0x100) | ((arg0 & 1) << 8);
+}
+
+/* Returns the clear-game hot start bit. */
+int getClearGameHotStartFlag(void)
+{
+    return (int)(*(long *)&B_00184778 >> 8) & 1;
+}
+
+/* Writes the 0x88-byte option block to the memory card file. */
+int gOptionMcSave(McFile *file, int b, int c, int d)
+{
+    return mcWrite(file, B_00183E68, 136);
+}
+
+/* Reads the option block from the memory card, keeping the old one on failure. */
+int gOptionMcLoad(int port)
+{
+    OptionData save = *(OptionData *)B_00183E68;
+    int r = mcRead(port, &B_00183E68, 0x88);
+    if (r == 0) {
+        optionMenuParamSetLoadData();
+    } else {
+        *(OptionData *)B_00183E68 = save;
+    }
+    return r;
+}
+
+/* Clears the option block and applies the menu defaults. */
+void optionFlagInit(void)
+{
+    memset(B_00183E68, 0, 0x88);
+    optionMenuParamSetDefault();
+}
+
+/* Returns the option block and stores its size. */
+void *getOptionDataAdrsAndSize(int *arg0)
+{
+    *arg0 = 0x88;
+    return B_00183E68;
 }

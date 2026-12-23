@@ -275,3 +275,18 @@ void st_jumphokoraflow(void)
     setDemoBar(0.0f, 2.0f);
     gameModeCls(1);
 }
+
+/* Returns the jump-to-shrine flow's demo flag. */
+int jumphokoraflowDemoStart(void)
+{
+    return jumphokoraFlag[0] & 1;
+}
+
+/* Stores the demo result and flags the demo as ended. */
+void jumphokoraflowDemoEnd(int a)
+{
+    int *f = jumphokoraFlag;
+
+    f[1] = a;
+    f[0] |= 2;
+}

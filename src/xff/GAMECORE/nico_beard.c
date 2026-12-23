@@ -195,6 +195,49 @@ static inline void quatMul(void *d, void *a, void *b)
 
 #define BONE_SCALE(arg) ((float *)(*(char **)((arg)->unk10 + 8) + (arg)->index * 0x40 + 0x10))
 
+static inline void vecSubXYZ(float *dst, float *a, float *b)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vsub.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(dst), "r"(a), "r"(b) : "memory");
+}
+
+static inline void vecScaleXYZ(float *dst, float *src, float s)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "qmtc2.ni %2, vf6\n"
+                         "vmulx.xyz vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(dst), "r"(src), "r"(s) : "memory");
+}
+
+static inline void vecZero(float *dst)
+{
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(dst) : "memory");
+}
+
+/* Updates the beard chain's root node. */
+void nico_BeardTop(BeardArg *arg)
+{
+    BeardWork *beard = GetCharacterClass(arg->chara)->beard;
+    float *pos = (float *)&beard->pos;
+
+    D_0017B8BC = 0;
+    if (beard->initialized) {
+        vecSubXYZ(beard->vel.f, (float *)(arg->matrices + arg->index * 0x40 + 0x30), pos);
+        vecScaleXYZ(beard->vel.f, beard->vel.f, gcGlobalVar.unk194);
+    } else {
+        vecZero(beard->vel.f);
+        beard->initialized = 1;
+    }
+    beard->pos.q = ((Vec4 *)(arg->matrices + arg->index * 0x40 + 0x30))->q;
+    beard->unk10.q = arg->unkC[arg->index].q;
+    beard->unk20.q = arg->unk4[arg->index].q;
+    { int *p = &D_0017B8BC; D_0017B8C0 = 0; (*p)++; }
+}
+
 void nico_BeardNext(BeardArg *arg)
 {
     struct {

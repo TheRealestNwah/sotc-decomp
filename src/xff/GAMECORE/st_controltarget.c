@@ -91,3 +91,15 @@ void st_controltarget(void)
         scrRun();
     }
 }
+
+/* Returns the boss external control word. */
+void *getBossExtControl(void)
+{
+    return &D_0017A920;
+}
+
+/* Returns the target AI control mode word. */
+void *getTargetAIControlMode(void)
+{
+    return &D_0017A924;
+}
