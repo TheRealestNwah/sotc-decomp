@@ -19,15 +19,30 @@ typedef struct { int pad; int status; } ScriptCtrlDef;
 
 /* The fast-leg control work kept between frames. */
 typedef struct {
-    char pad00[0x30];
+    char pad000[0x4];
+    int x4;
+    char pad008[0x8];
+    Vec x10;
+    int x20;
+    char pad024[0xC];
     int x30;
     int x34;
-    char pad38[0x18];
+    char pad038[0x14];
+    float x4C;
     float x50;
-    char pad54[0x20];
+    char pad054[0xC];
+    Vec x60;
+    float x70;
     float x74;
     float x78;
-    char pad7C[0x24];
+    float x7C;
+    float x80;
+    float x84;
+    float x88;
+    char pad08C[0x8];
+    int x94;
+    char pad098[0x4];
+    float x9C;
     int xA0;
     int xA4;
     int xA8;
@@ -35,15 +50,28 @@ typedef struct {
     int xB0;
     int xB4;
     int xB8;
-    char padBC[8];
+    char pad0BC[0x4];
+    float xC0;
     float xC4;
-    char padC8[0x4C];
+    float xC8;
+    float xCC;
+    float xD0;
+    float xD4;
+    float xD8;
+    int xDC;
+    Vec xE0;
+    int xF0;
+    int xF4;
+    char pad0F8[0x8];
+    Vec x100;
+    float x110;
     float x114;
 } FastLegCtrl;
 
 /* The per-update scratch work built from FastLegCtrl. */
 typedef struct {
-    char pad0[8];
+    char pad000[0x4];
+    char *x4;
     void *x8;
     char *target;
     int x10;
@@ -52,11 +80,13 @@ typedef struct {
     int *x1C;
     float mat[4][4] __attribute__((aligned(16)));
     float inv[4][4] __attribute__((aligned(16)));
-    char padA0[4];
+    float xA0;
     float xA4;
-    char padA8[4];
+    char pad0A8[0x4];
     float xAC;
-    char padB0[0x10];
+    float xB0;
+    float xB4;
+    char pad0B8[0x8];
     float xC0;
     int xC4;
     int xC8;
@@ -75,7 +105,7 @@ typedef struct {
     int x144;
     int x148;
     int x14C;
-    char pad150[0x10];
+    Vec x150;
     Vec x160;
     float x170;
     char pad174[0xC];
@@ -84,10 +114,10 @@ typedef struct {
     char pad1A4[0xC];
 } FastLegTmp;
 
-void createFastLegCtrlWork(int obj, char *w, unsigned int *def, void *path);
+void createFastLegCtrlWork(int obj, FastLegCtrl *w, unsigned int *def, void *path);
 void deleteFastLegCtrlWork(void);
-void updateFastLegCtrlWork(void *th, char *ctrl, char *lay);
-int sendStopKeyFastLegCtrlWork(int obj, char *w0, char *target, float thr);
+void updateFastLegCtrlWork(void *th, FastLegCtrl *ctrl, char *lay);
+int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr);
 void setDashFastLegCtrlWork(void *arg0, int arg1);
 void setFinalAttainWalkFastLegCtrlWork(void *arg0, int arg1);
 void setAllowMaxSpeedFastLegCtrlWork(void *arg0, float fparg0);
@@ -97,6 +127,6 @@ void setRunStopTurnFastLegCtrlWork(void *arg0, int arg1);
 void setWalkStopTurnFastLegCtrlWork(void *arg0, int arg1);
 void setCurveCollisionFastLegCtrlWork(void *arg0, int arg1);
 float getChkColWidth(void *arg0);
-void setRunStopTurnAngleFastLegCtrlWork(char *p, float f);
+void setRunStopTurnAngleFastLegCtrlWork(FastLegCtrl *p, float f);
 
 #endif /* GAMECORE_FAST_LEG_CTRL_H */
