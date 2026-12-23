@@ -3,13 +3,14 @@
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_b.h"
 
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -18,7 +19,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void setRealColJudgeFunc(void *, void (*)(void));
 extern char *GetSCRCharaAIWorkPtr(void *);
@@ -76,20 +77,20 @@ void nico_BossMinotaurStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4223);
-    char *c;
+    ScriptCharacter *c;
     MinotaurBWork *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (MinotaurBWork *)_SCRMallocAlign(part, sizeof(MinotaurBWork), 0x10);
-    *(MinotaurBWork **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     setRealColJudgeFunc(&w->script, func_0006A930);
     w->breakingWalls = 0;
     isysJumpSubThread(func_0006A960, w);

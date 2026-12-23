@@ -1,12 +1,13 @@
 /* Script functions shared by the bosses: start-up and the home and walk AI. */
 
+#include "script_class.h"
 #include "gc_global.h"
 
 extern char rootPtn[];
 
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -43,16 +44,16 @@ void nico_CommonBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x37);
-    char *c;
+    ScriptCharacter *c;
     int *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (int *)_SCRMallocAlign(part, 4, 0x10);
-    *(int **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     *w = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);

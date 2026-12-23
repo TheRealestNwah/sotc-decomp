@@ -3,6 +3,7 @@
 
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/stage_obj_load.h"
 
@@ -57,7 +58,7 @@ extern void st_motionsyncanimation();
 extern void st_playObjAnim();
 extern int GetSkeletonFocusNode(unsigned int *);
 extern ObjCharacter *GetCharacterClass(void *);
-extern int GetScriptAnimationClass(void *);
+extern ScriptAnimation *GetScriptAnimationClass(void *);
 extern void *GetScriptAnimationObjChildObjWithName(void *, int);
 extern void *GetLayoutObjChildWithName(void *, int);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);

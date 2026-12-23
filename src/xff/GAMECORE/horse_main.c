@@ -131,18 +131,18 @@ void nico_horseRStart(void)
 {
     int th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x4283);
-    char *c;
+    ScriptCharacter *c;
     HorseWork *w;
     char *cc;
     int i;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = _SCRMallocAlign(part, sizeof(HorseWork), 0x10);
-    *(char **)(c + 0x1200) = w;
-    *(int *)&w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    c->work = w;
+    *(int *)&w->param = getEditWorkInitData(GetScriptClass(th)->editData);
     w->bridle = 0;
     cc = GetCharacterClass(th);
     if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {
@@ -152,7 +152,7 @@ void nico_horseRStart(void)
         cc[0xB10] = 1;
     }
     w->advertise = 0;
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     setSearchPointMax(w->script.path, 0xF);
     *(void (**)(void))(GetCharacterClass(th) + 0xCC0) = (void (*)(void))nico_hydeHorseByNearClip;
     D_0017ABC8 = 0;
@@ -1637,16 +1637,16 @@ void nico_blankHorseStart(void)
 {
     int th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x4283);
-    char *c;
+    ScriptCharacter *c;
     char *w;
     char *cc;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = _SCRMallocAlign(part, sizeof(HorseWork), 0x10);
-    *(char **)(c + 0x1200) = w;
+    c->work = w;
     *(int *)(w + 0x4248) = 0;
     cc = GetCharacterClass(th);
     if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {

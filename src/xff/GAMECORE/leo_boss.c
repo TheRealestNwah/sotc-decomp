@@ -151,22 +151,22 @@ void nico_leoBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4203);
-    char *c;
+    ScriptCharacter *c;
     LeoWork *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (LeoWork *)_SCRMallocAlign(part, sizeof(LeoWork), 0x10);
-    *(LeoWork **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     scrRunM(1);
     CharaCtrlResetCtrlStatus(th);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     if (_gameFlagChk(0x125) == 0) {
         w->armor[0] = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_LEO_ARMER0, th, SkelFocusDef_LEO_NECK_A);
         _SCRStartLWS(w->armor[0], -1, 2, 0);

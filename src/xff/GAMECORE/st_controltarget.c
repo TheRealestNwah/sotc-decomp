@@ -1,3 +1,4 @@
+#include "script_class.h"
 #include "gc_global.h"
 
 typedef struct {
@@ -6,11 +7,6 @@ typedef struct {
     char pad372[0x94C - 0x372];
     int x94C;
 } Chara;
-
-typedef struct {
-    char pad0000[0x1204];
-    int x1204;
-} ScriptChara;
 
 extern int __gameMode;
 extern int D_0017A920;
@@ -25,7 +21,7 @@ extern Chara *GetCharacterClass(int);
 extern int get_cur_camera_target(int);
 extern void DebugControl(int, int, void *, float, float, float, int);
 extern void CharaCtrlAIControl(int, int, float, float);
-extern ScriptChara *GetScriptCharacterClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void CharaCtrlPlayableControlExt(int, int, void *, float);
 extern void scrRun(void);
 
@@ -63,10 +59,10 @@ void st_controltarget(void)
                 } else if (c != 0) {
                     if (c->x370 == 4) {
                         if (D_0017A920 != 0) {
-                        GetScriptCharacterClass(o)->x1204 = 1;
+                        GetScriptCharacterClass(o)->demo = 1;
                         CharaCtrlPlayableControlExt(o, camobj, gcGlobalVar.button, gcGlobalVar.animeDelta);
                     } else {
-                        GetScriptCharacterClass(o)->x1204 = 0;
+                        GetScriptCharacterClass(o)->demo = 0;
                         CharaCtrlAIControl(o, camobj, gcGlobalVar.animeTime, gcGlobalVar.animeDelta);
                         }
                     } else {

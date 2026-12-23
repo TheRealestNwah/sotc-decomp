@@ -3,6 +3,7 @@
  */
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "common.h"
 #include "gamecore/boss_work.h"
 #include "vu0.h"
@@ -143,7 +144,7 @@ extern LayoutClass *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
 extern int *GetAnimationClass(void *);
 extern DamageClass *GetDamageClass(void *);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern BossAIWork *GetSCRCharaAIWorkPtr(void *);
 extern void *SCRGetFirstObj(void *);
 extern void SCRGetRoot(float *, void *);
@@ -1438,7 +1439,7 @@ static void func_0003F488(int def)
 
     scrRun();
     while (1) {
-        void *obj = *(void **)(GetScriptClass(self) + 0x2C);
+        void *obj = GetScriptClass(self)->parent;
         float *pos = GetLayoutClass(obj)->pos;
 
         if (GetWaterSurfacePositionY(&y, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER], pos[1] + 100.0f, pos[1])) {

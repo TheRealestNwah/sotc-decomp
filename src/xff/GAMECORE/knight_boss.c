@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "vu0.h"
@@ -8,7 +9,7 @@
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -17,7 +18,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern int *GameObject_KNIGHT_ARM_PARTS;
 extern int *GameObject_KNIGHT_ARM_BREAK;
@@ -57,21 +58,21 @@ void nico_KnightBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41F3);
-    char *c;
+    ScriptCharacter *c;
     KnightWork *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (KnightWork *)_SCRMallocAlign(part, sizeof(KnightWork), 0x10);
-    *(KnightWork **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     w->flags = 0;
     w->walkTimer = 0.0f;
     w->shakeTimer = 0.0f;

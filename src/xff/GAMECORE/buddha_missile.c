@@ -3,13 +3,14 @@
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/buddha_missile.h"
 
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -18,7 +19,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern int getEditWorkInitData(int);
 extern void SCRExecBossPreProcess(void *);
@@ -39,22 +40,22 @@ void nico_buddhaStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4203);
-    char *c;
+    ScriptCharacter *c;
     BuddhaWork *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (BuddhaWork *)_SCRMallocAlign(part, sizeof(BuddhaWork), 0x10);
-    *(BuddhaWork **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
-    *(int *)&w->missileRange = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
+    *(int *)&w->missileRange = getEditWorkInitData(GetScriptClass(th)->editData);
     CharaCtrlResetCtrlStatus(th);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     w->missileTimer = 0.0f;
     w->burstWait = 0.0f;
     w->shotKind = 2;

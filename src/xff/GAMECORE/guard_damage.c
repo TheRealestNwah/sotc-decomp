@@ -1,6 +1,7 @@
 /* The GAMECORE guard damage Source group (guardDamageMain .. nico_guardEStart). */
 
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/guard_damage.h"
 #include "gamecore/guard_work.h"
@@ -66,7 +67,7 @@ extern char *ScriptCtrlDef_SCRGuardSwordPickup;
 extern void scrRunM(int);
 extern void createUserPathWork(int, void *, float, float, int);
 extern void setCreateTempAttain(void *, int);
-extern char *GetScriptClass(int);
+extern ScriptClass *GetScriptClass(int);
 extern void createHumanCtrlWork(int, void *, int, void *);
 extern void setAttainModePathWork(void *, int);
 extern void setDashHumanCtrlWork(void *, int);
@@ -79,7 +80,7 @@ extern char *GetSCRCharaAIWorkPtr(void *);
 extern void deleteUserPathWork(char *);
 extern char rootPtn[];
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
 extern void isysJumpSubThread(void (*)(void), void *);
@@ -178,7 +179,7 @@ static void func_00055780(GuardSwordWork *w)
     setAttainRangeData(p, r, 0.0f, 1.0f, 3.1415926f, 10.0f);
     setCreateTempAttain(p, 0);
     setAttainmentPos(p, (int)GetLayoutClass(*(int *)(GameObject_END_SWORD + 8))->worldPos);
-    createHumanCtrlWork(th, h, *(int *)(GetScriptClass(th) + 0x44), p);
+    createHumanCtrlWork(th, h, GetScriptClass(th)->controlData, p);
     setAttainModePathWork(p, 0);
     _setExecBaseMoveWork(h, 1);
     setDashHumanCtrlWork(h, 1);
@@ -200,15 +201,15 @@ void nico_guardCStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
-    char *c;
+    ScriptCharacter *c;
     GuardSwordWork *w;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (GuardSwordWork *)_SCRMallocAlign(part, sizeof(GuardSwordWork), 0x10);
-    *(GuardSwordWork **)(c + 0x1200) = w;
+    c->work = w;
     CharaCtrlResetCtrlStatus(th);
     func_00055780(w);
     w->damageFront = ScriptCtrlDef_SCRGuardCDamageFront;
@@ -220,15 +221,15 @@ void nico_guardEStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
-    char *c;
+    ScriptCharacter *c;
     GuardSwordWork *w;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (GuardSwordWork *)_SCRMallocAlign(part, sizeof(GuardSwordWork), 0x10);
-    *(GuardSwordWork **)(c + 0x1200) = w;
+    c->work = w;
     CharaCtrlResetCtrlStatus(th);
     func_00055780(w);
     w->damageFront = ScriptCtrlDef_SCRGuardEDamageFront;

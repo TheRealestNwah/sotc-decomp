@@ -198,10 +198,10 @@ static inline char *resourceData(unsigned int *reference)
 
 #define STOP(o, f) \
     SetCharacterObjDemoMotionMode((o)[2], 0, 0, f); \
-    *(int *)(GetScriptCharacterClass((o)[2]) + 0x1204) = 0
+    GetScriptCharacterClass((o)[2])->demo = 0
 
 #define SETUP(o, d)                                                                        \
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;                                                 \
+    GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass((void *)th) + 0x134), 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 
@@ -355,21 +355,21 @@ static void func_0004CE30(WeakPointEffect *e, void *param)
     EffectSlot *em;
 
     if (e->lws == 0) {
-        AnimCls *cls;
-        LightHdr *hdr;
+        ScriptAnimation *cls;
+        AnimationSheet *sheet;
         int j;
         e->lws = _SCRSetupLWS(ScriptAnimationObjDef_BOSS_WEAKNESS_LIGHT, param, ZeroPoint, IdentityQuaternion, 0);
         cls = GetScriptAnimationClass(e->lws);
-        hdr = cls->hdr;
-        for (j = 0; j < (cls->hdr)->n; j++) {
-            if (cls->ents[j].id == 0) {
-                { int off = j * 12; switch (*(int *)(hdr->types + off)) {
+        sheet = cls->sheet;
+        for (j = 0; j < cls->sheet->count; j++) {
+            if (cls->objects[j].id == 0) {
+                { int off = j * 12; switch (*(int *)(sheet->types + off)) {
                 case 0x1B:
                 case 0x1C:
                 case 0x21:
                 case 0x22:
                 case 0x23: {
-                    int *l = cls->ents[j].ptr;
+                    int *l = cls->objects[j].light;
                     if (l != 0) {
                         SetGameLightUserParam(l, e);
                         SetGameLightUserFunc(l, func_0004E888);
@@ -1073,18 +1073,18 @@ void demo_end(void)
     int starter = GameObject_DEMO_END_STARTER[2];
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x43);
-    char *lc;
+    ScriptLayout *lc;
     int *m;
     int cam;
     ObjLayout *lay;
     float f;
     int o;
 
-    *(void **)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    *(void * *)&GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     lc = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 0x10, 0x10);
-    *(int **)(lc + 0x2D8) = m;
+    lc->work = m;
     m[3] = 0;
     endingflowStartAdpcmSeq(seq);
     demoManBootRequest(starter);
@@ -1103,8 +1103,8 @@ void demo_end(void)
     }
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass((void *)th);
-    if (*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2]) + 0x2DC) != 0)
-        f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2]) + 0x2DC))
+    if (GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data != 0)
+        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data)
             + 0x10);
     else
         f = 1.0f;

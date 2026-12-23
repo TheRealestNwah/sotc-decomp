@@ -10,6 +10,7 @@
 #include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/gameutil.h"
 
@@ -59,7 +60,7 @@ extern int D_00179AD8;
 extern int D_00179ADC;
 extern int D_00179AE0;
 extern int D_00179AE4;
-extern char *GetScriptCharacterClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern int *DldSysUndefSymbol;
 extern s128 All1Vector;
 extern PadManagerData padManagerData;
@@ -582,10 +583,10 @@ void *GAMEUTIL_get_first_obj(void *group)
 
 void GAMEUTIL_get_camera_target_look_at_position(Vec4 *pos, int id)
 {
-    char *chara = GetScriptCharacterClass(id);
+    ScriptCharacter *chara = GetScriptCharacterClass(id);
 
     if (chara != 0) {
-        GAMEUTIL_get_node_posi_by_id(pos, (void *)id, *(int *)(chara + 0x11F0));
+        GAMEUTIL_get_node_posi_by_id(pos, (void *)id, chara->cameraNode);
         return;
     }
     pos->q = ((LayoutClass *)GetLayoutClass((void *)id))->pos->q;

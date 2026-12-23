@@ -1,6 +1,7 @@
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "stage_layout.h"
 #include "vu0.h"
 #include "gamecore/kirin_boss.h"
@@ -9,7 +10,7 @@
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -18,7 +19,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void SetScriptObjDeleteCallBackFunc(void *, void (*)(void), int);
 
@@ -70,21 +71,21 @@ void nico_kirinBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41F3);
-    char *c;
+    ScriptCharacter *c;
     KirinWork *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (KirinWork *)_SCRMallocAlign(part, sizeof(KirinWork), 0x10);
-    *(KirinWork **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     w->rockTimerOn = 0;
     w->rockDrop = 0;
     w->rockTimer = 0.0f;

@@ -1,4 +1,6 @@
 /* The mammoth boss's start-up and the fades of the textures on its limbs. */
+#include "script_class.h"
+
 extern char rootPtn[];
 extern char D_0017ABE0[]; /* right arm texture animation */
 extern char D_0017ABF8[]; /* left arm */
@@ -6,7 +8,7 @@ extern char D_0017AC10[]; /* right leg */
 extern char D_0017AC28[]; /* left leg */
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -15,7 +17,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
@@ -29,21 +31,21 @@ void nico_mammosBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x41E3);
-    char *c;
+    ScriptCharacter *c;
     int *w;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (int *)_SCRMallocAlign(part, 0x41B0, 0x10);
-    *(int **)(c + 0x1200) = w;
+    c->work = w;
     r = SCRCharaInitBossWork(part, th);
     *w = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     isysJumpSubThread(func_00064D18, w);
 }
 

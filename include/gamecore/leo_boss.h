@@ -1,6 +1,7 @@
 #ifndef GAMECORE_LEO_BOSS_H
 #define GAMECORE_LEO_BOSS_H
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
@@ -41,8 +42,8 @@ extern void isysJumpSubThread(void (*)(void), void *);
 extern int iosCreatePartition(void *, int);
 extern void *SCRGetFirstObj(void *);
 extern char *GetLayoutClass(void *);
-extern char *GetScriptCharacterClass(void *);
-extern char *GetScriptClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(void *, int, void *);
 extern void torchAttached(int, float);

@@ -5,8 +5,6 @@ typedef struct { int i0; int i4; int obj; } GObj;
 
 typedef struct { int h; int del; int obj; } Arg;
 
-typedef struct { char pad0[0x1204]; int i1204; } SChara;
-
 typedef struct { char pad0[0x48]; int disp; } Lay;
 
 typedef struct { int frame; int vol; int seq; } SeqEnt;
