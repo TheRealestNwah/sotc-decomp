@@ -1,11 +1,11 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
 
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_battle.h"
 
 extern int nico_GetGeometryPointerAttr(void *);
-extern int *DldSysUndefSymbol;
 extern DemoEnt *B_0018AF70;
 extern int B_0018AF74;
 extern int B_0018AF64;
@@ -26,14 +26,6 @@ int IsGeoColStatus(void *g, int mask, int value)
     return (nico_GetGeometryPointerAttr(g) & mask) == value;
 }
 
-static inline char *dldElem(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
-
 static void func_00060F78(void *unused, int *w)
 {
     int flow;
@@ -46,7 +38,7 @@ static void func_00060F78(void *unused, int *w)
     for (i = 0; i < B_0018AF74; i++) {
         ent = B_0018AF70;
         ent += i;
-        e = dldElem(&ent->h);
+        e = dldResolve(&ent->h);
         if (e != 0)
             obj = *(int *)(e + 8);
         else
@@ -92,13 +84,6 @@ extern int demoscrCheckDemoCutSkip(void);
 extern int demoManChkLoadFinish(int);
 extern void demoManSkip(int, int);
 extern void fadeOut(int, int, float);
-
-static inline int dldCount(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(int *)(t + 0xC) : 0;
-}
 
 /* The two references at offset zero reload the encoded index after resolving the module. */
 #define DEMO_DATA(dst, ref, reload) { \
@@ -183,7 +168,7 @@ void demo_battle(void)
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     for (i = 0; i < B_0018AF74; i++) {
         ent = B_0018AF70 + i;
-        e = dldElem(&ent->h);
+        e = dldResolve(&ent->h);
         if (e != 0)
             obj = *(int *)(e + 8);
         else

@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/stage_manager.h"
 
@@ -43,15 +44,6 @@ static void func_0002B2B0(void);
 static void func_0002B838(void);
 static void func_0002BAB8();
 
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 /* dldResolve with the handle word already loaded: func_00027070 reads it through the
    segment pointer and passes the handle's own address separately. */
 static inline char *dldResolveV(unsigned int v, unsigned int *h)
@@ -59,30 +51,6 @@ static inline char *dldResolveV(unsigned int v, unsigned int *h)
     int off = v & 0x3FFFF;
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-static inline int *dldPtr(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    return off != 0 ? *(int **)((char *)h - off) : 0;
-}
-
-static inline char *resourceDataIdx(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module != 0 && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        char *definition = *(char **)(module + 8);
-        char *data = *(char **)(module + 0x10);
-        return data + index * *(int *)(definition + 0xC);
-    }
-    return 0;
 }
 
 static inline int dldField(unsigned int *reference, int off)
@@ -104,33 +72,18 @@ static inline char *skipHeader(char *p)
     return p + 8;
 }
 
-static inline int *dldTable(int *h)
-{
-    int off = *h & 0x3FFFF;
-
-    return off != 0 ? *(int **)((char *)h - off) : 0;
-}
-
 static inline int dldElem(int *h)
 {
-    int *t = dldTable(h);
+    int *t = dldModule(h);
 
     return (t != 0 && t != DldSysUndefSymbol) ? t[4] + ((*(unsigned *)h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
 static inline int *dldObj(int *h)
 {
-    int *t = dldTable(h);
+    int *t = dldModule(h);
 
     return (t != 0 && t != DldSysUndefSymbol) ? t : 0;
-}
-
-static inline int *dldTarget(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return t != 0 && t != DldSysUndefSymbol ? (int *)t[3] : 0;
 }
 
 static inline int stageIndex(StageData *e)
@@ -341,7 +294,7 @@ void initlayout(int a0, int *h, int idx, int unused, int arg4, int flag)
     int n, i, j, k, l, m, m2, j2, any;
     Elem *base, *e;
 
-    t = dldTable(h);
+    t = dldModule(h);
     n = (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
     if (n == 0)
         return;
@@ -652,7 +605,7 @@ static int func_00027D78(int id)
 
     p += (id << 27) >> 27;
     for (i = 0; i < 3; i++) {
-        if (dldPtr(&p->slot[i]) != 0 && dldPtr(&p->slot[i]) == DldSysUndefSymbol)
+        if (dldModule(&p->slot[i]) != 0 && dldModule(&p->slot[i]) == DldSysUndefSymbol)
             return 0;
     }
     return 1;
@@ -718,7 +671,7 @@ static int func_00028058(void *unused, int x, int z)
         area = az * s->columns + ax;
         part = pz * s->subColumns + px;
     }
-    if (dldTarget(&D_0017A86C[area].slot[D_0017A874]) != 0) {
+    if (dldCount(&D_0017A86C[area].slot[D_0017A874]) != 0) {
         area <<= 5;
         area |= part & 0x1F;
         return (getstagenumber(area) << 15) | area;
@@ -745,13 +698,13 @@ static int func_000281F0(int key, unsigned int *ref)
         col = D_0017A874;
         { char *row = (char *)D_0017A86C + ((idx >> 5) & 0x3FF) * 0x9C;
           entry = (unsigned int *)skipHeader(col * 4 + row); }
-        base = resourceDataIdx(entry);
+        base = dldResolve(entry);
         idx = (idx << 27) >> 27;
         want = base + idx * 0x3C;
         i = n - 1;
         if (n != 0) {
             do {
-                if (resourceDataIdx(it) == want)
+                if (dldResolve(it) == want)
                     return 1;
                 it++;
             } while (--i != -1);

@@ -1,8 +1,8 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/powerwork.h"
 
-extern int DldSysUndefSymbol;
 extern float B_00188608;
 extern MotList SH_JumpupMotListDEFAULT;
 extern MotList SH_HeapupMotListDEFAULT;
@@ -16,13 +16,6 @@ extern float _gameFWorkChk(int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 static void func_0001EA48(void);
 
-static inline int dldResolve(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(int *)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
 static inline int inMotList(MotList *l, int mot)
 {
     int i;
@@ -30,26 +23,9 @@ static inline int inMotList(MotList *l, int mot)
     int n = l->n;
 
     for (i = 0; i < n; i++) {
-        if (mot == dldResolve(p))
+        if (mot == dldResolveReload(p))
             return 1;
         p++;
-    }
-    return 0;
-}
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (*(void * *)&DldSysUndefSymbol)) {
-        int index = (encoded >> 18) & 0xFFF;
-        char *definition = *(char **)(module + 8);
-        char *data = *(char **)(module + 0x10);
-        return data + index * *(int *)(definition + 0xC);
     }
     return 0;
 }
@@ -127,7 +103,7 @@ int chkMotionList(void *motion, char *list)
     int i;
 
     for (i = 0; i < count; i++, refs++) {
-        if (motion == resourceData(refs))
+        if (motion == dldResolve(refs))
             return 1;
     }
     return 0;

@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -52,17 +53,6 @@ __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf5, 0x0(%0)\n"
         ".set reorder\n"
         : "+r"(out) : "r"(a), "r"(b) : "memory");
-}
-
-static inline char *dldResolveChar(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
 }
 
 static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
@@ -342,8 +332,8 @@ static void T_0007DA20(void *obj)
         w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
-    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolveChar((unsigned int *)(wl + 0x14));
-    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolveChar((unsigned int *)(wl + 0x18));
+    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolve((unsigned int *)(wl + 0x14));
+    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolve((unsigned int *)(wl + 0x18));
 }
 
 /* Motion shift callback: disables pausing. */

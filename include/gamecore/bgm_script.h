@@ -1,6 +1,7 @@
 #ifndef GAMECORE_BGM_SCRIPT_H
 #define GAMECORE_BGM_SCRIPT_H
 
+#include "dld.h"
 #include "gc_global.h"
 #include "script_ctrl_work.h"
 
@@ -80,7 +81,6 @@ typedef struct VolCtrl {
     Cond cond[3];
 } VolCtrl;
 
-extern int *DldSysUndefSymbol;
 extern int gstatKaisouMode;
 extern int ScrIntrDef_TIMEATTACK_MENU_START;
 

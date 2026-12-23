@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "object_class.h"
 #include "gamecore/back_stage_gobj_load.h"
 
@@ -5,7 +6,6 @@ extern BackStageSlot B_00183B58;
 extern BackStageSlot B_00183B7C;
 extern BackStageSavedPose B_00183BA0;
 extern char *bossStatGetActiveBoss(void);
-extern int *DldSysUndefSymbol;
 
 typedef struct {
     int v[0x93];
@@ -17,16 +17,6 @@ typedef union {
     int i;
 } PU;
 extern int _gameFlagChk(int);
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
-}
 
 /* Fills a checkpoint record: the object's id, its position and its rotation in degrees. */
 static inline void saveCp(float *cp, unsigned char *o, float *eul)
@@ -223,21 +213,10 @@ copyLayout:
     return restored;
 }
 
-static inline char *dldResolveSeg(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-        ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-        : 0;
-}
-
 /* Returns 0 when the segment's game flag says it must not be loaded. */
 int backStageCheckLoadSeg(unsigned int *h)
 {
-    int f = *(int *)(dldResolveSeg(h) + 0xC);
+    int f = *(int *)(dldResolve(h) + 0xC);
 
     if (f == 0)
         return 1;

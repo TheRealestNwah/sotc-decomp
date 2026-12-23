@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -177,23 +178,6 @@ static inline void stopEffect(WeakPointEffect *e)
         e->contact.state = 3;
         e->contact.self = e;
     }
-}
-
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
 }
 
 #define STOP(o, f) \
@@ -1104,7 +1088,7 @@ void demo_end(void)
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass((void *)th);
     if (GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data != 0)
-        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data)
+        f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data)
             + 0x10);
     else
         f = 1.0f;

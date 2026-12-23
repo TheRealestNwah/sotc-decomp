@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -35,14 +36,6 @@ static int func_0007C828(char *obj, int *db);
 extern void func_0007D588(void *obj);
 extern unsigned int func_0007DC80(void *obj);
 extern void func_0007DCB0(void);
-
-static inline char *dldResolveExpr(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 static inline int checkThroughObject(void *a, char *o)
 {
@@ -527,9 +520,9 @@ int nico_playerCheckNippingWithHorseAndWall(int actor)
 void player_setWeaponScriptSwitch(void *actor, WeaponScriptDefinition *weapon)
 {
     CharacterClass *character = GetCharacterClass(actor);
-    character->first = dldResolveExpr(&weapon->first);
+    character->first = dldResolve(&weapon->first);
     character = GetCharacterClass(actor);
-    character->second = dldResolveExpr(&weapon->second);
+    character->second = dldResolve(&weapon->second);
 }
 
 /* Whether the given object's geometry passes through the player. */

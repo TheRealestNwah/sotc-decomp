@@ -6,6 +6,7 @@
  * completion check it calls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "dld.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_sight_on.h"
@@ -26,7 +27,6 @@ extern int ScriptCtrlDef_SCRHorseSightOnTurnNone;
 extern TimeAttackItemList SH_TimeAttackItemListDEFAULT;
 extern int dispCompleteAlertNormal;
 extern int dispCompleteAlertHard;
-extern int *DldSysUndefSymbol;
 
 extern void *memset(void *, int, unsigned int);
 
@@ -977,23 +977,6 @@ static void func_00070978(void)
     mcSetCompleteTimeAttack(done[0], done[1]);
 }
 
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-static inline char *dldResolveRe(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 void nico_setOmakeItemFlag(void *obj)
 {
     ObjLayout *c = GetLayoutClass(obj);
@@ -1006,7 +989,7 @@ void nico_setOmakeItemFlag(void *obj)
     g = GetLayoutClass(SCRGetGetGeometryPointerLegalParentObj(c->parentPoint));
     s = (unsigned int *)dldResolve((unsigned int *)((char *)g->releaseArg + 0x10));
     gStatGobjDispGflagSet(s);
-    it = (int *)dldResolveRe(s);
+    it = (int *)dldResolveReload(s);
     if (getGameHardMode())
         f = it[2];
     else

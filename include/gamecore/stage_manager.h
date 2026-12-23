@@ -3,6 +3,7 @@
 #ifndef GAMECORE_STAGE_MANAGER_H
 #define GAMECORE_STAGE_MANAGER_H
 
+#include "dld.h"
 #include "gc_global.h"
 #include "common.h"
 
@@ -131,7 +132,6 @@ extern int B_00188650[]; /* loaded parts */
 extern int B_00188668[]; /* loaded areas */
 extern int B_00188738[]; /* pending areas */
 extern char RO_0017CE30[];
-extern int *DldSysUndefSymbol;
 extern char SH_StageDataDEFAULT[];
 extern char rootPtn[];
 extern char _GameObject[];

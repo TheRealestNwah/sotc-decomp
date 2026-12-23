@@ -1,5 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
+#include "dld.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -26,29 +27,8 @@ extern void setObstacleWormCtrlWork(void *, int);
 extern void setTypeWormCtrlWork(void *, int);
 extern void setColOffsetJudgeFunc(void *, void (*)(void));
 extern void *getWormIKWork(void *);
-extern int *DldSysUndefSymbol;
 extern float iosGetCosf(float);
 extern void GetMotionNodeQuaternionPos(void *, void *, int, int, int);
-static inline char *resolveElem(unsigned int *p)
-{
-    unsigned int w = *p;
-    int off = w & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)p - off) : 0;
-
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((w >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
-}
-static inline int resolveCount(unsigned int *p)
-{
-    unsigned int w = *p;
-    int off = w & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)p - off) : 0;
-
-    if (t != 0 && t != DldSysUndefSymbol)
-        return t[3];
-    return 0;
-}
 extern ObjLayout *GetLayoutClass(void *);
 extern void *GAMEUTIL_get_player_obj(void);
 extern void *GAMEUTIL_get_riding_horse_object(void *);
@@ -131,22 +111,22 @@ int SCRConditionNaragaBodyRot(int a0, int a1, int a2, int a3, int t0, int t1, in
     float c1;
     float c2;
 
-    list = (unsigned int *)resolveElem(ref);
-    n = resolveCount(ref);
+    list = (unsigned int *)dldResolve(ref);
+    n = dldCount(ref);
     c1 = iosGetCosf(0x1.4f1a6cp+1f);
     c2 = iosGetCosf(0x1.921fb4p-1f);
-    GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(list) + 8), 1);
+    GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(dldResolve(list) + 8), 1);
     vu0_axisZ(base, q);
     base[1] = 0.0f;
     vu0_normalize3(base, base);
     for (i = 1; i < n; i++) {
-        GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(&list[i]) + 8), 1);
+        GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(dldResolve(&list[i]) + 8), 1);
         vu0_axisZ(dir, q);
         dir[1] = 0.0f;
         vu0_normalize3(dir, dir);
         if (vu0_dot3(dir, base) < c1) {
             for (j = i + 1; j < n; j++) {
-                GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(resolveElem(&list[j]) + 8), 1);
+                GetMotionNodeQuaternionPos(q, pos, a0, *(int *)(dldResolve(&list[j]) + 8), 1);
                 vu0_axisZ(dir, q);
                 dir[1] = 0.0f;
                 vu0_normalize3(dir, dir);

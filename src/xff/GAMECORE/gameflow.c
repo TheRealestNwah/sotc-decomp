@@ -7,6 +7,7 @@
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
 #include "gamecore/gameflow.h"
@@ -31,7 +32,6 @@ extern int sePlaySystemSound(int);
 extern void scrRunM(int);
 extern int checkPointChangeHorse;
 extern int gameflowBootBossWait;
-extern void *DldSysUndefSymbol;
 extern TAList SH_TimeAttackItemListDEFAULT;
 extern void PauseSeamlessStageManager(int);
 extern void PauseCamFinalizer(int);
@@ -284,22 +284,6 @@ static void func_000167B8(void *arg);
 static void func_000188B0(int *done);
 static void func_000189A8(void *bgm);
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
-
 static inline void gfSplFsStart(char *a)
 {
     int st;
@@ -463,7 +447,7 @@ static void func_000160E0(int timeAttack, int fade)
                 if (handle == 0) {
                     h = &boss->bgm;
                     do {
-                        char *res = resourceData(h);
+                        char *res = dldResolve(h);
                         if (res)
                             handle = bgmStandby(res, 0, 0, &handle);
                         scrRun();
@@ -537,7 +521,7 @@ static void func_00016450(int unused)
         if (handle == 0) {
             h = &boss->bgm;
             do {
-                char *res = resourceData(h);
+                char *res = dldResolve(h);
                 if (res)
                     handle = bgmStandby(res, 0, 0, &handle);
                 scrRun();
@@ -872,7 +856,7 @@ resume:
             char *r;
             if (bossStatBootChk() < 0)
                 B_00184870 = 2;
-            r = resourceData(&bossStatGetActiveBoss()->leaveArea);
+            r = dldResolve(&bossStatGetActiveBoss()->leaveArea);
             if (r && nico_CheckPlayerThroughObject(r))
                 B_00184870 = 2;
         }

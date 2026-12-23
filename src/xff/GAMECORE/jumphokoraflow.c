@@ -1,6 +1,7 @@
 /* Hokora jump flow Source group: parseHydeObject, the stage-core load/unload helper
  * func_0001A418 and st_jumphokoraflow. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"
 #include "gamecore/jumphokoraflow.h"
@@ -11,21 +12,10 @@ extern int jumphokoraFlag[2];
  * the layout's 0x144 word after the hide-flag bit-field store. findHyde reuses one variable
  * for the loaded id and the result so if-conversion can't hoist the = 1 above the compare;
  * the empty asm in the mask 7 cloth block keeps the two calls from cross-jumping early. */
-extern int *DldSysUndefSymbol;
 extern char *GetLayoutClass(int);
 extern void *GetTwoWayLinkNext(void *);
 extern int GetTwoWayLinkData(void *);
 extern void SetClothAccessSwitch_SystemSetting(int, int);
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
-}
 
 static inline int findHyde(int id, unsigned int *tbl, int n)
 {
@@ -188,15 +178,6 @@ extern void gStatLoadPlayerAccessories(void);
 extern void setNowLoadingMessageDisplayFlag(int);
 extern void gameflowSetPos(int, float, float, float, float, float, float);
 
-static inline int dldResolveInt(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(int *)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
-
 void st_jumphokoraflow(void)
 {
     int bgm = 0;
@@ -206,7 +187,7 @@ void st_jumphokoraflow(void)
     scrInit(isysGetThisSubThread());
     bgmEnvTickProckMask(1);
     if (!_gameFlagChk(0x1B)) {
-        int seq = dldResolveInt(&boss->shrineBgm);
+        int seq = dldResolve(&boss->shrineBgm);
         bgm = 0;
         if (seq != 0) {
             while ((bgm = bgmStandby(seq, 0, 0, 0)) == 0)
@@ -253,10 +234,10 @@ void st_jumphokoraflow(void)
         PauseCamFinalizer(1);
         gameflowSheetMgrAllReqWait();
     }
-    func_0001A418(boss->shrineStage, bgm, dldResolveInt(&boss->shrineSeq), 0x2D, 0, first);
+    func_0001A418(boss->shrineStage, bgm, dldResolve(&boss->shrineSeq), 0x2D, 0, first);
     _gameFlagCls(0x1B);
     if (boss->shrineStage2 != 0 && jumphokoraFlag[1] != 0 && jumphokoraFlag[1] < boss->shrineStage2Limit)
-        func_0001A418(boss->shrineStage2, 0, dldResolveInt(&boss->shrineSeq2), 0x2D, 0, 0);
+        func_0001A418(boss->shrineStage2, 0, dldResolve(&boss->shrineSeq2), 0x2D, 0, 0);
     if (boss->clearFlag != 0)
         _gameFlagSet(boss->clearFlag);
     setDefaultFsEffect();

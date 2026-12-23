@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -46,7 +47,6 @@ extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_R;
 extern KirinNodeDef *SkelFocusDef_BOSS_TAIL_A;
 
 extern char ZeroPoint[];
-extern void *DldSysUndefSymbol;
 extern ObjLayout *GetLayoutClass(void *);
 extern void GetStageCenter(void *, void *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
@@ -138,22 +138,6 @@ void nico_kirinBodyExpression(void *obj)
     _setNodeHPBIllegal(SkelFocusDef_BOSS_TAIL_A->node, rside * 3.0f, MIN(rl, rr), 0.0f, a0, a1, p);
 }
 
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
-
 #define LPOS(l) ((l)->pos.p)
 
 static inline void copyQ(float *dst, float *src)
@@ -204,12 +188,12 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
     int rank[4];
     KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
-    StageLayout *entry = (StageLayout *)resourceData(ref);
+    StageLayout *entry = (StageLayout *)dldResolve(ref);
     char *d;
     int i, k, r, o;
 
     if (fp->rockCount < 7 && entry) {
-        d = resourceData(&entry->object);
+        d = dldResolve(&entry->object);
         if (d) {
             float spawnXZ[8][2] = {{90, 153}, {90, 167}, {83, 160}, {97, 160},
                                  {103.5f, 147}, {76.5f, 147}, {76.5f, 172.5f}, {103.5f, 172.5f}};
@@ -256,7 +240,7 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
             req[0] = 0;
             req[8] = 0;
             req[4] = entry->unk8;
-            req[5] = (int)resourceData(&entry->resource);
+            req[5] = (int)dldResolve(&entry->resource);
             *(float *)&req[6] = entry->unk40;
             req[7] = entry->unk44;
             req[11] = 1;
@@ -317,7 +301,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
     int rank[9];
     KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
-    StageLayout *entry = (StageLayout *)resourceData(ref);
+    StageLayout *entry = (StageLayout *)dldResolve(ref);
     char *d;
     int i, k, r, o;
 
@@ -328,7 +312,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
         return;
     }
     if (entry) {
-        d = resourceData(&entry->object);
+        d = dldResolve(&entry->object);
         if (d) {
             float lowPos[11][3] = {{76.0f, 61.0f, 278.0f},      {67.0f, 60.5f, 283.5f},
                                    {57.0f, 60.19999809f, 285.8f}, {45.0f, 60.0f, 284.5f},
@@ -385,7 +369,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
             req[0] = 0;
             req[8] = 0;
             req[4] = entry->unk8;
-            req[5] = (int)resourceData(&entry->resource);
+            req[5] = (int)dldResolve(&entry->resource);
             *(float *)&req[6] = entry->unk40;
             req[7] = entry->unk44;
             req[11] = 1;

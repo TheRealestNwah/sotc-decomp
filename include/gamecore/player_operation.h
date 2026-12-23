@@ -3,6 +3,7 @@
 #ifndef GAMECORE_PLAYER_OPERATION_H
 #define GAMECORE_PLAYER_OPERATION_H
 
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -158,7 +159,6 @@ extern float SCRGetXZAngle(void *);
 extern void SetQuaternionByAxisRotateVWithNoRegularize(void *, short, void *);
 extern float iosGetSinf(float);
 extern void SCRSetLWSGeometry(int, int, void *, void *);
-extern int *DldSysUndefSymbol;
 extern char *bossStatGetActiveBoss(void);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
 extern int ControlMode_PLAYER_FAINT;

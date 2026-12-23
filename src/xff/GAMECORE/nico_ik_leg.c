@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/nico_ik_leg.h"
@@ -25,7 +26,6 @@ typedef struct {
     s128 *quat;
 } BlendState;
 
-extern int *DldSysUndefSymbol;
 extern int CharIkTypeDef_PINATTACKIK[];
 extern int ScrIntrDef_DEAD_BOSS;
 extern char *GameObject_PROTO_WALL;
@@ -106,15 +106,6 @@ static unsigned long func_0003B330(void *surface);
 #define CP(d, s) (*(s128 *)(d) = *(s128 *)(s))
 #define NODE(f, node) ((OptionNode *)((char *)(f)->skeleton->options + (node)))
 #define NODE2(f, node) ((OptionNode *)((node) + (int)(f)->skeleton->options))
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 static inline PinAttackIK *getPinAttackIK(ObjCharacter *chr, int node)
 {
@@ -1502,23 +1493,13 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
     func_00038238(f, 1, (FootPrm *)data, quat, pos, fl);
 }
 
-static inline char *dldResolve2(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    if (t != 0 && t != DldSysUndefSymbol)
-        return (char *)t[4] + ((*h >> 18) & 0xFFF) * ((int *)t[2])[3];
-    return 0;
-}
-
 void nico_IK_footPosCalc_AimPositionXZ(IkLegWork *f)
 {
     Vec4 v[2];
     float *dp;
 
     func_000396F0(v[0], dp = v[1], f);
-    func_00038238(f, 0, (FootPrm *)dldResolve2((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
+    func_00038238(f, 0, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
 }
 
 void nico_IK_footPosCalcLeafDirectConnect_AimPositionXZ(IkLegWork *f)
@@ -1527,7 +1508,7 @@ void nico_IK_footPosCalcLeafDirectConnect_AimPositionXZ(IkLegWork *f)
     float *dp;
 
     func_000396F0(v[0], dp = v[1], f);
-    func_00038238(f, 1, (FootPrm *)dldResolve2((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
+    func_00038238(f, 1, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
 }
 
 static inline void getAddSubPosition(float *out, IkLegWork *leg, float *v)

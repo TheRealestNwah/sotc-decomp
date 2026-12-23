@@ -1,5 +1,6 @@
 /* The slow objects: layout objects kept in their own group. */
 
+#include "dld.h"
 #include "object_class.h"
 
 typedef struct {
@@ -16,7 +17,6 @@ typedef struct {
     char unk70[0xC];
 } Desc;
 
-extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern unsigned char RO_0017CCE0[];
 extern char B_00188610[];
@@ -35,16 +35,6 @@ extern void isysGroupForExit(void *, int);
 extern void isysRequestDeleteObj(void *, int);
 extern ObjLayout *GetLayoutClass(void *);
 
-static inline char *resolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
-}
-
 void initSlowObject(char *list)
 {
     int n = *(int *)(list + 0xC);
@@ -52,9 +42,9 @@ void initSlowObject(char *list)
     int i;
 
     for (i = 0; i < n; i++, e += 0xC) {
-        char *p = resolve((unsigned int *)(e + 4));
+        char *p = dldResolve((unsigned int *)(e + 4));
         void *model;
-        p = resolve((unsigned int *)(p + 4));
+        p = dldResolve((unsigned int *)(p + 4));
         model = *(void **)(p + 8);
         if (model != 0) {
             Desc d;
@@ -87,8 +77,8 @@ void deleteSlowObject(char *w)
     int i;
 
     for (i = 0; i < n; i++, e++) {
-        char *p = resolve(&e->ref);
-        int key = *(int *)(resolve((unsigned int *)(p + 4)) + 8);
+        char *p = dldResolve(&e->ref);
+        int key = *(int *)(dldResolve((unsigned int *)(p + 4)) + 8);
         void *o = 0;
         int *g;
 

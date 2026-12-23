@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -108,7 +109,6 @@ typedef struct {
 extern Pad padManagerData;
 extern Vec4 YUnitVector;
 extern char rootPtn[];
-extern int *DldSysUndefSymbol;
 extern int D_0017ABC4;
 extern int D_0017ABC8;
 extern int opflowAdvertiseDemoStat;
@@ -300,16 +300,6 @@ extern void DebugDispBox(float *, int);
 extern void glLoadIdentity(void);
 extern void glColor4f(float, float, float, float);
 
-/* The script control definition or object a packed DLD reference points at (0 if unresolved). */
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
 /* The same with a volatile read of the handle, so func_0005A028 reloads it at every check like the Original. */
 static inline char *dldResolveVolatile(unsigned int *h)
 {
@@ -318,15 +308,6 @@ static inline char *dldResolveVolatile(unsigned int *h)
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
 
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-/* Entry count of the table behind a DLD reference. */
-static inline int dldCount(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? t[3] : 0;
 }
 
 /* nico_horseBodyExpression's min and max. */

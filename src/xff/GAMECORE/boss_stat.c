@@ -3,11 +3,11 @@
  * its check-point save, the cloud layouts, and the time-attack jump to a
  * sekiban with the player's max HP and grip adjusted to the bosses beaten. */
 
+#include "dld.h"
 #include "gc_global.h"
 #include "vu0.h"
 #include "gamecore/boss_stat.h"
 
-extern int *DldSysUndefSymbol;
 extern int SH_BossStatusDEFAULT[];
 extern int SH_GameObjectStatusDEFAULT[];
 extern int D_00179F90;
@@ -44,45 +44,6 @@ extern void ExchangeLWVector(float *, float *);
 extern void setPlayerMaxHp(float);
 extern void setPlayerMaxGrip(float);
 extern void scriptIntrSignal(int);
-
-/* The element a dld reference h points to, or 0 when it's unresolved. */
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
-
-/* dldResolve through char pointers. */
-static inline char *dldElem(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol)
-               ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC)
-               : 0;
-}
-
-/* dldElem reading the reference a second time for the index. */
-static inline char *dldElemReload(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-    char *t = off != 0 ? *(char **)((char *)h - off) : 0;
-
-    return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((*h >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-}
-
-/* The class a dld reference h points to. */
-static inline int *dldPtr(unsigned int *h)
-{
-    int off = *h & 0x3FFFF;
-
-    return off != 0 ? *(int **)((char *)h - off) : 0;
-}
 
 static inline int *bossSheet(void)
 {
@@ -284,10 +245,10 @@ void bossStatInitCloudLayout(void)
     int i;
 
     for (i = 0; i < n; i++) {
-        char *l = dldElem(&e->cloudLayout);
+        char *l = dldResolve(&e->cloudLayout);
 
         if (l != 0) {
-            char *c = dldElem((unsigned int *)(l + 4));
+            char *c = dldResolve((unsigned int *)(l + 4));
 
             if (_gameFlagChk(e->flag))
                 SCRSetDispFlag(*(int *)(c + 8), 0);
@@ -305,11 +266,11 @@ static void func_0000FF60(int *sh)
     int i;
 
     for (i = 0; i < sh[3]; i++, e += 5) {
-        int *t = dldPtr(e);
+        int *t = dldModule(e);
         int *cls = (t != 0 && t != DldSysUndefSymbol) ? t : 0;
 
         if (cls == (DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0)) {
-            char *c = dldElem(e);
+            char *c = dldResolve(e);
 
             if (e[1] == 0x303) {
                 ((BossStatus *)c)->gameObject = e;
@@ -330,7 +291,7 @@ void bossStatInit(void)
     sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     e = (BossStatus *)sh[4];
     for (i = 0; i < sh[3]; i++) {
-        char *c = dldElem(&e->layout);
+        char *c = dldResolve(&e->layout);
 
         int flag = *(int *)(c + 0xC);
 
@@ -363,7 +324,7 @@ static void func_000101D0(void)
     int j;
     p = (BossStatus *)sh2[4];
     for (j = 0; j < sh2[3]; j++, p++) {
-        int f = *(int *)(dldElemReload(&p->layout) + 0xC);
+        int f = *(int *)(dldResolveReload(&p->layout) + 0xC);
 
         if (p == 0)
             _gameFlagCls(f);

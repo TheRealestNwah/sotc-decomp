@@ -15,23 +15,14 @@
  * and normalizes it. Register-pinned temps (the tgt copy in v1, the dot4 result in v0)
  * give the Original's allocation. */
 
+#include "dld.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/nico_ik_aim.h"
 
-extern int *DldSysUndefSymbol;
 
 extern void convert_from_quater_to_rotXYZ_direct_motion_ik_base(float *, void *, int);
 extern void convert_from_rotXYZ_to_quater_direct_motion_ik_base(void *, float *, int);
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
-}
 
 static const Vec4 RO_0017D0F0 = { .f = { -0.0f, 1.0f, -0.0f, 0.0f } };
 static const Vec4 RO_0017D100 = { .f = { -0.0f, 1.0f, -0.0f, 0.0f } };

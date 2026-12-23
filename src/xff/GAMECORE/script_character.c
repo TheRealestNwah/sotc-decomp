@@ -1,3 +1,4 @@
+#include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -19,7 +20,6 @@ extern char st_collisionalias[];
 extern char st_motionsyncanimation[];
 extern float iosGetACosfExact(float x);
 extern float iosGetATan2fExact(float, float);
-extern int *DldSysUndefSymbol;
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, void *);
 extern int ClipCollisionFinder(void *, void *, void *, void *);
 extern int ClipCollisionFinderCallBack(void *, void *, void *, void *, void *, void *);
@@ -1188,15 +1188,6 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
 float getexpressiondatapoint(int arg0, int arg1)
 {
     return (*(float *)((char *)(((arg1 * 0x10) + arg0)) + 4));
-}
-
-static inline char *dldResolve(unsigned int *h)
-{
-    unsigned int v = *h;
-    int off = v & 0x3FFFF;
-    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
-
-    return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
 int setGameFlagForGameObj(void *obj)

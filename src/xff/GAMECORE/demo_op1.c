@@ -1,5 +1,6 @@
 /* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
 
+#include "dld.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_op1.h"
@@ -42,7 +43,6 @@ extern char *SDemoStationedMotOriData_OPDEMO2_CAMERA, *SDemoStationedMotOriData_
     *SDemoStationedMotOriData_OPDEMO2_BIRD_B2, *SDemoStationedMotOriData_OPDEMO2_BIRD_B3,
     *SDemoStationedMotOriData_OPDEMO2_BIRD_B4, *SDemoStationedMotOriData_OPDEMO2_BIRD_B5,
     *SDemoStationedMotOriData_OPDEMO2_LWS;
-extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
@@ -72,22 +72,6 @@ extern int demoscrCheckDemoFinish(void);
 extern int demoscrCheckDemoCutSkip(void);
 extern int demoManChkLoadFinish(int);
 extern void demoManSkip(int, int);
-static inline char *resourceData(unsigned int *reference)
-{
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        return *(char **)(module + 0x10) + index * *(int *)(*(char **)(module + 8) + 0xC);
-    }
-    return 0;
-}
 #define SETUP(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
@@ -177,7 +161,7 @@ void demo_op2(void)
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
     if (GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data != 0)
-        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data) + 0x10);
+        f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
