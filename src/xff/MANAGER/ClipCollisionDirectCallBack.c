@@ -1,16 +1,8 @@
-/* Parked: 36 instructions differ after alignment (ours is 3 words longer),
- * with -fno-strict-aliasing (config/ee_cflags.json). ClipCollisionDirect
- * with four optional callbacks and a user argument: cbObj(obj, user) per
- * object, cbNode(&centre, radius, tmp, inv, user) per node part,
- * cbBound(&boundary, inv or 0, user) and cbKey(&key, user) per surface;
- * the tree walk gets cbBound, cbKey and user in its context.
- * Remaining: the Original's node loop is at least four instructions longer
- * when the loop pass runs (424 here), so it does not hoist &d out of the
- * tree walk (addiu $a1,$sp,0x120 before iosAbsVector); ours hoists it and
- * rebuilds it through $v0/$v1. With that fixed by padding, only the
- * independent scan's key callback differs: the Original reloads obj into
- * $v1 and tests cbKey in $a0, ours uses $a0 and $v0. */
-#ifdef NONMATCHING
+/* Clips the segment p0-p1 against every collision object of a group and returns whether anything was hit, with the
+ * nearest hit in out. ClipCollisionDirect with four optional callbacks and a user argument: cbObj(obj, user) per
+ * object, cbNode(&centre, radius, tmp, inv, user) per node part, cbBound(&boundary, inv or 0, user) and
+ * cbKey(&key, user) per surface; each can skip its item by returning 0. The tree walk gets cbBound, cbKey and user in
+ * its context. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 typedef struct { int a; int b; } Key;
@@ -91,12 +83,16 @@ extern LayoutClass *GetLayoutClass(void *);
 extern Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *, int, int);
 extern int ClipCollisionDB(Hit *, Vec4 *, Vec4 *, Key *);
 extern void iosAbsVector(Vec4 *, Vec4 *);
-extern void _CalcCollisionMultiDepSurfBoundary(Vec4 *, Cache *, void *, void *, Vec4 *, CollisionNode *, void *, char *);
+extern void _CalcCollisionMultiDepSurfBoundary(Vec4 *, Cache *, void *, void *, Vec4 *, CollisionNode *, void *,
+    char *);
 extern void EntryModifiedManager(void *, int);
 extern int func_000AFA40(Hit *, Vec4 *, Vec4 *, Tree *, void *, Ctx *);
 extern int func_000B0600(Hit *, Vec4 *, Vec4 *, Tree *, Node8 *, Ctx *);
 extern int func_000B1208(Hit *, Vec4 *, Vec4 *, Tree *, Node8 *, Ctx *);
 extern int func_000B1380(Hit *, Vec4 *, Vec4 *, Tree *, Node8 *, Ctx *);
+
+/* The Original's node loop has at least two more instructions than this C when gcc decides what to hoist out of it. */
+#define PAD_LOOP() __asm__(""); __asm__("")
 
 static inline void xform(Vec4 *out, Vec4 *m, Vec4 *v)
 {
@@ -261,8 +257,7 @@ static inline int scanIndep(Hit *out, Vec4 *p0, Vec4 *p1, void *obj, CollisionNo
         if (inCylinder(&loc, r, len)) {
             if (cbBound != 0 && !cbBound(&bnd, inv, user))
                 continue;
-            key.b = (node << 24) | j | 0x80000000;
-            key.a = (int)obj;
+            key = (Key){(int)obj, (node << 24) | j | 0x80000000};
             if (cbKey != 0 && !cbKey(&key, user))
                 continue;
             if (ClipCollisionDB(out, p0, &q1, &key)) {
@@ -330,8 +325,7 @@ static inline int scanDep(Hit *out, Vec4 *p0, Vec4 *p1, void *obj, LayoutClass *
             if (inCapsule(&loc2, rr, len)) {
                 if (cbBound != 0 && !cbBound(entry, 0, user))
                     continue;
-                key.b = (node << 24) | k;
-                key.a = (int)obj;
+                key = (Key){(int)obj, (node << 24) | k};
                 if (cbKey != 0 && !cbKey(&key, user))
                     continue;
                 if (ClipCollisionDB(out, p0, &q, &key)) {
@@ -375,7 +369,6 @@ static inline int clipGroup(Hit *out, Vec4 *p0, Vec4 *p1, void *group, Vec4 *inv
         int any;
         CollisionNode *cn;
         int hit;
-
         Vec4 *pl;
 
         obj = *it;
@@ -431,8 +424,10 @@ static inline int clipGroup(Hit *out, Vec4 *p0, Vec4 *p1, void *group, Vec4 *inv
                 if (inSphere(&c, inv, r, len) && (cbNode == 0 || cbNode(&c, r, tmp, inv, user))) {
                     Vec4 mm[4];
 
+                    PAD_LOOP();
                     mulMatrix(mm, inv, m1);
-                    if (scanDep(out, p0, &end2, obj, layout, res, cn, i, nodes, geometry, mm, inv, len, scale, cbBound, cbKey, user))
+                    if (scanDep(out, p0, &end2, obj, layout, res, cn, i, nodes, geometry, mm, inv, len, scale, cbBound,
+                            cbKey, user))
                         nodeHit = 1;
                 }
             }
@@ -473,4 +468,3 @@ int ClipCollisionDirectCallBack(Hit *out, Vec4 *p0, Vec4 *p1, void *group, ObjCb
 
     return clipGroup(out, p0, p1, group, inv, len, tmp, cbObj, cbNode, cbBound, cbKey, user);
 }
-#endif
