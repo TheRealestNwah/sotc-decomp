@@ -1,11 +1,14 @@
-/* Parked: 57 diffs (was 77; 12 aligned). Blends each parentless option node's rotation and position
-   towards the class's option pose. Written with the slerp helpers of the GAMECORE calcMoveQuaternion.
-   Remaining: the Original adds the quats and positions offsets last and uses the quats pointer
-   directly, where ours copies it to $a2 (dst in slerpTo); without that copy the order matches but the
-   registers of the blend pointers don't. */
+/* Parked: 2 diffs of 112 words (was 57). Blends each parentless option node's rotation and position
+ * towards the class's option pose. Remaining: the Original stores pos.q after adding the positions
+ * offset, ours before; both scheduler passes tie there and the store wins. The empty asm raises the
+ * priority of the rotation pointer's copy. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; int i[4]; } Vec4;
+typedef union {
+    s128 q;
+    float f[4];
+    int i[4];
+} Vec4;
 
 typedef struct {
     char pad0[0x80];
@@ -38,7 +41,9 @@ static inline void quatMul(Vec4 *out, Vec4 *a, Vec4 *b)
                          "vadd.xyz vf13, vf14, vf15\n"
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b)
+                         : "memory");
 }
 
 static inline float dot4(Vec4 *a, Vec4 *b)
@@ -53,7 +58,9 @@ static inline float dot4(Vec4 *a, Vec4 *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni $2, vf15\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
+                         : "=f"(r)
+                         : "r"(a), "r"(b)
+                         : "$2");
     return r;
 }
 
@@ -67,7 +74,9 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vmulax.xyzw ACC, vf5, vf7x\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b), "f"(t)
+                         : "$8", "memory");
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
                          "vmul.xyzw vf15, vf14, vf14\n"
                          "vaddy.x vf15, vf15, vf15y\n"
@@ -77,7 +86,9 @@ static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vwaitq\n"
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
-                         : : "r"(out) : "memory");
+                         :
+                         : "r"(out)
+                         : "memory");
 }
 
 static inline void scale4(void *out, void *in, float s)
@@ -86,20 +97,24 @@ static inline void scale4(void *out, void *in, float s)
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
+                         :
+                         : "r"(out), "r"(in), "r"(s)
+                         : "memory");
 }
 
-static inline void slerpTo(Vec4 *dst0, Vec4 *q, float t)
+static inline void slerpTo(Vec4 *dst, Vec4 *q, float t)
 {
     Vec4 c;
-    Vec4 *p = &c;
-    Vec4 *dst = dst0;
-    float dv;
-    p->q = dst->q;
-    *(volatile float *)&dv = dot4(q, p);
-    if (*(volatile int *)&dv < 0)
+    union {
+        float f;
+        int i;
+    } dv;
+
+    c.q = dst->q;
+    dv.f = dot4(q, &c);
+    if (dv.i < 0)
         scale4(&c, &c, -1.0f);
-    lerpNorm(dst, q, p, t);
+    lerpNorm(dst, q, &c, t);
 }
 
 static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
@@ -112,7 +127,9 @@ static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vmulax.xyz ACC, vf5, vf7x\n"
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+                         :
+                         : "r"(out), "r"(a), "r"(b), "f"(t)
+                         : "$8", "memory");
 }
 
 static void func_00041068(Cls *c)
@@ -128,24 +145,30 @@ static void func_00041068(Cls *c)
         Vec4 p;
         Vec4 pos;
         Vec4 rot;
+        Vec4 *r;
+        Vec4 *qr;
+        Vec4 *dq;
+        Vec4 *dp;
+        float t;
 
         if (GetMotionOptionNodeParentId(opt, i) >= 0)
             continue;
         GetCharacterClassOptionNodeLocalQuaternionPos(&q, &p, c, i, 1);
-        quatMul(&rot, &c->rot80, &q);
+        r = &rot;
+        quatMul(r, &c->rot80, &q);
+        qr = r;
+        __asm__("" : "+r"(qr));
         pos.q = p.q;
-        {
-            Vec4 *dp = (Vec4 *)((char *)c->positions + (i << 4));
-            Vec4 *dq = (Vec4 *)((char *)c->quats + (i << 4));
-            float t = c->blend;
-
-            if (t < 1.0f) {
-                slerpTo(dq, &rot, t);
-                lerpXYZ(dp, &pos, dp, t);
-            } else {
-                dq->q = rot.q;
-                dp->q = pos.q;
-            }
+        t = c->blend;
+        dq = c->quats + i;
+        r = c->positions + i;
+        dp = r;
+        if (t < 1.0f) {
+            slerpTo(dq, qr, t);
+            lerpXYZ(dp, &pos, dp, t);
+        } else {
+            dq->q = rot.q;
+            dp->q = pos.q;
         }
     }
 }
