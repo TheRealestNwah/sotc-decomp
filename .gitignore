@@ -64,3 +64,5 @@ OVERNIGHT.md
 *.gs
 *.gs.zst
 *.gs.xz
+# the port's default memory card folder
+saves/

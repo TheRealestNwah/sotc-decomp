@@ -310,3 +310,43 @@ long long __fixdfdi(double a) { return (long long)a; }
 long long __fixsfdi(float a) { return (long long)a; }
 unsigned long long __fixunsdfdi(double a) { return (unsigned long long)a; }
 unsigned long long __fixunssfdi(float a) { return (unsigned long long)a; }
+
+/* newlib's validate_structure, the static of its mktime that the matching
+ * work identified as an SDK routine (config/sdk_routines.txt): brings the
+ * fields of a struct tm into range. tm is {sec, min, hour, mday, mon, year}. */
+void func_00030460(int *tm)
+{
+    static const int days[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    static const int range[3] = {60, 60, 24};
+
+    for (int i = 0; i < 3; i++) { /* carry seconds, minutes, hours upwards */
+        int carry = tm[i] / range[i];
+
+        tm[i] %= range[i];
+        if (tm[i] < 0)
+            tm[i] += range[i], carry--;
+        tm[i + 1] += carry;
+    }
+    for (;;) {
+        int year, length;
+
+        tm[5] += tm[4] / 12;
+        tm[4] %= 12;
+        if (tm[4] < 0)
+            tm[4] += 12, tm[5]--;
+        year = tm[5] + 1900;
+        length = days[tm[4]] + (tm[4] == 1 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+        if (tm[3] > length) {
+            tm[3] -= length;
+            tm[4]++;
+        } else if (tm[3] < 1) {
+            int previous = (tm[4] + 11) % 12;
+
+            year = previous == 11 ? year - 1 : year;
+            tm[3] += days[previous] + (previous == 1 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
+            tm[4]--;
+        } else {
+            break;
+        }
+    }
+}
