@@ -3,10 +3,10 @@
  * in. nico_playerExpression picks the pose function for the motion's expression type; each one sets the joint angles
  * from the look direction's yaw and pitch.
  */
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/player_expression.h"
 
-extern GcGlobal gcGlobalVar;
 extern int ScriptCtrlDef_SCRPlayerExpressionTurnLeft;
 extern int ScriptCtrlDef_SCRPlayerExpressionTurnRight;
 extern int SkelFocusDef_PLAYER_HAND_A_L;
@@ -272,7 +272,7 @@ void nico_playerExpression(void *obj)
     else
         kind = 1;
     expr = nico_playerGetExpression(obj);
-    update_type_expression(expr, kind, gcGlobalVar.dt);
+    update_type_expression(expr, kind, gcGlobalVar.gameDelta);
     pitch = 0.0f;
     yaw = pitch;
     func_00081FF0(&p, kind);
@@ -316,7 +316,7 @@ void nico_playerExpression(void *obj)
         case 26: func_0008F360(expr, yaw, pitch, ky, kp); break;
         }
     }
-    doit_expression(expr, p.speed, gcGlobalVar.dt);
+    doit_expression(expr, p.speed, gcGlobalVar.gameDelta);
 }
 
 /* Pulls x towards its range by as much as y has already left its own, then stores both back. */

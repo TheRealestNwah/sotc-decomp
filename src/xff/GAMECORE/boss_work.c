@@ -1,6 +1,7 @@
 /*
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
  */
+#include "gc_global.h"
 #include "object_class.h"
 #include "common.h"
 #include "gamecore/boss_work.h"
@@ -60,17 +61,6 @@ typedef struct {
 } DamageClass;
 
 typedef struct {
-    char pad0[0x180];
-    float dt;
-    char pad184[0x28];
-    int bloodOff;
-    char pad1B0[0x80];
-    char water[0x80];
-    char playerObjs[8];
-    char bossObjs[8];
-} GcGlobal;
-
-typedef struct {
     void *def;
     void *part;
     void *geo;
@@ -85,7 +75,6 @@ typedef struct {
 } LWSSetup;
 
 extern int *DldSysUndefSymbol;
-extern GcGlobal gcGlobalVar;
 extern char rootPtn[];
 extern V4 IdentityQuaternion;
 extern V4 ZeroPoint;
@@ -725,7 +714,7 @@ void SCRExecBossPreProcess(BossWork *w)
     int n;
 
     obj = isysGetThisSubThread();
-    player = SCRGetFirstObj(gcGlobalVar.playerObjs);
+    player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     MotSpdCtrl_SetParam(B_0018A660, *GetAnimationClass(obj) != 0 ? *GetAnimationClass(obj) + 0xBC : 0);
     MotSpdCtrl_Update(B_0018A660, obj);
     {
@@ -745,8 +734,8 @@ void SCRExecBossPreProcess(BossWork *w)
     SCRGetRoot(root, obj);
     SCRGetRoot(root2, player);
     func_0003D0D8(local, w, root2);
-    w->time += gcGlobalVar.dt;
-    if (gcGlobalVar.bloodOff == 0)
+    w->time += gcGlobalVar.gameDelta;
+    if (gcGlobalVar.pause == 0)
         effect_blood_frame(w->blood, *(int *)(*GetLayoutClass(obj)->model + 0x1C));
     if (GetDamageClass(obj)->state == 3) {
         GetGeometryPointerSurfaceAttribute(attr, GetDamageClass(obj)->hit);
@@ -849,7 +838,7 @@ void SCRExecBossPreProcess(BossWork *w)
                 }
                 if (p->timer < 1.0f) {
                     float v;
-                    float a = p->alpha + (2.0f - p->alpha) / (1.0f - p->timer) * gcGlobalVar.dt;
+                    float a = p->alpha + (2.0f - p->alpha) / (1.0f - p->timer) * gcGlobalVar.gameDelta;
                     p->alpha = a;
                     if (a >= 2.0f)
                         v = 2.0f;
@@ -860,7 +849,7 @@ void SCRExecBossPreProcess(BossWork *w)
                     p->alpha = 2.0f;
                 } else if (p->timer < 3.0f) {
                     float v;
-                    float a = p->alpha + (0.0f - p->alpha) / (3.0f - p->timer) * gcGlobalVar.dt;
+                    float a = p->alpha + (0.0f - p->alpha) / (3.0f - p->timer) * gcGlobalVar.gameDelta;
                     p->alpha = a;
                     if (a <= 0.0f)
                         v = 0.0f;
@@ -870,7 +859,7 @@ void SCRExecBossPreProcess(BossWork *w)
                 } else {
                     p->alpha = 0.0f;
                 }
-                p->timer += gcGlobalVar.dt;
+                p->timer += gcGlobalVar.gameDelta;
             }
             for (k = 0; k < 4; k++) {
                 char *b = dldBase(&p->tex[k]);
@@ -1178,7 +1167,7 @@ float SCRGetBossPartsDamage(BossWork *w, int attr)
 /* Whether weak point n of the active boss has a texture. */
 int chkBossWeakTexExist(int n)
 {
-    void *boss = SCRGetFirstObj(gcGlobalVar.bossObjs);
+    void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     BossWork *w;
     int i;
 
@@ -1195,7 +1184,7 @@ int chkBossWeakTexExist(int n)
 /* The same for trigger point n. */
 int chkBossTrigTexExist(int n)
 {
-    void *boss = SCRGetFirstObj(gcGlobalVar.bossObjs);
+    void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     long key = ((long)n + 0x1B) << 31;
     BossWork *w;
     int i;
@@ -1213,7 +1202,7 @@ int chkBossTrigTexExist(int n)
 /* Whether trigger point n of the active boss is off. */
 int chkBossTrigTurnOff(int n)
 {
-    void *boss = SCRGetFirstObj(gcGlobalVar.bossObjs);
+    void *boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     long key = ((long)n + 0x1B) << 31;
     BossWork *w;
     int i;
@@ -1452,7 +1441,7 @@ static void func_0003F488(int def)
         void *obj = *(void **)(GetScriptClass(self) + 0x2C);
         float *pos = GetLayoutClass(obj)->pos;
 
-        if (GetWaterSurfacePositionY(&y, pos, gcGlobalVar.water, pos[1] + 100.0f, pos[1])) {
+        if (GetWaterSurfacePositionY(&y, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER], pos[1] + 100.0f, pos[1])) {
             if (lws != 0) {
                 isysRequestDeleteObj(lws);
                 lws = 0;

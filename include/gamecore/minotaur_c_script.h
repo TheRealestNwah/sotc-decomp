@@ -15,13 +15,6 @@ typedef struct {
 /* T_0006CF58's vectors. */
 typedef union { s128 q; float f[4]; } Vec4u;
 
-typedef struct {
-    char p0[0x180];
-    float frameTime;
-    char p184[0x2B0 - 0x184];
-    int list[3];
-} GcGlobal;
-
 typedef struct { char pad0[0x20]; void *res; } ColInfo;
 
 typedef struct { char pad0[0x184]; ColInfo *col; } LayoutClass;

@@ -1,11 +1,11 @@
 /* The in-game demo playback thread, the last-battle demo callbacks, and the arrow manager: setup, the thread that
    runs every arrow in flight, water and sticking effects, and the queries other files make about arrows. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/arrow_manager.h"
 #include "vu0.h"
 
-extern GcGlobal gcGlobalVar;
 extern ArrowMgr B_001889A0;
 extern int DldSysUndefSymbol;
 extern int B_00188984;
@@ -229,7 +229,7 @@ void st_activedemo(void **d)
     }
     else
     {
-      obj = SCRGetFirstObj(&gcGlobalVar.x2B0[1]);
+      obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
     *((int *) (GetScriptCharacterClass(obj) + 0x1204)) = 1;
     SetCharacterObjDemoMotionMode(obj, &e->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), 0.0f);
@@ -259,7 +259,7 @@ void st_activedemo(void **d)
     }
     else
     {
-      obj = SCRGetFirstObj(&gcGlobalVar.x2B0[1]);
+      obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
     SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
     *((int *) (GetScriptCharacterClass(obj) + 0x1204)) = 0;
@@ -293,7 +293,7 @@ static void activeDemoDeleteCallBack(void *unused, void **d)
         if (r != 0)
             obj = *(void **)(r + 8);
         else
-            obj = SCRGetFirstObj(&gcGlobalVar.x2B0[1]);
+            obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
         *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 0;
     }
@@ -332,29 +332,29 @@ void demo_last_battle1(void)
 
 void demo_brige_resetHorseParent(void)
 {
-    nico_ResetPlayerHorseRidingControl(SCRGetFirstObj(&gcGlobalVar.x2B0[1]));
+    nico_ResetPlayerHorseRidingControl(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]));
 }
 
 void demo_brige_resetHorseBridle(void)
 {
-    nico_resetHorseRidingStatusForHorse((int)SCRGetFirstObj(&gcGlobalVar.x2B0[1]));
+    nico_resetHorseRidingStatusForHorse((int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]));
 }
 
 void demo_bridge_setHorseBridle(void)
 {
-    void *p = SCRGetFirstObj(&gcGlobalVar.x2B0[1]);
-    nico_setHorseRidingStatusForHorseIndep(p, SCRGetFirstObj(gcGlobalVar.x2B0), SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017CEF0, SkelFocusDef_PLAYER_HAND_A_R[2], RO_0017CF00);
+    void *p = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
+    nico_setHorseRidingStatusForHorseIndep(p, SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017CEF0, SkelFocusDef_PLAYER_HAND_A_R[2], RO_0017CF00);
 }
 
 static void lastBattleDemoEnd(void)
 {
-    nico_ResetPlayerHorseRidingControl(SCRGetFirstObj(&gcGlobalVar.x2B0[1]));
+    nico_ResetPlayerHorseRidingControl(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]));
     createScriptObj(st_unload_horse_char, 0, rootPtn, 0x1000, 0, 1, 0, 1);
 }
 
 static void lastBattleDemoSetPos(void)
 {
-    gameflowSetPos(SCRGetFirstObj(gcGlobalVar.x2B0), 348.0f, -59.0f, -2047.0f, 0.0f, 0.0f, 0.0f);
+    gameflowSetPos(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 348.0f, -59.0f, -2047.0f, 0.0f, 0.0f, 0.0f);
 }
 
 static inline int arrowListRemove(ArrowList *l, Arrow *n)
@@ -542,8 +542,8 @@ static void arrowManagerThread(void)
             Layout *lay = (Layout *)GetLayoutClass(a->obj);
 
             next = a->next;
-            a->time += gcGlobalVar.x190;
-            if (gcGlobalVar.x190 == 0.0f) {
+            a->time += gcGlobalVar.animeDelta;
+            if (gcGlobalVar.animeDelta == 0.0f) {
                 if (a->state == 0)
                     arrowDispOn(a);
                 continue;
@@ -555,7 +555,7 @@ static void arrowManagerThread(void)
 
                 arrowUpdatePastGeometry(a);
                 if (a->inWater == 0) {
-                    float dt = gcGlobalVar.dt;
+                    float dt = gcGlobalVar.gameDelta;
                     vecMove(lay->pos, &a->vel, lay->old, dt);
                     if (a->x44 * a->xB0 < a->time) {
                         a->xA4 = 1;
@@ -565,17 +565,17 @@ static void arrowManagerThread(void)
                     GetQuaternionByAxisDirZY(a, &dir, &YUnitVector);
                 } else {
                     vu0_scale3(&a->vel, &a->vel, 0.3f);
-                    vecMove(lay->pos, &a->vel, lay->old, gcGlobalVar.dt);
+                    vecMove(lay->pos, &a->vel, lay->old, gcGlobalVar.gameDelta);
                 }
-                getArrowPos(SCRGetFirstObj(gcGlobalVar.x2B0), lay->pos);
-                getArrowInfo(SCRGetFirstObj(gcGlobalVar.x2B0), 1);
-                hit = SCRGetCollisionCallBack(a->geom, lay->old, lay->pos, gcGlobalVar.x260, arrowFilter, 0);
+                getArrowPos(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), lay->pos);
+                getArrowInfo(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 1);
+                hit = SCRGetCollisionCallBack(a->geom, lay->old, lay->pos, &gcGlobalVar.collisionGroups[14], arrowFilter, 0);
                 if (a->inWater == 0) {
                     if (hit != 0)
                         GetGeometryPointerPosition(&p, a->geom);
                     else
                         p.q = lay->pos->q;
-                    if (arrowClipSurface(u.geom, lay->old, &p, gcGlobalVar.x260) != 0) {
+                    if (arrowClipSurface(u.geom, lay->old, &p, &gcGlobalVar.collisionGroups[14]) != 0) {
                         if (a->kind == 5)
                             ExecEff(ScriptRequestEffectDef_HARPOONHIT, 0, thread, 0, u.geom);
                         else
@@ -685,10 +685,10 @@ static void arrowManagerThread(void)
                         arrowUpdateGeometry(a);
                         goto again;
                     }
-                    getArrowInfo(SCRGetFirstObj(gcGlobalVar.x2B0), 0);
+                    getArrowInfo(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0);
                 }
                 if (20.0f < a->time) {
-                    getArrowInfo(SCRGetFirstObj(gcGlobalVar.x2B0), 0);
+                    getArrowInfo(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0);
                     a->state = 9;
                 } else if (a->inWater != 0 && vu0_length3(&a->vel) < 0.1f) {
 
@@ -699,7 +699,7 @@ static void arrowManagerThread(void)
                     p.q = lay->pos->q;
                     p.v.y += 50.0f;
                     clearBubble(a);
-                    if (arrowClipSurface(u.geom, &p, lay->pos, gcGlobalVar.x260) != 0) {
+                    if (arrowClipSurface(u.geom, &p, lay->pos, &gcGlobalVar.collisionGroups[14]) != 0) {
                         GetGeometryPointerPosition(&w, u.geom);
                         a->waterY = w.v.y;
                     } else {
@@ -713,23 +713,23 @@ static void arrowManagerThread(void)
                 break;
             }
             case 1:
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 if (a->timer >= 3.0f)
                     a->state = 9;
                 break;
             case 6:
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 if (lay->pos->v.y < a->waterY) {
                     float ratio;
 
                     arrowUpdatePastGeometry(a);
-                    lay->pos->v.y += gcGlobalVar.dt * 0.5f;
+                    lay->pos->v.y += gcGlobalVar.gameDelta * 0.5f;
                     if (a->waterY < lay->pos->v.y)
                         lay->pos->v.y = a->waterY;
                     ratio = (a->waterY - lay->pos->v.y) / (a->waterY - a->startY);
                     {
                         Vec4 *r = lay->rot;
-                        short ang = a->spin * gcGlobalVar.dt * 32768.0f / 180.0f;
+                        short ang = a->spin * gcGlobalVar.gameDelta * 32768.0f / 180.0f;
                         setRot(&u.v[0], ang, &YUnitVector);
                         vu0_quatMul(r, r, &u.v[0]);
                     }
@@ -755,7 +755,7 @@ static void arrowManagerThread(void)
                             a->turning = 1;
                             DivQuaternion(&a->x20, &w, &a->x20);
                             quatNormalize(&a->x20, &a->x20);
-                            GetScaleQuaternion(&a->x20, &a->x20, gcGlobalVar.rate);
+                            GetScaleQuaternion(&a->x20, &a->x20, gcGlobalVar.gameRate);
                             quatNormalize(&a->x20, &a->x20);
                             GetLimitationQuaternion(&a->x20, &a->x20, 0.52359876f);
                             if (__builtin_fabsf(iosGetACosfExact(a->x20.v.w) * 2.0f) < 0.26179937f)
@@ -774,20 +774,20 @@ static void arrowManagerThread(void)
                         vu0_scale3(&l->vel, &l->vel, 2.0f);
                     }
                 }
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 arrowUpdatePastGeometry(a);
-                l->vel.v.x = getValueInterp(l->vel.v.x, 0.0f, 10.0f, gcGlobalVar.dt);
-                l->vel.v.y = getValueInterp(l->vel.v.y, -15.0f, 2.0f, gcGlobalVar.dt);
-                l->vel.v.z = getValueInterp(l->vel.v.z, 0.0f, 10.0f, gcGlobalVar.dt);
-                vu0_scale3(&w, &l->vel, gcGlobalVar.dt);
+                l->vel.v.x = getValueInterp(l->vel.v.x, 0.0f, 10.0f, gcGlobalVar.gameDelta);
+                l->vel.v.y = getValueInterp(l->vel.v.y, -15.0f, 2.0f, gcGlobalVar.gameDelta);
+                l->vel.v.z = getValueInterp(l->vel.v.z, 0.0f, 10.0f, gcGlobalVar.gameDelta);
+                vu0_scale3(&w, &l->vel, gcGlobalVar.gameDelta);
                 vu0_add3(l->pos, l->pos, &w);
                 if (a->turning != 0) {
                     float r;
                     float rate;
 
-                    r = getRatioFromInterp(5.0f, gcGlobalVar.dt);
+                    r = getRatioFromInterp(5.0f, gcGlobalVar.gameDelta);
                     BLEND(&a->x20, &IdentityQuaternion, &a->x20, r, u.v[1]);
-                    rate = gcGlobalVar.dt;
+                    rate = gcGlobalVar.gameDelta;
                     BLEND(&u.v[0], &a->x20, &IdentityQuaternion, rate, u.v[2]);
                     vu0_quatMul(l->rot, l->rot, &a->x20);
                 } else {
@@ -798,7 +798,7 @@ static void arrowManagerThread(void)
                     GetDifferencialQuaternionWithNoRegularize(&u.v[1], &u.v[3], &u.v[2], &XUnitVector);
                     vu0_quatMul(&u.v[1], &u.v[1], l->rot);
                     quatNormalize(&u.v[1], &u.v[1]);
-                    r = getRatioFromInterp(1.0f, gcGlobalVar.dt);
+                    r = getRatioFromInterp(1.0f, gcGlobalVar.gameDelta);
                     BLEND(l->rot, &u.v[1], l->rot, r, c);
                 }
                 quatToMatrix(l->mtx, l->rot, l->pos);
@@ -808,12 +808,12 @@ static void arrowManagerThread(void)
                 break;
             }
             case 4:
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 if (a->timer >= 30.0f)
                     a->state = 9;
                 break;
             case 2:
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 arrowStickUpdate(a);
                 if (((Layout *)GetLayoutClass(a->obj))->x124 != 0 ||
                     (a->bubble != 0 && ((Layout *)GetLayoutClass((void *)a->bubble))->x124 != 0)) {
@@ -827,7 +827,7 @@ static void arrowManagerThread(void)
                 }
                 break;
             case 5:
-                a->timer += gcGlobalVar.dt;
+                a->timer += gcGlobalVar.gameDelta;
                 arrowStickUpdate(a);
                 if (((Layout *)GetLayoutClass(a->obj))->x124 != 0 ||
                     (a->bubble != 0 && ((Layout *)GetLayoutClass((void *)a->bubble))->x124 != 0)) {
@@ -983,7 +983,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
         }
         return;
     }
-    isysAddGroupWithLinkParam(n->obj, &gcGlobalVar.x260[8], 0, 0);
+    isysAddGroupWithLinkParam(n->obj, &gcGlobalVar.grp280, 0, 0);
     SetLayoutObjSubDispFunc(n->obj, arrowDispFunc, n);
     lc = GetLayoutClass(n->obj);
     n->kind = type;
@@ -1218,9 +1218,9 @@ __asm__ __volatile__("sqc2 vf14, 0x0(%1)\n"
 static inline void updateVelocity(char *c)
 {
     UpdateLayoutClassGeometry(c);
-    if (gcGlobalVar.dt != 0.0f) {
+    if (gcGlobalVar.gameDelta != 0.0f) {
         vu0_sub4(c + 0x30, *(float **)(c + 0x134), *(float **)(c + 0x138));
-        vu0_scale3(c + 0x30, c + 0x30, gcGlobalVar.rate);
+        vu0_scale3(c + 0x30, c + 0x30, gcGlobalVar.gameRate);
     } else
         *(s128 *)(c + 0x30) = ZeroVector.q;
 }
@@ -1453,14 +1453,14 @@ static void arrowUpdatePastGeometry(Arrow *a)
 static void arrowUpdateGeometry(Arrow *a)
 {
     ObjLayout *lc = GetLayoutClass(a->obj);
-    GcGlobal *g;
+    GcGlobalVar *g;
 
     UpdateLayoutClassGeometry(lc);
     g = &gcGlobalVar;
-    if (g->dt != 0.0f) {
+    if (g->gameDelta != 0.0f) {
         float *v = (float *)(lc->vel);
         vu0_sub4(v, lc->worldPos, lc->lastWorldPos);
-        vu0_scale3(v, v, g->rate);
+        vu0_scale3(v, v, g->gameRate);
     } else {
         *(s128 *)lc->vel = ZeroVector.q;
     }

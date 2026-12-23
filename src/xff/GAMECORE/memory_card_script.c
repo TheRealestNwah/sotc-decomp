@@ -2,12 +2,10 @@
  * accesses the card for them. Needs -fno-strict-aliasing (config/ee_cflags.json).
  * func_000661D0 and func_000685E0 need func_00065580 defined earlier in this file: their delay slots
  * depend on it. */
+#include "gc_global.h"
 #include "gamecore/memory_card_script.h"
 #include "vu0.h"
 
-typedef struct { char pad[0x170]; float speed; } GcGlobal;
-
-extern GcGlobal gcGlobalVar;
 extern McWork B_0018AF98;
 extern int (*B_0018B6A0)(void);
 extern int D_0017AC40; /* 1 while the boot save menu runs, 2 while the load menu does */
@@ -1472,12 +1470,12 @@ void memoryCardSaveScript(SpriteParam *parameters)
     _gameFlagCls(0x1A);
     gameModeSet(1);
     while (!func_000661D0(thread, menu, &B_0018AF98)) {
-        menu->exec(thread, gcGlobalVar.speed, 1, 0, 0);
+        menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
     }
     gameModeCls(1);
-    CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0), *(int *)(ScriptCtrlDef_SCRPlayerPrayEnd + 4));
+    CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), *(int *)(ScriptCtrlDef_SCRPlayerPrayEnd + 4));
     if (wasExec)
         vschedGameTimeExec = 1;
     ScrSpriteParamEnd(&local, 1);
@@ -1511,13 +1509,13 @@ void memoryCardLoadScript(SpriteParam *parameters)
     do {
         func_00068020();
         done = func_000685E0(thread, menu, &B_0018AF98);
-        menu->exec(thread, gcGlobalVar.speed, 1, 0, 0);
+        menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
     } while (!done);
     if (B_0018AF98.result != 0) {
         while (SpriteMenuIsFadeCheckAllLayer(thread)) {
-            menu->exec(thread, gcGlobalVar.speed, 0, 0, 0);
+            menu->exec(thread, gcGlobalVar.realDelta, 0, 0, 0);
             menu->draw(thread);
             scrRun();
         }

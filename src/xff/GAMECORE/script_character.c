@@ -1,8 +1,8 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/script_character.h"
 
-extern ScriptCharacterGlobals gcGlobalVar;
 extern ScriptVec4 IdentityQuaternion;
 extern ScriptVec4 XUnitVector;
 extern ScriptVec4 YUnitVector;
@@ -678,7 +678,7 @@ int _SCRPlayLWS(int id, int a, int b, int e)
     o = CreateScriptAnimationSequence(&s);
     if (o != 0) {
         PlayScriptAnimationSequence(o, 0, -1, 3);
-        ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.animA, gcGlobalVar.scale);
+        ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.gameDelta, gcGlobalVar.gameRate);
     }
     return 1;
 }
@@ -784,7 +784,7 @@ void _SCRStartLWS(void *o, int a, int b, int *done)
         *(int *)(GetScriptAnimationClass(o) + 0x348) = (int)done;
         *done = 0;
     }
-    ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.animA, gcGlobalVar.scale);
+    ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.gameDelta, gcGlobalVar.gameRate);
 }
 
 void _SCRStartLWSIgnorePause(void *o, int a, int b, int *done)
@@ -796,7 +796,7 @@ void _SCRStartLWSIgnorePause(void *o, int a, int b, int *done)
         *(int *)(GetScriptAnimationClass(o) + 0x348) = (int)done;
         *done = 0;
     }
-    ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.ignorePauseA, gcGlobalVar.ignorePauseB);
+    ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.realDelta, gcGlobalVar.realRate);
 }
 
 static inline int setGeometry(void *object, void *parent, ScriptVector *position, ScriptVector *quaternion)
@@ -999,7 +999,7 @@ unsigned char *SCRGetGetGeometryPointerLegalParentObj(void *g)
 
 void *SCRCreateScriptCharObj(void *a, char *param)
 {
-    char *list = gcGlobalVar.objectLinks + 0x10;
+    char *list = &gcGlobalVar.grp280;
     void *obj;
 
     *(int *)(param + 0x1C) = 1;
@@ -1258,7 +1258,7 @@ void nico_weaponUpdateGeometry(char *c)
         one = &All1Vector;
         *(s128 *)(c + 0x90) = *one;
     }
-    UpdateLayoutClassSimpleGeometry(c, gcGlobalVar.scale);
+    UpdateLayoutClassSimpleGeometry(c, gcGlobalVar.gameRate);
 }
 
 void *getBosstatusDispMode(void)
@@ -1270,7 +1270,7 @@ static void func_00044418(void)
 {
     void *th = isysGetThisSubThread();
 
-    while (!ExecObjectAnimation(th, get_main_cameraman_camera_obj(), gcGlobalVar.ignorePauseA, gcGlobalVar.ignorePauseB))
+    while (!ExecObjectAnimation(th, get_main_cameraman_camera_obj(), gcGlobalVar.realDelta, gcGlobalVar.realRate))
         isysSleepSubThread();
 }
 
@@ -1302,7 +1302,7 @@ void nico_optBoneParentScaleUpdateScript(void)
     void *th = isysGetThisSubThread();
     ObjLayout *c = GetLayoutClass(th);
     s128 *one = &All1Vector;
-    ScriptCharacterGlobals *g = &gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
 
     for (;;) {
         UpdateLayoutClassPastSimpleGeometry(c);
@@ -1316,7 +1316,7 @@ void nico_optBoneParentScaleUpdateScript(void)
         } else {
             *(s128 *)c->scale = *one;
         }
-        UpdateLayoutClassSimpleGeometry(c, g->scale);
+        UpdateLayoutClassSimpleGeometry(c, g->gameRate);
         FlushCollisionWork(th);
         scrRun();
     }
@@ -1326,11 +1326,11 @@ void nico_updatescript(void)
 {
     void *t = isysGetThisSubThread();
     char *l = GetLayoutClass(t);
-    ScriptCharacterGlobals *g = &gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
     for (;;) {
         UpdateLayoutClassPastSimpleGeometry(l);
         UpdateLayoutClassParentGeometry(l, 0, 0);
-        UpdateLayoutClassSimpleGeometry(l, g->scale);
+        UpdateLayoutClassSimpleGeometry(l, g->gameRate);
         FlushCollisionWork(t);
         scrRun();
     }

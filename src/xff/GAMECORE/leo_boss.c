@@ -1,6 +1,7 @@
 /* Leo boss Source group: the torch-grab loop leoTorch, the torch sub-thread
    (func_00063C70), nico_leoBossStart and its delete callback (func_00064200). */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -64,7 +65,7 @@ void leoTorch(void)
     Vec *pz; Vec *pc; Vec *pp1; Vec *pc2; Vec *prq; Vec *pq; Vec *ppos;
 
     th = (int)isysGetThisSubThread();
-    tg = (int)SCRGetFirstObj(gcGlobalVar + 0x2B0);
+    tg = (int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     layTh = GetLayoutClass((void *)th);
     layTg = GetLayoutClass((void *)tg);
     pc = &c;
@@ -106,7 +107,7 @@ static void func_00063C70(int *arg)
             StageLayout_LEO_TORCH1->obj &&
             StageLayout_LEO_TORCH2->obj &&
             StageLayout_LEO_TORCH3->obj) {
-            torch = getTorchObj(SCRGetFirstObj(gcGlobalVar + 0x2B0));
+            torch = getTorchObj(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
             if (_omakeGetFlagChk(0x10)) {
                 CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
                 CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
@@ -198,5 +199,5 @@ void nico_leoBossStart(void)
 
 static void func_00064200(void)
 {
-    torchObjRelease(SCRGetFirstObj(gcGlobalVar + 0x2B0));
+    torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
 }

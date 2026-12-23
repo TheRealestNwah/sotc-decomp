@@ -1,5 +1,6 @@
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"

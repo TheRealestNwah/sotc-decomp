@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "vu0.h"
 #include "gamecore/knight_boss.h"
@@ -42,8 +43,7 @@ extern int *ScriptCtrlDef_SCRKnightShackHead;
 extern int *ScriptCtrlDef_SCRKnightShackBody;
 extern int *ScriptCtrlDef_SCRKnightShackArmRight;
 extern int *ScriptCtrlDef_SCRKnightShackArmLeft;
-extern GcGlobal gcGlobalVar;
-#define DT (gcGlobalVar.dt)
+#define DT (gcGlobalVar.gameDelta)
 #define COL(a) ColCont2_IsColStatus(getPlayerColCont2((int)scr->player), 0x3F0, (a))
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);

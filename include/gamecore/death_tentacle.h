@@ -3,8 +3,6 @@
 
 #include "common.h"
 
-typedef struct { char pad[0x190]; float dt; } GcGlobal;
-
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) TrackVec;

@@ -1,11 +1,11 @@
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/stage_obj_load.h"
 
-extern GcGlobal gcGlobalVar;
 extern int DldSysUndefSymbol;
 extern int _GameObject, _SpecialEffect, _SCREventData, _PathObject, _LayoutObjDef, _AliasLayoutObjDef, _ScriptLayoutObjDef, _ScriptCharObjDef, _ScriptAnimationObjDef, _LightObjDef, _AmbientTextureDef, _ScriptSpriteObjDef, _ScriptSpriteMenuObjDef, _ScriptLwsorientObjDef, _SCameraLwsAnimationParam, _SlowGroupNameDef, _SlowGroupDef, _AnimObjSegmentDef, _AdpcmPackage;
 extern int _SkelFocusDef;
@@ -162,8 +162,8 @@ static inline void deleteGroupObjs(void *group)
 
 static void deleteStageObjects(void *group)
 {
-    deleteGroupObjs(gcGlobalVar.x278);
-    deleteGroupObjs(gcGlobalVar.x27C);
+    deleteGroupObjs(&gcGlobalVar.grp278);
+    deleteGroupObjs(&gcGlobalVar.grp27C);
     deleteGroupObjs(group);
     for (;;) {
         int n = 0;
@@ -210,16 +210,16 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
     if (IS_TYPE(h, _SpecialEffect)) {
         obj = createSpecialEffectObj(group, data, pos);
         if (obj != 0)
-            ADD(obj, gcGlobalVar.x300);
+            ADD(obj, &gcGlobalVar.grp300);
     } else if (IS_TYPE(h, _SCREventData)) {
         EventArg e = { 0, data, pos[0] != 0 ? GetStageAreaNumberByPos(pos[0]) : -1 };
         obj = createEventScriptObj(group, 0, e);
         if (obj != 0)
-            ADD(obj, gcGlobalVar.x2FC);
+            ADD(obj, &gcGlobalVar.grp2FC);
     } else if (IS_TYPE(h, _PathObject)) {
         obj = _isysCreateObj(group, 0x1C, 0x60, 0, delISysPathObj, 0x10);
         if (obj != 0 && initISysPathObj(obj, pos, data, I(data, 0xC)) != 0)
-            ADD(obj, &gcGlobalVar.x2EC[I(data, 0xC)]);
+            ADD(obj, &gcGlobalVar.grp2EC[I(data, 0xC)]);
     } else if (IS_TYPE(h, _LayoutObjDef)) {
         if (flag == 0)
             obj = initLayoutObj("", group, data, pos);
@@ -233,19 +233,19 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
         if (flag == 0) {
             obj = initScriptLayoutObj(group, data, pos, 0, *(signed char *)(data + 0x24) < 0 ? name : (void *)5, 0, 1);
             if (obj != 0) {
-                ADD(obj, gcGlobalVar.x284);
+                ADD(obj, &gcGlobalVar.grp284);
                 if (I(data, 4) != 5)
-                    ADD(obj, &gcGlobalVar.x288[I(data, 4)]);
+                    ADD(obj, &gcGlobalVar.grp288[I(data, 4)]);
             }
         }
     } else if (IS_TYPE(h, _ScriptCharObjDef)) {
         obj = initScriptCharObj(group, data, pos, name, group2, st_collisionalias, st_motionsyncanimation, 1);
         if (obj != 0) {
-            ADD(obj, gcGlobalVar.x284);
+            ADD(obj, &gcGlobalVar.grp284);
             chara = 1;
             if (I(data, 4) != 5)
-                ADD(obj, &gcGlobalVar.x288[I(data, 4)]);
-            ADD(obj, &gcGlobalVar.x2A8[*(short *)(data + 8)]);
+                ADD(obj, &gcGlobalVar.grp288[I(data, 4)]);
+            ADD(obj, &gcGlobalVar.objGroups[*(short *)(data + 8)]);
             if (flag != 0)
                 CharaCtrlSetOutsideScriptCtrlStatus(obj, ScriptCtrlDef_SCRGflagOnStart->x4);
         }
@@ -256,9 +256,9 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
             void *fn = P(d, 0x70);
             if (fn == 0)
                 fn = st_playObjAnim;
-            obj = initScriptAnimationObj(group2, gcGlobalVar.x284, fn, group, data, own == 0 ? flag : 0, pos, name, 1);
+            obj = initScriptAnimationObj(group2, &gcGlobalVar.grp284, fn, group, data, own == 0 ? flag : 0, pos, name, 1);
             if (obj != 0)
-                ADD(obj, gcGlobalVar.x278);
+                ADD(obj, &gcGlobalVar.grp278);
         }
     } else if (IS_TYPE(h, _LightObjDef)) {
         obj = initLightObj(group, data, pos);
@@ -273,12 +273,12 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
         void *fn = P(d, 0xFC);
         if (fn == 0)
             fn = idleScript;
-        obj = initScriptLwsorientObj(gcGlobalVar.x27C, group, data, pos, name, group2, fn, 0, 1);
+        obj = initScriptLwsorientObj(&gcGlobalVar.grp27C, group, data, pos, name, group2, fn, 0, 1);
         if (obj != 0) {
-            ADD(obj, gcGlobalVar.x284);
+            ADD(obj, &gcGlobalVar.grp284);
             chara = 1;
             if (I(d, 4) != 5)
-                ADD(obj, &gcGlobalVar.x288[I(d, 4)]);
+                ADD(obj, &gcGlobalVar.grp288[I(d, 4)]);
             if (P(d, 0xFC) == (char *)nico_defaultAI) {
                 _isysDeleteGroup(obj, GetScriptPriorityGroup(name), 0);
                 AddDefaultAIGroup(obj);
@@ -301,9 +301,9 @@ void *loadObj(unsigned int *h, char **pos, void *group, void *group2, int flag, 
         if (group2 != 0)
             ADD(obj, group2);
         if (pos[4] != 0)
-            ADD(obj, gcGlobalVar.x274);
+            ADD(obj, &gcGlobalVar.grp274);
         if (pos[4] != 0 || chara != 0)
-            ADD(obj, gcGlobalVar.x270);
+            ADD(obj, &gcGlobalVar.grp270);
     }
     return obj;
 }
@@ -437,7 +437,7 @@ int checkReadyPlayerCollision(void)
     int i;
     int j;
 
-    obj = SCRGetFirstObj(&gcGlobalVar.x2A8[2]);
+    obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     if (obj == 0)
         return 0;
     for (i = 0; i < 2; i++) {
@@ -510,7 +510,7 @@ void st_reloadtask(void)
             while (!fadeChkStat(2))
                 scrRun();
             area = D_0017A2C8;
-            obj = SCRGetFirstObj(&gcGlobalVar.x2A8[2]);
+            obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
             if (obj != 0) {
                 YattsukeGetSeamlessAreaCenter(&center, area);
                 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -540,7 +540,7 @@ void st_reloadtask(void)
             while ((unsigned)(r0 + 0xFFFF2151) >= 2)
                 scrRun();
             UnloadAllSeamlessStageObject(3);
-            deleteStageObjects(gcGlobalVar.x280);
+            deleteStageObjects(&gcGlobalVar.grp280);
             windowDeleteAllObjByGroup(1);
             seSopStageTypeAll();
             bgmStageInit();
@@ -555,9 +555,9 @@ void st_reloadtask(void)
                 scrRun();
             root = rootPtn;
             {
-                GcGlobal *g = &gcGlobalVar;
+                GcGlobalVar *g = &gcGlobalVar;
 
-                grp = g->x280;
+                grp = &g->grp280;
             }
             SetupStageManager(D_0017A2C4);
             id = D_0017A2C4;
@@ -575,7 +575,7 @@ void st_reloadtask(void)
             D_0017A2C4 = -1;
             D_0017A2C0 = 0;
         }
-        gcGlobalVar.tcount = iosGetTCountExtension();
+        gcGlobalVar.ticks[7].end = iosGetTCountExtension();
         scrRun();
     }
 }
@@ -596,7 +596,7 @@ void st_collisionalias(void)
         layout = (LayoutClass *)GetLayoutClass((void *)thread);
         if (layout->alias != 0) {
             UpdateAliasLayoutObjClothGeometry(thread);
-            getClothGeometry(thread, layout->cloth, gcGlobalVar.delta, gcGlobalVar.time);
+            getClothGeometry(thread, layout->cloth, gcGlobalVar.gameDelta, gcGlobalVar.gameRate);
         }
         scrRun();
     }

@@ -1,6 +1,7 @@
 /* nico_yaw_pitch_cntrl: the yaw/pitch controller of the Nico camera target, with its
  * static helpers (yaw limit, yaw/pitch base move), in Original order. */
 
+#include "gc_global.h"
 #include "gamecore/nico_yaw_pitch_cntrl.h"
 
 #define DEG2RAD(d) ((d) * 3.14159265358979323846 / 180.0f)
@@ -28,12 +29,6 @@ extern void GAMEUTIL_constructor_move_angle(void *);
 extern void GAMEUTIL_begin_move_angle(void *);
 extern void GAMEUTIL_set_parameter_move_angle(float *, float, float, float, float, float, float);
 
-typedef struct {
-    char pad0[0x180];
-    float dt;
-} GcGlobal;
-
-extern GcGlobal gcGlobalVar;
 extern float GAMEUTIL_update_and_get_move_angle(void *, float, float);
 
 static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current,
@@ -783,7 +778,7 @@ static float func_0000DEC0(int *direction, void *move, float near, float far, fl
         *direction = 1;
     else
         *direction = -1;
-    return current + GAMEUTIL_update_and_get_move_angle(move, diff, gcGlobalVar.dt);
+    return current + GAMEUTIL_update_and_get_move_angle(move, diff, gcGlobalVar.gameDelta);
 }
 
 static float func_0000E010(NicoYawPitchCntrl *c, float limit)
@@ -829,9 +824,9 @@ static float func_0000E1D8(void *out, int on, int lock, int left, int right, flo
         spd = -cur;
     target = func_0000E370(on, lock, left, right, range, d, scale);
     if (spd <= target)
-        vel = GAMEUTIL_get_new_velocity(spd, accel, maxv, target, gcGlobalVar.dt);
+        vel = GAMEUTIL_get_new_velocity(spd, accel, maxv, target, gcGlobalVar.gameDelta);
     else
-        vel = GAMEUTIL_get_new_velocity_by_brake_abs(spd, brake, target, gcGlobalVar.dt);
+        vel = GAMEUTIL_get_new_velocity_by_brake_abs(spd, brake, target, gcGlobalVar.gameDelta);
     if (target <= 0.0f && 0.0f < spd)
         dir = cur;
     else
@@ -843,7 +838,7 @@ static float func_0000E1D8(void *out, int on, int lock, int left, int right, flo
     *(float *)out = vel;
     if (dir < 0.0f)
         *(float *)out = -vel;
-    return *(float *)out * gcGlobalVar.dt;
+    return *(float *)out * gcGlobalVar.gameDelta;
 }
 
 static float func_0000E370(int on, int lock, int left, int right, float range, float d, float scale)

@@ -13,15 +13,6 @@ typedef struct {
 } OptionSave;
 
 typedef struct {
-    char pad0[0x168];
-    float time;
-    int pad16C;
-    float speed;
-    char pad174[0x314 - 0x174];
-    int binding[10];
-} GcGlobal;
-
-typedef struct {
     int pad0[2];
     int *result;
     int padC;

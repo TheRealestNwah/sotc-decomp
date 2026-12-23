@@ -1,10 +1,10 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
 
+#include "gc_global.h"
 #include "gamecore/demo_battle.h"
 
 extern int nico_GetGeometryPointerAttr(void *);
 extern int *DldSysUndefSymbol;
-extern char gcGlobalVar[];
 extern DemoEnt *B_0018AF70;
 extern int B_0018AF74;
 extern int B_0018AF64;
@@ -49,7 +49,7 @@ static void func_00060F78(void *unused, int *w)
         if (e != 0)
             obj = *(int *)(e + 8);
         else
-            obj = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+            obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
         *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 0;
     }
@@ -186,7 +186,7 @@ void demo_battle(void)
         if (e != 0)
             obj = *(int *)(e + 8);
         else
-            obj = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+            obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 1;
         SetCharacterObjDemoMotionMode(obj, (int)&ent->b, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
         isysAddGroupWithLinkParam(obj, m[0], 0, 0);

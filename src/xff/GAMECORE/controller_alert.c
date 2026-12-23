@@ -1,8 +1,9 @@
 /* Pauses the game with an alert while the controller is unplugged. */
+#include "gc_global.h"
+
 typedef void (*DrawFn)(void *, int, int, int, float);
 typedef void (*ExecFn)(void *);
 
-extern char gcGlobalVar[];
 extern int D_0017A9A8;
 extern float D_0017A9AC;
 extern void *isysGetThisSubThread(void);
@@ -20,17 +21,17 @@ void controllerAlertScript(void)
     int cnt = 0;
     void *th = isysGetThisSubThread();
     char *m = GetSpriteMenuClass(th);
-    char *g;
+    GcGlobalVar *g;
 
     SpriteMenuSetLayer(th, 0);
-    g = gcGlobalVar;
+    g = &gcGlobalVar;
     for (;;) {
         switch (state) {
         case 0:
             if (iosPadChkConnect(0) == 0 && D_0017A9A8 == 0) {
                 cnt++;
                 if (cnt >= 5) {
-                    D_0017A9AC = *(float *)(g + 0x168);
+                    D_0017A9AC = g->realTime;
                     SpriteMenuSetDispFlagAll(th, 1);
                     state = 1;
                 }
@@ -39,7 +40,7 @@ void controllerAlertScript(void)
             }
             break;
         case 1:
-            if (*(float *)(g + 0x168) - D_0017A9AC > 1.0f) {
+            if (g->realTime - D_0017A9AC > 1.0f) {
                 ischedStop();
                 while (iosPadChkConnect(0) == 0)
                     ;
@@ -50,7 +51,7 @@ void controllerAlertScript(void)
             }
             break;
         }
-        (*(DrawFn *)(m + 0x28))(th, 0, 0, 0, *(float *)(g + 0x170));
+        (*(DrawFn *)(m + 0x28))(th, 0, 0, 0, g->realDelta);
         (*(ExecFn *)(m + 0x2C))(th);
         scrRun();
     }

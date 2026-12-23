@@ -1,10 +1,10 @@
 /* The GAMECORE Leo script Source group (SCRLeoTorch0_Disp .. setNowLoadingEffectDisplayFlagHokoraBack). */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "stage_layout.h"
 #include "gamecore/scr_leo.h"
 
-extern GlobalVar gcGlobalVar;
 extern char rootPtn[];
 extern char ZeroPoint[];
 extern char IdentityQuaternion[];
@@ -118,7 +118,7 @@ static void func_00064370(void *character)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH0->obj, 1);
     B_0018AF80 = 1;
-    torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
+    torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
@@ -128,7 +128,7 @@ static void T_00064410(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH1->obj, 1);
     B_0018AF80 = 1;
-    torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
+    torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
@@ -138,7 +138,7 @@ static void T_000644B0(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH2->obj, 1);
     B_0018AF80 = 1;
-    torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
+    torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
@@ -148,7 +148,7 @@ static void T_00064550(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH3->obj, 1);
     B_0018AF80 = 1;
-    torchObjRelease(SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0));
+    torchObjRelease(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
@@ -194,8 +194,8 @@ static void func_00064680(void)
 
     for (;;) {
         camera = get_main_cameraman_camera_obj();
-        x = gcGlobalVar.animX;
-        y = gcGlobalVar.animY;
+        x = gcGlobalVar.realDelta;
+        y = gcGlobalVar.realRate;
         switch (D_0017ABDC) {
         case 0:
             break;
@@ -237,7 +237,7 @@ static void func_00064798(int *done)
 {
     void *th = isysGetThisSubThread();
     void *mop = texSearchMopByName("load_boss_worm");
-    float t = gcGlobalVar.animT;
+    float t = gcGlobalVar.realTime;
 
     if (D_0017ABD4 == 0) {
         B_0018AF88[0] = _SCRSetupLWSSetScriptSetStackSize(ScriptAnimationObjDef_LOAD_EFF_START, 0, ZeroPoint,
@@ -252,8 +252,8 @@ static void func_00064798(int *done)
     _SCRStartLWSIgnorePause(B_0018AF88[2], -1, 1, 0);
     D_0017ABDC = 0;
     while (D_0017ABD0 != 0) {
-        if (gcGlobalVar.animOn != 0)
-            t = texAnimationOne(mop, t, gcGlobalVar.animX);
+        if (gcGlobalVar.pause != 0)
+            t = texAnimationOne(mop, t, gcGlobalVar.realDelta);
         switch (D_0017ABDC) {
         case 0:
             D_0017ABDC = 1;
@@ -299,7 +299,7 @@ void nowLoadingScript(void)
     float t;
     int prev;
 
-    t = gcGlobalVar.animT;
+    t = gcGlobalVar.realTime;
     D_0017ABCC = 0;
     prev = -1;
     SpriteMenuSetLayer(th, 0);
@@ -307,8 +307,8 @@ void nowLoadingScript(void)
         if (prev != D_0017ABCC)
             SpriteMenuSetDispFlagAll(th, D_0017ABCC);
         if (D_0017ABCC != 0 || SpriteMenuIsFadeCheckAllLayer(th))
-            t = texAnimationOne(mop, t, gcGlobalVar.animX);
-        sm->draw(th, 0, 0, 0, gcGlobalVar.animX);
+            t = texAnimationOne(mop, t, gcGlobalVar.realDelta);
+        sm->draw(th, 0, 0, 0, gcGlobalVar.realDelta);
         sm->flush(th);
         prev = D_0017ABCC;
         scrRun();

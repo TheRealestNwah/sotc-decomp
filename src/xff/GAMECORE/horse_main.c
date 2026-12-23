@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "gamecore/horse_main.h"
@@ -60,7 +61,7 @@ static void func_00056C60(HorseWork *w)
 
     CharaCtrlResetAllScriptCtrlStatus(obj);
     if (ANIMSPD(obj) > 0.0f) {
-        v = w->life = w->life + gcGlobalVar.dt * ANIMSPD(obj);
+        v = w->life = w->life + gcGlobalVar.animeDelta * ANIMSPD(obj);
         if (!(v <= 100.0f))
             v = 100.0f;
         w->life = v;
@@ -77,7 +78,7 @@ static void func_00056C60(HorseWork *w)
             L.e.q = L.s.q = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
             L.e.f[1] += 10.0f;
             L.s.f[1] -= 10.0f;
-            if (ClipCollisionDirect(L.hit, &L.s, &L.e, (char *)&gcGlobalVar + 0x2B4) != 0)
+            if (ClipCollisionDirect(L.hit, &L.s, &L.e, &gcGlobalVar.objGroups[OBJ_HORSE]) != 0)
                 SetObjectGeoAndUnparent(obj, (int)((ObjLayout *)GetLayoutClass(obj))->worldQuat, L.hit + 0x40);
         }
         setExecRayChkPathWork(w->script.path, 1);
@@ -86,8 +87,8 @@ static void func_00056C60(HorseWork *w)
     if (w->advertise == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
             StageLayout_COMPULSION_DEATH_COLI != 0 &&
         StageLayout_COMPULSION_DEATH_COLI->obj == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
-        int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
-        if ((w->deathAreaTime += gcGlobalVar.delta) > 10.0f && pl != 0 &&
+        int pl = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
+        if ((w->deathAreaTime += gcGlobalVar.gameDelta) > 10.0f && pl != 0 &&
             ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&
             getNearPointPosUserPathWork(w->script.path, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
             found = 1;
@@ -199,7 +200,7 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
     float s;
     float half;
 
-    e = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B8);
+    e = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     w = getSCRDataCtrlWork(obj);
     if (e == 0)
         return;
@@ -259,7 +260,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     int i;
     unsigned j;
 
-    boss = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B8);
+    boss = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     ctrl = getSCRDataCtrlWork(id);
     if (boss == 0)
         return;
@@ -356,7 +357,7 @@ void nico_horseBodyExpression(int obj)
 /* Horse control: filters the script controls and the stick, looks for walls ahead (objects, animals and the edge
    list) and turns the horse away from them. */
 #define PRM (w->param)
-#define DT gcGlobalVar.dt
+#define DT gcGlobalVar.animeDelta
 #define MODE (cc->controlMode)
 #define CTRL (*(unsigned long *)(d + 0x1C0))
 #define BIT(s) (1L << (s)->status)
@@ -721,7 +722,7 @@ static void func_00058000(int obj, char *d)
                     vu0_add3(center, center, start[0]);
                     rad = r * 1.05f;
                     center[3] = 1.0f;
-                    cnt = collectObjs((char *)&gcGlobalVar + 0x234, objs, 32, center, rad);
+                    cnt = collectObjs(&gcGlobalVar.collisionGroups[OBJ_HORSE], objs, 32, center, rad);
                     cb = func_0005BA88;
                     cb3 = func_0005BA00;
                     for (i = 0; i < 3; i++) {
@@ -730,7 +731,7 @@ static void func_00058000(int obj, char *d)
                             hit = ClipCollisionDirectCallBackObjAry(hit0, start[i], end[i], objs, cnt, 0, 0, 0,
                                                                     cb, 0);
                         } else if (cnt < 0) {
-                            hit = ClipCollisionDirectCallBack(hit0, start[i], end[i], (char *)&gcGlobalVar + 0x234, 0,
+                            hit = ClipCollisionDirectCallBack(hit0, start[i], end[i], &gcGlobalVar.collisionGroups[OBJ_HORSE], 0,
                                     0, 0,
                                                               cb, 0);
                         }
@@ -748,7 +749,7 @@ static void func_00058000(int obj, char *d)
                             break;
                         }
                     }
-                    hit3 = ClipCollisionDirectCallBack(hit1, start[0], end[0], (char *)&gcGlobalVar + 0x234, 0, 0, 0,
+                    hit3 = ClipCollisionDirectCallBack(hit1, start[0], end[0], &gcGlobalVar.collisionGroups[OBJ_HORSE], 0, 0, 0,
                                                        cb3, 0);
                     if (running && hit3 && (GetGeometryPointerCharColAttr(hit1) & 0x7C000000) == 0x04000000) {
                         HorseParam *pr;
@@ -995,7 +996,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
     char *p;
     float r;
     float thr;
-    GlobalVar *g;
+    GcGlobalVar *g;
     float thr2;
 
     w = GetSCRCharaAIWorkPtr(obj);
@@ -1005,7 +1006,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
         if ((float)*(int *)(p + 0x74) != 0.0f) {
             g = &gcGlobalVar;
             thr = 0.008726647f;
-            r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, g->dt,
+            r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, g->animeDelta,
                                  cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
             if (r != 0.0f) {
                 WU(turn) = 0;
@@ -1013,7 +1014,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                     if (fabsf(in[2]) <= w->param->yawDeadZone && in[2] <= r) {
                         if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
                             WU(turn) = WU(lastTurn);
-                            WFU(turnTime) = WFU(turnTime) + g->delta;
+                            WFU(turnTime) = WFU(turnTime) + g->gameDelta;
                         } else {
                             WFU(turnTime) = 0.0f;
                             WU(turn) = 1;
@@ -1023,7 +1024,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                     if (fabsf(in[2]) <= w->param->yawDeadZone && -r <= in[2]) {
                         if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
                             WU(turn) = WU(lastTurn);
-                            WFU(turnTime) = WFU(turnTime) + g->delta;
+                            WFU(turnTime) = WFU(turnTime) + g->gameDelta;
                         } else {
                             WFU(turnTime) = 0.0f;
                             WU(turn) = 2;
@@ -1048,7 +1049,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                 if (fabsf(in[2]) <= w->param->yawDeadZone) {
                     if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
                         WU(turn) = WU(lastTurn);
-                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.delta;
+                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.gameDelta;
                     } else {
                         WFU(turnTime) = 0.0f;
                         WU(turn) = 1;
@@ -1058,7 +1059,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                 if (fabsf(in[2]) <= w->param->yawDeadZone) {
                     if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
                         WU(turn) = WU(lastTurn);
-                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.delta;
+                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.gameDelta;
                     } else {
                         WFU(turnTime) = 0.0f;
                         WU(turn) = 2;
@@ -1145,7 +1146,7 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
             if (st == 1 && ai->turnTime < 2.0f) {
                 ai->turn = 1;
             add:
-                ai->turnTime += gcGlobalVar.delta;
+                ai->turnTime += gcGlobalVar.gameDelta;
             } else {
                 ai->turnTime = 0;
                 ai->turn = 2;
@@ -1349,7 +1350,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
         } \
     }
 
-#define BTN(o) padOn(gcGlobalVar.key[((o) - 0x314) / 4])
+#define BTN(o) padOn(gcGlobalVar.button[((o) - 0x314) / 4])
 
 /* Returns 1 while the pad is idle: none of the ten game buttons held and both sticks centred. */
 static int func_0005B0E8(void)

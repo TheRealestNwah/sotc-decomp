@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "gamecore/minotaur_a.h"
@@ -34,7 +35,6 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
@@ -81,19 +81,19 @@ void *SCRSetupWeaponMinotaur(void *obj)
         o = initScriptLayoutObj(rootPtn, ScriptLayoutObjDef_MINOTAUR_WEAPON, &s, 0, 4, obj, 0);
     }
     if (o != 0)
-        isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280, 0, 0);
+        isysAddGroupWithLinkParam(o, &gcGlobalVar.grp280, 0, 0);
     return o;
 }
 
 void nico_minotaur_weaponstart(void)
 {
     void *l = GetLayoutClass(isysGetThisSubThread());
-    char *g = gcGlobalVar;
+    GcGlobalVar *g = &gcGlobalVar;
 
     for (;;) {
         UpdateLayoutClassPastSimpleGeometry(l);
         UpdateLayoutClassParentGeometry(l, 0, 0);
-        UpdateLayoutClassSimpleGeometry(l, *(float *)(g + 0x184));
+        UpdateLayoutClassSimpleGeometry(l, g->gameRate);
         scrRun();
     }
 }
@@ -157,7 +157,7 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     attain = (char *)&work->script;
     *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
-        char *grp = gcGlobalVar + 0x238;
+        char *grp = &gcGlobalVar.collisionGroups[OBJ_BOSS];
         if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
@@ -169,7 +169,7 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006B070, 0) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0, T_0006B070, 0) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);

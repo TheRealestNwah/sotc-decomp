@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
@@ -197,7 +198,7 @@ static void T_0007D648(void *obj)
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
 
     func_00079220(obj, ai);
-    begin_nico_sight_on(ai->sightOn, obj, gcGlobalVar + 0x260, GetWeaponRange());
+    begin_nico_sight_on(ai->sightOn, obj, &gcGlobalVar.collisionGroups[14], GetWeaponRange());
     func_000794E0(obj);
 }
 
@@ -207,7 +208,7 @@ static void T_0007D6A8(void *obj)
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
 
     func_00079220(obj, ai);
-    begin_nico_sight_on(ai->sightOn, obj, gcGlobalVar + 0x260, GetWeaponRange());
+    begin_nico_sight_on(ai->sightOn, obj, &gcGlobalVar.collisionGroups[14], GetWeaponRange());
     func_00079978(obj);
 }
 

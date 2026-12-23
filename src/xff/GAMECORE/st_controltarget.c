@@ -1,14 +1,4 @@
-typedef struct {
-    char pad000[0x170];
-    float x170;
-    char pad174[0x188 - 0x174];
-    float x188;
-    char pad18C[4];
-    float x190;
-    char pad194[0x270 - 0x194];
-    char group[0x314 - 0x270];
-    char x314[1];
-} GlobalVar;
+#include "gc_global.h"
 
 typedef struct {
     char pad000[0x370];
@@ -22,7 +12,6 @@ typedef struct {
     int x1204;
 } ScriptChara;
 
-extern GlobalVar gcGlobalVar;
 extern int __gameMode;
 extern int D_0017A920;
 extern int D_0017A924;
@@ -54,7 +43,7 @@ void st_controltarget(void)
         if (cm != 0) {
             o = 0;
             camobj = get_main_cameraman_camera_obj();
-            for (g = isysGroupForFirst(gcGlobalVar.group, 0); g != 0; g = isysGroupForNext(g, 0)) {
+            for (g = isysGroupForFirst(&gcGlobalVar.grp270, 0); g != 0; g = isysGroupForNext(g, 0)) {
                 o = *g;
                 __asm__ __volatile__("pref 0, 0(%0)" : : "r"(o));
                 if (GetLayoutClass(o) == 0)
@@ -69,19 +58,19 @@ void st_controltarget(void)
                         c->x94C = 1;
                 }
                 if (dbg != 0) {
-                    DebugControl(o, camobj, gcGlobalVar.x314,
-                                 gcGlobalVar.x170, gcGlobalVar.x188, gcGlobalVar.x190, D_0017A924);
+                    DebugControl(o, camobj, gcGlobalVar.button,
+                                 gcGlobalVar.realDelta, gcGlobalVar.animeTime, gcGlobalVar.animeDelta, D_0017A924);
                 } else if (c != 0) {
                     if (c->x370 == 4) {
                         if (D_0017A920 != 0) {
                         GetScriptCharacterClass(o)->x1204 = 1;
-                        CharaCtrlPlayableControlExt(o, camobj, gcGlobalVar.x314, gcGlobalVar.x190);
+                        CharaCtrlPlayableControlExt(o, camobj, gcGlobalVar.button, gcGlobalVar.animeDelta);
                     } else {
                         GetScriptCharacterClass(o)->x1204 = 0;
-                        CharaCtrlAIControl(o, camobj, gcGlobalVar.x188, gcGlobalVar.x190);
+                        CharaCtrlAIControl(o, camobj, gcGlobalVar.animeTime, gcGlobalVar.animeDelta);
                         }
                     } else {
-                        CharaCtrlAIControl(o, camobj, gcGlobalVar.x188, gcGlobalVar.x190);
+                        CharaCtrlAIControl(o, camobj, gcGlobalVar.animeTime, gcGlobalVar.animeDelta);
                     }
                 }
             }

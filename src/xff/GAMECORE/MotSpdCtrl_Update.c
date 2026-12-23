@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "object_class.h"
 
 typedef struct {
@@ -11,11 +12,8 @@ typedef struct {
     float *rate;
 } MotSpd;
 
-typedef struct { char pad[0x180]; float speed; } GcGlobal;
-
 extern char *GetCharacterClass(void *);
 extern float iosGetCosf(float);
-extern GcGlobal gcGlobalVar;
 
 void MotSpdCtrl_Update(MotSpd *m, void *obj)
 {
@@ -32,7 +30,7 @@ void MotSpdCtrl_Update(MotSpd *m, void *obj)
     rot = m->rot;
     if (rot > 0.0f) {
         d = 3.1415926f / (rot >= 3.1415926f ? rate[1] : rate[2]);
-        r = rot - d * gcGlobalVar.speed;
+        r = rot - d * gcGlobalVar.gameDelta;
         m->rot = r;
         if (m->dir == 0 || r >= 3.1415926f) {
             v = iosGetCosf((r + 1.0f) * 0.5f * m->start);

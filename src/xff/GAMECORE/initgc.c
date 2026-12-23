@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/initgc.h"
 
 extern int D_00179EA0;
@@ -75,32 +76,32 @@ static void func_0000B7C8(void)
         t = D_00179EB0;
     else
         t = D_00179EB0;
-    gcGlobalVar.x110 = gcGlobalVar.x108;
-    gcGlobalVar.x130 = gcGlobalVar.x128;
-    gcGlobalVar.x150 = gcGlobalVar.x148;
+    gcGlobalVar.lastRealTicks = gcGlobalVar.realTicks;
+    gcGlobalVar.lastGameTicks = gcGlobalVar.gameTicks;
+    gcGlobalVar.lastAnimeTicks = gcGlobalVar.animeTicks;
     gcGlobalVar.count = t;
     if (gcGlobalVar.pause != 0) {
-        gcGlobalVar.x138 = ((unsigned long)(t << 8) >> 8);
-        gcGlobalVar.x128 = 0;
-        gcGlobalVar.x158 = (((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8;
-        gcGlobalVar.x148 = 0;
+        gcGlobalVar.gameStart = ((unsigned long)(t << 8) >> 8);
+        gcGlobalVar.gameTicks = 0;
+        gcGlobalVar.animeStart = (((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8;
+        gcGlobalVar.animeTicks = 0;
     } else {
-        gcGlobalVar.x128 = ((unsigned long)(t << 8) >> 8) - gcGlobalVar.x138;
-        gcGlobalVar.x148 = ((((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8) - gcGlobalVar.x158;
+        gcGlobalVar.gameTicks = ((unsigned long)(t << 8) >> 8) - gcGlobalVar.gameStart;
+        gcGlobalVar.animeTicks = ((((unsigned long)(t << 8) >> 8) * (int)(gcGlobalVar.animeRatio * 256.0f)) >> 8) - gcGlobalVar.animeStart;
     }
-    gcGlobalVar.x108 = t - gcGlobalVar.x118;
-    gcGlobalVar.x17C = gcGlobalVar.x178;
-    gcGlobalVar.x18C = gcGlobalVar.x188;
-    gcGlobalVar.x16C = gcGlobalVar.x168;
-    gcGlobalVar.x178 = iosGetSecondFromTCount(gcGlobalVar.x128 + gcGlobalVar.x140);
-    gcGlobalVar.x188 = iosGetSecondFromTCount(gcGlobalVar.x148 + gcGlobalVar.x160);
-    gcGlobalVar.x168 = iosGetSecondFromTCount(gcGlobalVar.x108 + gcGlobalVar.x120);
-    gcGlobalVar.x180 = iosGetSecondFromTCount(gcGlobalVar.x128 - gcGlobalVar.x130);
-    gcGlobalVar.x190 = iosGetSecondFromTCount(gcGlobalVar.x148 - gcGlobalVar.x150);
-    gcGlobalVar.x170 = iosGetSecondFromTCount(gcGlobalVar.x108 - gcGlobalVar.x110);
-    gcGlobalVar.x184 = 1.0f / gcGlobalVar.x180;
-    gcGlobalVar.x194 = 1.0f / gcGlobalVar.x190;
-    gcGlobalVar.x174 = 1.0f / gcGlobalVar.x170;
+    gcGlobalVar.realTicks = t - gcGlobalVar.realStart;
+    gcGlobalVar.lastGameTime = gcGlobalVar.gameTime;
+    gcGlobalVar.lastAnimeTime = gcGlobalVar.animeTime;
+    gcGlobalVar.lastRealTime = gcGlobalVar.realTime;
+    gcGlobalVar.gameTime = iosGetSecondFromTCount(gcGlobalVar.gameTicks + gcGlobalVar.gameBase);
+    gcGlobalVar.animeTime = iosGetSecondFromTCount(gcGlobalVar.animeTicks + gcGlobalVar.animeBase);
+    gcGlobalVar.realTime = iosGetSecondFromTCount(gcGlobalVar.realTicks + gcGlobalVar.realBase);
+    gcGlobalVar.gameDelta = iosGetSecondFromTCount(gcGlobalVar.gameTicks - gcGlobalVar.lastGameTicks);
+    gcGlobalVar.animeDelta = iosGetSecondFromTCount(gcGlobalVar.animeTicks - gcGlobalVar.lastAnimeTicks);
+    gcGlobalVar.realDelta = iosGetSecondFromTCount(gcGlobalVar.realTicks - gcGlobalVar.lastRealTicks);
+    gcGlobalVar.gameRate = 1.0f / gcGlobalVar.gameDelta;
+    gcGlobalVar.animeRate = 1.0f / gcGlobalVar.animeDelta;
+    gcGlobalVar.realRate = 1.0f / gcGlobalVar.realDelta;
 }
 
 static void func_0000B9C0(void)
@@ -121,17 +122,17 @@ static void func_0000B9C0(void)
         break;
     }
     g = &gcGlobalVar;
-    g->x140 = t;
-    g->x120 = t;
-    g->x158 = t;
-    g->x138 = t;
-    g->x118 = t;
-    g->x148 = 0;
-    g->x128 = 0;
-    g->x108 = 0;
-    g->x178 = iosGetSecondFromTCount(t);
-    g->x188 = iosGetSecondFromTCount(g->x148 + g->x160);
-    g->x168 = iosGetSecondFromTCount(g->x108 + g->x120);
+    g->gameBase = t;
+    g->realBase = t;
+    g->animeStart = t;
+    g->gameStart = t;
+    g->realStart = t;
+    g->animeTicks = 0;
+    g->gameTicks = 0;
+    g->realTicks = 0;
+    g->gameTime = iosGetSecondFromTCount(t);
+    g->animeTime = iosGetSecondFromTCount(g->animeTicks + g->animeBase);
+    g->realTime = iosGetSecondFromTCount(g->realTicks + g->realBase);
     func_0000B7C8();
 }
 
@@ -140,9 +141,9 @@ static inline void setRatio(float ratio)
     GcGlobalVar *g = &gcGlobalVar;
 
     g->animeRatio = ratio;
-    g->x160 = g->x148 + g->x160;
-    g->x158 = ((g->count << 8 >> 8) * (int)(ratio * 256.0f)) >> 8;
-    g->x148 = 0;
+    g->animeBase = g->animeTicks + g->animeBase;
+    g->animeStart = ((g->count << 8 >> 8) * (int)(ratio * 256.0f)) >> 8;
+    g->animeTicks = 0;
 }
 
 /* Moves the anime time scale ratio toward its target. */
@@ -159,7 +160,7 @@ static void func_0000BA70(void)
         g->animeSpeed = 0.0f;
         return;
     }
-    cur = old + vel * g->x180;
+    cur = old + vel * g->gameDelta;
     if (d > 0.0f) {
         if (vel <= 0.0f || target < cur)
             cur = target;
@@ -178,21 +179,21 @@ static inline void advanceRatio(float ratio)
     GcGlobalVar *g = &gcGlobalVar;
     register float k __asm__("$f1") = 256.0f;
 
-    g->x160 = g->x148 + g->x160;
+    g->animeBase = g->animeTicks + g->animeBase;
     {
         register float pr __asm__("$f0") = ratio * k;
-        g->x158 = ((g->count << 8 >> 8) * (int)pr) >> 8;
+        g->animeStart = ((g->count << 8 >> 8) * (int)pr) >> 8;
     }
-    g->x148 = 0;
+    g->animeTicks = 0;
 }
 
 static void func_0000BB50(void)
 {
     GcGlobalVar *g = &gcGlobalVar;
 
-    g->x140 = g->x128 + g->x140;
-    g->x138 = g->count << 8 >> 8;
-    g->x128 = 0;
+    g->gameBase = g->gameTicks + g->gameBase;
+    g->gameStart = g->count << 8 >> 8;
+    g->gameTicks = 0;
     advanceRatio(g->animeRatio);
 }
 
@@ -201,10 +202,10 @@ static void func_0000BBD8(void)
     int i;
 
     for (i = 0; i < 18; i++)
-        isysInitGroup(&gcGlobalVar.grp228[i]);
+        isysInitGroup(&gcGlobalVar.collisionGroups[i]);
     gcGlobalVar.tick8 = iosGetTCountExtension();
     for (i = 0; i < 15; i++) {
-        gcGlobalVar.ticks[i].a = gcGlobalVar.ticks[i].b = gcGlobalVar.tick8;
+        gcGlobalVar.ticks[i].start = gcGlobalVar.ticks[i].end = gcGlobalVar.tick8;
     }
     gcGlobalVar.timeRatio = 1.0f;
     gcGlobalVar.animeRatio = 1.0f;
@@ -214,14 +215,14 @@ static void func_0000BBD8(void)
     gcGlobalVar.frames = 0;
     func_0000B9C0();
     gcGlobalVar.aiPaused = 0;
-    gcGlobalVar.x30C = -1;
+    gcGlobalVar.stage = -1;
     isysInitGroup(&gcGlobalVar.grp270);
     isysInitGroup(&gcGlobalVar.grp274);
     isysInitGroup(&gcGlobalVar.grp278);
     isysInitGroup(&gcGlobalVar.grp280);
     isysInitGroup(&gcGlobalVar.grp284);
     isysInitGroup(&gcGlobalVar.grp27C);
-    InitObjectManagerResourceInfo(gcGlobalVar.res1C8);
+    InitObjectManagerResourceInfo(gcGlobalVar.resourceInfo);
     for (i = 0; i < 8; i++)
         isysInitGroup(&gcGlobalVar.grp288[i]);
     for (i = 0; i < 4; i++)
@@ -245,9 +246,9 @@ void initgc(void)
     gcGlobalVar.animeTarget = D_00179EA4;
     gcGlobalVar.animeSpeed = 0;
     gcGlobalVar.animeRatio = D_00179EA4;
-    gcGlobalVar.x160 = gcGlobalVar.x148 + gcGlobalVar.x160;
-    gcGlobalVar.x158 = (((gcGlobalVar.count << 8) >> 8) * (int)(D_00179EA4 * 256.0f)) >> 8;
-    gcGlobalVar.x148 = 0;
+    gcGlobalVar.animeBase = gcGlobalVar.animeTicks + gcGlobalVar.animeBase;
+    gcGlobalVar.animeStart = (((gcGlobalVar.count << 8) >> 8) * (int)(D_00179EA4 * 256.0f)) >> 8;
+    gcGlobalVar.animeTicks = 0;
     graphInit();
     optionFlagInit();
     initScriptSystem();
@@ -320,9 +321,9 @@ void ChangeGameAnimeTimeScaleRatio(float ratio, float time)
     g->animeSpeed = time;
     if (time == 0.0f) {
         g->animeRatio = ratio;
-        g->x160 = g->x148 + g->x160;
-        g->x158 = ((g->count << 8 >> 8) * (int)(ratio * 256.0f)) >> 8;
-        g->x148 = 0;
+        g->animeBase = g->animeTicks + g->animeBase;
+        g->animeStart = ((g->count << 8 >> 8) * (int)(ratio * 256.0f)) >> 8;
+        g->animeTicks = 0;
     }
 }
 
@@ -383,7 +384,7 @@ void setFrameRateMode(void)
 /* The frame start task. */
 static void func_0000C0E8(void)
 {
-    gcGlobalVar.ticks[0].a = gcGlobalVar.tick100;
+    gcGlobalVar.ticks[0].start = gcGlobalVar.tick100;
     gcGlobalVar.tick100 = iosGetTCountExtension();
     func_0000B7C8();
     FlushPadHistory();
@@ -395,7 +396,7 @@ static void func_0000C0E8(void)
 static void T_0000C130(void)
 {
     texTransResolve();
-    gcGlobalVar.ticks[0].b = iosGetTCountExtension();
+    gcGlobalVar.ticks[0].end = iosGetTCountExtension();
     gcGlobalVar.packetUsed = iosUsedPacketBufferSize();
     gcGlobalVar.particles = ptclCounterGet();
     ptclCounterInit();
@@ -405,8 +406,8 @@ static void T_0000C130(void)
 /* The GS finish task. */
 static void T_0000C180(void)
 {
-    gcGlobalVar.ticks[1].a = D_00179EC0;
-    gcGlobalVar.ticks[1].b = iosGetTCountExtension();
+    gcGlobalVar.ticks[1].start = D_00179EC0;
+    gcGlobalVar.ticks[1].end = iosGetTCountExtension();
     (*(long *)&gpfinishctr)++;
 }
 
@@ -426,8 +427,8 @@ static void func_0000C260(void)
     GcGlobalVar *g = &gcGlobalVar;
     unsigned long r;
     float f = g->animeRatio * 256.0f;
-    g->x160 = g->x148 + g->x160;
+    g->animeBase = g->animeTicks + g->animeBase;
     r = ((g->count << 8) >> 8) * (long)(int)f;
-    g->x148 = 0;
-    g->x158 = r >> 8;
+    g->animeTicks = 0;
+    g->animeStart = r >> 8;
 }

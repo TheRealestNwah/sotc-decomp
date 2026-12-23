@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "gc_global.h"
 #include "boss_status.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -275,7 +276,7 @@ static inline void updatePickUp(PlayerWork *w)
     float dist;
 
     if (chkPossessWeapon(9) == 0) {
-        void *obj = SearchNearestObjByGroup(gcGlobalVar + 0x290, ((ObjLayout *)GetLayoutClass(th))->worldPos, &index, &dist);
+        void *obj = SearchNearestObjByGroup(&gcGlobalVar.grp288[2], ((ObjLayout *)GetLayoutClass(th))->worldPos, &index, &dist);
 
         if (obj != 0) {
             float range = w->param->pickUpRange;
@@ -323,18 +324,18 @@ static inline void updateAvoid(PlayerWork *w)
 {
     void *th = isysGetThisSubThread();
     PadManager *pad = &(*(PadManager *)&padManagerData);
-    char *g = gcGlobalVar;
-    int bit = 1 << *(int *)(g + 0x32C);
+    GcGlobalVar *g = &gcGlobalVar;
+    int bit = 1 << g->button[6];
 
     if (pad->push & bit) {
         w->avoidTime = 0.2f;
     } else if (pad->down & bit) {
-        w->avoidTime -= *(float *)(g + 0x180);
+        w->avoidTime -= g->gameDelta;
         w->avoidTime = w->avoidTime <= 0.0f ? 0.0f : w->avoidTime;
     } else {
         w->avoidTime = 0.0f;
     }
-    if (!(__gameMode & 1) && w->avoidTime > 0.0f && isButtonPushed(gcGlobalVar, &(*(PadManager *)&padManagerData)))
+    if (!(__gameMode & 1) && w->avoidTime > 0.0f && isButtonPushed(((char *)&gcGlobalVar), &(*(PadManager *)&padManagerData)))
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerAvoid[1]);
 }
 
@@ -356,7 +357,7 @@ static inline void updateJump(PlayerWork *w)
 static inline void updateBoss(void)
 {
     void *th = isysGetThisSubThread();
-    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
 
     if (obj != 0 && bossStatBootChk() > 0) {
         BossStatus *boss = bossStatGetActiveBoss();
@@ -382,7 +383,7 @@ static inline void updateParachute(void)
 
 static inline void updateWhistle(void *th)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]);
     void *cam = get_game_camera(get_main_cameraman());
     int mode = get_object_interest_mode_target_game_camera(cam);
 
@@ -571,7 +572,7 @@ static inline void turnAgainst(char *layout, void *dir)
 static inline void geometryPlacement(FVec4 *at, void *geometry) { GetGeometryPointerQuatPos(at, geometry); }
 
 static inline int checkUnder(FVec4 *top, FVec4 *bottom) {
-    return CheckUnderVariableXZSurface(0, top, bottom, (*(GcGlobal *)gcGlobalVar).collision);
+    return CheckUnderVariableXZSurface(0, top, bottom, &gcGlobalVar.collisionGroups[OBJ_PLAYER]);
 }
 
 static inline void updateGeoDynamics(void *obj)
@@ -756,15 +757,7 @@ void physicalOp(void)
     script = GetScriptLayoutClass(me);
     P(script, 0x2D8) = _SCRMallocAlign(part, 0, 0x10);
     scrRunM(1);
-    player = SCRGetFirstObj(&(*(struct {
-                                 char pad0[0x178];
-                                 float time;
-                                 char pad17C[4];
-                                 float dt;
-                                 char pad184[0x2B0 - 0x184];
-                                 int objects;
-                             } *)gcGlobalVar)
-                                 .objects);
+    player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     SCRPlayerGetWeapon(5);
     SCRPlayerGetWeapon(4);
     SCRPlayerGetWeapon(1);
@@ -792,39 +785,15 @@ void physicalOp(void)
             }
             vu0_sub4(&diff, &goal, &pos);
             if (speed < dist * ScrParam_maxSpeed->value && dist > 0.5f)
-                speed += accel * (*(struct {
-                                     char pad0[0x178];
-                                     float time;
-                                     char pad17C[4];
-                                     float dt;
-                                     char pad184[0x2B0 - 0x184];
-                                     int objects;
-                                 } *)gcGlobalVar)
-                                     .dt;
+                speed += accel * gcGlobalVar.gameDelta;
             else {
-                speed += -accel * (*(struct {
-                                      char pad0[0x178];
-                                      float time;
-                                      char pad17C[4];
-                                      float dt;
-                                      char pad184[0x2B0 - 0x184];
-                                      int objects;
-                                  } *)gcGlobalVar)
-                                      .dt;
+                speed += -accel * gcGlobalVar.gameDelta;
                 if (speed < 0.0f)
                     speed = 0.0f;
             }
             quatPosMatrix(&m, layout->worldQuat, &pos);
             __asm__("");
-            vu0_scale4(&step, &ZUnitVector, speed * (*(struct {
-                                char pad0[0x178];
-                                float time;
-                                char pad17C[4];
-                                float dt;
-                                char pad184[0x2B0 - 0x184];
-                                int objects;
-                            } *)gcGlobalVar)
-                                .dt);
+            vu0_scale4(&step, &ZUnitVector, speed * gcGlobalVar.gameDelta);
             step.f[3] = 0.0f;
             vu0_apply(&step, &m, &step);
             vu0_add4(&pos, &step, &pos);
@@ -832,47 +801,15 @@ void physicalOp(void)
             vu0_apply(&local, &inv, &diff);
             limit = ScrParam_rotateAngleMax->value;
             angle = SCRGetXZAngle(&local) * 180.0f / 3.1415927f;
-            if (ABS(angle) > limit * (*(struct {
-                                         char pad0[0x178];
-                                         float time;
-                                         char pad17C[4];
-                                         float dt;
-                                         char pad184[0x2B0 - 0x184];
-                                         int objects;
-                                     } *)gcGlobalVar)
-                                         .dt) {
-                turn = limit * (*(struct {
-                                   char pad0[0x178];
-                                   float time;
-                                   char pad17C[4];
-                                   float dt;
-                                   char pad184[0x2B0 - 0x184];
-                                   int objects;
-                               } *)gcGlobalVar)
-                                   .dt;
+            if (ABS(angle) > limit * gcGlobalVar.gameDelta) {
+                turn = limit * gcGlobalVar.gameDelta;
                 if (angle < 0.0f)
                     turn = -turn;
             } else
-                turn = angle * (*(struct {
-                                   char pad0[0x178];
-                                   float time;
-                                   char pad17C[4];
-                                   float dt;
-                                   char pad184[0x2B0 - 0x184];
-                                   int objects;
-                               } *)gcGlobalVar)
-                                   .dt;
+                turn = angle * gcGlobalVar.gameDelta;
             turnQuat(&quat, layout->worldQuat, turn);
         }
-        pos.f[1] = 0.5f + ABS(iosGetSinf((*(struct {
-                                             char pad0[0x178];
-                                             float time;
-                                             char pad17C[4];
-                                             float dt;
-                                             char pad184[0x2B0 - 0x184];
-                                             int objects;
-                                         } *)gcGlobalVar)
-                                             .time *
+        pos.f[1] = 0.5f + ABS(iosGetSinf(gcGlobalVar.gameTime *
                                          8.0f) *
                               0.25f * speed);
         SCRSetLWSGeometry(ball, 0, &pos, &quat);
@@ -925,7 +862,7 @@ static void func_00075D08(PlayerWork *w)
             w->faintShakes++;
         if (pad->trig & 0x20)
             w->faintShakes++;
-        w->faintElapsed += *(float *)(gcGlobalVar + 0x180);
+        w->faintElapsed += gcGlobalVar.gameDelta;
         if (!(w->param->faintTime < w->faintElapsed + (float)w->faintShakes * w->param->faintShakeRate))
             CharaCtrlSetScriptCtrlStatus(thread, ScriptCtrlDef_SCRPlayerFaintLoop->status);
     } else {
@@ -957,7 +894,7 @@ static void func_00075EF0(PlayerWork *o)
 
     self = isysGetThisSubThread();
     bd = RO_0017E224;
-    g = isysGroupForFirst(gcGlobalVar + 0x2A4, 0);
+    g = isysGroupForFirst(&gcGlobalVar.grp288[7], 0);
     for (; g != 0; g = isysGroupForNext(g, 0)) {
         {
             cur = *g;
@@ -979,7 +916,7 @@ static void func_00075EF0(PlayerWork *o)
         return;
     }
     cur = 0;
-    g2 = isysGroupForFirst(gcGlobalVar + 0x2A0, 0);
+    g2 = isysGroupForFirst(&gcGlobalVar.grp288[6], 0);
     for (; g2 != 0; g2 = isysGroupForNext(g2, 0)) {
         {
             cur = *g2;
@@ -1014,22 +951,22 @@ static void func_00076180(PlayerWork *w)
     if (chkMotionList(anim[0], SH_WeaponChangeMotList2DEFAULT) != 0) {
         int pad;
         int one;
-        char *g;
+        GcGlobalVar *g;
 
         if (w->weaponIconMax != 0)
             return;
-        g = gcGlobalVar;
+        g = &gcGlobalVar;
         pad = (*(PadManager *)&padManagerData).push;
         one = 1;
         played = 0;
-        if (pad & (one << *(int *)(g + 0x318))) {
+        if (pad & (one << g->button[1])) {
             char *s = w->sightOn;
 
             if (is_doing_nico_sight_on(s) == one)
                 end_nico_sight_on(s);
             w->nextWeapon = selectWeaponNext(w->nextWeapon);
             played = 1;
-        } else if (pad & (one << *(int *)(g + 0x314))) {
+        } else if (pad & (one << g->button[0])) {
             char *s = w->sightOn;
 
             if (is_doing_nico_sight_on(s) == one)
@@ -1081,13 +1018,13 @@ static void func_00076338(PlayerWork *obj)
         vu0_scale3(v, YUnitVector, -obj->param->diveProbeDepth);
         vu0_add4(v, v, ((ObjLayout *)GetLayoutClass(th))->worldPos);
         v[3] = 1.0f;
-        if (CheckUnderVariableXZSurface(&hit, ((ObjLayout *)GetLayoutClass(th))->worldPos, v, gcGlobalVar + 0x230)) {
+        if (CheckUnderVariableXZSurface(&hit, ((ObjLayout *)GetLayoutClass(th))->worldPos, v, &gcGlobalVar.collisionGroups[OBJ_PLAYER])) {
             pos = hit.pos;
             vu0_sub4(d, pos, ((ObjLayout *)GetLayoutClass(th))->worldPos);
             len = vu0_length3b(d);
             r = obj->param->diveHeight;
             if (r * r < len) {
-                if (SCRGetCollision(col, ((ObjLayout *)GetLayoutClass(th))->worldPos, hit.pos, gcGlobalVar + 0x230) == 0)
+                if (SCRGetCollision(col, ((ObjLayout *)GetLayoutClass(th))->worldPos, hit.pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) == 0)
                     CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerDive[1]);
             }
         }
@@ -1098,7 +1035,7 @@ static void func_00076338(PlayerWork *obj)
 static void func_000764B0(PlayerWork *self)
 {
     int th = isysGetThisSubThread();
-    int horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
+    int horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     ObjLayout *l1;
     ObjLayout *l2;
     float dist;
@@ -1164,7 +1101,7 @@ static void func_000767D0(PlayerWork *w)
         w->torch.anim = 0;
     }
     if (0.0f < w->torch.time) {
-        w->torch.time += *(float *)(gcGlobalVar + 0x180);
+        w->torch.time += gcGlobalVar.gameDelta;
     }
     if (w->torch.lit == 0) {
         if (0.0f < w->torch.time && w->held.weapon == 9) {
@@ -1188,7 +1125,7 @@ static void func_000767D0(PlayerWork *w)
             }
             top.q = pos[0];
             top.f[1] += 20.0f;
-            if (CheckUnderVariableXZSurface(buf, &top, pos, gcGlobalVar + 0x230)) {
+            if (CheckUnderVariableXZSurface(buf, &top, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER])) {
                 torchExtinguished(th);
             }
         }
@@ -1222,7 +1159,7 @@ static void func_00076A80(void *p, PlayerWork *work)
     else
         work->hitAttr = 0;
     if (!_SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8),
-                                    *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8), gcGlobalVar + 0x230, p, func_0007BC80,
+                                    *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8), &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80,
                                     0))
         return;
     attr = GetGeometryPointerCharColAttr(w);
@@ -1235,7 +1172,7 @@ static void func_00076A80(void *p, PlayerWork *work)
         }
         CharaCtrlSetScriptCtrlStatus(p, *(int *)(ScriptCtrlDef_SCRPlayerAttackSuccess + 4));
         obj = GetGeometryPointerObject(w);
-        if (obj != SCRGetFirstObj(gcGlobalVar + 0x2B8))
+        if (obj != SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]))
             return;
         dmg = SCRGetBossPartsDamageFromColAttr(attr, obj);
         dmg2 = SCRGetBackStageBossPartsDamageFromColAttr(attr, obj);
@@ -1386,7 +1323,7 @@ static void T_00077088(void *obj)
             if (type >= 10)
                 switch (type) {
                 case 13:
-                    addPlayerHp(-F(damage, 0x64) * (*(GcGlobal *)gcGlobalVar).dt);
+                    addPlayerHp(-F(damage, 0x64) * gcGlobalVar.gameDelta);
                     break;
                 }
         }
@@ -1407,12 +1344,12 @@ static void T_00077088(void *obj)
         if (MOTION_RATE(obj, 0xB4) < 0.0f || getPlayerHp() < hp)
             work->hpWait = 0.0f;
         else
-            work->hpWait += (*(GcGlobal *)gcGlobalVar).dt;
+            work->hpWait += gcGlobalVar.gameDelta;
         if (0.0f < MOTION_RATE(obj, 0xB4)) {
             if (work->param->hpWaitTime < work->hpWait)
-                addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpGainRate * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpGainRate * gcGlobalVar.gameDelta);
         } else if (MOTION_RATE(obj, 0xB4) < 0.0f)
-            addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpUseRate * (*(GcGlobal *)gcGlobalVar).dt);
+            addPlayerHp(MOTION_RATE(obj, 0xB4) * work->param->hpUseRate * gcGlobalVar.gameDelta);
     }
     if (getPlayerHpRatio() <= work->param->breathlessHpRatio && nico_GetPlayerCharacterRidingHorseObject(obj) == 0) {
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerBreathless[1]);
@@ -1433,11 +1370,11 @@ static void T_00077088(void *obj)
         a.f[3] = 1.0f;
         height = 3.0f;
         if (MOTION_RATE(obj, 0xB8) < 0.0f) {
-            if (ClipCollisionVariableXZSurface(0, &a, &pos, (*(GcGlobal *)gcGlobalVar).collision) != 0 ||
+            if (ClipCollisionVariableXZSurface(0, &a, &pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) != 0 ||
                 height <= F(GetCharacterClass(obj), 0x10CC)) {
                 resting = 1;
                 work->underwater = resting;
-                addPlayerGrip(MOTION_RATE(obj, 0xB8) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(MOTION_RATE(obj, 0xB8) * gcGlobalVar.gameDelta);
             }
         } else {
             vu0_scale4(&b, &(*(FVec4 *)YUnitVector), work->param->headBelow);
@@ -1447,28 +1384,28 @@ static void T_00077088(void *obj)
                 height <= F(GetCharacterClass(obj), 0x10CC)) {
                 resting = 1;
                 work->underwater = resting;
-                addPlayerGrip(-FABS(work->param->underwaterGripUse) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(-FABS(work->param->underwaterGripUse) * gcGlobalVar.gameDelta);
             }
         }
     }
     if (0.0f < work->gripWait) {
-        work->gripWait -= (*(GcGlobal *)gcGlobalVar).dt;
+        work->gripWait -= gcGlobalVar.gameDelta;
         if (work->gripWait < 0.0f)
             work->gripWait = 0.0f;
     }
     if (resting == 0) {
         if (MOTION_RATE(obj, 0xB0) < 0.0f) {
-            addPlayerGrip((*(GcGlobal *)gcGlobalVar).dt * MOTION_RATE(obj, 0xB0) * work->param->gripUseRate);
+            addPlayerGrip(gcGlobalVar.gameDelta * MOTION_RATE(obj, 0xB0) * work->param->gripUseRate);
             if (getPlayerGrip() == 0.0f)
                 work->gripWait = work->param->gripWaitTime;
         } else if (getPlayerGrip() <= getPlayerMaxGrip()) {
             if (work->underwater != 0) {
-                addPlayerGrip(FABS(work->param->surfaceGripGain) * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(FABS(work->param->surfaceGripGain) * gcGlobalVar.gameDelta);
                 work->gripWait = 0.0f;
                 if (getPlayerGrip() == getPlayerMaxGrip())
                     work->underwater = 0;
             } else if (0.0f < MOTION_RATE(obj, 0xB0) && 0.0f <= work->gripDamage)
-                addPlayerGrip(MOTION_RATE(obj, 0xB0) * work->param->gripGainRate * (*(GcGlobal *)gcGlobalVar).dt);
+                addPlayerGrip(MOTION_RATE(obj, 0xB0) * work->param->gripGainRate * gcGlobalVar.gameDelta);
         }
     }
     work->gripDamage = 0.0f;
@@ -1812,7 +1749,7 @@ static void func_00079060(Vec4 *out, PlayerWork *w, void *th)
             a = -a;
         r = r - GAMEUTIL_get_dist_ratio(a, 0.17453292012214661f, 0.61086518f);
     }
-    doit_double_spring_interp_cntrl(w->aimSpring, 0, r, *(float *)(gcGlobalVar + 0x180));
+    doit_double_spring_interp_cntrl(w->aimSpring, 0, r, gcGlobalVar.gameDelta);
     get_predict_hit_position_nico_sight_on(&hit, sight);
     get_radiate_direction_nico_sight_on(&dir, sight);
     pos = (Vec4 *)&w->nodePos;
@@ -2117,7 +2054,7 @@ static void T_00079BD8(void *p)
     void *g;
 
     _SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8),
-                               gcGlobalVar + 0x230, p, func_0007BC80, 0);
+                               &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80, 0);
     if (!(GetGeometryPointerCharColAttr(w) & 8)) {
         resetAttackPower();
     }
@@ -2134,7 +2071,7 @@ static void T_00079CA0(void *p)
     void *g;
 
     _SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8),
-                               gcGlobalVar + 0x230, p, func_0007BC80, 0);
+                               &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80, 0);
     if (!(GetGeometryPointerCharColAttr(w) & 8)) {
         resetAttackPower();
     }
@@ -2360,7 +2297,7 @@ static void func_0007A670(int obj)
     req[2] = (int)q;
     req[4] = 1;
     *(float *)&req[6] = 5.0f;
-    *(int *)&w->torchObj = loadObj(&StageLayout_TORCH_FALL_ANIM->object, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
+    *(int *)&w->torchObj = loadObj(&StageLayout_TORCH_FALL_ANIM->object, req, rootPtn, &gcGlobalVar.grp280, 0, 4);
 }
 
 /* Weapon change for the player: deletes the two held objects (unless kept and not owned), recreates the

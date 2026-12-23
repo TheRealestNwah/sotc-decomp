@@ -1,3 +1,5 @@
+#include "gc_global.h"
+
 typedef struct { char c[16]; } SpriteParam;
 
 typedef struct {
@@ -7,8 +9,6 @@ typedef struct {
 } SpriteMenu;
 
 typedef struct { char pad[8]; int tex; } PartsParam;
-
-typedef struct { char pad[0x170]; float speed; char pad2[0x144]; char objs[1]; } GcGlobal;
 
 extern unsigned char *isysGetThisSubThread(void);
 extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
@@ -33,7 +33,6 @@ extern int fadeChkStat(int);
 extern void gameflowSelectGameoverMenu(int);
 extern void scrRun(void);
 extern int *DldSysUndefSymbol;
-extern GcGlobal gcGlobalVar;
 extern int D_0017ABB8;
 static void func_00055308(void *a0, void *a1, int flags, int mode);
 static void func_00055350(void *a0, void *a1, int flags, int mode);
@@ -62,7 +61,7 @@ void gameover(void *parameters)
     ScrSpriteParamSetup(&local, parameters);
     parts = SpriteMenuGetPartsParamByHashStr(thread, "GAME_OVER_BG", "GO_BG_sizeaffect");
     if (bossStatBootChk() == 1) {
-        char *def = SCRGetBossTypeDef(SCRGetFirstObj(gcGlobalVar.objs));
+        char *def = SCRGetBossTypeDef(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_BOSS]));
 
         parts->tex = 0;
         if (def != 0) {
@@ -139,7 +138,7 @@ void gameover(void *parameters)
             }
             break;
         }
-        menu->exec(thread, gcGlobalVar.speed, active, 0, 0);
+        menu->exec(thread, gcGlobalVar.realDelta, active, 0, 0);
         menu->draw(thread);
         scrRun();
     } while (loop);

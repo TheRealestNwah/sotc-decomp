@@ -8,12 +8,6 @@ typedef struct {
 } Vec4f;
 
 typedef struct {
-    char p0[0x2B0];
-    char playerGroup[8];
-    char bossGroup[4];
-} GcGlobalVar;
-
-typedef struct {
     char p0[0x54];
     int node;
     char p58[0x18];

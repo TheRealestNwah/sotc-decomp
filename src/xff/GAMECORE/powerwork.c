@@ -1,12 +1,7 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/powerwork.h"
 
-typedef struct {
-    char pad[0x180];
-    float dt;
-} GcGlobal;
-
-extern GcGlobal gcGlobalVar;
 extern int DldSysUndefSymbol;
 extern float B_00188608;
 extern MotList SH_JumpupMotListDEFAULT;
@@ -69,7 +64,6 @@ extern void setgrip(float);
 extern void startGaugeMaxAddEffect(void);
 extern float D_0017A304;
 
-
 int updatePowerWork(int obj, float heap, float heap2, float jump)
 {
     int jc;
@@ -87,17 +81,17 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
         start = jc;
         cont = jn;
         mode = 1;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.dt * (100.0f / jump);
+        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / jump);
     } else if (inMotList(&SH_HeapupMotListDEFAULT, anim->cur) || inMotList(&SH_HeapupMotListDEFAULT, anim->next)) {
         start = inMotList(&SH_HeapupMotListDEFAULT, anim->cur);
         cont = inMotList(&SH_HeapupMotListDEFAULT, anim->next);
         mode = 2;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.dt * (100.0f / heap);
+        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / heap);
     } else if (inMotList(&SH_HeapupMotList2DEFAULT, anim->cur) || inMotList(&SH_HeapupMotList2DEFAULT, anim->next)) {
         start = inMotList(&SH_HeapupMotList2DEFAULT, anim->cur);
         cont = inMotList(&SH_HeapupMotList2DEFAULT, anim->next);
         mode = 3;
-        add = GetAnimationClass(obj)->speed * gcGlobalVar.dt * (100.0f / heap2);
+        add = GetAnimationClass(obj)->speed * gcGlobalVar.gameDelta * (100.0f / heap2);
     }
     if (((ObjCharacter *)GetCharacterClass(obj))->motionChanged != 0) {
         if (jc) {

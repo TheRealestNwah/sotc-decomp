@@ -58,17 +58,6 @@ typedef struct {
     float *mtx;
 } Layout;
 
-typedef struct {
-    char pad0[0x180];
-    float dt;
-    float rate;
-    char pad188[8];
-    float x190;
-    char pad194[0x260 - 0x194];
-    int x260[20];
-    int x2B0[4];
-} GcGlobal;
-
 /* initLayoutObj / setLayoutClassInitParam parameters. */
 typedef struct {
     int f0;

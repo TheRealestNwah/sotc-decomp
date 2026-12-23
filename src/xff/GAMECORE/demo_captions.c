@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/demo_camera.h"
 
 extern CaptionCtx *D_00179FF4;
@@ -48,7 +49,7 @@ static void T_00011498(CaptionJob *arg)
     CaptionRect t;
 
     while (D_00179FE8 != 0 && run) {
-        float dt = gcGlobalVar.dt;
+        float dt = gcGlobalVar.gameDelta;
         if (*j->hidden != 0) {
             j->alpha -= dt / j->fadeOut;
             if (j->alpha <= 0.0f)
@@ -180,7 +181,7 @@ static void func_000118C8(CaptionCtx *c)
     while (D_00179FE8 != 0) {
         hid = &c->hidden;
         if ((c->hidden = notTop(c)) == 0)
-            t += gcGlobalVar.dt;
+            t += gcGlobalVar.gameDelta;
         if (n > 0 && e->start < t) {
             d = dldData(&e->h);
             if (d != 0) {

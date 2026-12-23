@@ -1,5 +1,6 @@
 /* Keep the caption functions in their own translation unit. The camera code
  * calls DisplayCaptionTableChild by name and uses -fno-strict-aliasing. */
+#include "gc_global.h"
 #include "gamecore/demo_camera.h"
 
 extern s128 ZeroPoint;
@@ -65,29 +66,28 @@ void PauseCamFinalizer(int arg0)
 /* Copies the two camera geometry quadwords into the global work. */
 void SetCamFinalizerGeometry(s128 *a, s128 *b)
 {
-    s128 *dst = (s128 *)((char *)&gcGlobalVar + 0x340);
+    s128 *dst = (s128 *)(gcGlobalVar.cameraPos);
     dst[0] = *a;
     dst[2] = *b;
 }
-
 
 void st_camfinalizer(void)
 {
     char *a;
     char *b;
 
-    *(CamFinBase *)((char *)&gcGlobalVar + 0x340) = D_00179FB0;
-    *(s128 *)((char *)&gcGlobalVar + 0x370) = ZeroPoint;
+    *(CamFinBase *)gcGlobalVar.cameraPos = D_00179FB0;
+    *(s128 *)gcGlobalVar.viewPos = ZeroPoint;
     D_00179FA0 = 0;
     while (1) {
-        *(s128 *)((char *)&gcGlobalVar + 0x350) = *(s128 *)((char *)&gcGlobalVar + 0x340);
+        *(s128 *)gcGlobalVar.lastCameraPos = *(s128 *)gcGlobalVar.cameraPos;
         if (D_00179FE0 == 0) {
             a = iosgluGetCameraContext();
             b = iosgluGetCameraContext();
-            *(s128 *)((char *)&gcGlobalVar + 0x340) = *(s128 *)(a + 0x140);
-            *(s128 *)((char *)&gcGlobalVar + 0x360) = *(s128 *)(b + 0x150);
+            *(s128 *)gcGlobalVar.cameraPos = *(s128 *)(a + 0x140);
+            *(s128 *)gcGlobalVar.cameraDir = *(s128 *)(b + 0x150);
         }
-        *(s128 *)((char *)&gcGlobalVar + 0x370) = *(s128 *)(iosgluGetCameraContext() + 0x140);
+        *(s128 *)gcGlobalVar.viewPos = *(s128 *)(iosgluGetCameraContext() + 0x140);
         scrRun();
     }
 }
@@ -180,7 +180,7 @@ static void func_00010CB0(DemoCamObj *self)
     end = frames + start;
     animp = &obj->anim;
     for (;;) {
-        if (gcGlobalVar.demoSync != 0)
+        if (gcGlobalVar.pause != 0)
             addVIntrTime(&vt, cur * (1.0 / (obj->speed * DEMO_FRAME_RATE)));
         forwarded = 0;
         t = getVIntrDiffTime(&vt) * (obj->speed * DEMO_FRAME_RATE);

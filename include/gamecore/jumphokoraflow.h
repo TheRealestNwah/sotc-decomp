@@ -21,8 +21,6 @@ typedef struct {
     int hasCloth;
 } Layout;
 
-typedef struct { char pad[0x168]; float time; char pad2[0x40]; int flag; } GcGlobal;
-
 void parseHydeObject(int id, unsigned int *tbl, int n, int on, unsigned int mask);
 void st_jumphokoraflow(void);
 

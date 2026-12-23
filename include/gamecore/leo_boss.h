@@ -1,6 +1,7 @@
 #ifndef GAMECORE_LEO_BOSS_H
 #define GAMECORE_LEO_BOSS_H
 
+#include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
 
@@ -12,7 +13,6 @@ typedef union {
 } Vec;
 
 extern char rootPtn[];
-extern char gcGlobalVar[];
 extern Vec ZUnitVector;
 extern Vec YUnitVector;
 extern int *ScrParam_leoTorchLimit;

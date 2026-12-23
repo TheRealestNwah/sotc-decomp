@@ -3,6 +3,7 @@
 #ifndef GAMECORE_STAGE_MANAGER_H
 #define GAMECORE_STAGE_MANAGER_H
 
+#include "gc_global.h"
 #include "common.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -11,7 +12,6 @@ typedef union {
     s128 q;
     float f[4];
 } Vec4;
-
 
 /* A stage data record of SH_StageDataDEFAULT; cnt counts its users. */
 typedef struct {
@@ -133,7 +133,6 @@ extern int B_00188738[]; /* pending areas */
 extern char RO_0017CE30[];
 extern int *DldSysUndefSymbol;
 extern char SH_StageDataDEFAULT[];
-extern char gcGlobalVar[];
 extern char rootPtn[];
 extern char _GameObject[];
 extern Vec4 ZeroPoint;

@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "object_class.h"
 
 typedef struct {
@@ -14,7 +15,6 @@ typedef struct {
 } ColCont2;
 
 extern V128 RO_0017D530;
-extern char gcGlobalVar[];
 extern int nico_GetPlayerCharacterRidingHorseObject(int);
 extern ObjLayout *GetLayoutClass(int);
 extern ObjCharacter *GetCharacterClass(int);
@@ -43,7 +43,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
         long long a = GetGeometryPointerCharColAttr(lay->parentPoint);
         int o = GetGeometryPointerObject(lay->parentPoint);
 
-        if (obj == horse || o != SCRGetFirstObj(gcGlobalVar + 0x2B4)) {
+        if (obj == horse || o != SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE])) {
             c->attr = a;
             c->prevAttr = a;
             if (c->hasLink) {
@@ -82,7 +82,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
                                  "sqc2 vf5, 0x0(%1)
 "
                                  : "+r"(ro) : "r"(pos), "r"(lay) : "$3", "$4", "memory");
-            if (ClipCollisionDirect(hit, (char *)lay->worldPos, pos, gcGlobalVar + 0x230) != 0)
+            if (ClipCollisionDirect(hit, (char *)lay->worldPos, pos, &gcGlobalVar.collisionGroups[OBJ_PLAYER]) != 0)
                 c->attr = GetGeometryPointerCharColAttr(hit);
             else
                 c->attr = 0;
@@ -95,7 +95,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
         }
     }
     if ((int)(c->attr & 1) != 0)
-        c->timer = c->timer + *(float *)(gcGlobalVar + 0x180);
+        c->timer = c->timer + gcGlobalVar.gameDelta;
     else
         c->timer = 0.0f;
 }

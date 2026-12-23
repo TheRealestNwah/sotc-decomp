@@ -1,6 +1,7 @@
 /* Option menu (GAMECORE): loads and applies the saved options, and runs the option menu script with its pages
    (top, screen position, progressive-scan test, button config). */
 
+#include "gc_global.h"
 #include "gamecore/option_menu.h"
 
 extern int *_optionWorkPtr(int);
@@ -8,7 +9,6 @@ extern void setVibrationEnableWorkAdrs(int *);
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 extern int ScriptSpriteMenuObjDef_SPRITE_OPTION;
 
-extern GcGlobal gcGlobalVar;
 extern OptionSave B_0018B6A8;
 extern int B_0018B6B8;
 extern int B_0018B700[16];
@@ -67,7 +67,7 @@ extern void scrRun(void);
 
 void optionMenuParamSetDefault(void)
 {
-    GcGlobal *defaults = &gcGlobalVar;
+    GcGlobalVar *defaults = &gcGlobalVar;
     _optionWorkSet(0x11, 1);
     _optionWorkSet(3, 0);
     setVibrationEnableWorkAdrs(_optionWorkPtr(0x11));
@@ -82,16 +82,16 @@ void optionMenuParamSetDefault(void)
     _optionWorkSet(0x14, *(int *)getFreeModeRevAngleVelRatio());
     _optionWorkSet(0x15, *(int *)getSightOnRevCntrlUD());
     _optionWorkSet(0x16, *(int *)getSightOnRevCntrlLR());
-    _optionWorkSet(7, defaults->binding[6]);
-    _optionWorkSet(8, defaults->binding[2]);
-    _optionWorkSet(9, defaults->binding[4]);
-    _optionWorkSet(10, defaults->binding[3]);
-    _optionWorkSet(11, defaults->binding[5]);
-    _optionWorkSet(12, defaults->binding[7]);
-    _optionWorkSet(13, defaults->binding[8]);
-    _optionWorkSet(14, defaults->binding[9]);
-    _optionWorkSet(15, defaults->binding[0]);
-    _optionWorkSet(16, defaults->binding[1]);
+    _optionWorkSet(7, defaults->button[6]);
+    _optionWorkSet(8, defaults->button[2]);
+    _optionWorkSet(9, defaults->button[4]);
+    _optionWorkSet(10, defaults->button[3]);
+    _optionWorkSet(11, defaults->button[5]);
+    _optionWorkSet(12, defaults->button[7]);
+    _optionWorkSet(13, defaults->button[8]);
+    _optionWorkSet(14, defaults->button[9]);
+    _optionWorkSet(15, defaults->button[0]);
+    _optionWorkSet(16, defaults->button[1]);
 }
 
 void optionMenuParamSetLoadData(void)
@@ -115,16 +115,16 @@ void optionMenuParamSetLoadData(void)
     *setting = _optionWorkChk(0x15);
     setting = getSightOnRevCntrlLR();
     *setting = _optionWorkChk(0x16);
-    gcGlobalVar.binding[6] = _optionWorkChk(7);
-    gcGlobalVar.binding[2] = _optionWorkChk(8);
-    gcGlobalVar.binding[4] = _optionWorkChk(9);
-    gcGlobalVar.binding[3] = _optionWorkChk(10);
-    gcGlobalVar.binding[5] = _optionWorkChk(11);
-    gcGlobalVar.binding[7] = _optionWorkChk(12);
-    gcGlobalVar.binding[8] = _optionWorkChk(13);
-    gcGlobalVar.binding[9] = _optionWorkChk(14);
-    gcGlobalVar.binding[0] = _optionWorkChk(15);
-    gcGlobalVar.binding[1] = _optionWorkChk(16);
+    gcGlobalVar.button[6] = _optionWorkChk(7);
+    gcGlobalVar.button[2] = _optionWorkChk(8);
+    gcGlobalVar.button[4] = _optionWorkChk(9);
+    gcGlobalVar.button[3] = _optionWorkChk(10);
+    gcGlobalVar.button[5] = _optionWorkChk(11);
+    gcGlobalVar.button[7] = _optionWorkChk(12);
+    gcGlobalVar.button[8] = _optionWorkChk(13);
+    gcGlobalVar.button[9] = _optionWorkChk(14);
+    gcGlobalVar.button[0] = _optionWorkChk(15);
+    gcGlobalVar.button[1] = _optionWorkChk(16);
     setZoomKey(_optionWorkChk(13));
     setInterestKey(_optionWorkChk(14));
     setBossInterestKey(_optionWorkChk(12));
@@ -140,7 +140,7 @@ static void func_00072618(void)
     B_0018B6A8.unk0[4] = D_0017AD70[4]();
     B_0018B6A8.unk0[5] = D_0017AD70[5]();
     B_0018B6A8.unk0[6] = D_0017AD70[6]();
-    memcpy(B_0018B6A8.block.v, gcGlobalVar.binding, sizeof(gcGlobalVar.binding));
+    memcpy(B_0018B6A8.block.v, gcGlobalVar.button, sizeof(gcGlobalVar.button));
     B_0018B6A8.block.v[8] = getZoomKey();
     B_0018B6A8.block.v[9] = getInterestKey();
     B_0018B6A8.block.v[7] = getBossInterestKey();
@@ -164,7 +164,7 @@ static void func_00072758(void)
     f[4](s->unk0[4]);
     f[5](s->unk0[5]);
     f[6](s->unk0[6]);
-    *(OptionBlock *)((char *)&gcGlobalVar + 0x314) = s->block;
+    *(OptionBlock *)gcGlobalVar.button = s->block;
     _optionWorkSet(7, s->block.v[6]);
     _optionWorkSet(8, s->block.v[2]);
     _optionWorkSet(9, s->block.v[4]);
@@ -302,14 +302,14 @@ static void func_00072EE8(void *menu, int *x, unsigned flags, int mode)
             SpriteMenuSetDispFlag(menu, LAYER(menu, "PROGRESSIVE_TEST"), 1);
             SpriteMenuSetLayer(menu, LAYER(menu, "PROGRESSIVE_TEST"));
             SpriteMenuSetSelectMenuId(menu, 0);
-            *(float *)(x + 5) = gcGlobalVar.time;
+            *(float *)(x + 5) = gcGlobalVar.realTime;
             if (*getProgressiveMode() != 1) {
                 *getProgressiveMode() = 1;
                 graphFrameBufferReInitializeRequest();
             }
             B_0018B6B8 = 1;
             SpriteMenuSetSelectSubMenuId(menu, 1);
-            *(float *)(x + 6) = gcGlobalVar.time;
+            *(float *)(x + 6) = gcGlobalVar.realTime;
             return;
         }
         case 1:
@@ -359,7 +359,7 @@ static void func_00073180(void *menu, int *x, unsigned flags, int mode)
             SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
             /* The union store keeps the float load below it, like the Original. */
             ((union { int i; float f; } *)&x[4])->i &= -5;
-            *(float *)(x + 5) = gcGlobalVar.time - 3.0f + 1.0f;
+            *(float *)(x + 5) = gcGlobalVar.realTime - 3.0f + 1.0f;
             if (*getProgressiveMode() != 0) {
                 *getProgressiveMode() = 0;
                 graphFrameBufferReInitializeRequest();
@@ -374,7 +374,7 @@ static void func_00073180(void *menu, int *x, unsigned flags, int mode)
         SpriteMenuSetDispFlag(menu, LAYER(menu, "PROGRESSIVE_TEST"), 0);
         SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
         ((union { int i; float f; } *)&x[4])->i &= -5;
-        *(float *)(x + 5) = gcGlobalVar.time - 3.0f + 1.0f;
+        *(float *)(x + 5) = gcGlobalVar.realTime - 3.0f + 1.0f;
         if (*getProgressiveMode() != 0) {
             *getProgressiveMode() = 0;
             graphFrameBufferReInitializeRequest();
@@ -552,7 +552,7 @@ static void func_00073D20(void *menu, int *x, unsigned flags, int mode, int valu
             SpriteMenuSetSelectMenuId(menu, 1);
             return;
         }
-        *(float *)(x + 5) = gcGlobalVar.time - 3.0f + 1.0f;
+        *(float *)(x + 5) = gcGlobalVar.realTime - 3.0f + 1.0f;
         if (*getProgressiveMode() != 0) {
             *getProgressiveMode() = 0;
             graphFrameBufferReInitializeRequest();
@@ -616,13 +616,13 @@ static void func_00073F70(void *menu, MenuInfo *info, int *work)
     } else if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "BUTTON_SELECT_WINDOW")) {
     } else if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "PROGRESSIVE_ALERT")) {
     } else if (SpriteMenuGetSelectLayer(menu) == LAYER(menu, "PROGRESSIVE_TEST")) {
-        if (gcGlobalVar.time - *(float *)&work[6] >= 15.0f) {
+        if (gcGlobalVar.realTime - *(float *)&work[6] >= 15.0f) {
             controllerAlertDisable(0);
             SpriteMenuSetDispFlag(menu, LAYER(menu, "PROGRESSIVE_TEST"), 0);
             SpriteMenuSetLayer(menu, LAYER(menu, "OPTION_TOP"));
             /* The union access keeps the gcGlobalVar.time load below this store, like the Original. */
             ((union { int i; float f; } *)&work[4])->i &= -5;
-            *(float *)&work[5] = gcGlobalVar.time - 3.0f + 1.0f;
+            *(float *)&work[5] = gcGlobalVar.realTime - 3.0f + 1.0f;
             if (*getProgressiveMode() != 0) {
                 *getProgressiveMode() = 0;
                 graphFrameBufferReInitializeRequest();
@@ -668,7 +668,7 @@ void optionMenuScript(SpriteParam *parameters)
     SpriteParam local;
     void *thread;
     SpriteMenu *menu;
-    GcGlobal *g;
+    GcGlobalVar *g;
     void *mop;
     float anim;
     int ready;
@@ -682,8 +682,8 @@ void optionMenuScript(SpriteParam *parameters)
     om.unk4 = 0;
     om.unk8 = 0;
     om.unk10 = 0;
-    om.time = g->time;
-    om.start = g->time - 3.0f;
+    om.time = g->realTime;
+    om.start = g->realTime - 3.0f;
     om.thread = thread;
     om.result = local.result;
     if (local.result != 0) {
@@ -692,13 +692,13 @@ void optionMenuScript(SpriteParam *parameters)
     func_00072618();
     mop = texSearchMopByName("menu_sandstorm");
     while (1) {
-        ready = 3.0f <= gcGlobalVar.time - om.start;
+        ready = 3.0f <= gcGlobalVar.realTime - om.start;
         if (func_000743B8(thread, menu, &om)) {
             break;
         }
-        menu->exec(thread, gcGlobalVar.speed, ready | om.unk10, T_00073A30, &om);
+        menu->exec(thread, gcGlobalVar.realDelta, ready | om.unk10, T_00073A30, &om);
         menu->draw(thread);
-        anim = texAnimationOne(mop, anim, gcGlobalVar.speed);
+        anim = texAnimationOne(mop, anim, gcGlobalVar.realDelta);
         scrRun();
     }
     ScrSpriteParamEnd(&local, 1);

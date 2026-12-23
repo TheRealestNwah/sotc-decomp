@@ -7,6 +7,7 @@
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
+#include "gc_global.h"
 #include "boss_status.h"
 #include "gamecore/gameflow.h"
 
@@ -59,7 +60,6 @@ extern int bgmChkStandbyComplete(int);
 extern void bgmPlay(int, float);
 extern void setScrDemoMangerFinishCallback(void (*)(void *), int);
 extern void sheetMgrAllReqWait(int *);
-extern GcGlobal gcGlobalVar;
 extern int gstatKaisouMode;
 extern BossStatus *BossStatus_EVIS;
 extern void *SCRGetFirstObj(void *);
@@ -333,8 +333,8 @@ static inline void gfAllReqWait(void)
 
 #define WAIT_TIME(t)                                                                                         \
     {                                                                                                        \
-        float start_ = gcGlobalVar.time;                                                                     \
-        while (gcGlobalVar.time - start_ < (t))                                                              \
+        float start_ = gcGlobalVar.gameTime;                                                                     \
+        while (gcGlobalVar.gameTime - start_ < (t))                                                              \
             scrRun();                                                                                        \
     }
 
@@ -488,7 +488,7 @@ static void func_000160E0(int timeAttack, int fade)
 static void func_00016450(int unused)
 {
     BossStatus *boss = bossStatGetActiveBoss();
-    void *obj = SCRGetFirstObj(gcGlobalVar.objList);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     Vec4 center;
     Vec4 pos;
     Vec4 tmp;
@@ -520,7 +520,7 @@ static void func_00016450(int unused)
     if (boss != BossStatus_EVIS) {
         gStatReloadHorseChara();
     } else {
-        if (SCRGetFirstObj(gcGlobalVar.horseList))
+        if (SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]))
             gStatUnloadHorseChara();
         _gameFlagSet(0x23A);
     }
@@ -716,7 +716,7 @@ outer:
         }
         if (!rootStarted) {
             isysAddGroupWithLinkParam(gcCreateScriptObj(rootscripttest, 0, rootPtn, 0x2000, 0, 2, RO_0017CB70),
-                                      gcGlobalVar.group, 0, 0);
+                                      &gcGlobalVar.grp280, 0, 0);
             rootStarted = 1;
         }
         adpcmGamePause(0);
@@ -781,13 +781,13 @@ resume:
     if (!_gameFlagChk(0x1B)) {
         if (_gameFlagChk(0x1A)) {
             _gameFlagCls(0x1A);
-            CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar.objList),
+            CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
                                                 ScriptCtrlDef_SCRPlayerSleepStart->status);
             scrRun();
             reset_game_camera(get_game_camera(get_main_cameraman()));
             fadeIn(3.0f, 0, 0);
             WAIT_TIME(0.5f)
-            CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar.objList),
+            CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
                                                 ScriptCtrlDef_SCRPlayerSleepEnd->status);
         } else {
             if (!noFade) {
@@ -840,7 +840,7 @@ resume:
             }
             if (menu) {
                 pause = 0;
-                if (!gcGlobalVar.menuOpen) {
+                if (!gcGlobalVar.pause) {
                     PauseGame(1);
                     scriptIntrSignal(ScrIntrDef_MENU_PAUSE);
                 }
@@ -852,12 +852,12 @@ resume:
                 phase = GetReplayNextPhase();
             switch (phase) {
             case 1:
-                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar.objList),
+                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
                                                     ScriptCtrlDef_SCRPlayerPrayEnd->status);
                 time_attack_start();
                 break;
             case 4:
-                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(gcGlobalVar.objList),
+                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
                                                     ScriptCtrlDef_SCRPlayerPrayEnd->status);
                 break;
             }
@@ -876,7 +876,7 @@ resume:
             if (r && nico_CheckPlayerThroughObject(r))
                 B_00184870 = 2;
         }
-        if (!gcGlobalVar.menuOpen && !(phase = gameflowAlertDisable)) {
+        if (!gcGlobalVar.pause && !(phase = gameflowAlertDisable)) {
             menu = 1;
             grip = getPlayerGrip();
             D_0017A060 = _getPlayerHpRatio() < 0.2 ? menu : phase;
@@ -885,7 +885,7 @@ resume:
                 D_0017A1E8 = 0;
             } else if (!D_0017A1E8) {
                 D_0017A1E8 = menu;
-                SetGeometryPointerNodePosState(B_00184830, SCRGetFirstObj(gcGlobalVar.objList), 0,
+                SetGeometryPointerNodePosState(B_00184830, SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0,
                                                IdentityQuaternion, ZeroPoint);
                 sePlay3D(SeList_grip_release, B_00184830, 0, 0);
             }
@@ -914,10 +914,10 @@ sw:
         _gameWorkSet(0xD, _gameWorkChk(0xD) + 1);
         bgmScriptSetStatus(1);
         {
-            float start = gcGlobalVar.time;
+            float start = gcGlobalVar.gameTime;
             while (!(bgm = bgmStandby((void *)AdpcmSeq_game_over, 0, 0, 0)))
                 scrRun();
-            while (gcGlobalVar.time - start < limit)
+            while (gcGlobalVar.gameTime - start < limit)
                 scrRun();
         }
         }
@@ -989,7 +989,7 @@ sw:
             CancelCaptionSubThreadAll();
             bgmScriptSetStatus(0);
             {
-                if (!SCRGetFirstObj(gcGlobalVar.horseList))
+                if (!SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]))
                     gStatLoadHorseChara(-1);
             }
             gStatInit();
@@ -1015,7 +1015,7 @@ sw:
         CancelCaptionSubThreadAll();
     reload:
         {
-            if (!SCRGetFirstObj(gcGlobalVar.horseList))
+            if (!SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]))
                 gStatLoadHorseChara(-1);
         }
         gStatInit();
@@ -1199,8 +1199,8 @@ void gameflowSetPos(void *o, float x, float y, float z, float rx, float ry, floa
 
 void gameflowJumpOp2DemoSkip(void)
 {
-    void *player = SCRGetFirstObj(gcGlobalVar.objList);
-    void *horse = SCRGetFirstObj(gcGlobalVar.horseList);
+    void *player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
+    void *horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     set_demo_geometry(player, 300.0f, 11.0f, 278.0f, 0.0f, 0.0f, 0.0f);
     if (horse != 0)
         set_demo_geometry(horse, 292.0f, 10.0f, 290.0f, 0.0f, 0.0f, 0.0f);
@@ -1352,7 +1352,7 @@ static void func_000189A8(void *bgm)
 
 void gameflowJumpOp2DemoNoSkip(void)
 {
-    void *object = SCRGetFirstObj(gcGlobalVar.horseList);
+    void *object = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     set_demo_geometry(object, 292.0f, 10.0f, 290.0f, 0.0f, 0.0f, 0.0f);
 }
 
@@ -1385,7 +1385,7 @@ static void func_00018B08(void)
 static void func_00018B38(void)
 {
     D_0017A064 = sePlaySystemSound(SeList_grip_alert);
-    SetGeometryPointerNodePosState(B_001847F0, (int)SCRGetFirstObj(gcGlobalVar.objList),
+    SetGeometryPointerNodePosState(B_001847F0, (int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
         0, IdentityQuaternion, ZeroPoint);
     D_0017A068 = sePlay3D(SeList_grip_alert_vo, B_001847F0, 0, 0);
 }

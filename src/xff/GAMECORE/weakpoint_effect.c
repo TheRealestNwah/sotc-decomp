@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/weakpoint_effect.h"
@@ -161,7 +162,7 @@ static inline void resetIdle(WeakPointEffect *w, int i)
     w->active = 0;
     w->target = 0.0f;
     w->level = 0.0f;
-    w->time = gcGlobalVar.time;
+    w->time = gcGlobalVar.gameTime;
 }
 
 static inline void stopEffect(WeakPointEffect *e)
@@ -441,7 +442,7 @@ static int func_0004D260(WeakPointEffect *e)
     float d;
     float dt;
 
-    dt = gcGlobalVar.frame * 30.0f;
+    dt = gcGlobalVar.gameDelta * 30.0f;
 
     ((FloatOrInt *)&e->level)->f = e->level + (e->target - e->level) * D_0017ABA4 * dt;
     for (i = 0; i < 4; i++, s++) {
@@ -623,7 +624,7 @@ static void func_0004DD98(void *arg)
         float a, b, speed;
         fsEffectSetParam(FsEffect_FILM_BURN);
         a = (int)(t * 30.0f);
-        speed = gcGlobalVar.speed;
+        speed = gcGlobalVar.realDelta;
         *(int *)(p + 0x4C) = 0x10;
         t += speed;
         b = (int)(t * 30.0f);
@@ -761,13 +762,13 @@ void boot_weakpoint_effect(WeakHit *hit, float a, float b, float c)
         e->index = hit->slot;
         func_0004CE30(e, hit->param);
         gcCreateScriptObj(func_0004E960, e, rootPtn, 0x1000, 0, 8, RO_0017D2C8);
-        e->time = gcGlobalVar.time;
+        e->time = gcGlobalVar.gameTime;
         e->target = a;
         e->b = b;
         e->c = c;
     } else {
         e->target = a;
-        e->time = gcGlobalVar.time;
+        e->time = gcGlobalVar.gameTime;
     }
 }
 
@@ -967,7 +968,7 @@ static void func_0004E8B8(EffectSlot *slot)
     w->active = 0;
     w->target = 0.0f;
     w->level = 0.0f;
-    w->time = ((FloatOrInt *)&gcGlobalVar.time)->f;
+    w->time = ((FloatOrInt *)&gcGlobalVar.gameTime)->f;
 }
 
 /* Script thread of one glow: fade in, hold for the kind's glow time, fade out. The do/while(0) holds the setup
@@ -983,18 +984,18 @@ static void func_0004E960(WeakPointEffect *w)
             limit = D_0017ABAC;
         w->state = 0;
     } while (0);
-    w->time = gcGlobalVar.time;
+    w->time = gcGlobalVar.gameTime;
     while (w->active) {
         switch (w->state) {
         case 0:
             if (func_0004D260(w)) {
-                w->time = gcGlobalVar.time;
+                w->time = gcGlobalVar.gameTime;
                 w->state = 1;
             }
             break;
         case 1:
             func_0004D260(w);
-            if (limit < gcGlobalVar.time - w->time) {
+            if (limit < gcGlobalVar.gameTime - w->time) {
                 w->target = 0.0f;
                 w->state = 2;
             }

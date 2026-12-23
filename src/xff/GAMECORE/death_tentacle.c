@@ -1,5 +1,6 @@
 /* GAMECORE Source group is_LwsOrientObj .. AI_GetBaseWorkSize (no Original file name known): the path-following
  * AI, its ribbon trails and the death tentacle. Built with -fno-strict-aliasing. */
+#include "gc_global.h"
 #include "object_class.h"
 #include "common.h"
 #include "vu0.h"
@@ -7,7 +8,6 @@
 
 extern Vec4 YUnitVector;
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
-extern GcGlobal gcGlobalVar;
 extern Vec4 ZUnitVector;
 extern char *GetLayoutClass(int);
 extern Vec4 ZeroPoint;
@@ -383,7 +383,7 @@ static void func_000450B8(Strand *o)
             o->state = 4;
         break;
     case 4:
-        if (o->stateTime <= o->stateAge + gcGlobalVar.dt * F(o, 0x350))
+        if (o->stateTime <= o->stateAge + gcGlobalVar.animeDelta * F(o, 0x350))
             o->state = 5;
         break;
     case 5: {
@@ -439,7 +439,7 @@ static void func_000450B8(Strand *o)
         qa = vu0_dist3b(p180, p160);
         qb = vu0_length3b(p190);
         hit = 1;
-        if (!(qa <= qb * (gcGlobalVar.dt * F(o, 0x350))) && !(pa < pb))
+        if (!(qa <= qb * (gcGlobalVar.animeDelta * F(o, 0x350))) && !(pa < pb))
             hit = 0;
         if (hit)
             o->state = 8;
@@ -735,9 +735,9 @@ static float func_00045A20(Strand *o, Spline *w, Vec4 *tgt, float r, float spd)
     vu0_clear(w->endAccel.f);
     t = r * a / spd;
     w->duration = t;
-    w->elapsed = gcGlobalVar.dt * o->speed;
-    if (t < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    w->elapsed = gcGlobalVar.animeDelta * o->speed;
+    if (t < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
     register char *p20 __asm__("$17") = w->c.f;
     register char *p50 __asm__("$16");
@@ -888,9 +888,9 @@ static void func_00045F40(Strand *o, Spline *w)
     vu0_clear(w->endAccel.f);
     t = o->stateTime;
     w->duration = t;
-    w->elapsed = gcGlobalVar.dt * o->speed;
-    if (t < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    w->elapsed = gcGlobalVar.animeDelta * o->speed;
+    if (t < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
     register char *a5 __asm__("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
@@ -959,9 +959,9 @@ static void func_000461E8(char *o_in, Spline *w)
         else
             f = 1.0f - (d - lo) / 50.0f;
         w->duration *= f;
-        w->elapsed = gcGlobalVar.dt * o->speed;
-        if (w->duration < gcGlobalVar.dt * o->speed)
-            w->duration = gcGlobalVar.dt * o->speed;
+        w->elapsed = gcGlobalVar.animeDelta * o->speed;
+        if (w->duration < gcGlobalVar.animeDelta * o->speed)
+            w->duration = gcGlobalVar.animeDelta * o->speed;
         {
         register char *a5 __asm__("$9") = p70;
         AI_GetAccelC3XYZ(w->c.f, w->startVel.f, (char *)w + new_var, w->startPos.f, w->endPos.f, a5, w->duration);
@@ -1075,12 +1075,12 @@ static void func_00046580(Strand *o, Spline *w)
     vu0_clear(w->endAccel.f);
     t = getTime_46580(w->pos.f, w->startVel.f, w->endPos.f, w->endVel.f, o->pathSpeed);
     w->duration = t;
-    w->elapsed = gcGlobalVar.dt * o->speed;
+    w->elapsed = gcGlobalVar.animeDelta * o->speed;
     lim = 18.8495541f / o->pathSpeed;
     if (lim < t)
         w->duration = lim;
-    if (w->duration < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    if (w->duration < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
         register char *a5 __asm__("$9") = w->endAccel.f;
 
@@ -1128,12 +1128,12 @@ static void func_00046AD0(Strand *o, Spline *w)
         t = getTime_46580(w->pos.f, w->startVel.f, w->endPos.f, r3, o->pathSpeed + o->pathSpeed);
     }
     w->duration = t;
-    w->elapsed = gcGlobalVar.dt * o->speed;
+    w->elapsed = gcGlobalVar.animeDelta * o->speed;
     lim = 6.2831852f / o->pathSpeed;
     if (lim < t)
         w->duration = lim;
-    if (w->duration < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    if (w->duration < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
     register char *a5 __asm__("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w40, w->startPos.f, w->endPos.f, a5, w->duration);
@@ -1175,9 +1175,9 @@ static void func_00046F48(Strand *o, Spline *w)
     w->endAccel.q = ZeroVector.q;
     a = len / o->pathSpeed;
     w->duration = a;
-    w->elapsed = gcGlobalVar.dt * o->speed;
-    if (a < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    w->elapsed = gcGlobalVar.animeDelta * o->speed;
+    if (a < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
     register char *a5 __asm__("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
@@ -1214,8 +1214,8 @@ static void func_00047278(Strand *o, Spline *w)
     vu0_scale4(&tmp, &tmp, 1.0f / len);
     vu0_scale4(w->endVel.f, &tmp, o->pathSpeed);
     w->startVel.q = w->vel.q;
-    if (w->duration < gcGlobalVar.dt * o->speed)
-        w->duration = gcGlobalVar.dt * o->speed;
+    if (w->duration < gcGlobalVar.animeDelta * o->speed)
+        w->duration = gcGlobalVar.animeDelta * o->speed;
     {
     register char *a5 __asm__("$9") = w->endAccel.f;
     AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
@@ -1290,10 +1290,10 @@ static void func_00047570(Strand *o)
       w->path.vel.q = ZeroVector.q;
       t = o->stateTime;
       w->path.duration = t;
-      w->path.elapsed = gcGlobalVar.dt * o->speed;
-      if (t < gcGlobalVar.dt * o->speed)
+      w->path.elapsed = gcGlobalVar.animeDelta * o->speed;
+      if (t < gcGlobalVar.animeDelta * o->speed)
     {
-      w->path.duration = gcGlobalVar.dt * o->speed;
+      w->path.duration = gcGlobalVar.animeDelta * o->speed;
     }
       {
         register char *a5 __asm__("$9") = o->motion.path.endAccel.f;
@@ -1457,8 +1457,8 @@ static void func_000479F0(Strand *o, Spline *p, float f21, float f22, float f20)
         vu0_scale4(s3, fp, ratio);
         p->duration = f22;
         p->startPos.q = p->pos.q;
-        p->elapsed = gcGlobalVar.dt * o->speed;
-        lim = gcGlobalVar.dt * o->speed;
+        p->elapsed = gcGlobalVar.animeDelta * o->speed;
+        lim = gcGlobalVar.animeDelta * o->speed;
         if (f22 < lim)
             p->duration = lim;
         s6 = p->c.f;
@@ -1538,7 +1538,7 @@ static void func_00047D88(Strand *o)
     pa = w->duration;
     qa = vu0_dist3b(p180, p160);
     qb = vu0_length3b(p190);
-    lim = *(float *)((char *)&gcGlobalVar + 0x190) * o->speed;
+    lim = *(float *)&gcGlobalVar.animeDelta * o->speed;
     hit = 1;
     if (!(qa <= qb * lim) && !(pa < pb))
         hit = 0;
@@ -2069,7 +2069,7 @@ static void func_00049350(Strand *o, int count)
     float k;
     float speedCap;
     float frame;
-    float raw = gcGlobalVar.dt * o->speed;
+    float raw = gcGlobalVar.animeDelta * o->speed;
     float step;
     Vec4 *pts = o->points;
     int i;
@@ -2364,11 +2364,11 @@ static int func_0004A150(Strand *o)
     float *lp;
     float *pts;
 
-    if (gcGlobalVar.dt != 0.0f) {
+    if (gcGlobalVar.animeDelta != 0.0f) {
         ObjLayout *lay = GetLayoutClass(o->target);
 
         lp = lay->worldPos;
-        k = gcGlobalVar.dt * o->speed;
+        k = gcGlobalVar.animeDelta * o->speed;
         vu0_sub4(&o->targetVel, lp, &o->targetPos);
         if (0.0f < k) {
             inv = 1.0f / k;
@@ -2408,7 +2408,7 @@ static int func_0004A150(Strand *o)
     } else
         g = o->motion.reached;
     func_00049198(o, o->points, o->pointCount, g);
-    if (gcGlobalVar.dt == 0.0f)
+    if (gcGlobalVar.animeDelta == 0.0f)
         return 0;
     memcpy(o->lastPoints, o->points, o->pointCount << 4);
     {
@@ -2417,12 +2417,12 @@ static int func_0004A150(Strand *o)
         o->lastState = o->state;
         sp = o->speed;
         o->lastSpeed = sp;
-        o->stateAge = o->stateAge + gcGlobalVar.dt * sp;
-        o->time = o->time + gcGlobalVar.dt * sp;
+        o->stateAge = o->stateAge + gcGlobalVar.animeDelta * sp;
+        o->time = o->time + gcGlobalVar.animeDelta * sp;
     }
     o->targetPos.q = *(s128 *)((ObjLayout *)GetLayoutClass(o->target))->worldPos;
     {
-        float d = gcGlobalVar.dt * o->speed;
+        float d = gcGlobalVar.animeDelta * o->speed;
         Motion *b = &o->motion;
 
         b->lastHead.q = b->head.q;
@@ -2481,7 +2481,7 @@ static void func_0004A760(Strand *o, int heap, Swarm *d, int lev)
     s128 *t;
     float r;
     float h;
-    while ((o->target = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
+    while ((o->target = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER])) == 0)
     {
         scrRun();
     }

@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/mc_boot.h"
 #include "gamecore/script_main.h"
 #include "omake_stat.h"
@@ -17,12 +18,10 @@ typedef struct {
     void (*exec)(unsigned char *, float, int, int, int);
     void (*draw)(unsigned char *);
 } SpriteMenu;
-typedef struct { char pad[0x170]; float speed; } GcGlobal;
 extern int D_0017A98C;
 extern unsigned char *D_0017A990;
 extern SpriteMenu *D_0017A994;
 extern int mcMainNeedCluster;
-extern GcGlobal gcGlobalVar;
 extern unsigned char *isysGetThisSubThread(void);
 extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
 extern void ScrSpriteParamSetup(SpriteParam *, void *);
@@ -310,7 +309,7 @@ void bootmccheck(void *arg)
             SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(th, RO_0017D080, RO_0017D048, B_0018A4DC);
             break;
         }
-        menu->exec(th, gcGlobalVar.speed, 1, 0, 0);
+        menu->exec(th, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(th);
         scrRun();
     } while (loop);

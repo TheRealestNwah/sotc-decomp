@@ -1,4 +1,5 @@
 /* A 90-frame history of an object's velocity and position, with the weighted average velocity. */
+#include "gc_global.h"
 #include "object_class.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -15,9 +16,6 @@ typedef struct {
     int count;
 } MvHist;
 
-
-
-extern char gcGlobalVar[];
 extern ObjLayout *GetLayoutClass(void *);
 
 static inline void zero(void *v)
@@ -93,7 +91,7 @@ void MVHIST_Update(MvHist *h, void *obj)
     int n;
 
     zero(sum);
-    h->w[h->count].f = *(float *)(gcGlobalVar + 0x180);
+    h->w[h->count].f = gcGlobalVar.gameDelta;
     n = h->count;
     vecScaleXYZ(&h->a[n], layout->vel, h->w[n].f);
     copy(&h->b[n], layout->worldPos);

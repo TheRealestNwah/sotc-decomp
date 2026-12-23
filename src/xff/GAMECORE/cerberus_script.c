@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -15,14 +16,6 @@ extern void SCRSetLWSGeometryWithNoParentChange(void *, void *, float *);
 extern char IdentityQuaternion[];
 extern char YUnitVector[];
 extern char XUnitVector[];
-
-typedef struct {
-    char pad0[0x180];
-    float dt;
-    char pad184[0x238 - 0x184];
-    char x238[0x2B0 - 0x238];
-    char player[1];
-} GcGlobal;
 
 typedef struct {
     int pad0;
@@ -43,7 +36,6 @@ extern int SkelFocusDef_LEO_NECK_A;
 extern int SkelFocusDef_LEO_CHEST;
 extern int SkelFocusDef_LEO_F_MOMO_L;
 extern int SkelFocusDef_LEO_F_MOMO_R;
-extern GcGlobal gcGlobalVar;
 extern Vec ZeroPoint;
 extern int *DldSysUndefSymbol;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_FRONT_RIGHT;
@@ -164,7 +156,7 @@ void nico_cerberusEye(void)
     EyeVec inv[4];
     register float *mp asm("$22");
     void *obj = isysGetThisSubThread();
-    void *first = SCRGetFirstObj(gcGlobalVar.player);
+    void *first = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     ObjLayout *lay = GetLayoutClass(obj);
     ObjLayout *tlay = GetLayoutClass(first);
     register char *glay asm("$18");
@@ -214,17 +206,17 @@ void nico_cerberusEye(void)
         if (ABSF(ay) > limY)
             ay = ay < 0 ? -limY : limY;
         dx = ax - curX;
-        if (ABSF(dx) < spd * gcGlobalVar.dt)
+        if (ABSF(dx) < spd * gcGlobalVar.gameDelta)
             curX = ax;
         else {
-            t = curX + (dx < 0 ? -limX : limX) * gcGlobalVar.dt;
+            t = curX + (dx < 0 ? -limX : limX) * gcGlobalVar.gameDelta;
             curX = t;
         }
         dy = ay - curY;
-        if (ABSF(dy) < spd * gcGlobalVar.dt)
+        if (ABSF(dy) < spd * gcGlobalVar.gameDelta)
             curY = ay;
         else {
-            t = curY + (dy < 0 ? -limY : limY) * gcGlobalVar.dt;
+            t = curY + (dy < 0 ? -limY : limY) * gcGlobalVar.gameDelta;
             curY = t;
         }
         rotQuat(q, (float *)IdentityQuaternion, negAngle(curX * scale / 180.0f), YUnitVector);
@@ -365,7 +357,7 @@ static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
     makeMatrix(m, layout->worldQuat, layout->worldPos);
     matVec(&a, m, from);
     matVec(&b, m, to);
-    return ClipCollisionDirectCallBack(hit, &a, &b, gcGlobalVar.x238, clip_accept_other, 0, 0, 0, (int)getSCRDataCtrlWork(obj)->player);
+    return ClipCollisionDirectCallBack(hit, &a, &b, &gcGlobalVar.collisionGroups[OBJ_BOSS], clip_accept_other, 0, 0, 0, (int)getSCRDataCtrlWork(obj)->player);
 }
 
 static inline int attack(void *obj, Hit *hit, long mask, long match, float angle)

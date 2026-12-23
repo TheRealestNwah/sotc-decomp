@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "gamecore/stage_manager.h"
 
 typedef struct {
@@ -463,7 +464,7 @@ static void func_00026E38(int id)
         int n = stageIndex((StageData *)dldResolve(&f->ref));
         f->flags &= ~1;
         if (n >= 0 && backStageCheckLoadSeg(&f->ref)) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
             f->flags |= 1;
@@ -497,7 +498,7 @@ static void func_00027070(int id)
         unsigned int *e = &h[i * 2];
         int n = stageIndex((StageData *)dldResolveV(e[1], r));
         if (n >= 0 && (e[2] & 1)) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
@@ -523,7 +524,7 @@ static void func_000272A8(int id)
         if (n >= 0) {
             area = 0;
             z = area;
-            gv = (void **)((g = gcGlobalVar) + 0x308);
+            gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
@@ -547,7 +548,7 @@ static void func_00027418(int id)
         if (n >= 0) {
             area = 0;
             z = area;
-            gv = (void **)((g = gcGlobalVar) + 0x308);
+            gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
@@ -570,7 +571,7 @@ static void func_00027588(int id)
         __asm__("" : "+r"(n));
         __asm__("" : "+r"(n));
         if (n >= 0) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D090, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0, z);
         }
     }
@@ -592,7 +593,7 @@ static void func_00027778(int id)
         __asm__("" : "+r"(n));
         __asm__("" : "+r"(n));
         if (n >= 0) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D198, n, *gv, 0x1000, z, 1, z, z), B_00188730, 0, z);
         }
     }
@@ -613,7 +614,7 @@ static void func_00027968(int id)
     for (i = 0; i < 3; i++) {
         int n = stageIndex((StageData *)dldResolve(&h[i]));
         if (n >= 0) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D260, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
@@ -635,7 +636,7 @@ static void func_00027B70(int id)
     for (i = 0; i < 3; i++) {
         int n = stageIndex((StageData *)dldResolve(&h[i]));
         if (n >= 0) {
-            area = 0; z = area; gv = (void **)((g = gcGlobalVar) + 0x308);
+            area = 0; z = area; gv = (void **)((g = ((char *)&gcGlobalVar)) + 0x308);
             isysAddGroupWithLinkParam(createScriptObj(func_0002D388, (n << 15) | key, *gv, 0x1000, z, 1, z, z),
                 B_00188730, 0, z);
         }
@@ -766,7 +767,7 @@ static int func_000281F0(int key, unsigned int *ref)
  * from being a likely one, both like the Original. */
 static void func_000283D8(int *req, int *cur)
 {
-    float *cam = (float *)(gcGlobalVar + 0x340);
+    float *cam = (float *)(gcGlobalVar.cameraPos);
     int x = (int)(D_0017A868->width * (float)D_0017A868->columns * 0.5f - cam[0]);
     int y = (int)(cam[2] + D_0017A868->depth * (float)D_0017A868->rows * 0.5f);
     int cw = (int)(D_0017A868->width / (float)D_0017A868->subColumns);
@@ -997,7 +998,7 @@ static void func_0002ABB0(int *cur, int *req, void (*load)(int), void (*unload)(
 
 static void func_0002AEA8(int *req, int *cur)
 {
-    float *cam = (float *)(gcGlobalVar + 0x340);
+    float *cam = (float *)(gcGlobalVar.cameraPos);
     float w = D_0017A868->width * (float)D_0017A868->columns;
     int x = (int)(w * 0.5f - cam[0]);
     int y = (int)(cam[2] + D_0017A868->depth * (float)D_0017A868->rows * 0.5f);
@@ -1187,8 +1188,8 @@ static void func_0002B838(void)
         func_00027B70(id);
         func_00027070(id);
         {
-            char *g = gcGlobalVar;
-            void *p = *(void **)(g + 0x308);
+            GcGlobalVar *g = &gcGlobalVar;
+            void *p = g->ptn;
             isysAddGroupWithLinkParam(createScriptObj(func_00026CA8, id, p, 0x1000, 0, 1, 0, 0), B_00188730, 0, 0);
         }
         func_00027418(id);
@@ -1278,7 +1279,7 @@ long stagemanager_loadstageByStrptrWithTargetObjectAreaCenter(unsigned int *refe
     GetStageContext((StageContext *)context);
     area = D_0017A868 && D_0017A86C ? *(int *)(context + 0x20) : -1;
     return (int)createScriptObj(func_0002D570, (stage << 16) | area,
-        *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+        (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 int GetStageContextByPos(StageContext *context, const float *position)
@@ -1363,7 +1364,7 @@ void GetStageCenter(s128 *center, const float *position)
 void GetStageName(char *name)
 {
     StageContext context;
-    context.position = (Vec4 *)(gcGlobalVar + 0x340);
+    context.position = (Vec4 *)(gcGlobalVar.cameraPos);
     GetStageContext(&context);
     strcpy(name, context.name);
 }
@@ -1372,7 +1373,7 @@ int GetStageAreaNumber(void)
 {
     StageContext context;
     int result;
-    context.position = (Vec4 *)(gcGlobalVar + 0x340);
+    context.position = (Vec4 *)(gcGlobalVar.cameraPos);
     GetStageContext(&context);
     result = -1;
     if (D_0017A868 != 0 && D_0017A86C != 0) {
@@ -1395,7 +1396,7 @@ int GetStageAreaNumberByPos(const float *position)
 int GetStageNumberByPos(void)
 {
     StageContext context;
-    context.position = (Vec4 *)(gcGlobalVar + 0x340);
+    context.position = (Vec4 *)(gcGlobalVar.cameraPos);
     GetStageContext(&context);
     if (D_0017A868 != 0 && D_0017A86C != 0) {
         return getstagenumber(
@@ -1444,7 +1445,7 @@ void SetStageManagerAreaPreloadWithAreaOffset(int index, Vec4 *offset)
 
 void *stagemanager_createsubthread(void *a, void *b, int link)
 {
-    void *o = createScriptObj(a, b, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    void *o = createScriptObj(a, b, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     if (link != 0)
         isysAddGroupWithLinkParam(o, B_00188730, 0, 0);
     return o;
@@ -1452,13 +1453,13 @@ void *stagemanager_createsubthread(void *a, void *b, int link)
 
 void stagemanager_loadstage(int a, int b)
 {
-    void *o = createScriptObj(func_0002D570, (a << 16) | b, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    void *o = createScriptObj(func_0002D570, (a << 16) | b, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     o = 0;
 }
 
 void stagemanager_unloadstage(int s)
 {
-    void *o = createScriptObj(func_0002D680, s, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    void *o = createScriptObj(func_0002D680, s, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     o = 0;
 }
 
@@ -1513,7 +1514,7 @@ int GetStageNumberNumber(void)
 {
     StageContext context;
     int result;
-    context.position = (Vec4 *)(gcGlobalVar + 0x340);
+    context.position = (Vec4 *)(gcGlobalVar.cameraPos);
     GetStageContext(&context);
     result = -1;
     if (D_0017A868 != 0 && D_0017A86C != 0) {
@@ -1531,9 +1532,9 @@ void stagemanager_refleshCurrentArea(void)
     for (i = 0; B_00188668[i] >= 0; i++) {
         /* Taking gcGlobalVar inside the loop keeps its full address in a
            saved register instead of folding 0x308 into the load. */
-        char *g = gcGlobalVar;
+        GcGlobalVar *g = &gcGlobalVar;
         isysAddGroupWithLinkParam(
-            createScriptObj(func_0002D458, B_00188668[i], *(int *)(g + 0x308), 0x1000, 0, 1, 0, 0),
+            createScriptObj(func_0002D458, B_00188668[i], (int)g->ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
     }
 }
@@ -1590,7 +1591,7 @@ int stagemanager_checkstageAlreadyLoadedByStageData(StageData *s)
 
 long stagemanager_unloadstageByStrptr(unsigned int *h)
 {
-    return (int)createScriptObj(func_0002D680, stageNum(h), *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    return (int)createScriptObj(func_0002D680, stageNum(h), (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 void stagemanager_changeSegmentVariation(int stage)
@@ -1599,7 +1600,7 @@ void stagemanager_changeSegmentVariation(int stage)
 
     if (*cur != stage) {
         isysAddGroupWithLinkParam(createScriptObj(func_00027EB8, stage,
-            *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0),
+            (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
         *cur = stage;
     }
@@ -1616,7 +1617,7 @@ void FlushStageManager(int stage)
 
     if (*cur != stage) {
         isysAddGroupWithLinkParam(createScriptObj(func_00027EB8, stage,
-            *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0),
+            (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0),
             B_00188730, 0, 0);
         *cur = stage;
     }
@@ -1753,7 +1754,7 @@ static void func_0002D480(int handle)
     void *object;
 
     func_000272A8(handle);
-    object = createScriptObj(func_00026AB8, handle, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    object = createScriptObj(func_00026AB8, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
     func_00026E38(handle);
     func_00027968(handle);
@@ -1765,7 +1766,7 @@ static void func_0002D4F8(int handle)
 
     func_00027B70(handle);
     func_00027070(handle);
-    object = createScriptObj(func_00026CA8, handle, *(int *)(gcGlobalVar + 0x308), 0x1000, 0, 1, 0, 0);
+    object = createScriptObj(func_00026CA8, handle, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     isysAddGroupWithLinkParam(object, B_00188730, 0, 0);
     func_00027418(handle);
 }

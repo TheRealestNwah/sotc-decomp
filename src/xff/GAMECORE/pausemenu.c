@@ -1,3 +1,4 @@
+#include "gc_global.h"
 
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 extern int ScriptSpriteMenuObjDef_SPRITE_PAUSE;
@@ -15,8 +16,6 @@ typedef struct {
     void (*draw)(unsigned char *);
 } SpriteMenu;
 
-typedef struct { char pad[0x170]; float speed; } GcGlobal;
-
 /* State shared by the pause menu's pad callbacks and its update loop. */
 typedef struct {
     int state;   /* 1 opening, 2 list, 3 option menu, 4 quit confirm, 5 extras, 6 quitting, 7 closing */
@@ -31,7 +30,6 @@ extern const char RO_0017E1C8[];
 extern const char RO_0017E1E0[];
 extern const char RO_0017E1F0[];
 extern int SeList_cancel;
-extern GcGlobal gcGlobalVar;
 
 extern unsigned char *isysGetThisSubThread(void);
 extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
@@ -235,7 +233,7 @@ void pauseMenuScript(SpriteParam *parameters)
     pm.cancel = 0;
     pm.result = local.result;
     while (!func_00075210(thread, menu, &pm)) {
-        menu->exec(thread, gcGlobalVar.speed, pm.ready ? pm.input : 0, (void (*)(void))func_000755C8, &pm);
+        menu->exec(thread, gcGlobalVar.realDelta, pm.ready ? pm.input : 0, (void (*)(void))func_000755C8, &pm);
         menu->draw(thread);
         scrRun();
     }

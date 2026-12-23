@@ -1,6 +1,7 @@
 #ifndef GAMECORE_WEAKPOINT_EFFECT_H
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
+#include "gc_global.h"
 #include "common.h"
 
 typedef struct {
@@ -139,21 +140,11 @@ typedef union {
 } FloatOrInt;
 
 typedef struct {
-    char pad0[0x170];
-    float speed;
-    char pad174[0x4];
-    float time;
-    char pad17C[0x4];
-    float frame;
-} GcGlobal;
-
-typedef struct {
     int frame;
     int vol;
     int seq;
 } SeqEnt;
 
-extern GcGlobal gcGlobalVar;
 extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern char ZeroPoint[];

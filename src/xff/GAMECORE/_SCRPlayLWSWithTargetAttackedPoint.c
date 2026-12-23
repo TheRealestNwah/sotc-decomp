@@ -1,3 +1,4 @@
+#include "gc_global.h"
 #include "vu0.h"
 
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -15,13 +16,6 @@ typedef struct {
     int h;
 } LWSSetup;
 
-typedef struct {
-    char pad[0x180];
-    float a;
-    float b;
-} GVar;
-
-extern GVar gcGlobalVar;
 extern char rootPtn[];
 extern void *CreateScriptAnimationSequence(LWSSetup *);
 extern void PlayScriptAnimationSequence(void *, int, int, int);
@@ -67,7 +61,7 @@ void *_SCRPlayLWSWithTargetAttackedPoint(int id, int target)
     o = CreateScriptAnimationSequence(&s);
     if (o != 0) {
         PlayScriptAnimationSequence(o, 0, -1, 3);
-        ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.a, gcGlobalVar.b);
+        ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.gameDelta, gcGlobalVar.gameRate);
     }
     return o;
 }

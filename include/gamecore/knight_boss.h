@@ -11,8 +11,6 @@ typedef struct {
     float x, y, z, w;
 } Vec;
 
-typedef struct { char pad[0x180]; float dt; } GcGlobal;
-
 void nico_KnightBossStart(void);
 int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float moveTime, float stopTime);
 void SCRKnightBossPartsBroken(void *character);

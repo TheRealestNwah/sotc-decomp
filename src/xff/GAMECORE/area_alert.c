@@ -1,9 +1,8 @@
 /* Show a sprite for a moment when the player stands on certain ground, until a game flag is set. */
 
+#include "gc_global.h"
 #include "object_class.h"
 
-typedef struct { char pad0[0x178]; float time; char pad17C[0x2B0 - 0x17C]; char list[4]; } GcGlobal;
-extern GcGlobal gcGlobalVar;
 extern void *SCRGetFirstObj(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
@@ -16,7 +15,7 @@ extern void scrRun(void);
 
 void r1_alert(void)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar.list);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     ObjLayout *layout = GetLayoutClass(obj);
     ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
@@ -29,12 +28,12 @@ void r1_alert(void)
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
             unsigned long m = (unsigned long)chara->parentAttr & mask;
             if (m == st) {
-                start = gcGlobalVar.time;
+                start = gcGlobalVar.gameTime;
             } else if (m == st2) {
                 _gameFlagSet(0x109);
             }
         }
-        if (start != 0.0f && gcGlobalVar.time - start < 2.0f) {
+        if (start != 0.0f && gcGlobalVar.gameTime - start < 2.0f) {
             spritedisplay(th, 1);
         } else {
             spritedisplay(th, 0);
@@ -45,7 +44,7 @@ void r1_alert(void)
 
 void checkpoint_alert(void)
 {
-    void *obj = SCRGetFirstObj(gcGlobalVar.list);
+    void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
     ObjLayout *layout = GetLayoutClass(obj);
     ObjCharacter *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
@@ -56,13 +55,13 @@ void checkpoint_alert(void)
     while (!_gameFlagChk(0x108)) {
         if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
             if (((unsigned long)chara->parentAttr & mask) == st) {
-                start = gcGlobalVar.time;
+                start = gcGlobalVar.gameTime;
             }
             if (_gameFlagChk(0x47)) {
                 _gameFlagSet(0x108);
             }
         }
-        if (start != 0.0f && gcGlobalVar.time - start < 2.0f) {
+        if (start != 0.0f && gcGlobalVar.gameTime - start < 2.0f) {
             spritedisplay(th, 1);
         } else {
             spritedisplay(th, 0);
