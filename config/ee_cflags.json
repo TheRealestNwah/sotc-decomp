@@ -104,6 +104,7 @@
   "src/xff/MANAGER/DebugGetParentCharColAttr.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/EntryObjectManagerCollisionGroup.c": ["-fno-rerun-loop-opt"],
   "src/xff/MANAGER/ExecCharaGeometry.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/ExecMotionSyncAnimation.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCharaRootDynamics.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCharaRootDynamicsAfter.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCharaVCollisionStatus.c": ["-fno-strict-aliasing"],
