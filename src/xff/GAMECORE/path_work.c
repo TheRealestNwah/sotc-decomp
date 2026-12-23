@@ -112,13 +112,6 @@ static void *func_000FAEC8(PathWork *g);
 static int func_000FAF18(PathWork *g, int unused, int idx, int id, float maxDot, float *outDot, int *outIdx, int *outId);
 static int func_000FB160(char *p);
 static int func_000FB190(int a);
-static inline float sqrtF(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /* The table of area id in the set of this work's type. */
 static inline PathE *findPathE(char *w, int id)
 {
@@ -166,81 +159,6 @@ static inline Passage *passAt(PathWork *w, int i) { return i < 20 && (unsigned i
 /* Passage k of the list. */
 static inline Passage *listAt(PathWork *w, unsigned int k) { return k < w->count ? &w->pass[k] : 0; }
 
-/* Unit quaternion's local Z axis. */
-static inline void quatAxisZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
-/* |a.xyz - b.xyz|; unlike vu0.h there is no distance helper to share. */
-static inline float vecDist(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-/* The transpose-based inverse of a rotation and translation; the Original keeps its temporaries in $8-$15. */
-static inline void matInverse(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 void createUserPathWork(int owner, PathWork *work, int idx, float x, float z)
 {
     float r;
@@ -262,7 +180,7 @@ void createUserPathWork(int owner, PathWork *work, int idx, float x, float z)
     r = *(float *)&RO_001812D0;
     do {
         setSelfColAndNearMinDist(work, 0, r);
-        setSearchRadius(work, sqrtF(r));
+        setSearchRadius(work, vu0_sqrt(r));
         setSearchPointMax(work, 0x380);
     } while (0);
     setStabilizeYPathWork(work, 0);
@@ -294,7 +212,7 @@ void updateUserPathWork(int owner, char *w)
     W(int, 0x42C) = -1;
     W(int, 0x430) = -1;
     W(Vec4, 0x0).q = *(u128 *)*(int *)(cls + 0x134);
-    quatAxisZ(w + 0x20, *(void **)(cls + 0x13C));
+    vu0_axisZ(w + 0x20, *(void **)(cls + 0x13C));
     W(int, 0x3AC) = W(int, 0x3A8);
     W(int, 0x3A8) = GetStageAreaNumberByPos(w);
     setDataHeaderFromAreaIdx(w);
@@ -329,8 +247,8 @@ void updateUserPathWork(int owner, char *w)
             void *p = getPointDataByAreaIdx(w, W(int, 0x41C), W(int, 0x420));
             void *q = getPointDataByAreaIdx(w, oa, ob);
             if (p != 0 && q != 0) {
-                float d = vecDist(w, p) + 0.5f;
-                if (vecDist(w, q) < d) {
+                float d = vu0_dist3(w, p) + 0.5f;
+                if (vu0_dist3(w, q) < d) {
                     W(int, 0x41C) = oa;
                     W(int, 0x420) = ob;
                 }
@@ -498,39 +416,6 @@ typedef struct {
     float h;
 } Range;
 
-static inline void matMul(Vec4 *dst, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "lqc2 vf24, 0x0(%2)\n"
-                         "lqc2 vf25, 0x10(%2)\n"
-                         "lqc2 vf26, 0x20(%2)\n"
-                         "lqc2 vf27, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf24x\n"
-                         "vmadday.xyzw ACC, vf15, vf24y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n"
-                         "vmaddw.xyzw vf24, vf17, vf24w\n"
-                         "vmulax.xyzw ACC, vf14, vf25x\n"
-                         "vmadday.xyzw ACC, vf15, vf25y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n"
-                         "vmaddw.xyzw vf25, vf17, vf25w\n"
-                         "vmulax.xyzw ACC, vf14, vf26x\n"
-                         "vmadday.xyzw ACC, vf15, vf26y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n"
-                         "vmaddw.xyzw vf26, vf17, vf26w\n"
-                         "vmulax.xyzw ACC, vf14, vf27x\n"
-                         "vmadday.xyzw ACC, vf15, vf27y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n"
-                         "vmaddw.xyzw vf27, vf17, vf27w\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf27, 0x30(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 /* Classifies pos against the attain range at w+0x3E0, seen from the camera:
  * 1 in range, 5 in range but outside the angle, otherwise 0 outside the
  * angle, 3 too near, 2 too far, 4 above or below. */
@@ -610,7 +495,7 @@ int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(mA), "r"(qp), "r"(pp));
-    matMul(m, m, unit);
+    vu0_mulMatrix(m, m, unit);
     __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -784,10 +669,10 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
         {
           area = p->point;
           point = p->area;
-          best = vecDist(pt, pos);
+          best = vu0_dist3(pt, pos);
           goto next;
         }
-        if ((best + (*((float *) (w + 0x3C0)))) < vecDist(pt, pos))
+        if ((best + (*((float *) (w + 0x3C0)))) < vu0_dist3(pt, pos))
         {
           *outArea = area;
           *outPoint = point;
@@ -832,22 +717,6 @@ int getNearPoint(char *w, int mode, int *outArea, int *outPoint, PointList *list
     return 0;
   }
   return 0;
-}
-
-static inline float distXZ(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "vsqrt Q, vf7x\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
 }
 
 static inline int passPoint(PathWork *w, int i)
@@ -924,7 +793,7 @@ static void func_000F4148(PathWork *w)
     if (w->type == 1 || w->type == 3) {
         if (w->count >= 2)
             goto out;
-        if (w->count == 1 && distXZ(&w->pass[0], w) >= 45.0f) {
+        if (w->count == 1 && vu0_distXZ(&w->pass[0], w) >= 45.0f) {
             __asm__("");
             goto out;
         }
@@ -1547,7 +1416,7 @@ static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int 
         }
         q = getConnectPointData(w, p->linkArea, p->linkId, &other);
         if (q != 0)
-            func_000F6418(w, &work, id, other, p->linkArea, -1, vecDist(p->pos.f, q->pos.f));
+            func_000F6418(w, &work, id, other, p->linkArea, -1, vu0_dist3(p->pos.f, q->pos.f));
         if (work.count <= 0)
             return 0;
         {
@@ -1722,11 +1591,11 @@ int widePathCollisionDirect(char *work, float *start, float *end, int n, int fla
             if (ClipCollisionDirectCallBackDoubleSide(&res, a, b, grp, extra, func_000FAEC8(work), 0, 0, judge, 0) != 0) {
                 if (i < n) {
                     hitL = 1;
-                    dL = vecDist(a, res.pos.f);
+                    dL = vu0_dist3(a, res.pos.f);
                     i = n;
                 } else {
                     hitR = 1;
-                    dR = vecDist(a, res.pos.f);
+                    dR = vu0_dist3(a, res.pos.f);
                     break;
                 }
             }
@@ -1898,15 +1767,7 @@ int getNearPointPosUserPathWork(char *w, u_long128 *out, u_long128 *pos, int fla
                 if (hit) {
                     float d;
 
-                    __asm__ volatile("lqc2 vf5, 0x0(%1)\n"
-                                     "lqc2 vf6, 0x0(%2)\n"
-                                     "vsub.xyzw vf7, vf5, vf6\n"
-                                     "vmul.xyz vf7, vf7, vf7\n"
-                                     "vaddy.x vf7, vf7, vf7y\n"
-                                     "vaddz.x vf7, vf7, vf7z\n"
-                                     "qmfc2.ni $2, vf7\n"
-                                     "mtc1 $2, %0\n"
-                                     : "=f"(d) : "r"(pd), "r"(pos) : "$2");
+                    d = vu0_distSq(pd, pos);
                     if (d < bestD && (area == -1 || *(short *)(pd + 0x1C) == area)) {
                         best = j;
                         bestD = d;
@@ -1959,10 +1820,7 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out) : "memory");
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
+    vu0_setTrans(out, pos);
 }
 
 static inline void quatToRot(void *out, void *quat)
@@ -1996,11 +1854,6 @@ static inline void quatToRot(void *out, void *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out) : "memory");
-}
-
-static inline void vecZero(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
 }
 
 static inline void levelRot(void *q)
@@ -2042,7 +1895,7 @@ static inline int nearPoint(char *w, char *chara, char *lay, Passage8 *cur)
     if (W(int, 0xE8) != 0)
         levelRot(&rot);
     quatToMatrix(m, &rot, *(void **)(lay + 0x134));
-    matInverse((float *)m, (float *)m);
+    vu0_invert((float *)m, (float *)m);
     cur->pos.v.w = 1.0f;
     vu0_apply((float *)&pos, (float *)m, (float *)cur);
     y = pos.v.y;
@@ -2065,8 +1918,8 @@ static inline float facesPoint(char *w, char *chara)
     Vec4 dir;
 
     quatToRot(m, chara + 0x470);
-    vecZero(&m[3]);
-    matInverse((float *)m, (float *)m);
+    vu0_clear(&m[3]);
+    vu0_invert((float *)m, (float *)m);
     vu0_apply((float *)&dir, (float *)m, (float *)(w + 0xB0));
     *(int *)&dir.v.y = 0;
     vu0_normalize3(&dir, &dir);
@@ -2215,7 +2068,7 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
             *outPos = *(s128 *)found;
             first = 0;
             *outQ = **(s128 **)(cls + 0x13C);
-            quatAxisZ(&tmp[0], *(void **)(cls + 0x13C));
+            vu0_axisZ(&tmp[0], *(void **)(cls + 0x13C));
             ang = (short *)(found + 0x10);
             for (k = 0; k < 4; k++) {
                 float deg;
@@ -2230,8 +2083,8 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
                     first = 1;
                     *outQ = tmp[1];
                 } else {
-                    quatAxisZ(&tmp[2], outQ);
-                    quatAxisZ(&tmp[3], &tmp[1]);
+                    vu0_axisZ(&tmp[2], outQ);
+                    vu0_axisZ(&tmp[3], &tmp[1]);
                     if (vu0_dot3(&tmp[2], &tmp[0]) < vu0_dot3(&tmp[3], &tmp[0]))
                         *outQ = tmp[1];
                 }
@@ -2240,16 +2093,6 @@ int getDeadPosAndQuaternion(int layout, char *g, s128 *outPos, s128 *outQ, int i
         }
     }
     return 0;
-}
-
-/* vu0_sub4 with the output operand last. */
-static inline void subTo(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
 }
 
 static inline Vec4 *anchorAt(PathWork *o, unsigned int i)
@@ -2300,8 +2143,8 @@ static int func_000F7630(PathWork *o)
 
         if (o->reductionCos == -1.0f)
             return 1;
-        subTo(&d1, p0, &o->pos);
-        subTo(&d2, p1, &o->pos);
+        vu0_sub4(&d1, p0, &o->pos);
+        vu0_sub4(&d2, p1, &o->pos);
         vu0_normalize3(&d1, &d1);
         vu0_normalize3(&d2, &d2);
         a = vu0_dot3(&o->heading, &d1);
@@ -2311,14 +2154,14 @@ static int func_000F7630(PathWork *o)
                 goto zero;
         }
         if (o->count >= 3) {
-            subTo(&d3, anchorAt(o, 2), p1);
+            vu0_sub4(&d3, anchorAt(o, 2), p1);
             vu0_normalize3(&d3, &d3);
         } else {
             if (o->hasDir == 0)
                 goto yes;
             d3.q = o->dir.q;
         }
-        subTo(&d4, p1, p0);
+        vu0_sub4(&d4, p1, p0);
         vu0_normalize3(&d4, &d4);
         c = vu0_dot3(&d2, &d3);
         d = vu0_dot3(&d4, &d3);
@@ -2331,23 +2174,6 @@ static int func_000F7630(PathWork *o)
     zero:
         return 0;
     }
-}
-
-/* vu0_dot3 with a "memory" clobber. */
-static inline float dotMem(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
-    return r;
 }
 
 /* vu0_scale3 passing the factor through $3. */
@@ -2430,7 +2256,7 @@ static void func_000F7908(PathWork *g, int obj)
         return;
     vu0_sub4(&dir, &t, g);
     vu0_normalize3(&dir, &dir);
-    if (dotMem(&dir, &h.pos) < -0.93969262f) {
+    if (vu0_dot3(&dir, &h.pos) < -0.93969262f) {
         hit = 1;
     } else {
         vu0_cross(&side, &dir, &YUnitVector);
@@ -2449,7 +2275,7 @@ static void func_000F7908(PathWork *g, int obj)
         if (r.i[0] != 0 && r.i[1] != 0) {
             GetQuaternionByAxisDirZY(&q, &dir, &YUnitVector);
             quatToMatrixZeroPos(m, &q);
-            matInverse(m, m);
+            vu0_invert(m, m);
             vu0_apply(&o1, m, &h1.pos);
             vu0_apply(&o2, m, &h2.pos);
             if (o1.f[0] > 0.0f && o2.f[0] < 0.0f)
@@ -2599,7 +2425,7 @@ void resetUserPathWork(int obj, char *w)
     *(int *)(w + 0x3A4) = -1;
     *(s128 *)(w + 0x0) = *((Word *)(cc + 0x134))->v;
     *(s128 *)(w + 0x10) = *((Word *)(cc + 0x134))->v;
-    quatAxisZ(w + 0x20, ((Word *)(cc + 0x13C))->v);
+    vu0_axisZ(w + 0x20, ((Word *)(cc + 0x13C))->v);
     area = GetStageAreaNumberByPos(*(void **)(cc + 0x134));
     *(int *)(w + 0x3A8) = area;
     *(int *)(w + 0x3AC) = area;
@@ -2780,7 +2606,7 @@ void setAttainmentObj(char *w, void *obj)
     *(int *)(w + 0x410) = 0;
     *(int *)(w + 0xA8) = 0;
     *(int *)(w + 0xAC) = 0;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(w + 0xD0) : "memory");
+    vu0_clear(w + 0xD0);
 }
 
 void setAttainmentPosAndLock(PathWork *a, Vec4 *pos)
@@ -2819,21 +2645,8 @@ void setAttainmentPosAndDirPos(PathWork *a, Vec4 *pos, Vec4 *target)
     a->locked = 0;
     a->hasDir = 1;
     a->prevDir.q = a->dir.q;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(&d), "r"(target), "r"(pos) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&d) : "memory");
+    vu0_sub4(&d, target, pos);
+    vu0_unit3(&d);
     a->dir.q = d.q;
     a->dir.f[3] = 1.0f;
 }
@@ -2857,21 +2670,8 @@ void setAttainmentPosAndDirPosAndLock(PathWork *a, Vec4 *pos, Vec4 *target)
     a->locked = 0;
     a->prevDir.q = a->dir.q;
     a->hasDir = 1;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(&d), "r"(target), "r"(pos) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&d) : "memory");
+    vu0_sub4(&d, target, pos);
+    vu0_unit3(&d);
     a->dir.q = d.q;
     a->locked = 1;
     a->dir.f[3] = 1.0f;
@@ -2938,7 +2738,7 @@ void setAttainmentObjAndDir(PathWork *a, void *obj, Vec4 *dir)
         a->useTemp = 0;
         a->hasDir = 0;
         a->locked = 0;
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&a->offset) : "memory");
+        vu0_clear(&a->offset);
     }
     {
         s128 prev = a->dir.q;
@@ -3072,7 +2872,7 @@ void setSearchRouteMaxAngle(void *work, float angle)
 void setSearchRadius(char *w, float radius)
 {
     if (radius < 0.0f) {
-        *(float *)(w + 0x3B8) = sqrtF(RO_001812EC);
+        *(float *)(w + 0x3B8) = vu0_sqrt(RO_001812EC);
     } else {
         *(float *)(w + 0x3B8) = radius;
     }
@@ -3336,17 +3136,7 @@ static int chkAttainExecColumn(char *w0, float *pos0, char *cam0, char *src)
                          : "=&r"(t0), "=&r"(t1), "=&r"(t2), "=&r"(t3), "=&r"(t4), "=&r"(t5), "=&r"(t6), "=&r"(t7)
                          : "r"(m) : "memory");
     pos[3] = 1.0f;
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(res), "r"(pos), "r"(m) : "memory");
+    vu0_apply(res, m, pos);
     y = res[1];
     res[1] = 0.0f;
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -3789,36 +3579,9 @@ static void func_000FA2D8(char *cam0, int a10, int a20, int a3, int *cntA0, int 
         d[1] = 0.0f;
         e[1] = 0.0f;
     }
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(e) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(d), "r"(e) : "$2");
+    vu0_unit3(d);
+    vu0_unit3(e);
+    dot = vu0_dot3(d, e);
     if (dot <= *(float *)(cam + 0x3B0)) {
         if (*flag != 0) {
             *cnt = 0;
@@ -4038,22 +3801,6 @@ static void *func_000FAEC8(PathWork *g)
     return func_000FB190;
 }
 
-static inline void normalizeXYZ(float *output, const float *input)
-{
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%1)\n"
-        "vmul.xyz vf7, vf5, vf5\n"
-        "vmulax.w ACC, vf0, vf7x\n"
-        "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n"
-        "vrsqrt Q, vf0w, vf7w\n"
-        "vwaitq\n"
-        "vmulq.xyz vf5, vf5, Q\n"
-        "sqc2 vf5, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(output), "r"(input) : "memory");
-}
-
 static inline PathE *findAreaE(PathWork *g, int id)
 {
     PathSet *t = &B_001A57E8[g->type];
@@ -4075,14 +3822,14 @@ static int func_000FAF18(PathWork *g, int unused, int idx, int id, float maxDot,
 
     if (maxDot <= -1.0f) return 1;
     vu0_sub4(v, pt, g->pos.f);
-    normalizeXYZ(v, v);
+    vu0_normalize3(v, v);
     if (g->angleStabilizeY) {
         *(s128 *)b = *(s128 *)g->heading.f;
         *(s128 *)a = *(s128 *)v;
         b[1] = 0.0f;
         a[1] = 0.0f;
-        normalizeXYZ(a, a);
-        normalizeXYZ(b, b);
+        vu0_normalize3(a, a);
+        vu0_normalize3(b, b);
         dot = vu0_dot3(a, b);
     } else {
         dot = vu0_dot3(v, g->heading.f);
