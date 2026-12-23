@@ -1,5 +1,5 @@
 /* The MANAGER fog collision Source group (NewCreateFogColClass ..
- * AddCollMan), in Original order. func_00071AF0's strcmp test only gets the
+ * DeleteCollMan), in Original order. func_00071AF0's strcmp test only gets the
  * Original's bnez (not bnel) when its static callee func_00071738 is defined in the same file;
  * both are statics in the Original, and AddCollMan calls func_00071AF0
  * section-relative, so all three share this file. In func_00071738's case
@@ -387,4 +387,32 @@ unsigned char *AddCollMan(void *a, void *b, void *c)
     }
     B_00148A40.flags |= 1;
     return found ? w : 0;
+}
+
+int DeleteCollMan(void *coll)
+{
+    FogColMan *man = &B_00148A40;
+    void **node;
+    unsigned char *obj = 0;
+    unsigned char *work;
+
+    for (node = isysGroupForFirst(&man->g[2], 0); node != 0; node = isysGroupForNext(node, 0)) {
+        obj = *node;
+        work = GetObjWork(obj, 0x18);
+        if (work == 0 || work != coll) {
+            continue;
+        }
+        *(int *)(work + 0x40) = 0;
+        {
+            FogColMan *m = &B_00148A40;
+            isysAddGroupWithLinkParam(obj, &m->g[0], 0, 0);
+            _isysDeleteGroup(obj, &m->g[2], 0);
+        }
+        break;
+    }
+    if (obj != 0) {
+        isysGroupForExit(obj, 0);
+    }
+    man->flags |= 2;
+    return 0;
 }
