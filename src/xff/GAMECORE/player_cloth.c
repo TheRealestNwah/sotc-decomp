@@ -1,21 +1,9 @@
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
+#include "vu0.h"
 #include "gamecore/player_operation.h"
 
 #define ALIGNED __attribute__((aligned(16)))
-/* The same block as mulMat4, as a macro, so a pinned pointer keeps its register. */
-#define XFORM(dst_, vec_, mat_) \
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n" \
-                         "lqc2 vf14, 0x0(%2)\n" \
-                         "lqc2 vf15, 0x10(%2)\n" \
-                         "lqc2 vf16, 0x20(%2)\n" \
-                         "lqc2 vf17, 0x30(%2)\n" \
-                         "vmulax.xyzw ACC, vf14, vf8x\n" \
-                         "vmadday.xyzw ACC, vf15, vf8y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n" \
-                         "vmaddw.xyzw vf10, vf17, vf8w\n" \
-                         "sqc2 vf10, 0x0(%0)\n" \
-                         : : "r"(dst_), "r"(vec_), "r"(mat_) : "memory")
 /* Pushes the point p out of a cylinder of radius 0.2 around the z axis of world; local is p in its space. */
 #define PUSH_OUT(world)                                              \
     {                                                                \
@@ -30,50 +18,6 @@
             clampLength(point, point, prev, length, limit);          \
         }                                                            \
     }
-#define XFORM_V(dst, src, m)                                  \
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"             \
-                         "lqc2 vf14, 0x0(%2)\n"            \
-                         "lqc2 vf15, 0x10(%2)\n"           \
-                         "lqc2 vf16, 0x20(%2)\n"           \
-                         "lqc2 vf17, 0x30(%2)\n"           \
-                         "vmulax.xyzw ACC, vf14, vf8x\n"   \
-                         "vmadday.xyzw ACC, vf15, vf8y\n"  \
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"  \
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"  \
-                         "sqc2 vf10, 0x0(%0)\n"            \
-                         : : "r"(dst), "r"(src), "r"(m) : "memory")
-#define INVERT(dst, src) \
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n" \
-                         "vsubw.x vf25, vf0, vf0w\n" \
-                         "vmulx.xyz vf28, vf24, vf25x\n" \
-                         "vsub.w vf28, vf28, vf28\n" \
-                         "lq $8, 0x0(%1)\n" \
-                         "lq $9, 0x10(%1)\n" \
-                         "lq $10, 0x20(%1)\n" \
-                         "qmfc2.ni $11, vf0\n" \
-                         "pextlw $12, $9, $8\n" \
-                         "pextuw $13, $9, $8\n" \
-                         "pextlw $14, $11, $10\n" \
-                         "pextuw $15, $11, $10\n" \
-                         "pcpyld $8, $14, $12\n" \
-                         "pcpyud $9, $12, $14\n" \
-                         "pcpyld $10, $15, $13\n" \
-                         "pcpyud $11, $13, $15\n" \
-                         "qmtc2.ni $8, vf24\n" \
-                         "qmtc2.ni $9, vf25\n" \
-                         "qmtc2.ni $10, vf26\n" \
-                         "vmulax.xyzw ACC, vf24, vf28x\n" \
-                         "vmadday.xyzw ACC, vf25, vf28y\n" \
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n" \
-                         "vmaddw.xyzw vf29, vf0, vf28w\n" \
-                         "vsub.w vf29, vf29, vf29\n" \
-                         "vadd.w vf29, vf29, vf0\n" \
-                         "sqc2 vf24, 0x0(%0)\n" \
-                         "sqc2 vf25, 0x10(%0)\n" \
-                         "sqc2 vf26, 0x20(%0)\n" \
-                         "sqc2 vf29, 0x30(%0)\n" \
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory")
-
 static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param);
 static void func_000800B8(char *c, char *lc);
 static void func_00080960(Chain *c, char *lay);
@@ -124,38 +68,8 @@ static inline void quatToMatrix(void *m, void *q)
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(out), "r"(quat) : "memory");
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(out), "r"(pos) : "memory");
+    vu0_quatToRotation(out, quat);
+    vu0_setTrans(out, pos);
 }
 
 static inline void mulMat4(void *dst, void *vec, void *mat)
@@ -171,49 +85,6 @@ static inline void mulMat4(void *dst, void *vec, void *mat)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(dst), "r"(vec), "r"(mat) : "memory");
-}
-
-static inline void matInverseAny(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void add3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 static inline float fsqrt(float x)
@@ -279,58 +150,6 @@ static inline void placementMatrixAny(void *m, void *q, void *position)
                          :
                          : "r"(m), "r"(position)
                          : "memory");
-}
-
-static inline void crossV(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalize3InPlace(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline float distXYZ(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline void sub3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 static inline float inverseLength(void *delta, void *a, void *b)
@@ -449,21 +268,6 @@ static inline void addScaledFloat(float *out, float *base, float *v, float s)
                          : : "r"(out), "r"(base), "r"(v), "f"(s) : "$8", "memory");
 }
 
-static inline void matApplyFloat(float *out, float *m, float *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
 static inline float lenSqXY(float *v)
 {
     float r;
@@ -485,40 +289,6 @@ static inline void scaleXYFloat(float *v, float s)
                          "vmulx.xy vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
-}
-
-static inline void matInverseFloat(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2 $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2 $8, vf24\n"
-                         "qmtc2 $9, vf25\n"
-                         "qmtc2 $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
 }
 
 static inline float fsqrtc(float x)
@@ -596,30 +366,30 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
         iosMulRotMatrixXInt16(&a, &a, param->s12);
         iosMulRotMatrixXInt16(&b, &b, param->s14);
         D_0017AEB0.f[1] = heightA;
-        mulMat4(&posA, &D_0017AEB0, &a);
+        vu0_apply(&posA, &a, &D_0017AEB0);
         D_0017AEB0.f[1] = heightB;
-        mulMat4(&posB, &D_0017AEB0, &b);
+        vu0_apply(&posB, &b, &D_0017AEB0);
         {
             FMatrix inv ALIGNED;
             FVec4 local ALIGNED;
             FVec4 dir ALIGNED, axis ALIGNED, sideB ALIGNED, sideA ALIGNED, quat ALIGNED;
 
-            { matInverseAny(&inv, &a); }
-            { mulMat4(&local, &posB, &inv); }
+            { vu0_invert(&inv, &a); }
+            { vu0_apply(&local, &inv, &posB); }
             if (!(local.f[2] < dist)) {
-                mulMat4(&sideB, &XUnitVectorInv, &b);
-                mulMat4(&sideA, &XUnitVector, &a);
-                add3(&sideB, &sideB, &sideA);
-                sub3(&dir, &posA, &posB);
-                crossV(&axis, &sideB, &dir);
-                crossV(&dir, &sideB, &axis);
-                normalize3InPlace(&dir);
-                normalize3InPlace(&axis);
-                dist = distXYZ(&posB, &posA);
+                vu0_apply(&sideB, &b, &XUnitVectorInv);
+                vu0_apply(&sideA, &a, &XUnitVector);
+                vu0_add3(&sideB, &sideB, &sideA);
+                vu0_sub3(&dir, &posA, &posB);
+                vu0_cross(&axis, &sideB, &dir);
+                vu0_cross(&dir, &sideB, &axis);
+                vu0_unit3(&dir);
+                vu0_unit3(&axis);
+                dist = vu0_dist3(&posB, &posA);
                 GetQuaternionByAxisDirZY(&quat, &dir, &axis);
                 placementMatrixAny(&mid, &quat, &posA);
                 D_0017AEB0.f[1] = -w;
-                mulMat4(&mid.row[3], &D_0017AEB0, &mid);
+                vu0_apply(&mid.row[3], &mid, &D_0017AEB0);
             }
         }
         {
@@ -630,7 +400,7 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
             offsetA.f[1] = -(w - heightA);
             offsetA.f[2] = 0.0f;
             offsetA.f[3] = 1.0f;
-            mulMat4(&a.row[3], &offsetA, &a);
+            vu0_apply(&a.row[3], &a, &offsetA);
             {
                 float drop = w - heightB;
                 FVec4 *end = &b.row[3];
@@ -643,11 +413,11 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
                 __asm__("" : "+f"(drop) : "m"(offsetB.f[0]), "r"(offset), "r"(cloth));
                 offsetB.f[2] = 0.0f;
                 offsetB.f[1] = -drop;
-                XFORM(end, offset, &b);
+                vu0_apply(end, &b, offset);
             }
-            matInverseAny(&invA, &a);
-            matInverseAny(&invB, &b);
-            matInverseAny(&invMid, &mid);
+            vu0_invert(&invA, &a);
+            vu0_invert(&invB, &b);
+            vu0_invert(&invMid, &mid);
             callback = 0;
             arg = 0;
             if (D_0017AEA0 != 0 && param->s10 > 0) {
@@ -678,19 +448,19 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
                         {
                             FVec4 local ALIGNED;
 
-                            mulMat4(&local, p, &invA);
+                            vu0_apply(&local, &invA, p);
                             if (local.f[2] < 0.0f || dist == 0.0f) {
                                 PUSH_OUT(a)
-                                mulMat4(&local, p, &invB);
+                                vu0_apply(&local, &invB, p);
                                 if (local.f[2] < 0.0f || dist == 0.0f) {
                                     PUSH_OUT(b)
                                 }
                             } else {
-                                mulMat4(&local, p, &invB);
+                                vu0_apply(&local, &invB, p);
                                 if (local.f[2] < 0.0f) {
                                     PUSH_OUT(b)
                                 } else {
-                                    mulMat4(&local, p, &invMid);
+                                    vu0_apply(&local, &invMid, p);
                                     PUSH_OUT(mid)
                                 }
                             }
@@ -720,19 +490,19 @@ static void func_0007EF98(Cloth *cloth, char *layout, ClothParam *param)
                         {
                             FVec4 local ALIGNED;
 
-                            mulMat4(&local, p, &invA);
+                            vu0_apply(&local, &invA, p);
                             if (local.f[2] < 0.0f || dist == 0.0f) {
                                 PUSH_OUT(a)
-                                mulMat4(&local, p, &invB);
+                                vu0_apply(&local, &invB, p);
                                 if (local.f[2] < 0.0f || dist == 0.0f) {
                                     PUSH_OUT(b)
                                 }
                             } else {
-                                mulMat4(&local, p, &invB);
+                                vu0_apply(&local, &invB, p);
                                 if (local.f[2] < 0.0f) {
                                     PUSH_OUT(b)
                                 } else {
-                                    mulMat4(&local, p, &invMid);
+                                    vu0_apply(&local, &invMid, p);
                                     PUSH_OUT(mid)
                                 }
                             }
@@ -766,7 +536,7 @@ static void func_000800B8(char *c, char *lc)
     r = rsqrtDist(tmp, (float *)s0, (float *)s1);
     if (r < lo)
         pushOut((float *)s0, (float *)s1, tmp, k * r);
-    XFORM_V(tmp2, s0, *(char **)(lc + 0x164));
+    vu0_apply(tmp2, *(char **)(lc + 0x164), s0);
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
@@ -775,7 +545,7 @@ static void func_000800B8(char *c, char *lc)
                          : "=f"(d) : "r"(tmp2) : "$2");
     if (d < 0.0224999972f) {
         register float sq __asm__("$f0");
-        __asm__ __volatile__("sqrt.s %0, %1" : "=f"(sq) : "f"(d));
+        sq = vu0_sqrt(d);
         d = 0.15f / sq;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 $8, %0\n"
@@ -783,7 +553,7 @@ static void func_000800B8(char *c, char *lc)
                              "vmulx.xy vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%1)\n"
                              : : "f"(d), "r"(tmp2) : "$8", "memory");
-        XFORM_V(s0, tmp2, *(char **)(lc + 0x158));
+        vu0_apply(s0, *(char **)(lc + 0x158), tmp2);
         ok = 1;
     }
     ok |= ((int (*)(void *, int, void *))D_0017AEC0)(s0, D_0017AEC4, s1);
@@ -1010,11 +780,11 @@ static void func_00080960(Chain *c, char *lay)
     inv = diffRsqrt(t[0], p1, p0);
     if (inv < limit)
         addScaledFloat(p1, p0, t[0], scale * inv);
-    matApplyFloat(t[1], *(float **)(lay + 0x164), p1);
+    vu0_apply(t[1], *(float **)(lay + 0x164), p1);
     d = lenSqXY(t[1]);
     if (d < 0.15f * 0.15f) {
-        scaleXYFloat(t[1], 0.15f / fsqrt(d));
-        matApplyFloat(p1, *(float **)(lay + 0x158), t[1]);
+        scaleXYFloat(t[1], 0.15f / vu0_sqrt(d));
+        vu0_apply(p1, *(float **)(lay + 0x158), t[1]);
         inv = diffRsqrt(t[2], p1, p0);
         if (inv < limit)
             addScaledFloat(p1, p0, t[2], scale * inv);
@@ -1033,12 +803,12 @@ static int func_00080AF8(float *pos)
     iosTransMatrixF(m, UnitMatrix, -300.0f, 11.3f, -277.25f);
     iosMulRotMatrixYInt16(m, m, 0x4000);
     ret = 0;
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);
     if (d < 0.3f * 0.3f) {
-        scaleXYFloat(local, 0.3f / fsqrt(d));
-        matApplyFloat(pos, m[0], local);
+        scaleXYFloat(local, 0.3f / vu0_sqrt(d));
+        vu0_apply(pos, m[0], local);
         ret = 1;
     }
     return ret;
@@ -1060,14 +830,14 @@ static int func_00080C98(float *pos, Collider *c)
     iosMulRotMatrixZInt16(m, *(char **)(lay + 0x158) + 0x5C0, -0x2000);
     iosMulRotMatrixXInt16(m, m, 0xE38);
     iosTransMatrixF(m, m, 0.0f, top, 0.0f);
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     if (local[2] < top) {
         d = lenSqXY(local);
         r = c->radius + top;
         if (d < r * r) {
-            scaleXYFloat(local, r / fsqrt(d));
-            matApplyFloat(pos, m[0], local);
+            scaleXYFloat(local, r / vu0_sqrt(d));
+            vu0_apply(pos, m[0], local);
             ret = 1;
         }
     }
@@ -1094,14 +864,14 @@ static int func_00080E68(float *pos, Collider *c)
     iosMulRotMatrixZInt16(m, *(char **)(lay + 0x158) + 0x5C0, -0x2000);
     iosMulRotMatrixXInt16(m, m, 0xE38);
     iosTransMatrixF(m, m, 0.0f, top, 0.0f);
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     if (local[2] < top) {
         d = lenSqXY(local);
         r = c->radius + top;
         if (d < r * r) {
             scaleXYFloat(local, r / fsqrtc(d));
-            matApplyFloat(pos, m[0], local);
+            vu0_apply(pos, m[0], local);
             ret = 1;
         }
     }
@@ -1116,13 +886,13 @@ static int func_00080E68(float *pos, Collider *c)
     }
     r = 0.3f;
     iosTransMatrixF(m2, m2, top, r, top);
-    matInverseFloat(inv2[0], m2[0]);
-    matApplyFloat(local2, inv2[0], pos);
+    vu0_invert(inv2[0], m2[0]);
+    vu0_apply(local2, inv2[0], pos);
     if (top < local2[2]) {
         d = lenSqXY(local2);
         if (d < 0.31f * 0.31f) {
             scaleXYFloat(local2, 0.31f / fsqrt(d));
-            matApplyFloat(pos, m2[0], local2);
+            vu0_apply(pos, m2[0], local2);
             ret |= 1;
         }
     }
@@ -1141,12 +911,12 @@ static int func_00081248(float *pos)
     iosTransMatrixF(m, UnitMatrix, -300.0f, 11.2f, -277.37f);
     iosMulRotMatrixYInt16(m, m, 0x4000);
     ret = 0;
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);
     if (d < 0.2f * 0.2f) {
-        scaleXYFloat(local, 0.2f / fsqrt(d));
-        matApplyFloat(pos, m[0], local);
+        scaleXYFloat(local, 0.2f / vu0_sqrt(d));
+        vu0_apply(pos, m[0], local);
         ret = 1;
     }
     return ret;
@@ -1178,15 +948,15 @@ static int func_00081450(float *p, int layout)
     register float sq __asm__("$f0");
     register long dp __asm__("$4");
 
-    XFORM_V(v, p, *(char **)(lc + 0x164) + 0x180);
+    vu0_apply(v, *(char **)(lc + 0x164) + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
         __asm__ __volatile__("" : : : "memory");
-        XFORM_V(p, v, *(char **)(lc + 0x158) + 0x180);
+        vu0_apply(p, *(char **)(lc + 0x158) + 0x180, v);
         ok = 1;
     }
     q = w;
-    XFORM_V(q, p, *(char **)(lc + 0x164) + 0x140);
+    vu0_apply(q, *(char **)(lc + 0x164) + 0x140, p);
     if (0.0f > w[2]) {
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
@@ -1195,7 +965,7 @@ static int func_00081450(float *p, int layout)
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(q) : "$2");
         if (d < 0.0048999987f) {
-            __asm__ __volatile__("sqrt.s %0, %1" : "=f"(sq) : "f"(d));
+            sq = vu0_sqrt(d);
             d = 0.07f / sq;
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "mfc1 $8, %0\n"
@@ -1203,7 +973,7 @@ static int func_00081450(float *p, int layout)
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
-            XFORM_V(p, q, *(char **)(lc + 0x158) + 0x140);
+            vu0_apply(p, *(char **)(lc + 0x158) + 0x140, q);
             ok |= 1;
         }
     }
@@ -1342,9 +1112,9 @@ static int func_00081800(float *p, int layout)
     register long dp __asm__("$4");
 
     iosTransMatrixF(m, *(char **)(GetLayoutClass(layout) + 0x158) + 0x600, 0.0f, 0.15f, 0.0f);
-    INVERT(inv, m);
+    vu0_invert(inv, m);
     q = u;
-    XFORM_V(q, p, inv);
+    vu0_apply(q, inv, p);
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
@@ -1352,7 +1122,7 @@ static int func_00081800(float *p, int layout)
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(q) : "$2");
     if (d < 0.032399989664554596f) {
-        __asm__ __volatile__("sqrt.s %0, %1" : "=f"(sq1) : "f"(d));
+        sq1 = vu0_sqrt(d);
         e = 0.17999997735023499f / sq1;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "mfc1 $8, %0\n"
@@ -1360,20 +1130,20 @@ static int func_00081800(float *p, int layout)
                              "vmulx.xy vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%1)\n"
                              : : "f"(e), "r"(q) : "$8", "memory");
-        XFORM_V(p, q, m);
+        vu0_apply(p, m, q);
         ok3 = 1;
     }
     ok = 0;
     lc = GetLayoutClass(layout);
-    XFORM_V(v, p, *(char **)(lc + 0x164) + 0x180);
+    vu0_apply(v, *(char **)(lc + 0x164) + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
         __asm__ __volatile__("" : : : "memory");
-        XFORM_V(p, v, *(char **)(lc + 0x158) + 0x180);
+        vu0_apply(p, *(char **)(lc + 0x158) + 0x180, v);
         ok = 1;
     }
     q = w;
-    XFORM_V(q, p, *(char **)(lc + 0x164) + 0x140);
+    vu0_apply(q, *(char **)(lc + 0x164) + 0x140, p);
     if (0.0f > w[2]) {
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
@@ -1382,7 +1152,7 @@ static int func_00081800(float *p, int layout)
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(q) : "$2");
         if (d < 0.0048999987f) {
-            __asm__ __volatile__("sqrt.s %0, %1" : "=f"(sq) : "f"(d));
+            sq = vu0_sqrt(d);
             d = 0.07f / sq;
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "mfc1 $8, %0\n"
@@ -1390,7 +1160,7 @@ static int func_00081800(float *p, int layout)
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
-            XFORM_V(p, q, *(char **)(lc + 0x158) + 0x140);
+            vu0_apply(p, *(char **)(lc + 0x158) + 0x140, q);
             ok |= 1;
         }
     }
@@ -1419,21 +1189,21 @@ static int func_00081B68(float *pos, void *obj)
     ret = 0;
     lay = GetLayoutClass(obj);
     iosTransMatrixF(m, (Quad *)(*(char **)(lay + 0x158) + 0x600), 0.15f, 0.0f, 0.0f);
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);
     if (d < (0.15f * 1.2f) * (0.15f * 1.2f)) {
-        scaleXYFloat(local, (0.15f * 1.2f) / fsqrt(d));
-        matApplyFloat(pos, m[0], local);
+        scaleXYFloat(local, (0.15f * 1.2f) / vu0_sqrt(d));
+        vu0_apply(pos, m[0], local);
         ret = 1;
     }
     iosTransMatrixF(m, (Quad *)(*(char **)(lay + 0x158) + 0x400), -0.15f, 0.0f, 0.0f);
-    matInverseFloat(inv[0], m[0]);
-    matApplyFloat(local, inv[0], pos);
+    vu0_invert(inv[0], m[0]);
+    vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);
     if (d < (0.15f * 1.2f) * (0.15f * 1.2f)) {
-        scaleXYFloat(local, (0.15f * 1.2f) / fsqrt(d));
-        matApplyFloat(pos, m[0], local);
+        scaleXYFloat(local, (0.15f * 1.2f) / vu0_sqrt(d));
+        vu0_apply(pos, m[0], local);
         ret |= 1;
     }
     return ret;

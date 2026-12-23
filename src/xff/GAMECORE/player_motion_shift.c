@@ -3,6 +3,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "vu0.h"
 #include "gamecore/player_operation.h"
 
 extern void func_00076698(AccessWork *w);
@@ -75,33 +76,6 @@ static inline int checkClothSurface(char *characterClass, float limit)
     return 1;
 }
 
-static inline void quatMulFloat(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void quatConj(float *out, float *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 static inline void quatRotate(float *out, float *q, float *v)
 {
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
@@ -142,7 +116,7 @@ static inline void rotByAxis(float *out, float *base, short ang, float *axis)
     Quad rot;
 
     SetQuaternionByAxisRotateVWithNoRegularize(rot, ang, axis);
-    quatMulFloat(out, base, rot);
+    vu0_quatMul(out, base, rot);
 }
 
 static inline void vsub(void *out, void *a, void *b)
@@ -150,15 +124,6 @@ static inline void vsub(void *out, void *a, void *b)
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
-static inline void vadd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%2)\n"
                          : : "r"(a), "r"(b), "r"(out) : "memory");
 }
@@ -180,11 +145,11 @@ void nico_playerRootReverseByZRot(void *obj)
     {
         Quad inv;
 
-        quatConj(inv, q);
+        vu0_quatConj(inv, q);
         pos = (float *)(c + 0x6D0);
         quatRotate(pos, inv, pos);
     }
-    quatMulFloat(q, *(float **)(GetLayoutClass(obj) + 0x13C), q);
+    vu0_quatMul(q, *(float **)(GetLayoutClass(obj) + 0x13C), q);
     SetCharacterClassRootQuaternion(c, q);
 }
 

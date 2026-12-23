@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/player_hang.h"
 
 typedef HangVector Vec4;
@@ -151,26 +152,14 @@ static inline float search(Vec4 *pos, float off, Vec4 *lim, int count, void *grp
         end.f[2] = iosGetTableCos(a) * 2.0f;
         end.f[3] = 0.0f;
         d = *(V8 *)&end;
-        __asm__ __volatile__("lqc2 vf5, 0(%2)\n"
-                             "lqc2 vf6, 0(%1)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0(%0)"
-                             : : "r"(&end), "r"(&d), "r"(&start) : "memory");
+        vu0_add3(&end, &start, &d);
         if (count >= 0)
             hit = ClipCollisionDirectCallBackObjAry(&geo, &start, &end, grp, count, 0, 0, 0, 0, 0);
         else
             hit = ClipCollisionDirectCallBack(&geo, &start, &end, grp, 0, 0, 0, 0, 0);
         if (!hit)
             continue;
-        __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
-                             "lqc2 vf6, 0(%2)\n"
-                             "vsub.xyzw vf7, vf5, vf6\n"
-                             "vmul.xyz vf7, vf7, vf7\n"
-                             "vaddy.x vf7, vf7, vf7y\n"
-                             "vaddz.x vf7, vf7, vf7z\n"
-                             "qmfc2.ni $2, vf7\n"
-                             "mtc1 $2, %0"
-                             : "=f"(dist) : "r"(&geo.hit), "r"(&start) : "$2");
+        dist = vu0_distSq(&geo.hit, &start);
         /* Keep the hit address in s1 across the climb check. */
         __asm__("" : : "r"(&geo.hit));
         ok = 0;
@@ -182,11 +171,7 @@ static inline float search(Vec4 *pos, float off, Vec4 *lim, int count, void *grp
             continue;
         *out = geo;
         best = dist;
-        __asm__ __volatile__("lqc2 vf5, 0(%0)\n"
-                             "lqc2 vf6, 0(%1)\n"
-                             "vsub.xyzw vf7, vf5, vf6\n"
-                             "sqc2 vf7, 0(%2)"
-                             : : "r"(&geo.hit), "r"(&start), "r"(dir) : "memory");
+        vu0_sub4(dir, &geo.hit, &start);
     }
     return best;
 }
@@ -216,24 +201,6 @@ static inline void setStatus(void *chara, Vec4 *o, Vec4 *pos, float y, Vec4 *res
         __asm__("" : : "r"(res));
         CharaCtrlSetScriptCtrlStatus(chara, status);
     }
-}
-
-static inline void vecScale(float *out, float *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
 static inline void quatMatrix(Vec4 *mm, Vec4 *quat, Vec4 *pos)
@@ -271,21 +238,6 @@ static inline void quatMatrix(Vec4 *mm, Vec4 *quat, Vec4 *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(quat), "r"(pos) : "memory");
-}
-
-static inline void mulVec(Vec4 *out, Vec4 *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
 }
 
 static inline Seg mkSeg(float *p)
@@ -559,16 +511,7 @@ static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *
         {
             Vec4 res;
             Vec4 up;
-            __asm__ __volatile__("lqc2 vf5, 0(%0)\n"
-                                 "vmul.xyz vf7, vf5, vf5\n"
-                                 "vmulax.w ACC, vf0, vf7x\n"
-                                 "vmadday.w ACC, vf0, vf7y\n"
-                                 "vmaddz.w vf7, vf0, vf7z\n"
-                                 "vrsqrt Q, vf0w, vf7w\n"
-                                 "vwaitq\n"
-                                 "vmulq.xyz vf5, vf5, Q\n"
-                                 "sqc2 vf5, 0(%0)"
-                                 : : "r"(&dir) : "memory");
+            vu0_unit3(&dir);
             {
                 register char *input asm("$3") = work + 0x470;
 
@@ -636,8 +579,8 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
         if (pos.f[1] - 0.1f < hand.f[1])
             return;
     }
-    vecScale(ofs.f, dir, 1.3f);
-    vecAdd(end.f, hand.f, ofs.f);
+    vu0_scale3(ofs.f, dir, 1.3f);
+    vu0_add3(end.f, hand.f, ofs.f);
     if (!SCRGetCollisionCallBack(geo, hand.f, end.f, gcGlobalVar + 0x230, func_00091AB8, 0))
         return;
     switch (func_00090408(geo, ch, 1)) {
@@ -694,8 +637,8 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
         }
         __asm__ __volatile__("");
         v[1] = v[2];
-        mulVec(&a, m, &v[0]);
-        mulVec(&b, m, &v[1]);
+        vu0_apply(&a, m, &v[0]);
+        vu0_apply(&b, m, &v[1]);
         if (SCRGetCollisionCallBack(col, a.f, b.f, gcGlobalVar + 0x230, func_00091AB8, 0)) {
             unsigned int *h = (unsigned int *)(item + 0x18);
             unsigned int v = *h;
