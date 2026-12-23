@@ -2,6 +2,8 @@
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
 #include "dld.h"
+#include "damage_class.h"
+#include "game_object.h"
 #include "object_class.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -197,28 +199,28 @@ extern void *ScriptAnimationObjDef_FILM_BURN_TEST;
 extern int FsEffect_FILM_BURN;
 extern int SeList_film_burn;
 extern int AdpcmSeq_DEMO_ED1_C0, AdpcmSeq_DEMO_ED1_C12, AdpcmSeq_DEMO_ED2_C17;
-extern int *GameObject_DEMO_END_STARTER;
-extern int *GameObject_DORMIN_MORPH;
-extern int *GameObject_GIRL_END;
-extern int *GameObject_GUARD_A;
-extern int *GameObject_GUARD_B;
-extern int *GameObject_GUARD_C;
-extern int *GameObject_GUARD_D;
-extern int *GameObject_GUARD_E;
-extern int *GameObject_HORSE_B;
-extern int *GameObject_HORSE_C;
-extern int *GameObject_HORSE_D;
-extern int *GameObject_HORSE_E;
-extern int *GameObject_HORSE_F;
-extern int *GameObject_HORSE_G;
-extern int *GameObject_PLAYER_A_DEMO;
-extern int *GameObject_PLAYER_A_DEMO_BLACK;
-extern int *GameObject_SHARMAN;
-extern int *GameObject_SMOKE_MAN;
-extern int *GameObject_SMOKE_MAN_B;
-extern int *GameObject_SMOKE_MAN_C;
-extern int *GameObject_SMOKE_MAN_D;
-extern int *GameObject_SMOKE_MAN_E;
+extern GameObject *GameObject_DEMO_END_STARTER;
+extern GameObject *GameObject_DORMIN_MORPH;
+extern GameObject *GameObject_GIRL_END;
+extern GameObject *GameObject_GUARD_A;
+extern GameObject *GameObject_GUARD_B;
+extern GameObject *GameObject_GUARD_C;
+extern GameObject *GameObject_GUARD_D;
+extern GameObject *GameObject_GUARD_E;
+extern GameObject *GameObject_HORSE_B;
+extern GameObject *GameObject_HORSE_C;
+extern GameObject *GameObject_HORSE_D;
+extern GameObject *GameObject_HORSE_E;
+extern GameObject *GameObject_HORSE_F;
+extern GameObject *GameObject_HORSE_G;
+extern GameObject *GameObject_PLAYER_A_DEMO;
+extern GameObject *GameObject_PLAYER_A_DEMO_BLACK;
+extern GameObject *GameObject_SHARMAN;
+extern GameObject *GameObject_SMOKE_MAN;
+extern GameObject *GameObject_SMOKE_MAN_B;
+extern GameObject *GameObject_SMOKE_MAN_C;
+extern GameObject *GameObject_SMOKE_MAN_D;
+extern GameObject *GameObject_SMOKE_MAN_E;
 extern char *SDemoStationedMotOriData_ENDDEMO_CAMERA, *SDemoStationedMotOriData_ENDDEMO_PLAYER,
     *SDemoStationedMotOriData_ENDDEMO_PLAYER_BLACK, *SDemoStationedMotOriData_ENDDEMO_GIRL,
     *SDemoStationedMotOriData_ENDDEMO_DORMIN, *SDemoStationedMotOriData_ENDDEMO_SMOKE_MAN_A,
@@ -260,7 +262,7 @@ extern void iosFree(void *);
 extern void *iosMallocAlign(void *, int, int);
 extern void *iosCreatePartition(void *, int);
 extern void createParamMenu(void *, int);
-extern char *GetDamageClass(void *);
+extern DamageClass *GetDamageClass(void *);
 extern char *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern ScriptLayout *GetScriptLayoutClass(int);

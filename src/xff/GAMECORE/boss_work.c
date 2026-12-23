@@ -1,6 +1,7 @@
 /*
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
  */
+#include "damage_class.h"
 #include "motion_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -54,14 +55,6 @@ typedef struct {
     char pad1A8[4];
     int dead;
 } LayoutClass;
-
-typedef struct {
-    int state;
-    char pad4[0xC];
-    char hit[0x4C]; /* geometry pointer of the hit */
-    float level;
-    int kind;
-} DamageClass;
 
 typedef struct {
     void *def;
@@ -551,18 +544,18 @@ static float func_0003D488(void *chara, BossPart *part, int type, float *rate)
     case 5:
         damage = part->swordRate;
         damage *= getPlayerMaxGripRatio();
-        if (GetDamageClass(chara)->level == 2.0f)
+        if (GetDamageClass(chara)->directDamage == 2.0f)
             damage *= 0.5f;
-        else if (GetDamageClass(chara)->level == 3.0f)
+        else if (GetDamageClass(chara)->directDamage == 3.0f)
             damage *= 3.0f;
         r = 1.0f;
         break;
     case 0:
         damage = part->swordRate;
         damage *= getNowPowerRatio();
-        if (GetDamageClass(chara)->level == 2.0f)
+        if (GetDamageClass(chara)->directDamage == 2.0f)
             damage *= 0.5f;
-        else if (GetDamageClass(chara)->level == 3.0f)
+        else if (GetDamageClass(chara)->directDamage == 3.0f)
             damage *= 3.0f;
         r = 1.0f;
         break;
@@ -580,7 +573,7 @@ static float func_0003D488(void *chara, BossPart *part, int type, float *rate)
         break;
     case 1:
         damage = part->bowRate;
-        if (GetDamageClass(chara)->level > 0.0f)
+        if (GetDamageClass(chara)->directDamage > 0.0f)
             damage *= 0.5f;
         r = 0.2f;
         break;
@@ -599,7 +592,7 @@ static float func_0003D488(void *chara, BossPart *part, int type, float *rate)
  */
 static float func_0003D650(void *obj, BossWork *w, BossPart *part, BossDamage *d)
 {
-    int type = GetDamageClass(obj)->kind;
+    int type = GetDamageClass(obj)->directPower;
     float zero = 0.0f;
     float hp = w->life;
 
@@ -724,7 +717,7 @@ void SCRExecBossPreProcess(BossWork *w)
             GetGeometryPointerSurfaceAttribute(attr2, GetDamageClass(obj)->hit);
             m = w->partNum;
             hit = attr2[0] & 0x3F0;
-            kind = GetDamageClass(obj)->kind;
+            kind = GetDamageClass(obj)->directPower;
             for (j = 0; j < m; j++) {
                 BossSave *sv = w->save;
                 BossPart *pp;
@@ -749,7 +742,7 @@ void SCRExecBossPreProcess(BossWork *w)
         found:
             if (j >= 0) {
                 dmg = w->save->damage[j].now;
-                if (GetDamageClass(obj)->kind != 3) {
+                if (GetDamageClass(obj)->directPower != 3) {
                     if (dmg > 0.0f) {
                         register float t asm("$f20") = w->parts[j].life;
 
@@ -773,7 +766,7 @@ void SCRExecBossPreProcess(BossWork *w)
                             }
                         } else if (dldResolve(&w->parts[j].lws) != 0) {
                             _SCRPlayLWSWithTargetAttackedPoint((int)dldResolve(&w->parts[j].lws), obj);
-                        } else if (GetDamageClass(obj)->kind == 1) {
+                        } else if (GetDamageClass(obj)->directPower == 1) {
                             _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_BOSS_BLOOD_BOW, obj);
                         } else if (dmg <= ScrParam_bloodSDamage[1]) {
                             _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_BOSS_BLOOD_S, obj);
@@ -787,7 +780,7 @@ void SCRExecBossPreProcess(BossWork *w)
                         _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_BOSS_BLOOD_N, obj);
                     }
                 }
-                if ((GetDamageClass(obj)->kind == 0 || GetDamageClass(obj)->kind == 5)
+                if ((GetDamageClass(obj)->directPower == 0 || GetDamageClass(obj)->directPower == 5)
                     && (w->parts[j].weak & WEAK_POINT_MASK) && dmg > 0.0f)
                     _SCRPlayLWSWithTargetAttackedPoint(ScriptAnimationObjDef_P_CRITICAL_CAM_VIB_TRIGGER, obj);
             }

@@ -1,5 +1,6 @@
 /* The GAMECORE Narga boss Source group (nico_nargaBossStart .. SCRConditionNaragaBodyRot). */
 
+#include "game_object.h"
 #include "dld.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -60,7 +61,7 @@ extern void updateScriptDataSystem(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern void scrRunM(int);
-extern char *GameObject_NARGA_HEAD;
+extern GameObject *GameObject_NARGA_HEAD;
 extern char *ScriptCtrlDef_SCRNargaMouthClose;
 
 static int func_0006DFF0(void *collision);
@@ -201,10 +202,10 @@ static void func_0006E098(NargaWork *w)
         updateScriptDataSystem(t);
         work = getSCRDataCtrlWork(th);
         if (GetCharacterClass(th)->controlMode != work->deathControlMode) {
-            CharaCtrlSetOutsideScriptCtrlStatus(*(void **)(GameObject_NARGA_HEAD + 8),
+            CharaCtrlSetOutsideScriptCtrlStatus(GameObject_NARGA_HEAD->obj,
                                                 *(int *)(ScriptCtrlDef_SCRNargaMouthClose + 4));
         } else {
-            CharaCtrlResetAllScriptCtrlStatus(*(void **)(GameObject_NARGA_HEAD + 8));
+            CharaCtrlResetAllScriptCtrlStatus(GameObject_NARGA_HEAD->obj);
         }
         func_0006DEA8(th);
         isysGetThisSubThread();

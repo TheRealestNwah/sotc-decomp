@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "game_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -34,7 +35,7 @@ extern ObjCharacter *GetCharacterClass(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
-extern char *GameObject_CANOSSA_ENV;
+extern GameObject *GameObject_CANOSSA_ENV;
 extern char *ScriptCtrlDef_SCRCanossaWallBreak;
 extern char *SkelFocusDef_MINO_B_Opt_HandR_Front;
 extern char *SkelFocusDef_MINO_B_Opt_HandR_Back;
@@ -187,8 +188,9 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
                         GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootL_Left + 8), 1);
                         break;
                     }
-                    if (*(void **)(GameObject_CANOSSA_ENV + 8) != 0)
-                        bone = (unsigned int *)CheckPositionInsideOfJudgeVolumeObject(buf, *(void **)(GameObject_CANOSSA_ENV + 8), vh, pos);
+                    if (GameObject_CANOSSA_ENV->obj != 0)
+                        bone = (unsigned int *)CheckPositionInsideOfJudgeVolumeObject(
+                            buf, GameObject_CANOSSA_ENV->obj, vh, pos);
                     if (bone) {
                         CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), *(int *)(ScriptCtrlDef_SCRCanossaWallBreak + 4));
                         work->breakingWalls++;

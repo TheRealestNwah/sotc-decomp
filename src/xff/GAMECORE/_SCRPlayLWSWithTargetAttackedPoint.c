@@ -1,3 +1,4 @@
+#include "damage_class.h"
 #include "gc_global.h"
 #include "vu0.h"
 
@@ -22,7 +23,7 @@ extern void PlayScriptAnimationSequence(void *, int, int, int);
 extern void *get_main_cameraman_camera_obj(void);
 extern void ExecObjectAnimation(void *, void *, float, float);
 extern char ZeroPoint[];
-extern char *GetDamageClass(int);
+extern DamageClass *GetDamageClass(int);
 extern float *GetGeometryPointerSurfacePlane(void *);
 extern void iosGetArbitraryUpVectorElement(float *, float *);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
@@ -39,7 +40,7 @@ void *_SCRPlayLWSWithTargetAttackedPoint(int id, int target)
     char *zp;
     void *o;
 
-    geo = GetDamageClass(target) + 0x10;
+    geo = GetDamageClass(target)->hit;
     plane = GetGeometryPointerSurfacePlane(geo);
     iosGetArbitraryUpVectorElement(up, plane);
     GetQuaternionByAxisDirZY(dq, up, plane);

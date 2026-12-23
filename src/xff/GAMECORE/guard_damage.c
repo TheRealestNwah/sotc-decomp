@@ -1,13 +1,15 @@
 /* The GAMECORE guard damage Source group (guardDamageMain .. nico_guardEStart). */
 
+#include "damage_class.h"
+#include "game_object.h"
 #include "object_class.h"
 #include "script_class.h"
 #include "vu0.h"
 #include "gamecore/guard_damage.h"
 #include "gamecore/guard_work.h"
 
-extern char *GetDamageClass(void *);
-extern int GetDamagerClassDamageSheetType(char *);
+extern DamageClass *GetDamageClass(void *);
+extern int GetDamagerClassDamageSheetType(DamageClass *);
 extern ObjLayout *GetLayoutClass(void *);
 extern void GetGeometryPointerPosition(float *, void *);
 extern void iosInverseMatrix(float *, float *);
@@ -49,7 +51,7 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          : : "r"(out), "r"(pos) : "memory");
 }
 extern int isysGetThisSubThread(void);
-extern char *GameObject_DORMIN_P;
+extern GameObject *GameObject_DORMIN_P;
 extern void CharaCtrlResetAllScriptCtrlStatus(int);
 extern void updateUserPathWork(int, void *);
 extern void updateHumanCtrlWork(int, void *, void *);
@@ -75,7 +77,7 @@ extern void setUserPathMode(void *, int);
 extern void setExecGazeIKWork(void *, int);
 extern void setGoingAngleGazeIKWork(void *, float);
 extern void SetScriptObjDeleteCallBackFunc(int, void (*)(void), void *);
-extern char *GameObject_END_SWORD;
+extern GameObject *GameObject_END_SWORD;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern void deleteUserPathWork(char *);
 extern char rootPtn[];
@@ -93,19 +95,19 @@ static void func_00055900(void *obj);
 
 void guardDamageMain(void *obj, int *front, int *back)
 {
-    char *damage = GetDamageClass(obj);
+    DamageClass *damage = GetDamageClass(obj);
     ObjLayout *layout;
     Vec4 pos;
     Vec4 dir;
     Vec4 m[4];
     float angle;
 
-    if (*(int *)damage != 1)
+    if (damage->state != 1)
         return;
     if (GetDamagerClassDamageSheetType(damage) != 9)
         return;
     layout = GetLayoutClass(obj);
-    GetGeometryPointerPosition(pos, damage + 0x10);
+    GetGeometryPointerPosition(pos, damage->hit);
     quatPosToMatrix(m[0], layout->worldQuat, layout->worldPos);
     iosInverseMatrix(m[0], m[0]);
     vu0_apply(pos, m[0], pos);
@@ -129,7 +131,7 @@ static void func_00055580(GuardSwordWork *w)
 
     for (;;) {
         int t = isysGetThisSubThread();
-        int obj = *(int *)(GameObject_DORMIN_P + 8);
+        int obj = (int)GameObject_DORMIN_P->obj;
         void *cc;
 
         CharaCtrlResetAllScriptCtrlStatus(t);
@@ -178,7 +180,7 @@ static void func_00055780(GuardSwordWork *w)
     r[3] = 1.0f;
     setAttainRangeData(p, r, 0.0f, 1.0f, 3.1415926f, 10.0f);
     setCreateTempAttain(p, 0);
-    setAttainmentPos(p, (int)GetLayoutClass(*(int *)(GameObject_END_SWORD + 8))->worldPos);
+    setAttainmentPos(p, (int)GetLayoutClass((int)GameObject_END_SWORD->obj)->worldPos);
     createHumanCtrlWork(th, h, GetScriptClass(th)->controlData, p);
     setAttainModePathWork(p, 0);
     _setExecBaseMoveWork(h, 1);

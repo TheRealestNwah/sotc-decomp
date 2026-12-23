@@ -1,5 +1,6 @@
 /* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
 
+#include "game_object.h"
 #include "demo_object.h"
 #include "object_class.h"
 #include "dld.h"
@@ -15,10 +16,10 @@ extern float RO_0017DF30[], RO_0017DF40[];
 extern void *SCRGetFirstObj(void *);
 extern void nico_setHorseRidingStatusForHorseIndep(void *, void *, int, float *, int, float *);
 extern int B_0018B6A4;
-extern GObj *GameObject_GIRL, *GameObject_GIRL_B, *GameObject_GIRL_CLOTH, *GameObject_SMOKE_MAN, *GameObject_SMOKE_MAN_B,
-    *GameObject_SMOKE_MAN_C, *GameObject_SMOKE_MAN_D, *GameObject_SMOKE_MAN_E, *GameObject_BIRD_B_DEMO,
-    *GameObject_BIRD_B2_DEMO, *GameObject_BIRD_B3_DEMO, *GameObject_BIRD_B4_DEMO, *GameObject_BIRD_B5_DEMO,
-    *GameObject_DEMO_OP2_STARTER;
+extern GameObject *GameObject_GIRL, *GameObject_GIRL_B, *GameObject_GIRL_CLOTH, *GameObject_SMOKE_MAN,
+    *GameObject_SMOKE_MAN_B, *GameObject_SMOKE_MAN_C, *GameObject_SMOKE_MAN_D, *GameObject_SMOKE_MAN_E,
+    *GameObject_BIRD_B_DEMO, *GameObject_BIRD_B2_DEMO, *GameObject_BIRD_B3_DEMO, *GameObject_BIRD_B4_DEMO,
+    *GameObject_BIRD_B5_DEMO, *GameObject_DEMO_OP2_STARTER;
 extern Lay *StageLayout_HOME_STOP_LWS, *StageLayout_HOME_EFF_LWS;
 extern void endingflowEndAdpcmSeq(int);
 extern void PauseGame(int);
@@ -33,8 +34,8 @@ extern void SCRSetDispFlag(int, int);
 extern void demoManEnd(int);
 extern void opflowOp2End(int);
 #define STOP(g, t)                                          \
-    SetCharacterObjDemoMotionMode((g)->obj, 0, 0, t);       \
-    GetScriptCharacterClass((g)->obj)->demo = 0
+    SetCharacterObjDemoMotionMode((int)(g)->obj, 0, 0, t);       \
+    GetScriptCharacterClass((int)(g)->obj)->demo = 0
 extern int AdpcmSeq_DEMO_OP2_C1, AdpcmSeq_DEMO_OP2_C18, AdpcmSeq_DEMO_OP2_C28, AdpcmSeq_DEMO_OP2_C37;
 extern char *SDemoStationedMotOriData_OPDEMO2_CAMERA, *SDemoStationedMotOriData_OPDEMO2_PLAYER,
     *SDemoStationedMotOriData_OPDEMO2_HORSE, *SDemoStationedMotOriData_OPDEMO2_GIRL,
@@ -81,10 +82,10 @@ extern void demoManSkip(int, int);
 /* The empty asm keeps the GameObject pointer in its own register, as the Original does (lui $v1, lw $v0). */
 #define SETUPG(g, d)            \
     {                           \
-        GObj *gg = (g);         \
+        GameObject *gg = (g);         \
         int o;                  \
         __asm__("" : "+r"(gg)); \
-        o = gg->obj;            \
+        o = (int)gg->obj;            \
         SETUP(o, d);            \
     }
 
@@ -138,7 +139,7 @@ void demo_op2(void)
     SeqEnt seq[5] = { { 0, 0x63, AdpcmSeq_DEMO_OP2_C1 }, { 0x11, 0x63, AdpcmSeq_DEMO_OP2_C18 },
                      { 0x1D, 0x63, AdpcmSeq_DEMO_OP2_C28 }, { 0x24, 0x63, AdpcmSeq_DEMO_OP2_C37 },
                      { 0, 0x3E7, 0 } };
-    int starter = GameObject_DEMO_OP2_STARTER->obj;
+    int starter = *(int *)&GameObject_DEMO_OP2_STARTER->obj;
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x3F);
     ScriptLayout *lc;

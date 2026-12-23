@@ -1,5 +1,6 @@
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "damage_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -1844,8 +1845,8 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                         kprintfContextCentering(ctx, RO_0017C558, fsqrtInPlace(((PinchInfo *)g)->distanceSq),
                                                 ((PinchInfo *)g)->slope);
                 }
-                if (I(sub, 0x54) >= 0)
-                    kprintfContextCentering(ctx, RO_0017C580, F(sub, 0x58));
+                if (((DamageClass *)sub)->lockPriority >= 0)
+                    kprintfContextCentering(ctx, RO_0017C580, ((DamageClass *)sub)->lockTime);
                 if (chara->underwater != 0)
                     kprintfContextCentering(ctx, RO_0017C598, chara->waterDepth, chara->waterAboveHead);
                 func_00002DB8(chara, ctx);

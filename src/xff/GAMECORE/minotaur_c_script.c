@@ -3,6 +3,7 @@
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
  * start, launch and flight threads and their collision filters. */
 
+#include "game_object.h"
 #include "camera_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -20,8 +21,8 @@ extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, i
 extern float *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
 extern long GetGeometryPointerCharColAttr(void *);
-extern char *GameObject_PARTHENON_BRIDGE_1;
-extern char *GameObject_PARTHENON_BRIDGE_2;
+extern GameObject *GameObject_PARTHENON_BRIDGE_1;
+extern GameObject *GameObject_PARTHENON_BRIDGE_2;
 extern ObjCharacter *GetCharacterClass(void *);
 extern void RequestCharacterMotionShiftFunc(void *, void *);
 extern unsigned long *GetCollisionDBAttributeAdr(void *);
@@ -239,10 +240,10 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     
     
 
-    c1 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
+    c1 = (char *)GetCharacterClass(GameObject_PARTHENON_BRIDGE_1->obj) + 0x1C0;
     r1 = dldResolve(key);
     cnt = r1 != *(char **)c1;
-    c2 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
+    c2 = (char *)GetCharacterClass(GameObject_PARTHENON_BRIDGE_2->obj) + 0x1C0;
     r2 = dldResolve(key);
     if (r2 != *(char **)c2)
         cnt += 2;
@@ -314,10 +315,10 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     
     
 
-    c1 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_1 + 8)) + 0x1C0;
+    c1 = (char *)GetCharacterClass(GameObject_PARTHENON_BRIDGE_1->obj) + 0x1C0;
     r1 = dldResolve(key);
     cnt = r1 != *(char **)c1;
-    c2 = (char *)GetCharacterClass(*(void **)(GameObject_PARTHENON_BRIDGE_2 + 8)) + 0x1C0;
+    c2 = (char *)GetCharacterClass(GameObject_PARTHENON_BRIDGE_2->obj) + 0x1C0;
     r2 = dldResolve(key);
     if (r2 != *(char **)c2)
         cnt += 2;

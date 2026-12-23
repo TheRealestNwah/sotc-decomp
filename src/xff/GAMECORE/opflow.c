@@ -13,6 +13,7 @@
  * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
  * setDefaultFsEffect()'s delay slot. */
 
+#include "game_object.h"
 #include "gc_global.h"
 #include "gamecore/opflow.h"
 
@@ -26,7 +27,7 @@ extern int opflowOpDeleteReq, opflowOpCancel, opflowAdvertiseDemoStat, opflowCan
 extern int opflowMcBootLoadedOptionData;
 extern int vschedGameTime, padManagerData;
 extern int AdpcmSeq_PRESS_START, AdpcmSeq_opening, AdpcmSeq_Mount_lake_amb13, AdpcmSeq_sub_thema;
-extern char *GameObject_KITE_ADVERTISE;
+extern GameObject *GameObject_KITE_ADVERTISE;
 extern int *ScriptCtrlDef_SCRPlayerSleepStart;
 extern int ScriptAnimationObjDef_E3_HOME_START_CAM_TRIGER;
 extern char ZeroPoint[], IdentityQuaternion[];
@@ -239,7 +240,7 @@ void st_opflow(void (*arg0)(void), int *result)
                 } else {
                     opflowAdvertiseDemoStat = 2;
                     stagemanager_loadstagecore(rootPtn, 0xD4, -1, 0);
-                    kite = *(int *)(GameObject_KITE_ADVERTISE + 8);
+                    kite = (int)GameObject_KITE_ADVERTISE->obj;
                 }
                 gStatReloadHorseChara();
                 {

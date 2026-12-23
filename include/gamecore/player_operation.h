@@ -4,6 +4,7 @@
 #define GAMECORE_PLAYER_OPERATION_H
 
 #include "dld.h"
+#include "damage_class.h"
 #include "motion_class.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -277,7 +278,7 @@ extern float getPlayerHpRatio(void);
 extern float getPlayerGrip(void);
 extern float getPlayerMaxGrip(void);
 extern void addPlayerGrip(float);
-extern char *GetDamageClass(void *);
+extern DamageClass *GetDamageClass(void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern int GetDamagerClassDamageSheetType(char *);
 extern void GetYRotQuaternionFromDir(void *, void *);

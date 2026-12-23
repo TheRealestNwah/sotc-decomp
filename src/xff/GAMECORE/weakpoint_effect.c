@@ -182,8 +182,8 @@ static inline void stopEffect(WeakPointEffect *e)
 }
 
 #define STOP(o, f) \
-    SetCharacterObjDemoMotionMode((o)[2], 0, 0, f); \
-    GetScriptCharacterClass((o)[2])->demo = 0
+    SetCharacterObjDemoMotionMode((int)(o)->obj, 0, 0, f); \
+    GetScriptCharacterClass((int)(o)->obj)->demo = 0
 
 #define SETUP(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
@@ -192,14 +192,14 @@ static inline void stopEffect(WeakPointEffect *e)
 
 #define SETUPG(g, d)            \
     {                           \
-        int *gg = (g);         \
+        GameObject *gg = (g);         \
         int o;                  \
         __asm__("" : "+r"(gg)); \
-        o = gg[2];            \
+        o = (int)gg->obj;            \
         SETUP(o, d);            \
     }
 
-#define SG(n, d) { int o = GameObject_##n[2]; SETUP(o, SDemoStationedMotOriData_ENDDEMO_##d); }
+#define SG(n, d) { int o = (int)GameObject_##n->obj; SETUP(o, SDemoStationedMotOriData_ENDDEMO_##d); }
 #define SGG(n, d) SETUPG(GameObject_##n, SDemoStationedMotOriData_ENDDEMO_##d)
 
 void dynamicstest(void)
@@ -557,7 +557,7 @@ static int func_0004D8B0(Layout *layout, Model *m, void *pos, int a3, int a4)
 /* Records a hit position with its strength, keeping at most ten, sorted by strength. */
 void effectSetDamageWork(void *obj, float v)
 {
-    char *p = GetDamageClass(obj) + 0x10;
+    char *p = GetDamageClass(obj)->hit;
     int i, j;
     float tmp[16];
 
@@ -693,7 +693,7 @@ void effect_blood_set(void *obj, void *target, float scale)
     ObjCharacter *c = GetCharacterClass(obj);
     float pos[4] __attribute__((aligned(16)));
 
-    if (*(int *)GetDamageClass(obj) == 3) {
+    if (GetDamageClass(obj)->state == 3) {
         int **m;
 
         GetGeometryPointerPosition(pos, B_0018A970);
@@ -1046,7 +1046,7 @@ static void func_0004EB18(int unused, int *a)
     isysRequestDeleteObj((void *)a[1]);
     FinishDemoCameraOrient(a[0]);
     end_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
-    demoManEnd(GameObject_DEMO_END_STARTER[2]);
+    demoManEnd((int)GameObject_DEMO_END_STARTER->obj);
     endingflowDemoEnd();
 }
 
@@ -1055,7 +1055,7 @@ void demo_end(void)
 {
     SeqEnt seq[4] = { { 0, 12, AdpcmSeq_DEMO_ED1_C0 }, { 12, 0x2C, AdpcmSeq_DEMO_ED1_C12 },
                       { 0x2C, 99999, AdpcmSeq_DEMO_ED2_C17 }, { 0, 0x3E7, 0 } };
-    int starter = GameObject_DEMO_END_STARTER[2];
+    int starter = (int)GameObject_DEMO_END_STARTER->obj;
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x43);
     ScriptLayout *lc;
@@ -1088,13 +1088,13 @@ void demo_end(void)
     }
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass((void *)th);
-    if (GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data != 0)
-        f = *(float *)(dldResolve(GetScriptLayoutClass(GameObject_DEMO_END_STARTER[2])->data)
+    if (GetScriptLayoutClass((int)GameObject_DEMO_END_STARTER->obj)->data != 0)
+        f = *(float *)(dldResolve(GetScriptLayoutClass((int)GameObject_DEMO_END_STARTER->obj)->data)
             + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO_CAMERA + 4, (int)lay->worldPos, th,
-                                GameObject_DEMO_END_STARTER[2], f);
+                                (int)GameObject_DEMO_END_STARTER->obj, f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     SG(PLAYER_A_DEMO, PLAYER);
     SGG(PLAYER_A_DEMO_BLACK, PLAYER_BLACK);
@@ -1119,14 +1119,14 @@ void demo_end(void)
     SGG(HORSE_G, HORSE_G);
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO_LWS + 4,
                                   (int)GetLayoutClass((void *)th)->worldPos, th);
-    demoManStart(GameObject_DEMO_END_STARTER[2], m[0]);
+    demoManStart((int)GameObject_DEMO_END_STARTER->obj, m[0]);
     SetScriptObjDeleteCallBackFunc(th, func_0004EB18, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
         m[3] = demoscrCheckDemoFinish();
         if (m[3])
             break;
-        if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_END_STARTER[2]))
-            demoManSkip(GameObject_DEMO_END_STARTER[2], m[0]);
+        if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish((int)GameObject_DEMO_END_STARTER->obj))
+            demoManSkip((int)GameObject_DEMO_END_STARTER->obj, m[0]);
         endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         scrRun();
     }

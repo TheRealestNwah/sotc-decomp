@@ -1,5 +1,6 @@
 /* The GAMECORE guard sword pickup Source group (SCRGuardSwordPickup .. SCRGuardSwordPickupEnd). */
 
+#include "game_object.h"
 #include "gamecore/guard_sword_pickup.h"
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
@@ -7,7 +8,7 @@ extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
 extern void ParentLayoutObj(int, void *);
 extern Vec4 IdentityQuaternion;
 extern char *SkelFocusDef_Guard_A_LeftHand;
-extern char *GameObject_END_SWORD;
+extern GameObject *GameObject_END_SWORD;
 extern int D_0017ABBC;
 extern int D_0017ABC0;
 
@@ -31,7 +32,7 @@ static void func_00055AE0(void *character)
 
     SetGeometryPointerNodePosState(gp, character, *(int *)(SkelFocusDef_Guard_A_LeftHand + 8),
                                    &IdentityQuaternion, &pos);
-    ParentLayoutObj(*(int *)(GameObject_END_SWORD + 8), gp);
+    ParentLayoutObj((int)GameObject_END_SWORD->obj, gp);
 }
 
 static void func_00055B48(void)

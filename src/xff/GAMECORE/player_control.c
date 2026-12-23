@@ -1152,7 +1152,7 @@ static void T_00077088(void *obj)
     FVec4 a ALIGNED;
     FVec4 b ALIGNED;
     PlayerWork *work = GetSCRCharaAIWorkPtr(obj);
-    char *damage;
+    DamageClass *damage;
     float hp;
     int resting;
 
@@ -1160,39 +1160,39 @@ static void T_00077088(void *obj)
     hp = getPlayerHp();
     work->damageTurned = 0;
     damage = GetDamageClass(obj);
-    switch (I(damage, 0)) {
+    switch (damage->state) {
     case 2:
-        if (I(damage, 0x60) == -3) {
-            float height = F(damage, 0x5C);
+        if (damage->directPower == -3) {
+            float height = damage->directDamage;
             PlayerParam *param = work->param;
 
             if (param->deadlyFall <= height)
                 setPlayerHp(0.0f);
             else if (param->hurtFall < height)
                 addPlayerHp(-(height - param->hurtFall) * 100.0f / (param->deadlyFall - param->hurtFall));
-        } else if (I(damage, 0x60) == -4)
-            addPlayerHp(-F(damage, 0x5C));
+        } else if (damage->directPower == -4)
+            addPlayerHp(-damage->directDamage);
         break;
     case 1: {
         char *layout = GetLayoutClass(obj);
 
-        GetGeometryPointerPosition(&pos, damage + 0x10);
+        GetGeometryPointerPosition(&pos, damage->hit);
         vu0_sub4(&a, CP(layout, 0x134), &pos);
         vu0_normalize3(&b, &a);
-        vu0_scale3(&a, &b, F(damage, 0x64) * work->param->knockBack + 1.0f);
+        vu0_scale3(&a, &b, damage->damage * work->param->knockBack + 1.0f);
         if (GetDamagerClassDamageSheetType(damage) == 2)
             setPlayerHp(0.0f);
-        else if (CP(damage, 0x50) != 0 && 0.0f < F(damage, 0x64)) {
+        else if (damage->def != 0 && 0.0f < damage->damage) {
             char *cc = GetCharacterClass(obj);
             int type;
 
-            addPlayerHp(-F(damage, 0x64));
-            if (dldResolve((unsigned int *)(CP(damage, 0x50) + 0x28)) != 0)
-                ExecEff(CP(damage, 0x50) + 0x28, obj, obj, 0, 0);
+            addPlayerHp(-damage->damage);
+            if (dldResolve(&damage->def->effect) != 0)
+                ExecEff(&damage->def->effect, obj, obj, 0, 0);
             if (work->riding == 0 && I(cc, 0x750) != ControlMode_PLAYER_PRAY) {
                 FVec4 *axis;
 
-                switch (I(CP(damage, 0x50), 0x20)) {
+                switch (damage->def->turn) {
                 case 0x21:
                     if (0.01f * 0.01f < len2xz(&a)) {
                         turnAgainst(layout, &b);
@@ -1212,7 +1212,7 @@ static void T_00077088(void *obj)
                     register FVec4 *world __asm__("$4");
 
                     do {
-                        geometryPlacement(at, damage + 0x10);
+                        geometryPlacement(at, damage->hit);
                     } while (0);
                     placementMatrix(&m, &at[0], &at[1]);
                     world = &dir;
@@ -1227,11 +1227,11 @@ static void T_00077088(void *obj)
             if (type >= 10)
                 switch (type) {
                 case 13:
-                    addPlayerHp(-F(damage, 0x64) * gcGlobalVar.gameDelta);
+                    addPlayerHp(-damage->damage * gcGlobalVar.gameDelta);
                     break;
                 }
         }
-        ((void (*)(void *, char *, float))func_00076CE8)(obj, damage, work->param->pushBack);
+        ((void (*)(void *, DamageClass *, float))func_00076CE8)(obj, damage, work->param->pushBack);
         break;
     }
     }

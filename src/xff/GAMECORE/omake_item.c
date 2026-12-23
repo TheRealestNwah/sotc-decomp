@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "game_object.h"
 #include "demo_object.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -10,10 +11,10 @@
 extern int D_0017AD3C;
 extern void gameflowSetPauseEnable(int);
 extern void isysRequestDeleteObj(int);
-extern char *GameObject_BIRD_B_DEMO;
-extern char *GameObject_GIRL_B;
-extern char *GameObject_OP1_LEAF;
-extern char *GameObject_DEMO_OP1_STARTER;
+extern GameObject *GameObject_BIRD_B_DEMO;
+extern GameObject *GameObject_GIRL_B;
+extern GameObject *GameObject_OP1_LEAF;
+extern GameObject *GameObject_DEMO_OP1_STARTER;
 extern int D_0017AD48;
 extern int SetCharacterObjDemoMotionMode(void *, int, int, float);
 extern ScriptCharacter *GetScriptCharacterClass(void *);
@@ -109,12 +110,12 @@ void nico_delOmakeItem(void)
 
 static void func_00070E48(void *unused, void **demo)
 {
-    SetCharacterObjDemoMotionMode(*(void **)(GameObject_BIRD_B_DEMO + 8), 0, 0, 0.0f);
-    GetScriptCharacterClass(*(void **)(GameObject_BIRD_B_DEMO + 8))->demo = 0;
-    SetCharacterObjDemoMotionMode(*(void **)(GameObject_GIRL_B + 8), 0, 0, 0.0f);
-    GetScriptCharacterClass(*(void **)(GameObject_GIRL_B + 8))->demo = 0;
-    SetCharacterObjDemoMotionMode(*(void **)(GameObject_OP1_LEAF + 8), 0, 0, 0.0f);
-    GetScriptCharacterClass(*(void **)(GameObject_OP1_LEAF + 8))->demo = 0;
+    SetCharacterObjDemoMotionMode(GameObject_BIRD_B_DEMO->obj, 0, 0, 0.0f);
+    GetScriptCharacterClass(GameObject_BIRD_B_DEMO->obj)->demo = 0;
+    SetCharacterObjDemoMotionMode(GameObject_GIRL_B->obj, 0, 0, 0.0f);
+    GetScriptCharacterClass(GameObject_GIRL_B->obj)->demo = 0;
+    SetCharacterObjDemoMotionMode(GameObject_OP1_LEAF->obj, 0, 0, 0.0f);
+    GetScriptCharacterClass(GameObject_OP1_LEAF->obj)->demo = 0;
     if (D_0017AD48 != 0) {
         SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0, 0, 10.0f);
         GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]))->demo = 0;
@@ -123,13 +124,13 @@ static void func_00070E48(void *unused, void **demo)
     }
     isysRequestDeleteObj(demo[1]);
     FinishDemoCameraOrient(demo[0]);
-    demoManEnd(*(void **)(GameObject_DEMO_OP1_STARTER + 8));
+    demoManEnd(GameObject_DEMO_OP1_STARTER->obj);
     ReleaseGame(1);
 }
 
 void demo_op1(void)
 {
-    void *obj = *(void **)(GameObject_DEMO_OP1_STARTER + 8);
+    void *obj = GameObject_DEMO_OP1_STARTER->obj;
     void *th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x3B);
     ScriptLayout *lc;
@@ -154,14 +155,14 @@ void demo_op1(void)
     opflowSetDemoFrame(0.0f);
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
-    if (GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data != 0)
-        f = *(float *)(dldResolveReload(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data) +
+    if (GetScriptLayoutClass(GameObject_DEMO_OP1_STARTER->obj)->data != 0)
+        f = *(float *)(dldResolveReload(GetScriptLayoutClass(GameObject_DEMO_OP1_STARTER->obj)->data) +
                        0x10);
     else
         f = 1.0f;
     g = &gcGlobalVar.objGroups[OBJ_PLAYER];
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO1_CAMERA + 4, (int)lay->worldPos, th,
-                                *(void **)(GameObject_DEMO_OP1_STARTER + 8), f);
+                                GameObject_DEMO_OP1_STARTER->obj, f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     { void *t = SCRGetFirstObj(g); o = t; }
     GetScriptCharacterClass(o)->demo = 1;
@@ -190,16 +191,16 @@ void demo_op1(void)
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, (int)GetLayoutClass(th)->worldPos,
                                   th);
-    demoManStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8), m[0]);
-    while (demoManChkStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) != 0)
+    demoManStart(GameObject_DEMO_OP1_STARTER->obj, m[0]);
+    while (demoManChkStart(GameObject_DEMO_OP1_STARTER->obj) != 0)
         scrRun();
     setNowLoadingMessageDisplayFlag(0);
     { register float one __asm__("$f12"); one = 1.0f; fadeIn(0, 0, one); }
     SetScriptObjDeleteCallBackFunc(th, 0, m);
     while (!CheckDemoCameraOrientFinished(m[0]) && !(D_0017AD48 = demoscrCheckDemoFinish())) {
         opflowSetDemoFrame(((DemoCamObj *)m[0])->time);
-        if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(*(void **)(GameObject_DEMO_OP1_STARTER + 8)))
-            demoManSkip(*(void **)(GameObject_DEMO_OP1_STARTER + 8), m[0]);
+        if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_OP1_STARTER->obj))
+            demoManSkip(GameObject_DEMO_OP1_STARTER->obj, m[0]);
         scrRun();
     }
     if (D_0017AD48) {

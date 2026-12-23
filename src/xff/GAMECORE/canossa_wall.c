@@ -1,5 +1,6 @@
 /* The GAMECORE Canossa wall script Source group (SCRCanossaWallBreakEnd .. SCRCanossaWallDelete). */
 
+#include "game_object.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "gamecore/canossa_wall.h"
@@ -40,7 +41,7 @@ static void func_0006AA40(void)
 
 static int func_0006AA88(void)
 {
-    setGameFlagForGameObj(GameObject_CANOSSA_WALL11->id);
-    setGameFlagForGameObj(GameObject_CANOSSA_WALL16->id);
-    return setGameFlagForGameObj(GameObject_CANOSSA_WALL17->id);
+    setGameFlagForGameObj((int)GameObject_CANOSSA_WALL11->obj);
+    setGameFlagForGameObj((int)GameObject_CANOSSA_WALL16->obj);
+    return setGameFlagForGameObj((int)GameObject_CANOSSA_WALL17->obj);
 }
