@@ -53,14 +53,14 @@ static void func_00056C60(HorseWork *w)
         V4 s, e;
     } L;
     int obj = isysGetThisSubThread();
-    signed char on = *(signed char *)(GetCharacterClass(obj) + 0xCEC);
+    signed char on = ((ObjCharacter *)GetCharacterClass(obj))->stepValid;
     int found;
     char *pw;
     float v;
 
     CharaCtrlResetAllScriptCtrlStatus(obj);
     if (ANIMSPD(obj) > 0.0f) {
-        v = w->life = w->life + *(float *)((char *)&gcGlobalVar + 0x190) * ANIMSPD(obj);
+        v = w->life = w->life + gcGlobalVar.dt * ANIMSPD(obj);
         if (!(v <= 100.0f))
             v = 100.0f;
         w->life = v;
@@ -73,12 +73,12 @@ static void func_00056C60(HorseWork *w)
     if (on == 0) {
         setExecRayChkPathWork(w->script.path, 0);
     } else {
-        if (w->lastStepValid == 0 && *(signed char *)(GetCharacterClass(obj) + 0x35C) != 0) {
+        if (w->lastStepValid == 0 && ((ObjCharacter *)GetCharacterClass(obj))->fallDown != 0) {
             L.e.q = L.s.q = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
             L.e.f[1] += 10.0f;
             L.s.f[1] -= 10.0f;
             if (ClipCollisionDirect(L.hit, &L.s, &L.e, (char *)&gcGlobalVar + 0x2B4) != 0)
-                SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit + 0x40);
+                SetObjectGeoAndUnparent(obj, (int)((ObjLayout *)GetLayoutClass(obj))->worldQuat, L.hit + 0x40);
         }
         setExecRayChkPathWork(w->script.path, 1);
     }
@@ -87,11 +87,11 @@ static void func_00056C60(HorseWork *w)
             StageLayout_COMPULSION_DEATH_COLI != 0 &&
         StageLayout_COMPULSION_DEATH_COLI->obj == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
         int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
-        if ((w->deathAreaTime += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
+        if ((w->deathAreaTime += gcGlobalVar.delta) > 10.0f && pl != 0 &&
             ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&
             getNearPointPosUserPathWork(w->script.path, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
             found = 1;
-            DebugSetObjectGeometry(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit);
+            DebugSetObjectGeometry(obj, (int)((ObjLayout *)GetLayoutClass(obj))->worldQuat, L.hit);
         }
     } else {
         w->deathAreaTime = 0;
@@ -107,7 +107,7 @@ static void func_00056C60(HorseWork *w)
                     if (*(int *)(pw + 0x10) == 0)
                         break;
                     if (getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14), *(int *)(pw + 0x1C)) != 0) {
-                        SetObjectGeoAndUnparent(obj, *(int *)(GetLayoutClass(obj) + 0x13C),
+                        SetObjectGeoAndUnparent(obj, (int)((ObjLayout *)GetLayoutClass(obj))->worldQuat,
                                             getPointDataByAreaIdx(w->script.path, *(short *)(pw + 0x14),
                                                     *(int *)(pw + 0x1C)));
                         break;
@@ -144,8 +144,8 @@ void nico_horseRStart(void)
     *(int *)&w->param = getEditWorkInitData(*(int *)(GetScriptClass(th) + 0x40));
     w->bridle = 0;
     cc = GetCharacterClass(th);
-    if (*(void **)(cc + 0xE40) != 0) {
-        SetCollisionEdgeLinkDBFinderCollectStatus(*(void **)(cc + 0xE40), 0, 0, YUnitVector,
+    if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {
+        SetCollisionEdgeLinkDBFinderCollectStatus((void *)((ObjCharacter *)cc)->edgeLinkDB, 0, 0, YUnitVector,
                 (void (*)(void))T_0005C0C0, 3.0f);
         cc[0xAA0] = 1;
         cc[0xB10] = 1;
@@ -357,7 +357,7 @@ void nico_horseBodyExpression(int obj)
    list) and turns the horse away from them. */
 #define PRM (w->param)
 #define DT gcGlobalVar.dt
-#define MODE (*(int *)(cc + 0x750))
+#define MODE (cc->controlMode)
 #define CTRL (*(unsigned long *)(d + 0x1C0))
 #define BIT(s) (1L << (s)->status)
 
@@ -383,8 +383,8 @@ static void func_00058000(int obj, char *d)
     float tdist;
     float tang;
     int self;
-    char *lay;
-    char *cc;
+    ObjLayout *lay;
+    ObjCharacter *cc;
     char *ccw;
     int keep;
     unsigned long flags;
@@ -407,11 +407,11 @@ static void func_00058000(int obj, char *d)
     lay = GetLayoutClass(self);
     cc = GetCharacterClass(self);
     keep = 0;
-    ccw = cc + 0x1C0;
-    if (*(int *)(cc + 0x960) != self) {
+    ccw = cc->anim;
+    if ((int)cc->controlSource != self) {
         int n;
         unsigned int *e;
-        char *rider;
+        ObjCharacter *rider;
         int i;
 
         maskFlags((unsigned long *)(d + 0x1C0),
@@ -419,28 +419,28 @@ static void func_00058000(int obj, char *d)
                   BIT(ScriptCtrlDef_SCRPlayerWeaponChangeExec));
         n = SH_HandleCutCtrlmodeListDEFAULT.n;
         e = SH_HandleCutCtrlmodeListDEFAULT.list;
-        rider = GetCharacterClass(*(int *)(cc + 0x960));
+        rider = GetCharacterClass((int)cc->controlSource);
         for (i = 0; i < n; i++, e++) {
-            if (*(int *)(rider + 0x750) == (int)dldResolve(e)) {
+            if (rider->controlMode == (int)dldResolve(e)) {
                 fp[2] = 0.0f;
                 break;
             }
         }
     }
     turn = fp[2];
-    if (self == *(int *)(cc + 0x960)) {
+    if (self == (int)cc->controlSource) {
         w->runTime = 0.0f;
-        w->runStartPos = **(u_long128 **)(lay + 0x134);
+        w->runStartPos = *(u_long128 *)lay->worldPos;
     } else {
         int m = MODE;
 
         if ((ControlMode_HORSE_WALK == m || ControlMode_HORSE_RUN_N == m || ControlMode_HORSE_TURN_RUN_N == m ||
              ControlMode_HORSE_RUN == m || ControlMode_HORSE_TURN_RUN == m) &&
-            *(char *)(cc + 0x530) != 0) {
+            *((char *)cc + 0x530) != 0) {
             w->runTime = w->runTime + DT;
         } else {
             w->runTime = 0.0f;
-            w->runStartPos = **(u_long128 **)(GetLayoutClass(self) + 0x134);
+            w->runStartPos = *(u_long128 *)((ObjLayout *)GetLayoutClass(self))->worldPos;
         }
     }
     w->lastTurn = w->turn;
@@ -458,7 +458,7 @@ static void func_00058000(int obj, char *d)
         for (i = 2; i >= 0; i--, t++) {
             if (*t >= zero) {
                 *t = *t + DT;
-                if (PRM[41] < *t) {
+                if (PRM->accelWindow < *t) {
                     *t = off;
                 }
             }
@@ -474,8 +474,8 @@ static void func_00058000(int obj, char *d)
         }
         *(int *)&w->accelTimes[0] = 0;
     }
-    if (w->accelTimes[2] != RO_0017D4A8 && w->accelTimes[2] <= PRM[41]) {
-        w->repeatAccelTime = PRM[43];
+    if (w->accelTimes[2] != RO_0017D4A8 && w->accelTimes[2] <= PRM->accelWindow) {
+        w->repeatAccelTime = PRM->repeatAccelTime;
         CTRL |= BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
     }
     if (w->repeatAccelTime > 0.0f) {
@@ -484,9 +484,9 @@ static void func_00058000(int obj, char *d)
     } else {
         w->repeatAccelTime = 0.0f;
     }
-    if (self != *(int *)(cc + 0x960) && func_0005B0E8() != 0) {
+    if (self != (int)cc->controlSource && func_0005B0E8() != 0) {
         w->slowDownTime = w->slowDownTime + DT;
-        if (PRM[5] < w->slowDownTime && ControlMode_HORSE_DEFAULT != MODE) {
+        if (PRM->slowDownWait < w->slowDownTime && ControlMode_HORSE_DEFAULT != MODE) {
             CTRL |= BIT(ScriptCtrlDef_SCRSlowDown);
         }
     } else {
@@ -516,7 +516,7 @@ static void func_00058000(int obj, char *d)
             }
         }
     }
-    if (self != *(int *)(cc + 0x960)) {
+    if (self != (int)cc->controlSource) {
         if (IS_RUN(MODE)) {
             float s = fp[2];
 
@@ -534,20 +534,20 @@ static void func_00058000(int obj, char *d)
                     b = w->yawInput - 0.3;
                 else if (w->yawInput < -0.3)
                     b = w->yawInput - -0.3;
-                a = getValueInterp(b * k, a, PRM[4], DT) / k;
+                a = getValueInterp(b * k, a, PRM->yawFilter, DT) / k;
                 if (a > 0.0f)
                     a = a + 0.3;
                 else if (a < 0.0f)
                     a = a + -0.3;
                 turn = a;
             } else {
-                turn = getValueInterp(w->yawInput, 0.0f, PRM[4], DT);
+                turn = getValueInterp(w->yawInput, 0.0f, PRM->yawFilter, DT);
             }
             turn = maxf(turn, -1.0f);
             turn = minf(turn, 1.0f);
         }
         if (IS_RUN(MODE) && tick == 0) {
-            float lim = *(float *)(cc + 0x5C4) * PRM[42];
+            float lim = cc->rateMax * PRM->overSpeedRate;
 
             if (lim < *(float *)(ccw + 0x1C)) {
                 CTRL |= BIT(ScriptCtrlDef_SCRSlowDown);
@@ -627,12 +627,12 @@ static void func_00058000(int obj, char *d)
                     }
                 }
             }
-            if (*(int *)(lay + 0x124) != 0) {
-                char *g = lay + 0xC0;
+            if (lay->hasParent != 0) {
+                char *g = (char *)lay + 0xC0;
 
                 if (ATTR(g) == 0x08000000 || pass == 1) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM[32]);
+                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[0]);
                         *(int *)(fp + 13) = 0;
                         w->walkShiftUp = 0;
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
@@ -644,7 +644,7 @@ static void func_00058000(int obj, char *d)
                     }
                 } else if (ATTR(g) == 0x0C000000 || pass == 2) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM[33]);
+                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[1]);
                         if (ControlMode_HORSE_RUN_N == MODE || ControlMode_HORSE_TURN_RUN_N == MODE ||
                             ControlMode_HORSE_RUN == MODE || ControlMode_HORSE_TURN_RUN == MODE) {
                             *(int *)(fp + 13) = 0;
@@ -656,7 +656,7 @@ static void func_00058000(int obj, char *d)
                     }
                 } else if (ATTR(g) == 0x10000000) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM[34]);
+                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[2]);
                     }
                 }
                 if ((ATTR(g) == 0x08000000 || ATTR(g) == 0x0C000000) && sel != 0) {
@@ -668,7 +668,7 @@ static void func_00058000(int obj, char *d)
                 }
             }
             {
-                if (keep != 0 || (self == *(int *)(cc + 0x960) && w->semiAutomatic == 0)) {
+                if (keep != 0 || (self == (int)cc->controlSource && w->semiAutomatic == 0)) {
                     fp[2] = turn;
                     w->yawInput = turn;
                     w->avoiding = 0;
@@ -684,19 +684,19 @@ static void func_00058000(int obj, char *d)
                     if (IS_RUN(m))
                         running = 1;
                 }
-                GetMotionNodeQuaternionPos(quat, dir, self, *(int *)(cc + 0x378), 1);
+                GetMotionNodeQuaternionPos(quat, dir, self, cc->rootNode, 1);
                 quatDir(dir, quat);
-                if (dir[1] < 0.0f || PHMotionKind_HORSE_DASH_START == *(int *)(cc + 0x1C0)) {
+                if (dir[1] < 0.0f || PHMotionKind_HORSE_DASH_START == *(int *)cc->anim) {
                     dir[1] = 0.0f;
                     vu0_normalize3(dir, dir);
                 }
                 vu0_cross(side, dir, YUnitVector);
                 vu0_normalize3(side, side);
-                vu0_scale3(side, side, PRM[2]);
+                vu0_scale3(side, side, PRM->halfWidth);
                 side[3] = 0.0f;
-                *(u_long128 *)start[0] = **(u_long128 **)(lay + 0x134);
-                vu0_scale3(end[0], dir, PRM[6]);
-                vu0_add3(end[0], end[0], *(void **)(lay + 0x134));
+                *(u_long128 *)start[0] = *(u_long128 *)lay->worldPos;
+                vu0_scale3(end[0], dir, PRM->runWall.avoidDist);
+                vu0_add3(end[0], end[0], lay->worldPos);
                 end[0][3] = 1.0f;
                 *(u_long128 *)start[1] = *(u_long128 *)start[0];
                 *(u_long128 *)end[1] = *(u_long128 *)end[0];
@@ -707,8 +707,8 @@ static void func_00058000(int obj, char *d)
                 vu0_sub4(start[2], start[2], side);
                 vu0_sub4(end[2], end[2], side);
                 {
-                    float half = PRM[6] * 0.5f;
-                    float r = fsqrt(PRM[2] * PRM[2] + half * half);
+                    float half = PRM->runWall.avoidDist * 0.5f;
+                    float r = fsqrt(PRM->halfWidth * PRM->halfWidth + half * half);
                     float rad;
                     void *cb;
                     void *cb3;
@@ -735,11 +735,11 @@ static void func_00058000(int obj, char *d)
                                                               cb, 0);
                         }
                         if (running && hit && (GetGeometryPointerCharColAttr(hit0) & 0x7C000000) == 0x04000000) {
-                            float *pr;
+                            HorseParam *pr;
 
                             GetGeometryPointerSurfaceYTopZMinusPlaneCoordQuaternion(slope, hit0);
                             pr = PRM;
-                            if (fabsf(GetTurnYAngleFromGlobalDir(slope, dir)) < pr[3]) {
+                            if (fabsf(GetTurnYAngleFromGlobalDir(slope, dir)) < pr->slopeAngle) {
                                 hit = 0;
                             }
                         }
@@ -751,17 +751,17 @@ static void func_00058000(int obj, char *d)
                     hit3 = ClipCollisionDirectCallBack(hit1, start[0], end[0], (char *)&gcGlobalVar + 0x234, 0, 0, 0,
                                                        cb3, 0);
                     if (running && hit3 && (GetGeometryPointerCharColAttr(hit1) & 0x7C000000) == 0x04000000) {
-                        float *pr;
+                        HorseParam *pr;
 
                         GetGeometryPointerSurfaceYTopZMinusPlaneCoordQuaternion(slope, hit1);
                         pr = PRM;
-                        if (fabsf(GetTurnYAngleFromGlobalDir(slope, dir)) < pr[3]) {
+                        if (fabsf(GetTurnYAngleFromGlobalDir(slope, dir)) < pr->slopeAngle) {
                             hit3 = 0;
                         }
                     }
-                    ReconstructCollisionEdgeLinkDBVWallFinder(*(int *)(cc + 0xE40), cc + 0xE20);
+                    ReconstructCollisionEdgeLinkDBVWallFinder(cc->edgeLinkDB, cc->finder);
                     for (i = 0; i < 3; i++) {
-                        if (ClipEdgeLinkDBFinder(edge, start[i], end[i], *(int *)(cc + 0xE40), 3.0f) != 0) {
+                        if (ClipEdgeLinkDBFinder(edge, start[i], end[i], cc->edgeLinkDB, 3.0f) != 0) {
                             hitB = i + 1;
                             break;
                         }
@@ -781,7 +781,7 @@ static void func_00058000(int obj, char *d)
                                  dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseShiftUp ||
                                  dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseSuperShiftUp)) {
                                 if (func_0005A750(self, (char *)hit0, (u_long128 *)edge, hitA, hitB, fp, d,
-                                        (unsigned int *)sel, PRM[35], &dist, &ang) != 0) {
+                                        (unsigned int *)sel, PRM->standWallDist, &dist, &ang) != 0) {
                                     *(int *)(fp + 13) = 0;
                                     *(int *)(fp + 14) = 0;
                                     *(int *)(fp + 15) = 0;
@@ -792,24 +792,26 @@ static void func_00058000(int obj, char *d)
                                     CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
                                     CTRL &= ~BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
                                     CTRL &= ~BIT(ScriptCtrlDef_SCRHorseKicked);
-                                } else if (dist < PRM[39] && PRM[40] < fabsf(ang * 57.29578f)) {
+                                } else if (dist < PRM->cancelDist && PRM->cancelAngle < fabsf(ang * 57.29578f)) {
                                     CTRL &= ~BIT(ScriptCtrlDef_SCRHorseRepeateAccele);
                                 }
                             }
                         } else if (ControlMode_HORSE_WALK == m || ControlMode_HORSE_TURN_WALK == m) {
                             if (slip != 0) {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[27], PRM[28],
-                                                    PRM[29], PRM[30], PRM[31], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->walkSlipWall.avoidDist, PRM->walkSlipWall.touchDist,
+                                    PRM->walkSlipWall.stopDist, PRM->walkSlipWall.stopAngle, PRM->slipWallStopDist,
+                                    (Owner *)d, (int)&dist, (int)&ang);
                             } else {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[14], PRM[15],
-                                                    PRM[16], PRM[17], PRM[18], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->walkWall.avoidDist, PRM->walkWall.touchDist,
+                                    PRM->walkWall.stopDist, PRM->walkWall.stopAngle, PRM->wallStopDist, (Owner *)d,
+                                    (int)&dist, (int)&ang);
                             }
                             if (sel != 0 &&
                                 dldResolve((unsigned int *)(sel + 4)) != (char *)ScriptCtrlDef_SCRHorseDash &&
                                 dldResolve((unsigned int *)(sel + 4)) != (char *)ScriptCtrlDef_SCRDash && res == 1 &&
-                                dist < PRM[39] && PRM[40] < fabsf(ang * 57.29578f)) {
+                                dist < PRM->cancelDist && PRM->cancelAngle < fabsf(ang * 57.29578f)) {
                                 *(int *)(fp + 13) = 0;
                                 *(int *)(fp + 14) = 0;
                                 *(int *)(fp + 15) = 0;
@@ -823,16 +825,18 @@ static void func_00058000(int obj, char *d)
                         } else if (ControlMode_HORSE_RUN_N == m || ControlMode_HORSE_TURN_RUN_N == m) {
                             if (slip != 0) {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[23], PRM[24], PRM[25],
-                                                    PRM[26], PRM[31], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->trotSlipWall.avoidDist, PRM->trotSlipWall.touchDist,
+                                    PRM->trotSlipWall.stopDist, PRM->trotSlipWall.stopAngle, PRM->slipWallStopDist,
+                                    (Owner *)d, (int)&dist, (int)&ang);
                             } else {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[10], PRM[11], PRM[12],
-                                                    PRM[13], PRM[18], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->trotWall.avoidDist, PRM->trotWall.touchDist,
+                                    PRM->trotWall.stopDist, PRM->trotWall.stopAngle, PRM->wallStopDist, (Owner *)d,
+                                    (int)&dist, (int)&ang);
                             }
                         } else if (ControlMode_HORSE_RUN == m || ControlMode_HORSE_TURN_RUN == m ||
                                    ControlMode_HORSE_RUN_STOP == m || ControlMode_HORSE_RUN_STOP_TURN == m) {
-                            if (PHMotionKind_HORSE_DASH_START == *(int *)(cc + 0x1C0)) {
+                            if (PHMotionKind_HORSE_DASH_START == *(int *)cc->anim) {
                                 float *plane = 0;
 
                                 if (hitB != 0) {
@@ -843,21 +847,21 @@ static void func_00058000(int obj, char *d)
                                     plane = GetGeometryPointerSurfacePlane(hit0);
                                 }
                                 if (plane != 0) {
-                                    float lim = *(float *)(cc + 0x400) * 57.29578f;
+                                    float lim = *(float *)((char *)cc + 0x400) * 57.29578f;
 
                                     if (lim <= fabsf(GetPlaneSlopeDegree(plane))) {
-                                        float *pr;
+                                        HorseParam *pr;
 
                                         func_0005BD98((void *)self, &tdist, &tang, target, plane);
                                         pr = PRM;
-                                        if (tdist < pr[36]) {
-                                            float a = pr[37] * 0.017453293f;
+                                        if (tdist < pr->dashWallDist) {
+                                            float a = pr->dashWallAngle * 0.017453293f;
                                             float lo = a + -3.1415926f;
 
                                             if (tang <= lo || 3.1415926f - a <= tang) {
                                                 int right = 0;
 
-                                                if (fabsf(fp[2]) <= pr[0]) {
+                                                if (fabsf(fp[2]) <= pr->yawDeadZone) {
                                                     if (lo <= tang) {
                                                         right = 1;
                                                     }
@@ -879,12 +883,14 @@ static void func_00058000(int obj, char *d)
                             }
                             if (slip != 0) {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[19], PRM[20],
-                                                    PRM[21], PRM[22], PRM[31], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->runSlipWall.avoidDist, PRM->runSlipWall.touchDist,
+                                    PRM->runSlipWall.stopDist, PRM->runSlipWall.stopAngle, PRM->slipWallStopDist,
+                                    (Owner *)d, (int)&dist, (int)&ang);
                             } else {
                                 res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
-                                        hit3, (Slot *)fp, PRM[6], PRM[7],
-                                                    PRM[8], PRM[9], PRM[18], (Owner *)d, (int)&dist, (int)&ang);
+                                    hit3, (Slot *)fp, PRM->runWall.avoidDist, PRM->runWall.touchDist,
+                                    PRM->runWall.stopDist, PRM->runWall.stopAngle, PRM->wallStopDist, (Owner *)d,
+                                    (int)&dist, (int)&ang);
                             }
                         }
                     }
@@ -893,7 +899,7 @@ static void func_00058000(int obj, char *d)
                     register float yaw asm("$f3") = w->wallHeading;
 
                     if (yaw != RO_0017D4AC) {
-                        if (PRM[0] <= fabsf(cur = fp[2]) ||
+                        if (PRM->yawDeadZone <= fabsf(cur = fp[2]) ||
                             (CTRL & (BIT(ScriptCtrlDef_SCRGoR) | BIT(ScriptCtrlDef_SCRGoL))) != 0) {
                             w->wallHeading = RO_0017D4AC;
                             yaw = RO_0017D4AC;
@@ -901,7 +907,7 @@ static void func_00058000(int obj, char *d)
                         if (yaw != RO_0017D4AC) {
                             float da;
 
-                            quatDir(target, cc + 0x470);
+                            quatDir(target, cc->motionQuat);
                             target[1] = 0.0f;
                             vu0_normalize3(target, target);
                             da = adjustAnglePI(w->wallHeading - iosGetATan2fExact(target[0], target[2]));
@@ -921,7 +927,7 @@ static void func_00058000(int obj, char *d)
                 }
                 on = w->avoiding;
                 if (on != 0) {
-                    if (fabsf(w->yawInput) < 0.3 || PRM[0] < fabsf(cur = fp[2])) {
+                    if (fabsf(w->yawInput) < 0.3 || PRM->yawDeadZone < fabsf(cur = fp[2])) {
                         w->avoiding = 0;
                         on = 0;
                         cur = fp[2];
@@ -975,8 +981,8 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
     return 0;
 }
 
-/* Horse turn input: picks a GoR/GoL script control bit from the turn angle, with a hold timer (0x41E8) before
-   reversing direction. The work fields go through an int/float union so the 0x41E4 store keeps its place before
+/* Horse turn input: picks a GoR/GoL script control bit from the turn angle, with a hold timer (turnTime) before
+   reversing direction. The work fields go through an int/float union so the store of turn keeps its place before
    the gcGlobalVar float load. */
 #define WU(m) (((LI *)&w->m)->i)
 #define WFU(m) (((LI *)&w->m)->f)
@@ -989,7 +995,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
     char *p;
     float r;
     float thr;
-    char *g;
+    GlobalVar *g;
     float thr2;
 
     w = GetSCRCharaAIWorkPtr(obj);
@@ -997,27 +1003,27 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
     p = *(char **)(cc->anim);
     if (!(CTRLU & (BIT(ScriptCtrlDef_SCRGoR) | BIT(ScriptCtrlDef_SCRGoL)))) {
         if ((float)*(int *)(p + 0x74) != 0.0f) {
-            g = (char *)&gcGlobalVar;
+            g = &gcGlobalVar;
             thr = 0.008726647f;
-            r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(g + 0x190),
+            r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, g->dt,
                                  cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
             if (r != 0.0f) {
                 WU(turn) = 0;
                 if (thr < ang) {
-                    if (fabsf(in[2]) <= *w->param && in[2] <= r) {
+                    if (fabsf(in[2]) <= w->param->yawDeadZone && in[2] <= r) {
                         if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
                             WU(turn) = WU(lastTurn);
-                            WFU(turnTime) = WFU(turnTime) + *(float *)(g + 0x180);
+                            WFU(turnTime) = WFU(turnTime) + g->delta;
                         } else {
                             WFU(turnTime) = 0.0f;
                             WU(turn) = 1;
                         }
                     }
                 } else if (ang < -thr) {
-                    if (fabsf(in[2]) <= *w->param && -r <= in[2]) {
+                    if (fabsf(in[2]) <= w->param->yawDeadZone && -r <= in[2]) {
                         if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
                             WU(turn) = WU(lastTurn);
-                            WFU(turnTime) = WFU(turnTime) + *(float *)(g + 0x180);
+                            WFU(turnTime) = WFU(turnTime) + g->delta;
                         } else {
                             WFU(turnTime) = 0.0f;
                             WU(turn) = 2;
@@ -1039,20 +1045,20 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
             WU(turn) = 0;
             thr2 = 0.052359876f;
             if (thr2 < ang) {
-                if (fabsf(in[2]) <= *w->param) {
+                if (fabsf(in[2]) <= w->param->yawDeadZone) {
                     if (WU(lastTurn) == 2 && WFU(turnTime) < 2.0f) {
                         WU(turn) = WU(lastTurn);
-                        WFU(turnTime) = WFU(turnTime) + *(float *)((char *)&gcGlobalVar + 0x180);
+                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.delta;
                     } else {
                         WFU(turnTime) = 0.0f;
                         WU(turn) = 1;
                     }
                 }
             } else if (ang < -thr2) {
-                if (fabsf(in[2]) <= *w->param) {
+                if (fabsf(in[2]) <= w->param->yawDeadZone) {
                     if (WU(lastTurn) == 1 && WFU(turnTime) < 2.0f) {
                         WU(turn) = WU(lastTurn);
-                        WFU(turnTime) = WFU(turnTime) + *(float *)((char *)&gcGlobalVar + 0x180);
+                        WFU(turnTime) = WFU(turnTime) + gcGlobalVar.delta;
                     } else {
                         WFU(turnTime) = 0.0f;
                         WU(turn) = 2;
@@ -1124,7 +1130,7 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
     if (scr != 0 && dldResolve(scr + 1) == (char *)ScriptCtrlDef_SCRHorseDash)
         goto stm;
     r = p60[2];
-    if (__builtin_fabsf(r) <= *ai->param) {
+    if (__builtin_fabsf(r) <= ai->param->yawDeadZone) {
     stm:
         st = ai->lastTurn;
         if (0 <= ang) {
@@ -1139,7 +1145,7 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
             if (st == 1 && ai->turnTime < 2.0f) {
                 ai->turn = 1;
             add:
-                ai->turnTime += *(float *)((char *)&gcGlobalVar + 0x180);
+                ai->turnTime += gcGlobalVar.delta;
             } else {
                 ai->turnTime = 0;
                 ai->turn = 2;
@@ -1192,7 +1198,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
     hit = 0;
-    r = ai->param[1];
+    r = ai->param->wallAngle;
     if (skip != 0)
         r = 0;
     func_0005BD98(obj, &dist, &ang, tgt, plane);
@@ -1214,7 +1220,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                 right = 0;
             else {
                 s = slot[2];
-                if (__builtin_fabsf(s) <= ai->param[0]) {
+                if (__builtin_fabsf(s) <= ai->param->yawDeadZone) {
                     if (0 < ang)
                         right = 1;
                     else
@@ -1248,7 +1254,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
                     right = 1;
                 else if (!CTRLBIT(d, ScriptCtrlDef_SCRGoL)) {
                     s = slot[2];
-                    if (__builtin_fabsf(s) <= ai->param[0]) {
+                    if (__builtin_fabsf(s) <= ai->param->yawDeadZone) {
                         if (lo <= ang)
                             right = 1;
                     } else {
@@ -1271,7 +1277,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     if (dist <= f12 && hit == 0) {
         hit = 1;
         if (skip == 0 && dist <= f13) {
-            float u = ai->param[0x98 / 4] * DEG;
+            float u = ai->param->touchAngle * DEG;
 
             if (u < a) {
                 *(unsigned long *)(ctrl + 0x1C0) |= 1L << ScriptCtrlDef_SCRHorseTouchWallR->status;
@@ -1642,8 +1648,8 @@ void nico_blankHorseStart(void)
     *(char **)(c + 0x1200) = w;
     *(int *)(w + 0x4248) = 0;
     cc = GetCharacterClass(th);
-    if (*(void **)(cc + 0xE40) != 0) {
-        SetCollisionEdgeLinkDBFinderCollectStatus(*(void **)(cc + 0xE40), 0, 0, YUnitVector,
+    if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {
+        SetCollisionEdgeLinkDBFinderCollectStatus((void *)((ObjCharacter *)cc)->edgeLinkDB, 0, 0, YUnitVector,
                 (void (*)(void))T_0005C0C0, 3.0f);
         cc[0xAA0] = 1;
         cc[0xB10] = 1;

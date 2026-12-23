@@ -41,7 +41,9 @@ typedef struct ScriptCtrlDef {
 } ScriptCtrlDef;
 
 typedef struct GlobalVar {
-    char pad0[0x190];
+    char pad0[0x180];
+    float delta; /* 0x180 */
+    char pad184[0xC];
     float dt; /* 0x190 */
     char pad194[0x314 - 0x194];
     int key[10]; /* 0x314: game button bit numbers */
