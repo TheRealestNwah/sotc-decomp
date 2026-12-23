@@ -1,4 +1,0 @@
-void reflectionInit(void)
-{
-
-}

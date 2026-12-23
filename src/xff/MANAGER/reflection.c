@@ -1,3 +1,4 @@
+/* Reflections: the frame mirrored through a chain of scratch surfaces. */
 #include "manager/bg_end.h"
 
 typedef struct {
@@ -23,6 +24,7 @@ extern DrawContext *iosGetRootDC(void);
 extern float iosGetSinf(float);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
+extern void iosSetRootDC(void);
 extern unsigned long *gsRegBegin(void);
 extern void gsReg(long reg, long data);
 extern void gsRegEnd(void);
@@ -77,7 +79,10 @@ static inline unsigned long scissor(int width, int height)
     return ((unsigned long)(width - 1) << 16) | ((unsigned long)(height - 1) << 48);
 }
 
-static inline int clampU(int u) { return u < 0 ? 0 : u; }
+static inline int clampU(int u)
+{
+    return u < 0 ? 0 : u;
+}
 
 /* Draws one tile of the wave: a w by h piece of the texture at (u, v), in a centred square. */
 static inline void drawStrip(int x, int y, int size, int u, int v, int w, int h)
@@ -269,4 +274,21 @@ void reflectionBegin(float speed)
     gsReg(0x48, 0x51001);
     gsRegEnd();
     iosDlPopLayer();
+}
+
+void reflectionEnd(void)
+{
+    iosDlPushLayer(0xF);
+    texResetVRAMRequest(0);
+    iosSetRootDC();
+    iosDlPopLayer();
+}
+
+void *getRefBlurLevel(void)
+{
+    return &D_001360F0;
+}
+
+void reflectionInit(void)
+{
 }
