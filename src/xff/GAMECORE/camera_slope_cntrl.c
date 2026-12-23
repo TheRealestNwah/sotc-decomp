@@ -73,7 +73,7 @@ extern float iosGetACosfExact(float);
 extern int player_collision_check_direct_water_surface_plus(void *, void *, void *, void *, void *, int);
 
 static void reset_cliff_rise_probe(void *p);
-static void probe_cliff_rise(char *p, CameraWork *cam, Vec *dir, void *c, float dt);
+static void probe_cliff_rise(SlopeCntrl *p, CameraWork *cam, Vec *dir, void *c, float dt);
 static void update_slope_pitch(CamYaw *p, CamLimit **lp);
 static void update_cliff_rise_slope(SlopeCntrl *p, void *a, void *dir, void *c, float f);
 static void update_ground_slope(SlopeCntrl *a, Word *b, void *c);
@@ -83,14 +83,6 @@ static int check_probe_collision(void *a, void *b, void *c, CameraWork *cam, voi
 static float get_scaled_excess_angle(float a, float b, float c);
 static float snap_angle_to_step(float ref, float val, float step);
 
-#define I(o) (*(int *)((char *)p + (o)))
-
-#define F(o) (*(float *)((char *)p + (o)))
-
-#define Q(o) (*(s128 *)((char *)p + (o)))
-
-#define V(o) (*(s128 *)(p + (o)))
-
 static inline int curStatus(char *sm)
 {
     return *(int *)(sm + 8);
@@ -98,36 +90,36 @@ static inline int curStatus(char *sm)
 
 static void reset_cliff_rise_probe(void *p)
 {
-    I(0x140) = 0;
-    I(0x144) = 0;
-    F(0x148) = 3.4028235e38f;
-    I(0x14C) = 0;
-    I(0x150) = 0;
-    Q(0x160) = ZeroPoint;
-    I(0x170) = 0;
-    I(0x174) = 0;
-    Q(0x180) = ZeroPoint;
-    Q(0x190) = ZeroPoint;
-    Q(0x1A0) = ZeroPoint;
-    Q(0x1B0) = ZeroPoint;
-    I(0x1C0) = 0;
-    Q(0x1D0) = ZeroPoint;
-    I(0x1E0) = 0;
-    I(0x1E4) = 0;
-    I(0x1E8) = 0;
-    F(0x1EC) = 1.0f;
-    I(0x1F0) = 0;
-    F(0x1F8) = 1.0f;
-    F(0x1F4) = 1.0f;
-    I(0x1FC) = 5;
-    Q(0x200) = ZeroPoint;
-    Q(0x210) = ZeroPoint;
-    I(0x220) = 0;
-    Q(0x230) = ZeroPoint;
-    Q(0x240) = ZeroPoint;
-    Q(0x250) = ZeroPoint;
-    I(0x260) = 0;
-    Q(0x270) = ZeroPoint;
+    *(int *)((char *)p + 0x140) = 0;
+    *(int *)((char *)p + 0x144) = 0;
+    *(float *)((char *)p + 0x148) = 3.4028235e38f;
+    *(int *)((char *)p + 0x14C) = 0;
+    *(int *)((char *)p + 0x150) = 0;
+    *(s128 *)((char *)p + 0x160) = ZeroPoint;
+    *(int *)((char *)p + 0x170) = 0;
+    *(int *)((char *)p + 0x174) = 0;
+    *(s128 *)((char *)p + 0x180) = ZeroPoint;
+    *(s128 *)((char *)p + 0x190) = ZeroPoint;
+    *(s128 *)((char *)p + 0x1A0) = ZeroPoint;
+    *(s128 *)((char *)p + 0x1B0) = ZeroPoint;
+    *(int *)((char *)p + 0x1C0) = 0;
+    *(s128 *)((char *)p + 0x1D0) = ZeroPoint;
+    *(int *)((char *)p + 0x1E0) = 0;
+    *(int *)((char *)p + 0x1E4) = 0;
+    *(int *)((char *)p + 0x1E8) = 0;
+    *(float *)((char *)p + 0x1EC) = 1.0f;
+    *(int *)((char *)p + 0x1F0) = 0;
+    *(float *)((char *)p + 0x1F8) = 1.0f;
+    *(float *)((char *)p + 0x1F4) = 1.0f;
+    *(int *)((char *)p + 0x1FC) = 5;
+    *(s128 *)((char *)p + 0x200) = ZeroPoint;
+    *(s128 *)((char *)p + 0x210) = ZeroPoint;
+    *(int *)((char *)p + 0x220) = 0;
+    *(s128 *)((char *)p + 0x230) = ZeroPoint;
+    *(s128 *)((char *)p + 0x240) = ZeroPoint;
+    *(s128 *)((char *)p + 0x250) = ZeroPoint;
+    *(int *)((char *)p + 0x260) = 0;
+    *(s128 *)((char *)p + 0x270) = ZeroPoint;
 }
 
 void CAM_doit_slope_cntrl(SlopeCntrl *w, CameraWork *cam, int mode, float dt)
@@ -159,7 +151,7 @@ void CAM_doit_slope_cntrl(SlopeCntrl *w, CameraWork *cam, int mode, float dt)
  * camera point and its weight; state 3 checks the step beyond it. States 4 and 5 publish the result to
  * p+0x160 and arm the hold timer at p+0x150. The step count at prm+0x114 is read through an int/float
  * union so gcc keeps it after the float copies, and LERP moves its factor through $t0 inside the asm. */
-static void probe_cliff_rise(char *p, CameraWork *cam, Vec *dir, void *c, float dt)
+static void probe_cliff_rise(SlopeCntrl *p, CameraWork *cam, Vec *dir, void *c, float dt)
 {
     Hit hit;
     Vec b;
@@ -182,157 +174,157 @@ static void probe_cliff_rise(char *p, CameraWork *cam, Vec *dir, void *c, float 
 
     ok = is_cliff_rise_ok_camera_place_status(cam->placeStatus, cam);
     if (ok == 1) {
-        s = I(0x140);
+        s = p->x140;
         done = 0;
         if (s == 0) {
-            q = p + 0xC0;
+            q = p->x0C0;
             if (*(int *)(q + 8) == 1) {
-                if (GetPlaneSlopeDegree(p + 0xE0) <= 80.0f) {
+                if (GetPlaneSlopeDegree(p->x0C0 + 0x20) <= 80.0f) {
                     prm = *(char **)cam;
                     k = 0.0174532925f;
-                    F(0x1E8) = *(float *)(prm + 0x100) * k;
-                    F(0x1EC) = *(float *)(prm + 0x104);
-                    F(0x1F0) = *(float *)(prm + 0x108) * k;
-                    F(0x1F4) = *(float *)(prm + 0x10C);
-                    F(0x1F8) = *(float *)(prm + 0x110);
-                    I(0x1FC) = ((union { int i; float f; } *)(prm + 0x114))->i;
+                    p->x1E8 = *(float *)(prm + 0x100) * k;
+                    p->x1EC = *(float *)(prm + 0x104);
+                    p->x1F0 = *(float *)(prm + 0x108) * k;
+                    p->x1F4 = *(float *)(prm + 0x10C);
+                    p->x1F8 = *(float *)(prm + 0x110);
+                    p->x1FC = ((union { int i; float f; } *)(prm + 0x114))->i;
                     if (is_cliff_rise_delay_camera_place_status(cam->placeStatus) == 1) {
-                        F(0x1F4) = F(0x1F4) * 0.6f;
-                        F(0x1F8) = F(0x1F8) * 0.6f;
+                        p->x1F4 = p->x1F4 * 0.6f;
+                        p->x1F8 = p->x1F8 * 0.6f;
                     }
-                    V(0x180) = *(s128 *)(q + 0x40);
-                    vu0_scale3(&t, dir, F(0x1F4));
-                    vu0_add3(p + 0x190, p + 0x180, &t);
-                    if (player_collision_check_direct(&hit, p + 0x180, p + 0x190, c, CAM_get_target_riding_obj(cam->target), 1) == 1)
-                        vu0_lerp3(p + 0x190, &hit.pos, p + 0x180, 0.95f);
-                    I(0x140) = 1;
-                    V(0x1A0) = *(s128 *)(q + 0x30);
-                    I(0x144) = 0;
-                    F(0x1C0) = 0.0f;
+                    p->x180.q = *(s128 *)(q + 0x40);
+                    vu0_scale3(&t, dir, p->x1F4);
+                    vu0_add3(p->x190, (char *)&p->x180, &t);
+                    if (player_collision_check_direct(&hit, &p->x180, p->x190, c, CAM_get_target_riding_obj(cam->target), 1) == 1)
+                        vu0_lerp3(p->x190, &hit.pos, (char *)&p->x180, 0.95f);
+                    p->x140 = 1;
+                    p->x1A0.q = *(s128 *)(q + 0x30);
+                    p->x144 = 0;
+                    p->x1C0 = 0.0f;
                 } else {
                     reset_cliff_rise_probe(p);
                 }
             }
         } else if (s == 1) {
-            n = I(0x144);
+            n = p->x144;
             fail = 0;
-            if (n < I(0x1FC)) {
-                vu0_sub3(&u, p + 0x190, p + 0x180);
-                vu0_scale3(&u, &u, (float)(I(0x144) + 1) / (float)I(0x1FC));
-                vu0_add3(&a, p + 0x180, &u);
-                d = vu0_distXZ(p + 0x180, &a);
+            if (n < p->x1FC) {
+                vu0_sub3(&u, p->x190, (char *)&p->x180);
+                vu0_scale3(&u, &u, (float)(p->x144 + 1) / (float)p->x1FC);
+                vu0_add3(&a, (char *)&p->x180, &u);
+                d = vu0_distXZ(&p->x180, &a);
                 k = iosGetTanf(1.04719755f);
                 b.q = a.q;
-                b.y = F(0x1A4) - d * k;
+                b.y = p->x1A0.f[1] - d * k;
                 if (check_probe_collision(&hit, &a, &b, cam, c) == 1) {
-                    h = F(0x1A4) - hit.pos.y;
+                    h = p->x1A0.f[1] - hit.pos.y;
                     if (0.0f < h) {
                         float at = iosGetATanfExact(h / d);
-                        if (F(0x1C0) < at) {
-                            F(0x1C0) = at;
-                            V(0x1B0) = hit.pos.q;
+                        if (p->x1C0 < at) {
+                            p->x1C0 = at;
+                            p->x1B0.q = hit.pos.q;
                         }
                     }
-                    V(0x230) = hit.pos.q;
-                    I(0x220) = 1;
+                    p->x230.q = hit.pos.q;
+                    p->x220 = 1;
                 } else {
                     fail = 1;
-                    F(0x1C0) = 1.04719755f;
-                    V(0x1B0) = b.q;
-                    I(0x220) = 0;
+                    p->x1C0 = 1.04719755f;
+                    p->x1B0.q = b.q;
+                    p->x220 = 0;
                 }
-                V(0x210) = b.q;
-                V(0x200) = a.q;
-                I(0x144) = I(0x144) + 1;
-                n = I(0x144);
+                p->x210.q = b.q;
+                p->x200.q = a.q;
+                p->x144 = p->x144 + 1;
+                n = p->x144;
             }
-            if (n >= I(0x1FC))
+            if (n >= p->x1FC)
                 fail = 1;
             if (fail == 1) {
-                if (F(0x1C0) > F(0x1E8))
-                    I(0x140) = 2;
+                if (p->x1C0 > p->x1E8)
+                    p->x140 = 2;
                 else
-                    I(0x140) = 5;
+                    p->x140 = 5;
             }
         } else if (s == 2) {
-            b.q = V(0x1A0);
+            b.q = p->x1A0.q;
             b.y = b.y - 0.1f;
-            a.q = V(0x1B0);
+            a.q = p->x1B0.q;
             {
-                float tn = iosGetTanf(F(0x1E8));
+                float tn = iosGetTanf(p->x1E8);
                 float dd;
-                dd = vu0_distXZ(p + 0x1A0, p + 0x1B0);
-                a.y = F(0x1A4) - tn * dd - 0.1f;
+                dd = vu0_distXZ(&p->x1A0, &p->x1B0);
+                a.y = p->x1A0.f[1] - tn * dd - 0.1f;
             }
             if (player_collision_check_direct(&hit, &a, &b, c, CAM_get_target_riding_obj(cam->target), 1) == 1) {
-                V(0x1D0) = hit.pos.q;
+                p->x1D0.q = hit.pos.q;
             } else {
                 vu0_sub3(&t, &b, &a);
                 vu0_scale3(&t, &t, 0.99f);
-                vu0_add3(p + 0x1D0, &a, &t);
+                vu0_add3((char *)&p->x1D0, &a, &t);
             }
             {
                 float dd;
-                dd = vu0_distXZ(p + 0x1A0, p + 0x1D0);
-                lo = F(0x1F8);
+                dd = vu0_distXZ(&p->x1A0, &p->x1D0);
+                lo = p->x1F8;
                 if (dd <= lo)
-                    F(0x1E0) = 1.0f;
+                    p->x1E0 = 1.0f;
                 else
-                    F(0x1E0) = 1.0f - (dd - lo) / (F(0x1F4) - lo);
+                    p->x1E0 = 1.0f - (dd - lo) / (p->x1F4 - lo);
             }
-            F(0x1E4) = F(0x1C0);
-            I(0x140) = 3;
-            V(0x240) = a.q;
-            V(0x250) = b.q;
-            I(0x260) = 1;
-            V(0x270) = V(0x1D0);
+            p->x1E4 = p->x1C0;
+            p->x140 = 3;
+            p->x240.q = a.q;
+            p->x250.q = b.q;
+            p->x260 = 1;
+            p->x270.q = p->x1D0.q;
         } else if (s == 3) {
-            e = F(0x1F4) / (float)I(0x1FC);
-            vu0_sub3(&t, p + 0x1B0, p + 0x1A0);
+            e = p->x1F4 / (float)p->x1FC;
+            vu0_sub3(&t, (char *)&p->x1B0, (char *)&p->x1A0);
             t.y = 0.0f;
             {
                 float ln;
                 ln = vu0_length3(&t);
                 vu0_scale3(&t, &t, e / ln);
             }
-            vu0_add3(&b, p + 0x1D0, &t);
-            b.y = b.y - iosGetTanf(F(0x1E8)) * e;
-            r = player_collision_check_direct(&hit, p + 0x1D0, &b, c, CAM_get_target_riding_obj(cam->target), 1);
+            vu0_add3(&b, (char *)&p->x1D0, &t);
+            b.y = b.y - iosGetTanf(p->x1E8) * e;
+            r = player_collision_check_direct(&hit, &p->x1D0, &b, c, CAM_get_target_riding_obj(cam->target), 1);
             if (r == 1) {
-                I(0x140) = 5;
-                I(0x2A0) = r;
-                V(0x2B0) = hit.pos.q;
+                p->x140 = 5;
+                p->x2A0 = r;
+                p->x2B0.q = hit.pos.q;
             } else {
-                I(0x2A0) = 0;
-                I(0x140) = 4;
+                p->x2A0 = 0;
+                p->x140 = 4;
             }
-            V(0x280) = V(0x1D0);
-            V(0x290) = b.q;
+            p->x280.q = p->x1D0.q;
+            p->x290.q = b.q;
         }
-        s = I(0x140);
+        s = p->x140;
         if (s == 4) {
             done = 1;
         } else if (s == 5) {
             done = 1;
-            V(0x1D0) = ZeroPoint;
-            F(0x1E0) = 0.0f;
-            F(0x1E4) = 0.0f;
+            p->x1D0.q = ZeroPoint;
+            p->x1E0 = 0.0f;
+            p->x1E4 = 0.0f;
         }
         if (done == 1) {
-            I(0x14C) = 1;
-            V(0x160) = V(0x1D0);
-            F(0x170) = F(0x1E0);
-            F(0x174) = F(0x1E4);
-            F(0x150) = 0.0f;
-            I(0x140) = 0;
-        } else if (I(0x14C) == 1) {
-            F(0x150) = F(0x150) + dt;
-            if (1.0f <= F(0x150)) {
-                I(0x14C) = 0;
-                F(0x150) = 0.0f;
+            p->x14C = 1;
+            p->x160.q = p->x1D0.q;
+            p->x170 = p->x1E0;
+            p->x174 = p->x1E4;
+            p->x150 = 0.0f;
+            p->x140 = 0;
+        } else if (p->x14C == 1) {
+            p->x150 = p->x150 + dt;
+            if (1.0f <= p->x150) {
+                p->x14C = 0;
+                p->x150 = 0.0f;
             }
         } else {
-            F(0x150) = 0.0f;
+            p->x150 = 0.0f;
         }
     } else {
         reset_cliff_rise_probe(p);
