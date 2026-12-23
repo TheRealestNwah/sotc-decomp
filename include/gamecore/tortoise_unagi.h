@@ -2,6 +2,7 @@
 #define GAMECORE_TORTOISE_UNAGI_H
 
 #include "script_ctrl_work.h"
+#include "stage_layout.h"
 
 typedef struct {
     int pad0;
