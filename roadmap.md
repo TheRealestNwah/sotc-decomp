@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-12-16.
+Last reviewed: 2026-12-23.
 
 Planned work before 1.0 lives here. Keep this file current as plans change and
 work lands. Community requests come in as feature-request issues on GitHub
@@ -22,8 +22,8 @@ work, not a release-date or feature commitment.
 ## The road to 1.0
 
 1.0 is a playable Native port on Windows x64: a new game through all 16
-colossi to the credits, with audio, saves and controller input, agreeing with
-the gating Reference runs ([ADR 0019](docs/adr/0019-one-point-zero-is-a-playable-port.md)).
+colossi to the credits, with audio, saves and controller input, 16:9 and a locked
+60 FPS, agreeing with the gating Reference runs ([ADR 0019](docs/adr/0019-one-point-zero-is-a-playable-port.md)).
 Two tracks run side by side: matching and Source cleanup (the default for
 autonomous work), and Platform layer groundwork (when the owner asks for it).
 See the [README](README.md#status) for Matched function counts and
@@ -82,11 +82,41 @@ The port replays the boot-to-title Reference run, matching the state map frame
 by frame, and its title-frame screenshot is visually close to PCSX2's. Floats
 are compared with tolerances ([ADR 0018](docs/adr/0018-native-floats-compared-with-tolerances.md)).
 
+Phases, in order. Every change to `src/` or `include/` still passes the local
+byte-for-byte `ninja check`.
+
+**Phase A: foundation** (one worker, since it touches shared files)
+
+- [ ] Prototype the address space of
+  [ADR 0020](docs/adr/0020-port-memory-below-2gb.md): low image base, EE RAM and
+  scratchpad at PS2 addresses, fiber stacks below 2 GB. Accept or replace the ADR.
+- [ ] A CMake target that compiles all Game code with `TARGET_PC`, and reports
+  how many files compile.
+- [ ] Shared headers for what every module needs: SDK structures, register pins
+  and compiler barriers that vanish on the port, and the VU0 helper interface.
+- [ ] Prototype loading one module's data from the Disc image and binding the C
+  `extern`s to it ([ADR 0021](docs/adr/0021-module-data-from-the-owners-disc.md)).
+
+**Phase B: everything compiles and links** (up to three workers, one per module)
+
+- [ ] VU0 inline assembly rewritten as C helpers with tests.
+- [ ] Direct hardware register access behind the build macro.
+- [ ] Every Game code file compiles.
+- [ ] All three modules link, with stubs that stop loudly for anything missing.
+
+**Phase C: boot to the title screen**
+
+- [ ] The port's main program: start the Game code directly (no module loader,
+  IOP reboot or exception screen), with the adapters in `port/sdk/`.
+- [ ] Owner records the boot-to-title Reference run (can happen during A and B).
+- [ ] Fix until the run agrees. Original bugs are fixed only where they crash or
+  break the port; the rest keep behaving as they did.
+
 ### M4: the first colossus is playable
 
 The port agrees with the new-game-to-first-colossus and first-fight Reference runs.
 
-### M5: full playthrough (1.0)
+### M5: full playthrough
 
 The port agrees with all 20 gating Reference runs.
 
@@ -96,6 +126,15 @@ The port agrees with all 20 gating Reference runs.
   [AI damage checks reading before a null guard (#490)](https://github.com/TheRealestNwah/sotc-decomp/issues/490),
   and [sequence stop using uncaptured interrupt state (#708)](https://github.com/TheRealestNwah/sotc-decomp/issues/708).
   Preserve exact original behavior during the matching phase.
+
+### M6: 16:9 and 60 FPS (1.0)
+
+The original timing and picture stay selectable, so Reference runs still compare.
+
+- [ ] Game logic at a locked 60 FPS; find and fix code that assumes 30. The game
+  mostly times movement by elapsed time, but this is untested.
+- [ ] 16:9 through the game's own widescreen option, drawn at the window's
+  resolution.
 
 ## Native port
 
@@ -219,7 +258,7 @@ now, so it fits them without rework:
 [Feature request #498](https://github.com/TheRealestNwah/sotc-decomp/issues/498)
 asks for Xbox-style controls, keyboard/mouse input, improved textures and
 anti-aliasing, FSR, uncapped frame rates, and a launcher section for patches and
-mods. These are Port features, considered only after 1.0; they are not accepted 1.0
-requirements.
+mods. Apart from the controller input, 16:9 and 60 FPS already in 1.0, these are
+Port features, considered only after 1.0.
 
 A release or tag still requires explicit maintainer permission.

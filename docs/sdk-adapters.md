@@ -467,7 +467,7 @@ Reads complete before the call returns, so the calling thread doesn't block
 where it would on the PS2, and other threads don't run during the read. Same
 inputs still give the same run (ADR 0014). Whether boot-to-title depends on
 reads taking time is a question for the Reference run (see
-[open questions](#open-questions-for-the-owner)).
+[owner decisions](#owner-decisions)).
 
 ### libpad2, libvib, libdbc
 
@@ -703,33 +703,16 @@ Boot to title first; saves last.
    `sdk_hostfs.c` (UTF-8 host paths, crash-safe replace), tested by
    `test_sdk_mc2` and `test_sdk_hostfs`.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **Synchronous disc reads.** `sceCdRead` completing before it returns keeps
-   runs deterministic but lets the reading thread run on where the PS2 would
-   switch to another thread for the read's duration. If the boot-to-title
-   Reference run shows frame-timing differences that trace to loads, reads
-   could instead block the thread for a modelled time on the virtual clock.
-   Keep synchronous reads until a Reference run says otherwise?
-2. **Which Loader Game code runs on the port.** The Loader's xff loader
-   (`ResolveRelocation`, `MoveElf`, `loaderLoop`), its IOP reboot and module
-   loading, and its exception screen do jobs the port does differently: the
-   Game modules are linked in, not loaded. The adapters above let that code
-   link and run harmlessly, but deciding which of it the port calls at all is
-   a design decision for M3, not an SDK question.
-3. **Game code's SDK structure declarations.** Matched C declares SDK
-   structures with padding (`char pad0[0x24]; void *serve;` for the RPC
-   client), which only fits a 32-bit build. On the port these declarations
-   need the adapters' real structures (`sdk_sif.h`), through the build macro
-   or Source cleanup headers. The same goes for the adapters' prototypes
-   where the port's differ from the SDK's (IOP addresses as `uint32_t`, not
-   `void *`) and for matched C that calls libgcc's soft-double helpers by
-   name. That is a Game code change for M3: should it go behind the build
-   macro in each file, or wait for Source cleanup's shared headers?
-4. **The second memory card slot.** Card 1 (port 3) starts out of its slot,
-   so a player sees one card unless the host inserts the second. Should the
-   port offer a second card at all (an option, or always present)?
-5. **Erasing saves.** Format and Unformat delete the card folder, as on a
-   PS2. Should the port keep a backup of the folder (for example a dated
-   copy beside it) before erasing, in case the game's format prompt is
-   accepted by mistake?
+Answered 2026-12-23.
+
+1. **Synchronous disc reads** stay, unless a Reference run shows a timing
+   difference that traces to loads.
+2. **Loader Game code.** The port skips the module loader, IOP reboot and
+   exception screen and starts the Game code directly.
+3. **SDK structure declarations** move to shared headers, not per-file
+   conditionals.
+4. **Second memory card slot.** Card 1 stays out by default.
+5. **Erasing saves.** Format and Unformat keep a dated backup of the card folder
+   (not implemented yet).

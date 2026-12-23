@@ -13,7 +13,7 @@ The aim is C source that compiles back to a byte-identical copy of the Original 
 - The Loader `SCUS_974.72` (1,038 functions) splits with [splat](https://github.com/ethteck/splat) and **rebuilds byte-for-byte** from assembly (`ninja check` passes).
 - Almost all Game code is in the three Game modules (`KERNEL.XFF`, `MANAGER.XFF`, `GAMECORE.XFF`; custom `xff2` format, see [docs/xff2.md](docs/xff2.md)). All three rebuild byte-for-byte, including headers and tables. The original table-layout and loader metadata still come from the Original files.
 - Compiler identified: Sony `ee-gcc` 2.96, `-O2 -G0` (see [docs/findings.md](docs/findings.md)).
-- Matched functions are in `src/xff/` and are spliced into the Game modules; the full build still matches. The Native port hasn't started.
+- Matched functions are in `src/xff/` and are spliced into the Game modules; the full build still matches. Work on the Native port has started: see the [roadmap](roadmap.md).
 
 <!-- progress:start -->
 | Stage | Done | Total | Progress |

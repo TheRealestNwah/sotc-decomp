@@ -1,0 +1,3 @@
+# Load the Game modules' data from the owner's disc image
+
+Much of the Game modules' static data is only referenced by the matched C (`extern` declarations), not defined in it: the bytes stay in the Original files. The Native port loads those data sections from the Game modules on the owner's Disc image at startup, applies their relocations, pointing function references at the port's own functions, and resolves the C `extern`s to the loaded addresses. No game data is added to the repo or to a release ([ADR 0008](0008-assets-from-the-owners-disc-image.md)). Writing the data out as C was rejected: it is a large job and would publish game content.

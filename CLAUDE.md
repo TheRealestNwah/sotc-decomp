@@ -8,7 +8,7 @@ Matching decompilation of Shadow of the Colossus (PS2, NTSC-U `SCUS-97472`), wit
 
 Unless the owner specifies a task or another stopping condition, a request to work autonomously means to continue through the backlog until usage is exhausted. Follow any requested issue order, record phase or evidence blockers before advancing, and continue to the next actionable item after each investigation or merge. An arbitrary batch boundary is not a stopping condition.
 
-Autonomous work means matching and Source cleanup, never port work unless the owner asks for it. Pick work by Source group, in the order `docs/unmatched.md` lists them: the groups with the fewest unmatched functions first, then the groups the port needs first to boot. Within a group, start with the Parked attempts with the fewest diffs. Once every function in a group is matched, its Source cleanup PR comes next (see "Source cleanup").
+All Game code is matched and the owner has started the port: autonomous work follows the phases under M3 in `roadmap.md`. For any matching or cleanup that remains, pick work by Source group, in the order `docs/unmatched.md` lists them: the groups with the fewest unmatched functions first, then the groups the port needs first to boot. Within a group, start with the Parked attempts with the fewest diffs. Once every function in a group is matched, its Source cleanup PR comes next (see "Source cleanup").
 
 At usage exhaustion, save a resumable handoff. Resume automatically when the five-hour usage window resets, provided no successor agent is active; do not track or self-limit against weekly usage totals.
 
@@ -18,9 +18,10 @@ At usage exhaustion, save a resumable handoff. Resume automatically when the fiv
 2. Replace assembly with C, one Matched function at a time, keeping the build matching at every step.
 3. Once all Game code is Matched functions, build the Native port on top of the matched source.
 
-1.0 is a playable Native port on Windows x64, reached through milestones M1 to M5 (ADR 0019, `roadmap.md`). Platform layer work (no Game code compiled) may run alongside matching when the owner asks for it (ADR 0003).
+1.0 is a playable Native port on Windows x64, reached through milestones M1 to M6 (ADR 0019, `roadmap.md`). Platform layer work (no Game code compiled) may run alongside matching when the owner asks for it (ADR 0003).
 
 Current phase:
+- The Native port (M3) has started; see its phases in `roadmap.md`.
 - The Loader `SCUS_974.72` splits with splat and rebuilds byte-for-byte from assembly.
 - The three Game modules (`KERNEL.XFF`, `MANAGER.XFF`, `GAMECORE.XFF`, xff2 format in `docs/xff2.md`) split into assembly that reassembles to objects whose sections and relocations match the Original exactly.
 - `ninja check` covers all of it.
