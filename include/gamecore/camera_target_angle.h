@@ -2,6 +2,7 @@
 #define GAMECORE_CAMERA_TARGET_ANGLE_H
 
 #include "common.h"
+#include "camera_work.h"
 
 typedef union {
     s128 q;
@@ -40,15 +41,13 @@ typedef struct {
     float step;
 } VisibleAngleManager;
 
-void doit_camera_target_lost_angle(LostTarget *st, char *cam, char *tgt, void *coll);
+void doit_camera_target_lost_angle(LostTarget *st, CameraWork *cam, GameCamera *tgt, void *coll);
 void constructor_camera_target_lost_angle(LostTarget *p);
 int get_yaw_pitch_camera_target_lost_angle(float *yaw, float *pitch, LostTarget *t, char *cam, float y,
                                            float p);
 int get_attr_camera_target_lost_angle(LostTarget *t);
 int is_exist_camera_target_lost_angle(LostTarget *t);
-int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *out1, float *out2,
-                                                                      VisibleAngleManager *mgr, char *cam,
-                                                                      float yaw, float pitch);
+int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *out1, float *out2, VisibleAngleManager *mgr, CameraWork *cam, float yaw, float pitch);
 int is_exist_camera_target_visible_angle(VisibleAngleEntry *entry);
 void constructor_camera_target_visible_angle_manager(VisibleAngleManager *p);
 void set_parameter_camera_target_visible_angle_manager(VisibleAngleManager *m, int count, float degrees, float limit);
