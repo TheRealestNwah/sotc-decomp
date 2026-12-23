@@ -87,12 +87,12 @@ extern void GAMEUTIL_set_auto_get_flag_boss_interest_position(int);
 extern void meshObjectFree(void *object);
 extern int isysJumpSubThread();
 
-static void func_00046AD0(char *o, char *w);
-static void func_0004AFD8(void *unused, MeshSet *set);
+static void func_00046AD0(Strand *o, Spline *w);
+static void func_0004AFD8(void *unused, Strand *set);
 static int func_0004B048(int a, int b, int c, int d);
 static void func_0004B090(void *arg);
 static void T_0004B0B0(void);
-static void func_0004B128(BossWork *w);
+static void func_0004B128(Strand *w);
 
 #define F(p, o) (*(float *)((char *)(p) + (o)))
 #define I(p, o) (*(int *)((char *)(p) + (o)))
@@ -132,33 +132,33 @@ int is_LwsOrientObj(void *arg0)
     return (*(unsigned char *)((char *)(arg0) + 8)) == 0x16;
 }
 
-static inline void initTrack(Track *t)
+static inline void initTrack(Spline *t)
 {
-    vu0_clear(&t->points[0]);
-    vu0_clear(&t->points[1]);
-    vu0_clear(&t->points[2]);
-    vu0_clear(&t->points[3]);
-    vu0_clear(&t->points[4]);
-    vu0_clear(&t->points[5]);
-    vu0_clear(&t->points[6]);
-    vu0_clear(&t->points[7]);
-    vu0_clear(&t->points[8]);
-    vu0_clear(&t->points[9]);
-    t->count = 0;
-    t->rate = 1.0f / 29.97f;
+    vu0_clear(&t->a);
+    vu0_clear(&t->b);
+    vu0_clear(&t->c);
+    vu0_clear(&t->startVel);
+    vu0_clear(&t->endVel);
+    vu0_clear(&t->startPos);
+    vu0_clear(&t->endPos);
+    vu0_clear(&t->endAccel);
+    vu0_clear(&t->pos);
+    vu0_clear(&t->vel);
+    t->duration = 0.0f;
+    t->elapsed = 1.0f / 29.97f;
 }
 
 /* Clears the three tracks and the three vectors after them. */
-static void func_00044BD0(TrackSet *set)
+static void func_00044BD0(Motion *set)
 {
-    initTrack(&set->tracks[0]);
-    initTrack(&set->tracks[1]);
-    initTrack(&set->tracks[2]);
-    vu0_clear(&set->unknown220);
-    vu0_clear(&set->unknown230);
-    vu0_clear(&set->unknown210);
-    set->unknown240 = 0;
-    set->unknown244 = 0;
+    initTrack(&set->path);
+    initTrack(&set->offset);
+    initTrack(&set->offset2);
+    vu0_clear(&set->head);
+    vu0_clear(&set->headVel);
+    vu0_clear(&set->lastHead);
+    set->reached = 0;
+    set->headStep = 0.0f;
 }
 
 static inline void rotate(void *v0_, void *in, void *q)
@@ -287,7 +287,7 @@ static inline float vdist(void *a, void *b)
     return d;
 }
 
-static inline void place(char *o, char *dir, char *base, char *out, char *offs)
+static inline void place(Strand *o, char *dir, char *base, char *out, char *offs)
 {
     Vec4 n;
     Vec4 off;
@@ -298,7 +298,7 @@ static inline void place(char *o, char *dir, char *base, char *out, char *offs)
     Vec4 *ap;
 
     normalize(&n, dir);
-    f = F(o, 0xC0);
+    f = o->normal.f[0];
     if (f < 0.0f) {
         if (-0.5f < f)
             ap = &XUnitVector;
@@ -309,22 +309,22 @@ static inline void place(char *o, char *dir, char *base, char *out, char *offs)
     else
         ap = &YUnitVector;
     { register s128 t __asm__("$3") = ap->q; axis.q = t; } __asm__ __volatile__("");
-    GetDifferencialQuaternionWithNoRegularize(&q, &n, o + 0xC0, &axis);
-    qmul(&q, &q, o + 0xA0);
+    GetDifferencialQuaternionWithNoRegularize(&q, &n, o->normal.f, &axis);
+    qmul(&q, &q, o->quat.f);
     qconj(&qi, &q);
     rotate(&off, offs, &q);
     vadd3(out, base, &off);
     F(out, 0xC) = 1.0f;
 }
 
-/* Places two points (axis from the direction at 0xC0, differential quaternion, rotated offset plus base), then
+/* Places two points (axis from the normal, differential quaternion, rotated offset plus base), then
  * takes their distance. The rotate asm has no "memory" clobber, so sp+N is recomputed, and the empty volatile asm after
  * the axis copy keeps the sq out of the jal delay slot. The pinned temps give the Original's registers. */
-static void func_00044D08(char *o, char *w)
+static void func_00044D08(Strand *o, Motion *w)
 {
-    place(o, w + 0x90, w + 0x80, w + 0x220, w + 0x130);
-    place(o, w + 0x90, w + 0x90, w + 0x230, w + 0x140);
-    F(w, 0x244) = vdist(w + 0x220, w + 0x210);
+    place(o, w->path.vel.f, w->path.pos.f, w->head.f, w->offset.pos.f);
+    place(o, w->path.vel.f, w->path.vel.f, w->headVel.f, w->offset.vel.f);
+    w->headStep = vdist(w->head.f, w->lastHead.f);
 }
 
 static inline void rotate_450B8(void *v, void *in, void *q)
@@ -366,25 +366,25 @@ static inline void rotate_450B8(void *v, void *in, void *q)
 
 /* State 5 tests the distance to the layout position and the direction relative to the rotated Z axis.
  * State 7 tests speed and distance, and state 9 waits for the group. */
-static void func_000450B8(char *o)
+static void func_000450B8(Strand *o)
 {
 
-    switch (I(o, 0x38)) {
+    switch (o->state) {
     case 1:
-        if (F(o, 0x48) >= F(o, 0x44))
-            I(o, 0x38) = 2;
+        if (o->stateAge >= o->stateTime)
+            o->state = 2;
         break;
     case 2:
-        if (F(o, 0x48) >= F(o, 0x44))
-            I(o, 0x38) = 3;
+        if (o->stateAge >= o->stateTime)
+            o->state = 3;
         break;
     case 3:
-        if (F(o, 0x48) >= F(o, 0x44))
-            I(o, 0x38) = 4;
+        if (o->stateAge >= o->stateTime)
+            o->state = 4;
         break;
     case 4:
-        if (F(o, 0x44) <= F(o, 0x48) + gcGlobalVar.dt * F(o, 0x350))
-            I(o, 0x38) = 5;
+        if (o->stateTime <= o->stateAge + gcGlobalVar.dt * F(o, 0x350))
+            o->state = 5;
         break;
     case 5: {
         Vec4 pos;
@@ -392,17 +392,17 @@ static void func_000450B8(char *o)
         Vec4 dir;
         ObjLayout *lc;
         Vec4 *fp;
-        lc = GetLayoutClass(I(o, 8));
-        if (vu0_distSq(lc->worldPos, o + 0x180) < 9.0f) {
+        lc = GetLayoutClass(o->target);
+        if (vu0_distSq(lc->worldPos, o->motion.path.pos.f) < 9.0f) {
             fp = &fwd;
-            lc = GetLayoutClass(I(o, 8));
+            lc = GetLayoutClass(o->target);
             {
                 s128 *pp = (s128 *)lc->worldPos;
                 pos.q = *pp;
                 rotate_450B8(fp, &ZUnitVector, lc->worldQuat);
             }
             __asm__ __volatile__("" : "+r"(fp));
-            dir.q = *(s128 *)(o + 0x190);
+            dir.q = o->motion.path.vel.q;
             vu0_unit3(&dir);
             {
                 register Vec4 *f2 asm("$4") = &fwd;
@@ -410,57 +410,57 @@ static void func_000450B8(char *o)
                 fp = f2;
             }
             if (-0.98480770f < vu0_dot3(&dir, fp))
-                I(o, 0x38) = 6;
+                o->state = 6;
             else if (dir.f[1] < -0.70710665f)
-                I(o, 0x38) = 6;
+                o->state = 6;
             else
-                I(o, 0x38) = 7;
+                o->state = 7;
         }
         break;
     }
     case 6:
-        if (F(o, 0x48) >= F(o, 0x44))
-            I(o, 0x38) = 7;
+        if (o->stateAge >= o->stateTime)
+            o->state = 7;
         break;
     case 7: {
-        char *w;
+        Spline *w;
         char *p180;
         char *p190;
         char *p160;
         float pa, pb, qa, qb;
         int hit;
 
-        w = o + 0x100;
-        p180 = o + 0x180;
-        p190 = o + 0x190;
-        p160 = o + 0x160;
-        pb = F(w, 0xA4);
-        pa = F(w, 0xA0);
+        w = &o->motion.path;
+        p180 = o->motion.path.pos.f;
+        p190 = o->motion.path.vel.f;
+        p160 = o->motion.path.endPos.f;
+        pb = w->elapsed;
+        pa = w->duration;
         qa = vu0_dist3b(p180, p160);
         qb = vu0_length3b(p190);
         hit = 1;
         if (!(qa <= qb * (gcGlobalVar.dt * F(o, 0x350))) && !(pa < pb))
             hit = 0;
         if (hit)
-            I(o, 0x38) = 8;
+            o->state = 8;
         break;
     }
     case 8:
-        if (!(I(o, 0x340) < I(o, 0x84)))
-            I(o, 0x38) = 9;
+        if (!(o->motion.reached < o->pointCount))
+            o->state = 9;
         break;
     case 9: {
-        char *p;
+        Strand *p;
         int all;
 
-        if (F(o, 0x48) >= F(o, 0x44))
-            I(o, 0x4C) = 1;
+        if (o->stateAge >= o->stateTime)
+            o->done = 1;
         all = 1;
-        for (p = *(char **)(*(char **)(o + 4) + 0x54); p != 0; p = *(char **)(p + 0x380))
-            if (I(p, 0x4C) == 0)
+        for (p = o->swarm->strands; p != 0; p = p->next)
+            if (p->done == 0)
                 all = 0;
         if (all)
-            I(o, 0x38) = 10;
+            o->state = 10;
         break;
     }
     case 10:
@@ -513,26 +513,26 @@ static inline void lookQuat(ActorVec *q, ActorVec *from, ActorVec *at, ActorVec 
 
 /* Starts a path actor at a spot next to its source, or at a random one when there is no geometry, and turns it
  * to look at the source. */
-static void func_00045458(Actor *o, Src *src, int n)
+static void func_00045458(Strand *o, Swarm *src, int n)
 {
-    *(s128 *)&o->org = *(s128 *)&o->top = *(s128 *)&src->pos;
-    o->x8C = 1;
-    o->x98 = 0;
-    o->top.y += 10.0f;
-    o->x9C = 0;
-    o->x94 = 0;
-    o->x90 = 0;
-    o->x88 = 0;
-    if (src->count > 0) {
-        int i = n % src->count;
+    *(s128 *)&o->center = *(s128 *)&o->above = *(s128 *)&src->pos;
+    o->emerging = 1;
+    o->outCount = 0;
+    o->above.f[1] += 10.0f;
+    o->taperEnd = 0;
+    o->taperStart = 0;
+    o->taperIndex = 0;
+    o->taperMoves = 0;
+    if (src->spotCount > 0) {
+        int i = n % src->spotCount;
 
-        GetGeometryPointerPosition(&o->pos, src->geo + i * 0x40, 0x10);
-        COPY(&o->up, GetGeometryPointerSurfacePlane(src->geo + i * 0x40));
+        GetGeometryPointerPosition(&o->origin, src->spots + i * 0x40, 0x10);
+        COPY(&o->normal, GetGeometryPointerSurfacePlane(src->spots + i * 0x40));
     } else {
-        randomSpot(&o->pos, &o->org);
-        randomDir(&o->up);
+        randomSpot(&o->origin, &o->center);
+        randomDir(&o->normal);
     }
-    lookQuat(&o->quat, &o->pos, &o->top, &o->up);
+    lookQuat(&o->quat, &o->origin, &o->above, &o->normal);
 }
 
 static inline void quatRotA(Vec4 *out0, Vec4 *quat0, Vec4 *vec0)
@@ -609,10 +609,10 @@ static inline void quatRotB(Vec4 *out, Vec4 *quat0, Vec4 *vec)
                          : : "r"(out), "r"(vec), "r"(quat) : "memory");
 }
 
-/* Builds the rotation that turns the direction at 0xC0 toward the target at 0xE0 (seen from 0xB0), writes the
+/* Builds the rotation that turns the normal toward the point above the center (seen from the origin), writes the
  * halfway point of the rotated arc to out and the unit direction to the target to dir. The empty asm on half and acs
  * stops gcc keeping 0.5f in $f20 across the acos call. */
-static void func_000456D8(char *o, Vec4 *out0, Vec4 *dir)
+static void func_000456D8(Strand *o, Vec4 *out0, Vec4 *dir)
 {
     register Vec4 *out __asm__("$16") = out0;
     Vec4 q;
@@ -624,14 +624,14 @@ static void func_000456D8(char *o, Vec4 *out0, Vec4 *dir)
     float dot;
     float half;
     float acs;
-    Vec4 *pos = (Vec4 *)(o + 0xB0);
+    Vec4 *pos = (Vec4 *)(o->origin.f);
     register Vec4 *fwd __asm__("$18");
     register Vec4 *ax __asm__("$17");
 
-    vu0_sub4(&d, o + 0xE0, pos);
+    vu0_sub4(&d, o->above.f, pos);
     len = vu0_length3(&d);
     vu0_normalize3(&d, &d);
-    fwd = (Vec4 *)(o + 0xC0);
+    fwd = (Vec4 *)(o->normal.f);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -676,8 +676,8 @@ static void func_000456D8(char *o, Vec4 *out0, Vec4 *dir)
 
 /* Builds a frame from the direction to the target, finds where the circle of radius r around the start is
  * tangent to the target, and fills the acceleration work area at w. The $s1/$s0 pins with an empty asm between them
- * compute w+0x20 first; the $t1 pin sets up the C3 call's sixth argument first. */
-static float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
+ * compute w->c's address first; the $t1 pin sets up the C3 call's sixth argument first. */
+static float func_00045A20(Strand *o, Spline *w, Vec4 *tgt, float r, float spd)
 {
     Vec4 dn;
     Vec4 z;
@@ -698,12 +698,12 @@ static float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
 
     memset(&pos, 0, 16);
     pos.f[3] = 1.0f;
-    base = o + 0x320;
+    base = o->motion.head.f;
     vu0_sub3(&d, tgt, base);
     d.f[3] = 1.0f;
     len = vu0_length3b(&d);
     vu0_scale4(&dn, &d, 1.0f / len);
-    vu0_normalize3(&z, o + 0x330);
+    vu0_normalize3(&z, o->motion.headVel.f);
     vu0_cross(&y, &z, &dn);
     vu0_normalize3(&y, &y);
     vu0_cross(&x, &y, &z);
@@ -721,36 +721,36 @@ static float func_00045A20(char *o, char *w, Vec4 *tgt, float r, float spd)
     d.f[1] = 0.0f;
     len = vu0_length3b(&d);
     if (AI_CalcIntersectionCircleXZ(&p1, &p2, &ZeroPoint, &d, r, vu0_sqrt(len * len - r * r)) > 0) {
-        vu0_apply(w + 0x60, inv, &p1);
-        vu0_add3(w + 0x60, w + 0x60, &c);
-        vu0_sub3(w + 0x40, tgt, w + 0x60);
-        vu0_scale4(w + 0x40, w + 0x40, spd / vu0_length3b(w + 0x40));
+        vu0_apply(w->endPos.f, inv, &p1);
+        vu0_add3(w->endPos.f, w->endPos.f, &c);
+        vu0_sub3(w->endVel.f, tgt, w->endPos.f);
+        vu0_scale4(w->endVel.f, w->endVel.f, spd / vu0_length3b(w->endVel.f));
     }
     vu0_normalize3(&u, &p1);
     a = iosGetACosfExact(vu0_dot3(&XUnitVectorInv, &u));
     if (u.f[2] < 0.0f)
         a = 6.2831852f - a;
-    vu0_scale4(w + 0x30, o + 0x330, F(o, 0x354) / F(o, 0x350));
-    Q(w, 0x50) = *(s128 *)base;
-    vu0_clear(w + 0x70);
+    vu0_scale4(w->startVel.f, o->motion.headVel.f, o->lastSpeed / o->speed);
+    w->startPos.q = *(s128 *)base;
+    vu0_clear(w->endAccel.f);
     t = r * a / spd;
-    F(w, 0xA0) = t;
-    F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-    if (t < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+    w->duration = t;
+    w->elapsed = gcGlobalVar.dt * o->speed;
+    if (t < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-    register char *p20 __asm__("$17") = w + 0x20;
+    register char *p20 __asm__("$17") = w->c.f;
     register char *p50 __asm__("$16");
     __asm__ __volatile__("" : : "r"(p20));
-    p50 = w + 0x50;
+    p50 = w->startPos.f;
     {
-    register char *a5 __asm__("$9") = w + 0x70;
-    AI_GetAccelC3XYZ(p20, w + 0x30, w + 0x40, p50, w + 0x60, a5, F(w, 0xA0));
+    register char *a5 __asm__("$9") = w->endAccel.f;
+    AI_GetAccelC3XYZ(p20, w->startVel.f, w->endVel.f, p50, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, p50, w + 0x60, w + 0x70, p20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, p50, w + 0x60, p20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, p50, w->endPos.f, w->endAccel.f, p20, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, p50, w->endPos.f, p20, w->duration);
     }
-    return F(w, 0xA0);
+    return w->duration;
 }
 
 static inline void rotate_45F40(void *v, void *q)
@@ -854,10 +854,10 @@ static inline void vblend(void *out, void *b, int k)
                          : : "r"(out), "r"(b), "r"(k) : "memory");
 }
 
-/* Path-follow state init: scales the heading by o+0x354 / o+0x350, draws two random unit vectors, sets the
- * point w+0x60 and the follow vector w+0x40 (blended 0.8/0.2), and sets up the accelerations. The blend factor's bits
+/* Path-follow state init: scales the heading by lastSpeed / speed, draws two random unit vectors, sets the
+ * end position and the end velocity (blended 0.8/0.2), and sets up the accelerations. The blend factor's bits
  * are pinned to $t0 and the 0.1 store to $f1. */
-static void func_00045F40(char *o, char *w)
+static void func_00045F40(Strand *o, Spline *w)
 {
     Vec4 a;
     Vec4 b;
@@ -865,38 +865,38 @@ static void func_00045F40(char *o, char *w)
     float t;
 
     two = 2.0f;
-    vu0_scale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
-    *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
+    vu0_scale4(w->startVel.f, w->vel.f, o->lastSpeed / o->speed);
+    w->startPos.q = w->pos.q;
     iosGetDRandomVector(&a);
     iosGetDRandomVector(&b);
     a.f[1] = 0.0f;
     vu0_unit3(&a);
     vu0_unit3(&b);
     vu0_scale4(&b, &b, 0.19999999f);
-    vu0_add4(w + 0x60, o + 0xE0, &b);
-    vu0_sub3(w + 0x40, w + 0x60, o + 0xB0);
-    F(w, 0x44) = 0.0f;
-    vu0_unit3(w + 0x40);
+    vu0_add4(w->endPos.f, o->above.f, &b);
+    vu0_sub3(w->endVel.f, w->endPos.f, o->origin.f);
+    w->endVel.f[1] = 0.0f;
+    vu0_unit3(w->endVel.f);
     {
     register int sb __asm__("$8");
     float k = 0.79999997f;
     __asm__("mfc1 %0, %1" : "=r"(sb) : "f"(k));
-    vblend(w + 0x40, &a, sb);
+    vblend(w->endVel.f, &a, sb);
     }
-    { register float c __asm__("$f1") = 0.1f; F(w, 0x44) = c; }
-    vu0_scale4(w + 0x40, w + 0x40, two / vu0_length3b(w + 0x40));
-    vu0_clear(w + 0x70);
-    t = F(o, 0x44);
-    F(w, 0xA0) = t;
-    F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-    if (t < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+    { register float c __asm__("$f1") = 0.1f; w->endVel.f[1] = c; }
+    vu0_scale4(w->endVel.f, w->endVel.f, two / vu0_length3b(w->endVel.f));
+    vu0_clear(w->endAccel.f);
+    t = o->stateTime;
+    w->duration = t;
+    w->elapsed = gcGlobalVar.dt * o->speed;
+    if (t < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-    register char *a5 __asm__("$9") = w + 0x70;
-    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + 0x40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+    register char *a5 __asm__("$9") = w->endAccel.f;
+    AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
 static inline s128 *layoutPos(char *obj)
@@ -904,18 +904,18 @@ static inline s128 *layoutPos(char *obj)
     return (s128 *)((ObjLayout *)GetLayoutClass(*(int *)(obj + 8)))->worldPos;
 }
 
-/* The $t1 pin sets up AI_GetAccelC3XYZ's sixth argument first, o is pinned to $s3, new_var breaks the w+0x40
+/* The $t1 pin sets up AI_GetAccelC3XYZ's sixth argument first, o is pinned to $s3, new_var breaks the w->endVel
  * CSE and the do/while (0) fixes a store order. Reading the first layout position through an inline helper and a.f[1]
  * through a pointer give the Original's copy order. */
-static void func_000461E8(char *o_in, char *w)
+static void func_000461E8(char *o_in, Spline *w)
 {
-    register char *o __asm__("$19") = o_in;
+    register Strand *o __asm__("$19") = o_in;
     Vec4 dir;
     int new_var;
     Vec4 t;
     Vec4 a;
     Vec4 b;
-    float sp = F(o, 0x358);
+    float sp = o->pathSpeed;
     float len;
     float d;
     float f;
@@ -923,29 +923,29 @@ static void func_000461E8(char *o_in, char *w)
     s128 *pd;
     register char *p70 __asm__("$22");
 
-    *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
-    ((Vec4 *)(w + 0x60))->q = *layoutPos(o);
-    vu0_scale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
-    vu0_sub4(&dir, w + 0x60, w + 0x50);
+    w->startPos.q = w->pos.q;
+    ((Vec4 *)(w->endPos.f))->q = *layoutPos(o);
+    vu0_scale4(w->startVel.f, w->vel.f, o->lastSpeed / o->speed);
+    vu0_sub4(&dir, w->endPos.f, w->startPos.f);
     vu0_unit3(&dir);
-    vu0_lerp4(w + 0x40, &dir, o + 0xF0, 0.7f);
-    vu0_unit3(w + 0x40);
-    vu0_scale4(w + 0x40, w + 0x40, sp);
-    len = vu0_length3b(o + 0x60);
+    vu0_lerp4(w->endVel.f, &dir, o->drift.f, 0.7f);
+    vu0_unit3(w->endVel.f);
+    vu0_scale4(w->endVel.f, w->endVel.f, sp);
+    len = vu0_length3b(o->targetVel.f);
     if (len > 0.0f)
-        vu0_scale4(&t, o + 0x60, 1.0f / len);
+        vu0_scale4(&t, o->targetVel.f, 1.0f / len);
     d = vu0_dot3(&t, &dir);
     if (d > 0.0f)
         sp += len * d;
-    p70 = w + 0x70;
+    p70 = w->endAccel.f;
     vu0_clear(p70);
-    d = vu0_dist3b(w + 0x50, w + 0x60);
+    d = vu0_dist3b(w->startPos.f, w->endPos.f);
     lo = 150.0f;
-    pd = (s128 *)(o + 0xD0);
-    F(w, 0xA0) = d / sp;
+    pd = (s128 *)(o->center.f);
+    w->duration = d / sp;
     do {
         new_var = 0x40;
-        a.q = *(s128 *)((ObjLayout *)GetLayoutClass(*(int *)(o + 8)))->worldPos;
+        a.q = *(s128 *)((ObjLayout *)GetLayoutClass(o->target))->worldPos;
         b.q = *pd;
         b.f[1] = 0.0f;
         a.f[1] = 0.0f;
@@ -958,16 +958,16 @@ static void func_000461E8(char *o_in, char *w)
         }
         else
             f = 1.0f - (d - lo) / 50.0f;
-        F(w, 0xA0) *= f;
-        F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-        if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
-            F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+        w->duration *= f;
+        w->elapsed = gcGlobalVar.dt * o->speed;
+        if (w->duration < gcGlobalVar.dt * o->speed)
+            w->duration = gcGlobalVar.dt * o->speed;
         {
         register char *a5 __asm__("$9") = p70;
-        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + new_var, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+        AI_GetAccelC3XYZ(w->c.f, w->startVel.f, (char *)w + new_var, w->startPos.f, w->endPos.f, a5, w->duration);
         }
-        AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, p70, w + 0x20, F(w, 0xA0));
-        AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + new_var, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+        AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, p70, w->c.f, w->duration);
+        AI_GetAccelB3XYZ(w->b.f, w->startVel.f, (char *)w + new_var, w->startPos.f, w->endPos.f, w->c.f, w->duration);
     } while (0);
 }
 
@@ -1025,9 +1025,9 @@ static inline float getTime_46580(void *p0, void *v0, void *p1, void *v1, float 
     return AI_GetTimeFromAccelC3(a, b, len, acc);
 }
 
-/* Starts a path that swings past the target at o+0x180: turns away from it to the side it isn't on, steps the
+/* Starts a path that swings past the target at path.pos: turns away from it to the side it isn't on, steps the
  * position, sets the start and end speeds, and gets the travel time and accelerations. */
-static void func_00046580(char *o, char *w)
+static void func_00046580(Strand *o, Spline *w)
 {
     Vec4 pos;
     Vec4 dir;
@@ -1042,7 +1042,7 @@ static void func_00046580(char *o, char *w)
     float t;
     float lim;
 
-    lc = GetLayoutClass(*(int *)(o + 8));
+    lc = GetLayoutClass(o->target);
     pos.q = *(s128 *)lc->worldPos;
     {
         Vec4 *z = &ZUnitVector;
@@ -1051,7 +1051,7 @@ static void func_00046580(char *o, char *w)
         rotateTo(pd, z, lc->worldQuat);
     }
     vu0_unit3(&dir);
-    vu0_sub3(&to, o + 0x180, &pos);
+    vu0_sub3(&to, o->motion.path.pos.f, &pos);
     vu0_unit3(&to);
     if ((float)AI_GetSideSignalFromDirLev(&dir, &to) > 0.0f)
         vu0_cross(&side, &YUnitVectorInv, &dir);
@@ -1067,41 +1067,41 @@ static void func_00046580(char *o, char *w)
     vu0_unit3(&step);
     vu0_scale4(&step, &step, dist);
     vu0_add4(&pos, &pos, &step);
-    vu0_scale4(&vel, &side, -F(o, 0x358));
-    vu0_scale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
-    *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
-    *(s128 *)(w + 0x40) = vel.q;
-    *(s128 *)(w + 0x60) = pos.q;
-    vu0_clear(w + 0x70);
-    t = getTime_46580(w + 0x80, w + 0x30, w + 0x60, w + 0x40, F(o, 0x358));
-    F(w, 0xA0) = t;
-    F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-    lim = 18.8495541f / F(o, 0x358);
+    vu0_scale4(&vel, &side, -o->pathSpeed);
+    vu0_scale4(w->startVel.f, w->vel.f, o->lastSpeed / o->speed);
+    w->startPos.q = w->pos.q;
+    w->endVel.q = vel.q;
+    w->endPos.q = pos.q;
+    vu0_clear(w->endAccel.f);
+    t = getTime_46580(w->pos.f, w->startVel.f, w->endPos.f, w->endVel.f, o->pathSpeed);
+    w->duration = t;
+    w->elapsed = gcGlobalVar.dt * o->speed;
+    lim = 18.8495541f / o->pathSpeed;
     if (lim < t)
-        F(w, 0xA0) = lim;
-    if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+        w->duration = lim;
+    if (w->duration < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-        register char *a5 __asm__("$9") = w + 0x70;
+        register char *a5 __asm__("$9") = w->endAccel.f;
 
-        AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + 0x40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+        AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
 static const Vec4F sLayoutOffset = {{ -0.02f, 0.1f, 0.0f, 0.0f }};
 
 /* Path-follow init: rotates an offset and ZUnitVectorInv by the layout's quaternion, builds the two control
  * points, gets and clamps the travel time and sets up the accelerations. Register tricks: rotate without the "memory"
- * clobber, the barrier before the lc+0x134 load, the pins, and getTime's argument order (p0, v0, p1, v1). */
-static void func_00046AD0(char *o, char *w)
+ * clobber, the barrier before the worldPos load, the pins, and getTime's argument order (p0, v0, p1, v1). */
+static void func_00046AD0(Strand *o, Spline *w)
 {
     Vec4 pos;
     Vec4 dir;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float t;
     char *w40;
@@ -1116,41 +1116,41 @@ static void func_00046AD0(char *o, char *w)
     rotate_45F40(pd, lc->worldQuat);
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
-    vu0_scale4(w + 0x30, w + 0x90, F(o, 0x354) / F(o, 0x350));
-    vu0_scale4(w + 0x40, &dir, F(o, 0x358));
+    vu0_scale4(w->startVel.f, w->vel.f, o->lastSpeed / o->speed);
+    vu0_scale4(w->endVel.f, &dir, o->pathSpeed);
     { register s128 a __asm__("$2") = pos.q;
-      *(s128 *)(w + 0x60) = a; }
-    *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
-    w40 = w + 0x40;
-    *(s128 *)(w + 0x70) = ZeroVector.q;
+      w->endPos.q = a; }
+    w->startPos.q = w->pos.q;
+    w40 = w->endVel.f;
+    w->endAccel.q = ZeroVector.q;
     {
         register char *r3 __asm__("$7") = w40;
-        t = getTime_46580(w + 0x80, w + 0x30, w + 0x60, r3, F(o, 0x358) + F(o, 0x358));
+        t = getTime_46580(w->pos.f, w->startVel.f, w->endPos.f, r3, o->pathSpeed + o->pathSpeed);
     }
-    F(w, 0xA0) = t;
-    F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-    lim = 6.2831852f / F(o, 0x358);
+    w->duration = t;
+    w->elapsed = gcGlobalVar.dt * o->speed;
+    lim = 6.2831852f / o->pathSpeed;
     if (lim < t)
-        F(w, 0xA0) = lim;
-    if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+        w->duration = lim;
+    if (w->duration < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-    register char *a5 __asm__("$9") = w + 0x70;
-    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+    register char *a5 __asm__("$9") = w->endAccel.f;
+    AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w40, w->startPos.f, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
-/* Path-follow init like func_00046AD0, with the travel time len / o+0x358. pp is pinned to $s1. */
-static void func_00046F48(char *o, char *w)
+/* Path-follow init like func_00046AD0, with the travel time len / pathSpeed. pp is pinned to $s1. */
+static void func_00046F48(Strand *o, Spline *w)
 {
     Vec4 tmp;
     Vec4 dir;
     Vec4 pos;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float len;
     float a;
@@ -1165,36 +1165,36 @@ static void func_00046F48(char *o, char *w)
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     { register s128 a __asm__("$2") = pos.q;
-      *(s128 *)(w + 0x60) = a; }
-    *(s128 *)(w + 0x50) = *(s128 *)(w + 0x80);
-    vu0_sub4(&tmp, w + 0x60, w + 0x50);
+      w->endPos.q = a; }
+    w->startPos.q = w->pos.q;
+    vu0_sub4(&tmp, w->endPos.f, w->startPos.f);
     len = vu0_length3b(&tmp);
     vu0_scale4(&tmp, &tmp, 1.0f / len);
-    vu0_scale4(w + 0x40, &tmp, F(o, 0x358));
-    *(s128 *)(w + 0x30) = *(s128 *)(w + 0x90);
-    *(s128 *)(w + 0x70) = ZeroVector.q;
-    a = len / F(o, 0x358);
-    F(w, 0xA0) = a;
-    F(w, 0xA4) = gcGlobalVar.dt * F(o, 0x350);
-    if (a < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+    vu0_scale4(w->endVel.f, &tmp, o->pathSpeed);
+    w->startVel.q = w->vel.q;
+    w->endAccel.q = ZeroVector.q;
+    a = len / o->pathSpeed;
+    w->duration = a;
+    w->elapsed = gcGlobalVar.dt * o->speed;
+    if (a < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-    register char *a5 __asm__("$9") = w + 0x70;
-    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + 0x40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+    register char *a5 __asm__("$9") = w->endAccel.f;
+    AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
-/* Path-follow init like func_00046F48, keeping the travel time at dt * o+0x350 or more. pp is pinned to $s1. */
-static void func_00047278(char *o, char *w)
+/* Path-follow init like func_00046F48, keeping the travel time at dt * speed or more. pp is pinned to $s1. */
+static void func_00047278(Strand *o, Spline *w)
 {
     Vec4 tmp;
     Vec4 pos;
     Vec4 dir;
     Vec4 *pd = &dir;
     register Vec4 *pp __asm__("$17") = &pos;
-    ObjLayout *lc = GetLayoutClass(*(int *)(o + 8));
+    ObjLayout *lc = GetLayoutClass(o->target);
     Vec4F off = sLayoutOffset;
     float len;
     void *po = &off;
@@ -1208,64 +1208,64 @@ static void func_00047278(char *o, char *w)
     dir.f[1] = 1.0f;
     vu0_unit3(pd);
     { register s128 a __asm__("$2") = pos.q;
-      *(s128 *)(w + 0x60) = a; }
-    vu0_sub4(&tmp, w + 0x60, w + 0x50);
+      w->endPos.q = a; }
+    vu0_sub4(&tmp, w->endPos.f, w->startPos.f);
     len = vu0_length3b(&tmp);
     vu0_scale4(&tmp, &tmp, 1.0f / len);
-    vu0_scale4(w + 0x40, &tmp, F(o, 0x358));
-    *(s128 *)(w + 0x30) = *(s128 *)(w + 0x90);
-    if (F(w, 0xA0) < gcGlobalVar.dt * F(o, 0x350))
-        F(w, 0xA0) = gcGlobalVar.dt * F(o, 0x350);
+    vu0_scale4(w->endVel.f, &tmp, o->pathSpeed);
+    w->startVel.q = w->vel.q;
+    if (w->duration < gcGlobalVar.dt * o->speed)
+        w->duration = gcGlobalVar.dt * o->speed;
     {
-    register char *a5 __asm__("$9") = w + 0x70;
-    AI_GetAccelC3XYZ(w + 0x20, w + 0x30, w + 0x40, w + 0x50, w + 0x60, a5, F(w, 0xA0));
+    register char *a5 __asm__("$9") = w->endAccel.f;
+    AI_GetAccelC3XYZ(w->c.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, a5, w->duration);
     }
-    AI_GetAccelA3XYZ(w, w + 0x30, w + 0x50, w + 0x60, w + 0x70, w + 0x20, F(w, 0xA0));
-    AI_GetAccelB3XYZ(w + 0x10, w + 0x30, w + 0x40, w + 0x50, w + 0x60, w + 0x20, F(w, 0xA0));
+    AI_GetAccelA3XYZ(w, w->startVel.f, w->startPos.f, w->endPos.f, w->endAccel.f, w->c.f, w->duration);
+    AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
-/* Path-follow state entry: when o+0x38 changes, resets the per-state fields and sets up the new state. Two
+/* Path-follow state entry: when state changes, resets the per-state fields and sets up the new state. Two
  * function-level Vec4 slots are shared by states 1 and 4; b is a plain s128 so its address isn't CSE'd across calls. */
-static void func_00047570(char *o)
+static void func_00047570(Strand *o)
 {
   Vec4 a;
   s128 b;
-  if ((*((int *) (((char *) o) + 0x38))) == (*((int *) (((char *) o) + 0x3C))))
+  if (o->state == o->lastState)
   {
     return;
   }
-  *((int *) (((char *) o) + 0x48)) = 0;
-  switch (*((int *) (((char *) o) + 0x38)))
+  o->stateAge = 0.0f;
+  switch (o->state)
   {
     case 1:
     {
-      char *w;
+      Motion *w;
       float t;
       s128 *src;
       s128 *dst;
       int i;
       float h;
-      *((int *) (((char *) o) + 0x98)) = 0;
-      *((int *) (((char *) o) + 0x8C)) = 1;
-      *((int *) (((char *) o) + 0x9C)) = 0;
-      *((int *) (((char *) o) + 0x94)) = 0;
-      *((int *) (((char *) o) + 0x90)) = 0;
-      *((int *) (((char *) o) + 0x88)) = 0;
-      w = o + 0x100;
+      o->outCount = 0;
+      o->emerging = 1;
+      o->taperEnd = 0.0f;
+      o->taperStart = 0.0f;
+      o->taperIndex = 0;
+      o->taperMoves = 0;
+      w = &o->motion;
       func_00044BD0(w);
-      *((int *) (((char *) o) + 0x4C)) = 0;
-      *((int *) (((char *) o) + 0x80)) = 2;
-      *((float *) (((char *) o) + 0x354)) = (*((float *) (((char *) o) + 0x350)) = 0.1f);
-      *((float *) (((char *) o) + 0x44)) = 5.0f;
-      a.q = *((s128 *) (((char *) o) + 0xC0));
-      *((float *) (((char *) o) + 0x358)) = 0.0f;
-      *((float *) (((char *) o) + 0x35C)) = 0.0f;
-      *((float *) (((char *) o) + 0x360)) = 0.0f;
-      src = *((s128 **) (o + 0x70));
-      dst = *((s128 **) (o + 0x74));
-      vu0_scale4(&a, &a, -(*((float *) (((char *) o) + 0x7C))));
+      o->done = 0;
+      o->x80 = 2;
+      o->lastSpeed = (o->speed = 0.1f);
+      o->stateTime = 5.0f;
+      a.q = o->normal.q;
+      o->pathSpeed = 0.0f;
+      o->offsetSpeed = 0.0f;
+      o->offsetSize = 0.0f;
+      src = (s128 *)o->points;
+      dst = (s128 *)o->lastPoints;
+      vu0_scale4(&a, &a, -o->spacing);
       h = 0.5f;
-      *src = *((s128 *) (((char *) o) + 0xB0));
+      *src = o->origin.q;
       ((float *) src)[3] = h;
       i = 1;
       goto check;
@@ -1277,116 +1277,119 @@ static void func_00047570(char *o)
       check:
     *(dst++) = *(src++);
 
-      if (i < (*((int *) (((char *) o) + 0x84))))
+      if (i < o->pointCount)
     {
       goto loop;
     }
-      *((s128 *) (((char *) w) + 0x30)) = *((s128 *) (((char *) o) + 0xC0));
-      *((s128 *) (((char *) w) + 0x50)) = *((s128 *) (((char *) o) + 0xB0));
-      vu0_clear(o + 0x170);
-      func_000456D8(o, o + 0x160, &b);
-      vu0_scale4(o + 0x140, &b, 2.0f);
-      *((s128 *) (((char *) w) + 0x80)) = *((s128 *) (((char *) o) + 0xB0));
-      *((s128 *) (((char *) w) + 0x90)) = ZeroVector.q;
-      t = *((float *) (((char *) o) + 0x44));
-      *((float *) (((char *) w) + 0xA0)) = t;
-      *((float *) (((char *) w) + 0xA4)) = gcGlobalVar.dt * (*((float *) (((char *) o) + 0x350)));
-      if (t < (gcGlobalVar.dt * (*((float *) (((char *) o) + 0x350)))))
+      w->path.startVel.q = o->normal.q;
+      w->path.startPos.q = o->origin.q;
+      vu0_clear(o->motion.path.endAccel.f);
+      func_000456D8(o, o->motion.path.endPos.f, &b);
+      vu0_scale4(o->motion.path.endVel.f, &b, 2.0f);
+      w->path.pos.q = o->origin.q;
+      w->path.vel.q = ZeroVector.q;
+      t = o->stateTime;
+      w->path.duration = t;
+      w->path.elapsed = gcGlobalVar.dt * o->speed;
+      if (t < gcGlobalVar.dt * o->speed)
     {
-      *((float *) (((char *) w) + 0xA0)) = gcGlobalVar.dt * (*((float *) (((char *) o) + 0x350)));
+      w->path.duration = gcGlobalVar.dt * o->speed;
     }
       {
-        register char *a5 __asm__("$9") = o + 0x170;
-      AI_GetAccelC3XYZ(o + 0x120, o + 0x130, o + 0x140, o + 0x150, o + 0x160, a5, *((float *) (((char *) w) + 0xA0)));
+        register char *a5 __asm__("$9") = o->motion.path.endAccel.f;
+      AI_GetAccelC3XYZ(o->motion.path.c.f, o->motion.path.startVel.f, o->motion.path.endVel.f,
+          o->motion.path.startPos.f, o->motion.path.endPos.f, a5, w->path.duration);
       }
-      AI_GetAccelA3XYZ(w, o + 0x130, o + 0x150, o + 0x160, o + 0x170, o + 0x120, *((float *) (((char *) w) + 0xA0)));
-      AI_GetAccelB3XYZ(o + 0x110, o + 0x130, o + 0x140, o + 0x150, o + 0x160, o + 0x120, *((float *) (((char *) w) + 0xA0)));
-      *((s128 *) (((char *) o) + 0x310)) = *((s128 *) (((char *) o) + 0x180));
+      AI_GetAccelA3XYZ(w, o->motion.path.startVel.f, o->motion.path.startPos.f, o->motion.path.endPos.f,
+          o->motion.path.endAccel.f, o->motion.path.c.f, w->path.duration);
+      AI_GetAccelB3XYZ(o->motion.path.b.f, o->motion.path.startVel.f, o->motion.path.endVel.f,
+          o->motion.path.startPos.f, o->motion.path.endPos.f, o->motion.path.c.f, w->path.duration);
+      o->motion.lastHead.q = o->motion.path.pos.q;
       break;
     }
 
     case 2:
-      *((float *) (((char *) o) + 0x44)) = 5.0f;
-      func_00045F40(o, o + 0x100);
+      o->stateTime = 5.0f;
+      func_00045F40(o, &o->motion.path);
       return;
 
     case 3:
     {
-      char *p;
-      *((int *) (((char *) o) + 0x88)) = 1;
-      if (*((int *) (((char *) o) + 0x8C)))
+      Spline *p;
+      o->taperMoves = 1;
+      if (o->emerging)
     {
-      *((int *) (((char *) o) + 0x90)) = *((int *) (((char *) o) + 0x340));
+      o->taperIndex = o->motion.reached;
     }
-      *((float *) (((char *) o) + 0x350)) = 3.0f;
-      *((float *) (((char *) o) + 0x35C)) = 3.0f;
-      *((float *) (((char *) o) + 0x44)) = 5.0f;
-      func_00044D08(o, o + 0x100);
-      p = o + 0x1B0;
+      o->speed = 3.0f;
+      o->offsetSpeed = 3.0f;
+      o->stateTime = 5.0f;
+      func_00044D08(o, &o->motion);
+      p = &o->motion.offset;
       vu0_clear(p);
-      vu0_clear(o + 0x1C0);
-      vu0_clear(o + 0x1D0);
-      vu0_clear(o + 0x1E0);
-      vu0_clear(o + 0x1F0);
-      vu0_clear(o + 0x200);
-      vu0_clear(o + 0x210);
-      vu0_clear(o + 0x220);
-      vu0_clear(o + 0x230);
-      vu0_clear(o + 0x240);
-      *((float *) (((char *) p) + 0xA0)) = 0.0f;
-      *((float *) (((char *) p) + 0xA4)) = 0.0333667f;
-      *((s128 *) (((char *) o) + 0x190)) = *((s128 *) (((char *) o) + 0x330));
-      *((s128 *) (((char *) o) + 0x180)) = *((s128 *) (((char *) o) + 0x320));
+      vu0_clear(o->motion.offset.b.f);
+      vu0_clear(o->motion.offset.c.f);
+      vu0_clear(o->motion.offset.startVel.f);
+      vu0_clear(o->motion.offset.endVel.f);
+      vu0_clear(o->motion.offset.startPos.f);
+      vu0_clear(o->motion.offset.endPos.f);
+      vu0_clear(o->motion.offset.endAccel.f);
+      vu0_clear(o->motion.offset.pos.f);
+      vu0_clear(o->motion.offset.vel.f);
+      p->duration = 0.0f;
+      p->elapsed = 0.0333667f;
+      o->motion.path.vel.q = o->motion.headVel.q;
+      o->motion.path.pos.q = o->motion.head.q;
       break;
 
     }
     case 4:
     {
-      char *w4 = o + 0x100;
+      Spline *w4 = &o->motion.path;
 
-      *((float *) (((char *) o) + 0x350)) = 3.0f;
-      *((float *) (((char *) o) + 0x35C)) = 3.0f;
-      a.q = *((s128 *) (o + 0x180));
-      b = *(*((s128 **) (GetLayoutClass(*((int *) (((char *) o) + 8))) + 0x134)));
-      *((float *) (((char *) o) + 0x44)) = func_00045A20(o, w4, &b, 2.0f, 3.0f);
-      a.q = *((s128 *) (o + 0x180));
+      o->speed = 3.0f;
+      o->offsetSpeed = 3.0f;
+      a.q = o->motion.path.pos.q;
+      b = *(*((s128 **) (GetLayoutClass(o->target) + 0x134)));
+      o->stateTime = func_00045A20(o, w4, &b, 2.0f, 3.0f);
+      a.q = o->motion.path.pos.q;
       break;
     }
     case 5:
-      *((float *) (((char *) o) + 0x350)) = 1.0f;
-      *((float *) (((char *) o) + 0x44)) = 5.0f;
-      *((int *) (((char *) o) + 0x8C)) = 0;
-      *((float *) (((char *) o) + 0x360)) = 0.0f;
-      *((float *) (((char *) o) + 0x35C)) = 0.0f;
-      *((float *) (((char *) o) + 0x358)) = vu0_length3b(o + 0x330) * (*((float *) (((char *) o) + 0x354)));
+      o->speed = 1.0f;
+      o->stateTime = 5.0f;
+      o->emerging = 0;
+      o->offsetSize = 0.0f;
+      o->offsetSpeed = 0.0f;
+      o->pathSpeed = vu0_length3b(o->motion.headVel.f) * o->lastSpeed;
       break;
 
     case 6:
-      *((float *) (((char *) o) + 0x350)) = 1.0f;
-      *((float *) (((char *) o) + 0x44)) = *((float *) (((char *) o) + 0x1A0));
+      o->speed = 1.0f;
+      o->stateTime = o->motion.path.duration;
       break;
 
     case 7:
     {
-      char *p;
-      *((float *) (((char *) o) + 0x44)) = *((float *) (((char *) o) + 0x1A0));
-      *((float *) (((char *) o) + 0x350)) = 1.0f;
-      func_00044D08(o, o + 0x100);
-      p = o + 0x1B0;
+      Spline *p;
+      o->stateTime = o->motion.path.duration;
+      o->speed = 1.0f;
+      func_00044D08(o, &o->motion);
+      p = &o->motion.offset;
       vu0_clear(p);
-      vu0_clear(o + 0x1C0);
-      vu0_clear(o + 0x1D0);
-      vu0_clear(o + 0x1E0);
-      vu0_clear(o + 0x1F0);
-      vu0_clear(o + 0x200);
-      vu0_clear(o + 0x210);
-      vu0_clear(o + 0x220);
-      vu0_clear(o + 0x230);
-      vu0_clear(o + 0x240);
-      *((float *) (((char *) p) + 0xA0)) = 0.0f;
-      *((float *) (((char *) p) + 0xA4)) = 0.0333667f;
-      *((s128 *) (((char *) o) + 0x190)) = *((s128 *) (((char *) o) + 0x330));
-      *((s128 *) (((char *) o) + 0x180)) = *((s128 *) (((char *) o) + 0x320));
+      vu0_clear(o->motion.offset.b.f);
+      vu0_clear(o->motion.offset.c.f);
+      vu0_clear(o->motion.offset.startVel.f);
+      vu0_clear(o->motion.offset.endVel.f);
+      vu0_clear(o->motion.offset.startPos.f);
+      vu0_clear(o->motion.offset.endPos.f);
+      vu0_clear(o->motion.offset.endAccel.f);
+      vu0_clear(o->motion.offset.pos.f);
+      vu0_clear(o->motion.offset.vel.f);
+      p->duration = 0.0f;
+      p->elapsed = 0.0333667f;
+      o->motion.path.vel.q = o->motion.headVel.q;
+      o->motion.path.pos.q = o->motion.head.q;
       break;
 
     }
@@ -1394,11 +1397,11 @@ static void func_00047570(char *o)
       break;
 
     case 9:
-      *((float *) (((char *) o) + 0x44)) = 0.0f;
+      o->stateTime = 0.0f;
       break;
 
     case 10:
-      *((float *) (((char *) o) + 0x44)) = 3.0f;
+      o->stateTime = 3.0f;
       break;
 
   }
@@ -1408,7 +1411,7 @@ static void func_00047570(char *o)
 /* Path-follow state update: when A0 < A4 re-derives the heading, randomises it by f21, scales it and refreshes
  * the accelerations, then updates position and velocity. The floats go straight into the qmtc2 asm as "r" operands, so
  * gcc schedules the mfc1 itself. Setting s5 after the second accel call fixes most argument-move order. */
-static void func_000479F0(char *o, char *p, float f21, float f22, float f20)
+static void func_000479F0(Strand *o, Spline *p, float f21, float f22, float f20)
 {
     struct {
         Vec n;
@@ -1426,10 +1429,10 @@ static void func_000479F0(char *o, char *p, float f21, float f22, float f20)
     float lim;
     float ratio;
 
-    float a4 = *(float *)(p + 0xA4);
+    float a4 = p->elapsed;
 
-    if (*(float *)(p + 0xA0) < a4) {
-        L.n.q = *(s128 *)(p + 0x90);
+    if (p->duration < a4) {
+        L.n.q = p->vel.q;
         L.n.x = 0.0f;
         L.n.y = 0.0f;
         if (AI_CheckNormZero(&L.n) != 0) {
@@ -1444,64 +1447,68 @@ static void func_000479F0(char *o, char *p, float f21, float f22, float f20)
 
             vu0_scale4(&L.t, &L.n, nf);
         }
-        *(s128 *)(p + 0x60) = L.k.q;
-        *(s128 *)(p + 0x40) = L.t.q;
-        s7 = p + 0x70;
+        p->endPos.q = L.k.q;
+        p->endVel.q = L.t.q;
+        s7 = p->endAccel.f;
         vu0_clear(s7);
-        s3 = p + 0x30;
-        ratio = *(float *)(o + 0x354) / *(float *)(o + 0x350);
-        fp = p + 0x90;
+        s3 = p->startVel.f;
+        ratio = o->lastSpeed / o->speed;
+        fp = p->vel.f;
         vu0_scale4(s3, fp, ratio);
-        *(float *)(p + 0xA0) = f22;
-        *(s128 *)(p + 0x50) = *(s128 *)(p + 0x80);
-        *(float *)(p + 0xA4) = gcGlobalVar.dt * *(float *)(o + 0x350);
-        lim = gcGlobalVar.dt * *(float *)(o + 0x350);
+        p->duration = f22;
+        p->startPos.q = p->pos.q;
+        p->elapsed = gcGlobalVar.dt * o->speed;
+        lim = gcGlobalVar.dt * o->speed;
         if (f22 < lim)
-            *(float *)(p + 0xA0) = lim;
-        s6 = p + 0x20;
-        s4 = p + 0x50;
-        s0 = p + 0x60;
-        s1 = p + 0x40;
-        { register char *t1 asm("$9") = s7; AI_GetAccelC3XYZ(s6, s3, s1, s4, s0, t1, *(float *)(p + 0xA0)); }
-        AI_GetAccelA3XYZ(p, s3, s4, s0, s7, s6, *(float *)(p + 0xA0));
-        s5 = p + 0x10;
-        AI_GetAccelB3XYZ(s5, s3, s1, s4, s0, s6, *(float *)(p + 0xA0));
+            p->duration = lim;
+        s6 = p->c.f;
+        s4 = p->startPos.f;
+        s0 = p->endPos.f;
+        s1 = p->endVel.f;
+        { register char *t1 asm("$9") = s7; AI_GetAccelC3XYZ(s6, s3, s1, s4, s0, t1, p->duration); }
+        AI_GetAccelA3XYZ(p, s3, s4, s0, s7, s6, p->duration);
+        s5 = p->b.f;
+        AI_GetAccelB3XYZ(s5, s3, s1, s4, s0, s6, p->duration);
     } else {
-        s3 = p + 0x30;
-        fp = p + 0x90;
-        s6 = p + 0x20;
-        s4 = p + 0x50;
-        s5 = p + 0x10;
+        s3 = p->startVel.f;
+        fp = p->vel.f;
+        s6 = p->c.f;
+        s4 = p->startPos.f;
+        s5 = p->b.f;
     }
-    AI_GetPosition3XYZ(p + 0x80, p, s5, s6, s4, s3, *(float *)(p + 0xA4));
-    AI_GetVelocity3XYZ(fp, p, s5, s6, s3, *(float *)(p + 0xA4));
+    AI_GetPosition3XYZ(p->pos.f, p, s5, s6, s4, s3, p->elapsed);
+    AI_GetVelocity3XYZ(fp, p, s5, s6, s3, p->elapsed);
 }
 
-static int func_00047C78(char *ai)
+static int func_00047C78(Strand *ai)
 {
-    float *key = (float *)(ai + 0x100);
+    float *key = (float *)(ai->motion.path.a.f);
 
     if (key[0xA4 / 4] <= key[0xA0 / 4]) {
-        AI_GetPosition3XYZ((float *)(ai + 0x180), key, (float *)(ai + 0x110), (float *)(ai + 0x120),
-                           (float *)(ai + 0x150), (float *)(ai + 0x130), key[0xA4 / 4]);
-        AI_GetVelocity3XYZ((float *)(ai + 0x190), key, (float *)(ai + 0x110), (float *)(ai + 0x120),
-                           (float *)(ai + 0x130), key[0xA4 / 4]);
+        AI_GetPosition3XYZ((float *)(ai->motion.path.pos.f), key, (float *)(ai->motion.path.b.f),
+            (float *)(ai->motion.path.c.f),
+                           (float *)(ai->motion.path.startPos.f), (float *)(ai->motion.path.startVel.f), key[0xA4 / 4]);
+        AI_GetVelocity3XYZ((float *)(ai->motion.path.vel.f), key, (float *)(ai->motion.path.b.f),
+            (float *)(ai->motion.path.c.f),
+                           (float *)(ai->motion.path.startVel.f), key[0xA4 / 4]);
         return 1;
     }
-    AI_GetPosition3XYZ((float *)(ai + 0x180), key, (float *)(ai + 0x110), (float *)(ai + 0x120),
-                       (float *)(ai + 0x150), (float *)(ai + 0x130), key[0xA0 / 4]);
-    AI_GetVelocity3XYZ((float *)(ai + 0x190), key, (float *)(ai + 0x110), (float *)(ai + 0x120),
-                       (float *)(ai + 0x130), key[0xA0 / 4]);
+    AI_GetPosition3XYZ((float *)(ai->motion.path.pos.f), key, (float *)(ai->motion.path.b.f),
+        (float *)(ai->motion.path.c.f),
+                       (float *)(ai->motion.path.startPos.f), (float *)(ai->motion.path.startVel.f), key[0xA0 / 4]);
+    AI_GetVelocity3XYZ((float *)(ai->motion.path.vel.f), key, (float *)(ai->motion.path.b.f),
+        (float *)(ai->motion.path.c.f),
+                       (float *)(ai->motion.path.startVel.f), key[0xA0 / 4]);
     return 0;
 }
 
-/* Path-follow step: updates velocity, advances the path cursor at +0x340 and, when it changes, scans the path
+/* Path-follow step: updates velocity, advances the path cursor (reached) and, when it changes, scans the path
  * for the next point that fits, picks a random duration and calls func_000479F0. The scan loop has its own qa2/lim2,
  * the pointer its asm reads is an explicit copy qc (kept distinct by an empty "+r" asm), and gv sits in a do/while (0)
  * to schedule that copy. */
-static void func_00047D88(char *o)
+static void func_00047D88(Strand *o)
 {
-    char *w;
+    Spline *w;
     int old;
     int cur;
     int hit;
@@ -1521,50 +1528,50 @@ static void func_00047D88(char *o)
     char *p60;
     char *qc;
 
-    w = o + 0x100;
-    old = *(int *)(o + 0x340);
-    AI_UpdateVelocity(o + 0x358, 25.0f, 10.0f);
-    p180 = o + 0x180;
-    p190 = o + 0x190;
-    p160 = o + 0x160;
-    pb = *(float *)(w + 0xA4);
-    pa = *(float *)(w + 0xA0);
+    w = &o->motion.path;
+    old = o->motion.reached;
+    AI_UpdateVelocity(&o->pathSpeed, 25.0f, 10.0f);
+    p180 = o->motion.path.pos.f;
+    p190 = o->motion.path.vel.f;
+    p160 = o->motion.path.endPos.f;
+    pb = w->elapsed;
+    pa = w->duration;
     qa = vu0_dist3b(p180, p160);
     qb = vu0_length3b(p190);
-    lim = *(float *)((char *)&gcGlobalVar + 0x190) * *(float *)(o + 0x350);
+    lim = *(float *)((char *)&gcGlobalVar + 0x190) * o->speed;
     hit = 1;
     if (!(qa <= qb * lim) && !(pa < pb))
         hit = 0;
     if (hit != 0)
-        *(int *)(o + 0x340) = *(int *)(o + 0x340) + 1;
-    cur = *(int *)(o + 0x340);
-    if (!(cur < *(int *)(o + 0x84)))
+        o->motion.reached = o->motion.reached + 1;
+    cur = o->motion.reached;
+    if (!(cur < o->pointCount))
         return;
     if (cur != old) {
-        *(s128 *)(w + 0x30) = *(s128 *)(w + 0x90);
-        if (!(*(int *)(o + 0x340) < *(int *)(o + 0x84)))
+        w->startVel.q = w->vel.q;
+        if (!(o->motion.reached < o->pointCount))
             return;
-        q50 = w + 0x50;
+        q50 = w->startPos.f;
         do { gv = (char *)&gcGlobalVar; } while (0);
         qc = q50; __asm__("" : "+r"(qc));
-        p60 = w + 0x60;
+        p60 = w->endPos.f;
         do {
-            *(s128 *)(w + 0x50) = *(s128 *)((cur << 4) + *(int *)(o + 0x70));
+            w->startPos.q = *(s128 *)((cur << 4) + (int)o->points);
             qa2 = vu0_dist3b(qc, p60);
-            qa2 = qa2 / *(float *)(o + 0x358);
-            *(float *)(w + 0xA0) = qa2;
-            lim2 = *(float *)(gv + 0x190) * *(float *)(o + 0x350);
-            *(float *)(w + 0xA4) = lim2;
+            qa2 = qa2 / o->pathSpeed;
+            w->duration = qa2;
+            lim2 = *(float *)(gv + 0x190) * o->speed;
+            w->elapsed = lim2;
             if (lim2 <= qa2)
                 goto found;
-            *(int *)(o + 0x340) = *(int *)(o + 0x340) + 1;
-            cur = *(int *)(o + 0x340);
-        } while (cur < *(int *)(o + 0x84));
+            o->motion.reached = o->motion.reached + 1;
+            cur = o->motion.reached;
+        } while (cur < o->pointCount);
     found:
-        if (!(*(int *)(o + 0x340) < *(int *)(o + 0x84)))
+        if (!(o->motion.reached < o->pointCount))
             return;
-        *(s128 *)(o + 0x310) = *(s128 *)q50;
-        ((void (*)(char *, char *, char *, char *))func_00047278)(o, w, w + 0x60, qc);
+        o->motion.lastHead.q = *(s128 *)q50;
+        ((void (*)(char *, char *, char *, char *))func_00047278)(o, w, w->endPos.f, qc);
     } else {
         func_00046F48(o, w);
     }
@@ -1572,7 +1579,7 @@ static void func_00047D88(char *o)
     r = AI_GetRandomRange(0.3f, 0.6f);
     {
         float k = 20.0f;
-        func_000479F0(o, o + 0x260, r, r * 3.1415927f / k, k);
+        func_000479F0(o, &o->motion.offset2, r, r * 3.1415927f / k, k);
     }
 }
 
@@ -1589,111 +1596,111 @@ static inline void UV(char *p, float a, float b)
 /* Per-state AI update: picks random timings, steers the velocity work areas and in state 3 aims a random point
  * around the target. The inline wrappers keep gcc from holding float constants across calls; cases 5-7 have their own
  * locals. */
-static void func_00048008(char *o)
+static void func_00048008(Strand *o)
 {
     Vec4 p;
     Vec4 d;
-    char *w;
+    Spline *w;
     float A;
     float B;
     float C;
 
     func_000450B8(o);
     func_00047570(o);
-    switch (*(int *)(o + 0x38)) {
+    switch (o->state) {
     case 1:
         B = RR(0.7f, 0.9f);
-        UV(o + 0x350, 3.0f, 10.0f);
-        if (F(o, 0x350) < 0.1f)
-            F(o, 0x350) = 0.1f;
+        UV(&o->speed, 3.0f, 10.0f);
+        if (o->speed < 0.1f)
+            o->speed = 0.1f;
         func_00047C78(o);
-        UV(o + 0x35C, 2.0f, 2.0f);
-        A = F(o, 0x35C);
-        UV(o + 0x360, B, 1.0f);
-        B = F(o, 0x360);
-        func_000479F0(o, o + 0x1B0, B, B * 3.1415926f / A, A);
-        Q(o, 0x370) = Q(o, 0xD0);
-        F(o, 0x374) = F(o, 0x184);
+        UV(&o->offsetSpeed, 2.0f, 2.0f);
+        A = o->offsetSpeed;
+        UV(&o->offsetSize, B, 1.0f);
+        B = o->offsetSize;
+        func_000479F0(o, &o->motion.offset, B, B * 3.1415926f / A, A);
+        o->interest.q = o->center.q;
+        o->interest.f[1] = o->motion.path.pos.f[1];
         break;
     case 2:
         B = RR(0.5f, 1.0f);
-        UV(o + 0x35C, 2.5f, 3.0f);
-        A = F(o, 0x35C);
-        UV(o + 0x350, 3.0f, 10.0f);
-        if (F(o, 0x350) < 0.1f)
-            F(o, 0x350) = 0.1f;
+        UV(&o->offsetSpeed, 2.5f, 3.0f);
+        A = o->offsetSpeed;
+        UV(&o->speed, 3.0f, 10.0f);
+        if (o->speed < 0.1f)
+            o->speed = 0.1f;
         func_00047C78(o);
-        func_000479F0(o, o + 0x1B0, B, B * 3.1415926f / A, A);
-        Q(o, 0x370) = Q(o, 0xD0);
-        F(o, 0x374) = F(o, 0x184);
+        func_000479F0(o, &o->motion.offset, B, B * 3.1415926f / A, A);
+        o->interest.q = o->center.q;
+        o->interest.f[1] = o->motion.path.pos.f[1];
         break;
     case 3:
         B = RR(1.3f, 1.3f);
-        w = o + 0x100;
-        C = F(o, 0x35C);
-        if (F(w, 0xA4) > F(w, 0xA0)) {
+        w = &o->motion.path;
+        C = o->offsetSpeed;
+        if (w->elapsed > w->duration) {
             A = B * 6.0f;
-            vu0_sub3(&d, o + 0xE0, o + 0x320);
+            vu0_sub3(&d, o->above.f, o->motion.head.f);
             if (vu0_length3b(&d) < A)
                 iosGetDRandomVector(&p);
             else
                 p.q = d.q;
             vu0_scale4(&p, &p, A / vu0_length3b(&p));
-            vu0_add3(&p, o + 0x320, &p);
+            vu0_add3(&p, o->motion.head.f, &p);
             p.f[3] = 1.0f;
             func_00045A20(o, w, &p, B, C);
         }
         func_00047C78(o);
-        Q(o, 0x370) = Q(o, 0xD0);
-        F(o, 0x374) = F(o, 0x184);
+        o->interest.q = o->center.q;
+        o->interest.f[1] = o->motion.path.pos.f[1];
         break;
     case 4:
         func_00047C78(o);
-        Q(o, 0x370) = Q(o, 0xD0);
-        F(o, 0x374) = F(o, 0x184);
+        o->interest.q = o->center.q;
+        o->interest.f[1] = o->motion.path.pos.f[1];
         break;
     case 5: {
         float A, B, D;
         RR(0.8f, 1.0f);
-        UV(o + 0x360, 1.0f, 3.0f);
-        A = F(o, 0x360);
-        UV(o + 0x35C, 15.0f, 50.0f);
-        B = F(o, 0x35C);
-        UV(o + 0x358, 25.0f, 3.0f);
-        func_000461E8(o, o + 0x100);
+        UV(&o->offsetSize, 1.0f, 3.0f);
+        A = o->offsetSize;
+        UV(&o->offsetSpeed, 15.0f, 50.0f);
+        B = o->offsetSpeed;
+        UV(&o->pathSpeed, 25.0f, 3.0f);
+        func_000461E8(o, &o->motion.path);
         func_00047C78(o);
         D = A * 3.1415926f;
-        func_000479F0(o, o + 0x1B0, A, D / B, B);
-        Q(o, 0x370) = Q(o, 0x180);
+        func_000479F0(o, &o->motion.offset, A, D / B, B);
+        o->interest.q = o->motion.path.pos.q;
         break;
     }
     case 6: {
         float A, B, D;
         B = 20.0f;
         A = RR(0.3f, 0.6f);
-        UV(o + 0x358, 25.0f, 10.0f);
-        func_00046580(o, o + 0x100);
+        UV(&o->pathSpeed, 25.0f, 10.0f);
+        func_00046580(o, &o->motion.path);
         func_00047C78(o);
         D = A * 3.1415926f;
-        func_000479F0(o, o + 0x1B0, A, D / B, B);
+        func_000479F0(o, &o->motion.offset, A, D / B, B);
         break;
     }
     case 7: {
         float A, B, D;
         B = 20.0f;
         A = RR(0.3f, 0.6f);
-        UV(o + 0x358, 25.0f, 10.0f);
-        func_00046AD0(o, o + 0x100);
+        UV(&o->pathSpeed, 25.0f, 10.0f);
+        func_00046AD0(o, &o->motion.path);
         func_00047C78(o);
         D = A * 3.1415926f;
-        func_000479F0(o, o + 0x260, A, D / B, B);
+        func_000479F0(o, &o->motion.offset2, A, D / B, B);
         break;
     }
     case 8:
         func_00047D88(o);
         break;
     }
-    func_00044D08(o, o + 0x100);
+    func_00044D08(o, &o->motion);
 }
 
 static inline void scale(StripVec *out, StripVec *v, float f)
@@ -1710,7 +1717,7 @@ static inline void scale(StripVec *out, StripVec *v, float f)
 
 /* Ribbon strip builder: transforms each path point by the camera matrix and writes two vertices per point,
  * offset sideways by half the point width (w), with the depth of the transformed point. */
-static void func_00048558(char *o, StripVec *out)
+static void func_00048558(Strand *o, StripVec *out)
 {
     StripVec cur;
     StripVec a;
@@ -1719,8 +1726,8 @@ static void func_00048558(char *o, StripVec *out)
     StripVec dir;
     StripVec side;
     StripVec m[4];
-    int count = *(int *)(o + 0x84);
-    StripVec *pts = *(StripVec **)(o + 0x70);
+    int count = o->pointCount;
+    StripVec *pts = *(StripVec**)&o->points;
     float depth;
     int i;
 
@@ -1766,7 +1773,7 @@ static void func_00048558(char *o, StripVec *out)
 
 static const char sBossWorm[] = "boss_worm";
 
-static void func_000487E0(char *o, char *v)
+static void func_000487E0(Strand *o, char *v)
 {
     float m[16] __attribute__((aligned(16)));
     int s;
@@ -1780,13 +1787,13 @@ static void func_000487E0(char *o, char *v)
     float *t;
     char *q;
 
-    n = *(int *)(o + 0x340);
-    al = *(float **)(*(char **)(o + 4) + 0x44);
+    n = o->motion.reached;
+    al = o->swarm->alphas;
     if (n > 0)
         s = n - 1;
     else
         s = 0;
-    if (n < *(int *)(o + 0x98)) {
+    if (n < o->outCount) {
         vu0_invert(m, (float *)(iosgluGetCameraContext() + 0x1A0));
         iosDlPushLayer(0x17);
         i = s;
@@ -1805,7 +1812,7 @@ static void func_000487E0(char *o, char *v)
         glLoadMatrixf(m);
         glBegin(5);
         glNormal3f(0.0f, 0.0f, one);
-        if (!(*(int *)(o + 0x98) < i)) {
+        if (!(o->outCount < i)) {
             ap = (float *)(i * 4 + (int)al);
 loop:
                 glColor4f(one, one, one, *ap);
@@ -1820,7 +1827,7 @@ loop:
                 }
                 i++;
                 ap++;
-            if (!(*(int *)(o + 0x98) < i)) goto loop;
+            if (!(o->outCount < i)) goto loop;
         }
         glEnd();
         glDisable(0);
@@ -1841,7 +1848,7 @@ static inline char *cell2(int id, int row, int col)
 
 /* Rebuilds a ribbon mesh along the point list of an AI trail object, facing the camera; prev and next are the
  * neighbouring meshes and start is the first point. */
-static void func_00048A78(char *o, int mesh, int prev, int next, int start)
+static void func_00048A78(Strand *o, int mesh, int prev, int next, int start)
 {
     Vec4 p;
     Vec4 cur;
@@ -1853,8 +1860,8 @@ static void func_00048A78(char *o, int mesh, int prev, int next, int start)
     int i;
     Mesh *prevMesh = 0;
     int n = GetMeshClass(mesh)->cols;
-    Vec4 *pt = (Vec4 *)P(o, 0x70) + start;
-    float *alpha = (float *)P(P(o, 4), 0x44) + start;
+    Vec4 *pt = (Vec4 *)o->points + start;
+    float *alpha = (float *)o->swarm->alphas + start;
     float z;
     float nextZ;
     float full = 128.0f;
@@ -1892,9 +1899,9 @@ static void func_00048A78(char *o, int mesh, int prev, int next, int start)
 
             for (j = 0; j < 2; j++) {
                 __asm__("" : "+f"(none)); /* keeps 0.0f in a register */
-                if (start < I(o, 0x340) - 2) {
+                if (start < o->motion.reached - 2) {
                     F(cell(mesh, j, 0), 0xEC) = none;
-                } else if (start <= I(o, 0x98)) {
+                } else if (start <= o->outCount) {
                     F(cell(mesh, j, 0), 0xEC) = F(cell(prev, j, prevMesh->cols - 1), 0xEC);
                 } else {
                     F(cell(mesh, j, 0), 0xEC) = none;
@@ -1907,9 +1914,9 @@ static void func_00048A78(char *o, int mesh, int prev, int next, int start)
 
             for (j = 0; j < 2; j++) {
                 __asm__("" : "+f"(none));
-                if (start + i < I(o, 0x340) - 2) {
+                if (start + i < o->motion.reached - 2) {
                     F(cell2(mesh, j, i), 0xEC) = none;
-                } else if (start + i <= I(o, 0x98)) {
+                } else if (start + i <= o->outCount) {
                     F(cell2(mesh, j, i), 0xEC) = alpha[i] * full;
                 } else {
                     F(cell2(mesh, j, i), 0xEC) = none;
@@ -1930,18 +1937,18 @@ static void func_00048A78(char *o, int mesh, int prev, int next, int start)
     iosCopyMatrix(GetMeshClass(mesh)->tbl[GetMeshClass(mesh)->cur] + 0x40, UnitMatrix);
 }
 
-static void func_00049198(Worm *w, int a1, int a2, int level)
+static void func_00049198(Strand *w, int a1, int a2, int level)
 {
     int i;
     int n;
 
-    if (level >= w->limit)
+    if (level >= w->pointCount)
         return;
-    if (w->mode == 0) {
+    if (w->flat == 0) {
         int ofs = 0;
         void *prev = 0;
 
-        n = *(int *)(w->model + 0x50);
+        n = w->swarm->meshCount;
         for (i = 0; i < n; i++) {
             void *next;
             int more;
@@ -1950,16 +1957,17 @@ static void func_00049198(Worm *w, int a1, int a2, int level)
                 next = 0;
                 more = 0;
             } else {
-                next = w->seg[i + 1];
+                next = w->meshes[i + 1];
                 more = 1;
             }
-            if (w->seg[i] != 0)
-                ((void (*)(Worm *, void *, void *, void *, int, int))func_00048A78)(w, w->seg[i], prev, next, ofs, more);
-            prev = w->seg[i];
+            if (w->meshes[i] != 0)
+                ((void (*)(Strand *, void *, void *, void *, int, int))func_00048A78)(w, w->meshes[i], prev, next,
+                    ofs, more);
+            prev = w->meshes[i];
             ofs += 0x1D;
         }
         for (i = 0; i < n; i++) {
-            void *m = w->seg[i];
+            void *m = w->meshes[i];
 
             if (m != 0) {
                 iosDlPushLayer(0x12);
@@ -1975,9 +1983,9 @@ static void func_00049198(Worm *w, int a1, int a2, int level)
                 iosDlPopLayer();
             }
         }
-    } else if (w->mode == 1) {
-        func_00048558(w, w->anim);
-        func_000487E0(w, w->anim);
+    } else if (w->flat == 1) {
+        func_00048558(w, w->vertices);
+        func_000487E0(w, w->vertices);
     }
 }
 
@@ -2018,7 +2026,7 @@ static inline void rotateTo_49350(void *out, void *v, void *q)
                          : : "r"(out) : "memory");
 }
 
-static inline void place_49350(Vec4 *out, char *o, void *base, void *v, void *ofs)
+static inline void place_49350(Vec4 *out, Strand *o, void *base, void *v, void *ofs)
 {
     Vec4 n;
     Vec4 rot;
@@ -2027,12 +2035,12 @@ static inline void place_49350(Vec4 *out, char *o, void *base, void *v, void *of
     Vec4 inv;
 
     vu0_normalize3(&n, v);
-    if (FABS(F(o, 0xC0)) < 0.5f)
+    if (FABS(o->normal.f[0]) < 0.5f)
         up.q = XUnitVector.q;
     else
         up.q = YUnitVector.q;
-    GetDifferencialQuaternionWithNoRegularize(&q, &n, o + 0xC0, &up);
-    vu0_quatMul(&q, &q, o + 0xA0);
+    GetDifferencialQuaternionWithNoRegularize(&q, &n, o->normal.f, &up);
+    vu0_quatMul(&q, &q, o->quat.f);
     vu0_quatConj(&inv, &q);
     rotateTo_49350(&rot, ofs, &q);
     vu0_add3(out, base, &rot);
@@ -2041,7 +2049,7 @@ static inline void place_49350(Vec4 *out, char *o, void *base, void *v, void *of
 
 /* Moves the points of an AI trail: each follows the one before it at a fixed distance and turns towards it by a
  * limited angle. The count + 1 points come from the object's path or its point history. */
-static void func_00049350(char *o, int count)
+static void func_00049350(Strand *o, int count)
 {
     Vec4 dir;
     Vec4 move;
@@ -2061,9 +2069,9 @@ static void func_00049350(char *o, int count)
     float k;
     float speedCap;
     float frame;
-    float raw = gcGlobalVar.dt * F(o, 0x350);
+    float raw = gcGlobalVar.dt * o->speed;
     float step;
-    Vec4 *pts = PTS(o, 0x70);
+    Vec4 *pts = o->points;
     int i;
     int zero = 0;
     int n;
@@ -2075,7 +2083,7 @@ static void func_00049350(char *o, int count)
     if (raw != 0.0f)
         step = raw;
     else
-        step = F(o, 0x350) * 0.0333666988f;
+        step = o->speed * 0.0333666988f;
     turnBase = 10000.0f;
     minTurn = 0.45f;
     turnCap = 900.0f;
@@ -2083,25 +2091,25 @@ static void func_00049350(char *o, int count)
     speedCap = 1.1f;
     frame = 0.0333666988f;
     for (i = 0; i < count; i++)
-        PTS(o, 0x70)[i].q = Q(o, 0x160);
-    if (count >= I(o, 0x84))
+        o->points[i].q = o->motion.path.endPos.q;
+    if (count >= o->pointCount)
         return;
     if (count > 0)
-        pts[count - 1].q = Q(o, 0x160);
-    head.q = Q(o, 0x320);
+        pts[count - 1].q = o->motion.path.endPos.q;
+    head.q = o->motion.head.q;
     vu0_sub4(&vel, &head, &pts[count]);
     vu0_scale4(&vel, &vel, 1.0f / step);
     pts[count].q = head.q;
-    n = F(o, 0x344) / F(o, 0x7C) - (float)zero;
-    for (i = count + 1; i < I(o, 0x84); i++) {
+    n = o->motion.headStep / o->spacing - (float)zero;
+    for (i = count + 1; i < o->pointCount; i++) {
         if (i >= n) {
             if (n > 0)
-                pts[i].q = PTS(o, 0x74)[i - n].q;
+                pts[i].q = o->lastPoints[i - n].q;
         } else if (n > 0) {
             register int next __asm__("$2"); /* i + 1, kept apart from the loop's own i + 1 */
             float t;
-            char *a = o + 0x100;
-            char *off = o + 0x1B0;
+            Spline *a = &o->motion.path;
+            Spline *off = &o->motion.offset;
             Vec4 pos;
             Vec4 ofs;
             Vec4 v;
@@ -2110,10 +2118,10 @@ static void func_00049350(char *o, int count)
             next++;
             t = step * (float)next / (float)(n + 1);
             memset(&pos, 0, 0x10);
-            AI_GetPosition3XYZ(&pos, a, a + 0x10, a + 0x20, a + 0x50, a + 0x30, F(a, 0xA4) - t);
-            AI_GetVelocity3XYZ(&v, a, a + 0x10, a + 0x20, a + 0x30, F(a, 0xA4) - t);
-            if (F(off, 0xA0) > 0.0f)
-                AI_GetPosition3XYZ(&ofs, off, off + 0x10, off + 0x20, off + 0x50, off + 0x30, F(off, 0xA4) - t);
+            AI_GetPosition3XYZ(&pos, a, a->b.f, a->c.f, a->startPos.f, a->startVel.f, a->elapsed - t);
+            AI_GetVelocity3XYZ(&v, a, a->b.f, a->c.f, a->startVel.f, a->elapsed - t);
+            if (off->duration > 0.0f)
+                AI_GetPosition3XYZ(&ofs, off, off->b.f, off->c.f, off->startPos.f, off->startVel.f, off->elapsed - t);
             else
                 vu0_clear(&ofs);
             place_49350(&pts[i], o, &pos, &v, &ofs);
@@ -2121,13 +2129,13 @@ static void func_00049350(char *o, int count)
         old.q = pts[i].q;
         vu0_sub4(&move, &pts[i], &pts[i - 1]);
         vu0_normalize3(&dir, &move);
-        vu0_scale4(&move, &dir, F(o, 0x7C));
+        vu0_scale4(&move, &dir, o->spacing);
         vu0_add4(&pts[i], &pts[i - 1], &move);
         if (i == count + 1) {
-            if (I(o, 0x38) >= 8)
-                place_49350(&prev, o, &ZeroVector, o + 0x140, o + 0x2F0);
+            if (o->state >= 8)
+                place_49350(&prev, o, &ZeroVector, o->motion.path.endVel.f, o->motion.offset2.vel.f);
             else
-                prev.q = Q(o, 0x330);
+                prev.q = o->motion.headVel.q;
             vu0_unit3(&prev);
             prev.f[0] = -prev.f[0];
             prev.f[1] = -prev.f[1];
@@ -2141,7 +2149,7 @@ static void func_00049350(char *o, int count)
         ang = iosGetACosfExact(d);
         d = minTurn + (1.0f - minTurn) * d;
         turn = turnBase * (1.0f - (d + 1.0f) * 0.5f);
-        s = (I(o, 0x38) >= 5 ? vu0_length3b(o + 0x190) * F(o, 0x350) : F(o, 0x358) * F(o, 0x350)) * k;
+        s = (o->state >= 5 ? vu0_length3b(o->motion.path.vel.f) * o->speed : o->pathSpeed * o->speed) * k;
         if (s < 1.0f)
             s = 1.0f;
         turn *= s > speedCap ? 1.1f : s;
@@ -2208,39 +2216,39 @@ static inline void rotate_49DA0(void *out, void *quat, void *v)
                          : "=&r"(outEnd), "=&r"(quatEnd) : "r"(v), "0"(out), "1"(quat) : "memory");
 }
 
-/* Advances the animation cursors along the key list. With +0x8C clear, moves the fractional cursors on by one
+/* Advances the animation cursors along the key list. With emerging clear, moves the fractional cursors on by one
  * step, clamped to the key count, and returns the next key. Otherwise walks the keys from n until one lies behind the
  * object (y < 0): *p gets how far. */
-static int func_00049DA0(char *o, float *p, int n)
+static int func_00049DA0(Strand *o, float *p, int n)
 {
     Vec v[1];
     s128 quat[1];
-    s128 *keys = *(s128 **)(o + 0x70);
+    s128 *keys = (s128 *)o->points;
     char *origin;
     int count;
 
-    GetDifferencialQuaternionWithNoRegularize(quat, &YUnitVector, o + 0xC0, &XUnitVector);
-    if (I(o, 0x8C) == 0) {
-        float step = F(o, 0x344) / F(o, 0x7C);
-        float cursor = F(o, 0x9C);
+    GetDifferencialQuaternionWithNoRegularize(quat, &YUnitVector, o->normal.f, &XUnitVector);
+    if (o->emerging == 0) {
+        float step = o->motion.headStep / o->spacing;
+        float cursor = o->taperEnd;
 
-        F(o, 0x9C) = cursor + step;
+        o->taperEnd = cursor + step;
         n = 1;
         if (cursor - (float)(int)cursor == 0.0f)
             n = 0;
-        n += (int)F(o, 0x9C);
-        count = I(o, 0x84);
+        n += (int)o->taperEnd;
+        count = o->pointCount;
         if (count < n)
             n = count;
-        F(o, 0x94) += step;
-        if ((float)I(o, 0x84) < F(o, 0x9C))
-            F(o, 0x9C) = (float)I(o, 0x84);
-        if ((float)I(o, 0x84) < F(o, 0x94))
-            F(o, 0x94) = (float)I(o, 0x84);
+        o->taperStart += step;
+        if ((float)o->pointCount < o->taperEnd)
+            o->taperEnd = (float)o->pointCount;
+        if ((float)o->pointCount < o->taperStart)
+            o->taperStart = (float)o->pointCount;
         return n;
     }
     *(int *)p = 0;
-    origin = o + 0xB0;
+    origin = o->origin.f;
     goto test;
     do {
         float step;
@@ -2248,21 +2256,21 @@ static int func_00049DA0(char *o, float *p, int n)
         vu0_sub3(v, keys + n, origin);
         v->w = 1.0f;
         rotate_49DA0(v, quat, v);
-        step = v->y / F(o, 0x7C);
-        F(o, 0x9C) = (float)n + step;
-        F(o, 0x94) = (float)I(o, 0x90) + step;
+        step = v->y / o->spacing;
+        o->taperEnd = (float)n + step;
+        o->taperStart = (float)o->taperIndex + step;
         if (v->y < 0.0f) {
             *p = -v->y;
             goto out;
         }
-        if (I(o, 0x88) != 0)
-            I(o, 0x90)++;
-        if (I(o, 0x90) == I(o, 0x84))
-            I(o, 0x90) = I(o, 0x84) - 1;
+        if (o->taperMoves != 0)
+            o->taperIndex++;
+        if (o->taperIndex == o->pointCount)
+            o->taperIndex = o->pointCount - 1;
         n++;
     test:;
-    } while (n < (count = I(o, 0x84)));
-    I(o, 0x8C) = 0;
+    } while (n < (count = o->pointCount));
+    o->emerging = 0;
 out:
     return n;
 }
@@ -2273,21 +2281,21 @@ static inline void add4(float *d, float *a, float *b)
 }
 
 /* The VU0 blocks are written at the call site so the pinned register variables reach the asm operands. */
-static void func_00049FF8(char *p)
+static void func_00049FF8(Strand *p)
 {
     float t[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
     float q[4] __attribute__((aligned(16)));
     float s;
     float u[4] __attribute__((aligned(16)));
-    int idx = func_00049DA0(p, u, *(int *)(p + 0x98));
+    int idx = func_00049DA0(p, u, p->outCount);
     register char *base __asm__("$6");
     int i;
 
-    *(int *)(p + 0x98) = idx;
-    if (idx < *(int *)(p + 0x84) && idx > 0 && *(int *)(p + 0x8C)) {
+    p->outCount = idx;
+    if (idx < p->pointCount && idx > 0 && p->emerging) {
         register float *pd __asm__("$2") = d;
-        base = *(char **)(p + 0x70);
+        base = p->points;
         {
             register float *cur __asm__("$3") = (float *)(base + idx * 16);
             register float *prv __asm__("$4") = cur - 4;
@@ -2301,30 +2309,30 @@ static void func_00049FF8(char *p)
         }
         {
             register float *pq __asm__("$5") = q;
-            register float *cur __asm__("$3") = (float *)((*(int *)(p + 0x98) << 4) + (int)base);
+            register float *cur __asm__("$3") = (float *)((p->outCount << 4) + (int)base);
             vu0_add4(pq, cur, pd);
             {
-                register float *src __asm__("$4") = (float *)(p + 0xB0);
+                register float *src __asm__("$4") = (float *)(p->origin.f);
                 VSUB4(t, src, pq);
             }
         }
         {
-            register float *a __asm__("$2") = (float *)(p + 0x150);
+            register float *a __asm__("$2") = (float *)(p->motion.path.startPos.f);
             VADD3_49FF8(a, t);
         }
         {
-            register float *a __asm__("$3") = (float *)(p + 0x180);
+            register float *a __asm__("$3") = (float *)(p->motion.path.pos.f);
             VADD3_49FF8(a, t);
         }
         {
-            register float *a __asm__("$2") = (float *)(p + 0x320);
+            register float *a __asm__("$2") = (float *)(p->motion.head.f);
             VADD3_49FF8(a, t);
         }
         {
             float *c = (float *)base;
             i = 0;
             {
-                register int n __asm__("$3") = *(int *)(p + 0x84);
+                register int n __asm__("$3") = p->pointCount;
                 __asm__("" : "+r"(n));
                 if (i >= n)
                     goto out;
@@ -2332,7 +2340,7 @@ static void func_00049FF8(char *p)
             do {
                 add4(c, c, t);
                 i++, c += 4;
-            } while (i < *(int *)(p + 0x84));
+            } while (i < p->pointCount);
         out:;
         }
     }
@@ -2341,7 +2349,7 @@ static void func_00049FF8(char *p)
 /* Ribbon update: when the frame time is nonzero, computes the direction to the layout position, moves and
  * rebuilds the points, sets each point's width (0.1 up to the start, 0.5 past the end, linear between) and advances the
  * timers. */
-static int func_0004A150(Ribbon *o)
+static int func_0004A150(Strand *o)
 {
     int i;
     int t0;
@@ -2357,11 +2365,11 @@ static int func_0004A150(Ribbon *o)
     float *pts;
 
     if (gcGlobalVar.dt != 0.0f) {
-        ObjLayout *lay = GetLayoutClass(o->owner);
+        ObjLayout *lay = GetLayoutClass(o->target);
 
         lp = lay->worldPos;
-        k = gcGlobalVar.dt * o->f350;
-        vu0_sub4(&o->dir, lp, &o->pos);
+        k = gcGlobalVar.dt * o->speed;
+        vu0_sub4(&o->targetVel, lp, &o->targetPos);
         if (0.0f < k) {
             inv = 1.0f / k;
             __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(inv));
@@ -2370,57 +2378,57 @@ static int func_0004A150(Ribbon *o)
                                  "vmulx.xyzw vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  :
-                                 : "r"(&o->dir), "r"(bits)
+                                 : "r"(&o->targetVel), "r"(bits)
                                  : "memory");
         } else {
-            vu0_clear(&o->dir);
+            vu0_clear(&o->targetVel);
         }
         func_00048008(o);
-        func_00049350(o, o->g340);
+        func_00049350(o, o->motion.reached);
         func_00049FF8(o);
-        pts = o->pts;
-        bi = (int)o->fA;
+        pts = o->points;
+        bi = (int)o->taperStart;
         t0 = bi + 1;
-        if (!(t0 < o->count))
+        if (!(t0 < o->pointCount))
             t0 = bi;
-        end = o->iB;
-        g = o->g340;
-        for (i = 0; i < o->count; i++) {
+        end = o->outCount;
+        g = o->motion.reached;
+        for (i = 0; i < o->pointCount; i++) {
             if (i < t0) {
                 pts[i * 4 + 3] = 0.1f;
             } else if (i < end) {
-                f2 = o->fA;
-                t = ((float)i - f2) / (o->fC - f2);
+                f2 = o->taperStart;
+                t = ((float)i - f2) / (o->taperEnd - f2);
                 pts[i * 4 + 3] = t * 0.5f + (1.0f - t) * 0.1f;
             } else {
                 pts[i * 4 + 3] = 0.5f;
             }
         }
-        g = o->g340;
+        g = o->motion.reached;
     } else
-        g = o->g340;
-    func_00049198(o, o->pts, o->count, g);
+        g = o->motion.reached;
+    func_00049198(o, o->points, o->pointCount, g);
     if (gcGlobalVar.dt == 0.0f)
         return 0;
-    memcpy(o->prev, o->pts, o->count << 4);
+    memcpy(o->lastPoints, o->points, o->pointCount << 4);
     {
         float sp;
 
-        o->state2 = o->state;
-        sp = o->f350;
-        o->f354 = sp;
-        o->f48 = o->f48 + gcGlobalVar.dt * sp;
-        o->f40 = o->f40 + gcGlobalVar.dt * sp;
+        o->lastState = o->state;
+        sp = o->speed;
+        o->lastSpeed = sp;
+        o->stateAge = o->stateAge + gcGlobalVar.dt * sp;
+        o->time = o->time + gcGlobalVar.dt * sp;
     }
-    o->pos = *(s128 *)((ObjLayout *)GetLayoutClass(o->owner))->worldPos;
+    o->targetPos.q = *(s128 *)((ObjLayout *)GetLayoutClass(o->target))->worldPos;
     {
-        float d = gcGlobalVar.dt * o->f350;
-        char *b = (char *)o + 0x100;
+        float d = gcGlobalVar.dt * o->speed;
+        Motion *b = &o->motion;
 
-        *(s128 *)(b + 0x210) = *(s128 *)(b + 0x220);
-        *(float *)(b + 0xA4) += d;
-        *(float *)(b + 0x154) += d;
-        *(float *)(b + 0x204) += d;
+        b->lastHead.q = b->head.q;
+        b->path.elapsed += d;
+        b->offset.elapsed += d;
+        b->offset2.elapsed += d;
     }
     if (o->state == 7)
         return 1;
@@ -2466,47 +2474,47 @@ static void func_0004A3D0(int unused, int a1, int a2)
 /* Starts an AI trail object: waits for the first object, allocates its two point lists, builds the ribbon meshes
  * and fills the points along a random direction. m starts as the rootPtn address: the store is dead, but it places the
  * address load as in the Original. */
-static void func_0004A760(Trail *o, int heap, Def *d, int lev)
+static void func_0004A760(Strand *o, int heap, Swarm *d, int lev)
 {
     Vec4 step;
     int i;
     s128 *t;
     float r;
     float h;
-    while ((o->f8 = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
+    while ((o->target = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0)) == 0)
     {
         scrRun();
     }
 
-    o->f0 = heap;
+    o->heap = heap;
     {
-        int c = d->f14;
-        o->f80 = 0;
-        o->f84 = c;
+        int c = d->pointCount;
+        o->x80 = 0;
+        o->pointCount = c;
     }
-    o->f70 = iosMallocAlign((void *)heap, o->f84 * 16, 16);
-    t = iosMallocAlign((void *)heap, o->f84 * 16, 16);
-    o->f384 = 0;
-    o->f74 = t;
-    o->f7C = 0.5f;
+    o->points = iosMallocAlign((void *)heap, o->pointCount * 16, 16);
+    t = iosMallocAlign((void *)heap, o->pointCount * 16, 16);
+    o->finished = 0;
+    o->lastPoints = t;
+    o->spacing = 0.5f;
     do {
-        o->f4C = 0;
-        *(int *)&o->f4 = (int)d;
-        o->fC = d->f10;
-        o->f50 = *(*((s128 **) (GetLayoutClass(o->f8) + 0x134)));
-        vu0_clear(&o->f60);
-        if (lev < d->f1C) {
-            int n = d->f50;
+        o->done = 0;
+        o->swarm = d;
+        o->xC = d->target;
+        o->targetPos.q = *(*((s128 **) (GetLayoutClass(o->target) + 0x134)));
+        vu0_clear(&o->targetVel);
+        if (lev < d->flatCount) {
+            int n = d->meshCount;
             int *p;
-            o->f10 = 1;
+            o->flat = 1;
             if (n > 0) {
-                p = o->f14;
+                p = o->meshes;
                 do {
                     n--;
                     *(p++) = 0;
                 } while (n != 0);
             }
-            o->f34 = d->f48;
+            o->vertices = d->vertices;
         } else {
             int rest;
             int m;
@@ -2514,10 +2522,10 @@ static void func_0004A760(Trail *o, int heap, Def *d, int lev)
             int j;
             int k;
 
-            rest = o->f84 * 2;
+            rest = o->pointCount * 2;
             k = 0;
-            n = d->f50;
-            o->f10 = 0;
+            n = d->meshCount;
+            o->flat = 0;
             m = (int)rootPtn;
             for (j = 0; j < n; j++, k += 29) {
                 if (j == n - 1) {
@@ -2528,33 +2536,33 @@ static void func_0004A760(Trail *o, int heap, Def *d, int lev)
                 }
                 if (m != 0)
                     func_0004A3D0(o, m, k);
-                o->f14[j] = m;
+                o->meshes[j] = m;
             }
-            o->f34 = 0;
+            o->vertices = 0;
         }
         func_00045458(o, d, lev);
-        o->f370 = o->fD0;
-        *((float *) (((char *) o) + 0x374)) = *((float *) (((char *) o) + 0xB4));
-        o->fF0.f[0] = (2.0f * iosGetRandom()) - 1.0f;
-        o->fF0.f[1] = (2.0f * iosGetRandom()) - 1.0f;
-        o->fF0.f[2] = (2.0f * iosGetRandom()) - 1.0f;
-        vu0_unit3(&o->fF0);
+        o->interest.q = o->center.q;
+        o->interest.f[1] = o->origin.f[1];
+        o->drift.f[0] = (2.0f * iosGetRandom()) - 1.0f;
+        o->drift.f[1] = (2.0f * iosGetRandom()) - 1.0f;
+        o->drift.f[2] = (2.0f * iosGetRandom()) - 1.0f;
+        vu0_unit3(&o->drift);
         r = 2.0f * iosGetRandom();
-        o->f38 = 1;
-        o->f44 = 10.0f;
-        o->f3C = 0;
-        o->fF0.f[3] = r - 1.0f;
-        o->f40 = 0;
-        o->f48 = 0;
-        o->f350 = 1.0f;
-        step.q = o->fC0.q;
+        o->state = 1;
+        o->stateTime = 10.0f;
+        o->lastState = 0;
+        o->drift.f[3] = r - 1.0f;
+        o->time = 0;
+        o->stateAge = 0;
+        o->speed = 1.0f;
+        step.q = o->normal.q;
         {
-            Vec4 *A = (Vec4 *)o->f70;
-            Vec4 *B = (Vec4 *)o->f74;
+            Vec4 *A = (Vec4 *)o->points;
+            Vec4 *B = (Vec4 *)o->lastPoints;
             Vec4 *P;
-            vu0_scale4(&step, &step, -o->f7C);
+            vu0_scale4(&step, &step, -o->spacing);
             h = 0.5f;
-            A->q = o->fB0.q;
+            A->q = o->origin.q;
             A->f[3] = h;
             i = 1;
             goto check;
@@ -2566,7 +2574,7 @@ static void func_0004A760(Trail *o, int heap, Def *d, int lev)
             i++;
             check:
             (B++)->q = (A++)->q;
-            if (i < o->f84) goto loop;
+            if (i < o->pointCount) goto loop;
         }
     } while (0);
 }
@@ -2574,7 +2582,7 @@ static void func_0004A760(Trail *o, int heap, Def *d, int lev)
 /* set when the tentacle could not be created */
 static int D_0017A9B0 = 0;
 
-static void func_0004AA98(Ctl *c)
+static void func_0004AA98(Swarm *c)
 {
     int thr;
     int i;
@@ -2586,9 +2594,9 @@ static void func_0004AA98(Ctl *c)
     float lim;
     float cnt;
     float one;
-    Seg *s;
-    Seg *t;
-    Seg *q;
+    Strand *s;
+    Strand *t;
+    Strand *q;
     ScrObj *obj;
     int size;
     int sum;
@@ -2596,8 +2604,8 @@ static void func_0004AA98(Ctl *c)
     thr = isysGetThisSubThread();
     D_0017A9B0 = 0;
     one = 1.0f;
-    n = c->f14;
-    p = c->f44;
+    n = c->pointCount;
+    p = c->alphas;
     lim = (float)n - (float)n * 0.1f;
     for (i = 0; i < n; i++, p++) {
         if ((float)i < lim)
@@ -2605,11 +2613,11 @@ static void func_0004AA98(Ctl *c)
         else
             *p = AI_GetInterRatio((float)i, lim, (float)(n - 1), 1.0f, 0.0f);
     }
-    if (c->f1C > 0) {
-        Vtx *v = c->f48;
+    if (c->flatCount > 0) {
+        Vtx *v = c->vertices;
         int m;
         for (j = 0; j < 2; j++) {
-            for (m = 0; m < c->f14; m++) {
+            for (m = 0; m < c->pointCount; m++) {
                 if (m == 0) {
                     v[m].uv[j * 2].f = (float)j;
                     v[m].uv[j * 2 + 1].i = 0;
@@ -2621,25 +2629,25 @@ static void func_0004AA98(Ctl *c)
         }
     }
     k = 0;
-    while (k < c->f40) {
-        n = c->f14 * 32 + 0x429;
+    while (k < c->wantedCount) {
+        n = c->pointCount * 32 + 0x429;
         size = n;
-        if (k >= c->f1C)
-            size += c->f4C;
+        if (k >= c->flatCount)
+            size += c->meshWorkSize;
         if (k >= 3 && iosGetMallocRootPtnRemainSize() <= 0xFFFFF)
             break;
         obj = createScriptObj(func_0004B048, 0, rootPtn, 0x2000, size, 8, thr, 0);
         if (obj == 0)
             break;
-        t = c->f54;
-        s = iosMallocAlign(obj->f0, 0x390, 0x10);
-        s->f380 = 0;
+        t = c->strands;
+        s = iosMallocAlign(obj->f0, sizeof(Strand), 0x10);
+        s->next = 0;
         if (t == 0) {
-            c->f54 = s;
+            c->strands = s;
         } else {
-            while (t->f380)
-                t = t->f380;
-            t->f380 = s;
+            while (t->next)
+                t = t->next;
+            t->next = s;
         }
         func_0004A760(s, obj->f0, c, k);
         setScriptObjArgument(obj, s);
@@ -2647,8 +2655,8 @@ static void func_0004AA98(Ctl *c)
         scrRunM(1);
         k++;
     }
-    c->f18 = k;
-    c->f58 = 1;
+    c->strandCount = k;
+    c->ready = 1;
     if (k == 0) {
         D_0017A9B0 = 1;
         for (;;)
@@ -2656,16 +2664,16 @@ static void func_0004AA98(Ctl *c)
     }
     cnt = (float)k;
     for (;;) {
-        q = c->f54;
+        q = c->strands;
         sum = 0;
-        vu0_clear(&c->f30);
-        for (; q; q = q->f380) {
-            sum += q->f384;
-            vu0_add3(&c->f30, &c->f30, &q->f370);
+        vu0_clear(&c->interest);
+        for (; q; q = q->next) {
+            sum += q->finished;
+            vu0_add3(&c->interest, &c->interest, &q->interest);
         }
-        vu0_scale4(&c->f30, &c->f30, 1.0f / cnt);
-        c->f30.f[3] = 1.0f;
-        GAMEUTIL_set_custom_boss_interest_position(&c->f30);
+        vu0_scale4(&c->interest, &c->interest, 1.0f / cnt);
+        c->interest.f[3] = 1.0f;
+        GAMEUTIL_set_custom_boss_interest_position(&c->interest);
         if (sum > 0 && !done) {
             D_0017A9B0 = 1;
             done = 1;
@@ -2696,7 +2704,7 @@ void CreateDeathTentacle(int target)
   int n;
   int new_var;
   void **obj;
-  Tentacle *w;
+  Swarm *w;
   int new_var2;
   dw = 0;
   calcPair(&pr, 0xCA, 0x3C, 0x3A);
@@ -2709,20 +2717,20 @@ void CreateDeathTentacle(int target)
     return;
   }
   D_0017A9B0 = 0;
-  w = iosMallocAlign(*obj, 0x60, 0x10);
-  w->buf = (int) iosMallocAlign(*obj, 0x194, 0x10);
-  w->pad48 = 0;
-  w->cnt = 10;
-  w->kind = new_var2;
-  w->dmg = dmg;
+  w = iosMallocAlign(*obj, sizeof(Swarm), 0x10);
+  w->alphas = iosMallocAlign(*obj, 101 * sizeof(float), 0x10);
+  w->vertices = 0;
+  w->wantedCount = 10;
+  w->pointCount = new_var2;
+  w->spotCount = dmg;
   w->target = target;
-  w->pad18 = 0;
-  w->pad1C = 0;
-  w->pr = pr;
-  w->work = dw;
-  w->pad54 = 0;
-  w->pad58 = 0;
-  w->interest = (w->pos = *(*((s128 **) (GetLayoutClass(target) + (new_var = 0x134)))));
+  w->strandCount = 0;
+  w->flatCount = 0;
+  *(Pair *)&w->meshWorkSize = pr;
+  w->spots = dw;
+  w->strands = 0;
+  w->ready = 0;
+  w->interest.q = (w->pos.q = *(*((s128 **) (GetLayoutClass(target) + (new_var = 0x134)))));
   SetScriptObjDeleteCallBackFunc(obj, T_0004B0B0, w);
   setScriptObjArgument(obj, w);
   GAMEUTIL_set_auto_get_flag_boss_interest_position(0);
@@ -2738,14 +2746,14 @@ int CheckDeathTentacle(void)
     return 1;
 }
 
-static void func_0004AFD8(void *unused, MeshSet *set)
+static void func_0004AFD8(void *unused, Strand *set)
 {
-    MeshCount *mesh = set->mesh;
+    Swarm *swarm = set->swarm;
     int i;
 
-    for (i = 0; i < mesh->count; i++) {
-        if (set->objs[i] != 0) {
-            meshObjectFree(set->objs[i]);
+    for (i = 0; i < swarm->meshCount; i++) {
+        if (set->meshes[i] != 0) {
+            meshObjectFree(set->meshes[i]);
         }
     }
 }
@@ -2755,13 +2763,13 @@ static int func_0004B048(int a, int b, int c, int d)
     return isysJumpSubThread((int)func_0004B128, a, c, d);
 }
 
-int AI_GetDeathTentWorkSize(void *arg0, int arg1)
+int AI_GetDeathTentWorkSize(Swarm *arg0, int arg1)
 {
     int var_v1;
 
-    var_v1 = ((*(int *)((char *)(arg0) + 0x14)) << 5) + 0x429;
-    if (arg1 >= (*(int *)((char *)(arg0) + 0x1C))) {
-        var_v1 += (*(int *)((char *)(arg0) + 0x4C));
+    var_v1 = ((arg0->pointCount) << 5) + 0x429;
+    if (arg1 >= arg0->flatCount) {
+        var_v1 += arg0->meshWorkSize;
     }
     return var_v1;
 }
@@ -2804,14 +2812,14 @@ int AI_GetBaseWorkSize(int arg0, int arg1)
     return var_v1;
 }
 
-static void func_0004B128(BossWork *w)
+static void func_0004B128(Strand *w)
 {
-    BossCore *c = w->core;
+    Swarm *c = w->swarm;
 
     while (c->ready == 0)
         scrRunM(1);
     for (;;) {
-        w->state = func_0004A150(w);
+        w->finished = func_0004A150(w);
         scrRunM(1);
     }
 }
