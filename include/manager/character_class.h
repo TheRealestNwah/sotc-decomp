@@ -362,7 +362,7 @@ typedef struct CharacterClass {
     Vec4 position;
     char pad50[0x10];
     Vec4 x60;
-    char pad70[0x10];
+    Vec4 x70;
     Vec4 rotation;
     Vec4 scale;
     char padA0[0x20];
@@ -616,9 +616,13 @@ typedef struct CharacterClass {
     char xB11;
     char padB12[0xE];
     char xB20;
-    char padB21[0xDF];
+    char padB21[0x33];
+    int xB54;
+    char padB58[0xA8];
     int xC00;
-    char padC04[0x2C];
+    char padC04[0xC];
+    Vec4 xC10;
+    char padC20[0x10];
     int parentPlaneJudge;
     char padC34[0xC];
     signed char requestCount;
