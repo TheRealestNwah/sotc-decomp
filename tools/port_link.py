@@ -14,6 +14,7 @@ The output holds names from the owner's copy: it stays in the build folder.
 """
 
 import argparse
+import re
 import subprocess
 from pathlib import Path
 
@@ -25,6 +26,8 @@ except ImportError:  # run as a script
     from xff2 import parse
 
 MODULES = ("KERNEL", "MANAGER", "GAMECORE")
+# The compiler's own helpers. Other names with two underscores are the game's.
+COMPILER = re.compile(r"__(?:real@|chkstk|fltused|all|aull|ftol|dtou?l|u?ltod|imp_|builtin_)")
 # What Game code calls that the host's C runtime provides.
 LIBC = frozenset(
     "abort abs acosf asinf atan atan2 atan2f atanf atof atoi atol bsearch calloc ceil ceilf "
@@ -185,7 +188,7 @@ def main() -> int:
     missing = (
         (undefined | pointed) - defined - bound - LIBC - {"port_unimplemented", "port_link_resolve"}
     )
-    missing = {n for n in missing if not n.startswith("__")}
+    missing = {n for n in missing if not COMPILER.match(n)}
     variables = sorted(n for n in missing if n in in_data or module_data.PLACEHOLDER.match(n))
     functions = sorted(missing - set(variables))
     table = sorted(

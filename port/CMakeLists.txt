@@ -206,7 +206,7 @@ set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
   -fno-strict-aliasing -ffp-contract=off)
 
-# MANAGER and GAMECORE linked whole, with stubs for what's missing and the modules' data
+# All Game code linked whole, with stubs for what's missing and the modules' data
 # bound (tools/port_link.py). Needs the owner's XFFs in iso/; build it with
 # `cmake --build <dir> --target game_link`, run it with the Disc image.
 set(SOTC_ISO "${PROJECT_SOURCE_DIR}/../iso")
@@ -214,13 +214,13 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   enable_language(ASM)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   find_program(SOTC_LLVM_NM llvm-nm HINTS "C:/Program Files/LLVM/bin" REQUIRED)
-  file(GLOB SOTC_GAMECORE_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/GAMECORE/*.c"
-    "${PROJECT_SOURCE_DIR}/../src/xff/MANAGER/*.c")
-  add_library(sotc_gamecore OBJECT EXCLUDE_FROM_ALL ${SOTC_GAMECORE_SOURCES})
-  target_compile_definitions(sotc_gamecore PRIVATE TARGET_PC)
-  target_include_directories(sotc_gamecore PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0)
-  set_target_properties(sotc_gamecore PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
-  target_compile_options(sotc_gamecore PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
+  file(GLOB SOTC_LINKED_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/KERNEL/*.c"
+    "${PROJECT_SOURCE_DIR}/../src/xff/MANAGER/*.c" "${PROJECT_SOURCE_DIR}/../src/xff/GAMECORE/*.c")
+  add_library(sotc_linked_game OBJECT EXCLUDE_FROM_ALL ${SOTC_LINKED_SOURCES})
+  target_compile_definitions(sotc_linked_game PRIVATE TARGET_PC)
+  target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0)
+  set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
+  target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
 
   set(SOTC_LINK_DIR "${CMAKE_CURRENT_BINARY_DIR}/game_link")
   set(SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/stubs.c")
@@ -228,7 +228,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     list(APPEND SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/${module}_data.s" "${SOTC_LINK_DIR}/${module}_map.c")
   endforeach()
   set(SOTC_LINK_LIBS sotc_vu0 sotc_disc sotc_runtime)
-  set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_gamecore>")
+  set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_linked_game>")
   foreach(lib ${SOTC_LINK_LIBS})
     list(APPEND SOTC_LINK_INPUTS "$<TARGET_FILE:${lib}>")
   endforeach()
@@ -240,7 +240,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
       "${PROJECT_SOURCE_DIR}/../tools/module_data.py"
     COMMAND_EXPAND_LISTS VERBATIM)
   add_executable(game_link EXCLUDE_FROM_ALL tools/game_link.c ${SOTC_LINK_GENERATED}
-    $<TARGET_OBJECTS:sotc_gamecore>)
+    $<TARGET_OBJECTS:sotc_linked_game>)
   target_link_libraries(game_link PRIVATE ${SOTC_LINK_LIBS})
   # The stubs declare every function as void(void).
   set_source_files_properties("${SOTC_LINK_DIR}/stubs.c" PROPERTIES COMPILE_OPTIONS -w)
