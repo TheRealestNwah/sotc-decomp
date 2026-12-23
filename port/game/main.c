@@ -19,6 +19,7 @@
 #include "sdk_mc2.h"
 #include "sdk_pad.h"
 #include "sdk_sg2.h"
+#include "sdk_vif.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -200,9 +201,10 @@ int main(int argc, char **argv)
         ee_kernel_advance_time(FRAME_USEC);
         vsync();
     }
-    printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors, %llu VIF codes skipped; drew %llu pixels\n",
+    printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors; VU1: %llu calls, %llu failed; drew %llu pixels\n",
            frames, (unsigned long long)sdk_dma_stats()->sends, (unsigned long long)sdk_dma_stats()->tags,
-           (unsigned long long)sdk_dma_stats()->errors, (unsigned long long)sdk_dma_stats()->vif_ignored,
+           (unsigned long long)sdk_dma_stats()->errors, (unsigned long long)sdk_vif_stats()->runs,
+           (unsigned long long)sdk_vif_stats()->ignored,
            (unsigned long long)ref.stats.pixels);
     if (screenshot)
         write_ppm(screenshot);

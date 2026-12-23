@@ -554,10 +554,9 @@ the scratchpad, as `PutFont`'s `(pBase & 0x3FF0) | 0x80000000`) and walks the
 source chain in game RAM or the scratchpad, refusing data outside them, a call stack
 deeper than the hardware's two, and chains of over 2^20 tags. On the VIF1
 channel (with `CHCR.TTE`, which the Loader sets, each tag's upper half too)
-a VIF1 decoder passes DIRECT and DIRECTHL data to PATH 2 and skips every
-other code by its length; UNPACK, MPG and the microprogram calls are counted
-but not modelled, since the game's VU1 work goes through KERNEL's own DMA
-code, not libdma. The libpkt builders put the DIRECT code in a qword's last
+`sdk_vif.c` decodes the stream: DIRECT and DIRECTHL data go to PATH 2,
+UNPACK and MPG fill VU1's data and micro memory, and MSCAL and MSCNT run the
+microcode on the VU1 interpreter, whose XGKICKs go to PATH 1. The libpkt builders put the DIRECT code in a qword's last
 word so its data starts aligned, set each GIF tag's `NLOOP` from the data
 added (padding odd REGLIST data), and set each DMA tag's `QWC` when the next
 tag opens or the packet is terminated.

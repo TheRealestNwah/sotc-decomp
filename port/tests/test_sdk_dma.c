@@ -4,6 +4,7 @@
 #include "gs_regs.h"
 #include "gs_translate.h"
 #include "sdk_dma.h"
+#include "sdk_vif.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -209,12 +210,11 @@ static void test_vif1_packets(void)
     CHECK_EQ(sceDmaSend(ch, (0x2000 & 0x3FF0) | 0x80000000u), 0);
     gs_translator_flush(&tr);
     CHECK_EQ(primitives, 3);
-    CHECK_EQ(sdk_dma_stats()->vif_direct, 6u); /* 2 tags, 1 + 3 data qwords */
-    CHECK_EQ(sdk_dma_stats()->vif_ignored, 0u);
+    CHECK_EQ(sdk_vif_stats()->direct, 6u); /* 2 tags, 1 + 3 data qwords */
+    CHECK_EQ(sdk_vif_stats()->ignored, 0u);
     CHECK_EQ(tr.stats.qwords[2], 6u);
 
-    /* Codes the port doesn't model are skipped by their length, and the
-     * DIRECT after them still lands. */
+    /* Data is taken by its length, and the DIRECT after it still lands. */
     sceDmaReset(0);
     primitives = 0;
     ch->chcr |= SDK_DMA_CHCR_TTE;
@@ -236,8 +236,8 @@ static void test_vif1_packets(void)
         put_tag((uint8_t *)(spr + 36), 7, 0, 0);
     }
     CHECK_EQ(sceDmaSend(ch, 0x80002000u), 0);
-    CHECK_EQ(sdk_dma_stats()->vif_ignored, 2u);
-    CHECK_EQ(sdk_dma_stats()->vif_direct, 2u);
+    CHECK_EQ(sdk_vif_stats()->ignored, 1u); /* MSCAL with no microcode */
+    CHECK_EQ(sdk_vif_stats()->direct, 2u);
     CHECK_EQ(tr.regs[GS_PRIM], 0u);
 
     /* Without TTE the tag's VIF codes aren't sent, so the DIRECT in it isn't
@@ -254,7 +254,7 @@ static void test_vif1_packets(void)
     sceVif1PkEnd(&pk, 0);
     sceVif1PkTerminate(&pk);
     CHECK_EQ(sceDmaSend(sceDmaGetChan(SCE_DMA_VIF1), 0x80002000u), 0);
-    CHECK_EQ(sdk_dma_stats()->vif_direct, 0u);
+    CHECK_EQ(sdk_vif_stats()->direct, 0u);
     sceDmaGetChan(SCE_DMA_VIF1)->chcr |= SDK_DMA_CHCR_TTE;
     CHECK_EQ(sceDmaSend(sceDmaGetChan(SCE_DMA_VIF1), 0x80002000u), 0);
     CHECK_EQ(tr.regs[GS_FOGCOL], 0x77u);
@@ -265,8 +265,53 @@ static void test_vif1_packets(void)
     CHECK_EQ(sceDmaSend(ch, 0x80003FF0u), -1);
 }
 
+/* UNPACK into VU1 memory, and MPG + MSCAL with their double buffering. */
+static void test_vif_unpack(void)
+{
+    /* One packet read from aligned memory. */
+    static uint32_t w[] = {
+        0x03000010u /* BASE 0x10 */, 0x02000020u /* OFFSET 0x20 */,
+        0x6C018002u /* UNPACK V4-32, 1 qword, at 2 from TOPS */, 1, 2, 3, 4,
+        0x01000102u /* STCYCL CL 2 WL 1: every other qword */,
+        0x69020040u /* UNPACK V3-16 signed, 2 vectors, at 0x40 */,
+        0x0002FFFFu, 0x00040003u, 0x00060005u,
+        0x01000101u, 0x30000000u /* STROW */, 100, 200, 300, 400,
+        0x20000000u /* STMASK: y from the row */, 0x04040404u,
+        0x7C010050u /* masked UNPACK V4-32 at 0x50 */, 9, 9, 9, 9,
+        0x4A010000u /* MPG: one pair at 0, the end bit on a NOP */, 0x8000033Cu, 0x400002FFu,
+        0x14000000u /* MSCAL 0 */,
+    };
+    const struct vu1 *vu;
+    uint32_t v[4];
+
+    sdk_vif_reset();
+    sdk_vif_feed(NULL, (const uint8_t *)w, sizeof(w) / 4);
+    vu = sdk_vif_vu1();
+    memcpy(v, vu->mem + 0x12 * 16, 16); /* TOPS is BASE until a call */
+    CHECK_EQ(v[0], 1u);
+    CHECK_EQ(v[3], 4u);
+    memcpy(v, vu->mem + 0x40 * 16, 16);
+    CHECK_EQ(v[0], 0xFFFFFFFFu);
+    CHECK_EQ(v[1], 2u);
+    CHECK_EQ(v[2], 3u);
+    memcpy(v, vu->mem + 0x42 * 16, 16);
+    CHECK_EQ(v[0], 4u);
+    CHECK_EQ(v[2], 6u);
+    memcpy(v, vu->mem + 0x50 * 16, 16);
+    CHECK_EQ(v[0], 9u);
+    CHECK_EQ(v[1], 200u);
+    CHECK_EQ(sdk_vif_stats()->runs, 1u);
+    CHECK_EQ(sdk_vif_stats()->ignored, 0u);
+    CHECK_EQ(vu->top, 0x10u);
+    /* The next data goes to the other buffer. */
+    sdk_vif_feed(NULL, (const uint8_t *)w + 2 * 4, 5);
+    memcpy(v, vu->mem + 0x32 * 16, 16);
+    CHECK_EQ(v[0], 1u);
+}
+
 int main(void)
 {
+    test_vif_unpack();
     struct gs_sink sink = { NULL, on_draw, NULL, NULL };
 
     test_packet_layout();

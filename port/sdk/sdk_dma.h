@@ -46,8 +46,6 @@ typedef struct sceDmaChan {
 struct sdk_dma_stats {
     uint64_t sends, tags, qwords;
     uint64_t errors;      /* a chain that left game memory, or ran too long */
-    uint64_t vif_direct;  /* qwords sent to PATH 2 */
-    uint64_t vif_ignored; /* VIF codes the port doesn't model (UNPACK, MPG, MSCAL...) */
 };
 
 const struct sdk_dma_stats *sdk_dma_stats(void);
