@@ -195,33 +195,33 @@ void sheetMgrResolve(int all)
 
 static SheetHeaderObj *func_000E21D0(int id, void *xff)
 {
-    char *o = _isysCreateObj(&rootPtn, 4, 0x4C, isysGetXffWorkSize(xff), 0, 8);
-    char *h;
+    SheetHeaderObj *o = (SheetHeaderObj *)_isysCreateObj(&rootPtn, 4, 0x4C, isysGetXffWorkSize(xff), 0, 8);
+    SheetXffHeader *h;
     int i;
 
-    *(int *)(o + 0x3C) = id;
-    *(int *)(o + 0x40) = 0;
+    o->id = id;
+    o->head = 0;
     isysInitModuleObjExisted(o, xff, 1, 1, 1, &rootPtn);
     isysDisposeModuleObjRelocationElement(o);
-    if (*(int *)(o + 0x48) == 0) {
-        *(int *)(o + 0x48) = -1;
-        if ((*(SheetHeaderObj **)(o + 0x44) = D_00139F14) != 0)
-            D_00139F14->prev = (SheetHeaderObj *)o;
-        D_00139F14 = (SheetHeaderObj *)o;
+    if (o->prev == 0) {
+        *(int *)&o->prev = -1;
+        if ((o->next = D_00139F14) != 0)
+            D_00139F14->prev = o;
+        D_00139F14 = o;
     }
-    h = *(char **)(o + 0x20);
-    *(char **)(o + 0x38) = h;
-    isysSearchSymbol((int *)(h + 4), *(int *)(h + 4));
-    isysSearchSymbol((int *)(h + 8), *(int *)(h + 8));
-    for (i = 0; i < *(int *)(h + 0x18); i++) {
-        char *e = *(char **)(h + 0x1C) + i * 0xC;
-        isysSearchSymbol((int *)(e + 4), *(int *)(e + 4));
-        isysSearchSymbol((int *)(e + 8), *(int *)(e + 8));
+    h = *(SheetXffHeader **)((char *)o + 0x20);
+    o->hdr = h;
+    isysSearchSymbol(&h->id, h->id);
+    isysSearchSymbol((int *)&h->unload, (int)h->unload);
+    for (i = 0; i < h->nimp; i++) {
+        SheetImport *e = &h->imp[i];
+        isysSearchSymbol(&e->id, e->id);
+        isysSearchSymbol((int *)&e->flags, e->flags);
     }
-    *(char **)(*(char **)(o + 0x38) + 0x2C) = o;
+    *(SheetHeaderObj **)((char *)o->hdr + 0x2C) = o;
     AddObjectManagerSheetWorkSize((**(int **)(*(char **)o - 4) & 0xFFFFFF) * 4);
     AddObjectManagerSheetWorkSize(isysGetModuleObjMallocSize(o));
-    return (SheetHeaderObj *)o;
+    return o;
 }
 
 /* Unloads a sheet: unlinks it from the pending list, queues the sheets of its group and
@@ -374,7 +374,6 @@ static void func_000E26D8(void)
 
 static void func_000E2808(void *xff, int id, Sheet *s)
 {
-    char *o = (char *)s;
     char *h;
     char *m;
     int *p;
@@ -385,28 +384,28 @@ static void func_000E2808(void *xff, int id, Sheet *s)
     int stride;
     int *dst;
 
-    *(unsigned int *)(o + 0x44) = (*(unsigned int *)(o + 0x44) & 0xFFF80000) | (id & 0x7FFFF);
-    isysInitModuleObjExisted(o, xff, 1, 1, 1, &rootPtn);
-    isysDisposeModuleObjRelocationElement(o);
-    if (*(int *)(o + 0x5C) == 0) {
-        *(int *)(o + 0x5C) = -1;
-        if ((*(Sheet **)(o + 0x58) = D_00139F18) != 0)
+    s->flags = (s->flags & 0xFFF80000) | (id & 0x7FFFF);
+    isysInitModuleObjExisted(s, xff, 1, 1, 1, &rootPtn);
+    isysDisposeModuleObjRelocationElement(s);
+    if (s->prev == 0) {
+        *(int *)&s->prev = -1;
+        if ((s->next = D_00139F18) != 0)
             D_00139F18->prev = s;
         D_00139F18 = s;
     }
-    isysRelocateModuleObj(o, *(int *)(o + 0x40) = *(int *)(o + 0x1C));
-    h = *(char **)(o + 0x20);
-    *(char **)(o + 0x38) = h;
+    isysRelocateModuleObj(s, s->xff = *(int *)((char *)s + 0x1C));
+    h = *(char **)((char *)s + 0x20);
+    *(char **)&s->hdr = h;
     p = (int *)(h + 8);
-    *(char **)(h + 0x14) = o;
-    *(int *)(o + 0x54) = *(int *)(*(char **)(o + 0x3C) + 0x40);
-    *(int *)(*(char **)(o + 0x3C) + 0x40) = (int)o;
+    *(Sheet **)(h + 0x14) = s;
+    s->mgrNext = s->parent->head;
+    s->parent->head = s;
     if (isysSearchSymbol(p, *p) == 0) {
-        iosJumpRecoverPoint(RO_00141C00, **(int **)(*(char **)(o + 0x3C) + 0x38), *(int *)h, *p);
+        iosJumpRecoverPoint(RO_00141C00, s->parent->hdr->name, *(int *)h, *p);
         __asm__ __volatile__("break 0");
     }
     n = *(int *)(h + 0x20);
-    m = *(char **)(*(char **)(o + 0x3C) + 0x38);
+    m = (char *)s->parent->hdr;
     p = *(int **)(h + 0x24) + 1;
     i = n - 1;
     while (i-- > 0) {
@@ -426,8 +425,8 @@ static void func_000E2808(void *xff, int id, Sheet *s)
         }
         dst = (int *)((char *)dst + stride);
     }
-    AddObjectManagerSheetWorkSize((**(int **)(*(char **)o - 4) & 0xFFFFFF) * 4);
-    AddObjectManagerSheetWorkSize(isysGetModuleObjMallocSize(o));
+    AddObjectManagerSheetWorkSize((**(int **)(*(char **)s - 4) & 0xFFFFFF) * 4);
+    AddObjectManagerSheetWorkSize(isysGetModuleObjMallocSize(s));
 }
 
 static inline int addLoad(Sheet **table, Sheet *s)
