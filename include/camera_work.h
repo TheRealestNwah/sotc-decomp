@@ -21,7 +21,7 @@ typedef struct {
 
 /* The camera state inside a game camera (at 0x1370). xNNN fields are not understood yet. */
 typedef struct CameraWork {
-    char pad000[0x4];
+    int x000;
     int x004;
     int x008;
     char stick[0x8]; /* 0xC */
