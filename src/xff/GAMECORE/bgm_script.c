@@ -3,6 +3,7 @@
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
    package tables and the BGM script signal bits. */
 
+#include "object_class.h"
 #include "gamecore/bgm_script.h"
 
 static void func_000304F8(Play *id);
@@ -370,7 +371,7 @@ static void func_0002EBE0(void)
             int odd = rev & 1;
             void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B0);
             if (obj != 0)
-                area = GetStageAreaNumberByPos(*(void **)(GetLayoutClass(obj) + 0x134));
+                area = GetStageAreaNumberByPos(((ObjLayout *)GetLayoutClass(obj))->worldPos);
             else
                 area = 0;
             __asm__("" : : "r"(obj));

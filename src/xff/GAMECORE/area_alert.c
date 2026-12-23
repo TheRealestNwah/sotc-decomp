@@ -1,10 +1,12 @@
 /* Show a sprite for a moment when the player stands on certain ground, until a game flag is set. */
 
+#include "object_class.h"
+
 typedef struct { char pad0[0x178]; float time; char pad17C[0x2B0 - 0x17C]; char list[4]; } GcGlobal;
 extern GcGlobal gcGlobalVar;
 extern void *SCRGetFirstObj(void *);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void *isysGetThisSubThread(void);
 extern int nico_returnPlayerRidingFlag(void *);
 extern int _gameFlagChk(int);
@@ -15,7 +17,7 @@ extern void scrRun(void);
 void r1_alert(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar.list);
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     char *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
     unsigned long st = 0x1400000;
@@ -24,7 +26,7 @@ void r1_alert(void)
     float start = 0.0f;
 
     while (!_gameFlagChk(0x109)) {
-        if (!nico_returnPlayerRidingFlag(obj) && *(int *)(layout + 0x124)) {
+        if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
             unsigned long m = *(unsigned long *)(chara + 0x690) & mask;
             if (m == st) {
                 start = gcGlobalVar.time;
@@ -44,7 +46,7 @@ void r1_alert(void)
 void checkpoint_alert(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar.list);
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     char *chara = GetCharacterClass(obj);
     void *th = isysGetThisSubThread();
     unsigned long st = 0x200000;
@@ -52,7 +54,7 @@ void checkpoint_alert(void)
     float start = 0.0f;
 
     while (!_gameFlagChk(0x108)) {
-        if (!nico_returnPlayerRidingFlag(obj) && *(int *)(layout + 0x124)) {
+        if (!nico_returnPlayerRidingFlag(obj) && layout->hasParent) {
             if ((*(unsigned long *)(chara + 0x690) & mask) == st) {
                 start = gcGlobalVar.time;
             }

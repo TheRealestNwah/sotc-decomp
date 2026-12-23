@@ -1,3 +1,5 @@
+#include "object_class.h"
+
 typedef struct {
     long long lo, hi;
 } V128;
@@ -14,8 +16,8 @@ typedef struct {
 extern V128 RO_0017D530;
 extern char gcGlobalVar[];
 extern int nico_GetPlayerCharacterRidingHorseObject(int);
-extern char *GetLayoutClass(int);
-extern char *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern long long GetGeometryPointerCharColAttr(void *);
 extern int GetGeometryPointerObject(void *);
 extern int SCRGetFirstObj(void *);
@@ -29,7 +31,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
     float hit[0x14] __attribute__((aligned(16)));
     int horse = nico_GetPlayerCharacterRidingHorseObject(obj0);
     int obj = obj0;
-    char *lay;
+    ObjLayout *lay;
     char *chr;
 
     if (horse)
@@ -37,9 +39,9 @@ void ColCont2_Update(ColCont2 *c, int obj0)
     lay = GetLayoutClass(obj);
     chr = GetCharacterClass(obj);
 
-    if (*(int *)(lay + 0x124) != 0) {
-        long long a = GetGeometryPointerCharColAttr(lay + 0xC0);
-        int o = GetGeometryPointerObject(lay + 0xC0);
+    if (lay->hasParent != 0) {
+        long long a = GetGeometryPointerCharColAttr(lay->parentPoint);
+        int o = GetGeometryPointerObject(lay->parentPoint);
 
         if (obj == horse || o != SCRGetFirstObj(gcGlobalVar + 0x2B4)) {
             c->attr = a;
@@ -49,9 +51,9 @@ void ColCont2_Update(ColCont2 *c, int obj0)
                 c->hasLink = 0;
                 DeleteTwoWayLink(c->link);
             }
-            c->linked = GetGeometryPointerObject(GetLayoutClass(obj) + 0xC0);
+            c->linked = GetGeometryPointerObject(GetLayoutClass(obj)->parentPoint);
             if (c->linked) {
-                AddTwoWayLinkNext(GetLayoutClass(c->linked) + 0x118, c->link);
+                AddTwoWayLinkNext((char *)GetLayoutClass(c->linked) + 0x118, c->link);
                 {
                     register int one __asm__("$3") = 1;
                     c->hasLink = one;
@@ -80,7 +82,7 @@ void ColCont2_Update(ColCont2 *c, int obj0)
                                  "sqc2 vf5, 0x0(%1)
 "
                                  : "+r"(ro) : "r"(pos), "r"(lay) : "$3", "$4", "memory");
-            if (ClipCollisionDirect(hit, *(char **)(lay + 0x134), pos, gcGlobalVar + 0x230) != 0)
+            if (ClipCollisionDirect(hit, (char *)lay->worldPos, pos, gcGlobalVar + 0x230) != 0)
                 c->attr = GetGeometryPointerCharColAttr(hit);
             else
                 c->attr = 0;

@@ -1,4 +1,6 @@
 /* A 90-frame history of an object's velocity and position, with the weighted average velocity. */
+#include "object_class.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -16,7 +18,7 @@ typedef struct {
 
 
 extern char gcGlobalVar[];
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 
 static inline void zero(void *v)
 {
@@ -84,7 +86,7 @@ static inline void vecAdd(void *dst, void *b)
 
 void MVHIST_Update(MvHist *h, void *obj)
 {
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     float total = 0.0f;
     s128 *sum = &h->sum;
     int i;
@@ -93,8 +95,8 @@ void MVHIST_Update(MvHist *h, void *obj)
     zero(sum);
     h->w[h->count].f = *(float *)(gcGlobalVar + 0x180);
     n = h->count;
-    vecScaleXYZ(&h->a[n], layout + 0x30, h->w[n].f);
-    copy(&h->b[n], *(void **)(layout + 0x134));
+    vecScaleXYZ(&h->a[n], layout->vel, h->w[n].f);
+    copy(&h->b[n], layout->worldPos);
     __asm__ __volatile__("vsub.xyzw vf6, vf0, vf0\n");
     for (i = 0; i < 90; i++) {
         vecAdd(&h->sum, &h->a[i]);

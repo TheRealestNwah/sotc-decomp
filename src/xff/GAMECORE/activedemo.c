@@ -1,5 +1,6 @@
 /* The GAMECORE active demo Source group (updateVuColiDispWork .. activeDemoStart). */
 
+#include "object_class.h"
 #include "gamecore/activedemo.h"
 
 typedef union { int __attribute__((mode(TI))) q; float f[4]; } Vec4;
@@ -61,7 +62,7 @@ void updateVuColiDispWork(void)
     if (B_00183B30.c == 0)
         return;
     if (get_cur_camera_target(cameraman) != 0)
-        pos.q = (*(Vec4 **)(GetLayoutClass(get_cur_camera_target(cameraman)) + 0x134))->q;
+        pos.q = ((Vec4 *)((ObjLayout *)GetLayoutClass(get_cur_camera_target(cameraman)))->worldPos)->q;
     else
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&pos) : "memory");
     glColor4f(1.0f, 0.0f, 0.0f, 1.0f);

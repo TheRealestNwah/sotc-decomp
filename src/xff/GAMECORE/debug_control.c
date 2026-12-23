@@ -1,5 +1,6 @@
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "object_class.h"
 #include "gamecore/debug_control.h"
 #include "vu0.h"
 
@@ -103,9 +104,9 @@ extern char *username(void);
 extern char *getDemoCutName(void);
 extern int *gcGetStageData(int);
 
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *GetLayoutClassObjectName(char *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void *GetDamageClass(void *);
 extern void ResetDamageClass(void *);
 extern unsigned long *GetCollisionDBAttributeAdr(void *);
@@ -297,17 +298,17 @@ static inline char *dldResolve(unsigned int *h)
 
 void ResetCharacterObj(void *obj)
 {
-    char *cc = GetCharacterClass(obj);
+    ObjCharacter *cc = GetCharacterClass(obj);
     char *ctrl;
 
     if (cc == 0)
         return;
-    if (dldResolve((unsigned int *)(*(char **)(cc + 0x1140) + 0xEC)) != 0)
-        ctrl = dldResolve((unsigned int *)(*(char **)(cc + 0x1140) + 0xEC));
+    if (dldResolve((unsigned int *)(*(char **)((char *)cc + 0x1140) + 0xEC)) != 0)
+        ctrl = dldResolve((unsigned int *)(*(char **)((char *)cc + 0x1140) + 0xEC));
     else
-        ctrl = *(char **)(cc + 0x2B0);
+        ctrl = (char *)cc->orients;
     DebugCallCharacterObjMotionLeaveFunc(obj);
-    ForceAcceptMotion(cc, *(int *)(cc + 0x2AC), 0.0f);
+    ForceAcceptMotion(cc, *(int *)((char *)cc + 0x2AC), 0.0f);
     ForceAcceptMotionControlChange(cc, ctrl);
     ResetCharacterClassSyncMode(cc);
     ResetCharacterClassMotInterpInfo(cc);
@@ -322,7 +323,7 @@ void ResetCharacterObj(void *obj)
     ResetCharacterClassWaterStatus(cc);
     ResetCharacterClassMotionInterpRootOfs(cc);
     ReleaseCharacterClassMotSyncAnim(obj);
-    *(char *)(cc + 0x52A) = 5;
+    *(char *)((char *)cc + 0x52A) = 5;
     ResetDamageClass(GetDamageClass(obj));
 }
 
@@ -420,19 +421,19 @@ static inline float lenSqXZ(void *a)
 
 static inline void setGeo(void *obj, void *quat, V4 *pos)
 {
-    char *l;
-    char *c;
+    ObjLayout *l;
+    ObjCharacter *c;
 
     l = GetLayoutClass(obj);
     if (l == 0)
         return;
     Q(P(l, 0x134)) = Q(pos);
-    Q(l + 0x40) = Q(pos);
-    Q(l + 0x30) = ZeroVector;
+    Q((char *)l + 0x40) = Q(pos);
+    Q(l->vel) = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c + 0x4C0, c, P(l, 0x13C), P(l, 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, P(l, 0x13C), P(l, 0x134));
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -643,7 +644,7 @@ typedef struct {
 static void func_00001170(void *obj)
 {
     char ctx[0x40] __attribute__((aligned(16)));
-    char *c;
+    ObjCharacter *c;
     char *who;
     void *horse;
     int n;
@@ -722,7 +723,7 @@ static void func_00001170(void *obj)
             mode = 2;
         DebugDispCollisionFinder(who + 0xE20, mode, 0);
         if (mode < 2 && I(c, 0x124) != 0 && (unsigned int)(I(c, 0xF0) - 2) < 3)
-            DebugDispCollisionDBShine(GetGeometryPointerCollisionDB(c + 0xC0), 0.18f);
+            DebugDispCollisionDBShine(GetGeometryPointerCollisionDB(c->parentPoint), 0.18f);
         if (D_001798CC == 5) {
             int finder[8];
             int entries[0x200];
@@ -899,7 +900,7 @@ static inline void quatMulInto(void *d, void *a, void *b)
 static void func_00001620(void *obj)
 {
     char *c = GetCharacterClass(obj);
-    char *lay;
+    ObjLayout *lay;
     char *joint;
     char *quat;
     char *mtx;
@@ -910,7 +911,7 @@ static void func_00001620(void *obj)
         return;
     joint = P(P(c, 0x358), 8);
     lay = GetLayoutClass(obj);
-    i = *(short *)(lay + 0x1B4);
+    i = lay->nodeCount;
     mtx = P(lay, 0x158);
     quat = P(lay, 0x154);
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -1900,7 +1901,7 @@ void DebugSnapShot(void)
             if (s1 != 0)
                 isysGroupForExit(s1, 0);
             if (s2 != 0) {
-                *(s128 *)L.p90 = **(s128 **)(GetLayoutClass(s2) + 0x134);
+                *(s128 *)L.p90 = *(s128 *)GetLayoutClass(s2)->worldPos;
                 L.name[0] = 0;
                 getStageAreaName(L.name, L.p60);
                 out[0] = 0;
@@ -2076,8 +2077,8 @@ static const char RO_0017C680[] = "nicotest005";
 
 static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 {
-    char *l;
-    char *c;
+    ObjLayout *l;
+    ObjCharacter *c;
     float scale;
 
     ForceUnparentLayoutObj(obj);
@@ -2088,13 +2089,13 @@ static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)(l + 0x134) = *pos;
-    *(s128 *)(l + 0x40) = *pos;
-    *(s128 *)(l + 0x30) = ZeroVector;
+    **(s128 **)((char *)l + 0x134) = *pos;
+    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c + 0x4C0, c, *(void **)(l + 0x13C), *(s128 **)(l + 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -2107,13 +2108,13 @@ static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 
 static void func_00005138(void *obj, void *id)
 {
-    char *lc = GetLayoutClass(id);
+    ObjLayout *lc = GetLayoutClass(id);
     V4u pos;
 
     if (lc) {
-        pos.q = **(s128 **)(lc + 0x134);
+        pos.q = *(s128 *)lc->worldPos;
         pos.f[1] += 10.0f;
-        inl_DebugSetObjectGeometry(obj, *(void **)(lc + 0x13C), &pos.q);
+        inl_DebugSetObjectGeometry(obj, (void *)lc->worldQuat, &pos.q);
         D_00179A54 += 1;
         reset_game_camera(get_game_camera(get_main_cameraman()));
     }
@@ -2207,7 +2208,7 @@ static void func_000052B0(void)
         D_00179A50 = (D_00179A50 + 1) % 3;
         for (link = isysGroupForFirst(gcGlobalVar.group, 0); link != 0; link = isysGroupForNext(link, 0)) {
             obj = *(int *)link;
-            GetCharacterClass(obj)[0x2B4] = D_00179A50;
+            ((char *)GetCharacterClass(obj))[0x2B4] = D_00179A50;
         }
         if (obj != 0)
             isysGroupForExit((void *)obj, 0);
@@ -2236,7 +2237,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
     s128 pos;
     int *node;
     int cur;
-    char *lay;
+    ObjLayout *lay;
     char *chr;
     float k;
     char *iq;
@@ -2248,7 +2249,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%2)\n"
                          :
-                         : "r"(*(s128 **)(lay + 0x134)), "r"(ofs), "r"(&pos)
+                         : "r"((s128 *)lay->worldPos), "r"(ofs), "r"(&pos)
                          : "memory");
     cur = 0;
     node = isysGroupForFirst((char *)&gcGlobalVar + 0x2B4, 0);
@@ -2263,13 +2264,13 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
             lay = GetLayoutClass(cur);
             if (lay != 0) {
                 {
-                    register s128 *rp __asm__("$5") = *(s128 **)(lay + 0x134);
+                    register s128 *rp __asm__("$5") = (s128 *)lay->worldPos;
                     {
                         register s128 x __asm__("$3") = pos;
                         *rp = x;
                     }
-                    *(s128 *)(lay + 0x40) = pos;
-                    *(s128 *)(lay + 0x30) = *zv;
+                    *(s128 *)((char *)lay + 0x40) = pos;
+                    *(s128 *)lay->vel = *zv;
                     chr = ((char *(*)(int, void *))GetCharacterClass)(cur, rp);
                 }
                 k = 100.0f;
@@ -2278,8 +2279,8 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                     register int r3 __asm__("$7");
 
                     ((void (*)(char *, float))UpdateCharacterClassGeometry)(chr, k);
-                    r2 = *(int *)(lay + 0x13C);
-                    r3 = *(int *)(lay + 0x134);
+                    r2 = *(int *)((char *)lay + 0x13C);
+                    r3 = *(int *)((char *)lay + 0x134);
                     charrootdyn_getRegularColFinderPosition(chr + 0x4C0, chr, r2, r3);
                     UpdateCharacterClassPastGeometry(chr);
                     SetCharacterObjDemoCutFinishFlag(cur, 1);
@@ -2742,7 +2743,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     float dist = 5.0f;
     float len;
     char *chara;
-    char *lay;
+    ObjLayout *lay;
     char *base;
     char *target;
 
@@ -2799,15 +2800,15 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
     }
     base = lay;
     if (P(lay, 0x124) != 0) {
-        char *c = GetCharacterClass(GetGeometryPointerObject(lay + 0xC0));
+        char *c = GetCharacterClass(GetGeometryPointerObject(lay->parentPoint));
 
         if (c != 0)
             locked = *(short *)(c + 0x370) == 4;
     }
     if (lay != 0) {
-        lerp3(&D_00179A60, &D_00179A60, lay + 0x30, 0.95f);
+        lerp3(&D_00179A60, &D_00179A60, lay->vel, 0.95f);
         if (P(lay, 0x124) != 0) {
-            char *o = GetGeometryPointerObject(lay + 0xC0);
+            char *o = GetGeometryPointerObject(lay->parentPoint);
             char *c = GetCharacterClass(o);
 
             if (c != 0 && *(short *)(c + 0x370) == 3) {
@@ -2984,8 +2985,8 @@ void DebugPrintf3D_InitContext(int a, int b)
 
 void DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 {
-    char *l;
-    char *c;
+    ObjLayout *l;
+    ObjCharacter *c;
     float scale;
 
     ForceUnparentLayoutObj(obj);
@@ -2996,13 +2997,13 @@ void DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)(l + 0x134) = *pos;
-    *(s128 *)(l + 0x40) = *pos;
-    *(s128 *)(l + 0x30) = ZeroVector;
+    **(s128 **)((char *)l + 0x134) = *pos;
+    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c + 0x4C0, c, *(void **)(l + 0x13C), *(s128 **)(l + 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3020,18 +3021,18 @@ int DebugGetMutekiMode(void)
 
 void SetObjectGeo(void *obj, void *quat, s128 *pos)
 {
-    char *l = GetLayoutClass(obj);
-    char *c;
+    ObjLayout *l = GetLayoutClass(obj);
+    ObjCharacter *c;
 
     if (l == 0)
         return;
-    **(s128 **)(l + 0x134) = *pos;
-    *(s128 *)(l + 0x40) = *pos;
-    *(s128 *)(l + 0x30) = ZeroVector;
+    **(s128 **)((char *)l + 0x134) = *pos;
+    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c + 0x4C0, c, *(void **)(l + 0x13C), *(s128 **)(l + 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3044,8 +3045,8 @@ void SetObjectGeo(void *obj, void *quat, s128 *pos)
 
 void SetObjectGeoAndUnparent(void *obj, void *quat, s128 *pos)
 {
-    char *l;
-    char *c;
+    ObjLayout *l;
+    ObjCharacter *c;
     float scale;
 
     ForceUnparentLayoutObj(obj);
@@ -3053,14 +3054,14 @@ void SetObjectGeoAndUnparent(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)(l + 0x134) = *pos;
-    *(s128 *)(l + 0x40) = *pos;
-    *(s128 *)(l + 0x30) = ZeroVector;
+    **(s128 **)((char *)l + 0x134) = *pos;
+    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     scale = 100.0f;
     if (c != 0) {
         UpdateCharacterClassGeometry(c);
-        charrootdyn_getRegularColFinderPosition(c + 0x4C0, c, *(void **)(l + 0x13C), *(s128 **)(l + 0x134));
+        charrootdyn_getRegularColFinderPosition(c->finderPos, c, (void *)l->worldQuat, (s128 *)l->worldPos);
         UpdateCharacterClassPastGeometry(c);
         SetCharacterObjDemoCutFinishFlag(obj, 1);
     } else {
@@ -3073,10 +3074,10 @@ void SetObjectGeoAndUnparent(void *obj, void *quat, s128 *pos)
 
 int DebugIsPlayer(void *actor)
 {
-    void *temp_v0;
+    ObjLayout *temp_v0;
 
     temp_v0 = GetLayoutClass(actor);
-    if ((temp_v0 != NULL) && (strcmp((*(const char **)((char *)(temp_v0) + 0x130)), RO_0017C110) == 0)) {
+    if ((temp_v0 != NULL) && (strcmp(((const char *)temp_v0->name), RO_0017C110) == 0)) {
         return 1;
     }
     return 0;
@@ -3264,7 +3265,7 @@ void setFreezeBossFlag(void)
 
     for (g = isysGroupForFirst(gcGlobalVar.group, 0); g != 0; g = isysGroupForNext(g, 0)) {
         o = *g;
-        *(GetCharacterClass(o) + 0x2B4) = *(unsigned char *)&D_00179A50;
+        *((char *)GetCharacterClass(o) + 0x2B4) = *(unsigned char *)&D_00179A50;
     }
     if (o != 0)
         isysGroupForExit(o, 0);
@@ -3338,7 +3339,7 @@ void DebugGetCameraWithPursue2(V4u *pos, V4u *tgt, void *obj, int a3, int t0)
         }
         D_00179ACC += iosGetSecondFromTCount(iosGetTCountExtension() - t) * 60.0f * 100.0f;
     } else {
-        s128 v = **(s128 **)(GetLayoutClass(obj) + 0x134);
+        s128 v = *(s128 *)GetLayoutClass(obj)->worldPos;
 
         tgt->q = v;
         pos->q = v;

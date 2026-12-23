@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/kirin_boss.h"
 #include "gamecore/script_main.h"
@@ -21,7 +22,7 @@ extern void SetScriptObjDeleteCallBackFunc(void *, void (*)(void), int);
 /* The prototypes list float parameters before some integer ones. The EABI
  * assigns the same registers either way, but gcc 2.96 copies the arguments
  * in that order, which is the Original's. */
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
@@ -42,7 +43,7 @@ extern KirinNodeDef *SkelFocusDef_BOSS_TAIL_A;
 
 extern char gcGlobalVar[], ZeroPoint[];
 extern void *DldSysUndefSymbol;
-extern KirinLayout *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void GetStageCenter(void *, void *);
 extern void GetQuaternionByDegEulerYXZ(void *, float, float, float);
 extern int loadObj(char *, void *, void *, void *, int, int);
@@ -102,11 +103,11 @@ static inline float MIN(float a, float b)
 
 void nico_kirinBodyExpression(void *obj)
 {
-    char *c = GetCharacterClass(obj);
-    void *p = c + 0x470;
-    int exp = *(int *)(c + 0x338);
-    int a0 = *(int *)(c + 0x358);
-    int a1 = *(int *)(c + 0x2E8);
+    ObjCharacter *c = GetCharacterClass(obj);
+    void *p = (char *)c + 0x470;
+    int exp = *(int *)((char *)c + 0x338);
+    int a0 = *(int *)((char *)c + 0x358);
+    int a1 = *(int *)((char *)c + 0x2E8);
     double k = 0.049999999999999996;
     float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT->bits >> 18) & 0xFFF);
     float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT->bits >> 18) & 0xFFF);
@@ -120,7 +121,7 @@ void nico_kirinBodyExpression(void *obj)
     float y = ((fr + rr * 5.0f - fl - rl * 5.0f) * k);
     float z = fb * k;
 
-    _setRootXYZHPB(a0, a1, p, c + 0x40, y, x, z, side + rside * 3.0f, fb, -(fl + rl - fr - rr), c + 0x90);
+    _setRootXYZHPB(a0, a1, p, c->position, y, x, z, side + rside * 3.0f, fb, -(fl + rl - fr - rr), c->scale);
     _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_HARA->node, 0.0f, MIN(fl, fr) * -2.0f, side, a0, a1, p);
     _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_MUNE->node, side * 2.0f, MIN(fl, fr) * -2.0f + rear, -((fr - fl) * 4.0f), a0, a1, p);
     _setNodeHPBIllegal(SkelFocusDef_BOSS_GENERALBone_KUBI->node, (fr - fl) * 5.0f + (rl - rr) * 2.0f, MIN(fl, fr) * 2.0f, 0.0f, a0, a1, p);

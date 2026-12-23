@@ -1,4 +1,5 @@
 /* The script conditions and functions of the player's horse. */
+#include "object_class.h"
 #include "common.h"
 #include "vu0.h"
 
@@ -26,8 +27,8 @@ extern int DldSysUndefSymbol;
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
 extern void *SCRGetFirstObj(void *);
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirect(void *, Vec4 *, Vec4 *, void *);
 extern long GetGeometryPointerCharColAttr(void *);
 extern float iosGetATan2fExact(float, float);
@@ -107,10 +108,10 @@ void SRCFuncHorseAngleFromPlayerToHorse(void *obj)
     VecQ d;
 
     if (pl != 0) {
-        char *l = GetLayoutClass(pl);
-        quatPosToMatrix(m[0], *(float **)(l + 0x13C), *(float **)(l + 0x134));
+        ObjLayout *l = GetLayoutClass(pl);
+        quatPosToMatrix(m[0], l->worldQuat, l->worldPos);
         vu0_invert(m[0], m[0]);
-        vu0_apply(d.f, m[0], *(float **)(GetLayoutClass(obj) + 0x134));
+        vu0_apply(d.f, m[0], GetLayoutClass(obj)->worldPos);
         d.f[1] = 0;
         vu0_normalize3(d.f, d.f);
         *(float *)(ai + 0x4234) = iosGetATan2fExact(d.f[0], d.f[2]);
@@ -152,12 +153,12 @@ void SRCFuncHorseRayHitColAttr(void *obj, float fwd, float side)
     Vec4 q;
     Vec4 right;
     char *ai = GetSCRCharaAIWorkPtr(obj);
-    char *ch = GetCharacterClass(obj);
-    char *l = GetLayoutClass(obj);
+    ObjCharacter *ch = GetCharacterClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
 
-    *(u128 *)&pos = **(u128 **)(l + 0x134);
-    *(u128 *)&q = *(u128 *)(ch + 0x470);
-    vu0_axisZ(&front, ch + 0x470);
+    *(u128 *)&pos = *(u128 *)l->worldPos;
+    *(u128 *)&q = *(u128 *)ch->motionQuat;
+    vu0_axisZ(&front, ch->motionQuat);
     if (side != 0.0f) {
         vu0_axisY(&right, &q);
         vu0_scale3(&tmp, &right, side);
@@ -246,13 +247,13 @@ void SCRFuncHorseEscapeFromBoss(void *obj, float dist)
 
     if (boss != 0) {
         void *ctrl = getSCRDataCtrlWork(obj);
-        char *lay = GetLayoutClass(obj);
-        char *blay = GetLayoutClass(boss);
+        ObjLayout *lay = GetLayoutClass(obj);
+        ObjLayout *blay = GetLayoutClass(boss);
 
-        vu0_sub4(v.f, *(float **)(lay + 0x134), *(float **)(blay + 0x134));
+        vu0_sub4(v.f, lay->worldPos, blay->worldPos);
         iosGetStabXZVector(v.f, v.f);
         vu0_scale3(v.f, v.f, dist);
-        vu0_add3(v.f, v.f, *(float **)(GetLayoutClass(obj) + 0x134));
+        vu0_add3(v.f, v.f, GetLayoutClass(obj)->worldPos);
         v.f[3] = 1.0f;
         setAttainmentPos(ctrl, v.f);
     }
@@ -268,7 +269,7 @@ void SCRFuncHorseBossDetectStop(void *obj)
     if (*(int *)(c + 0xFF4) == 0)
         return;
     ctrl = getSCRDataCtrlWork(obj);
-    setAttainmentPos(ctrl, *(float **)(GetLayoutClass(obj) + 0x134));
+    setAttainmentPos(ctrl, GetLayoutClass(obj)->worldPos);
 }
 
 void SCRFuncConditionStillnessTimerSet(void *a, float time, int b, int c, int d, int e, int f, int cond, int func)

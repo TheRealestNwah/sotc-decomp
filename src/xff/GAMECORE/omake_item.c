@@ -1,5 +1,6 @@
 /* The GAMECORE bonus item Source group (nico_delOmakeItem .. demo_op1). */
 
+#include "object_class.h"
 #include "gamecore/omake_item.h"
 
 extern int D_0017AD3C;
@@ -29,7 +30,7 @@ extern int opflowOpCancel;
 extern int opflowOpDeleteReq;
 extern char rootPtn[];
 extern int CheckDemoCameraOrientFinished(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *GetScriptLayoutClass(void *);
 extern void PauseGame(int);
 extern void *PlayDemoCameraOrient(void *, int, int, void *, void *, float);
@@ -98,9 +99,9 @@ static inline char *dldResolve(unsigned int *h)
 /* Gives the player the item of an omake object, starts its effect and deletes it. */
 void nico_getOmakeItem(int obj, int arg)
 {
-    char *lay = GetLayoutClass((void *)obj);
-    char *parent = GetLayoutClass((void *)SCRGetGetGeometryPointerLegalParentObj(lay + 0xC0));
-    unsigned int *gobj = (unsigned int *)dldResolve((unsigned int *)(*(char **)(parent + 0x1A4) + 0x10));
+    ObjLayout *lay = GetLayoutClass((void *)obj);
+    ObjLayout *parent = GetLayoutClass((void *)SCRGetGetGeometryPointerLegalParentObj(lay->parentPoint));
+    unsigned int *gobj = (unsigned int *)dldResolve((unsigned int *)((char *)parent->releaseArg + 0x10));
     unsigned int *item;
     int hard;
     char *res;
@@ -121,7 +122,7 @@ void nico_getOmakeItem(int obj, int arg)
         D_0017AD3C = nico_CreatePlayerGetItemObject((int)SCRGetFirstObj(gcGlobalVar + 0x2B0), res);
     }
     _SCRStartLWS(_SCRSetupLWS(
-        ScriptAnimationObjDef_HOME_ITEM_LIGHTNING_END, 0, *(void **)(lay + 0x134), IdentityQuaternion, arg), -1, 3, 0);
+        ScriptAnimationObjDef_HOME_ITEM_LIGHTNING_END, 0, lay->worldPos, IdentityQuaternion, arg), -1, 3, 0);
     isysRequestDeleteObj(obj);
 }
 
@@ -187,25 +188,25 @@ void demo_op1(void)
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     { void *t = SCRGetFirstObj(g); o = t; }
     *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_PLAYER + 4, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_PLAYER + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     o = SCRGetFirstObj(g + 4);
     *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
     *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
-    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
+    SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, *(int *)(GetLayoutClass(th) + 0x134), th);
+    m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), th);
     demoManStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8), m[0]);
     while (demoManChkStart(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) != 0)
         scrRun();

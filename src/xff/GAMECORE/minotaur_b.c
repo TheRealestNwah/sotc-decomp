@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_b.h"
 
@@ -21,13 +22,13 @@ extern void setRealColJudgeFunc(void *, void (*)(void));
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
 extern int *DldSysUndefSymbol;
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
@@ -126,7 +127,7 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, *(void **)(GetLayoutClass(obj) + 0x134), &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006A9C0, &held) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, gcGlobalVar + 0x238, 0, 0, 0, T_0006A9C0, &held) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
@@ -150,16 +151,16 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
     float pos[4] __attribute__((aligned(16)));
     char *work = GetSCRCharaAIWorkPtr(self);
     char *obj = dldData(h);
-    char *lay;
+    ObjLayout *lay;
     int i;
 
     if (*(int *)(work + 0x41E0) < 4 && obj != 0 && *(void **)(obj + 8) != 0 && GetCharacterClass(*(void **)(obj + 8)) != 0) {
-        char **slot = (char **)(GetCharacterClass(*(void **)(obj + 8)) + 0x1C0);
+        char **slot = (char **)(GetCharacterClass(*(void **)(obj + 8))->anim);
 
         if (dldResolve(bone) == *slot) {
             bone = 0;
             lay = GetLayoutClass(*(void **)(obj + 8));
-            if (__builtin_fabsf(vu0_distXZ(*(float **)(lay + 0x134), *(float **)(GetLayoutClass(self) + 0x134))) < dist) {
+            if (__builtin_fabsf(vu0_distXZ(lay->worldPos, GetLayoutClass(self)->worldPos)) < dist) {
                 for (i = 0; i < 12; i++) {
                     switch (i) {
                     case 0:

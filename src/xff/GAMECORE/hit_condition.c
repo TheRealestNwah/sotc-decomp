@@ -1,10 +1,12 @@
 /* Whether an attack or a quake counts as a hit on an object. */
 
+#include "object_class.h"
+
 extern int ControlMode_PLAYER_SWIM_DASH;
 
 extern int GAMEUTIL_get_parent_collision_attribute(long *, void *);
 extern int GAMEUTIL_is_player_obj(void *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern long getPlayerLastAttrStatus(void);
 
 int NICO_is_quake_attack_hit(void *actor)
@@ -42,7 +44,7 @@ int NICO_is_quake_attack_hit_only_boss(void *actor)
 int NICO_is_hit_except_underwater(void *actor)
 {
     if (GAMEUTIL_is_player_obj(actor) == 1 &&
-        *(int *)(GetCharacterClass(actor) + 0x750) == ControlMode_PLAYER_SWIM_DASH)
+        GetCharacterClass(actor)->controlMode == ControlMode_PLAYER_SWIM_DASH)
         return 0;
     return 1;
 }
@@ -50,7 +52,7 @@ int NICO_is_hit_except_underwater(void *actor)
 static inline int isHitExceptUnderwater(void *actor)
 {
     if (GAMEUTIL_is_player_obj(actor) == 1 &&
-        *(int *)(GetCharacterClass(actor) + 0x750) == ControlMode_PLAYER_SWIM_DASH)
+        GetCharacterClass(actor)->controlMode == ControlMode_PLAYER_SWIM_DASH)
         return 0;
     return 1;
 }

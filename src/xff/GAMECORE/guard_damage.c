@@ -1,11 +1,12 @@
 /* The GAMECORE guard damage Source group (guardDamageMain .. nico_guardEStart). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/guard_damage.h"
 
 extern char *GetDamageClass(void *);
 extern int GetDamagerClassDamageSheetType(char *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void GetGeometryPointerPosition(float *, void *);
 extern void iosInverseMatrix(float *, float *);
 extern float iosGetATan2fExact(float, float);
@@ -50,7 +51,7 @@ extern char *GameObject_DORMIN_P;
 extern void CharaCtrlResetAllScriptCtrlStatus(int);
 extern void updateUserPathWork(int, void *);
 extern void updateHumanCtrlWork(int, void *, void *);
-extern void *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern void updateGazeIKWork(void *, int);
 extern int D_0017ABBC;
 extern int D_0017ABC0;
@@ -91,7 +92,7 @@ static void func_00055900(void *obj);
 void guardDamageMain(void *obj, int *front, int *back)
 {
     char *damage = GetDamageClass(obj);
-    char *layout;
+    ObjLayout *layout;
     Vec4 pos;
     Vec4 dir;
     Vec4 m[4];
@@ -103,7 +104,7 @@ void guardDamageMain(void *obj, int *front, int *back)
         return;
     layout = GetLayoutClass(obj);
     GetGeometryPointerPosition(pos, damage + 0x10);
-    quatPosToMatrix(m[0], *(float **)(layout + 0x13C), *(float **)(layout + 0x134));
+    quatPosToMatrix(m[0], layout->worldQuat, layout->worldPos);
     iosInverseMatrix(m[0], m[0]);
     vu0_apply(pos, m[0], pos);
     vu0_normalize3(dir, pos);
@@ -133,7 +134,7 @@ static void func_00055580(char *w)
         updateUserPathWork(t, w + 0x10);
         updateHumanCtrlWork(t, h, w + 0x10);
         cc = GetCharacterClass(t);
-        updateGazeIKWork(cc, *(int *)(GetLayoutClass(obj) + 0x134));
+        updateGazeIKWork(cc, *(int *)((char *)GetLayoutClass(obj) + 0x134));
         guardDamageMain(th, *(int *)(w + 0x3CB0), *(int *)(w + 0x3CB4));
         if (D_0017ABBC == 0) {
                 if (D_0017ABC0 == 0) {
@@ -175,7 +176,7 @@ static void func_00055780(char *w)
     r[3] = 1.0f;
     setAttainRangeData(p, r, 0.0f, 1.0f, 3.1415926f, 10.0f);
     setCreateTempAttain(p, 0);
-    setAttainmentPos(p, *(int *)(GetLayoutClass(*(int *)(GameObject_END_SWORD + 8)) + 0x134));
+    setAttainmentPos(p, *(int *)((char *)GetLayoutClass(*(int *)(GameObject_END_SWORD + 8)) + 0x134));
     createHumanCtrlWork(th, h, *(int *)(GetScriptClass(th) + 0x44), p);
     setAttainModePathWork(p, 0);
     _setExecBaseMoveWork(h, 1);

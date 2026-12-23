@@ -4,6 +4,7 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
@@ -226,7 +227,7 @@ static inline void updateHorseExist(void *th)
     void *horse = nico_GetPlayerCharacterRidingHorseObject(th);
 
     if (horse == 0 || *(int *)(GetCharacterClass(horse) + 0x1170) == 0 ||
-        StageManagerCheckAreaExist(*(void **)(GetLayoutClass(horse) + 0x134)) != 0)
+        StageManagerCheckAreaExist(((ObjLayout *)GetLayoutClass(horse))->worldPos) != 0)
         none = 1;
     chr[0x534] = none;
 }
@@ -239,7 +240,7 @@ static inline void updateCollision(void *self, char *w, char *hist)
 
     MVHIST_Update(hist, self);
     th = isysGetThisSubThread();
-    mode = *(int *)(GetCharacterClass(th) + 0x750);
+    mode = ((ObjCharacter *)GetCharacterClass(th))->controlMode;
     if (mode != ControlMode_PLAYER_JUMP_ATTACK && mode != ControlMode_PLAYER_JUMP &&
         mode != ControlMode_PLAYER_RUN_FALL && mode != ControlMode_PLAYER_HANG_AFTER_FALL)
         jump = mode == ControlMode_PLAYER_JUMP_WATER;
@@ -275,7 +276,7 @@ static inline void updatePickUp(char *w)
     float dist;
 
     if (chkPossessWeapon(9) == 0) {
-        void *obj = SearchNearestObjByGroup(gcGlobalVar + 0x290, *(void **)(GetLayoutClass(th) + 0x134), &index, &dist);
+        void *obj = SearchNearestObjByGroup(gcGlobalVar + 0x290, ((ObjLayout *)GetLayoutClass(th))->worldPos, &index, &dist);
 
         if (obj != 0) {
             float range = *(float *)(*(char **)(w + 0x184) + 0x74);
@@ -363,10 +364,10 @@ static inline void updateBoss(void)
 
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossExist[1]);
         if (boss != 0) {
-            char *me = GetLayoutClass(th);
-            char *it = GetLayoutClass(obj);
+            ObjLayout *me = GetLayoutClass(th);
+            ObjLayout *it = GetLayoutClass(obj);
 
-            if (vu0_distXZ(*(void **)(me + 0x134), *(void **)(it + 0x134)) <= *(float *)(boss + 0xDC))
+            if (vu0_distXZ(me->worldPos, it->worldPos) <= *(float *)(boss + 0xDC))
                 CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerBossNear[1]);
         }
     }
@@ -891,7 +892,7 @@ static int func_00075BA0(void *obj)
 
         if (vol[2] != 0 && dldResolve((unsigned int *)(boss + 0xE4)) != 0)
             return CheckPositionInsideOfJudgeVolumeObject(work, (void *)vol[2], boss + 0xE4,
-                                                          *(void **)(GetLayoutClass(obj) + 0x134));
+                                                          ((ObjLayout *)GetLayoutClass(obj))->worldPos);
     }
     return 0;
 }
@@ -1076,18 +1077,18 @@ static void func_00076338(char *obj)
     float r;
 
     th = isysGetThisSubThread();
-    mode = *(int *)(GetCharacterClass(th) + 0x750);
+    mode = ((ObjCharacter *)GetCharacterClass(th))->controlMode;
     if (mode == ControlMode_PLAYER_JUMP || mode == ControlMode_PLAYER_RUN_FALL) {
         vu0_scale3(v, YUnitVector, -*(float *)(*(char **)(obj + 0x184) + 0x34));
-        vu0_add4(v, v, *(float **)(GetLayoutClass(th) + 0x134));
+        vu0_add4(v, v, ((ObjLayout *)GetLayoutClass(th))->worldPos);
         v[3] = 1.0f;
-        if (CheckUnderVariableXZSurface(&hit, *(void **)(GetLayoutClass(th) + 0x134), v, gcGlobalVar + 0x230)) {
+        if (CheckUnderVariableXZSurface(&hit, ((ObjLayout *)GetLayoutClass(th))->worldPos, v, gcGlobalVar + 0x230)) {
             pos = hit.pos;
-            vu0_sub4(d, pos, *(float **)(GetLayoutClass(th) + 0x134));
+            vu0_sub4(d, pos, ((ObjLayout *)GetLayoutClass(th))->worldPos);
             len = vu0_length3b(d);
             r = *(float *)(*(char **)(obj + 0x184) + 0x38);
             if (r * r < len) {
-                if (SCRGetCollision(col, *(void **)(GetLayoutClass(th) + 0x134), hit.pos, gcGlobalVar + 0x230) == 0)
+                if (SCRGetCollision(col, ((ObjLayout *)GetLayoutClass(th))->worldPos, hit.pos, gcGlobalVar + 0x230) == 0)
                     CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerDive[1]);
             }
         }
@@ -1099,8 +1100,8 @@ static void func_000764B0(char *self)
 {
     int th = isysGetThisSubThread();
     int horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
-    char *l1;
-    char *l2;
+    ObjLayout *l1;
+    ObjLayout *l2;
     float dist;
     char *cfg;
 
@@ -1116,7 +1117,7 @@ static void func_000764B0(char *self)
                          "vwaitq\n"
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(dist) : "r"(*(char **)(l2 + 0x134)), "r"(*(char **)(l1 + 0x134)) : "$2", "memory");
+                         : "=f"(dist) : "r"((char *)l2->worldPos), "r"((char *)l1->worldPos) : "$2", "memory");
     cfg = *(char **)(self + 0x184);
     if (dist <= *(float *)(cfg + 0x50)) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseNear->status);
@@ -1125,11 +1126,11 @@ static void func_000764B0(char *self)
     } else {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseFar->status);
     }
-    if (dist < 3.0f && ControlMode_HORSE_DEFAULT == *(int *)(GetCharacterClass(horse) + 0x750)) {
+    if (dist < 3.0f && ControlMode_HORSE_DEFAULT == ((ObjCharacter *)GetCharacterClass(horse))->controlMode) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorsePat->status);
     }
-    if (ControlMode_HORSE_DEATH == *(int *)(GetCharacterClass(horse) + 0x750) ||
-        ControlMode_HORSE_DEATH_DOWN == *(int *)(GetCharacterClass(horse) + 0x750)) {
+    if (ControlMode_HORSE_DEATH == ((ObjCharacter *)GetCharacterClass(horse))->controlMode ||
+        ControlMode_HORSE_DEATH_DOWN == ((ObjCharacter *)GetCharacterClass(horse))->controlMode) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseDead->status);
     }
     } else {
@@ -1184,7 +1185,7 @@ static void func_000767D0(TorchWork *w)
             if (w->layout == 0) {
                 GetMotionNodeQuaternionPos(quat, pos, th, ((int *)SkelFocusDef_PLAYER_SWORDTOP)[2], 1);
             } else {
-                pos[0] = **(s128 **)(GetLayoutClass(w->layout) + 0x134);
+                pos[0] = *(s128 *)((ObjLayout *)GetLayoutClass(w->layout))->worldPos;
             }
             top.q = pos[0];
             top.f[1] += 20.0f;
@@ -1260,7 +1261,7 @@ static int func_00076CE8(void *obj, int *p)
     V4 v;
     V4 w;
     char *e;
-    char *lc;
+    ObjLayout *lc;
 
     if (p[0] != 1 || p[0x14] == 0)
         return -1;
@@ -1286,12 +1287,12 @@ static int func_00076CE8(void *obj, int *p)
         vu0_apply(res, m[0], &v.x);
         return 0;
     case 3:
-        vu0_sub3(res, *(float **)(lc + 0x134), m[3]);
+        vu0_sub3(res, lc->worldPos, m[3]);
         vu0_normalize3(res, res);
         vu0_scale3(res, res, *(float *)(e + 0xC));
         return 0;
     case 4:
-        vu0_sub3(res, *(float **)(lc + 0x134), m[3]);
+        vu0_sub3(res, lc->worldPos, m[3]);
         res[3] = 0.0f;
         vu0_apply(&w.x, inv[0], res);
         w.y = 0.0f;
@@ -1481,7 +1482,7 @@ static void T_00077088(void *obj)
 
         F(cc, 0x51C) = 1000.0f;
         F(cc, 0x520) = 1000.0f;
-        *(s128 *)(cc + 0x10B0) = *(s128 *)CP(cc, 0x134);
+        *(s128 *)((ObjCharacter *)cc)->fallDownPos = *(s128 *)CP(cc, 0x134);
         F(cc, 0x10B4) += 1000.0f;
     }
     updateGeoDynamics(obj);
@@ -1669,19 +1670,19 @@ void nico_player1(char *w)
 void SCRPlayerLandingRotateBounding(void *obj)
 {
     float tmp[4] __attribute__((aligned(16)));
-    char *lc = GetLayoutClass(obj);
+    ObjLayout *lc = GetLayoutClass(obj);
     short ang;
 
     ang = ((float)(rand() & 0xFFFF) / 32767.0f - 1.0f) * 8192.0f;
     rotQuatZ(tmp, ((char *)IdentityQuaternion), -ang);
-    vu0_quatMul(*(float **)(lc + 0x13C), tmp, *(float **)(lc + 0x13C));
-    vu0_cross((float *)(*(char **)(lc + 0x19C) + 0x40), (float *)(lc + 0x30), ((char *)YUnitVector));
-    vu0_unit3((float *)(*(char **)(lc + 0x19C) + 0x40));
-    *(float *)(*(char **)(lc + 0x19C) + 0x50) =
-        vu0_sqrt(*(float *)(lc + 0x30) * *(float *)(lc + 0x30) + *(float *)(lc + 0x38) * *(float *)(lc + 0x38));
-    *(float *)(lc + 0x34) *= -0.3f;
-    *(float *)(lc + 0x30) *= 0.8f;
-    *(float *)(lc + 0x38) *= 0.8f;
+    vu0_quatMul(lc->worldQuat, tmp, lc->worldQuat);
+    vu0_cross((float *)(lc->dynamics + 0x40), (float *)(lc->vel), ((char *)YUnitVector));
+    vu0_unit3((float *)(lc->dynamics + 0x40));
+    *(float *)(lc->dynamics + 0x50) =
+        vu0_sqrt(lc->vel[0] * lc->vel[0] + lc->vel[2] * lc->vel[2]);
+    lc->vel[1] *= -0.3f;
+    lc->vel[0] *= 0.8f;
+    lc->vel[2] *= 0.8f;
 }
 
 /* Motion shift callback: deletes the held weapon object and marks the slot empty. */
@@ -1742,7 +1743,7 @@ static void T_00078DA0(void *obj)
         addPlayerGrip(p[3]);
     }
     mode = &ControlMode_GEX_TAIL_DEATH;
-    if (*mode != *(int *)(GetCharacterClass(*(void **)(ai + 0x14C)) + 0x750)) {
+    if (*mode != ((ObjCharacter *)GetCharacterClass(*(void **)(ai + 0x14C)))->controlMode) {
         nico_setFruitsFlag(*(void **)(ai + 0x14C));
         isysRequestDeleteObj(*(void **)(ai + 0x14C));
         *(void **)(ai + 0x14C) = 0;
@@ -1778,7 +1779,7 @@ static void func_00078F30(void *ctx, char *c)
         }
         func_00079060((float *)(c + 0x30), c, ctx);
         c[0x50] = on;
-        sprWeaponSetMarker(c + 0x30, *(void **)(GetLayoutClass(ctx) + 0x134), 1);
+        sprWeaponSetMarker(c + 0x30, ((ObjLayout *)GetLayoutClass(ctx))->worldPos, 1);
         *(int *)(c + 0x188) = on;
     } else {
         reset_double_spring_interp_cntrl(c + 0x470, 1.0f);
@@ -2313,7 +2314,7 @@ static void func_0007A670(int obj)
     char buf[0x50] __attribute__((aligned(16)));
     char *w = GetSCRCharaAIWorkPtr(obj);
     char *s;
-    char *ch;
+    ObjCharacter *ch;
     PosLayout *lay;
 
     if (*(int *)(w + 0x150)) {
@@ -2352,7 +2353,7 @@ static void func_0007A670(int obj)
     GetMotionNodeQuaternionPos(q, p, obj, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), 1);
     lay = GetLayoutClass(obj);
     ch = GetCharacterClass(obj);
-    if (ClipCollisionFinder(buf, lay->pos, p, ch + 0xE20))
+    if (ClipCollisionFinder(buf, lay->pos, p, ch->finder))
         *(s128 *)p = *((PosLayout *)GetLayoutClass(obj))->pos;
     req[0] = (int)((char *)ZeroPoint);
     req[1] = (int)p;
@@ -2452,7 +2453,7 @@ static int func_0007ABA0(s128 *out, char *w, void *obj)
         (motionAttr(obj) == 2 && get_object_interest_mode_target_game_camera(cam) == 0)) {
         horse = GAMEUTIL_get_horse_obj();
         if (horse != 0) {
-            *out = **(s128 **)(GetLayoutClass(horse) + 0x134);
+            *out = *(s128 *)((ObjLayout *)GetLayoutClass(horse))->worldPos;
             return 1;
         }
     }

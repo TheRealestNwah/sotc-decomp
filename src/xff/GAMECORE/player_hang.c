@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_hang.h"
 
@@ -31,8 +32,8 @@ extern HangScriptDef *ScriptCtrlDef_SCRPlayerRHandSlipEdge;
 extern HangScriptDef *ScriptCtrlDef_SCRPlayerRightDirectionHang;
 extern HangScriptDef *ScriptCtrlDef_SCRPlayerUpDirectionHang;
 extern char **GetAnimationClass(void *);
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char gcGlobalVar[];
 extern const float RO_0017F670;
 extern float iosGetTableCos(short);
@@ -606,11 +607,11 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
     Vec4 b;
     Vec4 v[3];
     char col[0x40];
-    char *ch;
+    ObjCharacter *ch;
     int r = 0;
 
     ch = GetCharacterClass(obj);
-    quatMatrix(m, *(Vec4 **)(ch + 0x13C), *(Vec4 **)(ch + 0x134));
+    quatMatrix(m, (Vec4 *)ch->worldQuat, (Vec4 *)ch->worldPos);
     while (n-- != 0) {
         {
             register float x asm("$f2") = ((float *)item)[0];
@@ -675,7 +676,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
     Vec4 b;
     char *cc;
     char *anim;
-    char *lc;
+    ObjLayout *lc;
     int done;
     int i;
     int r;
@@ -742,9 +743,9 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
         int fall;
         int mode;
         int hit;
-        char *c2 = GetCharacterClass(obj);
+        ObjCharacter *c2 = GetCharacterClass(obj);
         fall = ControlMode_PLAYER_FALL;
-        mode = *(int *)(c2 + 0x750);
+        mode = c2->controlMode;
         hit = 0;
         if (mode == fall || mode == ControlMode_PLAYER_JUMP || mode == ControlMode_PLAYER_RUN_FALL
             || mode == ControlMode_PLAYER_TUMBLE_FALL || mode == ControlMode_PLAYER_HANG_AFTER_FALL)
@@ -753,15 +754,15 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
             func_00090F28(obj, (GripWork *)work, &a, b.f);
     }
     lc = GetLayoutClass(obj);
-    if (*(int *)(lc + 0x124) != 0) {
-        char *geo = lc + 0xC0;
+    if (lc->hasParent != 0) {
+        char *geo = (char *)lc + 0xC0;
         if (*(int *)work != 0) {
             *(int *)work = 0;
             DeleteTwoWayLink(work + 0x50);
         }
         *(int *)work = 1;
         CopyGeometryPointer(work + 0x10, geo);
-        AddTwoWayLinkNext(GetLayoutClass(GetGeometryPointerObject(geo)) + 0x118, work + 0x50);
+        AddTwoWayLinkNext((char *)GetLayoutClass(GetGeometryPointerObject(geo)) + 0x118, work + 0x50);
     }
 }
 

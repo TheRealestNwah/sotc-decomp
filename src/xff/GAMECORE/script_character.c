@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/script_character.h"
 
@@ -6,8 +7,8 @@ extern ScriptVec4 IdentityQuaternion;
 extern ScriptVec4 XUnitVector;
 extern ScriptVec4 YUnitVector;
 extern ScriptVec4 ZUnitVector;
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *GetScriptAnimationClass(void *);
 extern char B_0018A680[];
 extern char RO_0017D150[];
@@ -244,7 +245,7 @@ static void func_000421F8(char *o, float *vec)
                 int e = *list;
 
                 list += 2;
-                if (e != 0 && strcmp(*(char **)(GetLayoutClass((void *)e) + 0x130), RO_0017D150) == 0) {
+                if (e != 0 && strcmp(GetLayoutClass((void *)e)->name, RO_0017D150) == 0) {
                     GetObjectAnimationFloatFrame(&v.frame, *(int *)(cls + 0x334), i, *(float *)(fp + 8), *(float *)(fp + 0xC));
                     vu0_mul3(&v.res, vec, &v.anim);
                     SetLayoutClassScaleElem(o, &v.res, 1);
@@ -379,13 +380,13 @@ void SCRGetTargetPosXZDirOnMyCtrlGeo(float *out, int obj, float *target)
         s128 m[4];
         s128 pad[2];
     } L __attribute__((aligned(16)));
-    char *c;
+    ObjCharacter *c;
     register float q __asm__("$f0");
     float inv;
 
     c = GetCharacterClass((void *)obj);
-    vu0_sub4(out, target, *(float **)(c + 0x134));
-    L.quat = *(s128 *)(c + 0x470);
+    vu0_sub4(out, target, c->worldPos);
+    L.quat = *(s128 *)c->motionQuat;
     {
         register s128 *m0 __asm__("$2") = &L.m[0];
     vu0_quatToRotation(m0, &L.quat);
@@ -496,14 +497,14 @@ static inline void quatToMatrix(float *out, float *quat)
 
 void SCRGetTargetObjXZDirOnMyCtrlGeo(float *out, void *self, void *target)
 {
-    float *pos = *(float **)(GetLayoutClass(target) + 0x134);
-    char *chara = GetCharacterClass(self);
+    float *pos = GetLayoutClass(target)->worldPos;
+    ObjCharacter *chara = GetCharacterClass(self);
     ScriptVector q;
     ScriptVec4 m[4];
     ScriptVec4 pad[2];
 
-    vu0_sub4(out, pos, *(float **)(chara + 0x134));
-    q.q = *(u_long128 *)(chara + 0x470);
+    vu0_sub4(out, pos, chara->worldPos);
+    q.q = *(u_long128 *)chara->motionQuat;
     quatToMatrix(m[0], q.f);
     vu0_clear(m[3]);
     vu0_invert(m[0], m[0]);
@@ -524,9 +525,9 @@ float SCRGetYZAngle(float *v)
 
 void SCRCharaTurn(void *o, float t)
 {
-    float v = *(float *)(GetCharacterClass(o) + 0x7E8) * 0.9f;
+    float v = *(float *)((char *)GetCharacterClass(o) + 0x7E8) * 0.9f;
     t = t * 0.1f;
-    *(float *)(GetCharacterClass(o) + 0x7E8) = v + t;
+    *(float *)((char *)GetCharacterClass(o) + 0x7E8) = v + t;
 }
 
 void SCRCharaTurnDirectInput(void *actor, float fparg0)
@@ -592,12 +593,12 @@ void SCRGetCharNodePos(void *c, void *pos, int *node)
 
 void SCRGetRoot(s128 *out, unsigned char *object)
 {
-    *out = **(s128 **)(GetLayoutClass(object) + 0x134);
+    *out = *(s128 *)GetLayoutClass(object)->worldPos;
 }
 
 void SCRGetDir(float *out, void *o)
 {
-    char *q = GetCharacterClass(o) + 0x470;
+    char *q = (char *)GetCharacterClass(o) + 0x470;
     vu0_axisZ(out, q);
 }
 
@@ -800,15 +801,15 @@ void _SCRStartLWSIgnorePause(void *o, int a, int b, int *done)
 
 static inline int setGeometry(void *object, void *parent, ScriptVector *position, ScriptVector *quaternion)
 {
-    char *layout;
+    ObjLayout *layout;
     if (parent)
         ForceParentLayoutObj(object, parent);
     layout = GetLayoutClass(object);
-    (*(ScriptVector **)(layout + 0x134))->q = position->q;
-    (*(ScriptVector **)(layout + 0x13C))->q = quaternion->q;
-    if (*(void **)(layout + 0x124)) {
-        ((ScriptVector *)(layout + 0x60))->q = quaternion->q;
-        ((ScriptVector *)(layout + 0x70))->q = position->q;
+    ((ScriptVector *)layout->worldPos)->q = position->q;
+    ((ScriptVector *)layout->worldQuat)->q = quaternion->q;
+    if (*(void **)((char *)layout + 0x124)) {
+        ((ScriptVector *)(layout->localQuat))->q = quaternion->q;
+        ((ScriptVector *)(layout->localPos))->q = position->q;
         UpdateLayoutClassParentSimpleGeometry(layout);
     }
     UpdateLayoutClassSimpleGeometry(layout, 0.0f);
@@ -933,9 +934,9 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 
 static inline int charaCollision(int a, int ch, float *p0, float *p1)
 {
-    char *c = GetCharacterClass((void *)ch);
+    ObjCharacter *c = GetCharacterClass((void *)ch);
 
-    return c ? ClipCollisionFinder((void *)a, p0, p1, c + 0xE20) : 0;
+    return c ? ClipCollisionFinder((void *)a, p0, p1, c->finder) : 0;
 }
 
 static inline void charaMatrix(float *m, char *c)
@@ -961,7 +962,7 @@ int _SCRGetCharaCollision(int a, int ch, float *p0, float *p1)
 
 void _SCRRequestDamageReaction(void *obj, int *status, float x, float y, float z, float deg)
 {
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     char *c;
     char *v;
     ScriptVector dir;
@@ -970,12 +971,12 @@ void _SCRRequestDamageReaction(void *obj, int *status, float x, float y, float z
     dir.f[1] = y;
     dir.f[2] = z;
     dir.f[3] = 0.0f;
-    *(s128 *)(l + 0x30) = dir.q;
+    *(s128 *)l->vel = dir.q;
     c = GetCharacterClass(obj);
-    vu0_cross(*(char **)(l + 0x19C) + 0x40, l + 0x30, &YUnitVector);
-    v = *(char **)(l + 0x19C) + 0x40;
+    vu0_cross(l->dynamics + 0x40, l->vel, &YUnitVector);
+    v = l->dynamics + 0x40;
     vu0_unit3(v);
-    *(float *)(*(char **)(l + 0x19C) + 0x50) = deg * 0.017453293f;
+    *(float *)(l->dynamics + 0x50) = deg * 0.017453293f;
     vu0_clear(c + 0x4B0);
     c[0x529] = 1;
     if (status != 0)
@@ -986,9 +987,9 @@ unsigned char *SCRGetGetGeometryPointerLegalParentObj(void *g)
 {
     unsigned char *o = GetGeometryPointerObject(g);
     if (o != 0 && o[8] == 0xA) {
-        char *l = GetLayoutClass(o);
-        if (*(int *)(l + 0x124) != 0) {
-            unsigned char *p = GetGeometryPointerObject(l + 0xC0);
+        ObjLayout *l = GetLayoutClass(o);
+        if (l->hasParent != 0) {
+            unsigned char *p = GetGeometryPointerObject(l->parentPoint);
             if (p[8] == 0xD || p[8] == 0x16)
                 o = p;
         }
@@ -1199,7 +1200,7 @@ static inline char *dldResolve(unsigned int *h)
 
 int setGameFlagForGameObj(void *obj)
 {
-    char *g = GetLayoutClass(obj) != 0 ? *(char **)(GetLayoutClass(obj) + 0x1A4) : 0;
+    char *g = GetLayoutClass(obj) != 0 ? (char *)GetLayoutClass(obj)->releaseArg : 0;
 
     if (dldResolve((unsigned int *)(g + 0x10)) != 0) {
         gStatGobjDispGflagSet(dldResolve((unsigned int *)(g + 0x10)));
@@ -1210,7 +1211,7 @@ int setGameFlagForGameObj(void *obj)
 
 int chkGameFlagForGameObj(void *obj)
 {
-    char *g = GetLayoutClass(obj) != 0 ? *(char **)(GetLayoutClass(obj) + 0x1A4) : 0;
+    char *g = GetLayoutClass(obj) != 0 ? (char *)GetLayoutClass(obj)->releaseArg : 0;
 
     if (dldResolve((unsigned int *)(g + 0x10)) != 0) {
         return gStatGobjDispGflagChk(dldResolve((unsigned int *)(g + 0x10)));
@@ -1299,7 +1300,7 @@ void SCRSetScriptKeyToWallObject(void *a, unsigned int *h)
 void nico_optBoneParentScaleUpdateScript(void)
 {
     void *th = isysGetThisSubThread();
-    char *c = GetLayoutClass(th);
+    ObjLayout *c = GetLayoutClass(th);
     s128 *one = &All1Vector;
     ScriptCharacterGlobals *g = &gcGlobalVar;
 
@@ -1307,13 +1308,13 @@ void nico_optBoneParentScaleUpdateScript(void)
         UpdateLayoutClassPastSimpleGeometry(c);
         UpdateLayoutClassParentGeometry(c, 0, 0);
         {
-            register float *rq __asm__("$3") = *(float **)(c + 0x13C);
+            register float *rq __asm__("$3") = c->worldQuat;
             VU_QUAT_NORMALIZE(rq);
         }
-        if (*(int *)(c + 0x124) != 0) {
-            GetGeometryPointerScale(c + 0x90, c + 0xC0);
+        if (c->hasParent != 0) {
+            GetGeometryPointerScale(c->scale, c->parentPoint);
         } else {
-            *(s128 *)(c + 0x90) = *one;
+            *(s128 *)c->scale = *one;
         }
         UpdateLayoutClassSimpleGeometry(c, g->scale);
         FlushCollisionWork(th);
@@ -1337,7 +1338,7 @@ void nico_updatescript(void)
 
 void SCRSetMyOwnGameFlag(void *a)
 {
-    unsigned int *h = (unsigned int *)(*(char **)(GetLayoutClass(a) + 0x1A4) + 0x10);
+    unsigned int *h = (unsigned int *)((char *)GetLayoutClass(a)->releaseArg + 0x10);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
@@ -1348,7 +1349,7 @@ void SCRSetMyOwnGameFlag(void *a)
 
 void SCRResetMyOwnGameFlag(void *a)
 {
-    unsigned int *h = (unsigned int *)(*(char **)(GetLayoutClass(a) + 0x1A4) + 0x10);
+    unsigned int *h = (unsigned int *)((char *)GetLayoutClass(a)->releaseArg + 0x10);
     unsigned int v = *h;
     int off = v & 0x3FFFF;
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
@@ -1364,8 +1365,8 @@ void SCRResetCharacterObj4DDynamicsInfo(void *character)
 
 void nico_demoCharaScaleSync(void)
 {
-    char *c = GetCharacterClass(isysGetThisSubThread());
-    s128 s = *(s128 *)(c + 0x90);
+    ObjCharacter *c = GetCharacterClass(isysGetThisSubThread());
+    s128 s = *(s128 *)c->scale;
     for (;;) {
         func_000421F8(c, (float *)&s);
         scrRun();
@@ -1375,11 +1376,11 @@ void nico_demoCharaScaleSync(void)
 void nico_parentSync(void)
 {
     void *t = isysGetThisSubThread();
-    char *l = GetLayoutClass(t);
-    void *g = GetGeometryPointerObject(l + 0xC0);
+    ObjLayout *l = GetLayoutClass(t);
+    void *g = GetGeometryPointerObject(l->parentPoint);
     if (g != 0)
         SendCharaMotionSyncStartMsg(t, g);
-    if (*(int *)(l + 0x124) != 0) {
+    if (l->hasParent != 0) {
         SCRSimpleExecCharaGeometry(t);
         SCRSimpleExecCharaGeometry(t);
     }

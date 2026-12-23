@@ -1,5 +1,6 @@
 /* The GAMECORE bird boss script Source group (nico_birdBossStart .. SCRFuncBirdSetAttainPosForPathData). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/bird_script.h"
 
@@ -56,7 +57,7 @@ void nico_birdBossStart(void)
 /* Bird path attain: looks up the two event points, follows each one's connecting line to its neighbour, takes the dot of the normalized directions (layout->point, point->neighbour) and sets the attainment position to the point with the larger dot. The loop walks pts/dot through a pointer pinned to s4 with the counter pinned to s5 (an int counter otherwise loses the strength-reduced pointer; char adds a sign extension), and the first VU subtraction pins its operands. The counter and the d0/d1 addresses (held in q0/q1) are set before the loop's pp init, so s4 is set after them as in the Original. An empty asm after the getPointData call keeps the p move into a1 ahead of the pts load, as in the Original. */
 
 extern int GetSCRCharaAIWorkPtr(void);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern PathInfo *getPathInfo(int);
 extern int getPointDataFromEvent(int, int, int *);
 extern short *getConnectLineArray(int, int);
@@ -151,7 +152,7 @@ static void func_00034C98(char *w)
 
     while (1) {
         void *t = isysGetThisSubThread();
-        char *layout;
+        ObjLayout *layout;
         char *other;
         float d;
 
@@ -161,7 +162,7 @@ static void func_00034C98(char *w)
         *(float *)(w + 0x41D8) = *(float *)(w + 0x41D4);
         layout = GetLayoutClass((int)th);
         other = *(char **)(getSCRDataCtrlWork(th) + 0x407C);
-        d = vu0_distXZ(*(float **)(layout + 0x134), *(float **)(other + 0x134));
+        d = vu0_distXZ(layout->worldPos, *(float **)(other + 0x134));
         *(float *)(w + 0x41D4) = d;
         isysGetThisSubThread();
         SCRExecBossPostProcess(*(int *)w);

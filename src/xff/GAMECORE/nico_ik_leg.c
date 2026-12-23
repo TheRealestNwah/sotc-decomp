@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "object_class.h"
 #include "gamecore/nico_ik_leg.h"
 #include "vu0.h"
 
@@ -40,8 +41,8 @@ extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *
 extern char *SCRGetBossWork(void *);
 extern void scriptIntrSignal(int);
 extern void _SCRStartLWS(int, int, int, int);
-extern char *GetCharacterClass(int);
-extern char *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern int GetCharacterClassInitParamNbOptionNodes(void *);
 extern int GetCharacterClassOptionNodeLocalQuaternionPos(float *, float *, void *, int, int);
 extern void *GetAnimObjResource(void *);
@@ -581,8 +582,8 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
         VecQ dC0;
         VecQ m2[4];
     } L;
-    char *chr = GetCharacterClass(f->obj);
-    char **ctrl = (char **)(chr + 0x1C0);
+    ObjCharacter *chr = GetCharacterClass(f->obj);
+    char **ctrl = (char **)(chr->anim);
     unsigned int node = f->node & 0xFFFEFFFF;
     char *m = *ctrl;
     char *mot = m + 0x50;
@@ -603,8 +604,8 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
     if (0.0f <= frame) {
         wraps = frame < cur;
         frames = wraps ? GetMotionResourceFrames(mot) : 0;
-        scale = *(float *)(chr + 0x570);
-        quat = *(float **)(chr + 0x13C);
+        scale = *(float *)((char *)chr + 0x570);
+        quat = chr->worldQuat;
         next = dldResolve((unsigned int *)(m + 0x64));
         if (wraps && next) {
             mot2 = next + 0x50;
@@ -615,7 +616,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
             mot2 = mot;
         }
         quatToMatrixQ(L.mat[0].f, quat);
-        L.pos.q = **(s128 **)(chr + 0x134);
+        L.pos.q = *(s128 *)chr->worldPos;
         GetMotionDirectResourceNodeQuaternionPosFloatFrame(L.q.f, out, f->motion, res, f->node, frame);
         GetMotionRootFloatFrame(L.d80.f, mot, cur);
         GetMotionRootIntFrame(L.d90.f, mot2, (int)frame);
@@ -631,7 +632,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
         vu0_scale3(L.d60.f, L.d60.f, scale);
         vu0_apply(L.d60.f, L.mat[0].f, L.d60.f);
         vu0_add3(L.pos.f, L.pos.f, L.d60.f);
-        if (GetMotionRootDirInfo(L.d70.f, mot2, frame) != 0 && (r = *(float *)(chr + 0x574)) != 1.0f) {
+        if (GetMotionRootDirInfo(L.d70.f, mot2, frame) != 0 && (r = *(float *)((char *)chr + 0x574)) != 1.0f) {
             k = r - 1.0f;
             SetQuaternionByAxisRotateVWithNoRegularize(
                 L.d80.f, (int)(GetQuaternionAxisRotInfo(L.d90.f, L.d70.f) * k * 32768.0f / 3.14159255f), L.d90.f);
@@ -658,7 +659,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
         } else {
             vu0_clear(L.d70.f);
         }
-        s = *(float *)(chr + 0x90);
+        s = chr->scale[0];
         vu0_scale3(out, out, s);
         L.mat[3].q = L.pos.q;
         vu0_apply(out, L.mat[0].f, out);
@@ -967,11 +968,11 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
     Vec4 w;
     Vec4 cur;
     int obj = f->obj;
-    char *chr = GetCharacterClass(obj);
+    ObjCharacter *chr = GetCharacterClass(obj);
     int idx = f->node & 0xFFFEFFFF;
-    FootWork *wk = *(FootWork **)(chr + 0x31C) + idx;
+    FootWork *wk = (FootWork *)chr->ik + idx;
     float *hold = wk->hold;
-    signed char *st = *(signed char **)(chr + 0x2FC) + idx * 3;
+    signed char *st = (signed char *)chr->optionBools + idx * 3;
     float *time = &wk->time;
     float *data = (float *)dldResolve(&prm->motion);
     int node = idx * sizeof(MotionNode);
@@ -993,21 +994,21 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
         void *anim = GetAnimObjResource(&prm->motion);
 
         if (GetMotionDirectResourceNodeQuaternionPosFloatFrame(w, ofs, f->motion, anim, f->node, 0.0f)) {
-            vu0_scale3(ofs, ofs, *(float *)(chr + 0x90));
-            quatPosApplyKeep(cur, ofs, (float *)(chr + 0x470), (float *)(chr + 0x40));
+            vu0_scale3(ofs, ofs, chr->scale[0]);
+            quatPosApplyKeep(cur, ofs, (float *)(chr->motionQuat), (float *)(chr->position));
             vu0_sub4(tgt, tgt, cur);
-            scaleXZ(tgt, tgt, *(float *)(chr + 0x570));
+            scaleXZ(tgt, tgt, *(float *)((char *)chr + 0x570));
             vu0_add3(tgt, cur, tgt);
         }
     }
     left = &wk->left;
     locked = &wk->locked;
-    arcState = *(signed char **)(chr + 0x330) + idx;
+    arcState = *(signed char **)((char *)chr + 0x330) + idx;
     vu0_apply(w, f->inv[0], tgt);
-    if (!prm->arc || *(FootArc **)(chr + 0x32C) == 0) {
+    if (!prm->arc || (FootArc *)chr->swing == 0) {
         *arcState = -1;
     } else {
-        FootArc *arc = *(FootArc **)(chr + 0x32C) + idx;
+        FootArc *arc = (FootArc *)chr->swing + idx;
         float *p1 = arc->p1;
         float *len = &arc->len;
 
@@ -1019,13 +1020,13 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             if (*arcState != 0 && st[1] == 0) {
                 Vec4 hit[5];
                 int direct = prm->direct;
-                void *db = direct ? (void *)(*(int **)(chr + 0xE38) + prm->id) : chr + 0xE20;
+                void *db = direct ? (void *)(*(int **)((char *)chr + 0xE38) + prm->id) : (char *)chr + 0xE20;
 
                 *len = func_000372D8(p1, f, data != 0 ? ofs : 0);
                 if (0.0f < *len) {
                     CP(arc->p0, hold);
                     CP(tgt, arc->p0);
-                    if (character_ikcolsearch(hit, prm->mode, p1, f->dir, (float *)(chr + 0x40), f->world[0],
+                    if (character_ikcolsearch(hit, prm->mode, p1, f->dir, (float *)(chr->position), f->world[0],
                                               f->inv[0], direct, prm->near, -prm->far, db)) {
                         CP(p1, hit[4]);
                         func_00037C90((VecQ *)arc->t0, (VecQ *)arc->t1, (VecQ *)arc->p0, (VecQ *)p1,
@@ -1050,7 +1051,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
     land = prm->land;
     slip = &wk->slip;
     swing = &wk->swing;
-    limit = *(float *)(chr + 0x113C);
+    limit = *(float *)((char *)chr + 0x113C);
     if (prm->mode == 0)
         limit = 0.0f <= limit ? 0.0f : limit;
     else
@@ -1073,7 +1074,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             int direct = isDirect(prm);
             float near = prm->near;
 
-            found = character_ikcolsearch(hit, mode, tgt, f->dir, (float *)(chr + 0x40), f->world[0], f->inv[0], direct,
+            found = character_ikcolsearch(hit, mode, tgt, f->dir, (float *)(chr->position), f->world[0], f->inv[0], direct,
                                           near, far, footDB(chr, prm));
         }
         if (found) {
@@ -1099,7 +1100,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 CP(cur, tgt);
             }
             CP(wk->plane, plane);
-            if (land && *locked == 0 && st[1] != 0 && *(float *)(chr + 0x724) == 1.0f &&
+            if (land && *locked == 0 && st[1] != 0 && chr->interpRatio == 1.0f &&
                 (prm->holdTime == 0.0f || *left == 0.0f) && on) {
                 *locked = 1;
                 SetGeometryPointerGlobalState(wk, IdentityQuaternion, cur);
@@ -1107,7 +1108,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 CP(hold, cur);
                 *left = prm->holdTime;
                 *slip = 1.0f;
-                if (*(signed char *)(chr + 0x1B8) && *(float *)(chr + 0x1CC) != 0.0f) {
+                if (chr->accessSwitch && *(float *)((char *)chr + 0x1CC) != 0.0f) {
                     *time = 0.0f;
                     if (dldResolve(&prm->effect))
                         func_00036200(obj, (char *)hit, q, (float *)plane, (char *)prm);
@@ -1119,7 +1120,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             wk->hit = 0;
         }
         if (*locked == 0 || st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) ||
-            *(int *)(chr + 0x438) == 0) {
+            *(int *)((char *)chr + 0x438) == 0) {
             float t = *swing - deltaTime();
 
             *swing = 0.0f <= t ? t : 0.0f;
@@ -1131,7 +1132,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
             *swing = prm->holdTime;
         }
         if (*locked) {
-            if (st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) || *(int *)(chr + 0x438) == 0) {
+            if (st[1] == 0 || !(prm->holdTime == 0.0f || *left == prm->holdTime) || *(int *)((char *)chr + 0x438) == 0) {
                 float t = *left - deltaTime() * *slip;
 
                 t = minF(maxF(t, 0.0f), prm->holdTime);
@@ -1292,7 +1293,7 @@ static void func_000396F0(float *quat, float *pos, IkLegWork *f)
                     *(s128 *)tgt = *goalPos;
                 } else {
                     float bestDist = 0.0f;
-                    void **it = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(chr + 0x2A0, id), 0);
+                    void **it = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(((ObjCharacter *)chr)->judgeGroup, id), 0);
                     int first = 1;
                     void *vol = 0;
 
@@ -1534,7 +1535,7 @@ static inline void getAddSubPosition(float *out, IkLegWork *leg, float *v)
     Vec4 tmp;
     Vec4 pos;
     int obj = leg->obj;
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     int node = leg->node;
 
     if (node > 0 && (node & 0x10000)) {
@@ -1542,7 +1543,7 @@ static inline void getAddSubPosition(float *out, IkLegWork *leg, float *v)
         GetCharacterClassOptionNodeLocalQuaternionPos(tmp, out, GetCharacterClass(obj), n, 0);
         return;
     }
-    vu0_mul3(pos, (float *)(leg->motion->frames + node * 0x40 + 0x10), (float *)(layout + 0x90));
+    vu0_mul3(pos, (float *)(leg->motion->frames + node * 0x40 + 0x10), (float *)(layout->scale));
     quatPosApply(out, v, (float *)(leg->quats + leg->node * 0x10), pos);
 }
 
@@ -1619,7 +1620,7 @@ void nico_IK_legCalcAndSetUpper(IkLegWork *leg)
     Vec4 dq;
     char *e;
     char *e2;
-    char *cc;
+    ObjCharacter *cc;
     float sq1, sq2, sq3;
     float l1, l2, l3;
     float a, b;
@@ -1647,7 +1648,7 @@ void nico_IK_legCalcAndSetUpper(IkLegWork *leg)
         b = z;
     }
     cc = GetCharacterClass(leg->obj);
-    vu0_axisY(up, *(float **)(cc + 0x13C));
+    vu0_axisY(up, cc->worldQuat);
     vu0_scale3(dn, d, -1.0f / l3);
     vu0_quatConj(inv, (float *)(leg->baseQuats + leg->node * 0x10));
     quatRotate(r, inv, dn);
@@ -1661,10 +1662,10 @@ void nico_IK_legCalcAndSetUpper(IkLegWork *leg)
     e2 = dldResolve(leg->ref);
     {
         typedef union { float f; int i; } U;
-        ((U *)*(char **)(cc + 0x324))[leg->node].f = *(float *)(e2 + 0x1C);
-        ((U *)*(char **)(cc + 0x320))[leg->node].f = 1.0f;
+        ((U *)(char *)cc->ikBlendDuration)[leg->node].f = *(float *)(e2 + 0x1C);
+        ((U *)(char *)cc->ikBlendTime)[leg->node].f = 1.0f;
     }
-    *(s128 *)(*(char **)(cc + 0x328) + leg->node * 0x10) = *(s128 *)(leg->quats + leg->node * 0x10);
+    *(s128 *)((char *)cc->ikBlendQuats + leg->node * 0x10) = *(s128 *)(leg->quats + leg->node * 0x10);
 }
 
 void nico_IK_legSetLower(IkLegWork *leg)
@@ -1703,7 +1704,7 @@ void nico_IK_legSetLowerFit(IkLegWork *leg)
     IkMotion *anim;
     int j;
 
-    e = *(char **)(GetCharacterClass(leg->obj) + 0x31C) + B_0018A560 * 0xD0;
+    e = (char *)GetCharacterClass(leg->obj)->ik + B_0018A560 * 0xD0;
     vu0_axisY(axis, (float *)(e + 0xA0));
     SetQuaternionByAxisRotateVWithNoRegularizeRadian(rot, axis, -*(float *)(e + 0xC0));
     vu0_quatMul(q, rot, (float *)(e + 0xA0));
@@ -1725,23 +1726,23 @@ static inline void rotQuatX(float *d, float *a, int ang)
 void nico_neckFitToParentInvDirIK(IkLegWork *w)
 {
     float r0[4] __attribute__((aligned(16)));
-    char *cls = GetCharacterClass(w->obj);
+    ObjCharacter *cls = GetCharacterClass(w->obj);
 
-    if (*(int *)(cls + 0x124) != 0) {
-        char *geom = cls + 0xC0;
+    if (cls->hasParent != 0) {
+        char *geom = (char *)cls + 0xC0;
         int pobj = GetGeometryPointerObject(geom);
         int node = GetGeometryPointerObjectParentNodeId(geom);
-        char *pcls = GetCharacterClass(pobj);
+        ObjCharacter *pcls = GetCharacterClass(pobj);
         int j;
         int k;
         s128 *pq;
 
         if (pcls == 0 || node == -1)
             return;
-        j = *(int *)((node << 6) + *(int *)(*(char **)(pcls + 0x358) + 8) + 0x38);
+        j = *(int *)((node << 6) + *(int *)((char *)pcls->skeleton + 8) + 0x38);
         if (j == -1)
             return;
-        pq = (s128 *)((j << 4) + *(int *)(pcls + 0x154));
+        pq = (s128 *)((j << 4) + *(int *)((char *)pcls + 0x154));
         k = *(int *)((w->node << 6) + (int)w->motion->frames + 0x38);
         rotQuatX(r0, (float *)pq, -0x8000);
         {
@@ -1780,7 +1781,7 @@ int getPinAttackIKWorkSize(void *character)
 
 void initPinAttackIKWork(void *object, void *arg1, PinAttackIK *ik)
 {
-    int n = *(int *)(*(char **)(GetCharacterClass((int)object) + 0x358) + 0x20);
+    int n = *(int *)((char *)GetCharacterClass((int)object)->skeleton + 0x20);
     int i;
 
     for (i = 0; i < n; i++) {
@@ -1822,7 +1823,7 @@ void GetVolumeClippedTargetPos(s128 *out, int obj, unsigned int *ref, s128 *pos)
     VolInfo info;
     s128 clip[1];
     VolInfo *pBest;
-    char *chr = GetCharacterClass(obj);
+    ObjCharacter *chr = GetCharacterClass(obj);
     int id = (*ref >> 18) & 0xFFF;
     void **it;
     void *vol;
@@ -1837,7 +1838,7 @@ void GetVolumeClippedTargetPos(s128 *out, int obj, unsigned int *ref, s128 *pos)
         return;
     }
     bestDist = 0.0f;
-    it = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(chr + 0x2A0, id), 0);
+    it = isysGroupForFirst(GetJudgeVolumeClassObjectGroupById(chr->judgeGroup, id), 0);
     first = 1;
     vol = 0;
     for (; it != 0; it = isysGroupForNext(it, 0)) {
@@ -1867,7 +1868,7 @@ void GetVolumeClippedTargetPos(s128 *out, int obj, unsigned int *ref, s128 *pos)
 
 void nico_IK_getParentPoint(IkLegWork *w)
 {
-    GetGeometryPointerPosition(B_0018A4E0, GetLayoutClass(w->obj) + 0xC0);
+    GetGeometryPointerPosition(B_0018A4E0, GetLayoutClass(w->obj)->parentPoint);
     *(s128 *)B_0018A4F0 = ZeroPoint;
 }
 
@@ -1876,7 +1877,7 @@ void nico_IK_getAddSubPosition(float *out, IkLegWork *leg, float *v)
     Vec4 tmp;
     Vec4 pos;
     int obj = leg->obj;
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     int node = leg->node;
 
     if (node > 0 && (node & 0x10000)) {
@@ -1884,7 +1885,7 @@ void nico_IK_getAddSubPosition(float *out, IkLegWork *leg, float *v)
         GetCharacterClassOptionNodeLocalQuaternionPos(tmp, out, GetCharacterClass(obj), n, 0);
         return;
     }
-    vu0_mul3(pos, (float *)(leg->motion->frames + node * 0x40 + 0x10), (float *)(layout + 0x90));
+    vu0_mul3(pos, (float *)(leg->motion->frames + node * 0x40 + 0x10), (float *)(layout->scale));
     quatPosApply(out, v, (float *)(leg->quats + leg->node * 0x10), pos);
 }
 

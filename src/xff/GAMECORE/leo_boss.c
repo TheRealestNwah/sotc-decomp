@@ -1,6 +1,7 @@
 /* Leo boss Source group: the torch-grab loop leoTorch, the torch sub-thread
    (func_00063C70), nico_leoBossStart and its delete callback (func_00064200). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/leo_boss.h"
 
@@ -57,8 +58,8 @@ void leoTorch(void)
     int th;
     int tg;
     Vec *pc3;
-    char *layTh;
-    char *layTg;
+    ObjLayout *layTh;
+    ObjLayout *layTg;
     Vec *pz; Vec *pc; Vec *pp1; Vec *pc2; Vec *prq; Vec *pq; Vec *ppos;
 
     th = (int)isysGetThisSubThread();
@@ -66,11 +67,11 @@ void leoTorch(void)
     layTh = GetLayoutClass((void *)th);
     layTg = GetLayoutClass((void *)tg);
     pc = &c;
-    p0.q = **(s128 **)(layTh + 0x134);
+    p0.q = *(s128 *)layTh->worldPos;
     pz = &ZUnitVector; pc3 = &c; pp1 = &p1; prq = (Vec *)&rq; pq = &q; ppos = &pos;
-    p0.q = **(s128 **)(layTh + 0x134);
+    p0.q = *(s128 *)layTh->worldPos;
     while (1) {
-        p1.q = **(s128 **)(layTg + 0x134);
+        p1.q = *(s128 *)layTg->worldPos;
         if (vu0_dist3b(&p0, pp1) < 2.0f) {
             GetMotionNodeQuaternionPosToolCoord(pq, ppos, tg, 0x10000, 1);
             do {
@@ -124,9 +125,9 @@ static void func_00063C70(int *arg)
                 GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH2 + 0x48))[0x1B8] == 0 &&
                 GetLayoutClass((void *)*(int *)(StageLayout_LEO_TORCH3 + 0x48))[0x1B8] == 0 &&
                 B_0018AF80 == 1 && torch != 0 &&
-                *(int *)(GetLayoutClass(torch) + 0x124) != 0 &&
-                (nico_GetGeometryPointerAttr(GetLayoutClass(torch) + 0xC0) & 0x1E00000) != 0x200000 &&
-                (nico_GetGeometryPointerAttr(GetLayoutClass(torch) + 0xC0) & 0x1E00000) != 0x400000) {
+                ((ObjLayout *)GetLayoutClass(torch))->hasParent != 0 &&
+                (nico_GetGeometryPointerAttr(((ObjLayout *)GetLayoutClass(torch))->parentPoint) & 0x1E00000) != 0x200000 &&
+                (nico_GetGeometryPointerAttr(((ObjLayout *)GetLayoutClass(torch))->parentPoint) & 0x1E00000) != 0x400000) {
                 CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH0_ANIM + 0x48));
                 CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH1_ANIM + 0x48));
                 CharaCtrlResetAllScriptCtrlStatus((void *)*(int *)(StageLayout_LEO_TORCH2_ANIM + 0x48));

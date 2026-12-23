@@ -1,5 +1,6 @@
 /* The cloth dynamics of the player's mantle and fringe, and the demo cloth collision functions. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
@@ -570,8 +571,8 @@ static void func_000800B8(char *c, char *lc)
    of the s10 store, which would otherwise schedule that store before f0. */
 void nico_execPlayerMantle(void *obj, int arg, float x, float y)
 {
-    char *lay = GetLayoutClass(obj);
-    char *t = *(char **)(lay + 0x178);
+    ObjLayout *lay = GetLayoutClass(obj);
+    char *t = (char *)lay->clothWork;
     char *cloth = *(char **)t;
     int n = *(short *)(t + 4);
     char *cc;
@@ -579,7 +580,7 @@ void nico_execPlayerMantle(void *obj, int arg, float x, float y)
     ClothParam first;
     ClothParam second;
 
-    if (*(void **)(lay + 0x194) != 0 && (cc = GetCharacterClass(*(void **)(lay + 0x194))) != 0 &&
+    if (lay->source != 0 && (cc = GetCharacterClass(lay->source)) != 0 &&
         *(int *)(cc + 0x1070) != 1) {
         D_0017AEA0 = D_0017AEA8 = 0;
     }
@@ -596,8 +597,8 @@ void nico_execPlayerMantle(void *obj, int arg, float x, float y)
 /* Runs the cloth dynamics for the player's fringe. */
 void nico_execPlayerFringe(void *obj, int arg, float x, float y)
 {
-    char *lay = GetLayoutClass(obj);
-    char *t = *(char **)(lay + 0x178);
+    ObjLayout *lay = GetLayoutClass(obj);
+    char *t = (char *)lay->clothWork;
     char *p = *(char **)t;
     int n = *(short *)(t + 4);
     char *cc = GetCharacterClass(obj);
@@ -821,13 +822,13 @@ static int func_00080C98(float *pos, Collider *c)
     Quad m[4];
     Quad local;
     float d, r, top;
-    char *lay;
+    ObjLayout *lay;
     int ret;
 
     ret = 0;
     top = 0.3f;
     lay = GetLayoutClass(c->obj);
-    iosMulRotMatrixZInt16(m, *(char **)(lay + 0x158) + 0x5C0, -0x2000);
+    iosMulRotMatrixZInt16(m, lay->matrices + 0x5C0, -0x2000);
     iosMulRotMatrixXInt16(m, m, 0xE38);
     iosTransMatrixF(m, m, 0.0f, top, 0.0f);
     vu0_invert(inv[0], m[0]);
@@ -855,13 +856,13 @@ static int func_00080E68(float *pos, Collider *c)
     Quad npos;
     Quad local2;
     float d, r, top;
-    char *lay;
+    ObjLayout *lay;
     int ret;
 
     ret = 0;
     top = 0.3f;
     lay = GetLayoutClass(c->obj);
-    iosMulRotMatrixZInt16(m, *(char **)(lay + 0x158) + 0x5C0, -0x2000);
+    iosMulRotMatrixZInt16(m, lay->matrices + 0x5C0, -0x2000);
     iosMulRotMatrixXInt16(m, m, 0xE38);
     iosTransMatrixF(m, m, 0.0f, top, 0.0f);
     vu0_invert(inv[0], m[0]);
@@ -941,22 +942,22 @@ static int func_00081450(float *p, int layout)
     float *q;
     float v[4] __attribute__((aligned(16)));
     float w[4] __attribute__((aligned(16)));
-    char *lc = GetLayoutClass(layout);
+    ObjLayout *lc = GetLayoutClass(layout);
     int ok = 0;
     int ok2;
     float d;
     register float sq __asm__("$f0");
     register long dp __asm__("$4");
 
-    vu0_apply(v, *(char **)(lc + 0x164) + 0x180, p);
+    vu0_apply(v, lc->inverseMatrices + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
         __asm__ __volatile__("" : : : "memory");
-        vu0_apply(p, *(char **)(lc + 0x158) + 0x180, v);
+        vu0_apply(p, lc->matrices + 0x180, v);
         ok = 1;
     }
     q = w;
-    vu0_apply(q, *(char **)(lc + 0x164) + 0x140, p);
+    vu0_apply(q, lc->inverseMatrices + 0x140, p);
     if (0.0f > w[2]) {
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
@@ -973,7 +974,7 @@ static int func_00081450(float *p, int layout)
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
-            vu0_apply(p, *(char **)(lc + 0x158) + 0x140, q);
+            vu0_apply(p, lc->matrices + 0x140, q);
             ok |= 1;
         }
     }
@@ -1101,7 +1102,7 @@ static int func_00081800(float *p, int layout)
     float u[4] __attribute__((aligned(16)));
     float v[4] __attribute__((aligned(16)));
     float w[4] __attribute__((aligned(16)));
-    char *lc;
+    ObjLayout *lc;
     int ok3 = 0;
     int ok;
     int ok2;
@@ -1111,7 +1112,7 @@ static int func_00081800(float *p, int layout)
     register float e __asm__("$f0");
     register long dp __asm__("$4");
 
-    iosTransMatrixF(m, *(char **)(GetLayoutClass(layout) + 0x158) + 0x600, 0.0f, 0.15f, 0.0f);
+    iosTransMatrixF(m, ((ObjLayout *)GetLayoutClass(layout))->matrices + 0x600, 0.0f, 0.15f, 0.0f);
     vu0_invert(inv, m);
     q = u;
     vu0_apply(q, inv, p);
@@ -1135,15 +1136,15 @@ static int func_00081800(float *p, int layout)
     }
     ok = 0;
     lc = GetLayoutClass(layout);
-    vu0_apply(v, *(char **)(lc + 0x164) + 0x180, p);
+    vu0_apply(v, lc->inverseMatrices + 0x180, p);
     if (v[2] < 0.0f && v[0] > -0.07f) {
         v[0] = -0.07f;
         __asm__ __volatile__("" : : : "memory");
-        vu0_apply(p, *(char **)(lc + 0x158) + 0x180, v);
+        vu0_apply(p, lc->matrices + 0x180, v);
         ok = 1;
     }
     q = w;
-    vu0_apply(q, *(char **)(lc + 0x164) + 0x140, p);
+    vu0_apply(q, lc->inverseMatrices + 0x140, p);
     if (0.0f > w[2]) {
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
@@ -1160,7 +1161,7 @@ static int func_00081800(float *p, int layout)
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%1)\n"
                                  : : "f"(d), "r"(q) : "$8", "memory");
-            vu0_apply(p, *(char **)(lc + 0x158) + 0x140, q);
+            vu0_apply(p, lc->matrices + 0x140, q);
             ok |= 1;
         }
     }
@@ -1183,12 +1184,12 @@ static int func_00081B68(float *pos, void *obj)
     Quad m[4];
     Quad local;
     float d;
-    char *lay;
+    ObjLayout *lay;
     int ret;
 
     ret = 0;
     lay = GetLayoutClass(obj);
-    iosTransMatrixF(m, (Quad *)(*(char **)(lay + 0x158) + 0x600), 0.15f, 0.0f, 0.0f);
+    iosTransMatrixF(m, (Quad *)(lay->matrices + 0x600), 0.15f, 0.0f, 0.0f);
     vu0_invert(inv[0], m[0]);
     vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);
@@ -1197,7 +1198,7 @@ static int func_00081B68(float *pos, void *obj)
         vu0_apply(pos, m[0], local);
         ret = 1;
     }
-    iosTransMatrixF(m, (Quad *)(*(char **)(lay + 0x158) + 0x400), -0.15f, 0.0f, 0.0f);
+    iosTransMatrixF(m, (Quad *)(lay->matrices + 0x400), -0.15f, 0.0f, 0.0f);
     vu0_invert(inv[0], m[0]);
     vu0_apply(local, inv[0], pos);
     d = lenSqXY(local);

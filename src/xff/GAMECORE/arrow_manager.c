@@ -1,6 +1,7 @@
 /* The in-game demo playback thread, the last-battle demo callbacks, and the arrow manager: setup, the thread that
    runs every arrow in flight, water and sticking effects, and the queries other files make about arrows. */
 
+#include "object_class.h"
 #include "gamecore/arrow_manager.h"
 #include "vu0.h"
 
@@ -78,7 +79,7 @@ extern void *PlayDemoCameraOrient(void *, void *, void *, int, int, float);
 extern int CheckDemoCameraOrientFinished(void *);
 extern void FinishDemoCameraOrient(void *);
 extern void *_SCRStartLwsDemoOrient(void *, void *, void *, int);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *GetScriptLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern int *_SCRMallocAlign(int, int, int);
@@ -215,7 +216,7 @@ void st_activedemo(void **d)
   }
 
   i = 0;
-  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, *((void **) (GetLayoutClass(th) + 0x134)), th, B_00188984, B_00188998);
+  d[0] = PlayDemoCameraOrient(get_main_cameraman_camera_obj(), &B_00188988->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), th, B_00188984, B_00188998);
   begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
   for (; i < B_00188994; i++)
   {
@@ -231,11 +232,11 @@ void st_activedemo(void **d)
       obj = SCRGetFirstObj(&gcGlobalVar.x2B0[1]);
     }
     *((int *) (GetScriptCharacterClass(obj) + 0x1204)) = 1;
-    SetCharacterObjDemoMotionMode(obj, &e->b, *((void **) (GetLayoutClass(th) + 0x134)), 0.0f);
+    SetCharacterObjDemoMotionMode(obj, &e->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), 0.0f);
     isysAddGroupWithLinkParam(obj, d[0], 0, 0);
   }
 
-  d[1] = _SCRStartLwsDemoOrient(d[0], &B_0018898C->b, *((void **) (GetLayoutClass(th) + 0x134)), th);
+  d[1] = _SCRStartLwsDemoOrient(d[0], &B_0018898C->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), th);
   demoManStart(B_00188984, d[0]);
   SetScriptObjDeleteCallBackFunc(th, activeDemoDeleteCallBack, d);
   while (CheckDemoCameraOrientFinished(d[0]) == 0)
@@ -929,7 +930,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     Vec gp[4];
     Arrow *n;
     ArrowMgr *pool;
-    char *lc;
+    ObjLayout *lc;
     void *q;
     float *speed;
     float *range;
@@ -1012,7 +1013,7 @@ void SCRSetupArrow1ByPlayer2(int unused, int type, Vec *dir, Vec *pos)
     n->x44 = sp;
     rg = sp;
     __asm__ __volatile__("" : : : "memory");
-    vu0_axisZ(q, *(Vec **)(lc + 0x13C));
+    vu0_axisZ(q, (Vec *)lc->worldQuat);
     switch (n->kind) {
     case 4:
     case 6:
@@ -1107,7 +1108,7 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
     FVec4 dir;
     FVec4 inv2[4];
     FVec4 lp;
-    char *lc;
+    ObjLayout *lc;
 
     lc = GetLayoutClass(arg->obj);
     if (arg->xAA == 0)
@@ -1115,13 +1116,13 @@ static void arrowDispFunc(void *a0, void *a1, Arrow *arg)
     iosDlPushLayer(0x12);
     modelResetSurface(0x12);
     if (arg->kind != 5) {
-        *(s128 *)p0 = **(s128 **)(lc + 0x134);
-        *(s128 *)p1 = *(s128 *)((UQ *)(lc + 0x138))->p[0];
+        *(s128 *)p0 = *(s128 *)lc->worldPos;
+        *(s128 *)p1 = *(s128 *)((UQ *)((char *)lc + 0x138))->p[0];
     } else {
-        vu0_axisZ(tmp, *(float **)(lc + 0x13C));
+        vu0_axisZ(tmp, lc->worldQuat);
         vu0_scale3(tmp, tmp, -0.65f);
-        vu0_add3(p0, *(float **)(lc + 0x134), tmp);
-        vu0_add3(p1, *(float **)(lc + 0x138), tmp);
+        vu0_add3(p0, lc->worldPos, tmp);
+        vu0_add3(p1, lc->lastWorldPos, tmp);
     }
     vu0_invert(inv[0], (float *)(iosgluGetCameraContext() + 0x1A0));
     vu0_sub3(dir, inv[3], p0);
@@ -1228,9 +1229,9 @@ static void arrowStickUpdate(Arrow *o)
 {
     FVec4 tmp;
     int done = 0;
-    char *lc = GetLayoutClass(o->obj);
+    ObjLayout *lc = GetLayoutClass(o->obj);
     if ((void *)o->bubble != 0) {
-        if (*(int *)(GetLayoutClass((void *)o->bubble) + 0x124) != 0) {
+        if (GetLayoutClass((void *)o->bubble)->hasParent != 0) {
             if (o->bubbleKeep != 0) {
                 SetLayoutObjAccessSwitchThisObjOnly(o->obj, 1);
                 if ((void *)o->bubble != 0 && o->bubbleKeep == 0)
@@ -1242,44 +1243,44 @@ static void arrowStickUpdate(Arrow *o)
                 char *c_;
                 UpdateLayoutClassPastGeometry(GetLayoutClass(o->obj));
                 c_ = GetLayoutClass(o->obj);
-                GetGeometryPointerQuaternion(*(float **)(c_ + 0x13C), o->geom);
-                o->x20.q = **(s128 **)(c_ + 0x13C);
+                GetGeometryPointerQuaternion(((ObjLayout *)c_)->worldQuat, o->geom);
+                o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
                 GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
-                vu0_quatMul(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C), &o->hitRot);
-                quatNormalize(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C));
-                vu0_axisZ(tmp, *(float **)(c_ + 0x13C));
+                vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
+                quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
+                vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);
                 if (o->kind != 5) {
                     vu0_scale3(tmp, tmp, -0.5f);
                 } else {
                     vu0_scale3(tmp, tmp, -0.5f);
                 }
-                vu0_add3(*(float **)(c_ + 0x134), *(float **)(c_ + 0x134), tmp);
+                vu0_add3(((ObjLayout *)c_)->worldPos, ((ObjLayout *)c_)->worldPos, tmp);
             } while (0);
             ParentLayoutObj(o->obj, o->geom);
             __asm__ __volatile__("");
-            quatPosToRot(*(float **)(lc + 0x134), *(float **)(lc + 0x13C), *(float **)(lc + 0x158));
+            quatPosToRot(lc->worldPos, lc->worldQuat, (float *)lc->matrices);
             updateVelocity(GetLayoutClass(o->obj));
             done = 1;
         }
-    } else if (*(int *)(GetLayoutClass(o->obj) + 0x124) != 0) {
+    } else if (GetLayoutClass(o->obj)->hasParent != 0) {
         do {
             char *c_;
             UpdateLayoutClassPastGeometry(GetLayoutClass(o->obj));
             c_ = GetLayoutClass(o->obj);
-            GetGeometryPointerQuaternion(*(float **)(c_ + 0x13C), o->geom);
-            o->x20.q = **(s128 **)(c_ + 0x13C);
+            GetGeometryPointerQuaternion(((ObjLayout *)c_)->worldQuat, o->geom);
+            o->x20.q = *(s128 *)((ObjLayout *)c_)->worldQuat;
             GetGeometryPointerPosition(((UQ *)(c_ + 0x134))->p[0], o->geom);
-            vu0_quatMul(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C), &o->hitRot);
-            quatNormalize(*(float **)(c_ + 0x13C), *(float **)(c_ + 0x13C));
-            vu0_axisZ(tmp, *(float **)(c_ + 0x13C));
+            vu0_quatMul(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat, &o->hitRot);
+            quatNormalize(((ObjLayout *)c_)->worldQuat, ((ObjLayout *)c_)->worldQuat);
+            vu0_axisZ(tmp, ((ObjLayout *)c_)->worldQuat);
             if (o->kind != 5) {
                 vu0_scale3(tmp, tmp, -0.5f);
             } else {
                 vu0_scale3(tmp, tmp, -0.5f);
             }
-            vu0_add3(*(float **)(c_ + 0x134), *(float **)(c_ + 0x134), tmp);
+            vu0_add3(((ObjLayout *)c_)->worldPos, ((ObjLayout *)c_)->worldPos, tmp);
         } while (0);
-        quatPosToRot(*(float **)(lc + 0x134), *(float **)(lc + 0x13C), *(float **)(lc + 0x158));
+        quatPosToRot(lc->worldPos, lc->worldQuat, (float *)lc->matrices);
         updateVelocity(GetLayoutClass(o->obj));
         done = 1;
     }
@@ -1315,15 +1316,15 @@ int getSoundBowPos(s128 *out, float *pos)
     isysGetThisSubThread();
     best = RO_0017CFA4.f;
     for (e = B_001889A0.active.head; e != 0; e = next) {
-        char *c = GetLayoutClass(e->obj);
+        ObjLayout *c = GetLayoutClass(e->obj);
 
         next = e->next;
         if (e->kind == 6 && e->state == 0) {
-            float d = vu0_distSq(*(float **)(c + 0x134), pos);
+            float d = vu0_distSq(c->worldPos, pos);
 
             if (d < best) {
                 best = d;
-                *out = **(s128 **)(c + 0x134);
+                *out = *(s128 *)c->worldPos;
             }
         }
     }
@@ -1358,11 +1359,11 @@ int chkNearStickArrow(s128 *out, float *pos, float range)
     p = B_001889A0.active.head;
     while (p != 0) {
         Arrow *next;
-        char *c = GetLayoutClass(p->obj);
+        ObjLayout *c = GetLayoutClass(p->obj);
 
         next = p->next;
         if (p->state == 1 || p->state == 2 || p->state == 4 || p->state == 5 || p->state == 6) {
-            float *v = *(float **)(c + 0x134);
+            float *v = c->worldPos;
             if (vu0_distSq(v, pos) < r2 && p->timer <= 0.5f) {
                 *out = *(s128 *)v;
                 return 1;
@@ -1394,9 +1395,9 @@ int arrowObjThrustParent(void *parent)
 
     while (p != 0) {
         Arrow *next = p->next;
-        char *c = GetLayoutClass(p->obj);
+        ObjLayout *c = GetLayoutClass(p->obj);
 
-        if (*(int *)(c + 0x124) != 0 && parent == GetGeometryPointerObject(c + 0xC0)) {
+        if (c->hasParent != 0 && parent == GetGeometryPointerObject(c->parentPoint)) {
             short t = p->state;
 
             if (t == 2 || t == 5) {
@@ -1416,9 +1417,9 @@ int getArrowObjParent(void *parent)
 
     while (p != 0) {
         Arrow *next = p->next;
-        char *c = GetLayoutClass(p->obj);
+        ObjLayout *c = GetLayoutClass(p->obj);
 
-        if (*(int *)(c + 0x124) != 0 && parent == GetGeometryPointerObject(c + 0xC0)) {
+        if (c->hasParent != 0 && parent == GetGeometryPointerObject(c->parentPoint)) {
             short t = p->state;
 
             if (t == 2 || t == 5)
@@ -1436,12 +1437,12 @@ static void arrowDispOn(Arrow *p)
 
 static void arrowSetMatrix(void *obj, Arrow *p)
 {
-    char *layout = GetLayoutClass(obj);
+    ObjLayout *layout = GetLayoutClass(obj);
     FVec4 dir;
 
     vu0_normalize3(dir, &p->vel);
-    GetQuaternionByAxisDirZY(*(float **)(layout + 0x13C), dir, &YUnitVector);
-    quatPosToMatrix(*(float **)(layout + 0x158), *(float **)(layout + 0x13C), *(float **)(layout + 0x134));
+    GetQuaternionByAxisDirZY(layout->worldQuat, dir, &YUnitVector);
+    quatPosToMatrix((float *)layout->matrices, layout->worldQuat, layout->worldPos);
 }
 
 static void arrowUpdatePastGeometry(Arrow *a)
@@ -1451,17 +1452,17 @@ static void arrowUpdatePastGeometry(Arrow *a)
 
 static void arrowUpdateGeometry(Arrow *a)
 {
-    char *lc = GetLayoutClass(a->obj);
+    ObjLayout *lc = GetLayoutClass(a->obj);
     GcGlobal *g;
 
     UpdateLayoutClassGeometry(lc);
     g = &gcGlobalVar;
     if (g->dt != 0.0f) {
-        float *v = (float *)(lc + 0x30);
-        vu0_sub4(v, *(float **)(lc + 0x134), *(float **)(lc + 0x138));
+        float *v = (float *)(lc->vel);
+        vu0_sub4(v, lc->worldPos, lc->lastWorldPos);
         vu0_scale3(v, v, g->rate);
     } else {
-        *(s128 *)(lc + 0x30) = ZeroVector.q;
+        *(s128 *)lc->vel = ZeroVector.q;
     }
 }
 

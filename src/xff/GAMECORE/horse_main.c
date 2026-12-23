@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "gamecore/horse_main.h"
 
 /* The ridden horse's script: setup, per-frame control, wall avoidance and boss fight movement. */
@@ -72,7 +73,7 @@ static void func_00056C60(char *w)
         setExecRayChkPathWork(w + 0x10, 0);
     } else {
         if (*(int *)(w + 0x41C0) == 0 && *(signed char *)(GetCharacterClass(obj) + 0x35C) != 0) {
-            L.e.q = L.s.q = **(s128 **)(GetLayoutClass(obj) + 0x134);
+            L.e.q = L.s.q = *(s128 *)((ObjLayout *)GetLayoutClass(obj))->worldPos;
             L.e.f[1] += 10.0f;
             L.s.f[1] -= 10.0f;
             if (ClipCollisionDirect(L.hit, &L.s, &L.e, (char *)&gcGlobalVar + 0x2B4) != 0)
@@ -81,13 +82,13 @@ static void func_00056C60(char *w)
         setExecRayChkPathWork(w + 0x10, 1);
     }
     found = 0;
-    if (*(int *)(w + 0x4204) == 0 && *(int *)(GetLayoutClass(obj) + 0x124) != 0 &&
+    if (*(int *)(w + 0x4204) == 0 && ((ObjLayout *)GetLayoutClass(obj))->hasParent != 0 &&
             StageLayout_COMPULSION_DEATH_COLI != 0 &&
-        *(int *)(StageLayout_COMPULSION_DEATH_COLI + 0x48) == GetGeometryPointerObject(GetLayoutClass(obj) + 0xC0)) {
+        *(int *)(StageLayout_COMPULSION_DEATH_COLI + 0x48) == GetGeometryPointerObject(((ObjLayout *)GetLayoutClass(obj))->parentPoint)) {
         int pl = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B0);
         if ((*(float *)(w + 0x4228) += *(float *)((char *)&gcGlobalVar + 0x180)) > 10.0f && pl != 0 &&
-            ControlMode_PLAYER_DEATH != *(int *)(GetCharacterClass(pl) + 0x750) &&
-            getNearPointPosUserPathWork(w + 0x10, L.hit, *(void **)(GetLayoutClass(obj) + 0x134), 2, -1) != 0) {
+            ControlMode_PLAYER_DEATH != ((ObjCharacter *)GetCharacterClass(pl))->controlMode &&
+            getNearPointPosUserPathWork(w + 0x10, L.hit, ((ObjLayout *)GetLayoutClass(obj))->worldPos, 2, -1) != 0) {
             found = 1;
             DebugSetObjectGeometry(obj, *(int *)(GetLayoutClass(obj) + 0x13C), L.hit);
         }
@@ -192,7 +193,7 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
     } L;
     int e;
     char *w;
-    char *l;
+    ObjLayout *l;
     float rr;
     float s;
     float half;
@@ -202,12 +203,12 @@ void SCRFuncHorseBossCircumferenceMain(int obj, float r, float lo, float hi, flo
     if (e == 0)
         return;
     l = GetLayoutClass(e);
-    rr = r * *(float *)(l + 0x98);
+    rr = r * l->scale[2];
     vzero(L.v);
-    quatPosToMatrix(L.m[0], (float *)(GetCharacterClass(e) + 0x470), *(float **)(l + 0x134));
+    quatPosToMatrix(L.m[0], (float *)(((ObjCharacter *)GetCharacterClass(e))->motionQuat), l->worldPos);
     matInverse(L.inv[0], L.m[0]);
     vu0_apply(L.rel, L.inv[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
-    s = *(float *)(l + 0x98);
+    s = l->scale[2];
     lo = lo * s;
     hi = hi * s;
     if (L.rel[2] <= lo) {
@@ -249,7 +250,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     Vec4 tmp;
     int boss;
     char *ctrl;
-    char *lay;
+    ObjLayout *lay;
     PathInfo *path;
     float bestDist;
     float c;
@@ -262,7 +263,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     if (boss == 0)
         return;
     lay = GetLayoutClass(boss);
-    vu0_sub4(dir, *(void **)(*(char **)(ctrl + 0x407C) + 0x134), *(void **)(lay + 0x134));
+    vu0_sub4(dir, *(void **)(*(char **)(ctrl + 0x407C) + 0x134), lay->worldPos);
     dir[1] = 0.0f;
     vu0_normalize3(dir, dir);
     dir[3] = 1.0f;
@@ -277,7 +278,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
             for (j = 0; j < *cnt; j++) {
                 u_long128 *pt = getPointDataByAreaIdx(ctrl, j, area);
 
-                vu0_sub4(tmp, pt, *(void **)(lay + 0x134));
+                vu0_sub4(tmp, pt, lay->worldPos);
                 d = vu0_length3(tmp);
                 tmp[1] = 0.0f;
                 vu0_normalize3(tmp, tmp);
@@ -298,7 +299,7 @@ void SCRFuncHorseEscapeFromBossMain(int id, float minDist, float maxDist, float 
     }
     if (bestDist == RO_0017D4A4) {
         vu0_scale3(dir, dir, minDist);
-        vu0_add3(best, dir, *(void **)(lay + 0x134));
+        vu0_add3(best, dir, lay->worldPos);
         best[3] = 1.0f;
     }
     setAttainmentPosAndDirPos(ctrl, (u_long128 *)best, *(void **)(*(char **)(ctrl + 0x407C) + 0x134));
@@ -311,44 +312,44 @@ void nico_horseBodyExpression(int obj)
     int a1;
     int a0;
     int exp;
-    char *c;
+    ObjCharacter *c;
     float fr;
     float fl;
     float rr;
     float rl;
     c = GetCharacterClass(obj);
-    exp = *((int *) (c + 0x338));
-    a0 = *((int *) (c + 0x358));
-    a1 = *((int *) (c + 0x2E8));
+    exp = *((int *) ((char *)c + 0x338));
+    a0 = *((int *) ((char *)c + 0x358));
+    a1 = *((int *) ((char *)c + 0x2E8));
     fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_HORSE_FRONT_RIGHT->bits >> 18) & 0xFFF);
     fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_HORSE_FRONT_LEFT->bits >> 18) & 0xFFF);
     rr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_HORSE_REAR_RIGHT->bits >> 18) & 0xFFF);
     rl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_HORSE_REAR_LEFT->bits >> 18) & 0xFFF);
-    _setRootXYZHPB(a0, a1, c + 0x470, c + 0x40, c + 0x90, ((fr + rr) - (fl + rl)) / 10.0f, (((MIN(fl, fr) * 4.0f) +
+    _setRootXYZHPB(a0, a1, c->motionQuat, c->position, c->scale, ((fr + rr) - (fl + rl)) / 10.0f, (((MIN(fl, fr) * 4.0f) +
             rr) + rl) / 6.0f, ((MIN(fl, fr) - MIN(rr, rl)) * 0.25f) + (((MAX(fl, fr) * 0.5f) - MAX(rr, rl)) / 12.0f),
             ((fl + rr) - (fr + rl)) * 10.0f, ((fr + fl) - (rr + rl)) * 11.0f, 0.0f);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_KOSI->node, 0.0f, (MIN(rr, rl) * (-40.0f)) + (MIN(fr, fl) * 40.0f),
-            (((rl - rr) * 20.0f) - ((fl - fr) * 5.0f)) * 0.5, a0, a1, c + 0x470);
-    _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_A_L->node, rr * (-5.0f), 0.0f, 0.0f, a0, a1, c + 0x470);
+            (((rl - rr) * 20.0f) - ((fl - fr) * 5.0f)) * 0.5, a0, a1, c->motionQuat);
+    _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_A_L->node, rr * (-5.0f), 0.0f, 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_B_L->node, 0.0f, (((rr * 30.0f) - (rl * 40.0f)) + (fr * 15.0f)) +
-            (MIN(fl, fr) * 30.0f), 0.0f, a0, a1, c + 0x470);
-    _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_A_R->node, rl * 5.0f, 0.0f, 0.0f, a0, a1, c + 0x470);
+            (MIN(fl, fr) * 30.0f), 0.0f, a0, a1, c->motionQuat);
+    _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_A_R->node, rl * 5.0f, 0.0f, 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_B_HIP_B_R->node, 0.0f, (((rl * 30.0f) - (rr * 40.0f)) + (fl * 15.0f)) +
-            (MIN(fl, fr) * 30.0f), 0.0f, a0, a1, c + 0x470);
+            (MIN(fl, fr) * 30.0f), 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_MUNE->node, (fr - fl) * (-2.0f), ((fr + fl) - (rr + rl)) * 10.0f,
-            ((fr - fl) * 10.0f) - ((rr - rl) * 5.0f), a0, a1, c + 0x470);
+            ((fr - fl) * 10.0f) - ((rr - rl) * 5.0f), a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_F_KATA_L->node, (fr - fl) * 5.0f, ((fl - (fr * 0.5f)) * 20.0f) +
-            (MIN(rr, rl) * 10.0f), 0.0f, a0, a1, c + 0x470);
+            (MIN(rr, rl) * 10.0f), 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_F_JOWAN_L->node, 0.0f, (((fr - (fl * 3.0f)) * 10.0f) + (rr * 10.0f)) +
-            (rl * 7.0f), 0.0f, a0, a1, c + 0x470);
+            (rl * 7.0f), 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_F_KATA_R->node, (fr - fl) * 5.0f, ((fr - (fl * 0.5f)) * 20.0f) +
-            (MIN(rr, rl) * 10.0f), 0.0f, a0, a1, c + 0x470);
+            (MIN(rr, rl) * 10.0f), 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_F_JOWAN_R->node, 0.0f, (((fl - (fr * 3.0f)) * 10.0f) + (rl * 10.0f)) +
-            (rr * 7.0f), 0.0f, a0, a1, c + 0x470);
+            (rr * 7.0f), 0.0f, a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_KUBI_A->node, (rr - rl) * 20.0f, ((rr + rl) - (fr + fl)) * 20.0f, 0.0f,
-            a0, a1, c + 0x470);
+            a0, a1, c->motionQuat);
     _setNodeHPBIllegal(SkelFocusDef_HORSEBone_KUBI_B->node, (fl - fr) * 20.0f, (rr - rl) * 5.0f, 0.0f, a0, a1,
-            c + 0x470);
+            c->motionQuat);
 }
 
 /* Horse control: filters the script controls and the stick, looks for walls ahead (objects, animals and the edge
@@ -985,7 +986,7 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
 static int func_0005A320(int obj, float *in, char *d, float ang)
 {
     char *w;
-    char *cc;
+    ObjCharacter *cc;
     char *p;
     float r;
     float thr;
@@ -994,13 +995,13 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
 
     w = GetSCRCharaAIWorkPtr(obj);
     cc = GetCharacterClass(obj);
-    p = *(char **)(cc + 0x1C0);
+    p = *(char **)(cc->anim);
     if (!(CTRLU & (BIT(ScriptCtrlDef_SCRGoR) | BIT(ScriptCtrlDef_SCRGoL)))) {
         if ((float)*(int *)(p + 0x74) != 0.0f) {
             g = (char *)&gcGlobalVar;
             thr = 0.008726647f;
             r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(g + 0x190),
-                                 *(float *)(cc + 0x72C) * 0.017453294f, *(float *)(p + 0x78));
+                                 cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
             if (r != 0.0f) {
                 WU(0x41E4) = 0;
                 if (thr < ang) {
@@ -1035,7 +1036,7 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
                 }
                 return 1;
             }
-        } else if (ControlMode_HORSE_TURN_WALK == *(int *)(cc + 0x750)) {
+        } else if (ControlMode_HORSE_TURN_WALK == cc->controlMode) {
             WU(0x41E4) = 0;
             thr2 = 0.052359876f;
             if (thr2 < ang) {
@@ -1084,8 +1085,8 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
                   float thr, float *outDist, float *outAng)
 {
     char *ai = GetSCRCharaAIWorkPtr(obj);
-    char *cc = GetCharacterClass(obj);
-    char *lc = GetLayoutClass(obj);
+    ObjCharacter *cc = GetCharacterClass(obj);
+    ObjLayout *lc = GetLayoutClass(obj);
     struct {
         Vec4 p, v, m[4];
     } L;
@@ -1102,13 +1103,13 @@ static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int f
     } else {
         goto ret0;
     }
-    if (!(*(float *)(cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
+    if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
-    dist = vdist(*(float **)(lc + 0x134), L.p);
+    dist = vdist(lc->worldPos, L.p);
     *(u_long128 *)L.v = *(u_long128 *)plane;
     ((FU *)&L.v[1])->f = 0;
     vecNormalizePinned(L.v, L.v);
-    quatToMatrixPinned(L.m[0], (float *)(cc + 0x470));
+    quatToMatrixPinned(L.m[0], (float *)(cc->motionQuat));
     {
         register float *z __asm__("$2") = L.m[3];
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(z));
@@ -1178,7 +1179,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     float dist;
     float ang;
     char *ai = GetSCRCharaAIWorkPtr((int)obj);
-    char *cc = GetCharacterClass((int)obj);
+    ObjCharacter *cc = GetCharacterClass((int)obj);
     float r;
     float a;
     float s;
@@ -1189,7 +1190,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     *out = 0;
     if (flag == 0)
         skip = 1;
-    if (!(*(float *)(cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
+    if (!(*(float *)((char *)cc + 0x400) * 57.29578f <= __builtin_fabsf(GetPlaneSlopeDegree(plane))))
         return 0;
     hit = 0;
     r = (*(float **)(ai + 0x41C4))[1];
@@ -1283,7 +1284,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
         }
     }
     if (hit != 0) {
-        quatDir(v, cc + 0x470);
+        quatDir(v, cc->motionQuat);
         v[1] = 0;
         vu0_normalize3(v, v);
         *((float *) (ai + 0x4224)) = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
@@ -1374,7 +1375,7 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
 {
     float p[5];
     char *w = GetSCRCharaAIWorkPtr(obj);
-    char *cc;
+    ObjCharacter *cc;
     int *m;
     int st;
     int i;
@@ -1383,7 +1384,7 @@ void SCRFuncHorseStandRundmSendkey(int obj, int u1, int u2, int u3, int u4, int 
 
     if (execCondition(obj, x)) {
     cc = GetCharacterClass(obj);
-    m = (int *)(cc + 0x1C0);
+    m = (int *)(cc->anim);
     if (W(0x4244) == 0) {
         if (PHMotionKind_HORSE_STAND1 != *m) {
             if (ScriptCtrlDef_SCRHorseStand1->status != 0)
@@ -1531,16 +1532,16 @@ static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int 
 /* Distance to target and the angle of the wall plane's direction in the horse's local frame. */
 static void func_0005BD98(void *obj, float *dist, float *angle, float *target, float *dir)
 {
-    char *chara = GetCharacterClass((int)obj);
-    char *layout = GetLayoutClass((int)obj);
+    ObjCharacter *chara = GetCharacterClass((int)obj);
+    ObjLayout *layout = GetLayoutClass((int)obj);
     VecQ d;
     Vec4 m[4];
 
-    *dist = vecDist(*(float **)(layout + 0x134), target);
+    *dist = vecDist(layout->worldPos, target);
     d.q = ((VecQ *)dir)->q;
     d.f[1] = 0;
     vu0_normalize3(d.f, d.f);
-    quatToMatrix(m[0], (float *)(chara + 0x470));
+    quatToMatrix(m[0], (float *)(chara->motionQuat));
     vzero(m[3]);
     matInverse(m[0], m[0]);
     vu0_apply(d.f, m[0], d.f);

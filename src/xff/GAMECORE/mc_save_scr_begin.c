@@ -1,5 +1,7 @@
+#include "object_class.h"
+
 extern int *DldSysUndefSymbol;
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void bootMemoryCardSaveScriptNoBlock(void *);
 
 static inline char *dldResolve(unsigned int *h)
@@ -23,7 +25,7 @@ static inline char *dldResolveRe(unsigned int *h)
 
 void mc_save_scr_begin(void *obj)
 {
-    char *g = obj != 0 ? *(char **)(GetLayoutClass(obj) + 0x1A4) : 0;
+    char *g = obj != 0 ? (char *)GetLayoutClass(obj)->releaseArg : 0;
     char *p = 0;
 
     if (g != 0)

@@ -1,5 +1,7 @@
 /* The slow objects: layout objects kept in their own group. */
 
+#include "object_class.h"
+
 typedef struct {
     void *name;
     int unk4;
@@ -31,7 +33,7 @@ extern int *isysGroupForFirst(void *, int);
 extern int *isysGroupForNext(int *, int);
 extern void isysGroupForExit(void *, int);
 extern void isysRequestDeleteObj(void *, int);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 
 static inline char *resolve(unsigned int *h)
 {
@@ -92,7 +94,7 @@ void deleteSlowObject(char *w)
 
         for (g = isysGroupForFirst(B_00188610, 0); g != 0; g = isysGroupForNext(g, 0)) {
             o = (void *)*g;
-            if (key == **(int **)(GetLayoutClass(o) + 0x144)) {
+            if (key == *(int *)GetLayoutClass(o)->model) {
                 isysRequestDeleteObj(o, 0);
                 break;
             }

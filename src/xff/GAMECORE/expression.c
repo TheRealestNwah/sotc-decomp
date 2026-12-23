@@ -1,6 +1,8 @@
 /* Expression controller: the pose values of the root and of up to 30 nodes, blended by an interpolation ratio,
  * and the table of motions that change the expression. */
 
+#include "object_class.h"
+
 typedef struct {
     char unk0[0xC];
 } InterpValue;
@@ -41,7 +43,7 @@ typedef struct {
     ExprChange e[5];
 } ExprChangeList;
 
-extern char *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern void GAMEUTIL_reset_status_manager(void *, int);
 extern void GAMEUTIL_doit_status_manager(void *, int, int, float);
 extern int GAMEUTIL_is_status_change_status_manager(void *);
@@ -110,9 +112,9 @@ void doit_expression(Expression *ex, float a, float b)
 {
     char *o = (char *)ex;
     int i;
-    char *cls = GetCharacterClass(*(int *)o);
-    int s4 = *(int *)(cls + 0x358);
-    int s8 = *(int *)(cls + 0x2E8);
+    ObjCharacter *cls = GetCharacterClass(*(int *)o);
+    int s4 = *(int *)((char *)cls + 0x358);
+    int s8 = *(int *)((char *)cls + 0x2E8);
     char *ic = o + 0x14;
     char *p44;
     char *p;
@@ -147,8 +149,8 @@ void doit_expression(Expression *ex, float a, float b)
     f2 = GAMEUTIL_get_interp_value_interp_value_cntrl(w);
     f3 = GAMEUTIL_get_interp_value_interp_value_cntrl(p44);
     f4 = GAMEUTIL_get_interp_value_interp_value_cntrl(t);
-    _setRootXYZHPB(s4, s8, (int)(cls + 0x470), f0, f1, f2, f3, f4,
-                   GAMEUTIL_get_interp_value_interp_value_cntrl(u), (int)(cls + 0x40), (int)(cls + 0x90));
+    _setRootXYZHPB(s4, s8, (int)(cls->motionQuat), f0, f1, f2, f3, f4,
+                   GAMEUTIL_get_interp_value_interp_value_cntrl(u), (int)(cls->position), (int)(cls->scale));
     *(volatile float *)(p + 4) = 0.0f;
     *(volatile float *)(p + 0x40) = 0.0f;
     *(volatile float *)(p + 8) = 0.0f;
@@ -166,7 +168,7 @@ void doit_expression(Expression *ex, float a, float b)
             GAMEUTIL_doit_interp_value_cntrl(m + 0xC8, ic, *(float *)(m + 0xAC));
             g0 = GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xB0);
             g1 = GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xBC);
-            _setNodeHPB(*(int *)(*(int *)(m + 0xA0) + 8), s4, s8, (int)(cls + 0x470), *(int *)(m + 0xD4), g0, g1,
+            _setNodeHPB(*(int *)(*(int *)(m + 0xA0) + 8), s4, s8, (int)(cls->motionQuat), *(int *)(m + 0xD4), g0, g1,
                         GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xC8));
             *(int *)(m + 0xA4) = 0;
             *(int *)(m + 0xA8) = 0;

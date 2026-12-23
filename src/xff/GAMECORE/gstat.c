@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "gamecore/gstat.h"
 #include "omake_stat.h"
 
@@ -55,7 +56,7 @@ extern void stagemanager_restartstagecore(void *, int, int, int);
 extern int stagemanager_getSegmentVariation(void);
 extern void nico_hydePlayerByMagireManteau(void *, int);
 extern void SaveLayoutObjGroupAllGeo(void);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void backStageGobjSaveWithPos(void *, void *, void *);
 extern void iosGetClock(long *);
 extern int getSavedPlaceId(void);
@@ -298,9 +299,9 @@ void gStatChekcPointSaveHookPlayerHorsePos(void *ppos, void *pdir, void *hpos, v
     void *horse = SCRGetFirstObj(gcGlobalVar + 0x2B4);
 
     SaveLayoutObjGroupAllGeo();
-    backStageGobjSaveWithPos(*(void **)(GetLayoutClass(player) + 0x1A4), ppos, pdir);
+    backStageGobjSaveWithPos(GetLayoutClass(player)->releaseArg, ppos, pdir);
     if (horse != 0 && hpos != 0)
-        backStageGobjSaveWithPos(*(void **)(GetLayoutClass(horse) + 0x1A4), hpos, hdir);
+        backStageGobjSaveWithPos(GetLayoutClass(horse)->releaseArg, hpos, hdir);
     func_00018E00(arg, horse != 0);
 }
 

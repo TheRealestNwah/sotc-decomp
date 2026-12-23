@@ -1,6 +1,7 @@
 /* Seamless stage: splits the stage into chips and loads and unloads each chip's models and map data around the
  * camera (original offsets 0x1EA58-0x24C30).
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "object_class.h"
 #include "gamecore/seamless_stage.h"
 
 static int func_0001EC38(SeamlessObj *o);
@@ -1807,11 +1808,11 @@ void deleteStageAlignParam(void)
 
 static void func_00024BA8(void *obj)
 {
-    char *l = GetLayoutClass((int)obj);
-    char *s = **(char ***)(l + 0x144);
+    ObjLayout *l = GetLayoutClass((int)obj);
+    char *s = *(char **)l->model;
 
     _isysDeleteGroup(s, D_0017A3AC, 0);
-    *(long *)(*(char **)(l + 0x144) + 0x260) |= 0x10;
+    *(long *)(l->model + 0x260) |= 0x10;
     iosMallocSetExecGarbageCallback(*(long *)(s + 0x1C), (void *)-1, 0);
     isysRequestDeleteObj(s);
     isysRequestDeleteObj(obj);

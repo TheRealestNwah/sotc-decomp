@@ -1,5 +1,6 @@
 /* Edges and cliffs the player can catch when about to fall. */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
 
@@ -378,28 +379,28 @@ void player_HellDangerDetect(int obj, char *work)
 
     chr = GetCharacterClass(obj);
     CharaCtrlResetScriptCtrlStatus(obj, *(int *)(((char *)ScriptCtrlDef_SCRPlayerHellDanger) + 4));
-    m = *(int *)(chr + 0x1C0);
+    m = *(int *)(((ObjCharacter *)chr)->anim);
     if (m != 0 && (m == PHMotionKind_PLAYER_RUN || m == PHMotionKind_PLAYER_RUN_WITH_SWORD))
         f = 0.855f;
     else
         f = 0.25f;
     off = &D_0017AE90;
     off->f[2] = f;
-    transformPoint(&end, *(void **)(chr + 0x13C), *(void **)(chr + 0x134), off);
-    col = (int *)(chr + 0xE20);
+    transformPoint(&end, ((ObjCharacter *)chr)->worldQuat, ((ObjCharacter *)chr)->worldPos, off);
+    col = (int *)(((ObjCharacter *)chr)->finder);
     if (detect(col, &hit, &normal, work + 0x50, &end))
         kind = 1;
     else
-        kind = detect(col, &hit, &normal, work + 0x50, *(void **)(chr + 0x134)) << 1;
+        kind = detect(col, &hit, &normal, work + 0x50, ((ObjCharacter *)chr)->worldPos) << 1;
     if (kind == 0)
         return;
     /* Permuter find: the redundant branch shifts register allocation. */
     vu0_scale3(&neg, &normal, -1.0f);
     if (kind == 2) {
-        d = GetTurnYAngleFromGlobalDir(*(void **)(chr + 0x13C), &neg);
+        d = GetTurnYAngleFromGlobalDir(((ObjCharacter *)chr)->worldQuat, &neg);
         r = &rq;
         a = (int)(d * 32768.0f / 180.0f);
-        q = *(void **)(chr + 0x13C);
+        q = (void *)((ObjCharacter *)chr)->worldQuat;
         {
             register void *yv asm("$6") = &(*(Vec4 *)YUnitVector);
             void *pd = &dir;
@@ -408,17 +409,17 @@ void player_HellDangerDetect(int obj, char *work)
         }
         vu0_quatMul(r, q, &dir);
         SetLayoutClassRootQuaternion(chr, r);
-        GetPlaneFittingPoint(&hit, &normal, *(void **)(chr + 0x134));
+        GetPlaneFittingPoint(&hit, &normal, ((ObjCharacter *)chr)->worldPos);
         vu0_scale3(&tmp, &normal, D_0017AE90.f[2]);
         vu0_add3(&hit, &hit, &tmp);
     } else {
-        vu0_axisZ(&dir, *(void **)(chr + 0x13C));
+        vu0_axisZ(&dir, ((ObjCharacter *)chr)->worldQuat);
         d = vu0_dot3(&neg, &dir);
         if (d < 0.0f ? -0.4f < d : d < 0.4f) {
             vu0_scale3(&tmp, &normal, 0.1f);
             vu0_add3(&hit, &hit, &tmp);
         }
-        vu0_sub4(&tmp, &end, *(void **)(chr + 0x134));
+        vu0_sub4(&tmp, &end, ((ObjCharacter *)chr)->worldPos);
         vu0_sub3(&hit, &hit, &tmp);
     }
     cp.q = hit.q;
@@ -504,7 +505,7 @@ void player_initAvoidDangerCliffWork(int arg0, void *arg1)
     (*(int *)((char *)(arg1) + 0)) = 0;
     CopyGeometryPointer(arg1 + 0x10, InitialGeometryPointer);
     CopyGeometryPointer(arg1 + 0x70, InitialGeometryPointer);
-    (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *(*(s128 **)((char *)(GetLayoutClass(arg0)) + 0x134));
+    (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *((s128 *)((ObjLayout *)GetLayoutClass(arg0))->worldPos);
     CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
     CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerHellDanger) + 4)));
 }
@@ -515,7 +516,7 @@ void player_resetAvoidDangerCliffWork(int arg0, void *arg1)
     (*(int *)((char *)(arg1) + 0)) = 0;
     CopyGeometryPointer(arg1 + 0x10, InitialGeometryPointer);
     CopyGeometryPointer(arg1 + 0x70, InitialGeometryPointer);
-    (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *(*(s128 **)((char *)(GetLayoutClass(arg0)) + 0x134));
+    (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *((s128 *)((ObjLayout *)GetLayoutClass(arg0))->worldPos);
     CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
     CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerHellDanger) + 4)));
 }
@@ -523,11 +524,11 @@ void player_resetAvoidDangerCliffWork(int arg0, void *arg1)
 /* Looks for a cliff edge to hang from and sets the control status. */
 void player_CliffDetect(void *arg0, int arg1)
 {
-    void *temp_s0;
+    ObjCharacter *temp_s0;
 
     temp_s0 = GetCharacterClass(arg0);
     CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
-    if (func_0007E608(arg1 + 0x10, temp_s0 + 0xE20, (*(int *)((char *)(temp_s0) + 0x138)),
+    if (func_0007E608(arg1 + 0x10, temp_s0->finder, (*(int *)((char *)(temp_s0) + 0x138)),
                       (*(int *)((char *)(temp_s0) + 0x134))) != 0) {
         CharaCtrlSetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
     }
@@ -569,17 +570,17 @@ int player_setHellDangerPoint(int a, int b, int c, int d)
 /* Per-frame cliff avoidance: the hell danger check, then the fall danger edge. */
 void player_AvoidDangerCliff(void *chara, int work)
 {
-    char *cls;
+    ObjCharacter *cls;
     s128 *pos;
     s128 *last;
 
     player_HellDangerDetect(chara, work);
     cls = GetCharacterClass(chara);
     CharaCtrlResetScriptCtrlStatus(chara, *(int *)((char *)ScriptCtrlDef_SCRPlayerFallDanger + 4));
-    if (func_0007E608(work + 0x10, cls + 0xE20, *(int *)(cls + 0x138), *(int *)(cls + 0x134)) != 0) {
+    if (func_0007E608(work + 0x10, cls->finder, *(int *)((char *)cls + 0x138), *(int *)((char *)cls + 0x134)) != 0) {
         CharaCtrlSetScriptCtrlStatus(chara, *(int *)((char *)ScriptCtrlDef_SCRPlayerFallDanger + 4));
     }
-    pos = *(s128 **)(GetLayoutClass(chara) + 0x134);
+    pos = (s128 *)((ObjLayout *)GetLayoutClass(chara))->worldPos;
     last = (s128 *)(work + 0x50);
     if (0.009999997913837433f < vu0_distSq((float *)last, (float *)pos)) {
         *last = *pos;

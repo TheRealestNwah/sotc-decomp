@@ -1,14 +1,15 @@
 /* Script helpers on the game character objects: mail sending, surface attribute checks, time slow and root
  * rotation. */
+#include "object_class.h"
 #include "vu0.h"
 
 extern char InitialGeometryPointer[];
 extern float XUnitVector[];
 
 extern void *GetAnimationClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetDamageClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int ResetCharacterClassFallDownInfo(void *);
 extern void ForceUnparentLayoutObj(void *);
 extern int getCurWeapon(void *);
@@ -88,21 +89,21 @@ long nico_GetCharacterAttackedGPAttr(void *actor, long mask)
 
 long nico_GetCharacterParentGPAttr(void *actor, long mask)
 {
-    char *c = GetCharacterClass(actor);
+    ObjCharacter *c = GetCharacterClass(actor);
 
-    if (*(int *)(c + 0x124) == 0)
+    if (c->hasParent == 0)
         return 0;
-    return *(long *)(c + 0x690) & mask;
+    return *(long *)((char *)c + 0x690) & mask;
 }
 
 void *nico_GetPlayerCharacterRidingHorseObject(void *actor)
 {
-    char *c = GetCharacterClass(actor);
+    ObjCharacter *c = GetCharacterClass(actor);
     void *h;
 
     if (c == 0)
         return 0;
-    h = *(void **)(c + 0x950);
+    h = c->controlTarget;
     return h == actor ? 0 : h;
 }
 
@@ -125,12 +126,12 @@ int nico_CheckCharacterVColPlaneAttribute(void *actor, long mask, long val)
 
 int nico_CheckCharacterGPColPlaneAttribute(void *actor, long mask, long val)
 {
-    char *c = GetCharacterClass(actor);
+    ObjCharacter *c = GetCharacterClass(actor);
     int ret = 0;
 
-    if (*(int *)(c + 0x124) != 0) {
+    if (c->hasParent != 0) {
         ret = 1;
-        if ((*(long *)(c + 0x690) & mask) != val)
+        if ((*(long *)((char *)c + 0x690) & mask) != val)
             ret = 0;
     }
     return ret;
@@ -174,12 +175,12 @@ void nico_StabCharacterRootRotationToXZ(void *obj)
 /* Turns the root rotation by -90 degrees about X. */
 void nico_RotCharacterRootRotationX90(void *obj)
 {
-    char *c = GetLayoutClass(obj);
+    ObjLayout *c = GetLayoutClass(obj);
     float q[4] __attribute__((aligned(16)));
-    float *rq = *(float **)(c + 0x13C);
+    float *rq = c->worldQuat;
 
     SetQuaternionByAxisRotateVWithNoRegularize(q, -0x4000, XUnitVector);
     vu0_quatMul(rq, rq, q);
-    vu0_normalize4(*(float **)(c + 0x13C));
-    SetLayoutClassRootQuaternion(c, *(float **)(c + 0x13C));
+    vu0_normalize4(c->worldQuat);
+    SetLayoutClassRootQuaternion(c, c->worldQuat);
 }

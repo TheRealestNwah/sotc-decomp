@@ -1,7 +1,9 @@
+#include "object_class.h"
+
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void *, int);
 extern void isysGroupForExit(void *, int);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 
 static const union {
     int i;
@@ -16,7 +18,7 @@ void *SearchNearestObjByGroup(void *group, float *pos, char **cls, float *dist)
     void **g;
 
     for (g = isysGroupForFirst(group, 0); g != 0; g = isysGroupForNext(g, 0)) {
-        char *c;
+        ObjLayout *c;
         float d;
 
         obj = *g;
@@ -29,8 +31,8 @@ void *SearchNearestObjByGroup(void *group, float *pos, char **cls, float *dist)
                              "vaddz.x vf6, vf6, vf6z\n"
                              "qmfc2.ni $2, vf6\n"
                              "mtc1 $2, %0\n"
-                             : "=f"(d) : "r"(*(float **)(c + 0x134)), "r"(pos) : "$2");
-        if (*(signed char *)(c + 0x1B8) != 0 && d < best) {
+                             : "=f"(d) : "r"(c->worldPos), "r"(pos) : "$2");
+        if (c->accessSwitch != 0 && d < best) {
             *cls = c;
             best = d;
             found = obj;
