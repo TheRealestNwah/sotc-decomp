@@ -1,5 +1,6 @@
 /* The GAMECORE Leo script Source group (SCRLeoTorch0_Disp .. setNowLoadingEffectDisplayFlagHokoraBack). */
 
+#include "gamecore/boss_ai_work.h"
 #include "gamecore/scr_leo.h"
 
 extern GlobalVar gcGlobalVar;
@@ -84,7 +85,7 @@ void SCRLeoTorch3_Disp(void *character)
 
 int SCRConditionLeoCheckArmorBroken(void *actor)
 {
-    return (*(int *)(GetSCRCharaAIWorkPtr(actor) + 0x41C0)) != 0;
+    return ((LeoWork *)GetSCRCharaAIWorkPtr(actor))->armorStage != 0;
 }
 
 void SCRLeoArmorBroken(void *character)
@@ -154,16 +155,16 @@ static void T_00064550(void)
 
 static void T_000645F0(void)
 {
-    char *w = GetSCRCharaAIWorkPtr();
+    LeoWork *w = (LeoWork *)GetSCRCharaAIWorkPtr();
 
-    if (*(int *)(w + 0x41C0) == 0) {
-        isysRequestDeleteObj(*(void **)(w + 0x41B8));
-        isysRequestDeleteObj(*(void **)(w + 0x41BC));
-        isysRequestDeleteObj(*(void **)(w + 0x41B0));
-        isysRequestDeleteObj(*(void **)(w + 0x41B4));
-        *(int *)(w + 0x41C0) += 1;
-    } else if (*(int *)(w + 0x41C0) == 1) {
-        *(int *)(w + 0x41C0) = 2;
+    if (w->armorStage == 0) {
+        isysRequestDeleteObj((void *)w->armor[2]);
+        isysRequestDeleteObj((void *)w->armor[3]);
+        isysRequestDeleteObj((void *)w->armor[0]);
+        isysRequestDeleteObj((void *)w->armor[1]);
+        w->armorStage += 1;
+    } else if (w->armorStage == 1) {
+        w->armorStage = 2;
     }
 }
 

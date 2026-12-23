@@ -1,5 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "vu0.h"
 
@@ -44,7 +44,7 @@ void SCRFuncBirdSetLandingPos(void *obj, int from, int to)
 
 void SCRFuncBirdInitRotMode(void *actor)
 {
-    *(int *)(GetSCRCharaAIWorkPtr(actor) + 0x41D0) = 1;
+    ((BirdWork *)GetSCRCharaAIWorkPtr(actor))->rotateMode = 1;
 }
 
 static inline void quatPosMatrix(void *m0, void *q, void *p)
@@ -123,13 +123,13 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     float mtx[4][4] __attribute__((aligned(16)));
     float dir[4] __attribute__((aligned(16)));
     float prop;
-    char *ai;
+    BirdWork *ai;
     SCRDataCtrlWork *ctrl;
     ObjLayout *layout;
     ObjCharacter *cc;
     float ang;
 
-    ai = ((char *(*)(void))GetSCRCharaAIWorkPtr)();
+    ai = (BirdWork *)((char *(*)(void))GetSCRCharaAIWorkPtr)();
     ctrl = getSCRDataCtrlWork(chara);
     layout = GetLayoutClass(chara);
     cc = GetCharacterClass(chara);
@@ -137,17 +137,17 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
         prop = 0.0f;
         analyzeMotionProperty(chara, *GetAnimationClass(chara), 1.0f, 0.0f, 0, 0, &prop);
         if (prop > 0.0f)
-            (*(int *)(ai + 0x41D0))--;
+            ai->rotateMode--;
         else if (prop < 0.0f)
-            (*(int *)(ai + 0x41D0))++;
-        if (*(int *)(ai + 0x41D0) < 0)
-            *(int *)(ai + 0x41D0) = 0;
-        else if (*(int *)(ai + 0x41D0) >= 3)
-            *(int *)(ai + 0x41D0) = 2;
+            ai->rotateMode++;
+        if (ai->rotateMode < 0)
+            ai->rotateMode = 0;
+        else if (ai->rotateMode >= 3)
+            ai->rotateMode = 2;
     }
     {
     register int one __asm__("$3") = 1; /* pinned: keeps the store's register */
-    *(int *)(ai + 0x41D0) = one;
+    ai->rotateMode = one;
     }
     quatPosMatrix(mtx, cc->motionQuat, layout->worldPos);
     invMatrix(mtx);
@@ -155,10 +155,10 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     dir[1] = 0.0f;
     vu0_normalize3(dir, dir);
     ang = iosGetATan2fExact(dir[0], dir[2]);
-    if (ang > limit * 0.017453293f && *(int *)(ai + 0x41D0) != 0) {
+    if (ang > limit * 0.017453293f && ai->rotateMode != 0) {
         CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRStopR->status);
         return;
     }
-    if (ang < -(limit * 0.017453293f) && *(int *)(ai + 0x41D0) != 2)
+    if (ang < -(limit * 0.017453293f) && ai->rotateMode != 2)
         CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRStopL->status);
 }

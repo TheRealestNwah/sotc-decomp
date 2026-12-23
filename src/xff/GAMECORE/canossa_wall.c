@@ -1,5 +1,6 @@
 /* The GAMECORE Canossa wall script Source group (SCRCanossaWallBreakEnd .. SCRCanossaWallDelete). */
 
+#include "gamecore/boss_ai_work.h"
 #include "gamecore/canossa_wall.h"
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
@@ -27,12 +28,12 @@ void SCRCanossaWallDelete(void *character)
 static void func_0006AA40(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
-    char *work;
+    MinotaurBWork *work;
 
     if (obj != 0) {
-        work = GetSCRCharaAIWorkPtr(obj);
-        if (*(int *)(work + 0x41E0) > 0) {
-            *(int *)(work + 0x41E0) -= 1;
+        work = (MinotaurBWork *)GetSCRCharaAIWorkPtr(obj);
+        if (work->breakingWalls > 0) {
+            work->breakingWalls -= 1;
         }
     }
 }

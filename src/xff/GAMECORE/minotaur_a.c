@@ -1,6 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
-#include "script_ctrl_work.h"
+#include "gamecore/boss_ai_work.h"
 #include "object_class.h"
 #include "gamecore/minotaur_a.h"
 
@@ -149,12 +149,12 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     Vec4 v90;
     Vec4 nrm;
     int hit = 0;
-    char *work = GetSCRCharaAIWorkPtr(obj);
+    MinotaurCWork *work = (MinotaurCWork *)GetSCRCharaAIWorkPtr(obj);
     char *attain;
     SCRDataCtrlWork *ctrl;
 
     ctrl = getSCRDataCtrlWork(obj);
-    attain = work + 0x10;
+    attain = (char *)&work->script;
     *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
         char *grp = gcGlobalVar + 0x238;
@@ -206,7 +206,7 @@ static int T_0006B070(void *p)
     return (*GetCollisionDBAttributeAdr(p) & 0x7C000000) == 0x64000000;
 }
 
-static void func_0006B0A8(char *w)
+static void func_0006B0A8(MinotaurCWork *w)
 {
     void *th = isysGetThisSubThread();
     Vec4 pos;
@@ -215,21 +215,21 @@ static void func_0006B0A8(char *w)
 
     while (1) {
         void *t = isysGetThisSubThread();
-        SCRExecBossPreProcess(*(int *)w);
+        SCRExecBossPreProcess(w->boss);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
-        if (*(int *)(w + 0x4200) != 0) {
-            isysRequestDeleteObj(*(int *)(w + 0x41E0));
+        if (w->dropWeapon != 0) {
+            isysRequestDeleteObj(w->weapon);
             GetMotionNodeQuaternionPos(&q, &pos, th, *(int *)(SkelFocusDef_MINOTAUR_SWORD + 8), 1);
             StabilizeToYRotQuaternion(&q);
             vu0_axisZ(&dir, &q);
-            ForceUnparentLayoutObj(*(int *)(w + 0x41E4));
-            SCRSetLWSGeometryWithZY(*(int *)(w + 0x41E4), 0, &pos, &dir, &YUnitVector);
-            _SCRStartLWS(*(int *)(w + 0x41E4), -1, 4, 0);
-            *(int *)(w + 0x4200) = 0;
+            ForceUnparentLayoutObj(w->fallingWeapon);
+            SCRSetLWSGeometryWithZY(w->fallingWeapon, 0, &pos, &dir, &YUnitVector);
+            _SCRStartLWS(w->fallingWeapon, -1, 4, 0);
+            w->dropWeapon = 0;
         }
         isysGetThisSubThread();
-        SCRExecBossPostProcess(*(int *)w);
+        SCRExecBossPostProcess(w->boss);
         scrRunM(1);
     }
 }
@@ -239,7 +239,7 @@ void nico_BossMinotaurCStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4243);
     char *c;
-    int *w;
+    MinotaurCWork *w;
     int r;
     int lws;
 
@@ -247,29 +247,29 @@ void nico_BossMinotaurCStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = (int *)_SCRMallocAlign(part, 0x4210, 0x10);
-    *(int **)(c + 0x1200) = w;
+    w = (MinotaurCWork *)_SCRMallocAlign(part, sizeof(MinotaurCWork), 0x10);
+    *(MinotaurCWork **)(c + 0x1200) = w;
     r = SCRCharaInitBossWork(part, th);
-    *w = r;
+    w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    w[0x41E8 / 4] = 0;
-    w[0x41EC / 4] = 0;
-    w[0x41F0 / 4] = 0;
-    w[0x41F4 / 4] = 0;
-    w[0x41F8 / 4] = 1;
-    w[0x41FC / 4] = 0;
-    w[0x4200 / 4] = 0;
+    w->attackCount = 0;
+    w->addFlag = 0;
+    w->wallTarget = 0;
+    w->playerInCorridor = 0;
+    w->wallChanged = 1;
+    w->wallKind = 0;
+    w->dropWeapon = 0;
     if (!_gameFlagChk(0x13F)) {
         lws = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_MINO_C_WEAPON_DEFAULT, th, (*(int * *)&SkelFocusDef_MINOTAUR_SWORD));
-        w[0x41E0 / 4] = lws;
+        w->weapon = lws;
         _SCRStartLWS(lws, -1, 2, 0);
         lws = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_MINO_C_WEAPON_FALL, th, (*(int * *)&SkelFocusDef_MINOTAUR_SWORD));
-        w[0x41E4 / 4] = lws;
+        w->fallingWeapon = lws;
         _SCRStartLWS(lws, -1, 1, 0);
     } else {
-        w[0x41E4 / 4] = 0;
-        w[0x41E0 / 4] = 0;
+        w->fallingWeapon = 0;
+        w->weapon = 0;
     }
     isysJumpSubThread(func_0006B0A8, w);
 }
