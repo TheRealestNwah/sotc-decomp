@@ -1,7 +1,9 @@
+/* The work area of the gaze IK, which turns a head towards a point. */
 static inline void zeroPoint(void *out)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(out) : "memory");
 }
+
 void initGazeIKWork(void *a, void *b, char *work)
 {
     zeroPoint(work);
@@ -30,4 +32,7 @@ void initGazeIKWork(void *a, void *b, char *work)
     *(int *)(work + 0xBC) = 0;
 }
 
-
+int getSizeGazeIKWork(void)
+{
+    return 0xC0;
+}
