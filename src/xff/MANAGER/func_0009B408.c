@@ -1,96 +1,98 @@
-/* Parked: 6 diffs (was 103; the shared inline vertex helper with an early return fixed the rest). Returns the surface vertex for a collision-tree node: for a direct entry (a != -1) it transforms the source vertex by the node matrix into the layout surface record when not yet built. Otherwise it sums the referenced vertices (each built on demand) into the shared record with VU0 and marks both modified. Remaining: in the first list vertex the Original loads the source table into $v0 and copies the result into $v1, ours the other way round. Permuter: 25 minutes, found only the a = s[0] copy. */
-#ifdef NONMATCHING
+/* The moved position of a collision plane's first point: a point that belongs to one node is that node's vertex, a point
+ * shared by several nodes (node -1) is the sum of its parts, cached in the model's geometry (see func_0009AE78). */
+typedef int s128 __attribute__((mode(TI)));
+typedef union { s128 q; float f[4]; } Vec4;
+typedef struct { int node; int index; } VertexRef;
+typedef struct { char pad0[4]; Vec4 *vertices; char pad8[0x88]; } CollisionNode;
+typedef struct { char pad0[8]; unsigned char *flags; char padC[8]; Vec4 *values; char pad18[0x48]; } VertexCache;
+typedef struct { VertexRef v[8]; } CollisionPlane;
+
+typedef struct {
+    char pad0[8];
+    CollisionNode *nodes;
+    char padC[8];
+    int **deps;
+    CollisionPlane *planes;
+} CollisionResource;
+
+typedef struct { char pad0[0x20]; CollisionResource *resource; } CollisionFile;
+typedef struct { char pad0[0x24]; VertexCache *nodes; VertexCache geometry; } CollisionModel;
+typedef struct {
+    char pad0[8];
+    Vec4 (*matrices)[4];
+    char padC[0x14];
+    CollisionModel *model;
+    char pad24[0xC];
+} CollisionRuntime;
+typedef struct { char pad0[0x154]; CollisionRuntime runtime; CollisionFile *collision; } LayoutClass;
+
 extern void EntryModifiedManager(void *, int);
 
-#define XFORM(src, mt, out)                                                    \
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"                               \
-                         "lqc2 vf14, 0x0(%1)\n"                              \
-                         "lqc2 vf15, 0x10(%1)\n"                             \
-                         "lqc2 vf16, 0x20(%1)\n"                             \
-                         "lqc2 vf17, 0x30(%1)\n"                             \
-                         "vmulax.xyzw ACC, vf14, vf8x\n"                     \
-                         "vmadday.xyzw ACC, vf15, vf8y\n"                    \
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"                    \
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"                    \
-                         "sqc2 vf10, 0x0(%2)\n"                              \
-                         : : "r"(src), "r"(mt), "r"(out) : "memory")
-
-static inline char *vtx(char *ent0, char *tab, char *base, int a, int b)
+static inline void applyM(Vec4 *dst, Vec4 *m, Vec4 *src)
 {
-    char *e;
-    char *t;
-    char *mt;
-    char *dst;
-
-    e = (char *)(a * 96 + (int)ent0);
-    t = *(char **)(tab + a * 144 + 4);
-    mt = (char *)(a * 64 + (int)base);
-    dst = *(char **)(e + 0x14) + b * 16;
-    if (*(unsigned char *)(*(int *)(e + 8) + b) != 0) {
-        return dst;
-    }
-    XFORM((char *)(b * 16 + (int)t), mt, dst);
-    EntryModifiedManager(e, b);
-    return dst;
+    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
+                         "lqc2 vf14, 0x0(%1)\n"
+                         "lqc2 vf15, 0x10(%1)\n"
+                         "lqc2 vf16, 0x20(%1)\n"
+                         "lqc2 vf17, 0x30(%1)\n"
+                         "vmulax.xyzw ACC, vf14, vf8x\n"
+                         "vmadday.xyzw ACC, vf15, vf8y\n"
+                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
+                         "vmaddw.xyzw vf10, vf17, vf8w\n"
+                         "sqc2 vf10, 0x0(%0)\n"
+                         : : "r"(dst), "r"(m), "r"(src) : "memory");
 }
 
-char *func_0009B408(char *obj, int idx)
+static inline Vec4 *vtx(VertexCache *nodes, CollisionNode *cnodes, Vec4 (*mats)[4], int node, int index)
 {
-    char *cls;
-    char *grp;
-    char *m0;
-    char *base;
-    char *ent;
-    char *ent0;
-    char *tab;
-    char *recs;
-    int a, b;
-    char *ret;
-    char *r;
-    char *r2;
-    int *lp;
-    int *s;
-    int n;
+    VertexCache *cache = (VertexCache *)(node * 0x60 + (int)nodes);
+    Vec4 *v = &cache->values[index];
+    CollisionNode *cn = (CollisionNode *)(node * 0x90 + (int)cnodes);
+    Vec4 *m = (Vec4 *)(node * 0x40 + (int)mats);
+    Vec4 *src = cn->vertices;
 
-    cls = obj + 0x154;
-    grp = *(char **)(*(char **)(obj + 0x184) + 0x20);
-    ent = *(char **)(cls + 0x20) + 0x28;
-    base = *(char **)(cls + 8);
-    m0 = *(char **)(grp + 0x18) + idx * 64;
-    ent0 = *(char **)(*(char **)(cls + 0x20) + 0x24);
-    tab = *(char **)(grp + 8);
-    a = *(int *)m0;
-    recs = *(char **)(grp + 0x14);
-    b = *(int *)(m0 + 4);
-    if (a != -1) {
-        ret = vtx(ent0, tab, base, a, b);
+    if (cache->flags[index] != 0)
+        return v;
+    applyM(v, m, (Vec4 *)(index * 16 + (int)src));
+    EntryModifiedManager(cache, index);
+    return v;
+}
+
+static Vec4 *func_0009B408(LayoutClass *layout, int plane)
+{
+    CollisionRuntime *rt = &layout->runtime;
+    CollisionResource *resource = layout->collision->resource;
+    VertexCache *geometry = &rt->model->geometry;
+    Vec4 (*mats)[4] = rt->matrices;
+    VertexCache *nodes = rt->model->nodes;
+    CollisionNode *cnodes = resource->nodes;
+    VertexRef *ref = resource->planes[plane].v;
+    int **deps = resource->deps;
+    int node = ref->node;
+    int index = ref->index;
+    Vec4 *out;
+
+    if (node != -1) {
+        out = vtx(nodes, cnodes, mats, node, index);
     } else {
-        ret = *(char **)(ent + 0x14) + b * 16;
-        if (*(unsigned char *)(*(int *)(ent + 8) + b) == 0) {
-            lp = *(int **)(recs + b * 4);
-            s = lp + 1;
-            r = vtx(ent0, tab, base, s[0], s[1]);
-            __asm__ __volatile__("lqc2 vf31, 0x0(%0)\n" : : "r"(r) : "memory");
-            n = *lp - 2;
-            s += 2;
-            while (n != -1) {
-                a = s[0];
-                {
-                    int a2 = a;
-                    __asm__ __volatile__("vmove.xyzw vf29, vf31\n" : : : "memory");
-                    r2 = vtx(ent0, tab, base, a2, s[1]);
-                }
-                __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
-                                     "vadd.xyzw vf31, vf29, vf30\n"
-                                     : : "r"(r2) : "memory");
-                n--;
-                __asm__("");
-                s += 2;
+        out = &geometry->values[index];
+        if (geometry->flags[index] == 0) {
+            int *list = deps[index];
+            VertexRef *r = (VertexRef *)(list + 1);
+            int j;
+
+            node = r->node;
+            __asm__ __volatile__("lqc2 vf31, 0x0(%0)" : : "r"(vtx(nodes, cnodes, mats, node, r->index)));
+            r++;
+            for (j = list[0] - 1; j-- != 0; r++) {
+                node = r->node;
+                __asm__ __volatile__("vmove.xyzw vf29, vf31");
+                __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(vtx(nodes, cnodes, mats, node, r->index)));
+                __asm__ __volatile__("vadd.xyzw vf31, vf29, vf30");
             }
-            __asm__ __volatile__("sqc2 vf31, 0x0(%0)\n" : : "r"(ret) : "memory");
-            EntryModifiedManager(ent, b);
+            __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(out) : "memory");
+            EntryModifiedManager(geometry, index);
         }
     }
-    return ret;
+    return out;
 }
-#endif
