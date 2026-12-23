@@ -13,5 +13,15 @@ typedef struct {
 void waterRefractionBegin(float brightness);
 void inWaterEffectInit(int alloc);
 void refractionEnd(void);
+void refractionBegin(float brightness);
+void waterRefractionEnd(void);
+void *getIsInWater(void);
+void *getRefractBlurSpeed(void);
+void *getRefractBlurSpeedRand(void);
+void *getRefractBlurLevel(void);
+void *getRefractBlurLevelRand(void);
+void *getRefractLengthRatio(void);
+void *getRefractBlendRatio(void);
+void *getRefractBrightness(void);
 
 #endif /* MANAGER_REFRACTION_H */
