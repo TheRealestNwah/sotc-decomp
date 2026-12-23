@@ -60,3 +60,45 @@ float calcAngleTime(float angle, float x, float speed, float y)
     t += __builtin_fabsf(r + angle) / speed;
     return t;
 }
+
+static const union {
+    int i;
+    float f;
+} RO_001815C0 = {0x7FFFFFFF};
+
+static inline float asmAbs(float x)
+{
+    float r;
+    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
+    return r;
+}
+
+static inline int isSmallAngle(float a)
+{
+    if (asmAbs(a) <= 0.017453294f)
+        return 1;
+    return 0;
+}
+
+/* Returns the signed program rotation ratio for the angle left after coasting. */
+float calcProgRotRatio(float ang0, float speed, float scale, float rate, float t)
+{
+    register float ang asm("$f22") = ang0;
+    float sum = calcMoveAngle(0, 0.0f, rate, t, RO_001815C0.f);
+    float res;
+    float prod = speed * scale;
+
+    if (speed > 0.0f) {
+        sum += ang;
+        __asm__ volatile("");
+        if (isSmallAngle(sum))
+            return 0.0f;
+        res = fabsf(sum) / prod * 0.9f;
+        if (res > 1.0f)
+            res = 1.0f;
+        if ((ang > 0.0f && sum < 0.0f) || (ang < 0.0f && sum > 0.0f))
+            res = -res;
+        return res;
+    }
+    return 0.0f;
+}

@@ -31,9 +31,9 @@ extern int *ScriptCtrlDef_SCRPlayerSleepStart;
 extern int ScriptAnimationObjDef_E3_HOME_START_CAM_TRIGER;
 extern char ZeroPoint[], IdentityQuaternion[];
 extern char RO_0017CBE0[], RO_0017CBF0[], RO_0017CC00[], RO_0017CC08[];
-extern void func_0001D928(void);
-extern void func_0001D9F8(void);
-extern void T_0001DA58(void);
+static void func_0001D928(void);
+static void func_0001D9F8(void);
+static void T_0001DA58(int a0, int a1, int a2, int a3, int *done);
 
 extern int isysGetThisSubThread(void);
 extern void scrInit(int);
@@ -119,6 +119,13 @@ extern void gameflowJumpOp2DemoNoSkip(void);
 extern void gStatLoadHorseChara(int);
 extern void endingflowTickAdpcmSeq(int);
 extern void end_stream_lws_movie_playing_game_camera(int);
+
+extern int spriteMenuObjPadChangeHorse(void);
+extern void *buttonBgmPlay;
+extern void scriptIntrEntryJump(int, int, void *);
+extern int ScrIntrDef_GAME_NEWSTART, ScrIntrDef_GAME_LOADSTART;
+extern char D_0017A2E8[], D_0017A2F0[];
+
 
 static inline void opAdd(Vec *c, Vec *v)
 {
@@ -457,4 +464,40 @@ int opflowCompareOptionData(void)
     if (opflowMcBootLoadedOptionData != 0)
         return 1;
     return memcmp(B_001885FC, adr, size);
+}
+
+/* Button menu scripts: BGM stop and restart, menu kind, and the new game / load game entries. */
+static void func_0001D928(void)
+{
+    bgmStop(buttonBgmPlay, 0, 100.0f);
+}
+static void T_0001D950(void)
+{
+    scrInit((int)isysGetThisSubThread());
+    if (buttonBgm != 0) {
+        bgmPlay(buttonBgm, 100.0f);
+        buttonBgmPlay = buttonBgm;
+        buttonBgm = 0;
+    }
+    B_001885F0 = 1;
+    B_001885F4 = spriteMenuObjPadChangeHorse();
+}
+static void func_0001D9C8(void)
+{
+    scrInit((int)isysGetThisSubThread());
+    B_001885F0 = 2;
+}
+static void func_0001D9F8(void)
+{
+    int thread = (int)isysGetThisSubThread();
+    scrInit(thread);
+    scriptIntrEntryJump(ScrIntrDef_GAME_NEWSTART, thread, D_0017A2E8);
+    scriptIntrEntryJump(ScrIntrDef_GAME_LOADSTART, thread, D_0017A2F0);
+    for (;;)
+        scrRun();
+}
+
+static void T_0001DA58(int a0, int a1, int a2, int a3, int *done)
+{
+    *done = 1;
 }

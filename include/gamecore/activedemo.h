@@ -1,7 +1,9 @@
 #ifndef GAMECORE_ACTIVEDEMO_H
 #define GAMECORE_ACTIVEDEMO_H
 
-typedef struct { int a; int b; char finder[0x14]; int c; } VuColiDisp;
+typedef struct { int *entry; int pad; } ColiEntry;
+typedef struct { int num; int max; int pad8; ColiEntry *list; int pad10; } CollisionFinder;
+typedef struct { int a; int b; CollisionFinder finder; int c; } VuColiDisp;
 
 typedef struct {
     unsigned int f0 : 2;

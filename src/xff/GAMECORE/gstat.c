@@ -1,4 +1,6 @@
 #include "gamecore/gstat.h"
+#include "omake_stat.h"
+
 
 extern int __gameMode;
 extern int gstatTimeAttackMode;
@@ -8,7 +10,7 @@ extern char rootPtn[];
 extern char gcGlobalVar[];
 extern int SH_HorseTypeDEFAULT[];
 extern SavePointList SH_SavePointDEFAULT;
-extern unsigned char B_00184890[];
+extern signed char B_00184890[];
 extern unsigned char B_001848B0[];
 extern unsigned char B_001884D0[];
 extern Accessory B_00188540;
@@ -67,6 +69,39 @@ extern void gameFlagInit(void);
 extern void bossStatInit(void);
 extern void backStageInit(void);
 extern void time_attack_init_gstat_adrs(void);
+
+extern int D_0017A29C;
+extern int getGameClearCnt(void);
+
+/* Counts up each game mode bit in m and sets it. */
+void gameModeSet(unsigned int m)
+{
+    int i = 0;
+    __gameMode |= m;
+    while (m != 0) {
+        if (m & 1)
+            B_00184890[i]++;
+        m >>= 1;
+        i++;
+    }
+}
+
+/* Counts down each game mode bit in mask and clears it at zero. */
+void gameModeCls(unsigned int mask)
+{
+    int i = 0;
+    while (mask != 0) {
+        if (mask & 1) {
+            if (--B_00184890[i] == 0)
+                __gameMode &= ~(1 << i);
+            else if (B_00184890[i] < 0)
+                B_00184890[i] = 0;
+        }
+        mask >>= 1;
+        i++;
+    }
+}
+
 
 
 void gameModeInit(void)
@@ -555,4 +590,51 @@ void gStatInitNotOmakeInit(void)
     backStageInit();
     time_attack_init_gstat_adrs();
     func_00018E00(0, 1);
+}
+
+/* Returns whether save data was found at boot, with its stat. */
+int gstatBootMcChkExistNicoData(int *arg0)
+{
+    if (*arg0 != 0) {
+        *arg0 = D_0017A29C;
+    }
+    return D_0017A298;
+}
+
+/* Records whether save data was found at boot, with its stat. */
+void gstatBootMcSetExistNicoData(int arg0, int arg1)
+{
+    D_0017A298 = arg0;
+    D_0017A29C = arg1;
+}
+
+/* Stores the omake stat of the last save. */
+void gstatBootMcSetLastSaveOmakeStat(OmakeStat *s)
+{
+    *(OmakeStat *)B_00188550 = *s;
+}
+
+/* Makes the current omake stat the last saved one and marks save data present. */
+void gstatBootMcCurSetLastSaveOmakeStat(void)
+{
+    int n;
+    int one;
+
+    *(OmakeStat *)B_00188550 = *(OmakeStat *)B_001884D0;
+    n = getGameClearCnt();
+    one = 1;
+    D_0017A298 = one;
+    D_0017A29C = n;
+}
+
+/* Records whether another title's icon data was found at boot. */
+void gstatBootMcSetExistIcoData(int arg0)
+{
+    D_0017A2A0 = arg0;
+}
+
+/* Returns whether another title's icon data was found at boot. */
+int gstatBootMcChkExistIcoData(void)
+{
+    return D_0017A2A0;
 }

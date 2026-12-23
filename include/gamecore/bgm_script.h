@@ -126,9 +126,9 @@ extern void testGetCamPos(float *, float *);
 extern void iosInverseMatrix(float *, float *);
 extern void iosApplyRotMatrix(float *, float *, float *);
 extern void iosGetStabXZVector(float *, float *);
-extern void scriptNormalHook(void);
-extern void demoNormalHook(void);
-extern void func_000305D8(void);
+void scriptNormalHook(int a, int b, int c, int d, char *e);
+void demoNormalHook(int a, int b, int c, int d, char *e);
+static void func_000305D8(void);
 
 int time_attack_begin(void);
 void soundScriptTickProc(void *obj);

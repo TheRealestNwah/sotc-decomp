@@ -814,3 +814,20 @@ static void func_00030578(Play *slot)
         D_0017A934 = 0;
     }
 }
+
+/* BGM hook: counts a script tick. */
+void scriptNormalHook(int a, int b, int c, int d, char *e)
+{
+    (*(int *)(e + 0x14))++;
+}
+
+/* Empty BGM hook. */
+static void func_000305D8(void)
+{
+}
+
+/* BGM hook: counts a demo tick. */
+void demoNormalHook(int a, int b, int c, int d, char *e)
+{
+    (*(int *)(e + 0x14))++;
+}

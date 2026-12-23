@@ -99,6 +99,9 @@ static void *resolveLayoutNode(int *out, void *obj, unsigned int *node);
 static void loadStageLayout(unsigned int *h, void *ptn, void *grp, int mode);
 static void idleScript(void);
 
+struct Quad { s128 q; };
+
+
 static inline DldTable *dldTable(unsigned int *h)
 {
     int off = *h & 0x3FFFF;
@@ -619,4 +622,35 @@ void getStageLayoutGeometryPointer(void *g, void *obj, unsigned int *node)
     int t[4];
     void *n = resolveLayoutNode(t, obj, node);
     SetGeometryPointerNodePosState(g, n, t[0], &IdentityQuaternion, &ZeroPoint);
+}
+
+/* Returns the boot flag. */
+int checkBoot(void)
+{
+    return D_0017A2C0;
+}
+
+/* Requests a stage reload at the zero position. */
+void reloadStage(int a, int b)
+{
+    struct Quad v[2];
+
+    v[0] = *(struct Quad *)&ZeroPoint;
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&v[1]) : "memory");
+    if (a != 0) {
+        D_0017A2C4 = a;
+        D_0017A2C8 = b;
+        *(struct Quad *)&B_001885D0 = v[0];
+        *(struct Quad *)&B_001885E0 = v[1];
+    }
+}
+
+/* Requests a stage reload with the given player position and rotation. */
+void reloadStageWithPlayerPos(int arg0, int arg1, s128 *arg2, s128 *arg3) {
+    if (arg0 != 0) {
+        D_0017A2C4 = arg0;
+        D_0017A2C8 = arg1;
+        B_001885D0 = *arg2;
+        B_001885E0 = *arg3;
+    }
 }

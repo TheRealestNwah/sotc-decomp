@@ -15,6 +15,11 @@ extern MotList SH_HeapSuccessMotListDEFAULT;
 extern AnimClass *GetAnimationClass(int);
 extern char *GetCharacterClass(int);
 extern void startAttackEffect(float);
+
+extern float _gameFWorkChk(int);
+extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
+static void func_0001EA48(void);
+
 static inline int dldResolve(unsigned int *h)
 {
     int off = *h & 0x3FFFF;
@@ -54,7 +59,6 @@ static inline char *resourceData(unsigned int *reference)
 }
 extern float B_00188604;
 #define CLAMP(x, lo, hi) ((x) > (hi) ? (hi) : (x) < (lo) ? (lo) : (x))
-extern float _gameFWorkChk(int);
 extern void playerlifebar_sethp(float);
 extern float gStatGetPlayerAccessoriesDamgeRaitoToPlayer(void);
 extern void _gameFWorkSet(int, float);
@@ -298,4 +302,37 @@ void resetAttackPower(void)
 float getAttackPowerRatio(void)
 {
     return B_00188608 * 0.01f;
+}
+
+/* Returns the current power scaled by game work 12. */
+float getNowPower(void)
+{
+    float r = _gameFWorkChk(12) / 100.0f;
+
+    return B_00188608 * r;
+}
+
+/* Returns the current power as a ratio. */
+float getNowPowerRatio(void)
+{
+    float r = _gameFWorkChk(12) / 100.0f;
+
+    return B_00188608 * r / 100.0f;
+}
+
+/* Refills the power. */
+void setFullPower(void)
+{
+    B_00188608 = 100.0f;
+}
+
+/* Script call: empties the power on the character's next motion shift. */
+void SCRPowerReset(void *character)
+{
+    RequestCharacterMotionShiftFunc(character, &func_0001EA48);
+}
+
+static void func_0001EA48(void)
+{
+    *(int *)&B_00188608 = 0;
 }

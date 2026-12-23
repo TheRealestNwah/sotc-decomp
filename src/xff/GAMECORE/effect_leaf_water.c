@@ -129,6 +129,8 @@ static int find_ripple_surface(char *p, int i);
                          : "r"(a), "r"(b), "r"(d)               \
                          : "memory")
 
+typedef struct { int used; int a; int arg; int c; int d; } Arrow;
+
 /* v = 0 */
 static inline void vecClear(void *v)
 {
@@ -1452,6 +1454,43 @@ void arrowWaterMain(char *obj)
             B_0018AD70[k].prev = B_0018AD70[k].on;
             if (B_0018AD70[k].on != 0)
                 B_0018AD70[k].t += gcGlobalVar.dt;
+        }
+    }
+}
+
+static inline char *dldResolveSize(unsigned int *h)
+{
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
+
+    return (t != 0 && t != (int *)DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
+}
+
+/* Returns the work size of a fallen leaf effect. */
+int getFallenLeafSize(int *obj)
+{
+    int *res = (int *)dldResolveSize((unsigned int *)&obj[7]);
+    register int base __asm__("$5");
+    int n;
+    base = 0x170;
+    n = obj[12] != 0 ? obj[15] : obj[10] * obj[11];
+    base = (n << 7) + base;
+    __asm__ volatile("" : "+r"(base));
+    return base + (res[2] << 6);
+}
+
+/* Takes a free arrow ripple slot for a layout. */
+void EnableArrowWater(int arg)
+{
+    int i;
+    for (i = 0; i < 25; i++) {
+        if (((Arrow *)B_0018AD70)[i].used == 0) {
+            ((Arrow *)B_0018AD70)[i].used = 1;
+            ((Arrow *)B_0018AD70)[i].arg = arg;
+            ((Arrow *)B_0018AD70)[i].c = 0;
+            ((Arrow *)B_0018AD70)[i].d = 1;
+            return;
         }
     }
 }

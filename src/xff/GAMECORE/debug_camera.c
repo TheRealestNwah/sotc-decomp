@@ -8,6 +8,15 @@
 
 #include "gamecore/debug_camera.h"
 
+extern void GAMEUTIL_get_yaw_pitch_by_direction(void *, void *, int);
+extern unsigned char D_0017B690[];
+extern unsigned char D_0017B694[];
+extern float D_0017B710;
+extern int D_0017B714;
+extern float D_0017B698;
+extern float D_0017B69C;
+
+
 static inline void vecNormalize(float *dst, float *src)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -143,8 +152,6 @@ extern void set_camera_position(int, float *);
 extern void set_camera_direction(int, float *);
 extern void set_camera_up_direction(int, float *);
 extern Vec4 YUnitVector;
-extern unsigned char D_0017B690[];
-extern unsigned char D_0017B694[];
 extern int D_0017B6A0;
 extern Vec4 D_0017B6B0;
 extern Vec4 D_0017B6C0;
@@ -240,8 +247,6 @@ void doit_debug_camera(int arg)
 extern struct { char pad[0x170]; float speed; } gcGlobalVar;
 extern unsigned char padManagerData[];
 extern float D_0017B71C;
-extern float D_0017B698;
-extern float D_0017B69C;
 extern int DebugGetGlobalDiffWith2ndController(VecU *);
 extern void GAMEUTIL_get_direction_by_yaw_pitch(VecU *, float, float);
 extern float D_0017B718;
@@ -468,4 +473,47 @@ static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
     else
         focus->q = **(u_long128 **)(layout + 0x134);
     return distSq(pos, &old) > 0.009999998f;
+}
+
+/* Updates the debug camera's yaw and pitch from a direction. */
+void update_debug_camera_yaw_pitch(int arg0)
+{
+    GAMEUTIL_get_yaw_pitch_by_direction(D_0017B690, D_0017B694, arg0);
+}
+
+/* Returns the debug camera view angle. */
+float get_debug_camera_view_angle(void)
+{
+    return D_0017B710;
+}
+
+/* Returns the address of the debug camera view angle. */
+void *get_debug_camera_view_angle_pointer(void)
+{
+    return &D_0017B710;
+}
+
+/* Returns whether the game camera model is shown. */
+int is_disp_game_camera_model_ok(void)
+{
+    return D_0017B714;
+}
+
+/* Returns the address of the camera model display flag. */
+void *is_disp_game_camera_model_ok_pointer(void)
+{
+    return &D_0017B714;
+}
+
+/* Returns the address of the debug camera distance. */
+void *get_debug_camera_dist_to_look_at_pointer(void)
+{
+    return &D_0017B718;
+}
+
+/* Sets the debug camera's movement deltas. */
+void set_debug_camera_move_diff(float fparg0, float fparg1)
+{
+    D_0017B698 = fparg0;
+    D_0017B69C = fparg1;
 }
