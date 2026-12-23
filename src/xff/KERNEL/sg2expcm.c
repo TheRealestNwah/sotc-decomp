@@ -20,7 +20,6 @@ extern int Sg2StPcmStart(int, int);
 extern int Sg2StPcmStop(void);
 extern int Sg2StPcmInit(int);
 extern int Sg2StPcmIopTransOffset(void);
-extern int func_0002ED60(int, int, int, int, int, int, int, int);
 extern void (*B_000E2C68)(int, short *, short *, int);
 extern unsigned short pan_tbl[];
 
@@ -483,6 +482,44 @@ static int func_0002ED18(void)
             return i;
     }
     return -1;
+}
+
+/* Opens a free input stream on a sample buffer. Returns its number, -1 if none is free, -2 without memory. */
+static int func_0002ED60(int buf, int len, int count, int vol, int opt, int c, int d, int period)
+{
+    int ch = func_0002ED18();
+    Input *in;
+    float *out;
+    int s;
+
+    if (ch == -1)
+        return -1;
+    in = &B_000E2518[ch];
+    out = malloc(count * 4);
+    in->dsp.out = out;
+    if (out == 0)
+        return -2;
+    s = DIntr();
+    in->flags = 2;
+    in->opt = opt;
+    in->c = c;
+    in->d = d;
+    in->period = period;
+    in->mode = vol;
+    in->loop = vol;
+    Sg2ExPcmInputSetVol(ch, 100);
+    Sg2ExPcmInputSetPan(ch, 0x40);
+    Sg2ExPcmInputSetPhase(ch, 1, 1);
+    in->dsp.buf = (short *)buf;
+    in->dsp.len = len;
+    in->dsp.pad = count;
+    in->dsp.pos = 0;
+    in->phase = 0;
+    Sg2ExPcmInputAutoFilterInit(ch, 0);
+    Sg2ExPcmInputAutoFilterInit(ch, 1);
+    if (s)
+        EIntr();
+    return ch;
 }
 
 int Sg2ExPcmInputOpenDoubleBuffer(int a, int size, int c)
