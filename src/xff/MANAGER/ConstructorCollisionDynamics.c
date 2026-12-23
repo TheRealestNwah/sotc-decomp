@@ -1,13 +1,51 @@
-#ifdef NONMATCHING /* 15 diffs (18 before p was pinned to $s0): target schedules the two 1.0f stores after the struct-copy loads (the target reads 0x8/0x10 before the 0xC/0x14 float stores, so p gets zeros there: a type-based alias reordering). Tried: long-only struct with float* stores and a long-typed copy (16, stores deleted as dead), stores after the copy (16), one store each side of the copy or int-bit stores (14). Permuter (20 min) found nothing valid. */
+/* Resets a collision dynamics record: all zero, but for the two factors in the local copy. The Original's compiler reads
+ * the local through long, which it takes not to overlap the floats, so the record gets zeros there as well. */
+typedef struct {
+    int unk0[3];
+    float unkC;
+    int unk10;
+    float unk14;
+    long unk18[3];
+} CollisionDynamics;
+
+typedef union {
+    CollisionDynamics s;
+    long l[6];
+} CollisionDynamicsWords;
+
 extern void *memset(void *, int, unsigned int);
-typedef struct { int a; int b; int c; float d; int e; float f; long g[3]; } ColDyn;
-void ConstructorCollisionDynamics(ColDyn *p_)
+
+void ConstructorCollisionDynamics(CollisionDynamicsWords *out)
 {
-    register ColDyn *p asm("$16") = p_;
-    ColDyn t;
-    memset(&t, 0, sizeof(t));
-    t.f = 1.0f;
-    t.d = 1.0f;
-    *p = t;
+    CollisionDynamics init;
+    long *words = (long *)&init;
+    float *unk14;
+    float *unkC;
+    register long word0 __asm__("$3"); /* Pinned: it lands in $a3 otherwise. */
+    long word1;
+    long word2;
+    long word3;
+    long word4;
+    long word5;
+
+    memset(&init, 0, sizeof(init));
+    /* The loop note keeps the stores below going through the pointers until dead stores have been removed. */
+    do {
+        unk14 = &init.unk14;
+        unkC = &init.unkC;
+    } while (0);
+    word0 = words[0];
+    *unkC = 1.0f;
+    *unk14 = 1.0f;
+    word1 = words[1];
+    word2 = words[2];
+    word3 = words[3];
+    word4 = words[4];
+    word5 = words[5];
+    out->l[0] = word0;
+    out->l[1] = word1;
+    out->l[2] = word2;
+    out->l[3] = word3;
+    out->l[4] = word4;
+    out->l[5] = word5;
 }
-#endif
