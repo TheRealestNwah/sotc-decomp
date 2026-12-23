@@ -1,4 +1,8 @@
+/* Screen-space shadows: the mask buffer, the models' shadow packets and the pass that darkens the
+   screen. */
 #include "manager/bg_end.h"
+#include "manager/camera_context.h"
+#include "manager/shadow.h"
 
 typedef struct {
     BgSurface s[3];
@@ -12,16 +16,34 @@ typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) ShadowPosition;
 
+typedef struct {
+    char data[0x190];
+} DrawContext;
+
+typedef struct {
+    char pad0[0x1C];
+    DrawContext *contexts;
+} DrawContextSet;
+
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
 extern int getFrameBufferSize(void);
-extern char *iosgluGetCameraContext(void);
+extern int getZBufferAddressFBP(void);
+extern CamCtx *iosgluGetCameraContext(void);
 extern void iosFTOI0Vector(void *, void *);
+extern DrawContextSet *iosCreateDC(void *, int);
+extern int iosDlGetWorkBufId(void);
+extern void iosSetDC(void *, DrawContextSet *);
+extern void iosSetDCParam(DrawContext *, int, int, int, int);
+extern void iosSetDCClearParam(DrawContext *, int, int, int, int, int);
 extern void iosDlPushLayer(int);
 extern int iosDlPopLayer(void);
+extern void iosDlChainTailCurrent(void *);
 extern void iosSetRootDC(void);
+extern void *iosMallocAlign(void *, int, int);
+extern void transMicroCode(int);
 extern unsigned long *gsRegBegin(void);
 extern void gsReg(long reg, long data);
 extern void gsRegEnd(void);
@@ -30,11 +52,15 @@ extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba,
 extern void texResetVRAMRequest(int);
 extern void *memset(void *, int, unsigned int);
 
+extern int rootPtn;
 extern int FBOfs[4];
 extern float D_00136150[3];
 extern int D_00136160[3];
-extern int D_00136170;
-extern int D_00136174;
+extern int D_0013616C; /* display flag */
+extern int D_00136170; /* the mask was started this frame */
+extern int D_00136174; /* intensity */
+extern int D_00136178; /* debug */
+extern DrawContextSet *D_0013617C;
 
 static inline void transform(void *out, void *m, void *v)
 {
@@ -81,6 +107,67 @@ static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int
                  ((unsigned long)src->psm << 20) | ((unsigned long)src->tw << 26) |
                  ((unsigned long)src->th << 30) | ((unsigned long)1 << 34));
     spriteTexFast(rect.x, rect.y, rect.w, rect.h, 0xFFFFFF, &uv.x, rgba, 1);
+}
+
+static inline void drawVolume(void *chain, ShadowModel *model, int setup, int draw)
+{
+    iosDlPushLayer((D_00136178 != 0) ? 3 : 7);
+    transMicroCode(setup);
+    iosDlChainTailCurrent(chain);
+    if (D_00136178 != 0) {
+        gsRegBegin();
+        gsReg(0x42, 0x4000000064L);
+        gsReg(0x47, 0x51001);
+        gsReg(0x43, 0x4000000064L);
+        gsReg(0x48, 0x51001);
+        gsRegEnd();
+    }
+    transMicroCode(draw);
+    iosDlChainTailCurrent(model->packet);
+    iosDlPopLayer();
+    __asm__ __volatile__(""); /* keeps the two arms from being merged */
+}
+
+void shadowReset(void)
+{
+    int rect[4];
+    int col[4];
+    int w;
+    int h;
+
+    w = getDrawScreenWidth();
+    h = getDrawScreenHeight();
+    if (D_0013616C != 0) {
+        D_00136170 = 1;
+        iosDlPushLayer(7);
+        texResetVRAMRequest((w * h + 0x10000) >> 6);
+        iosSetDC(&D_0013617C->contexts[iosDlGetWorkBufId()], D_0013617C);
+        gsRegBegin();
+        {
+            int x = (-w / 2) * 16;
+            int y = -h / 2;
+
+            rect[2] = w * 16;
+            rect[3] = h * 16;
+            __asm__("" : "+r"(y));
+            rect[0] = x;
+            rect[1] = y * 16;
+        }
+        memset(col, 0, 0x10);
+        col[3] = 0x80;
+        gsReg(0x4A, 0);
+        gsReg(0x3B, 0x8000000080UL);
+        gsReg(0x47, 0x31001);
+        gsReg(0x42, 0x8000000064UL);
+        gsReg(0x46, 1);
+        gsReg(0x49, 0);
+        spriteNoTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, col, 0);
+        gsReg(0x47, 0x51001);
+        gsReg(0x42, 0x8000000068UL);
+        gsReg(0x46, 0);
+        gsRegEnd();
+        iosDlPopLayer();
+    }
 }
 
 /* Darkens the screen where shadows were drawn, after softening their mask. */
@@ -200,7 +287,7 @@ void shadowDraw(void)
                     gsReg(0x42, 0x0000008000000044);
                     gsReg(0x47, 0x5D001);
                     for (i = 0; i < 3; i++) {
-                        char *matrix = iosgluGetCameraContext() + 0x4A0;
+                        void *matrix = iosgluGetCameraContext()->screenClip;
                         ShadowVec color = {0x80, 0x80, 0x80, D_00136160[i]};
                         ShadowPosition position = {0.0f, 0.0f, D_00136150[i], 1.0f};
                         BgVec screen;
@@ -228,4 +315,99 @@ void shadowDraw(void)
             }
         }
     }
+}
+
+void *getShadowIntensity(void)
+{
+    return &D_00136174;
+}
+
+void *getShadowDebug(void)
+{
+    return &D_00136178;
+}
+
+void setShadowIntensity(int intensity)
+{
+    D_00136174 = intensity;
+}
+
+float GetShadowLength(ShadowModel *model)
+{
+    return model->length;
+}
+
+int shadowGetWorkSize(void)
+{
+    return 0x53;
+}
+
+/* Builds the DMA tag that calls the model's vertex data. */
+void shadowModelInit(void *ptn, ShadowModel *model, float length)
+{
+    ShadowPacket *p = iosMallocAlign(ptn, 0x20, 0x10);
+
+    p->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned long)model->data << 32);
+    p->s.reg = 0x60000000;
+    p->s.pad8 = 0;
+    p->s.padC = 0;
+    p->s.pad18 = 0;
+    p->s.pad1C = 0;
+    model->length = length;
+    model->packet = p;
+}
+
+/* Points the tag at the data again, after the model has moved. */
+void shadowModelReInit(ShadowModel *model)
+{
+    model->packet->s.tag = (model->size >> 4) | 0x30000000 | ((unsigned long)model->data << 32);
+}
+
+void shadowReInit(void)
+{
+    int width = getDrawScreenWidth();
+    int height = getDrawScreenHeight();
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        int frame = (getFrameBufferSize() + 0x14000) >> 11;
+        int depth = getZBufferAddressFBP();
+
+        iosSetDCParam(&D_0013617C->contexts[i],
+                      frame, depth, width, height);
+    }
+}
+
+void shadowInit(void)
+{
+    int width = getDrawScreenWidth();
+    int height = getDrawScreenHeight();
+    int i;
+
+    D_0013617C = iosCreateDC(&rootPtn, 2);
+    for (i = 0; i < 2; i++) {
+        int fbp = (getFrameBufferSize() + 0x14000) >> 11;
+        iosSetDCParam(&D_0013617C->contexts[i], fbp, getZBufferAddressFBP(), width, height);
+        iosSetDCClearParam(&D_0013617C->contexts[i], 0, 0, 0, 0, 0x80);
+    }
+}
+
+/* Draws one model's shadow volume into the mask, with the soft microprograms if asked. */
+void shadowDisp(void *chain, ShadowModel *model, void *a2, void *a3, int a4, void *a5, float a6,
+                void *soft)
+{
+    if (model != 0) {
+        if (D_00136170 != 0) {
+            if (soft != 0) {
+                drawVolume(chain, model, 5, 9);
+            } else {
+                drawVolume(chain, model, 0, 8);
+            }
+        }
+    }
+}
+
+void *getShadowDispFlag(void)
+{
+    return &D_0013616C;
 }
