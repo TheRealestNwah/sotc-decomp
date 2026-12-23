@@ -19,20 +19,6 @@ typedef struct {
     float value;
 } ScrParam;
 typedef struct {
-    char pad0[0x44];
-    float rate;
-    float limit;
-} FaintParam;
-typedef struct {
-    char pad0[0x154];
-    int count;
-    float time;
-    float lastX;
-    float lastY;
-    char pad164[0x184 - 0x164];
-    FaintParam *param;
-} FaintWork;
-typedef struct {
     char pad0[8];
     unsigned int trig;
 } PadData;
@@ -78,35 +64,7 @@ typedef struct {
     int push;
 } PadManager;
 typedef struct { int pad0; int status; } CtrlDef;
-typedef struct {
-    char pad0[0x60];
-    void *obj0;
-    void *obj1;
-    int lock0;
-    int lock1;
-    char pad70[4];
-    unsigned char force0;
-    unsigned char force1;
-} AccessWork;
 typedef union { s128 q; float f[4]; } QV;
-typedef struct {
-    float limit;
-    float time;
-    int lws;
-    int pending;
-    unsigned char lit;
-    unsigned char out;
-} Torch;
-typedef struct {
-    char pad0[0x70];
-    int type;
-    char pad74[0x10];
-    Torch torch;
-    char pad98[0x150 - 0x98];
-    void *layout;
-    char pad154[0x184 - 0x154];
-    char *obj;
-} TorchWork;
 typedef float Quad[4] __attribute__((aligned(16)));
 typedef struct { float x, y, z, w; } V4 __attribute__((aligned(16)));
 typedef struct { float f[4]; } FVec4;
@@ -132,33 +90,11 @@ typedef struct {
 } LoadDesc;
 typedef int QWord __attribute__((mode(TI)));
 typedef union { QWord q; int i[4]; } QI;
-typedef struct {
-    void *a;
-    void *b;
-    int a_kept;
-    int b_kept;
-    char pad10[0x4];
-    unsigned char a_own;
-    unsigned char b_own;
-    char pad16[0x2];
-    void *c;
-} HarpoonLws;
 typedef struct { float v[4]; } __attribute__((aligned(8))) V4Align8;
 typedef struct {
     char pad0[0x134];
     s128 *pos;
 } PosLayout;
-typedef struct {
-    void *obj0;
-    void *obj1;
-    int kept0;
-    int kept1;
-    int type;
-    unsigned char own0;
-    unsigned char own1;
-    char pad16[2];
-    void *weapon;
-} WeaponSlots;
 typedef struct { char pad[0xC]; int n; int list; } HydeList;
 typedef struct { char pad0[0x14]; unsigned int first, second; } WeaponScriptDefinition;
 typedef struct { char pad0[0x111C]; void *first, *second; } CharacterClass;

@@ -3,6 +3,67 @@
 
 #include "common.h"
 
+/* The player's settings in the edit data. */
+typedef struct {
+    float gripUseRate; /* 0x0: grip lost per unit of use */
+    float gripGainRate; /* 0x4 */
+    float gripWaitTime; /* 0x8: before grip recovers */
+    float breathlessHpRatio; /* 0xC: out of breath at or below it */
+    float underwaterGripUse; /* 0x10 */
+    float surfaceGripGain; /* 0x14 */
+    float heapPower; /* 0x18: time to full power, by the kind of motion */
+    float heapPower2; /* 0x1C */
+    float jumpPower; /* 0x20 */
+    float headAbove; /* 0x24: points above and below the head tested for water */
+    float headBelow; /* 0x28 */
+    float hurtFall; /* 0x2C: fall height that starts to hurt */
+    float deadlyFall; /* 0x30: fall height that kills */
+    float diveProbeDepth; /* 0x34: how far down water is searched for in a fall */
+    float diveHeight; /* 0x38: fall to the water that becomes a dive */
+    float knockBack; /* 0x3C: by damage */
+    float pushBack; /* 0x40 */
+    float faintShakeRate; /* 0x44: faint time taken off for one shake */
+    float faintTime; /* 0x48 */
+    float horseMiddleDist; /* 0x4C */
+    float horseNearDist; /* 0x50 */
+    float boundDamageLevel; /* 0x54 */
+    float hpGainRate; /* 0x58 */
+    float hpWaitTime; /* 0x5C: before health recovers */
+    float hpUseRate; /* 0x60 */
+    char pad64[0xC];
+    float torchFadeTime; /* 0x70: before the torch goes out */
+    float pickUpRange; /* 0x74 */
+    float sightBossSpring[2]; /* 0x78: springs of the aim (NicoSightOn), as set_parameter_nico_sight_on takes them */
+    float sightYawRange; /* 0x80: both sides together */
+    float sightOffsetYaw[6]; /* 0x84 */
+    float sightBaseYaw[6]; /* 0x9C */
+    float sightPitchRange; /* 0xB4 */
+    float sightOffsetPitch[6]; /* 0xB8 */
+    float sightBasePitch[6]; /* 0xD0 */
+} PlayerParam;
+
+/* What the player holds: the arrow and bow (or harpoon) animation objects, and the weapon. */
+typedef struct {
+    void *arrow; /* 0x0 */
+    void *bow; /* 0x4 */
+    int arrowDone; /* 0x8: the animation ended, nothing to delete */
+    int bowDone; /* 0xC */
+    int weapon; /* 0x10 */
+    unsigned char arrowOwned; /* 0x14: delete it even when done */
+    unsigned char bowOwned; /* 0x15 */
+    char pad16[0x2];
+    void *weaponObj; /* 0x18 */
+} HeldWeapons;
+
+typedef struct {
+    float limit; /* 0x0: burning time */
+    float time; /* 0x4: burnt so far, 0 not burning */
+    void *anim; /* 0x8 */
+    int animDone; /* 0xC */
+    unsigned char lit; /* 0x10 */
+    unsigned char out; /* 0x11: going out */
+} Torch;
+
 /* The player's AI work, which GetSCRCharaAIWorkPtr returns for the player object. Padding is unnamed, not always
  * unused; the char arrays belong to other parts of the player code. */
 typedef struct {
@@ -15,24 +76,11 @@ typedef struct {
     unsigned char aiming; /* 0x50 */
     unsigned char lastAiming; /* 0x51 */
     char pad52[0xE];
-    void *arrow; /* 0x60: animation objects held while aiming */
-    void *bow; /* 0x64 */
-    int arrowState; /* 0x68 */
-    int bowState; /* 0x6C */
-    int weapon; /* 0x70 */
-    unsigned char arrowOwned; /* 0x74 */
-    unsigned char bowOwned; /* 0x75 */
-    char pad76[0x2];
-    void *weaponObj; /* 0x78 */
+    HeldWeapons held; /* 0x60 */
     int nextWeapon; /* 0x7C: chosen while the weapon-change motion plays */
     int weaponIconMax; /* 0x80 */
-    float torchTime; /* 0x84 */
-    float torchElapsed; /* 0x88 */
-    void *torchAnim; /* 0x8C */
-    int torchState; /* 0x90 */
-    unsigned char torchLit; /* 0x94 */
-    unsigned char torchOwned; /* 0x95 */
-    char pad96[0xA];
+    Torch torch; /* 0x84 */
+    char pad98[0x8];
     char hit[0x40]; /* 0xA0: geometry pointer to what the weapon hit */
     int sendDamage; /* 0xE0 */
     char padE4[0xC];
@@ -46,7 +94,10 @@ typedef struct {
     void *foundItem; /* 0x148 */
     void *heldItem; /* 0x14C */
     void *torchObj; /* 0x150 */
-    char pad154[0x10];
+    int faintShakes; /* 0x154 */
+    float faintElapsed; /* 0x158 */
+    float faintLastX; /* 0x15C: stick */
+    float faintLastY; /* 0x160 */
     float avoidTime; /* 0x164 */
     char pad168[0x4];
     int underwater; /* 0x16C */
@@ -54,7 +105,7 @@ typedef struct {
     char pad174[0x4];
     long hitAttr; /* 0x178 */
     int damageTurned; /* 0x180 */
-    float *param; /* 0x184: settings from the edit data */
+    PlayerParam *param; /* 0x184: settings from the edit data */
     int lockFlyWeapon; /* 0x188 */
     char pad18C[0x4];
     char sightOn[0x2E0]; /* 0x190 */
