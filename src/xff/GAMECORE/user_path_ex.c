@@ -36,17 +36,15 @@ extern void createUserPathWork(int, UserPathWork *, float, float, int);
 extern void createAttackWork(int);
 extern void deleteUserPathWork(char *);
 
-static int func_000FB928(char *w, char *lay, int area, int cur, int stage);
+static int func_000FB928(UserPathWork *w, char *lay, int area, int cur, int stage);
 static int func_000FBDF8(UserPathWork *w, char *lay, int area, int idx, char *lay2);
 static int func_000FBF38(UserPathWork *w, char *lay, int area, int idx);
 static int func_000FC070(UserPathWork *w);
 static void func_000FC0C0(UserPathWork *p);
-static void func_000FC0D0(char *w, char *layout);
+static void func_000FC0D0(UserPathWork *w, char *layout);
 static void func_000FC1A0(UserPathWork *w, char *lay);
-static void func_000FC310(char *w, char *a, char *b);
-static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2);
-
-#define W(type, o) (*(type *)(w + (o)))
+static void func_000FC310(UserPathWork *w, char *a, char *b);
+static int func_000FC4B8(UserPathWork *w, char *lay, char *lay2, int g1, int g2);
 
 void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
 {
@@ -235,7 +233,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
     updateUserPathWork(owner, w);
 }
 
-static int func_000FB928(char *w, char *lay, int area, int cur, int stage)
+static int func_000FB928(UserPathWork *w, char *lay, int area, int cur, int stage)
 {
     int n = 0;
     char *goal = getGoalPointDataByAreaIdx(w, area, stage);
@@ -472,18 +470,18 @@ static void func_000FC0C0(UserPathWork *p)
     p->x3C9C = -1;
 }
 
-static void func_000FC0D0(char *w, char *layout)
+static void func_000FC0D0(UserPathWork *w, char *layout)
 {
     Vec4 pos;
     Vec4 dir;
-    float *goal = getGoalPointDataByAreaIdx(w, W(int, 0x3C90), W(int, 0x3C8C));
+    float *goal = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
 
     if (goal == 0)
         return;
     vu0_sub4(dir, *(float **)(layout + 0x134), goal);
     dir[1] = 0;
     vu0_unit3(dir);
-    vu0_scale3(pos, dir, W(float, 0x3C84));
+    vu0_scale3(pos, dir, *(float *)&w->field3C84);
     vu0_add4(pos, pos, goal);
     pos[3] = 1.0f;
     dir[3] = 1.0f;
@@ -532,7 +530,7 @@ static void func_000FC1A0(UserPathWork *w, char *lay)
     }
 }
 
-static void func_000FC310(char *w, char *a, char *b)
+static void func_000FC310(UserPathWork *w, char *a, char *b)
 {
     VecQ pos;
     RootPoint *root;
@@ -545,10 +543,10 @@ static void func_000FC310(char *w, char *a, char *b)
     int sub;
     int goal;
 
-    if (W(int, 0x3C80) == 0)
+    if (w->field3C80 == 0)
         return;
-    area = W(int, 0x3C88);
-    sub = W(int, 0x3C8C);
+    area = w->link[0];
+    sub = w->link[1];
     sel = -1;
     root = getRootPointDataByAreaIdx(w, area, sub);
     child = getChildGoalPointIdxArrayByAreaIdx(w, area, sub);
@@ -556,7 +554,7 @@ static void func_000FC310(char *w, char *a, char *b)
     if (root == 0 || child == 0) {
         goal = -1;
     } else {
-        if (W(int, 0x3C78) == 0)
+        if (w->field3C78 == 0)
             pos.q = **(u_long128 **)(a + 0x134);
         else
             pos.q = **(u_long128 **)(b + 0x134);
@@ -569,26 +567,26 @@ static void func_000FC310(char *w, char *a, char *b)
         }
         goal = sel;
     }
-    if (W(int, 0x3C94) == W(int, 0x3C88) && W(int, 0x3C90) != -1 && W(int, 0x3C90) != goal) {
-        if (func_000FC4B8(w, a, b, W(int, 0x3C90), goal) == 0)
+    if (w->field3C94 == w->link[0] && w->link[2] != -1 && w->link[2] != goal) {
+        if (func_000FC4B8(w, a, b, w->link[2], goal) == 0)
             return;
-        W(int, 0x3C90) = goal;
-        W(int, 0x3C94) = W(int, 0x3C88);
+        w->link[2] = goal;
+        w->field3C94 = w->link[0];
         return;
     }
-    W(int, 0x3C90) = goal;
-    W(int, 0x3C94) = W(int, 0x3C88);
+    w->link[2] = goal;
+    w->field3C94 = w->link[0];
 }
 
-static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2)
+static int func_000FC4B8(UserPathWork *w, char *lay, char *lay2, int g1, int g2)
 {
-    float *a = getGoalPointDataByAreaIdx(w, g1, *(int *)(w + 0x3C8C));
-    float *b = getGoalPointDataByAreaIdx(w, g2, *(int *)(w + 0x3C8C));
+    float *a = getGoalPointDataByAreaIdx(w, g1, w->link[1]);
+    float *b = getGoalPointDataByAreaIdx(w, g2, w->link[1]);
     V4 pos;
 
     if (a == 0)
         return 1;
-    if (*(int *)(w + 0x3C78) == 0)
+    if (w->field3C78 == 0)
         pos.q = **(s128 **)(lay + 0x134);
     else
         pos.q = **(s128 **)(lay2 + 0x134);
