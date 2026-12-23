@@ -1,5 +1,6 @@
 /* User path work: passage list building over the four path tables, node search, attainment setters and
  * event lines. */
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "gamecore/path_work.h"
 #include "vu0.h"
@@ -67,7 +68,7 @@ extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, void *, int
 extern void ReconstructCollisionEdgeLinkDBVWallFinder(int, void *);
 extern int ClipEdgeLinkDBFinder(ClipHit *, void *, void *, int, float);
 extern float CalcDistancePointAnd2Point(void *, void *, void *);
-extern char *getSCRDataCtrlWork(int);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern int _getStopCtrlModeBaseMoveWork(char *);
 extern Point *getPointData(void *, int);
 extern Line *getLineData(void *, int);
@@ -1080,7 +1081,7 @@ static int func_000F4AC0(char *w, int owner)
                 W(int, 0x84) = a->area;
                 if (W(int, 0xE0) == 0) {
                     ObjCharacter *cls = GetCharacterClass(owner);
-                    if (cls->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner) + 0x3D10) && W(int, 0x380) != 0)
+                    if (cls->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner)->moveCtrl) && W(int, 0x380) != 0)
                         ((Passage *)getPassageWork(w, 0))->x18 = 1;
                 }
             }
@@ -2311,7 +2312,7 @@ static void func_000F7908(PathWork *g, int obj)
         g->goalArea = I(g, 0x420);
         if (g->attainMode == 0) {
             ObjCharacter *c = GetCharacterClass(obj);
-            if (c->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(obj) + 0x3D10)) {
+            if (c->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(obj)->moveCtrl)) {
                 if (g->count != 0)
                     ((Passage *)getPassageWork(g, 0))->x18 = 1;
             }
