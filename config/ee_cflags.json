@@ -118,6 +118,7 @@
   "src/xff/MANAGER/GetCollisionDBPlaneNormalZQuaternion.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionEdgePointerGlobalVerticalPlane.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetCollisionEdgePointerHVPlane.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/GetCollisionEdgePointerOtherSideDBData.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetGeometryPointerWithCollisionDBDataGlobalPoint.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetGeometryPointerWithCollisionEdgeGlobalPoint.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/GetNextSortObj.c": ["-fno-strict-aliasing"],
