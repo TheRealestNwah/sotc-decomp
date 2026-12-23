@@ -243,7 +243,7 @@ static void vif_code(uint32_t w)
     }
 }
 
-void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words)
+void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words, uint32_t at)
 {
     if (!vif.started)
         sdk_vif_reset();
@@ -257,7 +257,7 @@ void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words)
             if (vif.got == vif.need)
                 finish();
         } else if (vif.direct) {
-            if (vif.align && ((uintptr_t)data & 15))
+            if (vif.align && ((at + i) & 3))
                 continue;
             vif.align = 0;
             vif.qword[vif.qword_words++] = w;
