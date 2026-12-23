@@ -101,9 +101,9 @@ static Vec4 B_0018A540; /* rotation from -z to the lower leg vector */
 static Vec4 B_0018A550; /* rotation of the foot about its x axis */
 static int B_0018A560; /* foot node */
 
-static void func_00036190(void *boss);
-static void T_000361D0(void *character);
-static unsigned long func_0003B330(void *surface);
+static void deadBossShiftCallBack(void *boss);
+static void protoWallShiftCallBack(void *character);
+static unsigned long footGroundColJudge(void *surface);
 
 #define CP(d, s) (*(s128 *)(d) = *(s128 *)(s))
 #define NODE(f, node) ((OptionNode *)((char *)(f)->skeleton->options + (node)))
@@ -271,22 +271,22 @@ static inline void quatToMatrix(void *out, void *quat)
 
 void SCRBossDebugDeath(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, func_00036190);
+    RequestCharacterMotionShiftFunc(character, deadBossShiftCallBack);
 }
 
 void SCRMammothBreaksWall(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, T_000361D0);
+    RequestCharacterMotionShiftFunc(character, protoWallShiftCallBack);
 }
 
-static void func_00036190(void *boss)
+static void deadBossShiftCallBack(void *boss)
 {
     *(int *)(SCRGetBossWork(boss) + 0x44) = 0;
     *(int *)(SCRGetBossWork(boss) + 0xEC) = 1;
     scriptIntrSignal(ScrIntrDef_DEAD_BOSS);
 }
 
-static void T_000361D0(void *character)
+static void protoWallShiftCallBack(void *character)
 {
     _SCRStartLWS((int)GameObject_PROTO_WALL->obj, -1, 6, 0);
 }
@@ -372,7 +372,7 @@ static inline void axisRotate(float *q, int angle, float *axis)
 
 /* Fires an effect on the collision geometry's motion node: turns the hit rotation and direction into a position and
    rotation local to that node, with the effect's own offset and angles applied. */
-static void func_00036200(int character, char *geo, float *rot, float *dir, FootPrm *prm)
+static void playFootHitEffect(int character, char *geo, float *rot, float *dir, FootPrm *prm)
 {
     Vec4 q;
     Vec4 pos;
@@ -560,7 +560,7 @@ vu0_clear(out + 12);
 }
 
 /* Time until the foot's next switch frame in the motion, or -1. out gets the position it will have then. */
-static float func_000372D8(float *out, IkLegWork *f, float *opt)
+static float getFootSwitchTime(float *out, IkLegWork *f, float *opt)
 {
     struct {
         VecQ q;
@@ -822,8 +822,8 @@ static inline short findAngle(VecQ *pos, VecQ *diff, VecQ *axis, int direct, voi
 
 /* Finds how far the arms from a and from b can swing towards each other before hitting something: each side is
  * a five-step angle search, and the two results place outA and outB. */
-static int func_00037C90(VecQ *outA, VecQ *outB, VecQ *a, VecQ *b, VecQ *dir, float *world,
-                         float *inv, int direct, void *finder, float step1, float step0)
+static int findFreeArcEnds(VecQ *outA, VecQ *outB, VecQ *a, VecQ *b, VecQ *dir, float *world,
+                           float *inv, int direct, void *finder, float step1, float step0)
 {
     VecQ from;
     VecQ to;
@@ -949,7 +949,7 @@ static inline int isDirect(FootPrm *prm)
     return prm->direct;
 }
 
-static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, float *pos, int on)
+static void updateFootArc(IkLegWork *f, int keep, FootPrm *prm, float *quat, float *pos, int on)
 {
     Vec4 ofs;
     Vec4 q;
@@ -1015,15 +1015,15 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 int direct = prm->direct;
                 void *db = direct ? (void *)(chr->finderGroups + prm->id) : chr->finder;
 
-                *len = func_000372D8(p1, f, data != 0 ? ofs : 0);
+                *len = getFootSwitchTime(p1, f, data != 0 ? ofs : 0);
                 if (0.0f < *len) {
                     CP(arc->p0, hold);
                     CP(tgt, arc->p0);
                     if (character_ikcolsearch(hit, prm->mode, p1, f->dir, (float *)(chr->position), f->world[0],
                                               f->inv[0], direct, prm->near, -prm->far, db)) {
                         CP(p1, hit[4]);
-                        func_00037C90((VecQ *)arc->t0, (VecQ *)arc->t1, (VecQ *)arc->p0, (VecQ *)p1,
-                                      (VecQ *)f->dir, f->world[0], f->inv[0], direct, db, prm->step, 0.05f);
+                        findFreeArcEnds((VecQ *)arc->t0, (VecQ *)arc->t1, (VecQ *)arc->p0, (VecQ *)p1,
+                                        (VecQ *)f->dir, f->world[0], f->inv[0], direct, db, prm->step, 0.05f);
                     }
                 }
             } else {
@@ -1031,7 +1031,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 cur[1] -= 0.1f;
                 if (st[1] == 0) {
                     Vec4 now;
-                    float t = func_000372D8(now, f, data != 0 ? ofs : 0) / *len;
+                    float t = getFootSwitchTime(now, f, data != 0 ? ofs : 0) / *len;
 
                     arcPoint(tgt, arc->p0, arc->p1, arc->t0, arc->t1, 1.0f <= t ? 0.0f : 1.0f - t);
                 } else {
@@ -1104,7 +1104,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 if (chr->accessSwitch && ((MotionState *)chr->anim)->prevFrame != 0.0f) {
                     *time = 0.0f;
                     if (dldResolve(&prm->effect))
-                        func_00036200(obj, (char *)hit, q, (float *)plane, prm);
+                        playFootHitEffect(obj, (char *)hit, q, (float *)plane, prm);
                 }
             }
             wk->hit = 1;
@@ -1246,7 +1246,7 @@ static inline float remainingTime(ObjCharacter *chr)
 
 /* Moves the pinned foot of a character's IK towards its target: the target is clipped into the judge volumes and onto
    the ground, and the foot follows it with a limited acceleration. */
-static void func_000396F0(float *quat, float *pos, IkLegWork *f)
+static void updatePinnedFoot(float *quat, float *pos, IkLegWork *f)
 {
     Vec4 inv[4];
     Vec4 want;
@@ -1322,7 +1322,7 @@ static void func_000396F0(float *quat, float *pos, IkLegWork *f)
 
                     if (ClipCollisionDirectCallBack(hit, &best, tgt,
                                                     chr->finderGroups + chr->type, 0, 0, 0,
-                                                    func_0003B330, 0))
+                                                    footGroundColJudge, 0))
                         *(s128 *)tgt = hit[4];
                 }
             }
@@ -1433,7 +1433,7 @@ void nico_IK_footPosCalc(IkLegWork *f)
         fl = noHit & 1;
         data = dldResolve(f->ref);
     } while (once);
-    func_00038238(f, z, (FootPrm *)data, quat, pos, fl);
+    updateFootArc(f, z, (FootPrm *)data, quat, pos, fl);
 }
 
 /* The same for a leaf connected directly to its leg. */
@@ -1492,7 +1492,7 @@ void nico_IK_footPosCalcLeafDirectConnect(IkLegWork *f)
     fl = 1;
     fl = noHit & fl;
     data = dldResolve(f->ref);
-    func_00038238(f, 1, (FootPrm *)data, quat, pos, fl);
+    updateFootArc(f, 1, (FootPrm *)data, quat, pos, fl);
 }
 
 void nico_IK_footPosCalc_AimPositionXZ(IkLegWork *f)
@@ -1500,8 +1500,8 @@ void nico_IK_footPosCalc_AimPositionXZ(IkLegWork *f)
     Vec4 v[2];
     float *dp;
 
-    func_000396F0(v[0], dp = v[1], f);
-    func_00038238(f, 0, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
+    updatePinnedFoot(v[0], dp = v[1], f);
+    updateFootArc(f, 0, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
 }
 
 void nico_IK_footPosCalcLeafDirectConnect_AimPositionXZ(IkLegWork *f)
@@ -1509,8 +1509,8 @@ void nico_IK_footPosCalcLeafDirectConnect_AimPositionXZ(IkLegWork *f)
     Vec4 v[2];
     float *dp;
 
-    func_000396F0(v[0], dp = v[1], f);
-    func_00038238(f, 1, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
+    updatePinnedFoot(v[0], dp = v[1], f);
+    updateFootArc(f, 1, (FootPrm *)dldResolveReload((unsigned int *)dldResolve(f->ref)), v[0], dp, 1);
 }
 
 static inline void getAddSubPosition(float *out, IkLegWork *leg, float *v)
@@ -1795,7 +1795,7 @@ void SCRSetCharacterObjPinAttackIKTargetInfo(void *object, int index, const VecQ
     }
 }
 
-static unsigned long func_0003B330(void *surface)
+static unsigned long footGroundColJudge(void *surface)
 {
     return (*GetCollisionDBAttributeAdr(surface) >> 46) & 1;
 }

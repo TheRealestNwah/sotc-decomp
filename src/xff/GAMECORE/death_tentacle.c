@@ -89,12 +89,12 @@ extern void GAMEUTIL_set_auto_get_flag_boss_interest_position(int);
 extern void meshObjectFree(void *object);
 extern int isysJumpSubThread();
 
-static void func_00046AD0(Strand *o, Spline *w);
-static void func_0004AFD8(void *unused, Strand *set);
-static int func_0004B048(int a, int b, int c, int d);
-static void func_0004B090(void *arg);
-static void T_0004B0B0(void);
-static void func_0004B128(Strand *w);
+static void setAttackPath(Strand *o, Spline *w);
+static void strandDelete(void *unused, Strand *set);
+static int strandStart(int a, int b, int c, int d);
+static void swarmStart(void *arg);
+static void swarmDelete(void);
+static void strandMain(Strand *w);
 
 #define F(p, o) (*(float *)((char *)(p) + (o)))
 #define I(p, o) (*(int *)((char *)(p) + (o)))
@@ -151,7 +151,7 @@ static inline void initTrack(Spline *t)
 }
 
 /* Clears the three tracks and the three vectors after them. */
-static void func_00044BD0(Motion *set)
+static void initStrandMotion(Motion *set)
 {
     initTrack(&set->path);
     initTrack(&set->offset);
@@ -308,7 +308,7 @@ static inline void place(Strand *o, char *dir, char *base, char *out, char *offs
 /* Places two points (axis from the normal, differential quaternion, rotated offset plus base), then
  * takes their distance. The rotate asm has no "memory" clobber, so sp+N is recomputed, and the empty volatile asm after
  * the axis copy keeps the sq out of the jal delay slot. The pinned temps give the Original's registers. */
-static void func_00044D08(Strand *o, Motion *w)
+static void updateStrandHead(Strand *o, Motion *w)
 {
     place(o, w->path.vel.f, w->path.pos.f, w->head.f, w->offset.pos.f);
     place(o, w->path.vel.f, w->path.vel.f, w->headVel.f, w->offset.vel.f);
@@ -354,7 +354,7 @@ static inline void rotate_450B8(void *v, void *in, void *q)
 
 /* State 5 tests the distance to the layout position and the direction relative to the rotated Z axis.
  * State 7 tests speed and distance, and state 9 waits for the group. */
-static void func_000450B8(Strand *o)
+static void updateStrandState(Strand *o)
 {
 
     switch (o->state) {
@@ -501,7 +501,7 @@ static inline void lookQuat(ActorVec *q, ActorVec *from, ActorVec *at, ActorVec 
 
 /* Starts a path actor at a spot next to its source, or at a random one when there is no geometry, and turns it
  * to look at the source. */
-static void func_00045458(Strand *o, Swarm *src, int n)
+static void startStrandPath(Strand *o, Swarm *src, int n)
 {
     *(s128 *)&o->center = *(s128 *)&o->above = *(s128 *)&src->pos;
     o->emerging = 1;
@@ -600,7 +600,7 @@ static inline void quatRotB(Vec4 *out, Vec4 *quat0, Vec4 *vec)
 /* Builds the rotation that turns the normal toward the point above the center (seen from the origin), writes the
  * halfway point of the rotated arc to out and the unit direction to the target to dir. The empty asm on half and acs
  * stops gcc keeping 0.5f in $f20 across the acos call. */
-static void func_000456D8(Strand *o, Vec4 *out0, Vec4 *dir)
+static void getStrandTurnTarget(Strand *o, Vec4 *out0, Vec4 *dir)
 {
     register Vec4 *out __asm__("$16") = out0;
     Vec4 q;
@@ -665,7 +665,7 @@ static void func_000456D8(Strand *o, Vec4 *out0, Vec4 *dir)
 /* Builds a frame from the direction to the target, finds where the circle of radius r around the start is
  * tangent to the target, and fills the acceleration work area at w. The $s1/$s0 pins with an empty asm between them
  * compute w->c's address first; the $t1 pin sets up the C3 call's sixth argument first. */
-static float func_00045A20(Strand *o, Spline *w, Vec4 *tgt, float r, float spd)
+static float setTangentPath(Strand *o, Spline *w, Vec4 *tgt, float r, float spd)
 {
     Vec4 dn;
     Vec4 z;
@@ -845,7 +845,7 @@ static inline void vblend(void *out, void *b, int k)
 /* Path-follow state init: scales the heading by lastSpeed / speed, draws two random unit vectors, sets the
  * end position and the end velocity (blended 0.8/0.2), and sets up the accelerations. The blend factor's bits
  * are pinned to $t0 and the 0.1 store to $f1. */
-static void func_00045F40(Strand *o, Spline *w)
+static void setWanderPath(Strand *o, Spline *w)
 {
     Vec4 a;
     Vec4 b;
@@ -895,7 +895,7 @@ static inline s128 *layoutPos(char *obj)
 /* The $t1 pin sets up AI_GetAccelC3XYZ's sixth argument first, o is pinned to $s3, new_var breaks the w->endVel
  * CSE and the do/while (0) fixes a store order. Reading the first layout position through an inline helper and a.f[1]
  * through a pointer give the Original's copy order. */
-static void func_000461E8(char *o_in, Spline *w)
+static void setApproachPath(char *o_in, Spline *w)
 {
     register Strand *o __asm__("$19") = o_in;
     Vec4 dir;
@@ -1015,7 +1015,7 @@ static inline float getTime_46580(void *p0, void *v0, void *p1, void *v1, float 
 
 /* Starts a path that swings past the target at path.pos: turns away from it to the side it isn't on, steps the
  * position, sets the start and end speeds, and gets the travel time and accelerations. */
-static void func_00046580(Strand *o, Spline *w)
+static void setSwingPastPath(Strand *o, Spline *w)
 {
     Vec4 pos;
     Vec4 dir;
@@ -1083,7 +1083,7 @@ static const Vec4F sLayoutOffset = {{ -0.02f, 0.1f, 0.0f, 0.0f }};
 /* Path-follow init: rotates an offset and ZUnitVectorInv by the layout's quaternion, builds the two control
  * points, gets and clamps the travel time and sets up the accelerations. Register tricks: rotate without the "memory"
  * clobber, the barrier before the worldPos load, the pins, and getTime's argument order (p0, v0, p1, v1). */
-static void func_00046AD0(Strand *o, Spline *w)
+static void setAttackPath(Strand *o, Spline *w)
 {
     Vec4 pos;
     Vec4 dir;
@@ -1130,8 +1130,8 @@ static void func_00046AD0(Strand *o, Spline *w)
     AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
-/* Path-follow init like func_00046AD0, with the travel time len / pathSpeed. pp is pinned to $s1. */
-static void func_00046F48(Strand *o, Spline *w)
+/* Path-follow init like setAttackPath, with the travel time len / pathSpeed. pp is pinned to $s1. */
+static void setAttackPathAtSpeed(Strand *o, Spline *w)
 {
     Vec4 tmp;
     Vec4 dir;
@@ -1174,8 +1174,8 @@ static void func_00046F48(Strand *o, Spline *w)
     AI_GetAccelB3XYZ(w->b.f, w->startVel.f, w->endVel.f, w->startPos.f, w->endPos.f, w->c.f, w->duration);
 }
 
-/* Path-follow init like func_00046F48, keeping the travel time at dt * speed or more. pp is pinned to $s1. */
-static void func_00047278(Strand *o, Spline *w)
+/* Path-follow init like setAttackPathAtSpeed, keeping the travel time at dt * speed or more. pp is pinned to $s1. */
+static void setAttackPathMinTime(Strand *o, Spline *w)
 {
     Vec4 tmp;
     Vec4 pos;
@@ -1214,7 +1214,7 @@ static void func_00047278(Strand *o, Spline *w)
 
 /* Path-follow state entry: when state changes, resets the per-state fields and sets up the new state. Two
  * function-level Vec4 slots are shared by states 1 and 4; b is a plain s128 so its address isn't CSE'd across calls. */
-static void func_00047570(Strand *o)
+static void enterStrandState(Strand *o)
 {
   Vec4 a;
   s128 b;
@@ -1240,7 +1240,7 @@ static void func_00047570(Strand *o)
       o->taperIndex = 0;
       o->taperMoves = 0;
       w = &o->motion;
-      func_00044BD0(w);
+      initStrandMotion(w);
       o->done = 0;
       o->x80 = 2;
       o->lastSpeed = (o->speed = 0.1f);
@@ -1272,7 +1272,7 @@ static void func_00047570(Strand *o)
       w->path.startVel.q = o->normal.q;
       w->path.startPos.q = o->origin.q;
       vu0_clear(o->motion.path.endAccel.f);
-      func_000456D8(o, o->motion.path.endPos.f, &b);
+      getStrandTurnTarget(o, o->motion.path.endPos.f, &b);
       vu0_scale4(o->motion.path.endVel.f, &b, 2.0f);
       w->path.pos.q = o->origin.q;
       w->path.vel.q = ZeroVector.q;
@@ -1298,7 +1298,7 @@ static void func_00047570(Strand *o)
 
     case 2:
       o->stateTime = 5.0f;
-      func_00045F40(o, &o->motion.path);
+      setWanderPath(o, &o->motion.path);
       return;
 
     case 3:
@@ -1312,7 +1312,7 @@ static void func_00047570(Strand *o)
       o->speed = 3.0f;
       o->offsetSpeed = 3.0f;
       o->stateTime = 5.0f;
-      func_00044D08(o, &o->motion);
+      updateStrandHead(o, &o->motion);
       p = &o->motion.offset;
       vu0_clear(p);
       vu0_clear(o->motion.offset.b.f);
@@ -1339,7 +1339,7 @@ static void func_00047570(Strand *o)
       o->offsetSpeed = 3.0f;
       a.q = o->motion.path.pos.q;
       b = *(*((s128 **) (GetLayoutClass(o->target) + 0x134)));
-      o->stateTime = func_00045A20(o, w4, &b, 2.0f, 3.0f);
+      o->stateTime = setTangentPath(o, w4, &b, 2.0f, 3.0f);
       a.q = o->motion.path.pos.q;
       break;
     }
@@ -1362,7 +1362,7 @@ static void func_00047570(Strand *o)
       Spline *p;
       o->stateTime = o->motion.path.duration;
       o->speed = 1.0f;
-      func_00044D08(o, &o->motion);
+      updateStrandHead(o, &o->motion);
       p = &o->motion.offset;
       vu0_clear(p);
       vu0_clear(o->motion.offset.b.f);
@@ -1399,7 +1399,7 @@ static void func_00047570(Strand *o)
 /* Path-follow state update: when A0 < A4 re-derives the heading, randomises it by f21, scales it and refreshes
  * the accelerations, then updates position and velocity. The floats go straight into the qmtc2 asm as "r" operands, so
  * gcc schedules the mfc1 itself. Setting s5 after the second accel call fixes most argument-move order. */
-static void func_000479F0(Strand *o, Spline *p, float f21, float f22, float f20)
+static void resteerPath(Strand *o, Spline *p, float f21, float f22, float f20)
 {
     struct {
         Vec n;
@@ -1468,7 +1468,7 @@ static void func_000479F0(Strand *o, Spline *p, float f21, float f22, float f20)
     AI_GetVelocity3XYZ(fp, p, s5, s6, s3, p->elapsed);
 }
 
-static int func_00047C78(Strand *ai)
+static int stepPath(Strand *ai)
 {
     float *key = (float *)(ai->motion.path.a.f);
 
@@ -1491,10 +1491,10 @@ static int func_00047C78(Strand *ai)
 }
 
 /* Path-follow step: updates velocity, advances the path cursor (reached) and, when it changes, scans the path
- * for the next point that fits, picks a random duration and calls func_000479F0. The scan loop has its own qa2/lim2,
+ * for the next point that fits, picks a random duration and calls resteerPath. The scan loop has its own qa2/lim2,
  * the pointer its asm reads is an explicit copy qc (kept distinct by an empty "+r" asm), and gv sits in a do/while (0)
  * to schedule that copy. */
-static void func_00047D88(Strand *o)
+static void stepOffsetPath(Strand *o)
 {
     Spline *w;
     int old;
@@ -1559,15 +1559,15 @@ static void func_00047D88(Strand *o)
         if (!(o->motion.reached < o->pointCount))
             return;
         o->motion.lastHead.q = *(s128 *)q50;
-        ((void (*)(char *, char *, char *, char *))func_00047278)(o, w, w->endPos.f, qc);
+        ((void (*)(char *, char *, char *, char *))setAttackPathMinTime)(o, w, w->endPos.f, qc);
     } else {
-        func_00046F48(o, w);
+        setAttackPathAtSpeed(o, w);
     }
-    func_00047C78(o);
+    stepPath(o);
     r = AI_GetRandomRange(0.3f, 0.6f);
     {
         float k = 20.0f;
-        func_000479F0(o, &o->motion.offset2, r, r * 3.1415927f / k, k);
+        resteerPath(o, &o->motion.offset2, r, r * 3.1415927f / k, k);
     }
 }
 
@@ -1584,7 +1584,7 @@ static inline void UV(char *p, float a, float b)
 /* Per-state AI update: picks random timings, steers the velocity work areas and in state 3 aims a random point
  * around the target. The inline wrappers keep gcc from holding float constants across calls; cases 5-7 have their own
  * locals. */
-static void func_00048008(Strand *o)
+static void execStrandMotion(Strand *o)
 {
     Vec4 p;
     Vec4 d;
@@ -1593,20 +1593,20 @@ static void func_00048008(Strand *o)
     float B;
     float C;
 
-    func_000450B8(o);
-    func_00047570(o);
+    updateStrandState(o);
+    enterStrandState(o);
     switch (o->state) {
     case 1:
         B = RR(0.7f, 0.9f);
         UV(&o->speed, 3.0f, 10.0f);
         if (o->speed < 0.1f)
             o->speed = 0.1f;
-        func_00047C78(o);
+        stepPath(o);
         UV(&o->offsetSpeed, 2.0f, 2.0f);
         A = o->offsetSpeed;
         UV(&o->offsetSize, B, 1.0f);
         B = o->offsetSize;
-        func_000479F0(o, &o->motion.offset, B, B * 3.1415926f / A, A);
+        resteerPath(o, &o->motion.offset, B, B * 3.1415926f / A, A);
         o->interest.q = o->center.q;
         o->interest.f[1] = o->motion.path.pos.f[1];
         break;
@@ -1617,8 +1617,8 @@ static void func_00048008(Strand *o)
         UV(&o->speed, 3.0f, 10.0f);
         if (o->speed < 0.1f)
             o->speed = 0.1f;
-        func_00047C78(o);
-        func_000479F0(o, &o->motion.offset, B, B * 3.1415926f / A, A);
+        stepPath(o);
+        resteerPath(o, &o->motion.offset, B, B * 3.1415926f / A, A);
         o->interest.q = o->center.q;
         o->interest.f[1] = o->motion.path.pos.f[1];
         break;
@@ -1636,14 +1636,14 @@ static void func_00048008(Strand *o)
             vu0_scale4(&p, &p, A / vu0_length3b(&p));
             vu0_add3(&p, o->motion.head.f, &p);
             p.f[3] = 1.0f;
-            func_00045A20(o, w, &p, B, C);
+            setTangentPath(o, w, &p, B, C);
         }
-        func_00047C78(o);
+        stepPath(o);
         o->interest.q = o->center.q;
         o->interest.f[1] = o->motion.path.pos.f[1];
         break;
     case 4:
-        func_00047C78(o);
+        stepPath(o);
         o->interest.q = o->center.q;
         o->interest.f[1] = o->motion.path.pos.f[1];
         break;
@@ -1655,10 +1655,10 @@ static void func_00048008(Strand *o)
         UV(&o->offsetSpeed, 15.0f, 50.0f);
         B = o->offsetSpeed;
         UV(&o->pathSpeed, 25.0f, 3.0f);
-        func_000461E8(o, &o->motion.path);
-        func_00047C78(o);
+        setApproachPath(o, &o->motion.path);
+        stepPath(o);
         D = A * 3.1415926f;
-        func_000479F0(o, &o->motion.offset, A, D / B, B);
+        resteerPath(o, &o->motion.offset, A, D / B, B);
         o->interest.q = o->motion.path.pos.q;
         break;
     }
@@ -1667,10 +1667,10 @@ static void func_00048008(Strand *o)
         B = 20.0f;
         A = RR(0.3f, 0.6f);
         UV(&o->pathSpeed, 25.0f, 10.0f);
-        func_00046580(o, &o->motion.path);
-        func_00047C78(o);
+        setSwingPastPath(o, &o->motion.path);
+        stepPath(o);
         D = A * 3.1415926f;
-        func_000479F0(o, &o->motion.offset, A, D / B, B);
+        resteerPath(o, &o->motion.offset, A, D / B, B);
         break;
     }
     case 7: {
@@ -1678,17 +1678,17 @@ static void func_00048008(Strand *o)
         B = 20.0f;
         A = RR(0.3f, 0.6f);
         UV(&o->pathSpeed, 25.0f, 10.0f);
-        func_00046AD0(o, &o->motion.path);
-        func_00047C78(o);
+        setAttackPath(o, &o->motion.path);
+        stepPath(o);
         D = A * 3.1415926f;
-        func_000479F0(o, &o->motion.offset2, A, D / B, B);
+        resteerPath(o, &o->motion.offset2, A, D / B, B);
         break;
     }
     case 8:
-        func_00047D88(o);
+        stepOffsetPath(o);
         break;
     }
-    func_00044D08(o, &o->motion);
+    updateStrandHead(o, &o->motion);
 }
 
 static inline void scale(StripVec *out, StripVec *v, float f)
@@ -1705,7 +1705,7 @@ static inline void scale(StripVec *out, StripVec *v, float f)
 
 /* Ribbon strip builder: transforms each path point by the camera matrix and writes two vertices per point,
  * offset sideways by half the point width (w), with the depth of the transformed point. */
-static void func_00048558(Strand *o, StripVec *out)
+static void buildStrandStrip(Strand *o, StripVec *out)
 {
     StripVec cur;
     StripVec a;
@@ -1761,7 +1761,7 @@ static void func_00048558(Strand *o, StripVec *out)
 
 static const char sBossWorm[] = "boss_worm";
 
-static void func_000487E0(Strand *o, char *v)
+static void drawStrandStrip(Strand *o, char *v)
 {
     float m[16] __attribute__((aligned(16)));
     int s;
@@ -1836,7 +1836,7 @@ static inline char *cell2(int id, int row, int col)
 
 /* Rebuilds a ribbon mesh along the point list of an AI trail object, facing the camera; prev and next are the
  * neighbouring meshes and start is the first point. */
-static void func_00048A78(Strand *o, int mesh, int prev, int next, int start)
+static void buildStrandMesh(Strand *o, int mesh, int prev, int next, int start)
 {
     Vec4 p;
     Vec4 cur;
@@ -1925,7 +1925,7 @@ static void func_00048A78(Strand *o, int mesh, int prev, int next, int start)
     iosCopyMatrix(GetMeshClass(mesh)->tbl[GetMeshClass(mesh)->cur] + 0x40, UnitMatrix);
 }
 
-static void func_00049198(Strand *w, int a1, int a2, int level)
+static void updateStrandMeshes(Strand *w, int a1, int a2, int level)
 {
     int i;
     int n;
@@ -1949,7 +1949,7 @@ static void func_00049198(Strand *w, int a1, int a2, int level)
                 more = 1;
             }
             if (w->meshes[i] != 0)
-                ((void (*)(Strand *, void *, void *, void *, int, int))func_00048A78)(w, w->meshes[i], prev, next,
+                ((void (*)(Strand *, void *, void *, void *, int, int))buildStrandMesh)(w, w->meshes[i], prev, next,
                     ofs, more);
             prev = w->meshes[i];
             ofs += 0x1D;
@@ -1972,8 +1972,8 @@ static void func_00049198(Strand *w, int a1, int a2, int level)
             }
         }
     } else if (w->flat == 1) {
-        func_00048558(w, w->vertices);
-        func_000487E0(w, w->vertices);
+        buildStrandStrip(w, w->vertices);
+        drawStrandStrip(w, w->vertices);
     }
 }
 
@@ -2037,7 +2037,7 @@ static inline void place_49350(Vec4 *out, Strand *o, void *base, void *v, void *
 
 /* Moves the points of an AI trail: each follows the one before it at a fixed distance and turns towards it by a
  * limited angle. The count + 1 points come from the object's path or its point history. */
-static void func_00049350(Strand *o, int count)
+static void moveStrandPoints(Strand *o, int count)
 {
     Vec4 dir;
     Vec4 move;
@@ -2207,7 +2207,7 @@ static inline void rotate_49DA0(void *out, void *quat, void *v)
 /* Advances the animation cursors along the key list. With emerging clear, moves the fractional cursors on by one
  * step, clamped to the key count, and returns the next key. Otherwise walks the keys from n until one lies behind the
  * object (y < 0): *p gets how far. */
-static int func_00049DA0(Strand *o, float *p, int n)
+static int findStrandExitPoint(Strand *o, float *p, int n)
 {
     Vec v[1];
     s128 quat[1];
@@ -2269,14 +2269,14 @@ static inline void add4(float *d, float *a, float *b)
 }
 
 /* The VU0 blocks are written at the call site so the pinned register variables reach the asm operands. */
-static void func_00049FF8(Strand *p)
+static void emergeStrandPoints(Strand *p)
 {
     float t[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
     float q[4] __attribute__((aligned(16)));
     float s;
     float u[4] __attribute__((aligned(16)));
-    int idx = func_00049DA0(p, u, p->outCount);
+    int idx = findStrandExitPoint(p, u, p->outCount);
     register char *base __asm__("$6");
     int i;
 
@@ -2337,7 +2337,7 @@ static void func_00049FF8(Strand *p)
 /* Ribbon update: when the frame time is nonzero, computes the direction to the layout position, moves and
  * rebuilds the points, sets each point's width (0.1 up to the start, 0.5 past the end, linear between) and advances the
  * timers. */
-static int func_0004A150(Strand *o)
+static int updateStrand(Strand *o)
 {
     int i;
     int t0;
@@ -2371,9 +2371,9 @@ static int func_0004A150(Strand *o)
         } else {
             vu0_clear(&o->targetVel);
         }
-        func_00048008(o);
-        func_00049350(o, o->motion.reached);
-        func_00049FF8(o);
+        execStrandMotion(o);
+        moveStrandPoints(o, o->motion.reached);
+        emergeStrandPoints(o);
         pts = o->points;
         bi = (int)o->taperStart;
         t0 = bi + 1;
@@ -2395,7 +2395,7 @@ static int func_0004A150(Strand *o)
         g = o->motion.reached;
     } else
         g = o->motion.reached;
-    func_00049198(o, o->points, o->pointCount, g);
+    updateStrandMeshes(o, o->points, o->pointCount, g);
     if (gcGlobalVar.animeDelta == 0.0f)
         return 0;
     memcpy(o->lastPoints, o->points, o->pointCount << 4);
@@ -2432,7 +2432,7 @@ static inline char *cellAt(int a1, int pass, int r, int c)
 }
 
 /* Sets up both row tables of a ribbon mesh: v is the row, u alternates between the columns, and the normal is +z. */
-static void func_0004A3D0(int unused, int a1, int a2)
+static void initStrandMeshTexCoord(int unused, int a1, int a2)
 {
     union { float f[4]; s128 q; } col = { { 255.0f, 255.0f, 255.0f, 127.0f } };
     int pass, r, c;
@@ -2462,7 +2462,7 @@ static void func_0004A3D0(int unused, int a1, int a2)
 /* Starts an AI trail object: waits for the first object, allocates its two point lists, builds the ribbon meshes
  * and fills the points along a random direction. m starts as the rootPtn address: the store is dead, but it places the
  * address load as in the Original. */
-static void func_0004A760(Strand *o, int heap, Swarm *d, int lev)
+static void initStrand(Strand *o, int heap, Swarm *d, int lev)
 {
     Vec4 step;
     int i;
@@ -2523,12 +2523,12 @@ static void func_0004A760(Strand *o, int heap, Swarm *d, int lev)
                     m = meshCreate(rootPtn, 2, 30, 1, 0);
                 }
                 if (m != 0)
-                    func_0004A3D0(o, m, k);
+                    initStrandMeshTexCoord(o, m, k);
                 o->meshes[j] = m;
             }
             o->vertices = 0;
         }
-        func_00045458(o, d, lev);
+        startStrandPath(o, d, lev);
         o->interest.q = o->center.q;
         o->interest.f[1] = o->origin.f[1];
         o->drift.f[0] = (2.0f * iosGetRandom()) - 1.0f;
@@ -2570,7 +2570,7 @@ static void func_0004A760(Strand *o, int heap, Swarm *d, int lev)
 /* set when the tentacle could not be created */
 static int D_0017A9B0 = 0;
 
-static void func_0004AA98(Swarm *c)
+static void swarmMain(Swarm *c)
 {
     int thr;
     int i;
@@ -2624,7 +2624,7 @@ static void func_0004AA98(Swarm *c)
             size += c->meshWorkSize;
         if (k >= 3 && iosGetMallocRootPtnRemainSize() <= 0xFFFFF)
             break;
-        obj = createScriptObj(func_0004B048, 0, rootPtn, 0x2000, size, 8, thr, 0);
+        obj = createScriptObj(strandStart, 0, rootPtn, 0x2000, size, 8, thr, 0);
         if (obj == 0)
             break;
         t = c->strands;
@@ -2637,9 +2637,9 @@ static void func_0004AA98(Swarm *c)
                 t = t->next;
             t->next = s;
         }
-        func_0004A760(s, obj->f0, c, k);
+        initStrand(s, obj->f0, c, k);
         setScriptObjArgument(obj, s);
-        SetScriptObjDeleteCallBackFunc(obj, func_0004AFD8, s);
+        SetScriptObjDeleteCallBackFunc(obj, strandDelete, s);
         scrRunM(1);
         k++;
     }
@@ -2698,7 +2698,7 @@ void CreateDeathTentacle(int target)
   calcPair(&pr, 0xCA, 0x3C, 0x3A);
   new_var2 = 0x65;
   dmg = effectGetDamageWork(&dw);
-  obj = createScriptObj(func_0004B090, 0, rootPtn, 0x2000, 0x26A, 8, target, 0);
+  obj = createScriptObj(swarmStart, 0, rootPtn, 0x2000, 0x26A, 8, target, 0);
   if (obj == 0)
   {
     D_0017A9B0 = 1;
@@ -2719,7 +2719,7 @@ void CreateDeathTentacle(int target)
   w->strands = 0;
   w->ready = 0;
   w->interest.q = (w->pos.q = *(*((s128 **) (GetLayoutClass(target) + (new_var = 0x134)))));
-  SetScriptObjDeleteCallBackFunc(obj, T_0004B0B0, w);
+  SetScriptObjDeleteCallBackFunc(obj, swarmDelete, w);
   setScriptObjArgument(obj, w);
   GAMEUTIL_set_auto_get_flag_boss_interest_position(0);
   GAMEUTIL_set_custom_boss_interest_position(&w->interest);
@@ -2734,7 +2734,7 @@ int CheckDeathTentacle(void)
     return 1;
 }
 
-static void func_0004AFD8(void *unused, Strand *set)
+static void strandDelete(void *unused, Strand *set)
 {
     Swarm *swarm = set->swarm;
     int i;
@@ -2746,9 +2746,9 @@ static void func_0004AFD8(void *unused, Strand *set)
     }
 }
 
-static int func_0004B048(int a, int b, int c, int d)
+static int strandStart(int a, int b, int c, int d)
 {
-    return isysJumpSubThread((int)func_0004B128, a, c, d);
+    return isysJumpSubThread((int)strandMain, a, c, d);
 }
 
 int AI_GetDeathTentWorkSize(Swarm *arg0, int arg1)
@@ -2762,12 +2762,12 @@ int AI_GetDeathTentWorkSize(Swarm *arg0, int arg1)
     return var_v1;
 }
 
-static void func_0004B090(void *arg)
+static void swarmStart(void *arg)
 {
-    isysJumpSubThread(func_0004AA98, arg);
+    isysJumpSubThread(swarmMain, arg);
 }
 
-static void T_0004B0B0(void)
+static void swarmDelete(void)
 {
     GAMEUTIL_set_auto_get_flag_boss_interest_position(1);
 }
@@ -2800,14 +2800,14 @@ int AI_GetBaseWorkSize(int arg0, int arg1)
     return var_v1;
 }
 
-static void func_0004B128(Strand *w)
+static void strandMain(Strand *w)
 {
     Swarm *c = w->swarm;
 
     while (c->ready == 0)
         scrRunM(1);
     for (;;) {
-        w->finished = func_0004A150(w);
+        w->finished = updateStrand(w);
         scrRunM(1);
     }
 }

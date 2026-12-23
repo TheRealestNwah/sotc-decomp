@@ -31,24 +31,24 @@ extern void GAMEUTIL_set_parameter_move_angle(float *, float, float, float, floa
 
 extern float GAMEUTIL_update_and_get_move_angle(void *, float, float);
 
-static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current,
+static float getOffsetByInput(int *direction, void *move, float near, float far, float value, float current,
     float center, float max, float min);
-static float func_0000E010(NicoYawPitchCntrl *c, float limit);
-static float func_0000E0B8(float yaw, NicoYawPitchCntrl *c);
-static float func_0000E158(NicoYawPitchCntrl *c, float x);
-static float func_0000E198(float x, NicoYawPitchCntrl *c);
-static float func_0000E1D8(void *out, int on, int lock, int left, int right, float range, float d, float cur,
+static float getMaxBaseYaw(NicoYawPitchCntrl *c, float limit);
+static float getMinBaseYaw(float yaw, NicoYawPitchCntrl *c);
+static float getMaxBasePitch(NicoYawPitchCntrl *c, float x);
+static float getMinBasePitch(float x, NicoYawPitchCntrl *c);
+static float updateBaseMoveSpeed(void *out, int on, int lock, int left, int right, float range, float d, float cur,
     float accel, float maxv, float brake, int unused, float scale, float angle, float in, float lim);
-static float func_0000E370(int on, int lock, int left, int right, float range, float d, float scale);
-static float func_0000E3E8(float a, float b, float x, NicoYawPitchCntrl *c);
-static float func_0000E468(float yaw, float add, float base, NicoYawPitchCntrl *c);
+static float getBaseMoveTarget(int on, int lock, int left, int right, float range, float d, float scale);
+static float addBasePitch(float a, float b, float x, NicoYawPitchCntrl *c);
+static float addBaseYaw(float yaw, float add, float base, NicoYawPitchCntrl *c);
 
-static void func_0000DAF0(NicoYawPitchCntrl *c);
-extern void func_0000DAF0_noarg() __asm__("func_0000DAF0");
-static void func_0000DB18(float *a, float *b, float x, float y);
-static void func_0000DCF8(NicoYawPitchCntrl *c, float a, float b);
-static void func_0000DD58(float *outA, float *outB, NicoYawPitchCntrl *c);
-static void func_0000DDC0(NicoYawPitchCntrl *c, float value);
+static void clearInputHistory(NicoYawPitchCntrl *c);
+extern void func_0000DAF0_noarg() __asm__("clearInputHistory");
+static void normalizeStickInput(float *a, float *b, float x, float y);
+static void addInputHistory(NicoYawPitchCntrl *c, float a, float b);
+static void getInputHistoryAverage(float *outA, float *outB, NicoYawPitchCntrl *c);
+static void setOffsetPitchByInput(NicoYawPitchCntrl *c, float value);
 
 void constructor_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c)
 {
@@ -96,7 +96,7 @@ void constructor_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c)
     c->yawScale = 1.0f;
 }
 
-static void func_0000C820(NicoYawPitchCntrl *p, float dt)
+static void setOffsetYawByInput(NicoYawPitchCntrl *p, float dt)
 {
     float yaw = p->baseYaw;
     float max = p->offsetYawMax;
@@ -133,7 +133,7 @@ static void func_0000C820(NicoYawPitchCntrl *p, float dt)
             }
         }
     }
-    r = func_0000DEC0(&p->yawDir, p->yawMove, p->yawNear, p->yawFar, dt, p->offsetYaw, p->offsetYawCenter, max, min);
+    r = getOffsetByInput(&p->yawDir, p->yawMove, p->yawNear, p->yawFar, dt, p->offsetYaw, p->offsetYawCenter, max, min);
     p->yawAtMin = 0;
     p->offsetYaw = r;
     p->yawAtMax = 0;
@@ -150,7 +150,7 @@ static inline int isCcw(float d)
     return 0;
 }
 
-static void func_0000C9E8(NicoYawPitchCntrl *c, float f, float *v)
+static void updateBaseYawMove(NicoYawPitchCntrl *c, float f, float *v)
 {
     float m = 0.0f, am;
     float r = 1.0f;
@@ -164,12 +164,12 @@ static void func_0000C9E8(NicoYawPitchCntrl *c, float f, float *v)
     if (lim == 1) {
         if (isCcw(GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(c->centerYaw, yaw)) == 1) {
             if (c->useMaxYaw == 1) {
-                m = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(yaw, func_0000E010(c, yaw));
+                m = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(yaw, getMaxBaseYaw(c, yaw));
                 if (m < 0.0f)
                     m = 0.0f;
             }
         } else if (c->useMinYaw == 1) {
-            m = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(yaw, func_0000E0B8(yaw, c));
+            m = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(yaw, getMinBaseYaw(yaw, c));
             if (0.0f < m)
                 m = 0.0f;
         }
@@ -180,16 +180,17 @@ static void func_0000C9E8(NicoYawPitchCntrl *c, float f, float *v)
             r = powf(GAMEUTIL_get_dist_ratio(am, 0.0f, c->baseYawSlowRange), c->baseYawSlowPower);
         }
     }
-    c->baseYawMove = func_0000E1D8(&c->baseYawVel, c->baseYawEnable, c->stopBase, c->yawAtMax, c->yawAtMin, c->yawFar,
+    c->baseYawMove = updateBaseMoveSpeed(&c->baseYawVel, c->baseYawEnable, c->stopBase, c->yawAtMax, c->yawAtMin,
+                                         c->yawFar,
         f, c->baseYawVel, v[0], v[1], v[2], c->yawDir, v[3], GAMEUTIL_get_cur_velocity_move_angle(c->yawMove), m, r);
     c->baseYawMove = update_base_yaw_nico_yaw_pitch_cntrl(c, c->baseYawMove);
 }
 
-static void func_0000CBA0(NicoYawPitchCntrl *c, float *v, float f)
+static void updateBasePitchMove(NicoYawPitchCntrl *c, float *v, float f)
 {
     float pitch = c->basePitch;
-    float up = GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(pitch, func_0000E158(c, pitch));
-    float dn = GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(pitch, func_0000E198(pitch, c));
+    float up = GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(pitch, getMaxBasePitch(c, pitch));
+    float dn = GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(pitch, getMinBasePitch(pitch, c));
     float m = 0.0f, am, r;
 
     if (up < 0.0f)
@@ -203,7 +204,8 @@ static void func_0000CBA0(NicoYawPitchCntrl *c, float *v, float f)
     if (m < 0.0f)
         am = -m;
     r = powf(GAMEUTIL_get_dist_ratio(am, 0.0f, c->basePitchSlowRange), c->basePitchSlowPower);
-    c->basePitchMove = func_0000E1D8(&c->basePitchVel, c->basePitchEnable, c->stopBase, c->pitchAtMax, c->pitchAtMin,
+    c->basePitchMove = updateBaseMoveSpeed(&c->basePitchVel, c->basePitchEnable, c->stopBase, c->pitchAtMax,
+                                           c->pitchAtMin,
         c->pitchFar, f, c->basePitchVel, v[4], v[5], v[6], c->pitchDir, v[7],
         GAMEUTIL_get_cur_velocity_move_angle(c->pitchMove), m, r);
     c->basePitchMove = update_base_pitch_nico_yaw_pitch_cntrl(c, c->basePitchMove);
@@ -265,7 +267,7 @@ int is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c,
 
 void reset_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c)
 {
-    func_0000DAF0(c);
+    clearInputHistory(c);
     c->active = 0;
     c->stopBase = 0;
     c->yawAtMin = 0;
@@ -471,21 +473,21 @@ void doit_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float yaw, float pitch)
             yaw = -yaw;
         if (c->flipPitch == 1)
             pitch = -pitch;
-        func_0000DB18(&a, &b, yaw, pitch);
+        normalizeStickInput(&a, &b, yaw, pitch);
         do {
-            func_0000DCF8(c, a, b);
-            func_0000DD58(&y, &p, c);
-            func_0000C820(c, y);
-            func_0000DDC0(c, p);
+            addInputHistory(c, a, b);
+            getInputHistoryAverage(&y, &p, c);
+            setOffsetYawByInput(c, y);
+            setOffsetPitchByInput(c, p);
         } while (0);
-        func_0000C9E8(c, a, m);
-        func_0000CBA0(c, m, b);
+        updateBaseYawMove(c, a, m);
+        updateBasePitchMove(c, m, b);
     }
 }
 
 void end_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c)
 {
-    func_0000DAF0(c);
+    clearInputHistory(c);
     c->active = 0;
     c->stopBase = 0;
     c->yawAtMin = 0;
@@ -526,7 +528,7 @@ float update_base_yaw_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float fparg0) {
 
     if (is_enable_base_yaw_rot_nico_yaw_pitch_cntrl(c) == 1) {
         temp_f20 = c->baseYaw;
-        temp_f0 = func_0000E468(temp_f20, fparg0, temp_f20, c);
+        temp_f0 = addBaseYaw(temp_f20, fparg0, temp_f20, c);
         c->baseYaw = temp_f0;
         return GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(temp_f20, temp_f0);
     }
@@ -539,7 +541,7 @@ float update_base_pitch_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float fparg0)
 
     if (is_enable_base_pitch_rot_nico_yaw_pitch_cntrl(c) == 1) {
         temp_f20 = c->basePitch;
-        temp_f0 = func_0000E3E8(temp_f20, fparg0, temp_f20, c);
+        temp_f0 = addBasePitch(temp_f20, fparg0, temp_f20, c);
         c->basePitch = temp_f0;
         return GAMEUTIL_get_move_radi_from_pitch1_to_pitch2(temp_f20, temp_f0);
     }
@@ -553,11 +555,11 @@ float get_max_min_clip_base_yaw_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float
 
     if (c->limitYaw == 1) {
         if (c->useMaxYaw == 1)
-            max = func_0000E010(c, base);
+            max = getMaxBaseYaw(c, base);
         else
             max = GAMEUTIL_increase_yaw(0, base, c->maxYawRange);
         if (c->useMinYaw == 1)
-            min = func_0000E0B8(base, c);
+            min = getMinBaseYaw(base, c);
         else
             min = GAMEUTIL_increase_yaw(0, c->centerYaw, c->minYawRange);
         r = GAMEUTIL_increase_yaw_limit_clip(0, 0, yaw, 0.0f, max, min);
@@ -568,8 +570,8 @@ float get_max_min_clip_base_yaw_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float
 
 static inline float clip_pitch(NicoYawPitchCntrl *c, float pitch)
 {
-    float max = func_0000E158(c, 0.0f);
-    float min = func_0000E198(0.0f, c);
+    float max = getMaxBasePitch(c, 0.0f);
+    float min = getMinBasePitch(0.0f, c);
 
     return GAMEUTIL_increase_pitch_limit_clip(0, 0, pitch, 0.0f, max, min);
 }
@@ -648,14 +650,14 @@ float get_merge_pitch_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *p)
 }
 
 /* Clears the input history. */
-static void func_0000DAF0(NicoYawPitchCntrl *c)
+static void clearInputHistory(NicoYawPitchCntrl *c)
 {
     c->histCount = 0;
     memset(c->hist, 0, sizeof(c->hist));
 }
 
 /* Differs from the inline normInput above, so both stay. */
-static void func_0000DB18(float *a, float *b, float x, float y)
+static void normalizeStickInput(float *a, float *b, float x, float y)
 {
     float v[4] __attribute__((aligned(16)));
     float m;
@@ -689,7 +691,7 @@ static void func_0000DB18(float *a, float *b, float x, float y)
     }
 }
 
-static void func_0000DCF8(NicoYawPitchCntrl *c, float a, float b)
+static void addInputHistory(NicoYawPitchCntrl *c, float a, float b)
 {
     int i;
 
@@ -704,7 +706,7 @@ static void func_0000DCF8(NicoYawPitchCntrl *c, float a, float b)
 }
 
 /* Average of the input history. */
-static void func_0000DD58(float *outA, float *outB, NicoYawPitchCntrl *c)
+static void getInputHistoryAverage(float *outA, float *outB, NicoYawPitchCntrl *c)
 {
     float a = 0.0f;
     float b = 0.0f;
@@ -724,7 +726,7 @@ static void func_0000DD58(float *outA, float *outB, NicoYawPitchCntrl *c)
     *outB = b / c->histCount;
 }
 
-static void func_0000DDC0(NicoYawPitchCntrl *c, float value)
+static void setOffsetPitchByInput(NicoYawPitchCntrl *c, float value)
 {
     float base = c->basePitch;
     float max = c->offsetPitchMax;
@@ -741,9 +743,9 @@ static void func_0000DDC0(NicoYawPitchCntrl *c, float value)
         if (0 < min)
             min = 0;
     }
-    result = func_0000DEC0(&c->pitchDir, c->pitchMove, c->pitchNear, c->pitchFar, value, c->offsetPitch,
+    result = getOffsetByInput(&c->pitchDir, c->pitchMove, c->pitchNear, c->pitchFar, value, c->offsetPitch,
         c->offsetPitchCenter, max,
-                           min);
+                              min);
     c->pitchAtMin = 0;
     c->offsetPitch = result;
     c->pitchAtMax = 0;
@@ -753,8 +755,9 @@ static void func_0000DDC0(NicoYawPitchCntrl *c, float value)
         c->pitchAtMin = 1;
 }
 
-static float func_0000DEC0(int *direction, void *move, float near, float far, float value, float current, float center,
-                           float max, float min)
+static float getOffsetByInput(int *direction, void *move, float near, float far, float value, float current,
+                              float center,
+                              float max, float min)
 {
     float ratio = GAMEUTIL_get_dist_ratio(value < 0 ? -value : value, near, far);
     float target;
@@ -781,7 +784,7 @@ static float func_0000DEC0(int *direction, void *move, float near, float far, fl
     return current + GAMEUTIL_update_and_get_move_angle(move, diff, gcGlobalVar.gameDelta);
 }
 
-static float func_0000E010(NicoYawPitchCntrl *c, float limit)
+static float getMaxBaseYaw(NicoYawPitchCntrl *c, float limit)
 {
     if (c->useMaxYaw == 1 && isCcw(GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(c->centerYaw, limit)) == 1)
         return GAMEUTIL_increase_yaw_limit_clip(0, 0, c->maxYaw, -c->offsetYawMax, c->maxYaw,
@@ -789,7 +792,7 @@ static float func_0000E010(NicoYawPitchCntrl *c, float limit)
     return GAMEUTIL_increase_yaw(0, c->maxYaw, -c->offsetYawMax);
 }
 
-static float func_0000E0B8(float yaw, NicoYawPitchCntrl *c)
+static float getMinBaseYaw(float yaw, NicoYawPitchCntrl *c)
 {
     if (c->useMinYaw == 1) {
         int ok = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(c->centerYaw, yaw) >= 0.0f;
@@ -801,19 +804,19 @@ static float func_0000E0B8(float yaw, NicoYawPitchCntrl *c)
     return GAMEUTIL_increase_yaw(0, c->minYaw, -c->offsetYawMin);
 }
 
-static float func_0000E158(NicoYawPitchCntrl *c, float x)
+static float getMaxBasePitch(NicoYawPitchCntrl *c, float x)
 {
     return GAMEUTIL_increase_pitch_limit_clip(0, 0, c->maxPitch, -c->offsetPitchMax, DEG2RAD(85.0f), x);
 }
 
-static float func_0000E198(float x, NicoYawPitchCntrl *c)
+static float getMinBasePitch(float x, NicoYawPitchCntrl *c)
 {
     return GAMEUTIL_increase_pitch_limit_clip(0, 0, c->minPitch, -c->offsetPitchMin, x, -DEG2RAD(85.0f));
 }
 
-static float func_0000E1D8(void *out, int on, int lock, int left, int right, float range, float d, float cur,
+static float updateBaseMoveSpeed(void *out, int on, int lock, int left, int right, float range, float d, float cur,
     float accel,
-                           float maxv, float brake, int unused, float scale, float angle, float in, float lim)
+                                 float maxv, float brake, int unused, float scale, float angle, float in, float lim)
 {
     float spd = cur;
     float target;
@@ -822,7 +825,7 @@ static float func_0000E1D8(void *out, int on, int lock, int left, int right, flo
 
     if (cur < 0.0f)
         spd = -cur;
-    target = func_0000E370(on, lock, left, right, range, d, scale);
+    target = getBaseMoveTarget(on, lock, left, right, range, d, scale);
     if (spd <= target)
         vel = GAMEUTIL_get_new_velocity(spd, accel, maxv, target, gcGlobalVar.gameDelta);
     else
@@ -841,32 +844,32 @@ static float func_0000E1D8(void *out, int on, int lock, int left, int right, flo
     return *(float *)out * gcGlobalVar.gameDelta;
 }
 
-static float func_0000E370(int on, int lock, int left, int right, float range, float d, float scale)
+static float getBaseMoveTarget(int on, int lock, int left, int right, float range, float d, float scale)
 {
     if (on == 1 && lock == 0 && (left == 1 || right == 1))
         return GAMEUTIL_get_dist_ratio(d < 0.0f ? -d : d, range, 1.0f) * scale;
     return 0.0f;
 }
 
-static float func_0000E3E8(float a, float b, float x, NicoYawPitchCntrl *c)
+static float addBasePitch(float a, float b, float x, NicoYawPitchCntrl *c)
 {
-    float hi = func_0000E158(c, x);
-    float lo = func_0000E198(x, c);
+    float hi = getMaxBasePitch(c, x);
+    float lo = getMinBasePitch(x, c);
 
     return GAMEUTIL_increase_pitch_limit_clip(0, 0, a, b, hi, lo);
 }
 
-static float func_0000E468(float yaw, float add, float base, NicoYawPitchCntrl *c)
+static float addBaseYaw(float yaw, float add, float base, NicoYawPitchCntrl *c)
 {
     float max, min;
 
     if (c->limitYaw == 1) {
         if (c->useMaxYaw == 1)
-            max = func_0000E010(c, base);
+            max = getMaxBaseYaw(c, base);
         else
             max = GAMEUTIL_increase_yaw(0, c->centerYaw, c->maxYawRange);
         if (c->useMinYaw == 1)
-            min = func_0000E0B8(base, c);
+            min = getMinBaseYaw(base, c);
         else
             min = GAMEUTIL_increase_yaw(0, c->centerYaw, c->minYawRange);
         return GAMEUTIL_increase_yaw_limit_clip(0, 0, yaw, add, max, min);

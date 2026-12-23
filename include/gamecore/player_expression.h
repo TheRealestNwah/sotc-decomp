@@ -1,7 +1,7 @@
 #ifndef GAMECORE_PLAYER_EXPRESSION_H
 #define GAMECORE_PLAYER_EXPRESSION_H
 
-/* One expression type's parameters, set by func_00081FF0; angles in degrees. */
+/* One expression type's parameters, set by initExpressionParam; angles in degrees. */
 typedef struct {
     float speed;
     float yaw;

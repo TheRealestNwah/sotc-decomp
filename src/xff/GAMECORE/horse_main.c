@@ -8,29 +8,30 @@
 
 /* The ridden horse's script: setup, per-frame control, wall avoidance and boss fight movement. */
 
-static void func_00056C60(HorseWork *w);
-static void func_00058000(int obj, char *d);
-static int func_0005A028(char *a, int *b, char *c, char *d, float f);
-static int func_0005A320(int obj, float *in, char *d, float ang);
-static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int flag, float *p60, char *ctrl,
-                         unsigned int *scr, float thr, float *outDist, float *outAng);
-static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip,
-                         int flag, int *out, float *slot, char *ctrl, float f16, float *outDist, float *outAng);
-static int func_0005B0E8(void);
-static int func_0005BA00(void *surface);
-static int func_0005BA88(void *surface);
-static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0,
-                         float f1, float f2, float f3, float f4, Owner *owner, int s7, int fp);
-static void func_0005BD98(void *obj, float *dist, float *angle, float *target, float *dir);
+static void horseUpdate(HorseWork *w);
+static void horseControl(int obj, char *d);
+static int horseSlowDownCheck(char *a, int *b, char *c, char *d, float f);
+static int horseTurnInPlace(int obj, float *in, char *d, float ang);
+static int horseStopAtWall(int obj, char *geom, u_long128 *pos, int useGeom, int flag, float *p60, char *ctrl,
+                           unsigned int *scr, float thr, float *outDist, float *outAng);
+static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip,
+                             int flag, int *out, float *slot, char *ctrl, float f16, float *outDist, float *outAng);
+static int isPadIdle(void);
+static int horseWallColJudge(void *surface);
+static int horseWallColJudgeNoWater(void *surface);
+static int horseTurnFromNearestWall(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot,
+                                    float f0,
+                                    float f1, float f2, float f3, float f4, Owner *owner, int s7, int fp);
+static void getWallDistAngle(void *obj, float *dist, float *angle, float *target, float *dir);
 int nico_hydeHorseByNearClip(void *a, int b);
-static void func_0005BFF0(HorseWork *w);
-static int T_0005C0C0(char *a, int *b);
+static void horseMain(HorseWork *w);
+static int edgeFinderFilter(char *a, int *b);
 
-/* func_0005BB30 passes func_0005ABD8 its pointers first and floats last, which sets up the arguments in the
-   Original's order. */
+/* horseTurnFromNearestWall passes horseTurnFromWall its pointers first and floats last, which sets up the
+   arguments in the Original's order. */
 typedef int (*WallFunc)(void *, void *, void *, int, int, State *, void *, void *, float, float, float, float, float,
                         int, int);
-#define WALL ((WallFunc)func_0005ABD8)
+#define WALL ((WallFunc)horseTurnFromWall)
 
 extern void initInterestWork(int, char *);
 extern int updateInterestWork(void *, void *, int);
@@ -50,7 +51,7 @@ void home_sound(void)
    collision teleport and the user path (passage work) bookkeeping. */
 #define ANIMSPD(o) (GetAnimationClass(o)->motion != 0 ? GetAnimationClass(o)->motion->hpRate : 0.0f)
 
-static void func_00056C60(HorseWork *w)
+static void horseUpdate(HorseWork *w)
 {
     struct {
         char hit[0x50];
@@ -129,7 +130,7 @@ static void func_00056C60(HorseWork *w)
     setFreezeHorseCtrlWork(w->script.moveCtrl, 0);
 }
 
-/* Allocates and initialises the ridden horse's script work, then hands over to func_0005BFF0. */
+/* Allocates and initialises the ridden horse's script work, then hands over to horseMain. */
 void nico_horseRStart(void)
 {
     int th = isysGetThisSubThread();
@@ -150,7 +151,7 @@ void nico_horseRStart(void)
     cc = GetCharacterClass(th);
     if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {
         SetCollisionEdgeLinkDBFinderCollectStatus((void *)((ObjCharacter *)cc)->edgeLinkDB, 0, 0, YUnitVector,
-                (void (*)(void))T_0005C0C0, 3.0f);
+                (void (*)(void))edgeFinderFilter, 3.0f);
         cc[0xAA0] = 1;
         cc[0xB10] = 1;
     }
@@ -180,9 +181,9 @@ void nico_horseRStart(void)
     w->repeatAccelTime = 0.0f;
     w->deathAreaTime = 0.0f;
     w->forcedKeys = 0;
-    SetCharacterObjControlBypassFunc(th, (void (*)(void))func_00058000);
+    SetCharacterObjControlBypassFunc(th, (void (*)(void))horseControl);
     scrRunM(1);
-    isysJumpSubThread((void (*)(void))func_0005BFF0, w);
+    isysJumpSubThread((void (*)(void))horseMain, w);
 }
 
 /* Keeps the horse circling a boss: clamps the boss-local position to the given ring and aims at it. */
@@ -369,7 +370,7 @@ void nico_horseBodyExpression(int obj)
 #define IS_RUN(m) (ControlMode_HORSE_RUN == (m) || ControlMode_HORSE_TURN_RUN == (m))
 #define ATTR(g) (nico_GetGeometryPointerAttr(g) & 0x7C000000)
 
-static void func_00058000(int obj, char *d)
+static void horseControl(int obj, char *d)
 {
     Vec4 hit0[5];
     Vec4 hit1[5];
@@ -489,7 +490,7 @@ static void func_00058000(int obj, char *d)
     } else {
         w->repeatAccelTime = 0.0f;
     }
-    if (self != (int)cc->controlSource && func_0005B0E8() != 0) {
+    if (self != (int)cc->controlSource && isPadIdle() != 0) {
         w->slowDownTime = w->slowDownTime + DT;
         if (PRM->slowDownWait < w->slowDownTime && ControlMode_HORSE_DEFAULT != MODE) {
             CTRL |= BIT(ScriptCtrlDef_SCRSlowDown);
@@ -637,7 +638,7 @@ static void func_00058000(int obj, char *d)
 
                 if (ATTR(g) == 0x08000000 || pass == 1) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[0]);
+                        horseSlowDownCheck(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[0]);
                         ((CtrlInput *)fp)->trigger34 = 0;
                         w->walkShiftUp = 0;
                         CTRL &= ~BIT(ScriptCtrlDef_SCRHorseShiftUp);
@@ -649,7 +650,7 @@ static void func_00058000(int obj, char *d)
                     }
                 } else if (ATTR(g) == 0x0C000000 || pass == 2) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[1]);
+                        horseSlowDownCheck(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[1]);
                         if (ControlMode_HORSE_RUN_N == MODE || ControlMode_HORSE_TURN_RUN_N == MODE ||
                             ControlMode_HORSE_RUN == MODE || ControlMode_HORSE_TURN_RUN == MODE) {
                             ((CtrlInput *)fp)->trigger34 = 0;
@@ -661,7 +662,7 @@ static void func_00058000(int obj, char *d)
                     }
                 } else if (ATTR(g) == 0x10000000) {
                     if (ControlMode_HORSE_DEFAULT != MODE && ControlMode_HORSE_TURN != MODE) {
-                        func_0005A028(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[2]);
+                        horseSlowDownCheck(ccw, (int *)fp, sel, d, PRM->groundMaxSpeed[2]);
                     }
                 }
                 if ((ATTR(g) == 0x08000000 || ATTR(g) == 0x0C000000) && sel != 0) {
@@ -727,8 +728,8 @@ static void func_00058000(int obj, char *d)
                     rad = r * 1.05f;
                     center[3] = 1.0f;
                     cnt = collectObjs(&gcGlobalVar.collisionGroups[OBJ_HORSE], objs, 32, center, rad);
-                    cb = func_0005BA88;
-                    cb3 = func_0005BA00;
+                    cb = horseWallColJudgeNoWater;
+                    cb3 = horseWallColJudge;
                     for (i = 0; i < 3; i++) {
                         hit = 0;
                         if (cnt > 0) {
@@ -785,7 +786,7 @@ static void func_00058000(int obj, char *d)
                                 (dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRAccel ||
                                  dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseShiftUp ||
                                  dldResolve((unsigned int *)(sel + 4)) == (char *)ScriptCtrlDef_SCRHorseSuperShiftUp)) {
-                                if (func_0005A750(self, (char *)hit0, (u_long128 *)edge, hitA, hitB, fp, d,
+                                if (horseStopAtWall(self, (char *)hit0, (u_long128 *)edge, hitA, hitB, fp, d,
                                         (unsigned int *)sel, PRM->standWallDist, &dist, &ang) != 0) {
                                     ((CtrlInput *)fp)->trigger34 = 0;
                                     ((CtrlInput *)fp)->on38 = 0;
@@ -803,12 +804,14 @@ static void func_00058000(int obj, char *d)
                             }
                         } else if (ControlMode_HORSE_WALK == m || ControlMode_HORSE_TURN_WALK == m) {
                             if (slip != 0) {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->walkSlipWall.avoidDist, PRM->walkSlipWall.touchDist,
                                     PRM->walkSlipWall.stopDist, PRM->walkSlipWall.stopAngle, PRM->slipWallStopDist,
                                     (Owner *)d, (int)&dist, (int)&ang);
                             } else {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->walkWall.avoidDist, PRM->walkWall.touchDist,
                                     PRM->walkWall.stopDist, PRM->walkWall.stopAngle, PRM->wallStopDist, (Owner *)d,
                                     (int)&dist, (int)&ang);
@@ -829,12 +832,14 @@ static void func_00058000(int obj, char *d)
                             }
                         } else if (ControlMode_HORSE_RUN_N == m || ControlMode_HORSE_TURN_RUN_N == m) {
                             if (slip != 0) {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->trotSlipWall.avoidDist, PRM->trotSlipWall.touchDist,
                                     PRM->trotSlipWall.stopDist, PRM->trotSlipWall.stopAngle, PRM->slipWallStopDist,
                                     (Owner *)d, (int)&dist, (int)&ang);
                             } else {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->trotWall.avoidDist, PRM->trotWall.touchDist,
                                     PRM->trotWall.stopDist, PRM->trotWall.stopAngle, PRM->wallStopDist, (Owner *)d,
                                     (int)&dist, (int)&ang);
@@ -857,7 +862,7 @@ static void func_00058000(int obj, char *d)
                                     if (lim <= fabsf(GetPlaneSlopeDegree(plane))) {
                                         HorseParam *pr;
 
-                                        func_0005BD98((void *)self, &tdist, &tang, target, plane);
+                                        getWallDistAngle((void *)self, &tdist, &tang, target, plane);
                                         pr = PRM;
                                         if (tdist < pr->dashWallDist) {
                                             float a = pr->dashWallAngle * 0.017453293f;
@@ -887,12 +892,14 @@ static void func_00058000(int obj, char *d)
                                 goto done;
                             }
                             if (slip != 0) {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->runSlipWall.avoidDist, PRM->runSlipWall.touchDist,
                                     PRM->runSlipWall.stopDist, PRM->runSlipWall.stopAngle, PRM->slipWallStopDist,
                                     (Owner *)d, (int)&dist, (int)&ang);
                             } else {
-                                res = func_0005BB30((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1, hitA, hitB,
+                                res = horseTurnFromNearestWall((void *)self, (Geo *)hit0, (Quad *)edge, (Geo *)hit1,
+                                                               hitA, hitB,
                                     hit3, (Slot *)fp, PRM->runWall.avoidDist, PRM->runWall.touchDist,
                                     PRM->runWall.stopDist, PRM->runWall.stopAngle, PRM->wallStopDist, (Owner *)d,
                                     (int)&dist, (int)&ang);
@@ -916,7 +923,7 @@ static void func_00058000(int obj, char *d)
                             target[1] = 0.0f;
                             vu0_normalize3(target, target);
                             da = adjustAnglePI(w->wallHeading - iosGetATan2fExact(target[0], target[2]));
-                            if (((int (*)(int, float, float *, char *))func_0005A320)(self, da, fp, d) == 0) {
+                            if (((int (*)(int, float, float *, char *))horseTurnInPlace)(self, da, fp, d) == 0) {
                                 if (ControlMode_HORSE_TURN_WALK == MODE) {
                                     res = 3;
                                     CTRL |= BIT(ScriptCtrlDef_SCRGoF);
@@ -957,7 +964,7 @@ end:
    (zeroing the input fields and clearing the shift-up, repeat-accelerate and kicked control bits) and sets the
    slow-down bit. The 64-bit control word goes through a long/int union so it may alias the int stores before it,
    which keeps its load after them. */
-static int func_0005A028(char *a, int *b, char *c, char *d, float f)
+static int horseSlowDownCheck(char *a, int *b, char *c, char *d, float f)
 {
     unsigned int *h;
 
@@ -993,7 +1000,7 @@ static int func_0005A028(char *a, int *b, char *c, char *d, float f)
 #define WFU(m) (((LI *)&w->m)->f)
 #define CTRLU (((LI *)&((CharaControl *)d)->scriptBits)->l)
 
-static int func_0005A320(int obj, float *in, char *d, float ang)
+static int horseTurnInPlace(int obj, float *in, char *d, float ang)
 {
     HorseWork *w;
     ObjCharacter *cc;
@@ -1089,8 +1096,8 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
 }
 
 /* Wall ahead while walking: if the slope is steep enough, sets StopL/StopR by the side of the wall normal (with
-   the same hold timer as func_0005A320) and returns 1. */
-static int func_0005A750(int obj, char *geom, u_long128 *pos, int useGeom, int flag, float *p60, char *ctrl,
+   the same hold timer as horseTurnInPlace) and returns 1. */
+static int horseStopAtWall(int obj, char *geom, u_long128 *pos, int useGeom, int flag, float *p60, char *ctrl,
         unsigned int *scr,
                   float thr, float *outDist, float *outAng)
 {
@@ -1182,7 +1189,7 @@ ret0:
    reacts, records the new heading (wallHeading) and turns towards it. */
 #define CTRLBIT(d, def) ((int)(((d) >> (def)->status) & 1))
 #define DEG 0.017453293f
-static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip,
+static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *obj, void *plane, void *tgt, int skip,
         int flag, int *out, float *slot, char *ctrl, float f16, float *outDist, float *outAng)
 {
     Vec4 v;
@@ -1206,7 +1213,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
     r = ai->param->wallAngle;
     if (skip != 0)
         r = 0;
-    func_0005BD98(obj, &dist, &ang, tgt, plane);
+    getWallDistAngle(obj, &dist, &ang, tgt, plane);
     if (0 <= ang)
         a = ang - (1.5707963f - r * DEG);
     else
@@ -1299,7 +1306,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
         vu0_normalize3(v, v);
         ai->wallHeading = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
         /* the angle goes second here, which sets up f12 before a1 */
-        ((int (*)(void *, float, float *, char *))func_0005A320)(obj, a, slot, ctrl);
+        ((int (*)(void *, float, float *, char *))horseTurnInPlace)(obj, a, slot, ctrl);
     }
     {
         /* Reading f again on the fall-through makes gcc annul the delay slot, as in the Original. */
@@ -1357,7 +1364,7 @@ static int func_0005ABD8(float f12, float f13, float f14, float f15, void *obj, 
 #define BTN(o) padOn(gcGlobalVar.button[((o) - 0x314) / 4])
 
 /* Returns 1 while the pad is idle: none of the ten game buttons held and both sticks centred. */
-static int func_0005B0E8(void)
+static int isPadIdle(void)
 {
     float lx, ly, rx, ry;
 
@@ -1458,7 +1465,7 @@ end:;
 }
 
 /* 1 unless the surface's attribute is one of the excluded materials or flags. */
-static int func_0005BA00(void *surface)
+static int horseWallColJudge(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long material = attribute & 0x7C000000UL;
@@ -1471,8 +1478,8 @@ static int func_0005BA00(void *surface)
     return 1;
 }
 
-/* As func_0005BA00, with two more excluded flag values. */
-static int func_0005BA88(void *surface)
+/* As horseWallColJudge, with two more excluded flag values. */
+static int horseWallColJudgeNoWater(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long material = attribute & 0x7C000000UL;
@@ -1486,9 +1493,10 @@ static int func_0005BA88(void *surface)
     return 1;
 }
 
-/* Wall check against the edge, object and attribute hits: runs func_0005ABD8 on the nearest one, then retries with
+/* Wall check against the edge, object and attribute hits: runs horseTurnFromWall on the nearest one, then retries with
    the previous control word and timer on a climbable-type surface. Returns 0, 1 or 2. */
-static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot, float f0,
+static int horseTurnFromNearestWall(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int hasB, int hasC, Slot *slot,
+                                    float f0,
         float f1, float f2, float f3, float f4,
                   Owner *owner, int s7, int fp)
 {
@@ -1540,7 +1548,7 @@ static int func_0005BB30(void *ctx, Geo *g1, Quad *quad, Geo *g3, int hasA, int 
 }
 
 /* Distance to target and the angle of the wall plane's direction in the horse's local frame. */
-static void func_0005BD98(void *obj, float *dist, float *angle, float *target, float *dir)
+static void getWallDistAngle(void *obj, float *dist, float *angle, float *target, float *dir)
 {
     ObjCharacter *chara = GetCharacterClass((int)obj);
     ObjLayout *layout = GetLayoutClass((int)obj);
@@ -1579,11 +1587,11 @@ int getHorseStandByMode(void)
 
 /* Horse script main loop: updates every frame, waiting while the stage area under the horse is not loaded or the
    AI is stopped. */
-static void func_0005BFF0(HorseWork *w)
+static void horseMain(HorseWork *w)
 {
     int th = isysGetThisSubThread();
     for (;;) {
-        func_00056C60(w);
+        horseUpdate(w);
         isysGetThisSubThread();
         scrRunM(1);
         if (w->advertise != 0 || opflowAdvertiseDemoStat == 2) {
@@ -1599,7 +1607,7 @@ static void func_0005BFF0(HorseWork *w)
 }
 
 /* Edge finder filter: emits an edge for each side of a wall face whose neighbour is not a wall face. */
-static int T_0005C0C0(char *a, int *b)
+static int edgeFinderFilter(char *a, int *b)
 {
     int cnt = 0;
     int max;
@@ -1655,7 +1663,7 @@ void nico_blankHorseStart(void)
     cc = GetCharacterClass(th);
     if ((void *)((ObjCharacter *)cc)->edgeLinkDB != 0) {
         SetCollisionEdgeLinkDBFinderCollectStatus((void *)((ObjCharacter *)cc)->edgeLinkDB, 0, 0, YUnitVector,
-                (void (*)(void))T_0005C0C0, 3.0f);
+                (void (*)(void))edgeFinderFilter, 3.0f);
         cc[0xAA0] = 1;
         cc[0xB10] = 1;
     }

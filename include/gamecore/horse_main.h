@@ -77,7 +77,7 @@ typedef struct {
     int n;
 } PathInfo;
 
-/* func_0005BB30 and func_0005ABD8 */
+/* horseTurnFromNearestWall and horseTurnFromWall */
 typedef struct {
     char pad0[8];
     float f8;
@@ -293,7 +293,7 @@ extern void DebugDispBox(float *, int);
 extern void glLoadIdentity(void);
 extern void glColor4f(float, float, float, float);
 
-/* The same with a volatile read of the handle, so func_0005A028 reloads it at every check like the Original. */
+/* The same with a volatile read of the handle, so horseSlowDownCheck reloads it at every check like the Original. */
 static inline char *dldResolveVolatile(unsigned int *h)
 {
     unsigned int v = *(volatile unsigned int *)h;
@@ -314,7 +314,7 @@ static inline float MAX(float a, float b)
     return (b <= a) ? (a) : (b);
 }
 
-/* func_00058000's clamps; their operand order differs from MIN and MAX. */
+/* horseControl's clamps; their operand order differs from MIN and MAX. */
 static inline float maxf(float a, float b)
 {
     return a <= b ? b : a;
@@ -505,7 +505,7 @@ static inline float vecDist(float *a, float *b)
     return length;
 }
 
-/* func_0005A750 keeps its own copies: register pins, a "memory" clobber on the quaternion matrix and vsqrt
+/* horseStopAtWall keeps its own copies: register pins, a "memory" clobber on the quaternion matrix and vsqrt
    as a raw word. */
 static inline float vdist(float *a, float *b)
 {
