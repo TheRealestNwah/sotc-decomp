@@ -23,7 +23,7 @@ typedef struct SlopeCntrl {
     char pad120[0x20];
     int x140;
     int x144;
-    char pad148[0x4];
+    float x148;
     int x14C;
     float x150;
     char pad154[0xC];

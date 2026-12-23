@@ -379,17 +379,17 @@ static void update_cliff_rise_slope(SlopeCntrl *p, void *a, void *dir, void *c, 
 {
     float dirv[4] __attribute__((aligned(16)));
     float yaw = GAMEUTIL_get_yaw_by_direction(dir);
-    float cur = *(float *)((char *)p + 0x148);
+    float cur = p->x148;
 
     if (cur == RO_00181044 || GAMEUTIL_get_difference_yaw_and_yaw(cur, yaw) >= 0.0523598753f)
-        *(float *)((char *)p + 0x148) = yaw;
-    GAMEUTIL_get_direction_by_yaw(dirv, *(float *)((char *)p + 0x148));
+        p->x148 = yaw;
+    GAMEUTIL_get_direction_by_yaw(dirv, p->x148);
     p->x02C = 0;
     p->x034 = 0;
     probe_cliff_rise(p, a, dir, c, f);
-    if (*(int *)((char *)p + 0x14C) == 1) {
-        *(float *)&p->x02C = *(float *)((char *)p + 0x174);
-        *(float *)&p->x034 = *(float *)((char *)p + 0x170);
+    if (p->x14C == 1) {
+        *(float *)&p->x02C = p->x174;
+        *(float *)&p->x034 = p->x170;
     }
 }
 
