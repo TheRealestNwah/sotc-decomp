@@ -1,3 +1,4 @@
+/* Refraction, of the whole frame and seen from under water. */
 #include "manager/refraction.h"
 
 typedef int sceVu0IVECTOR[4] __attribute__((aligned(16)));
@@ -24,6 +25,7 @@ extern void *getFogUnderWater(void);
 extern void iosSetRootDC(void);
 
 extern char rootPtn[];
+extern int D_00136124;
 extern float D_00136128;
 extern float D_0013612C;
 extern float D_00136130;
@@ -34,17 +36,61 @@ extern int D_00136140;
 extern float D_00136144;
 extern RefractionVertex *D_00136148;
 
-#define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk) \
-    ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24) | ((unsigned long)(fbmsk) << 32))
-#define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld) \
-    ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20) \
-     | ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34) \
-     | ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37) | ((unsigned long)(cpsm) << 51) \
-     | ((unsigned long)(csm) << 55) | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
+#define SCE_GS_SET_FRAME(fbp, fbw, psm, fbmsk)                                            \
+    ((unsigned long)(fbp) | ((unsigned long)(fbw) << 16) | ((unsigned long)(psm) << 24) | \
+     ((unsigned long)(fbmsk) << 32))
+#define SCE_GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                 \
+    ((unsigned long)(tbp) | ((unsigned long)(tbw) << 14) | ((unsigned long)(psm) << 20) |          \
+     ((unsigned long)(tw) << 26) | ((unsigned long)(th) << 30) | ((unsigned long)(tcc) << 34) |    \
+     ((unsigned long)(tfx) << 35) | ((unsigned long)(cbp) << 37) | ((unsigned long)(cpsm) << 51) | \
+     ((unsigned long)(csm) << 55) | ((unsigned long)(csa) << 56) | ((unsigned long)(cld) << 61))
 #define SCE_GS_SET_XYOFFSET(ofx, ofy) ((unsigned long)(ofx) | ((unsigned long)(ofy) << 32))
-#define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1) \
-    ((unsigned long)(scax0) | ((unsigned long)(scax1) << 16) | ((unsigned long)(scay0) << 32) \
-     | ((unsigned long)(scay1) << 48))
+#define SCE_GS_SET_SCISSOR(scax0, scax1, scay0, scay1)                                          \
+    ((unsigned long)(scax0) | ((unsigned long)(scax1) << 16) | ((unsigned long)(scay0) << 32) | \
+     ((unsigned long)(scay1) << 48))
+
+void refractionBegin(float brightness)
+{
+    int width;
+    int height;
+    int center = 0x800;
+    int texOfs = 4;
+
+    width = getDrawScreenWidth();
+    height = getDrawScreenHeight();
+    D_00136144 = brightness;
+    iosDlPushLayer(0x13);
+    gsRegBegin();
+    {
+        int fbp = getFrameBufferSizeFBP();
+        unsigned long frameWidth = 4UL << 16;
+        gsReg(0x4C, fbp | frameWidth);
+    }
+    gsReg(0x18, 0x0000780000007800);
+    gsReg(0x40, 0x00FF000000FF0000);
+    gsReg(0x4A, 0);
+    gsReg(0x3B, 0x0000008000000080);
+    gsReg(0x47, 0x31001);
+    gsReg(0x42, 0x44);
+    gsReg(0x14, 0x60);
+    {
+        sceVu0IVECTOR rect = {-center, -center, center * 2, center * 2};
+        sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
+        sceVu0IVECTOR uv = {texOfs, texOfs, width << 4, height << 4};
+
+        gsReg(6,
+              SCE_GS_SET_TEX0(getDrawBufferAddressTBP(), width / 64, 1, 9, 9, 1, 0, 0, 0, 0, 0, 0));
+        spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv, color, 0);
+    }
+    gsReg(0x47, 0x5000D);
+    gsReg(6, SCE_GS_SET_TEX0(getFrameBufferSizeTBP(), texOfs, 1, 8, 8, 1, 0, 0, 0, 0, 0, 0));
+    gsReg(0x4C, SCE_GS_SET_FRAME(getDrawBufferAddressFBP(), (width >> 6) & 0x3F, 0, 0));
+    gsReg(0x18, SCE_GS_SET_XYOFFSET((center - width / 2) << 4, (center - height / 2) << 4));
+    gsReg(0x40, SCE_GS_SET_SCISSOR(0, width - 1, 0, height - 1));
+    gsReg(8, 5);
+    gsRegEnd();
+    iosDlPopLayer();
+}
 
 void waterRefractionBegin(float brightness)
 {
@@ -70,21 +116,22 @@ void waterRefractionBegin(float brightness)
 
     /* Each pass reuses the same stack space for its sprite vectors. */
     {
-        sceVu0IVECTOR rect = { neg, neg, size, size };
-        sceVu0IVECTOR color = { 0x80, 0x80, 0x80, 0x80 };
-        sceVu0IVECTOR uv = { texOfs, texOfs, width << 4, height << 4 };
+        sceVu0IVECTOR rect = {neg, neg, size, size};
+        sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
+        sceVu0IVECTOR uv = {texOfs, texOfs, width << 4, height << 4};
 
         gsReg(0x4C, (unsigned long)getFrameBufferSizeFBP() | frameWidth);
         gsReg(0x18, 0x0000780000007800);
         gsReg(0x40, 0x00FF000000FF0000);
-        gsReg(6, SCE_GS_SET_TEX0(getDrawBufferAddressTBP(), width / 64, 1, 9, 9, 1, 0, 0, 0, 0, 0, 0));
+        gsReg(6,
+              SCE_GS_SET_TEX0(getDrawBufferAddressTBP(), width / 64, 1, 9, 9, 1, 0, 0, 0, 0, 0, 0));
         spriteTexFast(rect[0], rect[1], rect[2], rect[3], 0xFFFFFF, uv, color, 0);
     }
 
     {
-        sceVu0IVECTOR rect = { -0x400, -0x400, center, center };
-        sceVu0IVECTOR color = { 0x80, 0x80, 0x80, 0x80 };
-        sceVu0IVECTOR uv = { texOfs, texOfs, size, size };
+        sceVu0IVECTOR rect = {-0x400, -0x400, center, center};
+        sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
+        sceVu0IVECTOR uv = {texOfs, texOfs, size, size};
 
         gsReg(0x4C, (unsigned long)(getFrameBufferSizeFBP() + 0x20) | 0x20000);
         gsReg(0x18, 0x00007C0000007C00);
@@ -102,9 +149,9 @@ void waterRefractionBegin(float brightness)
     }
 
     {
-        sceVu0IVECTOR rect = { neg, neg, size, size };
-        sceVu0IVECTOR color = { 0x80, 0x80, 0x80, 0x80 };
-        sceVu0IVECTOR uv = { texOfs, texOfs, center, center };
+        sceVu0IVECTOR rect = {neg, neg, size, size};
+        sceVu0IVECTOR color = {0x80, 0x80, 0x80, 0x80};
+        sceVu0IVECTOR uv = {texOfs, texOfs, center, center};
 
         gsReg(0x4C, (unsigned long)getFrameBufferSizeFBP() | frameWidth);
         gsReg(0x18, 0x0000780000007800);
@@ -167,8 +214,9 @@ static void func_00021320(void)
     gsReg(0x47, 0x51001);
     gsReg(0x42, 0x44);
     gsReg(8, 5);
-    gsReg(1, (unsigned long)D_00136140 | ((unsigned long)D_00136140 << 8) | ((unsigned long)D_00136140 << 16) |
-                 ((unsigned long)D_STR_0013613C << 24) | ((unsigned long)0x3F800000 << 32));
+    gsReg(1, (unsigned long)D_00136140 | ((unsigned long)D_00136140 << 8) |
+                 ((unsigned long)D_00136140 << 16) | ((unsigned long)D_STR_0013613C << 24) |
+                 ((unsigned long)0x3F800000 << 32));
     for (i = 0; i < GRID_COLS; i++) {
         gsReg(0, 0x54);
         for (j = 0; j < GRID_ROWS + 1; j++) {
@@ -179,7 +227,8 @@ static void func_00021320(void)
             int ty;
             int tx;
 
-            gsReg(2, (unsigned long)*(unsigned int *)&VERTEX(i, j).s | ((unsigned long)*(unsigned int *)&VERTEX(i, j).t << 32));
+            gsReg(2, (unsigned long)*(unsigned int *)&VERTEX(i, j).s |
+                         ((unsigned long)*(unsigned int *)&VERTEX(i, j).t << 32));
             x = (float)(i * 64) - (float)(w >> 1) + 2048.0f;
             y = (float)(j * 32) - (float)(h >> 1) + 2048.0f;
             ty = (int)y;
@@ -188,14 +237,16 @@ static void func_00021320(void)
             x -= (float)tx;
             ty = (ty << 4) + (int)(y * 16.0f);
             tx = (tx << 4) + (int)(x * 16.0f);
-            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) | ((unsigned long)0xFFFFFFFF << 32));
+            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) |
+                         ((unsigned long)0xFFFFFFFF << 32));
             gsReg(2, (unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].s |
                          ((unsigned long)*(unsigned int *)&(&VERTEX(i, j))[1].t << 32));
             x2 = (float)(i * 64 + 64) - (float)(w >> 1) + 2048.0f;
             tx = (int)x2;
             x2 -= (float)tx;
             tx = (tx << 4) + (int)(x2 * 16.0f);
-            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) | ((unsigned long)0xFFFFFFFF << 32));
+            gsReg(4, (unsigned long)tx | ((unsigned long)ty << 16) |
+                         ((unsigned long)0xFFFFFFFF << 32));
         }
     }
     gsReg(0x47, 0x5100D);
@@ -235,4 +286,56 @@ void refractionEnd(void)
     gsRegEnd();
     iosSetRootDC();
     iosDlPopLayer();
+}
+
+void waterRefractionEnd(void)
+{
+    iosDlPushLayer(9);
+    gsRegBegin();
+    gsReg(0x49, 0);
+    gsReg(0x42, 0x44);
+    gsReg(0x47, 0x5078D);
+    gsRegEnd();
+    iosSetRootDC();
+    iosDlPopLayer();
+}
+
+void *getIsInWater(void)
+{
+    return &D_00136124;
+}
+
+void *getRefractBlurSpeed(void)
+{
+    return &D_00136128;
+}
+
+void *getRefractBlurSpeedRand(void)
+{
+    return &D_0013612C;
+}
+
+void *getRefractBlurLevel(void)
+{
+    return &D_00136130;
+}
+
+void *getRefractBlurLevelRand(void)
+{
+    return &D_00136134;
+}
+
+void *getRefractLengthRatio(void)
+{
+    return &D_00136138;
+}
+
+void *getRefractBlendRatio(void)
+{
+    return &D_STR_0013613C;
+}
+
+void *getRefractBrightness(void)
+{
+    return &D_00136140;
 }
