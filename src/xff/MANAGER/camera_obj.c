@@ -32,7 +32,7 @@ char *create_camera_obj(void *sys, void *a1, void *a2, float f)
     Vec4 dir;
     Vec4 up;
     char layout[0x80];
-    char *obj;
+    CameraObj *obj;
 
     memset(&pos, 0, 0x10);
     pos.f[3] = 1.0f;
@@ -46,15 +46,15 @@ char *create_camera_obj(void *sys, void *a1, void *a2, float f)
     set_camera_position(obj, &pos);
     set_camera_direction(obj, &dir);
     set_camera_up_direction(obj, &up);
-    *(int *)(obj + 0x250) = create_clip_screen(sys, a1, a2, f);
-    *(int *)(obj + 0x254) = create_transform_matrix_set(sys);
+    obj->clipScreen = create_clip_screen(sys, a1, a2, f);
+    obj->transformMatrixSet = create_transform_matrix_set(sys);
     update_camera_obj(obj);
     return obj;
 }
 
 /* Copies the camera into its layout class: position, orientation and the
  * world-view matrices. */
-static void func_000E7930(char *cam)
+static void func_000E7930(CameraObj *cam)
 {
     Vec4 m[4];
     char *lc;
@@ -80,9 +80,9 @@ static void func_000E7930(char *cam)
     vu0_mulMatrix(*(void **)(lc + 0x16C), *(void **)(lc + 0x158), *(void **)(lc + 0x168));
 }
 
-void set_camera_obj_screen_size(char *camera, int width, int height)
+void set_camera_obj_screen_size(CameraObj *camera, int width, int height)
 {
-    set_screen_size(*(void **)(camera + 0x250), width, height);
+    set_screen_size(*(void **)&camera->clipScreen, width, height);
 }
 
 LayoutObj *dynamic_cast_to_camera_obj(LayoutObj *p)
@@ -94,57 +94,57 @@ LayoutObj *dynamic_cast_to_camera_obj(LayoutObj *p)
     return p;
 }
 
-void update_camera_obj(char *cam)
+void update_camera_obj(CameraObj *cam)
 {
-    create_original_view_matrix(cam + 0x210, cam + 0x1E0, cam + 0x1F0, cam + 0x200);
-    update_clip_screen(*(int *)(cam + 0x250));
-    update_transform_matrix_set(*(int *)(cam + 0x254), cam, *(int *)(cam + 0x250));
+    create_original_view_matrix(cam->viewMatrix, (char *)&cam->position, (char *)&cam->direction, (char *)&cam->up);
+    update_clip_screen(cam->clipScreen);
+    update_transform_matrix_set(cam->transformMatrixSet, cam, cam->clipScreen);
     func_000E7930(cam);
 }
 
-void set_camera_position(char *dst, Vec4 *src)
+void set_camera_position(CameraObj *dst, Vec4 *src)
 {
-    *(s128 *)(dst + 0x1E0) = src->q;
+    dst->position.q = src->q;
 }
 
-void set_camera_direction(char *a0, Vec4 *a1)
+void set_camera_direction(CameraObj *a0, Vec4 *a1)
 {
-    vu0_normalize3((char *)a0 + 0x1F0, a1);
+    vu0_normalize3((char *)&a0->direction, a1);
 }
 
-void set_camera_up_direction(char *a0, Vec4 *a1)
+void set_camera_up_direction(CameraObj *a0, Vec4 *a1)
 {
-    vu0_normalize3((char *)a0 + 0x200, a1);
+    vu0_normalize3((char *)&a0->up, a1);
 }
 
-Vec4 *get_camera_position(char *cam)
+Vec4 *get_camera_position(CameraObj *cam)
 {
-    return (Vec4 *)(cam + 0x1E0);
+    return &cam->position;
 }
 
-Vec4 *get_camera_direction(char *cam)
+Vec4 *get_camera_direction(CameraObj *cam)
 {
-    return (Vec4 *)(cam + 0x1F0);
+    return &cam->direction;
 }
 
-Vec4 *get_camera_up_direction(char *cam)
+Vec4 *get_camera_up_direction(CameraObj *cam)
 {
-    return (Vec4 *)(cam + 0x200);
+    return &cam->up;
 }
 
-char *get_camera_obj_layout_class(char *cam)
+char *get_camera_obj_layout_class(CameraObj *cam)
 {
-    return cam + 0x20;
+    return cam->layout;
 }
 
-void *get_clip_screen(char *cam)
+void *get_clip_screen(CameraObj *cam)
 {
-    return *(void **)(cam + 0x250);
+    return *(void **)&cam->clipScreen;
 }
 
-void *get_transform_matrix_set(char *cam)
+void *get_transform_matrix_set(CameraObj *cam)
 {
-    return *(void **)(cam + 0x254);
+    return *(void **)&cam->transformMatrixSet;
 }
 
 int create_original_view_matrix(char *a, char *b, char *c, char *d)
@@ -163,11 +163,11 @@ static int func_000E7CA8(CamWork *w)
 /* Delete callback of a camera object. */
 static void T_000E7CE8(void *obj)
 {
-    char *cam = (char *)dynamic_cast_to_camera_obj(obj);
+    CameraObj *cam = (CameraObj *)dynamic_cast_to_camera_obj(obj);
 
     if (cam) {
         isysFlushISYSLetterObj(cam);
-        check_free_clip_screen(cam + 0x250);
-        check_free_transform_matrix_set(cam + 0x254);
+        check_free_clip_screen(&cam->clipScreen);
+        check_free_transform_matrix_set(&cam->transformMatrixSet);
     }
 }
