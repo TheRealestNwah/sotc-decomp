@@ -82,17 +82,17 @@ extern char *getDeadPointData(void *, int);
 
 static void func_000F4148(PathWork *w);
 static int func_000F46B8(PathWork *w);
-static int func_000F4AC0(char *w, int owner);
+static int func_000F4AC0(PathWork *w, int owner);
 static int func_000F4F18(PathWork *g);
 static void func_000F5230(PathWork *g, int flag);
 static int func_000F56B8(char *w, int startIdx, int startArea, int goalIdx, int goalArea);
 static void func_000F5D30(PathWork *w);
 static int func_000F6228(PathWork *a);
 static void func_000F6418(PathWork *a0, NodeList *list, int a2, int a3, int t0, int t1, float f);
-static int func_000F69B8(char *w, char *chara, char *lay);
+static int func_000F69B8(PathWork *w, char *chara, char *lay);
 static int func_000F7630(PathWork *o);
 static void func_000F7908(PathWork *g, int obj);
-static int chkAttainExecColumn(char *w0, float *pos0, char *cam0, char *src);
+static int chkAttainExecColumn(PathWork *w0, float *pos0, char *cam0, char *src);
 static int func_000FA168(PathWork *obj0, int a1, int a2, s128 *src, int t0);
 static void func_000FA1D0(PathWork *w, int a1, int a2, int a3);
 static void func_000FA2C0(PathWork *pa0);
@@ -421,9 +421,9 @@ typedef struct {
 /* Classifies pos against the attain range at w+0x3E0, seen from the camera:
  * 1 in range, 5 in range but outside the angle, otherwise 0 outside the
  * angle, 3 too near, 2 too far, 4 above or below. */
-int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char *src0, float ext)
+int chkAttainExecOffsetData(PathWork *w0, float *pos0, char *cam0, float *off0, char *src0, float ext)
 {
-    register char *w __asm__("$19") = w0;
+    register PathWork *w __asm__("$19") = w0;
     register float *pos __asm__("$21") = pos0;
     register char *cam __asm__("$18") = cam0;
     register float *off __asm__("$16") = off0;
@@ -444,7 +444,7 @@ int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char
     register float *pp __asm__("$3");
     register int t0 __asm__("$8"), t1 __asm__("$9"), t2 __asm__("$10"), t3 __asm__("$11"), t4 __asm__("$12"), t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
 
-    r = (Range *)(w + 0x3E0);
+    r = (Range *)&w->x3E0;
     __asm__("" : "+r"(w), "+r"(pos), "+r"(cam), "+r"(off), "+r"(src));
     __asm__("" : "+r"(r));
     lo = r->lo;
@@ -456,7 +456,7 @@ int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char
     unit[3].f[3] = 1.0f;
     vu0_add4(c.f, cp, off);
     tq = *(s128 *)(src + 0x470);
-    flag = *(int *)(w + 0xE8);
+    flag = w->stabilizeY;
     c.f[3] = 1.0f;
     q.q = tq;
     if (flag != 0) {
@@ -992,40 +992,40 @@ static inline void setPassage(Passage *e, s128 *q, int area, int line, int idx, 
 }
 
 /* Path passage update: picks the next passage entry, restarting the search (func_000F46B8) when the current one is blocked. The empty asm before `goto redo` keeps the Original's separate jump; the one after func_000F7908 keeps its two calls from merging. */
-static int func_000F4AC0(char *w, int owner)
+static int func_000F4AC0(PathWork *w, int owner)
 {
     s128 pos;
     Passage *e;
-    unsigned int n = W(int, 0x380);
+    unsigned int n = *(int *)&w->count;
 
     if (n == 0) {
         if (!func_000F46B8(w))
             return 0;
-        n = W(int, 0x380);
+        n = *(int *)&w->count;
         if (n == 0)
             return 0;
     }
-    if (W(int, 0x39C) != 0) {
+    if (w->x39C != 0) {
         if (n < 2)
             goto end1;
         *passAt((PathWork *)w, 0) = *passAt((PathWork *)w, n - 1);
-        W(int, 0x380) = 1;
+        *(int *)&w->count = 1;
         goto ret1;
     }
-    if (W(int, 0x400) == 0) {
-        e = (unsigned)W(int, 0x400) < n ? (Passage *)(w + 0x100) : 0;
+    if (w->x400 == 0) {
+        e = (unsigned)w->x400 < n ? (Passage *)((char *)w + 0x100) : 0;
         if (e == 0)
             return 0;
         if ((e->last != 0 && func_000FAD10(w, w, e)) || func_000FACE0(w, w, e))
             goto redo;
-        if (W(int, 0x3C50) == 1 && W(int, 0x384) != 0) {
-            if (!func_000FAC10(w, w, w + 0x70)) {
+        if (w->type == 1 && w->execRayChk != 0) {
+            if (!func_000FAC10(w, w, &w->lastGoal)) {
                 __asm__("");
                 goto redo;
             }
         }
-        if (W(int, 0x41C) != -1 && e->point != -1 && W(int, 0x41C) != e->point) {
-            if (func_000F56B8(w, W(int, 0x41C), W(int, 0x420), e->point, e->area)) {
+        if (w->x41C != -1 && e->point != -1 && w->x41C != e->point) {
+            if (func_000F56B8(w, w->x41C, w->x420, e->point, e->area)) {
                 Node *tbl = B_001A03E8;
                 int found = 0;
                 int i = func_000FA7E0(w, e->point, e->area);
@@ -1049,39 +1049,39 @@ static int func_000F4AC0(char *w, int owner)
                 }
             }
         }
-        n = W(int, 0x380);
+        n = *(int *)&w->count;
     }
     if (n == 1) {
-        if (memcmp(w + 0x70, w + 0x100, 0xC) == 0) {
+        if (memcmp(&w->lastGoal, (char *)w + 0x100, 0xC) == 0) {
             func_000F7908(w, owner);
         ret1:
             __asm__("");
             return 1;
         }
-        n = W(int, 0x380);
+        n = *(int *)&w->count;
     }
     if (n == 0)
         goto ret0;
-    if (memcmp(w + 0x70, w + (n << 5) + 0xE0, 0xC) != 0)
+    if (memcmp(&w->lastGoal, (char *)w + (n << 5) + 0xE0, 0xC) != 0)
         func_000F4F18((PathWork *)w);
-    func_000F5230(w, W(int, 0x3C50) == 1);
-    if (W(int, 0x3C50) == 1) {
-    if (W(int, 0x3A0) == 0 && W(unsigned int, 0x380) < 4 && W(unsigned int, 0x380) >= 2) {
-        Passage *a = passAt((PathWork *)w, W(int, 0x3A0));
+    func_000F5230(w, w->type == 1);
+    if (w->type == 1) {
+    if (w->mode == 0 && w->count < 4 && w->count >= 2) {
+        Passage *a = passAt((PathWork *)w, w->mode);
         Passage *b = passAt((PathWork *)w, 1);
 
         if (pathDetectCollision2(w, &pos, a, b, getPathColiGroupByType(1))) {
             if (!func_000FACE0(w, w, &pos)) {
-                Passage *d = (Passage *)(w + 0x100);
+                Passage *d = (Passage *)((char *)w + 0x100);
                 setPassage(d, &pos, a->point, a->area, -1, 1);
-                W(int, 0x380) = 1;
-                W(s128, 0x60) = pos;
-                W(s128, 0x70) = pos;
-                W(int, 0x80) = a->point;
-                W(int, 0x84) = a->area;
-                if (W(int, 0xE0) == 0) {
+                *(int *)&w->count = 1;
+                w->goal.q = pos;
+                w->lastGoal.q = pos;
+                w->goalPoint = a->point;
+                w->goalArea = a->area;
+                if (w->attainMode == 0) {
                     ObjCharacter *cls = GetCharacterClass(owner);
-                    if (cls->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner)->moveCtrl) && W(int, 0x380) != 0)
+                    if (cls->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner)->moveCtrl) && *(int *)&w->count != 0)
                         ((Passage *)getPassageWork(w, 0))->x18 = 1;
                 }
             }
@@ -1929,7 +1929,7 @@ static inline float facesPoint(PathWork *w, char *chara)
 }
 
 /* Has the character reached the current path point? If so, reports it through the callback and shifts the point off the front of the passage list. The test depends on the points left: passed or near the point, or the exact offset (and facing) for the last one. The empty asm in the last else keeps the Original's separate jump. */
-static int func_000F69B8(char *w, char *chara, char *lay)
+static int func_000F69B8(PathWork *w, char *chara, char *lay)
 {
     Passage8 *cur = passage8(w, 0);
     int reached = 0;
@@ -1937,17 +1937,17 @@ static int func_000F69B8(char *w, char *chara, char *lay)
 
     if (cur == 0)
         return 0;
-    if (W(unsigned int, 0x380) >= 2) {
+    if (w->count >= 2) {
         Vec4 to;
         Vec4 moved;
         Vec4 left;
         float dm;
         float dt;
 
-        vu0_sub4(&moved, w, w + 0x30);
-        vu0_sub4(&to, cur, w + 0x30);
+        vu0_sub4(&moved, w, (char *)&w->x30);
+        vu0_sub4(&to, cur, (char *)&w->x30);
         vu0_sub4(&left, cur, w);
-        if (W(int, 0xE8) != 0) {
+        if (w->stabilizeY != 0) {
             *(int *)&moved.v.y = 0;
             *(int *)&to.v.y = 0;
             *(int *)&left.v.y = 0;
@@ -1959,11 +1959,11 @@ static int func_000F69B8(char *w, char *chara, char *lay)
         if (vu0_dot3(&left, &to) < 0.0f && dt < dm)
             reached = 1;
     }
-    if (W(int, 0x3A0) == 1 && W(int, 0x394) != 0)
+    if (w->mode == 1 && w->routeLock != 0)
         goto done;
-    if (W(int, 0x3A0) == 0 && W(int, 0x380) == 1 && W(float, 0x3F4) == 0.0f)
+    if (w->mode == 0 && *(int *)&w->count == 1 && w->x3F4 == 0.0f)
         goto done;
-    if (W(unsigned int, 0x380) >= 2 || W(int, 0x3A0) == 1) {
+    if (w->count >= 2 || w->mode == 1) {
         if (nearPoint(w, chara, lay, cur)) {
             if (passage8(w, 1) == 0) {
                 reached = 1;
@@ -1975,42 +1975,42 @@ static int func_000F69B8(char *w, char *chara, char *lay)
             }
         }
     } else if (chkAttainExecOffsetData(w, cur, lay, &ZeroVector, chara, 0.0f) == 1) {
-        if (W(int, 0xA8) == 0 || W(float, 0xE4) == 3.1415926f || W(int, 0xE0) != 0 || __builtin_fabsf(facesPoint(w, chara)) < W(float, 0xE4))
+        if (w->hasDir == 0 || w->attainRad == 3.1415926f || w->attainMode != 0 || __builtin_fabsf(facesPoint(w, chara)) < w->attainRad)
             reached = 1;
         else
                 __asm__("");
     }
 done:
     if (reached != 0) {
-        if (W(int, 0x380) == 1 && W(int, 0xAC) != 0) {
+        if (*(int *)&w->count == 1 && w->locked != 0) {
             cur->x18 = 1;
-            W(int, 0xAC) = 0;
+            w->locked = 0;
         }
-        if (cur->x18 != 0 && W(unsigned int, 0x380) < 2)
+        if (cur->x18 != 0 && w->count < 2)
             goto fail;
-        W(int, 0x424) = cur->point;
-        W(int, 0x428) = cur->area;
-        W(int, 0x42C) = cur->point;
-        W(int, 0x430) = cur->area;
-        if (W(void *, 0x3C44) != 0) {
+        w->x424 = cur->point;
+        w->x428 = cur->area;
+        w->x42C = cur->point;
+        w->x430 = cur->area;
+        if (*(void **)&w->callBack != 0) {
             char *p = (char *)ptByArea(w, cur->point, cur->area);
 
             if (p != 0)
-                W(PassFunc, 0x3C44)(W(int, 0x3C48), *(short *)(p + 0x1C));
+                (*(PassFunc *)((char *)w + 0x3C44))(w->callBackArg, *(short *)(p + 0x1C));
         }
-        if (W(int, 0x380) != 0) {
-            Passage8 *pass = (Passage8 *)(w + 0x100);
+        if (*(int *)&w->count != 0) {
+            Passage8 *pass = (Passage8 *)((char *)w + 0x100);
 
-            for (i = 0; (unsigned)i < W(int, 0x380) - 1U; i++) {
-                *(Passage8 *)(w + (i << 5) + 0x100) = *(Passage8 *)(w + ((i + 1) << 5) + 0x100);
-                ((Passage8 *)(w + (i << 5) + 0x100))->x18 = 0;
+            for (i = 0; (unsigned)i < *(int *)&w->count - 1U; i++) {
+                *(Passage8 *)((char *)w + (i << 5) + 0x100) = *(Passage8 *)((char *)w + ((i + 1) << 5) + 0x100);
+                ((Passage8 *)((char *)w + (i << 5) + 0x100))->x18 = 0;
             }
-            W(int, 0x380)--;
+            (*(int *)&w->count)--;
         }
-        W(s128, 0x50) = W(s128, 0x30) = W(s128, 0x0);
-        W(int, 0x40) = -1;
-        if (W(int, 0x3A0) == 0 && W(int, 0x380) == 0)
-            W(int, 0x408) = 1;
+        w->x50.q = w->x30.q = w->pos.q;
+        w->x40 = -1;
+        if (w->mode == 0 && *(int *)&w->count == 0)
+            w->finish = 1;
         return 1;
     }
 fail:
@@ -3049,9 +3049,9 @@ int chkAttainExecOffsetPos(int a, int b, int c, int d)
     return ((int (*)(int, int, int, int, float))chkAttainExecOffsetData)(a, b, c, d, 0.0f);
 }
 
-static int chkAttainExecColumn(char *w0, float *pos0, char *cam0, char *src)
+static int chkAttainExecColumn(PathWork *w0, float *pos0, char *cam0, char *src)
 {
-    register char *w __asm__("$17") = w0;
+    register PathWork *w __asm__("$17") = w0;
     register float *pos __asm__("$16") = pos0;
     register char *cam __asm__("$18") = cam0;
     char q[0x10] __attribute__((aligned(16)));
@@ -3067,7 +3067,7 @@ static int chkAttainExecColumn(char *w0, float *pos0, char *cam0, char *src)
     float lim;
 
     __asm__("" : "+r"(w), "+r"(pos), "+r"(cam));
-    flag = *(int *)(w + 0xE8);
+    flag = w->stabilizeY;
     *(s128 *)q = *(s128 *)(src + 0x470);
     if (flag != 0)
         StabilizeToYRotQuaternion(q);
@@ -3151,8 +3151,8 @@ static int chkAttainExecColumn(char *w0, float *pos0, char *cam0, char *src)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(dot) : "r"(res) : "$2");
-    lim = *(float *)(w + 0x3CC);
-    if (dot <= lim * lim && __builtin_fabsf(y) <= *(float *)(w + 0x3D0))
+    lim = w->x3CC;
+    if (dot <= lim * lim && __builtin_fabsf(y) <= w->x3D0)
         return 1;
     return 0;
 }

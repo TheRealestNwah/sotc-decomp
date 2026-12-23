@@ -233,7 +233,7 @@ typedef struct {
 
 void createUserPathWork(int owner, PathWork *work, int idx, float x, float z);
 void updateUserPathWork(int owner, PathWork *w);
-int chkAttainExecOffsetData(char *w0, float *pos0, char *cam0, float *off0, char *src0, float ext);
+int chkAttainExecOffsetData(PathWork *w0, float *pos0, char *cam0, float *off0, char *src0, float ext);
 void execPointListSort(PathWork *obj, int *out, Vec4 *pos);
 int getNearPoint(PathWork *w, int mode, int *outArea, int *outPoint, PointList *list, Vec4 *pos, int arg6, int arg7);
 void updatePathInfo(void);
