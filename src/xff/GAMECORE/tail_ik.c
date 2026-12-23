@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/tail_ik.h"
 
 typedef union { s128 q; int i[4]; } U128;
@@ -63,127 +64,6 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static inline void quatToMatrix(Vec4 *m, Vec4 *q)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(m), "r"(q) : "memory");
-}
-
-static inline void setTrans(Vec4 *m, Vec4 *p)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         : : "r"(m), "r"(p) : "memory");
-}
-
-static inline void matInverse(Vec4 *dst, Vec4 *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         : : "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void matApply(Vec4 *out, Vec4 *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
-static inline void normalize3(Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void scale3(Vec4 *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
-}
-
-static inline void scale4(Vec4 *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
-}
-
 static inline void normalize4(Vec4 *v)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
@@ -210,52 +90,6 @@ static inline void normalize4nc(Vec4 *v)
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
                          : : "r"(v));
-}
-
-static inline void quatMul(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float dot4(Vec4 *a, Vec4 *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
-static inline void lerp4(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
 static inline void calcMatrix(TailCtrl *a)
@@ -361,19 +195,19 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
             one = 1.0f;
             __asm__("" : "+f"(one)); /* the 1.0f below is built again */
             pos->f[3] = one;
-            quatToMatrix(m, prev);
-            setTrans(m, pos);
-            matInverse(inv, m);
-            matApply(&v, inv, target);
-            normalize3(&v);
-            scale3(&v, -1.0f);
+            vu0_quatToRotation(m, prev);
+            vu0_setTrans(m, pos);
+            vu0_invert(inv, m);
+            vu0_apply(&v, inv, target);
+            vu0_unit3(&v);
+            vu0_mulBy3(&v, -1.0f);
             v.f[3] = 1.0f;
             GetDifferencialQuaternionWithNoRegularize((Vec4 *)&qs, &v, &ZUnitVector, &YUnitVector);
             q = (Vec4 *)&qs;
             normalize4nc(q);
             limit = limit * 0.017453293f;
             GetLimitationQuaternion(&a->unk4[a->unk14], q, limit + limit);
-            quatMul(ROT(t), ROT(t) - 1, &a->unk4[a->unk14]);
+            vu0_quatMul(ROT(t), ROT(t) - 1, &a->unk4[a->unk14]);
             normalize4(ROT(t));
             VEL(t).q = a->unk4[a->unk14].q;
             calcMatrix(a);
@@ -385,10 +219,10 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
                 Vec4 *vel = &VEL(t);
 
                 m[0].q = node->q;
-                d.f = dot4(vel, &m[0]);
+                d.f = vu0_dot4(vel, &m[0]);
                 if (d.i < 0)
-                    scale4(&m[0], -1.0f);
-                lerp4(node, vel, &m[0], ratio);
+                    vu0_mulBy4(&m[0], -1.0f);
+                vu0_lerp4(node, vel, &m[0], ratio);
                 normalize4(&a->unk4[a->unk14]);
                 calcMatrix(a);
             } else {
@@ -433,18 +267,8 @@ void nico_calcTailGenealogicalNodeTail(int *obj)
     vector = &L.v;
     /* Prepare the vector address before reloading the node index. */
     __asm__("" : "+r"(nodeIndex) : "r"(vector));
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"((char *)((*nodeIndex << 4) + (int)ik) + 0x290), "r"(L.mat), "r"(vector) : "memory");
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"((char *)((*nodeIndex << 4) + (int)ik) + 0x10) : "memory");
+    vu0_apply((char *)((*nodeIndex << 4) + (int)ik) + 0x290, L.mat, vector);
+    vu0_clear((char *)((*nodeIndex << 4) + (int)ik) + 0x10);
     nico_calcTailGenealogicalNodeNext((TailCtrl *)obj);
     *(int *)(nv + 0x3C0) = 1;
 }
