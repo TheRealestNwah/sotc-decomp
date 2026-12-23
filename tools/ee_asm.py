@@ -52,17 +52,18 @@ def indexed_la_barriers(asm: Path) -> None:
 
 
 INDEXED_LOAD_RE = re.compile(
-    r"^(\s*)(lw|lhu|lbu|sw)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$", flags=re.M
+    r"^(\s*)(lw|lhu|lbu|l\.s|sw)\s+(\$\w+),((?![-+]?\d)[^\s()%]+)\((\$\w+)\)[ \t]*(#.*)?$",
+    flags=re.M,
 )
 
 
 def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
     """gcc writes an indexed load or store with a constant-base array as the
-    macro `lw`, `lhu`, `lbu` or `sw` with operands `$r,sym($b)`. Our ee-as
+    macro `lw`, `lhu`, `lbu`, `l.s` (lwc1) or `sw` with operands `$r,sym($b)`. Our ee-as
     sometimes encodes the `lui` of its expansion with the load or store
-    opcode (#2343, #2265, #5104), so write out the expansion the assembler
+    opcode (#2343, #2265, #5104, #5935), so write out the expansion the assembler
     would make: `lui` / `addu` / load or store with `%lo`, through $r, or
-    through $at for a store or when $r is also the base. Only for -G0 code,
+    through $at for a store, a float load or when $r is also the base. Only for -G0 code,
     where the assembler never picks a $gp-relative form.
 
     `barrier` puts an empty `.set noreorder` / `.set reorder` pair after the
@@ -72,7 +73,7 @@ def expand_indexed_loads(asm: Path, barrier: bool = False) -> None:
 
     def expand(m: re.Match[str]) -> str:
         indent, opcode, reg, sym, base = m.group(1, 2, 3, 4, 5)
-        tmp = "$at" if reg == base or opcode == "sw" else reg
+        tmp = "$at" if reg == base or opcode in ("sw", "l.s") else reg
         out = (
             f"{indent}lui\t{tmp},%hi({sym})\n"
             f"{indent}addu\t{tmp},{tmp},{base}\n"

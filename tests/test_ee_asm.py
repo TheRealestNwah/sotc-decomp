@@ -125,3 +125,12 @@ def test_indexed_store_expands_through_at(tmp_path):
     assert asm.read_text(encoding="latin-1") == (
         "\tlui\t$at,%hi(B_000E26D8)\n\taddu\t$at,$at,$2\n\tsw\t$5,%lo(B_000E26D8)($at)\n"
     )
+
+
+def test_float_load_goes_through_at(tmp_path):
+    asm = tmp_path / "x.s"
+    asm.write_text("\tl.s\t$f0,tbl($2)\n", encoding="latin-1")
+    ee_asm.expand_indexed_loads(asm)
+    assert asm.read_text(encoding="latin-1") == (
+        "\tlui\t$at,%hi(tbl)\n\taddu\t$at,$at,$2\n\tl.s\t$f0,%lo(tbl)($at)\n"
+    )
