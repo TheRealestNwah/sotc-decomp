@@ -192,6 +192,7 @@
   "src/xff/MANAGER/model.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/motion.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/parentpoint_xzfit.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/pendulum.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclmanBuildMatPacket.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclmanBuildVtxPacket.c": ["-fno-strict-aliasing"],
