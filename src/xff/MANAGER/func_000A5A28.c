@@ -1,4 +1,4 @@
-/* Parked: 6 of 517 words differ, with -fno-strict-aliasing (set for this
+/* Parked: 2 of 517 words differ, with -fno-strict-aliasing (set for this
  * file in config/ee_cflags.json); same length and frame. Debug display of
  * one collision triangle: draws it lifted along its plane normal by off,
  * then for each edge whose neighbour faces away, prints at the neighbour and
@@ -16,10 +16,14 @@
  *   is declared with the floats before the two ints.
  * Stand-in: the unused asm input of entry in getPlane's first arm (entry
  * $s0, node index $s1).
- * Remaining: r2 and g2 swap $f24/$f25 (their priorities tie here; one more
- * instruction inside both lifetimes before reload would separate them), and
- * the delay slot of the fetch branch takes addiu $a1,$sp,0x30 where the
- * Original takes daddu $a2,$s4. */
+ * - The neighbour's plane pointer is copied into a function-level p3 for
+ *   scaleTo and the second distance test (permuter find); that separates the
+ *   tied priorities of r2 and g2 ($f25/$f24).
+ * Remaining: the delay slot of the fetch branch takes addiu $a1,$sp,0x30
+ * where the Original takes daddu $a2,$s4. sched2 orders the address first
+ * (longer chain) and reorg takes the first eligible instruction. Setting $a2
+ * through a pinned variable before the if fills the slot but then $a3 is
+ * set one instruction early (3 words). */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -188,6 +192,7 @@ void func_000A5A28(CollisionReference *reference, float r1, float g1, float b1, 
     int shapeIndex = reference->packed & 0xFFFFFF;
     int nodeIndex = (reference->packed >> 24) & 0x7F;
     LayoutClass *layout = GetLayoutClass(reference->object);
+    float *p3;
     int i;
 
     scaleTo(&vec, getPlane(reference), &off);
@@ -217,7 +222,8 @@ void func_000A5A28(CollisionReference *reference, float r1, float g1, float b1, 
         p2 = getPlane(&other);
         if (0.0f <= planeDist(p2, (float *)&bnd1))
             continue;
-        scaleTo(&vec, p2, &off);
+        p3 = p2;
+        scaleTo(&vec, p3, &off);
         iosDlPushLayer(0x18);
         {
             Vec4 pos;
@@ -230,7 +236,7 @@ void func_000A5A28(CollisionReference *reference, float r1, float g1, float b1, 
             iosInitKPrintfContext3D(ctx, p, 1.0f, 1.0f, 1.0f, 1.0f, 0, 1);
         }
         iosDlPopLayer();
-        if (planeDist(p2, (float *)&bnd1) < 0.0f) {
+        if (planeDist(p3, (float *)&bnd1) < 0.0f) {
             Vec4 tmp;
 
             addTo(&tmp, verts[i], &vec);
