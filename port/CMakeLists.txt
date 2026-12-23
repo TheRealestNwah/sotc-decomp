@@ -197,6 +197,8 @@ file(GLOB SOTC_GAME_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/
 add_library(sotc_game OBJECT EXCLUDE_FROM_ALL ${SOTC_GAME_SOURCES})
 target_compile_definitions(sotc_game PRIVATE TARGET_PC)
 target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+# VU0: the helpers of include/vu0.h, and port/vu0/vu0_regs.h for a file's own asm.
+target_link_libraries(sotc_game PRIVATE sotc_vu0)
 # The C dialect gcc 2.96 took. Warnings are off: pointer and int conversions
 # are what the low address space is for (ADR 0020). An implicit declaration
 # stays an error, since a float result would be read as an int.
