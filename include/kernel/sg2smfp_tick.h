@@ -5,11 +5,12 @@ typedef struct {
     int status;
     int a;
     int mod;
-    char pad0C[0x24 - 0xC];
+    char pad0C[0x20 - 0xC];
+    int x20;
     int x24;
     int x28;
     int x2C;
-    char pad30[8];
+    double tempo;
     double d38;
     double d40;
     double d48;
@@ -24,5 +25,6 @@ typedef struct {
 
 void Sg2SmfpTickProc(void);
 int Sg2SmfpInit(int reserved);
+void debug_smfp_mod_config(int i, char *out);
 
 #endif /* KERNEL_SG2SMFP_TICK_H */

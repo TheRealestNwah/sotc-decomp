@@ -4,6 +4,10 @@
 
 #include "kernel/sg2smfp.h"
 
+extern void (*B_000E11C8)(int, int, int);
+extern unsigned char B_000E19E0[];
+extern int B_000E21E0;
+extern int dptoli(long);
 extern int vab_check_alive(int);
 extern void Sg2ModClose(int);
 extern int Sg2ModSetParam(int, int, int, int);
@@ -248,4 +252,59 @@ int Sg2SmfpSetParam(int id, int param, int value, int arg)
     }
     }
     return 0;
+}
+
+int Sg2SmfpGetParam(int id, int param)
+{
+    /* Unsupported selectors retain the original unspecified result. */
+    int result;
+
+    if (id >= 0) {
+        switch (param) {
+        case 2:
+            result = B_000E0DC0[id].x10;
+            break;
+        case 4:
+            result = B_000E0DC0[id].x18;
+            break;
+        case 8:
+            result = B_000E0DC0[id].x1C;
+            break;
+        case 0x200:
+            result = dptoli(*(long *)&B_000E0DC0[id].tempo);
+            break;
+        }
+    } else {
+        result = 0;
+    }
+    return result;
+}
+
+static inline void writeMidiPayload(int length, const unsigned char *data)
+{
+    while (length != 0) {
+        B_000E19E0[B_000E21E0++] = *data++;
+        length--;
+    }
+}
+
+int Sg2SmfpMidiOut(int id, int length, const unsigned char *data)
+{
+    if (id >= 0) {
+        Smfp *player;
+
+        id <<= 7;
+        player = (Smfp *)((char *)B_000E0DC0 + id);
+        if (player->on == 0)
+            return -1;
+        B_000E19E0[B_000E21E0++] = player->mod;
+        B_000E19E0[B_000E21E0++] = length;
+        writeMidiPayload(length, data);
+    }
+    return 0;
+}
+
+void Sg2SmfpSetSignal(void (*signal)(int, int, int))
+{
+    B_000E11C8 = signal;
 }

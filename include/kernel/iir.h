@@ -1,8 +1,7 @@
 #ifndef KERNEL_IIR_H
 #define KERNEL_IIR_H
 
-/* KERNEL biquad IIR filter (src/xff/KERNEL/iir.c designs the coefficients,
- * IirFilter.c runs the filter). Field names follow the RBJ audio EQ
+/* KERNEL biquad IIR filter (src/xff/KERNEL/iir.c). Field names follow the RBJ audio EQ
  * cookbook: a0..a2 and b0..b2 are the designed coefficients, nb0..na2 the
  * ones IirFilter uses, normalized by a0. */
 
@@ -29,5 +28,6 @@ typedef struct {
 
 void IirInit(Iir *p);
 void IirParam(Iir *p, int type, float freq, float gain);
+void IirFilter(Iir *f, int n, float *buf);
 
 #endif
