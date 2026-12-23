@@ -1,8 +1,4 @@
-/* Parked: 2 diffs of 112 words (was 57). Blends each parentless option node's rotation and position
- * towards the class's option pose. Remaining: the Original stores pos.q after adding the positions
- * offset, ours before; both scheduler passes tie there and the store wins. The empty asm raises the
- * priority of the rotation pointer's copy. */
-#ifdef NONMATCHING
+/* Blends each parentless option node's rotation and position towards the class's option pose. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union {
     s128 q;
@@ -48,7 +44,7 @@ static inline void quatMul(Vec4 *out, Vec4 *a, Vec4 *b)
 
 static inline float dot4(Vec4 *a, Vec4 *b)
 {
-    register float r __asm__("$f1");
+    float r;
 
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
@@ -102,19 +98,18 @@ static inline void scale4(void *out, void *in, float s)
                          : "memory");
 }
 
-static inline void slerpTo(Vec4 *dst, Vec4 *q, float t)
+/* c: working copy of dst, negated when the two rotations are more than 180 degrees apart. */
+static inline void slerpTo(Vec4 *dst, Vec4 *q, Vec4 *c, float t)
 {
-    Vec4 c;
     union {
         float f;
         int i;
     } dv;
 
-    c.q = dst->q;
-    dv.f = dot4(q, &c);
+    dv.f = dot4(q, c);
     if (dv.i < 0)
-        scale4(&c, &c, -1.0f);
-    lerpNorm(dst, q, &c, t);
+        scale4(c, c, -1.0f);
+    lerpNorm(dst, q, c, t);
 }
 
 static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
@@ -145,8 +140,7 @@ static void func_00041068(Cls *c)
         Vec4 p;
         Vec4 pos;
         Vec4 rot;
-        Vec4 *r;
-        Vec4 *qr;
+        Vec4 cq;
         Vec4 *dq;
         Vec4 *dp;
         float t;
@@ -154,17 +148,14 @@ static void func_00041068(Cls *c)
         if (GetMotionOptionNodeParentId(opt, i) >= 0)
             continue;
         GetCharacterClassOptionNodeLocalQuaternionPos(&q, &p, c, i, 1);
-        r = &rot;
-        quatMul(r, &c->rot80, &q);
-        qr = r;
-        __asm__("" : "+r"(qr));
+        quatMul(&rot, &c->rot80, &q);
         pos.q = p.q;
-        t = c->blend;
         dq = c->quats + i;
-        r = c->positions + i;
-        dp = r;
+        t = c->blend;
+        dp = c->positions + i;
         if (t < 1.0f) {
-            slerpTo(dq, qr, t);
+            cq.q = dq->q;
+            slerpTo(dq, &rot, &cq, t);
             lerpXYZ(dp, &pos, dp, t);
         } else {
             dq->q = rot.q;
@@ -172,4 +163,3 @@ static void func_00041068(Cls *c)
         }
     }
 }
-#endif
