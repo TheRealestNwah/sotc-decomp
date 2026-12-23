@@ -1,10 +1,11 @@
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "gamecore/attack_work.h"
 
 extern AttackGlobals gcGlobalVar;
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern float iosGetRandom(void);
 extern int *DldSysUndefSymbol;
 extern int *isysGroupForFirst(void *, int);
@@ -85,9 +86,9 @@ void updateAttackWork(void *obj, void *arg)
 {
     char buf[0x60] __attribute__((aligned(16)));
     s128 mtx[4];
-    char *w = getSCRDataCtrlWork(obj);
-    char *range = dldResolve(*(unsigned int **)(w + 0x409C));
-    AttackWork *aw = (AttackWork *)(w + 0x40C0);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
+    char *range = dldResolve(*(unsigned int**)&w->mode);
+    AttackWork *aw = (AttackWork *)(w->attack);
     char *list;
     ObjLayout *lay = GetLayoutClass(arg);
     char *p;
@@ -273,15 +274,15 @@ void updateAttackWork(void *obj, void *arg)
             SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2],
                                                     (void *)lay->worldPos, e3 + 0x44, *(int *)(e3 + 0x48));
         }
-    } else if (*(int *)(w + 0x4090) == 1) {
+    } else if (w->moveType == 1) {
         func_00114170(obj, arg);
     }
 }
 
 void updateAttackWork2(void *obj, void *arg)
 {
-    char *w = getSCRDataCtrlWork(obj);
-    AttackWork *aw = (AttackWork *)(w + 0x40C0);
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(obj);
+    AttackWork *aw = (AttackWork *)(w->attack);
     float z = 0.0f;
     float t = aw->cooldown;
     char *p;
@@ -296,9 +297,9 @@ void updateAttackWork2(void *obj, void *arg)
             r = d;
         aw->cooldown = r;
     }
-    if (*(unsigned int **)(w + 0x409C) == 0)
+    if (*(unsigned int**)&w->mode == 0)
         return;
-    if (dldResolveR(*(unsigned int **)(w + 0x409C)) == 0)
+    if (dldResolveR(*(unsigned int**)&w->mode) == 0)
         return;
     if (aw->list == 0)
         return;
@@ -320,7 +321,7 @@ static void func_00114170(void *obj, void *arg)
 {
     int buf[24];
     ObjLayout *lay = GetLayoutClass(arg);
-    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(obj) + 0x40C0);
+    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(obj)->attack);
     char *p = work->list;
     int *a;
     int *b;
@@ -369,7 +370,7 @@ static int func_00114480(void *obj, unsigned int *h)
 
 void createAttackWork(void *actor)
 {
-    AttackWork *w = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
+    AttackWork *w = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     w->list = 0;
     w->cooldown = 0.0f;
     resetAttackWork(actor);
@@ -378,7 +379,7 @@ void createAttackWork(void *actor)
 void resetAttackWork(void *obj)
 {
     int i = 0;
-    AttackWork *w = (AttackWork *)(getSCRDataCtrlWork(obj) + 0x40C0);
+    AttackWork *w = (AttackWork *)(getSCRDataCtrlWork(obj)->attack);
     int n = *(int *)(GetCharacterClass(obj)->callbacks);
 
     /* Load the callback count before clearing the mixed pointer and
@@ -394,8 +395,8 @@ void resetAttackWork(void *obj)
 
 void setAttackHeadDataFormNewMode(void *actor)
 {
-    AttackWork *dst = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
-    char *p = dldResolve(*(unsigned int **)(getSCRDataCtrlWork(actor) + 0x40A0));
+    AttackWork *dst = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
+    char *p = dldResolve(*(unsigned int**)&getSCRDataCtrlWork(actor)->nextMode);
 
     dst->list = dldResolve((unsigned int *)(p + 0x10));
     dst->motionTime = 0.0f;
@@ -403,8 +404,8 @@ void setAttackHeadDataFormNewMode(void *actor)
 
 void setAttackHeadDataFormNowMode(void *actor)
 {
-    AttackWork *dst = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
-    char *p = dldResolve(*(unsigned int **)(getSCRDataCtrlWork(actor) + 0x409C));
+    AttackWork *dst = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
+    char *p = dldResolve(*(unsigned int**)&getSCRDataCtrlWork(actor)->mode);
 
     dst->list = dldResolve((unsigned int *)(p + 0x10));
     dst->motionTime = 0.0f;
@@ -412,7 +413,7 @@ void setAttackHeadDataFormNowMode(void *actor)
 
 static void func_001148B0(void *actor, void *a1, void *a2, char *src)
 {
-    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
+    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     work->motionTime = 0.0f;
     work->shifts += 1;
     if (src != 0) {
@@ -422,7 +423,7 @@ static void func_001148B0(void *actor, void *a1, void *a2, char *src)
 
 static void func_001148F8(void *actor, void *a1, void *a2, char *src)
 {
-    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
+    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     char *entry = work->active;
     int go;
 
@@ -439,7 +440,7 @@ static void func_001148F8(void *actor, void *a1, void *a2, char *src)
 
 static void func_00114A48(void *actor, void *a1, void *a2, char *src)
 {
-    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor) + 0x40C0);
+    AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     if (src != 0) {
         work->cooldown = *(float *)(src + 0x4C);
     }
@@ -447,7 +448,7 @@ static void func_00114A48(void *actor, void *a1, void *a2, char *src)
 
 static int func_00114A80(void *actor, char *s)
 {
-    char *w = getSCRDataCtrlWork(actor) + 0x4030;
+    char *w = getSCRDataCtrlWork(actor)->perception;
     if (s == 0) {
         return 0;
     }
