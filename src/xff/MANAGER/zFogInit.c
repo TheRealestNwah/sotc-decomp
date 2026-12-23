@@ -1,4 +1,0 @@
-void zFogInit(void)
-{
-
-}
