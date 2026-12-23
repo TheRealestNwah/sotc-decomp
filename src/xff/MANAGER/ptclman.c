@@ -261,3 +261,7 @@ void ptclmanFrameInit(void)
     *(s128 *)D_001360E4->pos = *(s128 *)(camera + 0x140);
     *(s128 *)D_001360E4->dir = *(s128 *)(camera + 0x150);
 }
+
+void ptclCounterInit(void) {}
+
+int ptclCounterGet(void) { return 0; }

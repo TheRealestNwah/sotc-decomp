@@ -1,13 +1,32 @@
+/* The MANAGER demo motion sequence of a character: the current step and the one after it. */
 extern void *DldSysUndefSymbol;
-typedef struct { int words[3]; } DemoEntry;
+
 typedef int Quad __attribute__((mode(TI)));
-typedef struct { Quad origin; unsigned int *reference; DemoEntry *current; } DemoManager;
+
+typedef struct {
+    int words[3];
+} DemoEntry;
+
+typedef struct {
+    Quad origin;
+    unsigned int *reference;
+    DemoEntry *current;
+} DemoManager;
+
 extern Quad ZeroPoint;
+
 static inline char *resourceModule(unsigned int *reference)
 {
     unsigned int offset = *reference & 0x3FFFF;
     if (offset)
         return *(char **)((char *)reference - offset);
+    return 0;
+}
+static inline int resourceCount(unsigned int *reference)
+{
+    char *module = resourceModule(reference);
+    if (module && module != DldSysUndefSymbol)
+        return *(int *)(module + 0xC);
     return 0;
 }
 static inline DemoEntry *resourceData(unsigned int *reference)
@@ -24,6 +43,17 @@ static inline DemoEntry *resourceData(unsigned int *reference)
         char *definition = *(char **)(module + 8);
         char *data = *(char **)(module + 0x10);
         return (DemoEntry *)(data + index * *(int *)(definition + 0xC));
+    }
+    return 0;
+}
+DemoEntry *GetDemoOrientNext(DemoManager *manager)
+{
+    DemoEntry *current = manager->current;
+    int count = resourceCount(manager->reference);
+    DemoEntry *base = resourceData(manager->reference);
+    if (current - base < count - 1) {
+        manager->current = current + 1;
+        return manager->current;
     }
     return 0;
 }
