@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "skeleton.h"
 #include "control_class.h"
@@ -224,6 +227,27 @@ static void applyScaleAnimation(ObjCharacter *o, float *vec)
     int i;
 
     node = GetTwoWayLinkNext((char *)o + 0x10C);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(vec);
+        EeReg o1 = EE_REG(&v.tmp);
+        EeReg o2 = EE_REG(o->motionShift);
+        EeReg o3 = EE_REG(o->inverseScale);
+        EeReg o4 = EE_REG(o->motionPos);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o1, 0x0), 5);
+        vu0_load(5, EE_ADDR(o4, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o4, 0x0), 5);
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o2, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
@@ -239,6 +263,7 @@ static void applyScaleAnimation(ObjCharacter *o, float *vec)
                          :
                          : "r"(vec), "r"(&v.tmp), "r"(o->motionShift), "r"(o->inverseScale), "r"(o->motionPos)
                          : "memory");
+#endif
     while (node != 0) {
         cls = GetScriptAnimationClass((void *)GetTwoWayLinkData(node));
         if (cls != 0) {
@@ -397,10 +422,70 @@ void SCRGetTargetPosXZDirOnMyCtrlGeo(float *out, int obj, float *target)
     }
     {
         register s128 *m3 REGPIN("$3") = &L.m[3];
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(m3);
+            vu0_store(EE_ADDR(o0, 0x0), 0);
+        }
+#else
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(m3));
+#endif
     }
     {
         register s128 *m0 REGPIN("$2") = &L.m[0];
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m0);
+        EeReg o1 = EE_REG(out);
+        EeReg r8 = {{0}};
+        EeReg r9 = {{0}};
+        EeReg r10 = {{0}};
+        EeReg r11 = {{0}};
+        EeReg r12 = {{0}};
+        EeReg r13 = {{0}};
+        EeReg r14 = {{0}};
+        EeReg r15 = {{0}};
+        vu0_load(24, EE_ADDR(o0, 0x30));
+        vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+        vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+        ee_load(&r8, EE_ADDR(o0, 0x0), 16);
+        ee_load(&r9, EE_ADDR(o0, 0x10), 16);
+        ee_load(&r10, EE_ADDR(o0, 0x20), 16);
+        r11 = vu0_qmfc2(0);
+        r12 = ee_pextlw(r9, r8);
+        r13 = ee_pextuw(r9, r8);
+        r14 = ee_pextlw(r11, r10);
+        r15 = ee_pextuw(r11, r10);
+        r8 = ee_pcpyld(r14, r12);
+        r9 = ee_pcpyud(r12, r14);
+        r10 = ee_pcpyld(r15, r13);
+        r11 = ee_pcpyud(r13, r15);
+        vu0_qmtc2(24, r8);
+        vu0_qmtc2(25, r9);
+        vu0_qmtc2(26, r10);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+        vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+        vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+        vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+        vu0_store(EE_ADDR(o0, 0x0), 24);
+        vu0_store(EE_ADDR(o0, 0x10), 25);
+        vu0_store(EE_ADDR(o0, 0x20), 26);
+        vu0_store(EE_ADDR(o0, 0x30), 29);
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_load(14, EE_ADDR(o0, 0x0));
+        vu0_load(15, EE_ADDR(o0, 0x10));
+        vu0_load(16, EE_ADDR(o0, 0x20));
+        vu0_load(17, EE_ADDR(o0, 0x30));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o1, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x30(%0)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -443,6 +528,7 @@ void SCRGetTargetPosXZDirOnMyCtrlGeo(float *out, int obj, float *target)
                          :
                          : "r"(m0), "r"(out)
                          : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
     }
     *(int *)(out + 1) = 0;
     q = vu0_length3b(out);
@@ -454,6 +540,22 @@ static inline float vecLength(float *v)
 {
     register float length REGPIN("$f0");
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[3]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(length, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -464,11 +566,45 @@ static inline float vecLength(float *v)
                          "cfc2 $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(length) : "r"(v) : "$2");
+#endif
     return length;
 }
 
 static inline void quatToMatrix(float *out, float *quat)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(quat);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -497,6 +633,7 @@ static inline void quatToMatrix(float *out, float *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat));
+#endif
 }
 
 void SCRGetTargetObjXZDirOnMyCtrlGeo(float *out, void *self, void *target)
@@ -1193,6 +1330,18 @@ void bootTexAlphaAnim(void *parent, int *st, float a, float b)
     }
 }
 
+#ifdef TARGET_PC
+#define VU_QUAT_NORMALIZE(q) \
+    { EeReg o0 = EE_REG(q); \
+        vu0_load(14, EE_ADDR(o0, 0x0)); \
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(14)); \
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1)); \
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2)); \
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3)); \
+        vu0_rsqrtq(VF(0).f[3], VF(15).f[0]); \
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), vu0_qreg()); \
+        vu0_store(EE_ADDR(o0, 0x0), 15); }
+#else
 #define VU_QUAT_NORMALIZE(q) \
     __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n" \
                          "vmul.xyzw vf15, vf14, vf14\n" \
@@ -1204,6 +1353,7 @@ void bootTexAlphaAnim(void *parent, int *st, float a, float b)
                          "vmulq.xyzw vf15, vf14, Q\n" \
                          "sqc2 vf15, 0x0(%0)\n" \
                          : : "r"(q) : "memory")
+#endif
 
 void nico_weaponUpdateGeometry(char *c)
 {

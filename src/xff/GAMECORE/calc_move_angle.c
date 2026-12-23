@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 
 extern float getRatioFromInterp(float, float);
@@ -71,7 +74,16 @@ static const union {
 static inline float asmAbs(float x)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(x));
+        o0.f[0] = __builtin_fabsf(o1.f[0]);
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
+#endif
     return r;
 }
 

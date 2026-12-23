@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -1391,11 +1394,22 @@ void SetStageManagerAreaPreloadWithAreaOffset(int index, Vec4 *offset)
     position.f[1] = 0;
     position.f[2] = ((float)index - (float)grid->rows * 0.5f) * grid->depth + grid->depth * 0.5f;
     position.f[3] = 1;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&position);
+        EeReg o1 = EE_REG(offset);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(&position), "r"(offset) : "memory");
+#endif
     SetCamFinalizerGeometry(&position, &ZUnitVector);
 }
 

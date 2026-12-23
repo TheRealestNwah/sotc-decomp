@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -110,6 +113,23 @@ static inline char *dldElemReread(unsigned int *h)
 static inline float xzlen(void *a, void *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[0]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -120,11 +140,45 @@ static inline float xzlen(void *a, void *b)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
+#endif
     return r;
 }
 
 static inline void quatToMatrix(float *out, float *quat)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(quat);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -153,12 +207,46 @@ static inline void quatToMatrix(float *out, float *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat));
+#endif
 }
 
 static inline void quatToMatrixPinned(float *out, float *quat)
 {
     register float *o REGPIN("$4") = out;
     register float *q REGPIN("$2") = quat;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(o);
+        EeReg o1 = EE_REG(q);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -187,6 +275,7 @@ static inline void quatToMatrixPinned(float *out, float *quat)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(o), "r"(q) : "memory");
+#endif
 }
 
 static inline void setStatus(FastLegTmp *w, ScriptCtrlDef *d)
@@ -1046,8 +1135,17 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
     vu0_normalize3(v, v);
     v[3] = 1.0f;
     quatToMatrixPinned(m[0], (float *)(cc->motionQuat));
-    { register float *p3 REGPIN("$3") = m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)
-" : : "r"(p3)); }
+    { register float *p3 REGPIN("$3") = m[3]; 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(p3);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
+    __asm__ __volatile__("sqc2 vf0, 0x0(%0)
+" : : "r"(p3));
+#endif
+ }
     { register float *mm REGPIN("$2") = m[0]; ASM_BARRIER("" : "+r"(mm)); vu0_invert(mm, mm); vu0_apply(v, mm, v); }
     ang = iosGetATan2fExact(v[0], v[2]);
     if (cc->controlMode == *(int *)(w + 0x20)) {

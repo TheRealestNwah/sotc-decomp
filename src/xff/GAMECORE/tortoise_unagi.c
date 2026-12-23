@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* GAMECORE tortoise and unagi boss scripts Source group (nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine), in Original address order. */
 
 #include "port.h"
@@ -60,6 +63,25 @@ void nico_tortoiseBossStart(void)
 
 static inline void dirNormalize(void *out, void *a, void *b)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(6), VU0_XYZW, VF(4), VF(5));
+        vu0_mul(&VF(5), VU0_XYZ, VF(6), VF(6));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sqrtq(VF(5).f[0]);
+        vu0_add(&VF(5), VU0_X, VF(0), vu0_qreg());
+        vu0_divq(VF(0).f[3], VF(5).f[0]);
+        vu0_sub(&VF(7), VU0_XYZW, VF(0), VF(0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(6), vu0_qreg());
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "vsub.xyzw vf6, vf4, vf5\n"
@@ -75,6 +97,7 @@ static inline void dirNormalize(void *out, void *a, void *b)
                          "vmulq.xyz vf7, vf6, Q\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b));
+#endif
 }
 
 static void kameFireShot(int obj, int unused, int node)
@@ -794,7 +817,15 @@ static void unagiMain(UnagiAIWork *o)
         {
           ratio = 0.0f;
         }
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG((float)(ratio));
+    o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o0.f[0]));
+    EE_OUT(ratio, o0);
+}
+#else
 __asm__ volatile("sqrt.s %0, %0" : "+f"(ratio));
+#endif
         setDischargeParam(((int *) (base + 0x5AA0))[s6], *new_var, 6.0f, ratio);
       }
       else
@@ -951,6 +982,23 @@ static inline float distanceXZ(void *a, void *b)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[0]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -961,6 +1009,7 @@ static inline float distanceXZ(void *a, void *b)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
+#endif
     return d;
 }
 

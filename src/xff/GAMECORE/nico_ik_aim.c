@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* IK aiming Source group: nico_IK_targetAiming, clampIkAngles and
  * nico_IK_setTargetQFromSkeletonRestWithLimit, in Original order.
  *
@@ -40,6 +43,43 @@ static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
     register Mat *m_ REGPIN("$2") = m;
     register Vec4 *q_ REGPIN("$3") = q;
     register Vec4 *p_ REGPIN("$4") = p;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m_);
+        EeReg o1 = EE_REG(q_);
+        EeReg o2 = EE_REG(p_);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+        vu0_load(4, EE_ADDR(o2, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -71,6 +111,7 @@ static inline void quatToMat(Mat *m, Vec4 *q, Vec4 *p)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m_), "r"(q_), "r"(p_));
+#endif
 }
 
 static inline void getGlobalRest(Vec4 *out, IkTarget *ik, int obj, int idx)
@@ -145,6 +186,21 @@ static inline float dot4(void *a, void *b)
     register float r REGPIN("$f0");
     register int ri REGPIN("$2");
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(15));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        o0 = vu0_qmfc2(15);
+        EE_OUT(ri, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x0(%2)\n"
                          "vmul.xyzw vf15, vf14, vf15\n"
@@ -153,7 +209,17 @@ static inline float dot4(void *a, void *b)
                          "vaddw.x vf15, vf15, vf15w\n"
                          "qmfc2.ni %0, vf15\n"
                          : "=r"(ri) : "r"(a), "r"(b));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(ri);
+        o0 = o1;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__("mtc1 %1, %0" : "=f"(r) : "r"(ri));
+#endif
     return r;
 }
 
@@ -161,17 +227,45 @@ static inline void negate4(void *v)
 {
     float m = -1.0f;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG(m);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, o1);
+        vu0_mul(&VF(5), VU0_XYZW, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "memory");
+#endif
 }
 
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
     register void *o REGPIN("$6") = out;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(o);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        r8 = o3;
+        vu0_qmtc2(7, r8);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(9), VU0_XYZW, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 9);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -181,6 +275,7 @@ static inline void lerp4(void *out, void *a, void *b, float t)
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
                          : : "r"(o), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+#endif
 }
 
 void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int open, float rate)

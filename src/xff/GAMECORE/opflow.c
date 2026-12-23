@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Opening flow (GAMECORE, st_opflow .. opflowCompareOptionData).
  *
  * st_opflow is the opening flow thread: it boots the title and the advertise
@@ -131,6 +134,16 @@ extern char D_0017A2E8[], D_0017A2F0[];
 
 static inline void opAdd(Vec *c, Vec *v)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(c);
+        EeReg o1 = EE_REG(v);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o1, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
@@ -138,6 +151,7 @@ static inline void opAdd(Vec *c, Vec *v)
                          :
                          : "r"(c), "r"(v)
                          : "memory");
+#endif
 }
 
 void st_opflow(void (*arg0)(void), int *result)

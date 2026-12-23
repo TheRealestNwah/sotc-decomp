@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The player's operation: the per-frame control callbacks, torch, aiming, weapon change and motion shift
  * callbacks.
  *
@@ -25,6 +28,22 @@
 #define MOTION_RATE(o, field)                                                                                          \
     (GetAnimationClass(o)->motion != 0 ? GetAnimationClass(o)->motion->field : 0.0f)
 /* The same block as vu0_apply, as a macro, so a pinned pointer keeps its register. */
+#ifdef TARGET_PC
+#define XFORM(dst_, vec_, mat_) \
+    { EeReg o0 = EE_REG(dst_); \
+        EeReg o1 = EE_REG(vec_); \
+        EeReg o2 = EE_REG(mat_); \
+        vu0_load(8, EE_ADDR(o1, 0x0)); \
+        vu0_load(14, EE_ADDR(o2, 0x0)); \
+        vu0_load(15, EE_ADDR(o2, 0x10)); \
+        vu0_load(16, EE_ADDR(o2, 0x20)); \
+        vu0_load(17, EE_ADDR(o2, 0x30)); \
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2)); \
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3)); \
+        vu0_store(EE_ADDR(o0, 0x0), 10); }
+#else
 #define XFORM(dst_, vec_, mat_) \
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n" \
                          "lqc2 vf14, 0x0(%2)\n" \
@@ -37,6 +56,7 @@
                          "vmaddw.xyzw vf10, vf17, vf8w\n" \
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst_), "r"(vec_), "r"(mat_) : "memory")
+#endif
 
 static int isPlayerInBossBattleArea(void *obj);
 static void updateFaintShakes(PlayerWork *w);
@@ -83,6 +103,39 @@ extern int func_0007C828(char *obj, int *db);
 
 static inline void quatToMatrix(void *m, void *q)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(q);
+        EeReg o1 = EE_REG(m);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o1, 0x0), 14);
+        vu0_store(EE_ADDR(o1, 0x10), 15);
+        vu0_store(EE_ADDR(o1, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -112,17 +165,28 @@ static inline void quatToMatrix(void *m, void *q)
                          "sqc2 vf16, 0x20(%1)\n"
                          :
                          : "r"(q), "r"(m));
+#endif
 }
 
 static inline void quatPosMatrix(void *m, void *q, void *position)
 {
     quatToMatrix(m, q);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(position);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(position)
                          : "memory");
+#endif
 }
 
 static inline void turnQuat(void *out, void *q, float angle)
@@ -141,6 +205,24 @@ static inline float distSq1(float *a, float *b)
     int bits;
     float f;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = {{0}};
+        EeReg o2 = EE_REG(pa_);
+        EeReg o3 = EE_REG(pb_);
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        o0 = vu0_qmfc2(7);
+        o1 = o0;
+        EE_OUT(bits, o0);
+        EE_OUT(f, o1);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -152,6 +234,7 @@ static inline float distSq1(float *a, float *b)
                          : "=&r"(bits), "=f"(f)
                          : "r"(pa_), "r"(pb_)
                          : "memory");
+#endif
     return f;
 }
 
@@ -162,6 +245,24 @@ static inline float distSq2(float *a, float *b)
     int bits;
     float f;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = {{0}};
+        EeReg o2 = EE_REG(pa_);
+        EeReg o3 = EE_REG(pb_);
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        o0 = vu0_qmfc2(7);
+        o1 = o0;
+        EE_OUT(bits, o0);
+        EE_OUT(f, o1);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -173,6 +274,7 @@ static inline float distSq2(float *a, float *b)
                          : "=&r"(bits), "=f"(f)
                          : "r"(pa_), "r"(pb_)
                          : "memory");
+#endif
     return f;
 }
 
@@ -396,23 +498,47 @@ static inline void placementMatrix(void *m, void *q, void *position)
     register void *place REGPIN("$5") = position;
 
     quatToMatrix(m, q);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(place);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(place)
                          : "memory");
+#endif
 }
 
 static inline float len2xz(void *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xz vf7, vf7, vf7\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2");
+#endif
     return d;
 }
 
@@ -424,7 +550,14 @@ static inline void turnAgainst(char *layout, void *dir)
     FVec4 turn ALIGNED;
 
     quatToMatrix(&m, CP(layout, 0x13C));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&m.row[3]);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&m.row[3]) : "memory");
+#endif
     vu0_invert(&m, &m);
     vu0_apply(&local, &m, dir);
     local.f[1] = 0.0f;
@@ -462,18 +595,56 @@ static inline void rotQuatZ(float *d, void *a, short ang)
 
 static inline void scale3Vec(Vec4 *out, Vec4 *a, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG((float)(s));
+        EeReg r2 = {{0}};
+        r2 = o2;
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, r2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $2, %2\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni $2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "f"(s) : "$2", "memory");
+#endif
 }
 
 static inline void lerp3(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
     register int ti REGPIN("$8");
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG((float)(t));
+        o0 = o1;
+        EE_OUT(ti, o0);
+    }
+#else
     __asm__("mfc1 %0, %1" : "=r"(ti) : "f"(t));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG(ti);
+        vu0_qmtc2(7, o3);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -482,12 +653,31 @@ static inline void lerp3(Vec4 *out, Vec4 *a, Vec4 *b, float t)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "r"(ti) : "memory");
+#endif
 }
 
 static inline float distSq3(Vec4 *a, Vec4 *b)
 {
     int bits;
     float f;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = {{0}};
+        EeReg o2 = EE_REG(a);
+        EeReg o3 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o3, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        o0 = vu0_qmfc2(7);
+        o1 = o0;
+        EE_OUT(bits, o0);
+        EE_OUT(f, o1);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -499,11 +689,31 @@ static inline float distSq3(Vec4 *a, Vec4 *b)
                          : "=&r"(bits), "=f"(f)
                          : "r"(a), "r"(b)
                          : "memory");
+#endif
     return f;
 }
 
 inline static void vecSubNormalize(float *out, float *a, float *b)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    EeReg o1 = EE_REG(a);
+    EeReg o2 = EE_REG(b);
+    vu0_load(5, EE_ADDR(o1, 0x0));
+    vu0_load(6, EE_ADDR(o2, 0x0));
+    vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+    vu0_store(EE_ADDR(o0, 0x0), 7);
+    vu0_load(5, EE_ADDR(o0, 0x0));
+    vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+    vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+    vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+    vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+    vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+    vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+    vu0_store(EE_ADDR(o0, 0x0), 5);
+}
+#else
 __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf5, 0x0(%1)\n"
         "lqc2 vf6, 0x0(%2)\n"
@@ -520,6 +730,7 @@ __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf5, 0x0(%0)\n"
         ".set reorder\n"
         : "+r"(out) : "r"(a), "r"(b) : "memory");
+#endif
 }
 
 static inline unsigned int motionAttr(void *obj)
@@ -843,6 +1054,23 @@ static void updateHorseNearStatus(PlayerWork *self)
     if (horse != 0) {
     l1 = GetLayoutClass(th);
     l2 = GetLayoutClass(horse);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(l2->worldPos);
+        EeReg o2 = EE_REG(l1->worldPos);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o2, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[0]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(dist, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -853,6 +1081,7 @@ static void updateHorseNearStatus(PlayerWork *self)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(dist) : "r"(l2->worldPos), "r"(l1->worldPos) : "$2", "memory");
+#endif
     cfg = self->param;
     if (dist <= cfg->horseNearDist) {
         CharaCtrlSetScriptCtrlStatus(th, ScriptCtrlDef_SCRPlayerHorseNear->status);
@@ -1555,11 +1784,23 @@ static void getAimPosition(Vec4 *out, PlayerWork *w, void *th)
     get_radiate_direction_nico_sight_on(&dir, sight);
     pos = (Vec4 *)&w->nodePos;
     scale3Vec(&dir, &dir, vu0_dist3b(pos, &hit));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&tmp);
+        EeReg o1 = EE_REG(pos);
+        EeReg o2 = EE_REG(&dir);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(&tmp), "r"(pos), "r"(&dir) : "memory");
+#endif
     lerp3(&res, &hit, &tmp, w->aimRatio);
     if (distSq3(pos, &res) < 0.01f)
         res.q = hit.q;

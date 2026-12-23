@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* GAMECORE stage object loading: loadObj creates the runtime object for one layout entry, and the
  * reload task swaps the stage's segment and loads its layout table. */
 
@@ -486,11 +489,22 @@ void st_reloadtask(void)
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
             if (obj != 0) {
                 YattsukeGetSeamlessAreaCenter(&center, area);
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = EE_REG(&center);
+                    EeReg o1 = EE_REG(&B_001885D0);
+                    vu0_load(5, EE_ADDR(o0, 0x0));
+                    vu0_load(6, EE_ADDR(o1, 0x0));
+                    vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+                    vu0_store(EE_ADDR(o0, 0x0), 5);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                      "lqc2 vf6, 0x0(%1)\n"
                                      "vadd.xyz vf5, vf5, vf6\n"
                                      "sqc2 vf5, 0x0(%0)\n"
                                      : : "r"(&center), "r"(&B_001885D0) : "memory");
+#endif
                 ForceUnparentLayoutObj(obj);
                 DebugSetObjectGeometry(obj, &B_001885E0, &center);
                 reset_game_camera(get_game_camera(get_main_cameraman()));

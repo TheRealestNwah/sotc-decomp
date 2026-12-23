@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The Unage boss's script functions: its attack position and the time the boss has not been parented. */
 
 #include "port.h"
@@ -21,11 +24,36 @@ void SCRFuncUnageSetAttackPos(void *actor, int idx)
         if ((unsigned int)idx < 2) {
             setAttainmentPosAndDir(data, (float *)(ai + 0x5AD0 + idx * 16), (float *)(ai + 0x5B20));
         } else if (idx == 2) {
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(d);
+                EeReg o1 = EE_REG(ai + 0x5AF0);
+                EeReg o2 = EE_REG(ai + 0x5AE0);
+                vu0_load(5, EE_ADDR(o1, 0x0));
+                vu0_load(6, EE_ADDR(o2, 0x0));
+                vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+                vu0_store(EE_ADDR(o0, 0x0), 7);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "lqc2 vf6, 0x0(%2)\n"
                                  "vsub.xyzw vf7, vf5, vf6\n"
                                  "sqc2 vf7, 0x0(%0)\n"
                                  : : "r"(d), "r"(ai + 0x5AF0), "r"(ai + 0x5AE0) : "memory");
+#endif
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(d);
+                vu0_load(5, EE_ADDR(o0, 0x0));
+                vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+                vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+                vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+                vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+                vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+                vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+                vu0_store(EE_ADDR(o0, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "vmul.xyz vf7, vf5, vf5\n"
                                  "vmulax.w ACC, vf0, vf7x\n"
@@ -36,6 +64,7 @@ void SCRFuncUnageSetAttackPos(void *actor, int idx)
                                  "vmulq.xyz vf5, vf5, Q\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : : "r"(d) : "memory");
+#endif
             d[3] = 1.0f;
             setAttainmentPosAndDirPosAndLock(data, (float *)(ai + 0x5AF0), d);
         } else {

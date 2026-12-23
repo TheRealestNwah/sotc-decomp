@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The camera offset control tables (up to ten): register, free, find the nearest control point, draw. */
 #include "port.h"
 #include "common.h"
@@ -26,6 +29,21 @@ void reset_camera_vs_ofst_cntrl_param_segment_array(void)
 static inline float distSq(Vec4 *a, Vec4 *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        o0 = vu0_qmfc2(7);
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -34,6 +52,7 @@ static inline float distSq(Vec4 *a, Vec4 *b)
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
                          : "=r"(r) : "r"(a), "r"(b) : "memory");
+#endif
     return r;
 }
 
@@ -115,7 +134,13 @@ void add_camera_vs_ofst_cntrl_param_segment(void *p)
             return;
         }
     }
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
 }
 
 void free_camera_vs_ofst_cntrl_param_segment(void *p)
@@ -127,5 +152,11 @@ void free_camera_vs_ofst_cntrl_param_segment(void *p)
             return;
         }
     }
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
 }

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -83,7 +86,14 @@ static void reset_on_boss_col_attr_camera_place_status();
 /* The second, unused operand ranks the pointer first for $v0, as in the Original. */
 static inline void setUnitW(float *v)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        vu0_store(EE_ADDR(o0, 0x0), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v), "r"(v) : "memory");
+#endif
 }
 
 static inline char *dldResolve(unsigned int *h)
@@ -334,7 +344,14 @@ static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, Ga
                 { int m = GetCollisionCameraAttributeShareArrayNumber(*(int *)(f + 0x50));
                 c->x01C = m;
                 if (m >= 0xB)
-                    __asm__ __volatile__("break 0"); }
+#ifdef TARGET_PC
+                    {
+                        __builtin_trap();
+                    }
+#else
+                    __asm__ __volatile__("break 0");
+#endif
+ }
                 GetCollisionCameraAttributeShareArray(c->x020, *(int *)(f + 0x50));
                 p = (float *)(c->x020);
                 n = c->x01C;
@@ -489,7 +506,13 @@ int get_mode_condition_segment_camera_place_status(int *out, int type, CondSrc *
             *out = *(int *)(sh + 0xC);
             n = *(int *)(sh + 0x10);
         } else {
+#ifdef TARGET_PC
+            {
+                __builtin_trap();
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
     }
     return n;

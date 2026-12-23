@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "script_class.h"
 #include "gc_global.h"
 
@@ -41,7 +44,12 @@ void st_controltarget(void)
             camobj = get_main_cameraman_camera_obj();
             for (g = isysGroupForFirst(&gcGlobalVar.grp270, 0); g != 0; g = isysGroupForNext(g, 0)) {
                 o = *g;
+#ifdef TARGET_PC
+                {
+                }
+#else
                 __asm__ __volatile__("pref 0, 0(%0)" : : "r"(o));
+#endif
                 if (GetLayoutClass(o) == 0)
                     continue;
                 dbg = 0;

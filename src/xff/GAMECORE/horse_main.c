@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "script_ctrl_def.h"
 #include "user_path.h"
@@ -1131,7 +1134,14 @@ static int horseStopAtWall(int obj, char *geom, u_long128 *pos, int useGeom, int
     quatToMatrixPinned(L.m[0], (float *)(cc->motionQuat));
     {
         register float *z REGPIN("$2") = L.m[3];
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(z);
+            vu0_store(EE_ADDR(o0, 0x0), 0);
+        }
+#else
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(z));
+#endif
     }
     matInversePinned(L.m[0], L.m[0]);
     matApplyPinned(L.v, L.m[0], L.v);

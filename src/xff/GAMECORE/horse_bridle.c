@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Horse bridle and creature cloth: the script calls that set the horse's bridle type and terminal parent points,
    the horse bridle and horse cloth updates, the Minotaur A/C and Guard A cloth updates, and the static
    getClothDynamics callbacks that keep their cloth points clear of the collision volumes. */
@@ -72,6 +75,22 @@ static void unloadHorseShiftCallBack(void *character);
 
 /* The same block as mulMat4, as a statement macro: minotaurClothCallBack needs it written out in the loop body so that
    loop invariant motion hoists the delta buffer pointer as in the Original. */
+#ifdef TARGET_PC
+#define MUL_MAT4(dst, vec, mat)                \
+    { EeReg o0 = EE_REG(dst); \
+        EeReg o1 = EE_REG(vec); \
+        EeReg o2 = EE_REG(mat); \
+        vu0_load(8, EE_ADDR(o1, 0x0)); \
+        vu0_load(14, EE_ADDR(o2, 0x0)); \
+        vu0_load(15, EE_ADDR(o2, 0x10)); \
+        vu0_load(16, EE_ADDR(o2, 0x20)); \
+        vu0_load(17, EE_ADDR(o2, 0x30)); \
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1)); \
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2)); \
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3)); \
+        vu0_store(EE_ADDR(o0, 0x0), 10); }
+#else
 #define MUL_MAT4(dst, vec, mat)                \
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n" \
     "lqc2 vf14, 0x0(%2)\n"                     \
@@ -84,49 +103,104 @@ static void unloadHorseShiftCallBack(void *character);
     "vmaddw.xyzw vf10, vf17, vf8w\n"           \
     "sqc2 vf10, 0x0(%0)\n"                     \
     : : "r"(dst), "r"(vec), "r"(mat) : "memory")
+#endif
 
 static inline float len2xz(float *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xz vf7, vf7, vf7\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2");
+#endif
     return d;
 }
 
 static inline float len2xy(float *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xy vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2");
+#endif
     return d;
 }
 
 static inline void scaleXZ(float *v, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        r8 = o1;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_X | VU0_Z, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "mfc1 $8, %1\n"
                          "qmtc2.ni $8, vf6\n"
                          "vmulx.xz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline void scaleXY(float *v, float s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG((float)(s));
+        EeReg r8 = {{0}};
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        r8 = o1;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "mfc1 $8, %1\n"
                          "qmtc2.ni $8, vf6\n"
                          "vmulx.xy vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "f"(s) : "$8", "memory");
+#endif
 }
 
 static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
@@ -264,6 +338,24 @@ static void bridleClothCallBack(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
                 } else {
                     float qq;
                     int qi;
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = {{0}};
+                        EeReg o1 = EE_REG(r);
+                        EeReg o2 = EE_REG(r - 4);
+                        EeReg o3 = EE_REG(delta);
+                        vu0_load(5, EE_ADDR(o1, 0x0));
+                        vu0_load(6, EE_ADDR(o2, 0x0));
+                        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                        vu0_store(EE_ADDR(o3, 0x0), 8);
+                        o0 = vu0_cfc2q();
+                        EE_OUT(qi, o0);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                          "lqc2 vf6, 0x0(%2)\n"
                                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -275,10 +367,36 @@ static void bridleClothCallBack(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
                                          "vwaitq\n"
                                          "cfc2.ni %0, $vi22\n"
                                          : "=r"(qi) : "r"(r), "r"(r - 4), "r"(delta) : "memory");
+#endif
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = {{0}};
+                        EeReg o1 = EE_REG(qi);
+                        o0 = o1;
+                        EE_OUT(qq, o0);
+                    }
+#else
                     __asm__("mtc1 %1, %0" : "=f"(qq) : "r"(qi));
+#endif
                     nx = r + 4;
                     if (qq < f21) {
                         float s = f20 * qq;
+#ifdef TARGET_PC
+                        {
+                            EeReg o0 = EE_REG(r - 4);
+                            EeReg o1 = EE_REG(delta);
+                            EeReg o2 = EE_REG((float)(s));
+                            EeReg o3 = EE_REG(r);
+                            EeReg r8 = {{0}};
+                            vu0_load(7, EE_ADDR(o0, 0x0));
+                            vu0_load(5, EE_ADDR(o1, 0x0));
+                            r8 = o2;
+                            vu0_qmtc2(6, r8);
+                            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                            vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                            vu0_store(EE_ADDR(o3, 0x0), 7);
+                        }
+#else
                         __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                              "lqc2 vf5, 0x0(%1)\n"
                                              "mfc1 $8, %2\n"
@@ -287,6 +405,7 @@ static void bridleClothCallBack(Cloth *cloth, ObjLayout *lay, BridleParam *bp)
                                              "vadd.xyz vf7, vf7, vf5\n"
                                              "sqc2 vf7, 0x0(%3)\n"
                                              : : "r"(r - 4), "r"(delta), "f"(s), "r"(r) : "$8", "memory");
+#endif
                     }
                 }
                 r = nx;
@@ -380,6 +499,24 @@ static void horseStripClothCallBack(Cloth *cloth, ObjLayout *lay)
             {
                 float q;
                 int qi;
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(p);
+                    EeReg o2 = EE_REG(prev);
+                    EeReg o3 = EE_REG(delta);
+                    vu0_load(5, EE_ADDR(o1, 0x0));
+                    vu0_load(6, EE_ADDR(o2, 0x0));
+                    vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                    vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                    vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                    vu0_store(EE_ADDR(o3, 0x0), 8);
+                    o0 = vu0_cfc2q();
+                    EE_OUT(qi, o0);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                      "lqc2 vf6, 0x0(%2)\n"
                                      "vsub.xyzw vf8, vf5, vf6\n"
@@ -391,9 +528,35 @@ static void horseStripClothCallBack(Cloth *cloth, ObjLayout *lay)
                                      "vwaitq\n"
                                      "cfc2.ni %0, $vi22\n"
                                      : "=r"(qi) : "r"(p), "r"(prev), "r"(delta) : "memory");
+#endif
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(qi);
+                    o0 = o1;
+                    EE_OUT(q, o0);
+                }
+#else
                 __asm__("mtc1 %1, %0" : "=f"(q) : "r"(qi));
+#endif
                 if (q < f4) {
                     float s = f3 * q;
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = EE_REG(prev);
+                        EeReg o1 = EE_REG(delta);
+                        EeReg o2 = EE_REG((float)(s));
+                        EeReg o3 = EE_REG(p);
+                        EeReg r8 = {{0}};
+                        vu0_load(7, EE_ADDR(o0, 0x0));
+                        vu0_load(5, EE_ADDR(o1, 0x0));
+                        r8 = o2;
+                        vu0_qmtc2(6, r8);
+                        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                        vu0_store(EE_ADDR(o3, 0x0), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "lqc2 vf5, 0x0(%1)\n"
                                          "mfc1 $8, %2\n"
@@ -402,6 +565,7 @@ static void horseStripClothCallBack(Cloth *cloth, ObjLayout *lay)
                                          "vadd.xyz vf7, vf7, vf5\n"
                                          "sqc2 vf7, 0x0(%3)\n"
                                          : : "r"(prev), "r"(delta), "f"(s), "r"(p) : "$8", "memory");
+#endif
                 }
             }
             prev = p;
@@ -460,6 +624,24 @@ static void horseFrontStripClothCallBack(Cloth *cloth, int unused, HorseClothCol
             {
                 float q;
                 int qi;
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(p);
+                    EeReg o2 = EE_REG(prev);
+                    EeReg o3 = EE_REG(delta);
+                    vu0_load(5, EE_ADDR(o1, 0x0));
+                    vu0_load(6, EE_ADDR(o2, 0x0));
+                    vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                    vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                    vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                    vu0_store(EE_ADDR(o3, 0x0), 8);
+                    o0 = vu0_cfc2q();
+                    EE_OUT(qi, o0);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                      "lqc2 vf6, 0x0(%2)\n"
                                      "vsub.xyzw vf8, vf5, vf6\n"
@@ -471,9 +653,35 @@ static void horseFrontStripClothCallBack(Cloth *cloth, int unused, HorseClothCol
                                      "vwaitq\n"
                                      "cfc2.ni %0, $vi22\n"
                                      : "=r"(qi) : "r"(p), "r"(prev), "r"(delta) : "memory");
+#endif
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(qi);
+                    o0 = o1;
+                    EE_OUT(q, o0);
+                }
+#else
                 __asm__("mtc1 %1, %0" : "=f"(q) : "r"(qi));
+#endif
                 if (q < f4) {
                     float s = f3 * q;
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = EE_REG(prev);
+                        EeReg o1 = EE_REG(delta);
+                        EeReg o2 = EE_REG((float)(s));
+                        EeReg o3 = EE_REG(p);
+                        EeReg r8 = {{0}};
+                        vu0_load(7, EE_ADDR(o0, 0x0));
+                        vu0_load(5, EE_ADDR(o1, 0x0));
+                        r8 = o2;
+                        vu0_qmtc2(6, r8);
+                        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                        vu0_store(EE_ADDR(o3, 0x0), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "lqc2 vf5, 0x0(%1)\n"
                                          "mfc1 $8, %2\n"
@@ -482,6 +690,7 @@ static void horseFrontStripClothCallBack(Cloth *cloth, int unused, HorseClothCol
                                          "vadd.xyz vf7, vf7, vf5\n"
                                          "sqc2 vf7, 0x0(%3)\n"
                                          : : "r"(prev), "r"(delta), "f"(s), "r"(p) : "$8", "memory");
+#endif
                 }
             }
             prev = p;
@@ -533,6 +742,40 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
     }
 }
 
+#ifdef TARGET_PC
+#define COLLIDE(p, col)                                           \
+    do {                                                          \
+        MUL_MAT4(tmp, p, (col)->inverse);                         \
+        if ((col)->end < tmp[2] && tmp[2] < 0.0f) {               \
+            float d;                                              \
+            { EeReg o0 = {{0}}; \
+        EeReg o1 = EE_REG(tmp); \
+        EeReg r2 = {{0}}; \
+        vu0_load(7, EE_ADDR(o1, 0x0)); \
+        vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7)); \
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1)); \
+        r2 = vu0_qmfc2(7); \
+        o0 = r2; \
+        EE_OUT(d, o0); };                     \
+            if (d < (col)->radiusSq) {                            \
+                float s = (col)->radiusSq / d;                    \
+                { EeReg o0 = {{0}}; \
+        EeReg o1 = EE_REG((float)(s)); \
+        o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o1.f[0])); \
+        EE_OUT(s, o0); };      \
+                { EeReg o0 = EE_REG(tmp); \
+        EeReg o1 = EE_REG((float)(s)); \
+        EeReg r8 = {{0}}; \
+        vu0_load(5, EE_ADDR(o0, 0x0)); \
+        r8 = o1; \
+        vu0_qmtc2(6, r8); \
+        vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0)); \
+        vu0_store(EE_ADDR(o0, 0x0), 5); };       \
+                MUL_MAT4(p, tmp, (col)->matrix);                  \
+            }                                                     \
+        }                                                         \
+    } while (0)
+#else
 #define COLLIDE(p, col)                                           \
     do {                                                          \
         MUL_MAT4(tmp, p, (col)->inverse);                         \
@@ -557,6 +800,7 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
             }                                                     \
         }                                                         \
     } while (0)
+#endif
 
 /* Cloth constraint pass for the Minotaur cloth: for each row, pushes each point out of the collision volumes
    (COLLIDE), then pulls it back toward the previous point through VU0 inline asm. */
@@ -590,6 +834,26 @@ static void minotaurClothCallBack(Cloth *cloth, int unused, ClothColliders *body
                 {
                     float q;
 
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = {{0}};
+                        EeReg o1 = EE_REG(p);
+                        EeReg o2 = EE_REG(prev);
+                        EeReg o3 = EE_REG(delta);
+                        EeReg r2 = {{0}};
+                        vu0_load(5, EE_ADDR(o1, 0x0));
+                        vu0_load(6, EE_ADDR(o2, 0x0));
+                        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                        vu0_store(EE_ADDR(o3, 0x0), 8);
+                        r2 = vu0_cfc2q();
+                        o0 = r2;
+                        EE_OUT(q, o0);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                          "lqc2 vf6, 0x0(%2)\n"
                                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -602,9 +866,26 @@ static void minotaurClothCallBack(Cloth *cloth, int unused, ClothColliders *body
                                          "cfc2.ni $2, $vi22\n"
                                          "mtc1 $2, %0\n"
                                          : "=f"(q) : "r"(p), "r"(prev), "r"(delta) : "$2", "memory");
+#endif
                     if (q < f4) {
                         float s = f3 * q;
 
+#ifdef TARGET_PC
+                        {
+                            EeReg o0 = EE_REG(p);
+                            EeReg o1 = EE_REG(prev);
+                            EeReg o2 = EE_REG(delta);
+                            EeReg o3 = EE_REG((float)(s));
+                            EeReg r8 = {{0}};
+                            vu0_load(7, EE_ADDR(o1, 0x0));
+                            vu0_load(5, EE_ADDR(o2, 0x0));
+                            r8 = o3;
+                            vu0_qmtc2(6, r8);
+                            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                            vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                            vu0_store(EE_ADDR(o0, 0x0), 7);
+                        }
+#else
                         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                                              "lqc2 vf5, 0x0(%2)\n"
                                              "mfc1 $8, %3\n"
@@ -613,6 +894,7 @@ static void minotaurClothCallBack(Cloth *cloth, int unused, ClothColliders *body
                                              "vadd.xyz vf7, vf7, vf5\n"
                                              "sqc2 vf7, 0x0(%0)\n"
                                              : : "r"(p), "r"(prev), "r"(delta), "f"(s) : "$8", "memory");
+#endif
                     }
                 }
                 prev = p;
@@ -726,22 +1008,49 @@ static inline void collide(float *p, ClothCollider *col, float *tmp)
     if (col->end < tmp[2] && tmp[2] < 0.0f) {
         float d;
 
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(tmp);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_X | VU0_Y, VF(7), VF(7));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+            r2 = vu0_qmfc2(7);
+            o0 = r2;
+            EE_OUT(d, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xy vf7, vf7, vf7\n"
                              "vaddy.x vf7, vf7, vf7y\n"
                              "qmfc2.ni $2, vf7\n"
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(tmp) : "$2");
+#endif
         if (d < col->radiusSq) {
             float s = col->radiusSq / d;
 
             s = vu0_sqrt(s);
+#ifdef TARGET_PC
+            {
+                EeReg o0 = EE_REG(tmp);
+                EeReg o1 = EE_REG((float)(s));
+                EeReg r8 = {{0}};
+                vu0_load(5, EE_ADDR(o0, 0x0));
+                r8 = o1;
+                vu0_qmtc2(6, r8);
+                vu0_mul(&VF(5), VU0_X | VU0_Y, VF(5), vu0_bc(VF(6), 0));
+                vu0_store(EE_ADDR(o0, 0x0), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                                  "mfc1 $8, %1\n"
                                  "qmtc2.ni $8, vf6\n"
                                  "vmulx.xy vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : : "r"(tmp), "f"(s) : "$8", "memory");
+#endif
             vu0_apply(p, col->matrix, tmp);
         }
     }
@@ -773,6 +1082,26 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
             {
                 float q;
 
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(p);
+                    EeReg o2 = EE_REG(prev);
+                    EeReg o3 = EE_REG(d1);
+                    EeReg r2 = {{0}};
+                    vu0_load(5, EE_ADDR(o1, 0x0));
+                    vu0_load(6, EE_ADDR(o2, 0x0));
+                    vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                    vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                    vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                    vu0_store(EE_ADDR(o3, 0x0), 8);
+                    r2 = vu0_cfc2q();
+                    o0 = r2;
+                    EE_OUT(q, o0);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                      "lqc2 vf6, 0x0(%2)\n"
                                      "vsub.xyzw vf8, vf5, vf6\n"
@@ -785,9 +1114,26 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
                                      "cfc2.ni $2, $vi22\n"
                                      "mtc1 $2, %0\n"
                                      : "=f"(q) : "r"(p), "r"(prev), "r"(d1) : "$2", "memory");
+#endif
                 if (q < f4) {
                     float s = f3 * q;
 
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = EE_REG(p);
+                        EeReg o1 = EE_REG(prev);
+                        EeReg o2 = EE_REG(d1);
+                        EeReg o3 = EE_REG((float)(s));
+                        EeReg r8 = {{0}};
+                        vu0_load(7, EE_ADDR(o1, 0x0));
+                        vu0_load(5, EE_ADDR(o2, 0x0));
+                        r8 = o3;
+                        vu0_qmtc2(6, r8);
+                        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                        vu0_store(EE_ADDR(o0, 0x0), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                                          "lqc2 vf5, 0x0(%2)\n"
                                          "mfc1 $8, %3\n"
@@ -796,6 +1142,7 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
                                          "vadd.xyz vf7, vf7, vf5\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p), "r"(prev), "r"(d1), "f"(s) : "$8", "memory");
+#endif
                 }
             }
             k = body->count;
@@ -807,6 +1154,26 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
             {
                 float q;
 
+#ifdef TARGET_PC
+                {
+                    EeReg o0 = {{0}};
+                    EeReg o1 = EE_REG(p);
+                    EeReg o2 = EE_REG(prev);
+                    EeReg o3 = EE_REG(d2);
+                    EeReg r2 = {{0}};
+                    vu0_load(5, EE_ADDR(o1, 0x0));
+                    vu0_load(6, EE_ADDR(o2, 0x0));
+                    vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+                    vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                    vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+                    vu0_store(EE_ADDR(o3, 0x0), 8);
+                    r2 = vu0_cfc2q();
+                    o0 = r2;
+                    EE_OUT(q, o0);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                      "lqc2 vf6, 0x0(%2)\n"
                                      "vsub.xyzw vf8, vf5, vf6\n"
@@ -819,9 +1186,26 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
                                      "cfc2.ni $2, $vi22\n"
                                      "mtc1 $2, %0\n"
                                      : "=f"(q) : "r"(p), "r"(prev), "r"(d2) : "$2", "memory");
+#endif
                 if (q < f4) {
                     float s = f3 * q;
 
+#ifdef TARGET_PC
+                    {
+                        EeReg o0 = EE_REG(p);
+                        EeReg o1 = EE_REG(prev);
+                        EeReg o2 = EE_REG(d2);
+                        EeReg o3 = EE_REG((float)(s));
+                        EeReg r8 = {{0}};
+                        vu0_load(7, EE_ADDR(o1, 0x0));
+                        vu0_load(5, EE_ADDR(o2, 0x0));
+                        r8 = o3;
+                        vu0_qmtc2(6, r8);
+                        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+                        vu0_store(EE_ADDR(o0, 0x0), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                                          "lqc2 vf5, 0x0(%2)\n"
                                          "mfc1 $8, %3\n"
@@ -830,6 +1214,7 @@ static void guardAClothCallBack(Cloth *cloth, int unused, ClothColliders *body)
                                          "vadd.xyz vf7, vf7, vf5\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p), "r"(prev), "r"(d2), "f"(s) : "$8", "memory");
+#endif
                 }
             }
             prev = p;

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "object_class.h"
 #include "vu0.h"
@@ -106,6 +109,22 @@ static int checkCollisionBothWays(void *out, s128 *from, s128 *to, void *x, void
 static inline float distXZsq(void *a, void *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -114,6 +133,7 @@ static inline float distXZsq(void *a, void *b)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
+#endif
     return d;
 }
 
@@ -464,7 +484,13 @@ static int requestCameraParams(void *mgr, CameraWork *a1, GameCamera *g, void *a
                 reset_game_camera_param_update_data_manager(mgr, 1);
                 set_update_data_game_camera_param_update_data_manager(mgr, 0, (void *)*sh, a3, a1, 1.0f);
             } else {
+#ifdef TARGET_PC
+                {
+                    __builtin_trap();
+                }
+#else
                 __asm__ __volatile__("break 0");
+#endif
             }
         }
     }
@@ -2177,7 +2203,13 @@ static void calcLwsCamera(LwsMode *m, CameraWork *cm, void *cam)
     if (get_camera_lws_animation_data(data, m->x090, cur,
                                       (void *)((ObjLayout *)GetLayoutClass(CAM_get_target_obj(target)))->worldPos, posiObj,
                                       &cm->cur.lookAt, lookObj) == 0)
+#ifdef TARGET_PC
+        {
+            __builtin_trap();
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     if (*(int *)((char *)prm + 0x44) == 0 || m->x084 == 1)
         CAM_get_base_space_posi_and_axisXYZ(m, &m->x010, &m->x020, &m->x030, *(int *)((char *)prm + 0x3C), posiSheet, boot,
                                             *(int *)((char *)data + 8), 0, 1, cam, *(int *)((char *)prm + 0x48));
@@ -3596,7 +3628,13 @@ static void startMode8(CameraWork *self, LwsMode *other, int mode)
 static void createFinder(void *f, void *ptn)
 {
     if (!InitCollisionFinder(f, ptn, 0x400))
+#ifdef TARGET_PC
+        {
+            __builtin_trap();
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
 }
 
 /* Resets the warp control. */
@@ -3789,6 +3827,22 @@ static void updateFollowSpring(SpringPos *w, float *prm, int on, s128 *pos)
 static inline float distXZSq(float *a, float *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -3797,6 +3851,7 @@ static inline float distXZSq(float *a, float *b)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
+#endif
     return d;
 }
 

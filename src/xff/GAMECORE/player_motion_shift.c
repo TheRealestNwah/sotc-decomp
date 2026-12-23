@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The callbacks that the player's script calls request at the motion shift, and two small body helpers.
  *
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
@@ -38,6 +41,25 @@ static void func_0007DCB0(void);
 
 inline static void vecSubNormalize(float *out, float *a, float *b)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    EeReg o1 = EE_REG(a);
+    EeReg o2 = EE_REG(b);
+    vu0_load(5, EE_ADDR(o1, 0x0));
+    vu0_load(6, EE_ADDR(o2, 0x0));
+    vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+    vu0_store(EE_ADDR(o0, 0x0), 7);
+    vu0_load(5, EE_ADDR(o0, 0x0));
+    vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+    vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+    vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+    vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+    vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+    vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+    vu0_store(EE_ADDR(o0, 0x0), 5);
+}
+#else
 __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf5, 0x0(%1)\n"
         "lqc2 vf6, 0x0(%2)\n"
@@ -54,6 +76,7 @@ __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf5, 0x0(%0)\n"
         ".set reorder\n"
         : "+r"(out) : "r"(a), "r"(b) : "memory");
+#endif
 }
 
 static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
@@ -71,6 +94,41 @@ static inline int checkClothSurface(ObjCharacter *characterClass, float limit)
 
 static inline void quatRotate(float *out, float *q, float *v)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(q);
+        EeReg o1 = EE_REG(v);
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
@@ -101,7 +159,15 @@ static inline void quatRotate(float *out, float *q, float *v)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          : : "r"(q), "r"(v));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        vu0_store(EE_ADDR(o0, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 static inline void rotByAxis(float *out, float *base, short ang, float *axis)
