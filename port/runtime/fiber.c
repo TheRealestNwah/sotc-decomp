@@ -1,6 +1,7 @@
-/* ucontext on glibc needs this before any system header. */
+/* ucontext and MAP_32BIT on glibc need these before any system header. */
 #if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
 #define _XOPEN_SOURCE 700
+#define _DEFAULT_SOURCE
 #endif
 
 #include "fiber.h"
@@ -114,6 +115,7 @@ void fiber_exit_to(Fiber *from, Fiber *to)
 
 #else /* ucontext */
 
+#include <sys/mman.h>
 #include <ucontext.h>
 
 #if defined(__has_feature)
@@ -129,6 +131,25 @@ void fiber_exit_to(Fiber *from, Fiber *to)
 #include <sanitizer/asan_interface.h>
 #include <sanitizer/common_interface_defs.h>
 #endif
+
+/* Game code keeps the addresses of locals in 4-byte fields, so stacks go
+ * below 2 GB (ADR 0020). Windows fiber stacks follow the program there. */
+static void *stack_alloc(size_t size)
+{
+    int flags = MAP_PRIVATE | MAP_ANONYMOUS;
+    void *p;
+#ifdef MAP_32BIT
+    flags |= MAP_32BIT;
+#endif
+    p = mmap(NULL, size, PROT_READ | PROT_WRITE, flags, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+
+static void stack_free(void *stack, size_t size)
+{
+    if (stack)
+        munmap(stack, size);
+}
 
 struct Fiber {
     ucontext_t context;
@@ -199,12 +220,12 @@ Fiber *fiber_create(size_t stack_size, FiberEntry entry, void *arg)
     Fiber *fiber = calloc(1, sizeof(*fiber));
     if (!fiber)
         return NULL;
-    fiber->stack = malloc(stack_size);
+    fiber->stack = stack_alloc(stack_size);
     fiber->stack_size = stack_size;
     fiber->entry = entry;
     fiber->arg = arg;
     if (!fiber->stack || !fiber_make(fiber)) {
-        free(fiber->stack);
+        stack_free(fiber->stack, stack_size);
         free(fiber);
         return NULL;
     }
@@ -230,7 +251,7 @@ void fiber_destroy(Fiber *fiber)
     if (fiber->stack)
         __asan_unpoison_memory_region(fiber->stack, fiber->stack_size);
 #endif
-    free(fiber->stack);
+    stack_free(fiber->stack, fiber->stack_size);
     free(fiber);
 }
 
