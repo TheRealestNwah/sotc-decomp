@@ -23,19 +23,24 @@ typedef struct {
     int a;
 } FogInit;
 
+/* Light and fog of a part of the world. */
 typedef struct {
-    char pad0[0x9C];
-} LightParam;
+    char pad0[0x20];
+    float fogNear; /* 0x20 */
+    float fogFar;
+    float fogDensity;
+    float fogMin;
+    unsigned char fogR; /* 0x30 */
+    unsigned char fogG;
+    unsigned char fogB;
+    unsigned char fogA;
+    char pad34[0x68];
+} WorldLayout;
 
 typedef struct {
     char pad0[0x10];
-    LightParam *lights;
+    WorldLayout *layouts;
 } SheetSegHeader;
-
-typedef struct {
-    char pad0[0x20];
-    int light;
-} LightRef;
 
 void st_stageboundary(void);
 void PauseStageBoundaryManager(int pause);

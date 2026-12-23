@@ -1,4 +1,5 @@
 #include "object_class.h"
+#include "gamecore/guard_work.h"
 
 extern void *isysGetThisSubThread(void);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
@@ -14,23 +15,23 @@ extern char *GameObject_DORMIN_P;
 extern char *GameObject_SHAMAN_P;
 extern int ScriptCtrlDef_SCRGuardAttack;
 
-static void func_00056740(char *w)
+static void func_00056740(GuardSideWork *w)
 {
     void *th = isysGetThisSubThread();
-    char *hc = w + 0x3C70;
-    char *pw = w + 0x10;
+    char *hc = w->human;
+    char *pw = w->path;
     int state = 0;
 
     while (1) {
         void *t = isysGetThisSubThread();
         void *obj = *(void **)(GameObject_DORMIN_P + 8);
         CharaCtrlResetAllScriptCtrlStatus(t);
-        updateUserPathWork(t, w + 0x10);
-        updateHumanCtrlWork(t, hc, w + 0x10);
+        updateUserPathWork(t, w->path);
+        updateHumanCtrlWork(t, hc, w->path);
         updateGazeIKWork(GetCharacterClass(t), (void *)GetLayoutClass(obj)->worldPos);
-        guardDamageMain(th, *(int *)(w + 0x3CB4), *(int *)(w + 0x3CB8));
+        guardDamageMain(th, w->damageFront, w->damageBack);
         if (*(int *)(GameObject_SHAMAN_P + 8) != 0 && *(int *)(GameObject_DORMIN_P + 8) != 0)
-            guardMainCommon(th, &state, pw, hc, ScriptCtrlDef_SCRGuardAttack, *(float *)(w + 0x3CB0), 1.5f);
+            guardMainCommon(th, &state, pw, hc, ScriptCtrlDef_SCRGuardAttack, w->yaw, 1.5f);
         isysGetThisSubThread();
         scrRunM(1);
     }

@@ -5,6 +5,7 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/guard.h"
+#include "gamecore/guard_work.h"
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
@@ -100,9 +101,9 @@ extern void guardDamageMain(void *obj, int front, int back);
 extern void scrRunM(int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 
-static void func_000562C8(char *w);
+static void func_000562C8(GuardWork *w);
 static void T_000563E8(void *obj);
-static void func_00056408(char *ai);
+static void func_00056408(GuardSideWork *ai);
 static void func_00056550(void *obj);
 /* In func_00056740.c and T_00056860.c: func_00056740 calls guardMainCommon
  * by name, which a merged file can't reproduce. */
@@ -227,7 +228,7 @@ void nico_guardAStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CE3);
     char *c;
-    char *w;
+    GuardWork *w;
     char *pw;
     char *hc;
     float v[4];
@@ -236,10 +237,10 @@ void nico_guardAStart(void)
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x3CB0, 0x10);
-    *(char **)(c + 0x1200) = w;
-    hc = w + 0x3C70;
-    pw = w + 0x10;
+    w = (GuardWork *)_SCRMallocAlign(part, sizeof(GuardWork), 0x10);
+    *(GuardWork **)(c + 0x1200) = w;
+    hc = w->human;
+    pw = w->path;
     CharaCtrlResetCtrlStatus(th);
     createUserPathWork(th, pw, 0, 5.0f, 10.0f);
     memset(v, 0, 0x10);
@@ -257,19 +258,19 @@ void nico_guardAStart(void)
     isysJumpSubThread((void (*)(void))func_000562C8, w);
 }
 
-static void func_000562C8(char *w)
+static void func_000562C8(GuardWork *w)
 {
     void *th = isysGetThisSubThread();
-    char *hc = w + 0x3C70;
-    char *pw = w + 0x10;
+    char *hc = w->human;
+    char *pw = w->path;
     int state = 0;
 
     while (1) {
         void *t = isysGetThisSubThread();
         void *obj = *(void **)(GameObject_DORMIN_P + 8);
         CharaCtrlResetAllScriptCtrlStatus(t);
-        updateUserPathWork(t, w + 0x10);
-        updateHumanCtrlWork(t, hc, w + 0x10);
+        updateUserPathWork(t, w->path);
+        updateHumanCtrlWork(t, hc, w->path);
         updateGazeIKWork(GetCharacterClass(t), (void *)GetLayoutClass(obj)->worldPos);
         guardDamageMain(th, ScriptCtrlDef_SCRGuardADamageFront, ScriptCtrlDef_SCRGuardADamageBack);
         if (*(int *)(GameObject_SHAMAN_P + 8) != 0 && *(int *)(GameObject_DORMIN_P + 8) != 0)
@@ -281,15 +282,15 @@ static void func_000562C8(char *w)
 
 static void T_000563E8(void *obj)
 {
-    deleteUserPathWork(GetSCRCharaAIWorkPtr(obj) + 0x10);
+    deleteUserPathWork(((GuardWork *)GetSCRCharaAIWorkPtr(obj))->path);
 }
 
-static void func_00056408(char *ai)
+static void func_00056408(GuardSideWork *ai)
 {
     float range[4];
     void *thread;
-    char *human = ai + 0x3C70;
-    char *path = ai + 0x10;
+    char *human = ai->human;
+    char *path = ai->path;
 
     thread = isysGetThisSubThread();
 
@@ -310,7 +311,7 @@ static void func_00056408(char *ai)
 
 static void func_00056550(void *obj)
 {
-    deleteUserPathWork(GetSCRCharaAIWorkPtr(obj) + 0x10);
+    deleteUserPathWork(((GuardWork *)GetSCRCharaAIWorkPtr(obj))->path);
 }
 
 void nico_guardBStart(void)
@@ -318,19 +319,19 @@ void nico_guardBStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
     char *c;
-    char *w;
+    GuardSideWork *w;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x3CC0, 0x10);
-    *(char **)(c + 0x1200) = w;
+    w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
+    *(GuardSideWork **)(c + 0x1200) = w;
     CharaCtrlResetCtrlStatus(th);
     func_00056408(w);
-    *(float *)(w + 0x3CB0) = 1.0471975803375244f;
-    *(int *)(w + 0x3CB4) = ScriptCtrlDef_SCRGuardBDamageFront;
-    *(int *)(w + 0x3CB8) = ScriptCtrlDef_SCRGuardBDamageBack;
+    w->yaw = 1.0471975803375244f;
+    w->damageFront = ScriptCtrlDef_SCRGuardBDamageFront;
+    w->damageBack = ScriptCtrlDef_SCRGuardBDamageBack;
     scrRunM(1);
     isysJumpSubThread(func_00056740, w);
 }
@@ -340,19 +341,19 @@ void nico_guardDStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
     char *c;
-    char *w;
+    GuardSideWork *w;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
-    w = _SCRMallocAlign(part, 0x3CC0, 0x10);
-    *(char **)(c + 0x1200) = w;
+    w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
+    *(GuardSideWork **)(c + 0x1200) = w;
     CharaCtrlResetCtrlStatus(th);
     func_00056408(w);
-    *(float *)(w + 0x3CB0) = -1.0471975803375244f;
-    *(int *)(w + 0x3CB4) = ScriptCtrlDef_SCRGuardDDamageFront;
-    *(int *)(w + 0x3CB8) = ScriptCtrlDef_SCRGuardDDamageBack;
+    w->yaw = -1.0471975803375244f;
+    w->damageFront = ScriptCtrlDef_SCRGuardDDamageFront;
+    w->damageBack = ScriptCtrlDef_SCRGuardDDamageBack;
     scrRunM(1);
     isysJumpSubThread(func_00056740, w);
 }

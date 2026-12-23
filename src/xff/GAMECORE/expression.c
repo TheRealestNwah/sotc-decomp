@@ -110,40 +110,39 @@ void init_expression(Expression *ex, int obj)
 
 void doit_expression(Expression *ex, float a, float b)
 {
-    char *o = (char *)ex;
     int i;
-    ObjCharacter *cls = GetCharacterClass(*(int *)o);
-    int s4 = *(int *)((char *)cls + 0x358);
-    int s8 = *(int *)((char *)cls + 0x2E8);
-    char *ic = o + 0x14;
-    char *p44;
-    char *p;
-    char *q;
-    char *r;
-    char *t;
-    char *u;
-    char *w;
-    char *m;
+    ObjCharacter *cls = GetCharacterClass(ex->obj);
+    int s4 = (int)cls->skeleton;
+    int s8 = (int)cls->localQuats;
+    char *ic = ex->ratio;
+    InterpValue *p44;
+    ExprBlock *p;
+    InterpValue *q;
+    InterpValue *r;
+    InterpValue *t;
+    InterpValue *u;
+    InterpValue *w;
+    Expression *m;
     float f0, f1, f2, f3, f4;
 
-    if (GAMEUTIL_is_status_change_status_manager(o + 4) == 1)
+    if (GAMEUTIL_is_status_change_status_manager(ex->status) == 1)
         GAMEUTIL_reset_interp_ratio_cntrl(ic);
-    p44 = o + 0x44;
+    p44 = &ex->root[0].v[0];
     GAMEUTIL_set_param_interp_ratio_cntrl(ic, 0.0f, a);
-    p = o + 0x34;
+    p = ex->root;
     GAMEUTIL_doit_interp_ratio_cntrl(ic, b);
-    t = o + 0x50;
-    u = o + 0x5C;
-    GAMEUTIL_doit_interp_value_cntrl(p44, ic, *(float *)(p + 4));
-    q = o + 0x78;
-    r = o + 0x84;
-    GAMEUTIL_doit_interp_value_cntrl(t, ic, *(float *)(p + 8));
+    t = &ex->root[0].v[1];
+    u = &ex->root[0].v[2];
+    GAMEUTIL_doit_interp_value_cntrl(p44, ic, p[0].x);
+    q = &ex->root[1].v[0];
+    r = &ex->root[1].v[1];
+    GAMEUTIL_doit_interp_value_cntrl(t, ic, p[0].y);
     i = 0;
-    GAMEUTIL_doit_interp_value_cntrl(u, ic, *(float *)(p + 0xC));
-    w = o + 0x90;
-    GAMEUTIL_doit_interp_value_cntrl(q, ic, *(float *)(p + 0x38));
-    GAMEUTIL_doit_interp_value_cntrl(r, ic, *(float *)(p + 0x3C));
-    GAMEUTIL_doit_interp_value_cntrl(w, ic, *(float *)(p + 0x40));
+    GAMEUTIL_doit_interp_value_cntrl(u, ic, p[0].z.f);
+    w = &ex->root[1].v[2];
+    GAMEUTIL_doit_interp_value_cntrl(q, ic, p[1].x);
+    GAMEUTIL_doit_interp_value_cntrl(r, ic, p[1].y);
+    GAMEUTIL_doit_interp_value_cntrl(w, ic, p[1].z.f);
     f0 = GAMEUTIL_get_interp_value_interp_value_cntrl(q);
     f1 = GAMEUTIL_get_interp_value_interp_value_cntrl(r);
     f2 = GAMEUTIL_get_interp_value_interp_value_cntrl(w);
@@ -151,30 +150,30 @@ void doit_expression(Expression *ex, float a, float b)
     f4 = GAMEUTIL_get_interp_value_interp_value_cntrl(t);
     _setRootXYZHPB(s4, s8, (int)(cls->motionQuat), f0, f1, f2, f3, f4,
                    GAMEUTIL_get_interp_value_interp_value_cntrl(u), (int)(cls->position), (int)(cls->scale));
-    *(volatile float *)(p + 4) = 0.0f;
-    *(volatile float *)(p + 0x40) = 0.0f;
-    *(volatile float *)(p + 8) = 0.0f;
-    *(volatile float *)(p + 0xC) = 0.0f;
-    *(volatile int *)(p + 0x34) = 0;
-    *(volatile float *)(p + 0x38) = 0.0f;
-    *(volatile float *)(p + 0x3C) = 0.0f;
-    if (*(volatile int *)(o + 0x9C) > 0) {
-        m = o;
+    *(volatile float *)&p[0].x = 0.0f;
+    *(volatile float *)&p[1].z.f = 0.0f;
+    *(volatile float *)&p[0].y = 0.0f;
+    *(volatile float *)&p[0].z.f = 0.0f;
+    *(volatile int *)&p[1].id = 0;
+    *(volatile float *)&p[1].x = 0.0f;
+    *(volatile float *)&p[1].y = 0.0f;
+    if (*(volatile int *)&ex->count > 0) {
+        m = ex;
         do {
             float g0, g1;
-            GAMEUTIL_doit_interp_value_cntrl(m + 0xB0, ic, *(float *)(m + 0xA4));
-            GAMEUTIL_doit_interp_value_cntrl(m + 0xBC, ic, *(float *)(m + 0xA8));
+            GAMEUTIL_doit_interp_value_cntrl(&m->node[0].block.v[0], ic, m->node[0].block.x);
+            GAMEUTIL_doit_interp_value_cntrl(&m->node[0].block.v[1], ic, m->node[0].block.y);
             i++;
-            GAMEUTIL_doit_interp_value_cntrl(m + 0xC8, ic, *(float *)(m + 0xAC));
-            g0 = GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xB0);
-            g1 = GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xBC);
-            _setNodeHPB(*(int *)(*(int *)(m + 0xA0) + 8), s4, s8, (int)(cls->motionQuat), *(int *)(m + 0xD4), g0, g1,
-                        GAMEUTIL_get_interp_value_interp_value_cntrl(m + 0xC8));
-            *(int *)(m + 0xA4) = 0;
-            *(int *)(m + 0xA8) = 0;
-            *(int *)(m + 0xAC) = 0;
-            m += 0x38;
-        } while (i < *(int *)(o + 0x9C));
+            GAMEUTIL_doit_interp_value_cntrl(&m->node[0].block.v[2], ic, m->node[0].block.z.f);
+            g0 = GAMEUTIL_get_interp_value_interp_value_cntrl(&m->node[0].block.v[0]);
+            g1 = GAMEUTIL_get_interp_value_interp_value_cntrl(&m->node[0].block.v[1]);
+            _setNodeHPB(*(int *)(m->node[0].block.id + 8), s4, s8, (int)(cls->motionQuat), m->node[0].mode, g0, g1,
+                        GAMEUTIL_get_interp_value_interp_value_cntrl(&m->node[0].block.v[2]));
+            *(int *)&m->node[0].block.x = 0;
+            *(int *)&m->node[0].block.y = 0;
+            *(int *)&m->node[0].block.z.f = 0;
+            m = (Expression *)((char *)m + sizeof(ExprNode));
+        } while (i < ex->count);
     }
 }
 
