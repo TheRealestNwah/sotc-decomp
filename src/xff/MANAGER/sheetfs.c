@@ -32,6 +32,8 @@ extern void iosCdStInit(int);
 extern void iosCdStRead(void *, int);
 extern void iosCdStStart(int);
 extern void iosCdStStop(void);
+extern void iosCdStSkip(long);
+extern void iosCdStSectorAlignSkip(void);
 extern void iosCdSetMode(int mode);
 extern void iosIopRead(int, int, int);
 extern void iosJumpRecoverPoint(const char *, ...);
@@ -171,6 +173,35 @@ static void func_000DFEB0(void)
             break;
         }
     }
+}
+
+void sheetFsDataRead(int unused, void *buffer, int size)
+{
+    iosCdStRead(buffer, size);
+}
+
+void sheetFsSkipRead(int context, long size)
+{
+    iosCdStSkip(size);
+}
+
+void sheetFsSectorAlignSkip(void)
+{
+    iosCdStSectorAlignSkip();
+}
+
+void sheetFsLoadBootData(void (*cb)(int, int), Ptn *unusedPartition)
+{
+    iosCdStStart(B_001517C8[0]);
+    cb(0, 0);
+    iosCdStStop();
+}
+
+void sheetFsLoadRootSegment(void (*cb)(int, int), Ptn *unusedPartition)
+{
+    iosCdStStart(B_001517D0[0]);
+    cb(0, 0);
+    iosCdStStop();
 }
 
 /* Streams entry idx of the named segment table to cb. */

@@ -192,3 +192,11 @@ void mouseInit(void)
     B_0014DBB8.cursor_y = (float)(8 - (getDrawScreenHeight() >> 1));
     clearStatus(&B_0014DBB8);
 }
+
+void mouseMoveCursorPosition(float dx, float dy)
+{
+    Mouse *mouse = &B_0014DBB8;
+
+    mouse->cursor_x += dx;
+    mouse->cursor_y += dy;
+}

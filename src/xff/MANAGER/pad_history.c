@@ -1,3 +1,4 @@
+/* The pad samples read since the last frame: EntryPadHistory adds one, FlushPadHistory merges them. */
 typedef struct PadData {
     unsigned int level;
     unsigned int last;
@@ -28,8 +29,32 @@ extern int D_0013772C; /* samples not flushed yet */
 extern int B_0014DC0C;
 extern int WaitSema(int);
 extern int SignalSema(int);
+extern int iosCreateSema(int, int, int);
+extern void iosPadRead(int port, PadData *out);
 
+#define NB_SAMPLES 30
 #define ABS(x) ((x) < 0 ? -(x) : (x))
+
+void EntryPadHistory(void)
+{
+    int prev = D_00137728 - 1;
+    int i;
+
+    if (prev < 0)
+        prev = NB_SAMPLES - 1;
+    for (i = 0; i < 2; i++) {
+        padManagerData.port[i].hist[D_00137728] = padManagerData.port[i].hist[prev];
+        iosPadRead(i, &padManagerData.port[i].hist[D_00137728]);
+    }
+    WaitSema(B_0014DC0C);
+    D_00137728++;
+    D_0013772C++;
+    if (D_00137728 >= NB_SAMPLES)
+        D_00137728 = 0;
+    if (D_0013772C >= NB_SAMPLES)
+        D_0013772C = NB_SAMPLES - 1;
+    SignalSema(B_0014DC0C);
+}
 
 /* How many samples back the stick axis has stayed where it is. */
 static inline int stillTime(PadPort *p, int k)
@@ -38,16 +63,16 @@ static inline int stillTime(PadPort *p, int k)
     int count = 0;
     int j;
 
-    for (j = 1; j < 30; j++) {
-        int n = D_00137728 - j + 30;
+    for (j = 1; j < NB_SAMPLES; j++) {
+        int n = D_00137728 - j + NB_SAMPLES;
 
-        if (n >= 30)
-            n -= 30;
+        if (n >= NB_SAMPLES)
+            n -= NB_SAMPLES;
         if (ABS(p->hist[n].stick[k] - v) > 0x60)
             goto out;
         count++;
     }
-    count = 30;
+    count = NB_SAMPLES;
 out:
     return count;
 }
@@ -75,7 +100,7 @@ void FlushPadHistory(void)
             int first = D_00137728 - D_0013772C;
 
             if (first < 0)
-                first += 30;
+                first += NB_SAMPLES;
             p->sum.level = 0;
             for (m = 0; m < 32; m++)
                 p->held[m] = 0;
@@ -85,8 +110,8 @@ void FlushPadHistory(void)
                 unsigned int diff;
                 unsigned int bits;
 
-                if (n >= 30)
-                    n -= 30;
+                if (n >= NB_SAMPLES)
+                    n -= NB_SAMPLES;
                 now = p->hist[n].level;
                 diff = now ^ p->sum.last;
                 bits = diff & now;
@@ -114,3 +139,5 @@ void FlushPadHistory(void)
     }
     SignalSema(B_0014DC0C);
 }
+
+void InitPadHistory(void) { B_0014DC0C = iosCreateSema(1, 1, 0); }
