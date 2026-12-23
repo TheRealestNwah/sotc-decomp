@@ -4,6 +4,9 @@
  * copy temporaries reuse stack slots in the same order as bgEnd. */
 #include "port.h"
 #include "manager/depth_of_field.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
@@ -108,6 +111,20 @@ void depthOfField(void)
         pos = (DofPosition){ { 0.0f, 0.0f, (float)dofNearZ, 1.0f } };
         {
             char *m = iosgluGetCameraContext() + 0x4A0;
+#ifdef TARGET_PC
+            {
+                vu0_load(8, (char *)(&pos));
+                vu0_load(14, (char *)(m));
+                vu0_load(15, (char *)(m) + 0x10);
+                vu0_load(16, (char *)(m) + 0x20);
+                vu0_load(17, (char *)(m) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+                vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+                vu0_store((char *)(&pos), 10);
+            }
+#else
             __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                                  "lqc2 vf14, 0x0(%1)\n"
                                  "lqc2 vf15, 0x10(%1)\n"
@@ -119,6 +136,7 @@ void depthOfField(void)
                                  "vmaddw.xyzw vf10, vf17, vf8w\n"
                                  "sqc2 vf10, 0x0(%0)\n"
                                  : : "r"(&pos), "r"(m) : "memory");
+#endif
         }
         depth = pos.v[2] / pos.v[3];
         iosDlPushLayer(0x14);

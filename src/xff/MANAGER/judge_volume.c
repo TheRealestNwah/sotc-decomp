@@ -3,6 +3,9 @@
 #include "common.h"
 #include "vu0.h"
 #include "manager/judge_volume.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef struct {
     float a, b, c, d;
@@ -54,6 +57,37 @@ static inline void quatMatrix2(void *dst0, void *q0, void *t)
 {
     register void *dst REGPIN("$3") = dst0;
     register void *q REGPIN("$2") = q0;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -82,10 +116,19 @@ static inline void quatMatrix2(void *dst0, void *q0, void *t)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(dst) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(dst), "r"(t));
+#endif
 }
 
 /* Tests a point against a judge volume: a cylinder is pre-checked against the larger of the X/Z radii and
@@ -240,6 +283,18 @@ static void func_00072858(float *out, JudgeVolume *volume, float *pos)
 
 static inline void normalize(void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(v));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+        vu0_store((char *)(v), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "vmul.xyz vf7, vf5, vf5\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -252,6 +307,7 @@ static inline void normalize(void *v)
                          :
                          : "r"(v), "r"(v)
                          : "memory");
+#endif
 }
 
 static inline void quatRotateVector(JudgeVec *out0, void *quat0, void *vec0)
@@ -259,6 +315,39 @@ static inline void quatRotateVector(JudgeVec *out0, void *quat0, void *vec0)
     register void *vec REGPIN("$2") = vec0;
     register JudgeVec *out REGPIN("$3") = out0;
     register void *quat REGPIN("$4") = quat0;
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(vec));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quat));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -290,7 +379,14 @@ static inline void quatRotateVector(JudgeVec *out0, void *quat0, void *vec0)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          :
                          : "r"(vec), "r"(quat));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 static float D_00136BD0[4] = {0.0f, 0.0f, 1.0f, 0.0f};
@@ -360,6 +456,37 @@ static void func_00072B58(JudgeVec *out, JudgeVolume *volume, JudgeVec *in)
 
 static inline void quatMatrix(void *dst, void *q, void *t)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -388,10 +515,19 @@ static inline void quatMatrix(void *dst, void *q, void *t)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(dst) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(dst), "r"(t));
+#endif
 }
 
 static inline void clampBox(float *p, void *size)

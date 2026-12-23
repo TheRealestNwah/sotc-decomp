@@ -1,6 +1,9 @@
 #include "port.h"
 #include "manager/dsys.h"
 #include "manager/nicosysd.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern Ptn rootPtn;
 extern DsysFile *B_001502EC; /* free list */
@@ -212,7 +215,13 @@ static inline void *heapAlloc(void *h, int n)
 static inline void bufAlloc(char **p, int n)
 {
     if (*p != 0)
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     else
         *p = heapAlloc(&rootPtn, n);
 }

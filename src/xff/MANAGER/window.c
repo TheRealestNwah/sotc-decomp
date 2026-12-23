@@ -1,5 +1,8 @@
 #include "port.h"
 #include "manager/window.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* MANAGER debug windows: printing, frames, controls, the mouse cursor and the window list. The colours and the state
  * stay in the module's asm data and are referenced by label. The whole file needs -fno-strict-aliasing. */
@@ -26,9 +29,13 @@ typedef struct {
     WindowRec *rec;
 } WindowObjView;
 typedef struct { int f0; int f4; int f8; char padC[0xFE0]; unsigned char ax, ay; } PadManager;
+#ifdef TARGET_PC
+#include <stdarg.h>
+#else
 typedef char *va_list;
 #define va_start(ap, last) \
     (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+#endif
 
 extern WindowState D_00139B80;
 extern Vec4 D_00139B90;           /* D_00139B80.cur */
@@ -357,22 +364,40 @@ static void func_000D5A90(Window *w)
 
 static inline void vecMul(float *a, float *b)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store((char *)(a), 5);
+    }
+#else
     __asm__ __volatile__(
         "lqc2 $vf5, 0(%0)\n\t"
         "lqc2 $vf6, 0(%1)\n\t"
         "vmul.xyz $vf5, $vf5, $vf6\n\t"
         "sqc2 $vf5, 0(%0)"
         : : "r"(a), "r"(b) : "memory");
+#endif
 }
 
 static inline void vecAdd(float *a, float *b)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store((char *)(a), 5);
+    }
+#else
     __asm__ __volatile__(
         "lqc2 $vf5, 0(%0)\n\t"
         "lqc2 $vf6, 0(%1)\n\t"
         "vadd.xyz $vf5, $vf5, $vf6\n\t"
         "sqc2 $vf5, 0(%0)"
         : : "r"(a), "r"(b) : "memory");
+#endif
 }
 
 static inline void setVec(float *d, VecInit *s)
@@ -382,6 +407,9 @@ static inline void setVec(float *d, VecInit *s)
 
 /* Draws the frame: the rounded body with its drop shadow, the title bar with its boxes, and the border. drawFrame
  * is a nested function (the Original passes it a static chain). */
+#ifdef TARGET_PC
+static
+#else
 static void func_000D5F00(Window *w, int z)
 {
     Vec4f center;
@@ -393,6 +421,7 @@ static void func_000D5F00(Window *w, int z)
     float now;
     int i, j;
     auto void drawFrame(float *rect, u64 z, u32 *col) __asm__("func_000D5CE8");
+#endif
     void drawFrame(float *rect, u64 z, u32 *col)
     {
         u32 x0, y0, x1, y1;
@@ -416,6 +445,18 @@ static void func_000D5F00(Window *w, int z)
         gsReg(4, XYZF(x0, y1, z, 0xFF));
         gsReg(4, XYZF(x0, y0, z, 0xFF));
     }
+#ifdef TARGET_PC
+static void func_000D5F00(Window *w, int z)
+{
+    Vec4f center;
+    float pts[4][8][4];
+    Vec4f radius, inset;
+    Rect *r = w->r;
+    WindowRec *rec = w->rec;
+    float fade = rec->open * D_00139B50[D_00139BC0];
+    float now;
+    int i, j;
+#endif
 
     now = iosGetSecondFromTCount(iosGetTCountExtension());
     gsRegBegin();

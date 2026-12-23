@@ -3,6 +3,9 @@
 #include "port.h"
 #include "vu0_ext.h"
 #include "manager/edgepoint.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef union {
     s128 q;
@@ -90,6 +93,19 @@ extern int charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
 extern void ParentLayoutObj(void *, void *);
 
 /* A macro: as an inline function its parameter changes func_000677B8's registers. */
+#ifdef TARGET_PC
+#define NORMALIZE(v)                                  \
+    do { \
+        vu0_load(5, (char *)(v)); \
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5)); \
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0)); \
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1)); \
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2)); \
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg()); \
+        vu0_store((char *)(v), 5); \
+    } while (0)
+#else
 #define NORMALIZE(v)                                  \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"        \
                          "vmul.xyz vf7, vf5, vf5\n"   \
@@ -103,10 +119,50 @@ extern void ParentLayoutObj(void *, void *);
                          :                            \
                          : "r"(v), "r"(v)             \
                          : "memory")
+#endif
 
 static inline void rotatePoint(void *out, void *point, void *quaternion)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(point));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)" : : "r"(point));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quaternion));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -139,12 +195,30 @@ static inline void rotatePoint(void *out, void *point, void *quaternion)
                          :
                          : "r"(out), "r"(quaternion)
                          : "memory");
+#endif
 }
 
 /* quatMul with d listed twice: the extra use lets the angle < 0 arm of func_00067068 keep the
  * Original's registers. */
 static inline void quatMulFit(void *d, void *a, void *b)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(11, (char *)(a));
+        vu0_load(12, (char *)(b));
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2));
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0));
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3));
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3));
+        vu0_opmula(VF(12), VF(11));
+        vu0_opmsub(&VF(16), VF(11), VF(12));
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15));
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16));
+        vu0_store((char *)(d), 13);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -161,6 +235,7 @@ static inline void quatMulFit(void *d, void *a, void *b)
                          :
                          : "r"(d), "r"(a), "r"(b), "r"(d)
                          : "memory");
+#endif
 }
 
 static inline int isNegative(float f)

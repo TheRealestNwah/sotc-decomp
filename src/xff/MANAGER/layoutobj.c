@@ -4,6 +4,9 @@
 #include "common.h"
 #include "vu0.h"
 #include "manager/layoutobj.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef struct {
     s128 quat;
@@ -123,6 +126,41 @@ static inline LayoutObjClass *layoutClass(unsigned char *o)
 }
 
 /* The rotation matrix of quaternion q, translated to p. A macro, for the register pins at one use. */
+#ifdef TARGET_PC
+#define QUAT_POS_MATRIX(m, q, p) \
+    do { \
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3)); \
+        vu0_load(11, (char *)(q)); \
+        vu0_mr32(&VF(14), VU0_W, VF(0)); \
+        vu0_mr32(&VF(15), VU0_W, VF(0)); \
+        vu0_mr32(&VF(16), VU0_W, VF(0)); \
+        vu0_opmula(VF(11), VF(12)); \
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0)); \
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12)); \
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10)); \
+        vu0_opmula(VF(11), VF(10)); \
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+        vu0_opmula(VF(13), VF(12)); \
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12)); \
+        vu0_opmula(VF(15), VF(12)); \
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0)); \
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17)); \
+        vu0_move(&VF(17), 6, VF(14)); \
+        vu0_move(&VF(14), VU0_Y, VF(16)); \
+        vu0_move(&VF(16), VU0_Y, VF(15)); \
+        vu0_move(&VF(15), VU0_Y, VF(17)); \
+        vu0_move(&VF(14), VU0_Z, VF(15)); \
+        vu0_move(&VF(15), VU0_Z, VF(16)); \
+        vu0_move(&VF(16), VU0_Z, VF(17)); \
+        vu0_store((char *)(m), 14); \
+        vu0_store((char *)(m) + 0x10, 15); \
+        vu0_store((char *)(m) + 0x20, 16); \
+        vu0_load(4, (char *)(p)); \
+        vu0_move(&VF(4), VU0_W, VF(0)); \
+        vu0_store((char *)(m) + 0x30, 4); \
+    } while (0)
+#else
 #define QUAT_POS_MATRIX(m, q, p) \
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n" \
                          "lqc2 vf11, 0x0(%1)\n" \
@@ -155,14 +193,25 @@ static inline LayoutObjClass *layoutClass(unsigned char *o)
                          "vmove.w vf4, vf0\n" \
                          "sqc2 vf4, 0x30(%0)\n" \
                          : : "r"(m), "r"(q), "r"(p) : "memory")
+#endif
 
 /* d.xyz = a.xyz * b.xyz. A macro, for the register pins at one use. */
+#ifdef TARGET_PC
+#define SCALE_BY_INVERSE(a, b, d)                                                                                     \
+    do { \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store((char *)(d), 5); \
+    } while (0)
+#else
 #define SCALE_BY_INVERSE(a, b, d)                                                                                     \
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                                                                        \
                          "lqc2 vf6, 0x0(%1)\n"                                                                        \
                          "vmul.xyz vf5, vf5, vf6\n"                                                                   \
                          "sqc2 vf5, 0x0(%2)\n"                                                                        \
                          : : "r"(a), "r"(b), "r"(d) : "memory")
+#endif
 
 /* The body of UpdateLayoutClassGeometry, which UpdateLayoutClassSimpleGeometry repeats: rebuilds the node matrices
  * from the local ones, as the matrix flags ask. A macro, since only one of the two copies
@@ -282,6 +331,40 @@ void UpdateLayoutClassSimpleGeometry(LayoutObjClass *l, float dt)
 
 static inline void quatRotate(float *out, float *quat, float *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quat));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -313,16 +396,45 @@ static inline void quatRotate(float *out, float *quat, float *v)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(quat), "r"(v));
+#endif
 }
 
 /* vu0.h's vu0_add3(d, d, v) and vu0_quatMul as macros, so register pins reach the asm. */
+#ifdef TARGET_PC
+#define VU_ADD_XYZ(dst, v)                                                                                            \
+    do { \
+        vu0_load(5, (char *)(dst)); \
+        vu0_load(6, (char *)(v)); \
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store((char *)(dst), 5); \
+    } while (0)
+#else
 #define VU_ADD_XYZ(dst, v)                                                                                            \
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                                                                        \
                          "lqc2 vf6, 0x0(%1)\n"                                                                        \
                          "vadd.xyz vf5, vf5, vf6\n"                                                                   \
                          "sqc2 vf5, 0x0(%0)\n"                                                                        \
                          : : "r"(dst), "r"(v) : "memory")
+#endif
 
+#ifdef TARGET_PC
+#define VU_QUAT_MUL(dst, a, b)                                                                                        \
+    do { \
+        vu0_load(11, (char *)(a)); \
+        vu0_load(12, (char *)(b)); \
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12)); \
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1)); \
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2)); \
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0)); \
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3)); \
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3)); \
+        vu0_opmula(VF(12), VF(11)); \
+        vu0_opmsub(&VF(16), VF(11), VF(12)); \
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15)); \
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16)); \
+        vu0_store((char *)(dst), 13); \
+    } while (0)
+#else
 #define VU_QUAT_MUL(dst, a, b)                                                                                        \
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"                                                                       \
                          "lqc2 vf12, 0x0(%2)\n"                                                                       \
@@ -338,6 +450,7 @@ static inline void quatRotate(float *out, float *quat, float *v)
                          "vadd.xyz vf13, vf13, vf16\n"                                                                \
                          "sqc2 vf13, 0x0(%0)\n"                                                                       \
                          : : "r"(dst), "r"(a), "r"(b) : "memory")
+#endif
 
 /* If the parent moved this frame along with its own parent, the object did too. */
 static inline int followParentMovement(LayoutObjClass *l)
@@ -1408,6 +1521,42 @@ static inline void quatPosApply(float *out, float *quat, float *pos, float *v)
 {
     register float *o REGPIN("$3") = out;
     register float *q REGPIN("$2") = quat;
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(18, (char *)(pos));
+        vu0_move(&VF(18), VU0_W, VF(0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(18), vu0_bc(VF(8), 3));
+        vu0_store((char *)(o), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%3)\n"
                          "lqc2 vf18, 0x0(%2)\n"
                          "vmove.w vf18, vf0\n"
@@ -1441,6 +1590,7 @@ static inline void quatPosApply(float *out, float *quat, float *pos, float *v)
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(o), "r"(q), "r"(pos), "r"(v));
+#endif
 }
 
 /* Like UpdateLayoutClassParentGeometry, with the object's own local position and rotation. */

@@ -4,6 +4,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/gamelight.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern int D_00136C04;
 extern s128 IdentityQuaternion[];
@@ -76,6 +79,25 @@ static inline void setBaseParam(GameLight *light, GameLightParam *p)
 
 static inline void quatToDir(s128 *dir, s128 *q)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(q));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store((char *)(dir), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -94,6 +116,7 @@ static inline void quatToDir(s128 *dir, s128 *q)
                          :
                          : "r"(dir), "r"(q)
                          : "memory");
+#endif
 }
 
 static inline float calcImpact(GameLight *l, float distance)
@@ -633,12 +656,22 @@ static inline void CalcColorParamAmbientLight(void *arg0)
 static inline float vecLengthSq(float *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(v));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
                          : "=r"(d) : "r"(v));
+#endif
     return d;
 }
 

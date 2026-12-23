@@ -1,5 +1,8 @@
 #include "port.h"
 #include "manager/vram.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern int D_00136540;
 extern char rootPtn[];
@@ -87,7 +90,12 @@ static VramBlock *func_000305B8(VramPool *pool, int size)
     VramBlock *res = 0;
     VramBlock *n = pool->free_list.s.head;
 
+#ifdef TARGET_PC
+    {
+    }
+#else
     __asm__ __volatile__("pref 0, 0x20(%0)" : : "r"(n));
+#endif
     while (n != 0) {
         if (n->span.info.attr.b.size >= size) {
             int st = 2;
@@ -96,7 +104,12 @@ static VramBlock *func_000305B8(VramPool *pool, int size)
             break;
         }
         n = n->next;
+#ifdef TARGET_PC
+        {
+        }
+#else
         __asm__ __volatile__("pref 0, 0x20(%0)" : : "r"(n));
+#endif
     }
     return res;
 }
@@ -279,7 +292,12 @@ void vramFree(VramBlock *v)
     }
 }
 
+#ifdef TARGET_PC
+#define PREFETCH(p) do { \
+} while (0)
+#else
 #define PREFETCH(p) __asm__ __volatile__("pref 0, 0x20(%0)" : : "r"(p))
+#endif
 
 void vramReset(void)
 {

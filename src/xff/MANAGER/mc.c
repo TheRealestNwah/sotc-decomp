@@ -3,6 +3,9 @@
 
 #include "port.h"
 #include "manager/mc.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern char rootPtn[];
 extern void LoaderSysPrintf(const char *, ...);
@@ -598,7 +601,13 @@ int mcWrite(McFile *file, void *buf, int size)
     file->used += size;
     if (file->reserved < file->used) {
         LoaderSysPrintf(mcWriteOver);
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     }
     result = iosMcWriteFile(file->port, file->slot, file->name, buf, file->offset, size);
     file->offset += size;

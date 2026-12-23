@@ -3,6 +3,9 @@
 
 #include "vu0.h"
 #include "manager/camera_obj.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern void *memset(void *, int, unsigned int);
 extern char *_isysCreateObj(void *, int, int, int, void *, int);
@@ -88,7 +91,13 @@ void set_camera_obj_screen_size(CameraObj *camera, int width, int height)
 LayoutObj *dynamic_cast_to_camera_obj(LayoutObj *p)
 {
     if (p->type != 0x11) {
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
         return 0;
     }
     return p;

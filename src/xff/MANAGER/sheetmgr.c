@@ -1,6 +1,9 @@
 #include "port.h"
 #include "common.h"
 #include "manager/sheetmgr.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* The sheet manager: loads and unloads sheets (XFF modules holding game
  * data) on its own thread, from requests the sheetMgr* functions queue.
@@ -129,7 +132,13 @@ void sheetMgrResolve(int all)
                         e->addr = DldSysUndefSymbol;
                         unresolved++;
                         if (!s->f.locked && !e->f.weak)
+#ifdef TARGET_PC
+                            {
+                                __builtin_trap(); /* break 0 */
+                            }
+#else
                             __asm__ __volatile__("break 0");
+#endif
                     } else if (s->f.locked || e->f.weak) {
                         int found = 0;
                         Sheet *g = 0;
@@ -403,7 +412,13 @@ static void func_000E2808(void *xff, int id, Sheet *s)
     s->parent->head = s;
     if (isysSearchSymbol(p, *p) == 0) {
         iosJumpRecoverPoint(RO_00141C00, s->parent->hdr->name, *(int *)h, *p);
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     }
     n = *(int *)(h + 0x20);
     m = (char *)s->parent->hdr;
@@ -412,7 +427,13 @@ static void func_000E2808(void *xff, int id, Sheet *s)
     while (i-- > 0) {
         if (isysSearchSymbol(p, *p) == 0) {
             iosJumpRecoverPoint(RO_00141C00, *(int *)m, *(int *)h, *p);
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
         p++;
     }

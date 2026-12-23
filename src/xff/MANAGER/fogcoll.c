@@ -12,6 +12,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/fogcoll.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern FogColMan B_00148A40;
 extern int DldSysUndefSymbol;
@@ -43,12 +46,22 @@ static inline float getOutSide(FogCol *p)
     {
     register Vec4 *pv REGPIN("$3") = &v;
     ASM_BARRIER_VOLATILE("" : "+r"(pv));
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(pv));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(r)); r = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
                          : "=r"(r) : "r"(pv));
+#endif
     }
     return r;
 }

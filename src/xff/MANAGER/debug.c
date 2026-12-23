@@ -45,6 +45,9 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/debug.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern int DldSysUndefSymbol;
 extern int _AnimObjDef;
@@ -369,6 +372,37 @@ void DEBUG_disp_cylinder_object(float *pos, float *quat, void *color, void *mode
         iosUnitMatrix(rotation[0].f);
     }
     out = placement[0].f;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quat));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(out), 14);
+        vu0_store((char *)(out) + 0x10, 15);
+        vu0_store((char *)(out) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -399,6 +433,7 @@ void DEBUG_disp_cylinder_object(float *pos, float *quat, void *color, void *mode
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
+#endif
     vu0_setTrans(out, pos);
     vu0_mulMatrix(matrix, scale, offset);
     vu0_mulMatrix(matrix, rotation, matrix);
@@ -949,6 +984,37 @@ void DEBUG_disp_sphere_object(float *pos, float *quat, void *color, void *mode, 
     }
     iosScaleMatrix(scale[0].f, sx, sy, sz);
     out = matrix[0].f;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quat));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(out), 14);
+        vu0_store((char *)(out) + 0x10, 15);
+        vu0_store((char *)(out) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -979,6 +1045,7 @@ void DEBUG_disp_sphere_object(float *pos, float *quat, void *color, void *mode, 
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
+#endif
     vu0_setTrans(out, pos);
     vu0_mulMatrix(matrix, matrix, scale);
     glDrawGLUObj(D_0012FDF0, matrix[0].f, color, mode);

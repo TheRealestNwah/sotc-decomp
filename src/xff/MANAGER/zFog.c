@@ -1,6 +1,9 @@
 /* Depth fog drawn as layered full-screen sprites, and its parameters. */
 
 #include "port.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef unsigned EE_LONG u64;
 typedef struct {
@@ -66,6 +69,20 @@ void zFog(void)
         col = pos;
         pos.v = (V){0.0f, 0.0f,
                     ((D_00136570 - D_00136564) - D_00136560) + D_00136560 * i / D_0013655C, 1.0f};
+#ifdef TARGET_PC
+        {
+            vu0_load(8, (char *)(&pos));
+            vu0_load(14, (char *)(m));
+            vu0_load(15, (char *)(m) + 0x10);
+            vu0_load(16, (char *)(m) + 0x20);
+            vu0_load(17, (char *)(m) + 0x30);
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+            vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+            vu0_store((char *)(&pos), 10);
+        }
+#else
         __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                              "lqc2 vf14, 0x0(%1)\n"
                              "lqc2 vf15, 0x10(%1)\n"
@@ -79,6 +96,7 @@ void zFog(void)
                              :
                              : "r"(&pos), "r"(m)
                              : "memory");
+#endif
         pos.v.z /= pos.v.w;
         spriteNoTexFast(rect[0], rect[1], rect[2], rect[3], (unsigned int)pos.v.z, &col, 1);
     }

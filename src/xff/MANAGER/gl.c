@@ -3,6 +3,9 @@
 #include "port.h"
 #include "manager/gl.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern GlState D_00130480;
 extern Matrix B_00147AA0[];       /* the matrix stack */
@@ -82,6 +85,21 @@ static inline void pktAdd(GlState *g, unsigned EE_LONG data, unsigned EE_LONG re
 
 inline static void Lerp(void *dst, void *a, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(29, (char *)(a));
+        vu0_load(30, (char *)(b));
+        { float t_ = (t);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(31) = vu0_bits(g8, 16);
+        vu0_sub(&VF(30), VU0_XYZW, VF(30), VF(29));
+        vu0_mul(&VF(30), VU0_XYZW, VF(30), vu0_bc(VF(31), 0));
+        vu0_add(&VF(30), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(dst), 30);
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%1)\n"
                          "lqc2 vf30, 0x0(%2)\n"
                          "mfc1 $8, %3\n"
@@ -93,11 +111,28 @@ inline static void Lerp(void *dst, void *a, void *b, float t)
                          :
                          : "r"(dst), "r"(a), "r"(b), "f"(t)
                          : "$8", "memory");
+#endif
 }
 
 inline static int Clip(void *dst, void *src)
 {
     int c;
+#ifdef TARGET_PC
+    {
+        vu0_load(27, (char *)(src));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(27), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(17), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(18), vu0_bc(VF(27), 3));
+        vu0_clipw(VF(27), vu0_bc(VF(27), 3));
+        vu0_store((char *)(dst), 27);
+        c = vu0_clip;
+    }
+#else
     __asm__ __volatile__("lqc2 vf27, 0x0(%2)\n"
                          "vmulax.xyzw ACC, vf11, vf27x\n"
                          "vmadday.xyzw ACC, vf12, vf27y\n"
@@ -117,12 +152,45 @@ inline static int Clip(void *dst, void *src)
                          "cfc2.ni %0, $vi18\n"
                          : "=&r"(c)
                          : "r"(dst), "r"(src));
+#endif
     return c;
 }
 
 static inline void mulCurrentMatrix(Matrix *src)
 {
     Matrix *m = &B_00147AA0[B_001482A0];
+#ifdef TARGET_PC
+    {
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_load(24, (char *)(src));
+        vu0_load(25, (char *)(src) + 0x10);
+        vu0_load(26, (char *)(src) + 0x20);
+        vu0_load(27, (char *)(src) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(24), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(24), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(24), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(17), vu0_bc(VF(24), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(25), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(25), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(25), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(17), vu0_bc(VF(25), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(26), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(26), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(17), vu0_bc(VF(26), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(17), vu0_bc(VF(27), 3));
+        vu0_store((char *)(m), 24);
+        vu0_store((char *)(m) + 0x10, 25);
+        vu0_store((char *)(m) + 0x20, 26);
+        vu0_store((char *)(m) + 0x30, 27);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -156,15 +224,24 @@ static inline void mulCurrentMatrix(Matrix *src)
                          :
                          : "r"(m), "r"(src)
                          : "memory");
+#endif
 }
 
 static inline void copyVector(void *dst, void *src)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        __builtin_memcpy(g8, (char *)(src), 16);
+        __builtin_memcpy((char *)(dst), g8, 16);
+    }
+#else
     __asm__ __volatile__("lq $8, 0x0(%1)\n"
                          "sq $8, 0x0(%0)\n"
                          :
                          : "r"(dst), "r"(src)
                          : "$8", "memory");
+#endif
 }
 
 int glBeginWithDlLayerNo(int mode, int layer)
@@ -259,6 +336,22 @@ static void func_00010B10(GlPrim *pr)
     if (pr->n < 3)
         return;
     glBeginWithDlLayerNo(6, iosDlGetLayer());
+#ifdef TARGET_PC
+    {
+        vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+        vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+        vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+        vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+        vu0_load(15, (char *)(D_00130480.camera + 0x5E0));
+        vu0_load(16, (char *)(D_00130480.camera + 0x5E0) + 0x10);
+        vu0_load(17, (char *)(D_00130480.camera + 0x5E0) + 0x20);
+        vu0_load(18, (char *)(D_00130480.camera + 0x5E0) + 0x30);
+        vu0_load(19, (char *)(D_00130480.camera + 0x660));
+        vu0_load(20, (char *)(D_00130480.camera + 0x660) + 0x10);
+        vu0_load(21, (char *)(D_00130480.camera + 0x660) + 0x20);
+        vu0_load(22, (char *)(D_00130480.camera + 0x660) + 0x30);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x10(%0)\n"
                          "lqc2 vf13, 0x20(%0)\n"
@@ -274,10 +367,40 @@ static void func_00010B10(GlPrim *pr)
                          :
                          : "r"(&B_00147AA0[B_001482A0]), "r"(D_00130480.camera + 0x5E0),
                            "r"(D_00130480.camera + 0x660));
+#endif
     for (i = 0; i < pr->n; i++) {
         float q;
 
         if (D_00130480.persp) {
+#ifdef TARGET_PC
+            {
+                int g2[4] = {0};
+                vu0_load(27, (char *)(&pr->pos[i]));
+                vu0_load(28, (char *)(&pr->st[i]));
+                vu0_load(29, (char *)(&pr->color[i]));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(27), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(27), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_mr32(&VF(28), 12, VF(0));
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_mul(&VF(28), VU0_XYZ, VF(28), vu0_qreg());
+                vu0_ftoi(&VF(27), VU0_XYZW, VF(27), 4);
+                vu0_ftoi(&VF(29), VU0_XYZW, VF(29), 0);
+                vu0_store((char *)(xyz), 27);
+                vu0_store((char *)(st), 28);
+                vu0_store((char *)(rgba), 29);
+                __builtin_memcpy(g2, &vu0_q, 4);
+                { int t_ = (int)(g2[0]);
+                { __typeof__((q) + 0) d_; __builtin_memcpy(&d_, &t_, 4); q = d_; }
+                }
+            }
+#else
             __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                                  "lqc2 vf28, 0x0(%2)\n"
                                  "lqc2 vf29, 0x0(%3)\n"
@@ -305,7 +428,36 @@ static void func_00010B10(GlPrim *pr)
                                  : "r"(&pr->pos[i]), "r"(&pr->st[i]), "r"(&pr->color[i]), "r"(xyz),
                                    "r"(st), "r"(rgba)
                                  : "memory");
+#endif
         } else {
+#ifdef TARGET_PC
+            {
+                int g2[4] = {0};
+                vu0_load(27, (char *)(&pr->pos[i]));
+                vu0_load(28, (char *)(&pr->st[i]));
+                vu0_load(29, (char *)(&pr->color[i]));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(27), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(27), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_mr32(&VF(28), 12, VF(0));
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_ftoi(&VF(27), VU0_XYZW, VF(27), 4);
+                vu0_ftoi(&VF(29), VU0_XYZW, VF(29), 0);
+                vu0_store((char *)(xyz), 27);
+                vu0_store((char *)(st), 28);
+                vu0_store((char *)(rgba), 29);
+                __builtin_memcpy(g2, &vu0_q, 4);
+                { int t_ = (int)(g2[0]);
+                { __typeof__((q) + 0) d_; __builtin_memcpy(&d_, &t_, 4); q = d_; }
+                }
+            }
+#else
             __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                                  "lqc2 vf28, 0x0(%2)\n"
                                  "lqc2 vf29, 0x0(%3)\n"
@@ -332,6 +484,7 @@ static void func_00010B10(GlPrim *pr)
                                  : "r"(&pr->pos[i]), "r"(&pr->st[i]), "r"(&pr->color[i]), "r"(xyz),
                                    "r"(st), "r"(rgba)
                                  : "memory");
+#endif
         }
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
@@ -391,6 +544,18 @@ static void func_00010EF8(GlPrim *in, GlPrim *out)
 
     buf[0] = in;
     buf[1] = out;
+#ifdef TARGET_PC
+    {
+        vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+        vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+        vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+        vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+        vu0_load(15, (char *)(D_00130480.camera + 0x5E0));
+        vu0_load(16, (char *)(D_00130480.camera + 0x5E0) + 0x10);
+        vu0_load(17, (char *)(D_00130480.camera + 0x5E0) + 0x20);
+        vu0_load(18, (char *)(D_00130480.camera + 0x5E0) + 0x30);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x10(%0)\n"
                          "lqc2 vf13, 0x20(%0)\n"
@@ -401,6 +566,7 @@ static void func_00010EF8(GlPrim *in, GlPrim *out)
                          "lqc2 vf18, 0x30(%1)\n"
                          :
                          : "r"(&B_00147AA0[B_001482A0]), "r"(D_00130480.camera + 0x5E0));
+#endif
     for (plane = 0; plane < 6; plane++) {
         unsigned int a = D_001356B0[plane];
         int bit = 1 << a;
@@ -476,17 +642,59 @@ static void func_00011348(GlPrim *pr)
     glBeginWithDlLayerNo(1, iosDlGetLayer());
     {
         register char *m REGPIN("$3") = D_00130480.camera + 0x660;
+#ifdef TARGET_PC
+        {
+            vu0_load(19, (char *)(m));
+            vu0_load(20, (char *)(m) + 0x10);
+            vu0_load(21, (char *)(m) + 0x20);
+            vu0_load(22, (char *)(m) + 0x30);
+        }
+#else
         __asm__ __volatile__("lqc2 vf19, 0x0(%0)\n"
                              "lqc2 vf20, 0x10(%0)\n"
                              "lqc2 vf21, 0x20(%0)\n"
                              "lqc2 vf22, 0x30(%0)\n"
                              :
                              : "r"(m));
+#endif
     }
     for (i = 0; i < pr->n; i++) {
         float q;
 
         if (D_00130480.persp) {
+#ifdef TARGET_PC
+            {
+                int g2[4] = {0};
+                vu0_load(27, (char *)(&pr->pos[i]));
+                vu0_load(28, (char *)(&pr->st[i]));
+                vu0_load(29, (char *)(&pr->color[i]));
+                vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+                vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+                vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+                vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(27), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(27), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_mr32(&VF(28), 12, VF(0));
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_mul(&VF(28), 5, VF(28), vu0_qreg());
+                vu0_ftoi(&VF(27), VU0_XYZ, VF(27), 4);
+                vu0_ftoi(&VF(29), VU0_XYZW, VF(29), 0);
+                vu0_store((char *)(xyz), 27);
+                vu0_store((char *)(st), 28);
+                vu0_store((char *)(rgba), 29);
+                __builtin_memcpy(g2, &vu0_q, 4);
+                { int t_ = (int)(g2[0]);
+                { __typeof__((q) + 0) d_; __builtin_memcpy(&d_, &t_, 4); q = d_; }
+                }
+            }
+#else
             __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                                  "lqc2 vf28, 0x0(%2)\n"
                                  "lqc2 vf29, 0x0(%3)\n"
@@ -518,7 +726,40 @@ static void func_00011348(GlPrim *pr)
                                  : "r"(&pr->pos[i]), "r"(&pr->st[i]), "r"(&pr->color[i]), "r"(xyz),
                                    "r"(st), "r"(rgba), "r"(&B_00147AA0[B_001482A0])
                                  : "memory");
+#endif
         } else {
+#ifdef TARGET_PC
+            {
+                int g2[4] = {0};
+                vu0_load(27, (char *)(&pr->pos[i]));
+                vu0_load(28, (char *)(&pr->st[i]));
+                vu0_load(29, (char *)(&pr->color[i]));
+                vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+                vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+                vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+                vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(27), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(27), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(27), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(27), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(27), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_mr32(&VF(28), 12, VF(0));
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_ftoi(&VF(27), VU0_XYZ, VF(27), 4);
+                vu0_ftoi(&VF(29), VU0_XYZW, VF(29), 0);
+                vu0_store((char *)(xyz), 27);
+                vu0_store((char *)(st), 28);
+                vu0_store((char *)(rgba), 29);
+                __builtin_memcpy(g2, &vu0_q, 4);
+                { int t_ = (int)(g2[0]);
+                { __typeof__((q) + 0) d_; __builtin_memcpy(&d_, &t_, 4); q = d_; }
+                }
+            }
+#else
             __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                                  "lqc2 vf28, 0x0(%2)\n"
                                  "lqc2 vf29, 0x0(%3)\n"
@@ -549,6 +790,7 @@ static void func_00011348(GlPrim *pr)
                                  : "r"(&pr->pos[i]), "r"(&pr->st[i]), "r"(&pr->color[i]), "r"(xyz),
                                    "r"(st), "r"(rgba), "r"(&B_00147AA0[B_001482A0])
                                  : "memory");
+#endif
         }
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
@@ -607,6 +849,18 @@ static void func_00011730(GlPrim *a0, GlPrim *a1)
     unsigned int plane;
     buf[0] = a0;
     buf[1] = a1;
+#ifdef TARGET_PC
+    {
+        vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+        vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+        vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+        vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+        vu0_load(15, (char *)(D_00130480.camera + 0x5E0));
+        vu0_load(16, (char *)(D_00130480.camera + 0x5E0) + 0x10);
+        vu0_load(17, (char *)(D_00130480.camera + 0x5E0) + 0x20);
+        vu0_load(18, (char *)(D_00130480.camera + 0x5E0) + 0x30);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x10(%0)\n"
                          "lqc2 vf13, 0x20(%0)\n"
@@ -617,6 +871,7 @@ static void func_00011730(GlPrim *a0, GlPrim *a1)
                          "lqc2 vf18, 0x30(%1)\n"
                          :
                          : "r"(&B_00147AA0[B_001482A0]), "r"(D_00130480.camera + 0x5E0));
+#endif
     for (plane = 0; plane < 6; plane++) {
         unsigned int a = D_001356B0[plane];
         int bit = 1 << a;
@@ -894,6 +1149,16 @@ static void func_000120C8(int transform)
         register s128 *vtx REGPIN("$7") = &g->v[0].q.color;
         s128 *dst = &vtx[g->n * 4];
 
+#ifdef TARGET_PC
+        {
+            vu0_load(24, (char *)(color));
+            vu0_load(25, (char *)(normal));
+            vu0_load(26, (char *)(m0));
+            vu0_load(27, (char *)(m0) + 0x10);
+            vu0_load(28, (char *)(m0) + 0x20);
+            vu0_load(29, (char *)(m0) + 0x30);
+        }
+#else
         __asm__ __volatile__("lqc2 vf24, 0x0(%0)\n"
                              "lqc2 vf25, 0x0(%1)\n"
                              "lqc2 vf26, 0x0(%2)\n"
@@ -902,13 +1167,43 @@ static void func_000120C8(int transform)
                              "lqc2 vf29, 0x30(%2)\n"
                              :
                              : "r"(color), "r"(normal), "r"(m0));
+#endif
         {
             /* 255.0f is loaded into f1 and moved to a3 for the qmtc2. */
             register float kf_ REGPIN("$f1") = 255.0f;
             register int k_ REGPIN("$7");
 
+#ifdef TARGET_PC
+            {
+                { float t_ = (kf_);
+                { __typeof__((k_) + 0) d_; __builtin_memcpy(&d_, &t_, 4); k_ = d_; }
+                }
+            }
+#else
             __asm__("mfc1 %0, %1" : "=r"(k_) : "f"(kf_));
+#endif
 
+#ifdef TARGET_PC
+            {
+                { __typeof__((k_) + 0) t_ = (k_); VF(30) = vu0_bits(&t_, sizeof(t_)); }
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(25), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(27), vu0_bc(VF(25), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(28), vu0_bc(VF(25), 2));
+                vu0_madd(&VF(23), VU0_XYZW, VF(29), vu0_bc(VF(0), 3));
+                vu0_load(26, (char *)(m1));
+                vu0_load(27, (char *)(m1) + 0x10);
+                vu0_load(28, (char *)(m1) + 0x20);
+                vu0_load(29, (char *)(m1) + 0x30);
+                vu0_max(&VF(23), VU0_XYZW, VF(23), vu0_bc(VF(0), 0));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(23), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(27), vu0_bc(VF(23), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(28), vu0_bc(VF(23), 2));
+                vu0_madd(&VF(23), VU0_XYZW, VF(29), vu0_bc(VF(0), 3));
+                vu0_mul(&VF(24), VU0_XYZ, VF(24), VF(23));
+                vu0_mini(&VF(24), VU0_XYZW, VF(24), vu0_bc(VF(30), 0));
+                vu0_store((char *)(dst), 24);
+            }
+#else
             __asm__ __volatile__("qmtc2.ni %2, vf30\n"
                                  "vmulax.xyzw ACC, vf26, vf25x\n"
                                  "vmadday.xyzw ACC, vf27, vf25y\n"
@@ -929,6 +1224,7 @@ static void func_000120C8(int transform)
                                  :
                                  : "r"(m1), "r"(dst), "r"(k_)
                                  : "memory");
+#endif
         }
     } else {
         int n = g->n;
@@ -946,11 +1242,15 @@ static void func_000120C8(int transform)
 /* Emits one vertex through one of two GNU nested functions: clipped (inlined by gcc, it reads n
    through the static chain) transforms the vertex and works out its clip flags, func_000121E8
    takes a position that is already in screen space. */
+#ifdef TARGET_PC
+static int nestedN; /* func_000124A0's n, which clipped() reads */
+static
+#else
 static void func_000124A0(int n)
 {
     auto int func_000121E8(s128 *, s128 *, s128 *, s128 *) __asm__("func_000121E8");
     auto inline int clipped(s128 *, s128 *, s128 *, s128 *);
-
+#endif
     int func_000121E8(s128 * view, s128 * pos, s128 * st, s128 * color)
     {
         int xyz[4];
@@ -962,6 +1262,19 @@ static void func_000124A0(int n)
         int h;
         int outside;
 
+#ifdef TARGET_PC
+        {
+            vu0_load(23, (char *)(pos));
+            vu0_load(24, (char *)(st));
+            vu0_load(25, (char *)(color));
+            vu0_ftoi(&VF(23), VU0_XYZW, VF(23), 4);
+            vu0_ftoi(&VF(25), VU0_XYZW, VF(25), 0);
+            vu0_store((char *)(stq), 24);
+            vu0_store((char *)(view), 23);
+            vu0_store((char *)(xyz), 23);
+            vu0_store((char *)(rgba), 25);
+        }
+#else
         __asm__ __volatile__("lqc2 vf23, 0x0(%1)\n"
                              "lqc2 vf24, 0x0(%2)\n"
                              "lqc2 vf25, 0x0(%3)\n"
@@ -977,6 +1290,7 @@ static void func_000124A0(int n)
                              : "r"(view), "r"(pos), "r"(st), "r"(color), "r"(xyz), "r"(stq),
                                "r"(rgba)
                              : "memory");
+#endif
         xyz[0] += 0x8000;
         xyz[1] += 0x8000;
         pktAdd(&D_00130480,
@@ -1030,8 +1344,14 @@ static void func_000124A0(int n)
         return 0;
     }
 
+#ifdef TARGET_PC
+static
+#endif
     inline int clipped(s128 * view, s128 * pos, s128 * st, s128 * color)
     {
+#ifdef TARGET_PC
+        int n = nestedN;
+#endif
         int xyz[4];
         int rgba[4];
         int stq[4];
@@ -1041,13 +1361,61 @@ static void func_000124A0(int n)
 
         kick = 0;
         adc = 0;
+#ifdef TARGET_PC
+        {
+            vu0_load(15, (char *)(D_00130480.camera + 0x5E0));
+            vu0_load(16, (char *)(D_00130480.camera + 0x5E0) + 0x10);
+            vu0_load(17, (char *)(D_00130480.camera + 0x5E0) + 0x20);
+            vu0_load(18, (char *)(D_00130480.camera + 0x5E0) + 0x30);
+        }
+#else
         __asm__ __volatile__("lqc2 vf15, 0x0(%0)\n"
                              "lqc2 vf16, 0x10(%0)\n"
                              "lqc2 vf17, 0x20(%0)\n"
                              "lqc2 vf18, 0x30(%0)\n"
                              :
                              : "r"(D_00130480.camera + 0x5E0));
+#endif
         if (D_00130480.persp) {
+#ifdef TARGET_PC
+            {
+                vu0_load(23, (char *)(pos));
+                vu0_load(24, (char *)(st));
+                vu0_load(25, (char *)(color));
+                vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+                vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+                vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+                vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(23), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(23), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(23), 2));
+                vu0_madd(&VF(10), VU0_XYZW, VF(14), vu0_bc(VF(23), 3));
+                vu0_load(19, (char *)(D_00130480.camera + 0x660));
+                vu0_load(20, (char *)(D_00130480.camera + 0x660) + 0x10);
+                vu0_load(21, (char *)(D_00130480.camera + 0x660) + 0x20);
+                vu0_load(22, (char *)(D_00130480.camera + 0x660) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(10), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(10), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(10), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(10), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(10), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(10), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(17), vu0_bc(VF(10), 2));
+                vu0_madd(&VF(26), VU0_XYZW, VF(18), vu0_bc(VF(10), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_ftoi(&VF(25), VU0_XYZW, VF(25), 0);
+                vu0_clipw(VF(26), vu0_bc(VF(26), 3));
+                vu0_store((char *)(rgba), 25);
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_mul(&VF(27), VU0_W, VF(0), vu0_qreg());
+                vu0_mul(&VF(24), VU0_XYZ, VF(24), vu0_qreg());
+                clip = vu0_clip;
+                vu0_store((char *)(stq), 24);
+                vu0_ftoi(&VF(27), VU0_XYZ, VF(27), 4);
+                vu0_store((char *)(view), 26);
+                vu0_store((char *)(xyz), 27);
+            }
+#else
             __asm__ __volatile__("lqc2 vf23, 0x0(%1)\n"
                                  "lqc2 vf24, 0x0(%2)\n"
                                  "lqc2 vf25, 0x0(%3)\n"
@@ -1093,7 +1461,46 @@ static void func_000124A0(int n)
                                    "r"(D_00130480.camera + 0x660), "r"(view), "r"(xyz), "r"(stq),
                                    "r"(rgba)
                                  : "memory");
+#endif
         } else {
+#ifdef TARGET_PC
+            {
+                vu0_load(23, (char *)(pos));
+                vu0_load(24, (char *)(st));
+                vu0_load(25, (char *)(color));
+                vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+                vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+                vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+                vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(23), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(23), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(23), 2));
+                vu0_madd(&VF(10), VU0_XYZW, VF(14), vu0_bc(VF(23), 3));
+                vu0_load(19, (char *)(D_00130480.camera + 0x660));
+                vu0_load(20, (char *)(D_00130480.camera + 0x660) + 0x10);
+                vu0_load(21, (char *)(D_00130480.camera + 0x660) + 0x20);
+                vu0_load(22, (char *)(D_00130480.camera + 0x660) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(19), vu0_bc(VF(10), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(10), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(10), 2));
+                vu0_madd(&VF(27), VU0_XYZW, VF(22), vu0_bc(VF(10), 3));
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(10), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(10), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(17), vu0_bc(VF(10), 2));
+                vu0_madd(&VF(26), VU0_XYZW, VF(18), vu0_bc(VF(10), 3));
+                vu0_divq(VF(0).f[3], VF(27).f[3]);
+                vu0_ftoi(&VF(25), VU0_XYZW, VF(25), 0);
+                vu0_clipw(VF(26), vu0_bc(VF(26), 3));
+                vu0_store((char *)(rgba), 25);
+                vu0_mul(&VF(27), VU0_XYZ, VF(27), vu0_qreg());
+                vu0_mul(&VF(27), VU0_W, VF(0), vu0_qreg());
+                clip = vu0_clip;
+                vu0_store((char *)(stq), 24);
+                vu0_ftoi(&VF(27), VU0_XYZ, VF(27), 4);
+                vu0_store((char *)(view), 26);
+                vu0_store((char *)(xyz), 27);
+            }
+#else
             __asm__ __volatile__("lqc2 vf23, 0x0(%1)\n"
                                  "lqc2 vf24, 0x0(%2)\n"
                                  "lqc2 vf25, 0x0(%3)\n"
@@ -1138,6 +1545,7 @@ static void func_000124A0(int n)
                                    "r"(D_00130480.camera + 0x660), "r"(view), "r"(xyz), "r"(stq),
                                    "r"(rgba)
                                  : "memory");
+#endif
         }
         if (D_00130480.texture) {
             switch (D_00130480.uv) {
@@ -1236,6 +1644,11 @@ static void func_000124A0(int n)
 
         return adc;
     }
+#ifdef TARGET_PC
+static void func_000124A0(int n)
+{
+    nestedN = n;
+#endif
 
     if (D_00130480.camera == 0)
         return;
@@ -1795,6 +2208,39 @@ float glSetFogFactor(float *position)
     factor.f[0] = getFogFactor0();
     factor.f[3] = getFogFactor1();
     gl = &D_00130480;
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        float gf1;
+        vu0_load(27, (char *)(gl->camera + 0x660));
+        vu0_load(28, (char *)(gl->camera + 0x660) + 0x10);
+        vu0_load(29, (char *)(gl->camera + 0x660) + 0x20);
+        vu0_load(30, (char *)(gl->camera + 0x660) + 0x30);
+        vu0_load(23, (char *)(position));
+        vu0_load(24, (char *)(&factor));
+        gf1 = 255.0f;
+        { float t_ = (gf1);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(26) = vu0_bits(g8, 16);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(27), vu0_bc(VF(23), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(28), vu0_bc(VF(23), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(29), vu0_bc(VF(23), 2));
+        vu0_madd(&VF(23), VU0_XYZW, VF(30), vu0_bc(VF(23), 3));
+        vu0_mr32(&VF(25), VU0_W, VF(24));
+        vu0_max(&VF(23), VU0_W, VF(23), VF(0));
+        vu0_divq(VF(0).f[3], VF(23).f[3]);
+        vu0_mul(&vu0_acc, VU0_W, VF(24), VF(0));
+        vu0_madd(&VF(31), VU0_W, VF(25), vu0_qreg());
+        vu0_add(&VF(31), VU0_X, VF(0), vu0_bc(VF(31), 3));
+        vu0_mini(&VF(31), VU0_X, VF(31), VF(26));
+        vu0_max(&VF(31), VU0_X, VF(31), VF(0));
+        __builtin_memcpy(g8, &VF(31), 16);
+        { int t_ = (int)(g8[0]);
+        { __typeof__((result) + 0) d_; __builtin_memcpy(&d_, &t_, 4); result = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                          "lqc2 vf28, 0x10(%1)\n"
                          "lqc2 vf29, 0x20(%1)\n"
@@ -1822,6 +2268,7 @@ float glSetFogFactor(float *position)
                          : "=f"(result)
                          : "r"(gl->camera + 0x660), "r"(position), "r"(&factor)
                          : "$8", "$f1", "memory");
+#endif
     gl->fog = result;
     return result;
 }
@@ -1838,6 +2285,31 @@ void gluGetLookAtPosition(Vec4 *out, float s)
 
 void iosgluGetViewCoordPosition(float *out, float *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(10, (char *)(v));
+        vu0_load(11, (char *)(&B_00147AA0[B_001482A0]));
+        vu0_load(12, (char *)(&B_00147AA0[B_001482A0]) + 0x10);
+        vu0_load(13, (char *)(&B_00147AA0[B_001482A0]) + 0x20);
+        vu0_load(14, (char *)(&B_00147AA0[B_001482A0]) + 0x30);
+        vu0_load(15, (char *)(D_00130480.camera + 0x660));
+        vu0_load(16, (char *)(D_00130480.camera + 0x660) + 0x10);
+        vu0_load(17, (char *)(D_00130480.camera + 0x660) + 0x20);
+        vu0_load(18, (char *)(D_00130480.camera + 0x660) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(10), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(10), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(10), 2));
+        vu0_madd(&VF(19), VU0_XYZW, VF(14), vu0_bc(VF(0), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(19), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(19), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(17), vu0_bc(VF(19), 2));
+        vu0_madd(&VF(20), VU0_XYZW, VF(18), vu0_bc(VF(19), 3));
+        vu0_divq(VF(0).f[3], VF(20).f[3]);
+        vu0_mul(&VF(20), VU0_XYZ, VF(20), vu0_qreg());
+        vu0_mul(&VF(20), VU0_W, VF(0), vu0_qreg());
+        vu0_store((char *)(out), 20);
+    }
+#else
     __asm__ __volatile__("lqc2 vf10, 0x0(%1)\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "lqc2 vf12, 0x10(%2)\n"
@@ -1864,6 +2336,7 @@ void iosgluGetViewCoordPosition(float *out, float *v)
                          : "r"(out), "r"(v), "r"(&B_00147AA0[B_001482A0]),
                            "r"(D_00130480.camera + 0x660)
                          : "memory");
+#endif
     out[0] -= 2048.0f;
     out[1] -= 2048.0f;
 }

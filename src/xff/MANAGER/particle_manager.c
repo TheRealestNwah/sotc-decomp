@@ -4,6 +4,9 @@
 #include "port.h"
 #include "manager/particle_manager.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* The head of a particle geometry display's emitter list, in its class data. */
 #define PTCL_EMITTERS(display) ((EmitterNode **)((display) + 0xE8))
@@ -368,7 +371,13 @@ int create_particle_texture_and_get_id(PtclTexDef *def)
                 return i;
             }
         }
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     }
     return -1;
 }
@@ -797,7 +806,7 @@ static void func_000BF850(EmitterNode **list)
                 removeNodeKnownOne(list, &cur, prev, one);
             }
             {
-                register EmitterNode *n asm("a0");
+                register EmitterNode *n REGPIN("a0");
                 if (cur == 0) {
                     prev = 0;
                     n = *list;
@@ -936,6 +945,37 @@ static inline void quatMatrix(void *dst0, void *q0, void *t0)
     register void *dst REGPIN("$4") = dst0;
     register void *q REGPIN("$6") = q0;
     register void *t REGPIN("$5") = t0;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -964,10 +1004,19 @@ static inline void quatMatrix(void *dst0, void *q0, void *t0)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(dst) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(dst), "r"(t));
+#endif
 }
 
 /* Emitter visibility clip: a sphere (clip type 1) or an oriented box (type 2) against the camera. */
@@ -1129,6 +1178,37 @@ static int func_000C0380(Emitter *e, PtclLod *p, int arg)
 
 static inline void quatRotation(void *dst, void *q)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1157,15 +1237,24 @@ static inline void quatRotation(void *dst, void *q)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
+#endif
 }
 
 static inline void quatTranslationMatrix(void *dst, void *q, void *t)
 {
     quatRotation(dst, q);
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(dst) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(dst), "r"(t));
+#endif
 }
 
 static inline GWork *particleGWorkGet(GWorkList *list)
@@ -1310,6 +1399,17 @@ zero:
 /* The a0-a3 clobbers put the blend factor in t0, as in the Original. */
 static inline void lerpXYZ(void *out, void *a, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        { __typeof__((t) + 0) t_ = (t); VF(7) = vu0_bits(&t_, sizeof(t_)); }
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("qmtc2.ni %3, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -1318,6 +1418,7 @@ static inline void lerpXYZ(void *out, void *a, void *b, float t)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "r"(t) : "memory", "a0", "a1", "a2", "a3");
+#endif
 }
 
 static inline int isFar(PtclLod *ctx)
@@ -1397,7 +1498,13 @@ static void func_000C0F18(GWork *p, char *pos, Emitter *e, PtclLod *ctx, PtclIte
         p->angle = 0.0f;
         p->angleVel = 0.0f;
         p->xA0 = 0.0f;
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     } else if (res->type == 1 || res->type == 4) {
         if (res->x164 == 1) {
             p->angle = iosGetRandom() * 6.2831850052f;
@@ -1425,7 +1532,13 @@ static void func_000C0F18(GWork *p, char *pos, Emitter *e, PtclLod *ctx, PtclIte
         } else if (res->type == 4) {
             func_000C65B0(p, prm, 1);
         } else {
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
     } else if (res->type == 2) {
         p->angle = prm->x0F8 + prm->x0FC * iosGetRandom();
@@ -1476,6 +1589,20 @@ static void func_000C1638(GWork *a0, PtclLod *a1)
 
 static inline void xformXYZW(void *v, void *m)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store((char *)(v), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -1487,6 +1614,7 @@ static inline void xformXYZW(void *v, void *m)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "memory");
+#endif
 }
 
 /* Steps one particle; returns 1 when it has been freed. */
@@ -1590,7 +1718,13 @@ static int func_000C17C8(GWork *p, Emitter *e, PtclLod *ctx, PtclItem *res, Ptcl
         p->frameVel *= func_000C6688(ctx->x9C);
     }
     if (res->type == 0) {
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     } else if (res->type == 1 || res->type == 4) {
         p->angle += p->angleVel * D_001370D8->dt;
         p->angleVel += l.c * D_001370D8->dt;
@@ -1770,7 +1904,13 @@ void disp_particle_emitter(Emitter *e, PtclLod *b, void *c)
         type = p->type;
     }
     if (type == 0) {
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
         return;
     }
     if (type == 1) {
@@ -1866,11 +2006,20 @@ static void func_000C2968(Emitter *a0, PtclItem *a1, PtclLod *a2, unsigned a3, i
                     p->color[1] = a0->color.f[1] * src->x70;
                     p->color[2] = a0->color.f[2] * src->x78;
                     p->color[3] = a0->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+                    {
+                        vu0_load(7, (char *)(p->color));
+                        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+                        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+                        vu0_store((char *)(p->color), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "vminiw.xyzw vf7, vf7, vf0w\n"
                                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p->color) : "memory");
+#endif
                     iosGetSinCosf(p2, src->angle + 0.78539816f);
                     p++;
                     p2 += 0x30;
@@ -1937,11 +2086,20 @@ static void func_000C2C10(Emitter *e, PtclItem *a1, PtclLod *a2)
                     p->color[1] = e->color.f[1] * src->x70;
                     p->color[2] = e->color.f[2] * src->x78;
                     p->color[3] = e->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+                    {
+                        vu0_load(7, (char *)(p->color));
+                        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+                        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+                        vu0_store((char *)(p->color), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "vminiw.xyzw vf7, vf7, vf0w\n"
                                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p->color) : "memory");
+#endif
                     p++;
                     n++;
                 }
@@ -1967,11 +2125,20 @@ static void func_000C2C10(Emitter *e, PtclItem *a1, PtclLod *a2)
                     p->color[1] = e->color.f[1] * src->x70;
                     p->color[2] = e->color.f[2] * src->x78;
                     p->color[3] = e->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+                    {
+                        vu0_load(7, (char *)(p->color));
+                        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+                        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+                        vu0_store((char *)(p->color), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "vminiw.xyzw vf7, vf7, vf0w\n"
                                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p->color) : "memory");
+#endif
                     n++;
                     p->x20.q = e->pos.q;
                     p++;
@@ -1987,12 +2154,21 @@ static void func_000C2C10(Emitter *e, PtclItem *a1, PtclLod *a2)
 
 static inline void clampColor(Vec4 *c)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(c));
+        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+        vu0_store((char *)(c), 7);
+    }
+#else
     __asm__ __volatile__(
         "lqc2 vf7, 0x0(%0)\n"
         "vminiw.xyzw vf7, vf7, vf0w\n"
         "vmaxx.xyzw vf7, vf7, vf0x\n"
         "sqc2 vf7, 0x0(%0)"
         : : "r"(c) : "memory");
+#endif
 }
 
 /* func_000C5FA0's reference direction; .rodata has it ahead of func_000C2F88's quad order. */
@@ -2137,11 +2313,20 @@ static void func_000C3438(Emitter *e, PtclItem *a1, PtclLod *a2, void *a3)
                     p->color[1] = e->color.f[1] * src->x70;
                     p->color[2] = e->color.f[2] * src->x78;
                     p->color[3] = e->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+                    {
+                        vu0_load(7, (char *)(p->color));
+                        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+                        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+                        vu0_store((char *)(p->color), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "vminiw.xyzw vf7, vf7, vf0w\n"
                                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p->color) : "memory");
+#endif
                     n++;
                     iosGetSinCosf(&p->x20, src->angle + 0.78539816f);
                     p->x20.f[2] = (float)(int)(src->frame - k * a2->colsF) * a2->uStep;
@@ -2196,11 +2381,20 @@ static void func_000C36B0(Emitter *e, PtclItem *a1, PtclLod *a2)
                     p->color[1] = e->color.f[1] * src->x70;
                     p->color[2] = e->color.f[2] * src->x78;
                     p->color[3] = e->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+                    {
+                        vu0_load(7, (char *)(p->color));
+                        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+                        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+                        vu0_store((char *)(p->color), 7);
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                                          "vminiw.xyzw vf7, vf7, vf0w\n"
                                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                                          "sqc2 vf7, 0x0(%0)\n"
                                          : : "r"(p->color) : "memory");
+#endif
                     p++;
                     n++;
                     iosGetSinCosf(q, src->angle + 0.78539816f);
@@ -2238,6 +2432,23 @@ static void func_000C36B0(Emitter *e, PtclItem *a1, PtclLod *a2)
 static inline void vecPos(char *out, Vec4 *v, Vec4 *a, GWork *p, float d, float t, float s)
 {
     do {
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(v));
+        { __typeof__((d) + 0) t_ = (d); VF(4) = vu0_bits(&t_, sizeof(t_)); }
+        vu0_load(8, (char *)(a));
+        vu0_load(9, (char *)(p));
+        { __typeof__((t) + 0) t_ = (t); VF(5) = vu0_bits(&t_, sizeof(t_)); }
+        { __typeof__((s) + 0) t_ = (s); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+        vu0_mul(&VF(11), VU0_XYZ, VF(7), vu0_bc(VF(4), 0));
+        vu0_add(&VF(11), VU0_XYZ, VF(8), vu0_bc(VF(11), 0));
+        vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(10), VU0_XYZ, VF(9), VF(11));
+        vu0_mul(&VF(11), VU0_XYZ, VF(7), vu0_bc(VF(6), 0));
+        vu0_sub(&VF(10), VU0_XYZ, VF(10), VF(11));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "qmtc2.ni %4, vf4\n"
                          "lqc2 vf8, 0x0(%2)\n"
@@ -2252,6 +2463,7 @@ static inline void vecPos(char *out, Vec4 *v, Vec4 *a, GWork *p, float d, float 
                          "vsub.xyz vf10, vf10, vf11\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(v), "r"(a), "r"(p), "r"(d), "r"(t), "r"(s) : "a2");
+#endif
     } while (0);
 }
 
@@ -2281,11 +2493,20 @@ static inline void setParticle(PtclVtx *p, Emitter *e, GWork *src)
     p->color[1] = e->color.f[1] * src->x70;
     p->color[2] = e->color.f[2] * src->x78;
     p->color[3] = e->alpha * src->x54 * func_000C6DA0(src);
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(p->color));
+        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+        vu0_store((char *)(p->color), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                          "vminiw.xyzw vf7, vf7, vf0w\n"
                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(p->color) : "memory");
+#endif
 }
 
 /* Trail display list. The empty asm on p, the pad UVs and vecPos's do/while(0) are needed to match. */
@@ -2412,6 +2633,38 @@ void disp_particle_manager(void)
     m->m[12] = -2048.0f / (float)getDrawScreenWidth() + 0.5f;
     m->m[13] = -2048.0f / (float)getDrawScreenHeight() + 0.5f;
     cam = (FMatrix *)(iosgluGetCameraContext() + 0x660);
+#ifdef TARGET_PC
+    {
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_load(24, (char *)(cam));
+        vu0_load(25, (char *)(cam) + 0x10);
+        vu0_load(26, (char *)(cam) + 0x20);
+        vu0_load(27, (char *)(cam) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(24), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(24), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(24), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(17), vu0_bc(VF(24), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(25), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(25), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(25), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(17), vu0_bc(VF(25), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(26), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(26), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(17), vu0_bc(VF(26), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(17), vu0_bc(VF(27), 3));
+        vu0_store((char *)(m), 24);
+        vu0_store((char *)(m) + 0x10, 25);
+        vu0_store((char *)(m) + 0x20, 26);
+        vu0_store((char *)(m) + 0x30, 27);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -2443,6 +2696,7 @@ void disp_particle_manager(void)
                          "sqc2 vf27, 0x30(%0)\n"
                          ".set reorder\n"
                          : : "r"(m), "r"(cam) : "memory");
+#endif
 }
 
 void free_all_emitter_and_particle_particle_manager(void)
@@ -3018,7 +3272,13 @@ static void *func_000C5328(void **pp, int a, int b, int c)
     if (*pp != 0) {
         r = create_and_init_particle_effect_lod(*pp, 0, a, b, c);
         if (r == 0)
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         iosFree(*pp);
         *pp = 0;
     }
@@ -3638,11 +3898,20 @@ static void func_000C6A50(Vec4 *pos, Vec4 *plane, CollisionHit *g)
 
 static inline void clampSpriteColor(Vec4 *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(v));
+        vu0_mini(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+        vu0_max(&VF(7), VU0_XYZW, VF(7), vu0_bc(VF(0), 0));
+        vu0_store((char *)(v), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%0)\n"
                          "vminiw.xyzw vf7, vf7, vf0w\n"
                          "vmaxx.xyzw vf7, vf7, vf0x\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(v) : "memory");
+#endif
 }
 
 static void func_000C6A90(Emitter *e, PtclItem *b, PtclLod *c, char *d)
@@ -3756,6 +4025,35 @@ static int func_000C6F08(float *out, GWork *p)
         sq = sq * d;
         rest = x;
         half = sq;
+#ifdef TARGET_PC
+        {
+            int g7[4] = {0};
+            int g8[4] = {0};
+            int g9[4] = {0};
+            { float t_ = (a - d);
+            __builtin_memcpy(g7, &t_, 4);
+            }
+            { float t_ = (d);
+            __builtin_memcpy(g8, &t_, 4);
+            }
+            { float t_ = (d * 0.5f * d);
+            __builtin_memcpy(g9, &t_, 4);
+            }
+            vu0_load(7, (char *)(&p->x20));
+            VF(4) = vu0_bits(g7, 16);
+            vu0_load(8, (char *)(&p->x30));
+            vu0_load(9, (char *)(p));
+            VF(5) = vu0_bits(g8, 16);
+            VF(6) = vu0_bits(g9, 16);
+            vu0_mul(&VF(11), VU0_XYZ, VF(7), vu0_bc(VF(4), 0));
+            vu0_add(&VF(11), VU0_XYZ, VF(8), vu0_bc(VF(11), 0));
+            vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+            vu0_sub(&VF(10), VU0_XYZ, VF(9), VF(11));
+            vu0_mul(&VF(11), VU0_XYZ, VF(7), vu0_bc(VF(6), 0));
+            vu0_sub(&VF(10), VU0_XYZ, VF(10), VF(11));
+            vu0_store((char *)(out), 10);
+        }
+#else
         __asm__ __volatile__("mfc1 $7, %0\n"
                              "mfc1 $8, %1\n"
                              "mfc1 $9, %2\n"
@@ -3774,6 +4072,7 @@ static int func_000C6F08(float *out, GWork *p)
                              "sqc2 vf10, 0x0(%6)\n"
                              : : "f"(a - d), "f"(d), "f"(d * 0.5f * d), "r"(&p->x20)
                                  , "r"(&p->x30), "r"(p), "r"(out) : "$6", "$7", "$8", "$9", "memory");
+#endif
         return 1;
     }
     return 0;
@@ -3802,6 +4101,24 @@ static void func_000C7048(char *out, char *in, GWork *p, char *item)
     int i;
 
     for (i = 0; i < 8; i++) {
+#ifdef TARGET_PC
+        {
+            vu0_load(8, (char *)(in + i * 16));
+            vu0_load(9, (char *)(c));
+            vu0_load(14, (char *)(&D_001370F0));
+            vu0_load(15, (char *)(&D_001370F0) + 0x10);
+            vu0_load(16, (char *)(&D_001370F0) + 0x20);
+            vu0_load(17, (char *)(&D_001370F0) + 0x30);
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+            vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+            vu0_divq(VF(0).f[3], VF(10).f[3]);
+            vu0_mul(&VF(10), VU0_XYZ, VF(10), vu0_qreg());
+            vu0_add(&VF(10), 3, VF(10), VF(9));
+            vu0_store((char *)(out + i * 16), 10);
+        }
+#else
         __asm__ __volatile__("lqc2 vf8, 0x0(%3)\n"
                              "lqc2 vf9, 0x0(%1)\n"
                              "lqc2 vf14, 0x0(%2)\n"
@@ -3818,6 +4135,7 @@ static void func_000C7048(char *out, char *in, GWork *p, char *item)
                              "vadd.xy vf10, vf10, vf9\n"
                              "sqc2 vf10, 0x0(%0)\n"
                              : : "r"(out + i * 16), "r"(c), "r"(&D_001370F0), "r"(in + i * 16) : "memory");
+#endif
     }
 }
 
@@ -3840,6 +4158,78 @@ static void func_000C70C0(Sprite *d, float *uv, float *m2)
     tmp.f[13] = uv[1];
     tc = tmp;
     iosRotMatrixAxis(mat, d->w, (float *)(&d->dir), 1);
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        { float t_ = (d->pos.f[3]);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        vu0_load(14, (char *)(mat));
+        vu0_load(15, (char *)(mat) + 0x10);
+        vu0_load(16, (char *)(mat) + 0x20);
+        VF(10) = vu0_bits(g8, 16);
+        vu0_load(17, (char *)(mat) + 0x30);
+        vu0_mr32(&VF(26), VU0_XYZW, VF(0));
+        vu0_mr32(&VF(25), VU0_XYZW, VF(26));
+        vu0_mr32(&VF(24), VU0_XYZW, VF(25));
+        vu0_mul(&VF(25), VU0_Y, VF(25), vu0_bc(VF(10), 0));
+        vu0_mul(&VF(24), VU0_X, VF(24), VF(10));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(26), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(26), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(17), vu0_bc(VF(26), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(25), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(25), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(25), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(17), vu0_bc(VF(25), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(24), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(24), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(24), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(17), vu0_bc(VF(24), 3));
+        vu0_load(14, (char *)(m2));
+        vu0_load(15, (char *)(m2) + 0x10);
+        vu0_load(16, (char *)(m2) + 0x20);
+        vu0_load(17, (char *)(m2) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(24), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(24), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(24), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(17), vu0_bc(VF(24), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(25), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(25), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(25), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(17), vu0_bc(VF(25), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(26), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(26), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(17), vu0_bc(VF(26), 3));
+        vu0_load(27, (char *)(d));
+        vu0_load(20, (char *)(&verts));
+        vu0_load(21, (char *)(&verts) + 0x10);
+        vu0_load(22, (char *)(&verts) + 0x20);
+        vu0_move(&VF(27), VU0_W, VF(0));
+        vu0_load(23, (char *)(&verts) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(20), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(20), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(20), 2));
+        vu0_madd(&VF(20), VU0_XYZW, VF(27), vu0_bc(VF(0), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(21), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(21), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(21), 2));
+        vu0_madd(&VF(21), VU0_XYZW, VF(27), vu0_bc(VF(0), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(22), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(22), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(22), 2));
+        vu0_madd(&VF(22), VU0_XYZW, VF(27), vu0_bc(VF(0), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(23), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(23), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(23), 2));
+        vu0_madd(&VF(23), VU0_XYZW, VF(27), vu0_bc(VF(0), 3));
+        vu0_store((char *)(&tmp), 20);
+        vu0_store((char *)(&tmp) + 0x10, 21);
+        vu0_store((char *)(&tmp) + 0x20, 22);
+        vu0_store((char *)(&tmp) + 0x30, 23);
+    }
+#else
     __asm__ __volatile__(
         "mfc1 $8, %0\n"
         "lqc2 vf14, 0x0(%1)\n"
@@ -3909,6 +4299,7 @@ static void func_000C70C0(Sprite *d, float *uv, float *m2)
         :
         : "f"(d->pos.f[3]), "r"(mat), "r"(m2), "r"(d), "r"(&verts), "r"(&tmp)
         : "memory", "$8");
+#endif
     glBegin(5);
     glColor4fv((float *)(&d->color));
     for (i = 0; i < 4; i++) {

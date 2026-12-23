@@ -4,6 +4,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/model.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 #define BIT(f, n) ((int)((f) >> (n)) & 1)
 
@@ -244,8 +247,20 @@ void modelInitDispModelClass(int unused, DispModel *d, ModelObj *obj, Model *m, 
     b0->wC = kC;
     setLight(b0->light2, b0->light);
     iosUnitMatrix(b0->mtx);
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(d->packets[0].params), 0);
+    }
+#else
     asm volatile("sqc2 $vf0, 0(%0)" : : "r"(d->packets[0].params));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(d->packets[0].v1), 0);
+    }
+#else
     asm volatile("sqc2 $vf0, 0(%0)" : : "r"(d->packets[0].v1));
+#endif
     kg = 0x14000008;
     one = 1.0f;
     s = *getSpecularity();
@@ -262,8 +277,20 @@ void modelInitDispModelClass(int unused, DispModel *d, ModelObj *obj, Model *m, 
     b1->wC = kC;
     setLight(b1->light2, b1->light);
     iosUnitMatrix(b1->mtx);
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(d->packets[1].params), 0);
+    }
+#else
     asm volatile("sqc2 $vf0, 0(%0)" : : "r"(d->packets[1].params));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(d->packets[1].v1), 0);
+    }
+#else
     asm volatile("sqc2 $vf0, 0(%0)" : : "r"(d->packets[1].v1));
+#endif
     s = *getSpecularity();
     b1->params[2] = s;
     b1->params[1] = s;
@@ -351,6 +378,93 @@ static inline int func_0001E778(ClipNode *tree, ClipNode *node, int clip, int de
         int any;
         int v;
 
+#ifdef TARGET_PC
+        {
+            int g3[4] = {0};
+            vu0_load(1, (char *)(node));
+            vu0_load(2, (char *)(node->max));
+            all = 0x3F;
+            any = 0;
+            vu0_move(&VF(10), VU0_XYZ, VF(1));
+            vu0_move(&VF(11), VU0_X, VF(1));
+            vu0_move(&VF(11), 6, VF(2));
+            vu0_move(&VF(15), VU0_Y, VF(2));
+            vu0_move(&VF(16), VU0_X, VF(2));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(10), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(10), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(10), 2));
+            vu0_madd(&VF(20), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(12), VU0_Y, VF(1));
+            vu0_move(&VF(12), 5, VF(2));
+            vu0_move(&VF(13), VU0_Z, VF(1));
+            vu0_clipw(VF(20), vu0_bc(VF(20), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(11), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(11), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(11), 2));
+            vu0_madd(&VF(21), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(13), 3, VF(2));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(21), vu0_bc(VF(21), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(12), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(12), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(12), 2));
+            vu0_madd(&VF(20), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(14), 3, VF(1));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(20), vu0_bc(VF(20), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(13), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(13), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(13), 2));
+            vu0_madd(&VF(21), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(14), VU0_Z, VF(2));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(21), vu0_bc(VF(21), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(14), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(14), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(14), 2));
+            vu0_madd(&VF(20), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(15), 5, VF(1));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(20), vu0_bc(VF(20), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(15), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(15), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(15), 2));
+            vu0_madd(&VF(21), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(16), 6, VF(1));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(21), vu0_bc(VF(21), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(16), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(16), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(16), 2));
+            vu0_madd(&VF(20), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            vu0_move(&VF(17), VU0_XYZ, VF(2));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(20), vu0_bc(VF(20), 3));
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(17), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(17), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(6), vu0_bc(VF(17), 2));
+            vu0_madd(&VF(21), VU0_XYZW, VF(7), vu0_bc(VF(0), 3));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+            vu0_clipw(VF(21), vu0_bc(VF(21), 3));
+            g3[0] = vu0_clip;
+            all = (all) & (g3[0]);
+            any = (any) | (g3[0]);
+        }
+#else
         __asm__ __volatile__("lqc2 vf1, 0x0(%2)\n"
                              "lqc2 vf2, 0x0(%3)\n"
                              "addiu %0, $0, 0x3F\n"
@@ -441,6 +555,7 @@ static inline int func_0001E778(ClipNode *tree, ClipNode *node, int clip, int de
                              : "=&r"(all), "=&r"(any)
                              : "r"(node), "r"(node->max)
                              : "$3", "memory");
+#endif
         v = any;
         if (all != 0) {
             node->clip = 1;
@@ -465,6 +580,14 @@ static inline int func_0001E778(ClipNode *tree, ClipNode *node, int clip, int de
 
 static inline void loadClipMatrix(Matrix *mvp)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(mvp));
+        vu0_load(5, (char *)(mvp) + 0x10);
+        vu0_load(6, (char *)(mvp) + 0x20);
+        vu0_load(7, (char *)(mvp) + 0x30);
+    }
+#else
     __asm__ __volatile__("di\n"
                          "lqc2 vf4, 0x0(%0)\n"
                          "lqc2 vf5, 0x10(%0)\n"
@@ -472,6 +595,7 @@ static inline void loadClipMatrix(Matrix *mvp)
                          "lqc2 vf7, 0x30(%0)\n"
                          :
                          : "r"(mvp));
+#endif
 }
 
 /* Tests the bounding boxes of a level of detail against the view volume. */
@@ -483,10 +607,20 @@ static inline int isOutside(Model *m, int lod, ModelCamera *camera, Matrix *worl
     if (m->nodes[lod] != 0) {
         loadClipMatrix(&mvp);
         if (func_0001E778(m->nodes[lod], m->nodes[lod], 0, 0)) {
+#ifdef TARGET_PC
+            {
+            }
+#else
             __asm__ __volatile__("ei");
+#endif
             return 1;
         }
+#ifdef TARGET_PC
+        {
+        }
+#else
         __asm__ __volatile__("ei");
+#endif
         return 0;
     }
     return 1;
@@ -667,6 +801,23 @@ void modelDisp(DispModel *d, Matrix *world)
 static inline float dist(void *a, void *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[3]);
+        __builtin_memcpy(g2, &vu0_q, 4);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -681,6 +832,7 @@ static inline float dist(void *a, void *b)
                          : "=f"(r)
                          : "r"(a), "r"(b)
                          : "$2");
+#endif
     return r;
 }
 
@@ -1281,6 +1433,103 @@ static float func_0001E9C0(void *out, DispModel *obj, void *sphere, void *matrix
     float r;
     int clip;
 
+#ifdef TARGET_PC
+    {
+        int g7[4] = {0};
+        vu0_load(1, (char *)(sphere));
+        vu0_load(20, (char *)(matrix));
+        vu0_load(21, (char *)(matrix) + 0x10);
+        vu0_load(22, (char *)(matrix) + 0x20);
+        vu0_load(23, (char *)(matrix) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(20), vu0_bc(VF(1), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(21), vu0_bc(VF(1), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(22), vu0_bc(VF(1), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(23), vu0_bc(VF(0), 3));
+        vu0_add(&VF(26), VU0_X, VF(0), vu0_bc(VF(1), 3));
+        vu0_move(&VF(26), 14, VF(0));
+        vu0_store((char *)(out), 25);
+        vu0_load(3, (char *)(cam->m1E0));
+        vu0_load(4, (char *)(cam->m1E0) + 0x10);
+        vu0_load(5, (char *)(cam->m1E0) + 0x20);
+        vu0_load(6, (char *)(cam->m1E0) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(3), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(4), vu0_bc(VF(26), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(26), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(6), vu0_bc(VF(26), 3));
+        vu0_load(7, (char *)(cam->m5A0));
+        vu0_load(8, (char *)(cam->m5A0) + 0x10);
+        vu0_load(9, (char *)(cam->m5A0) + 0x20);
+        vu0_load(10, (char *)(cam->m5A0) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(7), vu0_bc(VF(25), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(8), vu0_bc(VF(25), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(9), vu0_bc(VF(25), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(10), vu0_bc(VF(0), 3));
+        vu0_add(&VF(27), VU0_W, VF(27), vu0_bc(VF(26), 0));
+        vu0_clipw(VF(27), vu0_bc(VF(27), 3));
+        vu0_load(2, (char *)(cam->pos.f));
+        vu0_load(11, (char *)(cam->m1A0));
+        vu0_load(12, (char *)(cam->m1A0) + 0x10);
+        vu0_load(13, (char *)(cam->m1A0) + 0x20);
+        vu0_load(14, (char *)(cam->m1A0) + 0x30);
+        clip = vu0_clip;
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(20), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(20), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(20), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(14), vu0_bc(VF(20), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(21), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(21), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(21), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(14), vu0_bc(VF(21), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(22), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(22), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(22), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(14), vu0_bc(VF(22), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(23), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(23), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(23), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(23), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(20), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(20), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(20), 2));
+        vu0_madd(&VF(24), VU0_XYZW, VF(14), vu0_bc(VF(20), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(21), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(21), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(21), 2));
+        vu0_madd(&VF(25), VU0_XYZW, VF(14), vu0_bc(VF(21), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(22), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(22), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(22), 2));
+        vu0_madd(&VF(26), VU0_XYZW, VF(14), vu0_bc(VF(22), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(11), vu0_bc(VF(23), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(12), vu0_bc(VF(23), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(13), vu0_bc(VF(23), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(14), vu0_bc(VF(23), 3));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(1), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(1), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(1), 2));
+        vu0_madd(&VF(28), VU0_XYZW, VF(27), vu0_bc(VF(0), 3));
+        vu0_mr32(&VF(28), VU0_Y, VF(28));
+        vu0_mr32(&VF(28), VU0_X, VF(28));
+        vu0_add(&VF(28), VU0_X, VF(28), vu0_bc(VF(1), 3));
+        vu0_sub(&VF(28), VU0_Z, VF(28), vu0_bc(VF(1), 3));
+        vu0_store((char *)(obj->dist), 28);
+        g7[0] = (clip) & 0x3F;
+        if ((g7[0]) != 0) {
+        vu0_sub(&VF(26), VU0_XYZW, VF(25), VF(2));
+        vu0_mul(&VF(26), VU0_XYZ, VF(26), VF(26));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(26), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(26), 1));
+        vu0_madd(&VF(26), VU0_W, VF(0), vu0_bc(VF(26), 2));
+        vu0_sub(&VF(27), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_sqrtq(VF(26).f[3]);
+        vu0_add(&VF(27), VU0_XYZ, VF(27), VF(27));
+        __builtin_memcpy(g7, &vu0_q, 4);
+        { int t_ = (int)(g7[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+        }
+    }
+#else
     __asm__ __volatile__("di\n"
                          "lqc2 vf1, 0x0(%4)\n"
                          "lqc2 vf20, 0x0(%5)\n"
@@ -1379,6 +1628,7 @@ static float func_0001E9C0(void *out, DispModel *obj, void *sphere, void *matrix
                          : "r"(out), "r"(obj->dist), "r"(sphere), "r"(matrix), "r"(cam->m1E0),
                            "r"(cam->m5A0), "r"(cam->m1A0), "r"(cam->pos.f)
                          : "$7", "memory");
+#endif
     if ((clip & 0x3F) == 0) {
         r = -1.0f;
     }

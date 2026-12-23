@@ -7,6 +7,9 @@
 #include "common.h"
 #include "manager/collision_db.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* The byte of a reference with the node and bit 31. */
 #define NODE_BYTE(reference) (((unsigned char *)(reference))[7])
@@ -160,29 +163,61 @@ extern void *GetLayoutParentObj(LayoutClass *);
  * of the loops decides whether 1.0f is kept in a register. */
 static inline void vuLoad(const void *src)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(src));
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(src) : "memory");
+#endif
 }
 
 static inline void vuItof15(void)
 {
+#ifdef TARGET_PC
+    {
+        vu0_itof(&VF(29), VU0_XYZW, VF(30), 15);
+    }
+#else
     __asm__ __volatile__("vitof15.xyzw vf29, vf30");
+#endif
 }
 
 static inline void vuMul(void)
 {
+#ifdef TARGET_PC
+    {
+        vu0_mul(&VF(31), VU0_XYZW, VF(29), VF(30));
+    }
+#else
     __asm__ __volatile__("vmul.xyzw vf31, vf29, vf30");
+#endif
 }
 
 static inline void vuAdd3(void)
 {
+#ifdef TARGET_PC
+    {
+        vu0_move(&VF(29), VU0_XYZW, VF(31));
+        vu0_move(&VF(31), VU0_XYZW, VF(29));
+        vu0_add(&VF(31), VU0_XYZ, VF(29), VF(30));
+    }
+#else
     __asm__ __volatile__("vmove.xyzw vf29, vf31\n"
                          "vmove.xyzw vf31, vf29\n"
                          "vadd.xyz vf31, vf29, vf30");
+#endif
 }
 
 static inline void vuStore(void *dst)
 {
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(dst), 31);
+    }
+#else
     __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(dst) : "memory");
+#endif
 }
 
 static inline void decode(Vec4 *dst, short *sh, Dequant *dq)
@@ -301,13 +336,31 @@ static void func_000999E0(Vec4 **out, int *idx, LayoutClass *layout, int node, i
 
 static inline void loadShorts(void *src)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(src));
+        vu0_itof(&VF(29), VU0_XYZW, VF(30), 15);
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
                          "vitof15.xyzw vf29, vf30\n"
                          : : "r"(src) : "memory");
+#endif
 }
 
 static inline void dequant(Vec4 *dst, Dequant *dq)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(&dq->scale));
+        vu0_mul(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_load(30, (char *)(dq));
+        vu0_move(&VF(29), VU0_XYZW, VF(31));
+        vu0_move(&VF(31), VU0_XYZW, VF(29));
+        vu0_add(&VF(31), VU0_XYZ, VF(29), VF(30));
+        vu0_store((char *)(dst), 31);
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%2)\n"
                          "vmul.xyzw vf31, vf29, vf30\n"
                          "lqc2 vf30, 0x0(%1)\n"
@@ -317,6 +370,7 @@ static inline void dequant(Vec4 *dst, Dequant *dq)
                          "sqc2 vf31, 0x0(%0)\n"
                          : : "r"(dst), "r"(dq), "r"(&dq->scale)
                          : "memory");
+#endif
 }
 
 static inline Vec4 *firstPacked(CollisionCaches *cache, CollisionNode *cn, Vec4 *m, int id)
@@ -414,7 +468,21 @@ static Vec4 *func_00099EC8(LayoutClass *layout, int node, int shape)
 
 static inline void computePlane(Vec4 *out, Vec4 **v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[0]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[0]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(v[1]));
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_move(&VF(18), VU0_XYZW, VF(31));
+        vu0_move(&VF(29), VU0_XYZW, VF(30));
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
                          "vsub.xyzw vf31, vf29, vf30\n"
                          "vmove.xyzw vf18, vf31\n"
@@ -422,23 +490,137 @@ static inline void computePlane(Vec4 *out, Vec4 **v)
         :
         : "r"(v[1])
         : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(v[2]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(v[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_move(&VF(29), VU0_XYZW, VF(18));
+    }
+#else
     __asm__ __volatile__("vmove.xyzw vf29, vf18");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_move(&VF(30), VU0_XYZW, VF(31));
+    }
+#else
     __asm__ __volatile__("vmove.xyzw vf30, vf31");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_opmula(VF(29), VF(30));
+    }
+#else
     __asm__ __volatile__("vopmula.xyz ACC, vf29, vf30");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_opmsub(&VF(31), VF(30), VF(29));
+    }
+#else
     __asm__ __volatile__("vopmsub.xyz vf31, vf30, vf29");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_W, VF(31), VF(31));
+    }
+#else
     __asm__ __volatile__("vsub.w vf31, vf31, vf31");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_move(&VF(29), VU0_XYZW, VF(31));
+    }
+#else
     __asm__ __volatile__("vmove.xyzw vf29, vf31");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&VF(7), VU0_XYZ, VF(29), VF(29));
+    }
+#else
     __asm__ __volatile__("vmul.xyz vf7, vf29, vf29");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+    }
+#else
     __asm__ __volatile__("vmulax.w ACC, vf0, vf7x");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+    }
+#else
     __asm__ __volatile__("vmadday.w ACC, vf0, vf7y");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+    }
+#else
     __asm__ __volatile__("vmaddz.w vf7, vf0, vf7z");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+    }
+#else
     __asm__ __volatile__("vrsqrt Q, vf0w, vf7w");
+#endif
+#ifdef TARGET_PC
+    {
+    }
+#else
     __asm__ __volatile__("vwaitq");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&VF(29), VU0_XYZ, VF(29), vu0_qreg());
+    }
+#else
     __asm__ __volatile__("vmulq.xyz vf29, vf29, Q");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_move(&VF(31), VU0_XYZW, VF(29));
+    }
+#else
     __asm__ __volatile__("vmove.xyzw vf31, vf29");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 31);
+    }
+#else
     __asm__ __volatile__("sqc2 vf31, 0x0(%0)" : : "r"(out) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(out));
+        vu0_load(5, (char *)(v[0]));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sub(&VF(6), VU0_XYZW, VF(0), vu0_bc(VF(0), 3));
+        vu0_sub(&VF(4), VU0_W, VF(6), vu0_bc(VF(5), 0));
+        vu0_store((char *)(out), 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "vmul.xyz vf5, vf4, vf5\n"
@@ -450,12 +632,30 @@ static inline void computePlane(Vec4 *out, Vec4 **v)
         :
         : "r"(out), "r"(v[0])
         : "memory");
+#endif
 }
 
 static inline float planeDistance(void *plane, void *p)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(plane));
+        vu0_load(6, (char *)(p));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 3));
+        __builtin_memcpy(g2, &VF(6), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -467,6 +667,7 @@ static inline float planeDistance(void *plane, void *p)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(plane), "r"(p) : "memory");
+#endif
     return d;
 }
 
@@ -674,6 +875,41 @@ static inline Vec4 *nodeVertex(CollisionCaches *nodes, CollisionNode *cnodes, Ve
 }
 
 /* A macro, not a function: the Original reuses the caller's node variable for the parts. */
+#ifdef TARGET_PC
+#define FIND_POINT(ref)                                                                             \
+    node = (ref)->node;                                                                             \
+    index = (ref)->index;                                                                           \
+    if (node != -1) {                                                                               \
+        *out = nodeVertex(nodes, cnodes, mats, node, index);                                               \
+    } else {                                                                                        \
+        *out = &geometry->vertices.values[index];                                                            \
+        if (geometry->vertices.flags[index] == 0) {                                                          \
+            int *list = deps[index];                                                                \
+            VertexRef *r = (VertexRef *)(list + 1);                                                 \
+            int j;                                                                                  \
+                                                                                                    \
+            node = r->node;                                                                         \
+            do { \
+                vu0_load(31, (char *)(nodeVertex(nodes, cnodes, mats, node, r->index))); \
+            } while (0);                \
+            r++;                                                                                    \
+            for (j = list[0] - 1; j-- != 0; r++) {                                                  \
+                node = r->node;                                                                     \
+                do { \
+                    vu0_move(&VF(29), VU0_XYZW, VF(31)); \
+                } while (0);                                      \
+                do { \
+                    vu0_load(30, (char *)(nodeVertex(nodes, cnodes, mats, node, r->index))); \
+                } while (0);            \
+                do { \
+                    vu0_add(&VF(31), VU0_XYZW, VF(29), VF(30)); \
+                } while (0);                                 \
+            }                                                                                       \
+            vuStore(*out);                    \
+            EntryModifiedManager(geometry, index);                                                  \
+        }                                                                                           \
+    }
+#else
 #define FIND_POINT(ref)                                                                             \
     node = (ref)->node;                                                                             \
     index = (ref)->index;                                                                           \
@@ -701,6 +937,7 @@ static inline Vec4 *nodeVertex(CollisionCaches *nodes, CollisionNode *cnodes, Ve
             EntryModifiedManager(geometry, index);                                                  \
         }                                                                                           \
     }
+#endif
 
 /* Finds the three moved points of a collision plane. A point that belongs to one node is that node's vertex, moved
  * by its matrix and cached; a point shared by several nodes (node -1) is the sum of its parts, listed at
@@ -753,13 +990,37 @@ static Vec4 *func_0009B408(LayoutClass *layout, int plane)
             int j;
 
             node = r->node;
+#ifdef TARGET_PC
+            {
+                vu0_load(31, (char *)(nodeVertex(nodes, cnodes, mats, node, r->index)));
+            }
+#else
             __asm__ __volatile__("lqc2 vf31, 0x0(%0)" : : "r"(nodeVertex(nodes, cnodes, mats, node, r->index)));
+#endif
             r++;
             for (j = list[0] - 1; j-- != 0; r++) {
                 node = r->node;
+#ifdef TARGET_PC
+                {
+                    vu0_move(&VF(29), VU0_XYZW, VF(31));
+                }
+#else
                 __asm__ __volatile__("vmove.xyzw vf29, vf31");
+#endif
+#ifdef TARGET_PC
+                {
+                    vu0_load(30, (char *)(nodeVertex(nodes, cnodes, mats, node, r->index)));
+                }
+#else
                 __asm__ __volatile__("lqc2 vf30, 0x0(%0)" : : "r"(nodeVertex(nodes, cnodes, mats, node, r->index)));
+#endif
+#ifdef TARGET_PC
+                {
+                    vu0_add(&VF(31), VU0_XYZW, VF(29), VF(30));
+                }
+#else
                 __asm__ __volatile__("vadd.xyzw vf31, vf29, vf30");
+#endif
             }
             vuStore(out);
             EntryModifiedManager(geometry, index);
@@ -770,6 +1031,21 @@ static Vec4 *func_0009B408(LayoutClass *layout, int plane)
 
 static inline void lerp4(void *out, void *a, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        { float t_ = (t);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(7) = vu0_bits(g8, 16);
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(9), VU0_XYZW, VF(6), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 9);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -779,15 +1055,25 @@ static inline void lerp4(void *out, void *a, void *b, float t)
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+#endif
 }
 
 static inline void scale4At(void *out, void *a, float s)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        { __typeof__((s) + 0) t_ = (s); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+        vu0_mul(&VF(5), VU0_XYZW, VF(5), vu0_bc(VF(6), 0));
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(s) : "$1", "memory");
+#endif
 }
 
 /* The plane of a shape, returning early when it is cached. The empty asm weighs entry for its register. */
@@ -812,6 +1098,27 @@ static inline Vec4 *shapePlaneEarly(LayoutClass *layout, int node, int shape)
 
 static inline void modelSphere(void *model, void *a, void *b)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(9), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(9), VU0_XYZ, VF(9), VF(9));
+        vu0_add(&VF(9), VU0_X, VF(9), vu0_bc(VF(9), 1));
+        vu0_add(&VF(9), VU0_X, VF(9), vu0_bc(VF(9), 2));
+        vu0_sqrtq(VF(9).f[0]);
+        { float t_ = (0.5f);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(7) = vu0_bits(g8, 16);
+        vu0_add(&VF(8), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(8), vu0_bc(VF(7), 0));
+        vu0_mul(&VF(10), VU0_W, VF(0), vu0_qreg());
+        vu0_mul(&VF(8), VU0_W, VF(10), vu0_bc(VF(7), 0));
+        vu0_store((char *)(model), 8);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyzw vf9, vf5, vf6\n"
@@ -828,10 +1135,42 @@ static inline void modelSphere(void *model, void *a, void *b)
                          "vmulx.w vf8, vf10, vf7x\n"
                          "sqc2 vf8, 0x0(%3)\n"
                          : : "r"(a), "r"(b), "f"(0.5f), "r"(model) : "$8", "memory");
+#endif
 }
 
 static inline void triangleSphere(Vec4 *entry, Vec4 **v, float third)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(4, (char *)(v[0]));
+        vu0_load(5, (char *)(v[1]));
+        vu0_load(6, (char *)(v[2]));
+        { float t_ = (third);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(8) = vu0_bits(g8, 16);
+        vu0_add(&VF(7), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), vu0_bc(VF(8), 0));
+        vu0_sub(&VF(4), VU0_XYZ, VF(4), VF(7));
+        vu0_mul(&VF(4), VU0_XYZ, VF(4), VF(4));
+        vu0_add(&VF(4), VU0_X, VF(4), vu0_bc(VF(4), 1));
+        vu0_add(&VF(4), VU0_X, VF(4), vu0_bc(VF(4), 2));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(7));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_max(&VF(8), VU0_X, VF(4), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_XYZ, VF(6), VF(7));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), VF(6));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(6), 1));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(6), 2));
+        vu0_max(&VF(8), VU0_X, VF(8), vu0_bc(VF(6), 0));
+        vu0_mul(&VF(7), VU0_W, VF(0), vu0_bc(VF(8), 0));
+        vu0_store((char *)(entry), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -857,6 +1196,7 @@ static inline void triangleSphere(Vec4 *entry, Vec4 **v, float third)
                          "vmulx.w vf7, vf0, vf8x\n"
                          "sqc2 vf7, 0x0(%4)\n"
                          : : "r"(v[0]), "r"(v[1]), "r"(v[2]), "f"(third), "r"(entry) : "$8", "memory");
+#endif
 }
 
 /* The bounding sphere of a plane's three vertices. */
@@ -872,7 +1212,13 @@ static inline void planeBounds(Vec4 *out, CollisionCaches *shared, CollisionCach
 static inline float squareRoot(float x)
 {
     register float r REGPIN("$f0");
+#ifdef TARGET_PC
+    {
+        r = __builtin_sqrtf(__builtin_fabsf(x));
+    }
+#else
     __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
+#endif
     return r;
 }
 
@@ -1072,6 +1418,63 @@ static inline void barycentric(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
 {
     float rs;
     float rt;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        float gf2;
+        float gf3;
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_load(7, (char *)(p));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(8), VF(6), VF(5));
+        vu0_sub(&VF(8), VU0_W, VF(8), VF(8));
+        vu0_opmula(VF(8), VF(6));
+        vu0_opmsub(&VF(9), VF(6), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(5));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rs = (gf2) / (gf3);
+        vu0_opmula(VF(8), VF(5));
+        vu0_opmsub(&VF(9), VF(5), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rt = (gf2) / (gf3);
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%2)\n"
                          "lqc2 vf06, 0x0(%3)\n"
                          "lqc2 vf07, 0x0(%4)\n"
@@ -1115,12 +1518,28 @@ static inline void barycentric(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
                          "mtc1 $2, $f3\n"
                          "div.s %1, $f2, $f3\n"
                          : "=f"(rs), "=f"(rt) : "r"(a), "r"(b), "r"(p) : "$2", "$f2", "$f3");
+#endif
     *s = rs;
     *t = rt;
 }
 
 static inline void lerp3(void *dst, void *a, void *b, float r)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        { float t_ = (r);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(7) = vu0_bits(g8, 16);
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3));
+        vu0_store((char *)(dst), 5);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -1130,6 +1549,7 @@ static inline void lerp3(void *dst, void *a, void *b, float r)
                          "vmaddw.xyz vf5, vf6, vf8w\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(dst), "r"(a), "r"(b), "f"(r) : "$8", "memory");
+#endif
 }
 
 static inline s64 probeSurface(CollisionPoint *res, Vec4 *p, Vec4 *end, void *obj, float *dist)
@@ -1363,10 +1783,72 @@ static inline void barycentricSplit(float *s, float *t, void *a, void *b, void *
     float rs;
     float rt;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_load(7, (char *)(p));
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "lqc2 vf7, 0x0(%2)\n"
                          : : "r"(a), "r"(b), "r"(p));
+#endif
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        float gf2;
+        float gf3;
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(8), VF(6), VF(5));
+        vu0_sub(&VF(8), VU0_W, VF(8), VF(8));
+        vu0_opmula(VF(8), VF(6));
+        vu0_opmsub(&VF(9), VF(6), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(5));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rs = (gf2) / (gf3);
+        vu0_opmula(VF(8), VF(5));
+        vu0_opmsub(&VF(9), VF(5), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rt = (gf2) / (gf3);
+    }
+#else
     __asm__ __volatile__("vopmula.xyz ACC, vf5, vf6\n"
                          "vopmsub.xyz vf8, vf6, vf5\n"
                          "vsub.w vf8, vf8, vf8\n"
@@ -1407,6 +1889,7 @@ static inline void barycentricSplit(float *s, float *t, void *a, void *b, void *
                          "mtc1 $2, $f3\n"
                          "div.s %1, $f2, $f3\n"
                          : "=f"(rs), "=f"(rt) : : "$2", "$f2", "$f3");
+#endif
     *s = rs;
     *t = rt;
 }
@@ -1483,6 +1966,20 @@ static int func_0009CC10(Vec4 *out, Vec4 *a, Vec4 *b, void *obj)
 static inline float distSqXZ(void *a, void *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), 5, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        __builtin_memcpy(g2, &VF(7), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -1491,6 +1988,7 @@ static inline float distSqXZ(void *a, void *b)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
+#endif
     return r;
 }
 
@@ -1831,6 +2329,20 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
         { Vec4 (*mb)[4] = layout->runtime.matrices; int mo = node << 6;
         tmp.q = src->q;
         tmp.f[3] = 1.0f;
+#ifdef TARGET_PC
+        {
+            vu0_load(8, (char *)(&tmp));
+            vu0_load(14, (char *)((Vec4 *)(mo + (int)mb)));
+            vu0_load(15, (char *)((Vec4 *)(mo + (int)mb)) + 0x10);
+            vu0_load(16, (char *)((Vec4 *)(mo + (int)mb)) + 0x20);
+            vu0_load(17, (char *)((Vec4 *)(mo + (int)mb)) + 0x30);
+            vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+            vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+            vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+            vu0_store((char *)(out), 10);
+        }
+#else
         __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                              "lqc2 vf14, 0x0(%1)\n"
                              "lqc2 vf15, 0x10(%1)\n"
@@ -1842,6 +2354,7 @@ Vec4 *getLayoutClassCollisionIndepSurfBoundary(LayoutClass *layout, int node, in
                              "vmaddw.xyzw vf10, vf17, vf8w\n"
                              "sqc2 vf10, 0x0(%0)\n"
                              : : "r"(out), "r"((Vec4 *)(mo + (int)mb)), "r"(&tmp) : "memory");
+#endif
         }
         out->f[3] = w;
         EntryModifiedManager(cache, idx);
@@ -1926,6 +2439,37 @@ static Vec4 *func_0009E2D8(Vec4 *out, LayoutClass *layout, int plane)
 
 static inline void triangleSphereAsm(void *a0, void *a1, void *a2, void *a3, float f0)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(4, (char *)(a1));
+        vu0_load(5, (char *)(a2));
+        vu0_load(6, (char *)(a3));
+        { float t_ = (f0);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(8) = vu0_bits(g8, 16);
+        vu0_add(&VF(7), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), vu0_bc(VF(8), 0));
+        vu0_sub(&VF(4), VU0_XYZ, VF(4), VF(7));
+        vu0_mul(&VF(4), VU0_XYZ, VF(4), VF(4));
+        vu0_add(&VF(4), VU0_X, VF(4), vu0_bc(VF(4), 1));
+        vu0_add(&VF(4), VU0_X, VF(4), vu0_bc(VF(4), 2));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(7));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_max(&VF(8), VU0_X, VF(4), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_XYZ, VF(6), VF(7));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), VF(6));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(6), 1));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(6), 2));
+        vu0_max(&VF(8), VU0_X, VF(8), vu0_bc(VF(6), 0));
+        vu0_mul(&VF(7), VU0_W, VF(0), vu0_bc(VF(8), 0));
+        vu0_store((char *)(a0), 7);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf4, 0x0(%0)\n"
         "lqc2 vf5, 0x0(%1)\n"
@@ -1953,6 +2497,7 @@ static inline void triangleSphereAsm(void *a0, void *a1, void *a2, void *a3, flo
         "sqc2 vf7, 0x0(%4)\n"
         ".set reorder\n"
         : : "r"(a1), "r"(a2), "r"(a3), "f"(f0), "r"(a0) : "memory", "$8");
+#endif
 }
 
 static inline Vec4 *planeSphere(LayoutClass *layout, int plane)
@@ -2059,6 +2604,16 @@ void GetCollisionEdgeHangQuaternion(void *out, CollisionEdgeReference *reference
     edgePoints(pair, reference);
     vu0_sub3(dir, pair[1], pair[0]);
     dir[1] = 0;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(dir));
+        vu0_load(6, (char *)(&YUnitVector));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(7), VF(6), VF(5));
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7));
+        vu0_store((char *)(cross), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vopmula.xyz ACC, vf5, vf6\n"
@@ -2066,6 +2621,7 @@ void GetCollisionEdgeHangQuaternion(void *out, CollisionEdgeReference *reference
                          "vsub.w vf7, vf7, vf7\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(dir), "r"(&YUnitVector), "r"(cross) : "memory");
+#endif
     if (flip != 0) {
         vu0_mulBy3(cross, -1.0f);
     }
@@ -2112,6 +2668,17 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
     return entry;
 }
 
+#ifdef TARGET_PC
+#define CROSS(dst, a, b)                                                                                               \
+    do { \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_opmula(VF(5), VF(6)); \
+        vu0_opmsub(&VF(7), VF(6), VF(5)); \
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7)); \
+        vu0_store((char *)(dst), 7); \
+    } while (0)
+#else
 #define CROSS(dst, a, b)                                                                                               \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                                                         \
                          "lqc2 vf6, 0x0(%2)\n"                                                                         \
@@ -2122,7 +2689,21 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
         :                                                                                                              \
         : "r"(dst), "r"(a), "r"(b), "r"(dst)                                                                           \
         : "memory")
+#endif
 
+#ifdef TARGET_PC
+#define NORMALIZE(v)                                                                                                   \
+    do { \
+        vu0_load(5, (char *)(v)); \
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5)); \
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0)); \
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1)); \
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2)); \
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg()); \
+        vu0_store((char *)(v), 5); \
+    } while (0)
+#else
 #define NORMALIZE(v)                                                                                                   \
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"                                                                         \
                          "vmul.xyz vf7, vf5, vf5\n"                                                                    \
@@ -2136,7 +2717,21 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
         :                                                                                                              \
         : "r"(v)                                                                                                       \
         : "memory")
+#endif
 
+#ifdef TARGET_PC
+#define PLANE_D(n, p)                                                                                                  \
+    do { \
+        vu0_load(4, (char *)(n)); \
+        vu0_load(5, (char *)(p)); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5)); \
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1)); \
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2)); \
+        vu0_sub(&VF(6), VU0_XYZW, VF(0), vu0_bc(VF(0), 3)); \
+        vu0_sub(&VF(4), VU0_W, VF(6), vu0_bc(VF(5), 0)); \
+        vu0_store((char *)(n), 4); \
+    } while (0)
+#else
 #define PLANE_D(n, p)                                                                                                  \
     __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"                                                                         \
                          "lqc2 vf5, 0x0(%1)\n"                                                                         \
@@ -2149,7 +2744,17 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
         :                                                                                                              \
         : "r"(n), "r"(p), "r"(n)                                                                                       \
         : "memory")
+#endif
 
+#ifdef TARGET_PC
+#define SUB(dst, a, b)                                                                                                 \
+    do { \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6)); \
+        vu0_store((char *)(dst), 5); \
+    } while (0)
+#else
 #define SUB(dst, a, b)                                                                                                 \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                                                         \
                          "lqc2 vf6, 0x0(%2)\n"                                                                         \
@@ -2158,6 +2763,7 @@ static inline Vec4 *shapePlane(LayoutClass *layout, int node, int shape)
         :                                                                                                              \
         : "r"(dst), "r"(a), "r"(b)                                                                                     \
         : "memory")
+#endif
 
 static inline Vec4 *surfacePlane(CollisionReference *reference)
 {
@@ -2236,6 +2842,17 @@ int GetCollisionEdgePointerGlobalVerticalPlane(
     return 1;
 }
 
+#ifdef TARGET_PC
+#define CROSS(dst, a, b)                                                                                               \
+    do { \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_opmula(VF(5), VF(6)); \
+        vu0_opmsub(&VF(7), VF(6), VF(5)); \
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7)); \
+        vu0_store((char *)(dst), 7); \
+    } while (0)
+#else
 #define CROSS(dst, a, b)                                                                                               \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                                                         \
                          "lqc2 vf6, 0x0(%2)\n"                                                                         \
@@ -2246,7 +2863,17 @@ int GetCollisionEdgePointerGlobalVerticalPlane(
         :                                                                                                              \
         : "r"(dst), "r"(a), "r"(b)                                                                                     \
         : "memory")
+#endif
 
+#ifdef TARGET_PC
+#define SCALE(dst, src, k)                                                                                             \
+    do { \
+        vu0_load(5, (char *)(src)); \
+        { __typeof__((k) + 0) t_ = (k); VF(6) = vu0_bits(&t_, sizeof(t_)); } \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0)); \
+        vu0_store((char *)(dst), 5); \
+    } while (0)
+#else
 #define SCALE(dst, src, k)                                                                                             \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"                                                                         \
                          "qmtc2.ni %2, vf6\n"                                                                          \
@@ -2255,6 +2882,7 @@ int GetCollisionEdgePointerGlobalVerticalPlane(
         :                                                                                                              \
         : "r"(dst), "r"(src), "r"(k)                                                                                   \
         : "memory")
+#endif
 
 /* Builds the horizontal and vertical planes through an edge: rejects near-horizontal surfaces, then crosses the
  * edge direction with the surface normal and with the Y axis. The plane-distance macro names its output twice. */
@@ -2715,6 +3343,20 @@ void GetCollisionDBEdgeInfo(CollisionEdge *out, CollisionReference *reference)
 
 static inline void applyMatrix(void *o, void *m, void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store((char *)(o), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -2726,6 +3368,7 @@ static inline void applyMatrix(void *o, void *m, void *v)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(o), "r"(m), "r"(v), "r"(v) : "memory");
+#endif
 }
 
 static inline int surfaceSTSplit(float *s, float *t, CollisionReference *reference, Vec4 *point)
@@ -2751,18 +3394,53 @@ static inline int surfaceSTSplit(float *s, float *t, CollisionReference *referen
         func_0009AE78(vp, 0, &work->shared, work->nodes, runtime->matrices, resource->nodes, resource->sharedVertices,
             &resource->planes[resource->nodes[nodeIndex].planes.indices[shapeIndex]]);
     }
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[1]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[1]) : "memory");
+#endif
     vuLoad(v[0]);
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe1), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n" : : "r"(pe1) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[2]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe2), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n" : : "r"(pe2) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(point));
+        vu0_load(6, (char *)(v[0]));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store((char *)(&d), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
+#endif
     ASM_BARRIER_VOLATILE("");
     barycentric(s, t, &e1, pe2, &d);
     if (*s < -0.00002f)
@@ -2877,18 +3555,53 @@ static inline int surfaceST(float *s, float *t, CollisionReference *reference, V
         func_0009AE78(vp, 0, &rt->work->shared, rt->work->nodes, rt->matrices, resource->nodes,
                       resource->sharedVertices, &resource->planes[plane]);
     }
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[1]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)" : : "r"(v[1]) : "memory");
+#endif
     vuLoad(v[0]);
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe1), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)" : : "r"(pe1) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[2]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)" : : "r"(v[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe2), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)" : : "r"(pe2) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(point));
+        vu0_load(6, (char *)(v[0]));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store((char *)(&d), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
+#endif
     barycentricSplit(s, t, &e1, &e2, &d);
     if (*s < -0.00002f || *t < -0.00002f || *s + *t - 1.0f > 0.00002f)
         return 0;
@@ -2900,6 +3613,18 @@ static inline float planeDistanceSplit(void *plane, void *p)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(plane));
+        vu0_load(6, (char *)(p));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -2909,9 +3634,20 @@ static inline float planeDistanceSplit(void *plane, void *p)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "vaddw.x vf6, vf6, vf5w\n"
                          : : "r"(plane), "r"(p));
+#endif
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        __builtin_memcpy(g2, &VF(6), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : : "$2");
+#endif
     return d;
 }
 
@@ -2967,6 +3703,22 @@ int ClipCollisionDB(CollisionPoint *out, Vec4 *a, Vec4 *b, CollisionReference *r
     return 1;
 }
 
+#ifdef TARGET_PC
+#define vecLerp(dst, a, b, t) \
+    do { \
+        int g8[4] = {0}; \
+        { float t_ = (t); \
+        __builtin_memcpy(g8, &t_, 4); \
+        } \
+        VF(7) = vu0_bits(g8, 16); \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0)); \
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0)); \
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3)); \
+        vu0_store((char *)(dst), 5); \
+    } while (0)
+#else
 #define vecLerp(dst, a, b, t) \
     __asm__ __volatile__("mfc1 $8, %3\n" \
                          "qmtc2.ni $8, vf7\n" \
@@ -2977,7 +3729,23 @@ int ClipCollisionDB(CollisionPoint *out, Vec4 *a, Vec4 *b, CollisionReference *r
                          "vmaddw.xyz vf5, vf6, vf8w\n" \
                          "sqc2 vf5, 0x0(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(b), "f"(t) : "$8", "memory")
+#endif
 
+#ifdef TARGET_PC
+#define vecAddScaled(dst, a, n, t) \
+    do { \
+        int g8[4] = {0}; \
+        vu0_load(7, (char *)(a)); \
+        vu0_load(5, (char *)(n)); \
+        { float t_ = (t); \
+        __builtin_memcpy(g8, &t_, 4); \
+        } \
+        VF(6) = vu0_bits(g8, 16); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0)); \
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5)); \
+        vu0_store((char *)(dst), 7); \
+    } while (0)
+#else
 #define vecAddScaled(dst, a, n, t) \
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n" \
                          "lqc2 vf5, 0x0(%2)\n" \
@@ -2987,6 +3755,7 @@ int ClipCollisionDB(CollisionPoint *out, Vec4 *a, Vec4 *b, CollisionReference *r
                          "vadd.xyz vf7, vf7, vf5\n" \
                          "sqc2 vf7, 0x0(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(n), "f"(t) : "$8", "memory")
+#endif
 
 static inline int sphereFar(float rr, float r, float dsq)
 {
@@ -3063,13 +3832,55 @@ static int func_000A0DE8(CollisionPoint *out, Vec4 *nrm, Vec4 *a, Vec4 *b, float
             func_0009AE78(vp, 0, &rt->work->shared, rt->work->nodes, rt->matrices, resource->nodes,
                           resource->sharedVertices, &resource->planes[pl]);
         }
+#ifdef TARGET_PC
+        {
+            vu0_load(29, (char *)(v[1]));
+        }
+#else
         __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[1]) : "memory");
+#endif
         vuLoad(v[0]);
+#ifdef TARGET_PC
+        {
+            vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+            vu0_store((char *)(pe1), 31);
+        }
+#else
         __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                              "sqc2 vf31, 0x0(%0)\n" : : "r"(pe1) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            vu0_load(29, (char *)(v[2]));
+        }
+#else
         __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+            vu0_store((char *)(pe2), 31);
+        }
+#else
         __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                              "sqc2 vf31, 0x0(%0)\n" : : "r"(pe2) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            int g8[4] = {0};
+            vu0_load(29, (char *)(plane));
+            { float t_ = (radius);
+            __builtin_memcpy(g8, &t_, 4);
+            }
+            VF(30) = vu0_bits(g8, 16);
+            vu0_move(&VF(31), VU0_XYZW, VF(29));
+            vu0_mul(&VF(31), VU0_XYZ, VF(29), vu0_bc(VF(30), 0));
+            vu0_load(29, (char *)(v[0]));
+            vu0_move(&VF(30), VU0_XYZW, VF(31));
+            vu0_move(&VF(31), VU0_XYZW, VF(29));
+            vu0_add(&VF(31), VU0_XYZ, VF(29), VF(30));
+        }
+#else
         __asm__ __volatile__("lqc2 vf29, 0x0(%1)\n"
                              "mfc1 $8, %2\n"
                              "qmtc2.ni $8, vf30\n"
@@ -3080,11 +3891,26 @@ static int func_000A0DE8(CollisionPoint *out, Vec4 *nrm, Vec4 *a, Vec4 *b, float
                              "vmove.xyzw vf31, vf29\n"
                              "vadd.xyz vf31, vf29, vf30\n"
                              : : "r"(v[0]), "r"(plane), "f"(radius) : "$8", "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            vu0_load(29, (char *)(&hit));
+            vu0_move(&VF(30), VU0_XYZW, VF(31));
+            vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        }
+#else
         __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n"
                              "vmove.xyzw vf30, vf31\n"
                              "vsub.xyzw vf31, vf29, vf30\n"
                              : : "r"(&hit));
+#endif
+#ifdef TARGET_PC
+        {
+            vu0_store((char *)(&dv), 31);
+        }
+#else
         __asm__ __volatile__("sqc2 vf31, 0x0(%0)\n" : : "r"(&dv));
+#endif
         barycentricSplit(&fs, &ft, pe1, pe2, &dv);
     }
     if (fs < -0.00002f || ft < -0.00002f || fs + ft - 1.0f > 0.00002f)
@@ -3660,15 +4486,39 @@ static int func_000A41A0(Vec4 *out, Vec4 *start, Vec4 *finish, CollisionEdgeRefe
         Vec4 sum;
         Vec4 *p = pair[0];
     vu0_sub3(&dir, pair[1], p);
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(&dir));
+        vu0_load(6, (char *)(&YUnitVector));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(7), VF(6), VF(5));
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7));
+        vu0_store((char *)(&normal), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nlqc2 vf6, 0x0(%1)\nvopmula.xyz ACC, vf5, vf6\nvopmsub.xyz vf7, vf6, vf5\n"
                          "vsub.w vf7, vf7, vf7\nsqc2 vf7, 0x0(%2)\n"
                          : : "r"(&dir), "r"(&YUnitVector), "r"(&normal) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(&normal));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+        vu0_store((char *)(&normal), 5);
+    }
+#else
     __asm__ __volatile__(
         "lqc2 vf5, 0x0(%0)\nvmul.xyz vf7, vf5, vf5\nvmulax.w ACC, vf0, vf7x\nvmadday.w ACC, vf0, vf7y\n"
         "vmaddz.w vf7, vf0, vf7z\nvrsqrt Q, vf0w, vf7w\nvwaitq\nvmulq.xyz vf5, vf5, Q\nsqc2 vf5, 0x0(%0)\n"
         :
         : "r"(&normal)
         : "memory");
+#endif
     ((void (*)())CompletePlaneD)(&normal);
     vu0_add3(&sum, &dir, parameters);
     if (clipVectorPlaneVolume(&end, &normal, start, &end, p, p, &sum, &dir) != 0
@@ -4325,17 +5175,39 @@ static void func_000A6240(CollisionReference *reference, int highlight, float r1
     if (number >= 0) {
         float *c = L.center;
         vu0_add3(c, L.vertices[0], L.vertices[1]);
+#ifdef TARGET_PC
+        {
+            vu0_load(5, (char *)(c));
+            vu0_load(6, (char *)(L.vertices[2]));
+            vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+            vu0_store((char *)(c), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vadd.xyz vf5, vf5, vf6\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(c), "r"(c), "r"(L.vertices[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            int g2[4] = {0};
+            { float t_ = (0.33333331f);
+            __builtin_memcpy(g2, &t_, 4);
+            }
+            vu0_load(5, (char *)(c));
+            VF(6) = vu0_bits(g2, 16);
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+            vu0_store((char *)(c), 5);
+        }
+#else
         __asm__ __volatile__("mfc1 $2, %1\n"
                              "lqc2 vf5, 0x0(%0)\n"
                              "qmtc2.ni $2, vf6\n"
                              "vmulx.xyz vf5, vf5, vf6x\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(c), "f"(0.33333331f) : "memory", "$2");
+#endif
         if (iosInitKPrintfContext3D(L.ctx, c, 1.0f, 1.0f, 1.0f, 1.0f, 0, 1)) {
             kprintfContextCentering(L.ctx, "%d", number);
         }
@@ -4679,6 +5551,37 @@ static const Vec4 rayDirections[4] = {{.f = {1.0f, 0.0f, 0.0f, 0.0f}}, {.f = {-1
 
 static inline void quatRotation(void *dst, void *q)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -4707,24 +5610,74 @@ static inline void quatRotation(void *dst, void *q)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
+#endif
 }
 
 static inline void quatMatrix(void *dst, void *q, void *t)
 {
     quatRotation(dst, q);
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(dst) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(dst), "r"(t));
+#endif
 }
 
 static inline void rotateAndMove(void *out, void *v, void *pos, void *q)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(18, (char *)(pos));
+        vu0_move(&VF(18), VU0_W, VF(0));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf18, 0x0(%1)\n"
                          "vmove.w vf18, vf0\n"
                          :
                          : "r"(v), "r"(pos));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(18), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -4757,6 +5710,7 @@ static inline void rotateAndMove(void *out, void *v, void *pos, void *q)
                          :
                          : "r"(out), "r"(q)
                          : "memory");
+#endif
 }
 
 static inline void hitPointLastFrame(void *p, void *hit, void *pos)
@@ -5431,29 +6385,69 @@ void GetCollisionDBPositionWithST(float *out, CollisionReference *reference, flo
     } else {
         planeVertices(pv, &layout->runtime, layout->collision->resource, nodeIndex, shapeIndex);
     }
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[1]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[1]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(30, (char *)(v[0]));
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pd1), 31);
+    }
+#else
     __asm__ __volatile__("lqc2 vf30, 0x0(%0)\n"
                          "vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%1)\n"
                          : : "r"(v[0]), "r"(pd1) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[2]));
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pd2), 31);
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n"
                          "vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%1)\n"
                          : : "r"(v[2]), "r"(pd2) : "memory");
+#endif
     {
         Vec4 *base = v[0];
         vu0_scale3(a, d1, s);
+#ifdef TARGET_PC
+        {
+            vu0_load(5, (char *)(pd2));
+            { __typeof__((t) + 0) t_ = (t); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+            vu0_store((char *)(b), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%2)\n"
                              : : "r"(pd2), "r"(t), "r"(b) : "memory");
+#endif
         vu0_add3(out, a, b);
+#ifdef TARGET_PC
+        {
+            vu0_load(5, (char *)(base));
+            vu0_load(6, (char *)(out));
+            vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+            vu0_store((char *)(out), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%1)\n"
                              : : "r"(base), "r"(out) : "memory");
+#endif
     }
 }
 
@@ -5504,15 +6498,41 @@ void *GetCollisionDBVectorPlane(void *edgeA, void *edgeB, CollisionReference *re
     } else {
         planeVertices(vertices, &layout->runtime, layout->collision->resource, nodeIndex, shapeIndex);
     }
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(vertices[1]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)" : : "r"(vertices[1]));
+#endif
     vuLoad(vertices[0]);
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(edgeA), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n"
                          : : "r"(edgeA) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(vertices[2]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)" : : "r"(vertices[2]));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(edgeB), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n"
                          : : "r"(edgeB) : "memory");
+#endif
     return vertices[0];
 }
 
@@ -6980,18 +8000,53 @@ int GetSTPositionOfCollisionDB(float *s, float *t, CollisionReference *reference
         func_0009AE78(vp, 0, &rt->work->shared, rt->work->nodes, rt->matrices, resource->nodes,
                       resource->sharedVertices, &resource->planes[plane]);
     }
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[1]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[1]) : "memory");
+#endif
     vuLoad(v[0]);
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe1), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n" : : "r"(pe1) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(29, (char *)(v[2]));
+    }
+#else
     __asm__ __volatile__("lqc2 vf29, 0x0(%0)\n" : : "r"(v[2]) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(31), VU0_XYZW, VF(29), VF(30));
+        vu0_store((char *)(pe2), 31);
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf31, vf29, vf30\n"
                          "sqc2 vf31, 0x0(%0)\n" : : "r"(pe2) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(point));
+        vu0_load(6, (char *)(v[0]));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store((char *)(&d), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%2)\n"
                          : : "r"(point), "r"(v[0]), "r"(&d) : "memory");
+#endif
     ASM_BARRIER_VOLATILE("");
     barycentric(s, t, &e1, pe2, &d);
     if (*s < -0.00002f)

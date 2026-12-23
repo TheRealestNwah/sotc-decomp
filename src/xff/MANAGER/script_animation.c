@@ -4,6 +4,9 @@
 #include "port.h"
 #include "manager/script_animation.h"
 #include "vu0_ext.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern int DldSysUndefSymbol;
 extern ScriptAnimationGlobalBaseInfo info;
@@ -236,8 +239,48 @@ static void func_00091688(unsigned char *obj, LayoutObjClass *layout);
 #define QUAT_STORE_ASM QUAT_ROWS_FROM("%1") "sqc2 vf14, 0x0(%0)\nsqc2 vf15, 0x10(%0)\nsqc2 vf16, 0x20(%0)\n"
 /* The last row: the position. */
 #define QUAT_TRANS_ASM "lqc2 vf4, 0x0(%1)\nvmove.w vf4, vf0\nsqc2 vf4, 0x30(%0)\n"
+#ifdef TARGET_PC
+#define QUAT_MATRIX_ROWS(d, q) do { \
+    vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3)); \
+    vu0_load(11, (char *)(q)); \
+    vu0_mr32(&VF(14), VU0_W, VF(0)); \
+    vu0_mr32(&VF(15), VU0_W, VF(0)); \
+    vu0_mr32(&VF(16), VU0_W, VF(0)); \
+    vu0_opmula(VF(11), VF(12)); \
+    vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0)); \
+    vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12)); \
+    vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10)); \
+    vu0_opmula(VF(11), VF(10)); \
+    vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+    vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+    vu0_opmula(VF(13), VF(12)); \
+    vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12)); \
+    vu0_opmula(VF(15), VF(12)); \
+    vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0)); \
+    vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17)); \
+    vu0_move(&VF(17), 6, VF(14)); \
+    vu0_move(&VF(14), VU0_Y, VF(16)); \
+    vu0_move(&VF(16), VU0_Y, VF(15)); \
+    vu0_move(&VF(15), VU0_Y, VF(17)); \
+    vu0_move(&VF(14), VU0_Z, VF(15)); \
+    vu0_move(&VF(15), VU0_Z, VF(16)); \
+    vu0_move(&VF(16), VU0_Z, VF(17)); \
+    vu0_store((char *)(d), 14); \
+    vu0_store((char *)(d) + 0x10, 15); \
+    vu0_store((char *)(d) + 0x20, 16); \
+} while (0)
+#else
 #define QUAT_MATRIX_ROWS(d, q) __asm__ __volatile__(QUAT_STORE_ASM : : "r"(d), "r"(q) : "memory")
+#endif
+#ifdef TARGET_PC
+#define QUAT_MATRIX_TRANS(d, t) do { \
+    vu0_load(4, (char *)(t)); \
+    vu0_move(&VF(4), VU0_W, VF(0)); \
+    vu0_store((char *)(d) + 0x30, 4); \
+} while (0)
+#else
 #define QUAT_MATRIX_TRANS(d, t) __asm__ __volatile__(QUAT_TRANS_ASM : : "r"(d), "r"(t) : "memory")
+#endif
 
 /* m = the matrix of rotation q and position t. The variants differ only in the registers gcc gives the operands. */
 static inline void quatMatrix(void *dst0, void *q, void *t)
@@ -257,7 +300,39 @@ static inline void quatMatrixTwice(void *dst0, void *q, void *t)
     void *qq = q;
     void *tt = t;
 
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(qq));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(dst), 14);
+        vu0_store((char *)(dst) + 0x10, 15);
+        vu0_store((char *)(dst) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__(QUAT_STORE_ASM : : "r"(dst), "r"(qq), "r"(qq) : "memory");
+#endif
     QUAT_MATRIX_TRANS(dst, tt);
 }
 
@@ -940,16 +1015,72 @@ static void func_000895D8(unsigned char *obj, unsigned char *target, int node, O
 
 static inline void quatPosMatrix(void *m, void *q, void *p)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+        vu0_load(4, (char *)(p));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__(QUAT_STORE_ASM
                          "lqc2 vf4, 0x0(%2)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(q), "r"(p) : "memory");
+#endif
 }
 
 /* A direction of rotation q: its local X axis. */
 static inline void localDirX(void *out, void *quaternion)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(quaternion));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_add(&VF(6), VU0_Y, VF(0), vu0_bc(VF(6), 0));
+        vu0_sub(&VF(6), VU0_X, VF(0), vu0_bc(VF(5), 1));
+        vu0_sub(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 2));
+        vu0_add(&VF(6), VU0_Z, VF(8), vu0_bc(VF(8), 3));
+        vu0_sub(&VF(6), VU0_W, VF(6), VF(6));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(0), 3));
+        vu0_store((char *)(out), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
         "vmul.xyzw vf5, vf4, vf4\n"
         "vmr32.xyzw vf6, vf4\n"
@@ -968,6 +1099,7 @@ static inline void localDirX(void *out, void *quaternion)
         "vaddw.x vf6, vf6, vf0w\n"
         "sqc2 vf6, 0x0(%0)\n"
         : : "r"(out), "r"(quaternion) : "memory");
+#endif
 }
 
 /* Empty asms order the call setup: XUnitVector and 0x4000 first, then IdentityQuaternion (tied to n so it isn't
@@ -2367,17 +2499,64 @@ void updateVolumeShapePQSGeo(unsigned char *obj, unsigned char *target, int node
 /* out = v turned by q and moved by t. */
 static inline void quatTransform(void *out, void *q, void *t, void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(18, (char *)(t));
+        vu0_move(&VF(18), VU0_W, VF(0));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf18, 0x0(%0)\n"
                          "vmove.w vf18, vf0\n"
                          : : "r"(t), "r"(v));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__(QUAT_ROWS_FROM("%0") : : "r"(q));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(18), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("vmulax.xyzw ACC, vf14, vf8x\n"
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out));
+#endif
 }
 
 /* Places something relative to a node of the target. */
@@ -2983,6 +3162,20 @@ void SetScriptAnimationObjChildEntryGroup(unsigned char *p, int group)
 
 static inline void applyMatrixTwice(void *d, void *m, void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store((char *)(d), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -2994,6 +3187,7 @@ static inline void applyMatrixTwice(void *d, void *m, void *v)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(d), "r"(m), "r"(v), "r"(v) : "memory");
+#endif
 }
 
 static inline void nodeCoord(LayoutVec *q, LayoutVec *p, unsigned char *target, int node)

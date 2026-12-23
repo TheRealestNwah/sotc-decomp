@@ -3,6 +3,9 @@
 #include "port.h"
 #include "manager/character_motion.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* A DLD data object: the table a reference's handle points into. */
 typedef struct {
@@ -456,23 +459,80 @@ static void func_00052170(CharacterClass *c, float dt)
  * rotation gets in func_00052288. */
 static inline void add3(void *out, void *a, void *b)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n" : : "r"(a));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(6, (char *)(b));
+    }
+#else
     __asm__ __volatile__("lqc2 vf6, 0x0(%0)\n" : : "r"(b));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+    }
+#else
     __asm__ __volatile__("vadd.xyz vf5, vf5, vf6\n");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("sqc2 vf5, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 static inline void normalize3(void *out, void *in)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(in));
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n" : : "r"(in));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+    }
+#else
     __asm__ __volatile__("vmul.xyz vf7, vf5, vf5\n"
                          "vmulax.w ACC, vf0, vf7x\n"
                          "vmadday.w ACC, vf0, vf7y\n"
                          "vmaddz.w vf7, vf0, vf7z\n");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+    }
+#else
     __asm__ __volatile__("vrsqrt Q, vf0w, vf7w\n");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+    }
+#else
     __asm__ __volatile__("vwaitq\n"
                          "vmulq.xyz vf5, vf5, Q\n");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("sqc2 vf5, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 /* The direction a slope makes a character slide in. */
@@ -987,17 +1047,64 @@ static void func_000532C8(void *object, void *target, float frames)
 
 static inline void scaleXZ(Vec4 *out, Vec4 *a, float factor)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(5, (char *)(a));
+        { float t_ = (factor);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(6) = vu0_bits(g8, 16);
+        vu0_mul(&VF(5), 5, VF(5), vu0_bc(VF(6), 0));
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
                          "mfc1 $8, %2\n"
                          "qmtc2.ni $8, vf6\n"
                          "vmulx.xz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0(%0)\n"
                          : : "r"(out), "r"(a), "f"(factor) : "$8", "memory");
+#endif
 }
 
 static inline void quatApply(Vec4 *out, Vec4 *q, Vec4 *v)
 {
     ASM_BARRIER("" : "+r"(out));
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0(%1)\n"
@@ -1029,6 +1136,7 @@ static inline void quatApply(Vec4 *out, Vec4 *q, Vec4 *v)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0(%0)\n"
                          : : "r"(out), "r"(q), "r"(v) : "memory");
+#endif
 }
 
 static inline void rotateY(Vec4 *out, Vec4 *q, short angle)
@@ -1516,6 +1624,40 @@ static void func_00055610(void *object, unsigned int *reference)
 
 static inline void rotateVector(void *out, void *q, void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -1547,10 +1689,39 @@ static inline void rotateVector(void *out, void *q, void *v)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(q), "r"(v) : "memory");
+#endif
 }
 
 static inline void quatToRows(void *m, void *quaternion)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quaternion));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1576,10 +1747,19 @@ static inline void quatToRows(void *m, void *quaternion)
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
                          : : "r"(quaternion));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(m), "r"(m), "r"(quaternion));
+#endif
 }
 
 /* Rotates a direction and keeps its fourth component. */

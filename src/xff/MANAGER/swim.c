@@ -3,6 +3,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/swim.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern s128 ZeroPoint;
 extern s128 ZeroVector;
@@ -21,7 +24,42 @@ extern void charrootdyn_setHColFindStatus(char *, void *, float);
 extern void charrootdyn_getChainStatus(int);
 extern void charrootdyn_getvelocity(void *, void *, void *, float);
 extern void GetCharaVCollisionStatus(char *);
-#define rotatePointR(o, p, q, S) do { register void *_o asm("a0") = (o); register void *_p asm("v0") = (p); S; __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n" "vaddw.xyz vf12, vf00, vf00w\n" "lqc2 vf11, 0x0(%2)\n" "vmr32.w vf14, vf00\n" "vmr32.w vf15, vf00\n" "vmr32.w vf16, vf00\n" "vopmula.xyz ACC, vf11, vf12\n" "vmadd.xyz vf11, vf00, vf00\n" "vmadd.xyz vf10, vf11, vf12\n" "vmul.xyz vf13, vf11, vf10\n" "vopmula.xyz ACC, vf11, vf10\n" "vmaddw.xyz vf15, vf10, vf11w\n" "vmsubw.xyz vf16, vf10, vf11w\n" "vopmula.xyz ACC, vf13, vf12\n" "vmadd.xyz vf17, vf13, vf12\n" "vopmula.xyz ACC, vf15, vf12\n" "vmadd.xyz vf15, vf00, vf00\n" "vsub.xyz vf14, vf12, vf17\n" "vmove.yz vf17, vf14\n" "vmove.y vf14, vf16\n" "vmove.y vf16, vf15\n" "vmove.y vf15, vf17\n" "vmove.z vf14, vf15\n" "vmove.z vf15, vf16\n" "vmove.z vf16, vf17\n" "vmulax.xyzw ACC, vf14, vf08x\n" "vmadday.xyzw ACC, vf15, vf08y\n" "vmaddaz.xyzw ACC, vf16, vf08z\n" "vmaddw.xyzw vf10, vf00, vf08w\n" "sqc2 vf10, 0x0(%0)\n" : : "r"(_o), "r"(_p), "r"(q)); } while (0)
+#ifdef TARGET_PC
+#define rotatePointR(o, p, q, S) do { register void *_o REGPIN("a0") = (o); register void *_p REGPIN("v0") = (p); S; do { \
+    vu0_load(8, (char *)(_p)); \
+    vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3)); \
+    vu0_load(11, (char *)(q)); \
+    vu0_mr32(&VF(14), VU0_W, VF(0)); \
+    vu0_mr32(&VF(15), VU0_W, VF(0)); \
+    vu0_mr32(&VF(16), VU0_W, VF(0)); \
+    vu0_opmula(VF(11), VF(12)); \
+    vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0)); \
+    vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12)); \
+    vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10)); \
+    vu0_opmula(VF(11), VF(10)); \
+    vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+    vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3)); \
+    vu0_opmula(VF(13), VF(12)); \
+    vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12)); \
+    vu0_opmula(VF(15), VF(12)); \
+    vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0)); \
+    vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17)); \
+    vu0_move(&VF(17), 6, VF(14)); \
+    vu0_move(&VF(14), VU0_Y, VF(16)); \
+    vu0_move(&VF(16), VU0_Y, VF(15)); \
+    vu0_move(&VF(15), VU0_Y, VF(17)); \
+    vu0_move(&VF(14), VU0_Z, VF(15)); \
+    vu0_move(&VF(15), VU0_Z, VF(16)); \
+    vu0_move(&VF(16), VU0_Z, VF(17)); \
+    vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0)); \
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1)); \
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2)); \
+    vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3)); \
+    vu0_store((char *)(_o), 10); \
+} while (0); } while (0)
+#else
+#define rotatePointR(o, p, q, S) do { register void *_o REGPIN("a0") = (o); register void *_p REGPIN("v0") = (p); S; __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n" "vaddw.xyz vf12, vf00, vf00w\n" "lqc2 vf11, 0x0(%2)\n" "vmr32.w vf14, vf00\n" "vmr32.w vf15, vf00\n" "vmr32.w vf16, vf00\n" "vopmula.xyz ACC, vf11, vf12\n" "vmadd.xyz vf11, vf00, vf00\n" "vmadd.xyz vf10, vf11, vf12\n" "vmul.xyz vf13, vf11, vf10\n" "vopmula.xyz ACC, vf11, vf10\n" "vmaddw.xyz vf15, vf10, vf11w\n" "vmsubw.xyz vf16, vf10, vf11w\n" "vopmula.xyz ACC, vf13, vf12\n" "vmadd.xyz vf17, vf13, vf12\n" "vopmula.xyz ACC, vf15, vf12\n" "vmadd.xyz vf15, vf00, vf00\n" "vsub.xyz vf14, vf12, vf17\n" "vmove.yz vf17, vf14\n" "vmove.y vf14, vf16\n" "vmove.y vf16, vf15\n" "vmove.y vf15, vf17\n" "vmove.z vf14, vf15\n" "vmove.z vf15, vf16\n" "vmove.z vf16, vf17\n" "vmulax.xyzw ACC, vf14, vf08x\n" "vmadday.xyzw ACC, vf15, vf08y\n" "vmaddaz.xyzw ACC, vf16, vf08z\n" "vmaddw.xyzw vf10, vf00, vf08w\n" "sqc2 vf10, 0x0(%0)\n" : : "r"(_o), "r"(_p), "r"(q)); } while (0)
+#endif
 #define NEARZERO(x) ((x) < 0.0f ? -0.01f < (x) : (x) < 0.01f)
 extern void ForceUnparentLayoutObj(void *);
 extern EE_LONG *GetCollisionDBAttributeAdr(void *);
@@ -30,6 +68,40 @@ static int func_0006BE30(void *collision);
 
 static inline void rotatePoint(void *out, void *point, void *quaternion)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(point));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quaternion));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf08, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf00, vf00w\n"
                          "lqc2 vf11, 0x0(%2)\n"
@@ -61,6 +133,7 @@ static inline void rotatePoint(void *out, void *point, void *quaternion)
                          "vmaddw.xyzw vf10, vf00, vf08w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(out), "r"(point), "r"(quaternion));
+#endif
 }
 
 void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float vt, int wind)
@@ -106,7 +179,7 @@ void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float
     StabilizeToYRotQuaternion(*(void **)(cls + 0x13C));
     still = 0;
     q = quat;
-    { register s128 t asm("v1") = *vel; /* The laundered operand keeps the velocity store based on cls, not on $v0. */
+    { register s128 t REGPIN("v1") = *vel; /* The laundered operand keeps the velocity store based on cls, not on $v0. */
     rotatePointR(&L.mv, ({ char *pp = cls + 0x6F0; ASM_BARRIER("" : "+r"(pp)); pp; }), q, *(s128 *)(cls + 0x6F0) = t); }
     vu0_mulBy4(&L.mv, dt);
     vu0_add3(pos, pos, &L.mv);
