@@ -1,5 +1,5 @@
-/* Parked: 4 diffs. Draws an emitter node chain: picks the display layer from the emitter mode, then draws runs of nodes sharing an owner key (singly, or sorted through a VLA). Remaining: the original if-converts the k == 2 layer choice with movz at 0xE8-0xF4; gcc keeps branches. */
-#ifdef NONMATCHING
+/* Draws an emitter node chain: picks the display layer from the emitter mode, then draws runs of nodes that share an
+ * owner key, singly or sorted. */
 typedef struct Node {
     char *owner;
     char pad4[0x128 - 4];
@@ -20,13 +20,11 @@ static void func_000BFA28(Node *node, void *mtx, void *pos)
 {
     char *ctx;
     char *res;
-    int k;
-    register int two asm("t0");
+    unsigned int k;
     int layer;
     Node *start;
     int n;
     int i;
-    Node **p;
 
     if (node == 0) {
         return;
@@ -37,8 +35,7 @@ static void func_000BFA28(Node *node, void *mtx, void *pos)
     if (*(int *)(ctx + 0xC0) == 1 && B_00149A90 == 0) {
         return;
     }
-    two = 2;
-    if (*(int *)(ctx + 0xC0) == two && B_00149A90 == 1) {
+    if (*(int *)(ctx + 0xC0) == 2 && B_00149A90 == 1) {
         return;
     }
     if (*(int *)(res + 0xC) == 4) {
@@ -50,11 +47,15 @@ static void func_000BFA28(Node *node, void *mtx, void *pos)
                 layer = 0x12;
             }
         } else {
-            if (k == 1) {
+            switch (k) {
+            case 0:
+                break;
+            case 1:
                 layer = 0x12;
-            } else if (k == 0) {
-            } else if (k == two) {
+                break;
+            case 2:
                 layer = 0x16;
+                break;
             }
         }
     }
@@ -88,4 +89,3 @@ static void func_000BFA28(Node *node, void *mtx, void *pos)
     } while (node != 0);
     iosDlPopLayer();
 }
-#endif
