@@ -87,7 +87,7 @@ byte-for-byte `ninja check`.
 
 **Phase A: foundation** (one worker, since it touches shared files)
 
-- [ ] Prototype the address space of
+- [x] Prototype the address space of
   [ADR 0020](docs/adr/0020-port-memory-below-2gb.md): low image base, EE RAM and
   scratchpad at PS2 addresses, fiber stacks below 2 GB. Accept or replace the ADR.
 - [ ] A CMake target that compiles all Game code with `TARGET_PC`, and reports

@@ -86,9 +86,28 @@ target_include_directories(sotc_sound PUBLIC sound)
 target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Runtime core: the 4 GB memory arena (ADR 0015) and EE threads as fibers (ADR 0014).
-add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c)
+add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
+
+# Links a program below 2 GB (ADR 0020), so runtime/lowmem.h works and game
+# code's 4-byte pointers hold its addresses. Windows' AddressSanitizer needs
+# the large address space, so sanitized Windows builds can't have it.
+set(SOTC_PORT_LOW_MEMORY ON)
+if(WIN32 AND SOTC_PORT_SANITIZE)
+  set(SOTC_PORT_LOW_MEMORY OFF)
+endif()
+function(sotc_low_memory target)
+  if(NOT SOTC_PORT_LOW_MEMORY)
+    return()
+  endif()
+  if(WIN32)
+    target_link_options(${target} PRIVATE "LINKER:/LARGEADDRESSAWARE:NO" "LINKER:/BASE:0x400000"
+      "LINKER:/DYNAMICBASE:NO" "LINKER:/HIGHENTROPYVA:NO")
+  else()
+    target_link_options(${target} PRIVATE -no-pie)
+  endif()
+endfunction()
 
 # SDK adapters (docs/sdk-adapters.md): the Platform layer's stand-ins for the
 # SDK routines Game code calls.
@@ -227,6 +246,15 @@ if(BUILD_TESTING)
     add_test(NAME ${test} COMMAND ${test} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   endforeach()
 
+  if(SOTC_PORT_LOW_MEMORY)
+    add_executable(test_lowmem tests/test_lowmem.c)
+    target_link_libraries(test_lowmem PRIVATE sotc_runtime)
+    target_include_directories(test_lowmem PRIVATE tests)
+    target_compile_options(test_lowmem PRIVATE ${SOTC_PORT_WARNINGS})
+    sotc_low_memory(test_lowmem)
+    add_test(NAME test_lowmem COMMAND test_lowmem WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  endif()
+
   foreach(test test_sdk_cdvd test_sdk_sif test_sdk_kernel test_sdk_pad test_sdk_graph test_sdk_dma
     test_sdk_hostfs test_sdk_mc2)
     add_executable(${test} tests/${test}.c)
@@ -251,6 +279,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_gs_gpu PRIVATE sotc_render_gpu)
     target_include_directories(test_gs_gpu PRIVATE tests)
     target_compile_options(test_gs_gpu PRIVATE ${SOTC_PORT_WARNINGS})
+    sotc_low_memory(test_gs_gpu)
     add_test(NAME test_gs_gpu COMMAND test_gs_gpu WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_gs_gpu PROPERTIES SKIP_RETURN_CODE 77)
 
@@ -259,6 +288,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_sound_out PRIVATE sotc_sound_sdl)
     target_include_directories(test_sound_out PRIVATE tests)
     target_compile_options(test_sound_out PRIVATE ${SOTC_PORT_WARNINGS})
+    sotc_low_memory(test_sound_out)
     add_test(NAME test_sound_out COMMAND test_sound_out WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_sound_out PROPERTIES SKIP_RETURN_CODE 77)
 
