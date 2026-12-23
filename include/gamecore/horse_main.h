@@ -243,7 +243,7 @@ extern char **GetAnimationClass(int);
 extern char *GetScriptClass(int);
 extern char *GetScriptCharacterClass(int);
 extern HorseWork *GetSCRCharaAIWorkPtr(int);
-extern char *getSCRDataCtrlWork(int);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern char *_SCRMallocAlign(int, int, int);
 extern int SCRGetFirstObj(void *);
 extern int getEditWorkInitData(int);

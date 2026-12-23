@@ -1,11 +1,9 @@
 /* The GAMECORE Buddha missile Source group (nico_buddhaStart .. SCRFuncBuddhaMissileMain2): start-up and missiles. */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/buddha_missile.h"
-
-typedef struct { char pad0[0x134]; void *target; } AimInfo;
-typedef struct { char pad0[0x407C]; AimInfo *aim; } SCRWork;
 
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
@@ -34,7 +32,7 @@ extern void *GetSCRCharaAIWorkPtr(void *);
 extern float RO_0017D12C;
 extern int *DldSysUndefSymbol;
 extern char gcGlobalVar[];
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 void nico_buddhaStart(void)
@@ -76,7 +74,7 @@ static void func_0003F6C8(void **boss)
         SCRExecBossPreProcess(*boss);
         CharaCtrlResetAllScriptCtrlStatus(th);
         updateScriptDataSystem(th);
-        updateAimIKWork(self, ((SCRWork *)getSCRDataCtrlWork(self))->aim->target);
+        updateAimIKWork(self, getSCRDataCtrlWork(self)->playerLayout->worldPos);
         isysGetThisSubThread();
         SCRExecBossPostProcess(*boss);
         scrRunM(1);
@@ -129,13 +127,13 @@ void SCRFuncBuddhaMissileInit(void *actor)
 void SCRFuncBuddhaMissileMain(void *actor, int a1, int a2, int a3, int a4, int a5, int a6, int a7, unsigned int *h)
 {
     char *ai = GetSCRCharaAIWorkPtr(actor);
-    char *data = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *data = getSCRDataCtrlWork(actor);
     ObjLayout *layout = GetLayoutClass(actor);
     float d;
     float *tbl;
     char *e;
 
-    d = vu0_distXZ(layout->worldPos, *(float **)(*(char **)(data + 0x407C) + 0x134));
+    d = vu0_distXZ(layout->worldPos, data->playerLayout->worldPos);
     tbl = *(float **)(ai + 0x41B0);
     if (tbl[0] <= d && d <= tbl[1]) {
         if (tbl[2] + (tbl[3] - tbl[2]) * ((d - tbl[0]) / (tbl[1] - tbl[0])) <= *(float *)(ai + 0x41B4)) {

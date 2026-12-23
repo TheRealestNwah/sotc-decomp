@@ -1,4 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 
@@ -15,7 +16,7 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRStopL;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRStopR;
 
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(int);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern ObjLayout *GetLayoutClass(int);
 extern ObjCharacter *GetCharacterClass(int);
 extern int *GetAnimationClass(int);
@@ -123,7 +124,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     float dir[4] __attribute__((aligned(16)));
     float prop;
     char *ai;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
     ObjLayout *layout;
     ObjCharacter *cc;
     float ang;
@@ -150,7 +151,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     }
     quatPosMatrix(mtx, cc->motionQuat, layout->worldPos);
     invMatrix(mtx);
-    vu0_apply(dir, mtx, ctrl + 0x4030);
+    vu0_apply(dir, mtx, ctrl->perception);
     dir[1] = 0.0f;
     vu0_normalize3(dir, dir);
     ang = iosGetATan2fExact(dir[0], dir[2]);

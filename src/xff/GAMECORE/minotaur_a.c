@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "gamecore/minotaur_a.h"
 
@@ -35,7 +36,7 @@ extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
@@ -150,11 +151,11 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     int hit = 0;
     char *work = GetSCRCharaAIWorkPtr(obj);
     char *attain;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
 
     ctrl = getSCRDataCtrlWork(obj);
     attain = work + 0x10;
-    *(s128 *)&v70 = **(s128 **)(*(char **)(ctrl + 0x407C) + 0x134);
+    *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
         char *grp = gcGlobalVar + 0x238;
         if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0) {

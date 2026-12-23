@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_b.h"
@@ -21,7 +22,7 @@ extern void initScriptDataSystem(void *, int);
 extern void setRealColJudgeFunc(void *, void (*)(void));
 extern char gcGlobalVar[];
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
@@ -106,12 +107,12 @@ void SCRFuncMinoBSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     int hit = 0;
     char *work;
     char *attain;
-    char *ctrl;
+    SCRDataCtrlWork *ctrl;
 
     work = GetSCRCharaAIWorkPtr(obj);
     ctrl = getSCRDataCtrlWork(obj);
     attain = work + 0x10;
-    *(s128 *)&v70 = **(s128 **)(*(char **)(ctrl + 0x407C) + 0x134);
+    *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     held.x = ex;
     held.y = ey;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {

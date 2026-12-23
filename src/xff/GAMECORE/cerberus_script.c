@@ -1,3 +1,4 @@
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/cerberus_script.h"
@@ -70,7 +71,7 @@ extern int _SCRSetupLWSWithTargetNodeParent(int, void *, int);
 extern void _SCRStartLWS(int, int, int, int);
 extern void SetCharacterObjParentPlaneDiscontinuousJudgeFunc(void *, int (*)(void *));
 extern ObjLayout *GetLayoutClass(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, void *, int, int, int, int);
 extern long nico_GetGeometryPointerAttr(void *);
 extern void *GetGeometryPointerObject(void *);
@@ -364,7 +365,7 @@ static inline int clipLocal(void *obj, Hit *hit, Vec *from, Vec *to)
     makeMatrix(m, layout->worldQuat, layout->worldPos);
     matVec(&a, m, from);
     matVec(&b, m, to);
-    return ClipCollisionDirectCallBack(hit, &a, &b, gcGlobalVar.x238, clip_accept_other, 0, 0, 0, *(int *)(getSCRDataCtrlWork(obj) + 0x4078));
+    return ClipCollisionDirectCallBack(hit, &a, &b, gcGlobalVar.x238, clip_accept_other, 0, 0, 0, (int)getSCRDataCtrlWork(obj)->player);
 }
 
 static inline int attack(void *obj, Hit *hit, long mask, long match, float angle)
@@ -690,7 +691,7 @@ void SCRFuncCerberusSetPlayerParentObj(void *obj)
 {
     char *aiw = GetSCRCharaAIWorkPtr(obj);
 
-    *(int *)(aiw + 0x41C8) = *(int *)((char *)getPlayerColCont2(*(void **)(getSCRDataCtrlWork(obj) + 0x4078)) + 0x10);
+    *(int *)(aiw + 0x41C8) = *(int *)((char *)getPlayerColCont2(getSCRDataCtrlWork(obj)->player) + 0x10);
 }
 
 /* Empty motion shift callback. */

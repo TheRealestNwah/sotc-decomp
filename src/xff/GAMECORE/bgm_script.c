@@ -557,7 +557,7 @@ static void func_0002F770(void)
                 int j;
                 if (v->kind == 0) {
                     void *o4 = firstObj(); if (o4 != 0) {
-                        t = *(float *)(getSCRDataCtrlWork(o4) + 0x4080);
+                        t = getSCRDataCtrlWork(o4)->playerDistXZ;
                         e = p->owner;
                     } else {
                         finish(p);

@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "script_ctrl_work.h"
 #include "vu0.h"
 #include "gamecore/knight_boss.h"
 
@@ -32,7 +33,7 @@ extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern void StabilizeToYRotQuaternion(void *);
 extern int SCRSetLWSGeometryWithZY(int, int, void *, void *, void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void *getPlayerColCont2(int);
 extern int ColCont2_IsColStatus(void *, long, long);
@@ -43,7 +44,7 @@ extern int *ScriptCtrlDef_SCRKnightShackArmRight;
 extern int *ScriptCtrlDef_SCRKnightShackArmLeft;
 extern GcGlobal gcGlobalVar;
 #define DT (gcGlobalVar.dt)
-#define COL(a) ColCont2_IsColStatus(getPlayerColCont2(*(int *)(scr + 0x4078)), 0x3F0, (a))
+#define COL(a) ColCont2_IsColStatus(getPlayerColCont2((int)scr->player), 0x3F0, (a))
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
@@ -114,7 +115,7 @@ static void func_000631A0(void *character)
 int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float moveTime, float stopTime)
 {
     char *ai;
-    char *scr;
+    SCRDataCtrlWork *scr;
     int flag;
     float t;
     float u;

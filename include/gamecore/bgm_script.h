@@ -1,6 +1,8 @@
 #ifndef GAMECORE_BGM_SCRIPT_H
 #define GAMECORE_BGM_SCRIPT_H
 
+#include "script_ctrl_work.h"
+
 /* GAMECORE BGM script / ADPCM package group (src/xff/GAMECORE/bgm_script.c):
  * the script-driven BGM slot allocator and state machine, the boss, sound
  * script and environment ticks, and the ADPCM package tables. Structs are
@@ -117,7 +119,7 @@ extern void *SCRGetFirstObj(void *);
 extern char *GetLayoutClass(void *);
 extern int GetStageAreaNumberByPos(void *);
 extern void DisplayCaptionTableChild(unsigned int *, void *, int);
-extern char *getSCRDataCtrlWork();
+extern SCRDataCtrlWork *getSCRDataCtrlWork();
 extern long getPlayerLastAttrStatus(void);
 extern int soundGetRevMode(void);
 extern void *getPlayerLastParentObj(void);
