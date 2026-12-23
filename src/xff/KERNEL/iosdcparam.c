@@ -3,11 +3,23 @@
 
 #include "port.h"
 #include "kernel/iosdcparam.h"
+#ifdef TARGET_PC
+#include "port.h"
+#include "vu0_regs.h"
+extern void isysInitGroup(void *);
+#endif
 
 extern char B_00065008[];
 extern int RO_00042F90[];
 
 void iosScaleColorToONE(void *a0, void *a1) {
+#ifdef TARGET_PC
+    vu0_load(4, a1);
+    vu0_load(5, RO_00042F90);
+    vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(5));
+    /* The Original stores vf6, not the product. */
+    vu0_store(a0, 6);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf4, 0x0(%0)\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -17,6 +29,7 @@ void iosScaleColorToONE(void *a0, void *a1) {
                          :
                          : "r"(a1), "r"(RO_00042F90), "r"(a0)
                          : "memory");
+#endif
 }
 
 /* Static draw-environment packet builder called from iosSetDCParam and iosSetDCClearParam:

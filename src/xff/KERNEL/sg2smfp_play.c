@@ -4,6 +4,9 @@
 
 #include "port.h"
 #include "kernel/sg2smfp.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern void (*B_000E11C8)(int, int, int);
 extern unsigned char B_000E19E0[];
@@ -146,8 +149,12 @@ int Sg2SmfpStatus(int id)
     if (id >= 0) {
         r = B_000E0DC0[id].on;
         /* The Original assembler didn't put the load in the return's delay slot here. */
+#ifdef TARGET_PC
+        (void)r;
+#else
         __asm__ __volatile__(".set noreorder
 .set reorder" : : "r"(r));
+#endif
         return r;
     }
     return 1;

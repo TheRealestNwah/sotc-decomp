@@ -331,6 +331,28 @@ if(BUILD_TESTING)
   target_compile_options(test_vu0_gpr PRIVATE ${SOTC_PORT_WARNINGS})
   add_test(NAME test_vu0_gpr COMMAND test_vu0_gpr)
 
+  # KERNEL's C for its inline asm, run through the Game code's own functions.
+  set(kernel "${PROJECT_SOURCE_DIR}/../src/xff/KERNEL")
+  add_library(sotc_kernel_under_test STATIC EXCLUDE_FROM_ALL ${kernel}/iosmvec.c ${kernel}/ioscolor.c
+    ${kernel}/iosIColScale.c ${kernel}/iossincos.c ${kernel}/iosmath.c ${kernel}/iosvector.c)
+  target_include_directories(sotc_kernel_under_test PUBLIC "${PROJECT_SOURCE_DIR}/../include")
+  target_link_libraries(sotc_kernel_under_test PUBLIC sotc_vu0 sotc_runtime)
+  set_target_properties(sotc_kernel_under_test PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
+  target_compile_options(sotc_kernel_under_test PRIVATE -Wno-everything -fno-strict-aliasing
+    -ffp-contract=off -ffunction-sections)
+  add_executable(test_kernel_port tests/test_kernel_port.c)
+  target_link_libraries(test_kernel_port PRIVATE sotc_kernel_under_test)
+  target_include_directories(test_kernel_port PRIVATE tests)
+  # Only the functions under test are kept: the rest of these files calls
+  # into other modules.
+  if(WIN32)
+    target_link_options(test_kernel_port PRIVATE "LINKER:/OPT:REF")
+  else()
+    target_link_options(test_kernel_port PRIVATE "LINKER:--gc-sections")
+  endif()
+  sotc_low_memory(test_kernel_port)
+  add_test(NAME test_kernel_port COMMAND test_kernel_port)
+
   # The macros Game code takes from include/port.h.
   add_executable(test_port_h tests/test_port_h.c)
   target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")

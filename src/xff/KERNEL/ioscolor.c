@@ -1,5 +1,9 @@
 /* KERNEL colors: packed bytes, words, 15-bit fixed point and the shifted form that saturates (MmCol). */
 #include "kernel/ioscolor.h"
+#ifdef TARGET_PC
+#include "port.h"
+#include "kernel/port_mmi.h"
+#endif
 
 typedef struct { unsigned int r : 8; unsigned int g : 8; unsigned int b : 8; unsigned int a : 8; } Col;
 
@@ -28,7 +32,11 @@ void iosIColAddVecXYZ(int *out, int col, int r, int g, int b)
     t.a = 0xFF;
     x.i = col;
     y.c = t;
+#ifdef TARGET_PC
+    mmi_paddub(&z.q, &x.q, &y.q);
+#else
     __asm__ __volatile__("paddub %0, %1, %2" : "=r"(z.q) : "r"(x.q), "r"(y.q));
+#endif
     *out = z.i;
 }
 
@@ -51,7 +59,11 @@ void iosUcharColClampAdd(unsigned char *r, unsigned char *g, unsigned char *b, i
     cy.a = 0xFF;
     x.c = cx;
     y.c = cy;
+#ifdef TARGET_PC
+    mmi_paddub(&z.q, &x.q, &y.q);
+#else
     __asm__ __volatile__("paddub %0, %1, %2" : "=r"(z.q) : "r"(x.q), "r"(y.q));
+#endif
     w.i = z.i;
     *r = w.c.r;
     *g = w.c.g;
@@ -63,7 +75,11 @@ void iosSWToMmColMvec(s128 *dst, Mvec *src)
     s128 t;
 
     *(Mvec *)&t = *src;
+#ifdef TARGET_PC
+    mmi_psllw(&t, &t, 23);
+#else
     __asm__("psllw %0, %1, 23" : "=r"(t) : "r"(t));
+#endif
     *dst = t;
 }
 
@@ -72,7 +88,11 @@ void iosMmColToSWMvec(s128 *dst, Mvec *src)
     s128 t;
 
     *(Mvec *)&t = *src;
+#ifdef TARGET_PC
+    mmi_psrlw(&t, &t, 23);
+#else
     __asm__("psrlw %0, %1, 23" : "=r"(t) : "r"(t));
+#endif
     *dst = t;
 }
 
@@ -81,7 +101,11 @@ void iosITOF15ToMmColMvec(s128 *dst, Mvec *src)
     s128 t;
 
     *(Mvec *)&t = *src;
+#ifdef TARGET_PC
+    mmi_psllw(&t, &t, 8);
+#else
     __asm__("psllw %0, %1, 8" : "=r"(t) : "r"(t));
+#endif
     *dst = t;
 }
 
@@ -90,7 +114,11 @@ void iosMmColToITOF15Mvec(s128 *dst, Mvec *src)
     s128 t;
 
     *(Mvec *)&t = *src;
+#ifdef TARGET_PC
+    mmi_psrlw(&t, &t, 8);
+#else
     __asm__("psrlw %0, %1, 8" : "=r"(t) : "r"(t));
+#endif
     *dst = t;
 }
 
@@ -100,7 +128,11 @@ void iosFvecToMmColMvec(Mvec *dst, void *src)
     s128 r;
     iosFTOI15Vector(dst, src);
     x.m = *dst;
+#ifdef TARGET_PC
+    mmi_psllw(&r, &x.q, 8);
+#else
     __asm__ __volatile__("psllw %0, %1, 8" : "=r"(r) : "r"(x.q));
+#endif
     *(s128 *)dst = r;
 }
 
@@ -112,7 +144,11 @@ void iosMmColToFvecMvec(float *out, const IVector *in)
 
     x = *in;
     y = x;
+#ifdef TARGET_PC
+    mmi_psrlw(&r.q, &y.q, 8);
+#else
     __asm__ __volatile__("psrlw %0, %1, 8" : "=r"(r.q) : "r"(y.q));
+#endif
     iosITOF15Vector(out, &r);
 }
 
@@ -125,6 +161,20 @@ void iosSwClipMvec(s128 *dst, Mvec *a, Mvec *lo, Mvec *hi)
     x.m = *a;
     y.m = *lo;
     z.m = *hi;
+#ifdef TARGET_PC
+    {
+        static const int hi[4] = {INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX};
+        static const int lo[4] = {INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN};
+        mmi_psubsw(&r, &x.q, &y.q);
+        mmi_paddsw(&r, &r, hi);
+        mmi_psubsw(&r, &r, hi);
+        mmi_paddsw(&r, &r, &y.q);
+        mmi_psubsw(&r, &r, &z.q);
+        mmi_paddsw(&r, &r, lo);
+        mmi_psubsw(&r, &r, lo);
+        mmi_paddsw(&r, &r, &z.q);
+    }
+#else
     __asm__ __volatile__("pceqw $8, $0, $0\n"
                          "psrlw $9, $8, 1\n"
                          "psrlw $10, $8, 31\n"
@@ -138,6 +188,7 @@ void iosSwClipMvec(s128 *dst, Mvec *a, Mvec *lo, Mvec *hi)
                          "psubsw %0, %0, $10\n"
                          "paddsw %0, %0, %3\n"
                          : "=r"(r) : "0"(x.q), "r"(y.q), "r"(z.q) : "$8", "$9", "$10");
+#endif
     *dst = r;
 }
 

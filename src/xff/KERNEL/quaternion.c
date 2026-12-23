@@ -1,6 +1,12 @@
+#include "kernel/sincos_pair.h"
 #include "port.h"
 #include "vu0.h"
 #include "kernel/quaternion.h"
+#ifdef TARGET_PC
+#include "port.h"
+#include "vu0_regs.h"
+#include "vu0.h"
+#endif
 
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -30,11 +36,15 @@ extern void iosTransposeMatrix(float *, float *);
 
 static inline void scaleQ(float *o, float *v, float k)
 {
+#ifdef TARGET_PC
+    vu0_scale4(o, v, k);
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%1)\n"
                          : "+r"(v) : "r"(o), "r"(k) : "memory");
+#endif
 }
 
 void GetDifferencialQuaternionWithNoRegularize(float *out, float *a, float *b, float *up)
@@ -140,6 +150,9 @@ static void func_0000DD30(float *q, float m[4][4])
 
 static inline void quatMul(float *q, float *r)
 {
+#ifdef TARGET_PC
+    vu0_quatMul(q, q, r);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -154,6 +167,7 @@ static inline void quatMul(float *q, float *r)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(q), "r"(r) : "memory");
+#endif
 }
 
 void GetEulerYXZFromQuaternion(float *out, float *q)
@@ -195,11 +209,18 @@ void GetEulerYXZFromQuaternion(float *out, float *q)
     if (changed) {
         vu0_normalize4(L.r);
     }
+#ifdef TARGET_PC
+    vu0_load(11, L.r);
+    vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+    vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+    vu0_store(L.r, 11);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
+#endif
     { register float *m1p REGPIN("$3");
     float *tt = L.mat[0]; ASM_BARRIER("" : "+r"(tt)); m1p = tt;
     ASM_BARRIER("" : "+r"(m1p));
@@ -209,6 +230,9 @@ void GetEulerYXZFromQuaternion(float *out, float *q)
     { register float *m2p REGPIN("$3");
     float *t2 = L.mat[0]; ASM_BARRIER("" : "+r"(t2)); m2p = t2;
     ASM_BARRIER("" : "+r"(m2p)); m2 = m2p; }
+#ifdef TARGET_PC
+    vu0_apply(ax, m2, ax);
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -220,6 +244,7 @@ void GetEulerYXZFromQuaternion(float *out, float *q)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%1)\n"
                          : : "r"(m2), "r"(ax) : "memory");
+#endif
     out[2] = -iosGetATan2fExact(L.c[0], L.c[1]);
     ((int *)out)[3] = 0;
 }
@@ -263,17 +288,27 @@ void GetEulerZXYFromQuaternion(float *out, float *q)
     if (changed) {
         vu0_normalize4(L.r);
     }
+#ifdef TARGET_PC
+    vu0_load(11, L.r);
+    vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+    vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+    vu0_store(L.r, 11);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
+#endif
     m1 = L.mat[0];
     ASM_BARRIER("" : "+r"(m1));
     vu0_quatToRotation(m1, L.r);
     vu0_clear(L.mat[3]);
     m2 = L.mat[0];
     ASM_BARRIER("" : "+r"(m2));
+#ifdef TARGET_PC
+    vu0_apply(ax, m2, ax);
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -285,6 +320,7 @@ void GetEulerZXYFromQuaternion(float *out, float *q)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%1)\n"
                          : : "r"(m2), "r"(ax) : "memory");
+#endif
     out[1] = iosGetATan2fExact(L.c[0], L.c[2]);
     ((int *)out)[3] = 0;
 }
@@ -328,17 +364,27 @@ void GetEulerXYZFromQuaternion(float *out, float *q)
     if (changed) {
         vu0_normalize4(L.r);
     }
+#ifdef TARGET_PC
+    vu0_load(11, L.r);
+    vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+    vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+    vu0_store(L.r, 11);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
                          "vmulx.xyz vf11, vf11, vf5x\n"
                          "sqc2 vf11, 0x0(%0)\n"
                          : : "r"(L.r) : "memory");
+#endif
     m1 = L.mat[0];
     ASM_BARRIER("" : "+r"(m1));
     vu0_quatToRotation(m1, L.r);
     vu0_clear(L.mat[3]);
     m2 = L.mat[0];
     ASM_BARRIER("" : "+r"(m2));
+#ifdef TARGET_PC
+    vu0_apply(ax, m2, ax);
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf14, 0x0(%0)\n"
                          "lqc2 vf15, 0x10(%0)\n"
@@ -350,6 +396,7 @@ void GetEulerXYZFromQuaternion(float *out, float *q)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%1)\n"
                          : : "r"(m2), "r"(ax) : "memory");
+#endif
     out[2] = iosGetATan2fExact(L.c[1], L.c[0]);
     ((int *)out)[3] = 0;
 }
@@ -418,6 +465,9 @@ static inline void fullMatFromQuat(float *mat_, float *q)
 {
     register float *mat REGPIN("$2") = mat_;
 
+#ifdef TARGET_PC
+    vu0_quatToRotation(mat, q);
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -446,7 +496,12 @@ static inline void fullMatFromQuat(float *mat_, float *q)
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : "+r"(mat) : "r"(q) : "memory");
+#endif
+#ifdef TARGET_PC
+    vu0_store((char *)mat + 0x30, 0);
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"((char *)mat + 0x30) : "memory");
+#endif
 }
 
 void GetLimitationQuaternionWithBaseAxis(float *out, float *q, float *axis, float limit)
@@ -505,6 +560,9 @@ void MultiCurrentQuaternion(s128 *q)
 {
     s128 *c = &B_00054800[D_000409B0];
 
+#ifdef TARGET_PC
+    vu0_quatMul(c, c, q);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf11, 0(%0)\n"
                          "lqc2 vf12, 0(%1)\n"
@@ -521,12 +579,16 @@ void MultiCurrentQuaternion(s128 *q)
                          "sqc2 vf13, 0(%0)\n"
                          ".set reorder\n"
                          : : "r"(c), "r"(q) : "memory");
+#endif
 }
 
 void MultiCurrentQuaternionL(s128 *q)
 {
     s128 *c = &B_00054800[D_000409B0];
 
+#ifdef TARGET_PC
+    vu0_quatMul(c, q, c);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf11, 0(%1)\n"
                          "lqc2 vf12, 0(%0)\n"
@@ -543,12 +605,19 @@ void MultiCurrentQuaternionL(s128 *q)
                          "sqc2 vf13, 0(%0)\n"
                          ".set reorder\n"
                          : : "r"(c), "r"(q) : "memory");
+#endif
 }
 
 void InvertCurrentQuaternion(void)
 {
     s128 *c = &B_00054800[D_000409B0];
 
+#ifdef TARGET_PC
+    vu0_load(11, c);
+    vu0_sub(&VF(5), VU0_X, VF(0), vu0_bc(VF(0), 3));
+    vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+    vu0_store(c, 11);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf11, 0(%0)\n"
                          "vsubw.x vf5, vf0, vf0w\n"
@@ -556,6 +625,7 @@ void InvertCurrentQuaternion(void)
                          "sqc2 vf11, 0(%0)\n"
                          ".set reorder\n"
                          : : "r"(c) : "memory");
+#endif
 }
 
 void SetCurrentQuaternion(s128 *arg0)
@@ -699,6 +769,9 @@ void MultiMatrixByQuaternion(float *quat)
 {
     Quaternion matrix[4];
     float *out = matrix[0].f;
+#ifdef TARGET_PC
+    vu0_quatToRotation(out, quat);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -729,6 +802,7 @@ void MultiMatrixByQuaternion(float *quat)
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
+#endif
     out += 12;
     vu0_clear(out);
     iosMulCurrentMatrixR(matrix[0].f);
@@ -752,7 +826,7 @@ void GetMirrorQuaternion(Quaternion *out, Quaternion *in, unsigned int mode)
 void RotQuaternionXExact(float *out, float *source, float angle)
 {
     Quaternion rotation;
-    float sc[2];
+    float sc[SINCOS_PAIR];
     float *local = rotation.f;
     float *axis = XUnitVector;
     iosGetSinCosf(sc, -angle * 0.5f);
@@ -764,7 +838,7 @@ void RotQuaternionXExact(float *out, float *source, float angle)
 void RotQuaternionYExact(float *out, float *source, float angle)
 {
     Quaternion rotation;
-    float sc[2];
+    float sc[SINCOS_PAIR];
     float *local = rotation.f;
     float *axis = YUnitVector;
     iosGetSinCosf(sc, -angle * 0.5f);
@@ -776,7 +850,7 @@ void RotQuaternionYExact(float *out, float *source, float angle)
 void RotQuaternionZExact(float *out, float *source, float angle)
 {
     Quaternion rotation;
-    float sc[2];
+    float sc[SINCOS_PAIR];
     float *local = rotation.f;
     float *axis = ZUnitVector;
     iosGetSinCosf(sc, -angle * 0.5f);
@@ -827,6 +901,9 @@ void GetQuaternionByAxisDirZY(float *out, float *dir, float *v)
     }
     r2 = L.rot;
     ASM_BARRIER("" : "+r"(r2));
+#ifdef TARGET_PC
+    vu0_quatMul(out, out, r2);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -841,6 +918,7 @@ void GetQuaternionByAxisDirZY(float *out, float *dir, float *v)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(out), "r"(r2) : "memory");
+#endif
 }
 
 void GetQuaternionByAxisDirZYExact(float *out, float *dir, float *v)
@@ -868,12 +946,19 @@ void GetQuaternionByAxisDirZYExact(float *out, float *dir, float *v)
         r1 = L.rot;
         iosGetSinCosf(L.sc, a * 0.5f);
     }
+#ifdef TARGET_PC
+    vu0_scale4(r1, zp, L.sc[1]);
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%2)\n"
                          : : "r"(zp), "r"(L.sc[1]), "r"(r1) : "memory");
+#endif
     L.rot[3] = L.sc[0];
+#ifdef TARGET_PC
+    vu0_quatMul(out, out, r1);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -888,6 +973,7 @@ void GetQuaternionByAxisDirZYExact(float *out, float *dir, float *v)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(out), "r"(r1) : "memory");
+#endif
     vu0_normalize4(out);
 }
 
@@ -918,6 +1004,9 @@ void GetQuaternionByAxisDirZX(float *out, float *dir, float *v)
     }
     r2 = L.rot;
     ASM_BARRIER("" : "+r"(r2));
+#ifdef TARGET_PC
+    vu0_quatMul(out, out, r2);
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
                          "lqc2 vf12, 0x0(%1)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -932,6 +1021,7 @@ void GetQuaternionByAxisDirZX(float *out, float *dir, float *v)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(out), "r"(r2) : "memory");
+#endif
 }
 
 void SetQuaternionByCosineAxisRotateVWithNoRegularize(float *q, float *axis, float c)
@@ -939,18 +1029,22 @@ void SetQuaternionByCosineAxisRotateVWithNoRegularize(float *q, float *axis, flo
     float w = vu0_sqrt((c + 1.0f) * 0.5f);
     float s = vu0_sqrt((1.0f - c) * 0.5f);
 
+#ifdef TARGET_PC
+    vu0_scale4(q, axis, s);
+#else
     __asm__ __volatile__("mfc1 $2, %2\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni $2, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(q), "r"(axis), "f"(s) : "$2", "memory");
+#endif
     q[3] = w;
 }
 
 void SetQuaternionByAxisRotateVWithNoRegularizeRadian(float *q, float *axis, float a)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
     iosGetSinCosf(sc, a * 0.5f);
     vu0_scale4(q, axis, sc[1]);
     q[3] = sc[0];
@@ -1242,7 +1336,7 @@ void GetQuaternionByEulerXYZExact(float *q, float x, float y, float z)
 
 int GetLimitationQuaternion(float *out, float *q, float limit)
 {
-    float sc[2] __attribute__((aligned(16)));
+    float sc[SINCOS_PAIR] __attribute__((aligned(16)));
     float a = iosGetACosfExact(q[3]);
     float t = a + a;
     int r = 0;
@@ -1268,6 +1362,9 @@ void GetZDirFromQuaternion(float *dir, float *quat)
 {
     Quaternion matrix[4];
     float *out = matrix[0].f;
+#ifdef TARGET_PC
+    vu0_quatToRotation(out, quat);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -1298,6 +1395,7 @@ void GetZDirFromQuaternion(float *dir, float *quat)
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(quat), "r"(out));
+#endif
     out += 12;
     vu0_clear(out);
     dir[0] = matrix[2].f[0];

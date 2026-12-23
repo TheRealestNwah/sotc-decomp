@@ -2,6 +2,9 @@
 
 #include "port.h"
 #include "kernel/iosmemory.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern unsigned char rootPtn[];
 extern signed char D_00040650[];
@@ -40,6 +43,21 @@ void iosCreateIopMgr(void) {}
 
 #define REG(a) (*(volatile int *)(a))
 
+#ifdef TARGET_PC
+static void func_00000FF8(int dst, int src, unsigned int size)
+{
+    /* Through the scratchpad in 16 KB pieces, as the DMA channels do. */
+    size &= ~0xFu;
+    while (size != 0) {
+        unsigned int n = size > 0x4000 ? 0x4000 : size;
+        __builtin_memcpy((void *)0x70000000, (const void *)src, n);
+        __builtin_memcpy((void *)dst, (const void *)0x70000000, n);
+        src += n;
+        dst += n;
+        size -= n;
+    }
+}
+#else
 static void func_00000FF8(int dst, int src, unsigned int size) {
     size = size >> 4;
     while (size > 0x400) {
@@ -81,6 +99,7 @@ static void func_00000FF8(int dst, int src, unsigned int size) {
     func_00003D68();
     size = 0;
 }
+#endif
 
 /* Size class of a free block. The large path's for (;;) around the shift loop keeps the
    loop-exit barrier inside a loop, so loop.c moves the caller's append block behind the
@@ -814,8 +833,12 @@ static void func_00002CF8(Ptn2AB8 *ptn, char *start, char *end, int garbageSize)
     gbPtn = r;
 }
 
+#ifdef TARGET_PC
+#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
+#else
 #define va_start(ap, last)                                                                                             \
     (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+#endif
 
 static int func_00002F80(int fd, const char *fmt, ...) {
     char buf[256];
@@ -932,9 +955,17 @@ static void func_00003330(Block *head, Block *parent, int *count) {
                     "\033[34malloc %p -> next_alloc %p "
                     "\245\352\245\363\245\257\244\254\262\365\244\354\244\306\244\244\244\336\244\271\033[0m\n",
                     p, next);
+#ifdef TARGET_PC
+                PORT_UNIMPLEMENTED(); /* an Original break */
+#else
                 __asm__ __volatile__("break 0");
+#endif
                 func_00003028(&rootPtn, 0, 0, -1);
+#ifdef TARGET_PC
+                PORT_UNIMPLEMENTED(); /* an Original break */
+#else
                 __asm__ __volatile__("break 0");
+#endif
             }
             if (next != 0 && !p->f.free && !next->f.free) {
                 LoaderSysPrintf("\033[34m info %p %p "
@@ -1122,6 +1153,9 @@ void *getMemorySafetyLockFlag(void) { return D_0004064C; }
 
 /* Sync, then wait on the coprocessor-0 condition with the original pipeline spacing. */
 static void func_00003D68(void) {
+#ifdef TARGET_PC
+    /* sync and the coprocessor-0 wait: DMA is done on the port */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "sync\n"
                          "1:\n"
@@ -1134,4 +1168,5 @@ static void func_00003D68(void) {
                          "nop\n"
                          "nop\n"
                          ".set reorder\n");
+#endif
 }

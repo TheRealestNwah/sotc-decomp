@@ -1,6 +1,73 @@
 /* The KERNEL sine and cosine Source group (iosGetAlignSinCosf .. iosGetTan). */
 
 #include "kernel/iossincos.h"
+#ifdef TARGET_PC
+#include "port.h"
+#include "vu0_regs.h"
+
+/* x brought back by whole turns, as the Original's range reduction does. */
+static float portWrap(float x)
+{
+    const float pi = 3.14159265358979f, turn = 6.28318530717959f;
+    if (x < 0.0f) {
+        if (!(-pi <= x))
+            x += (float)(int)((pi - x) / turn) * turn;
+    } else if (!(x < pi)) {
+        x -= (float)(int)((pi + x) / turn) * turn;
+    }
+    return x;
+}
+
+/* The VU0 sine series: t + c.w t^3 + c.z t^5 + c.y t^7 + c.x t^9, left in vf18.x. */
+static float portSeries(float t, const float *coefficients)
+{
+    vu0_mtc(16, t);
+    vu0_load(15, coefficients);
+    vu0_mr32(&VF(16), VU0_W, VF(16));
+    vu0_add(&VF(18), VU0_X, VF(0), vu0_bc(VF(16), 0));
+    vu0_mul(&VF(16), VU0_X, VF(16), VF(16));
+    vu0_mul(&VF(18), VU0_Y | VU0_Z | VU0_W, VF(18), vu0_bc(VF(0), 0));
+    vu0_mul(&VF(19), VU0_XYZW, VF(15), vu0_bc(VF(16), 3));
+    vu0_mul(&VF(19), VU0_XYZW, VF(19), vu0_bc(VF(16), 0));
+    vu0_mul(&VF(19), VU0_XYZ, VF(19), vu0_bc(VF(16), 0));
+    vu0_add(&VF(18), VU0_X, VF(18), vu0_bc(VF(19), 3));
+    vu0_mul(&VF(19), VU0_X | VU0_Y, VF(19), vu0_bc(VF(16), 0));
+    vu0_add(&VF(18), VU0_X, VF(18), vu0_bc(VF(19), 2));
+    vu0_mul(&VF(19), VU0_X, VF(19), vu0_bc(VF(16), 0));
+    vu0_add(&VF(18), VU0_X, VF(18), vu0_bc(VF(19), 1));
+    vu0_add(&VF(18), VU0_X, VF(18), vu0_bc(VF(19), 0));
+    return VF(18).f[0];
+}
+
+/* out = cos x, sin x, 0, 0: the sine comes from the cosine's square. */
+static void portSinCos(float *out, float x, const float *coefficients)
+{
+    int negative;
+    x = portWrap(x);
+    negative = x < 0.0f;
+    portSeries(1.57079632679490f - __builtin_fabsf(x), coefficients);
+    vu0_add(&VF(18), VU0_X | VU0_Y, VF(0), vu0_bc(VF(18), 0));
+    vu0_mul(&VF(17), VU0_X, VF(18), VF(18));
+    vu0_sub(&VF(17), VU0_W, VF(0), vu0_bc(VF(17), 0));
+    vu0_sqrtq(VF(17).f[3]);
+    VF(18).f[1] = negative ? 0.0f - vu0_q : vu0_q;
+    vu0_store(out, 18);
+}
+
+static float portSin(float x, const float *coefficients)
+{
+    float s;
+    x = portWrap(x);
+    s = portSeries(0.0f - __builtin_fabsf(x), coefficients);
+    return x < 0.0f ? s : 0.0f - s;
+}
+
+static float portCos(float x, const float *coefficients)
+{
+    x = portWrap(x);
+    return portSeries(1.57079632679490f - __builtin_fabsf(x), coefficients);
+}
+#endif
 
 extern float RO_00042F60[];
 
@@ -14,6 +81,9 @@ void iosGetAlignSinCosf(float *out, float a)
 
 void iosGetSinCosf(float *out, float x)
 {
+#ifdef TARGET_PC
+    portSinCos(out, x, (const float *)RO_00042F60);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mtc1 $0, $f0\n"
                          "li.s $f3, 1.57079632679490\n"
@@ -109,10 +179,14 @@ void iosGetSinCosf(float *out, float x)
 "
                          ".set reorder\n"
                          : "+f"(x) : "r"(RO_00042F60), "r"(out) : "$f0", "$f1", "$f2", "$f3", "$f4", "$f5", "$7", "$8", "memory");
+#endif
 }
 
 float iosGetSinf(float x)
 {
+#ifdef TARGET_PC
+    x = portSin(x, (const float *)RO_00042F60);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mtc1 $0, $f0\n"
                          "c.lt.s %0, $f0\n"
@@ -181,11 +255,15 @@ float iosGetSinf(float x)
                          "mtc1 $8, %0\n"
                          ".set reorder\n"
                          : "+f"(x) : "r"(RO_00042F60) : "$f0", "$f1", "$f2", "$f3", "$f4", "$7", "$8");
+#endif
     return x;
 }
 
 float iosGetCosf(float x)
 {
+#ifdef TARGET_PC
+    x = portCos(x, (const float *)RO_00042F60);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mtc1 $0, $f0\n"
                          "li.s $f3, 1.57079632679490\n"
@@ -249,6 +327,7 @@ float iosGetCosf(float x)
                          "mtc1 $7, %0\n"
                          ".set reorder\n"
                          : "+f"(x) : "r"(RO_00042F60) : "$f0", "$f1", "$f2", "$f3", "$f4", "$f5", "$7", "$8");
+#endif
     return x;
 }
 

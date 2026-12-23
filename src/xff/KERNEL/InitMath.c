@@ -3,6 +3,15 @@ extern Qword D_00040930[2];
 extern void iosInitPushPosVuSema(void);
 extern void InitQuaternionDrive(void);
 extern void InitTableSinCos(void);
+#ifdef TARGET_PC
+/* The Original also resets VIF1 and VU0 here; the port has neither. */
+void InitMath(void)
+{
+    iosInitPushPosVuSema();
+    InitQuaternionDrive();
+    InitTableSinCos();
+}
+#else
 void InitMath(void)
 {
     volatile unsigned int *mask;
@@ -24,3 +33,4 @@ void InitMath(void)
     InitQuaternionDrive();
     InitTableSinCos();
 }
+#endif

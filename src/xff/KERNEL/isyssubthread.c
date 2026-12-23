@@ -180,6 +180,17 @@ void isysDumpSubThreadStatus(unsigned char *o) {
  * stores can't alias them. The two global addresses are pinned pointers used before and
  * after the asm. $3 is left out of the clobbers: the asm writes it only on the path that
  * jumps to SubThreadTerminateRestorePoint, and nothing after the asm reads it. */
+#ifdef TARGET_PC
+int isysWakeupSubThread(unsigned char *o)
+{
+    PORT_UNIMPLEMENTED();
+}
+/* Defined inside the Original's asm. */
+void isysSleepSubThread(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 int isysWakeupSubThread(unsigned char *o) {
     register int ra REGPIN("$31");
     int *w;
@@ -663,6 +674,7 @@ int isysWakeupSubThread(unsigned char *o) {
         return w[7];
     }
 }
+#endif
 
 void *isysGetThisSubThread(void) { return D_00040FA0; }
 
@@ -769,6 +781,12 @@ void isysSleepSubThreadM(int arg0) {
     }
 }
 
+#ifdef TARGET_PC
+void isysJumpSubThread(void *fn, int arg)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void isysJumpSubThread(void *fn, int arg) {
     char *th = isysGetThisSubThread();
     SubWork *w;
@@ -810,6 +828,7 @@ void isysJumpSubThread(void *fn, int arg) {
                          "nop\n"
                          ".set reorder\n");
 }
+#endif
 
 int isysGetSubThreadWorkSize(int size)
 {
