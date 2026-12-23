@@ -1,4 +1,0 @@
-void InitAnimationData(void)
-{
-
-}
