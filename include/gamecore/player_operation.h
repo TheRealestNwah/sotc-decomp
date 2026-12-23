@@ -3,6 +3,7 @@
 #ifndef GAMECORE_PLAYER_OPERATION_H
 #define GAMECORE_PLAYER_OPERATION_H
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
@@ -167,7 +168,7 @@ extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
 extern char *GetLayoutClass(void *);
-extern char *GetScriptLayoutClass(int);
+extern ScriptLayout *GetScriptLayoutClass(int);
 extern void SetScriptLayoutObjLetterProcMode(int, int);
 extern void *_SCRMallocAlign(int, int, int);
 extern void scrRunM(int);
@@ -333,7 +334,7 @@ extern void setPlayerGrip(float);
 extern int SCRSetupWeaponPlayer(void *, int);
 extern void SetCharacterObjParentPointXZFitGpChangeJudgeFunc(void *, void *, int);
 extern void SetCharacterObjParentPlaneDiscontinuousJudgeFunc(void *, void *);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initWeapon(void);
 extern int getEditWorkInitData(int);
 extern void constructor_nico_sight_on(void *);
@@ -413,7 +414,7 @@ extern int ScriptRequestEffectDef_ICOSWORDHIT_DIVE;
 extern int ScriptRequestEffectDef_POSE_SWORDHIT_DIVE;
 extern int ScriptRequestEffectDef_SWORDHIT_DIVE;
 extern char *WeaponList_SWORD;
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void isysJumpSubThread(void (*)(void), void *);
 extern void SetLayoutObjDebugResetFunc(void *, void (*)(void));

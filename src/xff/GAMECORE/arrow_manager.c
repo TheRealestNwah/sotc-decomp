@@ -3,6 +3,7 @@
 
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "gamecore/arrow_manager.h"
 #include "vu0.h"
 
@@ -80,11 +81,11 @@ extern int CheckDemoCameraOrientFinished(void *);
 extern void FinishDemoCameraOrient(void *);
 extern void *_SCRStartLwsDemoOrient(void *, void *, void *, int);
 extern ObjLayout *GetLayoutClass(void *);
-extern char *GetScriptLayoutClass(void *);
+extern ScriptLayout *GetScriptLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern int *_SCRMallocAlign(int, int, int);
 extern void *SCRGetFirstObj(void *);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void SetCharacterObjDemoMotionMode(void *, void *, void *, float);
 extern void SetScriptObjDeleteCallBackFunc(int, void *, void *);
 extern void gStatUnloadHorseChara(void);
@@ -102,7 +103,7 @@ extern void UpdateLayoutClassGeometry(void *);
 extern void ParentLayoutObj(void *, void *);
 extern int _SCRSetupLWS(int, void *, void *, void *, int);
 extern void _SCRStartLWS(int, int, int, int *);
-extern char *GetScriptAnimationClass(int);
+extern ScriptAnimation *GetScriptAnimationClass(int);
 extern void SCRSetLWSGeometry(int, int, void *, void *);
 extern void GetGeometryPointerPosition(void *, void *);
 extern void GetGeometryPointerQuaternion(void *, void *);
@@ -231,7 +232,7 @@ void st_activedemo(void **d)
     {
       obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
-    *((int *) (GetScriptCharacterClass(obj) + 0x1204)) = 1;
+    GetScriptCharacterClass(obj)->demo = 1;
     SetCharacterObjDemoMotionMode(obj, &e->b, *((void **) ((char *)GetLayoutClass(th) + 0x134)), 0.0f);
     isysAddGroupWithLinkParam(obj, d[0], 0, 0);
   }
@@ -262,7 +263,7 @@ void st_activedemo(void **d)
       obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     }
     SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
-    *((int *) (GetScriptCharacterClass(obj) + 0x1204)) = 0;
+    GetScriptCharacterClass(obj)->demo = 0;
   }
 
   isysRequestDeleteObj(d[1]);
@@ -295,7 +296,7 @@ static void activeDemoDeleteCallBack(void *unused, void **d)
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
-        *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 0;
+        GetScriptCharacterClass(obj)->demo = 0;
     }
     isysRequestDeleteObj(d[1]);
     FinishDemoCameraOrient(d[0]);
@@ -317,14 +318,14 @@ void demo_last_battle1(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x43);
-    char *c;
+    ScriptLayout *c;
     int *m;
 
-    *(int *)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     c = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 0x10, 0x10);
-    *(int **)(c + 0x2D8) = m;
+    c->work = m;
     m[2] = (int)lastBattleDemoEnd;
     m[3] = (int)lastBattleDemoSetPos;
     isysJumpSubThread((void (*)(void))st_activedemo, m);
@@ -663,7 +664,7 @@ static void arrowManagerThread(void)
                         switch (a->result) {
                         case 0:
                         case 1:
-                            if (*(signed char *)(GetScriptAnimationClass(B_001889A0.expHit) + 0x364) != 1)
+                            if (GetScriptAnimationClass(B_001889A0.expHit)->state != 1)
                                 _SCRStartLWS(B_001889A0.expHit, -1, 1, 0);
                             SCRSetLWSGeometry(B_001889A0.expHit, 0, &u.v[1], a);
                             _SCRStartLWS(B_001889A0.expHit, -1, 6, 0);

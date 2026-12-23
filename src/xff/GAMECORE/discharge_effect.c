@@ -1,4 +1,5 @@
 /* The discharge special effect: a ring of electric arcs around a point. */
+#include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
 #include "vu0.h"
@@ -64,7 +65,7 @@ extern void _SCRStartLWS(int, int, int, int);
 extern void SCRSetLWSGeometry(int, int, void *, void *);
 extern int GetLayoutClass(int);
 extern void SetLayoutClassScaleElem(int, void *, int);
-extern char *GetScriptAnimationClass(int);
+extern ScriptAnimation *GetScriptAnimationClass(int);
 extern char *iosgluGetCameraContext(void);
 extern int clipByMinMaxCube(Vec4 *, Vec4 *, char *);
 extern int *getFogUnderWater(void);
@@ -154,11 +155,11 @@ void dischargeMain(char *obj)
     __asm__ __volatile__("" : : : "memory"); /* keeps the scale copy ahead of the call's argument setup */
     SetLayoutClassScaleElem(GetLayoutClass(w->lws), &scl, 0);
     if (w->ratio == 0.0f) {
-        if (*(signed char *)(GetScriptAnimationClass(w->lws) + 0x364) != 1)
+        if (GetScriptAnimationClass(w->lws)->state != 1)
             _SCRStartLWS(w->lws, -1, 1, 0);
         return;
     }
-    if (*(signed char *)(GetScriptAnimationClass(w->lws) + 0x364) != 5)
+    if (GetScriptAnimationClass(w->lws)->state != 5)
         _SCRStartLWS(w->lws, -1, 5, 0);
     pos.q = at->q;
     pos.f[1] += w->ratio * d->height;

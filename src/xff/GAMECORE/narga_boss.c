@@ -2,13 +2,14 @@
 
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/narga_boss.h"
 
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -17,7 +18,7 @@ extern int SCRGetSizeOfBossWork(void *);
 extern int SCRCharaInitBossWork(int, void *);
 extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
-extern char *GetScriptClass(void *);
+extern ScriptClass *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
 extern void setRealColJudgeFunc(void *, void (*)(void));
 extern void setRotColCheckWormCtrlWork(void *, int);
@@ -90,24 +91,24 @@ void nico_nargaBossStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x5AF3);
-    char *c;
+    ScriptCharacter *c;
     NargaWork *w;
     char *worm;
     int r;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (NargaWork *)_SCRMallocAlign(part, sizeof(NargaWork), 0x10);
-    *(NargaWork **)(c + 0x1200) = w;
+    c->work = w;
     worm = (char *)w + 0x3D20;
     r = SCRCharaInitBossWork(part, th);
     w->boss = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     w->wayAttr = 0;
-    initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
+    initScriptDataSystem(th, GetScriptClass(th)->scriptData);
     setRealColJudgeFunc(&w->script, func_0006DFF0);
     setRotColCheckWormCtrlWork(worm, 1);
     setObstacleWormCtrlWork(worm, 1);

@@ -3,6 +3,7 @@
 
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/guard.h"
 #include "gamecore/guard_work.h"
@@ -67,8 +68,8 @@ extern int iosCreatePartition(void *, int);
 extern ObjLayout *GetLayoutClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern int *GetAnimationClass(void *);
-extern char *GetScriptClass(void *);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptClass *GetScriptClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
 extern char *_SCRMallocAlign(int, int, int);
 extern void *memset(void *, int, unsigned int);
@@ -227,18 +228,18 @@ void nico_guardAStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CE3);
-    char *c;
+    ScriptCharacter *c;
     GuardWork *w;
     char *pw;
     char *hc;
     float v[4];
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (GuardWork *)_SCRMallocAlign(part, sizeof(GuardWork), 0x10);
-    *(GuardWork **)(c + 0x1200) = w;
+    c->work = w;
     hc = w->human;
     pw = w->path;
     CharaCtrlResetCtrlStatus(th);
@@ -247,7 +248,7 @@ void nico_guardAStart(void)
     v[3] = 1.0f;
     setAttainRangeData(pw, v, 0.0f, 0.5f, 3.1415926f, 10.0f);
     setCreateTempAttain(pw, 0);
-    createHumanCtrlWork(th, hc, *(unsigned int **)(GetScriptClass(th) + 0x44), pw);
+    createHumanCtrlWork(th, hc, (unsigned int *)GetScriptClass(th)->controlData, pw);
     setAttainModePathWork(pw, 0);
     setFollowModePathWork(pw, 1);
     _setExecBaseMoveWork(hc, 1);
@@ -299,7 +300,7 @@ static void func_00056408(GuardSideWork *ai)
     range[3] = 1.0f;
     setAttainRangeData(path, range, 0.0f, 1.0f, 3.1415926f, 10.0f);
     setCreateTempAttain(path, 0);
-    createHumanCtrlWork(thread, human, *(unsigned int **)(GetScriptClass(thread) + 0x44), path);
+    createHumanCtrlWork(thread, human, (unsigned int *)GetScriptClass(thread)->controlData, path);
     setAttainModePathWork(path, 0);
     setFollowModePathWork(path, 1);
     _setExecBaseMoveWork(human, 1);
@@ -318,15 +319,15 @@ void nico_guardBStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
-    char *c;
+    ScriptCharacter *c;
     GuardSideWork *w;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
-    *(GuardSideWork **)(c + 0x1200) = w;
+    c->work = w;
     CharaCtrlResetCtrlStatus(th);
     func_00056408(w);
     w->yaw = 1.0471975803375244f;
@@ -340,15 +341,15 @@ void nico_guardDStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x3CF3);
-    char *c;
+    ScriptCharacter *c;
     GuardSideWork *w;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
-    *(GuardSideWork **)(c + 0x1200) = w;
+    c->work = w;
     CharaCtrlResetCtrlStatus(th);
     func_00056408(w);
     w->yaw = -1.0471975803375244f;

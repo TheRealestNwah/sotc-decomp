@@ -1,5 +1,6 @@
 /* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
+#include "script_class.h"
 #include "gamecore/demo_end.h"
 
 extern int *GameObject_HORSE_B;
@@ -29,7 +30,7 @@ extern void StartEndTelop(float);
 
 extern void endBossDeathEffect(void);
 extern void FinishDemoCameraOrient(int);
-extern char *GetScriptCharacterClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void PauseGame(int);
 extern void ReleaseGame(int);
 extern int SetCharacterObjDemoMotionMode(int, int, int, float);
@@ -53,7 +54,7 @@ extern int *GameObject_PLAYER_A_DEMO_MORPH;
 extern int *GameObject_SHARMAN;
 #define STOP(o, f) \
     SetCharacterObjDemoMotionMode((o)[2], 0, 0, f); \
-    *(int *)(GetScriptCharacterClass((o)[2]) + 0x1204) = 0
+    GetScriptCharacterClass((o)[2])->demo = 0
 extern int AdpcmSeq_DEMO_ED3_C1;
 extern char *SDemoStationedMotOriData_ENDDEMO2_CAMERA, *SDemoStationedMotOriData_ENDDEMO2_PLAYER,
     *SDemoStationedMotOriData_ENDDEMO2_HORSE, *SDemoStationedMotOriData_ENDDEMO2_GIRL,
@@ -69,7 +70,7 @@ extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
-extern char *GetScriptLayoutClass(int);
+extern ScriptLayout *GetScriptLayoutClass(int);
 extern char *GetLayoutClass(int);
 extern void SetScriptLayoutObjLetterProcMode(int, int);
 extern int *_SCRMallocAlign(void *, int, int);
@@ -141,7 +142,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 #define SETUP_func_0004FC58(o, d)                                                                        \
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;                                                 \
+    GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 #define SETUPG_func_0004FC58(g, d)            \
@@ -162,7 +163,7 @@ extern int *GameObject_BIRD_B_DEMO, *GameObject_BIRD_C_DEMO, *GameObject_BIRD_D_
 extern int *GameObject_PLAYER_A_DEMO, *GameObject_DEMO_END3_STARTER;
 #define END(o, f) \
     SetCharacterObjDemoMotionMode((o)[2], 0, 0, f); \
-    *(int *)(GetScriptCharacterClass((o)[2]) + 0x1204) = 0
+    GetScriptCharacterClass((o)[2])->demo = 0
 extern int AdpcmSeq_DEMO_ED5_C1, AdpcmSeq_DEMO_ED7_C2, AdpcmSeq_DEMO_ED8_C11, AdpcmSeq_DEMO_ED8_C18;
 extern char *SDemoStationedMotOriData_ENDDEMO3_CAMERA, *SDemoStationedMotOriData_ENDDEMO3_PLAYER,
     *SDemoStationedMotOriData_ENDDEMO3_HORSE, *SDemoStationedMotOriData_ENDDEMO3_GIRL,
@@ -179,7 +180,7 @@ extern char *SDemoStationedMotOriData_ENDDEMO3_CAMERA, *SDemoStationedMotOriData
     *SDemoStationedMotOriData_ENDDEMO3_BIRD_G, *SDemoStationedMotOriData_ENDDEMO3_BIRD_H,
     *SDemoStationedMotOriData_ENDDEMO3_LWS;
 #define SETUP_func_00050678(o, d)                                                                        \
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;                                     \
+    GetScriptCharacterClass(o)->demo = 1;                                     \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 #define SETUPG_func_00050678(g, d)            \
@@ -230,7 +231,7 @@ void demo_end2(void)
     int starter = GameObject_DEMO_END2_STARTER[2];
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x47);
-    char *lc;
+    ScriptLayout *lc;
     int *m;
     int cam;
     char *lay;
@@ -238,11 +239,11 @@ void demo_end2(void)
     int o;
     int frame;
 
-    *(void **)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    *(void * *)&GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     lc = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 0x14, 0x10);
-    *(int **)(lc + 0x2D8) = m;
+    lc->work = m;
     m[3] = 0;
     endingflowStartAdpcmSeq(seq);
     m[4] = 0;
@@ -254,8 +255,8 @@ void demo_end2(void)
         scrRun();
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
-    if (*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2]) + 0x2DC) != 0)
-        f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2]) + 0x2DC)) + 0x10);
+    if (GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data != 0)
+        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END2_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
@@ -351,7 +352,7 @@ void demo_end3(void)
     int starter = GameObject_DEMO_END3_STARTER[2];
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x47);
-    char *lc;
+    ScriptLayout *lc;
     int *m;
     int cam;
     char *lay;
@@ -359,11 +360,11 @@ void demo_end3(void)
     int o;
     int frame;
 
-    *(void **)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    *(void * *)&GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     lc = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 0x14, 0x10);
-    *(int **)(lc + 0x2D8) = m;
+    lc->work = m;
     m[3] = 0;
     m[4] = 0;
     endingflowStartAdpcmSeq(seq);
@@ -375,8 +376,8 @@ void demo_end3(void)
         scrRun();
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
-    if (*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2]) + 0x2DC) != 0)
-        f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2]) + 0x2DC)) + 0x10);
+    if (GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data != 0)
+        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_END3_STARTER[2])->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO3_CAMERA + 4, *(int *)(lay + 0x134), th,

@@ -2,6 +2,7 @@
 
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "gamecore/omake_item.h"
 
 extern int D_0017AD3C;
@@ -13,7 +14,7 @@ extern char *GameObject_OP1_LEAF;
 extern char *GameObject_DEMO_OP1_STARTER;
 extern int D_0017AD48;
 extern int SetCharacterObjDemoMotionMode(void *, int, int, float);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void *SCRGetFirstObj(void *);
 extern void FinishDemoCameraOrient(void *);
 extern void demoManEnd(void *);
@@ -31,7 +32,7 @@ extern int opflowOpDeleteReq;
 extern char rootPtn[];
 extern int CheckDemoCameraOrientFinished(void *);
 extern ObjLayout *GetLayoutClass(void *);
-extern char *GetScriptLayoutClass(void *);
+extern ScriptLayout *GetScriptLayoutClass(void *);
 extern void PauseGame(int);
 extern void *PlayDemoCameraOrient(void *, int, int, void *, void *, float);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
@@ -135,16 +136,16 @@ void nico_delOmakeItem(void)
 static void func_00070E48(void *unused, void **demo)
 {
     SetCharacterObjDemoMotionMode(*(void **)(GameObject_BIRD_B_DEMO + 8), 0, 0, 0.0f);
-    *(int *)(GetScriptCharacterClass(*(void **)(GameObject_BIRD_B_DEMO + 8)) + 0x1204) = 0;
+    GetScriptCharacterClass(*(void **)(GameObject_BIRD_B_DEMO + 8))->demo = 0;
     SetCharacterObjDemoMotionMode(*(void **)(GameObject_GIRL_B + 8), 0, 0, 0.0f);
-    *(int *)(GetScriptCharacterClass(*(void **)(GameObject_GIRL_B + 8)) + 0x1204) = 0;
+    GetScriptCharacterClass(*(void **)(GameObject_GIRL_B + 8))->demo = 0;
     SetCharacterObjDemoMotionMode(*(void **)(GameObject_OP1_LEAF + 8), 0, 0, 0.0f);
-    *(int *)(GetScriptCharacterClass(*(void **)(GameObject_OP1_LEAF + 8)) + 0x1204) = 0;
+    GetScriptCharacterClass(*(void **)(GameObject_OP1_LEAF + 8))->demo = 0;
     if (D_0017AD48 != 0) {
         SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0, 0, 10.0f);
-        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER])) + 0x1204) = 0;
+        GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]))->demo = 0;
         SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]), 0, 0, 10.0f);
-        *(int *)(GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE])) + 0x1204) = 0;
+        GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]))->demo = 0;
     }
     isysRequestDeleteObj(demo[1]);
     FinishDemoCameraOrient(demo[0]);
@@ -157,7 +158,7 @@ void demo_op1(void)
     void *obj = *(void **)(GameObject_DEMO_OP1_STARTER + 8);
     void *th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x3B);
-    char *lc;
+    ScriptLayout *lc;
     void **m;
     void *cam;
     char *lay;
@@ -166,11 +167,11 @@ void demo_op1(void)
     void *o;
 
     /* The empty asm statements below keep each GameObject pointer in its own register (lui $v1, lw $v0), as the Original does. */
-    *(void **)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    *(void * *)&GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     lc = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 8, 0x10);
-    *(void ***)(lc + 0x2D8) = m;
+    lc->work = m;
     demoManBootRequest(obj);
     while (demoManBootChk(obj) != 1)
         scrRun();
@@ -179,31 +180,31 @@ void demo_op1(void)
     opflowSetDemoFrame(0.0f);
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
-    if (*(unsigned int **)(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) + 0x2DC) != 0)
-        f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8)) + 0x2DC)) + 0x10);
+    if (GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data != 0)
+        f = *(float *)(resourceData(GetScriptLayoutClass(*(void **)(GameObject_DEMO_OP1_STARTER + 8))->data) + 0x10);
     else
         f = 1.0f;
     g = &gcGlobalVar.objGroups[OBJ_PLAYER];
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO1_CAMERA + 4, *(int *)(lay + 0x134), th, *(void **)(GameObject_DEMO_OP1_STARTER + 8), f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     { void *t = SCRGetFirstObj(g); o = t; }
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
+    GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_PLAYER + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     o = SCRGetFirstObj(g + 4);
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
+    GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
+    GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
+    GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     { char *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
-    *(int *)(GetScriptCharacterClass(o) + 0x1204) = 1;
+    GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), 0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_OPDEMO1_LWS + 4, *(int *)((char *)GetLayoutClass(th) + 0x134), th);

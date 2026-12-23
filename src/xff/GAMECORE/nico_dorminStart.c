@@ -1,7 +1,9 @@
+#include "script_class.h"
+
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptCharacterClass(void *);
+extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern void CharaCtrlResetCtrlStatus(void *);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *_SCRMallocAlign(int, int, int);
@@ -23,15 +25,15 @@ void nico_dorminStart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x53);
-    char *c;
+    ScriptCharacter *c;
     char *w;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = _SCRMallocAlign(part, 0x20, 0x10);
-    *(char **)(c + 0x1200) = w;
+    c->work = w;
     CharaCtrlResetCtrlStatus(th);
     setPlayerHp(getPlayerMaxHp());
     setPlayerGrip(getPlayerMaxGrip());

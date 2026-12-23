@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
 #include "stage_layout.h"
@@ -234,8 +235,8 @@ extern int sePlayStageEnv(int, int, int);
 extern char *GetCharacterClass(int);
 extern char *GetLayoutClass(int);
 extern char **GetAnimationClass(int);
-extern char *GetScriptClass(int);
-extern char *GetScriptCharacterClass(int);
+extern ScriptClass *GetScriptClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern HorseWork *GetSCRCharaAIWorkPtr(int);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern char *_SCRMallocAlign(int, int, int);

@@ -739,7 +739,7 @@ void physicalOp(void)
     char *target = 0;
     float speed = 0.0f;
     float accel = 3.0f;
-    char *script;
+    ScriptLayout *script;
     ObjLayout *layout;
     int player;
     int ball;
@@ -752,7 +752,7 @@ void physicalOp(void)
     Matrix inv;
     Vec4 quat;
 
-    I(GetScriptLayoutClass(me), 0x2D4) = part;
+    GetScriptLayoutClass(me)->partition = part;
     SetScriptLayoutObjLetterProcMode(me, 1);
     script = GetScriptLayoutClass(me);
     P(script, 0x2D8) = _SCRMallocAlign(part, 0, 0x10);
@@ -1526,7 +1526,7 @@ static void func_00078168(PlayerWork *w)
   w->held.bowDone = 0;
   initWeapon();
   SCRPlayerGetWeapon(1);
-  *(int *)&w->param = getEditWorkInitData(*((int *) (GetScriptClass(th) + 0x40)));
+  *(int *)&w->param = getEditWorkInitData(GetScriptClass(th)->editData);
   w->lockFlyWeapon = 0;
   constructor_nico_sight_on(w->sightOn);
   constructor_double_spring_interp_cntrl(w->aimSpring, 0.0001f);
@@ -1661,7 +1661,7 @@ static void func_00078C58(void *o)
 static void T_00078DA0(void *obj)
 {
     PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
-    float *p = (float *)dldBase(*(unsigned int **)(GetScriptClass(ai->heldItem) + 0x48));
+    float *p = (float *)dldBase((unsigned int *)GetScriptClass(ai->heldItem)->scriptData);
     char *node;
     float d;
     int *mode;
@@ -2207,17 +2207,17 @@ void nico_playerstart(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x1CC3);
-    char *c;
+    ScriptCharacter *c;
     PlayerWork *w;
     char *wp;
     char *cc;
 
-    *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
+    GetScriptCharacterClass(th)->partition = part;
     CharaCtrlResetCtrlStatus(th);
     CharaCtrlResetAllScriptCtrlStatus(th);
     c = GetScriptCharacterClass(th);
     w = _SCRMallocAlign(part, sizeof(PlayerWork), 0x10);
-    *(char **)(c + 0x1200) = w;
+    c->work = w;
     wp = WeaponList_SWORD;
     *(char **)(GetCharacterClass(th) + 0x111C) = dldResolveIf((unsigned int *)(wp + 0x14));
     *(char **)(GetCharacterClass(th) + 0x1120) = dldResolveIf((unsigned int *)(wp + 0x18));

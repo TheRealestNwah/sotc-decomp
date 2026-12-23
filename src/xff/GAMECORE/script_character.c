@@ -1,5 +1,6 @@
 #include "gc_global.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/script_character.h"
 
@@ -9,7 +10,7 @@ extern ScriptVec4 YUnitVector;
 extern ScriptVec4 ZUnitVector;
 extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
-extern char *GetScriptAnimationClass(void *);
+extern ScriptAnimation *GetScriptAnimationClass(void *);
 extern char B_0018A680[];
 extern char RO_0017D150[];
 extern char ZeroPoint[];
@@ -209,17 +210,17 @@ end:
 /* Scale a layout using the animation frame. The operand order keeps
    the vector argument on the stack across the link traversal. */
 
-static void func_000421F8(char *o, float *vec)
+static void func_000421F8(ObjCharacter *o, float *vec)
 {
     struct { s128 tmp; s128 frame; char pad[0x20]; s128 anim; char pad2[0x20]; s128 res; } v;
     int node;
-    char *cls;
+    ScriptAnimation *cls;
     char *fp;
     int *list;
     int n;
     int i;
 
-    node = GetTwoWayLinkNext(o + 0x10C);
+    node = GetTwoWayLinkNext((char *)o + 0x10C);
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%3)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
@@ -233,20 +234,20 @@ static void func_000421F8(char *o, float *vec)
                          "vmul.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%2)\n"
                          :
-                         : "r"(vec), "r"(&v.tmp), "r"(o + 0x4F0), "r"(o + 0xA0), "r"(o + 0x4E0)
+                         : "r"(vec), "r"(&v.tmp), "r"(o->motionShift), "r"(o->inverseScale), "r"(o->motionPos)
                          : "memory");
     while (node != 0) {
         cls = GetScriptAnimationClass((void *)GetTwoWayLinkData(node));
         if (cls != 0) {
-            fp = o + 0x1C0;
-            list = *(int **)(cls + 0x338);
-            n = **(int **)(cls + 0x328);
+            fp = o->anim;
+            list = *(int **)&cls->objects;
+            n = **(int **)&cls->sheet;
             for (i = 0; --n != -1; i++) {
                 int e = *list;
 
                 list += 2;
                 if (e != 0 && strcmp(GetLayoutClass((void *)e)->name, RO_0017D150) == 0) {
-                    GetObjectAnimationFloatFrame(&v.frame, *(int *)(cls + 0x334), i, *(float *)(fp + 8), *(float *)(fp + 0xC));
+                    GetObjectAnimationFloatFrame(&v.frame, cls->animation, i, *(float *)(fp + 8), *(float *)(fp + 0xC));
                     vu0_mul3(&v.res, vec, &v.anim);
                     SetLayoutClassScaleElem(o, &v.res, 1);
                     return;
@@ -261,26 +262,26 @@ static void func_000421F8(char *o, float *vec)
 void nico_parentAndScaleSync(void)
 {
     void *th = isysGetThisSubThread();
-    ScriptCharacterWork *ch = (ScriptCharacterWork *)GetCharacterClass(th);
-    ScriptLayout *lay = (ScriptLayout *)GetLayoutClass(th);
-    void *parent = GetGeometryPointerObject(lay->geo);
+    ObjCharacter *ch = GetCharacterClass(th);
+    ObjLayout *lay = GetLayoutClass(th);
+    void *parent = GetGeometryPointerObject(lay->parentPoint);
     ScriptVector base;
     ScriptVector s;
 
     if (parent != 0)
         SendCharaMotionSyncStartMsg(th, parent);
-    if (lay->parent != 0) {
+    if (lay->hasParent != 0) {
         SCRSimpleExecCharaGeometry(th);
         SCRSimpleExecCharaGeometry(th);
     } else
         parent = 0;
-    base.q = ch->scale.q;
+    base.q = *(s128 *)ch->scale;
     if (parent != 0) {
-        ScriptLayout *my = (ScriptLayout *)GetLayoutClass(th);
-        ScriptLayout *pl = (ScriptLayout *)GetLayoutClass(parent);
+        ObjLayout *my = GetLayoutClass(th);
+        ObjLayout *pl = GetLayoutClass(parent);
 
         for (;;) {
-            vu0_mul3(s.f, base.f, pl->scale.f);
+            vu0_mul3(s.f, base.f, pl->scale);
             SetLayoutClassScaleElem(my, s.f, 1);
             scrRun();
         }
@@ -781,7 +782,7 @@ void _SCRStartLWS(void *o, int a, int b, int *done)
         return;
     PlayScriptAnimationSequence(o, 0, a, b);
     if (done != 0) {
-        *(int *)(GetScriptAnimationClass(o) + 0x348) = (int)done;
+        *(int *)&GetScriptAnimationClass(o)->done = (int)done;
         *done = 0;
     }
     ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.gameDelta, gcGlobalVar.gameRate);
@@ -793,7 +794,7 @@ void _SCRStartLWSIgnorePause(void *o, int a, int b, int *done)
         return;
     PlayScriptAnimationSequence(o, 0, a, b);
     if (done != 0) {
-        *(int *)(GetScriptAnimationClass(o) + 0x348) = (int)done;
+        *(int *)&GetScriptAnimationClass(o)->done = (int)done;
         *done = 0;
     }
     ExecObjectAnimation(o, get_main_cameraman_camera_obj(), gcGlobalVar.realDelta, gcGlobalVar.realRate);

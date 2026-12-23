@@ -1,6 +1,7 @@
 #ifndef GAMECORE_WEAKPOINT_EFFECT_H
 #define GAMECORE_WEAKPOINT_EFFECT_H
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
 
@@ -116,24 +117,6 @@ typedef struct {
     int values[2];
 } SheetList;
 
-typedef struct {
-    int id;
-    int *ptr;
-} LightEnt;
-
-typedef struct {
-    int n;
-    char pad4[0x14];
-    char *types;
-} LightHdr;
-
-typedef struct {
-    char pad[0x328];
-    LightHdr *hdr;
-    char pad32C[0xC];
-    LightEnt *ents;
-} AnimCls;
-
 typedef union {
     float f;
     int i;
@@ -230,7 +213,7 @@ extern void *_SCRSetupLWSIgnorePause(void *, int, void *, void *, void *);
 extern void _SCRStartLWSIgnorePause(void *, int, int, int);
 extern int *_SCRMallocAlign(void *, int, int);
 extern int _SCRStartLwsDemoOrient(int, char *, int, int);
-extern AnimCls *GetScriptAnimationClass(void *);
+extern ScriptAnimation *GetScriptAnimationClass(void *);
 extern void SetGameLightUserParam(void *, void *);
 extern void SetGameLightUserFunc(void *, void *);
 extern int chkBossWeakTexExist(int);
@@ -255,8 +238,8 @@ extern void createParamMenu(void *, int);
 extern char *GetDamageClass(void *);
 extern char *GetCharacterClass(void *);
 extern char *GetLayoutClass(void *);
-extern char *GetScriptLayoutClass(int);
-extern char *GetScriptCharacterClass(int);
+extern ScriptLayout *GetScriptLayoutClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern char *bossStatGetActiveBoss(void);
 extern void setBossDeathEffect(int, int, float);
 extern void fsEffectCreateSetScriptSheetSeg(void *, void *, char *);

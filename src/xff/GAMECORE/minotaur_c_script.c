@@ -6,6 +6,7 @@
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "script_class.h"
 #include "vu0.h"
 #include "gamecore/minotaur_c_script.h"
 
@@ -83,7 +84,7 @@ extern void *initScriptLayoutObj(void *, int, MParam *, int, int, void *, int);
 extern int isysAddGroupWithLinkParam(void *, void *, int, int);
 extern int arrowFilter(void *surface);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptLayoutClass(void *);
+extern ScriptLayout *GetScriptLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern char *_SCRMallocAlign(int, int, int);
 
@@ -884,14 +885,14 @@ void nico_missile1start(int arg)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, 0x53);
-    char *c;
+    ScriptLayout *c;
     char *w;
 
-    *(int *)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     c = GetScriptLayoutClass(th);
     w = _SCRMallocAlign(part, 0x20, 0x10);
-    *(char **)(c + 0x2D8) = w;
+    c->work = w;
     *(int *)(w + 0x10) = arg;
     isysJumpSubThread(T_0006CF58, w);
 }

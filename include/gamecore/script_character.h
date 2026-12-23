@@ -25,19 +25,6 @@ typedef struct {
 } TexAlphaAnim;
 
 typedef struct {
-    char pad[0x90];
-    ScriptVector scale;
-} ScriptCharacterWork;
-
-typedef struct {
-    char pad[0x90];
-    ScriptVector scale;
-    char padA0[0xC0 - 0xA0];
-    char geo[0x124 - 0xC0];
-    int parent;
-} ScriptLayout;
-
-typedef struct {
     int id;
     void *ptn;
     int a;
@@ -50,17 +37,6 @@ typedef struct {
     int g;
     int h;
 } ScriptLWSSetup;
-
-typedef struct {
-    char pad0[0x170];
-    float ignorePauseA;
-    float ignorePauseB;
-    char pad178[8];
-    float animA;
-    float scale;
-    char pad188[0x270 - 0x188];
-    char objectLinks[0x18];
-} ScriptCharacterGlobals;
 
 int _SCRGetCollisionTwoBoneRay(void *out, int nodeB, int nodeA, void *cb, int chr, void *f1, void *f2);
 void nico_parentAndScaleSync(void);

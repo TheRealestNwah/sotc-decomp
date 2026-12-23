@@ -118,7 +118,7 @@ void SCRPlayerGetWeapon(int weapon)
 
     if (obj == 0)
         return;
-    while (*(int *)(GetScriptCharacterClass(obj) + 0x1200) == 0)
+    while (*(int *)&GetScriptCharacterClass(obj)->work == 0)
         scrRun();
     w = GetSCRCharaAIWorkPtr(obj);
     old = w->held.weapon;

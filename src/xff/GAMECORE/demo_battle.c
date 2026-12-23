@@ -1,5 +1,6 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_battle.h"
 
@@ -11,7 +12,7 @@ extern int B_0018AF64;
 extern int B_0018AF78;
 extern int SCRGetFirstObj(void *);
 extern void SetCharacterObjDemoMotionMode(int, int, int, float);
-extern char *GetScriptCharacterClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void isysRequestDeleteObj(int);
 extern void FinishDemoCameraOrient(void *);
 extern int get_main_cameraman(void);
@@ -51,7 +52,7 @@ static void func_00060F78(void *unused, int *w)
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
-        *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 0;
+        GetScriptCharacterClass(obj)->demo = 0;
     }
     isysRequestDeleteObj(w[1]);
     FinishDemoCameraOrient((void *)w[0]);
@@ -69,7 +70,7 @@ extern char *B_0018AF6C;
 extern float B_0018AF7C;
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
-extern char *GetScriptLayoutClass(void *);
+extern ScriptLayout *GetScriptLayoutClass(void *);
 extern char *GetLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern int *_SCRMallocAlign(int, int, int);
@@ -114,7 +115,7 @@ void demo_battle(void)
 {
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(&rootPtn, 0x3B);
-    char *c;
+    ScriptLayout *c;
     int *m;
     char *tab;
     char *e;
@@ -128,11 +129,11 @@ void demo_battle(void)
     int idx;
     int skip;
 
-    *(int *)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     c = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 8, 0x10);
-    *(int **)(c + 0x2D8) = m;
+    c->work = m;
 
     tab = *(char **)(SH_StageDataDEFAULT + 0x10);
     B_0018AF78 = 0;
@@ -187,7 +188,7 @@ void demo_battle(void)
             obj = *(int *)(e + 8);
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
-        *(int *)(GetScriptCharacterClass(obj) + 0x1204) = 1;
+        GetScriptCharacterClass(obj)->demo = 1;
         SetCharacterObjDemoMotionMode(obj, (int)&ent->b, *(int *)(GetLayoutClass(th) + 0x134), 0.0f);
         isysAddGroupWithLinkParam(obj, m[0], 0, 0);
     }

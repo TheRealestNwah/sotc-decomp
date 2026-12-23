@@ -1,5 +1,6 @@
 /* The GAMECORE opening demo Source group (demo_op1_setHorseBridle .. demo_op2). */
 
+#include "script_class.h"
 #include "gc_global.h"
 #include "gamecore/demo_op1.h"
 
@@ -22,7 +23,7 @@ extern void ReleaseGame(int);
 extern void fadeOut(int, int, float);
 extern void setNowLoadingMessageDisplayFlag(int);
 extern int SetCharacterObjDemoMotionMode(int, int, int, float);
-extern SChara *GetScriptCharacterClass(int);
+extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void isysRequestDeleteObj(int);
 extern void FinishDemoCameraOrient(int);
 extern void SCRSetDispFlag(int, int);
@@ -30,7 +31,7 @@ extern void demoManEnd(int);
 extern void opflowOp2End(int);
 #define STOP(g, t)                                          \
     SetCharacterObjDemoMotionMode((g)->obj, 0, 0, t);       \
-    GetScriptCharacterClass((g)->obj)->i1204 = 0
+    GetScriptCharacterClass((g)->obj)->demo = 0
 extern int AdpcmSeq_DEMO_OP2_C1, AdpcmSeq_DEMO_OP2_C18, AdpcmSeq_DEMO_OP2_C28, AdpcmSeq_DEMO_OP2_C37;
 extern char *SDemoStationedMotOriData_OPDEMO2_CAMERA, *SDemoStationedMotOriData_OPDEMO2_PLAYER,
     *SDemoStationedMotOriData_OPDEMO2_HORSE, *SDemoStationedMotOriData_OPDEMO2_GIRL,
@@ -45,7 +46,7 @@ extern int DldSysUndefSymbol;
 extern char rootPtn[];
 extern int isysGetThisSubThread(void);
 extern void *iosCreatePartition(void *, int);
-extern char *GetScriptLayoutClass(int);
+extern ScriptLayout *GetScriptLayoutClass(int);
 extern char *GetLayoutClass(int);
 extern void SetScriptLayoutObjLetterProcMode(int, int);
 extern int *_SCRMallocAlign(void *, int, int);
@@ -88,7 +89,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 #define SETUP(o, d)                                                                        \
-    GetScriptCharacterClass(o)->i1204 = 1;                                                 \
+    GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), *(int *)(GetLayoutClass(th) + 0x134), 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
 /* The empty asm keeps the GameObject pointer in its own register, as the Original does (lui $v1, lw $v0). */
@@ -134,9 +135,9 @@ static void func_000715A0(int unused, Arg *a)
     STOP(GameObject_BIRD_B4_DEMO, 0.0f);
     STOP(GameObject_BIRD_B5_DEMO, 0.0f);
     SetCharacterObjDemoMotionMode(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), 0, 0, 10.0f);
-    GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]))->i1204 = 0;
+    GetScriptCharacterClass(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]))->demo = 0;
     SetCharacterObjDemoMotionMode(a->obj, 0, 0, 10.0f);
-    GetScriptCharacterClass(a->obj)->i1204 = 0;
+    GetScriptCharacterClass(a->obj)->demo = 0;
     isysRequestDeleteObj(a->del);
     FinishDemoCameraOrient(a->h);
     SCRSetDispFlag(StageLayout_HOME_STOP_LWS->disp, 1);
@@ -154,7 +155,7 @@ void demo_op2(void)
     int starter = GameObject_DEMO_OP2_STARTER->obj;
     int th = isysGetThisSubThread();
     void *part = iosCreatePartition(rootPtn, 0x3F);
-    char *lc;
+    ScriptLayout *lc;
     int *m;
     int cam;
     char *lay;
@@ -162,11 +163,11 @@ void demo_op2(void)
     int o;
     int r;
 
-    *(void **)(GetScriptLayoutClass(th) + 0x2D4) = part;
+    *(void * *)&GetScriptLayoutClass(th)->partition = part;
     SetScriptLayoutObjLetterProcMode(th, 1);
     lc = GetScriptLayoutClass(th);
     m = _SCRMallocAlign(part, 0xC, 0x10);
-    *(int **)(lc + 0x2D8) = m;
+    lc->work = m;
     B_0018B6A4 = 0;
     endingflowStartAdpcmSeq(seq);
     demoManBootRequest(starter);
@@ -175,8 +176,8 @@ void demo_op2(void)
     opflowOp2Start();
     cam = get_main_cameraman_camera_obj();
     lay = GetLayoutClass(th);
-    if (*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj) + 0x2DC) != 0)
-        f = *(float *)(resourceData(*(unsigned int **)(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj) + 0x2DC)) + 0x10);
+    if (GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data != 0)
+        f = *(float *)(resourceData(GetScriptLayoutClass(GameObject_DEMO_OP2_STARTER->obj)->data) + 0x10);
     else
         f = 1.0f;
     m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_OPDEMO2_CAMERA + 4, *(int *)(lay + 0x134), th,
