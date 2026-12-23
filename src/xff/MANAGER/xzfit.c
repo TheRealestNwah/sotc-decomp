@@ -37,8 +37,14 @@ extern void charrootdyn_getForceNoLimitMode(void *, void *);
 extern void charrootdyn_getNoLimitMode(void *, void *);
 extern void charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(void *, void *, void *, void *, void *, float, float);
 /* func_0006D2D0 calls the same function with its two floats before the last two pointers. */
+#ifdef TARGET_PC
+/* On x86 the arguments must be passed in the definition's order. */
+#define charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_Sl(a, b, c, x, y, d, e) \
+    charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(a, b, c, d, e, x, y)
+#else
 extern void charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_Sl(void *, void *, void *, float, float, void *, void *)
     __asm__("charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit");
+#endif
 extern void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(void *, void *, void *, void *, void *);
 extern void charrootdyn_getLocalOffsetFromParentGP(void *, void *, void *, void *);
 extern void charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
