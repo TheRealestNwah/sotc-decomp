@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/game_camera_param.h"
 
 /* Camera parameters: selects the parameter blocks that apply each frame and blends them. A call through a cast
@@ -126,22 +127,6 @@ void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt)
     func_000F2A40(a1);
 }
 
-static inline float dotXYZ(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 /* Finds the mode manager that best matches the collision under the look-at point. */
 char *get_best_mode_manager(char *list, char *a1, char *a2)
 {
@@ -201,7 +186,7 @@ char *get_best_mode_manager(char *list, char *a1, char *a2)
                                                        *(float *)(prm + 0xAC) * 0.0174532925f,
                                                        *(float *)(prm + 0xB0) * 0.0174532925f);
             GAMEUTIL_get_direction_by_yaw_pitch((void *)&dir, yaw, pitch);
-            d = dotXYZ((void *)&dir, (void *)&ref);
+            d = vu0_dot3((void *)&dir, (void *)&ref);
             if (max < d) {
                 best = m;
                 max = d;
