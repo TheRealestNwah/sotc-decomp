@@ -1,5 +1,6 @@
 /* Full-screen effects: feedback blur, brightness, front fog, fades, and the camera's motion blur.
  */
+#include "vu0.h"
 #include "manager/camera_blur.h"
 
 /* The part of the graphics environment that drawFrontFog reads. */
@@ -330,17 +331,6 @@ static inline void vu0ApplyMatrix(void *v, void *out, void *m)
                          : "memory");
 }
 
-static inline void vu0ScaleVector(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(v), "r"(s)
-                         : "memory");
-}
-
 /* Draws count rotated, scaled copies of the frame, each fainter than the last. */
 void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, float angle,
                 float zoom)
@@ -438,7 +428,7 @@ void screenBlur(int layer, int w, int h, int count, int dx, int dy, int alpha, f
             gsReg(0, 0x154);
             iosRotMatrixZ(mat, ang);
             for (k = 0; k < 4; k++) {
-                vu0ApplyMatrix(&v[k], &v[k], mat);
+                vu0_apply(&v[k], mat, &v[k]);
                 v[k][0] += ox;
                 v[k][1] += oy;
                 gsReg(3, ((uvs[k % 2][0] << 4) + 8) |
@@ -463,21 +453,7 @@ float GetBlurRadius(void *camera, float z, float x)
     float out[4] __attribute__((aligned(16)));
     float v[4] __attribute__((aligned(16))) = {x, RO_0013C9D0, z, 1.0f};
 
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%0)\n"
-                         "lqc2 vf15, 0x10(%0)\n"
-                         "lqc2 vf16, 0x20(%0)\n"
-                         "lqc2 vf17, 0x30(%0)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%1)\n"
-                         ".set reorder\n"
-                         :
-                         : "r"((char *)camera + 0xC0), "r"(out), "r"(v)
-                         : "memory");
+    vu0_apply(out, (char *)camera + 0xC0, v);
     return out[0] / out[3] - 2048.0f;
 }
 
@@ -537,7 +513,7 @@ void cameraBlur(int force, float speed)
     }
     zoom = GetBlurRadius(CAMERA, ABS(vu0Distance(CAMERA + 0x140, &B_00147A70)), 1.0f);
     vu0ApplyMatrix(&B_00147A70, &B_00147A70, CAMERA + 0x660);
-    vu0ScaleVector(&B_00147A70, &B_00147A70, 1.0f / B_00147A70.f[3]);
+    vu0_scale3(&B_00147A70, &B_00147A70, 1.0f / B_00147A70.f[3]);
     dx = -(int)(B_00147A70.f[0] - 2048.0f);
     dy = -(int)(B_00147A70.f[1] - 2048.0f);
     zoom = GetBlurRadius(CAMERA, ABS(vu0Distance(CAMERA + 0x140, &look)), 1.0f) / zoom;
@@ -681,6 +657,6 @@ float getBankAngle(char *camera, float *v)
 {
     BlurVec r;
 
-    vu0ApplyMatrix(v, &r, camera + 0x1A0);
+    vu0_apply(&r, camera + 0x1A0, v);
     return iosGetATan2fExact(r.f[1], r.f[0]) - 1.5707963f;
 }

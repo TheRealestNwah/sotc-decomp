@@ -1,5 +1,6 @@
 /* Screen-space shadows: the mask buffer, the models' shadow packets and the pass that darkens the
    screen. */
+#include "vu0.h"
 #include "manager/bg_end.h"
 #include "manager/camera_context.h"
 #include "manager/shadow.h"
@@ -61,34 +62,6 @@ extern int D_00136170; /* the mask was started this frame */
 extern int D_00136174; /* intensity */
 extern int D_00136178; /* debug */
 extern DrawContextSet *D_0013617C;
-
-static inline void transform(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         :
-                         : "r"(out), "r"(m), "r"(v)
-                         : "memory");
-}
-
-static inline void scale3(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in), "r"(s)
-                         : "memory");
-}
 
 /* Copies one surface over another, scaled. */
 static inline void copySurface(BgSurface *dst, BgSurface *src, int x, int y, int *clear, int *rgba)
@@ -292,8 +265,8 @@ void shadowDraw(void)
                         ShadowPosition position = {0.0f, 0.0f, D_00136150[i], 1.0f};
                         BgVec screen;
 
-                        transform(&position, matrix, &position);
-                        scale3(&position, &position, 1.0f / position.w);
+                        vu0_apply(&position, matrix, &position);
+                        vu0_scale3(&position, &position, 1.0f / position.w);
                         iosFTOI0Vector(&screen, &position);
                         spriteTexFast(rect.v[0], rect.v[1], rect.v[2], rect.v[3], screen.v[2], uv.v,
                                       &color.x, 1);

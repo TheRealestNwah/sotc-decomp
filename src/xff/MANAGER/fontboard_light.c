@@ -32,6 +32,7 @@
    own Placeholder symbols, which the Original references by name.
    Needs -fno-strict-aliasing (config/ee_cflags.json), from getAmbientColorC. */
 
+#include "vu0.h"
 #include "manager/fontboard_light.h"
 
 extern unsigned char D_001359F8[];
@@ -121,25 +122,6 @@ void setLightParam(LightParam *p)
     D_00135B50 = p->amb;
     func_00016710();
 }
-static inline void vecUnitW(Vec *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v) : "memory");
-}
-
-static inline void vecNormalize(Vec *dst, Vec *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) : "memory");
-}
-
 void setLight(void *colorMat, void *normalMat)
 {
     Vec dir[3];
@@ -148,23 +130,23 @@ void setLight(void *colorMat, void *normalMat)
     if (B_00148720[0])
         col[0].q = B_001486E0.q;
     else
-        vecUnitW(&col[0]);
+        vu0_clear(&col[0]);
     if (B_00148720[1])
         col[1].q = B_001486F0.q;
     else
-        vecUnitW(&col[1]);
+        vu0_clear(&col[1]);
     if (B_00148720[2])
         col[2].q = B_00148700.q;
     else
-        vecUnitW(&col[2]);
+        vu0_clear(&col[2]);
     if (B_00148720[3])
         col[3].q = B_00148710.q;
     else
-        vecUnitW(&col[3]);
+        vu0_clear(&col[3]);
     iosMakeLightColorMatrix(colorMat, &col[0], &col[1], &col[2], &col[3]);
-    vecNormalize(&dir[0], &B_001486B0);
-    vecNormalize(&dir[1], &B_001486C0);
-    vecNormalize(&dir[2], &B_001486D0);
+    vu0_normalize3(&dir[0], &B_001486B0);
+    vu0_normalize3(&dir[1], &B_001486C0);
+    vu0_normalize3(&dir[2], &B_001486D0);
     iosMakeNormalLightMatrix(normalMat, &dir[0], &dir[1], &dir[2], &dir[0]);
 }
 
@@ -219,33 +201,6 @@ static inline void getColor(float *dst, AmbGrid *g, int x, int z)
     dst[3] = pc[3];
 }
 
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf05, 0(%0)\n"
-                         "qmtc2.ni %2, vf06\n"
-                         "vmulx.xyzw vf05, vf05, vf06x\n"
-                         "sqc2 vf05, 0(%1)\n"
-                         : : "r"(src), "r"(dst), "r"(s) : "memory");
-}
-
-static inline void vecAdd(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "lqc2 vf06, 0(%2)\n"
-                         "vadd.xyzw vf07, vf05, vf06\n"
-                         "sqc2 vf07, 0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecSub(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "lqc2 vf06, 0(%2)\n"
-                         "vsub.xyzw vf07, vf05, vf06\n"
-                         "sqc2 vf07, 0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 int getAmbientColorC(float *col, float *pos)
 {
     volatile int grp;
@@ -292,7 +247,7 @@ int getAmbientColorC(float *col, float *pos)
 
         found = 0;
          ix = (int)(w * fx); iz = (int)(h * fz); 
-        vecSub(col, col, col);
+        vu0_sub4(col, col, col);
         getColor(c0, g, ix, iz);
         for (i = 0; i < 4; i++) {
             int x;
@@ -340,18 +295,18 @@ int getAmbientColorC(float *col, float *pos)
                     if (n == 0)
                         goto next;
                     getColor(c1, n, x, z);
-                    vecScale(c1, c1, wx * wz);
-                    vecAdd(col, col, c1);
+                    vu0_scale4(c1, c1, wx * wz);
+                    vu0_add4(col, col, c1);
                     found = 1;
                 } else {
                     getColor(c1, g, x, z);
-                    vecScale(c1, c1, wx * wz);
-                    vecAdd(col, col, c1);
+                    vu0_scale4(c1, c1, wx * wz);
+                    vu0_add4(col, col, c1);
                     found = 1;
                 }
             } else {
-                vecScale(c1, c0, wx * wz);
-                vecAdd(col, col, c1);
+                vu0_scale4(c1, c0, wx * wz);
+                vu0_add4(col, col, c1);
                 found = 1;
             }
         next:;
@@ -384,11 +339,7 @@ int getAmbientColor(float *c, float *pos)
 {
     float s = 0.0039215684f;
     int r = getAmbientColorC(c, pos);
-    __asm__ __volatile__("lqc2 vf05, 0(%0)\n"
-                         "qmtc2 %1, vf06\n"
-                         "vmulx.xyzw vf05, vf05, vf06x\n"
-                         "sqc2 vf05, 0(%0)\n"
-                         : : "r"(c), "r"(s) : "memory");
+    vu0_mulBy4(c, s);
     return r;
 }
 
@@ -551,16 +502,5 @@ void CopyAmbFromAmbdef(void)
 /* The first light's direction, normalized. */
 void getLightVector(void *a0)
 {
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%0)\n"
-        "vmul.xyz vf7, vf5, vf5\n"
-        "vmulax.w ACC, vf0, vf7x\n"
-        "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n"
-        "vrsqrt Q, vf0w, vf7w\n"
-        "vwaitq\n"
-        "vmulq.xyz vf5, vf5, Q\n"
-        "sqc2 vf5, 0x0(%1)\n"
-        ".set reorder\n"
-        : : "r"(&B_001486B0), "r"(a0) : "memory");
+    vu0_normalize3(a0, &B_001486B0);
 }
