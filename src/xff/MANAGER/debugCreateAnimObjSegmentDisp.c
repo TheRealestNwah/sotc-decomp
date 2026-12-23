@@ -1,4 +1,0 @@
-void debugCreateAnimObjSegmentDisp(void)
-{
-
-}
