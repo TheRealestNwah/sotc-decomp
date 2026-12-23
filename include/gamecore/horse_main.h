@@ -1,6 +1,7 @@
 #ifndef GAMECORE_HORSE_MAIN_H
 #define GAMECORE_HORSE_MAIN_H
 
+#include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
 #include "motion_class.h"
@@ -51,11 +52,6 @@ typedef struct {
     int pad0;
     unsigned int bits;
 } NodeDef;
-
-typedef struct {
-    int pad0[2];
-    int node;
-} FocusDef;
 
 typedef struct {
     char pad0[0xC];
@@ -200,18 +196,18 @@ extern NodeDef *MotRootHeightAdjustNodeDef_HORSE_FRONT_RIGHT;
 extern NodeDef *MotRootHeightAdjustNodeDef_HORSE_FRONT_LEFT;
 extern NodeDef *MotRootHeightAdjustNodeDef_HORSE_REAR_RIGHT;
 extern NodeDef *MotRootHeightAdjustNodeDef_HORSE_REAR_LEFT;
-extern FocusDef *SkelFocusDef_HORSEBone_KOSI;
-extern FocusDef *SkelFocusDef_HORSEBone_B_HIP_A_L;
-extern FocusDef *SkelFocusDef_HORSEBone_B_HIP_B_L;
-extern FocusDef *SkelFocusDef_HORSEBone_B_HIP_A_R;
-extern FocusDef *SkelFocusDef_HORSEBone_B_HIP_B_R;
-extern FocusDef *SkelFocusDef_HORSEBone_MUNE;
-extern FocusDef *SkelFocusDef_HORSEBone_F_KATA_L;
-extern FocusDef *SkelFocusDef_HORSEBone_F_JOWAN_L;
-extern FocusDef *SkelFocusDef_HORSEBone_F_KATA_R;
-extern FocusDef *SkelFocusDef_HORSEBone_F_JOWAN_R;
-extern FocusDef *SkelFocusDef_HORSEBone_KUBI_A;
-extern FocusDef *SkelFocusDef_HORSEBone_KUBI_B;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_KOSI;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_B_HIP_A_L;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_B_HIP_B_L;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_B_HIP_A_R;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_B_HIP_B_R;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_MUNE;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_F_KATA_L;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_F_JOWAN_L;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_F_KATA_R;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_F_JOWAN_R;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_KUBI_A;
+extern SkelFocusDef *SkelFocusDef_HORSEBone_KUBI_B;
 
 extern int isysGetThisSubThread(void);
 extern int *isysGroupForFirst(void *, int);

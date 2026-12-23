@@ -7,6 +7,8 @@
  * only match without type-based alias analysis.
  */
 
+#include "stage_layout.h"
+#include "skeleton.h"
 #include "motion_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -83,7 +85,7 @@ extern int ControlMode_PLAYER_RIDING_STD_BOW_NO_SYNC;
 extern int ControlMode_PLAYER_RIDING_STD_BOW_CANCEL;
 extern void GetMotionNodePos(void *, void *, int, int);
 extern char *GAMEUTIL_get_motion_kind(void *);
-extern int *SkelFocusDef_PLAYER_HEAD;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HEAD;
 extern int ControlMode_HORSE_WALK;
 extern int ControlMode_HORSE_TURN_WALK;
 extern int ControlMode_HORSE_RUN_N;
@@ -387,7 +389,7 @@ void GAMEUTIL_doit_col_plane_info_filter(ColPlaneInfoFilter *f, ColPlaneInfo *in
     if (type == 1) {
         target = 0;
         if (in->obj != 0) {
-            target = P(GetCharacterClass(in->obj), 0x578);
+            target = ((ObjCharacter *)GetCharacterClass(in->obj))->motion;
             if (target != 0 && ((U(target, 0x6C) >> 8) & 1) == type)
                 f->motion = target;
         }
@@ -600,7 +602,7 @@ int GAMEUTIL_get_obj_from_stagelayout_sheet(unsigned int *h)
     char *t = off != 0 ? *(char **)((char *)h - off) : 0;
     char *p;
     p = (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) + ((v >> 18) & 0xFFF) * *(int *)(*(char **)(t + 8) + 0xC) : 0;
-    return *(int *)(p + 0x48);
+    return ((StageLayout *)p)->obj;
 }
 
 #define NULL ((void *)0)
@@ -866,7 +868,7 @@ int GAMEUTIL_get_player_look_around_direction(float *out, void *obj)
         if (mk != 0) {
             flag = (((MotionDef *)mk)->flags68 >> 28) & 1;
             if (flag == isPlayer) {
-                r = GAMEUTIL_get_node_quaternion_posi_by_id(q, pos, obj, SkelFocusDef_PLAYER_HEAD[2]);
+                r = GAMEUTIL_get_node_quaternion_posi_by_id(q, pos, obj, SkelFocusDef_PLAYER_HEAD->node);
                 if (r == flag) {
                     vu0_axisY(out, q);
                     return r;

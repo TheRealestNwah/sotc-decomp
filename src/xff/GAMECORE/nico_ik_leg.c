@@ -1,6 +1,7 @@
 /* Leg IK of the bosses and creatures: places the feet on the ground or on a pinned target, solves the two leg joints,
  * and the neck and pin helpers around them, in Original order.
  * Built with -fno-strict-aliasing (config/ee_cflags.json). */
+#include "motion_class.h"
 #include "game_object.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -580,7 +581,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
     char *m = *ctrl;
     char *mot = m + 0x50;
     void *res = GetAnimObjResource(mot);
-    float cur = *(float *)((char *)ctrl + 8);
+    float cur = ((MotionState *)ctrl)->frame;
     float frame = GetMotionOptionNodeNextSwitchFrameDirectResource(cur, f->skeleton, res, node, 1);
     int wraps;
     int frames;
@@ -671,7 +672,7 @@ static float func_000372D8(float *out, IkLegWork *f, float *opt)
             vu0_add3(out, L.d80.f, out);
         }
         {
-            float rate = (float)*(int *)(*ctrl + 0x5C);
+            float rate = (float)((MotionDef *)*ctrl)->framesPerSecond;
 
             return ((frame + (wraps ? (float)frames : 0.0f)) - cur) * 30.0f / rate;
         }
@@ -1100,7 +1101,7 @@ static void func_00038238(IkLegWork *f, int keep, FootPrm *prm, float *quat, flo
                 CP(hold, cur);
                 *left = prm->holdTime;
                 *slip = 1.0f;
-                if (chr->accessSwitch && *(float *)((char *)chr + 0x1CC) != 0.0f) {
+                if (chr->accessSwitch && ((MotionState *)chr->anim)->prevFrame != 0.0f) {
                     *time = 0.0f;
                     if (dldResolve(&prm->effect))
                         func_00036200(obj, (char *)hit, q, (float *)plane, prm);
@@ -1239,7 +1240,7 @@ static inline float remainingTime(ObjCharacter *chr)
 {
     char *mot = chr->anim;
 
-    return ((float)GetMotionResourceFrames(*(char **)mot + 0x50) - *(float *)(mot + 8)) /
+    return ((float)GetMotionResourceFrames(*(char **)mot + 0x50) - ((MotionState *)mot)->frame) /
            (*(float *)((char *)chr + 0x6B0) * 30.0f);
 }
 

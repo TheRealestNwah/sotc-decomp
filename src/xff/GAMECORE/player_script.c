@@ -3,6 +3,8 @@
  * player_control.c, player_script.c and player_motion_shift.c reference each other's statics section-relative, like
  * one Original source file, but some of the calls between them are by name, which one C file cannot reproduce. */
 
+#include "script_class.h"
+#include "game_object.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -41,7 +43,7 @@ static inline int checkThroughObject(void *a, char *o)
 {
     char buf[0x50];
     if (o != 0) {
-        void *t = *(void **)(o + 8);
+        void *t = ((GameObject *)o)->obj;
         ObjLayout *lc;
         if (t == 0) return 0;
         lc = GetLayoutClass(a);
@@ -351,7 +353,7 @@ void getPlayerPosAfterXSeconds(void *obj, float *out, float t)
 /* Records the arrow's position. */
 void getArrowPos(void *arg0, s128 *arg1)
 {
-    if ((arg0 != NULL) && ((*(int *)((char *)(GetScriptCharacterClass(arg0)) + 0x1200)) != 0)) {
+    if ((arg0 != NULL) && (((ScriptCharacter *)GetScriptCharacterClass(arg0))->work != 0)) {
         GetSCRCharaAIWorkPtr(arg0)->arrowPos = (s128) *arg1;
     }
 }
@@ -359,7 +361,7 @@ void getArrowPos(void *arg0, s128 *arg1)
 /* Records the arrow's state. */
 void getArrowInfo(void *arg0, int arg1)
 {
-    if ((arg0 != 0) && ((*(void **)((char *)(GetScriptCharacterClass(arg0)) + 0x1200)) != 0)) {
+    if ((arg0 != 0) && (((ScriptCharacter *)GetScriptCharacterClass(arg0))->work != 0)) {
         GetSCRCharaAIWorkPtr(arg0)->arrowInfo = arg1;
     }
 }
@@ -538,7 +540,7 @@ int nico_CheckThroughObject(void *a, char *o)
 {
     char buf[0x50];
     if (o != 0) {
-        void *t = *(void **)(o + 8);
+        void *t = ((GameObject *)o)->obj;
         ObjLayout *lc;
         if (t == 0) return 0;
         lc = GetLayoutClass(a);
@@ -717,10 +719,10 @@ static void func_0007C1C0(void *c, char *o)
 {
     char *m;
 
-    if (*(int *)(o + 0xD8C) == 1) {
+    if (((PlayerWork *)o)->accumulateAttack == 1) {
         m = GAMEUTIL_get_motion_kind(c);
         if (!m || *(int *)(m + 0x90) != 0x31)
-            *(int *)(o + 0xD8C) = 0;
+            ((PlayerWork *)o)->accumulateAttack = 0;
     }
 }
 
@@ -1151,7 +1153,7 @@ void nico_setPlayerHorseBridle(void *actor)
 {
     void *horse = getHorse(actor);
     if (horse)
-        nico_setHorseRidingStatusForHorse(horse, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
+        nico_setHorseRidingStatusForHorse(horse, actor, SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017E250, 0.035f);
 }
 
 /* Short bridle in both hands. */
@@ -1199,7 +1201,7 @@ void nico_ChangePlayerHorseRidingControlWithParentObj(unsigned char *actor)
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
-        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
+        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017E250, 0.035f);
         work->riding = 1;
     }
 }
@@ -1209,15 +1211,15 @@ void nico_ChangePlayerHorseRidingControlWithVCol(unsigned char *actor)
 {
     char *character = (char *)GetCharacterClass(actor);
 
-    if (*(int *)(character + 0xF3C) != 0) {
-        char *geometry = character + 0xEF0;
+    if (((ClimbInfo *)((ObjCharacter *)character)->edgeInfo)->wall != 0) {
+        char *geometry = ((ClimbInfo *)((ObjCharacter *)character)->edgeInfo)->wallPoint;
         PlayerWork *work = GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
-        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
+        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017E250, 0.035f);
         work->riding = 1;
     }
 }
@@ -1227,15 +1229,15 @@ void nico_ChangePlayerHorseRidingControlWithHCol(unsigned char *actor)
 {
     char *character = (char *)GetCharacterClass(actor);
 
-    if (*(int *)(character + 0xFBC) != 0) {
-        char *geometry = character + 0xF70;
+    if (((FloorInfo *)((ObjCharacter *)character)->parentInfo)->found != 0) {
+        char *geometry = ((FloorInfo *)((ObjCharacter *)character)->parentInfo)->point;
         PlayerWork *work = GetSCRCharaAIWorkPtr(actor);
         void *parent = GetGeometryPointerObject(geometry);
         SendCharaControlChangeMsg(actor, (int)parent);
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
-        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
+        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017E250, 0.035f);
         work->riding = 1;
     }
 }
@@ -1258,7 +1260,7 @@ void nico_ForceChangePlayerHorseRidingControl(unsigned char *actor)
         SendCharaControlledChangeMsg(parent, actor, geometry);
         SendCharaAddMotionSyncStartMsg(actor, (int)parent);
         SendCharaNodeParentSetMsg(actor, GetGeometryPointerObject(geometry), 0x10000);
-        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017E250, 0.035f);
+        nico_setHorseRidingStatusForHorse(parent, actor, SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017E250, 0.035f);
         work->riding = 1;
     }
 }
@@ -1267,8 +1269,9 @@ void nico_ForceChangePlayerHorseRidingControl(unsigned char *actor)
 void nico_ChangePlayerHorseRidingParentWithVCol(void *o)
 {
     char *c = GetCharacterClass(o);
-    if (*(int *)(c + 0xF3C) != 0) {
-        SendCharaNodeParentSetMsg(o, GetGeometryPointerObject(c + 0xEF0), 0x10000);
+    if (((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->wall != 0) {
+        SendCharaNodeParentSetMsg(
+            o, GetGeometryPointerObject(((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->wallPoint), 0x10000);
         c = 0;
     }
 }

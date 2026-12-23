@@ -1,5 +1,6 @@
 /* GAMECORE Source group is_LwsOrientObj .. AI_GetBaseWorkSize (no Original file name known): the path-following
  * AI, its ribbon trails and the death tentacle. Built with -fno-strict-aliasing. */
+#include "game_object.h"
 #include "camera_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -902,7 +903,7 @@ static void func_00045F40(Strand *o, Spline *w)
 
 static inline s128 *layoutPos(char *obj)
 {
-    return (s128 *)((ObjLayout *)GetLayoutClass(*(int *)(obj + 8)))->worldPos;
+    return (s128 *)((ObjLayout *)GetLayoutClass((int)((GameObject *)obj)->obj))->worldPos;
 }
 
 /* The $t1 pin sets up AI_GetAccelC3XYZ's sixth argument first, o is pinned to $s3, new_var breaks the w->endVel
@@ -1561,7 +1562,7 @@ static void func_00047D88(Strand *o)
             qa2 = vu0_dist3b(qc, p60);
             qa2 = qa2 / o->pathSpeed;
             w->duration = qa2;
-            lim2 = *(float *)(gv + 0x190) * o->speed;
+            lim2 = ((GcGlobalVar *)gv)->animeDelta * o->speed;
             w->elapsed = lim2;
             if (lim2 <= qa2)
                 goto found;

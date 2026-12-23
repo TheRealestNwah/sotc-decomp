@@ -101,8 +101,8 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
 
 int chkMotionList(void *motion, char *list)
 {
-    int count = *(int *)(list + 0xC);
-    unsigned int *refs = *(unsigned int **)(list + 0x10);
+    int count = ((DldModule *)list)->count;
+    unsigned int *refs = (unsigned int *)((DldModule *)list)->data;
     int i;
 
     for (i = 0; i < count; i++, refs++) {

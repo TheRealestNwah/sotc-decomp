@@ -3,6 +3,7 @@
 #ifndef GAMECORE_PLAYER_OPERATION_H
 #define GAMECORE_PLAYER_OPERATION_H
 
+#include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
 #include "damage_class.h"
@@ -231,8 +232,8 @@ extern int ControlMode_HORSE_DEATH;
 extern int ControlMode_HORSE_DEATH_DOWN;
 extern void SetScriptAnimationObjAccessSwitch(void *, int);
 extern int ScriptAnimationObjDef_TORCH_LOOP;
-extern char *SkelFocusDef_PLAYER_SWORD;
-extern char *SkelFocusDef_PLAYER_SWORDTOP;
+extern SkelFocusDef *SkelFocusDef_PLAYER_SWORD;
+extern SkelFocusDef *SkelFocusDef_PLAYER_SWORDTOP;
 extern float IdentityQuaternion[];
 extern float ZeroPoint[];
 extern void *_SCRSetupLWSWithTargetNodeParent(int, void *, int);
@@ -353,7 +354,7 @@ extern int GAMEUTIL_get_sight_on_reverse_cntrlUD_bool(void);
 extern float GAMEUTIL_get_sight_on_angle_vel_ratio_float(void);
 extern void set_option_parameter_nico_sight_on(void *, int, int, float);
 extern int SkelFocusDef_PLAYER_HAND_A_R;
-extern int *SkelFocusDef_PLAYER_HAND_A_L;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HAND_A_L;
 extern int ScriptAnimationObjDef_ARROW_LOOP;
 extern int ScriptAnimationObjDef_ARROW_SOUND_LOOP;
 extern int ScriptAnimationObjDef_ARROW_EXP_LOOP;

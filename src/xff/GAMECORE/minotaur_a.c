@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
+#include "skeleton.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -110,7 +111,7 @@ extern void StabilizeToYRotQuaternion(Vec4 *);
 extern void ForceUnparentLayoutObj(int);
 extern void SCRSetLWSGeometryWithZY(int, int, Vec4 *, Vec4 *, Vec4 *);
 extern void _SCRStartLWS(int, int, int, int);
-extern char *SkelFocusDef_MINOTAUR_SWORD;
+extern SkelFocusDef *SkelFocusDef_MINOTAUR_SWORD;
 extern Vec4 YUnitVector;
 extern int ScriptAnimationObjDef_MINO_C_WEAPON_DEFAULT;
 extern int ScriptAnimationObjDef_MINO_C_WEAPON_FALL;
@@ -221,7 +222,7 @@ static void func_0006B0A8(MinotaurCWork *w)
         updateScriptDataSystem(t);
         if (w->dropWeapon != 0) {
             isysRequestDeleteObj(w->weapon);
-            GetMotionNodeQuaternionPos(&q, &pos, th, *(int *)(SkelFocusDef_MINOTAUR_SWORD + 8), 1);
+            GetMotionNodeQuaternionPos(&q, &pos, th, SkelFocusDef_MINOTAUR_SWORD->node, 1);
             StabilizeToYRotQuaternion(&q);
             vu0_axisZ(&dir, &q);
             ForceUnparentLayoutObj(w->fallingWeapon);

@@ -174,17 +174,17 @@ void demo_op1(void)
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_HORSE + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { char *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
+    { GameObject *gg = GameObject_BIRD_B_DEMO; __asm__("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_BIRD_B + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { char *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
+    { GameObject *gg = GameObject_GIRL_B; __asm__("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_GIRL_B + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);
     isysAddGroupWithLinkParam(o, m[0], 0, 0);
-    { char *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = *(void **)(gg + 8); }
+    { GameObject *gg = GameObject_OP1_LEAF; __asm__("" : "+r"(gg)); o = gg->obj; }
     GetScriptCharacterClass(o)->demo = 1;
     SetCharacterObjDemoMotionMode(o, SDemoStationedMotOriData_OPDEMO1_LEAF + 4, (int)GetLayoutClass(th)->worldPos,
                                   0.0f);

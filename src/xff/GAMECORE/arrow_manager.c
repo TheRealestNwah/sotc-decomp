@@ -1,6 +1,8 @@
 /* The in-game demo playback thread, the last-battle demo callbacks, and the arrow manager: setup, the thread that
    runs every arrow in flight, water and sticking effects, and the queries other files make about arrows. */
 
+#include "game_object.h"
+#include "skeleton.h"
 #include "camera_class.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -25,7 +27,7 @@ extern const union {
     int i;
     float f;
 } RO_0017CFA4;
-extern int *SkelFocusDef_PLAYER_HAND_A_L, *SkelFocusDef_PLAYER_HAND_A_R;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HAND_A_L, *SkelFocusDef_PLAYER_HAND_A_R;
 extern int LayoutObjDef_BASE_ARROW, LayoutObjDef_BASE_EXPARROW, LayoutObjDef_BASE_SOUNDARROW, LayoutObjDef_BASE_HARPOON;
 extern int ScriptRequestEffectDef_BOWHIT, ScriptRequestEffectDef_HARPOONHIT;
 extern int ScriptAnimationObjDef_ARROW_REBOUND, ScriptAnimationObjDef_ARROW_HIT;
@@ -294,7 +296,7 @@ static void activeDemoDeleteCallBack(void *unused, void **d)
         void *obj;
 
         if (r != 0)
-            obj = *(void **)(r + 8);
+            obj = ((GameObject *)r)->obj;
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
@@ -346,7 +348,8 @@ void demo_brige_resetHorseBridle(void)
 void demo_bridge_setHorseBridle(void)
 {
     void *p = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
-    nico_setHorseRidingStatusForHorseIndep(p, SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), SkelFocusDef_PLAYER_HAND_A_L[2], RO_0017CEF0, SkelFocusDef_PLAYER_HAND_A_R[2], RO_0017CF00);
+    nico_setHorseRidingStatusForHorseIndep(p, SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
+                                           SkelFocusDef_PLAYER_HAND_A_L->node, RO_0017CEF0, SkelFocusDef_PLAYER_HAND_A_R->node, RO_0017CF00);
 }
 
 static void lastBattleDemoEnd(void)
@@ -1225,7 +1228,7 @@ static inline void updateVelocity(char *c)
         vu0_sub4(c + 0x30, ((ObjLayout *)c)->worldPos, ((ObjLayout *)c)->lastWorldPos);
         vu0_scale3(c + 0x30, c + 0x30, gcGlobalVar.gameRate);
     } else
-        *(s128 *)(c + 0x30) = ZeroVector.q;
+        *(s128 *)((ObjLayout *)c)->vel = ZeroVector.q;
 }
 
 static void arrowStickUpdate(Arrow *o)

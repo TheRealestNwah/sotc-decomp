@@ -1064,8 +1064,9 @@ static void func_00076A80(void *p, PlayerWork *work)
         work->keepHitAttr = 0;
     else
         work->hitAttr = 0;
-    if (!_SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8),
-                                    *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8), &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80,
+    if (!_SCRGetCollisionTwoBoneRay(w, SkelFocusDef_PLAYER_SWORD->node,
+                                    SkelFocusDef_PLAYER_SWORDTOP->node, &gcGlobalVar.collisionGroups[OBJ_PLAYER], p,
+                                    func_0007BC80,
                                     0))
         return;
     attr = GetGeometryPointerCharColAttr(w);
@@ -1960,7 +1961,7 @@ static void T_00079BD8(void *p)
     char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0xA0;
     void *g;
 
-    _SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8),
+    _SCRGetCollisionTwoBoneRay(w, SkelFocusDef_PLAYER_SWORD->node, SkelFocusDef_PLAYER_SWORDTOP->node,
                                &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80, 0);
     if (!(GetGeometryPointerCharColAttr(w) & 8)) {
         resetAttackPower();
@@ -1977,7 +1978,7 @@ static void T_00079CA0(void *p)
     char *w = ((char *(*)())GetSCRCharaAIWorkPtr)() + 0xA0;
     void *g;
 
-    _SCRGetCollisionTwoBoneRay(w, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), *(int *)(SkelFocusDef_PLAYER_SWORDTOP + 8),
+    _SCRGetCollisionTwoBoneRay(w, SkelFocusDef_PLAYER_SWORD->node, SkelFocusDef_PLAYER_SWORDTOP->node,
                                &gcGlobalVar.collisionGroups[OBJ_PLAYER], p, func_0007BC80, 0);
     if (!(GetGeometryPointerCharColAttr(w) & 8)) {
         resetAttackPower();
@@ -2194,7 +2195,7 @@ static void func_0007A670(int obj)
     req[12] = StageLayout_TORCH_FALL_ANIM->unk14;
     req[13] = 0;
     req[14] = 0;
-    GetMotionNodeQuaternionPos(q, p, obj, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), 1);
+    GetMotionNodeQuaternionPos(q, p, obj, SkelFocusDef_PLAYER_SWORD->node, 1);
     lay = GetLayoutClass(obj);
     ch = GetCharacterClass(obj);
     if (ClipCollisionFinder(buf, lay->pos, p, ch->finder))

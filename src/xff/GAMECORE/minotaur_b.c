@@ -1,5 +1,6 @@
 /* The GAMECORE Minotaur B boss Source group (nico_BossMinotaurStart .. SCRFuncMinoBCanossaWallBreak). */
 
+#include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
 #include "dld.h"
@@ -38,18 +39,18 @@ extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern GameObject *GameObject_CANOSSA_ENV;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRCanossaWallBreak;
-extern char *SkelFocusDef_MINO_B_Opt_HandR_Front;
-extern char *SkelFocusDef_MINO_B_Opt_HandR_Back;
-extern char *SkelFocusDef_MINO_B_Opt_HandR_Right;
-extern char *SkelFocusDef_MINO_B_Opt_HandL_Front;
-extern char *SkelFocusDef_MINO_B_Opt_HandL_Back;
-extern char *SkelFocusDef_MINO_B_Opt_HandL_Left;
-extern char *SkelFocusDef_MINO_B_Opt_FootR_Front;
-extern char *SkelFocusDef_MINO_B_Opt_FootR_Back;
-extern char *SkelFocusDef_MINO_B_Opt_FootR_Right;
-extern char *SkelFocusDef_MINO_B_Opt_FootL_Front;
-extern char *SkelFocusDef_MINO_B_Opt_FootL_Back;
-extern char *SkelFocusDef_MINO_B_Opt_FootL_Left;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandR_Front;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandR_Back;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandR_Right;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandL_Front;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandL_Back;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_HandL_Left;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootR_Front;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootR_Back;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootR_Right;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Front;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Back;
+extern SkelFocusDef *SkelFocusDef_MINO_B_Opt_FootL_Left;
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
@@ -143,57 +144,59 @@ void SCRFuncMinoBCanossaWallBreak(void *self, int a1, int a2, int a3, int a4, un
     ObjLayout *lay;
     int i;
 
-    if (work->breakingWalls < 4 && obj != 0 && *(void **)(obj + 8) != 0 && GetCharacterClass(*(void **)(obj + 8)) != 0) {
-        char **slot = (char **)(GetCharacterClass(*(void **)(obj + 8))->anim);
+    if (work->breakingWalls < 4 && obj != 0 && ((GameObject *)obj)->obj != 0 &&
+        GetCharacterClass(((GameObject *)obj)->obj) != 0) {
+        char **slot = (char **)(GetCharacterClass(((GameObject *)obj)->obj)->anim);
 
         if (dldResolve(bone) == *slot) {
             bone = 0;
-            lay = GetLayoutClass(*(void **)(obj + 8));
+            lay = GetLayoutClass(((GameObject *)obj)->obj);
             if (__builtin_fabsf(vu0_distXZ(lay->worldPos, GetLayoutClass(self)->worldPos)) < dist) {
                 for (i = 0; i < 12; i++) {
                     switch (i) {
                     case 0:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandR_Front + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandR_Front->node, 1);
                         break;
                     case 1:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandR_Back + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandR_Back->node, 1);
                         break;
                     case 2:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandR_Right + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandR_Right->node, 1);
                         break;
                     case 3:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandL_Front + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandL_Front->node, 1);
                         break;
                     case 4:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandL_Back + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandL_Back->node, 1);
                         break;
                     case 5:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_HandL_Left + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_HandL_Left->node, 1);
                         break;
                     case 6:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootR_Front + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootR_Front->node, 1);
                         break;
                     case 7:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootR_Back + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootR_Back->node, 1);
                         break;
                     case 8:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootR_Right + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootR_Right->node, 1);
                         break;
                     case 9:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootL_Front + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootL_Front->node, 1);
                         break;
                     case 10:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootL_Back + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootL_Back->node, 1);
                         break;
                     case 11:
-                        GetMotionNodeQuaternionPos(q, pos, self, *(int *)(SkelFocusDef_MINO_B_Opt_FootL_Left + 8), 1);
+                        GetMotionNodeQuaternionPos(q, pos, self, SkelFocusDef_MINO_B_Opt_FootL_Left->node, 1);
                         break;
                     }
                     if (GameObject_CANOSSA_ENV->obj != 0)
                         bone = (unsigned int *)CheckPositionInsideOfJudgeVolumeObject(
                             buf, GameObject_CANOSSA_ENV->obj, vh, pos);
                     if (bone) {
-                        CharaCtrlSetScriptCtrlStatus(*(void **)(obj + 8), ScriptCtrlDef_SCRCanossaWallBreak->status);
+                        CharaCtrlSetScriptCtrlStatus(((GameObject *)obj)->obj,
+                                                     ScriptCtrlDef_SCRCanossaWallBreak->status);
                         work->breakingWalls++;
                         break;
                     }

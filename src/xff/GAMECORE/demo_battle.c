@@ -1,5 +1,6 @@
 /* Battle demo Source group: IsGeoColStatus, the demo end handler func_00060F78 and demo_battle. */
 
+#include "game_object.h"
 #include "demo_object.h"
 #include "object_class.h"
 #include "dld.h"
@@ -36,13 +37,13 @@ static void func_00060F78(void *unused, int *w)
     char *e;
     DemoEnt *ent;
 
-    flow = *(int *)(*(char **)w + 0x40) + 1;
+    flow = (*(DemoCamObj **)w)->cut + 1;
     for (i = 0; i < B_0018AF74; i++) {
         ent = B_0018AF70;
         ent += i;
         e = dldResolve(&ent->h);
         if (e != 0)
-            obj = *(int *)(e + 8);
+            obj = (int)((GameObject *)e)->obj;
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         SetCharacterObjDemoMotionMode(obj, 0, 0, 0.0f);
@@ -122,7 +123,7 @@ void demo_battle(void)
     m = _SCRMallocAlign(part, 8, 0x10);
     c->work = m;
 
-    tab = *(char **)(SH_StageDataDEFAULT + 0x10);
+    tab = ((DldModule *)SH_StageDataDEFAULT)->data;
     B_0018AF78 = 0;
     jumphokoraGetDemoInfo(&idx, &skip);
     tab += idx * 0x14;
@@ -137,7 +138,7 @@ void demo_battle(void)
     }
     DEMO_DATA(info, stage, 1);
     DEMO_DATA(starter, info + 4, 0);
-    B_0018AF64 = *(int *)(starter + 8);
+    B_0018AF64 = (int)((GameObject *)starter)->obj;
     DEMO_DATA(demo, starter, 1);
     DEMO_DATA(tab, demo + 0x30, 0);
     {
@@ -172,7 +173,7 @@ void demo_battle(void)
         ent = B_0018AF70 + i;
         e = dldResolve(&ent->h);
         if (e != 0)
-            obj = *(int *)(e + 8);
+            obj = (int)((GameObject *)e)->obj;
         else
             obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
         GetScriptCharacterClass(obj)->demo = 1;
