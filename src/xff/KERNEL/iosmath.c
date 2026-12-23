@@ -1,3 +1,5 @@
+#include "vu0.h"
+
 typedef int s128 __attribute__((mode(TI)));
 
 extern void iosGetSinCosf(float *, float);
@@ -361,20 +363,7 @@ void iosGetRotXVector(void *destination, void *source, float angle)
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]), "r"(matrix)
                          : "$8", "$9", "memory");
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(destination), "r"(matrix), "r"(source)
-                         : "memory");
+    vu0_apply(destination, matrix, source);
 }
 
 void iosGetRotYVector(void *destination, void *source, float angle)
@@ -405,20 +394,7 @@ void iosGetRotYVector(void *destination, void *source, float angle)
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]), "r"(matrix)
                          : "$8", "$9", "memory");
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(destination), "r"(matrix), "r"(source)
-                         : "memory");
+    vu0_apply(destination, matrix, source);
 }
 
 void iosRotCurrentMatrixX(float angle)
