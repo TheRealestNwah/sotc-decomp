@@ -1,3 +1,7 @@
+
+extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
+extern int ScriptSpriteMenuObjDef_SPRITE_PAUSE;
+
 /* Pause menu: the sprite-menu script behind the in-game pause screen, its
  * list, quit-confirm and extras sub-layers. */
 
@@ -252,4 +256,9 @@ static void func_000755C8(unsigned char *menu, PauseMenu *state, int flags, int 
         func_000750B8(menu, state, flags, id);
         break;
     }
+}
+
+void PauseMenuStart(int a, int b)
+{
+    _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_PAUSE, 0, 0, a, 0, b);
 }

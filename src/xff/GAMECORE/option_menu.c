@@ -3,6 +3,11 @@
 
 #include "gamecore/option_menu.h"
 
+extern int *_optionWorkPtr(int);
+extern void setVibrationEnableWorkAdrs(int *);
+extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
+extern int ScriptSpriteMenuObjDef_SPRITE_OPTION;
+
 extern GcGlobal gcGlobalVar;
 extern OptionSave B_0018B6A8;
 extern int B_0018B6B8;
@@ -59,6 +64,35 @@ extern float texAnimationOne(void *, float, float);
 extern void scrRun(void);
 
 #define LAYER(m, s) SpriteMenuGetLayerNoByHash(m, MakeStrHashValue(s))
+
+void optionMenuParamSetDefault(void)
+{
+    GcGlobal *defaults = &gcGlobalVar;
+    _optionWorkSet(0x11, 1);
+    _optionWorkSet(3, 0);
+    setVibrationEnableWorkAdrs(_optionWorkPtr(0x11));
+    _optionWorkSet(1, *(int *)getBrightness());
+    _optionWorkSet(4, *(int *)getScreenOffsetX());
+    _optionWorkSet(5, *(int *)getScreenOffsetY());
+    _optionWorkSet(2, 0);
+    _optionWorkSet(6, 0);
+    setAspect(-1);
+    _optionWorkSet(0x12, *(int *)getFreeModeRevControlUD());
+    _optionWorkSet(0x13, *(int *)getFreeModeRevControlLR());
+    _optionWorkSet(0x14, *(int *)getFreeModeRevAngleVelRatio());
+    _optionWorkSet(0x15, *(int *)getSightOnRevCntrlUD());
+    _optionWorkSet(0x16, *(int *)getSightOnRevCntrlLR());
+    _optionWorkSet(7, defaults->binding[6]);
+    _optionWorkSet(8, defaults->binding[2]);
+    _optionWorkSet(9, defaults->binding[4]);
+    _optionWorkSet(10, defaults->binding[3]);
+    _optionWorkSet(11, defaults->binding[5]);
+    _optionWorkSet(12, defaults->binding[7]);
+    _optionWorkSet(13, defaults->binding[8]);
+    _optionWorkSet(14, defaults->binding[9]);
+    _optionWorkSet(15, defaults->binding[0]);
+    _optionWorkSet(16, defaults->binding[1]);
+}
 
 void optionMenuParamSetLoadData(void)
 {
@@ -793,4 +827,9 @@ static void func_00074A18(int value)
 static int func_00074A50(void)
 {
     return _optionWorkChk(3);
+}
+
+void OptionMenuStart(int a, int b)
+{
+    _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_OPTION, 0, 0, a, 0, b);
 }

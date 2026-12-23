@@ -1,6 +1,22 @@
-/* The GAMECORE Minotaur A boss Source group (nico_BossMinotaurAStart .. nico_BossMinotaurCStart). */
+/* The GAMECORE Minotaur A boss Source group (SCRSetupWeaponMinotaur .. nico_BossMinotaurCStart), weapon included. */
 
 #include "gamecore/minotaur_a.h"
+
+#include "vu0.h"
+
+typedef struct { int a, b, c, d, e, f, g, h, i, j, k, l, m, n, o; } MParam;
+
+extern int ScriptLayoutObjDef_MINOTAUR_WEAPON;
+extern char ZeroPoint[], IdentityQuaternion[], XUnitVector[];
+extern void *initScriptLayoutObj(void *, int, MParam *, int, int, void *, int);
+extern int isysAddGroupWithLinkParam(void *, void *, int, int);
+extern void SetGeometryPointerNodePosState(void *, void *, int, void *, void *);
+extern void GetMotionNodeQuaternionPosToolCoord(float *, float *, void *, int, int);
+extern void SetQuaternionByAxisRotateVWithNoRegularize(float *, short, void *);
+extern void UpdateLayoutClassPastSimpleGeometry(void *);
+extern void UpdateLayoutClassParentGeometry(void *, int, int);
+extern void UpdateLayoutClassSimpleGeometry(void *, float);
+extern void scrRun(void);
 
 extern char rootPtn[];
 extern void *isysGetThisSubThread(void);
@@ -24,6 +40,62 @@ extern int getNearPointPosUserPathWork(void *, void *, void *, int, int);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
+static inline void rotQuatX(float *d, float *a)
+{
+    float r[4] __attribute__((aligned(16)));
+
+    SetQuaternionByAxisRotateVWithNoRegularize(r, -0x8000, XUnitVector);
+    vu0_quatMul(d, a, r);
+}
+
+void *SCRSetupWeaponMinotaur(void *obj)
+{
+    float q[4] __attribute__((aligned(16)));
+    float pos[4] __attribute__((aligned(16)));
+    char geo[0x40] __attribute__((aligned(16)));
+    void *o;
+
+    SetGeometryPointerNodePosState(geo, obj, 0x10000, IdentityQuaternion, ZeroPoint);
+    GetMotionNodeQuaternionPosToolCoord(q, pos, obj, 0x10000, 0);
+    rotQuatX(q, q);
+    {
+        MParam s;
+
+        s.a = 0;
+        s.b = (int)ZeroPoint;
+        s.c = (int)IdentityQuaternion;
+        s.d = 0;
+        s.e = 0;
+        s.f = 0;
+        s.g = 0;
+        s.h = 1;
+        s.i = (int)geo;
+        s.j = 0;
+        s.k = 0;
+        s.l = 1;
+        s.m = 0;
+        s.n = 0;
+        s.o = 0;
+        o = initScriptLayoutObj(rootPtn, ScriptLayoutObjDef_MINOTAUR_WEAPON, &s, 0, 4, obj, 0);
+    }
+    if (o != 0)
+        isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280, 0, 0);
+    return o;
+}
+
+void nico_minotaur_weaponstart(void)
+{
+    void *l = GetLayoutClass(isysGetThisSubThread());
+    char *g = gcGlobalVar;
+
+    for (;;) {
+        UpdateLayoutClassPastSimpleGeometry(l);
+        UpdateLayoutClassParentGeometry(l, 0, 0);
+        UpdateLayoutClassSimpleGeometry(l, *(float *)(g + 0x184));
+        scrRun();
+    }
+}
+
 static inline void vecNormalize(void *v)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"

@@ -1,6 +1,12 @@
-/* The GAMECORE active demo Source group (initVuColiDispWork .. activeDemoStart). */
+/* The GAMECORE active demo Source group (updateVuColiDispWork .. activeDemoStart). */
 
 #include "gamecore/activedemo.h"
+
+typedef union { int __attribute__((mode(TI))) q; float f[4]; } Vec4;
+extern void *get_cur_camera_target(void *);
+extern void glColor4f(float, float, float, float);
+extern void DebugDispRadiusIndicator(void *, float, int);
+extern void GetCollisionDB(void *, int *, int, void *, void *, float);
 
 extern VuColiDisp B_00183B30;
 extern char rootPtn[];
@@ -46,6 +52,22 @@ extern void ptclmanBuildMatPacket(int, float, float);
 extern void ptclmanBuildEnvPacket(void *, float, int, void *, int, int);
 extern void ptclmanBuildVtxPacket(char *, int);
 extern void ptclmanEnd(void);
+
+void updateVuColiDispWork(void)
+{
+    void *cameraman = get_main_cameraman();
+    Vec4 pos;
+
+    if (B_00183B30.c == 0)
+        return;
+    if (get_cur_camera_target(cameraman) != 0)
+        pos.q = (*(Vec4 **)(GetLayoutClass(get_cur_camera_target(cameraman)) + 0x134))->q;
+    else
+        __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&pos) : "memory");
+    glColor4f(1.0f, 0.0f, 0.0f, 1.0f);
+    DebugDispRadiusIndicator(&pos, 10.0f, 5);
+    GetCollisionDB(&B_00183B30.finder, (int *)B_00183B30.a + B_00183B30.b, 0, &pos, &pos, 10.0f);
+}
 
 /* Draws the collision entries found by the VU collision display finder. */
 void dispVuColiDispWork(void)

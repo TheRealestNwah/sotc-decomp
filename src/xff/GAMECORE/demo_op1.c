@@ -2,6 +2,9 @@
 
 #include "gamecore/demo_op1.h"
 
+extern void nico_resetHorseRidingStatusForHorse(void *);
+extern float RO_0017DF50[], RO_0017DF60[];
+
 extern char gcGlobalVar[];
 extern int *SkelFocusDef_PLAYER_HAND_A_L, *SkelFocusDef_PLAYER_HAND_A_R;
 extern float RO_0017DF30[], RO_0017DF40[];
@@ -97,6 +100,11 @@ static inline char *resourceData(unsigned int *reference)
         o = gg->obj;            \
         SETUP(o, d);            \
     }
+
+void demo_op1_resetHorseBridle(void)
+{
+    nico_resetHorseRidingStatusForHorse(SCRGetFirstObj(gcGlobalVar + 0x2B4));
+}
 
 void demo_op1_setHorseBridle(void)
 {
@@ -214,4 +222,21 @@ void demo_op2(void)
     }
     func_000715A0(th, (Arg *)m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
+}
+
+void demo_op2_resetHorseBridle(void)
+{
+    void *h = (void *)gStatGetHorseDemoISYSObj();
+
+    if (h != 0)
+        nico_resetHorseRidingStatusForHorse(h);
+}
+
+void demo_op2_setHorseBridle(void)
+{
+    void *h = (void *)gStatGetHorseDemoISYSObj();
+
+    if (h != 0)
+        nico_setHorseRidingStatusForHorseIndep(h, SCRGetFirstObj(gcGlobalVar + 0x2B0), SkelFocusDef_PLAYER_HAND_A_L[2],
+                                               RO_0017DF50, SkelFocusDef_PLAYER_HAND_A_R[2], RO_0017DF60);
 }

@@ -491,3 +491,13 @@ static void T_00062CE8(void)
         isysGroupForExit(obj, 0);
     }
 }
+
+void SCRFuncKirinCameraNeckDownIdSet(void *actor)
+{
+    *(int *)((char *)GetLayoutClass(actor) + 0x1AC) = 0xA;
+}
+
+void SCRFuncKirinCameraNeckDownIdReset(void *actor)
+{
+    *(int *)((char *)GetLayoutClass(actor) + 0x1AC) = 0;
+}
