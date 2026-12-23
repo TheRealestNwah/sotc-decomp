@@ -142,6 +142,7 @@ int main(int argc, char **argv)
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
         return 1;
+    printf("port: game RAM %#x-%#x\n", (unsigned)lowmem_init(), LOWMEM_EE_RAM_END);
     sdk_cdvd_attach(disc);
     pad_neutral(&pad);
     sdk_pad_set(0, &pad);

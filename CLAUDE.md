@@ -133,6 +133,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 - CI (`.github/workflows/ci.yml`) runs both on every PR. CI has no game files and no PS2 toolchain, so it can't run the matching build.
 - `python tools/port_compile.py` builds all of `src/xff/` for the port (the `sotc_game` CMake target, `TARGET_PC`, not in the default build) and reports how many files compile; `--errors` lists the rest.
 - `python tools/proto_check.py` compares every call in the port's C files with the definition (argument count, order, float/int/64-bit and return classes), since the PS2 ABI forgives orders that x86 doesn't. It needs clang, no game files, and CI's `port-windows` job runs it; run it on Windows, since Linux's ABI and `inline` rules give other answers. Fix a mismatch under `TARGET_PC` so the PS2 tokens don't change.
+- On Windows the port builds Game code (and the Loader's) with `--target=i686-pc-windows-gnu -mno-ms-bitfields`, so bit-fields pack as the PS2's gcc packed them; the MSVC target gets about 26 of its structures wrong without any diagnostic. System headers aren't available to it: declare what's needed.
 - `port/` (Native port) builds with CMake and Clang, and its tests use synthetic data only:
   `cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON`, then `cmake --build build/port` and `ctest --test-dir build/port`.
   The port is 32-bit (ADR 0022): CMake picks `i686-pc-windows-msvc` on Windows and `-m32` on Linux, and refuses a 64-bit build folder (delete it).

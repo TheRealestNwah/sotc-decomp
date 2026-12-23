@@ -1,5 +1,5 @@
 #ifdef TARGET_PC
-#include <math.h>
+extern float fabsf(float x);
 #include "vu0_gpr.h"
 #endif
 /* The bird controller: flight steering, attack passage points and the bird's root motion. */

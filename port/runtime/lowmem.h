@@ -14,7 +14,9 @@
 
 #include <stdint.h>
 
-#define LOWMEM_EE_RAM_END 0x02000000u
+/* Twice the console's 32 MB (ADR 0020): the port's own code and data take more
+ * of the space below the game's heap than the Original's modules did. */
+#define LOWMEM_EE_RAM_END 0x04000000u
 #define LOWMEM_SCRATCHPAD_BASE 0x70000000u
 #define LOWMEM_SCRATCHPAD_SIZE 0x00004000u
 

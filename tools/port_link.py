@@ -32,7 +32,7 @@ FUNC_NAME = re.compile(r"func_([0-9A-F]{8})$")
 # The compiler's own helpers. Other names with two underscores are the game's.
 COMPILER = re.compile(
     r"_{1,2}(?:real@|chkstk|fltused|all(?:div|mul|rem|shl|shr|dvrm)|aull(?:div|rem|shr|dvrm)"
-    r"|ftol|dtou?l|u?ltod|imp_|builtin_)"
+    r"|ftol|dtou?l|u?ltod|imp_|builtin_|alloca$)"
 )
 # What Game code calls that the host's C runtime provides.
 LIBC = frozenset(

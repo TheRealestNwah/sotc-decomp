@@ -1316,6 +1316,7 @@ static inline void launch(Module_IosCdvdManagerSimulation *m) {
 #ifdef TARGET_PC
 extern void entrymanager(void);
 extern int gamecore(void);
+extern int ee_DelayThread(unsigned int usec);
 #endif
 
 int IosCdvdManagerSimulation(void) {
@@ -1323,7 +1324,10 @@ int IosCdvdManagerSimulation(void) {
     CdFile file;
 
 #ifdef TARGET_PC
-    /* The port links MANAGER and GAMECORE in: no loading, just their entries. */
+    /* The port links MANAGER and GAMECORE in: no loading, just their entries.
+     * Loading them from disc lets the scheduler thread start first, so it
+     * clears its task list before theirs register: take a field here. */
+    ee_DelayThread(3 * 16683); /* the thread waits a field for vsync first */
     entrymanager();
     gamecore();
     return 1;

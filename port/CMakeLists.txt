@@ -209,6 +209,12 @@ target_link_libraries(sotc_game PRIVATE sotc_vu0)
 set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
 target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
   -fno-strict-aliasing -ffp-contract=off)
+if(WIN32)
+  # Lay structures out as the PS2's gcc did: a char after bit-fields shares their
+  # word. Clang can only do that for the GNU Windows target, whose calling
+  # convention is the same.
+  target_compile_options(sotc_game PRIVATE --target=i686-pc-windows-gnu -mno-ms-bitfields -fms-extensions -gcodeview)
+endif()
 
 # The port itself: all Game code linked whole, with stubs for what's missing and
 # the modules' data bound (tools/port_link.py). Needs the owner's XFFs in iso/;
@@ -273,7 +279,8 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
   # The stubs declare every function as void(void).
   set_source_files_properties("${SOTC_LINK_DIR}/stubs.c" PROPERTIES COMPILE_OPTIONS -w)
-  target_link_options(sotc PRIVATE -g "LINKER:/FIXED:NO") # keep the relocations: they name the import sites
+  # The GNU-target Game code probes large frames with mingw's name for __chkstk.
+  target_link_options(sotc PRIVATE -g "LINKER:/FIXED:NO" "LINKER:/alternatename:__alloca=__chkstk") # keep the relocations: they name the import sites
   sotc_low_memory(sotc)
 endif()
 
