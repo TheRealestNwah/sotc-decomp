@@ -2,6 +2,13 @@
 
 #include "port.h"
 #include "kernel/iosmemory.h"
+
+/* Where game RAM ends; the port's is larger (port/runtime/lowmem.h, ADR 0020). */
+#ifdef TARGET_PC
+#define EE_RAM_END 0x4000000
+#else
+#define EE_RAM_END 0x2000000
+#endif
 #ifdef TARGET_PC
 #include "port.h"
 #endif
@@ -924,7 +931,7 @@ static void func_00003330(Block *head, Block *parent, int *count) {
     p = NEXT(head);
     start = p;
     while (p != 0) {
-        if (p < start || (Block *)0x2000000 < p) {
+        if (p < start || (Block *)EE_RAM_END < p) {
             register int z REGPIN("$5") = 0;
             if (parent != 0) {
                 func_00003028(parent, z, 0, -1);
@@ -950,7 +957,7 @@ static void func_00003330(Block *head, Block *parent, int *count) {
             func_00003330((Block *)&p->sub, head, count);
         next = NEXT(p);
         if (next != 0) {
-            if (next < p || (Block *)0x2000000 < next) {
+            if (next < p || (Block *)EE_RAM_END < next) {
                 LoaderSysPrintf(
                     "\033[34malloc %p -> next_alloc %p "
                     "\245\352\245\363\245\257\244\254\262\365\244\354\244\306\244\244\244\336\244\271\033[0m\n",

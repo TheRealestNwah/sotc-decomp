@@ -1,5 +1,5 @@
 #ifdef TARGET_PC
-#include <math.h>
+extern float fabsf(float x);
 #include "vu0_gpr.h"
 #endif
 /* Angle and quaternion helpers: move-angle tests, motion analysis, turn/pitch/bank from a direction,

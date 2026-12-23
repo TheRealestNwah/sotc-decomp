@@ -1,6 +1,7 @@
 #include "sdk_cdvd.h"
 
 #include "ee_kernel.h"
+#include <stdio.h>
 
 #include "sdk_iop.h"
 
@@ -132,6 +133,7 @@ static int read_sectors(uint32_t lsn, uint32_t sectors, void *dst)
         cd.error = SCECdErREAD;
     else
         cd.error = SCECdErNO;
+    { extern unsigned long long ee_kernel_time(void); fprintf(stderr, "DBG cd %llu lsn %u n %u err %d\n", ee_kernel_time() / 16683, lsn, sectors, cd.error); }
     return 1;
 }
 

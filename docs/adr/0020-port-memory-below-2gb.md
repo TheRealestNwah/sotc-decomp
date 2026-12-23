@@ -8,6 +8,8 @@ The cost: it is a Windows trick. Linux has a comparable one; macOS on Apple sili
 
 Amended 2026-12-23 by [ADR 0022](0022-port-is-32-bit.md): the port is 32-bit, so the 64-bit link options, the `MAP_32BIT` fiber stacks and the arena are gone. The findings below about the low, fixed base and PS2 RAM still hold.
 
+Amended 2026-12-23 (Phase C): game RAM ends at 64 MB (`0x04000000`) on the port, not 32. With all of Game code linked, the program's own code and data take about 14 MB of the low space, which left the heap too small to load the first stage. `iosmemory.c`'s block bound follows under `TARGET_PC`.
+
 ## What the prototype showed
 
 - Windows: linking with `/LARGEADDRESSAWARE:NO /BASE:0x400000 /DYNAMICBASE:NO /HIGHENTROPYVA:NO` keeps code, globals, the heap, thread and fiber stacks and every `VirtualAlloc` below 2 GB, and `0x70000000` is free for the scratchpad.

@@ -331,6 +331,13 @@ void bossStatInit(void)
     e = (BossStatus *)sh[4];
     for (i = 0; i < sh[3]; i++) {
         char *c = dldResolve(&e->layout);
+#ifdef TARGET_PC
+        /* A boss whose stage isn't loaded: the Original reads address 0xC. */
+        if (c == 0) {
+            e++;
+            continue;
+        }
+#endif
 
         int flag = *(int *)(c + 0xC);
 

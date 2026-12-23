@@ -24,7 +24,7 @@ extern int MakeStrHashValue(const char *name);
 extern void AddStrHashKey(void *hash, void *key);
 
 /* The Original's heap ends below the main thread's stack. */
-#define HEAP_END 0x01FE0000u
+#define HEAP_END 0x03FE0000u
 
 /* What KERNEL compares its own version against. */
 char __loader_version_id__[] = "sotc port";
@@ -251,9 +251,9 @@ void port_find_import_sites(const ModuleData *const *modules, int count)
             if (r->target == MODULE_FUNCTION)
                 add_site((uint32_t *)(modules[m]->sections[r->section].block + r->offset));
         }
-    /* shortcut: code stays writable, rather than unprotected around each patch */
+    /* shortcut: code and constants stay writable, rather than unprotected around each patch */
     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
-        if (section[i].Characteristics & IMAGE_SCN_MEM_EXECUTE)
+        if (!(section[i].Characteristics & IMAGE_SCN_MEM_WRITE))
             VirtualProtect(base + section[i].VirtualAddress, section[i].Misc.VirtualSize, PAGE_EXECUTE_READWRITE, &old);
     import_values = calloc(import_count + 1, sizeof(*import_values));
 }
@@ -295,3 +295,18 @@ int memprintf(const char *format, ...)
 }
 
 void initmemprintf(void) {}
+
+/* The 64-bit helpers the GNU-target Game code calls (CMakeLists.txt); here
+ * each is the same operation in the MSVC target's terms. */
+long long __divdi3(long long a, long long b) { return a / b; }
+long long __moddi3(long long a, long long b) { return a % b; }
+unsigned long long __udivdi3(unsigned long long a, unsigned long long b) { return a / b; }
+unsigned long long __umoddi3(unsigned long long a, unsigned long long b) { return a % b; }
+double __floatdidf(long long a) { return (double)a; }
+float __floatdisf(long long a) { return (float)a; }
+double __floatundidf(unsigned long long a) { return (double)a; }
+float __floatundisf(unsigned long long a) { return (float)a; }
+long long __fixdfdi(double a) { return (long long)a; }
+long long __fixsfdi(float a) { return (long long)a; }
+unsigned long long __fixunsdfdi(double a) { return (unsigned long long)a; }
+unsigned long long __fixunssfdi(float a) { return (unsigned long long)a; }

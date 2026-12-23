@@ -59,4 +59,9 @@ typedef struct {
     void *gameObject; /* 0xE8 */
 } BossStatus;
 
+#ifdef __MINGW32__ /* the port's Game code target (port/CMakeLists.txt) */
+/* The sheet's entries are this far apart: a char after bit-fields shares their word. */
+_Static_assert(sizeof(BossStatus) == 0xEC, "Game code needs the PS2's bit-field layout");
+#endif
+
 #endif /* BOSS_STATUS_H */
