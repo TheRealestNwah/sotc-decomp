@@ -2,8 +2,6 @@
 
 #include "manager/clip_screen.h"
 
-extern int D_00139F44;
-extern ClipScreenEntry **D_00139F48;
 extern float D_00139F54;
 extern float D_00139F58;
 extern char D_00139F5C[];
@@ -15,36 +13,12 @@ extern int getDrawScreenHeight(void);
 extern float iosGetTanf(float x);
 extern void iosUnitMatrix(void *m);
 
-static ClipScreenEntry *func_000E8FD0(ClipScreenEntry *p);
 static float func_000E95C8(float angle, int height);
 static void func_000E9640(ClipScreen *p, float dist);
 static void func_000E9730(ClipScreen *p);
 static void func_000E9780(ClipScreen *p, float dist);
 static void func_000E9830(ClipMatrix m, float w, float h, float dist, float near, float far);
 static void func_000E9930(ClipMatrix m, int w, int h);
-
-static ClipScreenEntry *func_000E8F50(int type, unsigned long key)
-{
-    int i;
-
-    if (type == 1) {
-        key &= 0x3F000000000UL;
-        for (i = 0; i < D_00139F44; i++) {
-            if (key == D_00139F48[i]->key) {
-                return func_000E8FD0(D_00139F48[i]);
-            }
-        }
-    }
-    return 0;
-}
-
-static ClipScreenEntry *func_000E8FD0(ClipScreenEntry *p)
-{
-    if (p && p->unk14) {
-        return p;
-    }
-    return 0;
-}
 
 ClipScreen *create_clip_screen(int heap, int width, int height, float angle)
 {

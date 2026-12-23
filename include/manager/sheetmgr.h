@@ -25,7 +25,8 @@ typedef struct SheetImport {
 typedef struct SheetXffHeader {
     int name;
     int id;
-    char pad8[0xC];
+    void (*unload)(struct SheetXffHeader *);
+    char padC[8];
     Sheet *sheet;
     int nimp;
     SheetImport *imp;

@@ -87,7 +87,8 @@ extern void sheetFsLoadAdpcmInt(int, int, int, int, int, int, Ptn *);
 extern void sheetFsLoadDirectFile(int, int, int, int, Ptn *);
 extern int sheetFsSrhSpecialFs(int);
 extern void sheetFsSetSpecialFs(int, int);
-extern void func_000E4BB0(Sheet *);
+extern void sheetFileUnloadCallBack(Sheet *);
+static void func_000E4BB0(Sheet *);
 
 /* Messages, in the Original's .rodata order. */
 static const char RO_00141BA0[] = "freeDecodeSheetDataObj:sdobj not found\n";
@@ -1471,4 +1472,19 @@ static Sheet *func_000E4A90(void *xff, int arg, int index)
 int *getSheetDebugNoLoadMode(void)
 {
     return &D_00139F0C;
+}
+
+/* Unloads a sheet nothing uses any more. */
+static void func_000E4BB0(Sheet *s)
+{
+    void (*unload)(SheetXffHeader *);
+
+    if (s->flags & 0x3FF00000)
+        return;
+    unload = s->parent->hdr->unload;
+    if (unload)
+        unload(s->hdr);
+    if (s->flags & 0x3FF00000)
+        return;
+    sheetFileUnloadCallBack(s);
 }
