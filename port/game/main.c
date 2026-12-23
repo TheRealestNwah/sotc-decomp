@@ -114,8 +114,22 @@ static void start_kernel(void *arg)
     ee_ExitDeleteThread();
 }
 
+/* The drawing a display list ends with FINISH is done by the next field. The
+ * GS holds the event while its interrupt is masked (IMR bit 9). */
+static void gs_finish(void)
+{
+    static uint64_t raised;
+    const struct gs_translator *t = sdk_gs_translator();
+
+    if (t->finishes == raised || (sceGsGetIMR() & 0x200))
+        return;
+    raised = t->finishes;
+    ee_kernel_raise_intc(EE_INTC_GS);
+}
+
 static void vsync(void)
 {
+    gs_finish();
     sdk_gs_vsync();
     ee_kernel_raise_intc(EE_INTC_VBLANK_START);
     ee_kernel_raise_intc(EE_INTC_VBLANK_END);

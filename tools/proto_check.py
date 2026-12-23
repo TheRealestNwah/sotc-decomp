@@ -125,6 +125,31 @@ def mixed_pointer_calls(ir: str) -> list[str]:
     return found
 
 
+def byval_overrides(ir: str) -> list[str]:
+    """Functions declared with a struct by value and called, through a cast,
+    with a pointer: LLVM gives the call the declaration's `byval`, and copies
+    the struct onto the stack instead of passing the pointer."""
+    byval: dict[str, list[bool]] = {}
+    calls: list[tuple[str, list[bool]]] = []
+    for line in ir.splitlines():
+        line = line.strip()
+        use = re.match(r"(declare|define)\b|(?:%[\w.]+ = )?(?:tail |musttail )?(call)\b", line)
+        match = SYMBOL.search(line) if use else None
+        if not match:
+            continue
+        flags = ["byval(" in a for a in split_top(line[match.end() :])[0]]
+        if use[1]:
+            byval[match[1]] = flags
+        else:
+            calls.append((match[1], flags))
+    found = set()
+    for name, given in calls:
+        declared = byval.get(name, [])
+        if any(d and i < len(given) and not given[i] for i, d in enumerate(declared)):
+            found.add(name)
+    return sorted(found)
+
+
 def describe(sig: tuple) -> str:
     return f"{sig[0]}({', '.join(sig[1]) or 'void'})"
 
@@ -191,6 +216,11 @@ def check(irs: dict[str, str]) -> list[str]:
         for path, ir in irs.items()
         if path.startswith("src/")
         for name in mixed_pointer_calls(ir)
+    ]
+    lines += [
+        f"{name}: declared with a struct by value but passed a pointer, in {path}"
+        for path, ir in irs.items()
+        for name in byval_overrides(ir)
     ]
     for key in sorted(uses):
         name = key[1]

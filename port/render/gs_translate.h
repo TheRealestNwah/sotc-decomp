@@ -159,6 +159,7 @@ struct gs_translator {
     uint8_t *vram; /* GS_VRAM_SIZE bytes, owned */
     uint8_t privregs[GS_PRIV_SIZE];
     uint64_t regs[GS_REG_COUNT];
+    uint64_t finishes; /* FINISH writes, which raise the GS interrupt */
     uint32_t q_bits; /* Q from the last PACKED ST, applied by the next RGBAQ */
 
     struct gs_vertex queue[3];

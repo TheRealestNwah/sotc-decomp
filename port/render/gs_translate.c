@@ -584,6 +584,9 @@ static void start_transfer(struct gs_translator *t, unsigned dir)
 void gs_translator_write(struct gs_translator *t, uint32_t reg, uint64_t value)
 {
     switch (reg) {
+    case 0x61: /* FINISH */
+        t->finishes++;
+        return;
     case GS_PRIM:
         t->regs[GS_PRIM] = value & 0x7FF;
         t->queued = 0;
