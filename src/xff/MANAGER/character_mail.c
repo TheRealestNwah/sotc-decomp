@@ -33,6 +33,7 @@ extern void SendDirectDamageLetter(void *, void *, void *, float, void *);
 extern void ChangeCharacterObjControlTarget(void *, void *);
 extern void ChangeCharacterObjControlledTarget(void *, void *, void *, int);
 extern int ForceParentLayoutObj(void *, void *);
+extern void SetGeometryPointerNodePosState(void *, void *, int, Vec4 *, Vec4 *);
 extern Vec4 ZeroPoint, IdentityQuaternion;
 
 void ResetCharacterClassMailRelationalTriggerFlags(CharacterClass *c, float dt)
@@ -153,4 +154,23 @@ int SendCharaAddMotionSyncStartMsg(void *object, void *target)
     mail.type = CHARA_MAIL_ADD_MOTION_SYNC;
     _isysSendSubMsg(c->messageQueue, &mail, sizeof(mail));
     return 1;
+}
+
+/* Attaches the character to a node of another object at once, without going through its queue. */
+int SendCharaNodeParentSetMsg(void *object, void *parent, int node)
+{
+    CharaMail mail;
+
+    if (GetCharacterClass(object)) {
+        CharacterClass *layout;
+
+        mail.type = CHARA_MAIL_PARENT;
+        SetGeometryPointerNodePosState(&mail, parent, node, &IdentityQuaternion, &ZeroPoint);
+        ForceParentLayoutObj(object, &mail);
+        layout = GetLayoutClass(object);
+        layout->x70.q = ZeroPoint.q;
+        layout->x60.q = IdentityQuaternion.q;
+        return 1;
+    }
+    return 0;
 }
