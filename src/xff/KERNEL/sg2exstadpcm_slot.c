@@ -3,10 +3,31 @@
 #include "kernel/sg2exstadpcm_slot.h"
 
 extern int B_000C5B40[];
+extern volatile int B_000C5B38;
+extern int B_000C5B3C;
+extern int Sg2StAdpcmInit();
 extern void Sg2StAdpcmQuit();
 extern int Sg2SlotFreeSearchTerm(int);
 extern void Sg2SlotBlock(int, int);
 extern void Sg2SlotFree(int);
+
+/* defined with no parameters; the original passes 0 */
+void Sg2ExStAdpcmInit(void)
+{
+    int i;
+
+    for (i = 47; i >= 0; i--) {
+        B_000C5B40[i] = 0;
+    }
+    Sg2StAdpcmInit(0);
+    B_000C5B38 = 1;
+    B_000C5B3C = 0;
+}
+
+void Sg2ExStAdpcmStopMode(int mode)
+{
+    B_000C5B3C = mode;
+}
 
 void Sg2ExStAdpcmQuit(void)
 {

@@ -110,8 +110,8 @@ int Sg2ExStAdpcmOpen(ExSt *st, ExStHdr *hdr, int a2, int a3, int a4, int a5)
     st->unk23C = a5;
     st++;
     st--;
-    st->unk2D8 = 0;
-    st->unk2DC = 0;
+    st->fd = 0;
+    st->userParam = 0;
     st->unk240 = hdr->w[4] << 11;
     st->unk244 = hdr->w[5] << 11;
     v = &st->vol[0].b;
@@ -122,4 +122,38 @@ int Sg2ExStAdpcmOpen(ExSt *st, ExStHdr *hdr, int a2, int a3, int a4, int a5)
     }
     st->unk2CC = 100;
     return Sg2ExStAdpcmOpenFake((char *)st);
+}
+
+/* A stream reads from a file descriptor or a disc sector (lsn), kept in the same field. */
+int Sg2ExStAdpcmSetFd(ExSt *st, int fd)
+{
+    st->fd = fd;
+    return 0;
+}
+
+int Sg2ExStAdpcmGetFd(ExSt *st)
+{
+    return st->fd;
+}
+
+int Sg2ExStAdpcmSetLsn(ExSt *st, int lsn)
+{
+    st->fd = lsn;
+    return 0;
+}
+
+int Sg2ExStAdpcmGetLsn(ExSt *st)
+{
+    return st->fd;
+}
+
+int Sg2ExStAdpcmGetTargetLsn(ExSt *st)
+{
+    return st->fd + (st->offset >> 11);
+}
+
+int Sg2ExStAdpcmSetUserParam(ExSt *st, int param)
+{
+    st->userParam = param;
+    return 0;
 }

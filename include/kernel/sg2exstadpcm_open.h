@@ -27,17 +27,23 @@ typedef struct {
     int unk23C;
     int unk240;
     int unk244;
-    char pad248[4];
+    unsigned int offset;
     ExStVol vol[8];
     char pad28C[0x2CC - 0x28C];
     int unk2CC;
     char pad2D0[8];
-    int unk2D8;
-    int unk2DC;
+    int fd;
+    int userParam;
 } ExSt;
 
 void Sg2ExStAdpcmWorkClear(int *p, int a);
 int Sg2ExStAdpcmOpenFake(char *st);
 int Sg2ExStAdpcmOpen(ExSt *st, ExStHdr *hdr, int a2, int a3, int a4, int a5);
+int Sg2ExStAdpcmSetFd(ExSt *st, int fd);
+int Sg2ExStAdpcmGetFd(ExSt *st);
+int Sg2ExStAdpcmSetLsn(ExSt *st, int lsn);
+int Sg2ExStAdpcmGetLsn(ExSt *st);
+int Sg2ExStAdpcmGetTargetLsn(ExSt *st);
+int Sg2ExStAdpcmSetUserParam(ExSt *st, int param);
 
 #endif /* KERNEL_SG2EXSTADPCM_OPEN_H */
