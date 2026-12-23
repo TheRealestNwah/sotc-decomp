@@ -1,3 +1,4 @@
+/* Runs a character less often the smaller it is on the screen. */
 typedef float Vector[4] __attribute__((aligned(16)));
 
 extern int DldSysUndefSymbol;
@@ -158,4 +159,16 @@ float ViewIntervalClip(void *actor, void *target, float time)
         }
     }
     return CLIP_VAL(c);
+}
+
+void InitViewIntervalClip(char *c)
+{
+    *(int *)(c + 0x1164) = 0;
+    *(float *)(c + 0x1168) = -0.0333333313465118408203125f;
+    *(int *)(c + 0x116C) = 0;
+}
+
+void FlushRequestViewIntervalClip(void *actor)
+{
+    CLIP_VAL(GetCharacterClass(actor)) = -1.0f;
 }
