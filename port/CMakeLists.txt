@@ -216,7 +216,10 @@ if(WIN32)
   # Lay structures out as the PS2's gcc did: a char after bit-fields shares their
   # word. Clang can only do that for the GNU Windows target, whose calling
   # convention is the same.
-  target_compile_options(sotc_game PRIVATE --target=i686-pc-windows-gnu -mno-ms-bitfields -fms-extensions -gcodeview)
+  target_compile_options(sotc_game PRIVATE --target=i686-pc-windows-gnu -mno-ms-bitfields -fms-extensions -gcodeview
+    # Stops at a function that overwrites its frame, which the PS2 ABI or the
+    # original compiler's stack layout let pass (port/game/loader.c).
+    -fstack-protector-all)
 endif()
 
 # The port itself: all Game code linked whole, with stubs for what's missing and
