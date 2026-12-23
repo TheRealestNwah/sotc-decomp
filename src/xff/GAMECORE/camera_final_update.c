@@ -73,10 +73,10 @@ static inline char *dldResolve(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
-static void func_000D80A0(char *self, char *c, void *mode, int unused, float t);
+static void func_000D80A0(char *self, CameraWork *c, void *mode, int unused, float t);
 static void func_000D8380(int *anim, char *cam, char *mgr);
 
-void doit_camera_final_update(char *mgr, char *cam, char *mode, char *arg3, float dt)
+void doit_camera_final_update(char *mgr, CameraWork *cam, char *mode, char *arg3, float dt)
 {
     Blend bl;
     s128 ax[1];
@@ -91,19 +91,19 @@ void doit_camera_final_update(char *mgr, char *cam, char *mode, char *arg3, floa
     char *rot;
     int ok;
 
-    cd = cam + 0x120;
+    cd = (char *)&cam->final;
     base = get_cur_using_lws_anime_mode_base_class(mode);
-    copy_mode_common_camera_data(cd, cam + 0xE0);
+    copy_mode_common_camera_data(cd, &cam->next.pos);
     F(cam, 0x1C4) = F(cam, 0x1C0);
     ((void (*)(char *, char *, char *, char *, float))func_000D80A0)(mgr, cam, mode, arg3, dt);
     ((void (*)(char *, char *, char *, char *))func_000D8380)(mgr, cam, mode, arg3);
     if (base != 0 && I(base, 0x9C) != 0)
         goto out;
-    pos = cam + 0x130;
-    if (get_blend_sub_camera_lws_animation(&bl, cd, I(GetLayoutClass(CAM_get_target_obj(cam + 0x23C)), 0x134), pos) != 1)
+    pos = (char *)&cam->final.lookAt;
+    if (get_blend_sub_camera_lws_animation(&bl, cd, I(GetLayoutClass(CAM_get_target_obj(cam->target)), 0x134), pos) != 1)
         goto out;
     ok = 1;
-    rot = cam + 0x140;
+    rot = (char *)&cam->final.dir;
     CAM_get_camera_space_axisXY(ax, ay, rot, F(cam, 0x1C0));
     if (GAMEUTIL_get_offset_position_by_option_space(off, cd, &bl.ofs, 1, ax, ay, rot) == ok) {
         if (camera_collision_check_with_keep(col, cam, cd, off, arg3, 0) == ok)
@@ -128,14 +128,14 @@ void doit_camera_final_update(char *mgr, char *cam, char *mode, char *arg3, floa
             goto out;
         }
     }
-    copy_mode_common_camera_data(cd, cam + 0xE0);
+    copy_mode_common_camera_data(cd, &cam->next.pos);
 out:
     Q(cam, 0x1880) = bl.rot.q;
     Q(cam, 0x1890) = bl.ofs.q;
     Q(cam, 0x18B0) = bl.look.q;
 }
 
-static void func_000D80A0(char *self, char *c, void *mode, int unused, float t)
+static void func_000D80A0(char *self, CameraWork *c, void *mode, int unused, float t)
 {
     Vec4_func_000D80A0 tgt;
     Vec4_func_000D80A0 axis;
@@ -155,13 +155,13 @@ static void func_000D80A0(char *self, char *c, void *mode, int unused, float t)
     if (base != 0) {
         p = *(int *)(base + 0x98);
         if (p == 0) {
-            x = *(float *)(c + 0xC);
+            x = *(float *)((char *)c + 0xC);
             if (0.0f < x) {
                 tgt.f[0] = x * (*(float *)(base + 0xA4) * DEG);
             } else if (x < 0.0f) {
                 tgt.f[0] = -x * (*(float *)(base + 0xA8) * DEG);
             }
-            x = *(float *)(c + 0x10);
+            x = *(float *)((char *)c + 0x10);
             if (0.0f < x) {
                 tgt.f[1] = -x * (*(float *)(base + 0xAC) * DEG);
             } else if (x < 0.0f) {
@@ -173,8 +173,8 @@ static void func_000D80A0(char *self, char *c, void *mode, int unused, float t)
     if (GAMEUTIL_is_nearly_equal_zero3D(self + 0x40, 0.0001f)) {
         return;
     }
-    r = ((int (*)(int, void *, void *, float))CAM_get_camera_space_axisXY)(0, &axis, c + 0x140, 0.0f);
-    cp = (CamPos *)(c + 0x120);
+    r = ((int (*)(int, void *, void *, float))CAM_get_camera_space_axisXY)(0, &axis, (char *)&c->final.dir, 0.0f);
+    cp = (CamPos *)&c->final;
     if (r != 1) {
         return;
     }
