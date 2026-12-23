@@ -535,7 +535,7 @@ static void func_000EFD90(PoseWide *out, float wa, PoseWide *a, float wb, PoseWi
         out->d = wa * a->d + wb * b->d;
 }
 
-static inline int useOwn(int sel, char *cam)
+static inline int useOwn(int sel, GameCamera *cam)
 {
     void *boss;
 
@@ -543,7 +543,7 @@ static inline int useOwn(int sel, char *cam)
         return 0;
     if (sel == 1)
         return 1;
-    if (*(int *)(cam + 0x1360) == 4) {
+    if (cam->mode == 4) {
         boss = GAMEUTIL_get_boss_obj();
         if (boss == 0)
             return 0;
@@ -635,7 +635,7 @@ static void func_000F01B8(PoseNarrow *out, float wa, PoseNarrow *a, float wb, Po
     }
 }
 
-static inline int useOwn2(int sel, char *cam)
+static inline int useOwn2(int sel, GameCamera *cam)
 {
     void *boss;
 
@@ -643,7 +643,7 @@ static inline int useOwn2(int sel, char *cam)
         return 0;
     if (sel == 1)
         return 1;
-    if (*(int *)(cam + 0x1360) != 4)
+    if (cam->mode != 4)
         return 1;
     boss = GAMEUTIL_get_boss_obj();
     if (boss != 0)
@@ -870,9 +870,9 @@ static void func_000F1B38(float *d, float *a, float *b, float s, float t)
 #define P(p, o) (*(char **)((char *)(p) + (o)))
 
 /* Collects the current mode's local parameters. */
-void get_game_camera_mode_local_parameter(ModeParam *d, char *g)
+void get_game_camera_mode_local_parameter(ModeParam *d, GameCamera *g)
 {
-    int mode = I(g, 0x1360);
+    int mode = g->mode;
     CameraFollowParam *cm = (CameraFollowParam *)P(g, 0x1370);
 
     d->f[0] = 0;
@@ -990,7 +990,7 @@ void get_game_camera_mode_local_parameter(ModeParam *d, char *g)
         d->f[6] = cm->x060;
         d->f[14] = cm->x160;
         d->f[15] = cm->x164;
-        if (((int (*)(int))is_boss_interest_mode_game_camera)(I(g, 0x1364)) == 1) {
+        if (((int (*)(int))is_boss_interest_mode_game_camera)(g->lastMode) == 1) {
             CameraModeParam *p = (CameraModeParam *)P(g, 0x2ED0);
             d->f[7] = p->x0C0;
             d->f[8] = p->x0C4;
@@ -1117,11 +1117,11 @@ int is_base_default_dir_attr_change_game_camera_param_manager(int *p)
 }
 
 /* A cutout is requested for the current mode. */
-int act_camera_cutout_game_camera_param_manager(int *param, char *camera)
+int act_camera_cutout_game_camera_param_manager(int *param, GameCamera *camera)
 {
     int mode = param[2];
 
-    if (mode == 1 && *(int *)(camera + 0x1360) == mode) {
+    if (mode == 1 && camera->mode == mode) {
         return 1;
     }
     return 0;

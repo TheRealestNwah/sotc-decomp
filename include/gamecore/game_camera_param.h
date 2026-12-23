@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "vu0.h"
+#include "camera_work.h"
 
 typedef struct {
     int count;
@@ -353,7 +354,7 @@ extern void fsEffectSetParamSheetSeg(unsigned int *reference);
 
 void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt);
 char *get_best_mode_manager(char *list, char *a1, char *a2);
-void get_game_camera_mode_local_parameter(ModeParam *d, char *g);
+void get_game_camera_mode_local_parameter(ModeParam *d, GameCamera *g);
 void constructor_game_camera_param_manager(void *arg0);
 int get_cur_base_mode_condition_game_camera_param_manager(void *arg0);
 int get_cur_base_mode_manager_game_camera_param_manager(void *arg0);
@@ -362,7 +363,7 @@ int get_interp_game_camera_param_game_camera_param_manager(int arg0);
 float get_interp_time_game_camera_param_manager(CameraParamManager *manager);
 float get_interp_ratio_game_camera_param_manager(char *m);
 int is_base_default_dir_attr_change_game_camera_param_manager(int *p);
-int act_camera_cutout_game_camera_param_manager(int *param, char *camera);
+int act_camera_cutout_game_camera_param_manager(int *param, GameCamera *camera);
 void drop_camera_cutout_flag_game_camera_param_manager(void *arg0);
 void constructor_game_camera_param_update_data_manager(char *p);
 void reset_game_camera_param_update_data_manager(UpdManager *m, int n);

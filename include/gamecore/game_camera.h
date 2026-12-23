@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "vu0.h"
+#include "camera_work.h"
 #include "gamecore/game_camera_param.h"
 
 typedef struct CamSeg {
@@ -242,111 +243,6 @@ extern int SeList_beep_test;
 extern struct { char pad[0x330]; int btnA; int pad334; int btnB; } gcGlobalVar;
 extern struct { int on; int pad4; int trg; } padManagerData;
 extern void constructor_camera_etc_condition(void *);
-/* The camera state inside a game camera (at 0x1370). xNNN fields are not understood yet. */
-typedef struct CameraWork {
-    char pad000[0x4];
-    int x004;
-    int x008;
-    char x00C[0x8];
-    char x014[0x4C];
-    char x060[0x20];
-    char x080[0x18];
-    float x098;
-    char pad09C[0x4];
-    Vec4 x0A0;
-    Vec4 x0B0;
-    char x0C0[0x10];
-    float x0D0;
-    float x0D4;
-    char pad0D8[0x8];
-    Vec4 x0E0;
-    Vec4 x0F0;
-    char x100[0x10];
-    char x110[0x4];
-    char x114[0xC];
-    char x120[0x40];
-    char x160[0x40];
-    float x1A0;
-    char x1A4[0x24];
-    char x1C8[0x40];
-    char x208[0x20];
-    int x228;
-    float x22C;
-    float x230;
-    float x234;
-    float x238;
-    char x23C[0x2E4];
-    char x520[0x140];
-    char x660[0x40];
-    char x6A0[0x90];
-    char x730[0x40];
-    float x770;
-    float x774;
-    char pad778[0x7A8];
-    char xF20[0x10];
-    float xF30;
-    float xF34;
-    int xF38;
-    int xF3C;
-    char xF40[0x80];
-    char xFC0[0x50];
-    Vec4 x1010;
-    char pad1020[0x10];
-    char x1030[0x80];
-    char x10B0[0x140];
-    char x11F0[0x80];
-    char x1270[0x1D0];
-    char x1440[0x60];
-    char x14A0[0x210];
-    char x16B0[0x9C];
-    char x174C[0x14];
-    char x1760[0x50];
-    int x17B0;
-    char pad17B4[0x4];
-    int x17B8;
-    int x17BC;
-    char pad17C0[0x40];
-    char x1800[0x14];
-    char x1814[0x14];
-    float x1828;
-    int x182C;
-    int x1830;
-    int x1834;
-    int x1838;
-    char pad183C[0x4];
-    char x1840[0x80];
-    int x18C0;
-    int x18C4;
-    int x18C8;
-    char pad18CC[0x4];
-} CameraWork;
-
-/* A game camera. xNNN fields are not understood yet. */
-typedef struct GameCamera {
-    int x000;
-    int x004;
-    char pad008[0x8];
-    char x010[0x40];
-    char x050[0x1310];
-    int x1360;
-    int x1364;
-    char pad1368[0x8];
-    CameraWork x1370;
-    int x2C40;
-    char x2C44[0xDC];
-    char x2D20[0xC0];
-    char x2DE0[0xF0];
-    char x2ED0[0x120];
-    char x2FF0[0x120];
-    int x3110;
-    int x3114;
-    void *x3118;
-    char pad311C[0x4];
-    char x3120[0x150];
-    char x3270[0x270];
-    char x34E0[0x270];
-    char x3750[0x10];
-} GameCamera;
 
 void constructor_game_camera_param_manager(void *arg0);
 extern void constructor_camera_pause_rise(void *);
@@ -359,7 +255,6 @@ extern void CAM_doit_objective_target_visibility(char *, char *, char *, char *,
 extern void doit_camera_place_status(char *, char *, void *, float);
 extern void doit_camera_view_angle_cntrl(char *, char *, int, float);
 extern void doit_camera_final_update(char *, char *, char *, void *, float);
-int act_camera_cutout_game_camera_param_manager(int *param, char *camera);
 extern void SetCameraResetSw(int);
 extern void GAMEUTIL_constructor_col_plane_info(void *);
 extern int D_0017B72C;
@@ -547,7 +442,6 @@ extern void set_rot_radi_value_flag_double_spring_interp_cntrl3D(void *, int, in
 extern void constructor_nico_yaw_pitch_cntrl(void *);
 void constructor_game_camera_param_update_data_manager(char *p);
 void doit_game_camera_param_manager(char *m, int a1, int a2, int a3, float dt);
-void get_game_camera_mode_local_parameter(ModeParam *d, char *g);
 extern int is_main_type_camera_lws_animation_update(void);
 extern void doit_double_spring_interp_cntrl(char *, float, int, float);
 extern void CAM_destructor_target(void *);
