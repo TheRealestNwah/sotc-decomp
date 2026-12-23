@@ -2203,7 +2203,11 @@ extern int GetScriptObjWorkSize(int *);
 extern void *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
 extern void initScriptObj(void *, void *, void *);
+#ifdef TARGET_PC
+static void func_00098A70(void *obj);
+#else
 static void func_00098A70(void);
+#endif
 
 SpriteMenuObj *CreateScriptSpriteMenuObj(void *heap, int extra, SpriteMenuDef *def)
 {
@@ -2281,7 +2285,15 @@ static void func_000989D0(SpriteMenuObj *p)
     }
 }
 
+#ifdef TARGET_PC
+static void func_00098A70(void *obj)
+#else
 static void func_00098A70(void)
+#endif
 {
+#ifdef TARGET_PC
+    ((void (*)(void *))flushScriptObjImmediate)(obj);
+#else
     flushScriptObjImmediate();
+#endif
 }

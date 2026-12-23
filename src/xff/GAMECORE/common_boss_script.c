@@ -17,6 +17,9 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern void SCRCharaTurn(void *, float);
 extern void SCRCharaAccel(void *, float, int);
+#ifdef TARGET_PC
+#define SCRCharaAccel(a0, a1, a2) ((void (*)(int, int, float))SCRCharaAccel)(a0, a2, a1)
+#endif
 extern void SCRExecBossPostProcess(void *);
 extern void scrRunM(int);
 

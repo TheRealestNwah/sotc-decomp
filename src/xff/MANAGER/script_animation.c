@@ -1702,7 +1702,11 @@ static void func_0008A6A8(ScriptAnimObjDef *def, unsigned char *obj, void *heap)
     }
     if (volume != 0)
         EntryScriptAnimationObjJudgeVolumeGroup(obj, volume);
+#ifdef TARGET_PC
+    ((void (*)(void *))GlobalLightConsistencyWorkGrp)(0); /* never read */
+#else
     GlobalLightConsistencyWorkGrp();
+#endif
     if (cls->clothCount != 0) {
         unsigned char **out = cls->cloths = iosMallocAlign(heap, cls->clothCount * 4, 4);
         int k = 0;
@@ -3399,7 +3403,12 @@ void update_camera_region_geometry(unsigned char *obj, unsigned char *target, in
 
 int kickEffect(int id, unsigned char *b, unsigned char *c, int d, void *gp)
 {
+#ifdef TARGET_PC
+    ((void (*)(int, void *, void *, int, void *))ExecEff)(id, b, c, d, gp);
+    return 0;
+#else
     return ExecEff(id, b, c, d);
+#endif
 }
 
 int kickParticle(int id, unsigned char *b, unsigned char *c, int d, void *gp)

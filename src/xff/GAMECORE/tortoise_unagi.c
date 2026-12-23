@@ -8,6 +8,10 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/tortoise_unagi.h"
+#ifdef TARGET_PC
+#define nico_GetCharacterAttackedGPAttr(a0, a1) \
+    ((long long (*)(int, long long))nico_GetCharacterAttackedGPAttr)(a0, a1)
+#endif
 
 #define FADE -0.05f
 
@@ -27,7 +31,7 @@ static void unagiMain(UnagiAIWork *o);
 static int func_000CBF88(void *actor, int select, unsigned int *h);
 static void unagiCheckPartsLife(void *chr);
 static int unagiRealColJudge(void *surface);
-static void unagiDelete(void);
+static void unagiDelete(PS2_VOID(void *self));
 
 void nico_tortoiseBossStart(void)
 {
@@ -110,7 +114,7 @@ static void kameFireShot(int obj, int unused, int node)
     KameWork *w;
     float r;
 
-    w = GetSCRCharaAIWorkPtr();
+    w = GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj));
     memset(&pos, 0, 0x10);
     pos.v.w = 1.0f;
     switch (w->x41C4) {
@@ -679,23 +683,23 @@ static int kameShotColJudge(void *surface)
 
 static void T_000CB500(int obj)
 {
-    KameWork *w = GetSCRCharaAIWorkPtr();
+    KameWork *w = GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj));
 
     kameFireShot(obj, *(int *)(w->x408C + 0x134), SkelFocusDef_BOSS_HEAD);
 }
 
 static void T_000CB538(int obj)
 {
-    KameWork *w = GetSCRCharaAIWorkPtr();
+    KameWork *w = GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj));
     int l = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_TTS_PLS_CHARGE, obj, SkelFocusDef_BOSS_HEAD);
 
     w->x41D0 = l;
     _SCRStartLWS(l, -1, 3, 0);
 }
 
-static void T_000CB598(void)
+static void T_000CB598(PS2_VOID(void *self))
 {
-    isysRequestDeleteObj(*(void **)(GetSCRCharaAIWorkPtr() + 0x41D0));
+    isysRequestDeleteObj(*(void **)(GetSCRCharaAIWorkPtr(PS2_IMPLICIT(self)) + 0x41D0));
 }
 
 static int T_000CB5B8(void *obj)
@@ -1151,9 +1155,9 @@ static int unagiRealColJudge(void *surface)
     return (*GetCollisionDBAttributeAdr(surface) & 0x7C000000) != 0x30000000;
 }
 
-static void unagiDelete(void)
+static void unagiDelete(PS2_VOID(void *self))
 {
-    int *obj = (int *)(GetSCRCharaAIWorkPtr() + 0x5AA4);
+    int *obj = (int *)(GetSCRCharaAIWorkPtr(PS2_IMPLICIT(self)) + 0x5AA4);
     int i;
 
     for (i = 2; i >= 0; i--) {

@@ -74,6 +74,10 @@ extern void charrootdyn_getLimitMode(void *, void *);
    argument setup order. */
 extern int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(void *, void *, void *, float, float, void *,
                                                                     void *);
+#ifdef TARGET_PC
+#define charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, float, float))charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit)(a0, a1, a2, a5, a6, a3, a4)
+#endif
 extern void charrootdyn_getCompleteFittingYQFromYDir(void *, void *, void *);
 extern void charrootdyn_getLocalOffsetFromParentGP(void *, void *, void *, void *);
 extern int charrootdyn_getCyclicCollisionDetectZY(void *, void *, void *, int, void *, float);
@@ -651,7 +655,11 @@ void motrootdyn_startparentpointxzfit_from_falldown(void *actor, FitCharacter *c
 {
     char *g = c->ground;
 
+#ifdef TARGET_PC
+    ((void (*)(void *, void *))motrootdyn_parent_from_falldown)(actor, c);
+#else
     motrootdyn_parent_from_falldown();
+#endif
     if (c->xF70.x4C) {
         ParentLayoutObj(actor, &c->xF70);
     } else if (!c->x124 && c->xEF0.x4C) {

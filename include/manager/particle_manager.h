@@ -405,7 +405,11 @@ int is_proper_particle_texture_id(unsigned int i);
 void *create_particle_effect_lod(void);
 int set_except_npe_file_data_to_particle_effect_lod(PtclLod *lod, int file_data, int unused, int npe);
 void init_particle_effect_lod(PtclLod *effect);
+#ifdef TARGET_PC
+int is_emitter_need_disp(Emitter *e, void *lod);
+#else
 int is_emitter_need_disp(Emitter *e);
+#endif
 void check_free_particle_effect_lod(PtclLod *lod);
 int recreate_particle_effects(PtclLod *arg0, int arg1);
 int particleGWorkPut(GWorkList *list, GWork *work);

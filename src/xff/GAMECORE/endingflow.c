@@ -50,7 +50,13 @@ extern void stagemanager_unloadstagecore(int);
 extern void ReleaseGame(int);
 extern void PauseGame(int);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern void fadeIn(float, int, int);
+#ifdef TARGET_PC
+#define fadeIn(a0, a1, a2) ((void (*)(int, int, float))fadeIn)(a1, a2, a0)
+#endif
 extern void fadeOut(int, int, float);
 extern void setPlayerStatusDisableFadeCompareSwitch(int);
 extern void PlayerSprStatusBegin(void);

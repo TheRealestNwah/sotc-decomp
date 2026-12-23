@@ -81,7 +81,15 @@ extern int execCondition(void *, void *);
 extern ObjCharacter *GetCharacterClass(); /* unprototyped: SCRConditionSendDamageToCollisionObject passes nothing */
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
+#ifdef TARGET_PC
+#define _setRootXYZHPB(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((void (*)(int, int, int, int, int, float, float, float, float, float, float))_setRootXYZHPB)(a0, a1, a2, a3, a10, a4, a5, a6, a7, a8, a9)
+#endif
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
+#ifdef TARGET_PC
+#define _setNodeHPBIllegal(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, float, float, float))_setNodeHPBIllegal)(a0, a4, a5, a6, a1, a2, a3)
+#endif
 extern EE_LONG charrootdyn_getCollisionAttribute(void *geometry);
 extern void SCRExecBossPreProcess(int);
 extern void SCRExecBossPostProcess(int);
@@ -470,7 +478,7 @@ static int attack_hit_by_table(void *obj, Hit *geo, EE_LONG mask, EE_LONG match,
     char *a;
     char *b;
 
-    aiw = (CerberusWork *)GetSCRCharaAIWorkPtr();
+    aiw = (CerberusWork *)GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj));
     attr = nico_GetGeometryPointerAttr(geo);
     ok = 1;
     if (mask != -1) {
@@ -606,7 +614,7 @@ void SCRCerberusPollFalldown(void *character)
 /* Sends damage to the object the character is touching if it is in front. */
 int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, EE_LONG mask, EE_LONG match, float angle)
 {
-    char *cc = GetCharacterClass();
+    char *cc = GetCharacterClass(PS2_IMPLICIT(obj));
     register char *coll REGPIN("$18");
     EE_LONG attr;
     int ok;

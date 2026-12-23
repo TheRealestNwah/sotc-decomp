@@ -34,6 +34,10 @@ extern float iosGetCosf(float);
 extern float iosGetRandom(void);
 extern void updateUserPathWork(int, char *);
 extern void createUserPathWork(int, UserPathWork *, float, float, int);
+#ifdef TARGET_PC
+#define createUserPathWork(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, float, float))createUserPathWork)(a0, a1, a4, a2, a3)
+#endif
 extern void createAttackWork(int);
 extern void deleteUserPathWork(char *);
 

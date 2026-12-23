@@ -5,6 +5,12 @@
 #include "gamecore/horse_ctrl.h"
 #include "vu0.h"
 
+#ifdef TARGET_PC
+#define PORT_calcTurnTime2_1(a0, a1) ((float (*)(int, float))calcTurnTime2)(a1, a0)
+#else
+#define PORT_calcTurnTime2_1 ((float (*)(float, void *))calcTurnTime2)
+#endif
+
 typedef float Quad[4] __attribute__((aligned(16)));
 
 typedef union { unsigned int w; float f; } CW;
@@ -125,6 +131,10 @@ extern void setAttainRadPathWork(void *, float);
 extern void _setStopCtrlModeBaseMoveWork(void *, void *);
 extern void _resetBaseMoveWork(void *, HorseCtrl *);
 extern void analyzeMotionProperty(void *, int, float *, float *, float, float, void *);
+#ifdef TARGET_PC
+#define analyzeMotionProperty(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, float, float))analyzeMotionProperty)(a0, a1, a2, a3, a6, a4, a5)
+#endif
 extern int analyzeMotionPropertyFromKey2(void *, int, float *, float *, int);
 extern int GetMotionResourceFrames(void *);
 extern int moveCtrlWallJudgeFunc();
@@ -739,7 +749,7 @@ static void moveToPassagePoint(Vec *pos, Vec *dir, int fast, int slow, int stop,
     c->x60 = ang;
     if (stop == 0 && c->xD4 == 0)
         run = 1;
-    else if (((float (*)(float, void *))calcTurnTime2)(ang, w) <= time && __builtin_fabsf(ang) <= w->x0A4 * 0.5f * time)
+    else if (PORT_calcTurnTime2_1(ang, w) <= time && __builtin_fabsf(ang) <= w->x0A4 * 0.5f * time)
         run = 1;
     if (stop != 0 && *(int *)((char *)lay + 0xE0) == 0) {
         int key, m;
@@ -805,7 +815,7 @@ static void moveToPassagePoint(Vec *pos, Vec *dir, int fast, int slow, int stop,
         c->xD0 = 0;
     }
     if (!done) {
-        turn = ((float (*)(float, void *))calcTurnTime2)(ang, w);
+        turn = PORT_calcTurnTime2_1(ang, w);
         if (c->x44 == 2 && *(float *)((char *)(((char *)c->x7C)) + 0xC) > *(float *)((char *)(w->x014) + 0x5C4)) {
             fast = 0;
             run = 1;

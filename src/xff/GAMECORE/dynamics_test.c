@@ -19,7 +19,15 @@ extern void UpdateLayoutClassPastSimpleGeometry(char *);
 extern void UpdateLayoutClassParentSimpleGeometry(char *);
 extern int InitCollisionFinder(void *, int, int);
 extern void GetCollisionDB(void *, void *, int *, void *, void *, float);
+#ifdef TARGET_PC
+#define GetCollisionDB(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, float, int, int, int))GetCollisionDB)(a0, a1, a5, a2, a3, a4)
+#endif
 extern int SlideCollisionFinder4D(void *, void *, void *, float, void *, int, float);
+#ifdef TARGET_PC
+#define SlideCollisionFinder4D(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, float, float, int, int))SlideCollisionFinder4D)(a0, a1, a2, a3, a6, a4, a5)
+#endif
 extern void SetQuaternionByAxisRotateVWithNoRegularize(void *, short, void *);
 extern void UpdateLayoutClassSimpleGeometry(char *, float);
 extern void UpdateLayoutClassGeometry(char *);
@@ -28,7 +36,12 @@ extern void charrootdyn_getvelocity(void *, void *, void *, float);
 extern void *GetGeometryPointerSurfacePlane(void *);
 extern float GetPointDistanceFromPlane(void *, void *);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
+#ifdef TARGET_PC
+extern void DebugDispRadiusIndicator(void *, float, int);
+#define DebugDispRadiusIndicator(a, b, c) DebugDispRadiusIndicator(a, c, b)
+#else
 extern void DebugDispRadiusIndicator(void *, int, float);
+#endif
 extern void glColor4f(float, float, float, float);
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);

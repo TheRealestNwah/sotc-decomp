@@ -60,6 +60,10 @@ extern int memcmp(const void *, const void *, unsigned int);
 extern float iosGetSinf(float);
 extern float iosGetCosf(float);
 extern void iosGetLengthPointToLine(void *, void *, void *, void *);
+#ifdef TARGET_PC
+#define iosGetLengthPointToLine(a0, a1, a2, a3) \
+    ((float (*)(int, int, int, int))iosGetLengthPointToLine)(a0, a1, a2, a3)
+#endif
 extern void iosApplyRotMatrix(void *, void *, void *);
 extern void iosRotMatrixY(void *, float);
 extern void StabilizeToYRotQuaternion(void *);
@@ -83,11 +87,15 @@ extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int,
 extern int ClipCollisionDirectCallBackObjAry(void *, void *, void *, int *, int, int, int, int, void *, int);
 extern int ClipCollisionDirectCallBackDoubleSide(void *, Vec4 *, Vec4 *, int, int, int, int, int, void *, int);
 extern int ClipCollisionFinderWithKeepSlopeLimitCB(void *, void *, void *, void *, float, int, void *, int, void *);
+#ifdef TARGET_PC
+#define ClipCollisionFinderWithKeepSlopeLimitCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, int, float))ClipCollisionFinderWithKeepSlopeLimitCB)(a0, a1, a2, a3, a5, a6, a7, a8, a4)
+#endif
 extern Vec4 *GetGeometryPointerSurfacePlane(void *);
 extern void *GetCollisionDBPlane(void *);
 extern float GetPlaneSlopeDegree(void *);
 extern void glColor4f(float, float, float, float);
-extern int PredictMotionOrientByScriptCtrl(int);
+extern int PredictMotionOrientByScriptCtrl(int PS2_IMPLICIT(, int));
 extern void PredictMotionChangeState(MotionPredict *, int, int);
 extern void analyzeMotionProperty(int, int, int, int, int, float, float);
 extern float calcAngleTime(float angle, float a, float b, float c);
@@ -757,7 +765,7 @@ int analyzeMotionPropertyFromKey2(char *obj, int a1, int a2, int a3, int t0)
 {
     int new_var;
     MotionPredict p;
-    int r = PredictMotionOrientByScriptCtrl(*(int *)(obj + 8));
+    int r = PredictMotionOrientByScriptCtrl(*(int *)(obj + 8) PS2_IMPLICIT(, a1));
     register int v REGPIN("$6") = r; /* the Original copies the result into $a2 before the branch */
 
     ASM_BARRIER_VOLATILE("" : : "r"(v));

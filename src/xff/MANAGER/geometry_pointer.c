@@ -19,6 +19,10 @@ extern char D_001408A0[];
 
 extern void GetClothPosition(Vec4 *, void *, void *, int, float);
 extern void GetClothQuaternion(Vec4 *, void *, void *, float, int);
+#ifdef TARGET_PC
+#define GetClothQuaternion(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, int, float))GetClothQuaternion)(a0, a1, a2, a4, a3)
+#endif
 extern void GetCollisionDBPositionWithNodeLocalPos(Vec4 *, GeometryPointer *, Vec4 *);
 extern void GetCollisionDBPositionWithST(Vec4 *, GeometryPointer *, float, float);
 extern void GetCollisionEdgePositionWithS(Vec4 *, GeometryPointer *, float);

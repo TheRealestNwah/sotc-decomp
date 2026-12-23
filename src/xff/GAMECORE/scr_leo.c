@@ -1,5 +1,6 @@
 /* The GAMECORE Leo script Source group (SCRLeoTorch0_Disp .. setNowLoadingEffectDisplayFlagHokoraBack). */
 
+#include "port.h"
 #include "script_ctrl_def.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -47,6 +48,9 @@ extern int _SCRSetupLWSSetScriptSetStackSize(int, int, void *, void *, void *, v
 extern void _SCRStartLWSIgnorePause(int, int, int, int);
 extern void scrRun(void);
 extern int set_nowloadingflag();
+#ifdef TARGET_PC
+#define set_nowloadingflag(...) (((void (*)())set_nowloadingflag)(__VA_ARGS__), 0)
+#endif
 extern SpriteMenu *GetSpriteMenuClass(void *);
 extern void SpriteMenuSetLayer(void *, int);
 extern void SpriteMenuSetDispFlagAll(void *, int);
@@ -59,7 +63,7 @@ static void leoTorch0DispShiftCallBack(void *character);
 static void leoTorch1DispShiftCallBack(void);
 static void leoTorch2DispShiftCallBack(void);
 static void leoTorch3DispShiftCallBack(void);
-static void leoArmorBreakShiftCallBack(void);
+static void leoArmorBreakShiftCallBack(PS2_VOID(void *self));
 static void leoFallShiftCallBack(void);
 static void leoDamageShiftCallBack(void);
 static void leoDashAttackEndShiftCallBack(void);
@@ -155,9 +159,9 @@ static void leoTorch3DispShiftCallBack(void)
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
 }
 
-static void leoArmorBreakShiftCallBack(void)
+static void leoArmorBreakShiftCallBack(PS2_VOID(void *self))
 {
-    LeoWork *w = (LeoWork *)GetSCRCharaAIWorkPtr();
+    LeoWork *w = (LeoWork *)GetSCRCharaAIWorkPtr(PS2_IMPLICIT(self));
 
     if (w->armorStage == 0) {
         isysRequestDeleteObj((void *)w->armor[2]);

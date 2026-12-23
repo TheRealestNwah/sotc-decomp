@@ -24,6 +24,10 @@ extern MotionState *GetAnimationClass(int);
 extern int getPointPosFromEvent(void *, int, Vec4 *);
 extern void setAttainmentPosAndDir(void *, Vec4 *, Vec4 *);
 extern void analyzeMotionProperty(int, int, float, float, int, int, float *);
+#ifdef TARGET_PC
+#define analyzeMotionProperty(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, float, float))analyzeMotionProperty)(a0, a1, a4, a5, a6, a2, a3)
+#endif
 extern float iosGetATan2fExact(float, float);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
 
@@ -211,7 +215,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     ObjCharacter *cc;
     float ang;
 
-    ai = (BirdWork *)((char *(*)(void))GetSCRCharaAIWorkPtr)();
+    ai = (BirdWork *)((char *(*)(PS2_VOID()))GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(chara));
     ctrl = getSCRDataCtrlWork(chara);
     layout = GetLayoutClass(chara);
     cc = GetCharacterClass(chara);

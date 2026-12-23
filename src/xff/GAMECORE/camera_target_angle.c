@@ -34,6 +34,10 @@ extern int CAM_is_target_float(void *, int);
 extern int CAM_is_visible_now_target_visibility(void *);
 extern int GAMEUTIL_check_and_get_normalize_vector(float *, int, float *);
 extern int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float *, float *, void *, void *, float, void *);
+#ifdef TARGET_PC
+#define GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(a0, a1, a2, a3, a4, a5) \
+    ((int (*)(float, int, int, int, int, int))GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor)(a4, a0, a1, a2, a3, a5)
+#endif
 extern int GAMEUTIL_get_cur_status_status_manager(void *);
 extern int GAMEUTIL_get_yaw_pitch_by_direction(float *, float *, float *);
 extern int GAMEUTIL_is_between_yaw_and_yaw(float, float, float);

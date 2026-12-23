@@ -216,7 +216,7 @@ void updatePerceptionWork(void *obj)
     }
     ((void (*)(void *, PercWork *, PercRes *, void *))perceptionExec)(obj, w, &res, *(void **)(t + 0x134));
     w->res = res;
-    if (((int (*)(void))equipmentInvisibilityCloak)() != 0) {
+    if (((int (*)(PS2_VOID()))equipmentInvisibilityCloak)(PS2_IMPLICIT(0, 0, 0, 0)) != 0) {
         w->lostTime = w->lostTime <= 0.0f ? 0.0f : w->lostTime;
     } else {
         if (w->hTime < -p->h)
@@ -284,7 +284,7 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
 
     res[1] = 0;
     res[0] = 0;
-    if (((int (*)(void))equipmentInvisibilityCloak)() != 0)
+    if (((int (*)(PS2_VOID()))equipmentInvisibilityCloak)(PS2_IMPLICIT(0, 0, 0, 0)) != 0)
         return 0;
     bone = *(char **)(w + 0x44);
     if (bone != 0) {
@@ -345,7 +345,7 @@ int perceptionExec2(void *obj, char *w, void *target)
     ObjLayout *lc = GetLayoutClass(obj);
     char *bone;
 
-    if (((int (*)(void))equipmentInvisibilityCloak)() != 0)
+    if (((int (*)(PS2_VOID()))equipmentInvisibilityCloak)(PS2_IMPLICIT(0, 0, 0, 0)) != 0)
         return 0;
     bone = *(char **)(w + 0x44);
     if (bone != 0) {

@@ -37,6 +37,9 @@ extern float iosGetATan2fExact(float, float);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, void *);
 extern float adjustCurveAngleForCollision(void *actor, float angle, float threshold, float distance);
 extern float calcTurnTime2(float, void *);
+#ifdef TARGET_PC
+#define calcTurnTime2(a0, a1) ((float (*)(int, float))calcTurnTime2)(a1, a0)
+#endif
 extern int analyzeMotionPropertyFromKey2(void *, int, float *, float *, int);
 extern void estimateAttainPos2(void *, Vec *, float);
 extern int chkAttainExecOffsetRadius(void *, Vec *, void *, void *, float);
@@ -64,7 +67,7 @@ extern float CalcDistancePointAndLine(void *, void *, void *);
 extern int chkAttainExecLayout(char *, void *, void *, void *);
 extern void _setAttainFlagBaseMoveWork(char *, int);
 extern void forceSetWayFinish(char *);
-extern ObjCharacter *GetCharacterClass(void);
+extern ObjCharacter *GetCharacterClass(PS2_VOID());
 extern void _resetBaseMoveWork(int a, char *p);
 extern void iosRotMatrixY(float *, float);
 extern int chkEstimatCollisionCore(void *, int, void *, float, float, float);
@@ -1127,7 +1130,7 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
     float ang;
     char *cr;
 
-    cc = GetCharacterClass();
+    cc = GetCharacterClass(PS2_IMPLICIT(obj));
     cr = (char *)cc + 0x1C0;
     if (*(int *)(w + 4) != 0)
         return 0;

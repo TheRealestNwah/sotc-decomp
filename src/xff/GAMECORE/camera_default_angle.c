@@ -54,8 +54,15 @@ extern int GAMEUTIL_is_boss_obj(void *, int);
 
 extern void constructor_aim_angle_interp_cntrl(void *, int);
 extern void reset_aim_angle_interp_cntrl(void *, float);
+#ifdef TARGET_PC
+#define reset_aim_angle_interp_cntrl(a0, a1) ((float (*)(int, float))reset_aim_angle_interp_cntrl)(a0, a1)
+#endif
 extern void set_interp_param_aim_angle_interp_cntrl(void *, float, float);
 extern void doit_aim_angle_interp_cntrl(void *, float, float, int, float);
+#ifdef TARGET_PC
+#define doit_aim_angle_interp_cntrl(a0, a1, a2, a3, a4) \
+    ((float (*)(int, int, float, float, float))doit_aim_angle_interp_cntrl)(a0, a3, a1, a2, a4)
+#endif
 
 extern void *CAM_get_target_obj(void *);
 extern void *CAM_get_target_riding_obj(void *);

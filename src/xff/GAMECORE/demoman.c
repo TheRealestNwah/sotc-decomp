@@ -10,6 +10,9 @@ extern void SetDisplayModelNearClippingSwitch(int);
 extern void SkipCutDemoCameraOrient(void *);
 extern char SH_StageDataDEFAULT[];
 extern int sheetMgrUnloadSegmentIndex();
+#ifdef TARGET_PC
+#define sheetMgrUnloadSegmentIndex(...) (((void (*)())sheetMgrUnloadSegmentIndex)(__VA_ARGS__), 0)
+#endif
 
 static int unloadDemoStageThread(int a, int b, int c, int d);
 

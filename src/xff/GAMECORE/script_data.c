@@ -28,6 +28,9 @@ extern void createUserPathWorkEx(void *, void *, float, float, int);
 extern void setSearchRouteMaxAngle(void *, float);
 extern void setRouteMinAngle(void *, float);
 extern void setPathRayWideParam(void *, float, int);
+#ifdef TARGET_PC
+#define setPathRayWideParam(a0, a1, a2) ((void (*)(int, int, float))setPathRayWideParam)(a0, a2, a1)
+#endif
 extern void setStabilizeYPathWork(void *, int);
 extern void setAngleStabilizeYPathWork(void *, int);
 extern void setRayByRealColPathWork(void *, int);
@@ -936,9 +939,9 @@ static inline int allLoaded(unsigned int *p)
     return 0;
 }
 
-void checkDeadMotionLoadByScriptDataSystem(void)
+void checkDeadMotionLoadByScriptDataSystem(PS2_VOID(void *self))
 {
-    SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)((char *(*)(void))GetSCRCharaAIWorkPtr)() + 0x13) & ~0xF);
+    SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)((char *(*)(PS2_VOID()))GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(self)) + 0x13) & ~0xF);
     unsigned int *p = (unsigned int *)dldElem(((unsigned int *)w->motionList));
 
     if (allLoaded(p))

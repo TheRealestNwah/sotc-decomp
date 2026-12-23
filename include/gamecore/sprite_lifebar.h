@@ -233,7 +233,11 @@ extern float iosGetCosf(float);
 extern float iosGetSinf(float);
 extern int getDrawScreenHeight(void);
 extern void iosFTOI4Vector(int *, float *);
+#ifdef TARGET_PC
+extern void gsReg(EE_LONG, EE_LONG);
+#else
 extern void gsReg(int, EE_LONG);
+#endif
 extern float D_0017B000;
 extern struct { float f0; float f4; float f8; } D_0017B008;
 #define B_0019CCD0_v3 (*(struct { int pad0; float f4; } *)&B_0019CCD0)

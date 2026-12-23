@@ -1,3 +1,4 @@
+#include "port.h"
 #ifdef TARGET_PC
 #include "vu0_gpr.h"
 #endif
@@ -555,8 +556,12 @@ void AI_UpdateChildPathWork(char *work)
     *(int *)(work + 0xEC) = 1;
 }
 
-void Kite_InitKiteAdvertisePathWork(void *arg0)
+void Kite_InitKiteAdvertisePathWork(void *arg0 PS2_IMPLICIT(, void *obj, float x, float y))
 {
+#ifdef TARGET_PC
+    Kite_InitKitePathWork(arg0, obj, x, y);
+#else
     ((void (*)())Kite_InitKitePathWork)();
+#endif
     (*(int *)((char *)(arg0) + 4)) = 0;
 }

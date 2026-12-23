@@ -56,6 +56,9 @@ extern void glBegin(int);
 extern void glEnd(void);
 extern char *iosGetCurrentDC(void);
 extern void glSetReg(int, EE_LONG);
+#ifdef TARGET_PC
+#define glSetReg(a0, a1) ((void (*)(long long, long long))glSetReg)(a0, a1)
+#endif
 extern void glBlendFunc(int, int);
 extern void glZOffset(float);
 extern void glLoadMatrixf(void *);
@@ -92,6 +95,9 @@ extern int effectGetDamageWork(void **);
 extern void GAMEUTIL_set_auto_get_flag_boss_interest_position(int);
 extern void meshObjectFree(void *object);
 extern int isysJumpSubThread();
+#ifdef TARGET_PC
+#define isysJumpSubThread(...) (((void (*)())isysJumpSubThread)(__VA_ARGS__), 0)
+#endif
 
 static void setAttackPath(Strand *o, Spline *w);
 static void strandDelete(void *unused, Strand *set);

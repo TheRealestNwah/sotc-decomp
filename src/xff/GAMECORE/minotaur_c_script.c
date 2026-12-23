@@ -35,6 +35,10 @@ extern void _gameFlagSet(int);
 extern int SCRGetFirstObj(void *);
 extern void *GetScriptAnimationObjChildObjWithName(void *, const char *);
 extern void ChangeCollisionResourceAttribute(void *, int, int, int, int, int, int);
+#ifdef TARGET_PC
+#define ChangeCollisionResourceAttribute(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, long long, long long, long long, long long, long long, long long))ChangeCollisionResourceAttribute)(a0, a1, a2, a3, a4, a5, a6)
+#endif
 extern CameraContext *iosgluGetCameraContext(void);
 extern void GetQuaternionByAxisDirZY(void *, void *, void *);
 extern void glLoadMatrixf(float *);

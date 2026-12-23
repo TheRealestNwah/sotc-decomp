@@ -53,10 +53,17 @@ extern void update_type_expression(void *, int, float);
 extern int get_pre_type_expression(void *);
 extern void doit_expression(void *, float, float);
 extern void set_node_data_expression(void *node, int id, float x, float y, float z, int mode);
+#ifdef TARGET_PC
+#define set_node_data_expression(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, int, float, float, float))set_node_data_expression)(a0, a1, a5, a2, a3, a4)
+#endif
 extern void set_root_node_data_expression(void *, float, float, float, float, float, float);
 extern void constructor_expression_change(void *);
 extern void add_element_expression_change(void *, int, int, int, float, float, float);
 extern float *doit_expression_change(void *, int, float, void *);
+#ifdef TARGET_PC
+#define doit_expression_change(a0, a1, a2, a3) ((int (*)(int, int, int, float))doit_expression_change)(a0, a1, a3, a2)
+#endif
 
 static void initExpressionParam(ExpressionParam *p, int kind);
 static void setExpressionPose2(void *node, float x0, float y0, float scaleX, float scaleY);

@@ -7,6 +7,9 @@ extern PadData iosDefaultPadData[];
 extern void (*D_000407F8)(void);
 extern int iosGetTCountExtension(void);
 extern float iosGetSecondFromTCount(int);
+#ifdef TARGET_PC
+#define iosGetSecondFromTCount(a0) ((float (*)(long long))iosGetSecondFromTCount)(a0)
+#endif
 extern void padSysTickProc(void);
 extern PadSys *padSysGet(int, int);
 extern void Shock_Decode(void *, void *, void *);

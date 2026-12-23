@@ -118,7 +118,12 @@ void scriptIntrDeleteJump(IntrSeg *seg, int thread, int c)
 
 int scriptIntrAllDeleteJump(int a, int b, int c, int d)
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int))isysDeleteAllGroup)(a, (int)func_00087DF0);
+    return 0;
+#else
     return isysDeleteAllGroup(a, (int)func_00087DF0, c, d);
+#endif
 }
 
 void scriptIntrEntryChildThread(IntrSeg *seg, void *thread, char *link, void *parameter)
@@ -143,7 +148,12 @@ void scriptIntrDeleteChildThread(IntrSeg *seg, int a, int c)
 
 int scriptIntrAllDeleteSubThread(int a, int b, int c, int d)
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int))isysDeleteAllGroup)(a, (int)T_00087E18);
+    return 0;
+#else
     return isysDeleteAllGroup(a, (int)T_00087E18, c, d);
+#endif
 }
 
 void scriptIntrSegInit(void)

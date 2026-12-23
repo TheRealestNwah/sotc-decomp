@@ -19,6 +19,9 @@ extern int ScriptAnimationObjOfJudgeVolumeObject(void *, int);
 extern int SetCharacterObjMotionShiftCallBackEntry(void *, int, void *, AttackMotionCallback,
                                                    AttackMotionCallback, void *);
 extern int equipmentInvisibilityCloak(void);
+#ifdef TARGET_PC
+#define equipmentInvisibilityCloak(...) ((int (*)())equipmentInvisibilityCloak)(0, 0, 0, 0)
+#endif
 extern int execCondition(void *, void *);
 extern int getWayFinish(void *);
 extern void *GetJudgeVolumeClass(void *);

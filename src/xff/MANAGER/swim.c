@@ -17,6 +17,10 @@ extern void charrootdyn_getRegularColFinderPosition(void *, void *, void *, void
 extern void charrootdyn_getCollisionDB(void *, void *, int, void *, void *, int, float);
 extern int charrootdyn_getWaterStatus(char *, void *, void *, void *, void *, float);
 extern int charrootdyn_HslidecollisionCB(void *, void *, void *, void *, void *, void *, int, int, int, float, float);
+#ifdef TARGET_PC
+#define charrootdyn_HslidecollisionCB(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((int (*)(int, int, int, int, float, float, int, int, int, int, int))charrootdyn_HslidecollisionCB)(a0, a1, a2, a3, a9, a10, a4, a5, a6, a7, a8)
+#endif
 extern void charrootdyn_setkeepcolhitstatus(char *, void *, void *, void *, void *, float);
 extern void charrootdyn_restoreposition(void *, int, void *, void *, void *, int);
 extern int charrootdyn_getLandingSurface(void *, void *, void *, void *, float);

@@ -48,6 +48,10 @@ extern int nico_GetCharacterAttackedFlag(void *actor);
 extern int *GetDamageClass(void *);
 extern int GetDamagerClassDamageSheetType(int *);
 extern int nico_GetCharacterAttackedGPAttr(void *, int);
+#ifdef TARGET_PC
+#define nico_GetCharacterAttackedGPAttr(a0, a1) \
+    ((long long (*)(int, long long))nico_GetCharacterAttackedGPAttr)(a0, a1)
+#endif
 extern void GetGeometryPointerPosition(VecU *, void *);
 extern void SCRGetTargetPosXZDirOnMyCtrlGeo(VecU *, void *, VecU *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
@@ -65,6 +69,9 @@ extern void *getPlayerColCont2(void *);
 extern int ColCont2_IsParentObj(void *, void *);
 extern int ColCont2_IsColStatus(void *, EE_LONG, EE_LONG);
 extern int equipmentInvisibilityCloak(void);
+#ifdef TARGET_PC
+#define equipmentInvisibilityCloak(...) ((int (*)())equipmentInvisibilityCloak)(0, 0, 0, 0)
+#endif
 extern int nico_GetPlayerCharacterRidingHorseObject(int);
 extern char *GetCharacterClass(void *);
 extern void *SCRGetFirstObj(void *);
@@ -88,6 +95,9 @@ extern int _gameFlagChk(int);
 extern void *SCRGetBossWork(void *);
 extern float getBossPartsLifeRatio(void *, int);
 extern float getBossWeakLifeRatio(void *, int);
+#ifdef TARGET_PC
+#define getBossWeakLifeRatio(a0, a1) ((float (*)(int, long long))getBossWeakLifeRatio)(a0, a1)
+#endif
 extern float getBossPartsCurDamage(void *, int);
 extern float getBossWeakCurDamage(void *, EE_LONG);
 extern float getPlayerHpRatio();

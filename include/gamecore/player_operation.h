@@ -592,7 +592,7 @@ int nico_playerCheckNippingWithHorseAndWall(int actor);
 void player_setWeaponScriptSwitch(void *actor, WeaponScriptDefinition *weapon);
 int nico_CheckPlayerThroughObject(char *o);
 int nico_CheckThroughObject(void *a, char *o);
-void nico_CreatePlayerGetItemObject(void *node, void *parent);
+PS2_VOID(int) nico_CreatePlayerGetItemObject(void *node, void *parent);
 int player_IsHorseCtrlOff(void);
 float player_GetBoundDamageLevel(void *actor);
 unsigned char isWeaponTargetMarker(void *actor);

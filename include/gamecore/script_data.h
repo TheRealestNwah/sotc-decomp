@@ -68,7 +68,7 @@ void updateScriptDataSystem(void *obj);
 void setSCRGazeStatus(void *obj, void *w0, void *h0);
 int getDPGroupID(void *a0, int *h);
 int execCondition(void *obj, void *h0);
-void checkDeadMotionLoadByScriptDataSystem(void);
+void checkDeadMotionLoadByScriptDataSystem(PS2_VOID(void *self));
 void *getSCRDataCtrlWork(void *actor);
 void execSCRBaseFunc(void *actor, void *h);
 void setSCRAttainRange(void *w, void *h);

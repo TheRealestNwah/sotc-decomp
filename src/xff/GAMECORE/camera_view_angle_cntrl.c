@@ -3,8 +3,15 @@
 extern char *get_cur_using_lws_anime_mode_base_class(void *);
 extern int is_view_angle_exist_lws_anime_mode_base(void *);
 extern void reset_double_spring_interp_cntrl(char *, float);
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
 extern void set_param_double_spring_interp_common(char *, float, float, float, float);
 extern void doit_double_spring_interp_cntrl(char *, float, int, float);
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a2, a1, a3)
+#endif
 extern void constructor_double_spring_interp_cntrl(char *, float);
 extern float get_view_angle_lws_anime_mode_base(void *);
 extern int is_view_angle_zoom_game_camera(void *);

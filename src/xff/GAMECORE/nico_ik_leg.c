@@ -54,6 +54,10 @@ extern int GetCharacterClassOptionNodeLocalQuaternionPos(float *, float *, void 
 extern void *GetAnimObjResource(void *);
 extern int GetMotionResourceFrames(void *);
 extern float GetMotionOptionNodeNextSwitchFrameDirectResource(float, void *, void *, unsigned int, int);
+#ifdef TARGET_PC
+#define GetMotionOptionNodeNextSwitchFrameDirectResource(a0, a1, a2, a3, a4) \
+    ((float (*)(int, int, int, float, int))GetMotionOptionNodeNextSwitchFrameDirectResource)(a1, a2, a3, a0, a4)
+#endif
 extern int GetMotionDirectResourceNodeQuaternionPosFloatFrame(float *, float *, void *, void *, int, float);
 extern void GetMotionNodeQuaternionPosToolCoord(void *, void *, int, int, int);
 extern void GetMotionRootFloatFrame(float *, void *, float);
@@ -61,6 +65,9 @@ extern void GetMotionRootIntFrame(float *, void *, int);
 extern int GetMotionRootDirInfo(float *, void *, float);
 extern void GetMotionMatrix(char *, char *, void *, char *, int, int);
 extern int GetMotionMatrixOfTargetFromRoot();
+#ifdef TARGET_PC
+#define GetMotionMatrixOfTargetFromRoot(...) (((void (*)())GetMotionMatrixOfTargetFromRoot)(__VA_ARGS__), 0)
+#endif
 extern void *GetGeometryPointerCollisionDB(void *);
 extern int GetGeometryPointerObject(char *);
 extern int GetGeometryPointerObjectParentNodeId(char *);

@@ -6,6 +6,13 @@
 #include "vu0.h"
 #include "gamecore/gaze_ik.h"
 
+#ifdef TARGET_PC
+#define PORT_SetQuaternionByAxisRotateVExact_1(a0, a1, a2) \
+    ((void (*)(int, int, float))SetQuaternionByAxisRotateVExact)(a0, a2, a1)
+#else
+#define PORT_SetQuaternionByAxisRotateVExact_1 ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)
+#endif
+
 /* Gaze IK (and the buries IK work setup): turns a creature's head towards a target. */
 
 static int getGazeAncestor(int n, char *a);
@@ -771,7 +778,7 @@ void nico_gazeHeadIK4(GazeIK *w)
         c = iosGetCosf(info[2] * D2R);
         DivQuaternion(vF0, q20, &g->q10);
         vu0_normalize4(vF0);
-        ((void (*)(void *, float, void *))SetQuaternionByAxisRotateVExact)(vF0,
+        PORT_SetQuaternionByAxisRotateVExact_1(vF0,
             adjustAnglePI(iosGetACosfExact(vF0[3]) * 2.0f), vF0);
         vu0_normalize4(vF0);
         d = dot4i(&IdentityQuaternion, vF0);

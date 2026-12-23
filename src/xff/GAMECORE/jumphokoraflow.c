@@ -93,6 +93,9 @@ extern int bgmStandby(int, int, int, int);
 extern void scrRun(void);
 extern void initPauseMenuMap(void);
 extern void bgmStop(int, float, int *);
+#ifdef TARGET_PC
+#define bgmStop(a0, a1, a2) ((void (*)(int, int, float))bgmStop)(a0, a2, a1)
+#endif
 extern int bgmStopChk(int);
 extern void bootMemoryCardSaveScript(int);
 extern void bgmPlay(int, float);
@@ -177,6 +180,9 @@ extern void CharaCtrlResetPlayableCtrlStatus(int);
 extern void mapLogReset(void);
 extern void gStatLoadPlayerAccessories(void);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern void gameflowSetPos(int, float, float, float, float, float, float);
 
 void st_jumphokoraflow(void)

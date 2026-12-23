@@ -9,6 +9,10 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/player_operation.h"
+#ifdef TARGET_PC
+#define getClothDynamics(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, float, float))getClothDynamics)(a0, a1, a4, a5, a6, a2, a3)
+#endif
 
 #define ALIGNED __attribute__((aligned(16)))
 /* Pushes the point p out of a cylinder of radius 0.2 around the z axis of world; local is p in its space. */

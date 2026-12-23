@@ -76,6 +76,9 @@ extern SavePoint *gStatPlaceIdToSavePoint(int);
 extern void _gameFlagSet(int);
 extern void _gameFlagCls(int);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern void pauseEventDemoManger(int);
 extern void setDefaultFsEffect(void);
 extern void SetupStageManager(int);
@@ -94,7 +97,13 @@ extern void forceLoadSeamlessStage(void);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(int, int);
 extern void setHorseAIStopFlag(int);
 extern void fadeIn(float, int, int);
+#ifdef TARGET_PC
+#define fadeIn(a0, a1, a2) ((void (*)(int, int, float))fadeIn)(a1, a2, a0)
+#endif
 extern void fadeOut(float, int, int);
+#ifdef TARGET_PC
+#define fadeOut(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a1, a2, a0)
+#endif
 extern void setSmallManagerSystemLock(int);
 extern int SeamlessStageLoadComplete(void);
 extern EE_LONG *gStatGetOmakeStatAdrs(void);

@@ -56,7 +56,13 @@ extern int _gcCreateChildScriptObj(void (*)(), void *, void *, int, int, int, co
 extern void LoadWaitScript(void);
 extern void LoadWaitCancel(int);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern void fadeOut(float, int, int);
+#ifdef TARGET_PC
+#define fadeOut(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a1, a2, a0)
+#endif
 extern void scrRun(void);
 extern void sePlaySystemSound(int);
 extern void controllerAlertDisable(int);
@@ -77,6 +83,9 @@ extern void setSavedPlaceId(int);
 extern void YattsukeGetSeamlessAreaCenter(void *, int);
 extern void getPosOnMap(const float *, float *, float *);
 extern void setLoadMapOffset(float, float, int, int);
+#ifdef TARGET_PC
+#define setLoadMapOffset(a0, a1, a2, a3) ((void (*)(int, int, float, float))setLoadMapOffset)(a2, a3, a0, a1)
+#endif
 extern void *SCRGetFirstObj(void *);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern int mcGetInfo(int, int);

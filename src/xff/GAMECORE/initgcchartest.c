@@ -26,6 +26,10 @@ extern ObjCharacter *GetCharacterClass(int);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void *create_cameraman(void *, float, void *, void *, void *, void *, int, int);
+#ifdef TARGET_PC
+#define create_cameraman(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, int, int, int, float))create_cameraman)(a0, a2, a3, a4, a5, a6, a7, a1)
+#endif
 extern void init_cameraman_manager(void);
 extern void *get_camera_obj(void *);
 extern void *get_clip_screen(void *);
@@ -81,6 +85,10 @@ extern void UpdateLayoutClassParentGeometry(char *, int, int);
 extern void UpdateLayoutClassSimpleGeometry(char *, float);
 extern void GetLayoutClassWindGeometry(char *, void *);
 extern void GetClothDynamics(void *, int, int, float, float);
+#ifdef TARGET_PC
+#define GetClothDynamics(a0, a1, a2, a3, a4) \
+    ((int (*)(int, float, float, int, int))GetClothDynamics)(a0, a3, a4, a1, a2)
+#endif
 extern int CheckUnderVariableXZSurface(void *, void *, void *, void *);
 extern void doit_wind_manager(float);
 extern void ptclmanFrameInit(void);

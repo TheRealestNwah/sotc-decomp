@@ -12,6 +12,13 @@
 /* An empty asm that only steers the compiler. Its outputs, if any, stay as
  * they are. */
 #define ASM_BARRIER(...) ((void)0)
+/* An argument the Original leaves in its register instead of passing it. x86
+ * has no such registers, so the port passes it: f(PS2_IMPLICIT(a)),
+ * f(a PS2_IMPLICIT(, b)). Nothing on the PS2. */
+#define PS2_IMPLICIT(...) __VA_ARGS__
+/* void on the PS2; on the port the parameters or return type the Original's
+ * code really uses. */
+#define PS2_VOID(...) __VA_ARGS__
 #define ASM_BARRIER_VOLATILE(...) ((void)0)
 /* A copy the compiler must not see through (integer/pointer, float). */
 #define ASM_COPY(dst, src) ((dst) = (src))
@@ -27,6 +34,8 @@ __attribute__((noreturn)) void port_unimplemented(const char *name);
 #define EE_LONG long
 #define REGPIN(name) __asm__(name)
 #define ASM_BARRIER(...) __asm__(__VA_ARGS__)
+#define PS2_IMPLICIT(...)
+#define PS2_VOID(...) void
 #define ASM_BARRIER_VOLATILE(...) __asm__ __volatile__(__VA_ARGS__)
 #define ASM_COPY(dst, src) __asm__("" : "=r"(dst) : "0"(src))
 #define ASM_COPY_F(dst, src) __asm__("" : "=f"(dst) : "0"(src))

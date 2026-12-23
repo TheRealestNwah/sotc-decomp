@@ -1,5 +1,6 @@
 #ifndef KERNEL_SG2EXPCM_H
 #define KERNEL_SG2EXPCM_H
+#include "kernel/ps2_v0.h"
 
 /* Sg2 extended PCM streams (KERNEL). Shared layouts of the output stream
  * (B_000E2360), the four input streams (B_000E2518, stride 0x1D4) and the
@@ -126,7 +127,11 @@ void Sg2ExPcmOutputAutoFilterInit(int a);
 void Sg2ExPcmOutputSetAutoFilterDirect(int ch, int arg1, int arg2, float f0, float f1);
 int Sg2ExPcmOutputSetAutoFilter(int a, int b);
 void Sg2ExPcmOutputAutoFilterCtrl(int ch, int on);
+#ifdef TARGET_PC
+int Sg2ExPcmCheckAutoFilterSeq(unsigned char *p);
+#else
 void Sg2ExPcmCheckAutoFilterSeq(void);
+#endif
 void Sg2ExPcmTickProc(void);
 void Sg2ExPcmSetSignal(int arg0);
 int Sg2ExPcmInit(int reserved);

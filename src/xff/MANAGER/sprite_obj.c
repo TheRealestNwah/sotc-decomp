@@ -228,5 +228,10 @@ static void func_00099118(SpriteObj *obj)
 
 static int func_000991E8(int a, int b, int c, int d)
 {
+#ifdef TARGET_PC
+    ((void (*)(int))flushScriptObjImmediate)(a);
+    return 0;
+#else
     return flushScriptObjImmediate(a, b, c, d);
+#endif
 }

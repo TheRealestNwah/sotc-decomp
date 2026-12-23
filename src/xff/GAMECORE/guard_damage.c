@@ -35,6 +35,10 @@ extern int getWayFinish(void *);
 extern ScriptCtrlDef *ScriptCtrlDef_SCRGuardSwordPickup;
 extern void scrRunM(int);
 extern void createUserPathWork(int, void *, float, float, int);
+#ifdef TARGET_PC
+#define createUserPathWork(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, float, float))createUserPathWork)(a0, a1, a4, a2, a3)
+#endif
 extern void setCreateTempAttain(void *, int);
 extern ScriptClass *GetScriptClass(int);
 extern void createHumanCtrlWork(int, void *, int, void *);

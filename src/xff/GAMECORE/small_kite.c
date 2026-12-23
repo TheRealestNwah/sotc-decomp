@@ -9,6 +9,12 @@
 #include "vu0.h"
 #include "gamecore/small_kite.h"
 
+#ifdef TARGET_PC
+#define PORT_kiteSetRotation_1(a0, a1, a2, a3) ((int (*)(float, float, float))kiteSetRotation)(a1, a2, a3)
+#else
+#define PORT_kiteSetRotation_1 ((void (*)(char *, float, float, float))kiteSetRotation)
+#endif
+
 extern AnimalTypeTable SH_SmallAnimalTypeDEFAULT;
 extern GlobalVar gcGlobalVar;
 extern Vec4 XUnitVector;
@@ -83,6 +89,10 @@ extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, vo
 extern float AI_GetTimeFromAccelC3(float, float, float, float);
 extern float iosGetASinfExact(float);
 extern void AI_GetAccelA3XYZ(float *out, float *a, float *b, float *c, float *d, float t, float *e);
+#ifdef TARGET_PC
+#define AI_GetAccelA3XYZ(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, int, float))AI_GetAccelA3XYZ)(a0, a1, a2, a3, a4, a6, a5)
+#endif
 extern void AI_GetAccelB3XYZ(float *out, float *a, float *b, float *c, float *d, float *e, float t);
 extern void AI_GetAccelC3XYZ(float *out, float *a, float *b, float *c, float *d, float *e, float t);
 extern float AI_GetAccelA3(float, float, float, float, float, float);
@@ -119,6 +129,9 @@ extern void Kite_GetPassageWork(int, int, void *, void *, int);
 extern void *iosMallocAlign(void *, int, int);
 extern void createUserPathWork(void *, void *, int, float, float);
 extern void createUserPathWork_Viiffi(void *, void *, float, float, int) __asm__("createUserPathWork");
+#ifdef TARGET_PC
+#define createUserPathWork_Viiffi(a, b, c, d, e) createUserPathWork(a, b, e, c, d)
+#endif
 extern void setStabilizeYPathWork(void *, int);
 extern void setUserPathMode(void *, int);
 extern void Kite_InitKitePathWork(void *, void *, float, float);
@@ -1999,7 +2012,7 @@ static inline float calcTime(Work *w, float a)
 }
 
 /* Plans an accelerated flight to the target and stores its duration. */
-static void kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
+static PS2_VOID(float) kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
 {
     Vec4 q;
     Layout *l = GetLayoutClass(isysGetThisSubThread());
@@ -2021,6 +2034,7 @@ static void kitePlanFlight(Obj *obj, PlanTarget *tgt, Work *w)
         w->time = calcTime(w, 0.0f);
     else
         w->time = calcTime(w, 10.0f);
+    PS2_IMPLICIT(return w->time;)
 }
 
 static inline void quatRotateBothPinned(Vec4 *out, Vec4 *quat0, Vec4 *vec0)
@@ -5228,9 +5242,9 @@ static void kiteMove(SmallKite *w)
     bank = withRoom(1.0995573f, w->x308, w);
     if (w->type == 6) {
         w->x8D4 += (bank - w->x8D4) * 3.0f * gcGlobalVar.dt;
-        ((void (*)(char *, float, float, float))kiteSetRotation)(w, w->x2F4, *(float *)&w->x2FC, w->x8D4);
+        PORT_kiteSetRotation_1(w, w->x2F4, *(float *)&w->x2FC, w->x8D4);
     } else
-        ((void (*)(char *, float, float, float))kiteSetRotation)(w, w->x2F4, *(float *)&w->x2FC, bank);
+        PORT_kiteSetRotation_1(w, w->x2F4, *(float *)&w->x2FC, bank);
     layout = GetLayoutClass(me);
     motionStep(&motion, rate);
     if ((unsigned int)(w->x26C - 14) < 2) {

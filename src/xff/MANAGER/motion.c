@@ -4,6 +4,7 @@
 #include "port.h"
 #include "manager/motion.h"
 #include "vu0.h"
+#include "kernel/sincos_pair.h"
 #ifdef TARGET_PC
 #include "vu0_regs.h"
 #endif
@@ -554,7 +555,7 @@ static int func_00031438(Vec4 *o, int type, void *data, int idx)
         break;
     }
     case 2: {
-        float sc[2];
+        float sc[SINCOS_PAIR];
         o->q = ((Vec4 *)data)->q;
         iosGetSinCosf(sc, ((AxisAngleTrack *)data)->angles[idx]);
         vu0_mulBy3(o, sc[1]);
@@ -563,7 +564,7 @@ static int func_00031438(Vec4 *o, int type, void *data, int idx)
     }
     case 13: {
         AxisTrack *d = data;
-        float sc[2];
+        float sc[SINCOS_PAIR];
         iosGetSinCosf(sc, ((float)d->keys[idx] * d->scale * KS + d->base) * 0.5f);
         o->f[0] = d->x8;
         o->f[1] = d->xC;
@@ -2999,7 +3000,11 @@ int GetMotionRootIntFrame(Vec4 *a, unsigned int *h, int frame)
 {
     if (dldObject(h)->type == &_AnimObjDef) {
         /* int-typed call of the void function: the Original tail-calls it */
+#ifdef TARGET_PC
+        return (((void (*)(Vec4 *, AnimResource *, int))func_00031DB8)(a, animResource(h), frame), 0);
+#else
         return ((int (*)(Vec4 *, AnimResource *, int))func_00031DB8)(a, animResource(h), frame);
+#endif
     } else if (dldObject(h)->type == &_BlendMotionDef) {
         GetMotionRootIntFrame(a, getBlendBaseMotion(h), frame);
     }
@@ -4621,7 +4626,11 @@ void GetMotionNS_RootInfo(VecU *a, float *out, NsMotion *m, int idx, float t0, f
         NsKeys *d = node->keys;
 
         /* The sampled time is t0, still in $f12: passing it would raise its register priority over scale's. */
+#ifdef TARGET_PC
+        ((void (*)(VecU *, NsKeys *, float))func_0003A168)(a, d, t0);
+#else
         ((void (*)(VecU *, NsKeys *))func_0003A168)(a, d);
+#endif
         func_0003A4A8((VecU *)out, a, d, t0, t1, n);
         vu0_mulBy3(out, scale);
         out[3] = 0.0f;

@@ -8,6 +8,100 @@
 #endif
 
 #ifdef TARGET_PC
+#define PORT_charrootdyn_slidecollisionCB_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, int, float, float, int))charrootdyn_slidecollisionCB)(a2, a3, a4, a5, a6, a7, a8, a0, a1, a9)
+#else
+#define PORT_charrootdyn_slidecollisionCB_1 \
+    ((int (*)(float, float, void *, void *, void *, void *, void *, void *, void *, void *))charrootdyn_slidecollisionCB)
+#endif
+#ifdef TARGET_PC
+#define PORT_GetCollisionDBCallBack_2(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, int, int, float, int, int, int, int, int))GetCollisionDBCallBack)(a0, a1, a2, a3, a9, a4, a5, a6, a7, a8)
+#else
+#define PORT_GetCollisionDBCallBack_2 \
+    ((void (*)(void *, void *, void *, void *, int (*)(), int, int, int (*)(), void *, float))GetCollisionDBCallBack)
+#endif
+#ifdef TARGET_PC
+#define PORT_charrootdyn_slidecollisionCB_3(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, int, float, float, int))charrootdyn_slidecollisionCB)(a0, a1, a2, a3, a6, a7, a8, a4, a5, a9)
+#else
+#define PORT_charrootdyn_slidecollisionCB_3 \
+    ((int (*)(void *, void *, void *, void *, float, float, void *, void *, void *, void *))charrootdyn_slidecollisionCB)
+#endif
+#ifdef TARGET_PC
+#define PORT_getAverageNormal_4(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, int, float, float, float))getAverageNormal)(a0, a2, a3, a4, a7, a8, a9, a1, a5, a6)
+#else
+#define PORT_getAverageNormal_4 \
+    ((int (*)(void *, float, void *, int, void *, float, float, int, int, void *))getAverageNormal)
+#endif
+#ifdef TARGET_PC
+#define PORT_GetCollisionDBCallBack_5(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    (((void (*)(int, int, int, int, float, int, int, int, int, int))GetCollisionDBCallBack)(a0, a1, a2, a3, a9, a4, a5, a6, a7, a8), 0)
+#else
+#define PORT_GetCollisionDBCallBack_5 ((CollDBCallBackF)GetCollisionDBCallBack)
+#endif
+#ifdef TARGET_PC
+#define PORT_charrootdyn_getCollisionDB_6(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))charrootdyn_getCollisionDB)(a0, a1, a2, a3, a4, a6, a5)
+#else
+#define PORT_charrootdyn_getCollisionDB_6 \
+    ((void (*)(void *, void *, void *, void *, void *, float, void *))charrootdyn_getCollisionDB)
+#endif
+#ifdef TARGET_PC
+#define PORT_func_0005D0B0_7(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((void (*)(int, int, int, int, int, int, float, float, float))func_0005D0B0)(a0, a1, a3, a6, a8, a9, a2, a4, a5)
+#else
+#define PORT_func_0005D0B0_7 \
+    ((void (*)(void *, void *, float, void *, float, float, int, float, int, int))func_0005D0B0)
+#endif
+#ifdef TARGET_PC
+#define PORT_func_000599B8_8(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, int, int, float, float))func_000599B8)(a0, a1, a2, a3, a4, a7, a5, a6)
+#else
+#define PORT_func_000599B8_8 ((int (*)(void *, void *, void *, void *, void *, float, float, void *))func_000599B8)
+#endif
+#ifdef TARGET_PC
+#define PORT_getAverageNormal_9(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, int, float, float, float))getAverageNormal)(a0, a2, a3, a4, a7, a8, a9, a1, a5, a6)
+#else
+#define PORT_getAverageNormal_9 \
+    ((int (*)(void *, float, void *, void *, void *, float, float, int, int, void *))getAverageNormal)
+#endif
+#ifdef TARGET_PC
+#define xz(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, int, int, float, float, float))xz)(a0, a1, a3, a6, a8, a2, a4, a5)
+#endif
+#ifdef TARGET_PC
+#define swim(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, int, float, float, float, int))swim)(a0, a1, a3, a6, a2, a4, a5, a8)
+#endif
+#ifdef TARGET_PC
+#define pendulum(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, float, float, float))pendulum)(a0, a1, a2, a4, a5)
+#endif
+#ifdef TARGET_PC
+#define parentpointxzfit(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, float, float, float))parentpointxzfit)(a0, a1, a2, a4, a5)
+#endif
+#ifdef TARGET_PC
+#define edgexz(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, float, float, float))edgexz)(a0, a1, a3, a2, a4, a5)
+#endif
+#ifdef TARGET_PC
+#define edgepoint(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, float, float, float))edgepoint)(a0, a1, a2, a4, a5)
+#endif
+#ifdef TARGET_PC
+#define ClipCollisionFinderWithKeepSlopeLimitCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, int, float))ClipCollisionFinderWithKeepSlopeLimitCB)(a0, a1, a2, a3, a5, a6, a7, a8, a4)
+#endif
+#ifdef TARGET_PC
+#define ClipCollisionFinderWithKeepSlopeLimit(a0, a1, a2, a3, a4, a5) \
+    ((int (*)(int, int, int, int, int, float))ClipCollisionFinderWithKeepSlopeLimit)(a0, a1, a2, a3, a5, a4)
+#endif
+
+#ifdef TARGET_PC
 #define VU_INVERSE_MATRIX(dst, src) vu0_invert((dst), (src))
 #else
 #define VU_INVERSE_MATRIX(dst, src) \
@@ -1123,11 +1217,9 @@ static inline int slidecollision(void *a, void *b, void *c, void *d, void *e, vo
     int fl[2];
 
     if (o != 0)
-        return ((int (*)(float, float, void *, void *, void *, void *, void *, void *, void *,
-            void *))charrootdyn_slidecollisionCB)(g, h, a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB,
+        return PORT_charrootdyn_slidecollisionCB_1(g, h, a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB,
                 judgeArg(fl, o, 1));
-    return ((int (*)(float, float, void *, void *, void *, void *, void *, void *, void *,
-        void *))charrootdyn_slidecollisionCB)(g, h, a, b, c, d, e, f, o, 0);
+    return PORT_charrootdyn_slidecollisionCB_1(g, h, a, b, c, d, e, f, o, 0);
 }
 
 static inline void vecZero(void *p)
@@ -1728,8 +1820,7 @@ static inline void getCollisionDB(void *finder, void *group, void *col, void *ge
     CollFilter *fp = &w->f;
 
     setFilter(w, fp, attr);
-    ((void (*)(void *, void *, void *, void *, int (*)(), int, int, int (*)(), void *,
-        float))GetCollisionDBCallBack)(finder, group, col, geom, cb, 0, 0, allSet(fp) ? 0 : func_00058F50, fp, radius);
+    PORT_GetCollisionDBCallBack_2(finder, group, col, geom, cb, 0, 0, allSet(fp) ? 0 : func_00058F50, fp, radius);
 }
 
 static inline void quatNormalize(void *d, void *a)
@@ -1752,12 +1843,10 @@ static inline int slideByDef(void *out, void *from, void *to, void *delta, void 
 
         p->a = (*(unsigned int *)(def + 0x68) >> 11) & 1;
         flags->b = (*(unsigned int *)(def + 0x68) >> 15) & 1;
-        return ((int (*)(void *, void *, void *, void *, float, float, void *, void *, void *,
-            void *))charrootdyn_slidecollisionCB)(out, from, to, delta, radius, 0.01f, finder, 0,
+        return PORT_charrootdyn_slidecollisionCB_3(out, from, to, delta, radius, 0.01f, finder, 0,
                 charrootdyn_slideExceptionJudgeCB, f);
     }
-    return ((int (*)(void *, void *, void *, void *, float, float, void *, void *, void *,
-        void *))charrootdyn_slidecollisionCB)(out, from, to, delta, radius, 0.01f, finder, 0, 0, 0);
+    return PORT_charrootdyn_slidecollisionCB_3(out, from, to, delta, radius, 0.01f, finder, 0, 0, 0);
 }
 
 static inline void *dldEntry(unsigned int *reference)
@@ -2294,7 +2383,7 @@ static inline void yqFromYDir(float *out, float *dir, float *q)
 static inline int groundNormals(void *plane, Vec4 *points, int p2, Vec4 *pos, float lim0, float lim1, int p6, int p7,
                                 void *gp)
 {
-    return ((int (*)(void *, float, void *, int, void *, float, float, int, int, void *))getAverageNormal)(plane,
+    return PORT_getAverageNormal_4(plane,
         lim0, points, p2, pos, lim0, lim1, p6, p7, GetGeometryPointerSurfacePlane(gp));
 }
 
@@ -2834,10 +2923,10 @@ int charrootdyn_getCollisionDB(void *a0, void *a1, void *gp, void *a3, void *t0,
         }
         all = fp->f0 && w.f.f4 && w.f.f8 && w.f.fC && w.f.f10 && w.f.f14 && w.f.f18 && w.f.f1C;
         if (*(int *)(cls + 0x358)) {
-            ret = ((CollDBCallBackF)GetCollisionDBCallBack)(a0, a1, a3, t0, func_00064300, 0, 0,
+            ret = PORT_GetCollisionDBCallBack_5(a0, a1, a3, t0, func_00064300, 0, 0,
                    all ? 0 : func_00058F50, fp, r);
         } else {
-            ret = ((CollDBCallBackF)GetCollisionDBCallBack)(a0, a1, a3, t0, func_00064340, 0, 0,
+            ret = PORT_GetCollisionDBCallBack_5(a0, a1, a3, t0, func_00064340, 0, 0,
                    all ? 0 : func_00058F50, fp, r);
         }
     }
@@ -3398,9 +3487,20 @@ int charrootdyn_HslidecollisionCB(SlideResult *out, Vec4s *from, Vec4s *to, Vec4
     vu0_add3(&end, &to4, delta);
     end.y = to4.y;
     if (callback != 0)
+#ifdef TARGET_PC
+        found = ((int (*)(void *, void *, void *, void *, void *, float, float, void *, void *,
+            void *))ClipCollisionFinderWithKeep4DSlopeLimitCB)(&first, &start4, &end, finder, 0, limit, keep,
+            callback, argument, argument2);
+#else
         found = ClipCollisionFinderWithKeep4DSlopeLimitCB(&first, &start4, &end, finder, 0);
+#endif
     else
+#ifdef TARGET_PC
+        found = ((int (*)(void *, void *, void *, void *, void *, float,
+            float))ClipCollisionFinderWithKeep4DSlopeLimit)(&first, &start4, &end, finder, 0, limit, keep);
+#else
         found = ClipCollisionFinderWithKeep4DSlopeLimit(&first, &start4, &end, finder, 0);
+#endif
     if (found != 0) {
         Vec4s *normal = &first.hit.normal;
         float distance;
@@ -3581,10 +3681,20 @@ int charrootdyn_slidecollisionCB(SlideHits *out, Vec4 *pos, Vec4 *pos2, Vec4 *de
     vu0_add3(&end[0], &seg[1], delta);
     vu0_add3(&end[1], pos, delta);
     if (cb != 0)
+#ifdef TARGET_PC
+        r0 = ((int (*)(void *, void *, void *, void *, void *, float, float, void *, int,
+            void *))ClipCollisionFinderWithKeep4DSlopeLimitCB)(&hit, seg, end, db, e, f0, f1, cb, 0, flags);
+#else
         r0 = ((int (*)(void *, void *, void *, void *, void *, void *,
             int))ClipCollisionFinderWithKeep4DSlopeLimitCB)(&hit, seg, end, db, e, cb, 0);
+#endif
     else
+#ifdef TARGET_PC
+        r0 = ((int (*)(void *, void *, void *, void *, void *, float,
+            float))ClipCollisionFinderWithKeep4DSlopeLimit)(&hit, seg, end, db, e, f0, f1);
+#else
         r0 = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, seg, end, db, e);
+#endif
     if (r0 != 0) {
         float s = vu0_dot3(&hit.normal, delta) / vu0_lengthSq3(&hit.normal);
         int v;
@@ -4124,7 +4234,11 @@ static void func_0005D0B0(void *object, void *unused, void *movement, int unused
 
 static void func_0005DB18(void *o)
 {
+#ifdef TARGET_PC
+    Character *c = ((Character * (*)(void *))GetCharacterClass)(o);
+#else
     Character *c = ((Character * (*)(void))GetCharacterClass)();
+#endif
     Vec4f q;
     Vec4f y;
     Vec4f z;
@@ -4175,7 +4289,11 @@ static void func_0005DB18(void *o)
 
 static void func_0005DE30(void *o)
 {
+#ifdef TARGET_PC
+    Character *c = ((Character * (*)(void *))GetCharacterClass)(o);
+#else
     Character *c = ((Character * (*)(void))GetCharacterClass)();
+#endif
     Vec4f q;
     Vec4f y;
     Vec4f z;
@@ -4268,12 +4386,10 @@ void charnodeparent(void *obj, void *move, float rate, void *a2, float f1, float
 
                     f->a = (*(unsigned int *)(def + 0x68) >> 11) & 1;
                     f->b = (*(unsigned int *)(def + 0x68) >> 15) & 1;
-                    hit = ((int (*)(void *, void *, void *, void *, float, float, void *, void *, void *,
-                        void *))charrootdyn_slidecollisionCB)(&r, prev, pos, zero, r0, 0.01f, finder, 0,
+                    hit = PORT_charrootdyn_slidecollisionCB_3(&r, prev, pos, zero, r0, 0.01f, finder, 0,
                             charrootdyn_slideExceptionJudgeCB, f);
                 } else {
-                    hit = ((int (*)(void *, void *, void *, void *, float, float, void *, void *, void *,
-                        void *))charrootdyn_slidecollisionCB)(&r, prev, pos, zero, r0, 0.01f, finder, 0, 0, 0);
+                    hit = PORT_charrootdyn_slidecollisionCB_3(&r, prev, pos, zero, r0, 0.01f, finder, 0, 0, 0);
                 }
                 /* Keeps the copy of c in the branch's delay slot, not in the jump before it. */
                 self = c;
@@ -4318,7 +4434,7 @@ void norootdynamics(void *obj, void *a1, float f0, void *a2, float dt, float f2,
         Vec4 *off = (Vec4 *)(c + 0x6D0);
 
         charrootdyn_getRegularColFinderPosition(col, c, q, pos);
-        ((void (*)(void *, void *, void *, void *, void *, float, void *))charrootdyn_getCollisionDB)(finder,
+        PORT_charrootdyn_getCollisionDB_6(finder,
             *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4, obj, col, c + 0x4D0, radius, def);
         if (*finder != 0) {
             float r0 = *(float *)(c + 0xE0C);
@@ -4422,11 +4538,11 @@ void GetCharaRootDynamics(void *object, unsigned int *kind, int collide, int win
         velocity.f[1] = velocity.f[1] > 0.01f ? velocity.f[1] : 0.01f;
         xzfit(object, &velocity, t, last, dt, inverseDt, collide, speed, wind);
     } else if (kind == MotRootDyn_FREEFALL || kind == MotRootDyn_FREEFALL_FORCESTOP) {
-        ((void (*)(void *, void *, float, void *, float, float, int, float, int, int))func_0005D0B0)(object,
+        PORT_func_0005D0B0_7(object,
             &velocity, t, last, dt, inverseDt, collide, speed, wind, 0);
         FIELD(c, char, 0x10A7) = 1;
     } else if (kind == MotRootDyn_FALL_WITH_MOTION) {
-        ((void (*)(void *, void *, float, void *, float, float, int, float, int, int))func_0005D0B0)(object,
+        PORT_func_0005D0B0_7(object,
             &velocity, t, last, dt, inverseDt, collide, speed, wind, 1);
         FIELD(c, char, 0x10A7) = 1;
     } else if (kind == MotRootDyn_EDGEPOINT) {
@@ -4784,20 +4900,38 @@ int charrootdyn_clipNoStopCollisionFinder(int a, int b, int c, int d)
     return ClipCollisionFinderCallBack(a, b, c, d, func_00064660, 0);
 }
 
+#ifdef TARGET_PC
+int charrootdyn_slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o, float f0, float f1)
+#else
 int charrootdyn_slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o)
+#endif
 {
     Flags fl;
     if (o != 0) {
         fl.a = (*(unsigned int *)(o + 0x68) >> 11) & 1;
         fl.b = (*(unsigned int *)(o + 0x68) >> 15) & 1;
+#ifdef TARGET_PC
+        return ((int (*)(void *, void *, void *, void *, void *, void *, void *, float, float,
+            void *))charrootdyn_slidecollisionCB)(a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB, f0, f1, &fl);
+#else
         return ((int (*)(void *, void *, void *, void *, void *, void *, void *,
             void *))charrootdyn_slidecollisionCB)(a, b, c, d, e, f, charrootdyn_slideExceptionJudgeCB, &fl);
+#endif
     }
+#ifdef TARGET_PC
+    return ((int (*)(void *, void *, void *, void *, void *, void *, void *, float, float,
+        void *))charrootdyn_slidecollisionCB)(a, b, c, d, e, f, o, f0, f1, 0);
+#else
     return ((int (*)(void *, void *, void *, void *, void *, void *, void *, void *))charrootdyn_slidecollisionCB)
         (a, b, c, d, e, f, o, 0);
+#endif
 }
 
+#ifdef TARGET_PC
+int charrootdyn_getCollisionDBwithFunc(void *a0, void *a1, void *a2, void *a3, CollAttr *attr, void *arg, CollFilter *f, float r)
+#else
 int charrootdyn_getCollisionDBwithFunc(void *a0, void *a1, void *a2, void *a3, CollAttr *attr, void *arg, CollFilter *f)
+#endif
 {
     int all;
 
@@ -4823,7 +4957,13 @@ int charrootdyn_getCollisionDBwithFunc(void *a0, void *a1, void *a2, void *a3, C
         f->f0 = 0;
     }
     all = f->f0 && f->f4 && f->f8 && f->fC && f->f10 && f->f14 && f->f18 && f->f1C;
+#ifdef TARGET_PC
+    ((void (*)(void *, void *, void *, void *, float, void *, int, int, void *,
+        void *))GetCollisionDBCallBack)(a0, a1, a2, a3, r, arg, 0, 0, all ? 0 : func_00058F50, f);
+    return 0;
+#else
     return GetCollisionDBCallBack(a0, a1, a2, a3, arg, 0, 0, all ? 0 : func_00058F50, f);
+#endif
 }
 
 /* Interpolates from a towards b by t. */
@@ -4914,12 +5054,12 @@ int charrootdyn_detectCharClimbableWall(char *p, void *a, void *b, void *c, void
     *(int *)(p + 0x20) = 0;
     *(int *)(p + 0x80) = 0;
     *(int *)(p + 0x8C) = 0;
-    found = ((int (*)(void *, void *, void *, void *, void *, float, float, void *))func_000599B8)(p, a, b, c, d, r,
+    found = PORT_func_000599B8_8(p, a, b, c, d, r,
         h, e);
     if (found == 0) {
         other = func_00059EA0(a, e);
         if (other != 0)
-            found = ((int (*)(void *, void *, void *, void *, void *, float, float, void *))func_000599B8)(p, other,
+            found = PORT_func_000599B8_8(p, other,
                 b, c, d, r, h, e);
     }
     return found;
@@ -4928,13 +5068,13 @@ int charrootdyn_detectCharClimbableWall(char *p, void *a, void *b, void *c, void
 int charrootdyn_detectCharClimbableWallContinue(void *a0, void *a1, void *a2, void *a3, void *a4, float f0,
                                                 float f1, void *a5)
 {
-    int r = ((int (*)(void *, void *, void *, void *, void *, float, float, void *))func_000599B8)(a0, a1, a2, a3,
+    int r = PORT_func_000599B8_8(a0, a1, a2, a3,
         a4, f0, f1, a5);
 
     if (r == 0) {
         void *next = func_00059EA0(a1, a5);
         if (next != 0)
-            r = ((int (*)(void *, void *, void *, void *, void *, float, float, void *))func_000599B8)(a0, next, a2,
+            r = PORT_func_000599B8_8(a0, next, a2,
                 a3, a4, f0, f1, a5);
     }
     return r;
@@ -5315,7 +5455,11 @@ void charrootdyn_getCompleteFittingYQFromYDir(float *out, float *dir, float *q)
     vu0_normalize4To(out, out);
 }
 
+#ifdef TARGET_PC
+int charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, void *db, float depth)
+#else
 void charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, float depth)
+#endif
 {
     float point[4] __attribute__((aligned(16))) = { 0.0f, -depth, 0.0f, 1.0f };
     float *dst = point;
@@ -5395,15 +5539,27 @@ void charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, flo
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(dst), "r"(q) : "memory");
 #endif
+#ifdef TARGET_PC
+    return ((int (*)(void *, void *, void *, void *))ClipCollisionFinder)(finder, pos, point, db);
+#else
     ((void (*)(void *, void *, void *))ClipCollisionFinder)(finder, pos, point);
+#endif
 }
 
+#ifdef TARGET_PC
+void charrootdyn_findGlobalYGeometryPoint(void *a, void *unused, Vec4 *p, void *db, float y)
+#else
 void charrootdyn_findGlobalYGeometryPoint(void *a, void *unused, Vec4 *p, float y)
+#endif
 {
     Vec4 t;
     t.q = p->q;
     t.f[1] += y;
+#ifdef TARGET_PC
+    ((int (*)(void *, void *, void *, void *))ClipCollisionFinder)(a, p, &t, db);
+#else
     ((void (*)(void *, void *, void *))ClipCollisionFinder)(a, p, &t);
+#endif
 }
 
 /* Runs the collision finder along a segment in the object's own frame. */
@@ -5480,7 +5636,7 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit(float *out, void *g
         ff = lim0;
         dd = L.dir;
         ASM_BARRIER_VOLATILE("" : "+r"(dd));
-        r = ((int (*)(void *, float, void *, void *, void *, float, float, int, int, void *))getAverageNormal)(dd,
+        r = PORT_getAverageNormal_9(dd,
             ff, L.n[0], qq, L.pos, ff, lim1, p2, p4, plane);
     }
     yqFromYDir(out, L.dir, q);
@@ -5702,10 +5858,18 @@ void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(Vec4 *local, Vec4 *global, 
 }
 
 /* Records the strength of the wind on the character. */
+#ifdef TARGET_PC
+void SetCharacterClassWindDynamics(char *layout, void *vel)
+#else
 void SetCharacterClassWindDynamics(char *layout)
+#endif
 {
     Vec4f y, first, second;
+#ifdef TARGET_PC
+    ((void (*)(void *, void *))GetLayoutClassWindGeometry)(layout, vel);
+#else
     ((void (*)(void *))GetLayoutClassWindGeometry)(layout);
+#endif
     vu0_axisY(y, *(void **)&((Character *)layout)->quaternion);
     GetPlaneFittingVector(first, y, *(char **)(layout + 0x19C) + 0x60);
     *(float *)(layout + 0x514) = vu0_length3(first);
@@ -6266,13 +6430,22 @@ void charrootdyn_getGPPlaneInfoByCollisionDBData(char *ch, void *db)
     ((Character *)ch)->frontAngle = GetTurnYAngleFromGlobalDir(&quat, &dir);
 }
 
+#ifdef TARGET_PC
+int charrootdyn_updateCharacterClassParentGeometry(char *c, void *offset, void *local)
+#else
 int charrootdyn_updateCharacterClassParentGeometry(char *c)
+#endif
 {
     Mat44 m;
     float *out;
     float *v;
 
+#ifdef TARGET_PC
+    if (((int (*)(void *, void *, void *))UpdateLayoutClassParentGeometry)(c, offset, local) == 0
+        && *(signed char *)(c + 0x10A0) == 0)
+#else
     if (UpdateLayoutClassParentGeometry(c) == 0 && *(signed char *)(c + 0x10A0) == 0)
+#endif
         return 0;
     out = (float *)(c + 0x4D0);
     **(s128 **)(c + 0x138) = **(s128 **)(c + 0x134);
@@ -6523,7 +6696,11 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
     int r = 0;
     int ofs;
     char *parent;
+#ifdef TARGET_PC
+    char *c = ((char * (*)(int))GetCharacterClass)(unused);
+#else
     char *c = ((char * (*)(void))GetCharacterClass)();
+#endif
     char **pm = (char **)(c + 0x1C0);
 
     ASM_BARRIER("" : "+r"(r));
@@ -6781,9 +6958,19 @@ static int func_00064AB8(void *a, void *b)
     return r;
 }
 
+#ifdef TARGET_PC
+int freefallnostab(int a, int b, int c, int d, int e, float t, float dt, float inverseDt)
+#else
 int freefallnostab(int a, int b, int c, int d, int e)
+#endif
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int, int, int, int, int, float, float, float))func_0005D0B0)(a, b, c, d, e, 0, t, dt,
+        inverseDt);
+    return 0;
+#else
     return ((int (*)())func_0005D0B0)(a, b, c, d, e, 0);
+#endif
 }
 
 void motrootdyn_startmotionfall(void *motion, char *c)
@@ -6819,9 +7006,19 @@ void motrootdyn_startmotionfall(void *motion, char *c)
     }
 }
 
+#ifdef TARGET_PC
+int motionfall(int a, int b, int c, int d, int e, float t, float dt, float inverseDt)
+#else
 int motionfall(int a, int b, int c, int d, int e)
+#endif
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int, int, int, int, int, float, float, float))func_0005D0B0)(a, b, c, d, e, 1, t, dt,
+        inverseDt);
+    return 0;
+#else
     return ((int (*)())func_0005D0B0)(a, b, c, d, e, 1);
+#endif
 }
 
 void charrootdyn_resetRootDynamicsWithLowerCollisionForXZ(void *o)
@@ -6947,7 +7144,11 @@ void norootdynamics_vel(void *obj, void *a1, void *a2, void *a3, void *a4, float
 void directplay(int obj, float *vec, float t, float pad, float scale)
 {
     s128 buf[3];
+#ifdef TARGET_PC
+    Character *c = (Character *)((void * (*)(int))GetCharacterClass)(obj);
+#else
     Character *c = (Character *)((void * (*)(void))GetCharacterClass)();
+#endif
     s128 *q70;
     float *q60;
     float *p134;

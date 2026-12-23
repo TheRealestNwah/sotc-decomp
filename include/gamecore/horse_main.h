@@ -292,7 +292,11 @@ extern float getValueInterp(float, float, float, float);
 extern float calcProgRotRatio(float, float, float, float, float);
 
 extern int GetDebugDispType(void);
+#ifdef TARGET_PC
+extern void DebugDispRadiusIndicator(void *, float, int);
+#else
 extern void DebugDispRadiusIndicator(void *, int, float);
+#endif
 extern void DebugDispBox(float *, int);
 extern void glLoadIdentity(void);
 extern void glColor4f(float, float, float, float);

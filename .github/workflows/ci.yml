@@ -45,6 +45,11 @@ jobs:
         run: cmake --build build/port
       - name: Test
         run: ctest --test-dir build/port --output-on-failure
+      # x86 passes arguments in order and the PS2 doesn't, so a prototype that
+      # reorders them links and passes wrong values. Needs no game files.
+      # Here and not on Linux: the answer depends on the target's ABI.
+      - name: Check declarations
+        run: python tools/proto_check.py
 
   # The SDL3 layer and the SDL_GPU backend are off in the job above; this
   # checks they build for the port's target, fetching SDL3, and runs the tests

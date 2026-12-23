@@ -5,6 +5,16 @@
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/stage_manager.h"
+#ifdef TARGET_PC
+#define sheetMgrLoadSegmentIndex(...) (((void (*)())sheetMgrLoadSegmentIndex)(__VA_ARGS__), 0)
+#endif
+#ifdef TARGET_PC
+#define initstage(...) (((void (*)())initstage)(__VA_ARGS__), 0)
+#endif
+#ifdef TARGET_PC
+#define iosInitKPrintfContext(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((void (*)(int, int, int, float, float, float, float, float, float))iosInitKPrintfContext)(a0, a7, a8, a1, a2, a3, a4, a5, a6)
+#endif
 
 typedef struct {
     unsigned int h;

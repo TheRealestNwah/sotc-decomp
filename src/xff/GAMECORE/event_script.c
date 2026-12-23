@@ -1,5 +1,6 @@
 /* The GAMECORE event script Source group (nico_snakeAllTexEnd .. setEventScriptEnable). */
 
+#include "port.h"
 #include "gamecore/event_script.h"
 
 extern void *isysGetThisSubThread(void);
@@ -14,7 +15,7 @@ extern int opflowAdvertiseDemoStat;
 extern void *DldSysUndefSymbol;
 extern int SH_GameObjectKITE_ADVERTISE[];
 extern void PauseGame(int);
-extern void ReleaseGame(void);
+extern void ReleaseGame(PS2_VOID());
 extern void scrRunM(int);
 extern void updateSScriptSystem(int);
 extern int *getSScriptWork(int);
@@ -98,7 +99,7 @@ static void eventMain(void)
                 scrRunM(1);
             }
             if (paused)
-                ReleaseGame();
+                ReleaseGame(PS2_IMPLICIT(1));
             D_0017AFD4 = 0;
             D_0017AFD0 = 0;
         }

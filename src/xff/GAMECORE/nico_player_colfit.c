@@ -10,6 +10,14 @@
 #include "vu0.h"
 #include "gamecore/nico_player_colfit.h"
 
+#ifdef TARGET_PC
+#define PORT_charrootdyn_detectCharClimbableWall_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float, float))charrootdyn_detectCharClimbableWall)(a0, a1, a2, a3, a4, a9, a5, a6, a7, a8)
+#else
+#define PORT_charrootdyn_detectCharClimbableWall_1 \
+    ((int (*)(void *, int, int, void *, void *, float, float, float, float, void *))charrootdyn_detectCharClimbableWall)
+#endif
+
 extern char B_0018B7B0[], B_0018B7C0[], B_0018B7D0[], B_0018B7E0[], B_0018B7F0[];
 extern float B_0018B800;
 extern int B_0018B804;
@@ -34,6 +42,10 @@ extern void GetGeometryPointerPosition(void *, void *);
 extern int GetGeometryPointerCollisionDB(void *);
 extern int charrootdyn_detectCharClimbableWall(void *, int, int, void *, void *, void *, float, float, float, float);
 extern int charrootdyn_getCyclicCollisionDetectZYOneWayCB(void *, void *, void *, int, int, void *, float, void *, int);
+#ifdef TARGET_PC
+#define charrootdyn_getCyclicCollisionDetectZYOneWayCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, int, float))charrootdyn_getCyclicCollisionDetectZYOneWayCB)(a0, a1, a2, a3, a4, a5, a7, a8, a6)
+#endif
 extern void GetCollisionEdgePointerVertexPoint(void *, void *);
 extern void CopyGeometryPointer(void *, void *);
 extern void CompletePlaneD(void *, void *);
@@ -397,7 +409,7 @@ void nico_player_edgecolfit_Shoulder(int *obj)
                 vu0_add3(&g, &g, &b);
                 vu0_axisX(&c, (void *)cc->worldQuat);
                 zero = 0.0f;
-                if (((int (*)(void *, int, int, void *, void *, float, float, float, float, void *))charrootdyn_detectCharClimbableWall)(&res, GetGeometryPointerCollisionDB(gp), 1, B_0018B7B0, &g, 0.29999999f, 0.5f, 0.5f, zero, cc->finder)) {
+                if (PORT_charrootdyn_detectCharClimbableWall_1(&res, GetGeometryPointerCollisionDB(gp), 1, B_0018B7B0, &g, 0.29999999f, 0.5f, 0.5f, zero, cc->finder)) {
                     p = &res.pos;
                     if (!(zero <= p->w))
                         p->w = zero;

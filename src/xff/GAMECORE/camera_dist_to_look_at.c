@@ -16,8 +16,15 @@ extern float GAMEUTIL_get_interp_value(float, float, float);
 extern float GAMEUTIL_get_object_move_noise(void *);
 extern void constructor_double_spring_interp_cntrl(void *, float);
 extern void reset_double_spring_interp_cntrl(void *, float);
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
 extern void set_param_double_spring_interp_common(void *, float, float, float, float);
 extern void doit_double_spring_interp_cntrl(void *, int, float, float);
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a1, a2, a3)
+#endif
 extern void *CAM_get_target_obj(void *);
 extern void *CAM_get_target_riding_obj(void *);
 extern void CAM_get_camera_position_by_look_at(void *, void *, void *, float);

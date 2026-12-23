@@ -63,6 +63,9 @@ extern void opflowOp1End(void);
 extern void opflowSetDemoFrame(float);
 extern void scrRun(void);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 
 extern char IdentityQuaternion[];
 extern int ScriptAnimationObjDef_HOME_ITEM_LIGHTNING_END;

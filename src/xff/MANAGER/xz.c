@@ -40,6 +40,10 @@ extern void charrootdyn_acceptMotionRootOffset(void *, char *, float);
 extern int GetCollisionEdgeLinkDBVWallFinder(int, void *);
 extern void FlushCollisionEdgeLinkDBVWallFinder(int);
 extern int charrootdyn_slidecollision(void *, void *, void *, void *, float, void *, int, void *, float);
+#ifdef TARGET_PC
+#define charrootdyn_slidecollision(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, int, int, int, int, float, float))charrootdyn_slidecollision)(a0, a1, a2, a3, a5, a6, a7, a4, a8)
+#endif
 extern void charrootdyn_setkeepcolhitstatus(char *, void *, void *, void *, void *, float);
 extern void charrootdyn_restoreposition(void *, void *, void *, void *, void *, int);
 extern int charrootdyn_getLandingSurface(void *, void *, void *, void *, float);
@@ -50,6 +54,10 @@ extern void charrootdyn_getGPPlaneInfo(char *, void *);
 extern int ClipCollisionFinder(void *, void *, void *, void *);
 extern void charrootdyn_setHColFindStatus(char *, void *, float);
 extern int charrootdyn_detectCharEdge(void *, void *, void *, void *, float, void *, void *);
+#ifdef TARGET_PC
+#define charrootdyn_detectCharEdge(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))charrootdyn_detectCharEdge)(a0, a1, a2, a3, a5, a6, a4)
+#endif
 extern int charrootdyn_getNipPlaneStatus(void *, void *, void *);
 extern void ForceUnparentLayoutObj(void *);
 extern int GetCharaVCollisionStatus(char *);

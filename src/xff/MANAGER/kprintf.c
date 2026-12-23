@@ -36,6 +36,9 @@ extern void iosgluGetViewCoordPosition(float *, float *);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int reg, u64 value);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void iosFTOI4Vector(int *dst, float *src);
 extern int getDispBufferAddressTBP(void);
 extern void iosGetFontInfo(void *, int);

@@ -180,7 +180,7 @@ static inline void matInverse(float *dst, float *src)
 #endif
 }
 
-extern int get_camera_obj(void);
+extern int get_camera_obj(PS2_VOID());
 extern int DEBUG_is_locking_debug_camera(void);
 extern float *get_camera_position(int);
 extern float *get_camera_direction(int);
@@ -220,7 +220,7 @@ void doit_debug_camera(int arg)
     Vec4 look;
     VecQ up;
     Vec4 dir;
-    int cam = get_camera_obj();
+    int cam = get_camera_obj(PS2_IMPLICIT(arg));
     float rot = 0.0f;
     char *lay;
     int mode;

@@ -180,7 +180,7 @@ extern void seDelayPlay3DTest(int, float *, int);
 extern void MotSpdCtrl_Init(void *, int);
 extern void MotSpdCtrl_SetParam(void *, int);
 extern int MotSpdCtrl_SetSpeed(void *, void *, float);
-extern void MotSpdCtrl_Start(void *, void *);
+extern void MotSpdCtrl_Start(void *, void * PS2_IMPLICIT(, int, int));
 extern void MotSpdCtrl_Update(void *, void *);
 
 extern void texScaleClutAlpha(int, float);
@@ -192,6 +192,9 @@ extern void effect_blood_set(void *, void *, float);
 extern void effect_blood_free(void *);
 extern void effectClearDamageWork(void *);
 extern void effectSetDamageWork(float, void *);
+#ifdef TARGET_PC
+#define effectSetDamageWork(a0, a1) ((void (*)(int, float))effectSetDamageWork)(a1, a0)
+#endif
 extern void init_weakpoint_effect(void);
 extern void end_weakpoint_effect(void);
 extern float getWeakPointEffectIntensity(int);
@@ -738,7 +741,7 @@ void SCRExecBossPreProcess(BossWork *w)
                         register float now REGPIN("$f1") = w->life;
 
                         if (now < rest && kind != 1)
-                            MotSpdCtrl_Start(B_0018A660, obj);
+                            MotSpdCtrl_Start(B_0018A660, obj PS2_IMPLICIT(, 0, 0)); /* unused */
                     }
                     goto found;
                 }

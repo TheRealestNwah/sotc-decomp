@@ -64,7 +64,11 @@ int iosLoadIopModule(void *path, void *name, int args, int argp)
     }
     size = iosLoaderGetFileSize(fd);
     buffer = iosMallocAlign(rootPtn, size, 64);
+#ifdef TARGET_PC
+    ((int (*)(int, void *, int, int))iosLoaderFRead)(fd, buffer, size, 0); /* 4th: leftover register */
+#else
     iosLoaderFRead(fd, buffer, size);
+#endif
     result = LoaderSysLoadIopModuleFromEEBuffer(name, buffer, size, args, argp);
     iosFree(buffer);
     iosLoaderFClose(fd);

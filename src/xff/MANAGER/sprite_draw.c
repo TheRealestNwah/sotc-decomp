@@ -16,6 +16,9 @@ typedef unsigned EE_LONG u64;
 #define SET_UV(u, v) gsReg(3, (u64)(u) | ((u64)(v) << 16))
 
 extern void gsReg(int, u64);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 
 void spriteDraw(int x, int y, int w, int h, int z, int u0, int v0, int u1, int v1, int r, int g, int b, int a)
 {

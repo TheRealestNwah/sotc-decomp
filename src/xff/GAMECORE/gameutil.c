@@ -1250,13 +1250,13 @@ void GAMEUTIL_reset_look_at_vs_offset(LookAtOffset *offset)
                          : : "r"(dst), "r"(a), "r"(b) : "memory")
 #endif
 
-void GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, int d, float *p1, int e, float unused_f, float speed)
+PS2_VOID(float) GAMEUTIL_doit_look_at_vs_offset(void *c, float *base, void *b, float *p0, int d, float *p1, int e, float unused_f, float speed)
 {
     float v0[4] __attribute__((aligned(16)));
     float v1[4] __attribute__((aligned(16)));
     vu0_sub3(v0, p0, base);
     vu0_sub3(v1, p1, base);
-    GAMEUTIL_doit_look_at_vs_offset_vec(c, b, v0, (void *)d, v1, (void *)e, unused_f, speed);
+    PS2_IMPLICIT(return) GAMEUTIL_doit_look_at_vs_offset_vec(c, b, v0, (void *)d, v1, (void *)e, unused_f, speed);
 }
 
 #undef VU_SUB_XYZ

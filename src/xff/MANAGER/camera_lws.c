@@ -110,7 +110,15 @@ extern float GetRateInOutCubeVolume(float *, void *, V *, V *);
 extern int GetAnimationClassObjectAnimation(void *, float *, void *, int);
 extern void GetEulerYXZFromQuaternion(void *, void *);
 extern void DEBUG_disp_sphere_object(void *, void *, void *, float, float, float, int);
+#ifdef TARGET_PC
+#define DEBUG_disp_sphere_object(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, float, float, float))DEBUG_disp_sphere_object)(a0, a1, a2, a6, a3, a4, a5)
+#endif
 extern void DEBUG_disp_box_object(void *, void *, void *, float, float, float, int);
+#ifdef TARGET_PC
+#define DEBUG_disp_box_object(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int))DEBUG_disp_box_object)(a0, a1, a2, a6)
+#endif
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void iosDlPushLayer(int);
@@ -206,7 +214,11 @@ static void func_000E5CF8(CameraLwsAnime *a, int layout, int unused, float time)
     if (def == 0) {
         return;
     }
+#ifdef TARGET_PC
+    t = ((float (*)(void *, int, int))func_000E72E0)(def, layout, unused);
+#else
     t = ((float (*)(LwsDef *))func_000E72E0)(def);
+#endif
     UpdateAnimationClassPastSimpleInfo(a->anim);
     if (a->started == 0) {
         if (GetAnimationClassCurrentInfoDirectResource(a->anim, a->motion, t, time) != 0) {

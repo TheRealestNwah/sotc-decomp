@@ -22,6 +22,9 @@ extern void _initBaseMoveTmpWork(int, HumanWork *, char *, char *);
 extern void iosInverseMatrix(Vec4 *, Vec4 *);
 extern void SCRCharaTurnDirectInput(int, float);
 extern void _initMovePathWork(HumanWork *, float, void *);
+#ifdef TARGET_PC
+#define _initMovePathWork(a0, a1, a2) ((void (*)(int, int, float))_initMovePathWork)(a0, a2, a1)
+#endif
 extern int _compPassagePos(HumanWork *);
 extern void setLockPassageWork(char *, int);
 extern int chkAttainExecLayout(void *, int, int, void *);
