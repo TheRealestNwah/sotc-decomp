@@ -6,6 +6,7 @@
    DebugGetCameraWithManual moves the free debug camera with the second controller's
    translation and the right stick's yaw/pitch (dead zone, squared response, pitch clamp). */
 
+#include "vu0.h"
 #include "gamecore/debug_camera.h"
 
 extern void GAMEUTIL_get_yaw_pitch_by_direction(void *, void *, int);
@@ -15,21 +16,6 @@ extern float D_0017B710;
 extern int D_0017B714;
 extern float D_0017B698;
 extern float D_0017B69C;
-
-
-static inline void vecNormalize(float *dst, float *src)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src) );
-}
 
 static inline void quatPosToMatrix(float *out, float *quat, float *pos)
 {
@@ -116,24 +102,6 @@ static inline void matApply(float *out, float *m, float *v)
                          : : "r"(v), "r"(m), "r"(out) : "memory");
 }
 
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) );
-}
-
-static inline void vecSub(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) );
-}
-
 extern int get_camera_obj(void);
 extern int DEBUG_is_locking_debug_camera(void);
 extern float *get_camera_position(int);
@@ -183,7 +151,7 @@ void doit_debug_camera(int arg)
     up.q = *(u_long128 *)YUnitVector;
     if (DEBUG_is_locking_debug_camera() == 1) {
         pos.q = *(u_long128 *)get_camera_position(cam);
-        vecAdd(look, get_camera_position(cam), get_camera_direction(cam));
+        vu0_add4(look, get_camera_position(cam), get_camera_direction(cam));
     } else {
         lay = get_camera_obj_layout_class(cam);
         mode = get_cur_camera_mode(arg);
@@ -219,10 +187,10 @@ void doit_debug_camera(int arg)
                 {
                     float *v = D_0017B6B0;
                     __asm__ __volatile__("" :: "r"(v));
-                    matApply(ref, m[0], v);
+                    vu0_apply(ref, m[0], v);
                 }
                 __asm__ __volatile__("");
-                matApply(up.f, m[0], D_0017B6C0);
+                vu0_apply(up.f, m[0], D_0017B6C0);
             } else {
                 *(u_long128 *)ref = **(u_long128 **)(lay + 0x134);
             }
@@ -235,8 +203,8 @@ void doit_debug_camera(int arg)
     }
     {
         float *d = dir;
-        vecSub(d, look, pos.f);
-        vecNormalize(d, d);
+        vu0_sub4(d, look, pos.f);
+        vu0_normalize3(d, d);
         CAM_get_camera_space_axisXY(0, up.f, d, rot);
         set_camera_position(cam, pos.f);
         set_camera_direction(cam, d);
@@ -259,31 +227,6 @@ extern void GetMoveVectorOnWV(VecU *, float *, float *, int, float);
 extern void iosPadGetXZInputR(float *, void *);
 extern void *memset(void *, int, unsigned int);
 extern char iosDefaultPadData[];
-
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-static inline void vecScale(void *d, void *s, float k)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(s), "r"(k) : "memory");
-}
-
-static inline void vecAddXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(d), "r"(a), "r"(b) : "memory");
-}
 
 static inline float dz(float v, float a, float d)
 {
@@ -320,8 +263,8 @@ void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float
         D_0017B71C += gcGlobalVar.speed;
     else
         D_0017B71C = 1.0f;
-    vecScale(&diff, &diff, gcGlobalVar.speed * 30.0f * D_0017B71C);
-    vecAddXYZ(pos, pos, &diff);
+    vu0_scale3(&diff, &diff, gcGlobalVar.speed * 30.0f * D_0017B71C);
+    vu0_add3(pos, pos, &diff);
     if (r == 0) {
         sx = padManagerData[0xFEF] / 127.5f - 1.0f;
         sy = padManagerData[0xFEE] / 127.5f - 1.0f;
@@ -330,7 +273,7 @@ void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float
             sx = 0.0f;
             sy = sx;
         } else {
-            mag = fsqrt(t);
+            mag = vu0_sqrt(t);
             inv = 1.0f / mag;
             ny = sy * inv;
             nx = sx * inv;
@@ -359,7 +302,7 @@ void DebugGetCameraWithManual(VecU *pos, VecU *out, VecU *src, float *yaw, float
         if (*pitch < 0.0f ? *pitch <= -1.5550882f : 1.5550882f <= *pitch)
             *pitch = *pitch < 0.0f ? -1.5550882f : 1.5550882f;
     }
-    vecAddXYZ(out, pos, &dir);
+    vu0_add3(out, pos, &dir);
 }
 
 static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pitch)
@@ -387,7 +330,7 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
         sx = 0.0f;
         sy = sx;
     } else {
-        mag = fsqrt(t);
+        mag = vu0_sqrt(t);
         inv = 1.0f / mag;
         ny = sy * inv;
         nx = sx * inv;
@@ -418,23 +361,8 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
     GAMEUTIL_get_direction_by_yaw_pitch(&dir, *yaw, *pitch);
     if (0.0f < *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC))
         dist = *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC);
-    vecScale(&dir, &dir, -dist);
-    vecAddXYZ(out, focus, &dir);
-}
-
-static inline float distSq(VecU *a, VecU *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2", "memory");
-    return r;
+    vu0_scale3(&dir, &dir, -dist);
+    vu0_add3(out, focus, &dir);
 }
 
 static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
@@ -465,14 +393,14 @@ static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
     if ((*(int *)padManagerData & 1))
         v1[2] = stick[2];
     GetMoveVectorOnWV(&move, v1, v2, *(int *)(cam + 0x164), gcGlobalVar.speed * 30.0f);
-    vecAddXYZ(pos, pos, &move);
+    vu0_add3(pos, pos, &move);
     layout = GetLayoutClass(obj);
     target = *(char **)(layout + 0x1A8);
     if (target != 0 && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(target + 8))) == 1)
         focus->q = node.q;
     else
         focus->q = **(u_long128 **)(layout + 0x134);
-    return distSq(pos, &old) > 0.009999998f;
+    return vu0_distSq(pos, &old) > 0.009999998f;
 }
 
 /* Updates the debug camera's yaw and pitch from a direction. */
