@@ -1,6 +1,7 @@
 /* Characters hanging from an edge: edgexz is the per-frame root update. The Original calls
  * charrootdyn_edgepointstab by name here, so this is a source file apart from edgepoint.c. */
 
+#include "vu0.h"
 #include "manager/edgepoint.h"
 typedef union {
     s128 q;
@@ -46,60 +47,6 @@ inline static void rotatePoint(void *out, void *point, void *quaternion)
                          "sqc2 vf10, 0x0(%0)\n"
                          :
                          : "r"(out), "r"(quaternion)
-                         : "memory");
-}
-
-inline static void addXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-inline static void subXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-inline static void scaleXYZ(void *out, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(s)
-                         : "memory");
-}
-
-inline static void quatAxisY(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(q)
                          : "memory");
 }
 
@@ -163,7 +110,7 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
     found = dldElem((unsigned int *)((*((char **)(c + 0x1C0))) + 0xC));
     e = found;
     rotatePoint(&tmp, rp, quat);
-    subXYZ(&v, pos, &tmp);
+    vu0_sub3(&v, pos, &tmp);
     {
         float h = *((float *)((*((char **)(c + 0x1140))) + 0xC4));
         int flag;
@@ -182,12 +129,12 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
     }
     ok = 0;
     r = *((float *)(c + 0x410));
-    quatAxisY(&ydir, &q);
-    scaleXYZ(&ydir, &ydir, -1.0f);
+    vu0_axisY(&ydir, &q);
+    vu0_scale3(&ydir, &ydir, -1.0f);
     if (has[0]) {
         GetPlaneTopDir(&top, GetCollisionDBPlane(ed));
-        scaleXYZ(&top, &top, 0.3f);
-        addXYZ(&p, &edge[0].pos, &top);
+        vu0_scale3(&top, &top, 0.3f);
+        vu0_add3(&p, &edge[0].pos, &top);
         *((char *)(c + 0xA94)) = charrootdyn_detectCharClimbableWall(
             buf, r, r, ed, 1, &p, pos, 0.5f,
             (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f, col);
@@ -197,8 +144,8 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
     ed = &edge[1];
     if (has[1]) {
         GetPlaneTopDir(&top, GetCollisionDBPlane(ed));
-        scaleXYZ(&top, &top, 0.3f);
-        addXYZ(&p, &edge[1].pos, &top);
+        vu0_scale3(&top, &top, 0.3f);
+        vu0_add3(&p, &edge[1].pos, &top);
         *((char *)(c + 0xA95)) = charrootdyn_detectCharClimbableWall(
             buf, r, r, ed, 1, &p, pos, 0.5f,
             (-(*((float *)((*((char **)(c + 0x1140))) + 0xC4)))) * 0.5f, col);
@@ -223,7 +170,7 @@ static int func_00068328(void *obj, void *unused, Vec4 *rot, float s)
     rp->q = rot->q;
     rotatePoint(&p, rp, quat);
     GetGeometryPointerPosition(&gpos, gp);
-    addXYZ(pos, &gpos, &p);
+    vu0_add3(pos, &gpos, &p);
     return 1;
 }
 
@@ -244,17 +191,6 @@ extern int charrootdyn_checkIYplane4D(void *, char *, float, float);
 extern void charrootdyn_setHColFindStatus(char *, void *, float);
 extern void charrootdyn_getWaterStatus(char *, void *, void *, void *, void *, float);
 extern void charrootdyn_getvelocity(void *, void *, void *, float);
-
-inline static void scaleXYZW(void *out, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(s)
-                         : "memory");
-}
 
 void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
 {
@@ -302,19 +238,19 @@ void edgexz(void *id, s128 *vel, float *yaw, float t, float s, float dt)
         L.b.f[0] = *yaw;
         *(s128 *)(c + 0x6F0) = L.b.q;
         rotatePoint(&L.a, c + 0x6F0, quat);
-        scaleXYZW(&L.a, &L.a, s);
-        addXYZ(pos, pos, &L.a);
+        vu0_scale4(&L.a, &L.a, s);
+        vu0_add3(pos, pos, &L.a);
         if (func_00068328(id, yaw, &L.iv, s) == 0)
             *(char *)(c + 0x35F) = 1;
         rotatePoint(&L.off, c + 0xE00, quat);
-        addXYZ(&L.a, prev, &L.off);
-        addXYZ(&L.b, pos, &L.off);
+        vu0_add3(&L.a, prev, &L.off);
+        vu0_add3(&L.b, pos, &L.off);
         if (charrootdyn_slidecollision(&L.r, &L.a, &L.b, &ZeroVector, db, 0, parent,
                                        *(float *)(c + 0xE0C), 0.01f) != 0) {
             charrootdyn_setkeepcolhitstatus(c, &L.r.q20, &L.r, &L.r.q30, &L.r.q40,
                                             *(float *)(c + 0x3E4));
-            subXYZ(prev, &L.r.q10, &L.off);
-            subXYZ(pos, &L.r, &L.off);
+            vu0_sub3(prev, &L.r.q10, &L.off);
+            vu0_sub3(pos, &L.r, &L.off);
             if (*(int *)(*(char **)(GetLayoutClass(
                                         *(int *)GetGeometryPointerCollisionDB(c + 0xC0)) +
                                     0x174) +

@@ -984,26 +984,6 @@ static void func_000532C8(void *object, void *target, float frames)
     }
 }
 
-static inline float sqrtf_(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-static inline float lengthSquareXYZ(Vec4 *a)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a) : "$2");
-    return r;
-}
-
 static inline void scaleXZ(Vec4 *out, Vec4 *a, float factor)
 {
     __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
@@ -1107,7 +1087,7 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
                 jump.f[1] = vz;
                 jump.f[2] = vx;
             } else {
-                float v = sqrtf_(g * -2.0f * vz);
+                float v = vu0_sqrt(g * -2.0f * vz);
 
                 jump.f[1] = v;
                 jump.f[2] = vx / ((v * -2.0f) / g);
@@ -1148,7 +1128,7 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
             if (!ignore) {
                 float spd = def->speed;
                 float spd2 = spd * spd;
-                float len2 = lengthSquareXYZ(floor);
+                float len2 = vu0_lengthSq3(floor);
                 float m;
 
                 if (0.0f <= spd) {
@@ -1168,7 +1148,7 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
                         if (0.0f <= s2) {
                             r2 = def->rate2;
                             if (s2 * s2 < len2) {
-                                float t = (sqrtf_(len2) - s2) / (spd - s2);
+                                float t = (vu0_sqrt(len2) - s2) / (spd - s2);
                                 float u = 1.0f - t;
 
                                 if (def->xz2) {
@@ -1179,7 +1159,7 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
                             }
                         }
                         if (spd2 < len2) {
-                            float t = (sqrtf_(len2) - spd) / (spd * inv - spd);
+                            float t = (vu0_sqrt(len2) - spd) / (spd * inv - spd);
                             float u = 1.0f - t;
 
                             if (def->xz1) {
@@ -1191,7 +1171,7 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
                     }
                 }
                 m = def->maxSpeed;
-                len2 = lengthSquareXYZ(&vel);
+                len2 = vu0_lengthSq3(&vel);
                 if (0.0f <= m && m * m < len2) {
                     vu0_normalize3(&vel, &vel);
                     vu0_scale4(&vel, &vel, m);
@@ -1203,15 +1183,6 @@ static int func_00053620(void *object, unsigned int *reference, unsigned int *ve
         dst->q = vel.q;
     }
     return ret;
-}
-
-static inline void conjugate(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
 }
 
 /* Sets up the root rotation dynamics of a motion change. */
@@ -1227,7 +1198,7 @@ static void func_00053D10(void *object, unsigned int *reference)
         angle = (short)(int)(def[3] * 32768.0f / 180.0f);
         SetQuaternionByAxisRotate(&buf[1], (short)(int)((float)angle * 0.033333333f), def[0], def[1], def[2]);
         vu0_quatMul(&buf[0], cls->rootQuat, &buf[1]);
-        conjugate(&buf[2], cls->rootQuat);
+        vu0_quatConj(&buf[2], cls->rootQuat);
         vu0_quatMul(&buf[0], &buf[0], &buf[2]);
         if (cls->x529 != 0) {
             CharEnv *env = cls->env;
@@ -1486,7 +1457,7 @@ static void func_00055610(void *object, unsigned int *reference)
         float lim2 = (float)(n * n);
         float rate;
 
-        len2 = lengthSquareXYZ(v);
+        len2 = vu0_lengthSq3(v);
         rate = lim->rate;
         if (lim2 < len2) {
             float inv = 1.0f / rate;
@@ -1495,7 +1466,7 @@ static void func_00055610(void *object, unsigned int *reference)
             if (lim2 * (inv * inv) < len2) {
                 scale = rate;
             } else {
-                float len = sqrtf_(len2);
+                float len = vu0_sqrt(len2);
                 float fn = (float)n;
                 float t = (len - fn) / (fn * inv - fn);
 
@@ -1505,7 +1476,7 @@ static void func_00055610(void *object, unsigned int *reference)
         }
     }
     f = lim->maxSpeed;
-    len2 = lengthSquareXYZ(v);
+    len2 = vu0_lengthSq3(v);
     if (0.0f <= f && f * f < len2) {
         vu0_normalize3(v, v);
         vu0_scale4(v, v, f);
@@ -1540,27 +1511,6 @@ static void func_00055610(void *object, unsigned int *reference)
             env->x50 = f;
         }
     }
-}
-
-/* out = the direction a quaternion faces. */
-static inline void quatAxisZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
 }
 
 static inline void rotateVector(void *out, void *q, void *v)
@@ -1631,11 +1581,6 @@ static inline void quatToRows(void *m, void *quaternion)
                          : : "r"(m), "r"(m), "r"(quaternion));
 }
 
-static inline void identity(Vec4 *q)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(q) : "memory");
-}
-
 /* Rotates a direction and keeps its fourth component. */
 static inline void turnKeepW(Vec4 *m, Vec4 *v)
 {
@@ -1650,7 +1595,7 @@ static inline void frontOf(Vec4 *out, Vec4 *frames, CharacterClass *c)
     Vec4 q;
 
     GetCharacterClassBaseQ(&q, frames, c);
-    quatAxisZ(out, &q);
+    vu0_axisZ(out, &q);
 }
 
 /* The empty asm keeps out in its own register, as in the Original. */
@@ -1686,7 +1631,7 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
 
                 if (c->interpRatio < 1.0f || motion == 0) {
                     GetCharacterClassMotionFrontDirection(&from, c);
-                    conjugate(&a, c->rootQuat);
+                    vu0_quatConj(&a, c->rootQuat);
                     __asm__ __volatile__("");
                     rotateInto(&from, &a, &from);
                 } else {
@@ -1735,16 +1680,16 @@ void character_motchange_adjustrootrot(CharacterClass *c, Motion *next, Motion *
             SetLayoutClassRootQuaternion(c, &root);
         }
     } else {
-        identity(&rot);
+        vu0_clear(&rot);
     }
     {
         Vec4 m[4];
         Vec4 q;
 
         vu0_quatMul(&q, base, &rot);
-        conjugate(inverseQ, &q);
+        vu0_quatConj(inverseQ, &q);
         quatToRows(m, inverseQ);
-        identity(&m[3]);
+        vu0_clear(&m[3]);
         turnKeepW(m, &c->xE10);
         vu0_apply(&c->x700, m, &c->x700);
         vu0_apply(&c->x6D0, m, &c->x6D0);
@@ -1909,7 +1854,7 @@ static int func_00055E70(MotionPrediction *change, void *object, float dt)
             DivQuaternion(&turn, &upright, c->rootQuat);
             SetLayoutClassRootQuaternion(c, &upright);
         } else {
-            identity(&turn);
+            vu0_clear(&turn);
         }
     }
     D_00136AF0 = 0;

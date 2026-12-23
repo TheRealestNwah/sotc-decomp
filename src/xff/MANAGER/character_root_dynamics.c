@@ -163,15 +163,6 @@ static Vec4f D_00136B60 = {0};
 static Vec4f D_00136B70 = {0};
 static Vec4f D_00136B80 = {0};
 
-static inline void qconj(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 static inline void qnorm(void *out, void *a)
 {
     __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
@@ -184,19 +175,6 @@ static inline void qnorm(void *out, void *a)
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
                          : : "r"(out), "r"(a) : "memory");
-}
-
-static inline void lerp4(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
 }
 
 static inline float squareLength3(void *p)
@@ -214,34 +192,7 @@ static inline float squareLength3(void *p)
 
 static inline void quatPosToMatrix(void *out, void *quat, void *pos)
 {
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(out), "r"(quat));
+    vu0_quatToRotation(out, quat);
 }
 
 /* Collects the edges of the three neighbours of a surface, or of the surface itself. */
@@ -781,94 +732,6 @@ static inline void quatPosToMatrixSplit(Vec4 *m, Vec4 *quat, Vec4 *pos)
                          : "memory");
 }
 
-static inline void inverseMatrix(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         :
-                         : "r"(dst), "r"(src)
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void lerpXYZ(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
-/* Rotation matrix with the quaternion listed first, under .set noreorder. */
-static inline void quatToMatrixTo(void *out, void *q)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%0)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%1)\n"
-                         "sqc2 vf15, 0x10(%1)\n"
-                         "sqc2 vf16, 0x20(%1)\n"
-                         ".set reorder\n"
-                         :
-                         : "r"(q), "r"(out)
-                         : "memory");
-}
-
 static inline void clearVec(void *v)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v), "r"(v));
@@ -945,7 +808,7 @@ static inline float turnAngle(Vec4 *plane, void *q)
     Vec4 coord, dir;
 
     GetPlaneZTopYPlaneCoordQuaternion(&coord, plane);
-    quatDirZ(&dir, q);
+    vu0_axisZ(&dir, q);
     return GetTurnYAngleFromGlobalDir(&coord, &dir);
 }
 
@@ -1114,25 +977,6 @@ static inline int getWaterStatus(char *c, Vec4 *out, void *group, void *finder, 
     return *(char *)(c + 0x362);
 }
 
-static inline void quatYAxis(void *out, void *x)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vaddy.z vf6, vf0, vf7y\n"
-        "vsubw.z vf6, vf6, vf7w\n"
-        "vsubx.y vf6, vf0, vf5x\n"
-        "vsubz.y vf6, vf6, vf5z\n"
-        "vaddz.x vf6, vf7, vf7z\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.y vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        : : "r"(out), "r"(x) : "memory");
-}
-
 /* quatPosToMatrixSplit with its own copies of the pointers and a read-write matrix operand. */
 static inline void quatPosToMatrixSplitCopy(float *out0, float *quat, float *pos)
 {
@@ -1229,8 +1073,8 @@ static inline void fitYQ(float *out, float *dir, float *q)
     float z[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
 
-    quatYAxis(y, q);
-    quatDirZ(z, q);
+    vu0_axisY(y, q);
+    vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
     qnorm(out, out);
@@ -1280,7 +1124,7 @@ static inline void localOffset(Vec4 *local, Vec4 *global, float *q, Vec4 *offset
         ".set reorder\n"
         : : "r"(q), "r"(mp), "r"(pp));
     }
-    VU_INVERSE_MATRIX(inv, m);
+    vu0_invert(inv, m);
     vu0_apply(local, inv, &v);
     v.q = local->q;
     local->f[3] = 0.0f;
@@ -1297,17 +1141,7 @@ static inline void interpVector(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     if (t >= 1.0f) {
         out->q = a->q;
     } else {
-        __asm__ __volatile__("mfc1 $8, %3\n"
-                             "qmtc2.ni $8, vf7\n"
-                             "lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vsubx.w vf8, vf0, vf7x\n"
-                             "vmulax.xyzw ACC, vf5, vf7x\n"
-                             "vmaddw.xyzw vf9, vf6, vf8w\n"
-                             "sqc2 vf9, 0x0(%0)\n"
-                             :
-                             : "r"(out), "r"(a), "r"(b), "f"(t)
-                             : "$8", "memory");
+        vu0_lerp4(out, a, b, t);
     }
     out->f[3] = 0.0f;
 }
@@ -1355,18 +1189,7 @@ static inline void getCollisionDB(void *finder, void *group, void *col, void *ge
 
 static inline void quatNormalize(void *d, void *a)
 {
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         :
-                         : "r"(d)
-                         : "memory");
+    vu0_normalize4(d);
 }
 
 static inline int hitJudge(void *out, void *from, void *to, void *finder)
@@ -1402,17 +1225,6 @@ static inline void *dldEntry(unsigned int *reference)
                ? *(char **)(module + 0x10) +
                      ((encoded >> 18) & 0xFFF) * *(int *)(*(char **)(module + 8) + 0xC)
                : 0;
-}
-
-static inline void mulXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
 }
 
 static inline void rotateAndMove(void *out, void *v, void *pos, void *q)
@@ -1567,7 +1379,7 @@ static inline void interpolate(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     if (t >= 1.0f)
         out->q = a->q;
     else
-        lerp4(out, a, b, t);
+        vu0_lerp4(out, a, b, t);
     out->f[3] = 1.0f;
 }
 
@@ -1586,10 +1398,10 @@ static inline void playDirectly(void *object, Vec4 *move, float t, float inverse
     Vec4 delta;
 
     ForceUnparentLayoutObj(object);
-    clearVec(rotation);
-    clearVec(turn);
+    vu0_clear(rotation);
+    vu0_clear(turn);
     vecZero(offset);
-    mulXYZ(&scaled, move, c + 0xA0);
+    vu0_mul3(&scaled, move, c + 0xA0);
     if (((Character *)c)->mode == 1)
         vu0_add3(&to, c + 0x1080, &scaled);
     else
@@ -1685,29 +1497,11 @@ static inline void measureWind(char *c)
     Vec4 alongWind;
     Vec4 alongSpeed;
 
-    quatYAxis(&up, *(void **)&((Character *)c)->quaternion);
+    vu0_axisY(&up, *(void **)&((Character *)c)->quaternion);
     GetPlaneFittingVector(&alongWind, &up, FIELD(c, char *, 0x19C) + 0x60);
     FIELD(c, float, 0x514) = vu0_length3(&alongWind);
     GetPlaneFittingVector(&alongSpeed, &up, FIELD(c, char *, 0x19C) + 0x70);
-    FIELD(c, float, 0x518) = squareLength3(&alongSpeed);
-}
-
-static inline float dot4(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
+    FIELD(c, float, 0x518) = vu0_lengthSq3(&alongSpeed);
 }
 
 static inline void blendQuaternion(void *out, void *a, void *b, float t)
@@ -1719,10 +1513,10 @@ static inline void blendQuaternion(void *out, void *a, void *b, float t)
     } dot;
 
     tmp.q = ((QVec *)b)->q;
-    dot.f = dot4(a, &tmp);
+    dot.f = vu0_dot4(a, &tmp);
     if (dot.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
-    lerp4(out, a, &tmp, t);
+    vu0_lerp4(out, a, &tmp, t);
 }
 
 static inline int rotationSpeed(float *output, float *quaternion, float scale)
@@ -1730,7 +1524,7 @@ static inline int rotationSpeed(float *output, float *quaternion, float scale)
     float angle = iosGetACosfExact(quaternion[3]);
     angle = (angle + angle) * scale;
     output[4] = angle;
-    if (squareLength3(quaternion) != 0.0f && angle != 0.0f) {
+    if (vu0_lengthSq3(quaternion) != 0.0f && angle != 0.0f) {
         vu0_normalize3(output, quaternion);
         output[3] = 0.0f;
         return 1;
@@ -1819,8 +1613,8 @@ static inline void yqFromYDir(float *out, float *dir, float *q)
     Vec4f z;
     Vec4f d;
 
-    quatYAxis(y, q);
-    quatDirZ(z, q);
+    vu0_axisY(y, q);
+    vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
     qnorm(out, out);
@@ -2015,11 +1809,11 @@ static void func_000586C0(Character *chr, float dt, float invdt)
     if (chr->parent != 0) {
         gp = chr->gp;
         GetGeometryPointerQuaternion(&q, gp);
-        qconj(&tmp, &chr->prevQuat);
+        vu0_quatConj(&tmp, &chr->prevQuat);
         vu0_quatMul(rel, &q, &tmp);
         qnorm(rel, rel);
     } else {
-        __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(rel) : "memory");
+        vu0_clear(rel);
         gp = chr->gp;
     }
     dyn = chr->dyn;
@@ -2040,7 +1834,7 @@ static void func_000586C0(Character *chr, float dt, float invdt)
         vu0_sub4(&dyn->vel, a, b);
         vu0_scale3(&dyn->vel, &dyn->vel, invdt);
         if (dt < 0.033333333f) {
-            lerp4(&dyn->vel, &dyn->vel, prev, dt * 30.0f);
+            vu0_lerp4(&dyn->vel, &dyn->vel, prev, dt * 30.0f);
         }
         if (chr->dyn->parented != 0) {
             float t = dt * 30.0f;
@@ -2051,10 +1845,10 @@ static void func_000586C0(Character *chr, float dt, float invdt)
             if (0.033333333f < dt) {
                 chr->dyn->dirVel.q = vel;
             } else {
-                lerp4(&chr->dyn->dirVel, (Vec4 *)&vel, &chr->dyn->dirVel, t);
+                vu0_lerp4(&chr->dyn->dirVel, (Vec4 *)&vel, &chr->dyn->dirVel, t);
             }
             len = vu0_length3((Vec4 *)&vel);
-            if (squareLength3(&dyn->vel) >= squareLength3(prev)) {
+            if (vu0_lengthSq3(&dyn->vel) >= vu0_lengthSq3(prev)) {
                 s = len;
             } else {
                 s = -len;
@@ -2103,7 +1897,7 @@ void charrootdyn_acceptMotionRootOffset(Vec4 *out, Character *obj, float scale)
 
     v.q = ro->q;
     __asm__ __volatile__("sq $0, 0(%0)" : : "r"(ro));
-    if (squareLength3(&v) > 0) {
+    if (vu0_lengthSq3(&v) > 0) {
         if (obj->node != 0) {
             lim = dldEntry((int *)(obj->node + 0x20));
             if (lim != 0) {
@@ -2205,7 +1999,7 @@ int charrootdyn_getCollisionDB(void *a0, void *a1, void *gp, void *a3, void *t0,
         }
         if ((*(unsigned int *)(*(char **)(cls + 0x1140) + 0x9C) >> 1) & 1) {
             float *vel = (float *)(cls + 0x30);
-            if (0.001f < squareLength3(vel)) {
+            if (0.001f < vu0_lengthSq3(vel)) {
                 vu0_normalize3(w.f.v30, vel);
                 if (w.f.f10 && vu0_dot3(YUnitVectorInv, w.f.v30) < *(float *)(cls + 0x424)) {
                     w.f.f10 = 0;
@@ -2281,20 +2075,8 @@ void charrootdyn_getParentedEdgeInfo(char *obj, float *plane)
         } else if (*(float *)(obj + 0x624) > 85.0f) {
             *(int *)(obj + 0x68C) = 0;
         } else {
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vopmula.xyz ACC, vf5, vf6\n"
-                                 "vopmsub.xyz vf7, vf6, vf5\n"
-                                 "vsub.w vf7, vf7, vf7\n"
-                                 "sqc2 vf7, 0x0(%2)\n"
-                                 : : "r"(dir), "r"(YUnitVector), "r"(cross1) : "memory");
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vopmula.xyz ACC, vf5, vf6\n"
-                                 "vopmsub.xyz vf7, vf6, vf5\n"
-                                 "vsub.w vf7, vf7, vf7\n"
-                                 "sqc2 vf7, 0x0(%2)\n"
-                                 : : "r"(cross1), "r"(dir), "r"(cross2) : "memory");
+            vu0_cross(cross1, dir, YUnitVector);
+            vu0_cross(cross2, cross1, dir);
             CompletePlaneD(cross2, p0);
             *(int *)(obj + 0x68C) = GetPointDistanceFromPlane(cross2, (void *)pts[2]) >= 0.0f ? -1 : 1;
         }
@@ -2468,11 +2250,7 @@ static Surface *func_00059EA0(SurfaceKey *key, SurfaceList *list)
             GetCollisionDBSurfBoundary(boundary, s);
             if (!NEAR(boundary[3] - base[3]))
                 continue;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "sqc2 vf7, 0x0(%0)\n"
-                                 : : "r"(diff), "r"(boundary), "r"(base) : "memory");
+            vu0_sub4(diff, boundary, base);
             if (NEAR(diff[0]) && NEAR(diff[1]) && NEAR(diff[2]))
                 return s;
         }
@@ -2523,7 +2301,7 @@ static int func_0005A078(char *obj, void *edge, void *db, Vec4 *pos, int arg4, v
         } else {
             vu0_sub4(&w[1], pos, v0);
             vu0_cross(&w[0], ppl, &w[1]);
-            if (squareLength3(&w[0]) < 0.001f) {
+            if (vu0_lengthSq3(&w[0]) < 0.001f) {
                 p.q = pos->q;
             } else {
                 vu0_cross(&w[0], &w[0], ppl);
@@ -2939,11 +2717,7 @@ void charrootdyn_setkeepcolhitstatus(char *self, int *a1, float *a2, float *a3, 
         }
         SCALE_VEC(a3)
     }
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         :  : "r"(a2), "r"(tmp), "r"(self + 0x1000) : "memory");
+    vu0_sub3(self + 0x1000, a2, tmp);
 }
 
 /* Slides a two-point segment along delta: finds the first hit, projects delta onto its plane, runs the 4D slide
@@ -2975,7 +2749,7 @@ int charrootdyn_slidecollisionCB(SlideHits *out, Vec4 *pos, Vec4 *pos2, Vec4 *de
     else
         r0 = ClipCollisionFinderWithKeep4DSlopeLimit(&hit, seg, end, db, e);
     if (r0 != 0) {
-        float s = vu0_dot3(&hit.normal, delta) / squareLength3(&hit.normal);
+        float s = vu0_dot3(&hit.normal, delta) / vu0_lengthSq3(&hit.normal);
         int v;
 
         vu0_scale3(&proj, &hit.normal, s);
@@ -2992,7 +2766,7 @@ int charrootdyn_slidecollisionCB(SlideHits *out, Vec4 *pos, Vec4 *pos2, Vec4 *de
             float d = GetPointDistanceFromPlane(&hit.normal, pos);
 
             if (d < 0.0f) {
-                vu0_scale3(&tmp, &hit.normal, -(d / squareLength3(&hit.normal)));
+                vu0_scale3(&tmp, &hit.normal, -(d / vu0_lengthSq3(&hit.normal)));
                 vu0_add3(&out->previous, pos, &tmp);
                 vu0_add3(&out->previous, &out->previous, &proj);
             } else {
@@ -3156,7 +2930,7 @@ int getAverageNormal(Vec4 *normal, Vec4 *out, Vec4 *quat, Vec4 *pos, void *db, S
     D_00136B44 = y;
     D_00136B58[0] = z;
     quatToMatrix(m, quat);
-    inverseMatrix(inv, m);
+    vu0_invert(inv, m);
     vu0_apply(&v, m, (Vec4 *)D_00136B30);
     vu0_add3(&pt[1], pos, &v);
     vu0_sub3(&pt[3], pos, &v);
@@ -3203,7 +2977,7 @@ int getAverageNormal(Vec4 *normal, Vec4 *out, Vec4 *quat, Vec4 *pos, void *db, S
                 if (w < zero) {
                     w = -w;
                 }
-                lerpXYZ(&out[i], &hit.point, &point, w);
+                vu0_lerp3(&out[i], &hit.point, &point, w);
                 found = 1;
             }
         } else {
@@ -3245,7 +3019,7 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
     D_00136B70[1] = y;
     D_00136B80[2] = z;
     GetGeometryPointerPosition(pos, gp);
-    quatToMatrixTo((float *)m, q);
+    vu0_quatToRotation((float *)m, q);
     clearVec(m[3]);
     vu0_apply(t, (float *)m, D_00136B80);
     vu0_add3(pos, pos, t);
@@ -3260,13 +3034,8 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
     {
         float *o = (float *)m;
         __asm__ volatile("");
-        quatToMatrixTo(o, q);
-        __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                             "vmove.w vf4, vf0\n"
-                             "sqc2 vf4, 0x30(%0)\n"
-                             :
-                             : "r"(o), "r"(pos)
-                             : "memory");
+        vu0_quatToRotation(o, q);
+        vu0_setTrans(o, pos);
     }
     for (i = 0; i < 2; i++) {
         char *c = col + (i * 0x50);
@@ -3280,17 +3049,17 @@ int charrootdyn_getCompleteFittingYQFromStabGPWithSlopeLimit_X(float *out, char 
 
     vu0_sub4(dir, res[0], res[1]);
     vu0_normalize3(dir, dir);
-    quatDirZ(az, q);
+    vu0_axisZ(az, q);
     vu0_cross(ax, az, dir);
     vu0_normalize3(ax, ax);
     up = ay;
-    quatYAxis(up, q);
-    quatDirZ(az2, q);
+    vu0_axisY(up, q);
+    vu0_axisZ(az2, q);
     GetDifferencialQuaternionWithNoRegularize(d, ax, up, az2);
     __asm__ __volatile__("" : :);
     vu0_quatMul(out, d, q);
     qnorm(out, out);
-    quatYAxis(up, out);
+    vu0_axisY(up, out);
     return ay[1] < 0.0f;
 }
 
@@ -3441,9 +3210,9 @@ static void func_0005D0B0(void *object, void *unused, void *movement, int unused
         drift = (Vec4 *)(c + 0x9D0);
         weight = dt + dt;
         weight = 1.0f <= weight ? 1.0f : weight;
-        lerp4(drift, &step, drift, weight);
+        vu0_lerp4(drift, &step, drift, weight);
         vu0_add3(FIELD(c, void *, 0x134), FIELD(c, void *, 0x134), drift);
-        squareLength3(drift);
+        vu0_lengthSq3(drift);
     }
     charrootdyn_getRegularColFinderPosition(finderPosition, c, rotation, position);
     ((void (*)(void *, void *, void *, void *, void *, void *, float))charrootdyn_getCollisionDB)(finder, group,
@@ -3495,7 +3264,7 @@ static void func_0005D0B0(void *object, void *unused, void *movement, int unused
                 judgeArg(argument, motion, (FIELD(FIELD(c, char *, 0x1140), unsigned int, 0x9C) >> 1) & 1),
                 height)) {
             charrootdyn_setLandingStatus(object, &hit, inverseDt);
-        } else if (collided && result.normal.f[1] > 0.1f && squareLength3(velocity) > 25.0f) {
+        } else if (collided && result.normal.f[1] > 0.1f && vu0_lengthSq3(velocity) > 25.0f) {
             vu0_scale3(velocity, velocity, 0.9f);
         }
     }
@@ -3534,8 +3303,8 @@ static void func_0005DB18(void *o)
         float *qp = q;
         float *local;
         float *global;
-        quatYAxis(y, cq);
-        quatDirZ(z, cq);
+        vu0_axisY(y, cq);
+        vu0_axisZ(z, cq);
         diffq(d, plane, y, z);
         vu0_quatMul(qp, d, cq);
         qnorm(qp, qp);
@@ -3547,7 +3316,7 @@ static void func_0005DB18(void *o)
             gpPos(pos, c->gp);
             quatPosToMatrixSplitCopy((float *)m, q2, pos);
         }
-        inverseMatrix((float *)inv, (float *)m);
+        vu0_invert((float *)inv, (float *)m);
         vu0_apply(local, (float *)inv, v);
         *(s128 *)v = *(s128 *)local;
         /* Keeps the copy's sq ahead of the zero stores, as in the Original. */
@@ -3584,8 +3353,8 @@ static void func_0005DE30(void *o)
         float *qp = q;
         float *v;
         float *dst;
-        quatYAxis(y, cq);
-        quatDirZ(z, cq);
+        vu0_axisY(y, cq);
+        vu0_axisZ(z, cq);
         diffq(d, yu, y, z);
         vu0_quatMul(qp, d, cq);
         qnorm(qp, qp);
@@ -3596,7 +3365,7 @@ static void func_0005DE30(void *o)
             dst = c->unk6D0;
             quatPosToMatrixSplitV1((float *)m, q2, pos);
         }
-        inverseMatrix((float *)inv, (float *)m);
+        vu0_invert((float *)inv, (float *)m);
         vu0_apply(dst, (float *)inv, v);
         SetLayoutClassRootQuaternion(c, q);
     }
@@ -3943,7 +3712,7 @@ void GetCharaRootDynamicsAfter(char *c, int kind, float dt, float rate)
         QVec inverse;
         int i;
 
-        qconj(&inverse, c + 0xA70);
+        vu0_quatConj(&inverse, c + 0xA70);
         vu0_quatMul(&turn, nodes, &inverse);
         vu0_quatMul(&turn, c + 0xA10, &turn);
         FIELD(c, char, 0xA26) = rotationSpeed((float *)(c + 0xA30), (float *)&turn, rate);
@@ -3995,7 +3764,7 @@ int ReparentCharacterObj(void *obj)
         one = 1.0f;
         tbl = (int *)(*(short *)(k + 0x370) * 4 + *(int *)(k + 0xE38));
         pos = ((Character *)k)->position;
-        quatYAxis(u, ((Character *)k)->quaternion);
+        vu0_axisY(u, ((Character *)k)->quaternion);
         vu0_scale3(u, u, one);
         vu0_add3(&top, pos, u);
         vu0_sub3(&bottom, pos, u);
@@ -4026,7 +3795,7 @@ int ReparentCharacterObj(void *obj)
         p = (Vec4 *)&pos;
         one = 1.0f;
         u = (Vec4 *)&up;
-        quatYAxis(u, ((Character *)k)->quaternion);
+        vu0_axisY(u, ((Character *)k)->quaternion);
         vu0_scale3(u, u, one);
         vu0_add3((Vec4 *)&top, p, u);
         vu0_sub3((Vec4 *)&bottom, p, u);
@@ -4226,15 +3995,7 @@ void charrootdyn_getInterpVector(float *out, s128 *a, float *b, float t)
     if (t >= 1.0f) {
         *(s128 *)out = *a;
     } else {
-        __asm__ __volatile__("mfc1 $8, %3\n"
-                             "qmtc2 $8, vf07\n"
-                             "lqc2 vf05, 0x0(%1)\n"
-                             "lqc2 vf06, 0x0(%2)\n"
-                             "vsubx.w vf08, vf00, vf07x\n"
-                             "vmulax.xyzw ACC, vf05, vf07x\n"
-                             "vmaddw.xyzw vf09, vf06, vf08w\n"
-                             "sqc2 vf09, 0x0(%0)\n"
-                             : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+        vu0_lerp4(out, a, b, t);
     }
     out[3] = 0.0f;
 }
@@ -4245,15 +4006,7 @@ void charrootdyn_getInterpPoint(float *out, s128 *a, float *b, float t)
     if (t >= 1.0f) {
         *(s128 *)out = *a;
     } else {
-        __asm__ __volatile__("mfc1 $8, %3\n"
-                             "qmtc2 $8, vf07\n"
-                             "lqc2 vf05, 0x0(%1)\n"
-                             "lqc2 vf06, 0x0(%2)\n"
-                             "vsubx.w vf08, vf00, vf07x\n"
-                             "vmulax.xyzw ACC, vf05, vf07x\n"
-                             "vmaddw.xyzw vf09, vf06, vf08w\n"
-                             "sqc2 vf09, 0x0(%0)\n"
-                             : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+        vu0_lerp4(out, a, b, t);
     }
     out[3] = 1.0f;
 }
@@ -4274,37 +4027,7 @@ void charrootdyn_getGPPlaneInfo(Character *root, void *geometry)
     q = root->quaternion;
     root->plane.q = plane->q;
     GetPlaneZTopYPlaneCoordQuaternion(&top, plane);
-    __asm__ __volatile__("lqc2 vf04, 0(%1)
-"
-                         "vmul.xyzw vf05, vf04, vf04
-"
-                         "vmr32.xyzw vf06, vf04
-"
-                         "vmul.xyzw vf07, vf06, vf04
-"
-                         "vmr32.xyzw vf06, vf06
-"
-                         "vmul.xyzw vf08, vf06, vf04
-"
-                         "vsubx.z vf06, vf00, vf05x
-"
-                         "vsuby.z vf06, vf06, vf05y
-"
-                         "vaddw.y vf06, vf07, vf07w
-"
-                         "vsuby.x vf06, vf08, vf08y
-"
-                         "vsub.w vf06, vf00, vf00
-"
-                         "vadd.w vf05, vf00, vf00
-"
-                         "vmulw.xyz vf06, vf06, vf05w
-"
-                         "vaddw.z vf06, vf06, vf00w
-"
-                         "sqc2 vf06, 0(%0)
-"
-                         : : "r"(&dir), "r"(q) : "memory");
+    vu0_axisZ(&dir, q);
     root->frontAngle = GetTurnYAngleFromGlobalDir(&top, &dir);
 }
 
@@ -4322,37 +4045,7 @@ void charrootdyn_getGPPlaneInfoWithVPlane(Character *root, void *geometry, Vec4 
     q = root->quaternion;
     root->plane.q = plane->q;
     GetPlaneZTopYPlaneCoordQuaternion(&top, plane);
-    __asm__ __volatile__("lqc2 vf04, 0(%1)
-"
-                         "vmul.xyzw vf05, vf04, vf04
-"
-                         "vmr32.xyzw vf06, vf04
-"
-                         "vmul.xyzw vf07, vf06, vf04
-"
-                         "vmr32.xyzw vf06, vf06
-"
-                         "vmul.xyzw vf08, vf06, vf04
-"
-                         "vsubx.z vf06, vf00, vf05x
-"
-                         "vsuby.z vf06, vf06, vf05y
-"
-                         "vaddw.y vf06, vf07, vf07w
-"
-                         "vsuby.x vf06, vf08, vf08y
-"
-                         "vsub.w vf06, vf00, vf00
-"
-                         "vadd.w vf05, vf00, vf00
-"
-                         "vmulw.xyz vf06, vf06, vf05w
-"
-                         "vaddw.z vf06, vf06, vf00w
-"
-                         "sqc2 vf06, 0(%0)
-"
-                         : : "r"(&dir), "r"(q) : "memory");
+    vu0_axisZ(&dir, q);
     root->frontAngle = GetTurnYAngleFromGlobalDir(&top, &dir);
 }
 
@@ -4602,13 +4295,7 @@ int charrootdyn_addSlideElement(float *vel, float *out, float *src, float *pos, 
     t = f1 * 0.011111111f;
     t = t * t;
     vu0_scale3(vel, vel, iosFastPowf((b - a) * t + a, dt * 30.0f));
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len2) : "r"(vel) : "$2", "memory");
+    len2 = vu0_lengthSq3(vel);
     if (len2 > 9.9999995e-05f)
         return 1;
     *(s128 *)vel = *(s128 *)((float *)&ZeroVector);
@@ -4641,16 +4328,8 @@ void ResetCharacterObjGeoDynamics(void *object)
 void charrootdyn_getvelocity(float *out, float *a, float *b, float s)
 {
     float t[4] __attribute__((aligned(16)));
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "lqc2 vf06, 0(%2)\n"
-                         "vsub.xyzw vf07, vf05, vf06\n"
-                         "sqc2 vf07, 0(%0)\n"
-                         : : "r"(t), "r"(a), "r"(b) : "memory");
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "qmtc2 %2, vf06\n"
-                         "vmulx.xyz vf05, vf05, vf06x\n"
-                         "sqc2 vf05, 0(%0)\n"
-                         : : "r"(out), "r"(t), "r"(s) : "memory");
+    vu0_sub4(t, a, b);
+    vu0_scale3(out, t, s);
     out[3] = 0.0f;
 }
 
@@ -4677,9 +4356,9 @@ __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(&wind) : "memory");
   new_var = chr + 0x9D0;
   t = rate + rate;
   t = (1.0f <= t) ? (1.0f) : (t);
-  lerp4((Vec4 *) new_var, &wind, (Vec4 *) (chr + 0x9D0), t);
+  vu0_lerp4((Vec4 *) new_var, &wind, (Vec4 *) (chr + 0x9D0), t);
   vu0_add3(*((Vec4 **) (chr + 0x134)), *((Vec4 **) (chr + 0x134)), (Vec4 *) (chr + 0x9D0));
-  return squareLength3((Vec4 *) (chr + 0x9D0)) > 9.99999902e-05f;
+  return vu0_lengthSq3((Vec4 *) (chr + 0x9D0)) > 9.99999902e-05f;
 }
 
 void charrootdyn_getPlaneYFittingVector(float *out, float *plane, float *v)
@@ -4735,18 +4414,8 @@ void charrootdyn_getLocalOffsetFromParentGP(Vec4 *out, Vec4 *quat, Vec4 *offset,
 
     GetGeometryPointerPosition(&pos, geometry);
     quatPosToMatrixSplit(matrix, quat, &pos);
-    VU_INVERSE_MATRIX(inverse, matrix);
-    __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         : : "r"(out), "r"(inverse), "r"(offset) : "memory");
+    vu0_invert(inverse, matrix);
+    vu0_apply(out, inverse, offset);
 }
 
 /* Turns q so that its Y axis follows dir. */
@@ -4756,8 +4425,8 @@ void charrootdyn_getCompleteFittingYQFromYDir(float *out, float *dir, float *q)
     float z[4] __attribute__((aligned(16)));
     float d[4] __attribute__((aligned(16)));
 
-    quatYAxis(y, q);
-    quatDirZ(z, q);
+    vu0_axisY(y, q);
+    vu0_axisZ(z, q);
     GetDifferencialQuaternionWithNoRegularize(d, dir, y, z);
     vu0_quatMul(out, d, q);
     qnorm(out, out);
@@ -4966,15 +4635,7 @@ void charrootdyn_getGPRelativePositionWithQ(float *out, void *geo, float *q, flo
 "
                          : : "r"(dst), "r"(q) : "memory");
     GetGeometryPointerPosition(out, geo);
-    __asm__ __volatile__("lqc2 vf05, 0(%1)
-"
-                         "lqc2 vf06, 0(%2)
-"
-                         "vadd.xyz vf05, vf05, vf06
-"
-                         "sqc2 vf05, 0(%0)
-"
-                         : : "r"(out), "r"(out), "r"(offset) : "memory");
+    vu0_add3(out, out, offset);
 }
 
 /* Local offset (Y kept) and global XZ offset of a point from its parent's geometry pointer. */
@@ -5045,11 +4706,11 @@ void SetCharacterClassWindDynamics(char *layout)
 {
     Vec4f y, first, second;
     ((void (*)(void *))GetLayoutClassWindGeometry)(layout);
-    quatYAxis(y, *(void **)&((Character *)layout)->quaternion);
+    vu0_axisY(y, *(void **)&((Character *)layout)->quaternion);
     GetPlaneFittingVector(first, y, *(char **)(layout + 0x19C) + 0x60);
     *(float *)(layout + 0x514) = vu0_length3(first);
     GetPlaneFittingVector(second, y, *(char **)(layout + 0x19C) + 0x70);
-    *(float *)(layout + 0x518) = squareLength3(second);
+    *(float *)(layout + 0x518) = vu0_lengthSq3(second);
 }
 
 void charrootdyn_setEdgeUpperPlaneInfoFlag(void *arg0)
@@ -5190,22 +4851,7 @@ float charrootdyn_getCharaFront_PlaneTopDifferenceXZAngle(Vec4 *q, void *x)
 {
     Vec4 plane, dir;
     GetPlaneZTopYPlaneCoordQuaternion(&plane, x);
-    __asm__ __volatile__("lqc2 vf04, 0(%1)\n"
-                         "vmul.xyzw vf05, vf04, vf04\n"
-                         "vmr32.xyzw vf06, vf04\n"
-                         "vmul.xyzw vf07, vf06, vf04\n"
-                         "vmr32.xyzw vf06, vf06\n"
-                         "vmul.xyzw vf08, vf06, vf04\n"
-                         "vsubx.z vf06, vf00, vf05x\n"
-                         "vsuby.z vf06, vf06, vf05y\n"
-                         "vaddw.y vf06, vf07, vf07w\n"
-                         "vsuby.x vf06, vf08, vf08y\n"
-                         "vsub.w vf06, vf00, vf00\n"
-                         "vadd.w vf05, vf00, vf00\n"
-                         "vmulw.xyz vf06, vf06, vf05w\n"
-                         "vaddw.z vf06, vf06, vf00w\n"
-                         "sqc2 vf06, 0(%0)\n"
-                         : : "r"(&dir), "r"(q) : "memory");
+    vu0_axisZ(&dir, q);
     return GetTurnYAngleFromGlobalDir(&plane, &dir);
 }
 
@@ -5214,19 +4860,7 @@ void charrootdyn_getRegularColFinderPosition(void *dst, char *a1, void *q, void 
     s128 m[4];
 
     MakeMatrix(m, q, pos);
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(dst), "r"(m), "r"(a1 + 0x3C0) : "memory");
+    vu0_apply(dst, m, a1 + 0x3C0);
 }
 
 long charrootdyn_getCollisionAttribute(void *geometry)
@@ -5272,35 +4906,10 @@ void charrootdyn_getOffsetGlobalPos(Vec4 *out, char *chara, float z, float x)
         ".set reorder\n"
         : : "r"(*(Vec4 **)(chara + 0x13C)), "r"(m));
     m += 12;
-    __asm__ __volatile__("sqc2 vf0, 0(%0)
-" : : "r"(m) : "memory");
+    vu0_clear(m);
     D_00136B10.f[0] = x;
     D_00136B10.f[2] = z;
-    __asm__ __volatile__(".set noreorder
-"
-                         "lqc2 vf8, 0(%2)
-"
-                         "lqc2 vf14, 0(%1)
-"
-                         "lqc2 vf15, 16(%1)
-"
-                         "lqc2 vf16, 32(%1)
-"
-                         "lqc2 vf17, 48(%1)
-"
-                         "vmulax.xyzw ACC, vf14, vf8x
-"
-                         "vmadday.xyzw ACC, vf15, vf8y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf8z
-"
-                         "vmaddw.xyzw vf10, vf17, vf8w
-"
-                         "sqc2 vf10, 0(%0)
-"
-                         ".set reorder
-"
-                         : : "r"(out), "r"(matrix), "r"(&D_00136B10) : "memory");
+    vu0_apply(out, matrix, &D_00136B10);
 }
 
 void charrootdyn_getForceLimitMode(char *pa0, char *pa1)
@@ -5347,10 +4956,10 @@ int charrootdyn_checkSlopeLimit(void *chr, float *vec, void *pos, int *cb)
     int (*fn)(void *);
     float *mp;
 
-    qconj(neg, vec);
+    vu0_quatConj(neg, vec);
     mp = m[0];
     quatToMatrixBare(mp, neg);
-    clearVec(mp + 12);
+    vu0_clear(mp + 12);
     plane = GetGeometryPointerSurfacePlane(chr);
     vu0_apply(res, m[0], (float *)plane);
     if (res[1] < iosGetTableCos(0x2AAA)) {
@@ -5497,7 +5106,7 @@ int GetRootRotStatus(float *output, float *quaternion, float scale)
     float angle = iosGetACosfExact(quaternion[3]);
     angle = (angle + angle) * scale;
     output[4] = angle;
-    if (squareLength3(quaternion) != 0.0f && angle != 0.0f) {
+    if (vu0_lengthSq3(quaternion) != 0.0f && angle != 0.0f) {
         vu0_normalize3(output, quaternion);
         output[3] = 0.0f;
         return 1;
@@ -5567,22 +5176,7 @@ void charrootdyn_getGPPlaneInfoByCollisionDBData(char *ch, void *db)
     rot = *(void **)&((Character *)ch)->quaternion;
     ((Character *)ch)->plane.q = plane->q;
     GetPlaneZTopYPlaneCoordQuaternion(&quat, plane);
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(&dir), "r"(rot) : "memory");
+    vu0_axisZ(&dir, rot);
     ((Character *)ch)->frontAngle = GetTurnYAngleFromGlobalDir(&quat, &dir);
 }
 
@@ -5616,28 +5210,8 @@ void charrootdyn_getLocalOffsetFromParentGPwithGPCoordinate(Vec4 *out, void *geo
 
     GetGeometryPointerQuatPos(quatPos, geometry);
     GetMatrixFromQuatPos(matrix, quatPos);
-    VU_INVERSE_MATRIX(inverse, matrix);
-    __asm__ __volatile__("lqc2 vf8, 0(%2)
-"
-                         "lqc2 vf14, 0(%1)
-"
-                         "lqc2 vf15, 16(%1)
-"
-                         "lqc2 vf16, 32(%1)
-"
-                         "lqc2 vf17, 48(%1)
-"
-                         "vmulax.xyzw ACC, vf14, vf8x
-"
-                         "vmadday.xyzw ACC, vf15, vf8y
-"
-                         "vmaddaz.xyzw ACC, vf16, vf8z
-"
-                         "vmaddw.xyzw vf10, vf17, vf8w
-"
-                         "sqc2 vf10, 0(%0)
-"
-                         : : "r"(out), "r"(inverse), "r"(offset) : "memory");
+    vu0_invert(inverse, matrix);
+    vu0_apply(out, inverse, offset);
 }
 
 void charrootdyn_setFallDownLandingOffset(Character *dyn, void *pos)
@@ -5758,39 +5332,11 @@ int charrootdyn_checkParentGPPlaneDir(int arg, char *obj, float y)
     float scale;
 
     if (((Character *)obj)->parent != 0) {
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(dir.f), "r"(((Character *)obj)->quaternion) : "memory");
+    vu0_axisZ(dir.f, ((Character *)obj)->quaternion);
     GetPlaneFittingVector(&dir, GetGeometryPointerSurfacePlane(obj + 0xC0), &dir);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir.f) : "memory");
+    vu0_unit3(dir.f);
     scale = ((Character *)obj)->nipLength;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dir.f), "r"(scale) : "memory");
+    vu0_mulBy3(dir.f, scale);
     v.q = ZeroPoint.q;
     v.f[1] = y;
     {
@@ -5834,11 +5380,7 @@ int charrootdyn_checkParentGPPlaneDir(int arg, char *obj, float y)
     {
     float *tp_ = to.f;
     float *fq_ = from.f;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(tp_), "r"(fq_), "r"(dir.f) : "memory");
+    vu0_add3(tp_, fq_, dir.f);
     return ClipCollisionFinder(arg, (Vec4 *)fq_, (Vec4 *)tp_, obj + 0xE20);
     }
     }
@@ -6050,41 +5592,14 @@ void motrootdyn_startmotionfall(void *motion, char *c)
     ((Vec4 *)(c + 0xB30))->q = ((Vec4 *)(c + 0x30))->q;
     info = c + 0x1C0;
     if (GetMotionRootDirInfo(&dir, *(int *)info + 0x50, *(float *)(info + 8)) != 0) {
-        __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-            "vmul.xyzw vf5, vf4, vf4\n"
-            "vmr32.xyzw vf6, vf4\n"
-            "vmul.xyzw vf7, vf6, vf4\n"
-            "vaddy.z vf6, vf0, vf7y\n"
-            "vsubw.z vf6, vf6, vf7w\n"
-            "vsubx.y vf6, vf0, vf5x\n"
-            "vsubz.y vf6, vf6, vf5z\n"
-            "vaddz.x vf6, vf7, vf7z\n"
-            "vsub.w vf6, vf0, vf0\n"
-            "vadd.w vf5, vf0, vf0\n"
-            "vmulw.xyz vf6, vf6, vf5w\n"
-            "vaddw.y vf6, vf6, vf0w\n"
-            "sqc2 vf6, 0x0(%0)\n"
-            : : "r"(&axis), "r"(*(Vec4 **)(c + 0x13C)) : "memory");
+        vu0_axisY(&axis, *(Vec4 **)(c + 0x13C));
         GetQuaternionByAxisDirZY((Vec4 *)(c + 0xB40), &YUnitVector, &axis);
         __asm__ __volatile__("lqc2 vf11, 0x0(%0)\n"
             "vsubw.x vf5, vf0, vf0w\n"
             "vmulx.xyz vf11, vf11, vf5x\n"
             "sqc2 vf11, 0x0(%0)\n"
             : : "r"(&dir) : "memory");
-        __asm__ __volatile__("lqc2 vf11, 0(%1)\n"
-                             "lqc2 vf12, 0(%2)\n"
-                             "vmul.xyzw vf13, vf11, vf12\n"
-                             "vaddy.x vf13, vf13, vf13y\n"
-                             "vaddz.x vf13, vf13, vf13z\n"
-                             "vsubx.w vf13, vf13, vf13x\n"
-                             "vmulw.xyz vf14, vf12, vf11w\n"
-                             "vmulw.xyz vf15, vf11, vf12w\n"
-                             "vopmula.xyz ACC, vf12, vf11\n"
-                             "vopmsub.xyz vf16, vf11, vf12\n"
-                             "vadd.xyz vf13, vf14, vf15\n"
-                             "vadd.xyz vf13, vf13, vf16\n"
-                             "sqc2 vf13, 0(%0)\n"
-                             : : "r"(c + 0xB40), "r"(c + 0xB40), "r"(&dir) : "memory");
+        vu0_quatMul(c + 0xB40, c + 0xB40, &dir);
     } else {
         ((Vec4 *)(c + 0xB40))->q = (*(Vec4 **)(c + 0x13C))->q;
         StabilizeToYRotQuaternion((Vec4 *)(c + 0xB40));
@@ -6137,18 +5652,8 @@ void motrootdyn_startcharnodeparent(void *unused, char *obj_)
 
     GetGeometryPointerQuatPos(quatPos, obj + 0xC0);
     quatToMatrixNext(matrix, quatPos);
-    VU_INVERSE_MATRIX(matrix, matrix);
-    __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         : : "r"(obj + 0x6D0), "r"(matrix), "r"(((Character *)obj)->position) : "memory");
+    vu0_invert(matrix, matrix);
+    vu0_apply(obj + 0x6D0, matrix, ((Character *)obj)->position);
 }
 
 void norootdynamics_vel_xzstab(void *obj, void *a1, void *a2, void *a3, void *a4, float f0, float dt,
@@ -6173,13 +5678,7 @@ void norootdynamics_vel_xzstab(void *obj, void *a1, void *a2, void *a3, void *a4
     /* Does nothing, but keeps cls live in its own register. */
     cls++;
     cls--;
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0(%1)\n"
-                         "lqc2 vf6, 0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(*(void **)(cls + 0x134)), "r"(*(void **)(cls + 0x138)), "r"(vel) : "memory");
+    vu0_add3(*(void **)(cls + 0x134), *(void **)(cls + 0x138), vel);
     norootdynamics(obj, a1, f0, a2, dt, f2, a3, f3, a4);
 }
 
@@ -6203,13 +5702,7 @@ void norootdynamics_vel(void *obj, void *a1, void *a2, void *a3, void *a4, float
     /* Does nothing, but keeps cls live in its own register. */
     cls++;
     cls--;
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0(%1)\n"
-                         "lqc2 vf6, 0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         ".set reorder\n"
-                         : : "r"(*(void **)(cls + 0x134)), "r"(*(void **)(cls + 0x138)), "r"(vel) : "memory");
+    vu0_add3(*(void **)(cls + 0x134), *(void **)(cls + 0x138), vel);
     norootdynamics(obj, a1, f0, a2, dt, f2, a3, f3, a4);
 }
 
@@ -6256,17 +5749,9 @@ void directplay(int obj, float *vec, float t, float pad, float scale)
                          "sqc2 vf5, 0x0(%2)\n"
                          : : "r"(vec), "r"(pva), "r"(pb1) : "memory");
     if (c->mode == 1) {
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             : : "r"(c->unk1080), "r"(pb1), "r"(buf) : "memory");
+        vu0_add3(buf, c->unk1080, pb1);
     } else {
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "lqc2 vf6, 0x0(%1)\n"
-                             "vadd.xyz vf5, vf5, vf6\n"
-                             "sqc2 vf5, 0x0(%2)\n"
-                             : : "r"(c), "r"(pb1), "r"(buf) : "memory");
+        vu0_add3(buf, c, pb1);
     }
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
@@ -6291,11 +5776,7 @@ void directplay(int obj, float *vec, float t, float pad, float scale)
     pv30 = c->pos.f;
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pb2));
     p134[3] = onef;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%2)\n"
-                         : : "r"(p134), "r"(p138), "r"(pb2) : "memory");
+    vu0_sub4(pb2, p134, p138);
     si.f = scale;
     v1 = pv30;
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
