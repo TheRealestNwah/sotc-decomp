@@ -14,7 +14,7 @@ typedef struct Play Play;
 typedef void (*BgmHook)();
 
 /* One BGM script entry (0x50 bytes). The two entry kinds the group walks share
-   the layout: a condition at handle (func_0002E510) or cond (func_0002E7A8). */
+   the layout: a condition at handle (startBgmEntries) or cond (selectBgmEntry). */
 typedef struct Entry {
     unsigned int bgm;
     unsigned int caption;
@@ -130,7 +130,7 @@ extern void iosApplyRotMatrix(float *, float *, float *);
 extern void iosGetStabXZVector(float *, float *);
 void scriptNormalHook(int a, int b, int c, int d, char *e);
 void demoNormalHook(int a, int b, int c, int d, char *e);
-static void func_000305D8(void);
+static void demoBgmEnd(void);
 
 int time_attack_begin(void);
 void soundScriptTickProc(void *obj);

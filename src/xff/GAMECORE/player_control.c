@@ -37,22 +37,22 @@
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst_), "r"(vec_), "r"(mat_) : "memory")
 
-static int func_00075BA0(void *obj);
-static void func_00075D08(PlayerWork *w);
-static void func_00075EF0(PlayerWork *o);
-static void func_00076180(PlayerWork *w);
-static void func_00076338(PlayerWork *obj);
-static void func_000764B0(PlayerWork *self);
+static int isPlayerInBossBattleArea(void *obj);
+static void updateFaintShakes(PlayerWork *w);
+static void findNearestPickUp(PlayerWork *o);
+static void updateWeaponChange(PlayerWork *w);
+static void checkJumpLandingCollision(PlayerWork *obj);
+static void updateHorseNearStatus(PlayerWork *self);
 static void func_00076698(PlayerWork *w);
-static void func_000767D0(PlayerWork *w);
-static void func_00076A80(void *p, PlayerWork *work);
-static int func_00076CE8(void *obj, int *p);
-static void T_00077088(void *obj);
-static void func_00078168(PlayerWork *w);
+static void updateTorch(PlayerWork *w);
+static void checkSwordHit(void *p, PlayerWork *work);
+static int pushBackByDamage(void *obj, int *p);
+static void playerControlCallBack(void *obj);
+static void initPlayerState(PlayerWork *w);
 static void func_00078C58(void *o);
 static void T_00078DA0(void *obj);
-static void func_00078F30(void *ctx, PlayerWork *c);
-static void func_00079060(Vec4 *out, PlayerWork *w, void *th);
+static void updateSightOn(void *ctx, PlayerWork *c);
+static void getAimPosition(Vec4 *out, PlayerWork *w, void *th);
 extern void *ScriptAnimationObjDef_ARROW_START;
 extern void *ScriptAnimationObjDef_ARROW_SOUND_START;
 extern void *ScriptAnimationObjDef_ARROW_EXP_START;
@@ -68,7 +68,7 @@ static void T_00079ED8(void *o);
 static void T_0007A038(void *o);
 static void T_0007A198(void *o);
 static void T_0007A2F8(void *o);
-static void func_0007A670(int obj);
+static void dropTorch(int obj);
 static void func_0007A8F0(void *obj, int old);
 static void T_0007AA48(void *obj);
 static int func_0007ABA0(s128 *out, PlayerWork *w, void *obj);
@@ -343,7 +343,7 @@ static inline void updateWhistle(void *th)
     void *cam = get_game_camera(get_main_cameraman());
     int mode = get_object_interest_mode_target_game_camera(cam);
 
-    if (obj == 0 || func_00075BA0(th) == 0) {
+    if (obj == 0 || isPlayerInBossBattleArea(th) == 0) {
         if (mode == 1)
             set_object_interest_mode_target_game_camera(cam, 0);
     } else {
@@ -650,7 +650,7 @@ void physicalOp(void)
 }
 
 /* Whether the player's position is inside the active boss's judge volume. */
-static int func_00075BA0(void *obj)
+static int isPlayerInBossBattleArea(void *obj)
 {
     char work[0x60];
     BossStatus *boss = bossStatGetActiveBoss();
@@ -666,7 +666,7 @@ static int func_00075BA0(void *obj)
 }
 
 /* Fainted player: counts left stick reversals. */
-static void func_00075D08(PlayerWork *w)
+static void updateFaintShakes(PlayerWork *w)
 {
     float x, y;
     int *faint = &ControlMode_PLAYER_FAINT;
@@ -710,7 +710,7 @@ static void func_00075D08(PlayerWork *w)
    `for (; g; g = next(g)) { cur = *g; ... }` (the exit loads the last cur for isysGroupForExit); the pointers are
    pinned to s0/s1. The distance is one VU0 asm (early-clobber output, mtc1 inside it so c.lt.s follows right
    after), in two copies with operands pinned to a0/v1 and v1/a0. */
-static void func_00075EF0(PlayerWork *o)
+static void findNearestPickUp(PlayerWork *o)
 {
     int cur = 0;
     int best = 0;
@@ -774,7 +774,7 @@ static void func_00075EF0(PlayerWork *o)
 /* Weapon change: while a weapon-change motion plays, the next and previous buttons step the chosen weapon (nextWeapon)
    and play the cursor sound; afterwards the choice becomes the current weapon. The explicit returns after
    the final calls give the sibling-call `j`. nico_player1's delay slots depend on this function being defined first. */
-static void func_00076180(PlayerWork *w)
+static void updateWeaponChange(PlayerWork *w)
 {
     void *t = isysGetThisSubThread();
     MotionState *anim = GetAnimationClass(t);
@@ -829,7 +829,7 @@ static void func_00076180(PlayerWork *w)
 }
 
 /* While the player jumps or falls, probes the collision around the current position. */
-static void func_00076338(PlayerWork *obj)
+static void checkJumpLandingCollision(PlayerWork *obj)
 {
     float v[4] __attribute__((aligned(16)));
     struct {
@@ -864,7 +864,7 @@ static void func_00076338(PlayerWork *obj)
 }
 
 /* Sets the player's horse-near control status from the distance to the horse. */
-static void func_000764B0(PlayerWork *self)
+static void updateHorseNearStatus(PlayerWork *self)
 {
     int th = isysGetThisSubThread();
     int horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
@@ -917,7 +917,7 @@ static void func_00076698(PlayerWork *w)
 }
 
 /* Per-frame torch update: burn time, lighting and going out. */
-static void func_000767D0(PlayerWork *w)
+static void updateTorch(PlayerWork *w)
 {
     s128 buf[4];
     s128 geo2[1];
@@ -978,7 +978,7 @@ static void func_000767D0(PlayerWork *w)
 }
 
 /* Ray test along the sword bones and handling of what it hits. */
-static void func_00076A80(void *p, PlayerWork *work)
+static void checkSwordHit(void *p, PlayerWork *work)
 {
     char *w = work->hit;
     unsigned long attr;
@@ -1021,7 +1021,7 @@ static void func_00076A80(void *p, PlayerWork *work)
 }
 
 /* Moves the node of the dld element at p[0x14] with the object's geometry pointer. */
-static int func_00076CE8(void *obj, int *p)
+static int pushBackByDamage(void *obj, int *p)
 {
     Quad res;
     Quad m[4];
@@ -1075,7 +1075,7 @@ static int func_00076CE8(void *obj, int *p)
 }
 
 /* The player's control callback: takes the damage received, then updates health and grip. */
-static void T_00077088(void *obj)
+static void playerControlCallBack(void *obj)
 {
     FVec4 pos ALIGNED;
     FVec4 a ALIGNED;
@@ -1085,7 +1085,7 @@ static void T_00077088(void *obj)
     float hp;
     int resting;
 
-    func_00076A80(obj, work);
+    checkSwordHit(obj, work);
     hp = getPlayerHp();
     work->damageTurned = 0;
     damage = GetDamageClass(obj);
@@ -1160,7 +1160,7 @@ static void T_00077088(void *obj)
                     break;
                 }
         }
-        ((void (*)(void *, DamageClass *, float))func_00076CE8)(obj, damage, work->param->pushBack);
+        ((void (*)(void *, DamageClass *, float))pushBackByDamage)(obj, damage, work->param->pushBack);
         break;
     }
     }
@@ -1316,7 +1316,7 @@ void nico_createPlayerParachute(int chara)
    collision work and control callbacks. The attentionHead clear goes through an int/TImode union so it stays after the
    ZeroPoint copy; playerEnableDeath is set first and the two alerts in one chained assignment, for the global store
    order. In the torch clear the 0xC store is last: the scheduler emits the store that ends v's life first. */
-static void func_00078168(PlayerWork *w)
+static void initPlayerState(PlayerWork *w)
 {
   void *th = isysGetThisSubThread();
   char *c;
@@ -1395,7 +1395,7 @@ static void func_00078168(PlayerWork *w)
   }
   D_0017AE8C = 0;
   initPowerWork();
-  SetCharacterObjControlCallBackFunc(th, T_00077088);
+  SetCharacterObjControlCallBackFunc(th, playerControlCallBack);
   w->lastHasParent = 0;
   w->lastParentAttr = 0;
 }
@@ -1405,28 +1405,28 @@ void nico_player1(PlayerWork *w)
 {
     void *th = isysGetThisSubThread();
 
-    func_00078168(w);
+    initPlayerState(w);
     for (;;) {
         char *hist = w->moveHistory;
 
         updateHorseExist(th);
         updateCollision(th, w, hist);
-        func_000767D0(w);
+        updateTorch(w);
         updateFlyWeaponLock(th, w);
         updateNodePos(th, w);
         func_0007C1C0(th, w);
         updatePickUp(w);
-        func_00075EF0(w);
-        func_00075D08(w);
+        findNearestPickUp(w);
+        updateFaintShakes(w);
         updateSwordExtract(w);
         updateAvoid(w);
-        func_00076180(w);
-        func_00078F30(th, w);
-        func_00076338(w);
+        updateWeaponChange(w);
+        updateSightOn(th, w);
+        checkJumpLandingCollision(w);
         isysGetThisSubThread();
         updateJump(w);
         updateBoss();
-        func_000764B0(w);
+        updateHorseNearStatus(w);
         updateParachute();
         func_00076698(w);
         updateWhistle(th);
@@ -1534,7 +1534,7 @@ static void T_00078DA0(void *obj)
 }
 
 /* Updates the sight-on (aiming) state and the weapon marker. */
-static void func_00078F30(void *ctx, PlayerWork *c)
+static void updateSightOn(void *ctx, PlayerWork *c)
 {
     float in[2];
     int on;
@@ -1548,7 +1548,7 @@ static void func_00078F30(void *ctx, PlayerWork *c)
             func_00079220(ctx, c);
             doit_nico_sight_on(c->sightOn, GetWeaponRange(), in[0], in[1]);
         }
-        func_00079060((float *)&c->aimPos, c, ctx);
+        getAimPosition((float *)&c->aimPos, c, ctx);
         c->aiming = on;
         sprWeaponSetMarker((char *)&c->aimPos, ((ObjLayout *)GetLayoutClass(ctx))->worldPos, 1);
         c->lockFlyWeapon = on;
@@ -1564,7 +1564,7 @@ static void func_00078F30(void *ctx, PlayerWork *c)
 }
 
 /* Works out the aim point from the sight-on direction and collision. */
-static void func_00079060(Vec4 *out, PlayerWork *w, void *th)
+static void getAimPosition(Vec4 *out, PlayerWork *w, void *th)
 {
     Vec4 res;
     Vec4 tmp;
@@ -2073,7 +2073,7 @@ void nico_playerstart(void)
 
 /* Deletes the previous torch-fall object, then spawns the TORCH_FALL_ANIM layout object at the player's sword node (or
    the layout position when the collision clip finds the path blocked). */
-static void func_0007A670(int obj)
+static void dropTorch(int obj)
 {
     int req[16];
     float p[4] __attribute__((aligned(16)));
@@ -2179,7 +2179,7 @@ static void func_0007A8F0(void *obj, int old)
         _omakeGetFlagCls(16);
         _omakeSelectFlagCls(16);
         if (w->torchObj == 0)
-            func_0007A670(obj);
+            dropTorch(obj);
     }
     checkChangeWeaponTypeSwordToOther(old, w->held.weapon);
 }
@@ -2193,7 +2193,7 @@ static void T_0007AA48(void *obj)
 
     if (ai->held.weapon != 9)
         return;
-    func_0007A670(obj);
+    dropTorch(obj);
     if (ai->held.weaponObj == 0)
         return;
     w = &ai->held;

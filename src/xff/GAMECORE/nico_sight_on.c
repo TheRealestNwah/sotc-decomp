@@ -89,18 +89,18 @@ extern void mcSetCompleteTimeAttack(int, int);
 extern int _omakeGetFlagChk(int);
 extern void _omakeGetFlagSet(int);
 
-static void func_0006EF28(float *dst, NicoSightOn *s, float *p2, float *p3, float *p4);
-static void func_0006F578(NicoSightOn *s, int reset, float speed);
-static void func_0006F8E0(NicoSightOn *w, float a, float b);
-static void func_0006FC58(NicoSightOn *s, float f0, float f1);
-static float func_000706D0(void *obj);
-static void func_00070710(NicoSightOn *s, float ang);
-static void func_00070760(NicoSightOn *s);
-static void func_00070788(NicoSightOn *s);
-static void func_000707B0(NicoSightOn *s, int mode, int flag);
-static void func_000708C0(NicoSightOn *s);
-static void func_000708E0(NicoSightOn *s, int playerKey, int horseKey);
-static void func_00070978(void);
+static void getSightDirection(float *dst, NicoSightOn *s, float *p2, float *p3, float *p4);
+static void updateHopeYawOffset(NicoSightOn *s, int reset, float speed);
+static void updateSightYawPitch(NicoSightOn *w, float a, float b);
+static void updateBaseYawTarget(NicoSightOn *s, float f0, float f1);
+static float getObjectYaw(void *obj);
+static void setOwnerYaw(NicoSightOn *s, float ang);
+static void requestTurnLeft(NicoSightOn *s);
+static void requestTurnRight(NicoSightOn *s);
+static void updateBaseSpring(NicoSightOn *s, int mode, int flag);
+static void requestTurnNone(NicoSightOn *s);
+static void requestTurnMotion(NicoSightOn *s, int playerKey, int horseKey);
+static void checkTimeAttackComplete(void);
 
 void constructor_nico_sight_on(NicoSightOn *s)
 {
@@ -152,7 +152,7 @@ void constructor_nico_sight_on(NicoSightOn *s)
 
 /* Snipe ray: from the camera's snipe position along the aim direction, by
    len, clipped against the collision unless noClip. */
-static void func_0006ED88(NicoSightOn *s, int noClip, float len)
+static void updateSnipeRay(NicoSightOn *s, int noClip, float len)
 {
     Vec4 pos;
     Vec4 param;
@@ -168,7 +168,7 @@ static void func_0006ED88(NicoSightOn *s, int noClip, float len)
     get_hope_camera_direction_nico_sight_on(dir.f, s);
     CAM_get_camera_space_axisXY(ax.f, ay.f, dir.f, 0.0f);
     GAMEUTIL_get_offset_position_by_option_space(s->start.f, pos.f, param.f, 1, ax.f, ay.f, dir.f);
-    func_0006EF28(fwd.f, s, ax.f, ay.f, dir.f);
+    getSightDirection(fwd.f, s, ax.f, ay.f, dir.f);
     vu0_scale3(tmp.f, fwd.f, -param.f[2]);
     vu0_add3(s->start.f, s->start.f, tmp.f);
     vu0_scale3(tmp.f, fwd.f, len);
@@ -193,7 +193,7 @@ static void func_0006ED88(NicoSightOn *s, int noClip, float len)
  * The pitch scale is copied from the yaw scale after the status call and passed
  * through an empty asm that also reads the yaw scale, so the limit is copied
  * from $f22 rather than $f20. */
-static void func_0006EF28(float *dst, NicoSightOn *s, float *p2, float *p3, float *p4)
+static void getSightDirection(float *dst, NicoSightOn *s, float *p2, float *p3, float *p4)
 {
     struct {
         Vec d;
@@ -279,14 +279,14 @@ static void func_0006EF28(float *dst, NicoSightOn *s, float *p2, float *p3, floa
 
 /* Sight-on camera yaw update: takes the actor's local Z direction, aims
  * from the owner's eye height at the end of the snipe ray (aimDir, aimYaw,
- * aimPitch), adds func_0006F578's offset into hopeYaw and clamps it when
+ * aimPitch), adds updateHopeYawOffset's offset into hopeYaw and clamps it when
  * limitHopeMax or limitHopeMin is set. Mode 1 resets the offsetYaw and base
  * springs; otherwise they are driven by gcGlobalVar.dt with the free range
  * freeMin..freeMax, then the base yaw is clamped when limitBase is set. The yaw zero store
  * comes before the pitch one. The $f1 pin on the hopeYaw load in the
- * dead-zone-free path is needed. func_0006F578 is called as returning a float
+ * dead-zone-free path is needed. updateHopeYawOffset is called as returning a float
  * (its tail call's result) and with both float arguments in place. */
-static void func_0006F230(NicoSightOn *s, float a, float b, int mode)
+static void updateHopeAngles(NicoSightOn *s, float a, float b, int mode)
 {
     Vec dir;
     Vec v;
@@ -314,7 +314,8 @@ static void func_0006F230(NicoSightOn *s, float a, float b, int mode)
     GAMEUTIL_check_and_get_normalize_vector(n, 0, n);
     GAMEUTIL_get_yaw_pitch_by_direction(&s->aimYaw, &s->aimPitch, n);
     s->hopeYaw = GAMEUTIL_increase_yaw(0, s->aimYaw,
-                                       ((float (*)(NicoSightOn *, float, float, int))func_0006F578)(s, a, b, mode));
+                                       ((float (*)(NicoSightOn *, float, float, int))updateHopeYawOffset)(s, a, b,
+                                                                                                          mode));
     if (s->limitHopeMax == 1 || s->limitHopeMin == 1) {
         lo = GAMEUTIL_increase_yaw(0, y, s->limitCenter);
         hi = GAMEUTIL_increase_yaw(0, y, s->hopeMax);
@@ -363,7 +364,7 @@ static void func_0006F230(NicoSightOn *s, float a, float b, int mode)
 /* Hope yaw offset spring (hopeOffset): driven toward the turn offset for the base
    yaw rotation direction. is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl
    is called here without its float arguments. */
-static void func_0006F578(NicoSightOn *s, int reset, float speed)
+static void updateHopeYawOffset(NicoSightOn *s, int reset, float speed)
 {
     int dir;
     float v;
@@ -412,7 +413,7 @@ static void func_0006F578(NicoSightOn *s, int reset, float speed)
     doit_double_spring_interp_cntrl(&s->hopeOffset, v, gcGlobalVar.dt, 0);
 }
 
-/* func_0006ED88 is called with the float before the flag: with its own
+/* updateSnipeRay is called with the float before the flag: with its own
    prototype the argument setup order differs from the Original. */
 void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
 {
@@ -420,9 +421,9 @@ void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
 
     if (on != 1)
         return;
-    func_0006F8E0(s, f1, f2);
-    ((void (*)(void *, float, int))func_0006ED88)(s, f0, 0);
-    func_0006F230(s, f1, f2, 0);
+    updateSightYawPitch(s, f1, f2);
+    ((void (*)(void *, float, int))updateSnipeRay)(s, f0, 0);
+    updateHopeAngles(s, f1, f2, 0);
     s->stopBase = 0;
     if (s->bodyMode == 2) {
         NicoYawPitchCntrl *q = &s->yawPitch;
@@ -441,12 +442,12 @@ void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
 
             if (!GAMEUTIL_is_nearly_equal_zero(r, 0.0003f)) {
                 if (r > 0.0f)
-                    func_00070788(s);
+                    requestTurnRight(s);
                 else
-                    func_00070760(s);
+                    requestTurnLeft(s);
             }
         }
-        func_00070710(s, s->base.value.f[0]);
+        setOwnerYaw(s, s->base.value.f[0]);
     } else if (s->bodyMode == on) {
         on = s->limitBase;
 
@@ -467,8 +468,8 @@ void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
 }
 
 /* Sight-on base yaw driver: forces mode 1 when stopBase is set, otherwise runs
- * func_0006FC58, then (while turnOwner is set) picks the turn state through
- * func_00070788/func_00070760/func_000708C0, either from
+ * updateBaseYawTarget, then (while turnOwner is set) picks the turn state through
+ * requestTurnRight/requestTurnLeft/requestTurnNone, either from
  * is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl (mode 1) or from the
  * yaw gap to bossDir (15 degree threshold when the motion is still, 10 degrees
  * plus SCRPlayableCharaTurnDirectInput scaled by GAMEUTIL_get_dist_ratio
@@ -477,7 +478,7 @@ void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
  * doit_nico_yaw_pitch_cntrl. In the yaw/pitch join block the actor load comes
  * first (the Original copies it into the three branch delay slots) and the dir
  * address is pinned to $4 ahead of the zero stores, held there by an empty asm. */
-static void func_0006F8E0(NicoSightOn *w, float a, float b)
+static void updateSightYawPitch(NicoSightOn *w, float a, float b)
 {
     float dir[4];
     float yaw;
@@ -496,22 +497,22 @@ static void func_0006F8E0(NicoSightOn *w, float a, float b)
         goto stop;
     }
     prev = w->mode;
-    func_0006FC58(w, a, b);
+    updateBaseYawTarget(w, a, b);
     if (w->turnOwner == 0) {
         if (w->mode == 2)
-            func_000707B0(w, prev, 1);
+            updateBaseSpring(w, prev, 1);
     } else {
         s = w->mode;
         if (s == 1) {
             if (is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl(c, a, b) == s) {
                 if (a > 0.0f)
-                    func_00070788(w);
+                    requestTurnRight(w);
                 else if (a < 0.0f)
-                    func_00070760(w);
+                    requestTurnLeft(w);
                 else
-                    func_000708C0(w);
+                    requestTurnNone(w);
             } else {
-                func_000708C0(w);
+                requestTurnNone(w);
             }
         } else {
             d = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(get_base_yaw_nico_yaw_pitch_cntrl(c), w->bossDir.f[0]);
@@ -529,32 +530,32 @@ static void func_0006F8E0(NicoSightOn *w, float a, float b)
                 float t = 0.26179937f;
                 if (d < 0.0f ? -d > t : d > t) {
                     if (d > 0.0f)
-                        func_00070788(w);
+                        requestTurnRight(w);
                     else
-                        func_00070760(w);
+                        requestTurnLeft(w);
                     w->turning = 1;
                 } else {
-                    func_000708C0(w);
+                    requestTurnNone(w);
                     w->turning = 0;
                 }
             } else {
                 r = GAMEUTIL_get_dist_ratio(d < 0.0f ? -d : d, 0.17453293f, 0.6981317f);
                 if (d < 0.0f ? d < -0.17453293f : d > 0.17453293f) {
                     if (d > 0.0f) {
-                        func_00070788(w);
+                        requestTurnRight(w);
                         SCRPlayableCharaTurnDirectInput((int)w->owner, r);
                     } else {
-                        func_00070760(w);
+                        requestTurnLeft(w);
                         SCRPlayableCharaTurnDirectInput((int)w->owner, -r);
                     }
                     w->turning = 1;
                 } else {
-                    func_000708C0(w);
+                    requestTurnNone(w);
                     SCRPlayableCharaTurnDirectInput((int)w->owner, r);
                     w->turning = 0;
                 }
             }
-            func_000707B0(w, prev, 0);
+            updateBaseSpring(w, prev, 0);
         }
         {
             int o = (int)w->owner;
@@ -578,7 +579,7 @@ stop:
 
 /* Base yaw target: the camera's boss interest direction when the stick is
    idle (mode 2), otherwise zero (mode 1). */
-static void func_0006FC58(NicoSightOn *s, float f0, float f1)
+static void updateBaseYawTarget(NicoSightOn *s, float f0, float f1)
 {
     struct {
         s128 boss;
@@ -746,20 +747,20 @@ void begin_nico_sight_on(NicoSightOn *s, void *target, int arg, float f)
     NicoYawPitchCntrl *yp = &s->yawPitch;
 
     memset(&v, 0, sizeof(v));
-    v.x = func_000706D0(target);
+    v.x = getObjectYaw(target);
     s->mode = 1;
     s->owner = target;
     s->collision = arg;
     v2 = v;
-    begin_nico_yaw_pitch_cntrl(yp, func_000706D0(target), 0.0f);
+    begin_nico_yaw_pitch_cntrl(yp, getObjectYaw(target), 0.0f);
     s->stopBase = 0;
     s->bossDir.q = ZeroVector;
     reset_double_spring_interp_cntrl3D(&s->bossSpring, &v2);
     s->turning = 0;
     s->hasRidePos = 0;
     s->ridePos.q = ZeroPoint;
-    func_0006ED88(s, 1, f);
-    func_0006F230(s, 0.0f, 0.0f, 1);
+    updateSnipeRay(s, 1, f);
+    updateHopeAngles(s, 0.0f, 0.0f, 1);
 }
 
 void end_nico_sight_on(NicoSightOn *s)
@@ -849,7 +850,7 @@ void get_hope_camera_direction_nico_sight_on(void *out, NicoSightOn *s)
     GAMEUTIL_get_direction_by_yaw_pitch(out, yaw, get_base_pitch_nico_yaw_pitch_cntrl(c));
 }
 
-static float func_000706D0(void *obj)
+static float getObjectYaw(void *obj)
 {
     float dir[4];
     float yaw;
@@ -863,21 +864,21 @@ static float func_000706D0(void *obj)
 }
 
 /* Turns the horse being ridden (or the actor) to the given yaw. */
-static void func_00070710(NicoSightOn *s, float ang)
+static void setOwnerYaw(NicoSightOn *s, float ang)
 {
     void *h = GAMEUTIL_get_riding_horse_object(s->owner);
 
     GAMEUTIL_act_axis_rot_root_quaternion_abs(h != 0 ? h : s->owner, ang, YUnitVector);
 }
 
-static void func_00070760(NicoSightOn *s)
+static void requestTurnLeft(NicoSightOn *s)
 {
-    func_000708E0(s, ScriptCtrlDef_SCRPlayerSightOnTurnLeft, ScriptCtrlDef_SCRHorseSightOnTurnLeft);
+    requestTurnMotion(s, ScriptCtrlDef_SCRPlayerSightOnTurnLeft, ScriptCtrlDef_SCRHorseSightOnTurnLeft);
 }
 
-static void func_00070788(NicoSightOn *s)
+static void requestTurnRight(NicoSightOn *s)
 {
-    func_000708E0(s, ScriptCtrlDef_SCRPlayerSightOnTurnRight, ScriptCtrlDef_SCRHorseSightOnTurnRight);
+    requestTurnMotion(s, ScriptCtrlDef_SCRPlayerSightOnTurnRight, ScriptCtrlDef_SCRHorseSightOnTurnRight);
 }
 
 /* Sets the camera spring target from the base yaw and pitch (resetting the
@@ -885,7 +886,7 @@ static void func_00070788(NicoSightOn *s)
  * moves the base yaw (when flag is 1) and pitch toward it. The pinned `two` in
  * a2 is reused for the compare and the call argument; the target copy goes
  * through two 64-bit halves pinned to v1 and v0, as in the Original. */
-static void func_000707B0(NicoSightOn *s, int mode, int flag)
+static void updateBaseSpring(NicoSightOn *s, int mode, int flag)
 {
     Vec4f v, src;
     register int two __asm__("$6");
@@ -918,13 +919,13 @@ static void func_000707B0(NicoSightOn *s, int mode, int flag)
                                                s->bossSpring.value.f[1]));
 }
 
-static void func_000708C0(NicoSightOn *s)
+static void requestTurnNone(NicoSightOn *s)
 {
-    func_000708E0(s, 0, ScriptCtrlDef_SCRHorseSightOnTurnNone);
+    requestTurnMotion(s, 0, ScriptCtrlDef_SCRHorseSightOnTurnNone);
 }
 
 /* Requests the turn motion: on the horse when riding, else on the player. */
-static void func_000708E0(NicoSightOn *s, int playerKey, int horseKey)
+static void requestTurnMotion(NicoSightOn *s, int playerKey, int horseKey)
 {
     void *horse;
 
@@ -940,7 +941,7 @@ static void func_000708E0(NicoSightOn *s, int playerKey, int horseKey)
 
 /* Raises the time attack completion alert once every item of the current
    difficulty has been collected. */
-static void func_00070978(void)
+static void checkTimeAttackComplete(void)
 {
     TimeAttackItemList *list = &SH_TimeAttackItemListDEFAULT;
     int count = list->count;
@@ -997,6 +998,6 @@ void nico_setOmakeItemFlag(void *obj)
         f = it[0];
     if (f != 0) {
         _omakeGetFlagSet(f);
-        func_00070978();
+        checkTimeAttackComplete();
     }
 }

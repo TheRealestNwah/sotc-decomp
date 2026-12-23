@@ -1,7 +1,7 @@
 /*
- * GAMECORE player expression (func_00081FF0 .. func_0008FB18): the player's upper-body pose for the direction they look
- * in. nico_playerExpression picks the pose function for the motion's expression type; each one sets the joint angles
- * from the look direction's yaw and pitch.
+ * GAMECORE player expression (initExpressionParam .. setExpressionPose20): the player's upper-body pose for the
+ * direction they look in. nico_playerExpression picks the pose function for the motion's expression type; each one
+ * sets the joint angles from the look direction's yaw and pitch.
  */
 #include "motion_class.h"
 #include "gc_global.h"
@@ -57,26 +57,26 @@ extern void constructor_expression_change(void *);
 extern void add_element_expression_change(void *, int, int, int, float, float, float);
 extern float *doit_expression_change(void *, int, float, void *);
 
-static void func_00081FF0(ExpressionParam *p, int kind);
-static void func_000827C8(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_000841C0(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_000860A0(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_000886D0(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008B410(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008D008(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008DF68(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008E918(void *node, float a, float b, float unused1, float unused2);
-static float func_0008F220(void *player, int kind, void *obj);
+static void initExpressionParam(ExpressionParam *p, int kind);
+static void setExpressionPose2(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose3(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose5(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose7(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose9(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose24(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose25(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPoseNoLimit(void *node, float a, float b, float unused1, float unused2);
+static float getExpressionYaw(void *player, int kind, void *obj);
 static int func_0008F328(unsigned int kind);
-static void func_0008F360(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008F378(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008F560(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008F748(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008F930(void *node, float x0, float y0, float scaleX, float scaleY);
-static void func_0008FB18(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose26(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose13(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose14(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose16(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose18(void *node, float x0, float y0, float scaleX, float scaleY);
+static void setExpressionPose20(void *node, float x0, float y0, float scaleX, float scaleY);
 
 /* Sets the speed, angles and turn controls of one player expression, then mirrors them left to right. */
-static void func_00081FF0(ExpressionParam *p, int kind)
+static void initExpressionParam(ExpressionParam *p, int kind)
 {
     float t;
     int lc;
@@ -276,13 +276,13 @@ void nico_playerExpression(void *obj)
     update_type_expression(expr, kind, gcGlobalVar.gameDelta);
     pitch = 0.0f;
     yaw = pitch;
-    func_00081FF0(&p, kind);
+    initExpressionParam(&p, kind);
     kp = pitch;
     if (is_doing_nico_sight_on(sight) == 1) {
         yaw = get_object_local_merge_yaw_nico_sight_on(sight);
         pitch = get_merge_pitch_nico_sight_on(sight);
     }
-    yaw = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(func_0008F220(obj, kind, sight), yaw);
+    yaw = GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(getExpressionYaw(obj, kind, sight), yaw);
     if (kp <= yaw)
         ky = p.leftRate;
     else
@@ -302,19 +302,19 @@ void nico_playerExpression(void *obj)
     }
     if (func_0008F328(type) == 0) {
         switch (type) {
-        case 2: func_000827C8(expr, yaw, pitch, ky, kp); break;
-        case 3: func_000841C0(expr, yaw, pitch, ky, kp); break;
-        case 5: func_000860A0(expr, yaw, pitch, ky, kp); break;
-        case 7: func_000886D0(expr, yaw, pitch, ky, kp); break;
-        case 9: case 11: func_0008B410(expr, yaw, pitch, ky, kp); break;
-        case 13: func_0008F378(expr, yaw, pitch, ky, kp); break;
-        case 14: func_0008F560(expr, yaw, pitch, ky, kp); break;
-        case 16: func_0008F748(expr, yaw, pitch, ky, kp); break;
-        case 18: func_0008F930(expr, yaw, pitch, ky, kp); break;
-        case 20: case 22: func_0008FB18(expr, yaw, pitch, ky, kp); break;
-        case 24: func_0008D008(expr, yaw, pitch, ky, kp); break;
-        case 25: func_0008DF68(expr, yaw, pitch, ky, kp); break;
-        case 26: func_0008F360(expr, yaw, pitch, ky, kp); break;
+        case 2: setExpressionPose2(expr, yaw, pitch, ky, kp); break;
+        case 3: setExpressionPose3(expr, yaw, pitch, ky, kp); break;
+        case 5: setExpressionPose5(expr, yaw, pitch, ky, kp); break;
+        case 7: setExpressionPose7(expr, yaw, pitch, ky, kp); break;
+        case 9: case 11: setExpressionPose9(expr, yaw, pitch, ky, kp); break;
+        case 13: setExpressionPose13(expr, yaw, pitch, ky, kp); break;
+        case 14: setExpressionPose14(expr, yaw, pitch, ky, kp); break;
+        case 16: setExpressionPose16(expr, yaw, pitch, ky, kp); break;
+        case 18: setExpressionPose18(expr, yaw, pitch, ky, kp); break;
+        case 20: case 22: setExpressionPose20(expr, yaw, pitch, ky, kp); break;
+        case 24: setExpressionPose24(expr, yaw, pitch, ky, kp); break;
+        case 25: setExpressionPose25(expr, yaw, pitch, ky, kp); break;
+        case 26: setExpressionPose26(expr, yaw, pitch, ky, kp); break;
         }
     }
     doit_expression(expr, p.speed, gcGlobalVar.gameDelta);
@@ -360,7 +360,7 @@ static inline void limitDirection(float *px, float *py, float rangeX, float rang
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch): each joint angle is linear in both, with its
    own slope on each side of zero. */
-static void func_000827C8(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose2(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0436332313f, scaleY * 0.0436332313f, 1.0f, 0.9f, 1.5f);
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA,
@@ -415,7 +415,7 @@ static void func_000827C8(void *node, float x0, float y0, float scaleX, float sc
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch): each joint angle is linear in both, with its
    own slope on each side of zero. */
-static void func_000841C0(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose3(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA,
@@ -470,7 +470,7 @@ static void func_000841C0(void *node, float x0, float y0, float scaleX, float sc
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch): each joint angle is linear in both, with its
    own slope on each side of zero. */
-static void func_000860A0(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose5(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
     set_root_node_data_expression(node,
@@ -544,7 +544,7 @@ static void func_000860A0(void *node, float x0, float y0, float scaleX, float sc
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch): each joint angle is linear in both, with its
    own slope on each side of zero. */
-static void func_000886D0(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose7(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
     set_root_node_data_expression(node,
@@ -630,7 +630,7 @@ static void func_000886D0(void *node, float x0, float y0, float scaleX, float sc
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch): each joint angle is linear in both, with its
    own slope on each side of zero. */
-static void func_0008B410(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose9(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA,
@@ -722,7 +722,7 @@ float test(float c0, float c1, float c2, float c3, float c4, float c5, float x, 
 }
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch). Each joint angle blends between six poses. */
-static void func_0008D008(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose24(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0f, scaleY * 0.0f, 1.15f, 0.9f, 1.0f);
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA,
@@ -809,7 +809,7 @@ float horse_hoist_sword(float c0, float c1, float c2, float c3, float c4, float 
 }
 
 /* Sets the player's pose from the look direction (x0: yaw, y0: pitch). Each joint angle blends between six poses. */
-static void func_0008DF68(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose25(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0f, scaleY * 0.0f, 1.15f, 0.9f, 1.0f);
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA,
@@ -858,7 +858,7 @@ static void func_0008DF68(void *node, float x0, float y0, float scaleX, float sc
 #define F(v, n, p) ((v) >= 0.0f ? (v) * (p) : -((v) * (n)))
 #define Z(v, p) ((v) >= 0.0f ? (v) * (p) : 0.0f)
 
-static void func_0008E918(void *node, float a, float b, float unused1, float unused2)
+static void setExpressionPoseNoLimit(void *node, float a, float b, float unused1, float unused2)
 {
     set_node_data_expression(node, SkelFocusDef_PLAYER_HARA, a * (a >= 0.0f ? -10.0f : -40.0f), 0.0f, 0.0f, 1);
     set_node_data_expression(node, SkelFocusDef_PLAYER_MUNE, F(b, 18.0f, -20.375f), F(b, -33.5f, 17.348f),
@@ -943,7 +943,7 @@ void get_sight_on_cntrl_param_player_expression(int *p0, int *p1, int *p2, float
         } else {
             *p1 = 1;
         }
-        func_00081FF0(&param, s0);
+        initExpressionParam(&param, s0);
         *p10 = 1;
         *p13 = param.yaw;
         if (param.leftCtrl == 0)
@@ -972,7 +972,7 @@ void get_sight_on_cntrl_param_player_expression(int *p0, int *p1, int *p2, float
         *p18 = 5.0f;
 }
 
-static float func_0008F220(void *player, int kind, void *obj)
+static float getExpressionYaw(void *player, int kind, void *obj)
 {
     ExpressionParam param;
     void *change = nico_playerGetExpressionChange(player);
@@ -986,7 +986,7 @@ static float func_0008F220(void *player, int kind, void *obj)
         if (kind < 24) {
             if (kind >= 14) {
             add:
-                func_00081FF0(&param, kind);
+                initExpressionParam(&param, kind);
                 add_element_expression_change(change, kind, param.leftCtrl, param.rightCtrl, param.yaw * 0.0174532925f,
                                               param.leftAngle * 0.0174532925f, param.rightAngle * 0.0174532925f);
             }
@@ -1018,37 +1018,37 @@ static int func_0008F328(unsigned int kind)
     return 0;
 }
 
-static void func_0008F360(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose26(void *node, float x0, float y0, float scaleX, float scaleY)
 {
-    func_0008DF68(node, x0, y0, scaleX, scaleY);
+    setExpressionPose25(node, x0, y0, scaleX, scaleY);
 }
 
-static void func_0008F378(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose13(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.043633230961859226f, scaleY * 0.043633230961859226f, 1.0f, 0.9f, 1.5f);
-    func_0008E918(node, x0, y0, scaleX, scaleY);
+    setExpressionPoseNoLimit(node, x0, y0, scaleX, scaleY);
 }
 
-static void func_0008F560(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose14(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
-    func_0008E918(node, x0, y0, scaleX, scaleY);
+    setExpressionPoseNoLimit(node, x0, y0, scaleX, scaleY);
 }
 
-static void func_0008F748(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose16(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
-    func_0008E918(node, x0, y0, scaleX, scaleY);
+    setExpressionPoseNoLimit(node, x0, y0, scaleX, scaleY);
 }
 
-static void func_0008F930(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose18(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
-    func_0008E918(node, x0, y0, scaleX, scaleY);
+    setExpressionPoseNoLimit(node, x0, y0, scaleX, scaleY);
 }
 
-static void func_0008FB18(void *node, float x0, float y0, float scaleX, float scaleY)
+static void setExpressionPose20(void *node, float x0, float y0, float scaleX, float scaleY)
 {
     limitDirection(&x0, &y0, scaleX * 0.0872664626f, scaleY * 0.0872664626f, 1.2f, 1.0f, 1.5f);
-    func_0008E918(node, x0, y0, scaleX, scaleY);
+    setExpressionPoseNoLimit(node, x0, y0, scaleX, scaleY);
 }

@@ -1,5 +1,5 @@
 /* Needs -fno-strict-aliasing (config/ee_cflags.json). BGM script / ADPCM package Source group:
-   the time-attack menu signal, the script BGM slot allocator func_0002E220 and its entry
+   the time-attack menu signal, the script BGM slot allocator startScriptBgm and its entry
    walkers, the boss, sound script and environment ticks, the slot state machine, the ADPCM
    package tables and the BGM script signal bits. */
 
@@ -8,9 +8,9 @@
 #include "object_class.h"
 #include "gamecore/bgm_script.h"
 
-static void func_000304F8(Play *id);
-static void func_00030558(Play *slot);
-static void func_00030578(Play *slot);
+static void bossBgmEnd(Play *id);
+static void envBgmEnd(Play *slot);
+static void scriptBgmEnd(Play *slot);
 
 static inline int dldCountT(unsigned int *h)
 {
@@ -125,9 +125,9 @@ int time_attack_begin(void)
    else claims the first free slot of B_001887D0[3] (or, with none free, inlines
    bgmMinPriorityForceClose: fades out a state-6 slot or force-closes the lowest-priority one),
    standby-loads the BGM through bgmStandbyWithPri, fills the slot and refreshes the D_0017A938
-   minimum priority. func_0002EBE0 only matches with it defined earlier in the same file (else
+   minimum priority. updateEnvBgm only matches with it defined earlier in the same file (else
    reorg annuls the delay slot of the busy check before its call (bnel)). */
-static Play *func_0002E220(Entry *e, int prio, int arg, void *ctx, BgmHook a4, void (*cb)(Play *), float vol)
+static Play *startScriptBgm(Entry *e, int prio, int arg, void *ctx, BgmHook a4, void (*cb)(Play *), float vol)
 {
     Play *p;
     int i;
@@ -168,7 +168,7 @@ found:
     return p;
 }
 
-static void func_0002E510(Entry *e, int n, int prio, Play *skip, Play **pp, void *ctx, BgmHook t2, void (*t3)(Play *))
+static void startBgmEntries(Entry *e, int n, int prio, Play *skip, Play **pp, void *ctx, BgmHook t2, void (*t3)(Play *))
 {
     Play *cur = *pp;
     int i;
@@ -212,7 +212,7 @@ static void func_0002E510(Entry *e, int n, int prio, Play *skip, Play **pp, void
         if (cur != 0 && (unsigned int)(cur->state - 5) >= 2) {
             stopPlay(cur);
         }
-        cur = func_0002E220(e, prio, 1, ctx, t2, t3, 100.0f);
+        cur = startScriptBgm(e, prio, 1, ctx, t2, t3, 100.0f);
         if (cur != 0)
             break;
         if (e->once != 0)
@@ -222,8 +222,11 @@ static void func_0002E510(Entry *e, int n, int prio, Play *skip, Play **pp, void
     *pp = cur;
 }
 
-/* BGM entry selector: keeps the current slot while its entry stays valid (keep flag, condition, or play time under the limit), otherwise stops it and starts the first entry whose condition holds through func_0002E220, reusing a pending slot when it matches *last. */
-static void func_0002E7A8(Entry *e, int n, int prio, Play **cur, Play **last, void *ctx, BgmHook a6, void (*cb)(Play *))
+/* BGM entry selector: keeps the current slot while its entry stays valid (keep flag, condition, or play time under
+   the limit), otherwise stops it and starts the first entry whose condition holds through startScriptBgm, reusing a
+   pending slot when it matches *last. */
+static void selectBgmEntry(Entry *e, int n, int prio, Play **cur, Play **last, void *ctx, BgmHook a6,
+                           void (*cb)(Play *))
 {
     Play *p = *cur;
     int i;
@@ -265,7 +268,7 @@ static void func_0002E7A8(Entry *e, int n, int prio, Play **cur, Play **last, vo
                 e->flags &= ~1;
                 break;
             }
-            p = func_0002E220(e, prio, 0, ctx, a6, cb, 100.0f);
+            p = startScriptBgm(e, prio, 0, ctx, a6, cb, 100.0f);
             if (p == 0 && e->keep != 0)
                 e->flags |= 1;
             break;
@@ -278,9 +281,9 @@ static void func_0002E7A8(Entry *e, int n, int prio, Play **cur, Play **last, vo
 }
 
 /* Boss BGM tick: for the two boss BGM entries, starts and updates their play slots
-   (B_001888D0) through func_0002E510 and func_0002E7A8 at priorities 4 and 3. The table is read
+   (B_001888D0) through startBgmEntries and selectBgmEntry at priorities 4 and 3. The table is read
    through a pointer to B_001888B0, which keeps its address live for the null test and the loop. */
-static void func_0002E9F8(void *obj)
+static void updateBossBgm(void *obj)
 {
     int i;
     Entry *s;
@@ -305,13 +308,13 @@ static void func_0002E9F8(void *obj)
         if (lvl < D_0017A938)
             continue;
         n = dldCountT(b->h + i);
-        func_0002E510(s, n, lvl, B_001888D0[i], &D_0017A934, obj, bossNormalHook, func_000304F8);
-        func_0002E7A8(s, n, lvl, &B_001888D0[i], &D_0017A934, obj, bossNormalHook, func_000304F8);
+        startBgmEntries(s, n, lvl, B_001888D0[i], &D_0017A934, obj, bossNormalHook, bossBgmEnd);
+        selectBgmEntry(s, n, lvl, &B_001888D0[i], &D_0017A934, obj, bossNormalHook, bossBgmEnd);
     }
 }
 
 /* BGM environment tick: with the mask set it finishes the current slot; with no slot it collects up to 64 matching entries from the area's packages and starts a random one; otherwise it updates the current slot's volume, pan and pitch and finishes it once the attribute or reverb mode changes and no slot is fading. */
-static void func_0002EBE0(void)
+static void updateEnvBgm(void)
 {
     long attr = getPlayerLastAttrStatus();
     long kind = attr & (0xC000L << 43);
@@ -370,7 +373,7 @@ static void func_0002EBE0(void)
                 Entry *e = u.list[rand() % cnt];
                 float vol = ((unsigned char *)((int)((attr & (0xC000L << 45)) >> B_001887C8) + (int)e))[0x45];
                 if (e->busy == 0)
-                    D_0017A970 = func_0002E220(e, 1, 0, 0, 0, func_00030558, vol);
+                    D_0017A970 = startScriptBgm(e, 1, 0, 0, 0, envBgmEnd, vol);
             }
         }
     } else {
@@ -437,8 +440,8 @@ void soundScriptTickProc(void *obj)
         if (lvl < D_0017A938)
             continue;
         n = dldCountT(&B_001888B8[i]->h[0]);
-        func_0002E510(s, n, lvl, B_001888D8[0], &D_0017A934, obj, scriptNormalHook, func_00030578);
-        func_0002E7A8(s, n, lvl, &B_001888D8[0], &D_0017A934, obj, scriptNormalHook, func_00030578);
+        startBgmEntries(s, n, lvl, B_001888D8[0], &D_0017A934, obj, scriptNormalHook, scriptBgmEnd);
+        selectBgmEntry(s, n, lvl, &B_001888D8[0], &D_0017A934, obj, scriptNormalHook, scriptBgmEnd);
     }
 }
 
@@ -454,7 +457,7 @@ int bgmDemoPackagePreload(Pkg *pkg)
     for (i = 0; i < n; i++, e++) {
         if (e->busy == 0) {
             ok = 0;
-            func_0002E220(e, 5, 1, 0, demoNormalHook, func_000305D8, 100.0f);
+            startScriptBgm(e, 5, 1, 0, demoNormalHook, demoBgmEnd, 100.0f);
         }
     }
     if (!ok)
@@ -468,7 +471,7 @@ int bgmDemoPackagePreload(Pkg *pkg)
 }
 
 /* BGM slot state machine: steps the 3 entries of B_001887D0 through standby (1-2), delayed start with bgmPlay/bgmChangeVol plus onPlay script and caption (3), per-tick volume control from distance and conditions with end-mode checks (4), bgmStop (5) and slot release (6). getSCRDataCtrlWork takes the first object as its argument, which puts the object in a0 and the %hi of D_0017A968 in a0 (both firstObj copies) without a pin. The caption handle address and the first object share one local, which gives that pseudo obj's $a1 preference (and the beql before the caption resolve). */
-static void func_0002F770(void)
+static void stepScriptBgm(void)
 {
     int i;
 
@@ -688,14 +691,14 @@ void bgmMinPriorityForceClose(int priority)
 void bgmScriptTickProc(void)
 {
     D_0017A960 = D_0017A964 = 0;
-    func_0002F770();
+    stepScriptBgm();
     if (D_0017A938 < 3)
-        func_0002EBE0();
+        updateEnvBgm();
 }
 
 void bgmScriptBossTickProc(void *obj)
 {
-    func_0002E9F8(obj);
+    updateBossBgm(obj);
 }
 
 void bgmScriptSendSoundSignal(int arg0)
@@ -743,7 +746,7 @@ void initBgmScript(void)
     } while (!(mask & 1));
 }
 
-static void func_000304F8(Play *id)
+static void bossBgmEnd(Play *id)
 {
     int i;
     for (i = 0; i < 2; i++) {
@@ -762,14 +765,14 @@ void bossNormalHook(int a, int b, int c, int d, Play *e)
 }
 
 /* Completion callbacks for the active BGM slots. */
-static void func_00030558(Play *slot)
+static void envBgmEnd(Play *slot)
 {
     if (slot == D_0017A970) {
         D_0017A970 = 0;
     }
 }
 
-static void func_00030578(Play *slot)
+static void scriptBgmEnd(Play *slot)
 {
     int i;
 
@@ -790,7 +793,7 @@ void scriptNormalHook(int a, int b, int c, int d, char *e)
 }
 
 /* Empty BGM hook. */
-static void func_000305D8(void)
+static void demoBgmEnd(void)
 {
 }
 
