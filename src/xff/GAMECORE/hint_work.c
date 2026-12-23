@@ -1,4 +1,6 @@
 /* The hint work and the script conditions on hint playback. */
+#include "script_ctrl_work.h"
+
 struct HintEntry {
     unsigned int ref;
     int cond2;
@@ -17,7 +19,7 @@ struct HintWork {
     int flag;
 };
 
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern char *GetCharacterClass(void *);
 extern int _gameIWorkChk(int);
 extern void _gameIWorkSet(int, int);
@@ -28,7 +30,7 @@ extern char gcGlobalVar[];
 
 void updateHintWork(void *obj)
 {
-    struct HintWork *hint = (struct HintWork *)(getSCRDataCtrlWork(obj) + 0x40E0);
+    struct HintWork *hint = (struct HintWork *)(getSCRDataCtrlWork(obj)->hint);
     struct HintEntry *e;
     unsigned int v;
     int off;
@@ -42,7 +44,7 @@ void updateHintWork(void *obj)
         return;
     if (_gameIWorkChk(14) >= hint->count)
         return;
-    if (*(int *)(getSCRDataCtrlWork(obj) + 0x4170) == *(int *)(GetCharacterClass(obj) + 0x750))
+    if (getSCRDataCtrlWork(obj)->deathControlMode == *(int *)(GetCharacterClass(obj) + 0x750))
         return;
 
     e = &hint->table[_gameIWorkChk(14)];
@@ -91,7 +93,7 @@ static inline int dldCount(unsigned int *h)
 
 void createHintWork(void *actor, unsigned int *h)
 {
-    int *w = (int *)(getSCRDataCtrlWork(actor) + 0x40E0);
+    int *w = (int *)(getSCRDataCtrlWork(actor)->hint);
 
     w[0] = dldData(h);
     w[1] = dldCount(h);
@@ -108,7 +110,7 @@ int startHintWork(void)
 
 int SCRConditionHintPlayFunc(void *a, int b, int c, int d, int e, int f, int g, int i, unsigned int *h)
 {
-    int *hint = (int *)(getSCRDataCtrlWork(a) + 0x40E0);
+    int *hint = (int *)(getSCRDataCtrlWork(a)->hint);
 unsigned int v = *h;
 int voff = v & 0x3FFFF;
 char *t = voff != 0 ? *(char **)((char *)h - voff) : 0;
