@@ -94,7 +94,7 @@ byte-for-byte `ninja check`.
   how many files compile.
 - [x] Shared headers for what every module needs: SDK structures, register pins
   and compiler barriers that vanish on the port, and the VU0 helper interface.
-- [ ] Prototype loading one module's data from the Disc image and binding the C
+- [x] Prototype loading one module's data from the Disc image and binding the C
   `extern`s to it ([ADR 0021](docs/adr/0021-module-data-from-the-owners-disc.md)).
 
 **Phase B: everything compiles and links** (up to three workers, one per module)

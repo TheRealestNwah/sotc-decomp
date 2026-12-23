@@ -86,7 +86,8 @@ target_include_directories(sotc_sound PUBLIC sound)
 target_compile_options(sotc_sound PRIVATE ${SOTC_PORT_WARNINGS})
 
 # Runtime core: the 4 GB memory arena (ADR 0015) and EE threads as fibers (ADR 0014).
-add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c)
+add_library(sotc_runtime STATIC runtime/arena.c runtime/fiber.c runtime/ee_kernel.c runtime/lowmem.c
+  runtime/module_data.c)
 target_include_directories(sotc_runtime PUBLIC runtime)
 target_compile_options(sotc_runtime PRIVATE ${SOTC_PORT_WARNINGS})
 
@@ -272,6 +273,13 @@ if(BUILD_TESTING)
     sotc_low_memory(test_port_h)
     add_test(NAME test_port_h COMMAND test_port_h)
 
+    add_executable(test_module_data tests/test_module_data.c)
+    target_link_libraries(test_module_data PRIVATE sotc_runtime)
+    target_include_directories(test_module_data PRIVATE tests)
+    target_compile_options(test_module_data PRIVATE ${SOTC_PORT_WARNINGS})
+    sotc_low_memory(test_module_data)
+    add_test(NAME test_module_data COMMAND test_module_data)
+
     add_executable(test_lowmem tests/test_lowmem.c)
     target_link_libraries(test_lowmem PRIVATE sotc_runtime)
     target_include_directories(test_lowmem PRIVATE tests)
@@ -324,6 +332,31 @@ if(BUILD_TESTING)
     target_compile_options(test_sdk_sg2_sdl PRIVATE ${SOTC_PORT_WARNINGS})
     add_test(NAME test_sdk_sg2_sdl COMMAND test_sdk_sg2_sdl WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_sdk_sg2_sdl PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
+
+  # KERNEL's data bound from the Disc image (ADR 0021). Local only: the
+  # binding is generated from the owner's KERNEL.XFF (tools/module_data.py,
+  # which needs Python with requirements.txt).
+  set(SOTC_PORT_KERNEL_XFF "${PROJECT_SOURCE_DIR}/../iso/KERNEL.XFF" CACHE FILEPATH
+      "The owner's KERNEL.XFF, for the local-only module data test")
+  if(SOTC_PORT_LOW_MEMORY AND EXISTS "${SOTC_PORT_KERNEL_XFF}")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    enable_language(ASM)
+    set(module_dir "${CMAKE_CURRENT_BINARY_DIR}/module")
+    file(GLOB module_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/KERNEL/*.c")
+    add_custom_command(OUTPUT "${module_dir}/KERNEL_data.s" "${module_dir}/KERNEL_map.c"
+      COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/../tools/module_data.py"
+        "${SOTC_PORT_KERNEL_XFF}" "${module_dir}"
+      DEPENDS "${PROJECT_SOURCE_DIR}/../tools/module_data.py" "${PROJECT_SOURCE_DIR}/../tools/xff2.py"
+        "${SOTC_PORT_KERNEL_XFF}" ${module_sources}
+      VERBATIM)
+    add_executable(test_module_kernel tests/test_module_kernel.c
+      "${module_dir}/KERNEL_data.s" "${module_dir}/KERNEL_map.c")
+    target_link_libraries(test_module_kernel PRIVATE sotc_runtime sotc_disc)
+    target_include_directories(test_module_kernel PRIVATE tests runtime)
+    sotc_low_memory(test_module_kernel)
+    add_test(NAME test_module_kernel COMMAND test_module_kernel "${SOTC_PORT_DISC_IMAGE}")
+    set_tests_properties(test_module_kernel PROPERTIES SKIP_RETURN_CODE 77)
   endif()
 
   # Sanitized tests on Windows need the ASan runtime DLL, which sits in
