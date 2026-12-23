@@ -125,7 +125,7 @@
   "src/xff/MANAGER/SpriteMenuSetLayerPriorityAllLayer.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/adpcm_manager.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/animationdef.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/bossDeathEffectEnd.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/boss_effect.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/camera_blur.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/camera_lws.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/character_control.c": ["-fno-strict-aliasing"],
