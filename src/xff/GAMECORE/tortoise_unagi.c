@@ -1,5 +1,6 @@
 /* GAMECORE tortoise and unagi boss scripts Source group (nico_tortoiseBossStart .. SCRConditionUnagiCheckAttackLine), in Original address order. */
 
+#include "vu0.h"
 #include "gamecore/tortoise_unagi.h"
 
 #define FADE -0.05f
@@ -54,62 +55,6 @@ void nico_tortoiseBossStart(void)
     isysJumpSubThread((void (*)(void))func_000CA9F0, w);
 }
 
-static inline void applyMatrix(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v) : "memory");
-}
-
-static inline void subXYZW(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
-static inline void scaleVector(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void addXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 static inline void dirNormalize(void *out, void *a, void *b)
 {
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
@@ -160,13 +105,13 @@ static void func_000C9DA0(int obj, int unused, int node)
         float a = iosGetRandom() * 3.1415925026f;
 
         iosRotMatrixY(m, a + a);
-        applyMatrix(&pos, m, &pos);
-        subXYZW(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(*(char **)(w + 0x408C) + 0x134));
+        vu0_apply(&pos, m, &pos);
+        vu0_sub4(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(*(char **)(w + 0x408C) + 0x134));
         dir.y = 0.0f;
-        vecNormalize(&dir);
-        scaleVector(&dir, &dir, 5.0f);
-        addXYZ(&dir, &dir, *(void **)(*(char **)(w + 0x408C) + 0x134));
-        addXYZ(&pos, &pos, &dir);
+        vu0_unit3(&dir);
+        vu0_scale4(&dir, &dir, 5.0f);
+        vu0_add3(&dir, &dir, *(void **)(*(char **)(w + 0x408C) + 0x134));
+        vu0_add3(&pos, &pos, &dir);
         pos.v.w = 1.0f;
     } else {
         pos.q = **(s128 **)(*(char **)(getSCRDataCtrlWork((void *)obj) + 0x407C) + 0x134);
@@ -546,24 +491,6 @@ void SCRFuncKameCrackAnimMain(void *actor) {
     }
 }
 
-static inline void vecScale(void *out, void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(v), "r"(s), "r"(out) : "memory");
-}
-
-static inline void vecAdd(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%2)\n"
-                         : : "r"(a), "r"(b), "r"(out) : "memory");
-}
-
 void SCRFuncKameSetTemporaryTarget(void *obj, float a, float b)
 {
     struct { char buf[0x50]; Vec4 p50; Vec4 v60; Vec4 o70; Vec4 n80; } L;
@@ -599,9 +526,9 @@ loop:
     if (ClipCollisionDirect(L.buf, pp50, pv60, gcGlobalVar + 0x238) != 0) {
         *(volatile s128 *)&L.n80 = *GetGeometryPointerSurfacePlane(L.buf);
         *(volatile float *)&L.n80.y = 0.0f;
-        vecNormalize(pn80);
-        vecScale(pn80, pn80, a);
-        vecAdd(po70, pb40, pn80);
+        vu0_unit3(pn80);
+        vu0_scale3(pn80, pn80, a);
+        vu0_add3(po70, pb40, pn80);
         L.o70.w = one;
         setAttainmentPos(work + 0x10, po70);
         *(int *)(work + 0x41D4) = 1;
@@ -611,18 +538,13 @@ loop:
         *(int *)(work + 0x41D4) = 0;
         return;
     }
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)
-lqc2 vf6, 0x0(%1)
-vsub.xyz vf5, vf5, vf6
-sqc2 vf5, 0x0(%2)
-"
-                         : : "r"(pv60), "r"(pp50), "r"(pn80) : "memory");
+    vu0_sub3(pn80, pv60, pp50);
     L.n80.y = 0.0f;
-    vecNormalize(pn80);
-    vecScale(pn80, pn80, b);
+    vu0_unit3(pn80);
+    vu0_scale3(pn80, pn80, b);
     ((union { float f; s128 q; } *)&L.v60.y)->f = L.p50.y;
     *(s128 *)&L.p50 = *(s128 *)&L.v60;
-    vecAdd(pv60, pv60, pn80);
+    vu0_add3(pv60, pv60, pn80);
     L.v60.w = one;
     retry = 1;
     goto loop;
@@ -714,22 +636,7 @@ static void func_000CB3A8(void *obj, char *out)
         return;
     }
     th = isysGetThisSubThread();
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(&u), "r"(*(void **)(l + 0x13C)) : "memory");
+    vu0_axisZ(&u, *(void **)(l + 0x13C));
     u.q = **(u128 **)(l + 0x134);
     u.v.y += 50.0f;
     if (ClipCollisionDirectCallBackOneObj(buf, *(void **)(l + 0x134), &u,
@@ -1037,43 +944,6 @@ void SCRFuncUnagiThunder(void *obj, float limit)
     }
 }
 
-static inline float vecDot(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline void quatDir(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 static inline float distanceXZ(void *a, void *b)
 {
     float d;
@@ -1120,41 +990,41 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     ctl = getSCRDataCtrlWork(actor);
     lay = GetLayoutClass(actor);
     iosRotMatrixY(m, (float)*(unsigned int *)(ai + 0x5ACC) * 0.19634954f);
-    applyMatrix(&dir, m, &ZDirVector);
+    vu0_apply(&dir, m, &ZDirVector);
     /* Through a union with an int member, so the store may alias the 0x407C load below and stays ahead of it. */
     ((QI *)(ai + 0x5B20))->q = *(s128 *)&dir;
     ptsU.q[2] = **(s128 **)(*(char **)(ctl + 0x407C) + 0x134);
     pts.p[2].y = 22.5f;
-    scaleVector(&pts.p[0], &dir, -*(float *)(ai + 0x5AB0));
-    addXYZ(&pts.p[0], &pts.p[0], &pts.p[2]);
+    vu0_scale4(&pts.p[0], &dir, -*(float *)(ai + 0x5AB0));
+    vu0_add3(&pts.p[0], &pts.p[0], &pts.p[2]);
     pts.p[0].y = *(float *)(ai + 0x5AB8);
     pts.p[0].w = 1.0f;
-    scaleVector(&pts.p[1], &dir, -*(float *)(ai + 0x5AB4));
-    addXYZ(&pts.p[1], &pts.p[1], &pts.p[2]);
+    vu0_scale4(&pts.p[1], &dir, -*(float *)(ai + 0x5AB4));
+    vu0_add3(&pts.p[1], &pts.p[1], &pts.p[2]);
     pts.p[1].y = *(float *)(ai + 0x5ABC);
     pts.p[1].w = 1.0f;
-    scaleVector(&pts.p[3], &dir, *(float *)(ai + 0x5AC4));
-    addXYZ(&pts.p[3], &pts.p[3], &pts.p[2]);
+    vu0_scale4(&pts.p[3], &dir, *(float *)(ai + 0x5AC4));
+    vu0_add3(&pts.p[3], &pts.p[3], &pts.p[2]);
     pts.p[3].y = *(float *)(ai + 0x5AC0);
     pts.p[3].w = 1.0f;
-    scaleVector(&pts.p[4], &dir, *(float *)(ai + 0x5AC8));
-    addXYZ(&pts.p[4], &pts.p[4], &pts.p[2]);
+    vu0_scale4(&pts.p[4], &dir, *(float *)(ai + 0x5AC8));
+    vu0_add3(&pts.p[4], &pts.p[4], &pts.p[2]);
     pts.p[4].y = *(float *)(ai + 0x5ABC);
     pts.p[4].w = 1.0f;
     if (select != 0) {
         *(PtList *)(ai + 0x5AD0) = pts;
-        subXYZW(&d, &pts.p[0], *(void **)(lay + 0x134));
+        vu0_sub4(&d, &pts.p[0], *(void **)(lay + 0x134));
         d.y = 0.0f;
-        vecNormalize(&d);
-        if (vecDot(&dir, &d) < -0.93969262f)
+        vu0_unit3(&d);
+        if (vu0_dot3(&dir, &d) < -0.93969262f)
             return 0;
-        quatDir(&f, *(void **)(lay + 0x13C));
+        vu0_axisZ(&f, *(void **)(lay + 0x13C));
         f.y = 0.0f;
-        vecNormalize(&f);
+        vu0_unit3(&f);
         if (distanceXZ(&pts.p[0], *(void **)(lay + 0x134)) < 20.0f) {
-            if (vecDot(&dir, &f) < -0.93969262f)
+            if (vu0_dot3(&dir, &f) < -0.93969262f)
                 return 0;
-            if (vecDot(&d, &f) < -0.93969262f)
+            if (vu0_dot3(&d, &f) < -0.93969262f)
                 return 0;
         }
     }
@@ -1306,19 +1176,6 @@ int SCRConditionUnagiDamageCheck(void *arg0, int arg1) {
     }
 }
 
-static inline float distanceXZ_h88(float *a, float *b)
-{
-    float distance;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n" "lqc2 vf6, 0(%2)\n"
-        "vsub.xyzw vf7, vf5, vf6\n"
-        "vmul.xz vf7, vf7, vf7\n" "vaddz.x vf7, vf7, vf7z\n"
-        "vsqrt Q, vf7x\n" "vwaitq\n" "cfc2 $2, $vi22\n"
-        "mtc1 $2, %0\n"
-        : "=f"(distance) : "r"(a), "r"(b) : "$2");
-    return distance;
-}
-
 int SCRConditionUnagiCheckAttackLine(void *actor, int a, int b, int c,
     int d, int e, int f, int g)
 {
@@ -1328,7 +1185,7 @@ int SCRConditionUnagiCheckAttackLine(void *actor, int a, int b, int c,
     float distance;
     if (T_000CBF88(actor, 0, g) == 0) {
             layout = *(char **)(control + 0x407C);
-        distance = distanceXZ_h88((float *)(ai + 0x5AF0), *(float **)(layout + 0x134));
+        distance = vu0_distXZ((float *)(ai + 0x5AF0), *(float **)(layout + 0x134));
         if (distance < 7.0f) return 1;
         return 0;
     }
