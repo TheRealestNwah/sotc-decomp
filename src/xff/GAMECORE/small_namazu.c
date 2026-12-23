@@ -1243,15 +1243,6 @@ static void func_000BA290(SmallWork *w)
     func_000B78C8(a0);
 }
 
-static inline void vsub(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 /* Moves and turns the model for this frame. */
 static void func_000BA520(SmallWork *w)
 {

@@ -1,5 +1,6 @@
 /* Angle and quaternion helpers: move-angle tests, motion analysis, turn/pitch/bank from a direction,
  * limits and scaling. */
+#include "vu0.h"
 #include "common.h"
 
 typedef union {
@@ -217,20 +218,6 @@ void analyzeMotionProperty2XZ(void *obj, char *elem, float *len, float *speed, f
     }
 }
 
-static inline void vecNormalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v) : "memory");
-}
-
 int chkLeftPointForLineXZ(Vec4 *pt, Vec4 *a, Vec4 *b)
 {
     Vec4 p;
@@ -244,13 +231,13 @@ int chkLeftPointForLineXZ(Vec4 *pt, Vec4 *a, Vec4 *b)
     p.f[1] = 0.0f;
     s.f[1] = 0.0f;
     dir.f[1] = 0.0f;
-    vecNormalize(&dir);
+    vu0_unit3(&dir);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(&d), "r"(&p), "r"(&s) : "memory");
-    vecNormalize(&d);
+    vu0_unit3(&d);
     return 0.0f <= dir.f[0] * d.f[2] - dir.f[2] * d.f[0];
 }
 
@@ -267,13 +254,13 @@ int chkUpPointForLineYZ(Vec4 *pt, Vec4 *a, Vec4 *b)
     p.f[0] = 0.0f;
     s.f[0] = 0.0f;
     dir.f[0] = 0.0f;
-    vecNormalize(&dir);
+    vu0_unit3(&dir);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(&d), "r"(&p), "r"(&s) : "memory");
-    vecNormalize(&d);
+    vu0_unit3(&d);
     return 0.0f <= dir.f[1] * d.f[2] - dir.f[2] * d.f[1];
 }
 
@@ -288,32 +275,15 @@ float adjustAngleForLimit(float angle, float limit)
     return angle;
 }
 
-static inline float vecDot(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
 void getTurnAndPitchFromDir(Vec4 *dir, float *turn, float *pitch)
 {
     Vec4 t;
 
     t.q = dir->q;
     t.f[1] = 0.0f;
-    vecNormalize(&t);
+    vu0_unit3(&t);
     *turn = iosGetATan2fExact(t.f[0], t.f[2]);
-    *pitch = iosGetACosfExact(vecDot(dir, &t));
+    *pitch = iosGetACosfExact(vu0_dot3(dir, &t));
     if (0.0f <= dir->f[1])
         *pitch = -*pitch;
 }
@@ -341,9 +311,9 @@ void getTurnAndPitchFromQuaternion(float *q, float *turn, float *pitch)
                          : : "r"(&dir), "r"(q) : "memory");
     t.q = dir.q;
     t.f[1] = 0.0f;
-    vecNormalize(&t);
+    vu0_unit3(&t);
     *turn = iosGetATan2fExact(t.f[0], t.f[2]);
-    *pitch = iosGetACosfExact(vecDot(&dir, &t));
+    *pitch = iosGetACosfExact(vu0_dot3(&dir, &t));
     if (0.0f <= dir.f[1])
         *pitch = -*pitch;
 }
@@ -354,9 +324,9 @@ void getBankAndPitchFromDir(Vec4 *dir, float *bank, float *pitch)
 
     t.q = dir->q;
     t.f[2] = 0.0f;
-    vecNormalize(&t);
+    vu0_unit3(&t);
     *bank = -iosGetATan2fExact(t.f[0], t.f[1]);
-    *pitch = iosGetACosfExact(vecDot(dir, &t));
+    *pitch = iosGetACosfExact(vu0_dot3(dir, &t));
     if (dir->f[2] < 0.0f)
         *pitch = -*pitch;
 }
@@ -384,9 +354,9 @@ static inline void getTurnPitch(float *q, float *turn, float *pitch)
                          : : "r"(&dir), "r"(q) : "memory");
     t.q = dir.q;
     t.f[1] = 0.0f;
-    vecNormalize(&t);
+    vu0_unit3(&t);
     *turn = iosGetATan2fExact(t.f[0], t.f[2]);
-    *pitch = iosGetACosfExact(vecDot(&dir, &t));
+    *pitch = iosGetACosfExact(vu0_dot3(&dir, &t));
     if (0.0f <= dir.f[1])
         *pitch = -*pitch;
 }
@@ -424,9 +394,9 @@ static inline void getTurnPitchZXY(float *q, float *turn, float *pitch)
                          : : "r"(&dir), "r"(q) : "memory");
     t.q = dir.q;
     t.f[2] = 0.0f;
-    vecNormalize(&t);
+    vu0_unit3(&t);
     *turn = -iosGetATan2fExact(t.f[0], t.f[1]);
-    *pitch = iosGetACosfExact(vecDot(&dir, &t));
+    *pitch = iosGetACosfExact(vu0_dot3(&dir, &t));
     if (dir.f[2] < 0.0f)
         *pitch = -*pitch;
 }
