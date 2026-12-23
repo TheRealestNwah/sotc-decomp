@@ -15,6 +15,7 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 typedef struct {
@@ -111,6 +112,55 @@ static inline void vu0_mtc(int n, float x)
 {
     Vu0Reg r = {{x, 0.0f, 0.0f, 0.0f}};
     vu0_vf[n] = r;
+}
+
+/* The transform idiom: vmulax/vmadday/vmaddaz ACC, then vmaddw.xyzw vd, so
+ * vd = c0 * v.x + c1 * v.y + c2 * v.z + c3 * v.w. */
+static inline void vu0_transform(int d, int c0, int c1, int c2, int c3, int v)
+{
+    Vu0Reg s = vu0_vf[v];
+    vu0_mul(&vu0_acc, VU0_XYZW, vu0_vf[c0], vu0_bc(s, 0));
+    vu0_madd(&vu0_acc, VU0_XYZW, vu0_vf[c1], vu0_bc(s, 1));
+    vu0_madd(&vu0_acc, VU0_XYZW, vu0_vf[c2], vu0_bc(s, 2));
+    vu0_madd(&vu0_vf[d], VU0_XYZW, vu0_vf[c3], vu0_bc(s, 3));
+}
+
+/* The identity idiom: vmove r3, vf0, then r2, r1 and r0 by vmr32. */
+static inline void vu0_identity(int r0, int r1, int r2, int r3)
+{
+    vu0_vf[r3] = vu0_vf[0];
+    vu0_mr32(&vu0_vf[r2], VU0_XYZW, vu0_vf[r3]);
+    vu0_mr32(&vu0_vf[r1], VU0_XYZW, vu0_vf[r2]);
+    vu0_mr32(&vu0_vf[r0], VU0_XYZW, vu0_vf[r1]);
+}
+
+/* vftoi0/4/12/15: to fixed point with `frac` fraction bits, truncated and
+ * saturated. */
+static inline void vu0_ftoi(int d, int mask, int s, int frac)
+{
+    for (int i = 0; i < 4; i++)
+        if (mask & (1 << i)) {
+            float f = vu0_vf[s].f[i] * (float)(1 << frac);
+            int n = f >= 2147483648.0f ? INT32_MAX : f < -2147483648.0f ? INT32_MIN : f != f ? 0 : (int)f;
+            memcpy(&vu0_vf[d].f[i], &n, 4);
+        }
+}
+
+/* vitof0/4/12/15 */
+static inline void vu0_itof(int d, int mask, int s, int frac)
+{
+    for (int i = 0; i < 4; i++)
+        if (mask & (1 << i)) {
+            int n;
+            memcpy(&n, &vu0_vf[s].f[i], 4);
+            vu0_vf[d].f[i] = (float)n / (float)(1 << frac);
+        }
+}
+
+/* vdiv Q, s, t */
+static inline void vu0_divq(float s, float t)
+{
+    vu0_q = t == 0.0f ? copysignf(FLT_MAX, s) * copysignf(1.0f, t) : s / t;
 }
 
 #endif
