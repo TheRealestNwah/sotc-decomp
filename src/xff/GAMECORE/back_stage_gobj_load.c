@@ -157,7 +157,7 @@ int backStageGobjCheckEntry(unsigned char *o, int flag)
     }
 }
 
-int backStageGobjLoad(BackStageLayout *dst, BackStageObject *obj, BackStageLayout *src)
+int backStageGobjLoad(StageLayout *dst, BackStageObject *obj, StageLayout *src)
 {
     char *resource;
     int type;

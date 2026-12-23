@@ -2,6 +2,7 @@
 #define GAMECORE_STAGE_OBJ_LOAD_H
 
 #include "common.h"
+#include "stage_layout.h"
 
 /* GAMECORE stage object loading and the stage reload task (src/xff/GAMECORE/stage_obj_load.c). */
 
@@ -49,22 +50,6 @@ typedef struct {
     int unk34;
     int unk38;
 } LoadReq;
-
-typedef struct {
-    int enable;
-    unsigned int name;
-    int unk8;
-    unsigned int parent;
-    unsigned int node;
-    int unk14;
-    float pos[3];
-    float rot[3];
-    float scale[3];
-    unsigned int res;
-    float unk40;
-    int unk44;
-    int obj;
-} LayoutRec;
 
 typedef struct { int pad; int x4; } ScriptDef;
 typedef struct { int unk0; void *data; int area; } EventArg;

@@ -1496,7 +1496,7 @@ void nico_createPlayerParachute(int chara)
 {
     struct { LoadDesc d; char pad[4]; char geo[0x40]; Quad v80; Quad q90; VU a0; VU vb0; } L;
     PlayerWork *work = GetSCRCharaAIWorkPtr(chara);
-    char *lay;
+    StageLayout *lay;
     char *h;
     int res;
     int *slot;
@@ -1511,31 +1511,31 @@ void nico_createPlayerParachute(int chara)
     }
     nico_ResetCharacterObjFallDownInfo(chara);
     lay = StageLayout_PLAYER_PARACHUTE;
-    getStageLayoutGeometryPointer(L.geo, chara, lay + 0x10);
-    { register float x __asm__("$f1") = *(float *)(lay + 0x30); L.vb0.f[0] = x; }
-    L.vb0.f[1] = *(float *)(lay + 0x34);
-    L.vb0.f[2] = *(float *)(lay + 0x38);
+    getStageLayoutGeometryPointer(L.geo, chara, &lay->node);
+    { register float x __asm__("$f1") = lay->scale[0]; L.vb0.f[0] = x; }
+    L.vb0.f[1] = lay->scale[1];
+    L.vb0.f[2] = lay->scale[2];
     L.vb0.f[3] = 1.0f;
     L.a0 = L.vb0;
-    L.v80[0] = -*(float *)(lay + 0x18);
-    L.v80[1] = *(float *)(lay + 0x1C);
-    L.v80[2] = -*(float *)(lay + 0x20);
+    L.v80[0] = -lay->position[0];
+    L.v80[1] = lay->position[1];
+    L.v80[2] = -lay->position[2];
     L.v80[3] = 1.0f;
-    GetQuaternionByDegEulerYXZ(L.q90, *(float *)(lay + 0x24), -*(float *)(lay + 0x28), *(float *)(lay + 0x2C));
-    h = lay + 4;
+    GetQuaternionByDegEulerYXZ(L.q90, lay->euler[0], -lay->euler[1], lay->euler[2]);
+    h = (char *)&lay->object;
     L.d.p4 = L.v80;
     L.d.pC = &L.a0;
     L.d.p8 = L.q90;
     L.d.p20 = L.geo;
     L.d.w0 = 0;
-    L.d.w10 = *(int *)(lay + 8);
+    L.d.w10 = lay->unk8;
     L.d.w14 = 0;
-    L.d.f18 = *(float *)(lay + 0x40);
-    L.d.w1C = *(int *)(lay + 0x44);
+    L.d.f18 = lay->unk40;
+    L.d.w1C = lay->unk44;
     L.d.w24 = dldsym(h);
     L.d.w2C = 1;
     L.d.w28 = 0;
-    L.d.w30 = *(int *)(lay + 0x14);
+    L.d.w30 = lay->unk14;
     L.d.w34 = 0;
     L.d.w38 = 0;
     *(int *)&work->parachute = loadObj(h, &L.d, rootPtn, 0, 0, 4);
@@ -2306,10 +2306,10 @@ static void func_0007A670(int obj)
     int req[16];
     float p[4] __attribute__((aligned(16)));
     float q[4] __attribute__((aligned(16)));
-    float scale[4] __attribute__((aligned(16)));
+    float position[4] __attribute__((aligned(16)));
     float quat[4] __attribute__((aligned(16)));
-    V4Align8 pos2;
-    V4Align8 pos;
+    V4Align8 scale2;
+    V4Align8 scale;
     char buf[0x50] __attribute__((aligned(16)));
     PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
     char *s;
@@ -2322,31 +2322,31 @@ static void func_0007A670(int obj)
     }
     if (DldSysUndefSymbol == SH_GameObjectLEO)
         return;
-    pos.v[0] = *(float *)(StageLayout_TORCH_FALL_ANIM + 0x30);
-    pos.v[1] = *(float *)(StageLayout_TORCH_FALL_ANIM + 0x34);
-    pos.v[2] = *(float *)(StageLayout_TORCH_FALL_ANIM + 0x38);
-    pos.v[3] = 1.0f;
-    pos2 = pos;
-    scale[0] = -*(float *)(StageLayout_TORCH_FALL_ANIM + 0x18);
-    scale[1] = *(float *)(StageLayout_TORCH_FALL_ANIM + 0x1C);
-    scale[2] = -*(float *)(StageLayout_TORCH_FALL_ANIM + 0x20);
-    scale[3] = 1.0f;
-    GetQuaternionByDegEulerYXZ(quat, *(float *)(StageLayout_TORCH_FALL_ANIM + 0x24),
-                               -*(float *)(StageLayout_TORCH_FALL_ANIM + 0x28),
-                               *(float *)(StageLayout_TORCH_FALL_ANIM + 0x2C));
-    req[1] = (int)scale;
+    scale.v[0] = StageLayout_TORCH_FALL_ANIM->scale[0];
+    scale.v[1] = StageLayout_TORCH_FALL_ANIM->scale[1];
+    scale.v[2] = StageLayout_TORCH_FALL_ANIM->scale[2];
+    scale.v[3] = 1.0f;
+    scale2 = scale;
+    position[0] = -StageLayout_TORCH_FALL_ANIM->position[0];
+    position[1] = StageLayout_TORCH_FALL_ANIM->position[1];
+    position[2] = -StageLayout_TORCH_FALL_ANIM->position[2];
+    position[3] = 1.0f;
+    GetQuaternionByDegEulerYXZ(quat, StageLayout_TORCH_FALL_ANIM->euler[0],
+                               -StageLayout_TORCH_FALL_ANIM->euler[1],
+                               StageLayout_TORCH_FALL_ANIM->euler[2]);
+    req[1] = (int)position;
     req[2] = (int)quat;
-    req[3] = (int)&pos2;
+    req[3] = (int)&scale2;
     req[0] = 0;
     req[8] = 0;
-    req[4] = *(int *)(StageLayout_TORCH_FALL_ANIM + 8);
-    req[5] = (int)resourceData((unsigned int *)(StageLayout_TORCH_FALL_ANIM + 0x3C));
-    ((union { int i; float f; } *)&req[6])->f = *(float *)(StageLayout_TORCH_FALL_ANIM + 0x40);
-    req[7] = *(int *)(StageLayout_TORCH_FALL_ANIM + 0x44);
+    req[4] = StageLayout_TORCH_FALL_ANIM->unk8;
+    req[5] = (int)resourceData(&StageLayout_TORCH_FALL_ANIM->resource);
+    ((union { int i; float f; } *)&req[6])->f = StageLayout_TORCH_FALL_ANIM->unk40;
+    req[7] = StageLayout_TORCH_FALL_ANIM->unk44;
     req[9] = 0;
     req[10] = 0;
     req[11] = 1;
-    req[12] = *(int *)(StageLayout_TORCH_FALL_ANIM + 0x14);
+    req[12] = StageLayout_TORCH_FALL_ANIM->unk14;
     req[13] = 0;
     req[14] = 0;
     GetMotionNodeQuaternionPos(q, p, obj, *(int *)(SkelFocusDef_PLAYER_SWORD + 8), 1);
@@ -2359,7 +2359,7 @@ static void func_0007A670(int obj)
     req[2] = (int)q;
     req[4] = 1;
     *(float *)&req[6] = 5.0f;
-    *(int *)&w->torchObj = loadObj(StageLayout_TORCH_FALL_ANIM + 4, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
+    *(int *)&w->torchObj = loadObj(&StageLayout_TORCH_FALL_ANIM->object, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
 }
 
 /* Weapon change for the player: deletes the two held objects (unless kept and not owned), recreates the

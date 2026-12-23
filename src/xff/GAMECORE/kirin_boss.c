@@ -1,5 +1,6 @@
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
+#include "stage_layout.h"
 #include "vu0.h"
 #include "gamecore/kirin_boss.h"
 #include "gamecore/script_main.h"
@@ -201,12 +202,12 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
     int rank[4];
     KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
-    char *s1 = resourceData(ref);
+    StageLayout *entry = (StageLayout *)resourceData(ref);
     char *d;
     int i, k, r, o;
 
-    if (fp->rockCount < 7 && s1) {
-        d = resourceData((unsigned int *)(s1 + 4));
+    if (fp->rockCount < 7 && entry) {
+        d = resourceData(&entry->object);
         if (d) {
             float spawnXZ[8][2] = {{90, 153}, {90, 167}, {83, 160}, {97, 160},
                                  {103.5f, 147}, {76.5f, 147}, {76.5f, 172.5f}, {103.5f, 172.5f}};
@@ -214,10 +215,10 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
             float rotX[8] = {0, 0, 90, 90, -45, 45, -135, -135};
             float rotYZ[2][2] = {{-90, 0}, {-60, -90}};
             int req[16];
-            float scale[4] __attribute__((aligned(16)));
+            float position[4] __attribute__((aligned(16)));
             float quat[4] __attribute__((aligned(16)));
-            KirinV4 pos2;
-            KirinV4 pos;
+            KirinV4 scale2;
+            KirinV4 scale;
             i = 0;
             copyQ(p, LPOS(lay));
             GetStageCenter(c, LPOS(lay));
@@ -235,31 +236,31 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
             }
             func_00061D40(rank, 3, 8, dist);
             {
-                register float x asm("$f1") = *(float *)(s1 + 0x30);
-                pos.v[0] = x;
+                register float x asm("$f1") = entry->scale[0];
+                scale.v[0] = x;
             }
-            pos.v[1] = *(float *)(s1 + 0x34);
-            pos.v[2] = *(float *)(s1 + 0x38);
-            pos.v[3] = 1.0f;
-            pos2 = pos;
-            scale[0] = -*(float *)(s1 + 0x18);
-            scale[1] = *(float *)(s1 + 0x1C);
-            scale[2] = -*(float *)(s1 + 0x20);
-            scale[3] = 1.0f;
-            GetQuaternionByDegEulerYXZ(quat, *(float *)(s1 + 0x24), -*(float *)(s1 + 0x28), *(float *)(s1 + 0x2C));
-            req[1] = (int)scale;
+            scale.v[1] = entry->scale[1];
+            scale.v[2] = entry->scale[2];
+            scale.v[3] = 1.0f;
+            scale2 = scale;
+            position[0] = -entry->position[0];
+            position[1] = entry->position[1];
+            position[2] = -entry->position[2];
+            position[3] = 1.0f;
+            GetQuaternionByDegEulerYXZ(quat, entry->euler[0], -entry->euler[1], entry->euler[2]);
+            req[1] = (int)position;
             req[2] = (int)quat;
-            req[3] = (int)&pos2;
+            req[3] = (int)&scale2;
             req[0] = 0;
             req[8] = 0;
-            req[4] = *(int *)(s1 + 8);
-            req[5] = (int)resourceData((unsigned int *)(s1 + 0x3C));
-            *(float *)&req[6] = *(float *)(s1 + 0x40);
-            req[7] = *(int *)(s1 + 0x44);
+            req[4] = entry->unk8;
+            req[5] = (int)resourceData(&entry->resource);
+            *(float *)&req[6] = entry->unk40;
+            req[7] = entry->unk44;
             req[11] = 1;
             req[9] = 0;
             req[10] = 0;
-            req[12] = *(int *)(s1 + 0x14);
+            req[12] = entry->unk14;
             req[0] = (int)ZeroPoint;
             p[3] = 1.0f;
             req[13] = 0;
@@ -314,7 +315,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
     int rank[9];
     KirinWork *fp = (KirinWork *)GetSCRCharaAIWorkPtr(obj);
     KirinLayout *lay = GetLayoutClass(obj);
-    char *s1 = resourceData(ref);
+    StageLayout *entry = (StageLayout *)resourceData(ref);
     char *d;
     int i, k, r, o;
 
@@ -324,8 +325,8 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
         fp->rockDrop = 0;
         return;
     }
-    if (s1) {
-        d = resourceData((unsigned int *)(s1 + 4));
+    if (entry) {
+        d = resourceData(&entry->object);
         if (d) {
             float lowPos[11][3] = {{76.0f, 61.0f, 278.0f},      {67.0f, 60.5f, 283.5f},
                                    {57.0f, 60.19999809f, 285.8f}, {45.0f, 60.0f, 284.5f},
@@ -342,10 +343,10 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                                    {26.0f, 50.0f, 251.0f}};
             float highRot[5] = {23.0f, 31.5f, 0.0f, -60.0f, -37.0f};
             int req[16];
-            float scale[4] __attribute__((aligned(16)));
+            float position[4] __attribute__((aligned(16)));
             float quat[4] __attribute__((aligned(16)));
-            KirinV4 pos2;
-            KirinV4 pos;
+            KirinV4 scale2;
+            KirinV4 scale;
             i = 0;
             copyQ(p, LPOS(lay));
             GetStageCenter(c, LPOS(lay));
@@ -366,29 +367,29 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                 rank[3 + i * 2] = rank[i] * 2;
                 rank[4 + i * 2] = rank[i] * 2 + 1;
             }
-            pos.v[0] = *(float *)(s1 + 0x30);
-            pos.v[1] = *(float *)(s1 + 0x34);
-            pos.v[2] = *(float *)(s1 + 0x38);
-            pos.v[3] = 1.0f;
-            pos2 = pos;
-            scale[0] = -*(float *)(s1 + 0x18);
-            scale[1] = *(float *)(s1 + 0x1C);
-            scale[2] = -*(float *)(s1 + 0x20);
-            scale[3] = 1.0f;
-            GetQuaternionByDegEulerYXZ(quat, *(float *)(s1 + 0x24), -*(float *)(s1 + 0x28), *(float *)(s1 + 0x2C));
-            req[1] = (int)scale;
+            scale.v[0] = entry->scale[0];
+            scale.v[1] = entry->scale[1];
+            scale.v[2] = entry->scale[2];
+            scale.v[3] = 1.0f;
+            scale2 = scale;
+            position[0] = -entry->position[0];
+            position[1] = entry->position[1];
+            position[2] = -entry->position[2];
+            position[3] = 1.0f;
+            GetQuaternionByDegEulerYXZ(quat, entry->euler[0], -entry->euler[1], entry->euler[2]);
+            req[1] = (int)position;
             req[2] = (int)quat;
-            req[3] = (int)&pos2;
+            req[3] = (int)&scale2;
             req[0] = 0;
             req[8] = 0;
-            req[4] = *(int *)(s1 + 8);
-            req[5] = (int)resourceData((unsigned int *)(s1 + 0x3C));
-            *(float *)&req[6] = *(float *)(s1 + 0x40);
-            req[7] = *(int *)(s1 + 0x44);
+            req[4] = entry->unk8;
+            req[5] = (int)resourceData(&entry->resource);
+            *(float *)&req[6] = entry->unk40;
+            req[7] = entry->unk44;
             req[11] = 1;
             req[9] = 0;
             req[10] = 0;
-            req[12] = *(int *)(s1 + 0x14);
+            req[12] = entry->unk14;
             req[0] = (int)ZeroPoint;
             p[3] = 1.0f;
             req[13] = 0;

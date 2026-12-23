@@ -4,6 +4,7 @@
 #define GAMECORE_PLAYER_OPERATION_H
 
 #include "common.h"
+#include "stage_layout.h"
 #include "gamecore/player_work.h"
 
 typedef union {
@@ -383,7 +384,7 @@ extern void player_updateSlipEffect(void *, void *);
 extern int is_hit_leave_plane_game_camera(void *);
 extern void ResetCharacterObjGeoDynamics(void *);
 extern void player_updateAttrStatusAndFindHangPosWithFallDown(void *, void *, int);
-extern char *StageLayout_PLAYER_PARACHUTE;
+extern StageLayout *StageLayout_PLAYER_PARACHUTE;
 extern void unloadObj(void *);
 extern void nico_ResetCharacterObjFallDownInfo(void *);
 extern void getStageLayoutGeometryPointer(void *, int, void *);
@@ -487,7 +488,7 @@ extern void player_initHangPointWork(void *);
 extern void player_initSlipEffect(void *, void *);
 extern void SetCollisionEdgeLinkDBFinderCollectStatus(int, int, int, void *, void (*)(void), float);
 extern int SH_GameObjectLEO[];
-extern char *StageLayout_TORCH_FALL_ANIM;
+extern StageLayout *StageLayout_TORCH_FALL_ANIM;
 extern int ClipCollisionFinder(void *, void *, void *, void *);
 extern void _omakeGetFlagCls(int);
 extern void _omakeSelectFlagCls(int);

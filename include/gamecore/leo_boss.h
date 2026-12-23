@@ -2,6 +2,7 @@
 #define GAMECORE_LEO_BOSS_H
 
 #include "common.h"
+#include "stage_layout.h"
 
 typedef union {
     struct {
@@ -25,14 +26,14 @@ extern int ScriptAnimationObjDef_LEO_ARMER0;
 extern int ScriptAnimationObjDef_LEO_ARMER1;
 extern int ScriptAnimationObjDef_LEO_ARMER2;
 extern int ScriptAnimationObjDef_LEO_ARMER3;
-extern char *StageLayout_LEO_TORCH0;
-extern char *StageLayout_LEO_TORCH1;
-extern char *StageLayout_LEO_TORCH2;
-extern char *StageLayout_LEO_TORCH3;
-extern char *StageLayout_LEO_TORCH0_ANIM;
-extern char *StageLayout_LEO_TORCH1_ANIM;
-extern char *StageLayout_LEO_TORCH2_ANIM;
-extern char *StageLayout_LEO_TORCH3_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH0;
+extern StageLayout *StageLayout_LEO_TORCH1;
+extern StageLayout *StageLayout_LEO_TORCH2;
+extern StageLayout *StageLayout_LEO_TORCH3;
+extern StageLayout *StageLayout_LEO_TORCH0_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH1_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH2_ANIM;
+extern StageLayout *StageLayout_LEO_TORCH3_ANIM;
 extern int B_0018AF80;
 
 extern void *isysGetThisSubThread(void);
