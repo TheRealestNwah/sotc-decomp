@@ -92,8 +92,17 @@ extern void windowGetCursorPos(WindowRect *);
 extern void windowGetCursorPosOnWindow(int, void *);
 extern void windowSetCursorPosOnWindow(int, void *);
 extern void windowPrintf(Window *, float, float, const char *, ...);
+#ifdef TARGET_PC
+/* The definition takes the format before the position (same registers on the PS2). */
+#define windowPrintf(w, x, y, fmt, ...) \
+    ((void (*)(void *, const char *, float, float, ...))windowPrintf)(w, fmt, x, y, ##__VA_ARGS__)
+#endif
 extern void windowSpriteMenuArrow(Window *, int, int);
 extern void windowSpriteNoTex(Window *, WindowRect *, float, void *);
+#ifdef TARGET_PC
+#define windowSpriteNoTex(w, r, z, color) \
+    ((void (*)(void *, WindowRect, float, void *))windowSpriteNoTex)(w, *(r), z, color)
+#endif
 
 static int func_000D0628(void *status);
 static int func_000D0680(void *status);

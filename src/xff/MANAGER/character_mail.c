@@ -30,6 +30,10 @@ extern int _isysRecvSubMsg(void *, void *, int);
 extern void _isysSendSubMsg(void *, void *, int);
 extern void DecreaseDamageLockTime(void *, float);
 extern void SendDirectDamageLetter(void *, void *, void *, float, void *);
+#ifdef TARGET_PC
+#define SendDirectDamageLetter(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, int, float))SendDirectDamageLetter)(a0, a1, a2, a4, a3)
+#endif
 extern void ChangeCharacterObjControlTarget(void *, void *);
 extern void ChangeCharacterObjControlledTarget(void *, void *, void *, int);
 extern int ForceParentLayoutObj(void *, void *);

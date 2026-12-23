@@ -60,6 +60,10 @@ extern void GAMEUTIL_set_parameter_col_plane_info_filter(char *, float, float);
 extern void GAMEUTIL_doit_col_plane_info_filter(char *, char *, float);
 extern void set_param_double_spring_interp_common(char *, float, float, float, float);
 extern void doit_double_spring_interp_cntrl(char *, int, float, float);
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a1, a2, a3)
+#endif
 extern int is_cliff_rise_ok_camera_place_status(void *, void *);
 extern int is_cliff_rise_delay_camera_place_status(void *);
 extern float GetPlaneSlopeDegree(void *);

@@ -13,6 +13,9 @@ typedef struct {
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void iosGetSinCosf(float angle, float *sincos);
+#ifdef TARGET_PC
+#define iosGetSinCosf(a0, a1) ((void (*)(int, float))iosGetSinCosf)(a1, a0)
+#endif
 extern void *iosMallocAlign(void *, int, int);
 extern void iosFree(void *);
 extern void iosDlPushLayer(int);
@@ -21,6 +24,9 @@ extern void texTransRequest(int, int, int);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int, u64);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 
 extern u8 D_00136240[];
 extern float D_00136248[];

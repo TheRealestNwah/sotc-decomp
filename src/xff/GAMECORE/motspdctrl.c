@@ -3,6 +3,12 @@
 #include "object_class.h"
 #include "gamecore/motspdctrl.h"
 
+#ifdef TARGET_PC
+#define PORT_MotSpdCtrl_StartExt_1(a0, a1, a2, a3, a4) ((int (*)(int, int, float))MotSpdCtrl_StartExt)(a0, a1, a4)
+#else
+#define PORT_MotSpdCtrl_StartExt_1 ((int (*)(int, int, int, int, float))MotSpdCtrl_StartExt)
+#endif
+
 extern char *GetCharacterClass(void *);
 
 void MotSpdCtrl_Init(char *p, int a)
@@ -13,7 +19,7 @@ void MotSpdCtrl_Init(char *p, int a)
 
 int MotSpdCtrl_Start(int a, int b, int c, int d)
 {
-    return ((int (*)(int, int, int, int, float))MotSpdCtrl_StartExt)(a, b, c, d, 1.0f);
+    return PORT_MotSpdCtrl_StartExt_1(a, b, c, d, 1.0f);
 }
 
 int MotSpdCtrl_StartExt(MotSpd *m, void *obj, float spd)

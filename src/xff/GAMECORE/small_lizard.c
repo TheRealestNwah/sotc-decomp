@@ -2285,7 +2285,12 @@ void GexWallInitFunc(void *a, void *b, void *c, void *d, void *e)
     v[2] = iosGetTableCos(*(short *)((char *)d + 0x1C) * 0.0174532925f * 32768.0f / 3.14159265f);
     v[3] = 0.0f;
     /* no ratio is passed: GetInitWallFunc reads whatever $f12 holds */
+#ifdef TARGET_PC
+    /* the port cannot know that value; 1.0 keeps the types' own size */
+    GetInitWallFunc((s128 *)a, (float *)b, (GeoPtr *)c, (KiteParam *)d, (int)e, v, 1.0f);
+#else
     ((void (*)(void *, void *, void *, void *, void *, float *))GetInitWallFunc)(a, b, c, d, e, v);
+#endif
 }
 
 /* The pointer is passed twice: its use count decides which register the caller keeps it in. */

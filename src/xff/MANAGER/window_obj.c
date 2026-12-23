@@ -95,7 +95,11 @@ extern void windowDelete(int);
 extern void *memset(void *, int, unsigned int);
 extern int iosSPrintf(char *, const char *, ...);
 
+#ifdef TARGET_PC
+static void func_000DB490(void *obj);
+#else
 static void func_000DB490(void);
+#endif
 static void T_000DB4A8(void);
 static void T_000DB500(WindowObj *obj);
 
@@ -194,9 +198,17 @@ void RequestDeleteWindowObj(void *obj)
     isysRequestDeleteObj(obj);
 }
 
+#ifdef TARGET_PC
+static void func_000DB490(void *obj)
+#else
 static void func_000DB490(void)
+#endif
 {
+#ifdef TARGET_PC
+    ((void (*)(void *))flushScriptObj)(obj);
+#else
     flushScriptObj();
+#endif
 }
 
 /* The window's thread: calls its update function every frame. */

@@ -101,7 +101,11 @@ extern void EntryModifiedManager(void *, int);
 extern int CheckCollisionFinderExistData(CollisionFinder *, int, int);
 extern void EntryCollisionFinder(CollisionFinder *, void *, int);
 extern LayoutClass *GetLayoutClass(void *);
+#ifdef TARGET_PC
+extern int ClipCollisionDirectCallBackOneObj(CollisionPoint *, Vec4 *, Vec4 *, void *, void *, void *, void *, void *);
+#else
 extern s64 ClipCollisionDirectCallBackOneObj(CollisionPoint *, Vec4 *, Vec4 *, void *, void *, void *, void *, void *);
+#endif
 extern CollisionReference *GetGeometryPointerCollisionDB(CollisionPoint *);
 extern void *memset(void *, int, unsigned int);
 extern void DeleteCollisionFinder(CollisionFinder *, int);
@@ -133,6 +137,10 @@ extern void iosMallocSetExecGarbageCallback(void *, void *, void *);
 extern int CheckLegalCollisionGP(CollisionPoint *);
 extern void DebugDispTriangleVectorPointerArray(Vec4 **, float, float, float, float, int);
 extern int iosInitKPrintfContext3D(void *, void *, float, float, float, float, int, int);
+#ifdef TARGET_PC
+#define iosInitKPrintfContext3D(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, float, float, float, float))iosInitKPrintfContext3D)(a0, a1, a6, a7, a2, a3, a4, a5)
+#endif
 extern void iosDlPushLayer(int);
 extern void iosDlPopLayer(void);
 extern void kprintfContextCentering(void *, const char *, ...);
@@ -4519,7 +4527,11 @@ static int func_000A41A0(Vec4 *out, Vec4 *start, Vec4 *finish, CollisionEdgeRefe
         : "r"(&normal)
         : "memory");
 #endif
+#ifdef TARGET_PC
+    ((void (*)(void *, void *))CompletePlaneD)(&normal, p);
+#else
     ((void (*)())CompletePlaneD)(&normal);
+#endif
     vu0_add3(&sum, &dir, parameters);
     if (clipVectorPlaneVolume(&end, &normal, start, &end, p, p, &sum, &dir) != 0
         || clipVectorPlaneVolume(&end, &normal, start, &end, p, p, parameters, &sum) != 0) {

@@ -6,6 +6,75 @@
 #include "vu0.h"
 #include "gamecore/game_camera.h"
 
+#ifdef TARGET_PC
+#define PORT_CAM_get_camera_position_by_look_at_1(a0, a1, a2, a3) \
+    ((void (*)(int, int, int, float))CAM_get_camera_position_by_look_at)(a0, a1, a3, a2)
+#else
+#define PORT_CAM_get_camera_position_by_look_at_1 \
+    ((void (*)(void *, void *, float, void *))CAM_get_camera_position_by_look_at)
+#endif
+#ifdef TARGET_PC
+#define PORT_CAM_get_update_yaw_by_view_cut_avoid_cntrl_2(a0, a1, a2, a3, a4, a5) \
+    ((float (*)(int, int, int, float, float, float))CAM_get_update_yaw_by_view_cut_avoid_cntrl)(a3, a4, a5, a0, a1, a2)
+#else
+#define PORT_CAM_get_update_yaw_by_view_cut_avoid_cntrl_2 \
+    ((float (*)(float, float, float, void *, void *, void *))CAM_get_update_yaw_by_view_cut_avoid_cntrl)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_increase_yaw_3(a0, a1, a2) ((float (*)(int, float, float))GAMEUTIL_increase_yaw)(a2, a0, a1)
+#else
+#define PORT_GAMEUTIL_increase_yaw_3 ((float (*)(float, float, int))GAMEUTIL_increase_yaw)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_increase_pitch_4(a0, a1, a2, a3, a4, a5) \
+    ((float (*)(int, int, float, float, float, float))GAMEUTIL_increase_pitch)(a4, a5, a0, a1, a2, a3)
+#else
+#define PORT_GAMEUTIL_increase_pitch_4 ((float (*)(float, float, float, float, int, int))GAMEUTIL_increase_pitch)
+#endif
+#ifdef TARGET_PC
+#define PORT_doit_double_spring_interp_cntrl_5(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a3, a1, a2)
+#else
+#define PORT_doit_double_spring_interp_cntrl_5 ((float (*)(char *, float, float, int))doit_double_spring_interp_cntrl)
+#endif
+#ifdef TARGET_PC
+#define PORT_doit_double_spring_interp_cntrl3D_6(a0, a1, a2, a3, a4) \
+    ((int (*)(int, int, int, float))doit_double_spring_interp_cntrl3D)(a0, a1, a2, a4)
+#else
+#define PORT_doit_double_spring_interp_cntrl3D_6 \
+    ((void (*)(char *, s128 *, int, int, float))doit_double_spring_interp_cntrl3D)
+#endif
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
+#ifdef TARGET_PC
+#define get_camera_collision_data(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13) \
+    ((int (*)(int, int, int, int, int, int, float, int, float, int, int, int, int))get_camera_collision_data)(a0, a1, a2, a3, a4, a5, a11, a6, a12, a7, a8, a9, a10)
+#endif
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a2, a1, a3)
+#endif
+#ifdef TARGET_PC
+#define GAMEUTIL_increase_pitch(a0, a1, a2, a3, a4, a5) \
+    ((float (*)(int, int, float, float, float, float))GAMEUTIL_increase_pitch)(a0, a5, a1, a2, a3, a4)
+#endif
+#ifdef TARGET_PC
+#define CAM_get_update_pitch_by_view_cut_avoid_cntrl(a0, a1, a2, a3, a4, a5) \
+    ((float (*)(int, int, int, float, float, float))CAM_get_update_pitch_by_view_cut_avoid_cntrl)(a0, a4, a5, a1, a2, a3)
+#endif
+#ifdef TARGET_PC
+#define CAM_doit_target(a0, a1, a2, a3, a4, a5) ((void (*)(int, int, float))CAM_doit_target)(a0, a1, a5)
+#endif
+#ifdef TARGET_PC
+#define CAM_doit_look_at_spring(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, float))CAM_doit_look_at_spring)(a0, a1, a2, a4)
+#endif
+#ifdef TARGET_PC
+#define CAM_act_warp_camera_warp_cntrl(a0, a1, a2, a3, a4) \
+    ((int (*)(int, float, float, int, int))CAM_act_warp_camera_warp_cntrl)(a0, a3, a4, a1, a2)
+#endif
+
 /* The in-game camera: mode selection, the camera modes and the public queries. A call through a cast keeps
    the argument or return types the Original's call was compiled with. */
 
@@ -1095,7 +1164,7 @@ static void stepDefaultMode(CameraWork *s, char *g, void *arg)
         if (*(int *)&prm[4] == 2)
             yaw = *(float *)(cam + 0x30);
         GAMEUTIL_get_direction_by_yaw_pitch(&dir, yaw, pitch);
-        ((void (*)(void *, void *, float, void *))CAM_get_camera_position_by_look_at)(&posi, &dir,
+        PORT_CAM_get_camera_position_by_look_at_1(&posi, &dir,
             *(float *)(cam + 0x38), (char *)&s->base.lookAt);
         placeCamera(s, g, arg, out, &posi, &s->base.lookAt);
         return;
@@ -1337,8 +1406,7 @@ static void stepYawPitchMode(CameraWork *s, char *g, char *prm, void *arg)
         char *cut = s->viewCut;
         char *view = game + 0x2C44;
 
-        yaw[1] = ((float (*)(float, float, float, void *, void *,
-            void *))CAM_get_update_yaw_by_view_cut_avoid_cntrl)(yaw0, *(float *)(prm + 0x10), D_0017B720, cut, s,
+        yaw[1] = PORT_CAM_get_update_yaw_by_view_cut_avoid_cntrl_2(yaw0, *(float *)(prm + 0x10), D_0017B720, cut, s,
             view);
         pitch[1] = CAM_get_update_pitch_by_view_cut_avoid_cntrl(cut, pitch0, *(float *)(prm + 0x14), D_0017B720, s,
             view);
@@ -1347,7 +1415,7 @@ static void stepYawPitchMode(CameraWork *s, char *g, char *prm, void *arg)
     *(int *)(prm + 0x88) = selectPitch((float *)(cam + 0x34), pitch, pitchDiff, pitch0, 2);
     if (*(int *)(prm + 0x84) == 1 || *(int *)(prm + 0x88) == 1) {
         GAMEUTIL_get_direction_by_yaw_pitch(cam + 0x20, *(float *)(cam + 0x30), *(float *)(cam + 0x34));
-        ((void (*)(void *, void *, float, void *))CAM_get_camera_position_by_look_at)(cam, cam + 0x20,
+        PORT_CAM_get_camera_position_by_look_at_1(cam, cam + 0x20,
             *(float *)(cam + 0x38), cam + 0x10);
     }
     pos = (char *)&s->cur.pos;
@@ -1725,7 +1793,7 @@ static void stepMode5(CameraWork *cam, char *g, void *arg)
     w = g + 0x10;
     src = *(float **)g;
     {
-        void *t = ((void * (*)(void *))getLookObjectPosition)(L.tmp);
+        void *t = ((void * (*)(void * PS2_IMPLICIT(, void *)))getLookObjectPosition)(L.tmp PS2_IMPLICIT(, g));
         L.v[0] = src[4];
         L.v[1] = src[5];
         L.v[2] = src[6];
@@ -1841,7 +1909,11 @@ static void stepMode6(CameraWork *s, char *g, void *arg)
     char *game;
 
     warp = s->warp;
+#ifdef TARGET_PC
+    w = CAM_act_warp_camera_warp_cntrl(warp, s, arg, (*(float **)g)[0x22], -1.0f);
+#else
     w = ((int (*)(void *, float, float, void *))CAM_act_warp_camera_warp_cntrl)(warp, (*(float **)g)[0x22], -1.0f, s);
+#endif
     yaw0 = s->base.yaw;
     pitch0 = s->base.pitch;
     set_reverse_input_yaw_flag_nico_yaw_pitch_cntrl(nico, GAMEUTIL_get_game_camera_free_mode_reverse_cntrlLR_bool());
@@ -2301,7 +2373,7 @@ static void interpLwsTransition(LwsMode *cam, char **mode, int arg2)
         getCameraDirection(dir, look, cam, mode);
         /* Called through a (pos, dir, dist, look) type: EABI passes dist in $f12 either way, and this
            argument order is what sets $a2 before $f12 like the Original. */
-        ((void (*)(void *, void *, float, void *))CAM_get_camera_position_by_look_at)(pos, dir, dist, look);
+        PORT_CAM_get_camera_position_by_look_at_1(pos, dir, dist, look);
         if (cam->x0D8 == 2) {
             CAM_get_safety_cam_and_look_at_posi(pos, look, pos, look, mode, arg2, 1);
         } else {
@@ -2343,9 +2415,9 @@ static void getCameraDirection(float *dir, float *pos, LwsMode *mode, CameraWork
                 if (mode->x0DC == 3)
                     pitch = cam->xF34;
                 ok = 1;
-                yaw = ((float (*)(float, float, int))GAMEUTIL_increase_yaw)(yaw,
+                yaw = PORT_GAMEUTIL_increase_yaw_3(yaw,
                     mode->x0E0 * 0.017453292519943295f, 0);
-                pitch = ((float (*)(float, float, float, float, int, int))GAMEUTIL_increase_pitch)(pitch,
+                pitch = PORT_GAMEUTIL_increase_pitch_4(pitch,
                     mode->x0E4 * 0.017453292519943295f,
                                                 1.4835298641951802f, -1.4835298641951802f, 0, 0);
                 GAMEUTIL_get_direction_by_yaw_pitch(dir, yaw, pitch);
@@ -3263,7 +3335,12 @@ static int advanceMode8(void *a, void *b, void *c)
 {
     int v = is_main_type_camera_lws_animation_update();
 
+#ifdef TARGET_PC
+    advanceLwsMode((LwsMode *)a, b, c, v);
+    return 0; /* nobody reads it */
+#else
     return ((int (*)(void *, void *, void *, int))advanceLwsMode)(a, b, c, v);
+#endif
 }
 
 /* Whether the view should be placed at once. */
@@ -3328,8 +3405,7 @@ static void updateTimeScale(char **o, GameCamera *c, int flag)
 
         set_param_double_spring_interp_common((char *)o + 0x208, *(float *)(p + 0x180), *(float *)(p + 0x188),
                                               *(float *)(p + 0x184), -1.0f);
-        ChangeGameTimeScaleRatio(((float (*)(char *, float, float,
-            int))doit_double_spring_interp_cntrl)((char *)o + 0x208, t, D_0017B720, 0));
+        ChangeGameTimeScaleRatio(PORT_doit_double_spring_interp_cntrl_5((char *)o + 0x208, t, D_0017B720, 0));
     }
 }
 
@@ -3586,7 +3662,7 @@ static void startMode5(CameraWork *self, char *c, int mode)
   struct { s128 buf; float v[4]; } L;
   char *a = c + 0x10;
   char *b = c + 0x90;
-  int boss = ((int (*)(void *))getLookObjectPosition)(&L.buf);
+  int boss = ((int (*)(void * PS2_IMPLICIT(, void *)))getLookObjectPosition)(&L.buf PS2_IMPLICIT(, c));
   float *src = *((float **) c);
   L.v[0] = src[4];
   L.v[1] = src[5];
@@ -3611,7 +3687,7 @@ static void startMode7(CameraWork *self, LwsMode *other, int mode)
 {
     other->x080 = 0;
     other->x260 = 0;
-    ((void (*)(char *, char *))startLwsMode)(other, self);
+    ((void (*)(char *, char * PS2_IMPLICIT(, int)))startLwsMode)(other, self PS2_IMPLICIT(, mode));
     CAM_init_camera_warp_cntrl(self->warp, 0, 0, 0);
 }
 
@@ -3620,7 +3696,7 @@ static void startMode8(CameraWork *self, LwsMode *other, int mode)
 {
     other->x080 = 0;
     other->x260 = 0;
-    ((void (*)(char *, char *))startLwsMode)(other, self);
+    ((void (*)(char *, char * PS2_IMPLICIT(, int)))startLwsMode)(other, self PS2_IMPLICIT(, mode));
     CAM_init_camera_warp_cntrl(self->warp, 0, 0, 0);
 }
 
@@ -3819,7 +3895,7 @@ static void updateFollowSpring(SpringPos *w, float *prm, int on, s128 *pos)
     } else {
         if (on == one)
             w->pos = *pos;
-        ((void (*)(char *, s128 *, int, int, float))doit_double_spring_interp_cntrl3D)(w->spring, &w->pos, 0, 1,
+        PORT_doit_double_spring_interp_cntrl3D_6(w->spring, &w->pos, 0, 1,
             D_0017B720);
     }
 }

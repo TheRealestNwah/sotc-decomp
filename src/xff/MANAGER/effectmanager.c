@@ -172,7 +172,12 @@ void fsEffectManagerSetDemoParam(FsEffectDemoParam *param)
 int fsEffectReset(void)
 {
     skipBlur(1);
+#ifdef TARGET_PC
+    ((void (*)(void))solarFlareReset)();
+    return 0;
+#else
     return solarFlareReset();
+#endif
 }
 
 void fsEffectDefault(void)

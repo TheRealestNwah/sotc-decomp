@@ -1,4 +1,5 @@
 /* The animation state shared by characters, script animations and LWS orient objects. */
+#include "kernel/ps2_v0.h"
 typedef struct {
     int x0;
     unsigned int x4; /* the upper 12 bits hold the stretch, 0x1000 for 1.0 */
@@ -85,9 +86,9 @@ void InitAnimationClass(AnimClass *anim, char *motion)
     ResetAnimeFrameTableInfo(anim->table, 0, 0);
 }
 
-void GetAnimationClassCurrentInfo(AnimClass *anim, int motion, float rate, float dt)
+V0_RESULT GetAnimationClassCurrentInfo(AnimClass *anim, int motion, float rate, float dt)
 {
-    anim->state =
+    V0_RETURN anim->state =
         GetMotionFrame(&anim->frame, &anim->x18, motion, rate * anim->rate * anim->stretch, dt);
 }
 
@@ -107,7 +108,11 @@ void UpdateAnimationClassPastSimpleInfo(AnimClass *anim)
     anim->lastFrame = anim->frame;
 }
 
+#ifdef TARGET_PC
+int GetAnimationClassCurrentInfoDirectResource(AnimClass *anim, MotionRes *res, float rate, float dt)
+#else
 void GetAnimationClassCurrentInfoDirectResource(AnimClass *anim, MotionRes *res, float rate)
+#endif
 {
     float scale;
     unsigned int stretch;
@@ -119,5 +124,10 @@ void GetAnimationClassCurrentInfoDirectResource(AnimClass *anim, MotionRes *res,
     x18 = &anim->x18;
     if (stretch != 0)
         scale = (float)stretch * 0.000244140625f;
+#ifdef TARGET_PC
+    return anim->state = ((int (*)(float *, float *, void *, float, float))GetMotionFrameDirectResource)(
+        &anim->frame, x18, res, rate * anim->rate * scale, dt);
+#else
     anim->state = GetMotionFrameDirectResource(&anim->frame, x18, res, rate * anim->rate * scale);
+#endif
 }

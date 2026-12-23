@@ -132,6 +132,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
 - `ruff check .` and `ruff format --check .` (fix with `ruff format .`)
 - CI (`.github/workflows/ci.yml`) runs both on every PR. CI has no game files and no PS2 toolchain, so it can't run the matching build.
 - `python tools/port_compile.py` builds all of `src/xff/` for the port (the `sotc_game` CMake target, `TARGET_PC`, not in the default build) and reports how many files compile; `--errors` lists the rest.
+- `python tools/proto_check.py` compares every call in the port's C files with the definition (argument count, order, float/int/64-bit and return classes), since the PS2 ABI forgives orders that x86 doesn't. It needs clang, no game files, and CI's `port-windows` job runs it; run it on Windows, since Linux's ABI and `inline` rules give other answers. Fix a mismatch under `TARGET_PC` so the PS2 tokens don't change.
 - `port/` (Native port) builds with CMake and Clang, and its tests use synthetic data only:
   `cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang -DSOTC_PORT_WERROR=ON`, then `cmake --build build/port` and `ctest --test-dir build/port`.
   The port is 32-bit (ADR 0022): CMake picks `i686-pc-windows-msvc` on Windows and `-m32` on Linux, and refuses a 64-bit build folder (delete it).
@@ -157,6 +158,7 @@ Starts per Source group as soon as every function in it is matched (ADR 0004). O
   - `ee_asm.py`: prepares compiler assembly for the Original assembler, on Windows or in WSL
   - `functions.py`: reads a function's words and relocations from an Original Game module or compiled C, and holds the one rule for whether two functions match (`compare`), used by try_compilers, the permuter and xff_splice
   - `xff_splice.py`: splices compiled C functions into a Game module's asm, verifying they match
+  - `proto_check.py`: checks calls against definitions for the port (see "Tests and lint")
   - `port_compile.py`: counts the Game code files that compile for the port
   - `module_data.py`: generates the port's binding of a Game module's data (blocks with its symbols, and a relocation map) from the owner's XFF; output stays in the build folder
   - `port_link.py`: generates what linking Game code for the port needs: every module's data binding, stubs that stop loudly for what's missing, and the resolver for pointers in the data

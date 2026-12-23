@@ -32,6 +32,9 @@ extern void PauseGame(int);
 extern void execPause(void);
 extern void timeAttackPauseScriptBegin(void);
 extern void fadeOut(float, int, int);
+#ifdef TARGET_PC
+#define fadeOut(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a1, a2, a0)
+#endif
 extern void setLayerFade(int);
 extern void ReplayPauseScriptBegin(void);
 extern void adpcmGamePause(int);
@@ -72,6 +75,9 @@ extern int gstatKaisouMode;
 extern BossStatus *BossStatus_EVIS;
 extern void *SCRGetFirstObj(void *);
 extern void setNowLoadingMessageDisplayFlag(int);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern void backStageInit(void);
 extern void *getPlayerColCont2(void *);
 extern void ColCont2_Release(void *);
@@ -144,6 +150,9 @@ extern void ReplayInScriptBegin(void);
 extern int begin_check_and_boot_boss_subjective_camera_lws_animation(void);
 extern void end_check_and_boot_boss_subjective_camera_lws_animation(void);
 extern void fadeIn(float, int, int);
+#ifdef TARGET_PC
+#define fadeIn(a0, a1, a2) ((void (*)(int, int, float))fadeIn)(a1, a2, a0)
+#endif
 extern int D_0017A078;
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 extern int ScriptSpriteMenuObjDef_SPRITE_GAME_OVER_LAYOUT;
@@ -208,6 +217,9 @@ extern void gStatInit(void);
 extern void gStatInitNotOmakeInit(void);
 extern void languageMenuLoad(void);
 extern void languageMenuUnload(void);
+#ifdef TARGET_PC
+#define languageMenuUnload(...) ((int (*)())languageMenuUnload)(0, 0, 0, 0)
+#endif
 extern void bootChooseLangScript(void);
 extern int menuSelected(void);
 extern int commonDataLoad(int *);

@@ -32,7 +32,15 @@ extern void SetScriptObjDeleteCallBackFunc(void *, void (*)(void), int);
 extern ObjCharacter *GetCharacterClass(void *);
 extern float getexpressiondatapoint(int, int);
 extern void _setRootXYZHPB(int, int, void *, void *, float, float, float, float, float, float, void *);
+#ifdef TARGET_PC
+#define _setRootXYZHPB(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((void (*)(int, int, int, int, int, float, float, float, float, float, float))_setRootXYZHPB)(a0, a1, a2, a3, a10, a4, a5, a6, a7, a8, a9)
+#endif
 extern void _setNodeHPBIllegal(int, float, float, float, int, int, void *);
+#ifdef TARGET_PC
+#define _setNodeHPBIllegal(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, float, float, float))_setNodeHPBIllegal)(a0, a4, a5, a6, a1, a2, a3)
+#endif
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT;
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT;
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_REAR_RIGHT;

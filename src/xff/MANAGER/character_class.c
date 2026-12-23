@@ -35,10 +35,18 @@ extern int motdebugprint, D_001365D0, D_001365D4, D_001365D8, D_001365DC, D_0013
 extern void AddCharacterClassOptionNodeSubGeometries(void *, void *, void *, int);
 extern void AddCharacterClassOptionNodeSubGeometry(void *, void *, void *, void *, int);
 extern void AddCharacterClassSubGeometries(void *, void *, void *, void *, void *, float, void *);
+#ifdef TARGET_PC
+#define AddCharacterClassSubGeometries(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, int, float))AddCharacterClassSubGeometries)(a0, a1, a2, a3, a4, a6, a5)
+#endif
 extern void AddCharacterClassSubGeometriesOfMatrix(void *, void *, void *, void *, void *, void *,
                                                    void *, float);
 extern void AddSubGeometry(void *, void *, void *, void *, void *, void *, void *, float, float,
                            float, void *, void *, void *, void *);
+#ifdef TARGET_PC
+#define AddSubGeometry(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13) \
+    ((int (*)(int, int, int, int, int, int, int, int, int, int, int, float, float, float))AddSubGeometry)(a0, a1, a2, a3, a4, a5, a6, a10, a11, a12, a13, a7, a8, a9)
+#endif
 extern int AddTwoWayLinkNext(void *, void *);
 extern void CalcRootFitting(void *, void *, void *, float, float);
 extern void ChangeCharacterObjControlTarget(void *, void *);
@@ -1954,14 +1962,23 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
 }
 
 /* Starts the character's demo motion, or goes back to its normal motion when there is none. */
+#ifdef TARGET_PC
+int SetCharacterObjDemoMotionMode(void *object, void *reference, void *origin, float rate)
+#else
 int SetCharacterObjDemoMotionMode(void *object, float rate)
+#endif
 {
     CharacterClass *cls = characterClass(object);
     unsigned int *info;
     Motion *motion;
 
     if (cls) {
+#ifdef TARGET_PC
+        info = ((unsigned int *(*)(void *, void *, void *))SetDemoMotionOrientInfo)(cls->demoOrient, reference,
+            origin);
+#else
         info = SetDemoMotionOrientInfo(cls->demoOrient);
+#endif
         ReleaseCharacterClassMotSyncAnim(object);
         if (info) {
             motion = dldEntry(info);

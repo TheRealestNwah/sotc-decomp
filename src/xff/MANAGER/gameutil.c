@@ -1662,7 +1662,7 @@ float GAMEUTIL_increase_yaw_limit(int *moved, int option, float yaw, float delta
     return GAMEUTIL_increase_yaw_limit_extend(yaw, delta, upper, lower, moved, 1, 1, option);
 }
 
-void GAMEUTIL_increase_yaw_region(float yaw, float delta, float center, float width, int *moved, int option)
+PS2_VOID(float) GAMEUTIL_increase_yaw_region(float yaw, float delta, float center, float width, int *moved, int option)
 {
     float half = width * 0.5f;
     float neg;
@@ -1676,8 +1676,12 @@ void GAMEUTIL_increase_yaw_region(float yaw, float delta, float center, float wi
     if (!isNearlyZero(neg, 0.0001f)) {
         width = func_00007948(center + neg);
     }
+#ifdef TARGET_PC
+    return GAMEUTIL_increase_yaw_limit_extend(yaw, delta, upper, width, 0, 1, 1, option);
+#else
     GAMEUTIL_increase_yaw_limit_extend(yaw, delta, upper, width, 0, 1, 1, option);
     moved = 0;
+#endif
 }
 
 float GAMEUTIL_increase_yaw_limit_clip(int *moved, int option, float yaw, float delta,

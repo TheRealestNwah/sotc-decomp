@@ -9,6 +9,21 @@
 #include "gamecore/path_work.h"
 #include "vu0.h"
 
+#ifdef TARGET_PC
+#define PORT_isPointInDirection_1(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((int (*)(int, int, int, int, float, int, int, int))isPointInDirection)(a0, a1, a2, a3, a7, a4, a5, a6)
+#else
+#define PORT_isPointInDirection_1 \
+    ((int (*)(char *, Vec4 *, int, int, float *, int *, int *, float))isPointInDirection)
+#endif
+#ifdef TARGET_PC
+#define PORT_widePathCollisionDirect_2(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))widePathCollisionDirect)(a0, a1, a2, a4, a5, a6, a3)
+#else
+#define PORT_widePathCollisionDirect_2 \
+    ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)
+#endif
+
 #define W(type, o) (*(type *)(w + (o)))
 #define I(b, o) (*(int *)((char *)(b) + (o)))
 
@@ -740,7 +755,7 @@ int getNearPoint(PathWork *w, int mode, int *outArea, int *outPoint, PointList *
         }
         if (isBlockedBySelfCol(w, pos, pt) == 0)
         {
-          if ((mode == 1) && (((int (*)(char *, Vec4 *, int, int, float *, int *, int *, float))isPointInDirection)(
+          if ((mode == 1) && (PORT_isPointInDirection_1(
                   w, pos, p->point, p->area, &dist, &area, &point, *((float *) (w->x3B4))) != 0))
           {
             goto found;
@@ -2061,7 +2076,7 @@ static inline int clipWideWay(PathWork *w, void *from, void *to)
 {
     if (w->wideRay == 0)
         return clipWay(w, from, to);
-    return ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)(w, from, to, w->x3C3C, w->x3C40, w->rayByRealCol, 0) != 0;
+    return PORT_widePathCollisionDirect_2(w, from, to, w->x3C3C, w->x3C40, w->rayByRealCol, 0) != 0;
 }
 
 static inline int nearPoint(PathWork *w, char *chara, char *lay, Passage8 *cur)
@@ -3272,14 +3287,22 @@ int chkAttainExecLayout(int a, int b, int c, int d)
     return chkAttainExecOffsetData(a, b, c, (int *)&ZeroVector, d, 0.0f);
 }
 
-int chkAttainExecOffsetRadius(int a, int b, int c, int d)
+int chkAttainExecOffsetRadius(int a, int b, int c, int d PS2_IMPLICIT(, float ext))
 {
+#ifdef TARGET_PC
+    return chkAttainExecOffsetData((PathWork *)a, (float *)b, (char *)c, (float *)&ZeroVector, (char *)d, ext);
+#else
     return ((int (*)())chkAttainExecOffsetData)(a, b, c, &ZeroVector, d);
+#endif
 }
 
-int chkAttainExecOffsetPos(int a, int b, int c, int d)
+int chkAttainExecOffsetPos(int a, int b, int c, int d PS2_IMPLICIT(, int e))
 {
+#ifdef TARGET_PC
+    return chkAttainExecOffsetData((PathWork *)a, (float *)b, (char *)c, (float *)d, (char *)e, 0.0f);
+#else
     return ((int (*)(int, int, int, int, float))chkAttainExecOffsetData)(a, b, c, d, 0.0f);
+#endif
 }
 
 static int chkAttainExecColumn(PathWork *w0, float *pos0, char *cam0, char *src)
@@ -3925,7 +3948,7 @@ static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(d), "r"(va), "r"(vb) : "memory");
 #endif
-    pd = ((char *(*)())getPointDataByAreaIdx)();
+    pd = ((char *(*)())getPointDataByAreaIdx)(PS2_IMPLICIT((char *)cam0, a10, a20));
 #ifdef TARGET_PC
     {
         EeReg o0 = EE_REG(e);
@@ -3975,14 +3998,14 @@ static void scoreWanderCandidate(PathWork *cam0, int a10, int a20, int a3, int *
 
 static int canSkipToNextLine(void *a, void *b, void *c, Line *p, void *d)
 {
-    if (((int (*)())isWideWayBlocked)(d, a) == 0)
+    if (((int (*)())isWideWayBlocked)(d, a PS2_IMPLICIT(, c)) == 0)
         return isPointNearLine(c, a, b, p->width);
     return 0;
 }
 
 static int canSkipFirstLine(void *a, void *b, void *c, Line *p, void *d)
 {
-    if (((int (*)())isWideWayBlocked)(d, a) == 0)
+    if (((int (*)())isWideWayBlocked)(d, a PS2_IMPLICIT(, c)) == 0)
         return isPointNearLine(a, c, b, p->width);
     return 0;
 }
@@ -4106,7 +4129,7 @@ static int isWayBlocked(PathWork *w, void *from, void *to)
 
         return clipPathRay(buf, from, to, g, getPathObjJudge(w), pathJudgeFunc);
     }
-    return ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)(w, from, to, w->x3C3C, w->x3C40, w->rayByRealCol, 0) != 0;
+    return PORT_widePathCollisionDirect_2(w, from, to, w->x3C3C, w->x3C40, w->rayByRealCol, 0) != 0;
 }
 
 static int clipPathRay(void *a0, void *a1, void *a2, void *a3, void *t0, void *t1)
@@ -4119,7 +4142,7 @@ static int clipPathRay(void *a0, void *a1, void *a2, void *a3, void *t0, void *t
 
 static int isWideWayBlocked(PathWork *p, void *a, void *b)
 {
-    return ((int (*)(void *, void *, void *, float, int, int, int))widePathCollisionDirect)(p, a, b, p->x3C3C, p->x3C40,
+    return PORT_widePathCollisionDirect_2(p, a, b, p->x3C3C, p->x3C40,
                                    p->rayByRealCol, 0) != 0;
 }
 

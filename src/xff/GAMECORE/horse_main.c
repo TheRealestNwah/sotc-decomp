@@ -9,7 +9,31 @@
 #include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "gamecore/horse_main.h"
+#ifdef TARGET_PC
+#define DebugDispRadiusIndicator(a, b, c) DebugDispRadiusIndicator(a, c, b)
+#endif
 #include "vu0.h"
+
+#ifdef TARGET_PC
+#define PORT_horseTurnFromWall_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14) \
+    ((int (*)(float, float, float, float, int, int, int, int, int, int, int, int, float, int, int))horseTurnFromWall)(a8, a9, a10, a11, a0, a1, a2, a3, a4, a5, a6, a7, a12, a13, a14)
+#else
+#define PORT_horseTurnFromWall_1 ((WallFunc)horseTurnFromWall)
+#endif
+#ifdef TARGET_PC
+#define PORT_horseTurnInPlace_2(a0, a1, a2, a3) ((int (*)(int, int, int, float))horseTurnInPlace)(a0, a2, a3, a1)
+#else
+#define PORT_horseTurnInPlace_2 ((int (*)(int, float, float *, char *))horseTurnInPlace)
+#endif
+#ifdef TARGET_PC
+#define PORT_horseTurnInPlace_3(a0, a1, a2, a3) ((int (*)(int, int, int, float))horseTurnInPlace)(a0, a2, a3, a1)
+#else
+#define PORT_horseTurnInPlace_3 ((int (*)(void *, float, float *, char *))horseTurnInPlace)
+#endif
+#ifdef TARGET_PC
+#define _setNodeHPBIllegal(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, float, float, float))_setNodeHPBIllegal)(a0, a4, a5, a6, a1, a2, a3)
+#endif
 
 /* The ridden horse's script: setup, per-frame control, wall avoidance and boss fight movement. */
 
@@ -36,10 +60,13 @@ static int edgeFinderFilter(char *a, int *b);
    arguments in the Original's order. */
 typedef int (*WallFunc)(void *, void *, void *, int, int, State *, void *, void *, float, float, float, float, float,
                         int, int);
-#define WALL ((WallFunc)horseTurnFromWall)
+#define WALL PORT_horseTurnFromWall_1
 
 extern void initInterestWork(int, char *);
 extern int updateInterestWork(void *, void *, int);
+#ifdef TARGET_PC
+#define updateInterestWork(...) (((void (*)())updateInterestWork)(__VA_ARGS__), 0)
+#endif
 extern int getInterestExec(int *);
 extern int IsHorseCalled_withFlgOff(void *);
 extern void setWallStopHorseCtrlWork(void *, int);
@@ -928,7 +955,7 @@ static void horseControl(int obj, char *d)
                             target[1] = 0.0f;
                             vu0_normalize3(target, target);
                             da = adjustAnglePI(w->wallHeading - iosGetATan2fExact(target[0], target[2]));
-                            if (((int (*)(int, float, float *, char *))horseTurnInPlace)(self, da, fp, d) == 0) {
+                            if (PORT_horseTurnInPlace_2(self, da, fp, d) == 0) {
                                 if (ControlMode_HORSE_TURN_WALK == MODE) {
                                     res = 3;
                                     CTRL |= BIT(ScriptCtrlDef_SCRGoF);
@@ -1318,7 +1345,7 @@ static int horseTurnFromWall(float f12, float f13, float f14, float f15, void *o
         vu0_normalize3(v, v);
         ai->wallHeading = adjustAnglePI(iosGetATan2fExact(v[0], v[2]) + a);
         /* the angle goes second here, which sets up f12 before a1 */
-        ((int (*)(void *, float, float *, char *))horseTurnInPlace)(obj, a, slot, ctrl);
+        PORT_horseTurnInPlace_3(obj, a, slot, ctrl);
     }
     {
         /* Reading f again on the fall-through makes gcc annul the delay slot, as in the Original. */

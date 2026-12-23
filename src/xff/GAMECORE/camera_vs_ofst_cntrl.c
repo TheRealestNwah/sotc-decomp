@@ -18,6 +18,9 @@ typedef struct { float x, y, z, w; } __attribute__((aligned(8))) V4f;
 extern void *memset(void *, int, unsigned int);
 extern int GAMEUTIL_is_diff_nearly_equal_zero3D(Vec4 *, Vec4 *, float);
 extern void glDrawNull(V4f *, float *, int, float);
+#ifdef TARGET_PC
+#define glDrawNull(a, b, c, d) ((void (*)(float, void *, void *, int))glDrawNull)(d, a, b, c)
+#endif
 extern CtrlTable *B_0019FCF8[10];
 extern float RO_00180F60;
 

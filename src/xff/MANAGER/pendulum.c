@@ -83,6 +83,10 @@ extern int *charrootdyn_getSlideCollisionJudgeCBArg(void *, void *, int);
 extern int charrootdyn_slideExceptionJudgeCB(void *, int *);
 extern int SlideCollisionFinder4DCB(void *, void *, void *, void *, float, float, int, void *,
                                     void *);
+#ifdef TARGET_PC
+#define SlideCollisionFinder4DCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, float, float, int, int, int, int))SlideCollisionFinder4DCB)(a0, a1, a2, a4, a5, a3, a6, a7, a8)
+#endif
 extern void ForceUnparentLayoutObj(void *);
 extern float GetCharSuspension1D(void *, float, float, float, float, float, float, float, float,
                                  float, float);

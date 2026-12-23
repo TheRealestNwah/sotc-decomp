@@ -121,7 +121,12 @@ int soundGetRevMode(void)
 
 int getSlotInfo(int a, int b, int c, int d)
 {
+#ifdef TARGET_PC
+    ((void (*)(int, int))Sg2SlotTbl)(a, b);
+    return 0;
+#else
     return Sg2SlotTbl(a, b, c, d);
+#endif
 }
 
 int setSoundMode(int m)

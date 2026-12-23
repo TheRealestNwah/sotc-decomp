@@ -15,6 +15,10 @@ extern float powf(float, float);
 extern float GAMEUTIL_increase_yaw(int, float, float);
 extern float GAMEUTIL_increase_yaw_limit_clip(int, int, float, float, float, float);
 extern float GAMEUTIL_increase_yaw_limit_clip_extend(float, float, float, int, int, int, float, int);
+#ifdef TARGET_PC
+#define GAMEUTIL_increase_yaw_limit_clip_extend(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((float (*)(int, int, int, int, float, float, float, float))GAMEUTIL_increase_yaw_limit_clip_extend)(a3, a4, a5, a7, a0, a1, a2, a6)
+#endif
 extern float GAMEUTIL_increase_pitch(int, int, float, float, float, float);
 extern float GAMEUTIL_increase_pitch_limit_clip(int, int, float, float, float, float);
 extern float GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(float, float);
@@ -45,7 +49,9 @@ static float addBasePitch(float a, float b, float x, NicoYawPitchCntrl *c);
 static float addBaseYaw(float yaw, float add, float base, NicoYawPitchCntrl *c);
 
 static void clearInputHistory(NicoYawPitchCntrl *c);
+#ifndef TARGET_PC
 extern void func_0000DAF0_noarg() __asm__("clearInputHistory");
+#endif
 static void normalizeStickInput(float *a, float *b, float x, float y);
 static void addInputHistory(NicoYawPitchCntrl *c, float a, float b);
 static void getInputHistoryAverage(float *outA, float *outB, NicoYawPitchCntrl *c);
@@ -434,7 +440,11 @@ void set_base_vel_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *p, float f1, float f2)
 
 void begin_nico_yaw_pitch_cntrl(NicoYawPitchCntrl *c, float fparg0, float fparg1)
 {
+#ifdef TARGET_PC
+    clearInputHistory(c);
+#else
     func_0000DAF0_noarg();
+#endif
     c->active = 1;
     c->offsetYaw = c->offsetYawCenter;
     c->offsetPitch = c->offsetPitchCenter;

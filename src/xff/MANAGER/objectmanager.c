@@ -438,11 +438,31 @@ extern void *CreateScriptLwsOrientDefObj(Ptn *, int, OrientParam *);
 extern void *CreateScriptLayoutObj(void *, int, AliasParam *);
 extern void *CreateAliasScriptLayoutObj(void *, int, AliasParam *, void *);
 extern void *CreateScriptCharObj(void *, int, CharParam);
+#ifdef TARGET_PC
+#define CreateScriptCharObj(heap, extra, def) \
+    ((void *(*)(int, int, void *))CreateScriptCharObj)((int)(heap), extra, &(def))
+#endif
 extern void *CreateScriptLwsOri(void *, int, LwsOrientParam);
+#ifdef TARGET_PC
+#define CreateScriptLwsOri(heap, extra, def) \
+    ((void *(*)(int, int, void *))CreateScriptLwsOri)((int)(heap), extra, &(def))
+#endif
 extern void *CreateScriptAnimationObj(int, int, AnimationParam);
-extern void CreateLightObj(void *, int, LightDefinition);
+#ifdef TARGET_PC
+#define CreateScriptAnimationObj(heap, extra, def) \
+    ((void *(*)(int, int, void *))CreateScriptAnimationObj)((int)(heap), extra, &(def))
+#endif
+extern PS2_VOID(unsigned char *) CreateLightObj(void *, int, LightDefinition);
 extern void *CreateScriptSpriteObj(void *, int, ScriptSpriteParam);
+#ifdef TARGET_PC
+#define CreateScriptSpriteObj(heap, extra, def) \
+    ((void *(*)(int, int, void *))CreateScriptSpriteObj)((int)(heap), extra, &(def))
+#endif
 extern void *CreateScriptSpriteMenuObj(void *, int, SpriteMenuDef);
+#ifdef TARGET_PC
+#define CreateScriptSpriteMenuObj(heap, extra, def) \
+    ((void *(*)(int, int, void *))CreateScriptSpriteMenuObj)((int)(heap), extra, &(def))
+#endif
 extern void *CreateAmbientLightObj(void *, int, AmbientLightParam);
 extern char *CreateGeoDispObj(void *, int, GeoDef *);
 
@@ -1467,7 +1487,7 @@ void *initScriptAnimationObj(int a0, int a1, int a2, int a3, int *t0, int t1, La
     return CreateScriptAnimationObj(a3, 0, c);
 }
 
-void initLightObj(void *heap, LightArgs *a, LightSpec *b)
+PS2_VOID(void *) initLightObj(void *heap, LightArgs *a, LightSpec *b)
 {
     LightDefinition d = {
         {name : "\245\351\245\244\245\310", one : 1, b5 : b->x14, b6 : b->x18, b9 : b->x24},
@@ -1477,7 +1497,7 @@ void initLightObj(void *heap, LightArgs *a, LightSpec *b)
         a->param0,
         a->param1};
 
-    CreateLightObj(heap, 0x10, d);
+    PS2_IMPLICIT(return (void *)) CreateLightObj(heap, 0x10, d);
 }
 
 /* a2 is pinned to $t6 so the copy loop's end pointer gets $t7, as in the Original. */

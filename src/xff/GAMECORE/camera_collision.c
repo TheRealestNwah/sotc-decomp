@@ -1,3 +1,4 @@
+#include "port.h"
 #ifdef TARGET_PC
 #include "vu0_gpr.h"
 #endif
@@ -10,6 +11,21 @@
 
 #include "vu0.h"
 #include "gamecore/camera_collision.h"
+
+#ifdef TARGET_PC
+#define PORT_GetCollisionDBCallBack_1(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    (((void (*)(int, int, int, int, float, int, int, int, int, int))GetCollisionDBCallBack)(a0, a1, a2, a3, a8, a4, a5, a6, a7, a9), 0)
+#else
+#define PORT_GetCollisionDBCallBack_1 \
+    ((void *(*)(void *, void *, void *, void *, void *, int, int, void *, float, void *))GetCollisionDBCallBack)
+#endif
+#ifdef TARGET_PC
+#define PORT_get_camera_collision_data_base_filter_radius_2(a0, a1, a2, a3) \
+    ((float (*)(float, float, float))get_camera_collision_data_base_filter_radius)(a1, a2, a3)
+#else
+#define PORT_get_camera_collision_data_base_filter_radius_2 \
+    ((float (*)(void *, float, float, float))get_camera_collision_data_base_filter_radius)
+#endif
 
 #define ADD_OBJ(d, o) ((d)->obj[(d)->n] = (int)(o), (d)->n++)
 
@@ -27,6 +43,10 @@ extern int get_player_collision_group_cameraman(void *);
 extern int is_leave_camera_dist_to_look_at(char *);
 extern void *CAM_get_target_riding_obj(void *);
 extern int CAM_get_warp_position(void *, void *, void *, float *, int, int, float, float, void *, void *, int);
+#ifdef TARGET_PC
+#define CAM_get_warp_position(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((int (*)(int, int, int, int, int, int, int, int, float, float, int))CAM_get_warp_position)(a0, a1, a2, a3, a4, a5, a8, a9, a6, a7, a10)
+#endif
 extern int CollisionObjectJudgeCallbackExceptPluralObj();
 extern int CollisionObjectJudgeCallbackExceptDescendPluralObj();
 extern int CollisionPlaneJudgeCallbackCameraMove();
@@ -350,13 +370,13 @@ void *create_camera_collisionDB(void *db, void *pos, void *a2, void *except, int
         ADD_OBJ(d, except);
     o = pos;
     if (useTarget == 1) {
-        o = get_cur_camera_target();
+        o = get_cur_camera_target(PS2_IMPLICIT(pos));
         if (o != 0)
             ADD_OBJ(d, o);
     }
-    return ((void *(*)(void *, void *, void *, void *, void *, int, int, void *, float, void *))GetCollisionDBCallBack)(db, a2, a5, a6, CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
+    return PORT_GetCollisionDBCallBack_1(db, a2, a5, a6, CollisionObjectJudgeCallbackExceptPluralObj, 0, 0,
                                   CollisionPlaneJudgeCallbackCameraMove,
-                                  ((float (*)(void *, float, float, float))get_camera_collision_data_base_filter_radius)(o, x, y, z), d);
+                                  PORT_get_camera_collision_data_base_filter_radius_2(o, x, y, z), d);
 }
 
 float get_camera_collision_data_base_filter_radius(float r, float a, float b)

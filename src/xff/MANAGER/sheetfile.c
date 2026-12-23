@@ -10,6 +10,9 @@ extern void *DldSysUndefSymbol;
 extern void sheetFsInit(void);
 extern void sheetFsDataRead(void *, void *, int);
 extern void sheetFsSkipRead(void *, int);
+#ifdef TARGET_PC
+#define sheetFsSkipRead(a0, a1) ((void (*)(int, long long))sheetFsSkipRead)(a0, a1)
+#endif
 extern void sheetFsSectorAlignSkip(void *);
 extern void sheetFsLoadSegmentIndex(int, int, int, void (*)(void *), Ptn *);
 extern void sheetFsLoadRootSegment(void (*)(void *), Ptn *);

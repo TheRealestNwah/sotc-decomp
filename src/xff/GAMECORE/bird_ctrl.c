@@ -266,8 +266,16 @@ extern void _setStopCtrlModeBaseMoveWork(void *, int);
 extern int addPassageInsertPos();
 extern float adjustAngleForLimit(float, float);
 extern void analyzeMotionProperty2(void *, void *, float, float, float, float *, float *, int);
+#ifdef TARGET_PC
+#define analyzeMotionProperty2(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, int, float, float, float))analyzeMotionProperty2)(a0, a1, a5, a6, a7, a2, a3, a4)
+#endif
 extern void analyzeMotionProperty2XZ(int, char *, float *, int, int, float, float, float);
 extern void analyzeMotionPropertyXZ(void *, void *, float, float, float *, float *, int);
+#ifdef TARGET_PC
+#define analyzeMotionPropertyXZ(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, int, float, float))analyzeMotionPropertyXZ)(a0, a1, a4, a5, a6, a2, a3)
+#endif
 extern float calcAngleTime(float, float, float, float);
 extern void calcMoveQuaternion(float *, float *, float *, float);
 extern int chkAttainExecLayout();

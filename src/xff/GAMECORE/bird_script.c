@@ -62,7 +62,7 @@ void nico_birdBossStart(void)
 
 /* Bird path attain: looks up the two event points, follows each one's connecting line to its neighbour, takes the dot of the normalized directions (layout->point, point->neighbour) and sets the attainment position to the point with the larger dot. The loop walks pts/dot through a pointer pinned to s4 with the counter pinned to s5 (an int counter otherwise loses the strength-reduced pointer; char adds a sign extension), and the first VU subtraction pins its operands. The counter and the d0/d1 addresses (held in q0/q1) are set before the loop's pp init, so s4 is set after them as in the Original. An empty asm after the getPointData call keeps the p move into a1 ahead of the pts load, as in the Original. */
 
-extern int GetSCRCharaAIWorkPtr(void);
+extern int GetSCRCharaAIWorkPtr(PS2_VOID());
 extern ObjLayout *GetLayoutClass(int);
 extern PathInfo *getPathInfo(int);
 extern int getPointDataFromEvent(int, int, int *);
@@ -99,7 +99,7 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
   float dot[2];
   float d0[4];
   float d1[4];
-  int work = GetSCRCharaAIWorkPtr() + 0x10;
+  int work = GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj)) + 0x10;
   char *lay = GetLayoutClass(obj);
   register PathInfo *info REGPIN("$19") = getPathInfo(work);
   register int i REGPIN("$21");

@@ -56,7 +56,7 @@ void SCRFuncNargaWallCheckMain(void *obj, float f23, float f22, float f20, float
     char *s1;
     char *s2;
 
-    ai = (NargaWork *)((char *(*)(void))GetSCRCharaAIWorkPtr)();
+    ai = (NargaWork *)((char *(*)(PS2_VOID()))GetSCRCharaAIWorkPtr)(PS2_IMPLICIT(obj));
     data = getSCRDataCtrlWork(obj);
     lay = GetLayoutClass(obj);
     ai->wallState = 0;

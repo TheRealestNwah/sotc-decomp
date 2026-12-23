@@ -3,6 +3,13 @@
 #endif
 #include "port.h"
 
+#ifdef TARGET_PC
+#define PORT_calcMoveAngle_1(a0, a1, a2, a3, a4) \
+    ((float (*)(int, float, float, float, float))calcMoveAngle)(a1, a0, a2, a3, a4)
+#else
+#define PORT_calcMoveAngle_1 ((MoveAngleFn)calcMoveAngle)
+#endif
+
 extern float getRatioFromInterp(float, float);
 extern float fabsf(float);
 
@@ -57,9 +64,9 @@ float calcAngleTime(float angle, float x, float speed, float y)
     float r;
 
     if (angle >= 0.0f)
-        r = ((MoveAngleFn)calcMoveAngle)(speed, &t, x, y, angle);
+        r = PORT_calcMoveAngle_1(speed, &t, x, y, angle);
     else
-        r = ((MoveAngleFn)calcMoveAngle)(-speed, &t, x, y, angle);
+        r = PORT_calcMoveAngle_1(-speed, &t, x, y, angle);
     if (isAngleReached(angle, r))
         return t;
     t += __builtin_fabsf(r + angle) / speed;

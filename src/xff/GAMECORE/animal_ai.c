@@ -23,6 +23,10 @@ extern ObjCharacter *GetCharacterClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern float iosGetRandom(void);
 extern void SetQuaternionByCosineAxisRotateVWithNoRegularize(void *, float, void *);
+#ifdef TARGET_PC
+#define SetQuaternionByCosineAxisRotateVWithNoRegularize(a0, a1, a2) \
+    ((void (*)(int, int, float))SetQuaternionByCosineAxisRotateVWithNoRegularize)(a0, a2, a1)
+#endif
 extern int isysGetThisSubThread(void);
 extern void GetDifferencialQuaternionWithNoRegularize(void *, void *, void *, void *);
 extern float iosGetTableCos(short);
@@ -41,6 +45,9 @@ extern void *iosgluGetCameraContext(void);
 extern float GetScreenRadius(void *, void *, float);
 extern s128 ZeroVector;
 extern int chkNearStickArrow(int, int, float *, float);
+#ifdef TARGET_PC
+#define chkNearStickArrow(a0, a1, a2, a3) ((int (*)(int, int, float))chkNearStickArrow)(a0, a1, a3)
+#endif
 extern int GetMotionResourceFrames(void *);
 extern int GetGeometryPointerObject(void *);
 extern int *GetDamageClass(void *);

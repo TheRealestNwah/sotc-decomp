@@ -11,6 +11,9 @@
 #include "gc_global.h"
 #include "object_class.h"
 #include "gamecore/bgm_script.h"
+#ifdef TARGET_PC
+#define scriptIntrSignal(...) (((void (*)())scriptIntrSignal)(__VA_ARGS__), 0)
+#endif
 
 static void bossBgmEnd(Play *id);
 static void envBgmEnd(Play *slot);

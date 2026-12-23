@@ -129,7 +129,7 @@ int GAMEUTIL_is_max_input(float x, float y);
 void GAMEUTIL_convert_from_lw_to_game_coord(Vec4 *v);
 float GAMEUTIL_increase_yaw(int *moved, float yaw, float delta);
 float GAMEUTIL_increase_yaw_limit(int *moved, int option, float yaw, float delta, float upper, float lower);
-void GAMEUTIL_increase_yaw_region(float yaw, float delta, float center, float width, int *moved, int option);
+PS2_VOID(float) GAMEUTIL_increase_yaw_region(float yaw, float delta, float center, float width, int *moved, int option);
 float GAMEUTIL_increase_yaw_limit_clip(int *moved, int option, float yaw, float delta, float upper, float lower);
 float GAMEUTIL_increase_yaw_limit_clip_extend(int *out, int clipMin, int clipMax, int option, float yaw, float add,
     float min, float max);

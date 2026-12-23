@@ -4,6 +4,26 @@
 #include "vu0.h"
 #include "manager/gameutil_interp.h"
 
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_get_difference_value_1(a0, a1, a2) \
+    ((float (*)(int, float, float))GAMEUTIL_get_difference_value)(a2, a0, a1)
+#else
+#define PORT_GAMEUTIL_get_difference_value_1 ((float (*)(float, float, int))GAMEUTIL_get_difference_value)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_get_increase_value_2(a0, a1, a2) \
+    ((float (*)(int, float, float))GAMEUTIL_get_increase_value)(a2, a0, a1)
+#else
+#define PORT_GAMEUTIL_get_increase_value_2 ((float (*)(float, float, int))GAMEUTIL_get_increase_value)
+#endif
+#ifdef TARGET_PC
+#define PORT_GAMEUTIL_get_spring_interpolate_value3D_extend_3(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, float, float, float, float))GAMEUTIL_get_spring_interpolate_value3D_extend)(a3, a4, a5, a6, a0, a1, a2, a7)
+#else
+#define PORT_GAMEUTIL_get_spring_interpolate_value3D_extend_3 \
+    ((void (*)(float, float, float, float *, float *, float *, float *, float))GAMEUTIL_get_spring_interpolate_value3D_extend)
+#endif
+
 extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 extern s128 ZeroVector;
 extern float GAMEUTIL_get_difference_value(int, float, float);
@@ -15,9 +35,9 @@ extern int GAMEUTIL_is_reach_aim_yaw_angle(float *out, float a, float b, float a
 extern float GAMEUTIL_get_difference_pitch_and_pitch(float, float);
 extern int GAMEUTIL_near_to_aim_pitch_angle(float *out, int, int, float, float, float, float, float);
 /* Some callers pass these (float, float, int): the prototype order sets the argument setup order. */
-#define GAMEUTIL_get_difference_value_ffi ((float (*)(float, float, int))GAMEUTIL_get_difference_value)
-#define GAMEUTIL_get_increase_value_ffi ((float (*)(float, float, int))GAMEUTIL_get_increase_value)
-#define GAMEUTIL_get_spring_interpolate_value3D_extend_ffi     ((void (*)(float, float, float, float *, float *, float *, float *, float))GAMEUTIL_get_spring_interpolate_value3D_extend)
+#define GAMEUTIL_get_difference_value_ffi PORT_GAMEUTIL_get_difference_value_1
+#define GAMEUTIL_get_increase_value_ffi PORT_GAMEUTIL_get_increase_value_2
+#define GAMEUTIL_get_spring_interpolate_value3D_extend_ffi     PORT_GAMEUTIL_get_spring_interpolate_value3D_extend_3
 
 static inline float dead_zone(float x, float min, float max)
 {
@@ -795,7 +815,12 @@ static float func_000097E0(int mode, float cur, float target, float delta, float
     float d, a, nd;
     register float step REGPIN("$f12");
     register float cp REGPIN("$f2");
+#ifdef TARGET_PC
+    d = 0.0f - ((float (*)(int, int, float, float, float))GAMEUTIL_get_move_radi_from_yaw1_to_yaw2_extend)(0,
+        mode == 1, cur, target, delta);
+#else
     d = 0.0f - GAMEUTIL_get_move_radi_from_yaw1_to_yaw2_extend(0, mode == 1, cur, target);
+#endif
     nd = -diff;
     if (diff < d) diff = d - diff;
     else if (d < nd) diff = d - nd;

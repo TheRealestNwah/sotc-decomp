@@ -53,13 +53,24 @@ extern void GAMEUTIL_constructor_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_reset_interp_ratio_cntrl(void *);
 extern void GAMEUTIL_set_param_interp_ratio_cntrl(void *, float, float);
 extern void GAMEUTIL_doit_interp_ratio_cntrl(void *, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_doit_interp_ratio_cntrl(a0, a1) ((float (*)(int, float))GAMEUTIL_doit_interp_ratio_cntrl)(a0, a1)
+#endif
 extern float GAMEUTIL_get_interp_ratio_interp_ratio_cntrl(void *);
 extern float GAMEUTIL_reset_interp_value_cntrl(void *, float);
 extern void GAMEUTIL_doit_interp_value_cntrl(void *, void *, float);
+#ifdef TARGET_PC
+#define GAMEUTIL_doit_interp_value_cntrl(a0, a1, a2) \
+    ((float (*)(int, int, float))GAMEUTIL_doit_interp_value_cntrl)(a0, a1, a2)
+#endif
 extern float GAMEUTIL_get_interp_value_interp_value_cntrl(void *);
 extern float GAMEUTIL_get_move_radi_from_yaw1_to_yaw2(float, float);
 extern void SCRRequestMotionDirect(void *, int);
 extern void _setRootXYZHPB(int, int, int, float, float, float, float, float, float, int, int);
+#ifdef TARGET_PC
+#define _setRootXYZHPB(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((void (*)(int, int, int, int, int, float, float, float, float, float, float))_setRootXYZHPB)(a0, a1, a2, a9, a10, a3, a4, a5, a6, a7, a8)
+#endif
 extern void _setNodeHPB(int, int, int, int, int, float, float, float);
 
 static inline void resetBlock(ExprBlock *b)

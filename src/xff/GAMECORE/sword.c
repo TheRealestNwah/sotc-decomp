@@ -39,10 +39,17 @@ extern void GetQuaternionByAxisDirZY(sceVu0FVECTOR q, sceVu0FVECTOR dir, sceVu0F
 
 extern void gsRegBegin(void);
 extern void gsReg(int reg, unsigned EE_LONG value);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
+#ifdef TARGET_PC
+extern int getFrameBufferSizeFBP(void);
+#else
 extern unsigned EE_LONG getFrameBufferSizeFBP(void);
+#endif
 extern int getFrameBufferSizeTBP(void);
 extern int getDrawBufferAddressFBP(void);
 extern int getDrawBufferAddressTBP(void);
@@ -1408,7 +1415,7 @@ static void copyFrameToTexture(void)
                          "sqc2 vf10, 0x0(%0)\n" \
                          : : "r"(dst), "r"(q), "r"(v), "r"(t) : "memory")
 #endif
-extern void DispLayoutObjModel(void);
+extern void DispLayoutObjModel(PS2_VOID());
 extern int GetResetCameraFlagForDisplay(void);
 extern void glEnable(int cap);
 extern void glDisable(int cap);
@@ -1537,7 +1544,7 @@ static inline void dispWeaponBlur(GameObj *holder, GameObj *weapon, float tipOff
     float d;
     int i;
 
-    DispLayoutObjModel();
+    DispLayoutObjModel(PS2_IMPLICIT(weapon, holder));
     h = GetLayoutClass(holder);
     w = GetLayoutClass(weapon);
     if (GetResetCameraFlagForDisplay() == 0) {

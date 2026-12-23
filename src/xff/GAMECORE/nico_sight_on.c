@@ -13,6 +13,12 @@
 #include "vu0.h"
 #include "gamecore/nico_sight_on.h"
 
+#ifdef TARGET_PC
+#define PORT_updateSnipeRay_1(a0, a1, a2) ((void (*)(int, int, float))updateSnipeRay)(a0, a2, a1)
+#else
+#define PORT_updateSnipeRay_1 ((void (*)(void *, float, int))updateSnipeRay)
+#endif
+
 extern s128 ZeroVector;
 extern s128 ZeroPoint;
 extern s128 ZUnitVector;
@@ -38,8 +44,15 @@ extern void constructor_double_spring_interp_cntrl3D(void *, float, float);
 extern void set_param_double_spring_interp_common(void *, float, float, float, float);
 extern void set_rot_radi_value_flag_double_spring_interp_cntrl3D(void *, int, int, int);
 extern void reset_double_spring_interp_cntrl(void *, float);
+#ifdef TARGET_PC
+#define reset_double_spring_interp_cntrl(a0, a1) ((float (*)(int, float))reset_double_spring_interp_cntrl)(a0, a1)
+#endif
 extern void reset_double_spring_interp_cntrl3D(void *, void *);
 extern void doit_double_spring_interp_cntrl(void *, float, float, int);
+#ifdef TARGET_PC
+#define doit_double_spring_interp_cntrl(a0, a1, a2, a3) \
+    ((float (*)(int, int, float, float))doit_double_spring_interp_cntrl)(a0, a3, a1, a2)
+#endif
 extern void doit_double_spring_interp_cntrl3D(void *, void *, int, float);
 
 extern void *get_main_cameraman(void);
@@ -72,6 +85,10 @@ extern float GAMEUTIL_get_dist_ratio(float, float, float);
 /* Declared with the float before the axis: same registers as the real
    (void *, float *, float), but only this order sets them up as the original does. */
 extern void GAMEUTIL_act_axis_rot_root_quaternion_abs(void *, float, float *);
+#ifdef TARGET_PC
+#define GAMEUTIL_act_axis_rot_root_quaternion_abs(a0, a1, a2) \
+    ((void (*)(int, int, float))GAMEUTIL_act_axis_rot_root_quaternion_abs)(a0, a2, a1)
+#endif
 
 extern ObjLayout *GetLayoutClass(void *);
 extern int CollisionObjectJudgeCallbackExceptOneObj();
@@ -91,7 +108,12 @@ extern int _omakeGetFlagChk(int);
 extern void _omakeGetFlagSet(int);
 
 static void getSightDirection(float *dst, NicoSightOn *s, float *p2, float *p3, float *p4);
-static void updateHopeYawOffset(NicoSightOn *s, int reset, float speed);
+static PS2_VOID(float) updateHopeYawOffset(NicoSightOn *s, int reset, float speed PS2_IMPLICIT(, float y));
+#ifdef TARGET_PC
+#define PORT_updateHopeYawOffset(a0, a1, a2, a3) updateHopeYawOffset(a0, a3, a1, a2)
+#else
+#define PORT_updateHopeYawOffset ((float (*)(NicoSightOn *, float, float, int))updateHopeYawOffset)
+#endif
 static void updateSightYawPitch(NicoSightOn *w, float a, float b);
 static void updateBaseYawTarget(NicoSightOn *s, float f0, float f1);
 static float getObjectYaw(void *obj);
@@ -315,7 +337,7 @@ static void updateHopeAngles(NicoSightOn *s, float a, float b, int mode)
     GAMEUTIL_check_and_get_normalize_vector(n, 0, n);
     GAMEUTIL_get_yaw_pitch_by_direction(&s->aimYaw, &s->aimPitch, n);
     s->hopeYaw = GAMEUTIL_increase_yaw(0, s->aimYaw,
-                                       ((float (*)(NicoSightOn *, float, float, int))updateHopeYawOffset)(s, a, b,
+                                       PORT_updateHopeYawOffset(s, a, b,
                                                                                                           mode));
     if (s->limitHopeMax == 1 || s->limitHopeMin == 1) {
         lo = GAMEUTIL_increase_yaw(0, y, s->limitCenter);
@@ -365,21 +387,21 @@ static void updateHopeAngles(NicoSightOn *s, float a, float b, int mode)
 /* Hope yaw offset spring (hopeOffset): driven toward the turn offset for the base
    yaw rotation direction. is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl
    is called here without its float arguments. */
-static void updateHopeYawOffset(NicoSightOn *s, int reset, float speed)
+static PS2_VOID(float) updateHopeYawOffset(NicoSightOn *s, int reset, float speed PS2_IMPLICIT(, float y))
 {
     int dir;
     float v;
     NicoYawPitchCntrl *ctl;
 
     if (reset == 1) {
-        reset_double_spring_interp_cntrl(&s->hopeOffset, 0.0f);
-        return;
+        PS2_IMPLICIT(return) reset_double_spring_interp_cntrl(&s->hopeOffset, 0.0f);
+        PS2_IMPLICIT(;) return PS2_IMPLICIT(0.0f);
     }
     ctl = &s->yawPitch;
     v = 0.0f;
     dir = 0;
     if (s->mode == 1) {
-        if (((int (*)(void *))is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl)(ctl) == 1) {
+        if (((int (*)(void * PS2_IMPLICIT(, float, float)))is_predict_to_acting_base_yaw_rot_nico_yaw_pitch_cntrl)(ctl PS2_IMPLICIT(, speed, y)) == 1) {
             if (v < speed) {
                 dir = 1;
             } else {
@@ -411,7 +433,7 @@ static void updateHopeYawOffset(NicoSightOn *s, int reset, float speed)
             v = lim;
         }
     }
-    doit_double_spring_interp_cntrl(&s->hopeOffset, v, gcGlobalVar.dt, 0);
+    PS2_IMPLICIT(return) doit_double_spring_interp_cntrl(&s->hopeOffset, v, gcGlobalVar.dt, 0);
 }
 
 /* updateSnipeRay is called with the float before the flag: with its own
@@ -423,7 +445,7 @@ void doit_nico_sight_on(NicoSightOn *s, float f0, float f1, float f2)
     if (on != 1)
         return;
     updateSightYawPitch(s, f1, f2);
-    ((void (*)(void *, float, int))updateSnipeRay)(s, f0, 0);
+    PORT_updateSnipeRay_1(s, f0, 0);
     updateHopeAngles(s, f1, f2, 0);
     s->stopBase = 0;
     if (s->bodyMode == 2) {

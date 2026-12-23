@@ -22,7 +22,7 @@ extern struct {
     int b;
     int trig;
 } padManagerData;
-extern SCRDataCtrlWork *getSCRDataCtrlWork(void);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(PS2_VOID());
 extern void gameflowSetPauseEnable(int);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
 extern int get_main_cameraman(void);
@@ -300,7 +300,7 @@ static int demoGroundJudge(void *surface)
 
 static void demoStartThread(int obj)
 {
-    unsigned int *h = *(unsigned int**)&getSCRDataCtrlWork()->demo;
+    unsigned int *h = *(unsigned int**)&getSCRDataCtrlWork(PS2_IMPLICIT(obj))->demo;
     char *e;
     int cam;
 

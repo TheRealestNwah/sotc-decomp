@@ -23,6 +23,10 @@ extern int GetLayoutClass(int);
 extern Chara *GetCharacterClass(int);
 extern int get_cur_camera_target(int);
 extern void DebugControl(int, int, void *, float, float, float, int);
+#ifdef TARGET_PC
+#define DebugControl(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, int, int, int, float, float, float))DebugControl)(a0, a1, a2, a6, a3, a4, a5)
+#endif
 extern void CharaCtrlAIControl(int, int, float, float);
 extern ScriptCharacter *GetScriptCharacterClass(int);
 extern void CharaCtrlPlayableControlExt(int, int, void *, float);

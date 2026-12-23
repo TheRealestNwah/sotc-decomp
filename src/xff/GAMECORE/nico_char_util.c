@@ -9,6 +9,13 @@
 #include "object_class.h"
 #include "vu0.h"
 
+#ifdef TARGET_PC
+#define PORT_SendCharaAttackMsg_1(a0, a1, a2, a3, a4) \
+    ((int (*)(int, int, int, int, float))SendCharaAttackMsg)(a0, a1, a2, a4, a3)
+#else
+#define PORT_SendCharaAttackMsg_1 ((void (*)(void *, void *, void *, float, int))SendCharaAttackMsg)
+#endif
+
 extern char InitialGeometryPointer[];
 extern float XUnitVector[];
 
@@ -17,6 +24,9 @@ extern ObjCharacter *GetCharacterClass(void *);
 extern DamageClass *GetDamageClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
 extern int ResetCharacterClassFallDownInfo(void *);
+#ifdef TARGET_PC
+#define ResetCharacterClassFallDownInfo(...) (((void (*)())ResetCharacterClassFallDownInfo)(__VA_ARGS__), 0)
+#endif
 extern void ForceUnparentLayoutObj(void *);
 extern int getCurWeapon(void *);
 extern int getSelectWeapon(void);
@@ -76,7 +86,7 @@ void nico_SendPlayerBoundDamageMail(void *actor)
     void *g = InitialGeometryPointer;
     float d = player_GetBoundDamageLevel(actor);
 
-    ((void (*)(void *, void *, void *, float, int))SendCharaAttackMsg)(actor, actor, g, d, -4);
+    PORT_SendCharaAttackMsg_1(actor, actor, g, d, -4);
 }
 
 int nico_GetCharacterAttackedFlag(void *actor)

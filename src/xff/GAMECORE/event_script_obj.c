@@ -1,4 +1,5 @@
 /* The event script object: a script object with its work sizes passed in through D_0017B8D0. */
+#include "port.h"
 
 typedef struct {
     char pad0[0x10];
@@ -6,6 +7,9 @@ typedef struct {
 } ScriptDesc;
 
 extern int flushScriptObjImmediate();
+#ifdef TARGET_PC
+#define flushScriptObjImmediate(...) (((void (*)())flushScriptObjImmediate)(__VA_ARGS__), 0)
+#endif
 extern void flushScriptObj(int);
 extern void initScriptObj();
 extern int GetScriptObjWorkSize(void *);
@@ -38,7 +42,7 @@ void initEventScriptObj(unsigned char *o, int *a)
 {
     unsigned char *s;
     D_0017B8D0.x10 = a[0];
-    initScriptObj(o, &D_0017B8D0);
+    initScriptObj(o, &D_0017B8D0 PS2_IMPLICIT(, 0)); /* stack: whatever $a2 held */
     s = o[8] != 0x20 ? 0 : o + 0x20;
     *(int *)(s + 0x70) = a[1];
     *(int *)(s + 0x74) = a[2];

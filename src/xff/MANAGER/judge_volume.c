@@ -540,7 +540,11 @@ static inline void clampBox(float *p, void *size)
 
     /* Stand-in: the Original keeps $v0 busy from this call until ZeroVector's address is loaded, for a reason we don't
        know. iosAbsVector returns nothing; the cast and the empty asm only keep $v0 live. */
+#ifdef TARGET_PC
+    live = (((void (*)(void *, void *))iosAbsVector)(&s, size), 0);
+#else
     live = ((int (*)(void *, void *))iosAbsVector)(&s, size);
+#endif
     i = 0;
     ASM_COPY_LIVE(zero, ZeroVector, "r"(live), "r"(i));
     for (; i < 3; i++) {

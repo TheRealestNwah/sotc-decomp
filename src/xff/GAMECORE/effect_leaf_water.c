@@ -49,6 +49,10 @@ extern int ptclDisplayListGet(int);
 extern void ptclDisplayListPut(int);
 extern void ptclmanBegin(void);
 extern void ptclmanBuildEnvPacket(void *, float, int, void *, int, int);
+#ifdef TARGET_PC
+#define ptclmanBuildEnvPacket(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, int, int, int))ptclmanBuildEnvPacket)(a0, a2, a3, a4, a5)
+#endif
 extern void ptclmanBuildMatPacket(int, float, float);
 extern void ptclmanBuildVtxPacket(int, int);
 extern void ptclmanEnd(void);
@@ -1376,7 +1380,7 @@ void arrowWaterInit(LeafObject *obj)
     char *e;
 
     n = 0x18;
-    w = ((char *(*)(void))getSpecialEffectObjWork)();
+    w = ((char *(*)(PS2_VOID()))getSpecialEffectObjWork)(PS2_IMPLICIT(obj));
     ew = &w->body;
     w->leaves = (char *)w + 0x170;
     w->work = ew;

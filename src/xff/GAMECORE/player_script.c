@@ -574,7 +574,7 @@ int nico_CheckThroughObject(void *a, char *o)
 
 /* Creates the object shown when the player gets an item. req.e is assigned twice: gcc keeps one store, but the
    duplicate gives the original store order. */
-void nico_CreatePlayerGetItemObject(void *node, void *parent)
+PS2_VOID(int) nico_CreatePlayerGetItemObject(void *node, void *parent)
 {
     char geom[0x40];
     LoadReq req;
@@ -596,7 +596,7 @@ void nico_CreatePlayerGetItemObject(void *node, void *parent)
     req.f[0] = 0;
     req.f[1] = 0;
     req.f[2] = 0;
-    loadObj(parent, &req, rootPtn, &gcGlobalVar.grp280, 0, 4);
+    PS2_IMPLICIT(return (int)) loadObj(parent, &req, rootPtn, &gcGlobalVar.grp280, 0, 4);
 }
 
 /* The flag that turns off automatic horse control. */
@@ -663,7 +663,7 @@ fail:
 /* Whether the player is gripping or hanging in a mode that the geometry attribute allows. */
 static int func_0007BE98(void *self, void *g)
 {
-    int mode = ((CharaClass *(*)(void))GetCharacterClass)()->controlMode;
+    int mode = ((CharaClass *(*)(PS2_VOID()))GetCharacterClass)(PS2_IMPLICIT(self))->controlMode;
 
     if (mode == ControlMode_PLAYER_GRIP1 || mode == ControlMode_PLAYER_GRIP1_ATTACK ||
         mode == ControlMode_PLAYER_GRIP1_ATTACK2 || mode == ControlMode_PLAYER_GRIP2 ||
@@ -1333,5 +1333,5 @@ void SetPlayerDangerEdgeOtherSidePlanePointWithInertiaRot(void *obj)
 /* Parents the player to the point found by the hell danger check. */
 int SetPlayerHellDangerPoint(int a)
 {
-    return ((int (*)())player_setHellDangerPoint)(a, ((char *(*)())GetSCRCharaAIWorkPtr)(a) + 7088);
+    return ((int (*)())player_setHellDangerPoint)(a, ((char *(*)())GetSCRCharaAIWorkPtr)(a) + 7088 PS2_IMPLICIT(, 0, 0));
 }

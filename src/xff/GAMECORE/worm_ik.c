@@ -6,6 +6,26 @@
 #include "vu0.h"
 #include "gamecore/worm_ik.h"
 
+#ifdef TARGET_PC
+#define PORT_sampleTrail_1(a0, a1, a2, a3, a4) ((int (*)(int, int, int, int, float))sampleTrail)(a0, a1, a3, a4, a2)
+#else
+#define PORT_sampleTrail_1 ((TrailSample)sampleTrail)
+#endif
+#ifdef TARGET_PC
+#define PORT_turnWormJoint_2(a0, a1, a2, a3, a4, a5, a6, a7) \
+    ((void (*)(int, int, int, int, int, int, int, float))turnWormJoint)(a1, a2, a3, a4, a5, a6, a7, a0)
+#else
+#define PORT_turnWormJoint_2 ((NodeFallback)turnWormJoint)
+#endif
+#ifdef TARGET_PC
+#define charrootdyn_getCollisionDB(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))charrootdyn_getCollisionDB)(a0, a1, a2, a3, a4, a6, a5)
+#endif
+#ifdef TARGET_PC
+#define SlideCollisionFinder4DCB(a0, a1, a2, a3, a4, a5, a6, a7, a8) \
+    ((int (*)(int, int, int, float, float, int, int, int, int))SlideCollisionFinder4DCB)(a0, a1, a2, a7, a8, a3, a4, a5, a6)
+#endif
+
 static inline float clamp01(float x)
 {
     x = x <= 1.0f ? x : 1.0f;
@@ -771,15 +791,15 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
         src = (char *)((ix << 6) + (int)*(char **)(b10 + 8)) + 0x10;
         len = vu0_length3b(src);
         lay = GetLayoutClass(s2);
-        if (((TrailSample)sampleTrail)(sp, sp + 0x10, len * lay->scale[2], wk + 0x12A0, wk +
+        if (PORT_sampleTrail_1(sp, sp + 0x10, len * lay->scale[2], wk + 0x12A0, wk +
                 D_0017B8C8 * 0x50 + 0x10)) {
-            ((NodeFallback)turnWormJoint)(180.0f, (wk + D_0017B8C8 * 0x50) + 0x10, ctrl, (wk +
+            PORT_turnWormJoint_2(180.0f, (wk + D_0017B8C8 * 0x50) + 0x10, ctrl, (wk +
                     D_0017B8C8 * 0x50) - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, sp, sp + 0x10);
         } else {
             { register char *e REGPIN("$9") = wk + D_0017B8C8 * 0x50;
-            ((NodeFallback)turnWormJoint)(*(float *)(e + 0x40), e + 0x10, ctrl, e - 0x40,
+            PORT_turnWormJoint_2(*(float *)(e + 0x40), e + 0x10, ctrl, e - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, e + 0x60, 0); }
         }

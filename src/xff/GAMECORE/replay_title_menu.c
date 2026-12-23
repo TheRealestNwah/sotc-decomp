@@ -100,6 +100,9 @@ extern void _SCRStartSpriteMenuAnim(int def, int parent, int a2, int *flag, int 
 extern void OptionMenuStart(int *done, int *result);
 extern void scrRun(void);
 extern int scriptIntrSignal(int intr);
+#ifdef TARGET_PC
+#define scriptIntrSignal(...) (((void (*)())scriptIntrSignal)(__VA_ARGS__), 0)
+#endif
 extern int getGameHardMode(void);
 extern void setGameHardMode(int hard);
 extern int getSelectWeapon(void);
@@ -112,15 +115,25 @@ extern void *gcCreateScriptObj(void *func, int *work, void *ptn, int size, int a
 extern float getFadeValue(void);
 extern void fadeIn(int a0, int a1, float time);
 extern void fadeOut(int a0, float time, int a2);
+#ifdef TARGET_PC
+#define fadeOut(a0, a1, a2) ((void (*)(int, int, float))fadeOut)(a0, a2, a1)
+#endif
 extern int opflowChkLoadStart(void);
 extern int opflowChkTitleDemoStart(void);
 extern int opflowChkAbort(void);
 extern void opflowTitleDmoeEnd(void);
 extern int opflowCompareOptionData();
 extern void setNowLoadingMessageDisplayFlag(int on);
+#ifdef TARGET_PC
+#define setNowLoadingMessageDisplayFlag(a, ...) ((int (*)())setNowLoadingMessageDisplayFlag)(a, 0, 0, 0)
+#endif
 extern char *SCRGetFirstObj(void *list);
 extern char *GetScriptCharacterClass(void *obj);
 extern void SetCharacterObjDemoMotionMode(void *obj, void *motion, float rate, void *layout);
+#ifdef TARGET_PC
+#define SetCharacterObjDemoMotionMode(a0, a1, a2, a3) \
+    ((int (*)(int, int, int, float))SetCharacterObjDemoMotionMode)(a0, a1, a3, a2)
+#endif
 extern void isysRequestDeleteObj(void *obj);
 extern void FinishDemoCameraOrient(void *orient);
 extern void demoManEnd(void *starter);
@@ -147,6 +160,9 @@ extern void iosDlPushLayer(int layer);
 extern void iosDlPopLayer(void);
 extern void gsRegBegin(void);
 extern void gsReg(int reg, unsigned EE_LONG value);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern void *iosMallocAlign(void *ptn, int size, int align);
 extern void iosFree(void *p);

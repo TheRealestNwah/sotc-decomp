@@ -738,7 +738,11 @@ void SetCharacterClassMotionAddSyncMode(CharacterClass *c, void *target);
 int CharacterClassMalloc(void *ptn, CharacterClass *c, int n, int m);
 int GetCharacterObjWorkSize(CharInitParam *param);
 void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, CharacterClass *c, int node, int base);
+#ifdef TARGET_PC
+int SetCharacterObjDemoMotionMode(void *object, void *reference, void *origin, float rate);
+#else
 int SetCharacterObjDemoMotionMode(void *object, float rate);
+#endif
 int InitCharacterObj(void *object, CharInitParam *param);
 void ReleaseCharacterClassMotSyncAnim(void *object);
 void FlushCharacterObjImmediate(void *object);

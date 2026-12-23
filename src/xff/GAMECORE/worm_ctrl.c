@@ -95,6 +95,10 @@ extern WormVec *GetGeometryPointerSurfacePlane(void *);
 extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *);
 extern int coliJudgeNotWater();
 extern int widePathCollisionDirect(void *, void *, void *, float, int, int, int);
+#ifdef TARGET_PC
+#define widePathCollisionDirect(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, int, float))widePathCollisionDirect)(a0, a1, a2, a4, a5, a6, a3)
+#endif
 
 extern int _resetBaseMoveWork(void *, WormCtrl *);
 extern void _setStopCtrlModeBaseMoveWork(WormCtrl *, void *);

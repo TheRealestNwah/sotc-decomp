@@ -30,6 +30,9 @@ extern void texTransRequest(void *, int, int);
 extern void texTransRequestMulti(void *, void *, int);
 extern volatile int gsRegBegin(void);
 extern void gsReg(int, unsigned EE_LONG);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void gsRegEnd(void);
 extern void setLight(void *, void *);
 extern float *getSpecularity(void);

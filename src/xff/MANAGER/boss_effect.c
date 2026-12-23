@@ -37,6 +37,9 @@ extern void texResetVRAMRequest(int);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int, ulong64);
+#ifdef TARGET_PC
+#define gsReg(a0, a1) ((void (*)(long long, long long))gsReg)(a0, a1)
+#endif
 extern void *memset(void *, int, unsigned int);
 extern void spriteNoTexFast(int x, int y, int w, int h, u32 z, int *rgba, int abe);
 extern void spriteTexFast(int x, int y, int w, int h, u32 z, int *uv, int *rgba, int abe);

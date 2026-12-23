@@ -63,6 +63,9 @@ extern int ControlMode_PLAYER_TUMBLE_FALL;
 extern int DldSysUndefSymbol;
 extern int GetCharacterClassMotionInterpNodePosition(void *, void *, int);
 extern int IsGeoColStatus(void *, EE_LONG, EE_LONG);
+#ifdef TARGET_PC
+#define IsGeoColStatus(a0, a1, a2) ((int (*)(int, int, int))IsGeoColStatus)(a0, a1, a2)
+#endif
 extern int MotRootDyn_EDGEXZ;
 extern int SCRGetCollision(void *, Vec4 *, Vec4 *, void *);
 extern int SCRGetCollisionCallBack(char *, float *, float *, void *, EE_LONG (*)(void *), int);
@@ -70,6 +73,10 @@ extern int _SCRGetCollisionTwoBoneRay3D(void *, int, int, void *, void *, EE_LON
 /* EE passes floats in a separate register sequence. This argument order
    preserves the setup instructions for both the sweep and the wall probe. */
 extern int charrootdyn_detectCharClimbableWall(float, float, void *, void *, int, void *, void *, void *, float, float);
+#ifdef TARGET_PC
+#define charrootdyn_detectCharClimbableWall(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float, float))charrootdyn_detectCharClimbableWall)(a2, a3, a4, a5, a6, a7, a0, a1, a8, a9)
+#endif
 extern EE_LONG nico_GetGeometryPointerAttr(void *);
 extern unsigned EE_LONG *GetCollisionDBAttributeAdr(void *surface);
 extern void *GetGeometryPointerObject(void *);

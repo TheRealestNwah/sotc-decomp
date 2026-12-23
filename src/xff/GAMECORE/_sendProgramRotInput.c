@@ -17,7 +17,7 @@ typedef union {
 extern char gcGlobalVar[];
 extern int *ScriptCtrlDef_SCRGoR;
 extern int *ScriptCtrlDef_SCRGoL;
-extern ObjCharacter *GetCharacterClass(void);
+extern ObjCharacter *GetCharacterClass(PS2_VOID());
 extern ObjLayout *GetLayoutClass(int);
 extern float iosGetATan2fExact(float, float);
 extern float calcProgRotRatio(float, float, float, float, float);
@@ -116,7 +116,7 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
     float ang;
     float r;
 
-    cc = GetCharacterClass();
+    cc = GetCharacterClass(PS2_IMPLICIT(obj));
     lay = GetLayoutClass(obj);
     p = *(char **)(cc->anim);
     {

@@ -35,6 +35,9 @@ extern char *GetScriptClass(void *);
 extern char *GetScriptAnimationClass(void *);
 extern int execCondition();
 extern int execSCRBaseFunc();
+#ifdef TARGET_PC
+#define execSCRBaseFunc(...) (((void (*)())execSCRBaseFunc)(__VA_ARGS__), 0)
+#endif
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
@@ -57,7 +60,14 @@ extern void _gameFlagSet(int);
 extern void _gameFlagCls(int);
 extern void _gameWorkSet(int, int);
 extern void createScrEventDemoManager(int, int, int, int, int, int, float, int, int, int, int);
+#ifdef TARGET_PC
+#define createScrEventDemoManager(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10) \
+    ((void (*)(int, int, int, int, int, int, int, int, float, int, int))createScrEventDemoManager)(a0, a1, a2, a3, a4, a5, a7, a8, a6, a9, a10)
+#endif
 extern int bossStatStartDemo();
+#ifdef TARGET_PC
+#define bossStatStartDemo(...) (((void (*)())bossStatStartDemo)(__VA_ARGS__), 0)
+#endif
 extern void gStatGobjDispGflagSet(void *);
 extern void SCRSetCharaMotionPlaySpeedRatio(void *, float);
 extern void updateAttackWaistIKWork(void *, void *);
@@ -107,10 +117,20 @@ extern void player_SetGripDamage(int, float);
 extern void setPassageRangeData(void *, float, float);
 extern void setPerceptionParam(void *, void *);
 extern int setConditionResultBoss();
+#ifdef TARGET_PC
+#define setConditionResultBoss(...) (((void (*)())setConditionResultBoss)(__VA_ARGS__), 0)
+#endif
 extern int setConditionResultHorse();
+#ifdef TARGET_PC
+#define setConditionResultHorse(...) (((void (*)())setConditionResultHorse)(__VA_ARGS__), 0)
+#endif
 extern void setSCRAttainRange(void *, unsigned int *);
 extern void *GetCollisionResource(void *);
 extern void ChangeCollisionResourceAttribute(void *, int, int, int, int, int, int);
+#ifdef TARGET_PC
+#define ChangeCollisionResourceAttribute(a0, a1, a2, a3, a4, a5, a6) \
+    ((void (*)(int, long long, long long, long long, long long, long long, long long))ChangeCollisionResourceAttribute)(a0, a1, a2, a3, a4, a5, a6)
+#endif
 extern void setCreateTempAttain(void *work, int enabled);
 
 static int isSurfaceAttrEqual(void *surface, unsigned EE_LONG *mask);
@@ -579,7 +599,7 @@ void SCRFuncCheckColAndSendKey(void *obj, int n, int u, long long mask, long lon
     s128 *passage;
     char *res;
 
-    passage = (s128 *)getPassageWork(getSCRDataCtrlWork(), 0);
+    passage = (s128 *)getPassageWork(getSCRDataCtrlWork(PS2_IMPLICIT(obj)), 0);
     if (passage == 0)
         return;
     L.v10 = *(s128 *)(void *)GetLayoutClass(obj)->worldPos;
@@ -808,9 +828,9 @@ void SCRFuncSetSearchRadius(void *actor, float radius)
     setSearchRadius(getSCRDataCtrlWork(actor), radius);
 }
 
-void SCRFuncResetSearchRadius(void)
+void SCRFuncResetSearchRadius(PS2_VOID(void *actor))
 {
-    setSearchRadius(getSCRDataCtrlWork(), vu0_sqrt(RO_0018163C));
+    setSearchRadius(getSCRDataCtrlWork(PS2_IMPLICIT(actor)), vu0_sqrt(RO_0018163C));
 }
 
 int SCRFuncSetSpeedByHorseForWormCtrl(void *actor, float minSpeed, float defSpeed, float scale,
@@ -888,7 +908,7 @@ int SCRFuncSetDistByHorseForWormCtrl(void *obj, int b, int c, int d, int e, int 
 }
 
 /* c is pinned to $f20 so the degree constant can take $f12, as in the Original. */
-void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
+void SCRFuncSetAttainPosForEscapeToPlayer(PS2_IMPLICIT(void *actor,) float angle, float minDist)
 {
     Vec4 dir;
     Vec4 toPlayer;
@@ -903,7 +923,7 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
     int i;
     unsigned j;
 
-    ctrl = getSCRDataCtrlWork();
+    ctrl = getSCRDataCtrlWork(PS2_IMPLICIT(actor));
     hasPlayer = 0;
     path = getPathInfo(ctrl);
     vu0_axisZ(dir, ctrl->playerLayout->worldQuat);

@@ -487,9 +487,18 @@ int charrootdyn_getCyclicCollisionDetectZY(void *g, Vec4 *pos, Vec4 *quat, int n
 void ResetCharacterClassPositionMemoryInfo(void *character);
 void ResetCharacterClassDynamicsElement(char *p);
 int charrootdyn_clipNoStopCollisionFinder(int a, int b, int c, int d);
+#ifdef TARGET_PC
+int charrootdyn_slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o, float f0, float f1);
+#else
 int charrootdyn_slidecollision(void *a, void *b, void *c, void *d, void *e, void *f, char *o);
+#endif
+#ifdef TARGET_PC
+int charrootdyn_getCollisionDBwithFunc(void *a0, void *a1, void *a2, void *a3, CollAttr *attr, void *arg,
+                                       CollFilter *f, float r);
+#else
 int charrootdyn_getCollisionDBwithFunc(void *a0, void *a1, void *a2, void *a3, CollAttr *attr, void *arg,
                                        CollFilter *f);
+#endif
 void charrootdyn_getInterpVector(float *out, s128 *a, float *b, float t);
 void charrootdyn_getInterpPoint(float *out, s128 *a, float *b, float t);
 void charrootdyn_getGPPlaneInfo(Character *root, void *geometry);
@@ -515,8 +524,16 @@ int charrootdyn_addWindDynamicsToRoot(char *chr, float power, float rate);
 void charrootdyn_getPlaneYFittingVector(float *out, float *plane, float *v);
 void charrootdyn_getLocalOffsetFromParentGP(Vec4 *out, Vec4 *quat, Vec4 *offset, void *geometry);
 void charrootdyn_getCompleteFittingYQFromYDir(float *out, float *dir, float *q);
+#ifdef TARGET_PC
+int charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, void *db, float depth);
+#else
 void charrootdyn_findLocalYGeometryPoint(void *finder, float *q, float *pos, float depth);
+#endif
+#ifdef TARGET_PC
+void charrootdyn_findGlobalYGeometryPoint(void *a, void *unused, Vec4 *p, void *db, float y);
+#else
 void charrootdyn_findGlobalYGeometryPoint(void *a, void *unused, Vec4 *p, float y);
+#endif
 int charrootdyn_checkIYplane4D(int arg, char *obj, float z, float x);
 int charrootdyn_checkIYplane3D(int arg, char *obj, float z, float x);
 int charrootdyn_checkIYPlane3DWithPos(int arg, char *obj, Vec4 *pos, float z, float x);
@@ -526,7 +543,11 @@ int charrootdyn_getCompleteFittingPlaneFromStabGPWithSlopeLimit(void *plane, Vec
     int p5, float lim0, float lim1);
 void charrootdyn_getGPRelativePositionWithQ(float *out, void *geo, float *q, float *v);
 void charrootdyn_getLocalYGlobalXZOffsetFromParentGP(Vec4 *local, Vec4 *global, float *q, Vec4 *offset, void *gp);
+#ifdef TARGET_PC
+void SetCharacterClassWindDynamics(char *layout, void *vel);
+#else
 void SetCharacterClassWindDynamics(char *layout);
+#endif
 void charrootdyn_setEdgeUpperPlaneInfoFlag(void *arg0);
 void charrootdyn_resetEdgeUpperPlaneInfoFlag(void *arg0);
 void charrootdyn_setVColFindFlag(char *p, void *gp, float f);
@@ -555,7 +576,11 @@ void EnableCharacterObjMotionRootRotDynamics(void *actor);
 int charrootdyn_detectCharEdge(EdgeObj *obj, void *db, void *a2, void *a3, void *t0, void *t1, float r);
 int charrootdyn_isParentToEdge(void *arg0);
 void charrootdyn_getGPPlaneInfoByCollisionDBData(char *ch, void *db);
+#ifdef TARGET_PC
+int charrootdyn_updateCharacterClassParentGeometry(char *c, void *offset, void *local);
+#else
 int charrootdyn_updateCharacterClassParentGeometry(char *c);
+#endif
 void charrootdyn_getLocalOffsetFromParentGPwithGPCoordinate(Vec4 *out, void *geometry, Vec4 *offset);
 void charrootdyn_setFallDownLandingOffset(Character *dyn, void *pos);
 void charrootdyn_getEdgeEffectivityCheckRayPosition(void *out0, void *out1, void *out2, void *a, void *b,
@@ -569,9 +594,17 @@ int charrootdyn_memoryposition(float t, int unused, float *q, float *pos, float 
 void charrootdyn_setChainFindStatus(void *parent, int group);
 void motrootdyn_startfreefall(int arg0, int arg1);
 void motrootdyn_startfreefall_from_pendulum(void *motion, char *chara);
+#ifdef TARGET_PC
+int freefallnostab(int a, int b, int c, int d, int e, float t, float dt, float inverseDt);
+#else
 int freefallnostab(int a, int b, int c, int d, int e);
+#endif
 void motrootdyn_startmotionfall(void *motion, char *c);
+#ifdef TARGET_PC
+int motionfall(int a, int b, int c, int d, int e, float t, float dt, float inverseDt);
+#else
 int motionfall(int a, int b, int c, int d, int e);
+#endif
 void charrootdyn_resetRootDynamicsWithLowerCollisionForXZ(void *o);
 void charrootdyn_resetRootDynamicsWithLowerCollisionForXZFit(void *o);
 void motrootdyn_startcharnodeparent(void *unused, char *obj_);

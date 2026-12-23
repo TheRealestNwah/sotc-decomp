@@ -5,6 +5,7 @@
  * cross to the VAB or IIR parts. */
 #include "port.h"
 #include "kernel/sg2expcm.h"
+#include "kernel/ps2_v0.h"
 
 extern void *memset(void *, int, unsigned int);
 extern void *malloc(int size);
@@ -14,6 +15,9 @@ extern int EIntr(void);
 extern void IirFilter(void *f, int n, float *buf);
 extern void IirInit(void *);
 extern void IirParam(void *, float, float, int);
+#ifdef TARGET_PC
+#define IirParam(a0, a1, a2, a3) ((void (*)(int, int, float, float))IirParam)(a0, a3, a1, a2)
+#endif
 extern int Sg2CtrlGetTickMode(void);
 extern int Sg2StPcmSetVolume(int, int);
 extern int Sg2StPcmSetEffect(int);
@@ -854,9 +858,17 @@ void Sg2ExPcmOutputAutoFilterCtrl(int ch, int on)
     B_000E237C[ch].active = on;
 }
 
+#ifdef TARGET_PC
+int Sg2ExPcmCheckAutoFilterSeq(unsigned char *p)
+#else
 void Sg2ExPcmCheckAutoFilterSeq(void)
+#endif
 {
+#ifdef TARGET_PC
+    return ((int (*)(unsigned char *))func_0002EA68)(p);
+#else
     ((void (*)())func_0002EA68)();
+#endif
 }
 
 void Sg2ExPcmTickProc(void)

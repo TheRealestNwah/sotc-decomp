@@ -97,6 +97,10 @@ inline static void rotatePoint(void *out, void *point, void *quaternion)
 extern int DldSysUndefSymbol;
 extern int charrootdyn_detectCharClimbableWall(void *, float, float, void *, int, void *, void *,
                                                float, float, void *);
+#ifdef TARGET_PC
+#define charrootdyn_detectCharClimbableWall(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) \
+    ((int (*)(int, int, int, int, int, int, float, float, float, float))charrootdyn_detectCharClimbableWall)(a0, a3, a4, a5, a6, a9, a1, a2, a7, a8)
+#endif
 extern int charrootdyn_detectCharClimbableWallContinue(void *, void *, int, void *, void *, float,
                                                        float, void *);
 extern void *GetCollisionDBPlane(void *);

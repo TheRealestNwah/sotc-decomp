@@ -8,6 +8,14 @@
 #include "vu0_regs.h"
 #endif
 
+#ifdef TARGET_PC
+#define PORT_get_particle_parameter_blend_disp_1(a0, a1, a2, a3, a4) \
+    ((void (*)(int, int, int, int, float))get_particle_parameter_blend_disp)(a0, a1, a2, a4, a3)
+#else
+#define PORT_get_particle_parameter_blend_disp_1 \
+    ((void (*)(float *, void *, void *, float, int))get_particle_parameter_blend_disp)
+#endif
+
 /* The head of a particle geometry display's emitter list, in its class data. */
 #define PTCL_EMITTERS(display) ((EmitterNode **)((display) + 0xE8))
 
@@ -164,6 +172,10 @@ extern int ClipCollisionVariableXZSurfaceNoBottomCheck(void *, void *, void *, i
 extern void CopyCollisionFinder(char *, char *);
 extern void CopyGeometryPointer(char *, int);
 extern void GetCollisionDB(void *, int, int, Vec4 *, Vec4 *, float);
+#ifdef TARGET_PC
+#define GetCollisionDB(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, float, int, int, int))GetCollisionDB)(a0, a1, a5, a2, a3, a4)
+#endif
 extern int GetCrossPositionPlaneLine(void *, void *, void *, void *);
 extern char *GetGeoDispClass(void *);
 extern void GetGeometryPointerPosition(void *, void *);
@@ -175,6 +187,10 @@ extern void GetQuaternionFromDir(void *out, void *from, void *to, int flag);
 extern float GetScreenRadiusParticle(void *, float, float);
 extern int GetWaterSurfacePositionY(float *, char *, int, float, float);
 extern int GetWaterSurfacePositionYExtend(float, float, void *, void *, int, float, int);
+#ifdef TARGET_PC
+#define GetWaterSurfacePositionYExtend(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, float, float, float))GetWaterSurfacePositionYExtend)(a2, a3, a4, a6, a0, a1, a5)
+#endif
 extern Vec4 *GetWindVector(int, void *);
 extern int InitCollisionFinder(void *, void *, int);
 extern int IsWaterSurfaceExistAround(void *, void *, int, float, float);
@@ -221,6 +237,9 @@ extern void iosGetSinCosf(void *, float);
 extern void iosPopVu0RegistersFromWork(char *);
 extern void iosPushVu0RegistersToWork(char *);
 extern void iosRotMatrixAxis(float *, float, float *, int);
+#ifdef TARGET_PC
+#define iosRotMatrixAxis(a0, a1, a2, a3) ((void (*)(int, int, int, float))iosRotMatrixAxis)(a0, a2, a3, a1)
+#endif
 extern void iosRotMatrixFromDirection(void *, void *, void *, int);
 extern void iosRotMatrixZ(Matrix *, float);
 extern void iosScaleMatrix(float *, float, float, float);
@@ -1949,7 +1968,7 @@ void disp_particle_emitter(Emitter *e, PtclLod *b, void *c)
             float *bq = blend;
 
             ASM_BARRIER("" : "+r"(bq));
-            ((void (*)(float *, void *, void *, float, int))get_particle_parameter_blend_disp)(bq, b, c, e->blendRatio,
+            PORT_get_particle_parameter_blend_disp_1(bq, b, c, e->blendRatio,
                                                                                                 e->lod);
         }
         get_world_matrixSR(m, &e->dir, b, (void *)1);
@@ -3088,12 +3107,20 @@ void init_particle_effect_lod(PtclLod *effect)
     }
 }
 
+#ifdef TARGET_PC
+int is_emitter_need_disp(Emitter *e, void *lod)
+#else
 int is_emitter_need_disp(Emitter *e)
+#endif
 {
     if (e != 0 && e->works.num > 0) {
         /* Keeps $v0 live on the fall-through, so the branch is "likely" as in the Original. */
         ASM_BARRIER("" : : "r"(e->works.num));
+#ifdef TARGET_PC
+        if (((int (*)(Emitter *, PtclLod *))func_000BFF48)(e, (PtclLod *)lod) == 0 && e->alpha > 0.0f)
+#else
         if (((int (*)(void))func_000BFF48)() == 0 && e->alpha > 0.0f)
+#endif
             return 1;
     }
     return 0;

@@ -14,6 +14,10 @@ extern void *get_cur_camera_target(void *);
 extern void glColor4f(float, float, float, float);
 extern void DebugDispRadiusIndicator(void *, float, int);
 extern void GetCollisionDB(void *, int *, int, void *, void *, float);
+#ifdef TARGET_PC
+#define GetCollisionDB(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, float, int, int, int))GetCollisionDB)(a0, a1, a5, a2, a3, a4)
+#endif
 
 extern VuColiDisp B_00183B30;
 extern char rootPtn[];
@@ -57,6 +61,10 @@ extern void transMicroCode(int);
 extern void ptclmanBegin(void);
 extern void ptclmanBuildMatPacket(int, float, float);
 extern void ptclmanBuildEnvPacket(void *, float, int, void *, int, int);
+#ifdef TARGET_PC
+#define ptclmanBuildEnvPacket(a0, a1, a2, a3, a4, a5) \
+    ((void (*)(int, int, int, int, int))ptclmanBuildEnvPacket)(a0, a2, a3, a4, a5)
+#endif
 extern void ptclmanBuildVtxPacket(char *, int);
 extern void ptclmanEnd(void);
 

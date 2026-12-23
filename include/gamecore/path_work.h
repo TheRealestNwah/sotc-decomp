@@ -1,6 +1,7 @@
 #ifndef GAMECORE_PATH_WORK_H
 #define GAMECORE_PATH_WORK_H
 
+#include "port.h"
 #include "common.h"
 #include "user_path.h"
 
@@ -190,8 +191,8 @@ void allResetLineAttr(char *w);
 void setEventLinePrio(char *w, int id, int prio);
 void setEventLineDir(void *obj, int id, unsigned int mode);
 int chkAttainExecLayout(int a, int b, int c, int d);
-int chkAttainExecOffsetRadius(int a, int b, int c, int d);
-int chkAttainExecOffsetPos(int a, int b, int c, int d);
+int chkAttainExecOffsetRadius(int a, int b, int c, int d PS2_IMPLICIT(, float ext));
+int chkAttainExecOffsetPos(int a, int b, int c, int d PS2_IMPLICIT(, int e));
 void resetPassageWork(void *arg0);
 int pathDetectCollision(void *path, Vec4f *out, float *from, float *to, void *obj);
 int pathDetectCollision2(void *path, Vec4f *out, float *from, float *to, void *obj);

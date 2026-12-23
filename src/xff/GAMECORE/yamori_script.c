@@ -89,6 +89,10 @@ extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern void updateScriptDataSystem(void *);
 extern char *GetDamageClass(void *);
 extern int nico_GetCharacterAttackedGPAttr(void *, int);
+#ifdef TARGET_PC
+#define nico_GetCharacterAttackedGPAttr(a0, a1) \
+    ((long long (*)(int, long long))nico_GetCharacterAttackedGPAttr)(a0, a1)
+#endif
 extern void scrRunM(int);
 extern int iosCreatePartition(void *, int);
 extern char *GetScriptCharacterClass(void *);
@@ -104,6 +108,9 @@ extern void initScriptDataSystem(void *, int);
 extern void *GetSCRCharaAIWorkPtr(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern int equipmentInvisibilityCloak(void);
+#ifdef TARGET_PC
+#define equipmentInvisibilityCloak(...) ((int (*)())equipmentInvisibilityCloak)(0, 0, 0, 0)
+#endif
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern int CheckPositionInsideOfJudgeVolumeObject(void *, void *, void *, s128 *);
 extern void GetVolumeClippedTargetPos(s128 *, void *, void *, s128 *);
@@ -113,7 +120,12 @@ extern float iosGetATan2fExact(float, float);
 extern void iosRotMatrixY(Vec4 *, float);
 extern int GetDebugDispType(void);
 extern void glColor4f(float, float, float, float);
+#ifdef TARGET_PC
+extern void DebugDispRadiusIndicator(float *, float, int);
+#define DebugDispRadiusIndicator(a, b, c) DebugDispRadiusIndicator(a, c, b)
+#else
 extern void DebugDispRadiusIndicator(float *, int, float);
+#endif
 extern ObjLayout *GetLayoutClass(void *);
 extern void analyzeMotionProperty(void *, char *, float *, float *, int, float, float);
 extern void setAttainMotScaleSlowLegCtrlWork(char *, float);
@@ -136,6 +148,9 @@ extern int getPassageNum(int);
 extern char *getPassageWork(int, int);
 extern int getPathColiGroup(int);
 extern int setAttainmentPosAndDir(int, void *, void *);
+#ifdef TARGET_PC
+#define setAttainmentPosAndDir(...) (((void (*)())setAttainmentPosAndDir)(__VA_ARGS__), 0)
+#endif
 extern int memcmp(const void *, const void *, unsigned int);
 extern void setPosGazeCtrlWork(void *, void *);
 extern void setAttainmentPosAndDirAndLock(void *, Vec4 *, Vec4 *);
@@ -149,8 +164,8 @@ static void launch_missile_from_node(void *obj, VecQ *tgt, int node);
 static void yamoriNopShiftCallBack(void);
 static void yamoriShotShiftCallBack(void *obj);
 
-#define GetSCRCharaAIWorkPtrNoArg ((void *(*)(void))GetSCRCharaAIWorkPtr)
-#define GetLayoutClassNoArg ((char *(*)(void))GetLayoutClass)
+#define GetSCRCharaAIWorkPtrNoArg ((void *(*)(PS2_VOID()))GetSCRCharaAIWorkPtr)
+#define GetLayoutClassNoArg ((char *(*)(PS2_VOID()))GetLayoutClass)
 #define CharaCtrlSetScriptCtrlStatus3 ((void (*)(int, int, unsigned int))CharaCtrlSetScriptCtrlStatus)
 
 static inline void focusClipped(void *obj, CharaAIWork *ai, s128 *p, char *work)
@@ -1032,7 +1047,7 @@ static void yamoriGetWallPoint(void *obj, float *out, int useMap, int ev)
     int sec, band, j;
 
     sec = 0;
-    ai = GetSCRCharaAIWorkPtrNoArg();
+    ai = GetSCRCharaAIWorkPtrNoArg(PS2_IMPLICIT(obj));
     w = getSCRDataCtrlWork(obj);
     org = RO_00180DB0;
     step = 7.5f;
@@ -1127,7 +1142,7 @@ void SCRFuncYamoriBProgramRotForWindAttack(void *obj, int b, int c, int d, int e
     char *anim;
     ObjLayout *lay;
 
-    ai = GetSCRCharaAIWorkPtrNoArg();
+    ai = GetSCRCharaAIWorkPtrNoArg(PS2_IMPLICIT(obj));
     w = getSCRDataCtrlWork(obj);
     anim = (char *)GetCharacterClass(obj) + 0x1C0;
     lay = GetLayoutClass(obj);
@@ -1346,7 +1361,7 @@ void SCRFuncYamoriBSendKLeftStandUpLey(int obj, int a1, int a2, int a3, int a4, 
     float v[4] __attribute__((aligned(16)));
     float out[4] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
-    char *lay = GetLayoutClassNoArg();
+    char *lay = GetLayoutClassNoArg(PS2_IMPLICIT(obj));
     float *pa;
     float *pb;
 
@@ -1421,7 +1436,7 @@ int SCRFuncYamoriBSetAttainPointForWindAttack(void *obj, float f)
     float d;
     register char *p7 REGPIN("$2");
 
-    ai = GetSCRCharaAIWorkPtrNoArg();
+    ai = GetSCRCharaAIWorkPtrNoArg(PS2_IMPLICIT(obj));
     data = getSCRDataCtrlWork(obj);
     r0 = *(int *)(ai + 0x41C8);
     if (r0 != 0)
@@ -1710,7 +1725,7 @@ void SCRFuncYamoriBSetAttackPosAndGazePosMain(void *obj, int a1, int a2, float f
     float f1;
     int bits;
 
-    ai = GetSCRCharaAIWorkPtrNoArg();
+    ai = GetSCRCharaAIWorkPtrNoArg(PS2_IMPLICIT(obj));
     data = getSCRDataCtrlWork(obj);
     chr = GetCharacterClass(obj);
     L.center = RO_00180DD0;

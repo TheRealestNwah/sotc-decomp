@@ -1,5 +1,6 @@
 /* The GAMECORE Namazu boss Source group (NamazuInitFunc .. nico_snakeCBossStart). */
 
+#include "port.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/namazu.h"
@@ -34,6 +35,10 @@ extern void SCRExecBossPreProcess(int);
 extern void _SCRPlayLWSWithTargetAttackedPoint(int, int);
 extern int isysGetThisSubThread(void);
 extern int nico_GetCharacterAttackedGPAttr(int, int);
+#ifdef TARGET_PC
+#define nico_GetCharacterAttackedGPAttr(a0, a1) \
+    ((long long (*)(int, long long))nico_GetCharacterAttackedGPAttr)(a0, a1)
+#endif
 extern void scrRunM(int);
 extern void updateScriptDataSystem(int);
 extern char rootPtn[];
@@ -51,7 +56,7 @@ extern void initScriptDataSystem(void *, int);
 extern void getWormIKWork(void *);
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_MIDDLE;
 extern int SCRModeStatus_SNAKE_ROUTE_PATROL_TAKE_OFF;
-extern ObjLayout *GetLayoutClass(void);
+extern ObjLayout *GetLayoutClass(PS2_VOID());
 extern SCRWork *getSCRDataCtrlWork(void *);
 
 static void namazuBossSetCamera(void *obj);
@@ -180,7 +185,7 @@ void nico_snakeCBossStart(void)
 
 static void namazuBossSetCamera(void *obj)
 {
-    LayoutClass *l = GetLayoutClass();
+    LayoutClass *l = GetLayoutClass(PS2_IMPLICIT(obj));
     SCRWork *w = getSCRDataCtrlWork(obj);
 
     l->mode = 0;

@@ -60,8 +60,16 @@ extern void iosTransMatrixF(void *, void *, float, float, float);
 extern void iosMulRotMatrixYInt16(void *, void *, int);
 extern void iosMulRotMatrixXInt16(void *, void *, int);
 extern int getClothDynamics(void *, void *, float, float, int, void *, void *);
+#ifdef TARGET_PC
+#define getClothDynamics(a0, a1, a2, a3, a4, a5, a6) \
+    ((int (*)(int, int, int, int, int, float, float))getClothDynamics)(a0, a1, a4, a5, a6, a2, a3)
+#endif
 extern void SetGeometryPointerNodePosState(GeometryPointer *, void *, int, float *, void *);
 extern void SetClothSingleFixedChainLeafFixGeometryPointer(Cloth *, GeometryPointer *);
+#ifdef TARGET_PC
+#define SetClothSingleFixedChainLeafFixGeometryPointer(a, b) \
+    ((void (*)(void *, void *, int, int))SetClothSingleFixedChainLeafFixGeometryPointer)(a, b, 0, 0)
+#endif
 extern void SetClothSingleFixedChainLeafFixNodeOffset(void *, int);
 extern void SetClothWorkDispFlag(void *, int, int);
 extern void ParentLayoutObj(void *, GeometryPointer *);
@@ -711,7 +719,7 @@ void nico_execHorseCloth(int unused, int a1, float f23, float f22)
     int n;
     int i;
 
-    lay = GetLayoutClass();
+    lay = GetLayoutClass(PS2_IMPLICIT(unused));
     iosTransMatrixF(L.anchors[0].matrix, ((PU *)&lay->matrices)->p + 0x5C0, 0.0f, 0x1.47ae1p-5f, 0x1.999998p-5f);
     iosMulRotMatrixXInt16(L.anchors[0].matrix, L.anchors[0].matrix, 0xB00);
     vu0_invert(L.anchors[0].inverse, L.anchors[0].matrix);
@@ -919,7 +927,7 @@ void nico_execMinotaurC_Cloth(int unused, int a1, float f25, float f24)
     float h;
     int n;
 
-    lay = GetLayoutClass();
+    lay = GetLayoutClass(PS2_IMPLICIT(unused));
     L.count = 2;
     z = 0.0f;
     nz = -z;
@@ -970,7 +978,7 @@ void nico_execMinotaurA_Cloth(int unused, int a1, float f25, float f24)
     float h;
     int n;
 
-    lay = GetLayoutClass();
+    lay = GetLayoutClass(PS2_IMPLICIT(unused));
     L.count = 2;
     z = 0.0f;
     nz = -z;
@@ -1239,7 +1247,7 @@ void nico_execGuardACloth(int unused, int a1, float f24, float f23)
     register Cloth *p REGPIN("$17");
     int n;
 
-    lay = GetLayoutClass();
+    lay = GetLayoutClass(PS2_IMPLICIT(unused));
     L.count = -1;
     if (lay->hasParent != 0) {
         int geo = GetGeometryPointerObject(lay->parentPoint);
@@ -1361,7 +1369,7 @@ void nico_execHorseBriddle(int arg0, int arg1, float f0, float f1)
         float inv[16];
         float params[4];
     } w __attribute__((aligned(16)));
-    ObjLayout *lay = GetLayoutClass();
+    ObjLayout *lay = GetLayoutClass(PS2_IMPLICIT(arg0));
     ClothWork *list;
     Cloth *cloth;
     int i;
