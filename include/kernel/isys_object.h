@@ -52,5 +52,16 @@ void isysSetObjImmediateDeleteFunc(Object *object, void (*func)(Object *));
 void isysRequestDeleteObj(Object *object);
 void isysInitGroup(GroupHead *head);
 void isysAddGroupWithLinkParamNoWait(Object *object, GroupHead *group, int unused, int data);
+void isysObjDeleteLock(Object *object);
+void isysObjDeleteUnLock(Object *object);
+SysGroup *isysGroupForNext(SysGroup *group, int reserved);
+SysGroup *isysGroupForNextForce(SysGroup *group);
+void isysGroupForExit(Object *object, int reserved);
+void isysInitObjSystem(void);
+int isysGetLinkNum(void);
+int isysGetLinkMax(void);
+int isysGetObjIdentifierByObj(Object *object);
+SysGroup *isysGetGroupSrhNext(SysGroup *group);
+void isysObjWaitSema(void);
 
 #endif /* KERNEL_ISYS_OBJECT_H */

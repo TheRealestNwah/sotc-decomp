@@ -4,12 +4,13 @@
 typedef struct Letter {
     void *data;
     struct Letter *next;
+    struct Letter *prev;
 } Letter;
 
 typedef struct {
     int count;
     Letter *head;
-    int pad8;
+    Letter *tail;
     Letter *cur;
     Letter *next;
 } Post;
@@ -21,5 +22,7 @@ int get_total_letter_in_post(Post *p);
 void open_letter_post(Post *p);
 void *get_next_letter_in_post(Post *p);
 void close_letter_post(Post *p);
+void push_back_letter_in_post(int *post, int *letter);
+void discard_selecting_letter_in_post(Post *post);
 
 #endif /* KERNEL_LETTER_POST_H */
