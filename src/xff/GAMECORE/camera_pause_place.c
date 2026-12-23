@@ -74,8 +74,8 @@ static float get_pose_ratio_camera_pause_rise(unsigned int *s);
 static float get_roll_ratio_camera_pause_rise(unsigned int *s);
 static void get_end_angle_camera_pause_rise(Quad *out, float *dir);
 static float get_key_value_camera_pause_rise(Key *tab, int n, float *s);
-static void update_hit_region_camera_place_status(char *c, char *cam, void *x, float dt);
-static void update_on_boss_col_attr_camera_place_status(char *c, char *arg1, float dt);
+static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *cam, void *x, float dt);
+static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, char *arg1, float dt);
 static void reset_on_boss_col_attr_camera_place_status();
 
 /* The second, unused operand ranks the pointer first for $v0, as in the Original. */
@@ -265,7 +265,7 @@ static float get_key_value_camera_pause_rise(Key *tab, int n, float *s)
                                      GAMEUTIL_get_dist_ratio(s[1], tab[i - 1].x, tab[i].x));
 }
 
-static void update_hit_region_camera_place_status(char *c, char *cam, void *x, float dt)
+static void update_hit_region_camera_place_status(CameraPlaceStatus *c, char *cam, void *x, float dt)
 {
     void *tgt = CAM_get_target_obj(cam + 0x15AC);
     float noise = GAMEUTIL_get_object_move_noise(tgt);
@@ -273,10 +273,10 @@ static void update_hit_region_camera_place_status(char *c, char *cam, void *x, f
     void *reg;
     int change;
 
-    *(void **)(c + 0xC) = is_this_camera_region_alive(*(void **)(c + 0xC), *(int *)(c + 0x10));
-    if (get_region_type_camera_region(*(void **)(c + 0xC)) == 1 && noise < get_hit_region_ofst_camera_region(*(void **)(c + 0xC)))
-        noise = get_hit_region_ofst_camera_region(*(void **)(c + 0xC));
-    f = c + 0xD0;
+    c->x00C = is_this_camera_region_alive(c->x00C, c->x010);
+    if (get_region_type_camera_region(c->x00C) == 1 && noise < get_hit_region_ofst_camera_region(c->x00C))
+        noise = get_hit_region_ofst_camera_region(c->x00C);
+    f = c->x0D0;
     GAMEUTIL_set_parameter_col_plane_info_filter(f, noise, 2.0f);
     GAMEUTIL_doit_col_plane_info_filter(f, cam + 0x27B0, dt);
     {
@@ -284,31 +284,31 @@ static void update_hit_region_camera_place_status(char *c, char *cam, void *x, f
 
         change = 1;
 
-        reg = get_apply_camera_region(tgt, *(int *)(f + 8), *(unsigned long *)(f + 0x10), *(void **)(c + 0xC), co, GAMEUTIL_is_boss_booting());
+        reg = get_apply_camera_region(tgt, *(int *)(f + 8), *(unsigned long *)(f + 0x10), c->x00C, co, GAMEUTIL_is_boss_booting());
     }
-    if (*(void **)(c + 0xC) != 0 && *(void **)(c + 0xC) != reg) {
-        if (get_priority_camera_region(*(void **)(c + 0xC)) >= get_priority_camera_region(reg)) {
-            *(float *)(c + 0x14) += dt;
-            if (*(float *)(c + 0x14) <= get_change_grace_time_camera_region(*(void **)(c + 0xC)))
+    if (c->x00C != 0 && c->x00C != reg) {
+        if (get_priority_camera_region(c->x00C) >= get_priority_camera_region(reg)) {
+            c->x014 += dt;
+            if (c->x014 <= get_change_grace_time_camera_region(c->x00C))
                 change = 0;
         }
     }
     if (change == 1) {
-        *(void **)(c + 0xC) = reg;
-        *(float *)(c + 0x14) = 0.0f;
+        c->x00C = reg;
+        c->x014 = 0.0f;
     }
-    if (*(void **)(c + 0xC) != 0)
-        *(int *)(c + 0x10) = get_manage_object_id_camera_region(*(void **)(c + 0xC));
+    if (c->x00C != 0)
+        c->x010 = get_manage_object_id_camera_region(c->x00C);
     else
-        *(int *)(c + 0x10) = -1;
+        c->x010 = -1;
 }
 
 /* The share-array count goes to memory from its own local; the scan is guarded by found < n (found is
  * still 0, in $s4; the unused asm operand keeps it live so the test result goes to $v0) and counts down
  * over a pointer copy. */
-static void update_on_boss_col_attr_camera_place_status(char *c, char *arg1, float dt)
+static void update_on_boss_col_attr_camera_place_status(CameraPlaceStatus *c, char *arg1, float dt)
 {
-    char *f = c + 0x150;
+    char *f = c->x150;
     register long best __asm__("$19");
     float bestw;
     register int found __asm__("$20") = 0;
@@ -320,22 +320,22 @@ static void update_on_boss_col_attr_camera_place_status(char *c, char *arg1, flo
     st = *(int *)(f + 8);
     if (st == 1 && (*(long *)(f + 0x10) & 1L) == 1) {
         obj = (int)GAMEUTIL_get_boss_obj();
-        *(int *)(c + 0x18) = obj;
+        c->x018 = obj;
         if (obj != 0) {
-            best = *(long *)(c + 0xC0);
-            if (*(int *)(c + 0x1B0) == st) {
+            best = c->x0C0;
+            if (c->x1B0 == st) {
                 float *p;
                 int n;
                 int i;
 
                 bestw = -1.0f;
                 { int m = GetCollisionCameraAttributeShareArrayNumber(*(int *)(f + 0x50));
-                *(int *)(c + 0x1C) = m;
+                c->x01C = m;
                 if (m >= 0xB)
                     __asm__ __volatile__("break 0"); }
-                GetCollisionCameraAttributeShareArray(c + 0x20, *(int *)(f + 0x50));
-                p = (float *)(c + 0x20);
-                n = *(int *)(c + 0x1C);
+                GetCollisionCameraAttributeShareArray(c->x020, *(int *)(f + 0x50));
+                p = (float *)(c->x020);
+                n = c->x01C;
                 if (found < n) {
                     __asm__("" : : "r"(found));
                     { float *q = p; i = n;
@@ -349,14 +349,14 @@ static void update_on_boss_col_attr_camera_place_status(char *c, char *arg1, flo
                     }
                 }
             }
-            *(long *)(c + 0xC0) = best;
+            c->x0C0 = best;
             found = 1;
         }
     }
     if (found == 0) {
-        *(int *)(c + 0x1C) = 0;
-        *(long *)(c + 0xC0) = -1;
-        *(int *)(c + 0x18) = 0;
+        c->x01C = 0;
+        c->x0C0 = -1;
+        c->x018 = 0;
     }
 }
 
@@ -575,9 +575,9 @@ int act_look_at_ofst_cut_camera_place_status(CamRegion *r)
     return 0;
 }
 
-static void reset_on_boss_col_attr_camera_place_status(char *p)
+static void reset_on_boss_col_attr_camera_place_status(CameraPlaceStatus *p)
 {
-    *(int *)(p + 0x18) = 0;
-    *(int *)(p + 0x1C) = 0;
-    *(long *)(p + 0xC0) = -1;
+    p->x018 = 0;
+    p->x01C = 0;
+    p->x0C0 = -1;
 }
