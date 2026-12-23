@@ -156,6 +156,34 @@ static void test_matrices(void)
     CHECK(memcmp(m, inv, sizeof m) == 0);
 }
 
+/* The operations only Game code's own asm uses. */
+static void test_register_ops(void)
+{
+    Vu0Reg a = {{2.5f, -3.0f, 0.5f, -1.0f}}, d = a;
+    int bits[4];
+
+    vu0_max(&d, VU0_X | VU0_Y, a, VF(0));
+    CHECK(d.f[0] == 2.5f && d.f[1] == 0.0f && d.f[2] == 0.5f);
+    vu0_mini(&d, VU0_X, a, VF(0));
+    CHECK(d.f[0] == 0.0f);
+    vu0_ftoi(&d, VU0_XYZW, a, 4);
+    memcpy(bits, &d, 16);
+    CHECK(bits[0] == 40 && bits[1] == -48 && bits[2] == 8 && bits[3] == -16);
+    vu0_itof(&d, VU0_XYZW, d, 4);
+    CHECK(memcmp(&d, &a, 16) == 0);
+    vu0_divq(1.0f, 0.0f);
+    CHECK(vu0_q == FLT_MAX);
+    vu0_divq(-1.0f, 4.0f);
+    CHECK(vu0_qreg().f[3] == -0.25f);
+    vu0_clip = 0;
+    vu0_clipw(a, a); /* |w| = 1: x > 1, y < -1 */
+    CHECK(vu0_clip == 0x09);
+    vu0_clipw(VF(0), a);
+    CHECK(vu0_clip == 0x09 << 6);
+    vu0_rnext(&d, VU0_X);
+    CHECK(d.f[0] >= 1.0f && d.f[0] < 2.0f);
+}
+
 int main(void)
 {
     test_componentwise();
@@ -163,5 +191,6 @@ int main(void)
     test_normalize();
     test_rotations();
     test_matrices();
+    test_register_ops();
     return check_finish("test_vu0");
 }

@@ -18,6 +18,8 @@
 Vu0Reg vu0_vf[32] = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
 Vu0Reg vu0_acc;
 float vu0_q;
+int vu0_clip;
+unsigned vu0_r = 0x3F800000;
 
 /* vf5 = a, vf6 = b */
 static void load56(const void *a, const void *b)
