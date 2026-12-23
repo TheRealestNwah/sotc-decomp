@@ -25,7 +25,7 @@ static void func_000D7CA0(EtcCond *st);
 static void func_000D7CC8(EtcCond *st);
 static void func_000D7CE8(EtcCond *st, void *target, void *cam, void *player);
 
-void doit_camera_etc_condition(EtcCond *st, char *cam, void *coll, float dt)
+void doit_camera_etc_condition(EtcCond *st, GameCamera *cam, void *coll, float dt)
 {
     char *tc;
     char *sub;
@@ -44,8 +44,8 @@ void doit_camera_etc_condition(EtcCond *st, char *cam, void *coll, float dt)
         func_000D7CC8(st);
         return;
     }
-    tc = cam + 0x15AC;
-    sub = cam + 0x1370;
+    tc = (char *)cam + 0x15AC;
+    sub = (char *)cam + 0x1370;
     tgt = CAM_get_target_obj(tc);
     lay = GetLayoutClass(tgt);
     func_000D7CE8(st, tgt, tc, coll);
