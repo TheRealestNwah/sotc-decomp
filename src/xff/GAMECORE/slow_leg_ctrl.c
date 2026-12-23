@@ -1,4 +1,5 @@
 #include "vu0.h"
+#include "gamecore/slow_leg_ctrl.h"
 
 extern int *DldSysUndefSymbol;
 extern void analyzeMotionProperty(int, int, void *, void *, void *, float, float);
@@ -17,64 +18,15 @@ typedef union { float f; unsigned int u; } U;
 #define I(o) (*(int *)(w + (o)))
 #define SF(o) (*(float *)(s + (o)))
 /* Per-frame update of the slow-leg move controller: builds a base-move work block on the stack, turns the character quaternion into a matrix and its inverse, steers by direct input, then either keeps the passage target, clears it (no target), or checks whether the layout target is reached; when not reached it re-checks from the work position with the layout block temporarily swapped, picks the motion with func_0010E5A8 and applies scale. The matrix pointer is pinned to v1 so the quaternion pointer takes v0 like the Original. The x1C4 store goes through a union with long so it aliases the layout block's ld/sd copy and stays before the restore. */
-typedef int s128 __attribute__((mode(TI)));
-typedef struct {
-    int x[4];
-    char *q[4];
-} __attribute__((aligned(8))) Blk;
-typedef struct {
-    char pad0[0xC];
-    s128 *target;
-    int x10;
-    char *chr;
-    int x18;
-    char pad1C[4];
-    float mat[4][4] __attribute__((aligned(16)));
-    float inv[4][4] __attribute__((aligned(16)));
-    char padA0[4];
-    float a4;
-    char padA8[0xCC - 0xA8];
-    void *owner;
-    char padD0[0x158 - 0xD0];
-    float x158;
-    float x15C;
-    float x160;
-    char pad164[0x190 - 0x164];
-    s128 pos;
-    Blk blk;
-    int x1C0;
-    float x1C4;
-    char pad1C8[0x1D8 - 0x1C8];
-    int x1D8;
-    char pad1DC[0x1F0 - 0x1DC];
-} Tmp;
-typedef struct {
-    char pad0[4];
-    int x4;
-    char pad8[8];
-    s128 x10;
-    int x20;
-    char pad24[0x40 - 0x24];
-    float x40;
-} Ctrl;
-typedef struct {
-    char pad0[0xA8];
-    int xA8;
-    char padAC[0xE0 - 0xAC];
-    int xE0;
-    float xE4;
-    char padE8[0x3E0 - 0xE8];
-    Blk blk;
-} Lay;
 extern s128 fltMaxVector;
-extern void _initBaseMoveTmpWork(void *, Tmp *, Ctrl *, Lay *);
+extern void _initBaseMoveTmpWork(void *, SlowLegTmp *, SlowLegCtrl *, Lay *);
 extern void iosInverseMatrix(void *, void *);
 extern void SCRCharaTurnDirectInput(void *, float);
-extern int _compPassagePos(Tmp *);
-static int func_0010E5A8(Tmp *, int, int);
+extern int _compPassagePos(SlowLegTmp *);
+static int func_0010E5A8(SlowLegTmp *, int, int);
 extern int setLockPassageWork(Lay *, int);
 extern int chkAttainExecLayout(Lay *, s128 *, int, char *);
-extern void _setAttainFlagBaseMoveWork(Ctrl *, int);
+extern void _setAttainFlagBaseMoveWork(SlowLegCtrl *, int);
 static inline void quatToMatrix(float *out, float *quat)
 {
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
@@ -162,12 +114,12 @@ typedef union {
 extern float calcAngleTime(float, float, float, float);
 extern void PredictMotionGeometryPotentialWithScaleElem(void *, float *, int, int, float, float);
 
-static void func_0010DF90(char *w);
-static void func_0010FB98(char *o, float *r, float f);
-static float func_0010FB70(char *a, float x);
-static void func_0010F110(char *c, int mode, float ang);
+static void func_0010DF90(SlowLegTmp *w);
+static void func_0010FB98(SlowLegTmp *o, float *r, float f);
+static float func_0010FB70(SlowLegTmp *a, float x);
+static void func_0010F110(SlowLegTmp *c, int mode, float ang);
 static void func_0010F338(Obj *o);
-static void func_0010F710(char *c, int mode);
+static void func_0010F710(SlowLegTmp *c, int mode);
 static void func_0010FA18(int obj, char *w);
 static void func_0010FA88(char *p);
 static void func_0010FA90(char *p, u_long128 *target);
@@ -234,11 +186,11 @@ void createSlowLegCtrlWork(int mot, char *w, unsigned int *h)
     }
 }
 
-void updateSlowLegCtrlWork(void *th, Ctrl *ctrl, Lay *lay, int arg3)
+void updateSlowLegCtrlWork(void *th, SlowLegCtrl *ctrl, Lay *lay, int arg3)
 {
-    Tmp w;
-    Tmp *p = &w;
-    Tmp *b = &w;
+    SlowLegTmp w;
+    SlowLegTmp *p = &w;
+    SlowLegTmp *b = &w;
     Blk save;
     int r;
 
@@ -253,29 +205,29 @@ void updateSlowLegCtrlWork(void *th, Ctrl *ctrl, Lay *lay, int arg3)
     }
     vu0_invert(b->mat[0], b->mat[0]);
     iosInverseMatrix(b->inv, b->mat);
-    ((void (*)(Tmp *))func_0010DF90)(p);
+    ((void (*)(SlowLegTmp *))func_0010DF90)(p);
     SCRCharaTurnDirectInput(th, 0.0f);
     if (_compPassagePos(p) != 0) {
         ctrl->x10 = *b->target;
-        ((void (*)(Ctrl *))func_0010FA88)(ctrl);
+        ((void (*)(SlowLegCtrl *))func_0010FA88)(ctrl);
     }
     if (ctrl->x4 == 0) {
         ctrl->x10 = fltMaxVector;
-        ((void (*)(Ctrl *))func_0010FA88)(ctrl);
+        ((void (*)(SlowLegCtrl *))func_0010FA88)(ctrl);
         p->x160 = ctrl->x40;
         ctrl->x40 = 1.0f;
     } else if (b->target != 0) {
         if (b->x10 != 0) {
-            ((void (*)(Tmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
+            ((void (*)(SlowLegTmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
             {
                 int m = func_0010E5A8(p, 0, 0);
                 if (0.0f < b->a4)
-                    ((void (*)(Tmp *, int, float))func_0010F110)(p, m, p->x158);
-                ((void (*)(Tmp *, int))func_0010F710)(p, m);
+                    ((void (*)(SlowLegTmp *, int, float))func_0010F110)(p, m, p->x158);
+                ((void (*)(SlowLegTmp *, int))func_0010F710)(p, m);
             }
         } else {
             Blk *bp;
-            ((void (*)(Tmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
+            ((void (*)(SlowLegTmp *, s128 *, int))func_0010FA90)(p, &p->pos, 0);
             setLockPassageWork(lay, 1);
             bp = &lay->blk;
             r = chkAttainExecLayout(lay, b->target, b->x18, b->chr);
@@ -295,49 +247,49 @@ void updateSlowLegCtrlWork(void *th, Ctrl *ctrl, Lay *lay, int arg3)
                 }
                 {
                     int m = func_0010E5A8(p, 1, r);
-                    ((void (*)(Tmp *, int))func_0010F710)(p, m);
+                    ((void (*)(SlowLegTmp *, int))func_0010F710)(p, m);
                     if (0.0f < b->a4)
-                        ((void (*)(Tmp *, int, float))func_0010F110)(p, m, p->x158);
+                        ((void (*)(SlowLegTmp *, int, float))func_0010F110)(p, m, p->x158);
                 }
             }
         }
     } else {
         p->x160 = 1.0f;
     }
-    ((void (*)(Tmp *))func_0010F338)(p);
+    ((void (*)(SlowLegTmp *))func_0010F338)(p);
 }
 
-static void func_0010DF90(char *w)
+static void func_0010DF90(SlowLegTmp *w)
 {
     Vec4 d0, d1, d2, d3, p, q, e, pos, rot, end;
     int idx;
     char *own;
     char *m;
 
-    *(int *)(w + 0x164) = 0;
-    own = *(char **)(w + 0xCC);
-    vu0_clear(w + 0x170);
-    *(int *)(w + 0x1C0) = 0;
-    *(Blk_func_0010DF90 *)(w + 0x1A0) = *(Blk_func_0010DF90 *)(*(char **)(w + 4) + 0x3E0);
-    if (*(void **)(w + 0xC) == 0)
+    w->x164 = 0;
+    own = w->owner;
+    vu0_clear(w->x170);
+    w->x1C0 = 0;
+    *(Blk_func_0010DF90 *)((char *)w + 0x1A0) = *(Blk_func_0010DF90 *)(w->x4 + 0x3E0);
+    if (((void *)w->target) == 0)
         return;
-    if (*(void **)(w + 0x10) != 0) {
-        (*(Q4 *)(w + 0x190)).q = (**(Q4 **)(w + 0xC)).q;
-        vu0_sub4(d0, w + 0x190, *(char **)(w + 4) + 0x30);
-        vu0_sub4(d1, *(void **)(w + 0x10), w + 0x190);
+    if (*(void **)&w->x10 != 0) {
+        (*(Q4 *)((char *)w + 0x190)).q = (*((Q4 *)w->target)).q;
+        vu0_sub4(d0, (char *)&w->pos, w->x4 + 0x30);
+        vu0_sub4(d1, *(void **)&w->x10, (char *)&w->pos);
     } else {
-        if (calcAttainPosForAttainRange(w, &idx, p, q, *(void **)(w + 0xC), *(int *)(own + 0x3C), 1)) {
-            *(int *)(w + 0x164) = 1;
-            *(int *)(w + 0x1C0) = 1;
-            (*(Q4 *)(w + 0x170)).q = (*(Q4 *)q).q;
-            (*(Q4 *)(w + 0x190)).q = (*(Q4 *)p).q;
-            calcAttainRangeData(w + 0x1A0, *(char **)(w + 4) + 0x3E0, idx);
+        if (calcAttainPosForAttainRange(w, &idx, p, q, ((void *)w->target), *(int *)(own + 0x3C), 1)) {
+            w->x164 = 1;
+            w->x1C0 = 1;
+            (*(Q4 *)((char *)w + 0x170)).q = (*(Q4 *)q).q;
+            (*(Q4 *)((char *)w + 0x190)).q = (*(Q4 *)p).q;
+            calcAttainRangeData((char *)w + 0x1A0, w->x4 + 0x3E0, idx);
         } else {
-            (*(Q4 *)(w + 0x190)).q = (**(Q4 **)(w + 0xC)).q;
-            *(int *)(w + 0x164) = *(int *)(*(char **)(w + 4) + 0xA8);
-            (*(Q4 *)(w + 0x170)).q = (*(Q4 *)(*(char **)(w + 4) + 0xB0)).q;
+            (*(Q4 *)((char *)w + 0x190)).q = (*((Q4 *)w->target)).q;
+            w->x164 = *(int *)(w->x4 + 0xA8);
+            (*(Q4 *)((char *)w + 0x170)).q = (*(Q4 *)(w->x4 + 0xB0)).q;
         }
-        vu0_sub4(d0, w + 0x190, *(void **)(*(char **)(w + 0x18) + 0x134));
+        vu0_sub4(d0, (char *)&w->pos, *(void **)(*(char **)&w->x18 + 0x134));
         (*(Q4 *)d1).q = (*(Q4 *)d0).q;
     }
     d0[3] = 1.0f;
@@ -347,69 +299,69 @@ static void func_0010DF90(char *w)
     vu0_add4(d2, d0, d1);
     d2[3] = 1.0f;
     vu0_normalize3(d2, d2);
-    vu0_apply(w + 0xE0, w + 0x20, d2);
-    vu0_apply(w + 0xD0, w + 0x20, d0);
-    vu0_apply(w + 0xF0, w + 0x20, d1);
-    vu0_apply(w + 0x100, w + 0x20, w + 0x190);
-    vu0_apply(w + 0x110, w + 0x20, *(void **)(*(char **)(w + 0x18) + 0x134));
-    vu0_apply(d3, w + 0x20, *(char **)(w + 0x18) + 0x30);
-    *(float *)(w + 0xE4) = 0.0f;
-    *(float *)(w + 0xD4) = 0.0f;
-    *(float *)(w + 0xF4) = 0.0f;
-    vu0_normalize3(w + 0xE0, w + 0xE0);
-    vu0_normalize3(w + 0xD0, w + 0xD0);
-    vu0_normalize3(w + 0xF0, w + 0xF0);
-    if (*(int *)(w + 0x164) != 0) {
-        vu0_apply(w + 0x180, w + 0x20, w + 0x170);
-        *(float *)(w + 0x184) = 0.0f;
-        vu0_normalize3(w + 0x180, w + 0x180);
-        *(float *)(w + 0x15C) = iosGetATan2fExact(*(float *)(w + 0x180), *(float *)(w + 0x188));
+    vu0_apply((char *)&w->xE0, (char *)w + 0x20, d2);
+    vu0_apply((char *)&w->xD0, (char *)w + 0x20, d0);
+    vu0_apply((char *)&w->xF0, (char *)w + 0x20, d1);
+    vu0_apply(w->x100, (char *)w + 0x20, (char *)&w->pos);
+    vu0_apply(w->x110, (char *)w + 0x20, *(void **)(*(char **)&w->x18 + 0x134));
+    vu0_apply(d3, (char *)w + 0x20, *(char **)&w->x18 + 0x30);
+    w->xE0.f[1] = 0.0f;
+    w->xD0.f[1] = 0.0f;
+    w->xF0.f[1] = 0.0f;
+    vu0_normalize3((char *)&w->xE0, (char *)&w->xE0);
+    vu0_normalize3((char *)&w->xD0, (char *)&w->xD0);
+    vu0_normalize3((char *)&w->xF0, (char *)&w->xF0);
+    if (w->x164 != 0) {
+        vu0_apply((char *)&w->x180, (char *)w + 0x20, w->x170);
+        w->x180.f[1] = 0.0f;
+        vu0_normalize3((char *)&w->x180, (char *)&w->x180);
+        w->x15C = iosGetATan2fExact(w->x180.f[0], w->x180.f[2]);
     } else {
-        *(float *)(w + 0x15C) = 0.0f;
+        w->x15C = 0.0f;
     }
-    m = *(char **)(w + 0x1C);
-    *(float *)(w + 0x140) = 0.0f;
-    *(float *)(w + 0x144) = 0.0f;
-    *(float *)(w + 0x148) = 0.0f;
-    *(float *)(w + 0x14C) = 0.0f;
-    *(float *)(w + 0x150) = 0.0f;
-    analyzeMotionProperty(*(int *)(w + 8), *(int *)m, w + 0x140, w + 0x144, 0, *(float *)(w + 0xB0), *(float *)(m + 0xC));
-    analyzeMotionPropertyFromKey2(w, *(int *)(ScriptCtrlDef_SCRStop + 4), w + 0x14C, w + 0x150, 0);
+    m = w->x1C;
+    w->x140.f[0] = 0.0f;
+    w->x140.f[1] = 0.0f;
+    w->x140.f[2] = 0.0f;
+    w->x140.f[3] = 0.0f;
+    w->x150 = 0.0f;
+    analyzeMotionProperty(w->x8, *(int *)m, &w->x140, &w->x140.f[1], 0, w->xB0, *(float *)(m + 0xC));
+    analyzeMotionPropertyFromKey2(w, *(int *)(ScriptCtrlDef_SCRStop + 4), &w->x140.f[3], &w->x150, 0);
     {
         /* The Original loads w->0x1C into $v1 here. */
-        register int *q __asm__("$3") = *(int **)(w + 0x1C);
+        register int *q __asm__("$3") = ((int *)w->x1C);
 
-        analyzeMotionProperty(*(int *)(w + 8), *q, 0, 0, w + 0x148, 1.0f, 0.0f);
+        analyzeMotionProperty(w->x8, *q, 0, 0, &w->x140.f[2], 1.0f, 0.0f);
     }
     if (*(int *)(own + 0x30) == 0) {
-        *(float *)(w + 0x1C8) = *(float *)(own + 0x44);
-        *(float *)(w + 0x1CC) = *(float *)(own + 0x48);
-        *(float *)(w + 0x1D0) = *(float *)(own + 0x80);
-        *(float *)(w + 0x1D4) = *(float *)(own + 0x84);
+        w->x1C8 = *(float *)(own + 0x44);
+        w->x1CC = *(float *)(own + 0x48);
+        w->x1D0 = *(float *)(own + 0x80);
+        w->x1D4 = *(float *)(own + 0x84);
     } else {
-        *(float *)(w + 0x1C8) = *(float *)(own + 0x50);
-        *(float *)(w + 0x1CC) = *(float *)(own + 0x54);
-        *(float *)(w + 0x1D0) = *(float *)(own + 0x8C);
-        *(float *)(w + 0x1D4) = *(float *)(own + 0x90);
+        w->x1C8 = *(float *)(own + 0x50);
+        w->x1CC = *(float *)(own + 0x54);
+        w->x1D0 = *(float *)(own + 0x8C);
+        w->x1D4 = *(float *)(own + 0x90);
     }
-    if (*(int *)(w + 0x1D8) != 0) {
-        char *l = GetLayoutClass(*(int *)(w + 0x1D8));
-        vu0_sub4(e, *(void **)(l + 0x134), *(void **)(*(char **)(w + 0x18) + 0x134));
+    if (w->x1D8 != 0) {
+        char *l = GetLayoutClass(w->x1D8);
+        vu0_sub4(e, *(void **)(l + 0x134), *(void **)(*(char **)&w->x18 + 0x134));
         e[1] = 0.0f;
         vu0_normalize3(e, e);
-        vu0_apply(e, w + 0x20, e);
-        *(float *)(w + 0x1DC) = iosGetATan2fExact(e[0], e[2]);
+        vu0_apply(e, (char *)w + 0x20, e);
+        w->x1DC = iosGetATan2fExact(e[0], e[2]);
     } else {
-        *(float *)(w + 0x1DC) = 0.0f;
+        w->x1DC = 0.0f;
     }
     if (*(char **)(own + 0xA4) != 0) {
-        GetMotionNodeQuaternionPos(rot, pos, *(int *)(w + 8), *(int *)(*(char **)(own + 0xA4) + 8), 1);
-        vu0_axisZ(end, *(void **)(*(char **)(w + 0x18) + 0x13C));
+        GetMotionNodeQuaternionPos(rot, pos, w->x8, *(int *)(*(char **)(own + 0xA4) + 8), 1);
+        vu0_axisZ(end, *(void **)(*(char **)&w->x18 + 0x13C));
         vu0_scale4(end, end, *(float *)(own + 0xA0));
         vu0_add4(end, end, pos);
-        *(int *)(w + 0x1E0) = moveCtrlClipCollisionDirect(pos, end, gcGlobalVar + 0x238, *(int *)(w + 0x14), *(int *)(w + 0x18));
+        w->x1E0 = moveCtrlClipCollisionDirect(pos, end, gcGlobalVar + 0x238, *(int *)&w->chr, w->x18);
     } else {
-        *(int *)(w + 0x1E0) = 0;
+        w->x1E0 = 0;
     }
 }
 
@@ -444,7 +396,7 @@ static inline int smallTurn(float ang, float lim)
 /* Picks the slow-leg motion mode (0 accelerate, 1 fast turn, 2 stop and turn, 3 keep, 4 back, 5, 6 transition) and the
  * root scale ratio (0x160) from the passage and judge-volume state. The empty asm keeps the branch to the shared
  * return like the Original's. */
-static int func_0010E5A8(Tmp *tw, int arg1, int arg2)
+static int func_0010E5A8(SlowLegTmp *tw, int arg1, int arg2)
 {
     char *w = (char *)tw;
     char buf[0x60];
@@ -689,16 +641,16 @@ static int func_0010E5A8(Tmp *tw, int arg1, int arg2)
 #undef MODE
 #undef MOT
 
-static void func_0010F110(char *c, int mode, float ang)
+static void func_0010F110(SlowLegTmp *c, int mode, float ang)
 {
     float v[4] __attribute__((aligned(16)));
-    char *a = *(char **)(c + 0xCC);
-    char *b = *(char **)(c + 0x14);
+    char *a = c->owner;
+    char *b = c->chr;
     float r = 0.0f;
 
     if (*(int *)(b + 0x750) == *(int *)(a + 0x70)) {
         if (*(int *)(a + 0x34) == 1) {
-            vu0_apply(v, c + 0x20, *(char **)(c + 4) + 0xB0);
+            vu0_apply(v, (char *)c + 0x20, c->x4 + 0xB0);
             v[1] = r;
             vu0_unit3(v);
             ang = iosGetATan2fExact(v[0], v[2]);
@@ -723,13 +675,13 @@ static void func_0010F110(char *c, int mode, float ang)
     r = calcProgRotRatioForMove2(c, ang);
     if (r != 0.0f) {
         if (ang > 0.0523598775f) {
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), *(int *)(ScriptCtrlDef_SCRGoR + 4));
-            ((void (*)(int, float))SCRCharaTurnDirectInput)(*(int *)(c + 8), r);
+            CharaCtrlSetScriptCtrlStatus(c->x8, *(int *)(ScriptCtrlDef_SCRGoR + 4));
+            ((void (*)(int, float))SCRCharaTurnDirectInput)(c->x8, r);
             return;
         }
         if (ang < -0.0523598775f) {
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), *(int *)(ScriptCtrlDef_SCRGoL + 4));
-            ((void (*)(int, float))SCRCharaTurnDirectInput)(*(int *)(c + 8), -r);
+            CharaCtrlSetScriptCtrlStatus(c->x8, *(int *)(ScriptCtrlDef_SCRGoL + 4));
+            ((void (*)(int, float))SCRCharaTurnDirectInput)(c->x8, -r);
         }
     }
 }
@@ -809,54 +761,54 @@ static void func_0010F338(Obj *o)
     SCRSetCharaRootTurnScaleRatio(o->h, o->r);
 }
 
-static void func_0010F710(char *c, int mode)
+static void func_0010F710(SlowLegTmp *c, int mode)
 {
-    char *s = *(char **)(c + 0xCC);
+    char *s = c->owner;
     float a;
     float b;
     float d;
 
     switch (mode) {
     case 0:
-        if (*(int *)(*(char **)(c + 0x14) + 0x750) != *(int *)(s + 0x20))
+        if (*(int *)(c->chr + 0x750) != *(int *)(s + 0x20))
             return;
-        CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRAccel->status);
+        CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRAccel->status);
         if (*(int *)(s + 0x30) != 0)
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRDash->status);
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRDash->status);
         return;
     case 2:
-        a = *(float *)(c + 0x158);
+        a = c->x158;
         b = -a;
-        d = adjustAnglePI(*(float *)(c + 0x1DC) - a);
-        if (*(int *)(s + 0x9C) != 0 && fabsf(*(float *)(c + 0x158)) > 1.5707963f &&
+        d = adjustAnglePI(c->x1DC - a);
+        if (*(int *)(s + 0x9C) != 0 && fabsf(c->x158) > 1.5707963f &&
             fabsf(d - b) >= 3.1415927f)
-            a = *(float *)(c + 0x1DC);
+            a = c->x1DC;
         if (0.0f <= a)
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRStopR->status);
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRStopR->status);
         else
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRStopL->status);
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRStopL->status);
         return;
     case 1:
-        if (0.0f <= *(float *)(c + 0x158))
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRFastR->status);
+        if (0.0f <= c->x158)
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRFastR->status);
         else
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRFastL->status);
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRFastL->status);
         return;
     case 3:
-        CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), (*(ScriptCtrlDef * *)&ScriptCtrlDef_SCRStop)->status);
+        CharaCtrlSetScriptCtrlStatus(c->x8, (*(ScriptCtrlDef * *)&ScriptCtrlDef_SCRStop)->status);
         return;
     case 4:
-        CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRBack->status);
+        CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRBack->status);
         return;
     case 5:
-        CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), (*(ScriptCtrlDef * *)&ScriptCtrlDef_SCRStop)->status);
+        CharaCtrlSetScriptCtrlStatus(c->x8, (*(ScriptCtrlDef * *)&ScriptCtrlDef_SCRStop)->status);
         return;
     case 6:
-        if (0.0f <= *(float *)(c + 0x130)) {
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRTransR->status);
+        if (0.0f <= c->x130.f[0]) {
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRTransR->status);
             return;
         } else
-            CharaCtrlSetScriptCtrlStatus(*(int *)(c + 8), ScriptCtrlDef_SCRTransL->status);
+            CharaCtrlSetScriptCtrlStatus(c->x8, ScriptCtrlDef_SCRTransL->status);
 
     }
 }
@@ -930,25 +882,25 @@ static void func_0010FA90(char *p, u_long128 *target)
     W(float, 0x158) = iosGetATan2fExact(d.f[0], d.f[2]);
 }
 
-static float func_0010FB70(char *a, float x)
+static float func_0010FB70(SlowLegTmp *a, float x)
 {
-    return calcAngleTime(x, *(float *)(a + 0xA8), *(float *)(a + 0xA4),
-                         *(float *)(**(char ***)(a + 0x1C) + 0x78));
+    return calcAngleTime(x, a->xA8, a->a4,
+                         *(float *)(*((char **)a->x1C) + 0x78));
 }
 
-static void func_0010FB98(char *o, float *r, float f)
+static void func_0010FB98(SlowLegTmp *o, float *r, float f)
 {
     struct {
         float out;
         s128 v;
     } t;
-    char *c = *(char **)(o + 0xCC);
-    char *m = *(char **)(o + 0x1C);
+    char *c = o->owner;
+    char *m = o->x1C;
 
-    PredictMotionGeometryPotentialWithScaleElem(&t.v, &t.out, *(int *)(o + 8), *(int *)m, *(float *)(m + 0xC), -1.0f);
+    PredictMotionGeometryPotentialWithScaleElem(&t.v, &t.out, o->x8, *(int *)m, *(float *)(m + 0xC), -1.0f);
     if ((0.0f <= t.out && 0.0f <= *r) || (t.out <= 0.0f && *r <= 0.0f)) {
-        *(float *)(o + 0x160) = *(float *)(o + 0x154) / f;
+        o->x160 = o->x154 / f;
     } else {
-        *(float *)(o + 0x160) = *(float *)(c + 0x58);
+        o->x160 = *(float *)(c + 0x58);
     }
 }
