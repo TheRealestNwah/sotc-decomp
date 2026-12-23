@@ -126,6 +126,8 @@
   "src/xff/MANAGER/charrootdyn_getCollisionDBwithFunc.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/clip_collision_direct.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/cloth.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/collision_edge_link.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/collision_finder.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/damage_letter.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/demo_orient.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/depthOfField.c": ["-fno-strict-aliasing"],
