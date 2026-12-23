@@ -46,7 +46,7 @@ typedef struct {
     Character *chr;
     int layout;
     MoveInfo *move;
-    char pad20[0xA0 - 0x20];
+    char pad020[0x80];
     float dt;
     float xA4;
     float xA8;
@@ -73,10 +73,10 @@ typedef union {
     float f;
 } MovePathWork;
 
-int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4 *target, int level, int wide);
+int calcAttainPosForAttainRange(BaseMoveWork *w, int *turned, void *out, void *rot, Vec4 *target, int level, int wide);
 void calcAttainRangeData(char *out, char *in, int flag);
-int chkCurveCollision(char *o, float f12);
-int chkEstimatCollisionCore(char *w, int check, void *target, float range, float angle, float width);
+int chkCurveCollision(BaseMoveWork *o, float f12);
+int chkEstimatCollisionCore(BaseMoveWork *w, int check, void *target, float range, float angle, float width);
 void _setExecBaseMoveWork(void *arg0, int arg1);
 void _setStopCtrlModeBaseMoveWork(void *arg0, int arg1);
 int _getStopCtrlModeBaseMoveWork(void *arg0);
@@ -90,8 +90,8 @@ void _setAttainFlagBaseMoveWork(int *arg0, int arg1);
 void _initBaseMoveTmpWork(int obj, BaseMoveWork *w, int *state, int path);
 int analyzeMotionPropertyFromKey2(char *obj, int a1, int a2, int a3, int t0);
 void estimateAttainPos2(char *attain, float *out, float time);
-float calcTurnTime2(char *obj, float angle);
-float calcMoveTurnAngle2(char *p, float a);
+float calcTurnTime2(BaseMoveWork *obj, float angle);
+float calcMoveTurnAngle2(BaseMoveWork *p, float a);
 float calcProgRotRatioForMove2(BaseMoveWork *obj, float t);
 float adjustCurveAngleForCollision(void *actor, float angle, float threshold, float distance);
 float calcDownSpeedRatio(float height, float gravity, float time);

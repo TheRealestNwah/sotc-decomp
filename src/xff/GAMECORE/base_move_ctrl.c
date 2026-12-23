@@ -5,10 +5,6 @@
 #include "gamecore/base_move_ctrl.h"
 #include "vu0.h"
 
-#define F(p, o) (*(float *)((char *)(p) + (o)))
-#define I(p, o) (*(int *)((char *)(p) + (o)))
-#define P(p, o) (*(char **)((char *)(p) + (o)))
-
 typedef struct Link { int obj; } Link;
 
 typedef struct {
@@ -167,13 +163,13 @@ static inline int collect(int *objs, int max, int group, void *ball, float radiu
 static const float RO_001813C8[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
 
 /* Finds a position from which the character can reach target: straight ahead (or straight back when there is a judge volume behind), then at the eight turn angles, starting from the one that worked last time. Sets *turned when it had to try the angles. */
-int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4 *target, int level, int wide)
+int calcAttainPosForAttainRange(BaseMoveWork *w, int *turned, void *out, void *rot, Vec4 *target, int level, int wide)
 {
-    char *path = P(w, 4);
+    char *path = *(char **)&w->path;
     char *range = path + 0x3E0;
-    char *volume = P(P(w, 0), 0x24);
-    char *lay = P(w, 0x18);
-    char *judge = P(w, 8);
+    char *volume = *(char **)((char *)(((char *)w->state)) + 0x24);
+    char *lay = *(char **)&w->layout;
+    char *judge = *(char **)&w->obj;
     float half = 0.0f;
     Vec4 inv[4];
     Vec4 m[4];
@@ -184,18 +180,18 @@ int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4
     int turn;
 
     *turned = 0;
-    if (F(range, 0x18) < 2.3561943f)
-        half = (F(range, 0x10) + F(range, 0x14)) * 0.5f;
-    else if (__builtin_fabsf(F(range, 8)) < 0.1f && __builtin_fabsf(F(range, 0)) < 0.1f)
+    if (*(float *)((char *)range + 0x18) < 2.3561943f)
+        half = (*(float *)((char *)range + 0x10) + *(float *)((char *)range + 0x14)) * 0.5f;
+    else if (__builtin_fabsf(*(float *)((char *)range + 8)) < 0.1f && __builtin_fabsf(*(float *)((char *)range + 0)) < 0.1f)
         return 0;
-    q.q = *(s128 *)P(lay, 0x13C);
+    q.q = *(s128 *)*(char **)((char *)lay + 0x13C);
     if (level != 0)
         StabilizeToYRotQuaternion(&q);
-    if ((__builtin_fabsf(F(range, 0)) < 0.1f && I(path, 0x40) == -1) || I(path, 0xA8) != 0) {
-        quatToMatrix(m, &q, P(lay, 0x134));
+    if ((__builtin_fabsf(*(float *)((char *)range + 0)) < 0.1f && *(int *)((char *)path + 0x40) == -1) || *(int *)((char *)path + 0xA8) != 0) {
+        quatToMatrix(m, &q, *(char **)((char *)lay + 0x134));
         vu0_invert((float *)inv, (float *)m);
         vu0_apply((float *)&pos, (float *)inv, (float *)target);
-        if (I(path, 0xA8) == 0) {
+        if (*(int *)((char *)path + 0xA8) == 0) {
             if (pos.v.z < 0.0f && volume != 0) {
                 char work[0x60] __attribute__((aligned(16)));
 
@@ -216,7 +212,7 @@ int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4
         vu0_normalize3(&dir, &dir);
         if (chkAttainWay(path, out, rot, lay, half, (float *)m, (float *)&dir, (s128 *)&pos, (float *)target) != 0)
             return 1;
-        if (I(path, 0xA8) != 0)
+        if (*(int *)((char *)path + 0xA8) != 0)
             return 1;
         if (wide == 0)
             return 1;
@@ -229,7 +225,7 @@ int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4
     *(int *)&dir.v.y = 0;
     dir.v.w = 1.0f;
     vu0_normalize3(&dir, &dir);
-    turn = I(path, 0x40);
+    turn = *(int *)((char *)path + 0x40);
     if (turn < 0)
         turn = 0;
     for (i = 0; i < 8; i++) {
@@ -239,7 +235,7 @@ int calcAttainPosForAttainRange(char *w, int *turned, void *out, void *rot, Vec4
         iosRotMatrixY(work, RO_001813C8[turn] * 0.017453293f);
         vu0_apply((float *)&d2, (float *)work, (float *)&dir);
         if (chkAttainWay(path, out, rot, lay, half, (float *)m, (float *)&d2, (s128 *)&pos, (float *)target) != 0) {
-            I(path, 0x40) = turn;
+            *(int *)((char *)path + 0x40) = turn;
             return 1;
         }
         turn++;
@@ -358,7 +354,7 @@ static int chkAttainWay(char *obj, float *out, float *rot, char *l, float r, flo
 
 /* Matched (176 words). Curve collision probe: builds the layout's forward axis A from its quaternion (+0x13C, VU0 block), the side vector B = normalise(A x YUnitVector) * f12, scales A by the owner's +0x3E4 reach, forms four ray start points (position + A, position, position + A, position) and four end points (start + B, start + B, start - B, start - B) in one frame struct, casts the four rays (ClipCollisionDirectCallBack with the layout group and getRealColJudgeFunc, w = 1.0 in both endpoints) and returns 1 when all four hit, 3 when the first two hit, 2 when the last two hit, else 0.
    What the match needs: the loop declares its two array bases and the 1.0 inside the body and adds the w offset to the index first (woff), so the store addresses and the call-argument addresses are separate single-use sums and gcc leaves them unreduced; the hit-flag pointer is a copy (s2 = h0) made after i = 0, which puts it in $s2 ahead of i and o; the duplicate "r"(q) operand on the SUB asm gives &L.B the higher local priority ($s0); the empty asm after the +0x3E4 load and the destination-first asm operands are from the park. */
-int chkCurveCollision(char *o, float f12)
+int chkCurveCollision(BaseMoveWork *o, float f12)
 {
     struct {
         Vec4 A;
@@ -374,7 +370,7 @@ int chkCurveCollision(char *o, float f12)
     void *g;
     float k;
 
-    vu0_axisZ(&L.A, *(char **)(*(char **)(o + 0x18) + 0x13C));
+    vu0_axisZ(&L.A, *(char **)(*(char **)&o->layout + 0x13C));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vopmula.xyz ACC, vf5, vf6\n"
@@ -401,7 +397,7 @@ int chkCurveCollision(char *o, float f12)
                          :
                          : "r"(&L.B), "r"(bits)
                          : "memory");
-    k = *(float *)(*(char **)(o + 0x14) + 0x3E4);
+    k = *(float *)(((char *)o->chr) + 0x3E4);
     __asm__ volatile("");
     __asm__("mfc1 %0, %1" : "=r"(bits) : "f"(k));
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -414,10 +410,10 @@ int chkCurveCollision(char *o, float f12)
     h0 = L.hitf;
     memset(h0, 0, 0x10);
 #define SUB(d, p0, q) __asm__ __volatile__("lqc2 vf5, 0x0(%1)\nlqc2 vf6, 0x0(%2)\nvsub.xyz vf5, vf5, vf6\nsqc2 vf5, 0x0(%0)\n" : : "r"(d), "r"(p0), "r"(q), "r"(q) : "memory")
-    vu0_add3(&L.p[0], *(char **)(*(char **)(o + 0x18) + 0x134), &L.A);
-    L.p[1].q = **(s128 **)(*(char **)(o + 0x18) + 0x134);
-    vu0_add3(&L.p[2], *(char **)(*(char **)(o + 0x18) + 0x134), &L.A);
-    L.p[3].q = **(s128 **)(*(char **)(o + 0x18) + 0x134);
+    vu0_add3(&L.p[0], *(char **)(*(char **)&o->layout + 0x134), &L.A);
+    L.p[1].q = **(s128 **)(*(char **)&o->layout + 0x134);
+    vu0_add3(&L.p[2], *(char **)(*(char **)&o->layout + 0x134), &L.A);
+    L.p[3].q = **(s128 **)(*(char **)&o->layout + 0x134);
     vu0_add3(&L.p[4], &L.p[0], &L.B);
     vu0_add3(&L.p[5], &L.p[1], &L.B);
     SUB(&L.p[6], &L.p[2], &L.B);
@@ -433,8 +429,8 @@ int chkCurveCollision(char *o, float f12)
         i++;
         *(float *)(P + woff) = w;
         *(float *)(Q + woff) = w;
-        g = getColiGroupByUserPathWork(P(o, 4));
-        if (ClipCollisionDirectCallBack(L.hit, P + off, Q + off, g, 0, 0, 0, getRealColJudgeFunc(P(o, 4)), 0) != 0)
+        g = getColiGroupByUserPathWork(*(char **)&o->path);
+        if (ClipCollisionDirectCallBack(L.hit, P + off, Q + off, g, 0, 0, 0, getRealColJudgeFunc(*(char **)&o->path), 0) != 0)
             *s2 = 1;
         s2++;
     } while (i < 4);
@@ -450,7 +446,7 @@ int chkCurveCollision(char *o, float f12)
 }
 
 /* Casts three rays ahead of the character (centre and both sides, width apart) and reports which hit a wall steeper than the climbable slope: 0 none, 1 all three or only the centre, 2 the last side, 3 the first. With width 0 only the first ray counts. */
-int chkEstimatCollisionCore(char *w, int check, void *target, float range, float angle, float width)
+int chkEstimatCollisionCore(BaseMoveWork *w, int check, void *target, float range, float angle, float width)
 {
     Vec4 dir;
     Vec4 side;
@@ -461,7 +457,7 @@ int chkEstimatCollisionCore(char *w, int check, void *target, float range, float
     char geom[0x50] __attribute__((aligned(16)));
     int objs[32];
     Vec4 ball;
-    float len = range + F(P(w, 0x14), 0x3E4);
+    float len = range + *(float *)((char *)(((char *)w->chr)) + 0x3E4);
     float limit;
     float slope;
     float half;
@@ -469,19 +465,19 @@ int chkEstimatCollisionCore(char *w, int check, void *target, float range, float
     int count;
     int i;
 
-    if (check != 0 && !(len <= vu0_dist3(target, P(P(w, 0x18), 0x134))))
+    if (check != 0 && !(len <= vu0_dist3(target, *(char **)((char *)(*(char **)&w->layout) + 0x134))))
         goto none;
-    vu0_axisZ(&dir, P(P(w, 0x18), 0x13C));
+    vu0_axisZ(&dir, *(char **)((char *)(*(char **)&w->layout) + 0x13C));
     vu0_cross(&side, &dir, &YUnitVector);
     vu0_normalize3(&side, &side);
     vu0_scale3(&side, &side, width);
     memset(hit, 0, 0xC);
     limit = iosGetCosf(angle);
-    slope = F(P(w, 0x14), 0x400) * 57.295780f;
+    slope = *(float *)((char *)(((char *)w->chr)) + 0x400) * 57.295780f;
     vu0_scale3(&step, &dir, len);
-    from[0].q = *(s128 *)P(P(w, 0x18), 0x134);
-    from[1].q = *(s128 *)P(P(w, 0x18), 0x134);
-    from[2].q = *(s128 *)P(P(w, 0x18), 0x134);
+    from[0].q = *(s128 *)*(char **)((char *)(*(char **)&w->layout) + 0x134);
+    from[1].q = *(s128 *)*(char **)((char *)(*(char **)&w->layout) + 0x134);
+    from[2].q = *(s128 *)*(char **)((char *)(*(char **)&w->layout) + 0x134);
     vu0_add3(&from[0], &from[0], &side);
     vu0_sub3(&from[2], &from[2], &side);
     vu0_add3(&to[0], &from[0], &step);
@@ -490,15 +486,15 @@ int chkEstimatCollisionCore(char *w, int check, void *target, float range, float
     half = len * 0.5f;
     radius = rootf(width * width + half * half);
     vu0_scale3(&ball, &dir, len * 0.5f);
-    vu0_add3(&ball, &ball, P(P(w, 0x18), 0x134));
+    vu0_add3(&ball, &ball, *(char **)((char *)(*(char **)&w->layout) + 0x134));
     ball.v.w = 1.0f;
-    count = collect(objs, 32, getColiGroupByUserPathWork(P(w, 4)), &ball, radius * 1.05f);
+    count = collect(objs, 32, getColiGroupByUserPathWork(*(char **)&w->path), &ball, radius * 1.05f);
     for (i = 0; i < 3; i++) {
         int r = 0;
         if (count > 0)
-            r = ClipCollisionDirectCallBackObjAry(geom, &from[i], &to[i], objs, count, 0, 0, 0, getRealColJudgeFunc(P(w, 4)), 0);
+            r = ClipCollisionDirectCallBackObjAry(geom, &from[i], &to[i], objs, count, 0, 0, 0, getRealColJudgeFunc(*(char **)&w->path), 0);
         else if (count < 0)
-            r = ClipCollisionDirectCallBack(geom, &from[i], &to[i], getColiGroupByUserPathWork(P(w, 4)), 0, 0, 0, getRealColJudgeFunc(P(w, 4)), 0);
+            r = ClipCollisionDirectCallBack(geom, &from[i], &to[i], getColiGroupByUserPathWork(*(char **)&w->path), 0, 0, 0, getRealColJudgeFunc(*(char **)&w->path), 0);
         if (r != 0) {
             Vec4 n;
             Vec4 *plane = GetGeometryPointerSurfacePlane(geom);
@@ -653,15 +649,15 @@ void estimateAttainPos2(char *attain, float *out, float time)
     out[3] = 1.0f;
 }
 
-float calcTurnTime2(char *obj, float angle)
+float calcTurnTime2(BaseMoveWork *obj, float angle)
 {
-    return calcAngleTime(angle, *(float *)(obj + 0xA8), *(float *)(obj + 0xA4),
-                         *(float *)(**(char ***)(obj + 0x1C) + 0x78));
+    return calcAngleTime(angle, obj->xA8, obj->xA4,
+                         *(float *)(*((char **)obj->move) + 0x78));
 }
 
-float calcMoveTurnAngle2(char *p, float a)
+float calcMoveTurnAngle2(BaseMoveWork *p, float a)
 {
-    return calcMoveAngle(0, a, *(float *)(p + 0xA8), *(float *)(**(char ***)(p + 0x1C) + 0x78), RO_001813E8);
+    return calcMoveAngle(0, a, p->xA8, *(float *)(*((char **)p->move) + 0x78), RO_001813E8);
 }
 
 float calcProgRotRatioForMove2(BaseMoveWork *obj, float t)
