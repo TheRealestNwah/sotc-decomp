@@ -91,7 +91,6 @@
   "src/xff/KERNEL/sg2smfp_tick.c": ["--asm-fill-delay-slots"],
   "src/xff/MANAGER/AddCollisionDB.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/AddCollisionDBCallBack.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/AddSegmentCsvModChkTempFile.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/CheckEllipticalCylinderVolumeShape.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/CheckEllipticalCylinderVolumeShapeWithInverseMatrix.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ClipCollisionDB.c": ["-fno-strict-aliasing"],
