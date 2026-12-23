@@ -11,32 +11,42 @@ typedef union {
     float f[4];
 } VecQ;
 
-/* One node of a skeleton or motion. */
+/* One node of a skeleton. */
+typedef struct {
+    Vec4 pad0;
+    Vec4 pos;
+    Vec4 quat;
+    int child;
+    int sibling;
+    int parent;
+    int pad3C;
+} SkeletonNode;
+
+/* A point fixed to a node, such as the tip of a foot. */
 typedef struct {
     Vec4 pad0;
     Vec4 pos;
     Vec4 quat;
     int parent;
-    int pad34;
-    int ikParent;
-    int pad3C;
-} MotionNode;
+    char pad34[0xC];
+} OptionNode;
 
-/* A motion or skeleton as the IK callbacks see it. */
 typedef struct {
-    char pad0[8];
-    char *frames; /* MotionNode array */
-    char padC[0x18];
-    char *nodes; /* MotionNode array */
-} IkMotion;
+    int pad0;
+    int nodeCount;
+    SkeletonNode *nodes;
+    char padC[0x14];
+    int optionCount; /* 0x20 */
+    OptionNode *options;
+} Skeleton;
 
 /* What an IK callback gets: the character, its quaternions and matrices, and the node to solve. */
 typedef struct {
     int obj;
-    char *quats;
-    char *frames;
-    char *baseQuats;
-    IkMotion *motion;
+    Vec4 *quats;
+    Vec4 (*matrices)[4];
+    Vec4 *baseQuats;
+    Skeleton *skeleton;
     int node;
     unsigned int *ref; /* reference to the callback's parameters */
     char pad1C[4];
@@ -70,8 +80,20 @@ typedef struct {
     float swing;
     float swingRate;
     unsigned int motion;
-    unsigned int effect;
+    unsigned int effect; /* 0x40: played when the foot lands */
+    float effectOffset[3];
+    float effectAngle[3]; /* degrees */
 } FootPrm;
+
+/* Parameters of a leg, resolved from IkLegWork.ref. */
+typedef struct {
+    char pad0[0x1C];
+    float blendTime; /* 0x1C */
+    int pad20;
+    int invert; /* 0x24: bends the other way */
+    int pad28;
+    float untwist; /* 0x2C: percent */
+} LegPrm;
 
 /* The curve a foot follows from one step to the next. */
 typedef struct {
