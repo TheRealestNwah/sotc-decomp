@@ -13,11 +13,11 @@ extern void isysGroupForExit(int, int);
 extern void isysRequestDeleteObj(void *);
 
 static void func_000C9DA0(int obj, int unused, int node);
-static void func_000CA9F0(char *w);
+static void func_000CA9F0(KameWork *w);
 static void func_000CB3A8(void *obj, char *out);
 static int T_000CB4D0(void *surface);
 static void func_000CB608(void);
-static void func_000CB658(char *o);
+static void func_000CB658(UnagiAIWork *o);
 static int func_000CBF88(void *actor, int select, unsigned int *h);
 static void func_000CC4C0(void *chr);
 static int func_000CC7C0(void *surface);
@@ -28,7 +28,7 @@ void nico_tortoiseBossStart(void)
     void *th = isysGetThisSubThread();
     int part = iosCreatePartition(rootPtn, SCRGetSizeOfBossWork(th) + 0x4223);
     char *c;
-    char *w;
+    KameWork *w;
     int r;
 
     *(int *)(GetScriptCharacterClass(th) + 0x11FC) = part;
@@ -42,15 +42,15 @@ void nico_tortoiseBossStart(void)
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, *(int *)(GetScriptClass(th) + 0x48));
-    *(int *)(w + 0x41C0) = 0;
-    *(int *)(w + 0x41C4) = 0;
-    *(int *)(w + 0x41C8) = 0;
-    *(int *)(w + 0x41CC) = 0;
-    *(int *)(w + 0x41D0) = 0;
-    *(int *)(w + 0x41D4) = 0;
-    *(int *)(w + 0x41D8) = 0;
-    *(int *)(w + 0x41DC) = 0;
-    *(int *)(w + 0x41E0) = 0;
+    *(int *)&w->x41C0 = 0;
+    w->x41C4 = 0;
+    w->x41C8 = 0;
+    *(int *)&w->x41CC = 0;
+    w->x41D0 = 0;
+    w->x41D4 = 0;
+    w->x41D8 = 0;
+    w->x41DC = 0;
+    w->x41E0 = 0;
     SetScriptObjDeleteCallBackFunc(th, D_000CAA50, 0);
     isysJumpSubThread((void (*)(void))func_000CA9F0, w);
 }
@@ -81,13 +81,13 @@ static void func_000C9DA0(int obj, int unused, int node)
     Vec4 dir;
     Vec4 np;
     Vec4 dz;
-    char *w;
+    KameWork *w;
     float r;
 
     w = GetSCRCharaAIWorkPtr();
     memset(&pos, 0, 0x10);
     pos.v.w = 1.0f;
-    switch (*(int *)(w + 0x41C4)) {
+    switch (w->x41C4) {
     case 0:
         r = 3.5f;
         goto rnd;
@@ -101,16 +101,16 @@ static void func_000C9DA0(int obj, int unused, int node)
         pos.v.z = iosGetRandom() * r;
         break;
     }
-    if (*(int *)(w + 0x41C4) != 3) {
+    if (w->x41C4 != 3) {
         float a = iosGetRandom() * 3.1415925026f;
 
         iosRotMatrixY(m, a + a);
         vu0_apply(&pos, m, &pos);
-        vu0_sub4(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(*(char **)(w + 0x408C) + 0x134));
+        vu0_sub4(&dir, *(void **)(GetLayoutClass((void *)obj) + 0x134), *(void **)(w->x408C + 0x134));
         dir.y = 0.0f;
         vu0_unit3(&dir);
         vu0_scale4(&dir, &dir, 5.0f);
-        vu0_add3(&dir, &dir, *(void **)(*(char **)(w + 0x408C) + 0x134));
+        vu0_add3(&dir, &dir, *(void **)(w->x408C + 0x134));
         vu0_add3(&pos, &pos, &dir);
         pos.v.w = 1.0f;
     } else {
@@ -172,7 +172,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     float m0[4] __attribute__((aligned(16)));
     V4P tp;
     V4P tt;
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    KameWork *ai = GetSCRCharaAIWorkPtr(obj);
     char *work = getSCRDataCtrlWork((void *)obj);
     char *r = resourceData(ref);
     char *def;
@@ -181,7 +181,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     float base_f, t, one;
 
     *(I4P *)&centre = *(I4P *)RO_00180AC0;
-    if (*(int *)(ai + 0x41C8) < limit && r) {
+    if (ai->x41C8 < limit && r) {
         def = resourceData((unsigned int *)(r + 4));
         if (def) {
             if (ColCont2_IsColStatus((getPlayerColCont2((void *)*(int *)(work + 0x4078))), 0x1E00000, 0x200000)) {
@@ -193,7 +193,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                 *(s128 *)hit = *(s128 *)&centre;
                 *(s128 *)pos = *(s128 *)hit;
             }
-            while ((n = *(int *)(ai + 0x41C8)) < limit) {
+            while ((n = ai->x41C8) < limit) {
                 base_f = (float)n * 3.5f;
                 q = n % 4;
                 switch (q) {
@@ -258,7 +258,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                     req[0] = (int)ZeroPoint;
                     o = loadObj(def, req, rootPtn, gcGlobalVar + 0x280, 1, 4);
                     if (o) {
-                        *(int *)(ai + 0x41C8) += 1;
+                        ai->x41C8 += 1;
                         isysAddGroupWithLinkParam(o, gcGlobalVar + 0x280 + 0x84, 0, 0);
                     }
                 } else {
@@ -317,7 +317,7 @@ int SCRConditionKameBattleAreaEscape(void *a, int b, int c, int d, int e, int f,
     return 0;
 }
 
-static void func_000CA9F0(char *w)
+static void func_000CA9F0(KameWork *w)
 {
     isysGetThisSubThread();
 
@@ -327,7 +327,7 @@ static void func_000CA9F0(char *w)
         SCRExecBossPreProcess(*(int *)w);
         CharaCtrlResetAllScriptCtrlStatus(t);
         updateScriptDataSystem(t);
-        *(long long *)(w + 0x41B8) = 0;
+        w->x41B8 = 0;
         isysGetThisSubThread();
         SCRExecBossPostProcess(*(int *)w);
         scrRunM(1);
@@ -365,11 +365,11 @@ void SCRTortoisePulseChargeStop(void *character)
 
 void SCRFuncTortoiseGeyserDamagedMain(void *a, int b, int c, int d, int e, int *h)
 {
-    char *ai = GetSCRCharaAIWorkPtr(a);
+    KameWork *ai = GetSCRCharaAIWorkPtr(a);
     int off = *h & 0x3FFFF;
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
     int *g = (t != 0 && t != (int *)DldSysUndefSymbol) ? (int *)t[4] : 0;
-    *(int *)(ai + 0x41B0) = 0;
+    ai->x41B0 = 0;
     GetScriptAnimationSubObjectWithTypeFiltering(g[2], 2, func_000CB3A8, ai);
 }
 
@@ -385,11 +385,11 @@ int SCRConditionTortoiseGeyserHitColAttr(void *actor, int a, int b, int c, long 
 
 void SCRFuncKameFallPatienceCunterInit(void *a, float base, float add)
 {
-    char *ai = GetSCRCharaAIWorkPtr(a);
+    KameWork *ai = GetSCRCharaAIWorkPtr(a);
 
-    *(float *)(ai + 0x41C0) = base;
+    ai->x41C0 = base;
     if (_gameFlagChk(0x117) || _gameFlagChk(0x118) || _gameFlagChk(0x119) || _gameFlagChk(0x11A))
-        *(float *)(ai + 0x41C0) += add;
+        ai->x41C0 += add;
 }
 
 void SCRFuncKameFallPatienceCunterMain(void *actor) {
@@ -410,25 +410,25 @@ void SCRFuncKameFallPatienceCunterEnd(void *actor)
 
 int SCRConditionKameFallPatienceCunterCheck(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    KameWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f < *(float *)(w + 0x41C0)))
+    if (!(0.0f < w->x41C0))
         r = 0;
     return r;
 }
 
 void SCRFuncKameSetMissileRadius(void *actor, float r0, float r1, float r2, float r3)
 {
-    char *work = GetSCRCharaAIWorkPtr(actor);
+    KameWork *work = GetSCRCharaAIWorkPtr(actor);
 
     if (r0 != 0.0f) {
-        *(int *)(work + 0x41C4) = 0;
+        work->x41C4 = 0;
     } else if (r1 != 0.0f) {
-        *(int *)(work + 0x41C4) = 1;
+        work->x41C4 = 1;
     } else if (r2 != 0.0f) {
-        *(int *)(work + 0x41C4) = 2;
+        work->x41C4 = 2;
     } else if (r3 != 0.0f) {
-        *(int *)(work + 0x41C4) = 3;
+        work->x41C4 = 3;
     }
 }
 
@@ -455,27 +455,27 @@ void SCRFallRockSub(void *character)
 void SCRSetCrackAnimTimer(void)
 {
     int boss = ((int)SCRGetFirstObj(((unsigned char *)gcGlobalVar) + 0x2B8));
-    char *work;
+    KameWork *work;
 
     if (boss == 0) {
         return;
     }
     work = GetSCRCharaAIWorkPtr(boss);
     if ((*(long *)(GetCharacterClass((void *)boss) + 0x690) & 0x01E00000) == 0x200000) {
-        *(float *)(work + 0x41CC) += 0.5f;
+        work->x41CC += 0.5f;
     } else {
-        *(float *)(work + 0x41CC) = 0.0f;
+        work->x41CC = 0.0f;
     }
-    if (*(float *)(work + 0x41CC) > 5.0f) {
-        *(float *)(work + 0x41CC) = 5.0f;
+    if (work->x41CC > 5.0f) {
+        work->x41CC = 5.0f;
     }
 }
 
 int SCRConditionKameCrackAnimChack(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    KameWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(0.0f < *(float *)(w + 0x41CC)))
+    if (!(0.0f < w->x41CC))
         r = 0;
     return r;
 }
@@ -501,7 +501,7 @@ void SCRFuncKameSetTemporaryTarget(void *obj, float a, float b)
     Vec4 *po70;
     char *pb40;
     float one;
-    char *work;
+    KameWork *work;
     char *ctrl;
 
     work = GetSCRCharaAIWorkPtr(obj);
@@ -530,12 +530,12 @@ loop:
         vu0_scale3(pn80, pn80, a);
         vu0_add3(po70, pb40, pn80);
         L.o70.w = one;
-        setAttainmentPos(work + 0x10, po70);
-        *(int *)(work + 0x41D4) = 1;
+        setAttainmentPos(work->x010, po70);
+        work->x41D4 = 1;
         return;
     }
     if (retry != 0) {
-        *(int *)(work + 0x41D4) = 0;
+        work->x41D4 = 0;
         return;
     }
     vu0_sub3(pn80, pv60, pp50);
@@ -562,9 +562,9 @@ int SCRConditionKameWallCaseFlagChack(void *actor)
 
 int SCRConditionKameMoveTimeChack(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    KameWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(*(float *)(w + 0x41DC) <= 0.0f))
+    if (!(*(float *)&w->x41DC <= 0.0f))
         r = 0;
     return r;
 }
@@ -597,9 +597,9 @@ void SCRFuncKameMoveTimeMain(void *actor) {
 
 int SCRConditionKameNextAtkTime(void *actor)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
+    KameWork *w = GetSCRCharaAIWorkPtr(actor);
     int r = 1;
-    if (!(*(float *)(w + 0x41E0) < 0.0f))
+    if (!(*(float *)&w->x41E0 < 0.0f))
         r = 0;
     return r;
 }
@@ -653,17 +653,17 @@ static int T_000CB4D0(void *surface)
 
 static void T_000CB500(int obj)
 {
-    char *w = GetSCRCharaAIWorkPtr();
+    KameWork *w = GetSCRCharaAIWorkPtr();
 
-    func_000C9DA0(obj, *(int *)(*(char **)(w + 0x408C) + 0x134), SkelFocusDef_BOSS_HEAD);
+    func_000C9DA0(obj, *(int *)(w->x408C + 0x134), SkelFocusDef_BOSS_HEAD);
 }
 
 static void T_000CB538(int obj)
 {
-    char *w = GetSCRCharaAIWorkPtr();
+    KameWork *w = GetSCRCharaAIWorkPtr();
     int l = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_TTS_PLS_CHARGE, obj, SkelFocusDef_BOSS_HEAD);
 
-    *(int *)(w + 0x41D0) = l;
+    w->x41D0 = l;
     _SCRStartLWS(l, -1, 3, 0);
 }
 
@@ -683,17 +683,17 @@ static int T_000CB5B8(void *obj)
 static void func_000CB608(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
-    char *work;
+    KameWork *work;
 
     if (obj != 0) {
         work = GetSCRCharaAIWorkPtr(obj);
-        if (*(int *)(work + 0x41D8) == 0 && *(int *)(work + 0x41C8) > 0) {
-            *(int *)(work + 0x41C8) -= 1;
+        if (work->x41D8 == 0 && work->x41C8 > 0) {
+            work->x41C8 -= 1;
         }
     }
 }
 
-static void func_000CB658(char *o)
+static void func_000CB658(UnagiAIWork *o)
 {
   U pos;
   U c;
@@ -714,7 +714,7 @@ static void func_000CB658(char *o)
   float ratio;
   float d;
   thr = ((int)isysGetThisSubThread());
-  base = o + 4;
+  base = o->x004;
   for (;;)
   {
     s6 = 0;
@@ -727,16 +727,16 @@ static void func_000CB658(char *o)
     {
       if (s6 == 0)
       {
-        s0 = *((int *) (o + 0x5A80));
+        s0 = *((int *) ((char *)&o->x5A80));
       }
       else
         if (s6 == 1)
       {
-        s0 = *((int *) (o + 0x5A84));
+        s0 = *((int *) ((char *)&o->x5A84));
       }
       else
       {
-        s0 = *((int *) (o + 0x5A88));
+        s0 = *((int *) ((char *)&o->x5A88));
       }
       if ((*((signed char *) (GetScriptAnimationClass(s0) + 0x364))) != 1)
       {
@@ -907,40 +907,40 @@ void nico_unagiBossStart(void)
 
 void SCRFuncUnagiThunder(void *obj, float limit)
 {
-    char *w = GetSCRCharaAIWorkPtr(obj);
+    UnagiAIWork *w = GetSCRCharaAIWorkPtr(obj);
     float pos[4];
 
     if (((void *)GetDamageClass(obj)) != 0) {
         if (getBossPartsLifeRatio(obj, 0x10) == 0.0f)
-            *(int *)(w + 0x5A8C) = 1;
+            w->x5A8C = 1;
         if (getBossPartsLifeRatio(obj, 0x30) == 0.0f)
-            *(int *)(w + 0x5A90) = 1;
+            w->x5A90 = 1;
         if (getBossPartsLifeRatio(obj, 0x40) == 0.0f)
-            *(int *)(w + 0x5A94) = 1;
+            w->x5A94 = 1;
     }
     SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_HEAD2);
-    if (limit < pos[1] || *(int *)(w + 0x5A8C) != 0) {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A80))[0x364] != 1)
-            _SCRStartLWS(*(int *)(w + 0x5A80), -1, 1, 0);
+    if (limit < pos[1] || w->x5A8C != 0) {
+        if (GetScriptAnimationClass(w->x5A80)[0x364] != 1)
+            _SCRStartLWS(w->x5A80, -1, 1, 0);
     } else {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A80))[0x364] != 5)
-            _SCRStartLWS(*(int *)(w + 0x5A80), -1, 5, 0);
+        if (GetScriptAnimationClass(w->x5A80)[0x364] != 5)
+            _SCRStartLWS(w->x5A80, -1, 5, 0);
     }
     SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_KUBI4);
-    if (limit < pos[1] || *(int *)(w + 0x5A90) != 0) {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A84))[0x364] != 1)
-            _SCRStartLWS(*(int *)(w + 0x5A84), -1, 1, 0);
+    if (limit < pos[1] || w->x5A90 != 0) {
+        if (GetScriptAnimationClass(w->x5A84)[0x364] != 1)
+            _SCRStartLWS(w->x5A84, -1, 1, 0);
     } else {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A84))[0x364] != 5)
-            _SCRStartLWS(*(int *)(w + 0x5A84), -1, 5, 0);
+        if (GetScriptAnimationClass(w->x5A84)[0x364] != 5)
+            _SCRStartLWS(w->x5A84, -1, 5, 0);
     }
     SCRGetCharNodePos((void *)pos, obj, SkelFocusDef_WORM_MUNE4);
-    if (limit < pos[1] || *(int *)(w + 0x5A94) != 0) {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A88))[0x364] != 1)
-            _SCRStartLWS(*(int *)(w + 0x5A88), -1, 1, 0);
+    if (limit < pos[1] || w->x5A94 != 0) {
+        if (GetScriptAnimationClass(w->x5A88)[0x364] != 1)
+            _SCRStartLWS(w->x5A88, -1, 1, 0);
     } else {
-        if (GetScriptAnimationClass(*(int *)(w + 0x5A88))[0x364] != 5)
-            _SCRStartLWS(*(int *)(w + 0x5A88), -1, 5, 0);
+        if (GetScriptAnimationClass(w->x5A88)[0x364] != 5)
+            _SCRStartLWS(w->x5A88, -1, 5, 0);
     }
 }
 
@@ -980,7 +980,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     long long col;
     int n0;
     int n1;
-    char *ai;
+    UnagiAIWork *ai;
     char *ctl;
     char *lay;
     char *s;
@@ -989,30 +989,30 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     ai = GetSCRCharaAIWorkPtr(actor);
     ctl = getSCRDataCtrlWork(actor);
     lay = GetLayoutClass(actor);
-    iosRotMatrixY(m, (float)*(unsigned int *)(ai + 0x5ACC) * 0.19634954f);
+    iosRotMatrixY(m, (float)*(unsigned int *)&ai->x5ACC * 0.19634954f);
     vu0_apply(&dir, m, &ZDirVector);
     /* Through a union with an int member, so the store may alias the 0x407C load below and stays ahead of it. */
-    ((QI *)(ai + 0x5B20))->q = *(s128 *)&dir;
+    ((QI *)(ai->x5B20))->q = *(s128 *)&dir;
     ptsU.q[2] = **(s128 **)(*(char **)(ctl + 0x407C) + 0x134);
     pts.p[2].y = 22.5f;
-    vu0_scale4(&pts.p[0], &dir, -*(float *)(ai + 0x5AB0));
+    vu0_scale4(&pts.p[0], &dir, -ai->x5AB0);
     vu0_add3(&pts.p[0], &pts.p[0], &pts.p[2]);
-    pts.p[0].y = *(float *)(ai + 0x5AB8);
+    pts.p[0].y = ai->x5AB8;
     pts.p[0].w = 1.0f;
-    vu0_scale4(&pts.p[1], &dir, -*(float *)(ai + 0x5AB4));
+    vu0_scale4(&pts.p[1], &dir, -ai->x5AB4);
     vu0_add3(&pts.p[1], &pts.p[1], &pts.p[2]);
-    pts.p[1].y = *(float *)(ai + 0x5ABC);
+    pts.p[1].y = ai->x5ABC;
     pts.p[1].w = 1.0f;
-    vu0_scale4(&pts.p[3], &dir, *(float *)(ai + 0x5AC4));
+    vu0_scale4(&pts.p[3], &dir, ai->x5AC4);
     vu0_add3(&pts.p[3], &pts.p[3], &pts.p[2]);
-    pts.p[3].y = *(float *)(ai + 0x5AC0);
+    pts.p[3].y = ai->x5AC0;
     pts.p[3].w = 1.0f;
-    vu0_scale4(&pts.p[4], &dir, *(float *)(ai + 0x5AC8));
+    vu0_scale4(&pts.p[4], &dir, ai->x5AC8);
     vu0_add3(&pts.p[4], &pts.p[4], &pts.p[2]);
-    pts.p[4].y = *(float *)(ai + 0x5ABC);
+    pts.p[4].y = ai->x5ABC;
     pts.p[4].w = 1.0f;
     if (select != 0) {
-        *(PtList *)(ai + 0x5AD0) = pts;
+        *(PtList *)((char *)ai + 0x5AD0) = pts;
         vu0_sub4(&d, &pts.p[0], *(void **)(lay + 0x134));
         d.y = 0.0f;
         vu0_unit3(&d);
@@ -1033,7 +1033,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     if (s != 0 && *(void **)(s + 8) != 0 && CheckCollisionInsideOfSurfaceXZ(&col, *(void **)(s + 8), &pts) != 0)
         return 0;
     for (i = 0; i < 4; i++) {
-        if (widePathCollisionDirect(ai + 0x10, &pts.p[i], &pts.p[i + 1], *(float *)(ai + 0x3C4C), *(int *)(ai + 0x3C50), 1, 1) != 0)
+        if (widePathCollisionDirect(ai->x010, &pts.p[i], &pts.p[i + 1], ai->x3C4C, ai->x3C50, 1, 1) != 0)
             return 0;
     }
     execPointListSort(ctl, ctl + 0x2038, &pts);
@@ -1041,39 +1041,39 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
         return 0;
     if (select != 0)
         return 1;
-    *(PtList *)(ai + 0x5AD0) = pts;
+    *(PtList *)((char *)ai + 0x5AD0) = pts;
     return 1;
 }
 
 static void func_000CC4C0(void *chr)
 {
-    char *w = GetSCRCharaAIWorkPtr(chr);
+    UnagiAIWork *w = GetSCRCharaAIWorkPtr(chr);
     float r;
 
-    if (*(int *)(w + 0x5A98) == 0) {
+    if (w->x5A98 == 0) {
         r = getBossPartsLifeRatio(chr, 0x10);
         if (r == 0.0f) {
-            *(int *)(w + 0x5A98) = 1;
+            w->x5A98 = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
         if ((*(TexAnim *)D_0017B288).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B288), r, FADE);
         if ((*(TexAnim *)D_0017B2A0).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2A0), r, FADE);
     }
-    if (*(int *)(w + 0x5A9C) == 0) {
+    if (w->x5A9C == 0) {
         r = getBossPartsLifeRatio(chr, 0x30);
         if (r == 0.0f) {
-            *(int *)(w + 0x5A9C) = 1;
+            w->x5A9C = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
         if ((*(TexAnim *)D_0017B2B8).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2B8), r, FADE);
         if ((*(TexAnim *)D_0017B2D0).cur != r) bootTexAlphaAnim(chr, &(*(TexAnim *)D_0017B2D0), r, FADE);
     }
-    if (*(int *)(w + 0x5AA0) == 0) {
+    if (w->x5AA0 == 0) {
         r = getBossPartsLifeRatio(chr, 0x40);
         if (r == 0.0f) {
-            *(int *)(w + 0x5AA0) = 1;
+            w->x5AA0 = 1;
         } else {
             r = r * 0.5f + 0.5f;
         }
@@ -1112,20 +1112,20 @@ static void func_000CC7F8(void)
 
 void SCRFuncUnagiSetSelfColiForPath(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr(a);
-    setSelfColAndNearMinDist(w + 0x10, *(int *)(GetCharacterClass(a) + 0x5B4), 30.0f);
-    setPassageWideRayPathWork(w + 0x10, 1);
-    setReductionCosUserPathWork(w + 0x10, 2.0943951f);
-    setObstacleWormCtrlWork(w + 0x3D20, 1);
+    UnagiAIWork *w = GetSCRCharaAIWorkPtr(a);
+    setSelfColAndNearMinDist(w->x010, *(int *)(GetCharacterClass(a) + 0x5B4), 30.0f);
+    setPassageWideRayPathWork(w->x010, 1);
+    setReductionCosUserPathWork(w->x010, 2.0943951f);
+    setObstacleWormCtrlWork(w->x3D20, 1);
 }
 
 void SCRFuncUnagiResetSelfColiForPath(void *a)
 {
-    char *w = GetSCRCharaAIWorkPtr(a);
-    setSelfColAndNearMinDist(w + 0x10, 0, RO_00180B68);
-    setPassageWideRayPathWork(w + 0x10, 0);
-    setReductionCosUserPathWork(w + 0x10, 3.1415926f);
-    setObstacleWormCtrlWork(w + 0x3D20, 0);
+    UnagiAIWork *w = GetSCRCharaAIWorkPtr(a);
+    setSelfColAndNearMinDist(w->x010, 0, RO_00180B68);
+    setPassageWideRayPathWork(w->x010, 0);
+    setReductionCosUserPathWork(w->x010, 3.1415926f);
+    setObstacleWormCtrlWork(w->x3D20, 0);
 }
 
 void SCRFuncUnagiSetPlayerGazePos(void *actor)
@@ -1155,8 +1155,8 @@ void SCRFuncUnagiSetAttackParam1(void *actor, float a, float b, float c)
 
 int SCRConditionUnagiSelectAttackLine(void *actor, int a, int b, int c, int d, int e, int f, int g)
 {
-    char *w = GetSCRCharaAIWorkPtr(actor);
-    *(int *)(w + 0x5ACC) = (*(int *)(w + 0x5ACC) + 1) & 0x1F;
+    UnagiAIWork *w = GetSCRCharaAIWorkPtr(actor);
+    w->x5ACC = (w->x5ACC + 1) & 0x1F;
     return T_000CBF88(actor, 1, g);
 }
 
@@ -1179,13 +1179,13 @@ int SCRConditionUnagiDamageCheck(void *arg0, int arg1) {
 int SCRConditionUnagiCheckAttackLine(void *actor, int a, int b, int c,
     int d, int e, int f, int g)
 {
-    char *ai = GetSCRCharaAIWorkPtr(actor);
+    UnagiAIWork *ai = GetSCRCharaAIWorkPtr(actor);
     char *control = getSCRDataCtrlWork(actor);
     char *layout;
     float distance;
     if (T_000CBF88(actor, 0, g) == 0) {
             layout = *(char **)(control + 0x407C);
-        distance = vu0_distXZ((float *)(ai + 0x5AF0), *(float **)(layout + 0x134));
+        distance = vu0_distXZ((float *)(ai->x5AF0), *(float **)(layout + 0x134));
         if (distance < 7.0f) return 1;
         return 0;
     }
