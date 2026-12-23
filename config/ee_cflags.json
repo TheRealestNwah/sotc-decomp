@@ -170,7 +170,7 @@
   "src/xff/MANAGER/get_temp_parameter_motion_ik_base.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/gl.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/globallight.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/initmanagerPartitionConf.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/init_manager.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/kprintf.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/layoutobj.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/layoutobj_disp.c": ["-fno-strict-aliasing"],
