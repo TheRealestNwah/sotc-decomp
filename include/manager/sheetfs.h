@@ -16,29 +16,61 @@ typedef struct {
 typedef struct {
     char c[6];
 } Tag6;
-typedef struct {
-    char *name;
-    char pad4[4];
-    short *map;
-    char padC[8];
-    int *tab;
-    int *langTab;
-} SegEntry;
-typedef struct {
-    char *name;
-    char pad4[0xC];
-    int *tab[6];
-} MapEntry;
-typedef struct {
-    int count;
-    MapEntry *entries;
-} MapList;
+typedef struct Ptn Ptn;
+
 typedef struct {
     int offset;
     int size;
 } FileEntry;
-typedef struct { const char *name; char unknown[8]; } SpecialFile;
-typedef struct { int count; SpecialFile *entries; } SpecialFiles;
+
+typedef struct {
+    char *name;
+    int count;
+    short *map;
+    int nTab;
+    int nLang;
+    FileEntry *tab;
+    FileEntry *langTab;
+} SegEntry;
+
+typedef struct {
+    char *name;
+    int n0;
+    int n1;
+    int n2;
+    FileEntry *tab[6];
+} MapEntry;
+
+typedef struct {
+    int count;
+    MapEntry *entries;
+} MapList;
+
+typedef struct {
+    char *name;
+    int count;
+    void *data;
+} NameEntry;
+
+typedef struct {
+    int count;
+    FileEntry *entries;
+} FileList;
+
+typedef struct {
+    char *name;
+    int size;
+    void *data;
+} SpecialFile;
+
+typedef struct {
+    int count;
+    SpecialFile *entries;
+} SpecialFiles;
+
+typedef struct {
+    int a, b, seg;
+} StageTex;
 
 void sheetFsLoadSegmentIndex(char *name, int unused, int idx, void (*cb)(int, int));
 void sheetFsLoadMap(char *name, int dataType, int blockType, int idx, int e, void (*cb)(int, int));
@@ -47,5 +79,8 @@ void sheetFsLoadAdpcmInt(int a, int i, int off, int buf, int size);
 int sheetFsGetDirectFileSize(int i);
 SpecialFile *sheetFsSrhSpecialFs(const char *name);
 void sheetFsSetSpecialFs(int fs, int mode);
+void sheetFsLoadDirectFile(int file, int offset, void *destination, int size);
+void sheetFsInit(void);
+int sheetFsGetStageTexSegIndex(int x, int y);
 
 #endif /* MANAGER_SHEETFS_H */

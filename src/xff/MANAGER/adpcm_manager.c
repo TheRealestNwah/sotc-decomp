@@ -1,10 +1,4 @@
-/* MANAGER window and ADPCM stream manager (Original source file name unknown). */
-
-typedef struct {
-    char pad0[0x54];
-    int base;
-    int index;
-} WindowDef;
+/* MANAGER ADPCM stream manager (_adpcmOpenReq .. createAdpcmTest); its strings call it adpcmMgr. */
 
 typedef struct {
     char b[56];
@@ -82,7 +76,6 @@ extern AdpcmFlagsEntry B_0014E8D0[];
 extern AdpcmPan B_0014E900[];
 extern int B_0014E890;
 extern int B_0014F8B8;
-extern int D_00139B80;
 extern int D_00139BE0;
 extern int D_00139BE4;
 extern int D_00139BE8;
@@ -92,12 +85,7 @@ extern void *schedAdpcmFunc;
 extern void *schedAdpcmTickProc;
 
 extern void *_isysCreateObj(void *, int, int, int, void *, int);
-extern void isysSetObjImmediateDeleteFunc(void *, void *);
 extern void isysRequestDeleteObj(void *);
-extern void func_000DB490(void);
-extern void D_000DB4A8(void);
-extern void D_000DB500(void *);
-extern void func_000DB0B8(void *, WindowDef *, void *, int, int, int);
 extern void func_000DC448(void);
 extern void T_000DBFC0(void);
 extern void func_000DBC88(void);
@@ -121,33 +109,6 @@ extern void *iosMallocAlign(Ptn *, int, int);
 extern char *sheetFileGetDataAdrs(void *);
 extern void sheetFileRead(void *, void *, int);
 extern void createSheetMenu(void *, int);
-
-void windowSetTex(int arg0)
-{
-    D_00139B80 = arg0;
-}
-
-char *GetWindowClass(unsigned char *p)
-{
-    if (p[0x8] != 0xC) {
-        return 0;
-    }
-    return (char *)p + 0x20;
-}
-
-void *CreateWindowObj(void *heap, WindowDef *def, void *thread, int arg)
-{
-    void *obj = _isysCreateObj(heap, 0xC, 0x420, def->base + def->index * 259 + 0x4703, func_000DB490, 0x10);
-
-    isysSetObjImmediateDeleteFunc(obj, D_000DB500);
-    func_000DB0B8(obj, def, thread ? thread : (void *)D_000DB4A8, 0x41A0, 3, arg);
-    return obj;
-}
-
-void RequestDeleteWindowObj(void *object)
-{
-    isysRequestDeleteObj(object);
-}
 
 int _adpcmOpenReq(AdpcmSeq *seq, int loop, void (*cb)(void), int user)
 {

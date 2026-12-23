@@ -263,6 +263,31 @@ static int func_0007B300(GameLight *light, GameLightDef *def, char *update)
     return 1;
 }
 
+void DeleteGameLight(GameLight *target)
+{
+    unsigned char *last = 0;
+    char *man = GetLightColMan();
+    void **node;
+
+    for (node = isysGroupForFirst(man + MAN_GROUP_ACTIVE, 0); node != 0 && (last = *node,
+            1); node = isysGroupForNext(node, 0)) {
+        GameLight *w = getObjWork(last, OBJ_GAME_LIGHT);
+
+        if (w && w == target) {
+            char *m = GetLightColMan();
+
+            *(int *)((char *)w + 0x2C) = 0;
+            isysAddGroupWithLinkParam(last, m + MAN_GROUP_FREE, 0, 0);
+            _isysDeleteGroup(last, m + MAN_GROUP_ACTIVE, 0);
+            break;
+        }
+    }
+    if (last != 0) {
+        isysGroupForExit(last, 0);
+    }
+    *(int *)(man + MAN_FLAGS) |= 2;
+}
+
 void UpdateClipGameLight(GameLight *light, char *update)
 {
     GameLightParam *p = LIGHT_UPDATE_PARAM(update);
