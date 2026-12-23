@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/game_camera.h"
 
@@ -121,10 +122,10 @@ static inline int bossCamOk(void *boss)
     int r;
     float y;
     if (b == BossStatus_SNAKE_C) {
-        if (*(float *)(*(char **)(GetLayoutClass(boss) + 0x134) + 4) < -37.5f)
+        if (*(float *)((char *)((ObjLayout *)GetLayoutClass(boss))->worldPos + 4) < -37.5f)
             return 0;
     } else if (b == BossStatus_NARGA) {
-        if (*(float *)(*(char **)(GetLayoutClass(boss) + 0x134) + 4) < -13.5f)
+        if (*(float *)((char *)((ObjLayout *)GetLayoutClass(boss))->worldPos + 4) < -13.5f)
             return 0;
     }
     return 1;
@@ -137,8 +138,8 @@ void check_and_boot_boss_subjective_camera_lws_animation(float nearDist, float f
     void *boss;
     int param;
     int cur;
-    char *pl;
-    char *bl;
+    ObjLayout *pl;
+    ObjLayout *bl;
     float d;
     int pressed;
     int one;
@@ -154,7 +155,7 @@ void check_and_boot_boss_subjective_camera_lws_animation(float nearDist, float f
     cur = get_main_type_camera_lws_animation();
     pl = GetLayoutClass(player);
     bl = GetLayoutClass(boss);
-    d = distXZsq(*(void **)(pl + 0x134), *(void **)(bl + 0x134));
+    d = distXZsq((void *)pl->worldPos, (void *)bl->worldPos);
     pressed = 0;
     one = 1;
     ma = one << gcGlobalVar.btnA;
@@ -470,17 +471,17 @@ static int func_000E5268(void *mgr, char *a1, GameCamera *g, void *a3, void *t0)
 
 static inline void camCondInit(CamCond *c, int place, int sub, char *etc, int t2, void *target, void *lobj)
 {
-    char *cls = GetCharacterClass(target);
+    ObjCharacter *cls = GetCharacterClass(target);
     int cnt = 0;
 
     c->place = place;
     c->sub = sub;
     c->layout = func_000EC3E8(lobj);
     if (cls != 0) {
-        c->obj[0] = *(void **)(cls + 0x950);
+        c->obj[0] = cls->controlTarget;
         cnt = 1;
-        func_000EC2D0(&c->type[0], &c->kind[0], *(void **)(cls + 0x950), etc);
-        if (*(void **)(cls + 0x950) != target) {
+        func_000EC2D0(&c->type[0], &c->kind[0], cls->controlTarget, etc);
+        if (cls->controlTarget != target) {
             c->obj[1] = target;
             func_000EC2D0(&c->type[1], &c->kind[1], target, etc);
             cnt = 2;
@@ -1109,7 +1110,7 @@ static void func_000E70B8(char *s, char *g, void *arg)
             create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
         }
         get_camera_collision_data(col, s, pos, cam, db, &region, s + 0xB0,
-                                  *(void **)(GetLayoutClass(get_cur_camera_target(arg)) + 0x134), 0, w, arg, radius,
+                                  (void *)((ObjLayout *)GetLayoutClass(get_cur_camera_target(arg)))->worldPos, 0, w, arg, radius,
                                   *(float *)(cam + 0x38), D_0017B720);
         ((Vec4 *)out)[0].q = ((Vec4 *)cam)[0].q;
         ((Vec4 *)out)[1].q = ((Vec4 *)cam)[1].q;
@@ -1359,7 +1360,7 @@ static void func_000E7C38(char *s, char *g, char *prm, void *arg)
         create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
     }
     get_camera_collision_data(col, s, pos, cam, db, &region, s + 0xB0,
-                              *(void **)(GetLayoutClass(get_cur_camera_target(arg)) + 0x134), 1, w, arg, radius,
+                              (void *)((ObjLayout *)GetLayoutClass(get_cur_camera_target(arg)))->worldPos, 1, w, arg, radius,
                               *(float *)(cam + 0x38), D_0017B720);
     ((Vec4 *)out)[0].q = ((Vec4 *)cam)[0].q;
     ((Vec4 *)out)[1].q = ((Vec4 *)cam)[1].q;
@@ -1915,7 +1916,7 @@ static void func_000E9060(char *s, char *g, void *arg)
         create_camera_collisionDB(db, arg, grp, rid, 1, pos, cam, a, b, c);
     }
     get_camera_collision_data(col, s, pos, cam, db, region, look,
-                              *(void **)(GetLayoutClass(get_cur_camera_target(arg)) + 0x134), 0, w, arg, radius,
+                              (void *)((ObjLayout *)GetLayoutClass(get_cur_camera_target(arg)))->worldPos, 0, w, arg, radius,
                               *(float *)(cam + 0x38), D_0017B720);
     ((U4 *)out)[0].q = ((U4 *)cam)[0].q;
     ((U4 *)out)[1].q = ((U4 *)cam)[1].q;
@@ -2201,7 +2202,7 @@ static void func_000E9CC8(char *m, char *cm, void *cam)
     posiObj = CAM_get_parent_obj_by_base_space(I2(prm, 0x3C), posiSheet, boot, cam);
     lookObj = CAM_get_parent_obj_by_base_space(I2(prm, 0x4C), lookSheet, boot, cam);
     if (get_camera_lws_animation_data(data, I2(m, 0x90), cur,
-                                      *(void **)(GetLayoutClass(CAM_get_target_obj(target)) + 0x134), posiObj,
+                                      (void *)((ObjLayout *)GetLayoutClass(CAM_get_target_obj(target)))->worldPos, posiObj,
                                       cm + 0x70, lookObj) == 0)
         __asm__ __volatile__("break 0");
     if (I2(prm, 0x44) == 0 || I2(m, 0x84) == 1)
@@ -3852,11 +3853,11 @@ static void func_000ED1F8(Seeker *s, float *range, char *g)
 /* Position of the object to look at. */
 static int func_000ED2E8(s128 *out, char *p)
 {
-    char *cls = GetLayoutClass(*(void **)(p + 0x128));
+    ObjLayout *cls = GetLayoutClass(*(void **)(p + 0x128));
     if (cls == 0) {
         return 0;
     }
-    *out = **(s128 **)(cls + 0x134);
+    *out = *(s128 *)cls->worldPos;
     return 1;
 }
 

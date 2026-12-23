@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/game_camera_param.h"
 
@@ -546,7 +547,7 @@ static inline int useOwn(int sel, char *cam)
         boss = GAMEUTIL_get_boss_obj();
         if (boss == 0)
             return 0;
-        return strcmp(*(char **)(GetLayoutClass(boss) + 0x130), RO_001812B8) != 0;
+        return strcmp(((ObjLayout *)GetLayoutClass(boss))->name, RO_001812B8) != 0;
     }
     return 1;
 }
@@ -646,7 +647,7 @@ static inline int useOwn2(int sel, char *cam)
         return 1;
     boss = GAMEUTIL_get_boss_obj();
     if (boss != 0)
-        return strcmp(*(char **)(GetLayoutClass(boss) + 0x130), RO_001812B8) != 0;
+        return strcmp(((ObjLayout *)GetLayoutClass(boss))->name, RO_001812B8) != 0;
     return 0;
 }
 

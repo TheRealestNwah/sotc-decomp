@@ -6,6 +6,7 @@
    DebugGetCameraWithManual moves the free debug camera with the second controller's
    translation and the right stick's yaw/pitch (dead zone, squared response, pitch clamp). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/debug_camera.h"
 
@@ -112,7 +113,7 @@ extern int get_cur_camera_target(int);
 static void func_000E41A0(VecU *, VecU *, int, float *, float *);
 extern void DebugGetCameraWithPursue2(float *, float *, int, void *, void *);
 static int func_000E45D0(VecU *, VecU *, int, VecU *);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void CopyGeometryPointer(void *, void *);
 extern void GetGeometryPointerQuatPos(float *, void *);
 extern int CAM_get_camera_space_axisXY(int, float *, float *, float);
@@ -165,12 +166,12 @@ void doit_debug_camera(int arg)
         } else if (mode == 4) {
             DebugGetCameraWithPursue2(pos.f, look, target, D_0017B690, D_0017B694);
             if (target != 0) {
-                char *tl = GetLayoutClass(target);
-                if (*(int *)(tl + 0x124) != 0) {
-                    CopyGeometryPointer(D_0017B6D0, tl + 0xC0);
+                ObjLayout *tl = GetLayoutClass(target);
+                if (tl->hasParent != 0) {
+                    CopyGeometryPointer(D_0017B6D0, tl->parentPoint);
                     storeRel(*(float **)(lay + 0x134), YUnitVector);
                 }
-                D_0017B6A0 = *(int *)(tl + 0x124);
+                D_0017B6A0 = tl->hasParent;
             } else {
                 D_0017B6A0 = 0;
             }
@@ -309,7 +310,7 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
 {
     VecU dir;
     VecU node;
-    char *lay;
+    ObjLayout *lay;
     float dist;
     float sx, sy;
     float t, mag, inv, ax, ay, dx, dy, nx, ny;
@@ -317,11 +318,11 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
     dist = D_0017B718;
     lay = GetLayoutClass(obj);
     sx = 0.0f;
-    if (*(char **)(lay + 0x1A8) != 0
-        && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(*(char **)(lay + 0x1A8) + 8))) == 1)
+    if (lay->switches != 0
+        && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(lay->switches + 8))) == 1)
         focus->q = node.q;
     else
-        focus->q = (*(VecU **)(lay + 0x134))->q;
+        focus->q = ((VecU *)lay->worldPos)->q;
     if (!(*(int *)padManagerData & 1))
         sx = padManagerData[0x57] / 127.5f - 1.0f;
     sy = -(padManagerData[0x56] / 127.5f - 1.0f);
@@ -359,8 +360,8 @@ static void func_000E41A0(VecU *out, VecU *focus, int obj, float *yaw, float *pi
     if (*pitch < 0.0f ? *pitch <= -1.5550882f : 1.5550882f <= *pitch)
         *pitch = *pitch < 0.0f ? -1.5550882f : 1.5550882f;
     GAMEUTIL_get_direction_by_yaw_pitch(&dir, *yaw, *pitch);
-    if (0.0f < *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC))
-        dist = *(float *)(*(char **)(GetLayoutClass(obj) + 0x1A8) + 0xC);
+    if (0.0f < *(float *)(GetLayoutClass(obj)->switches + 0xC))
+        dist = *(float *)(GetLayoutClass(obj)->switches + 0xC);
     vu0_scale3(&dir, &dir, -dist);
     vu0_add3(out, focus, &dir);
 }
@@ -373,7 +374,7 @@ static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
     float v1[4];
     float v2[4];
     VecU node;
-    char *layout;
+    ObjLayout *layout;
     char *cam;
     char *target;
 
@@ -395,11 +396,11 @@ static int func_000E45D0(VecU *pos, VecU *focus, int obj, VecU *src)
     GetMoveVectorOnWV(&move, v1, v2, *(int *)(cam + 0x164), gcGlobalVar.speed * 30.0f);
     vu0_add3(pos, pos, &move);
     layout = GetLayoutClass(obj);
-    target = *(char **)(layout + 0x1A8);
+    target = layout->switches;
     if (target != 0 && GAMEUTIL_get_node_posi_by_id(&node, obj, GetSkeletonFocusNodeDirect(*(int *)(target + 8))) == 1)
         focus->q = node.q;
     else
-        focus->q = **(u_long128 **)(layout + 0x134);
+        focus->q = *(u_long128 *)layout->worldPos;
     return vu0_distSq(pos, &old) > 0.009999998f;
 }
 

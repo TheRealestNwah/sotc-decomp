@@ -1,6 +1,7 @@
 /* Base move work shared by the character move controls: the reachable-position search, wall and curve
  * collision probes, stop/speed helpers and the wall judge callback. Needs -fno-strict-aliasing
  * (config/ee_cflags.json). */
+#include "object_class.h"
 #include "gamecore/base_move_ctrl.h"
 #include "vu0.h"
 
@@ -69,8 +70,8 @@ extern void *isysGetThisSubThread(void);
 extern Link *isysGroupForFirst(int, int);
 extern Link *isysGroupForNext(Link *, int);
 extern void isysGroupForExit(int, int);
-extern char *GetCharacterClass(void *);
-extern int GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(int);
 extern int getPassageWork(int, int);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void *getColiGroupByUserPathWork(void *);
@@ -324,7 +325,7 @@ static int chkAttainWay(char *obj, float *out, float *rot, char *l, float r, flo
     Vec4 e;
     Vec4 lm[4];
     WallJudge j;
-    char *cls;
+    ObjCharacter *cls;
     float *o = (float *)(obj + 0x3E0);
 
     p.q = *pos;
@@ -337,15 +338,15 @@ static int chkAttainWay(char *obj, float *out, float *rot, char *l, float r, flo
     vu0_apply(out, m, &p);
     iosApplyRotMatrix(rot, m, dir);
     cls = GetCharacterClass(isysGetThisSubThread());
-    j.lim = *(float *)(cls + 0x400) * 57.29578f;
+    j.lim = *(float *)((char *)cls + 0x400) * 57.29578f;
     quatToMatrix(lm, *(void **)(l + 0x13C), *(void **)(l + 0x134));
     vu0_invert(j.m, lm);
     vu0_apply(&p, j.m, out);
     e.q = p.q;
     e.f[1] = 0.0f;
     vu0_apply(&e, lm, &e);
-    if (ClipCollisionFinderWithKeepSlopeLimitCB(hit2, *(void **)(l + 0x134), &e, cls + 0xE20,
-                                                *(float *)(cls + 0x3E4) + *(float *)(cls + 0x3B8) + 1.0f, 0,
+    if (ClipCollisionFinderWithKeepSlopeLimitCB(hit2, *(void **)(l + 0x134), &e, cls->finder,
+                                                *(float *)((char *)cls + 0x3E4) + cls->sphere[2] + 1.0f, 0,
                                                 moveCtrlWallJudgeFunc, 0, &j) ||
         ClipCollisionDirectCallBack(hit, *(void **)(l + 0x134), &e, getColiGroupByUserPathWork(obj), 0, 0, 0,
                                     moveCtrlWallJudgeFunc, &j) ||
@@ -555,11 +556,11 @@ int _resetBaseMoveWork(int a, char *p)
 }
 int _sendStopKeyMoveWork(void *o, int *w, int slow)
 {
-    char *c = GetCharacterClass(o);
+    ObjCharacter *c = GetCharacterClass(o);
 
     if (w[1] != 0)
         return 0;
-    if (*(int *)(c + 0x750) == w[8])
+    if (c->controlMode == w[8])
         return 1;
     if (slow != 0)
         CharaCtrlSetScriptCtrlStatus(o, ScriptCtrlDef_SCRSlowDown[1]);
@@ -643,9 +644,9 @@ void estimateAttainPos2(char *attain, float *out, float time)
     void *target = *(void **)(*(char **)(attain + 4) + 0x94);
 
     if (target != 0) {
-        char *chara = GetCharacterClass(target);
-        vu0_scale3(out, chara + 0x30, time);
-        vu0_add4(out, out, *(float **)(chara + 0x134));
+        ObjCharacter *chara = GetCharacterClass(target);
+        vu0_scale3(out, chara->vel, time);
+        vu0_add4(out, out, chara->worldPos);
     } else {
         *(s128 *)out = **(s128 **)(attain + 0xC);
     }

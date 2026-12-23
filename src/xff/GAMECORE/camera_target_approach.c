@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/camera_target_approach.h"
 
@@ -7,7 +8,7 @@ extern int is_approach_rise_ok_camera_place_status(void *);
 extern int is_reset_or_lws_movie_or_cutout_game_camera(void *);
 extern int CAM_is_visible_now_target_visibility(void *);
 extern void *CAM_get_target_obj(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int GAMEUTIL_get_cur_status_status_manager(void *);
 extern void GAMEUTIL_doit_position_filter(void *, Vec4 *, int);
 extern float GAMEUTIL_get_object_move_noise(void *);
@@ -58,7 +59,7 @@ void doit_camera_target_approach(ApproachWork *w, char **cam, void *game, void *
             void *obj = CAM_get_target_obj((char *)cam + 0x23C);
             Vec4 pos;
 
-            pos.q = **(s128 **)(GetLayoutClass(obj) + 0x134);
+            pos.q = *(s128 *)GetLayoutClass(obj)->worldPos;
             if (GAMEUTIL_get_cur_status_status_manager(w) == 0) {
                 GAMEUTIL_doit_position_filter(w->filter, &pos, 1);
                 w->yaw = *(float *)(place + 0x30);

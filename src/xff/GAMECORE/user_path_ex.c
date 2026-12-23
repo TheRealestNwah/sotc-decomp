@@ -1,5 +1,6 @@
 /* The GAMECORE extended user path Source group (updateUserPathWorkEx .. getConnectPPointIdx). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "common.h"
 #include "gamecore/user_path_ex.h"
@@ -8,7 +9,7 @@ static const int RO_00181300 = 20;
 static const float RO_00181304 = 0.5f;
 static const int RO_0018139C;
 
-extern char *GetLayoutClass();
+extern ObjLayout *GetLayoutClass();
 extern int getRootPointIdxForGroupID(char *, int, int, int *);
 extern void resetAttackWork(int);
 extern void setUserPathMode(void *, int);
@@ -50,7 +51,7 @@ static int func_000FC4B8(char *w, char *lay, char *lay2, int g1, int g2);
 void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
 {
     int done = 0;
-    char *lay = GetLayoutClass(owner);
+    ObjLayout *lay = GetLayoutClass(owner);
     char *tlay = GetLayoutClass(target);
     int changed = 0;
     VecQ a;
@@ -121,7 +122,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
             sp = getGoalPointDataByAreaIdx(w, w->link[2], w->link[1]);
             if (sp == 0)
                 break;
-            vu0_sub4(b.f, *(float **)(GetLayoutClass(owner) + 0x134), sp);
+            vu0_sub4(b.f, GetLayoutClass(owner)->worldPos, sp);
             b.f[1] = 0.0f;
             vu0_unit3(b.f);
             vu0_scale3(a.f, b.f, *(float *)&w->field3C84);
@@ -172,7 +173,7 @@ void updateUserPathWorkEx(int owner, UserPathWork *w, int target)
             n = getPassageNum(w);
             if (n != 1)
                 break;
-            vu0_sub4(a.f, sp, *(float **)(lay + 0x134));
+            vu0_sub4(a.f, sp, lay->worldPos);
             vu0_sub4(b.f, goal, sp);
             vu0_unit3(a.f);
             vu0_unit3(b.f);

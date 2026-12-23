@@ -1,6 +1,7 @@
 /* GAMECORE camera common code, 0xDBE98 to 0xE28E8: target offset, base look-at, follow rotation, aim angle
  * rotation, target, target visibility, warp, view cut avoidance and obstacle avoidance controls.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
+#include "object_class.h"
 #include "gamecore/camera_common.h"
 #include "vu0.h"
 
@@ -110,8 +111,8 @@ extern int getDrawScreenWidth(void);
 
 extern void *GAMEUTIL_get_boss_obj(void);
 extern void *getBossCloudObj(void);
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void *GAMEUTIL_get_obj_from_stagelayout_sheet(void *);
 extern int GAMEUTIL_get_boss_interest_position(void *, int);
 extern void GAMEUTIL_get_local_quaternion(void *, void *);
@@ -689,7 +690,7 @@ void CAM_get_base_space_posi_and_axisXYZ(CameraVec *posi, CameraVec *axisX, Came
         } else if (type == 8) {
             r = GAMEUTIL_get_boss_interest_position(&tgt, 1);
             if (r == 1) {
-                posi->q = (*(CameraVec **)(GetLayoutClass(obj) + 0x134))->q;
+                posi->q = ((CameraVec *)GetLayoutClass(obj)->worldPos)->q;
                 vu0_sub3(&dir, posi, &tgt);
                 if (GAMEUTIL_check_and_get_normalize_vector(&dir, 0, &dir) == r
                     && CAM_get_camera_space_axisXY(0, (float *)&ax, (float *)&dir, 0.0f) == r) {
@@ -819,7 +820,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
     float len;
     float neg;
 
-    L.tgt = **(s128 **)(GetLayoutClass((void *)CAM_get_target_obj((int *)sub)) + 0x134);
+    L.tgt = *(s128 *)GetLayoutClass((void *)CAM_get_target_obj((int *)sub))->worldPos;
     *cam = *src;
     if (mode == 1) {
         float yaw[3] = { 0.0f, 3.14159251f, 0.0f };
@@ -1301,7 +1302,7 @@ static void func_000DD928(char *w, char *cam, void *to)
     float d[4] __attribute__((aligned(16)));
     char hit[0x50] __attribute__((aligned(16)));
     char *tgt;
-    char *lay;
+    ObjLayout *lay;
     float noise;
     float d2;
     int r;
@@ -1312,7 +1313,7 @@ static void func_000DD928(char *w, char *cam, void *to)
         lay = GetLayoutClass(*(void **)tgt);
         if (*(int *)(w + 0x144) == 1) {
             noise = GAMEUTIL_get_object_move_noise(*(void **)tgt);
-            d2 = vu0_distSq(*(float **)(lay + 0x134), (float *)(w + 0x150));
+            d2 = vu0_distSq(lay->worldPos, (float *)(w + 0x150));
             if (noise * noise <= d2) {
                 *(int *)(w + 0x144) = 0;
             }
@@ -1320,19 +1321,19 @@ static void func_000DD928(char *w, char *cam, void *to)
         if (*(int *)(cam + 0x1834) != 0) {
             return;
         }
-        vu0_sub3(d, (float *)(cam + 0x70), *(float **)(lay + 0x134));
+        vu0_sub3(d, (float *)(cam + 0x70), lay->worldPos);
         r = GAMEUTIL_check_and_get_normalize_vector(d, 0, d);
         if (r != 1) {
             return;
         }
         vu0_scale3(d, d, 0.29999999f);
         vu0_add3(pos, (float *)(cam + 0x70), d);
-        if (camera_collision_check_direct(hit, *(void **)(lay + 0x134), pos, to, 1, 0, *(void **)(tgt + 0x2C8),
+        if (camera_collision_check_direct(hit, (void *)lay->worldPos, pos, to, 1, 0, *(void **)(tgt + 0x2C8),
                                           1) == 0) {
             return;
         }
         *(int *)(w + 0x144) = r;
-        *(s128 *)(w + 0x150) = *(s128 *)*(int *)(lay + 0x134);
+        *(s128 *)(w + 0x150) = *(s128 *)*(int *)((char *)lay + 0x134);
     } else {
         *(int *)(w + 0x144) = 0;
     }
@@ -1402,7 +1403,7 @@ static void func_000DDAC0(TargetDesc *out, char *cam, char *ctl, char *base)
             int st = act_local_vs_ofst_camera_place_status(ctl + 0x1270, ctl);
             if (st == one
                 && get_nearest_camera_vs_ofst_cntrl_position(cam + 0xC0,
-                    *(void **)(GetLayoutClass((void *)(*(int *)(ctl + 0x23C))) + 0x134), vs, cam + 0xC0) == st) {
+                    (void *)GetLayoutClass((void *)(*(int *)(ctl + 0x23C)))->worldPos, vs, cam + 0xC0) == st) {
                 out->kind = two;
             } else {
                 out->kind = 1;
@@ -1545,9 +1546,9 @@ static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt
         int ok = 1;
 
         if (prm[6] == 2) {
-            char *lay = GetLayoutClass((void *)own);
+            ObjLayout *lay = GetLayoutClass((void *)own);
             pd = &dir;
-            vu0_sub3(pd, obj + 0xC0, *(void **)(lay + 0x134));
+            vu0_sub3(pd, obj + 0xC0, (void *)lay->worldPos);
             ok = GAMEUTIL_check_and_get_normalize_vector(pd, 0, pd);
         } else {
             pd = &dir;
@@ -1644,7 +1645,7 @@ void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, in
     st = 1;
     one1 = 1.0f;
     if (ratio < one1) {
-        *(s128 *)(ctl + 0x1A0) = **(s128 **)(GetLayoutClass((void *)obj) + 0x134);
+        *(s128 *)(ctl + 0x1A0) = *(s128 *)GetLayoutClass((void *)obj)->worldPos;
         *(s128 *)(ctl + 0x1B0) = *(s128 *)(src + 0x20);
         if (ratio < *(float *)(ctl + 0x180))
             *(float *)(ctl + 0x180) = ratio;
@@ -1657,7 +1658,7 @@ void CAM_doit_post_update_new_camera_data_target_offset(char *ctl, char *cam, in
         noise = GAMEUTIL_get_object_move_noise_square(obj);
         cosv = iosGetCosf(0.34906587f);
         if (GAMEUTIL_get_status_continue_time_status_manager(sm) > one1) {
-            if (vu0_distSq(ctl + 0x1A0, *(void **)(GetLayoutClass((void *)obj) + 0x134)) > noise)
+            if (vu0_distSq(ctl + 0x1A0, (void *)GetLayoutClass((void *)obj)->worldPos) > noise)
                 goto reset;
             if (vu0_dot3(ctl + 0x1B0, src + 0x20) < cosv)
                 goto reset;
@@ -1989,7 +1990,7 @@ static void func_000DF598(float *dst, char *w, float *v, char **pp)
     float c[4] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
     float a0, a1, r;
-    char *lc;
+    ObjLayout *lc;
 
     a0 = *(float *)(*pp + 0x70) * 0.017453292519943295f;
     a1 = *(float *)(*pp + 0x74) * 0.017453292519943295f;
@@ -1997,7 +1998,7 @@ static void func_000DF598(float *dst, char *w, float *v, char **pp)
     d0[1] = 0.0f;
     vu0_normalize3(d0, d0);
     lc = GetLayoutClass((void *)(*(int *)((char *)pp + 0x23C)));
-    vu0_sub3(d1, *(float **)(lc + 0x134), (float *)((char *)pp + 0xA0));
+    vu0_sub3(d1, lc->worldPos, (float *)((char *)pp + 0xA0));
     d1[1] = 0.0f;
     vu0_normalize3(d1, d1);
     *(float *)(w + 0x1B0) = iosGetACosfExact(vu0_dot3(d0, d1));
@@ -2489,7 +2490,7 @@ long CAM_motion_kind_get_interest_dir_reset_attr_target(MotionCam *cam)
 void CAM_set_target_display_flag(int *t, int on)
 {
     if (*t != 0) {
-        LayoutFlags *l = *(LayoutFlags **)(GetLayoutClass((void *)(*t)) + 0x144);
+        LayoutFlags *l = (LayoutFlags *)GetLayoutClass((void *)(*t))->model;
         l->hide = on == 0;
     }
 }
@@ -2569,7 +2570,7 @@ void CAM_doit_objective_target_visibility(TargetVisibility *ctx, void *from, cha
     char *sub = cam + 0x23C;
     int miss;
 
-    func_000DCE28(ctx, *(void **)(GetLayoutClass(*(void **)sub) + 0x134), cam, arg);
+    func_000DCE28(ctx, (void *)GetLayoutClass(*(void **)sub)->worldPos, cam, arg);
     ctx->state = GAMEUTIL_get_cur_status_status_manager(ctx->status);
     miss = checkHitVisible(dyn, ctx, from, to, sub);
     if (miss == 1) {
@@ -2989,10 +2990,10 @@ static void func_000E1C38(NoiseWork *w, char *obj)
 
     if (*(int *)(obj + 0x1838) == 1) {
         w->x2C = 1;
-        w->x30 = **(u_long128 **)(GetLayoutClass(target) + 0x134);
+        w->x30 = *(u_long128 *)GetLayoutClass(target)->worldPos;
     } else if (w->x2C == 1) {
         noise = GAMEUTIL_get_object_move_noise(target);
-        d = vu0_distSq(*(float **)(GetLayoutClass(target) + 0x134), &w->x30);
+        d = vu0_distSq(GetLayoutClass(target)->worldPos, &w->x30);
         if (noise * noise <= d) {
             w->x2C = 0;
         }
@@ -3067,7 +3068,7 @@ static float func_000E1ED8(void *obj, void *unused, RegionParam *prm, char *targ
     GAMEUTIL_add_local_offset_root_position(pos, obj, prm->x0, prm->x4, prm->x8);
     GAMEUTIL_get_local_quaternion(q, obj);
     tgt.q = *(u_long128 *)(target + 0xA0);
-    tgt.f[1] = (*(float **)(GetLayoutClass(*(void **)(target + 0x23C)) + 0x134))[1];
+    tgt.f[1] = (GetLayoutClass(*(void **)(target + 0x23C))->worldPos)[1];
     r = GAMEUTIL_is_inside_of_region_ratio(prm->xC, tgt.f, pos, q, prm->x10, prm->x14, prm->x18, prm->x1C, prm->x20,
                                            prm->x24);
     if (r < 0.0f) {
@@ -3083,7 +3084,7 @@ static void func_000E1FA8(int *n, int *ids)
 
     *n = 0;
     if (boss != 0) {
-        p = *(char **)(GetLayoutClass(boss) + 0x1A8);
+        p = GetLayoutClass(boss)->switches;
         if (p != 0 && *(int *)(p + 4) != 0) {
             ids[*n] = (int)boss;
             (*n)++;
