@@ -1,5 +1,6 @@
 /* GAMECORE Source group Kite_SucceedKitePathWork .. lizard_tail (no Original file name known): the small lizards and
  * geckos on walls and ground, their movement, spawning and leg placement. Built with -fno-strict-aliasing. */
+#include "object_class.h"
 #include "common.h"
 #include "vu0.h"
 #include "gamecore/small_lizard.h"
@@ -11,7 +12,7 @@ extern int *DldSysUndefSymbol;
 extern char *AI_GetCurMotionKind(void *);
 extern char *AI_GetCurControlMode(void *);
 extern void *isysGetThisSubThread(void);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void SCRGetCharNodePos(float *, void *, int);
 extern int AI_CheckHorseParent(void *);
 extern char *GetScriptClass(void *);
@@ -22,7 +23,7 @@ extern int ControlMode_SMALL_KAME_DEATH;
 extern int ControlMode_GEX_RE_FALL;
 extern int ControlMode_GEX_RE_CUT_TAIL;
 extern int ControlMode_GEX_RE_FALL_CUT_TAIL;
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern int GetGeometryPointerObject(void *);
 extern Vec4 *GetCollisionDBPlane(void *);
 extern unsigned long *GetCollisionDBAttributeAdr(void *);
@@ -226,7 +227,7 @@ static int func_000AE2A0(SmallLizard *a)
     unsigned int v = *h;
     int *t;
     char *p;
-    char *lay;
+    ObjLayout *lay;
     int n;
     int i;
 
@@ -245,7 +246,7 @@ static int func_000AE2A0(SmallLizard *a)
         float d;
 
         SCRGetCharNodePos(pos.f, *(void **)&a->x044, (int)dldResolveReread(&((Ent *)p)[i].h));
-        d = vu0_distSq(pos.f, *(float **)(lay + 0x134));
+        d = vu0_distSq(pos.f, lay->worldPos);
         if (d < r * r)
             return 1;
     }
@@ -378,13 +379,13 @@ done:
 
 static inline int onSteepGround(int me)
 {
-    char *layout = GetLayoutClass(me);
+    ObjLayout *layout = GetLayoutClass(me);
     Vec4 n;
 
     memset(&n, 0, 0x10);
     n.f[1] = 1.0f;
     if (I(layout, 0x124))
-        n.q = GetCollisionDBPlane(layout + 0xC0)->q;
+        n.q = GetCollisionDBPlane(layout->parentPoint)->q;
     if (n.f[1] <= 0.70710665f)
         return 1;
     return 0;
@@ -465,9 +466,9 @@ static inline int isLost(SmallLizard *s)
 
 static inline int inWater(int me)
 {
-    char *layout = GetLayoutClass(me);
+    ObjLayout *layout = GetLayoutClass(me);
 
-    if (I(layout, 0x124) && (*GetCollisionDBAttributeAdr(layout + 0xC0) & 0xF80000000) == 0x180000000)
+    if (I(layout, 0x124) && (*GetCollisionDBAttributeAdr(layout->parentPoint) & 0xF80000000) == 0x180000000)
         return 1;
     return 0;
 }
@@ -505,11 +506,11 @@ static inline int isAway(SmallLizard *s, float range)
 static inline int leftGround(SmallLizard *s)
 {
     int me = isysGetThisSubThread();
-    char *layout = GetLayoutClass(s->x044);
+    ObjLayout *layout = GetLayoutClass(s->x044);
 
     if (s->x128 < s->x124)
         return 0;
-    return GetGeometryPointerObject(layout + 0xC0) != me;
+    return GetGeometryPointerObject(layout->parentPoint) != me;
 }
 
 /* 1 when the animal has sunk more than a tenth of its height below its start (0x1B0). */
@@ -757,11 +758,11 @@ static void func_000AEAD0(SmallLizard *s)
 /* 1 when the ground under the animal is steeper than 45 degrees. */
 static inline int isSteep(Vec4 *n)
 {
-    char *lay = GetLayoutClass(isysGetThisSubThread());
+    ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
     memset(n, 0, sizeof(*n));
     n->f[1] = 1.0f;
-    if (*(int *)(lay + 0x124) != 0)
-        n->q = GetCollisionDBPlane(lay + 0xC0)->q;
+    if (lay->hasParent != 0)
+        n->q = GetCollisionDBPlane(lay->parentPoint)->q;
     return n->f[1] <= 0.70710665f;
 }
 
@@ -841,7 +842,7 @@ static void func_000AFCE8(GexWork *w)
         w->f124 = 30.0f;
         break;
     case 23:
-        if (isReFall(*(int *)(GetCharacterClass(isysGetThisSubThread()) + 0x750))) {
+        if (isReFall(GetCharacterClass(isysGetThisSubThread())->controlMode)) {
             ScriptWork *sw = *(ScriptWork **)(GetScriptCharacterClass(th) + 0x1200);
             if (sw != 0 && sw->p10 != 0)
                 *sw->p10 = 1;
@@ -865,7 +866,7 @@ static void func_000AFCE8(GexWork *w)
     case 29: {
         int t2 = isysGetThisSubThread();
         SObjNode *o;
-        w->f1B0 = *(float *)(*(char **)(GetLayoutClass(t2) + 0x134) + 4) + 0.03f;
+        w->f1B0 = *(float *)((char *)GetLayoutClass(t2)->worldPos + 4) + 0.03f;
         o = getSObjNode(t2);
         if (o != 0)
             gexsFlagSet(o->s50, o->flag);
@@ -1220,8 +1221,8 @@ static void func_000B0F90(Actor *a)
 
         id = ch->targetId;
         pos.q = ch->targetPos.q;
-        vu0_sub3(d.f, pos.f, *(float **)(lay + 0x134));
-        vu0_quatConj(q.f, *(float **)(lay + 0x13C));
+        vu0_sub3(d.f, pos.f, ((ObjLayout *)lay)->worldPos);
+        vu0_quatConj(q.f, ((ObjLayout *)lay)->worldQuat);
         quatRotate(d.f, q.f, d.f);
         a->fallDir.q = d.q;
         if (id == a->id)
@@ -1229,8 +1230,8 @@ static void func_000B0F90(Actor *a)
     } else if (a->state == 2) {
         char *lay = GetLayoutClass(th);
 
-        if (*(int *)(lay + 0x124) != 0
-            && (*GetCollisionDBAttributeAdr(lay + 0xC0) & (0xF800UL << 20)) == (0xE000UL << 18)) {
+        if (((ObjLayout *)lay)->hasParent != 0
+            && (*GetCollisionDBAttributeAdr(((ObjLayout *)lay)->parentPoint) & (0xF800UL << 20)) == (0xE000UL << 18)) {
             a->fallDir.q = ZUnitVectorInv.q;
             a->hit = 1;
         }
@@ -1280,8 +1281,8 @@ static void func_000B1128(SmallLizard *m)
 {
     char sp[0x10] __attribute__((aligned(16)));
     int th = isysGetThisSubThread();
-    char *lc = GetLayoutClass(th);
-    char *tl = GetLayoutClass(m->x044);
+    ObjLayout *lc = GetLayoutClass(th);
+    ObjLayout *tl = GetLayoutClass(m->x044);
     char *cc = GetCharacterClass(th);
     char *ndir;
     char *conj;
@@ -1293,18 +1294,18 @@ static void func_000B1128(SmallLizard *m)
     func_000B0F90(m);
     m->x1D8 = 0;
     m->x1A0 = 0x27;
-    quatRotateVector(&m->x160, (float *)*(char **)(lc + 0x13C), &ZUnitVectorInv);
+    quatRotateVector(&m->x160, (float *)(char *)lc->worldQuat, &ZUnitVectorInv);
     m->x170.q = m->x160.q;
     ndir = (char *)&m->x170;
     __asm__ __volatile__("" : : : "memory");
     *(int *)((char *)m + 0x174) = 0;
     vu0_unit3(ndir);
     conj = m->x180;
-    vu0_quatConj(conj, *(char **)(lc + 0x13C));
+    vu0_quatConj(conj, (char *)lc->worldQuat);
     dirq = (char *)&m->x160;
-    AI_GetSmallAnimalAIParam(m->x050, *(char **)(tl + 0x134), *(char **)(lc + 0x134), conj, dirq, ndir);
-    AI_GetSmallAnimalAIParam(m->x0B0, m->x020, *(char **)(lc + 0x134), conj, dirq, ndir);
-    vu0_sub3(sp, (char *)&m->x150, *(char **)(tl + 0x134));
+    AI_GetSmallAnimalAIParam(m->x050, (char *)tl->worldPos, (char *)lc->worldPos, conj, dirq, ndir);
+    AI_GetSmallAnimalAIParam(m->x0B0, m->x020, (char *)lc->worldPos, conj, dirq, ndir);
+    vu0_sub3(sp, (char *)&m->x150, (char *)tl->worldPos);
     gp = (char *)&gcGlobalVar;
     g = *(float *)(gp + 0x190);
     if (0.0f < g) {
@@ -1496,7 +1497,7 @@ static void func_000B1378(SmallLizard *s)
     case 10: {
         int th = isysGetThisSubThread();
 
-        if (GetGeometryPointerObject(GetLayoutClass(s->x044) + 0xC0) == th)
+        if (GetGeometryPointerObject(GetLayoutClass(s->x044)->parentPoint) == th)
             s->x128 = 0.0f;
         s->x204 = 0.0f;
         break;
@@ -1606,28 +1607,28 @@ static inline char *getGlobals(void)
 
 static inline int onAttr(void)
 {
-    char *lay = GetLayoutClass(isysGetThisSubThread());
+    ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
 
-    if (*(int *)(lay + 0x124) != 0
-        && (*GetCollisionDBAttributeAdr(lay + 0xC0) & (0xF800UL << 20)) == (0xC000UL << 17))
+    if (lay->hasParent != 0
+        && (*GetCollisionDBAttributeAdr(lay->parentPoint) & (0xF800UL << 20)) == (0xC000UL << 17))
         return 1;
     return 0;
 }
 
 static void func_000B1BC8(SmallLizard *a)
 {
-    char *l2 = GetLayoutClass(*(void **)&a->x044);
-    char *l1 = GetLayoutClass(isysGetThisSubThread());
+    ObjLayout *l2 = GetLayoutClass(*(void **)&a->x044);
+    ObjLayout *l1 = GetLayoutClass(isysGetThisSubThread());
 
     if (onAttr()) {
         a->x134 += DT;
     } else {
         a->x134 = 0;
-        a->x110.q = **(s128 **)(l1 + 0x134);
+        a->x110.q = *(s128 *)l1->worldPos;
     }
     if (inView(a)) {
         a->x138 = 0;
-    } else if (*(int *)(l1 + 0x124) != 0) {
+    } else if (l1->hasParent != 0) {
         a->x138 += DT;
     } else {
         a->x138 = 0;
@@ -1639,7 +1640,7 @@ static void func_000B1BC8(SmallLizard *a)
     a->x144 = a->x140;
     a->x13C = a->x090;
     a->x208 = I(a, 0x1CC);
-    a->x150.q = **(s128 **)(l2 + 0x134);
+    a->x150.q = *(s128 *)l2->worldPos;
     a->x120 = inView(a);
 }
 
@@ -1685,10 +1686,10 @@ static inline void reenter(void)
     Vec4 end;
     Vec4 from;
     int t2 = isysGetThisSubThread();
-    char *l2 = GetLayoutClass(t2);
+    ObjLayout *l2 = GetLayoutClass(t2);
 
-    rotateByQuat(&offset, *(Vec4 **)(l2 + 0x13C), &YUnitVectorInv);
-    from.q = **(s128 **)(l2 + 0x134);
+    rotateByQuat(&offset, (Vec4 *)l2->worldQuat, &YUnitVectorInv);
+    from.q = *(s128 *)l2->worldPos;
     vu0_add3(&end, &from, &offset);
     if (ClipCollisionDirectCallBack(hit, &from, &end, gcGlobalVar.x230, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0) != 0)
         ParentLayoutObj(t2, hit);
@@ -1965,7 +1966,7 @@ void *GetInitWallFunc(s128 *pos, float *rot, GeoPtr *gp, KiteParam *p, int flag,
 /* Initialises the work area of a small animal from its stage object and type. */
 static void func_000B2890(char *a)
 {
-    char *lay = GetLayoutClass(isysGetThisSubThread());
+    ObjLayout *lay = GetLayoutClass(isysGetThisSubThread());
     void *th;
     SObjNode *n;
 
@@ -1991,8 +1992,8 @@ static void func_000B2890(char *a)
     F(a, 0x1DC) = 3.40282347e+38f;
     vu0_clear(a + 0x1E0);
     vu0_clear(a + 0x1F0);
-    Q(0x110) = **(s128 **)(lay + 0x134);
-    Q(0x150) = **(s128 **)(GetLayoutClass(*(void **)(a + 0x44)) + 0x134);
+    Q(0x110) = *(s128 *)lay->worldPos;
+    Q(0x150) = *(s128 *)GetLayoutClass(*(void **)(a + 0x44))->worldPos;
     F(a, 0x200) = 1.0f;
     I(a, 0x140) = 0;
     I(a, 0x148) = 0;
@@ -2015,7 +2016,7 @@ static void func_000B2890(char *a)
     } else {
         F(a, 0x34) = 100.0f;
         F(a, 0x30) = 15.0f;
-        Q(0x20) = **(s128 **)(GetLayoutClass(th) + 0x134);
+        Q(0x20) = *(s128 *)GetLayoutClass(th)->worldPos;
     }
 }
 
