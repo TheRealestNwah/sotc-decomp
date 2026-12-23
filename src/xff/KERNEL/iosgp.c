@@ -9,6 +9,9 @@
  */
 #include "port.h"
 #include "common.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 typedef struct {
     float x, y;
@@ -236,7 +239,9 @@ void iosSyncGP(void) {
 void bootGPThread(void (*arg)(void)) {
     InitDL(0x7C80, 0x20);
     B_00065610 = iosGetTCount();
+#ifndef TARGET_PC
     *(volatile EE_LONG *)0x12001000 |= 2;
+#endif
     sceGsPutIMR(sceGsGetIMR() & ~0x200);
     iosAddIntcHandler(0, func_00016E90);
     iosSetScreenEnv();
@@ -258,12 +263,19 @@ void iosTransGP(void) {
     iosDlTrans();
 }
 
+#ifdef TARGET_PC
+int iosChkGpDlTransExec(void)
+{
+    return 0;
+}
+#else
 int iosChkGpDlTransExec(void) {
     int r = 0;
     if ((*(volatile int *)0x10009000 & 0x100) || (*(volatile int *)0x1000A000 & 0x100))
         r = 1;
     return r;
 }
+#endif
 
 void iosGPFrameInit(void) {
     iosGsInitDC();
@@ -340,9 +352,15 @@ static int func_00016E90(void) {
     if (D_00040BBC != 0) {
         D_00040BBC();
     }
+#ifndef TARGET_PC
     *(volatile EE_LONG *)0x12001000 |= 2;
+#endif
     isceGsPutIMR(imr);
+#ifdef TARGET_PC
+    /* sync; ei: nothing to do on the port */
+#else
     __asm__ volatile("sync\n\tei");
+#endif
     return 0;
 }
 

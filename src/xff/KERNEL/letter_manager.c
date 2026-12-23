@@ -1,6 +1,9 @@
 /* The KERNEL letter manager Source group (doit_letter_manager .. send_letter). */
 
 #include "kernel/letter_manager.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern int B_000C2750;
 extern void *g_pLetterMem;
@@ -40,7 +43,11 @@ void doit_letter_manager(void)
             if (receiver != 0) {
                 func_0001BE30(receiver, letter, type);
             } else {
+#ifdef TARGET_PC
+                PORT_UNIMPLEMENTED(); /* an Original break */
+#else
                 __asm__("break 0");
+#endif
             }
         } else {
             object = 0;
@@ -55,7 +62,11 @@ void doit_letter_manager(void)
                     }
                     continue;
                 }
+#ifdef TARGET_PC
+                PORT_UNIMPLEMENTED(); /* an Original break */
+#else
                 __asm__("break 0");
+#endif
             }
             if (object != 0) {
                 isysGroupForExit(object, 0);

@@ -1,5 +1,37 @@
+#include "kernel/sincos_pair.h"
 #include "port.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "port.h"
+#include "kernel/port_vu0k.h"
+#include "vu0.h"
+
+/* VU0 data memory, used as the current matrix's stack through vi15. */
+static Vu0Reg vu0k_mem[256];
+static int vu0k_vi15;
+
+/* The order the registers sit in the save areas: the shifted one starts with
+ * vf5-vf7 and then vf1-vf4, the other is vf1-vf31 in order. */
+static int vu0k_saved(int i, int shifted)
+{
+    static const int head[7] = {5, 6, 7, 1, 2, 3, 4};
+    return shifted && i < 7 ? head[i] : i + 1;
+}
+
+static void vu0k_saveRegisters(void *p, int shifted)
+{
+    int i;
+    for (i = 0; i < 31; i++)
+        vu0_store((char *)p + 16 * i, vu0k_saved(i, shifted));
+}
+
+static void vu0k_loadRegisters(const void *p, int shifted)
+{
+    int i;
+    for (i = 0; i < 31; i++)
+        vu0_load(vu0k_saved(i, shifted), (const char *)p + 16 * i);
+}
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -116,16 +148,28 @@ int CompareString16(s128 *a, s128 *b)
 {
     EE_LONG t[2] __attribute__((aligned(16)));
 
+#ifdef TARGET_PC
+    {
+        int i;
+        for (i = 0; i < 16; i++)
+            ((char *)t)[i] = ((char *)a)[i] ^ ((char *)b)[i];
+    }
+#else
     __asm__ __volatile__("lq $8, 0x0(%1)\n"
                          "lq $9, 0x0(%2)\n"
                          "pxor $10, $8, $9\n"
                          "sq $10, 0x0(%0)\n"
                          : : "r"(t), "r"(a), "r"(b) : "$8", "$9", "$10", "memory");
+#endif
     return t[0] | t[1];
 }
 
 void iosInitCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    vu0_identity(1, 2, 3, 4);
+    vu0k_vi15 = 0;
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf4, vf0\n"
         "vmr32.xyzw vf3, vf4\n"
@@ -134,10 +178,14 @@ void iosInitCurrentMatrix(void)
         "viaddi vi15, vi0, 0x0\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosUnitCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    vu0_identity(1, 2, 3, 4);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf4, vf0\n"
         "vmr32.xyzw vf3, vf4\n"
@@ -145,10 +193,18 @@ void iosUnitCurrentMatrix(void)
         "vmr32.xyzw vf1, vf2\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosPushCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    {
+        int i;
+        for (i = 1; i <= 4; i++)
+            vu0k_mem[vu0k_vi15++ & 0xFF] = VF(i);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vsqi.xyzw vf1, (vi15++)\n"
         "vsqi.xyzw vf2, (vi15++)\n"
@@ -156,10 +212,18 @@ void iosPushCurrentMatrix(void)
         "vsqi.xyzw vf4, (vi15++)\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosPopCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    {
+        int i;
+        for (i = 4; i >= 1; i--)
+            VF(i) = vu0k_mem[--vu0k_vi15 & 0xFF];
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vlqd.xyzw vf4, (--vi15)\n"
         "vlqd.xyzw vf3, (--vi15)\n"
@@ -167,10 +231,15 @@ void iosPopCurrentMatrix(void)
         "vlqd.xyzw vf1, (--vi15)\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosPushVu0RegistersToWork(char *a0)
 {
+#ifdef TARGET_PC
+    vu0k_saveRegisters(a0 + 0x200, 1);
+    vu0k_saveRegisters(a0, 0);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          "sqc2 vf6, 0x10(%0)\n"
@@ -236,10 +305,15 @@ void iosPushVu0RegistersToWork(char *a0)
                          "sqc2 vf31, 0x1E0(%1)\n"
                          ".set reorder\n"
                          : : "r"(a0 + 0x200), "r"(a0) : "memory");
+#endif
 }
 
 void iosPopVu0RegistersFromWork(char *a0)
 {
+#ifdef TARGET_PC
+    vu0k_loadRegisters(a0 + 0x200, 1);
+    vu0k_loadRegisters(a0, 0);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x10(%0)\n"
@@ -305,10 +379,18 @@ void iosPopVu0RegistersFromWork(char *a0)
                          "lqc2 vf31, 0x1E0(%1)\n"
                          ".set reorder\n"
                          : : "r"(a0 + 0x200), "r"(a0) : "memory");
+#endif
 }
 
 void iosTransCurrentMatrix(void *a0)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a0);
+    vu0_mul(&vu0_acc, VU0_XYZW, VF(1), VU0K_BC(8, 0));
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(2), VU0K_BC(8, 1));
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(3), VU0K_BC(8, 2));
+    vu0_madd(&VF(4), VU0_XYZW, VF(4), VU0K_BC(0, 3));
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%0)\n"
         "vmulax.xyzw ACC, vf1, vf8x\n"
@@ -317,37 +399,55 @@ void iosTransCurrentMatrix(void *a0)
         "vmaddw.xyzw vf4, vf4, vf0w\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosSetTransCurrentMatrix(void *a0)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a0);
+    VF(4) = VF(8);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%0)\n"
         "vmove.xyzw vf4, vf8\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosClearTransCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    VF(4) = VF(0);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf4, vf0\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosGetRotXVector(void *destination, void *source, float angle)
 {
     float matrix[16] __attribute__((aligned(16)));
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, angle);
+#ifdef TARGET_PC
+    /* the identity: part of vu0k_rotation below */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "vmove.xyzw vf17, vf0\n"
                          "vmr32.xyzw vf16, vf17\n"
                          "vmr32.xyzw vf15, vf16\n"
                          "vmr32.xyzw vf14, vf15\n"
                          ".set reorder\n");
+#endif
+#ifdef TARGET_PC
+    vu0k_rotation(0, sc);
+    vu0k_store4(matrix, 14);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %0\n"
                          "mfc1 $9, %1\n"
@@ -364,21 +464,30 @@ void iosGetRotXVector(void *destination, void *source, float angle)
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]), "r"(matrix)
                          : "$8", "$9", "memory");
+#endif
     vu0_apply(destination, matrix, source);
 }
 
 void iosGetRotYVector(void *destination, void *source, float angle)
 {
     float matrix[16] __attribute__((aligned(16)));
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, angle);
+#ifdef TARGET_PC
+    /* the identity: part of vu0k_rotation below */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "vmove.xyzw vf17, vf0\n"
                          "vmr32.xyzw vf16, vf17\n"
                          "vmr32.xyzw vf15, vf16\n"
                          "vmr32.xyzw vf14, vf15\n"
                          ".set reorder\n");
+#endif
+#ifdef TARGET_PC
+    vu0k_rotation(1, sc);
+    vu0k_store4(matrix, 14);
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %0\n"
                          "mfc1 $9, %1\n"
@@ -395,20 +504,29 @@ void iosGetRotYVector(void *destination, void *source, float angle)
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]), "r"(matrix)
                          : "$8", "$9", "memory");
+#endif
     vu0_apply(destination, matrix, source);
 }
 
 void iosRotCurrentMatrixX(float angle)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, angle);
+#ifdef TARGET_PC
+    /* the identity: part of vu0k_rotation below */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "vmove.xyzw vf17, vf0\n"
                          "vmr32.xyzw vf16, vf17\n"
                          "vmr32.xyzw vf15, vf16\n"
                          "vmr32.xyzw vf14, vf15\n"
                          ".set reorder\n");
+#endif
+#ifdef TARGET_PC
+    vu0k_rotation(0, sc);
+    vu0k_mulCurrent();
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %0\n"
                          "mfc1 $9, %1\n"
@@ -440,19 +558,28 @@ void iosRotCurrentMatrixX(float angle)
                          "vmove.xyzw vf4, vf17\n"
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]) : "$8", "$9");
+#endif
 }
 
 void iosRotCurrentMatrixY(float angle)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, angle);
+#ifdef TARGET_PC
+    /* the identity: part of vu0k_rotation below */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "vmove.xyzw vf17, vf0\n"
                          "vmr32.xyzw vf16, vf17\n"
                          "vmr32.xyzw vf15, vf16\n"
                          "vmr32.xyzw vf14, vf15\n"
                          ".set reorder\n");
+#endif
+#ifdef TARGET_PC
+    vu0k_rotation(1, sc);
+    vu0k_mulCurrent();
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %0\n"
                          "mfc1 $9, %1\n"
@@ -484,19 +611,28 @@ void iosRotCurrentMatrixY(float angle)
                          "vmove.xyzw vf4, vf17\n"
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]) : "$8", "$9");
+#endif
 }
 
 void iosRotCurrentMatrixZ(float angle)
 {
-    float sc[2];
+    float sc[SINCOS_PAIR];
 
     iosGetSinCosf(sc, angle);
+#ifdef TARGET_PC
+    /* the identity: part of vu0k_rotation below */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "vmove.xyzw vf17, vf0\n"
                          "vmr32.xyzw vf16, vf17\n"
                          "vmr32.xyzw vf15, vf16\n"
                          "vmr32.xyzw vf14, vf15\n"
                          ".set reorder\n");
+#endif
+#ifdef TARGET_PC
+    vu0k_rotation(2, sc);
+    vu0k_mulCurrent();
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %0\n"
                          "mfc1 $9, %1\n"
@@ -528,10 +664,21 @@ void iosRotCurrentMatrixZ(float angle)
                          "vmove.xyzw vf4, vf17\n"
                          ".set reorder\n"
                          : : "f"(sc[0]), "f"(sc[1]) : "$8", "$9");
+#endif
 }
 
 void iosScaleCurrentMatrix(float f0, float f1, float f2)
 {
+#ifdef TARGET_PC
+    vu0_identity(14, 15, 16, 17);
+    vu0_mtc(5, f0);
+    vu0_mtc(6, f1);
+    vu0_mtc(7, f2);
+    vu0_add(&VF(14), VU0_X, VF(0), VU0K_BC(5, 0));
+    vu0_add(&VF(15), VU0_Y, VF(0), VU0K_BC(6, 0));
+    vu0_add(&VF(16), VU0_Z, VF(0), VU0K_BC(7, 0));
+    vu0k_mulCurrent();
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf17, vf0\n"
         "vmr32.xyzw vf16, vf17\n"
@@ -568,10 +715,14 @@ void iosScaleCurrentMatrix(float f0, float f1, float f2)
         "vmove.xyzw vf4, vf17\n"
         ".set reorder\n"
         : : "f"(f0), "f"(f1), "f"(f2) : "$6", "$7", "$8");
+#endif
 }
 
 void iosGetCurrentMatrix(void *a0)
 {
+#ifdef TARGET_PC
+    vu0k_store4(a0, 1);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf1, 0x0(%0)\n"
         "sqc2 vf2, 0x10(%0)\n"
@@ -579,18 +730,26 @@ void iosGetCurrentMatrix(void *a0)
         "sqc2 vf4, 0x30(%0)\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosGetCurrentMatrixTrans(void *a0)
 {
+#ifdef TARGET_PC
+    vu0_store(a0, 4);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "sqc2 vf4, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosSetCurrentMatrix(void *a0)
 {
+#ifdef TARGET_PC
+    vu0k_load4(1, a0);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf1, 0x0(%0)\n"
         "lqc2 vf2, 0x10(%0)\n"
@@ -598,10 +757,15 @@ void iosSetCurrentMatrix(void *a0)
         "lqc2 vf4, 0x30(%0)\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosMulCurrentMatrixR(void *a0)
 {
+#ifdef TARGET_PC
+    vu0k_load4(14, a0);
+    vu0k_mulCurrent();
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf14, 0x0(%0)\n"
         "lqc2 vf15, 0x10(%0)\n"
@@ -629,10 +793,19 @@ void iosMulCurrentMatrixR(void *a0)
         "vmove.xyzw vf4, vf17\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosMulCurrentMatrixL(void *a0)
 {
+#ifdef TARGET_PC
+    {
+        int i;
+        vu0k_load4(14, a0);
+        for (i = 1; i <= 4; i++)
+            vu0_transform(i, 14, 15, 16, 17, i);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf14, 0x0(%0)\n"
         "lqc2 vf15, 0x10(%0)\n"
@@ -656,10 +829,16 @@ void iosMulCurrentMatrixL(void *a0)
         "vmaddw.xyzw vf4, vf17, vf4w\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosApplyCurrentMatrix(void *a0, void *a1)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a1);
+    vu0_transform(10, 1, 2, 3, 4, 8);
+    vu0_store(a0, 10);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%1)\n"
         "vmulax.xyzw ACC, vf1, vf8x\n"
@@ -669,10 +848,16 @@ void iosApplyCurrentMatrix(void *a0, void *a1)
         "sqc2 vf10, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1) : "memory");
+#endif
 }
 
 void iosApplyRotCurrentMatrix(void *a0, void *a1)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a1);
+    vu0_transform(10, 1, 2, 3, 0, 8);
+    vu0_store(a0, 10);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%1)\n"
         "vmulax.xyzw ACC, vf1, vf8x\n"
@@ -682,10 +867,18 @@ void iosApplyRotCurrentMatrix(void *a0, void *a1)
         "sqc2 vf10, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1) : "memory");
+#endif
 }
 
 void iosRotTransPersCurrentMatrix(void *a0, void *a1)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a1);
+    vu0_transform(10, 1, 2, 3, 4, 8);
+    vu0_divq(VF(0).f[3], VF(10).f[3]);
+    vu0_mul(&VF(10), VU0_XYZ, VF(10), vu0_bc((Vu0Reg){{vu0_q}}, 0));
+    vu0_store(a0, 10);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%1)\n"
         "vmulax.xyzw ACC, vf1, vf8x\n"
@@ -698,10 +891,30 @@ void iosRotTransPersCurrentMatrix(void *a0, void *a1)
         "sqc2 vf10, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1) : "memory");
+#endif
 }
 
 void iosTransposeCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    vu0_sub(&VF(5), VU0_XYZW, VF(0), VF(0));
+    vu0_add(&VF(14), VU0_Y, VF(5), VU0K_BC(2, 0));
+    vu0_add(&VF(14), VU0_Z, VF(5), VU0K_BC(3, 0));
+    vu0_add(&VF(15), VU0_X, VF(5), VU0K_BC(1, 1));
+    vu0_add(&VF(15), VU0_Z, VF(5), VU0K_BC(3, 1));
+    vu0_add(&VF(16), VU0_X, VF(5), VU0K_BC(1, 2));
+    vu0_add(&VF(16), VU0_Y, VF(5), VU0K_BC(2, 2));
+    vu0_add(&VF(14), VU0_W, VF(5), VU0K_BC(4, 0));
+    vu0_add(&VF(15), VU0_W, VF(5), VU0K_BC(4, 1));
+    vu0_add(&VF(16), VU0_W, VF(5), VU0K_BC(4, 2));
+    vu0_add(&VF(17), VU0_X, VF(5), VU0K_BC(1, 3));
+    vu0_add(&VF(17), VU0_Y, VF(5), VU0K_BC(2, 3));
+    vu0_add(&VF(17), VU0_Z, VF(5), VU0K_BC(3, 3));
+    vu0_move(&VF(1), VU0_Y | VU0_Z | VU0_W, VF(14));
+    vu0_move(&VF(2), VU0_X | VU0_Z | VU0_W, VF(15));
+    vu0_move(&VF(3), VU0_X | VU0_Y | VU0_W, VF(16));
+    vu0_move(&VF(4), VU0_XYZ, VF(17));
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vsub.xyzw vf5, vf0, vf0\n"
         "vaddx.y vf14, vf5, vf2x\n"
@@ -722,10 +935,23 @@ void iosTransposeCurrentMatrix(void)
         "vmove.xyz vf4, vf17\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosTransposeRotationCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    vu0_sub(&VF(5), VU0_XYZW, VF(0), VF(0));
+    vu0_add(&VF(14), VU0_Y, VF(5), VU0K_BC(2, 0));
+    vu0_add(&VF(14), VU0_Z, VF(5), VU0K_BC(3, 0));
+    vu0_add(&VF(15), VU0_X, VF(5), VU0K_BC(1, 1));
+    vu0_add(&VF(15), VU0_Z, VF(5), VU0K_BC(3, 1));
+    vu0_add(&VF(16), VU0_X, VF(5), VU0K_BC(1, 2));
+    vu0_add(&VF(16), VU0_Y, VF(5), VU0K_BC(2, 2));
+    vu0_move(&VF(1), VU0_Y | VU0_Z, VF(14));
+    vu0_move(&VF(2), VU0_X | VU0_Z, VF(15));
+    vu0_move(&VF(3), VU0_X | VU0_Y, VF(16));
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vsub.xyzw vf5, vf0, vf0\n"
         "vaddx.y vf14, vf5, vf2x\n"
@@ -739,10 +965,27 @@ void iosTransposeRotationCurrentMatrix(void)
         "vmove.xy vf3, vf16\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosInverseCurrentMatrix(void)
 {
+#ifdef TARGET_PC
+    vu0_sub(&VF(5), VU0_XYZW, VF(0), VF(0));
+    vu0_add(&VF(14), VU0_Y, VF(5), VU0K_BC(2, 0));
+    vu0_add(&VF(14), VU0_Z, VF(5), VU0K_BC(3, 0));
+    vu0_add(&VF(15), VU0_X, VF(5), VU0K_BC(1, 1));
+    vu0_add(&VF(15), VU0_Z, VF(5), VU0K_BC(3, 1));
+    vu0_add(&VF(16), VU0_X, VF(5), VU0K_BC(1, 2));
+    vu0_add(&VF(16), VU0_Y, VF(5), VU0K_BC(2, 2));
+    vu0_sub(&VF(6), VU0_X, VF(0), VU0K_BC(0, 3));
+    vu0_mul(&VF(17), VU0_XYZ, VF(4), VU0K_BC(6, 0));
+    vu0_move(&VF(1), VU0_Y | VU0_Z, VF(14));
+    vu0_move(&VF(2), VU0_X | VU0_Z, VF(15));
+    vu0_move(&VF(3), VU0_X | VU0_Y, VF(16));
+    vu0_move(&VF(17), VU0_W, VF(0));
+    vu0_transform(4, 1, 2, 3, 0, 17);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vsub.xyzw vf5, vf0, vf0\n"
         "vsubw.x vf6, vf0, vf0w\n"
@@ -763,6 +1006,7 @@ void iosInverseCurrentMatrix(void)
         "vmaddw.xyzw vf4, vf0, vf17w\n"
         ".set reorder\n"
         : : : "memory");
+#endif
 }
 
 void iosPushVu0Registers(void)
@@ -771,6 +1015,9 @@ void iosPushVu0Registers(void)
 
     iosDI();
     p = &B_000543F0[32];
+#ifdef TARGET_PC
+    vu0k_saveRegisters(p, 1);
+#else
     __asm__ __volatile__(
         "sqc2 $vf5, 0x0(%0)
 "
@@ -834,6 +1081,10 @@ void iosPushVu0Registers(void)
 "
         "	sqc2 $vf31, 0x1E0(%0)"
         : : "r"(p) : "memory");
+#endif
+#ifdef TARGET_PC
+    vu0k_saveRegisters(p - 32, 0);
+#else
     __asm__ __volatile__(
         "sqc2 $vf1, 0x0(%0)
 "
@@ -897,6 +1148,7 @@ void iosPushVu0Registers(void)
 "
         "	sqc2 $vf31, 0x1E0(%0)"
         : : "r"(p - 32) : "memory");
+#endif
     iosEI();
 }
 
@@ -907,6 +1159,9 @@ void iosPopVu0Registers(void)
 
     iosDI();
     p = B_000545F0;
+#ifdef TARGET_PC
+    vu0k_loadRegisters(p, 1);
+#else
     __asm__ __volatile__(
         "lqc2 $vf5, 0x0(%0)
 "
@@ -970,6 +1225,10 @@ void iosPopVu0Registers(void)
 "
         "	lqc2 $vf31, 0x1E0(%0)"
         : : "r"(p) : "memory");
+#endif
+#ifdef TARGET_PC
+    vu0k_loadRegisters((q = B_000543F0), 0);
+#else
     __asm__ __volatile__(
         "lqc2 $vf1, 0x0(%0)
 "
@@ -1033,6 +1292,7 @@ void iosPopVu0Registers(void)
 "
         "	lqc2 $vf31, 0x1E0(%0)"
         : : "r"(q = B_000543F0) : "memory");
+#endif
     iosEI();
 }
 
@@ -1043,6 +1303,9 @@ void iosInitPushPosVuSema(void)
 
 void iosCopyMatrix(float *dst, float *src)
 {
+#ifdef TARGET_PC
+    vu0k_copyMatrix(dst, src);
+#else
     __asm__ __volatile__(
                          "lq $9, 0x30(%1)\n"
                          "sq $9, 0x30(%0)\n"
@@ -1055,10 +1318,19 @@ void iosCopyMatrix(float *dst, float *src)
                          :
                          : "r"(dst), "r"(src)
                          : "$6", "$7", "$8", "$9", "memory");
+#endif
 }
 
 void iosApplyRotMatrix(void *a0, void *a1, void *a2)
 {
+#ifdef TARGET_PC
+    vu0_load(8, a2);
+    vu0_load(14, a1);
+    vu0_load(15, (char *)a1 + 0x10);
+    vu0_load(16, (char *)a1 + 0x20);
+    vu0_transform(10, 14, 15, 16, 0, 8);
+    vu0_store(a0, 10);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf8, 0x0(%2)\n"
         "lqc2 vf14, 0x0(%1)\n"
@@ -1071,10 +1343,15 @@ void iosApplyRotMatrix(void *a0, void *a1, void *a2)
         "sqc2 vf10, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1), "r"(a2) : "memory");
+#endif
 }
 
 void iosUnitMatrix(void *a0)
 {
+#ifdef TARGET_PC
+    vu0_identity(14, 15, 16, 17);
+    vu0k_store4(a0, 14);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf17, vf0\n"
         "vmr32.xyzw vf16, vf17\n"
@@ -1086,10 +1363,17 @@ void iosUnitMatrix(void *a0)
         "sqc2 vf17, 0x30(%0)\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosUnitRotation(void *a0)
 {
+#ifdef TARGET_PC
+    vu0_identity(14, 15, 16, 17);
+    vu0_store(a0, 14);
+    vu0_store((char *)a0 + 0x10, 15);
+    vu0_store((char *)a0 + 0x20, 16);
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vmove.xyzw vf17, vf0\n"
         "vmr32.xyzw vf16, vf17\n"
@@ -1100,10 +1384,20 @@ void iosUnitRotation(void *a0)
         "sqc2 vf16, 0x20(%0)\n"
         ".set reorder\n"
         : : "r"(a0) : "memory");
+#endif
 }
 
 void iosTransposeMatrix(float *dst, float *src)
 {
+#ifdef TARGET_PC
+    {
+        float t[16];
+        int i;
+        __builtin_memcpy(t, src, 64);
+        for (i = 0; i < 16; i++)
+            dst[i] = t[i % 4 * 4 + i / 4];
+    }
+#else
     __asm__ __volatile__(
                          "lq $8, 0x0(%1)\n"
                          "lq $9, 0x10(%1)\n"
@@ -1124,10 +1418,14 @@ void iosTransposeMatrix(float *dst, float *src)
                          :
                          : "r"(dst), "r"(src)
                          : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
 }
 
 void iosInverseMatrix(float *dst, float *src)
 {
+#ifdef TARGET_PC
+    vu0k_invertRigid(dst, src);
+#else
     __asm__ __volatile__(
                          "lq $8, 0x0(%1)\n"
                          "lq $9, 0x10(%1)\n"
@@ -1158,6 +1456,7 @@ void iosInverseMatrix(float *dst, float *src)
                          :
                          : "r"(dst), "r"(src)
                          : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
 }
 
 void iosInverseMatrixPerfect(float out[][4], float in[][4])

@@ -3,6 +3,9 @@
 
 #include "port.h"
 #include "kernel/iosintr.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern IntcEntry D_000405A0[];
 extern int D_00040624;
@@ -84,13 +87,25 @@ static inline int createSystemSema(int init, int max, int unused)
 
 void iosInitIntrSystem(void)
 {
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000010 = 0;
+#endif
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000810 = 0;
+#endif
     iosAddIntcHandler(9, func_00000EF0);
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000000 = 0;
+#endif
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000800 = 0;
+#endif
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000010 = 0x280;
+#endif
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000810 = 0x80;
+#endif
     iosSystemSema = createSystemSema(1, 1, 0);
     B_0004F5E8 = -1;
     B_0004F5EC = 0;
@@ -101,10 +116,17 @@ EE_LONG iosGetTCount(void)
     return B_0004F5E0;
 }
 
+#ifdef TARGET_PC
+EE_LONG iosGetTCountExtension(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 EE_LONG iosGetTCountExtension(void)
 {
     return B_0004F5E0 | (unsigned int)*(volatile int *)0x10000000;
 }
+#endif
 
 float iosGetSecondFromTCount(unsigned EE_LONG ticks)
 {
@@ -116,14 +138,25 @@ float iosGetSecondFromTCount(unsigned EE_LONG ticks)
 void iosResetCpuRapCounter(int mode)
 {
     D_00040624 = mode;
+#ifndef TARGET_PC
     *(volatile int *)0x10000810 = mode | 0x80;
+#endif
+#ifndef TARGET_PC
     *(volatile int *)0x10000800 = 0;
+#endif
 }
 
+#ifdef TARGET_PC
+float iosGetCpuRapCountPar1Int(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 float iosGetCpuRapCountPar1Int(void)
 {
     return (float)*(volatile unsigned int *)0x10000800 * 60.0f / D_00040628[D_00040624];
 }
+#endif
 
 void iosDI(void)
 {
@@ -173,8 +206,14 @@ found:
 static int func_00000EF0(int cause)
 {
     B_0004F5E0 += 0x10000;
+#ifndef TARGET_PC
     *(volatile unsigned int *)0x10000010 = 0xA80;
+#endif
+#ifdef TARGET_PC
+    /* sync; ei */
+#else
     __asm__ __volatile__("sync\n" "ei\n" : : : "memory");
+#endif
     return 0;
 }
 

@@ -2,6 +2,9 @@
 
 #include "port.h"
 #include "kernel/vscheduler.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern int D_00040D60;
 extern int D_00040D5C;
@@ -193,7 +196,11 @@ void iosAddISchedulerTaskList(void *func, int arg)
             return;
         }
     }
+#ifdef TARGET_PC
+    PORT_UNIMPLEMENTED(); /* an Original break */
+#else
     __asm__ __volatile__("break 0");
+#endif
 }
 
 int iosGetISchedulerExecCnt(void)
@@ -203,16 +210,20 @@ int iosGetISchedulerExecCnt(void)
 
 void ischedStop(void)
 {
+#ifndef TARGET_PC /* the port has no hsync timer to mask */
     if (B_000BF6E0 == 0)
         *(volatile int *)0x10000010 &= ~0x80;
+#endif
     B_000BF6E0++;
 }
 
 void ischedRestart(void)
 {
     B_000BF6E0--;
+#ifndef TARGET_PC /* the port has no hsync timer to mask */
     if (B_000BF6E0 == 0)
         *(volatile int *)0x10000010 |= 0x80;
+#endif
 }
 
 void iosSetISchedulerSubthreadTask(void (*arg0)(void))
@@ -269,8 +280,12 @@ static void T_0001B740(void)
 static int T_0001B820(void)
 {
     iosiWakeupThread((int)B_000BF704);
+#ifdef TARGET_PC
+    /* sync; ei */
+#else
     __asm__ volatile("sync
 	ei");
+#endif
     return 0;
 }
 

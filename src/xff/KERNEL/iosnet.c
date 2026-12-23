@@ -2,6 +2,9 @@
 
 #include "port.h"
 #include "kernel/iosnet.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern int iosSystemSema;
 extern unsigned char RO_00042628[];
@@ -73,7 +76,11 @@ loop:
         q->wr = wr;
         if (q->recv) {
             if (wake)
+#ifdef TARGET_PC
+                PORT_UNIMPLEMENTED(); /* an Original break */
+#else
                 __asm__ volatile("break 0");
+#endif
             wake = (Thread *)q->recv;
             q->recv = 0;
         }

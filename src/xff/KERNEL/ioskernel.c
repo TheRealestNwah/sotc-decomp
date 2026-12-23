@@ -2,7 +2,11 @@
 
 #include "kernel/ioskernel.h"
 
+#ifdef TARGET_PC
+#define va_start(ap, last) __builtin_va_start(*(__builtin_va_list *)&(ap), last)
+#else
 #define va_start(ap, last) (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+#endif
 extern int vsprintf(char *, const char *, va_list);
 extern void LoaderSysJumpRecoverPoint(char *);
 
@@ -35,6 +39,9 @@ extern int iosCreateThreadS(void (*)(void), int, void *, int, int, int);
 extern void iosStartThread(int, int);
 
 extern int LoaderSysResetSystem();
+#ifdef TARGET_PC
+extern int LoaderSysPrintf(const char *, ...);
+#endif
 
 extern void IosLoadIrxSimulation(void);
 extern void initSound(void);
@@ -48,12 +55,21 @@ extern void iosDeleteThread(int);
 int ioskernel(int verbose, char *version)
 {
     MemoryInfo info;
+#ifdef TARGET_PC
+    /* The Loader leaves two print hooks at 0x100000, inside the port's image. */
+    PrintFn print = (PrintFn)LoaderSysPrintf;
+    PrintFn warn = (PrintFn)LoaderSysPrintf;
+#else
     PrintFn print = *(PrintFn *)0x100000;
     PrintFn warn = *(PrintFn *)0x100004;
+#endif
     char *mine;
 
     /* The Original loads this address with nops around the %lo half, which
        gcc never emits for a symbol address. */
+#ifdef TARGET_PC
+    mine = __loader_version_id__;
+#else
     __asm__ volatile("lui %0, %%hi(__loader_version_id__)
 	"
                      "nop
@@ -62,6 +78,7 @@ int ioskernel(int verbose, char *version)
 	"
                      "nop"
                      : "=r"(mine));
+#endif
 
     if (verbose) {
         print(RO_00042770);

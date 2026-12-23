@@ -196,6 +196,12 @@ extern CopyPacket B_00065450;
 extern GsWork B_00065550;
 
 /* Volatile local arrays reproduce the repeated reloads. */
+#ifdef TARGET_PC
+void iosDumpDMAStatus(int ch)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDumpDMAStatus(int ch) {
     volatile unsigned int chcr[2] = {*(volatile unsigned int *)0x10009000, *(volatile unsigned int *)0x1000A000};
     volatile unsigned int madr[2] = {*(volatile unsigned int *)0x10009010, *(volatile unsigned int *)0x1000A010};
@@ -224,7 +230,14 @@ void iosDumpDMAStatus(int ch) {
     LoaderSysPrintf(RO_00043268);
     LoaderSysPrintf(RO_00043290, qwc[ch], qwc[ch] * 16);
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDumpVIF1Status(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDumpVIF1Status(void) {
     Str2 yn;
     Str4 vps;
@@ -261,7 +274,14 @@ void iosDumpVIF1Status(void) {
     LoaderSysPrintf(RO_00043648, R(0x10003CD0), R(0x10003C90), R(0x10003CA0), R(0x10003CB0));
     LoaderSysPrintf(RO_000436A8, R(0x10003CE0), R(0x10003CC0), R(0x10003C60), R(0x10003C80));
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDumpGIFStatus(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDumpGIFStatus(void) {
     Str2 t0, t1, t2, t3, t4;
     Str4 t5;
@@ -313,10 +333,17 @@ void iosDumpGIFStatus(void) {
     LoaderSysPrintf(RO_000439D8, R(0x10003080) & 0x7FFF, (R(0x10003080) >> 16) & 0xF, (R(0x10003080) >> 20) & 0x3FF);
     LoaderSysPrintf(RO_00043A20, *stp);
 }
+#endif
 
 /* Like libgraph sceGsSyncPath: mode != 0 returns a busy bitmask, mode 0 waits
  * for each path in turn and dumps the hardware state on timeout.
  * msg is pinned to $a0 so the shared printf receives its argument directly. */
+#ifdef TARGET_PC
+int iosSyncPath(int mode, unsigned short timeout)
+{
+    return 0;
+}
+#else
 int iosSyncPath(int mode, unsigned short timeout) {
     int cnt;
     int limit;
@@ -399,6 +426,7 @@ wait:
         } while (GIF_STAT & 0xC00);
     return 0;
 }
+#endif
 
 static void func_00014948(void) {
     GsWork *d = &B_00065550;
@@ -458,6 +486,12 @@ static void func_00014948(void) {
 }
 
 /* Writes the current display environment to the GS privileged registers and flips the buffer index. */
+#ifdef TARGET_PC
+static void func_00014BD8(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 static void func_00014BD8(void) {
     int flip = B_00065550.flip;
     int i = flip & 1;
@@ -471,6 +505,7 @@ static void func_00014BD8(void) {
     *(volatile u64 *)0x120000E0 = *(u64 *)&B_00065550.env[i].bgcolor;
     B_00065550.flip = flip ^ 1;
 }
+#endif
 
 void iosGsSetMode(void) {
     if (B_00065550.progressive != 0) {
@@ -528,6 +563,12 @@ void iosGsResizeRootDC(void) {
     }
 }
 
+#ifdef TARGET_PC
+static inline void send_path3(EE_LONG addr, EE_LONG qwc)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 static inline void send_path3(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
@@ -540,6 +581,7 @@ static inline void send_path3(EE_LONG addr, EE_LONG qwc) {
     FlushCache(0);
     *(volatile int *)0x1000A000 = 0x141;
 }
+#endif
 
 void iosGsSetDrawContext(void) {
     GsWork *gp = &B_00065550;
@@ -650,18 +692,24 @@ void iosSetScreenEnv(void) {
     D_00040B40[1] = D_00040B40[2];
     D_00040B40[0] = D_00040B40[1];
     D_00040B40[3] = 0x80;
+#ifndef TARGET_PC
     do {
         __asm__ volatile("cfc2.ni %0, $vi29" : "=r"(stat));
     } while ((*(volatile int *)0x10009000 & 0x100) || (*(volatile int *)0x1000A000 & 0x100) ||
              (*(volatile int *)0x10003C00 & 0x1F000003) || (stat & 0x100) || (*(volatile int *)0x10003020 & 0xC00));
+#endif
     waitVscheduler();
     csr = (volatile u64 *)0x12001000;
+#ifndef TARGET_PC
     tmp = *csr;
+#endif
     iosGsSetMode();
     inter = D_00040B30;
     omode = D_00040B34;
     ffmode = D_00040B38;
+#ifndef TARGET_PC
     *csr = 0x200;
+#endif
     sceGsResetGraph(0, inter & 1, omode, ffmode & 1);
     func_00014948();
     iosSetRootContext();
@@ -731,13 +779,23 @@ void *getProgressiveMode(void) { return &B_00065550.progressive; }
 
 void iosResetGraph(short mode, short inter, short omode, short ffmode) {
     if (mode != 0) {
+#ifndef TARGET_PC
         *(volatile unsigned EE_LONG *)0x12001000 = 0x100;
+#endif
         return;
     }
+#ifndef TARGET_PC
     *(volatile unsigned EE_LONG *)0x12001000 = 0x200;
+#endif
     sceGsResetGraph(0, inter & 1, omode, ffmode & 1);
 }
 
+#ifdef TARGET_PC
+void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
@@ -750,7 +808,14 @@ void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc) {
     FlushCache(0);
     *(volatile int *)0x10009000 = 0x101;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
@@ -763,7 +828,14 @@ void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc) {
     FlushCache(0);
     *(volatile int *)0x10009000 = 0x101;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc) {
     int stat;
 
@@ -776,7 +848,14 @@ void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc) {
     FlushCache(0);
     *(volatile int *)0x1000A000 = 0x141;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDmaSendSChainPath1(void *tag)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendSChainPath1(void *tag) {
     int stat;
 
@@ -789,7 +868,14 @@ void iosDmaSendSChainPath1(void *tag) {
     FlushCache(0);
     *(volatile int *)0x10009000 = 0x145;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDmaSendSChainPath2(void *tag)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendSChainPath2(void *tag) {
     int stat;
 
@@ -802,7 +888,14 @@ void iosDmaSendSChainPath2(void *tag) {
     FlushCache(0);
     *(volatile int *)0x10009000 = 0x145;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosDmaSendSChainPath3(void *tag)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 void iosDmaSendSChainPath3(void *tag) {
     int stat;
 
@@ -815,7 +908,14 @@ void iosDmaSendSChainPath3(void *tag) {
     FlushCache(0);
     *(volatile int *)0x1000A000 = 0x105;
 }
+#endif
 
+#ifdef TARGET_PC
+void iosResetPath(void)
+{
+    /* VIF1, GIF and VU0 resets: the port has none of them. */
+}
+#else
 void iosResetPath(void) {
     /* The register pins reproduce the original's separate loads of the constant 1. */
     register int v REGPIN("$3") = 0;
@@ -833,21 +933,38 @@ void iosResetPath(void) {
     *(volatile s128 *)0x10005000 = D_00040B50[1];
     *(volatile int *)0x10003000 = 1;
 }
+#endif
 
+#ifdef TARGET_PC
+int iosSyncV(int n)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 int iosSyncV(int n) {
     int i;
     for (i = 0; i < n + 1; i++)
         waitVscheduler();
     return (*(volatile unsigned EE_LONG *)0x12001000 >> 13) & 1;
 }
+#endif
 
+#ifdef TARGET_PC
+int iosGetField(void)
+{
+    PORT_UNIMPLEMENTED();
+}
+#else
 int iosGetField(void) { return (*(volatile unsigned EE_LONG *)0x12001000 >> 13) & 1; }
+#endif
 
 void iosGsChangeMode(void) {
     short inter = D_00040B30;
     short mode = D_00040B34;
     short ffmd = D_00040B38;
+#ifndef TARGET_PC
     *(volatile EE_LONG *)0x12001000 = 0x200;
+#endif
     sceGsResetGraph(0, inter & 1, mode, ffmd & 1);
     func_00014948();
 }
@@ -887,6 +1004,13 @@ int iosSetSyncNoReturnFunc(void (*arg0)(int)) {
     return 1;
 }
 
+#ifdef TARGET_PC
+int iosCheckDrawFinish(void)
+{
+    D_00040B3C++;
+    return 1;
+}
+#else
 int iosCheckDrawFinish(void) {
     int stat;
 
@@ -897,6 +1021,7 @@ int iosCheckDrawFinish(void) {
         return 0;
     return 1;
 }
+#endif
 
 void iosGsInitDC(void) { iosResetDC(&B_00065550.dc[iosDlGetWorkBufId()]); }
 
@@ -909,6 +1034,12 @@ void InitGp(void) {
 }
 
 /* Coprocessor-condition waits retain the original pipeline spacing. */
+#ifdef TARGET_PC
+int iosWaitDMA(void)
+{
+    return 0;
+}
+#else
 int iosWaitDMA(void) {
     __asm__ __volatile__(".set noreorder\n"
                          "1:\n"
@@ -923,7 +1054,14 @@ int iosWaitDMA(void) {
                          ".set reorder\n");
     return 0;
 }
+#endif
 
+#ifdef TARGET_PC
+int iosWaitVU1(void)
+{
+    return 0;
+}
+#else
 int iosWaitVU1(void) {
     __asm__ __volatile__(".set noreorder\n"
                          "1:\n"
@@ -938,6 +1076,7 @@ int iosWaitVU1(void) {
                          ".set reorder\n");
     return 0;
 }
+#endif
 
 void *getCRTCoffsetU(void) { return &D_00040B98; }
 

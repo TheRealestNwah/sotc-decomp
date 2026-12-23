@@ -1,6 +1,9 @@
 /* The KERNEL loader file I/O Source group (iosLoaderGetFileSizeName .. iosFileRead). */
 
 #include "kernel/iosfile.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern FileEnt B_000543A8[8];
 extern int LoaderSysFOpen(char *, int, int);
@@ -54,7 +57,11 @@ static inline void file_close(int fd)
         if (B_000543A8[i].fd == fd)
             goto found;
     }
+#ifdef TARGET_PC
+    PORT_UNIMPLEMENTED(); /* an Original break */
+#else
     __asm__ volatile("break 0");
+#endif
     return;
 found:
     B_000543A8[i].fd = -1;
@@ -115,7 +122,11 @@ int iosLoaderFClose(int fd)
         if (B_000543A8[i].fd == fd)
             goto found;
     }
+#ifdef TARGET_PC
+    PORT_UNIMPLEMENTED(); /* an Original break */
+#else
     __asm__ volatile("break 0");
+#endif
     goto end;
 found:
     B_000543A8[i].fd = -1;

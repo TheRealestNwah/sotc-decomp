@@ -2,6 +2,9 @@
 
 #include "port.h"
 #include "kernel/ioscd.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 extern void iosJumpRecoverPoint(const char *, ...);
 extern int strncmp(const char *, const char *, unsigned int);
@@ -215,7 +218,11 @@ void iosCdStInit(char *name)
     B_0004E590 = B_0004E580 = B_0004E588 = -1;
     if (B_00046558 == 0) {
         if (!sceCdSearchFile(&f, name))
+#ifdef TARGET_PC
+            PORT_UNIMPLEMENTED(); /* an Original break */
+#else
             __asm__ volatile("break 0");
+#endif
         B_00046554 = f.lsn;
         strcpy(B_0004E598, name);
     } else {

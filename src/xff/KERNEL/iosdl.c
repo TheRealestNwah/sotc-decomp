@@ -1,6 +1,9 @@
 /* Display list (DL) management: layers, packet pointer and chain nodes. */
 
 #include "port.h"
+#ifdef TARGET_PC
+#include "port.h"
+#endif
 
 typedef unsigned long long u64;
 typedef unsigned int u128 __attribute__((mode(TI)));
@@ -208,7 +211,11 @@ int iosDlGetTransAdrs(void) {
 int iosGetPacketPtrPath1(void) {
     if (dl->ptr & 0xF)
         dl->ptr = dl->ptr - (dl->ptr & 0xF) + 0x10;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(dl->ptr));
+#endif
     return dl->ptr;
 }
 
@@ -223,11 +230,15 @@ int iosAllocPacketPtrPath1(int size) {
 
     dl->ptr += size;
     /* noreorder keeps the prefetch out of the return's delay slot. */
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "pref 0, 0x40(%0)\n"
                          ".set reorder"
                          :
                          : "r"(packet));
+#endif
     return packet;
 }
 
@@ -238,7 +249,11 @@ void iosDlChainHead(int layer, int tag) {
     volatile char *node = (char *)d->ptr;
 
     d->ptr = d->ptr + 0x20;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(node));
+#endif
     *(volatile int *)(node + 0x1C) = 0;
     *(volatile u64 *)node = ((u64)tag << 32) | 0x50000000;
     *(volatile int *)(node + 0x18) = 0;
@@ -257,7 +272,11 @@ void iosDlChainTail(int layer, int tag) {
     volatile char *node = (char *)d->ptr;
 
     d->ptr = d->ptr + 0x20;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(node));
+#endif
     *(volatile int *)(node + 0x1C) = 0;
     *(volatile u64 *)node = ((u64)tag << 32) | 0x50000000;
     *(volatile int *)(node + 0x18) = 0;
@@ -279,7 +298,11 @@ void iosDlChainHeadCurrent(int tag) {
     volatile char *node = (char *)d->ptr;
 
     d->ptr = d->ptr + 0x20;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(node));
+#endif
     *(volatile int *)(node + 0x1C) = 0;
     *(volatile u64 *)node = ((u64)tag << 32) | 0x50000000;
     *(volatile int *)(node + 0x18) = 0;
@@ -298,7 +321,11 @@ void iosDlChainTailCurrent(int tag) {
     volatile char *node = (char *)d->ptr;
 
     d->ptr = d->ptr + 0x20;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(node));
+#endif
     *(volatile int *)(node + 0x1C) = 0;
     *(volatile u64 *)node = ((u64)tag << 32) | 0x50000000;
     *(volatile int *)(node + 0x18) = 0;
@@ -454,7 +481,11 @@ int iosDlCheckSize(void)
 
     if (vdl->ptr & 0xF)
         vdl->ptr = vdl->ptr - (vdl->ptr & 0xF) + 16;
+#ifdef TARGET_PC
+    /* prefetch */
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(vdl->ptr));
+#endif
     return end - vdl->ptr;
 }
 
