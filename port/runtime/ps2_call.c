@@ -37,6 +37,8 @@ static const char *find(void (*fn)(void))
     return found ? found->signature : 0;
 }
 
+/* Calling through another function type is the point; UBSan would stop it. */
+__attribute__((no_sanitize("function")))
 int port_ps2_call(void (*fn)(void), const char *kinds, ...)
 {
     uint64_t ints[MAX_ARGS];
