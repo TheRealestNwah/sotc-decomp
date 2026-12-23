@@ -1,11 +1,19 @@
-/* Parked: 6 differing words, same size (336 words). Needs -fno-strict-aliasing. Remaining: the Original keeps &v (the cursor
-   vector, sp+0x10) in $s5 across the last loop and sets a2 before a1 for the first call; gcc folds the address and swaps the two. */
-#ifdef NONMATCHING
+/* Draws every debug window back to front, raises the ones asked for, and picks
+ * the window under the cursor. func_000D59E8 has to be in this file: gcc fills a
+ * delay slot of windowDraw differently when it has seen the callee. */
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
 typedef struct { char pad[0x190]; } DC;
 typedef struct { char pad0[0x1C]; DC *dc; } WinRes;
-typedef struct { unsigned int b0 : 1; unsigned int b1 : 1; unsigned int b2 : 1; unsigned int b3 : 1; unsigned int b4 : 1; unsigned int b5 : 1; unsigned long rest : 58; } WinFlags;
+typedef struct {
+    unsigned int b0 : 1;
+    unsigned int b1 : 1;
+    unsigned int b2 : 1;
+    unsigned int b3 : 1;
+    unsigned int b4 : 1;
+    unsigned int b5 : 1;
+    unsigned long rest : 58;
+} WinFlags;
 #define F(w) ((WinFlags *)&(w)->flags)
 static inline int isInsideRect(float *rect, Vec4 *pos)
 {
@@ -68,12 +76,25 @@ extern void iosPopDC(void);
 extern int getDrawScreenWidth(void);
 extern int getDrawScreenHeight(void);
 extern void iosSetDCViewPortCenter(DC *, int, int, int, int, int, int);
-extern WinRec *func_000D59E8(void);
+static WinRec *func_000D59E8(void);
 extern void func_000D5F00(Win *, int);
 extern void func_000D73F0(Win *, int);
 extern void func_000D84C8(int);
 extern void mouseSetCursorPosition(float, float);
 extern void *memset(void *, int, int);
+
+static WinRec *func_000D59E8(void)
+{
+    WinRec *w;
+
+    for (w = D_00139B80.tail; w != 0; w = w->prev) {
+        if ((int)(w->win->flags.l >> 5) & 1) {
+            if (isInsideRect((float *)((char *)w->win + 0x254), &D_00139B80.cur))
+                return w;
+        }
+    }
+    return 0;
+}
 
 static inline void listAppend(WinRec *r)
 {
@@ -108,6 +129,17 @@ static inline void setCursorPos(Vec4 *position)
     mouseSetCursorPosition(position->f[0], position->f[1]);
     D_00139B80.mouse[0] = position->f[0];
     D_00139B80.mouse[1] = position->f[1];
+}
+
+static inline void onWindow(WinRec *r, float *o)
+{
+    Vec4 v;
+    Win *ww = r->win;
+
+    memset(&v, 0, 16);
+    v.f[0] = o[0] + ww->x;
+    v.f[1] = o[1] + ww->y;
+    setCursorPos(&v);
 }
 
 void windowDraw(void)
@@ -203,15 +235,9 @@ void windowDraw(void)
             if (w->flags.i & 1) {
                 if (w == D_00139B80.tail->win && ((int)(w->flags.l >> 1) & 1)) {
                     float off[2];
-                    Vec4 v;
-                    Win *ww;
                     off[0] = 4.0f;
                     off[1] = 4.0f;
-                    ww = r->win;
-                    memset(&v, 0, 16);
-                    v.f[0] = off[0] + ww->x;
-                    v.f[1] = off[1] + ww->y;
-                    setCursorPos(&v);
+                    onWindow(r, off);
                 }
                 w->flags.l &= ~1;
             }
@@ -220,4 +246,3 @@ void windowDraw(void)
     func_000D84C8(D_00139B80.mode != 2);
     iosDlPopLayer();
 }
-#endif
