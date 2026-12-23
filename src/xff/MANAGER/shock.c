@@ -39,19 +39,6 @@ extern int Shock_SetShockVoiceSet(unsigned int, int);
 /* The pattern of every request: the second motor at 0xFF. */
 static const ShockPattern defaultPattern = {{0, 0, 0xFF, 0x40}};
 
-static inline float squareLength(float *v)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(v) : "$2");
-    return r;
-}
-
 int shockRequestCalcVol(ShockParam *param, float *pos)
 {
     ShockPattern pattern = defaultPattern;
@@ -69,7 +56,7 @@ int shockRequestCalcVol(ShockParam *param, float *pos)
 
         testGetCamPos(cam, mtx);
         vu0_sub3(diff, pos, cam);
-        d = squareLength(diff);
+        d = vu0_lengthSq3(diff);
         if (!(d < inner)) {
             if (!(d < outer)) {
                 return 0;

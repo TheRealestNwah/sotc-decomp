@@ -61,6 +61,7 @@
    Needs -fno-strict-aliasing (config/ee_cflags.json), from get_blend_sub_camera_lws_animation,
    get_camera_lws_animation_data and get_interest_type_camera_lws_animation_data. */
 
+#include "vu0.h"
 #include "manager/camera_lws.h"
 
 /* A camera LWS animation slot. */
@@ -145,42 +146,6 @@ static inline void addXYZ(Vector *out, const Vector *offset)
         "sqc2 vf5, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(out), "r"(offset) : "memory");
-}
-
-/* addXYZ with out as a second operand (get_blend_sub_camera_lws_animation's allocation). */
-static inline void addXYZOut(Vector *out, const Vector *offset)
-{
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%0)\n"
-        "lqc2 vf6, 0x0(%1)\n"
-        "vadd.xyz vf5, vf5, vf6\n"
-        "sqc2 vf5, 0x0(%2)\n"
-        ".set reorder\n"
-        : : "r"(out), "r"(offset), "r"(out) : "memory");
-}
-
-static inline void scaleXYZ(Vector *out, float scale)
-{
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%0)\n"
-        "qmtc2.ni %1, vf6\n"
-        "vmulx.xyz vf5, vf5, vf6x\n"
-        "sqc2 vf5, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(out), "r"(scale) : "memory");
-}
-
-/* scaleXYZ on an untyped pointer, without the noreorder pair (func_000E74B8). */
-static inline void scaleXYZPtr(void *v, float s)
-{
-    __asm__ __volatile__(
-        "lqc2 vf5, 0x0(%0)\n"
-        "qmtc2.ni %1, vf6\n"
-        "vmulx.xyz vf5, vf5, vf6x\n"
-        "sqc2 vf5, 0x0(%0)\n"
-        :
-        : "r"(v), "r"(s)
-        : "memory");
 }
 
 static inline void initAnimeData(CameraLwsAnimeData *out)
@@ -465,12 +430,12 @@ int get_blend_sub_camera_lws_animation(CameraLwsAnimeData *out, int a, int b, co
         if (isActive(e) == 1 && isSubType(base) == 1) {
             initAnimeData(&d);
             fill(&d, (int *)e, base, a, b, 0, ref, 0);
-            addXYZOut(&out->rot, &d.rot);
-            addXYZOut(&out->rot_speed, &d.rot_speed);
-            addXYZOut(&out->pos, &d.pos);
-            addXYZOut(&out->pos_speed, &d.pos_speed);
-            addXYZOut(&out->target, &d.target);
-            addXYZOut(&out->target_speed, &d.target_speed);
+            vu0_add3(&out->rot, &out->rot, &d.rot);
+            vu0_add3(&out->rot_speed, &out->rot_speed, &d.rot_speed);
+            vu0_add3(&out->pos, &out->pos, &d.pos);
+            vu0_add3(&out->pos_speed, &out->pos_speed, &d.pos_speed);
+            vu0_add3(&out->target, &out->target, &d.target);
+            vu0_add3(&out->target_speed, &out->target_speed, &d.target_speed);
             found = 1;
         }
     }
@@ -912,22 +877,6 @@ static inline void *resourceData(unsigned int *reference)
     return 0;
 }
 
-static inline float distSq(float *a, float *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%2)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(b), "r"(a) : "$2");
-    return d;
-}
-
 static void func_000E7388(EffectObj *obj, EffectDef *def, void *layout)
 {
     void *data = resourceData(&def->ref);
@@ -949,7 +898,7 @@ static void func_000E7388(EffectObj *obj, EffectDef *def, void *layout)
             r = r * r;
             cls = (LayoutClass *)GetLayoutClass(layout);
             one = 1;
-            if (distSq(obj->pos.f, cls->pos) <= r) {
+            if (vu0_distSq(obj->pos.f, cls->pos) <= r) {
                 obj->active = 1;
                 active = one;
             } else {
@@ -990,8 +939,8 @@ static void func_000E74B8(char *out, int **anim, int a, int b)
     GetEulerYXZFromQuaternion(o10, &quat);
     *(s128 *)(out + 0x30) = *(s128 *)(buf + 0x10);
     if (scale != 1.0f) {
-        scaleXYZPtr(o10, scale);
-        scaleXYZPtr(out + 0x30, scale);
+        vu0_mulBy3(o10, scale);
+        vu0_mulBy3(out + 0x30, scale);
     }
     { register int w __asm__("$2") = *(int *)(buf + 0x48);
     *(int *)(out + 0x80) = w; }
@@ -1016,7 +965,7 @@ static void func_000E75F8(CameraLwsAnimeData *out, void *animation, const Vector
     out->unk54 = sample.auxiliary;
     out->target = sample.position;
     if (scale != 1.0f)
-        scaleXYZ(&out->target, scale);
+        vu0_mulBy3(&out->target, scale);
 }
 
 static void func_000E7688(Vector *out, const Vector *input, void *parameter, unsigned char *object, int mode, const Vector *offset)
