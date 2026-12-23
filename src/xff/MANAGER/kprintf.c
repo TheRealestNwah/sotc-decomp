@@ -29,6 +29,9 @@ extern int iosDlGetWorkBufId(void);
 extern void iosDlChainTailCurrent(void *);
 extern void iosDlPopLayer(void);
 extern int iosDlGetLayer(void);
+extern float UnitMatrix[];
+extern void glLoadMatrixf(float *);
+extern void iosgluGetViewCoordPosition(float *, float *);
 extern void gsRegBegin(void);
 extern void gsRegEnd(void);
 extern void gsReg(int reg, u64 value);
@@ -465,4 +468,106 @@ void kInit(void)
     D_001359F0.r = D_001359F0.g = D_001359F0.b = D_001359F0.a = 1.0f;
     func_00016038();
     D_001359F0.enabled = 1;
+}
+
+void kSetTex(int tex)
+{
+    D_00135B40 = tex;
+}
+
+void kColor(int mode, float r, float g, float b, float a)
+{
+    KPrintState *k = &D_001359F0;
+
+    k->r = r;
+    k->g = g;
+    k->b = b;
+    k->a = a;
+    k->param0 = mode;
+}
+
+void iosInitKPrintfContext(KPrintContext *ctx, int param0, int param1, float x, float y, float r, float g, float b, float a)
+{
+    ctx->base_x = x;
+    ctx->base_y = y;
+    ctx->x = x;
+    ctx->y = y;
+    ctx->r = r;
+    ctx->g = g;
+    ctx->b = b;
+    ctx->a = a;
+    ctx->param0 = param0;
+    ctx->param1 = param1;
+    ctx->layer = iosDlGetLayer();
+    ctx->min_x = (float)(-getDrawScreenWidth() - 16);
+    ctx->min_y = (float)(-getDrawScreenHeight() - 16);
+    ctx->max_x = (float)getDrawScreenWidth();
+    ctx->max_y = (float)getDrawScreenHeight();
+    ctx->scale = 1.0f;
+}
+
+/* Places the context at a point of the 3D scene; returns whether it is in front of the camera. */
+int iosInitKPrintfContext3D(KPrintContext *ctx, float *pos, int param0, int param1, float r, float g, float b, float a)
+{
+    float view[4];
+
+    glLoadMatrixf(UnitMatrix);
+    iosgluGetViewCoordPosition(view, pos);
+    ctx->r = r;
+    ctx->base_x = view[0];
+    ctx->base_y = view[1];
+    ctx->x = view[0];
+    ctx->y = view[1];
+    ctx->g = g;
+    ctx->b = b;
+    ctx->a = a;
+    ctx->param0 = param0;
+    ctx->param1 = param1;
+    ctx->layer = iosDlGetLayer();
+    ctx->min_x = (float)(-getDrawScreenWidth() - 16);
+    ctx->min_y = (float)(-getDrawScreenHeight() - 16);
+    ctx->max_x = (float)getDrawScreenWidth();
+    ctx->max_y = (float)getDrawScreenHeight();
+    ctx->scale = 1.0f;
+    return 0.0f < view[2];
+}
+
+void iosSetKPrintfColorContext(KPrintContext *ctx, int param0, float r, float g, float b, float a)
+{
+    ctx->r = r;
+    ctx->g = g;
+    ctx->b = b;
+    ctx->a = a;
+    ctx->param0 = param0;
+}
+
+void iosSetKPrintfLocateContext(KPrintContext *ctx, float x, float y)
+{
+    ctx->base_x = x;
+    ctx->x = x;
+    ctx->base_y = y;
+    ctx->y = y;
+}
+
+void iosSetKPrintfLocateContextRelativePosition(KPrintContext *ctx, float x, float y)
+{
+    ctx->x = ctx->x - x;
+    ctx->base_x = ctx->base_x - x;
+    ctx->y = ctx->y - y;
+    ctx->base_y = ctx->base_y - y;
+}
+
+void iosSetKPrintfDynamicsContext(KPrintContext *ctx, int param1)
+{
+    ctx->param1 = param1;
+}
+
+void iosSetKPrintfDlContext(KPrintContext *ctx, int layer)
+{
+    ctx->layer = layer;
+}
+
+void iosSetKPrintfScaleContext(KPrintContext *ctx, float scale)
+{
+    ctx->scale = scale;
 }
