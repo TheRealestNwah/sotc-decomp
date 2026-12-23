@@ -1,9 +1,5 @@
-#ifdef NONMATCHING
-/* Parked attempt: 21 diffs, same size (850 words) and frame, with -fno-strict-aliasing.
-   Creates a script character object from its definition, puts it into the layout groups and creates up to four
-   collision alias objects for it.
-   The Original seems to have scheduled the fill of p as if blocks ended before p.l.w70, p.wE0 and p.w11C. The
-   "+m" asm statements at the last two raise the earlier stores' priority; the last asm keeps info in $s0. */
+/* Creates a script character object from its definition, puts it into the layout groups and creates up to four
+   collision alias objects for it. The nested parts of CharParam give the Original's order of the stores. */
 typedef struct { float v[4]; } __attribute__((aligned(16))) Vec4;
 extern int DldSysUndefSymbol;
 extern char *D_00136C10;
@@ -43,25 +39,34 @@ typedef struct {
     int w70, w74, w78;
 } LayoutParam;
 typedef struct {
-    LayoutParam l;
-    void *w7C;
-    int w80;
-    void *w84, *w88;
-    int w8C;
-    void *w90;
-    int w94, w98;
-    float w9C, wA0, wA4, wA8, wAC, wB0, wB4, wB8, wBC, wC0, wC4, wC8, wCC, wD0;
-    int wD4;
-    void *wD8;
-    float wDC, wE0;
-    void *wE4;
-    int wE8, wEC, wF0;
-    void *wF4, *wF8, *wFC, *w100, *w104, *w108, *w10C, *w110, *w114, *w118;
-    int w11C, w120, w124, w128, w12C, w130, w134;
-    void *w138, *w13C;
-    int w140;
-    void *w144;
-    int w148;
+    LayoutParam p0;
+    struct {
+        void *w7C;
+        int w80;
+        void *w84, *w88;
+        int w8C;
+        void *w90;
+        int w94, w98;
+        float w9C, wA0, wA4, wA8, wAC, wB0, wB4, wB8, wBC, wC0, wC4, wC8, wCC, wD0;
+        int wD4;
+        void *wD8;
+    } p1;
+    struct {
+        float wDC;
+    } p2;
+    struct {
+        float wE0;
+        void *wE4;
+        int wE8, wEC, wF0;
+        void *wF4, *wF8, *wFC, *w100, *w104, *w108, *w10C, *w110, *w114, *w118;
+    } p3;
+    struct {
+        int w11C, w120, w124, w128, w12C, w130, w134;
+        void *w138, *w13C;
+        int w140;
+        void *w144;
+        int w148;
+    } p4;
 } CharParam;
 typedef struct {
     LayoutParam l;
@@ -97,7 +102,7 @@ extern void DispLayoutObjModel();
 extern void ClipLayoutObjModel();
 extern void CalcLightLayoutObj();
 extern int GetSkeletonFocusNodeDirect(void *);
-extern void *CreateScriptCharObj(void *, int, void *);
+extern void *CreateScriptCharObj(void *, int, CharParam);
 extern void *CreateAliasScriptLayoutObj(void *, int, void *, void *);
 extern int CheckLayoutObjChainExist(void *);
 extern char *GetCharacterClass(void *);
@@ -139,7 +144,6 @@ static inline void *createCollisionAlias(void *owner, LayoutParam *l, void *obj,
 
 void *initScriptCharObj(void *owner, CharDef *def, LayoutInfo *info, int a3, void *group, void *t1, void *t2, int t3)
 {
-    CharParam d;
     void *motion = 0;
     void *model;
     void *shadow;
@@ -167,134 +171,56 @@ void *initScriptCharObj(void *owner, CharDef *def, LayoutInfo *info, int a3, voi
     collision = dldElement(&def->w20);
     cloth = dldElement(&def->w18);
     {
-        CharParam p;
-        int x30;
+        CharParam p = {
+            {def->w0, 0, model, cloth, shadow, collision, 0, 0, dldElement(&def->w128), info->w20, info->w0,
+             info->w4, info->w8, info->wC, info->w2C, -1, info->w10, dldElement(&def->w110),
+             dldElement(&def->w114), info->w14, info->w18, info->w24, 0, 0, DispLayoutObjModel, 0,
+             ClipLayoutObjModel, CalcLightLayoutObj, def->w108, info->w28, 0},
+            {dldElement(&def->wDC), def->w8, motion, dldElement(&def->wE4), def->wD4, D_00136C10 + 0x60,
+             def->w4C, def->w48, def->w44, def->w74, def->w88, def->w98, def->w94, def->w8C, def->w90,
+             def->w5C, def->wAC, def->wB4, def->wB8, def->wBC, def->w54, def->w60, def->w40, &def->wD0},
+            {def->wC0},
+            {def->wCC, &def->w104, def->w58, info->w30, 0, &def->wF0, &def->wF4, &def->wF8, &def->wDC,
+             &def->wD8, D_00136C10 + 0x18, t2,
+             dldElement(&def->wE8) != 0 ? dldElement(&def->wE8) : dldElement(&def->wDC), &def->wB0, def},
+            {def->wFC, 0, def->w100, a3, 0, t3, def->w124, &def->w14C, def->w150,
+             GetSkeletonFocusNodeDirect(dldElement(&def->w10C)), dldElement(&def->w118), def->w15C},
+        };
 
-        p.l.w0 = def->w0;
-        p.l.w4 = 0;
-        p.l.w8 = model;
-        p.l.wC = cloth;
-        p.l.w10 = shadow;
-        p.l.w14 = collision;
-        p.l.w18 = 0;
-        p.l.w1C = 0;
-        p.l.w20 = dldElement(&def->w128);
-        p.l.w24 = info->w20;
-        p.l.w28 = info->w0;
-        p.l.w2C = info->w4;
-        p.l.w30 = info->w8;
-        p.l.w34 = info->wC;
-        p.l.w38 = info->w2C;
-        p.l.w3C = -1;
-        p.l.w40 = info->w10;
-        p.l.w44 = dldElement(&def->w110);
-        p.l.w48 = dldElement(&def->w114);
-        p.l.w4C = info->w14;
-        p.l.w50 = info->w18;
-        p.l.w54 = info->w24;
-        p.l.w58 = 0;
-        p.l.w5C = 0;
-        p.l.draw = DispLayoutObjModel;
-        p.l.w64 = 0;
-        p.l.clip = ClipLayoutObjModel;
-        p.l.light = CalcLightLayoutObj;
-        p.l.w70 = def->w108;
-        p.l.w74 = info->w28;
-        p.l.w78 = 0;
-        p.w7C = dldElement(&def->wDC);
-        p.w80 = def->w8;
-        p.w84 = motion;
-        p.w88 = dldElement(&def->wE4);
-        p.w8C = def->wD4;
-        p.w90 = D_00136C10 + 0x60;
-        p.w94 = def->w4C;
-        p.w98 = def->w48;
-        p.w9C = def->w44;
-        p.wA0 = def->w74;
-        p.wA4 = def->w88;
-        p.wA8 = def->w98;
-        p.wAC = def->w94;
-        p.wB0 = def->w8C;
-        p.wB4 = def->w90;
-        p.wB8 = def->w5C;
-        p.wBC = def->wAC;
-        p.wC0 = def->wB4;
-        p.wC4 = def->wB8;
-        p.wC8 = def->wBC;
-        p.wCC = def->w54;
-        p.wD0 = def->w60;
-        p.wD4 = def->w40;
-        p.wD8 = &def->wD0;
-        p.wDC = def->wC0;
-        x30 = info->w30;
-        p.wE0 = def->wCC;
-        p.wE4 = &def->w104;
-        p.wE8 = def->w58;
-        p.wEC = x30;
-        __asm__("" : "+m"(p.wDC) : "m"(p.wD0), "m"(p.wD4), "m"(p.wD8));
-        p.wF0 = 0;
-        p.wF4 = &def->wF0;
-        p.wF8 = &def->wF4;
-        p.wFC = &def->wF8;
-        p.w100 = &def->wDC;
-        p.w104 = &def->wD8;
-        p.w108 = D_00136C10 + 0x18;
-        p.w10C = t2;
-        p.w110 = dldElement(&def->wE8) != 0 ? dldElement(&def->wE8) : dldElement(&def->wDC);
-        p.w114 = &def->wB0;
-        p.w118 = def;
-        __asm__("" : "+m"(p.w118) : "m"(p.w110), "m"(p.w114));
-        p.w11C = def->wFC;
-        p.w120 = 0;
-        p.w124 = def->w100;
-        p.w128 = a3;
-        p.w12C = 0;
-        p.w130 = t3;
-        p.w134 = def->w124;
-        p.w138 = &def->w14C;
-        p.w13C = def->w150;
-        p.w140 = GetSkeletonFocusNodeDirect(dldElement(&def->w10C));
-        p.w144 = dldElement(&def->w118);
-        p.w148 = def->w15C;
-        d = p;
-    }
-    obj = CreateScriptCharObj(owner, 0, &d);
-    __asm__("" :: "r"(info));
-    if (obj != 0) {
-        if (cloth != 0 && CheckLayoutObjChainExist(obj) != 0)
-            isysAddGroupWithLinkParam(obj, D_00136C10 + 0x18, 0, 0);
-        if (dldElement(&def->w128) != 0) {
-            char *base = D_00136C10 + 0x1C;
-            char *dp = dldElement(&def->w128);
-            char *link = base + 4;
-            int *slot = (int *)(dp + 0x34);
-            int n;
+        obj = CreateScriptCharObj(owner, 0, p);
+        if (obj != 0) {
+            if (cloth != 0 && CheckLayoutObjChainExist(obj) != 0)
+                isysAddGroupWithLinkParam(obj, D_00136C10 + 0x18, 0, 0);
+            if (dldElement(&def->w128) != 0) {
+                char *base = D_00136C10 + 0x1C;
+                char *dp = dldElement(&def->w128);
+                char *link = base + 4;
+                int *slot = (int *)(dp + 0x34);
+                int n;
 
-            for (n = 0xF; n >= 0; n--) {
-                int v = *slot++;
-                if (v != 0)
-                    isysAddGroupWithLinkParam(obj, link, 0, 0);
-                link += 4;
+                for (n = 0xF; n >= 0; n--) {
+                    int v = *slot++;
+                    if (v != 0)
+                        isysAddGroupWithLinkParam(obj, link, 0, 0);
+                    link += 4;
+                }
             }
-        }
-        out = (void **)(GetCharacterClass(obj) + 0x5B0);
-        h = def->w24;
-        for (i = 4; i-- != 0; out++, h++) {
-            void *col = dldElement(h);
+            out = (void **)(GetCharacterClass(obj) + 0x5B0);
+            h = def->w24;
+            for (i = 4; i-- != 0; out++, h++) {
+                void *col = dldElement(h);
 
-            if (col != 0) {
-                void *alias = createCollisionAlias(owner, &d.l, obj, col, t1, a3, t3);
+                if (col != 0) {
+                    void *alias = createCollisionAlias(owner, &p.p0, obj, col, t1, a3, t3);
 
-                if (alias != 0) {
-                    if (group != 0)
-                        isysAddGroupWithLinkParam(alias, group, 0, 0);
-                    *out = alias;
+                    if (alias != 0) {
+                        if (group != 0)
+                            isysAddGroupWithLinkParam(alias, group, 0, 0);
+                        *out = alias;
+                    }
                 }
             }
         }
+        return obj;
     }
-    return obj;
 }
-#else
-extern void *initScriptCharObj(void *owner, void *def, void *info, int a3, void *group, void *t1, void *t2, int t3);
-#endif
