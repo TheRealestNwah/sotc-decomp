@@ -81,6 +81,7 @@
   "src/xff/KERNEL/isys_object.c": ["-fno-strict-aliasing"],
   "src/xff/KERNEL/isyssubthread.c": ["-fno-strict-aliasing"],
   "src/xff/KERNEL/letter.c": ["-fno-strict-aliasing"],
+  "src/xff/KERNEL/sg2expcm.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/sg2mod.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/sg2sep_tick.c": ["--asm-fill-delay-slots"],
   "src/xff/KERNEL/sg2slot.c": ["--asm-fill-delay-slots"],

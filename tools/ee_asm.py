@@ -39,9 +39,8 @@ def indexed_la_barriers(asm: Path) -> None:
     """gcc writes an indexed address as the macro `la $r,sym($b)`, which ee-as
     expands to `lui $at` / `addiu $at` / `addu $r,$at,$b`. Our ee-as moves that
     final `addu` into a following jump's delay slot; the original build never
-    did (no `addu ...,$at,...` sits in a delay slot in any module), so put an
-    empty `.set noreorder` / `.set reorder` pair after each one
-    (docs/findings.md)."""
+    did outside the Sg2 sound code (FILL_DELAY_SLOTS), so put an empty
+    `.set noreorder` / `.set reorder` pair after each one (docs/findings.md)."""
     text = asm.read_text(encoding="latin-1")
     text = re.sub(
         r"^(\s*)(la\s+\$\w+,[^\s()]+\(\$\w+\).*)$",
@@ -127,10 +126,11 @@ def split_asm_options(flags: list[str]) -> tuple[list[str], bool]:
 
 
 def prepare_asm(asm: Path, gp: int = 0, fill_delay_slots: bool = False) -> None:
-    """`fill_delay_slots` leaves out only the jump barriers: volatile accesses,
-    indexed `la` and expanded indexed loads stay out of delay slots either way."""
+    """`fill_delay_slots` leaves out the jump and indexed-`la` barriers: volatile
+    accesses and expanded indexed loads stay out of delay slots either way."""
     volatile_barriers(asm)
-    indexed_la_barriers(asm)
+    if not fill_delay_slots:
+        indexed_la_barriers(asm)
     if gp == 0:
         expand_indexed_loads(asm, fill_delay_slots)
     if not fill_delay_slots:
@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gp", type=int, default=0)
     parser.add_argument(
         FILL_DELAY_SLOTS, dest="fill_delay_slots", action="store_true",
-        help="skip the jump barriers, for code assembled with delay-slot filling",
+        help="skip the jump and indexed-la barriers, for code assembled with delay-slot filling",
     )  # fmt: skip
     args = parser.parse_args(argv)
     prepare_asm(args.assembly, args.gp, args.fill_delay_slots)

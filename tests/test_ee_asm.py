@@ -30,7 +30,7 @@ def test_jump_barriers_stay_on_by_default(tmp_path):
     )
 
 
-def test_fill_delay_slots_drops_only_the_jump_barriers(tmp_path):
+def test_fill_delay_slots_keeps_the_volatile_barriers(tmp_path):
     # The volatile access still stays out of the call's delay slot.
     assert prepared(tmp_path, 0, True) == (
         BARRIER + "\tlw\t$2,0($3)\n" + BARRIER + "\tjal\tf\n\tbne\t$2,$0,$L1\n"
@@ -102,6 +102,19 @@ def test_fill_delay_slots_keeps_expanded_indexed_loads_out_of_delay_slots(tmp_pa
         "\tlui\t$2,%hi(B_000DE3B8)\n\taddu\t$2,$2,$3\n\tlw\t$2,%lo(B_000DE3B8)($2)\n"
         + BARRIER
         + "\tj\t$31\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("fill", "barriers"),
+    [(False, BARRIER + BARRIER), (True, "")],  # after the la, before the jal
+)
+def test_indexed_la_may_fill_a_slot_only_with_the_option(tmp_path, fill, barriers):
+    asm = tmp_path / "x.s"
+    asm.write_text("\tla\t$17,B_000E2518($5)\n\tjal\tmalloc\n", encoding="latin-1")
+    ee_asm.prepare_asm(asm, 0, fill)
+    assert asm.read_text(encoding="latin-1") == (
+        f"\tla\t$17,B_000E2518($5)\n{barriers}\tjal\tmalloc\n"
     )
 
 
