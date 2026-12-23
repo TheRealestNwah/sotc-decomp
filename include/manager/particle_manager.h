@@ -227,7 +227,7 @@ typedef struct {
     float sy;
     float u;
     float v;
-    char x60[4];
+    int x60;
     int x64;
     float x68;
     float x6C;
