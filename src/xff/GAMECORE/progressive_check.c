@@ -1,20 +1,7 @@
-/* The GAMECORE progressive check Source group (SCRFuncPoseidonToothMiRTexAnimEnd .. progressive_check_script). */
+/* The GAMECORE progressive check Source group (func_00094FE0, progressive_check_script). */
 
 #include "gamecore/progressive_check.h"
 
-extern char *GetSCRCharaAIWorkPtr(void *);
-extern void bootTexAlphaAnim(void *, void *, float, float);
-extern int D_0017AF40[];
-static inline int texAnimEnd(unsigned int *f, unsigned int on, unsigned int end)
-{
-    if (!(*f & end)) {
-        if ((*f & on) == on)
-            *f ^= on;
-        *f |= end;
-        return 1;
-    }
-    return 0;
-}
 extern GV gcGlobalVar;
 extern void _optionWorkSet(int, int);
 extern void graphFrameBufferReInitializeRequest(void);
@@ -29,12 +16,6 @@ extern void *isysGetThisSubThread(void);
 extern SpriteMenu *GetSpriteMenuClass(unsigned char *);
 extern void ScrSpriteParamSetup(SpriteParam *, SpriteParam *);
 extern void ScrSpriteParamEnd(SpriteParam *, int);
-
-void SCRFuncPoseidonToothMiRTexAnimEnd(void *a)
-{
-    if (texAnimEnd((unsigned int *)(GetSCRCharaAIWorkPtr(a) + 0x41D4), 4, 8))
-        bootTexAlphaAnim(a, D_0017AF40, 0.0f, -0.05f);
-}
 
 static void func_00094FE0(void *menu, int *w, int flag, int act)
 {

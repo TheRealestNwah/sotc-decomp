@@ -1,19 +1,215 @@
-/* 1 diff: the Original rematerializes the matrix address (addiu v0,sp,0x10)
-   before the inverse, where this copies it from another register. */
-typedef float Vec4[4] __attribute__((aligned(16)));
-typedef unsigned int u_long128 __attribute__((mode(TI)));
+/* Script functions that set the attain position, run the path system and flee the player. */
+#include "common.h"
+
+typedef union { s128 q; float f[4]; int i[4]; } Vec4;
+
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(16))) VecS;
+
+typedef float VecA[4] __attribute__((aligned(16)));
 
 typedef union {
     u_long128 q;
-    Vec4 f;
+    VecA f;
 } VecQ;
 
 extern char *getSCRDataCtrlWork(void *);
+extern void setAttainmentObj(char *, int);
+extern void setAttainmentObjAndOffset(char *, int, Vec4 *);
+extern void setAttainmentPos(void *, void *);
 extern char *GetLayoutClass(void *);
+extern int playerPlaneJudgeFunc();
+extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, int (*)(), int);
+extern void setAttainmentPosAndLock(void *, VecS *);
+extern void updateUserPathWorkEx(void *, void *, int);
+extern int getPointPosFromEvent(char *, int, Vec4 *);
+extern void getNearPointPosUserPathWork(char *, Vec4 *, int, int, int);
+extern void resetPassageWork(void *work);
 extern float iosGetATan2fExact(float, float);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
+extern char *GetCharacterClass(void *);
+extern float calcProgRotRatio(float, float, float, float, float);
+extern void SCRCharaTurnDirectInput(void *, float);
+extern char gcGlobalVar[];
 extern int *ScriptCtrlDef_SCRStop;
-static inline void vecNormalize(float *dst, float *src)
+extern int *ScriptCtrlDef_SCRGoR;
+extern int *ScriptCtrlDef_SCRGoL;
+extern int *ScriptCtrlDef_SCRLeoTorchBack;
+
+void SCRFuncSetAttainPlayer(void *a, float y)
+{
+    Vec4 o;
+    char *w = getSCRDataCtrlWork(a);
+    if (y == 0.0f) {
+        setAttainmentObj(w, *(int *)(w + 0x4078));
+    } else {
+        __asm__ __volatile__("sqc2 vf00, 0(%0)" : : "r"(&o) : "memory");
+        o.f[1] = y;
+        setAttainmentObjAndOffset(w, *(int *)(w + 0x4078), &o);
+    }
+}
+
+void SCRFuncSetAttainNowPlayerPos(void *actor, float y)
+{
+    char *w = getSCRDataCtrlWork(actor);
+    Vec4 t;
+    t.q = (*(Vec4 **)(*(char **)(w + 0x407C) + 0x134))->q;
+    t.f[1] += y;
+    setAttainmentPos(w, &t);
+}
+
+void SCRFuncSetAttainLostPlayerPos(void *actor, float y)
+{
+    char *w = getSCRDataCtrlWork(actor);
+    Vec4 t;
+    t.q = ((Vec4 *)(w + 0x4030))->q;
+    t.f[1] += y;
+    setAttainmentPos(w, &t);
+}
+
+void SCRFuncSetAttainLostPlayerPosGlobalY(void *actor, float y)
+{
+    char *w = getSCRDataCtrlWork(actor);
+    Vec4 t;
+    t.q = ((Vec4 *)(w + 0x4030))->q;
+    t.f[1] = y;
+    setAttainmentPos(w, &t);
+}
+
+void SCRFuncSetAttainMyselfPosAndGlobalY(void *a, float y)
+{
+    Vec4 p;
+    char *w = getSCRDataCtrlWork(a);
+    char *l = GetLayoutClass(a);
+    p.q = (*(Vec4 **)(l + 0x134))->q;
+    p.f[1] = y;
+    setAttainmentPos(w, &p);
+}
+
+void SCRFuncSetAttainPlayerPosAndGlobalY(void *actor, float y)
+{
+    char *w = getSCRDataCtrlWork(actor);
+    Vec4 t;
+    t.q = (*(Vec4 **)(*(char **)(w + 0x407C) + 0x134))->q;
+    t.f[1] = y;
+    setAttainmentPos(w, &t);
+}
+
+void SCRFuncSetAttainPlayerGroundPos(void *obj, float h)
+{
+    char *w = getSCRDataCtrlWork(obj);
+    Vec4 res[5];
+    Vec4 to;
+
+    to.q = **(s128 **)(*(char **)(w + 0x407C) + 0x134);
+    to.f[1] = to.f[1] - h;
+    if (ClipCollisionDirectCallBack(res, *(void **)(*(char **)(w + 0x407C) + 0x134), &to, gcGlobalVar + 0x230, 0, 0, 0,
+                                    playerPlaneJudgeFunc, 0)) {
+        res[4].f[1] = res[4].f[1] + 1.5f;
+        setAttainmentPos(w, &res[4]);
+    } else {
+        setAttainmentPos(w, *(void **)(*(char **)(w + 0x407C) + 0x134));
+    }
+}
+
+static inline void vecNormalize(void *v)
+{
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "vmul.xyz vf7, vf5, vf5\n"
+                         "vmulax.w ACC, vf0, vf7x\n"
+                         "vmadday.w ACC, vf0, vf7y\n"
+                         "vmaddz.w vf7, vf0, vf7z\n"
+                         "vrsqrt Q, vf0w, vf7w\n"
+                         "vwaitq\n"
+                         "vmulq.xyz vf5, vf5, Q\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(v) : "memory");
+}
+
+void SCRFuncSetAttainMyselfFrontPos(void *obj, float dist)
+{
+    char *w = getSCRDataCtrlWork(obj);
+    char *l = GetLayoutClass(obj);
+    VecS v;
+
+    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
+                         "vmul.xyzw vf5, vf4, vf4\n"
+                         "vmr32.xyzw vf6, vf4\n"
+                         "vmul.xyzw vf7, vf6, vf4\n"
+                         "vmr32.xyzw vf6, vf6\n"
+                         "vmul.xyzw vf8, vf6, vf4\n"
+                         "vsubx.z vf6, vf0, vf5x\n"
+                         "vsuby.z vf6, vf6, vf5y\n"
+                         "vaddw.y vf6, vf7, vf7w\n"
+                         "vsuby.x vf6, vf8, vf8y\n"
+                         "vsub.w vf6, vf0, vf0\n"
+                         "vadd.w vf5, vf0, vf0\n"
+                         "vmulw.xyz vf6, vf6, vf5w\n"
+                         "vaddw.z vf6, vf6, vf0w\n"
+                         "sqc2 vf6, 0x0(%0)\n"
+                         : : "r"(&v), "r"(*(void **)(l + 0x13C)) : "memory");
+    v.y = 0.0f;
+    vecNormalize(&v);
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "qmtc2.ni %1, vf6\n"
+                         "vmulx.xyz vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(&v), "r"(dist) : "memory");
+    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
+                         "lqc2 vf6, 0x0(%2)\n"
+                         "vadd.xyz vf5, vf5, vf6\n"
+                         "sqc2 vf5, 0x0(%0)\n"
+                         : : "r"(&v), "r"(&v), "r"(*(void **)(l + 0x134)) : "memory");
+    v.w = 1.0f;
+    setAttainmentPosAndLock(w, &v);
+}
+
+void SCRFuncUpdatePathSystem(void *actor)
+{
+    char *work;
+
+    work = ((void *)getSCRDataCtrlWork(actor));
+    updateUserPathWorkEx(actor, work, *(int *)(work + 0x4078));
+}
+
+void SCRFuncSetAttainPointPosForLanding(void *a, int ev)
+{
+    Vec4 p;
+    char *w = getSCRDataCtrlWork(a);
+    int m = *(int *)(w + 0x4090);
+    if (m == 2 || m == 4) {
+        if (getPointPosFromEvent(w, ev, &p))
+            setAttainmentPos(w, &p);
+    }
+}
+
+void SCRFuncSetAttainNearPlayerPoint(void *a, float dy)
+{
+    Vec4 p;
+    char *w = getSCRDataCtrlWork(a);
+    p.q = (*(Vec4 **)(*(char **)(w + 0x407C) + 0x134))->q;
+    getNearPointPosUserPathWork(w, &p, *(int *)(*(char **)(w + 0x407C) + 0x134), 1, -1);
+    p.f[1] += dy;
+    setAttainmentPos(w, &p);
+}
+
+void SCRFuncSetAttainNearMyselfPoint(void *a, float dy)
+{
+    Vec4 p;
+    char *w = getSCRDataCtrlWork(a);
+    p.q = (*(Vec4 **)(GetLayoutClass(a) + 0x134))->q;
+    getNearPointPosUserPathWork(w, &p, *(int *)(GetLayoutClass(a) + 0x134), 1, -1);
+    p.f[1] += dy;
+    setAttainmentPos(w, &p);
+}
+
+void SCRFuncResetPathSystem(void *actor)
+{
+    resetPassageWork(((void *)getSCRDataCtrlWork(actor)));
+}
+
+static inline void vecNormalizeA(float *dst, float *src)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vmul.xyz vf7, vf5, vf5\n"
@@ -62,7 +258,6 @@ static inline void quatPosToMatrix(float *out, float *quat, float *pos)
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(pos));
 }
-
 
 static inline void matInverse(float *dst, float *src)
 {
@@ -113,14 +308,6 @@ static inline void matApply(float *out, float *m, float *v)
                          : : "r"(v), "r"(m), "r"(out) : "memory");
 }
 
-extern char *GetCharacterClass(void *);
-extern float calcProgRotRatio(float, float, float, float, float);
-extern void SCRCharaTurnDirectInput(void *, float);
-extern char gcGlobalVar[];
-extern int *ScriptCtrlDef_SCRGoR;
-extern int *ScriptCtrlDef_SCRGoL;
-extern int *ScriptCtrlDef_SCRLeoTorchBack;
-
 static inline float vecDist(float *a, float *b)
 {
     float len;
@@ -147,7 +334,7 @@ void SCRFuncRegressFromPlayer(void *obj, float dist)
     char *t = *(char **)(w + 0x407C);
     char *p = *(char **)(cc + 0x1C0);
     VecQ d;
-    Vec4 m[4];
+    VecA m[4];
     float *mp;
     float a;
     float r;
@@ -158,7 +345,7 @@ void SCRFuncRegressFromPlayer(void *obj, float dist)
         matInverse(mp, mp);
         matApply(d.f, mp, *(float **)(t + 0x134));
         d.f[1] = 0;
-        vecNormalize(d.f, d.f);
+        vecNormalizeA(d.f, d.f);
         a = iosGetATan2fExact(d.f[0], d.f[2]);
         r = calcProgRotRatio(a, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(gcGlobalVar + 0x190),
                              *(float *)(cc + 0x72C) * 0.017453294f, *(float *)(p + 0x78));
