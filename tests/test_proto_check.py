@@ -79,3 +79,13 @@ def test_mixed_pointer_calls(tmp_path):
 def test_ignored_results_are_fine():
     assert proto_check.problem(("void", ()), ("int", ()), read=False) is None
     assert proto_check.problem(("float", ()), ("void", ()), read=False) == "return type"
+
+
+def test_byval_declaration_overrides_a_pointer_cast():
+    ir = """
+declare void @f(ptr noundef byval(%struct.S) align 4)
+define void @g(ptr %0) {
+  call void @f(ptr noundef %0)
+}
+"""
+    assert proto_check.byval_overrides(ir) == ["f"]

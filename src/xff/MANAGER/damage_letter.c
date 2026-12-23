@@ -10,10 +10,12 @@ extern void *memcpy(void *, const void *, unsigned int);
 extern DamageCharacter *GetCharacterClass(void *);
 extern DamageScriptLayout *GetScriptLayoutClass(void *);
 extern DamageScriptAnimation *GetScriptAnimationClass(void *);
-extern int CheckPositionInsideOfJudgeVolumeInfo(DamageJudgeVolume, void *);
 #ifdef TARGET_PC
+extern int CheckPositionInsideOfJudgeVolumeInfo(void *, void *);
 #define CheckPositionInsideOfJudgeVolumeInfo(info, p) \
     ((int (*)(void *, void *))CheckPositionInsideOfJudgeVolumeInfo)(&(info), p)
+#else
+extern int CheckPositionInsideOfJudgeVolumeInfo(DamageJudgeVolume, void *);
 #endif
 extern int CheckCylinderVolume(void *, void *, void *);
 extern int CheckCubeVolume(void *, void *, void *);

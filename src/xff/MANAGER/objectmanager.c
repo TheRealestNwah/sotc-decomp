@@ -437,31 +437,43 @@ extern void *CreateAnimationDefObj(Ptn *, int, AnimationDefParam *);
 extern void *CreateScriptLwsOrientDefObj(Ptn *, int, OrientParam *);
 extern void *CreateScriptLayoutObj(void *, int, AliasParam *);
 extern void *CreateAliasScriptLayoutObj(void *, int, AliasParam *, void *);
-extern void *CreateScriptCharObj(void *, int, CharParam);
 #ifdef TARGET_PC
+/* Declared with a pointer here: a by-value declaration would copy the struct even
+ * through the cast. */
+extern void *CreateScriptCharObj(void *, int, void *);
 #define CreateScriptCharObj(heap, extra, def) \
     ((void *(*)(int, int, void *))CreateScriptCharObj)((int)(heap), extra, &(def))
+#else
+extern void *CreateScriptCharObj(void *, int, CharParam);
 #endif
-extern void *CreateScriptLwsOri(void *, int, LwsOrientParam);
 #ifdef TARGET_PC
+extern void *CreateScriptLwsOri(void *, int, void *);
 #define CreateScriptLwsOri(heap, extra, def) \
     ((void *(*)(int, int, void *))CreateScriptLwsOri)((int)(heap), extra, &(def))
+#else
+extern void *CreateScriptLwsOri(void *, int, LwsOrientParam);
 #endif
-extern void *CreateScriptAnimationObj(int, int, AnimationParam);
 #ifdef TARGET_PC
+extern void *CreateScriptAnimationObj(int, int, void *);
 #define CreateScriptAnimationObj(heap, extra, def) \
     ((void *(*)(int, int, void *))CreateScriptAnimationObj)((int)(heap), extra, &(def))
+#else
+extern void *CreateScriptAnimationObj(int, int, AnimationParam);
 #endif
 extern PS2_VOID(unsigned char *) CreateLightObj(void *, int, LightDefinition);
-extern void *CreateScriptSpriteObj(void *, int, ScriptSpriteParam);
 #ifdef TARGET_PC
+extern void *CreateScriptSpriteObj(void *, int, void *);
 #define CreateScriptSpriteObj(heap, extra, def) \
     ((void *(*)(int, int, void *))CreateScriptSpriteObj)((int)(heap), extra, &(def))
+#else
+extern void *CreateScriptSpriteObj(void *, int, ScriptSpriteParam);
 #endif
-extern void *CreateScriptSpriteMenuObj(void *, int, SpriteMenuDef);
 #ifdef TARGET_PC
+extern void *CreateScriptSpriteMenuObj(void *, int, void *);
 #define CreateScriptSpriteMenuObj(heap, extra, def) \
     ((void *(*)(int, int, void *))CreateScriptSpriteMenuObj)((int)(heap), extra, &(def))
+#else
+extern void *CreateScriptSpriteMenuObj(void *, int, SpriteMenuDef);
 #endif
 extern void *CreateAmbientLightObj(void *, int, AmbientLightParam);
 extern char *CreateGeoDispObj(void *, int, GeoDef *);
