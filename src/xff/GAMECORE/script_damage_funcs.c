@@ -1,4 +1,5 @@
 /* Script functions for programmed rotation input and sending damage. */
+#include "script_ctrl_work.h"
 #include "common.h"
 #define CHECK_ATTR(attr, mask, val, m) \
     ((mask) == -1 || (((m) = (mask) & (attr)) != 0 && (val) == -1) || (m) == (val))
@@ -16,7 +17,7 @@ typedef union {
 } __attribute__((aligned(16))) VecD;
 
 
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern char *GetLayoutClass(void *);
 extern char *GetAnimationClass(void *);
 extern char *GetCharacterClass(void *);
@@ -263,7 +264,7 @@ void SCRFuncCheckBoneColAndSendDamage(void *actor, int b, int c, int d, int e, u
     char col[0x50];
     union { s128 q; float f[4]; } dmg;
     char *info;
-    char *work;
+    SCRDataCtrlWork *work;
     unsigned int *list;
     int n;
     int obj;
@@ -279,14 +280,14 @@ void SCRFuncCheckBoneColAndSendDamage(void *actor, int b, int c, int d, int e, u
     if (obj != 0)
         tpos[0] = **(s128 **)(GetLayoutClass((void *)obj) + 0x134);
     else
-        tpos[0] = **(s128 **)(*(char **)(work + 0x407C) + 0x134);
+        tpos[0] = *(s128 *)work->playerLayout->worldPos;
     for (j = 0; j < n - 1; j++) {
         char *b0 = dldResolve(&list[j]);
         char *b1 = dldResolve(&list[j + 1]);
         GetMotionNodeQuaternionPos(q, p0, actor, *(int *)(b0 + 8), 1);
         GetMotionNodeQuaternionPos(q, p1, actor, *(int *)(b1 + 8), 1);
         len = dist(p0, p1) + radius;
-        pp = *(void **)(*(char **)(work + 0x407C) + 0x134);
+        pp = work->playerLayout->worldPos;
         if (dist(p0, pp) < len || dist(p1, pp) < len || dist(p0, tpos) < len || dist(p1, tpos) < len) {
             glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
             if (ClipCollisionDirectCallBackDoubleSide(col, p0, p1, gcGlobalVar + 0x238, 1, 0, 0, 0, 0, 0)) {
@@ -346,7 +347,7 @@ void SCRFuncDamageSendFunc(void *obj, int u1, int u2, long mask, long val, int u
 {
     VecD pos;
     char *info;
-    char *w;
+    SCRDataCtrlWork *w;
     int riding;
     int player;
     int horse;
@@ -358,10 +359,10 @@ void SCRFuncDamageSendFunc(void *obj, int u1, int u2, long mask, long val, int u
 
     info = GetScriptAnimationGlobalBaseInfo();
     w = getSCRDataCtrlWork(obj);
-    riding = nico_GetPlayerCharacterRidingHorseObject(*(int *)(w + 0x4078)) != 0;
-    horse = *(int *)(w + 0x4078);
+    riding = nico_GetPlayerCharacterRidingHorseObject((int)w->player) != 0;
+    horse = (int)w->player;
     player = SCRGetFirstObj(gcGlobalVar + 0x2B4);
-    hl = *(char **)(w + 0x407C);
+    hl = (char *)w->playerLayout;
     pl = GetLayoutClass((void *)player);
     v = *tbl;
     t = (v & 0x3FFFF) != 0 ? *(char **)((char *)tbl - (v & 0x3FFFF)) : 0;

@@ -1,4 +1,5 @@
 /* The gaze control work: its update, set-up and setters. */
+#include "script_ctrl_work.h"
 #include "common.h"
 
 typedef struct {
@@ -20,7 +21,7 @@ typedef struct Link { struct Link *next; struct Link *prev; } Link;
 extern char *GetCharacterClass(int);
 extern char *GetLayoutClass(void *);
 extern char *getPassageWork(char *, int);
-extern char *getSCRDataCtrlWork(int);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(int);
 extern int memcmp(const void *, const void *, int);
 extern void GetScaleQuaternion(void *, void *, float);
 extern void GetLimitationQuaternion(void *, void *, float);
@@ -101,7 +102,7 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
     char *chr;
     char *p0;
     char *p1;
-    char *scr;
+    SCRDataCtrlWork *scr;
     char *p;
     char *q;
     char *e;
@@ -124,10 +125,10 @@ void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)
     }
     if (w->unkC != 0) {
         scr = getSCRDataCtrlWork(chara);
-        p = scr + 0x3D10;
-        switch (*(int *)(scr + 0x4090)) {
+        p = scr->moveCtrl;
+        switch (scr->moveType) {
         case 4:
-            p = scr + 0x3DC0;
+            p = (char *)scr + 0x3DC0;
         case 2:
             break;
         default:
