@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "gamecore/script_main.h"
 
@@ -40,8 +43,16 @@ extern void ExecLwsDemoOrientManagerObj(void *, float, float);
 extern void ExecMotionSyncAnimation(void *, void *, float, float);
 extern ScrObj *SCRGetGetGeometryPointerLegalParentObj(char *);
 extern void ExecCharaGeometryPreprocess(void *, float, float, float);
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER2()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER2()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(_scr_in) : "$2", "$5", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE2()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE2()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(*(volatile int *)B_0019B860) : "$2", "memory")
+#endif
 static inline int isOnRideParent(char *lay)
 {
     ScrObj *obj;
@@ -142,6 +153,13 @@ extern void initlayout(int a0, void *a1, int a2, int a3, int t0, int t1);
 /* Switches to the stage stack (B_0018B860, top saved in B_0019B860) around initlayout.
    The saved word is read into $a0 first; $3 is scratch the Original never declared.
    A bare block, not do/while(0): the loop form shifts every saved register. */
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER()                                                                          \
+    {                                                                                              \
+        register int top REGPIN("$4") = *(volatile int *)B_0019B860;                              \
+        ((void)0);                                                    \
+    }
+#else
 #define SCR_STACK_ENTER()                                                                          \
     {                                                                                              \
         register int top REGPIN("$4") = *(volatile int *)B_0019B860;                              \
@@ -160,6 +178,11 @@ extern void initlayout(int a0, void *a1, int a2, int a3, int t0, int t1);
                              : "r"(top)                                                            \
                              : "$2", "memory");                                                    \
     }
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE()                                                                          \
+    ((void)0)
+#else
 #define SCR_STACK_LEAVE()                                                                          \
     __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                              \
                          "nop\n"                                                                   \
@@ -169,6 +192,7 @@ extern void initlayout(int a0, void *a1, int a2, int a3, int t0, int t1);
                          :                                                                         \
                          : "r"(*(volatile int *)B_0019B860)                                        \
                          : "$2", "memory")
+#endif
 static void execNonTaskObjects(void);
 extern void **isysGroupForFirst(void *, int);
 extern void **isysGroupForNext(void **, int);
@@ -408,8 +432,16 @@ typedef struct {
     int area;
 } ScrLayoutClass_DB0;
 
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00095DB0()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00095DB0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00095DB0()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00095DB0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execCharacterGeometry(void)
 {
@@ -430,8 +462,16 @@ typedef struct {
     char pad18C[0x370 - 0x18C];
     char lwsCtx[1];
 } GcGlobal_execLwsOrient;
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00095E70()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00095E70()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00095E70()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00095E70()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execLwsOrient(void)
 {
@@ -452,8 +492,16 @@ typedef struct {
     float animStart;
     float animEnd;
 } GcGlobal_execObjectAnimation;
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00095F50()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00095F50()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00095F50()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00095F50()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execObjectAnimation(void)
 {
@@ -477,8 +525,16 @@ typedef struct {
     char pad17C[0x180 - 0x17C];
     float demoEnd;
 } GcGlobal_execDemoOrientManager;
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00096010()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00096010()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00096010()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00096010()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execDemoOrientManager(void)
 {
@@ -501,8 +557,16 @@ typedef struct {
     float animStart;
     float animEnd;
 } GcGlobal_execMotionSyncAnimation;
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_000960C0()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_000960C0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_000960C0()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_000960C0()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execMotionSyncAnimation(void)
 {
@@ -516,8 +580,16 @@ static void execMotionSyncAnimation(void)
     SCR_STACK_LEAVE_000960C0();
 }
 
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00096168()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00096168()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(B_0019B860[0]) : "$2", "$3", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00096168()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00096168()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(B_0019B860[0]) : "$2", "memory")
+#endif
 
 static void execSimpleCharaGeometry(void)
 {
@@ -608,8 +680,16 @@ static void scriptMainThread(void)
     }
 }
 
+#ifdef TARGET_PC
+#define SCR_STACK_ENTER_00096610()                                                                          ((void)0)
+#else
 #define SCR_STACK_ENTER_00096610()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "sw $sp, 0($2)\n"                                                                              "la $3, B_0018B860\n"                                                                          "lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "move $sp, $2\n"                                                                               : : "r"(_scr_in) : "$2", "$5", "memory")
+#endif
+#ifdef TARGET_PC
+#define SCR_STACK_LEAVE_00096610()                                                                          ((void)0)
+#else
 #define SCR_STACK_LEAVE_00096610()                                                                          __asm__ __volatile__("lui $2, %%hi(B_0019B860)\n"                                                                   "nop\n"                                                                                        "addiu $2, $2, %%lo(B_0019B860)\n"                                                             "nop\n"                                                                                        "lw $sp, 0($2)\n"                                                                              : : "r"(*(volatile int *)B_0019B860) : "$2", "memory")
+#endif
 
 static void execNonTaskObjects(void)
 {

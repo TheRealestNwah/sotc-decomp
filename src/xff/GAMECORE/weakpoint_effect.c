@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 #include "port.h"
 #include "demo_object.h"
 #include "dld.h"
@@ -44,6 +47,19 @@ static inline unsigned int *findUnpackDeath(unsigned int *p, int *size)
 
 static inline void splitWeights(void *bone, void *frac, void *src)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(bone);
+        EeReg o1 = EE_REG(frac);
+        EeReg o2 = EE_REG(src);
+        vu0_load(24, EE_ADDR(o2, 0x0));
+        vu0_ftoi(&VF(25), VU0_XYZW, VF(24), 0);
+        vu0_itof(&VF(26), VU0_XYZW, VF(25), 0);
+        vu0_sub(&VF(24), VU0_XYZW, VF(24), VF(26));
+        vu0_store(EE_ADDR(o0, 0x0), 25);
+        vu0_store(EE_ADDR(o1, 0x0), 24);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x0(%2)\n"
                          "vftoi0.xyzw vf25, vf24\n"
                          "vitof0.xyzw vf26, vf25\n"
@@ -51,17 +67,42 @@ static inline void splitWeights(void *bone, void *frac, void *src)
                          "sqc2 vf25, 0x0(%0)\n"
                          "sqc2 vf24, 0x0(%1)\n"
                          : : "r"(bone), "r"(frac), "r"(src) : "memory");
+#endif
 }
 
 static inline void clearSum(void)
 {
+#ifdef TARGET_PC
+    {
+        vu0_sub(&VF(24), VU0_XYZW, VF(0), VF(0));
+        vu0_sub(&VF(25), VU0_XYZW, VF(0), VF(0));
+    }
+#else
     __asm__ __volatile__("vsub.xyzw vf24, vf0, vf0\n"
                          "vsub.xyzw vf25, vf0, vf0\n");
+#endif
 }
 
 static inline float sumDist(void *pos)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(pos);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_sub(&VF(6), VU0_XYZW, VF(24), VF(5));
+        vu0_mul(&VF(5), VU0_XYZ, VF(6), VF(6));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sqrtq(VF(5).f[0]);
+        vu0_add(&VF(5), VU0_X, VF(0), vu0_qreg());
+        r2 = vu0_qmfc2(5);
+        o0 = r2;
+        EE_OUT(r, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vsub.xyzw vf6, vf24, vf5\n"
                          "vmul.xyz vf5, vf6, vf6\n"
@@ -73,11 +114,33 @@ static inline float sumDist(void *pos)
                          "qmfc2.ni $2, vf5\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(pos) : "$2");
+#endif
     return r;
 }
 
 static inline void addWeighted(void *sum, void *v, void *m, float w)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o1 = EE_REG(v);
+        EeReg o2 = EE_REG(m);
+        EeReg o3 = EE_REG((float)(w));
+        EeReg r8 = {{0}};
+        vu0_load(27, EE_ADDR(o1, 0x0));
+        vu0_load(1, EE_ADDR(o2, 0x0));
+        vu0_load(2, EE_ADDR(o2, 0x10));
+        vu0_load(3, EE_ADDR(o2, 0x20));
+        vu0_load(4, EE_ADDR(o2, 0x30));
+        r8 = o3;
+        vu0_qmtc2(26, r8);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(1), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(2), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(3), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(4), vu0_bc(VF(27), 3));
+        vu0_mul(&VF(27), VU0_XYZW, VF(27), vu0_bc(VF(26), 0));
+        vu0_add(&VF(24), VU0_XYZW, VF(24), VF(27));
+    }
+#else
     __asm__ __volatile__("lqc2 vf27, 0x0(%1)\n"
                          "lqc2 vf1, 0x0(%2)\n"
                          "lqc2 vf2, 0x10(%2)\n"
@@ -92,11 +155,36 @@ static inline void addWeighted(void *sum, void *v, void *m, float w)
                          "vmulx.xyzw vf27, vf27, vf26x\n"
                          "vadd.xyzw vf24, vf24, vf27\n"
                          : : "r"(sum), "r"(v), "r"(m), "f"(w) : "$8");
+#endif
 }
 
 /* addWeighted() that also reloads and stores the running sum. */
 static inline void addWeightedStored(void *sum, void *v, void *m, float w)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(sum);
+        EeReg o1 = EE_REG(v);
+        EeReg o2 = EE_REG(m);
+        EeReg o3 = EE_REG((float)(w));
+        EeReg r8 = {{0}};
+        vu0_load(24, EE_ADDR(o0, 0x0));
+        vu0_load(27, EE_ADDR(o1, 0x0));
+        vu0_load(1, EE_ADDR(o2, 0x0));
+        vu0_load(2, EE_ADDR(o2, 0x10));
+        vu0_load(3, EE_ADDR(o2, 0x20));
+        vu0_load(4, EE_ADDR(o2, 0x30));
+        r8 = o3;
+        vu0_qmtc2(26, r8);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(1), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(2), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(3), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(4), vu0_bc(VF(27), 3));
+        vu0_mul(&VF(27), VU0_XYZW, VF(27), vu0_bc(VF(26), 0));
+        vu0_add(&VF(24), VU0_XYZW, VF(24), VF(27));
+        vu0_store(EE_ADDR(o0, 0x0), 24);
+    }
+#else
     __asm__ __volatile__("lqc2 vf24, 0x0(%0)\n"
                          "lqc2 vf27, 0x0(%1)\n"
                          "lqc2 vf1, 0x0(%2)\n"
@@ -113,20 +201,57 @@ static inline void addWeightedStored(void *sum, void *v, void *m, float w)
                          "vadd.xyzw vf24, vf24, vf27\n"
                          "sqc2 vf24, 0x0(%0)\n"
                          : : "r"(sum), "r"(v), "r"(m), "f"(w) : "$8");
+#endif
 }
 
 static inline void colorToVec(void *out, unsigned int c)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(c);
+        EeReg zero = {{0}};
+        EeReg r8 = {{0}};
+        EeReg r9 = {{0}};
+        r8 = ee_pextlb(zero, o1);
+        r9 = ee_pextlh(zero, r8);
+        vu0_qmtc2(5, r9);
+        vu0_itof(&VF(4), VU0_XYZW, VF(5), 0);
+        vu0_store(EE_ADDR(o0, 0x0), 4);
+    }
+#else
     __asm__ __volatile__("pextlb $8, $0, %1\n"
                          "pextlh $9, $0, $8\n"
                          "qmtc2.ni $9, vf5\n"
                          "vitof0.xyzw vf4, vf5\n"
                          "sqc2 vf4, 0x0(%0)\n"
                          : : "r"(out), "r"(c) : "$8", "$9");
+#endif
 }
 
 static inline void scaledDiff(void *out, void *a, float s, void *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG((float)(s));
+        EeReg o3 = EE_REG(b);
+        EeReg o4 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        EeReg r9 = {{0}};
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_load(5, EE_ADDR(o3, 0x0));
+        r8 = o2;
+        vu0_qmtc2(6, r8);
+        vu0_mul(&VF(4), VU0_XYZ, VF(4), vu0_bc(VF(6), 0));
+        r9 = o4;
+        vu0_qmtc2(6, r9);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_sub(&VF(6), VU0_XYZ, VF(4), VF(5));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%3)\n"
                          "mfc1 $8, %2\n"
@@ -138,6 +263,7 @@ static inline void scaledDiff(void *out, void *a, float s, void *b, float t)
                          "vsub.xyz vf6, vf4, vf5\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "f"(s), "r"(b), "f"(t) : "$8", "$9");
+#endif
 }
 
 static inline void addBlood(BloodWork *work, unsigned int *q, int base, float spd)
@@ -207,55 +333,34 @@ void dynamicstest(void)
 {
 }
 
+#ifdef TARGET_PC
+static unsigned int *col;
+static Weight *wgt;
+static void *b;
+static char *grp;
+static Vec3 *vtx;
+static Model *model;
+#define walk walkBlood
+#include "gamecore/weakpoint_blood_walk.inc.h"
+#endif
+
 /* Skins every vertex of the hit character's model and spawns a blood drop at each one within range of the hit. The
  * mesh data is walked straight from its VIF packets by walk() (func_0004C4D8), a GCC nested function: the Original
  * reaches the parent's locals through the static chain in $v0. */
 static int spawnBloodOnModel(BloodWork *work, Layout *layout, Model *m, void *pos, int a4, int a5, float range,
                              float speed)
 {
+#ifndef TARGET_PC
     unsigned int *col;
     Weight *wgt;
     Vec3 *vtx;
     Model *model = m;
+#endif
     /* Skips to each UNPACK command and over its payload; returns the word past the last one. */
+#ifndef TARGET_PC
     auto unsigned int *walk(int *out, unsigned int *p, Mat *h) __asm__("func_0004C4D8");
-    unsigned int *walk(int *out, unsigned int *p, Mat *h)
-    {
-        int size;
-        int *sz = &size;
-
-        col = 0;
-        wgt = 0;
-        p = findUnpack(p, sz);
-        *out = *p & 0x7FFF;
-        p += size;
-        p = findUnpack(p, sz);
-        vtx = (void *)p;
-        p += size;
-        if (h->u.flags & 0x30) {
-            p = findUnpack(p, sz);
-            p += size;
-        }
-        if (h->u.w.n) {
-            p = findUnpack(p, sz);
-            p += size;
-        }
-        if ((int)(h->u.flags >> 2) & 1) {
-            p = findUnpack(p, sz);
-            col = (void *)p;
-            p += size;
-        }
-        if (model->flags & 1) {
-            p = findUnpack(p, sz);
-            wgt = (void *)p;
-            p += size;
-        }
-        if (h->u.w.n >= 2 || ((int)(h->u.flags >> 5) & 1)) {
-            p = findUnpack(p, sz);
-            p += size;
-        }
-        return p;
-    }
+#include "gamecore/weakpoint_blood_walk.inc.h"
+#endif
     int bone[4] __attribute__((aligned(16)));
     float frac[4] __attribute__((aligned(16)));
     int cnt;
@@ -309,6 +414,9 @@ static int spawnBloodOnModel(BloodWork *work, Layout *layout, Model *m, void *po
     }
     return 0;
 }
+#ifdef TARGET_PC
+#undef walk
+#endif
 
 /* Clears every emitter slot and resets the effects that end up with none. */
 static void clearWeakPointEmitters(void)
@@ -447,56 +555,28 @@ static int fadeWeakPointEmitters(WeakPointEffect *e)
     return done;
 }
 
+#ifdef TARGET_PC
+#define walk walkDeath
+#include "gamecore/weakpoint_death_walk.inc.h"
+#endif
+
 /* Finds the vertex of the skinned model nearest to pos, within 50 units, and starts the boss death effect on it with
  * the two numbers packed in its group data. Returns whether there was one. walk() (func_0004D440) is a nested
  * function handing its results over in these locals. The empty asm delays the loads through m, so hit is cleared
  * first. */
 static int startDeathEffectOnModel(Layout *layout, Model *m, void *pos, int a3, int a4)
 {
+#ifndef TARGET_PC
     Weight *wgt;
     void *b;
     char *grp;
     Vec3 *vtx;
     Model *model;
+#endif
+#ifndef TARGET_PC
     auto unsigned int *walk(int *out, unsigned int *p, Mat *h) __asm__("func_0004D440");
-    unsigned int *walk(int *out, unsigned int *p, Mat *h)
-    {
-        int size;
-        int *sz = &size;
-
-        wgt = 0;
-        b = grp = 0;
-        p = findUnpackDeath(p, sz);
-        *out = *p & 0x7FFF;
-        p += size;
-        p = findUnpackDeath(p, sz);
-        vtx = (void *)p;
-        p += size;
-        if (h->u.flags & 0x30) {
-            p = findUnpackDeath(p, sz);
-            p += size;
-        }
-        if (h->u.w.n) {
-            p = findUnpackDeath(p, sz);
-            grp = (void *)p;
-            p += size;
-        }
-        if ((int)(h->u.flags >> 2) & 1) {
-            p = findUnpackDeath(p, sz);
-            b = (void *)p;
-            p += size;
-        }
-        if (model->flags & 1) {
-            p = findUnpackDeath(p, sz);
-            wgt = (void *)p;
-            p += size;
-        }
-        if (h->u.w.n >= 2 || ((int)(h->u.flags >> 5) & 1)) {
-            p = findUnpackDeath(p, sz);
-            p += size;
-        }
-        return p;
-    }
+#include "gamecore/weakpoint_death_walk.inc.h"
+#endif
     int bone[4] __attribute__((aligned(16)));
     float frac[4] __attribute__((aligned(16)));
     int cnt;
@@ -556,6 +636,9 @@ static int startDeathEffectOnModel(Layout *layout, Model *m, void *pos, int a3, 
     }
     return 0;
 }
+#ifdef TARGET_PC
+#undef walk
+#endif
 
 /* Records a hit position with its strength, keeping at most ten, sorted by strength. */
 void effectSetDamageWork(void *obj, float v)
@@ -668,6 +751,32 @@ void effect_blood_frame(BloodWork *w, int base)
         char *o = (char *)p->offset;
         if (o != 0) {
             int c;
+#ifdef TARGET_PC
+            {
+                EeReg o0 = {{0}};
+                EeReg o1 = EE_REG(&p->col);
+                EeReg o2 = EE_REG(&p->vel);
+                EeReg zero = {{0}};
+                EeReg r8 = {{0}};
+                EeReg r9 = {{0}};
+                EeReg r10 = {{0}};
+                vu0_load(24, EE_ADDR(o1, 0x0));
+                vu0_load(25, EE_ADDR(o2, 0x0));
+                vu0_add(&VF(24), VU0_XYZ, VF(24), VF(25));
+                vu0_max(&VF(24), VU0_XYZ, VF(24), VF(0));
+                r8 = ee_pceqw(zero, zero);
+                r9 = ee_psrlw(r8, 24);
+                vu0_qmtc2(23, r9);
+                vu0_itof(&VF(23), VU0_XYZ, VF(23), 0);
+                vu0_mini(&VF(24), VU0_XYZ, VF(24), VF(23));
+                vu0_store(EE_ADDR(o1, 0x0), 24);
+                vu0_ftoi(&VF(26), VU0_XYZW, VF(24), 0);
+                r8 = vu0_qmfc2(26);
+                r10 = ee_ppach(zero, r8);
+                o0 = ee_ppacb(zero, r10);
+                EE_OUT(c, o0);
+            }
+#else
             __asm__ __volatile__("lqc2 $vf24, 0x0(%1)\n"
                                  "lqc2 $vf25, 0x0(%2)\n"
                                  "vadd.xyz $vf24, $vf24, $vf25\n"
@@ -683,6 +792,7 @@ void effect_blood_frame(BloodWork *w, int base)
                                  "ppach $10, $0, $8\n"
                                  "ppacb %0, $0, $10\n"
                                  : "=r"(c) : "r"(&p->col), "r"(&p->vel) : "$8", "$9", "$10", "memory");
+#endif
             *(int *)(o + base) = c;
             if (--p->life <= 0)
                 p->offset = 0;

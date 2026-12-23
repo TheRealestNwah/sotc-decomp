@@ -1,7 +1,13 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The GAMECORE active demo Source group (updateVuColiDispWork .. activeDemoStart). */
 
 #include "object_class.h"
 #include "gamecore/activedemo.h"
+#ifdef TARGET_PC
+extern char *GetLayoutClass(void *);
+#endif
 
 typedef union { int __attribute__((mode(TI))) q; float f[4]; } Vec4;
 extern void *get_cur_camera_target(void *);
@@ -64,7 +70,14 @@ void updateVuColiDispWork(void)
     if (get_cur_camera_target(cameraman) != 0)
         pos.q = ((Vec4 *)((ObjLayout *)GetLayoutClass(get_cur_camera_target(cameraman)))->worldPos)->q;
     else
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(&pos);
+            vu0_store(EE_ADDR(o0, 0x0), 0);
+        }
+#else
         __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(&pos) : "memory");
+#endif
     glColor4f(1.0f, 0.0f, 0.0f, 1.0f);
     DebugDispRadiusIndicator(&pos, 10.0f, 5);
     GetCollisionDB(&B_00183B30.finder, (int *)B_00183B30.a + B_00183B30.b, 0, &pos, &pos, 10.0f);

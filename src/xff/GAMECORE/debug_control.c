@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The debug controls of GAMECORE: debug overlays, snapshot and camera helpers, warp and reset tools, and the
  * debug variables they toggle. Needs -fno-strict-aliasing (config/ee_cflags.json). */
 #include "port.h"
@@ -716,6 +719,26 @@ static void func_00001170(void *obj)
 /* q = q * b */
 static inline void quatMulBy(void *q, void *b)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(q);
+        EeReg o1 = EE_REG(q);
+        EeReg o2 = EE_REG(b);
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_load(12, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2));
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0));
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3));
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3));
+        vu0_opmula(VF(12), VF(11));
+        vu0_opmsub(&VF(16), VF(11), VF(12));
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15));
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16));
+        vu0_store(EE_ADDR(o0, 0x0), 13);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -730,12 +753,50 @@ static inline void quatMulBy(void *q, void *b)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(q), "r"(q), "r"(b) : "memory");
+#endif
 }
 
 /* quatPosToMatrix with pos listed twice, which puts it in $2 for the first ring. */
 static inline void quatPosToMatrixFirst(void *m, void *q, void *pos)
 {
     ASM_BARRIER("" : : "r"(m));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(q);
+        EeReg o2 = EE_REG(pos);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+        vu0_load(4, EE_ADDR(o2, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -767,11 +828,49 @@ static inline void quatPosToMatrixFirst(void *m, void *q, void *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(q), "r"(pos), "r"(pos));
+#endif
 }
 
 static inline void quatPosToMatrix(void *m, void *q, void *pos)
 {
     ASM_BARRIER("" : : "r"(m));
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(q);
+        EeReg o2 = EE_REG(pos);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+        vu0_load(4, EE_ADDR(o2, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -803,6 +902,7 @@ static inline void quatPosToMatrix(void *m, void *q, void *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(q), "r"(pos));
+#endif
 }
 
 /* Draws one rotation ring in the frame q, then turns q by its angle. */
@@ -825,6 +925,26 @@ static inline void quatMulFirst(void *d, void *a, void *b)
 {
     register void *p REGPIN("$2") = a;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(p);
+        EeReg o2 = EE_REG(b);
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_load(12, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2));
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0));
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3));
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3));
+        vu0_opmula(VF(12), VF(11));
+        vu0_opmsub(&VF(16), VF(11), VF(12));
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15));
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16));
+        vu0_store(EE_ADDR(o0, 0x0), 13);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -839,6 +959,7 @@ static inline void quatMulFirst(void *d, void *a, void *b)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(d), "r"(p), "r"(b) : "memory");
+#endif
 }
 
 static inline void quatMulInto(void *d, void *a, void *b)
@@ -1287,6 +1408,43 @@ static void debugDispAngles(ObjCharacter *o, void *ctx)
     register float *m REGPIN("$2") = mtx;
     register void *q REGPIN("$3") = o->worldQuat;
     register void *p REGPIN("$4") = o->worldPos;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(m);
+        EeReg o1 = EE_REG(p);
+        EeReg o2 = EE_REG(q);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o2, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1320,6 +1478,7 @@ static void debugDispAngles(ObjCharacter *o, void *ctx)
                          :
                          : "r"(m), "r"(p), "r"(q)
                          : "memory");
+#endif
     }
     glLoadMatrixf(mtx);
     glEnable(3);
@@ -1423,7 +1582,15 @@ static const char RO_0017C598[] = "\xbf\xe5\xb0\xe8\xb8\xa1\xc3\xce: \xbf\xe5\xb
 
 static inline float fsqrtInPlace(float x)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG((float)(x));
+        o0.f[0] = __builtin_sqrtf(__builtin_fabsf(o0.f[0]));
+        EE_OUT(x, o0);
+    }
+#else
     __asm__ __volatile__("sqrt.s %0, %0\n" : "+f"(x));
+#endif
     return x;
 }
 
@@ -1790,6 +1957,10 @@ static void debugDispCharaInfo(void *ctx, char *obj, int mode, float time, float
     }
 }
 
+#ifdef TARGET_PC
+#include "gamecore/debug_snapshot_name.inc.h"
+#endif
+
 void DebugSnapShot(void)
 {
     char buf[0x100];
@@ -1802,54 +1973,11 @@ void DebugSnapShot(void)
     /* Nested in the Original: callers pass the static chain in $v0, and the
        nested function saves it in its frame. The asm name keeps gcc's ".0"
        suffix off so the splice step can place it. */
+#ifndef TARGET_PC
     auto int func_00004868(char *out, char *tag) __asm__("func_00004868");
 
-    int func_00004868(char *out, char *tag)
-    {
-        struct {
-            char name[16];
-            float p60[4];
-            float p70[4];
-            float p80[4];
-            float p90[4];
-            float pA0[2];
-            unsigned char clk[8];
-        } L __attribute__((aligned(16)));
-        void *cm;
-        void *g;
-        char *s1;
-        char *s2;
-        char *user;
-
-        cm = get_main_cameraman();
-        if (cm != 0) {
-            get_camera_parameter_cameraman(L.p60, L.p70, L.p80, L.pA0, cm);
-            s2 = 0;
-            s1 = 0;
-            for (g = isysGroupForFirst(get_camera_target_group(cm), 0); g != 0; g = isysGroupForNext(g, 0)) {
-                s1 = *(char **)g;
-                if (GAMEUTIL_is_player_obj(s1) == 1) {
-                    s2 = s1;
-                    break;
-                }
-            }
-            if (s1 != 0)
-                isysGroupForExit(s1, 0);
-            if (s2 != 0) {
-                *(s128 *)L.p90 = *(s128 *)GetLayoutClass(s2)->worldPos;
-                L.name[0] = 0;
-                getStageAreaName(L.name, L.p60);
-                out[0] = 0;
-                user = username();
-                iosGetClock(L.clk);
-                iosSPrintf(B_00183B20, "%02x%02x", L.clk[6], L.clk[5]);
-                iosSPrintf(out, "%s_%s_%s_%s %.1f %.1f %.1f %.2f %.2f %.2f %.1f %.1f %.1f", user, B_00183B20, L.name, tag,
-                           L.p60[0], L.p60[1], L.p60[2], L.p70[0], L.p70[1], L.p70[2], L.p90[0], L.p90[1], L.p90[2]);
-                return 1;
-            }
-        }
-        return 0;
-    }
+#include "gamecore/debug_snapshot_name.inc.h"
+#endif
 
     if (0.0f < D_00179920 && 0.29999998211860657f <= gcGlobalVar.realTime - D_00179920) {
         D_00179920 = 0.0f;
@@ -2127,7 +2255,13 @@ static void debugDispTargetInfo(void)
             py = DEBUG_disp_collision_name(target, ctx2, px, py, DEBUG_get_2d_font_default_height_offset());
             break;
         default:
+#ifdef TARGET_PC
+            {
+                __builtin_trap();
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
     }
     user = 0;
@@ -2176,6 +2310,17 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
     s128 *zv;
 
     lay = GetLayoutClass(obj);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG((s128 *)lay->worldPos);
+        EeReg o1 = EE_REG(ofs);
+        EeReg o2 = EE_REG(&pos);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o2, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
@@ -2183,6 +2328,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                          :
                          : "r"((s128 *)lay->worldPos), "r"(ofs), "r"(&pos)
                          : "memory");
+#endif
     cur = 0;
     node = isysGroupForFirst(&gcGlobalVar.objGroups[OBJ_HORSE], 0);
     if (node != 0) {
@@ -2237,6 +2383,35 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
 
 static inline void quatToMatrix(void *out, void *quat, void *pos)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(quat);
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o0, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -2262,14 +2437,34 @@ static inline void quatToMatrix(void *out, void *quat, void *pos)
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
                          : : "r"(quat));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        vu0_store(EE_ADDR(o0, 0x0), 14);
+        vu0_store(EE_ADDR(o0, 0x10), 15);
+        vu0_store(EE_ADDR(o0, 0x20), 16);
+    }
+#else
     __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(pos);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store(EE_ADDR(o0, 0x30), 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(pos) : "memory");
+#endif
 }
 
 /* The two pointer copies are in the order the Original sets them up before the loop. The sign is tested on the float's bits. */
@@ -2416,6 +2611,42 @@ static inline void rotate(void *v, void *q)
 {
     register void *r REGPIN("$3") = q;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG(r);
+        vu0_load(8, EE_ADDR(o0, 0x0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -2447,11 +2678,28 @@ static inline void rotate(void *v, void *q)
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(v), "r"(r));
+#endif
 }
 
 static inline float vlen(void *v)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(v);
+        EeReg r2 = {{0}};
+        vu0_load(7, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[3]);
+        r2 = vu0_cfc2q();
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -2462,6 +2710,7 @@ static inline float vlen(void *v)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(v) : "$2", "memory");
+#endif
     return d;
 }
 
@@ -2708,16 +2957,39 @@ int DebugGlobalMoveWith2ndController(float *out, float *in)
 
     r = DebugGetGlobalDiffWith2ndController(d);
     s = gcGlobalVar.realDelta * 30.0f;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(s);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, o1);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(d), "r"(s) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(in);
+        EeReg o2 = EE_REG(d);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(in), "r"(d) : "memory");
+#endif
     return r;
 }
 

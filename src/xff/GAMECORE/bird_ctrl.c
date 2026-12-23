@@ -1,3 +1,7 @@
+#ifdef TARGET_PC
+#include <math.h>
+#include "vu0_gpr.h"
+#endif
 /* The bird controller: flight steering, attack passage points and the bird's root motion. */
 #include "port.h"
 #include "object_class.h"
@@ -303,7 +307,19 @@ static void birdClearAttack();
 static const float RO_00181420[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
 static const union { unsigned int i[2]; float f[2]; } RO_00181440 = { { 0x7FFFFFFF, 0x7FFFFFFF } };
 
+#ifdef TARGET_PC
+#define NORM_Pt(d) { EeReg o0 = EE_REG(d); \
+        vu0_load(5, EE_ADDR(o0, 0x0)); \
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5)); \
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0)); \
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1)); \
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2)); \
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]); \
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg()); \
+        vu0_store(EE_ADDR(o0, 0x0), 5); }
+#else
 #define NORM_Pt(d) __asm__ __volatile__("lqc2 vf5, 0x0(%0)\nvmul.xyz vf7, vf5, vf5\nvmulax.w ACC, vf0, vf7x\nvmadday.w ACC, vf0, vf7y\nvmaddz.w vf7, vf0, vf7z\nvrsqrt Q, vf0w, vf7w\nvwaitq\nvmulq.xyz vf5, vf5, Q\nsqc2 vf5, 0x0(%0)\n" : : "r"(d) : "memory")
+#endif
 #define V(p, o) ((Vec *)((char *)(p) + (o)))
 #define Q(p) (*(s128 *)(p))
 #define SETSTATUS(def) CharaCtrlSetScriptCtrlStatus(*(void **)((char *)obj + 8), (def)->x4)
@@ -329,6 +345,16 @@ static inline void *resourceElement(ResourceRef *reference)
 
 static inline void mulVec3(void *d, void *s)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(s);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_load(6, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vmul.xyz vf5, vf5, vf6\n"
@@ -336,6 +362,7 @@ static inline void mulVec3(void *d, void *s)
                          :
                          : "r"(d), "r"(s)
                          : "memory");
+#endif
 }
 
 void createBirdCtrlWork(void *object, BirdWork *work, ResourceRef *reference, void *path)
@@ -444,6 +471,39 @@ void createBirdCtrlWork(void *object, BirdWork *work, ResourceRef *reference, vo
 
 inline static void quatToMatrix(float *out, float *quat)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    EeReg o1 = EE_REG(quat);
+    vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+    vu0_load(11, EE_ADDR(o1, 0x0));
+    vu0_mr32(&VF(14), VU0_W, VF(0));
+    vu0_mr32(&VF(15), VU0_W, VF(0));
+    vu0_mr32(&VF(16), VU0_W, VF(0));
+    vu0_opmula(VF(11), VF(12));
+    vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+    vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+    vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+    vu0_opmula(VF(11), VF(10));
+    vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+    vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+    vu0_opmula(VF(13), VF(12));
+    vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+    vu0_opmula(VF(15), VF(12));
+    vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+    vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+    vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+    vu0_move(&VF(14), VU0_Y, VF(16));
+    vu0_move(&VF(16), VU0_Y, VF(15));
+    vu0_move(&VF(15), VU0_Y, VF(17));
+    vu0_move(&VF(14), VU0_Z, VF(15));
+    vu0_move(&VF(15), VU0_Z, VF(16));
+    vu0_move(&VF(16), VU0_Z, VF(17));
+    vu0_store(EE_ADDR(o0, 0x0), 14);
+    vu0_store(EE_ADDR(o0, 0x10), 15);
+    vu0_store(EE_ADDR(o0, 0x20), 16);
+}
+#else
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -472,10 +532,54 @@ __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(quat));
+#endif
 }
 
 inline static void matInverse(float *dst, float *src)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(dst);
+    EeReg o1 = EE_REG(src);
+    EeReg r8 = {{0}};
+    EeReg r9 = {{0}};
+    EeReg r10 = {{0}};
+    EeReg r11 = {{0}};
+    EeReg r12 = {{0}};
+    EeReg r13 = {{0}};
+    EeReg r14 = {{0}};
+    EeReg r15 = {{0}};
+    vu0_load(24, EE_ADDR(o1, 0x30));
+    vu0_sub(&VF(25), VU0_X, VF(0), vu0_bc(VF(0), 3));
+    vu0_mul(&VF(28), VU0_XYZ, VF(24), vu0_bc(VF(25), 0));
+    vu0_sub(&VF(28), VU0_W, VF(28), VF(28));
+    ee_load(&r8, EE_ADDR(o1, 0x0), 16);
+    ee_load(&r9, EE_ADDR(o1, 0x10), 16);
+    ee_load(&r10, EE_ADDR(o1, 0x20), 16);
+    r11 = vu0_qmfc2(0);
+    r12 = ee_pextlw(r9, r8);
+    r13 = ee_pextuw(r9, r8);
+    r14 = ee_pextlw(r11, r10);
+    r15 = ee_pextuw(r11, r10);
+    r8 = ee_pcpyld(r14, r12);
+    r9 = ee_pcpyud(r12, r14);
+    r10 = ee_pcpyld(r15, r13);
+    r11 = ee_pcpyud(r13, r15);
+    vu0_qmtc2(24, r8);
+    vu0_qmtc2(25, r9);
+    vu0_qmtc2(26, r10);
+    vu0_mul(&vu0_acc, VU0_XYZW, VF(24), vu0_bc(VF(28), 0));
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(25), vu0_bc(VF(28), 1));
+    vu0_madd(&vu0_acc, VU0_XYZW, VF(26), vu0_bc(VF(28), 2));
+    vu0_madd(&VF(29), VU0_XYZW, VF(0), vu0_bc(VF(28), 3));
+    vu0_sub(&VF(29), VU0_W, VF(29), VF(29));
+    vu0_add(&VF(29), VU0_W, VF(29), VF(0));
+    vu0_store(EE_ADDR(o0, 0x0), 24);
+    vu0_store(EE_ADDR(o0, 0x10), 25);
+    vu0_store(EE_ADDR(o0, 0x20), 26);
+    vu0_store(EE_ADDR(o0, 0x30), 29);
+}
+#else
 __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
                          "vmulx.xyz vf28, vf24, vf25x\n"
@@ -506,16 +610,28 @@ __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
                          "sqc2 vf26, 0x20(%0)\n"
                          "sqc2 vf29, 0x30(%0)\n"
                          : : "r"(dst), "r"(src), "r"(dst), "r"(src) : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
+#endif
 }
 
 inline static void negate4(Vec *v)
 {
   float m = -1.0f;
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(v);
+    EeReg o1 = EE_REG(m);
+    vu0_load(5, EE_ADDR(o0, 0x0));
+    vu0_qmtc2(6, o1);
+    vu0_mul(&VF(5), VU0_XYZW, VF(5), vu0_bc(VF(6), 0));
+    vu0_store(EE_ADDR(o0, 0x0), 5);
+}
+#else
 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "$2", "memory");
+#endif
 }
 
 inline static void blend4(Vec *out, Vec *b, Vec *a, float t)
@@ -824,6 +940,23 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
 static inline void matApplyA3(float *out, float *m, float *v)
 {
     register float *o_ REGPIN("$7") = out;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG(m);
+        EeReg o2 = EE_REG(o_);
+        vu0_load(8, EE_ADDR(o0, 0x0));
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o1, 0x10));
+        vu0_load(16, EE_ADDR(o1, 0x20));
+        vu0_load(17, EE_ADDR(o1, 0x30));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o2, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -835,12 +968,30 @@ static inline void matApplyA3(float *out, float *m, float *v)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%2)\n"
                          : : "r"(v), "r"(m), "r"(o_) : "memory");
+#endif
 }
 
 /* matApply with its destination pinned to a2. */
 static inline void matApplyA2(float *out, float *m, float *v)
 {
     register float *o_ REGPIN("$6") = out;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(v);
+        EeReg o1 = EE_REG(m);
+        EeReg o2 = EE_REG(o_);
+        vu0_load(8, EE_ADDR(o0, 0x0));
+        vu0_load(14, EE_ADDR(o1, 0x0));
+        vu0_load(15, EE_ADDR(o1, 0x10));
+        vu0_load(16, EE_ADDR(o1, 0x20));
+        vu0_load(17, EE_ADDR(o1, 0x30));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o2, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -852,6 +1003,7 @@ static inline void matApplyA2(float *out, float *m, float *v)
                          "vmaddw.xyzw vf10, vf17, vf8w\n"
                          "sqc2 vf10, 0x0(%2)\n"
                          : : "r"(v), "r"(m), "r"(o_) : "memory");
+#endif
 }
 
 static void birdSetMotionPose(Tmp *o)
@@ -963,12 +1115,27 @@ static int birdStepPath(Vec4 *out, PathMove *p)
 }
 
 static inline void vscale(void *out, void *a, float s){
+#ifdef TARGET_PC
+ {
+     EeReg o0 = EE_REG(out);
+     EeReg o1 = EE_REG(a);
+     EeReg o2 = EE_REG((float)(s));
+     EeReg r3 = {{0}};
+     r3 = o2;
+     vu0_load(5, EE_ADDR(o1, 0x0));
+     vu0_qmtc2(6, r3);
+     vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+     vu0_store(EE_ADDR(o0, 0x0), 5);
+ }
+#else
  __asm__ __volatile__("mfc1 $3, %2
 ""lqc2 vf5, 0x0(%1)
 ""qmtc2.ni $3, vf6
 ""vmulx.xyz vf5, vf5, vf6x
 ""sqc2 vf5, 0x0(%0)
-" : : "r"(out), "r"(a), "f"(s) : "$3", "memory");}
+" : : "r"(out), "r"(a), "f"(s) : "$3", "memory");
+#endif
+}
 static int birdGetPathPoint(void *out, Tmp *o)
 {
     Vec dir;
@@ -1046,6 +1213,27 @@ static int birdGetPathPoint(void *out, Tmp *o)
 
 static inline void quatAxis(void *d, void *q)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(q);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -1064,6 +1252,7 @@ static inline void quatAxis(void *d, void *q)
                          :
                          : "r"(d), "r"(q), "r"(d)
                          : "memory");
+#endif
 }
 
 /* Works out the next passage point of a bird's attack and writes it to out in the controller's space.
@@ -1275,6 +1464,31 @@ static inline void negate4_Steer(float *v)
 
 static inline void lerpNorm(float *out, float *a, float *b, float t)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg o3 = EE_REG((float)(t));
+        EeReg r8 = {{0}};
+        r8 = o3;
+        vu0_qmtc2(7, r8);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(7), 0));
+        vu0_madd(&VF(9), VU0_XYZW, VF(6), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 9);
+        vu0_load(14, EE_ADDR(o0, 0x0));
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), VF(14));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 1));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 2));
+        vu0_add(&VF(15), VU0_X, VF(15), vu0_bc(VF(15), 3));
+        vu0_rsqrtq(VF(0).f[3], VF(15).f[0]);
+        vu0_mul(&VF(15), VU0_XYZW, VF(14), vu0_qreg());
+        vu0_store(EE_ADDR(o0, 0x0), 15);
+    }
+#else
     __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -1293,6 +1507,7 @@ static inline void lerpNorm(float *out, float *a, float *b, float t)
                          "vmulq.xyzw vf15, vf14, Q\n"
                          "sqc2 vf15, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
+#endif
 }
 
 static inline void slerpTo(float *dst, float *q, float t)
@@ -1529,11 +1744,22 @@ static void birdFlyTowardPoint(u_long128 *pos, float *dir, int arg2, int arg3, i
 inline static void negate4_Root(Vec *v)
 {
   float m = -1.0f;
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(v);
+    EeReg o1 = EE_REG(m);
+    vu0_load(5, EE_ADDR(o0, 0x0));
+    vu0_qmtc2(6, o1);
+    vu0_mul(&VF(5), VU0_XYZW, VF(5), vu0_bc(VF(6), 0));
+    vu0_store(EE_ADDR(o0, 0x0), 5);
+}
+#else
 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "memory");
+#endif
 }
 
 inline static void blend4_Root(Vec *out, Vec *b, Vec *a, float t)
@@ -1552,6 +1778,23 @@ inline static void blend4_Root(Vec *out, Vec *b, Vec *a, float t)
 
 inline static void lerp4b(Vec *out, Vec *a, Vec *b, float t)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    EeReg o1 = EE_REG(a);
+    EeReg o2 = EE_REG(b);
+    EeReg o3 = EE_REG((float)(t));
+    EeReg r8 = {{0}};
+    r8 = o3;
+    vu0_qmtc2(7, r8);
+    vu0_load(5, EE_ADDR(o1, 0x0));
+    vu0_load(6, EE_ADDR(o2, 0x0));
+    vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0));
+    vu0_mul(&vu0_acc, VU0_XYZW, VF(5), vu0_bc(VF(7), 0));
+    vu0_madd(&VF(9), VU0_XYZW, VF(6), vu0_bc(VF(8), 3));
+    vu0_store(EE_ADDR(o0, 0x0), 9);
+}
+#else
 __asm__ __volatile__("mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf7\n"
                          "lqc2 vf5, 0x0(%1)\n"
@@ -1561,6 +1804,7 @@ __asm__ __volatile__("mfc1 $8, %3\n"
                          "vmaddw.xyzw vf9, vf6, vf8w\n"
                          "sqc2 vf9, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b), "f"(t), "r"(b), "r"(b) : "$8", "memory");
+#endif
 }
 
 inline static void blend4b(Vec *out, Vec *b, Vec *a, float t)
@@ -1580,6 +1824,23 @@ inline static void blend4b(Vec *out, Vec *b, Vec *a, float t)
 inline static float distXZ(void *a, void *b)
 {
   float r;
+#ifdef TARGET_PC
+{
+    EeReg o0 = {{0}};
+    EeReg o1 = EE_REG(a);
+    EeReg o2 = EE_REG(b);
+    EeReg r2 = {{0}};
+    vu0_load(5, EE_ADDR(o1, 0x0));
+    vu0_load(6, EE_ADDR(o2, 0x0));
+    vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+    vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+    vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+    vu0_sqrtq(VF(7).f[0]);
+    r2 = vu0_cfc2q();
+    o0 = r2;
+    EE_OUT(r, o0);
+}
+#else
 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -1590,6 +1851,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
+#endif
   return r;
 }
 
@@ -1966,6 +2228,39 @@ inline static void quatToMatrixPinned(float *out, float *quat)
 {
   register float *src REGPIN("$2") = quat;
 
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    EeReg o1 = EE_REG(src);
+    vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+    vu0_load(11, EE_ADDR(o1, 0x0));
+    vu0_mr32(&VF(14), VU0_W, VF(0));
+    vu0_mr32(&VF(15), VU0_W, VF(0));
+    vu0_mr32(&VF(16), VU0_W, VF(0));
+    vu0_opmula(VF(11), VF(12));
+    vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+    vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+    vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+    vu0_opmula(VF(11), VF(10));
+    vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+    vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+    vu0_opmula(VF(13), VF(12));
+    vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+    vu0_opmula(VF(15), VF(12));
+    vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+    vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+    vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+    vu0_move(&VF(14), VU0_Y, VF(16));
+    vu0_move(&VF(16), VU0_Y, VF(15));
+    vu0_move(&VF(15), VU0_Y, VF(17));
+    vu0_move(&VF(14), VU0_Z, VF(15));
+    vu0_move(&VF(15), VU0_Z, VF(16));
+    vu0_move(&VF(16), VU0_Z, VF(17));
+    vu0_store(EE_ADDR(o0, 0x0), 14);
+    vu0_store(EE_ADDR(o0, 0x10), 15);
+    vu0_store(EE_ADDR(o0, 0x20), 16);
+}
+#else
 __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1994,21 +2289,40 @@ __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(out), "r"(src));
+#endif
 }
 
 inline static void unitRow_Move(float *out)
 {
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(out);
+    vu0_store(EE_ADDR(o0, 0x0), 0);
+}
+#else
 __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(out), "r"(out) : "memory");
+#endif
 }
 
 inline static void negate4_Move(Vec *v)
 {
   float m = -1.0f;
+#ifdef TARGET_PC
+{
+    EeReg o0 = EE_REG(v);
+    EeReg o1 = EE_REG(m);
+    vu0_load(5, EE_ADDR(o0, 0x0));
+    vu0_qmtc2(6, o1);
+    vu0_mul(&VF(5), VU0_XYZW, VF(5), vu0_bc(VF(6), 0));
+    vu0_store(EE_ADDR(o0, 0x0), 5);
+}
+#else
 __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(m) : "memory");
+#endif
 }
 
 inline static void blend4_Move(Vec *out, Vec *b, Vec *a, float t)

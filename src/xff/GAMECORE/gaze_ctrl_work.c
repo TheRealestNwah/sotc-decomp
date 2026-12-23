@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* The gaze control work: its update, set-up and setters. */
 #include "port.h"
 #include "vu0.h"
@@ -41,6 +44,26 @@ extern s128 IdentityQuaternion;
 static inline void quatMul(void *d, void *a, void *bb)
 {
     register void *b REGPIN("$3") = bb; /* the pin keeps the Original's register */
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(d);
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_load(12, EE_ADDR(o2, 0x0));
+        vu0_mul(&VF(13), VU0_XYZW, VF(11), VF(12));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 1));
+        vu0_add(&VF(13), VU0_X, VF(13), vu0_bc(VF(13), 2));
+        vu0_sub(&VF(13), VU0_W, VF(13), vu0_bc(VF(13), 0));
+        vu0_mul(&VF(14), VU0_XYZ, VF(12), vu0_bc(VF(11), 3));
+        vu0_mul(&VF(15), VU0_XYZ, VF(11), vu0_bc(VF(12), 3));
+        vu0_opmula(VF(12), VF(11));
+        vu0_opmsub(&VF(16), VF(11), VF(12));
+        vu0_add(&VF(13), VU0_XYZ, VF(14), VF(15));
+        vu0_add(&VF(13), VU0_XYZ, VF(13), VF(16));
+        vu0_store(EE_ADDR(o0, 0x0), 13);
+    }
+#else
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
                          "lqc2 vf12, 0x0(%2)\n"
                          "vmul.xyzw vf13, vf11, vf12\n"
@@ -55,6 +78,7 @@ static inline void quatMul(void *d, void *a, void *bb)
                          "vadd.xyz vf13, vf13, vf16\n"
                          "sqc2 vf13, 0x0(%0)\n"
                          : : "r"(d), "r"(a), "r"(b) : "memory");
+#endif
 }
 
 void updateGazeCtrlWork(int chara, GazeCtrlWork *w, char *arg2, char *arg3)

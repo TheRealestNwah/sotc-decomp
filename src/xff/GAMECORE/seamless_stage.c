@@ -338,6 +338,18 @@ static inline void requestLoad(Run *run)
     createScriptObj((void *)mapDataLoadThread, request, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
+#ifdef TARGET_PC
+static void addRunPort(int w, int h, int map[w][h], Run **phead, int minX, int minY, int dir, int z, int x, int y,
+                       int count)
+{
+    Run *cur;
+#define head (*phead)
+#include "gamecore/seamless_add_run.inc.h"
+#undef head
+}
+#define addRun(...) addRunPort(w, h, map, &head, minX, minY, __VA_ARGS__)
+#endif
+
 /* Groups the visible cells into straight runs of chips and starts loading each run. */
 static void loadCellRuns(Cell *cells, int total, int minX, int minY, int w, int h, int cx, int cy, int ox, int oy)
 {
@@ -349,43 +361,13 @@ static void loadCellRuns(Cell *cells, int total, int minX, int minY, int w, int 
     int i;
     int k;
     int dir;
+#ifndef TARGET_PC
     /* Appends a run to the list and marks its cells as taken. */
     auto inline void addRun(int, int, int, int, int);
 
     inline void addRun(int dir, int z, int x, int y, int count)
-    {
-        Run *run = iosMallocAlign(rootPtn, 0x18, 4);
-        int i;
-
-        run->dir = dir;
-        run->z = z;
-        run->x = minX + x;
-        run->y = minY + y;
-        run->count = count;
-        run->next = 0;
-        cur = head;
-        if (cur == 0)
-            head = run;
-        else {
-            for (;;) {
-                if (cur->next == 0) {
-                    cur->next = run;
-                    break;
-                }
-                cur = cur->next;
-            }
-        }
-        switch (dir) {
-        case 0:
-            for (i = 0; i < count; i++)
-                map[x + i][y] = -2;
-            break;
-        case 1:
-            for (i = 0; i < count; i++)
-                map[x][y + i] = -2;
-            break;
-        }
-    }
+#include "gamecore/seamless_add_run.inc.h"
+#endif
 
     for (y = 0; y < h; y++)
         for (x = 0; x < w; x++)
