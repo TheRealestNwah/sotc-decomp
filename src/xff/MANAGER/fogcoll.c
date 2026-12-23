@@ -27,15 +27,15 @@ extern void isysGroupForExit(void *, int);
 extern void gluGetLookAtPosition(Vec4 *, float);
 
 /* getOutSide hands &v to its asm through a $3 "+r" operand (this gives bc1tl), the byte and float stores go in offset order with 0x54 last, and empty asms order the 0x44 store, ret = 1 and the 0x48 store. */
-static inline float getOutSide(char *p)
+static inline float getOutSide(FogCol *p)
 {
     Vec4 v;
-    float m = *(float *)(p + 0x30);
+    float m = p->outerExtent.f[0];
     float r;
-    if (m < *(float *)(p + 0x34))
-        m = *(float *)(p + 0x34);
-    if (m < *(float *)(p + 0x38))
-        m = *(float *)(p + 0x38);
+    if (m < p->outerExtent.f[1])
+        m = p->outerExtent.f[1];
+    if (m < p->outerExtent.f[2])
+        m = p->outerExtent.f[2];
     v.f[0] = m;
     v.f[1] = m;
     v.f[2] = m;
@@ -55,7 +55,7 @@ static inline float getOutSide(char *p)
 /* gluGetLookAtPosition takes (Vec4 *, float), the {10,10,10,1} initializer is block-scope inside the if, scale4 and getOutSideVectorXYZSquare are static inline helpers, 0x54 and 0x60 are float stores, and the fields are stored in the Original order. */
 int NewCreateFogColClass(char *obj, int flags, int arg)
 {
-    char *fog = 0;
+    FogCol *fog = 0;
     char *grp = 0;
     int ret = 0;
     void **first;
@@ -73,38 +73,38 @@ int NewCreateFogColClass(char *obj, int flags, int arg)
     if (fog != 0) {
         Vec4 ext = { .f = { 10.0f, 10.0f, 10.0f, 1.0f } };
         Vec4 pos;
-        *(int *)(fog + 0x40) = flags | 0x2401;
+        fog->flags = flags | 0x2401;
         gluGetLookAtPosition(&pos, 8.0f);
         *(s128 *)fog = pos.q;
-        *(s128 *)(fog + 0x10) = IdentityQuaternion;
-        *(s128 *)(fog + 0x20) = ext.q;
-        vu0_scale4(fog + 0x30, fog + 0x20, 1.3f);
-        *(unsigned char *)(fog + 0x4E) = 255;
-        *(unsigned char *)(fog + 0x4F) = 0;
-        *(unsigned char *)(fog + 0x50) = 0;
-        *(unsigned char *)(fog + 0x51) = 0;
-        *(unsigned char *)(fog + 0x52) = 0;
-        *(unsigned char *)(fog + 0x53) = 255;
-        *(float *)(fog + 0x58) = 35.0f;
-        *(float *)(fog + 0x5C) = 65000.0f;
-        *(float *)(fog + 0x60) = 0.0f;
-        *(float *)(fog + 0x64) = 255.0f;
-        *(float *)(fog + 0x68) = 62.0f;
-        *(float *)(fog + 0x6C) = 0.5f;
-        *(float *)(fog + 0x54) = 0.0f;
+        fog->quat.q = IdentityQuaternion;
+        fog->extent.q = ext.q;
+        vu0_scale4((char *)&fog->outerExtent, (char *)&fog->extent, 1.3f);
+        fog->red1 = 255;
+        fog->green1 = 0;
+        fog->blue1 = 0;
+        fog->red2 = 0;
+        fog->green2 = 0;
+        fog->blue2 = 255;
+        fog->x058 = 35.0f;
+        fog->x05C = 65000.0f;
+        fog->x060 = 0.0f;
+        fog->x064 = 255.0f;
+        fog->x068 = 62.0f;
+        fog->x06C = 0.5f;
+        fog->x054 = 0.0f;
         {
         float o = getOutSide(fog);
-        *(int *)(fog + 0x44) = arg;
+        fog->name = arg;
         __asm__ __volatile__("");
         ret = 1;
         __asm__ __volatile__("");
-        *(float *)(fog + 0x48) = o;
+        fog->outerRadius = o;
         }
     }
     return ret;
 }
 
-static int func_00071738(unsigned char *w, char *a, char *b, int pass)
+static int func_00071738(FogCol *w, char *a, char *b, int pass)
 {
     register int kind __asm__("$7") = *(int *)a;
     int ret = 0;
@@ -115,7 +115,7 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
     switch (kind) {
     case 15:
     case 16:
-        flags = *(int *)(w + 0x40);
+        flags = w->flags;
         if (flags & 0x10)
             return 0;
         goto common;
@@ -123,85 +123,85 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
     case 19:
     case 20:
     case 21:
-        flags = *(int *)(w + 0x40);
+        flags = w->flags;
     common:
         p = 0;
         __asm__("" : "+r"(kind));
         { switch (kind) {
         case 15:
             p = (float *)(b + 0x10);
-            nf = flags | 0x11; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x11; w->flags = nf; flags = nf;
             break;
         case 16:
             p = (float *)(b + 0x10);
-            nf = flags | 0x12; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x12; w->flags = nf; flags = nf;
             break;
         case 18:
             p = (float *)(b + 0x10);
             if (flags & 0x10) {
                 if (!(flags & 9))
                     return 0;
-                nf = flags | 0x20; *(int *)(w + 0x40) = nf; flags = nf;
+                nf = flags | 0x20; w->flags = nf; flags = nf;
             }
-            nf = flags | 0x15; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x15; w->flags = nf; flags = nf;
             break;
         case 19:
             p = (float *)(b + 0x10);
             if (flags & 0x10) {
                 if (!(flags & 0xA))
                     return 0;
-                nf = flags | 0x20; *(int *)(w + 0x40) = nf; flags = nf;
+                nf = flags | 0x20; w->flags = nf; flags = nf;
             }
-            nf = flags | 0x16; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x16; w->flags = nf; flags = nf;
             break;
         case 20:
             p = (float *)(b + 0x10);
             if (flags & 0x10) {
                 if (!(flags & 5))
                     return 0;
-                nf = flags | 0x20; *(int *)(w + 0x40) = nf; flags = nf;
+                nf = flags | 0x20; w->flags = nf; flags = nf;
             }
-            nf = flags | 0x19; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x19; w->flags = nf; flags = nf;
             break;
         case 21:
             p = (float *)(b + 0x10);
             if (flags & 0x10) {
                 if (!(flags & 6))
                     return 0;
-                nf = flags | 0x20; *(int *)(w + 0x40) = nf; flags = nf;
+                nf = flags | 0x20; w->flags = nf; flags = nf;
             }
-            nf = flags | 0x1A; *(int *)(w + 0x40) = nf; flags = nf;
+            nf = flags | 0x1A; w->flags = nf; flags = nf;
             break;
         } }
         __asm__("" : : "r"(kind));
         if (flags & 8) {
-            w[0x51] = (unsigned int)p[0];
-            w[0x52] = (unsigned int)p[1];
-            w[0x53] = (unsigned int)p[2];
+            w->red2 = (unsigned int)p[0];
+            w->green2 = (unsigned int)p[1];
+            w->blue2 = (unsigned int)p[2];
         } else {
-            w[0x4E] = (unsigned int)p[0];
-            w[0x4F] = (unsigned int)p[1];
-            w[0x50] = (unsigned int)p[2];
-            *(float *)(w + 0x58) = p[4];
-            *(float *)(w + 0x5C) = p[5];
-            *(float *)(w + 0x60) = p[6];
-            *(float *)(w + 0x64) = p[8];
-            *(float *)(w + 0x68) = p[9];
-            *(float *)(w + 0x6C) = p[10];
+            w->red1 = (unsigned int)p[0];
+            w->green1 = (unsigned int)p[1];
+            w->blue1 = (unsigned int)p[2];
+            w->x058 = p[4];
+            w->x05C = p[5];
+            w->x060 = p[6];
+            w->x064 = p[8];
+            w->x068 = p[9];
+            w->x06C = p[10];
         }
         break;
     case 32:
-        *(int *)(w + 0x40) |= 0x80;
-        vu0_scale4(w + 0x30, b + 0x30, 0.5f);
+        w->flags |= 0x80;
+        vu0_scale4((char *)&w->outerExtent, b + 0x30, 0.5f);
         break;
     case 17: { int f, nf; unsigned char *o; register s128 *q __asm__("$5"); float k;
-        f = *(int *)(w + 0x40);
+        f = w->flags;
         if (f & 0x40)
             return 0;
         nf = f | 0x40;
-        o = w + 0x20;
+        o = (char *)&w->extent;
         
-        do { *(int *)(w + 0x40) = nf; } while (0);
+        do { w->flags = nf; } while (0);
         q = (s128 *)(b + 0x10);
         k = 0.5f;
         b += 0x30;
@@ -209,14 +209,14 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
             { register s128 x __asm__("$2") = q[0];
             *(s128 *)w = x; }
             { register s128 y __asm__("$3") = q[1];
-            *(s128 *)(w + 0x10) = y; }
+            w->quat.q = y; }
         vu0_scale4(o, b, k); }
         break;
     default:
         goto end;
     }
     if (!IsFullFixFormat(**(int **)(a + 8)))
-        *(int *)(w + 0x40) |= 0x800;
+        w->flags |= 0x800;
     ret = 1;
 end:
     return ret;
@@ -226,12 +226,12 @@ extern char *strstr(const char *, const char *);
 extern int strcmp(const char *, const char *);
 extern int MakeStrHashValue(const char *);
 
-static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj, void *unused)
+static int func_00071AF0(FogCol *w, char *a, void *b, int pass, void *obj, void *unused)
 {
     FogColMan *man = &B_00148A40;
     int ret = 0;
 
-    if (*(int *)(w + 0x40) == 0) {
+    if (w->flags == 0) {
         char *s;
         int name;
         char *p;
@@ -239,16 +239,16 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
 
         if (func_00071738(w, a, b, pass) == 0)
             goto end;
-        *(int *)(w + 0x40) |= 0x100;
+        w->flags |= 0x100;
         name = *(int *)(a + 4);
-        *(int *)(w + 0x44) = name;
+        w->name = name;
         s = strstr((char *)name, "eff_");
         p = 0;
-        *(int *)(w + 0x7C) = 0;
+        w->x07C = 0;
         if (s != 0)
             p = s + 4;
-        *(int *)(w + 0x78) = -1;
-        *(int *)(w + 0x80) = 1;
+        w->effect = -1;
+        w->x080 = 1;
         if (p != 0) {
             char *d = (char *)DldSysUndefSymbol != SH_FsEffectDEFAULT ? SH_FsEffectDEFAULT : 0;
             int n = *(int *)(d + 0xC);
@@ -260,9 +260,9 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
                 do {
                     e = &list[i];
                     if (e->hash == MakeStrHashValue(p)) {
-                        *(int *)(w + 0x78) = i;
+                        w->effect = i;
                         if (e->flags & 3)
-                            *(int *)(w + 0x7C) |= 2;
+                            w->x07C |= 2;
                         break;
                     }
                     i++;
@@ -272,34 +272,34 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
         isysAddGroupWithLinkParam(obj, &man->g[1], 0, 0);
         _isysDeleteGroup(obj, &man->g[0], 0);
         ret = 1;
-    } else if (*(int *)(w + 0x40) & 0x100) {
+    } else if (w->flags & 0x100) {
         int flags;
         int mask;
         int nf;
         float v[4] __attribute__((aligned(16)));
         float f;
 
-        if (strcmp(*(char **)(w + 0x44), *(char **)(a + 4)) != 0)
+        if (strcmp(*(char **)&w->name, *(char **)(a + 4)) != 0)
             goto end;
         if (func_00071738(w, a, b, pass) == 0)
             goto end;
-        flags = *(int *)(w + 0x40);
+        flags = w->flags;
         mask = (flags & 0xC) ? 0x1F0 : 0x1D0;
         if ((flags & mask) == mask) {
-        f = *(float *)(w + 0x30);
-        if (f < *(float *)(w + 0x34))
-            f = *(float *)(w + 0x34);
-        if (f < *(float *)(w + 0x38))
-            f = *(float *)(w + 0x38);
+        f = w->outerExtent.f[0];
+        if (f < w->outerExtent.f[1])
+            f = w->outerExtent.f[1];
+        if (f < w->outerExtent.f[2])
+            f = w->outerExtent.f[2];
         v[0] = f;
         v[1] = f;
         v[2] = f;
         f = vu0_lengthSq3(v);
-        *(float *)(w + 0x48) = f;
+        w->outerRadius = f;
         nf = flags & ~mask;
-        *(int *)(w + 0x40) = nf;
+        w->flags = nf;
         if (!(nf & 0x800))
-            *(int *)(w + 0x40) = nf | 0x400;
+            w->flags = nf | 0x400;
         isysAddGroupWithLinkParam(obj, &man->g[2], 0, 0);
         _isysDeleteGroup(obj, &man->g[1], 0);
         }
@@ -379,15 +379,15 @@ int DeleteCollMan(void *coll)
     FogColMan *man = &B_00148A40;
     void **node;
     unsigned char *obj = 0;
-    unsigned char *work;
+    FogCol *work;
 
     for (node = isysGroupForFirst(&man->g[2], 0); node != 0; node = isysGroupForNext(node, 0)) {
         obj = *node;
-        work = GetObjWork(obj, 0x18);
+        work = (char *)GetObjWork(obj, 0x18);
         if (work == 0 || work != coll) {
             continue;
         }
-        *(int *)(work + 0x40) = 0;
+        work->flags = 0;
         {
             FogColMan *m = &B_00148A40;
             isysAddGroupWithLinkParam(obj, &m->g[0], 0, 0);
