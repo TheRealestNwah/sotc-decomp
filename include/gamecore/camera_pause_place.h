@@ -2,6 +2,7 @@
 #define GAMECORE_CAMERA_PAUSE_PLACE_H
 
 #include "common.h"
+#include "camera_work.h"
 
 /* GAMECORE pause-rise camera and camera place status
  * (src/xff/GAMECORE/camera_pause_place.c). */
