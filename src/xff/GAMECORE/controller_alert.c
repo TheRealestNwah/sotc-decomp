@@ -1,3 +1,4 @@
+/* Pauses the game with an alert while the controller is unplugged. */
 typedef void (*DrawFn)(void *, int, int, int, float);
 typedef void (*ExecFn)(void *);
 
@@ -53,4 +54,16 @@ void controllerAlertScript(void)
         (*(ExecFn *)(m + 0x2C))(th);
         scrRun();
     }
+}
+
+/* Counts up or down the reasons to hold back the alert. */
+void controllerAlertDisable(int on)
+{
+    volatile int *p = &D_0017A9A8;
+    if (on == 1)
+        *p += 1;
+    else
+        *p -= 1;
+    if (D_0017A9A8 < 0)
+        D_0017A9A8 = 0;
 }

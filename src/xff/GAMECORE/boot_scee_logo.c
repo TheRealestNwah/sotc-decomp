@@ -1,3 +1,5 @@
+/* The boot logo sprite menu: fades the logo in, holds it and fades it out. */
+
 typedef struct { int a; int *run; int mode; int c; } SpriteParam;
 
 typedef struct { char pad[0x168]; float time; int pad2; float dt; } GV;
@@ -13,6 +15,8 @@ extern void SpriteMenuSetLayer(void *, int);
 extern void SpriteMenuSetDispFlag(void *, int, int);
 extern int SpriteMenuIsFadeCheckLayer(void *, int);
 extern void scrRun(void);
+extern int ScriptSpriteMenuObjDef_SPRITE_SCE_LOGO_LAYOUT;
+extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 
 void bootscelogo(void *arg)
 {
@@ -60,4 +64,9 @@ void bootscelogo(void *arg)
         scrRun();
     } while (cont);
     ScrSpriteParamEnd(&p, 1);
+}
+
+void bootscelogoscript(int a, int b)
+{
+    _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_SCE_LOGO_LAYOUT, 0, 0, a, b, 0);
 }

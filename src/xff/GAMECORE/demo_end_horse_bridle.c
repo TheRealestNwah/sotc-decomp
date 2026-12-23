@@ -1,3 +1,5 @@
+/* The ending demo: sets and resets the riders on the other horses. */
+
 typedef struct { char pad[8]; void *obj; } GameObject;
 typedef struct { char pad[8]; int node; } SkelFocusDef;
 extern GameObject *GameObject_HORSE_B, *GameObject_SHARMAN;
@@ -19,6 +21,7 @@ extern GameObject *GameObject_HORSE_G, *GameObject_GUARD_E;
 extern SkelFocusDef *SkelFocusDef_Guard_E_LeftHand, *SkelFocusDef_Guard_E_RightHand;
 extern float RO_0017D3B0[], RO_0017D3C0[];
 extern void nico_setHorseRidingStatusForHorseIndep(void *, void *, int, float *, int, float *);
+extern void nico_resetHorseRidingStatusForHorse(void *);
 
 void demo_end_setHorseBridle(void)
 {
@@ -34,4 +37,14 @@ void demo_end_setHorseBridle(void)
         SkelFocusDef_Guard_D_LeftHand->node, RO_0017D390, SkelFocusDef_Guard_D_RightHand->node, RO_0017D3A0);
     nico_setHorseRidingStatusForHorseIndep(GameObject_HORSE_G->obj, GameObject_GUARD_E->obj,
         SkelFocusDef_Guard_E_LeftHand->node, RO_0017D3B0, SkelFocusDef_Guard_E_RightHand->node, RO_0017D3C0);
+}
+
+void demo_end_resetHorseBridle(void)
+{
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_B->obj);
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_C->obj);
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_D->obj);
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_E->obj);
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_F->obj);
+    nico_resetHorseRidingStatusForHorse(GameObject_HORSE_G->obj);
 }
