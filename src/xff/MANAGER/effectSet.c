@@ -243,3 +243,10 @@ void effectSet(void)
         *getFogOffset() = fog->offset;
     changeFogParam();
 }
+
+/* Keeps the parameters unless the current ones have a higher priority. */
+void fsEffectSetParam(FsBlur *param)
+{
+    if (param != 0 && (D_001303E0.blur == 0 || param->count * 16 >= D_001303E0.blur->count * 16))
+        D_001303E0.blur = param;
+}
