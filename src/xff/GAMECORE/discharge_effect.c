@@ -1,5 +1,15 @@
-typedef int s128 __attribute__((mode(TI)));
-typedef union { s128 q; float f[4]; } Vec4;
+/* The discharge special effect: a ring of electric arcs around a point. */
+#include "common.h"
+#include "vu0.h"
+
+typedef union {
+    u128 q;
+    float f[4];
+} Vec4;
+
+typedef struct {
+    float x, y, z, w;
+} __attribute__((aligned(8))) F4;
 
 typedef struct {
     Vec4 a;
@@ -14,11 +24,13 @@ typedef struct {
     int n;
     DischargeArc *arcs;
     int lws;
+    int unk14[3];
+    DischargeArc arc[1];
 } DischargeWork;
 
 typedef struct {
     Vec4 color;
-    float pad10;
+    float unk10;
     float maxSize;
     float minSize;
     float height;
@@ -32,13 +44,32 @@ typedef struct {
     Vec4 uv;
 } PtclVtx;
 
+typedef struct {
+    char unk0[0x190];
+    float delta;
+} GcGlobalVar;
+
+extern GcGlobalVar gcGlobalVar;
+extern int DldSysUndefSymbol;
+extern int ScriptAnimationObjDef_EEL_THUNDER_CIRCLE;
+extern char ZeroPoint[];
+extern char IdentityQuaternion[];
+
 extern DischargeWork *getSpecialEffectObjWork(void *);
-extern DischargeData *getEditWorkInitData(int);
+extern char *getEditWorkInitData(int);
+extern void isysRequestDeleteObj(void *);
+extern float iosGetSinf(float);
+extern float iosGetCosf(float);
+extern void iosGetSinCosf(void *, float);
+extern float iosGetRandom(void);
+extern void iosUnitMatrix(float *);
+extern void iosRotMatrixY(float *, float);
+extern int _SCRSetupLWS(int, int, void *, void *, int);
+extern void _SCRStartLWS(int, int, int, int);
 extern void SCRSetLWSGeometry(int, int, void *, void *);
 extern int GetLayoutClass(int);
 extern void SetLayoutClassScaleElem(int, void *, int);
 extern char *GetScriptAnimationClass(int);
-extern void _SCRStartLWS(int, int, int, int);
 extern char *iosgluGetCameraContext(void);
 extern int clipByMinMaxCube(Vec4 *, Vec4 *, char *);
 extern int *getFogUnderWater(void);
@@ -53,12 +84,37 @@ extern void ptclmanBuildEnvPacket(void *, int, void *, int, int, float);
 extern void ptclmanBuildVtxPacket(void *, int);
 extern PtclVtx *ptclDisplayListGet(int);
 extern void ptclDisplayListPut(int);
-extern float iosGetRandom(void);
-extern void iosGetSinCosf(void *, float);
-extern int DldSysUndefSymbol;
-extern char IdentityQuaternion[];
-typedef struct { char pad[0x190]; float delta; } GlobalVar;
-extern GlobalVar gcGlobalVar;
+
+void dischargeInit(char *obj)
+{
+    DischargeWork *w = getSpecialEffectObjWork(obj);
+    char *d = getEditWorkInitData(*(int *)(*(char **)(obj + 0x1C) + 8));
+    DischargeArc *e;
+    int i;
+
+    w->arcs = w->arc;
+    w->n = ((union { float f; int i; } *)(d + 0x10))->f;
+    for (i = 0, e = w->arcs; i < w->n; i++, e++) {
+        float ang = (float)i / (float)w->n * 6.28318524f;
+
+        e->dir.f[0] = -iosGetSinf(ang);
+        e->dir.f[1] = 0.0f;
+        e->dir.f[2] = iosGetCosf(ang);
+        e->dir.f[3] = 1.0f;
+        e->a.f[0] = 1.0f;
+        e->a.f[1] = 0.0f;
+        e->a.f[2] = 0.0f;
+        e->a.f[3] = 0.0f;
+        e->b.f[0] = 1.0f;
+        e->b.f[1] = 0.0f;
+        e->b.f[2] = 0.0f;
+        e->b.f[3] = 0.0f;
+        iosUnitMatrix(e->mtx);
+        iosRotMatrixY(e->mtx, -ang);
+    }
+    w->lws = _SCRSetupLWS(ScriptAnimationObjDef_EEL_THUNDER_CIRCLE, 0, ZeroPoint, IdentityQuaternion, 0);
+    _SCRStartLWS(w->lws, -1, 1, 0);
+}
 
 static inline char *dldResolve(unsigned int *h)
 {
@@ -68,21 +124,12 @@ static inline char *dldResolve(unsigned int *h)
     return (t != 0 && t != (char *)DldSysUndefSymbol) ? *(char **)(t + 0x10) : 0;
 }
 
+/* out = in * s + add */
 static inline void scaleAdd(Vec4 *out, Vec4 *in, float s, Vec4 *add)
 {
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "lqc2 vf6, 0x0(%1)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(add) : "memory");
+    vu0_scale3(out, in, s);
+    vu0_add3(out, out, add);
 }
-
-typedef struct { float x, y, z, w; } __attribute__((aligned(8))) F4;
 
 void dischargeMain(char *obj)
 {
@@ -93,7 +140,7 @@ void dischargeMain(char *obj)
     Vec4 min;
     Vec4 *at = (Vec4 *)(obj + 0x20);
     DischargeWork *w = getSpecialEffectObjWork(obj);
-    DischargeData *d = getEditWorkInitData(*(int *)(*(char **)(obj + 0x1C) + 8));
+    DischargeData *d = (DischargeData *)getEditWorkInitData(*(int *)(*(char **)(obj + 0x1C) + 8));
     DischargeArc *arc = w->arcs;
     int n;
     int i;
@@ -103,13 +150,13 @@ void dischargeMain(char *obj)
     max.f[0] = w->ratio * w->scale;
     max.f[1] = 1.0f;
     {
-        register float s asm("$f0") = w->scale;
+        register float s __asm__("$f0") = w->scale; /* the pin keeps the second scale load in $f0 */
 
         max.f[2] = w->ratio * s;
     }
     max.f[3] = 1.0f;
     scl = *(F4 *)&max;
-    __asm__ volatile("" ::: "memory");
+    __asm__ __volatile__("" : : : "memory"); /* keeps the scale copy ahead of the call's argument setup */
     SetLayoutClassScaleElem(GetLayoutClass(w->lws), &scl, 0);
     if (w->ratio == 0.0f) {
         if (*(signed char *)(GetScriptAnimationClass(w->lws) + 0x364) != 1)
@@ -174,4 +221,28 @@ void dischargeMain(char *obj)
     }
     }
     iosDlPopLayer();
+}
+
+void setDischargeParam(void *effect, Vec4 *pos, float scale, float ratio)
+{
+    DischargeWork *w = getSpecialEffectObjWork(effect);
+
+    w->scale = scale;
+    w->ratio = ratio;
+    ((Vec4 *)((char *)effect + 0x20))->q = pos->q;
+}
+
+int getDischargeSize(char *o)
+{
+    char *d = getEditWorkInitData(*(int *)(o + 8));
+    float min = 32.0f;
+
+    return *(float *)(d + 0x10) * 112.0f + min;
+}
+
+void dischargeTerm(void *obj)
+{
+    DischargeWork *w = getSpecialEffectObjWork(obj);
+
+    isysRequestDeleteObj((void *)w->lws);
 }
