@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/tail_ik.h"
 
@@ -44,7 +45,7 @@ extern int *DldSysUndefSymbol;
 extern Vec4 ZUnitVector;
 extern Vec4 YUnitVector;
 extern Pair RO_00181790;
-extern char *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 extern void GetMotionMatrixOfTargetFromRoot(Vec4 (*)[4], Vec4 *, int, Vec4 *, int, int, int);
 extern void GetMotionMatrixOfTargetFromParent(Vec4 (*)[4], Vec4 *, int, Vec4 *, int, int, int);
 extern void GetDifferencialQuaternionWithNoRegularize(Vec4 *, Vec4 *, Vec4 *, Vec4 *);
@@ -172,11 +173,11 @@ void nico_calcTailGenealogicalNodeNext(TailCtrl *a)
         int i;
     } d;
     int chara = a->chara;
-    TailWork *t = *(TailWork **)(GetCharacterClass(chara) + 0x1118);
+    TailWork *t = *(TailWork **)((char *)GetCharacterClass(chara) + 0x1118);
     float *lim = (float *)dldResolve(a->unk18);
 
     if (t->unk3C0 != 0) {
-        if (((*(TailFlags **)(GetCharacterClass(chara) + 0x1C0))->unk68 >> 3) & 1) {
+        if (((*(TailFlags **)(GetCharacterClass(chara)->anim))->unk68 >> 3) & 1) {
             Vec4 *rot;
             Vec4 *target;
             Vec4 *pos;
@@ -254,7 +255,7 @@ void initTailIKWork(int a, int b, char *p)
 void nico_calcTailGenealogicalNodeTail(int *obj)
 {
     struct { FVec4 mat[4]; Pair v; } L;
-    char *ik = *(char **)(GetCharacterClass(*obj) + 0x1118);
+    char *ik = *(char **)((char *)GetCharacterClass(*obj) + 0x1118);
     char *nv;
     int *nodeIndex;
     Pair *vector;

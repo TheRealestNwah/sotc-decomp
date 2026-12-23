@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "common.h"
 #include "gamecore/scr_demo_manager.h"
@@ -7,8 +8,8 @@ typedef struct {
 } __attribute__((aligned(16))) Vec4;
 
 extern char gcGlobalVar[];
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
 extern unsigned long *GetCollisionDBAttributeAdr(void *surface);
 extern int *DldSysUndefSymbol;
@@ -224,9 +225,9 @@ int SCRConditionAtkChackThreeRaySector(void *obj, float a, float b, float c)
         c = 0.1f;
     fa = a * c;
     fb = b * c;
-    *(s128 *)&L.v70 = **(s128 **)(GetLayoutClass(obj) + 0x134);
-    *(s128 *)&L.v10 = *(s128 *)(GetCharacterClass(obj) + 0x470);
-    cc = GetCharacterClass(obj) + 0x470;
+    *(s128 *)&L.v70 = *(s128 *)GetLayoutClass(obj)->worldPos;
+    *(s128 *)&L.v10 = *(s128 *)GetCharacterClass(obj)->motionQuat;
+    cc = (char *)GetCharacterClass(obj) + 0x470;
     vu0_axisZ(&L.v80, cc);
     vu0_axisX(&L.vB0, &L.v10);
     for (i = 0; i < 3; i++) {
@@ -264,9 +265,9 @@ int SCRConditionAtkChackThreeRayParallel(void *obj, float a, float b, float c)
         c = 0.1f;
     fa = a * c;
     fb = b * c;
-    *(s128 *)&L.v70 = **(s128 **)(GetLayoutClass(obj) + 0x134);
-    *(s128 *)&L.v10 = *(s128 *)(GetCharacterClass(obj) + 0x470);
-    cc = GetCharacterClass(obj) + 0x470;
+    *(s128 *)&L.v70 = *(s128 *)GetLayoutClass(obj)->worldPos;
+    *(s128 *)&L.v10 = *(s128 *)GetCharacterClass(obj)->motionQuat;
+    cc = (char *)GetCharacterClass(obj) + 0x470;
     vu0_axisZ(&L.v80, cc);
     vu0_axisX(&L.vC0, &L.v10);
     vu0_scale3(&L.vE0, &L.vC0, fb);

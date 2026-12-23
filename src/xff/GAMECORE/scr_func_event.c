@@ -8,6 +8,7 @@
  * Original in both SCRFuncStartEventDemo and SCRFuncStartEventDemoGameModeCheck.
  * Needs -fno-strict-aliasing (config/ee_cflags.json). */
 
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/scr_func_event.h"
 
@@ -23,8 +24,8 @@ extern int *ScriptCtrlDef_SCRStop;
 extern int gstatTimeAttackMode;
 
 extern char *getSCRDataCtrlWork();
-extern char *GetLayoutClass(void *);
-extern char *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetScriptClass(void *);
 extern char *GetScriptAnimationClass(void *);
 extern int execCondition();
@@ -305,14 +306,14 @@ void SCRFuncSetGpCalcDist(void *actor, float r)
 void SCRFuncInputRotateMotionKey(void *obj, float deg)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
-    char *c = GetCharacterClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
+    ObjCharacter *c = GetCharacterClass(obj);
     Vec4 m[4];
     Quad d;
     float a;
     float lim;
 
-    quatPosToMatrix(m[0], (float *)(c + 0x470), *(float **)(l + 0x134));
+    quatPosToMatrix(m[0], (float *)(c->motionQuat), l->worldPos);
     vu0_invert(m[0], m[0]);
     vu0_apply(d.f, m[0], *(float **)(*(char **)(w + 0x407C) + 0x134));
     d.f[1] = 0;
@@ -328,7 +329,7 @@ void SCRFuncInputRotateMotionKey(void *obj, float deg)
 void SCRFuncInputRotateMotionKeyToNextPoint(void *obj, float deg)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     float *p = getPassageWork(w, 0);
     Vec4 m[4];
     Quad d;
@@ -336,7 +337,7 @@ void SCRFuncInputRotateMotionKeyToNextPoint(void *obj, float deg)
     float lim;
 
     if (p != 0) {
-    quatPosToMatrix(m[0], *(float **)(l + 0x13C), *(float **)(l + 0x134));
+    quatPosToMatrix(m[0], l->worldQuat, l->worldPos);
     vu0_invert(m[0], m[0]);
     vu0_apply(d.f, m[0], p);
     d.f[1] = 0;
@@ -452,7 +453,7 @@ void SCRFuncSetMyselfMotionSpeedRatio(void *actor, float speed)
 
 int SCRFuncSetAttakIKPosForMotionCheck(void *a, int b, int c, int d, int e, int f, unsigned int *h)
 {
-    char *m = GetCharacterClass(a) + 0x1C0;
+    char *m = (char *)GetCharacterClass(a) + 0x1C0;
     char *w = getSCRDataCtrlWork(a);
     char *p = dldResolve(h);
 
@@ -535,7 +536,7 @@ void SCRFuncCheckColAndSendKey(void *obj, int n, int u, long long mask, long lon
     passage = (s128 *)getPassageWork(getSCRDataCtrlWork(), 0);
     if (passage == 0)
         return;
-    L.v10 = *(s128 *)*(void **)(GetLayoutClass(obj) + 0x134);
+    L.v10 = *(s128 *)(void *)GetLayoutClass(obj)->worldPos;
     L.v20 = *passage;
     L.held.x = mask;
     L.held.y = ex;
@@ -571,18 +572,18 @@ void SCRFuncCheckColAndSendKey(void *obj, int n, int u, long long mask, long lon
 void SCRFuncSetAttainForPreParallelTrans(void *obj, float d1, float d2)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     char buf[0x50];
     Quad n, pos, tgt, dir;
 
-    if (ClipCollisionDirect(buf, *(void **)(l + 0x134), *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
+    if (ClipCollisionDirect(buf, (void *)l->worldPos, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
         n.q = *GetGeometryPointerSurfacePlane(buf);
         n.f[1] = 0.0f;
         vu0_normalize3(n.f, n.f);
         vu0_scale3(tgt.f, n.f, -d1);
-        vu0_add3(tgt.f, tgt.f, *(float **)(GetLayoutClass(obj) + 0x134));
+        vu0_add3(tgt.f, tgt.f, GetLayoutClass(obj)->worldPos);
         tgt.f[3] = 1.0f;
-        if (ClipCollisionDirect(buf, *(void **)(GetLayoutClass(obj) + 0x134), &tgt, gcGlobalVar + 0x238)) {
+        if (ClipCollisionDirect(buf, (void *)GetLayoutClass(obj)->worldPos, &tgt, gcGlobalVar + 0x238)) {
             vu0_scale3(pos.f, n.f, d2);
             vu0_add3(pos.f, pos.f, (float *)(buf + 0x40));
             pos.f[3] = 1.0f;
@@ -603,11 +604,11 @@ void SCRFuncSetAttainForPreParallelTrans(void *obj, float d1, float d2)
 void SCRFuncSetAttainForParallelTrans(void *obj, float d1, float d2)
 {
     char *w = getSCRDataCtrlWork(obj);
-    char *l = GetLayoutClass(obj);
+    ObjLayout *l = GetLayoutClass(obj);
     char buf[0x50];
     Quad n, pos, tgt, dir;
 
-    if (ClipCollisionDirect(buf, *(void **)(l + 0x134), *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
+    if (ClipCollisionDirect(buf, (void *)l->worldPos, *(void **)(*(char **)(w + 0x407C) + 0x134), gcGlobalVar + 0x238)) {
         n.q = *GetGeometryPointerSurfacePlane(buf);
         n.f[1] = 0.0f;
         vu0_normalize3(n.f, n.f);
@@ -781,9 +782,9 @@ void SCRFuncSetWorkIKAttainVector(void *obj)
     if (*(int *)(w + 0x4090) != 3 || p == 0)
         return;
     {
-        char *l = GetLayoutClass(obj);
+        ObjLayout *l = GetLayoutClass(obj);
 
-        vu0_sub4(v, p, *(void **)(l + 0x134));
+        vu0_sub4(v, p, (void *)l->worldPos);
     }
     vu0_normalize3(v, v);
     v[3] = 1.0f;
@@ -803,7 +804,7 @@ int SCRFuncSetDistByHorseForWormCtrl(void *obj, int b, int c, int d, int e, int 
 
     if (*(int *)(w + 0x4090) == 3) {
         if (execCondition(obj, cond) && minSpeed <= hs) {
-            diff = vu0_distXZ(*(float **)(GetLayoutClass(obj) + 0x134), *(float **)(*(char **)(w + 0x407C) + 0x134)) - dist;
+            diff = vu0_distXZ(GetLayoutClass(obj)->worldPos, *(float **)(*(char **)(w + 0x407C) + 0x134)) - dist;
             s = hs;
             if (__builtin_fabsf(diff) > 1.0f) {
                 if (diff > 0.0f) {
@@ -841,7 +842,7 @@ void SCRFuncSetAttainPosForEscapeToPlayer(float angle, float minDist)
     vu0_axisZ(dir, *(void **)(*(char **)(ctrl + 0x407C) + 0x13C));
     if (SCRGetFirstObj(gcGlobalVar + 0x2B8) != 0) {
         hasPlayer = 1;
-        vu0_sub4(toPlayer, *(void **)(GetLayoutClass(SCRGetFirstObj(gcGlobalVar + 0x2B8)) + 0x134),
+        vu0_sub4(toPlayer, (void *)GetLayoutClass(SCRGetFirstObj(gcGlobalVar + 0x2B8))->worldPos,
                  *(void **)(*(char **)(ctrl + 0x407C) + 0x134));
         vu0_normalize3(toPlayer, toPlayer);
         toPlayer[3] = 1.0f;

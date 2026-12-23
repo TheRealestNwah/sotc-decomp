@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/fast_leg_ctrl.h"
 
@@ -59,7 +60,7 @@ extern float CalcDistancePointAndLine(void *, void *, void *);
 extern int chkAttainExecLayout(char *, void *, void *, void *);
 extern void _setAttainFlagBaseMoveWork(char *, int);
 extern void forceSetWayFinish(char *);
-extern char *GetCharacterClass(void);
+extern ObjCharacter *GetCharacterClass(void);
 extern void _resetBaseMoveWork(int a, char *p);
 extern void iosRotMatrixY(float *, float);
 extern int chkEstimatCollisionCore(void *, int, void *, float, float, float);
@@ -1046,25 +1047,25 @@ int sendStopKeyFastLegCtrlWork(int obj, FastLegCtrl *w0, char *target, float thr
     register char *w asm("$18") = w0;
     FVec4 v;
     FVec4 m[4];
-    char *cc;
+    ObjCharacter *cc;
     float ang;
     char *cr;
 
     cc = GetCharacterClass();
-    cr = cc + 0x1C0;
+    cr = (char *)cc + 0x1C0;
     if (*(int *)(w + 4) != 0)
         return 0;
-    vu0_sub4(v, target, *(char **)(cc + 0x134));
+    vu0_sub4(v, target, (char *)cc->worldPos);
     vu0_normalize3(v, v);
     v[3] = 1.0f;
-    quatToMatrixPinned(m[0], (float *)(cc + 0x470));
+    quatToMatrixPinned(m[0], (float *)(cc->motionQuat));
     { register float *p3 asm("$3") = m[3]; __asm__ __volatile__("sqc2 vf0, 0x0(%0)
 " : : "r"(p3)); }
     { register float *mm asm("$2") = m[0]; __asm__("" : "+r"(mm)); vu0_invert(mm, mm); vu0_apply(v, mm, v); }
     ang = iosGetATan2fExact(v[0], v[2]);
-    if (*(int *)(cc + 0x750) == *(int *)(w + 0x20)) {
+    if (cc->controlMode == *(int *)(w + 0x20)) {
         if (*(float *)(w + 0x110) == RO_F)
-            *(float *)(w + 0x110) = calcNextMotRatio((void *)obj, cr, ang, *(float *)(cc + 0x574));
+            *(float *)(w + 0x110) = calcNextMotRatio((void *)obj, cr, ang, *(float *)((char *)cc + 0x574));
         return 1;
     }
     CharaCtrlSetScriptCtrlStatus((void *)obj, ScriptCtrlDef_SCRStop->status);

@@ -1,10 +1,11 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "common.h"
 #include "gamecore/perception.h"
 
 extern struct { char pad[0x190]; float dt; } gcGlobalVar;
 extern char *getSCRDataCtrlWork(void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern int getSoundBowPos(PercWork *, void *);
 static inline float distXZ(void *a, void *b)
 {
@@ -124,7 +125,7 @@ static inline void quatPosToMatrixP(float *out, float *quat, float *pos)
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(out), "r"(p_) : "memory");
 }
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int SCRGetCollisionCallBack(void *, void *, void *, void *, int (*)(), int);
 extern float iosGetATan2fExact(float, float);
@@ -147,15 +148,15 @@ void updatePerceptionWork(void *obj)
     PercRes res;
     PercWork *w;
     PercParam *p;
-    char *lay;
+    ObjLayout *lay;
     char *t;
 
     w = (PercWork *)(getSCRDataCtrlWork(obj) + 0x4030);
     p = w->param;
     lay = GetLayoutClass(obj);
     t = w->targetLay;
-    w->distXZ = distXZ(*(void **)(t + 0x134), *(void **)(lay + 0x134));
-    w->dist = distXYZ(*(void **)(t + 0x134), *(void **)(lay + 0x134));
+    w->distXZ = distXZ(*(void **)(t + 0x134), (void *)lay->worldPos);
+    w->dist = distXYZ(*(void **)(t + 0x134), (void *)lay->worldPos);
     if (w->param == 0) {
         w->lost = 0;
         return;
@@ -173,7 +174,7 @@ void updatePerceptionWork(void *obj)
             w->lostTime = -p->lost;
     }
     if (res.i.a == 0 && res.i.b == 0) {
-        if (getSoundBowPos(w, *(void **)(lay + 0x134))) {
+        if (getSoundBowPos(w, (void *)lay->worldPos)) {
             w->bowTime = p->bow;
             w->lostTime = 0.0f <= w->lostTime ? 0.0f : w->lostTime;
         } else {
@@ -222,8 +223,8 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
     VecQ lp;
     VecQ dir;
     char out[0x40];
-    char *ch = GetCharacterClass(obj);
-    char *lay = GetLayoutClass(obj);
+    ObjCharacter *ch = GetCharacterClass(obj);
+    ObjLayout *lay = GetLayoutClass(obj);
     register float *prm asm("$20") = *(float **)(w + 0x40);
     char *bone;
     float v;
@@ -236,10 +237,10 @@ int perceptionExec(void *obj, char *w, int *res, float *target)
     if (bone != 0) {
         GetMotionNodeQuaternionPos(&quat, &pos, obj, *(int *)(bone + 8), 1);
     } else {
-        quat.q = *(u_long128 *)(ch + 0x470);
-        pos.q = **(u_long128 **)(lay + 0x134);
+        quat.q = *(u_long128 *)ch->motionQuat;
+        pos.q = *(u_long128 *)lay->worldPos;
     }
-    quatPosToMatrixP(m1[0], (float *)(ch + 0x470), pos.f);
+    quatPosToMatrixP(m1[0], (float *)(ch->motionQuat), pos.f);
     vu0_invert(inv1[0], m1[0]);
     vu0_apply(d.f, inv1[0], target);
     if (vu0_distXZb(ZeroPoint, d.f) <= prm[0] && __builtin_fabsf(d.f[1]) <= prm[1])
@@ -287,8 +288,8 @@ int perceptionExec2(void *obj, char *w, void *target)
 {
     PercVec4 pos;
     PercVec4 quat;
-    char *ch = GetCharacterClass(obj);
-    char *lc = GetLayoutClass(obj);
+    ObjCharacter *ch = GetCharacterClass(obj);
+    ObjLayout *lc = GetLayoutClass(obj);
     char *bone;
 
     if (((int (*)(void))equipmentInvisibilityCloak)() != 0)
@@ -297,8 +298,8 @@ int perceptionExec2(void *obj, char *w, void *target)
     if (bone != 0) {
         GetMotionNodeQuaternionPos(&quat, &pos, obj, *(int *)(bone + 8), 1);
     } else {
-        quat.q = *(s128 *)(ch + 0x470);
-        pos.q = **(s128 **)(lc + 0x134);
+        quat.q = *(s128 *)ch->motionQuat;
+        pos.q = *(s128 *)lc->worldPos;
     }
     {
         char out[0x40];
