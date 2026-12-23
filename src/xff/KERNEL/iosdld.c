@@ -1731,7 +1731,11 @@ int isysGetSymdefModuleObjNum(void) {
 
 static int func_0000A1A8(int buf, void *name, int size) {
     int fd = iosLoaderFOpen(name, 1, 0);
+#ifdef TARGET_PC
+    iosLoaderFRead(fd, buf, size, 0); /* a fourth argument the read never takes */
+#else
     iosLoaderFRead(fd, buf, size);
+#endif
     return iosLoaderFClose(fd);
 }
 

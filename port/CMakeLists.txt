@@ -67,6 +67,10 @@ add_library(sotc_render STATIC render/gs_vram.c render/gsdump.c render/gs_transl
   render/gs_gpu_map.c)
 target_include_directories(sotc_render PUBLIC render)
 target_compile_options(sotc_render PRIVATE ${SOTC_PORT_WARNINGS})
+# The CPU rasterizer is far too slow unoptimized, even in a debug build.
+if(NOT SOTC_PORT_SANITIZE)
+  target_compile_options(sotc_render PRIVATE $<IF:$<BOOL:${MSVC}>,/clang:-O2,-O2>)
+endif()
 if(UNIX)
   target_link_libraries(sotc_render PUBLIC m)
 endif()

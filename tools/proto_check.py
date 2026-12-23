@@ -223,7 +223,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("files", nargs="*", type=Path, help="default: the port's C sources")
     files = parser.parse_args().files or [
-        p for g in GLOBS for p in sorted(ROOT.glob(g)) if "sdl" not in p.name
+        p
+        for g in GLOBS
+        for p in sorted(ROOT.glob(g))
+        if not p.name.startswith("sdl_") and not p.stem.endswith("_sdl")  # need SDL's headers
     ]
     clang = find_clang()
     if clang is None:

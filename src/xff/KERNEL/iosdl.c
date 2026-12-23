@@ -381,7 +381,12 @@ void iosDlTrans(void) {
 }
 
 void iosDlLockObj(unsigned char *obj) {
+#ifdef TARGET_PC
+    /* The Original leaves obj in $a0 for it. */
+    ((void (*)(unsigned char *))isysObjDeleteLock)(obj);
+#else
     isysObjDeleteLock();
+#endif
     isysAddGroupWithLinkParamNoWait(obj, &B_00065018.group[B_00065018.cur], 0, 0);
     B_00065018.count[B_00065018.cur]++;
 }

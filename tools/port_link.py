@@ -163,9 +163,7 @@ def undefined_in(xff: bytes) -> set[str]:
 
 def defined_in(xff: bytes) -> set[str]:
     module = parse(xff)
-    return {
-        module.symbol_name(i) for i in range(1, module.num_symbols) if module.symbol(i)[5] != 0
-    }
+    return {module.symbol_name(i) for i in range(1, module.num_symbols) if module.symbol(i)[5] != 0}
 
 
 # Each import's stand-in address is the middle of its own slot, so an address
@@ -397,9 +395,7 @@ def main() -> int:
     imports = sorted((missing & imported) - {s[len(args.symbol_prefix) :] for s in calls})
     missing -= set(imports)
     defined |= set(imports)
-    (args.out / "imports.s").write_text(
-        import_block(imports, args.symbol_prefix), newline="\n"
-    )
+    (args.out / "imports.s").write_text(import_block(imports, args.symbol_prefix), newline="\n")
 
     variables = sorted(n for n in missing if n in in_data or module_data.PLACEHOLDER.match(n))
     functions = sorted(missing - set(variables))
