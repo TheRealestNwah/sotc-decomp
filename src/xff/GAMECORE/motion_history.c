@@ -1,3 +1,4 @@
+/* A 90-frame history of an object's velocity and position, with the weighted average velocity. */
 typedef int s128 __attribute__((mode(TI)));
 
 typedef struct {
@@ -12,8 +13,36 @@ typedef struct {
     int count;
 } MvHist;
 
+
+
 extern char gcGlobalVar[];
 extern char *GetLayoutClass(void *);
+
+static inline void zero(void *v)
+{
+    __asm__ __volatile__("sq $0, 0(%0)" : : "r"(v) : "memory");
+}
+
+void MVHIST_Init(MvHist *h)
+{
+    s128 *a;
+    s128 *b;
+    int *c;
+    int i;
+
+    c = &h->w[0].i;
+    b = h->b;
+    a = h->a;
+    for (i = 0; i < 90; i++) {
+        zero(a);
+        zero(b);
+        *c = 0;
+        b++;
+        a++;
+        c++;
+    }
+    h->count = 0;
+}
 
 static inline void vecScaleXYZ(void *dst, void *src, float s)
 {
@@ -35,11 +64,6 @@ static inline void vecScaleXYZW(void *dst, void *src, float s)
                          "vmove.w vf6, vf0\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(dst), "r"(src), "f"(s) : "$8", "memory");
-}
-
-static inline void zero(void *v)
-{
-    __asm__ __volatile__("sq $0, 0(%0)" : : "r"(v) : "memory");
 }
 
 static inline void copy(void *dst, void *src)
