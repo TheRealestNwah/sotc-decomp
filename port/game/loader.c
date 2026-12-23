@@ -359,3 +359,36 @@ void __stack_chk_fail(void)
     fputs("port: a Game function overwrote its stack frame\n", stderr);
     __builtin_trap();
 }
+
+/* libgcc's soft-double helpers: the EE has no double unit and passes a double
+ * as a 64-bit integer. Each takes and returns what Game code declares it with
+ * (dpmul and dpdiv as doubles, the rest as their bits). */
+static double as_double(long long bits)
+{
+    double d;
+
+    memcpy(&d, &bits, sizeof(d));
+    return d;
+}
+
+static long long as_bits(double d)
+{
+    long long bits;
+
+    memcpy(&bits, &d, sizeof(bits));
+    return bits;
+}
+
+long long litodp(long long a) { return as_bits((double)a); }
+long long fptodp(float a) { return as_bits((double)a); }
+long long dpadd(long long a, long long b) { return as_bits(as_double(a) + as_double(b)); }
+double dpmul(double a, double b) { return a * b; }
+double dpdiv(double a, double b) { return a / b; }
+int dptoli(long long a) { return (int)as_double(a); }
+
+int dpcmp(long long a, long long b)
+{
+    double x = as_double(a), y = as_double(b);
+
+    return x < y ? -1 : x != y; /* unordered compares as greater */
+}
