@@ -3,6 +3,7 @@
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
+#include "motion_class.h"
 #include "gamecore/debug_control.h"
 #include "vu0.h"
 
@@ -1575,7 +1576,7 @@ static inline void printAxis(void *ctx, int i, float d)
 
 #define TO_RADIUS(v) \
     { \
-        vu0_scale3(v, v, F(chara, 0xE34)); \
+        vu0_scale3(v, v, chara->finderRadius); \
         vu0_add3(v, P(lay, 0x134), v); \
     }
 
@@ -1607,12 +1608,14 @@ static inline void printAxis(void *ctx, int i, float d)
         DebugDispArrow(&a_, &b_, 0.3f, 1); \
     }
 
+#define CLIMB(chara) ((ClimbInfo *)(chara)->edgeInfo)
+
 static inline int resFrames(char *mot, char *res)
 {
     int frames = -1;
 
     if (res != 0)
-        frames = (int)((float)GetMotionResourceFrames(res) * F(mot, 0x2C));
+        frames = (int)((float)GetMotionResourceFrames(res) * ((MotionState *)mot)->inverseStretch);
     return frames;
 }
 
@@ -1714,11 +1717,12 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 kprintfContextCentering(ctx, RO_0017C108, P(mot, 0) ? P(P(mot, 0), 0) : RO_0017C278);
                 kprintfContextCentering(ctx, RO_0017C108, anb);
                 WHITE(ctx);
-                kprintfContextCentering(ctx, RO_0017C2A0, F(mot, 8), frames, frames + 1, F(mot, 0x18));
+                kprintfContextCentering(ctx, RO_0017C2A0, ((MotionState *)mot)->frame, frames, frames + 1,
+                                        ((MotionState *)mot)->totalFrames);
                 WHITE(ctx);
                 if (chara->shiftable != 0) {
                     COLOR(ctx, 0.0f, 1.0f, 1.0f, 1.0f, 0);
-                    kprintfContextCentering(ctx, RO_0017C2C0, F(mot, 0x1C), F(chara, 0x5D0));
+                    kprintfContextCentering(ctx, RO_0017C2C0, ((MotionState *)mot)->rate, chara->rateSlope);
                 } else {
                     kprintfContextCentering(ctx, RO_0017C2E0);
                 }
@@ -1740,23 +1744,24 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                     len = chara->interpLength;
                     cur = len * chara->interpRatio;
                     if (P(mot, 0) != 0)
-                        cur *= F(mot, 0x2C);
+                        cur *= ((MotionState *)mot)->inverseStretch;
                     kprintfContextCentering(ctx, RO_0017C330, cur, len);
                 }
                 WHITE(ctx);
                 kprintfContextCentering(ctx, RO_0017C348, *(char **)&chara->rootDyn ? P(*(char **)&chara->rootDyn, 4) : RO_0017C278);
-                kprintfContextCentering(ctx, RO_0017C358, F(chara, 0x6D0), F(chara, 0x6D4), F(chara, 0x6D8));
+                kprintfContextCentering(ctx, RO_0017C358, chara->parentOffset[0], chara->parentOffset[1],
+                                        chara->parentOffset[2]);
             }
             if (((ObjLayout *)lay)->hasParent != 0) {
                 glColor4f(0.0f, 0.0f, 1.0f, 1.0f);
                 kprintfContextCentering(ctx, RO_0017C368);
                 if (mode != 0) {
-                    kprintfContextCentering(ctx, RO_0017C378, F(chara, 0x6B4), F(chara, 0x6B8));
-                    kprintfContextCentering(ctx, RO_0017C3A0, F(chara, 0x6BC), F(chara, 0x6C0));
-                    if (I(chara, 0x610) != 0)
-                        kprintfContextCentering(ctx, RO_0017C3D0, F(chara, 0x624));
-                    if (I(chara, 0x670) != 0)
-                        kprintfContextCentering(ctx, RO_0017C408, F(chara, 0x67C));
+                    kprintfContextCentering(ctx, RO_0017C378, chara->surfaceSlope, chara->surfaceSlopeMean);
+                    kprintfContextCentering(ctx, RO_0017C3A0, chara->uphillAngle, chara->uphillAngleMean);
+                    if (chara->upperEdge != 0)
+                        kprintfContextCentering(ctx, RO_0017C3D0, chara->upperEdgeSlope);
+                    if (chara->upperSurface != 0)
+                        kprintfContextCentering(ctx, RO_0017C408, chara->upperSurfaceSlope);
                 }
                 GetGeometryPointerPosition(&pos, lay + 0xC0);
                 TEXT3D(&pos, RO_0017C438, 1.0f, 1.0f, 1.0f)
@@ -1796,29 +1801,32 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 glColor4f(0.15f, 0.03f, 0.0f, 1.0f);
                 DebugDispArrow(((ObjLayout *)lay)->worldPos, &motion, chara->finderRadius * 0.2f, 1);
 
-                if (I(chara, 0xF3C) != 0)
+                if (CLIMB(chara)->wall != 0)
                     {
-                        gpinfo(RO_0017C440, (char *)chara + 0xEF0, 0.0f, 1.0f, 1.0f);
+                        gpinfo(RO_0017C440, CLIMB(chara)->wallPoint, 0.0f, 1.0f, 1.0f);
                     }
-                if (I(chara, 0xE70) != 0) {
-                    gpinfo(RO_0017C448, (char *)chara + 0xE90, 1.0f, 0.7f, 1.0f);
+                if (CLIMB(chara)->edge != 0) {
+                    gpinfo(RO_0017C448, CLIMB(chara)->edgePoint, 1.0f, 0.7f, 1.0f);
                     if (mode != 0) {
-                        if (I(chara, 0xED0) != 0) {
+                        if (CLIMB(chara)->top != 0) {
                             kprintfContextCentering(ctx, RO_0017C450);
-                            kprintfContextCentering(ctx, RO_0017C478, F(chara, 0xE88), F(chara, 0xF48), F(chara, 0xEE8));
-                            kprintfContextCentering(ctx, RO_0017C4A8, F(chara, 0xF4C), F(chara, 0xE84), F(chara, 0xEDC));
+                            kprintfContextCentering(ctx, RO_0017C478, CLIMB(chara)->edgeHeight,
+                                                    CLIMB(chara)->wallDistance, CLIMB(chara)->x98);
+                            kprintfContextCentering(ctx, RO_0017C4A8, CLIMB(chara)->wallSlope,
+                                                    CLIMB(chara)->edgeSlope, CLIMB(chara)->topSlope);
                         } else {
                             kprintfContextCentering(ctx, RO_0017C4D8);
-                            kprintfContextCentering(ctx, RO_0017C478, F(chara, 0xE88), F(chara, 0xF48), F(chara, 0xEE8));
-                            kprintfContextCentering(ctx, RO_0017C500, F(chara, 0xF4C), F(chara, 0xE84));
+                            kprintfContextCentering(ctx, RO_0017C478, CLIMB(chara)->edgeHeight,
+                                                    CLIMB(chara)->wallDistance, CLIMB(chara)->x98);
+                            kprintfContextCentering(ctx, RO_0017C500, CLIMB(chara)->wallSlope, CLIMB(chara)->edgeSlope);
                         }
-                        DebugDispCollisionEdge((char *)chara + 0xE74, 1);
+                        DebugDispCollisionEdge(CLIMB(chara)->edgeLink, 1);
                     }
-                } else if (I(chara, 0xF3C) != 0) {
+                } else if (CLIMB(chara)->wall != 0) {
                     if (mode != 0)
-                        kprintfContextCentering(ctx, RO_0017C520, F(chara, 0xF48));
+                        kprintfContextCentering(ctx, RO_0017C520, CLIMB(chara)->wallDistance);
                 }
-                if (I(chara, 0xFBC) != 0) {
+                if (((FloorInfo *)chara->parentInfo)->found != 0) {
                     V4f fp;
 
                     GetGeometryPointerPosition(&fp, chara->parentInfo);
@@ -1830,10 +1838,11 @@ static void func_000032A0(void *ctx, char *obj, int mode, float time, float fram
                 if (*(int *)chara->interpInfo != 0) {
                     char *g = chara->interpInfo;
 
-                    TEXT3P((char *)chara + 0xFE0, RO_0017C550, 0.0f, 1.0f, 0.0f)
-                    MARK((char *)chara + 0xFE0)
+                    TEXT3P(((PinchInfo *)chara->interpInfo)->pos, RO_0017C550, 0.0f, 1.0f, 0.0f)
+                    MARK(((PinchInfo *)chara->interpInfo)->pos)
                     if (mode != 0)
-                        kprintfContextCentering(ctx, RO_0017C558, fsqrtInPlace(F(g, 4)), F(g, 8));
+                        kprintfContextCentering(ctx, RO_0017C558, fsqrtInPlace(((PinchInfo *)g)->distanceSq),
+                                                ((PinchInfo *)g)->slope);
                 }
                 if (I(sub, 0x54) >= 0)
                     kprintfContextCentering(ctx, RO_0017C580, F(sub, 0x58));

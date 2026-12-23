@@ -1,12 +1,13 @@
 /* Script helpers on the game character objects: mail sending, surface attribute checks, time slow and root
  * rotation. */
+#include "motion_class.h"
 #include "object_class.h"
 #include "vu0.h"
 
 extern char InitialGeometryPointer[];
 extern float XUnitVector[];
 
-extern void *GetAnimationClass(void *);
+extern MotionState *GetAnimationClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
 extern char *GetDamageClass(void *);
 extern ObjLayout *GetLayoutClass(void *);
@@ -45,7 +46,7 @@ void nico_SendAttackMailToVCol(void *actor)
 
     if (getCurWeapon(actor) == 9)
         return;
-    if (*(int *)(c + 0xF3C) != 0) {
+    if (((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->wall != 0) {
         ConvertGeometryPointerZNormalMode(g, c + 0xEF0);
         t = GetGeometryPointerObject(g);
         SendCharaAttackMsg(actor, t, g, 0, getSelectWeapon());
@@ -113,12 +114,12 @@ void nico_InitScriptCharObjDefaultValue(void)
 
 int nico_CheckCharacterVColPlaneAttribute(void *actor, long mask, long val)
 {
-    char *c = GetCharacterClass(actor);
+    ObjCharacter *c = GetCharacterClass(actor);
     int ret = 0;
 
-    if (*(int *)(c + 0xF3C) != 0) {
+    if (((ClimbInfo *)c->edgeInfo)->wall != 0) {
         ret = 1;
-        if ((*(long *)(c + 0xF40) & mask) != val)
+        if ((((ClimbInfo *)c->edgeInfo)->wallAttr & mask) != val)
             ret = 0;
     }
     return ret;
@@ -144,20 +145,20 @@ long nico_GetGeometryPointerAttr(void *geometry)
 
 void nico_timeSlow(void *actor)
 {
-    char **anim = GetAnimationClass(actor);
+    MotionState *anim = GetAnimationClass(actor);
     float rate = 0.75f;
     float cur = GetCurrentGameAnimeTimeScaleRatio();
 
-    ChangeGameAnimeTimeScaleRatio(rate, (rate - cur) * 30.0f / (float)*(unsigned char *)(*anim + 0x44));
+    ChangeGameAnimeTimeScaleRatio(rate, (rate - cur) * 30.0f / (float)anim->motion->slowFrames);
 }
 
 void nico_timeResume(void *actor)
 {
-    char **anim = GetAnimationClass(actor);
+    MotionState *anim = GetAnimationClass(actor);
     float rate = GetGameAnimeTimeScaleRatio();
 
     ChangeGameAnimeTimeScaleRatio(rate, (rate - GetCurrentGameAnimeTimeScaleRatio()) * 30.0f /
-                                  (float)*(unsigned char *)(*anim + 0x45));
+                                  (float)anim->motion->resumeFrames);
 }
 
 /* Turns the root rotation into a pure Y rotation. */

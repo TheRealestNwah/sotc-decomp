@@ -45,7 +45,7 @@ void home_sound(void)
 
 /* Per-frame horse script update: stamina by animation speed, floor snap after a reset, the forced-death
    collision teleport and the user path (passage work) bookkeeping. */
-#define ANIMSPD(o) (*GetAnimationClass(o) != 0 ? *(float *)(*GetAnimationClass(o) + 0xB4) : 0.0f)
+#define ANIMSPD(o) (GetAnimationClass(o)->motion != 0 ? GetAnimationClass(o)->motion->hpRate : 0.0f)
 
 static void func_00056C60(HorseWork *w)
 {
@@ -1003,11 +1003,11 @@ static int func_0005A320(int obj, float *in, char *d, float ang)
     cc = GetCharacterClass(obj);
     p = *(char **)(cc->anim);
     if (!(CTRLU & (BIT(ScriptCtrlDef_SCRGoR) | BIT(ScriptCtrlDef_SCRGoL)))) {
-        if ((float)*(int *)(p + 0x74) != 0.0f) {
+        if ((float)((MotionDef *)p)->turnSpeed != 0.0f) {
             g = &gcGlobalVar;
             thr = 0.008726647f;
-            r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, g->animeDelta,
-                                 cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
+            r = calcProgRotRatio(ang, (float)((MotionDef *)p)->turnSpeed * 0.017453294f, g->animeDelta,
+                                 cc->turnRate * 0.017453294f, ((MotionDef *)p)->turnTime);
             if (r != 0.0f) {
                 WU(turn) = 0;
                 if (thr < ang) {
@@ -1583,7 +1583,7 @@ static void func_0005BFF0(HorseWork *w)
         isysGetThisSubThread();
         scrRunM(1);
         if (w->advertise != 0 || opflowAdvertiseDemoStat == 2) {
-            while (*(int *)(GetCharacterClass(th) + 0x1170) != 0
+            while (((ObjCharacter *)GetCharacterClass(th))->areaCheck != 0
                    && StageManagerCheckAreaExist((int)((ObjLayout *)GetLayoutClass(th))->worldPos) == 0) {
                 scrRun();
             }

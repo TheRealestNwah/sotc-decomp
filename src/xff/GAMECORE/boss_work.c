@@ -1,6 +1,7 @@
 /*
  * The boss work: the life, the parts and the damage of the active boss (getSkeletonGlobalGeo .. func_0003F488).
  */
+#include "motion_class.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "object_class.h"
@@ -142,7 +143,7 @@ extern int execCondition(void *, u32 *);
 
 extern LayoutClass *GetLayoutClass(void *);
 extern char *GetCharacterClass(void *);
-extern int *GetAnimationClass(void *);
+extern MotionState *GetAnimationClass(void *);
 extern DamageClass *GetDamageClass(void *);
 extern ScriptClass *GetScriptClass(void *);
 extern BossAIWork *GetSCRCharaAIWorkPtr(void *);
@@ -336,7 +337,7 @@ static void func_0003C778(BossWork *w, int keep)
 
 int SCRGetSizeOfBossWork(void *obj)
 {
-    BossDef *def = (BossDef *)dldResolve(*(u32 **)(GetCharacterClass(obj) + 0x3F4));
+    BossDef *def = (BossDef *)dldResolve(((ObjCharacter *)GetCharacterClass(obj))->params);
     BossParam *param = (BossParam *)dldResolve(&def->params);
     int n = dldCount(&def->effects);
 
@@ -371,7 +372,7 @@ BossWork *SCRCharaInitBossWork(int part, void *obj)
         register u32 *ptr asm("$4");
 
         __asm__("" : : "m"(entry));
-        ptr = *(u32 **)(ch + 0x3F4);
+        ptr = ((ObjCharacter *)ch)->params;
         __asm__ __volatile__("" : "+r"(ptr));
         r = dldResolveMask(ptr);
     }
@@ -688,7 +689,8 @@ void SCRExecBossPreProcess(BossWork *w)
 
     obj = isysGetThisSubThread();
     player = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
-    MotSpdCtrl_SetParam(B_0018A660, *GetAnimationClass(obj) != 0 ? *GetAnimationClass(obj) + 0xBC : 0);
+    MotSpdCtrl_SetParam(B_0018A660,
+                        GetAnimationClass(obj)->motion != 0 ? GetAnimationClass(obj)->motion->speedParams : 0);
     MotSpdCtrl_Update(B_0018A660, obj);
     {
         int j;
@@ -697,10 +699,10 @@ void SCRExecBossPreProcess(BossWork *w)
             w->save->damage[j].now = 0.0f;
     }
     {
-        char *c = GetCharacterClass(obj) + 0x1C0;
-        w->motion = *(char **)c;
-        w->frame = *(float *)(c + 8);
-        w->prevFrame = *(float *)(c + 0xC);
+        MotionState *state = (MotionState *)((ObjCharacter *)GetCharacterClass(obj))->anim;
+        w->motion = (char *)state->motion;
+        w->frame = state->frame;
+        w->prevFrame = state->prevFrame;
     }
     if (player == 0)
         return;

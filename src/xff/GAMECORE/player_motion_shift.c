@@ -332,8 +332,8 @@ static void T_0007DA20(void *obj)
         w->weaponObj = 0;
     }
     wl = WeaponList_HAND;
-    *(char **)(GetCharacterClass(obj) + 0x111C) = dldResolve((unsigned int *)(wl + 0x14));
-    *(char **)(GetCharacterClass(obj) + 0x1120) = dldResolve((unsigned int *)(wl + 0x18));
+    ((ObjCharacter *)GetCharacterClass(obj))->weaponParams[0] = dldResolve((unsigned int *)(wl + 0x14));
+    ((ObjCharacter *)GetCharacterClass(obj))->weaponParams[1] = dldResolve((unsigned int *)(wl + 0x18));
 }
 
 /* Motion shift callback: disables pausing. */

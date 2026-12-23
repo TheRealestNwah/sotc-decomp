@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "motion_class.h"
 #include "gc_global.h"
 #include "object_class.h"
 #include "script_class.h"
@@ -67,7 +68,7 @@ extern void isysJumpSubThread(void (*)(void), void *);
 extern int iosCreatePartition(void *, int);
 extern ObjLayout *GetLayoutClass(void *);
 extern ObjCharacter *GetCharacterClass(void *);
-extern int *GetAnimationClass(void *);
+extern MotionState *GetAnimationClass(void *);
 extern ScriptClass *GetScriptClass(void *);
 extern ScriptCharacter *GetScriptCharacterClass(void *);
 extern char *GetSCRCharaAIWorkPtr(void *);
@@ -123,10 +124,11 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
     VecQ r;
     float a;
     float t;
-    char *an;
+    MotionDef *an;
 
     GetCharacterClass(obj)->motionSpeed = 1.0f;
-    if (MotionKind_SHAMAN_WALK == *GetAnimationClass(sh) || MotionKind_SHAMAN_RUN == *GetAnimationClass(sh)) {
+    if (MotionKind_SHAMAN_WALK == (int)GetAnimationClass(sh)->motion ||
+        MotionKind_SHAMAN_RUN == (int)GetAnimationClass(sh)->motion) {
         if (vu0_distXZ(ls->worldPos, lo->worldPos) < 3.0f)
             GetCharacterClass(obj)->motionSpeed = 0.7f;
         setAttainModePathWork(path, 1);
@@ -147,8 +149,9 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
     vu0_add4(d.f, d.f, ls->worldPos);
     d.f[3] = 1.0f;
     setAttainmentPos(path, d.f);
-    if (MotionKind_SHAMAN_SPELL_START == *GetAnimationClass(sh) || MotionKind_SHAMAN_SPELL_LOOP == *GetAnimationClass(sh) ||
-        MotionKind_SHAMAN_SPELL_END == *GetAnimationClass(sh)) {
+    if (MotionKind_SHAMAN_SPELL_START == (int)GetAnimationClass(sh)->motion ||
+        MotionKind_SHAMAN_SPELL_LOOP == (int)GetAnimationClass(sh)->motion ||
+        MotionKind_SHAMAN_SPELL_END == (int)GetAnimationClass(sh)->motion) {
         if (*flag == 0)
             *flag = getWayFinish(path);
         if (*flag != 0) {
@@ -202,9 +205,9 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
             if (ctrl != 0)
                 CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ctrl + 4));
         } else {
-            an = *(char **)GetAnimationClass(obj);
-            t = calcProgRotRatio(a, *(int *)(an + 0x74) * 0.017453293f, gcGlobalVar.animeDelta,
-                                 GetCharacterClass(obj)->turnRate * 0.017453293f, *(float *)(an + 0x78));
+            an = GetAnimationClass(obj)->motion;
+            t = calcProgRotRatio(a, an->turnSpeed * 0.017453293f, gcGlobalVar.animeDelta,
+                                 GetCharacterClass(obj)->turnRate * 0.017453293f, an->turnTime);
             if (a > 0.0f) {
                 CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRGoR + 4));
                 SCRCharaTurnDirectInput(obj, t);

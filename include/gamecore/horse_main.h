@@ -2,6 +2,7 @@
 #define GAMECORE_HORSE_MAIN_H
 
 #include "dld.h"
+#include "motion_class.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -234,7 +235,7 @@ extern int sePlayStageEnv(int, int, int);
 
 extern char *GetCharacterClass(int);
 extern char *GetLayoutClass(int);
-extern char **GetAnimationClass(int);
+extern MotionState *GetAnimationClass(int);
 extern ScriptClass *GetScriptClass(int);
 extern ScriptCharacter *GetScriptCharacterClass(int);
 extern HorseWork *GetSCRCharaAIWorkPtr(int);

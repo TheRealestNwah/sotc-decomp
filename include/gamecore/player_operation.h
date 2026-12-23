@@ -4,6 +4,7 @@
 #define GAMECORE_PLAYER_OPERATION_H
 
 #include "dld.h"
+#include "motion_class.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -48,14 +49,6 @@ typedef struct {
     int count;
     MotListItem *items;
 } MotList;
-typedef struct {
-    char *motion;
-    char pad4[4];
-    float frame;
-    float prevFrame;
-    char pad10[0x1C];
-    float rate;
-} AnimationClass;
 typedef struct {
     char pad0[0x6C];
     unsigned int bits : 9;
@@ -195,7 +188,7 @@ extern void *ScriptRequestEffectDef_SWORDEXTRACT;
 extern MotList SH_SwordExtractMotListDEFAULT;
 extern long D_0017AE80;
 extern int D_0017AE88;
-extern AnimationClass *GetAnimationClass(void *);
+extern MotionState *GetAnimationClass(void *);
 extern void *nico_GetPlayerCharacterRidingHorseObject(void *);
 extern int StageManagerCheckAreaExist(void *);
 extern void MVHIST_Update(void *, void *);
@@ -206,7 +199,7 @@ extern void CharaCtrlSetOutsideScriptCtrlStatus(void *, int);
 extern void CharaCtrlResetAllScriptCtrlStatus(void *);
 extern char *GetPlayerControlButtonContext(void);
 extern int GAMEUTIL_is_push_or_down_1p_button(int, int);
-extern char *GAMEUTIL_get_motion_kind(void *);
+extern MotionDef *GAMEUTIL_get_motion_kind(void *);
 extern void GetMotionNodeQuaternionPos(void *, void *, void *, int, int);
 extern int chkPossessWeapon(int);
 extern void *SearchNearestObjByGroup(void *, void *, int *, float *);
