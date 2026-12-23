@@ -1,4 +1,5 @@
 #include "object_class.h"
+#include "boss_status.h"
 #include "vu0.h"
 #include "gamecore/boss_dead_shaman.h"
 
@@ -42,7 +43,7 @@ extern int *ScriptCtrlDef_SCRShamanSpell;
 extern int *ScriptCtrlDef_SCRGoR;
 extern int *ScriptCtrlDef_SCRGoL;
 extern int *ScriptCtrlDef_SCRDorminFreeze;
-extern char *bossStatGetActiveBoss(void);
+extern BossStatus *bossStatGetActiveBoss(void);
 extern void *isysGetThisSubThread(void);
 extern void scrInit(int);
 extern void scriptIntrAllDeleteJump(int);
@@ -202,7 +203,7 @@ static inline char *lastPoint(char *pw)
 
 void st_boss_dead(int arg)
 {
-    register char *boss asm("$18") = (char *)bossStatGetActiveBoss();
+    register BossStatus *boss asm("$18") = bossStatGetActiveBoss();
     int thr = (int)isysGetThisSubThread();
     char *obj, *s3p, *p;
     int *anim;
@@ -220,7 +221,7 @@ void st_boss_dead(int arg)
         if (gstatTimeAttackMode)
             gStatStopTimeAttack();
         anim = GetAnimationClass(obj);
-        p = resourceData((unsigned int *)(boss + 0x30));
+        p = resourceData(&boss->deathMotion);
         goto t1;
     l1:
         scrRun();
@@ -228,20 +229,20 @@ void st_boss_dead(int arg)
         if (*anim != (int)p)
             goto l1;
         scrRun();
-        if ((*(unsigned *)(boss + 0x50) >> 1) & 1)
+        if (boss->option1)
             YattsukeSetPlayerR1ON(1);
-        if (*(int *)(boss + 0x38)) {
-            stagemanager_loadstagecore(rootPtn, *(int *)(boss + 0x38), *(unsigned char *)(boss + 0x51), 0);
+        if (boss->deathStage) {
+            stagemanager_loadstagecore(rootPtn, boss->deathStage, boss->area, 0);
             s3p = SCRGetFirstObj((char *)&gcGlobalVar + 0x2B8);
             anim = GetAnimationClass(s3p);
-            p = resourceData((unsigned int *)(boss + 0x34));
+            p = resourceData(&boss->deathStageMotion);
             goto t2;
         l2:
             scrRun();
         t2:
             if (*anim != (int)p)
                 goto l2;
-            effect_death(*(int *)(resourceData((unsigned int *)(boss + 0x3C)) + 8), s3p);
+            effect_death(*(int *)(resourceData(&boss->deathEffect) + 8), s3p);
         }
         D_0017AF74 = 4;
         cam = get_main_cameraman();
@@ -258,8 +259,8 @@ void st_boss_dead(int arg)
         D_0017AF7C = 0;
         SetPlayerStatusDispSw(1);
         if (!gstatTimeAttackMode) {
-            addPlayerMaxHp(*(float *)(boss + 0xB4));
-            addPlayerMaxGrip(*(float *)(boss + 0xB8));
+            addPlayerMaxHp(boss->hp);
+            addPlayerMaxGrip(boss->grip);
         }
         if (resourceData((unsigned int *)(*(char **)(getSCRDataCtrlWork(obj) + 0x417C)))) {
             if (!stagemanager_checkstageAlreadyLoadedByStageData(StageData_PLAYER_BATTLE_END_MOT)) {
@@ -286,8 +287,8 @@ void st_boss_dead(int arg)
             } while (D_0017AF7C != 2);
         }
         bgmStop(bgm, 0, 2.0f);
-        if (*(int *)(boss + 0x38)) {
-            stagemanager_unloadstagecore(*(int *)(boss + 0x38));
+        if (boss->deathStage) {
+            stagemanager_unloadstagecore(boss->deathStage);
             endBossDeathEffect();
         }
         bossStatSetDeadBoss((int)boss);
@@ -329,11 +330,11 @@ void YattsukeGetSeamlessAreaCenter(float *center, int area)
 
 void rootscripttest(void)
 {
-    char *b;
+    BossStatus *b;
     isysGetThisSubThread();
     for (;;) {
         b = bossStatGetActiveBoss();
-        if (b != 0 && D_0017AF70 != 0 && bossStatBootChk() >= 0 && *(int *)(gStatGetGObjAdrs(*(int *)(b + 0xE8)) + 8) != 0)
+        if (b != 0 && D_0017AF70 != 0 && bossStatBootChk() >= 0 && *(int *)(gStatGetGObjAdrs(*(int *)&b->gameObject) + 8) != 0)
             D_0017AF70 = 0;
         scrRun();
     }
