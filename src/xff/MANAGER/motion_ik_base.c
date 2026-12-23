@@ -1,5 +1,6 @@
 /* The MANAGER motion ik base Source group (constructor_motion_ik_base .. convert_from_rotXYZ_to_quater_direct_motion_ik_base). */
 
+#include "vu0.h"
 #include "manager/motion_ik_base.h"
 
 extern void *DldSysUndefSymbol;
@@ -17,23 +18,6 @@ static inline char *resourceEntry(unsigned int *reference)
         return *(char **)(module + 0x10) + ((*reference >> 18) & 0xFFF) * (*(ResInfo **)(module + 8))->size;
     return 0;
 }
-static inline void quatMul(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 inline void update_node_by_quater_motion_ik_base(MotWork **pw, float *q)
 {
     MotWork *w = *pw;
@@ -41,9 +25,9 @@ inline void update_node_by_quater_motion_ik_base(MotWork **pw, float *q)
     char *entry = resourceEntry(w->ref);
 
     if (*(int *)(entry + 0x10) == 0) {
-        quatMul(w->quats[idx], w->base->nodes[idx].q, q);
+        vu0_quatMul(w->quats[idx], w->base->nodes[idx].q, q);
     } else {
-        quatMul(w->quats[idx], w->quats[idx], q);
+        vu0_quatMul(w->quats[idx], w->quats[idx], q);
     }
 }
 extern Vec4 IdentityQuaternion;

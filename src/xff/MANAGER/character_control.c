@@ -1,6 +1,7 @@
 /* MANAGER character control: one frame of a character's control. The pad, a script or the AI fills
  * the control data (Ctrl); the character's motion rules then check it through control definitions.
  */
+#include "vu0.h"
 #include "manager/character_control.h"
 
 /* A DLD data object: the table a reference's handle points into. */
@@ -278,40 +279,6 @@ static inline int dldCount(unsigned int *h)
     return t != 0 && t != DldSysUndefSymbol ? t->count : 0;
 }
 
-static inline float vectorLength(const void *vector)
-{
-    float length;
-    __asm__ __volatile__("lqc2 vf7, 0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(length)
-                         : "r"(vector)
-                         : "$2");
-    return length;
-}
-
-static inline float lengthSquared(const float *input)
-{
-    float square;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(square)
-                         : "r"(input)
-                         : "$2");
-    return square;
-}
-
 static inline float lenSqXZ(void *a)
 {
     float r;
@@ -325,118 +292,6 @@ static inline float lenSqXZ(void *a)
                          : "r"(a)
                          : "$2");
     return r;
-}
-
-static inline float squareRoot(float x)
-{
-    float root;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(root) : "f"(x));
-    return root;
-}
-
-static inline void scale3(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in), "r"(s)
-                         : "memory");
-}
-
-static inline void scale4(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in), "r"(s)
-                         : "memory");
-}
-
-static inline void normalizeXYZ(void *output, const void *input)
-{
-    __asm__ __volatile__(".set noreorder\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         ".set reorder\n"
-                         :
-                         : "r"(output), "r"(input)
-                         : "memory");
-}
-
-static inline void localDirY(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(q)
-                         : "memory");
-}
-
-/* The direction a rotation faces. */
-static inline void quatFront(void *d, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(q)
-                         : "memory");
-}
-
-static inline void quatMul(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
 }
 
 static inline void quatToMatrix(void *m, void *q)
@@ -487,57 +342,6 @@ static inline void placementMatrix(void *m, void *q, void *position)
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(position)
-                         : "memory");
-}
-
-#define VU_INVERSE_MATRIX(dst, src)                        \
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"           \
-                         "vsubw.x vf25, vf0, vf0w\n"       \
-                         "vmulx.xyz vf28, vf24, vf25x\n"   \
-                         "vsub.w vf28, vf28, vf28\n"       \
-                         "lq $8, 0x0(%1)\n"                \
-                         "lq $9, 0x10(%1)\n"               \
-                         "lq $10, 0x20(%1)\n"              \
-                         "qmfc2 $11, vf0\n"                \
-                         "pextlw $12, $9, $8\n"            \
-                         "pextuw $13, $9, $8\n"            \
-                         "pextlw $14, $11, $10\n"          \
-                         "pextuw $15, $11, $10\n"          \
-                         "pcpyld $8, $14, $12\n"           \
-                         "pcpyud $9, $12, $14\n"           \
-                         "pcpyld $10, $15, $13\n"          \
-                         "pcpyud $11, $13, $15\n"          \
-                         "qmtc2 $8, vf24\n"                \
-                         "qmtc2 $9, vf25\n"                \
-                         "qmtc2 $10, vf26\n"               \
-                         "vmulax.xyzw ACC, vf24, vf28x\n"  \
-                         "vmadday.xyzw ACC, vf25, vf28y\n" \
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n" \
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"  \
-                         "vsub.w vf29, vf29, vf29\n"       \
-                         "vadd.w vf29, vf29, vf0\n"        \
-                         "sqc2 vf24, 0x0(%0)\n"            \
-                         "sqc2 vf25, 0x10(%0)\n"           \
-                         "sqc2 vf26, 0x20(%0)\n"           \
-                         "sqc2 vf29, 0x30(%0)\n"           \
-                         :                                 \
-                         : "r"(dst), "r"(src)              \
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory")
-
-static inline void transform(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         :
-                         : "r"(out), "r"(m), "r"(v)
                          : "memory");
 }
 
@@ -593,7 +397,7 @@ void InitGazeAddChannelDef(int *g, int res)
 /* Turns a vector into its main axis, with the same length. */
 static void func_0004BAA0(float *v)
 {
-    float len = vectorLength(v);
+    float len = vu0_length3(v);
 
     if (ABS(v[0]) > ABS(v[1]) && ABS(v[0]) > ABS(v[2])) {
         v[0] = v[0] < 0 ? -len : len;
@@ -620,18 +424,7 @@ static void func_0004BC58(float *yaw, float *pitch, float *dir)
     if (FABS(v[1]) - 1.0f < 0.0f ? FABS(v[1]) - 1.0f < -0.001f : FABS(v[1]) - 1.0f > 0.001f) {
         v[1] = 0.0f;
         __asm__ __volatile__("addiu %0, $29, 0x10" : "=r"(pv));
-        __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                             "vmul.xyz vf7, vf5, vf5\n"
-                             "vmulax.w ACC, vf0, vf7x\n"
-                             "vmadday.w ACC, vf0, vf7y\n"
-                             "vmaddz.w vf7, vf0, vf7z\n"
-                             "vrsqrt Q, vf0w, vf7w\n"
-                             "vwaitq\n"
-                             "vmulq.xyz vf5, vf5, Q\n"
-                             "sqc2 vf5, 0x0(%0)\n"
-                             :
-                             : "r"(pv)
-                             : "memory");
+        vu0_unit3(pv);
         *yaw = iosGetATan2fExact(v[0], v[2]) * 57.29578f;
     }
     if (FABS(w[0]) - 1.0f < 0.0f ? FABS(w[0]) - 1.0f < -0.001f : FABS(w[0]) - 1.0f > 0.001f) {
@@ -668,25 +461,25 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
         state->turn = turn;
         state->turning = 1;
     }
-    localDirY(&up, rotation);
+    vu0_axisY(&up, rotation);
     state->x4C = iosGetACosf(up.y) * 57.29578f;
     quatMatrix(&toLocal, rotation);
-    VU_INVERSE_MATRIX(&toLocal, &toLocal);
-    transform(state->x10, &toLocal, c->body->x30);
-    transform(state->x20, &toLocal, c->body);
+    vu0_invert(&toLocal, &toLocal);
+    vu0_apply(state->x10, &toLocal, c->body->x30);
+    vu0_apply(state->x20, &toLocal, c->body);
     func_0004BAA0(state->x10);
     func_0004BAA0(state->x20);
     {
         char *velocity = (char *)c->body;
-        float square = lengthSquared((float *)velocity);
+        float square = vu0_lengthSq3((float *)velocity);
 
         state->x74 = square;
         if (square > 0.0000999999902f) {
-            float length = squareRoot(square);
+            float length = vu0_sqrt(square);
 
-            scale4(state->x60, velocity, -1.0f / length);
-            transform(state->velocity, &toLocal, velocity);
-            scale4(&unit, state->velocity, 1.0f / length);
+            vu0_scale4(state->x60, velocity, -1.0f / length);
+            vu0_apply(state->velocity, &toLocal, velocity);
+            vu0_scale4(&unit, state->velocity, 1.0f / length);
             state->x70 = iosGetATan2fExact(unit.x, unit.z) * 57.29578f;
         } else {
             *(s128 *)state->x60 = ZUnitVector.q;
@@ -696,16 +489,16 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
     }
     {
         char *velocity = (char *)c->body->x70;
-        float square = lengthSquared((float *)velocity);
+        float square = vu0_lengthSq3((float *)velocity);
 
         if (square > 0.0000999999902f) {
-            float length = squareRoot(square);
+            float length = vu0_sqrt(square);
             float inverse = 1.0f / length;
 
-            scale4(state->windDir, velocity, inverse);
-            transform(state->wind, &toLocal, velocity);
-            scale3(state->wind, state->wind, -1.0f);
-            scale4(&unit, state->wind, inverse);
+            vu0_scale4(state->windDir, velocity, inverse);
+            vu0_apply(state->wind, &toLocal, velocity);
+            vu0_scale3(state->wind, state->wind, -1.0f);
+            vu0_scale4(&unit, state->wind, inverse);
             state->xA0 = iosGetATan2fExact(unit.x, unit.z) * 57.29578f;
         } else {
             *(s128 *)state->windDir = ZeroVector.q;
@@ -714,8 +507,8 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
         }
     }
     if (c->x35D != 0) {
-        state->x40 = lengthSquared((float *)(c->x540));
-        transform(state->x30, &toLocal, c->x540);
+        state->x40 = vu0_lengthSq3((float *)(c->x540));
+        vu0_apply(state->x30, &toLocal, c->x540);
     }
     if (*(unsigned char *)&c->x35D != 0) {
         Matrix toMotion;
@@ -726,13 +519,13 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
 
         state->x48 = 0;
         state->x44 = -90.0f;
-        scale3(&unit, &YUnitVector, -1.0f);
+        vu0_scale3(&unit, &YUnitVector, -1.0f);
         GetCharacterClassMotionFrontDirection(&front, c);
         GetCharacterClassMotionTopDirection(&top, c);
         GetQuaternionByAxisDirZY(&motion, &front, &top);
         quatMatrix(&toMotion, &motion);
-        VU_INVERSE_MATRIX(&toMotion, &toMotion);
-        transform(&down, &toMotion, &unit);
+        vu0_invert(&toMotion, &toMotion);
+        vu0_apply(&down, &toMotion, &unit);
         func_0004BC58(&state->x48, &state->x44, &down.x);
     }
     if (c->x529 != 0) {
@@ -740,10 +533,10 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
         Vec turned;
         Vec axis;
 
-        quatMul(&turned, c->x4B0, rotation);
+        vu0_quatMul(&turned, c->x4B0, rotation);
         quatMatrix(&toRoot, &turned);
-        VU_INVERSE_MATRIX(&toRoot, &toRoot);
-        transform(&axis, &toRoot, c->body->x40);
+        vu0_invert(&toRoot, &toRoot);
+        vu0_apply(&axis, &toRoot, c->body->x40);
         state->xB8 = iosGetACosf(axis.y) * 57.29578f;
     } else {
         state->xB8 = 0;
@@ -766,8 +559,8 @@ static void func_0004BF48(CtrlState *state, CtrlCharacter *c, CtrlInput *input, 
             GetGeometryPointerPosition(&position, damager->ground);
             placementMatrix(&toLocal, rotation, c->position);
             iosInverseMatrix(&toLocal, &toLocal);
-            transform(&position, &toLocal, &position);
-            normalizeXYZ((float *)&direction, (float *)&position);
+            vu0_apply(&position, &toLocal, &position);
+            vu0_normalize3((float *)&direction, (float *)&position);
             func_0004BC58(&state->xAC, &state->xB0, &direction.x);
         }
     }
@@ -1801,17 +1594,17 @@ restart:
             } else if (kind == MotOriKind_WINDDIR) {
                 RequestCharacterClassMotionDirection(c, &ctrl->state.windDir);
             } else if (kind == MotOriKind_WINDINVDIR) {
-                scale3(&v, &ctrl->state.windDir, -1.0f);
-                normalizeXYZ(&v, &v);
+                vu0_scale3(&v, &ctrl->state.windDir, -1.0f);
+                vu0_normalize3(&v, &v);
                 RequestCharacterClassMotionDirection(c, &v);
             } else if (kind == MotOriKind_WINDINVDIR_NATIVESPEED) {
-                scale3(&v, &ctrl->state.x60, -1.0f);
-                normalizeXYZ(&v, &v);
+                vu0_scale3(&v, &ctrl->state.x60, -1.0f);
+                vu0_normalize3(&v, &v);
                 RequestCharacterClassMotionDirection(c, &v);
             } else if (kind == MotOriKind_ADD_ROOTPOS_OFFSET) {
-                float level = squareRoot(input->level);
+                float level = vu0_sqrt(input->level);
 
-                scale4(&v, &input->dir, level);
+                vu0_scale4(&v, &input->dir, level);
                 RequestCharacterClassRootOffset(c, &v);
             } else if (kind == MotOriKind_SLOPETAIL_TURN) {
                 RequestCharacterClassMotionDirectionByGPTail(c);
@@ -1848,13 +1641,13 @@ restart:
             } else if (kind == MotOriKind_WALLAVOIDTURN) {
                 float angle = c->xF50 < 0.0f ? -(c->xF50 + 90.0f) : 90.0f - c->xF50;
 
-                quatFront(&v, c->rotation);
+                vu0_axisZ(&v, c->rotation);
                 iosGetRotYVector(&v, &v, angle * 0.0174532925f);
                 RequestCharacterClassMotionDirection(c, &v);
             } else if (kind == MotOriKind_WALLATTACKTURN) {
                 float angle = c->xF50;
 
-                quatFront(&v, c->rotation);
+                vu0_axisZ(&v, c->rotation);
                 iosGetRotYVector(&v, &v, angle * 0.0174532925f);
                 RequestCharacterClassMotionDirection(c, &v);
             } else if (kind == MotOriKind_CURRENTOBJECTSELECTOR) {
@@ -1972,7 +1765,7 @@ static inline void readPad(CtrlInput *ctrl, CtrlCharacter *targetClass, LayoutCl
             v[2] = z = 0.0f;
             v[0] = z;
         } else {
-            float len = squareRoot(sq);
+            float len = vu0_sqrt(sq);
             float inv = 1.0f / len;
 
             x = v[0] * inv;
@@ -2005,9 +1798,9 @@ static inline void readPad(CtrlInput *ctrl, CtrlCharacter *targetClass, LayoutCl
         Vec4 front;
         Vec4 q;
 
-        transform(&dir, l->matrix, &in);
-        transform(&front, l->matrix, &ZUnitVectorInv);
-        localDirY(&up, targetClass->rotation);
+        vu0_apply(&dir, l->matrix, &in);
+        vu0_apply(&front, l->matrix, &ZUnitVectorInv);
+        vu0_axisY(&up, targetClass->rotation);
         GetDifferencialQuaternionWithNoRegularize(&q, &up, &front, &YUnitVector);
         rotate(&dir, &q, &dir);
         *(s128 *)ctrl->dir = dir.q;

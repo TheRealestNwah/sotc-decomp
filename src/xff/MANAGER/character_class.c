@@ -153,40 +153,6 @@ static void func_00041068(CharacterClass *c);
 static void func_00048058(void *object);
 static void func_00048360(void *object);
 
-/* dst = a * b */
-#define VU_MUL_MATRIX(dst, a, b)                           \
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"            \
-                         "lqc2 vf15, 0x10(%1)\n"           \
-                         "lqc2 vf16, 0x20(%1)\n"           \
-                         "lqc2 vf17, 0x30(%1)\n"           \
-                         "lqc2 vf24, 0x0(%2)\n"            \
-                         "lqc2 vf25, 0x10(%2)\n"           \
-                         "lqc2 vf26, 0x20(%2)\n"           \
-                         "lqc2 vf27, 0x30(%2)\n"           \
-                         "vmulax.xyzw ACC, vf14, vf24x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf24y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n" \
-                         "vmaddw.xyzw vf24, vf17, vf24w\n" \
-                         "vmulax.xyzw ACC, vf14, vf25x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf25y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n" \
-                         "vmaddw.xyzw vf25, vf17, vf25w\n" \
-                         "vmulax.xyzw ACC, vf14, vf26x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf26y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n" \
-                         "vmaddw.xyzw vf26, vf17, vf26w\n" \
-                         "vmulax.xyzw ACC, vf14, vf27x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf27y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n" \
-                         "vmaddw.xyzw vf27, vf17, vf27w\n" \
-                         "sqc2 vf24, 0x0(%0)\n"            \
-                         "sqc2 vf25, 0x10(%0)\n"           \
-                         "sqc2 vf26, 0x20(%0)\n"           \
-                         "sqc2 vf27, 0x30(%0)\n"           \
-                         :                                 \
-                         : "r"(dst), "r"(a), "r"(b)        \
-                         : "memory")
-
 /* out = a * b * c */
 #define quatMul3(out, a, b, c)                              \
     __asm__ __volatile__("lqc2 vf29, 0x0(%1)\n"             \
@@ -298,120 +264,9 @@ static inline void lerp4(void *out, void *a, void *b, float t)
                          : "$8", "memory");
 }
 
-static inline void lerpXYZ(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
-static inline void scaleXYZ(void *out, void *t, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(t), "r"(s)
-                         : "memory");
-}
-
-static inline void subXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void mulVector(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void zeroVector(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v) : "memory");
-}
-
 static inline void clearVector(void *v)
 {
     __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(v) : "memory");
-}
-
-/* out = m * v */
-static inline void transformVector(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0(%2)\n"
-                         "lqc2 vf14, 0(%1)\n"
-                         "lqc2 vf15, 16(%1)\n"
-                         "lqc2 vf16, 32(%1)\n"
-                         "lqc2 vf17, 48(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0(%0)\n"
-                         :
-                         : "r"(out), "r"(m), "r"(v)
-                         : "memory");
-}
-
-/* The Y and Z axes of a rotation. */
-static inline void quatAxisY(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vaddy.z vf6, vf0, vf7y\n"
-        "vsubw.z vf6, vf6, vf7w\n"
-        "vsubx.y vf6, vf0, vf5x\n"
-        "vsubz.y vf6, vf6, vf5z\n"
-        "vaddz.x vf6, vf7, vf7z\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.y vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        : : "r"(out), "r"(q) : "memory");
-}
-
-static inline void quatAxisZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%0)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vmr32.xyzw vf6, vf6\n"
-        "vmul.xyzw vf8, vf6, vf4\n"
-        "vsubx.z vf6, vf0, vf5x\n"
-        "vsuby.z vf6, vf6, vf5y\n"
-        "vaddw.y vf6, vf7, vf7w\n"
-        "vsuby.x vf6, vf8, vf8y\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.z vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%1)\n"
-        : : "r"(q), "r"(out) : "memory");
 }
 
 /* v turned by q. */
@@ -493,43 +348,6 @@ static inline void rotateAndMove(void *out, void *q, void *pos, void *v)
                          : "memory");
 }
 
-/* Inverse of a rigid transform: transposed rotation, rotated negated translation. */
-static inline void invertMatrix(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         :
-                         : "r"(dst), "r"(src)
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
 /* Goes from b to a by t, along the shorter way. */
 static inline void mixQuaternions(void *out, void *a, void *b, float t)
 {
@@ -579,15 +397,6 @@ static inline void *dldEntry(unsigned int *reference)
     return table != 0 && table != DldSysUndefSymbol
                ? table->data + ((*reference >> 18) & 0xFFF) * table->type->size
                : 0;
-}
-
-static inline void addPoint(void *out, void *position, void *offset)
-{
-    __asm__ __volatile__("lqc2 vf5, 0(%1)\n"
-                         "lqc2 vf6, 0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0(%0)\n"
-                         : : "r"(out), "r"(position), "r"(offset) : "memory");
 }
 
 /* The class data of a character object, 0 for other objects. */
@@ -646,8 +455,7 @@ static inline void updateGeometry(CharacterClass *c)
         int i;
 
         for (i = 0; i < c->nodeCount; ++i)
-            VU_MUL_MATRIX((void *)(i * 64 + (int)c->x160), (void *)(i * 64 + (int)c->x15C),
-                          (void *)(i * 64 + (int)c->inverseMatrices));
+            vu0_mulMatrix((void *)(i * 64 + (int)c->x160), (void *)(i * 64 + (int)c->x15C), (void *)(i * 64 + (int)c->inverseMatrices));
     }
     if (copiesRootQuat(c))
         c->x450.q = c->nodeQuats->q;
@@ -778,11 +586,11 @@ static inline int scaledTurn(Vec4 *turn, void *motion, float frame, float ratio,
             SetQuaternionByAxisRotateVWithNoRegularize(
                 &q, (int)(angle * (ratio - 1.0f) * 32768.0f / 3.1415927f), &axis);
             MultiGlobalQuaternionToRootSkeleton(quats, &q, skeleton);
-            quatMul(turn, turn, &q);
+            vu0_quatMul(turn, turn, &q);
         }
         return 1;
     }
-    zeroVector(turn);
+    vu0_clear(turn);
     return 0;
 }
 
@@ -835,7 +643,7 @@ static inline void motionBaseQuaternion(Vec4 *out, CharacterClass *c)
         selected = &temp;
         GetMotionNodeBaseQuaternion(selected, skeleton, (Vec4 *)quats, node);
     }
-    quatMul(out, selected, &c->rootNodeQuat);
+    vu0_quatMul(out, selected, &c->rootNodeQuat);
 }
 
 static inline void quatRotF(void *out, void *quat, void *vec)
@@ -940,7 +748,7 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
         } else if (dyn == MotRootDyn_NOROOTDYNAMICS_VEL_XZSTAB) {
             mulRotF(&q, &q, t10, rx, &XUnitVector);
             mulRotF(&q, &q, t20, rz, &ZUnitVector);
-            quatMul(&c->rotation, c->rootQuat, &q);
+            vu0_quatMul(&c->rotation, c->rootQuat, &q);
         } else {
             mulRotF(&q, &q, t10, rz, &ZUnitVector);
         }
@@ -976,7 +784,7 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
 
                 SetQuaternionByAxisRotateVWithNoRegularize(
                     &turn, angle * swing * 32768.0f / 3.14159265f, axis);
-                quatMul(out, &turn, out);
+                vu0_quatMul(out, &turn, out);
                 back = -(1.0f - ratio) * 49152.0f;
                 if (angle < 0.0f)
                     back = -back;
@@ -989,7 +797,7 @@ int CalcNodeInterp(void *object, Motion *motion, void *unused, float swing)
                     __asm__("" : "+r"(unwind));
                     SetQuaternionByAxisRotateVWithNoRegularize(&turn, unwind >> 16, axis);
                 }
-                quatMul(mid, &turn, mid);
+                vu0_quatMul(mid, &turn, mid);
             }
             mixQuaternions(out, mid, out, ratio);
         } else {
@@ -1138,19 +946,19 @@ void CalcNodeQuaternionWithIK(void *object, Motion *motion, Vec4 *direction, int
                 register Vec4 *up __asm__("$5") = &context.up;
 
                 __asm__("" : "+r"(up));
-                quatAxisY(up, c->rootQuat);
+                vu0_axisY(up, c->rootQuat);
             }
             {
                 Matrix *world = &context.world;
                 register Vec4 *origin __asm__("$3");
 
                 __asm__("" : "+r"(world));
-                scaleXYZ(&opposite, direction, -1.0f);
+                vu0_scale3(&opposite, direction, -1.0f);
                 origin = position;
                 __asm__("" : "+r"(origin));
                 setGeometryMatrix(world, &c->motionQuat, origin);
                 vu0_apply(&world->r[3], world, &opposite);
-                invertMatrix(&context.inverse, world);
+                vu0_invert(&context.inverse, world);
             }
             while (count-- != 0) {
                 void (*solve)(IKContext *) = entry->solve;
@@ -1239,29 +1047,8 @@ void SetCharacterClassMotionAddSyncMode(CharacterClass *c, void *target)
 
 static inline void lerpNorm(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-    __asm__ __volatile__("lqc2 vf14, 0x0(%0)\n"
-                         "vmul.xyzw vf15, vf14, vf14\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "vrsqrt Q, vf0w, vf15x\n"
-                         "vwaitq\n"
-                         "vmulq.xyzw vf15, vf14, Q\n"
-                         "sqc2 vf15, 0x0(%0)\n"
-                         :
-                         : "r"(out)
-                         : "memory");
+    vu0_lerp4(out, a, b, t);
+    vu0_normalize4(out);
 }
 
 /* c: working copy of dst, negated when the two rotations are more than 180 degrees apart. */
@@ -1272,9 +1059,9 @@ static inline void slerpTo(Vec4 *dst, Vec4 *q, Vec4 *c, float t)
         int i;
     } dv;
 
-    dv.f = dot4(q, c);
+    dv.f = vu0_dot4(q, c);
     if (dv.i < 0)
-        scale4(c, c, -1.0f);
+        vu0_scale4(c, c, -1.0f);
     lerpNorm(dst, q, c, t);
 }
 
@@ -1300,7 +1087,7 @@ static void func_00041068(CharacterClass *c)
         if (GetMotionOptionNodeParentId(skeleton, i) >= 0)
             continue;
         GetCharacterClassOptionNodeLocalQuaternionPos(&q, &p, c, i, 1);
-        quatMul(&rot, &c->rotation, &q);
+        vu0_quatMul(&rot, &c->rotation, &q);
         pos.q = p.q;
         dq = c->x2E4 + i;
         t = c->interpRatio;
@@ -1308,7 +1095,7 @@ static void func_00041068(CharacterClass *c)
         if (t < 1.0f) {
             cq.q = dq->q;
             slerpTo(dq, &rot, &cq, t);
-            lerpXYZ(dp, &pos, dp, t);
+            vu0_lerp3(dp, &pos, dp, t);
         } else {
             dq->q = rot.q;
             dp->q = pos.q;
@@ -1496,7 +1283,7 @@ static void func_00041488(CharacterClass *c)
                 p = GetMotionOptionNodeParentId(opt, p);
                 continue;
             }
-            transformVector(&c->optionWorld[i], c->x15C[p].r, &pos);
+            vu0_apply(&c->optionWorld[i], c->x15C[p].r, &pos);
             break;
         }
     }
@@ -1592,15 +1379,15 @@ static int func_00041670(void *object, float rate, float scale)
                 vu0_add3(pos, pos, &v);
             }
         }
-        mulVector(pos, pos, size);
-        mulVector(shift, shift, size);
+        vu0_mul3(pos, pos, size);
+        vu0_mul3(shift, shift, size);
         vu0_scale3(shift, shift, c->x570);
         vu0_scale4(&c->x9E0, shift, rate);
         if ((tuning->flags38 >> 3) & 1) {
             c->x363 = scaledTurn(turn, res, frame, c->x574,
                                                 c->motionQuats, skeleton);
         } else {
-            zeroVector(turn);
+            vu0_clear(turn);
             c->x363 = 0;
         }
     } else {
@@ -1645,7 +1432,7 @@ int CharacterClassMalloc(void *ptn, CharacterClass *c, int n, int m)
         if (n > 0) {
             i = n;
             do {
-                __asm__ __volatile__("sqc2 vf0, 0(%0)" : : "r"(q) : "memory");
+                vu0_clear(q);
                 q += 16;
             } while (--i);
         }
@@ -1695,7 +1482,7 @@ int CharacterClassMalloc(void *ptn, CharacterClass *c, int n, int m)
         b = (char *)c->optionQuats;
         a = (char *)c->optionPositions;
         for (i = m - 1; i != -1; i--) {
-            __asm__ __volatile__("sqc2 vf0, 0(%0)" : : "r"(b) : "memory");
+            vu0_clear(b);
             *(s128 *)a = ZeroPoint.q;
             b += 16;
             a += 16;
@@ -1893,7 +1680,7 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
             {
                 register Vec4 *qr __asm__("$2") = &r;
                 __asm__("" : "+r"(qr));
-                quatMul(rot, qr, &localRot);
+                vu0_quatMul(rot, qr, &localRot);
             }
         } else {
             struct {
@@ -1905,7 +1692,7 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
             {
                 register Matrix *m __asm__("$3") = s.m;
                 __asm__ __volatile__("" : "+r"(m));
-                transformVector(pos, m, &localPos);
+                vu0_apply(pos, m, &localPos);
             }
             vu0_quatMul(rot, parentRot, &localRot);
         }
@@ -1928,8 +1715,8 @@ void GetCharacterClassOptionNodeGeo(Vec4 *rot, Vec4 *pos, Vec4 *scale, Character
         }
         getLocalGeometry(&r, &p, scale, motion, id, anim, rest);
         addSubGeometries(&r, &p, c, node);
-        mulVector(pp, pp, &c->scale);
-        mulVector(scale, scale, &c->scale);
+        vu0_mul3(pp, pp, &c->scale);
+        vu0_mul3(scale, scale, &c->scale);
     }
 }
 
@@ -2108,7 +1895,7 @@ static inline void resetOptionNodes(CharacterClass *c)
         int i;
 
         for (i = 0; i < n; i++) {
-            zeroVector(c->x2E4 + i);
+            vu0_clear(c->x2E4 + i);
             c->optionWorld[i].q = ZeroPoint.q;
         }
     }
@@ -2320,11 +2107,11 @@ int InitCharacterObj(void *object, CharInitParam *param)
         Vec4 up;
         Vec4 front;
 
-        transformVector(&up, &c->inverseMatrices[c->rootNode], &YUnitVector);
-        transformVector(&front, &c->inverseMatrices[c->rootNode], &ZUnitVector);
+        vu0_apply(&up, &c->inverseMatrices[c->rootNode], &YUnitVector);
+        vu0_apply(&front, &c->inverseMatrices[c->rootNode], &ZUnitVector);
         GetDifferencialQuaternionWithNoRegularize(&c->rootNodeQuat, &ZUnitVector, &front, &YUnitVector);
     } else {
-        zeroVector(&c->rootNodeQuat);
+        vu0_clear(&c->rootNodeQuat);
     }
     {
         Vector v = {tuning->x68, tuning->x6C, tuning->x70, 1.0f};
@@ -2368,9 +2155,9 @@ int InitCharacterObj(void *object, CharInitParam *param)
     c->finderSphere.q = c->xE10.q;
     c->slide.q = ZeroVector.q;
     if (hasModel)
-        mulVector(&c->x390, &c->skeleton->root, scale);
+        vu0_mul3(&c->x390, &c->skeleton->root, scale);
     else
-        mulVector(&c->x390, pos, scale);
+        vu0_mul3(&c->x390, pos, scale);
     c->x3F4 = param->xE4;
     clearVector(&c->x9E0);
     clearVector(&c->x9F0);
@@ -2393,8 +2180,8 @@ int InitCharacterObj(void *object, CharInitParam *param)
         d[1] = ZeroPoint.f[1];
         d[2] = ZeroPoint.f[2];
     }
-    zeroVector(&c->xA10);
-    zeroVector(&c->xA70);
+    vu0_clear(&c->xA10);
+    vu0_clear(&c->xA70);
     c->xA26 = 0;
     c->xA29 = 0;
     c->shiftFuncCount = 0;
@@ -2408,7 +2195,7 @@ int InitCharacterObj(void *object, CharInitParam *param)
     c->x106C = 0;
     InitTwoWayLink(c->x1060, &c->x106C);
     resetWaterStatus(c);
-    zeroVector(&c->xA00);
+    vu0_clear(&c->xA00);
     c->x4B0.q = IdentityQuaternion.q;
     c->rootOffset.q = ZeroVector.q;
     c->baseRoot.q = ZeroVector.q;
@@ -2527,11 +2314,11 @@ int InitCharacterObj(void *object, CharInitParam *param)
     c->motionQuat.q = c->rootQuat->q;
     c->x480.q = c->rootQuat->q;
     c->x590.q = c->rootQuat->q;
-    zeroVector(&c->rootTurn);
-    zeroVector(&c->x4A0);
-    zeroVector(&c->gazeQuat);
+    vu0_clear(&c->rootTurn);
+    vu0_clear(&c->x4A0);
+    vu0_clear(&c->gazeQuat);
     c->x363 = 0;
-    zeroVector(&c->x5A0);
+    vu0_clear(&c->x5A0);
     resetFallDown(c);
     c->x520 = 0;
     isysInitGroup(c->relationGroup);
@@ -2690,10 +2477,10 @@ static inline void blendQuaternion(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 
         from = &tmp;
         tmp.q = b->q;
-        dot.f = dot4(a, &tmp);
+        dot.f = vu0_dot4(a, &tmp);
         if (dot.i < 0)
-            scale4(&tmp, &tmp, -1.0f);
-        lerp4(out, a, from, t);
+            vu0_scale4(&tmp, &tmp, -1.0f);
+        vu0_lerp4(out, a, from, t);
         normalize4(out, out);
     }
 }
@@ -2732,14 +2519,14 @@ static inline void updateSphere(void *object, CharacterClass *c, CharAnim *playi
 
         if (found) {
             resourceRot(none, &sphere, 0, motion->x34, 0);
-            scale4(&sphere, &sphere, c->scale.f[1]);
-            subXYZ(&sphere, &sphere, position);
+            vu0_scale4(&sphere, &sphere, c->scale.f[1]);
+            vu0_sub3(&sphere, &sphere, position);
         } else {
             rotatePoint(&sphere, &c->sphere, turn);
         }
     }
     smooth = (Vec4 *)(&c->xE10);
-    lerp4(smooth, &sphere, smooth, c->x73C);
+    vu0_lerp4(smooth, &sphere, smooth, c->x73C);
     out = &c->finderSphere;
     if (c->sphereFunc != 0) {
         int kept =
@@ -2899,7 +2686,7 @@ static inline void moveNodes(void *object, float step, float inverseStep)
     {
         Vec4 back;
 
-        scaleXYZ(&back, position, -1.0f);
+        vu0_scale3(&back, position, -1.0f);
         rotateAndMove(&c->baseRoot, c->rootQuat, c->rootPos, &back);
     }
     interpolated = CalcNodeInterp(object, motion, position, step);
@@ -2946,7 +2733,7 @@ static inline void moveNodes(void *object, float step, float inverseStep)
         Vec4 *blended = &c->x480;
         float ratio = c->interpRatio;
 
-        quatMul(direction, direction, turn);
+        vu0_quatMul(direction, direction, turn);
         blendQuaternion(blended, direction, blended, ratio);
     }
     if (gaze) {
@@ -2961,9 +2748,9 @@ static inline void moveNodes(void *object, float step, float inverseStep)
                       3.1415927f),
                 &axis);
         } else {
-            zeroVector(&look);
+            vu0_clear(&look);
         }
-        quatMul(&look, c->rootQuat, &look);
+        vu0_quatMul(&look, c->rootQuat, &look);
         smooth = &c->gazeQuat;
         if (c->x744 < 1.0f) {
             mixQuaternions(smooth, &look, smooth, c->x744);
@@ -3014,24 +2801,6 @@ static inline void moveNodes(void *object, float step, float inverseStep)
     acceptMotionShift(object);
 }
 
-static inline float vecDistSq(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return d;
-}
-
 /* Moves a character's nodes, cloth and anime tables for the frame. */
 void ExecCharaGeometry(void *object, void *camera)
 {
@@ -3046,7 +2815,7 @@ void ExecCharaGeometry(void *object, void *camera)
     if (range >= 0.0f) {
         float limit = range * range;
 
-        if (vecDistSq(camera, c->rootPos) < limit)
+        if (vu0_distSq(camera, c->rootPos) < limit)
             runAllTables(object);
     }
     c->stepValid = 0;
@@ -3148,7 +2917,7 @@ void GetCharacterClassBaseQ(Vec4 *out, Vec4 *quats, CharacterClass *c)
         selected = &temp;
         GetMotionNodeBaseQuaternion(selected, skeleton, quats, node);
     }
-    quatMul(out, selected, &c->rootNodeQuat);
+    vu0_quatMul(out, selected, &c->rootNodeQuat);
 }
 
 void GetCharacterClassMotionTopDirection(Vec4 *out, CharacterClass *c)
@@ -3156,17 +2925,17 @@ void GetCharacterClassMotionTopDirection(Vec4 *out, CharacterClass *c)
     Vec4 q;
 
     motionBaseQuaternion(&q, c);
-    quatAxisY(out, &q);
+    vu0_axisY(out, &q);
 }
 
-void GetCharacterClassControlFrontDirection(Vec4 *out, CharacterClass *c) { quatAxisZ(out, &c->motionQuat); }
+void GetCharacterClassControlFrontDirection(Vec4 *out, CharacterClass *c) { vu0_axisZ(out, &c->motionQuat); }
 
 void GetCharacterClassMotionFrontDirection(Vec4 *out, CharacterClass *c)
 {
     Vec4 q;
 
     motionBaseQuaternion(&q, c);
-    quatAxisZ(out, &q);
+    vu0_axisZ(out, &q);
 }
 
 void GetCharacterClassControlDirection(Vec4 *out, CharacterClass *c, Vec4 *v) { rotate(out, c->rootQuat, v); }
@@ -3321,11 +3090,11 @@ int GetScalableTurnQuaternionArray(Vec4 *out, Vec4 *quats, void *resource, Skele
             SetQuaternionByAxisRotateVWithNoRegularize(
                 &q, (int)(angle * (scale - 1.0f) * 32768.0f / 3.1415927f), &axis);
             MultiGlobalQuaternionToRootSkeleton(quats, &q, skeleton);
-            quatMul(out, out, &q);
+            vu0_quatMul(out, out, &q);
         }
         return 1;
     }
-    zeroVector(out);
+    vu0_clear(out);
     return 0;
 }
 
@@ -3535,22 +3304,22 @@ void PredictMotionGeometryPotential(Vec4 *rot, Vec4 *trans, Motion *motion_, flo
     }
     GetMotionRootFloatFrame(&p0, motion, start);
     if (GetMotionRootDirInfo(&q0, motion, start) == 0) {
-        zeroVector(&q0);
+        vu0_clear(&q0);
     }
     if (end < 0.0f || frames <= end) {
         end = frames;
     }
     GetMotionRootFloatFrame(&p1, motion, end);
     if (GetMotionRootDirInfo(&q1, motion, end) == 0) {
-        zeroVector(&q1);
+        vu0_clear(&q1);
     }
     if (end < start) {
 zero:
         trans->q = ZeroVector.q;
-        zeroVector(r);
+        vu0_clear(r);
         return;
     }
-    subXYZ(trans, &p1, &p0);
+    vu0_sub3(trans, &p1, &p0);
     trans->f[3] = 0.0f;
     DivQuaternion(r, &q0, &q1);
 }
@@ -3581,7 +3350,7 @@ Vec4 *PredictMotionGeometryPotentialWithScaleElem(Vec4 *quat, Vec4 *vel_, void *
     GetMotionRootFloatFrame(&p0, m, t0);
     if (GetMotionRootDirInfo(&q0, m, t0) == 0) {
         void *q = &q0;
-        zeroVector(q);
+        vu0_clear(q);
     }
     if (t1 < 0.0f || frames <= t1) {
         end = frames;
@@ -3589,19 +3358,19 @@ Vec4 *PredictMotionGeometryPotentialWithScaleElem(Vec4 *quat, Vec4 *vel_, void *
     GetMotionRootFloatFrame(&p1, m, end);
     if (GetMotionRootDirInfo(&q1, m, end) == 0) {
         void *q = &q1;
-        zeroVector(q);
+        vu0_clear(q);
     }
     if (end < t0) {
 zero:
         vel->q = ZeroVector.q;
-        zeroVector(quat);
+        vu0_clear(quat);
     } else {
-        subXYZ(vel, &p1, &p0);
+        vu0_sub3(vel, &p1, &p0);
         vel->f[3] = 0.0f;
         DivQuaternion(quat, &q0, &q1);
     }
     scale = &((CharacterClass *)GetLayoutClass(object))->scale;
-    mulVector(vel, vel, scale);
+    vu0_mul3(vel, vel, scale);
     return scale;
 }
 
@@ -3644,7 +3413,7 @@ void GetCharacterClassMotionInterpNodeLastPosition(Vec4 *out, CharacterClass *c,
             void *position = c->rootLastPos;
             void *offset = (void *)(option * 16 + (int)c->optionLastWorld);
 
-            addPoint(out, position, offset);
+            vu0_add3(out, position, offset);
         } else {
             out->q = ((Vec4 *)(option * 16 + (int)c->optionLastWorld))->q;
         }
@@ -3657,7 +3426,7 @@ void GetCharacterClassMotionInterpNodeLastPosition(Vec4 *out, CharacterClass *c,
             out->q = c->baseRoot.q;
             break;
         default:
-            invertMatrix(&inverse, (void *)(node * 64 + (int)c->x168));
+            vu0_invert(&inverse, (void *)(node * 64 + (int)c->x168));
             out->q = inverse.r[3].q;
             break;
         }
@@ -3682,7 +3451,7 @@ int GetCharacterClassMotionPhysicalNodeID(CharacterClass *c, int node)
 void SetCharacterClassRootQuaternion(CharacterClass *c, Vec4 *q)
 {
     SetLayoutClassRootQuaternion(c, q);
-    quatMul(&c->motionQuat, c->rootQuat, &c->rootTurn);
+    vu0_quatMul(&c->motionQuat, c->rootQuat, &c->rootTurn);
 }
 
 /* The same, with the blended node rotations turned along. */
@@ -3693,7 +3462,7 @@ void SetCharacterClassRootQuaternionWithInterpolationGeometry(CharacterClass *c,
     DivQuaternion(&delta, q, c->rootQuat);
     MultiGlobalQuaternionToRootSkeleton(c->blendQuats, &delta, c->skeleton);
     SetLayoutClassRootQuaternion(c, q);
-    quatMul(&c->motionQuat, c->rootQuat, &c->rootTurn);
+    vu0_quatMul(&c->motionQuat, c->rootQuat, &c->rootTurn);
 }
 
 int GetCharacterObjMotionShiftCallBackMaxEntry(void *object)
@@ -3773,8 +3542,8 @@ int DebugDispCharacterStatus(void *object, char *name)
     Vec4 dir[2];
 
     if (strcmp(c->name, name) == 0) {
-        quatAxisZ(&dir[0], c->rootQuat);
-        quatAxisZ(&dir[1], &c->x60);
+        vu0_axisZ(&dir[0], c->rootQuat);
+        vu0_axisZ(&dir[1], &c->x60);
         return 1;
     }
     return 0;
@@ -3865,38 +3634,6 @@ int *getCollisionDisableAtDirectPlayFlag(void) { return &D_001365EC; }
 
 void GetCharacterClassMotionBaseQ(Vec4 *out, CharacterClass *c) { motionBaseQuaternion(out, c); }
 
-static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalize3(Vec4 *out, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(v) : "memory");
-}
-
-static inline void conj(Vec4 *out, Vec4 *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
-}
-
 /* Turns a node so that it points at what the collision finder hits near it. */
 void fittingwithrot(Vec4 *qs, Vec4 *rq, Vec4 *ofs, Skeleton *skeleton, int node, int idx, Vec4 *mtx, Vec4 *dir, Vec4 *range, float *h, void *opt)
 {
@@ -3915,25 +3652,25 @@ void fittingwithrot(Vec4 *qs, Vec4 *rq, Vec4 *ofs, Skeleton *skeleton, int node,
     Vec4 cpq;
 
     GetMotionNodeBasePos(&base, skeleton, qs, node);
-    transformVector(&local, mtx, &base);
-    addXYZ(&sum, ofs, &local);
-    addXYZ(&hi, &sum, range);
-    subXYZ(&lo, &sum, range);
+    vu0_apply(&local, mtx, &base);
+    vu0_add3(&sum, ofs, &local);
+    vu0_add3(&hi, &sum, range);
+    vu0_sub3(&lo, &sum, range);
     if (ClipCollisionFinder(col, &hi, &lo, opt)) {
-        scale4(&tmp, dir, base.f[1] + h[1]);
-        addXYZ(&col[4], &tmp, &col[4]);
-        subXYZ(&col[4], &col[4], ofs);
-        normalize3(&col[4], &col[4]);
-        normalize3(&ndir, &local);
+        vu0_scale4(&tmp, dir, base.f[1] + h[1]);
+        vu0_add3(&col[4], &tmp, &col[4]);
+        vu0_sub3(&col[4], &col[4], ofs);
+        vu0_normalize3(&col[4], &col[4]);
+        vu0_normalize3(&ndir, &local);
         GetDifferencialQuaternionWithNoRegularize(&dq, &col[4], &ndir, &YUnitVector);
         GetMotionNodeParentBaseQuaternion(&pq, skeleton, qs, idx);
-        conj(&cpq, &pq);
-        conj(&crq, rq);
-        quatMul(&r, &cpq, &crq);
-        quatMul(&r, &r, &dq);
-        quatMul(&r, &r, rq);
-        quatMul(&r, &r, &pq);
-        quatMul(&qs[idx], &r, &qs[idx]);
+        vu0_quatConj(&cpq, &pq);
+        vu0_quatConj(&crq, rq);
+        vu0_quatMul(&r, &cpq, &crq);
+        vu0_quatMul(&r, &r, &dq);
+        vu0_quatMul(&r, &r, rq);
+        vu0_quatMul(&r, &r, &pq);
+        vu0_quatMul(&qs[idx], &r, &qs[idx]);
     }
 }
 

@@ -1,5 +1,6 @@
 /* Fits a character's root and feet to the ground it stands on: probes the ground under the feet,
  * moves the root through the suspension and turns the bones to match. */
+#include "vu0.h"
 #include "manager/rootfitting.h"
 
 typedef struct {
@@ -121,92 +122,6 @@ static inline int dldCountFlush(unsigned int *h)
         return t->count;
     }
     return 0;
-}
-
-static inline void scaleXYZ(void *d, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(s)
-                         : "memory");
-}
-
-static inline void addXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void subXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void matInverse(void *dst, void *src)
-{
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"
-                         "vsubw.x vf25, vf0, vf0w\n"
-                         "vmulx.xyz vf28, vf24, vf25x\n"
-                         "vsub.w vf28, vf28, vf28\n"
-                         "lq $8, 0x0(%1)\n"
-                         "lq $9, 0x10(%1)\n"
-                         "lq $10, 0x20(%1)\n"
-                         "qmfc2.ni $11, vf0\n"
-                         "pextlw $12, $9, $8\n"
-                         "pextuw $13, $9, $8\n"
-                         "pextlw $14, $11, $10\n"
-                         "pextuw $15, $11, $10\n"
-                         "pcpyld $8, $14, $12\n"
-                         "pcpyud $9, $12, $14\n"
-                         "pcpyld $10, $15, $13\n"
-                         "pcpyud $11, $13, $15\n"
-                         "qmtc2.ni $8, vf24\n"
-                         "qmtc2.ni $9, vf25\n"
-                         "qmtc2.ni $10, vf26\n"
-                         "vmulax.xyzw ACC, vf24, vf28x\n"
-                         "vmadday.xyzw ACC, vf25, vf28y\n"
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n"
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"
-                         "vsub.w vf29, vf29, vf29\n"
-                         "vadd.w vf29, vf29, vf0\n"
-                         "sqc2 vf24, 0x0(%0)\n"
-                         "sqc2 vf25, 0x10(%0)\n"
-                         "sqc2 vf26, 0x20(%0)\n"
-                         "sqc2 vf29, 0x30(%0)\n"
-                         :
-                         : "r"(dst), "r"(src)
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory");
-}
-
-static inline void matApply(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(m), "r"(v)
-                         : "memory");
 }
 
 /* The repeated operands give m and quaternion the Original's registers. */
@@ -334,7 +249,7 @@ static void func_000652C8(Vec4 *out, void *object, Vec4 *plane, FitDef *def, flo
 
     __asm__("" : "+r"(self));
     quatPosToMatrixProbe(&m, *(void **)(c + 0x13C), c + 0x40);
-    matInverse(&inverse, &m);
+    vu0_invert(&inverse, &m);
     start.q = *(s128 *)(c + 0x40);
     updateMotionMatrix(*(void **)(c + 0x158), *(void **)(c + 0x154), self, c + 0x40, scale);
     {
@@ -372,10 +287,10 @@ static void func_000652C8(Vec4 *out, void *object, Vec4 *plane, FitDef *def, flo
                 Vec4 up;
                 Vec4 down;
 
-                scaleXYZ(&up, plane, reach);
-                scaleXYZ(&down, plane, -reach);
-                addXYZ(&from, foot, &up);
-                addXYZ(&to, foot, &down);
+                vu0_scale3(&up, plane, reach);
+                vu0_scale3(&down, plane, -reach);
+                vu0_add3(&from, foot, &up);
+                vu0_add3(&to, foot, &down);
                 if (ClipCollisionFinder(&hit, &from, &to, c + 0xE20) != 0 &&
                     GetGeometryPointerSurfaceSlopeDegree(&hit, &ZUnitVector) < def->slope) {
                     float d = GetPointDistanceFromPlane(plane, &hit.pos);
@@ -393,30 +308,30 @@ static void func_000652C8(Vec4 *out, void *object, Vec4 *plane, FitDef *def, flo
 
             __asm__("");
             low += def->offset;
-            scaleXYZ(&offset, plane, low);
-            addXYZ(&goal, c + 0x40, &offset);
-            matApply(&local, &inverse, &goal);
+            vu0_scale3(&offset, plane, low);
+            vu0_add3(&goal, c + 0x40, &offset);
+            vu0_apply(&local, &inverse, &goal);
             local.f[1] -= *(float *)(c + 0x6D4);
             if (*(int *)(c + 0x1134) == 0) {
                 *(int *)(c + 0x1138) = 0;
-                matApply(c + 0x1150, &m, &local);
+                vu0_apply(c + 0x1150, &m, &local);
                 *(s128 *)(c + 0x40) = goal.q;
             } else {
                 Vec4 next;
                 Vec4 ref;
 
                 next.q = local.q;
-                matApply(&ref, &inverse, c + 0x1150);
+                vu0_apply(&ref, &inverse, c + 0x1150);
                 next.f[1] =
                     GetCharSuspension1D(c + 0x1138, local.f[1], ref.f[1], local.f[1], def->unkC,
                                         0.0f, def->unk14, def->unk10, def->unk18, a, b);
                 *(float *)(c + 0x113C) = local.f[1] - ref.f[1];
                 next.f[1] += *(float *)(c + 0x6D4);
-                matApply(c + 0x40, &m, &next);
+                vu0_apply(c + 0x40, &m, &next);
             }
             if (out != 0) {
-                matApply(&local, &inverse, &start);
-                matApply(&goal, &inverse, c + 0x40);
+                vu0_apply(&local, &inverse, &start);
+                vu0_apply(&goal, &inverse, c + 0x40);
                 if (def->follow != 0) {
                     float d = goal.f[1] - local.f[1];
                     int i;
@@ -558,42 +473,6 @@ static void func_00065AA8(Vec4 *out, char *cls, Entry *list, int count)
     }
 }
 
-static inline void normalize(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(v), "r"(v)
-                         : "memory");
-}
-
-static inline void quatMul(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
 static inline void quatConjugate(void *d, void *a)
 {
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
@@ -612,7 +491,7 @@ static inline void nodePos(Vec4 *out, char *cls, void *tree, void *motion, int n
 
     GetMotionNodeBasePos(&local, tree, motion, node);
     MUL_XYZ(&local, cls + 0x90);
-    addXYZ(out, cls + 0x40, v);
+    vu0_add3(out, cls + 0x40, v);
 }
 
 /* Turns each bone toward its probed position and stores the height left over in the character's
@@ -640,46 +519,25 @@ static void func_00065DD8(Vec4 *target, char *cls, Entry *list, int count, Matri
             Vec4 parent;
 
             GetMotionNodeBaseQuaternion(&quat, tree, motion, node);
-            subXYZ(&dir, target, &base);
-            normalize(&dir);
-            subXYZ(&cur, &tip, &base);
-            normalize(&cur);
+            vu0_sub3(&dir, target, &base);
+            vu0_normalize3(&dir, &dir);
+            vu0_sub3(&cur, &tip, &base);
+            vu0_normalize3(&cur, &cur);
             GetDifferencialQuaternionWithNoRegularize(&diff, &dir, &cur, &ZUnitVector);
-            quatMul(&turned, &diff, &quat);
+            vu0_quatMul(&turned, &diff, &quat);
             GetMotionNodeBaseQuaternion(&parent, tree, motion,
                                         *(int *)(*(char **)(tree + 8) + node * 0x40 + 0x38));
             quatConjugate(&diff, &parent);
-            quatMul(motion + node * 0x10, &diff, &turned);
+            vu0_quatMul(motion + node * 0x10, &diff, &turned);
             basePos(&turned, motion, (Vec4 *)(cls + 0x40), &IdentityQuaternion, cls, end);
-            subXYZ(&dir, target, &turned);
+            vu0_sub3(&dir, target, &turned);
             dir.f[3] = 0.0f;
-            matApply(&dir, inverse, &dir);
+            vu0_apply(&dir, inverse, &dir);
             (*(float **)(cls + 0x33C))[end] = dir.f[1];
         }
         list++;
         target++;
     }
-}
-
-static inline void quatAxisY(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vaddy.z vf6, vf0, vf7y\n"
-                         "vsubw.z vf6, vf6, vf7w\n"
-                         "vsubx.y vf6, vf0, vf5x\n"
-                         "vsubz.y vf6, vf6, vf5z\n"
-                         "vaddz.x vf6, vf7, vf7z\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.y vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(q)
-                         : "memory");
 }
 
 static inline void quatToRows(void *m, void *quaternion)
@@ -717,15 +575,10 @@ static inline void quatToRows(void *m, void *quaternion)
                          : "r"(m), "r"(m), "r"(quaternion));
 }
 
-static inline void clearVec(void *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v) : "memory");
-}
-
 static inline void clearVecs(Vec4 *v, int n)
 {
     while (n-- != 0) {
-        clearVec(v);
+        vu0_clear(v);
         v++;
     }
 }
@@ -812,16 +665,16 @@ static void func_00066578(void *object, char *motion, void *unused, float a, flo
         Vec4 *up = &plane;
 
         __asm__("" : "+r"(up));
-        quatAxisY(up, c + 0x80);
-        scaleXYZ(&offset, up, -*(float *)(c + 0x6D4));
+        vu0_axisY(up, c + 0x80);
+        vu0_scale3(&offset, up, -*(float *)(c + 0x6D4));
     }
-    addXYZ(&point, c + 0x40, &offset);
+    vu0_add3(&point, c + 0x40, &offset);
     CompletePlaneD(&plane, &point);
     clearVecs(heights, *(int *)(c + 0x420));
     def = dldElem((unsigned int *)(motion + 0x2C));
     found = def;
     quatPosToMatrix(&m, c + 0x80, c + 0x40);
-    matInverse(&inverse, &m);
+    vu0_invert(&inverse, &m);
     if (found != 0) {
         func_000652C8(n != 0 ? heights : 0, object, &plane, def, a, b);
         copyRootMatrices(object);
@@ -848,9 +701,9 @@ static void func_00066578(void *object, char *motion, void *unused, float a, flo
     }
     quatToRows(&rot, *(void **)(c + 0x13C));
     __asm__("");
-    clearVec((char *)&rot + 0x30);
-    matApply(&root, &rot, c + 0x6D0);
-    subXYZ(c + 0x1150, &pos, &root);
+    vu0_clear((char *)&rot + 0x30);
+    vu0_apply(&root, &rot, c + 0x6D0);
+    vu0_sub3(c + 0x1150, &pos, &root);
 }
 
 int getIkExpressionSwBool(void) { return D_00136B98[0]; }

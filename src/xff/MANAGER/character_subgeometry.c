@@ -65,11 +65,6 @@ static inline int *dldObj(unsigned int *h)
     return (t != 0 && t != (int *)DldSysUndefSymbol) ? t : 0;
 }
 
-static inline void zero(Vec4 *v)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v) : "memory");
-}
-
 /* Two asm blocks: the Original shares the stores between two branches. */
 static inline void quatToMatrix(void *m, void *q)
 {
@@ -110,66 +105,7 @@ static inline void quatToMatrix(void *m, void *q)
 static inline void quatMatrix(Matrix *m, void *q)
 {
     quatToMatrix(m, q);
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&m->row[3]) : "memory");
-}
-
-static inline void mul3(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vmul.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void lerp3(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
-static inline void lerp4(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
-}
-
-static inline float dot4(void *a, void *b)
-{
-    float r;
-
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x0(%2)\n"
-                         "vmul.xyzw vf15, vf14, vf15\n"
-                         "vaddy.x vf15, vf15, vf15y\n"
-                         "vaddz.x vf15, vf15, vf15z\n"
-                         "vaddw.x vf15, vf15, vf15w\n"
-                         "qmfc2.ni $2, vf15\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r)
-                         : "r"(a), "r"(b)
-                         : "$2");
-    return r;
+    vu0_clear(&m->row[3]);
 }
 
 static inline void blendQuaternion(void *out, void *a, void *b, float t)
@@ -181,10 +117,10 @@ static inline void blendQuaternion(void *out, void *a, void *b, float t)
     } dot;
 
     tmp.q = ((Vec4 *)b)->q;
-    dot.f = dot4(a, &tmp);
+    dot.f = vu0_dot4(a, &tmp);
     if (dot.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
-    lerp4(out, a, &tmp, t);
+    vu0_lerp4(out, a, &tmp, t);
 }
 
 static inline void normalize4(void *out, void *in)
@@ -203,154 +139,15 @@ static inline void normalize4(void *out, void *in)
                          : "memory");
 }
 
-static inline void conjugate(void *out, void *in)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(in)
-                         : "memory");
-}
-
 static inline void zeroQuad(Vec4 *v)
 {
     __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(v) : "memory");
 }
 
-#define VU_INVERSE_MATRIX(dst, src)                        \
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n"           \
-                         "vsubw.x vf25, vf0, vf0w\n"       \
-                         "vmulx.xyz vf28, vf24, vf25x\n"   \
-                         "vsub.w vf28, vf28, vf28\n"       \
-                         "lq $8, 0x0(%1)\n"                \
-                         "lq $9, 0x10(%1)\n"               \
-                         "lq $10, 0x20(%1)\n"              \
-                         "qmfc2 $11, vf0\n"                \
-                         "pextlw $12, $9, $8\n"            \
-                         "pextuw $13, $9, $8\n"            \
-                         "pextlw $14, $11, $10\n"          \
-                         "pextuw $15, $11, $10\n"          \
-                         "pcpyld $8, $14, $12\n"           \
-                         "pcpyud $9, $12, $14\n"           \
-                         "pcpyld $10, $15, $13\n"          \
-                         "pcpyud $11, $13, $15\n"          \
-                         "qmtc2 $8, vf24\n"                \
-                         "qmtc2 $9, vf25\n"                \
-                         "qmtc2 $10, vf26\n"               \
-                         "vmulax.xyzw ACC, vf24, vf28x\n"  \
-                         "vmadday.xyzw ACC, vf25, vf28y\n" \
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n" \
-                         "vmaddw.xyzw vf29, vf0, vf28w\n"  \
-                         "vsub.w vf29, vf29, vf29\n"       \
-                         "vadd.w vf29, vf29, vf0\n"        \
-                         "sqc2 vf24, 0x0(%0)\n"            \
-                         "sqc2 vf25, 0x10(%0)\n"           \
-                         "sqc2 vf26, 0x20(%0)\n"           \
-                         "sqc2 vf29, 0x30(%0)\n"           \
-                         :                                 \
-                         : "r"(dst), "r"(src)              \
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory")
-
-#define MUL4(m, a, d)                                      \
-    __asm__ __volatile__("lqc2 vf14, 0x0(%1)\n"            \
-                         "lqc2 vf15, 0x10(%1)\n"           \
-                         "lqc2 vf16, 0x20(%1)\n"           \
-                         "lqc2 vf17, 0x30(%1)\n"           \
-                         "lqc2 vf24, 0x0(%0)\n"            \
-                         "lqc2 vf25, 0x10(%0)\n"           \
-                         "lqc2 vf26, 0x20(%0)\n"           \
-                         "lqc2 vf27, 0x30(%0)\n"           \
-                         "vmulax.xyzw ACC, vf14, vf24x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf24y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf24z\n" \
-                         "vmaddw.xyzw vf24, vf17, vf24w\n" \
-                         "vmulax.xyzw ACC, vf14, vf25x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf25y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf25z\n" \
-                         "vmaddw.xyzw vf25, vf17, vf25w\n" \
-                         "vmulax.xyzw ACC, vf14, vf26x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf26y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf26z\n" \
-                         "vmaddw.xyzw vf26, vf17, vf26w\n" \
-                         "vmulax.xyzw ACC, vf14, vf27x\n"  \
-                         "vmadday.xyzw ACC, vf15, vf27y\n" \
-                         "vmaddaz.xyzw ACC, vf16, vf27z\n" \
-                         "vmaddw.xyzw vf27, vf17, vf27w\n" \
-                         "sqc2 vf24, 0x0(%2)\n"            \
-                         "sqc2 vf25, 0x10(%2)\n"           \
-                         "sqc2 vf26, 0x20(%2)\n"           \
-                         "sqc2 vf27, 0x30(%2)\n"           \
-                         :                                 \
-                         : "r"(m), "r"(a), "r"(d)          \
-                         : "memory")
-
-/* quatToMatrix in one asm block. */
-static inline void quatToMatrixOne(void *m, void *q)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%0)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%1)\n"
-                         "sqc2 vf15, 0x10(%1)\n"
-                         "sqc2 vf16, 0x20(%1)\n"
-                         :
-                         : "r"(q), "r"(m));
-}
-
 static inline void placementMatrix(void *m, void *q, void *position)
 {
-    quatToMatrixOne(m, q);
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmove.w vf4, vf0\n"
-                         "sqc2 vf4, 0x30(%0)\n"
-                         :
-                         : "r"(m), "r"(position)
-                         : "memory");
-}
-
-static inline void localDirZ(void *out, void *q)
-{
-    __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
-                         "vmul.xyzw vf5, vf4, vf4\n"
-                         "vmr32.xyzw vf6, vf4\n"
-                         "vmul.xyzw vf7, vf6, vf4\n"
-                         "vmr32.xyzw vf6, vf6\n"
-                         "vmul.xyzw vf8, vf6, vf4\n"
-                         "vsubx.z vf6, vf0, vf5x\n"
-                         "vsuby.z vf6, vf6, vf5y\n"
-                         "vaddw.y vf6, vf7, vf7w\n"
-                         "vsuby.x vf6, vf8, vf8y\n"
-                         "vsub.w vf6, vf0, vf0\n"
-                         "vadd.w vf5, vf0, vf0\n"
-                         "vmulw.xyz vf6, vf6, vf5w\n"
-                         "vaddw.z vf6, vf6, vf0w\n"
-                         "sqc2 vf6, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(q)
-                         : "memory");
+    vu0_quatToRotation(m, q);
+    vu0_setTrans(m, position);
 }
 
 /* quatToMatrix plus a zero translation row. */
@@ -388,39 +185,9 @@ static inline void quat2mtx(Vec *m, float *q)
     __asm__ __volatile__("sqc2 vf0, 0(%0)" : : "r"(m) : "memory");
 }
 
-#define XFORM(v, m, d)                                          \
-    __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"                  \
-                         "lqc2 vf14, 0x0(%1)\n"                 \
-                         "lqc2 vf15, 0x10(%1)\n"                \
-                         "lqc2 vf16, 0x20(%1)\n"                \
-                         "lqc2 vf17, 0x30(%1)\n"                \
-                         "vmulax.xyzw ACC, vf14, vf8x\n"        \
-                         "vmadday.xyzw ACC, vf15, vf8y\n"       \
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"       \
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"       \
-                         "sqc2 vf10, 0x0(%2)\n"                 \
-                         :                                      \
-                         : "r"(v), "r"(m), "r"(d)               \
-                         : "memory")
-
 /* The Original computes element addresses as index offset + base. */
 #define VEC_AT(arr, i) ((void *)((i) * 16 + (int)(arr)))
 #define MTX_AT(arr, i) ((void *)((i) * 64 + (int)(arr)))
-
-static inline void lerp4Out(Vec4 *out, Vec4 *a, Vec4 *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b), "f"(t), "r"(out)
-                         : "$8", "memory");
-}
 
 static inline void quatInterp(Vec4 *out, Vec4 *a, Vec4 *b, float t)
 {
@@ -433,10 +200,10 @@ static inline void quatInterp(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     Vec4 *tp = &tmp;
 
     tmp.q = b->q;
-    d.f = dot4(a, tp);
+    d.f = vu0_dot4(a, tp);
     if (d.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
-    lerp4Out(out, a, tp, t);
+    vu0_lerp4(out, a, tp, t);
     normalize4(out, out);
 }
 
@@ -454,19 +221,11 @@ static inline void quatInterpTo(Vec4 *out, Vec4 *a, Vec4 *b, float t)
     Vec4 *s = a;
 
     tmp.q = b->q;
-    d.f = dot4(s, tp);
+    d.f = vu0_dot4(s, tp);
     if (d.i < 0)
         vu0_scale4(&tmp, &tmp, -1.0f);
-    lerp4Out(o, s, tp, t);
+    vu0_lerp4(o, s, tp, t);
     normalize4(o, o);
-}
-
-static inline float squareRoot(float v)
-{
-    float r;
-
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
 }
 
 #define CLAMP1(v) ((v) < -1.0f ? -1.0f : (1.0f < (v) ? 1.0f : (v)))
@@ -515,7 +274,7 @@ void AddCharacterClassOptionNodeSubGeometry(Vec4 *rot, Vec4 *pos, SubCharacter *
         fv = &v[2];
         GetMotionOptionNodeFloatFrame(&v[0], fv, w, motion, id, node->frame);
         vu0_sub3(fv, fv, iv);
-        conjugate(iq, iq);
+        vu0_quatConj(iq, iq);
         vu0_quatMul(rot, rot, iq);
         vu0_add3(pos, pos, fv);
         vu0_quatMul(rot, rot, &v[0]);
@@ -544,7 +303,7 @@ static void func_00048658(Vec *q, Vec *a, Vec *b, Skeleton *sk, Vec *rq, int i)
     quat2mtx(m, VEC_AT(rq, i));
     iosMulCurrentMatrixR((float *)m);
     iosGetCurrentMatrix((float *)m);
-    VU_INVERSE_MATRIX((float *)inv, (float *)m);
+    vu0_invert((float *)inv, (float *)m);
     vu0_apply(va, (float *)inv, VEC_AT(a, i));
     vu0_apply(vb, (float *)inv, VEC_AT(b, i));
     vu0_normalize3(va, va);
@@ -555,7 +314,7 @@ static void func_00048658(Vec *q, Vec *a, Vec *b, Skeleton *sk, Vec *rq, int i)
     }
     qi = *(q + i);
     GetDifferencialQuaternionWithNoRegularize(qi, va, dir, &YUnitVector);
-    localDirZ(yax, qi);
+    vu0_axisZ(yax, qi);
     GetQuaternionByAxisDirZY(qi, yax, vb);
     vu0_normalize4(qi);
     quat2mtx(m, qi);
@@ -588,20 +347,20 @@ static void func_00048A30(Skeleton *skel, Vec4 *rest, Vec4 *pose, float *pos, Ve
             } else {
                 v = dflt;
             }
-            XFORM(v, MTX_AT(mm, i), VEC_AT(a, i));
-            XFORM(&YUnitVector, MTX_AT(mm, i), VEC_AT(b, i));
+            vu0_apply(VEC_AT(a, i), MTX_AT(mm, i), v);
+            vu0_apply(VEC_AT(b, i), MTX_AT(mm, i), &YUnitVector);
         }
         GetMotionMatrix(m, 0, skel, rest, &ZeroPoint, &All1Vector);
         GetMultiLocalizeMatrix(m, m, n);
         for (i = 0; i < n; i++) {
-            XFORM(VEC_AT(a, i), MTX_AT(m, i), VEC_AT(a, i));
-            XFORM(VEC_AT(b, i), MTX_AT(m, i), VEC_AT(b, i));
+            vu0_apply(VEC_AT(a, i), MTX_AT(m, i), VEC_AT(a, i));
+            vu0_apply(VEC_AT(b, i), MTX_AT(m, i), VEC_AT(b, i));
         }
         GetMotionMatrix(m, 0, skel, quats, &ZeroPoint, &All1Vector);
         for (i = 0; i < n; i++) {
-            XFORM(VEC_AT(a, i), MTX_AT(m, i), VEC_AT(a, i));
+            vu0_apply(VEC_AT(a, i), MTX_AT(m, i), VEC_AT(a, i));
         }
-        XFORM(VEC_AT(b, i), MTX_AT(m, i), VEC_AT(b, i));
+        vu0_apply(VEC_AT(b, i), MTX_AT(m, i), VEC_AT(b, i));
         pos[3] = 1.0f;
     }
     iosUnitCurrentMatrix();
@@ -624,7 +383,7 @@ static inline void fixPose(void *pose, void *skeleton, int type)
     if (type != 0) {
         Vec4 q;
 
-        zero(&q);
+        vu0_clear(&q);
         rotateX(&q, &q, rot);
         MultiGlobalQuaternionToRootSkeleton(pose, &q, skeleton);
     }
@@ -660,7 +419,7 @@ static inline void fixPosition(Vec4 *position, int type)
         Vec4 q;
         Matrix m;
 
-        zero(&q);
+        vu0_clear(&q);
         rotateX(&q, &q, rot);
         quatMatrix(&m, &q);
         vu0_apply(position, &m, position);
@@ -675,7 +434,7 @@ static inline void fixPositions(Vec4 *position, Vec4 *delta, int type)
         Vec4 q;
         Matrix m;
 
-        zero(&q);
+        vu0_clear(&q);
         rotateX(&q, &q, rot);
         quatMatrix(&m, &q);
         vu0_apply(position, &m, position);
@@ -692,7 +451,7 @@ static inline void subtractPose(Skeleton *skeleton, Vec4 *rest, Vec4 *pose)
     for (i = 0; i < count; i++) {
         Vec4 inverse;
 
-        conjugate(&inverse, &rest[i]);
+        vu0_quatConj(&inverse, &rest[i]);
         vu0_quatMul(&pose[i], &inverse, &pose[i]);
     }
 }
@@ -736,7 +495,7 @@ static int func_00048F90(Vec4 *position, Vec4 *delta, Vec4 *quats, MotionReferen
                 zeroQuad(&moved);
             }
             if (blend < 1.0f) {
-                lerp3(lastMove, &move, lastMove, blend);
+                vu0_lerp3(lastMove, &move, lastMove, blend);
                 move.q = lastMove->q;
             } else {
                 lastMove->q = move.q;
@@ -744,9 +503,9 @@ static int func_00048F90(Vec4 *position, Vec4 *delta, Vec4 *quats, MotionReferen
             lastDelta->q = moved.q;
             if (weight < 1.0f) {
                 vu0_scale3(&move, lastMove, weight);
-                mul3(&move, &move, scale);
+                vu0_mul3(&move, &move, scale);
                 vu0_scale3(&moved, lastDelta, weight);
-                mul3(&moved, &moved, scale);
+                vu0_mul3(&moved, &moved, scale);
             }
             {
                 Matrix m;
@@ -784,7 +543,7 @@ static int func_00048F90(Vec4 *position, Vec4 *delta, Vec4 *quats, MotionReferen
             int j;
 
             for (j = 0; j < count; j++)
-                zero(&pose[j]);
+                vu0_clear(&pose[j]);
         }
         if (blend < 1.0f) {
             for (i = 0; i < count; i++) {
@@ -884,8 +643,8 @@ static inline void moveBranch(Matrix *mats, char *dirty, Skeleton *skeleton, int
     int child = node->child;
     Matrix local;
 
-    MUL4(m, from, &local);
-    MUL4(&local, to, m);
+    vu0_mulMatrix(&local, from, m);
+    vu0_mulMatrix(m, to, &local);
     dirty[index] = 0;
     if (sibling >= 0)
         func_0004B668(mats, dirty, skeleton, sibling, from, to);
@@ -941,13 +700,13 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
             Vec4 front;
             Matrix *toNode = &inverse;
 
-            VU_INVERSE_MATRIX(toNode, &now);
+            vu0_invert(toNode, &now);
             vu0_apply(&to, &mats[best], &positions[best]);
             vu0_apply(&to, toNode, &to);
             vu0_normalize3(&to, &to);
             vu0_normalize3(&from, &skeleton->nodes[best].offset);
             turnBetween(&turn, &to, &from);
-            localDirZ(&front, &turn);
+            vu0_axisZ(&front, &turn);
             GetQuaternionByAxisDirZY(&turn, &front, &fronts[index]);
             normalize4(&turn, &turn);
             vu0_quatMul(&quats[index], &quats[index], &turn);
@@ -955,7 +714,7 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
             if (moveOthers) {
                 int child = skeleton->nodes[index].child;
 
-                VU_INVERSE_MATRIX(toNode, &before);
+                vu0_invert(toNode, &before);
                 for (; child >= 0; child = skeleton->nodes[child].sibling) {
                     if (child != best) {
                         Matrix *to = (Matrix *)(index * sizeof(Matrix) + (int)mats);
@@ -964,8 +723,8 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
                         int grandchild = ((BoneNode *)(offset + (int)skeleton->nodes))->child;
                         Matrix local;
 
-                        MUL4(m, toNode, &local);
-                        MUL4(&local, to, m);
+                        vu0_mulMatrix(&local, toNode, m);
+                        vu0_mulMatrix(m, to, &local);
                         dirty[child] = 0;
                         if (grandchild >= 0)
                             moveBranch(mats, dirty, skeleton, grandchild, toNode, &mats[index]);
@@ -975,7 +734,7 @@ static void func_00049C60(Skeleton *skeleton, int index, Matrix *mats, char *dir
         }
     } else {
         if (dirty[index] != 0) {
-            conjugate(&turn, &bases[index]);
+            vu0_quatConj(&turn, &bases[index]);
             vu0_quatMul(&turn, &turn, &targets[index]);
             normalize4(&turn, &turn);
             vu0_quatMul(&turn, &rests[index], &turn);
@@ -1024,14 +783,14 @@ static int func_0004A5F8(void *mats, void *quats, Skeleton *skeleton, void *scal
         }
     }
     if (blend < 1.0f) {
-        lerp3(lastMove, &move, lastMove, blend);
+        vu0_lerp3(lastMove, &move, lastMove, blend);
         move.q = lastMove->q;
     } else {
         lastMove->q = move.q;
     }
     if (moveScale < 1.0f)
         vu0_scale3(&move, lastMove, moveScale);
-    mul3(&move, &move, scale);
+    vu0_mul3(&move, &move, scale);
     if (motion->resource != 0) /* always true; the Original tests it */ {
         int count = skeleton->count;
         Vec4 rest[count];
@@ -1146,7 +905,7 @@ static void func_0004AFA8(Vec4 *pose, Skeleton *node, Gaze *gaze)
     {
         register float len __asm__("$f0");
 
-        len = squareRoot(y * y + x * x);
+        len = vu0_sqrt(y * y + x * x);
         turn = full * 8.0f / 6.2831853f;
         r = len;
         i--;
@@ -1165,7 +924,7 @@ static void func_0004AFA8(Vec4 *pose, Skeleton *node, Gaze *gaze)
         GetMotionNodeIntFrameDirectResource(&rest, motion, i, 0);
         GetMotionNodeIntFrameDirectResource(&a, motion, i, dir + 1);
         GetMotionNodeIntFrameDirectResource(&b, motion, i, next + 1);
-        conjugate(&inv, &rest);
+        vu0_quatConj(&inv, &rest);
         vu0_quatMul(&a, &inv, &a);
         vu0_quatMul(&b, &inv, &b);
         quatInterp(&a, &a, &IdentityQuaternion, w);
@@ -1223,8 +982,8 @@ static int func_0004B668(Matrix *mats, char *flags, Skeleton *tree, int i, Matri
     int child = node->child;
     Matrix tmp;
 
-    MUL4(m, m0, &tmp);
-    MUL4(&tmp, m1, m);
+    vu0_mulMatrix(&tmp, m0, m);
+    vu0_mulMatrix(m, m1, &tmp);
     flags[i] = 0;
     if (sibling >= 0)
         func_0004B668(mats, flags, tree, sibling, m0, m1);
