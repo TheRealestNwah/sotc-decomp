@@ -10,6 +10,8 @@
    declared in the Original's spill-slot order. charrootdyn_slidecollision and
    charrootdyn_detectCharEdge are declared with their float parameters where the Original
    passes them. */
+#include "vu0.h"
+
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
 
@@ -124,57 +126,6 @@ static inline void quatPosMatrix(Vec4 *out, void *q, void *pos)
                          : : "r"(out), "r"(pos));
 }
 
-#define VU_INVERSE_MATRIX(dst, src) \
-    __asm__ __volatile__("lqc2 vf24, 0x30(%1)\n" \
-                         "vsubw.x vf25, vf0, vf0w\n" \
-                         "vmulx.xyz vf28, vf24, vf25x\n" \
-                         "vsub.w vf28, vf28, vf28\n" \
-                         "lq $8, 0x0(%1)\n" \
-                         "lq $9, 0x10(%1)\n" \
-                         "lq $10, 0x20(%1)\n" \
-                         "qmfc2 $11, vf0\n" \
-                         "pextlw $12, $9, $8\n" \
-                         "pextuw $13, $9, $8\n" \
-                         "pextlw $14, $11, $10\n" \
-                         "pextuw $15, $11, $10\n" \
-                         "pcpyld $8, $14, $12\n" \
-                         "pcpyud $9, $12, $14\n" \
-                         "pcpyld $10, $15, $13\n" \
-                         "pcpyud $11, $13, $15\n" \
-                         "qmtc2 $8, vf24\n" \
-                         "qmtc2 $9, vf25\n" \
-                         "qmtc2 $10, vf26\n" \
-                         "vmulax.xyzw ACC, vf24, vf28x\n" \
-                         "vmadday.xyzw ACC, vf25, vf28y\n" \
-                         "vmaddaz.xyzw ACC, vf26, vf28z\n" \
-                         "vmaddw.xyzw vf29, vf0, vf28w\n" \
-                         "vsub.w vf29, vf29, vf29\n" \
-                         "vadd.w vf29, vf29, vf0\n" \
-                         "sqc2 vf24, 0x0(%0)\n" \
-                         "sqc2 vf25, 0x10(%0)\n" \
-                         "sqc2 vf26, 0x20(%0)\n" \
-                         "sqc2 vf29, 0x30(%0)\n" \
-                         : : "r"(dst), "r"(src) \
-                         : "$8", "$9", "$10", "$11", "$12", "$13", "$14", "$15", "memory")
-
-static inline void addXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void subXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 static inline void scaleXYZW(void *v, float s0)
 {
     register float s __asm__("$4") = s0;
@@ -183,15 +134,6 @@ static inline void scaleXYZW(void *v, float s0)
                          "vmulx.xyzw vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(v), "r"(s) : "memory");
-}
-
-static inline void scaleXYZ(void *out, void *a, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(s) : "memory");
 }
 
 static inline float lengthSquareXZ(void *a)
@@ -307,7 +249,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
             charrootdyn_getPlaneYFittingVector(&L.mv, GetGeometryPointerSurfacePlane(gp), &L.mv);
         }
         scaleXYZW(&L.mv, dt);
-        addXYZ(pos, pos, &L.mv);
+        vu0_add3(pos, pos, &L.mv);
     }
     slideRes = charrootdyn_addSlideElement(cls + 0xAB0, pos, cls + 0xAB0, pos, cls, *(float *)(parent + 0x84),
                                            *(float *)(parent + 0x88), 0.7f, dt);
@@ -318,8 +260,8 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
     charrootdyn_acceptMotionRootOffset(&L.root, cls, dt);
     if (vcol != 0) {
         f = *(float *)(cls + 0xE0C);
-        addXYZ(&L.u.s.a, prev, &L.off);
-        addXYZ(&L.u.s.b, pos, &L.off);
+        vu0_add3(&L.u.s.a, prev, &L.off);
+        vu0_add3(&L.u.s.b, pos, &L.off);
         if (edge != 0) {
             if (*(signed char *)(cls + 0xAA0) != 0) {
                 GetCollisionEdgeLinkDBVWallFinder(edge, db);
@@ -334,10 +276,10 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
             }
             charrootdyn_setkeepcolhitstatus(cls, &L.u.s.r[2], L.u.s.r, &L.u.s.r[3], &L.u.s.r[4], f);
         }
-        subXYZ(prev, &L.u.s.r[1], &L.off);
-        subXYZ(pos, L.u.s.r, &L.off);
+        vu0_sub3(prev, &L.u.s.r[1], &L.off);
+        vu0_sub3(pos, L.u.s.r, &L.off);
     } else {
-        addXYZ(pos, pos, &L.root);
+        vu0_add3(pos, pos, &L.root);
     }
     charrootdyn_restoreposition(pos, id, quat, pos, cls + 0x700, *(int *)(cls + 0x124) != 0 && hit == 0 && slideRes == 0 && windRes == 0);
     y = ((float *)geom)[1] + L.off.f[1];
@@ -365,7 +307,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
         goto unparent;
     }
     GetGeometryPointerPosition(&L.u.l.landPos, L.u.l.g);
-    addXYZ(&L.u.l.landPos, &L.u.l.landPos, geom);
+    vu0_add3(&L.u.l.landPos, &L.u.l.landPos, geom);
     gpOn = *(int *)(cls + 0x124);
     if (gpOn != 0) {
         GetGeometryPointerPosition(&L.u.l.gpPos, gp);
@@ -383,7 +325,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
         L.u.l.c1.f[1] += oy;
         if ((float)ClipCollisionFinderWithKeep(&L.u.l.k, &L.u.l.c0, &L.u.l.c1, db, mn) != 0.0f) {
             if (charrootdyn_getLandingSurface(L.u.l.g2, db, &L.u.l.k, &L.u.l.k, negm - *(float *)(cls + 0x3D8)) != 0) {
-                addXYZ(&L.u.l.v, &L.u.l.g2[4], geom);
+                vu0_add3(&L.u.l.v, &L.u.l.g2[4], geom);
                 ret = ClipCollisionFinderWithKeep(&L.u.l.k2, pos, &L.u.l.v, db, ((float *)geom)[1] <= *(float *)(cls + 0xE0C) ? ((float *)geom)[1] : *(float *)(cls + 0xE0C));
                 pos->q = L.u.l.v.q;
                 if (ret != 0) {
@@ -403,8 +345,8 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
         }
         ParentLayoutObj(id, L.u.l.g);
         charrootdyn_getGPPlaneInfo(cls, L.u.l.g);
-        scaleXYZ(&L.u.l.k, GetGeometryPointerSurfacePlane(L.u.l.g), -radius);
-        addXYZ(&L.u.l.d, pos, &L.u.l.k);
+        vu0_scale3(&L.u.l.k, GetGeometryPointerSurfacePlane(L.u.l.g), -radius);
+        vu0_add3(&L.u.l.d, pos, &L.u.l.k);
         if (ClipCollisionFinder(&L.u.l.e, pos, &L.u.l.d, db) != 0) {
             charrootdyn_setHColFindStatus(cls, &L.u.l.e, 0.0f);
         }
@@ -415,7 +357,7 @@ void xz(void *id, float *interpIn, s128 *vel, int vcol, int wind, float t, float
     if ((*(unsigned int *)(parent + 0x68) >> 23) & 1) {
         GetGeometryPointerPosition(&L.u.l.k, gp);
         quatPosMatrix(L.u.m.mat, *(void **)(cls + 0x13C), *(void **)(cls + 0x134));
-        VU_INVERSE_MATRIX(L.u.m.inv, L.u.m.mat);
+        vu0_invert(L.u.m.inv, L.u.m.mat);
         charrootdyn_detectCharEdge(cls + 0x5F0, gp, &L.u.l.k, db, 100.0f, 0, L.u.m.inv);
     }
     charrootdyn_getNipPlaneStatus(cls + 0xFD0, cls, gp);

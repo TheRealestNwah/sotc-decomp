@@ -1,5 +1,6 @@
 /* The MANAGER swim Source group (swim .. motrootdyn_startswim). */
 
+#include "vu0.h"
 #include "manager/swim.h"
 
 extern s128 ZeroPoint;
@@ -61,33 +62,6 @@ static inline void rotatePoint(void *out, void *point, void *quaternion)
                          : : "r"(out), "r"(point), "r"(quaternion));
 }
 
-static inline void addXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void subXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void scaleXYZW(void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v), "r"(s) : "memory");
-}
-
 void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float vt, int wind)
 {
     struct {
@@ -133,15 +107,15 @@ void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float
     q = quat;
     { register s128 t asm("v1") = *vel; /* The laundered operand keeps the velocity store based on cls, not on $v0. */
     rotatePointR(&L.mv, ({ char *pp = cls + 0x6F0; __asm__("" : "+r"(pp)); pp; }), q, *(s128 *)(cls + 0x6F0) = t); }
-    scaleXYZW(&L.mv, dt);
-    addXYZ(pos, pos, &L.mv);
+    vu0_mulBy4(&L.mv, dt);
+    vu0_add3(pos, pos, &L.mv);
     if (wind != 0)
         windRes = charrootdyn_addWindDynamicsToRoot(cls, *(float *)(cls + 0x3EC), dt);
     charrootdyn_getRegularColFinderPosition(finder, cls, q, pos);
     charrootdyn_getCollisionDB(db, *(char **)(cls + 0xE38) + *(short *)(cls + 0x370) * 4, id, finder, cls + 0x4D0, parent, radius);
     acc = 0.0f;
     if (charrootdyn_getWaterStatus(cls, L.w, *(char **)(cls + 0xE38) + *(short *)(cls + 0x370) * 4, db, pos, -*(float *)(cls + 0x3DC)) != 0) {
-        subXYZ(L.d, pos, last);
+        vu0_sub3(L.d, pos, last);
         d = L.d[1] - L.w[1];
         if (acc < d) {
             if (1.5f < d) {
@@ -165,12 +139,12 @@ void swim(int id, s128 *last, s128 *vel, int vcol, float unused, float dt, float
     *(float *)(cls + 0xB30) += acc * dt;
     ((float *)pos)[1] += *(float *)(cls + 0xB30) * dt;
     rotatePoint(&L.off, cls + 0xE00, quat);
-    addXYZ(&L.a, prev, &L.off);
-    addXYZ(&L.b, pos, &L.off);
+    vu0_add3(&L.a, prev, &L.off);
+    vu0_add3(&L.b, pos, &L.off);
     if (charrootdyn_HslidecollisionCB(&L.r, &L.a, &L.b, &ZeroVector, db, func_0006BE30, 0, 0, 0, *(float *)(cls + 0xE0C), 0.01f) != 0) {
         charrootdyn_setkeepcolhitstatus(cls, &L.r.q20, &L.r, &L.r.q30, &L.r.q40, *(float *)(cls + 0x3E4));
-        subXYZ(prev, &L.r.q10, &L.off);
-        subXYZ(pos, &L.r, &L.off);
+        vu0_sub3(prev, &L.r.q10, &L.off);
+        vu0_sub3(pos, &L.r, &L.off);
         hit = 1;
     }
     charrootdyn_restoreposition(pos, id, quat, pos, last, !hit && (windRes ? 0 : still));
