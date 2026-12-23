@@ -104,7 +104,6 @@ extern s128 *GetGeometryPointerSurfacePlane(void *);
 extern void setAttainmentPosAndDir(void *, void *, void *);
 extern int ClipCollisionDirectCallBackOneObj(void *, void *, void *, void *, int, int, void *, int);
 extern long nico_GetGeometryPointerAttr(void *);
-extern int T_000CB4D0(void *);
 extern char *GetScriptAnimationClass(int);
 extern int GetWaterSurfacePositionY(float *, float *, void *, float, float);
 extern void setDischargeParam(int, void *, float, float);

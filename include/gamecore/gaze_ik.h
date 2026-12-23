@@ -123,8 +123,6 @@ extern void calcMoveQuaternion(void *, void *, void *, float);
 extern void GetAdjustQuaternion(void *, void *, float);
 extern void GetLimitationQuaternion(void *, void *, float);
 extern void getTurnAndPitchFromDir(void *, float *, float *);
-extern int func_00127A48(int, char *);
-extern void func_00127AC8(float *, void *, float *, int, char *);
 
 void initBuriesIKWork(void *obj, void *param, BuriesIKWork *w);
 void nico_gazeHeadIK4(GazeIK *w);

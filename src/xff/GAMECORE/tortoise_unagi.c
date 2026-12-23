@@ -4,9 +4,17 @@
 
 #define FADE -0.05f
 
+extern int ScriptAnimationObjDef_TTS_PLS_CHARGE;
+extern int SkelFocusDef_BOSS_HEAD;
+extern int *isysGroupForFirst(char *, int);
+extern int *isysGroupForNext(int *, int);
+extern void isysGroupForExit(int, int);
+extern void isysRequestDeleteObj(void *);
+
 static void func_000C9DA0(int obj, int unused, int node);
 static void func_000CA9F0(char *w);
 static void func_000CB3A8(void *obj, char *out);
+static int T_000CB4D0(void *surface);
 static void func_000CB608(void);
 static void func_000CB658(char *o);
 static int func_000CBF88(void *actor, int select, unsigned int *h);
@@ -381,6 +389,20 @@ static void func_000CA9F0(char *w)
     }
 }
 
+/* Unloads the objects of the group. */
+static void T_000CAA50(void)
+{
+    int *g;
+    int last = 0;
+
+    for (g = isysGroupForFirst(gcGlobalVar + 0x304, 0); g != 0; g = isysGroupForNext(g, 0)) {
+        last = *g;
+        unloadObj(last);
+    }
+    if (last != 0)
+        isysGroupForExit(last, 0);
+}
+
 void SCRTortoiseShoot(void *character)
 {
     RequestCharacterMotionShiftFunc(character, D_000CB500);
@@ -715,6 +737,40 @@ static void func_000CB3A8(void *obj, char *out)
         *(long *)(out + 0x41B8) = nico_GetGeometryPointerAttr(buf);
         *(int *)(out + 0x41B0) = 1;
     }
+}
+
+static int T_000CB4D0(void *surface)
+{
+    return (*GetCollisionDBAttributeAdr(surface) & 0x3F0) == 0x160;
+}
+
+static void T_000CB500(int obj)
+{
+    char *w = GetSCRCharaAIWorkPtr();
+
+    func_000C9DA0(obj, *(int *)(*(char **)(w + 0x408C) + 0x134), SkelFocusDef_BOSS_HEAD);
+}
+
+static void T_000CB538(int obj)
+{
+    char *w = GetSCRCharaAIWorkPtr();
+    int l = _SCRSetupLWSWithTargetNodeParent(ScriptAnimationObjDef_TTS_PLS_CHARGE, obj, SkelFocusDef_BOSS_HEAD);
+
+    *(int *)(w + 0x41D0) = l;
+    _SCRStartLWS(l, -1, 3, 0);
+}
+
+static void T_000CB598(void)
+{
+    isysRequestDeleteObj(*(void **)(GetSCRCharaAIWorkPtr() + 0x41D0));
+}
+
+static int T_000CB5B8(void *obj)
+{
+    void *boss = SCRGetFirstObj(gcGlobalVar + 0x2B8);
+
+    if (boss && *(int *)(GetSCRCharaAIWorkPtr(boss) + 0x41D8) == 0)
+        isysRequestDeleteObj(obj);
 }
 
 static void func_000CB608(void)

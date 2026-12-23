@@ -93,7 +93,8 @@ extern float calcAngleTime(float angle, float a, float b, float c);
 extern float calcMoveAngle(int, float, float, float, float);
 extern float calcProgRotRatio(float, float, float, float, float);
 extern LineData *getLineDataByAreaIdx(int, short, int);
-extern int func_000FE618();
+extern const float RO_001813F0;
+static int func_000FE618(char *p);
 
 static int chkAttainWay(char *obj, float *out, float *rot, char *l, float r, float *m, float *dir, s128 *pos,
                         float *end);
@@ -897,4 +898,15 @@ int moveCtrlWallJudgeFunc(void *col, char *w)
     if (__builtin_fabsf(GetPlaneSlopeDegree(plane)) <= *(float *)(w + 0x40))
         return 0;
     return 1;
+}
+
+/* Resets the obstacle point to "none"; the callers pass its result on, though nothing is returned. */
+static int func_000FE618(char *p)
+{
+    float *v = (float *)p;
+
+    v[4] = RO_001813F0;
+    v[5] = RO_001813F0;
+    v[6] = RO_001813F0;
+    v[7] = 1.0f;
 }
