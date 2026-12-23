@@ -1,4 +1,4 @@
-/* Parked: 55 of 417 words differ, with -fno-strict-aliasing (set for this
+/* Parked: 32 of 417 words differ, with -fno-strict-aliasing (set for this
  * file in config/ee_cflags.json); same length and frame. Clips the segment
  * a-b against one collision triangle: plane from the plane cache (the body
  * of GetCollisionDBPlane), signed distances of both ends, the crossing
@@ -8,14 +8,17 @@
  * What shaped it: hit and bnd declared after the plane inline (they reuse
  * its slots), s and t as separate floats, the S/T result as one r
  * variable, pos = &out->pos set above the last branch, and the two
- * 0.0005 thresholds biased one ulp low.
- * Stand-ins, not the real source: the "+r" asm on plane (the Original
- * copies the cache entry to $a0 for the two distance asms) and the opaque
- * zero (the Original reloads 0.0 for the second distance test only).
- * Remaining: the cache entry and the node index swap $s0/$s1, the layout
- * pointer is in $t3 not $a3 (which reorders the func_0009AE78 argument
- * setup), vp and pe1 swap $s2/$s6 in the S/T part, the s/t stores sit
- * below the -0.00002 load, and kind = 3 is stored through $v0. */
+ * 0.0005 thresholds biased one ulp low. planeDist is two asm, the first
+ * without a clobber, so cse forgets the 0.0 and the second distance test
+ * reloads it as the Original does. The unused asm input of entry after the
+ * first computePlane gives entry $s0 and the node index $s1.
+ * Stand-in, not the real source: the "+r" asm on plane (the Original
+ * copies the cache entry to another register for the distance asms).
+ * Remaining: the layout pointer is in $t3 not $a3 and the packed word in
+ * $a3 not $v1 (which reorders the func_0009AE78 argument setup), vp and
+ * pe1 swap $s2/$s6 in the S/T part, the s/t stores sit above the -0.00002
+ * load, and kind = 3 is stored through $v1. func_000A0DE8.c is the sphere
+ * version of this function with the same helpers. */
 #ifdef NONMATCHING
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; } Vec4;
@@ -87,6 +90,7 @@ static inline float *getPlane(CollisionReference *reference)
         if (cache->flags[shapeIndex] != 0) goto end;
         func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
         computePlane(entry, v);
+        __asm__("" : : "r"(entry));
         mc = cache; mi = shapeIndex;
     } else {
         CollisionResource *resource = layout->collision->resource;
@@ -208,17 +212,18 @@ static inline int getSTPos(float *s, float *t, CollisionReference *reference, Ve
 static inline float planeDist(float *plane, float *p)
 {
     float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
+    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
+                         "lqc2 vf6, 0x0(%1)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
                          "vmul.xyz vf6, vf5, vf6\n"
                          "vaddax.x ACC, vf0, vf6x\n"
                          "vmadday.x ACC, vf7, vf6y\n"
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "vaddw.x vf6, vf6, vf5w\n"
-                         "qmfc2.ni $2, vf6\n"
+                         : : "r"(plane), "r"(p));
+    __asm__ __volatile__("qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(plane), "r"(p) : "$2");
+                         : "=f"(d) : : "$2");
     return d;
 }
 
@@ -317,7 +322,6 @@ int ClipCollisionDB(Hit *out, Vec4 *a, Vec4 *b, CollisionReference *reference)
     d1 = planeDist(plane, (float *)b);
     {
         float zero = 0.0f;
-        __asm__("" : "+f"(zero));
         if (zero < d1) {
             return 0;
         }
