@@ -1,18 +1,6 @@
-/* Parked: 2226 of 3666 words differ with -fno-strict-aliasing (set for this file in
- * config/ee_cflags.json; 3616 without). Same length as the Original (3666 words), frame 0xE0.
- * The texture-transfer resolver: it walks the pending texture requests, allocates VRAM for
- * each (texAlloc) and builds the GS transfer packets per pixel format, retrying when
- * allocation fails. The request-type switch is on (u32)type with an extra `case 2: break;`,
- * which gives the Original's test order (1, 0, default). texFreeCheck reads w->tex[i] itself,
- * so &w->tex[0] stays live past the loop and is spilled like the Original's. The single-object
- * retry loop is a goto loop. u32 direct = 0x50000000 is created first, so fp holds 0x30000000
- * as in the Original. Two empty asm barriers in texTransBuild, only on the single-object paths
- * (i == 0 && id == 0x20000000), keep the psm 19 and 20 arms' store tails unmerged as in the
- * Original; they stand in for the real cause, a different register allocation of the
- * 0x50-0x53, 0xE and 0x10000001 constants in those arms. Remaining: arm 19 keeps four stores
- * the Original shares, srl t2,t3,1 is hoisted into a beq delay slot, and every texSetTrans
- * loads its constants in a different order (the Original loads 0x51 first). */
-#ifdef NONMATCHING
+/* Resolves the pending texture requests of every layer: allocates VRAM for each texture, builds the
+ * GS packets that transfer and select it, and frees the VRAM once nothing refers to it. When VRAM
+ * runs out it is reset and the allocation is tried again. */
 typedef unsigned long u64;
 typedef unsigned int u32;
 
@@ -180,7 +168,10 @@ typedef struct TexRect {
     int y1;
 } __attribute__((aligned(16))) TexRect;
 
-typedef struct { int shift; int b, c; } TF;
+typedef struct {
+    int shift;
+    int b, c;
+} TF;
 extern TF D_00136280[];
 extern float D_00136270;
 extern TexTransReq **B_00148A04;
@@ -194,22 +185,24 @@ extern void vramFree(VramBlock *block);
 extern void vramReset(void);
 extern void func_00030388(void);
 
-#define GS_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld) \
-    ((u64)(tbp) | ((u64)(tbw) << 14) | ((u64)(psm) << 20) | ((u64)(tw) << 26) | \
+#define GS_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)              \
+    ((u64)(tbp) | ((u64)(tbw) << 14) | ((u64)(psm) << 20) | ((u64)(tw) << 26) |         \
      ((u64)(th) << 30) | ((u64)(tcc) << 34) | ((u64)(tfx) << 35) | ((u64)(cbp) << 37) | \
      ((u64)(cpsm) << 51) | ((u64)(csm) << 55) | ((u64)(csa) << 56) | ((u64)(cld) << 61))
-#define GS_TEX1(lcm, mxl, mmag, mmin, mtba, l, k) \
+#define GS_TEX1(lcm, mxl, mmag, mmin, mtba, l, k)                               \
     ((u64)(lcm) | ((u64)(mxl) << 2) | ((u64)(mmag) << 5) | ((u64)(mmin) << 6) | \
      ((u64)(mtba) << 9) | ((u64)(l) << 19) | ((u64)(k) << 32))
-#define GS_MIPTBP(tbp1, tbw1, tbp2, tbw2, tbp3, tbw3) \
+#define GS_MIPTBP(tbp1, tbw1, tbp2, tbw2, tbp3, tbw3)                                \
     ((u64)(tbp1) | ((u64)(tbw1) << 14) | ((u64)(tbp2) << 20) | ((u64)(tbw2) << 34) | \
      ((u64)(tbp3) << 40) | ((u64)(tbw3) << 54))
-#define GS_TEST(ate, atst, aref, afail, date, datm, zte, ztst) \
+#define GS_TEST(ate, atst, aref, afail, date, datm, zte, ztst)                     \
     ((u64)(ate) | ((u64)(atst) << 1) | ((u64)(aref) << 4) | ((u64)(afail) << 12) | \
      ((u64)(date) << 14) | ((u64)(datm) << 15) | ((u64)(zte) << 16) | ((u64)(ztst) << 17))
-#define GS_BITBLTBUF(sbp, sbw, spsm, dbp, dbw, dpsm) \
+#define GS_BITBLTBUF(sbp, sbw, spsm, dbp, dbw, dpsm)                              \
     ((u64)(sbp) | ((u64)(sbw) << 16) | ((u64)(spsm) << 24) | ((u64)(dbp) << 32) | \
      ((u64)(dbw) << 48) | ((u64)(dpsm) << 56))
+
+extern void memprintf(const char *fmt, ...);
 
 #define PREF(p) __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(p))
 
@@ -313,8 +306,10 @@ static inline int texAlloc(TexTransWork *w, int i)
         work->pkt[1] = 0;
         work->pkt[0] = 0;
     }
-    if (work->pkt[0] == 0 && work->pkt[1] == 0)
-        { int r = texVramAlloc(&w->info[i], tex); return r == -1 ? 3 : 0; }
+    if (work->pkt[0] == 0 && work->pkt[1] == 0) {
+        int r = texVramAlloc(&w->info[i], tex);
+        return r == -1 ? 3 : 0;
+    }
     return work->pkt[slot] == 0 ? 1 : 2;
 }
 
@@ -362,9 +357,10 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
     TexHdr *tex = w->tex[i];
     int slot = w->slot[i];
     TexWork *work = tex->work;
-    u64 *dma = w->dma + i * 2;
+    u64 *dma = w->dma;
     TexInfo *info = &w->info[i];
 
+    dma += i * 2;
     switch (res) {
     case 0: {
         TransPkt *p;
@@ -401,10 +397,8 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
                     break;
                 case 19:
                     texSetTrans(q++, tbp, tw >> 1, th >> 1, 0, addr);
-                    if (i == 0 && id == 0x20000000) __asm__ __volatile__("");
                     break;
                 case 20:
-                    if (i == 0 && id == 0x20000000) __asm__ __volatile__("");
                     texSetTrans(q++, tbp, tw >> 1, th >> 2, 0, addr);
                     break;
                 }
@@ -414,8 +408,8 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
             info->tbp[lv] = tbp;
             info->tbw[lv] = (tw >> 6) ? (tw >> 6) : 1;
             tbp += texTbpSize(tw, th, info->psm);
-            tw >>= 1;
             addr += size;
+            tw >>= 1;
             th >>= 1;
         }
         work->pkt[slot] = (TexPkt *)q;
@@ -443,9 +437,10 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
         case 1:
         case 2:
         case 10:
-            tex0 = GS_TEX0(info->tbp[0], info->tbw[0], info->psm, info->tw, info->th, 1, prm->tfx, 0, 0, 0, 0, 0);
-            t->tex0 = tex0;
+            tex0 = GS_TEX0(info->tbp[0], info->tbw[0], info->psm, info->tw, info->th, 1, prm->tfx,
+                           0, 0, 0, 0, 0);
             t->tex0b = tex0;
+            t->tex0 = tex0;
             break;
         case 19:
         case 20:
@@ -454,20 +449,23 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
         case 44:
             tex0 = GS_TEX0(info->tbp[0], info->tbw[0], info->psm, info->tw, info->th, 1, prm->tfx,
                            tw3->clutBlock->base, 0, 0, 0, 1);
-            t->tex0 = tex0;
             t->tex0b = tex0;
+            t->tex0 = tex0;
             break;
         }
         t->tex1Addr = slot ? 0x15 : 0x14;
-        t->tex1 = GS_TEX1(0, info->mip - 1, prm->mmag, prm->mmin, 0, prm->l, (int)(prm->k * D_00136270));
+        t->tex1 =
+            GS_TEX1(0, info->mip - 1, prm->mmag, prm->mmin, 0, prm->l, (int)(prm->k * D_00136270));
         t->miptbp1Addr = slot ? 0x35 : 0x34;
         if (info->mip >= 2)
-            t->miptbp1 = GS_MIPTBP(info->tbp[1], info->tbw[1], info->tbp[2], info->tbw[2], info->tbp[3], info->tbw[3]);
+            t->miptbp1 = GS_MIPTBP(info->tbp[1], info->tbw[1], info->tbp[2], info->tbw[2],
+                                   info->tbp[3], info->tbw[3]);
         else
             t->miptbp1 = 0;
         t->miptbp2Addr = slot ? 0x37 : 0x36;
         if (info->mip >= 5)
-            t->miptbp2 = GS_MIPTBP(info->tbp[4], info->tbw[4], info->tbp[5], info->tbw[5], info->tbp[6], info->tbw[6]);
+            t->miptbp2 = GS_MIPTBP(info->tbp[4], info->tbw[4], info->tbp[5], info->tbw[5],
+                                   info->tbp[6], info->tbw[6]);
         else
             t->miptbp2 = 0;
         t->testAddr = slot ? 0x48 : 0x47;
@@ -488,12 +486,13 @@ static inline void texTransBuild(TexTransWork *w, int i, int res, TexRect *rect,
 
         PREF(t);
         *t = *src;
+        t->tex0Addr = slot ? 7 : 6;
         t->tex1Addr = slot ? 0x15 : 0x14;
         t->miptbp1Addr = slot ? 0x35 : 0x34;
         t->miptbp2Addr = slot ? 0x37 : 0x36;
         t->testAddr = slot ? 0x48 : 0x47;
         t->vif3[1] = slot ? 0x6C0203F6 : 0x6C0203F4;
-        t->tex0Addr = t->tex0bAddr = slot ? 7 : 6;
+        t->tex0bAddr = slot ? 7 : 6;
         work->pkt[slot] = t;
         *dma = ((u64)(u32)t << 32) | id;
         break;
@@ -537,39 +536,30 @@ typedef union TexLocals {
     } s;
 } TexLocals;
 
-static const TexRes texResInit = { { 3, 3 } };
-
-static inline void texTransSingle(TexTransWork *w, TexRect *rect, TexRect *tmp)
+static inline int texAllocRetry(TexTransWork *w, int i)
 {
     int res;
-    TexWork *work;
 
-    texGetInfo(&w->info[0], w->tex[0]);
-retry:
-    res = texAlloc(w, 0);
-    if (res != 3)
-        goto done;
-    vramReset();
-    func_00030388();
-    goto retry;
-done:
-    work = w->tex[0]->work;
-    tmp->x0 = work->u;
-    tmp->y0 = work->v;
-    tmp->x1 = 0;
-    tmp->y1 = 0;
-    *rect = *tmp;
-    texTransBuild(w, 0, res, rect, 0x20000000);
-    texFreeCheck(w, 0);
+    do {
+        res = texAlloc(w, i);
+        if (res == 3) {
+            vramReset();
+            func_00030388();
+        }
+    } while (res == 3);
+    return res;
 }
 
 void texTransResolve(void)
 {
     TexLocals lv;
+    TexHdr *tex;
     TexTransReq *req;
     int layer;
     TexTransWork *w;
 
+    if (0) /* compiled out, but the Original keeps the string */
+        memprintf("_DEBUG_TEX_ not define");
     w = iosAllocPacketPtrPath1(0x100);
     isysObjWaitSema();
     for (layer = 0; layer < B_00148A0C; layer++) {
@@ -595,20 +585,20 @@ void texTransResolve(void)
                     w->slot[0] = 0;
                     w->slot[1] = 1;
                     w->flags = req->param;
-                    lv.m.res = texResInit;
+                    lv.m.res = (TexRes){{3, 3}};
                     texGetInfo(&w->info[0], w->tex[0]);
                     texGetInfo(&w->info[1], w->tex[1]);
-                retry2:
-                    lv.m.res.res[0] = texAlloc(w, 0);
-                    if (lv.m.res.res[0] != 3) {
-                        lv.m.res.res[1] = texAlloc(w, 1);
-                        if (lv.m.res.res[1] != 3)
-                            goto done2;
+                    while (1) {
+                        lv.m.res.res[0] = texAlloc(w, 0);
+                        if (lv.m.res.res[0] != 3) {
+                            lv.m.res.res[1] = texAlloc(w, 1);
+                            if (lv.m.res.res[1] != 3)
+                                break;
+                        }
+                        vramReset();
+                        func_00030388();
+                        continue;
                     }
-                    vramReset();
-                    func_00030388();
-                    goto retry2;
-                done2:
                     {
                         TexWork *a = w->tex[0]->work;
                         TexWork *b = w->tex[1]->work;
@@ -631,7 +621,22 @@ void texTransResolve(void)
                     w->tex[1] = 0;
                     w->slot[0] = 0;
                     w->flags = req->param;
-                    texTransSingle(w, &lv.s.rect, &lv.s.tmp);
+                    {
+                        int res;
+                        TexWork *work;
+
+                        texGetInfo(&w->info[0], w->tex[0]);
+                        res = texAllocRetry(w, 0);
+                        tex = w->tex[0];
+                        work = tex->work;
+                        lv.s.tmp.x0 = work->u;
+                        lv.s.tmp.y0 = work->v;
+                        lv.s.tmp.x1 = 0;
+                        lv.s.tmp.y1 = 0;
+                        lv.s.rect = lv.s.tmp;
+                        texTransBuild(w, 0, res, &lv.s.rect, 0x20000000);
+                        texFreeCheck(w, 0);
+                    }
                 } else if (req->obj[1] != 0) {
                     w->dma = (u64 *)req->dma;
                     w->obj[0] = req->obj[1];
@@ -640,7 +645,22 @@ void texTransResolve(void)
                     w->tex[1] = 0;
                     w->slot[0] = 1;
                     w->flags = req->param;
-                    texTransSingle(w, &lv.s.rect, &lv.s.tmp);
+                    {
+                        int res;
+                        TexWork *work;
+
+                        texGetInfo(&w->info[0], w->tex[0]);
+                        res = texAllocRetry(w, 0);
+                        tex = w->tex[0];
+                        work = tex->work;
+                        lv.s.tmp.x0 = work->u;
+                        lv.s.tmp.y0 = work->v;
+                        lv.s.tmp.x1 = 0;
+                        lv.s.tmp.y1 = 0;
+                        lv.s.rect = lv.s.tmp;
+                        texTransBuild(w, 0, res, &lv.s.rect, 0x20000000);
+                        texFreeCheck(w, 0);
+                    }
                 }
                 break;
             case 2:
@@ -650,4 +670,3 @@ void texTransResolve(void)
     }
     isysObjSignalSema();
 }
-#endif
