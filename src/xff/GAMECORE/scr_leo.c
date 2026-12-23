@@ -313,7 +313,7 @@ void nowLoadingScript(void)
             SpriteMenuSetDispFlagAll(th, D_0017ABCC);
         if (D_0017ABCC != 0 || SpriteMenuIsFadeCheckAllLayer(th))
             t = texAnimationOne(mop, t, gcGlobalVar.realDelta);
-        sm->draw(th, 0, 0, 0, gcGlobalVar.realDelta);
+        PS2_CALL(sm->draw, th, 0, 0, 0, gcGlobalVar.realDelta);
         sm->flush(th);
         prev = D_0017ABCC;
         scrRun();

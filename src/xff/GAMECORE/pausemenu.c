@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gc_global.h"
 
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
@@ -233,7 +234,7 @@ void pauseMenuScript(SpriteParam *parameters)
     pm.cancel = 0;
     pm.result = local.result;
     while (!pauseMenuStep(thread, menu, &pm)) {
-        menu->exec(thread, gcGlobalVar.realDelta, pm.ready ? pm.input : 0, (void (*)(void))pauseMenuPad, &pm);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, pm.ready ? pm.input : 0, (void (*)(void))pauseMenuPad, &pm);
         menu->draw(thread);
         scrRun();
     }

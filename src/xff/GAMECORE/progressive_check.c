@@ -1,5 +1,6 @@
 /* The GAMECORE progressive check Source group (progressiveCheckPad, progressive_check_script). */
 
+#include "port.h"
 #include "gamecore/progressive_check.h"
 
 extern GV gcGlobalVar;
@@ -109,7 +110,7 @@ void progressive_check_script(SpriteParam *parameters)
             st.mode = 0;
             st.start = (*(GcGlobal *)&gcGlobalVar).time - 3.0f + 1.0f;
         }
-        menu->exec(thread, (*(GcGlobal *)&gcGlobalVar).speed, ready | 4, progressiveCheckPad, &st);
+        PS2_CALL(menu->exec, thread, (*(GcGlobal *)&gcGlobalVar).speed, ready | 4, progressiveCheckPad, &st);
         menu->draw(thread);
         scrRun();
     }

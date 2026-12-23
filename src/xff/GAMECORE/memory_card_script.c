@@ -1485,7 +1485,7 @@ void memoryCardSaveScript(SpriteParam *parameters)
     _gameFlagCls(0x1A);
     gameModeSet(1);
     while (!saveMenuStep(thread, menu, &B_0018AF98)) {
-        menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
     }
@@ -1525,13 +1525,13 @@ void memoryCardLoadScript(SpriteParam *parameters)
     do {
         loadMapUpdateScroll();
         done = loadMenuStep(thread, menu, &B_0018AF98);
-        menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
     } while (!done);
     if (B_0018AF98.result != 0) {
         while (SpriteMenuIsFadeCheckAllLayer(thread)) {
-            menu->exec(thread, gcGlobalVar.realDelta, 0, 0, 0);
+            PS2_CALL(menu->exec, thread, gcGlobalVar.realDelta, 0, 0, 0);
             menu->draw(thread);
             scrRun();
         }

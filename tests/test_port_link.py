@@ -9,6 +9,7 @@ from tools.port_link import (
     import_block,
     read_nm,
     same_address,
+    signatures,
     stubs,
 )
 
@@ -65,6 +66,19 @@ def test_coff_statics_and_calls(tmp_path):
     path.write_bytes(data)
     externalize(path, {"_local"})
     assert coff_statics(path.read_bytes()) == {}
+
+
+def test_signatures_come_from_the_definitions():
+    ir = """
+define dso_local void @f(ptr noundef %0, float noundef %1, i64 noundef %2) #0 {
+  store ptr @s, ptr %0
+}
+define internal i32 @s(float noundef %0) #0 {
+}
+define internal void @unused() #0 {
+}
+"""
+    assert signatures([ir]) == ({"f": "v:ifl", "s": "i:f", "unused": "v:"}, {"s"})
 
 
 def test_address_names_stand_for_the_same_address():

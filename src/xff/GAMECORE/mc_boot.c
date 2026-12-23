@@ -1,3 +1,4 @@
+#include "port.h"
 #include "gc_global.h"
 #include "gamecore/mc_boot.h"
 #include "gamecore/script_main.h"
@@ -309,7 +310,7 @@ void bootmccheck(void *arg)
             SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(th, RO_0017D080, RO_0017D048, B_0018A4DC);
             break;
         }
-        menu->exec(th, gcGlobalVar.realDelta, 1, 0, 0);
+        PS2_CALL(menu->exec, th, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(th);
         scrRun();
     } while (loop);

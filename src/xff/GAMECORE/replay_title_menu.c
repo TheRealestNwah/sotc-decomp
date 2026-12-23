@@ -529,7 +529,7 @@ void ReplayInScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180950);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, replayInMenuPad, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, replayInMenuPad, rp);
         if (ReplayInCheck(thread, rp)) {
             break;
         }
@@ -559,7 +559,7 @@ void ReplayPauseScript(SpriteParam *parameters)
     layer = MakeStrHashValue(name);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_001809A0)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, replayPausePad, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, replayPausePad, rp);
         if (replayPauseStep(thread, rp)) {
             break;
         }
@@ -613,7 +613,7 @@ void ReplayRetryScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_001809E8);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, replayRetryPad, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, replayRetryPad, rp);
         if (ReplayRetryCheck(thread, rp)) {
             break;
         }
@@ -642,7 +642,7 @@ void ReplayEndScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_001809F8)));
     layer = MakeStrHashValue(RO_001809F8);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, replayEndPad, rp), !replayEndStep(thread, rp)) {
+    while (PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, replayEndPad, rp), !replayEndStep(thread, rp)) {
         menu->draw(thread);
         scrRun();
     }
@@ -685,7 +685,7 @@ void ReplayOverBGScript(SpriteParam *parameters)
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180A58)), 1);
     while (1) {
         rp->busy = 1;
-        menu->exec(thread, gcGlobalVar.speed, 1, 0, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, 0, rp);
         if (ReplayOverBGCheck(thread, rp)) {
             break;
         }
@@ -733,7 +733,7 @@ void ReplayOverAlertScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180A08);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_001809B8)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, replayOverAlertPad, rp);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 1, replayOverAlertPad, rp);
         if (ReplayOverAlertCheck(thread, rp)) {
             break;
         }
@@ -1351,7 +1351,7 @@ void titlemenu(SpriteParam *parameters)
             flags = 0;
         }
         if (D_0017B278 == 0 && getFadeValue() == 0.0f) {
-            menu->exec(thread, gcGlobalVar.speed, flags, 0, 0);
+            PS2_CALL(menu->exec, thread, gcGlobalVar.speed, flags, 0, 0);
         }
         if (D_0017B27C == 0) {
             drawTitleMenuShade(menu->layers[layer].fade);
@@ -1361,7 +1361,7 @@ void titlemenu(SpriteParam *parameters)
     }
     SpriteMenuSetDispFlagAll(thread, 0);
     while (SpriteMenuIsFadeCheckAllLayer(thread)) {
-        menu->exec(thread, gcGlobalVar.speed, 0, 0, 0);
+        PS2_CALL(menu->exec, thread, gcGlobalVar.speed, 0, 0, 0);
         drawTitleMenuShade(menu->layers[layer].fade);
         menu->draw(thread);
         scrRun();
