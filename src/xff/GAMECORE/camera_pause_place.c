@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/camera_pause_place.h"
 
 typedef struct {
@@ -77,86 +78,10 @@ static void update_hit_region_camera_place_status(char *c, char *cam, void *x, f
 static void update_on_boss_col_attr_camera_place_status(char *c, char *arg1, float dt);
 static void reset_on_boss_col_attr_camera_place_status();
 
-static inline void quatToMatrix(Vec4 *m, float *q)
-{
-    __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
-                         "lqc2 vf11, 0x0(%1)\n"
-                         "vmr32.w vf14, vf0\n"
-                         "vmr32.w vf15, vf0\n"
-                         "vmr32.w vf16, vf0\n"
-                         "vopmula.xyz ACC, vf11, vf12\n"
-                         "vmadd.xyz vf11, vf0, vf0\n"
-                         "vmadd.xyz vf10, vf11, vf12\n"
-                         "vmul.xyz vf13, vf11, vf10\n"
-                         "vopmula.xyz ACC, vf11, vf10\n"
-                         "vmaddw.xyz vf15, vf10, vf11w\n"
-                         "vmsubw.xyz vf16, vf10, vf11w\n"
-                         "vopmula.xyz ACC, vf13, vf12\n"
-                         "vmadd.xyz vf17, vf13, vf12\n"
-                         "vopmula.xyz ACC, vf15, vf12\n"
-                         "vmadd.xyz vf15, vf0, vf0\n"
-                         "vsub.xyz vf14, vf12, vf17\n"
-                         "vmove.yz vf17, vf14\n"
-                         "vmove.y vf14, vf16\n"
-                         "vmove.y vf16, vf15\n"
-                         "vmove.y vf15, vf17\n"
-                         "vmove.z vf14, vf15\n"
-                         "vmove.z vf15, vf16\n"
-                         "vmove.z vf16, vf17\n"
-                         "sqc2 vf14, 0x0(%0)\n"
-                         "sqc2 vf15, 0x10(%0)\n"
-                         "sqc2 vf16, 0x20(%0)\n"
-                         : : "r"(m), "r"(q) : "memory");
-}
-
 /* The second, unused operand ranks the pointer first for $v0, as in the Original. */
 static inline void setUnitW(float *v)
 {
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(v), "r"(v) : "memory");
-}
-
-static inline void vecSub(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-
-static inline void vecAdd(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
-static inline float distanceXZ(Vector *a, Vector *b)
-{
-    float distance;
-    __asm__ __volatile__(
-        "lqc2 vf5, 0(%1)\n"
-        "lqc2 vf6, 0(%2)\n"
-        "vsub.xyzw vf7, vf5, vf6\n"
-        "vmul.xz vf7, vf7, vf7\n"
-        "vaddz.x vf7, vf7, vf7z\n"
-        "vsqrt Q, vf7x\n"
-        "vwaitq\n"
-        "cfc2 $2, $vi22\n"
-        "mtc1 $2, %0\n"
-        : "=f"(distance) : "r"(a), "r"(b) : "$2");
-    return distance;
 }
 
 static inline char *dldResolve(unsigned int *h)
@@ -225,18 +150,18 @@ void doit_camera_pause_rise(PauseRise *s, int *g, void *arg)
         Vec4 *out = m;
 
         __asm__("" : "+r"(out)); /* keeps the matrix address out of a saved register, as in the Original */
-        quatToMatrix(out, quat);
+        vu0_quatToRotation(out, quat);
         setUnitW(m[3]);
     }
     iosApplyRotMatrix(fwd, m[0], ZUnitVector);
     iosApplyRotMatrix(up, m[0], YUnitVector);
     CAM_get_camera_position_by_look_at(pos, fwd, s->look, len);
-    vecSub(dir, pos, s->look);
+    vu0_sub3(dir, pos, s->look);
     dir[1] = 0.0f;
     if (GAMEUTIL_check_and_get_normalize_vector(dir, &dist, dir) == 1 && dist > s->maxDist) {
-        vecSub(ofs, pos, s->look);
-        vecScale(ofs, ofs, s->maxDist / dist);
-        vecAdd(pos, s->look, ofs);
+        vu0_sub3(ofs, pos, s->look);
+        vu0_scale3(ofs, ofs, s->maxDist / dist);
+        vu0_add3(pos, s->look, ofs);
     }
     set_camera_parameter_cameraman(arg, pos, fwd, up, s->fov);
     if (s->state == 2 && RO_00181008 <= s->time)
@@ -267,7 +192,7 @@ void init_camera_pause_rise(PauseRiseSetup *work, char *camera)
     work->height = *(float *)(camera + 0x1534);
     work->unknown3C = 0.0f;
     work->last = parameters->last;
-    work->distance = distanceXZ(&parameters->position, &parameters->target);
+    work->distance = vu0_distXZ(&parameters->position, &parameters->target);
     work->viewAngle = get_view_angle_camera_view_angle_cntrl(camera + 0x1538);
 }
 
