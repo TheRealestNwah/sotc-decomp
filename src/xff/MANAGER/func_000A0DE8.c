@@ -5,9 +5,10 @@
  * collision triangle and fills the hit record and the plane (w less radius).
  * Returns 1 for a hit, 0 for a miss and 2 when the triangle is out of reach.
  * What shaped it:
- * - getPlane is GetCollisionDBPlane's body; the unused asm input of entry
- *   after the first computePlane gives entry $s0 and the node index $s1, and
- *   the "+r" on plane keeps the Original's copy of the entry (stand-ins).
+ * - getPlane is GetCollisionDBPlane's body with a separate entry variable
+ *   and return in each arm, so plane stays its own register. The unused
+ *   asm input of entry after the first computePlane gives entry $s0 and
+ *   the node index $s1 (stand-in).
  * - planeDist is two asm: the first has no clobber, so cse forgets the 0.0
  *   and the Original's second mtc1 $zero appears.
  * - sphereFar returns the comparison from both arms (li 1 in each arm, movz
@@ -80,37 +81,35 @@ static inline float *getPlane(CollisionReference *reference)
     int nodeIndex = (reference->packed >> 24) & 0x7F;
     int shapeIndex = reference->packed & 0xFFFFFF;
     LayoutClass *layout = GetLayoutClass(reference->object);
-    float *entry;
-    PlaneCache *mc;
-    int mi;
     int v[4];
     int aux[4];
     int v2[4];
     int aux2[8];
     if (__builtin_expect((int)reference->packed < 0, 1)) {
         PlaneCache *cache = (PlaneCache *)((char *)((CollisionModel *)layout->runtime.model)->nodes + nodeIndex * 0x60 + 0x30);
-        entry = (float *)&cache->values[shapeIndex];
-        if (cache->flags[shapeIndex] != 0) goto end;
-        func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
-        computePlane(entry, v);
+        float *entry = (float *)&cache->values[shapeIndex];
+        if (cache->flags[shapeIndex] == 0) {
+            func_000999E0(v, aux, layout, nodeIndex, shapeIndex);
+            computePlane(entry, v);
         __asm__("" : : "r"(entry));
-        mc = cache; mi = shapeIndex;
+            EntryModifiedManager(cache, shapeIndex);
+        }
+        return entry;
     } else {
         CollisionResource *resource = layout->collision->resource;
         CollisionRuntime *rt;
         int plane = resource->nodes[nodeIndex].planeIndices[shapeIndex];
         PlaneCache *cache = (PlaneCache *)((char *)layout->runtime.model + 0x58);
-        entry = (float *)&cache->values[plane];
-        if (cache->flags[plane] != 0) goto end;
-        rt = &layout->runtime;
-        func_0009AE78(v2, aux2, rt->model->geometry, rt->model->nodes, rt->matrices,
-            resource->nodes, resource->vertices, &resource->planes[plane]);
-        computePlane(entry, v2);
-        mc = cache; mi = plane;
+        float *entry = (float *)&cache->values[plane];
+        if (cache->flags[plane] == 0) {
+            rt = &layout->runtime;
+            func_0009AE78(v2, aux2, rt->model->geometry, rt->model->nodes, rt->matrices,
+                resource->nodes, resource->vertices, &resource->planes[plane]);
+            computePlane(entry, v2);
+            EntryModifiedManager(cache, plane);
+        }
+        return entry;
     }
-    EntryModifiedManager(mc, mi);
-end:
-    return entry;
 }
 static inline void getST(float *s, float *t, Vec4 *a, Vec4 *b, Vec4 *p)
 {
@@ -288,7 +287,6 @@ int func_000A0DE8(Hit *out, Vec4 *nrm, Vec4 *a, Vec4 *b, CollisionReference *ref
     Vec4 *pos;
     float dsq;
 
-    __asm__("" : "+r"(plane));
     e0 = planeDist(plane, (float *)b);
     d0 = e0 - radius;
     if (0.0f <= d0)
