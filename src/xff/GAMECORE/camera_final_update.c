@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/camera_final_update.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -26,22 +27,6 @@ extern int GAMEUTIL_is_nearly_equal_zero(float, float);
 #define F(p, o) (*(float *)((char *)(p) + (o)))
 #define I(p, o) (*(int *)((char *)(p) + (o)))
 #define Q(p, o) (*(s128 *)((char *)(p) + (o)))
-static inline void scaleVector(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-static inline void addVector(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 typedef struct {
     float f[4];
 } __attribute__((aligned(16))) Vec4_func_000D80A0;
@@ -65,22 +50,6 @@ typedef struct {
     float dist;
 } CamPos;
 #define DEG 0.0174532924f
-static inline void scaleVecXYZ(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-static inline void addVecXYZ(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 extern void constructor_double_spring_interp_cntrl3D(char *, float, float);
 extern void set_param_double_spring_interp_common(char *, float, float, float, float);
 typedef unsigned int u_long128 __attribute__((mode(TI)));
@@ -140,8 +109,8 @@ void doit_camera_final_update(char *mgr, char *cam, char *mode, char *arg3, floa
             Q(cd, 0) = col[0];
         else
             Q(cd, 0) = off[0];
-        scaleVector(tmp, rot, F(cam, 0x158));
-        addVector(pos, cd, tmp);
+        vu0_scale3(tmp, rot, F(cam, 0x158));
+        vu0_add3(pos, cd, tmp);
     }
     if (CAM_get_new_look_at_posi_from_camera_posi_and_rotXY(pos, 1, pos, cd, rot, bl.rot.f[0], bl.rot.f[1], F(cam, 0x158)) == 1) {
         update_by_cam_and_look_at_posi_mode_common_camera_data(cd);
@@ -216,8 +185,8 @@ static void func_000D80A0(char *self, char *c, void *mode, int unused, float t)
     cp->yaw = yaw;
     cp->pitch = GAMEUTIL_increase_pitch(0, 0, pitch, *(float *)(self + 0x44), 1.48352980613708496093750f, -1.48352980613708496093750f);
     GAMEUTIL_get_direction_by_yaw_pitch(&cp->dir, cp->yaw, cp->pitch);
-    scaleVecXYZ(&dir, &cp->dir, cp->dist);
-    addVecXYZ(&cp->at, &cp->pos, &dir);
+    vu0_scale3(&dir, &cp->dir, cp->dist);
+    vu0_add3(&cp->at, &cp->pos, &dir);
 }
 
 void constructor_camera_final_update(char *c)
