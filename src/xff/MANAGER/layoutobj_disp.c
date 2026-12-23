@@ -6,6 +6,9 @@
 #include "port.h"
 #include "manager/layoutobj_disp.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 
 extern char *DldSysUndefSymbol;
@@ -111,6 +114,20 @@ static void func_0007A930(unsigned int vif1Stat);
 /* m times the xyz of in, plus the translation. */
 static inline void applyPoint(void *out, void *m, void *in)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(in));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(0), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -122,6 +139,7 @@ static inline void applyPoint(void *out, void *m, void *in)
                          "vmaddw.xyzw vf10, vf17, vf0w\n"
                          "sqc2 vf10, 0x0(%2)\n"
                          : : "r"(in), "r"(m), "r"(out) : "memory");
+#endif
 }
 
 static inline int dldCount(unsigned int *reference)

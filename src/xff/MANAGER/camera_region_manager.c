@@ -3,6 +3,9 @@
 #include "port.h"
 #include "object_class.h"
 #include "manager/camera_region_manager.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 #define OBJECT_REGION_MAX 50
 
@@ -61,7 +64,13 @@ void init_col_attr_table_segment(ColAttrSegment *seg)
     char buf[0x3C];
 
     if (D_00139F48 != 0) {
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        } /* set up twice */
+#else
         __asm__ __volatile__("break 0"); /* set up twice */
+#endif
         return;
     }
     n = seg->count;
@@ -184,6 +193,17 @@ int delete_object_animation_camera_region(void *obj)
 static inline float distanceSquare(float *a, float *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
                          "lqc2 vf06, 0x0(%2)\n"
                          "vsub.xyzw vf07, vf05, vf06\n"
@@ -192,6 +212,7 @@ static inline float distanceSquare(float *a, float *b)
                          "vaddz.x vf07, vf07, vf07z\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return d;
 }
 
@@ -223,7 +244,13 @@ void *get_apply_camera_region(void *obj, int type, unsigned EE_LONG key, CameraR
             continue;
         {
             register char *l2 REGPIN("$3") = layout;
+#ifdef TARGET_PC
+            {
+                { __typeof__((l2) + 0) d_; __builtin_memcpy(&d_, (char *)(l2) + 0x134, 4); l2 = d_; }
+            }
+#else
             __asm__("lw %0, 0x134(%0)" : "+r"(l2));
+#endif
             dist = distanceSquare(pos, (float *)l2);
             ASM_BARRIER_VOLATILE("");
         }

@@ -2,6 +2,9 @@
 
 #include "vu0.h"
 #include "manager/fogcol.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern FogColMan B_00148A40;
 extern unsigned char *_isysCreateObj(void *, int, int, int, int, int);
@@ -127,12 +130,22 @@ float getOutSideVectorXYZSquare(char *p)
     v.f[0] = m;
     v.f[1] = m;
     v.f[2] = m;
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(&v));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(r)); r = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf07, 0(%1)\n"
                          "vmul.xyz vf07, vf07, vf07\n"
                          "vaddy.x vf07, vf07, vf07y\n"
                          "vaddz.x vf07, vf07, vf07z\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(r) : "r"(&v));
+#endif
     return r;
 }
 

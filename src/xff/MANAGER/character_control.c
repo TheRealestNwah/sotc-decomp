@@ -4,6 +4,9 @@
 #include "port.h"
 #include "vu0_ext.h"
 #include "manager/character_control.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* A DLD data object: the table a reference's handle points into. */
 typedef struct {
@@ -282,6 +285,37 @@ static inline int dldCount(unsigned int *h)
 
 static inline void quatToMatrix(void *m, void *q)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -311,28 +345,72 @@ static inline void quatToMatrix(void *m, void *q)
                          "sqc2 vf16, 0x20(%1)\n"
                          :
                          : "r"(q), "r"(m));
+#endif
 }
 
 static inline void quatMatrix(Matrix *m, void *q)
 {
     ASM_BARRIER(""); /* one more statement gives the pointers the Original's registers */
     quatToMatrix(m, q);
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(&m->row[3]), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&m->row[3]) : "memory");
+#endif
 }
 
 static inline void placementMatrix(void *m, void *q, void *position)
 {
     quatToMatrix(m, q);
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(position));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          :
                          : "r"(m), "r"(position)
                          : "memory");
+#endif
 }
 
 static inline void rotate(void *d, void *q, void *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
@@ -361,6 +439,16 @@ static inline void rotate(void *d, void *q, void *v)
                          :
                          : "r"(q), "r"(v)
                          : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+        vu0_store((char *)(d), 10);
+    }
+#else
     __asm__ __volatile__("vmulax.xyzw ACC, vf14, vf8x\n"
                          "vmadday.xyzw ACC, vf15, vf8y\n"
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
@@ -369,6 +457,7 @@ static inline void rotate(void *d, void *q, void *v)
                          :
                          : "r"(d)
                          : "memory");
+#endif
 }
 
 /* Sets up an additional motion channel for the gaze. */
@@ -409,12 +498,19 @@ static void func_0004BC58(float *yaw, float *pitch, float *dir)
     *(s128 *)w = *(s128 *)dir;
     if (FABS(v[1]) - 1.0f < 0.0f ? FABS(v[1]) - 1.0f < -0.001f : FABS(v[1]) - 1.0f > 0.001f) {
         v[1] = 0.0f;
+#ifdef TARGET_PC
+        pv = v;
+#else
         __asm__ __volatile__("addiu %0, $29, 0x10" : "=r"(pv));
+#endif
         vu0_unit3(pv);
         *yaw = iosGetATan2fExact(v[0], v[2]) * 57.29578f;
     }
     if (FABS(w[0]) - 1.0f < 0.0f ? FABS(w[0]) - 1.0f < -0.001f : FABS(w[0]) - 1.0f > 0.001f) {
         w[0] = 0.0f;
+#ifdef TARGET_PC
+        vu0_unit3(w);
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0($29)\n"
                              "vmul.xyz vf7, vf5, vf5\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -427,6 +523,7 @@ static void func_0004BC58(float *yaw, float *pitch, float *dir)
                              :
                              : "memory");
         __asm__ __volatile__("sqc2 vf5, 0x0($29)" : : : "memory");
+#endif
         *pitch = iosGetATan2fExact(w[1], w[2]) * 57.29578f;
     }
 }

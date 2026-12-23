@@ -1,5 +1,8 @@
 /* Runs a character less often the smaller it is on the screen. */
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef float Vector[4] __attribute__((aligned(16)));
 
@@ -30,16 +33,38 @@ static inline char *resourceData(unsigned int *reference)
 
 static inline void vecSub(float *out, float *a, float *b)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(a));
+        vu0_load(5, (char *)(b));
+        vu0_sub(&VF(6), VU0_XYZW, VF(4), VF(5));
+        vu0_store((char *)(out), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "vsub.xyzw vf6, vf4, vf5\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(out), "r"(a), "r"(b) : "memory");
+#endif
 }
 
 static inline float lengthSq(float *a)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(4, (char *)(a));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(4));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        __builtin_memcpy(g2, &VF(5), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)
 "
                          "vmul.xyz vf5, vf4, vf4
@@ -53,6 +78,7 @@ static inline float lengthSq(float *a)
                          "mtc1 $2, %0
 "
                          : "=f"(r) : "r"(a) : "$2");
+#endif
     return r;
 }
 
@@ -60,17 +86,37 @@ static inline float lengthSq(float *a)
 static inline float fsqrt(float x)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        r = __builtin_sqrtf(__builtin_fabsf(x));
+    }
+#else
     __asm__ __volatile__("nop\n"
                          "nop\n"
                          "nop\n"
                          "sqrt.s %0, %1"
                          : "=f"(r) : "f"(x));
+#endif
     return r;
 }
 
 static inline float dot(float *a, float *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(4, (char *)(a));
+        vu0_load(5, (char *)(b));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        __builtin_memcpy(g2, &VF(5), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "vmul.xyz vf5, vf4, vf5\n"
@@ -79,6 +125,7 @@ static inline float dot(float *a, float *b)
                          "qmfc2.ni $2, vf5\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b) : "$2");
+#endif
     return r;
 }
 

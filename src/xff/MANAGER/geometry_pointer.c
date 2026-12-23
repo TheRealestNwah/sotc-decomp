@@ -5,6 +5,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/geometry_pointer.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* A GeometryPointer as ConvertGeometryPointerZNormalMode copies it, in
  * doublewords. */
@@ -43,10 +46,18 @@ static inline void setTransA1(Vec4 *m, Vec4 *t)
 {
     /* Pinning t to $a1 for case 7 only gives the Original's registers there. */
     register Vec4 *tt REGPIN("$5") = t;
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(tt));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(tt) : "memory");
+#endif
 }
 
 static inline void *collisionDB(GeometryPointer *g)

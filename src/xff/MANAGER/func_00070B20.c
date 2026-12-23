@@ -1,6 +1,9 @@
 /* Fog volume selection and colour blending. The blend is a local call in the Original. */
 
 #include "port.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; float f[4]; int i[4]; } Vec4;
@@ -76,6 +79,39 @@ extern void *memset(void *, int, unsigned int);
 static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
 {
     register Vec4 *q REGPIN("$4") = quat;
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(vec));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -106,12 +142,31 @@ static inline void quatRotateVector(Vec4 *out, Vec4 *quat, Vec4 *vec)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          : : "r"(vec), "r"(q));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 static inline float dot3(Vec4 *a, Vec4 *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(r)); r = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -121,6 +176,7 @@ static inline float dot3(Vec4 *a, Vec4 *b)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni %0, vf6\n"
                          : "=r"(r) : "r"(a), "r"(b));
+#endif
     return r;
 }
 
@@ -227,7 +283,13 @@ done:
             col.f[2] = w->b2 * k2;
         } else {
             pc = &col; k1 = k;
+#ifdef TARGET_PC
+            {
+                __builtin_memset((char *)(pc), 0, 16);
+            }
+#else
             __asm__ __volatile__("sq $0, 0x0(%0)" : : "r"(pc) : "memory");
+#endif
         }
         col.f[0] += w->r * k1 + tmp.r;
         if (col.f[0] > 255.0f) {
@@ -348,6 +410,17 @@ void ExecFogColMan(int cam_)
                 w = (FogWork *)GetObjWork(last, type);
                 if (w != 0 && w->enable != 0) {
                     float d;
+#ifdef TARGET_PC
+                    {
+                        vu0_load(5, (char *)(w));
+                        vu0_load(6, (char *)(&pos));
+                        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+                        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+                        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+                    }
+#else
                     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                          "lqc2 vf6, 0x0(%2)\n"
                                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -356,6 +429,7 @@ void ExecFogColMan(int cam_)
                                          "vaddz.x vf7, vf7, vf7z\n"
                                          "qmfc2.ni %0, vf7\n"
                                          : "=r"(d) : "r"(w), "r"(&pos));
+#endif
                     w->dist = d;
                     if (d < w->radius) {
                         int hit = fogVolumeHit(mtx, &pos, w);

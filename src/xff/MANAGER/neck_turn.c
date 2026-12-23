@@ -1,6 +1,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/neck_turn.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern void *DldSysUndefSymbol;
 extern void doit_motion_ik_base(IkInterest *, void *, void *, float);
@@ -50,6 +53,18 @@ static inline void *resourceModuleData(unsigned int *reference)
 static inline float vecDot(float *a, float *b)
 {
     register float r REGPIN("$2");
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(r)); r = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -59,6 +74,7 @@ static inline float vecDot(float *a, float *b)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2.ni %0, vf6\n"
                          : "=r"(r) : "r"(a), "r"(b) : "memory");
+#endif
     return r;
 }
 

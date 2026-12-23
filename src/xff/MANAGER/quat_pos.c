@@ -1,6 +1,9 @@
 /* Rotations and positions: look-at and turn limits, conversions and offsets. */
 #include "port.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -35,6 +38,40 @@ extern void iosGetStabXZVector(float *, float *);
 /* A matrix from a rotation and a position. */
 static inline void quatPosToMatrix(void *m, void *q, void *pos)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+        vu0_load(4, (char *)(pos));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -66,13 +103,20 @@ static inline void quatPosToMatrix(void *m, void *q, void *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%1)\n"
                          : : "r"(q), "r"(m), "r"(pos) : "memory");
+#endif
 }
 
 /* No "memory" clobber: with one, gcc keeps the matrix addresses in saved
  * registers where the Original recomputes them. */
 static inline void zeroRow(float *v)
 {
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(v), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(v));
+#endif
 }
 
 /* Aim the base Z axis at the ray's intersection with the target sphere. When both up and roll are supplied,
@@ -228,7 +272,13 @@ float GetTurnYAngleFromGlobalDir(float *q, float *dir)
     Vec4 inverse[4];
     float *m = matrix[0].f;
     vu0_quatToRotation(m, q);
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(matrix[3].f), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0(%0)\n" : : "r"(matrix[3].f));
+#endif
     vu0_invert(inverse, matrix);
     vu0_apply(out, inverse, dir);
     iosGetStabXZVector(st, local.f);
@@ -251,7 +301,13 @@ float GetTurnYLimitAngleFromGlobalDir(float *res, float *q, float *dir, float li
     float *yv;
     float *m = matrix[0].f;
     vu0_quatToRotation(m, q);
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(matrix[3].f), 0);
+    }
+#else
     __asm__ __volatile__("sqc2 vf0, 0(%0)\n" : : "r"(matrix[3].f));
+#endif
     vu0_invert(inverse, matrix);
     vu0_apply(out, inverse, dir);
     iosGetStabXZVector(st, local.f);
@@ -303,6 +359,18 @@ void GetQuaternionFromDir(float *out, float *from, float *to, int mode)
     float d;
     float angle;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(to));
+        vu0_load(6, (char *)(from));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
                          "lqc2 vf06, 0(%2)\n"
                          "vaddw.x vf07, vf00, vf00w\n"
@@ -312,6 +380,7 @@ void GetQuaternionFromDir(float *out, float *from, float *to, int mode)
                          "vmaddz.x vf06, vf07, vf06z\n"
                          "qmfc2 %0, vf06\n"
                          : "=r"(d) : "r"(to), "r"(from));
+#endif
 
     if (1.0f <= d) {
         vu0_clear(out);
@@ -335,6 +404,37 @@ float GetTargetLocalDir(float *out, float *q, float *dir)
     Vec4 matrix[4];
     Vec4 inverse[4];
     float *m = matrix[0].f;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "vaddw.xyz vf12, vf0, vf0w\n"
         "lqc2 vf11, 0x0(%0)\n"
@@ -365,6 +465,7 @@ float GetTargetLocalDir(float *out, float *q, float *dir)
         "sqc2 vf16, 0x20(%1)\n"
         ".set reorder\n"
         : : "r"(q), "r"(m));
+#endif
     m += 12;
     vu0_clear(m);
     vu0_invert(inverse, matrix);
@@ -381,6 +482,17 @@ float GetPlaneDistance(float *point, float *plane)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(point));
+        vu0_load(6, (char *)(plane));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(6), 3));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
                          "lqc2 vf06, 0x0(%2)\n"
                          "vmul.xyz vf07, vf05, vf06\n"
@@ -389,6 +501,7 @@ float GetPlaneDistance(float *point, float *plane)
                          "vaddw.x vf07, vf07, vf06w\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(d) : "r"(point), "r"(plane));
+#endif
     return d;
 }
 
@@ -396,6 +509,17 @@ float GetDistanceSquare(float *a, float *b)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
                          "lqc2 vf06, 0x0(%2)\n"
                          "vsub.xyzw vf07, vf05, vf06\n"
@@ -404,6 +528,7 @@ float GetDistanceSquare(float *a, float *b)
                          "vaddz.x vf07, vf07, vf07z\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return d;
 }
 
@@ -411,6 +536,16 @@ float GetDistanceSquareXZ(float *a, float *b)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), 5, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
                          "lqc2 vf06, 0x0(%2)\n"
                          "vsub.xyzw vf07, vf05, vf06\n"
@@ -418,6 +553,7 @@ float GetDistanceSquareXZ(float *a, float *b)
                          "vaddz.x vf07, vf07, vf07z\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return d;
 }
 

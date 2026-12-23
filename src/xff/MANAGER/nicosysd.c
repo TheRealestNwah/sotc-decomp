@@ -2,6 +2,9 @@
    development host. */
 #include "port.h"
 #include "manager/nicosysd.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef struct {
     int unk0;
@@ -247,7 +250,13 @@ void nicosysdRebootRequest(void)
             char path[strlen(B_00150728) + 0x20];
             iosSPrintf(path, RO_00141998, B_00150728);
             if (LoaderSysGetstat(path, &st) != 0)
+#ifdef TARGET_PC
+                {
+                    __builtin_trap(); /* break 0 */
+                }
+#else
                 __asm__ __volatile__("break 0");
+#endif
             {
                 char msg[] = "reboot";
                 LoaderStat now;
@@ -267,7 +276,12 @@ void nicosysdRebootRequest(void)
                         i -= 4;
                         /* The nop is in the Original source (delay-loop idiom): an empty loop gets the same
                            padding nops, but gcc then scales the step (-25 or -100 instead of -4). */
+#ifdef TARGET_PC
+                        {
+                        }
+#else
                         __asm__ __volatile__("nop");
+#endif
                     } while (i != -1);
                 }
             }

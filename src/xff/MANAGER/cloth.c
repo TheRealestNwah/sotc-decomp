@@ -2,6 +2,9 @@
 #include "object_class.h"
 #include "vu0.h"
 #include "manager/cloth.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* MANAGER cloths: simulation, drawing and the layout objects a chain moves. The whole file needs
  * -fno-strict-aliasing. */
@@ -126,6 +129,19 @@ static inline void skin(Vec4 *out, SkinList *l, char *mats)
     int n = l->n;
     SkinWeight *w = l->w;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(13, (char *)(&w->pt));
+        vu0_load(14, (char *)(mats + w->mat * 64));
+        vu0_load(15, (char *)(mats + w->mat * 64) + 0x10);
+        vu0_load(16, (char *)(mats + w->mat * 64) + 0x20);
+        vu0_load(17, (char *)(mats + w->mat * 64) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(13), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(13), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(13), 2));
+        vu0_madd(&VF(18), VU0_XYZW, VF(17), vu0_bc(VF(13), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf13, 0x0(%0)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -136,10 +152,25 @@ static inline void skin(Vec4 *out, SkinList *l, char *mats)
                          "vmaddaz.xyzw ACC, vf16, vf13z\n"
                          "vmaddw.xyzw vf18, vf17, vf13w\n"
                          : : "r"(&w->pt), "r"(mats + w->mat * 64));
+#endif
     if (n != 1) {
         n--;
         w++;
         while (n--) {
+#ifdef TARGET_PC
+            {
+                vu0_load(13, (char *)(&w->pt));
+                vu0_load(14, (char *)(mats + w->mat * 64));
+                vu0_load(15, (char *)(mats + w->mat * 64) + 0x10);
+                vu0_load(16, (char *)(mats + w->mat * 64) + 0x20);
+                vu0_load(17, (char *)(mats + w->mat * 64) + 0x30);
+                vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(13), 0));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(13), 1));
+                vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(13), 2));
+                vu0_madd(&VF(13), VU0_XYZW, VF(17), vu0_bc(VF(13), 3));
+                vu0_add(&VF(18), VU0_XYZW, VF(18), VF(13));
+            }
+#else
             __asm__ __volatile__("lqc2 vf13, 0x0(%0)\n"
                                  "lqc2 vf14, 0x0(%1)\n"
                                  "lqc2 vf15, 0x10(%1)\n"
@@ -151,15 +182,42 @@ static inline void skin(Vec4 *out, SkinList *l, char *mats)
                              "vmaddw.xyzw vf13, vf17, vf13w\n"
                              "vadd.xyzw vf18, vf18, vf13\n"
                                  : : "r"(&w->pt), "r"(mats + w->mat * 64));
+#endif
             w++;
         }
     }
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(out), 18);
+    }
+#else
     __asm__ __volatile__("sqc2 vf18, 0x0(%0)" : : "r"(out) : "memory");
+#endif
 }
 
 static inline void stepPoints(Vec4 *o, Vec4 *p, Vec4 *v, int n)
 {
     while (n--) {
+#ifdef TARGET_PC
+        {
+            vu0_load(10, (char *)(v));
+            vu0_load(20, (char *)(p));
+            vu0_add(&VF(10), VU0_Y, VF(10), vu0_bc(VF(3), 0));
+            vu0_add(&VF(10), VU0_XYZ, VF(10), VF(2));
+            vu0_rnext(&VF(11), VU0_X);
+            vu0_rnext(&VF(11), VU0_Y);
+            vu0_rnext(&VF(11), VU0_Z);
+            vu0_sub(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(0), 3));
+            vu0_add(&VF(11), VU0_XYZ, VF(11), VF(11));
+            vu0_sub(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(0), 3));
+            vu0_mul(&VF(11), VU0_XYZ, VF(11), vu0_bc(VF(5), 0));
+            vu0_add(&VF(10), VU0_XYZ, VF(10), VF(11));
+            vu0_mul(&VF(12), VU0_XYZ, VF(10), vu0_bc(VF(4), 0));
+            vu0_add(&VF(20), VU0_XYZ, VF(20), VF(12));
+            vu0_store((char *)(v), 10);
+            vu0_store((char *)(o), 20);
+        }
+#else
         __asm__ __volatile__("lqc2 vf10, 0x0(%0)\n"
                                  "lqc2 vf20, 0x0(%1)\n"
                              "vaddx.y vf10, vf10, vf3x\n"
@@ -177,6 +235,7 @@ static inline void stepPoints(Vec4 *o, Vec4 *p, Vec4 *v, int n)
                                  "sqc2 vf10, 0x0(%0)\n"
                                  "sqc2 vf20, 0x0(%2)\n"
                                  : : "r"(v), "r"(p), "r"(o) : "memory");
+#endif
         o++;
         p++;
         v++;
@@ -188,11 +247,20 @@ static inline void spread(Vec4 *o, int n)
     o++;
     n--;
     while (n--) {
+#ifdef TARGET_PC
+            {
+                vu0_load(20, (char *)(o));
+                vu0_mul(&VF(22), VU0_XYZ, VF(22), vu0_bc(VF(4), 0));
+                vu0_add(&VF(20), VU0_XYZ, VF(20), VF(22));
+                vu0_store((char *)(o), 20);
+            }
+#else
             __asm__ __volatile__("lqc2 vf20, 0x0(%0)\n"
                              "vmulx.xyz vf22, vf22, vf4x\n"
                              "vadd.xyz vf20, vf20, vf22\n"
                                  "sqc2 vf20, 0x0(%0)\n"
                                  : : "r"(o) : "memory");
+#endif
         o++;
     }
 }
@@ -221,6 +289,16 @@ static void func_000BBE58(Cloth *cloth, char *lc, int mode, float t0, float t1)
         grav = t0 * -14.699999f * h->gravity;
     else
         grav = 0.0f;
+#ifdef TARGET_PC
+    {
+        vu0_load(2, (char *)(ctx + 0x70));
+        { __typeof__((grav) + 0) t_ = (grav); VF(3) = vu0_bits(&t_, sizeof(t_)); }
+        { __typeof__((vel) + 0) t_ = (vel); VF(4) = vu0_bits(&t_, sizeof(t_)); }
+        { __typeof__((jitter) + 0) t_ = (jitter); VF(5) = vu0_bits(&t_, sizeof(t_)); }
+        { __typeof__((wind) + 0) t_ = (wind); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+        vu0_mul(&VF(2), VU0_XYZ, VF(2), vu0_bc(VF(6), 0));
+    }
+#else
     __asm__ __volatile__("lqc2 vf2, 0x0(%0)\n"
                          "qmtc2.ni %1, vf3\n"
                          "qmtc2.ni %2, vf4\n"
@@ -228,6 +306,7 @@ static void func_000BBE58(Cloth *cloth, char *lc, int mode, float t0, float t1)
                          "qmtc2.ni %4, vf6\n"
                          "vmulx.xyz vf2, vf2, vf6x\n"
                          : : "r"(ctx + 0x70), "r"(grav), "r"(vel), "r"(jitter), "r"(wind));
+#endif
     {
         ClothStrand *s = cloth->strands;
         int c = count;
@@ -243,9 +322,16 @@ static void func_000BBE58(Cloth *cloth, char *lc, int mode, float t0, float t1)
         grav = h->damping * t0;
     else
         grav = h->damping * 0.5f * t0;
+#ifdef TARGET_PC
+    {
+        { __typeof__((stiff) + 0) t_ = (stiff); VF(3) = vu0_bits(&t_, sizeof(t_)); }
+        { __typeof__((grav) + 0) t_ = (grav); VF(4) = vu0_bits(&t_, sizeof(t_)); }
+    }
+#else
     __asm__ __volatile__("qmtc2.ni %0, vf3\n"
                          "qmtc2.ni %1, vf4\n"
                          : : "r"(stiff), "r"(grav));
+#endif
     {
         ClothStrand *s = cloth->strands;
         ClothAnchor *a = (ClothAnchor *)h->param;
@@ -257,11 +343,20 @@ static void func_000BBE58(Cloth *cloth, char *lc, int mode, float t0, float t1)
 
             skin(&root, &a->root, *(char **)(lc + 0x15C));
             skin(o, &a->anchor, *(char **)(lc + 0x15C));
+#ifdef TARGET_PC
+        {
+            vu0_load(20, (char *)(&root));
+            vu0_load(21, (char *)(o));
+            vu0_sub(&VF(22), VU0_XYZW, VF(20), VF(21));
+            vu0_mul(&VF(22), VU0_XYZ, VF(22), vu0_bc(VF(3), 0));
+        }
+#else
         __asm__ __volatile__("lqc2 vf20, 0x0(%0)\n"
                              "lqc2 vf21, 0x0(%1)\n"
                              "vsub.xyzw vf22, vf20, vf21\n"
                              "vmulx.xyz vf22, vf22, vf3x\n"
                              : : "r"(&root), "r"(o));
+#endif
             spread(s->pts, n);
             a++;
             s++;
@@ -272,6 +367,23 @@ static void func_000BBE58(Cloth *cloth, char *lc, int mode, float t0, float t1)
 static inline float subRsqrt(Vec4 *out, Vec4 *a, Vec4 *b)
 {
     float r;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(8), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(8), VF(8));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[0]);
+        vu0_store((char *)(out), 8);
+        __builtin_memcpy(g2, &vu0_q, 4);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf8, vf5, vf6\n"
@@ -284,11 +396,26 @@ static inline float subRsqrt(Vec4 *out, Vec4 *a, Vec4 *b)
                          "cfc2.ni $2, $vi22\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(a), "r"(b), "r"(out) : "$2", "memory");
+#endif
     return r;
 }
 
 static inline void scaleAdd(Vec4 *out, Vec4 *base, Vec4 *dir, float k)
 {
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        vu0_load(7, (char *)(base));
+        vu0_load(5, (char *)(dir));
+        { float t_ = (k);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(6) = vu0_bits(g8, 16);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_add(&VF(7), VU0_XYZ, VF(7), VF(5));
+        vu0_store((char *)(out), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "lqc2 vf5, 0x0(%2)\n"
                          "mfc1 $8, %3\n"
@@ -297,15 +424,25 @@ static inline void scaleAdd(Vec4 *out, Vec4 *base, Vec4 *dir, float k)
                          "vadd.xyz vf7, vf7, vf5\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(out), "r"(base), "r"(dir), "f"(k), "r"(out) : "$8", "memory");
+#endif
 }
 
 static inline void addXYZ(Vec4 *out, Vec4 *a)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(out));
+        vu0_load(6, (char *)(a));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store((char *)(out), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "lqc2 vf6, 0x0(%1)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(a) : "memory");
+#endif
 }
 
 static inline void limitLen(Vec4 *out, Vec4 *base, float len, float lim)
@@ -365,6 +502,18 @@ static void func_000BC1B8(Cloth *cloth, void *work)
 
 static inline void normalize(Vec4 *a)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+        vu0_store((char *)(a), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "vmul.xyz vf7, vf5, vf5\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -375,6 +524,7 @@ static inline void normalize(Vec4 *a)
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(a), "r"(a) : "memory");
+#endif
 }
 
 static void func_000BC3B0(Cloth *cloth, void *work, float t0, float t1)
@@ -623,28 +773,71 @@ static void func_000BCCE8(Cloth *c)
         return;
     for (i = 0; i < h->count; i++) {
         for (j = 0; j < h->n; j++) {
+#ifdef TARGET_PC
+            {
+                vu0_load(2, (char *)(&s[i].pts[j]));
+            }
+#else
             __asm__ __volatile__("lqc2 vf2, 0x0(%0)" : : "r"(&s[i].pts[j]));
+#endif
             if (i != 0)
+#ifdef TARGET_PC
+                {
+                    vu0_load(3, (char *)(&s[i - 1].pts[j]));
+                    vu0_sub(&VF(10), VU0_XYZ, VF(2), VF(3));
+                }
+#else
                 __asm__ __volatile__("lqc2 vf3, 0x0(%0)\n"
                                      "vsub.xyz vf10, vf2, vf3\n"
                                      : : "r"(&s[i - 1].pts[j]));
+#endif
             else
+#ifdef TARGET_PC
+                {
+                    vu0_load(3, (char *)(&s[i + 1].pts[j]));
+                    vu0_sub(&VF(10), VU0_XYZ, VF(3), VF(2));
+                }
+#else
                 __asm__ __volatile__("lqc2 vf3, 0x0(%0)\n"
                                      "vsub.xyz vf10, vf3, vf2\n"
                                      : : "r"(&s[i + 1].pts[j]));
+#endif
             if (j != 0)
+#ifdef TARGET_PC
+                {
+                    vu0_load(3, (char *)(&s[i].pts[j - 1]));
+                    vu0_sub(&VF(11), VU0_XYZ, VF(2), VF(3));
+                }
+#else
                 __asm__ __volatile__("lqc2 vf3, 0x0(%0)\n"
                                      "vsub.xyz vf11, vf2, vf3\n"
                                      : : "r"(&s[i].pts[j - 1]));
+#endif
             else
+#ifdef TARGET_PC
+                {
+                    vu0_load(3, (char *)(&s[i].pts[j + 1]));
+                    vu0_sub(&VF(11), VU0_XYZ, VF(3), VF(2));
+                }
+#else
                 __asm__ __volatile__("lqc2 vf3, 0x0(%0)\n"
                                      "vsub.xyz vf11, vf3, vf2\n"
                                      : : "r"(&s[i].pts[j + 1]));
+#endif
+#ifdef TARGET_PC
+            {
+                vu0_opmula(VF(10), VF(11));
+                vu0_opmsub(&VF(7), VF(11), VF(10));
+                vu0_sub(&VF(7), VU0_W, VF(7), VF(7));
+                vu0_store((char *)(&s[i].nrm[j]), 7);
+            }
+#else
             __asm__ __volatile__("vopmula.xyz ACC, vf10, vf11\n"
                                  "vopmsub.xyz vf7, vf11, vf10\n"
                                  "vsub.w vf7, vf7, vf7\n"
                                  "sqc2 vf7, 0x0(%0)\n"
                                  : : "r"(&s[i].nrm[j]) : "memory");
+#endif
         }
     }
     for (i = 0; i < h->count; i++) {
@@ -1204,7 +1397,13 @@ signed char CheckClothChainExist(ClothWork *work)
 
 static inline void zeroVector(Vec4 *v)
 {
+#ifdef TARGET_PC
+    {
+        __builtin_memset((char *)(v), 0, 16);
+    }
+#else
     __asm__ __volatile__("sq $0, 0(%0)" : : "r"(v) : "memory");
+#endif
 }
 
 void ResetClothDynamics(void *obj)

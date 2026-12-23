@@ -1,5 +1,8 @@
 #include "port.h"
 #include "manager/texture.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef struct GEnv {
     VramPool *pool0;
@@ -127,7 +130,12 @@ static const unsigned char csm1Idx[256] = {
     0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF,
 };
 
+#ifdef TARGET_PC
+#define PREF(p) do { \
+} while (0)
+#else
 #define PREF(p) __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(p))
+#endif
 #define GS_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)              \
     ((u64)(tbp) | ((u64)(tbw) << 14) | ((u64)(psm) << 20) | ((u64)(tw) << 26) |         \
      ((u64)(th) << 30) | ((u64)(tcc) << 34) | ((u64)(tfx) << 35) | ((u64)(cbp) << 37) | \

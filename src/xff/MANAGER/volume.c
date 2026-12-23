@@ -1,5 +1,8 @@
 /* Tests whether a point is inside a cube, ellipsoid or cylinder volume. */
 #include "vu0_ext.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -28,6 +31,20 @@ extern void iosRotMatrixZ(float *, float);
 
 static inline void applyMatrix(float *m, float *v, float *out)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 16);
+        vu0_load(16, (char *)(m) + 32);
+        vu0_load(17, (char *)(m) + 48);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf8, 0(%2)\n"
                          "lqc2 vf14, 0(%1)\n"
@@ -41,20 +58,42 @@ static inline void applyMatrix(float *m, float *v, float *out)
                          "sqc2 vf10, 0(%0)\n"
                          ".set reorder\n"
                          : : "r"(out), "r"(m), "r"(v) : "memory");
+#endif
 }
 
 static inline void setTrans(float *m, float *t)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(t));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(t) : "memory");
+#endif
 }
 
 static inline float lenSq(float *a)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(7, (char *)(a));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        __builtin_memcpy(g2, &VF(7), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
@@ -62,6 +101,7 @@ static inline float lenSq(float *a)
                          "qmfc2.ni $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a) : "$2");
+#endif
     return d;
 }
 
@@ -158,7 +198,13 @@ int IsInsideOfRegion(int type, float *pos, float *center, float *quat, float x, 
     } else if (type == 5) {
         return 0;
     } else {
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     }
     return ret;
 }

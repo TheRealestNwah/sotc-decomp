@@ -3,9 +3,13 @@
 
 #include "common.h"
 
+#ifdef TARGET_PC
+#include <stdarg.h>
+#else
 typedef char *va_list;
 #define va_start(ap, last) \
     (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+#endif
 
 /* Debug text state (D_001359F0). The two CLUTs are uploaded to VRAM by the
  * font loader; kColor writes the color and mode. */

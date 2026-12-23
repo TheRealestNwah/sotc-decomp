@@ -3,6 +3,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/camera_blur.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* The part of the graphics environment that drawFrontFog reads. */
 typedef struct {
@@ -298,6 +301,23 @@ void drawDemoBar(int arg0, int arg1, float alpha)
 static inline float vu0Distance(void *a, void *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_sqrtq(VF(7).f[3]);
+        __builtin_memcpy(g2, &vu0_q, 4);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -312,11 +332,26 @@ static inline float vu0Distance(void *a, void *b)
                          : "=f"(d)
                          : "r"(a), "r"(b)
                          : "$2", "memory");
+#endif
     return d;
 }
 
 static inline void vu0ApplyMatrix(void *v, void *out, void *m)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(8, (char *)(v));
+        vu0_load(14, (char *)(m));
+        vu0_load(15, (char *)(m) + 0x10);
+        vu0_load(16, (char *)(m) + 0x20);
+        vu0_load(17, (char *)(m) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(17), vu0_bc(VF(8), 3));
+        vu0_store((char *)(out), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
                          "lqc2 vf14, 0x0(%1)\n"
                          "lqc2 vf15, 0x10(%1)\n"
@@ -330,6 +365,7 @@ static inline void vu0ApplyMatrix(void *v, void *out, void *m)
                          :
                          : "r"(out), "r"(m), "r"(v)
                          : "memory");
+#endif
 }
 
 /* Draws count rotated, scaled copies of the frame, each fainter than the last. */

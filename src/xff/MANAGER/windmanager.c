@@ -2,6 +2,9 @@
 #include "common.h"
 #include "manager/windmanager.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* Particle parameter blending, then the wind manager: up to 80 emitters
  * (sphere, box or judge volume), each blowing with one wind definition, and
@@ -107,6 +110,40 @@ static inline void quatPosMatrix(void *m0, void *q0, void *pos0)
     register void *m REGPIN("$2") = m0;
     register void *q REGPIN("$3") = q0;
     register void *pos REGPIN("$4") = pos0;
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+        vu0_load(4, (char *)(pos));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
                          "vmr32.w vf14, vf0\n"
@@ -138,6 +175,7 @@ static inline void quatPosMatrix(void *m0, void *q0, void *pos0)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(q), "r"(pos));
+#endif
 }
 
 /* The same, with the result in any register. */
@@ -145,12 +183,22 @@ static inline float lengthSqReg(void *v)
 {
     float r;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(7, (char *)(v));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(r)); r = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                          "vmul.xyz vf7, vf7, vf7\n"
                          "vaddy.x vf7, vf7, vf7y\n"
                          "vaddz.x vf7, vf7, vf7z\n"
                          "qmfc2.ni %0, vf7\n"
                          : "=r"(r) : "r"(v));
+#endif
     return r;
 }
 
@@ -553,22 +601,40 @@ static void func_000CAA98(WindEmitterBox *e, int force, float dt)
         {
             register void *nearSize REGPIN("$4") = &e->nearSize;
 
+#ifdef TARGET_PC
+            {
+                vu0_load(5, (char *)(&layout->size));
+                { __typeof__((e->base.param.radius) + 0) t_ = (e->base.param.radius); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+                vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                vu0_store((char *)(nearSize), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "qmtc2.ni %2, vf6\n"
                                  "vmulx.xyz vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : : "r"(nearSize), "r"(&layout->size), "r"(e->base.param.radius) : "memory");
+#endif
         }
         {
             register void *farSize REGPIN("$3") = &e->farSize;
             register float range REGPIN("$f0") = e->base.param.range;
             register void *nearSize REGPIN("$4") = &e->nearSize;
 
+#ifdef TARGET_PC
+            {
+                vu0_load(5, (char *)(nearSize));
+                { __typeof__((range) + 0) t_ = (range); VF(6) = vu0_bits(&t_, sizeof(t_)); }
+                vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+                vu0_store((char *)(farSize), 5);
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "qmtc2.ni %2, vf6\n"
                                  "vmulx.xyz vf5, vf5, vf6x\n"
                                  "sqc2 vf5, 0x0(%0)\n"
                                  : : "r"(farSize), "r"(nearSize), "r"(range) : "memory");
+#endif
             {
                 float l = lengthSqReg(farSize);
 
@@ -1053,6 +1119,23 @@ static float func_000CBD28(float *distSq, float *diff, float *point, WindEmitter
     if (e->base.data->type != WIND_AMBIENT) {
         float d;
 
+#ifdef TARGET_PC
+        {
+            int g2[4] = {0};
+            vu0_load(5, (char *)(point));
+            vu0_load(6, (char *)(&e->base.pos));
+            vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+            vu0_store((char *)(diff), 5);
+            vu0_load(7, (char *)(diff));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+            __builtin_memcpy(g2, &VF(7), 16);
+            { int t_ = (int)(g2[0]);
+            { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+            }
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
@@ -1064,6 +1147,7 @@ static float func_000CBD28(float *distSq, float *diff, float *point, WindEmitter
                              "qmfc2.ni $2, vf7\n"
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(point), "r"(&e->base.pos), "r"(diff) : "$2", "memory");
+#endif
         *distSq = d;
         do {
         } while (0);
@@ -1102,11 +1186,33 @@ static float func_000CBDE0(float *distSq, void *diff_, void *point_, WindEmitter
         goto outside;
     type = e->base.data->type;
     if (type != WIND_NONE && type != one) {
+#ifdef TARGET_PC
+        {
+            vu0_load(5, (char *)(point));
+            vu0_load(6, (char *)(&e->base.pos));
+            vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+            vu0_store((char *)(diff), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vsub.xyz vf5, vf5, vf6\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(diff), "r"(point), "r"(&e->base.pos) : "memory");
+#endif
+#ifdef TARGET_PC
+        {
+            int g2[4] = {0};
+            vu0_load(7, (char *)(diff));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+            vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+            __builtin_memcpy(g2, &VF(7), 16);
+            { int t_ = (int)(g2[0]);
+            { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &t_, 4); d = d_; }
+            }
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
                              "vaddy.x vf7, vf7, vf7y\n"
@@ -1114,6 +1220,7 @@ static float func_000CBDE0(float *distSq, void *diff_, void *point_, WindEmitter
                              "qmfc2.ni $2, vf7\n"
                              "mtc1 $2, %0\n"
                              : "=f"(d) : "r"(diff) : "$2");
+#endif
         *distSq = d;
     }
     return 1.0f;

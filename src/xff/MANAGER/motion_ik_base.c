@@ -2,6 +2,9 @@
 
 #include "vu0.h"
 #include "manager/motion_ik_base.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern void *DldSysUndefSymbol;
 static inline char *resourceModule(unsigned int *reference)
@@ -119,7 +122,13 @@ void convert_from_quater_to_rotXYZ_direct_motion_ik_base(void *rot, void *q, int
         GetEulerZXYFromQuaternion(rot, q);
         return;
     default:
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
     }
 }
 
@@ -143,7 +152,13 @@ void convert_from_rotXYZ_to_quater_direct_motion_ik_base(float *q, float *r, int
         GetQuaternionByEulerZXY(q, r[0], r[1], r[2]);
         break;
     default:
+#ifdef TARGET_PC
+        {
+            __builtin_trap(); /* break 0 */
+        }
+#else
         __asm__ __volatile__("break 0");
+#endif
         break;
     }
 }

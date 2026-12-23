@@ -2,6 +2,9 @@
  * character on a view plane (WV). */
 #include "port.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -29,6 +32,40 @@ extern void iosGetArbitraryUpVectorElement(float *, float *);
 /* A matrix from a rotation and a position. */
 static inline void quatPosToMatrix(void *m, void *q, void *pos)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(q));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+        vu0_load(4, (char *)(pos));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -60,6 +97,7 @@ static inline void quatPosToMatrix(void *m, void *q, void *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%1)\n"
                          : : "r"(q), "r"(m), "r"(pos) : "memory");
+#endif
 }
 
 void GetMultiLocalizeMatrix(char *dst, char *src, int n)
@@ -108,7 +146,11 @@ void GetMoveVectorOnWV(float *out, float *vec, float *v2, float *matrix, float s
     vu0_unit3(v);
     iosCopyMatrix(m, UnitMatrix);
     vx = v[0];
+#ifdef TARGET_PC
+    mp = (float *)m;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x10" : "=r"(mp) : "f"(vx));
+#endif
     vz = v[2];
     ASM_BARRIER("" : : "f"(vz), "f"(vx));
     m[0][2] = -vx;
@@ -151,6 +193,22 @@ int ClipPoint(void *point, void *matrix)
 {
     int flags;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(27, (char *)(point));
+        vu0_load(28, (char *)(matrix));
+        vu0_load(29, (char *)(matrix) + 0x10);
+        vu0_load(30, (char *)(matrix) + 0x20);
+        vu0_load(31, (char *)(matrix) + 0x30);
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(28), vu0_bc(VF(27), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(29), vu0_bc(VF(27), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(30), vu0_bc(VF(27), 2));
+        vu0_madd(&VF(27), VU0_XYZW, VF(31), vu0_bc(VF(0), 3));
+        vu0_add(&VF(27), VU0_W, VF(27), vu0_bc(VF(26), 0));
+        vu0_clipw(VF(27), vu0_bc(VF(27), 3));
+        flags = vu0_clip;
+    }
+#else
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2 vf27, 0(%1)\n"
@@ -172,6 +230,7 @@ int ClipPoint(void *point, void *matrix)
         "cfc2.ni %0, $18\n"
         ".set reorder\n"
         : "=r"(flags) : "r"(point), "r"(matrix) : "memory");
+#endif
     return flags & 0x3F;
 }
 
@@ -198,11 +257,20 @@ static inline int adm(float *out, float *pos, float *target)
     Vec4 up;
     Vec4 rotation;
     float *d = dir.f;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(target));
+        vu0_load(6, (char *)(pos));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store((char *)(d), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(d), "r"(target), "r"(pos), "r"(out) : "memory");
+#endif
     if (dir.f[0] == 0.0f && dir.f[0] == dir.f[1] && dir.f[1] == dir.f[2]) {
         return 0;
     }
@@ -274,15 +342,35 @@ void GetSpaceTransformMatrix(float *out, int a1, int a2, float *p1, int d0, int 
     register float *pm2 REGPIN("$4");
 
     GetQuaternionByAxisDirZY(q0, a2, a1);
+#ifdef TARGET_PC
+    pm0 = m0;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm0));
+#endif
     quatPosToMatrix(pm0, q0, p1);
     GetQuaternionByAxisDirZY(q1, d1, d0);
+#ifdef TARGET_PC
+    pm1b = m1;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x60" : "=r"(pm1b));
+#endif
     quatPosToMatrix(pm1b, q1, p2);
+#ifdef TARGET_PC
+    pm2 = m2;
+#else
     __asm__ __volatile__("addiu %0, $29, 0xA0" : "=r"(pm2));
+#endif
+#ifdef TARGET_PC
+    pm0 = m0;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm0));
+#endif
     vu0_invert(pm2, pm0);
+#ifdef TARGET_PC
+    pm1 = m1;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x60" : "=r"(pm1));
+#endif
     vu0_mulMatrix(out, pm2, pm1);
 }
 
@@ -298,18 +386,46 @@ void GetSpaceTransformRotMatrix(float *out, int a1, int a2, int d0, int d1)
     register float *pm2 REGPIN("$4");
 
     GetQuaternionByAxisDirZY(q0, a2, a1);
+#ifdef TARGET_PC
+    pm1 = m0;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm1));
+#endif
     vu0_quatToRotation(pm1, q0);
+#ifdef TARGET_PC
+    pm0 = m0 + 12;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x50" : "=r"(pm0));
+#endif
     vu0_clear(pm0);
     GetQuaternionByAxisDirZY(q1, d1, d0);
+#ifdef TARGET_PC
+    pm1 = m1;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x60" : "=r"(pm1));
+#endif
     vu0_quatToRotation(pm1, q1);
+#ifdef TARGET_PC
+    pm0 = m1 + 12;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x90" : "=r"(pm0));
+#endif
     vu0_clear(pm0);
+#ifdef TARGET_PC
+    pm2 = m2;
+#else
     __asm__ __volatile__("addiu %0, $29, 0xA0" : "=r"(pm2));
+#endif
+#ifdef TARGET_PC
+    pm0 = m0;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x20" : "=r"(pm0));
+#endif
     vu0_invert(pm2, pm0);
+#ifdef TARGET_PC
+    pm1 = m1;
+#else
     __asm__ __volatile__("addiu %0, $29, 0x60" : "=r"(pm1));
+#endif
     vu0_mulMatrix(out, pm2, pm1);
 }

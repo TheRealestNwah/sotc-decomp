@@ -2,6 +2,9 @@
  * mode 1 from the largest z down. */
 
 #include "port.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef struct SortObj {
     void *object;
@@ -106,7 +109,12 @@ SortObj *GetNextSortObj(SortList *l, SortObj *cur)
         }
         return cur;
     }
+#ifdef TARGET_PC
+    {
+    }
+#else
     __asm__ __volatile__("pref 0, 0x40(%0)" : : "r"(cur->next));
+#endif
     next = cur->next;
     o = next;
     if (next == 0) {

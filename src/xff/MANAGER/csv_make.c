@@ -1,9 +1,13 @@
 /* MANAGER CSV output (func_000DFA98 .. csvMakeCreateNewSegment): sends CSV commands to the development host through
    nicosysd. */
 
+#ifdef TARGET_PC
+#include <stdarg.h>
+#else
 typedef char *va_list;
 #define va_start(ap, last) \
     (ap = (char *)__builtin_next_arg(last) - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+#endif
 
 typedef struct Ptn Ptn;
 

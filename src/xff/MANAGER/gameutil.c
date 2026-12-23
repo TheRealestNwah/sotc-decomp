@@ -5,6 +5,9 @@
 #include "manager/gameutil.h"
 
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern Vec4 XUnitVector;
 
@@ -662,6 +665,18 @@ int GAMEUTIL_get_rot_dir_for_near_to_aim_yaw_dir(Vec4 *out, Vec4 *cur, float spe
     } else if (cross.f[1] < 0.0f) {
         dir = -1;
     } else {
+#ifdef TARGET_PC
+        {
+            vu0_load(5, (char *)(cur));
+            vu0_load(6, (char *)(aim));
+            vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+            vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+            vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+            vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+            vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+            { __typeof__((dot) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(dot)); dot = d_; }
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
                              "vaddw.x vf7, vf0, vf0w\n"
@@ -671,6 +686,7 @@ int GAMEUTIL_get_rot_dir_for_near_to_aim_yaw_dir(Vec4 *out, Vec4 *cur, float spe
                              "vmaddz.x vf6, vf7, vf6z\n"
                              "qmfc2.ni %0, vf6\n"
                              : "=r"(dot) : "r"(cur), "r"(aim));
+#endif
         if (dot < 0.0f)
             dir = 1;
     }
@@ -686,6 +702,17 @@ int GAMEUTIL_get_rot_dir_for_near_to_aim_yaw_dir(Vec4 *out, Vec4 *cur, float spe
 }
 
 /* vu0_cross as a macro: the inline function gives near_to_aim_yaw_dir other registers. */
+#ifdef TARGET_PC
+#define OUTER_PRODUCT(d, a, b) \
+    do { \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_opmula(VF(5), VF(6)); \
+        vu0_opmsub(&VF(7), VF(6), VF(5)); \
+        vu0_sub(&VF(7), VU0_W, VF(7), VF(7)); \
+        vu0_store((char *)(d), 7); \
+    } while (0)
+#else
 #define OUTER_PRODUCT(d, a, b) \
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n" \
                          "lqc2 vf6, 0x0(%2)\n" \
@@ -694,6 +721,7 @@ int GAMEUTIL_get_rot_dir_for_near_to_aim_yaw_dir(Vec4 *out, Vec4 *cur, float spe
                          "vsub.w vf7, vf7, vf7\n" \
                          "sqc2 vf7, 0x0(%0)\n" \
                          : : "r"(d), "r"(a), "r"(b) : "memory")
+#endif
 
 static inline int is_sandwich(Vec4s *xa, Vec4s *xc, Vec4s *xb)
 {
@@ -911,6 +939,56 @@ int GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(float dist, float *
 
 void GAMEUTIL_get_xyz_axis_from_quaternion(Vec4 *a0, Vec4 *a1, Vec4 *a2, Vec4 *a3)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(a3));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_add(&VF(6), VU0_Y, VF(0), vu0_bc(VF(6), 0));
+        vu0_sub(&VF(6), VU0_X, VF(0), vu0_bc(VF(5), 1));
+        vu0_sub(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 2));
+        vu0_add(&VF(6), VU0_Z, VF(8), vu0_bc(VF(8), 3));
+        vu0_sub(&VF(6), VU0_W, VF(6), VF(6));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(0), 3));
+        vu0_store((char *)(a0), 6);
+        vu0_load(4, (char *)(a3));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_add(&VF(6), VU0_Z, VF(0), vu0_bc(VF(7), 1));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_Y, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Y, VF(6), vu0_bc(VF(5), 2));
+        vu0_add(&VF(6), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Y, VF(6), vu0_bc(VF(0), 3));
+        vu0_store((char *)(a1), 6);
+        vu0_load(4, (char *)(a3));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store((char *)(a2), 6);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf4, 0x0(%3)\n"
         "vmul.xyzw vf5, vf4, vf4\n"
@@ -960,6 +1038,7 @@ void GAMEUTIL_get_xyz_axis_from_quaternion(Vec4 *a0, Vec4 *a1, Vec4 *a2, Vec4 *a
         "sqc2 vf6, 0x0(%2)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1), "r"(a2), "r"(a3) : "memory");
+#endif
 }
 
 static inline int dldCount(int *h)
@@ -1193,6 +1272,40 @@ int GAMEUTIL_get_node_quaternion_posi_by_id_extend(Vec4 *quat, Vec4 *pos, void *
 
 static inline void quatPosToMatrix(Vec4 *m, Vec4 *qp, Vec4 *pos)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(qp));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+        vu0_load(4, (char *)(pos));
+        vu0_move(&VF(4), VU0_W, VF(0));
+        vu0_store((char *)(m) + 0x30, 4);
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%2)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1224,6 +1337,7 @@ static inline void quatPosToMatrix(Vec4 *m, Vec4 *qp, Vec4 *pos)
                          "vmove.w vf4, vf0\n"
                          "sqc2 vf4, 0x30(%0)\n"
                          : : "r"(m), "r"(pos), "r"(qp));
+#endif
 }
 
 float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4 *quat,
@@ -1244,13 +1358,25 @@ float GAMEUTIL_is_inside_of_region_ratio(int type, Vec4 *pos, Vec4 *center, Vec4
             Vec4 eout = {.f = {x1, y1, z1, 1.0f}};
             r = GetRateInOutEllipticalSphereVolume(m, pos, &ein, &eout);
         } else if (type == 2) {
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         } else if (type == 3) {
             Vec4 cin = {.f = {x0, y0, z0, 1.0f}};
             Vec4 cout = {.f = {x1, y1, z1, 1.0f}};
             r = GetRateInOutCubeVolume(m, pos, &cin, &cout);
         } else {
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
     }
     return r;
@@ -1957,6 +2083,34 @@ void GAMEUTIL_get_direction_by_yaw(Vec4 *out, float yaw)
 
 static inline void quatToMatrix(Vec4 *m, Vec4 *quat)
 {
+#ifdef TARGET_PC
+    {
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, (char *)(quat));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), 6, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+    }
+#else
     __asm__ __volatile__("vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%0)\n"
                          "vmr32.w vf14, vf0\n"
@@ -1982,10 +2136,19 @@ static inline void quatToMatrix(Vec4 *m, Vec4 *quat)
                          "vmove.z vf15, vf16\n"
                          "vmove.z vf16, vf17\n"
                          : : "r"(quat));
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_store((char *)(m), 14);
+        vu0_store((char *)(m) + 0x10, 15);
+        vu0_store((char *)(m) + 0x20, 16);
+    }
+#else
     __asm__ __volatile__("sqc2 vf14, 0x0(%0)\n"
                          "sqc2 vf15, 0x10(%0)\n"
                          "sqc2 vf16, 0x20(%0)\n"
                          : : "r"(m) : "memory");
+#endif
     vu0_clear(m + 3);
 }
 
@@ -2327,6 +2490,18 @@ int GAMEUTIL_is_pitch_dir_inside_of_region(Vec4 *out0, Vec4 *out1, Vec4 *dir, Ve
 float GAMEUTIL_get_difference_radi_yaw_dir(Vec4 *a, Vec4 *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
                          "lqc2 vf06, 0(%2)\n"
                          "vaddw.x vf07, vf00, vf00w\n"
@@ -2336,6 +2511,7 @@ float GAMEUTIL_get_difference_radi_yaw_dir(Vec4 *a, Vec4 *b)
                          "vmaddz.x vf06, vf07, vf06z\n"
                          "qmfc2 %0, vf06\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return iosGetACosfExact(d);
 }
 
@@ -2343,6 +2519,18 @@ float GAMEUTIL_get_difference_radi_pitch_dir(Vec4 *a, Vec4 *b)
 {
     float d;
     float r;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
                          "lqc2 vf06, 0(%2)\n"
                          "vaddw.x vf07, vf00, vf00w\n"
@@ -2352,6 +2540,7 @@ float GAMEUTIL_get_difference_radi_pitch_dir(Vec4 *a, Vec4 *b)
                          "vmaddz.x vf06, vf07, vf06z\n"
                          "qmfc2 %0, vf06\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     r = iosGetACosfExact(d);
     a = 0;
     return r;
@@ -2532,6 +2721,17 @@ void GAMEUTIL_set_inside_check_method(InsideCheck *check, int method, Vec4 *axis
 static inline float distanceSquare(Vec4 *a, Vec4 *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 1));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(7), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
                          "lqc2 vf06, 0x0(%2)\n"
                          "vsub.xyzw vf07, vf05, vf06\n"
@@ -2540,6 +2740,7 @@ static inline float distanceSquare(Vec4 *a, Vec4 *b)
                          "vaddz.x vf07, vf07, vf07z\n"
                          "qmfc2 %0, vf07\n"
                          : "=r"(d) : "r"(a), "r"(b));
+#endif
     return d;
 }
 

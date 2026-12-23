@@ -6,6 +6,9 @@
 #include "port.h"
 #include "vu0.h"
 #include "manager/clip_collision_direct.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 extern float GetArbitraryDirectionInverseMatrix(Vec4 *, Vec4 *, Vec4 *, Vec4 *);
 extern void **isysGroupForFirst(void *, int);
@@ -459,6 +462,20 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
             b = getLayoutClassCollisionIndepSurfBoundary(layout, 0, i);
             radius = b->f[3];
             /* Squared distance from the bounding sphere's centre, without y. */
+#ifdef TARGET_PC
+            {
+                int g2[4] = {0};
+                vu0_load(5, (char *)(b));
+                vu0_load(6, (char *)(pos));
+                vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+                vu0_mul(&VF(7), 5, VF(7), VF(7));
+                vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+                __builtin_memcpy(g2, &VF(7), 16);
+                { int t_ = (int)(g2[0]);
+                { __typeof__((distance) + 0) d_; __builtin_memcpy(&d_, &t_, 4); distance = d_; }
+                }
+            }
+#else
             __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                  "lqc2 vf6, 0x0(%2)\n"
                                  "vsub.xyzw vf7, vf5, vf6\n"
@@ -467,6 +484,7 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
                                  "qmfc2.ni $2, vf7\n"
                                  "mtc1 $2, %0\n"
                                  : "=f"(distance) : "r"(b), "r"(pos) : "$2", "memory");
+#endif
             if (distance < radius * radius) {
                 key.obj = (int)obj;
                 key.id = i | 0x80000000;
@@ -477,6 +495,41 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
                 edge1.f[1] = edge2.f[1] = offset.f[1] = 0.0f;
                 /* offset = s * edge1 + t * edge2. The divisions are in the asm because gcc puts two nops before its
                  * own, which the Original doesn't have. */
+#ifdef TARGET_PC
+                {
+                    int g2[4] = {0};
+                    float gf2;
+                    float gf3;
+                    vu0_load(5, (char *)(e1));
+                    vu0_load(6, (char *)(e2));
+                    vu0_load(7, (char *)(d));
+                    vu0_opmula(VF(5), VF(6));
+                    vu0_opmsub(&VF(8), VF(6), VF(5));
+                    vu0_sub(&VF(8), VU0_W, VF(8), VF(8));
+                    vu0_opmula(VF(8), VF(6));
+                    vu0_opmsub(&VF(9), VF(6), VF(8));
+                    vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+                    vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+                    vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+                    vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+                    vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+                    vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+                    __builtin_memcpy(g2, &VF(10), 16);
+                    { int t_ = (int)(g2[0]);
+                    __builtin_memcpy(&gf2, &t_, 4);
+                    }
+                    vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+                    vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(5));
+                    vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+                    vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+                    vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+                    __builtin_memcpy(g2, &VF(10), 16);
+                    { int t_ = (int)(g2[0]);
+                    __builtin_memcpy(&gf3, &t_, 4);
+                    }
+                    s = (gf2) / (gf3);
+                }
+#else
                 __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                                      "lqc2 vf6, 0x0(%2)\n"
                                      "lqc2 vf7, 0x0(%3)\n"
@@ -490,6 +543,36 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
                                      DOT_TO_FPR("vf5", "$f3")
                                      "div.s %0, $f2, $f3\n"
                                      : "=f"(s) : "r"(e1), "r"(e2), "r"(d) : "$2", "$f2", "$f3", "memory");
+#endif
+#ifdef TARGET_PC
+                {
+                    int g2[4] = {0};
+                    float gf2;
+                    float gf3;
+                    vu0_opmula(VF(8), VF(5));
+                    vu0_opmsub(&VF(9), VF(5), VF(8));
+                    vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+                    vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+                    vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+                    vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+                    vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+                    vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+                    __builtin_memcpy(g2, &VF(10), 16);
+                    { int t_ = (int)(g2[0]);
+                    __builtin_memcpy(&gf2, &t_, 4);
+                    }
+                    vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+                    vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(6));
+                    vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+                    vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+                    vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+                    __builtin_memcpy(g2, &VF(10), 16);
+                    { int t_ = (int)(g2[0]);
+                    __builtin_memcpy(&gf3, &t_, 4);
+                    }
+                    t = (gf2) / (gf3);
+                }
+#else
                 __asm__ __volatile__("vopmula.xyz ACC, vf8, vf5\n"
                                      "vopmsub.xyz vf9, vf5, vf8\n"
                                      "vsub.w vf9, vf9, vf9\n"
@@ -497,6 +580,7 @@ int CheckCollisionInsideOfSurfaceXZ(long long *attribute, void *obj, Vec4 *pos)
                                      DOT_TO_FPR("vf6", "$f3")
                                      "div.s %0, $f2, $f3\n"
                                      : "=f"(t) : : "$2", "$f2", "$f3");
+#endif
                 s_ = s;
                 t_ = t;
                 if (s > -0.00002f && t > -0.00002f && s + t - 1.0f < 0.00002f) {

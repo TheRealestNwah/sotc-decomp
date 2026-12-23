@@ -1,6 +1,9 @@
 /* MANAGER ADPCM stream manager (func_000DB530 .. func_000DCCA8); its strings call it adpcmMgr. */
 #include "port.h"
 #include "manager/adpcm_manager.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 /* A menu drawn by createMenu, createParamMenu or createSheetMenu. */
 typedef struct {
@@ -150,7 +153,13 @@ static void func_000DB530(AdpcmSlot *o, int a1, int *out1, AdpcmFile **out2, int
     }
 }
 
+#ifdef TARGET_PC
+#define ASSERT(c) do { if (!(c)) do { \
+    __builtin_trap(); /* break 0 */ \
+} while (0); } while (0)
+#else
 #define ASSERT(c) do { if (!(c)) __asm__ __volatile__("break 0"); } while (0)
+#endif
 
 /* Queues n sectors of reads into the IOP ring buffer. */
 static void func_000DB778(AdpcmSlot *o, int n, int arg)
@@ -171,7 +180,13 @@ static void func_000DB778(AdpcmSlot *o, int n, int arg)
         remain = got;
         base = o->pos;
         if (!(addr < o->iopEnd)) {
+#ifdef TARGET_PC
+            {
+                __builtin_trap(); /* break 0 */
+            }
+#else
             __asm__ __volatile__("break 0");
+#endif
         }
         while (remain > 0) {
             int chunk = (o->iopEnd - addr) / 2048;
@@ -558,7 +573,9 @@ static void func_000DC448(void)
     }
 }
 
+#ifndef TARGET_PC
 __asm__(".align 3"); /* issue 5935: ee-as mis-encodes the indexed load's lui */
+#endif
 
 int adpcmOpenChkComplete(int ch)
 {

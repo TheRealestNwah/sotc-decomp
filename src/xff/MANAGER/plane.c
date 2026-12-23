@@ -1,6 +1,9 @@
 /* Planes (normal in xyz, distance in w): distances, fitting points, crossings, slopes and conversions. */
 #include "port.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+#include "vu0_regs.h"
+#endif
 
 typedef int s128 __attribute__((mode(TI)));
 
@@ -21,6 +24,23 @@ static inline float planeDistance(void *plane, void *p)
 {
     float r;
 
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        vu0_load(5, (char *)(plane));
+        vu0_load(6, (char *)(p));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 3));
+        __builtin_memcpy(g2, &VF(6), 16);
+        { int t_ = (int)(g2[0]);
+        { __typeof__((r) + 0) d_; __builtin_memcpy(&d_, &t_, 4); r = d_; }
+        }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -32,11 +52,24 @@ static inline float planeDistance(void *plane, void *p)
                          "qmfc2.ni $2, vf6\n"
                          "mtc1 $2, %0\n"
                          : "=f"(r) : "r"(plane), "r"(p) : "$2");
+#endif
     return r;
 }
 
 static inline void completePlaneD2(float *plane, const float *p)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(plane));
+        vu0_load(5, (char *)(p));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sub(&VF(6), VU0_XYZW, VF(0), vu0_bc(VF(0), 3));
+        vu0_sub(&VF(4), VU0_W, VF(6), vu0_bc(VF(5), 0));
+        vu0_store((char *)(plane), 4);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf4, 0x0(%0)\n"
         "lqc2 vf5, 0x0(%1)\n"
@@ -48,10 +81,23 @@ static inline void completePlaneD2(float *plane, const float *p)
         "sqc2 vf4, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(plane), "r"(p));
+#endif
 }
 
 static inline void completePlaneD(float *plane, const float *p)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(plane));
+        vu0_load(5, (char *)(p));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sub(&VF(6), VU0_XYZW, VF(0), vu0_bc(VF(0), 3));
+        vu0_sub(&VF(4), VU0_W, VF(6), vu0_bc(VF(5), 0));
+        vu0_store((char *)(plane), 4);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf4, 0x0(%0)\n"
         "lqc2 vf5, 0x0(%1)\n"
@@ -63,6 +109,7 @@ static inline void completePlaneD(float *plane, const float *p)
         "sqc2 vf4, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(plane), "r"(p) : "memory");
+#endif
 }
 
 static inline void crossPositionOf3Plane(float *out, float *a, float *b, float *c)
@@ -153,6 +200,18 @@ void MultiMatrixByPlane(float *out, char *m, float *plane)
 
 void CompletePlaneD(void *a0, void *a1)
 {
+#ifdef TARGET_PC
+    {
+        vu0_load(4, (char *)(a0));
+        vu0_load(5, (char *)(a1));
+        vu0_mul(&VF(5), VU0_XYZ, VF(4), VF(5));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 1));
+        vu0_add(&VF(5), VU0_X, VF(5), vu0_bc(VF(5), 2));
+        vu0_sub(&VF(6), VU0_XYZW, VF(0), vu0_bc(VF(0), 3));
+        vu0_sub(&VF(4), VU0_W, VF(6), vu0_bc(VF(5), 0));
+        vu0_store((char *)(a0), 4);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
         "lqc2 vf4, 0x0(%0)\n"
         "lqc2 vf5, 0x0(%1)\n"
@@ -164,6 +223,7 @@ void CompletePlaneD(void *a0, void *a1)
         "sqc2 vf4, 0x0(%0)\n"
         ".set reorder\n"
         : : "r"(a0), "r"(a1) : "memory");
+#endif
 }
 
 void GetSTPositionOfVectorPlane(float *s, float *t, float *a, float *b, float *p)
@@ -171,6 +231,63 @@ void GetSTPositionOfVectorPlane(float *s, float *t, float *a, float *b, float *p
     float rs;
     float rt;
 
+#ifdef TARGET_PC
+    {
+        int g2[4] = {0};
+        float gf2;
+        float gf3;
+        vu0_load(5, (char *)(a));
+        vu0_load(6, (char *)(b));
+        vu0_load(7, (char *)(p));
+        vu0_opmula(VF(5), VF(6));
+        vu0_opmsub(&VF(8), VF(6), VF(5));
+        vu0_sub(&VF(8), VU0_W, VF(8), VF(8));
+        vu0_opmula(VF(8), VF(6));
+        vu0_opmsub(&VF(9), VF(6), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(5));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rs = (gf2) / (gf3);
+        vu0_opmula(VF(8), VF(5));
+        vu0_opmsub(&VF(9), VF(5), VF(8));
+        vu0_sub(&VF(9), VU0_W, VF(9), VF(9));
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(7));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf2, &t_, 4);
+        }
+        vu0_add(&VF(10), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(11), VU0_XYZ, VF(9), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(11), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(10), vu0_bc(VF(11), 1));
+        vu0_madd(&VF(10), VU0_X, VF(10), vu0_bc(VF(11), 2));
+        __builtin_memcpy(g2, &VF(10), 16);
+        { int t_ = (int)(g2[0]);
+        __builtin_memcpy(&gf3, &t_, 4);
+        }
+        rt = (gf2) / (gf3);
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0x0(%2)\n"
                          "lqc2 vf06, 0x0(%3)\n"
                          "lqc2 vf07, 0x0(%4)\n"
@@ -214,6 +331,7 @@ void GetSTPositionOfVectorPlane(float *s, float *t, float *a, float *b, float *p
                          "mtc1 $2, $f3\n"
                          "div.s %1, $f2, $f3\n"
                          : "=f"(rs), "=f"(rt) : "r"(a), "r"(b), "r"(p) : "$2", "$f2", "$f3");
+#endif
     *s = rs;
     *t = rt;
 }
@@ -233,6 +351,19 @@ void GetPlaneFittingDiffVector(float *out, float *plane, float *p)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(plane));
+        vu0_load(6, (char *)(p));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 3));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
                          "lqc2 vf06, 0(%2)\n"
                          "vaddw.x vf07, vf00, vf00w\n"
@@ -243,6 +374,7 @@ void GetPlaneFittingDiffVector(float *out, float *plane, float *p)
                          "vaddw.x vf06, vf06, vf05w\n"
                          "qmfc2 %0, vf06\n"
                          : "=r"(d) : "r"(plane), "r"(p));
+#endif
     d = -d;
     vu0_scale3(out, plane, d);
     out[3] = 0.0f;
@@ -313,6 +445,18 @@ void GetPlaneFittingVector(void *dst, void *p, void *n)
 {
     float d;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(p));
+        vu0_load(6, (char *)(n));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((d) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(d)); d = d_; }
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
@@ -324,7 +468,24 @@ void GetPlaneFittingVector(void *dst, void *p, void *n)
                          "qmfc2.ni %0, vf6\n"
                          ".set reorder\n"
                          : "=r"(d) : "r"(p), "r"(n));
+#endif
     d = -d;
+#ifdef TARGET_PC
+    {
+        int g8[4] = {0};
+        { float t_ = (d);
+        __builtin_memcpy(g8, &t_, 4);
+        }
+        VF(30) = vu0_bits(g8, 16);
+        vu0_load(29, (char *)(p));
+        vu0_mul(&VF(31), VU0_XYZW, VF(29), vu0_bc(VF(30), 0));
+        vu0_load(29, (char *)(n));
+        vu0_move(&VF(30), VU0_XYZW, VF(31));
+        vu0_move(&VF(31), VU0_XYZW, VF(29));
+        vu0_add(&VF(31), VU0_XYZ, VF(29), VF(30));
+        vu0_store((char *)(dst), 31);
+    }
+#else
     __asm__ __volatile__(".set noreorder\n"
                          "mfc1 $8, %3\n"
                          "qmtc2.ni $8, vf30\n"
@@ -337,6 +498,7 @@ void GetPlaneFittingVector(void *dst, void *p, void *n)
                          "sqc2 vf31, 0x0(%0)\n"
                          ".set reorder\n"
                          : : "r"(dst), "r"(p), "r"(n), "f"(d) : "$8", "memory");
+#endif
 }
 
 void GetPlaneZTopYPlaneCoordQuaternion(void *q, void *plane)
@@ -363,6 +525,22 @@ void GetNormalPlane(Vec4 *out, const Vec4 *vector)
     vu0_scale4(out, vector, 1.0f / vu0_length3(vector));
 }
 
+#ifdef TARGET_PC
+#define vecLerp(dst, a, b, t) \
+    do { \
+        int g8[4] = {0}; \
+        { float t_ = (t); \
+        __builtin_memcpy(g8, &t_, 4); \
+        } \
+        VF(7) = vu0_bits(g8, 16); \
+        vu0_load(5, (char *)(a)); \
+        vu0_load(6, (char *)(b)); \
+        vu0_sub(&VF(8), VU0_W, VF(0), vu0_bc(VF(7), 0)); \
+        vu0_mul(&vu0_acc, VU0_XYZ, VF(5), vu0_bc(VF(7), 0)); \
+        vu0_madd(&VF(5), VU0_XYZ, VF(6), vu0_bc(VF(8), 3)); \
+        vu0_store((char *)(dst), 5); \
+    } while (0)
+#else
 #define vecLerp(dst, a, b, t) \
     __asm__ __volatile__("mfc1 $8, %3\n" \
                          "qmtc2.ni $8, vf7\n" \
@@ -373,6 +551,7 @@ void GetNormalPlane(Vec4 *out, const Vec4 *vector)
                          "vmaddw.xyz vf5, vf6, vf8w\n" \
                          "sqc2 vf5, 0x0(%0)\n" \
                          : : "r"(dst), "r"(a), "r"(b), "f"(t) : "$8", "memory")
+#endif
 
 static inline float absf(float x)
 {
@@ -452,17 +631,47 @@ void GetPlaneFrom3Position(float *out, float *a, float *b, float *c)
     float d2[4] __attribute__((aligned(16)));
     float w;
 
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(b));
+        vu0_load(6, (char *)(a));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store((char *)(d1), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(d1), "r"(b), "r"(a) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(c));
+        vu0_load(6, (char *)(a));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store((char *)(d2), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(d2), "r"(c), "r"(a) : "$2", "memory");
+#endif
     vu0_cross(out, d1, d2);
+#ifdef TARGET_PC
+    {
+        vu0_load(5, (char *)(out));
+        vu0_load(6, (char *)(a));
+        vu0_add(&VF(7), VU0_X, VF(0), vu0_bc(VF(0), 3));
+        vu0_mul(&VF(6), VU0_XYZ, VF(5), VF(6));
+        vu0_add(&vu0_acc, VU0_X, VF(0), vu0_bc(VF(6), 0));
+        vu0_madd(&vu0_acc, VU0_X, VF(7), vu0_bc(VF(6), 1));
+        vu0_madd(&VF(6), VU0_X, VF(7), vu0_bc(VF(6), 2));
+        { __typeof__((w) + 0) d_; __builtin_memcpy(&d_, &VF(6), sizeof(w)); w = d_; }
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -472,6 +681,7 @@ void GetPlaneFrom3Position(float *out, float *a, float *b, float *c)
                          "vmaddz.x vf6, vf7, vf6z\n"
                          "qmfc2 %0, vf6\n"
                          : "=r"(w) : "r"(out), "r"(a) : "memory");
+#endif
     out[3] = -w;
 }
 
