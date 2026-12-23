@@ -43,6 +43,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from tools.xff2 import Module as XffModule  # noqa: E402
 from tools.xff_splice import C_DATA_ADDRESS_RE, function_names, start_label  # noqa: E402
 
 README = REPO / "README.md"
@@ -57,6 +58,7 @@ ROADMAP = REPO / "roadmap.md"
 PORT_SECTION = "### Platform layer groundwork"
 
 STT_FUNC = 2
+STT_OBJECT = 1
 LABEL_RE = re.compile(r"^\s*(?:glabel|alabel)\s+(\S+)")
 ADDRESS_RE = re.compile(r"^\s*/\* [0-9A-F]+ ([0-9A-F]+) [0-9A-F]+ \*/")
 PLACEHOLDER_RE = re.compile(r"(?:func|T)_([0-9A-F]{8})")
@@ -260,19 +262,35 @@ def loader_unmatched(
     return sorted((size, name) for name, size in sizes.items() if name not in defined | handwritten)
 
 
-def read_module(xff: Path) -> tuple[dict[str, int], set[int]]:
+def text_symbols(
+    module: XffModule, text: int, types: tuple[int, ...] = (STT_FUNC, STT_OBJECT)
+) -> dict[str, tuple[int, int]]:
+    """(start, size) of each named symbol of `types` in section `text`. A label from hand-written
+    assembly has type STT_OBJECT there: only the compiler marks its functions STT_FUNC."""
+    symbols = {}
+    for i in range(1, module.num_symbols):
+        _, value, size, info, _, shndx = module.symbol(i)
+        if info & 0xF in types and shndx == text:
+            symbols[module.symbol_name(i)] = (value, size)
+    return symbols
+
+
+def read_module(xff: Path, handwritten: set[str] = frozenset()) -> tuple[dict[str, int], set[int]]:
     """A Game module's named .text functions (name -> offset) and the .text
-    offsets its section-relative relocations point at."""
+    offsets its section-relative relocations point at. An STT_OBJECT label is
+    only a function if `handwritten` lists it: others sit inside a function's
+    inline asm."""
     from tools.functions import open_module, read_relocs
     from tools.xff2 import parse
 
     module = parse(xff.read_bytes())
     text = module.index_of(".text")
-    named = {}
-    for i in range(1, module.num_symbols):
-        _, value, _, info, _, shndx = module.symbol(i)
-        if info & 0xF == STT_FUNC and shndx == text:
-            named[module.symbol_name(i)] = value
+    compiled = text_symbols(module, text, (STT_FUNC,))
+    named = {
+        name: start
+        for name, (start, _) in text_symbols(module, text).items()
+        if name in compiled or name in handwritten
+    }
     elf = open_module(xff.stem, xff.parent)
     targets = set()
     for section in elf.iter_sections():
@@ -616,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
         ):
             print(f"stale {spliced_path}; run ninja check first", file=sys.stderr)
             return 1
-        named, targets = read_module(xff_path)
+        named, targets = read_module(xff_path, handwritten.get(module, set()))
         original_asm = asm_path.read_text(encoding="latin-1")
         labels = label_addresses(original_asm)
         functions = module_functions(named, labels, targets)

@@ -265,7 +265,7 @@ def test_main_keeps_table_and_bars_in_sync_as_matching_source_changes(tmp_path, 
     monkeypatch.setattr(progress, "LOADER_FUNCTIONS_CSV", loader_csv)
     monkeypatch.setattr(progress, "MODULES", ("TEST",))
     monkeypatch.setattr(
-        progress, "read_module", lambda _: ({"first": 0x0, "sdkRoutine": 0x8}, {0x4})
+        progress, "read_module", lambda *_: ({"first": 0x0, "sdkRoutine": 0x8}, {0x4})
     )
     monkeypatch.setattr(progress, "source_groups", lambda _: [(0, "functions.c")])
     args = ["--asm-dir", str(asm_dir.parent), "--iso-dir", str(iso_dir)]
@@ -354,6 +354,44 @@ def test_render_unmatched_with_groups():
     assert "### d: 1 of 1 unmatched" in text
     assert "- `d` 16 *parked*" in text
     assert "- `d` 16\n" in render_unmatched(rows)
+
+
+def test_read_module_takes_only_listed_hand_written_labels(tmp_path, monkeypatch):
+    from tools import progress
+
+    symbols = [
+        ("", 0x0, 0, 3, 1),  # section symbol
+        ("compiled", 0x0, 0x20, 0x12, 1),
+        ("hand_written", 0x24, 0, 0x11, 1),
+        ("inside_inline_asm", 0x8, 0, 0x11, 1),
+        ("data", 0x0, 4, 0x11, 2),
+    ]
+
+    class FakeModule:
+        num_symbols = len(symbols) + 1
+
+        def index_of(self, _):
+            return 1
+
+        def symbol(self, i):
+            _, value, size, info, shndx = symbols[i - 1]
+            return 0, value, size, info, 0, shndx
+
+        def symbol_name(self, i):
+            return symbols[i - 1][0]
+
+    class FakeElf:
+        def iter_sections(self):
+            return []
+
+    xff = tmp_path / "A.XFF"
+    xff.write_bytes(b"")
+    monkeypatch.setattr("tools.xff2.parse", lambda _: FakeModule())
+    monkeypatch.setattr("tools.functions.open_module", lambda *_: FakeElf())
+
+    assert progress.read_module(xff) == ({"compiled": 0x0}, set())
+    assert progress.read_module(xff, {"hand_written"})[0] == {"compiled": 0x0, "hand_written": 0x24}
+    assert progress.text_symbols(FakeModule(), 1)["inside_inline_asm"] == (0x8, 0)
 
 
 def test_count_leaves_out_handwritten_asm():

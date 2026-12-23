@@ -29,15 +29,12 @@ sys.path.insert(0, str(REPO))
 from tools.functions import FIELD_MASKS, open_module, read_relocs  # noqa: E402
 from tools.progress import (  # noqa: E402
     SDK_ROUTINES,
-    STT_FUNC,
     label_addresses,
     module_functions,
     read_module,
+    text_symbols,
 )
-from tools.xff2 import Module as XffModule  # noqa: E402
 from tools.xff2 import parse  # noqa: E402
-
-STT_OBJECT = 1
 
 
 @dataclass(frozen=True)
@@ -71,17 +68,6 @@ def signature(code: bytes, relocs: dict[int, int]) -> str:
         word &= ~FIELD_MASKS.get(reloc_type, 0xFFFF) & 0xFFFFFFFF
         words[offset : offset + 4] = word.to_bytes(4, "little")
     return hashlib.sha1(bytes(words)).hexdigest()[:16]
-
-
-def text_symbols(module: XffModule, text: int) -> dict[str, tuple[int, int]]:
-    """(start, size) of each named symbol in section `text`. A label from hand-written
-    assembly has type STT_OBJECT there: only the compiler marks its functions STT_FUNC."""
-    symbols = {}
-    for i in range(1, module.num_symbols):
-        _, value, size, info, _, shndx = module.symbol(i)
-        if info & 0xF in (STT_FUNC, STT_OBJECT) and shndx == text:
-            symbols[module.symbol_name(i)] = (value, size)
-    return symbols
 
 
 def function_extents(
