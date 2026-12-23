@@ -47,14 +47,14 @@ extern void qsort(void *, unsigned int, unsigned int, int (*)(const void *, cons
 
 static int func_000DB048(LostTarget *p);
 static int func_000DB080(LostTarget *a, char *b);
-static void func_000DB130(LostTarget *out, void *target, char *cam, void *coll, float yawDefault);
+static void func_000DB130(LostTarget *out, void *target, CameraWork *cam, void *coll, float yawDefault);
 static void func_000DB2F8(Vec4 *out, float *yaw, float *pitch, float *from, float *to, float yawDefault);
 static int func_000DB328(Vec4 *out, float *outYaw, float *outPitch, float *dir, float yawDefault);
 static int func_000DB418(LostTarget *obj, Camera *cam, void *coll);
-static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam);
-static void func_000DB6C0(VisibleAngleManager *m, char *cam, void *coll);
+static int func_000DB558(float *yaw, float *pitch, LostTarget *t, CameraWork *cam);
+static void func_000DB6C0(VisibleAngleManager *m, CameraWork *cam, void *coll);
 static void func_000DBC18(int *count, VisibleAngleEntry **list, VisibleAngleManager *mgr);
-static int func_000DBC88(int n, VisibleAngleEntry **items, VisibleAngleManager *mgr, char *cam);
+static int func_000DBC88(int n, VisibleAngleEntry **items, VisibleAngleManager *mgr, CameraWork *cam);
 static int func_000DBD88(float unused, float pitch, VisibleAngleEntry *pos, VisibleAngleManager *mgr, char *tgt);
 static int func_000DBE70(const void *lhs, const void *rhs);
 
@@ -104,30 +104,30 @@ static inline void clearEntry(VisibleAngleEntry *entry)
     entry->p1.q = ZeroPoint.q;
 }
 
-void doit_camera_target_lost_angle(LostTarget *st, char *cam, char *tgt, void *coll)
+void doit_camera_target_lost_angle(LostTarget *st, CameraWork *cam, GameCamera *tgt, void *coll)
 {
-    char *m = cam + 0x520;
+    char *m = cam->visibility;
     s128 hit[3];
     s128 col[6];
 
     if (*(int *)(m + 0x44) == 0) {
-        if (st->state != 1 || *(int *)(tgt + 0x1360) != 1 || CAM_is_acting_view_cut_avoid_cntrl(cam + 0x16B0) == 0)
+        if (st->state != 1 || tgt->mode != 1 || CAM_is_acting_view_cut_avoid_cntrl(cam->viewCut) == 0)
             st->state = 0;
         return;
     }
     if (func_000DB080(st, cam) == 1) {
-        if (get_cur_attr_camera_default_angle(cam + 0x730) == 2 && func_000DB048(st) == 1)
-            CAM_act_warp_order_camera_warp_cntrl(cam + 0x1840);
+        if (get_cur_attr_camera_default_angle(cam->defaultAngle) == 2 && func_000DB048(st) == 1)
+            CAM_act_warp_order_camera_warp_cntrl(cam->warp);
         st->state = 0;
         return;
     }
-    if (is_must_reach_normal_default_angle(cam, tgt) == 0 && GAMEUTIL_get_cur_status_status_manager(cam + 0x554) == 0
+    if (is_must_reach_normal_default_angle(cam, tgt) == 0 && GAMEUTIL_get_cur_status_status_manager(cam->visibility + 0x34) == 0
         && *(int *)(m + 0x44) == 1) {
-        func_000DB130(st, cam + 0x570, cam, coll, *(float *)(cam + 0x90));
+        func_000DB130(st, cam->visibility + 0x50, cam, coll, *(float *)((char *)cam + 0x90));
         return;
     }
     if (st->state != 0) {
-        void *ride = CAM_get_target_riding_obj(cam + 0x23C);
+        void *ride = CAM_get_target_riding_obj(cam->target);
         if (CAM_act_ray_check_for_camera(hit, m, st->pos.f, coll, 0, ride) == 0) {
             GAMEUTIL_set_data_by_dynamics_collision_info(col, hit, 0);
             func_000DB130(st, col, cam, coll, st->yaw);
@@ -201,24 +201,24 @@ static int func_000DB080(LostTarget *a, char *b)
     return 0;
 }
 
-static void func_000DB130(LostTarget *out, void *target, char *cam, void *coll, float yawDefault)
+static void func_000DB130(LostTarget *out, void *target, CameraWork *cam, void *coll, float yawDefault)
 {
     Vec4 v;
     int r;
     int ok;
 
-    if (GAMEUTIL_is_boss_obj(CAM_get_ground_contact_obj(cam + 0x23C), 1) == 1) {
+    if (GAMEUTIL_is_boss_obj(CAM_get_ground_contact_obj(cam->target), 1) == 1) {
         out->state = 0;
         return;
     }
-    vu0_sub3(v.f, (float *)(cam + 0x520), (float *)(cam + 0x530));
+    vu0_sub3(v.f, (float *)(cam->visibility), (float *)(cam->visibility + 0x10));
     if (*(int *)target == 2)
         vu0_sub3(v.f, v.f, (float *)((char *)target + 0x50));
     ok = calcDir(&out->dir, &out->yaw, &out->pitch, v.f, yawDefault);
     if (ok == 1) {
         r = func_000DB418(out, (Camera *)cam, coll);
         if (r == 1) {
-            if (CAM_is_target_float(cam + 0x23C, -1) == r)
+            if (CAM_is_target_float(cam->target, -1) == r)
                 out->state = 2;
             else
                 out->state = r;
@@ -282,7 +282,7 @@ static int func_000DB418(LostTarget *obj, Camera *cam, void *coll)
     return 0;
 }
 
-static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam)
+static int func_000DB558(float *yaw, float *pitch, LostTarget *t, CameraWork *cam)
 {
     Vec pos;
     Vec mid;
@@ -292,14 +292,14 @@ static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam)
     float y;
     float p;
     char *c60;
-    float *target = (float *)(cam + 0x520);
+    float *target = (float *)(cam->visibility);
     float *look;
 
     if (t->state != 0) {
-        c60 = cam + 0x60;
+        c60 = (char *)&cam->cur;
         vu0_scale3(v, t->dir.f, -1.0f);
         vu0_add3(pos, target, v);
-        look = (float *)(cam + 0x70);
+        look = cam->cur.lookAt.f;
         GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(&coef, &dist, look, target, *(float *)(c60 + 0x38), pos);
         /* Keep the midpoint address in v1 across the two VU operations. */
         do {
@@ -332,14 +332,14 @@ static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam)
     return 0;
 }
 
-static void func_000DB6C0(VisibleAngleManager *m, char *cam, void *coll)
+static void func_000DB6C0(VisibleAngleManager *m, CameraWork *cam, void *coll)
 {
     Vec pos;
     Vec dir;
-    char *c60 = cam + 0x60;
-    char *target = cam + 0x520;
-    float yaw = *(float *)(cam + 0xA94);
-    float pitch = *(float *)(cam + 0xAA4);
+    char *c60 = (char *)&cam->cur;
+    char *target = cam->visibility;
+    float yaw = cam->xA94;
+    float pitch = cam->xAA4;
     float d;
     VisibleAngleEntry *e;
     int n;
@@ -353,11 +353,11 @@ static void func_000DB6C0(VisibleAngleManager *m, char *cam, void *coll)
         d = -d;
     yaw = GAMEUTIL_increase_yaw(0, yaw, d);
     GAMEUTIL_get_direction_by_yaw_pitch(dir, yaw, pitch);
-    CAM_get_camera_position_by_look_at(pos, dir, cam + 0x70, *(float *)(c60 + 0x38));
+    CAM_get_camera_position_by_look_at(pos, dir, (char *)&cam->cur.lookAt, *(float *)(c60 + 0x38));
     /* Scale the slot before adding the manager base to preserve operand order. */
     e = (VisibleAngleEntry *)(m->count * sizeof(*e) + (int)m + 0x10);
     clearEntry(e);
-    r = CAM_act_ray_check_for_camera(0, target, pos, coll, 0, CAM_get_target_riding_obj(cam + 0x23C));
+    r = CAM_act_ray_check_for_camera(0, target, pos, coll, 0, CAM_get_target_riding_obj(cam->target));
     e->hit = r;
     if (r == 1) {
         e->yaw = yaw;
@@ -376,7 +376,7 @@ static void func_000DB6C0(VisibleAngleManager *m, char *cam, void *coll)
 
 /* Select a neighbor in the sorted list, wrapping at either end. */
 int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *out1, float *out2,
-                                                                      VisibleAngleManager *mgr, char *cam,
+                                                                      VisibleAngleManager *mgr, CameraWork *cam,
                                                                       float yaw, float pitch)
 {
     VisibleAngleEntry *list[20];
@@ -391,7 +391,7 @@ int begin_and_update_get_yaw_pitch_camera_target_visible_angle_manager(float *ou
     n = 0;
     /* Taking the address keeps out1 in the original stack slot. */
     po = &out1;
-    ref = *(float *)(cam + 0xA94);
+    ref = cam->xA94;
     **po = yaw;
     *out2 = pitch;
     func_000DBC18(&n, list, mgr);
@@ -528,11 +528,11 @@ static void func_000DBC18(int *count, VisibleAngleEntry **list, VisibleAngleMana
     qsort(list, *count, sizeof(*list), func_000DBE70);
 }
 
-static int func_000DBC88(int n, VisibleAngleEntry **items, VisibleAngleManager *mgr, char *cam)
+static int func_000DBC88(int n, VisibleAngleEntry **items, VisibleAngleManager *mgr, CameraWork *cam)
 {
     float best = RO_00181048;
     int idx = -1;
-    float yaw = *(float *)(cam + 0xA94);
+    float yaw = cam->xA94;
     int i;
 
     for (i = 0; i < n; i++) {
