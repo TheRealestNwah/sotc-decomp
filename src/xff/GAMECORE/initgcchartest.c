@@ -96,19 +96,19 @@ extern void CreateFogColMan(void *);
 extern void ExecFogColMan(void *);
 extern int CheckPositionInsideOfJudgeVolumeObjectByLabel(void *out, int obj, int label, int pos);
 
-static void func_0000B130(void);
-static void func_0000B298(void);
-static void T_0000B2E0(void);
-static void func_0000B390(void);
-static void T_0000B438(void);
-static void func_0000B4E0(void);
-static void T_0000B530(void);
-static void T_0000B560(void);
-static int func_0000B5E0(void);
-static void func_0000B670(void *obj);
+static void dispTask(void);
+static void windTask(void);
+static void particleTask(void);
+static void cameramanManagerTask(void);
+static void commonTask(void);
+static void beforeObjGeoTask(void);
+static void afterObjGeoTask(void);
+static void fogColManTask(void);
+static int isOutsideWhistleArea(void);
+static void deleteObjShiftCallBack(void *obj);
 
 /* Creates the main cameraman and starts the cameraman manager task. */
-static void func_0000A990(int arg)
+static void startCameramanManager(int arg)
 {
     int w = getDrawScreenWidth();
     int h = getDrawScreenHeight();
@@ -116,7 +116,7 @@ static void func_0000A990(int arg)
                                 &gcGlobalVar.collisionGroups[OBJ_PLAYER], w, h);
     void *clip;
 
-    gcCreateScriptObj(func_0000B390, 0, &rootPtn, 0x3000, 0, arg, "cameraman_manager_task");
+    gcCreateScriptObj(cameramanManagerTask, 0, &rootPtn, 0x3000, 0, arg, "cameraman_manager_task");
     init_cameraman_manager();
     clip = get_clip_screen(get_camera_obj(cm));
     set_scissor_screen_size(clip, 0, D_00179E90, D_00179E90);
@@ -127,7 +127,7 @@ static void func_0000A990(int arg)
 
 /* Reorders a priority group so that objects follow their geometry parents and
  * the first kind 2 character follows the last kind 3 or 4 one. */
-static void func_0000AA90(void *group)
+static void sortGroupByParent(void *group)
 {
     int o = 0;
     int done = 0;
@@ -192,7 +192,7 @@ static void func_0000AA90(void *group)
 }
 
 /* The st_initgcchartest task: sets up script animation and starts the game tasks. */
-static void func_0000ACF8(void)
+static void gcMainTask(void)
 {
     void *info[11] = {
         &gcGlobalVar.collisionGroups[0], &gcGlobalVar.grp280, &gcGlobalVar.grp284, &gcGlobalVar.grp278,
@@ -204,22 +204,22 @@ static void func_0000ACF8(void)
     SetScriptCharDefaultScriptFunc(st_defaultAI);
     createBinaryMemoryInfoWindow();
     initSortDisplayObj();
-    gcCreateScriptObj(func_0000B130, 0, &rootPtn, 0x1000, 0, 9, "st_disp");
+    gcCreateScriptObj(dispTask, 0, &rootPtn, 0x1000, 0, 9, "st_disp");
     gcCreateScriptObj(st_gameflow, 0, &rootPtn, 0x2000, 0, 1, "st_gameflow");
     gcCreateScriptObj(st_controltarget, 0, &rootPtn, 0x4000, 0, 2, "st_controltarget");
-    func_0000A990(7);
-    gcCreateScriptObj(T_0000B560, 0, &rootPtn, 0x2000, 0, 8, "st_fogcolman");
+    startCameramanManager(7);
+    gcCreateScriptObj(fogColManTask, 0, &rootPtn, 0x2000, 0, 8, "st_fogcolman");
     initdefaultaitask();
     gcCreateScriptObj(st_camfinalizer, 0, &rootPtn, 0x1000, 0, 7, "st_camfinalizer");
-    gcCreateScriptObj(func_0000B298, 0, &rootPtn, 0x1000, 0, 2, "wind_task");
-    gcCreateScriptObj(T_0000B2E0, 0, &rootPtn, 0x2800, 0, 8, "particle_task");
+    gcCreateScriptObj(windTask, 0, &rootPtn, 0x1000, 0, 2, "wind_task");
+    gcCreateScriptObj(particleTask, 0, &rootPtn, 0x2800, 0, 8, "particle_task");
     CreateStageManager(2);
     CreateStageBoundaryManager(8);
-    gcCreateScriptObj(func_0000B4E0, 0, &rootPtn, 0x1000, 0, 3, "beforeobjgeo");
-    gcCreateScriptObj(T_0000B530, 0, &rootPtn, 0x1000, 0, 5, "afterobjgeo");
+    gcCreateScriptObj(beforeObjGeoTask, 0, &rootPtn, 0x1000, 0, 3, "beforeobjgeo");
+    gcCreateScriptObj(afterObjGeoTask, 0, &rootPtn, 0x1000, 0, 5, "afterobjgeo");
     gcCreateScriptObj(nico_soundScriptStart, 0, &rootPtn, 0x2000, 0, 4, "soundscript");
     CreateBgmThread(&rootPtn);
-    gcCreateScriptObj(T_0000B438, 0, &rootPtn, 0x1000, 0, 1, "common_task");
+    gcCreateScriptObj(commonTask, 0, &rootPtn, 0x1000, 0, 1, "common_task");
     scrDemoInit();
     setBossPathColiGroup(&gcGlobalVar.collisionGroups[7]);
     setHorsePathColiGroup(&gcGlobalVar.collisionGroups[13]);
@@ -278,7 +278,7 @@ void nico_kimurateststart(void)
 }
 
 /* The st_disp task: draws the object groups unless the screen is faded out. */
-static void func_0000B130(void)
+static void dispTask(void)
 {
     for (;;) {
         gcGlobalVar.ticks[2].start = iosGetTCountExtension();
@@ -320,7 +320,7 @@ int nico_individualClothOverSurfDetectFunc(char *p, void *pos)
 }
 
 /* The wind_task. */
-static void func_0000B298(void)
+static void windTask(void)
 {
     for (;;) {
         gcGlobalVar.ticks[9].start = iosGetTCountExtension();
@@ -331,7 +331,7 @@ static void func_0000B298(void)
 }
 
 /* The particle_task. */
-static void T_0000B2E0(void)
+static void particleTask(void)
 {
     void *player;
 
@@ -339,7 +339,8 @@ static void T_0000B2E0(void)
         ptclmanFrameInit();
         gcGlobalVar.ticks[4].start = iosGetTCountExtension();
         player = GAMEUTIL_get_player_obj();
-        doit_particle_manager(&gcGlobalVar.collisionGroups[OBJ_PLAYER], &gcGlobalVar.collisionGroups[6], player, func_0000B5E0(), gcGlobalVar.gameDelta,
+        doit_particle_manager(&gcGlobalVar.collisionGroups[OBJ_PLAYER], &gcGlobalVar.collisionGroups[6], player,
+                              isOutsideWhistleArea(), gcGlobalVar.gameDelta,
                               gcGlobalVar.realDelta);
         disp_particle_manager();
         gcGlobalVar.ticks[4].end = iosGetTCountExtension();
@@ -364,7 +365,7 @@ void *getPlayerAliveInPauseFlag(void)
 }
 
 /* The cameraman_manager_task. */
-static void func_0000B390(void)
+static void cameramanManagerTask(void)
 {
     float f;
     void *clip;
@@ -383,7 +384,7 @@ static void func_0000B390(void)
 }
 
 /* The common_task. */
-static void T_0000B438(void)
+static void commonTask(void)
 {
     for (;;) {
         if (GAMEUTIL_get_boss_obj() == 0) {
@@ -409,7 +410,7 @@ void nico_volatileDefaultAI(void)
 
 void nico_deleteMyself(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0000B670);
+    RequestCharacterMotionShiftFunc(character, &deleteObjShiftCallBack);
 }
 
 void nico_ResetScriptCtrlAI(void)
@@ -421,12 +422,12 @@ void nico_ResetScriptCtrlAI(void)
 }
 
 /* The beforeobjgeo task. */
-static void func_0000B4E0(void)
+static void beforeObjGeoTask(void)
 {
     void *group = GetScriptPriorityGroup(4);
 
     for (;;) {
-        func_0000AA90(group);
+        sortGroupByParent(group);
         updatePathInfo();
         gcGlobalVar.ticks[6].start = iosGetTCountExtension();
         scrRun();
@@ -434,7 +435,7 @@ static void func_0000B4E0(void)
 }
 
 /* The afterobjgeo task. */
-static void T_0000B530(void)
+static void afterObjGeoTask(void)
 {
     for (;;) {
         gcGlobalVar.ticks[6].end = iosGetTCountExtension();
@@ -443,7 +444,7 @@ static void T_0000B530(void)
 }
 
 /* The st_fogcolman task. */
-static void T_0000B560(void)
+static void fogColManTask(void)
 {
     InitFogColMan();
     CreateFogColMan(&rootPtn);
@@ -455,11 +456,11 @@ static void T_0000B560(void)
 
 void *initgcchartest(void)
 {
-    return gcCreateScriptObj(func_0000ACF8, 0, gcGlobalVar.ptn, 0x10000, 0, 1, RO_0017C910);
+    return gcCreateScriptObj(gcMainTask, 0, gcGlobalVar.ptn, 0x10000, 0, 1, RO_0017C910);
 }
 
 /* Returns 0 when the player is inside the lake's whistle area. */
-static int func_0000B5E0(void)
+static int isOutsideWhistleArea(void)
 {
     char buf[0x60];
     int outside = 1;
@@ -475,7 +476,7 @@ static int func_0000B5E0(void)
     return outside;
 }
 
-static void func_0000B670(void *obj)
+static void deleteObjShiftCallBack(void *obj)
 {
     isysRequestDeleteObj(obj);
 }

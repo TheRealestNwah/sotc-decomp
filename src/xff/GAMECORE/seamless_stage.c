@@ -5,29 +5,29 @@
 #include "object_class.h"
 #include "gamecore/seamless_stage.h"
 
-static int func_0001EC38(SeamlessObj *o);
-static void func_0001ED58(int unused, int mode, int startX, int startY, int count);
-static int func_0001EF58(int x, int y, int z, int cx, int cy, int ox, int oy);
-static void func_0001F560(LoadRequest *r);
-static void func_0001F838(int x, int z);
-static void T_0001F8E8(int *req);
-static void func_0001FA68(int layer, int x, int y);
-static void func_0001FF70(Cell *cells, int total, int minX, int minY, int w, int h, int cx, int cy, int ox, int oy);
-static void func_00020850(int cx, int cy, int x, int y);
-static void func_00020DF8(int a0, int a1, int x, int y);
-static void func_00021020(int px, int pz, int x, int z);
-static void func_000218E0(int x, int y, int cx, int cy);
-static void func_00021FC0(void);
-static void func_000220C0(void);
-static void func_000227C8(CellRect *r, int val);
-static void func_00022980(AreaRectEntry *a);
-static void func_00022CD0(AreaPointEntry *a);
-static void func_00022EF8(SheetPair *p);
-static void func_00023450(int *req);
-static void func_00024638(int *req);
-static void T_000246C0(int *p);
-static void func_00024A78(UnloadReq *req);
-static void func_00024BA8(void *obj);
+static int unlinkChipObj(SeamlessObj *o);
+static void loadChipLineTex(int unused, int mode, int startX, int startY, int count);
+static int needsChipLoad(int x, int y, int z, int cx, int cy, int ox, int oy);
+static void mapDataLoadThread(LoadRequest *r);
+static void unloadChipTex(int x, int z);
+static void mapDataUnloadThread(int *req);
+static void unloadChip(int layer, int x, int y);
+static void loadCellRuns(Cell *cells, int total, int minX, int minY, int w, int h, int cx, int cy, int ox, int oy);
+static void loadCellsAround(int cx, int cy, int x, int y);
+static void loadGroupCells(int a0, int a1, int x, int y);
+static void unloadFarChips(int px, int pz, int x, int z);
+static void loadNextChipNow(int x, int y, int cx, int cy);
+static void updateFogFar(void);
+static void seamlessStageThread(void);
+static void setRectAreaGroup(CellRect *r, int val);
+static void addRectAreaGroup(AreaRectEntry *a);
+static void addPointAreaGroup(AreaPointEntry *a);
+static void initAreaGroups(SheetPair *p);
+static void createChipObjThread(int *req);
+static void stageTexLoadThread(int *req);
+static void stageTexUnloadThread(int *p);
+static void unloadAllChipsThread(UnloadReq *req);
+static void deleteChipObjThread(void *obj);
 
 static inline int roundChip(float f)
 {
@@ -69,7 +69,7 @@ int getStageAreaIndexByPos(float *pos)
 }
 
 /* Unlinks a stage object whose chip state is 3 or 6; returns 1 if it did. */
-static int func_0001EC38(SeamlessObj *o)
+static int unlinkChipObj(SeamlessObj *o)
 {
     int no = chipNo(o->x, o->y);
     SeamlessObj *prev;
@@ -106,11 +106,11 @@ static inline void createChip(int x, int y)
 
     arg->x = x;
     arg->y = -y;
-    createScriptObj((void *)func_00024638, arg, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)stageTexLoadThread, arg, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
-/* Starts a texture load script (func_00024638) for each cell of a line: mode 0 along x, mode 1 along y. */
-static void func_0001ED58(int unused, int mode, int startX, int startY, int count)
+/* Starts a texture load script (stageTexLoadThread) for each cell of a line: mode 0 along x, mode 1 along y. */
+static void loadChipLineTex(int unused, int mode, int startX, int startY, int count)
 {
     int i;
     int x;
@@ -147,7 +147,7 @@ static void func_0001ED58(int unused, int mode, int startX, int startY, int coun
             return 1;                                            \
     }
 
-static int func_0001EF58(int x, int y, int z, int cx, int cy, int ox, int oy)
+static int needsChipLoad(int x, int y, int z, int cx, int cy, int ox, int oy)
 {
     int no = chipNo(x, y);
     AreaGroup *g;
@@ -180,7 +180,7 @@ static int func_0001EF58(int x, int y, int z, int cx, int cy, int ox, int oy)
 }
 
 /* Map data load thread: marks a line of state 1 chips as state 2, loads them and waits. */
-static void func_0001F560(LoadRequest *r)
+static void mapDataLoadThread(LoadRequest *r)
 {
     int z = r->z;
     int mode = r->dir;
@@ -226,7 +226,7 @@ static void func_0001F560(LoadRequest *r)
     iosFree(r);
 }
 
-static void func_0001F838(int x, int z)
+static void unloadChipTex(int x, int z)
 {
     StageMap *g = &D_0017A340;
     int bx = g->originX + x / g->unitX;
@@ -235,10 +235,10 @@ static void func_0001F838(int x, int z)
 
     req[0] = bx;
     req[1] = -bz;
-    createScriptObj((void *)T_000246C0, req, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)stageTexUnloadThread, req, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
-static void T_0001F8E8(int *req)
+static void mapDataUnloadThread(int *req)
 {
     int x = req[1];
     int idx = req[0];
@@ -257,7 +257,7 @@ static void T_0001F8E8(int *req)
 }
 
 /* Marks a loaded (3) or pending (6) chip as unloading (4) and starts its unload scripts. */
-static void func_0001FA68(int layer, int x, int y)
+static void unloadChip(int layer, int x, int y)
 {
     int chip = chipNo(x, y);
     int *p;
@@ -270,8 +270,8 @@ static void func_0001FA68(int layer, int x, int y)
     p[2] = 0;
     p[3] = getChipState(chip, layer) == 6;
     D_0017A340.chips[chip].flags[layer].lo = 4;
-    createScriptObj((void *)T_0001F8E8, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
-    func_0001F838(x, y);
+    createScriptObj((void *)mapDataUnloadThread, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    unloadChipTex(x, y);
 }
 
 void EntrySeamlessStageObject(int id, int arg, int x, int y, int layer, int hi)
@@ -304,8 +304,8 @@ void EntrySeamlessStageObject(int id, int arg, int x, int y, int layer, int hi)
     else
         pid = 0;
     if (getChipState(chip, other) == 3) {
-        func_0001EC38((SeamlessObj *)getChip(x, y)->data[other]);
-        func_0001FA68(other, x, y);
+        unlinkChipObj((SeamlessObj *)getChip(x, y)->data[other]);
+        unloadChip(other, x, y);
         if (pid != 0)
             ((Layout *)GetLayoutClass(pid))->work->flags |= 0x10;
     } else if (getChipState(chip, other) == 4) {
@@ -327,18 +327,18 @@ static inline void requestLoad(Run *run)
     int count = run->count;
     LoadRequest *request;
 
-    func_0001ED58(z, dir, x, y, count);
+    loadChipLineTex(z, dir, x, y, count);
     request = iosMallocAlign(rootPtn, 0x20, 0x10);
     request->z = z;
     request->dir = dir;
     request->x = x;
     request->y = y;
     request->count = count;
-    createScriptObj((void *)func_0001F560, request, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+    createScriptObj((void *)mapDataLoadThread, request, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 /* Groups the visible cells into straight runs of chips and starts loading each run. */
-static void func_0001FF70(Cell *cells, int total, int minX, int minY, int w, int h, int cx, int cy, int ox, int oy)
+static void loadCellRuns(Cell *cells, int total, int minX, int minY, int w, int h, int cx, int cy, int ox, int oy)
 {
     int map[w][h];
     Run *cur;
@@ -394,7 +394,7 @@ static void func_0001FF70(Cell *cells, int total, int minX, int minY, int w, int
             for (k = 0; k < total; k++) {
                 if (minX + x == cells[k].x && minY + y == cells[k].y) {
                     for (i = 0; i < 2; i++) {
-                        if (func_0001EF58(minX + x, minY + y, i, cx, cy, ox, oy)) {
+                        if (needsChipLoad(minX + x, minY + y, i, cx, cy, ox, oy)) {
                             map[x][y] = i;
                             break;
                         }
@@ -492,7 +492,7 @@ static void func_0001FF70(Cell *cells, int total, int minX, int minY, int w, int
 }
 
 /* Collects the cells to show around the centre, by the group kind of chip (x, y), and loads them. */
-static void func_00020850(int cx, int cy, int x, int y)
+static void loadCellsAround(int cx, int cy, int x, int y)
 {
     Range r;
     Range t;
@@ -585,7 +585,7 @@ static void func_00020850(int cx, int cy, int x, int y)
                 }
             }
         }
-        func_0001FF70(buf, total, minX, minY, maxX - minX + 1, maxY - minY + 1, cx, cy, x, y);
+        loadCellRuns(buf, total, minX, minY, maxX - minX + 1, maxY - minY + 1, cx, cy, x, y);
         iosFree(buf);
         return;
     }
@@ -613,12 +613,12 @@ static void func_00020850(int cx, int cy, int x, int y)
                 k++;
             }
         }
-        func_0001FF70(buf, total, x0, y0, x1 - x0, y1 - y0, cx, cy, x, y);
+        loadCellRuns(buf, total, x0, y0, x1 - x0, y1 - y0, cx, cy, x, y);
         iosFree(buf);
     }
 }
 
-static void func_00020DF8(int a0, int a1, int x, int y)
+static void loadGroupCells(int a0, int a1, int x, int y)
 {
     AreaGroup *g = D_0017A340.chips[chipNo(x, y)].grp;
     int minX = 9999;
@@ -658,7 +658,7 @@ static void func_00020DF8(int a0, int a1, int x, int y)
         if (r->y > maxY)
             maxY = r->y;
     }
-    func_0001FF70(buf, total, minX, minY, maxX - minX + 1, maxY - minY + 1, a0, a1, x, y);
+    loadCellRuns(buf, total, minX, minY, maxX - minX + 1, maxY - minY + 1, a0, a1, x, y);
     iosFree(buf);
 }
 
@@ -670,8 +670,8 @@ static inline int get_kind(int c)
 static inline int unload_ready(SeamlessObj *o)
 {
     if (getChipState(chipNo(o->x, o->y), o->layer) == 6) {
-        func_0001EC38(o);
-        func_0001FA68(o->layer, o->x, o->y);
+        unlinkChipObj(o);
+        unloadChip(o->layer, o->x, o->y);
         return 1;
     }
     return 0;
@@ -680,7 +680,7 @@ static inline int unload_ready(SeamlessObj *o)
 #define ABSZ(x) ((x) < zero ? -(x) : (x))
 #define FAR(d) (ABSZ((float)(d) + half) > (float)(D_0017A314 + D_0017A318))
 
-static void func_00021020(int px, int pz, int x, int z)
+static void unloadFarChips(int px, int pz, int x, int z)
 {
     AreaGroup *g = D_0017A340.chips[chipNo(x, z)].grp;
     int kind = get_kind(chipNo(x, z));
@@ -700,8 +700,8 @@ static void func_00021020(int px, int pz, int x, int z)
                 if (!unload_ready(o)) {
                     if ((og != g && D_0017A340.chips[chipNo(x, z)].f14 == 0)
                         || FAR(o->x - px) || FAR(o->y - pz)) {
-                        func_0001EC38(o);
-                        func_0001FA68(o->layer, o->x, o->y);
+                        unlinkChipObj(o);
+                        unloadChip(o->layer, o->x, o->y);
                     }
                 }
                 o = o->next;
@@ -722,8 +722,8 @@ static void func_00021020(int px, int pz, int x, int z)
                 }
             }
             if (!found) {
-                func_0001EC38(o);
-                func_0001FA68(o->layer, o->x, o->y);
+                unlinkChipObj(o);
+                unloadChip(o->layer, o->x, o->y);
             }
         }
         break;
@@ -738,8 +738,8 @@ static void func_00021020(int px, int pz, int x, int z)
                 if (!unload_ready(o)) {
                     if ((get_kind(c) == 3 && D_0017A340.chips[c].f14 == 0)
                         || FAR(o->x - px) || FAR(o->y - pz)) {
-                        func_0001EC38(o);
-                        func_0001FA68(o->layer, o->x, o->y);
+                        unlinkChipObj(o);
+                        unloadChip(o->layer, o->x, o->y);
                     }
                 }
                 o = o->next;
@@ -772,8 +772,8 @@ int SeamlessStageLoadComplete(void)
 }
 
 /* Loads the first unloaded visible chip next to (x, y) at once: the chips of the current group, or the square around
- * the player. func_0001EF58 has to be defined in this file for the match (one delay slot). */
-static void func_000218E0(int x, int y, int cx, int cy)
+ * the player. needsChipLoad has to be defined in this file for the match (one delay slot). */
+static void loadNextChipNow(int x, int y, int cx, int cy)
 {
     AreaGroup *g;
     int kind;
@@ -782,7 +782,7 @@ static void func_000218E0(int x, int y, int cx, int cy)
     CellRect *r;
 
     while (!SeamlessStageLoadComplete()) {
-        func_00021020(x, y, cx, cy);
+        unloadFarChips(x, y, cx, cy);
         scrRun();
     }
     kind = getKind(cx, cy);
@@ -794,7 +794,7 @@ static void func_000218E0(int x, int y, int cx, int cy)
             for (j = 0; j < s->w; j++) {
                 if (chipNo(s->x + j, s->y) >= 0) {
                     for (z = 0; z < 2; z++) {
-    if (func_0001EF58(s->x + j, s->y, z, x, y, cx, cy) != 0) {
+    if (needsChipLoad(s->x + j, s->y, z, x, y, cx, cy) != 0) {
         if (getChipState(chipNo(s->x + j, s->y), z) == 0) {
             forceLoadSeamlessStage();
             return;
@@ -815,7 +815,7 @@ static void func_000218E0(int x, int y, int cx, int cy)
                 for (xx = r->s.x; xx < r->s.x + r->s.w; xx++) {
                     if (chipNo(xx, j) >= 0) {
                         for (z = 0; z < 2; z++) {
-    if (func_0001EF58(xx, j, z, x, y, cx, cy) != 0) {
+    if (needsChipLoad(xx, j, z, x, y, cx, cy) != 0) {
         if (getChipState(chipNo(xx, j), z) == 0) {
             forceLoadSeamlessStage();
             return;
@@ -832,7 +832,7 @@ static void func_000218E0(int x, int y, int cx, int cy)
             for (i = x - D_0017A318; i < x + D_0017A318; i++) {
                 if (chipNo(i, j) >= 0) {
                     for (z = 0; z < 2; z++) {
-    if (func_0001EF58(i, j, z, x, y, cx, cy) != 0) {
+    if (needsChipLoad(i, j, z, x, y, cx, cy) != 0) {
         if (getChipState(chipNo(i, j), z) == 0) {
             forceLoadSeamlessStage();
             return;
@@ -846,7 +846,7 @@ static void func_000218E0(int x, int y, int cx, int cy)
     }
 }
 
-static void func_00021FC0(void)
+static void updateFogFar(void)
 {
     if (D_0017A3B4) {
         D_0017A3B0 += B_0018860C;
@@ -906,10 +906,10 @@ static inline void setRange(int near, int extra)
 static inline void loadNear(int idX, int idZ, int cx, int cz, float dist)
 {
     __asm__("" : "+r"(idZ) : "f"(dist));
-    func_00021020(idX, idZ, cx, cz);
+    unloadFarChips(idX, idZ, cx, cz);
 }
 
-static void func_000220C0(void)
+static void seamlessStageThread(void)
 {
     float lastX = -1.0f;
     float lastZ = -1.0f;
@@ -965,9 +965,9 @@ static void func_000220C0(void)
             case 5:
                 if (D_0017A340.busy == 0) {
                     if (D_0017A32C || group != lastAreaGroup || CROSSED(nowZ, oldZ) || CROSSED(nowX, oldX)) {
-                        func_00020DF8(idX, idZ, cx, cz);
+                        loadGroupCells(idX, idZ, cx, cz);
                         if (D_0017A32C) {
-                            func_000218E0(idX, idZ, cx, cz);
+                            loadNextChipNow(idX, idZ, cx, cz);
                             D_0017A32C = 0;
                         }
                         if (D_0017A340.busy == 0)
@@ -980,12 +980,12 @@ static void func_000220C0(void)
                 break;
             case 3:
                 if (D_0017A340.busy == 0) {
-                    func_00021020(idX, idZ, cx, cz);
+                    unloadFarChips(idX, idZ, cx, cz);
                     if (D_0017A340.busy == 0) {
                         if (D_0017A32C || group != lastAreaGroup || CROSSED(nowX, oldX) || CROSSED(nowZ, oldZ)) {
-                            func_00020850(idX, idZ, cx, cz);
+                            loadCellsAround(idX, idZ, cx, cz);
                             if (D_0017A32C) {
-                                func_000218E0(idX, idZ, cx, cz);
+                                loadNextChipNow(idX, idZ, cx, cz);
                                 D_0017A32C = 0;
                             }
                         }
@@ -995,14 +995,14 @@ static void func_000220C0(void)
             default:
                 if (D_0017A340.busy == 0) {
                     if (D_0017A32C || group != lastAreaGroup || CROSSED(nowX, oldX) || CROSSED(nowZ, oldZ)) {
-                        func_00020850(idX, idZ, cx, cz);
+                        loadCellsAround(idX, idZ, cx, cz);
                         if (D_0017A32C) {
-                            func_000218E0(idX, idZ, cx, cz);
+                            loadNextChipNow(idX, idZ, cx, cz);
                             D_0017A32C = 0;
                         }
                     }
                     if (D_0017A340.busy == 0)
-                        func_00021020(idX, idZ, cx, cz);
+                        unloadFarChips(idX, idZ, cx, cz);
                 }
                 break;
             }
@@ -1010,11 +1010,11 @@ static void func_000220C0(void)
             lastZ = z;
             lastAreaGroup = group;
         }
-        func_00021FC0();
+        updateFogFar();
     }
 }
 
-/* chipNo with the range test written the other way round, as func_000227C8 needs. */
+/* chipNo with the range test written the other way round, as setRectAreaGroup needs. */
 static inline int cellIdx(int x, int y)
 {
     if (x >= 0 && x < D_0017A340.columns && y >= 0 && y < D_0017A340.rows)
@@ -1022,7 +1022,7 @@ static inline int cellIdx(int x, int y)
     return -1;
 }
 
-static void func_000227C8(CellRect *r, int val)
+static void setRectAreaGroup(CellRect *r, int val)
 {
     int y, x;
 
@@ -1036,7 +1036,7 @@ static void func_000227C8(CellRect *r, int val)
     }
 }
 
-static void func_00022980(AreaRectEntry *a)
+static void addRectAreaGroup(AreaRectEntry *a)
 {
     AreaSrc *src = (AreaSrc *)dldData(&a->sheet);
     AreaGroup *g = iosMallocAlign(rootPtn, 0x24, 0x10);
@@ -1060,7 +1060,7 @@ static void func_00022980(AreaRectEntry *a)
         r->s.w = p->w;
         r->s.h = p->h;
         r->s.group = p->unk14;
-        func_000227C8(r, (int)g);
+        setRectAreaGroup(r, (int)g);
         p++;
         r++;
     }
@@ -1122,7 +1122,7 @@ static inline AreaGroup *newGroup(void)
     return g;
 }
 
-static void func_00022CD0(AreaPointEntry *a)
+static void addPointAreaGroup(AreaPointEntry *a)
 {
     PointSrc *src = (PointSrc *)dldData(&a->sheet);
     AreaGroup *g = newGroup();
@@ -1149,7 +1149,7 @@ static void func_00022CD0(AreaPointEntry *a)
     D_0017A340.chips[chipNo(a->x, D_0017A340.rows - a->y - 1)].grp = g;
 }
 
-static void func_00022EF8(SheetPair *p)
+static void initAreaGroups(SheetPair *p)
 {
     char *a = dldData(&p->listA);
     char *b = dldData(&p->listB);
@@ -1158,9 +1158,9 @@ static void func_00022EF8(SheetPair *p)
     int i;
 
     for (i = 0; i < na; i++)
-        func_00022980((AreaRectEntry *)(a + i * 0x14));
+        addRectAreaGroup((AreaRectEntry *)(a + i * 0x14));
     for (i = 0; i < nb; i++)
-        func_00022CD0((AreaPointEntry *)(b + i * 0x14));
+        addPointAreaGroup((AreaPointEntry *)(b + i * 0x14));
 }
 
 void InitSeamlessStageLoad(StageArg *arg)
@@ -1202,12 +1202,12 @@ void InitSeamlessStageLoad(StageArg *arg)
         map->chips[i].grp = 0;
     }
     D_0017A340.state = 1;
-    func_00022EF8((SheetPair *)h);
+    initAreaGroups((SheetPair *)h);
     if (D_0017A340.chips != 0)
-        gcCreateScriptObj(func_000220C0, 0, rootPtn, 0x2000, 0, 1, RO_0017CCB8);
+        gcCreateScriptObj(seamlessStageThread, 0, rootPtn, 0x2000, 0, 1, RO_0017CCB8);
 }
 
-static void func_00023450(int *req)
+static void createChipObjThread(int *req)
 {
     char *root = rootPtn;
     const char *name = RO_0017CCD0;
@@ -1271,8 +1271,8 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
         p[0] = z;
         p[1] = chip;
         ROW(chip).flags[z].lo = 4;
-        createScriptObj((void *)T_0001F8E8, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
-        func_0001F838(x, y);
+        createScriptObj((void *)mapDataUnloadThread, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+        unloadChipTex(x, y);
         return 0;
     }
     mod = loadModule(file, size, rootPtn);
@@ -1287,7 +1287,7 @@ int loadCdSeamlessStageFile(int file, int mode, int arg2, int size, int x, int y
         p[5] = y;
         p[6] = z;
         schedGarbageDisableFlag += 1;
-        createScriptObj((void *)func_00023450, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+        createScriptObj((void *)createChipObjThread, p, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
     } else {
         int chip = chipNo(x, y);
         int *p = iosMallocAlign(rootPtn, 0x1C, 0x10);
@@ -1543,8 +1543,8 @@ void DeleteAllSeamlessStageObject(void)
         o = D_0017A3D4;
         if (o != 0) {
             do {
-                if (func_0001EC38(o) != 0)
-                    func_0001FA68(o->layer, o->x, o->y);
+                if (unlinkChipObj(o) != 0)
+                    unloadChip(o->layer, o->x, o->y);
             } while (o != 0);
         }
     }
@@ -1601,7 +1601,7 @@ void UnloadAllSeamlessStageObject(int arg)
         return;
     req[1] = arg;
     req[0] = 1;
-    createScriptObj((void *)func_00024A78, req, (int)gcGlobalVar.ptn, 0x4000, 0, 1, 0, 0);
+    createScriptObj((void *)unloadAllChipsThread, req, (int)gcGlobalVar.ptn, 0x4000, 0, 1, 0, 0);
     for (;;) {
         int *g;
         int n = 0;
@@ -1655,7 +1655,7 @@ void getStageChipIDFloat(const float *position, float *x, float *z)
     *z = (-position[2] - D_0017A340.offsetZ) / D_0017A340.chipD;
 }
 
-static void func_00024638(int *req)
+static void stageTexLoadThread(int *req)
 {
     int st;
     sheetMgrStageTexLoad(D_0017A34C, req[0], req[1], &st);
@@ -1664,7 +1664,7 @@ static void func_00024638(int *req)
     iosFree(req);
 }
 
-static void T_000246C0(int *p)
+static void stageTexUnloadThread(int *p)
 {
     int st;
 
@@ -1725,7 +1725,7 @@ void unloadCdSeamlessStageFile(int group, int layer)
     void *obj = getChipObjectUnlessLoading(layer, group, &count);
 
     if (obj != 0)
-        createScriptObj((void *)func_00024BA8, obj, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
+        createScriptObj((void *)deleteChipObjThread, obj, (int)gcGlobalVar.ptn, 0x1000, 0, 1, 0, 0);
 }
 
 void WaitUnloadSeamlessStageObject(int keep)
@@ -1734,8 +1734,8 @@ void WaitUnloadSeamlessStageObject(int keep)
         SeamlessObj *o = D_0017A3D4;
 
         while (o != 0) {
-            if (func_0001EC38(o) != 0)
-                func_0001FA68(o->layer, o->x, o->y);
+            if (unlinkChipObj(o) != 0)
+                unloadChip(o->layer, o->x, o->y);
         }
     }
     while (1) {
@@ -1760,15 +1760,15 @@ void WaitUnloadSeamlessStageObject(int keep)
     }
 }
 
-static void func_00024A78(UnloadReq *req)
+static void unloadAllChipsThread(UnloadReq *req)
 {
     SeamlessObj *s = D_0017A3D4;
     int n = 0;
 
     while (s != 0) {
-        if (func_0001EC38(s) != 0) {
+        if (unlinkChipObj(s) != 0) {
             n++;
-            func_0001FA68(s->layer, s->x, s->y);
+            unloadChip(s->layer, s->x, s->y);
             if (n % req->step == 0) {
                 scrRun();
             }
@@ -1800,14 +1800,14 @@ void deleteStageAlignParam(void)
         o = D_0017A3D4;
         if (o != 0) {
             do {
-                if (func_0001EC38(o) != 0)
-                    func_0001FA68(o->layer, o->x, o->y);
+                if (unlinkChipObj(o) != 0)
+                    unloadChip(o->layer, o->x, o->y);
             } while (o != 0);
         }
     }
 }
 
-static void func_00024BA8(void *obj)
+static void deleteChipObjThread(void *obj)
 {
     ObjLayout *l = GetLayoutClass((int)obj);
     char *s = *(char **)l->model;

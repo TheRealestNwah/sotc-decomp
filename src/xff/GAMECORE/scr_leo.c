@@ -55,34 +55,34 @@ extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
 
 static const char RO_0017D6E0[] = "loading";
 
-static void func_00064370(void *character);
-static void T_00064410(void);
-static void T_000644B0(void);
-static void T_00064550(void);
-static void T_000645F0(void);
-static void func_00064660(void);
-static void func_00064668(void);
-static void func_00064670(void);
-static void func_00064678(void);
+static void leoTorch0DispShiftCallBack(void *character);
+static void leoTorch1DispShiftCallBack(void);
+static void leoTorch2DispShiftCallBack(void);
+static void leoTorch3DispShiftCallBack(void);
+static void leoArmorBreakShiftCallBack(void);
+static void leoFallShiftCallBack(void);
+static void leoDamageShiftCallBack(void);
+static void leoDashAttackEndShiftCallBack(void);
+static void leoDashAttackShiftCallBack(void);
 
 void SCRLeoTorch0_Disp(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00064370);
+    RequestCharacterMotionShiftFunc(character, &leoTorch0DispShiftCallBack);
 }
 
 void SCRLeoTorch1_Disp(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))T_00064410);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoTorch1DispShiftCallBack);
 }
 
 void SCRLeoTorch2_Disp(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))T_000644B0);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoTorch2DispShiftCallBack);
 }
 
 void SCRLeoTorch3_Disp(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))T_00064550);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoTorch3DispShiftCallBack);
 }
 
 int SCRConditionLeoCheckArmorBroken(void *actor)
@@ -92,30 +92,30 @@ int SCRConditionLeoCheckArmorBroken(void *actor)
 
 void SCRLeoArmorBroken(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))T_000645F0);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoArmorBreakShiftCallBack);
 }
 
 void SCRLeoFall(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))func_00064660);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoFallShiftCallBack);
 }
 
 void SCRLeoDamage(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))func_00064668);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoDamageShiftCallBack);
 }
 
 void SCRLeoDashAttackEnd(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))func_00064670);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoDashAttackEndShiftCallBack);
 }
 
 void SCRLeoDashAttack(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))func_00064678);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))leoDashAttackShiftCallBack);
 }
 
-static void func_00064370(void *character)
+static void leoTorch0DispShiftCallBack(void *character)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH0->obj, 1);
     B_0018AF80 = 1;
@@ -125,7 +125,7 @@ static void func_00064370(void *character)
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
 }
 
-static void T_00064410(void)
+static void leoTorch1DispShiftCallBack(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH1->obj, 1);
     B_0018AF80 = 1;
@@ -135,7 +135,7 @@ static void T_00064410(void)
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
 }
 
-static void T_000644B0(void)
+static void leoTorch2DispShiftCallBack(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH2->obj, 1);
     B_0018AF80 = 1;
@@ -145,7 +145,7 @@ static void T_000644B0(void)
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
 }
 
-static void T_00064550(void)
+static void leoTorch3DispShiftCallBack(void)
 {
     SetLayoutObjAccessSwitch((void *)StageLayout_LEO_TORCH3->obj, 1);
     B_0018AF80 = 1;
@@ -155,7 +155,7 @@ static void T_00064550(void)
     CharaCtrlSetScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
 }
 
-static void T_000645F0(void)
+static void leoArmorBreakShiftCallBack(void)
 {
     LeoWork *w = (LeoWork *)GetSCRCharaAIWorkPtr();
 
@@ -170,23 +170,23 @@ static void T_000645F0(void)
     }
 }
 
-static void func_00064660(void)
+static void leoFallShiftCallBack(void)
 {
 }
 
-static void func_00064668(void)
+static void leoDamageShiftCallBack(void)
 {
 }
 
-static void func_00064670(void)
+static void leoDashAttackEndShiftCallBack(void)
 {
 }
 
-static void func_00064678(void)
+static void leoDashAttackShiftCallBack(void)
 {
 }
 
-static void func_00064680(void)
+static void loadEffectAnimThread(void)
 {
     void *obj = isysGetThisSubThread();
     void *camera;
@@ -234,7 +234,7 @@ static void func_00064680(void)
     }
 }
 
-static void func_00064798(int *done)
+static void nowLoadingEffectThread(int *done)
 {
     void *th = isysGetThisSubThread();
     void *mop = texSearchMopByName("load_boss_worm");
@@ -242,11 +242,11 @@ static void func_00064798(int *done)
 
     if (D_0017ABD4 == 0) {
         B_0018AF88[0] = _SCRSetupLWSSetScriptSetStackSize(ScriptAnimationObjDef_LOAD_EFF_START, 0, ZeroPoint,
-                                                          IdentityQuaternion, th, func_00064680, 0x1800);
+                                                          IdentityQuaternion, th, loadEffectAnimThread, 0x1800);
         B_0018AF88[1] = _SCRSetupLWSSetScriptSetStackSize(ScriptAnimationObjDef_LOAD_EFF_LOOP, 0, ZeroPoint,
-                                                          IdentityQuaternion, th, func_00064680, 0x1800);
+                                                          IdentityQuaternion, th, loadEffectAnimThread, 0x1800);
         B_0018AF88[2] = _SCRSetupLWSSetScriptSetStackSize(ScriptAnimationObjDef_LOAD_EFF_END, 0, ZeroPoint,
-                                                          IdentityQuaternion, th, func_00064680, 0x1800);
+                                                          IdentityQuaternion, th, loadEffectAnimThread, 0x1800);
     }
     _SCRStartLWSIgnorePause(B_0018AF88[0], -1, 1, 0);
     _SCRStartLWSIgnorePause(B_0018AF88[1], -1, 1, 0);
@@ -329,7 +329,7 @@ void setNowLoadingEffectDisplayFlagHokoraBack(int flag, int arg, int wait)
         if (flag != 0) {
             D_0017ABD4 = 0;
             D_0017ABDC = 0;
-            gcCreateScriptObj(func_00064798, arg, rootPtn, 0x1200, 0, 8, "st_drawNowLoadingEffect");
+            gcCreateScriptObj(nowLoadingEffectThread, arg, rootPtn, 0x1200, 0, 8, "st_drawNowLoadingEffect");
             if (wait != 0 && D_0017ABDC < 4) {
                 do {
                     scrRun();

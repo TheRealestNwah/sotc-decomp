@@ -145,7 +145,7 @@ typedef struct {
     int y;
 } ChipArg;
 
-/* Area sheet records: rectangles (func_00022980) and points (func_00022CD0). */
+/* Area sheet records: rectangles (addRectAreaGroup) and points (addPointAreaGroup). */
 typedef struct {
     int unk0;
     unsigned int sheet;

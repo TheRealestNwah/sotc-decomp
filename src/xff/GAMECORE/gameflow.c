@@ -4,7 +4,7 @@
  * gameflow helpers and script entries that go with it.
  *
  * st_gameflow inlines the gameflowSheetMgr* helpers (gfSplFsStart/gfSplFsEnd/gfAllReqWait) and
- * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
+ * restartFromCheckPoint inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
 #include "object_class.h"
@@ -119,9 +119,9 @@ extern void fadeTickProc(void);
 extern void setPlayerStatusSwitch(int);
 extern void seStop(int);
 extern void bootmccheckscript(int, int);
-static void func_00018B08(void);
-static void func_00018B38(void);
-static void func_00018A58(void);
+static void playHpAlert(void);
+static void playGripAlert(void);
+static void updateUnderWaterSound(void);
 extern int D_0017A074;
 extern int padManagerData[];
 extern void sheetMgrSpecialFsStart(char *, int, int *);
@@ -191,9 +191,9 @@ extern char RO_0017CB80[];
 extern void st_boss_status(void *);
 extern void st_mcBootChk(void *);
 extern void arrowManagerInit(void *);
-static void func_00018BC0(int *state);
+static void bootCheckThread(int *state);
 extern void rootscripttest(void *);
-static void func_00018C98(void);
+static void openingWaitStageLoad(void);
 extern void controllerAlertDisable(int);
 extern void *_gcCreateChildScriptObj(void *, void *, void *, int, int, int, char *, void *);
 extern void sheetMgrLoadSegmentIndex(char *, int, int *);
@@ -280,11 +280,11 @@ extern void st_activedemoflow(int);
 extern int _SCRSetupLWS(int, int, void *, void *, void *);
 extern void _SCRStartLWS(int, int, int, int);
 
-static void func_000160E0(int timeAttack, int fade);
-static void func_00016450(int unused);
-static void func_000167B8(void *arg);
-static void func_000188B0(int *done);
-static void func_000189A8(void *bgm);
+static void restartFromCheckPoint(int timeAttack, int fade);
+static void restartAtActiveBoss(int unused);
+static void gameflowIntrThread(void *arg);
+static void gameOverThread(int *done);
+static void stopBgmAtDemoFinish(void *bgm);
 
 static inline void gfSplFsStart(char *a)
 {
@@ -396,7 +396,7 @@ void st_menupause(void)
     scrRunM(0x32);
 }
 
-static void func_000160E0(int timeAttack, int fade)
+static void restartFromCheckPoint(int timeAttack, int fade)
 {
     int handle;
     int st;
@@ -457,7 +457,7 @@ static void func_000160E0(int timeAttack, int fade)
                 }
                 while (!bgmChkStandbyComplete(handle))
                     scrRun();
-                setScrDemoMangerFinishCallback(func_000189A8, handle);
+                setScrDemoMangerFinishCallback(stopBgmAtDemoFinish, handle);
                 bgm = handle;
             }
             gameflowBootBossWait = 1;
@@ -471,7 +471,7 @@ static void func_000160E0(int timeAttack, int fade)
         bgmPlay(bgm, 100.0f);
 }
 
-static void func_00016450(int unused)
+static void restartAtActiveBoss(int unused)
 {
     BossStatus *boss = bossStatGetActiveBoss();
     void *obj = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]);
@@ -531,7 +531,7 @@ static void func_00016450(int unused)
         }
         while (!bgmChkStandbyComplete(handle))
             scrRun();
-        setScrDemoMangerFinishCallback(func_000189A8, handle);
+        setScrDemoMangerFinishCallback(stopBgmAtDemoFinish, handle);
         bgm = handle;
     }
     scrRun();
@@ -544,7 +544,7 @@ static void func_00016450(int unused)
     gameflowBootBossWait = 1;
 }
 
-static void func_000167B8(void *arg)
+static void gameflowIntrThread(void *arg)
 {
     void *th = isysGetThisSubThread();
 
@@ -568,14 +568,14 @@ static void func_000167B8(void *arg)
         setPlayerStatusSwitch(D_0017A07C == 0);
         if (D_0017A05C == 0) {
             if (D_0017A060 != 0)
-                func_00018B08();
+                playHpAlert();
         } else if (D_0017A060 == 0) {
             seStop(D_0017A05C);
             D_0017A05C = 0;
         }
         if (D_0017A064 == 0) {
             if (D_0017A06C != 0)
-                func_00018B38();
+                playGripAlert();
         } else if (D_0017A06C == 0) {
             seStop(D_0017A064);
             if (D_0017A068 != 0)
@@ -583,7 +583,7 @@ static void func_000167B8(void *arg)
             D_0017A064 = 0;
             D_0017A068 = 0;
         }
-        func_00018A58();
+        updateUnderWaterSound();
         scrRun();
     }
 }
@@ -620,7 +620,7 @@ void st_gameflow(void)
     thread = isysGetThisSubThread();
     scrInit(thread);
     controllerAlertDisable(1);
-    _gcCreateChildScriptObj(func_000167B8, 0, rootPtn, 0x2000, 0, 4, RO_0017CB30, thread);
+    _gcCreateChildScriptObj(gameflowIntrThread, 0, rootPtn, 0x2000, 0, 4, RO_0017CB30, thread);
     _gcCreateChildScriptObj(st_boss_status, 0, rootPtn, 0x2000, 0, 4, RO_0017CB30, thread);
     rootStarted = 0;
     loadChara = 1;
@@ -677,7 +677,7 @@ outer:
                 bw->run = 1;
                 bw->b = 0;
                 bw->end = 0;
-                gcCreateScriptObj(func_00018BC0, bw, rootPtn, 0x1000, 0, 4, RO_0017CB20);
+                gcCreateScriptObj(bootCheckThread, bw, rootPtn, 0x1000, 0, 4, RO_0017CB20);
             }
             gfSplFsEnd(RO_0017CB58);
             while (!B_00184878.done)
@@ -717,9 +717,9 @@ outer:
             stagemanager_unloadstagecore(0x8F);
         } else {
             bossStatInitCloudLayout();
-            st_opflow((void (*)(void *))func_00018C98, &opResult);
+            st_opflow((void (*)(void *))openingWaitStageLoad, &opResult);
             if (opResult) {
-                func_000160E0(0, 0);
+                restartFromCheckPoint(0, 0);
                 saved = 1;
             } else {
                 noFade = 1;
@@ -916,7 +916,7 @@ sw:
         adpcmGamePause(1);
         sndSepPauseAll(1);
         if (!gstatTimeAttackMode) {
-            gcCreateScriptObj((void *)func_000188B0, &gameOver, rootPtn, 0x1000, 0, 4, RO_0017CB80);
+            gcCreateScriptObj((void *)gameOverThread, &gameOver, rootPtn, 0x1000, 0, 4, RO_0017CB80);
             while (!gameOver)
                 scrRun();
         } else {
@@ -957,7 +957,7 @@ sw:
         case 0:
             fadeOut(1.0f, 1, 0);
             setNowLoadingMessageDisplayFlag(1);
-            func_000160E0(taSaved, 1);
+            restartFromCheckPoint(taSaved, 1);
             if (taSaved) {
                 float best = time_attack_get_best_time();
                 if (taTime > 0.0f && (best == 0.0f || taTime < best))
@@ -1083,7 +1083,7 @@ sw:
         goto resume;
     case 6:
     retry:
-        func_00016450(0);
+        restartAtActiveBoss(0);
         CancelCaptionSubThreadAll();
         if (gstatKaisouMode && !D_0017A050) {
             D_0017A050 = _SCRSetupLWS(ScriptAnimationObjDef_FILM_NOISE_TIMEATTACK, 0, ZeroPoint, IdentityQuaternion,
@@ -1098,7 +1098,7 @@ sw:
         noFade = 1;
         goto resume;
     case 8:
-        func_000160E0(0, 1);
+        restartFromCheckPoint(0, 1);
         goto resume;
     }
 fail:
@@ -1299,7 +1299,7 @@ static void func_000187F8(void)
         fadeIn(0.4f, 0, 0);
 }
 
-static void func_000188B0(int *done)
+static void gameOverThread(int *done)
 {
     int thread = (int)isysGetThisSubThread();
     scrInit((void *)thread);
@@ -1332,7 +1332,7 @@ static void func_00018970(void)
     B_00184870 = 3;
 }
 
-static void func_000189A8(void *bgm)
+static void stopBgmAtDemoFinish(void *bgm)
 {
     bgmStop(bgm, 0, 1.5f);
 }
@@ -1348,7 +1348,7 @@ static void func_00018A48(void)
     B_00184870 = 8;
 }
 
-static void func_00018A58(void)
+static void updateUnderWaterSound(void)
 {
     int underwater = *(int *)getFogUnderWater();
     if (D_0017A1E4 == 0) {
@@ -1364,12 +1364,12 @@ static void func_00018A58(void)
         soundSetRevMode(1, 2);
 }
 
-static void func_00018B08(void)
+static void playHpAlert(void)
 {
     D_0017A05C = sePlaySystemSound(SeList_hp_alert);
 }
 
-static void func_00018B38(void)
+static void playGripAlert(void)
 {
     D_0017A064 = sePlaySystemSound(SeList_grip_alert);
     SetGeometryPointerNodePosState(B_001847F0, (int)SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
@@ -1377,7 +1377,7 @@ static void func_00018B38(void)
     D_0017A068 = sePlay3D(SeList_grip_alert_vo, B_001847F0, 0, 0);
 }
 
-static void func_00018BC0(int *state)
+static void bootCheckThread(int *state)
 {
     set_nowloadingflag(0);
     bootmccheckscript((int)state, (int)(state + 1));
@@ -1394,7 +1394,7 @@ static void func_00018BC0(int *state)
         scrRun();
 }
 
-static void func_00018C98(void)
+static void openingWaitStageLoad(void)
 {
     while (!gcCheckStageLoadFinish())
         scrRun();

@@ -90,16 +90,16 @@ extern ScriptLayout *GetScriptLayoutClass(void *);
 extern void SetScriptLayoutObjLetterProcMode(void *, int);
 extern char *_SCRMallocAlign(int, int, int);
 
-static int func_0006BC58(void *, long *);
-static void func_0006BE58(void *);
-static void func_0006BE98(void);
-static void func_0006BED0(void);
-static void func_0006BF08(void);
-static void func_0006BF40(void *);
-static int func_0006D180(int);
-static int func_0006D1B0(void *);
-static int func_0006D2A0(void *);
-static void func_0006D2E8(void);
+static int minotaurCAttrColJudge(void *, long *);
+static void minotaurCDropWeaponShiftCallBack(void *);
+static void minotaurCWeaponFlagShiftCallBack(void);
+static void minotaurCAddFlagSetShiftCallBack(void);
+static void minotaurCAddFlagClearShiftCallBack(void);
+static void minotaurCWeaponCameraFlagShiftCallBack(void *);
+static int missileObjJudge(int);
+static int missileSightColJudge(void *);
+static int missileHitColJudge(void *);
+static void missileEndWait(void);
 
 #define GC ((char *)&gcGlobalVar)
 #define V(p, o) (*(char **)((char *)(p) + (o)))
@@ -174,7 +174,7 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     held.y = ey;
     getNearPointPosUserPathWork(attain, pt, &L.v80, 1, -1);
     grp = GC + 0x238;
-    if (ClipCollisionDirectCallBack(buf, pt, &L.v80, grp, 0, 0, 0, func_0006BC58, &held) == 0)
+    if (ClipCollisionDirectCallBack(buf, pt, &L.v80, grp, 0, 0, 0, minotaurCAttrColJudge, &held) == 0)
         goto fail;
     *(volatile s128 *)&L.nrm = *(s128 *)GetGeometryPointerSurfacePlane(buf);
     *(volatile float *)&L.nrm.y = 0.0f;
@@ -182,7 +182,7 @@ void SCRFuncMinoCSetTemporaryTarget(void *obj, int u1, int u2, long long ex, lon
     vu0_scale3(&L.vA0, &L.nrm, 30.0f);
     vu0_add3(&L.vA0, &L.v80, &L.vA0);
     L.vA0.w = 1.0f;
-    if (ClipCollisionDirectCallBack(buf, &L.vA0, &L.v80, grp, 0, 0, 0, func_0006BC58, &held) == 0)
+    if (ClipCollisionDirectCallBack(buf, &L.vA0, &L.v80, grp, 0, 0, 0, minotaurCAttrColJudge, &held) == 0)
         goto fail;
     *(volatile s128 *)&L.nrm = *(s128 *)GetGeometryPointerSurfacePlane(buf);
     *(volatile float *)&L.nrm.y = 0.0f;
@@ -297,7 +297,7 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
     vu0_add3(L.p80, L.p70, L.p90);
-    return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, func_0006BC58, &L.held) == 0;
+    return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, minotaurCAttrColJudge, &L.held) == 0;
     }
 }
 
@@ -384,21 +384,21 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
     vu0_add3(L.p80, L.p70, L.p90);
-    return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, func_0006BC58, &L.held) == 0;
+    return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, minotaurCAttrColJudge, &L.held) == 0;
     }
 }
 
 void SCRMinotourCFallWeapon(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006BE58);
+    RequestCharacterMotionShiftFunc(character, &minotaurCDropWeaponShiftCallBack);
 }
 
 void SCRMinotourCSetFallWeaponFlag(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006BE98);
+    RequestCharacterMotionShiftFunc(character, &minotaurCWeaponFlagShiftCallBack);
 }
 
-static int func_0006BC58(void *collision, long *mask)
+static int minotaurCAttrColJudge(void *collision, long *mask)
 {
     return mask[1] == (*(long *)GetCollisionDBAttributeAdr(collision) & mask[0]);
 }
@@ -433,12 +433,12 @@ int SCRConditionMinoCAtkCountChack(int a, int n)
 
 void SCRMinoCSetAddFlag(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006BED0);
+    RequestCharacterMotionShiftFunc(character, &minotaurCAddFlagSetShiftCallBack);
 }
 
 void SCRMinoCResetAddFlag(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006BF08);
+    RequestCharacterMotionShiftFunc(character, &minotaurCAddFlagClearShiftCallBack);
 }
 
 int SCRConditionMinoCAddFlagChack(void *actor)
@@ -468,10 +468,10 @@ int SCRFuncMinoCPlayerInCorridorFlagChack(void *actor)
 
 void SCRMinotourCResetWeaponCameraFlag(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0006BF40);
+    RequestCharacterMotionShiftFunc(character, &minotaurCWeaponCameraFlagShiftCallBack);
 }
 
-static void func_0006BE58(void *obj)
+static void minotaurCDropWeaponShiftCallBack(void *obj)
 {
     MinotaurCWork *w;
 
@@ -481,14 +481,14 @@ static void func_0006BE58(void *obj)
     }
 }
 
-static void func_0006BE98(void)
+static void minotaurCWeaponFlagShiftCallBack(void)
 {
     if (!_gameFlagChk(0x13F)) {
         _gameFlagSet(0x13F);
     }
 }
 
-static void func_0006BED0(void)
+static void minotaurCAddFlagSetShiftCallBack(void)
 {
     void *obj;
 
@@ -498,7 +498,7 @@ static void func_0006BED0(void)
     }
 }
 
-static void func_0006BF08(void)
+static void minotaurCAddFlagClearShiftCallBack(void)
 {
     void *obj;
 
@@ -508,7 +508,7 @@ static void func_0006BF08(void)
     }
 }
 
-static void func_0006BF40(void *character)
+static void minotaurCWeaponCameraFlagShiftCallBack(void *character)
 {
     void *obj = *(void **)(GetSCRCharaAIWorkPtr(character) + 0x41E4);
 
@@ -559,8 +559,12 @@ static void func_0006BFB0(void *layout)
     glEnd();
 }
 
-/* func_0006C328: projectile thread for the BUDDHA/TTS/PSD/YAMORI shots: sets up the shot LWS, homes the type-2 shot toward the player, moves it by the frame time, clips against the player and the world, then plays the hit LWS and sends the buddha explode damage. The lws argument of GetScriptAnimationGlobalBaseInfo is pinned to $a0 behind an empty asm so reorg fills the collision-result branch with the $a0 move as a plain bnez, as in the Original. The 4.3f store goes through an int/float union so gcc keeps the info+8 load after it. */
-static void func_0006C328(int *arg0)
+/* bossShotThread: projectile thread for the BUDDHA/TTS/PSD/YAMORI shots: sets up the shot LWS, homes the type-2
+   shot toward the player, moves it by the frame time, clips against the player and the world, then plays the hit
+   LWS and sends the buddha explode damage. The lws argument of GetScriptAnimationGlobalBaseInfo is pinned to $a0
+   behind an empty asm so reorg fills the collision-result branch with the $a0 move as a plain bnez, as in the
+   Original. The 4.3f store goes through an int/float union so gcc keeps the info+8 load after it. */
+static void bossShotThread(int *arg0)
 {
     struct {
         float v10[4];
@@ -588,7 +592,7 @@ static void func_0006C328(int *arg0)
     t = 0.0f;
     GetLayoutClass((void *)self);
     if (arg0[4] == -1)
-        isysJumpSubThread(func_0006D2E8, arg0);
+        isysJumpSubThread(missileEndWait, arg0);
     switch (arg0[4]) {
     case 2:
     case 3:
@@ -643,7 +647,8 @@ static void func_0006C328(int *arg0)
             pl = GetLayoutClass((void *)o);
         }
         if ((unsigned)arg0[4] < 2) {
-            if (ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, 0, 0, 0, func_0006D2A0, 0)) {
+            if (ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, 0, 0, 0,
+                                            missileHitColJudge, 0)) {
                 hit = 1;
                 if (SCRGetFirstObj(GC + 0x2B0) == GetGeometryPointerObject(L.geo)
                     || SCRGetFirstObj(GC + 0x2B4) == GetGeometryPointerObject(L.geo))
@@ -659,11 +664,12 @@ static void func_0006C328(int *arg0)
                         break;
                     }
                     _SCRStartLWS(lws, -1, 3, 0);
-                    isysJumpSubThread(func_0006D2E8, arg0);
+                    isysJumpSubThread(missileEndWait, arg0);
                 }
             }
         } else if (arg0[4] == 4) {
-            if (ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, 0, 0, 0, func_0006D2A0, 0)) {
+            if (ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, 0, 0, 0,
+                                            missileHitColJudge, 0)) {
                 hit = 1;
                 if (SCRGetFirstObj(GC + 0x2B0) == GetGeometryPointerObject(L.geo)
                     || SCRGetFirstObj(GC + 0x2B4) == GetGeometryPointerObject(L.geo))
@@ -672,7 +678,8 @@ static void func_0006C328(int *arg0)
         } else {
             D_0017AD34 = SCRGetFirstObj(GC + 0x2B0);
             D_0017AD38 = SCRGetFirstObj(GC + 0x2B4);
-            hit = ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, func_0006D180, 0, 0, func_0006D2A0, 0) != 0;
+            hit = ClipCollisionDirectCallBack(L.geo, V(s4, 0x138), V(s4, 0x134), GC + 0x240, missileObjJudge, 0, 0,
+                                              missileHitColJudge, 0) != 0;
         }
         if (hitPlayer) {
             isysRequestDeleteObj(lws);
@@ -693,7 +700,7 @@ static void func_0006C328(int *arg0)
                 break;
             }
             _SCRStartLWS(lws, -1, 3, 0);
-            isysJumpSubThread(func_0006D2E8, arg0);
+            isysJumpSubThread(missileEndWait, arg0);
         } else if (hit) {
             ConvertGeometryPointerZNormalMode(L.geo, L.geo);
             GetGeometryPointerQuaternion(L.v30, L.geo);
@@ -729,7 +736,8 @@ static void func_0006C328(int *arg0)
                         vu0_scale4(L.vE0, GetGeometryPointerSurfacePlane(L.geo), 0.0499999985f);
                         vu0_add4(L.vE0, L.vE0, L.v80);
                         if (vu0_distSq(V(l0, 0x134), L.v80) <= 18.489996f
-                            && SCRGetCollisionCallBack(L.col, L.vE0, V(l0, 0x134), GC + 0x230, func_0006D1B0, 0) == 0) {
+                            && SCRGetCollisionCallBack(L.col, L.vE0, V(l0, 0x134), GC + 0x230, missileSightColJudge,
+                                                       0) == 0) {
                             char *info; { register int a asm("$4") = lws; __asm__ __volatile__("" : : "r"(a)); info = GetScriptAnimationGlobalBaseInfo(a); }
                             vu0_sub4(L.vF0, V(l1, 0x134), V(l0, 0x134));
                             L.vF0[1] = 0.0f;
@@ -747,7 +755,7 @@ static void func_0006C328(int *arg0)
                 break;
             }
             _SCRStartLWS(lws, -1, 3, 0);
-            isysJumpSubThread(func_0006D2E8, arg0);
+            isysJumpSubThread(missileEndWait, arg0);
         }
         vu0_normalize3(L.v10, vel);
         GetQuaternionByAxisDirZY(arg0, L.v10, YUnitVector);
@@ -766,7 +774,7 @@ static void func_0006C328(int *arg0)
     }
 }
 
-static void T_0006CF58(MissileWork *w)
+static void missileThread(MissileWork *w)
 {
     void *th = isysGetThisSubThread();
     ObjLayout *lay = GetLayoutClass(th);
@@ -800,7 +808,7 @@ static void T_0006CF58(MissileWork *w)
     GetQuaternionByAxisDirZY((void *)l2->worldQuat, &n, YUnitVector);
     UpdateLayoutClassGeometry(lay);
     scrRunM(1);
-    isysJumpSubThread(func_0006C328, w);
+    isysJumpSubThread(bossShotThread, w);
 }
 
 void SCRSetupMissile1(void *a, int b, int c, int d)
@@ -827,7 +835,7 @@ void SCRSetupMissile1(void *a, int b, int c, int d)
         isysAddGroupWithLinkParam(o, GC + 0x280, 0, 0);
 }
 
-static int func_0006D180(int id)
+static int missileObjJudge(int id)
 {
     if (D_0017AD34 == id || D_0017AD38 == id) {
         return 0;
@@ -835,7 +843,7 @@ static int func_0006D180(int id)
     return 1;
 }
 
-static int func_0006D1B0(void *surface)
+static int missileSightColJudge(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long flags = attribute & (0xF800UL << 20);
@@ -852,7 +860,7 @@ static int func_0006D1B0(void *surface)
     return 1;
 }
 
-static int func_0006D2A0(void *surface)
+static int missileHitColJudge(void *surface)
 {
     if (arrowFilter(surface) == 0) {
         return 0;
@@ -863,7 +871,7 @@ static int func_0006D2A0(void *surface)
     return 1;
 }
 
-static void func_0006D2E8(void)
+static void missileEndWait(void)
 {
     float t = 0.0f;
 
@@ -887,5 +895,5 @@ void nico_missile1start(int arg)
     w = _SCRMallocAlign(part, 0x20, 0x10);
     c->work = w;
     *(int *)(w + 0x10) = arg;
-    isysJumpSubThread(T_0006CF58, w);
+    isysJumpSubThread(missileThread, w);
 }

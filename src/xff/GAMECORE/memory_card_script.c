@@ -1,6 +1,6 @@
 /* The memory card script: the save and load menus run from game scripts and at boot, and the thread that
  * accesses the card for them. Needs -fno-strict-aliasing (config/ee_cflags.json).
- * func_000661D0 and func_000685E0 need func_00065580 defined earlier in this file: their delay slots
+ * saveMenuStep and loadMenuStep need mcGetSelectableSlot defined earlier in this file: their delay slots
  * depend on it. */
 #include "script_ctrl_def.h"
 #include "gc_global.h"
@@ -26,7 +26,7 @@ extern int ScriptSpriteMenuObjDef_SPRITE_LOAD;
 extern int vschedGameTimeExec;
 
 /* Used by the inline helpers before its definition. */
-static void func_00068168(void *, SavePoint *);
+static void loadMapSetPlace(void *, SavePoint *);
 
 extern void *memset(void *, int, unsigned int);
 extern unsigned char *isysGetThisSubThread(void);
@@ -105,7 +105,7 @@ static inline int mcNeedFormat(int r)
     return ok;
 }
 
-static void func_000650F0(McWork *w)
+static void mcAccessThread(McWork *w)
 {
     int i;
     int old;
@@ -190,7 +190,7 @@ static void func_000650F0(McWork *w)
     }
 }
 
-/* The name and the part tables come between func_000650F0's jump table and func_00065C70's strings in
+/* The name and the part tables come between mcAccessThread's jump table and setSaveFileParts's strings in
  * the Original's .rodata, so they are defined here. */
 static const char sMcCheckScriptName[] = "createMcCheckScript";
 
@@ -259,7 +259,7 @@ static char *sSlotChild2Names[10] = {
     "SP_POS9_child2",
 };
 
-static int func_00065580(McWork *o)
+static int mcGetSelectableSlot(McWork *o)
 {
     int i;
     int found;
@@ -394,7 +394,7 @@ static inline int slotStatus(McWork *w, int i)
 
 /* Fills one layer of the memory card menu from the save slots: parts flagged 0x10 show whether a slot is enabled, 0x40 its numbers (hours, status, loop) and the rest its progress bar and icon. Parts of slots without a usable status are drawn at half alpha. */
 
-static void func_00065640(void *menu, SpriteMenu *sheet, McWork *w, const char *name, int keep, float alpha)
+static void setSaveFilePartsAll(void *menu, SpriteMenu *sheet, McWork *w, const char *name, int keep, float alpha)
 {
     Layer *layer = &sheet->layer[getLayerNo(menu, name)];
     int j;
@@ -504,7 +504,7 @@ static void func_00065640(void *menu, SpriteMenu *sheet, McWork *w, const char *
 
 /* Walks the parts of one SpriteMenu sub-record and fills each part from the save-slot block at base + 0x110 + idx * 152. Strings SP_FILE_NAME_child1/3/4/5 (rodata order: 3, 1, 4, 5); child3 shows slot+0x11C/0x13C or -1 (format 0), child1 the +0x30 value (format 2), child4 the +0x34 value + 1 clamped to 0..99 (format 0 below 2, else 2), and child5 a 1.0f/0.0f scale from +0x3C on parts without flag 0x40.
  * The Original keeps idx * 19 in $s6 and shifts it by 3 again for child3 instead of sharing idx * 152, with a pointer copy before the 0x13C load. No plain struct or inline-accessor form reproduced that (gcc shares idx * 152 every time), so the register pins and empty asm statements below steer it. */
-static void func_00065C70(void *menu_, SpriteMenu *sprite, McWork *w, int idx)
+static void setSaveFileParts(void *menu_, SpriteMenu *sprite, McWork *w, int idx)
 {
     register void *menu asm("$19") = menu_;
     register char *base asm("$21") = (char *)w;
@@ -573,7 +573,7 @@ static void func_00065C70(void *menu_, SpriteMenu *sprite, McWork *w, int idx)
     } while (j < (int)((*(unsigned int *)(part + 8) >> 4) & 0x3FF));
 }
 
-static int func_00065E68(void *menu, McWork *w)
+static int saveMenuCheckEject(void *menu, McWork *w)
 {
     if (w->request != 0) {
         w->request = 0;
@@ -603,7 +603,7 @@ static int func_00065E68(void *menu, McWork *w)
     return 0;
 }
 
-static void func_000660D8(void *menu, int value)
+static void saveMenuSetSlotNumber(void *menu, int value)
 {
     SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(menu, "FILE_SAVE_FAIL", "SAVE_MEMOCASLOT_NUMBER", value);
     SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(menu, "MEMOCA_ACCESS_FAIL", "SAVE_MEMOCASLOT_NUMBER", value);
@@ -658,7 +658,7 @@ static inline void resetPlace(void *menu)
 {
     D_0017AD2C = 0x17;
     D_0017AD30 = 0;
-    func_00068168(menu, 0);
+    loadMapSetPlace(menu, 0);
 }
 
 static inline void updatePlace(void *menu, McWork *w, Layer *layer)
@@ -671,7 +671,7 @@ static inline void updatePlace(void *menu, McWork *w, Layer *layer)
         if (p->place == w->slot[layer->select].place) {
             D_0017AD2C = p->place;
             D_0017AD30 = w->slot[layer->select].area;
-            func_00068168(menu, p);
+            loadMapSetPlace(menu, p);
             return;
         }
     }
@@ -708,10 +708,9 @@ static inline void askRetry(void *menu, SpriteMenu *sprite)
     setSelect(menu, sprite, "BACKHOME_NO_MEMOCA", 0);
 }
 
-/* The save menu's state machine, the counterpart of func_000685E0 with its mode in D_0017AD10. D_0017AD14 is set once there is nothing to lose by leaving, so cancelling skips the confirmation (mode 15). */
-
-/* The save menu's state machine, the counterpart of func_000685E0 with its mode in D_0017AD10. D_0017AD14 is set once there is nothing to lose by leaving, so cancelling skips the confirmation (mode 15). */
-static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
+/* The save menu's state machine, the counterpart of loadMenuStep with its mode in D_0017AD10. D_0017AD14 is set
+   once there is nothing to lose by leaving, so cancelling skips the confirmation (mode 15). */
+static int saveMenuStep(void *menu, SpriteMenu *sprite, McWork *w)
 {
     int done = 0;
 
@@ -730,7 +729,7 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
         w->hasBoth = 0;
         w->busy = 1;
         mcReqSetWaitFunc(scrRun);
-        _gcCreateChildScriptObj(func_000650F0, w, rootPtn, 0x4000, 0, 4, sMcCheckScriptName, menu);
+        _gcCreateChildScriptObj(mcAccessThread, w, rootPtn, 0x4000, 0, 4, sMcCheckScriptName, menu);
         changeSaveMode(menu, 2, "SAVE_START_ALERT");
         setSelect(menu, sprite, "SAVE_START_ALERT", 0);
         break;
@@ -787,14 +786,14 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 6:
-        func_000660D8(menu, w->shift);
+        saveMenuSetSlotNumber(menu, w->shift);
         setStep(w, 3);
         changeSaveMode(menu, 7, "MEMOCA_CHECK");
         break;
     case 7:
         updatePercent(sprite, w, 2);
         if (w->timer != 0) {
-            int r = func_00065580(w);
+            int r = mcGetSelectableSlot(w);
 
             w->timer = 0;
             updatePercent(sprite, w, 100);
@@ -819,21 +818,21 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 8:
-        if (func_00065E68(menu, w))
+        if (saveMenuCheckEject(menu, w))
             break;
         changeSaveMode(menu, 9, "SAVEFILE_SELECT");
-        func_00065640(menu, sprite, w, "SAVEFILE_SELECT", 1, 128.0f);
+        setSaveFilePartsAll(menu, sprite, w, "SAVEFILE_SELECT", 1, 128.0f);
         showLayer(menu, "BUTTON_MANUAL");
         break;
     case 9:
-        if (func_00065E68(menu, w))
+        if (saveMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 1) != 0) {
             w->slotNo = SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite);
             if (slotUsed(w, w->slotNo)) {
                 changeSaveMode(menu, 10, "SAVEFILE_OVERWRITE_ALERT");
                 setSlotFlags(sprite, w, w->slotNo);
-                func_00065C70(menu, sprite, w, w->slotNo);
+                setSaveFileParts(menu, sprite, w, w->slotNo);
                 setSelect(menu, sprite, "SAVEFILE_OVERWRITE_ALERT", 1);
             } else {
                 setStep(w, 5);
@@ -854,7 +853,7 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 10:
-        if (func_00065E68(menu, w))
+        if (saveMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 1) != 0) {
             if (SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite) == 0) {
@@ -882,7 +881,7 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
             if (r >= 0) {
                 D_0017AD14 = 1;
                 hideLayer(menu, "FILE_SAVING_ALERT");
-                func_00065640(menu, sprite, w, "SAVEFILE_SELECT", 1, 128.0f);
+                setSaveFilePartsAll(menu, sprite, w, "SAVEFILE_SELECT", 1, 128.0f);
                 changeSaveMode(menu, 23, "FILE_SAVE_FINISH");
             } else {
                 SpriteMenuSetDispFlagAll(menu, 0);
@@ -891,7 +890,7 @@ static int func_000661D0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 12:
-        if (func_00065E68(menu, w))
+        if (saveMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 1) != 0) {
             if (SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite) == 0) {
@@ -1010,7 +1009,7 @@ static const char sMemoryCardEjectAlert[] = "MAMOCA_EJECT_ALERT";
 static const char sDataLoadFail[] = "DATALOAD_FAIL";
 static const char sLoadSlotNumber[] = "LOAD_MEMOCASLOT_NUMBER";
 
-static void func_00068020(void)
+static void loadMapUpdateScroll(void)
 {
     float d;
 
@@ -1029,7 +1028,7 @@ static void func_00068020(void)
 
 typedef struct { float f[4]; } __attribute__((aligned(8))) V4;
 
-static void func_00068168(void *menu, SavePoint *e)
+static void loadMapSetPlace(void *menu, SavePoint *e)
 {
     SavePointList *l;
     SavePoint *lst;
@@ -1065,7 +1064,7 @@ static void func_00068168(void *menu, SavePoint *e)
     }
 }
 
-static int func_000682B8(void *menu, McWork *w)
+static int loadMenuCheckEject(void *menu, McWork *w)
 {
     int bit;
 
@@ -1095,7 +1094,7 @@ static int func_000682B8(void *menu, McWork *w)
     return 0;
 }
 
-static void func_000684E8(void *menu, int value)
+static void loadMenuSetSlotNumber(void *menu, int value)
 {
     SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(menu, sDataLoadFail, sLoadSlotNumber, value);
     SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(menu, "MEMOCA_ACCESS_FAIL", sLoadSlotNumber, value);
@@ -1107,8 +1106,10 @@ static void func_000684E8(void *menu, int value)
     SpriteMenuSetPartsDefValueByHashStrWithoutErrorCheck(menu, sSaveDataNothing, sLoadSlotNumber, value);
 }
 
-/* The load menu's state machine, run once a frame while D_0017AD18 holds the mode (1 start, 2-3 card check, 4 reading, 5-7 choosing a slot, 8 loading, 13-14 leaving, the rest messages). Returns 1 when the menu is done. It must follow func_00065580 in this file: its delay slots depend on that. */
-static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
+/* The load menu's state machine, run once a frame while D_0017AD18 holds the mode (1 start, 2-3 card check, 4
+   reading, 5-7 choosing a slot, 8 loading, 13-14 leaving, the rest messages). Returns 1 when the menu is done. It
+   must follow mcGetSelectableSlot in this file: its delay slots depend on that. */
+static int loadMenuStep(void *menu, SpriteMenu *sprite, McWork *w)
 {
     int done = 0;
 
@@ -1129,7 +1130,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         w->hasBoth = 0;
         w->busy = 1;
         mcReqSetWaitFunc(scrRun);
-        _gcCreateChildScriptObj(func_000650F0, w, rootPtn, 0x4000, 0, 4, sMcCheckScriptName, menu);
+        _gcCreateChildScriptObj(mcAccessThread, w, rootPtn, 0x4000, 0, 4, sMcCheckScriptName, menu);
         changeMode(menu, 2, "MEMOCA_CHECK");
         setStep(w, 2);
         break;
@@ -1170,10 +1171,10 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 4:
-        func_000684E8(menu, w->shift);
+        loadMenuSetSlotNumber(menu, w->shift);
         updatePercent(sprite, w, 2);
         if (w->timer != 0) {
-            int r = func_00065580(w);
+            int r = mcGetSelectableSlot(w);
 
             w->timer = 0;
             updatePercent(sprite, w, 100);
@@ -1192,16 +1193,16 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 5:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         changeMode(menu, 6, sLoadFileSelect);
-        func_00065640(menu, sprite, w, sLoadFileSelect, 0, 128.0f);
+        setSaveFilePartsAll(menu, sprite, w, sLoadFileSelect, 0, 128.0f);
         showLayer(menu, "BUTTON_MANUAL");
         break;
     case 6: {
         Layer *l;
 
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         l = &sprite->layer[SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(sLoadFileSelect))];
         updatePlace(menu, w, l);
@@ -1210,7 +1211,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
                 w->slotNo = SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite);
                 changeMode(menu, 7, sDataLoadAlert);
                 setSlotFlags(sprite, w, w->slotNo);
-                func_00065C70(menu, sprite, w, w->slotNo);
+                setSaveFileParts(menu, sprite, w, w->slotNo);
                 setSelect(menu, sprite, sDataLoadAlert, 0);
                 hideLayer(menu, "BUTTON_MANUAL");
             } else {
@@ -1231,7 +1232,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         break;
     }
     case 7:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 1) != 0) {
             if (SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite) == 0) {
@@ -1267,7 +1268,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 9:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 1) != 0) {
             if (SpriteMenuGetSelectMenuIdBySpriteMenuClass(sprite) == 0) {
@@ -1301,7 +1302,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 11:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             changeSaveMode(menu, 4, "MEMOCA_CHECK");
@@ -1309,7 +1310,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 12:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             changeSaveMode(menu, 4, "MEMOCA_CHECK");
@@ -1344,7 +1345,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 17:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             D_0017AD18 = 5;
@@ -1352,7 +1353,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 18:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             if ((w->mask & 3) == 3) {
@@ -1365,7 +1366,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 20:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             D_0017AD18 = 13;
@@ -1373,7 +1374,7 @@ static int func_000685E0(void *menu, SpriteMenu *sprite, McWork *w)
         }
         break;
     case 21:
-        if (func_000682B8(menu, w))
+        if (loadMenuCheckEject(menu, w))
             break;
         if ((sprite->pad & 3) != 0) {
             D_0017AD18 = 13;
@@ -1470,7 +1471,7 @@ void memoryCardSaveScript(SpriteParam *parameters)
     }
     _gameFlagCls(0x1A);
     gameModeSet(1);
-    while (!func_000661D0(thread, menu, &B_0018AF98)) {
+    while (!saveMenuStep(thread, menu, &B_0018AF98)) {
         menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
@@ -1509,8 +1510,8 @@ void memoryCardLoadScript(SpriteParam *parameters)
     PauseGame(1);
     SpriteMenuSetLayerPriorityAllLayer(thread, 4);
     do {
-        func_00068020();
-        done = func_000685E0(thread, menu, &B_0018AF98);
+        loadMapUpdateScroll();
+        done = loadMenuStep(thread, menu, &B_0018AF98);
         menu->exec(thread, gcGlobalVar.realDelta, 1, 0, 0);
         menu->draw(thread);
         scrRun();
