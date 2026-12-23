@@ -1,5 +1,6 @@
 /* The GAMECORE Poseidon script Source group (SCRGetPlayerTiredParam .. SCRFuncPoseidonModifyGP2AttainPos). */
 
+#include "script_ctrl_work.h"
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/poseidon_script.h"
@@ -26,7 +27,7 @@ extern void SCRReleaseBossWork(void);
 extern void SetScriptCharacterObjReleaseCallBackFunc(void *, void (*)(void), int);
 extern char *GetScriptClass(void *);
 extern void initScriptDataSystem(void *, int);
-extern char *getSCRDataCtrlWork(void *);
+extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern float *getGoalPointDataByAreaIdx(char *, int, int);
 extern int ClipCollisionDirect(void *, void *, void *, void *);
 extern int ClipCollisionDirectCallBack(void *, void *, void *, void *, int, int, int, void *, int);
@@ -185,7 +186,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
     VecQ nrm;
     VecQ tmp;
     char *ai;
-    char *scr;
+    SCRDataCtrlWork *scr;
     float *goal;
     float base;
     float ang;
@@ -193,10 +194,10 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
 
     ai = GetSCRCharaAIWorkPtr(chara);
     scr = getSCRDataCtrlWork(chara);
-    goal = getGoalPointDataByAreaIdx(scr, *(int *)(scr + 0x3C90), *(int *)(scr + 0x3C8C));
+    goal = getGoalPointDataByAreaIdx(scr, *(int *)((char *)scr + 0x3C90), *(int *)((char *)scr + 0x3C8C));
     from.q = *(u_long128 *)GetLayoutClass(chara)->worldPos;
     if (high) {
-        to.q = **(u_long128 **)(*(char **)(scr + 0x407C) + 0x134);
+        to.q = *(u_long128 *)scr->playerLayout->worldPos;
         from.f[1] = 19.0f;
         to.f[1] = 19.0f;
         if (low) {
@@ -213,7 +214,7 @@ void SCRFuncPoseidonParallelTrans(void *chara, int high, int low, float deg, flo
         return;
     }
     vu0_sub4(&v80, (void *)GetLayoutClass(chara)->worldPos, goal);
-    vu0_sub4(&v90, *(void **)(*(char **)(scr + 0x407C) + 0x134), goal);
+    vu0_sub4(&v90, scr->playerLayout->worldPos, goal);
     v80.f[1] = 0.0f;
     v90.f[1] = 0.0f;
     vu0_normalize3(&v80, &v80);
@@ -275,13 +276,13 @@ static int func_000940A0(void *unused, float *lim)
     float v[4] __attribute__((aligned(16)));
     float m[16] __attribute__((aligned(16)));
     float p[4] __attribute__((aligned(16)));
-    char *w = getSCRDataCtrlWork(unused);
-    float *goal = ((float * (*)(void *, int, int))getGoalPointDataByAreaIdx)(w, *(int *)(w + 0x3C90), *(int *)(w + 0x3C8C));
+    SCRDataCtrlWork *w = getSCRDataCtrlWork(unused);
+    float *goal = ((float * (*)(void *, int, int))getGoalPointDataByAreaIdx)(w, *(int *)((char *)w + 0x3C90), *(int *)((char *)w + 0x3C8C));
     float cur, lo, hi, mid, h;
     int i, hit = 0;
     char *e8;
 
-    vu0_sub4(v, w + 0x70, goal);
+    vu0_sub4(v, (char *)w + 0x70, goal);
     v[1] = 0.0f;
     vu0_unit3(v);
     cur = iosGetATan2fExact(v[0], v[2]);
@@ -331,7 +332,7 @@ static int func_000940A0(void *unused, float *lim)
     }
     ((void (*)(float *, float))iosRotMatrixY)(m, cur);
     vu0_apply(v, m, ZDirVector);
-    vu0_scale3(p, v, *(float *)(w + 0x3C84));
+    vu0_scale3(p, v, *(float *)((char *)w + 0x3C84));
     vu0_add4(p, p, goal);
     vu0_scale3(v, v, -1.0f);
     return setAttainmentPosAndDirAndLock(w, p, v);
@@ -419,13 +420,13 @@ static int func_000946A8(void *collision)
 
 int SCRConditoinPoseidonPlayerRayChack(void *actor, int interval)
 {
-    char *work = getSCRDataCtrlWork(actor);
+    SCRDataCtrlWork *work = getSCRDataCtrlWork(actor);
     char hit[0x50];
 
-    if ((int)*(float *)(work + 0x40A4) % interval > 0)
+    if ((int)work->modeTime % interval > 0)
         return 0;
     return ((int (*)(void *, float *, float *, void *))ClipCollisionDirect)(hit, GetLayoutClass(actor)->worldPos,
-                               *(float **)(*(char **)(work + 0x407C) + 0x134), gcGlobalVar + 0x244) == 0;
+                               work->playerLayout->worldPos, gcGlobalVar + 0x244) == 0;
 }
 
 void SCRFuncPoseidonModifyGP2AttainPos(void *arg0) {
@@ -434,12 +435,12 @@ void SCRFuncPoseidonModifyGP2AttainPos(void *arg0) {
     int var_s1;
     void *temp_s2;
     void *temp_s4;
-    void *temp_v0;
+    SCRDataCtrlWork *temp_v0;
 
     temp_s4 = GetSCRCharaAIWorkPtr(arg0);
     temp_v0 = getSCRDataCtrlWork(arg0);
     temp_s2 = getRootPointDataByAreaIdx(temp_v0, (*(int *)((char *)(temp_v0) + 0x3C88)), (*(int *)((char *)(temp_v0) + 0x3C8C)));
-    if ((*(int *)((char *)(temp_v0) + 0x4094)) != 0) {
+    if ((temp_v0->modeShifted) != 0) {
         (*(int *)((char *)(temp_s4) + 0x41B4)) = 1;
     } else if (temp_s2 != NULL) {
         if ((*(int *)((char *)(temp_s4) + 0x41B4)) != 0) {
