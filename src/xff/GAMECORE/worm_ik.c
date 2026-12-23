@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/worm_ik.h"
 
@@ -362,8 +363,8 @@ static void func_001289B8(Trail *w, u_long128 *pos, u_long128 *dir)
 void initWormIKWork(int obj, float k)
 {
     char *w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x41B3) & -16);
-    char *chr = GetCharacterClass(obj);
-    register char *s5 __asm__("$21") = *(char **)(chr + 0x358);
+    ObjCharacter *chr = GetCharacterClass(obj);
+    register char *s5 __asm__("$21") = (char *)chr->skeleton;
     float sum = 0.0f;
     int i = 0x1F, cnt;
     register int n __asm__("$3");
@@ -416,7 +417,7 @@ void initWormIKWork(int obj, float k)
     *(float *)(w + 0x128C) = 2.0f;
     {
         char *t = w + 0x12A0;
-        float v = sum * *(float *)(chr + 0x90);
+        float v = sum * chr->scale[0];
         t[0x60C] = 1;
         *(int *)(t + 0x604) = 0;
         *(int *)(t + 0x608) = 0;
@@ -437,7 +438,7 @@ static void func_00128D00(void *out, WormCtrl *n, void *a, void *b, void *q, voi
     V4 rq;
     V4 lq;
     int id;
-    char *lay;
+    ObjLayout *lay;
     char *p10;
     int idx;
     float s;
@@ -450,7 +451,7 @@ static void func_00128D00(void *out, WormCtrl *n, void *a, void *b, void *q, voi
     idx = n->idx;
     sz = 0x10;
     lay = GetLayoutClass(id);
-    vu0_mul3(t, (float *)(*(char **)(p10 + 8) + idx * 0x40 + sz), (float *)(lay + 0x90));
+    vu0_mul3(t, (float *)(*(char **)(p10 + 8) + idx * 0x40 + sz), (float *)(lay->scale));
     s = vu0_sqrt(vu0_lengthSq3(t) / vu0_lengthSq3(d));
     vu0_scale3(d, d, s);
     vu0_add3(out, a, d);
@@ -499,10 +500,10 @@ void nico_calcWormGenealogicalNodeHeadBase(WormCtrl *m)
         if (0.0f <= wk->bankInterpSec) {
             Vec4 fwd;
             register int *n __asm__("$20");
-            char *lay = GetLayoutClass(id);
+            ObjLayout *lay = GetLayoutClass(id);
             float t = wk->bankInterpSec;
-            float len = vu0_length3b(lay + 0x30);
-            float ratio = vu0_length3b(m->motion->mtx[m->idx] + 0x10) * *(float *)(lay + 0x98) / len;
+            float len = vu0_length3b(lay->vel);
+            float ratio = vu0_length3b(m->motion->mtx[m->idx] + 0x10) * lay->scale[2] / len;
 
             if (!(0.0f < len))
                 ratio = t * 10.0f;
@@ -577,7 +578,7 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
     char sp[0x20] __attribute__((aligned(16)));
     int s2 = *(int *)m;
     char *wk = (char *)(((int)GetSCRCharaAIWorkPtr(s2) + 0x41B3) & ~0xF);
-    char *lay;
+    ObjLayout *lay;
     float len;
 
     if (*(signed char *)(wk + 0x1298) != 0) {
@@ -587,7 +588,7 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
         src = (char *)((ix << 6) + (int)*(char **)(b10 + 8)) + 0x10;
         len = vu0_length3b(src);
         lay = GetLayoutClass(s2);
-        if (((TrailSample)func_00128510)(sp, sp + 0x10, len * *(float *)(lay + 0x98), wk + 0x12A0, wk +
+        if (((TrailSample)func_00128510)(sp, sp + 0x10, len * lay->scale[2], wk + 0x12A0, wk +
                 D_0017B8C8 * 0x50 + 0x10)) {
             ((NodeFallback)func_00128D00)(180.0f, (wk + D_0017B8C8 * 0x50) + 0x10, ctrl, (wk +
                     D_0017B8C8 * 0x50) - 0x40,
@@ -667,7 +668,7 @@ void nico_calcWormGenealogicalNodeTailBase(WormCtrl *ctrl)
     char *m = (char *)ctrl;
     int id = *(int *)m;
     WormWork *wk = aiWork(id);
-    char *lay = GetLayoutClass(id);
+    ObjLayout *lay = GetLayoutClass(id);
     WormWork *wk2;
 
     {
@@ -698,9 +699,9 @@ void nico_calcWormGenealogicalNodeTailBase(WormCtrl *ctrl)
         vu0_sub4(dir, &wk->node[0].position, &wk->node[1].position);
         vu0_unit3(dir);
         dir[3] = 1.0f;
-        GetQuaternionByAxisDirZY(*(void **)(lay + 0x13C), dir, &YUnitVector);
+        GetQuaternionByAxisDirZY((void *)lay->worldQuat, dir, &YUnitVector);
     }
-    vu0_normalize4(*(void **)(lay + 0x13C));
+    vu0_normalize4((void *)lay->worldQuat);
 }
 
 /* A joint falling under its own dynamics: gravity, water surface, collision and bouncing. */
@@ -774,13 +775,13 @@ static void func_00129E10(void *node, WormCtrl *arg, int id, char *w, WormNode *
         V4 diff;
         char *p10;
         int idx;
-        char *lay;
+        ObjLayout *lay;
         float l1, l2, lim;
         vu0_sub4(diff, &e[D_0017B8C8 + 1].position.f[0], &e[D_0017B8C8].position.f[0]);
         p10 = (char *)arg->motion;
         idx = arg->idx;
         lay = GetLayoutClass(id);
-        vu0_mul3(p30, *(char **)(p10 + 8) + idx * 0x40 + 0x10, lay + 0x90);
+        vu0_mul3(p30, *(char **)(p10 + 8) + idx * 0x40 + 0x10, lay->scale);
         l1 = vu0_length3(p30);
         l2 = vu0_length3(diff);
         lim = l1 + (l2 - l1) * 0.149999992f;
