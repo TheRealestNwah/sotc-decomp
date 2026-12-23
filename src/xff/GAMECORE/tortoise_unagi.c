@@ -176,7 +176,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
     V4P tt;
     KameWork *ai = GetSCRCharaAIWorkPtr(obj);
     SCRDataCtrlWork *work = getSCRDataCtrlWork((void *)obj);
-    char *r = resourceData(ref);
+    StageLayout *r = (StageLayout *)resourceData(ref);
     char *def;
     int tries = 0;
     int off, k, n, o, q;
@@ -184,7 +184,7 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
 
     *(I4P *)&centre = *(I4P *)RO_00180AC0;
     if (ai->x41C8 < limit && r) {
-        def = resourceData((unsigned int *)(r + 4));
+        def = resourceData(&r->object);
         if (def) {
             if (ColCont2_IsColStatus((getPlayerColCont2((void *)(int)work->player)), 0x1E00000, 0x200000)) {
                 off = base + 1;
@@ -227,29 +227,29 @@ void SCRFuncKameRockLWSLoad(int obj, int limit, int base, int unused, int u1, in
                     sc[1] = f14;
                     sc[2] = f14;
                     sc[3] = one;
-                    tt.x = *(float *)(r + 0x30);
-                    tt.y = *(float *)(r + 0x34);
-                    tt.z = *(float *)(r + 0x38);
+                    tt.x = r->scale[0];
+                    tt.y = r->scale[1];
+                    tt.z = r->scale[2];
                     tt.w = one;
                     tp = tt;
-                    rv[0] = -*(float *)(r + 0x18);
-                    rv[1] = *(float *)(r + 0x1C);
-                    rv[2] = -*(float *)(r + 0x20);
+                    rv[0] = -r->position[0];
+                    rv[1] = r->position[1];
+                    rv[2] = -r->position[2];
                     rv[3] = one;
-                    GetQuaternionByDegEulerYXZ(m0, *(float *)(r + 0x24), -*(float *)(r + 0x28), *(float *)(r + 0x2C));
+                    GetQuaternionByDegEulerYXZ(m0, r->euler[0], -r->euler[1], r->euler[2]);
                     req[1] = (int)rv;
                     req[3] = (int)&tp;
                     req[0] = 0;
                     req[2] = (int)m0;
                     req[8] = 0;
-                    req[4] = *(int *)(r + 8);
-                    req[5] = (int)resourceData((unsigned int *)(r + 0x3C));
-                    ((U4 *)&req[4])->f[2] = ((U4 *)(r + 0x40))->f[0];
-                    req[7] = *(int *)(r + 0x44);
+                    req[4] = r->unk8;
+                    req[5] = (int)resourceData(&r->resource);
+                    ((U4 *)&req[4])->f[2] = ((U4 *)&r->unk40)->f[0];
+                    req[7] = r->unk44;
                     req[9] = 0;
                     req[10] = 0;
                     req[11] = 1;
-                    req[12] = *(int *)(r + 0x14);
+                    req[12] = r->unk14;
                     req[13] = 0;
                     req[14] = 0;
                     sc[0] += f15 * iosGetRandom();
