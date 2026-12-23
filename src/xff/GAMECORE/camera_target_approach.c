@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/camera_target_approach.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -19,46 +20,6 @@ extern int GAMEUTIL_is_status_change_status_manager(void *);
 extern void CAM_reset_aim_angle_rot(void *);
 extern void CAM_set_interp_param_aim_rot_common(void *, float, float);
 extern float CAM_doit_aim_angle_rot(void *, int, float, float, float, float, float, float, float, float, float);
-static inline void vecSubXYZ(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-static inline float vecDot(float *a, float *b)
-{
-    float dot;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-static inline void vecScale(float *dst, float *src, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(src), "r"(s) : "memory");
-}
-static inline void vecAddXYZ(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
 typedef float Vec4_act_approach_judge_ray_check_camera_target_approach[4] __attribute__((aligned(16)));
 extern void GAMEUTIL_get_direction_by_yaw(float *, float);
 extern int CAM_get_target_riding_obj(void *);
@@ -170,14 +131,14 @@ void act_approach_judge_ray_check_camera_target_approach(void *a0, float *pos, f
     float d;
 
     GAMEUTIL_get_direction_by_yaw(dir, *(float *)(st + 0x40));
-    vecScale(dir, dir, -1.0f);
-    vecSubXYZ(tmp, *(float **)(((char * (*)(int))GetLayoutClass)(CAM_get_target_obj(c)) + 0x134), base);
-    d = vecDot(tmp, dir);
-    vecScale(tmp, dir, d);
-    vecAddXYZ(pos, base, tmp);
+    vu0_scale3(dir, dir, -1.0f);
+    vu0_sub3(tmp, *(float **)(((char * (*)(int))GetLayoutClass)(CAM_get_target_obj(c)) + 0x134), base);
+    d = vu0_dot3(tmp, dir);
+    vu0_scale3(tmp, dir, d);
+    vu0_add3(pos, base, tmp);
     pos[1] += 0.6f;
-    vecScale(tmp, dir, ((float (*)(void *, int))func_000DAD60)(c, GAMEUTIL_get_cur_status_status_manager(st)));
-    vecAddXYZ(look, pos, tmp);
+    vu0_scale3(tmp, dir, ((float (*)(void *, int))func_000DAD60)(c, GAMEUTIL_get_cur_status_status_manager(st)));
+    vu0_add3(look, pos, tmp);
     CAM_act_ray_check_for_camera(a0, pos, look, t1, 0, CAM_get_target_riding_obj(c));
 }
 
