@@ -167,6 +167,7 @@
   "src/xff/MANAGER/func_000C5A50.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000D93F0.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/func_000DB530.c": ["-fno-strict-aliasing"],
+  "src/xff/MANAGER/func_000E1270.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/gamelight.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/gameutil.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/getAverageNormal.c": ["-fno-strict-aliasing"],
