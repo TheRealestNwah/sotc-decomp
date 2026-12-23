@@ -109,7 +109,7 @@ void gameModeInit(void)
     memset(B_00184890, 0, 0x20);
 }
 
-static void func_00018E00(int var, int flag)
+static void checkPointSaveStatus(int var, int flag)
 {
     unsigned char *b;
 
@@ -288,7 +288,7 @@ void gStatCheckPointSave(void)
     variation = stagemanager_getSegmentVariation();
     horse = SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_HORSE]);
     SaveLayoutObjGroupAllGeo();
-    func_00018E00(variation, horse != 0);
+    checkPointSaveStatus(variation, horse != 0);
 }
 
 void gStatChekcPointSaveHookPlayerHorsePos(void *ppos, void *pdir, void *hpos, void *hdir, int arg)
@@ -300,7 +300,7 @@ void gStatChekcPointSaveHookPlayerHorsePos(void *ppos, void *pdir, void *hpos, v
     backStageGobjSaveWithPos(GetLayoutClass(player)->releaseArg, ppos, pdir);
     if (horse != 0 && hpos != 0)
         backStageGobjSaveWithPos(GetLayoutClass(horse)->releaseArg, hpos, hdir);
-    func_00018E00(arg, horse != 0);
+    checkPointSaveStatus(arg, horse != 0);
 }
 
 void gStatOmakeSave(void)
@@ -570,7 +570,7 @@ void gStatInit(void)
     bossStatInit();
     backStageInit();
     time_attack_init_gstat_adrs();
-    func_00018E00(0, 1);
+    checkPointSaveStatus(0, 1);
 }
 
 void gStatInitNotOmakeInit(void)
@@ -579,7 +579,7 @@ void gStatInitNotOmakeInit(void)
     bossStatInit();
     backStageInit();
     time_attack_init_gstat_adrs();
-    func_00018E00(0, 1);
+    checkPointSaveStatus(0, 1);
 }
 
 /* Returns whether save data was found at boot, with its stat. */

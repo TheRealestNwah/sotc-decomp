@@ -105,10 +105,10 @@ extern void guardDamageMain(void *obj, int front, int back);
 extern void scrRunM(int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 
-static void func_000562C8(GuardWork *w);
-static void T_000563E8(void *obj);
-static void func_00056408(GuardSideWork *ai);
-static void func_00056550(void *obj);
+static void guardAMain(GuardWork *w);
+static void guardADelete(void *obj);
+static void guardSideInit(GuardSideWork *ai);
+static void guardSideDelete(void *obj);
 /* In func_00056740.c and T_00056860.c: func_00056740 calls guardMainCommon
  * by name, which a merged file can't reproduce. */
 extern void func_00056740(void);
@@ -260,11 +260,11 @@ void nico_guardAStart(void)
     setUserPathMode(pw, 0);
     setExecGazeIKWork(GetCharacterClass(th), 1);
     setGoingAngleGazeIKWork(GetCharacterClass(th), 80.0f);
-    SetScriptObjDeleteCallBackFunc(th, (void (*)(void))T_000563E8, 0);
-    isysJumpSubThread((void (*)(void))func_000562C8, w);
+    SetScriptObjDeleteCallBackFunc(th, (void (*)(void))guardADelete, 0);
+    isysJumpSubThread((void (*)(void))guardAMain, w);
 }
 
-static void func_000562C8(GuardWork *w)
+static void guardAMain(GuardWork *w)
 {
     void *th = isysGetThisSubThread();
     char *hc = w->human;
@@ -286,12 +286,12 @@ static void func_000562C8(GuardWork *w)
     }
 }
 
-static void T_000563E8(void *obj)
+static void guardADelete(void *obj)
 {
     deleteUserPathWork(((GuardWork *)GetSCRCharaAIWorkPtr(obj))->path);
 }
 
-static void func_00056408(GuardSideWork *ai)
+static void guardSideInit(GuardSideWork *ai)
 {
     float range[4];
     void *thread;
@@ -312,10 +312,10 @@ static void func_00056408(GuardSideWork *ai)
     setUserPathMode(path, 0);
     setExecGazeIKWork(GetCharacterClass(thread), 1);
     setGoingAngleGazeIKWork(GetCharacterClass(thread), 80.0f);
-    SetScriptObjDeleteCallBackFunc(thread, (void (*)(void))func_00056550, 0);
+    SetScriptObjDeleteCallBackFunc(thread, (void (*)(void))guardSideDelete, 0);
 }
 
-static void func_00056550(void *obj)
+static void guardSideDelete(void *obj)
 {
     deleteUserPathWork(((GuardWork *)GetSCRCharaAIWorkPtr(obj))->path);
 }
@@ -334,7 +334,7 @@ void nico_guardBStart(void)
     w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
     c->work = w;
     CharaCtrlResetCtrlStatus(th);
-    func_00056408(w);
+    guardSideInit(w);
     w->yaw = 1.0471975803375244f;
     w->damageFront = ScriptCtrlDef_SCRGuardBDamageFront;
     w->damageBack = ScriptCtrlDef_SCRGuardBDamageBack;
@@ -356,7 +356,7 @@ void nico_guardDStart(void)
     w = (GuardSideWork *)_SCRMallocAlign(part, sizeof(GuardSideWork), 0x10);
     c->work = w;
     CharaCtrlResetCtrlStatus(th);
-    func_00056408(w);
+    guardSideInit(w);
     w->yaw = -1.0471975803375244f;
     w->damageFront = ScriptCtrlDef_SCRGuardDDamageFront;
     w->damageBack = ScriptCtrlDef_SCRGuardDDamageBack;

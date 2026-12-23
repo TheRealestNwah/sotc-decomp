@@ -9,11 +9,11 @@ extern int SCRGetFirstObj(void *);
 extern unsigned char gcGlobalVar[];
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 
-static void func_00062FD8(void);
+static void kirinRockEndShiftCallBack(void);
 
 void SCRKirinFallRockEnd(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00062FD8);
+    RequestCharacterMotionShiftFunc(character, &kirinRockEndShiftCallBack);
 }
 
 void SCRFuncSetFallRockTimerAndSetGroundDestFlag(void)
@@ -96,7 +96,7 @@ int SCRConditionKirinIntervalOfMovement(void *actor, int n, int lim)
     return (int)getSCRDataCtrlWork(actor)->modeTime % n < lim;
 }
 
-static void func_00062FD8(void)
+static void kirinRockEndShiftCallBack(void)
 {
     void *obj;
     KirinWork *w;

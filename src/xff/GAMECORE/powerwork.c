@@ -15,7 +15,7 @@ extern void startAttackEffect(float);
 
 extern float _gameFWorkChk(int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
-static void func_0001EA48(void);
+static void clearPowerShiftCallBack(void);
 
 static inline int inMotList(MotList *l, int mot)
 {
@@ -303,10 +303,10 @@ void setFullPower(void)
 /* Script call: empties the power on the character's next motion shift. */
 void SCRPowerReset(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_0001EA48);
+    RequestCharacterMotionShiftFunc(character, &clearPowerShiftCallBack);
 }
 
-static void func_0001EA48(void)
+static void clearPowerShiftCallBack(void)
 {
     *(int *)&B_00188608 = 0;
 }

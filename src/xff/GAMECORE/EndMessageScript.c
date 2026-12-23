@@ -16,7 +16,7 @@ extern void SpriteMenuSetDispFlagAll(unsigned char *, int);
 extern void SpriteMenuSetLayer(unsigned char *o, int layer);
 extern int SpriteMenuIsFadeCheckAllLayer(unsigned char *);
 extern void scrRun(void);
-static void func_00051AB8();
+static void endMessagePad();
 
 void EndMessageScript(SpriteParam *parameters)
 {
@@ -43,7 +43,7 @@ void EndMessageScript(SpriteParam *parameters)
                 running = 0;
             }
         }
-        menu->exec(thread, gcGlobalVar.realDelta, time <= 0.0f, func_00051AB8, &running);
+        menu->exec(thread, gcGlobalVar.realDelta, time <= 0.0f, endMessagePad, &running);
         menu->draw(thread);
         scrRun();
     }
@@ -57,7 +57,7 @@ void EndMessageScript(SpriteParam *parameters)
 }
 
 /* EndMessageScript completion callback. */
-static void func_00051AB8(void *object, int *running, int flags)
+static void endMessagePad(void *object, int *running, int flags)
 {
     if (flags & 3) {
         *running = 0;

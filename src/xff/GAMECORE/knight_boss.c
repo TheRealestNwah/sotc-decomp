@@ -55,7 +55,7 @@ extern void updateScriptDataSystem(void *);
 extern void scrRunM(int);
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
 
-static void func_00063820(int *boss);
+static void knightMain(int *boss);
 
 void nico_KnightBossStart(void)
 {
@@ -87,10 +87,10 @@ void nico_KnightBossStart(void)
         _SCRStartLWS((int)GameObject_KNIGHT_NECK_PARTS->obj, -1, 1, 0);
         _SCRStartLWS((int)GameObject_KNIGHT_NECK_BREAK->obj, -1, 1, 0);
     }
-    isysJumpSubThread(func_00063820, w);
+    isysJumpSubThread(knightMain, w);
 }
 
-static void func_000631A0(void *character)
+static void knightPartsBreakShiftCallBack(void *character)
 {
     struct {
         Vec pos;
@@ -178,7 +178,7 @@ int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float m
     }
 }
 
-static void func_00063820(int *boss)
+static void knightMain(int *boss)
 {
     isysGetThisSubThread();
     for (;;) {
@@ -196,5 +196,5 @@ static void func_00063820(int *boss)
 /* Knight arm/neck break: starts the PARTS LWS, rebuilds each break part's geometry from the node quaternion (VU0 basis from the quaternion, run twice) and starts the BREAK LWS, then sets the game flags. One local struct {pos, rot, q} pins the frame (pos +0, rot +0x10, q +0x20). */
 void SCRKnightBossPartsBroken(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_000631A0);
+    RequestCharacterMotionShiftFunc(character, &knightPartsBreakShiftCallBack);
 }

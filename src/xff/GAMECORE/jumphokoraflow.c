@@ -1,5 +1,5 @@
 /* Hokora jump flow Source group: parseHydeObject, the stage-core load/unload helper
- * func_0001A418 and st_jumphokoraflow. */
+ * jumpHokoraFlowCommon and st_jumphokoraflow. */
 
 #include "dld.h"
 #include "gc_global.h"
@@ -99,7 +99,7 @@ extern void fadeIn(int, int, float);
 extern void bgmEnvTickProckMask(int);
 extern void stagemanager_unloadstagecore(int);
 
-static void func_0001A418(int stage, int bgm, int standby, int a3, int cont, int save)
+static void jumpHokoraFlowCommon(int stage, int bgm, int standby, int a3, int cont, int save)
 {
     int handle = 0;
     int h;
@@ -224,7 +224,7 @@ void st_jumphokoraflow(void)
     first = !_gameFlagChk(0x1B);
     _gameFlagSet(0x1B);
     if ((int)boss == BossStatus_POSEIDON) {
-        func_0001A418(0x18, bgm, AdpcmSeq_HOME_BOSS_12_1, 0, 1, first);
+        jumpHokoraFlowCommon(0x18, bgm, AdpcmSeq_HOME_BOSS_12_1, 0, 1, first);
         first = 0;
         PauseStageBoundaryManager(0);
         bgm = 0;
@@ -234,10 +234,10 @@ void st_jumphokoraflow(void)
         PauseCamFinalizer(1);
         gameflowSheetMgrAllReqWait();
     }
-    func_0001A418(boss->shrineStage, bgm, dldResolve(&boss->shrineSeq), 0x2D, 0, first);
+    jumpHokoraFlowCommon(boss->shrineStage, bgm, dldResolve(&boss->shrineSeq), 0x2D, 0, first);
     _gameFlagCls(0x1B);
     if (boss->shrineStage2 != 0 && jumphokoraFlag[1] != 0 && jumphokoraFlag[1] < boss->shrineStage2Limit)
-        func_0001A418(boss->shrineStage2, 0, dldResolve(&boss->shrineSeq2), 0x2D, 0, 0);
+        jumpHokoraFlowCommon(boss->shrineStage2, 0, dldResolve(&boss->shrineSeq2), 0x2D, 0, 0);
     if (boss->clearFlag != 0)
         _gameFlagSet(boss->clearFlag);
     setDefaultFsEffect();

@@ -59,8 +59,8 @@
                          "swc1 $f1, 0x0(%4)\n" \
                          : : "r"(a), "r"(b), "r"(p), "r"(ps), "r"(pt) : "$2", "$f0", "$f1", "$f2", "$f3", "memory")
 
-static int func_0007DCB8(s128 *out, void *normal, void *a, void *b, void *surface);
-static int func_0007E608(void *geom, Collision *col, Vec4 *a, Vec4 *b);
+static int findNeighbourEdge(s128 *out, void *normal, void *a, void *b, void *surface);
+static int findCrossedEdge(void *geom, Collision *col, Vec4 *a, Vec4 *b);
 
 static Vec4 D_0017AE90 = {f: {0.0f, 0.0f, 0.0f, 1.0f}};
 
@@ -169,7 +169,8 @@ static inline int detect(int *col, void *out, void *normal, void *a, void *b)
     while (n-- != 0) {
         if (*(int *)p != 0) {
             if ((*GetCollisionDBAttributeAdr(p) & 0xF80000000ULL) == 0xA80000000ULL) {
-                if (((int (*)(void *, void *, void *, void *, void *, float))func_0007DCB8)(out, normal, a, b, p, 0.0f))
+                if (((int (*)(void *, void *, void *, void *, void *, float))findNeighbourEdge)(
+                        out, normal, a, b, p, 0.0f))
                     return 1;
             }
         }
@@ -305,7 +306,7 @@ static inline int hitFaceEdge(Vec4 **vp, FaceSurface *p, int i, Vec4 *hit, Vec4 
 }
 
 /* Looks for an edge of the neighbouring surfaces crossed between two points. */
-static int func_0007DCB8(s128 *out, void *normal, void *a, void *b, void *surface)
+static int findNeighbourEdge(s128 *out, void *normal, void *a, void *b, void *surface)
 {
     int next[6];
     int *item = next;
@@ -407,7 +408,7 @@ void player_HellDangerDetect(int obj, char *work)
 /* Looks for a grabbable or climbable edge crossed by the way from last to b: tests the three edges of each such
    surface, checks that nothing blocks either side of the edge, and stores the edge and the position
    along it in geom. */
-static int func_0007E608(void *geom, Collision *col, Vec4 *a, Vec4 *b)
+static int findCrossedEdge(void *geom, Collision *col, Vec4 *a, Vec4 *b)
 {
     Edge edge[3];
     Vec4 last;
@@ -500,8 +501,8 @@ void player_CliffDetect(void *arg0, int arg1)
 
     temp_s0 = GetCharacterClass(arg0);
     CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
-    if (func_0007E608(arg1 + 0x10, temp_s0->finder, (int)temp_s0->lastWorldPos,
-                      (int)temp_s0->worldPos) != 0) {
+    if (findCrossedEdge(arg1 + 0x10, temp_s0->finder, (int)temp_s0->lastWorldPos,
+                        (int)temp_s0->worldPos) != 0) {
         CharaCtrlSetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
     }
 }
@@ -549,7 +550,7 @@ void player_AvoidDangerCliff(void *chara, int work)
     player_HellDangerDetect(chara, work);
     cls = GetCharacterClass(chara);
     CharaCtrlResetScriptCtrlStatus(chara, ScriptCtrlDef_SCRPlayerFallDanger->status);
-    if (func_0007E608(work + 0x10, cls->finder, (int)cls->lastWorldPos, (int)cls->worldPos) != 0) {
+    if (findCrossedEdge(work + 0x10, cls->finder, (int)cls->lastWorldPos, (int)cls->worldPos) != 0) {
         CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRPlayerFallDanger->status);
     }
     pos = (s128 *)((ObjLayout *)GetLayoutClass(chara))->worldPos;

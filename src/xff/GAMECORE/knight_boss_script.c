@@ -14,11 +14,11 @@ extern int chkGameFlagForGameObj(int);
 extern int setGameFlagForGameObj(int);
 extern void _SCRStartLWS(int, int, int, int);
 
-static void func_00063980(void *character);
+static void knightPartsRemoveShiftCallBack(void *character);
 
 void SCRKnightBossPartsDelete(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, &func_00063980);
+    RequestCharacterMotionShiftFunc(character, &knightPartsRemoveShiftCallBack);
 }
 
 void SCRFuncKnightSetStand(void *actor)
@@ -58,7 +58,7 @@ int SCRConditionKnightGetStandKeyFlag(void *actor)
     return ((KnightWork *)GetSCRCharaAIWorkPtr(actor))->flags & 1;
 }
 
-static void func_00063980(void *character)
+static void knightPartsRemoveShiftCallBack(void *character)
 {
     if (chkGameFlagForGameObj((int)GameObject_KNIGHT_ARM_BREAK->obj) == 0) {
         _SCRStartLWS((int)GameObject_KNIGHT_ARM_PARTS->obj, -1, 1, 0);

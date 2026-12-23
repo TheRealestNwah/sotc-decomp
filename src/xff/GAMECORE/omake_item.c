@@ -108,7 +108,7 @@ void nico_delOmakeItem(void)
     isysRequestDeleteObj(D_0017AD3C);
 }
 
-static void func_00070E48(void *unused, void **demo)
+static void omakeDemoFinish(void *unused, void **demo)
 {
     SetCharacterObjDemoMotionMode(GameObject_BIRD_B_DEMO->obj, 0, 0, 0.0f);
     GetScriptCharacterClass(GameObject_BIRD_B_DEMO->obj)->demo = 0;
@@ -207,11 +207,11 @@ void demo_op1(void)
         opflowOpCancel = 1;
         PauseGame(1);
         fadeOut(1, 0, 0.4f);
-        func_00070E48(th, m);
+        omakeDemoFinish(th, m);
     }
     opflowOp1End();
     while (!opflowOpDeleteReq)
         scrRun();
     if (!D_0017AD48)
-        func_00070E48(th, m);
+        omakeDemoFinish(th, m);
 }

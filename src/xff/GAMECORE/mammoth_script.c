@@ -24,7 +24,7 @@ extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern void scrRunM(int);
 extern void bootTexAlphaAnim(void *, void *, float, float);
-static void func_00064D18(int *boss);
+static void mammothMain(int *boss);
 
 /* Sets up the boss work and hands over to the per-frame loop. */
 void nico_mammosBossStart(void)
@@ -46,10 +46,10 @@ void nico_mammosBossStart(void)
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     CharaCtrlResetCtrlStatus(th);
     initScriptDataSystem(th, GetScriptClass(th)->scriptData);
-    isysJumpSubThread(func_00064D18, w);
+    isysJumpSubThread(mammothMain, w);
 }
 
-static void func_00064D18(int *boss)
+static void mammothMain(int *boss)
 {
     isysGetThisSubThread();
     for (;;) {

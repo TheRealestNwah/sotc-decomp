@@ -103,7 +103,7 @@ void demo_op1_setHorseBridle(void)
                                            SkelFocusDef_PLAYER_HAND_A_R->node, RO_0017DF40);
 }
 
-static void func_000715A0(int unused, Arg *a)
+static void demoOp2Finish(int unused, Arg *a)
 {
     endingflowEndAdpcmSeq(B_0018B6A4);
     PauseGame(1);
@@ -196,7 +196,7 @@ void demo_op2(void)
     SCRSetDispFlag(StageLayout_HOME_STOP_LWS->disp, 0);
     SCRSetDispFlag(StageLayout_HOME_EFF_LWS->disp, 0);
     demoManStart(GameObject_DEMO_OP2_STARTER->obj, m[0]);
-    SetScriptObjDeleteCallBackFunc(th, func_000715A0, m);
+    SetScriptObjDeleteCallBackFunc(th, demoOp2Finish, m);
     do
         scrRun();
     while (inInNowLoadingEffect());
@@ -212,7 +212,7 @@ void demo_op2(void)
         endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
         scrRun();
     }
-    func_000715A0(th, (Arg *)m);
+    demoOp2Finish(th, (Arg *)m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
 

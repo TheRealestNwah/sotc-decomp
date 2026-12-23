@@ -26,7 +26,7 @@ extern void SCRExecBossPostProcess(int);
 extern void updateScriptDataSystem(void *);
 extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void scrRunM(int);
-static void func_00034C98(BirdWork *w);
+static void birdMain(BirdWork *w);
 
 void nico_birdBossStart(void)
 {
@@ -53,7 +53,7 @@ void nico_birdBossStart(void)
     vu0_clear(w->x41C0);
     w->playerDist = 0.0f;
     w->lastPlayerDist = 0.0f;
-    isysJumpSubThread(func_00034C98, w);
+    isysJumpSubThread(birdMain, w);
 }
 
 /* Bird path attain: looks up the two event points, follows each one's connecting line to its neighbour, takes the dot of the normalized directions (layout->point, point->neighbour) and sets the attainment position to the point with the larger dot. The loop walks pts/dot through a pointer pinned to s4 with the counter pinned to s5 (an int counter otherwise loses the strength-reduced pointer; char adds a sign extension), and the first VU subtraction pins its operands. The counter and the d0/d1 addresses (held in q0/q1) are set before the loop's pp init, so s4 is set after them as in the Original. An empty asm after the getPointData call keeps the p move into a1 ahead of the pts load, as in the Original. */
@@ -148,7 +148,7 @@ void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
   }
 }
 
-static void func_00034C98(BirdWork *w)
+static void birdMain(BirdWork *w)
 {
     void *th = isysGetThisSubThread();
 

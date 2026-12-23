@@ -6,7 +6,7 @@
 /* One part of a boss that can be hit, from the boss's definition. */
 typedef struct {
     int attr;         /* surface attribute (bits 0x3F0) that marks the part */
-    float swordRate;  /* damage rates by the kind of attack (see func_0003D488) */
+    float swordRate;  /* damage rates by the kind of attack (see calcBossAttackDamage) */
     float bowRate;
     float rateC;
     float rate10;

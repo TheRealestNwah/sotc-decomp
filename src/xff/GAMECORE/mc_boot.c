@@ -36,7 +36,7 @@ extern int SpriteMenuGetSelectMenuIdBySpriteMenuClass(SpriteMenu *);
 extern int ScriptSpriteMenuObjDef_SPRITE_BOOT_ALERT_LAYOUT;
 extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 
-static void func_00035470(int mask) {
+static void mcBootCheckIcons(int mask) {
     char *names[6] = {
         "BISCPS-11003ico", "BASCUS-97113ico", "BESCES-50760ico",
         "BISCPS-56001ico", "BISCPS-55001ico", "BISCCS-40005ico",
@@ -212,7 +212,7 @@ top:
             }
         }
     } while (B_0018A4D8 != 0);
-    func_00035470(mask);
+    mcBootCheckIcons(mask);
     gstatBootMcSetExistNicoData(found, stat);
     if (B_0018A4D8 != 0)
         goto top;

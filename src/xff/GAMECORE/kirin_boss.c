@@ -65,8 +65,8 @@ extern void unloadObj(int *);
 
 /* The ranking helper needs the default aliasing rules. */
 
-static void func_00062C88(KirinWork *w);
-static void T_00062CE8(void);
+static void kirinMain(KirinWork *w);
+static void kirinDelete(void);
 
 void nico_kirinBossStart(void)
 {
@@ -92,8 +92,8 @@ void nico_kirinBossStart(void)
     w->rockTimer = 0.0f;
     w->rockCount = 0;
     GetLayoutClass(th)->cameraId = 0;
-    SetScriptObjDeleteCallBackFunc(th, T_00062CE8, 0);
-    isysJumpSubThread(func_00062C88, w);
+    SetScriptObjDeleteCallBackFunc(th, kirinDelete, 0);
+    isysJumpSubThread(kirinMain, w);
 }
 
 static inline float MIN(float a, float b)
@@ -147,7 +147,7 @@ static inline void copyQ(float *dst, float *src)
 }
 
 /* Fills rank[0..n) with indices into val[0..m), ordered by value (the cave and slope rock loaders rank distances with it). */
-static void func_00061D40(int *rank, int n, int m, float *val)
+static void rankByValue(int *rank, int n, int m, float *val)
 {
     int i, j, k, tmp, t;
     float max;
@@ -221,7 +221,7 @@ void SCRFuncKirinCaveFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0, 
                 c[2] = spawnXZ[i][1];
                 dist[i] = vu0_distXZ(p, c);
             }
-            func_00061D40(rank, 3, 8, dist);
+            rankByValue(rank, 3, 8, dist);
             {
                 register float x asm("$f1") = entry->scale[0];
                 scale.v[0] = x;
@@ -349,7 +349,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
                 c[2] = highPos[i][2];
                 dist[i] = vu0_distXZ(p, c);
             }
-            func_00061D40(rank, 3, 5, dist);
+            rankByValue(rank, 3, 5, dist);
             for (i = 0; i < 3; i++) {
                 rank[3 + i * 2] = rank[i] * 2;
                 rank[4 + i * 2] = rank[i] * 2 + 1;
@@ -438,7 +438,7 @@ void SCRFuncKirinSlopeFallRockLWSLoad(void *obj, int a1, int a2, int a3, int t0,
     }
 }
 
-static void func_00062C88(KirinWork *w)
+static void kirinMain(KirinWork *w)
 {
     isysGetThisSubThread();
 
@@ -454,7 +454,7 @@ static void func_00062C88(KirinWork *w)
     }
 }
 
-static void T_00062CE8(void)
+static void kirinDelete(void)
 {
     int *obj = 0;
     int **e;

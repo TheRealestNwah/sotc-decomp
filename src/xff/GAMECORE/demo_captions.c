@@ -37,7 +37,7 @@ extern void D_00012210(void *, void *) __attribute__((weak));
  * laundered by an empty asm after the call (before the call it also moved addiu a0,4).
  * The rect copy goes through two long long halves, high half first, to store 0x48 before 0x40. */
 
-static void T_00011498(CaptionJob *arg)
+static void captionTableThread(CaptionJob *arg)
 {
     CaptionJob job = *arg;
     CaptionJob *j = &job;
@@ -115,7 +115,12 @@ static void T_00011498(CaptionJob *arg)
     }
 }
 
-/* Caption table script thread (created by DisplayCaptionTable): while captions are enabled (D_00179FE8) it advances its clock by gcGlobalVar.dt whenever it is the topmost caption context, and once the next 0x18-byte entry's start time has passed it resolves the entry's localized text (sheetFsLanguageCode), allocates a 0x34-byte caption job (text, style, position, length, fade-in/out defaulting to 0.25) and starts T_00011498 as a script object, a child of the context's parent when there is one, with func_000121C8 as delete callback. It stops when no captions are left or running and then sets *done. */
+/* Caption table script thread (created by DisplayCaptionTable): while captions are enabled (D_00179FE8) it advances
+   its clock by gcGlobalVar.dt whenever it is the topmost caption context, and once the next 0x18-byte entry's start
+   time has passed it resolves the entry's localized text (sheetFsLanguageCode), allocates a 0x34-byte caption job
+   (text, style, position, length, fade-in/out defaulting to 0.25) and starts captionTableThread as a script object,
+   a child of the context's parent when there is one, with func_000121C8 as delete callback. It stops when no
+   captions are left or running and then sets *done. */
 
 static inline int dldCountLocal(unsigned int *h)
 {
@@ -187,7 +192,7 @@ static void func_000118C8(CaptionCtx *c)
                 time = c->time;
                 p = (int *)iosMallocAlign(&rootPtn, 0x34, 0x10);
                 p[2] = 1;
-                fn = (void (*)(void *))T_00011498;
+                fn = (void (*)(void *))captionTableThread;
                 cb = D_000121C8;
                 nm = RO_0017CA38;
                 p[5] = time;

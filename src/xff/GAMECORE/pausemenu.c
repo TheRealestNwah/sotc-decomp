@@ -49,7 +49,7 @@ extern int fadeChkStat(int stat);
 extern int getGameClearCnt(void);
 extern int GetNumOmakeItem(void);
 extern void scrRun(void);
-static void func_000755C8(unsigned char *menu, PauseMenu *state, int flags, int id);
+static void pauseMenuPad(unsigned char *menu, PauseMenu *state, int flags, int id);
 extern void OptionMenuStart(int *ready, int *cancel);
 
 /* The main list layer: the one with the extras entry once the game has been
@@ -65,7 +65,7 @@ static inline int getListLayer(unsigned char *menu)
 #define LAYER(name) SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(name))
 
 /* Pad callback of the main list. */
-static void func_00074AC8(unsigned char *menu, PauseMenu *state, int flags, int id)
+static void pauseMenuListPad(unsigned char *menu, PauseMenu *state, int flags, int id)
 {
     SpriteMenu *cls = GetSpriteMenuClass(menu);
     const char *name;
@@ -130,7 +130,7 @@ static void func_00074AC8(unsigned char *menu, PauseMenu *state, int flags, int 
 }
 
 /* Pad callback of the quit confirmation. */
-static void func_00074E78(unsigned char *menu, PauseMenu *state, int flags, int id)
+static void pauseMenuQuitPad(unsigned char *menu, PauseMenu *state, int flags, int id)
 {
     if (flags & 1) {
         switch (id) {
@@ -156,7 +156,7 @@ static void func_00074E78(unsigned char *menu, PauseMenu *state, int flags, int 
 }
 
 /* Pad callback of the extras list. */
-static void func_000750B8(unsigned char *menu, PauseMenu *state, int flags, int id)
+static void pauseMenuOmakePad(unsigned char *menu, PauseMenu *state, int flags, int id)
 {
     if (flags & 1) {
         SelectOmakeItem(menu, id);
@@ -171,7 +171,7 @@ static void func_000750B8(unsigned char *menu, PauseMenu *state, int flags, int 
 }
 
 /* Advances the pause menu by one frame; returns 1 once it has closed. */
-static int func_00075210(unsigned char *menu, SpriteMenu *cls, PauseMenu *st)
+static int pauseMenuStep(unsigned char *menu, SpriteMenu *cls, PauseMenu *st)
 {
     int done = 0;
 
@@ -232,8 +232,8 @@ void pauseMenuScript(SpriteParam *parameters)
     pm.input = 1;
     pm.cancel = 0;
     pm.result = local.result;
-    while (!func_00075210(thread, menu, &pm)) {
-        menu->exec(thread, gcGlobalVar.realDelta, pm.ready ? pm.input : 0, (void (*)(void))func_000755C8, &pm);
+    while (!pauseMenuStep(thread, menu, &pm)) {
+        menu->exec(thread, gcGlobalVar.realDelta, pm.ready ? pm.input : 0, (void (*)(void))pauseMenuPad, &pm);
         menu->draw(thread);
         scrRun();
     }
@@ -241,17 +241,17 @@ void pauseMenuScript(SpriteParam *parameters)
 }
 
 /* Pad callback of the whole menu: passes the pad to the current layer's. */
-static void func_000755C8(unsigned char *menu, PauseMenu *state, int flags, int id)
+static void pauseMenuPad(unsigned char *menu, PauseMenu *state, int flags, int id)
 {
     switch (state->state) {
     case 2:
-        func_00074AC8(menu, state, flags, id);
+        pauseMenuListPad(menu, state, flags, id);
         return;
     case 4:
-        func_00074E78(menu, state, flags, id);
+        pauseMenuQuitPad(menu, state, flags, id);
         return;
     case 5:
-        func_000750B8(menu, state, flags, id);
+        pauseMenuOmakePad(menu, state, flags, id);
         break;
     }
 }

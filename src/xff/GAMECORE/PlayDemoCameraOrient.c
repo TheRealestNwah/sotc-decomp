@@ -34,7 +34,7 @@ extern void isysRequestDeleteObj(void *);
 extern unsigned char D_00179FE4[];
 extern void isysDeleteGroupAllObj(void *);
 
-static void func_00011448(void *, int *);
+static void demoCameraDelete(void *, int *);
 
 extern int get_main_cameraman(void);
 extern int get_game_camera(int);
@@ -93,7 +93,7 @@ void st_camfinalizer(void)
     }
 }
 
-static int func_00010A88(int *anim, DemoCameraRes *res, char *obj, void *caption)
+static int startDemoCameraCut(int *anim, DemoCameraRes *res, char *obj, void *caption)
 {
     float *pos = (float *)(obj + 0x10);
     char *lws = dldResolve(&res->lws);
@@ -121,7 +121,7 @@ static int func_00010A88(int *anim, DemoCameraRes *res, char *obj, void *caption
 }
 
 /* Demo-camera script thread started by PlayDemoCameraOrient: resolves the first orient
- * resource, starts its LWS animation through func_00010A88 and then, every frame, advances
+ * resource, starts its LWS animation through startDemoCameraCut and then, every frame, advances
  * the camera time from the VInt clock (scaled by the object's speed), fast-forwards the
  * demo manager on request, fires each cut's finish callback once, and at a cut's end moves
  * to the next orient, flags the group's characters (9) and orient managers (29) as cut
@@ -139,7 +139,7 @@ static inline void fireCut(DemoCutCallback *cb, float arg, int flag)
     }
 }
 
-static void func_00010CB0(DemoCamObj *self)
+static void demoCameraThread(DemoCamObj *self)
 {
     DemoCamObj *obj;
     OrientInfo info;
@@ -175,7 +175,7 @@ static void func_00010CB0(DemoCamObj *self)
     first = (DemoCameraRes *)dldResolve(h0);
     first->cut.done = 0;
     obj = self;
-    frames = func_00010A88(&obj->anim, first, (char *)obj, thread);
+    frames = startDemoCameraCut(&obj->anim, first, (char *)obj, thread);
     obj->cut = 0;
     start = zero = 0.0f;
     end = frames + start;
@@ -238,7 +238,7 @@ static void func_00010CB0(DemoCamObj *self)
             }
             res = (DemoCameraRes *)dldResolve(h);
             res->cut.done = 0;
-            frames = func_00010A88(animp, res, (char *)obj, thread);
+            frames = startDemoCameraCut(animp, res, (char *)obj, thread);
             obj->cut++;
             end += frames;
         }
@@ -251,7 +251,7 @@ static void func_00010CB0(DemoCamObj *self)
 
 DemoCamObj *PlayDemoCameraOrient(int a, int b, s128 *dir, void *parent, int e, float f)
 {
-    int *obj = _gcCreateChildScriptObj(func_00010CB0, 0, &rootPtn, 0x1800, 0x50, 1, RO_0017CA08, (int)parent);
+    int *obj = _gcCreateChildScriptObj(demoCameraThread, 0, &rootPtn, 0x1800, 0x50, 1, RO_0017CA08, (int)parent);
     DemoCamObj *w = iosMallocAlign((void *)*obj, sizeof(DemoCamObj), 0x10);
 
     w->obj = obj;
@@ -259,7 +259,7 @@ DemoCamObj *PlayDemoCameraOrient(int a, int b, s128 *dir, void *parent, int e, f
     w->f20 = a;
     w->f24 = b;
     isysInitGroup(w);
-    SetScriptObjDeleteCallBackFunc(obj, func_00011448, w);
+    SetScriptObjDeleteCallBackFunc(obj, demoCameraDelete, w);
     setScriptObjArgument(obj, w);
     w->anim = -1;
     w->demo = e;
@@ -297,7 +297,7 @@ void *getDemoEnableFlag(void)
     return D_00179FE4;
 }
 
-static void func_00011448(void *unused, int *w)
+static void demoCameraDelete(void *unused, int *w)
 {
     int anim;
     int *p;

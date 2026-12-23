@@ -26,7 +26,7 @@ extern int *isysGroupForFirst(void *, int);
 extern void isysGroupForExit(void *, int);
 extern int *isysGroupForNext(int *, int);
 extern int nico_playerIsActingSightOn(void *);
-static int func_0000A898(s128 *);
+static int getBossSightTargetPos(s128 *);
 extern int bossStatBootChk(void);
 extern int get_interest_type_camera_lws_animation(void);
 extern int get_interest_type_camera_lws_animation_data(InterestData *, int, void *);
@@ -146,7 +146,7 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
     if (obj != 0)
         isysGroupForExit(obj, 0);
     ok = nico_playerIsActingSightOn(player);
-    if (ok == 1 && func_0000A898(out) == ok)
+    if (ok == 1 && getBossSightTargetPos(out) == ok)
         return ok;
     if (D_00179AE8 == 0) {
         *out = D_00179AF0;
@@ -1474,7 +1474,7 @@ void *getFreeModeRevAngleVelRatio(void)
     return &D_00179AE4;
 }
 
-static int func_0000A898(s128 *out)
+static int getBossSightTargetPos(s128 *out)
 {
     int *it;
     void *obj = 0;

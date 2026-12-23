@@ -118,8 +118,8 @@ extern int ScriptAnimationObjDef_MINO_C_WEAPON_FALL;
 extern int _gameFlagChk(int);
 extern int _SCRSetupLWSWithTargetNodeParent(int, void *, int *);
 
-static void func_0006B010(int *boss);
-static int T_0006B070(void *p);
+static void minotaurAMain(int *boss);
+static int minotaurAWeaponColJudge(void *p);
 
 void nico_BossMinotaurAStart(void)
 {
@@ -139,7 +139,7 @@ void nico_BossMinotaurAStart(void)
     *w = r;
     SetScriptCharacterObjReleaseCallBackFunc(th, SCRReleaseBossWork, r);
     initScriptDataSystem(th, GetScriptClass(th)->scriptData);
-    isysJumpSubThread(func_0006B010, w);
+    isysJumpSubThread(minotaurAMain, w);
 }
 
 void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
@@ -160,18 +160,20 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     *(s128 *)&v70 = *(s128 *)ctrl->playerLayout->worldPos;
     if (getNearPointPosUserPathWork(attain, pt, &v70, 1, -1) != 0) {
         char *grp = &gcGlobalVar.collisionGroups[OBJ_BOSS];
-        if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0) {
+        if (ClipCollisionDirectCallBack(buf, pt, &v70, grp, 0, 0, 0, minotaurAWeaponColJudge, 0) != 0) {
             *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
             *(volatile float *)&nrm.y = 0.0f;
             vu0_unit3(&nrm);
             vu0_scale3(&v80, &nrm, 30.0f);
             vu0_add3(&v80, &v70, &v80);
             v80.w = 1.0f;
-            if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, T_0006B070, 0) != 0)
+            if (ClipCollisionDirectCallBack(buf, &v80, &v70, grp, 0, 0, 0, minotaurAWeaponColJudge, 0) != 0)
                 hit = 1;
         }
     } else {
-        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70, &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0, T_0006B070, 0) != 0;
+        hit = ClipCollisionDirectCallBack(buf, (void *)GetLayoutClass(obj)->worldPos, &v70,
+                                          &gcGlobalVar.collisionGroups[OBJ_BOSS], 0, 0, 0,
+                                          minotaurAWeaponColJudge, 0) != 0;
     }
     if (hit != 0) {
         *(volatile s128 *)&nrm = *GetGeometryPointerSurfacePlane(buf);
@@ -187,7 +189,7 @@ void SCRFuncMinoASetTemporaryTarget(void *obj, float a, float b)
     }
 }
 
-static void func_0006B010(int *boss)
+static void minotaurAMain(int *boss)
 {
     void *th;
 
@@ -203,12 +205,12 @@ static void func_0006B010(int *boss)
     }
 }
 
-static int T_0006B070(void *p)
+static int minotaurAWeaponColJudge(void *p)
 {
     return (*GetCollisionDBAttributeAdr(p) & 0x7C000000) == 0x64000000;
 }
 
-static void func_0006B0A8(MinotaurCWork *w)
+static void minotaurCMain(MinotaurCWork *w)
 {
     void *th = isysGetThisSubThread();
     Vec4 pos;
@@ -273,5 +275,5 @@ void nico_BossMinotaurCStart(void)
         w->fallingWeapon = 0;
         w->weapon = 0;
     }
-    isysJumpSubThread(func_0006B0A8, w);
+    isysJumpSubThread(minotaurCMain, w);
 }

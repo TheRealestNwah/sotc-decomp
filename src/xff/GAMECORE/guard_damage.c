@@ -92,7 +92,7 @@ extern int ScriptCtrlDef_SCRGuardCDamageBack;
 extern int ScriptCtrlDef_SCRGuardEDamageFront;
 extern int ScriptCtrlDef_SCRGuardEDamageBack;
 
-static void func_00055900(void *obj);
+static void guardSwordDelete(void *obj);
 
 void guardDamageMain(void *obj, int *front, int *back)
 {
@@ -122,7 +122,7 @@ void guardDamageMain(void *obj, int *front, int *back)
         CharaCtrlSetScriptCtrlStatus(obj, back[1]);
 }
 
-static void func_00055580(GuardSwordWork *w)
+static void guardSwordMain(GuardSwordWork *w)
 {
     char *p = w->path;
     char *h = w->human;
@@ -168,7 +168,7 @@ static void func_00055580(GuardSwordWork *w)
     }
 }
 
-static void func_00055780(GuardSwordWork *w)
+static void guardSwordInit(GuardSwordWork *w)
 {
     char *p = w->path;
     int th = isysGetThisSubThread();
@@ -189,13 +189,13 @@ static void func_00055780(GuardSwordWork *w)
     setUserPathMode(p, 0);
     setExecGazeIKWork(GetCharacterClass(th), 1);
     setGoingAngleGazeIKWork(GetCharacterClass(th), 80.0f);
-    SetScriptObjDeleteCallBackFunc(th, func_00055900, 0);
+    SetScriptObjDeleteCallBackFunc(th, guardSwordDelete, 0);
     D_0017ABBC = 0;
     D_0017ABC0 = 0;
     w->pickedUp = 0;
 }
 
-static void func_00055900(void *obj)
+static void guardSwordDelete(void *obj)
 {
     deleteUserPathWork(((GuardWork *)GetSCRCharaAIWorkPtr(obj))->path);
 }
@@ -214,10 +214,10 @@ void nico_guardCStart(void)
     w = (GuardSwordWork *)_SCRMallocAlign(part, sizeof(GuardSwordWork), 0x10);
     c->work = w;
     CharaCtrlResetCtrlStatus(th);
-    func_00055780(w);
+    guardSwordInit(w);
     w->damageFront = ScriptCtrlDef_SCRGuardCDamageFront;
     w->damageBack = ScriptCtrlDef_SCRGuardCDamageBack;
-    isysJumpSubThread(func_00055580, w);
+    isysJumpSubThread(guardSwordMain, w);
 }
 
 void nico_guardEStart(void)
@@ -234,8 +234,8 @@ void nico_guardEStart(void)
     w = (GuardSwordWork *)_SCRMallocAlign(part, sizeof(GuardSwordWork), 0x10);
     c->work = w;
     CharaCtrlResetCtrlStatus(th);
-    func_00055780(w);
+    guardSwordInit(w);
     w->damageFront = ScriptCtrlDef_SCRGuardEDamageFront;
     w->damageBack = ScriptCtrlDef_SCRGuardEDamageBack;
-    isysJumpSubThread(func_00055580, w);
+    isysJumpSubThread(guardSwordMain, w);
 }

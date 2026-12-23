@@ -78,12 +78,12 @@ extern void GetGeometryPointerPosition(void *, void *);
 extern void InitTwoWayLink(void *, void *);
 extern void isysGroupForExit(int, int);
 
-static int func_00090408(void *geo, char *obj, int check);
-static int func_00090560(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj);
-static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj);
-static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir);
-static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n);
-static long func_00091AB8(void *surface);
+static int hangSurfaceKind(void *geo, char *obj, int check);
+static int checkHangBoneRay(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj);
+static int searchHang8Dir(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj);
+static void checkSubHandGrip(void *obj, GripWork *w, void *unused, float *dir);
+static int checkHangSegments(void *edge, void *hand, void *obj, char *item, int n);
+static long hangColJudge(void *surface);
 
 static inline int isAttr4(void *geo) { long a = nico_GetGeometryPointerAttr(geo) & 4; return a != 0; }
 
@@ -388,7 +388,7 @@ ScriptCtrlDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
     return 0;
 }
 
-static int func_00090408(void *geo, char *obj, int check)
+static int hangSurfaceKind(void *geo, char *obj, int check)
 {
     char pos[0x10] __attribute__((aligned(16)));
     Probe probe __attribute__((aligned(16)));
@@ -423,7 +423,7 @@ done:
 }
 
 /* Reuse flags for the surface classification so ret gets a separate copy. */
-static int func_00090560(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj)
+static int checkHangBoneRay(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj)
 {
     register HangDef *cfg __asm__("$17") = cfg0;
     char pos[0x10] __attribute__((aligned(16)));
@@ -436,8 +436,9 @@ static int func_00090560(HangDef *cfg0, void *geoA, void *geoB, int flags, void 
     h = hit;
     ret = flags;
     if (GetCharacterClassMotionInterpNodePosition(pos, cc, cfg->end) != 0 &&
-        _SCRGetCollisionTwoBoneRay3D(h, cfg->start, cfg->end, &gcGlobalVar.collisionGroups[OBJ_PLAYER], obj, func_00091AB8, 0) != 0) {
-        flags = func_00090408(h, cc, cfg->checkWall);
+        _SCRGetCollisionTwoBoneRay3D(h, cfg->start, cfg->end, &gcGlobalVar.collisionGroups[OBJ_PLAYER], obj,
+                                     hangColJudge, 0) != 0) {
+        flags = hangSurfaceKind(h, cc, cfg->checkWall);
         if (flags & 4) {
             if (cfg->grip >= 0)
                 CharaCtrlSetScriptCtrlStatus(obj, cfg->grip);
@@ -464,7 +465,7 @@ static int func_00090560(HangDef *cfg0, void *geoA, void *geoB, int flags, void 
 
 /* Search eight directions below the player, then at player height.
    Keep the closest climbable hit and set its directional hang status. */
-static int func_000906D8(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj)
+static int searchHang8Dir(Vec4 *obj, Vec4 *outDir, void *chara, char *work, int *limObj)
 {
     int list[0x20];
     Vec4 limPos;
@@ -569,7 +570,7 @@ fail:
     return 0;
 }
 
-static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
+static void checkSubHandGrip(void *obj, GripWork *w, void *unused, float *dir)
 {
     Vec4 hand;
     Vec4 end;
@@ -586,9 +587,9 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
     }
     vu0_scale3(ofs.f, dir, 1.3f);
     vu0_add3(end.f, hand.f, ofs.f);
-    if (!SCRGetCollisionCallBack(geo, hand.f, end.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], func_00091AB8, 0))
+    if (!SCRGetCollisionCallBack(geo, hand.f, end.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], hangColJudge, 0))
         return;
-    switch (func_00090408(geo, ch, 1)) {
+    switch (hangSurfaceKind(geo, ch, 1)) {
     case 4:
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->status);
         w->grip |= 1;
@@ -604,7 +605,7 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
 
 /* Transform each hang segment and cast a ray between its endpoints.
    The split copy of the first endpoint keeps the second endpoint stores first. */
-static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
+static int checkHangSegments(void *edge, void *hand, void *obj, char *item, int n)
 {
     Vec4 m[4];
     Vec4 a;
@@ -644,7 +645,7 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
         v[1] = v[2];
         vu0_apply(&a, m, &v[0]);
         vu0_apply(&b, m, &v[1]);
-        if (SCRGetCollisionCallBack(col, a.f, b.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], func_00091AB8, 0)) {
+        if (SCRGetCollisionCallBack(col, a.f, b.f, &gcGlobalVar.collisionGroups[OBJ_PLAYER], hangColJudge, 0)) {
             unsigned int *h = (unsigned int *)(item + 0x18);
             unsigned int v = *h;
             int off = v & 0x3FFFF;
@@ -656,7 +657,7 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
                 if (IsGeoColStatus(col, 0x8000L << 31, 0x8000L << 31))
                     CharaCtrlSetScriptCtrlStatus(obj, def[1]);
             } else {
-                int f = func_00090408(col, ch, 1);
+                int f = hangSurfaceKind(col, ch, 1);
 
                 if (f & 4) {
                     r |= 1;
@@ -715,12 +716,12 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
         unsigned int v = *h;
         char *res = dldResolve(h, v);
         if (res != 0) {
-            work->grip = func_000910B0(work->edge, work->hand, obj, res, dldCount(h, v));
+            work->grip = checkHangSegments(work->edge, work->hand, obj, res, dldCount(h, v));
             r = 0;
             p = B_0018B748;
             i = 4;
             do {
-                r = func_00090560(p++, 0, 0, r, obj);
+                r = checkHangBoneRay(p++, 0, 0, r, obj);
             } while (--i);
             done = 1;
         }
@@ -733,7 +734,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
         int k;
         k = 4;
         do {
-            r2 = func_00090560(q, p70, pB0, r2, obj);
+            r2 = checkHangBoneRay(q, p70, pB0, r2, obj);
             q++;
             k--;
         } while (k);
@@ -753,9 +754,9 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
         hit = 0;
         if (mode == fall || mode == ControlMode_PLAYER_JUMP || mode == ControlMode_PLAYER_RUN_FALL
             || mode == ControlMode_PLAYER_TUMBLE_FALL || mode == ControlMode_PLAYER_HANG_AFTER_FALL)
-            hit = func_000906D8(&a, &b, obj, c2, (int *)work);
+            hit = searchHang8Dir(&a, &b, obj, c2, (int *)work);
         if (hit)
-            func_00090F28(obj, work, &a, b.f);
+            checkSubHandGrip(obj, work, &a, b.f);
     }
     lc = GetLayoutClass(obj);
     if (lc->hasParent != 0) {
@@ -812,7 +813,7 @@ int checkdist(float *d, void *g)
     return 0;
 }
 
-static long func_00091AB8(void *surface)
+static long hangColJudge(void *surface)
 {
     unsigned long attribute = *GetCollisionDBAttributeAdr(surface);
     unsigned long flags = attribute & (0xF800UL << 20);
@@ -838,7 +839,7 @@ int attrStatusUpdate(void *a, void *b, void *c)
     HangDef *p = B_0018B748;
     int i = 4;
     do {
-        r = func_00090560(p++, a, b, r, c);
+        r = checkHangBoneRay(p++, a, b, r, c);
     } while (--i);
     return r;
 }

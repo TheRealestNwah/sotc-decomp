@@ -129,19 +129,19 @@ void demo_PlayerDeathEffectStart(void)
     setBossDeathEffect(0x800, 0x800, 0.023239433765411377f);
 }
 
-#define SETUP_func_0004FC58(o, d)                                                                        \
+#define SETUP_demoEnd2Finish(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                                 \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass(th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
-#define SETUPG_func_0004FC58(g, d)            \
+#define SETUPG_demoEnd2Finish(g, d)            \
     {                           \
         int *gg = (g);         \
         int o;                  \
         __asm__("" : "+r"(gg)); \
         o = gg[2];            \
-        SETUP_func_0004FC58(o, d);            \
+        SETUP_demoEnd2Finish(o, d);            \
     }
-#define PAD_func_0004FC58(bit, def) \
+#define PAD_demoEnd2Finish(bit, def) \
     if (padManagerData.trig & (bit)) \
         CharaCtrlSetOutsideScriptCtrlStatus(GameObject_DORMIN[2], (def)->status)
 extern int *GameObject_GIRL_END3;
@@ -167,19 +167,19 @@ extern char *SDemoStationedMotOriData_ENDDEMO3_CAMERA, *SDemoStationedMotOriData
     *SDemoStationedMotOriData_ENDDEMO3_BIRD_E, *SDemoStationedMotOriData_ENDDEMO3_BIRD_F,
     *SDemoStationedMotOriData_ENDDEMO3_BIRD_G, *SDemoStationedMotOriData_ENDDEMO3_BIRD_H,
     *SDemoStationedMotOriData_ENDDEMO3_LWS;
-#define SETUP_func_00050678(o, d)                                                                        \
+#define SETUP_demoEnd3Finish(o, d)                                                                        \
     GetScriptCharacterClass(o)->demo = 1;                                     \
     SetCharacterObjDemoMotionMode(o, (int)((d) + 4), (int)GetLayoutClass(th)->worldPos, 0.0f); \
     isysAddGroupWithLinkParam(o, m[0], 0, 0)
-#define SETUPG_func_00050678(g, d)            \
+#define SETUPG_demoEnd3Finish(g, d)            \
     {                           \
         int *gg = (g);          \
         int o;                  \
         __asm__("" : "+r"(gg)); \
         o = gg[2];              \
-        SETUP_func_00050678(o, d);            \
+        SETUP_demoEnd3Finish(o, d);            \
     }
-#define PAD_func_00050678(bit, def)                                                   \
+#define PAD_demoEnd3Finish(bit, def)                                                   \
     if (padManagerData.trig & (bit)) {                                  \
         CharaCtrlSetOutsideScriptCtrlStatus(GameObject_GIRL_END3[2], (def)->status); \
         CharaCtrlSetOutsideScriptCtrlStatus(GameObject_BABY[2], (def)->status); \
@@ -190,7 +190,7 @@ void demo_PlayerDeathEffectEnd(void)
     endBossDeathEffect();
 }
 
-static void func_0004FC58(int unused, int *a)
+static void demoEnd2Finish(int unused, int *a)
 {
     endingflowEndAdpcmSeq(a[3]);
     PauseGame(1);
@@ -251,23 +251,23 @@ void demo_end2(void)
                                 GameObject_DEMO_END2_STARTER[2], f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     o = GameObject_PLAYER_A_DEMO_MORPH[2];
-    SETUP_func_0004FC58(o, SDemoStationedMotOriData_ENDDEMO2_PLAYER);
+    SETUP_demoEnd2Finish(o, SDemoStationedMotOriData_ENDDEMO2_PLAYER);
     o = gStatGetHorseDemoISYSObj();
     m[2] = o;
-    SETUP_func_0004FC58(o, SDemoStationedMotOriData_ENDDEMO2_HORSE);
-    SETUPG_func_0004FC58(GameObject_GIRL_END, SDemoStationedMotOriData_ENDDEMO2_GIRL);
+    SETUP_demoEnd2Finish(o, SDemoStationedMotOriData_ENDDEMO2_HORSE);
+    SETUPG_demoEnd2Finish(GameObject_GIRL_END, SDemoStationedMotOriData_ENDDEMO2_GIRL);
     { register int *gg __asm__("$3") = GameObject_DORMIN; o = gg[2]; }
-    SETUP_func_0004FC58(o, SDemoStationedMotOriData_ENDDEMO2_DORMIN);
-    SETUPG_func_0004FC58(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO2_SHARMAN);
-    SETUPG_func_0004FC58(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO2_GUARD_A);
-    SETUPG_func_0004FC58(GameObject_GUARD_B, SDemoStationedMotOriData_ENDDEMO2_GUARD_B);
-    SETUPG_func_0004FC58(GameObject_GUARD_C, SDemoStationedMotOriData_ENDDEMO2_GUARD_C);
-    SETUPG_func_0004FC58(GameObject_GUARD_D, SDemoStationedMotOriData_ENDDEMO2_GUARD_D);
-    SETUPG_func_0004FC58(GameObject_GUARD_E, SDemoStationedMotOriData_ENDDEMO2_GUARD_E);
+    SETUP_demoEnd2Finish(o, SDemoStationedMotOriData_ENDDEMO2_DORMIN);
+    SETUPG_demoEnd2Finish(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO2_SHARMAN);
+    SETUPG_demoEnd2Finish(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO2_GUARD_A);
+    SETUPG_demoEnd2Finish(GameObject_GUARD_B, SDemoStationedMotOriData_ENDDEMO2_GUARD_B);
+    SETUPG_demoEnd2Finish(GameObject_GUARD_C, SDemoStationedMotOriData_ENDDEMO2_GUARD_C);
+    SETUPG_demoEnd2Finish(GameObject_GUARD_D, SDemoStationedMotOriData_ENDDEMO2_GUARD_D);
+    SETUPG_demoEnd2Finish(GameObject_GUARD_E, SDemoStationedMotOriData_ENDDEMO2_GUARD_E);
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO2_LWS + 4, (int)GetLayoutClass(th)->worldPos,
                                   th);
     demoManStart(GameObject_DEMO_END2_STARTER[2], m[0]);
-    SetScriptObjDeleteCallBackFunc(th, func_0004FC58, m);
+    SetScriptObjDeleteCallBackFunc(th, demoEnd2Finish, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
         m[3] = demoscrCheckDemoFinish();
         if (m[3])
@@ -281,22 +281,22 @@ void demo_end2(void)
                 SetCharacterObjScriptKeyEnableFlagOnDemoOrient(GameObject_DORMIN[2], 1);
                 m[4] = 1;
             }
-            PAD_func_0004FC58(0x20, ScriptCtrlDef_SCRDemoCharaMaru);
-            PAD_func_0004FC58(0x40, ScriptCtrlDef_SCRDemoCharaBatsu);
-            PAD_func_0004FC58(0x10, ScriptCtrlDef_SCRDemoCharaSankaku);
-            PAD_func_0004FC58(0x80, ScriptCtrlDef_SCRDemoCharaShikaku);
-            PAD_func_0004FC58(0x08, ScriptCtrlDef_SCRDemoCharaR1);
+            PAD_demoEnd2Finish(0x20, ScriptCtrlDef_SCRDemoCharaMaru);
+            PAD_demoEnd2Finish(0x40, ScriptCtrlDef_SCRDemoCharaBatsu);
+            PAD_demoEnd2Finish(0x10, ScriptCtrlDef_SCRDemoCharaSankaku);
+            PAD_demoEnd2Finish(0x80, ScriptCtrlDef_SCRDemoCharaShikaku);
+            PAD_demoEnd2Finish(0x08, ScriptCtrlDef_SCRDemoCharaR1);
         } else if (m[4] != 0) {
             SetCharacterObjScriptKeyEnableFlagOnDemoOrient(GameObject_DORMIN[2], 0);
             m[4] = 0;
         }
         scrRun();
     }
-    func_0004FC58(th, m);
+    demoEnd2Finish(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
 
-static void func_00050678(int a0, int *p)
+static void demoEnd3Finish(int a0, int *p)
 {
     float z = 0.0f;
     float t = 10.0f;
@@ -373,39 +373,39 @@ void demo_end3(void)
                                 GameObject_DEMO_END3_STARTER[2], f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     o = GameObject_PLAYER_A_DEMO[2];
-    SETUP_func_00050678(o, SDemoStationedMotOriData_ENDDEMO3_PLAYER);
+    SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_PLAYER);
     o = gStatGetHorseDemoISYSObj();
     m[2] = o;
-    SETUP_func_00050678(o, SDemoStationedMotOriData_ENDDEMO3_HORSE);
+    SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_HORSE);
     { register int *gg __asm__("$3") = GameObject_GIRL_END3; o = gg[2]; }
-    SETUP_func_00050678(o, SDemoStationedMotOriData_ENDDEMO3_GIRL);
-    SETUPG_func_00050678(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO3_SHARMAN);
-    SETUPG_func_00050678(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO3_GUARD_A);
-    SETUPG_func_00050678(GameObject_GUARD_B, SDemoStationedMotOriData_ENDDEMO3_GUARD_B);
-    SETUPG_func_00050678(GameObject_GUARD_C, SDemoStationedMotOriData_ENDDEMO3_GUARD_C);
-    SETUPG_func_00050678(GameObject_GUARD_D, SDemoStationedMotOriData_ENDDEMO3_GUARD_D);
-    SETUPG_func_00050678(GameObject_GUARD_E, SDemoStationedMotOriData_ENDDEMO3_GUARD_E);
-    SETUPG_func_00050678(GameObject_HORSE_B, SDemoStationedMotOriData_ENDDEMO3_HORSE_B);
-    SETUPG_func_00050678(GameObject_HORSE_C, SDemoStationedMotOriData_ENDDEMO3_HORSE_C);
-    SETUPG_func_00050678(GameObject_HORSE_D, SDemoStationedMotOriData_ENDDEMO3_HORSE_D);
-    SETUPG_func_00050678(GameObject_HORSE_E, SDemoStationedMotOriData_ENDDEMO3_HORSE_E);
-    SETUPG_func_00050678(GameObject_HORSE_F, SDemoStationedMotOriData_ENDDEMO3_HORSE_F);
-    SETUPG_func_00050678(GameObject_HORSE_G, SDemoStationedMotOriData_ENDDEMO3_HORSE_G);
+    SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_GIRL);
+    SETUPG_demoEnd3Finish(GameObject_SHARMAN, SDemoStationedMotOriData_ENDDEMO3_SHARMAN);
+    SETUPG_demoEnd3Finish(GameObject_GUARD_A, SDemoStationedMotOriData_ENDDEMO3_GUARD_A);
+    SETUPG_demoEnd3Finish(GameObject_GUARD_B, SDemoStationedMotOriData_ENDDEMO3_GUARD_B);
+    SETUPG_demoEnd3Finish(GameObject_GUARD_C, SDemoStationedMotOriData_ENDDEMO3_GUARD_C);
+    SETUPG_demoEnd3Finish(GameObject_GUARD_D, SDemoStationedMotOriData_ENDDEMO3_GUARD_D);
+    SETUPG_demoEnd3Finish(GameObject_GUARD_E, SDemoStationedMotOriData_ENDDEMO3_GUARD_E);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_B, SDemoStationedMotOriData_ENDDEMO3_HORSE_B);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_C, SDemoStationedMotOriData_ENDDEMO3_HORSE_C);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_D, SDemoStationedMotOriData_ENDDEMO3_HORSE_D);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_E, SDemoStationedMotOriData_ENDDEMO3_HORSE_E);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_F, SDemoStationedMotOriData_ENDDEMO3_HORSE_F);
+    SETUPG_demoEnd3Finish(GameObject_HORSE_G, SDemoStationedMotOriData_ENDDEMO3_HORSE_G);
     { register int *gg __asm__("$3") = GameObject_BABY; o = gg[2]; }
-    SETUP_func_00050678(o, SDemoStationedMotOriData_ENDDEMO3_BABY);
-    SETUPG_func_00050678(GameObject_DEER, SDemoStationedMotOriData_ENDDEMO3_DEER);
-    SETUPG_func_00050678(GameObject_SQUIRREL, SDemoStationedMotOriData_ENDDEMO3_SQUIRREL);
-    SETUPG_func_00050678(GameObject_BIRD_B_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_B);
-    SETUPG_func_00050678(GameObject_BIRD_C_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_C);
-    SETUPG_func_00050678(GameObject_BIRD_D_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_D);
-    SETUPG_func_00050678(GameObject_BIRD_E_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_E);
-    SETUPG_func_00050678(GameObject_BIRD_F_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_F);
-    SETUPG_func_00050678(GameObject_BIRD_G_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_G);
-    SETUPG_func_00050678(GameObject_BIRD_H_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_H);
+    SETUP_demoEnd3Finish(o, SDemoStationedMotOriData_ENDDEMO3_BABY);
+    SETUPG_demoEnd3Finish(GameObject_DEER, SDemoStationedMotOriData_ENDDEMO3_DEER);
+    SETUPG_demoEnd3Finish(GameObject_SQUIRREL, SDemoStationedMotOriData_ENDDEMO3_SQUIRREL);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_B_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_B);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_C_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_C);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_D_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_D);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_E_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_E);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_F_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_F);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_G_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_G);
+    SETUPG_demoEnd3Finish(GameObject_BIRD_H_DEMO, SDemoStationedMotOriData_ENDDEMO3_BIRD_H);
     m[1] = _SCRStartLwsDemoOrient(m[0], SDemoStationedMotOriData_ENDDEMO3_LWS + 4, (int)GetLayoutClass(th)->worldPos,
                                   th);
     demoManStart(GameObject_DEMO_END3_STARTER[2], m[0]);
-    SetScriptObjDeleteCallBackFunc(th, func_00050678, m);
+    SetScriptObjDeleteCallBackFunc(th, demoEnd3Finish, m);
     while (!CheckDemoCameraOrientFinished(m[0])) {
         frame = ((DemoCamObj *)m[0])->cut;
         if (demoscrCheckDemoCutSkip() && demoManChkLoadFinish(GameObject_DEMO_END3_STARTER[2]))
@@ -416,16 +416,16 @@ void demo_end3(void)
                 SetCharacterObjScriptKeyEnableFlagOnDemoOrient(GameObject_BABY[2], 1);
                 m[3] = 1;
             }
-            PAD_func_00050678(0x20, ScriptCtrlDef_SCRDemoCharaMaru);
-            PAD_func_00050678(0x40, ScriptCtrlDef_SCRDemoCharaBatsu);
-            PAD_func_00050678(0x10, ScriptCtrlDef_SCRDemoCharaSankaku);
-            PAD_func_00050678(0x80, ScriptCtrlDef_SCRDemoCharaShikaku);
-            PAD_func_00050678(0x08, ScriptCtrlDef_SCRDemoCharaR1);
+            PAD_demoEnd3Finish(0x20, ScriptCtrlDef_SCRDemoCharaMaru);
+            PAD_demoEnd3Finish(0x40, ScriptCtrlDef_SCRDemoCharaBatsu);
+            PAD_demoEnd3Finish(0x10, ScriptCtrlDef_SCRDemoCharaSankaku);
+            PAD_demoEnd3Finish(0x80, ScriptCtrlDef_SCRDemoCharaShikaku);
+            PAD_demoEnd3Finish(0x08, ScriptCtrlDef_SCRDemoCharaR1);
         }
         scrRun();
         endingflowTickAdpcmSeq(((DemoCamObj *)m[0])->cut);
     }
-    func_00050678(th, m);
+    demoEnd3Finish(th, m);
     SetScriptObjDeleteCallBackFunc(th, 0, 0);
 }
 
