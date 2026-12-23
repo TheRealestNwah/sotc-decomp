@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "gamecore/camera_target_angle.h"
 
 typedef float Vec[4] __attribute__((aligned(16)));
@@ -57,15 +58,6 @@ static int func_000DBC88(int n, VisibleAngleEntry **items, VisibleAngleManager *
 static int func_000DBD88(float unused, float pitch, VisibleAngleEntry *pos, VisibleAngleManager *mgr, char *tgt);
 static int func_000DBE70(const void *lhs, const void *rhs);
 
-static inline void vecSub(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
 /* The original inlines this calculation in func_000DB130. Wrapping the
    out-of-line copy in func_000DB328 changes its return register. */
 static inline int calcDir(Vec4 *out, float *outYaw, float *outPitch, float *dir, float yawDefault)
@@ -88,40 +80,6 @@ static inline int calcDir(Vec4 *out, float *outYaw, float *outPitch, float *dir,
         return 1;
     }
     return 0;
-}
-
-static inline void vecScale(float *out, float *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void vecAdd(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float distSq(float *a, float *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 static inline void vecLerpI(float *out, float *a, float *b, int t)
@@ -253,9 +211,9 @@ static void func_000DB130(LostTarget *out, void *target, char *cam, void *coll, 
         out->state = 0;
         return;
     }
-    vecSub(v.f, (float *)(cam + 0x520), (float *)(cam + 0x530));
+    vu0_sub3(v.f, (float *)(cam + 0x520), (float *)(cam + 0x530));
     if (*(int *)target == 2)
-        vecSub(v.f, v.f, (float *)((char *)target + 0x50));
+        vu0_sub3(v.f, v.f, (float *)((char *)target + 0x50));
     ok = calcDir(&out->dir, &out->yaw, &out->pitch, v.f, yawDefault);
     if (ok == 1) {
         r = func_000DB418(out, (Camera *)cam, coll);
@@ -274,7 +232,7 @@ static void func_000DB2F8(Vec4 *out, float *yaw, float *pitch, float *from, floa
 {
     float d[4] __attribute__((aligned(16)));
 
-    vecSub(d, to, from);
+    vu0_sub3(d, to, from);
     func_000DB328(out, yaw, pitch, d, yawDefault);
 }
 
@@ -309,16 +267,16 @@ static int func_000DB418(LostTarget *obj, Camera *cam, void *coll)
     float *eye = cam->eye.f;
 
     f = -get_mode_common_data_filter_base_dist_to_look_at(cam);
-    vecScale(tmp.f, obj->dir.f, f);
-    vecAdd(target.f, eye, tmp.f);
+    vu0_scale3(tmp.f, obj->dir.f, f);
+    vu0_add3(target.f, eye, tmp.f);
     if (CAM_act_ray_check_for_camera(&hit, eye, &target, coll, 0,
                                      CAM_get_target_riding_obj(cam->riding)) == 1) {
         obj->pos.q = target.q;
         return 1;
     }
-    if (0.02f * 0.02f <= distSq(eye, hit.pos.f)) {
-        vecScale(tmp.f, obj->dir.f, 0.01f);
-        vecAdd(obj->pos.f, hit.pos.f, tmp.f);
+    if (0.02f * 0.02f <= vu0_distSq(eye, hit.pos.f)) {
+        vu0_scale3(tmp.f, obj->dir.f, 0.01f);
+        vu0_add3(obj->pos.f, hit.pos.f, tmp.f);
         return 1;
     }
     return 0;
@@ -339,8 +297,8 @@ static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam)
 
     if (t->state != 0) {
         c60 = cam + 0x60;
-        vecScale(v, t->dir.f, -1.0f);
-        vecAdd(pos, target, v);
+        vu0_scale3(v, t->dir.f, -1.0f);
+        vu0_add3(pos, target, v);
         look = (float *)(cam + 0x70);
         GAMEUTIL_get_cross_position_coefficient_t_by_dist_factor(&coef, &dist, look, target, *(float *)(c60 + 0x38), pos);
         /* Keep the midpoint address in v1 across the two VU operations. */
@@ -351,7 +309,7 @@ static int func_000DB558(float *yaw, float *pitch, LostTarget *t, char *cam)
             /* Pass the coefficient bits to VU0 through t0. */
             __asm__("mfc1 %0, %1" : "=r"(c8) : "f"(coef));
             vecLerpI(mp, pos, target, c8);
-            vecSub(v, look, mid);
+            vu0_sub3(v, look, mid);
         } while (0);
         {
             register float *v1 __asm__("$4") = v;
