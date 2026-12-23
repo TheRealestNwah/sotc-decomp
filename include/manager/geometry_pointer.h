@@ -15,6 +15,7 @@ typedef struct {
     Vec4 v10;
     Vec4 v20;
     int type;
+    char pad034[0xC];
 } GeometryPointer;
 typedef struct {
     Vec4 quat;
@@ -32,15 +33,15 @@ void GetGeometryPointerQuaternion(Vec4 *out, GeometryPointer *g);
 void GetGeometryPointerQuatPos(QuatPos *out, GeometryPointer *g);
 int GetGeometryPointerVirtualSurfacePlane(Vec4 *plane, GeometryPointer *g);
 void CopyGeometryPointer(void *arg0, void *arg1);
-float GetGeometryPointerSurfaceSlopeDegree(char *g);
-float *GetGeometryPointerSurfacePlane(char *g);
+float GetGeometryPointerSurfaceSlopeDegree(GeometryPointer *g);
+float *GetGeometryPointerSurfacePlane(GeometryPointer *g);
 void InitGeometryPointer(void *arg0);
-void SetGeometryPointerGlobalState(char *pa0, char *pa1, char *pa2);
+void SetGeometryPointerGlobalState(GeometryPointer *pa0, char *pa1, char *pa2);
 void GetGeometryPointerScale(s128 *out, int *g);
 void SetGeometryPointerGlobalStatePointer(Vec4 *p, int a, int b, Vec4 *u, Vec4 *v);
 void SetGeometryPointerGlobalStatePosPointer(Vec4 *p, int a, int b, Vec4 *u, Vec4 *v);
-void *GetGeometryPointerObject(char *g);
-int GetGeometryPointerObjectParentNodeId(char *p);
+void *GetGeometryPointerObject(GeometryPointer *g);
+int GetGeometryPointerObjectParentNodeId(GeometryPointer *p);
 void ConvertGeometryPointerZNormalMode(GeometryPointerWords *dst, GeometryPointerWords *src);
 
 #endif /* MANAGER_GEOMETRY_POINTER_H */

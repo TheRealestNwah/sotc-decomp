@@ -306,11 +306,11 @@ void CopyGeometryPointer(void *arg0, void *arg1)
     (*(long *)((char *)(arg0) + 0x38)) = (long) (*(long *)((char *)(arg1) + 0x38));
 }
 
-float GetGeometryPointerSurfaceSlopeDegree(char *g)
+float GetGeometryPointerSurfaceSlopeDegree(GeometryPointer *g)
 {
     void *db;
     float *r;
-    switch (*(unsigned int *)(g + 0x30)) {
+    switch (*(unsigned int *)&g->type) {
     case 2:
     case 3:
     case 4:
@@ -334,11 +334,11 @@ float GetGeometryPointerSurfaceSlopeDegree(char *g)
     return GetPlaneSlopeDegree(r);
 }
 
-float *GetGeometryPointerSurfacePlane(char *g)
+float *GetGeometryPointerSurfacePlane(GeometryPointer *g)
 {
     void *db;
     float *r;
-    switch (*(unsigned int *)(g + 0x30)) {
+    switch (*(unsigned int *)&g->type) {
     case 2:
     case 3:
     case 4:
@@ -374,11 +374,11 @@ void InitGeometryPointer(void *arg0)
     (*(long *)((char *)(arg0) + 0x38)) = (long) (*(long *)((char *)(InitialGeometryPointer) + 0x38));
 }
 
-void SetGeometryPointerGlobalState(char *pa0, char *pa1, char *pa2)
+void SetGeometryPointerGlobalState(GeometryPointer *pa0, char *pa1, char *pa2)
 {
-    ((Vec4 *)(pa0 + 0x30))->i[0] = 0;
-    ((Vec4 *)(pa0 + 0x0))->q = ((Vec4 *)(pa1 + 0x0))->q;
-    ((Vec4 *)(pa0 + 0x10))->q = ((Vec4 *)(pa2 + 0x0))->q;
+    ((Vec4 *)&pa0->type)->i[0] = 0;
+    ((Vec4 *)&pa0->p0)->q = ((Vec4 *)(pa1 + 0x0))->q;
+    (&pa0->v10)->q = ((Vec4 *)(pa2 + 0x0))->q;
 }
 
 void GetGeometryPointerScale(s128 *out, int *g)
@@ -408,9 +408,9 @@ void SetGeometryPointerGlobalStatePosPointer(Vec4 *p, int a, int b, Vec4 *u, Vec
     p[2].q = v->q;
 }
 
-void *GetGeometryPointerObject(char *g)
+void *GetGeometryPointerObject(GeometryPointer *g)
 {
-    switch (*(unsigned int *)(g + 0x30)) {
+    switch (*(unsigned int *)&g->type) {
     case 1:
     case 2:
     case 3:
@@ -427,12 +427,12 @@ void *GetGeometryPointerObject(char *g)
     return 0;
 }
 
-int GetGeometryPointerObjectParentNodeId(char *p)
+int GetGeometryPointerObjectParentNodeId(GeometryPointer *p)
 {
-    if (*(int *)(p + 0x30) != 1) {
+    if (p->type != 1) {
         return -1;
     }
-    return *(int *)(p + 0x4);
+    return *(int *)&p->p4;
 }
 
 void ConvertGeometryPointerZNormalMode(GeometryPointerWords *dst, GeometryPointerWords *src)
@@ -457,10 +457,10 @@ void ConvertGeometryPointerZNormalMode(GeometryPointerWords *dst, GeometryPointe
     }
 }
 
-void GetGeometryPointerSurfaceAttribute(s128 *out, char *g)
+void GetGeometryPointerSurfaceAttribute(s128 *out, GeometryPointer *g)
 {
     void *db;
-    switch (*(unsigned int *)(g + 0x30)) {
+    switch (*(unsigned int *)&g->type) {
     case 2:
     case 3:
     case 4:
@@ -485,11 +485,11 @@ void GetGeometryPointerSurfaceAttribute(s128 *out, char *g)
     *out = 0;
 }
 
-void GetGeometryPointerSurfaceZTopYPlaneCoordQuaternion(void *out, char *g)
+void GetGeometryPointerSurfaceZTopYPlaneCoordQuaternion(void *out, GeometryPointer *g)
 {
     char *p;
     float *v;
-    switch (*(int *)(g + 0x30)) {
+    switch (g->type) {
     case 2:
     case 3:
     case 4:
@@ -511,12 +511,12 @@ void GetGeometryPointerSurfaceZTopYPlaneCoordQuaternion(void *out, char *g)
     GetPlaneZTopYPlaneCoordQuaternion(out, v);
 }
 
-static inline float *getSurfacePlane(char *g)
+static inline float *getSurfacePlane(GeometryPointer *g)
 {
     char *p;
     float *v;
 
-    switch (*(int *)(g + 0x30)) {
+    switch (g->type) {
     case 2:
     case 3:
     case 4:
@@ -569,18 +569,18 @@ void SetGeometryPointerNodePosStateGlobalRot(Vec4 *p, int a, int b, Vec4 *u, Vec
     p[2].q = v->q;
 }
 
-void SetGeometryPointerChainPos(char *g, int cloth, int chain, float position)
+void SetGeometryPointerChainPos(GeometryPointer *g, int cloth, int chain, float position)
 {
-    *(int *)(g + 0x30) = 9;
-    *(int *)(g + 0x0) = cloth;
-    *(int *)(g + 0x4) = chain;
-    *(float *)(g + 0x8) = position;
+    g->type = 9;
+    *(int *)&g->p0 = cloth;
+    *(int *)&g->p4 = chain;
+    g->f8 = position;
 }
 
 /* The collision surface that a geometry pointer is on, or 0. */
-void *GetGeometryPointerCollisionDB(char *g)
+void *GetGeometryPointerCollisionDB(GeometryPointer *g)
 {
-    switch (*(unsigned int *)(g + 0x30)) {
+    switch (*(unsigned int *)&g->type) {
     case 2:
     case 3:
     case 4:
