@@ -4258,7 +4258,17 @@ static inline void quatRows(s128 *out, float *quat, s128 *r1, s128 *r2)
 
 static inline void setQuat(float *quat)
 {
+#ifdef TARGET_PC
+    /* One matrix: the rows are written and read through the first, and only
+     * the PS2 build's locals are sure to be adjacent. */
+    s128 m[4];
+#define m0 m[0]
+#define m1 m[1]
+#define m2 m[2]
+#define m3 m[3]
+#else
     s128 m0, m1, m2, m3;
+#endif
 
     quatRows(&m0, quat, &m1, &m2);
 #ifdef TARGET_PC
@@ -4269,6 +4279,12 @@ static inline void setQuat(float *quat)
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(&m3));
 #endif
     iosSetCurrentMatrix(&m0);
+#ifdef TARGET_PC
+#undef m0
+#undef m1
+#undef m2
+#undef m3
+#endif
 }
 
 /* m0's root motion plus m1's rotated by quat, scaled; pos gets m0's root position. The pins on mm

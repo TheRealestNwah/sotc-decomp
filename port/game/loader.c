@@ -350,3 +350,12 @@ void func_00030460(int *tm)
         }
     }
 }
+
+/* The stack protector of the Game code (CMakeLists.txt). */
+unsigned int __stack_chk_guard = 0x595E9FBD;
+
+void __stack_chk_fail(void)
+{
+    fputs("port: a Game function overwrote its stack frame\n", stderr);
+    __builtin_trap();
+}
