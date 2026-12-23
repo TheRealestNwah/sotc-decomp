@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Player collision fitting for the shoulder, hands, legs and feet: probes collision around the
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
  * it through calcColfitTurn, which leaves its angle in B_0018B800 and B_0018B804. */
@@ -54,6 +57,41 @@ static inline int quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
     register Vec4 *vec REGPIN("$4") = vec0;
     register Vec4 *out REGPIN("$2") = out0;
     register float *quat REGPIN("$3") = quat0;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(vec);
+        EeReg o1 = EE_REG(quat);
+        vu0_load(8, EE_ADDR(o0, 0x0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o1, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(0), vu0_bc(VF(8), 3));
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%0)\n"
                          "vaddw.xyz vf12, vf0, vf0w\n"
                          "lqc2 vf11, 0x0(%1)\n"
@@ -84,7 +122,15 @@ static inline int quatRotateVector(Vec4 *out0, float *quat0, Vec4 *vec0)
                          "vmaddaz.xyzw ACC, vf16, vf8z\n"
                          "vmaddw.xyzw vf10, vf0, vf8w\n"
                          : : "r"(vec), "r"(quat));
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        vu0_store(EE_ADDR(o0, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
+#endif
 }
 
 static inline void rotMul(float *dst, void *src, short ang, void *axis)
@@ -119,6 +165,46 @@ static inline void intersect(void *out, void *plane, float *p0, float *p1, Vec4f
 
 static inline void quatPosTransform(void *dst, void *v, void *pos, void *q)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(dst);
+        EeReg o1 = EE_REG(v);
+        EeReg o2 = EE_REG(pos);
+        EeReg o3 = EE_REG(q);
+        vu0_load(8, EE_ADDR(o1, 0x0));
+        vu0_load(18, EE_ADDR(o2, 0x0));
+        vu0_move(&VF(18), VU0_W, VF(0));
+        vu0_add(&VF(12), VU0_XYZ, VF(0), vu0_bc(VF(0), 3));
+        vu0_load(11, EE_ADDR(o3, 0x0));
+        vu0_mr32(&VF(14), VU0_W, VF(0));
+        vu0_mr32(&VF(15), VU0_W, VF(0));
+        vu0_mr32(&VF(16), VU0_W, VF(0));
+        vu0_opmula(VF(11), VF(12));
+        vu0_madd(&VF(11), VU0_XYZ, VF(0), VF(0));
+        vu0_madd(&VF(10), VU0_XYZ, VF(11), VF(12));
+        vu0_mul(&VF(13), VU0_XYZ, VF(11), VF(10));
+        vu0_opmula(VF(11), VF(10));
+        vu0_madd(&VF(15), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_msub(&VF(16), VU0_XYZ, VF(10), vu0_bc(VF(11), 3));
+        vu0_opmula(VF(13), VF(12));
+        vu0_madd(&VF(17), VU0_XYZ, VF(13), VF(12));
+        vu0_opmula(VF(15), VF(12));
+        vu0_madd(&VF(15), VU0_XYZ, VF(0), VF(0));
+        vu0_sub(&VF(14), VU0_XYZ, VF(12), VF(17));
+        vu0_move(&VF(17), VU0_Y | VU0_Z, VF(14));
+        vu0_move(&VF(14), VU0_Y, VF(16));
+        vu0_move(&VF(16), VU0_Y, VF(15));
+        vu0_move(&VF(15), VU0_Y, VF(17));
+        vu0_move(&VF(14), VU0_Z, VF(15));
+        vu0_move(&VF(15), VU0_Z, VF(16));
+        vu0_move(&VF(16), VU0_Z, VF(17));
+        vu0_mul(&vu0_acc, VU0_XYZW, VF(14), vu0_bc(VF(8), 0));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(15), vu0_bc(VF(8), 1));
+        vu0_madd(&vu0_acc, VU0_XYZW, VF(16), vu0_bc(VF(8), 2));
+        vu0_madd(&VF(10), VU0_XYZW, VF(18), vu0_bc(VF(8), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 10);
+    }
+#else
     __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
                          "lqc2 vf18, 0x0(%2)\n"
                          "vmove.w vf18, vf0\n"
@@ -152,6 +238,7 @@ static inline void quatPosTransform(void *dst, void *v, void *pos, void *q)
                          "vmaddw.xyzw vf10, vf18, vf8w\n"
                          "sqc2 vf10, 0x0(%0)\n"
                          : : "r"(dst), "r"(v), "r"(pos), "r"(q) : "memory");
+#endif
 }
 
 static inline void setHangGeometry(char *character, char *geometry)
@@ -184,7 +271,11 @@ static float calcColfitTurn(char *o, s128 *tgt, char *unused, char *a, char *b, 
     float q[4] __attribute__((aligned(16)));
     register float la REGPIN("$f23");
     register float lb REGPIN("$f24");
+#ifdef TARGET_PC
+    float ld;
+#else
     register float ld REGPIN("$f22");
+#endif
     register float sa REGPIN("$f26");
     float sb;
     register float sd REGPIN("$f20");
@@ -280,7 +371,7 @@ void nico_player_edgecolfit_Shoulder(int *obj)
     int actor;
     ObjCharacter *cc;
     ObjCharacter *cc2;
-    register char *gp asm("s5");
+    register char *gp REGPIN("s5");
     char *h;
     int r;
     int changed;
@@ -371,7 +462,7 @@ void nico_player_edgecolfit_Shoulder(int *obj)
 /* Shoulder collision probe: transforms the motion node tool position, B_0018B7B0 and the class origin into object space, casts a cyclic Z/Y one-way collision probe along the class quaternion turned by -0x8000 about Z and -0x2000 about X, and on a hit writes either the hit position or a point rotated by the arcsine of the target direction. nico_player_colfit_Shoulder passes the target B_0018B7B0 as a third argument, which this function doesn't read. The SetQuaternionByAxisRotateVWithNoRegularize destinations pass through an opaque asm so gcc recomputes them, while &qD0 and &q120 are held in pointer variables (s0) like the Original. The probe's float argument is declared before the filter callback (EABI passes it in $f12 either way) so its mov.s is scheduled before the callback's addiu. The &q130 asm comes after its call, which puts the XUnitVector address before the mul.s as in the Original. */
 static int func_00092958(s128 *out, int *obj0, char *target)
 {
-    register int *obj asm("s2") = obj0;
+    register int *obj REGPIN("s2") = obj0;
     Vec4d q __attribute__((aligned(16)));
     Vec4d v10 __attribute__((aligned(16)));
     Vec4d v20 __attribute__((aligned(16)));

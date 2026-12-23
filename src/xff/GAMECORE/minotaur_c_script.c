@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* Script functions for Minotaur C (the parthenon boss): its temporary attack target on the
  * corridor walls, the bridge ray checks, the attack count and add/corridor flags, and the
  * weapon drop. Followed by the type-1 missile (the BUDDHA/TTS/PSD/YAMORI shots): its setup,
@@ -108,6 +111,22 @@ static void missileEndWait(void);
 static inline float distXZ2(void *a, void *b)
 {
     float d;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = {{0}};
+        EeReg o1 = EE_REG(a);
+        EeReg o2 = EE_REG(b);
+        EeReg r2 = {{0}};
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_mul(&VF(7), VU0_X | VU0_Z, VF(7), VF(7));
+        vu0_add(&VF(7), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        r2 = vu0_qmfc2(7);
+        o0 = r2;
+        EE_OUT(d, o0);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
@@ -116,6 +135,7 @@ static inline float distXZ2(void *a, void *b)
                          "qmfc2 $2, vf7\n"
                          "mtc1 $2, %0\n"
                          : "=f"(d) : "r"(a), "r"(b) : "$2");
+#endif
     return d;
 }
 
@@ -223,14 +243,47 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
     L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
     vu0_axisY(pa, &L.q);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f1);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
+#endif
     lp = (void *)GetLayoutClass(obj)->worldPos;
     vu0_add3(L.p70, lp, L.p90);
     chr = (char *)GetCharacterClass(obj) + 0x470;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(pa);
+        EeReg o1 = EE_REG(chr);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -247,6 +300,23 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
                          "vaddw.z vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(pa), "r"(chr) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f2);
+        EeReg o3 = EE_REG(L.p70);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+        vu0_load(5, EE_ADDR(o3, 0x0));
+        vu0_load(6, EE_ADDR(o0, 0x0));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o3, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -256,11 +326,24 @@ int SCRConditionMinoCBridgeRayChack(void *obj, int u1, int u2, int u3, long long
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%3)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f2), "r"(L.p70) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f0);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
+#endif
     vu0_add3(L.p80, L.p70, L.p90);
     return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, minotaurCAttrColJudge, &L.held) == 0;
     }
@@ -298,14 +381,49 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
     L.q = *(s128 *)GetCharacterClass(obj)->motionQuat;
     pa = L.pa0;
     vu0_axisY(pa, &L.q);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f1);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f1) : "memory");
+#endif
     lp = (void *)GetLayoutClass(obj)->worldPos;
     vu0_add3(L.p70, lp, L.p90);
     chr = (char *)GetCharacterClass(obj) + 0x470;
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(pa);
+        EeReg o1 = EE_REG(chr);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_add(&VF(6), VU0_Y, VF(0), vu0_bc(VF(6), 0));
+        vu0_sub(&VF(6), VU0_X, VF(0), vu0_bc(VF(5), 1));
+        vu0_sub(&VF(6), VU0_X, VF(6), vu0_bc(VF(5), 2));
+        vu0_add(&VF(6), VU0_Z, VF(8), vu0_bc(VF(8), 3));
+        vu0_sub(&VF(6), VU0_W, VF(6), VF(6));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_X, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -334,6 +452,23 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
 "
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(pa), "r"(chr) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f2);
+        EeReg o3 = EE_REG(L.p70);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+        vu0_load(5, EE_ADDR(o3, 0x0));
+        vu0_load(6, EE_ADDR(o0, 0x0));
+        vu0_sub(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o3, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
@@ -343,11 +478,24 @@ int SCRConditionMinoCBridgeRayChack2(void *obj, int u1, int u2, int u3, long lon
                          "vsub.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%3)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f2), "r"(L.p70) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(L.p90);
+        EeReg o1 = EE_REG(pa);
+        EeReg o2 = EE_REG(f0);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_qmtc2(6, o2);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "qmtc2.ni %2, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(L.p90), "r"(pa), "r"(f0) : "memory");
+#endif
     vu0_add3(L.p80, L.p70, L.p90);
     return ClipCollisionDirectCallBack(L.buf, L.p70, L.p80, GC + 0x238, 0, 0, 0, minotaurCAttrColJudge, &L.held) == 0;
     }
@@ -546,7 +694,7 @@ static void bossShotThread(int *arg0)
     int hitPlayer;
     int hit;
     char *pl;
-    register char *s4 asm("s4");
+    register char *s4 REGPIN("s4");
     float *vel;
     float t;
     int lws;

@@ -396,7 +396,11 @@ void updateScriptDataSystem(void *obj)
     w->modeShifted = 0;
     found = 0;
     obj0 = SCRGetFirstObj(gcGlobalVar + 0x2B0);
+#ifdef TARGET_PC
+    *(int *)&w->player = (int)obj0;
+#else
     (int)w->player = obj0;
+#endif
     if (obj0 == 0 || CheckSCRCharaAIWorkPtr(obj0) == 0)
         return;
     P(w, 0x407C) = GetLayoutClass((void *)(int)w->player);

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "vu0_gpr.h"
+#endif
 /* GAMECORE game flow (st_gameflow.c): the pause/menu pause script, the checkpoint and boss reload
  * routines, the system script thread, the top-level flow script (boot, language select, memory
  * card check, the in-game loop and the game over / ending / time attack transitions) and the small
@@ -13,6 +16,9 @@
 #include "gc_global.h"
 #include "boss_status.h"
 #include "gamecore/gameflow.h"
+#ifdef TARGET_PC
+extern void *gcCreateScriptObj();
+#endif
 
 extern void *isysGetThisSubThread(void);
 extern void scrInit(void *);
@@ -495,11 +501,22 @@ static void restartAtActiveBoss(int unused)
     tmp.f[3] = 1.0f;
     pos = tmp;
     YattsukeGetSeamlessAreaCenter(&center, boss->area);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&pos);
+        EeReg o1 = EE_REG(&center);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o0, 0x0));
+        vu0_add(&VF(5), VU0_XYZ, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%0)\n"
                          "vadd.xyz vf5, vf5, vf6\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(&pos), "r"(&center) : "memory");
+#endif
     setGeom(obj, &pos, -boss->playerYaw);
     backStageGobjSave((int)((ObjLayout *)GetLayoutClass(obj))->releaseArg);
     gStatRestartPlayerChara();
@@ -1102,7 +1119,13 @@ sw:
         goto resume;
     }
 fail:
+#ifdef TARGET_PC
+    {
+        __builtin_trap();
+    }
+#else
     __asm__ __volatile__("break 0");
+#endif
     for (;;)
         scrRun();
 }

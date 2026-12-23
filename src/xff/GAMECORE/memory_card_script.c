@@ -7,6 +7,9 @@
 #include "gc_global.h"
 #include "gamecore/memory_card_script.h"
 #include "vu0.h"
+#ifdef TARGET_PC
+extern void gStatChekcPointSaveHookPlayerHorsePos(void *, void *, void *, void *, int);
+#endif
 
 extern McWork B_0018AF98;
 extern int (*B_0018B6A0)(void);

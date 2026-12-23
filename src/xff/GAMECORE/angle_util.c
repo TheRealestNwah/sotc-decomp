@@ -1,3 +1,7 @@
+#ifdef TARGET_PC
+#include <math.h>
+#include "vu0_gpr.h"
+#endif
 /* Angle and quaternion helpers: move-angle tests, motion analysis, turn/pitch/bank from a direction,
  * limits and scaling. */
 #include "vu0.h"
@@ -55,6 +59,22 @@ void analyzeMotionProperty(void *obj, char *elem, float *len, float *speed, floa
     if (len != 0) {
         float l;
 
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(pos);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(l, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -65,6 +85,7 @@ void analyzeMotionProperty(void *obj, char *elem, float *len, float *speed, floa
                              "cfc2 $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(l) : "r"(pos) : "$2");
+#endif
         *len = l;
     }
     if (speed != 0)
@@ -72,6 +93,19 @@ void analyzeMotionProperty(void *obj, char *elem, float *len, float *speed, floa
     if (yaw != 0) {
         GetZDirFromQuaternion(dir, quat);
         dir[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(dir);
+            vu0_load(5, EE_ADDR(o0, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+            vu0_store(EE_ADDR(o0, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "vmul.xyz vf7, vf5, vf5\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -82,6 +116,7 @@ void analyzeMotionProperty(void *obj, char *elem, float *len, float *speed, floa
                              "vmulq.xyz vf5, vf5, Q\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(dir) : "memory");
+#endif
         *yaw = -iosGetATan2fExact(dir[0], dir[2]);
     }
 }
@@ -100,6 +135,22 @@ void analyzeMotionPropertyXZ(void *obj, char *elem, float *len, float *speed, fl
         float l;
 
         pos[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(pos);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(l, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -110,6 +161,7 @@ void analyzeMotionPropertyXZ(void *obj, char *elem, float *len, float *speed, fl
                              "cfc2 $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(l) : "r"(pos) : "$2");
+#endif
         *len = l;
     }
     if (speed != 0)
@@ -117,6 +169,19 @@ void analyzeMotionPropertyXZ(void *obj, char *elem, float *len, float *speed, fl
     if (yaw != 0) {
         GetZDirFromQuaternion(dir, quat);
         dir[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(dir);
+            vu0_load(5, EE_ADDR(o0, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+            vu0_store(EE_ADDR(o0, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "vmul.xyz vf7, vf5, vf5\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -127,6 +192,7 @@ void analyzeMotionPropertyXZ(void *obj, char *elem, float *len, float *speed, fl
                              "vmulq.xyz vf5, vf5, Q\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(dir) : "memory");
+#endif
         *yaw = -iosGetATan2fExact(dir[0], dir[2]);
     }
 }
@@ -143,6 +209,22 @@ void analyzeMotionProperty2(void *obj, char *elem, float *len, float *speed, flo
     if (len != 0) {
         float l;
 
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(pos);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(l, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -153,6 +235,7 @@ void analyzeMotionProperty2(void *obj, char *elem, float *len, float *speed, flo
                              "cfc2 $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(l) : "r"(pos) : "$2");
+#endif
         *len = l;
     }
     if (speed != 0)
@@ -160,6 +243,19 @@ void analyzeMotionProperty2(void *obj, char *elem, float *len, float *speed, flo
     if (yaw != 0) {
         GetZDirFromQuaternion(dir, quat);
         dir[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(dir);
+            vu0_load(5, EE_ADDR(o0, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+            vu0_store(EE_ADDR(o0, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "vmul.xyz vf7, vf5, vf5\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -170,6 +266,7 @@ void analyzeMotionProperty2(void *obj, char *elem, float *len, float *speed, flo
                              "vmulq.xyz vf5, vf5, Q\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(dir) : "memory");
+#endif
         *yaw = -iosGetATan2fExact(dir[0], dir[2]);
     }
 }
@@ -187,6 +284,22 @@ void analyzeMotionProperty2XZ(void *obj, char *elem, float *len, float *speed, f
         float l;
 
         pos[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = {{0}};
+            EeReg o1 = EE_REG(pos);
+            EeReg r2 = {{0}};
+            vu0_load(7, EE_ADDR(o1, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(7), VF(7));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_sqrtq(VF(7).f[3]);
+            r2 = vu0_cfc2q();
+            o0 = r2;
+            EE_OUT(l, o0);
+        }
+#else
         __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
                              "vmul.xyz vf7, vf7, vf7\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -197,6 +310,7 @@ void analyzeMotionProperty2XZ(void *obj, char *elem, float *len, float *speed, f
                              "cfc2 $2, $vi22\n"
                              "mtc1 $2, %0\n"
                              : "=f"(l) : "r"(pos) : "$2");
+#endif
         *len = l;
     }
     if (speed != 0)
@@ -204,6 +318,19 @@ void analyzeMotionProperty2XZ(void *obj, char *elem, float *len, float *speed, f
     if (yaw != 0) {
         GetZDirFromQuaternion(dir, quat);
         dir[1] = 0.0f;
+#ifdef TARGET_PC
+        {
+            EeReg o0 = EE_REG(dir);
+            vu0_load(5, EE_ADDR(o0, 0x0));
+            vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+            vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+            vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+            vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+            vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+            vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+            vu0_store(EE_ADDR(o0, 0x0), 5);
+        }
+#else
         __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                              "vmul.xyz vf7, vf5, vf5\n"
                              "vmulax.w ACC, vf0, vf7x\n"
@@ -214,6 +341,7 @@ void analyzeMotionProperty2XZ(void *obj, char *elem, float *len, float *speed, f
                              "vmulq.xyz vf5, vf5, Q\n"
                              "sqc2 vf5, 0x0(%0)\n"
                              : : "r"(dir) : "memory");
+#endif
         *yaw = -iosGetATan2fExact(dir[0], dir[2]);
     }
 }
@@ -232,11 +360,23 @@ int chkLeftPointForLineXZ(Vec4 *pt, Vec4 *a, Vec4 *b)
     s.f[1] = 0.0f;
     dir.f[1] = 0.0f;
     vu0_unit3(&dir);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&d);
+        EeReg o1 = EE_REG(&p);
+        EeReg o2 = EE_REG(&s);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(&d), "r"(&p), "r"(&s) : "memory");
+#endif
     vu0_unit3(&d);
     return 0.0f <= dir.f[0] * d.f[2] - dir.f[2] * d.f[0];
 }
@@ -255,11 +395,23 @@ int chkUpPointForLineYZ(Vec4 *pt, Vec4 *a, Vec4 *b)
     s.f[0] = 0.0f;
     dir.f[0] = 0.0f;
     vu0_unit3(&dir);
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&d);
+        EeReg o1 = EE_REG(&p);
+        EeReg o2 = EE_REG(&s);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_load(6, EE_ADDR(o2, 0x0));
+        vu0_sub(&VF(7), VU0_XYZW, VF(5), VF(6));
+        vu0_store(EE_ADDR(o0, 0x0), 7);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vsub.xyzw vf7, vf5, vf6\n"
                          "sqc2 vf7, 0x0(%0)\n"
                          : : "r"(&d), "r"(&p), "r"(&s) : "memory");
+#endif
     vu0_unit3(&d);
     return 0.0f <= dir.f[1] * d.f[2] - dir.f[2] * d.f[1];
 }
@@ -293,6 +445,27 @@ void getTurnAndPitchFromQuaternion(float *q, float *turn, float *pitch)
     Vec4 dir;
     Vec4 t;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&dir);
+        EeReg o1 = EE_REG(q);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -309,6 +482,7 @@ void getTurnAndPitchFromQuaternion(float *q, float *turn, float *pitch)
                          "vaddw.z vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(&dir), "r"(q) : "memory");
+#endif
     t.q = dir.q;
     t.f[1] = 0.0f;
     vu0_unit3(&t);
@@ -336,6 +510,27 @@ static inline void getTurnPitch(float *q, float *turn, float *pitch)
     Vec4 dir;
     Vec4 t;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&dir);
+        EeReg o1 = EE_REG(q);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(6));
+        vu0_mul(&VF(8), VU0_XYZW, VF(6), VF(4));
+        vu0_sub(&VF(6), VU0_Z, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(5), 1));
+        vu0_add(&VF(6), VU0_Y, VF(7), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_X, VF(8), vu0_bc(VF(8), 1));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Z, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -352,6 +547,7 @@ static inline void getTurnPitch(float *q, float *turn, float *pitch)
                          "vaddw.z vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(&dir), "r"(q) : "memory");
+#endif
     t.q = dir.q;
     t.f[1] = 0.0f;
     vu0_unit3(&t);
@@ -377,6 +573,26 @@ static inline void getTurnPitchZXY(float *q, float *turn, float *pitch)
     Vec4 dir;
     Vec4 t;
 
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(&dir);
+        EeReg o1 = EE_REG(q);
+        vu0_load(4, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(5), VU0_XYZW, VF(4), VF(4));
+        vu0_mr32(&VF(6), VU0_XYZW, VF(4));
+        vu0_mul(&VF(7), VU0_XYZW, VF(6), VF(4));
+        vu0_add(&VF(6), VU0_Z, VF(0), vu0_bc(VF(7), 1));
+        vu0_sub(&VF(6), VU0_Z, VF(6), vu0_bc(VF(7), 3));
+        vu0_sub(&VF(6), VU0_Y, VF(0), vu0_bc(VF(5), 0));
+        vu0_sub(&VF(6), VU0_Y, VF(6), vu0_bc(VF(5), 2));
+        vu0_add(&VF(6), VU0_X, VF(7), vu0_bc(VF(7), 2));
+        vu0_sub(&VF(6), VU0_W, VF(0), VF(0));
+        vu0_add(&VF(5), VU0_W, VF(0), VF(0));
+        vu0_mul(&VF(6), VU0_XYZ, VF(6), vu0_bc(VF(5), 3));
+        vu0_add(&VF(6), VU0_Y, VF(6), vu0_bc(VF(0), 3));
+        vu0_store(EE_ADDR(o0, 0x0), 6);
+    }
+#else
     __asm__ __volatile__("lqc2 vf4, 0x0(%1)\n"
                          "vmul.xyzw vf5, vf4, vf4\n"
                          "vmr32.xyzw vf6, vf4\n"
@@ -392,6 +608,7 @@ static inline void getTurnPitchZXY(float *q, float *turn, float *pitch)
                          "vaddw.y vf6, vf6, vf0w\n"
                          "sqc2 vf6, 0x0(%0)\n"
                          : : "r"(&dir), "r"(q) : "memory");
+#endif
     t.q = dir.q;
     t.f[2] = 0.0f;
     vu0_unit3(&t);
@@ -457,6 +674,20 @@ float adjustAnglePI(float a)
 
 static inline void quatAxis(float *out, float *q, float *sc)
 {
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(q);
+        vu0_load(5, EE_ADDR(o1, 0x0));
+        vu0_mul(&VF(7), VU0_XYZ, VF(5), VF(5));
+        vu0_mul(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 0));
+        vu0_madd(&vu0_acc, VU0_W, VF(0), vu0_bc(VF(7), 1));
+        vu0_madd(&VF(7), VU0_W, VF(0), vu0_bc(VF(7), 2));
+        vu0_rsqrtq(VF(0).f[3], VF(7).f[3]);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_qreg());
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "vmul.xyz vf7, vf5, vf5\n"
                          "vmulax.w ACC, vf0, vf7x\n"
@@ -467,11 +698,23 @@ static inline void quatAxis(float *out, float *q, float *sc)
                          "vmulq.xyz vf5, vf5, Q\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(q) : "memory");
+#endif
+#ifdef TARGET_PC
+    {
+        EeReg o0 = EE_REG(out);
+        EeReg o1 = EE_REG(sc[1]);
+        vu0_load(5, EE_ADDR(o0, 0x0));
+        vu0_qmtc2(6, o1);
+        vu0_mul(&VF(5), VU0_XYZ, VF(5), vu0_bc(VF(6), 0));
+        vu0_store(EE_ADDR(o0, 0x0), 5);
+    }
+#else
     __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
                          "qmtc2.ni %1, vf6\n"
                          "vmulx.xyz vf5, vf5, vf6x\n"
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(out), "r"(sc[1]) : "memory");
+#endif
     out[3] = sc[0];
 }
 
