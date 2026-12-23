@@ -163,7 +163,6 @@ static void func_000AABE8(void *obj, char *work);
 #define I(p, o) (*(int *)((char *)(p) + (o)))
 #define P(p, o) (*(char **)((char *)(p) + (o)))
 #define Q(p, o) (*(s128 *)((char *)(p) + (o)))
-#define ZERO(p) __asm__ __volatile__("sqc2 vf0, 0x0(%0)" : : "r"(p) : "memory")
 #define CLIP(geo, from, to) ClipCollisionDirectCallBack(geo, from, to, gcGlobalVar.collision, AI_JudgeNotCharaObjFunc, 0, 0, AI_JudgeColAttrFunc, 0)
 #define ANGLE(x) ((short)((x) * 32768.0f / 3.1415927f))
 
@@ -204,31 +203,8 @@ static void func_000AABE8(void *obj, char *work);
                          : "r"(v), "r"(quat)                    \
                          : "memory")
 
-#define NORM(v)                                        \
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"         \
-                         "vmul.xyz vf7, vf5, vf5\n"    \
-                         "vmulax.w ACC, vf0, vf7x\n"   \
-                         "vmadday.w ACC, vf0, vf7y\n"  \
-                         "vmaddz.w vf7, vf0, vf7z\n"   \
-                         "vrsqrt Q, vf0w, vf7w\n"      \
-                         "vwaitq\n"                    \
-                         "vmulq.xyz vf5, vf5, Q\n"     \
-                         "sqc2 vf5, 0x0(%0)\n"         \
-                         :                             \
-                         : "r"(v)                      \
-                         : "memory")
-
 #define IU(p, o) (((FloatOrInt *)((char *)(p) + (o)))->i)
 #define PP (*(float **)(o + 0x34))
-
-static inline void vecAddXYZ(float *dst, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
 
 /* Spawns a small animal at a random point of a cylinder around pos, or keeps the previous spot; the radius
  * comes from the type table. */
@@ -256,7 +232,7 @@ int BatInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
     }
     s = types[p->type].scale;
     AI_GetRandomCylinderOfs(ofs, rmin * s, rmin, rmax * s, rmax);
-    vecAddXYZ(pos, pos, ofs);
+    vu0_add3(pos, pos, ofs);
     return ret;
 }
 
@@ -326,24 +302,6 @@ static void func_0009EB78(char *w)
                          : : "r"(pos), "r"(w + 0x8E0) : "memory");
 }
 
-static inline void quatMul(void *dst, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "lqc2 vf12, 0x0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0x0(%0)\n"
-                         : : "r"(dst), "r"(a), "r"(b) : "memory");
-}
-
 /* Builds an orientation from a yaw and two tilt angles (degrees in a and c, radians in b). */
 static int func_0009ED08(float a, float c, float b)
 {
@@ -360,35 +318,17 @@ static int func_0009ED08(float a, float c, float b)
         a = a < 0.0f ? -170.0f : 170.0f;
     SetQuaternionByAxisRotateVWithNoRegularize(q0, (short)(int)(a * 32768.0f / 180.0f), &YUnitVector);
     SetQuaternionByAxisRotateVWithNoRegularize(q1, (short)(int)(b * 32768.0f / 3.1415927f), &ZUnitVector);
-    quatMul(q2, q0, *(void **)(lay + 0x13C));
+    vu0_quatMul(q2, q0, *(void **)(lay + 0x13C));
     AI_GetYRotQuaternion(q3, q2);
     if (c != 0.0f) {
         SetQuaternionByAxisRotateVWithNoRegularize(q4, (short)(int)(c * 32768.0f / 3.1415927f), &XUnitVector);
-        quatMul(q2, q4, q1);
+        vu0_quatMul(q2, q4, q1);
     } else {
         *(s128 *)q2 = *(s128 *)q1;
     }
-    quatMul(q2, q3, q2);
+    vu0_quatMul(q2, q3, q2);
     **(s128 **)(lay + 0x13C) = *(s128 *)q2;
     return 1;
-}
-
-static inline float distXYZ(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 /* Decides whether a creature is close enough, by its state, height and distance thresholds. */
@@ -420,7 +360,7 @@ static int func_0009EF98(char *c)
     if (*(int *)(c + 0x580) != 0) {
         f4 = *(float *)(c + 0x1B0);
         if (f4 < 50.0f) {
-            float d = distXYZ(c + 0x5B0, c + 0x590);
+            float d = vu0_dist3(c + 0x5B0, c + 0x590);
             float h = 0.5f;
             int v = (*(float *)(c + 0x5B4) - *(float *)(c + 0x594)) / d > h;
 
@@ -443,24 +383,6 @@ static int func_0009EF98(char *c)
         return 1;
 zero:
     return 0;
-}
-
-static inline float creatureDist(const float *a, const float *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 /* Decides whether a creature is out of reach, by its state, height and distance thresholds. The type 8/6
@@ -498,7 +420,7 @@ static int func_0009F170(Creature *c)
         if (c->f2F0 < 0.5f) return 0;
         if (c->f2E8 < 5.0f) return 0;
         if (c->f1B0 < 50.0f) {
-            steep = 0.5f < (c->posB[1] - c->posA[1]) / creatureDist(c->posB, c->posA);
+            steep = 0.5f < (c->posB[1] - c->posA[1]) / vu0_dist3(c->posB, c->posA);
             if (steep) return 0;
         }
         return 1;
@@ -588,18 +510,7 @@ static int func_0009F470(char *o)
         goto tail;
     pos = o + 0x470;
     f1 = *(float *)(o + 0x324);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dist) : "r"(pos), "r"(o + 0x50) : "$2");
+    dist = vu0_dist3b(pos, o + 0x50);
     if (50.0f < f1) {
         if (dist < 20.0f)
             return 1;
@@ -658,18 +569,7 @@ static int func_0009F6E8(char *c)
             return 0;
     }
     f1 = *(float *)(c + 0x324);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dist) : "r"(c + 0x600), "r"(c + 0x50) : "$2", "memory");
+    dist = vu0_dist3(c + 0x600, c + 0x50);
     if (f1 > 10.0f && dist < (*(Range **)(c + 0x20))->d8)
         a0 = 1;
     else if (f1 > 2.0f && dist < (*(Range **)(c + 0x20))->d4)
@@ -688,58 +588,6 @@ static int func_0009F6E8(char *c)
     return 0;
 }
 
-static inline void subV(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalizeXYZ(void *output, void *input)
-{
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf5, 0x0(%1)\n"
-        "vmul.xyz vf7, vf5, vf5\n"
-        "vmulax.w ACC, vf0, vf7x\n"
-        "vmadday.w ACC, vf0, vf7y\n"
-        "vmaddz.w vf7, vf0, vf7z\n"
-        "vrsqrt Q, vf0w, vf7w\n"
-        "vwaitq\n"
-        "vmulq.xyz vf5, vf5, Q\n"
-        "sqc2 vf5, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(output), "r"(input) : "memory");
-}
-
-static inline void crossV(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float dotXYZ(void *a, void *b)
-{
-    float dot;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vaddw.x vf7, vf0, vf0w\n"
-                         "vmul.xyz vf6, vf5, vf6\n"
-                         "vaddax.x ACC, vf0, vf6x\n"
-                         "vmadday.x ACC, vf7, vf6y\n"
-                         "vmaddz.x vf6, vf7, vf6z\n"
-                         "qmfc2.ni $2, vf6\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dot) : "r"(a), "r"(b) : "$2");
-    return dot;
-}
-
 /* Compares the flight direction and the other group members to choose a side to turn to. */
 static int func_0009F830(char *w)
 {
@@ -753,22 +601,22 @@ static int func_0009F830(char *w)
     memset(&up, 0, 0x10);
     up.y = *(int *)(w + 0x794) < 0 ? -1.0f : 1.0f;
     side = up;
-    subV(&dir, w + 0x5B0, w + 0x590);
+    vu0_sub4(&dir, w + 0x5B0, w + 0x590);
     dir.y = 0.0f;
     if (AI_CheckNormZero(&dir) != 0) {
-        normalizeXYZ(&dir, &dir);
-        crossV(&side, &side, &dir);
-        if (dotXYZ(w + 0x240, &side) <= 0.0f)
+        vu0_normalize3(&dir, &dir);
+        vu0_cross(&side, &side, &dir);
+        if (vu0_dot3(w + 0x240, &side) <= 0.0f)
             return 0;
     }
     if (*(int *)(w + 0x38) != 0) {
         if (AI_CheckNormZero(&dir) != 0) {
-            subV(&up, *(void **)(GetLayoutClass(th) + 0x134), w + 0x590);
+            vu0_sub4(&up, *(void **)(GetLayoutClass(th) + 0x134), w + 0x590);
             up.y = 0.0f;
-            normalizeXYZ(&up, &up);
-            if (dotXYZ(&dir, &up) > 0.0f)
+            vu0_normalize3(&up, &up);
+            if (vu0_dot3(&dir, &up) > 0.0f)
                 return 0;
-            if (dotXYZ(&side, &up) >= 0.0f)
+            if (vu0_dot3(&side, &up) >= 0.0f)
                 return 0;
         }
         if (*(float *)(w + 0x298) < *(float *)(w + 0x294))
@@ -899,7 +747,7 @@ static int func_0009FB88(char *w)
         if (id != 0)
             isysGroupForExit(id, 0);
         h = *(float *)(w + 0x324);
-        if (inRange(w, h, distXYZ(w + 0x600, w + 0x50)))
+        if (inRange(w, h, vu0_dist3(w + 0x600, w + 0x50)))
             return 1;
         if (arrowNear(w, w + 0x600))
             return 1;
@@ -1155,28 +1003,10 @@ static float func_000A0600(char *a, char *b)
     thr = (char *)isysGetThisSubThread();
     la = GetLayoutClass(*(int *)(a + 0x24));
     lt = GetLayoutClass((int)thr);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xz vf7, vf7, vf7\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         ".word 0x4A2703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(dist) : "r"(*(char **)(lt + 0x134)), "r"(b + 0x50) : "$2", "$4");
+    dist = vu0_distXZb(*(char **)(lt + 0x134), b + 0x50);
     quatRotateVector(&v, *(float **)(la + 0x13C), &ZUnitVector);
     v.f[1] = 0.0f;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(&v) : "memory");
+    vu0_unit3(&v);
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                          "lqc2 vf6, 0x0(%2)\n"
                          "vaddw.x vf7, vf0, vf0w\n"
@@ -1190,16 +1020,7 @@ static float func_000A0600(char *a, char *b)
     { register float z0 __asm__("$f2") = 0.0f; register float x0 __asm__("$f12"); char *p; __asm__ __volatile__("" : "+f"(z0)); p = a + 0x2E0; __asm__("" : : "r"(p));
     if (d > z0) {
         float len;
-        __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                             "vmul.xyz vf7, vf7, vf7\n"
-                             "vmulax.w ACC, vf0, vf7x\n"
-                             "vmadday.w ACC, vf0, vf7y\n"
-                             "vmaddz.w vf7, vf0, vf7z\n"
-                             ".word 0x4BA703BD\n"
-                             "vwaitq\n"
-                             "cfc2.ni $2, $vi22\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(len) : "r"(p) : "$2");
+        len = vu0_length3b(p);
         { register float t __asm__("$f0") = *(float *)(b + 0x1C) - len; x0 = d * t; }
     } else x0 = z0;
     z = 0.0f;
@@ -1461,8 +1282,8 @@ static void func_000A0B40(char *w, char *s)
         Q(s, 0x70) = Q(s, 0x50);
         I(s, 0x28) = 1;
         F(s, 0x24) = 0.0f;
-        ZERO(s + 0xA0);
-        ZERO(s + 0xB0);
+        vu0_clear(s + 0xA0);
+        vu0_clear(s + 0xB0);
         break;
     }
     case 3:
@@ -1472,7 +1293,7 @@ static void func_000A0B40(char *w, char *s)
         break;
     case 5:
     {
-        float height = AI_GetInterRatioOutCut(distXZ(s + 0x50, P(GetLayoutClass(me), 0x134)), 10.0f, 30.0f, 0.0f, 3.0f) + 2.0f;
+        float height = AI_GetInterRatioOutCut(vu0_distXZb(s + 0x50, P(GetLayoutClass(me), 0x134)), 10.0f, 30.0f, 0.0f, 3.0f) + 2.0f;
 
         setGoal((Vec4 *)(s + 0x50), (Vec4 *)(s + 0x60), w, s, 5.0f, height);
         startHere(w, s);
@@ -1636,8 +1457,8 @@ static void func_000A1080(char *w, char *s)
             Vec4 back;
 
             stepBack(&back, s + 0x80, s + 0x70);
-            vadd3(&ahead, s + 0x70, &back);
-            vadd3(s + 0x90, P(layout, 0x134), &back);
+            vu0_add3(&ahead, s + 0x70, &back);
+            vu0_add3(s + 0x90, P(layout, 0x134), &back);
             if (I(s, 0x24) == 0) {
                 Geometry first;
                 Geometry second;
@@ -1656,7 +1477,7 @@ static void func_000A1080(char *w, char *s)
         break;
     }
     case 5: {
-        float dist = distXZ(s + 0x50, P(GetLayoutClass(me), 0x134));
+        float dist = vu0_distXZb(s + 0x50, P(GetLayoutClass(me), 0x134));
         float height = AI_GetInterRatioOutCut(dist, 30.0f, 50.0f, 0.0f, 3.0f);
         float turn;
 
@@ -1719,47 +1540,6 @@ static int func_000A1950(char *k)
             return 1;
     }
     return 0;
-}
-
-static inline void subXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void addXYZ(Vec4 *out, Vec4 *a, Vec4 *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline void normalizeInto(Vec4 *v0, Vec4 *v1)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(v0), "r"(v1) : "memory");
-}
-
-static inline void conjugate(Vec4 *out, Vec4 *q)
-{
-    __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
-                         "vsubw.x vf5, vf0, vf0w\n"
-                         "vmulx.xyz vf11, vf11, vf5x\n"
-                         "sqc2 vf11, 0x0(%0)\n"
-                         : : "r"(out), "r"(q) : "memory");
 }
 
 static inline void quatRotateMem(void *out, void *quat, void *vec)
@@ -1846,16 +1626,16 @@ static void func_000A1AC0(char *obj, Vec4 *out, Vec4 *add, float h)
     char *lay;
 
     lay = GetLayoutClass(isysGetThisSubThread());
-    subXYZ(&a, (Vec4 *)(obj + 0x600), (Vec4 *)(obj + 0x680));
-    subXYZ(&b, *(Vec4 **)(lay + 0x134), (Vec4 *)(obj + 0x680));
+    vu0_sub3(&a, (Vec4 *)(obj + 0x600), (Vec4 *)(obj + 0x680));
+    vu0_sub3(&b, *(Vec4 **)(lay + 0x134), (Vec4 *)(obj + 0x680));
     if (AI_CheckNormZero(&a) != 0) {
-        normalizeInto(&dir, &a);
+        vu0_normalize3(&dir, &a);
     } else {
-        addXYZ(out, (Vec4 *)(obj + 0x600), add);
+        vu0_add3(out, (Vec4 *)(obj + 0x600), add);
         return;
     }
     GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, &dir, &YUnitVector);
-    conjugate(&iq, &q);
+    vu0_quatConj(&iq, &q);
     quatRotateVectorV1(&a, &q, &a);
     quatRotateMem(&b, &q, &b);
     {
@@ -1873,7 +1653,7 @@ static void func_000A1AC0(char *obj, Vec4 *out, Vec4 *add, float h)
         tmp.f[2] = a.f[2] + add->f[2];
     tmp.f[3] = 1.0f;
     quatRotateMem(&tmp, &iq, &tmp);
-    addXYZ(&tmp, &tmp, (Vec4 *)(obj + 0x680));
+    vu0_add3(&tmp, &tmp, (Vec4 *)(obj + 0x680));
     out->q = tmp.q;
 }
 
@@ -1914,22 +1694,6 @@ static inline void quatRotatePinned(void *out, void *quat0, void *vec0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-static inline float lengthXYZ(void *v)
-{
-    float len;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(v) : "$2");
-    return len;
-}
-
 static inline float calcTime(Work *w, float a)
 {
     Vec4 n1;
@@ -1937,13 +1701,13 @@ static inline float calcTime(Work *w, float a)
     Vec4 d;
     float dist;
 
-    subV(&d, &w->to, &w->from);
-    dist = lengthXYZ(&d);
-    normalizeXYZ(&d, &d);
-    normalizeXYZ(&n1, &w->vel);
-    normalizeXYZ(&n2, &w->acc);
-    return AI_GetTimeFromAccelC3(lengthXYZ(&w->vel) * dotXYZ(&n1, &d),
-                                 lengthXYZ(&w->acc) * dotXYZ(&n2, &d), dist, a);
+    vu0_sub4(&d, &w->to, &w->from);
+    dist = vu0_length3(&d);
+    vu0_normalize3(&d, &d);
+    vu0_normalize3(&n1, &w->vel);
+    vu0_normalize3(&n2, &w->acc);
+    return AI_GetTimeFromAccelC3(vu0_length3(&w->vel) * vu0_dot3(&n1, &d),
+                                 vu0_length3(&w->acc) * vu0_dot3(&n2, &d), dist, a);
 }
 
 /* Plans an accelerated flight to the target and stores its duration. */
@@ -2015,13 +1779,13 @@ static inline float calcTimeDir(PlanWorkDir *w, float a)
     Vec4 d;
     float dist;
 
-    subV(&d, &w->to, &w->from);
-    dist = lengthXYZ(&d);
-    normalizeXYZ(&d, &d);
-    normalizeXYZ(&n1, &w->vel);
-    normalizeXYZ(&n2, &w->acc);
-    return AI_GetTimeFromAccelC3(lengthXYZ(&w->vel) * dotXYZ(&n1, &d),
-                                 lengthXYZ(&w->acc) * dotXYZ(&n2, &d), dist, a);
+    vu0_sub4(&d, &w->to, &w->from);
+    dist = vu0_length3(&d);
+    vu0_normalize3(&d, &d);
+    vu0_normalize3(&n1, &w->vel);
+    vu0_normalize3(&n2, &w->acc);
+    return AI_GetTimeFromAccelC3(vu0_length3(&w->vel) * vu0_dot3(&n1, &d),
+                                 vu0_length3(&w->acc) * vu0_dot3(&n2, &d), dist, a);
 }
 
 /* Plans an accelerated flight that also arrives along a given direction. */
@@ -2036,11 +1800,11 @@ static void func_000A21B0(PlanObjDir *obj, PlanTargetDir *tgt, PlanWorkDir *w)
     quatRotateBothPinned(&w->vel, &q, &obj->vel);
     w->acc.q = tgt->dir.q;
     w->acc.f[1] = 0.0f;
-    normalizeXYZ(&w->acc, &w->acc);
-    len = lengthXYZ(&obj->vel);
-    subV(&d, &obj->a, &obj->b);
-    normalizeXYZ(&d, &d);
-    vscale4(&w->acc, &w->acc, len + (-iosGetASinfExact(d.f[1]) * obj->k / (3.14159265f * 5.0f) + 1.0f));
+    vu0_normalize3(&w->acc, &w->acc);
+    len = vu0_length3(&obj->vel);
+    vu0_sub4(&d, &obj->a, &obj->b);
+    vu0_normalize3(&d, &d);
+    vu0_scale4(&w->acc, &w->acc, len + (-iosGetASinfExact(d.f[1]) * obj->k / (3.14159265f * 5.0f) + 1.0f));
     w->from.q = l->pos->q;
     w->to.q = tgt->pos.q;
     w->x70.q = ZeroVector.q;
@@ -2068,21 +1832,6 @@ static void func_000A2678(void *u, char *w)
         *(float *)(w + 0x9C) = zero;
         *(float *)(w + 0xA0) = zero;
     }
-}
-
-static inline float distSq(void *a, void *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 static inline int isAir(int st)
@@ -2120,7 +1869,7 @@ static inline int isNear(char *w, int *p)
         return 0;
     if (*p != 2)
         return 0;
-    if (25.0f < distSq(w + 0x820, *(char **)(lc + 0x134)))
+    if (25.0f < vu0_distSq(w + 0x820, *(char **)(lc + 0x134)))
         return 0;
     return 1;
 }
@@ -2344,28 +2093,12 @@ static void func_000A2D50(Kite *k)
     }
 }
 
-static inline float length3(void *a)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a) : "$2");
-    return d;
-}
-
 static inline void randomAround(void *out, void *center, float rmin, float rmax)
 {
     Vec4 ofs;
 
     AI_GetRandomCircleOfsXZ(&ofs, rmin, rmax);
-    vadd3(out, center, &ofs);
+    vu0_add3(out, center, &ofs);
 }
 
 /* Sets up the state being entered: its event list, target point and flight plan. */
@@ -2407,7 +2140,7 @@ static void func_000A2F48(char *w)
         I(w, 0x318) = 0;
         I(w, 0x2FC) = 0;
         k = *(char **)(w + 0x20);
-        F(w, 0x304) = iosGetASinfExact(F(k, 0xC4) / length3(k + 0xC0));
+        F(w, 0x304) = iosGetASinfExact(F(k, 0xC4) / vu0_length3b(k + 0xC0));
         Q(w, 0x2E0) = Q(*(char **)(w + 0x20), 0xC0);
         break;
     case 4:
@@ -2463,7 +2196,7 @@ static void func_000A2F48(char *w)
             char *base = w + 0x590;
 
             AI_GetRandomCircleOfsXZ(&res.start, 1.0f, F(*(char **)(w + 0x20), 0xE8) * 0.9f);
-            vadd3(dst, base, &res.start);
+            vu0_add3(dst, base, &res.start);
             I(w, 0x764) = 1;
         } else {
             I(w, 0x764) = 0;
@@ -2479,12 +2212,12 @@ static void func_000A2F48(char *w)
         func_000A2678(w, w + 0x6B0);
         break;
     case 0x10:
-        len = length3(w + 0x730);
+        len = vu0_length3b(w + 0x730);
         I(w, 0x764) = 0;
         quatRotateMem((Vec4 *)(w + 0x2E0), (float *)(w + 0x250), (Vec4 *)(w + 0x730));
         I(w, 0x2E0) = 0;
-        normalizeXYZ(w + 0x2E0, w + 0x2E0);
-        vscale4(w + 0x2E0, w + 0x2E0, len);
+        vu0_normalize3(w + 0x2E0, w + 0x2E0);
+        vu0_scale4(w + 0x2E0, w + 0x2E0, len);
         I(w, 0x2F8) = 0;
         I(w, 0x2F4) = 0;
         break;
@@ -2494,46 +2227,17 @@ static void func_000A2F48(char *w)
     }
 }
 
-static inline void lerp(void *out, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyzw ACC, vf5, vf7x\n"
-                         "vmaddw.xyzw vf9, vf6, vf8w\n"
-                         "sqc2 vf9, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b), "f"(t) : "$8", "memory");
-}
-
-static inline float vlen(void *v)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(v) : "$2", "memory");
-    return d;
-}
-
 /* Direction of the path between two of its points, weighted by the distance to go. */
 static inline void pathDir(Vec4 *out, char *from, char *to, float dist, float area)
 {
-    lerp(out, to + 0x30, from + 0x30, AI_GetAreaDistScale(dist, area));
-    normalize3(out);
+    vu0_lerp4(out, to + 0x30, from + 0x30, AI_GetAreaDistScale(dist, area));
+    vu0_unit3(out);
 }
 
 static inline void pathSlope(Vec4 *out, char *from, char *to, float dist, float area)
 {
-    lerp(out, to + 0x20, from + 0x20, AI_GetAreaDistScale(dist, area));
-    normalize3(out);
+    vu0_lerp4(out, to + 0x20, from + 0x20, AI_GetAreaDistScale(dist, area));
+    vu0_unit3(out);
 }
 
 /* Turns the pitch towards the slope of the flight direction. */
@@ -2590,7 +2294,7 @@ static void func_000A33F8(char *w, char *from, char *to, float *p, Vec4 *blow)
     pathDir(&dir, from, to, F(P(w, 0x20), 0xC), F(to, 0x44));
     limit = F(P(w, 0x20), 0xA4);
     rate = F(P(w, 0x20), 0xA8);
-    c = vdot(&dir, w + 0x240);
+    c = vu0_dot3(&dir, w + 0x240);
     ang = iosGetACosfExact(c);
     ang *= (float)AI_GetSideSignalFromDirLev(w + 0x240, &dir);
     drop = 1.0f - (c + 1.0f) * 0.5f;
@@ -2606,7 +2310,7 @@ static void func_000A33F8(char *w, char *from, char *to, float *p, Vec4 *blow)
     else
         updatePitch(w, slope.f[1], (float *)(w + 0x304), p[0], (float *)(w + 0x2FC), p[1]);
     lift = p[7];
-    speed = vlen(w + 0x2E0);
+    speed = vu0_length3b(w + 0x2E0);
     drag = -speed * F(P(w, 0x20), 0x20);
     if (F(w, 0x2E8) < 0.0f)
         drag = -drag;
@@ -2634,24 +2338,6 @@ static void func_000A33F8(char *w, char *from, char *to, float *p, Vec4 *blow)
         F(w, 0x30C) = updateLift(w, spec, p, speed, drop, wind.f[0], 2.0f);
 }
 
-static inline float distXYZPath(void *a, void *b)
-{
-    float r;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(r) : "r"(a), "r"(b) : "$2");
-    return r;
-}
-
 /* Steers towards the current path point; returns the interpolation ratio. */
 static float func_000A3AA0(char *w, float max)
 {
@@ -2666,18 +2352,18 @@ static float func_000A3AA0(char *w, float max)
     me = GetLayoutClass(isysGetThisSubThread());
     other = GetLayoutClass(*(int *)(w + 0x28));
     if (Kite_CmpPathPoint(w + 0x600, *(char **)(w + 0x2C) + 0x640) != 0) {
-        dist = distXYZPath(*(void **)(me + 0x134), *(void **)(other + 0x134));
+        dist = vu0_dist3b(*(void **)(me + 0x134), *(void **)(other + 0x134));
         sign = -1;
     } else if (Kite_CmpPathPoint(w + 0x600, *(char **)(w + 0x2C) + 0x680) != 0) {
-        dist = distXYZPath(*(void **)(me + 0x134), *(void **)(other + 0x134));
+        dist = vu0_dist3b(*(void **)(me + 0x134), *(void **)(other + 0x134));
         sign = 1;
     } else {
-        subV(&d, w + 0x600, w + 0x680);
-        if (length3(&d) == 0.0f)
+        vu0_sub4(&d, w + 0x600, w + 0x680);
+        if (vu0_length3b(&d) == 0.0f)
             return 0.0f;
-        subV(&a, *(void **)(me + 0x134), w + 0x680);
-        subV(&b, *(void **)(other + 0x134), w + 0x680);
-        normalizeXYZ(&d, &d);
+        vu0_sub4(&a, *(void **)(me + 0x134), w + 0x680);
+        vu0_sub4(&b, *(void **)(other + 0x134), w + 0x680);
+        vu0_normalize3(&d, &d);
         GetDifferencialQuaternionWithNoRegularize(q.f, ZUnitVector.f, &d, &YUnitVector);
         quatRotateMem(&a, q.f, &a);
         quatRotateMem(&b, q.f, &b);
@@ -2699,32 +2385,6 @@ static float func_000A3AA0(char *w, float max)
     return r * (float)sign;
 }
 
-static inline void vecSubW(float *out, float *a, float *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         : : "r"(out), "r"(a), "r"(b) : "memory");
-}
-
-static inline float vecLen(float *v)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(v) : "$2");
-    return d;
-}
-
 /* Ratio of the distance to the path point, limited by max. */
 static float func_000A3E08(char *k, float max)
 {
@@ -2740,10 +2400,10 @@ static float func_000A3E08(char *k, float max)
         return 0.0f;
     pl = GetLayoutClass(isysGetThisSubThread());
     tg = GetLayoutClass(*(void **)(k + 0x28));
-    vecSubW(d.f, *(float **)(tg + 0x134), *(float **)(pl + 0x134));
+    vu0_sub4(d.f, *(float **)(tg + 0x134), *(float **)(pl + 0x134));
     quatRotateMem(d.f, (float *)(k + 0x250), d.f);
     d.f[1] = 0.0f;
-    len = vecLen(d.f);
+    len = vu0_length3(d.f);
     y = d.f[1];
     near = *(float *)(*(char **)(k + 0x20) + 0x14);
     r = AI_GetInterRatio(len, near, near + near, y, max);
@@ -2798,23 +2458,6 @@ static inline void scale4to(float *dst, float *v, float s)
                          : : "r"(v), "r"(si), "r"(dst) : "memory");
 }
 
-static inline void cross3(float *dst, char *x, float *y)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "lqc2 vf6, 0x0(%2)
-"
-                         "vopmula.xyz ACC, vf5, vf6
-"
-                         "vopmsub.xyz vf7, vf6, vf5
-"
-                         "vsub.w vf7, vf7, vf7
-"
-                         "sqc2 vf7, 0x0(%0)
-"
-                         : : "r"(dst), "r"(x), "r"(y) : "memory");
-}
-
 /* Target velocity around a hit position, r away. */
 static void func_000A40D0(float r, char *o, float *out0, char *obj0, int sign)
 {
@@ -2838,25 +2481,13 @@ static void func_000A40D0(float r, char *o, float *out0, char *obj0, int sign)
             char *q = o + 0x240;
             lay = GetLayoutClass(thr);
             *(volatile s128 *)f = **(volatile s128 *volatile *)(lay + 0x134);
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vadd.xyz vf5, vf5, vf6\n"
-                                 "sqc2 vf5, 0x0(%0)\n"
-                                 : : "r"(g), "r"(*(char *volatile *)(lay + 0x134)), "r"(q) : "memory");
+            vu0_add3(g, *(char *volatile *)(lay + 0x134), q);
             *(s128 *)e = *(s128 *)obj;
             AI_GetHitPosPerpendicular(c, e, f, g, 0);
-            __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                 "lqc2 vf6, 0x0(%2)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "vmul.xyz vf7, vf7, vf7\n"
-                                 "vaddy.x vf7, vf7, vf7y\n"
-                                 "vaddz.x vf7, vf7, vf7z\n"
-                                 "qmfc2.ni $2, vf7\n"
-                                 "mtc1 $2, %0\n"
-                                 : "=f"(t) : "r"(c), "r"(e) : "$2");
+            t = vu0_distSq(c, e);
             {
                 register float kk __asm__("$f0") = r * r - t;
-                __asm__ __volatile__("sqrt.s %0, %1" : "=f"(kk) : "f"(kk));
+                kk = vu0_sqrt(kk);
                 scale4to(d, (float *)q, kk);
             }
             __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
@@ -2870,7 +2501,7 @@ static void func_000A40D0(float r, char *o, float *out0, char *obj0, int sign)
                                  "sqc2 vf7, 0x0(%0)\n"
                                  : : "r"(a), "r"(obj), "r"(d) : "memory");
             a[1] = 0.0f;
-            normalize3(a);
+            vu0_unit3(a);
             *(s128 *)a = *(s128 *)q;
         } else {
             {
@@ -2890,9 +2521,9 @@ static void func_000A40D0(float r, char *o, float *out0, char *obj0, int sign)
         }
     }
     if ((diff < 0.0f ? -sign : sign) >= 0)
-        cross3(b, &YUnitVector, a);
+        vu0_cross(b, &YUnitVector, a);
     else
-        cross3(b, &YUnitVectorInv, a);
+        vu0_cross(b, &YUnitVectorInv, a);
     k = *(float *)(*(char **)(o + 0x20) + 0xC);
     s = diff;
     if (s < 0.0f)
@@ -2911,7 +2542,7 @@ static void func_000A40D0(float r, char *o, float *out0, char *obj0, int sign)
                              : : "r"(out), "r"(a), "r"(b), "r"(ti) : "memory");
     }
     if (AI_CheckNormZero(out))
-        normalize3(out);
+        vu0_unit3(out);
     else
         *(s128 *)out = *(s128 *)(o + 0x240);
 }
@@ -2940,7 +2571,7 @@ static void func_000A4370(char *w, char *p)
     k1 = *(char **)(w + 0x20);
     a = *(float *)(k1 + 0xAC);
     s = *(float *)(k1 + 0xB0);
-    dot = dotXYZ(dir, w + 0x240);
+    dot = vu0_dot3(dir, w + 0x240);
     ang = iosGetACosfExact(dot);
     side = AI_GetSideSignalFromDirLev(w + 0x240, dir);
     base = 1.0f - (dot + 1.0f) * 0.5f;
@@ -2951,7 +2582,7 @@ static void func_000A4370(char *w, char *p)
     vp = &v;
     lay.q = **(s128 **)(GetLayoutClass(isysGetThisSubThread()) + 0x134);
     kmax = 0.34202012f;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(vp) : "memory");
+    vu0_clear(vp);
     v.f[1] = -*(float *)(p + 0x48) / *(float *)(p + 0x40);
     if ((v.f[1] < 0.0f ? -v.f[1] : v.f[1]) > kmax) {
         lim = 0.34202012f;
@@ -2984,7 +2615,7 @@ static void func_000A4370(char *w, char *p)
     AI_UpdateVelocity_Viff(vel, *yaw, 0.1f);
     k = *(char **)(w + 0x20);
     q = k + 0x60;
-    len = length3(w + 0x2E0);
+    len = vu0_length3b(w + 0x2E0);
     push = -len * *(float *)(k + 0x20);
     if (*(float *)(w + 0x2E8) < 0.0f)
         push = -push;
@@ -3032,7 +2663,7 @@ static void func_000A4858(char *w, char *p)
     k1 = *(char **)(w + 0x20);
     a = *(float *)(k1 + 0xAC);
     s = *(float *)(k1 + 0xB0);
-    dot = dotXYZ(dir, w + 0x240);
+    dot = vu0_dot3(dir, w + 0x240);
     ang = iosGetACosfExact(dot);
     side = AI_GetSideSignalFromDirLev(w + 0x240, dir);
     base = 1.0f - (dot + 1.0f) * 0.5f;
@@ -3043,7 +2674,7 @@ static void func_000A4858(char *w, char *p)
     vp = &v;
     lay.q = **(s128 **)(GetLayoutClass(isysGetThisSubThread()) + 0x134);
     kmax = 0.34202012f;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(vp) : "memory");
+    vu0_clear(vp);
     v.f[1] = -*(float *)(p + 0x48) / *(float *)(p + 0x40);
     if ((v.f[1] < 0.0f ? -v.f[1] : v.f[1]) > kmax) {
         lim = 0.34202012f;
@@ -3077,7 +2708,7 @@ static void func_000A4858(char *w, char *p)
     AI_UpdateVelocity_Viff(vel, (*yaw = *yaw + t * gcGlobalVar.dt) * mul, 0.1f);
     k = *(char **)(w + 0x20);
     q = k + 0x40;
-    len = length3(w + 0x2E0);
+    len = vu0_length3b(w + 0x2E0);
     push = -len * *(float *)(k + 0x20);
     zero = 0.0f;
     if (*(float *)(w + 0x2E8) < zero)
@@ -3126,7 +2757,7 @@ static void func_000A4D58(char *w, char *p)
     k1 = *(char **)(w + 0x20);
     a = *(float *)(k1 + 0xAC);
     s = *(float *)(k1 + 0xB0);
-    dot = dotXYZ(dir, w + 0x240);
+    dot = vu0_dot3(dir, w + 0x240);
     ang = iosGetACosfExact(dot);
     side = AI_GetSideSignalFromDirLev(w + 0x240, dir);
     base = 1.0f - (dot + 1.0f) * 0.5f;
@@ -3137,7 +2768,7 @@ static void func_000A4D58(char *w, char *p)
     vp = &v;
     lay.q = **(s128 **)(GetLayoutClass(isysGetThisSubThread()) + 0x134);
     kmax = 0.34202012f;
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(vp) : "memory");
+    vu0_clear(vp);
     v.f[1] = -*(float *)(p + 0x48) / *(float *)(p + 0x40);
     if ((v.f[1] < 0.0f ? -v.f[1] : v.f[1]) > kmax) {
         lim = 0.34202012f;
@@ -3171,7 +2802,7 @@ static void func_000A4D58(char *w, char *p)
     AI_UpdateVelocity_Viff(vel, (*yaw = *yaw + t * gcGlobalVar.dt) * mul, 0.1f);
     k = *(char **)(w + 0x20);
     q = k + 0x50;
-    len = length3(w + 0x2E0);
+    len = vu0_length3b(w + 0x2E0);
     push = -len * *(float *)(k + 0x20);
     zero = 0.0f;
     if (*(float *)(w + 0x2E8) < zero)
@@ -3196,23 +2827,6 @@ static void func_000A4D58(char *w, char *p)
     *(float *)(w + 0x310) = 1.0f;
 }
 
-static inline float vecLength(void *a)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(a) : "$2");
-    return len;
-}
-
 static inline float rotv(float a, float b, float c, float d)
 {
     return AI_GetRotVelocity(a, b, c, d);
@@ -3230,7 +2844,7 @@ static void func_000A5260(char *p, char *trg)
 
     isysGetThisSubThread();
     rot = F(*(char **)(p + 0x20), 0xB4);
-    d = dotXYZ(trg + 0x30, p + 0x240);
+    d = vu0_dot3(trg + 0x30, p + 0x240);
     ang = iosGetACosfExact(d);
     ang = ang * (float)AI_GetSideSignalFromDirLev(p + 0x240, trg + 0x30);
     w = 1.0f - (d + 1.0f) * 0.5f;
@@ -3253,7 +2867,7 @@ static void func_000A5260(char *p, char *trg)
     AI_UpdateVelocity_Viff(rv, *ry, 0.1f);
     o = *(char **)(p + 0x20);
     s3 = (float *)(o + 0x70);
-    len = vecLength(p + 0x2E0);
+    len = vu0_length3b(p + 0x2E0);
     v = -len * F(o, 0x20);
     if (F(p, 0x2E8) < 0.0f)
         v = -v;
@@ -3325,7 +2939,7 @@ static void func_000A5660(char *p)
         *(s128 *)(p + 0x730) = vel.q;
         dir.q = vel.q;
         dir.f[1] = zero;
-        normalize3(dir.f);
+        vu0_unit3(dir.f);
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)
 "
                              "lqc2 vf6, 0x0(%2)
@@ -3362,20 +2976,6 @@ static void func_000A5660(char *p)
     *(s128 *)(p + 0x2E0) = ZeroVector.q;
 }
 
-static inline void normalize3toUnclobbered(float *dst, float *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(dst), "r"(v) : "memory");
-}
-
 /* Flies along the second kind of accelerated plan. */
 static void func_000A5900(char *p_)
 {
@@ -3406,7 +3006,7 @@ static void func_000A5900(char *p_)
     }
     do {
         dir[1] = 0.0f;
-        normalize3(dir);
+        vu0_unit3(dir);
         q = p + 0x240;
         __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
                              "lqc2 vf6, 0x0(%2)\n"
@@ -3424,37 +3024,18 @@ static void func_000A5900(char *p_)
             *(float *)(p + 0x2F4) =
                 AI_GetRotVelocity(*(float *)(p + 0x2F4) * 90.0f * 3.1415927f / 180.0f, ang * (float)side, 1.0f, 0.1f) * 180.0f / 282.74332f;
         }
-        normalize3toUnclobbered(nv, vel);
+        vu0_normalize3(nv, vel);
         as = iosGetASinfExact(nv[1]);
         AI_UpdateVelocity_Viff((float *)(p + 0x304), as, 1.0f);
     } while (0);
     AI_UpdateVelocity_Viff((float *)(p + 0x2FC), as, 1.0f);
     *(s128 *)(p + 0x730) = *(s128 *)vel;
     *(s128 *)(p + 0x2E0) = ZeroVector.q;
-    normalize3toUnclobbered(nw, (float *)(p + 0x730));
+    vu0_normalize3(nw, (float *)(p + 0x730));
     *(float *)(p + 0x304) = iosGetASinfExact(nw[1]);
     *(float *)(p + 0x314) = 1.0f;
     *(float *)(p + 0x30C) = 1.0f;
     *(float *)(p + 0x318) = 0.0f;
-}
-
-static inline float vdist(void *a, void *b)
-{
-    float d;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
 }
 
 static inline void setState(char *k, int state, int event)
@@ -3522,7 +3103,7 @@ static inline int hasArrived(char *k)
 
 static inline int isClose(char *k)
 {
-    if (vdist(k + 0x600, k + 0x50) < F(P(k, 0x20), 0xD0))
+    if (vu0_dist3(k + 0x600, k + 0x50) < F(P(k, 0x20), 0xD0))
         return 1;
     return 0;
 }
@@ -3559,7 +3140,7 @@ static inline int isOutOfReach(char *k)
     char *layout = GetLayoutClass(isysGetThisSubThread());
     float range = F(P(k, 0x20), 0x118) + 10.0f;
 
-    if (I(k, 0) == 6 && distSq(P(layout, 0x134), k + 0x600) > range * range)
+    if (I(k, 0) == 6 && vu0_distSq(P(layout, 0x134), k + 0x600) > range * range)
         return 1;
     return 0;
 }
@@ -3588,8 +3169,8 @@ static void func_000A5B80(char *k)
         Vec4 point;
 
         range *= range;
-        vadd3(&point, k + 0x600, k + 0x5D0);
-        if (distSq(P(GetLayoutClass(me), 0x134), &point) < range)
+        vu0_add3(&point, k + 0x600, k + 0x5D0);
+        if (vu0_distSq(P(GetLayoutClass(me), 0x134), &point) < range)
             enter(k, I(k, 0x614));
         break;
     }
@@ -3642,23 +3223,7 @@ static inline int inReach(PathKite *k)
     float r = k->param->reach + 10.0f;
     float d;
 
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)
-"
-                         "lqc2 vf6, 0x0(%2)
-"
-                         "vsub.xyzw vf7, vf5, vf6
-"
-                         "vmul.xyz vf7, vf7, vf7
-"
-                         "vaddy.x vf7, vf7, vf7y
-"
-                         "vaddz.x vf7, vf7, vf7z
-"
-                         "qmfc2.ni $2, vf7
-"
-                         "mtc1 $2, %0
-"
-                         : "=f"(d) : "r"(*(float **)(lay + 0x134)), "r"(&k->pos) : "$2");
+    d = vu0_distSq(*(float **)(lay + 0x134), &k->pos);
     return d < r * r;
 }
 
@@ -3712,11 +3277,6 @@ static void func_000A6260(PathKite *k)
             endCheck(k);
         break;
     }
-}
-
-static inline void clearQuat(void *q)
-{
-    __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(q) : "memory");
 }
 
 static inline float absf(float x)
@@ -3777,7 +3337,7 @@ static void func_000A6450(HoverWork *w)
             w->limit.x = iosGetRandom() * 0.5f + 1.0f;
             w->moving[0] = w->moving[0] == 0;
         }
-        addXYZ(&pos, lc->pos, &w->ofs);
+        vu0_add3(&pos, lc->pos, &w->ofs);
         if (findGround(&hit, &pos, w) && pos.f[1] - hit.f[1] < w->def->f0F4) {
             w->target.y = 2.0f;
         } else if (w->timer.y > w->limit.y) {
@@ -3842,50 +3402,12 @@ static void func_000A6450(HoverWork *w)
         Vec4 v;
         Vec4 q;
 
-        clearQuat(&v);
+        vu0_clear(&v);
         v.f[0] = w->angle.x;
         AI_GetYRotQuaternion(&q, lc->rot);
         quatRotateMem(&w->ofs, &q, &v);
         w->ofs.f[1] = w->angle.y;
     }
-}
-
-static inline void normalizeTo(void *out, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(v) : "memory");
-}
-
-static inline void scaleV(Vec4 *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline void matApply(Vec4 *out, void *m, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%1)\n"
-                         "lqc2 vf14, 0x0(%2)\n"
-                         "lqc2 vf15, 0x10(%2)\n"
-                         "lqc2 vf16, 0x20(%2)\n"
-                         "lqc2 vf17, 0x30(%2)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(v), "r"(m) : "memory");
 }
 
 static inline void clearPair(volatile Pair *p)
@@ -3935,8 +3457,8 @@ static void func_000A6A68(StateWork *w)
         return;
     w->f298 = 0;
     w->f580 = 1;
-    clearQuat(&w->f2B0);
-    clearQuat(&w->f2C0);
+    vu0_clear(&w->f2B0);
+    vu0_clear(&w->f2C0);
     switch (w->f274) {
     case 0:
     case 10: {
@@ -3947,13 +3469,13 @@ static void func_000A6A68(StateWork *w)
         w->f780.q = lc->pos->q;
         w->f790 = w->f150;
         w->f294 = 0.0f;
-        subV(&a, &w->f5A0, &w->f590);
-        subV(&b, &w->f5B0, &w->f590);
+        vu0_sub4(&a, &w->f5A0, &w->f590);
+        vu0_sub4(&b, &w->f5B0, &w->f590);
         a.f[1] = 0.0f;
         b.f[1] = 0.0f;
-        normalizeTo(&a, &a);
-        normalizeTo(&b, &b);
-        d = dotXYZ(&a, &b);
+        vu0_normalize3(&a, &a);
+        vu0_normalize3(&b, &b);
+        d = vu0_dot3(&a, &b);
         GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, &a, &YUnitVector);
         quatRotateMem(&b, &q, &b);
         ang = 3.1415926f - iosGetACosfExact(d);
@@ -3996,7 +3518,7 @@ static void func_000A6A68(StateWork *w)
         a.f[1] = 0.0f;
         a.f[2] = 2.0f * iosGetRandom() - 1.0f;
         a.f[3] = 0.0f;
-        normalizeTo(&w->f830, &a);
+        vu0_normalize3(&w->f830, &a);
         w->f7D0 = 1;
         w->f7EC = w->f324;
         w->f850.q = w->f680.q;
@@ -4053,7 +3575,7 @@ static void func_000A6A68(StateWork *w)
         l = lim < 0.0f ? -lim : lim;
         if (dy < 0.0f ? -dy < l : dy < l)
             lim = copySign(dy, lim);
-        scaleV(&b, &w->f240, step);
+        vu0_scale4(&b, &w->f240, step);
         b.f[1] += lim;
         {
             Vec4 *mp = m;
@@ -4062,8 +3584,8 @@ static void func_000A6A68(StateWork *w)
             __asm__("" : "+r"(mp) : "f"(fa));
             iosRotMatrixY(mp, fa);
         }
-        matApply(&b, m, &b);
-        vadd3(&w->f590, lc->pos, &b);
+        vu0_apply(&b, m, &b);
+        vu0_add3(&w->f590, lc->pos, &b);
         w->f5A0.q = lc->pos->q;
         break;
     }
@@ -4124,21 +3646,13 @@ static void func_000A70A0(char *w)
     case 9:
         if (*(int *)(w + 0x38) != 0) {
             register float *d2p __asm__("$16");
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "sqc2 vf7, 0x0(%2)\n"
-                                 : : "r"(w + 0x590), "r"(w + 0x5A0), "r"(L.d1) : "memory");
+            vu0_sub4(L.d1, w + 0x590, w + 0x5A0);
             d2p = L.d2;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vsub.xyzw vf7, vf5, vf6\n"
-                                 "sqc2 vf7, 0x0(%2)\n"
-                                 : : "r"(w + 0x5B0), "r"(w + 0x590), "r"(d2p) : "memory");
+            vu0_sub4(d2p, w + 0x5B0, w + 0x590);
             *(int *)&L.d1[1] = 0;
             *(int *)&L.d2[1] = 0;
-            NORM(L.d1);
-            NORM(d2p);
+            vu0_unit3(L.d1);
+            vu0_unit3(d2p);
             GetDifferencialQuaternionWithNoRegularize(L.q, &ZUnitVector, L.d1, &YUnitVector);
             ROTATE(d2p, L.q);
             if (0.0f < L.d2[0])
@@ -4430,25 +3944,6 @@ static void func_000A7908(char *o)
     }
 }
 
-static inline float distanceXYZ(Vec4 *a, Vec4 *b)
-{
-    float len;
-
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vsqrt Q, vf7w\n"
-                         "vwaitq\n"
-                         "cfc2 $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len) : "r"(a), "r"(b) : "$2");
-    return len;
-}
-
 static inline char conjugateChar(Vec4 *out, Vec4 *q)
 {
     __asm__ __volatile__("lqc2 vf11, 0x0(%1)\n"
@@ -4496,21 +3991,6 @@ static inline void quatRotateSelf(Vec4 *vec0, Vec4 *quat0)
     __asm__ __volatile__("sqc2 vf10, 0x0(%0)\n" : : "r"(vec) : "memory");
 }
 
-static inline void applyMatrix(void *out, void *m, void *v)
-{
-    __asm__ __volatile__("lqc2 vf8, 0x0(%2)\n"
-                         "lqc2 vf14, 0x0(%1)\n"
-                         "lqc2 vf15, 0x10(%1)\n"
-                         "lqc2 vf16, 0x20(%1)\n"
-                         "lqc2 vf17, 0x30(%1)\n"
-                         "vmulax.xyzw ACC, vf14, vf8x\n"
-                         "vmadday.xyzw ACC, vf15, vf8y\n"
-                         "vmaddaz.xyzw ACC, vf16, vf8z\n"
-                         "vmaddw.xyzw vf10, vf17, vf8w\n"
-                         "sqc2 vf10, 0x0(%0)\n"
-                         : : "r"(out), "r"(m), "r"(v));
-}
-
 /* Turns the body so that point follows the target around origin. */
 static int func_000A7C90(Vec4 *out, Vec4 *last, Vec4 *target, Vec4 *origin, Vec4 *point)
 {
@@ -4527,33 +4007,33 @@ static int func_000A7C90(Vec4 *out, Vec4 *last, Vec4 *target, Vec4 *origin, Vec4
     float ang;
     Vec4 *piq;
 
-    dist = distanceXYZ(target, origin);
+    dist = vu0_dist3(target, origin);
     dist2 = dist;
     org.q = origin->q;
-    subXYZ(&a, target, origin);
-    subXYZ(&b, point, origin);
+    vu0_sub3(&a, target, origin);
+    vu0_sub3(&b, point, origin);
     a.f[1] = 0.0f;
     b.f[1] = 0.0f;
-    normalize3(&a);
-    normalize3(&b);
-    d = dotXYZ(&a, &b);
+    vu0_unit3(&a);
+    vu0_unit3(&b);
+    d = vu0_dot3(&a, &b);
     if (d < -0.9848077f)
         return 0;
     GetDifferencialQuaternionWithNoRegularize(&q, &ZUnitVector, &a, &YUnitVector);
     piq = &iq;
     conjugateChar(piq, &q);
     quatRotateSelf(&b, &q);
-    vscale4(&p, &ZUnitPointInv, dist2);
+    vu0_scale4(&p, &ZUnitPointInv, dist2);
     p.f[3] = 1.0f;
     ang = ((3.1415926f - iosGetACosfExact(d)) / 3.1415926f) * 20.0f;
     iosRotMatrixY(m, (b.f[0] < 0.0f ? -ang : ang) * 0.017453293f);
-    applyMatrix(&p, m, &p);
+    vu0_apply(&p, m, &p);
     *(int *)&out->f[1] = 0;
     out->f[3] = 1.0f;
     *(int *)&out->f[2] = 0;
     out->f[0] = p.f[0] * dist / -p.f[2];
     quatRotatePinned(out, piq, out);
-    addXYZ(out, &org, out);
+    vu0_add3(out, &org, out);
     last->q = target->q;
     return 1;
 }
@@ -4593,58 +4073,9 @@ static inline void quatRotateVecTwice(Vec4 *out, Vec4 *quat, Vec4 *vec)
                          "sqc2 vf10, 0x0(%0)\n" : : "r"(out) : "memory");
 }
 
-static inline void vecScale(Vec4 *out, Vec4 *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
-
-static inline float dist3(Vec4 *a, Vec4 *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         ".word 0x4BA703BD\n"
-                         "vwaitq\n"
-                         "cfc2.ni $2, $vi22\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2", "memory");
-    return d;
-}
-
-static inline float xzDistSq(Vec4 *a, Vec4 *b)
-{
-    float d;
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(d) : "r"(a), "r"(b) : "$2");
-    return d;
-}
-
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float slope(Vec4 *a, Vec4 *b)
 {
-    float d = dist3(a, b);
+    float d = vu0_dist3b(a, b);
 
     return (a->f[1] - b->f[1]) / d;
 }
@@ -4663,9 +4094,9 @@ static inline int probeGround(Vec4 *out, Vec4 *from, Vec4 *to, float minSlope)
 
 static inline void setTargets(MoveKite *w)
 {
-    addXYZ(&w->x590, &w->x600, &w->x5D0);
-    addXYZ(&w->x5A0, &w->x680, &w->x5E0);
-    addXYZ(&w->x5B0, &w->x640, &w->x5D0);
+    vu0_add3(&w->x590, &w->x600, &w->x5D0);
+    vu0_add3(&w->x5A0, &w->x680, &w->x5E0);
+    vu0_add3(&w->x5B0, &w->x640, &w->x5D0);
 }
 
 /* Puts pos on the line from a to b as seen from above, at the height the line has there. */
@@ -4685,8 +4116,8 @@ static inline void projectOnLine(Vec4 *out, Vec4 *pos, Vec4 *a, Vec4 *b, float y
     flatA.f[1] = height;
     flatB.f[1] = height;
     AI_GetHitPosPerpendicular(&hit, pos, &flatA, &flatB, 1);
-    whole = dist3(&flatA, &flatB);
-    part = dist3(&hit, &flatB);
+    whole = vu0_dist3b(&flatA, &flatB);
+    part = vu0_dist3b(&hit, &flatB);
     hit.f[1] = AI_GetInterRatio(part, height, whole, b->f[1], a->f[1]);
     out->q = hit.q;
 }
@@ -4732,17 +4163,17 @@ static void func_000A8018(MoveKite *w)
     quatRotateVecTwice(&w->x230, me->quat, &ZUnitVector);
     w->x240.q = w->x230.q;
     w->x240.f[1] = 0.0f;
-    normalizeInto(&w->x240, &w->x240);
-    conjugate(&w->x250, me->quat);
-    subXYZ(&w->x340, tgt->pos, &w->x330);
+    vu0_normalize3(&w->x240, &w->x240);
+    vu0_quatConj(&w->x250, me->quat);
+    vu0_sub3(&w->x340, tgt->pos, &w->x330);
     if (gcGlobalVar.dt > 0.0f)
-        vecScale(&w->x340, &w->x340, 1.0f / gcGlobalVar.dt);
+        vu0_scale4(&w->x340, &w->x340, 1.0f / gcGlobalVar.dt);
     else
-        clearQuat(&w->x340);
-    len = length3(&w->x340);
+        vu0_clear(&w->x340);
+    len = vu0_length3b(&w->x340);
     w->x324 = len;
     if (len > 50.0f) {
-        clearQuat(&w->x340);
+        vu0_clear(&w->x340);
         w->x324 = 0.0f;
     }
     func_000A7360(w);
@@ -4771,14 +4202,14 @@ static void func_000A8018(MoveKite *w)
             w->x5D0.f[0] = iosGetRandom();
             w->x5D0.f[1] = iosGetRandom();
             w->x5D0.f[2] = iosGetRandom();
-            vecScale(&w->x5D0, &w->x5D0, 2.0f);
-            subXYZ(&w->x5D0, &w->x5D0, &All1Vector);
-            normalizeInto(&w->x5D0, &w->x5D0);
-            vecScale(&w->x5D0, &w->x5D0, w->x20->x14);
+            vu0_scale4(&w->x5D0, &w->x5D0, 2.0f);
+            vu0_sub3(&w->x5D0, &w->x5D0, &All1Vector);
+            vu0_normalize3(&w->x5D0, &w->x5D0);
+            vu0_scale4(&w->x5D0, &w->x5D0, w->x20->x14);
             w->x5D0.f[3] = iosGetRandom();
             b->q = ((LayoutPose *)GetLayoutClass(self))->pos->q;
             func_000A1AC0(w, a, &w->x5D0, r);
-            addXYZ(c, &w->x640, &w->x5D0);
+            vu0_add3(c, &w->x640, &w->x5D0);
             w->x2A0 = 0;
             w->x29C = 3.0f;
         }
@@ -4790,7 +4221,7 @@ static void func_000A8018(MoveKite *w)
         LayoutPose *obj = GetLayoutClass(self);
 
         range *= range;
-        if (!(xzDistSq(&w->x590, obj->pos) <= range))
+        if (!(vu0_distSq(&w->x590, obj->pos) <= range))
             ((void (*)(Vec4 *, Vec4 *, void *, Vec4 *, Vec4 *))func_000A7C90)(&w->x590, &w->x5A0, &w->x780, &w->x590, &w->x5B0);
         }
     } else if (w->x274 == 12) {
@@ -4861,7 +4292,7 @@ static void func_000A8018(MoveKite *w)
     } else if (w->x274 != 14) {
         setTargets(w);
     }
-    addXYZ(&s40, &w->x600, &w->x5D0);
+    vu0_add3(&s40, &w->x600, &w->x5D0);
     if (w->x40 == 0 || !(w->x20->xF4 > 0.0f)) {
         if (w->x0 == 6) {
             w->x79C = farthestHeight;
@@ -4893,7 +4324,7 @@ static void func_000A8018(MoveKite *w)
     {
         float t = slope(&w->x590, &w->x5A0);
 
-        w->x588 = fsqrt(1.0f - t * t);
+        w->x588 = vu0_sqrt(1.0f - t * t);
     }
 }
 
@@ -5161,7 +4592,7 @@ static inline void motionStep(Vec4 *out, float rate)
         scale = one / ((rate - one) * 1.0f + one);
     else
         scale = one / ((rate - one) * 1.0f + one);
-    vscale4(out, GetCharacterClass(me) + 0x9E0, scale);
+    vu0_scale4(out, GetCharacterClass(me) + 0x9E0, scale);
 }
 
 /* Moves an object by a velocity, its own velocity and the motion's step, no higher than `top`. */
@@ -5171,13 +4602,13 @@ static inline void moveObject(char *layout, Vec4 *own, Vec4 *velocity, Vec4 *mot
     Vec4 step;
     Vec4 walk;
 
-    vscale4(&step, own, gcGlobalVar.dt);
-    vscale4(&fly, velocity, gcGlobalVar.dt);
+    vu0_scale4(&step, own, gcGlobalVar.dt);
+    vu0_scale4(&fly, velocity, gcGlobalVar.dt);
     rotateTo(&step, &step, P(layout, 0x13C));
     rotateTo(&walk, motion, P(layout, 0x13C));
-    vadd3(&step, &step, &walk);
-    vadd3(&step, &step, &fly);
-    vadd3(P(layout, 0x134), P(layout, 0x134), &step);
+    vu0_add3(&step, &step, &walk);
+    vu0_add3(&step, &step, &fly);
+    vu0_add3(P(layout, 0x134), P(layout, 0x134), &step);
     if (F(P(layout, 0x134), 4) >= top)
         F(P(layout, 0x134), 4) = top;
 }
@@ -5206,7 +4637,7 @@ static void func_000A92A0(char *w)
     if (rate < 0.1f)
         rate = 0.1f;
     SCRSetCharaMotionPlaySpeedRatioDirect(me, rate);
-    updateBank(w, vlen(w + 0x2E0), (float *)(w + 0x308), F(P(w, 0x20), 0xB8), F(w, 0x2F4));
+    updateBank(w, vu0_length3b(w + 0x2E0), (float *)(w + 0x308), F(P(w, 0x20), 0xB8), F(w, 0x2F4));
     bank = withRoom(1.0995573f, F(w, 0x308), w);
     if (I(w, 0) == 6) {
         F(w, 0x8D4) += (bank - F(w, 0x8D4)) * 3.0f * gcGlobalVar.dt;
@@ -5226,7 +4657,7 @@ static void func_000A92A0(char *w)
         moveObject(layout, &ZeroVector, &velocity, &motion, F(w, 0x79C));
     }
     pos = P(GetLayoutClass(me), 0x134);
-    vadd3(pos, pos, w + 0x8E0);
+    vu0_add3(pos, pos, w + 0x8E0);
 }
 
 /* Main loop of the kite actor. */
@@ -5428,10 +4859,10 @@ static inline void initLayout(char *q, s128 *pos)
     I(q, 0x24) = 0;
     I(q, 0x28) = 1;
     Q(q, 0x50) = *pos;
-    clearQuat(q + 0x60);
-    clearQuat(q + 0x70);
-    clearQuat(q + 0x80);
-    clearQuat(q + 0x90);
+    vu0_clear(q + 0x60);
+    vu0_clear(q + 0x70);
+    vu0_clear(q + 0x80);
+    vu0_clear(q + 0x90);
     AI_SetAnimalLayout(q + 0x30, pos, 420.0f, 40.0f);
 }
 
@@ -5482,9 +4913,9 @@ static void func_000AA150(char *p)
     I(p, 0x29C) = 0;
     I(p, 0x2A0) = 0;
     I(p, 0x7B4) = 0;
-    clearQuat(p + 0x2B0);
-    clearQuat(p + 0x2C0);
-    clearQuat(p + 0x2D0);
+    vu0_clear(p + 0x2B0);
+    vu0_clear(p + 0x2C0);
+    vu0_clear(p + 0x2D0);
     I(p, 0x7C0) = 0;
     F(p, 0x30C) = 1.0f;
     F(p, 0x310) = 1.0f;
@@ -5493,7 +4924,7 @@ static void func_000AA150(char *p)
     w = GetLayoutClass((void *)I(p, 0x24));
     Q(p, 0x350) = **(s128 **)(w + 0x13C);
     Q(p, 0x330) = **(s128 **)(w + 0x134);
-    clearQuat(p + 0x340);
+    vu0_clear(p + 0x340);
     I(p, 0x324) = 0;
     I(p, 0x360) = 0;
     Kite_InitKitePathPoint(p + 0x600);
@@ -5560,7 +4991,7 @@ static void func_000AA150(char *p)
     I(q, 0x40) = 0;
     I(q, 0x3C) = 1;
     I(q, 0x44) = 0;
-    clearQuat(q + 0x50);
+    vu0_clear(q + 0x50);
     I(p, 0x48) = (int)th;
 }
 
@@ -5717,7 +5148,7 @@ int KiteInitFunc(float *pos, void *a1, void *a2, SpawnParam *p, int force)
     }
     s = types[p->type].scale;
     AI_GetRandomCylinderOfs(ofs, rmin * s, rmin, rmax * s, rmax);
-    vecAddXYZ(pos, pos, ofs);
+    vu0_add3(pos, pos, ofs);
     return ret;
 }
 
@@ -5752,15 +5183,15 @@ static int func_000AAC20(char *w, float a, float c, float b)
         y = y < 0.0f ? -170.0f : 170.0f;
     SetQuaternionByAxisRotateVWithNoRegularize(q0, (short)(int)(y * 32768.0f / 180.0f), &YUnitVector);
     SetQuaternionByAxisRotateVWithNoRegularize(q1, (short)(int)(r * 32768.0f / 3.1415926f), &ZUnitVector);
-    quatMul(q2, q0, w + 0x2A0);
+    vu0_quatMul(q2, q0, w + 0x2A0);
     AI_GetYRotQuaternion(q3, q2);
     if (c != 0.0f) {
         SetQuaternionByAxisRotateVWithNoRegularize(q4, (short)(int)(c * 32768.0f / 3.1415926f), &XUnitVector);
-        quatMul(q2, q4, q1);
+        vu0_quatMul(q2, q4, q1);
     } else {
         *(s128 *)q2 = *(s128 *)q1;
     }
-    quatMul(q2, q3, q2);
+    vu0_quatMul(q2, q3, q2);
     *(s128 *)(w + 0x2A0) = *(s128 *)q2;
     **(s128 **)(lay + 0x13C) = *(s128 *)(w + 0x2A0);
     return 1;
@@ -6001,7 +5432,7 @@ static void func_000AB478(char *w)
         f = (1.0f - (*(float *)(w + 0x1B0) + 1.0f) * 0.25f) * d * 3.0f * *(float *)(w + 0x2D8);
         quatRotateMem(&v, *(float **)(GetLayoutClass(*(int *)(w + 0x28)) + 0x13C), &ZUnitVector);
         v.f[1] = 0.0f;
-        normalizeXYZ(v.f, v.f);
+        vu0_normalize3(v.f, v.f);
         quatRotateMem(&v, (float *)(w + 0x2B0), &v);
         __asm__ volatile("");
         t = 1.0f - (v.f[2] + (cur = 1.0f)) * 0.5f; /* 1.0f through cur (permuter find) */
@@ -6206,8 +5637,8 @@ static void func_000ABE28(AimWork *w)
     quatRotateBothPinned(&w->dir, &w->quat, &ZUnitVector);
     w->flat.q = w->dir.q;
     ((int *)&w->flat)[1] = 0;
-    normalizeXYZ(&w->flat, &w->flat);
-    conjugate(&w->iquat, &w->quat);
+    vu0_normalize3(&w->flat, &w->flat);
+    vu0_quatConj(&w->iquat, &w->quat);
 
     AI_GetSmallAnimalAIParam(w->p40, myLayout->pos, selfLayout->pos, &w->iquat, &w->dir, &w->flat);
     if (w->hasFirst == 0) {
@@ -6241,7 +5672,7 @@ static inline void takeOff(char *w)
     Vec4 step;
 
     dt = dt == 0.0f ? 0.03f : dt;
-    vscale4(&step, character + 0x9E0, 1.0f / dt);
+    vu0_scale4(&step, character + 0x9E0, 1.0f / dt);
     Q(w, 0x2F0) = step.q;
     Q(w, 0x300) = ZeroVector.q;
     I(w, 0x26C) = 9;
@@ -6290,7 +5721,7 @@ static inline void applyMove(char *w, int me, void *velocity, void *drift)
     motion = GetCharacterClass(me) + 0x9E0;
     layout = GetLayoutClass(isysGetThisSubThread());
     rotateTo(&v, drift, w + 0x2B0);
-    vadd3(&step, velocity, &v);
+    vu0_add3(&step, velocity, &v);
     if (step.f[0] < 0.0f ? step.f[0] < -1.0f : step.f[0] > 1.0f)
         step.f[0] = step.f[0] < 0.0f ? -1.0f : 1.0f;
     x = step.f[2];
@@ -6302,9 +5733,9 @@ static inline void applyMove(char *w, int me, void *velocity, void *drift)
         step.f[2] = 12.0f;
     rotateTo(&step, &step, w + 0x2A0);
     rotateTo(&walk, motion, w + 0x2A0);
-    vscale4(&step, &step, gcGlobalVar.dt);
-    vadd3(&step, &step, &walk);
-    vadd3(P(layout, 0x134), P(layout, 0x134), &step);
+    vu0_scale4(&step, &step, gcGlobalVar.dt);
+    vu0_add3(&step, &step, &walk);
+    vu0_add3(P(layout, 0x134), P(layout, 0x134), &step);
 }
 
 /* Main loop of the special kite. */

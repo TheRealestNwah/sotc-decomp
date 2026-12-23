@@ -159,8 +159,6 @@
   "src/xff/MANAGER/particle_manager.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/pendulum.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/ptclman.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/ptclmanBuildMatPacket.c": ["-fno-strict-aliasing"],
-  "src/xff/MANAGER/ptclmanBuildVtxPacket.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/reflection.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/rootfitting.c": ["-fno-strict-aliasing"],
   "src/xff/MANAGER/script_animation.c": ["-fno-strict-aliasing"],
