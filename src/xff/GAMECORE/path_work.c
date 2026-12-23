@@ -1,5 +1,6 @@
 /* User path work: passage list building over the four path tables, node search, attainment setters and
  * event lines. */
+#include "object_class.h"
 #include "gamecore/path_work.h"
 #include "vu0.h"
 
@@ -45,8 +46,8 @@ extern int memcmp(const void *, const void *, unsigned int);
 extern void InitTwoWayLink(void *, void *);
 extern int DeleteTwoWayLink(void *);
 extern void AddTwoWayLinkNext(void *, void *);
-extern char *GetCharacterClass(int);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(int);
+extern ObjLayout *GetLayoutClass(void *);
 extern int GetStageAreaNumberByPos(void *);
 extern int SCRGetFirstObj(void *);
 extern void **isysGroupForFirst(void *, int);
@@ -203,7 +204,7 @@ void createUserPathWork(int owner, PathWork *work, int idx, float x, float z)
  * the execPointListSort call fixes that call's delay slot. */
 void updateUserPathWork(int owner, PathWork *w)
 {
-    char *cls = GetCharacterClass(owner);
+    ObjCharacter *cls = GetCharacterClass(owner);
     int pa, pb;
 
     w->x400 = 0;
@@ -211,8 +212,8 @@ void updateUserPathWork(int owner, PathWork *w)
     w->prevPos.q = (*(u128 *)((char *)w + 0x0));
     w->x42C = -1;
     w->x430 = -1;
-    w->pos.q = *(u128 *)*(int *)(cls + 0x134);
-    vu0_axisZ((char *)&w->heading, *(void **)(cls + 0x13C));
+    w->pos.q = *(u128 *)*(int *)((char *)cls + 0x134);
+    vu0_axisZ((char *)&w->heading, (void *)cls->worldQuat);
     w->x3AC = w->x3A8;
     w->x3A8 = GetStageAreaNumberByPos(w);
     setDataHeaderFromAreaIdx(w);
@@ -266,11 +267,11 @@ void updateUserPathWork(int owner, PathWork *w)
             id = 0;
         }
         if (id != 0) {
-            char *c2 = GetCharacterClass(id);
+            ObjCharacter *c2 = GetCharacterClass(id);
             Vec4 v;
-            vu0_add4(v.f, *(void **)(c2 + 0x134), (char *)&w->offset);
+            vu0_add4(v.f, (void *)c2->worldPos, (char *)&w->offset);
             v.f[3] = 1.0f;
-            if ((w->type != 1 || *(char *)(c2 + 0x10C0) != 0) && memcmp(&w->lastGoal, v.f, 0xC) != 0) {
+            if ((w->type != 1 || *(char *)((char *)c2 + 0x10C0) != 0) && memcmp(&w->lastGoal, v.f, 0xC) != 0) {
                 w->update = 1;
                 (*(u128 *)((char *)w + 0x60)) = v.q;
                 w->useTemp = 0;
@@ -1078,8 +1079,8 @@ static int func_000F4AC0(char *w, int owner)
                 W(int, 0x80) = a->point;
                 W(int, 0x84) = a->area;
                 if (W(int, 0xE0) == 0) {
-                    char *cls = GetCharacterClass(owner);
-                    if (*(int *)(cls + 0x750) != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner) + 0x3D10) && W(int, 0x380) != 0)
+                    ObjCharacter *cls = GetCharacterClass(owner);
+                    if (cls->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(owner) + 0x3D10) && W(int, 0x380) != 0)
                         ((Passage *)getPassageWork(w, 0))->x18 = 1;
                 }
             }
@@ -2023,7 +2024,7 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
     PathSet *ps = &B_001A57E8[g->type];
     char *found = 0;
     int pass;
-    char *cls = GetLayoutClass(layout);
+    ObjLayout *cls = GetLayoutClass(layout);
     int i;
     unsigned int j;
     s128 tmp[5];
@@ -2036,7 +2037,7 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
                 continue;
             for (j = 0; j < *(int *)a->deads;) {
                 char *pt = getDeadPointData(a->deads, j);
-                float d = vu0_distSq(*(void **)(cls + 0x134), pt);
+                float d = vu0_distSq((void *)cls->worldPos, pt);
 
                 j++;
                 if (d < best && d < radius * radius && id == *(short *)(pt + 0x18)) {
@@ -2047,7 +2048,7 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
                     __asm__("");
                     __asm__("");
                     ok = 0;
-                    if (pass != 2 || func_000FACB0(tmp, *(void **)(cls + 0x134), pt, getPathColiGroupByType(g->type),
+                    if (pass != 2 || func_000FACB0(tmp, (void *)cls->worldPos, pt, getPathColiGroupByType(g->type),
                                                    func_000FAEC8(g), pathJudgeFunc) == 0)
                         ok = 1;
                     __asm__("" : : "f"(radius));
@@ -2067,8 +2068,8 @@ int getDeadPosAndQuaternion(int layout, PathWork *g, s128 *outPos, s128 *outQ, i
             __asm__("");
             *outPos = *(s128 *)found;
             first = 0;
-            *outQ = **(s128 **)(cls + 0x13C);
-            vu0_axisZ(&tmp[0], *(void **)(cls + 0x13C));
+            *outQ = *(s128 *)cls->worldQuat;
+            vu0_axisZ(&tmp[0], (void *)cls->worldQuat);
             ang = (short *)(found + 0x10);
             for (k = 0; k < 4; k++) {
                 float deg;
@@ -2240,7 +2241,7 @@ static void func_000F7908(PathWork *g, int obj)
     Vec4 q;
     Vec4 m[4];
     Vec4 o1, o2;
-    char *cls;
+    ObjCharacter *cls;
     int hit;
 
     if (g->type != 1)
@@ -2251,8 +2252,8 @@ static void func_000F7908(PathWork *g, int obj)
     hit = 0;
     t.q = listAt(g, 0)->pos.q;
     t.f[1] = g->pos.f[1];
-    ReconstructCollisionEdgeLinkDBVWallFinder(*(int *)(cls + 0xE40), cls + 0xE20);
-    if (ClipEdgeLinkDBFinder(&h, g, &t, *(int *)(cls + 0xE40), 3.0f) == 0)
+    ReconstructCollisionEdgeLinkDBVWallFinder(cls->edgeLinkDB, cls->finder);
+    if (ClipEdgeLinkDBFinder(&h, g, &t, cls->edgeLinkDB, 3.0f) == 0)
         return;
     vu0_sub4(&dir, &t, g);
     vu0_normalize3(&dir, &dir);
@@ -2261,7 +2262,7 @@ static void func_000F7908(PathWork *g, int obj)
     } else {
         vu0_cross(&side, &dir, &YUnitVector);
         vu0_normalize3(&side, &side);
-        scaleViaV1(&side, &side, *(float *)(cls + 0x3E4));
+        scaleViaV1(&side, &side, *(float *)((char *)cls + 0x3E4));
         a1.q = g->pos.q;
         b1.q = t.q;
         a2.q = g->pos.q;
@@ -2270,8 +2271,8 @@ static void func_000F7908(PathWork *g, int obj)
         vu0_add4(&b1, &b1, &side);
         vu0_sub4(&a2, &a2, &side);
         vu0_sub4(&b2, &b2, &side);
-        r.i[0] = ClipEdgeLinkDBFinder(&h1, &a1, &b1, *(int *)(cls + 0xE40), 3.0f);
-        r.i[1] = ClipEdgeLinkDBFinder(&h2, &a2, &b2, *(int *)(cls + 0xE40), 3.0f);
+        r.i[0] = ClipEdgeLinkDBFinder(&h1, &a1, &b1, cls->edgeLinkDB, 3.0f);
+        r.i[1] = ClipEdgeLinkDBFinder(&h2, &a2, &b2, cls->edgeLinkDB, 3.0f);
         if (r.i[0] != 0 && r.i[1] != 0) {
             GetQuaternionByAxisDirZY(&q, &dir, &YUnitVector);
             quatToMatrixZeroPos(m, &q);
@@ -2309,8 +2310,8 @@ static void func_000F7908(PathWork *g, int obj)
         g->goalPoint = I(g, 0x41C);
         g->goalArea = I(g, 0x420);
         if (g->attainMode == 0) {
-            char *c = GetCharacterClass(obj);
-            if (*(int *)(c + 0x750) != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(obj) + 0x3D10)) {
+            ObjCharacter *c = GetCharacterClass(obj);
+            if (c->controlMode != _getStopCtrlModeBaseMoveWork(getSCRDataCtrlWork(obj) + 0x3D10)) {
                 if (g->count != 0)
                     ((Passage *)getPassageWork(g, 0))->x18 = 1;
             }
@@ -2394,7 +2395,7 @@ typedef union {
 
 void resetUserPathWork(int obj, PathWork *w)
 {
-    char *cc = GetCharacterClass(obj);
+    ObjCharacter *cc = GetCharacterClass(obj);
     int area;
 
     *(int *)&w->count = 0;
@@ -2423,10 +2424,10 @@ void resetUserPathWork(int obj, PathWork *w)
     w->attainMode = 0;
     w->mode = -1;
     w->x3A4 = -1;
-    w->pos.q = *((Word *)(cc + 0x134))->v;
-    w->prevPos.q = *((Word *)(cc + 0x134))->v;
-    vu0_axisZ((char *)&w->heading, ((Word *)(cc + 0x13C))->v);
-    area = GetStageAreaNumberByPos(*(void **)(cc + 0x134));
+    w->pos.q = *((Word *)((char *)cc + 0x134))->v;
+    w->prevPos.q = *((Word *)((char *)cc + 0x134))->v;
+    vu0_axisZ((char *)&w->heading, ((Word *)((char *)cc + 0x13C))->v);
+    area = GetStageAreaNumberByPos((void *)cc->worldPos);
     w->x3A8 = area;
     w->x3AC = area;
     setDataHeaderFromAreaIdx(w);
@@ -2600,7 +2601,7 @@ void setAttainmentObj(PathWork *w, void *obj)
     }
     *(void **)&w->target = obj;
     if (obj != 0) {
-        AddTwoWayLinkNext(GetLayoutClass(obj) + 0x118, w->link);
+        AddTwoWayLinkNext((char *)GetLayoutClass(obj) + 0x118, w->link);
         w->linked = 1;
     }
     w->useTemp = 0;
@@ -2732,7 +2733,7 @@ void setAttainmentObjAndDir(PathWork *a, void *obj, Vec4 *dir)
         }
         a->target = (int)obj;
         if (obj != 0) {
-            AddTwoWayLinkNext(GetLayoutClass(obj) + 0x118, a->link);
+            AddTwoWayLinkNext((char *)GetLayoutClass(obj) + 0x118, a->link);
             a->linked = 1;
         }
         a->useTemp = 0;
@@ -2760,7 +2761,7 @@ void setAttainmentObjAndOffset(PathWork *a, int target, Vec4 *offset)
     }
     a->target = target;
     if (target != 0) {
-        AddTwoWayLinkNext(GetLayoutClass((void *)target) + 0x118, a->link);
+        AddTwoWayLinkNext((char *)GetLayoutClass((void *)target) + 0x118, a->link);
         a->linked = 1;
     }
     a->useTemp = 0;

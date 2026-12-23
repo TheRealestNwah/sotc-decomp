@@ -1,4 +1,5 @@
 /* Scripted turn input: when the character's turn setup (cc+0x1C0, int +0x74 degrees) is nonzero and the work struct's +4 flag is clear, builds the layout's matrix (quaternion +0x13C, position +0x134), inverts it in place, transforms the input vector, flattens y, normalises, takes atan2(x, z) and asks calcProgRotRatio for the turn rate; with a nonzero rate and |angle| above the threshold it switches to ScriptCtrlDef_SCRGoR / SCRGoL and feeds SCRCharaTurnDirectInput (+/- rate). The register pins give the Original's allocation (zero in $f1, layout in a1, position and quaternion loaded into a0 and v0, matrix in v1). */
+#include "object_class.h"
 #include "vu0.h"
 
 typedef float Vec4[4] __attribute__((aligned(16)));
@@ -12,8 +13,8 @@ typedef union {
 extern char gcGlobalVar[];
 extern int *ScriptCtrlDef_SCRGoR;
 extern int *ScriptCtrlDef_SCRGoL;
-extern char *GetCharacterClass(void);
-extern char *GetLayoutClass(int);
+extern ObjCharacter *GetCharacterClass(void);
+extern ObjLayout *GetLayoutClass(int);
 extern float iosGetATan2fExact(float, float);
 extern float calcProgRotRatio(float, float, float, float, float);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
@@ -61,7 +62,7 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
 {
     Vec4 m[4];
     Vec4 v;
-    char *cc;
+    ObjCharacter *cc;
     register char *lay asm("$5");
     char *p;
     float ang;
@@ -69,7 +70,7 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
 
     cc = GetCharacterClass();
     lay = GetLayoutClass(obj);
-    p = *(char **)(cc + 0x1C0);
+    p = *(char **)(cc->anim);
     {
         register float z asm("$f1") = 0.0f;
 
@@ -78,13 +79,13 @@ int _sendProgramRotInput(int obj, char *w, float *vin, float thr)
     }
     if (*(int *)(w + 4) != 0)
         return 0;
-    { register float *pp asm("$4") = *(float **)(lay + 0x134); register float *qq asm("$2") = *(float **)(lay + 0x13C); quatPosToMatrix(m[0], qq, pp); }
+    { register float *pp asm("$4") = ((ObjLayout *)lay)->worldPos; register float *qq asm("$2") = ((ObjLayout *)lay)->worldQuat; quatPosToMatrix(m[0], qq, pp); }
     vu0_invert(m[0], m[0]);
     vu0_apply(v, m[0], vin);
     *(int *)&v[1] = 0;
     vu0_normalize3(v, v);
     ang = iosGetATan2fExact(v[0], v[2]);
-    r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(gcGlobalVar + 0x190), *(float *)(cc + 0x72C) * 0.017453294f, *(float *)(p + 0x78));
+    r = calcProgRotRatio(ang, (float)*(int *)(p + 0x74) * 0.017453294f, *(float *)(gcGlobalVar + 0x190), cc->turnRate * 0.017453294f, *(float *)(p + 0x78));
     if (r == 0.0f)
         return 1;
     if (thr < ang) {
