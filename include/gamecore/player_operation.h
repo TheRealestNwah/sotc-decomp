@@ -4,6 +4,7 @@
 #define GAMECORE_PLAYER_OPERATION_H
 
 #include "common.h"
+#include "gamecore/player_work.h"
 
 typedef union {
     s128 q;
@@ -360,7 +361,7 @@ extern FVec4 XUnitVector;
 extern FVec4 XUnitVectorInv;
 extern FVec4 YUnitVectorInv;
 extern FVec4 ZUnitVectorInv;
-extern void *GetSCRCharaAIWorkPtr(void *);
+extern PlayerWork *GetSCRCharaAIWorkPtr(void *);
 extern float getPlayerHp(void);
 extern void setPlayerHp(float);
 extern void addPlayerHp(float);
@@ -637,7 +638,7 @@ extern int dpcmp(long, double);
 
 void physicalOp(void);
 void nico_createPlayerParachute(int chara);
-void nico_player1(char *w);
+void nico_player1(PlayerWork *w);
 void SCRPlayerLandingRotateBounding(void *obj);
 void nico_playerstart(void);
 void SCRPlayerGetWeapon(int weapon);

@@ -8,7 +8,7 @@
 #include "gamecore/player_operation.h"
 
 extern void func_00076698(AccessWork *w);
-extern void func_00079220(void *ctx, char *c);
+extern void func_00079220(void *ctx, PlayerWork *c);
 extern void func_0007A8F0(void *obj, int old);
 static void func_0007D588(void *obj);
 static void T_0007D5B0(void *p);
@@ -157,11 +157,11 @@ void nico_playerRootReverseByZRot(void *obj)
 /* Motion shift callback: hands the held food item on to be eaten. */
 static void func_0007D588(void *obj)
 {
-    char *w = GetSCRCharaAIWorkPtr(obj);
-    int v = *(int *)(w + 0x148);
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
+    int v = *(int *)&w->foundItem;
 
-    *(int *)(w + 0x148) = 0;
-    *(int *)(w + 0x14C) = v;
+    w->foundItem = 0;
+    *(int *)&w->heldItem = v;
 }
 
 /* Motion shift callback: takes the pending omake item and grants it. */
@@ -194,36 +194,36 @@ static void T_0007D630(void)
 /* Motion shift callback: starts aiming the bow. */
 static void T_0007D648(void *obj)
 {
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
 
     func_00079220(obj, ai);
-    begin_nico_sight_on(ai + 0x190, obj, gcGlobalVar + 0x260, GetWeaponRange());
+    begin_nico_sight_on(ai->sightOn, obj, gcGlobalVar + 0x260, GetWeaponRange());
     func_000794E0(obj);
 }
 
 /* Motion shift callback: starts aiming the harpoon. */
 static void T_0007D6A8(void *obj)
 {
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
 
     func_00079220(obj, ai);
-    begin_nico_sight_on(ai + 0x190, obj, gcGlobalVar + 0x260, GetWeaponRange());
+    begin_nico_sight_on(ai->sightOn, obj, gcGlobalVar + 0x260, GetWeaponRange());
     func_00079978(obj);
 }
 
 /* Motion shift callback: releases the harpoon toward the aim target. */
 static void T_0007D708(void *obj)
 {
-  char *w = GetSCRCharaAIWorkPtr(obj);
+  PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
   HarpoonLws *h;
   float v[4];
   float *pos;
   void *new_var;
-  float *tgt = (float *) (w + 0x4A0);
-  { register float *p __asm__("$3") = (float *) (w + 0x30); /* pinned to the original's $v1 */
+  float *tgt = (float *)&w->nodePos;
+  { register float *p __asm__("$3") = (float *)&w->aimPos; /* pinned to the original's $v1 */
     __asm__("" : "+r"(p));
     vecSubNormalize(v, p, tgt); }
-  h = (HarpoonLws *) (w + 0x60);
+  h = (HarpoonLws *)&w->arrow;
   pos = h->b;
   if (pos != 0)
   {
@@ -261,7 +261,7 @@ static void T_0007D708(void *obj)
     h->a_own = 0;
   }
   func_00076698(w);
-  SCRSetupArrow1ByPlayer2(obj, *((int *) (w + 0x70)), v, tgt);
+  SCRSetupArrow1ByPlayer2(obj, w->weapon, v, tgt);
 }
 
 /* Motion shift callback: starts sending damage. */
@@ -329,13 +329,13 @@ static void T_0007D9D8(void *p)
 /* Motion shift callback: puts the weapon away for the empty hand. */
 static void T_0007DA20(void *obj)
 {
-    char *ai = GetSCRCharaAIWorkPtr(obj);
+    PlayerWork *ai = GetSCRCharaAIWorkPtr(obj);
     char *w;
     char *wl;
 
-    if (*(int *)(ai + 0x78) == 0)
+    if (ai->weaponObj == 0)
         return;
-    w = ai + 0x60;
+    w = (char *)&ai->arrow;
     if (*(void **)(w + 0x18) != 0) {
         isysRequestDeleteObj(*(void **)(w + 0x18));
         *(void **)(w + 0x18) = 0;
@@ -362,10 +362,10 @@ static void T_0007DB80(void)
 /* Motion shift callback: switches to weapon 1, the sword. */
 static void T_0007DBA0(void *obj)
 {
-    char *w = GetSCRCharaAIWorkPtr(obj);
-    int old = *(int *)(w + 0x70);
-    *(int *)(w + 0x7C) = 1;
-    *(int *)(w + 0x70) = 1;
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
+    int old = w->weapon;
+    w->nextWeapon = 1;
+    w->weapon = 1;
     setSelectWeapon(1);
     func_0007A8F0(obj, old);
 }
@@ -373,10 +373,10 @@ static void T_0007DBA0(void *obj)
 /* Motion shift callback: switches to weapon 8, the empty hand. */
 static void T_0007DBF0(void *obj)
 {
-    char *w = GetSCRCharaAIWorkPtr(obj);
-    int old = *(int *)(w + 0x70);
-    *(int *)(w + 0x7C) = 8;
-    *(int *)(w + 0x70) = 8;
+    PlayerWork *w = GetSCRCharaAIWorkPtr(obj);
+    int old = w->weapon;
+    w->nextWeapon = 8;
+    w->weapon = 8;
     setSelectWeapon(8);
     func_0007A8F0(obj, old);
 }
