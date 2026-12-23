@@ -856,11 +856,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                              : "=f"(len) : "r"(cam), "r"(look), "r"(&M.dir) : "$2", "memory");
         {
             float inv = 1.0f / len;
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "qmtc2.ni %1, vf6\n"
-                                 "vmulx.xyz vf5, vf5, vf6x\n"
-                                 "sqc2 vf5, 0x0(%0)\n"
-                                 : : "r"(&M.dir), "r"(inv) : "memory");
+            vu0_mulBy3(&M.dir, inv);
         }
         neg = -len;
         GAMEUTIL_get_yaw_pitch_by_direction(&y0, &p0, &M.dir);
@@ -871,16 +867,8 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
             float y = GAMEUTIL_increase_yaw(0, y0, yaw[i]);
             GAMEUTIL_get_direction_by_yaw_pitch(dp, y, GAMEUTIL_increase_pitch(0, 0, p0, pitch[i], 1.48352981f,
                 -1.48352981f));
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "qmtc2.ni %1, vf6\n"
-                                 "vmulx.xyz vf5, vf5, vf6x\n"
-                                 "sqc2 vf5, 0x0(%2)\n"
-                                 : : "r"(dp), "r"(neg), "r"(op) : "memory");
-            __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                                 "lqc2 vf6, 0x0(%1)\n"
-                                 "vadd.xyz vf5, vf5, vf6\n"
-                                 "sqc2 vf5, 0x0(%2)\n"
-                                 : : "r"(cam), "r"(op), "r"(c) : "memory");
+            vu0_scale3(op, dp, neg);
+            vu0_add3(c, cam, op);
             miss = checkHitRiding(M.dyn, &L.tgt, c, col, sub);
             if (miss == 1) {
                 best = i;
@@ -888,15 +876,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
             }
             {
                 float dd;
-                __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                                     "lqc2 vf6, 0x0(%2)\n"
-                                     "vsub.xyzw vf7, vf5, vf6\n"
-                                     "vmul.xyz vf7, vf7, vf7\n"
-                                     "vaddy.x vf7, vf7, vf7y\n"
-                                     "vaddz.x vf7, vf7, vf7z\n"
-                                     "qmfc2.ni $2, vf7\n"
-                                     "mtc1 $2, %0\n"
-                                     : "=f"(dd) : "r"(&L.tgt), "r"(M.dyn) : "$2");
+                dd = vu0_distSq(&L.tgt, M.dyn);
                 dist[i] = dd;
             }
         }
@@ -1506,11 +1486,7 @@ static void func_000DDD40(void *out, char *obj, float *prm, void *add, float rat
     s = doit_double_spring_interp_cntrl(obj + 0x90, 0, w, dt);
     set_param_double_spring_interp_common(obj, s * prm[0], s * prm[2], s * prm[1], -1.0f);
     r = doit_double_spring_interp_cntrl3D(obj, dst, opt, dt);
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vadd.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(add), "r"(r) : "memory");
+    vu0_add3(out, add, r);
 }
 
 static float func_000DE0A8(char *obj, int *prm0, char *cam, int forced, float dt)
@@ -2198,16 +2174,8 @@ float CAM_near_to_aim_pitch(int *direction, int clip, float from, float step, fl
 void CAM_get_camera_position_by_look_at(float *pos, float *dir, float *look_at, float dist)
 {
     float t[4] __attribute__((aligned(16)));
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "qmtc2 %2, vf06\n"
-                         "vmulx.xyz vf05, vf05, vf06x\n"
-                         "sqc2 vf05, 0(%0)\n"
-                         : : "r"(t), "r"(dir), "r"(-dist) : "memory");
-    __asm__ __volatile__("lqc2 vf05, 0(%1)\n"
-                         "lqc2 vf06, 0(%2)\n"
-                         "vadd.xyz vf05, vf05, vf06\n"
-                         "sqc2 vf05, 0(%0)\n"
-                         : : "r"(pos), "r"(look_at), "r"(t) : "memory");
+    vu0_scale3(t, dir, -dist);
+    vu0_add3(pos, look_at, t);
 }
 
 int CAM_get_camera_space_axisXY(float *x, float *y, float *dir, float rot)
@@ -2291,16 +2259,8 @@ void CAM_add_plane_offset_in_position(float *out, float *pos, float *dir, float 
 {
     float tmp[4] __attribute__((aligned(16)));
 
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
-                         "qmtc2 %2, vf06\n"
-                         "vmulx.xyz vf05, vf05, vf06x\n"
-                         "sqc2 vf05, 0x0(%0)\n"
-                         : : "r"(tmp), "r"(dir), "r"(scale) : "memory");
-    __asm__ __volatile__("lqc2 vf05, 0x0(%1)\n"
-                         "lqc2 vf06, 0x0(%2)\n"
-                         "vadd.xyz vf05, vf05, vf06\n"
-                         "sqc2 vf05, 0x0(%0)\n"
-                         : : "r"(out), "r"(pos), "r"(tmp) : "memory");
+    vu0_scale3(tmp, dir, scale);
+    vu0_add3(out, pos, tmp);
 }
 
 void CAM_get_mul_ratio_offset_per_axis(float *out, float *v, float *x, float *y, float *z,
@@ -3032,15 +2992,7 @@ static void func_000E1C38(NoiseWork *w, char *obj)
         w->x30 = **(u_long128 **)(GetLayoutClass(target) + 0x134);
     } else if (w->x2C == 1) {
         noise = GAMEUTIL_get_object_move_noise(target);
-        __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                             "lqc2 vf6, 0x0(%2)\n"
-                             "vsub.xyzw vf7, vf5, vf6\n"
-                             "vmul.xyz vf7, vf7, vf7\n"
-                             "vaddy.x vf7, vf7, vf7y\n"
-                             "vaddz.x vf7, vf7, vf7z\n"
-                             "qmfc2.ni $2, vf7\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(d) : "r"(*(float **)(GetLayoutClass(target) + 0x134)), "r"(&w->x30) : "$2");
+        d = vu0_distSq(*(float **)(GetLayoutClass(target) + 0x134), &w->x30);
         if (noise * noise <= d) {
             w->x2C = 0;
         }
