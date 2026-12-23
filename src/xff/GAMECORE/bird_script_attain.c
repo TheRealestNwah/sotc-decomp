@@ -133,7 +133,7 @@ void SCRFuncBirdInputRotateMotionKey(int chara, float limit)
     ctrl = getSCRDataCtrlWork(chara);
     layout = GetLayoutClass(chara);
     cc = GetCharacterClass(chara);
-    if (*(signed char *)((char *)cc + 0x360) != 0) {
+    if (cc->motionChanged != 0) {
         prop = 0.0f;
         analyzeMotionProperty(chara, *GetAnimationClass(chara), 1.0f, 0.0f, 0, 0, &prop);
         if (prop > 0.0f)

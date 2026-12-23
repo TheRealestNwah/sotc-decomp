@@ -53,7 +53,8 @@ typedef struct {
     char pad1A0[0x4];
     void *releaseArg; /* 0x1A4 */
     char *switches; /* 0x1A8 */
-    char pad1AC[0x8];
+    int cameraId; /* 0x1AC: extra camera to use while this is the boss */
+    char pad1B0[0x4];
     short nodeCount; /* 0x1B4 */
     char pad1B6[0x2];
     signed char accessSwitch; /* 0x1B8 */
@@ -163,7 +164,14 @@ typedef struct {
     void *skeleton; /* 0x358 */
     char fallDown; /* 0x35C */
     char fallDownPrev; /* 0x35D */
-    char pad35E[0x1A];
+    char pad35E[0x2];
+    signed char motionChanged; /* 0x360: in this frame */
+    char pad361[0x1];
+    signed char underwater; /* 0x362 */
+    char pad363[0xD];
+    short type; /* 0x370: 2 player, 3 horse, 4 boss */
+    char pad372[0x2];
+    float motionRate; /* 0x374 */
     int rootNode; /* 0x378 */
     char pad37C[0x4];
     float rootNodeQuat[4]; /* 0x380 */
@@ -171,13 +179,15 @@ typedef struct {
     float sphere[4]; /* 0x3B0 */
     char pad3C0[0x3C];
     int additionCount; /* 0x3FC */
-    char pad400[0x1C];
+    float wallSlope; /* 0x400: a steeper surface is a wall, in radians */
+    char pad404[0x18];
     int gazeCount; /* 0x41C */
     int positionMemoryCount; /* 0x420 */
     char pad424[0xC];
     void *lastRequest; /* 0x430 */
     float requestFrame; /* 0x434 */
-    char pad438[0x28];
+    int rootDyn; /* 0x438: MotRootDyn of the motion */
+    char pad43C[0x24];
     float baseRoot[4]; /* 0x460 */
     float motionQuat[4]; /* 0x470 */
     char pad480[0x10];
@@ -191,7 +201,11 @@ typedef struct {
     void *rootDynamics; /* 0x510 */
     char pad514[0x8];
     int fallDownTime; /* 0x51C */
-    char pad520[0xE];
+    char pad520[0x4];
+    float motionSpeed; /* 0x524: factor set by scripts */
+    char pad528[0x4];
+    char callbacksEnabled; /* 0x52C */
+    char pad52D[0x1];
     char additionsEnabled; /* 0x52E */
     signed char collisionEnabled; /* 0x52F */
     char pad530[0x3];
@@ -200,7 +214,10 @@ typedef struct {
     signed char shiftFuncCount; /* 0x53D */
     char pad53E[0x12];
     char shiftFuncs[0x20]; /* 0x550 */
-    char pad570[0x10];
+    float rootScale; /* 0x570: of the root movement in a motion */
+    float rootTurnScale; /* 0x574: of the root turn in a motion */
+    char *motion; /* 0x578 */
+    char pad57C[0x4];
     void *sphereArgument; /* 0x580 */
     void *sphereFunc; /* 0x584 */
     char pad588[0x28];
@@ -210,7 +227,9 @@ typedef struct {
     float rateMin; /* 0x5C8 */
     char pad5CC[0x16];
     signed char shiftable; /* 0x5E2 */
-    char pad5E3[0x12D];
+    char pad5E3[0xAD];
+    long parentAttr; /* 0x690: attribute of the surface it stands on or holds */
+    char pad698[0x78];
     float gazeQuat[4]; /* 0x710 */
     float interpLength; /* 0x720 */
     float interpRatio; /* 0x724 */
@@ -280,14 +299,16 @@ typedef struct {
     char padE10[0x10];
     char finder[0x14]; /* 0xE20 */
     float finderRadius; /* 0xE34 */
-    char padE38[0x8];
+    int *finderGroups; /* 0xE38: collision groups, by type */
+    int finderCount; /* 0xE3C */
     int edgeLinkDB; /* 0xE40 */
     char padE44[0xC];
     char edgeInfo[0x110]; /* 0xE50 */
     char padF60[0x10];
     char parentInfo[0x60]; /* 0xF70 */
     char interpInfo[0x20]; /* 0xFD0 */
-    char padFF0[0x90];
+    int touching; /* 0xFF0: another object */
+    char padFF4[0x8C];
     char demoOrient[0x14]; /* 0x1080 */
     void *demoStep; /* 0x1094 */
     char pad1098[0x8];
@@ -302,6 +323,8 @@ typedef struct {
     char pad10E8[0x14];
     void *extraPart[4]; /* 0x10FC */
     void *extraWork[4]; /* 0x110C */
+    char pad111C[0x24];
+    char *tuning; /* 0x1140 */
 } ObjCharacter;
 
 #endif /* OBJECT_CLASS_H */

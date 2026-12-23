@@ -572,9 +572,9 @@ void nico_leoBodyExpression(void *obj)
 {
     ObjCharacter *c = GetCharacterClass(obj);
     void *pp = (char *)c + 0x470;
-    int exp = *(int *)((char *)c + 0x338);
-    int a0 = *(int *)((char *)c + 0x358);
-    int a1 = *(int *)((char *)c + 0x2E8);
+    int exp = (int)c->positionMemory;
+    int a0 = (int)c->skeleton;
+    int a1 = (int)c->localQuats;
     float k = 12.0f;
     float fr = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_LEO_FRONT_RIGHT->bits >> 18) & 0xFFF);
     float fl = getexpressiondatapoint(exp, (MotRootHeightAdjustNodeDef_LEO_FRONT_LEFT->bits >> 18) & 0xFFF);
@@ -653,7 +653,7 @@ int SCRConditionSendDamageToCollisionObject(void *obj, int u1, int u2, int u3, l
     float len;
 
     coll = cc + 0xFF8;
-    if (*(int *)(cc + 0xFF0) != 0) {
+    if (((ObjCharacter *)cc)->touching != 0) {
         ok = 1;
         attr = *GetCollisionDBAttributeAdr(coll);
         if (mask != -1) {

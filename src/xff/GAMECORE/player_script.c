@@ -85,7 +85,7 @@ static inline int isTrue(long v)
 static inline void *getHorse(void *a)
 {
     void *h = ((ObjCharacter *)GetCharacterClass(a))->controlTarget;
-    if (h != a && *(short *)(GetCharacterClass(h) + 0x370) == 3)
+    if (h != a && ((ObjCharacter *)GetCharacterClass(h))->type == 3)
         return h;
     return 0;
 }
@@ -93,7 +93,7 @@ static inline void *getHorse(void *a)
 static inline void *get_horse(void *obj)
 {
     void *horse = ((ObjCharacter *)GetCharacterClass(obj))->controlTarget;
-    if (horse != obj && *(short *)(GetCharacterClass(horse) + 0x370) == 3)
+    if (horse != obj && ((ObjCharacter *)GetCharacterClass(horse))->type == 3)
         return horse;
     return 0;
 }
@@ -513,10 +513,10 @@ void playerWeaponChangeIconMax(void)
 int nico_playerCheckNippingWithHorseAndWall(int actor)
 {
     char *player = GetCharacterClass((void *)actor);
-    if (*(signed char *)(player + 0x535) && *(int *)(player + 0xFF0)) {
+    if (*(signed char *)(player + 0x535) && ((ObjCharacter *)player)->touching) {
         int horse = *(int *)(player + 0xFF8);
-        char *character = GetCharacterClass((void *)horse);
-        if (character && *(short *)(character + 0x370) == 3)
+        ObjCharacter *character = GetCharacterClass((void *)horse);
+        if (character && character->type == 3)
             return horse;
     }
     return 0;
@@ -635,7 +635,7 @@ int isWeaponTargetReady(void *object)
     layout = GetLayoutClass(object);
     distance = vu0_dist3(targetLayout->worldPos, layout->worldPos);
     if (distance < GetWeaponRange()) goto success;
-    if (!(*(unsigned long *)(GetCharacterClass(object) + 0x690) & 1UL)) goto fail;
+    if (!((unsigned long)((ObjCharacter *)GetCharacterClass(object))->parentAttr & 1UL)) goto fail;
 success:
     return 1;
 fail:

@@ -1,5 +1,6 @@
 /* The GAMECORE motion speed control Source group (MotSpdCtrl_Init .. MotSpdCtrl_Reset). */
 
+#include "object_class.h"
 #include "gamecore/motspdctrl.h"
 
 extern char *GetCharacterClass(void *);
@@ -24,14 +25,14 @@ int MotSpdCtrl_StartExt(MotSpd *m, void *obj, float spd)
         return 0;
     if (m->active == 0) {
         m->active = 1;
-        m->start = *(float *)(GetCharacterClass(obj) + 0x524);
+        m->start = ((ObjCharacter *)GetCharacterClass(obj))->motionSpeed;
         m->rot = 6.283185307179586f;
         m->dir = 0;
         return 1;
     }
     m->dir = 1;
     m->rot = 6.283185307179586f;
-    m->end = *(float *)(GetCharacterClass(obj) + 0x524);
+    m->end = ((ObjCharacter *)GetCharacterClass(obj))->motionSpeed;
     return 0;
 }
 
@@ -54,7 +55,7 @@ int MotSpdCtrl_SetSpeed(void *work, void *actor, float speed)
             if (*(unsigned char *)((char *)work + 0x10) != 0) {
                 return 0;
             }
-            *(float *)((char *)GetCharacterClass(actor) + 0x524) = speed;
+            ((ObjCharacter *)GetCharacterClass(actor))->motionSpeed = speed;
             result = 1;
         } while (0);
         return result;

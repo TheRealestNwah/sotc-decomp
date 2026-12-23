@@ -160,7 +160,7 @@ int GAMEUTIL_get_boss_interest_position(s128 *out, int mode)
                 }
             } else {
                 if (GAMEUTIL_get_node_posi_by_id(out, boss,
-                        GetSkeletonFocusNode(*(char **)(GetCharacterClass(boss) + 0x750) + 0x10)) == ok)
+                        GetSkeletonFocusNode(*(char **)&((ObjCharacter *)GetCharacterClass(boss))->controlMode + 0x10)) == ok)
                     return ok;
             }
         }
@@ -308,8 +308,8 @@ void GAMEUTIL_set_col_plane_info(ColPlaneInfo *cp, char *obj)
         int attr;
 
         if (parent != 0) {
-            char *cc = GetCharacterClass(parent);
-            int kind = cc != 0 ? *(short *)(cc + 0x370) : -1000000;
+            ObjCharacter *cc = GetCharacterClass(parent);
+            int kind = cc != 0 ? cc->type : -1000000;
             src = kind == 3 ? parent : obj;
         }
         attr = GAMEUTIL_get_parent_collision_attribute(&cp->attribute, src);
@@ -696,11 +696,11 @@ int GAMEUTIL_is_advance_near_dir_to_aim_position(float *base, float *a, float *b
 
 int GAMEUTIL_get_character_type(void *actor)
 {
-    char *c;
+    ObjCharacter *c;
     if (actor != 0) {
         c = GetCharacterClass(actor);
         if (c != 0)
-            return *(short *)(c + 0x370);
+            return c->type;
     }
     return -1000000;
 }
@@ -802,11 +802,11 @@ void *GAMEUTIL_get_player_obj(void)
 
 static inline int get_character_type(void *actor)
 {
-    char *c;
+    ObjCharacter *c;
     if (actor != 0) {
         c = GetCharacterClass(actor);
         if (c != 0)
-            return *(short *)(c + 0x370);
+            return c->type;
     }
     return -1000000;
 }
@@ -1507,7 +1507,7 @@ static int func_0000A898(s128 *out)
         ok = st > 0;
         if (st > 0) {
             if (GAMEUTIL_get_node_posi_by_id(out, boss,
-                    GetSkeletonFocusNode(*(char **)(GetCharacterClass(boss) + 0x750) + 0x14)) == ok) {
+                    GetSkeletonFocusNode(*(char **)&((ObjCharacter *)GetCharacterClass(boss))->controlMode + 0x14)) == ok) {
                 return ok;
             }
         }

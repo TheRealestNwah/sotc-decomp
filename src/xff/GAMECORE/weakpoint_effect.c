@@ -1075,7 +1075,7 @@ void demo_end(void)
     char *lc;
     int *m;
     int cam;
-    char *lay;
+    ObjLayout *lay;
     float f;
     int o;
 
@@ -1107,7 +1107,7 @@ void demo_end(void)
             + 0x10);
     else
         f = 1.0f;
-    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO_CAMERA + 4, *(int *)(lay + 0x134), th,
+    m[0] = PlayDemoCameraOrient(cam, SDemoStationedMotOriData_ENDDEMO_CAMERA + 4, (int)lay->worldPos, th,
                                 GameObject_DEMO_END_STARTER[2], f);
     begin_stream_lws_movie_playing_game_camera(get_game_camera(get_main_cameraman()));
     SG(PLAYER_A_DEMO, PLAYER);

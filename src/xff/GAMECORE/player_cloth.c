@@ -1017,10 +1017,10 @@ static int func_00081670(void *out, int layout)
         t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
 
     {
-        char *lc = GetLayoutClass(layout);
+        ObjLayout *lc = GetLayoutClass(layout);
         ok = 0;
         mtx = mtx0;
-        iosTransMatrixF(mtx, *(int *)(lc + 0x158) + 0x600, 0.15f, 0.0f, 0.0f);
+        iosTransMatrixF(mtx, (int)lc->matrices + 0x600, 0.15f, 0.0f, 0.0f);
     }
     __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
                          "vsubw.x vf25, vf0, vf0w\n"
@@ -1225,10 +1225,10 @@ static int func_00081E60(void *out, int layout)
         t5 __asm__("$13"), t6 __asm__("$14"), t7 __asm__("$15");
 
     {
-        char *lc = GetLayoutClass(layout);
+        ObjLayout *lc = GetLayoutClass(layout);
         ok = 0;
         mtx = mtx0;
-        iosTransMatrixF(mtx, *(int *)(lc + 0x158) + 0x400, -0.15f, 0.0f, 0.0f);
+        iosTransMatrixF(mtx, (int)lc->matrices + 0x400, -0.15f, 0.0f, 0.0f);
     }
     __asm__ __volatile__("lqc2 vf24, 0x30(%8)\n"
                          "vsubw.x vf25, vf0, vf0w\n"

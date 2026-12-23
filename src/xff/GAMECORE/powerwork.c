@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "gamecore/powerwork.h"
 
 typedef struct {
@@ -98,7 +99,7 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
         mode = 3;
         add = GetAnimationClass(obj)->speed * gcGlobalVar.dt * (100.0f / heap2);
     }
-    if (*(signed char *)(GetCharacterClass(obj) + 0x360) != 0) {
+    if (((ObjCharacter *)GetCharacterClass(obj))->motionChanged != 0) {
         if (jc) {
             if (jn)
                 goto skip;
@@ -109,7 +110,7 @@ int updatePowerWork(int obj, float heap, float heap2, float jump)
     }
     if (start) {
         B_00188608 += add;
-    } else if (cont && *(signed char *)(GetCharacterClass(obj) + 0x360) != 0) {
+    } else if (cont && ((ObjCharacter *)GetCharacterClass(obj))->motionChanged != 0) {
         B_00188608 += add;
         if (B_00188608 > 100.0f)
             B_00188608 = 100.0f;

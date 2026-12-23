@@ -433,7 +433,7 @@ int checkReadyPlayerCollision(void)
     Vec4 to;
     Vec4 pos;
     void *obj;
-    char *cc;
+    ObjCharacter *cc;
     int i;
     int j;
 
@@ -449,7 +449,7 @@ int checkReadyPlayerCollision(void)
             from.f[1] += 1000.0f;
             to.f[1] -= 1000.0f;
             cc = GetCharacterClass(obj);
-            if (ClipCollisionDirect(buf, from.f, to.f, (void *)(*(int *)(cc + 0xE38) + *(short *)((char *)GetCharacterClass(obj) + 0x370) * 4)) == 0
+            if (ClipCollisionDirect(buf, from.f, to.f, (void *)((int)cc->finderGroups + GetCharacterClass(obj)->type * 4)) == 0
                 || (nico_GetGeometryPointerAttr(buf) & 0x2000000) != 0)
                 return 0;
         }

@@ -93,7 +93,7 @@ long nico_GetCharacterParentGPAttr(void *actor, long mask)
 
     if (c->hasParent == 0)
         return 0;
-    return *(long *)((char *)c + 0x690) & mask;
+    return c->parentAttr & mask;
 }
 
 void *nico_GetPlayerCharacterRidingHorseObject(void *actor)
@@ -131,7 +131,7 @@ int nico_CheckCharacterGPColPlaneAttribute(void *actor, long mask, long val)
 
     if (c->hasParent != 0) {
         ret = 1;
-        if ((*(long *)((char *)c + 0x690) & mask) != val)
+        if ((c->parentAttr & mask) != val)
             ret = 0;
     }
     return ret;
@@ -167,9 +167,9 @@ void nico_StabCharacterRootRotationToXZ(void *obj)
 
     c[0x529] = 0;
     __asm__ __volatile__("sqc2 vf0, 0x0(%0)\n" : : "r"(c + 0x4B0) : "memory");
-    StabilizeToYRotQuaternion(*(float **)(c + 0x13C));
-    vu0_normalize4(*(float **)(c + 0x13C));
-    SetLayoutClassRootQuaternion(c, *(float **)(c + 0x13C));
+    StabilizeToYRotQuaternion(((ObjCharacter *)c)->worldQuat);
+    vu0_normalize4(((ObjCharacter *)c)->worldQuat);
+    SetLayoutClassRootQuaternion(c, ((ObjCharacter *)c)->worldQuat);
 }
 
 /* Turns the root rotation by -90 degrees about X. */

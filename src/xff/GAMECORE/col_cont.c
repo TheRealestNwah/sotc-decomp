@@ -49,7 +49,7 @@ void ColCont_Update(ColCont *c, int obj, int keep)
             }
         }
     } else {
-        c->status = *(long *)((char *)GetCharacterClass(obj) + 0x690);
+        c->status = GetCharacterClass(obj)->parentAttr;
     }
 }
 
@@ -129,7 +129,7 @@ int ColCont2_IsParentObj(ColCont2 *c, int obj)
     if (c->hasLink != 0) {
         linked = c->linked;
         if (linked != 0)
-            return obj == *(int *)((char *)GetLayoutClass(linked) + 0x1A4);
+            return obj == (int)GetLayoutClass(linked)->releaseArg;
     }
     return 0;
 }
