@@ -1,10 +1,5 @@
-/* NONMATCHING: 2 diffs (was 16). The first left-child test is written as
- * if (left < 0) callback; else recurse, with an empty asm before the
- * recursive call so the two index shifts aren't merged into the branch's
- * delay slot. Remaining: storing f2C, f28, f24 in that order gives the
- * Original's registers for the incoming stack arguments ($v1/$a1), but
- * the f24 store is then scheduled after f2C instead of first. */
-#ifdef NONMATCHING
+/* Collects the shapes of an object's collision tree near a sphere: fills in the query and walks whichever of the three
+ * tree layouts the object has. */
 typedef unsigned int s128 __attribute__((mode(TI)));
 typedef union {
     float f[4];
@@ -131,45 +126,26 @@ static inline void searchB(float *box, Tree *tree, int idx, TreeCB cb, Query *ct
     }
 }
 
-void func_0009AA70(int *p0, int unused, TreeOwner *owner, int f14, int fC, Vec4 *pos, int f20,
-                   int layout, float rad, float scale, int f4, int f24, int f28, int f2C, int f30)
+static void func_0009AA70(int *p0, int unused, TreeOwner *owner, int f14, int fC, Vec4 *pos, int f20, int layout,
+    float rad, float scale, int f4, int f24, int f28, int f2C, int f30)
 {
-    Query query;
-    union { Query q; Vec4 b; } u, *up = &u;
+    Query query = (Query){p0, f4, layout, fC, scale, f14, rad, pos, f20, f24, f28, f2C, f30, *p0};
+    Vec4 bounds;
+    Vec4 *b = &bounds;
     Tree *tree;
     TreeCB cb;
 
-    {
-    u.q.p0 = p0;
-    u.q.f4 = f4;
-    u.q.layout = layout;
-    u.q.fC = fC;
-    u.q.scale = scale;
-    u.q.f14 = f14;
-    u.q.rad = rad;
-    u.q.pos = pos;
-    u.q.f20 = f20;
-    u.q.f2C = f2C;
-    u.q.f28 = f28;
-    u.q.f24 = f24;
-    u.q.f30 = f30;
-    u.q.f34 = *p0;
-    query = up->q;
-    }
     tree = owner->tree;
-    {
-    u.b.q = pos->q;
-    u.b.f[3] = rad;
+    bounds.q = pos->q;
+    bounds.f[3] = rad;
     if (tree->kind != 0) {
         cb = func_0009A258;
-        searchA(up->b.f, tree, tree->root, cb, &query);
+        searchA(b->f, tree, tree->root, cb, &query);
     } else if (**(int **)(*(char **)((char *)query.layout + 0x184) + 0x20) >= 3) {
         cb = func_0009A508;
-        searchC(up->b.f, tree, tree->root, cb, &query);
+        searchC(b->f, tree, tree->root, cb, &query);
     } else {
         cb = func_0009A7C0;
-        searchB(up->b.f, tree, tree->root, cb, &query);
-    }
+        searchB(b->f, tree, tree->root, cb, &query);
     }
 }
-#endif
