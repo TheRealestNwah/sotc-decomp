@@ -38,7 +38,9 @@ typedef struct {
     char *demo; /* 0x4168: camera demo being started */
     char *deathMode; /* 0x416C: mode entered when a boss dies */
     int deathControlMode; /* 0x4170 */
-    char pad4174[0xC];
+    unsigned int *releaseFuncs; /* 0x4174: functions run when the character is released */
+    unsigned int *x4178;
+    unsigned int *releaseStages; /* 0x417C: stages unloaded when the character is released */
     char *motionList; /* 0x4180: motions loaded for a fight already started */
     char arrowThrust[0xC]; /* 0x4184 */
     long insideAttr; /* 0x4190: attribute of the target surface the player is on */

@@ -1,5 +1,6 @@
 #ifndef GAMECORE_SCRIPT_DATA_H
 #define GAMECORE_SCRIPT_DATA_H
+#include "script_ctrl_work.h"
 
 typedef int (*CondFunc)(void *, int, int, int, float, float, float, long, long, long, void *, void *, void *);
 

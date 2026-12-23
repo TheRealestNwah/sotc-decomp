@@ -14,7 +14,8 @@ extern int _SCRSlowStatus[];
 #define I(p, o) (*(int *)((char *)(p) + (o)))
 #define F(p, o) (*(float *)((char *)(p) + (o)))
 #define P(p, o) (*(char **)((char *)(p) + (o)))
-#define S(p, o, v) (*(unsigned int *)((char *)(p) + (o)) = (unsigned int)(v))
+/* Stores a pointer as an unsigned int, which keeps gcc's order of the stores. */
+#define SETP(field, v) (*(unsigned int *)&(field) = (unsigned int)(v))
 
 extern char *GetScriptClass(void *);
 extern int _gameFlagChk(int);
@@ -248,7 +249,7 @@ static inline char *dldResolveS(unsigned int *h)
 void initScriptDataSystem(void *obj, unsigned int *h)
 {
     char *d;
-    char *ai;
+    SCRDataCtrlWork *ai;
     char *mot;
     char *motf;
     char *lay;
@@ -259,21 +260,21 @@ void initScriptDataSystem(void *obj, unsigned int *h)
     int on;
 
     d = dldData(h);
-    ai = (char *)(((unsigned int)GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
+    ai = (SCRDataCtrlWork *)(((unsigned int)GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
     if (d == 0)
         return;
-    I(ai, 0x4090) = I(d, 0);
-    S(ai, 0x4178, d + 0x34);
-    S(ai, 0x4174, d + 0x30);
-    S(ai, 0x417C, d + 0x28);
+    ai->moveType = I(d, 0);
+    SETP(ai->x4178, d + 0x34);
+    SETP(ai->releaseFuncs, d + 0x30);
+    SETP(ai->releaseStages, d + 0x28);
     mot = d + 0x24;
-    S(ai, 0x4180, mot);
-    S(ai, 0x416C, R(d + 0x18));
-    S(ai, 0x4170, R(d + 0x1C));
-    I(ai, 0x4094) = 0;
-    I(ai, 0x4098) = 0;
-    I(ai, 0x409C) = 0;
-    I(ai, 0x40A0) = 0;
+    SETP(ai->motionList, mot);
+    SETP(ai->deathMode, R(d + 0x18));
+    SETP(ai->deathControlMode, R(d + 0x1C));
+    ai->modeShifted = 0;
+    *(int *)&ai->oldMode = 0;
+    *(int *)&ai->mode = 0;
+    *(int *)&ai->nextMode = 0;
     on = 0;
     if (R(d + 0x10) != 0) {
         lay = GetLayoutClass(obj) != 0 ? P(GetLayoutClass(obj), 0x1A4) : 0;
@@ -282,15 +283,15 @@ void initScriptDataSystem(void *obj, unsigned int *h)
             if (R(lp) != 0) {
                 lp = R(lay + 0x10);
                 if (dldResolveB((unsigned int *)lp) != 0 && _gameFlagChk(I(R(lp), 0x1C)) != 0) {
-                    S(ai, 0x40A0, R(d + 0x10));
+                    SETP(ai->nextMode, R(d + 0x10));
                     on = 1;
                 }
             }
         }
     }
-    if (I(ai, 0x40A0) == 0)
-        S(ai, 0x40A0, R(d + 0xC));
-    I(ai, 0x4198) = on;
+    if (*(int *)&ai->nextMode == 0)
+        SETP(ai->nextMode, R(d + 0xC));
+    ai->startedByFlag = on;
 
     motf = 0;
     if (on != 0 && R(mot) != 0) {
@@ -314,9 +315,9 @@ void initScriptDataSystem(void *obj, unsigned int *h)
         createEyeWork(obj, d + 0x40);
     else
         createEyeWork(obj, d + 0x3C);
-    I(ai, 0x40A4) = 0;
-    I(ai, 0x40B0) = 1;
-    I(ai, 0x40A8) = 0;
+    *(int *)&ai->modeTime = 0;
+    ai->modeStarted = 1;
+    *(int *)&ai->orientTime = 0;
     createPerceptionWork(obj, R(d + 8));
 
     if (R(d + 4) != 0) {
@@ -334,47 +335,47 @@ void initScriptDataSystem(void *obj, unsigned int *h)
         createUserPathWorkEx(obj, ai, 1.0f, 1.0f, 0);
     }
 
-    switch (I(ai, 0x4090)) {
+    switch (ai->moveType) {
     case 0:
-        createFastLegCtrlWork(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44), ai);
+        createFastLegCtrlWork(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44), ai);
         break;
     case 1:
-        createSlowLegCtrlWork(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44), ai);
+        createSlowLegCtrlWork(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44), ai);
         break;
     case 2:
-        createBirdCtrlWork(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44), ai);
+        createBirdCtrlWork(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44), ai);
         break;
     case 3:
-        createWormCtrlWork(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44), ai);
+        createWormCtrlWork(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44), ai);
         initWormIKWork(obj, 3.1415926f);
         break;
     case 4:
         sd = dldData((unsigned int *)P(GetScriptClass(obj), 0x44));
-        createSlowLegCtrlWork(obj, ai + 0x3D10, sd, ai);
-        createBirdCtrlWork(obj, ai + 0x3DC0, sd + 4, ai);
+        createSlowLegCtrlWork(obj, ai->moveCtrl, sd, ai);
+        createBirdCtrlWork(obj, ai->moveCtrl + 0xB0, sd + 4, ai);
         break;
     case 5:
-        createBirdCtrl2Work(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44));
+        createBirdCtrl2Work(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44));
         break;
     case 6:
-        createHorseCtrlWork(obj, ai + 0x3D10, P(GetScriptClass(obj), 0x44), ai);
+        createHorseCtrlWork(obj, ai->moveCtrl, P(GetScriptClass(obj), 0x44), ai);
         break;
     case -1:
         break;
     }
 
-    initGazeCtrlWork(ai + 0x3CC0);
-    *(long long *)(ai + 0x4190) = 0;
-    I(ai, 0x40B8) = 0;
-    I(ai, 0x40BC) = 0;
+    initGazeCtrlWork(ai->gaze);
+    *(long long *)((char *)ai + 0x4190) = 0;
+    *(int *)&ai->orientCheckKey = 0;
+    *(int *)&ai->orientCheckMotion = 0;
     execSCRBaseFunc(obj, d + 0x2C);
     I(ai, 0x40D8) = 0;
     I(ai, 0x40DC) = 0;
-    S(ai, 0x4160, R(d + 0x4C));
+    SETP(ai->tentacleMotion, R(d + 0x4C));
     createHintWork(obj, d + 0x48);
     createAngryWork(obj, d + 0x38);
-    createArrowThrustWork(obj, ai + 0x4184, dldBase((unsigned int *)(d + 0x50)));
-    S(ai, 0x4164, R(d + 0x44));
+    createArrowThrustWork(obj, ai->arrowThrust, dldBase((unsigned int *)(d + 0x50)));
+    SETP(ai->bossBgm, R(d + 0x44));
     SetScriptObjDeleteCallBackFunc2(obj, func_0011BDF8, 0);
     scrRunM(1);
 }
@@ -382,7 +383,7 @@ void initScriptDataSystem(void *obj, unsigned int *h)
 void updateScriptDataSystem(void *obj)
 {
     int bossLink = 0;
-    char *w;
+    SCRDataCtrlWork *w;
     int found;
     char *gaze;
     char *perc;
@@ -391,30 +392,30 @@ void updateScriptDataSystem(void *obj)
     int obj0;
 
     w = (char *)(((int)GetSCRCharaAIWorkPtr(obj) + 0x13) & ~0xF);
-    I(w, 0x4094) = 0;
+    w->modeShifted = 0;
     found = 0;
     obj0 = SCRGetFirstObj(gcGlobalVar + 0x2B0);
-    I(w, 0x4078) = obj0;
+    (int)w->player = obj0;
     if (obj0 == 0 || CheckSCRCharaAIWorkPtr(obj0) == 0)
         return;
-    P(w, 0x407C) = GetLayoutClass((void *)I(w, 0x4078));
+    P(w, 0x407C) = GetLayoutClass((void *)(int)w->player);
     if (I(GetCharacterClass(obj), 0x1070) == 1)
         return;
     updatePerceptionWork(obj);
     updateAngryWork(obj);
     updateEyeWork(obj);
-    updateArrowThrustWork(obj, w + 0x4184);
-    *(long *)(w + 0x4190) = 0;
-    if (P(w, 0x409C) != 0 && RU(P(w, 0x409C) + 0x28) != 0) {
-        int col = I(RU(P(w, 0x409C) + 0x28), 8);
+    updateArrowThrustWork(obj, w->arrowThrust);
+    w->insideAttr = 0;
+    if (w->mode != 0 && RU(w->mode + 0x28) != 0) {
+        int col = I(RU(w->mode + 0x28), 8);
         if (col != 0)
-            CheckCollisionInsideOfSurfaceXZ(w + 0x4190, col, I(P(w, 0x407C), 0x134), P(w, 0x409C));
+            CheckCollisionInsideOfSurfaceXZ(&w->insideAttr, col, I(((char *)w->playerLayout), 0x134), w->mode);
     }
-    if (I(w, 0x4090) != -1)
-        updateUserPathWorkEx(obj, w, I(w, 0x4078));
-    F(w, 0x40B4) = iosGetRandom();
+    if (w->moveType != -1)
+        updateUserPathWorkEx(obj, w, (int)w->player);
+    w->random = iosGetRandom();
     if (I(w, 0x3C60) == 2) {
-        switch (I(w, 0x4090)) {
+        switch (w->moveType) {
         case 0:
         case 1:
         case 6:
@@ -425,108 +426,108 @@ void updateScriptDataSystem(void *obj)
             break;
         }
     }
-    switch (I(w, 0x4090)) {
+    switch (w->moveType) {
     case -1:
         break;
     case 0:
-        updateFastLegCtrlWork(obj, w + 0x3D10, w);
+        updateFastLegCtrlWork(obj, w->moveCtrl, w);
         break;
     case 1:
-        updateSlowLegCtrlWork(obj, w + 0x3D10, w, I(w, 0x4078));
+        updateSlowLegCtrlWork(obj, w->moveCtrl, w, (int)w->player);
         break;
     case 2:
-        updateBirdCtrlWork(obj, w + 0x3D10, w);
+        updateBirdCtrlWork(obj, w->moveCtrl, w);
         break;
     case 3:
-        updateWormCtrlWork(obj, w + 0x3D10, w);
+        updateWormCtrlWork(obj, w->moveCtrl, w);
         break;
     case 4:
-        updateSlowLegCtrlWork(obj, w + 0x3D10, w, I(w, 0x4078));
-        updateBirdCtrlWork(obj, w + 0x3DC0, w);
+        updateSlowLegCtrlWork(obj, w->moveCtrl, w, (int)w->player);
+        updateBirdCtrlWork(obj, w->moveCtrl + 0xB0, w);
         break;
     case 5:
-        updateBirdCtrl2Work(obj, w + 0x3D10, w);
+        updateBirdCtrl2Work(obj, w->moveCtrl, w);
         break;
     case 6:
-        updateHorseCtrlWork(obj, w + 0x3D10, w);
+        updateHorseCtrlWork(obj, w->moveCtrl, w);
         break;
     }
-    if (P(w, 0x409C) != 0) {
-        char *g = RU(RRU(P(w, 0x409C)) + 0x20);
+    if (w->mode != 0) {
+        char *g = RU(RRU(w->mode) + 0x20);
         if (g != 0 && I(g, 0xC) == 4)
-            setPosGazeCtrlWork(w + 0x3CC0, w + 0x4030);
+            setPosGazeCtrlWork(w->gaze, w->perception);
     }
-    gaze = w + 0x3CC0;
-    perc = w + 0x4030;
+    gaze = w->gaze;
+    perc = w->perception;
     updateGazeCtrlWork(obj, gaze, w, perc);
-    if (P(w, 0x40B8) != 0 && I(w, 0x40BC) != 0) {
+    if (w->orientCheckKey != 0 && *(int *)&w->orientCheckMotion != 0) {
         int hit = 0;
-        if (I(GetCharacterClass(obj), 0x1C0) == I(w, 0x40BC)) {
+        if (I(GetCharacterClass(obj), 0x1C0) == *(int *)&w->orientCheckMotion) {
             hit = 1;
         } else {
             int i = 0;
             char *e = P(GetCharacterClass(obj), 0x30C);
             for (; i < I(GetCharacterClass(obj), 0x3FC); i++, e += 0x80) {
-                if (I(e, 0x44) != -2 && I(w, 0x40BC) == I(e, 4))
+                if (I(e, 0x44) != -2 && *(int *)&w->orientCheckMotion == I(e, 4))
                     hit = 1;
             }
         }
         if (hit != 0) {
-            P(w, 0x40B8) = 0;
-            I(w, 0x40BC) = 0;
+            w->orientCheckKey = 0;
+            *(int *)&w->orientCheckMotion = 0;
         } else {
-            CharaCtrlSetScriptCtrlStatus(obj, I(P(w, 0x40B8), 4));
+            CharaCtrlSetScriptCtrlStatus(obj, I(w->orientCheckKey, 4));
         }
     }
-    if (obj == (void *)SCRGetFirstObj(gcGlobalVar + 0x2B8) && I(w, 0x4170) != 0 &&
-        I(w, 0x4170) == I(GetCharacterClass(obj), 0x750) && P(w, 0x409C) != P(w, 0x416C) &&
+    if (obj == (void *)SCRGetFirstObj(gcGlobalVar + 0x2B8) && w->deathControlMode != 0 &&
+        w->deathControlMode == I(GetCharacterClass(obj), 0x750) && w->mode != w->deathMode &&
         F(SCRGetBossWork(obj), 0x44) <= 0.0f) {
         bossLink = 1;
-        I(w, 0x40B0) = 1;
-        P(w, 0x40A0) = P(w, 0x416C);
+        w->modeStarted = 1;
+        w->nextMode = w->deathMode;
     }
-    if (I(w, 0x40B0) == 0) {
+    if (w->modeStarted == 0) {
         char *cc = GetCharacterClass(obj);
-        char *cur = P(w, 0x409C);
+        char *cur = w->mode;
         if (I(cc, 0x1C0) == (int)RU(cur + 0x18)) {
-            I(w, 0x40B0) = 1;
+            w->modeStarted = 1;
         } else if (cur != 0) {
             s = RU(cur + 0x14);
             if (s != 0)
                 CharaCtrlSetScriptCtrlStatus(obj, I(s, 4));
         }
     }
-    if (I(w, 0x40B0) != 0 && bossLink == 0 && P(w, 0x409C) != 0 && RU(P(w, 0x409C) + 4) != 0) {
+    if (w->modeStarted != 0 && bossLink == 0 && w->mode != 0 && RU(w->mode + 4) != 0) {
         char *c;
-        for (c = RU(P(w, 0x409C) + 4); SCRConditionDef_ORIENT_FINISH != dldResolveS((unsigned int *)c); c += 0xC) {
-            if (F(c, 8) <= F(w, 0x40A8) && execCondition(obj, c) != 0) {
-                P(w, 0x40A0) = RU(c + 4);
+        for (c = RU(w->mode + 4); SCRConditionDef_ORIENT_FINISH != dldResolveS((unsigned int *)c); c += 0xC) {
+            if (F(c, 8) <= w->orientTime && execCondition(obj, c) != 0) {
+                w->nextMode = RU(c + 4);
                 found = 1;
                 break;
             }
         }
     }
-    if (P(w, 0x409C) != P(w, 0x40A0) || found != 0) {
+    if (w->mode != w->nextMode || found != 0) {
         int go = 1;
-        if (P(w, 0x409C) != 0) {
-            d = RU(P(w, 0x409C) + 0x20);
+        if (w->mode != 0) {
+            d = RU(w->mode + 0x20);
             if (d != 0) {
-                if (dldBaseU((unsigned int *)(P(w, 0x409C) + 0x20))[2] == (int)_ScriptCtrlDef) {
+                if (dldBaseU((unsigned int *)(w->mode + 0x20))[2] == (int)_ScriptCtrlDef) {
                     CharaCtrlSetScriptCtrlStatus(obj, I(d, 4));
                 } else {
-                    P(w, 0x4168) = d;
+                    w->demo = d;
                     createScrDemoManager(obj);
                 }
             }
-            if (bossLink == 0 && RU(P(w, 0x409C) + 0x24) != 0)
-                go = I(GetCharacterClass(obj), 0x1C0) == (int)RU(P(w, 0x409C) + 0x24);
+            if (bossLink == 0 && RU(w->mode + 0x24) != 0)
+                go = I(GetCharacterClass(obj), 0x1C0) == (int)RU(w->mode + 0x24);
             if (go)
-                execSCRBaseFunc(obj, P(w, 0x409C) + 0x1C);
+                execSCRBaseFunc(obj, w->mode + 0x1C);
         }
         if (go) {
             char *prev;
             register char *s asm("$16");
-            s = RU(P(w, 0x40A0));
+            s = RU(w->nextMode);
             setCreateTempAttain(w, I(s, 0xC));
             setGPSelectMode(w, I(s, 4));
             setGpReferencePathEx(w, I(s, 8));
@@ -539,14 +540,14 @@ void updateScriptDataSystem(void *obj)
                 setPerceptionParam(perc, RU(s2 + 0x1C));
             }
             setSCRGazeStatus(obj, w, s + 0x20);
-            switch (I(w, 0x4090)) {
+            switch (w->moveType) {
             case -1:
                 break;
             case 0: {
                 char *m;
                 char *s;
-                s = RU(P(w, 0x40A0));
-                m = w + 0x3D10;
+                s = RU(w->nextMode);
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setDashFastLegCtrlWork(m, I(s, 0x2C));
@@ -564,8 +565,8 @@ void updateScriptDataSystem(void *obj)
             case 1: {
                 char *m;
                 char *s;
-                s = RU(P(w, 0x40A0));
-                m = w + 0x3D10;
+                s = RU(w->nextMode);
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setAttainRadPathWork(w, F(s, 0x30) * 0.017453293f);
@@ -581,8 +582,8 @@ void updateScriptDataSystem(void *obj)
             case 2: {
                 char *m;
                 char *s;
-                s = RU(P(w, 0x40A0));
-                m = w + 0x3D10;
+                s = RU(w->nextMode);
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setParamBirdCtrlWork(m, F(s, 0x2C), F(s, 0x30), F(s, 0x34), F(s, 0x40), F(s, 0x3C), F(s, 0x38),
@@ -600,9 +601,9 @@ void updateScriptDataSystem(void *obj)
                 char *m;
                 char *s;
                 void *ik;
-                s = RU(P(w, 0x40A0));
+                s = RU(w->nextMode);
                 ik = getWormIKWork(obj);
-                m = w + 0x3D10;
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setAttainSpeedWormCtrlWork(m, F(s, 0x2C));
@@ -622,10 +623,10 @@ void updateScriptDataSystem(void *obj)
                 break;
             }
             case 4: {
-                char *slow = w + 0x3D10;
-                char *bird = w + 0x3DC0;
-                if (dldBaseU((unsigned int *)P(w, 0x40A0))[2] == (int)_SCRSlowStatus) {
-                    s = RU(P(w, 0x40A0));
+                char *slow = w->moveCtrl;
+                char *bird = w->moveCtrl + 0xB0;
+                if (dldBaseU((unsigned int *)w->nextMode)[2] == (int)_SCRSlowStatus) {
+                    s = RU(w->nextMode);
                     _setExecBaseMoveWork(slow, I(s, 0x24));
                     setAttainModePathWork(w, I(s, 0x28));
                     setAttainRadPathWork(w, F(s, 0x30) * 0.017453293f);
@@ -634,7 +635,7 @@ void updateScriptDataSystem(void *obj)
                     setMoveModeSlowLegCtrlWork(slow, I(s, 0x38));
                     _setExecBaseMoveWork(bird, 0);
                 } else {
-                    s = RU(P(w, 0x40A0));
+                    s = RU(w->nextMode);
                     _setExecBaseMoveWork(bird, I(s, 0x24));
                     setAttainModePathWork(w, I(s, 0x28));
                     setParamBirdCtrlWork(bird, F(s, 0x2C), F(s, 0x30), F(s, 0x34), F(s, 0x40), F(s, 0x3C),
@@ -653,12 +654,12 @@ void updateScriptDataSystem(void *obj)
             case 5: {
                 char *m;
                 char *s;
-                s = RU(P(w, 0x40A0));
-                m = w + 0x3D10;
+                s = RU(w->nextMode);
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 if (I(s, 0x2C) != 0)
-                    setAttainObjBirdCtrl2Work(m, I(w, 0x4078));
+                    setAttainObjBirdCtrl2Work(m, (int)w->player);
                 else
                     setAttainObjBirdCtrl2Work(m, 0);
                 break;
@@ -666,8 +667,8 @@ void updateScriptDataSystem(void *obj)
             case 6: {
                 char *m;
                 char *s;
-                s = RU(P(w, 0x40A0));
-                m = w + 0x3D10;
+                s = RU(w->nextMode);
+                m = w->moveCtrl;
                 _setExecBaseMoveWork(m, I(s, 0x24));
                 setAttainModePathWork(w, I(s, 0x28));
                 setPlayerWayColCheckPathWork(w, I(s, 0x40));
@@ -679,55 +680,55 @@ void updateScriptDataSystem(void *obj)
                 break;
             }
             }
-            s = RU(P(w, 0x40A0) + 0x14);
-            execSCRBaseFunc(obj, P(w, 0x40A0) + 0x10);
+            s = RU(w->nextMode + 0x14);
+            execSCRBaseFunc(obj, w->nextMode + 0x10);
             if (s != 0) {
                 CharaCtrlSetScriptCtrlStatus(obj, I(s, 4));
-                if (RU(P(w, 0x40A0) + 0x18) != 0)
-                    I(w, 0x40B0) = 0;
+                if (RU(w->nextMode + 0x18) != 0)
+                    w->modeStarted = 0;
             }
-            prev = P(w, 0x409C);
-            if (prev != P(w, 0x40A0))
-                F(w, 0x40A4) = 0.0f;
-            F(w, 0x40A8) = 0.0f;
-            if (prev != 0 && I(w, 0x4090) != 6)
+            prev = w->mode;
+            if (prev != w->nextMode)
+                w->modeTime = 0.0f;
+            w->orientTime = 0.0f;
+            if (prev != 0 && w->moveType != 6)
                 startHintWork(obj);
-            P(w, 0x4098) = P(w, 0x409C);
-            P(w, 0x409C) = P(w, 0x40A0);
-            I(w, 0x4094) = 1;
+            w->oldMode = w->mode;
+            w->mode = w->nextMode;
+            w->modeShifted = 1;
         }
     }
-    if (I(w, 0x40B0) != 0) {
-        s = RU(P(w, 0x40A0) + 0xC);
-        execSCRBaseFunc(obj, P(w, 0x409C) + 8);
+    if (w->modeStarted != 0) {
+        s = RU(w->nextMode + 0xC);
+        execSCRBaseFunc(obj, w->mode + 8);
         if (s != 0)
             CharaCtrlSetScriptCtrlStatus(obj, I(s, 4));
     }
-    execSCRBaseFunc(obj, P(w, 0x4178));
-    d = RU(P(w, 0x409C));
+    execSCRBaseFunc(obj, *(char **)&w->x4178);
+    d = RU(w->mode);
     if (d != 0 && RU(d + 0x14) != 0 && execCondition(obj, d + 0x14) != 0)
         setAttackHeadDataFormNowMode(obj);
     {
         char *g = gcGlobalVar;
-        F(w, 0x40A4) += F(g, 0x190);
-        F(w, 0x40A8) += F(g, 0x190);
+        w->modeTime += F(g, 0x190);
+        w->orientTime += F(g, 0x190);
     }
     updateHintWork(obj);
-    if (I(w, 0x4160) != 0 && I(w, 0x4160) == *GetAnimationClass(obj)) {
+    if (w->tentacleMotion != 0 && w->tentacleMotion == *GetAnimationClass(obj)) {
         int *a = GetAnimationClass(obj);
         if (*a != GetAnimationClass(obj)[1] && *(signed char *)(GetCharacterClass(obj) + 0x360) != 0)
             CreateDeathTentacle(obj);
     }
-    if (I(w, 0x4164) != 0)
+    if (w->bossBgm != 0)
         bgmScriptBossTickProc(obj);
-    I(w, 0x4198) = 0;
+    w->startedByFlag = 0;
 }
 
 void setSCRGazeStatus(void *obj, void *w0, void *h0)
 {
-    char *w = w0;
+    SCRDataCtrlWork *w = w0;
     char *s = dldResolve((unsigned int *)h0);
-    char *g = w + 0x3CC0;
+    char *g = w->gaze;
 
     if (s == 0)
         return;
@@ -747,7 +748,7 @@ void setSCRGazeStatus(void *obj, void *w0, void *h0)
         return;
     case 1:
         setValidPosGazeCtrlWork(g, 1);
-        setObjGazeCtrlWork(g, *(int *)(w + 0x4078));
+        setObjGazeCtrlWork(g, (int)w->player);
         setBirdModeGazeCtrlWork(g, 0);
         return;
     case 2:
@@ -787,7 +788,7 @@ static inline int dldCount(int *h)
 
 int getDPGroupID(void *a0, int *h)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(a0) + 0x13) & ~0xF);
+    SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)GetSCRCharaAIWorkPtr(a0) + 0x13) & ~0xF);
     int *t;
     char *e;
     int n;
@@ -808,10 +809,10 @@ int getDPGroupID(void *a0, int *h)
         else
             o = 0;
         if (*(long *)(e + 8) != -1)
-            ok = ColCont2_IsColStatus(getPlayerColCont2(*(int *)(w + 0x4078)), *(long *)(e + 8), *(long *)(e + 0x10));
+            ok = ColCont2_IsColStatus(getPlayerColCont2((int)w->player), *(long *)(e + 8), *(long *)(e + 0x10));
         if (o != 0) {
             par = 0;
-            if (ColCont2_IsParentObj(getPlayerColCont2(*(int *)(w + 0x4078)), o))
+            if (ColCont2_IsParentObj(getPlayerColCont2((int)w->player), o))
                 par = 1;
         } else {
             par = dpTable(h2) == 0;
@@ -876,8 +877,8 @@ static inline int dldRef(unsigned int *h)
 
 static void func_0011BDF8(void *chr)
 {
-    char *w = (char *)(((int)GetSCRCharaAIWorkPtr(chr) + 0x13) & ~0xF);
-    AIInitEnt *e = (AIInitEnt *)dldA(*(unsigned int **)(w + 0x4174));
+    SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)GetSCRCharaAIWorkPtr(chr) + 0x13) & ~0xF);
+    AIInitEnt *e = (AIInitEnt *)dldA(w->releaseFuncs);
     unsigned int *s;
 
     if (e != 0) {
@@ -886,7 +887,7 @@ static void func_0011BDF8(void *chr)
             fn(chr, e->a, e->b, e->f0, e->f1, e->f2, e->f3, e->c, e->d, &e->p30, &e->p34, &e->p38, &e->p3C);
         }
     }
-    s = (unsigned int *)dldA(*(unsigned int **)(w + 0x417C));
+    s = (unsigned int *)dldA(w->releaseStages);
     if (s != 0 && dldRef(s) != 0) {
         while (dldRef(s) != 0) {
             if (stagemanager_checkstageAlreadyLoadRequestedByStrptr(s)) {
@@ -896,7 +897,7 @@ static void func_0011BDF8(void *chr)
         }
     }
     deleteUserPathWork(w);
-    deleteGazeCtrlWork(w + 0x3CC0);
+    deleteGazeCtrlWork(w->gaze);
 }
 
 static inline char *dldElem(unsigned int *h)
@@ -932,12 +933,12 @@ static inline int allLoaded(unsigned int *p)
 
 void checkDeadMotionLoadByScriptDataSystem(void)
 {
-    char *w = (char *)(((int)((char *(*)(void))GetSCRCharaAIWorkPtr)() + 0x13) & ~0xF);
-    unsigned int *p = (unsigned int *)dldElem(*(unsigned int **)(w + 0x4180));
+    SCRDataCtrlWork *w = (SCRDataCtrlWork *)(((int)((char *(*)(void))GetSCRCharaAIWorkPtr)() + 0x13) & ~0xF);
+    unsigned int *p = (unsigned int *)dldElem(((unsigned int *)w->motionList));
 
     if (allLoaded(p))
         return;
-    setLoadingCheckFunc((int)finishLoadMotList, *(int *)(w + 0x4180));
+    setLoadingCheckFunc((int)finishLoadMotList, (int)w->motionList);
     scrRun();
 }
 
