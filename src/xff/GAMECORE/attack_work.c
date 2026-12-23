@@ -1,8 +1,9 @@
+#include "object_class.h"
 #include "gamecore/attack_work.h"
 
 extern AttackGlobals gcGlobalVar;
-extern char *GetCharacterClass(void *);
-extern char *GetLayoutClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern char *getSCRDataCtrlWork(void *);
 extern float iosGetRandom(void);
 extern int *DldSysUndefSymbol;
@@ -88,7 +89,7 @@ void updateAttackWork(void *obj, void *arg)
     char *range = dldResolve(*(unsigned int **)(w + 0x409C));
     AttackWork *aw = (AttackWork *)(w + 0x40C0);
     char *list;
-    char *lay = GetLayoutClass(arg);
+    ObjLayout *lay = GetLayoutClass(arg);
     char *p;
     char *e;
     char *current;
@@ -136,7 +137,7 @@ void updateAttackWork(void *obj, void *arg)
         for (p = list, i = 0, first = -1; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
             if (dldResolve((unsigned int *)(p + 0x20)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
                 func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
-                CheckPositionInsideOfJudgeVolumeObject(buf, obj, p + 0x20, *(void **)(lay + 0x134)) != 0 &&
+                CheckPositionInsideOfJudgeVolumeObject(buf, obj, p + 0x20, (void *)lay->worldPos) != 0 &&
                 func_00114A80(obj, p) != 0) {
                 found = i;
                 break;
@@ -148,7 +149,7 @@ void updateAttackWork(void *obj, void *arg)
             for (p = list, i = 0; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
                 if (dldResolve((unsigned int *)(p + 0x24)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
                     func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
-                    CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), *(void **)(lay + 0x134)) != 0 &&
+                    CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), (void *)lay->worldPos) != 0 &&
                     func_00114A80(obj, p) != 0) {
                     found = i;
                     break;
@@ -261,7 +262,7 @@ void updateAttackWork(void *obj, void *arg)
             return;
         e = aw->active;
     }
-    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, e), *(void **)(lay + 0x134)) != 0 &&
+    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, e), (void *)lay->worldPos) != 0 &&
         func_00114A80(obj, aw->active) != 0) {
         char *e3;
 
@@ -270,7 +271,7 @@ void updateAttackWork(void *obj, void *arg)
         if (dldResolve((unsigned int *)(aw->active + 0x40)) != 0) {
             e3 = aw->active;
             SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(e3 + 0x40)))[2],
-                                                    *(void **)(lay + 0x134), e3 + 0x44, *(int *)(e3 + 0x48));
+                                                    (void *)lay->worldPos, e3 + 0x44, *(int *)(e3 + 0x48));
         }
     } else if (*(int *)(w + 0x4090) == 1) {
         func_00114170(obj, arg);
@@ -318,7 +319,7 @@ void updateAttackWork2(void *obj, void *arg)
 static void func_00114170(void *obj, void *arg)
 {
     int buf[24];
-    char *lay = GetLayoutClass(arg);
+    ObjLayout *lay = GetLayoutClass(arg);
     AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(obj) + 0x40C0);
     char *p = work->list;
     int *a;
@@ -328,7 +329,7 @@ static void func_00114170(void *obj, void *arg)
     while (dldResolve((unsigned int *)(p + 0x24)) != 0) {
         if (dldResolve((unsigned int *)(p + 0x24)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
             func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
-            CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), *(void **)(lay + 0x134)) != 0 &&
+            CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), (void *)lay->worldPos) != 0 &&
             func_00114A80(obj, p) != 0) {
             a = (int *)dldResolve((unsigned int *)(p + 0x34));
             b = (int *)dldResolve((unsigned int *)(p + 0x38));
@@ -338,7 +339,7 @@ static void func_00114170(void *obj, void *arg)
                 CharaCtrlSetScriptCtrlStatus(obj, b[1]);
             if (dldResolve((unsigned int *)(p + 0x40)) != 0)
                 SCRSetCharacterObjPinAttackIKTargetInfo(obj, ((int *)dldResolve((unsigned int *)(p + 0x40)))[2],
-                                                        *(void **)(lay + 0x134), p + 0x44, 0);
+                                                        (void *)lay->worldPos, p + 0x44, 0);
             return;
         }
         p += 0x54;
@@ -378,7 +379,7 @@ void resetAttackWork(void *obj)
 {
     int i = 0;
     AttackWork *w = (AttackWork *)(getSCRDataCtrlWork(obj) + 0x40C0);
-    int n = *(int *)(GetCharacterClass(obj) + 0x2C8);
+    int n = *(int *)(GetCharacterClass(obj)->callbacks);
 
     /* Load the callback count before clearing the mixed pointer and
        timer fields, as in the original word-wise reset. */

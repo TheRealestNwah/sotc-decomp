@@ -1,4 +1,5 @@
 /* The bird controller: flight steering, attack passage points and the bird's root motion. */
+#include "object_class.h"
 #include "gamecore/bird_ctrl.h"
 #include "vu0.h"
 
@@ -238,10 +239,10 @@ extern void CalcFootVec(void *, void *, void *, void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern int ClipCollisionDirect(void *, void *, void *, void *);
 extern void DivQuaternion(void *, void *, void *);
-extern char *GetCharacterClass(void *);
+extern ObjCharacter *GetCharacterClass(void *);
 extern void GetCharacterClassBaseQ(void *, void *, void *);
 extern void GetEulerYXZFromQuaternion(void *, void *);
-extern char *GetLayoutClass(void *);
+extern ObjLayout *GetLayoutClass(void *);
 extern void GetLimitationQuaternion(void *, void *, float);
 extern void GetMotionIntFrame(void *, void *, int, int);
 extern int GetMotionResourceFrames(void *);
@@ -415,7 +416,7 @@ void createBirdCtrlWork(void *object, BirdWork *work, ResourceRef *reference, vo
     work->x100 = config->x3C.scalar;
     work->x104 = config->x38.scalar + work->xC8;
     GetMotionRootIntFrame(&work->xF0, work->xC0 + 0x50, GetMotionResourceFrames(work->xC0 + 0x50));
-    mulVec3(&work->xF0, GetLayoutClass(object) + 0x90);
+    mulVec3(&work->xF0, GetLayoutClass(object)->scale);
     func_001037C0(object, work);
     vu0_clear(&work->x110);
     vu0_clear(&work->x120);
@@ -431,13 +432,13 @@ void createBirdCtrlWork(void *object, BirdWork *work, ResourceRef *reference, vo
     work->x1C0 = resourceElement(&config->x44);
     vu0_clear(&work->x1B0);
     if (work->x1C0) {
-        char *layout = GetLayoutClass(object);
-        s128 buf[*(short *)(layout + 0x1B4)];
+        ObjLayout *layout = GetLayoutClass(object);
+        s128 buf[layout->nodeCount];
         GetMotionRootIntFrame(&work->x1D0, work->x1C0 + 0x50, 0);
-        mulVec3(&work->x1D0, GetLayoutClass(object) + 0x90);
+        mulVec3(&work->x1D0, GetLayoutClass(object)->scale);
         GetMotionRootIntFrame(&work->x1E0, work->x1C0 + 0x50, GetMotionResourceFrames(work->x1C0 + 0x50));
-        mulVec3(&work->x1E0, GetLayoutClass(object) + 0x90);
-        GetMotionIntFrame(buf, work->x1C0 + 0x50, 0, *(short *)(layout + 0x1B4));
+        mulVec3(&work->x1E0, GetLayoutClass(object)->scale);
+        GetMotionIntFrame(buf, work->x1C0 + 0x50, 0, layout->nodeCount);
         GetCharacterClassBaseQ(q, buf, GetCharacterClass(object));
         getTurnAndPitchFromQuaternion(q, &turn, &work->x1F8);
         analyzeMotionProperty2(object, work->x1C0, 1.0f, 0.0f, 1.0f, &work->x1FC, &ratio3, 0);
@@ -2226,8 +2227,8 @@ void setHoverAttackBirdCtrlWork(void *arg0, int arg1)
 
 static void func_001037C0(int obj, Ctrl *w)
 {
-    char *c = GetCharacterClass(obj);
-    s128 v = (*(Vec4 **)(c + 0x13C))->q;
+    ObjCharacter *c = GetCharacterClass(obj);
+    s128 v = ((Vec4 *)c->worldQuat)->q;
 
     w->x34 = 1;
     ((Vec4 *)&w->x250)->q = v;

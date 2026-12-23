@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/slow_leg_ctrl.h"
 
@@ -73,7 +74,7 @@ extern int calcAttainPosForAttainRange(char *, int *, float *, float *, void *, 
 extern void calcAttainRangeData(void *, void *, int);
 extern float iosGetATan2fExact(float, float);
 extern void analyzeMotionPropertyFromKey2(char *, int, void *, void *, void *);
-extern char *GetLayoutClass(int);
+extern ObjLayout *GetLayoutClass(int);
 extern void GetMotionNodeQuaternionPos(float *, float *, int, int, int);
 extern int moveCtrlClipCollisionDirect(float *, float *, void *, int, int);
 extern void CharaCtrlSetScriptCtrlStatus(int, int);
@@ -104,7 +105,7 @@ extern ScriptCtrlDef *ScriptCtrlDef_SCRTransL;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRTransR;
 extern float adjustAnglePI(float);
 extern int _resetBaseMoveWork(int a, char *p);
-extern char *GetCharacterClass(int);
+extern ObjCharacter *GetCharacterClass(int);
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 typedef union {
     u_long128 q;
@@ -345,8 +346,8 @@ static void func_0010DF90(SlowLegTmp *w)
         w->x1D4 = *(float *)(own + 0x90);
     }
     if (w->x1D8 != 0) {
-        char *l = GetLayoutClass(w->x1D8);
-        vu0_sub4(e, *(void **)(l + 0x134), *(void **)(*(char **)&w->x18 + 0x134));
+        ObjLayout *l = GetLayoutClass(w->x1D8);
+        vu0_sub4(e, (void *)l->worldPos, *(void **)(*(char **)&w->x18 + 0x134));
         e[1] = 0.0f;
         vu0_normalize3(e, e);
         vu0_apply(e, (char *)w + 0x20, e);
@@ -859,7 +860,7 @@ static void func_0010FA18(int obj, char *w)
     *(int *)(w + 0x78) = 0;
     *(int *)(w + 0x3C) = 0;
     func_0010FA88(w);
-    *(int *)(w + 0x98) = *(signed char *)(GetCharacterClass(obj) + 0x363);
+    *(int *)(w + 0x98) = *(signed char *)((char *)GetCharacterClass(obj) + 0x363);
 }
 
 static void func_0010FA88(char *p)

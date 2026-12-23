@@ -1,3 +1,4 @@
+#include "object_class.h"
 #include "vu0.h"
 #include "gamecore/gaze_ik.h"
 
@@ -238,14 +239,14 @@ static int func_00125C38(float *out, float *out2, int id, char *w)
         if (func_00127A48(s1, w) < 0 || s1 < 0)
             return 0;
         *(s128 *)o = *(s128 *)(GetCharacterClass(chr) + 0x480);
-        *(s128 *)out2 = **(s128 **)(GetLayoutClass(chr) + 0x134);
+        *(s128 *)out2 = *(s128 *)((ObjLayout *)GetLayoutClass(chr))->worldPos;
         return 1;
     }
-    if (*(int *)(GetCharacterClass(chr) + 0x378) == s1) {
+    if (((ObjCharacter *)GetCharacterClass(chr))->rootNode == s1) {
         vu0_quatMul(o, GetCharacterClass(chr) + 0x480, (char *)&((char (*)[64])*(char **)(*(char **)(w + 0x10) +
                 8))[s1][0x20]);
         vu0_normalize4(o);
-        func_00127AC8(out2, *(void **)(GetLayoutClass(chr) + 0x134), out, s1, w);
+        func_00127AC8(out2, (void *)((ObjLayout *)GetLayoutClass(chr))->worldPos, out, s1, w);
         return 1;
     }
     if (s1 < 0 || (s1 > 0 && (s1 & 0x10000)))
@@ -347,8 +348,8 @@ void nico_gazeHeadIK4(GazeIK *w)
     char *ch;
     float *info;
     float *lim;
-    char *chr;
-    char *lay;
+    ObjCharacter *chr;
+    ObjLayout *lay;
     int flag;
     int upright;
     int allOk;
@@ -377,17 +378,17 @@ void nico_gazeHeadIK4(GazeIK *w)
     flag = 0;
     chr = GetCharacterClass(obj);
     lay = GetLayoutClass(obj);
-    g = *(GazeWork **)(chr + 0x110C);
+    g = *(GazeWork **)(chr->extraWork);
     idx = w->idx;
     base = idx & ~0x10000;
     {
         int i;
-        char *p = *(char **)(chr + 0x30C);
+        char *p = (char *)chr->additions;
 
-        if (!(*(int *)(*(char **)(chr + 0x1C0) + 0x68) & 1)) {
+        if (!(*(int *)(*(char **)(chr->anim) + 0x68) & 1)) {
             allOk = 0;
         } else {
-            for (i = 0; i < *(int *)(chr + 0x3FC); i++, p += 0x80) {
+            for (i = 0; i < chr->additionCount; i++, p += 0x80) {
                 char *o = *(char **)(p + 4);
                 if (o != 0 && *(int *)(p + 0x44) != -2 && !(*(int *)(o + 0x68) & 1)) {
                     allOk = 0;
@@ -403,16 +404,16 @@ void nico_gazeHeadIK4(GazeIK *w)
     if (g->info != 0)
         info = g->info;
     {
-        Vec4 *root = (Vec4 *)(chr + 0x480);
+        Vec4 *root = (Vec4 *)((char *)chr + 0x480);
         GetMotionMatrix(w->arg8, w->argC, (int)w->sk, w->arg4, w->argB4, w->argB8);
         vu0_axisY(y70, root);
-        vu0_axisY(y80, *(Vec4 **)(lay + 0x13C));
+        vu0_axisY(y80, (Vec4 *)lay->worldQuat);
         GetDifferencialQuaternionWithNoRegularize(q60, y80, y70, &ZUnitVector);
         vu0_quatMul(q60, q60, root);
         vu0_normalize4(q60);
         ExchangeLWQuaternion(q60, q60);
     }
-    q590 = (Vec4 *)(chr + 0x590);
+    q590 = (Vec4 *)((char *)chr + 0x590);
     vu0_axisY(up, q590);
     cur = q50;
     if (!func_00125C38(q50, pos, *(int *)(ch + 4), (char *)w))
@@ -435,7 +436,7 @@ void nico_gazeHeadIK4(GazeIK *w)
                 Q(vA0) = Q(pos);
             } else {
                 vu0_scale3(v_, v_, vu0_length3((Vec4 *)((node << 6) + (int)w->sk->nodes + 0x10)));
-                vu0_mul3(v_, v_, GetLayoutClass(obj_) + 0x90);
+                vu0_mul3(v_, v_, ((ObjLayout *)GetLayoutClass(obj_))->scale);
                 vu0_add3(v_, v_, b_);
             }
             Q(pos) = Q(vA0);
@@ -816,7 +817,7 @@ static void func_00127AC8(float *__restrict out, void *base, float *q, int idx, 
         *(s128 *)v = *(s128 *)base;
     } else {
         vu0_scale3(v, v, vu0_length3((float *)((idx << 6) + *(int *)(*(char **)(w + 0x10) + 8) + 0x10)));
-        vu0_mul3(v, v, (float *)(GetLayoutClass(obj) + 0x90));
+        vu0_mul3(v, v, (float *)(((ObjLayout *)GetLayoutClass(obj))->scale));
         vu0_add3(v, v, base);
     }
     *(s128 *)out = *(s128 *)v;
