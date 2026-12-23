@@ -2,10 +2,11 @@
    but the Original calls nico_setHorseBridleTerminalParentPoint(Indep), nico_resetHorseBridleTerminalParentPoint and
    nico_setHorseBridleType (all defined later in that file) by name, which a merged file can't reproduce: ee-as
    resolves those forward calls section-relative. */
-typedef int s128 __attribute__((mode(TI)));
+#include "gamecore/horse_work.h"
+
 typedef union { s128 q; struct { float x, y, z, w; } v; } Vec4;
 
-extern char *GetSCRCharaAIWorkPtr(void *);
+extern HorseWork *GetSCRCharaAIWorkPtr(void *);
 extern void nico_resetHorseBridleTerminalParentPoint(void *obj);
 extern void nico_setHorseBridleType(void *obj, int type);
 extern void nico_setHorseBridleTerminalParentPoint(void *obj, void *target, int node, Vec4 *pos, float ofs);
@@ -16,7 +17,7 @@ void nico_setHorseRidingStatusForHorse(void *actor, void *parent, int node, Vec4
 {
     void *horse;
 
-    horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    horse = GetSCRCharaAIWorkPtr(actor)->bridle;
     if (horse != 0) {
         nico_setHorseBridleTerminalParentPoint(horse, parent, node, point, span);
     }
@@ -25,14 +26,14 @@ void nico_setHorseRidingStatusForHorse(void *actor, void *parent, int node, Vec4
 void nico_setHorseRidingStatusForHorseIndep(void *actor, void *parent, int firstNode, void *firstPoint,
                                             int secondNode, void *secondPoint)
 {
-    void *horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *horse = GetSCRCharaAIWorkPtr(actor)->bridle;
     if (horse)
         nico_setHorseBridleTerminalParentPointIndep(horse, parent, secondNode, secondPoint, firstNode, firstPoint);
 }
 
 void nico_resetHorseRidingStatusForHorse(void *actor)
 {
-    void *h = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *h = GetSCRCharaAIWorkPtr(actor)->bridle;
 
     if (h != 0) {
         nico_resetHorseBridleTerminalParentPoint(h);
@@ -41,7 +42,7 @@ void nico_resetHorseRidingStatusForHorse(void *actor)
 
 void nico_setHorseBridleDoubleShort(void *actor)
 {
-    void *horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *horse = GetSCRCharaAIWorkPtr(actor)->bridle;
 
     if (horse != 0) {
         nico_setHorseBridleType(horse, 0);
@@ -50,7 +51,7 @@ void nico_setHorseBridleDoubleShort(void *actor)
 
 void nico_setHorseBridleLeftLong(void *actor)
 {
-    void *horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *horse = GetSCRCharaAIWorkPtr(actor)->bridle;
 
     if (horse != 0) {
         nico_setHorseBridleType(horse, 1);
@@ -59,7 +60,7 @@ void nico_setHorseBridleLeftLong(void *actor)
 
 void nico_setHorseBridleRightLong(void *actor)
 {
-    void *horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *horse = GetSCRCharaAIWorkPtr(actor)->bridle;
 
     if (horse != 0) {
         nico_setHorseBridleType(horse, 2);
@@ -68,7 +69,7 @@ void nico_setHorseBridleRightLong(void *actor)
 
 void nico_setHorseBridleDoubleLong(void *actor)
 {
-    void *horse = *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248);
+    void *horse = GetSCRCharaAIWorkPtr(actor)->bridle;
 
     if (horse != 0) {
         nico_setHorseBridleType(horse, 3);

@@ -2,6 +2,7 @@
 #define GAMECORE_HORSE_MAIN_H
 
 #include "common.h"
+#include "gamecore/horse_work.h"
 #include "vu0.h"
 
 #define fabsf __builtin_fabsf
@@ -241,7 +242,7 @@ extern char *GetLayoutClass(int);
 extern char **GetAnimationClass(int);
 extern char *GetScriptClass(int);
 extern char *GetScriptCharacterClass(int);
-extern char *GetSCRCharaAIWorkPtr(int);
+extern HorseWork *GetSCRCharaAIWorkPtr(int);
 extern char *getSCRDataCtrlWork(int);
 extern char *_SCRMallocAlign(int, int, int);
 extern int SCRGetFirstObj(void *);

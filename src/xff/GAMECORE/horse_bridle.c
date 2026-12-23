@@ -2,6 +2,7 @@
    the horse bridle and horse cloth updates, the Minotaur A/C and Guard A cloth updates, and the static
    getClothDynamics callbacks that keep their cloth points clear of the collision volumes. */
 
+#include "gamecore/horse_work.h"
 #include "object_class.h"
 #include "vu0.h"
 
@@ -31,7 +32,6 @@ typedef struct {
 typedef struct { char data[0x40]; } GeometryPointer;
 typedef struct { char data[0x90]; } ClothChain;
 typedef struct { ClothChain *chains; short count; } ClothChainList;
-typedef int s128 __attribute__((mode(TI)));
 typedef union { s128 q; struct { float x, y, z, w; } v; } Vec4;
 
 typedef struct {
@@ -45,7 +45,7 @@ typedef struct {
 typedef union { char *p; float f; } PU;
 
 extern void RequestCharacterMotionShiftFunc(void *character, void (*func)(void *character));
-extern char *GetSCRCharaAIWorkPtr(void *);
+extern HorseWork *GetSCRCharaAIWorkPtr(void *);
 extern ObjCharacter *GetCharacterClass(void *character);
 extern ObjLayout *GetLayoutClass();
 extern void gStatUnloadHorseChara(void);
@@ -148,7 +148,7 @@ void SCRHorseUnLoad(void *character)
 
 void nico_setHorseBridleObjToHorseWork(void *actor, void *bridle)
 {
-    *(void **)(GetSCRCharaAIWorkPtr(actor) + 0x4248) = bridle;
+    GetSCRCharaAIWorkPtr(actor)->bridle = bridle;
 }
 
 int nico_horseClothOverSurfDetectFunc(void *character)
